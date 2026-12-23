@@ -127,7 +127,7 @@ public class AddingLibraryTest {
 	private void add() {
 		adding.add("key", disk.project, main, LibraryAdding.Source.bundled(
 				new DirectoryProjectFiles(libraries), "noise"),
-				new DirectoryProjectFiles(libraries), List.of());
+				List.of("noise.glsl"));
 	}
 
 	private void run() {

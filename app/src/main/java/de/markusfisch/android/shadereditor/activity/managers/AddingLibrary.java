@@ -70,24 +70,15 @@ final class AddingLibrary {
 	// holds the app's libraries.
 	void add(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull LibraryAdding.Source source,
-			@NonNull ProjectStore bundled, @NonNull List<String> chosen) {
-		Map<ProjectPath, String> unsaved = new HashMap<>();
-		for (ProjectPath changed : project.unsaved()) {
-			// A manifest is small, another text may be large.
-			Document document = changed.getFileName().equals(
-					ProjectManifest.FILE.toString())
-					? project.document(changed) : null;
-			if (document != null) {
-				unsaved.put(changed, document.text().toString());
-			}
-		}
+			@NonNull List<String> chosen) {
+		LibraryAdding.Edited edited = edited(project);
 		String name = source.name();
 		LibraryAdding.Added[] added = {null};
 		host.hold(project);
 		host.change(key, store -> {
 			try {
-				added[0] = LibraryAdding.add(store, path, unsaved::get,
-						source, bundled, chosen);
+				added[0] = LibraryAdding.add(store, path, edited, source,
+						chosen);
 				return new ProjectStore.Done(null);
 			} catch (LibraryAdding.Refused e) {
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
@@ -108,6 +99,22 @@ final class AddingLibrary {
 				name(link, name);
 			}
 		});
+	}
+
+	// The manifests of project that have unsaved text, as they read now.
+	@NonNull
+	static LibraryAdding.Edited edited(@NonNull OpenProject project) {
+		Map<ProjectPath, String> unsaved = new HashMap<>();
+		for (ProjectPath changed : project.unsaved()) {
+			// A manifest is small, another text may be large.
+			Document document = changed.getFileName().equals(
+					ProjectManifest.FILE.toString())
+					? project.document(changed) : null;
+			if (document != null) {
+				unsaved.put(changed, document.text().toString());
+			}
+		}
+		return unsaved::get;
 	}
 
 	// The manifest that was there names the library in its document, as

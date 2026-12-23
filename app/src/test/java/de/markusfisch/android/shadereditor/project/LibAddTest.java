@@ -69,10 +69,17 @@ public class LibAddTest {
 				true, edited);
 	}
 
+	private LibraryAdding.Look look(String file, LibraryAdding.Source source)
+			throws LibraryAdding.Refused {
+		return LibraryAdding.look(files(), ProjectPath.of(file), path -> null,
+				source);
+	}
+
+	// As the sheet does when nothing else is ticked.
 	private LibraryAdding.Added add(String file, LibraryAdding.Source source)
 			throws LibraryAdding.Refused {
 		return LibraryAdding.add(files(), ProjectPath.of(file), path -> null,
-				source, store(), List.of());
+				source, List.of(look(file, source).entry()));
 	}
 
 	private LibraryAdding.Added add(String file, String name)
@@ -192,7 +199,7 @@ public class LibAddTest {
 		try {
 			LibraryAdding.add(DirectoryProjectFiles.own(project),
 					ProjectPath.of("main.frag"), path -> null,
-					source("noise"), store(), List.of());
+					source("noise"), List.of("noise.glsl"));
 			fail("added");
 		} catch (LibraryAdding.Refused e) {
 			assertEquals(ProjectManifest.NONE, e.getMessage());
@@ -231,7 +238,7 @@ public class LibAddTest {
 		String why = refusal("main.frag", "noise");
 		assertTrue(why, why.contains("anna/noise@3") &&
 				why.contains("shadereditor/noise@1"));
-		project("main.frag", "", "lib/noise/noise.glsl", "");
+		project("main.frag", "", "lib/noise/noise.glsl", "other");
 		why = refusal("main.frag", "noise");
 		assertTrue(why, why.contains("lib/noise is there already"));
 	}
@@ -296,7 +303,7 @@ public class LibAddTest {
 	}
 
 	@Test
-	public void anOwnFolderIsNamedByItsPathWithWhatItNeeds()
+	public void anOwnFolderBringsWhatItsLibHoldsAsItsManifestNamesIt()
 			throws Exception {
 		libraries("noise/noise.glsl", "float n;\n");
 		project("Sunset/main.frag", "", "LICENSE", "top", "mine/NOTICE", "near",
@@ -305,26 +312,98 @@ public class LibAddTest {
 				"mine/glow/main.frag", "", "mine/glow/shader-project.json",
 				"{\"libraries\": {\"sdf\": \"../sdf\", " +
 						"\"noise\": \"shadereditor/noise@1\"}}",
-				"mine/sdf/sdf.glsl", "// Shapes.\nfloat disc(vec2 p) " +
-						"{ return 1.0; }\n");
-		LibraryAdding.Look look = LibraryAdding.look(own("mine/glow"), store());
+				"mine/glow/lib/sdf/sdf.glsl", "// Shapes.\nfloat disc(vec2 p) " +
+						"{ return 1.0; }\n",
+				"mine/glow/lib/noise/noise.glsl", "float n;\n");
+		LibraryAdding.Look look = look("Sunset/main.frag", own("mine/glow"));
 		assertEquals("lights.glsl", look.entry());
 		assertEquals(List.of("sdf", "noise"), look.needed());
 		assertNull(look.comment());
-		assertEquals("Shapes.", LibraryAdding.look(own("mine/sdf"), store())
-				.comment());
-		assertEquals(List.of("disc"), LibraryAdding.look(own("mine/sdf"),
-				store()).files().get(0).functions());
+		assertNull(look.taken());
+		LibraryAdding.Look sdf = look("Sunset/main.frag",
+				own("mine/glow/lib/sdf"));
+		assertEquals("Shapes.", sdf.comment());
+		assertEquals(List.of("disc"), sdf.files().get(0).functions());
 		LibraryAdding.Added added = add("Sunset/main.frag", own("mine/glow"));
 		assertEquals(List.of("glow/lights.glsl"), added.includes());
 		assertEquals("near", read("Sunset/lib/glow/NOTICE"));
 		assertFalse(new File(project, "Sunset/lib/glow/LICENSE").exists());
+		assertFalse(new File(project, "Sunset/lib/sdf/NOTICE").exists());
+		assertFalse(new File(project, "Sunset/lib/glow/lib").exists());
 		assertEquals("{\"libraries\": {\"glow\": \"../mine/glow\", " +
 				"\"sdf\": \"../mine/sdf\", \"noise\": " +
 				"\"shadereditor/noise@1\"}}\n",
 				read("Sunset/shader-project.json"));
 		assertNull(added.takeBack(files()));
 		assertFalse(new File(project, "Sunset/lib").exists());
+	}
+
+	@Test
+	public void aNeededNameTakenIsSaidBeforeAdding() throws Exception {
+		libraries("noise/noise.glsl", "");
+		project("Sunset/main.frag", "", "Sunset/lib/far/far.glsl", "",
+				"Sunset/shader-project.json",
+				"{\"libraries\": {\"far\": \"bob/far@7\"}}",
+				"a/a.glsl", "#include <far/far.glsl>\n", "a/lib/far/far.glsl", "",
+				"a/shader-project.json",
+				"{\"libraries\": {\"far\": \"anna/far@1\"}}");
+		LibraryAdding.Look look = look("Sunset/main.frag", own("a"));
+		assertTrue(look.taken(), look.taken().contains("bob/far@7"));
+		assertTrue(look.needed().isEmpty());
+		assertTrue(why("Sunset/main.frag", own("a")).contains("bob/far@7"));
+		// The very library that is needed is neither taken nor comes along.
+		put(project, "Sunset/shader-project.json",
+				"{\"libraries\": {\"far\": \"anna/far@1\"}}");
+		look = look("Sunset/main.frag", own("a"));
+		assertNull(look.taken());
+		assertTrue(look.needed().isEmpty());
+	}
+
+	// Where no path can say where it came from: at the top of the folder
+	// opened, as here, or in another folder.
+	@Test
+	public void theSameFilesAreTheLibraryWhereTheManifestNamesNone()
+			throws Exception {
+		libraries("noise/noise.glsl", "");
+		project("main.frag", "", "blur.frag", "", "glow/glow.glsl",
+				"#include <sdf/sdf.glsl>\n", "glow/shader-project.json",
+				"{\"libraries\": {\"sdf\": \"../sdf\"}}",
+				"glow/lib/sdf/sdf.glsl", "float s;\n",
+				"sdf/sdf.glsl", "float s;\n");
+		add("main.frag", own("sdf"));
+		add("main.frag", own("glow"));
+		assertEquals(List.of("glow/glow.glsl"),
+				add("blur.frag", own("glow")).includes());
+		put(project, "lib/glow/glow.glsl", "edited");
+		assertTrue(why("blur.frag", own("glow")).contains("there already"));
+	}
+
+	@Test
+	public void aFileTheCopyThereLacksIsNotIncluded() throws Exception {
+		libraries("noise/noise.glsl", "");
+		project("Sunset/main.frag", "", "glow/glow.glsl", "");
+		add("Sunset/main.frag", own("glow"));
+		put(project, "glow/soft.glsl", "");
+		try {
+			LibraryAdding.add(files(), ProjectPath.of("Sunset/main.frag"),
+					path -> null, own("glow"), List.of("soft.glsl"));
+			fail("included");
+		} catch (LibraryAdding.Refused e) {
+			assertEquals("Sunset/lib/glow/soft.glsl is not there; lib/glow " +
+					"stayed as it is", e.getMessage());
+		}
+	}
+
+	// A folder opened that is itself the library, not the project's.
+	@Test
+	public void theTopOfAnotherFolderIsALibraryOfItsName() throws Exception {
+		libraries("glow.glsl", "float g;\n", "shader-project.json", "{}");
+		project("main.frag", "");
+		LibraryAdding.Source top = new LibraryAdding.Source(store(), null,
+				"glow", null, false, Set.of());
+		assertEquals(List.of("glow/glow.glsl"),
+				add("main.frag", top).includes());
+		assertEquals("float g;\n", read("lib/glow/glow.glsl"));
 	}
 
 	@Test
@@ -346,9 +425,12 @@ public class LibAddTest {
 		libraries("noise/noise.glsl", "");
 		project("main.frag", "", "a/a.glsl", "", "a/shader-project.json",
 				"{\"libraries\": {\"far\": \"anna/far@1\"}}");
-		assertTrue(why("main.frag", own("a")).contains("anna/far@1"));
+		assertEquals("a needs far, which is not in its lib/",
+				why("main.frag", own("a")));
 		// Gone while the page was open.
 		assertEquals("gone cannot be read", why("main.frag", own("gone")));
+		assertEquals("a/shader-project.json has unsaved changes",
+				why("main.frag", own("a", "a/shader-project.json")));
 		assertEquals("a/a.glsl has unsaved changes",
 				why("main.frag", own("a", "a/a.glsl")));
 		put(project, "a/shader-project.json", "{broken");
@@ -359,10 +441,48 @@ public class LibAddTest {
 				"shader-project.json",
 				"{\"libraries\": {\"a\": \"anna/a@2\"}}");
 		assertTrue(why("main.frag", own("a")).contains("anna/a@2"));
-		for (int i = 0; i <= ZipProjectFiles.LIMITS.entries(); ++i) {
-			put(project, "many/f" + i + ".glsl", "");
+	}
+
+	// Listing stops at the limit, on the queue that also saves.
+	@Test
+	public void aFolderTooLargeIsNotListedToItsEnd() throws Exception {
+		project("main.frag", "");
+		for (int i = 0; i < 100; ++i) {
+			for (int j = 0; j < 10; ++j) {
+				put(project, "many/d" + i + "/f" + j + ".glsl", "");
+			}
 		}
-		assertTrue(why("main.frag", own("many")).contains("more than"));
+		int[] lists = {0};
+		DirectoryProjectFiles disk = files();
+		ProjectStore counting = new ProjectStore() {
+			@Override
+			public Read read(ProjectPath path) {
+				return disk.read(path);
+			}
+
+			@Override
+			public Listing list(ProjectPath folder) {
+				++lists[0];
+				return disk.list(folder);
+			}
+		};
+		try {
+			look("main.frag", new LibraryAdding.Source(counting,
+					ProjectPath.of("many"), "many", null, true, Set.of()));
+			fail("looked");
+		} catch (LibraryAdding.Refused e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("more than"));
+		}
+		assertTrue("listed " + lists[0], lists[0] < 30);
+	}
+
+	@Test
+	public void aShaderNamedNoticeIsNoNotice() throws Exception {
+		project("Sunset/main.frag", "", "notice.frag", "", "NOTICE.md", "n",
+				"glow/glow.glsl", "");
+		add("Sunset/main.frag", own("glow"));
+		assertFalse(new File(project, "Sunset/lib/glow/notice.frag").exists());
+		assertTrue(new File(project, "Sunset/lib/glow/NOTICE.md").exists());
 	}
 
 	@Test

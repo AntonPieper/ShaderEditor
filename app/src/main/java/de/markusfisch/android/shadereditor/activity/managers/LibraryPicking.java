@@ -9,6 +9,7 @@ import androidx.core.util.Supplier;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
@@ -54,11 +55,13 @@ final class LibraryPicking {
 			return;
 		}
 		if (!name.isEmpty()) {
-			look(key, file, LibraryAdding.Source.bundled(bundled(), name),
+			look(key, file, LibraryAdding.Source.bundled(AssetProjectFiles.of(
+					activity.getAssets(), LibraryAdding.BUNDLED), name),
 					activity.getString(R.string.library_official));
 			return;
 		}
-		drawer.chooseLibrary(level -> own(key, file, level));
+		drawer.chooseLibrary((level, folder) ->
+				own(key, file, level, folder));
 	}
 
 	void close() {
@@ -67,18 +70,16 @@ final class LibraryPicking {
 		}
 	}
 
-	private ProjectStore bundled() {
-		return AssetProjectFiles.of(activity.getAssets(),
-				LibraryAdding.BUNDLED);
-	}
-
+	// folder is the one chosen, its name that of the folder opened where
+	// it is that one.
 	private void own(@NonNull String key, @NonNull ProjectFile file,
-			@NonNull Level level) {
+			@NonNull Level level, @NonNull String name) {
 		String from = level.key();
 		ProjectPath folder = level.path() != null
 				? ProjectPath.parse(level.path()).value() : null;
-		if (folder == null) {
-			// The top holds everything, not one library.
+		if (folder == null && (from.equals(holds.projects().libraryKey()) ||
+				!ProjectPath.parse(name).isSuccess())) {
+			// The top of My shaders holds everything, not one library.
 			fail(activity.getString(R.string.library_mine),
 					activity.getString(R.string.library_top));
 			return;
@@ -87,7 +88,7 @@ final class LibraryPicking {
 		holds.look(from, opened -> {
 			OpenProject looked = opened.project();
 			if (looked == null) {
-				fail(folder.getFileName(), String.valueOf(opened.problem()));
+				fail(name, String.valueOf(opened.problem()));
 				return;
 			}
 			Set<ProjectPath> unsaved = new HashSet<>(looked.unsaved());
@@ -98,19 +99,21 @@ final class LibraryPicking {
 				files[0] = store;
 				return new ProjectStore.Done(null);
 			}, done -> look(key, file, new LibraryAdding.Source(files[0],
-					folder, folder.getFileName(), null, beside, unsaved),
-					folder.toString()));
+					folder, name, null, beside, unsaved),
+					folder != null ? folder.toString() : name));
 		});
 	}
 
-	// What it brings, read on the queue, then asked about.
+	// What it brings, read on the queue, then asked about; a folder of
+	// one's own with nothing to choose or to know is added at once.
 	private void look(@NonNull String key, @NonNull ProjectFile file,
 			@NonNull LibraryAdding.Source source, @NonNull String from) {
-		ProjectStore bundled = bundled();
+		LibraryAdding.Edited edited = AddingLibrary.edited(file.getProject());
 		LibraryAdding.Look[] look = {null};
 		holds.projects().change(key, store -> {
 			try {
-				look[0] = LibraryAdding.look(source, bundled);
+				look[0] = LibraryAdding.look(store, file.getPath(), edited,
+						source);
 				return new ProjectStore.Done(null);
 			} catch (LibraryAdding.Refused e) {
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
@@ -124,20 +127,28 @@ final class LibraryPicking {
 			if (activity.isFinishing() || activity.isDestroyed()) {
 				return;
 			}
+			LibraryAdding.Look found = look[0];
+			if (source.value() == null && found.files().size() == 1 &&
+					found.needed().isEmpty() && found.taken() == null) {
+				add(key, file, source, List.of(found.entry()));
+				return;
+			}
 			sheet = LibrarySheet.show(activity, source.name(), from,
-					file.getPath().getFileName(), look[0], chosen -> {
-						ProjectFile now = shown.get();
-						if (now != null && now.getProject() ==
-								file.getProject() &&
-								now.getPath().equals(file.getPath())) {
-							adding.add(key, now.getProject(), now.getPath(),
-									source, bundled, chosen);
-						} else {
-							fail(source.name(),
-									file.getPath() + " was closed");
-						}
-					});
+					file.getPath().getFileName(), found,
+					chosen -> add(key, file, source, chosen));
 		});
+	}
+
+	private void add(@NonNull String key, @NonNull ProjectFile file,
+			@NonNull LibraryAdding.Source source,
+			@NonNull List<String> chosen) {
+		ProjectFile now = shown.get();
+		if (now != null && now.getProject() == file.getProject() &&
+				now.getPath().equals(file.getPath())) {
+			adding.add(key, now.getProject(), now.getPath(), source, chosen);
+		} else {
+			fail(source.name(), file.getPath() + " was closed");
+		}
 	}
 
 	private void fail(@NonNull String name, @NonNull String reason) {

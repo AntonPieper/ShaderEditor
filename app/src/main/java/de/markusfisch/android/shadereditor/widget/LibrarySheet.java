@@ -49,8 +49,10 @@ public final class LibrarySheet {
 		set(view.findViewById(R.id.library_comment), look.comment());
 		((TextView) view.findViewById(R.id.library_files_heading)).setText(
 				context.getString(R.string.library_files, target));
-		set(view.findViewById(R.id.library_needed), look.needed().isEmpty()
-				? null
+		// A taken name says why nothing can be added.
+		set(view.findViewById(R.id.library_needed), look.taken() != null
+				? look.taken()
+				: look.needed().isEmpty() ? null
 				: context.getString(R.string.library_needed, name) + "\n" +
 				String.join(", ", look.needed()));
 		LinearLayout files = view.findViewById(R.id.library_files);
@@ -70,12 +72,13 @@ public final class LibrarySheet {
 				for (MaterialCheckBox one : boxes) {
 					any |= one.isChecked();
 				}
-				add.setEnabled(any);
+				add.setEnabled(any && look.taken() == null);
 			});
 			boxes.add(box);
 			files.addView(box, LinearLayout.LayoutParams.MATCH_PARENT,
 					LinearLayout.LayoutParams.WRAP_CONTENT);
 		}
+		add.setEnabled(look.taken() == null);
 		BottomSheetDialog dialog = new BottomSheetDialog(context);
 		view.findViewById(R.id.library_cancel).setOnClickListener(v ->
 				dialog.dismiss());

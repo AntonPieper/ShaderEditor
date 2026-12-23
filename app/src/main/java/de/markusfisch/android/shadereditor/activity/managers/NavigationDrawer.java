@@ -1718,13 +1718,19 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	// The folder of one's own that is a library to add.
-	void chooseLibrary(@NonNull Consumer<Level> chosen) {
+	/** The folder chosen as a library, and its name. */
+	interface LibraryChosen {
+		void accept(@NonNull Level level, @NonNull String name);
+	}
+
+	void chooseLibrary(@NonNull LibraryChosen chosen) {
 		choose(Level.folder(projects.libraryKey(), null), null, null, null,
 				level -> {
+					String name = chooser.name(level);
 					chooser.dismiss();
-					chosen.accept(level);
+					chosen.accept(level, name);
 				});
-		chooser.title(R.string.library_mine);
+		chooser.library();
 	}
 
 	// Another folder to create in, from the drawer's own list.

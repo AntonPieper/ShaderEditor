@@ -27,6 +27,7 @@ import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
+import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.FolderChoice;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
@@ -76,6 +77,7 @@ final class FolderChooser {
 	private final FolderBrowser browser;
 	private final View view;
 	private final TextView use;
+	private boolean library;
 	private final TextView refused;
 	private final View newFolder;
 	private final ProjectHolds holds;
@@ -116,6 +118,10 @@ final class FolderChooser {
 										folder.creates(level),
 								level, moving);
 						use.setEnabled(offer == FolderChoice.Use.OFFERED);
+						if (library) {
+							use.setText(context.getString(
+									R.string.library_add_named, name(level)));
+						}
 						newFolder.setVisibility(folder != null &&
 								folder.creates(level)
 								? View.VISIBLE
@@ -254,8 +260,17 @@ final class FolderChooser {
 				});
 	}
 
-	void title(int title) {
-		dialog.setTitle(title);
+	/** Choose a library: the button says which folder it adds. */
+	void library() {
+		dialog.setTitle(R.string.library_mine);
+		library = true;
+	}
+
+	/** The name of the folder of level, as its path shows it. */
+	@NonNull
+	String name(@NonNull Level level) {
+		List<String> names = Crumb.names(browser.path(level));
+		return names.get(names.size() - 1);
 	}
 
 	/** Say why the folder shown cannot be used after all. */
