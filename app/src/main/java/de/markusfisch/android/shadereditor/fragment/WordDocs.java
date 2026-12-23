@@ -19,6 +19,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -571,23 +572,33 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	public static DocsSheet.Content file(@NonNull ProjectPath path,
 			@Nullable String header,
 			@NonNull List<Knowledge.Symbol> declared) {
-		StringBuilder code = new StringBuilder();
-		List<String> written = new ArrayList<>();
+		// Each form once, with its comment if any of them has one, as
+		// after a prototype. The comment on the first lines is the file's,
+		// not also that of a function right below it.
+		Map<String, String> forms = new LinkedHashMap<>();
+		boolean first = true;
 		for (Knowledge.Symbol symbol : declared) {
-			if (symbol.kind() != Knowledge.Kind.FUNCTION ||
-					written.contains(symbol.detail())) {
+			if (symbol.kind() != Knowledge.Kind.FUNCTION) {
 				continue;
 			}
-			written.add(symbol.detail());
-			code.append(code.length() > 0 ? "\n\n" : "");
-			// The comment on the first lines is the file's, not also that of
-			// a function right below it.
 			String comment = symbol.documentation();
-			if (comment != null && (header == null ||
-					!comment.startsWith(header))) {
-				code.append("// ").append(sentence(comment)).append('\n');
+			if (first && header != null && comment != null &&
+					comment.startsWith(header)) {
+				comment = null;
 			}
-			code.append(symbol.detail());
+			first = false;
+			if (forms.get(symbol.detail()) == null) {
+				forms.put(symbol.detail(), comment);
+			}
+		}
+		StringBuilder code = new StringBuilder();
+		for (Map.Entry<String, String> form : forms.entrySet()) {
+			code.append(code.length() > 0 ? "\n\n" : "");
+			if (form.getValue() != null) {
+				code.append("// ").append(sentence(form.getValue()))
+						.append('\n');
+			}
+			code.append(form.getKey());
 		}
 		return header == null && code.length() == 0 ? null
 				: new DocsSheet.Content(path.getFileName(), path.toString(),
