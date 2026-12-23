@@ -100,8 +100,8 @@ public final class HostCompletion {
 	static final List<String> INPUT_OPTIONS = List.of(
 			"frame", "output", "filter", "wrap", "min", "mag", "mipmap");
 	static final List<String> TARGET_OPTIONS = List.of(
-			"scale", "size", "format", "initial", "present", "fps", "steps",
-			"levels", "order", "orientation");
+			"scale", "size", "present", "fps", "steps", "levels", "order",
+			"orientation");
 	static final List<String> CONTROL_OPTIONS = List.of(
 			"min", "max", "choices");
 	private static final List<String> COMMANDS = List.of("input", "target",
@@ -796,7 +796,7 @@ public final class HostCompletion {
 			} else if (index == 2 && quote == start &&
 					"sound".equals(word(1))) {
 				path = new Path(Kind.SOUND, quote + 1, end, close >= 0);
-			} else if (index >= 2 && "target".equals(word(1)) &&
+			} else if (index >= 2 && "output".equals(word(1)) &&
 					line.startsWith(INITIAL, start) &&
 					quote == start + INITIAL.length() - 1) {
 				path = new Path(Kind.INITIAL, quote + 1, end, close >= 0);

@@ -97,9 +97,8 @@ public class PassOutputsTest {
 						"vec4 ink;"),
 				problems(lines(HEAD, "layout(location = 0) out vec4 flow;",
 						"layout(location = 1) out vec3 ink;", BODY)));
-		assertEquals(List.of("flow.frag:4: ink is an int: the target holds " +
-						"no whole numbers, write out vec4 ink; or " +
-						"format=rgba32ui with out uvec4 ink;"),
+		assertEquals(List.of("flow.frag:4: ink is an int: whole numbers " +
+						"are held without a sign, write out uint ink;"),
 				problems(lines(HEAD, "layout(location = 0) out vec4 flow;",
 						"layout(location = 1) out int ink;", BODY)));
 	}
@@ -470,14 +469,16 @@ public class PassOutputsTest {
 	// alone: it is drawn into the output the pass reads of itself, through
 	// a framebuffer of that texture, never into another picture.
 	@Test
-	public void aSeedGoesIntoTheOutputThePassReadsOfItself() {
+	public void aSeedGoesIntoTheOutputItsLineIsOf() {
+		String seed = "#pragma se output initial=\"seed.frag\"";
 		for (String read : new String[]{"ink", "flow"}) {
 			var engine = new FakeEngine(prepare("main.frag", main(
 							"#pragma se input \"flow.frag\"",
 							"uniform sampler2D flow;"),
 					"flow.frag", lines(HEAD,
-							"#pragma se target initial=\"seed.frag\"",
+							read.equals("flow") ? seed : "",
 							"layout(location = 0) out vec4 flow;",
+							read.equals("ink") ? seed : "",
 							"layout(location = 1) out vec4 ink;",
 							"#pragma se input \"flow.frag\" " +
 									"frame=previous output=" + read,

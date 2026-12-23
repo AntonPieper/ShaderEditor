@@ -108,7 +108,7 @@ Status: K keep, R rework, N new, X remove. Lengths are targets. The row numbers 
 | 14 | Inputs | Mirror | A filter on the front camera | `cameraFront` | N. A separate shader because both cameras cannot be open together |
 | 15 | Techniques | Trails | Feedback as previous × decay + new: finger painting that fades | `backbuffer` with linear sampling, `touch` | N. The most reusable feedback idiom |
 | 16 | Techniques | Game of Life | State in the backbuffer at low resolution | `backbuffer`, quality 1/8; later `se target scale` | K |
-| 17 | Techniques | Electric Fade | Starting feedback from an image; sparks that burn out and leave a glow | `se target initial`, `scale`, `fps`; `backbuffer` | R |
+| 17 | Techniques | Electric Fade | Starting feedback from an image; sparks that burn out and leave a glow | `se output initial`, `se target scale`, `fps`; `backbuffer` | R |
 | 18 | Techniques | Swirl | Distorting texture coordinates by a drag | texture, `touch`, `touchStart` | R, small |
 | 19 | Techniques | GLES 3 | Something 3.00 only: integer hash, `textureSize` | `#version 300 es` | R. Today it is the default shader with a version line and the default thumbnail |
 | 20 | Wallpapers | Horizon | A complete, cheap wallpaper: sky by time of day, layers that shift with the home screen | `offset`, `daytime`, `nightMode`, `se target present` later | N |

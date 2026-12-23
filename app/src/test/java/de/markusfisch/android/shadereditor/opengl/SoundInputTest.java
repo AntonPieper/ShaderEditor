@@ -240,7 +240,7 @@ public class SoundInputTest {
 		var mic = new Microphone();
 		var engine = new FakeEngine(new FakeGlDevice(), prepare(
 						"main.frag", lines(
-								"#pragma se target initial=\"seed.frag\"",
+								"#pragma se output initial=\"seed.frag\"",
 								MAIN),
 						"seed.frag", shader("")),
 				HALF_FLOATS, List.of(), mic);
@@ -264,7 +264,7 @@ public class SoundInputTest {
 	public void anUndrawnShaderDoesNotReadTheOwnSound() {
 		var engine = new FakeEngine(new FakeGlDevice(), prepare(
 						"main.frag", lines(
-								"#pragma se target initial=\"seed.frag\"",
+								"#pragma se output initial=\"seed.frag\"",
 								MAIN),
 						"seed.frag", lines("#pragma se input sound",
 								"uniform highp sampler2D heard;", MAIN)),
@@ -317,7 +317,7 @@ public class SoundInputTest {
 		var engine = new FakeEngine(device, prepare("main.frag", lines(
 						"#pragma se input \"main.frag\" frame=previous",
 						"uniform sampler2D self;",
-						"#pragma se target initial=\"seed.frag\"",
+						"#pragma se output initial=\"seed.frag\"",
 						MAIN),
 				"seed.frag", shader("")), HALF_FLOATS, List.of(), mic);
 		engine.resize(8, 4);
@@ -401,7 +401,7 @@ public class SoundInputTest {
 		// Passes go by path where nothing orders them: a.frag first.
 		var engine = new FakeEngine(device, prepare(
 						"main.frag", lines(
-								"#pragma se target initial=\"a.frag\"",
+								"#pragma se output initial=\"a.frag\"",
 								shader("")),
 						"a.frag", shader("")),
 				HALF_FLOATS, List.of(), mic);

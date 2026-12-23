@@ -1,6 +1,9 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Input;
 import de.markusfisch.android.shadereditor.project.HostDirective.Target;
@@ -16,6 +19,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Target;
  *                   {@link RenderPlan.Program}
  * @param controls   what the author lets others turn, in order
  * @param target     null when there is none
+ * @param said       what a line says of its outputs, by location
  * @param sound      the shader whose pixels are its sound, or null
  * @param references paths that invalid directives name: not in inputs
  *                   nor the target, and still files the build depends on
@@ -26,7 +30,6 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Target;
  *                   mainImage as Shadertoy's form does, 0 if none
  * @param outputs    its out variables, which an input reads by name;
  *                   none of a vertex shader
- * @param outputFormats what the text says of the formats of single ones
  * @param draw       what a vertex shader draws, or null
  */
 record PassSource(
@@ -37,6 +40,7 @@ record PassSource(
 		List<Input> inputs,
 		List<Control> controls,
 		Target target,
+		Map<Integer, HostDirective.Output> said,
 		HostDirectives.Reference sound,
 		List<HostDirectives.Reference> references,
 		List<ProjectDiagnostic> diagnostics,
@@ -44,7 +48,6 @@ record PassSource(
 		boolean entryPoint,
 		int shaderToyLine,
 		List<PassOutputs.Output> outputs,
-		List<HostDirectives.OutputFormat> outputFormats,
 		HostDirective.Draw draw) {
 	PassSource {
 		lines = List.copyOf(lines);
@@ -54,6 +57,14 @@ record PassSource(
 		references = List.copyOf(references);
 		diagnostics = List.copyOf(diagnostics);
 		outputs = List.copyOf(outputs);
-		outputFormats = List.copyOf(outputFormats);
+		said = Collections.unmodifiableMap(new TreeMap<>(said));
+	}
+
+	/** What the target holds at location; gl_FragColor is at 0. */
+	HostDirective.Format format(int location) {
+		HostDirective.Output own = said.get(location);
+		return PassOutputs.format(outputs, location, own != null &&
+				own.format() != null ? own.format()
+				: HostDirective.Format.RGBA8);
 	}
 }

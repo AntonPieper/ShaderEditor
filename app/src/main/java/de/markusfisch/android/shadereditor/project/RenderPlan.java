@@ -157,11 +157,18 @@ public record RenderPlan(
 	}
 
 	/**
+	 * What the output at location starts as on reset, as a line of file
+	 * says: an image, or an output of a pass drawn once with time and frame
+	 * at zero.
+	 */
+	public record Start(int location, Source source, ProjectPath file,
+			int line) {
+	}
+
+	/**
 	 * One draw per project frame into its own target.
 	 *
-	 * @param initial  what its history starts as on reset: an image, a pass
-	 *                 drawn once with time and frame at zero, or null for
-	 *                 opaque black
+	 * @param starts   what its outputs start as; the others are black
 	 * @param history  whether a declared input reads its previous frame
 	 * @param perFrame false for a pass only drawn on reset, as an initial
 	 *                 source
@@ -172,24 +179,25 @@ public record RenderPlan(
 			int program,
 			List<Input> inputs,
 			Target target,
-			Source initial,
+			List<Start> starts,
 			boolean history,
 			boolean perFrame,
 			HostDirective.Draw draw) {
 		public Pass {
 			inputs = List.copyOf(inputs);
+			starts = List.copyOf(starts);
 		}
 
 		public Pass(int program, List<Input> inputs, Target target,
-				Source initial, boolean history, boolean perFrame) {
-			this(program, inputs, target, initial, history, perFrame, null);
+				List<Start> starts, boolean history, boolean perFrame) {
+			this(program, inputs, target, starts, history, perFrame, null);
 		}
 
 		// One that covers its target reads as a plan always said.
 		@Override
 		public String toString() {
 			return "Pass[program=" + program + ", inputs=" + inputs +
-					", target=" + target + ", initial=" + initial +
+					", target=" + target + ", starts=" + starts +
 					", history=" + history + ", perFrame=" + perFrame +
 					(draw != null ? ", draw=" + draw : "") + "]";
 		}
@@ -323,6 +331,8 @@ public record RenderPlan(
 	 * width and height are 0, else that fixed size.
 	 *
 	 * @param scale   a decimal with at most six digits after the point
+	 * @param format  of the output where no out variable has one: of
+	 *                gl_FragColor, said on formatLine of the pass file
 	 * @param present how the running shader's output is scaled to the
 	 *                surface; no effect on other passes
 	 * @param fps     the most often the pass is drawn a second, and of the
@@ -339,6 +349,7 @@ public record RenderPlan(
 			int width,
 			int height,
 			Format format,
+			int formatLine,
 			Filter present,
 			int fps,
 			int steps,
@@ -347,9 +358,10 @@ public record RenderPlan(
 			ProjectPath file,
 			int line) {
 		// target may be null.
-		public static Target of(HostDirective.Target target, ProjectPath file) {
+		public static Target of(HostDirective.Target target, Format format,
+				int formatLine, ProjectPath file) {
 			if (target == null) {
-				return new Target(1, 0, 0, Format.RGBA8, Filter.NEAREST,
+				return new Target(1, 0, 0, format, formatLine, Filter.NEAREST,
 						0, 1, 1, HostDirective.Order.DOWN, file, 0);
 			}
 			boolean fixed = target.width() != null;
@@ -357,7 +369,7 @@ public record RenderPlan(
 					target.scale() != null ? target.scale() : 1,
 					fixed ? target.width() : 0,
 					fixed ? target.height() : 0,
-					target.format() != null ? target.format() : Format.RGBA8,
+					format, formatLine,
 					target.present() != null ? target.present() : Filter.NEAREST,
 					target.fps() != null ? target.fps() : 0,
 					target.steps() != null ? target.steps() : 1,

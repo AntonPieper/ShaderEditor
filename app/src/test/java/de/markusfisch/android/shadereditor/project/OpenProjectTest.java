@@ -5526,7 +5526,7 @@ public class OpenProjectTest {
 				"uniform sampler2D ink;\n" +
 				"#pragma se input \"../textures/noise.png\"\n" +
 				"uniform sampler2D paper;\n" + SHADER);
-		write("Ink/ink.frag", "#pragma se target initial=\"seed.frag\"\n" +
+		write("Ink/ink.frag", "#pragma se output initial=\"seed.frag\"\n" +
 				"#pragma se input \"ink.frag\" frame=previous\n" +
 				"uniform sampler2D ink;\n" +
 				"#include \"../lib/noise.glsl\"\n" +

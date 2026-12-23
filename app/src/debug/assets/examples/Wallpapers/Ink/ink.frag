@@ -8,7 +8,8 @@ precision mediump float;
 // and on every restart, it is what seed.frag draws. Drawn at most 60
 // times a second, also on a screen of 120, as it adds and fades ink by
 // the frame.
-#pragma se target scale=0.5 initial="seed.frag" fps=60
+#pragma se target scale=0.5 fps=60
+#pragma se output initial="seed.frag"
 // This pass's own picture of the frame before, read between pixels as
 // the ink moves less than a pixel a frame.
 #pragma se input "ink.frag" frame=previous filter=linear

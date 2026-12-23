@@ -133,21 +133,20 @@ public class HostDirectiveTest {
 
 	@Test
 	public void parsesEveryTargetProperty() {
-		Target scaled = target("scale=0.5 format=rgba16f " +
-				"initial=\"start.png\" present=linear");
+		Target scaled = target("scale=0.5 present=linear");
 		assertEquals(0.5, scaled.scale(), 0);
 		assertNull(scaled.width());
-		assertEquals(Format.RGBA16F, scaled.format());
-		assertEquals(path("shaders/start.png"), scaled.initial());
 		assertEquals(Filter.LINEAR, scaled.present());
-		Target sized = target("size=320x200 format=rgba8 present=nearest");
+		Target sized = target("size=320x200 present=nearest");
 		assertNull(sized.scale());
 		assertEquals(320, (int) sized.width());
 		assertEquals(200, (int) sized.height());
-		assertEquals(Format.RGBA8, sized.format());
-		assertNull(sized.initial());
 		assertEquals(0.25, target("scale=.25").scale(), 0);
 		assertEquals(1.0, target("scale=1").scale(), 0);
+		var output = parse("se output format=rgba16f initial=\"start.png\"")
+				.output();
+		assertEquals(Format.RGBA16F, output.format());
+		assertEquals(path("shaders/start.png"), output.initial());
 	}
 
 	@Test
@@ -174,7 +173,7 @@ public class HostDirectiveTest {
 
 	@Test
 	public void rejectsMisspelledNamespace() {
-		for (String command : List.of("input", "target", "output")) {
+		for (String command : List.of("input", "target")) {
 			for (String separator : List.of(".", "::", "_")) {
 				ProjectDiagnostic error = HostDirective.checkSpelling(
 						"se" + separator + command + " x", AT);
@@ -207,10 +206,10 @@ public class HostDirectiveTest {
 		assertError("filter=nearest|linear", "se input \"a.png\" filter=cubic");
 		assertError("Invalid wrap", "se input \"a.png\" wrap=clamp,");
 		assertError("Invalid wrap", "se input \"a.png\" wrap=clamp,clamp,clamp");
-		assertError("format=r8|rg8|rgba8|r16f|rg16f|rgba16f|r32f|rg32f|rgba32f", "se target format=rgb8");
+		assertError("format=r8|rg8|rgba8|r16f|rg16f|rgba16f|r32f|rg32f|rgba32f", "se output format=rgb8");
 		assertError("Invalid scale", "se target scale=1e-1");
 		assertError("Invalid size", "se target size=12");
-		assertError("double quotes", "se target initial=start.png");
+		assertError("double quotes", "se output initial=start.png");
 		assertError("closing quote", "se input \"a.png");
 	}
 
@@ -295,7 +294,7 @@ public class HostDirectiveTest {
 	@Test
 	public void acceptsAnyFileNameAndLeavesItsOptionsToTheBuild() {
 		assertEquals(List.of(), parse("se input \"a.gif\"").diagnostics());
-		assertEquals(List.of(), parse("se target initial=\"a.txt\"")
+		assertEquals(List.of(), parse("se output initial=\"a.txt\"")
 				.diagnostics());
 		assertEquals(List.of(), parse("se input \"a.png\" frame=previous")
 				.diagnostics());

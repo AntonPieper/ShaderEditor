@@ -1,5 +1,5 @@
 #version 300 es
-#pragma se target size=512x512 levels=10 order=up format=rgba16f
+#pragma se target size=512x512 levels=10 order=up
 precision highp float;
 
 // Another pass is read by its real levels.
@@ -12,6 +12,7 @@ uniform highp sampler2D before;
 
 uniform int level;
 uniform vec2 resolution;
+#pragma se output format=rgba16f
 out vec4 fragColor;
 
 void main() {

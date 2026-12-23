@@ -18,6 +18,7 @@ import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
+import de.markusfisch.android.shadereditor.project.PassOutputs;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
@@ -546,22 +547,28 @@ public final class LegacyShaderConverter {
 			files.put(shader, PresetShader.text("../" + image,
 					preset.width(), preset.height()));
 			origins.put(shader, at);
-			target.add("initial=\"" + shader + "\"");
+			// Of several outputs the one the old renderer showed.
+			int line = PassOutputs.lineOf(scan, 0);
+			insert(line > 0 ? line : version() + 1, new Line("#pragma se output initial=\"" +
+					shader + "\"", -at));
 		}
 		if (settings.mag() == Filter.LINEAR) {
 			target.add("present=linear");
 		}
 		if (!target.isEmpty()) {
-			int version = 0;
-			for (PreprocessorScan.Directive d : scan.directives()) {
-				if (d.kind() == PreprocessorScan.Kind.VERSION) {
-					version = d.line();
-					break;
-				}
-			}
-			insert(version + 1, new Line("#pragma se target " +
+			insert(version() + 1, new Line("#pragma se target " +
 					String.join(" ", target), -at));
 		}
+	}
+
+	// The line of #version, or 0.
+	private int version() {
+		for (PreprocessorScan.Directive d : scan.directives()) {
+			if (d.kind() == PreprocessorScan.Kind.VERSION) {
+				return d.line();
+			}
+		}
+		return 0;
 	}
 
 	private LibraryTexture findPreset(String name) {

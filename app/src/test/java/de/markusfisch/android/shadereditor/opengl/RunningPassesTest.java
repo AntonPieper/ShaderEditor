@@ -107,7 +107,7 @@ public class RunningPassesTest {
 	@Test
 	public void everyRowSaysWhereItsSizeIsWritten() {
 		var ink = example("Wallpapers/Ink/main.frag").rows();
-		// ink.frag: "#pragma se target scale=0.5 initial=..." on line 11.
+		// ink.frag: "#pragma se target scale=0.5" on line 11.
 		assertEquals(new RunningPasses.SizeLine(path("Wallpapers/Ink/ink.frag"), 11,
 						true, 0.5, 0, 0),
 				ink.get(1).sizeLine());
@@ -134,7 +134,7 @@ public class RunningPassesTest {
 						"uniform sampler2D a;",
 						MAIN),
 				"a.frag", lines(
-						"#pragma se target initial=\"seed.frag\"",
+						"#pragma se output initial=\"seed.frag\"",
 						MAIN),
 				"seed.frag", MAIN), 3);
 		var rows = engine.runtime.running().rows();

@@ -1,0 +1,131 @@
+package de.markusfisch.android.shadereditor.project;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Host lines as they were written before the format and the start of an
+ * output stood at the output, written as they are now; nothing else of a
+ * text changes. The build refuses the old ones, each at its line.
+ */
+public final class OldLines {
+	private static final Pattern TARGET = Pattern.compile(
+			"^\\s*#\\s*pragma\\s+se\\s+target\\b.*", Pattern.DOTALL);
+	private static final Pattern OF_OUTPUT = Pattern.compile(
+			"\\s(format=[^\\s/]+|initial=\"[^\"]*\")");
+	private static final Pattern EMPTY = Pattern.compile(
+			"(\\s*#\\s*pragma\\s+se\\s+)target\\s*(//.*)?");
+
+	private OldLines() {
+	}
+
+	/** Whether the line is one that {@link #update} writes anew. */
+	public static boolean has(String line) {
+		String code = PreprocessorScan.code(line);
+		return TARGET.matcher(code).matches() &&
+				OF_OUTPUT.matcher(code).find();
+	}
+
+	/** The text of file as it is written now; the same when it is new. */
+	public static String update(ProjectPath file, String text) {
+		List<String> lines = new ArrayList<>(Arrays.asList(
+				text.split("\n", -1)));
+		PreprocessorScan scan = PreprocessorScan.scan(lines, null);
+		for (PreprocessorScan.Directive directive : scan.directives()) {
+			int line = directive.line() - 1;
+			if (directive.kind() == PreprocessorScan.Kind.PRAGMA &&
+					directive.end() == directive.line() &&
+					has(scan.code().get(line))) {
+				toOutputs(file, lines, line, scan);
+				return String.join("\n", lines);
+			}
+		}
+		return text;
+	}
+
+	// The format was of every output, what it starts as of the one the
+	// pass reads of the frame before, or of the one at location 0.
+	private static void toOutputs(ProjectPath file, List<String> lines,
+			int line, PreprocessorScan scan) {
+		StringBuilder left = new StringBuilder(lines.get(line));
+		String format = "", initial = "";
+		Matcher options = OF_OUTPUT.matcher(scan.code().get(line));
+		while (options.find()) {
+			String option = options.group(1);
+			left.delete(options.start() - lines.get(line).length() +
+					left.length(), options.end() -
+					lines.get(line).length() + left.length());
+			if (option.startsWith("initial=")) {
+				initial = " " + option;
+			} else if (!option.endsWith("ui")) {
+				format = " " + option;
+			}
+		}
+		String old = left.toString();
+		List<PassOutputs.Output> outputs = PassOutputs.scan(scan.code(),
+				scan.depths());
+		int started = started(file, scan, outputs);
+		String end = old.endsWith("\r") ? "\r" : "";
+		// By the line, from 0, that each new one goes before.
+		Map<Integer, String> added = new TreeMap<>();
+		boolean one = PassOutputs.above(outputs, 0) >= 0;
+		for (PassOutputs.Output output : outputs) {
+			String says = (output.format() == null ? format : "") +
+					(one || output.location() == started ? initial : "");
+			if (!output.conditional() && !says.isEmpty()) {
+				added.put(output.line() - 1, says);
+			}
+		}
+		if (added.isEmpty() && !(format + initial).isEmpty() &&
+				(outputs.isEmpty() || outputs.get(0).format() == null ||
+						!initial.isEmpty())) {
+			added.put(line + 1, format + initial);
+		}
+		Matcher empty = EMPTY.matcher(old);
+		boolean gone = empty.matches();
+		String note = gone && empty.group(2) != null
+				? " " + empty.group(2).stripTrailing() : "";
+		List<String> updated = new ArrayList<>();
+		for (int i = 0; i <= lines.size(); ++i) {
+			String says = added.get(i);
+			if (says != null) {
+				updated.add("#pragma se output" + says + note + end);
+				note = "";
+			}
+			if (i < lines.size() && (i != line || !gone)) {
+				updated.add(i == line ? old : lines.get(i));
+			}
+		}
+		lines.clear();
+		lines.addAll(updated);
+	}
+
+	private static int started(ProjectPath file, PreprocessorScan scan,
+			List<PassOutputs.Output> outputs) {
+		int started = Integer.MAX_VALUE;
+		for (PreprocessorScan.Directive directive : scan.directives()) {
+			HostDirective parsed = directive.kind() ==
+					PreprocessorScan.Kind.PRAGMA &&
+					HostDirective.isHostPragma(directive.argument())
+					? HostDirective.parse(directive.argument(),
+					new SourceLocation(file, directive.line(), null)) : null;
+			HostDirective.Input input = parsed != null ? parsed.input() : null;
+			if (input == null || !file.equals(input.source()) ||
+					input.frame() != HostDirective.Frame.PREVIOUS) {
+				continue;
+			}
+			int read = 0;
+			for (PassOutputs.Output output : outputs) {
+				read = output.name().equals(input.output())
+						? output.location() : read;
+			}
+			started = Math.min(started, read);
+		}
+		return started == Integer.MAX_VALUE ? 0 : started;
+	}
+}

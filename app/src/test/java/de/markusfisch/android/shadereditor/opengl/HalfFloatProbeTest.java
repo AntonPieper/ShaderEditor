@@ -120,11 +120,11 @@ public class HalfFloatProbeTest {
 						"void main(void) { gl_FragColor = " +
 								"texture2D(hdr16, vec2(0.0)) + " +
 								"texture2D(hdr8, vec2(0.0)); }"),
-				"hdr16.frag", lines("#pragma se target format=rgba16f",
+				"hdr16.frag", lines("#pragma se output format=rgba16f",
 						PRECISION, MAIN),
 				"hdr8.frag", lines(PRECISION, MAIN))));
 		assertEquals(List.of(error("main.frag")), refused(prepare(
-				"main.frag", lines("#pragma se target format=rgba16f",
+				"main.frag", lines("#pragma se output format=rgba16f",
 						PRECISION, MAIN))));
 		var k = refused(prepare(
 				"main.frag", lines(PRECISION,
@@ -133,14 +133,14 @@ public class HalfFloatProbeTest {
 						"void main(void) { gl_FragColor = " +
 								"texture2D(state, vec2(0.0)); }"),
 				"state.frag", lines(
-						"#pragma se target format=rgba16f " +
+						"#pragma se output format=rgba16f " +
 								"initial=\"seed.frag\"",
 						"#pragma se input \"state.frag\" frame=previous",
 						"uniform highp sampler2D previous;",
 						PRECISION,
 						"void main(void) { gl_FragColor = " +
 								"texture2D(previous, vec2(0.0)); }"),
-				"seed.frag", lines("#pragma se target format=rgba16f",
+				"seed.frag", lines("#pragma se output format=rgba16f",
 						PRECISION, MAIN)));
 		assertTrue(k.toString(), k.contains(error("state.frag")));
 		assertTrue(k.toString(), k.contains(error("seed.frag")));

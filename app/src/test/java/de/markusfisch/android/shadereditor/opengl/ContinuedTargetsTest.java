@@ -88,7 +88,7 @@ public class ContinuedTargetsTest {
 	public void aPassOfAnotherSizeOrFormatStartsAgain() {
 		for (String target : new String[]{
 				"#pragma se target scale=0.5",
-				"#pragma se target format=rgba16f"}) {
+				"#pragma se output format=rgba16f"}) {
 			var drawing = engine("");
 			var made = targets(drawing);
 			drawing.draw(0);

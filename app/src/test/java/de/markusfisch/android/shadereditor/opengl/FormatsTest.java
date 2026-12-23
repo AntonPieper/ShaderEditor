@@ -88,15 +88,13 @@ public class FormatsTest {
 	@Test
 	public void gles3DrawsEightBitByItselfAndHalfFloatsWithRgba16fsExtension() {
 		var bare = TargetFormats.of(3, "");
-		assertEquals(EnumSet.of(Format.R8, Format.RG8, Format.RGBA8,
-						Format.R32UI, Format.RG32UI, Format.RGBA32UI),
+		assertEquals(EnumSet.of(Format.R8, Format.RG8, Format.RGBA8),
 				bare.drawn());
 		assertEquals(EnumSet.of(Format.R8, Format.RG8, Format.RGBA8,
-						Format.R16F, Format.RG16F, Format.RGBA16F,
-						Format.R32UI, Format.RG32UI, Format.RGBA32UI),
+						Format.R16F, Format.RG16F, Format.RGBA16F),
 				TargetFormats.of(3, "GL_EXT_color_buffer_half_float").drawn());
 		// The 32-bit ones need EXT_color_buffer_float only, not half floats.
-		assertEquals(EnumSet.allOf(Format.class),
+		assertEquals(EnumSet.range(Format.R8, Format.RGBA32F),
 				TargetFormats.of(3, "GL_EXT_color_buffer_float").drawn());
 	}
 
@@ -161,7 +159,7 @@ public class FormatsTest {
 	@Test
 	public void aPassOfOneChannelAllocatesATextureOfOneChannel() {
 		var engine = new FakeEngine(prepare("main.frag", lines(
-				"#pragma se target format=rg16f", MAIN)), 3);
+				"#pragma se output format=rg16f", MAIN)), 3);
 		assertNotNull(engine.runtime);
 		engine.resize(8, 4);
 		engine.draw(0);

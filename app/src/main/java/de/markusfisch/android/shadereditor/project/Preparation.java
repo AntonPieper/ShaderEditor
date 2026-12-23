@@ -235,12 +235,9 @@ public record Preparation(
 							node.file);
 				}
 			}
-			if (node.initialPass != null) {
-				role(kinds, of, node.initialPass.file,
-						FileRole.Kind.FIRST_FRAME, node.file);
-			} else if (node.initialImage != null) {
-				role(kinds, of, node.initialImage, FileRole.Kind.FIRST_FRAME,
-						node.file);
+			for (PassGraph.Start start : node.starts) {
+				role(kinds, of, start.pass() != null ? start.pass().file
+						: start.image(), FileRole.Kind.FIRST_FRAME, node.file);
 			}
 		}
 		Map<ProjectPath, FileRole> roles = new LinkedHashMap<>();
@@ -371,15 +368,22 @@ public record Preparation(
 			programs.add(program(node));
 			List<RenderPlan.Input> inputs = inputs(node, self, index,
 					diagnostics);
-			Source initial = null;
-			if (node.initialPass != null) {
-				initial = Source.pass(index.get(node.initialPass));
-			} else if (node.initialImage != null) {
-				initial = Source.image(node.initialImage);
+			List<RenderPlan.Start> starts = new ArrayList<>();
+			for (PassGraph.Start start : node.starts) {
+				starts.add(new RenderPlan.Start(start.location(),
+						start.pass() != null ? Source.pass(
+								index.get(start.pass()), start.from())
+								: Source.image(start.image()),
+						start.said().file(), start.said().line()));
 			}
+			HostDirective.Output said = node.source.said().get(0);
 			passes.add(new RenderPlan.Pass(self, inputs,
-					RenderPlan.Target.of(node.source.target(), node.file),
-					initial, node.history, node.perFrame,
+					RenderPlan.Target.of(node.source.target(),
+							node.source.outputs().isEmpty()
+									? node.source.format(0)
+									: HostDirective.Format.RGBA8,
+							said != null ? said.line() : 0, node.file),
+					starts, node.history, node.perFrame,
 					node.vertex != null ? node.vertex.draw() : null));
 		}
 		List<Integer> reset = new ArrayList<>();
@@ -407,7 +411,7 @@ public record Preparation(
 			return null;
 		}
 		RenderPlan.Target target = new RenderPlan.Target(1,
-				RenderPlan.SOUND_BLOCK, 1, HostDirective.Format.RGBA16F,
+				RenderPlan.SOUND_BLOCK, 1, HostDirective.Format.RGBA16F, 0,
 				HostDirective.Filter.NEAREST, 0, 1, 1,
 				HostDirective.Order.DOWN, node.file, 0);
 		HostDirectives.Reference at = graph.entry.source.sound();
@@ -419,7 +423,7 @@ public record Preparation(
 				node.source.head(), null, highest(node.source.outputs()));
 		return new RenderPlan.Sound(new RenderPlan(List.of(program),
 				List.of(new RenderPlan.Pass(0, inputs(node, 0, Map.of(),
-						diagnostics), target, null, node.history, true)), 0,
+						diagnostics), target, List.of(), node.history, true)), 0,
 				List.of()), at.file(), at.line());
 	}
 

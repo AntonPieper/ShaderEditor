@@ -217,7 +217,7 @@ public class PassStepsTest {
 						"#pragma se input \"sim.frag\"",
 						"uniform sampler2D now;", CLOCK),
 				"sim.frag", lines(
-						"#pragma se target steps=3 initial=\"seed.frag\"",
+						"#pragma se target steps=3\n#pragma se output initial=\"seed.frag\"",
 						"uniform sampler2D backbuffer;", CLOCK),
 				"seed.frag", CLOCK), 3);
 		engine.resize(8, 4);

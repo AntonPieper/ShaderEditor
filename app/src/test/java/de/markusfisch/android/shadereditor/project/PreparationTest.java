@@ -81,19 +81,19 @@ public class PreparationTest {
 										Mipmap.NONE, Wrap.REPEAT, Wrap.REPEAT),
 								path("main.frag"), 6)),
 				main.inputs());
-		assertEquals(new RenderPlan.Target(0.5, 0, 0, Format.RGBA8,
+		assertEquals(new RenderPlan.Target(0.5, 0, 0, Format.RGBA8, 0,
 				Filter.LINEAR, 0, 1, 1, Order.DOWN, path("main.frag"), 8), main.target());
 		assertEquals(Source.pass(0),
 				plan.passes().get(1).inputs().get(0).source());
 		assertEquals(Source.pass(0),
 				plan.passes().get(2).inputs().get(0).source());
-		assertEquals(new RenderPlan.Target(1, 0, 0, Format.RGBA8,
+		assertEquals(new RenderPlan.Target(1, 0, 0, Format.RGBA8, 0,
 				Filter.NEAREST, 0, 1, 1, Order.DOWN, path("pass/d.glsl"), 0),
 				plan.passes().get(0).target());
 		for (Pass pass : plan.passes()) {
 			assertTrue(pass.perFrame());
 			assertFalse(pass.history());
-			assertNull(pass.initial());
+			assertEquals(List.of(), pass.starts());
 		}
 
 		Program program = plan.programs().get(3);
@@ -236,7 +236,7 @@ public class PreparationTest {
 	public void plansInitialSourcesInResetOrder() {
 		RenderPlan plan = prepare(new MemoryProjectFiles()
 				.put("main.frag", lines(
-						"#pragma se target initial=\"i.glsl\"",
+						"#pragma se output initial=\"i.glsl\"",
 						"uniform sampler2D backbuffer;",
 						"#pragma se input \"p.glsl\"",
 						"uniform sampler2D p;",
@@ -246,7 +246,7 @@ public class PreparationTest {
 						"uniform sampler2D p;",
 						MAIN))
 				.put("p.glsl", lines(
-						"#pragma se target initial=\"seed.png\"",
+						"#pragma se output initial=\"seed.png\"",
 						"uniform sampler2D backbuffer;",
 						MAIN))
 				.put("seed.png", Pictures.png(1))).plan();
@@ -255,8 +255,9 @@ public class PreparationTest {
 				programFiles(plan));
 		assertEquals(List.of(0, 2), plan.reset());
 		assertEquals(Source.image(path("seed.png")),
-				plan.passes().get(0).initial());
-		assertEquals(Source.pass(1), plan.passes().get(2).initial());
+				plan.passes().get(0).starts().get(0).source());
+		assertEquals(Source.pass(1),
+				plan.passes().get(2).starts().get(0).source());
 		assertFalse(plan.passes().get(1).perFrame());
 		assertTrue(plan.passes().get(0).perFrame());
 	}
@@ -375,7 +376,7 @@ public class PreparationTest {
 						"uniform sampler2D b;",
 						"#pragma se input \"c.glsl\"",
 						"float notADeclaration;",
-						"#pragma se target bogus=1 initial=\"seed.png\"",
+						"#pragma se output bogus=1 initial=\"seed.png\"",
 						MAIN))
 				.put("a.png", Pictures.png(1))
 				.put("b.png", Pictures.png(1))
@@ -522,7 +523,7 @@ public class PreparationTest {
 				.put("main.frag", lines(
 						input("texture.frag", "a"),
 						input("pass.png", "b"),
-						"#pragma se target initial=\"seed\"",
+						"#pragma se output initial=\"seed\"",
 						MAIN))
 				// A picture named like a shader, a shader named like a
 				// picture, and a picture without an ending.
@@ -539,7 +540,7 @@ public class PreparationTest {
 		assertEquals(Sampling.IMAGE, main.inputs().get(0).sampling());
 		assertEquals(Source.pass(0), main.inputs().get(1).source());
 		assertEquals(NEAREST, main.inputs().get(1).sampling());
-		assertEquals(Source.image(path("seed")), main.initial());
+		assertEquals(Source.image(path("seed")), main.starts().get(0).source());
 		assertEquals(List.of("main.frag", "texture.frag", "pass.png", "seed"),
 				filePaths(preparation));
 	}
@@ -856,7 +857,7 @@ public class PreparationTest {
 		assertEquals(1, sound.line());
 		assertEquals(List.of("Song.frag"), programFiles(sound.plan()));
 		Pass pass = sound.plan().passes().get(0);
-		assertEquals(new RenderPlan.Target(1, 256, 1, Format.RGBA16F,
+		assertEquals(new RenderPlan.Target(1, 256, 1, Format.RGBA16F, 0,
 				Filter.NEAREST, 0, 1, 1, Order.DOWN, path("Song.frag"), 0), pass.target());
 		assertTrue(pass.history());
 		assertEquals(Source.image(path("wave.png")),

@@ -1,6 +1,6 @@
 #version 300 es
 // 512 halves down to 1 in 10 levels.
-#pragma se target size=512x512 levels=10 format=rgba16f
+#pragma se target size=512x512 levels=10
 precision highp float;
 
 // Its own file: the level drawn just before, as a plain texture.
@@ -9,6 +9,7 @@ uniform highp sampler2D before;
 
 uniform int level;
 uniform float time;
+#pragma se output format=rgba16f
 out vec4 fragColor;
 
 const int POINTS = 24;

@@ -176,24 +176,17 @@ public class HostDirectivesTest {
 
 	@Test
 	public void parsesEveryTargetProperty() {
-		Target scaled = target("scale=0.5 format=rgba16f " +
-				"initial=\"start.png\" present=linear");
+		Target scaled = target("scale=0.5 present=linear");
 		assertEquals(0.5, scaled.scale(), 0);
 		assertNull(scaled.width());
-		assertEquals(Format.RGBA16F, scaled.format());
-		assertEquals(path("shaders/start.png"), scaled.initial());
 		assertEquals(Filter.LINEAR, scaled.present());
-		Target sized = target("size=320x200 format=rgba8 present=nearest");
+		Target sized = target("size=320x200 present=nearest");
 		assertNull(sized.scale());
 		assertEquals(320, (int) sized.width());
 		assertEquals(200, (int) sized.height());
-		assertEquals(Format.RGBA8, sized.format());
 		assertEquals(Filter.NEAREST, sized.present());
-		assertNull(sized.initial());
 		assertEquals(1.0, target("scale=1").scale(), 0);
 		assertEquals(0.25, target("scale=.25").scale(), 0);
-		assertEquals(path("shaders/init.glsl"),
-				target("initial=\"init.glsl\"").initial());
 	}
 
 	@Test
@@ -264,10 +257,10 @@ public class HostDirectivesTest {
 				TEX);
 		assertError("Invalid wrap",
 				"#pragma se input \"a.png\" wrap=clamp,clamp,clamp", TEX);
-		assertError("format=r8|rg8|rgba8|r16f|rg16f|rgba16f|r32f|rg32f|rgba32f", "#pragma se target format=rgb8");
+		assertError("format=r8|rg8|rgba8|r16f|rg16f|rgba16f|r32f|rg32f|rgba32f", "#pragma se output format=rgb8");
 		assertError("Invalid scale", "#pragma se target scale=1e-1");
 		assertError("Invalid size", "#pragma se target size=12");
-		assertError("double quotes", "#pragma se target initial=start.png");
+		assertError("double quotes", "#pragma se output initial=start.png");
 		assertError("closing quote", "#pragma se input \"a.png", TEX);
 	}
 
@@ -401,7 +394,7 @@ public class HostDirectivesTest {
 				TEX,
 				"#pragma se input \"b.png\" mag=cubic",
 				"uniform sampler2D b;",
-				"#pragma se target initial=\"seed.png\" format=rgb8");
+				"#pragma se output initial=\"seed.png\" format=rgb8");
 		assertEquals(2, result.diagnostics().size());
 		assertEquals(path("shaders/a.png"), single(result.inputs()).source());
 		assertEquals(List.of(
@@ -416,7 +409,7 @@ public class HostDirectivesTest {
 	public void rejectsMoreThanOneTarget() {
 		ProjectDiagnostic error = singleError(parse(
 				"#pragma se target scale=0.5",
-				"#pragma se target format=rgba8"));
+				"#pragma se target fps=30"));
 		assertEquals(2, error.line());
 		assertTrue(error.message().contains("line 1"));
 	}

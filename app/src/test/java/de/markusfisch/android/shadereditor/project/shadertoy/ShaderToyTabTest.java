@@ -41,7 +41,7 @@ public class ShaderToyTabTest {
 				.contains("shaderToyColor = vec4(color.rgb, 1.0);"));
 		Tab pass = ShaderToyProject.tab(TOY, true, null);
 		assertTrue(pass.text().contains("shaderToyColor = color;"));
-		assertTrue(pass.text().contains("#pragma se target format=rgba16f\n"));
+		assertTrue(pass.text().contains("#pragma se output format=rgba16f\n"));
 		assertFalse(pass.text().contains("initial="));
 	}
 

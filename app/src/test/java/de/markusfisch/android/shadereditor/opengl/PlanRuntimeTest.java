@@ -27,7 +27,7 @@ public class PlanRuntimeTest {
 	@Test
 	public void initialWithoutAReadBackbufferWarnsAtLink() {
 		var preparation = prepare("main.frag", lines(
-						"#pragma se target initial=\"seed.png\"",
+						"#pragma se output initial=\"seed.png\"",
 						"uniform sampler2D backbuffer;",
 						MAIN),
 				"seed.png", "png");
@@ -43,7 +43,7 @@ public class PlanRuntimeTest {
 	@Test
 	public void initialWarnsOnceWhenPreparationWarnedAlready() {
 		var preparation = prepare("main.frag", lines(
-						"#pragma se target initial=\"seed.png\"",
+						"#pragma se output initial=\"seed.png\"",
 						MAIN),
 				"seed.png", "png");
 		assertEquals(1, preparation.diagnostics().size());
@@ -199,10 +199,10 @@ public class PlanRuntimeTest {
 						"uniform sampler2D b;",
 						MAIN),
 				"a.frag", lines(
-						"#pragma se target initial=\"seed.frag\"",
+						"#pragma se output initial=\"seed.frag\"",
 						MAIN),
 				"b.frag", lines(
-						"#pragma se target initial=\"seed.frag\"",
+						"#pragma se output initial=\"seed.frag\"",
 						MAIN),
 				"seed.frag", MAIN), 3);
 		engine.resize(8, 4);
@@ -226,7 +226,7 @@ public class PlanRuntimeTest {
 	@Test
 	public void gles2CannotReadOnePassOnResetWithTwoSettings() {
 		var preparation = prepare("main.frag", lines(
-						"#pragma se target initial=\"seed.frag\"",
+						"#pragma se output initial=\"seed.frag\"",
 						"uniform sampler2D backbuffer;",
 						MAIN),
 				"seed.frag", lines(
@@ -454,10 +454,10 @@ public class PlanRuntimeTest {
 		var engine = new FakeEngine(prepare("main.frag", lines(
 						"#pragma se input \"main.frag\" frame=previous",
 						"uniform sampler2D self;",
-						"#pragma se target format=rgba16f initial=\"seed.frag\"",
+						"#pragma se output format=rgba16f initial=\"seed.frag\"",
 						MAIN),
 				"seed.frag", lines(
-						"#pragma se target format=rgba16f",
+						"#pragma se output format=rgba16f",
 						MAIN)), 3);
 		float ceiling = PictureLimit.BALANCED / 255f;
 		engine.pipeline.setLimit(PictureLimit.strength(ceiling));

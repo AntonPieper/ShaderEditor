@@ -85,7 +85,7 @@ public class PassScheduleTest {
 		var plan = plan("main.frag", lines(
 						"#pragma se input \"main.frag\" frame=previous",
 						"uniform sampler2D self;",
-						"#pragma se target initial=\"seed.frag\"",
+						"#pragma se output initial=\"seed.frag\"",
 						MAIN),
 				"seed.frag", MAIN);
 		var schedule = schedule(plan);
@@ -101,7 +101,7 @@ public class PassScheduleTest {
 	@Test
 	public void initialContentThatNothingReadsIsNotDrawn() {
 		var plan = plan("main.frag", lines(
-						"#pragma se target initial=\"seed.frag\"",
+						"#pragma se output initial=\"seed.frag\"",
 						MAIN),
 				"seed.frag", MAIN);
 		var schedule = schedule(plan);
@@ -117,14 +117,14 @@ public class PassScheduleTest {
 		var plan = plan("main.frag", lines(
 						"#pragma se input \"main.frag\" frame=previous",
 						"uniform sampler2D self;",
-						"#pragma se target initial=\"seed.frag\"",
+						"#pragma se output initial=\"seed.frag\"",
 						MAIN),
 				"seed.frag", lines(
 						"#pragma se input \"state.frag\"",
 						"uniform sampler2D state;",
 						MAIN),
 				"state.frag", lines(
-						"#pragma se target initial=\"s.png\"",
+						"#pragma se output initial=\"s.png\"",
 						MAIN),
 				"s.png", PNG);
 		var schedule = schedule(plan);
@@ -146,10 +146,10 @@ public class PassScheduleTest {
 						"uniform sampler2D b;",
 						"#pragma se input \"main.frag\" frame=previous",
 						"uniform sampler2D self;",
-						"#pragma se target initial=\"s.frag\"",
+						"#pragma se output initial=\"s.frag\"",
 						MAIN),
 				"b.frag", lines(
-						"#pragma se target initial=\"t.frag\"",
+						"#pragma se output initial=\"t.frag\"",
 						MAIN),
 				"s.frag", MAIN,
 				"t.frag", lines(
@@ -173,16 +173,14 @@ public class PassScheduleTest {
 						"uniform sampler2D b;",
 						MAIN),
 				"a.frag", lines(
-						"#pragma se target initial=\"seed.frag\"",
+						"#pragma se output initial=\"seed.frag\"",
 						MAIN),
 				"b.frag", lines(
-						"#pragma se target initial=\"seed.frag\"",
+						"#pragma se output initial=\"seed.frag\"",
 						MAIN),
 				"seed.frag", MAIN);
 		var schedule = schedule(plan);
 		assertArrayEquals(passes(plan, "a.frag", "b.frag"), schedule.reset);
-		assertTrue(schedule.drawsInitial(0));
-		assertFalse(schedule.drawsInitial(1));
 	}
 
 	@Test
@@ -194,7 +192,7 @@ public class PassScheduleTest {
 			passes.add(new RenderPlan.Pass(0, List.of(new RenderPlan.Input(
 					"other", TextureKind.FLAT, Source.pass(other),
 					Frame.CURRENT, Sampling.PASS, path("main.frag"), 1)),
-					pass.target(), null, false, true));
+					pass.target(), List.of(), false, true));
 		}
 		var cyclic = new RenderPlan(plan.programs(), passes, 0, List.of());
 		assertThrows(IllegalArgumentException.class,

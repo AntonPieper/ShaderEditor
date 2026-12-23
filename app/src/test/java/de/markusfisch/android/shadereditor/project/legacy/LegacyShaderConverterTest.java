@@ -117,7 +117,7 @@ public class LegacyShaderConverterTest {
 	public void backbufferPresetStartsFromAGeneratedShader() {
 		Result result = convert(lines("uniform sampler2D backbuffer;///p:noise",
 				"void main() {}"));
-		assertEquals(lines("#pragma se target initial=\"presets/noise.frag\"",
+		assertEquals(lines("#pragma se output initial=\"presets/noise.frag\"",
 				"uniform sampler2D backbuffer;",
 				"void main() {}"), result.shader());
 		assertEquals(List.of(new TextureFile("noise", path(
@@ -176,7 +176,7 @@ public class LegacyShaderConverterTest {
 		Result result = LegacyShaderConverter.convert(
 				lines("uniform sampler2D backbuffer;///p:3;"), library,
 				NAMES);
-		assertEquals(lines("#pragma se target initial=\"presets/3.frag\"",
+		assertEquals(lines("#pragma se output initial=\"presets/3.frag\"",
 				"uniform sampler2D backbuffer;"), result.shader());
 		assertEquals(List.of(new TextureFile("3", path("textures/3.png"),
 				false)), result.textures());
@@ -205,7 +205,7 @@ public class LegacyShaderConverterTest {
 						"uniform sampler2D a_b;",
 						"uniform sampler2D backbuffer;///p:a/b;"),
 				name -> new LibraryTexture(false, 8, 4), NAMES);
-		assertEquals(lines("#pragma se target initial=\"presets/a_b_2.frag\"",
+		assertEquals(lines("#pragma se output initial=\"presets/a_b_2.frag\"",
 				"#pragma se input \"textures/a_b.png\" " +
 						"min=nearest mag=linear wrap=repeat",
 				"uniform sampler2D a_b;",

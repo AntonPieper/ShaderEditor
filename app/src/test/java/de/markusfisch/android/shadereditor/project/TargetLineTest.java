@@ -17,13 +17,13 @@ public class TargetLineTest {
 
 	@Test
 	public void replacesTheScaleAndKeepsTheRest() {
-		assertEquals("#pragma se target scale=0.125 format=rgba16f // glow\n",
-				set("#pragma se target scale=0.25 format=rgba16f // glow\n",
+		assertEquals("#pragma se target scale=0.125 present=linear // glow\n",
+				set("#pragma se target scale=0.25 present=linear // glow\n",
 						.125));
 		assertEquals("\t#  pragma\tse  target\tscale=1\n",
 				set("\t#  pragma\tse  target\tscale=0.5\n", 1));
-		assertEquals("a\n#pragma se target scale=0.5 /* x */ format=rgba8\nb",
-				set("a\n#pragma se target scale=0.25 /* x */ format=rgba8\nb",
+		assertEquals("a\n#pragma se target scale=0.5 /* x */ present=linear\nb",
+				set("a\n#pragma se target scale=0.25 /* x */ present=linear\nb",
 						.5));
 	}
 
@@ -43,8 +43,8 @@ public class TargetLineTest {
 
 	@Test
 	public void addsAScaleToALineWithoutOne() {
-		assertEquals("#pragma se target scale=0.5 format=rgba16f\n",
-				set("#pragma se target format=rgba16f\n", .5));
+		assertEquals("#pragma se target scale=0.5 present=linear\n",
+				set("#pragma se target present=linear\n", .5));
 		assertEquals("#pragma se target scale=0.5\n",
 				set("#pragma se target\n", .5));
 	}
@@ -93,8 +93,8 @@ public class TargetLineTest {
 	public void keepsCrlfOfTheTargetLine() {
 		assertEquals("#pragma se target scale=0.5\r\nx\r\n",
 				set("#pragma se target scale=0.25\r\nx\r\n", .5));
-		assertEquals("#pragma se target scale=0.5 format=rgba8\r\n",
-				set("#pragma se target format=rgba8\r\n", .5));
+		assertEquals("#pragma se target scale=0.5 present=linear\r\n",
+				set("#pragma se target present=linear\r\n", .5));
 	}
 
 	// What the build does not read as a directive is not one.

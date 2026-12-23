@@ -2,7 +2,8 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
@@ -48,34 +49,8 @@ final class Glsl {
 				: PassOutputs.scan(code, scan.depths());
 		List<ProjectDiagnostic> diagnostics = new ArrayList<>(
 				directives.diagnostics());
-		HostDirective.Target target = directives.target();
-		HostDirective.Format format = target != null &&
-				target.format() != null ? target.format()
-				: HostDirective.Format.RGBA8;
-		for (var said : directives.outputs().entrySet()) {
-			List<PassOutputs.Output> all = PassOutputs.inFormat(outputs,
-					said.getKey(), said.getValue().format());
-			if (all.equals(outputs)) {
-				diagnostics.add(new ProjectDiagnostic(
-						ProjectDiagnostic.Severity.ERROR, vertex
-						? "The format of an output is set in the fragment " +
-						"shader, remove this line"
-						: "#pragma se output needs an out variable on the " +
-						"next line, layout(location = 1) out vec4 name;",
-						said.getValue().file(), said.getValue().line()));
-			}
-			outputs = all;
-		}
-		if (outputs.isEmpty() && !vertex && format.whole) {
-			diagnostics.add(new ProjectDiagnostic(
-					ProjectDiagnostic.Severity.ERROR, "format=" +
-					format.name().toLowerCase(Locale.ROOT) + " holds whole " +
-					"numbers, which only an out variable writes: begin " +
-					"with #version 300 es and write out uvec4 color;",
-					target.file(), target.line()));
-		}
 		for (PassOutputs.Problem problem :
-				PassOutputs.problems(outputs, format)) {
+				PassOutputs.problems(outputs)) {
 			SourceLocation at = directives.sourceMap().locate(problem.line());
 			if (at != null && !at.isGenerated()) {
 				diagnostics.add(new ProjectDiagnostic(
@@ -98,6 +73,27 @@ final class Glsl {
 				}
 			}
 		}
+		Map<Integer, HostDirective.Output> said = new TreeMap<>();
+		for (HostDirectives.OutputLine line : directives.outputs()) {
+			HostDirective.Output output = line.said();
+			// An included file speaks of its own outputs only.
+			int location = output.file().equals(file) ||
+					PassOutputs.declares(outputs, line.above())
+					? PassOutputs.above(outputs, line.above()) : -1;
+			String problem = problem(outputs, output, location,
+					said.get(location), vertex);
+			if (problem != null) {
+				diagnostics.add(new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.ERROR, problem,
+						output.file(), output.line()));
+			} else {
+				said.put(location, output);
+			}
+		}
+		for (Map.Entry<Integer, HostDirective.Output> of : said.entrySet()) {
+			outputs = PassOutputs.inFormat(outputs, of.getKey(),
+					of.getValue().format());
+		}
 		boolean main = false;
 		for (String line : code) {
 			if (MAIN.matcher(line).find()) {
@@ -108,12 +104,33 @@ final class Glsl {
 		return new PassSource(directives.lines(), code,
 				directives.sourceMap(), assembly.versionLine(),
 				directives.inputs(), directives.controls(), directives.target(),
-				directives.sound(),
+				said, directives.sound(),
 				directives.references(), diagnostics,
 				assembly.unread(), main,
 				main ? 0 : mainImageLine(code, directives.sourceMap(), file),
-				outputs, List.copyOf(directives.outputs().values()),
-				directives.draw());
+				outputs, directives.draw());
+	}
+
+	// Why output is not what the line says of location, or null; first is
+	// the line that said something of it already.
+	private static String problem(List<PassOutputs.Output> outputs,
+			HostDirective.Output output, int location,
+			HostDirective.Output first, boolean vertex) {
+		if (vertex) {
+			return "An output of a pass is written in its fragment shader, " +
+					"move this line there";
+		} else if (location < 0) {
+			return "This pass has the outputs " + PassOutputs.list(outputs) +
+					": write #pragma se output right above the one it is of";
+		} else if (first != null) {
+			return "Only one #pragma se output for each output, merge it " +
+					"into the one on line " + first.line();
+		}
+		HostDirective.Format own = PassOutputs.format(outputs, location,
+				null);
+		return own != null && output.format() != null
+				? "The type of a whole number is its format, remove format="
+				: null;
 	}
 
 	// Where file itself defines mainImage, not an include of it.

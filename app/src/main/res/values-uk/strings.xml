@@ -695,6 +695,10 @@
 	<string name="fix_insert_semicolon">Insert \';\'</string>
 	<string name="fix_convert_shadertoy">Convert from Shadertoy</string>
 	<string name="fix_add_precision">Add precision</string>
+	<string name="fix_update">Оновити</string>
+	<string name="fix_update_files">Оновити всі файли</string>
+	<string name="lines_not_updated">Нічого не оновлено: %1$s</string>
+	<string name="update_not_undone">Не скасовано: %1$s відтоді змінено</string>
 	<string name="file_not_in_folder">Not in this folder</string>
 	<string name="rename_also">Also change %1$s</string>
 	<string name="rename_undone">Renamed back to %1$s</string>

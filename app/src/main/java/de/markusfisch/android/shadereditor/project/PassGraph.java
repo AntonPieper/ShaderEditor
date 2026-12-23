@@ -31,8 +31,7 @@ final class PassGraph {
 		final List<Edge> inputs = new ArrayList<>();
 		String problem;
 		PassSource source;
-		Node initialPass;
-		ProjectPath initialImage;
+		final List<Start> starts = new ArrayList<>();
 		boolean history;
 		boolean perFrame;
 		// Whether the source, with its includes, has an entry point, as
@@ -65,13 +64,19 @@ final class PassGraph {
 		}
 
 		boolean hasInitial() {
-			return initialPass != null || initialImage != null;
+			return !starts.isEmpty();
 		}
 	}
 
 	// producer is null for an image or an engine sampler.
 	// output is the location of the out variable of the producer it reads.
 	record Edge(HostDirective.Input input, Node producer, int output) {
+	}
+
+	// What said names for the output at location: what a pass draws at
+	// location from, or an image.
+	record Start(HostDirective.Output said, int location, Node pass,
+			int from, ProjectPath image) {
 	}
 
 	private record Link(Node from, Node to, ProjectPath file, int line,
@@ -182,7 +187,9 @@ final class PassGraph {
 		for (Edge edge : node.inputs) {
 			collectControls(edge.producer, seen);
 		}
-		collectControls(node.initialPass, seen);
+		for (Start start : node.starts) {
+			collectControls(start.pass, seen);
+		}
 	}
 
 	// A problem of the file that runs is located at it, so it does not
@@ -233,17 +240,45 @@ final class PassGraph {
 		}
 		addInputs(node, node.source.inputs());
 		vertex(node);
-		HostDirective.Target target = node.source.target();
-		ProjectPath initial = target != null ? target.initial() : null;
-		if (initial != null) {
-			node.initialPass = source(initial, target.file(), target.line());
-			node.initialImage = pictures.contains(initial) ? initial : null;
+		for (Map.Entry<Integer, HostDirective.Output> of :
+				node.source.said().entrySet()) {
+			start(node, of.getKey(), of.getValue());
 		}
 		for (HostDirectives.Reference reference :
 				node.source.references()) {
 			source(reference.path(), reference.file(), reference.line());
 		}
 		return node;
+	}
+
+	private void start(Node node, int location, HostDirective.Output said) {
+		ProjectPath initial = said.initial();
+		Node shader = initial != null
+				? source(initial, said.file(), said.line()) : null;
+		if (shader == null ? !pictures.contains(initial)
+				: shader.source == null) {
+			return;
+		}
+		List<PassOutputs.Output> drawn = shader != null
+				? shader.source.outputs() : List.of();
+		String name = null;
+		for (PassOutputs.Output output : node.source.outputs()) {
+			name = output.location() == location ? output.name() : name;
+		}
+		// One of several is the one of the same name.
+		int from = PassOutputs.above(drawn, 0);
+		for (PassOutputs.Output output : drawn) {
+			from = drawn.size() > 1 && output.name().equals(name)
+					? Math.max(0, output.location()) : from;
+		}
+		if (from < 0) {
+			error(said.file(), said.line(), initial + " has the outputs " +
+					PassOutputs.list(drawn) + ": the one this starts as is " +
+					"the one of the same name" + (name != null ? ", " +
+					name + ", which it lacks" : ""));
+			return;
+		}
+		node.starts.add(new Start(said, location, shader, from, initial));
 	}
 
 	// Why file cannot be a shader in language, or null.
@@ -355,12 +390,11 @@ final class PassGraph {
 		HostDirective.Target target = vertex.target();
 		HostDirective.Draw draw = vertex.draw();
 		// Of several outputs the first that cannot be blended.
-		HostDirective.Format format = null;
+		HostDirective.Format format = node.source.format(0);
 		for (PassOutputs.Output output : node.source.outputs()) {
-			format = format != null && format.bits == 32 ? format
-					: format(node, output.location());
+			format = format.bits == 32 ? format
+					: node.source.format(output.location());
 		}
-		format = format != null ? format : format(node, 0);
 		if (target != null) {
 			error(target.file(), target.line(), "The target of a pass is " +
 					"set in its fragment shader, move this line to " +
@@ -386,7 +420,7 @@ final class PassGraph {
 		} else if (format.bits == 32) {
 			error(draw.file(), draw.line(), "blend=" +
 					draw.blend().name().toLowerCase(Locale.ROOT) + " into " +
-					(format.whole ? "whole numbers is not possible, remove it"
+					(format.whole ? "whole numbers is not possible"
 					: "a 32-bit float target is not possible; write format=" +
 					(format.channels == 4 ? "rgba16f" : format.channels == 2
 					? "rg16f" : "r16f") + " in " + node.file.getFileName()));
@@ -462,10 +496,15 @@ final class PassGraph {
 			error(target.file(), target.line(), "A sound is always drawn " +
 					"256 samples at a time, remove se target");
 		}
-		for (HostDirectives.OutputFormat output :
-				node.source.outputFormats()) {
-			error(output.file(), output.line(), "A sound is always made " +
-					"of the same numbers, remove se output");
+		// The samples are read as floats.
+		for (HostDirective.Output output : node.source.said().values()) {
+			error(output.file(), output.line(), "A sound is always made of " +
+					"the same numbers and starts with none, remove " +
+					"se output");
+		}
+		if (node.source.format(0).whole) {
+			error(from.file(), from.line(), file + " draws whole numbers " +
+					"and makes no sound, write out vec4 there");
 		}
 		HostDirective.Draw draw = node.source.draw();
 		if (draw != null) {
@@ -581,14 +620,6 @@ final class PassGraph {
 		return producer;
 	}
 
-	// What the target of a pass holds at location.
-	private static HostDirective.Format format(Node node, int location) {
-		HostDirective.Target target = node.source.target();
-		return PassOutputs.format(node.source.outputs(), location,
-				target != null && target.format() != null ? target.format()
-						: HostDirective.Format.RGBA8);
-	}
-
 	// The options of an input that depend on what its file is; the
 	// location it reads of a pass.
 	private int check(Node node, HostDirective.Input input,
@@ -601,7 +632,7 @@ final class PassGraph {
 				return 0;
 			}
 			int location = location(input, producer);
-			TextureKind kind = format(producer, location).whole
+			TextureKind kind = producer.source.format(location).whole
 					? TextureKind.WHOLE : TextureKind.FLAT;
 			if (input.texture() != null && input.texture() != kind) {
 				error(input.file(), input.line(), (kind == TextureKind.WHOLE
@@ -660,11 +691,13 @@ final class PassGraph {
 		Map<Node, Set<Link>> current = new HashMap<>();
 		Map<Node, Set<Link>> initial = new HashMap<>();
 		for (Node node : nodes) {
-			Node shader = node.initialPass;
-			if (shader != null) {
-				HostDirective.Target target = node.source.target();
-				link(initial, node, shader, target.file(), target.line(),
-						"starts as");
+			for (Start start : node.starts) {
+				Node shader = start.pass;
+				if (shader == null) {
+					continue;
+				}
+				link(initial, node, shader, start.said.file(),
+						start.said.line(), "starts as");
 				for (Edge edge : shader.inputs) {
 					if (edge.producer != null && edge.producer != shader &&
 							edge.producer.hasInitial()) {
@@ -705,13 +738,16 @@ final class PassGraph {
 			Node node = reset.get(i);
 			if (!node.history && !read.contains(node) &&
 					!mentionsBackbuffer(node)) {
-				HostDirective.Target target = node.source.target();
+				HostDirective.Output said = node.starts.get(0).said;
 				diagnostics.add(Preparation.initialWithoutEffect(node.file,
-						target.file(), target.line()));
-			} else if (node.initialPass != null) {
-				drawn.add(node.initialPass);
-				for (Edge edge : node.initialPass.inputs) {
-					read.add(edge.producer);
+						said.file(), said.line()));
+				continue;
+			}
+			for (Start start : node.starts) {
+				if (start.pass != null && drawn.add(start.pass)) {
+					for (Edge edge : start.pass.inputs) {
+						read.add(edge.producer);
+					}
 				}
 			}
 		}

@@ -241,13 +241,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 			@NonNull List<ProjectDiagnostic> warnings) {
 		for (int i = 0; i < plan.passes().size(); ++i) {
 			var pass = plan.passes().get(i);
-			if (pass.initial() == null || schedule.isInitialized(i)) {
+			if (pass.starts().isEmpty() || schedule.isInitialized(i)) {
 				continue;
 			}
-			var target = pass.target();
+			var start = pass.starts().get(0);
 			var warning = Preparation.initialWithoutEffect(
-					plan.programs().get(pass.program()).file(), target.file(),
-					target.line());
+					plan.programs().get(pass.program()).file(), start.file(),
+					start.line());
 			if (!warnings.contains(warning)) {
 				warnings.add(warning);
 			}
@@ -413,9 +413,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 			paths.addAll(linked.bindings.imagePaths());
 		}
 		for (int pass : schedule.reset) {
-			var initial = plan.passes().get(pass).initial();
-			if (initial.kind() == RenderPlan.Source.Kind.IMAGE) {
-				paths.add(initial.image());
+			for (var start : plan.passes().get(pass).starts()) {
+				if (start.source().kind() == RenderPlan.Source.Kind.IMAGE) {
+					paths.add(start.source().image());
+				}
 			}
 		}
 		var files = new HashMap<ProjectPath, byte[]>();
@@ -469,18 +470,16 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		for (int pass : schedule.reset) {
-			var initial = plan.passes().get(pass).initial();
-			var seed = initial.kind() == RenderPlan.Source.Kind.IMAGE
-					? images.images.get(initial.image())
-					: null;
-			if (seed == null || !keys.add(new PlanBindings.Texture(
-					initial.image(), false))) {
-				continue;
-			}
-			if (seed.width() > maxSize || seed.height() > maxSize) {
-				errors.add(locate(initial.image(), initial.image() + " is " +
-						seed.width() + "x" + seed.height() + ", larger than " +
-						maxSize + ", the largest texture this device supports"));
+			for (var start : plan.passes().get(pass).starts()) {
+				var path = start.source().image();
+				var seed = path != null ? images.images.get(path) : null;
+				if (seed != null && keys.add(new PlanBindings.Texture(path,
+						false)) && (seed.width() > maxSize ||
+						seed.height() > maxSize)) {
+					errors.add(locate(path, path + " is " + seed.width() +
+							"x" + seed.height() + ", larger than " + maxSize +
+							", the largest texture this device supports"));
+				}
 			}
 		}
 		if (errors.isEmpty()) {
@@ -785,7 +784,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			return;
 		}
 		drawPasses(pipeline, builtins, frame, again);
-		var picture = output.drawn();
+		var picture = output.drawn(0);
 		device.applySampling(picture, presentSampling);
 		var texture = picture;
 		if ((shown != plan.output() || shownLocation != 0) &&
@@ -1193,26 +1192,29 @@ final class PlanRuntime implements ShaderSwap.Build {
 				clear(pass, true);
 			}
 		}
-		for (int i = 0; i < schedule.reset.length; ++i) {
-			int pass = schedule.reset[i];
-			var initial = plan.passes().get(pass).initial();
-			GlTexture picture;
-			if (initial.kind() == RenderPlan.Source.Kind.PASS) {
-				if (schedule.drawsInitial(i)) {
-					initializing = true;
-					drawPass(initial.pass(), builtins, frame);
-					initializing = false;
+		// A shader is drawn once for all that start as it.
+		var drawn = new boolean[targets.length];
+		for (int pass : schedule.reset) {
+			for (var start : plan.passes().get(pass).starts()) {
+				var source = start.source();
+				GlTexture picture;
+				if (source.kind() == RenderPlan.Source.Kind.PASS) {
+					if (!drawn[source.pass()]) {
+						drawn[source.pass()] = true;
+						initializing = true;
+						drawPass(source.pass(), builtins, frame);
+						initializing = false;
+					}
+					picture = targets[source.pass()].drawn(source.output());
+				} else {
+					picture = textures.get(new PlanBindings.Texture(
+							source.image(), false));
 				}
-				picture = targets[initial.pass()].drawn();
-			} else {
-				picture = textures.get(new PlanBindings.Texture(
-						initial.image(), false));
-			}
-			if (picture instanceof GlTexture2D texture && pipeline != null) {
-				device.applySampling(texture, Sampling.IMAGE);
-				// Into the out variable the pass reads of itself, as a
-				// reader expects; the others start empty.
-				targets[pass].seed(pipeline, texture, seeded(pass));
+				if (picture instanceof GlTexture2D texture &&
+						pipeline != null) {
+					device.applySampling(texture, Sampling.IMAGE);
+					targets[pass].seed(pipeline, texture, start.location());
+				}
 			}
 		}
 		for (var target : targets) {
@@ -1220,12 +1222,6 @@ final class PlanRuntime implements ShaderSwap.Build {
 				target.updateHistoryMipmaps();
 			}
 		}
-	}
-
-	// The out variable an initial picture is drawn into: the first the
-	// pass reads of the frame before, else the one at location 0.
-	private int seeded(int pass) {
-		return backbuffer[pass] ? 0 : PlanSupport.seeded(plan, pass);
 	}
 
 	// Every level of its target, each as many times as steps= says. On
@@ -1341,7 +1337,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	}
 
 	// A problem with an image, at the first input that reads it, or else
-	// at a target that starts from it.
+	// at an output that starts from it.
 	@NonNull
 	private ProjectDiagnostic locate(
 			@NonNull ProjectPath image,
@@ -1352,10 +1348,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		for (var pass : plan.passes()) {
-			var initial = pass.initial();
-			if (initial != null && image.equals(initial.image())) {
-				return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
-						message, pass.target().file(), pass.target().line());
+			for (var start : pass.starts()) {
+				if (image.equals(start.source().image())) {
+					return new ProjectDiagnostic(
+							ProjectDiagnostic.Severity.ERROR, message,
+							start.file(), start.line());
+				}
 			}
 		}
 		return ProjectDiagnostic.error(message);

@@ -25,8 +25,6 @@ import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
  * @param sound       the shader whose pixels are the sound, or null
  * @param references  paths that invalid directives name: not in inputs
  *                    nor the target, and still files the build depends on
- * @param outputs     the formats of single out variables, by the line of
- *                    the text, from 1, that declares them; 0 for none
  * @param draw        what a vertex shader draws, null when it says nothing
  * @param diagnostics assembly diagnostics followed by directive ones
  */
@@ -36,18 +34,20 @@ public record HostDirectives(
 		List<Input> inputs,
 		List<Control> controls,
 		Target target,
+		List<OutputLine> outputs,
 		Reference sound,
 		List<Reference> references,
-		Map<Integer, OutputFormat> outputs,
 		HostDirective.Draw draw,
 		List<ProjectDiagnostic> diagnostics) {
 	/** A path named on a 1-based line of file. */
 	public record Reference(ProjectPath path, ProjectPath file, int line) {
 	}
 
-	/** What a 1-based line of file says of the declaration after it. */
-	public record OutputFormat(HostDirective.Format format, ProjectPath file,
-			int line) {
+	/**
+	 * A #pragma se output and the line of the text it stands above, from
+	 * 1, where only comments and blank lines are between; 0 for none.
+	 */
+	public record OutputLine(HostDirective.Output said, int above) {
 	}
 
 	// The GLSL types an input can be declared with.
@@ -64,15 +64,13 @@ public record HostDirectives(
 			"[A-Za-z_][A-Za-z0-9_]*|\\S");
 	private static final String SHAPE =
 			"write it as: uniform sampler2D name;";
-	private static final String OUTPUT_SHAPE =
-			"write it as: layout(location = 1) out vec4 name;";
 
 	public HostDirectives {
 		lines = List.copyOf(lines);
 		inputs = List.copyOf(inputs);
 		controls = List.copyOf(controls);
 		references = List.copyOf(references);
-		outputs = Map.copyOf(outputs);
+		outputs = List.copyOf(outputs);
 		diagnostics = List.copyOf(diagnostics);
 	}
 
@@ -86,9 +84,8 @@ public record HostDirectives(
 		diagnostics.addAll(parser.diagnostics);
 		return new HostDirectives(parser.lines, assembly.sourceMap(),
 				parser.inputs, new ArrayList<>(parser.controls.values()),
-				parser.target, parser.sound,
-				parser.references, parser.outputs, parser.draw,
-				diagnostics);
+				parser.target, parser.outputs, parser.sound,
+				parser.references, parser.draw, diagnostics);
 	}
 
 	public String text() {
@@ -119,9 +116,8 @@ public record HostDirectives(
 		private int found;
 		private Target target;
 		private int targetLine;
+		private final List<OutputLine> outputs = new ArrayList<>();
 		private Reference sound;
-		private final Map<Integer, OutputFormat> outputs =
-				new LinkedHashMap<>();
 		private HostDirective.Draw draw;
 		private int drawLine;
 
@@ -158,15 +154,18 @@ public record HostDirectives(
 				HostDirective parsed = HostDirective.parse(argument, at);
 				boolean control = parsed.command() ==
 						HostDirective.Command.CONTROL;
+				// Both stand at a declaration, wherever that is.
+				boolean attached = control || parsed.command() ==
+						HostDirective.Command.OUTPUT;
 				if (here.blockComment()) {
 					error(at, "Block comments are not allowed on a line " +
 							"with a host directive, use a trailing // comment");
-				} else if (at.includedFrom() != null && !control) {
+				} else if (at.includedFrom() != null && !attached) {
 					error(at, "Host directives are not allowed in included " +
 							"files (included from " + at.includedFrom() +
 							"), write them in the shader that includes " +
 							"this file and pass samplers as parameters");
-				} else if (directive.depth() > (control &&
+				} else if (directive.depth() > (attached &&
 						at.includedFrom() != null && here.guarded() ? 1 : 0)) {
 					error(at, "Host directives are not allowed inside " +
 							"#if, #ifdef or #ifndef, move it outside the " +
@@ -277,10 +276,7 @@ public record HostDirectives(
 						directive.diagnostics().isEmpty(), line, at);
 			}
 			if (directive.output() != null) {
-				if (attach(line, at, "output", OUTPUT_SHAPE, true) != null) {
-					outputs.put(found, new OutputFormat(directive.output(),
-							at.file(), at.line()));
-				}
+				outputs.add(new OutputLine(directive.output(), above(line)));
 				return true;
 			}
 			if (directive.command() == HostDirective.Command.CONTROL) {
@@ -288,6 +284,24 @@ public record HostDirectives(
 						control(directive.control(), line, at);
 			}
 			return directive.target() != null || directive.draw() != null;
+		}
+
+		// The next line of code after an output's own, 0 where something
+		// else comes first; another se output is told by who joins them.
+		private int above(int line) {
+			for (int l = line + 1; l <= source.size(); ++l) {
+				SourceAssembly.Line next = source.get(l - 1);
+				PreprocessorScan.Directive directive = next.directive();
+				if (next.at().isGenerated()) {
+					continue;
+				} else if (next.boundary() || directive != null &&
+						!directive.argument().matches("se\\s+output\\b.*")) {
+					return 0;
+				} else if (directive == null && !next.code().isBlank()) {
+					return l;
+				}
+			}
+			return 0;
 		}
 
 		// The declaration under the pragma is read; false after an error.

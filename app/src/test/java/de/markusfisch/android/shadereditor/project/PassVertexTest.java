@@ -359,7 +359,7 @@ public class PassVertexTest {
 	public void aFirstFrameIsOfTheSameBudget() {
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines("#version 300 es",
-						"#pragma se target initial=\"seed.frag\"",
+						"#pragma se output initial=\"seed.frag\"",
 						"uniform sampler2D backbuffer;",
 						FRAGMENT.substring(FRAGMENT.indexOf('\n') + 1)))
 				.put("main.vert", vertex("#pragma se draw points " +
@@ -382,7 +382,7 @@ public class PassVertexTest {
 		// A pass of every frame that another starts as is drawn twice in
 		// the first.
 		files.put("main.frag", lines("#version 300 es",
-				"#pragma se target initial=\"seed.frag\"",
+				"#pragma se output initial=\"seed.frag\"",
 				"#pragma se input \"seed.frag\"",
 				"uniform sampler2D seed;",
 				"uniform sampler2D backbuffer;",
@@ -402,7 +402,7 @@ public class PassVertexTest {
 	public void aFirstFrameNothingReadsIsNotCounted() {
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines("#version 300 es",
-						"#pragma se target initial=\"seed.frag\"",
+						"#pragma se output initial=\"seed.frag\"",
 						FRAGMENT.substring(FRAGMENT.indexOf('\n') + 1)))
 				.put("main.vert", vertex("#pragma se draw points " +
 						"vertices=600000 blend=add"))
@@ -413,12 +413,12 @@ public class PassVertexTest {
 				messages(prepare(files, "main.frag")));
 		// Nor is what a shader reads that is itself not drawn for it.
 		files.put("seed.frag", lines("#version 300 es",
-				"#pragma se target initial=\"first.frag\"",
+				"#pragma se output initial=\"first.frag\"",
 				"#pragma se input \"mid.frag\"",
 				"uniform sampler2D mid;",
 				FRAGMENT.substring(FRAGMENT.indexOf('\n') + 1)));
 		files.put("mid.frag", lines("#version 300 es",
-				"#pragma se target initial=\"first.frag\"",
+				"#pragma se output initial=\"first.frag\"",
 				FRAGMENT.substring(FRAGMENT.indexOf('\n') + 1)));
 		files.put("first.frag", FRAGMENT);
 		files.put("first.vert", vertex("#pragma se draw points " +
@@ -440,7 +440,7 @@ public class PassVertexTest {
 	public void aFullFloatTargetIsNotBlended() {
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines("#version 300 es",
-						"#pragma se target format=rg32f",
+						"#pragma se output format=rg32f",
 						FRAGMENT.substring(FRAGMENT.indexOf('\n') + 1)))
 				.put("main.vert", vertex("#pragma se draw points vertices=5 " +
 						"blend=add"));

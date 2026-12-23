@@ -52,7 +52,7 @@ public class StateGoesOnTest {
 		for (String format : new String[]{"rgba8", "r8", "rg8", "rgba16f",
 				"r16f", "rg16f", "rgba32f", "r32f", "rg32f"}) {
 			engine = engine();
-			var sim = sim("#pragma se target format=" + format);
+			var sim = sim("#pragma se output format=" + format);
 			show(sim, 3);
 			var before = last("state");
 			float[] pixels = write(format, completed());
@@ -70,7 +70,7 @@ public class StateGoesOnTest {
 	// Any 32 bits, those of a NaN too.
 	@Test
 	public void wholeNumbersGoOnInEveryBit() {
-		for (String format : new String[]{"r32ui", "rg32ui", "rgba32ui"}) {
+		for (String format : new String[]{"uint", "uvec2", "uvec4"}) {
 			engine = engine();
 			show(prepare("main.frag", lines("#version 300 es",
 							"#pragma se input \"sim.frag\"",
@@ -79,12 +79,12 @@ public class StateGoesOnTest {
 							"void main() { color = vec4(texelFetch(sim, " +
 									"ivec2(0), 0)); }"),
 					"sim.frag", lines("#version 300 es",
-							"#pragma se target format=" + format,
 							"#pragma se input \"sim.frag\" frame=previous",
 							"uniform highp usampler2D self;",
-							"out highp uvec4 color;",
-							"void main() { color = texelFetch(self, " +
-									"ivec2(0), 0); }")), 3);
+							"out highp " + format + " color;",
+							"void main() { color = " + format +
+									"(texelFetch(self, ivec2(0), 0)); }")),
+					3);
 			float[] pixels = write(format, completed());
 			pause();
 			resume();
@@ -97,7 +97,7 @@ public class StateGoesOnTest {
 		glesVersion = 2;
 		for (String format : new String[]{"rgba8", "rgba16f"}) {
 			engine = engine();
-			show(sim("#pragma se target format=" + format), 2);
+			show(sim("#pragma se output format=" + format), 2);
 			float[] pixels = write(format, completed());
 			pause();
 			resume();
@@ -672,7 +672,7 @@ public class StateGoesOnTest {
 						"uniform sampler2D sim;",
 						"void main() { gl_FragColor = texture2D(sim, " +
 								"vec2(0.0)); }"),
-				"sim.frag", past("#pragma se target initial=\"seed.frag\"",
+				"sim.frag", past("#pragma se output initial=\"seed.frag\"",
 						"sim.frag"),
 				"seed.frag", lines("uniform float seed;",
 						"void main() { gl_FragColor = vec4(1.0); }"));
@@ -691,7 +691,7 @@ public class StateGoesOnTest {
 	// A turn makes another view and engine, which take what was drawn.
 	@Test
 	public void theNextEngineTakesItOnce() {
-		show(sim("#pragma se target size=1024x1024 format=rgba16f"), 3);
+		show(sim("#pragma se target size=1024x1024\n#pragma se output format=rgba16f"), 3);
 		pause();
 		var drawn = engine.drawn("main.frag");
 		// Two textures of 8 MB would be read, one is kept, and the files.
@@ -700,13 +700,13 @@ public class StateGoesOnTest {
 		engine = engine();
 		engine.onContextCreated(glesVersion);
 		engine.onSurfaceChanged(4, 8);
-		engine.setPlan(sim("#pragma se target size=1024x1024 format=rgba16f"),
+		engine.setPlan(sim("#pragma se target size=1024x1024\n#pragma se output format=rgba16f"),
 				1f, "main.frag", drawn);
 		frame();
 		assertEquals(3f, last("state")[2], 0f);
 		// Taken: nothing is held for another.
 		assertTrue(drawn.bytes() < 1024 * 1024);
-		engine.setPlan(sim("#pragma se target size=1024x1024 format=rgba16f"),
+		engine.setPlan(sim("#pragma se target size=1024x1024\n#pragma se output format=rgba16f"),
 				1f, "main.frag", drawn);
 		frame();
 		assertEquals(0f, last("state")[2], 0f);

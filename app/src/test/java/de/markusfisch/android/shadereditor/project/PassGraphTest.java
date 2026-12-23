@@ -226,13 +226,13 @@ public class PassGraphTest {
 	public void g09InitialImageIsReadAndReset() {
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines(
-						"#pragma se target initial=\"seed.png\"",
+						"#pragma se output initial=\"seed.png\"",
 						"uniform sampler2D backbuffer;",
 						MAIN))
 				.put("seed.png", Pictures.png(1, 2, 3));
 		PassGraph graph = discover(files);
 		assertTrue(graph.diagnostics.isEmpty());
-		assertEquals(path("seed.png"), graph.entry.initialImage);
+		assertEquals(path("seed.png"), graph.entry.starts.get(0).image());
 		assertEquals(List.of("main.frag"), paths(graph.reset));
 		assertEquals(List.of(path("main.frag"), path("seed.png")),
 				files.readPaths);
@@ -242,12 +242,12 @@ public class PassGraphTest {
 	public void g09InitialShaderIsDrawnOnlyOnReset() {
 		PassGraph graph = discover(new MemoryProjectFiles()
 				.put("main.frag", lines(
-						"#pragma se target initial=\"seed.glsl\"",
+						"#pragma se output initial=\"seed.glsl\"",
 						previous("main.frag", "last"),
 						MAIN))
 				.put("seed.glsl", MAIN));
 		assertTrue(graph.diagnostics.isEmpty());
-		PassGraph.Node seed = graph.entry.initialPass;
+		PassGraph.Node seed = graph.entry.starts.get(0).pass();
 		assertEquals(path("seed.glsl"), seed.file);
 		assertFalse(seed.perFrame);
 		assertTrue(graph.entry.perFrame);
@@ -258,13 +258,13 @@ public class PassGraphTest {
 	public void g09InitialShaderReadingPassWithInitialShaderResetsItFirst() {
 		PassGraph graph = discover(new MemoryProjectFiles()
 				.put("main.frag", lines(
-						"#pragma se target initial=\"i.glsl\"",
+						"#pragma se output initial=\"i.glsl\"",
 						previous("main.frag", "last"),
 						input("p.glsl", "p"),
 						MAIN))
 				.put("i.glsl", lines(input("p.glsl", "p"), MAIN))
 				.put("p.glsl", lines(
-						"#pragma se target initial=\"j.glsl\"",
+						"#pragma se output initial=\"j.glsl\"",
 						previous("p.glsl", "last"),
 						MAIN))
 				.put("j.glsl", MAIN));
@@ -278,12 +278,12 @@ public class PassGraphTest {
 		PassGraph graph = discover(new MemoryProjectFiles()
 				.put("main.frag", lines(input("a.glsl", "a"), MAIN))
 				.put("a.glsl", lines(
-						"#pragma se target initial=\"b.glsl\"",
+						"#pragma se output initial=\"b.glsl\"",
 						previous("a.glsl", "last"),
 						MAIN))
 				.put("b.glsl", lines(
 						previous("b.glsl", "last"),
-						"#pragma se target initial=\"a.glsl\"",
+						"#pragma se output initial=\"a.glsl\"",
 						MAIN)));
 		assertEquals(List.of("ERROR a.glsl:1 Initial source cycle, start one " +
 						"of them from an image or from black: " +
@@ -298,7 +298,7 @@ public class PassGraphTest {
 		PassGraph graph = discover(new MemoryProjectFiles()
 				.put("main.frag", lines(
 						"// seed",
-						"#pragma se target initial=\"seed.png\"",
+						"#pragma se output initial=\"seed.png\"",
 						MAIN))
 				.put("seed.png", Pictures.png(1)));
 		assertEquals(List.of("WARNING main.frag:2 initial has no effect " +
@@ -312,13 +312,13 @@ public class PassGraphTest {
 	public void g09InitialReadByAnInitialShaderDoesNotWarn() {
 		PassGraph graph = discover(new MemoryProjectFiles()
 				.put("main.frag", lines(
-						"#pragma se target initial=\"i.glsl\"",
+						"#pragma se output initial=\"i.glsl\"",
 						"uniform sampler2D backbuffer;",
 						input("p.glsl", "p"),
 						MAIN))
 				.put("i.glsl", lines(input("p.glsl", "p"), MAIN))
 				.put("p.glsl", lines(
-						"#pragma se target initial=\"seed.png\"",
+						"#pragma se output initial=\"seed.png\"",
 						MAIN))
 				.put("seed.png", Pictures.png(1)));
 		assertTrue(graph.diagnostics.isEmpty());
@@ -330,7 +330,7 @@ public class PassGraphTest {
 		PassGraph graph = discover(new MemoryProjectFiles()
 				.put("main.frag", lines(
 						"uniform sampler2D backbuffer;",
-						"#pragma se target initial=\"seed.glsl\"",
+						"#pragma se output initial=\"seed.glsl\"",
 						MAIN)));
 		assertEquals(List.of("ERROR main.frag:2 File not found: seed.glsl"),
 				messages(graph));

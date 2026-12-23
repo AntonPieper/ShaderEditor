@@ -55,7 +55,7 @@ public class RestingPictureTest {
 	public void aFirstFrameDoesNotCount() {
 		assertEquals(EnumSet.of(Change.BUILD, Change.CLOCK_SECOND),
 				engine("main.frag", reads(DAYTIME, ""), "back.frag",
-						lines("#pragma se target initial=\"seed.frag\"", SIZE),
+						lines("#pragma se output initial=\"seed.frag\"", SIZE),
 						"seed.frag", TIME).runtime.changes());
 	}
 

@@ -303,11 +303,6 @@ final class PassTarget {
 
 	// What the pass draws into, and until swap() the frame it drew.
 	@NonNull
-	GlTexture2D drawn() {
-		return drawn(0);
-	}
-
-	@NonNull
 	GlTexture2D drawn(int location) {
 		return textures[slot(location)][current];
 	}
@@ -388,9 +383,7 @@ final class PassTarget {
 	// into each level of it.
 	void seed(@NonNull ShaderRenderPipeline pipeline,
 			@NonNull GlTexture2D picture, int location) {
-		// Which output backbuffer reads is known after linking only.
-		boolean fits = picture.isWhole() == format(location).whole;
-		for (int l = 0; fits && l < levels(); ++l) {
+		for (int l = 0; l < levels(); ++l) {
 			stretchInto(pipeline, picture, slot(location), previous, l);
 		}
 	}

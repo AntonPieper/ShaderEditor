@@ -19,8 +19,8 @@ import java.util.regex.Pattern;
  * @param control the control line when it could be read, also when
  *                diagnostics report a problem with it
  * @param target  null unless valid
+ * @param output  null unless valid
  * @param draw    null unless valid
- * @param output  the format of an out variable, null unless valid
  * @param path    the file the line names as a source, initial or sound,
  *                also when other parts are invalid; null when it names
  *                none or the path itself is invalid
@@ -30,8 +30,8 @@ public record HostDirective(
 		Input input,
 		ControlLine control,
 		Target target,
+		Output output,
 		Draw draw,
-		Format output,
 		ProjectPath path,
 		List<ProjectDiagnostic> diagnostics) {
 	public static final String MICROPHONE = "microphone";
@@ -82,9 +82,9 @@ public record HostDirective(
 		}
 	}
 	// What a target holds, GL's own names: how many numbers a pixel has,
-	// how many bits each and whether they are whole numbers, which a
-	// usampler2D reads. A one or two channel target reads as GL says,
-	// (r, 0, 0, 1) and (r, g, 0, 1).
+	// how many bits each and whether they are whole numbers, which the type
+	// of the out variable gives, no word, and a usampler2D reads. A one or
+	// two channel target reads as GL says, (r, 0, 0, 1) and (r, g, 0, 1).
 	public enum Format {
 		R8(1, 8), RG8(2, 8), RGBA8(4, 8),
 		R16F(1, 16), RG16F(2, 16), RGBA16F(4, 16),
@@ -148,6 +148,17 @@ public record HostDirective(
 	}
 
 	/**
+	 * What one output of a pass holds, null for eight bits a channel, and
+	 * the file its history starts as, null for black.
+	 */
+	public record Output(
+			ProjectPath file,
+			int line,
+			Format format,
+			ProjectPath initial) {
+	}
+
+	/**
 	 * width and height are set together by size=; fps is the most often
 	 * it is drawn a second, steps how many times it runs when it is,
 	 * levels how many mip levels of it are drawn, in order.
@@ -158,8 +169,6 @@ public record HostDirective(
 			Double scale,
 			Integer width,
 			Integer height,
-			Format format,
-			ProjectPath initial,
 			Filter present,
 			Integer fps,
 			Integer steps,
@@ -199,9 +208,9 @@ public record HostDirective(
 	static final List<String> INPUT_KEYS = List.of(
 			"frame", "filter", "min", "mag", "mipmap", "wrap", "output");
 	static final List<String> TARGET_KEYS = List.of(
-			"scale", "size", "format", "initial", "present", "fps", "steps",
-			"levels", "order", "orientation");
-	static final List<String> OUTPUT_KEYS = List.of("format");
+			"scale", "size", "present", "fps", "steps", "levels", "order",
+			"orientation");
+	static final List<String> OUTPUT_KEYS = List.of("format", "initial");
 	static final List<String> CONTROL_KEYS = List.of(
 			"min", "max", "choices");
 	static final List<String> DRAW_KEYS = List.of(
@@ -289,8 +298,7 @@ public record HostDirective(
 		Reader reader = new Reader(at);
 		Command command = reader.parse(text);
 		return new HostDirective(command, reader.input, reader.control,
-				reader.target, reader.draw, reader.output, reader.named,
-				reader.diagnostics);
+				reader.target, reader.output, reader.draw, reader.named, reader.diagnostics);
 	}
 
 	private static ProjectDiagnostic error(SourceLocation at, String message) {
@@ -304,8 +312,8 @@ public record HostDirective(
 		private Input input;
 		private ControlLine control;
 		private Target target;
+		private Output output;
 		private Draw draw;
-		private Format output;
 		private ProjectPath named;
 
 		private Reader(SourceLocation at) {
@@ -450,7 +458,14 @@ public record HostDirective(
 		}
 
 		private void target(List<String> tokens) {
-			named = initial(tokens);
+			for (String token : tokens.subList(2, tokens.size())) {
+				String key = token.split("=", 2)[0];
+				if (OUTPUT_KEYS.contains(key)) {
+					error(key + "= belongs to an output: write " +
+							"#pragma se output " + token + " above it");
+					return;
+				}
+			}
 			int errors = diagnostics.size();
 			Map<String, String> options = options(tokens, 2, TARGET_KEYS,
 					"target");
@@ -467,12 +482,6 @@ public record HostDirective(
 			}
 			Double scale = scale(options.get("scale"));
 			int[] size = size(options.get("size"));
-			Format format = choice(options, "format", Format.values());
-			String initial = options.get("initial");
-			ProjectPath initialPath = null;
-			if (initial != null) {
-				initialPath = path(initial);
-			}
 			Filter present = choice(options, "present", Filter.values());
 			Integer fps = whole(options, "fps", MAX_FPS, 30);
 			Integer steps = whole(options, "steps", MAX_STEPS, 8);
@@ -488,20 +497,24 @@ public record HostDirective(
 				target = new Target(at.file(), at.line(), scale,
 						size != null ? size[0] : null,
 						size != null ? size[1] : null,
-						format, initialPath, present, fps, steps,
-						levels, order, orientation);
+						present, fps, steps, levels, order, orientation);
 			}
 		}
 
 		private void output(List<String> tokens) {
+			named = initial(tokens);
 			int errors = diagnostics.size();
 			Map<String, String> options = options(tokens, 2, OUTPUT_KEYS,
 					"output");
 			if (options.isEmpty() && diagnostics.size() == errors) {
-				error("#pragma se output needs a format, for example " +
-						"#pragma se output format=rgba16f");
-			} else if (diagnostics.size() == errors) {
-				output = choice(options, "format", Format.values());
+				error("#pragma se output needs a format or what it starts " +
+						"as, for example #pragma se output format=rgba16f");
+			}
+			Format format = format(options);
+			String initial = options.get("initial");
+			ProjectPath path = initial != null ? path(initial) : null;
+			if (diagnostics.size() == errors) {
+				output = new Output(at.file(), at.line(), format, path);
 			}
 		}
 
@@ -683,6 +696,23 @@ public record HostDirective(
 				}
 			}
 			return null;
+		}
+
+		// Whole numbers are said by the type of the out variable alone.
+		private Format format(Map<String, String> options) {
+			List<Format> floats = new ArrayList<>();
+			for (Format format : Format.values()) {
+				if (!format.whole) {
+					floats.add(format);
+				} else if (format.name().toLowerCase(Locale.ROOT)
+						.equals(options.get("format"))) {
+					error("format=" + options.get("format") + ": the type " +
+							"of the out variable says that alone, uint, " +
+							"uvec2 or uvec4; remove it");
+					return null;
+				}
+			}
+			return choice(options, "format", floats.toArray(new Format[0]));
 		}
 
 		private Double scale(String value) {

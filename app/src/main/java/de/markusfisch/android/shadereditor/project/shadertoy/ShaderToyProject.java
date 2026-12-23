@@ -325,13 +325,6 @@ public final class ShaderToyProject {
 			sb.append(", imported from ShaderToy.\n// README.md says " +
 					"what the import did.\n");
 		}
-		if (drawn.order() < Integer.MAX_VALUE) {
-			boolean read = historyRead(drawn);
-			empties |= read;
-			sb.append("#pragma se target format=rgba16f")
-					.append(read ? " initial=\"" + EMPTY + "\"" : "")
-					.append('\n');
-		}
 		for (ShaderToyChannel channel : channels) {
 			// A pasted tab's channels are only declared, side by side.
 			sb.append(pasted ? "" : "\n").append(channel.lines());
@@ -340,7 +333,15 @@ public final class ShaderToyProject {
 			}
 		}
 		sb.append('\n').append(ShaderToyHeader.inputs(all, channels));
-		sb.append("\nout vec4 shaderToyColor;\n\n" +
+		sb.append('\n');
+		if (drawn.order() < Integer.MAX_VALUE) {
+			boolean read = historyRead(drawn);
+			empties |= read;
+			sb.append("#pragma se output format=rgba16f")
+					.append(read ? " initial=\"" + EMPTY + "\"" : "")
+					.append('\n');
+		}
+		sb.append("out vec4 shaderToyColor;\n\n" +
 				"void mainImage(out vec4 c, in vec2 f);\n\n" +
 				"void main() {\n" +
 				"\tshaderToyInputs();\n" +

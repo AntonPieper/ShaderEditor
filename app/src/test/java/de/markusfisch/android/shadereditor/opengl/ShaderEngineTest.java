@@ -305,7 +305,7 @@ public class ShaderEngineTest {
 				"GL_EXT_color_buffer_half_float";
 		engine.onContextLost();
 		engine.onContextCreated(2);
-		runSim("#pragma se target present=linear format=rgba16f", 2);
+		runSim("#pragma se target present=linear\n#pragma se output format=rgba16f", 2);
 		assertFalse(sampledFor(copies(() -> resize(16, 8)).get(0))
 				.contains("LINEAR"));
 	}

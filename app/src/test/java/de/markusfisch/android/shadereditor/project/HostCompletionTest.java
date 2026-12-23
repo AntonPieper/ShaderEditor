@@ -197,7 +197,7 @@ public class HostCompletionTest {
 	@Test
 	public void offersShadersAndPicturesForAFirstFrame() {
 		assertEquals(List.of("seed.frag"),
-				words("#pragma se target scale=0.5 initial=\"s|"));
+				words("#pragma se output initial=\"s|"));
 	}
 
 	@Test
@@ -209,13 +209,13 @@ public class HostCompletionTest {
 				words("#pragma se input \"noise.png\" |"));
 		assertEquals(List.of("frame=", "output=", "wrap=", "mipmap="),
 				words("#pragma se input \"blur.frag\" filter=linear |"));
-		assertEquals(List.of("format=", "initial=", "present=", "fps=", "steps=",
-						"levels=", "orientation="),
+		assertEquals(List.of("present=", "fps=", "steps=", "levels=",
+						"orientation="),
 				words("#pragma se target size=64x64 |"));
 		// order says how levels are drawn.
 		assertTrue(words("#pragma se target levels=7 |").contains("order="));
-		assertEquals("#pragma se target initial=\"|",
-				choose("#pragma se target i|", "initial="));
+		assertEquals("#pragma se output initial=\"|",
+				choose("#pragma se output i|", "initial="));
 		// A name in quotes does not start an option; min and max exclude
 		// choices, which exclude them.
 		assertEquals(List.of("min=", "max=", "choices="),
@@ -282,14 +282,14 @@ public class HostCompletionTest {
 	@Test
 	public void offersHalfFloatOnlyWhereTheDeviceDrawsIt() {
 		assertEquals(List.of("rgba8"),
-				words("#pragma se target format=|"));
+				words("#pragma se output format=|"));
 		assertEquals(List.of("rgba8", "rgba16f"),
-				HostCompletion.offer("#pragma se target format=", 25, INK,
+				HostCompletion.offer("#pragma se output format=", 25, INK,
 						HostCompletionTest::list,
 						EnumSet.of(Format.RGBA8, Format.RGBA16F), FRAGMENT).words());
 		// 32-bit floats are drawn where the extension for them is.
 		assertEquals(List.of("rgba8", "rgba32f"),
-				HostCompletion.offer("#pragma se target format=", 25, INK,
+				HostCompletion.offer("#pragma se output format=", 25, INK,
 						HostCompletionTest::list,
 						EnumSet.of(Format.RGBA8, Format.RGBA32F), FRAGMENT).words());
 	}
@@ -297,21 +297,20 @@ public class HostCompletionTest {
 	@Test
 	public void offersTheFormatsInGlsOrderLeavingOutWhatTheDeviceCannot() {
 		assertEquals(List.of("r8", "rg8", "rgba8", "r16f", "rg16f",
-						"rgba16f", "r32f", "rg32f", "rgba32f", "r32ui",
-						"rg32ui", "rgba32ui"),
-				HostCompletion.offer("#pragma se target format=", 25, INK,
+						"rgba16f", "r32f", "rg32f", "rgba32f"),
+				HostCompletion.offer("#pragma se output format=", 25, INK,
 						HostCompletionTest::list,
-						EnumSet.allOf(Format.class), FRAGMENT).words());
+						EnumSet.range(Format.R8, Format.RGBA32F), FRAGMENT).words());
 		assertEquals(List.of("r8", "rg8", "rgba8"),
-				HostCompletion.offer("#pragma se target format=", 25, INK,
+				HostCompletion.offer("#pragma se output format=", 25, INK,
 						HostCompletionTest::list,
 						EnumSet.of(Format.R8, Format.RG8, Format.RGBA8), FRAGMENT)
 						.words());
 		assertEquals(List.of("rg8", "rgba8", "rg16f", "rgba16f", "rg32f",
-						"rgba32f", "rg32ui", "rgba32ui"),
-				HostCompletion.offer("#pragma se target format=rg", 27, INK,
+						"rgba32f"),
+				HostCompletion.offer("#pragma se output format=rg", 27, INK,
 						HostCompletionTest::list,
-						EnumSet.allOf(Format.class), FRAGMENT).words());
+						EnumSet.range(Format.R8, Format.RGBA32F), FRAGMENT).words());
 	}
 
 	@Test
@@ -485,8 +484,8 @@ public class HostCompletionTest {
 		assertMoved("#pragma se input \"../../lib/tile.png\" wrap=repeat // n",
 				"#pragma se input \"../lib/tile.png\" wrap=repeat // n",
 				"gl/sub/ink.frag");
-		assertMoved("#pragma se target scale=0.5 initial=\"../fx/seed.frag\"",
-				"#pragma se target scale=0.5 initial=\"seed.frag\"",
+		assertMoved("#pragma se output initial=\"../fx/seed.frag\"",
+				"#pragma se output initial=\"seed.frag\"",
 				"lib/ink.frag");
 		// Whether the file is there is not asked.
 		assertMoved("#include \"fx/gone.glsl\"", "#include \"gone.glsl\"",

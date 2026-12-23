@@ -26,10 +26,6 @@ final class PassSchedule {
 	// Whose history a reset initializes, in this order.
 	@NonNull
 	final int[] reset;
-	// By entry of reset: whether its initial shader is drawn there, the
-	// first time a reset needs it.
-	@NonNull
-	private final boolean[] draws;
 	// By pass.
 	@NonNull
 	private final boolean[] target;
@@ -52,7 +48,6 @@ final class PassSchedule {
 	private PassSchedule(
 			@NonNull int[] frame,
 			@NonNull int[] reset,
-			@NonNull boolean[] draws,
 			@NonNull boolean[] target,
 			@NonNull boolean[] history,
 			@NonNull boolean[] initialized,
@@ -62,7 +57,6 @@ final class PassSchedule {
 			@NonNull int[] locations) {
 		this.frame = frame;
 		this.reset = reset;
-		this.draws = draws;
 		this.target = target;
 		this.history = history;
 		this.initialized = initialized;
@@ -111,16 +105,18 @@ final class PassSchedule {
 		var readOnReset = new boolean[count];
 		var resets = plan.reset();
 		int initializedCount = 0;
-		for (int r = resets.size() - 1; r >= 0; --r) {
-			int pass = resets.get(r);
+		for (int i = resets.size() - 1; i >= 0; --i) {
+			int pass = resets.get(i);
 			initialized[pass] = read[pass] || readOnReset[pass];
 			if (!initialized[pass]) {
 				continue;
 			}
 			++initializedCount;
-			var initial = passes.get(pass).initial();
-			if (initial.kind() == Source.Kind.PASS) {
-				int shader = initial.pass();
+			for (var start : passes.get(pass).starts()) {
+				if (start.source().kind() != Source.Kind.PASS) {
+					continue;
+				}
+				int shader = start.source().pass();
 				drawnOnReset[shader] = true;
 				readOnReset[shader] |= backbuffer[shader];
 				for (var input : passes.get(shader).inputs()) {
@@ -133,19 +129,11 @@ final class PassSchedule {
 			}
 		}
 		var reset = new int[initializedCount];
-		var draws = new boolean[initializedCount];
-		var drawn = new boolean[count];
-		for (int i = 0, r = 0; i < resets.size(); ++i) {
-			int pass = resets.get(i);
-			if (!initialized[pass]) {
-				continue;
+		int r = 0;
+		for (int pass : resets) {
+			if (initialized[pass]) {
+				reset[r++] = pass;
 			}
-			var initial = passes.get(pass).initial();
-			if (initial.kind() == Source.Kind.PASS && !drawn[initial.pass()]) {
-				drawn[initial.pass()] = true;
-				draws[r] = true;
-			}
-			reset[r++] = pass;
 		}
 		var target = new boolean[count];
 		var history = new boolean[count];
@@ -154,12 +142,10 @@ final class PassSchedule {
 		var locations = new int[count];
 		for (int i = 0; i < count; ++i) {
 			drawing[i] = passes.get(i).perFrame() || drawnOnReset[i];
-			// Only what is read gets a texture: the running picture, an
-			// initial one, one that starts as one and a backbuffer are
-			// location 0, and so is what a pass with one out variable, or
-			// none, writes.
-			locations[i] |= backbuffer[i] || passes.get(i).initial() != null ||
-					plan.programs().get(passes.get(i).program()).outputs()
+			// Only what is read or starts as something gets a texture: the
+			// running picture and a backbuffer are location 0, and so is
+			// what a pass with one out variable, or none, writes.
+			locations[i] |= backbuffer[i] || plan.programs().get(passes.get(i).program()).outputs()
 							.size() < 2 ? 1 : 0;
 			for (var input : passes.get(i).inputs()) {
 				if (producer(input) > -1) {
@@ -167,9 +153,12 @@ final class PassSchedule {
 							.output();
 				}
 			}
-			var initial = passes.get(i).initial();
-			if (initial != null && initial.kind() == Source.Kind.PASS) {
-				locations[initial.pass()] |= 1;
+			for (var start : passes.get(i).starts()) {
+				locations[i] |= 1 << start.location();
+				if (start.source().kind() == Source.Kind.PASS) {
+					locations[start.source().pass()] |=
+							1 << start.source().output();
+				}
 			}
 			// One of points read on reset reads as it starts, (0,0,0,0),
 			// and not as no texture.
@@ -195,13 +184,8 @@ final class PassSchedule {
 				locations[plan.output()] |= 1 << output.location();
 			}
 		}
-		return new PassSchedule(order(passes), reset, draws, target, history,
+		return new PassSchedule(order(passes), reset, target, history,
 				initialized, drawnOnReset, drawing, textures, locations);
-	}
-
-	// A later entry with the same shader stretches what that one drew.
-	boolean drawsInitial(int i) {
-		return draws[i];
 	}
 
 	// Drawn as an initial shader, which reads every pass as it starts: its

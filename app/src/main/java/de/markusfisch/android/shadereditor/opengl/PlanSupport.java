@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -61,15 +62,17 @@ final class PlanSupport {
 							"(locations 0 to " + (maxOutputs - 1) + ")",
 							at.file(), at.line()));
 				}
-				var own = output.format() != null
-						? formats.refusal(output.format()) : null;
+				var own = formats.refusal(plan.format(i,
+						Math.max(0, output.location())));
 				if (own != null && at != null) {
 					errors.add(error(own, at.file(), at.line()));
 				}
 			}
-			var refusal = formats.refusal(target.format());
+			var refusal = program.outputs().isEmpty()
+					? formats.refusal(target.format()) : null;
 			if (refusal != null) {
-				errors.add(error(refusal, target.file(), target.line()));
+				errors.add(error(refusal, program.file(),
+						target.formatLine()));
 			}
 			if (target.levels() > 1 && formats.glesVersion() < 3) {
 				errors.add(error("levels= needs OpenGL ES 3.0, and this " +
@@ -98,24 +101,12 @@ final class PlanSupport {
 							input.file(), input.line()));
 				}
 			}
-			var initial = pass.initial();
-			boolean whole = plan.format(i, seeded(plan, i)).whole;
-			if (initial != null && whole != (initial.kind() ==
-					Source.Kind.PASS && plan.format(initial.pass(), 0).whole)) {
-				errors.add(error(whole
-						? "initial= of a target of whole numbers names a " +
-						"pass that draws whole numbers too"
-						: "initial stretches " + describe(plan,
-						initial) + ", over one that holds no " +
-						"whole numbers; start from a pass in format=rgba8", target.file(), target.line()));
-			} else if (initial != null && !whole &&
-					initial.kind() == Source.Kind.PASS &&
-					!filters(plan, initial, formats)) {
-				errors.add(error("initial stretches " +
-						describe(plan, initial) + ", linearly" +
-						linear(plan, initial) +
-						"start from a pass in format=rgba8", target.file(),
-						target.line()));
+			for (var start : pass.starts()) {
+				var problem = startsAs(plan, plan.format(i,
+						start.location()).whole, start.source(), formats);
+				if (problem != null) {
+					errors.add(error(problem, start.file(), start.line()));
+				}
 			}
 			var self = Source.pass(i);
 			if (i == plan.output() && target.present() == Filter.LINEAR &&
@@ -126,6 +117,23 @@ final class PlanSupport {
 			}
 		}
 		return errors;
+	}
+
+	// Why an output, of whole numbers or not, cannot start as source.
+	@Nullable
+	private static String startsAs(@NonNull RenderPlan plan, boolean whole,
+			@NonNull Source source, @NonNull TargetFormats formats) {
+		boolean pass = source.kind() == Source.Kind.PASS;
+		if (whole) {
+			return pass && plan.format(source.pass(), source.output()).whole
+					? null : "An output of whole numbers starts as one of " +
+					"whole numbers too: initial= names a pass that draws them";
+		} else if (!pass || filters(plan, source, formats)) {
+			return null;
+		}
+		return "initial= stretches " + describe(plan, source) +
+				", linearly" + linear(plan, source) +
+				"start from a pass in format=rgba8";
 	}
 
 	// The formats the targets of a plan are in.
@@ -179,23 +187,9 @@ final class PlanSupport {
 			@NonNull Source source) {
 		ProjectPath file = plan.programs().get(
 				plan.passes().get(source.pass()).program()).file();
-		return file + ", a target in format=" +
-				TargetFormats.name(plan.format(source.pass(),
-						source.output()));
-	}
-
-	// The location initial= fills: what the pass reads of its own last
-	// frame, the first by location, else 0.
-	static int seeded(@NonNull RenderPlan plan, int pass) {
-		int seeded = Integer.MAX_VALUE;
-		for (var input : plan.passes().get(pass).inputs()) {
-			var source = input.source();
-			if (source.kind() == Source.Kind.PASS && source.pass() == pass &&
-					input.frame() == Frame.PREVIOUS) {
-				seeded = Math.min(seeded, source.output());
-			}
-		}
-		return seeded == Integer.MAX_VALUE ? 0 : seeded;
+		var format = plan.format(source.pass(), source.output());
+		return file + (format.whole ? ", which draws whole numbers"
+				: ", a target in format=" + TargetFormats.name(format));
 	}
 
 	@NonNull

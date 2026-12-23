@@ -85,19 +85,20 @@ public class ShaderToyProjectTest {
 				new ArrayList<>(converted.files().keySet()));
 		String buffer = converted.files().get("bufferA.frag");
 		assertTrue(buffer, buffer.contains(
-				"#pragma se target format=rgba16f initial=\"empty.frag\"\n" +
-						"\n" +
-						"// iChannel0: Buffer A, as it was the frame before.\n" +
+				"// iChannel0: Buffer A, as it was the frame before.\n" +
 						"#pragma se input \"bufferA.frag\" frame=previous " +
 						"filter=linear\n" +
 						"uniform sampler2D iChannel0;\n"));
+		assertTrue(buffer, buffer.contains(
+				"#pragma se output format=rgba16f initial=\"empty.frag\"\n" +
+						"out vec4 shaderToyColor;\n"));
 		assertTrue(buffer, buffer.contains("\tshaderToyColor = color;\n"));
 		String main = converted.files().get("main.frag");
 		assertTrue(main, main.contains(
 				"// iChannel0: Buffer A, as drawn in this frame.\n" +
 						"#pragma se input \"bufferA.frag\" filter=linear\n" +
 						"uniform sampler2D iChannel0;\n"));
-		assertFalse(main, main.contains("se target"));
+		assertFalse(main, main.contains("se output"));
 		// Common is the author's file, included above each tab's code.
 		String common = ShaderToyJson.read(Fixtures.text("trail.json"))
 				.shader().passes().get(1).code();
@@ -339,7 +340,7 @@ public class ShaderToyProjectTest {
 						"uniform sampler2D iChannel1;\n"));
 		// Nobody reads the buffer's frame before: it has no start.
 		assertTrue(converted.files().get("bufferA.frag").contains(
-				"#pragma se target format=rgba16f\n"));
+				"#pragma se output format=rgba16f\n"));
 		assertFalse(converted.files().containsKey("empty.frag"));
 	}
 

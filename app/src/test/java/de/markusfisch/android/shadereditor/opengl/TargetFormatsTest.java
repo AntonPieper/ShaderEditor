@@ -64,12 +64,11 @@ public class TargetFormatsTest {
 		assertNull(drawn.refusal(Format.RGBA32F));
 		assertEquals(GLES30.GL_RGBA32F, drawn.internalFormat(Format.RGBA32F));
 		assertEquals(GLES20.GL_FLOAT, drawn.type(Format.RGBA32F));
-		assertEquals(EnumSet.allOf(Format.class), drawn.drawn());
+		assertEquals(EnumSet.range(Format.R8, Format.RGBA32F), drawn.drawn());
 		assertEquals(EnumSet.of(Format.RGBA8),
 				TargetFormats.of(2, "").drawn());
 		assertEquals(EnumSet.of(Format.R8, Format.RG8, Format.RGBA8,
-						Format.R16F, Format.RG16F, Format.RGBA16F,
-						Format.R32UI, Format.RG32UI, Format.RGBA32UI),
+						Format.R16F, Format.RG16F, Format.RGBA16F),
 				TargetFormats.of(3, "GL_EXT_color_buffer_half_float")
 						.drawn());
 	}

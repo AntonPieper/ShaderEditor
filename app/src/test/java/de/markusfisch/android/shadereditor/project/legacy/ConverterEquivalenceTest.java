@@ -179,7 +179,7 @@ public class ConverterEquivalenceTest {
 					filter(sampling.mag()) + " " + wrap(sampling.wrapS()) +
 					" " + wrap(sampling.wrapT()) +
 					("backbuffer".equals(input.uniform()) &&
-							output.initial() != null ? " preset" : ""));
+							!output.starts().isEmpty() ? " preset" : ""));
 			uniforms.add(input.uniform());
 		}
 		Collections.sort(bindings);
