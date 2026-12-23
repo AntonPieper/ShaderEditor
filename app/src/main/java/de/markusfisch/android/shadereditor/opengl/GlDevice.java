@@ -257,6 +257,21 @@ class GlDevice {
 		return takeError("glTexImage2D");
 	}
 
+	// Replaces the texture's rows with width x height RGBA half floats, of
+	// the type allocateTexture2D was given. Returns why it could not, or null.
+	@Nullable
+	String uploadHalfFloats(@NonNull GlTexture2D texture, int width,
+			int height, int type, @NonNull Buffer halves) {
+		if (!texture.isValid()) {
+			return NO_NAME;
+		}
+		clearGlErrors();
+		bindTexture(0, texture);
+		GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, width, height,
+				GLES20.GL_RGBA, type, halves);
+		return takeError("glTexSubImage2D");
+	}
+
 	// What the context names, from its version and extensions.
 	@NonNull
 	TargetFormats targetFormats(int glesVersion) {
@@ -737,6 +752,16 @@ class GlDevice {
 				GLES20.GL_RGBA,
 				GLES20.GL_UNSIGNED_BYTE,
 				buffer);
+	}
+
+	// GLES3: four floats a pixel of the bound target of half floats.
+	// Waits until they are drawn. Returns why it could not, or null.
+	@Nullable
+	String readFloats(int width, int height, @NonNull Buffer buffer) {
+		clearGlErrors();
+		GLES20.glReadPixels(0, 0, width, height, GLES20.GL_RGBA,
+				GLES20.GL_FLOAT, buffer);
+		return takeError("glReadPixels");
 	}
 
 	@Nullable

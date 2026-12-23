@@ -50,6 +50,7 @@ import de.markusfisch.android.shadereditor.widget.ErrorListModal;
  * would and keeps it in the journal;</li>
  * <li>"save", true, saves explicitly; "refresh", true, looks for changes
  * made elsewhere;</li>
+ * <li>"audible", true or false, lets the sound of what runs be heard;</li>
  * <li>"resolve", reload or keep, resolves the conflict of the path in
  * "file".</li>
  * </ul>
@@ -96,6 +97,11 @@ public class ProjectPreviewActivity extends PreviewActivity
 
 			@Override
 			public void onFramesPerSecond(int fps) {
+			}
+
+			@Override
+			public void onSilenced() {
+				log("silenced");
 			}
 		});
 	}
@@ -180,6 +186,10 @@ public class ProjectPreviewActivity extends PreviewActivity
 	// Drives the open project, then runs then; on the main thread, which
 	// the project belongs to.
 	private void apply(Bundle extras, Runnable then) {
+		if (extras.containsKey("audible")) {
+			getShaderView().getEngine().setAudible(
+					extras.getBoolean("audible"));
+		}
 		OpenProject current = project;
 		if (current == null) {
 			then.run();
