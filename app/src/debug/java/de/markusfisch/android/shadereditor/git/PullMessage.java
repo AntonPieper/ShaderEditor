@@ -39,7 +39,7 @@ final class PullMessage {
 	private static Pulling pulling;
 
 	private final DrawerGit git;
-	private Snackbar bar;
+	Snackbar bar;
 
 	PullMessage(DrawerGit git) {
 		this.git = git;
@@ -143,8 +143,11 @@ final class PullMessage {
 					Snackbar.LENGTH_INDEFINITE);
 			if (!pull.merging) {
 				bar.setAction(android.R.string.cancel, v -> {
-					pull.cancelled.set(true);
-					pulling = null;
+					// The bar takes clicks while it goes away, too.
+					if (!pull.merging) {
+						pull.cancelled.set(true);
+						pulling = null;
+					}
 				});
 			}
 			Message.hold(bar);

@@ -355,6 +355,43 @@ public class RepoTest {
 		assertFalse(new File(folder, "new.frag").exists());
 	}
 
+	// In an old clone Git goes by a file's size and time, and does not look
+	// into it.
+	@Test
+	public void aFileAlreadyAsFetchedIsPulledAgainLater() throws Exception {
+		write("a.frag", "a");
+		publish();
+		File folder = aged(cloned("sky"));
+		write("a.frag", "a there");
+		publish();
+		put(folder, "a.frag", "a there");
+		assertEquals(List.of(), pull(folder).changed());
+		write("a.frag", "a later");
+		publish();
+		assertEquals(new Repo.Pulled(1, List.of()), pull(folder));
+		assertEquals("a later", read(folder, "a.frag"));
+	}
+
+	// An empty folder of one's own, where a file comes, is seen by Git only.
+	@Test
+	public void aRefusedPullDoesNotStopTheNext() throws Exception {
+		write("a.frag", "a");
+		publish();
+		File folder = aged(cloned("sky"));
+		write("a.frag", "a there");
+		write("new", "a file");
+		publish();
+		put(folder, "a.frag", "a there");
+		assertTrue(new File(folder, "new").mkdir());
+		assertEquals(List.of("new"), pull(folder).changed());
+		assertTrue(new File(folder, "new").delete());
+		put(folder, "a.frag", "a");
+		write("a.frag", "a later");
+		publish();
+		assertEquals(List.of(), pull(folder).changed());
+		assertEquals("a later", read(folder, "a.frag"));
+	}
+
 	// Ended after the files and the index, before the branch moved.
 	@Test
 	public void filesAlreadyAsTheFetchedOnesAreNoConflict() throws Exception {
@@ -421,6 +458,17 @@ public class RepoTest {
 		Repo.clone(server.url("sky.git"), into, QUIET);
 		File folder = new File(library, name);
 		assertTrue(Repo.place(into, folder));
+		return folder;
+	}
+
+	// As if cloned long ago: the index holds each file's size and time.
+	private static File aged(File folder) throws Exception {
+		for (File file : folder.listFiles(File::isFile)) {
+			assertTrue(file.setLastModified(1_000_000_000_000L));
+		}
+		try (Git git = Git.open(folder)) {
+			git.add().addFilepattern(".").call();
+		}
 		return folder;
 	}
 
