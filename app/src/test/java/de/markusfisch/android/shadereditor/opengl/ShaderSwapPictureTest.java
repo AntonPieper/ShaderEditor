@@ -169,6 +169,52 @@ public class ShaderSwapPictureTest {
 		assertEquals("m2", swap.take().shader());
 	}
 
+	// m was left with an error, n ran, and m is opened again: n's picture
+	// goes and m1 comes back, as the last that worked.
+	@Test
+	public void aFileOpenedAgainWithItsErrorDrawsItsLastPicture() {
+		buildAndSwap("m1");
+		var n = buildAndSwap("n1");
+		swap.offer("m2", "m1");
+		var m2 = swap.take();
+		assertEquals("m2", m2.shader());
+		assertTrue(swap.failed(m2));
+		assertTrue(swap.report(m2));
+		assertTrue(n.released);
+		var earlier = swap.take();
+		assertNotNull(earlier);
+		assertEquals("m1", earlier.shader());
+		swap.built(earlier, new FakeBuild("m1", true));
+		assertNotNull(swap.swapIfComplete());
+		assertTrue(swap.showsEarlier());
+	}
+
+	// Left again before the engine came to it: m1 is still m's, and n goes
+	// on with its own.
+	@Test
+	public void aFileLeftAgainAtOnceKeepsItsLastPicture() {
+		var n = buildAndSwap("n1");
+		swap.offer("m2", "m1");
+		assertEquals("m1", swap.drew());
+		swap.offer("n2", "n1");
+		assertEquals("n1", swap.drew());
+		assertFalse(swap.failed(swap.take()));
+		assertNull(swap.take());
+		assertSame(n, swap.current());
+	}
+
+	// The context is lost while n still draws and m waits.
+	@Test
+	public void aLostContextKeepsTheLastPictureOfTheFileThatWaits() {
+		buildAndSwap("n1");
+		swap.offer("m2", "m1");
+		swap.contextLost();
+		swap.failed(swap.take());
+		var earlier = swap.take();
+		assertNotNull(earlier);
+		assertEquals("m1", earlier.shader());
+	}
+
 	// Back from another screen that cost the context: it is the last
 	// picture that worked again.
 	@Test
