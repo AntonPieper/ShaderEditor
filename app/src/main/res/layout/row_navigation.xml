@@ -5,6 +5,7 @@
 	android:layout_height="wrap_content"
 	android:layout_marginHorizontal="@dimen/navigation_row_inset"
 	android:background="@drawable/navigation_row"
+	android:focusable="true"
 	android:gravity="center_vertical"
 	android:minHeight="@dimen/se_row_height_two_line"
 	android:orientation="horizontal"
