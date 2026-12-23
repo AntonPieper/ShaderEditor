@@ -127,7 +127,7 @@ public class AddingLibraryTest {
 	private void add() {
 		adding.add("key", disk.project, main, LibraryAdding.Source.bundled(
 				new DirectoryProjectFiles(libraries), "noise"),
-				new DirectoryProjectFiles(libraries), List.of());
+				List.of("noise.glsl"));
 	}
 
 	private void run() {
@@ -292,26 +292,53 @@ public class AddingLibraryTest {
 				line));
 	}
 
-	@Test
-	public void theLibraryGoesWhereItsIncludeWasBeingTyped() {
+	// The text of the file after adding with the caret where "|" stands,
+	// at the end where none does.
+	private String after(String text) {
 		Document document = document(main);
-		document.replace(0, 0, Text.of("// a\n#include <\n"));
+		int caret = text.indexOf('|');
+		document.replace(0, document.text().length(),
+				Text.of(text.replace("|", "")));
+		caret = caret < 0 ? document.text().length() : caret;
+		document.select(caret, caret);
 		add();
 		run();
-		assertEquals("// a\n#include <noise/noise.glsl>\n" + SHADER,
-				document.text().toString());
-		undo.run();
-		run();
-		assertEquals("// a\n#include <\n" + SHADER,
-				document.text().toString());
+		return document.text().toString();
 	}
 
 	@Test
-	public void onlyAnOpenIncludeIsStillBeingTyped() {
-		assertEquals(1, AddingLibrary.unfinished(
-				Text.of("#include <a/a.glsl>\n  #include <no")));
-		assertEquals(-1, AddingLibrary.unfinished(
-				Text.of("/*\n#include <\n*/\n// #include <")));
+	public void theLibraryGoesWhereItsIncludeIsBeingTyped() {
+		assertEquals("// a\n#include <noise/noise.glsl>\n" + SHADER,
+				after("// a\n#include <no|\n" + SHADER));
+		undo.run();
+		run();
+		assertEquals("// a\n#include <no\n" + SHADER,
+				document(main).text().toString());
+	}
+
+	@Test
+	public void aCommentBehindTheTypedIncludeStays() {
+		assertEquals("#include <noise/noise.glsl> // why\n" + SHADER,
+				after("#include <| // why\n" + SHADER));
+	}
+
+	@Test
+	public void aCommentThatGoesOnBelowStaysOne() {
+		assertEquals("#include <noise/noise.glsl> /* one\ntwo */\n" + SHADER,
+				after("#include <| /* one\ntwo */\n" + SHADER));
+	}
+
+	@Test
+	public void anOpenIncludeAwayFromTheCaretIsLeft() {
+		String text = after("#include <mine/lights.glsl\n" + SHADER);
+		assertTrue(text, text.contains("#include <mine/lights.glsl\n") &&
+				text.contains("#include <noise/noise.glsl>\n"));
+	}
+
+	@Test
+	public void theTypedIncludeGoesWhereTheLibraryIsIncludedAlready() {
+		assertEquals("#include <noise/noise.glsl>\n" + SHADER,
+				after("#include <noise/noise.glsl>\n#include <|\n" + SHADER));
 	}
 
 	@Test

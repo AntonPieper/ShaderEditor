@@ -127,7 +127,7 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			paths.add(path.toString());
 		}
 		for (ProjectPath folder : libraries(walk, paths, manifests)) {
-			add(walk, folder, taken, missing);
+			add(walk, folder, taken, missing, Integer.MAX_VALUE);
 		}
 		for (ProjectPath manifest : manifests) {
 			String at = manifest.toString();
@@ -191,20 +191,24 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 
 	// Every file below folder that is not hidden; a folder that cannot be
 	// listed stands for itself, and fails when it is read.
+	// Stops once more than max files are taken.
 	static void add(ProjectStore files, ProjectPath folder,
-			Map<String, byte[]> taken, List<String> missing) {
+			Map<String, byte[]> taken, List<String> missing, int max) {
 		if (!(files.list(folder) instanceof ProjectStore.Entries entries)) {
 			taken.put(folder.toString(), null);
 			return;
 		}
 		for (ProjectStore.Entry entry : entries.entries()) {
-			String path = folder + "/" + entry.name();
-			if (ProjectPath.isHidden(entry.name())) {
+			String path = folder != null ? folder + "/" + entry.name()
+					: entry.name();
+			if (taken.size() > max) {
+				return;
+			} else if (ProjectPath.isHidden(entry.name())) {
 				continue;
 			} else if (!ProjectPath.parse(path).isSuccess()) {
 				missing.add(path);
 			} else if (entry.folder()) {
-				add(files, ProjectPath.of(path), taken, missing);
+				add(files, ProjectPath.of(path), taken, missing, max);
 			} else if (!taken.containsKey(path)) {
 				taken.put(path, null);
 			}

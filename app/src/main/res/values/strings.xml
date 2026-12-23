@@ -960,6 +960,7 @@
 	<string name="library_not_undone">Not undone: %1$s was changed</string>
 	<string name="library_mine">A library of mine…</string>
 	<string name="library_official">Official · on this phone</string>
+	<string name="library_add_named">Add %1$s</string>
 	<string name="library_files">Files to use in %1$s</string>
 	<string name="library_needed">Added with it, because %1$s needs it</string>
 	<string name="library_top">Choose a folder inside</string>

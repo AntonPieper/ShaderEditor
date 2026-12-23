@@ -909,6 +909,7 @@
 	<string name="library_not_undone">未復原：%1$s 已變更</string>
 	<string name="library_mine">我的函式庫…</string>
 	<string name="library_official">官方 · 在本機上</string>
+	<string name="library_add_named">新增%1$s</string>
 	<string name="library_files">在 %1$s 中使用的檔案</string>
 	<string name="library_needed">因 %1$s 需要而一併加入</string>
 	<string name="library_top">請選擇其中的資料夾</string>

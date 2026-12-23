@@ -909,6 +909,7 @@
 	<string name="library_not_undone">未撤销：%1$s 已更改</string>
 	<string name="library_mine">我的库…</string>
 	<string name="library_official">官方 · 在本机上</string>
+	<string name="library_add_named">添加%1$s</string>
 	<string name="library_files">在 %1$s 中使用的文件</string>
 	<string name="library_needed">因 %1$s 需要而一并添加</string>
 	<string name="library_top">请选择其中的文件夹</string>

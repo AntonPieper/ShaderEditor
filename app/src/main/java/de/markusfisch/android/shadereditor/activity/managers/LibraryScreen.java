@@ -28,6 +28,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.activity.ScreenModel;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.ShaderLink;
@@ -246,9 +247,10 @@ public final class LibraryScreen implements ShaderScreen {
 						ProjectFile file = typing ? files.file() : null;
 						extraKeysManager.showAddLibrary(file == null ||
 								file.isReadOnly() ? null
-								: () -> navigationManager.goToAddLibrary(
+								: () -> navigationManager.goToAddUniform(
 								shaderManager.addUniformLauncher, files.key(),
-								file.getPath()));
+								file.getPath(), null, null, true,
+								AddUniformActivity.LIBRARIES));
 					}
 
 					@Override
@@ -297,7 +299,8 @@ public final class LibraryScreen implements ShaderScreen {
 							@Nullable String samplerType, boolean shaders) {
 						navigationManager.goToAddUniform(
 								shaderManager.addUniformLauncher, files.key(),
-								file, sampler, samplerType, true, shaders);
+								file, sampler, samplerType, true,
+								shaders ? AddUniformActivity.SHADERS : null);
 					}
 				});
 		libraryAdd = new LibraryAdd(activity, holds.projects(), dataSource,

@@ -7,6 +7,7 @@ import java.util.AbstractList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.R;
@@ -30,7 +31,9 @@ import de.markusfisch.android.shadereditor.project.Projects;
  */
 final class AddingLibrary {
 	private static final Pattern UNFINISHED =
-			Pattern.compile("\\s*#\\s*include\\s*<[^>]*");
+			Pattern.compile(
+			"\\s*(#\\s*include\\s*<(?:(?!//|/\\*)[^>\\s])*)" +
+			"\\s*(?:/[/*].*)?");
 
 	interface Host {
 		// As Projects.change does: on the queue, the answer here.
@@ -74,24 +77,15 @@ final class AddingLibrary {
 	// holds the app's libraries.
 	void add(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull LibraryAdding.Source source,
-			@NonNull ProjectStore bundled, @NonNull List<String> chosen) {
-		Map<ProjectPath, String> unsaved = new HashMap<>();
-		for (ProjectPath changed : project.unsaved()) {
-			// A manifest is small, another text may be large.
-			Document document = changed.getFileName().equals(
-					ProjectManifest.FILE.toString())
-					? project.document(changed) : null;
-			if (document != null) {
-				unsaved.put(changed, document.text().toString());
-			}
-		}
+			@NonNull List<String> chosen) {
+		LibraryAdding.Edited edited = edited(project);
 		String name = source.name();
 		LibraryAdding.Added[] added = {null};
 		host.hold(project);
 		host.change(key, store -> {
 			try {
-				added[0] = LibraryAdding.add(store, path, unsaved::get,
-						source, bundled, chosen);
+				added[0] = LibraryAdding.add(store, path, edited, source,
+						chosen);
 				return new ProjectStore.Done(null);
 			} catch (LibraryAdding.Refused e) {
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
@@ -112,6 +106,22 @@ final class AddingLibrary {
 				name(link, name);
 			}
 		});
+	}
+
+	// The manifests of project that have unsaved text, as they read now.
+	@NonNull
+	static LibraryAdding.Edited edited(@NonNull OpenProject project) {
+		Map<ProjectPath, String> unsaved = new HashMap<>();
+		for (ProjectPath changed : project.unsaved()) {
+			// A manifest is small, another text may be large.
+			Document document = changed.getFileName().equals(
+					ProjectManifest.FILE.toString())
+					? project.document(changed) : null;
+			if (document != null) {
+				unsaved.put(changed, document.text().toString());
+			}
+		}
+		return unsaved::get;
 	}
 
 	// The manifest that was there names the library in its document, as
@@ -157,24 +167,22 @@ final class AddingLibrary {
 				host.release(project);
 				return;
 			}
-			// The lines that are not there yet, as one step; the first
-			// goes where an include was being typed.
-			int typed = unfinished(document.text());
+			// The lines that are not there yet, as one step. The first goes
+			// where an include is being typed at the caret, which it
+			// takes away when the file has it already.
+			Matcher typed = typed(document);
 			document.beginBatch();
 			String line = null;
 			boolean wrote = false;
 			for (String include : link.added().includes()) {
 				line = "#include <" + include + ">";
-				if (find(document.text(), line) < 0) {
-					if (typed > -1) {
-						int start = document.text().lineStart(typed);
-						document.replace(start, start +
-								document.text().line(typed).length(),
-								Text.of(line));
-						typed = -1;
-					} else {
-						AddUniform.apply(document, line);
-					}
+				boolean there = find(document.text(), line) > -1;
+				if (typed != null) {
+					replace(document, typed, there ? "" : line);
+					typed = null;
+					wrote = true;
+				} else if (!there) {
+					AddUniform.apply(document, line);
 					wrote = true;
 				}
 			}
@@ -214,19 +222,36 @@ final class AddingLibrary {
 		return -1;
 	}
 
-	// The first line that is an include still to be written, or -1.
-	static int unfinished(@NonNull Text text) {
-		List<String> code = null;
-		for (int i = 0, n = text.lineCount(); i < n; ++i) {
-			if (!UNFINISHED.matcher(text.line(i)).matches()) {
-				continue;
-			}
-			code = code != null ? code : code(text);
-			if (UNFINISHED.matcher(code.get(i)).matches()) {
-				return i;
-			}
+	// The include being typed in the line of the caret, from its # to
+	// the end of the path, a comment behind it left out; null where the
+	// line is none.
+	@Nullable
+	private static Matcher typed(@NonNull Document document) {
+		Text text = document.text();
+		int row = text.lineOf(document.selection().head());
+		if (!UNFINISHED.matcher(text.line(row)).lookingAt()) {
+			return null;
 		}
-		return -1;
+		Matcher typed = UNFINISHED.matcher(code(text).get(row));
+		return typed.matches() ? typed : null;
+	}
+
+	// The part of the caret's line that typed found, by line; a line left
+	// empty goes.
+	private static void replace(@NonNull Document document,
+			@NonNull Matcher typed, @NonNull String line) {
+		Text text = document.text();
+		int row = text.lineOf(document.selection().head());
+		int start = text.lineStart(row);
+		int from = start + typed.start(1);
+		int to = start + typed.end(1);
+		if (line.isEmpty() && from == start + typed.start() &&
+				to == start + text.line(row).length() &&
+				row + 1 < text.lineCount()) {
+			from = start;
+			to = text.lineStart(row + 1);
+		}
+		document.replace(from, to, Text.of(line));
 	}
 
 	@NonNull
