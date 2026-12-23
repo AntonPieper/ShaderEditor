@@ -8,6 +8,14 @@ import androidx.annotation.NonNull;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import de.markusfisch.android.shadereditor.project.Control;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.tuning.Adjusting;
+
 public class RunGuardTest {
 	private static class Kept implements RunGuard.Store {
 		String pending = "";
@@ -37,6 +45,55 @@ public class RunGuardTest {
 	}
 
 	private final Kept kept = new Kept();
+
+	// Adjust builds what runs, so a held file has none until Run.
+	@Test
+	public void thePanelOfAHeldFileStartsNothing() {
+		inFront().running("lib", "Bad.frag");
+		RunGuard guard = new RunGuard(kept);
+		ProjectPath path = ProjectPath.of("Bad.frag");
+		Control speed = new Control(path, 1, 2, Control.TIME, "Speed",
+				Control.Kind.SPEED, 0, 2, List.of(), List.of(1.0), null, null);
+		List<String> builds = new ArrayList<>();
+		Adjusting.Host host = new Adjusting.Host() {
+			@Override
+			public void build(@NonNull Map<Control.Key, double[]> values,
+					boolean open) {
+				builds.add(open ? "uniforms" : "text");
+			}
+
+			@Override
+			public boolean set(@NonNull Control.Key key,
+					@NonNull double[] value) {
+				return true;
+			}
+
+			@Override
+			public void setSpeed(float speed) {
+			}
+
+			@Override
+			public void keep(@NonNull Adjusting.Shader shader,
+					@NonNull List<Control> controls,
+					@NonNull Map<Control.Key, double[]> values,
+					@NonNull Runnable refused) {
+			}
+		};
+		var shader = new Adjusting.Shader("lib", path);
+
+		Adjusting panel = new Adjusting(host).runs(shader,
+				guard.offered("lib", "Bad.frag", List.of(speed)), Map.of());
+		panel.open();
+
+		assertEquals(List.of(), panel.controls());
+		assertEquals(List.of(), builds);
+		// Run releases it, and its build offers them.
+		guard.release();
+		panel = panel.runs(shader,
+				guard.offered("lib", "Bad.frag", List.of(speed)), Map.of());
+		panel.open();
+		assertEquals(List.of("uniforms"), builds);
+	}
 
 	@NonNull
 	private RunGuard inFront() {

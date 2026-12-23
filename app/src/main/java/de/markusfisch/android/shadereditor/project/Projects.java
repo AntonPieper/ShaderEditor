@@ -659,10 +659,66 @@ public final class Projects {
 	// its files.
 	public void setPreview(String id, ProjectPath path, String revision,
 			byte[] png, Callback<String> done) {
+		changeStore(id, store -> Previews.put(store, path, revision, png),
+				done);
+	}
+
+	/** Makes something of what is chosen, on the queue. */
+	public interface Chosen<T> {
+		T of(Map<Control.Key, double[]> values);
+	}
+
+	/**
+	 * Hand done what make makes of the values chosen for the controls of
+	 * a build of project, so that it starts with them. One whose number
+	 * was typed over since goes, see {@link ChosenValues#take}. Only a
+	 * build with controls needs to ask.
+	 */
+	public <T> void chosen(OpenProject project, ProjectPath shader,
+			List<Control> controls, Chosen<T> make, Callback<T> done) {
+		boolean writable = project.storage().access() !=
+				OpenProject.Access.READ_ONLY;
+		Set<ProjectPath> unsaved = project.unsaved();
+		QUEUE.execute(() -> {
+			T made = guarded(() -> {
+				PictureStore store = store(project.id());
+				return make.of(store != null
+						? ChosenValues.take(store, shader, controls, writable,
+								unsaved)
+						: Map.of());
+			}, problem -> make.of(Map.of()));
+			main.post(() -> done.done(made));
+		});
+	}
+
+	/**
+	 * Keep the values chosen for controls of shader in the folder id, those
+	 * that were changed; see {@link ChosenValues#keep}. When a finger lifts
+	 * or a choice is made; done gets why it is not kept, or null.
+	 */
+	public void setChosen(String id, ProjectPath shader,
+			List<Control> controls, Map<Control.Key, double[]> values,
+			Callback<String> done) {
+		changeStore(id, store -> ChosenValues.keep(store, shader, controls,
+				values), done);
+	}
+
+	/** A constant that files declare got another name in their text. */
+	public void constantRenamed(String id, Collection<ProjectPath> files,
+			String from, String to, Callback<String> done) {
+		changeStore(id, store -> ChosenValues.renamed(store, files, from, to),
+				done);
+	}
+
+	private interface StoreChange {
+		String make(PictureStore store);
+	}
+
+	private void changeStore(String id, StoreChange change,
+			Callback<String> done) {
 		change(() -> {
 			PictureStore store = store(id);
-			return store != null
-					? Previews.put(store, path, revision, png)
+			return store != null ? change.make(store)
 					: "the folder is not known";
 		}, done);
 	}

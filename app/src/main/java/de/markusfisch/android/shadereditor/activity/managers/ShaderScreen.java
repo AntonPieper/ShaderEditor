@@ -145,6 +145,17 @@ public interface ShaderScreen {
 		return false;
 	}
 
+	// Go to the file looked at before; whether there was one.
+	default boolean toFileBefore() {
+		return false;
+	}
+
+	// Close the panel of a shader's controls as Done does; whether it was
+	// open.
+	default boolean closeAdjust() {
+		return false;
+	}
+
 	default void onTextModified() {
 	}
 

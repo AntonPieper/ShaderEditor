@@ -30,21 +30,22 @@ public class FileLineTest {
 	}
 
 	private static List<String> example(String path) {
-		return FileLine.inExplore("Explore", path, null, null);
+		return FileLine.inExplore("Explore", "Examples", path, null,
+				null);
 	}
 
 	@Test
 	public void anExampleSaysThatItLiesInExplore() {
-		List<String> sand = List.of(PathText.join("Explore", "Sand"),
+		List<String> sand = List.of(PathText.join("Explore", "Examples", "Sand"),
 				PathText.join("Sand"));
 		assertEquals(sand, example("Simulations/Sand/main.frag"));
 		assertEquals(sand, example("Simulations/Sand/lib/grain.glsl"));
 		// What they share lies there too, in no example.
-		assertEquals(PathText.join("Explore", "lib"),
+		assertEquals(PathText.join("Explore", "Examples", "lib"),
 				example("lib/noise.glsl").get(0));
-		assertEquals(PathText.join("Explore", "Patterns"),
+		assertEquals(PathText.join("Explore", "Examples", "Patterns"),
 				example("Patterns/Glow.frag").get(0));
-		assertEquals(List.of(PathText.join("Explore")), example("README.md"));
+		assertEquals(List.of(PathText.join("Explore", "Examples")), example("README.md"));
 	}
 
 	// Called as in Explore, whatever the site calls its folder, for each of
@@ -54,11 +55,12 @@ public class FileLineTest {
 		for (String path : List.of("9/main.frag", "lib/noise.glsl",
 				"Glow.frag")) {
 			assertEquals(List.of(
-					PathText.join("Explore", "Broken Maze 10") +
+					PathText.join("Explore", "Community", "Broken Maze 10") +
 							" \u00b7 by anna",
-					PathText.join("Explore", "Broken Maze 10"),
+					PathText.join("Explore", "Community", "Broken Maze 10"),
 					PathText.join("Broken Maze 10")),
-					FileLine.inExplore("Explore", path, "Broken Maze 10",
+					FileLine.inExplore("Explore", "Community", path,
+							"Broken Maze 10",
 							"by anna"));
 		}
 	}

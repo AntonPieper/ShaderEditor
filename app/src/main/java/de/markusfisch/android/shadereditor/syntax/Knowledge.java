@@ -70,6 +70,14 @@ public interface Knowledge {
 		 */
 		List<String> names();
 
+		/**
+		 * The GLSL ES version the text is in where it says none: that
+		 * of the shader that includes it, else 100.
+		 */
+		default int version() {
+			return 100;
+		}
+
 		/** The stage the text is written for, as the files around say. */
 		default ShaderStage stage() {
 			return ShaderStage.BOTH;
@@ -124,6 +132,13 @@ public interface Knowledge {
 		 */
 		default boolean off(int glesVersion, Lines heard) {
 			return false;
+		}
+
+		/**
+		 * The text is not shown anymore: whoever asked to read hears
+		 * nothing more, and nothing here holds them.
+		 */
+		default void close() {
 		}
 	}
 
