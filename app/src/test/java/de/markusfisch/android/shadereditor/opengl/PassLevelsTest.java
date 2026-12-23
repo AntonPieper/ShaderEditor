@@ -273,7 +273,7 @@ public class PassLevelsTest {
 	public void theRunsOfStepsReadTheRunBeforeWithoutFrame() {
 		for (String target : List.of("size=8x8 steps=3",
 				"size=8x8 steps=3 levels=1")) {
-			var engine = engine(target, SELF);
+			var engine = engine(target, SELF, CLOCK);
 			assertEquals(List.of(), engine.diagnostics);
 			int unit = engine.unit("a.frag", "before");
 			var draws = a(engine, 2);
