@@ -8,6 +8,7 @@ import android.os.Looper;
 import android.util.AttributeSet;
 import android.view.Choreographer;
 import android.view.MotionEvent;
+import android.view.SurfaceHolder;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -87,6 +88,8 @@ public class ShaderView extends GLSurfaceView {
 	// When the next frame of the limit is due.
 	private long due;
 	private boolean resumed = true;
+	// Whether there is a surface, so the GL thread's context is current.
+	private boolean surface;
 	// Not attached only after it was detached: the wallpaper's view is
 	// never in a window.
 	private boolean attached = true;
@@ -130,10 +133,32 @@ public class ShaderView extends GLSurfaceView {
 		// Queued events run before the GL thread pauses, while the last
 		// frame is still there.
 		queueEvent(engine::answerThumbnails);
+		keepState();
 		super.onPause();
 		engine.onContextLost();
 		resumed = false;
 		applyRenderMode();
+	}
+
+	@Override
+	public void surfaceCreated(SurfaceHolder holder) {
+		surface = true;
+		super.surfaceCreated(holder);
+	}
+
+	// An activity's surface goes before its view pauses, as it stops.
+	@Override
+	public void surfaceDestroyed(SurfaceHolder holder) {
+		keepState();
+		surface = false;
+		super.surfaceDestroyed(holder);
+	}
+
+	// Run on the GL thread before what pauses it or takes its surface.
+	private void keepState() {
+		if (surface) {
+			queueEvent(engine::keepState);
+		}
 	}
 
 	@Override

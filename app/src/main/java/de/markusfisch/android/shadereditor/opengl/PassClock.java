@@ -35,6 +35,29 @@ final class PassClock {
 		this.steps = steps;
 	}
 
+	// The clock as it is, to go on from in another build.
+	@NonNull
+	PassClock copy() {
+		var copy = new PassClock(fps, steps);
+		copy.now = now;
+		copy.due = due;
+		copy.waited = waited;
+		copy.touched = touched;
+		copy.drawn = drawn;
+		copy.time = time;
+		copy.runtime = runtime;
+		copy.timeDelta = timeDelta;
+		copy.runs = runs;
+		copy.frame = frame;
+		copy.touchBegan = touchBegan;
+		return copy;
+	}
+
+	// Drawn in the next frame, whatever its fps=, as its picture is gone.
+	void dueNow() {
+		due = now;
+	}
+
 	// The next frame is the pass's first, which is always due.
 	void restart() {
 		drawn = false;

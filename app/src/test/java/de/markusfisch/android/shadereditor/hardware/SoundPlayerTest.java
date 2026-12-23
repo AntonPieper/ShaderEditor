@@ -286,6 +286,15 @@ public class SoundPlayerTest {
 		assertEquals(5, player.heard(0));
 	}
 
+	// As a sound that was made anew does when its picture goes on.
+	@Test
+	public void itStartsAtTheBlockOfASample() {
+		player.startAt(10 * BLOCK + 17);
+		assertEquals(10 * BLOCK, player.heard(0));
+		start();
+		assertEquals(10 * BLOCK, player.next());
+	}
+
 	@Test
 	public void aBlockOfBeforeARestartIsDropped() {
 		start();

@@ -117,6 +117,9 @@ public final class ProjectFileManager {
 		@Nullable
 		ShaderEngine.Drawn drawn(@NonNull Object picture);
 
+		// See ShaderEngine.comingBack.
+		void comingBack();
+
 		// 0 while unknown.
 		int glesVersion();
 
@@ -754,6 +757,8 @@ public final class ProjectFileManager {
 			if (unprotected != null) {
 				listener.onFailed(unprotected);
 			}
+			// What did not change goes on where it was.
+			engine.comingBack();
 			run();
 			listener.onChanged();
 		});

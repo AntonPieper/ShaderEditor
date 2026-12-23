@@ -274,6 +274,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	}
 
 	@Override
+	public void comingBack() {
+		shaderView.getEngine().comingBack();
+	}
+
+	@Override
 	public int glesVersion() {
 		return shaderView.getEngine().glesVersion();
 	}

@@ -80,6 +80,41 @@ final class EngineInputs {
 		return Math.max(1, Math.round(surfaceSize * quality));
 	}
 
+	// Where the clock stands after the frame drawn last: what time, frame,
+	// runtime and startRandom go on from.
+	record Clock(float time, int frame, int lastFrame, float delta,
+			float speed, float runtime, float startRandom,
+			long runtimeNanos) {
+	}
+
+	// GL thread. The clock of the shader of owner.
+	@NonNull
+	Clock keep() {
+		return new Clock(lastTime, frame, lastFrame, lastDelta, lastSpeed,
+				lastRuntime, startRandom, runtimeClock.elapsed());
+	}
+
+	// GL thread, after restart(). Goes on from clock as Play does from a
+	// pause: the next frame is one frame's time after the frame kept, and
+	// what was between is in no time.
+	void goOn(@NonNull Clock clock, @NonNull Object owner, long now) {
+		startRandom = clock.startRandom;
+		frame = clock.frame;
+		lastTime = clock.time;
+		lastFrame = clock.lastFrame;
+		lastDelta = clock.delta;
+		lastSpeed = clock.speed;
+		lastRuntime = clock.runtime;
+		rate = wanted;
+		base = lastTime + lastDelta * rate;
+		baseNow = now;
+		lastCapture = now - (long) (lastDelta * NS_PER_SECOND);
+		hasLastCapture = true;
+		counting = false;
+		restarted = false;
+		runtimeClock.start(owner, clock.runtimeNanos);
+	}
+
 	// Any thread. -1 while owner is not shown.
 	long getRuntimeNanos(@NonNull Object owner) {
 		return runtimeClock.getElapsedNanos(owner);
