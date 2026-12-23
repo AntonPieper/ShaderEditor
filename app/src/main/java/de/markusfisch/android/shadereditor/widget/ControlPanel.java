@@ -135,6 +135,7 @@ public final class ControlPanel extends LinearLayout {
 		done = null;
 		drag(null);
 		toShow = null;
+		reset.setMinHeight(dp(48));
 		setVisibility(GONE);
 		list.removeAllViews();
 		rows.clear();
@@ -160,10 +161,10 @@ public final class ControlPanel extends LinearLayout {
 			room = Math.min(room, height / 2);
 		}
 		measureChild(footer, widthMeasureSpec, heightMeasureSpec);
+		// Also while a finger drags and it does not show: it keeps its
+		// place, so the row under the finger does, too.
 		scroll.maxHeight = Math.max(0, room - getPaddingBottom() -
-				(footer.getVisibility() == VISIBLE
-						? footer.getMeasuredHeight()
-						: 0));
+				footer.getMeasuredHeight());
 		// An open colour is taller than what is left above a cut: then
 		// the rows take all the room, and it shows as far as it fits.
 		scroll.wholeRows = true;
@@ -211,6 +212,9 @@ public final class ControlPanel extends LinearLayout {
 			// It does not show, and a new text asks for a layout.
 			return;
 		}
+		// Two lines for one text, one for the other: the footer keeps the
+		// higher, so no row moves when a finger lifts.
+		reset.setMinHeight(Math.max(reset.getMinHeight(), reset.getHeight()));
 		reset.setText(now.canUndoReset()
 				? R.string.controls_undo_reset
 				: R.string.controls_reset_all);
@@ -445,8 +449,7 @@ public final class ControlPanel extends LinearLayout {
 		}
 
 		private MaterialButtonToggleGroup choices() {
-			MaterialButtonToggleGroup group =
-					new MaterialButtonToggleGroup(getContext());
+			MaterialButtonToggleGroup group = new Choices(getContext());
 			group.setSingleSelection(true);
 			group.setSelectionRequired(true);
 			group.setContentDescription(control.name());
@@ -457,9 +460,8 @@ public final class ControlPanel extends LinearLayout {
 				button.setText(word);
 				button.setPaddingRelative(dp(4), button.getPaddingTop(),
 						dp(4), button.getPaddingBottom());
-				button.setMaxLines(1);
 				group.addView(button, new LayoutParams(0,
-						ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+						ViewGroup.LayoutParams.WRAP_CONTENT));
 			}
 			group.addOnButtonCheckedListener((g, id, checked) -> {
 				if (checked) {

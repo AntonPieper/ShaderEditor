@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -87,6 +88,13 @@ public class ControlPanelTest {
 				85, true, "author's value 50"));
 		assertEquals("X, 50", ControlPanel.spoken(COUNT, 50, false,
 				"author's value 50"));
+	}
+
+	@Test
+	public void wordsStandBesideEachOtherOnlyWhereTheWidestFitsItsShare() {
+		assertTrue(Choices.beside(300, 3, 100));
+		// All three together would fit, one in its share would not.
+		assertFalse(Choices.beside(300, 3, 101));
 	}
 
 	private static double value(Control control, float position,
