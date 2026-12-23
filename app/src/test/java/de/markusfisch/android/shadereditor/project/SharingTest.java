@@ -72,6 +72,20 @@ public class SharingTest {
 		assertEquals("{}", share(null, "shader-project.json").text());
 	}
 
+	// The vertex shader of a pass goes with it, as an include does, also
+	// when it is what is shown and nothing runs.
+	@Test
+	public void aVertexShaderGoesWithItsPass() throws Exception {
+		files.put("passes/blur.vert", "#version 300 es\n" +
+				"#include \"../lib/common.glsl\"\n" + MAIN);
+		assertEquals(List.of("Größe 1.png", "lib/common.glsl", "main.frag",
+				"passes/blur.frag", "passes/blur.vert"),
+				names(share("main.frag", "main.frag")));
+		assertEquals(List.of("Größe 1.png", "lib/common.glsl",
+				"passes/blur.frag", "passes/blur.vert"),
+				names(share(null, "passes/blur.vert")));
+	}
+
 	// Absent, too large, or with a dot name: named once, in the order
 	// read, while the rest goes along.
 	@Test

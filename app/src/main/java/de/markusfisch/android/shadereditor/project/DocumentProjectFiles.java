@@ -74,6 +74,12 @@ public final class DocumentProjectFiles implements ProjectStore {
 		return read(path, Long.MAX_VALUE);
 	}
 
+	// Nothing beside the document can be reached, so nothing is there.
+	@Override
+	public boolean exists(ProjectPath path) {
+		return this.path.equals(path);
+	}
+
 	@Override
 	public Read read(ProjectPath path, long limit) {
 		if (!this.path.equals(path)) {

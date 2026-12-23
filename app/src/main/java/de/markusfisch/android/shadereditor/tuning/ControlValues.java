@@ -19,6 +19,7 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.SourceMap;
 import de.markusfisch.android.shadereditor.project.SourceText;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
@@ -245,17 +246,22 @@ public final class ControlValues {
 	 */
 	@NonNull
 	public static Map<Control.Key, String> uniforms(@NonNull RenderPlan plan) {
+		// The stages of the programs, each with the files it reads.
 		List<ShaderTree> trees = new ArrayList<>();
+		List<SourceMap> stages = new ArrayList<>();
 		for (RenderPlan.Program program : plan.programs()) {
-			trees.add(TunedPreparation.tree(program));
+			trees.addAll(TunedPreparation.trees(program));
+			stages.add(program.sourceMap());
+			if (program.vertex() != null) {
+				stages.add(program.vertex().sourceMap());
+			}
 		}
 		Map<Control.Key, String> names = new HashMap<>();
 		int n = 0;
 		for (Control control : plan.controls()) {
 			boolean can = control.kind() != Control.Kind.SPEED;
 			for (int i = 0; can && i < trees.size(); ++i) {
-				can = !TunedPreparation.reads(plan.programs().get(i),
-						control.file()) ||
+				can = !TunedPreparation.reads(stages.get(i), control.file()) ||
 						isOneVariable(trees.get(i), control.constant());
 			}
 			if (can) {

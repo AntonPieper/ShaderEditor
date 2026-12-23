@@ -1,4 +1,4 @@
-# The words of GLSL ES 1.00 and 3.00 a fragment shader can use, in
+# The words of GLSL ES 1.00 and 3.00 a shader can use, in
 # ShaderEditor's own words, from the facts of the two specifications.
 #
 # One block per word, blocks apart by an empty line:
@@ -339,6 +339,28 @@ text The depth to store for this pixel; without a write, gl_FragCoord.z is store
 gl_PointCoord variable 100 300
 form vec2 gl_PointCoord
 text Where in a drawn point this pixel lies, from 0 to 1 across.
+
+gl_Position variable 100 300
+form vec4 gl_Position
+text Where a vertex shader puts this vertex: x and y from -1 to 1 cover the picture, after the division by w.
+note Only in a vertex shader.
+example gl_Position = vec4(at, 0.0, 1.0);
+
+gl_PointSize variable 100 300
+form float gl_PointSize
+text How many pixels wide a point is drawn. 1 is promised; a size above the device's largest is cut.
+note Only in a vertex shader.
+
+gl_VertexID variable 300
+form int gl_VertexID
+text Which vertex this is, from 0 to one less than the number drawn.
+note Only in a vertex shader.
+example float n = float(gl_VertexID);
+
+gl_InstanceID variable 300
+form int gl_InstanceID
+text Which copy of the vertices this is, from 0; 0 where only one is drawn.
+note Only in a vertex shader.
 
 gl_DepthRange variable 100 300
 form gl_DepthRangeParameters gl_DepthRange

@@ -70,6 +70,11 @@ public interface Knowledge {
 		 */
 		List<String> names();
 
+		/** The stage the text is written for, as the files around say. */
+		default ShaderStage stage() {
+			return ShaderStage.BOTH;
+		}
+
 		/**
 		 * Return what word refers to outside of the text, as
 		 * {@link Knowledge#at} does inside: a function with every form,

@@ -21,6 +21,7 @@ import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Content;
 import de.markusfisch.android.shadereditor.project.ProjectFiles.Read;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
+import de.markusfisch.android.shadereditor.syntax.ShaderStage;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.tree.OneText;
 
@@ -1828,11 +1829,19 @@ public final class OpenProject {
 			Map<ProjectPath, Text> texts, List<BuiltTrees.Place> places,
 			int anchor, Callback<BuiltTrees.Uses> done) {
 		ProjectPath entry = running;
-		ProjectFiles files = path -> {
-			Text text = texts.get(path);
-			return text == null ? folder.files().read(path)
-					: new Content(text.toString().getBytes(
-							StandardCharsets.UTF_8), "uses");
+		ProjectFiles files = new ProjectFiles() {
+			@Override
+			public Read read(ProjectPath path) {
+				Text text = texts.get(path);
+				return text == null ? folder.files().read(path)
+						: new Content(text.toString().getBytes(
+								StandardCharsets.UTF_8), "uses");
+			}
+
+			@Override
+			public boolean exists(ProjectPath path) {
+				return texts.containsKey(path) || folder.files().exists(path);
+			}
 		};
 		worker.execute(() -> {
 			RenderPlan plan = entry == null ? null : Preparation.prepare(
@@ -2207,6 +2216,16 @@ public final class OpenProject {
 			@Override
 			public List<String> names() {
 				return included.names(path());
+			}
+
+			@Override
+			public ShaderStage stage() {
+				ProjectPath file = path();
+				FileRole role = null;
+				for (Used one : used) {
+					role = one.path().equals(file) ? one.role() : role;
+				}
+				return FileRole.stage(role, file);
 			}
 
 			@Override
@@ -3018,6 +3037,12 @@ public final class OpenProject {
 		@Override
 		public Read read(ProjectPath path) {
 			return read(path, Document.MAX_BYTES);
+		}
+
+		@Override
+		public boolean exists(ProjectPath path) {
+			return snapshot.containsKey(path) || journaled.contains(path) ||
+					stored.exists(path);
 		}
 
 		@Override
