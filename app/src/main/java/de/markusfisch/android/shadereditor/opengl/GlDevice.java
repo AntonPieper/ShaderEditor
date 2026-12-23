@@ -176,11 +176,19 @@ class GlDevice {
 		}
 		GLES20.glActiveTexture(GLES20.GL_TEXTURE0 + unit);
 		GLES20.glBindTexture(texture.getTarget(), texture.getId());
-		if (texture instanceof GlTexture2D levels && levels.takeLevels()) {
+	}
+
+	// Only these mip levels of texture are read from now on, by whoever
+	// reads it: GL keeps them with the texture. The first is lod 0. Bound
+	// to unit where they change.
+	void readLevels(int unit, @NonNull GlTexture2D texture, int first,
+			int last) {
+		if (texture.setLevels(first, last)) {
+			bindTexture(unit, texture);
 			GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,
-					GLES30.GL_TEXTURE_BASE_LEVEL, levels.firstLevel());
+					GLES30.GL_TEXTURE_BASE_LEVEL, first);
 			GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,
-					GLES30.GL_TEXTURE_MAX_LEVEL, levels.lastLevel());
+					GLES30.GL_TEXTURE_MAX_LEVEL, last);
 		}
 	}
 
@@ -278,7 +286,7 @@ class GlDevice {
 				internalFormat == GLES20.GL_RGBA
 						? GLES30.GL_RGBA8 : internalFormat, width, height);
 		texture.setSize(width, height);
-		texture.setLevels(levels);
+		texture.setLevels(0, levels - 1);
 		return takeError("glTexStorage2D");
 	}
 
@@ -414,6 +422,15 @@ class GlDevice {
 		bindTexture(0, texture);
 		GLES20.glGenerateMipmap(texture.getTarget());
 		return takeError("glGenerateMipmap");
+	}
+
+	// Mipmaps of a texture generateMipmap() made them of before, as in
+	// every frame: asking for errors would wait for the GPU.
+	void updateMipmap(@NonNull GlTexture texture) {
+		if (texture.isValid()) {
+			bindTexture(0, texture);
+			GLES20.glGenerateMipmap(texture.getTarget());
+		}
 	}
 
 	// Before GL calls whose own errors takeError() reports.

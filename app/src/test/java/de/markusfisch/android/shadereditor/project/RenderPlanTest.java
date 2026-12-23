@@ -198,6 +198,21 @@ public class RenderPlanTest {
 		assertEquals(4, error.line());
 	}
 
+	// One that follows the screen draws the levels it has, on a small one
+	// fewer than its author saw: it never fails by the size of a picture.
+	@Test
+	public void aTargetThatFollowsTheScreenDrawsTheLevelsItHas() {
+		Target target = Target.of(new HostDirective.Target(MAIN, 4, null,
+				null, null, null, null, null, null, null, 10, null, null),
+				MAIN);
+		for (int[] size : new int[][]{{1080, 2400, 10}, {270, 600, 10},
+				{135, 300, 9}, {34, 75, 7}, {1, 1, 1}}) {
+			var own = target.size(new Size(size[0], size[1]), MAX);
+			assertTrue(own.isSuccess());
+			assertEquals(size[2], target.levels(own.value()));
+		}
+	}
+
 	private static Sampling sampling(
 			String uniform,
 			String source,

@@ -254,18 +254,24 @@ class FakeGlDevice extends GlDevice {
 	void bindTexture(int unit, @Nullable GlTexture texture) {
 		if (texture != null && texture.isValid()) {
 			units.put(unit, texture.getId());
-			if (texture instanceof GlTexture2D levels) {
-				read.put(texture.getId(), levels.firstLevel() + "-" +
-						levels.lastLevel());
-			}
 		}
 	}
 
-	// The levels GL would read of each texture, by its name: one setting
-	// of the texture, whatever unit it is on.
+	// The levels GL would read of each texture that has some, by its name:
+	// one setting of the texture, whatever unit it is on.
 	private final Map<Integer, String> read = new HashMap<>();
 	// The level of its texture each framebuffer has.
 	private final Map<Integer, Integer> levels = new HashMap<>();
+
+	@Override
+	void readLevels(int unit, @NonNull GlTexture2D texture, int first,
+			int last) {
+		if (texture.setLevels(first, last)) {
+			bindTexture(unit, texture);
+			read.put(texture.getId(), first + "-" + last);
+			calls.add("readLevels " + first + "-" + last);
+		}
+	}
 
 	@Nullable
 	@Override
@@ -273,7 +279,8 @@ class FakeGlDevice extends GlDevice {
 			int height, int levels, int internalFormat) {
 		calls.add("allocateLevels " + levels);
 		var problem = allocate(texture, width, height);
-		texture.setLevels(levels);
+		texture.setLevels(0, levels - 1);
+		read.put(texture.getId(), "0-" + (levels - 1));
 		return problem;
 	}
 
@@ -377,6 +384,11 @@ class FakeGlDevice extends GlDevice {
 	String generateMipmap(@NonNull GlTexture texture) {
 		calls.add("mipmap " + texture.getId());
 		return fails("generateMipmap") ? "glGenerateMipmap failed" : null;
+	}
+
+	@Override
+	void updateMipmap(@NonNull GlTexture texture) {
+		calls.add("mipmap " + texture.getId());
 	}
 
 	@Override

@@ -20,10 +20,12 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree;
 // sampler object per input.
 final class PlanPass {
 	// The textures that hold the frames of the passes of a plan, null
-	// for a pass without one.
+	// for a pass without one, each asked for just before it is bound to
+	// unit.
 	interface Outputs {
 		@Nullable
-		GlTexture2D get(int pass, int location, @NonNull Frame frame);
+		GlTexture2D get(int unit, int pass, int location,
+				@NonNull Frame frame);
 	}
 
 	@NonNull
@@ -311,9 +313,9 @@ final class PlanPass {
 		var passes = bindings.passes;
 		for (int i = 0; i < passes.size(); ++i) {
 			var binding = passes.get(i);
-			var texture = outputs.get(binding.pass(), binding.location(),
-					binding.frame());
 			int unit = binding.sampler().unit();
+			var texture = outputs.get(unit, binding.pass(),
+					binding.location(), binding.frame());
 			var sampling = binding.sampling();
 			// A target without the mipmaps it is read with, where the
 			// device cannot make them: its base filter, not black.

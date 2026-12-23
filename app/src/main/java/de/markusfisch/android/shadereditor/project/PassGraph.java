@@ -47,20 +47,21 @@ final class PassGraph {
 			language = ShaderLanguage.of(file.toString());
 		}
 
-		boolean drawsLevels() {
-			return source != null && source.target() != null &&
-					source.target().levels() != null;
-		}
-
 		// How many times it is drawn when it is, each level steps times.
 		int runs() {
-			HostDirective.Target target = source.target();
+			HostDirective.Target target = target();
 			return target != null && target.steps() != null
 					? target.steps() * levels() : levels();
 		}
 
 		int levels() {
-			return drawsLevels() ? source.target().levels() : 1;
+			HostDirective.Target target = target();
+			return target != null && target.levels() != null
+					? target.levels() : 1;
+		}
+
+		private HostDirective.Target target() {
+			return source != null ? source.target() : null;
 		}
 
 		boolean hasInitial() {
@@ -646,10 +647,10 @@ final class PassGraph {
 				}
 			}
 			for (Edge edge : node.inputs) {
-				// A pass with levels= reads of itself what it drew before.
+				// A pass of several runs reads what the one before drew.
 				if (edge.producer != null &&
 						edge.input.frame() != Frame.PREVIOUS &&
-						(edge.producer != node || !node.drawsLevels())) {
+						(edge.producer != node || node.runs() == 1)) {
 					link(current, node, edge.producer, edge.input.file(),
 							edge.input.line(), "reads");
 				}

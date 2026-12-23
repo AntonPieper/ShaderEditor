@@ -18,8 +18,9 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 // goes back into a build of the same world (ShaderEngine.Offer), and only
 // when every such pass has the size it had. Taken back once: spend().
 final class ShaderState {
-	// The pixels of a pass, by out variable read and level: the frame completed
-	// last, and for a pass with fps=, which may be held, the one before.
+	// The pixels of a pass, by out variable read and level: the frame
+	// completed last, and for a pass with fps=, which may be held, the one
+	// before.
 	// Every texel as the format holds it, rows from the bottom.
 	record Past(
 			int pass,

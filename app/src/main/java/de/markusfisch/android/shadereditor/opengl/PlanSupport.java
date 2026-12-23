@@ -80,7 +80,8 @@ final class PlanSupport {
 				}
 				if (source.kind() == Source.Kind.PASS &&
 						(isLinear(input.sampling()) ||
-								blendsLevels(plan, input)) &&
+								source.pass() != i &&
+										blendsLevels(plan, input)) &&
 						!filters(plan, source.pass(), formats)) {
 					errors.add(error(input.uniform() + " reads " +
 							describe(plan, source.pass()) + " with a linear " +
@@ -124,7 +125,8 @@ final class PlanSupport {
 		return format(plan, pass).bits == 32 ? FLOAT : LINEAR;
 	}
 
-	// Where GL makes the levels it reads the base filter instead.
+	// Where GL makes the levels it reads the base filter instead, and of
+	// itself a pass reads one level alone.
 	private static boolean blendsLevels(@NonNull RenderPlan plan,
 			@NonNull RenderPlan.Input input) {
 		return input.sampling().mipmap() == Mipmap.LINEAR &&
