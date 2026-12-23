@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -54,6 +55,15 @@ public final class CommunityHold extends ViewModel {
 	// had: a screen made again goes on with it.
 	final Link.Held linked = new Link.Held();
 	private Catalog catalog;
+	// What was taken off the phone while its message with Undo stands: a
+	// screen made again says it anew.
+	@Nullable
+	Left left;
+
+	// closed: what Undo opens again, or null.
+	record Left(List<CommunityShaders.Versions> going, String said,
+			@Nullable NavigationDrawer.Closed closed) {
+	}
 
 	@NonNull
 	Catalog catalog(@NonNull Context app, @NonNull Projects projects) {

@@ -18,11 +18,14 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 import de.markusfisch.android.shadereditor.R;
@@ -30,8 +33,12 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.community.Index;
+import de.markusfisch.android.shadereditor.navigation.Others;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.Projects;
 
-// Remove all of "On this phone".
+// Remove and Remove all of "On this phone".
 @RunWith(RobolectricTestRunner.class)
 public class CommunityRemoveTest {
 	@Rule
@@ -52,12 +59,26 @@ public class CommunityRemoveTest {
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 	}
 
+	// Runs what the queues post until done.
+	private static void until(BooleanSupplier done) {
+		ShadowPausedLooper main = (ShadowPausedLooper)
+				Shadows.shadowOf(Looper.getMainLooper());
+		for (main.idle(); !done.getAsBoolean(); main.idle()) {
+			main.poll(0);
+		}
+	}
+
 	private Object library() {
 		return ReflectionHelpers.getField(screen.get(), "screen");
 	}
 
 	private NavigationDrawer drawer() {
 		return ReflectionHelpers.getField(library(), "drawer");
+	}
+
+	private boolean isFileOpen() {
+		return ReflectionHelpers.getField(library(), "open")
+				instanceof ProjectFile;
 	}
 
 	private static CommunityShaders.Versions tide() {
@@ -101,6 +122,50 @@ public class CommunityRemoveTest {
 	private static View text(Predicate<String> matches) {
 		return find(v -> v instanceof TextView text && v.getVisibility() ==
 				View.VISIBLE && matches.test(text.getText().toString()));
+	}
+
+	// A file of the library, open as a version of the shader.
+	private void openTide() {
+		Projects projects = new Projects(screen.get());
+		until(() -> projects.libraryKey() != null);
+		boolean[] written = {false};
+		projects.change(projects.libraryKey(), store -> {
+			store.write(ProjectPath.of("added.frag"), "void main() {}\n"
+					.getBytes(StandardCharsets.UTF_8), null);
+			return new ProjectStore.Done(null);
+		}, done -> written[0] = true);
+		until(() -> written[0]);
+		NavigationDrawer.Host host =
+				ReflectionHelpers.getField(drawer(), "host");
+		host.onOpenFile(projects.libraryKey(), ProjectPath.of("added.frag"),
+				false, null, null);
+		// The drawer hears of the file too: what it is told stays.
+		until(() -> isFileOpen() && ((ProjectFile) ReflectionHelpers
+				.getField(library(), "open")).getPath().toString()
+				.equals("added.frag"));
+		idle();
+		ReflectionHelpers.setField(drawer(), "shown",
+				new Others.Shown(null, "mira/Tide", null));
+	}
+
+	@Test
+	public void aTurnKeepsTheMessageAndItsUndoOpensTheShaderAgain() {
+		openTide();
+		ReflectionHelpers.callInstanceMethod(drawer(), "removeShader",
+				ClassParameter.from(CommunityShaders.Versions.class, tide()));
+		idle();
+		assertTrue(!isFileOpen());
+		String said = screen.get().getString(R.string.nav_removed_phone,
+				"Low tide");
+		assertNotNull(text(said::equals));
+
+		screen.recreate();
+		idle();
+		assertNotNull(text(said::equals));
+
+		String undo = screen.get().getString(R.string.undo);
+		text(undo::equalsIgnoreCase).performClick();
+		until(this::isFileOpen);
 	}
 
 	@Test

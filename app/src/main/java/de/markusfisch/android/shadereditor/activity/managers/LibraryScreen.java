@@ -1810,7 +1810,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Nullable
 					@Override
-					public Runnable onCloseOpen() {
+					public NavigationDrawer.Closed onCloseOpen() {
 						if (!(open instanceof ProjectFile file)) {
 							return null;
 						}
@@ -1818,7 +1818,7 @@ public final class LibraryScreen implements ShaderScreen {
 						ProjectPath path = file.getPath();
 						files.leave();
 						showNoFile();
-						return () -> openFile(key, path, false);
+						return new NavigationDrawer.Closed(key, path);
 					}
 
 					@Override
