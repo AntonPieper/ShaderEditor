@@ -16,10 +16,12 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 public class LibraryTest {
 	private static final String MAIN = "void main() {\n" +
@@ -50,6 +52,22 @@ public class LibraryTest {
 		assertEquals(2 * MoveDatabase.DAY, new File(again.folder(),
 				"Clouds.frag").lastModified());
 		assertTrue(move(again, 2).moved().isEmpty());
+	}
+
+	// A repository brings links; one to its own folder lists a shader
+	// again and again, two never end.
+	@Test
+	public void theListOfShadersFollowsNoLink() throws IOException {
+		Library library = library();
+		File folder = new File(library.folder(), "sky");
+		assertTrue(folder.mkdirs());
+		Files.write(new File(folder, "a.frag").toPath(),
+				MAIN.getBytes(StandardCharsets.UTF_8));
+		Files.createSymbolicLink(new File(folder, "again").toPath(),
+				Paths.get("."));
+		assertEquals(List.of("sky/a.frag"), library.runnableFiles().stream()
+				.map(Library.RootFile::name)
+				.collect(Collectors.toList()));
 	}
 
 	// What is kept is not changed while it still has to follow a

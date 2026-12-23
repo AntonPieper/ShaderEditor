@@ -146,6 +146,28 @@ public class RepoTest {
 	}
 
 	@Test
+	public void whatIsNotTheConnectionSaysItsOwnReason() throws Exception {
+		write("a.frag", "a");
+		publish();
+		File into = Repo.stage(library);
+		assertProblem(Repo.Problem.OTHER, () -> Repo.clone(
+				server.url("sky.git"), into, new Repo.Progress() {
+					@Override
+					public void step(Repo.Step step, int done, int total) {
+						if (step == Repo.Step.RECEIVING) {
+							throw new OutOfMemoryError("a huge object");
+						}
+					}
+
+					@Override
+					public boolean cancelled() {
+						return false;
+					}
+				}));
+		Repo.discard(into);
+	}
+
+	@Test
 	public void theNextCloneClearsWhatAnEndedProcessLeft() throws Exception {
 		File left = new File(library, Repo.STAGING + "/c123/.git");
 		assertTrue(left.mkdirs());

@@ -4,13 +4,17 @@ import androidx.annotation.RequiresApi;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
+import org.eclipse.jgit.dircache.InvalidPathException;
+import org.eclipse.jgit.errors.CorruptObjectException;
 import org.eclipse.jgit.errors.NoRemoteRepositoryException;
 import org.eclipse.jgit.lib.ProgressMonitor;
 
+import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.NoRouteToHostException;
+import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.nio.file.Files;
@@ -114,7 +118,8 @@ public final class Repo {
 			if (progress.cancelled()) {
 				throw new Failure(Problem.CANCELLED, null);
 			}
-		} catch (GitAPIException | RuntimeException e) {
+		} catch (GitAPIException | RuntimeException | OutOfMemoryError e) {
+			// Out of memory: an object larger than this device can hold.
 			throw failure(e, monitor);
 		}
 	}
@@ -125,6 +130,14 @@ public final class Repo {
 		}
 		if (full(e)) {
 			return new Failure(Problem.NO_STORAGE, e);
+		}
+		// What this device cannot do is no matter of the connection.
+		for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+			if (cause instanceof OutOfMemoryError ||
+					cause instanceof InvalidPathException ||
+					cause instanceof CorruptObjectException) {
+				return new Failure(Problem.OTHER, e);
+			}
 		}
 		// The server answered and sent objects: it broke on the way.
 		if (monitor.receiving) {
@@ -152,8 +165,13 @@ public final class Repo {
 					message.contains("expected ")) {
 				return new Failure(Problem.NO_REPOSITORY, e);
 			}
+			// The connection ended before any object came.
+			if (cause instanceof SocketException ||
+					cause instanceof EOFException) {
+				return new Failure(Problem.BROKEN, e);
+			}
 		}
-		return new Failure(Problem.BROKEN, e);
+		return new Failure(Problem.OTHER, e);
 	}
 
 	private static boolean full(Throwable e) {
@@ -180,7 +198,7 @@ public final class Repo {
 				: e.getClass().getSimpleName();
 	}
 
-	private static void delete(File file) {
+	static void delete(File file) {
 		if (!Files.isSymbolicLink(file.toPath())) {
 			File[] inside = file.listFiles();
 			for (File child : inside != null ? inside : new File[0]) {
@@ -212,7 +230,10 @@ public final class Repo {
 					: title.startsWith("Resolving") ? Step.RESOLVING
 					: title.startsWith("Checking out") ? Step.CHECKING_OUT
 					: null;
-			receiving |= step != null;
+			// Checking out, all of it has come.
+			receiving = step == Step.CHECKING_OUT
+					? false
+					: receiving || step != null;
 			done = 0;
 			total = totalWork;
 			tell();

@@ -6,11 +6,13 @@ import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.progressindicator.LinearProgressIndicator;
 
 import java.io.File;
 import java.util.Arrays;
@@ -27,16 +29,17 @@ final class CloneScreen {
 	private static final class Cloning {
 		String address = "";
 		String folder = "";
-		boolean folderEdited;
 		// Address.Problem or Repo.Problem, or null.
 		Object problem;
 		String reason = "";
 		String host = "";
 		// Null unless it runs.
 		AtomicBoolean cancelled;
-		Repo.Step step = Repo.Step.CONNECTING;
-		int done;
-		int total;
+		volatile At at;
+	}
+
+	// How far the clone that runs has come.
+	private record At(Repo.Step step, int done, int total) {
 	}
 
 	// What runs belongs to the process, so it goes on over a new screen.
@@ -45,7 +48,8 @@ final class CloneScreen {
 	private final DrawerGit git;
 	private androidx.appcompat.app.AlertDialog dialog;
 	private CloneForm form;
-	private CloneProgress progress;
+	// The view of the dialog of the clone that runs, or null.
+	private View running;
 
 	CloneScreen(DrawerGit git) {
 		this.git = git;
@@ -85,7 +89,7 @@ final class CloneScreen {
 			dialog.dismiss();
 			dialog = null;
 			form = null;
-			progress = null;
+			running = null;
 		}
 		if (clone == null) {
 			return;
@@ -116,16 +120,15 @@ final class CloneScreen {
 		View confirm = dialog.getButton(
 				androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE);
 		CloneForm shown = form;
-		shown.bind(clone.address, clone.folder, (address, folder, edited) -> {
+		shown.bind(clone.address, clone.folder, (address, folder) -> {
 			if (!clone.address.equals(address) ||
 					!clone.folder.equals(folder)) {
 				clone.problem = null;
 			}
 			clone.address = address;
 			clone.folder = folder;
-			clone.folderEdited = edited;
 			check(clone, shown, confirm);
-		}, clone.folderEdited);
+		});
 		confirm.setOnClickListener(v -> start(clone));
 		check(clone, shown, confirm);
 		// The names the new folder may not have.
@@ -182,12 +185,12 @@ final class CloneScreen {
 	}
 
 	private void showProgress(Cloning clone) {
-		progress = new CloneProgress(LayoutInflater.from(git.activity).inflate(
-				R.layout.dialog_git_progress, null));
+		running = LayoutInflater.from(git.activity).inflate(
+				R.layout.dialog_git_progress, null);
 		dialog = new MaterialAlertDialogBuilder(git.activity)
 				.setTitle(git.activity.getString(R.string.git_cloning,
 						clone.folder.trim()))
-				.setView(progress.view())
+				.setView(running)
 				.setNegativeButton(android.R.string.cancel,
 						(d, which) -> cancel(clone))
 				// Back is Cancel.
@@ -195,7 +198,32 @@ final class CloneScreen {
 				.create();
 		dialog.setCanceledOnTouchOutside(false);
 		dialog.show();
-		progress.show(clone.step, clone.done, clone.total, clone.host);
+		tellProgress(clone);
+	}
+
+	// The bar and the line of the clone that runs, in Git's own words.
+	private void tellProgress(Cloning clone) {
+		LinearProgressIndicator bar = running.findViewById(R.id.git_progress);
+		TextView line = running.findViewById(R.id.git_step);
+		At at = clone.at;
+		boolean counted = at.step() != Repo.Step.CONNECTING && at.total() > 0;
+		// The indicator changes between the two kinds only while hidden.
+		if (bar.isIndeterminate() == counted) {
+			bar.setVisibility(View.INVISIBLE);
+			bar.setIndeterminate(!counted);
+			bar.setVisibility(View.VISIBLE);
+		}
+		if (counted) {
+			bar.setMax(at.total());
+			bar.setProgressCompat(at.done(), false);
+		}
+		line.setText(!counted
+				? git.activity.getString(R.string.git_connecting, clone.host)
+				: git.activity.getString(switch (at.step()) {
+					case RESOLVING -> R.string.git_resolving;
+					case CHECKING_OUT -> R.string.git_checking_out;
+					default -> R.string.git_receiving;
+				}, at.done(), at.total()));
 	}
 
 	private static void cancel(Cloning clone) {
@@ -221,7 +249,7 @@ final class CloneScreen {
 		clone.cancelled = cancelled;
 		clone.problem = null;
 		clone.host = address.host();
-		clone.step = Repo.Step.CONNECTING;
+		clone.at = new At(Repo.Step.CONNECTING, 0, 0);
 		showClone();
 		File library = git.library;
 		DrawerGit.NETWORK.execute(() -> {
@@ -247,20 +275,14 @@ final class CloneScreen {
 		return new Repo.Progress() {
 			@Override
 			public void step(Repo.Step step, int done, int total) {
-				synchronized (clone) {
-					clone.step = step;
-					clone.done = done;
-					clone.total = total;
-				}
+				clone.at = new At(step, done, total);
 				if (posted.compareAndSet(false, true)) {
 					DrawerGit.MAIN.post(() -> {
 						posted.set(false);
-						if (shownBy() != null && shownBy().progress != null &&
+						CloneScreen on = shownBy();
+						if (on != null && on.running != null &&
 								cloning == clone) {
-							synchronized (clone) {
-								shownBy().progress.show(clone.step, clone.done,
-										clone.total, clone.host);
-							}
+							on.tellProgress(clone);
 						}
 					});
 				}
@@ -290,6 +312,14 @@ final class CloneScreen {
 			return null;
 		}, problem -> problem, problem -> {
 			if (cancelled.get()) {
+				// Cancelled between the rename and its answer.
+				if (problem != null && problem.isEmpty()) {
+					git.projects.onLibrary(files -> {
+						Repo.delete(folder);
+						return null;
+					}, failed -> null, done -> {
+					});
+				}
 				return;
 			}
 			if (problem == null || !problem.isEmpty()) {
