@@ -471,10 +471,11 @@ public class SoundMakerTest {
 		sound.setAudible(true);
 		until(5);
 		silentForASecond();
-		int made = device.blocks.size();
+		int last = device.blocks.size() - 1;
 		sound.setAudible(true);
-		until(made + 4);
-		assertEquals(0, device.sample(made));
+		int first = untilAJump(last);
+		assertEquals(0, device.sample(first));
+		until(first + 4);
 		assertEquals(List.of(), device.lost);
 	}
 
@@ -485,10 +486,9 @@ public class SoundMakerTest {
 		sound.setAudible(true);
 		until(5);
 		silentForASecond();
-		int made = device.blocks.size();
+		int last = device.blocks.size() - 1;
 		sound.setAudible(true);
-		until(made + 1);
-		assertTrue(device.sample(made) > 48000);
+		assertTrue(device.sample(untilAJump(last)) > 48000);
 	}
 
 	// Made a second ahead, what waits is made again with the new value.
@@ -613,6 +613,16 @@ public class SoundMakerTest {
 		while (device.blocks.get(at).program() == old) {
 			until(++at + 1);
 		}
+		return at;
+	}
+
+	// The first block after last that does not follow the one before it:
+	// one was still being drawn, maybe, when the sound fell silent.
+	private int untilAJump(int last) {
+		int at = last;
+		do {
+			until(++at + 1);
+		} while (device.sample(at) == device.sample(at - 1) + BLOCK);
 		return at;
 	}
 
