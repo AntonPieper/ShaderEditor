@@ -18,12 +18,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.community.CommunityOpening;
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.Link;
 import de.markusfisch.android.shadereditor.community.Site;
@@ -51,6 +53,8 @@ final class OtherShaders implements FolderSource.Decoration,
 	private final Catalog catalog;
 	private final CommunityOpening opening;
 	private final Consumer<String> tell;
+	private final Projects projects;
+	private final Executor main = new Handler(Looper.getMainLooper())::post;
 	private Runnable changed;
 	private final Link link;
 	// What a link that is waited for is opened and, if it cannot be, left by.
@@ -80,13 +84,14 @@ final class OtherShaders implements FolderSource.Decoration,
 			@NonNull Projects projects, @NonNull Consumer<String> tell,
 			@NonNull Runnable changed) {
 		this.activity = activity;
+		this.projects = projects;
 		this.tell = tell;
 		this.changed = changed;
 		hold = new ViewModelProvider(activity).get(CommunityHold.class);
 		catalog = hold.catalog(activity.getApplicationContext().getResources(),
 				projects);
 		opening = new CommunityOpening(projects::community,
-				new Handler(Looper.getMainLooper())::post,
+				main,
 				() -> this.changed.run());
 		link = new Link(catalog, hold.linked, this::fetch, new Link.Out() {
 			@Override
@@ -334,6 +339,117 @@ final class OtherShaders implements FolderSource.Decoration,
 		});
 	}
 
+	/** The entry of the shader the site knows by id, or null. */
+	@Nullable
+	Index.Shader find(@NonNull String id) {
+		return catalog.find(id);
+	}
+
+	interface Taken {
+		/** Exactly one of the two is null. */
+		void taken(@Nullable Projects.Whole whole, @Nullable String why);
+	}
+
+	/**
+	 * The shader the site knows by id as one answer, kept or fetched, and
+	 * what the site has under that id now where no list has it; nothing
+	 * is opened. Only to look at its files has it a session, see
+	 * {@link Projects#communityFiles}. done gets it on the main thread,
+	 * or why there is none; nothing is told here.
+	 */
+	void take(@NonNull String id, boolean files, @NonNull Taken done) {
+		catalog.read(() -> {
+			Index.Shader shader = catalog.find(id);
+			String name = shader != null ? shader.name() : nameOf(id);
+			Site site = catalog.site();
+			// On the site's thread: the ZIP is read there, not on main.
+			Site.ShaderDone fetched = (got, failure) -> {
+				Projects.Whole whole = null;
+				Site.Failure why = failure;
+				if (why == null && !files) {
+					try {
+						whole = CommunityShaders.whole(got,
+								site.root().toString());
+					} catch (Site.Failure problem) {
+						why = problem;
+					}
+				}
+				Projects.Whole answer = whole;
+				Site.Failure refused = why;
+				main.execute(() -> {
+					if (!files) {
+						// Also one refused: its ZIP may be kept.
+						projects.trimCommunity();
+					}
+					if (refused != null) {
+						done.taken(null, activity.getString(why(refused),
+								name));
+					} else if (files) {
+						projects.communityFiles(got, (shown, problem) ->
+								done.taken(problem != null ? null
+										: new Projects.Whole(shown.id(), null,
+												shown.path(), name, null),
+										problem != null ? activity.getString(
+												why(problem), name) : null));
+					} else {
+						done.taken(answer, null);
+					}
+				});
+			};
+			if (shader != null) {
+				site.shader(shader, fetched);
+			} else {
+				site.shader(id, fetched);
+			}
+		});
+	}
+
+	/**
+	 * What a copy of the open shader the site knows by id says of it:
+	 * the licence only where the list's entry is of the version open, the
+	 * ZIP with checksum version; name where the list has no entry.
+	 */
+	@NonNull
+	Credit credit(@NonNull String id, @NonNull String version,
+			@Nullable String name) {
+		Index.Shader shader = catalog.find(id);
+		String called = shader != null ? shader.name()
+				: name != null ? name : nameOf(id);
+		String folder = shader != null && !shader.folder().isEmpty()
+				? shader.folder()
+				: called;
+		return new Credit(CommunityShaders.about(called, shader != null
+				? shader.id()
+				: id, shader != null && version.equals(shader.zip().sha256())
+				? shader.licence()
+				: "", catalog.site().root().toString()), folder);
+	}
+
+	record Credit(@NonNull String about, @NonNull String name) {
+	}
+
+	/** See {@link Catalog#isHidden(String)}. */
+	boolean isHidden(@NonNull String id) {
+		return catalog.isHidden(id);
+	}
+
+	/** See {@link Catalog#read}. */
+	void read(@NonNull Runnable then) {
+		catalog.read(then);
+	}
+
+	/** Where the shader the site knows by id is reported, or null. */
+	@Nullable
+	String report(@NonNull String id) {
+		return catalog.report(id);
+	}
+
+	/** See {@link Catalog#hide}. */
+	void hide(@NonNull String what, boolean hide,
+			@NonNull Catalog.Hidden done) {
+		catalog.hide(what, hide, done);
+	}
+
 	/** What says that a shader is being fetched, or null when none is. */
 	@Nullable
 	String loading() {
@@ -422,6 +538,10 @@ final class OtherShaders implements FolderSource.Decoration,
 				}
 			}
 		}
+		List<Row> about = new ArrayList<>();
+		for (Row row : examples) {
+			about.add(Others.about(row));
+		}
 		List<Listing.Section> sections = new ArrayList<>();
 		List<Row> news = level.path() == null ? news() : List.of();
 		if (!news.isEmpty()) {
@@ -438,7 +558,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		for (Listing.Section section : listing.sections()) {
 			List<Row> rows = section.rows();
 			if (!examples.isEmpty() && rows.contains(examples.get(0))) {
-				section = list(examples, Others.subject(level.path()));
+				section = list(about, Others.subject(level.path()));
 			} else if (!catalog.standing(Catalog.Order.NEWEST, null)
 					.isEmpty()) {
 				rows = new ArrayList<>();

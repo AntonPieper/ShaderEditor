@@ -153,6 +153,9 @@ public final class BuiltTrees implements BuiltLines {
 	}
 
 	final List<Program> programs = new ArrayList<>();
+	// Of each pass with a vertex shader, the indices of its fragment and
+	// its vertex program.
+	private final List<int[]> stages = new ArrayList<>();
 
 	private BuiltTrees() {
 	}
@@ -178,7 +181,19 @@ public final class BuiltTrees implements BuiltLines {
 	static BuiltTrees of(List<RenderPlan.Program> programs,
 			BuiltTrees before, boolean newer) {
 		BuiltTrees built = new BuiltTrees();
+		List<RenderPlan.Program> read = new ArrayList<>();
 		for (RenderPlan.Program program : programs) {
+			read.add(program);
+			RenderPlan.Vertex vertex = program.vertex();
+			if (vertex != null) {
+				// Read as a program of its own, which the fragment shader's
+				// stage links to.
+				built.stages.add(new int[]{read.size() - 1, read.size()});
+				read.add(new RenderPlan.Program(vertex.file(), vertex.lines(),
+						vertex.sourceMap(), vertex.head(), vertex.lacks()));
+			}
+		}
+		for (RenderPlan.Program program : read) {
 			Program old = null;
 			for (int i = 0; before != null && i < before.programs.size(); ++i) {
 				Program was = before.programs.get(i);
@@ -374,7 +389,9 @@ public final class BuiltTrees implements BuiltLines {
 			int anchor, Set<String> uniforms) {
 		List<Program> trees = new ArrayList<>();
 		Set<ProjectPath> compiled = new HashSet<>();
+		List<OneText.Join<Place>> joined = new ArrayList<>();
 		for (BuiltTrees build : builds) {
+			build.join(places, joined);
 			for (Program program : build.programs) {
 				trees.add(program);
 				for (SourceLocation origin : program.compiled.sourceMap().lines()) {
@@ -393,7 +410,7 @@ public final class BuiltTrees implements BuiltLines {
 				return compiled.contains(place.file) ? Why.NO_NAME
 						: Why.NOT_COMPILED;
 			}
-		}, places, anchor, uniforms);
+		}, places, anchor, uniforms, joined);
 		List<Definition> meanings = new ArrayList<>();
 		for (OneText.Definition<Place> d : uses.meanings()) {
 			meanings.add(d == null ? null : Definition.of(d));
@@ -409,6 +426,92 @@ public final class BuiltTrees implements BuiltLines {
 		return new Uses(meanings, uses.renamed(), refused == null ? null
 				: new Refusal(refused.why(), refused.at().file,
 				refused.at().line), files);
+	}
+
+	/**
+	 * What is one name in two files, in joined: of a pass with a vertex
+	 * shader, the in of its fragment shader and the out of the same name
+	 * of its vertex shader, and a uniform declared in both; the word of
+	 * output= among places and the out variable it names.
+	 */
+	private void join(List<Place> places, List<OneText.Join<Place>> joined) {
+		for (int[] stage : stages) {
+			Map<Place, Knowledge.Symbol> fragment =
+					programs.get(stage[0]).declared();
+			Map<Place, Knowledge.Symbol> vertex =
+					programs.get(stage[1]).declared();
+			for (Map.Entry<Place, Knowledge.Symbol> in : fragment.entrySet()) {
+				Knowledge.Symbol a = in.getValue();
+				boolean uniform = a.kind() == Knowledge.Kind.UNIFORM;
+				if (!uniform && !qualified(a, "in")) {
+					continue;
+				}
+				for (Map.Entry<Place, Knowledge.Symbol> out :
+						vertex.entrySet()) {
+					Knowledge.Symbol b = out.getValue();
+					if (b.name().equals(a.name()) && (uniform
+							? b.kind() == Knowledge.Kind.UNIFORM
+							: qualified(b, "out"))) {
+						joined.add(new OneText.Join<>(in.getKey(),
+								out.getKey()));
+					}
+				}
+			}
+		}
+		for (Place place : places) {
+			ProjectPath source = outputOf(place);
+			for (Program program : programs) {
+				if (source == null || !program.plan.file().equals(
+						ShaderLanguage.passFile(source))) {
+					continue;
+				}
+				for (Map.Entry<Place, Knowledge.Symbol> out :
+						program.declared().entrySet()) {
+					if (out.getValue().name().equals(place.spelled()) &&
+							qualified(out.getValue(), "out")) {
+						joined.add(new OneText.Join<>(place, out.getKey()));
+					}
+				}
+			}
+		}
+	}
+
+	// The pass whose out variable the word at place names, when it is that
+	// of the output= the input line of a program has: a program has the
+	// line blank, and one in a comment not at all.
+	private ProjectPath outputOf(Place place) {
+		String code = place.code();
+		int at = place.start() - 7;
+		if (!code.startsWith("output=", at)) {
+			return null;
+		}
+		SourceLocation line = new SourceLocation(place.file(),
+				place.line() + 1, null);
+		for (Program program : programs) {
+			int n = program.plan.sourceMap().lines().indexOf(line);
+			if (n < 0 || !program.plan.lines().get(n).isEmpty()) {
+				continue;
+			}
+			for (PreprocessorScan.Directive pragma : PreprocessorScan.scan(
+					List.of(code), place.file()).directives()) {
+				// Without comments; the path stands before the options.
+				String argument = pragma.argument();
+				HostDirective.Input input = HostDirective.parse(argument,
+						line).input();
+				if (input != null && at == code.indexOf(argument) +
+						argument.lastIndexOf("output=")) {
+					return input.source();
+				}
+			}
+		}
+		return null;
+	}
+
+	// Whether the declaration of symbol has the qualifier word.
+	private static boolean qualified(Knowledge.Symbol symbol, String word) {
+		String detail = symbol.detail();
+		int name = detail != null ? Word.find(detail, symbol.name(), 0) : -1;
+		return name > 0 && Word.find(detail.substring(0, name), word, 0) >= 0;
 	}
 
 	// The text's length last.

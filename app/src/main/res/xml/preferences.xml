@@ -129,6 +129,10 @@
 			android:title="@string/sort_by_last_modification"
 			android:checked="true"
 			android:defaultValue="true"/>
+		<Preference
+			app:iconSpaceReserved="false"
+			android:key="hidden_in_explore"
+			android:title="@string/pref_hidden"/>
 	</PreferenceCategory>
 	<PreferenceCategory
 		app:iconSpaceReserved="false"

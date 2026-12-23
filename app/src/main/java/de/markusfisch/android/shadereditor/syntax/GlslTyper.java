@@ -229,11 +229,16 @@ final class GlslTyper {
 		switch (name) {
 			case "gl_FragCoord":
 			case "gl_FragColor":
+			case "gl_Position":
 				return "vec4";
 			case "gl_PointCoord":
 				return "vec2";
 			case "gl_FragDepth":
+			case "gl_PointSize":
 				return "float";
+			case "gl_VertexID":
+			case "gl_InstanceID":
+				return "int";
 			case "gl_FrontFacing":
 				return "bool";
 			default:

@@ -300,6 +300,25 @@ public final class LibraryLooks {
 	}
 
 	/**
+	 * Make whole, a shader somebody else made or an example, what the
+	 * wallpaper shows, as it is; done gets why it does not, or null.
+	 */
+	public void setWallpaper(@NonNull Projects.Whole whole,
+			@NonNull FileTexts.Callback<String> done) {
+		projects.setWallpaper(whole, UniformTable.builtins(), problem -> {
+			if (destroyed) {
+				return;
+			}
+			if (problem == null) {
+				wallpaper = null;
+				showsInstalled();
+				kept.run();
+			}
+			done.done(problem);
+		});
+	}
+
+	/**
 	 * Make a shader of the database what the wallpaper shows: the
 	 * snapshot a file installed, which the service would show first,
 	 * is removed, then set sets the shader. done gets why it was not,
