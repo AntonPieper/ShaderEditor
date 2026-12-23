@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.text.InputType;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
 
@@ -129,13 +130,38 @@ public class NumberDialogTest {
 		assertEquals(List.of("4"), controller.get().set);
 	}
 
+	// The keyboard of a phone in landscape neither takes the screen for
+	// itself nor finds room for a title.
 	@Test
 	@Config(qualifiers = "w640dp-h360dp-land", fontScale = 2f)
-	public void theFieldScrollsWhereThereIsNoRoom() {
-		var dialog = ask(new WholeNumberRule(1, 240, 60, "main.frag", 60), "90");
+	public void inLandscapeTheLabelIsTheTitleAndTheFieldScrolls() {
+		var dialog = ask(new WholeNumberRule(1, 240, 60, "main.frag", 60),
+				"90");
 		assertTrue(set(dialog).isEnabled());
-		assertTrue(dialog.findViewById(R.id.number).getParent().getParent()
-				.getParent() instanceof android.widget.ScrollView);
+		EditText field = dialog.findViewById(R.id.number);
+		assertTrue((field.getImeOptions() &
+				EditorInfo.IME_FLAG_NO_EXTRACT_UI) != 0);
+		assertEquals("Frame rate limit",
+				layout(dialog).getHint().toString());
+		assertTrue(dialog.findViewById(R.id.number_scroll)
+				instanceof android.widget.ScrollView);
+	}
+
+	@Test
+	public void doneSetsAValidNumberAndSaysWhyNotOtherwise() {
+		var dialog = ask(new WholeNumberRule(1, 240, 0, "", 0), "");
+		EditText field = dialog.findViewById(R.id.number);
+		type(dialog, "900");
+		field.onEditorAction(EditorInfo.IME_ACTION_DONE);
+		ShadowLooper.idleMainLooper();
+		assertTrue(dialog.isShowing());
+		assertEquals("1 to 240", layout(dialog).getError().toString());
+		assertEquals(List.of(), controller.get().set);
+		type(dialog, "45");
+		field.onEditorAction(EditorInfo.IME_ACTION_DONE);
+		ShadowLooper.idleMainLooper();
+		assertFalse(dialog.isShowing());
+		assertEquals(List.of("45"), controller.get().set);
 	}
 
 	@Test
