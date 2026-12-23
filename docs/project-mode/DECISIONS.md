@@ -87,6 +87,7 @@ What the owner asked of it:
 - A project is whole by itself, also after it was moved or copied to another device.
 - Somebody can publish a pure library, and somebody else use it.
 - Where the syntax of C++ is used, its rules hold.
+- Nobody is forced online: one's own libraries need no connection and no account.
 - For the user there is the open file and the frame of its project, no "opened folder" beside it.
 
 It replaces two older rules: that `<...>` is an error (in SPEC since 2026-10-25), and that shared code belongs in a folder above all its shaders, reached by `../lib/`. The reason against include paths was that a project then depends on the state of the app; with the files in the project it does not.
@@ -98,7 +99,15 @@ It replaces two older rules: that `<...>` is an error (in SPEC since 2026-10-25)
 | Symbolic links | They point out of the project again; Android's shared storage and picker have none |
 | Equal copies the app keeps in step | Needs an index or a scan of all files, which remote files and the community make hard |
 
-Settled while writing the specification, not by the owner, and open to change with the drawings: `<...>` looks in the project of the pass file, so libraries of libraries lie flat and in one version; a clash of names stays the compiler's error, since prefixes added by the app would make the code mean something else elsewhere; a copy may be edited, and an update asks before it replaces an edit; a project may still reach out with `"../"`, because a quoted path is what it always was; a file in no project has no libraries.
+The owner decided the first paragraph and the list above. Everything else in SPEC 8 and 8.1 was settled while writing and is open to change with the drawings; the main points:
+
+- `<...>` looks in the project of the pass file, so libraries of libraries lie flat and in one version; those missing are added with the one that names them.
+- The top of the app's own storage is no project, else its `lib/` would be the shared one rejected above. A file in no project has no libraries.
+- A quoted path is not looked for in `lib/`, which C++ would do, and may still leave the project.
+- A clash of names stays the compiler's error: prefixes added by the app would make the code mean something else elsewhere.
+- What a copy leaves out; that Share sends a named library whole, with the manifest; versions as whole numbers from 1.
+- An update asks and offers to keep the old folder.
+- The bundled code becomes five libraries named `shadereditor/...`.
 
 The bundled examples follow the same model, without a rule of their own (EXAMPLES section 3).
 

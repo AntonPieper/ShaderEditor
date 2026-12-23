@@ -93,7 +93,7 @@ Use tiny deterministic pixel fixtures for R05/R06 (for example increment red by 
 | W03 | Apply wallpaper, close app, revoke/remove external source, recreate process/context | Installed snapshot reopens independently; expected GPU reset |
 | W04 | Current edits invalid while prior preview is valid; later successful edit | Invalid apply blocked: from the editor the build's error is said in words and nothing is installed, and a build the GPU's compiler refuses later is never what is installed after a process end (the one before returns); explicit successful update replaces installed snapshot atomically |
 | W05 | Capture thumbnails/inspect pass with active feedback; switch legacy/native wallpaper | No extra simulation steps or identity collisions; existing runtime behavior preserved |
-| W06 | Share/Save a copy from broad folder with unrelated private files; entry is a remembered Run this file choice | Only closure/extras copied; relative paths intact; portable entry metadata only in copy; source unchanged |
+| W06 | Share/Save a copy from broad folder with unrelated private files; entry is a remembered Run this file choice | Only closure, the libraries it reads that the manifest names, and extras copied; relative paths intact; portable entry metadata only in copy; source unchanged |
 | W07 | Missing/malformed dependency; failed destination write; invalid/unsupported manifest | Incompleteness explained, no false self-contained/success claim; source/drafts retained; no silent manifest downgrade |
 
 ## Existing DB shaders — M5, E17 (L01–L02, L05), M18 (L03–L04), M20–M21 (L06–L07)

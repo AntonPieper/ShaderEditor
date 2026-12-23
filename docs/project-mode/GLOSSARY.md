@@ -7,7 +7,7 @@ The Project Mode contract is [SPEC.md](SPEC.md). This glossary follows it; where
 ## Language
 
 **Shader Project**:
-A folder used as a bounded file tree: shader files, images, and an optional manifest. Any folder can be one; nothing needs to be initialized. A file belongs to the nearest folder upwards that holds a Shader Project Manifest or a `main.frag`, the Project Folder.
+A folder used as a bounded file tree: shader files, images, and an optional manifest. A file belongs to the nearest folder upwards that holds a Shader Project Manifest or a `main.frag`, the Project Folder.
 _Avoid_: Sketch, folder shader, workspace
 
 **Root**:
@@ -43,7 +43,7 @@ A file inserted into a Pass File through a literal `#include "relative/path"`, b
 _Avoid_: Header, include root
 
 **Library**:
-A Shader Project whose code others include, published as `anna/noise` or not. Who uses it has a copy in the project's `lib/<name>/`. Not the Library Folder.
+A folder whose code Shader Projects include, each from its copy in `lib/<name>/`; `anna/noise` once it is published. Not the Library Folder.
 _Avoid_: Dependency, module, shared folder
 
 **Host Directive**:
