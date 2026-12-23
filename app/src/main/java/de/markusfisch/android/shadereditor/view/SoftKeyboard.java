@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ResultReceiver;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import android.view.Window;
@@ -111,13 +112,27 @@ public class SoftKeyboard {
 	 * turn, or that it is no more: it is up, or the user went on.
 	 */
 	public static void setReturning(Window window, boolean returning) {
-		window.getDecorView().setTag(R.id.keyboard_returning, returning);
+		window.getDecorView().setTag(R.id.keyboard_returning,
+				returning ? SystemClock.uptimeMillis() : null);
+	}
+
+	/**
+	 * Take a touch or key that went down at downTime: the user went on
+	 * without the keyboard on its way back. Not with the end of what
+	 * brought it on its way: Android hands on the release of a Back that
+	 * it has carried out, after the keyboard's app saw it, so at any time.
+	 */
+	public static void userWentOn(Window window, long downTime) {
+		if (window.getDecorView().getTag(R.id.keyboard_returning)
+				instanceof Long since && downTime > since) {
+			setReturning(window, false);
+		}
 	}
 
 	/** Return whether the keyboard is open, or was and is on its way back. */
 	public static boolean isOpenOrReturning(View view) {
-		return isOpen(view) || Boolean.TRUE.equals(
-				view.getRootView().getTag(R.id.keyboard_returning));
+		return isOpen(view) ||
+				view.getRootView().getTag(R.id.keyboard_returning) != null;
 	}
 
 	/**
