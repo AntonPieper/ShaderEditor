@@ -11,6 +11,13 @@ import java.util.Map;
  */
 public final class SourceAssembly {
 	public record Dependency(ProjectPath path, String revision) {
+		// The revision of a file that marks a project folder of the build
+		// by being there (SPEC 8), read or not.
+		static final String MARKS = "marks";
+
+		boolean marks() {
+			return MARKS.equals(revision);
+		}
 	}
 
 	// One assembled line as the scan of its own file saw it. boundary:
@@ -60,7 +67,7 @@ public final class SourceAssembly {
 			ProjectPath entry,
 			ProjectLimits limits) {
 		Assembler assembler = new Assembler(files, entry, limits);
-		assembler.expand(entry, null);
+		assembler.expand(entry, null, "");
 		return new SourceAssembly(assembler.assembled, assembler.diagnostics,
 				assembler.versionLine,
 				assembler.unread);
@@ -114,6 +121,10 @@ public final class SourceAssembly {
 		private long bytes;
 		private boolean stopped;
 		private boolean boundary;
+		// The file that marks the project folder of entry, once searched;
+		// null when none does.
+		private ProjectPath marker;
+		private boolean searched;
 
 		private Assembler(
 				ProjectFiles files,
@@ -124,8 +135,10 @@ public final class SourceAssembly {
 			this.limits = limits;
 		}
 
-		private void expand(ProjectPath file, SourceLocation from) {
-			LoadedFile source = load(file, from);
+		// where: said behind why file cannot be read.
+		private void expand(ProjectPath file, SourceLocation from,
+				String where) {
+			LoadedFile source = load(file, from, where);
 			if (source == null) {
 				return;
 			}
@@ -171,42 +184,56 @@ public final class SourceAssembly {
 				ProjectPath file,
 				String operand,
 				SourceLocation here) {
-			if (operand.startsWith("<")) {
-				error(here, "Angle-bracket includes are not supported, " +
-						"use #include \"relative/path\"");
-				return;
-			} else if (!operand.startsWith("\"")) {
+			boolean angle = operand.startsWith("<");
+			if (!angle && !operand.startsWith("\"")) {
 				error(here, "#include needs a literal \"relative/path\", " +
 						"macros are not expanded: " + operand);
 				return;
 			}
-			int close = operand.indexOf('"', 1);
+			int close = operand.indexOf(angle ? '>' : '"', 1);
 			if (close < 0) {
-				error(here, "Include path has no closing quote");
+				error(here, "Include path has no closing " +
+						(angle ? ">" : "quote"));
 				return;
 			} else if (!operand.substring(close + 1).isBlank()) {
 				error(here, "Unexpected text after include path: " +
 						operand.substring(close + 1).strip());
 				return;
 			}
-			ProjectParseResult<ProjectPath> target = ProjectPath.resolve(
-					file, operand.substring(1, close));
-			String refusal = target.isSuccess()
-					? ShaderLanguage.of(target.value().toString())
-							.refusal(target.value())
-					: null;
-			if (!target.isSuccess()) {
-				error(here, target.diagnostic().message());
-			} else if (refusal != null) {
+			String reference = operand.substring(1, close);
+			ProjectPath target;
+			String where = "";
+			if (angle) {
+				target = library(reference, operand.substring(0, close + 1),
+						here);
+				if (target == null) {
+					return;
+				}
+				String folder = marker.getFolder();
+				where = " (<...> looks in lib/ of the project folder" +
+						(folder.isEmpty() ? ", the top one" : " " + folder) +
+						", marked by " + marker + ")";
+			} else {
+				ProjectParseResult<ProjectPath> resolved =
+						ProjectPath.resolve(file, reference);
+				if (!resolved.isSuccess()) {
+					error(here, resolved.diagnostic().message());
+					return;
+				}
+				target = resolved.value();
+			}
+			String refusal = ShaderLanguage.of(target.toString())
+					.refusal(target);
+			if (refusal != null) {
 				// Read all the same, so that it stays a dependency.
-				load(target.value(), here);
+				load(target, here, where);
 				error(here, refusal);
-			} else if (stack.contains(target.value())) {
+			} else if (stack.contains(target)) {
 				StringBuilder chain = new StringBuilder("Include cycle: ");
 				for (ProjectPath path : stack) {
 					chain.append(path).append(" -> ");
 				}
-				error(here, chain.append(target.value()).toString());
+				error(here, chain.append(target).toString());
 			} else if (stack.size() > limits.includeDepth()) {
 				error(here, "Includes are nested deeper than the limit of " +
 						limits.includeDepth());
@@ -216,11 +243,57 @@ public final class SourceAssembly {
 				stopped = true;
 			} else {
 				++expansions;
-				expand(target.value(), here);
+				expand(target, here, where);
 			}
 		}
 
-		private LoadedFile load(ProjectPath file, SourceLocation from) {
+		// The file <reference> means, or null after saying why it means
+		// none.
+		private ProjectPath library(
+				String reference,
+				String written,
+				SourceLocation here) {
+			ProjectParseResult<ProjectPath> below =
+					ProjectPath.parse(reference);
+			if (!below.isSuccess()) {
+				error(here, below.diagnostic().message()
+						.replace("the project folder", "lib/"));
+			} else if (marker() == null) {
+				error(here, written + " is looked for in lib/ of the project " +
+						"folder. " + (files.noProject() != null
+						? files.noProject() : ProjectManifest.NONE));
+			} else {
+				String folder = marker.getFolder();
+				return ProjectPath.of((folder.isEmpty() ? "" : folder + "/") +
+						"lib/" + below.value());
+			}
+			return null;
+		}
+
+		// Upwards from the pass file; only whether a file is there counts.
+		private ProjectPath marker() {
+			if (searched) {
+				return marker;
+			}
+			searched = true;
+			ProjectPath at = entry;
+			while (marker == null && (!at.getFolder().isEmpty() ||
+					files.noProject() == null)) {
+				ProjectPath manifest = ProjectManifest.beside(at);
+				ProjectPath main = ProjectPath.resolve(manifest,
+						ProjectManifest.MAIN.toString()).value();
+				marker = files.marks(manifest) ? manifest
+						: files.marks(main) ? main : null;
+				if (at.getFolder().isEmpty()) {
+					break;
+				}
+				at = ProjectPath.of(at.getFolder());
+			}
+			return marker;
+		}
+
+		private LoadedFile load(ProjectPath file, SourceLocation from,
+				String where) {
 			SourceLocation site = from != null
 					? from
 					: new SourceLocation(file, 0, null);
@@ -235,7 +308,7 @@ public final class SourceAssembly {
 			loaded.put(file, null);
 			if (!(read instanceof ProjectFiles.Content content)) {
 				return unreadable(site, file,
-						CapturedFiles.problem(file, read));
+						CapturedFiles.problem(file, read) + where);
 			}
 			String text = SourceText.decode(content.bytes());
 			if (text == null) {

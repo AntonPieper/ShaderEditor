@@ -58,6 +58,12 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		for (SourceAssembly.Dependency used : read.dependencies()) {
 			ProjectPath path = used.path();
 			ProjectFiles.Content content = read.contents().get(path);
+			if (used.marks()) {
+				ProjectPath manifest = ProjectManifest.beside(path);
+				files.put(manifest.toString(),
+						ProjectManifest.standIn(manifest, entry));
+				continue;
+			}
 			if (content == null || !path.equals(entry) &&
 					("/" + path).contains("/.")) {
 				missing.add(path.toString());

@@ -98,6 +98,10 @@ public final class OpenProject {
 			}
 			for (SourceAssembly.Dependency read : preparation.uses()) {
 				ProjectPath at = read.path();
+				// Its text is no part of the build, only that it is there.
+				if (read.marks()) {
+					continue;
+				}
 				FileRecord record = project.records.get(at);
 				Document document = record != null ? record.document() : null;
 				Closed closed = project.left.get(at);
@@ -306,6 +310,8 @@ public final class OpenProject {
 	// The build of each file that ran and failed, as it stood then.
 	private final Map<ProjectPath, Build> failed = new HashMap<>();
 	private List<Used> used = List.of();
+	// What marks a project folder of the last build, not of used for it.
+	private List<ProjectPath> marks = List.of();
 	// What the file shown sees of the files around it, as last read; the
 	// last reading asked, and how many were.
 	private IncludedNames included = IncludedNames.NONE;
@@ -1835,13 +1841,16 @@ public final class OpenProject {
 			// thread.
 			BuiltLines told = lines != null ? lines.lines() : null;
 			List<Used> read = new ArrayList<>();
+			List<ProjectPath> marking = new ArrayList<>();
 			if (preparation != null) {
 				for (SourceAssembly.Dependency dependency :
 						preparation.uses()) {
 					ProjectPath path = dependency.path();
 					ProjectFiles.Content content =
 							preparation.files().get(path);
-					if (dependency.revision() != null && content != null) {
+					if (dependency.marks()) {
+						marking.add(path);
+					} else if (content != null) {
 						// By its bytes, as the build told it.
 						boolean image = FileKind.picture(
 								content.bytes()) != null;
@@ -1860,6 +1869,7 @@ public final class OpenProject {
 					return;
 				}
 				used = Collections.unmodifiableList(read);
+				marks = marking;
 				usedFor = entry;
 				changed();
 				done.done(new Build(preparation, nothingRuns, generation,
@@ -1925,6 +1935,11 @@ public final class OpenProject {
 				return text == null ? folder.files().read(path)
 						: new Content(text.toString().getBytes(
 								StandardCharsets.UTF_8), "uses");
+			}
+
+			@Override
+			public String noProject() {
+				return folder.files().noProject();
 			}
 
 			@Override
@@ -2403,11 +2418,17 @@ public final class OpenProject {
 				usesWithin(path);
 	}
 
-	// Whether the last build read the file at path, or one below it.
+	// Whether the last build read the file at path, or one below it, or
+	// needs it to be there.
 	public boolean usesWithin(ProjectPath path) {
 		Journal.Move at = new Journal.Move(path, null);
 		for (Used file : used) {
 			if (at.touches(file.path())) {
+				return true;
+			}
+		}
+		for (ProjectPath marker : marks) {
+			if (at.touches(marker)) {
 				return true;
 			}
 		}
@@ -3137,6 +3158,11 @@ public final class OpenProject {
 		@Override
 		public Read read(ProjectPath path) {
 			return read(path, Document.MAX_BYTES);
+		}
+
+		@Override
+		public String noProject() {
+			return stored.noProject();
 		}
 
 		@Override

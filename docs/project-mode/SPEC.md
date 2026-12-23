@@ -342,7 +342,7 @@ Two literal forms name an include, and each has one place to look:
 
 The project folder is that of the pass file being compiled, also for a line inside an included file; in a file that nothing runs, it is that file's own. This is `glslc -I lib`, one include path for one program, so what builds here means the same there. Less is accepted than there: a quoted path is not looked for in `lib/`, and a `<...>` that leaves `lib/` is an error. The message for a missing file names the full path and the project folder. In a pass file of no project, `<...>` is an error that says so, and that a `main.frag` or a `shader-project.json` makes the folder one; in a document opened alone it is the diagnostic of section 1, which offers Open folder.
 
-The file that marks the project folder, and the nearer places where none was found, are dependencies of the build. Share, Save a copy and a wallpaper's snapshot keep the marker; where it is a `main.frag` that is not read, the copy has a manifest instead.
+The file that marks the project folder is a dependency of the build; every build looks for it again. Share, Save a copy and a wallpaper's snapshot keep the marker; where it is a `main.frag` that is not read, the copy has a manifest instead.
 
 Macro-generated include operands are errors. An included file must be text in the language of the file that includes it. Includes may be nested.
 

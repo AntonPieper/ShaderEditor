@@ -1536,6 +1536,41 @@ public class OpenProjectTest {
 		assertFalse(build.holds(project, at));
 	}
 
+	// Of the main.frag that marks the folder only that it is there counts,
+	// also while it is open and edited.
+	@Test
+	public void aMarkerThatIsNotReadHoldsTheBuild() throws IOException {
+		write("main.frag", SHADER);
+		write("pass.frag", "#include <n/x.glsl>\n" + SHADER);
+		write("lib/n/x.glsl", "float x;\n");
+		OpenProject project = open();
+		Document main = document(project, "main.frag");
+		Document pass = document(project, "pass.frag");
+		project.runThisFile(path("pass.frag"));
+		OpenProject.Build build = await(done -> project.prepare(
+				BuiltinNames.ALL, done));
+		assertNotNull(build.preparation().plan());
+		assertTrue(build.holds(project, path("pass.frag")));
+		main.replace(0, 0, Text.of("// x\n"));
+		assertTrue(build.holds(project, path("pass.frag")));
+		assertSame(pass.text(), build.texts().get(path("pass.frag")));
+	}
+
+	// The listener builds again only for what usesWithin names.
+	@Test
+	public void aMarkerThatIsNotReadBreaksTheBuildWhenDeleted()
+			throws IOException {
+		write("main.frag", SHADER);
+		write("pass.frag", "#include <n/x.glsl>\n" + SHADER);
+		write("lib/n/x.glsl", "float x;\n");
+		OpenProject project = open();
+		project.runThisFile(path("pass.frag"));
+		assertNotNull(prepare(project).plan());
+		assertTrue(project.usesWithin(path("main.frag")));
+		assertFalse(project.used().stream().anyMatch(
+				used -> used.path().equals(path("main.frag"))));
+	}
+
 	// What a build tells of a file holds while the files it read are as
 	// it read them: an include opened after the build holds until it is
 	// edited, and does not once saved and closed.
