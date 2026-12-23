@@ -434,6 +434,16 @@ public class LibIncludeTest {
 		assertNotNull(prepare(files, "Rain/passes/blur.frag").plan());
 	}
 
+	@Test
+	public void aValueOfALaterVersionIsAWarningAndTheShaderRuns() {
+		Preparation built = prepare(new MemoryProjectFiles()
+				.put("blur.frag", MAIN).put("shader-project.json",
+						"{\"entry\": \"blur.frag\", \"libraries\": " +
+								"{\"noise\": {\"id\": \"a\"}}}"), "blur.frag");
+		assertNotNull(built.diagnostics().toString(), built.plan());
+		assertEquals(1, built.diagnostics().size());
+	}
+
 	private MemoryProjectFiles rain() {
 		return new MemoryProjectFiles().put("Rain/main.frag", MAIN)
 				.put("Rain/passes/blur.frag", USES)

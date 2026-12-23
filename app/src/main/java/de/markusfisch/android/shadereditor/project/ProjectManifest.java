@@ -2,11 +2,9 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -14,10 +12,11 @@ import java.util.regex.Pattern;
 
 /**
  * The optional {@code shader-project.json} in a project root. libraries says
- * where a folder in {@code lib/} came from, which no build asks.
+ * where a folder in {@code lib/} came from, which no build asks; problem is
+ * the first of them this version does not understand, or null.
  */
 public record ProjectManifest(int projectVersion, ProjectPath entry,
-		Map<String, String> libraries) {
+		Map<String, String> libraries, ProjectDiagnostic problem) {
 	public static final ProjectPath FILE = ProjectPath.parse(
 			"shader-project.json").value();
 	/** The file that runs when nothing else was chosen. */
@@ -28,7 +27,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 			" or " + FILE + " in a folder makes it one";
 	/** What a missing manifest means, permanently. */
 	public static final ProjectManifest DEFAULT = new ProjectManifest(
-			1, MAIN, Map.of());
+			1, MAIN, Map.of(), null);
 
 	static final String VERSION_KEY = "projectVersion";
 	static final String ENTRY_KEY = "entry";
@@ -47,6 +46,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 
 		ProjectPath entry = DEFAULT.entry;
 		Map<String, String> libraries = new LinkedHashMap<>();
+		ProjectDiagnostic problem = null;
 		for (Map.Entry<String, Member> field : fields.entrySet()) {
 			Value value = field.getValue().value;
 			switch (field.getKey()) {
@@ -86,25 +86,28 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 							value.members.entrySet()) {
 						String key = library.getKey();
 						String folder = folderName(key);
-						if (folder == null) {
-							return ProjectParseResult.error("\"" + key +
-									"\" is not the name of a folder in lib/",
-									FILE, library.getValue().keyLine);
-						}
-						if (!folded.add(folder.toLowerCase(Locale.ROOT))) {
-							return ProjectParseResult.error(
-									"Duplicate library \"" + key + "\"",
-									FILE, library.getValue().keyLine);
-						}
 						Value source = library.getValue().value;
-						if (source.type != Type.STRING ||
+						int line = library.getValue().keyLine;
+						String why = null;
+						if (folder == null) {
+							why = "\"" + key +
+									"\" is not the name of a folder in lib/";
+						} else if (!folded.add(
+								folder.toLowerCase(Locale.ROOT))) {
+							why = "Duplicate library \"" + key + "\"";
+						} else if (source.type != Type.STRING ||
 								!SOURCE.matcher(source.text).matches()) {
-							return ProjectParseResult.error("Library \"" +
-									key + "\": name it author/name@version " +
-									"or by a path that begins with ../",
-									FILE, source.line);
+							why = "Library \"" + key + "\": name it " +
+									"author/name@version or by a path that " +
+									"begins with ../";
+							line = source.line;
+						} else {
+							libraries.put(folder, source.text);
 						}
-						libraries.put(folder, source.text);
+						if (why != null && problem == null) {
+							problem = new ProjectDiagnostic(ProjectDiagnostic
+									.Severity.WARNING, why, FILE, line);
+						}
 					}
 					break;
 				default:
@@ -114,7 +117,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 			}
 		}
 		return ProjectParseResult.success(new ProjectManifest(1, entry,
-				Collections.unmodifiableMap(libraries)));
+				Collections.unmodifiableMap(libraries), problem));
 	}
 
 	/** What goes in place of the characters from start to end. */
@@ -122,99 +125,81 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 	}
 
 	/**
-	 * The one change to the manifest text, null where there is no file, that
-	 * gives the library key the name newKey and the source value, or keeps
-	 * the source for a null value; it adds a library that is not there and
-	 * drops one for a null newKey. All else stays as it is. Null where there
-	 * is nothing to do, or text or what would come of it is no manifest.
+	 * The change to the manifest text that gives the library key the name
+	 * newKey and leaves all else as it is; null where there is none, or
+	 * newKey is no name.
 	 */
-	public static Edit edit(String text, String key, String newKey,
-			String value) {
-		if (newKey != null && !plain(newKey) ||
-				value != null && !plain(value)) {
-			return null;
-		}
-		String old = text != null ? text : "{}";
+	public static Edit rename(String text, String key, String newKey) {
 		Value root;
 		try {
-			root = new Reader(old).readManifest();
+			root = new Reader(text).readManifest();
 		} catch (SyntaxException e) {
 			return null;
 		}
 		Member libraries = root.members.get(LIBRARIES_KEY);
-		if (libraries != null && libraries.value.type != Type.OBJECT) {
+		if (libraries == null || libraries.value.type != Type.OBJECT ||
+				folderName(newKey) == null || newKey.indexOf('"') >= 0) {
 			return null;
 		}
-		List<Member> members = new ArrayList<>();
-		int found = -1;
-		if (libraries != null) {
-			for (Map.Entry<String, Member> member :
-					libraries.value.members.entrySet()) {
-				if (nfc(member.getKey()).equals(nfc(key))) {
-					found = members.size();
-				}
-				members.add(member.getValue());
+		Edit edit = null;
+		for (Map.Entry<String, Member> member :
+				libraries.value.members.entrySet()) {
+			String name = nfc(member.getKey());
+			if (name.equals(nfc(key))) {
+				edit = new Edit(member.getValue().keyStart,
+						member.getValue().keyEnd, "\"" + newKey + "\"");
+			} else if (name.equalsIgnoreCase(nfc(newKey))) {
+				return null;
 			}
 		}
-		Edit edit;
-		if (found > -1) {
-			Member member = members.get(found);
-			if (newKey != null) {
-				edit = new Edit(member.keyStart, member.value.end,
-						(newKey.equals(key)
-								? old.substring(member.keyStart, member.keyEnd)
-								: quote(newKey)) +
-								old.substring(member.keyEnd,
-										member.value.start) +
-								(value != null ? quote(value)
-										: old.substring(member.value.start,
-										member.value.end)));
-			} else if (members.size() == 1) {
-				edit = new Edit(libraries.value.start + 1,
-						libraries.value.end - 1, "");
-			} else if (found > 0) {
-				edit = new Edit(members.get(found - 1).value.end,
-						member.value.end, "");
-			} else {
-				edit = new Edit(member.keyStart, members.get(1).keyStart, "");
-			}
-		} else if (newKey == null || value == null) {
+		return edit;
+	}
+
+	/**
+	 * The change that makes a manifest with libraries, whose entry is from,
+	 * name to; both are names in its folder. Null where it is not such a one.
+	 */
+	public static Edit retarget(String text, String from, String to) {
+		ProjectParseResult<ProjectManifest> read = parse(text);
+		if (!read.isSuccess() ||
+				!read.value().entry.toString().equals(nfc(from))) {
 			return null;
-		} else if (text == null) {
-			edit = new Edit(0, 0, "{\n\t\"libraries\": {\n\t\t" + quote(newKey) +
-					": " + quote(value) + "\n\t}\n}\n");
-		} else {
-			Value object = libraries != null ? libraries.value : root;
-			String entry = quote(newKey) + ": " + quote(value);
-			if (libraries == null) {
-				entry = quote(LIBRARIES_KEY) + ": {" + entry + "}";
-			}
-			Member last = null;
-			for (Member member : object.members.values()) {
-				last = member;
-			}
-			if (last == null) {
-				edit = new Edit(object.start + 1, object.end - 1, entry);
-			} else {
-				// Behind the last one, as that one stands.
-				int space = last.keyStart;
-				while (" \t\n\r".indexOf(old.charAt(space - 1)) > -1) {
-					--space;
-				}
-				if (libraries != null) {
-					entry = quote(newKey) +
-							old.substring(last.keyEnd, last.value.start) +
-							quote(value);
-				}
-				edit = new Edit(last.value.end, last.value.end, "," +
-						(space < last.keyStart
-								? old.substring(space, last.keyStart)
-								: " ") + entry);
-			}
 		}
-		String result = text == null ? edit.text : old.substring(0,
-				edit.start) + edit.text + old.substring(edit.end);
-		return parse(result).isSuccess() ? edit : null;
+		Map<String, Member> members;
+		try {
+			members = new Reader(text).readManifest().members;
+		} catch (SyntaxException e) {
+			return null;
+		}
+		Member libraries = members.get(LIBRARIES_KEY);
+		Member entry = members.get(ENTRY_KEY);
+		if (libraries == null) {
+			return null;
+		}
+		if (entry != null) {
+			return new Edit(entry.value.start, entry.value.end,
+					"\"" + to + "\"");
+		}
+		// Before libraries, as that one stands.
+		int space = libraries.keyStart;
+		while (" \t\n\r".indexOf(text.charAt(space - 1)) > -1) {
+			--space;
+		}
+		return new Edit(libraries.keyStart, libraries.keyStart,
+				"\"" + ENTRY_KEY + "\": \"" + to + "\"," +
+						(space < libraries.keyStart
+								? text.substring(space, libraries.keyStart)
+								: " "));
+	}
+
+	/**
+	 * The manifest that may name from as its entry, when it becomes to, or
+	 * null: the one beside it.
+	 */
+	public static ProjectPath ofEntry(ProjectPath from, ProjectPath to) {
+		ProjectPath manifest = beside(from);
+		return from.getFolder().equals(to.getFolder()) &&
+				!from.equals(manifest) ? manifest : null;
 	}
 
 	/**
@@ -227,15 +212,6 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 				(lib.equals("lib") || lib.endsWith("/lib"))
 				? beside(ProjectPath.of(lib))
 				: null;
-	}
-
-	// Needs no escape in JSON.
-	private static boolean plain(String text) {
-		return text.indexOf('"') < 0 && text.indexOf('\\') < 0;
-	}
-
-	private static String quote(String text) {
-		return "\"" + text + "\"";
 	}
 
 	private static String nfc(String text) {
@@ -338,7 +314,8 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 
 	/**
 	 * Strict reader for a JSON object whose values are strings, numbers or
-	 * literals, and libraries an object of such. Anything else is rejected.
+	 * literals, and libraries an object of any values. Anything else is
+	 * rejected.
 	 */
 	private static final class Reader {
 		private final String text;
@@ -377,14 +354,43 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 					}
 					expect(':', "Expected ':' after key");
 					skipWhitespace();
-					Value value = root && LIBRARIES_KEY.equals(key) &&
-							peek() == '{' ? readObject(false) : readValue();
+					Value value = !root || LIBRARIES_KEY.equals(key)
+							? readAny() : readValue();
 					fields.put(key,
 							new Member(keyStart, keyEnd, keyLine, value));
 				} while (consume(','));
 				expect('}', "Expected ',' or '}'");
 			}
 			return new Value(Type.OBJECT, "{", line, start, pos, fields);
+		}
+
+		// Objects and lists within one another; guards the stack.
+		private int depth;
+
+		private Value readAny() throws SyntaxException {
+			skipWhitespace();
+			if (peek() != '{' && peek() != '[') {
+				return readValue();
+			}
+			if (++depth > 32) {
+				throw error("It is nested too deeply");
+			}
+			Value value;
+			if (peek() == '{') {
+				value = readObject(false);
+			} else {
+				int line = line();
+				int start = pos++;
+				if (!consume(']')) {
+					do {
+						readAny();
+					} while (consume(','));
+					expect(']', "Expected ',' or ']'");
+				}
+				value = new Value(Type.OBJECT, "[", line, start, pos, Map.of());
+			}
+			--depth;
+			return value;
 		}
 
 		private Value readValue() throws SyntaxException {

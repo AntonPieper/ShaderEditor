@@ -26,6 +26,24 @@ public class ManifestSyntaxTest {
 		assertEquals("[libraries] 1", complete("{\"entry\": \"a\", \"l", null));
 	}
 
+	// Between the braces of libraries a key is a library's name.
+	@Test
+	public void offersNoKeyOfTheManifestForALibrary() {
+		assertEquals("[] 0", complete("{\"libraries\": {\"", null));
+		ManifestSyntax syntax = new ManifestSyntax();
+		LineTokens tokens = new LineTokens();
+		int state = syntax.lexLine("{\"libraries\": {", true,
+				Syntax.TEXT_START, tokens);
+		state = syntax.lexLine("  \"a{\": \"../a}\",", true, state, tokens);
+		List<String> offered = new ArrayList<>();
+		syntax.complete(LexedLine.of(syntax, "  \"", true, state, tokens), 3, 0,
+				Knowledge.NONE, true, List.of(),
+				(words, position) -> offered.addAll(words));
+		assertEquals(List.of(), offered);
+		assertEquals(Syntax.TEXT_START,
+				syntax.lexLine("},", true, state, tokens));
+	}
+
 	@Test
 	public void completesTheFilesAsTheEntry() {
 		List<String> files = List.of("main.frag", "map.frag", "x.glsl");

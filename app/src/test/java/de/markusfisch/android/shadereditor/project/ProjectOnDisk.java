@@ -89,6 +89,34 @@ public final class ProjectOnDisk {
 		return builds;
 	}
 
+	// Run path: the messages of its build, errors and warnings.
+	public List<String> messages(ProjectPath path) {
+		project.runThisFile(path);
+		List<String> messages = new ArrayList<>();
+		OpenProject.Build[] built = {null};
+		project.prepare(BuiltinNames.ALL, build -> built[0] = build);
+		settle();
+		for (ProjectDiagnostic diagnostic : built[0].preparation().diagnostics()) {
+			messages.add(diagnostic.file() + ": " + diagnostic.message());
+		}
+		return messages;
+	}
+
+	// The names of what Share of path sends.
+	public List<String> shared(ProjectPath path) {
+		List<String> names = new ArrayList<>();
+		project.share(BuiltinNames.ALL, path,
+				(sharing, problem) -> names.addAll(sharing.files().keySet()));
+		settle();
+		return names;
+	}
+
+	public void delete(ProjectPath path) {
+		project.delete(path, java.util.Map.of(), moved -> {
+		});
+		settle();
+	}
+
 	// Every line, in every file, that names path or a file below it.
 	public List<HostDirectives.Reference> lines(ProjectPath path) {
 		List<HostDirectives.Reference> lines = new ArrayList<>();

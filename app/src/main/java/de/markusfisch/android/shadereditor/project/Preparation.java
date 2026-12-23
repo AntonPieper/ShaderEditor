@@ -72,6 +72,8 @@ public record Preparation(
 		ProjectParseResult<ProjectManifest> manifest = readManifest(captured);
 		if (manifest != null && !manifest.isSuccess()) {
 			diagnostics.add(manifest.diagnostic());
+		} else if (manifest != null && manifest.value().problem() != null) {
+			diagnostics.add(manifest.value().problem());
 		}
 		int before = captured.dependencies().size();
 		PassGraph graph = PassGraph.discover(captured, entry, limits,
