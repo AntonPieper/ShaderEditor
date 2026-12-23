@@ -1,6 +1,10 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.annotation.SuppressLint;
+import android.content.Context;
 import android.content.res.Resources;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -51,9 +55,11 @@ public final class CommunityHold extends ViewModel {
 	private Catalog catalog;
 
 	@NonNull
-	Catalog catalog(@NonNull Resources resources,
-			@NonNull Projects projects) {
+	Catalog catalog(@NonNull Context app, @NonNull Projects projects) {
 		if (catalog == null) {
+			Resources resources = app.getResources();
+			ConnectivityManager network =
+					app.getSystemService(ConnectivityManager.class);
 			catalog = new Catalog(() -> {
 				Set<String> found = new HashSet<>();
 				try {
@@ -67,9 +73,21 @@ public final class CommunityHold extends ViewModel {
 				names = found;
 				return new Catalog.Opened(new Site(HOME, projects.shelf(),
 						threads, new SiteTrust(resources)), projects.shelf());
-			}, threads, new Handler(Looper.getMainLooper())::post);
+			}, () -> isConnected(network), threads,
+					new Handler(Looper.getMainLooper())::post);
 		}
 		return catalog;
+	}
+
+	// Not whether the network is validated: one that blocks the server
+	// asked for that would count as none. Only what needs INTERNET gets
+	// here, and the debug manifest asks for both.
+	@SuppressLint("MissingPermission")
+	private static boolean isConnected(@NonNull ConnectivityManager network) {
+		NetworkCapabilities active =
+				network.getNetworkCapabilities(network.getActiveNetwork());
+		return active != null && active.hasCapability(
+				NetworkCapabilities.NET_CAPABILITY_INTERNET);
 	}
 
 	@Override

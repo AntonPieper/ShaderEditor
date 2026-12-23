@@ -92,8 +92,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		this.tell = tell;
 		this.changed = changed;
 		hold = new ViewModelProvider(activity).get(CommunityHold.class);
-		catalog = hold.catalog(activity.getApplicationContext().getResources(),
-				projects);
+		catalog = hold.catalog(activity.getApplicationContext(), projects);
 		opening = new CommunityOpening(projects::community,
 				main,
 				() -> this.changed.run());
@@ -188,11 +187,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		seen = true;
 		asked = entered;
 		hold.allNew &= entered;
-		if (entered) {
-			catalog.enter();
-		} else {
-			catalog.look(false);
-		}
+		catalog.look(entered);
 	}
 
 	/** The drawer is open without having been opened, as after a turn. */
@@ -233,7 +228,7 @@ final class OtherShaders implements FolderSource.Decoration,
 	Row block(@Nullable Level root) {
 		Catalog.Wanted listed = shader ->
 				!Others.comes(shader.id(), hold.names) &&
-						(!catalog.isStranded() || catalog.isKept(shader));
+						(!catalog.isOffline() || catalog.isKept(shader));
 		int news = 0;
 		for (Index.Shader shader : catalog.news()) {
 			news += listed.is(shader) ? 1 : 0;
@@ -708,7 +703,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		String below = Explore.below(level.path());
 		boolean root = below.isEmpty();
 		boolean onPhone = Explore.KEPT.equals(below);
-		boolean stranded = catalog.isStranded();
+		boolean stranded = catalog.isOffline();
 		Catalog.Order order = order(level);
 		String subject = root || onPhone ? null : Others.subject(below);
 		List<Row> every = every(order, subject);
@@ -772,6 +767,9 @@ final class OtherShaders implements FolderSource.Decoration,
 		Notice notice = stranded && !onPhone && need > 0
 				? new Notice(Notice.Kind.OFFLINE, activity.getResources()
 						.getQuantityString(R.plurals.nav_need_one, need, need))
+				: stranded && !catalog.isKnown()
+				? new Notice(Notice.Kind.UNANSWERED,
+						activity.getString(R.string.nav_others_offline))
 				: unanswered();
 		String line = line();
 		return new Listing(root
@@ -872,7 +870,7 @@ final class OtherShaders implements FolderSource.Decoration,
 
 	@NonNull
 	private List<Row> had(@NonNull List<Row> rows) {
-		return catalog.isStranded() ? marked(rows) : rows;
+		return catalog.isOffline() ? marked(rows) : rows;
 	}
 
 	@NonNull
@@ -893,7 +891,8 @@ final class OtherShaders implements FolderSource.Decoration,
 			boolean kept = catalog.isKept(shader);
 			Row row = Others.row(shader.id(), shader.name(),
 					activity.getString(R.string.nav_by, shader.author()),
-					shader.picture() != null, catalog.isOffline() && !kept);
+					shader.picture() != null, !kept &&
+							(catalog.isOffline() || catalog.isUnreached()));
 			rows.add(kept ? Others.kept(row) : row);
 		}
 		return rows;
@@ -908,9 +907,7 @@ final class OtherShaders implements FolderSource.Decoration,
 			return null;
 		}
 		return new Notice(Notice.Kind.UNANSWERED, activity.getString(
-				catalog.isOffline()
-						? R.string.nav_others_offline
-						: failure.needsNewerApp()
+				failure.needsNewerApp()
 						? R.string.nav_others_newer_app
 						: R.string.nav_others_failed));
 	}
@@ -928,16 +925,12 @@ final class OtherShaders implements FolderSource.Decoration,
 			return others
 					? null
 					: activity.getString(R.string.nav_others_loading);
-		} else if (failure == null || catalog.isStranded() ||
-				others && !catalog.isOffline()) {
-			// Stranded, the level says it under what works.
+		} else if (failure == null || !others || catalog.isOffline() ||
+				!catalog.isUnreached()) {
+			// Without a list or a connection the level itself says so.
 			return null;
 		}
-		return activity.getString(catalog.isOffline()
-				? R.string.nav_others_grey
-				: failure.needsNewerApp()
-				? R.string.nav_others_newer_app
-				: R.string.nav_others_failed);
+		return activity.getString(R.string.nav_others_grey);
 	}
 
 	// Why a shader, by its name, cannot be had.

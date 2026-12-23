@@ -134,6 +134,21 @@ public final class Explore {
 				EnumSet.noneOf(Row.Action.class));
 	}
 
+	/**
+	 * What a screen reader says of the line of a place, kind first where
+	 * it leads somewhere: only what it has.
+	 */
+	public static List<String> spoken(String kind, Row row) {
+		List<String> said = new ArrayList<>();
+		for (String part : new String[]{kind, row.name(), row.detail(),
+				row.picture().under()}) {
+			if (part != null) {
+				said.add(part);
+			}
+		}
+		return said;
+	}
+
 	/** A row that stands for a picture that comes with the app. */
 	public static Row picture(int resource) {
 		return new Row("", Row.Kind.SHADER, Row.Picture.resource(resource), "",

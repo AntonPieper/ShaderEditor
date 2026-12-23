@@ -20,11 +20,13 @@ import java.util.concurrent.Executor;
  *
  * What is stored stands at once. The site is asked when somebody goes in
  * and the list was never stored or is older than {@link #DAY_MS}, never
- * by looking at the first level. Going into Community also asks whether
- * the site can be reached, however new the list is. What comes in is listed apart from what stands until
+ * by looking at the first level. What comes in is listed apart from what stands until
  * somebody looks anew, the first list too, and an answer that is no list
- * of the site costs nothing that stands. That the site could not be
- * reached is remembered until it is asked again.
+ * of the site costs nothing that stands.
+ *
+ * Whether there is a connection is not learned from the site: it is read
+ * from {@link Connection} when somebody looks, and holds until they look
+ * again.
  *
  * Call it on the main thread, where it answers too. Lists are read and
  * sorted on the executor.
@@ -45,6 +47,11 @@ public final class Catalog {
 		Opened open();
 	}
 
+	/** Whether there is a connection now, which is the system's to say. */
+	public interface Connection {
+		boolean isThere();
+	}
+
 	private interface Loaded {
 		void loaded(All all, Site.Failure failure);
 	}
@@ -63,6 +70,7 @@ public final class Catalog {
 	private final Opening opening;
 	private final Executor threads;
 	private final Executor main;
+	private final Connection connection;
 	// The checksums of the shaders found or brought to the phone.
 	private final Set<String> kept = new HashSet<>();
 	private Runnable changed;
@@ -78,19 +86,16 @@ public final class Catalog {
 	private boolean entered;
 	private boolean reading;
 	private boolean asking;
-	// Somebody went in, so whether the site can be reached is to be asked;
-	// and it is being asked.
-	private boolean reach;
-	private boolean probing;
 	private Site.Failure failure;
-	// Whether the site could not be reached when somebody looked, or when
-	// it was asked: not when something else failed since.
-	private boolean gone;
+	// Whether there was no connection when somebody looked last.
+	private boolean offline;
 	// What waits for what is stored to be read.
 	private final List<Runnable> waiting = new ArrayList<>();
 
-	public Catalog(Opening opening, Executor threads, Executor main) {
+	public Catalog(Opening opening, Connection connection, Executor threads,
+			Executor main) {
 		this.opening = opening;
+		this.connection = connection;
 		this.threads = threads;
 		this.main = main;
 	}
@@ -104,16 +109,13 @@ public final class Catalog {
 	 * Somebody looks anew: all that is known stands, in order.
 	 *
 	 * @param entered whether they went in, so that the site may be asked
-	 *                for what was never stored, and whether it can be
-	 *                reached again
+	 *                for what is old or was never stored
 	 */
 	public void look(boolean entered) {
 		stands = all;
-		gone = isOffline();
+		offline = !connection.isThere();
+		failure = null;
 		if (!entered) {
-			if (!isOffline()) {
-				failure = null;
-			}
 			before = seen;
 		}
 		findNews();
@@ -147,15 +149,6 @@ public final class Catalog {
 				});
 			});
 		}
-	}
-
-	/**
-	 * Somebody goes into Community: {@link #look} and, however new the
-	 * list is, whether the site can be reached is asked.
-	 */
-	public void enter() {
-		reach = true;
-		look(true);
 	}
 
 	// Shaders come to the phone and are let go without the list being read.
@@ -294,27 +287,22 @@ public final class Catalog {
 		return asking;
 	}
 
-	boolean isProbing() {
-		return probing;
-	}
-
 	/** Why the site gave nothing newer when it was asked last, or null. */
 	public Site.Failure failure() {
 		return failure;
 	}
 
-	/** Whether the site could not be reached when it was asked last. */
+	/**
+	 * Whether there was no connection when somebody looked last: then only
+	 * what is on the phone is listed.
+	 */
 	public boolean isOffline() {
-		return failure != null && failure.why() == Site.Failure.Why.OFFLINE;
+		return offline;
 	}
 
-	/**
-	 * Whether only what is on the phone is to be listed: the site could
-	 * not be reached when somebody looked or asked, or there is no list.
-	 * What stands when it is lost later stays.
-	 */
-	public boolean isStranded() {
-		return isOffline() && (gone || !isKnown());
+	/** Whether the site gave no answer when it was last asked for one. */
+	public boolean isUnreached() {
+		return failure != null && failure.why() == Site.Failure.Why.OFFLINE;
 	}
 
 	/** Whether anybody liked any of what stands: else likes order nothing. */
@@ -357,39 +345,14 @@ public final class Catalog {
 		}
 	}
 
-	// Only when somebody went in: for the list once it is old, and for
-	// the drawer, else only whether the site can be reached.
+	// Only when somebody went in.
 	private void ask() {
 		boolean wanted = entered;
-		boolean there = reach;
 		entered = false;
-		reach = false;
-		if (asking || !wanted) {
+		if (asking || !wanted || !isOld(all != null ? all.at() : 0)) {
 			return;
-		} else if (isOld(all != null ? all.at() : 0)) {
-			send();
-		} else if (there && !probing) {
-			probe();
 		}
-	}
-
-	// One short answer. Until it comes, what is known stays, a failure too.
-	private void probe() {
-		probing = true;
-		opened.site().reach((front, problem) -> {
-			Site.Failure down = front != null
-					? front.got().offline()
-					: problem;
-			main.execute(() -> {
-				probing = false;
-				answered(down);
-			});
-		});
-	}
-
-	private void answered(Site.Failure why) {
-		gone = why != null && why.why() == Site.Failure.Why.OFFLINE;
-		setFailure(why);
+		send();
 	}
 
 	/**
@@ -414,7 +377,11 @@ public final class Catalog {
 				// The first visit, which finds nothing new in all of it.
 				see(all);
 			}
-			answered(why);
+			// Without a connection only what is stored can have answered.
+			setFailure(why == null && !connection.isThere()
+					? new Site.Failure(Site.Failure.Why.OFFLINE,
+							"no connection", null)
+					: why);
 		});
 	}
 

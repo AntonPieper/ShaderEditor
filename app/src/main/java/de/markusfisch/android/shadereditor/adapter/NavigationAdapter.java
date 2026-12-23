@@ -492,17 +492,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				}
 			});
 			// As every row says what it is first.
-			List<CharSequence> said = new ArrayList<>();
-			if (!heading) {
-				said.add(itemView.getContext()
-						.getString(R.string.nav_kind_folder));
-			}
-			said.add(row.name());
-			said.add(row.detail());
-			if (end != null) {
-				said.add(end);
-			}
-			itemView.setContentDescription(TextUtils.join(", ", said));
+			itemView.setContentDescription(TextUtils.join(", ", Explore.spoken(
+					heading ? null : itemView.getContext()
+							.getString(R.string.nav_kind_folder), row)));
 			itemView.setClickable(!heading);
 			itemView.setFocusable(!heading);
 			ViewCompat.setScreenReaderFocusable(itemView, true);
