@@ -1099,7 +1099,8 @@
 	</plurals>
 	<string name="about_remove">Видалити з цього пристрою</string>
 	<string name="about_remove_size">%1$s · завантажиться знову під час відкриття</string>
-	<string name="nav_remove_all">Видалити всі · %1$s</string>
+	<string name="nav_remove_all">Видалити всі</string>
+	<string name="nav_frees">Звільниться %1$s.</string>
 	<string name="nav_removed_phone">%1$s: видалено з цього пристрою</string>
 	<string name="nav_remove_phone_title">Видалити «%1$s» з цього пристрою?</string>
 	<string name="nav_remove_phone_changes">Ваші зміни в ньому також буде видалено.</string>

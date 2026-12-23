@@ -1947,7 +1947,7 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	// Pictures or a list, and apart from that Reload, on every level; in
-	// "On this phone" what removes all of it, with what that frees.
+	// "On this phone" what removes all of it.
 	private void showLookMenu() {
 		Level level = browser.level();
 		if (others == null || !others.areIn(level) ||
@@ -1978,16 +1978,12 @@ public class NavigationDrawer implements ShaderList {
 				.setChecked(!pictures);
 		items.setGroupCheckable(1, true, true);
 		items.add(2, R.string.nav_reload, Menu.NONE, R.string.nav_reload);
-		long frees = 0;
 		for (CommunityShaders.Versions one : held) {
 			if (!one.changed() && !isOpenVersion(one.shader())) {
-				frees += one.bytes();
+				items.add(2, R.string.nav_remove_all, Menu.NONE,
+						R.string.nav_remove_all);
+				break;
 			}
-		}
-		if (frees > 0) {
-			items.add(2, R.string.nav_remove_all, Menu.NONE,
-					activity.getString(R.string.nav_remove_all,
-							Formatter.formatShortFileSize(activity, frees)));
 		}
 		popup.setOnMenuItemClickListener(item -> {
 			if (item.getItemId() == R.string.nav_remove_all) {
@@ -2370,6 +2366,7 @@ public class NavigationDrawer implements ShaderList {
 		List<CommunityShaders.Versions> going = new ArrayList<>();
 		List<String> changed = new ArrayList<>();
 		String open = null;
+		long frees = 0;
 		for (CommunityShaders.Versions one : held) {
 			if (one.changed()) {
 				changed.add(one.shader().name());
@@ -2377,11 +2374,14 @@ public class NavigationDrawer implements ShaderList {
 				open = one.shader().name();
 			} else {
 				going.add(one);
+				frees += one.bytes();
 			}
 		}
 		StringBuilder said = new StringBuilder(activity.getResources()
 				.getQuantityString(R.plurals.nav_removed_shaders, going.size(),
 						going.size()));
+		said.append(' ').append(activity.getString(R.string.nav_frees,
+				Formatter.formatShortFileSize(activity, frees)));
 		if (changed.size() == 1) {
 			said.append(' ').append(activity.getString(
 					R.string.nav_stays_changed, changed.get(0)));

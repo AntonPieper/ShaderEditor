@@ -988,7 +988,8 @@
 	</plurals>
 	<string name="about_remove">从本机删除</string>
 	<string name="about_remove_size">%1$s · 打开时会重新下载</string>
-	<string name="nav_remove_all">全部删除 · %1$s</string>
+	<string name="nav_remove_all">全部删除</string>
+	<string name="nav_frees">将释放 %1$s。</string>
 	<string name="nav_removed_phone">已从本机删除“%1$s”</string>
 	<string name="nav_remove_phone_title">从本机删除“%1$s”？</string>
 	<string name="nav_remove_phone_changes">你对它做的改动也会一并删除。</string>

@@ -1094,7 +1094,8 @@
 	</plurals>
 	<string name="about_remove">Удалить с этого устройства</string>
 	<string name="about_remove_size">%1$s · загрузится снова при открытии</string>
-	<string name="nav_remove_all">Удалить все · %1$s</string>
+	<string name="nav_remove_all">Удалить все</string>
+	<string name="nav_frees">Освободится %1$s.</string>
 	<string name="nav_removed_phone">%1$s: удалено с этого устройства</string>
 	<string name="nav_remove_phone_title">Удалить «%1$s» с этого устройства?</string>
 	<string name="nav_remove_phone_changes">Ваши изменения в нём тоже будут удалены.</string>

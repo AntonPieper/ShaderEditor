@@ -1041,7 +1041,8 @@
 	</plurals>
 	<string name="about_remove">Remove from this phone</string>
 	<string name="about_remove_size">%1$s · loads again when you open it</string>
-	<string name="nav_remove_all">Remove all · %1$s</string>
+	<string name="nav_remove_all">Remove all</string>
+	<string name="nav_frees">Frees %1$s.</string>
 	<string name="nav_removed_phone">%1$s removed from this phone</string>
 	<string name="nav_remove_phone_title">Remove %1$s from this phone?</string>
 	<string name="nav_remove_phone_changes">What you changed in it is deleted too.</string>
