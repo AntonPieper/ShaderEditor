@@ -6,6 +6,12 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.HashMap;
+import java.util.Map;
+
+import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.project.HostDirective.Format;
+
 // What the button of an old line writes, for every file of a folder.
 public class OldLinesTest {
 	private static final String END = "void main() { }";
@@ -47,14 +53,96 @@ public class OldLinesTest {
 	@Test
 	public void theStartGoesAboveTheOutputItFilled() {
 		String read = "#pragma se input \"main.frag\" frame=previous";
+		String last = "\nuniform sampler2D last;\n";
 		String a = "layout(location = 0) out vec4 a;\n";
 		String b = "layout(location = 1) out vec4 b;\n";
 		String line = "#pragma se output initial=\"s.png\"\n";
 		String old = "#pragma se target initial=\"s.png\"\n";
-		assertUpdated(a + line + b + read + " output=b\n",
-				old + a + b + read + " output=b\n");
-		assertUpdated(line + a + b + read + "\n", old + a + b + read + "\n");
+		assertUpdated(a + line + b + read + " output=b" + last,
+				old + a + b + read + " output=b" + last);
+		assertUpdated(line + a + b + read + last, old + a + b + read + last);
 		assertUpdated(line + a + b, old + a + b);
+	}
+
+	private static final String HEAD = "#version 300 es\n";
+	private static final String OLD = "#pragma se target format=rgba16f\n";
+	private static final String NEW = "#pragma se output format=rgba16f\n";
+	private static final String A = "layout(location = 0) out vec4 a;\n";
+	private static final String B = "layout(location = 1) out vec4 b;\n";
+	private static final String READ = "#pragma se input \"main.frag\" " +
+			"frame=previous output=b\nuniform sampler2D last;\n";
+
+	@Test
+	public void anOutputInAConditionGetsItsLineThere() {
+		String now = HEAD + NEW + A + "#ifndef LOW\n" + NEW + B + "#else\n" +
+				NEW + B.replace("b;", "c;") + "#endif\n" + END;
+		assertUpdated(now, HEAD + OLD + A + "#ifndef LOW\n" + B + "#else\n" +
+				B.replace("b;", "c;") + "#endif\n" + END);
+		RenderPlan plan = plan("main.frag", now);
+		assertEquals(Format.RGBA16F, plan.format(0, 0));
+		assertEquals(Format.RGBA16F, plan.format(0, 1));
+	}
+
+	@Test
+	public void aSecondOutputOnALineGetsALineOfItsOwn() {
+		assertUpdated(HEAD + NEW + A + NEW + B + END,
+				HEAD + OLD + A.trim() + " " + B + END);
+	}
+
+	// Its line would be in a file that others include too.
+	@Test
+	public void anOutputInAnIncludeIsNamedAndNothingWritten() {
+		assertLeft("main.frag: output b is declared in o.glsl, write " +
+						"#pragma se output format=rgba16f right above it there",
+				"main.frag", HEAD + OLD + A + "#include \"o.glsl\"\n" + END,
+				"o.glsl", B);
+		// The only one is the file's own wherever it is declared.
+		assertUpdated(HEAD + NEW + "#include \"o.glsl\"\n" + END,
+				HEAD + OLD + "#include \"o.glsl\"\n" + END, "o.glsl", A);
+	}
+
+	// backbuffer, whatever is said of it, was the output at location 0.
+	@Test
+	public void aBackbufferStartsTheOutputAtLocation0() {
+		String line = "#pragma se output initial=\"s.png\"\n";
+		String old = "#pragma se target initial=\"s.png\"\n";
+		for (String said : new String[]{"",
+				"#pragma se input filter=nearest\n"}) {
+			String rest = B + READ + said +
+					"uniform sampler2D backbuffer;\n" + END;
+			assertUpdated(HEAD + line + A + rest, HEAD + old + A + rest);
+		}
+	}
+
+	@Test
+	public void aStartThatWouldBeAnotherPictureIsNamedAndNothingWritten() {
+		String old = HEAD + "#pragma se target initial=\"s.frag\"\n";
+		assertLeft("main.frag: output b starts as the output at location 0 " +
+						"of s.frag, give both the same name",
+				"main.frag", old + A + B + READ + END,
+				"s.frag", HEAD + A + B + END);
+		assertLeft("main.frag: output gl_FragColor starts as the output at " +
+						"location 0 of s.frag, give both the same name",
+				"main.frag", old.substring(HEAD.length()) + END,
+				"s.frag", HEAD + A + B + END);
+		assertUpdated(HEAD + "#pragma se output initial=\"s.frag\"\n" + A +
+						B + END, old + A + B + END,
+				"s.frag", HEAD + A + B + END);
+	}
+
+	// Every old line of a file at once; what no line of now may be, a
+	// block comment in it or a backslash behind it, is not offered.
+	@Test
+	public void eachOldLineIsWrittenOnce() {
+		assertUpdated(NEW + NEW + END, OLD + OLD + END);
+		assertUpdated("#pragma se output format=r8 /* why */\n" + END,
+				"#pragma se target format=r8 /* why */\n" + END);
+		for (String line : new String[]{
+				"#pragma se /* half */ target format=r8",
+				"#pragma se target format=r8 \\"}) {
+			assertFalse(OldLines.has(line));
+			assertUpdated(line + "\nscale=1\n", line + "\nscale=1\n");
+		}
 	}
 
 	@Test
@@ -62,16 +150,40 @@ public class OldLinesTest {
 		for (String text : new String[]{"", "#pragma se target scale=0.5\n",
 				"// #pragma se target format=r8\n",
 				"#pragma se output format=r8\n" + END}) {
-			assertEquals(text, OldLines.update(ProjectPath.of("main.frag"),
-					text));
+			assertUpdated(text, text);
 		}
 		assertTrue(OldLines.has("#pragma se target format=r8"));
 		assertFalse(OldLines.has("#pragma se target scale=1 // format=r8"));
 	}
 
-	private static void assertUpdated(String now, String old) {
-		ProjectPath file = ProjectPath.of("main.frag");
-		assertEquals(now, OldLines.update(file, old));
-		assertEquals(now, OldLines.update(file, now));
+	private static void assertUpdated(String now, String old,
+			String... others) {
+		assertEquals(new OldLines.Updated(now, null), update(old, others));
+		assertEquals(new OldLines.Updated(now, null), update(now, others));
+	}
+
+	private static void assertLeft(String problem, String... files) {
+		assertEquals(new OldLines.Updated(files[1], problem),
+				update(files[1], files));
+	}
+
+	private static OldLines.Updated update(String text, String... files) {
+		return OldLines.update(ProjectPath.of("main.frag"), text,
+				files(files), BuiltinNames.ALL);
+	}
+
+	private static ProjectFiles files(String... pathsAndTexts) {
+		Map<ProjectPath, ProjectFiles.Content> files = new HashMap<>();
+		for (int i = 0; i < pathsAndTexts.length; i += 2) {
+			files.put(ProjectPath.of(pathsAndTexts[i]),
+					ProjectFiles.content(Text.of(pathsAndTexts[i + 1])));
+		}
+		return files::get;
+	}
+
+	private static RenderPlan plan(String... pathsAndTexts) {
+		return Preparation.prepare(files(pathsAndTexts),
+				ProjectPath.of("main.frag"), ProjectLimits.DEFAULT,
+				BuiltinNames.ALL).plan();
 	}
 }

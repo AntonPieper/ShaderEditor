@@ -265,12 +265,7 @@ final class PassGraph {
 		for (PassOutputs.Output output : node.source.outputs()) {
 			name = output.location() == location ? output.name() : name;
 		}
-		// One of several is the one of the same name.
-		int from = PassOutputs.above(drawn, 0);
-		for (PassOutputs.Output output : drawn) {
-			from = drawn.size() > 1 && output.name().equals(name)
-					? Math.max(0, output.location()) : from;
-		}
+		int from = PassOutputs.start(drawn, name);
 		if (from < 0) {
 			error(said.file(), said.line(), initial + " has the outputs " +
 					PassOutputs.list(drawn) + ": the one this starts as is " +

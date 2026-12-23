@@ -45,8 +45,9 @@ final class Glsl {
 		PreprocessorScan scan = PreprocessorScan.scan(directives.lines(),
 				null);
 		List<String> code = scan.code();
-		List<PassOutputs.Output> outputs = vertex ? List.of()
-				: PassOutputs.scan(code, scan.depths());
+		List<PassOutputs.Output> all = vertex ? List.of()
+				: PassOutputs.all(code, scan.depths());
+		List<PassOutputs.Output> outputs = PassOutputs.distinct(all);
 		List<ProjectDiagnostic> diagnostics = new ArrayList<>(
 				directives.diagnostics());
 		for (PassOutputs.Problem problem :
@@ -76,12 +77,17 @@ final class Glsl {
 		Map<Integer, HostDirective.Output> said = new TreeMap<>();
 		for (HostDirectives.OutputLine line : directives.outputs()) {
 			HostDirective.Output output = line.said();
-			// An included file speaks of its own outputs only.
-			int location = output.file().equals(file) ||
-					PassOutputs.declares(outputs, line.above())
-					? PassOutputs.above(outputs, line.above()) : -1;
+			// An included file speaks of its own outputs only, and so
+			// does a branch.
+			boolean branch = line.above() > 0 &&
+					scan.depths().get(line.above() - 1) > 0;
+			int location = output.file().equals(file) && !branch ||
+					PassOutputs.declares(all, line.above())
+					? PassOutputs.above(all, line.above()) : -1;
+			HostDirective.Output first = said.get(location);
 			String problem = problem(outputs, output, location,
-					said.get(location), vertex);
+					branch && first != null && first.says(output) ? null
+							: first, vertex);
 			if (problem != null) {
 				diagnostics.add(new ProjectDiagnostic(
 						ProjectDiagnostic.Severity.ERROR, problem,
@@ -119,6 +125,10 @@ final class Glsl {
 		if (vertex) {
 			return "An output of a pass is written in its fragment shader, " +
 					"move this line there";
+		} else if (location < 0 && outputs.isEmpty()) {
+			return "This pass has no out variable: write #pragma se " +
+					"output in the shader itself, outside #if, #ifdef or " +
+					"#ifndef";
 		} else if (location < 0) {
 			return "This pass has the outputs " + PassOutputs.list(outputs) +
 					": write #pragma se output right above the one it is of";

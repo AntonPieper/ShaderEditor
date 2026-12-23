@@ -36,7 +36,7 @@ public final class PassOutputs {
 	record Problem(int line, String message) {
 	}
 
-	private static final Pattern DECLARATION = Pattern.compile(
+	static final Pattern DECLARATION = Pattern.compile(
 			"(?:\\blayout\\s*\\(([^)]*)\\)\\s*)?\\bout\\s+" +
 					"(?:(?:highp|mediump|lowp)\\s+)?([A-Za-z_]\\w*)" +
 					"(\\s*\\[[^\\]]*\\])?\\s+([^;{}()]*);");
@@ -89,6 +89,11 @@ public final class PassOutputs {
 
 	// depths: how many conditional blocks surround each line.
 	static List<Output> scan(List<String> code, List<Integer> depths) {
+		return distinct(all(code, depths));
+	}
+
+	// As scan, and what several branches declare alike once for each.
+	static List<Output> all(List<String> code, List<Integer> depths) {
 		int size = 0;
 		for (String line : code) {
 			size += line.length() + 1;
@@ -142,9 +147,8 @@ public final class PassOutputs {
 		return resolved(found);
 	}
 
-	// What reads as one output each: a name at a location written twice
-	// is one; one without a layout is at 0 where nothing asks for more:
-	// in a condition, or the only one of the file that is not.
+	// One without a layout is at 0 where nothing asks for more: in a
+	// condition, or the only one of the file that is not.
 	private static List<Output> resolved(List<Output> found) {
 		Set<String> own = new HashSet<>();
 		for (Output o : found) {
@@ -153,17 +157,38 @@ public final class PassOutputs {
 			}
 		}
 		List<Output> outputs = new ArrayList<>();
-		Set<String> seen = new HashSet<>();
 		for (Output o : found) {
-			Output at = o.location() < 0 && o.fault() == null &&
+			outputs.add(o.location() < 0 && o.fault() == null &&
 					(o.conditional() || own.size() < 2)
 					? new Output(o.name(), 0, o.type(), o.array(),
-					o.conditional(), o.line(), null, o.format()) : o;
-			if (seen.add(at.name() + "@" + at.location() + at.format())) {
-				outputs.add(at);
+					o.conditional(), o.line(), null, o.format()) : o);
+		}
+		return outputs;
+	}
+
+	// A name at a location written twice is one output.
+	static List<Output> distinct(List<Output> all) {
+		List<Output> outputs = new ArrayList<>();
+		Set<String> seen = new HashSet<>();
+		for (Output o : all) {
+			if (seen.add(o.name() + "@" + o.location() + o.format())) {
+				outputs.add(o);
 			}
 		}
 		return outputs;
+	}
+
+	/**
+	 * The location of the one of drawn that an output of this name starts
+	 * as: of several the one of the same name; -1 when there is none.
+	 */
+	static int start(List<Output> drawn, String name) {
+		int from = above(drawn, 0);
+		for (Output o : drawn) {
+			from = drawn.size() > 1 && o.name().equals(name)
+					? Math.max(0, o.location()) : from;
+		}
+		return from;
 	}
 
 	// Whole numbers without a sign need no word: the type says how many a
