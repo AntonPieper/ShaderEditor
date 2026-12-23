@@ -7,6 +7,8 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 
+import androidx.core.util.Consumer;
+
 import java.io.File;
 import java.io.IOException;
 import java.text.Normalizer;
@@ -16,7 +18,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 

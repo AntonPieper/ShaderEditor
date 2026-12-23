@@ -1,7 +1,8 @@
 package de.markusfisch.android.shadereditor.community;
 
+import androidx.core.util.Consumer;
+
 import java.util.concurrent.Executor;
-import java.util.function.Consumer;
 
 import de.markusfisch.android.shadereditor.project.Projects;
 
