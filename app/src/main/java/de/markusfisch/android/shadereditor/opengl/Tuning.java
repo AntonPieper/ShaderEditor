@@ -74,15 +74,6 @@ public final class Tuning {
 		this.value = value;
 	}
 
-	/** A VEC3 uniform, the colour of a control. */
-	@NonNull
-	public static Tuning colour(@NonNull String name, double r, double g,
-			double b) {
-		var tuning = new Tuning(name, Type.VEC3, 0);
-		tuning.setColour(r, g, b);
-		return tuning;
-	}
-
 	/** Any thread. As {@link #set} for a VEC3. */
 	public void setColour(double r, double g, double b) {
 		parts = new float[]{(float) r, (float) g, (float) b};

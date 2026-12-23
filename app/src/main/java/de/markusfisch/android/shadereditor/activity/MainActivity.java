@@ -266,9 +266,11 @@ public class MainActivity extends AppCompatActivity {
 				event.isCtrlPressed() &&
 				event.getAction() == KeyEvent.ACTION_DOWN &&
 				!uiManager.fullScreen().isActive();
-		// A key held down goes there once.
+		// A key held down goes there once. The panel of controls closes as
+		// Done closes it.
 		return before && (event.getRepeatCount() > 0 ||
 				screen.toFileBefore()) ||
+				escape && screen.closeAdjust() ||
 				escape && !screen.isTuning() && closeTopmost() ||
 				super.dispatchKeyEvent(event);
 	}
@@ -735,6 +737,7 @@ public class MainActivity extends AppCompatActivity {
 			public void onFullScreen() {
 				if (uiManager.canFullScreen()) {
 					uiManager.closeSteps();
+					screen.closeAdjust();
 					uiManager.fullScreen().start();
 				}
 			}

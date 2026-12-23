@@ -139,6 +139,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private NameView.Name name;
 	// While a number is tuned the bar stands where the keys are.
 	private boolean covered;
+	private boolean adjusting;
 
 	public ExtraKeysManager(@NonNull Activity activity,
 			@NonNull View rootView, @NonNull Editor editor) {
@@ -603,6 +604,12 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 				preferences.doesShowInsertTab()));
 	}
 
+	/** The row of files does not show while the panel of controls is open. */
+	public void setAdjusting(boolean adjusting) {
+		this.adjusting = adjusting;
+		setVisible(ShaderEditorApp.preferences.showExtraKeys());
+	}
+
 	/** Hide the keys while something else stands where they are. */
 	public void setCovered(boolean covered) {
 		this.covered = covered;
@@ -618,7 +625,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 				(extraKeysView.getVisibility() == View.VISIBLE);
 		extraKeysView.setVisibility(getVisibility(shown));
 		// The files are no keys: the settings of those leave them.
-		files.setReading(code && !keyboard && codeShown.shown());
+		files.setReading(code && !keyboard && !adjusting && codeShown.shown());
 		if (changed) {
 			showKeys();
 		}

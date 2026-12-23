@@ -150,6 +150,12 @@ public interface ShaderScreen {
 		return false;
 	}
 
+	// Close the panel of a shader's controls as Done does; whether it was
+	// open.
+	default boolean closeAdjust() {
+		return false;
+	}
+
 	default void onTextModified() {
 	}
 

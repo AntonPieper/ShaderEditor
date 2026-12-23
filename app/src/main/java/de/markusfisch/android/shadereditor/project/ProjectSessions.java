@@ -376,10 +376,12 @@ public final class ProjectSessions {
 		if (!disk.delete(new File(dir, RECENT))) {
 			return false;
 		}
-		// Its pictures go with it: they show it among the recent ones.
+		// Its pictures go with it: they show it among the recent ones. So
+		// does what was chosen for its controls.
 		try {
 			File resolved = resolved(id);
 			delete(new File(resolved, PREVIEWS));
+			delete(new File(resolved, ChosenValues.FILE));
 			delete(new File(resolved, FOLLOWING));
 		} catch (IOException e) {
 			// They stay; it is no longer listed all the same.

@@ -81,6 +81,32 @@ public class ConstantPlacesTest {
 				"layout(location = @0) out vec4 color;"));
 	}
 
+	@Test
+	public void theOffsetOfATexture() {
+		String call = "uniform sampler2D s; void main() { vec4 c = %s; }";
+		for (String constant : new String[]{
+				"textureOffset(s, vec2(0.0), ivec2(@1))",
+				"textureOffset(s, vec2(0.0), ivec2(@1), 0.5)",
+				"textureProjOffset(s, vec3(1.0), ivec2(@1))",
+				"texelFetchOffset(s, ivec2(0), 0, ivec2(@1))",
+				"textureLodOffset(s, vec2(0.0), 0.0, ivec2(@1))",
+				"textureProjLodOffset(s, vec3(1.0), 0.0, ivec2(0, @1))",
+				"textureGradOffset(s, vec2(0.0), vec2(0.0), vec2(0.0), " +
+						"ivec2(@1))",
+				"textureProjGradOffset(s, vec3(1.0), vec2(0.0), vec2(0.0), " +
+						"ivec2(@1))"}) {
+			assertEquals(constant, Place.CONSTANT, es300(String.format(call,
+					constant)));
+		}
+		for (String free : new String[]{
+				"textureOffset(s, vec2(@0.5), ivec2(1))",
+				"textureOffset(s, vec2(0.0), ivec2(1), @0.5)",
+				"textureLodOffset(s, vec2(0.0), @0.5, ivec2(1))",
+				"textureLod(s, vec2(0.0), @0.5)"}) {
+			assertEquals(free, Place.FREE, es300(String.format(call, free)));
+		}
+	}
+
 	// A macro's text is compiled where the macro is invoked; one the
 	// app reads itself is read before that, as directives are.
 	@Test
