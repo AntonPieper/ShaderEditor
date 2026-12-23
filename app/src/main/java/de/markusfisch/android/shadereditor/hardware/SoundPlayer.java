@@ -190,6 +190,14 @@ public final class SoundPlayer {
 		changed();
 	}
 
+	// As restart(), from the first block not before sample on.
+	public synchronized void startAt(long sample) {
+		run = new Run();
+		run.taken = run.next = (sample + BLOCK - 1) / BLOCK * BLOCK;
+		run.heard = run.next;
+		changed();
+	}
+
 	// next() returns, so that the maker sees what is new.
 	public synchronized void wake() {
 		woken = true;

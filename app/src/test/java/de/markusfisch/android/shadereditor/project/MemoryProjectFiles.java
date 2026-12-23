@@ -9,7 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-final class MemoryProjectFiles implements ProjectStore {
+class MemoryProjectFiles implements ProjectStore {
 	private final Map<ProjectPath, Content> files = new HashMap<>();
 	final List<ProjectPath> readPaths = new ArrayList<>();
 	int reads;

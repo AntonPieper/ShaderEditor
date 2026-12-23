@@ -39,6 +39,8 @@ public record HostDirective(
 	public enum Command {INPUT, TARGET, CONTROL, DRAW, SOUND}
 	public enum Frame {CURRENT, PREVIOUS}
 	public enum Filter {NEAREST, LINEAR}
+	// Which way up the screen is held while the picture is alone on it.
+	public enum Orientation {PORTRAIT, LANDSCAPE}
 	public enum Mipmap {NONE, NEAREST, LINEAR}
 	public enum Wrap {CLAMP, REPEAT, MIRROR}
 	// How what a vertex shader draws meets what is drawn already: summed,
@@ -143,7 +145,8 @@ public record HostDirective(
 			ProjectPath initial,
 			Filter present,
 			Integer fps,
-			Integer steps) {
+			Integer steps,
+			Orientation orientation) {
 	}
 
 	/**
@@ -177,7 +180,8 @@ public record HostDirective(
 	static final List<String> INPUT_KEYS = List.of(
 			"frame", "filter", "min", "mag", "mipmap", "wrap", "output");
 	static final List<String> TARGET_KEYS = List.of(
-			"scale", "size", "format", "initial", "present", "fps", "steps");
+			"scale", "size", "format", "initial", "present", "fps", "steps",
+			"orientation");
 	static final List<String> CONTROL_KEYS = List.of(
 			"min", "max", "choices");
 	static final List<String> DRAW_KEYS = List.of(
@@ -445,11 +449,14 @@ public record HostDirective(
 			Filter present = choice(options, "present", Filter.values());
 			Integer fps = fps(options.get("fps"));
 			Integer steps = steps(options.get("steps"));
+			Orientation orientation = choice(options, "orientation",
+					Orientation.values());
 			if (diagnostics.size() == errors) {
 				target = new Target(at.file(), at.line(), scale,
 						size != null ? size[0] : null,
 						size != null ? size[1] : null,
-						format, initialPath, present, fps, steps);
+						format, initialPath, present, fps, steps,
+						orientation);
 			}
 		}
 
