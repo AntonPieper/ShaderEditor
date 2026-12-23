@@ -22,6 +22,7 @@ import java.util.Set;
 // #include <...>: SPEC 8, from lib/ of the project folder.
 public class LibIncludeTest {
 	private static final String MAIN = "void main() {}\n";
+	private static final String USES = "#include <n/x.glsl>\n" + MAIN;
 
 	@Rule
 	public final TemporaryFolder temp = new TemporaryFolder();
@@ -241,7 +242,7 @@ public class LibIncludeTest {
 			if (manifest != null) {
 				files.put("Rain/shader-project.json", manifest);
 			}
-			assertSnapshotBuilds(files, "Rain/passes/blur.frag");
+			snapshotBuilds(files, "Rain/passes/blur.frag");
 			// At the root, where the manifest's entry is checked.
 			MemoryProjectFiles atRoot = new MemoryProjectFiles()
 					.put("main.frag", MAIN)
@@ -250,8 +251,8 @@ public class LibIncludeTest {
 			if (manifest != null) {
 				atRoot.put("shader-project.json", manifest);
 			}
-			assertSnapshotBuilds(atRoot, "passes/blur.frag");
-			assertSnapshotBuilds(atRoot.put("main.frag",
+			snapshotBuilds(atRoot, "passes/blur.frag");
+			snapshotBuilds(atRoot.put("main.frag",
 					"#include <n/x.glsl>\n" + MAIN), "main.frag");
 		}
 	}
@@ -272,18 +273,173 @@ public class LibIncludeTest {
 				new ArrayList<>(sharing.files().keySet()));
 	}
 
-	private void assertSnapshotBuilds(MemoryProjectFiles files,
+	// A manifest below the root that is there and cannot be read marks the
+	// folder; the installed wallpaper must build as what was installed did.
+	@Test
+	public void snapshotWithAnUnreadableMarkerBuilds() throws IOException {
+		MemoryProjectFiles files = rain();
+		ProjectPath bad = path("Rain/shader-project.json");
+		snapshotBuilds(new ProjectFiles() {
+			@Override
+			public Read read(ProjectPath path) {
+				return path.equals(bad) ? new Failed("permission lost")
+						: files.read(path);
+			}
+		}, "Rain/passes/blur.frag");
+	}
+
+	// The root's manifest names a file below that marks its folder, so it is
+	// looked at and then read.
+	@Test
+	public void snapshotWhereTheMarkerIsTheRootsEntry() throws IOException {
+		snapshotBuilds(rain().put("shader-project.json",
+				"{\"entry\": \"Rain/main.frag\"}"), "Rain/passes/blur.frag");
+	}
+
+	@Test
+	public void snapshotOfSeveralProjects() throws IOException {
+		snapshotBuilds(rain()
+				.put("shader-project.json", "{\"entry\": \"a.frag\"}")
+				.put("a.frag", "#pragma se input \"Rain/passes/blur.frag\"\n" +
+						"uniform sampler2D b;\n#include <n/x.glsl>\n" + MAIN)
+				.put("lib/n/x.glsl", "float top;\n"), "a.frag");
+	}
+
+	@Test
+	public void snapshotWithoutAngleHoldsWhatItHeldBefore()
+			throws IOException {
+		MemoryProjectFiles files = new MemoryProjectFiles()
+				.put("shader-project.json", "{\"entry\": \"main.frag\"}")
+				.put("main.frag", MAIN).put("b.frag", MAIN);
+		WallpaperSnapshots.Snapshot snapshot = install(files, "b.frag");
+		assertNull(snapshot.files().read(path("shader-project.json")));
+		assertNull(snapshot.files().read(path("main.frag")));
+	}
+
+	@Test
+	public void cycleOfQuotedAndAngle() {
+		SourceAssembly assembly = assemble(new MemoryProjectFiles()
+				.put("main.frag", "#include <n/a.glsl>\n" + MAIN)
+				.put("lib/n/a.glsl", "#include \"b.glsl\"\n")
+				.put("lib/n/b.glsl", "#include <n/a.glsl>\n"), "main.frag");
+		assertEquals(1, assembly.diagnostics().size());
+		assertTrue(assembly.diagnostics().get(0).message()
+				.contains("Include cycle"));
+	}
+
+	// Look-alikes of the markers and of lib/ mark and find nothing.
+	@Test
+	public void caseAndLookAlikes() {
+		assertEquals(1, assemble(new MemoryProjectFiles()
+				.put("R/Main.frag", MAIN).put("R/main.frag.txt", "")
+				.put("R/p/b.frag", USES).put("R/lib/n/x.glsl", ""),
+				"R/p/b.frag").diagnostics().size());
+		assertEquals(1, assemble(new MemoryProjectFiles()
+				.put("main.frag", USES).put("Lib/n/x.glsl", "")
+				.put("lib/N/x.glsl", ""), "main.frag").diagnostics().size());
+	}
+
+	// SPEC 11: the limit counts what is read.
+	@Test
+	public void markerDoesNotCrossTheLimitOfReads() {
+		StringBuilder main = new StringBuilder("#include <n/x.glsl>\n");
+		MemoryProjectFiles files = new MemoryProjectFiles()
+				.put("main.frag", MAIN).put("lib/n/x.glsl", "");
+		// The manifest looked for, entry, x.glsl and 61 more are 64.
+		for (int i = 0; i < 61; ++i) {
+			main.append("#include \"i").append(i).append(".glsl\"\n");
+			files.put("p/i" + i + ".glsl", "");
+		}
+		files.put("p/b.frag", main + MAIN);
+		Preparation at = prepare(files, "p/b.frag");
+		assertNotNull(at.diagnostics().toString(), at.plan());
+	}
+
+	// What is shown is not what runs reads: a file only looked at.
+	@Test
+	public void sharingTheMarkerSharesItself() throws IOException {
+		MemoryProjectFiles files = rain();
+		Sharing sharing = Sharing.of(files, path("Rain/passes/blur.frag"),
+				path("Rain/main.frag"), BuiltinNames.ALL);
+		assertEquals(path("Rain/main.frag"), sharing.entry());
+	}
+
+	// The same for the manifest: before, it was shared alone as text.
+	@Test
+	public void sharingTheManifestSharesItself() throws IOException {
+		MemoryProjectFiles files = rain().put("Rain/shader-project.json",
+				"{}");
+		assertEquals(path("Rain/shader-project.json"), Sharing.of(files,
+				path("Rain/passes/blur.frag"),
+				path("Rain/shader-project.json"), BuiltinNames.ALL).entry());
+	}
+
+	// What is shared of a pass whose project main.frag marks must build at
+	// the receiver, or say that it does not.
+	@Test
+	public void sharedWithAnUnreadMainBuildsOrSaysSo() throws IOException {
+		Sharing sharing = Sharing.of(rain(), path("Rain/passes/blur.frag"),
+				path("Rain/passes/blur.frag"), BuiltinNames.ALL);
+		MemoryProjectFiles received = new MemoryProjectFiles();
+		sharing.files().forEach(received::put);
+		assertTrue(prepare(received, "Rain/passes/blur.frag").plan() != null
+				|| !sharing.missing().isEmpty());
+	}
+
+	// The root's manifest names main.frag, which the pass does not read: at
+	// the receiver the entry has to be there.
+	@Test
+	public void sharedWithAManifestBuilds() throws IOException {
+		MemoryProjectFiles files = new MemoryProjectFiles()
+				.put("shader-project.json", "{}").put("main.frag", MAIN)
+				.put("passes/blur.frag", USES)
+				.put("lib/n/x.glsl", "float x;\n");
+		Sharing sharing = Sharing.of(files, path("passes/blur.frag"),
+				path("passes/blur.frag"), BuiltinNames.ALL);
+		MemoryProjectFiles received = new MemoryProjectFiles();
+		sharing.files().forEach(received::put);
+		Preparation at = prepare(received, "passes/blur.frag");
+		assertNotNull(at.diagnostics().toString(), at.plan());
+	}
+
+	// The marker appears nearer, goes and is renamed between two builds.
+	@Test
+	public void everyBuildLooksAgain() {
+		MemoryProjectFiles files = rain();
+		files.writable = true;
+		assertNotNull(prepare(files, "Rain/passes/blur.frag").plan());
+		files.put("Rain/passes/main.frag", MAIN);
+		assertNull(prepare(files, "Rain/passes/blur.frag").plan());
+		files.rename(path("Rain/passes/main.frag"),
+				path("Rain/passes/other.frag"));
+		assertNotNull(prepare(files, "Rain/passes/blur.frag").plan());
+		files.delete(path("Rain/main.frag"));
+		assertNull(prepare(files, "Rain/passes/blur.frag").plan());
+	}
+
+	private MemoryProjectFiles rain() {
+		return new MemoryProjectFiles().put("Rain/main.frag", MAIN)
+				.put("Rain/passes/blur.frag", USES)
+				.put("Rain/lib/n/x.glsl", "float x;\n");
+	}
+
+	private void snapshotBuilds(ProjectFiles files, String entry)
+			throws IOException {
+		Preparation again = prepare(install(files, entry).files(), entry);
+		assertNotNull(again.diagnostics().toString(), again.plan());
+	}
+
+	private WallpaperSnapshots.Snapshot install(ProjectFiles files,
 			String entry) throws IOException {
 		Preparation preparation = prepare(files, entry);
+		// Refusing to install is an answer too.
 		assertNotNull(preparation.diagnostics().toString(),
 				preparation.plan());
 		WallpaperSnapshots snapshots = new WallpaperSnapshots(
 				temp.newFolder());
 		assertNull(snapshots.install(preparation, path(entry), 1f, 0, null,
 				null));
-		WallpaperSnapshots.Snapshot snapshot = snapshots.current();
-		Preparation again = prepare(snapshot.files(), entry);
-		assertNotNull(again.diagnostics().toString(), again.plan());
+		return snapshots.current();
 	}
 
 	private File tree(String... namesAndTexts) throws IOException {
