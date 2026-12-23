@@ -56,9 +56,16 @@ public record Preparation(
 	public static boolean sameFiles(
 			Map<ProjectPath, ProjectFiles.Content> a,
 			Map<ProjectPath, ProjectFiles.Content> b) {
-		return a.keySet().equals(b.keySet()) && a.entrySet().stream()
-				.allMatch(file -> Arrays.equals(file.getValue().bytes(),
-						b.get(file.getKey()).bytes()));
+		if (!a.keySet().equals(b.keySet())) {
+			return false;
+		}
+		for (var file : a.entrySet()) {
+			if (!Arrays.equals(file.getValue().bytes(),
+					b.get(file.getKey()).bytes())) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	public Preparation asTemporary() {
