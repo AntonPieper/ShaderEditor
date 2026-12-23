@@ -63,6 +63,9 @@ import java.util.function.Supplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.community.Index;
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
+import de.markusfisch.android.shadereditor.activity.managers.NavigationDrawer;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
@@ -122,6 +125,17 @@ public class ScreensFitTest {
 			keyboard.commitText("#include <", 1);
 			at.settle();
 			at.await(() -> at.find(v -> v.getId() == R.id.add_library));
+		}),
+		REMOVE_QUESTION(at -> {
+			// As "Remove from this phone" asks for one that was changed;
+			// none comes without the site.
+			NavigationDrawer drawer = ReflectionHelpers.getField(
+					ReflectionHelpers.<Object>getField(at.screen.get(),
+							"screen"), "drawer");
+			ReflectionHelpers.callInstanceMethod(drawer, "remove",
+					ReflectionHelpers.ClassParameter.from(
+							CommunityShaders.Versions.class, changed()));
+			at.await(() -> at.find(v -> v.getId() == android.R.id.button1));
 		}),
 		UNDO_MESSAGE(at -> {
 			// A shader of its own, in the library's top folder.
@@ -262,6 +276,15 @@ public class ScreensFitTest {
 		folder.mkdirs();
 		Files.write(new File(folder, name).toPath(),
 				text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private static CommunityShaders.Versions changed() {
+		Index.Shader shader = new Index.Shader("mira/Tide", "Tinderbox", "",
+				"mira", "MIT", null, List.of(), null, null, new Index.Zip(
+				"https://a.test/z.zip", 1, "0".repeat(64)), 0, 0, null, "",
+				"", "Tide", "", List.of(), "Tide/main.frag");
+		return new CommunityShaders.Versions(shader, false, null, false,
+				true, 2048, true, Map.of());
 	}
 
 	private String string(int id) {
@@ -636,7 +659,8 @@ public class ScreensFitTest {
 			int end = text.getLineEnd(i);
 			if (text.getEllipsisCount(i) > 0) {
 				cut = "ellipsis";
-			} else if (text.getLineWidth(i) > room + 1) {
+			// Without the space a line was wrapped at, which is not drawn.
+			} else if (text.getLineMax(i) > room + 1) {
 				cut = "wider than its " + room + " px";
 			} else if (end > 0 && end < text.getText().length() &&
 					Character.isLetter(text.getText().charAt(end - 1)) &&

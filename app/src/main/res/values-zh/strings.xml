@@ -991,8 +991,8 @@
 	<string name="nav_remove_all">全部删除</string>
 	<string name="nav_frees">将释放 %1$s。</string>
 	<string name="nav_removed_phone">已从本机删除“%1$s”</string>
-	<string name="nav_remove_phone_title">从本机删除“%1$s”？</string>
-	<string name="nav_remove_phone_changes">你对它做的改动也会一并删除。</string>
+	<string name="nav_remove_phone_title">删除“%1$s”？</string>
+	<string name="nav_remove_phone_changes">它将从此设备删除，你对它的修改也一并删除。</string>
 	<string name="nav_stays_changed">“%1$s”保留：其中有你的改动。</string>
 	<string name="nav_stays_open">“%1$s”保留：它正打开着。</string>
 	<plurals name="nav_removed_shaders">
