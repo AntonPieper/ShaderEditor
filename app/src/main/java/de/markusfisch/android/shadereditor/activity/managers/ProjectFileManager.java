@@ -286,6 +286,10 @@ public final class ProjectFileManager {
 			}
 			project.load(path, ProjectStore.UNKNOWN, problem -> {
 				boolean asks = problem == null && ask == asked && !destroyed;
+				if (asks) {
+					// Showing may drop the file left from memory.
+					keepPlace();
+				}
 				Document document = asks ? project.show(path) : null;
 				if (document == null) {
 					holds.release(project);
@@ -361,6 +365,15 @@ public final class ProjectFileManager {
 		if (project != built ||
 				!Objects.equals(project.running(), builtEntry)) {
 			run();
+		}
+	}
+
+	// Of the file in the editor, while its document is in memory.
+	private void keepPlace() {
+		ProjectFile shown = file;
+		if (shown != null) {
+			shown.getProject().keepPlace(shown.getPath(),
+					editor.getDocumentState());
 		}
 	}
 
@@ -471,7 +484,7 @@ public final class ProjectFileManager {
 		if (drawn != null) {
 			holds.setDrawn(project, drawn);
 		}
-		project.keepPlace(left.getPath(), editor.getDocumentState());
+		keepPlace();
 		project.setListener(null, null);
 		project.setBeforeReading(null);
 		holds.release(project);
@@ -518,8 +531,7 @@ public final class ProjectFileManager {
 		// Back in front, a bar that is still shown is pointed out again.
 		pointed = null;
 		if (file != null) {
-			file.getProject().keepPlace(file.getPath(),
-					editor.getDocumentState());
+			keepPlace();
 			file.getProject().flush(() -> {
 			});
 		}
@@ -532,8 +544,7 @@ public final class ProjectFileManager {
 		if (saved == null) {
 			return null;
 		}
-		saved.getProject().keepPlace(saved.getPath(),
-				editor.getDocumentState());
+		keepPlace();
 		if (key == null) {
 			return null;
 		}

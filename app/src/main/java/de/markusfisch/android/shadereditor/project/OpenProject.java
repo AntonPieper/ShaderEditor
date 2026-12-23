@@ -199,7 +199,7 @@ public final class OpenProject {
 	 * before, where the deletion may have changed that, else null.
 	 */
 	public record Undo(ProjectPath path, FileTexts.Stored stored,
-			boolean shown, ProjectPath ran) {
+			boolean shown, ProjectPath ran, int[] scroll) {
 	}
 
 	// The file is back as it was stored before it was deleted.
@@ -803,13 +803,11 @@ public final class OpenProject {
 		return openedFiles.scroll(path);
 	}
 
-	// The file in the editor is left or about to be: its caret, as its
-	// document has it, and its scroll are where it is shown again. Not for
-	// a file that is not in memory, or gone.
+	// The file in the editor is left or about to be: its scroll is where it
+	// is shown again. Not for a file that is not in memory, or gone.
 	public void keepPlace(ProjectPath path, int[] scroll) {
-		Document document = document(path);
-		if (document != null && scroll != null) {
-			openedFiles.keep(path, document.selection(), scroll);
+		if (document(path) != null && scroll != null) {
+			openedFiles.keep(path, scroll);
 		}
 	}
 
@@ -1536,7 +1534,8 @@ public final class OpenProject {
 							failed.reason()));
 				} else {
 					deleted(move, held, stored[0] == null ? null
-							: new Undo(path, stored[0], shows, ran), done);
+							: new Undo(path, stored[0], shows, ran,
+									openedFiles.scroll(path)), done);
 				}
 			});
 		});
@@ -1553,6 +1552,9 @@ public final class OpenProject {
 			if (change instanceof ProjectStore.Refused refused) {
 				done.done(new Refused(refused.refusal(), refused.reason()));
 				return;
+			}
+			if (undo.scroll() != null) {
+				openedFiles.keep(undo.path(), undo.scroll());
 			}
 			++generation;
 			event(new Restored(undo.path()));
@@ -2592,7 +2594,6 @@ public final class OpenProject {
 						opened.replaced())) {
 			return false;
 		}
-		openedFiles.select(record.path, document);
 		record.historyAt = document.revision();
 		record.historySelection = document.selection();
 		record.listener = new Document.Listener() {
