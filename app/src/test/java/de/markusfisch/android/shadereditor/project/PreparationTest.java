@@ -731,7 +731,7 @@ public class PreparationTest {
 						.put("main.frag", lines(input("a.glsl", "a"), MAIN))
 						.put("a.glsl", lines(input("b.glsl", "b"), MAIN))
 						.put("b.glsl", MAIN),
-				path("main.frag"), new ProjectLimits(16, 1000, 100, 3, 16, 100),
+				path("main.frag"), new ProjectLimits(16, 1000, 100, 3, 100),
 				BuiltinNames.ALL);
 		assertNull(preparation.plan());
 		assertEquals(List.of("ERROR a.glsl:1 Could not read b.glsl: the " +
@@ -751,8 +751,8 @@ public class PreparationTest {
 			files.put("a" + i + ".png", Pictures.png(1));
 		}
 		Preparation preparation = Preparation.prepare(files,
-				path("main.frag"), new ProjectLimits(16, 10000, 100, 2, 16,
-						100), BuiltinNames.ALL);
+				path("main.frag"),
+				new ProjectLimits(16, 10000, 100, 2, 100), BuiltinNames.ALL);
 		assertNull(preparation.plan());
 		assertEquals(List.of(ProjectManifest.FILE, path("main.frag")),
 				files.readPaths);
@@ -770,11 +770,10 @@ public class PreparationTest {
 				.put("lib.glsl", "float x;\n")
 				.put("a.png", Pictures.png(1));
 		List<ProjectLimits> zeros = List.of(
-				new ProjectLimits(0, 1000, 100, 64, 16, 100),
-				new ProjectLimits(16, 0, 100, 64, 16, 100),
-				new ProjectLimits(16, 1000, 0, 64, 16, 100),
-				new ProjectLimits(16, 1000, 100, 0, 16, 100),
-				new ProjectLimits(16, 1000, 100, 64, 0, 100));
+				new ProjectLimits(0, 1000, 100, 64, 100),
+				new ProjectLimits(16, 0, 100, 64, 100),
+				new ProjectLimits(16, 1000, 0, 64, 100),
+				new ProjectLimits(16, 1000, 100, 0, 100));
 		for (ProjectLimits limits : zeros) {
 			Preparation preparation = Preparation.prepare(files,
 					path("main.frag"), limits, BuiltinNames.ALL);
@@ -783,7 +782,7 @@ public class PreparationTest {
 					messages(preparation).get(0).contains("limit of 0"));
 		}
 		assertNotNull(Preparation.prepare(files, path("main.frag"),
-				new ProjectLimits(16, 1000, 100, 64, 16, 0),
+				new ProjectLimits(16, 1000, 100, 64, 0),
 				BuiltinNames.ALL).plan());
 	}
 
