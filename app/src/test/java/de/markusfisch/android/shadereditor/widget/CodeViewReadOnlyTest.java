@@ -22,17 +22,16 @@ import android.widget.FrameLayout;
 
 import androidx.appcompat.app.AppCompatActivity;
 
-import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
-import org.robolectric.annotation.GraphicsMode;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -40,9 +39,11 @@ import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 
 // A CodeView to look at the text another one edits.
 @RunWith(RobolectricTestRunner.class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application.class, sdk = {23, 35})
 public class CodeViewReadOnlyTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	private static final String LINE = "float a = sin(1.); // b\n";
 
 	private ActivityController<AppCompatActivity> screen;
@@ -51,18 +52,11 @@ public class CodeViewReadOnlyTest {
 
 	@Before
 	public void screen() {
-		screen = Robolectric.buildActivity(AppCompatActivity.class);
+		screen = screens.build(AppCompatActivity.class);
 		screen.get().setTheme(R.style.Theme_ShaderEditor);
 		activity = screen.setup().get();
 		content = new FrameLayout(activity);
 		activity.setContentView(content);
-	}
-
-	// One left alive keeps its texts and their analysis in the memory of
-	// the tests after it.
-	@After
-	public void end() {
-		screen.pause().stop().destroy();
 	}
 
 	private CodeView show(Document document) {
