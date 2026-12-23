@@ -18,6 +18,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -45,10 +46,13 @@ public class CatalogTest {
 	private ExecutorService own;
 	private Shelf shelf;
 	private Catalog catalog;
+	private volatile boolean connected = true;
+	private volatile Site.Opener opener;
 
 	@Before
 	public void setUp() throws IOException {
 		server = new TestServer();
+		opener = server.opener();
 		pool = Executors.newCachedThreadPool();
 		own = Executors.newSingleThreadExecutor();
 		shelf = new Shelf(new File(folder.getRoot(), "cache"),
@@ -68,7 +72,8 @@ public class CatalogTest {
 	// As the app makes it after its process died.
 	private Catalog catalog() {
 		return new Catalog(() -> new Catalog.Opened(new Site(ROOT, shelf,
-				pool, server.opener()), shelf), own, posted::add);
+				pool, url -> opener.open(url)), shelf), () -> connected, own,
+				posted::add);
 	}
 
 	private void list(String... shaders) {
@@ -157,8 +162,8 @@ public class CatalogTest {
 	}
 
 	// Somebody may go in while what is stored is still being read.
-	// A link names a shader the list of this morning may not have; the
-	// site's own freshness (ten minutes) still holds.
+	// A link names a shader the list of this morning may not have: the
+	// site is asked, however new the stored files are.
 	@Test
 	public void askingNowAsksWhateverTheAgeOfTheListButWhileItIsAsked()
 			throws InterruptedException {
@@ -166,13 +171,13 @@ public class CatalogTest {
 		int before = sent();
 		catalog.askNow();
 		settle();
-		assertEquals("a list of a minute ago is current", before, sent());
+		assertEquals(before + 2, sent());
 
 		clock.addAndGet(Shelf.FRESH_MS);
 		catalog.askNow();
 		catalog.askNow();
 		settle();
-		assertEquals(before + 2, sent());
+		assertEquals(before + 4, sent());
 	}
 
 	@Test
@@ -208,24 +213,19 @@ public class CatalogTest {
 		assertEquals(4, sent());
 	}
 
-	// By itself it does not try again the same day, also not in another
-	// process; somebody who goes in does.
+	// Only going in asks: looking at the first level sends nothing, however
+	// old the list is.
 	@Test
-	public void aDayWithoutAnAnswerIsADay() throws InterruptedException {
+	public void lookingAtTheFirstLevelAsksNothing()
+			throws InterruptedException {
 		look(true);
 		nextDay();
-		server.on(INDEX, e -> TestServer.reply(e, 500, new byte[0]));
-		look(false);
-		assertEquals(3, sent());
 		look(false);
 		catalog = catalog();
 		look(false);
-		assertEquals(3, sent());
+		assertEquals(2, sent());
 		look(true);
 		assertEquals(4, sent());
-		nextDay();
-		look(false);
-		assertEquals(5, sent());
 	}
 
 	@Test
@@ -233,7 +233,7 @@ public class CatalogTest {
 			throws InterruptedException {
 		look(true);
 		clock.addAndGet(-400 * Catalog.DAY_MS);
-		look(false);
+		look(true);
 		assertEquals(4, sent());
 	}
 
@@ -332,8 +332,8 @@ public class CatalogTest {
 		look(true);
 		nextDay();
 		list("dora/D 0", "ben/B 9", "anna/A 1", "carl/C 5");
-		// The drawer is opened: the list comes, and stands the next time.
-		look(false);
+		// Somebody goes in: the list comes, and stands the next time.
+		look(true);
 		assertEquals(List.of(), news());
 		look(false);
 		assertEquals(List.of("dora/D", "carl/C"), news());
@@ -425,28 +425,193 @@ public class CatalogTest {
 		nextDay();
 		server.close();
 		look(true);
-		assertTrue(catalog.isOffline());
+		assertTrue(catalog.isUnreached());
+		assertFalse(catalog.isOffline());
 		assertEquals(List.of("ben/B", "anna/A"), standing());
 	}
 
-	// A tap that found no connection greys the list: who goes in again
-	// asks whether there is one, whatever the age of the list, and a
-	// drawer opened anew claims nothing.
+	// A tap that found no answer greys the list and hides nothing: the
+	// next look decides anew.
 	@Test
-	public void itIsNotOfflineForGood() throws InterruptedException {
+	public void aFailedTapHidesNothing() throws InterruptedException {
 		look(true);
-		Site.Failure none = new Site.Failure(Site.Failure.Why.OFFLINE, "",
-				null);
-		clock.addAndGet(Shelf.FRESH_MS);
-		catalog.setFailure(none);
-		look(true);
+		catalog.setFailure(new Site.Failure(Site.Failure.Why.OFFLINE, "",
+				null));
+		assertTrue(catalog.isUnreached());
 		assertFalse(catalog.isOffline());
-		assertEquals(4, sent());
+		look(true);
+		assertFalse(catalog.isUnreached());
+		assertEquals(2, sent());
+	}
 
-		catalog.setFailure(none);
+	// The oldest shaders are let go, and others come without the list
+	// being read again.
+	@Test
+	public void theNextLookSeesWhatIsOnThePhone()
+			throws IOException, InterruptedException {
+		look(true);
+		shelf.putShader(sum("ben/B"), new byte[]{1});
 		look(false);
+		Runnable told = posted.poll(30, TimeUnit.SECONDS);
+		assertNotNull("nothing more happens", told);
+		told.run();
+		assertTrue(catalog.isKept(catalog.find("ben/B")));
+
+		assertTrue(new File(folder.getRoot(), "kept/" + sum("ben/B"))
+				.delete());
+		look(false);
+		told = posted.poll(30, TimeUnit.SECONDS);
+		assertNotNull("nothing more happens", told);
+		told.run();
+		assertFalse(catalog.isKept(catalog.find("ben/B")));
+	}
+
+	@Test
+	public void theNewestFewAreFoundAmongThoseWanted()
+			throws InterruptedException {
+		list("anna/A 1", "ben/B 5", "cy/C 2");
+		look(true);
+		look(false);
+		assertEquals(List.of("anna/A", "cy/C"), ids(catalog.newest(2,
+				shader -> !shader.id().startsWith("ben/"))));
+	}
+
+	// The list is of this morning, the phone in airplane mode since.
+	@Test
+	public void aLookFindsThatThereIsNoConnection()
+			throws InterruptedException {
+		look(true);
+		clock.addAndGet(60 * 60 * 1000);
+		catalog = catalog();
+		connected = false;
+		look(true);
+		assertTrue(catalog.isOffline());
+		assertEquals(2, sent());
+	}
+
+	// Only a look hides or brings back: not what ends later, and not the
+	// system's state on its own.
+	@Test
+	public void whatIsHiddenIsDecidedAtTheLook()
+			throws InterruptedException {
+		look(true);
+		connected = false;
 		assertFalse(catalog.isOffline());
-		assertEquals(4, sent());
+		look(false);
+		assertTrue(catalog.isOffline());
+		catalog.setFailure(null);
+		assertTrue(catalog.isOffline());
+		connected = true;
+		assertTrue(catalog.isOffline());
+		look(true);
+		assertFalse(catalog.isOffline());
+	}
+
+	// Entered on a bad network, ten seconds of scrolling, then the time
+	// out: what stands stays and turns grey.
+	@Test
+	public void anAskingThatFailsLaterHidesNothing()
+			throws InterruptedException {
+		look(true);
+		nextDay();
+		server.close();
+		catalog.look(true);
+		assertFalse(catalog.isOffline());
+		settle();
+		assertTrue(catalog.isUnreached());
+		assertFalse(catalog.isOffline());
+	}
+
+	private Site.Opener hanging(CountDownLatch arrived, CountDownLatch end) {
+		return url -> {
+			arrived.countDown();
+			try {
+				end.await();
+			} catch (InterruptedException e) {
+				throw new IOException(e);
+			}
+			throw new java.net.SocketTimeoutException("timed out");
+		};
+	}
+
+	// The list hangs, a shader was fetched meanwhile (OtherShaders.fetch
+	// says so with null): "No connection. The grey ones need one." is said
+	// and all turns grey after the site answered.
+	@Test
+	public void anOldTimeoutDoesNotGreyAfterAShaderWasFetched()
+			throws InterruptedException {
+		look(true);
+		nextDay();
+		CountDownLatch arrived = new CountDownLatch(1);
+		CountDownLatch end = new CountDownLatch(1);
+		opener = hanging(arrived, end);
+		catalog.look(true);
+		arrived.await();
+		catalog.setFailure(null);
+		end.countDown();
+		settle();
+		assertFalse(catalog.isUnreached());
+	}
+
+	// Lost while an old question hangs, back again, looked anew.
+	@Test
+	public void aQuestionOfBeforeTheLookDoesNotGreyAfterIt()
+			throws InterruptedException {
+		look(true);
+		nextDay();
+		CountDownLatch arrived = new CountDownLatch(1);
+		CountDownLatch end = new CountDownLatch(1);
+		opener = hanging(arrived, end);
+		connected = false;
+		catalog.look(true);
+		arrived.await();
+		opener = server.opener();
+		connected = true;
+		catalog.look(true);
+		end.countDown();
+		settle();
+		assertFalse(catalog.isUnreached());
+	}
+
+	// In airplane mode, a link to a shader no list has, within ten minutes
+	// of the list.
+	@Test
+	public void aLinkOfflineIsNotSaidToBeGone() throws InterruptedException {
+		look(true);
+		connected = false;
+		server.close();
+		look(true);
+		catalog.askNow();
+		settle();
+		assertTrue(catalog.isUnreached());
+	}
+
+	// The same behind a dead access point or VPN: Android says connected,
+	// the site cannot be reached. failure null makes Arrival say that the
+	// shader "is not there any more".
+	@Test
+	public void aLinkOnADeadNetworkIsNotSaidToBeGone()
+			throws InterruptedException {
+		look(true);
+		server.close();
+		look(true);
+		catalog.askNow();
+		settle();
+		assertTrue(catalog.failure() != null);
+	}
+
+	// The site gave the new list, then the connection went: nothing
+	// failed, and the look decided what is hidden.
+	@Test
+	public void aListThatCameIsNoFailure() throws InterruptedException {
+		look(true);
+		nextDay();
+		catalog.look(true);
+		Runnable answer = posted.poll(30, TimeUnit.SECONDS);
+		connected = false;
+		answer.run();
+		settle();
+		assertFalse(catalog.isUnreached());
 	}
 
 	@Test
@@ -499,10 +664,12 @@ public class CatalogTest {
 		look(true);
 		catalog.look(false);
 		assertEquals(List.of("ben/B", "anna/Z", "anna/A"), standing());
+		assertFalse(catalog.hidesAny());
 		hide("anna/Z", true);
 		assertEquals(List.of("ben/B", "anna/A"), standing());
 		hide("ben", true);
 		assertEquals(List.of("anna/A"), standing());
+		assertTrue(catalog.hidesAny());
 		assertEquals(List.of("anna/A"), ids(catalog.standing(
 				Catalog.Order.NEWEST, null)));
 		hide("ben", false);

@@ -341,8 +341,20 @@
 	<string name="nav_read_only">Read-only</string>
 	<string name="nav_examples_failed">Explore cannot be opened: its session cannot be kept</string>
 	<string name="nav_explore">Огляд</string>
+	<string name="nav_examples">Приклади</string>
+	<string name="nav_community">Спільнота</string>
+	<string name="nav_examples_line">Офіційні · у телефоні</string>
+	<string name="nav_community_line">Поділилися люди · в мережі</string>
+	<string name="nav_community_line_offline">Поділилися люди</string>
+	<string name="nav_kept">У телефоні</string>
+	<string name="nav_no_connection">Немає з’єднання.</string>
+	<plurals name="nav_need_one">
+		<item quantity="one">Ще %d потребує з’єднання.</item>
+		<item quantity="few">Ще %d потребують з’єднання.</item>
+		<item quantity="many">Ще %d потребують з’єднання.</item>
+		<item quantity="other">Ще %d потребують з’єднання.</item>
+	</plurals>
 	<string name="nav_search_hint">Пошук</string>
-	<string name="nav_example">Приклад</string>
 	<string name="nav_explore_all">Усі</string>
 	<string name="nav_explore_wallpaper">Будь-який із них можна зробити живими шпалерами.</string>
 	<string name="nav_order_changed">Last changed</string>
@@ -353,9 +365,10 @@
 	<string name="nav_new_since">Нове з минулого разу</string>
 	<string name="nav_new_count">нових: %d</string>
 	<string name="nav_others_loading">Завантажуються шейдери інших людей…</string>
-	<string name="nav_others_offline">Немає з’єднання. Ці вже в телефоні.</string>
+	<string name="nav_others_offline">Немає з’єднання.</string>
+	<string name="nav_others_hidden">Сховані шейдери можна повернути в налаштуваннях: «Сховане в „Огляді“».</string>
 	<string name="nav_others_grey">Немає з’єднання. Сірим воно потрібне.</string>
-	<string name="nav_others_failed">Сайт зараз недоступний. Ці вже в телефоні.</string>
+	<string name="nav_others_failed">Сайт зараз недоступний.</string>
 	<string name="nav_others_newer_app">What other people made needs a newer ShaderEditor</string>
 	<string name="nav_other_loading">Завантаження: %s…</string>
 	<string name="nav_other_offline">%s is not on this phone yet and needs a connection</string>

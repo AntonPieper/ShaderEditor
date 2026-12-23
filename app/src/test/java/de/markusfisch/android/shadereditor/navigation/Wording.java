@@ -81,6 +81,12 @@ public class Wording implements FolderListing.Words {
 		return "Shaders";
 	}
 
+	@Override
+	public String explore() {
+		return "Explore";
+	}
+
+	@Override
 	public String holdsShaders(int count) {
 		return count + " shaders";
 	}
