@@ -309,7 +309,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 	}
 
 	// The folder of lib/ that key names, or null.
-	private static String folderName(String key) {
+	static String folderName(String key) {
 		ProjectParseResult<ProjectPath> path = ProjectPath.parse(key);
 		String name = nfc(key);
 		return path.isSuccess() && path.value().toString().equals(name) &&

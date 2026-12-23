@@ -1020,5 +1020,7 @@
 	<string name="library_add_named">Додати %1$s</string>
 	<string name="library_files">Файли для %1$s</string>
 	<string name="library_needed">Додаються разом, бо потрібні %1$s</string>
-	<string name="library_top">Виберіть папку всередині</string>
+	<string name="library_add_mine">Додати мою бібліотеку</string>
+	<string name="library_was_there">%1$s уже був і залишився як є</string>
+	<string name="library_stays">Маленький шейдер, щоб її спробувати. Залишається тут</string>
 </resources>

@@ -77,13 +77,6 @@ final class LibraryPicking {
 		String from = level.key();
 		ProjectPath folder = level.path() != null
 				? ProjectPath.parse(level.path()).value() : null;
-		if (folder == null && (from.equals(holds.projects().libraryKey()) ||
-				!ProjectPath.parse(name).isSuccess())) {
-			// The top of My shaders holds everything, not one library.
-			fail(activity.getString(R.string.library_mine),
-					activity.getString(R.string.library_top));
-			return;
-		}
 		// Its unsaved text, as the project that edits it knows it.
 		holds.look(from, opened -> {
 			OpenProject looked = opened.project();

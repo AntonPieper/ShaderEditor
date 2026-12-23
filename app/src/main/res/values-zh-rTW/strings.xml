@@ -912,5 +912,7 @@
 	<string name="library_add_named">新增%1$s</string>
 	<string name="library_files">在 %1$s 中使用的檔案</string>
 	<string name="library_needed">因 %1$s 需要而一併加入</string>
-	<string name="library_top">請選擇其中的資料夾</string>
+	<string name="library_add_mine">新增我的函式庫</string>
+	<string name="library_was_there">%1$s 已經存在，維持原樣</string>
+	<string name="library_stays">用來試用它的小著色器。留在這裡</string>
 </resources>

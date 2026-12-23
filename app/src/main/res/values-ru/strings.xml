@@ -1015,5 +1015,7 @@
 	<string name="library_add_named">Добавить %1$s</string>
 	<string name="library_files">Файлы для %1$s</string>
 	<string name="library_needed">Добавятся вместе с ней: %1$s без них не работает</string>
-	<string name="library_top">Выберите папку внутри</string>
+	<string name="library_add_mine">Добавить мою библиотеку</string>
+	<string name="library_was_there">%1$s уже был и остался как есть</string>
+	<string name="library_stays">Маленький шейдер, чтобы её попробовать. Остаётся здесь</string>
 </resources>

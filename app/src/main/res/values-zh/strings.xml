@@ -912,5 +912,7 @@
 	<string name="library_add_named">添加%1$s</string>
 	<string name="library_files">在 %1$s 中使用的文件</string>
 	<string name="library_needed">因 %1$s 需要而一并添加</string>
-	<string name="library_top">请选择其中的文件夹</string>
+	<string name="library_add_mine">添加我的库</string>
+	<string name="library_was_there">%1$s 已经存在，保持原样</string>
+	<string name="library_stays">用来试用它的小着色器。留在这里</string>
 </resources>

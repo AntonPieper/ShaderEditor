@@ -73,8 +73,7 @@ final class AddingLibrary {
 	}
 
 	// Add source to the project of the file path, which is in the editor,
-	// with an include line for each of chosen, or for its entry. bundled
-	// holds the app's libraries.
+	// with an include line for each of chosen.
 	void add(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull LibraryAdding.Source source,
 			@NonNull List<String> chosen) {
@@ -199,6 +198,10 @@ final class AddingLibrary {
 			host.changed(link.key());
 			if (link.added().copied()) {
 				host.tell(R.string.library_added, () -> undo(link), name);
+			} else {
+				String include = link.added().includes().get(0);
+				host.tell(R.string.library_was_there, null,
+						"lib/" + include.substring(0, include.indexOf('/')));
 			}
 			host.release(project);
 		});
@@ -236,22 +239,13 @@ final class AddingLibrary {
 		return typed.matches() ? typed : null;
 	}
 
-	// The part of the caret's line that typed found, by line; a line left
-	// empty goes.
+	// The part of the caret's line that typed found, by line.
 	private static void replace(@NonNull Document document,
 			@NonNull Matcher typed, @NonNull String line) {
 		Text text = document.text();
-		int row = text.lineOf(document.selection().head());
-		int start = text.lineStart(row);
-		int from = start + typed.start(1);
-		int to = start + typed.end(1);
-		if (line.isEmpty() && from == start + typed.start() &&
-				to == start + text.line(row).length() &&
-				row + 1 < text.lineCount()) {
-			from = start;
-			to = text.lineStart(row + 1);
-		}
-		document.replace(from, to, Text.of(line));
+		int start = text.lineStart(text.lineOf(document.selection().head()));
+		document.replace(start + typed.start(1), start + typed.end(1),
+				Text.of(line));
 	}
 
 	@NonNull
