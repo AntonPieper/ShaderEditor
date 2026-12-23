@@ -408,7 +408,8 @@ public record Preparation(
 		}
 		RenderPlan.Target target = new RenderPlan.Target(1,
 				RenderPlan.SOUND_BLOCK, 1, HostDirective.Format.RGBA16F,
-				HostDirective.Filter.NEAREST, 0, 1, node.file, 0);
+				HostDirective.Filter.NEAREST, 0, 1, 1,
+				HostDirective.Order.DOWN, node.file, 0);
 		HostDirectives.Reference at = graph.entry.source.sound();
 		// Its first output only is drawn: no sheet shows the others. The
 		// one at the highest location stays named, so that a device that
@@ -447,11 +448,19 @@ public record Preparation(
 				diagnostics.add(sampling.diagnostic());
 				continue;
 			}
+			Sampling sampled = sampling.value();
 			Source from = Source.ENGINE;
 			Frame frame = Frame.CURRENT;
 			if (edge.producer() != null) {
 				from = Source.pass(index.get(edge.producer()), edge.output());
 				frame = input.frame() != null ? input.frame() : frame;
+				// GL reads no level but the first without a mipmap filter,
+				// not with textureLod either.
+				if (input.mipmap() == null && edge.producer() != node &&
+						edge.producer().levels() > 1) {
+					sampled = sampled.withMipmap(
+							HostDirective.Mipmap.NEAREST);
+				}
 			} else if (input.word() != null) {
 				from = Source.word(input.word());
 			} else if (input.source() != null) {
@@ -461,7 +470,7 @@ public record Preparation(
 				frame = Frame.PREVIOUS;
 			}
 			inputs.add(new RenderPlan.Input(input.uniform(),
-					input.texture(), from, frame, sampling.value(),
+					input.texture(), from, frame, sampled,
 					input.file(), input.line()));
 		}
 		return inputs;

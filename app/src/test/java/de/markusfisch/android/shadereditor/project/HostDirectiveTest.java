@@ -262,6 +262,18 @@ public class HostDirectiveTest {
 	@Test
 	public void readsHowManyTimesAPassRuns() {
 		assertEquals(Integer.valueOf(1), target("steps=1").steps());
+		assertEquals(Integer.valueOf(16), target("levels=16").levels());
+		assertNull(target("levels=2").order());
+		assertEquals(HostDirective.Order.UP,
+				target("order=up levels=2 steps=3").order());
+		assertError("at least 1 and at most 16", "se target levels=0");
+		assertError("at least 1 and at most 16", "se target levels=17");
+		assertError("write a whole number such as levels=7",
+				"se target levels=all");
+		assertError("Invalid order=back, use order=down|up",
+				"se target levels=3 order=back");
+		assertError("order= says how levels= are drawn, write both",
+				"se target order=up");
 		assertEquals(Integer.valueOf(64), target("fps=5 steps=64").steps());
 		assertNull(target("scale=0.5").steps());
 		assertError("at least 1 and at most 64", "se target steps=0");

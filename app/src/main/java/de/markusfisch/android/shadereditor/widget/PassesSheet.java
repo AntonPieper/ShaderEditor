@@ -1920,8 +1920,8 @@ public final class PassesSheet {
 			current = is ? i : current;
 			var size = scale == null
 					? new RenderPlan.Size(line.width(), line.height())
-					: new RenderPlan.Target(scale, 0, 0, null, null, 0, 1,
-							row.file(), 0).size(render, Integer.MAX_VALUE)
+					: new RenderPlan.Target(scale, 0, 0, null, null, 0, 1, 1,
+							null, row.file(), 0).size(render, Integer.MAX_VALUE)
 					.value();
 			items.add(1, i, i, scale == null
 					? activity.getString(R.string.passes_size,
