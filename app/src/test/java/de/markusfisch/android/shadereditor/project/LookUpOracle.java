@@ -11,10 +11,10 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
+import de.markusfisch.android.shadereditor.syntax.Syntax;
 import de.markusfisch.android.shadereditor.tree.OneText;
-import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
  * Look up against Go to definition (stage 4, PR 4), over the files of
@@ -150,8 +150,10 @@ public final class LookUpOracle {
 			String file, String entry) throws IOException {
 		String text = read(folder, file);
 		ProjectPath path = ProjectPath.parse(file).value();
-		Knowledge known = GlslKnowledge.of(ShaderTree.readIn(text,
-				outside.version(path)), text);
+		Syntax.Names reading = GlslSyntax.INSTANCE.names(text,
+				Syntax.Names.NONE, outside.version(path));
+		Knowledge known = GlslSyntax.INSTANCE.knowledge(reading);
+		Knowledge.Scope scope = scope(outside, path);
 		int line = 0;
 		int lineStart = 0;
 		for (Matcher m = NAME.matcher(text); m.find(); ) {
@@ -182,11 +184,17 @@ public final class LookUpOracle {
 						definition.why(), where);
 			} else if (!place.file().equals(path)) {
 				// Look up asks what the file sees of the others.
-				List<Knowledge.Symbol> there = look.isEmpty()
-						? outside.find(path, word) : look;
+				List<Knowledge.Symbol> field = GlslSyntax.field(reading,
+						m.start(), word, scope);
+				List<Knowledge.Symbol> there = !look.isEmpty() ? look
+						: field != null ? field : outside.find(path, word);
+				// A field has no line: its type stands in the line gone to.
 				count(look.isEmpty() && !there.isEmpty() &&
 						place.file().toString().equals(there.get(0).file()) &&
-						place.line() == outside.line(there.get(0))
+						(field != null
+								? place.code().contains(
+								there.get(0).type().replace("[]", ""))
+								: place.line() == outside.line(there.get(0)))
 						? "include: alike, from the included file"
 						: "include: other", where);
 			} else if (look.isEmpty()) {
@@ -199,6 +207,27 @@ public final class LookUpOracle {
 				count(alike ? "alike" : "defect: another declaration", where);
 			}
 		}
+	}
+
+	// As the editor asks what a file sees of the others.
+	private static Knowledge.Scope scope(IncludedNames names,
+			ProjectPath path) {
+		return new Knowledge.Scope() {
+			@Override
+			public List<String> names() {
+				return names.names(path);
+			}
+
+			@Override
+			public List<Knowledge.Symbol> find(CharSequence word) {
+				return names.find(path, word);
+			}
+
+			@Override
+			public int line(Knowledge.Symbol symbol) {
+				return names.line(symbol);
+			}
+		};
 	}
 
 	// The files programs are made of.
