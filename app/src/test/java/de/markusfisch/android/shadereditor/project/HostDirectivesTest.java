@@ -143,9 +143,20 @@ public class HostDirectivesTest {
 		assertError("read as sampler2D, not samplerExternalOES",
 				"#pragma se input microphone",
 				"uniform samplerExternalOES heard;");
-		assertError("reserved for a builtin uniform",
+		assertError("is an engine sampler, rename the uniform",
 				"#pragma se input microphone",
-				"uniform sampler2D time;");
+				"uniform sampler2D backbuffer;");
+	}
+
+	// A sampler is never the value of that name, which has another type.
+	@Test
+	public void anInputMayHaveTheNameOfABuiltinValue() {
+		for (String input : new String[]{"\"time.png\"", "microphone"}) {
+			HostDirectives result = parse("#pragma se input " + input,
+					"uniform sampler2D time;");
+			assertTrue(result.diagnostics().isEmpty());
+			assertEquals("time", single(result.inputs()).uniform());
+		}
 	}
 
 	@Test
@@ -621,13 +632,11 @@ public class HostDirectivesTest {
 	}
 
 	@Test
-	public void rejectsPathOnReservedName() {
-		assertError("reserved", "#pragma se input \"a.png\"",
+	public void rejectsPathOnAnEngineSampler() {
+		assertError("engine sampler", "#pragma se input \"a.png\"",
 				"uniform sampler2D backbuffer;");
-		assertError("reserved", "#pragma se input \"a.glsl\"",
+		assertError("engine sampler", "#pragma se input \"a.glsl\"",
 				"uniform sampler2D cameraFront;");
-		assertError("reserved", "#pragma se input \"a.png\"",
-				"uniform sampler2D time;");
 	}
 
 	private static Input input(String arguments) {

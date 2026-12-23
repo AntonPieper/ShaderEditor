@@ -416,6 +416,15 @@ class GlDevice {
 		return takeError("glGenerateMipmap");
 	}
 
+	// Mipmaps of a texture generateMipmap() made them of before, as in
+	// every frame: asking for errors would wait for the GPU.
+	void updateMipmap(@NonNull GlTexture texture) {
+		if (texture.isValid()) {
+			bindTexture(0, texture);
+			GLES20.glGenerateMipmap(texture.getTarget());
+		}
+	}
+
 	// Before GL calls whose own errors takeError() reports.
 	void clearErrors() {
 		clearGlErrors();

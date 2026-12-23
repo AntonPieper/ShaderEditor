@@ -244,7 +244,7 @@ final class PassTarget {
 					stretchInto(pipeline, picture, slot, i, l);
 				}
 				if (mipmapped(slot)) {
-					device.generateMipmap(textures[slot][i]);
+					device.updateMipmap(textures[slot][i]);
 				}
 			}
 		}
@@ -418,7 +418,7 @@ final class PassTarget {
 	void updateMipmaps() {
 		for (int i = 0; mipmaps != 0 && i < locations.length; ++i) {
 			if (mipmapped(i)) {
-				device.generateMipmap(textures[i][current]);
+				device.updateMipmap(textures[i][current]);
 			}
 		}
 	}
@@ -427,7 +427,7 @@ final class PassTarget {
 	void updateHistoryMipmaps() {
 		for (int i = 0; mipmaps != 0 && i < locations.length; ++i) {
 			if (mipmapped(i)) {
-				device.generateMipmap(textures[i][previous]);
+				device.updateMipmap(textures[i][previous]);
 			}
 		}
 	}

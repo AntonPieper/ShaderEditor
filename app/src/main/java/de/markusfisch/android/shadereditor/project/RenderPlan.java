@@ -366,7 +366,7 @@ public record RenderPlan(
 						", the largest texture this device supports", file,
 						line);
 			}
-			if (levels > size.levels()) {
+			if (isFixed() && levels > size.levels()) {
 				return ProjectParseResult.error("levels=" + levels +
 						" does not fit a target of " + size.width + "x" +
 						size.height + ", which halves down to 1x1 in " +
@@ -374,6 +374,14 @@ public record RenderPlan(
 						" or less", file, line);
 			}
 			return ProjectParseResult.success(size);
+		}
+
+		/**
+		 * How many levels are drawn of a target of this size. One that
+		 * follows the screen has fewer on a small one.
+		 */
+		public int levels(Size size) {
+			return Math.min(levels, size.levels());
 		}
 
 		// A written scale has at most six digits after the point, so in

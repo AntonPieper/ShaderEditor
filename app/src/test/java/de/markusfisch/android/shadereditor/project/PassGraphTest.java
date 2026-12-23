@@ -394,14 +394,23 @@ public class PassGraphTest {
 		String self = input("a.glsl", "self");
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines(input("a.glsl", "a"), MAIN))
-				.put("a.glsl", lines("#pragma se target levels=1", self,
+				.put("a.glsl", lines("#pragma se target levels=2", self,
 						MAIN));
 		PassGraph graph = discover(files);
 		assertEquals(List.of(), messages(graph));
 		assertFalse(graph.nodes.get(0).history);
-		files.put("a.glsl", lines("#pragma se target steps=4", self, MAIN));
-		assertEquals(List.of("ERROR a.glsl:2 a.glsl reads itself: add " +
-				"frame=previous"), messages(discover(files)));
+		// One rule for whatever runs more than once, and for what does not.
+		for (String runs : List.of("steps=4", "levels=1 steps=4")) {
+			files.put("a.glsl", lines("#pragma se target " + runs, self,
+					MAIN));
+			assertEquals(List.of(), messages(discover(files)));
+		}
+		for (String once : List.of("levels=1", "steps=1", "scale=0.5")) {
+			files.put("a.glsl", lines("#pragma se target " + once, self,
+					MAIN));
+			assertEquals(List.of("ERROR a.glsl:2 a.glsl reads itself: add " +
+					"frame=previous"), messages(discover(files)));
+		}
 		files.put("a.glsl", lines("#pragma se target levels=4",
 				input("main.frag", "main"), MAIN));
 		assertEquals(1, discover(files).diagnostics.size());
