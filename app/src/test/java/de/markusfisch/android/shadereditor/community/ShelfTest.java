@@ -125,7 +125,7 @@ public class ShelfTest {
 	public void noNumberOfPicturesTakesThePlaceOfTheList()
 			throws IOException {
 		String[] stay = {"https://a.test/index.json",
-				"https://a.test/all.json", Shelf.ASKED, Shelf.SEEN};
+				"https://a.test/all.json", Shelf.SEEN};
 		Shelf shelf = shelf(100);
 		for (String name : stay) {
 			// Each alone is more than all pictures may take.

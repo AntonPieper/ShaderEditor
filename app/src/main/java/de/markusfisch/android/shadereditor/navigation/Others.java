@@ -153,6 +153,11 @@ public final class Others {
 	 * in its place stays.
 	 */
 	public static Row folder(Row folder, List<Row> rows) {
+		return folder(folder, folder.detail(), rows);
+	}
+
+	/** The same, saying detail under the folder's name. */
+	public static Row folder(Row folder, String detail, List<Row> rows) {
 		Row.Inside inside = folder.picture().inside();
 		List<Row> shown = new ArrayList<>();
 		for (Row row : rows) {
@@ -172,27 +177,22 @@ public final class Others {
 		}
 		return row(folder, folder.picture().with(folder.picture().under(),
 				new Row.Inside(inside.tile(), inside.known(), inside.one(),
-						shown)), folder.detail());
+						shown)), detail);
 	}
 
 	/**
-	 * The block of Explore saying count, with the pictures of the first of
-	 * news, each in the place of one that comes with the app, which stands
-	 * there until it is loaded.
+	 * The row of the folder of subject in place, which has no folder on
+	 * the phone; its shaders are put into it with {@link #folder}.
 	 */
-	public static Row news(Row block, List<Row> news, String count) {
-		Row.Inside inside = block.picture().inside();
-		List<Row> shown = new ArrayList<>(inside.shown());
-		for (int i = 0; i < Math.min(shown.size(), news.size()); ++i) {
-			Row.Picture stands = shown.get(i).picture();
-			if (news.get(i).picture().own()) {
-				shown.set(i, row(news.get(i), new Row.Picture(stands.icon(),
-						null, stands.resource(), true, false, false,
-						stands.spoken()), null));
-			}
-		}
-		return row(block, block.picture().with(null, new Row.Inside(
-				inside.tile(), inside.known(), inside.one(), shown)), count);
+	public static Row subjectFolder(Level place, String subject,
+			String detail) {
+		return new Row(Explore.COMMUNITY + "/" + subject, Row.Kind.FOLDER,
+				new Row.Picture(Row.Picture.Icon.FOLDER, null, 0, false,
+						false, false, Row.Picture.Spoken.FOLDER, null,
+						new Row.Inside(true, true, false, List.of())),
+				subject, detail, 0, place.enter(subject),
+				EnumSet.noneOf(Row.Mark.class),
+				EnumSet.noneOf(Row.Action.class));
 	}
 
 	/**

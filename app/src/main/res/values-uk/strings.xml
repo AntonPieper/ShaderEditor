@@ -341,6 +341,10 @@
 	<string name="nav_read_only">Read-only</string>
 	<string name="nav_examples_failed">Explore cannot be opened: its session cannot be kept</string>
 	<string name="nav_explore">Огляд</string>
+	<string name="nav_examples">Приклади</string>
+	<string name="nav_community">Спільнота</string>
+	<string name="nav_examples_line">Офіційні · у телефоні</string>
+	<string name="nav_community_line">Поділилися люди · в мережі</string>
 	<string name="nav_search_hint">Пошук</string>
 	<string name="nav_example">Приклад</string>
 	<string name="nav_explore_all">Усі</string>

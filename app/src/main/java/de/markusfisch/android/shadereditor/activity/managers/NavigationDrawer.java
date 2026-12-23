@@ -475,6 +475,11 @@ public class NavigationDrawer implements ShaderList {
 					codeIsDefaultFocus(false);
 					if (others != null) {
 						others.look(false);
+						if (Explore.COMMUNITY.equals(Explore.place(
+								browser.level().path()))) {
+							// It stands there, as after a start.
+							others.look(true);
+						}
 						unlisted = true;
 					}
 					// The code's keyboard does not stay over the drawer,
@@ -919,7 +924,6 @@ public class NavigationDrawer implements ShaderList {
 			public void onListed(@NonNull NavigationAdapter adapter,
 					@NonNull Level level, @NonNull Listing listing) {
 				showHeader(listing);
-				adapter.setSubjectsWrap(first);
 				List<Item> items = Item.of(listing, level, browser.mounts(),
 						listed(open), listed(running), used);
 				// What Go to file finds has no menu.
@@ -1256,13 +1260,18 @@ public class NavigationDrawer implements ShaderList {
 	@NonNull
 	private Level home() {
 		if (open != null) {
+			Level explore = examplesKey != null
+					? Level.root(examplesKey)
+					: null;
 			Level back = cameFrom != null ? cameFrom.comeback(
 					listed(open)) : null;
-			return back != null
-					? back
-					: openOther != null && examplesKey != null
-					? Level.root(examplesKey)
-					: open.level();
+			// Explore itself holds no shader: one kept from a version
+			// where it did lies in its place now.
+			return back != null && !back.equals(explore)
+					? browser.shown(back)
+					: openOther != null && others != null && explore != null
+					? others.levelOf(explore, openOther)
+					: browser.shown(open.level());
 		}
 		return Explore.start(first, examplesKey, libraryKey != null
 				? Level.root(libraryKey)
@@ -1457,9 +1466,8 @@ public class NavigationDrawer implements ShaderList {
 		boolean explore = shown.key() != null &&
 				shown.key().equals(examplesKey);
 		if (explore && others != null) {
-			String path = shown.path();
-			return others.listOf(row, browser.listing(), path != null
-					? path.substring(path.lastIndexOf('/') + 1)
+			return others.listOf(row, browser.listing(), shown.path() != null
+					? browser.listing().title()
 					: null, shown, Item.Place.of(shown, row.key(),
 					browser.mounts()));
 		}
@@ -1841,7 +1849,7 @@ public class NavigationDrawer implements ShaderList {
 			for (int i = 0; i < titles.length; ++i) {
 				titles[i] = OtherShaders.title(orders.get(i));
 			}
-			showChoice(anchor, titles, orders.indexOf(others.order()),
+			showChoice(anchor, titles, orders.indexOf(others.order(browser.level())),
 					chosen -> {
 						ShaderEditorApp.preferences.setExploreOrder(
 								orders.get(chosen));

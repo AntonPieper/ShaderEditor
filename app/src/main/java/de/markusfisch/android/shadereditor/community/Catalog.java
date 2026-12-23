@@ -19,9 +19,8 @@ import java.util.concurrent.Executor;
  * Every shader of the site, in one list.
  *
  * What is stored stands at once. The site is asked when somebody goes in
- * and the list was never stored or is older than {@link #DAY_MS}; once
- * it is stored, also by itself, but no more than once a day, whether it
- * answers or not. What comes in is listed apart from what stands until
+ * and the list was never stored or is older than {@link #DAY_MS}, never
+ * by looking at the first level. What comes in is listed apart from what stands until
  * somebody looks anew, the first list too, and an answer that is no list
  * of the site costs nothing that stands.
  *
@@ -74,7 +73,6 @@ public final class Catalog {
 	private Set<String> seen;
 	private Set<String> before;
 	private List<Index.Shader> news = List.of();
-	private long askedAt;
 	private boolean entered;
 	private boolean reading;
 	private boolean asking;
@@ -115,12 +113,10 @@ public final class Catalog {
 			reading = true;
 			threads.execute(() -> {
 				Opened with = opening.open();
-				Shelf.Stored asked = with.shelf().read(Shelf.ASKED);
 				Shelf.Stored shown = with.shelf().read(Shelf.SEEN);
 				load(with, with.site().stored(), (found, why) -> {
 					reading = false;
 					opened = with;
-					askedAt = asked != null ? asked.at() : 0;
 					know(found);
 					stands = found;
 					seen = before = shown != null
@@ -268,13 +264,12 @@ public final class Catalog {
 		}
 	}
 
+	// Only when somebody went in.
 	private void ask() {
 		boolean wanted = entered;
 		entered = false;
-		boolean old = isOld(all != null ? all.at() : 0);
-		if (asking || (wanted
-				? !old && !isOffline()
-				: !old || all == null || !isOld(askedAt))) {
+		if (asking || !wanted ||
+				!isOld(all != null ? all.at() : 0) && !isOffline()) {
 			return;
 		}
 		send();
@@ -295,7 +290,6 @@ public final class Catalog {
 
 	private void send() {
 		asking = true;
-		askedAt = opened.shelf().now();
 		load(opened, opened.site(), (now, why) -> {
 			asking = false;
 			know(why == null ? now : null);
@@ -314,11 +308,6 @@ public final class Catalog {
 					? front.got().offline()
 					: problem;
 			if (site == with.site()) {
-				try {
-					with.shelf().write(Shelf.ASKED, new byte[0], null);
-				} catch (IOException e) {
-					// Then the next process asks once more.
-				}
 				if (down != null) {
 					// The list would wait as long for the same.
 					main.execute(() -> done.loaded(null, down));

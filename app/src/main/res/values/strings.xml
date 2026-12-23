@@ -331,6 +331,10 @@
 	<string name="nav_read_only">Read-only</string>
 	<string name="nav_examples_failed">Explore cannot be opened: its session cannot be kept</string>
 	<string name="nav_explore">Explore</string>
+	<string name="nav_examples">Examples</string>
+	<string name="nav_community">Community</string>
+	<string name="nav_examples_line">Official · on this phone</string>
+	<string name="nav_community_line">Shared by people · online</string>
 	<string name="nav_search_hint">Search</string>
 	<string name="nav_example">Example</string>
 	<string name="nav_explore_all">All</string>

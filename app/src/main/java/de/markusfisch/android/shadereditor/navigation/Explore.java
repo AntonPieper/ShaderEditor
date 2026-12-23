@@ -8,16 +8,22 @@ import java.util.Map;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 
 /**
- * Explore, what comes with the app: the block on the first level that
- * leads into it, and how its levels list the examples. The six subjects
- * are the examples' own folders, in the order of the README of their
- * root (a test keeps the two the same). An example is a folder with a
- * main.frag two levels down; there it is one shader that runs at a tap.
+ * Explore, two places that are built alike: the examples that come with
+ * the app and what other people made. A place is data, a segment of the
+ * level's path; the files of the examples keep their own paths, which
+ * {@link #shown} puts into their place. The six subjects are the
+ * examples' own folders, in the order of the README of their root (a test
+ * keeps the two the same). An example is a folder with a main.frag two
+ * levels down; there it is one shader that runs at a tap.
  */
 public final class Explore {
-	/** The key of the line of the block; no file name holds its first character. */
+	/** The key of the rows of the places; no file name holds its first character. */
 	public static final String KEY = "\u0000explore";
-	/** How many pictures the line shows: those of the first subjects. */
+	/** The segment of a level's path that is the examples. */
+	public static final String EXAMPLES = "Examples";
+	/** And the one that is what other people made. */
+	public static final String COMMUNITY = "Community";
+	/** How many pictures a place shows: those of the first subjects. */
 	public static final int PICTURES = 3;
 	/** The subjects, in their order. */
 	public static final List<String> SUBJECTS = List.of("Wallpapers",
@@ -34,46 +40,71 @@ public final class Explore {
 		return first && examples != null ? Level.root(examples) : other;
 	}
 
-	/** Whether row is the line of the block. */
+	/** Whether row leads into a place. */
 	public static boolean isLine(Row row) {
-		return KEY.equals(row.key());
+		return row.key().startsWith(KEY);
+	}
+
+	/** The place the path of a level lies in, or null. */
+	public static String place(String path) {
+		if (path == null) {
+			return null;
+		}
+		int slash = path.indexOf('/');
+		String first = slash < 0 ? path : path.substring(0, slash);
+		return first.equals(EXAMPLES) || first.equals(COMMUNITY) ? first : null;
+	}
+
+	/** What of path lies below its place, "" for the place itself. */
+	public static String below(String path) {
+		String place = place(path);
+		return place == null
+				? path == null ? "" : path
+				: path.length() == place.length()
+				? ""
+				: path.substring(place.length() + 1);
 	}
 
 	/**
-	 * The one row of the block: where it leads, root, or null while that
-	 * is not known (a tap waits for it); it shows pictures, which come
-	 * with the app, so nothing is read for them. The subjects under it
-	 * are {@link #SUBJECTS}, each below root.
+	 * Level as it is shown: a level of the examples' files, as they are
+	 * named in places and in levels kept by an older version, lies in
+	 * their place.
 	 */
-	public static Row block(String name, Level root,
-			List<Integer> pictures) {
-		List<Row> shown = new ArrayList<>();
-		for (int resource : pictures) {
-			shown.add(new Row("", Row.Kind.SHADER,
-					Row.Picture.resource(resource), "", null, 0, null,
-					EnumSet.noneOf(Row.Mark.class),
-					EnumSet.noneOf(Row.Action.class)));
-		}
-		return new Row(KEY, Row.Kind.FOLDER, new Row.Picture(
-				Row.Picture.Icon.FOLDER, null, 0, false, false, false,
-				Row.Picture.Spoken.FOLDER, null,
-				new Row.Inside(false, true, false, shown)), name, null, 0,
-				root, EnumSet.noneOf(Row.Mark.class),
+	public static Level shown(Level level, String examples) {
+		String path = level.path();
+		return examples != null && examples.equals(level.key()) &&
+				path != null && place(path) == null
+				? Level.folder(examples, EXAMPLES + "/" + path)
+				: level;
+	}
+
+	/**
+	 * The row of a place: its name, what it is, at its end trailing or
+	 * pictures, and where it leads.
+	 *
+	 * @param place   {@link #EXAMPLES} or {@link #COMMUNITY}
+	 * @param root    Explore, or null while that is not known (a tap
+	 *                waits for it)
+	 * @param detail  what the place is
+	 * @param trailing what stands at its end, or null
+	 */
+	public static Row block(String place, String name, String detail,
+			String trailing, Level root, List<Row> pictures) {
+		return new Row(KEY + "/" + place, Row.Kind.FOLDER, new Row.Picture(
+				EXAMPLES.equals(place) ? Row.Picture.Icon.EXAMPLES
+						: Row.Picture.Icon.COMMUNITY,
+				null, 0, false, false, false, Row.Picture.Spoken.FOLDER,
+				trailing, new Row.Inside(false, true, false, pictures)),
+				name, detail, 0, root != null ? root.enter(place) : null,
+				EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));
 	}
 
-	/**
-	 * What stands under the path of the level at path of the examples: the
-	 * hint at the root where the person has no shader yet, "example" in
-	 * the folder of one, where another place says who made it, else null.
-	 */
-	public static String under(String path, String hint, String example) {
-		int slash = path.indexOf('/');
-		return path.isEmpty()
-				? hint
-				: slash > 0 && SUBJECTS.contains(path.substring(0, slash))
-				? example
-				: null;
+	/** A row that stands for a picture that comes with the app. */
+	public static Row picture(int resource) {
+		return new Row("", Row.Kind.SHADER, Row.Picture.resource(resource), "",
+				null, 0, null, EnumSet.noneOf(Row.Mark.class),
+				EnumSet.noneOf(Row.Action.class));
 	}
 
 	/**
@@ -86,6 +117,7 @@ public final class Explore {
 	 * @param all      the shaders read below the root, or null while
 	 *                 they are not
 	 * @param pictures kept pictures, by path of file
+	 * @param example  what stands under an example's name, or null
 	 */
 	public static List<Listing.Section> level(List<Listing.Section> sections,
 			boolean root, List<Contents.Entry> all,

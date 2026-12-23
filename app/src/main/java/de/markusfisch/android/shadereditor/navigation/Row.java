@@ -132,7 +132,11 @@ public record Row(String key, Kind kind, Picture picture, String name,
 			/** Any other file. */
 			FILE,
 			/** A shader that ran and failed. */
-			WARNING
+			WARNING,
+			/** The place of the examples. */
+			EXAMPLES,
+			/** And that of what other people made. */
+			COMMUNITY
 		}
 
 		/** What a row is, as TalkBack says it. */

@@ -208,24 +208,19 @@ public class CatalogTest {
 		assertEquals(4, sent());
 	}
 
-	// By itself it does not try again the same day, also not in another
-	// process; somebody who goes in does.
+	// Only going in asks: looking at the first level sends nothing, however
+	// old the list is.
 	@Test
-	public void aDayWithoutAnAnswerIsADay() throws InterruptedException {
+	public void lookingAtTheFirstLevelAsksNothing()
+			throws InterruptedException {
 		look(true);
 		nextDay();
-		server.on(INDEX, e -> TestServer.reply(e, 500, new byte[0]));
-		look(false);
-		assertEquals(3, sent());
 		look(false);
 		catalog = catalog();
 		look(false);
-		assertEquals(3, sent());
+		assertEquals(2, sent());
 		look(true);
 		assertEquals(4, sent());
-		nextDay();
-		look(false);
-		assertEquals(5, sent());
 	}
 
 	@Test
@@ -233,7 +228,7 @@ public class CatalogTest {
 			throws InterruptedException {
 		look(true);
 		clock.addAndGet(-400 * Catalog.DAY_MS);
-		look(false);
+		look(true);
 		assertEquals(4, sent());
 	}
 
@@ -332,8 +327,8 @@ public class CatalogTest {
 		look(true);
 		nextDay();
 		list("dora/D 0", "ben/B 9", "anna/A 1", "carl/C 5");
-		// The drawer is opened: the list comes, and stands the next time.
-		look(false);
+		// Somebody goes in: the list comes, and stands the next time.
+		look(true);
 		assertEquals(List.of(), news());
 		look(false);
 		assertEquals(List.of("dora/D", "carl/C"), news());

@@ -319,7 +319,8 @@ final class GoToFile {
 	private void begin() {
 		walk = new Walk(new Finding(new Finding.Words(
 				context.getString(R.string.nav_my_shaders),
-				context.getString(R.string.nav_explore),
+				context.getString(R.string.nav_examples),
+				context.getString(R.string.nav_community),
 				context.getString(R.string.nav_show_more),
 				context.getString(R.string.nav_shown_of),
 				context.getString(R.string.nav_in_folder))));

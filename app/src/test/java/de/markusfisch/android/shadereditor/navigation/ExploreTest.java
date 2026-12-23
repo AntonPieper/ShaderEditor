@@ -17,29 +17,46 @@ public class ExploreTest {
 	private static final String EXAMPLE = "Example";
 
 	@Test
-	public void theBlockIsOneRowThatShowsThreePictures() {
-		Row block = Explore.block("Explore", ROOT, List.of(1, 2, 3));
+	public void eachPlaceIsOneRowThatLeadsIntoItsLevel() {
+		Row block = Explore.block(Explore.EXAMPLES, "Examples", "Official",
+				"All 3", ROOT, List.of(Explore.picture(1),
+						Explore.picture(2)));
 		assertTrue(Explore.isLine(block));
-		assertEquals(ROOT, block.enters());
-		assertEquals(3, block.picture().inside().shown().size());
+		assertEquals(ROOT.enter("Examples"), block.enters());
+		assertEquals("All 3", block.picture().under());
 		List<Item> items = Item.of(listing(List.of(block)), Level.TOP, null,
 				null, java.util.Set.of());
-		assertEquals(1, items.size());
 		assertEquals(Tap.ENTER, items.get(0).tap());
-		// The six subjects are the constant, in their order.
+		// Rows of places stay where they stand among tiles.
+		Item tile = Item.of(listing(List.of(Others.row("a/One", "One",
+				"by a", false, false))), Level.TOP, null, null,
+				java.util.Set.of()).get(0);
+		assertEquals(List.of(items.get(0), tile, items.get(0)),
+				Tiles.arrange(List.of(items.get(0), tile, items.get(0))));
 		assertEquals(List.of("Wallpapers", "Touch & tilt", "First steps",
 				"Patterns", "3D", "Simulations"), Explore.SUBJECTS);
 	}
 
+	// A level says by its path which place it is in; the files of the
+	// examples, and levels an older version kept, lie in theirs.
 	@Test
-	public void theLineUnderThePathSaysWhatTheLevelIs() {
-		assertEquals("Any", Explore.under("", "Any", EXAMPLE));
-		assertNull(Explore.under("", null, EXAMPLE));
-		assertNull(Explore.under("Wallpapers", "Any", EXAMPLE));
-		assertEquals(EXAMPLE, Explore.under("Wallpapers/Rain", null, EXAMPLE));
-		assertEquals(EXAMPLE, Explore.under("Patterns/Julia/passes", null,
-				EXAMPLE));
-		assertNull(Explore.under("textures/a", null, EXAMPLE));
+	public void aLevelOfTheExamplesLiesInTheirPlace() {
+		Level examples = ROOT.enter("Examples");
+		assertEquals(examples.enter("Wallpapers"),
+				Explore.shown(ROOT.enter("Wallpapers"), "examples"));
+		assertEquals(examples.enter("Patterns").enter("Julia"), Explore.shown(
+				ROOT.enter("Patterns").enter("Julia"), "examples"));
+		assertEquals(ROOT, Explore.shown(ROOT, "examples"));
+		Level community = ROOT.enter("Community").enter("3D");
+		assertEquals(community, Explore.shown(community, "examples"));
+		Level own = Level.root("library").enter("Wallpapers");
+		assertEquals(own, Explore.shown(own, "examples"));
+		assertEquals(Level.of(community.name()), community);
+		assertEquals("Community", Explore.place(community.path()));
+		assertEquals("3D", Explore.below(community.path()));
+		assertEquals("", Explore.below(examples.path()));
+		assertNull(Explore.place(ROOT.path()));
+		assertNull(Explore.place("Examples of mine"));
 	}
 
 	@Test

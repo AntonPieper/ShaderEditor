@@ -55,7 +55,6 @@ import de.markusfisch.android.shadereditor.navigation.PathText;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.navigation.Tiles;
-import de.markusfisch.android.shadereditor.widget.ExploreLine;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.HeldPictures;
 import de.markusfisch.android.shadereditor.widget.TilePlace;
@@ -114,7 +113,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private static final int NOTICE = 3;
 	private static final int INTRO = 4;
 	private static final int TILE = 5;
-	private static final int EXPLORE = 6;
+	private static final int PLACE = 6;
 
 	// Where pictures are decoded, one after the other.
 	private static final Executor DECODER = Executors.newSingleThreadExecutor(
@@ -135,7 +134,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	// Whether tiles are the short ones of the row under the toolbar.
 	private boolean stepping;
 	// Whether the subjects of Explore wrap, as where nothing else stands.
-	private boolean subjectsWrap;
 	// What the order chosen is called, or null where none is chosen.
 	@Nullable
 	private String order;
@@ -208,14 +206,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		if (this.tiles != tiles) {
 			this.tiles = tiles;
 			// Set anew, though they may be the same.
-			items = List.of();
-		}
-	}
-
-	/** Takes whether the subjects of Explore wrap, not scroll. */
-	public void setSubjectsWrap(boolean wrap) {
-		if (subjectsWrap != wrap) {
-			subjectsWrap = wrap;
 			items = List.of();
 		}
 	}
@@ -303,7 +293,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				: item.row() == null
 				? HEADING
 				: Explore.isLine(item.row())
-				? EXPLORE
+				? PLACE
 				: tiles && item.tile() ? TILE : ROW;
 	}
 
@@ -330,9 +320,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			return new IntroHolder(inflater.inflate(
 					R.layout.row_navigation_intro, parent, false));
 		}
-		if (viewType == EXPLORE) {
-			return new ExploreHolder(inflater.inflate(
-					R.layout.row_navigation_explore, parent, false));
+		if (viewType == PLACE) {
+			return new PlaceHolder(inflater.inflate(
+					R.layout.row_navigation_place, parent, false));
 		}
 		if (viewType == HEADING) {
 			return new HeadingHolder(inflater.inflate(
@@ -361,8 +351,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			int position) {
 		if (holder instanceof NoticeHolder noticeHolder) {
 			noticeHolder.bind(notice);
-		} else if (holder instanceof ExploreHolder exploreHolder) {
-			exploreHolder.bind(item(position));
+		} else if (holder instanceof PlaceHolder placeHolder) {
+			placeHolder.bind(item(position));
 		} else if (holder instanceof RowHolder rowHolder) {
 			rowHolder.bind(item(position));
 		} else if (holder instanceof HeadingHolder headingHolder) {
@@ -421,90 +411,72 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 	}
 
-	// Explore: its line, three pictures that come with the app, and its
-	// subjects as words: one line that scrolls, or wrapped where nothing
-	// else stands. Large text keeps the line alone.
-	private final class ExploreHolder extends RecyclerView.ViewHolder {
-		private final ExploreLine line;
+	// One of Explore's places: its sign, name and what it is, and at its
+	// end two of its pictures, or how many it has. Large text keeps the
+	// words alone.
+	private final class PlaceHolder extends RecyclerView.ViewHolder {
+		private final ImageView sign;
 		private final TextView name;
-		private final TextView news;
-		private final View pictures;
+		private final TextView detail;
+		private final TextView count;
 		private final ImageView[] shown;
-		private final View scroll;
-		private final ViewGroup scrolling;
-		private final ViewGroup wrapping;
 		private final boolean large;
 		private Item bound;
-		private boolean boundWraps;
 
-		private ExploreHolder(@NonNull View view) {
+		private PlaceHolder(@NonNull View view) {
 			super(view);
-			line = view.findViewById(R.id.explore_line);
-			name = view.findViewById(R.id.explore_name);
-			news = view.findViewById(R.id.explore_new);
-			pictures = view.findViewById(R.id.explore_pictures);
+			sign = view.findViewById(R.id.place_sign);
+			name = view.findViewById(R.id.place_name);
+			detail = view.findViewById(R.id.place_detail);
+			count = view.findViewById(R.id.place_count);
 			shown = new ImageView[]{
-					view.findViewById(R.id.explore_picture_0),
-					view.findViewById(R.id.explore_picture_1),
-					view.findViewById(R.id.explore_picture_2)};
+					view.findViewById(R.id.place_picture_0),
+					view.findViewById(R.id.place_picture_1)};
 			for (ImageView picture : shown) {
 				picture.setClipToOutline(true);
 			}
-			scroll = view.findViewById(R.id.explore_scroll);
-			scrolling = view.findViewById(R.id.explore_subjects);
-			wrapping = view.findViewById(R.id.explore_wrapped);
 			large = Tiles.perLine(view.getResources().getConfiguration()
 					.fontScale) < 3;
-			pictures.setVisibility(large ? View.GONE : View.VISIBLE);
 		}
 
-		// Bound again with what it shows, it stays as it is, so that a
-		// focus on a subject is not lost.
 		private void bind(@NonNull Item item) {
-			if (item.equals(bound) && boundWraps == subjectsWrap) {
-				return;
-			}
 			bound = item;
-			boundWraps = subjectsWrap;
 			Row row = item.row();
-			Level root = row.enters();
+			Level place = row.enters();
 			name.setText(row.name());
-			line.setOnClickListener(v -> enter(root));
-			// As every row says what it is first.
-			line.setContentDescription(itemView.getContext().getString(
-					R.string.nav_kind_folder) + ", " + row.name() +
-					(row.detail() != null ? ", " + row.detail() : ""));
-			news.setText(row.detail());
-			news.setVisibility(row.detail() != null
-					? View.VISIBLE
-					: View.GONE);
+			detail.setText(row.detail());
+			String end = row.picture().under();
+			count.setText(end);
+			count.setVisibility(end != null ? View.VISIBLE : View.GONE);
+			sign.setImageResource(
+					row.picture().icon() == Row.Picture.Icon.EXAMPLES
+							? R.drawable.ic_place_examples
+							: R.drawable.ic_place_community);
 			List<Row> pictures = row.picture().inside().shown();
-			line.setPictures(Math.min(pictures.size(), shown.length));
 			for (int i = 0; i < shown.length; ++i) {
-				if (i < pictures.size()) {
+				boolean there = !large && i < pictures.size();
+				shown[i].setVisibility(there ? View.VISIBLE : View.GONE);
+				if (there) {
 					show(shown[i], pictures.get(i), item);
 				}
 			}
-			boolean words = !large || subjectsWrap;
-			scroll.setVisibility(words && !subjectsWrap
-					? View.VISIBLE
-					: View.GONE);
-			wrapping.setVisibility(words && subjectsWrap
-					? View.VISIBLE
-					: View.GONE);
-			ViewGroup group = subjectsWrap ? wrapping : scrolling;
-			group.removeAllViews();
-			LayoutInflater inflater = LayoutInflater.from(
-					itemView.getContext());
-			for (String subject : Explore.SUBJECTS) {
-				TextView word = (TextView) inflater.inflate(
-						R.layout.chip_explore_subject, group, false);
-				word.setText(subject);
-				word.setOnClickListener(v -> enter(root != null
-						? root.enter(subject)
-						: null));
-				group.addView(word);
-			}
+			itemView.setOnClickListener(v -> {
+				// Where it is not known yet, the first tap waits for it.
+				if (place != null) {
+					listener.onEnter(place);
+				} else {
+					listener.onShowExamples();
+				}
+			});
+			// As every row says what it is first.
+			itemView.setContentDescription(TextUtils.join(", ",
+					end == null
+							? new CharSequence[]{itemView.getContext()
+							.getString(R.string.nav_kind_folder), row.name(),
+							row.detail()}
+							: new CharSequence[]{itemView.getContext()
+							.getString(R.string.nav_kind_folder), row.name(),
+							row.detail(), end}));
 		}
 
 		// One that does not come with the app stands once it is loaded.
@@ -524,15 +496,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						show(view, row, item);
 					}
 				});
-			}
-		}
-
-		// Where it is not known yet, the first tap waits for it.
-		private void enter(@Nullable Level level) {
-			if (level != null) {
-				listener.onEnter(level);
-			} else {
-				listener.onShowExamples();
 			}
 		}
 	}
@@ -1045,6 +1008,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case NOTES -> R.drawable.ic_description;
 				case FILE -> R.drawable.ic_draft;
 				case WARNING -> R.drawable.ic_warning;
+				case EXAMPLES -> R.drawable.ic_place_examples;
+				case COMMUNITY -> R.drawable.ic_place_community;
 			};
 			boolean isIcon = png == null && bitmap == null &&
 					picture.resource() == 0;
