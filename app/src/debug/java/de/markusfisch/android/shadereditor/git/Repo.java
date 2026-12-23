@@ -47,6 +47,11 @@ import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.attribute.FileTime;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.Path;
+import java.nio.file.FileVisitResult;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -142,6 +147,30 @@ public final class Repo {
 	}
 
 	/** Give what was staged its name; false when the name is taken. */
+	// What a clone wrote is nobody's work: without a time it stands behind
+	// what was worked on, wherever shaders go by their last change, until
+	// it is changed. Links are not followed.
+	private static void undate(Path folder) throws IOException {
+		Files.walkFileTree(folder, new SimpleFileVisitor<Path>() {
+			@Override
+			public FileVisitResult preVisitDirectory(Path directory,
+					BasicFileAttributes attributes) {
+				return directory.endsWith(Constants.DOT_GIT)
+						? FileVisitResult.SKIP_SUBTREE
+						: FileVisitResult.CONTINUE;
+			}
+
+			@Override
+			public FileVisitResult visitFile(Path file,
+					BasicFileAttributes attributes) throws IOException {
+				if (attributes.isRegularFile()) {
+					Files.setLastModifiedTime(file, FileTime.fromMillis(0));
+				}
+				return FileVisitResult.CONTINUE;
+			}
+		});
+	}
+
 	public static boolean place(File staged, File folder) throws IOException {
 		if (folder.exists()) {
 			return false;
@@ -174,6 +203,7 @@ public final class Repo {
 			config.setBoolean(ConfigConstants.CONFIG_CORE_SECTION, null,
 					ConfigConstants.CONFIG_KEY_FILEMODE, false);
 			config.save();
+			undate(into.toPath());
 		} catch (IOException | GitAPIException | RuntimeException |
 				OutOfMemoryError e) {
 			// Out of memory: an object larger than this device can hold.

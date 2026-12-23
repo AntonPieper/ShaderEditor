@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Random;
 
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -91,6 +92,37 @@ public class RepoTest {
 		assertEquals("sky", Repo.of(library, "sky/Небо"));
 		assertNull(Repo.of(library, "elsewhere"));
 		assertFalse(new File(library, Repo.STAGING).exists());
+	}
+
+	// Recent and the lists outside the drawer go by last change: what a
+	// clone wrote is nobody's work, and what is changed after it is.
+	@Test
+	public void aCloneStandsBehindWhatWasWorkedOn() throws Exception {
+		String shader = "void main() {}\n";
+		File mine = new File(library, "mine.frag");
+		Files.write(mine.toPath(), shader.getBytes(StandardCharsets.UTF_8));
+		assertTrue(mine.setLastModified(
+				System.currentTimeMillis() - 86_400_000L));
+		write("a.frag", shader);
+		write("deep/b.frag", shader);
+		publish();
+		File folder = cloned("sky");
+		assertEquals(Arrays.asList("mine.frag", "sky/a.frag",
+				"sky/deep/b.frag"), shaders());
+		Files.write(new File(folder, "deep/b.frag").toPath(),
+				(shader + "// mine\n").getBytes(StandardCharsets.UTF_8));
+		assertEquals(Arrays.asList("sky/deep/b.frag", "mine.frag",
+				"sky/a.frag"), shaders());
+	}
+
+	// The library's shaders, the one changed last first.
+	private List<String> shaders() {
+		List<String> names = new ArrayList<>();
+		for (Library.RootFile file :
+				new Library(library, temporary.getRoot()).runnableFiles()) {
+			names.add(file.name());
+		}
+		return names;
 	}
 
 	@Test

@@ -1,5 +1,8 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
@@ -8,6 +11,8 @@ import android.os.Handler;
 import android.os.Parcelable;
 import android.util.LruCache;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -109,6 +114,9 @@ final class FolderBrowser {
 	private final Breadcrumbs path;
 	private final View readOnly;
 	private final TextView subtitle;
+	// Null where the path has no header of its own, as in the chooser.
+	private final View header;
+	private ValueAnimator growing;
 	private final View lists;
 	// The images of the folder shown, read small for its rows.
 	private final ImageFaces imageFaces;
@@ -159,6 +167,7 @@ final class FolderBrowser {
 			@NonNull LibraryRoot libraryRoot,
 			@Nullable FolderSource.Opener opener,
 			@Nullable FolderSource.Actor actor, @NonNull Host host) {
+		header = view.findViewById(R.id.navigation_header);
 		context = view.getContext();
 		this.holds = holds;
 		projects = holds.projects();
@@ -490,6 +499,9 @@ final class FolderBrowser {
 		RecyclerView out = list;
 		list = nextList;
 		nextList = out;
+		if (header != null) {
+			grow(header);
+		}
 		show();
 		list.scrollToPosition(0);
 		int width = lists.getWidth();
@@ -502,6 +514,58 @@ final class FolderBrowser {
 					out.setVisibility(View.GONE);
 					out.setTranslationX(0);
 				});
+	}
+
+	// What the next level adds to the header, a line under the path, or
+	// takes from it comes with the slide: what is under the header goes
+	// from where it stood to where it will, and the header is cut there.
+	// Its own height stays the final one, so the path is not squeezed. No
+	// transition of the framework: that holds back the layout, and so the
+	// rows of the level that comes, until it ends.
+	private void grow(@NonNull View header) {
+		// Where what follows stands now, also amid the last slide.
+		int from = header.getHeight() + ((ViewGroup.MarginLayoutParams)
+				header.getLayoutParams()).bottomMargin;
+		if (growing != null) {
+			growing.cancel();
+		}
+		header.getViewTreeObserver().addOnPreDrawListener(
+				new ViewTreeObserver.OnPreDrawListener() {
+					@Override
+					public boolean onPreDraw() {
+						header.getViewTreeObserver()
+								.removeOnPreDrawListener(this);
+						int to = header.getHeight();
+						if (to == from) {
+							return true;
+						}
+						growing = ValueAnimator.ofInt(from - to, 0)
+								.setDuration(SLIDE_MILLIS);
+						growing.addUpdateListener(at -> cut(header,
+								(int) at.getAnimatedValue()));
+						growing.addListener(new AnimatorListenerAdapter() {
+							@Override
+							public void onAnimationEnd(Animator animation) {
+								cut(header, 0);
+							}
+						});
+						cut(header, from - to);
+						growing.start();
+						// Not the frame that has it all at once.
+						return false;
+					}
+				});
+	}
+
+	// What follows the header starts by off its end.
+	private static void cut(@NonNull View header, int by) {
+		ViewGroup.MarginLayoutParams params =
+				(ViewGroup.MarginLayoutParams) header.getLayoutParams();
+		params.bottomMargin = by;
+		header.setLayoutParams(params);
+		header.setClipBounds(by < 0
+				? new Rect(0, 0, header.getWidth(), header.getHeight() + by)
+				: null);
 	}
 
 	/** The parts of the path to level, which need not be shown. */

@@ -9,7 +9,9 @@ import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
+import android.text.TextUtils;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -67,6 +69,8 @@ final class RepoLines {
 	Listing decorate(@NonNull Level level, @NonNull Listing listing,
 			@NonNull View view) {
 		view.setContentDescription(null);
+		TextView text = (TextView) view;
+		text.setEllipsize(TextUtils.TruncateAt.END);
 		shown = libraryPath(level);
 		String key = git.projects.libraryKey();
 		if (key == null || !key.equals(level.key())) {
@@ -89,6 +93,8 @@ final class RepoLines {
 		if (line == null || line.repository() == null) {
 			return listing;
 		}
+		// The repository's name ends the address and stays whole.
+		text.setEllipsize(TextUtils.TruncateAt.START);
 		view.setContentDescription(line.address().equals(
 				git.activity.getString(R.string.git_repository))
 				? line.address()
