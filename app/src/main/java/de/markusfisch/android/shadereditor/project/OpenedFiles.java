@@ -1,5 +1,10 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -14,10 +19,13 @@ import de.markusfisch.android.shadereditor.editor.Document;
  * per shader that ran the files opened in it, in the order opened, at
  * most {@link #MOST} with the shader itself, beyond which the one not
  * looked at longest leaves. A file or a folder above renamed takes what
- * is kept along, deleted it goes. Main thread only.
+ * is kept along, deleted it goes. It is written for the next start with
+ * {@link #encode}. Main thread only.
  */
 final class OpenedFiles {
 	static final int MOST = 8;
+	// Of what encode writes.
+	private static final int MAGIC = 0x53455046;
 
 	// x and y in pixels of the editor's scroll.
 	private record Place(int anchor, int head, int x, int y) {
@@ -29,10 +37,19 @@ final class OpenedFiles {
 	// When each file was looked at last: the higher, the later.
 	private final Map<ProjectPath, Long> looked = new HashMap<>();
 	private long looks;
+	// Counts the changes.
+	private int version;
+
+	int version() {
+		return version;
+	}
 
 	void keep(ProjectPath file, Document.Selection selection, int[] scroll) {
-		places.put(file, new Place(selection.anchor(), selection.head(),
-				scroll[0], scroll[1]));
+		Place place = new Place(selection.anchor(), selection.head(),
+				scroll[0], scroll[1]);
+		if (!place.equals(places.put(file, place))) {
+			++version;
+		}
 	}
 
 	// The scroll left, or null.
@@ -58,6 +75,7 @@ final class OpenedFiles {
 		Long at = looked.get(file);
 		if (at == null || at != looks) {
 			looked.put(file, ++looks);
+			++version;
 			changed = true;
 		}
 		if (file.equals(shader)) {
@@ -82,6 +100,7 @@ final class OpenedFiles {
 			}
 			row.remove(oldest);
 		}
+		++version;
 		return true;
 	}
 
@@ -118,27 +137,113 @@ final class OpenedFiles {
 			row.remove(file);
 		}
 		looked.remove(file);
+		++version;
 	}
 
 	// Renamed, or deleted: what move says of each path.
-	void follow(Journal.Move move) {
-		follow(places, move);
-		follow(looked, move);
-		follow(rows, move);
+	// Whether anything was touched.
+	boolean follow(Journal.Move move) {
+		boolean changed = follow(places, move) | follow(looked, move) |
+				follow(rows, move);
 		for (List<ProjectPath> row : rows.values()) {
 			for (int i = row.size() - 1; i >= 0; --i) {
-				ProjectPath to = move.moved(row.get(i));
-				if (to == null) {
-					row.remove(i);
-				} else {
-					row.set(i, to);
+				if (move.touches(row.get(i))) {
+					ProjectPath to = move.moved(row.get(i));
+					if (to == null) {
+						row.remove(i);
+					} else {
+						row.set(i, to);
+					}
+					changed = true;
 				}
 			}
 		}
+		if (changed) {
+			++version;
+		}
+		return changed;
 	}
 
-	private static <T> void follow(Map<ProjectPath, T> map,
+	byte[] encode() {
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		try (DataOutputStream out = new DataOutputStream(bytes)) {
+			out.writeInt(MAGIC);
+			out.writeLong(looks);
+			out.writeInt(places.size());
+			for (Map.Entry<ProjectPath, Place> entry : places.entrySet()) {
+				out.writeUTF(entry.getKey().toString());
+				out.writeInt(entry.getValue().anchor());
+				out.writeInt(entry.getValue().head());
+				out.writeInt(entry.getValue().x());
+				out.writeInt(entry.getValue().y());
+			}
+			out.writeInt(looked.size());
+			for (Map.Entry<ProjectPath, Long> entry : looked.entrySet()) {
+				out.writeUTF(entry.getKey().toString());
+				out.writeLong(entry.getValue());
+			}
+			out.writeInt(rows.size());
+			for (Map.Entry<ProjectPath, List<ProjectPath>> entry :
+					rows.entrySet()) {
+				out.writeUTF(entry.getKey().toString());
+				out.writeInt(entry.getValue().size());
+				for (ProjectPath path : entry.getValue()) {
+					out.writeUTF(path.toString());
+				}
+			}
+		} catch (IOException e) {
+			throw new IllegalStateException(e);
+		}
+		return bytes.toByteArray();
+	}
+
+	// What encode wrote, in place of what is here; of anything else, or
+	// null, nothing.
+	void read(byte[] bytes) {
+		places.clear();
+		rows.clear();
+		looked.clear();
+		looks = 0;
+		if (bytes == null) {
+			return;
+		}
+		try (DataInputStream in = new DataInputStream(
+				new ByteArrayInputStream(bytes))) {
+			if (in.readInt() != MAGIC) {
+				return;
+			}
+			looks = in.readLong();
+			for (int i = in.readInt(); i > 0; --i) {
+				places.put(path(in), new Place(in.readInt(), in.readInt(),
+						in.readInt(), in.readInt()));
+			}
+			for (int i = in.readInt(); i > 0; --i) {
+				looked.put(path(in), in.readLong());
+			}
+			for (int i = in.readInt(); i > 0; --i) {
+				ProjectPath shader = path(in);
+				List<ProjectPath> row = new ArrayList<>();
+				for (int j = in.readInt(); j > 0; --j) {
+					row.add(path(in));
+				}
+				rows.put(shader, row);
+			}
+		} catch (IOException e) {
+			// Cut off: none of it can be trusted.
+			places.clear();
+			rows.clear();
+			looked.clear();
+			looks = 0;
+		}
+	}
+
+	private static ProjectPath path(DataInputStream in) throws IOException {
+		return ProjectPath.of(in.readUTF());
+	}
+
+	private static <T> boolean follow(Map<ProjectPath, T> map,
 			Journal.Move move) {
+		boolean changed = false;
 		Map<ProjectPath, T> moved = new HashMap<>();
 		for (Iterator<Map.Entry<ProjectPath, T>> it =
 				map.entrySet().iterator(); it.hasNext(); ) {
@@ -149,9 +254,11 @@ final class OpenedFiles {
 					moved.put(to, entry.getValue());
 				}
 				it.remove();
+				changed = true;
 			}
 		}
 		map.putAll(moved);
+		return changed;
 	}
 
 	private long lookedAt(ProjectPath path) {

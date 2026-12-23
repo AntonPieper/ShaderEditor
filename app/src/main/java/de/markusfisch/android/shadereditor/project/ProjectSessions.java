@@ -83,6 +83,7 @@ public final class ProjectSessions {
 	private static final String HISTORY = "history";
 	private static final String RUNNING = "running";
 	private static final String SHOWN = "shown";
+	private static final String OPENED = "opened";
 	private static final String RECENT = "recent";
 	private static final String PREVIEWS = "previews";
 	private static final String FOLLOWING = "following";
@@ -284,6 +285,28 @@ public final class ProjectSessions {
 	// None when null.
 	public boolean setShown(String id, ProjectPath path) {
 		return writePath(id, SHOWN, path);
+	}
+
+	// The files opened and their places, as OpenedFiles writes them, or
+	// null.
+	byte[] opened(String id) {
+		File file = file(id, OPENED);
+		if (file == null || !disk.isFile(file)) {
+			return null;
+		}
+		try (InputStream in = disk.open(file)) {
+			byte[] data = new byte[small(file)];
+			new DataInputStream(in).readFully(data);
+			return data;
+		} catch (IOException e) {
+			return null;
+		}
+	}
+
+	boolean setOpened(String id, byte[] bytes) {
+		File dir = file(id, null);
+		return dir != null && locator(id) != null &&
+				replace(dir, OPENED, bytes);
 	}
 
 	// From its journal, without reading their text.

@@ -5995,6 +5995,55 @@ public class OpenProjectTest {
 	}
 
 	@Test
+	public void theRowAndThePlacesAreThereAfterTheProcessEnded()
+			throws IOException {
+		OpenProject project = open();
+		write("main.glsl", "void main() {}\n");
+		write("lib/a.glsl", "float a;\nfloat b;\n");
+		shown(project, "main.glsl");
+		project.runThisFile(path("main.glsl"));
+		settle();
+		project.look(path("main.glsl"));
+		shown(project, "lib/a.glsl").select(3, 9);
+		project.keepPlace(path("lib/a.glsl"), new int[]{5, 50});
+		project.look(path("lib/a.glsl"));
+		// Gone while a file is on its way: the one shown stays the one
+		// before, and the row is as it was.
+		write("late.glsl", "float l;\n");
+		project.load(path("late.glsl"), ProjectStore.UNKNOWN, problem -> {
+		});
+		await(done -> {
+			project.flush(() -> done.done(true));
+		});
+
+		OpenProject next = open();
+		assertEquals(path("lib/a.glsl"), next.shown());
+		assertEquals(List.of(path("main.glsl"), path("lib/a.glsl")),
+				next.row());
+		assertEquals(path("main.glsl"), next.before(path("lib/a.glsl")));
+		assertArrayEquals(new int[]{5, 50},
+				next.scroll(path("lib/a.glsl")));
+		assertEquals(new Document.Selection(3, 9),
+				shown(next, "lib/a.glsl").selection());
+	}
+
+	@Test
+	public void placesThatCannotBeReadAreNone() throws IOException {
+		OpenedFiles files = new OpenedFiles();
+		files.look(path("main.glsl"), path("a.glsl"));
+		byte[] whole = files.encode();
+		byte[] cut = Arrays.copyOf(whole, whole.length - 3);
+		files.read(cut);
+		assertEquals(List.of(path("main.glsl")),
+				files.row(path("main.glsl")));
+		files.read(new byte[]{1, 2});
+		files.read(null);
+		files.read(whole);
+		assertEquals(List.of(path("main.glsl"), path("a.glsl")),
+				files.row(path("main.glsl")));
+	}
+
+	@Test
 	public void aPlaceBeyondATextMadeShorterElsewhereIsItsEnd()
 			throws IOException {
 		budget = 0;
