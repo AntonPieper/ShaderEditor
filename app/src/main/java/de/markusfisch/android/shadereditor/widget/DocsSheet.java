@@ -42,11 +42,24 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
  * that is null is not shown.
  */
 public final class DocsSheet {
-	// spoken is what TalkBack says for code instead of its characters.
+	// spoken is what TalkBack says for code instead of its characters;
+	// functions are those of a file.
 	public record Content(@NonNull String word, @NonNull String kind,
 			@Nullable String text, @Nullable String code,
 			@Nullable String spoken, @Nullable String detail,
-			@Nullable String note, @Nullable String example) {
+			@Nullable String note, @Nullable String example,
+			@NonNull List<Function> functions) {
+		public Content(@NonNull String word, @NonNull String kind,
+				@Nullable String text, @Nullable String code,
+				@Nullable String spoken, @Nullable String detail,
+				@Nullable String note, @Nullable String example) {
+			this(word, kind, text, code, spoken, detail, note, example,
+					List.of());
+		}
+	}
+
+	// What it does, in words, and its declaration.
+	public record Function(@Nullable String text, @NonNull String code) {
 	}
 
 	private static final float MAX_HEIGHT = .9f;
@@ -81,6 +94,16 @@ public final class DocsSheet {
 		code.setContentDescription(content.spoken() != null
 				? content.spoken()
 				: content.code());
+		ViewGroup functions = view.findViewById(R.id.docs_functions);
+		for (Function function : content.functions()) {
+			View one = LayoutInflater.from(context).inflate(
+					R.layout.docs_function, functions, false);
+			setText(one.findViewById(R.id.docs_function_text),
+					function.text());
+			setCode(one.findViewById(R.id.docs_function_code),
+					function.code());
+			functions.addView(one);
+		}
 		setText(view.findViewById(R.id.docs_detail), content.detail());
 		setText(view.findViewById(R.id.docs_note), content.note());
 		setCode(view.findViewById(R.id.docs_example), content.example());
