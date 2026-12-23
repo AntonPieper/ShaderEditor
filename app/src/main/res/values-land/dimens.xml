@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<!-- Above and below the number dialog: every dp is the field's. -->
+	<dimen name="number_dialog_inset">4dp</dimen>
+</resources>

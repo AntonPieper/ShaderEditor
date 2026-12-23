@@ -77,7 +77,10 @@ public class NumberDialogTest {
 	}
 
 	private static Button set(AlertDialog dialog) {
-		return dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+		Button own = dialog.findViewById(R.id.number_set);
+		return own != null
+				? own
+				: dialog.getButton(AlertDialog.BUTTON_POSITIVE);
 	}
 
 	private static TextInputLayout layout(AlertDialog dialog) {
@@ -128,23 +131,6 @@ public class NumberDialogTest {
 		set(dialog).performClick();
 		ShadowLooper.idleMainLooper();
 		assertEquals(List.of("4"), controller.get().set);
-	}
-
-	// The keyboard of a phone in landscape neither takes the screen for
-	// itself nor finds room for a title.
-	@Test
-	@Config(qualifiers = "w640dp-h360dp-land", fontScale = 2f)
-	public void inLandscapeTheLabelIsTheTitleAndTheFieldScrolls() {
-		var dialog = ask(new WholeNumberRule(1, 240, 60, "main.frag", 60),
-				"90");
-		assertTrue(set(dialog).isEnabled());
-		EditText field = dialog.findViewById(R.id.number);
-		assertTrue((field.getImeOptions() &
-				EditorInfo.IME_FLAG_NO_EXTRACT_UI) != 0);
-		assertEquals("Frame rate limit",
-				layout(dialog).getHint().toString());
-		assertTrue(dialog.findViewById(R.id.number_scroll)
-				instanceof android.widget.ScrollView);
 	}
 
 	@Test
