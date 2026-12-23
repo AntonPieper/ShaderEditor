@@ -6,6 +6,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
@@ -22,6 +23,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.editor.RoomKept;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.BuiltinNames;
 import de.markusfisch.android.shadereditor.project.Control;
@@ -438,6 +440,49 @@ public class ControlValuesTest {
 				StandardCharsets.UTF_8).contains("const float SIZE = 2.0;"));
 		assertTrue(built.plan().programs().get(0).vertex().lines()
 				.contains("const float BOTH = 0.25;"));
+	}
+
+	// Asked for off the main thread, where an error would end the app.
+	@Test
+	public void theAuthorsBuildStandsAndSaysSoWhereThereIsNoRoomForAnother() {
+		texts.put("main.frag", lines(
+				"#pragma se control min=0 max=1",
+				"const float K = 1.0;",
+				"void main() { gl_FragColor = vec4(K); }"));
+		var author = prepare(null);
+		RoomKept.none(() -> {
+			var made = ControlValues.prepare(author, path("main.frag"),
+					Map.of(new Control.Key(path("main.frag"), "K"),
+							new double[]{0.5}), BuiltinNames.ALL);
+
+			assertSame(author.plan(), made.plan());
+			assertTrue(made.diagnostics().get(0).message(),
+					made.diagnostics().get(0).message().contains(
+							"too large for this device"));
+		});
+	}
+
+	// The sound is part of what the build makes: its controls are uniforms
+	// too, but one it needs as a constant.
+	@Test
+	public void theControlsOfASound() {
+		texts.put("main.frag", lines("#pragma se sound \"song.frag\"",
+				"void main() { gl_FragColor = vec4(1.0); }"));
+		texts.put("song.frag", lines(
+				"#pragma se control min=1 max=8",
+				"const int N = 4;",
+				"#pragma se control min=0 max=1",
+				"const float LOUD = 0.5;",
+				"float a[N];",
+				"void main() { gl_FragColor = vec4(LOUD * a[0]); }"));
+		var made = adjusted(Map.of(new Control.Key(path("song.frag"), "N"),
+				new double[]{6}));
+		assertEquals(List.of(new Control.Key(path("song.frag"), "LOUD")),
+				List.copyOf(made.build().uniforms().keySet()));
+		var song = made.preparation().plan().sound().plan().programs().get(0);
+		assertTrue(song.lines().contains("const int N = 6;"));
+		assertTrue(source(song, made.build())
+				.contains("uniform highp float se_control0;"));
 	}
 
 	private ControlValues.Made adjusted(Map<Control.Key, double[]> values) {

@@ -230,6 +230,10 @@ public class ShaderView extends GLSurfaceView {
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
 		pointer(event);
+		if (event.getActionMasked() == MotionEvent.ACTION_DOWN &&
+				engine.hearsTouch()) {
+			requestUnbufferedDispatch(event);
+		}
 		return true;
 	}
 
@@ -432,6 +436,8 @@ public class ShaderView extends GLSurfaceView {
 			preparation = new Preparation(null, List.of(ProjectDiagnostic.error(
 					"Cannot load the textures: " + e.getMessage())),
 					List.of(), Map.of());
+		} catch (OutOfMemoryError e) {
+			preparation = Preparation.noMemory(LegacyShaderConverter.SHADER);
 		}
 		if (engine.setPlan(request, preparation, quality,
 				new Stored(conversion), owner, runtimeNanos, ONE_PICTURE)) {

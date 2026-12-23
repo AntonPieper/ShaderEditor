@@ -226,4 +226,23 @@ public class PlanSupportTest {
 		return new ProjectDiagnostic(Severity.ERROR, message,
 				path("main.frag"), line);
 	}
+
+	// A sound draws its first output alone, and is still told of one the
+	// device lacks.
+	@Test
+	public void aSoundIsToldOfALocationTheDeviceLacks() {
+		var plan = TestProjects.prepare("main.frag", TestProjects.lines(
+				"#pragma se sound \"a.frag\"", "void main() {}"),
+				"a.frag", TestProjects.lines("#version 300 es",
+						"precision highp float;",
+						"layout(location = 0) out vec4 heard;",
+						"layout(location = 4) out vec4 far;",
+						"void main() { heard = far = vec4(0.); }")).plan()
+				.sound().plan();
+		var errors = PlanSupport.refusals(plan, TargetFormats.of(3,
+				"GL_EXT_color_buffer_half_float"), 4);
+		assertEquals(errors.toString(), 1, errors.size());
+		assertEquals(4, errors.get(0).line());
+		assertEquals(1, PassSchedule.of(plan, new boolean[1]).locations(0));
+	}
 }

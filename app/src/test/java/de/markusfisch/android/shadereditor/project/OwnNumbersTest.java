@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -256,6 +257,19 @@ public class OwnNumbersTest {
 		disk.settle();
 
 		assertEquals("it does not fit into memory", problem[0]);
+	}
+
+	// Not a copy with the numbers of the files there was room for.
+	@Test
+	public void controlsThatDoNotFitIntoMemoryAreNotLeftOut()
+			throws IOException {
+		choose("controls.glsl", "DROPS", 0.85);
+		ProjectFiles full = read -> read.equals(path("controls.glsl"))
+				? new ProjectFiles.Failed(ProjectFiles.NO_MEMORY)
+				: files.read(read);
+
+		assertThrows(OutOfMemoryError.class,
+				() -> of(full, false, Set.of()));
 	}
 
 	// A file the library has would not have the number: all of the copy

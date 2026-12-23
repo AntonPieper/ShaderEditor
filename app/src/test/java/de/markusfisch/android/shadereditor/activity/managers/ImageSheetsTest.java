@@ -8,6 +8,7 @@ import org.junit.Test;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
@@ -59,7 +60,8 @@ public class ImageSheetsTest {
 	}
 
 	private static InsertTexture.Target target(String name) {
-		return new InsertTexture.Target(ProjectPath.parse(name).value(), "",
+		return new InsertTexture.Target(ProjectPath.parse(name).value(),
+				Text.of(""),
 				ShaderLanguage.GLSL, true, false);
 	}
 }

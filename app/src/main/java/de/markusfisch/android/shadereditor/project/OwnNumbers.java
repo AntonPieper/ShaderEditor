@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.editor.Room;
+
 /**
  * What somebody chose for the controls of a shader, as its own numbers in
  * the text of what leaves (SPEC 3.3): a copy, what is shared and what the
@@ -55,6 +57,13 @@ public final class OwnNumbers {
 					ProjectLimits.DEFAULT, builtins).controls);
 			return controls;
 		}, writable, unsaved, false);
+		// Not the numbers of the files there was room for.
+		for (SourceAssembly.Dependency used : read.dependencies()) {
+			if (!used.marks() &&
+					ProjectFiles.isNoMemory(read.read(used.path()))) {
+				throw new OutOfMemoryError(ProjectFiles.NO_MEMORY);
+			}
+		}
 		// Not the pictures, which would be held until a copy is written.
 		Map<ProjectPath, ProjectFiles.Content> texts = new HashMap<>();
 		for (Control control : controls) {
@@ -90,6 +99,11 @@ public final class OwnNumbers {
 		if (!touches(path)) {
 			return bytes;
 		}
+		return Room.whole(8L * read.get(path).bytes().length,
+				() -> written(path));
+	}
+
+	private byte[] written(ProjectPath path) {
 		StringBuilder text = new StringBuilder(new String(
 				read.get(path).bytes(), StandardCharsets.UTF_8));
 		for (Control control : controls) {
