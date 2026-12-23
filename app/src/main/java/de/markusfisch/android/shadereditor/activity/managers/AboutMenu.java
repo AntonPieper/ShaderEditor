@@ -113,8 +113,9 @@ final class AboutMenu {
 			@NonNull String licence, boolean example, boolean report,
 			@NonNull Chosen chosen) {
 		String under = example
-				? context.getString(R.string.nav_example)
-				: context.getString(R.string.nav_by, author);
+				? context.getString(R.string.nav_examples)
+				: context.getString(R.string.nav_community) + " · " +
+						context.getString(R.string.nav_by, author);
 		if (!licence.isEmpty()) {
 			under += " · " + (licence.equals("other")
 					? context.getString(R.string.about_licence_other)

@@ -14,32 +14,48 @@ import java.util.Map;
 // level a tap leads to, the order, what All holds, lib at the end.
 public class ExploreTest {
 	private static final Level ROOT = Level.root("examples");
-	private static final String EXAMPLE = "Example";
 
 	@Test
-	public void theBlockIsOneRowThatShowsThreePictures() {
-		Row block = Explore.block("Explore", ROOT, List.of(1, 2, 3));
+	public void eachPlaceIsOneRowThatLeadsIntoItsLevel() {
+		Row block = Explore.block(Explore.EXAMPLES, "Examples", "Official",
+				"All 3", ROOT, List.of(Explore.picture(1),
+						Explore.picture(2)));
 		assertTrue(Explore.isLine(block));
-		assertEquals(ROOT, block.enters());
-		assertEquals(3, block.picture().inside().shown().size());
+		assertEquals(ROOT.enter("Examples"), block.enters());
+		assertEquals("All 3", block.picture().under());
 		List<Item> items = Item.of(listing(List.of(block)), Level.TOP, null,
 				null, java.util.Set.of());
-		assertEquals(1, items.size());
 		assertEquals(Tap.ENTER, items.get(0).tap());
-		// The six subjects are the constant, in their order.
+		// Rows of places stay where they stand among tiles.
+		Item tile = Item.of(listing(List.of(Others.row("a/One", "One",
+				"by a", false, false))), Level.TOP, null, null,
+				java.util.Set.of()).get(0);
+		assertEquals(List.of(items.get(0), tile, items.get(0)),
+				Tiles.arrange(List.of(items.get(0), tile, items.get(0))));
 		assertEquals(List.of("Wallpapers", "Touch & tilt", "First steps",
 				"Patterns", "3D", "Simulations"), Explore.SUBJECTS);
 	}
 
+	// A level says by its path which place it is in; the files of the
+	// examples, and levels an older version kept, lie in theirs.
 	@Test
-	public void theLineUnderThePathSaysWhatTheLevelIs() {
-		assertEquals("Any", Explore.under("", "Any", EXAMPLE));
-		assertNull(Explore.under("", null, EXAMPLE));
-		assertNull(Explore.under("Wallpapers", "Any", EXAMPLE));
-		assertEquals(EXAMPLE, Explore.under("Wallpapers/Rain", null, EXAMPLE));
-		assertEquals(EXAMPLE, Explore.under("Patterns/Julia/passes", null,
-				EXAMPLE));
-		assertNull(Explore.under("textures/a", null, EXAMPLE));
+	public void aLevelOfTheExamplesLiesInTheirPlace() {
+		Level examples = ROOT.enter("Examples");
+		assertEquals(examples.enter("Wallpapers"),
+				Explore.shown(ROOT.enter("Wallpapers"), "examples"));
+		assertEquals(examples.enter("Patterns").enter("Julia"), Explore.shown(
+				ROOT.enter("Patterns").enter("Julia"), "examples"));
+		assertEquals(ROOT, Explore.shown(ROOT, "examples"));
+		Level community = ROOT.enter("Community").enter("3D");
+		assertEquals(community, Explore.shown(community, "examples"));
+		Level own = Level.root("library").enter("Wallpapers");
+		assertEquals(own, Explore.shown(own, "examples"));
+		assertEquals(Level.of(community.name()), community);
+		assertEquals("Community", Explore.place(community.path()));
+		assertEquals("3D", Explore.below(community.path()));
+		assertEquals("", Explore.below(examples.path()));
+		assertNull(Explore.place(ROOT.path()));
+		assertNull(Explore.place("Examples of mine"));
 	}
 
 	@Test
@@ -47,8 +63,7 @@ public class ExploreTest {
 		List<Listing.Section> sections = Explore.level(root(), true,
 				List.of(entry("Wallpapers/Horizon/main.frag"),
 						entry("Patterns/Julia/main.frag"),
-						entry("lib/color.frag")), Map.of(), "Folders", "All",
-				EXAMPLE);
+						entry("lib/color.frag")), Map.of(), "Folders", "All");
 		assertEquals(List.of("Folders", "All", "Shared files"),
 				sections.stream().map(Listing.Section::heading).toList());
 		assertEquals(Explore.SUBJECTS, names(sections.get(0)));
@@ -56,7 +71,7 @@ public class ExploreTest {
 		assertEquals(List.of("Horizon", "Julia"), names(sections.get(1)));
 		for (Row row : sections.get(1).rows()) {
 			assertEquals(Row.Kind.SHADER, row.kind());
-			assertEquals(EXAMPLE, row.picture().under());
+			assertNull(row.picture().under());
 		}
 		assertEquals(List.of("lib", "textures"), names(sections.get(2)));
 	}
@@ -64,7 +79,7 @@ public class ExploreTest {
 	@Test
 	public void allWaitsInItsPlaceUntilTheExamplesAreRead() {
 		List<Listing.Section> sections = Explore.level(root(), true, null,
-				Map.of(), "Folders", "All", EXAMPLE);
+				Map.of(), "Folders", "All");
 		assertEquals("All", sections.get(1).heading());
 		assertEquals(Latest.FIRST, sections.get(1).rows().size());
 		assertTrue(sections.get(1).rows().stream()
@@ -80,13 +95,13 @@ public class ExploreTest {
 		List<Listing.Section> sections = Explore.level(List.of(
 				new Listing.Section(null, List.of(shapes, loop))), false,
 				null, Map.of("First steps/Loop/main.frag", png), "Folders",
-				"All", EXAMPLE);
+				"All");
 		assertEquals(1, sections.size());
 		List<Row> rows = sections.get(0).rows();
 		assertEquals(List.of("Shapes", "Loop"), names(sections.get(0)));
 		assertEquals("First steps/Shapes/main.frag", rows.get(0).key());
 		assertEquals(Row.Kind.SHADER, rows.get(0).kind());
-		assertEquals(EXAMPLE, rows.get(0).picture().under());
+		assertNull(rows.get(0).picture().under());
 		assertEquals(png, rows.get(1).picture().png());
 		assertEquals(Tap.OPEN_AND_RUN, Item.of(new Listing("Explore", null,
 				true, true, Listing.Bar.NEW_SHADER, sections, null),
@@ -101,7 +116,7 @@ public class ExploreTest {
 		Row lib = folder("lib");
 		List<Listing.Section> sections = Explore.level(List.of(
 				new Listing.Section(null, List.of(deeper, lib))), false, null,
-				Map.of(), "Folders", "All", EXAMPLE);
+				Map.of(), "Folders", "All");
 		assertEquals(List.of(deeper, lib), sections.get(0).rows());
 	}
 
@@ -146,4 +161,30 @@ public class ExploreTest {
 		return new Listing("ShaderEditor", null, false, true, Listing.Bar.NEW,
 				List.of(Listing.Section.listed(null, rows)), null);
 	}
+	// Kept before the places: a shader of somebody else, tapped in
+	// Explore / Wallpapers. It lies in Community / Wallpapers now, also
+	// while the list that would say so is not read yet.
+	@Test
+	public void anOldSubjectDoesNotListAShaderOfSomebodyElse() {
+		Level old = Level.folder("examples", "Wallpapers");
+		assertEquals(Level.folder("examples", "Community/Wallpapers"),
+				Explore.listsOthers(old, "examples"));
+		// Explore itself holds none.
+		assertNull(Explore.listsOthers(Level.root("examples"), "examples"));
+		Level community = Level.folder("examples", "Community/Wallpapers");
+		assertEquals(community,
+				Explore.listsOthers(community, "examples"));
+		Level own = Level.folder("library", "Water");
+		assertEquals(own, Explore.listsOthers(own, "examples"));
+	}
+
+	@Test
+	public void theHeadingOfAPlaceLeadsNowhere() {
+		Row heading = Explore.heading(Explore.COMMUNITY, "Community",
+				"Shared by people");
+		assertTrue(Explore.isLine(heading));
+		assertNull(heading.enters());
+		assertEquals(Row.Kind.OTHER, heading.kind());
+	}
+
 }

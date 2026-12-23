@@ -268,7 +268,7 @@ public final class Site {
 	}
 
 	/** The same site as it is stored, however old: it asks nobody. */
-	Site stored() {
+	public Site stored() {
 		return new Site(root, shelf, executor, url -> {
 			throw new IOException("only what is stored");
 		});
