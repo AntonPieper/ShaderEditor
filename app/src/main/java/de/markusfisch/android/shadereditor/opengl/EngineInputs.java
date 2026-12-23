@@ -320,6 +320,11 @@ final class EngineInputs {
 	}
 
 	// GL thread.
+	float lastTime() {
+		return lastTime;
+	}
+
+	// GL thread.
 	int lastFrame() {
 		return lastFrame;
 	}

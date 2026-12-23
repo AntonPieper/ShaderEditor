@@ -288,11 +288,11 @@ public class SoundPlayerTest {
 
 	// As a sound that was made anew does when its picture goes on.
 	@Test
-	public void itStartsAtTheBlockOfASample() {
+	public void itStartsAtABlockThatIsNotBeforeASample() {
 		player.startAt(10 * BLOCK + 17);
-		assertEquals(10 * BLOCK, player.heard(0));
+		assertEquals(11 * BLOCK, player.heard(0));
 		start();
-		assertEquals(10 * BLOCK, player.next());
+		assertEquals(11 * BLOCK, player.next());
 	}
 
 	@Test

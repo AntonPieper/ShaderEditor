@@ -7,11 +7,11 @@ import androidx.annotation.Nullable;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
+import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
@@ -84,7 +84,7 @@ final class ShaderState {
 	boolean isOf(@NonNull Object picture,
 			@NonNull Map<ProjectPath, ProjectFiles.Content> files) {
 		return pasts != null && this.picture.equals(picture) &&
-				sameFiles(this.files, files);
+				Preparation.sameFiles(this.files, files);
 	}
 
 	// The build of files goes on from the one it was taken of.
@@ -103,21 +103,6 @@ final class ShaderState {
 			}
 		}
 		return bytes;
-	}
-
-	static boolean sameFiles(
-			@NonNull Map<ProjectPath, ProjectFiles.Content> a,
-			@NonNull Map<ProjectPath, ProjectFiles.Content> b) {
-		if (!a.keySet().equals(b.keySet())) {
-			return false;
-		}
-		for (var file : a.entrySet()) {
-			if (!Arrays.equals(file.getValue().bytes(),
-					b.get(file.getKey()).bytes())) {
-				return false;
-			}
-		}
-		return true;
 	}
 
 	// GL thread. The texels of texture, or null when this device cannot

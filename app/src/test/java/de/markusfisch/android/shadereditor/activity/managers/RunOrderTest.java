@@ -1,11 +1,14 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
 
 import org.junit.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,6 +16,8 @@ import java.util.Map;
 import java.util.Queue;
 
 import de.markusfisch.android.shadereditor.project.Control;
+import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
 
@@ -80,6 +85,23 @@ public class RunOrderTest {
 		run(elsewhere);
 		assertEquals(List.of("speed 2.0", "speed 1.0", "plan", "speed 2.0",
 				"panel's plan"), engine);
+	}
+
+	// After a return: what was set for a control does not count.
+	@Test
+	public void aReturnGoesOnWhereTheFilesAreAsBefore() {
+		var before = chosen("a", 1f);
+		assertTrue(ProjectFileManager.unchanged(before, chosen("a", 2f)));
+		assertFalse(ProjectFileManager.unchanged(before, chosen("b", 1f)));
+		assertFalse(ProjectFileManager.unchanged(null, before));
+	}
+
+	private static ProjectFileManager.Chosen chosen(String text, float speed) {
+		var files = Map.of(MAIN, new ProjectFiles.Content(
+				text.getBytes(StandardCharsets.UTF_8), text));
+		var author = new Preparation(null, List.of(), List.of(), files);
+		return new ProjectFileManager.Chosen(MAIN, author, author, speed,
+				Map.of());
 	}
 
 	private void open() {

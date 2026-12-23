@@ -329,61 +329,136 @@ public class StateGoesOnTest {
 		assertEquals(1, drawsOf("ticks", from));
 	}
 
+	// A host that comes back sets what runs as a build that goes on.
 	@Test
-	public void aHostThatComesBackSetsWhatRunsAndItGoesOn() {
+	public void whatIsSetToGoOnAfterAReturnDoes() {
 		show(sim(""), 3);
 		pause();
 		resume();
-		engine.comingBack();
-		engine.setPlan(sim(""), 1f, "main.frag", null);
+		engine.continuePlan(sim(""), 1f, "main.frag", List.of(), null);
 		frame();
 		assertEquals(4f, last("state")[2], 0f);
-		// Run starts anew.
-		engine.setPlan(sim(""), 1f, "main.frag", null);
-		frame();
-		assertEquals(0f, last("state")[2], 0f);
-		// So does a file that changed meanwhile.
-		engine.comingBack();
-		engine.setPlan(sim("// changed"), 1f, "main.frag", null);
-		frame();
-		assertEquals(0f, last("state")[2], 0f);
 	}
 
+	// A pass that reads another's previous frame draws the same again.
 	@Test
-	public void aHostThatComesBackBeforeTheFirstFrameGoesOnToo() {
-		show(sim(""), 3);
-		pause();
-		engine.comingBack();
-		engine.setPlan(sim(""), 1f, "main.frag", null);
-		resume();
-		assertEquals(3f, last("state")[2], 0f);
-	}
-
-	@Test
-	public void aPausedHostThatComesBackDrawsNoStep() {
-		show(sim(""), 3);
+	public void aPausedPictureOfAPreviousFrameIsAsItWas() {
+		var plan = prepare("main.frag", lines(
+						"#pragma se input \"sim.frag\" frame=previous",
+						"uniform sampler2D before;",
+						"void main() { gl_FragColor = texture2D(before, " +
+								"vec2(0.0)); }"),
+				"sim.frag", past("", "sim.frag"));
+		show(plan, 3);
 		engine.setPaused(true);
 		frame();
+		write("rgba8", completed());
+		var previous = new float[8 * 4 * 4];
+		java.util.Arrays.fill(previous, 1f);
+		device.texels.put(readBy("before"), previous);
 		pause();
-		engine.onContextCreated(glesVersion);
-		engine.onSurfaceChanged(8, 4);
+		resume();
+		assertTexels("presented", previous,
+				device.texels.get(readBy("before")));
+		engine.continuePlan(plan, 1f, "main.frag", List.of(), null);
 		frame();
-		engine.comingBack();
-		engine.setPlan(sim(""), 1f, "main.frag", null);
-		int from = device.draws.size();
-		frame();
-		assertEquals(1, device.draws.size() - from);
+		assertEquals(2f, last("state")[2], 0f);
+		assertTexels("drawn again", previous,
+				device.texels.get(readBy("before")));
 	}
 
 	@Test
-	public void aShaderWithoutAPastStartsAgainWhenItsHostComesBack() {
-		var clock = prepare("main.frag", lines("uniform int frame;",
-				"void main() { gl_FragColor = vec4(frame); }"));
-		show(clock, 3);
-		engine.comingBack();
-		engine.setPlan(clock, 1f, "main.frag", null);
+	public void homeAndBackAfterATurnGoesOn() {
+		show(sim(""), 3);
+		pause();
+		var drawn = engine.drawn("main.frag");
+		turn().setPlan(sim(""), 1f, "main.frag", drawn);
+		frames(5);
+		pause();
+		// The host passes the last picture with every plan.
+		engine.setPlan(sim(""), 1f, "main.frag", drawn);
+		engine.onContextCreated(glesVersion);
+		engine.onSurfaceChanged(4, 8);
 		frame();
-		assertEquals(0f, value("frame"), 0f);
+		assertEquals(5f, last("state")[2], 0f);
+	}
+
+	// The last picture goes on where it was, and taking the error back is
+	// an edit: not the world of the turn.
+	@Test
+	public void aTurnWithAnErrorInTheText() {
+		var fixed = sim("#pragma se target size=4x2");
+		show(fixed, 3);
+		var broken = prepare("main.frag", "#include \"gone\"\n");
+		engine.setPlan(broken, 1f, "main.frag", null);
+		pause();
+		var drawn = engine.drawn("main.frag");
+		turn().setPlan(broken, 1f, "main.frag", drawn);
+		frame();
+		assertEquals(3f, last("state")[2], 0f);
+		frames(3);
+		engine.setPlan(fixed, 1f, "main.frag", drawn);
+		frame();
+		assertEquals(0f, last("state")[2], 0f);
+	}
+
+	// A world that started anew at another size keeps nothing of the old
+	// one, whether another file ran or the size came back.
+	@Test
+	public void aWorldThatStartedAnewStaysAnew() {
+		show(sim(""), 3);
+		pause();
+		var drawn = engine.drawn("main.frag");
+		turn().setPlan(sim(""), 1f, "main.frag", drawn);
+		frames(10);
+		var left = engine.drawn("main.frag");
+		engine.onSurfaceChanged(8, 4);
+		frame();
+		assertEquals(0f, last("state")[2], 0f);
+		engine.setPlan(sim("// b"), 1f, "b.frag", null);
+		frame();
+		engine.setPlan(sim(""), 1f, "main.frag", left);
+		frame();
+		assertEquals(0f, last("state")[2], 0f);
+	}
+
+	// Nor when another file runs before it ran for a second.
+	@Test
+	public void anotherFileDropsAStateThatDidNotFit() {
+		show(sim(""), 3);
+		pause();
+		var drawn = engine.drawn("main.frag");
+		turn().setPlan(sim(""), 1f, "main.frag", drawn);
+		frame();
+		var left = engine.drawn("main.frag");
+		engine.setPlan(sim("// b"), 1f, "b.frag", null);
+		frame();
+		engine.onSurfaceChanged(8, 4);
+		engine.setPlan(sim(""), 1f, "main.frag", left);
+		frame();
+		assertEquals(0f, last("state")[2], 0f);
+	}
+
+	@Test
+	public void aNewSizeAndAPlanThatGoesOnDrawTheFirstFrames() {
+		var plan = prepare("main.frag", lines("#pragma se input \"sim.frag\"",
+						"uniform sampler2D sim;",
+						"void main() { gl_FragColor = texture2D(sim, " +
+								"vec2(0.0)); }"),
+				"sim.frag", past("#pragma se target initial=\"seed.frag\"",
+						"sim.frag"),
+				"seed.frag", lines("uniform float seed;",
+						"void main() { gl_FragColor = vec4(1.0); }"));
+		show(plan, 3);
+		int first = device.draws.size();
+		engine.onSurfaceChanged(4, 8);
+		frame();
+		int anew = device.draws.size() - first;
+		engine.onSurfaceChanged(8, 4);
+		engine.continuePlan(plan, 1f, "main.frag", List.of(), null);
+		int from = device.draws.size();
+		frame();
+		assertEquals(anew, device.draws.size() - from);
 	}
 
 	// A panel that closes as the app goes builds what draws with its
@@ -483,6 +558,32 @@ public class StateGoesOnTest {
 	private int unit(@NonNull FakeGlDevice.Draw draw, @NonNull String sampler) {
 		var program = device.programs.get(draw.program());
 		return program == null ? -1 : program.getTextureUnit(sampler);
+	}
+
+	// The texture the last draw read through sampler.
+	private int readBy(@NonNull String sampler) {
+		for (int i = device.draws.size() - 1; i >= 0; --i) {
+			int unit = unit(device.draws.get(i), sampler);
+			if (unit > -1) {
+				return device.draws.get(i).units().get(unit);
+			}
+		}
+		throw new AssertionError(sampler);
+	}
+
+	// The engine of the view a turn makes.
+	@NonNull
+	private ShaderEngine turn() {
+		engine = engine();
+		engine.onContextCreated(glesVersion);
+		engine.onSurfaceChanged(4, 8);
+		return engine;
+	}
+
+	private void frames(int count) {
+		for (int i = 0; i < count; ++i) {
+			frame();
+		}
 	}
 
 	// The texture the last draw of the pass read as its previous frame.

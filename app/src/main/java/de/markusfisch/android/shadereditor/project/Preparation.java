@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -49,6 +50,15 @@ public record Preparation(
 			List<SourceAssembly.Dependency> uses,
 			Map<ProjectPath, ProjectFiles.Content> files) {
 		this(plan, diagnostics, uses, files, Map.of(), false);
+	}
+
+	/** Whether both read the same files with the same bytes. */
+	public static boolean sameFiles(
+			Map<ProjectPath, ProjectFiles.Content> a,
+			Map<ProjectPath, ProjectFiles.Content> b) {
+		return a.keySet().equals(b.keySet()) && a.entrySet().stream()
+				.allMatch(file -> Arrays.equals(file.getValue().bytes(),
+						b.get(file.getKey()).bytes()));
 	}
 
 	public Preparation asTemporary() {

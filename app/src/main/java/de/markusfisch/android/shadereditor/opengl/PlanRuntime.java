@@ -618,7 +618,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		madeSizes = sizes;
 		if (from != null && adopt(from, sizes, mipmaps)) {
-			reset = false;
+			reset = from.reset;
 			return ShaderSwap.Allocation.MADE;
 		}
 		for (int i = 0; i < targets.length; ++i) {
@@ -910,21 +910,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 	}
 
-	// Whether a pass reads its previous frame, so it has something to
-	// lose.
-	boolean hasPast() {
-		for (int pass : schedule.frame) {
-			if (schedule.keepsHistory(pass)) {
-				return true;
-			}
-		}
-		return false;
-	}
-
 	// GL thread. The pasts of the frame drawn last, or null when there is
 	// none, or this device cannot read one back.
 	@Nullable
-	List<ShaderState.Past> capturePasts() {
+	List<ShaderState.Past> capturePasts(boolean paused) {
 		if (needsFrame()) {
 			return null;
 		}
@@ -935,7 +924,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			var target = targets[pass];
 			var completed = target.read(true);
-			boolean held = clocks[pass] != null && clocks[pass].fps > 0;
+			boolean held = paused || clocks[pass] != null && clocks[pass].fps > 0;
 			var older = held && completed != null ? target.read(false) : null;
 			if (completed == null || held && older == null) {
 				return null;
@@ -997,10 +986,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 		initialize(pipeline, builtins, frame);
 		for (var past : pasts) {
 			var target = targets[past.pass()];
-			// Into both, as the frame drawn last is current too until the
-			// next one draws.
-			if (!target.write(past.completed(), true, formats) ||
-					!target.write(past.completed(), false, formats)) {
+			// As a frame leaves them before swapFrame().
+			if (!target.write(past.completed(), false, formats) ||
+					!target.write(past.older() != null ? past.older()
+							: past.completed(), true, formats)) {
 				reset = true;
 				return false;
 			}
@@ -1028,13 +1017,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			stillDrawn = true;
 		}
-		for (var past : pasts) {
-			if (past.older() != null &&
-					!targets[past.pass()].write(past.older(), false, formats)) {
-				reset = true;
-				return false;
-			}
-		}
+		swapFrame();
 		return true;
 	}
 

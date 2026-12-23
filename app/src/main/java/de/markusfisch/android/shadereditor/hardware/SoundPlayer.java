@@ -190,10 +190,10 @@ public final class SoundPlayer {
 		changed();
 	}
 
-	// As restart(), from the block of sample on.
+	// As restart(), from the first block not before sample on.
 	public synchronized void startAt(long sample) {
 		run = new Run();
-		run.taken = run.next = sample - sample % BLOCK;
+		run.taken = run.next = (sample + BLOCK - 1) / BLOCK * BLOCK;
 		run.heard = run.next;
 		changed();
 	}
