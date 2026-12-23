@@ -363,7 +363,7 @@ public final class LibraryScreen implements ShaderScreen {
 		});
 		files = new ProjectFileManager(activity, editorFragment, holds,
 				createProjectFileListener(),
-				(preparation, nothingRuns, quality) -> {
+				(preparation, nothingRuns, quality, speed) -> {
 					if (preparation != null) {
 						ProjectFile file = files.file();
 						String key = files.key();
@@ -381,6 +381,7 @@ public final class LibraryScreen implements ShaderScreen {
 											!mayRun(key, running)) {
 										return;
 									}
+									shaderViewManager.setSpeed(speed);
 									// What another folder showed never stays when this fails.
 									shaderViewManager.setPlan(
 											preparation, kept,

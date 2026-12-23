@@ -39,6 +39,7 @@ import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.BuiltLines;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
+import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -47,6 +48,7 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.tuning.ControlValues;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TunedPreparation;
 import de.markusfisch.android.shadereditor.tuning.Tuner;
@@ -96,6 +98,9 @@ public final class ProjectFileManager {
 				@NonNull Object picture, @NonNull List<Tuning> tunings,
 				@Nullable Tuning.Listener heard);
 
+		// See ShaderEngine.setSpeed.
+		void setSpeed(float speed);
+
 		// With the next frame.
 		void applyTuning();
 
@@ -114,9 +119,11 @@ public final class ProjectFileManager {
 	}
 
 	public interface Runner {
-		// Null when nothing runs, and then report nothingRuns.
+		// Null when nothing runs, and then report nothingRuns. speed: of
+		// the clock, 1 but where somebody chose another.
 		void run(@Nullable Preparation preparation,
-				@NonNull List<ProjectDiagnostic> nothingRuns, float quality);
+				@NonNull List<ProjectDiagnostic> nothingRuns, float quality,
+				float speed);
 	}
 
 
@@ -408,29 +415,71 @@ public final class ProjectFileManager {
 			}
 			build = prepared;
 			stale = false;
-			// Delivered only for the texts as they are now.
-			ProjectPath at = now.getPath();
-			int gles = glesVersion();
-			BuiltLines lines = prepared.lines();
-			Preparation preparation = prepared.preparation();
-			// Only for what this build reported.
-			BuiltTrees.Located located = lines == null ? null : error ->
-					engine.reported(preparation, error)
-							? lines.located(at, error.line(), gles,
-							error.isMissingSemicolon()) : null;
-			editor.setBuilt(lines != null ? lines.off(at, gles) : null,
-					prepared.texts().get(at), gles, located);
-			if (goesOn && preparation != null) {
-				engine.continuePlan(preparation, now.getQuality(),
-						Arrays.asList(key, project.running()), List.of(),
-						null);
-				return;
-			}
-			// Nothing runs, as for a folder without a shader: a picture or errors
-			// left from before are not this project's.
-			runner.run(preparation, prepared.nothingRuns(),
-					now.getQuality());
+			chosen(project, prepared.preparation(), made -> {
+				// Another file of the project may show meanwhile.
+				if (build == prepared && file != null &&
+						file.getProject() == project) {
+					run(prepared, made, goesOn);
+				}
+			});
 		});
+	}
+
+	// A build with what somebody chose for its controls.
+	private record Chosen(@Nullable Preparation preparation, float speed) {
+	}
+
+	// At once for a build without controls.
+	private void chosen(@NonNull OpenProject project,
+			@Nullable Preparation preparation,
+			@NonNull FileTexts.Callback<Chosen> done) {
+		ProjectPath entry = project.running();
+		if (entry == null || preparation == null ||
+				preparation.plan() == null ||
+				preparation.plan().controls().isEmpty()) {
+			done.done(new Chosen(preparation, 1f));
+			return;
+		}
+		holds.projects().chosen(project, entry,
+				preparation.plan().controls(), values -> {
+			float speed = 1f;
+			for (Map.Entry<Control.Key, double[]> value : values.entrySet()) {
+				if (value.getKey().constant().equals(Control.TIME)) {
+					speed = (float) value.getValue()[0];
+				}
+			}
+			return new Chosen(ControlValues.prepare(preparation, entry,
+					values, UniformTable.builtins()), speed);
+		}, done);
+	}
+
+	private void run(@NonNull OpenProject.Build prepared,
+			@NonNull Chosen made, boolean goesOn) {
+		ProjectFile now = file;
+		OpenProject project = now.getProject();
+		// Delivered only for the texts as they are now.
+		ProjectPath at = now.getPath();
+		int gles = glesVersion();
+		BuiltLines lines = prepared.lines();
+		Preparation preparation = made.preparation();
+		// Only for what this build reported.
+		BuiltTrees.Located located = lines == null ? null : error ->
+				engine.reported(preparation, error)
+						? lines.located(at, error.line(), gles,
+						error.isMissingSemicolon()) : null;
+		editor.setBuilt(lines != null ? lines.off(at, gles) : null,
+				prepared.texts().get(at), gles, located);
+		if (goesOn && preparation != null) {
+			engine.setSpeed(made.speed());
+			engine.continuePlan(preparation, now.getQuality(),
+					Arrays.asList(key, project.running()), List.of(),
+					null);
+			return;
+		}
+		// Nothing runs, as for a folder without a shader: a picture or errors
+		// left from before are not this project's.
+		runner.run(preparation, prepared.nothingRuns(),
+				now.getQuality(), made.speed());
 	}
 
 	// Its context's once it has one, else the device's, which the context
