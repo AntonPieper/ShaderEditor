@@ -403,9 +403,26 @@ final class OtherShaders implements FolderSource.Decoration,
 		});
 	}
 
+	/** See {@link Catalog#isHidden(String)}. */
+	boolean isHidden(@NonNull String id) {
+		return catalog.isHidden(id);
+	}
+
 	/** See {@link Catalog#read}. */
 	void read(@NonNull Runnable then) {
 		catalog.read(then);
+	}
+
+	/** Where the shader the site knows by id is reported, or null. */
+	@Nullable
+	String report(@NonNull String id) {
+		return catalog.report(id);
+	}
+
+	/** See {@link Catalog#hide}. */
+	void hide(@NonNull String what, boolean hide,
+			@NonNull Catalog.Hidden done) {
+		catalog.hide(what, hide, done);
 	}
 
 	/** What says that a shader is being fetched, or null when none is. */

@@ -64,9 +64,13 @@ public final class Index {
 	public record Pick(String heading, List<Shader> shaders) {
 	}
 
-	/** index.json; moved is an https address or null. */
+	/**
+	 * index.json; moved is an https address or null, and so is report,
+	 * where a shader is reported, with {id} in place of its id.
+	 */
 	public record Home(int shaders, int authors, int page,
-			Map<String, Integer> groups, String moved, List<Pick> picks) {
+			Map<String, Integer> groups, String moved, List<Pick> picks,
+			String report) {
 	}
 
 	/** lists/&lt;key&gt;-&lt;n&gt;.json */
@@ -159,9 +163,15 @@ public final class Index {
 				}
 			}
 		}
+		// {id} is no part of an address until it is put in.
+		String report = address(root.get("report"));
+		if (report != null &&
+				Address.outside(report.replace("{id}", "id")) == null) {
+			report = null;
+		}
 		return new Home(count(root.get("shaders")), count(root.get("authors")),
 				count(root.get("page")), groups,
-				address == null ? null : address.toString(), picks);
+				address == null ? null : address.toString(), picks, report);
 	}
 
 	public static Page page(String text, URI site) throws Unreadable {

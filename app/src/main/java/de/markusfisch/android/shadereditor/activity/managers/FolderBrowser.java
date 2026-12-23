@@ -296,6 +296,13 @@ final class FolderBrowser {
 		return search != null && search.isOpen();
 	}
 
+	/** Searches once more, as what may be listed changed. */
+	void searchAgain() {
+		if (isSearching()) {
+			search.again();
+		}
+	}
+
 	/** Ends the search; return whether there was one. */
 	boolean endSearch() {
 		if (search == null || !search.close()) {

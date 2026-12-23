@@ -480,14 +480,62 @@ public class CatalogTest {
 		list("anna/A 1", "ben/B 5", "carl/C 9");
 		look(true);
 		assertEquals(List.of("ben/B", "anna/A"), later());
-		assertNull(catalog.find("carl/C"));
+		// Listed nowhere, but found: one that runs keeps running.
+		assertTrue(catalog.isHidden(catalog.find("carl/C")));
+		assertFalse(catalog.isHidden(catalog.find("ben/B")));
 		assertTrue(catalog.isKept(catalog.find("ben/B")));
 		assertFalse(catalog.isKept(catalog.find("anna/A")));
 		catalog.keep(catalog.find("anna/A"));
 		assertTrue(catalog.isKept(catalog.find("anna/A")));
 	}
 
-	// An id is the shader it leads to by was, in either list.
+	// One shader or all of an author are gone from every list at once and
+	// come back as they went; the address to report one names it.
+	@Test
+	public void whatIsHiddenGoesAtOnceAndComesBack() throws Exception {
+		server.on(INDEX, "{\"version\":1,\"report\":" +
+				"\"https://r.test/new?title=Report%3A%20{id}\"}");
+		list("anna/A 1", "anna/Z 2", "ben/B 5");
+		look(true);
+		catalog.look(false);
+		assertEquals(List.of("ben/B", "anna/Z", "anna/A"), standing());
+		hide("anna/Z", true);
+		assertEquals(List.of("ben/B", "anna/A"), standing());
+		hide("ben", true);
+		assertEquals(List.of("anna/A"), standing());
+		assertEquals(List.of("anna/A"), ids(catalog.standing(
+				Catalog.Order.NEWEST, null)));
+		hide("ben", false);
+		assertEquals(List.of("ben/B", "anna/A"), standing());
+		assertEquals("https://r.test/new?title=Report%3A%20anna%2FZ%201",
+				catalog.report("anna/Z 1"));
+	}
+
+	// A hidden shader its author renamed stays hidden under its new id:
+	// the list says the old ids that lead to it. Nothing but the person
+	// changes what is hidden.
+	@Test
+	public void aHiddenShaderStaysHiddenWhenItIsRenamed() throws Exception {
+		look(true);
+		shelf.hide("anna/A");
+		nextDay();
+		server.on(ALL, "{\"version\":1,\"fields\":[\"id\",\"name\"," +
+				"\"author\",\"zip\",\"bytes\",\"sha256\",\"likes\"," +
+				"\"was\",\"entry\"],\"shaders\":[[\"anna/Ann\",\"Ann\",\"anna\"," +
+				"\"zips/x.zip\",9,\"" + sum("anna/Ann") + "\",1," +
+				"[\"anna/Old\",\"anna/A\"]],[\"ben/B\",\"B\",\"ben\"," +
+				"\"zips/y.zip\",9,\"" + sum("ben/B") + "\",5,\"anna/A\"]]}");
+		look(true);
+		catalog.look(false);
+		assertEquals(List.of("ben/B"), standing());
+		assertTrue(catalog.isHidden(catalog.find("anna/Ann")));
+		assertEquals(List.of("anna/A"), shelf.hidden());
+		shelf.unhide("anna/A");
+		assertFalse(catalog.isHidden(catalog.find("anna/Ann")));
+	}
+
+	// An id is the shader it leads to by was, in either list, and who
+	// hides it under one of its ids hides it under all of them.
 	@Test
 	public void anOldIdIsTheShaderItLeadsTo() throws Exception {
 		list("anna/Rain 1", "ben/B 5");
@@ -506,8 +554,23 @@ public class CatalogTest {
 		// Also while its old row stands; any other is as it stands.
 		assertEquals("anna/Drizzle", catalog.find("anna/Rain").id());
 		assertEquals("ben/B", catalog.find("ben/B").id());
+		// Hidden under its old id it is hidden once, and shown by that.
+		hide("anna/Rain", true);
+		hide("anna/Drizzle", true);
+		assertEquals(List.of("anna/Rain"), shelf.hidden());
+		hide("anna/Rain", false);
+		assertFalse(catalog.isHidden("anna/Drizzle"));
+		hide("anna/Drizzle", true);
+		assertEquals(List.of("ben/B"), standing());
+		assertTrue(catalog.isHidden("anna/Rain"));
+		hide("anna/Drizzle", false);
+		assertFalse(catalog.isHidden("anna/Rain"));
 		catalog.look(false);
 		assertEquals("anna/Drizzle", catalog.find("anna/Rain").id());
+		hide("anna/Rain", true);
+		assertEquals(List.of("ben/B"), standing());
+		assertTrue(catalog.isHidden("anna/Drizzle"));
+		assertFalse(catalog.isHidden("ben/B"));
 	}
 
 	// A list stored before the site said which file runs is no list to
@@ -524,17 +587,39 @@ public class CatalogTest {
 		assertEquals(List.of("anna/A"), later());
 	}
 
+	// What waits for what is stored is told once it is read, and a hide
+	// says whether the disk took it and whether it changed anything.
 	@Test
-	public void whatWaitsForWhatIsStoredRunsOnceItIsRead()
-			throws InterruptedException {
-		boolean[] read = new boolean[1];
-		catalog.read(() -> read[0] = true);
-		assertFalse(read[0]);
+	public void aHideWaitsForWhatIsStored() throws Exception {
+		boolean[] taken = new boolean[2];
+		catalog.hide("ben", true, (answer, changed) -> {
+			taken[0] = answer;
+			taken[1] = changed;
+		});
 		settle();
-		assertTrue(read[0]);
-		read[0] = false;
-		catalog.read(() -> read[0] = true);
-		assertTrue("read before", read[0]);
+		Runnable next = posted.poll(30, TimeUnit.SECONDS);
+		assertNotNull("nothing more happens", next);
+		next.run();
+		assertTrue(taken[0]);
+		assertTrue(taken[1]);
+		assertTrue(shelf.isHidden("ben"));
+		catalog.hide("ben", true, (answer, changed) -> {
+			taken[0] = answer;
+			taken[1] = changed;
+		});
+		next = posted.poll(30, TimeUnit.SECONDS);
+		assertNotNull("nothing more happens", next);
+		next.run();
+		assertTrue(taken[0]);
+		assertFalse("hidden before", taken[1]);
+	}
+
+	private void hide(String what, boolean hide) throws InterruptedException {
+		catalog.hide(what, hide, (taken, changed) ->
+				assertTrue("not taken", taken));
+		Runnable next = posted.poll(30, TimeUnit.SECONDS);
+		assertNotNull("nothing more happens", next);
+		next.run();
 	}
 
 	@Test
