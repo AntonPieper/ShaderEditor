@@ -141,8 +141,8 @@ public class WholeNumbersTest {
 	public void whatNoTargetHoldsIsAnErrorThatSaysWhatToWrite() {
 		assertEquals(List.of("main.frag:3: color is an ivec4: whole numbers " +
 						"are held without a sign, write out uvec4 color;"),
-				problems(CELLS.replace("out uvec4", "out ivec4")
-						.replace("\n\n", "\n"), ""));
+				problems(lines(HEAD, "out ivec4 color;",
+						"void main() { color = ivec4(1); }"), ""));
 		assertEquals(List.of("main.frag:3: color is a uvec3: whole numbers " +
 						"are held as one, two or four, write out uvec4 " +
 						"color;"),
