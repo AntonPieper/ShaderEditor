@@ -394,6 +394,9 @@ public class SafProjectFilesChangeTest {
 		assertEquals("NE", failing.text(main));
 		assertRefused(Refusal.PARTIAL, files.write(path("new.glsl"),
 				bytes("NEW TEXT"), null));
+		assertRefused(Refusal.FAILED, files.delete(path("main.frag")));
+		failing.put("lib/a.glsl", "a");
+		assertRefused(Refusal.PARTIAL, files.delete(path("lib")));
 	}
 
 	@Test

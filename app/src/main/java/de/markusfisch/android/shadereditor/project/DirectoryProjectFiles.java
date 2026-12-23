@@ -251,32 +251,26 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			if (find(segments, segments.length) != null) {
 				throw new StoreProblem(Refusal.EXISTS, to + " exists");
 			}
-			// The deepest folder on the way that is there already.
 			int there = segments.length - 1;
-			while (there > 0 && find(segments, there) == null) {
+			while (find(segments, there) == null) {
 				--there;
 			}
 			File folder = folders(segments, segments.length - 1);
-			boolean renamed = false;
-			try {
-				String name = segments[segments.length - 1];
-				// A case-insensitive file system finds the source itself under
-				// a name that differs only in case.
-				if (!folder.equals(source.getParentFile()) || !StoreProblem
-						.nfc(source.getName()).equalsIgnoreCase(name)) {
-					name = newName(folder, name);
+			String name = segments[segments.length - 1];
+			// A case-insensitive file system finds the source itself under a name
+			// that differs only in case.
+			if (!folder.equals(source.getParentFile()) ||
+					!StoreProblem.nfc(source.getName()).equalsIgnoreCase(name)) {
+				name = newName(folder, name);
+			}
+			if (!source.renameTo(new File(folder, name))) {
+				// The folders made for it go again.
+				for (int i = segments.length - 1; i > there; --i) {
+					//noinspection ResultOfMethodCallIgnored
+					folder.delete();
+					folder = folder.getParentFile();
 				}
-				renamed = source.renameTo(new File(folder, name));
-				if (!renamed) {
-					throw new StoreProblem(Refusal.FAILED,
-							"cannot rename " + from);
-				}
-			} finally {
-				File made = folder;
-				for (int i = segments.length - 1; !renamed && i > there; --i) {
-					made.delete();
-					made = made.getParentFile();
-				}
+				throw new StoreProblem(Refusal.FAILED, "cannot rename " + from);
 			}
 			return new Done(null);
 		} catch (IOException e) {
@@ -292,7 +286,17 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			if (file == null) {
 				throw new StoreProblem(Refusal.ABSENT, "there is no " + path);
 			}
-			deleteTree(file);
+			List<File> tree = new ArrayList<>();
+			tree(file, tree);
+			for (File each : tree) {
+				if (!each.delete()) {
+					String problem = "cannot delete " + each.getName();
+					throw each == tree.get(0)
+							? new StoreProblem(Refusal.FAILED, problem)
+							: new StoreProblem(Refusal.PARTIAL,
+									"part of it is gone, " + problem);
+				}
+			}
 			return new Done(null);
 		} catch (IOException e) {
 			return refused(e);
@@ -458,16 +462,14 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		}
 	}
 
-	private static void deleteTree(File file) throws IOException {
+	// What a folder holds in front of it.
+	private static void tree(File file, List<File> tree) throws IOException {
 		if (!isLink(file) && file.isDirectory()) {
 			for (String name : names(file)) {
-				deleteTree(new File(file, name));
+				tree(new File(file, name), tree);
 			}
 		}
-		if (!file.delete()) {
-			throw new StoreProblem(Refusal.FAILED, "cannot delete " +
-					file.getName());
-		}
+		tree.add(file);
 	}
 
 	// A listed name that does not exist is a dangling one.
