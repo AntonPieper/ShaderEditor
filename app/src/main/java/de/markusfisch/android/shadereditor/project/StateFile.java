@@ -27,6 +27,11 @@ final class StateFile {
 		}
 	}
 
+	// Returns whether there is none now.
+	static boolean remove(File file) {
+		return file.delete() || !file.exists();
+	}
+
 	// What is left of in, the length of which is about.
 	static byte[] read(InputStream in, long length) throws IOException {
 		return DirectoryProjectFiles.readBytes(in, length, Long.MAX_VALUE);

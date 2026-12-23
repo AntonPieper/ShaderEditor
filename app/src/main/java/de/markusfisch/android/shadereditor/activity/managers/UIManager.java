@@ -1,6 +1,9 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.content.res.ColorStateList;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.TextUtils;
@@ -22,6 +25,9 @@ import androidx.core.view.GravityCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.color.MaterialColors;
 
 import java.util.Arrays;
 import java.util.ArrayList;
@@ -95,6 +101,12 @@ public class UIManager implements PassesSheet.Line,
 	private boolean slotAway;
 	private boolean runWanted;
 	private boolean runAway;
+	// Adjust: for a shader with controls; filled while its panel is open,
+	// with a dot while a value differs from the author's.
+	private boolean adjustWanted;
+	private boolean adjustOpen;
+	private boolean adjustChanged;
+	private boolean adjustAway;
 	private boolean nameShort;
 	// The pass shown full size, as its chip names it.
 	@NonNull
@@ -659,7 +671,66 @@ public class UIManager implements PassesSheet.Line,
 
 	@Override
 	public boolean isRunAway() {
-		return runWanted && runAway;
+		return runWanted && runAway && !adjustOpen;
+	}
+
+	@Override
+	public boolean isAdjustAway() {
+		return adjustWanted && adjustAway && !adjustOpen;
+	}
+
+	@Override
+	public boolean isAdjustChanged() {
+		return adjustChanged;
+	}
+
+	@Override
+	public void tapAdjust() {
+		toolbar.findViewById(R.id.adjust).performClick();
+	}
+
+	/**
+	 * Show Adjust for a shader with controls (wanted), filled while open,
+	 * with a dot while changed.
+	 */
+	public void setAdjust(boolean wanted, boolean open, boolean changed) {
+		if (wanted == adjustWanted && open == adjustOpen &&
+				changed == adjustChanged) {
+			return;
+		}
+		adjustWanted = wanted;
+		adjustOpen = open;
+		adjustChanged = changed;
+		MaterialButton adjust = toolbar.findViewById(R.id.adjust);
+		adjust.setActivated(open);
+		Drawable icon = Objects.requireNonNull(AppCompatResources.getDrawable(
+				activity, R.drawable.ic_tune)).mutate();
+		ColorStateList tint = AppCompatResources.getColorStateList(activity,
+				R.color.pass_name);
+		if (changed && !open) {
+			icon.setTintList(tint);
+			// Its fill, not a tint: the button's null tint clears those.
+			GradientDrawable dot = (GradientDrawable) Objects.requireNonNull(
+					AppCompatResources.getDrawable(activity,
+							R.drawable.unsaved_dot)).mutate();
+			dot.setColor(MaterialColors.getColor(adjust,
+					androidx.appcompat.R.attr.colorPrimary));
+			LayerDrawable dotted = new LayerDrawable(new Drawable[]{icon, dot});
+			int size = Math.round(24 * activity.getResources()
+					.getDisplayMetrics().density);
+			int side = dot.getIntrinsicWidth();
+			dotted.setLayerInset(1, size - side, 0, 0, size - side);
+			adjust.setIconTint(null);
+			adjust.setIcon(dotted);
+		} else {
+			adjust.setIcon(icon);
+			adjust.setIconTint(tint);
+		}
+		adjust.setContentDescription(activity.getString(changed
+				? R.string.adjust_changed
+				: R.string.adjust));
+		toolbar.requestLayout();
+		showYielding();
 	}
 
 	@Override
@@ -675,7 +746,13 @@ public class UIManager implements PassesSheet.Line,
 					: View.GONE);
 		}
 		toolbar.findViewById(R.id.run_code).setVisibility(
-				runWanted && !runAway ? View.VISIBLE : View.GONE);
+				runWanted && !runAway && !adjustOpen
+						? View.VISIBLE
+						: View.GONE);
+		toolbar.findViewById(R.id.adjust).setVisibility(
+				adjustWanted && (adjustOpen || !adjustAway)
+						? View.VISIBLE
+						: View.GONE);
 	}
 
 	// From the room measured: the controls the menu can stand for give
@@ -696,7 +773,11 @@ public class UIManager implements PassesSheet.Line,
 		int need = titleLeast();
 		int chip = slot == null ? 0 : widthOf(slot);
 		int runs = runWanted ? widthOf(run) : 0;
+		int adjusts = adjustWanted
+				? widthOf(toolbar.findViewById(R.id.adjust))
+				: 0;
 		boolean chipGoes = false;
+		boolean adjustGoes;
 		boolean runGoes;
 		if (passShown && slot instanceof TextView pass) {
 			// A pass's chip stays, the way back to the output: Run gives
@@ -706,19 +787,26 @@ public class UIManager implements PassesSheet.Line,
 					paint.measureText(pass.getText().toString()), 120 *
 							toolbar.getResources().getDisplayMetrics().density,
 					shownPadding);
-			runGoes = ToolbarSpace.away(room - chip, need, runs) > 0;
+			boolean[] away = ToolbarSpace.yielding(room - chip, need, 0,
+					adjusts, adjustOpen, runs);
+			adjustGoes = away[1];
+			runGoes = away[2];
 		} else {
-			int away = ToolbarSpace.away(room, need, chip, runs);
-			chipGoes = away > 0;
-			runGoes = away > 1;
+			boolean[] away = ToolbarSpace.yielding(room, need, chip, adjusts,
+					adjustOpen, runs);
+			chipGoes = away[0];
+			adjustGoes = away[1];
+			runGoes = away[2];
 		}
 		// Where the middle cut would lose the start, cut at the end.
 		boolean shortNow = room - (chipGoes ? 0 : chip) -
+				(adjustGoes ? 0 : adjusts) -
 				(runGoes ? 0 : runs) < nameRoom(passShown);
 		if (chipGoes != slotAway || runGoes != runAway ||
-				shortNow != nameShort) {
+				adjustGoes != adjustAway || shortNow != nameShort) {
 			slotAway = chipGoes;
 			runAway = runGoes;
+			adjustAway = adjustGoes;
 			nameShort = shortNow;
 			toolbar.post(() -> {
 				titleView.setCutsAtEnd(passShown || nameShort);
@@ -836,6 +924,7 @@ public class UIManager implements PassesSheet.Line,
 		controls.addAll(Arrays.asList(
 				toolbar.findViewById(R.id.show_errors),
 				toolbar.findViewById(R.id.run_code),
+				toolbar.findViewById(R.id.adjust),
 				toolbar.findViewById(R.id.toggle_code),
 				toolbar.findViewById(R.id.menu_btn)));
 		for (View control : controls) {

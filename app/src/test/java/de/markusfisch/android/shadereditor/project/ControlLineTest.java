@@ -459,7 +459,8 @@ public class ControlLineTest {
 				"const float C = 0.5;", MAIN), 1,
 				"Unsupported spelling se.control, write #pragma se control");
 		assertError(lines("#pragma se controls", "const float C = 0.5;",
-				MAIN), 1, "only #pragma se input, target and control exist");
+				MAIN), 1, "only #pragma se input, target, control and draw " +
+				"exist");
 	}
 
 	private static double floatValue(String literal) {

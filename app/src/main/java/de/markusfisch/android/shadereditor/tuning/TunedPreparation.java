@@ -28,6 +28,7 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
+import de.markusfisch.android.shadereditor.project.SourceMap;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
@@ -55,12 +56,15 @@ public final class TunedPreparation {
 			String text) {
 	}
 
-	/** The project as the editor has it, see {@link #of}. */
-	public interface Project {
-		/** Return the text of path as the editor has it, or null. */
+	/** The texts a build is made of. */
+	public interface Texts {
+		/** Return the text of path, or null. */
 		@Nullable
 		Text text(@NonNull ProjectPath path);
+	}
 
+	/** The project as the editor has it, see {@link #of}. */
+	public interface Project extends Texts {
 		/**
 		 * As {@link OpenProject#prepare(Builtins, Map, boolean, Callback)}
 		 * does with {@link #texts}; done never hears of a text that
@@ -106,7 +110,7 @@ public final class TunedPreparation {
 	 * with replacements in place, or null when a path has no text.
 	 */
 	@Nullable
-	public static Map<ProjectPath, Text> texts(@NonNull Project project,
+	public static Map<ProjectPath, Text> texts(@NonNull Texts project,
 			@NonNull List<Replacement> replacements) {
 		// From the end, so that each range is where the document has it.
 		List<Replacement> backwards = new ArrayList<>(replacements);
@@ -181,7 +185,7 @@ public final class TunedPreparation {
 		List<ShaderTree> trees = new ArrayList<>();
 		for (RenderPlan.Program program : plan.programs()) {
 			if (!asked.isEmpty() && reads(program, path)) {
-				trees.add(tree(program));
+				trees.addAll(trees(program));
 			}
 		}
 		List<Integer> constants = new ArrayList<>();
@@ -205,11 +209,19 @@ public final class TunedPreparation {
 		return new Ready(preparation, constants, notCompiled);
 	}
 
-	/** The program as the engine compiles it. */
+	/** The program as the engine compiles it, each stage of it. */
 	@NonNull
-	public static ShaderTree tree(@NonNull RenderPlan.Program program) {
-		return ShaderTree.read(CompiledSource.of(program.lines(),
-				program.head(), program.sourceMap()).text());
+	public static List<ShaderTree> trees(
+			@NonNull RenderPlan.Program program) {
+		List<ShaderTree> trees = new ArrayList<>();
+		trees.add(ShaderTree.read(CompiledSource.of(program.lines(),
+				program.head(), program.sourceMap()).text()));
+		RenderPlan.Vertex vertex = program.vertex();
+		if (vertex != null) {
+			trees.add(ShaderTree.read(CompiledSource.of(vertex.lines(),
+					vertex.head(), vertex.sourceMap()).text()));
+		}
+		return trees;
 	}
 
 	/** What GLSL allows where name is compiled in trees, the strictest. */
@@ -254,9 +266,17 @@ public final class TunedPreparation {
 		return null;
 	}
 
+	// Whether a stage of program reads path.
 	private static boolean reads(@NonNull RenderPlan.Program program,
 			@NonNull ProjectPath path) {
-		for (SourceLocation location : program.sourceMap().lines()) {
+		RenderPlan.Vertex vertex = program.vertex();
+		return reads(program.sourceMap(), path) ||
+				(vertex != null && reads(vertex.sourceMap(), path));
+	}
+
+	static boolean reads(@NonNull SourceMap map,
+			@NonNull ProjectPath path) {
+		for (SourceLocation location : map.lines()) {
 			if (location != null && path.equals(location.file())) {
 				return true;
 			}

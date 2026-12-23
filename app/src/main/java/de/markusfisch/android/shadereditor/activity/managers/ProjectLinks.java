@@ -14,6 +14,7 @@ import androidx.annotation.Nullable;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -29,6 +30,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.editor.NewVertex;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.FileLinks;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
@@ -36,6 +38,7 @@ import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
+import de.markusfisch.android.shadereditor.project.ChosenValues;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
@@ -471,7 +474,7 @@ final class ProjectLinks implements FileLinks {
 		holds.projects().change(open.id(), files -> {
 			byte[] bytes;
 			try {
-				bytes = (include
+				bytes = NewVertex.or(path, files, include
 						? guard(path.getFileName())
 						: Resources.loadRawResource(context,
 						R.raw.new_shader))
@@ -594,6 +597,28 @@ final class ProjectLinks implements FileLinks {
 	@Override
 	public void undo(@NonNull Document.Link link) {
 		host.undo(link);
+	}
+
+	@Override
+	public void nameChanged(@NonNull Collection<ProjectPath> files,
+			@NonNull String from, @NonNull String to) {
+		List<ProjectPath> declaring = new ArrayList<>();
+		for (ProjectPath path : files) {
+			Document document = document(path);
+			String text = document != null ? document.text().toString() : "";
+			if (ChosenValues.declares(text, to) &&
+					!ChosenValues.declares(text, from)) {
+				declaring.add(path);
+			}
+		}
+		if (project != null && !declaring.isEmpty()) {
+			holds.projects().constantRenamed(project.id(), declaring, from, to,
+					problem -> {
+						if (problem != null) {
+							host.failed(problem);
+						}
+					});
+		}
 	}
 
 	@Override

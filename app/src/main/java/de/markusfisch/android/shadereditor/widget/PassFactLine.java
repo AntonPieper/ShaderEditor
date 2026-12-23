@@ -35,6 +35,17 @@ final class PassFactLine {
 		String unchanged(long seconds);
 
 		String runs(int steps);
+
+		String points(int count);
+
+		String lines(int count);
+
+		String triangles(int count);
+
+		String copies(String drawn, int copies);
+
+		// size: the widest point of the device, in pixels.
+		String pointSize(String drawn, int size);
 	}
 
 	// A pass that stays the same this long is said to be unchanged.
@@ -42,6 +53,36 @@ final class PassFactLine {
 	private static final String MINUS = "−";
 
 	private PassFactLine() {
+	}
+
+	// What a pass does that a pass usually does not, or null: what its
+	// vertex shader draws and how many times it runs.
+	@Nullable
+	static String does(@Nullable HostDirective.Draw draw, int pointSize,
+			int steps, @NonNull Words words) {
+		String drawn = draw != null ? drawn(draw, pointSize, words) : null;
+		String runs = steps > 1 ? words.runs(steps) : null;
+		return drawn != null && runs != null ? drawn + " \u00b7 " + runs
+				: drawn != null ? drawn : runs;
+	}
+
+	// What GL makes of the vertices, copies times; points with the size
+	// they may have.
+	@NonNull
+	static String drawn(@NonNull HostDirective.Draw draw, int pointSize,
+			@NonNull Words words) {
+		int count = draw.mode().primitives(draw.vertices());
+		String drawn = switch (draw.mode().corners) {
+			case 1 -> words.points(count);
+			case 2 -> words.lines(count);
+			default -> words.triangles(count);
+		};
+		if (draw.copies() > 1) {
+			drawn = words.copies(drawn, draw.copies());
+		}
+		return draw.mode() == HostDirective.Mode.POINTS
+				? words.pointSize(drawn, pointSize)
+				: drawn;
 	}
 
 	/**

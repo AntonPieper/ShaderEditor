@@ -74,6 +74,12 @@ public class MainMenuManager {
 
 		/** Whether there is a text open to add a uniform to. */
 		boolean hasText();
+
+		/** The name About is offered for, or null where there is none. */
+		@Nullable
+		String aboutName();
+
+		void onAbout();
 	}
 
 	/** What gave way in the toolbar to the shader's name. */
@@ -83,6 +89,13 @@ public class MainMenuManager {
 		CharSequence awayChip();
 
 		boolean isRunAway();
+
+		/** Adjust gave way; changed: a value differs from the author's. */
+		boolean isAdjustAway();
+
+		boolean isAdjustChanged();
+
+		void tapAdjust();
 
 		/** Tap Run with run, else the chip. */
 		void tapAway(boolean run);
@@ -143,6 +156,7 @@ public class MainMenuManager {
 		}, false);
 		setClickListener(R.id.run_away, () -> away.tapAway(true));
 		setClickListener(R.id.chip_away, () -> away.tapAway(false));
+		setClickListener(R.id.adjust_away, away::tapAdjust);
 		setClickListener(R.id.find, editorActions::onFind);
 		setClickListener(R.id.go_to, editorActions::onGoTo);
 		setClickListener(R.id.add_shader, shaderActions::onAddShader);
@@ -153,6 +167,7 @@ public class MainMenuManager {
 		setClickListener(R.id.share_shader, shaderActions::onShareShader);
 		setClickListener(R.id.update_wallpaper, shaderActions::onUpdateWallpaper);
 		setClickListener(R.id.run_this_file, shaderActions::onRunThisFile);
+		setClickListener(R.id.about, shaderActions::onAbout);
 		setClickListener(R.id.add_uniform, navigationActions::onAddUniform);
 		setClickListener(R.id.load_sample, navigationActions::onLoadSample);
 		if (activity.getResources().getBoolean(R.bool.project_mode)) {
@@ -196,6 +211,11 @@ public class MainMenuManager {
 		// What gave way in the toolbar to the name leads the menu.
 		menuView.findViewById(R.id.run_away).setVisibility(
 				away.isRunAway() ? View.VISIBLE : View.GONE);
+		Button adjustAway = menuView.findViewById(R.id.adjust_away);
+		adjustAway.setVisibility(away.isAdjustAway() ? View.VISIBLE : View.GONE);
+		adjustAway.setText(away.isAdjustChanged()
+				? R.string.adjust_changed
+				: R.string.adjust);
 		CharSequence chip = away.awayChip();
 		Button chipAway = menuView.findViewById(R.id.chip_away);
 		chipAway.setText(chip);
@@ -232,6 +252,13 @@ public class MainMenuManager {
 					View.GONE);
 		}
 		offer(menuView, R.id.run_this_file, OpenItem.Action.RUN_THIS_FILE);
+		String about = shaderActions.aboutName();
+		Button aboutButton = menuView.findViewById(R.id.about);
+		aboutButton.setVisibility(about != null ? View.VISIBLE : View.GONE);
+		if (about != null) {
+			aboutButton.setText(activity.getString(R.string.about_shader,
+					about));
+		}
 		// Without a text there is nothing to add a uniform to.
 		menuView.findViewById(R.id.add_uniform).setVisibility(
 				shaderActions.hasText() ? View.VISIBLE : View.GONE);

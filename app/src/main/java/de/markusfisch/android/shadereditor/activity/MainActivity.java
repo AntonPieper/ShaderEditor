@@ -260,7 +260,9 @@ public class MainActivity extends AppCompatActivity {
 			uiManager.fullScreen().end();
 			return true;
 		}
-		return escape && !screen.isTuning() && closeTopmost() ||
+		// The panel of controls closes as Done closes it.
+		return escape && screen.closeAdjust() ||
+				escape && !screen.isTuning() && closeTopmost() ||
 				super.dispatchKeyEvent(event);
 	}
 
@@ -726,6 +728,7 @@ public class MainActivity extends AppCompatActivity {
 			public void onFullScreen() {
 				if (uiManager.canFullScreen()) {
 					uiManager.closeSteps();
+					screen.closeAdjust();
 					uiManager.fullScreen().start();
 				}
 			}
@@ -733,6 +736,17 @@ public class MainActivity extends AppCompatActivity {
 			@Override
 			public void onShareShader() {
 				screen.open().share();
+			}
+
+			@Nullable
+			@Override
+			public String aboutName() {
+				return screen.aboutName();
+			}
+
+			@Override
+			public void onAbout() {
+				screen.about();
 			}
 
 			@Override

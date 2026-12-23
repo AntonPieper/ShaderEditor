@@ -255,6 +255,12 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderView.showPass(file);
 	}
 
+	/** See {@link ShaderEngine#setSpeed}. */
+	@Override
+	public void setSpeed(float speed) {
+		shaderView.getEngine().setSpeed(speed);
+	}
+
 	/** Show the value tuning has now with the next frame. */
 	@Override
 	public void applyTuning() {

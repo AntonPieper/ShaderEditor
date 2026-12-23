@@ -6,10 +6,12 @@ Status: proposed implementation contract. MUST, MUST NOT, and SHOULD describe re
 
 | Term | Meaning |
 | --- | --- |
-| Project root | The folder the user opened. It bounds every path reference. |
+| Project folder | The folder of the project a file belongs to: the nearest one upwards, beginning with the file's own, that holds a `shader-project.json` or a `main.frag`. |
+| Root | The top folder the app may read: its own storage, or a folder Android granted. It bounds every path. It is no concept for the user, who sees an open file and the project around it. |
+| Library | A folder whose code projects include, each from its own copy in `lib/<name>/` (section 8.1). |
 | Running shader | The one text file whose output is shown. Also called the entry. |
 | Pass file | A text file compiled as its own program: the running shader, or any text file named by an input. |
-| Include file | A file pulled into a pass file by `#include`. |
+| Include file | A file pulled into a pass file by `#include`, beside it or from a library. |
 | Kind | What a file is, read from its bytes: a picture, text, or other (section 2.1). |
 | Role | What a file does in a build: running shader, pass, texture, include. It comes from how the file is referenced, never from its name, its folder or a guess at its content (section 2.1). |
 | Language | What a text file is written in. It comes from the file's name through one table; GLSL where the table says nothing (section 2.1). |
@@ -18,32 +20,33 @@ Status: proposed implementation contract. MUST, MUST NOT, and SHOULD describe re
 
 ## 1. Project and entry
 
-A native project is an ordinary folder used as a bounded logical file tree. Any folder granted by Android can be opened, including an empty, mixed-content, or read-only folder. Opening/browsing does not require a manifest or a runnable shader. The portable default entry is `main.frag`. Only the selected entry and its dependencies participate in execution. Directory names such as `passes`, `include`, and `assets` are conveniences, not semantic namespaces.
+A native project is an ordinary folder used as a bounded logical file tree. Any folder granted by Android can be opened, including an empty, mixed-content, or read-only folder. Opening/browsing does not require a manifest or a runnable shader. The portable default entry is `main.frag`. Only the selected entry and its dependencies participate in execution. Directory names such as `passes`, `include`, and `assets` are conveniences, not semantic namespaces; the one name with a meaning is `lib`, where `#include <...>` looks (section 8).
 
 An optional UTF-8 `shader-project.json` in a folder supports exactly:
 
 ```json
 {
   "projectVersion": 1,
-  "entry": "main.frag"
+  "entry": "main.frag",
+  "libraries": {"noise": "anna/noise@3"}
 }
 ```
 
-Both fields are optional and default to the values shown. A missing manifest permanently means v1 with portable default `main.frag`; it never means the latest format. This default does not prevent explicitly running another file. The manifest must be a JSON object. Duplicate keys, unknown keys, a version other than integer 1, or a non-string entry are errors. Entry resolves relative to the folder that holds the manifest and may name any file, whatever it is called; what the file must be is decided when it runs (section 2.1).
+All fields are optional. `projectVersion` and `entry` default to the values shown, `libraries` to none; what it says is in section 8.1. A missing manifest permanently means v1 with portable default `main.frag`; it never means the latest format. This default does not prevent explicitly running another file. The manifest must be a JSON object. Duplicate keys, unknown keys, a version other than integer 1, a non-string entry, or a library that is not written as section 8.1 says are errors. Entry resolves relative to the folder that holds the manifest and may name any file, whatever it is called; what the file must be is decided when it runs (section 2.1).
 
-A folder without a manifest is a complete project: nothing in this format needs one. The manifest exists only to make another file than `main.frag` the portable default.
+A folder with a `main.frag` needs no manifest to be a project. The manifest exists to make another file than `main.frag` the portable default, and to say where the libraries in `lib/` come from.
 
 `README.md` is an ordinary file; the format never reads it. The drawer may use it to order a listing (NAVIGATION 6.4).
 
-The project root is the folder the user opened. A folder that holds a `shader-project.json`, the root or a folder below it, is a project, and the `entry` of that manifest (`main.frag` where it names none) is that folder's main entry (DECISIONS, A folder with a manifest is a project). A file can therefore sit under different roots at different times, and a reference that leaves the current root is an error. Code shared by several shaders belongs in a folder that contains all of them (DECISIONS, Reusing code across shaders).
+A file belongs to the project of the nearest folder upwards that holds a `shader-project.json` or a `main.frag`, its own folder first and the root last. The top of the app's own storage is where projects and loose files lie, and is no project itself, whatever it holds. The `entry` of that manifest (`main.frag` where it names none) is that folder's main entry (DECISIONS, A folder with a manifest is a project). A file with no such folder above it belongs to no project: it runs, and has no libraries. Only what lies below the root is seen: where Android granted `Rain/passes` alone, its files do not know `Rain`.
 
-Not decided for a project below the root; until it is, paths, the rule below and Set default shader speak of the root:
+A project is whole when everything it reads lies in its folder: it can then be moved, copied and shared as it is. A `"..."` reference may still leave the project folder with `../`, as in C, up to the root; the app adds one only where it moves or copies a file away from what the file names, and code used by several projects is a library (section 8.1).
+
+Not decided for a project below the root; until it is, the rule below and Set default shader speak of the root:
 
 - what the UI and UX do with its entry, such as what a tap or Run starts;
-- whether its `../` references may leave its folder, and whether that folder or the opened root bounds its paths;
 - whether a remembered Run this file choice wins over its entry, and for which of the two folders it is remembered;
-- which manifest Set default shader writes, and where an invalid manifest below the root is reported;
-- whether a folder below the root with a `main.frag` and no manifest is a project too.
+- which manifest Set default shader writes, and where an invalid manifest below the root is reported.
 
 One rule selects the running shader, and it applies identically on open, reopen, and refresh:
 
@@ -64,7 +67,7 @@ Project names, thumbnail caches, editor state, storage locators, quality prefere
 
 ## 2. Paths and file contents
 
-A path reference is the text between two double quotes, taken literally. There are no escape sequences, in `#include` and in `se input` alike, so `"` and `\` cannot appear in a path. The manifest is JSON, so its `entry` string is decoded by JSON's own rules first; the decoded text must then be a valid path. Spaces and Unicode are allowed. `/` separates segments. Reject empty paths, NUL/control characters, absolute paths, drive-qualified paths, and URI schemes. Normalize `.` and `..`, rejecting any escape above the project root. Resolve an input or include relative to the file containing that directive. Path identity is case-sensitive; require exact spelling. Compare segments in Unicode NFC, so a name stored decomposed (common in archives made on macOS) matches the same name typed composed. Do not derive paths from `content://` URI text: map logical directory entries to opaque provider locators.
+A path reference is the text between two double quotes or, for a library, between `<` and `>`, taken literally. There are no escape sequences, in `#include` and in `se input` alike, so `"` and `\` cannot appear in a path. The manifest is JSON, so its `entry` string is decoded by JSON's own rules first; the decoded text must then be a valid path. Spaces and Unicode are allowed. `/` separates segments. Reject empty paths, NUL/control characters, absolute paths, drive-qualified paths, and URI schemes. Normalize `.` and `..`, rejecting any escape above the root. Resolve an input or a quoted include relative to the file containing that directive; `#include <...>` is the one other lookup (section 8). Path identity is case-sensitive; require exact spelling. Compare segments in Unicode NFC, so a name stored decomposed (common in archives made on macOS) matches the same name typed composed. Do not derive paths from `content://` URI text: map logical directory entries to opaque provider locators.
 
 Different spellings that normalize to the same path identify the same resource. A project snapshot must reject duplicate normalized paths. If a provider cannot represent a project's distinct paths, report the conflict rather than renaming silently. Filesystem links and archive links must not escape the root; initially reject links rather than inventing link semantics. Version-control administration directories are not valid dependency targets and are omitted from project export: a path with a segment `.git`, `.hg` or `.svn` is an error.
 
@@ -85,7 +88,7 @@ Three questions are asked of a file, and each has one answer from one place. A f
 
 The signature is looked at first, so a picture is never text. The name plays no part: `noise.png` holding GLSL is text, and `photo.txt` holding a JPEG is a picture. A build learns the kind of each file from the bytes it reads for that file anyway, the one read of section 10; telling a picture needs only its first bytes, and nothing is decoded to plan a build. Every file whose kind was looked at is one of the build's dependencies. Where a file is not read whole, a store reads its first bytes alone.
 
-**Role comes from references.** Nothing is a shader, a texture or a library because of what it is called or where it lies:
+**Role comes from references.** Nothing is a shader, a texture or an include because of what it is called or where it lies:
 
 - The running shader is the file the rule of section 1 selects.
 - A file named by an input (`#pragma se input "..."`, or `initial="..."` of a target) is a texture when it is a picture and a pass when it is text. Anything else is an error on that line: `data.bin is neither a picture (PNG, JPEG) nor text`.
@@ -107,6 +110,8 @@ Options are checked against the kind once it is known: `frame=` on a picture, `m
 
 The names other shading languages are known by are reserved, so that a file so named never means GLSL. As the running shader, as a pass or as an include, such a text file is an error that says so and how to fix it: `fx/blur.wgsl is named as a shader in another language than GLSL, which ShaderEditor does not run; rename it if it is GLSL`. Run this file is not offered on it. It is still text: it can be browsed, edited and shared, and a picture with such a name is a picture, because kind comes first. A text file named as JSON or Markdown is refused the same way, `data.json is named as JSON, which is not a shader; rename it if it is GLSL`. This is what lets a later version add a row for such a language without a new `projectVersion` (section 1): no project that is valid today changes its meaning.
 
+One more name is kept for a later version, for the same reason: a file named `.obj` that an input or `initial` names is an error at that line (`fish.obj is a model, which this version does not use yet; it cannot be an input`), whatever it holds or whether it exists; an `.obj` nothing names is a file like any other. A `.vert` beside a pass is its vertex shader (section 5); one that no pass of the build stands beside or names is a file like any other. Whether `X.vert` is beside `X.frag` is looked up without reading it, so a pass without one does not depend on that name.
+
 This table is the only place where the ending of a file name has meaning, and it is consulted only for text. Endings are compared without regard to case; path lookup stays case-sensitive (section 2). The endings of shading languages are also what the app offers itself for when another app opens a file, and what the folder list may use as a hint. The editor colours, completes and indents a file as the table's language says: GLSL as GLSL, JSON as JSON, and Markdown and the shading languages v1 does not run as plain text, never as GLSL.
 
 **Names by convention.** None of this is enforced: a fragment shader that runs or is a pass is named `*.frag`, and code meant to be included is named `*.glsl`. The default name, the examples, the converter and the New sheet follow it. It matches what the common tools do: `.frag` is the stage extension of the Khronos tools and of most editors, and `.glsl` is what shader libraries use for files without a stage.
@@ -123,7 +128,7 @@ Keep ordinary GLSL declarations, precision statements, functions, and version di
 
 The engine generates only the source lines it generates today: `#define SHADER_EDITOR 1`, and the external-image extension that a camera sampler needs. Both follow `#version` and map to the generated-source origin of section 8. `#define FTIME_PERIOD` keeps its existing meaning for `ftime` and is read from each pass's assembled source: the first `#define FTIME_PERIOD` directive whose value is digits and dots counts, and comments mean nothing there, as for the compiler (`#define FTIME_PERIOD 4.0 // seconds` is 4; a definition inside a comment is none).
 
-Three host directives exist in v1:
+Four host directives exist in v1; `se draw` belongs in the vertex shader of a pass (section 5):
 
 ```glsl
 #pragma se input "assets/noise.png" filter=nearest wrap=repeat
@@ -133,6 +138,8 @@ uniform sampler2D noise;
 
 #pragma se control min=0 max=1
 const float DROPS = 0.5;
+
+#pragma se draw points vertices=3000 blend=add
 ```
 
 Every option has a default, so the short forms above are the common case. Sections 3.1, 3.3 and 5 list all options.
@@ -200,7 +207,7 @@ Each declared input path is a required static dependency, even if the GLSL compi
 
 ### 3.3 Controls
 
-A control is a value its author lets others turn, such as how much rain there is, a colour, or how fast the shader goes. The text keeps the author's value, so the shader runs unchanged where nothing reads the line: a compiler ignores a pragma it does not know. What somebody chose is kept beside the shader and handed to the build, never written into the text.
+A control is a value its author lets others turn, such as how much rain there is, a colour, or how fast the shader goes. The text keeps the author's value, so the shader runs unchanged where nothing reads the line: a compiler ignores a pragma it does not know. What somebody chose is kept beside the shader and handed to the build, never written into the text. A shader held back after the app ended on it offers no Adjust until Run, since every build of the panel runs it.
 
 ```text
 control-directive := #pragma se control [quoted-name] [control-option ...]
@@ -212,7 +219,7 @@ declaration       := const [lowp|mediump|highp] float|int|vec3 identifier = valu
 1. The line applies to the one declaration that follows, by the rules of 3.1 for what may stand between: comments and blank lines. The name is literal text of 1 to 40 characters. Without one it is the constant's name in lower case with `_` as a space and the first letter large (`GLOW_SIZE` is "Glow size"), and "Speed" for `time`. `min`, `max` and a choice are numbers and words in the form written for them: a number as GLSL writes it, `1.`, `.5`, `1e-3`, `-2.0`, with an `f` behind a number that has a point or an exponent; anything else is an error that says what to write.
 2. The declaration is one line with nothing else on it, so that a value can take the place of the author's without moving a line. A `float` needs `min` and `max`. An `int` needs them, whole, or `choices`, counted from 0, each word 1 to 40 characters, no word twice, at least two. A `vec3` is a colour, its parts 0 to 1, and takes neither option. `min` is below `max`; the author's value lies within them (within the choices; a `float` is written with a point, an `int` as a whole decimal number, a `vec3` as `vec3(r, g, b)` or `vec3(v)`).
 3. Or the declaration is `uniform float time;` with `min` at least 0 and 1 within the range. It is the speed of the clock, set once in a shader however many passes and includes it has, and it sets how fast `time`, `timeDelta`, `ftime`, `second` and `subsecond` go for all passes; `frame`, `date` and `fps` stay (ENGINE 2.7).
-4. The host builds the declaration with the chosen value in place of the author's, on the same line, as a literal GLSL of both versions takes there (a float always with a point and every digit it has, never `1e-7` rounded to `0.0`, a whole number as it is, a colour as `vec3(r, g, b)`). While somebody adjusts, it is a uniform of the same name instead, which takes the place of the pragma and the declaration, each line staying where it was, except where the language needs a constant there: then the value stays in the text (ENGINE 2.6). A value that is handed in is never trusted: not a number, or of the wrong length, it is the author's; else it is brought into the range, a whole number rounded.
+4. The host builds the declaration with the chosen value in place of the author's, on the same line, as a literal GLSL of both versions takes there (a float always with a point and every digit it has, never `1e-7` rounded to `0.0`, a whole number as it is, a colour as `vec3(r, g, b)`). While somebody adjusts, it is a uniform instead, with a name no program has, and a `#define` from the constant's name to it takes the place of the pragma and the declaration, each line staying where it was; except where the language needs a constant there or the name means something else as well (a local, a field, a macro, `#ifdef`): then the value stays in the text (ENGINE 2.6). A value that is handed in is never trusted: not a number, or of the wrong length, it is the author's; else it is brought into the range, a whole number rounded.
 5. It may stand in a pass or in an include. Never in an `#if`, except the guard of an include file: its first directive `#ifndef NAME`, the next `#define NAME`, and the `#endif` that closes the first the last. A control is its file and its constant: an include read by two passes, or twice by one, is one control, and the same constant in two files is two. A file nobody reads has none.
 6. Controls are listed in the order of the text: the running shader's, then those of its inputs in their order, each file's in the order its assembled text has them, and then those of the files that only start a pass. The list carries file, constant, name, kind (float, int, choice, colour, speed), range, the author's value, the line of the pragma and of the declaration, and where the declaration and its value stand in that line. A control read only by a shader for `initial` shows at the next restart.
 
@@ -269,7 +276,15 @@ As with `fps`, to the pass **its own draws are the frames**, here its runs: `fra
 
 A pass that reads itself and runs more than once holds three textures: the runs take turns in two, and the one the frame before ended in stays, for passes that read it with `frame=previous` and to draw the frame again. A pass that reads no run of itself holds what it did, one texture or two; `steps` on it is a warning at its line, because each run draws what the one before did. A pass that draws the same picture in every frame (section 7) runs once. `frame` declared without `highp` may be 16 bits and wrap after 32767 runs, 17 seconds at 32 runs and 60 frames a second: a pass with `steps` that reads it so is warned, at the declaration, and so is nobody else. Held by `PassStepsTest`.
 
-Every pass has one color output, no depth attachment, and no blending. Clear every draw destination to `(0,0,0,1)` before drawing, so discarded or unwritten pixels have defined contents.
+**What it draws.** A pass covers its target, unless it has a vertex shader of its own: `X.frag` with `X.vert` beside it in the same folder, both endings spelled so, and no other file. Passes that share a vertex shader share it as code: each `X.vert` includes it. An `X.vert` that is there but cannot be read is an error of the pass, never a pass that covers its target. A shader opened alone, without its folder, reaches nothing beside it and so has none. A file the app makes as `X.vert` beside `X.frag`, from New, Add pass or a line that names it, starts as the smallest vertex shader that runs: twelve points in one wave across the picture, each placed by its `gl_VertexID` (`NewVertex`), without a uniform, which its pass may declare in another precision. A `.vert` is never a pass of its own nor read by an input: Add pass takes the name `X.vert` only beside `X.frag`, writes no `se input` for it, and refuses it elsewhere (`Naming.checkPass`). Run on either file runs the pass. Both are `#version 300 es`; an OpenGL ES 2.0 device refuses it with the message of any `#version 300 es`, and never draws it as something less. The vertex shader is part of the pass: it may have inputs and includes, reads every uniform, and an input of the same name in both files is one input (written twice, it must read the same, or the second is an error). Its target, `se target`, stands in the fragment shader. One line of the vertex shader says what it draws, and without it there is an error whose fix is that line:
+
+```text
+#pragma se draw MODE vertices=N [copies=M] [blend=add|mix]
+```
+
+`MODE` comes first and is GL's own name of what it makes of the vertices: `points`, `lines`, `line_strip`, `line_loop`, `triangles`, `triangle_strip` or `triangle_fan`. `vertices` is what GL counts, 1 to 1,000,000, and each gets its number from GLSL, `gl_VertexID`, from 0. `copies` draws all of them that many times, 1 to 1,000,000 and 1 without it, in one instanced draw, each copy numbered by `gl_InstanceID` from 0. All passes of a frame together, vertices times copies, each as often as it runs, and once more where another starts as it (`initial`), as the first frame draws them, draw at most 1,000,000 (`HostDirective.MAX_VERTICES`), and the pass that goes over is an error at its line. Every mode is the same one draw call with GL's constant for it. The pass's row in the passes sheet says what GL makes of it: `2,000 triangles × 64`, with `line_strip` one line fewer than vertices, `line_loop` as many, strips and fans of triangles two fewer. A point's size is `gl_PointSize`: 1 pixel is promised and the largest is the device's (`GL_ALIASED_POINT_SIZE_RANGE`), which the row says beside the count, `3,000 points, up to 64 px`; a larger one is cut. Such a pass starts every draw as `(0,0,0,0)`, so its alpha says where something was drawn, and its history starts so too. `blend=add` sums what is drawn, `mix` covers what is there by its alpha (`src * a + dst * (1 - a)`, its alpha `a + dst.a * (1 - a)`), in the order of the numbers, into every output. A 32-bit float target is never blended: `blend` into one is an error at the draw line. Without `blend` a later version draws what is nearer over what is behind, with a depth buffer; so that this changes no project that runs, it is an error in this one. `model` and `fit` are kept for later and say so. Each compiler message goes to the file it is about, one without a line to the start of that file. What the driver says when both compile and do not link, a stage that reads more textures than the device gives it among it (OpenGL ES 3.0 promises 16 a stage, some devices have none for vertex shaders), stands in its own words, its line numbers naming no file: at the declarations, where each file compiles them, of the first `in`, `out` or `uniform` it names, in both files (the words `vertex` and `fragment` name a stage, not a variable); else at the vertex shader when it names that stage; else at the fragment shader. The engine guesses none of it from the text.
+
+Every pass has its color outputs and no depth attachment; only a pass with `blend` blends. Clear every draw destination to `(0,0,0,1)` before drawing, or `(0,0,0,0)` for a pass with a vertex shader, so discarded or unwritten pixels have defined contents.
 
 **Initial content.** A pass's history starts as `(0,0,0,1)` unless `initial` names a source. `initial` takes a path exactly as an input does:
 
@@ -320,13 +335,41 @@ A pass that reads only `resolution`, `startRandom`, images and other passes of w
 
 ## 8. Includes and source maps
 
-Support only literal `#include "relative/path.glsl"`. Angle-bracket lookup and macro-generated include operands are errors. Resolve relative to the including file, with no fallback search directories or global library. An included file must be text in the language of the file that includes it. Includes may be nested.
+Two literal forms name an include, and each has one place to look:
+
+- `#include "relative/path.glsl"` looks beside the including file, and nowhere else.
+- `#include <noise/simplex.glsl>` looks in `lib/` of the project folder, and nowhere else: the file is `lib/noise/simplex.glsl`.
+
+The project folder is that of the pass file being compiled, also for a line inside an included file; in a file that nothing runs, it is that file's own. This is `glslc -I lib`, one include path for one program, so what builds here means the same there. Less is accepted than there: a quoted path is not looked for in `lib/`, and a `<...>` that leaves `lib/` is an error. The message for a missing file names the full path and the project folder. In a pass file of no project, `<...>` is an error that says so, and that a `main.frag` or a `shader-project.json` makes the folder one; in a document opened alone it is the diagnostic of section 1, which offers Open folder.
+
+The file that marks the project folder, and the nearer places where none was found, are dependencies of the build. Share, Save a copy and a wallpaper's snapshot keep the marker; where it is a `main.frag` that is not read, the copy has a manifest instead.
+
+Macro-generated include operands are errors. An included file must be text in the language of the file that includes it. Includes may be nested.
 
 Include expansion is static source assembly before driver preprocessing: every literal include must resolve even inside `#if 0`. Ordinary include guards control the resulting GLSL, but do not make files optional. Reject include-stack cycles even if guards would terminate them. Repeated acyclic includes are expanded repeatedly; no implicit include-once behavior. `#pragma once` is not supported: warn where it appears and point to include guards, because the driver would ignore it and report confusing redefinitions. Document this intentionally smaller contract in editor help.
 
 Track conditional nesting in each physical file and reject unbalanced conditional boundaries across include files. Includes do not supply or replace `#version`: reject version directives in included files. The entry retains ownership of version and extension requirements; do not hoist extensions silently. Existing engine-injected extension directives must retain valid GLSL ordering.
 
 Map every prepared line back to original file and line, preserving an include stack where useful. Map engine-generated lines to an explicit generated-source origin, not an arbitrary user line. Retain raw compiler logs and show them when a driver log cannot be mapped reliably. Native host metadata in an included file is an error with that file's location.
+
+### 8.1 Libraries
+
+A library is an ordinary folder, and may be a project like any other. Writing one's own, using it and updating its copies needs no connection, no account and no author name. An id such as `anna/noise` exists only once it is published; a connection is needed only to fetch from the community or publish to it.
+
+A project that uses a library holds a copy of its files in `lib/<name>/`. Its manifest says where each came from, a published one by its id and version, one's own by the path to its folder:
+
+```json
+{"libraries": {"noise": "anna/noise@3", "glow": "../glow"}}
+```
+
+The key is the folder in `lib/`: one path segment without `>` or a dot at its start; keys that differ only in case are an error. The value is the id, `@`, and the version, a whole number from 1; or a path that begins with `../`, from the folder of the manifest. **A build never asks for it**: it reads the files in `lib/`, and a folder there that the manifest does not name works the same. Only adding a library, looking for a newer version and comparing with one's own read the value, when the user taps, one library at its own source. Nothing is searched, indexed or fetched otherwise.
+
+- **What is copied** is the library's folder without its manifest, its `main.frag` and its `lib/`, and with its `LICENSE` and notices, also where they lay above the folder. A library whose files name one outside what is copied cannot be added; the message names the line.
+- **Inside a library** its own files name each other with `"..."`.
+- **A library that uses a library** says `<sdf/shapes.glsl>` and names `sdf` in its own manifest. All of them lie side by side in the `lib/` of the project that is built, so there is one copy and one version of each name. Adding or updating a library adds those it names that are missing, and says which; one that is there in an older version than named is reported and stays. Where the name is taken by a library of another source, the new one is not added, and the message names both.
+- **Two functions of one name** and the same parameters are a compile error, as in C, and the message names both places. The app renames nothing; the way out is another name, in one's own code or in the copy. A file included twice without an include guard gives the same error.
+- **The copy is the project's own file** and may be edited. A newer version replaces the folder: the app first names the files that would change or go, and offers to keep the old folder beside it (`lib/noise 2/`).
+- **A copy of one's own library** is compared with it on a tap. Where they differ, either one can be put into the place of the other: the app shows when each was changed, preselects the later, and offers to keep the old files as above. The library's own manifest, `main.frag` and `lib/` stay. Where the path leads to no folder any more, the app asks once for the folder and writes the new path.
 
 ## 9. Diagnostics and revision activation
 
@@ -340,11 +383,11 @@ Follow UX.md for the native picker, saving in place, external edits, drafts, and
 
 Render immutable snapshots of the selected dependency closure, overlaid with current drafts. Do not clone or recursively read an entire folder on open. Capture each required file once for a build; all consumers of it use those bytes. Check available revisions/content on acquisition and before publishing when practical. Retry/report observed concurrent changes. Providers need not offer a transaction across files, so do not claim a globally atomic external snapshot. Once acquired, candidate bytes remain immutable: no lazy read of newer provider content midway through preparation/drawing.
 
-Share and Save a copy gather the selected entry plus the transitive closure of shader inputs, literal includes, and local images, following both current and previous edges. Never implicitly copy unrelated files from the opened folder. Preserve root-relative paths so relative references remain valid. A dependency-free shader may be shared as a single shader document only when no manifest metadata is required to preserve its meaning. Otherwise use a ZIP with no enclosing synthetic directory; include a minimal v1 manifest when needed to make the selected entry portable. Adjust the manifest only in the copy, never as a side effect in the source folder. Allow explicit extra files; omit app state and VCS administration directories. Save a copy uses the same collection rules and switches to the copy only on successful completion.
+Share and Save a copy gather the selected entry plus the transitive closure of shader inputs, literal includes, and local images, following both current and previous edges. Where that closure holds a file of a library the manifest names, its whole folder goes along, its licence with it, and so does the manifest of each project whose libraries are read. Never implicitly copy unrelated files. Preserve root-relative paths so relative references remain valid. A dependency-free shader may be shared as a single shader document only when no manifest metadata is required to preserve its meaning. Otherwise use a ZIP in which every project lies in a folder; one that is the root itself gets a folder of its name; include a minimal v1 manifest when needed to make the selected entry portable. Adjust the manifest only in the copy, never as a side effect in the source folder: what leaves the app has no entry with a path to a library of one's own, which means nothing elsewhere, while its files in `lib/` go along; Save a copy writes the path from the new place, or leaves it out where the new root does not hold the library. Allow explicit extra files; omit app state and VCS administration directories. Save a copy uses the same collection rules and switches to the copy only on successful completion.
 
 Sharing does not require successful compilation. Dependency collection is a tolerant use of the same lexer/path rules, not a second guessed language. If malformed directives, missing files, or unreadable resources prevent complete collection, identify them and allow explicit extras or an acknowledged incomplete source package. Never describe that package as self-contained. Invalid/unsupported existing manifests are not silently downgraded; an incomplete source export retains that file as-is, with the limitation shown.
 
-ZIP import rejects unsafe paths, duplicate normalized entries, links, and bounded-size/count violations before publishing. If every entry lies under one top-level directory, as in archives produced by code-hosting sites, that directory is the project root. Extract into a new unused folder at the chosen destination, using app-private staging for validation where necessary. A structurally safe archive with invalid/unsupported shader configuration may still be extracted and browsed; preserve its manifest and report the render error. Never overwrite unrelated destination files. Local publication can be atomic; arbitrary document providers cannot promise atomic multi-file writes. On failure retain drafts/staging as needed for retry and report partial destination writes without selecting them as a successful copy/import.
+ZIP import rejects unsafe paths, duplicate normalized entries, links, and bounded-size/count violations before publishing. If every entry lies under one top-level directory, as in archives produced by code-hosting sites, that directory is the root. Extract into a new unused folder at the chosen destination, using app-private staging for validation where necessary. A structurally safe archive with invalid/unsupported shader configuration may still be extracted and browsed; preserve its manifest and report the render error. Never overwrite unrelated destination files. Local publication can be atomic; arbitrary document providers cannot promise atomic multi-file writes. On failure retain drafts/staging as needed for retry and report partial destination writes without selecting them as a successful copy/import.
 
 Wallpaper application captures the selected dependency closure from the current valid requested revision and its selected entry. Publish its installed app-private snapshot reference atomically. Never apply an older successful preview by accident. The installed snapshot must survive source permission loss and process recreation without depending on the provider.
 
