@@ -132,10 +132,8 @@ public class Breadcrumbs extends ScrollView {
 		if (MeasureSpec.getMode(heightSpec) != MeasureSpec.UNSPECIFIED) {
 			Resources resources = getResources();
 			heightSpec = MeasureSpec.makeMeasureSpec(
-					Math.min(MeasureSpec.getSize(heightSpec), compact
-							? resources.getDimensionPixelSize(
-									R.dimen.se_tap_target)
-							: PathLayout.maxHeight(MeasureSpec.getSize(heightSpec),
+					Math.min(MeasureSpec.getSize(heightSpec),
+							PathLayout.maxHeight(MeasureSpec.getSize(heightSpec),
 									resources.getDimensionPixelSize(
 											R.dimen.navigation_path_reserve),
 									resources.getDimensionPixelSize(
@@ -143,6 +141,11 @@ public class Breadcrumbs extends ScrollView {
 					MeasureSpec.AT_MOST);
 		}
 		super.onMeasure(widthSpec, heightSpec);
+		if (compact) {
+			// The last line and nothing of the one above it.
+			setMeasuredDimension(getMeasuredWidth(),
+					Math.min(getMeasuredHeight(), row.lastLine()));
+		}
 	}
 
 	@Override
