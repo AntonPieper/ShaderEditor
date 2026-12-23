@@ -51,6 +51,14 @@ public class ControlPanelTest {
 	}
 
 	@Test
+	public void aColourIsShortAndTheSameColour() {
+		assertEquals(0.196, ColourControl.part(50), 0);
+		for (int part = 0; part < 256; ++part) {
+			assertEquals(part, Math.round(ColourControl.part(part) * 255));
+		}
+	}
+
+	@Test
 	public void aFingerStopsAtTheAuthorsValueAndAKeyDoesNot() {
 		assertEquals(0.3, value(DROPS, 31.5f, true), 0);
 		assertEquals(0.33, value(DROPS, 33, true), 1e-6);
