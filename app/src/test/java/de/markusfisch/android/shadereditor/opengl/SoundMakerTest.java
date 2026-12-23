@@ -212,7 +212,8 @@ public class SoundMakerTest {
 			var message = super.readFloats(width, height, buffer);
 			var draw = draws.get(draws.size() - 1);
 			int sample = (int) draw.uniforms().get("soundSample")[0];
-			if (sample != 0 && draw.uniforms().containsKey("reads") &&
+			if (sample != 0 && programs.get(draw.program())
+					.getTextureUnit("backbuffer") > -1 &&
 					!Integer.valueOf(sample - BLOCK).equals(holds.get(
 							draw.units().get(programs.get(draw.program())
 									.getTextureUnit("backbuffer"))))) {
@@ -548,6 +549,24 @@ public class SoundMakerTest {
 	}
 
 	// The first block of a program that did not draw block last.
+	// What waits takes over after the silence, and it reads no past: it
+	// goes on with the picture, though the one before read its own.
+	@Test
+	public void anEditWhileSilentThatDropsThePastGoesOnWithThePicture() {
+		show(PAST);
+		sound.setAudible(true);
+		until(5);
+		silentForASecond();
+		int last = device.blocks.size() - 1;
+		int heard = told.availablePermits();
+		show("uniform vec2 touch; uniform float nothingProvidesThis;");
+		told.acquireUninterruptibly(heard + 1);
+		sound.setAudible(true);
+		int first = untilAnotherProgram(last);
+		assertTrue("began at " + device.sample(first),
+				device.sample(first) > 40000);
+	}
+
 	private int untilAnotherProgram(int last) {
 		int old = device.blocks.get(last).program();
 		int at = last;
