@@ -558,8 +558,9 @@ public class MainActivity extends AppCompatActivity {
 						uiManager.fullScreen().isActive()) {
 					return null;
 				}
-				Snackbar snackbar = Message.whole(Snackbar.make(
-								mainCoordinator, error, Snackbar.LENGTH_LONG))
+				Snackbar snackbar = Snackbar.make(mainCoordinator,
+								error,
+								Snackbar.LENGTH_LONG)
 						.setAction(R.string.details,
 								v -> editorFragment.showErrors());
 				moveSnackBarUnderActionBar(snackbar.getView());
