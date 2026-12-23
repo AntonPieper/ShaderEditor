@@ -2,12 +2,57 @@ package de.markusfisch.android.shadereditor.editor;
 
 import static org.junit.Assert.assertEquals;
 
+import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
+
 import org.junit.Test;
 
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 
 public class InsertTextureTest {
+	private static final String NOTES = "#pragma se input " +
+			"\"MicrophoneNotes.frag\"\nuniform sampler2D notes;";
+
+	@Test
+	public void whatAFileReadsAlreadyIsFoundWhereItIsRead() {
+		var edited = ProjectPath.parse("Mic/N1.frag").value();
+		String text = "precision mediump float;\n" +
+				"#pragma se input \"MicrophoneNotes.frag\"\n" +
+				"uniform sampler2D microphoneNotes;\n" +
+				"// #pragma se input microphone\n" +
+				"#pragma se input microphone filter=linear\n" +
+				"uniform highp sampler2D samples;\n";
+		assertEquals(2, InsertTexture.readAlready(NOTES, text, edited));
+		assertEquals(5, InsertTexture.readAlready(MicrophoneNotes.SAMPLES,
+				text, edited));
+		// The same file by another way to it, and not another file.
+		assertEquals(2, InsertTexture.readAlready("#pragma se input " +
+				"\"../Mic/MicrophoneNotes.frag\"\nuniform sampler2D a;",
+				text, edited));
+		assertEquals(0, InsertTexture.readAlready("#pragma se input " +
+				"\"MicrophoneNotes 2.frag\"\nuniform sampler2D a;", text,
+				edited));
+		// A comment reads nothing.
+		assertEquals(0, InsertTexture.readAlready(MicrophoneNotes.SAMPLES,
+				"// #pragma se input microphone\n", edited));
+		assertEquals(0, InsertTexture.readAlready("uniform float time;",
+				text, edited));
+	}
+
+	@Test
+	public void onlyNotesNeedsAFolderThatCanBeWritten() {
+		assertEquals(InsertTexture.Bringing.READ_ONLY,
+				InsertTexture.bringing(NOTES, true));
+		assertEquals(InsertTexture.Bringing.BRING,
+				InsertTexture.bringing(NOTES, false));
+		// Samples writes no file, so it goes in as any edit does.
+		assertEquals(InsertTexture.Bringing.PLACE,
+				InsertTexture.bringing(MicrophoneNotes.SAMPLES, true));
+		assertEquals(InsertTexture.Bringing.BRING, InsertTexture.bringing(
+				"#pragma se input \"noise.png\"\nuniform sampler2D a;",
+				true));
+	}
+
 	@Test
 	public void thePathIsFromTheEditedFilesFolder() {
 		assertEquals("textures/noise.png",

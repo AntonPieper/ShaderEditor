@@ -34,7 +34,8 @@ public class ExampleCoverageTest {
 				+ "not turned with the screen and from the game rotation vector, "
 				+ "whose north is arbitrary; rotationMatrix already falls back to it");
 		EXEMPT.put("soundRate", "the microphone row of #pragma se input microphone "
-				+ "has it; an example comes with the notes library that reads it");
+				+ "has it, and the notes library Add input writes reads it; "
+				+ "no example does yet");
 		EXEMPT.put("runtime", "new from upstream; a wallpaper example follows separately");
 	}
 
