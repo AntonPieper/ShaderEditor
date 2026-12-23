@@ -1014,7 +1014,7 @@
 	<string name="controls_hue">Колір</string>
 	<string name="controls_strength">Насиченість</string>
 	<string name="controls_brightness">Яскравість</string>
-	<string name="controls_kept">%1$s на цьому телефоні так і залишиться.</string>
+	<string name="controls_kept">%1$s на цьому телефоні так і залишиться. Копія, якою ви поділитеся, виглядатиме так само.</string>
 	<string name="about_shader">Про шейдер %s</string>
 	<string name="about_licence">ліцензія %s</string>
 	<string name="about_licence_other">власна ліцензія</string>

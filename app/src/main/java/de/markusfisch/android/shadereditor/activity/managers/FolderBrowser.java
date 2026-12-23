@@ -98,6 +98,9 @@ final class FolderBrowser {
 	// The shaders of other people in Explore, or null where none are.
 	@Nullable
 	private OtherShaders others;
+	// Puts a repository's address under the path, or null.
+	@Nullable
+	private GitDrawer git;
 	@Nullable
 	private final FolderSource.Opener opener;
 	@Nullable
@@ -181,6 +184,10 @@ final class FolderBrowser {
 	/** Takes what lists the shaders of other people in Explore. */
 	void setOthers(@Nullable OtherShaders others) {
 		this.others = others;
+	}
+
+	void setGit(@Nullable GitDrawer git) {
+		this.git = git;
 	}
 
 	@Nullable
@@ -672,12 +679,15 @@ final class FolderBrowser {
 
 	@NonNull
 	private Listing list(@NonNull Level level) {
-		return level.key() == null
+		Listing listed = level.key() == null
 				? storageRoot.list()
 				: source(level.key()).at(level).list(ShaderEditorApp
 						.preferences.sortByLastModification()
 						? Order.CHANGED
 						: Order.BY_NAME);
+		return git != null
+				? git.decorate(level, listed, subtitle)
+				: listed;
 	}
 
 	private void show() {

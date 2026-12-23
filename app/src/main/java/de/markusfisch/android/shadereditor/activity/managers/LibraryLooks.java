@@ -19,6 +19,7 @@ import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.OwnNumbers;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -54,6 +55,7 @@ public final class LibraryLooks {
 	@Nullable
 	private ProjectPath wallpaper;
 	private int runs;
+	private final LastRun lastRun = new LastRun();
 	// What the preview was given last, made of the texts of ranGeneration.
 	@Nullable
 	private String ranKey;
@@ -66,6 +68,22 @@ public final class LibraryLooks {
 	// have found the one before it.
 	private int keeps;
 	private boolean destroyed;
+
+	// Whether the run asked last came before the library was known, so that
+	// it has not the quality kept there. The library stays known as long as
+	// the process: a screen made again by a turn runs with it at once.
+	static final class LastRun {
+		private boolean missed;
+
+		void asked(@Nullable String library) {
+			missed = library == null;
+		}
+
+		// library is known now; shown is the folder of what runs.
+		boolean missed(@NonNull String library, @Nullable String shown) {
+			return missed && library.equals(shown);
+		}
+	}
 
 	/** Hears a picture kept for a file of a folder. */
 	public interface Pictured {
@@ -97,6 +115,14 @@ public final class LibraryLooks {
 	}
 
 	/**
+	 * Return whether what runs, of the folder shown, was asked for before
+	 * library was known, and so has to run again at the quality kept there.
+	 */
+	public boolean missed(@NonNull String library, @Nullable String shown) {
+		return lastRun.missed(library, shown);
+	}
+
+	/**
 	 * Hand run the quality to run running of the folder key at: the one
 	 * the library keeps for it, else fallback. Of several runs asked,
 	 * only the last is answered: an older run is replaced by a newer.
@@ -104,6 +130,7 @@ public final class LibraryLooks {
 	public void quality(@Nullable String key, @Nullable ProjectPath running,
 			float fallback, @NonNull Quality run) {
 		int asked = ++runs;
+		lastRun.asked(projects.libraryKey());
 		read(key, running, fallback, (quality, limit) -> {
 			if (asked == runs) {
 				// Kept with the shader like its quality; none outside
@@ -275,6 +302,8 @@ public final class LibraryLooks {
 			return;
 		}
 		boolean ofLibrary = inLibrary(key);
+		OwnNumbers.Source numbers = projects.numbers(project,
+				UniformTable.builtins());
 		project.prepare(UniformTable.builtins(), build -> {
 			Preparation preparation = build != null
 					? build.preparation()
@@ -284,7 +313,7 @@ public final class LibraryLooks {
 			read(key, entry, fallback, (quality, limit) -> projects.setWallpaper(
 					preparation, entry, quality, limit,
 					ofLibrary ? entry : null,
-					ofLibrary ? null : project.name(),
+					ofLibrary ? null : project.name(), numbers,
 					problem -> {
 						if (destroyed) {
 							return;

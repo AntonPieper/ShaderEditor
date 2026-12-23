@@ -39,6 +39,21 @@ final class ToolbarSpace {
 	}
 
 	/**
+	 * Return whether the extra keys step aside for the code, after the
+	 * toolbar: only while an on-screen keyboard is open over code that is
+	 * shown, and not even one line of it would be left with them. They are
+	 * typed with, so they stay longer than the toolbar.
+	 *
+	 * @param typing     an on-screen keyboard is open over code shown
+	 * @param room       height of the code with the extra keys in their
+	 *                   place
+	 * @param lineHeight height of one line of code
+	 */
+	static boolean keysStepAside(boolean typing, int room, int lineHeight) {
+		return typing && room < lineHeight;
+	}
+
+	/**
 	 * Return whether Find puts its row that replaces beside the find row
 	 * instead of under it: only while it replaces, and the code would
 	 * show fewer than {@link #MIN_LINES} lines with the rows one under

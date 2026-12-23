@@ -909,7 +909,7 @@
 	<string name="controls_hue">颜色</string>
 	<string name="controls_strength">饱和度</string>
 	<string name="controls_brightness">亮度</string>
-	<string name="controls_kept">%1$s 在这部手机上会保持这样。</string>
+	<string name="controls_kept">%1$s 在这部手机上会保持这样。你分享的副本也是这样。</string>
 	<string name="about_shader">关于 %s</string>
 	<string name="about_licence">%s 许可证</string>
 	<string name="about_licence_other">自有许可证</string>
