@@ -1,0 +1,937 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
+
+import android.content.Context;
+import android.hardware.SensorEventListener;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.lifecycle.LifecycleOwner;
+
+import org.junit.After;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import de.markusfisch.android.shadereditor.hardware.MicInputListener;
+import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
+import de.markusfisch.android.shadereditor.project.BuiltinNames;
+import de.markusfisch.android.shadereditor.project.Control;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.tuning.ControlValues;
+
+// The whole way from a plan to the loudspeaker, with a GL device and a
+// loudspeaker that take the next block when the test says so: no test
+// waits for a time.
+public class SoundMakerTest {
+	private static final int BLOCK = SoundPlayer.BLOCK;
+	private static final String MAIN = "void main() {}";
+	// A sound that reads the block before; what else it reads keeps its
+	// blocks from being made ahead.
+	private static final String PAST = "uniform sampler2D backbuffer; " +
+			"uniform vec2 touch; uniform float time, reads;";
+	private static final String ES3 = "GL_EXT_color_buffer_half_float";
+
+	private static final class Host implements EngineHost, SoundPlayer.Opener,
+			SoundPlayer.Speaker {
+		final List<short[]> written = Collections.synchronizedList(
+				new ArrayList<>());
+		final Semaphore began = new Semaphore(0);
+		final Semaphore take = new Semaphore(0);
+		final Semaphore closed = new Semaphore(0);
+		final AtomicInteger opened = new AtomicInteger();
+		final AtomicInteger microphones = new AtomicInteger();
+		// The sensors registered now, of every kind.
+		final Map<SensorEventListener, Integer> sensors =
+				new ConcurrentHashMap<>();
+		// How often one was registered; a permit for each that began and
+		// for each that ended.
+		final AtomicInteger registered = new AtomicInteger();
+		final Semaphore registrations = new Semaphore(0);
+		final Semaphore unregistered = new Semaphore(0);
+		volatile Runnable lost;
+
+		@NonNull
+		@Override
+		public SensorRegistry sensors() {
+			return new SensorRegistry() {
+				@Override
+				public boolean register(@NonNull SensorEventListener listener,
+						int sensorType, int period) {
+					sensors.put(listener, sensorType);
+					registered.incrementAndGet();
+					registrations.release();
+					return true;
+				}
+
+				@Override
+				public void unregister(@NonNull SensorEventListener listener) {
+					sensors.remove(listener);
+					unregistered.release();
+				}
+			};
+		}
+
+		@NonNull
+		@Override
+		public SoundPlayer.Opener speaker() {
+			return this;
+		}
+
+		@Override
+		public int soundRate() {
+			return rate();
+		}
+
+		@Override
+		public int rate() {
+			return 48000;
+		}
+
+		@NonNull
+		@Override
+		public SoundPlayer.Speaker open(@NonNull Runnable lost) {
+			this.lost = lost;
+			opened.incrementAndGet();
+			return this;
+		}
+
+		@Override
+		public int buffer() {
+			return 0;
+		}
+
+		@Override
+		public boolean write(@NonNull short[] pairs) {
+			written.add(pairs.clone());
+			began.release();
+			take.acquireUninterruptibly();
+			return true;
+		}
+
+		@Override
+		public long played() {
+			return 0;
+		}
+
+		@Override
+		public void close() {
+			closed.release();
+		}
+
+		@NonNull
+		@Override
+		public Context context() {
+			throw new UnsupportedOperationException();
+		}
+
+		@Override
+		public boolean onPermissionNeeded(@NonNull String permission,
+				@NonNull Runnable granted, @NonNull Runnable denied) {
+			throw new AssertionError(permission);
+		}
+
+		@Override
+		public boolean onNotificationAccessNeeded() {
+			return false;
+		}
+
+		@Nullable
+		@Override
+		public LifecycleOwner cameraOwner() {
+			return null;
+		}
+
+		// Counts what would open it.
+		@NonNull
+		@Override
+		public MicInputListener.Opener microphone() {
+			return new MicInputListener.Opener() {
+				@Override
+				public boolean allowed() {
+					return true;
+				}
+
+				@Nullable
+				@Override
+				public MicInputListener.Recorder open() {
+					microphones.incrementAndGet();
+					return null;
+				}
+
+				@Override
+				public int rate() {
+					return 48000;
+				}
+
+				@Override
+				public int window() {
+					return 1792;
+				}
+			};
+		}
+	}
+
+	// Every draw is told, so a test waits for the block it is about.
+	private static final class Device extends FakeGlDevice {
+		final List<Draw> blocks = Collections.synchronizedList(
+				new ArrayList<>());
+		final Semaphore read = new Semaphore(0);
+		// The first sample of the block that a texture holds.
+		private final Map<Integer, Integer> holds = new HashMap<>();
+		// The first sample of each block that read another than the one
+		// before it.
+		final List<Integer> lost = Collections.synchronizedList(
+				new ArrayList<>());
+
+		@Override
+		void clear(int mask) {
+			super.clear(mask);
+			holds.remove(target());
+		}
+
+		@Nullable
+		@Override
+		String readFloats(int width, int height,
+				@NonNull java.nio.Buffer buffer) {
+			var message = super.readFloats(width, height, buffer);
+			var draw = draws.get(draws.size() - 1);
+			int sample = (int) draw.uniforms().get("soundSample")[0];
+			if (sample != 0 && programs.get(draw.program())
+					.getTextureUnit("backbuffer") > -1 &&
+					!Integer.valueOf(sample - BLOCK).equals(holds.get(
+							draw.units().get(programs.get(draw.program())
+									.getTextureUnit("backbuffer"))))) {
+				lost.add(sample);
+			}
+			holds.put(draw.target(), sample);
+			blocks.add(draw);
+			read.release();
+			return message;
+		}
+
+		int sample(int block) {
+			return (int) blocks.get(block).uniforms().get("soundSample")[0];
+		}
+	}
+
+	private final Host host = new Host();
+	private final Device device = new Device();
+	private final EngineInputs inputs = new EngineInputs();
+	private final Semaphore told = new Semaphore(0);
+	private final Semaphore silenced = new Semaphore(0);
+	private final Semaphore contextClosed = new Semaphore(0);
+	private final AtomicInteger contexts = new AtomicInteger();
+	private int version = 3;
+	// What happens while the sound is not built yet, on its thread.
+	private Runnable opening = () -> {
+	};
+	private final EngineSound sound = new EngineSound(host, inputs, () -> {
+		contexts.incrementAndGet();
+		return new SoundContext() {
+			@NonNull
+			@Override
+			public GlDevice device() {
+				return device;
+			}
+
+			@Override
+			public int open() {
+				opening.run();
+				return version;
+			}
+
+			@Override
+			public void close() {
+				contextClosed.release();
+			}
+		};
+	}, told::release, silenced::release);
+
+	public SoundMakerTest() {
+		device.extensions = ES3;
+		inputs.resize(100, 200);
+	}
+
+	@After
+	public void end() {
+		sound.end();
+		host.take.release(1000000);
+	}
+
+	private static PlanShader shader(String... song) {
+		return shaderOf(lines("uniform int soundSample;",
+				String.join("\n", song), MAIN));
+	}
+
+	private static PlanShader shaderOf(String song) {
+		return new PlanShader(prepare("main.frag", lines("",
+				"#pragma se sound \"Song.frag\"", MAIN),
+				"Song.frag", song), 1f, "fix");
+	}
+
+	private void show(String... song) {
+		sound.show(shader(song), true);
+	}
+
+	// The blocks up to this one are drawn, a loudspeaker block for each.
+	private void until(int blocks) {
+		while (device.blocks.size() < blocks) {
+			host.take.release();
+			device.read.acquireUninterruptibly();
+		}
+	}
+
+	@Test
+	public void aShaderWithoutASoundMakesNothingForIt() {
+		// Every call on the host throws or counts.
+		sound.setAudible(true);
+		sound.show(new PlanShader(prepare("main.frag", MAIN), 1f, "fix"),
+				false);
+		sound.setPaused(true);
+		sound.restart();
+		sound.applyTuning();
+		assertEquals(0, sound.heard(Playback.Draw.FRAME, 1));
+		assertFalse(sound.hearsTouch());
+		assertFalse(sound.takeFresh());
+		assertTrue(sound.problems().isEmpty());
+		assertEquals(0, contexts.get());
+		assertEquals(0, host.opened.get());
+		assertTrue(device.calls.isEmpty());
+	}
+
+	@Test
+	public void silentItIsBuiltButNothingIsDrawnOrOpened() {
+		show("uniform float nothingProvidesThis;");
+		// The warning of the build comes although it is silent.
+		told.acquireUninterruptibly();
+		assertTrue(sound.takeFresh());
+		assertEquals(path("Song.frag"), sound.problems().get(0).file());
+		sound.end();
+		contextClosed.acquireUninterruptibly();
+		assertEquals(0, host.opened.get());
+		assertTrue(device.blocks.isEmpty());
+		assertTrue(device.live.isEmpty());
+	}
+
+	@Test
+	public void drawsBlocksOf256FromItsSample() {
+		device.floats = draw -> new float[]{.1f, -.1f, 9, 9};
+		show("uniform float time, timeDelta; uniform vec2 resolution;",
+				"uniform vec2 touch;");
+		sound.setAudible(true);
+		until(3);
+		for (int i = 0; i < 3; ++i) {
+			var uniforms = device.blocks.get(i).uniforms();
+			assertEquals(i * BLOCK, device.sample(i));
+			assertEquals(256f, uniforms.get("resolution")[0], 0);
+			assertEquals(1f, uniforms.get("resolution")[1], 0);
+		}
+		// Two are made before they are due, and no more: it reads a touch.
+		assertTrue(device.blocks.size() <= host.written.size() + 2);
+	}
+
+	@Test
+	public void aTouchIsReadAtEveryBlock() {
+		show("uniform vec2 touch;");
+		sound.setAudible(true);
+		until(1);
+		inputs.post(new Touch(Touch.DOWN,
+				new float[]{50, 100, 1}, 1));
+		// Those under way may not have it yet.
+		until(6);
+		assertTrue(sound.hearsTouch());
+		// In the pixels of the block: the middle of 256 samples.
+		assertEquals(128f, device.blocks.get(5).uniforms().get("touch")[0],
+				0f);
+		// The picture has not missed that it began.
+		assertTrue(inputs.capture(0, 3).touchBegan);
+		assertFalse(inputs.capture(1, 3).touchBegan);
+	}
+
+	@Test
+	public void whatReadsNothingThatChangesIsMadeASecondAhead() {
+		show("uniform float time;");
+		sound.setAudible(true);
+		// Not one block was taken from the loudspeaker.
+		device.read.acquireUninterruptibly(48000 / BLOCK);
+		assertTrue(host.written.size() <= 1);
+		for (int i = 0; i < 48000 / BLOCK; ++i) {
+			assertEquals(i * BLOCK, device.sample(i));
+		}
+	}
+
+	@Test
+	public void theBlockBeforeIsReadAndNotMadeAhead() {
+		show("uniform sampler2D backbuffer;");
+		sound.setAudible(true);
+		until(4);
+		assertTrue(device.blocks.size() <= host.written.size() + 2);
+		int unit = device.programs.get(device.blocks.get(0).program())
+				.getTextureUnit("backbuffer");
+		for (int i = 1; i < 4; ++i) {
+			assertEquals(device.blocks.get(i - 1).target(),
+					(int) device.blocks.get(i).units().get(unit));
+		}
+	}
+
+	// A new build draws the block the old one drew, from the same block
+	// before, and goes on from there: one fades into the other.
+	@Test
+	public void aNewBuildGoesOnFromTheSampleAndFadesIn() {
+		device.floats = draw -> draw.uniforms().containsKey("b")
+				? new float[]{.2f, .2f, 0, 0}
+				: new float[]{-.2f, -.2f, 0, 0};
+		show("uniform sampler2D backbuffer; uniform float a; uniform vec2 touch;");
+		sound.setAudible(true);
+		until(20);
+		int old = device.blocks.get(0).program();
+		// Asked now: the swap deletes the program.
+		int unit = device.programs.get(old).getTextureUnit("backbuffer");
+		show("uniform sampler2D backbuffer; uniform float b; uniform vec2 touch;");
+		int at = device.blocks.size();
+		while (device.blocks.get(device.blocks.size() - 1).program() == old) {
+			until(++at);
+		}
+		int first = device.blocks.size() - 1;
+		while (device.blocks.get(first - 1).program() != old) {
+			--first;
+		}
+		until(first + 3);
+		assertEquals(device.sample(first - 1), device.sample(first));
+		assertEquals(device.sample(first) + BLOCK, device.sample(first + 1));
+		var was = device.blocks.get(first - 1);
+		var now = device.blocks.get(first);
+		assertEquals(was.target(), now.target());
+		int newUnit = device.programs.get(now.program())
+				.getTextureUnit("backbuffer");
+		assertEquals(was.units().get(unit), now.units().get(newUnit));
+	}
+
+	@Test
+	public void anUnusedOutputKeepsTheBlockBefore() {
+		String song = lines("#version 300 es", "uniform int soundSample;",
+				PAST, "layout(location = 0) out vec4 color;");
+		sound.show(shaderOf(song + MAIN), true);
+		sound.setAudible(true);
+		until(5);
+		int last = device.blocks.size() - 1;
+		sound.show(shaderOf(song + lines(
+				"layout(location = 1) out vec4 unused;", MAIN)), true);
+		int first = untilAnotherProgram(last);
+		assertNotEquals(0, device.sample(first));
+		until(first + 4);
+		assertEquals(List.of(), device.lost);
+	}
+
+	// The first pictures are drawn while the sound is still built.
+	@Test
+	public void aSoundWithAPastBeginsAtItsFirstSampleHoweverLate() {
+		opening = () -> sound.heard(Playback.Draw.FRAME, .25f);
+		sound.setAudible(true);
+		show(PAST);
+		until(5);
+		assertEquals(0, device.sample(0));
+		assertEquals(4 * BLOCK, device.sample(4));
+		assertEquals(List.of(), device.lost);
+	}
+
+	@Test
+	public void anEditBeforeTheFirstBlockLosesNoPast() {
+		opening = () -> {
+			sound.heard(Playback.Draw.FRAME, .25f);
+			show(PAST, "uniform float b;");
+		};
+		sound.setAudible(true);
+		show(PAST);
+		until(5);
+		assertEquals(0, device.sample(0));
+		assertEquals(List.of(), device.lost);
+	}
+
+	// Silent, the picture's time went on, and no block was made of it.
+	@Test
+	public void aSoundWithAPastBeginsAnewAfterItWasNotMade() {
+		show(PAST);
+		sound.setAudible(true);
+		until(5);
+		silentForASecond();
+		int last = device.blocks.size() - 1;
+		sound.setAudible(true);
+		int first = firstSinceSilence(last);
+		assertEquals(0, device.sample(first));
+		until(first + 4);
+		assertEquals(List.of(), device.lost);
+	}
+
+	// One without a past is the same at any sample.
+	@Test
+	public void aSoundWithoutAPastGoesOnWithThePicture() {
+		show("uniform vec2 touch;");
+		sound.setAudible(true);
+		until(5);
+		silentForASecond();
+		int last = device.blocks.size() - 1;
+		sound.setAudible(true);
+		assertTrue(device.sample(firstSinceSilence(last)) > 48000);
+	}
+
+	// Made a second ahead, what waits is made again with the new value.
+	@Test
+	public void aControlOfTheSoundReachesTheBlocksNotHeardYet() {
+		var author = shader("#pragma se control min=0 max=1",
+				"const float LOUD = 0.5;",
+				"float loud() { return LOUD; }").preparation();
+		var open = ControlValues.prepare(author, path("main.frag"), Map.of(),
+				true, BuiltinNames.ALL);
+		var key = new Control.Key(path("Song.frag"), "LOUD");
+		String name = open.build().uniforms().get(key).tuning().name();
+		sound.show(new PlanShader(open.preparation(), 1f, "fix",
+				open.build().tunings(), null), true);
+		sound.setAudible(true);
+		device.read.acquireUninterruptibly(48000 / BLOCK);
+		assertEquals(.5f, device.blocks.get(0).uniforms().get(name)[0], 0f);
+		int made = device.blocks.size();
+		assertTrue(open.build().set(key, new double[]{.25}));
+		sound.applyTuning();
+		int at = made;
+		device.read.drainPermits();
+		while (at >= device.blocks.size() || device.blocks.get(at).uniforms()
+				.get(name)[0] != .25f) {
+			if (at < device.blocks.size()) {
+				++at;
+			} else {
+				device.read.acquireUninterruptibly();
+			}
+		}
+		assertTrue(device.sample(at) < made * BLOCK);
+	}
+
+	// A sound made a second ahead is edited while it is heard: what was
+	// ahead is made again, and the old and the new one fade at one block.
+	private int editedAhead() {
+		device.floats = draw -> draw.uniforms().containsKey("timeDelta")
+				? new float[]{.2f, .2f, 0, 0}
+				: new float[]{-.2f, -.2f, 0, 0};
+		show("uniform float time;");
+		sound.setAudible(true);
+		device.read.acquireUninterruptibly(48000 / BLOCK);
+		int last = device.blocks.size() - 1;
+		show("uniform float time; uniform float timeDelta;",
+				"uniform float nothingProvidesThis;");
+		// Built, and what was ahead is thrown away.
+		told.acquireUninterruptibly();
+		return untilAnotherProgram(last);
+	}
+
+	@Test
+	public void anEditOfASoundMadeAheadDrawsOneBlockWithBoth() {
+		int first = editedAhead();
+		assertEquals(device.sample(first), device.sample(first - 1));
+	}
+
+	@Test
+	public void anEditOfASoundMadeAheadMakesNoStep() {
+		int block = device.sample(editedAhead()) / BLOCK;
+		host.take.release(block + 10);
+		host.began.acquireUninterruptibly(block + 3);
+		int most = 0;
+		for (int b = 0; b < block + 3; ++b) {
+			for (int i = 0; i < 2 * BLOCK; i += 2) {
+				int before = i > 0 ? host.written.get(b)[i - 2]
+						: b > 0 ? host.written.get(b - 1)[2 * BLOCK - 2] : 0;
+				most = Math.max(most, Math.abs(
+						host.written.get(b)[i] - before));
+			}
+		}
+		assertTrue("step of " + most + " of 32767", most < 1000);
+	}
+
+	private void silentForASecond() {
+		sound.setAudible(false);
+		host.take.release(100);
+		host.closed.acquireUninterruptibly();
+		host.take.drainPermits();
+		sound.heard(Playback.Draw.FRAME, 1);
+	}
+
+	// An edit that begins to read the block before has none to go on from;
+	// one that stops to read it needs none.
+	@Test
+	public void anEditThatBeginsToReadThePastBeginsAnew() {
+		show("uniform vec2 touch;");
+		sound.setAudible(true);
+		until(5);
+		int last = device.blocks.size() - 1;
+		show(PAST);
+		int first = untilAnotherProgram(last);
+		assertEquals(0, device.sample(first));
+		until(first + 5);
+		assertEquals(List.of(), device.lost);
+		last = device.blocks.size() - 1;
+		show("uniform vec2 touch;");
+		assertNotEquals(0, device.sample(untilAnotherProgram(last)));
+	}
+
+	// The first block of a program that did not draw block last.
+	// What waits takes over after the silence, and it reads no past: it
+	// goes on with the picture, though the one before read its own.
+	@Test
+	public void anEditWhileSilentThatDropsThePastGoesOnWithThePicture() {
+		show(PAST);
+		sound.setAudible(true);
+		until(5);
+		silentForASecond();
+		int last = device.blocks.size() - 1;
+		int heard = told.availablePermits();
+		show("uniform vec2 touch; uniform float nothingProvidesThis;");
+		told.acquireUninterruptibly(heard + 1);
+		sound.setAudible(true);
+		int first = untilAnotherProgram(last);
+		assertTrue("began at " + device.sample(first),
+				device.sample(first) > 40000);
+	}
+
+	private int untilAnotherProgram(int last) {
+		int old = device.blocks.get(last).program();
+		int at = last;
+		while (device.blocks.get(at).program() == old) {
+			until(++at + 1);
+		}
+		return at;
+	}
+
+	// The first block made since a silence, drawn after last. One may still
+	// have been in the making when the sound fell silent, no more than one:
+	// it follows the one before it.
+	private int firstSinceSilence(int last) {
+		until(last + 3);
+		return device.sample(last + 1) == device.sample(last) + BLOCK
+				? last + 2 : last + 1;
+	}
+
+	@Test
+	public void anotherSoundBeginsAtItsFirstSample() {
+		show("uniform vec2 touch;");
+		sound.setAudible(true);
+		until(5);
+		int old = device.blocks.get(0).program();
+		sound.show(new PlanShader(prepare("main.frag",
+				lines("#pragma se sound \"Other.frag\"", MAIN),
+				"Other.frag", lines("uniform int soundSample;",
+						"uniform vec2 touch;", MAIN)), 1f, "fix"), true);
+		int at = 5;
+		while (device.blocks.get(device.blocks.size() - 1).program() == old) {
+			host.take.release();
+			until(++at);
+		}
+		int first = device.blocks.size() - 1;
+		while (device.blocks.get(first - 1).program() != old) {
+			--first;
+		}
+		assertEquals(0, device.sample(first));
+	}
+
+	@Test
+	public void restartBeginsAtSample0WithoutTheBlockBefore() {
+		show("uniform sampler2D backbuffer; uniform vec2 touch;");
+		sound.setAudible(true);
+		until(5);
+		sound.restart();
+		int at = 5;
+		while (device.sample(device.blocks.size() - 1) >= 4 * BLOCK) {
+			until(++at);
+		}
+		boolean again = false;
+		for (int i = 5; i < device.blocks.size(); ++i) {
+			again |= device.sample(i) == 0;
+		}
+		assertTrue(again);
+	}
+
+	@Test
+	public void aSoundThatDoesNotCompileIsAnErrorInItsFile() {
+		device.fail("createProgram", 1);
+		show("");
+		sound.setAudible(true);
+		told.acquireUninterruptibly();
+		assertTrue(sound.takeFresh());
+		assertFalse(sound.takeFresh());
+		var error = sound.problems().get(0);
+		assertEquals(ProjectDiagnostic.Severity.ERROR, error.severity());
+		assertEquals(path("Song.frag"), error.file());
+		assertEquals(0, host.opened.get());
+	}
+
+	// What GL reads decides, a name behind a #define too: the loudspeaker
+	// would feed the microphone.
+	@Test
+	public void aSoundThatReadsTheMicrophoneIsRefusedAndOpensNone() {
+		show("#define AMP micAmplitude", "uniform float AMP;",
+				"uniform float nothingProvidesThis;",
+				"float a() { return AMP; }");
+		sound.setAudible(true);
+		told.acquireUninterruptibly();
+		var error = sound.problems().get(0);
+		assertEquals(ProjectDiagnostic.Severity.ERROR, error.severity());
+		assertTrue(error.message(), error.message().contains("micAmplitude"));
+		assertEquals(path("Song.frag"), error.file());
+		assertEquals(0, host.opened.get());
+	}
+
+	// A wallpaper that stands still from the start, as in battery saver:
+	// what its sound reads rests with it, and wakes with it.
+	@Test
+	public void theSoundsSensorsRestWhileThePictureStands() {
+		sound.rest(true, false);
+		sound.setRead(true);
+		show("uniform vec3 gyroscope;");
+		device.read.acquireUninterruptibly();
+		assertTrue(host.sensors.toString(), host.sensors.isEmpty());
+		int before = host.registered.get();
+		sound.rest(false, false);
+		host.registrations.acquireUninterruptibly(before + 1);
+		assertEquals(1, host.sensors.size());
+	}
+
+	// The declaration in #if 0 is not the one GL reads: the refusal is
+	// said in the file, not on that line.
+	@Test
+	public void aRefusalIsNotOnADeclarationThatIsNotCompiled() {
+		show("#if 0", "uniform float micAmplitude;", "#endif",
+				"#define AMP micAmplitude", "uniform float AMP;",
+				"uniform float nothingProvidesThis;",
+				"float a() { return AMP; }");
+		sound.setAudible(true);
+		told.acquireUninterruptibly();
+		var error = sound.problems().get(0);
+		assertTrue(error.message(), error.message().contains("micAmplitude"));
+		assertEquals(path("Song.frag"), error.file());
+		assertEquals(0, error.line());
+	}
+
+	// Unheard, a sound holds no sensor, not even one that is not of
+	// motion, such as the light.
+	@Test
+	public void anUnheardSoundHoldsNoSensor() {
+		show("uniform float light;", "uniform float nothingProvidesThis;");
+		told.acquireUninterruptibly();
+		assertTrue(host.sensors.toString(), host.sensors.isEmpty());
+	}
+
+	// It fades out with what was made: nothing is drawn after its sensor
+	// is gone, so none is registered again.
+	@Test
+	public void aSoundThatIsSilencedTakesNoSensorAgain() {
+		show("uniform float light;");
+		sound.setAudible(true);
+		until(5);
+		assertEquals(1, host.sensors.size());
+		sound.setAudible(false);
+		host.unregistered.acquireUninterruptibly();
+		int made = device.blocks.size();
+		host.take.release(100);
+		host.closed.acquireUninterruptibly();
+		sound.end();
+		contextClosed.acquireUninterruptibly();
+		assertEquals(made, device.blocks.size());
+		assertEquals(1, host.registered.get());
+	}
+
+	// A sequence may begin with what the first block reads.
+	@Test
+	public void theFirstBlockReadsTheDate() {
+		show("uniform vec4 date;");
+		sound.setAudible(true);
+		until(1);
+		float year = device.blocks.get(0).uniforms().get("date")[0];
+		assertTrue("year " + year, year > 2000f);
+	}
+
+	// An edit that leaves what the sound reads keeps its sensor, and with
+	// it the turn since it began.
+	@Test
+	public void aNewBuildKeepsTheSensorsOfTheOneBefore() {
+		show("uniform vec3 gyroscope;");
+		sound.setAudible(true);
+		until(5);
+		int old = device.blocks.get(0).program();
+		show("uniform vec3 gyroscope;");
+		int at = device.blocks.size();
+		while (device.blocks.get(device.blocks.size() - 1).program() == old) {
+			until(++at);
+		}
+		assertEquals(1, host.registered.get());
+		assertEquals(0, host.unregistered.availablePermits());
+	}
+
+	// GL reads the declaration after the #if 0, whose name is on a line
+	// apart.
+	@Test
+	public void aRefusalIsAtTheDeclarationGlReadsAlsoAcrossLines() {
+		show("uniform float", "#if 0", "micAmplitude;", "#else", "spare;",
+				"#endif", "uniform float micAmplitude;",
+				"uniform float nothingProvidesThis;");
+		sound.setAudible(true);
+		told.acquireUninterruptibly();
+		var error = sound.problems().get(0);
+		assertTrue(error.message(), error.message().contains("micAmplitude"));
+		assertEquals(path("Song.frag"), error.file());
+		assertEquals(8, error.line());
+	}
+
+	@Test
+	public void aBrokenEditLeavesTheOldSoundPlaying() {
+		show("uniform vec2 touch;");
+		sound.setAudible(true);
+		until(3);
+		device.fail("createProgram", 1);
+		show("uniform vec2 touch; broken");
+		told.acquireUninterruptibly();
+		int made = device.blocks.size();
+		until(made + 3);
+		assertEquals(device.blocks.get(0).program(),
+				device.blocks.get(made + 2).program());
+		assertEquals(1, host.opened.get());
+	}
+
+	@Test
+	public void whatTheDeviceCannotIsAWarningOnTheLine() {
+		version = 2;
+		assertRefused("OpenGL ES 3.0");
+	}
+
+	@Test
+	public void noContextIsAWarningOnTheLine() {
+		version = 0;
+		assertRefused("context of its own");
+		assertTrue(device.calls.isEmpty());
+	}
+
+	@Test
+	public void noHalfFloatsAreAWarningOnTheLine() {
+		device.drawsHalfFloat = false;
+		assertRefused("half-float");
+	}
+
+	private void assertRefused(String why) {
+		show("");
+		sound.setAudible(true);
+		told.acquireUninterruptibly();
+		var warning = sound.problems().get(0);
+		assertEquals(ProjectDiagnostic.Severity.WARNING, warning.severity());
+		assertTrue(warning.message(), warning.message().contains(why));
+		assertEquals(path("main.frag"), warning.file());
+		assertEquals(2, warning.line());
+		assertEquals(0, host.opened.get());
+	}
+
+	@Test
+	public void aLostContextEndsItAndTellsTheHostOnce() {
+		show("uniform vec2 touch;");
+		sound.setAudible(true);
+		until(3);
+		sound.lost();
+		assertEquals(1, silenced.availablePermits());
+		sound.lost();
+		assertEquals(1, silenced.availablePermits());
+		host.take.release(100);
+		host.closed.acquireUninterruptibly();
+		contextClosed.acquireUninterruptibly();
+		assertTrue(device.live.isEmpty());
+		// Silent until the host says so again.
+		show("uniform vec2 touch;");
+		assertEquals(1, host.opened.get());
+	}
+
+	@Test
+	public void anotherAppThatTakesTheSoundIsTold() {
+		show("uniform vec2 touch;");
+		sound.setAudible(true);
+		until(3);
+		host.lost.run();
+		silenced.acquireUninterruptibly();
+		assertFalse(sound.hearsTouch());
+	}
+
+	@Test
+	public void aPlanWithoutASoundEndsTheOneBefore() {
+		show("uniform vec2 touch;");
+		sound.setAudible(true);
+		until(3);
+		sound.show(new PlanShader(prepare("main.frag", MAIN), 1f, "fix"),
+				true);
+		host.take.release(100);
+		contextClosed.acquireUninterruptibly();
+		host.closed.acquireUninterruptibly();
+		assertTrue(device.live.isEmpty());
+		assertEquals(0, silenced.availablePermits());
+	}
+
+	private static int sign(long sample) {
+		return sample / BLOCK % 2 == 0 ? 1 : -1;
+	}
+
+	@Test
+	public void readByThePictureItIsMadeSilentlyByThePicturesTime() {
+		// The other way round in each block, which the guard lets through.
+		device.floats = draw -> {
+			float x = sign((long) draw.uniforms().get("soundSample")[0]) * .1f;
+			return new float[]{x, -x, 0, 0};
+		};
+		sound.setRead(true);
+		show("uniform vec2 touch;");
+		var left = new float[2048];
+		var right = new float[2048];
+		// Each picture lets it make what that picture is about to show.
+		// Which sample is the first depends on how many pictures came
+		// before it was built.
+		long heard;
+		while ((heard = sound.heard(Playback.Draw.FRAME,
+				BLOCK / 48000f)) < 4096) {
+			device.read.acquireUninterruptibly();
+		}
+		sound.newest(left, right);
+		for (int i = 1024; i < 2048; ++i) {
+			float x = left[i] * sign(heard - 2048 + i);
+			assertTrue(i + ": " + x, x > .07f && x < .13f);
+			assertEquals(-left[i], right[i], 1e-4f);
+		}
+		assertEquals(0, host.opened.get());
+	}
+
+	@Test
+	public void withoutASoundItReadsSilence() {
+		sound.setRead(true);
+		var left = new float[]{1, 1};
+		var right = new float[]{1, 1};
+		sound.newest(left, right);
+		assertEquals(0f, left[0] + left[1] + right[0] + right[1], 0f);
+		assertEquals(0, contexts.get());
+	}
+
+	@Test
+	public void silentThePictureCountsTheSamplesByItsOwnTime() {
+		show("");
+		assertEquals(4800, sound.heard(Playback.Draw.FRAME, .1f), 1);
+		assertEquals(4800, sound.heard(Playback.Draw.AGAIN, .1f), 1);
+		assertEquals(4800, sound.heard(Playback.Draw.STEP, .1f), 1);
+		sound.restart();
+		assertEquals(0, sound.heard(Playback.Draw.AGAIN, .1f));
+	}
+}

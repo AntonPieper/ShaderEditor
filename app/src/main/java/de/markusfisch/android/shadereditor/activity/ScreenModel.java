@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.activity;
 
+import android.app.Application;
+
 import androidx.annotation.NonNull;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
@@ -17,10 +19,12 @@ import de.markusfisch.android.shadereditor.project.Projects;
 public final class ScreenModel extends ViewModel {
 	public static final ViewModelProvider.Factory FACTORY =
 			ViewModelProvider.Factory.from(new ViewModelInitializer<>(
-					ScreenModel.class, extras -> new ScreenModel(
-							new ProjectHolds.Shared(new Projects(extras.get(
-									ViewModelProvider.AndroidViewModelFactory
-											.APPLICATION_KEY))))));
+					ScreenModel.class, extras -> {
+				Application app = extras.get(ViewModelProvider
+						.AndroidViewModelFactory.APPLICATION_KEY);
+				return new ScreenModel(new ProjectHolds.Shared(
+						new Projects(app), Projects.usualMemory(app) / 8));
+			}));
 
 	@NonNull
 	private final ProjectHolds.Shared holds;

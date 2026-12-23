@@ -47,7 +47,7 @@ public final class AppTextures {
 		byte[] of(long id);
 	}
 
-	private record Placed(ProjectPath path, String problem) {
+	record Placed(ProjectPath path, String problem) {
 	}
 
 	private AppTextures() {
@@ -90,7 +90,8 @@ public final class AppTextures {
 								? failed.reason()
 								: "it is not there");
 			}
-			Placed placed = place(target, file.path(), picture.bytes());
+			Placed placed = place(target, FOLDER.toString(),
+					file.path().getFileName(), picture.bytes());
 			if (placed.path() == null) {
 				return new Brought(null, file.name(), placed.problem());
 			}
@@ -145,15 +146,18 @@ public final class AppTextures {
 		return left;
 	}
 
-	// The path written or found with the same bytes, or why none.
-	private static Placed place(ProjectStore target, ProjectPath wanted,
+	// The path written or found with the same bytes in folder, "" for the
+	// root, or why none.
+	static Placed place(ProjectStore target, String folder, String name,
 			byte[] bytes) {
-		String name = wanted.getFileName();
+		ProjectPath in = folder.isEmpty()
+				? null
+				: ProjectPath.parse(folder).value();
 		int dot = name.lastIndexOf('.');
 		String stem = name.substring(0, dot);
 		String extension = name.substring(dot);
 		List<String> taken = new ArrayList<>();
-		ProjectStore.Listing listing = target.list(FOLDER);
+		ProjectStore.Listing listing = target.list(in);
 		if (listing instanceof Unlisted unlisted) {
 			return new Placed(null, unlisted.reason());
 		} else if (listing instanceof Entries entries) {
@@ -164,8 +168,8 @@ public final class AppTextures {
 		Naming naming = new Naming(taken);
 		for (int n = 1; ; ++n) {
 			String base = n == 1 ? stem : stem + " " + n;
-			ProjectPath path = ProjectPath.parse(FOLDER + "/" + base +
-					extension).value();
+			ProjectPath path = ProjectPath.parse((in == null ? "" : folder + "/") +
+					base + extension).value();
 			boolean free = naming.unused(base, extension)
 					.equals(base + extension);
 			ProjectFiles.Read read = target.read(path);

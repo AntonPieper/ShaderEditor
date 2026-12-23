@@ -293,6 +293,45 @@ final class PassTarget {
 		stretchInto(pipeline, picture, textures[slot(location)][previous]);
 	}
 
+	// The texels of the frame completed last, or before it of the one
+	// drawn into next, by out variable read; null when one cannot be read.
+	@Nullable
+	byte[][] read(boolean completed) {
+		var texels = new byte[locations.length][];
+		for (int slot = 0; slot < locations.length; ++slot) {
+			texels[slot] = ShaderState.read(device,
+					textures[slot][completed ? previous : current], format);
+			if (texels[slot] == null) {
+				return null;
+			}
+		}
+		return texels;
+	}
+
+	// Puts what read() gave back, mipmaps made again. False when it cannot.
+	boolean write(@NonNull byte[][] texels, boolean completed,
+			@NonNull TargetFormats formats) {
+		for (int slot = 0; slot < locations.length; ++slot) {
+			if (!ShaderState.write(device,
+					textures[slot][completed ? previous : current],
+					texels[slot], format, formats.layout(format),
+					formats.type(format))) {
+				return false;
+			}
+		}
+		if (completed) {
+			updateHistoryMipmaps();
+		} else {
+			updateMipmaps();
+		}
+		return true;
+	}
+
+	// The out variables read, as bits.
+	int read() {
+		return read;
+	}
+
 	void clearHistory() {
 		bind(history());
 	}

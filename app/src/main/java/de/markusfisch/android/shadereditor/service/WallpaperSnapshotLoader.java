@@ -142,6 +142,7 @@ final class WallpaperSnapshotLoader {
 					shown = true;
 					view.setPlan(preparation, snapshot.quality());
 					view.setFrameRateLimit(snapshot.frameRateLimit());
+					view.getEngine().setSpeed(snapshot.speed());
 					given = snapshot;
 					givenRequest = view.getEngine().requested();
 				}

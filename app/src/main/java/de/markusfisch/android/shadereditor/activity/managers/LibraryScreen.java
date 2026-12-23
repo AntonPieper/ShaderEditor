@@ -12,6 +12,7 @@ import android.widget.TextView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.os.BundleCompat;
@@ -20,10 +21,12 @@ import androidx.core.view.ViewCompat;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Scanner;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -51,6 +54,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -101,6 +105,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private final EditorFragment editorFragment;
 	private final UIManager uiManager;
 	private final ShaderViewManager shaderViewManager;
+	private final ShaderViewManager.Listener shaderViewListener;
 	private final ExtraKeysManager extraKeysManager;
 	private final NavigationManager navigationManager;
 	private final DataSource dataSource;
@@ -269,6 +274,7 @@ public final class LibraryScreen implements ShaderScreen {
 		activity.getWindow().setSoftInputMode(
 				WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 		this.shaderViewManager = shaderViewManager;
+		this.shaderViewListener = shaderViewListener;
 		this.extraKeysManager = extraKeysManager;
 		this.navigationManager = navigationManager;
 		this.dataSource = dataSource;
@@ -775,6 +781,18 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Override
+	public boolean toFileBefore() {
+		ProjectFile file = files.file();
+		ProjectPath before = file != null && file == open
+				? file.getProject().before(file.getPath())
+				: null;
+		if (before != null) {
+			files.switchTo(before);
+		}
+		return before != null;
+	}
+
+	@Override
 	public void onResume() {
 		shaderListManager.loadShadersAsync();
 		shaderManager.setResumed(true);
@@ -1244,9 +1262,28 @@ public final class LibraryScreen implements ShaderScreen {
 	private void bring(@NonNull String key, @NonNull String file,
 			@NonNull String statement, @NonNull Consumer<String> done) {
 		ProjectPath edited = ProjectPath.parse(file).value();
+		ProjectFile open = files.file();
+		boolean readOnly = open != null && key.equals(files.key()) &&
+				open.isReadOnly();
+		switch (InsertTexture.bringing(statement, readOnly)) {
+			case PLACE -> {
+				done.accept(statement);
+				return;
+			}
+			case READ_ONLY -> {
+				// Nothing was changed that a copy could keep.
+				tellReadOnly(open, R.string.file_read_only_add);
+				return;
+			}
+			default -> {
+			}
+		}
 		AppTextures.Brought[] brought = {null};
+		String pass = MicrophoneNotes.asked(statement);
 		holds.projects().change(key, store -> {
-			brought[0] = AppTextures.bring(dataSource.texture, statement,
+			brought[0] = pass != null
+					? notes(store, edited, pass)
+					: AppTextures.bring(dataSource.texture, statement,
 					UniformTable.builtins().names(), store, edited);
 			return brought[0].problem() == null
 					? new ProjectStore.Done(null)
@@ -1260,7 +1297,9 @@ public final class LibraryScreen implements ShaderScreen {
 				return;
 			}
 			ProjectFile shown = files.file();
-			if (statement.equals(brought[0].text()) || shown == null ||
+			// Notes writes files whatever the text says.
+			if ((statement.equals(brought[0].text()) &&
+					pass == null) || shown == null ||
 					!key.equals(files.key())) {
 				done.accept(brought[0].text());
 				return;
@@ -1269,6 +1308,41 @@ public final class LibraryScreen implements ShaderScreen {
 			drawer.reread(key);
 			shown.getProject().refresh(read -> done.accept(brought[0].text()));
 		});
+	}
+
+	// Its action is the way out of a folder that cannot be written: it
+	// stays long enough to be read and reached, which a long message's
+	// 2.75 s are not.
+	private void tellReadOnly(@NonNull ProjectFile file) {
+		tellReadOnly(file, R.string.file_read_only);
+	}
+
+	private void tellReadOnly(@NonNull ProjectFile file, @StringRes int said) {
+		String name = file.getProject().name();
+		Message.make(activity, activity.getString(said,
+						name != null ? name : file.getTitle()),
+				READ_ONLY_MILLIS)
+				.setAction(R.string.duplicate_shader, v -> file.saveCopy())
+				.show();
+	}
+
+	// The pass of Notes and its library, from the app, beside edited.
+	private AppTextures.Brought notes(@NonNull ProjectStore store,
+			@NonNull ProjectPath edited, @NonNull String pass) {
+		try {
+			return MicrophoneNotes.bring(store, edited, pass,
+					asset(pass), asset("spectrum.glsl"));
+		} catch (IOException e) {
+			return new AppTextures.Brought(null, pass,
+					e.getMessage());
+		}
+	}
+
+	private String asset(@NonNull String name) throws IOException {
+		try (Scanner in = new Scanner(activity.getAssets().open(
+				"microphone/" + name), "UTF-8")) {
+			return in.useDelimiter("\\A").next();
+		}
 	}
 
 	// What the page wrote goes into the file it was opened for, once shown.
@@ -1391,6 +1465,11 @@ public final class LibraryScreen implements ShaderScreen {
 		guard.none();
 		shaderViewManager.showNothing();
 		setDrawing(false);
+		// A screen that waits for its file says nothing of how the screen
+		// is held: after a turn, letting go would turn it back.
+		if (!waits()) {
+			shaderViewListener.onOrientation(null);
+		}
 	}
 
 	private void setDrawing(boolean drawing) {
@@ -1450,9 +1529,8 @@ public final class LibraryScreen implements ShaderScreen {
 						files.onLibrary();
 						// The second line says the folder alone for a file of it.
 						showOpenTitle();
-						// A screen made again ran its file before the library was known: its
-						// quality is the library's.
-						if (key.equals(files.key())) {
+						// Only then: a run starts the shader anew, which a turn must not.
+						if (looks.missed(key, files.key())) {
 							files.run();
 						}
 					}
@@ -1627,6 +1705,11 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onClosed() {
+						files.sayLoading();
+					}
+
+					@Override
 					public void onOpenLibrary() {
 						libraryStart.openAgain();
 					}
@@ -1673,9 +1756,12 @@ public final class LibraryScreen implements ShaderScreen {
 								!key.equals(files.key())) {
 							return null;
 						}
-						String text = editorFragment.getText();
+						// Asked at every listing: no copy of the text is made.
+						Document document = file.getProject().document(
+								file.getPath());
 						return InsertTexture.Target.of(file.getProject(),
-								file.getPath(), text != null ? text : "");
+								file.getPath(), document != null
+										? document.text() : Text.EMPTY);
 					}
 
 					@Override
@@ -1925,18 +2011,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 			@Override
 			public void onReadOnly(@NonNull ProjectFile file) {
-				String name = file.getProject().name();
-				// Its action is the way out of a folder that cannot be written: it
-				// stays long enough to be read and reached, which a long message's
-				// 2.75 s are not.
-				Message.make(activity, activity.getString(
-								R.string.file_read_only, name != null
-										? name
-										: file.getTitle()),
-						READ_ONLY_MILLIS)
-						.setAction(R.string.duplicate_shader,
-								v -> file.saveCopy())
-						.show();
+				tellReadOnly(file);
 			}
 
 			@Override
@@ -1968,7 +2043,7 @@ public final class LibraryScreen implements ShaderScreen {
 						shaderViewManager.getQuality(),
 						shaderViewManager.getFrameRateLimit());
 				Document.Selection selection = document.selection();
-				Object state = editorFragment.getDocumentState();
+				int[] state = editorFragment.getDocumentState();
 				OtherShaders others = drawer.others();
 				String made = project.madeAs();
 				if (made != null && project.version() != null &&
@@ -1988,6 +2063,9 @@ public final class LibraryScreen implements ShaderScreen {
 				moment.reads(UniformTable.builtins(), entry, shown,
 						paths -> {
 					if (destroyed) {
+						return;
+					} else if (paths == null) {
+						libraryAdd.notCopied(Projects.NO_MEMORY);
 						return;
 					} else if (!holds.projects().isExamples(project.id())) {
 						libraryAdd.saveCopy(moment, entry, shown, paths,
@@ -2065,6 +2143,10 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	private void showOpenTitle() {
+		ProjectFile edited = open instanceof ProjectFile shown ? shown : null;
+		extraKeysManager.showFiles(
+				edited != null ? edited.getProject() : null,
+				edited != null ? edited.getPath() : null, files::switchTo);
 		if (!open.hasText()) {
 			uiManager.setToolbarTitle(open.getTitle(),
 					open instanceof NothingOpen none &&

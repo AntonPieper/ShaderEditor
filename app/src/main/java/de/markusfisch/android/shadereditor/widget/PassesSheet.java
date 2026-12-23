@@ -75,6 +75,7 @@ import de.markusfisch.android.shadereditor.opengl.PassPicture;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.FileRole;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -1406,7 +1407,7 @@ public final class PassesSheet {
 				picture.getLayoutParams().height = size;
 			}
 			((FittingLinearLayout) view.findViewById(R.id.pass_column))
-					.setFit(PassesSheet::fitSize);
+					.setFits(PassesSheet::fitSize);
 			ViewCompat.setAccessibilityDelegate(
 					view.findViewById(R.id.pass_size),
 					new AccessibilityDelegateCompat() {
@@ -1487,7 +1488,8 @@ public final class PassesSheet {
 					? R.string.nav_kind_image
 					: file.kind() == FileRole.Kind.INCLUDE
 					? R.string.nav_kind_include
-					: file.kind() == FileRole.Kind.VERTEX
+					: file.kind() == FileRole.Kind.VERTEX ||
+					file.kind() == FileRole.Kind.SOUND
 					? R.string.nav_kind_shader
 					: R.string.nav_kind_file);
 			row.setContentDescription(file.role() != null
@@ -1535,7 +1537,8 @@ public final class PassesSheet {
 		if (line == null) {
 			row.setMinimumHeight(activity.getResources()
 					.getDimensionPixelSize(R.dimen.se_row_height));
-			var place = (LinearLayout.LayoutParams) picture.getLayoutParams();
+			var place = (LinearLayout.LayoutParams) row.findViewById(
+					R.id.navigation_tile).getLayoutParams();
 			place.gravity = Gravity.CENTER_VERTICAL;
 			place.topMargin = 0;
 		}
@@ -1549,6 +1552,7 @@ public final class PassesSheet {
 			case FIRST_FRAME -> activity.getString(R.string.nav_role_first_frame,
 					of);
 			case TEXTURE -> activity.getString(R.string.nav_role_texture, of);
+			case SOUND -> activity.getString(R.string.nav_role_sound, of);
 			case VERTEX -> activity.getString(R.string.nav_role_vertex, of);
 			// An include: what runs and its passes are not listed.
 			default -> activity.getString(R.string.nav_role_include, of);
@@ -1578,6 +1582,16 @@ public final class PassesSheet {
 				for (var picture : row.pictures()) {
 					reads.add(chip(lines, picture.getFileName(),
 							R.drawable.ic_image));
+				}
+				// No file, so nothing to open: a word, not outlined as
+				// the files are.
+				for (var word : row.words()) {
+					Chip read = chip(lines, activity.getString(
+							HostDirective.SOUND.equals(word)
+									? R.string.passes_sound
+									: R.string.passes_microphone), 0);
+					read.setChipStrokeWidth(0f);
+					reads.add(read);
 				}
 			}
 			if (all) {

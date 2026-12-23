@@ -14,8 +14,8 @@ precision mediump float;
 #pragma se input "ink.frag" frame=previous filter=linear
 uniform sampler2D ink;
 
-#include "../../lib/noise.glsl"
-#include "../../lib/color.glsl"
+#include <noise/noise.glsl>
+#include <color/color.glsl>
 
 uniform vec2 resolution; // size of this pass's picture in pixels
 uniform float time; // seconds since load

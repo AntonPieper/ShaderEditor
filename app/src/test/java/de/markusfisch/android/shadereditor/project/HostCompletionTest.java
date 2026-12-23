@@ -87,6 +87,40 @@ public class HostCompletionTest {
 	}
 
 	@Test
+	public void theMicrophoneIsOfferedRightAfterInputAndTakesNoMipmapOrFrame() {
+		assertEquals(List.of("microphone"),
+				words("#pragma se input mic|"));
+		assertTrue(words("#pragma se input |").contains("microphone"));
+		// Not after a path, nor as a second word.
+		assertFalse(words("#pragma se input \"a.png\" |").contains("microphone"));
+		assertFalse(words("#pragma se input microphone |").contains("microphone"));
+		var after = words("#pragma se input microphone |");
+		assertTrue(after.contains("filter="));
+		assertTrue(after.contains("wrap="));
+		assertFalse(after.contains("mipmap="));
+		assertFalse(after.contains("frame="));
+	}
+
+	@Test
+	public void theSoundIsOfferedAsTheMicrophoneIs() {
+		assertEquals(List.of("sound"), words("#pragma se input so|"));
+		assertFalse(words("#pragma se input sound |").contains("mipmap="));
+	}
+
+	@Test
+	public void aSoundIsAShaderAndHasNoOptions() {
+		assertEquals(List.of("Blur.frag", "bright.frag", "ink.frag",
+				"seed.frag", "textures/", "../"), words("#pragma se sound \"|"));
+		assertEquals(List.of(), words("#pragma se sound \"seed.frag\" |"));
+		assertEquals(path("fx/seed.frag"), HostCompletion.namedOn(
+				"#pragma se sound \"seed.frag\"", INK,
+				HostCompletionTest::list).path());
+		assertEquals("#pragma se sound \"song.frag\"", retargeted(
+				"#pragma se sound \"seed.frag\"", INK, path("fx/seed.frag"),
+				path("fx/song.frag")));
+	}
+
+	@Test
 	public void ownsTheStripOnlyWhereItCompletes() {
 		String input = "#pragma se input \"blur.frag\" filter=linear";
 		// In the path, among the options, at the command.
@@ -175,7 +209,8 @@ public class HostCompletionTest {
 				words("#pragma se input \"noise.png\" |"));
 		assertEquals(List.of("frame=", "output=", "wrap=", "mipmap="),
 				words("#pragma se input \"blur.frag\" filter=linear |"));
-		assertEquals(List.of("format=", "initial=", "present=", "fps=", "steps="),
+		assertEquals(List.of("format=", "initial=", "present=", "fps=", "steps=",
+						"orientation="),
 				words("#pragma se target size=64x64 |"));
 		assertEquals("#pragma se target initial=\"|",
 				choose("#pragma se target i|", "initial="));
@@ -232,6 +267,8 @@ public class HostCompletionTest {
 				words("#pragma se target fps=|"));
 		assertEquals(List.of("32", "16", "8", "4", "2"),
 				words("#pragma se target steps=|"));
+		assertEquals(List.of("portrait", "landscape"),
+				words("#pragma se target orientation=|"));
 		assertEquals("#pragma se input \"a.png\" filter=linear| wrap=clamp",
 				choose("#pragma se input \"a.png\" filter=l| wrap=clamp",
 						"linear"));
@@ -273,7 +310,7 @@ public class HostCompletionTest {
 
 	@Test
 	public void offersTheCommands() {
-		assertEquals(List.of("input", "target", "control"),
+		assertEquals(List.of("input", "target", "control", "sound"),
 				words("#pragma se |"));
 		assertEquals("#pragma se control |",
 				choose("#pragma se c|", "control"));
@@ -360,6 +397,15 @@ public class HostCompletionTest {
 		assertTrue(missing.creatable());
 		assertEquals(new Choice("Blur.frag", 18, 28, "Blur.frag", 27),
 				missing.use());
+	}
+
+	@Test
+	public void offersAFileOfAWordsNameThoughTheMessageSaysMore() {
+		HostCompletion.Missing missing = HostCompletion.missing(
+				"#pragma se input \"microphone\"", INK,
+				"File not found: fx/microphone (the microphone is read " +
+						"without quotes)", HostCompletionTest::list);
+		assertEquals(path("fx/microphone"), missing.path());
 	}
 
 	@Test

@@ -15,7 +15,7 @@ uniform sampler2D city;
 #pragma se input "glass.frag" filter=linear
 uniform sampler2D glass;
 
-#include "../../lib/noise.glsl"
+#include <noise/noise.glsl>
 
 uniform vec2 resolution; // size of the screen in pixels
 
