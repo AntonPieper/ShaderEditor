@@ -17,7 +17,6 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
-import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowDialog;
 
 import java.util.ArrayList;
@@ -31,7 +30,6 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 
 // Look up of a file of many functions.
 @RunWith(RobolectricTestRunner.class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application.class, qualifiers = "w360dp-h640dp")
 public class DocsSheetListTest {
 	@Rule
