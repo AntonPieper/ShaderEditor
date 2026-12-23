@@ -8,17 +8,14 @@ import androidx.annotation.Nullable;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;
-import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
-import de.markusfisch.android.shadereditor.project.Preparation;
-import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 // What a shader with a past needs to go on once its context is gone: the
 // pixels of the passes whose previous frame is read, and the clocks. It
-// goes back into a build of the same files of the same picture, and only
+// goes back into a build of the same world (ShaderEngine.Offer), and only
 // when every such pass has the size it had. Taken back once: spend().
 final class ShaderState {
 	// The pixels of a pass, by out variable read: the frame completed
@@ -41,13 +38,10 @@ final class ShaderState {
 	private static final int STRIP = 1 << 16;
 
 	@NonNull
-	final Object picture;
-	// The files that drew it, and those of the last build set to go on
-	// from them, which may draw it as well.
+	final Object world;
+	// What drew it.
 	@NonNull
-	private final Map<ProjectPath, ProjectFiles.Content> files;
-	@Nullable
-	private volatile Map<ProjectPath, ProjectFiles.Content> next;
+	final PlanShader shader;
 	@NonNull
 	final EngineInputs.Clock clock;
 	// The sample of the sound heard last.
@@ -59,14 +53,14 @@ final class ShaderState {
 	private volatile List<Past> pasts;
 
 	ShaderState(
-			@NonNull Object picture,
-			@NonNull Map<ProjectPath, ProjectFiles.Content> files,
+			@NonNull Object world,
+			@NonNull PlanShader shader,
 			@NonNull List<Past> pasts,
 			@NonNull PassClock[] clocks,
 			@NonNull EngineInputs.Clock clock,
 			int sample) {
-		this.picture = picture;
-		this.files = files;
+		this.world = world;
+		this.shader = shader;
 		this.pasts = List.copyOf(pasts);
 		this.clocks = clocks;
 		this.clock = clock;
@@ -81,21 +75,6 @@ final class ShaderState {
 
 	void spend() {
 		pasts = null;
-	}
-
-	// Whether a build of these files of picture may take it.
-	boolean isOf(@NonNull Object picture,
-			@NonNull Map<ProjectPath, ProjectFiles.Content> files) {
-		var next = this.next;
-		return pasts != null && this.picture.equals(picture) &&
-				(Preparation.sameFiles(this.files, files) || next != null &&
-						Preparation.sameFiles(next, files));
-	}
-
-	// A build of files goes on from one that may take it. Where that build
-	// fails, the files that drew it still do.
-	void goOnIn(@NonNull Map<ProjectPath, ProjectFiles.Content> files) {
-		next = files;
 	}
 
 	long bytes() {

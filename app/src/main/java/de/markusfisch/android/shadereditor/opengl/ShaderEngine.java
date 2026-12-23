@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -101,14 +102,22 @@ public final class ShaderEngine {
 	}
 
 	// What a host set. origin owns the runtime; picture is what it is a
-	// revision of. A quality change keeps all but the shader.
+	// revision of. world, compared by identity, is what goes on while it is
+	// the same: time, frame, histories and a kept state. A quality change
+	// keeps all but the shader.
 	private record Offer(
 			@NonNull PlanShader shader,
 			@NonNull Object origin,
 			long runtimeNanos,
 			@NonNull Reporting reporting,
 			@NonNull Object picture,
-			boolean continues) {
+			@NonNull Object world) {
+		// To be kept: who heard of its build does not.
+		@NonNull
+		Offer unheard() {
+			return new Offer(shader.unheard(), origin, 0, reporting,
+					picture, world);
+		}
 	}
 
 	/**
@@ -118,13 +127,17 @@ public final class ShaderEngine {
 	 */
 	public static final class Drawn {
 		private final Offer offer;
+		// With a state, the one set last, which may not have drawn.
+		private final Offer last;
 
 		// Moves into the engine it is handed to.
 		@Nullable
 		private volatile ShaderState state;
 
-		private Drawn(@NonNull Offer offer, @Nullable ShaderState state) {
+		private Drawn(@NonNull Offer offer, @NonNull Offer last,
+				@Nullable ShaderState state) {
 			this.offer = offer;
+			this.last = last;
 			this.state = state;
 		}
 
@@ -132,7 +145,10 @@ public final class ShaderEngine {
 		public long bytes() {
 			var state = this.state;
 			long bytes = state != null ? state.bytes() : 0;
-			for (var file : offer.shader().preparation().files().values()) {
+			var files = new HashSet<>(
+					offer.shader().preparation().files().values());
+			files.addAll(last.shader().preparation().files().values());
+			for (var file : files) {
 				bytes += file.bytes().length;
 			}
 			return bytes;
@@ -333,33 +349,40 @@ public final class ShaderEngine {
 	// images; if this one fails, the current one goes on only when it is of
 	// the same picture. earlier, if not null, is what drew last of picture,
 	// here or in the engine before: unless that draws here now, earlier
-	// draws if this one fails.
+	// draws if this one fails. It starts anew, but where a state comes with
+	// earlier and the author changed no file since: then it is what was set
+	// last there, set again.
 	public void setPlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture, @Nullable Drawn earlier) {
+		var state = earlier != null ? earlier.state : null;
+		var world = state != null && Preparation.sameFiles(
+				earlier.last.shader().preparation().author(),
+				preparation.author()) ? earlier.last.world() : new Object();
 		shaders.offer(new Offer(
 				new PlanShader(preparation, quality, AS_PREPARED.textureFix()),
-				preparation, 0, AS_PREPARED, picture, false),
+				preparation, 0, AS_PREPARED, picture, world),
 				earlier != null ? earlier.offer : null);
-		if (earlier != null && earlier.state != null &&
-				earlier.state.picture.equals(picture)) {
-			kept = earlier.state;
+		if (state != null) {
+			kept = state;
 			earlier.state = null;
 		}
 	}
 
 	// Any thread, also once the context is lost. What draws or drew last,
-	// null when that is not of picture. Who heard of its build does not.
+	// null when that is not of picture.
 	@Nullable
 	public Drawn drawn(@NonNull Object picture) {
 		var offer = shaders.drew();
 		if (offer == null || !offer.picture().equals(picture)) {
 			return null;
 		}
+		var last = shaders.latest();
 		var state = kept;
-		return new Drawn(new Offer(offer.shader().unheard(), offer.origin(),
-				0, offer.reporting(), picture, false),
-				state != null && state.picture.equals(picture)
-						? state : null);
+		boolean goesOn = state != null && state.world == offer.world() &&
+				last != null && last.picture().equals(picture);
+		offer = offer.unheard();
+		return new Drawn(offer, goesOn ? last.unheard() : offer,
+				goesOn ? state : null);
 	}
 
 	// GL thread, before the context goes, as when the view pauses: takes
@@ -375,8 +398,8 @@ public final class ShaderEngine {
 			var pasts = build.capturePasts(paused);
 			if (pasts != null) {
 				var offer = revision.shader();
-				state = new ShaderState(offer.picture(),
-						offer.shader().preparation().files(), pasts,
+				state = new ShaderState(offer.world(),
+						offer.shader().unheard(), pasts,
 						build.copyClocks(), inputs.keep(), sound.position());
 			}
 		} catch (OutOfMemoryError e) {
@@ -411,17 +434,18 @@ public final class ShaderEngine {
 			@NonNull Object picture) {
 		return shaders.offer(request, new Offer(
 				new PlanShader(preparation, quality, reporting.textureFix()),
-				owner, runtimeNanos, reporting, picture, false));
+				owner, runtimeNanos, reporting, picture, new Object()));
 	}
 
-	// Any thread. As setPlan, for the builds of one tuning session: time,
-	// frame, timeDelta and frameRate go on from the build that draws, and
-	// so do the passes' previous frames when no target changes its size or
-	// format. It starts again when it is of another picture or quality, or
-	// nothing draws. tunings are the uniforms that replaced tuned numbers
-	// of the text; once the build draws, applyTuning() writes new values
-	// into them. heard, if not null, hears whether it draws; a refusal goes
-	// to heard only, and the build before keeps drawing.
+	// Any thread. As setPlan, for what goes on from the plan set before it,
+	// as the builds of one tuning session: time, frame, timeDelta and
+	// frameRate go on, and so do the passes' previous frames when no target
+	// changes its size or format. It starts again when that plan was of
+	// another picture or quality, or had not drawn and started anew itself.
+	// tunings are the uniforms that replaced tuned numbers of the text; once
+	// the build draws, applyTuning() writes new values into them. heard, if
+	// not null, hears whether it draws; a refusal goes to heard only, and the
+	// build before keeps drawing.
 	public void continuePlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture, @NonNull List<Tuning> tunings,
 			@Nullable Tuning.Listener heard) {
@@ -429,14 +453,9 @@ public final class ShaderEngine {
 		shaders.offer(request(), new Offer(
 				new PlanShader(preparation, quality, AS_PREPARED.textureFix(),
 						tunings, heard),
-				preparation, 0, AS_PREPARED, picture, true));
-		// Also where nothing draws it before the context is gone; not where
-		// the build before is an edit that had not drawn, or did not build.
-		var state = kept;
-		if (state != null && before != null && state.isOf(picture,
-				before.shader().preparation().files())) {
-			state.goOnIn(preparation.files());
-		}
+				preparation, 0, AS_PREPARED, picture,
+				before != null && before.picture().equals(picture)
+						? before.world() : new Object()));
 	}
 
 	// GL thread, after a tuned value changed; it costs nothing per frame.
@@ -551,7 +570,7 @@ public final class ShaderEngine {
 				offer.runtimeNanos(),
 				offer.reporting(),
 				offer.picture(),
-				offer.continues()));
+				offer.world()));
 	}
 
 	// Any thread. The brightest a pixel may be on the surface, of 255,
@@ -692,9 +711,9 @@ public final class ShaderEngine {
 		if (sound.takeFresh()) {
 			report(revision, diagnostics());
 		}
-		if (kept != null && goOn(build, revision, builtins, now)) {
-			// Paused, what it went on to is presented, not drawn again.
-			swap = Playback.Swap.NONE;
+		var state = kept;
+		if (state != null && goOn(state, build, revision, builtins, now)) {
+			swap = state.shader.goOnTo(revision.shader().shader());
 		}
 		var draw = Playback.decide(paused, steps.get() > 0,
 				againAsked.getAndSet(false), inputs.restarted(),
@@ -781,26 +800,22 @@ public final class ShaderEngine {
 		}
 	}
 
-	// GL thread. Taken or not to be taken: nobody gets it anymore, also
-	// not who holds it in a Drawn.
+	// Taken or not to be taken: nobody gets it anymore, also not who holds
+	// it in a Drawn.
 	private void drop() {
-		var state = kept;
-		if (state != null) {
-			state.spend();
+		if (kept != null) {
+			kept.spend();
 			kept = null;
 		}
 	}
 
 	// Gives the kept state back to the build that draws, when it is of its
-	// files and has drawn nothing yet. One of other files drops it; one of
+	// world and has drawn nothing yet. One of another world drops it; one of
 	// another size leaves it for a second, as a size may come in two steps.
-	private boolean goOn(@NonNull PlanRuntime build,
+	private boolean goOn(@NonNull ShaderState state,
+			@NonNull PlanRuntime build,
 			@NonNull ShaderSwap.Revision<Offer> revision,
 			@NonNull ActiveBuiltins builtins, long now) {
-		var state = kept;
-		if (state == null) {
-			return false;
-		}
 		if (!build.needsFrame()) {
 			// A second of the picture that started anew: no size that
 			// came in two steps.
@@ -809,9 +824,7 @@ public final class ShaderEngine {
 			}
 			return false;
 		}
-		var offer = revision.shader();
-		if (!state.isOf(offer.picture(),
-				offer.shader().preparation().files())) {
+		if (state.world != revision.shader().world()) {
 			drop();
 			return false;
 		}
@@ -819,7 +832,7 @@ public final class ShaderEngine {
 		if (pasts == null || !build.fits(pasts)) {
 			return false;
 		}
-		inputs.goOn(state.clock, offer.origin(), now);
+		inputs.goOn(state.clock, revision.shader().origin(), now);
 		var frame = inputs.capture(Playback.Draw.AGAIN, now, fTimeMax);
 		frame.soundSample = state.sample;
 		sources.update(now);
@@ -969,18 +982,10 @@ public final class ShaderEngine {
 		var errors = new ArrayList<ProjectDiagnostic>();
 		next.upload(errors);
 		var drawing = shaders.current();
-		boolean continues = drawing != null &&
-				Objects.requireNonNull(shaders.nextRevision()).shader()
-						.continues() &&
-				shaders.nextIsSamePicture() &&
+		var before = shaders.currentRevision();
+		boolean continues = drawing != null && shaders.nextRevision()
+				.shader().world() == before.shader().world() &&
 				next.quality() == drawing.quality();
-		// Paused, the same text has nothing to draw again.
-		boolean same = continues &&
-				shaders.nextRevision().shader().shader().tunings().isEmpty() &&
-				shaders.currentRevision().shader().shader().tunings().isEmpty() &&
-				Preparation.sameFiles(shaders.nextRevision().shader().shader()
-						.preparation().files(), shaders.currentRevision()
-						.shader().shader().preparation().files());
 		// Its targets come before the current build goes, so a build
 		// that cannot draw leaves the current one drawing.
 		var targetErrors = new ArrayList<ProjectDiagnostic>();
@@ -1054,8 +1059,9 @@ public final class ShaderEngine {
 		if (listener != null && shaders.showsEarlier()) {
 			listener.onLastPicture(true);
 		}
-		return !continues ? Playback.Swap.NEW : same
-				? Playback.Swap.NONE : Playback.Swap.CONTINUED;
+		return continues
+				? before.shader().shader().goOnTo(shown.shader().shader())
+				: Playback.Swap.NEW;
 	}
 
 	// After a resize. False when no target changed its size, so they keep

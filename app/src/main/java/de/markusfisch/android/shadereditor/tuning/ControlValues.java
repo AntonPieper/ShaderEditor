@@ -235,7 +235,8 @@ public final class ControlValues {
 				? new Made(preparation, none)
 				: new Made(new Preparation(built.plan(),
 				preparation.diagnostics(), preparation.uses(),
-				built.files(), preparation.roles(), true), build);
+				built.files(), preparation.author(),
+				preparation.roles(), true), build);
 	}
 
 	/**

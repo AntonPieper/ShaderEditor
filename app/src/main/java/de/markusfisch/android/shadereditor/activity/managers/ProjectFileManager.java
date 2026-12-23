@@ -583,10 +583,13 @@ public final class ProjectFileManager {
 				// drew, as one held after a crash.
 				goesOn || returns && picture != null && unchanged(ran, made) &&
 						engine.drawn(picture) != null ? picture : null, () -> {
-			// The library answers later, and another build may be made then.
-			if (build == prepared && file != null &&
-					file.getProject() == project) {
-				runs(made);
+			// The library answers later, and another build may be made then:
+			// that one is compared with this, which the engine has.
+			if (file != null && file.getProject() == project) {
+				ran = made;
+				if (build == prepared) {
+					runs(made);
+				}
 			}
 		});
 	}

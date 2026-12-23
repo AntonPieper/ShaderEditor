@@ -335,7 +335,7 @@ public class StateGoesOnTest {
 		show(sim(""), 3);
 		pause();
 		resume();
-		engine.continuePlan(sim(""), 1f, "main.frag", List.of(), null);
+		control("");
 		frame();
 		assertEquals(4f, last("state")[2], 0f);
 	}
@@ -386,8 +386,7 @@ public class StateGoesOnTest {
 		show(sim(""), 3);
 		engine.setPlan(sim("// newer"), 1f, "main.frag", null);
 		pause();
-		engine.continuePlan(sim("// newer"), 1f, "main.frag", List.of(),
-				null);
+		control("// newer");
 		resume();
 		assertEquals(0f, last("state")[2], 0f);
 	}
@@ -403,18 +402,116 @@ public class StateGoesOnTest {
 		assertEquals(3f, last("state")[2], 0f);
 	}
 
+	// A panel opened or closed right before Home, whether the host or a
+	// frame comes first after it.
+	@Test
+	public void aControlsBuildThatHadNotDrawnGoesOn() {
+		for (boolean hostFirst : new boolean[]{true, false}) {
+			engine = engine();
+			show(sim(""), 3);
+			control("// values");
+			pause();
+			if (hostFirst) {
+				control("// values");
+			}
+			resume();
+			assertEquals(3f, last("state")[2], 0f);
+		}
+	}
+
+	// The next screen sets the text with the values in it, not the
+	// uniforms of the panel that was open, whether those drew or not.
+	@Test
+	public void aTurnWithAPanelOpenGoesOn() {
+		var text = sim("#pragma se target size=4x2");
+		var uniforms = sim("#pragma se target size=4x2 // uniforms");
+		var open = new Preparation(uniforms.plan(), uniforms.diagnostics(),
+				uniforms.uses(), uniforms.files(), text.author(),
+				uniforms.roles(), true);
+		for (int drawn = 0; drawn < 2; ++drawn) {
+			engine = engine();
+			show(text, 3);
+			engine.continuePlan(open, 1f, "main.frag", List.of(), null);
+			frames(drawn);
+			pause();
+			var before = engine.drawn("main.frag");
+			turn().setPlan(text, 1f, "main.frag", before);
+			// The panel opens there again.
+			engine.continuePlan(open, 1f, "main.frag", List.of(), null);
+			frame();
+			assertEquals(3f + drawn, last("state")[2], 0f);
+		}
+	}
+
+	// The same files, but not to go on: also over a turn.
+	@Test
+	public void aRunThatHadNotDrawnStartsAnew() {
+		var fixed = sim("#pragma se target size=4x2");
+		show(fixed, 3);
+		engine.setPlan(fixed, 1f, "main.frag", null);
+		pause();
+		resume();
+		assertEquals(0f, last("state")[2], 0f);
+
+		engine = engine();
+		show(fixed, 3);
+		engine.setPlan(fixed, 1f, "main.frag", null);
+		pause();
+		var drawn = engine.drawn("main.frag");
+		turn().setPlan(fixed, 1f, "main.frag", drawn);
+		frame();
+		assertEquals(0f, last("state")[2], 0f);
+	}
+
+	@Test
+	public void aRunAfterATurnStartsAnew() {
+		var fixed = sim("#pragma se target size=4x2");
+		show(fixed, 3);
+		pause();
+		var drawn = engine.drawn("main.frag");
+		turn().setPlan(fixed, 1f, "main.frag", drawn);
+		frame();
+		assertEquals(3f, last("state")[2], 0f);
+		engine.setPlan(fixed, 1f, "main.frag", drawn);
+		frame();
+		assertEquals(0f, last("state")[2], 0f);
+	}
+
+	@Test
+	public void aPausedPictureShowsAValueSetBeforeTheFirstFrame() {
+		show(sim(""), 3);
+		engine.setPaused(true);
+		frame();
+		pause();
+		control("// other value");
+		int from = device.draws.size();
+		resume();
+		assertEquals(1, drawsOf("self", from));
+		assertEquals(2f, last("state")[2], 0f);
+	}
+
+	@Test
+	public void twoReturnsBeforeAFrameGoOn() {
+		show(sim(""), 3);
+		for (int i = 0; i < 2; ++i) {
+			pause();
+			control("");
+			engine.onContextCreated(glesVersion);
+			engine.onSurfaceChanged(8, 4);
+		}
+		frame();
+		assertEquals(3f, last("state")[2], 0f);
+	}
+
 	// A panel open over the pause: its values in the text, then uniforms.
 	@Test
 	public void buildsThatGoOnFromOneAnotherKeepTheState() {
 		show(sim(""), 3);
-		engine.continuePlan(sim("// uniforms"), 1f, "main.frag", List.of(),
-				null);
+		control("// uniforms");
 		frame();
 		pause();
-		engine.continuePlan(sim("// values"), 1f, "main.frag", List.of(),
-				null);
-		engine.continuePlan(sim("// uniforms"), 1f, "main.frag", List.of(),
-				null);
+		control("// values");
+		control("// uniforms");
 		resume();
 		assertEquals(4f, last("state")[2], 0f);
 	}
@@ -427,8 +524,7 @@ public class StateGoesOnTest {
 		turn().setPlan(sim(""), 1f, "main.frag", drawn);
 		frames(5);
 		pause();
-		// The host passes the last picture with every plan.
-		engine.setPlan(sim(""), 1f, "main.frag", drawn);
+		control("");
 		engine.onContextCreated(glesVersion);
 		engine.onSurfaceChanged(4, 8);
 		frame();
@@ -513,18 +609,6 @@ public class StateGoesOnTest {
 		assertEquals(anew, device.draws.size() - from);
 	}
 
-	// A panel that closes as the app goes builds what draws with its
-	// values written into the text: that goes on.
-	@Test
-	public void aBuildThatGoesOnSetWhilePausedTakesTheState() {
-		show(sim(""), 3);
-		pause();
-		engine.continuePlan(sim("// values"), 1f, "main.frag", List.of(),
-				null);
-		resume();
-		assertEquals(3f, last("state")[2], 0f);
-	}
-
 	// A turn makes another view and engine, which take what was drawn.
 	@Test
 	public void theNextEngineTakesItOnce() {
@@ -556,6 +640,11 @@ public class StateGoesOnTest {
 			assertEquals((short) half,
 					ShaderState.half(Float.floatToRawIntBits(value)));
 		}
+	}
+
+	// What a panel does as it opens or closes, and a host that comes back.
+	private void control(@NonNull String head) {
+		engine.continuePlan(sim(head), 1f, "main.frag", List.of(), null);
 	}
 
 	// sim.frag reads its own last frame and says its frame, main.frag
