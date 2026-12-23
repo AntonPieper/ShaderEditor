@@ -204,8 +204,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		// Location 0, the one the screen is, is always among them.
 		direct = !schedule.keepsHistory(output) &&
 				schedule.locations(output) == 1 &&
-				plan.passes().get(output).target().format() ==
-						HostDirective.Format.RGBA8 &&
+				plan.format(output, 0) == HostDirective.Format.RGBA8 &&
 				plan.passes().get(output).target().levels() == 1 &&
 				clocks[output] == null && !still[output];
 		presentSampling = sampling(

@@ -399,6 +399,10 @@ public class ShaderEngineTest {
 			run(lines(target, TIME));
 			assertNotEquals(target, 0, lastOf("time").target());
 		}
+		run(lines("#version 300 es", "precision mediump float;",
+				"uniform float time;", "out highp uvec4 bits;",
+				"void main() { bits = uvec4(uint(time)); }"));
+		assertNotEquals("whole numbers", 0, lastOf("time").target());
 		engine.limitPicture(PictureLimit.BALANCED, false);
 		run(TIME);
 		assertNotEquals(0, lastOf("time").target());
