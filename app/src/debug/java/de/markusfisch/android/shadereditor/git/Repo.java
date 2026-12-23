@@ -296,9 +296,16 @@ public final class Repo {
 		}
 		// The index is only Git's cache of the folder: what a pull cut short
 		// or refused, or git add on a PC left in it, is not kept.
+		try {
+			repository.readDirCache();
+		} catch (IOException e) {
+			// Damaged, or a newer Git's: made anew from HEAD.
+			Files.delete(repository.getIndexFile().toPath());
+		}
 		git.reset().setMode(ResetCommand.ResetType.MIXED).disableRefLog(true)
 				.call();
-		List<String> inTheWay = inTheWay(repository, head, target);
+		List<File> again = new ArrayList<>();
+		List<String> inTheWay = inTheWay(repository, head, target, again);
 		if (!inTheWay.isEmpty()) {
 			return inTheWay;
 		}
@@ -306,6 +313,9 @@ public final class Repo {
 		if (!cut) {
 			Files.write(marker.toPath(),
 					target.name().getBytes(StandardCharsets.US_ASCII));
+		}
+		for (File file : again) {
+			file.delete();
 		}
 		List<String> changed = List.of();
 		try {
@@ -327,9 +337,11 @@ public final class Repo {
 	// The files that are neither as HEAD has them nor as target does, where
 	// the two differ: somebody's own. What is as target has it already, a
 	// pull cut short wrote, or one did here what was done there: that is
-	// staged, or Git would take it for changed.
+	// staged, or Git would take it for changed. Where a folder became a file,
+	// that file goes into again, to be written anew: Git, clearing the folder
+	// away, would delete it.
 	private static List<String> inTheWay(Repository repository, ObjectId head,
-			ObjectId target) throws IOException {
+			ObjectId target, List<File> again) throws IOException {
 		List<String> inTheWay = new ArrayList<>();
 		DirCache index = repository.lockDirCache();
 		try (NameConflictTreeWalk walk = new NameConflictTreeWalk(repository);
@@ -360,6 +372,10 @@ public final class Repo {
 				FileMode here = walk.getFileMode(DISK);
 				if (here == FileMode.MISSING || here == FileMode.TREE) {
 					// No file, so nobody's.
+				} else if (same(walk, TARGET) &&
+						walk.getFileMode(HEAD) == FileMode.TREE) {
+					again.add(new File(repository.getWorkTree(),
+							walk.getPathString()));
 				} else if (same(walk, TARGET)) {
 					FileMode mode = walk.getFileMode(TARGET);
 					ObjectId id = walk.getObjectId(TARGET);

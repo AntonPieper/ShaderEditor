@@ -10,6 +10,7 @@ import static org.junit.Assert.fail;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
+import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.util.FS;
 import org.junit.After;
@@ -422,6 +423,78 @@ public class RepoTest {
 		assertProblem(Repo.Problem.MERGE_OPEN, () -> pull(folder));
 		assertTrue(new File(folder, ".git/MERGE_HEAD").exists());
 		assertEquals("a", read(folder, "a.frag"));
+	}
+
+	@Test
+	public void aDamagedIndexIsMadeAnew() throws Exception {
+		write("a.frag", "a");
+		publish();
+		File folder = cloned("sky");
+		write("a.frag", "a there");
+		publish();
+		put(folder, ".git/index", "");
+		assertEquals(new Repo.Pulled(1, List.of()), pull(folder));
+		assertEquals("a there", read(folder, "a.frag"));
+	}
+
+	// Ended after the files, before the index and the branch.
+	@Test
+	public void aFolderThatBecameAFileIsStillThereAfterACutPull()
+			throws Exception {
+		write("lib/a.glsl", "a");
+		publish();
+		File folder = cloned("sky");
+		assertTrue(new File(work, "lib/a.glsl").delete());
+		assertTrue(new File(work, "lib").delete());
+		write("lib", "a file");
+		publish();
+		assertTrue(new File(folder, "lib/a.glsl").delete());
+		assertTrue(new File(folder, "lib").delete());
+		put(folder, "lib", "a file");
+		put(folder, ".git/PULLING",
+				author.getRepository().resolve("HEAD").name());
+		assertEquals(List.of(), pull(folder).changed());
+		assertEquals("a file", read(folder, "lib"));
+	}
+
+	// The link's bytes are its target's name, so only its kind differs.
+	@Test
+	public void aLinkThatBecameAFileOfTheSameBytesIsNoLongerALink()
+			throws Exception {
+		write("b.frag", "b");
+		Files.createSymbolicLink(new File(work, "a.frag").toPath(),
+				new File("b.frag").toPath());
+		publish();
+		File folder = cloned("sky");
+		assertTrue(new File(work, "a.frag").delete());
+		write("a.frag", "b.frag");
+		publish();
+		pull(folder);
+		assertFalse(Files.isSymbolicLink(
+				new File(folder, "a.frag").toPath()));
+		assertEquals("b.frag", read(folder, "a.frag"));
+		assertEquals("b", read(folder, "b.frag"));
+	}
+
+	@Test
+	public void aPullMovesTheBranchWhereTheConfigSaysToSquash()
+			throws Exception {
+		write("a.frag", "a");
+		publish();
+		File folder = cloned("sky");
+		try (Git git = Git.open(folder)) {
+			StoredConfig config = git.getRepository().getConfig();
+			config.setString("branch", git.getRepository().getBranch(),
+					"mergeoptions", "--squash");
+			config.save();
+		}
+		write("a.frag", "a there");
+		publish();
+		pull(folder);
+		try (Git git = Git.open(folder)) {
+			assertEquals(author.getRepository().resolve("HEAD"),
+					git.getRepository().resolve("HEAD"));
+		}
 	}
 
 	// An empty folder of one's own, where a file comes, is seen by Git only.
