@@ -1448,11 +1448,14 @@ public final class OpenProject {
 			Map<ProjectPath, byte[]> made = new HashMap<>(manifests);
 			anyWorker.execute(() -> {
 				Map<ProjectPath, String> problems = new LinkedHashMap<>();
-				for (ProjectPath path : copied) {
+				ProjectPath at = null;
+				try { for (ProjectPath path : copied) {
+					at = path;
 					byte[] manifest = made.get(path);
 					Text text = manifest == null ? texts.get(path) : null;
 					Read read = manifest != null ? new Content(manifest, "")
-							: text == null ? current.read(path) : null;
+							: text == null && !numbers.touches(path)
+							? current.read(path) : null;
 					String unstorable = text != null
 							? FileTexts.unstorable(text)
 							: null;
@@ -1460,13 +1463,9 @@ public final class OpenProject {
 					if (unstorable != null) {
 						problems.put(path, unstorable);
 						continue;
-					} else if (numbers.touches(path) && (text != null ||
-							read instanceof Content)) {
-						change = destination.write(path, numbers.into(path,
-								text != null
-										? text.toString().getBytes(
-												StandardCharsets.UTF_8)
-										: ((Content) read).bytes()), null);
+					} else if (numbers.touches(path)) {
+						change = destination.write(path,
+								numbers.into(path, null), null);
 					} else if (text != null) {
 						change = destination.write(path,
 								out -> TextBytes.write(text, out), null);
@@ -1479,6 +1478,8 @@ public final class OpenProject {
 					}
 					problems.put(path, change instanceof ProjectStore.Refused
 							refused ? refused.reason() : null);
+				} } catch (OutOfMemoryError e) {
+					problems.put(at, "it does not fit into memory");
 				}
 				anyMain.execute(() -> done.done(problems));
 			});
