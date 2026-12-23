@@ -4,12 +4,12 @@ precision highp float;
 precision mediump float;
 #endif
 
-// Shapes, noise and colours come from the include library in ../../lib/.
+// Shapes, noise and colours come from the three libraries in lib/.
 // An include pastes the file's text here, so its functions read as if
 // they were written in this file; open one to see what it offers.
-#include "../../lib/sdf.glsl"
-#include "../../lib/noise.glsl"
-#include "../../lib/color.glsl"
+#include <sdf/sdf.glsl>
+#include <noise/noise.glsl>
+#include <color/color.glsl>
 
 uniform vec2 resolution; // size of the surface in pixels
 uniform float time; // seconds since load
