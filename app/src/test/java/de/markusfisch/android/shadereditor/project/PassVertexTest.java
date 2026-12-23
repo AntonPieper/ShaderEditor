@@ -41,6 +41,8 @@ public class PassVertexTest {
 		// It travels with the pass, as an include does.
 		assertEquals(List.of(path("main.frag"), path("main.vert")),
 				usedPaths(preparation));
+		assertEquals(FileRole.Kind.VERTEX,
+				preparation.roles().get(path("main.vert")).kind());
 		// Run on the vertex shader runs the pass.
 		assertEquals(plan, prepare(files, "main.vert").plan());
 	}
@@ -95,6 +97,8 @@ public class PassVertexTest {
 		assertEquals(1, a.inputs().get(0).source().pass());
 		assertEquals(path("main.vert"),
 				plan.programs().get(1).vertex().file());
+		assertEquals(List.of(path("a.vert"), path("main.vert")),
+				preparation.roles().get(path("shapes/dots.glsl")).of());
 	}
 
 	// A .vert that is there but cannot be read is an error of the pass, not

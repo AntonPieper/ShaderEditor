@@ -71,7 +71,7 @@ final class AlsoReads {
 		return switch (kind) {
 			case RUNS, PASS -> true;
 			case FIRST_FRAME -> !image;
-			case INCLUDE, TEXTURE -> false;
+			case VERTEX, INCLUDE, TEXTURE -> false;
 		};
 	}
 }
