@@ -95,7 +95,7 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		String said = tunes
 				? host.getContext().getString(R.string.a11y_tuning_code)
 				: null;
-		info.setEditable(!tunes);
+		info.setEditable(!tunes && !view.isReadOnly());
 		info.setMultiLine(true);
 		info.setInputType(view.inputType());
 		info.setClickable(true);
@@ -108,7 +108,9 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		if (document == null) {
 			return;
 		}
-		info.addAction(AccessibilityAction.ACTION_SET_TEXT);
+		if (!view.isReadOnly()) {
+			info.addAction(AccessibilityAction.ACTION_SET_TEXT);
+		}
 		CharSequence error = view.caretLineError();
 		if (error != null) {
 			info.setContentInvalid(true);
@@ -154,7 +156,7 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 					.getContext().getString(R.string.a11y_reference_open,
 							link)));
 		}
-		if (host.isFocused() &&
+		if (host.isFocused() && !view.isReadOnly() &&
 				Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 			info.addAction(AccessibilityAction.ACTION_IME_ENTER);
 		}

@@ -41,11 +41,14 @@ public final class Screens extends ExternalResource {
 		forgetAndroid6Frame();
 	}
 
-	// The open projects are static and keep the storage of the test that
-	// opened the first, which no later test has, and the screens still
-	// waiting for one.
+	// What Projects keeps for the process: the storage of the test that
+	// opened the first, the screens still waiting for a project, and which
+	// one is the library, which makes its root the drawer's top.
 	private static void forgetProjects() {
-		ReflectionHelpers.setStaticField(Projects.class, "live", null);
+		for (String field : new String[]{"live", "shelf", "examplesId",
+				"examplesName", "libraryId"}) {
+			ReflectionHelpers.setStaticField(Projects.class, field, null);
+		}
 	}
 
 	// Android 6 keeps per thread what waits for the next frame, and between
