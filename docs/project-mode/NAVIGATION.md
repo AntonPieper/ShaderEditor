@@ -711,6 +711,8 @@ At every start, in this order, without asking anything:
 
 **A file the app ended on does not run by itself again.** A start runs the file it shows without being asked, so a shader that ends the app when it starts would end it at every start. The file that runs is therefore noted from the moment it is handed to the engine until its first frame is drawn, or the screen leaves the front. A start that finds the note holds that file: it is shown with its text, nothing runs behind it, and a message that stays says **"Shader Editor closed while %s was starting. It does not run again by itself."** with the action **Run code**. The hold lasts over starts and screens made again, and while other files run, until the user taps **Run code** in the message or the run button of the toolbar; typing does not lift it, where the app runs on every change, and brings the message back. A shader of the database keeps what it had: its text is commented out.
 
+**A file the app ran out of memory on does not open by itself again.** Opening alone can take what a small device has not got, so holding the run is not enough: `MemoryGuard` notes the file open when an `OutOfMemoryError` ends the app, unless it is small (under 256 Ki characters): then another took the memory, and the start is as any. The next start opens nothing in its place and says why, at every start, until the user opens a file.
+
 ### 11.5 The toolbar for a library file
 
 As for any file (6.1): the title is the file's name, `Plasma.frag`, with the unsaved dot; the second line is the folder, **ShaderEditor**, and with another file running, **▶ Other.frag**. A "not moved" shader keeps today's title, its database title, and its second line says **Not moved**, so it is never taken for a file.

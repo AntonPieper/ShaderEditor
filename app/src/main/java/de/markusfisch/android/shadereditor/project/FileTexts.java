@@ -204,10 +204,16 @@ public final class FileTexts {
 	void journal(ProjectPath path, FileRecord.Flush flush,
 			Callback<Boolean> done) {
 		run(() -> {
-			// Not while the journal may be under the name the file had: then
-			// nothing of it is where this would write.
-			boolean written = !astray(path) && write(path, flush);
-			main.execute(() -> done.done(written));
+			boolean written;
+			try {
+				// Not while the journal may be under the name the file had:
+				// then nothing of it is where this would write.
+				written = !astray(path) && write(path, flush);
+			} catch (OutOfMemoryError e) {
+				written = false;
+			}
+			boolean holds = written;
+			main.execute(() -> done.done(holds));
 		});
 	}
 
@@ -215,9 +221,13 @@ public final class FileTexts {
 	void keepHistory(ProjectPath path, Text text,
 			Document.History history) {
 		run(() -> {
-			String hash = Histories.hash(text);
-			if (hash != null) {
-				histories.write(path, hash, history);
+			try {
+				String hash = Histories.hash(text);
+				if (hash != null) {
+					histories.write(path, hash, history);
+				}
+			} catch (OutOfMemoryError e) {
+				// The text is kept elsewhere.
 			}
 		});
 	}

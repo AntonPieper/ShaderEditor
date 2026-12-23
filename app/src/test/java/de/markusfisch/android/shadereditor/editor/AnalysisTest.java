@@ -213,6 +213,32 @@ public class AnalysisTest {
 		assertEquals(2, results.get(0).revision());
 	}
 
+	// The text stays editable, and is analysed again once it changed.
+	@Test
+	public void aPassWithoutTheMemoryForItIsGivenUp() {
+		Document document = new Document(Text.of("float a;"));
+		Main main = new Main();
+		List<Analysis> results = new ArrayList<>();
+		boolean[] full = {true};
+		new AnalysisScheduler(document, 50, Runnable::run, main,
+				results::add, () -> main.now,
+				(text, revision, previous, cancel) -> {
+			if (full[0]) {
+				throw new OutOfMemoryError();
+			}
+			return Analysis.of(GLSL, text, revision, previous);
+		});
+		main.advance(0);
+		assertTrue(results.get(0).isGivenUp());
+		assertEquals(Map.of(), results.get(0).names());
+
+		full[0] = false;
+		document.replace(0, 0, Text.of(" "));
+		main.advance(50);
+		assertEquals(2, results.size());
+		assertFalse(results.get(1).isGivenUp());
+	}
+
 	@Test
 	public void givesUpBeforeReadingWhenCancelled() {
 		int[] asked = new int[1];

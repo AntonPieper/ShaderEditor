@@ -161,10 +161,16 @@ public final class AnalysisScheduler {
 		running = true;
 		background.execute(() -> {
 			long begin = clock.millis();
-			Analysis analysis = pass.run(text, revision, previous,
-					() -> revision != wanted);
+			Analysis analysis;
+			try {
+				analysis = pass.run(text, revision, previous,
+						() -> revision != wanted);
+			} catch (OutOfMemoryError e) {
+				analysis = Analysis.givenUp(revision);
+			}
+			Analysis made = analysis;
 			long took = clock.millis() - begin;
-			main.post(() -> finish(analysis, took), 0);
+			main.post(() -> finish(made, took), 0);
 		});
 	}
 

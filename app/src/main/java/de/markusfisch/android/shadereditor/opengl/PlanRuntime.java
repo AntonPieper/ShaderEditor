@@ -287,8 +287,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 		var passes = new ArrayList<PlanPass>();
 		boolean linked = true;
 		for (int i = 0; i < plan.passes().size(); ++i) {
-			var pass = PlanPass.link(device, plan, i, formats.glesVersion(),
-					shader.textureFix(), shader.tunings(), reasons);
+			PlanPass pass = null;
+			try {
+				pass = PlanPass.link(device, plan, i, formats.glesVersion(),
+						shader.textureFix(), shader.tunings(), reasons);
+			} catch (OutOfMemoryError e) {
+				reasons.add(ProjectDiagnostic.error(
+						"too large to run on this device"));
+			}
 			linked &= pass != null;
 			passes.add(pass);
 		}

@@ -20,10 +20,17 @@ public final class Analysis {
 	public static final Analysis NONE = new Analysis(-1, Knowledge.NONE,
 			Syntax.Names.NONE, Collections.emptyMap());
 
+	private static final Syntax.Names GIVEN_UP = Collections::emptyMap;
+
 	private final int revision;
 	private final Knowledge knowledge;
 	private final Syntax.Names reading;
 	private final Map<String, Style> names;
+
+	// Of a text this device has not the memory to analyse.
+	static Analysis givenUp(int revision) {
+		return new Analysis(revision, Knowledge.NONE, GIVEN_UP, NONE.names);
+	}
 
 	private Analysis(int revision, Knowledge knowledge,
 			Syntax.Names reading, Map<String, Style> names) {
@@ -57,6 +64,10 @@ public final class Analysis {
 
 	public int revision() {
 		return revision;
+	}
+
+	public boolean isGivenUp() {
+		return reading == GIVEN_UP;
 	}
 
 	// The names of its symbols are what completion offers.
