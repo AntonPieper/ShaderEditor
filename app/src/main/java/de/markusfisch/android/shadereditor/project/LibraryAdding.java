@@ -109,6 +109,24 @@ public final class LibraryAdding {
 	private LibraryAdding() {
 	}
 
+	/**
+	 * A new library of one's own: folder with its file of functions and
+	 * a main.frag, main, that includes it by the folder's name for %s.
+	 */
+	public static ProjectStore.Change create(ProjectStore files,
+			ProjectPath folder, String library, String main) {
+		String name = folder.getFileName();
+		ProjectStore.Change made = files.createFolder(folder);
+		if (!(made instanceof ProjectStore.Refused)) {
+			made = files.write(ProjectPath.of(folder + "/" + name + ".glsl"),
+					library.getBytes(StandardCharsets.UTF_8), null);
+		}
+		return made instanceof ProjectStore.Refused ? made : files.write(
+				ProjectPath.of(folder + "/" + ProjectManifest.MAIN),
+				main.replace("%s", name).getBytes(StandardCharsets.UTF_8),
+				null);
+	}
+
 	/** What adding library would bring; bundled holds the app's. */
 	public static Look look(Source library, ProjectStore bundled)
 			throws Refused {

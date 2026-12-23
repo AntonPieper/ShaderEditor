@@ -29,6 +29,10 @@ public interface FileLinks extends HostCompletion.Listing {
 	// The formats the picture's context draws into.
 	Set<HostDirective.Format> drawnFormats();
 
+	// Whether an include of a library is being typed: then one can be
+	// added from the strip.
+	void offerLibrary(boolean typing);
+
 	// The caret rests in a path that names a file, or in none when null:
 	// the strip shows that file in place of completions; line is where.
 	void point(@Nullable HostCompletion.Named named, int line);

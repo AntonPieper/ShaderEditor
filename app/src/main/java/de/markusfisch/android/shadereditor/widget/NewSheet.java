@@ -37,6 +37,8 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 public final class NewSheet {
 	public enum Kind {
 		SHADER,
+		// A folder of functions with a shader that tries them.
+		LIBRARY,
 		EMPTY,
 		FOLDER
 	}
@@ -91,12 +93,14 @@ public final class NewSheet {
 		location = view.findViewById(R.id.new_location);
 		create = view.findViewById(R.id.new_create);
 		location.setWholeOnLongPress(true);
-		check(kind);
 		kinds.addOnButtonCheckedListener((group, id, checked) -> {
 			if (checked) {
+				nameLayout.setHelperText(kind() == Kind.LIBRARY ? context
+						.getString(R.string.nav_new_library_says) : null);
 				suggest();
 			}
 		});
+		check(kind);
 		nameView.addTextChangedListener(new TextWatcher() {
 			@Override
 			public void beforeTextChanged(CharSequence s, int start,
@@ -264,6 +268,7 @@ public final class NewSheet {
 	private void check(@NonNull Kind kind) {
 		kinds.check(switch (kind) {
 			case SHADER -> R.id.new_shader;
+			case LIBRARY -> R.id.new_library;
 			case EMPTY -> R.id.new_empty;
 			case FOLDER -> R.id.new_folder;
 		});
@@ -272,8 +277,8 @@ public final class NewSheet {
 	@NonNull
 	private Kind kind() {
 		int id = kinds.getCheckedButtonId();
-		return id == R.id.new_folder
-				? Kind.FOLDER
+		return id == R.id.new_folder ? Kind.FOLDER
+				: id == R.id.new_library ? Kind.LIBRARY
 				: id == R.id.new_empty ? Kind.EMPTY : Kind.SHADER;
 	}
 
@@ -286,7 +291,7 @@ public final class NewSheet {
 		// Names by convention only: a shader that runs is .frag, a file
 		// that starts empty is taken for code to include.
 		String extension = switch (kind()) {
-			case FOLDER -> "";
+			case FOLDER, LIBRARY -> "";
 			case SHADER -> ShaderLanguage.PASS;
 			default -> ShaderLanguage.INCLUDE;
 		};

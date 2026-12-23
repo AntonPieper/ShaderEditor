@@ -951,6 +951,9 @@
 		<item quantity="one">%d like · opens GitHub</item>
 		<item quantity="other">%d likes · opens GitHub</item>
 	</plurals>
+	<string name="add_library">Add library</string>
+	<string name="nav_new_library">Library</string>
+	<string name="nav_new_library_says">Functions for several shaders, and a small shader to try them</string>
 	<string name="libraries">Libraries</string>
 	<string name="library_added">Added %1$s</string>
 	<string name="library_cannot_add">Cannot add %1$s: %2$s</string>

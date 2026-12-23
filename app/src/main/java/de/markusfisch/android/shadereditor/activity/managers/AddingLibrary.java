@@ -7,6 +7,7 @@ import java.util.AbstractList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AddUniform;
@@ -28,6 +29,9 @@ import de.markusfisch.android.shadereditor.project.Projects;
  * thread only; the screen is its {@link Host}.
  */
 final class AddingLibrary {
+	private static final Pattern UNFINISHED =
+			Pattern.compile("\\s*#\\s*include\\s*<[^>]*");
+
 	interface Host {
 		// As Projects.change does: on the queue, the answer here.
 		void change(@NonNull String key, @NonNull Projects.Change change,
@@ -153,14 +157,24 @@ final class AddingLibrary {
 				host.release(project);
 				return;
 			}
-			// The lines that are not there yet, as one step.
+			// The lines that are not there yet, as one step; the first
+			// goes where an include was being typed.
+			int typed = unfinished(document.text());
 			document.beginBatch();
 			String line = null;
 			boolean wrote = false;
 			for (String include : link.added().includes()) {
 				line = "#include <" + include + ">";
 				if (find(document.text(), line) < 0) {
-					AddUniform.apply(document, line);
+					if (typed > -1) {
+						int start = document.text().lineStart(typed);
+						document.replace(start, start +
+								document.text().line(typed).length(),
+								Text.of(line));
+						typed = -1;
+					} else {
+						AddUniform.apply(document, line);
+					}
 					wrote = true;
 				}
 			}
@@ -185,7 +199,39 @@ final class AddingLibrary {
 	// Where a line of text starts with include, or -1. Line by line: a
 	// file may be too large for one string more.
 	static int find(@NonNull Text text, @NonNull String include) {
-		List<String> lines = new AbstractList<>() {
+		// The lines without comments, read once one holds include.
+		List<String> code = null;
+		for (int i = 0, n = text.lineCount(); i < n; ++i) {
+			if (!text.line(i).contains(include)) {
+				continue;
+			}
+			code = code != null ? code : code(text);
+			int at = code.get(i).indexOf(include);
+			if (at > -1 && code.get(i).substring(0, at).trim().isEmpty()) {
+				return text.lineStart(i) + at;
+			}
+		}
+		return -1;
+	}
+
+	// The first line that is an include still to be written, or -1.
+	static int unfinished(@NonNull Text text) {
+		List<String> code = null;
+		for (int i = 0, n = text.lineCount(); i < n; ++i) {
+			if (!UNFINISHED.matcher(text.line(i)).matches()) {
+				continue;
+			}
+			code = code != null ? code : code(text);
+			if (UNFINISHED.matcher(code.get(i)).matches()) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	@NonNull
+	private static List<String> code(@NonNull Text text) {
+		return PreprocessorScan.scan(new AbstractList<>() {
 			@Override
 			public String get(int i) {
 				return text.line(i);
@@ -195,23 +241,7 @@ final class AddingLibrary {
 			public int size() {
 				return text.lineCount();
 			}
-		};
-		// The lines without comments, read once one holds include.
-		List<String> code = null;
-		for (int i = 0, n = text.lineCount(); i < n; ++i) {
-			if (!text.line(i).contains(include)) {
-				continue;
-			}
-			if (code == null) {
-				code = PreprocessorScan.scan(lines, null).code();
-			}
-			String line = code.get(i);
-			int at = line.indexOf(include);
-			if (at > -1 && line.substring(0, at).trim().isEmpty()) {
-				return text.lineStart(i) + at;
-			}
-		}
-		return -1;
+		}, null).code();
 	}
 
 	// All of it, or nothing and why.

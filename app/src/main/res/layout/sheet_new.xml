@@ -41,6 +41,14 @@
 				android:text="@string/nav_new_shader" />
 
 			<Button
+				android:id="@+id/new_library"
+				style="?attr/materialButtonOutlinedStyle"
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_weight="1"
+				android:text="@string/nav_new_library" />
+
+			<Button
 				android:id="@+id/new_empty"
 				style="?attr/materialButtonOutlinedStyle"
 				android:layout_width="0dp"

@@ -70,6 +70,9 @@ final class ProjectLinks implements FileLinks {
 		// The completions when null.
 		void showReference(@Nullable ExtraKeysManager.Reference reference);
 
+		/** Whether an include of a library is being typed. */
+		void offerLibrary(boolean typing);
+
 		// At line, from 1, or where its caret is when 0, with the caret at
 		// column, from 0, or in it for -1.
 		void open(@NonNull ProjectPath path, int line, int column);
@@ -362,6 +365,11 @@ final class ProjectLinks implements FileLinks {
 				changed.run();
 			}
 		});
+	}
+
+	@Override
+	public void offerLibrary(boolean typing) {
+		host.offerLibrary(typing);
 	}
 
 	@Override

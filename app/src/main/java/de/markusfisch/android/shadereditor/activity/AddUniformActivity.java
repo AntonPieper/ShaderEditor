@@ -34,6 +34,8 @@ public class AddUniformActivity extends AbstractContentActivity {
 	public static final String INPUT_TYPE = "input_type";
 	// Whether to open on the page Shaders.
 	public static final String SHADERS = "shaders";
+	// Whether to open on the page Libraries.
+	public static final String LIBRARIES = "libraries";
 	// The answer that is a library to add instead of a statement.
 	public static final String LIBRARY = "library";
 

@@ -282,6 +282,25 @@ public class LibAddTest {
 		}
 	}
 
+	// A new library of the app's templates, added to a shader as it is.
+	@Test
+	public void aNewLibraryCanBeAdded() throws Exception {
+		libraries("noise/noise.glsl", "");
+		project("Sunset/main.frag", "");
+		File raw = new File("src/main/res/raw");
+		LibraryAdding.create(files(), ProjectPath.of("glow"),
+				new String(Files.readAllBytes(new File(raw,
+						"new_library.glsl").toPath()), StandardCharsets.UTF_8),
+				new String(Files.readAllBytes(new File(raw,
+						"new_library_main.glsl").toPath()),
+						StandardCharsets.UTF_8));
+		assertTrue(read("glow/main.frag")
+				.contains("#include \"glow.glsl\""));
+		assertEquals(List.of("glow/glow.glsl"),
+				add("Sunset/main.frag", own("glow")).includes());
+		assertFalse(new File(project, "Sunset/lib/glow/main.frag").exists());
+	}
+
 	private String why(String file, LibraryAdding.Source source)
 			throws IOException {
 		List<String> before = all(project, "");

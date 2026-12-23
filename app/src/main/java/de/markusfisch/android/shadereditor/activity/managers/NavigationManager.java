@@ -70,6 +70,17 @@ public class NavigationManager {
 		launcher.launch(intent);
 	}
 
+	/** The page Libraries of Add to shader, for file of key. */
+	public void goToAddLibrary(@NonNull ActivityResultLauncher<Intent> launcher,
+			@NonNull String key, @NonNull ProjectPath file) {
+		Intent intent = new Intent(activity, AddUniformActivity.class);
+		intent.putExtra(AddUniformActivity.PROJECT, key);
+		intent.putExtra(AddUniformActivity.FILE, file.toString());
+		intent.putExtra(AddUniformActivity.COPIES, true);
+		intent.putExtra(AddUniformActivity.LIBRARIES, true);
+		launcher.launch(intent);
+	}
+
 	public void goToLoadSample(@NonNull ActivityResultLauncher<Intent> launcher) {
 		launcher.launch(new Intent(activity, LoadSampleActivity.class));
 	}

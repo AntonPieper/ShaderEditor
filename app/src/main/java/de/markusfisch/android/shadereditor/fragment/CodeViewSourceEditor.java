@@ -1112,7 +1112,11 @@ final class CodeViewSourceEditor {
 		Document.Selection selection = document.selection();
 		if (listener == null) {
 			return;
-		} else if (!selection.isEmpty()) {
+		}
+		if (links != null) {
+			links.offerLibrary(false);
+		}
+		if (!selection.isEmpty()) {
 			signature(-1, 0);
 			point(null);
 			listener.onName(null);
@@ -1375,6 +1379,10 @@ final class CodeViewSourceEditor {
 			return false;
 		}
 		signature(-1, 0);
+		HostCompletion.Path path = HostCompletion.pathAt(text, column);
+		links.offerLibrary(path != null && !path.closed() &&
+				path.kind() == HostCompletion.Kind.INCLUDE &&
+				text.charAt(path.start() - 1) == '<');
 		HostCompletion.Named named = typing
 				? null
 				: HostCompletion.named(text, column, links.file(), links);

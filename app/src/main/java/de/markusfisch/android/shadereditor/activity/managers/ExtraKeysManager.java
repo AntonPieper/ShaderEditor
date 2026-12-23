@@ -525,6 +525,13 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		tuneView.setVisibility(View.VISIBLE);
 	}
 
+	/** Offer to add a library, doing add; not when null. */
+	public void showAddLibrary(@Nullable Runnable add) {
+		View button = extraKeysView.findViewById(R.id.add_library);
+		button.setVisibility(getVisibility(add != null));
+		button.setOnClickListener(add != null ? v -> add.run() : null);
+	}
+
 	public void updateVisibility() {
 		var preferences = ShaderEditorApp.preferences;
 		setVisible(preferences.showExtraKeys());

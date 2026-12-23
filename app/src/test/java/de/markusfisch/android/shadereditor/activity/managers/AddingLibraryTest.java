@@ -293,6 +293,28 @@ public class AddingLibraryTest {
 	}
 
 	@Test
+	public void theLibraryGoesWhereItsIncludeWasBeingTyped() {
+		Document document = document(main);
+		document.replace(0, 0, Text.of("// a\n#include <\n"));
+		add();
+		run();
+		assertEquals("// a\n#include <noise/noise.glsl>\n" + SHADER,
+				document.text().toString());
+		undo.run();
+		run();
+		assertEquals("// a\n#include <\n" + SHADER,
+				document.text().toString());
+	}
+
+	@Test
+	public void onlyAnOpenIncludeIsStillBeingTyped() {
+		assertEquals(1, AddingLibrary.unfinished(
+				Text.of("#include <a/a.glsl>\n  #include <no")));
+		assertEquals(-1, AddingLibrary.unfinished(
+				Text.of("/*\n#include <\n*/\n// #include <")));
+	}
+
+	@Test
 	public void anIncludeThereIsFoundByItsLine() {
 		String line = "#include <a/a.glsl>";
 		assertEquals(-1, AddingLibrary.find(Text.of("// " + line), line));

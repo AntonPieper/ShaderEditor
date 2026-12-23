@@ -242,6 +242,16 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void offerLibrary(boolean typing) {
+						ProjectFile file = typing ? files.file() : null;
+						extraKeysManager.showAddLibrary(file == null ||
+								file.isReadOnly() ? null
+								: () -> navigationManager.goToAddLibrary(
+								shaderManager.addUniformLauncher, files.key(),
+								file.getPath()));
+					}
+
+					@Override
 					public void lookUp(@NonNull DocsSheet.Content content) {
 						editorFragment.lookUp(content);
 					}

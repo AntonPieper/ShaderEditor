@@ -161,5 +161,16 @@
 		android:visibility="gone"
 		app:icon="@drawable/ic_tune" />
 
+	<!-- Offered only while an include of a library is being typed. -->
+	<Button
+		android:id="@+id/add_library"
+		style="@style/BarButton.Action"
+		android:layout_width="wrap_content"
+		android:layout_height="match_parent"
+		android:layout_weight="0"
+		android:text="@string/add_library"
+		android:visibility="gone"
+		app:icon="@drawable/ic_add" />
+
 
 </LinearLayout>

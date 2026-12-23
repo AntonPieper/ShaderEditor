@@ -18,6 +18,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.NewPass;
 import de.markusfisch.android.shadereditor.editor.NewVertex;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
@@ -188,6 +189,16 @@ final class NewFile {
 				return writePass(files, path, pass, unsaved);
 			} else if (kind == NewSheet.Kind.FOLDER) {
 				return files.createFolder(path);
+			} else if (kind == NewSheet.Kind.LIBRARY) {
+				try {
+					return LibraryAdding.create(files, path,
+							Resources.loadRawResource(app, R.raw.new_library),
+							Resources.loadRawResource(app,
+									R.raw.new_library_main));
+				} catch (IOException e) {
+					return new ProjectStore.Refused(
+							ProjectStore.Refusal.FAILED, e.getMessage());
+				}
 			}
 			String text;
 			try {
@@ -220,7 +231,10 @@ final class NewFile {
 					}
 				});
 			}
-			made(new Made(at, path, kind == NewSheet.Kind.FOLDER, false));
+			// Of a library, its functions are what is written next.
+			made(new Made(at, kind == NewSheet.Kind.LIBRARY
+					? ProjectPath.of(path + "/" + path.getFileName() + ".glsl")
+					: path, kind == NewSheet.Kind.FOLDER, false));
 		});
 	}
 

@@ -53,6 +53,10 @@ public class UniformPagesFragment extends Fragment {
 		if (intent.getBooleanExtra(AddUniformActivity.SHADERS, false) &&
 				state == null) {
 			viewPager.setCurrentItem(adapter.shadersAt(), false);
+		} else if (intent.getBooleanExtra(AddUniformActivity.LIBRARIES,
+				false) && state == null) {
+			// The second page, where there are copies to make.
+			viewPager.setCurrentItem(1, false);
 		}
 		TabLayout tabs = view.findViewById(R.id.tab_layout);
 		if (shaders) {

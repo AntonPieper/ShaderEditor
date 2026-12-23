@@ -1008,6 +1008,9 @@
 		<item quantity="many">%d вподобань · відкриється GitHub</item>
 		<item quantity="other">%d вподобання · відкриється GitHub</item>
 	</plurals>
+	<string name="add_library">Додати бібліотеку</string>
+	<string name="nav_new_library">Бібліотека</string>
+	<string name="nav_new_library_says">Функції для кількох шейдерів і маленький шейдер, щоб їх спробувати</string>
 	<string name="libraries">Бібліотеки</string>
 	<string name="library_added">Додано: %1$s</string>
 	<string name="library_cannot_add">Не вдалося додати %1$s: %2$s</string>
