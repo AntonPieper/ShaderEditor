@@ -93,7 +93,8 @@ public class ArrivalTest {
 		}
 		server.on(ALL, "{\"version\":1,\"fields\":[\"id\",\"folder\","
 				+ "\"author\",\"subject\",\"zip\",\"bytes\",\"sha256\","
-				+ "\"likes\",\"name\"],\"shaders\":[" + String.join(",", rows)
+				+ "\"likes\",\"name\",\"entry\"],\"shaders\":["
+				+ String.join(",", rows)
 				+ "]}");
 	}
 

@@ -308,7 +308,7 @@ public class IndexTest {
 	@Test
 	public void aRowThatCannotBeUsedIsLeftOut() throws Exception {
 		String head = "{\"version\":1,\"fields\":[\"id\",\"name\"," +
-				"\"author\",\"zip\",\"bytes\",\"sha256\",\"new\"],";
+				"\"author\",\"zip\",\"bytes\",\"sha256\",\"new\",\"entry\"],";
 		List<Index.Shader> all = Index.all(head + "\"shaders\":[[],7," +
 				"[\"a/A\",\"A\",\"a\"],[\"a/A\",\"A\",\"a\"," +
 				"\"https://elsewhere.test/a.zip\",9,\"" + SHA + "\"]," +

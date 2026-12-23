@@ -873,4 +873,28 @@
 	<string name="step_position">第 %1$d 个，共 %2$d 个</string>
 	<string name="step_state_open">已展开</string>
 	<string name="step_state_closed">已收起</string>
+	<string name="about_shader">关于 %s</string>
+	<string name="about_licence">%s 许可证</string>
+	<string name="about_licence_other">自有许可证</string>
+	<string name="about_files">显示其文件</string>
+	<string name="about_like">点赞或评论</string>
+	<string name="about_apart">隐藏或举报…</string>
+	<string name="about_report">在 GitHub 上举报着色器 %s</string>
+	<string name="about_hide">隐藏 %s</string>
+	<string name="about_hide_author">隐藏 %s 的全部作品</string>
+	<string name="about_back">恢复方法：设置 → 在“探索”中隐藏的内容</string>
+	<string name="about_hidden">已隐藏 %s</string>
+	<string name="about_hidden_author">已隐藏 %s 的全部作品</string>
+	<string name="about_not_hidden">现在无法隐藏 %s</string>
+	<string name="about_not_hidden_author">现在无法隐藏 %s 的作品</string>
+	<string name="copy_busy">仍在保存副本</string>
+	<string name="about_no_browser">此设备上没有可以打开网页的应用</string>
+	<string name="pref_hidden">在“探索”中隐藏的内容</string>
+	<string name="pref_hidden_author">%s 的全部作品</string>
+	<string name="pref_hidden_none">没有隐藏任何内容。</string>
+	<string name="pref_hidden_pick">要重新显示哪些？</string>
+	<string name="pref_show_again">重新显示</string>
+	<plurals name="about_likes">
+		<item quantity="other">%d 个赞 · 打开 GitHub</item>
+	</plurals>
 </resources>

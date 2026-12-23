@@ -742,6 +742,17 @@ public class MainActivity extends AppCompatActivity {
 				screen.open().share();
 			}
 
+			@Nullable
+			@Override
+			public String aboutName() {
+				return screen.aboutName();
+			}
+
+			@Override
+			public void onAbout() {
+				screen.about();
+			}
+
 			@Override
 			public void onUpdateWallpaper() {
 				if (screen.open().can(OpenItem.Action.WALLPAPER)) {

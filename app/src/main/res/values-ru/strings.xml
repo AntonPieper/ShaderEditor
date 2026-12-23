@@ -973,4 +973,31 @@
 	<string name="step_position">%1$d из %2$d</string>
 	<string name="step_state_open">Ряд открыт</string>
 	<string name="step_state_closed">Ряд закрыт</string>
+	<string name="about_shader">О шейдере %s</string>
+	<string name="about_licence">лицензия %s</string>
+	<string name="about_licence_other">своя лицензия</string>
+	<string name="about_files">Показать его файлы</string>
+	<string name="about_like">Нравится или комментарий</string>
+	<string name="about_apart">Скрыть или пожаловаться…</string>
+	<string name="about_report">Пожаловаться на шейдер %s через GitHub</string>
+	<string name="about_hide">Скрыть %s</string>
+	<string name="about_hide_author">Скрыть всё от %s</string>
+	<string name="about_back">Вернуть можно: Настройки → Скрытое в «Обзоре»</string>
+	<string name="about_hidden">%s скрыт</string>
+	<string name="about_hidden_author">Шейдеры автора %s скрыты</string>
+	<string name="about_not_hidden">%s сейчас нельзя скрыть</string>
+	<string name="about_not_hidden_author">Шейдеры автора %s сейчас нельзя скрыть</string>
+	<string name="copy_busy">Копия ещё сохраняется</string>
+	<string name="about_no_browser">На устройстве нет приложения для веб-страниц</string>
+	<string name="pref_hidden">Скрытое в «Обзоре»</string>
+	<string name="pref_hidden_author">Всё от %s</string>
+	<string name="pref_hidden_none">Ничего не скрыто.</string>
+	<string name="pref_hidden_pick">Что снова показывать?</string>
+	<string name="pref_show_again">Показать снова</string>
+	<plurals name="about_likes">
+		<item quantity="one">%d отметка · откроется GitHub</item>
+		<item quantity="few">%d отметки · откроется GitHub</item>
+		<item quantity="many">%d отметок · откроется GitHub</item>
+		<item quantity="other">%d отметки · откроется GitHub</item>
+	</plurals>
 </resources>
