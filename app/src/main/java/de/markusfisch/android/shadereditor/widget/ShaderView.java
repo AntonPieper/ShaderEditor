@@ -493,6 +493,8 @@ public class ShaderView extends GLSurfaceView {
 		// even if the docs say it's not used when setEGLContextFactory()
 		// is called. Not doing so will crash the app (e.g. on the FP1).
 		setEGLContextClientVersion(2);
+		// Nothing on the screen is hidden behind anything: no depth buffer.
+		setEGLConfigChooser(false);
 		setEGLContextFactory(new ContextFactory());
 		setRenderer(new Renderer() {
 			@Override
