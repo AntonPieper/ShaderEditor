@@ -323,6 +323,7 @@
 	<string name="nav_new_count">%d 個新作品</string>
 	<string name="nav_others_loading">正在載入其他人的作品…</string>
 	<string name="nav_others_offline">沒有網路連線。</string>
+	<string name="nav_others_hidden">已隱藏的著色器可在「設定」的「在『探索』中隱藏的內容」中恢復。</string>
 	<string name="nav_others_grey">沒有網路連線。灰色的需要連線。</string>
 	<string name="nav_others_failed">目前無法連上網站。</string>
 	<string name="nav_others_newer_app">What other people made needs a newer ShaderEditor</string>

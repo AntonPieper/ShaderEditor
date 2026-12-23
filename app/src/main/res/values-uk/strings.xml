@@ -357,6 +357,7 @@
 	<string name="nav_new_count">нових: %d</string>
 	<string name="nav_others_loading">Завантажуються шейдери інших людей…</string>
 	<string name="nav_others_offline">Немає з’єднання.</string>
+	<string name="nav_others_hidden">Сховані шейдери можна повернути в налаштуваннях: «Сховане в „Огляді“».</string>
 	<string name="nav_others_grey">Немає з’єднання. Сірим воно потрібне.</string>
 	<string name="nav_others_failed">Сайт зараз недоступний.</string>
 	<string name="nav_others_newer_app">What other people made needs a newer ShaderEditor</string>

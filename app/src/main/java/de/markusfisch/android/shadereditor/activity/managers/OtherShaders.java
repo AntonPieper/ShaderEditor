@@ -740,6 +740,10 @@ final class OtherShaders implements FolderSource.Decoration,
 					: holds(all.size()), subject.isEmpty() ? all.size() : -1,
 					all));
 		}
+		Notice notice = unanswered();
+		if (notice == null && sections.isEmpty()) {
+			notice = nothing();
+		}
 		String line = line();
 		return new Listing(subject.isEmpty()
 				? activity.getString(R.string.nav_community)
@@ -747,7 +751,18 @@ final class OtherShaders implements FolderSource.Decoration,
 				? line
 				: activity.getString(R.string.nav_community_line),
 				listing.readOnly(), true, listing.bar(), null, sections,
-				unanswered());
+				notice);
+	}
+
+	// A level with nothing to list says so: without a notice the drawer
+	// says that no shader was made yet. Before there is a list, nothing.
+	@NonNull
+	private Notice nothing() {
+		return !catalog.isKnown()
+				? new Notice(Notice.Kind.SEARCHED, null)
+				: new Notice(Notice.Kind.EMPTY, catalog.hidesAny()
+				? activity.getString(R.string.nav_others_hidden)
+				: null);
 	}
 
 	@NonNull

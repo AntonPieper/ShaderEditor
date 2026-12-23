@@ -549,6 +549,12 @@ final class FolderBrowser {
 			kept = make(key, Level.root(key));
 			kept.warm();
 		}
+		// A level restored before the examples were known has a source
+		// that took them for a folder.
+		if (folder != null && folder.key().equals(key) &&
+				!folder.isExamples()) {
+			closeFolder();
+		}
 	}
 
 	/** The source of the folder with key, whose levels are shown now. */

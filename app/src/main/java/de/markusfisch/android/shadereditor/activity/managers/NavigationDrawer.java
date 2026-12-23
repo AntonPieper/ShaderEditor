@@ -619,7 +619,8 @@ public class NavigationDrawer implements ShaderList {
 		if (key != null) {
 			browser.warm(key);
 		}
-		if (browser.isTop()) {
+		if (browser.isTop() || key != null &&
+				key.equals(browser.level().key())) {
 			browser.refresh();
 		}
 		if ((first || openOther != null) &&
@@ -781,6 +782,11 @@ public class NavigationDrawer implements ShaderList {
 			// it is at already are made when it opens.
 			alignWithFile();
 			unlisted = true;
+			if (other != null && others != null && others.find(other) == null) {
+				// Its subject is in the list kept on the phone, not read
+				// yet, as after a start.
+				others.read(this::goToSubject);
+			}
 		} else if (browser.listing() != null) {
 			browser.refresh();
 		}
@@ -1237,6 +1243,23 @@ public class NavigationDrawer implements ShaderList {
 
 	private boolean isActivityAlive() {
 		return !activity.isFinishing() && !activity.isDestroyed();
+	}
+
+	// Where the list was not read, a shader of somebody else was put in
+	// Community itself; it says the subject now.
+	private void goToSubject() {
+		if (destroyed || examplesKey == null || openOther == null ||
+				others.find(openOther) == null || browser.wasRestored() ||
+				!browser.level().equals(Level.root(examplesKey)
+						.enter(Explore.COMMUNITY)) ||
+				home().equals(browser.level())) {
+			return;
+		}
+		goHome();
+		if (drawerLayout.isDrawerVisible(drawer)) {
+			aligned.scrolls();
+			scrollToSelected();
+		}
 	}
 
 	// Goes to where the file in the editor is, or where it was tapped on.

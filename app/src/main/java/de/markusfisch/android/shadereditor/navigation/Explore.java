@@ -40,9 +40,14 @@ public final class Explore {
 		return first && examples != null ? Level.root(examples) : other;
 	}
 
-	/** Whether row leads into a place. */
+	/**
+	 * Whether row is the row of a place, as {@link #block} and {@link
+	 * #heading} make it, and so has its pictures. What a search finds in a
+	 * place is keyed below that row and is none.
+	 */
 	public static boolean isLine(Row row) {
-		return row.key().startsWith(KEY);
+		return row.key().startsWith(KEY + "/") &&
+				row.key().indexOf('/', KEY.length() + 1) < 0;
 	}
 
 	/** The place the path of a level lies in, or null. */

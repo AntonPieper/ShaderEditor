@@ -362,6 +362,18 @@ public final class Catalog {
 		});
 	}
 
+	/** Whether something of the list is hidden. */
+	public boolean hidesAny() {
+		if (all != null) {
+			for (Index.Shader shader : all.byId().values()) {
+				if (isHidden(shader)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	/** See {@link #isHidden(String)}. */
 	public boolean isHidden(Index.Shader shader) {
 		return isHidden(shader.id());

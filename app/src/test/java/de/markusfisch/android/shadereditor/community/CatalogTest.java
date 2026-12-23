@@ -504,10 +504,12 @@ public class CatalogTest {
 		look(true);
 		catalog.look(false);
 		assertEquals(List.of("ben/B", "anna/Z", "anna/A"), standing());
+		assertFalse(catalog.hidesAny());
 		hide("anna/Z", true);
 		assertEquals(List.of("ben/B", "anna/A"), standing());
 		hide("ben", true);
 		assertEquals(List.of("anna/A"), standing());
+		assertTrue(catalog.hidesAny());
 		assertEquals(List.of("anna/A"), ids(catalog.standing(
 				Catalog.Order.NEWEST, null)));
 		hide("ben", false);

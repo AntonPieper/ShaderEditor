@@ -240,12 +240,21 @@ final class FolderSource {
 			file = known.file();
 		} else if (holds.projects().isLibrary(key)) {
 			name = UserFilesProvider.TITLE;
+		} else if (examples) {
+			// No recent place may say it yet, and no level of Community
+			// reads it: the path must not wait for either.
+			name = context.getString(R.string.nav_explore);
 		}
 	}
 
 	@NonNull
 	String key() {
 		return key;
+	}
+
+	/** Whether it was made knowing that it lists the examples. */
+	boolean isExamples() {
+		return examples;
 	}
 
 	@NonNull
