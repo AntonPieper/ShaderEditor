@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -68,6 +69,109 @@ public class ProjectManifestTest {
 	public void rejectsNestedValues() {
 		assertError("{\"entry\":[\"a.glsl\"]}", "Values must be strings or numbers", 1);
 		assertError("{\"entry\":{}}", "Values must be strings or numbers", 1);
+	}
+
+	@Test
+	public void readsLibraries() {
+		ProjectManifest manifest = parse("{\"entry\": \"a.frag\", " +
+				"\"libraries\": {\"noise\": \"anna/noise@3\", " +
+				"\"glow\": \"../glow\", \"far\": \"../../x y/glow\"}}");
+		assertEquals("a.frag", manifest.entry().toString());
+		assertEquals("{noise=anna/noise@3, glow=../glow, far=../../x y/glow}",
+				manifest.libraries().toString());
+		assertEquals("{}", parse("{\"libraries\": {}}").libraries().toString());
+		assertEquals("{}", parse("{}").libraries().toString());
+	}
+
+	@Test
+	public void warnsOfAnUnknownValueOnItsLineAndKeepsTheRest() {
+		String problem = "Library \"noise\": name it author/name@version or " +
+				"by a path that begins with ../";
+		for (String value : new String[]{"\"anna/noise\"", "\"anna/noise@\"",
+				"\"anna/noise@0\"", "\"anna/noise@03\"", "\"anna/noise@1.5\"",
+				"\"noise@3\"", "\"a/b/c@1\"", "\"/noise@1\"", "\"anna/@1\"",
+				"\"an na/noise@1\"", "\"glow\"", "\"./glow\"", "\"/glow\"",
+				"\"../\"", "\"\"", "3", "true", "null", "{}",
+				"{\"id\": [1, {}]}", "[]", "[\"anna/noise@3\"]"}) {
+			assertWarning("{\"libraries\": {\n\"noise\":\n" + value +
+					",\n\"glow\": \"../glow\"}}", problem, 3);
+		}
+	}
+
+	@Test
+	public void warnsOfAKeyThatIsNoFolderOfLib() {
+		for (String key : new String[]{"", "a/b", ".x", "..", "a>b", "a/",
+				".git"}) {
+			assertWarning("{\"libraries\": {\n\"" + key + "\": \"../x\",\n" +
+					"\"glow\": \"../glow\"}}",
+					"\"" + key + "\" is not the name of a folder in lib/", 2);
+		}
+	}
+
+	@Test
+	public void warnsOfKeysEqualButForCaseOrForm() {
+		assertWarning("{\"libraries\": {\"glow\": \"../glow\",\n" +
+				"\"Glow\": \"../y\"}}", "Duplicate library \"Glow\"", 2);
+		assertEquals("Duplicate library \"cafe\u0301\"", parse(
+				"{\"libraries\": {\"caf\u00e9\": \"../x\",\n" +
+						"\"cafe\u0301\": \"../y\"}}").problem().message());
+		// The same key twice is no JSON object, as anywhere.
+		assertError("{\"libraries\": {\"a\": \"../x\",\n\"a\": \"../y\"}}",
+				"Duplicate key \"a\"", 2);
+	}
+
+	@Test
+	public void rejectsWhatIsNoJson() {
+		assertError("{\n\"libraries\": \"../glow\"}",
+				"\"libraries\" must be an object, found \"../glow\"", 2);
+		assertError("{\"libraries\": [}", "Values must be strings or numbers", 1);
+		assertError("{\"libraries\": {\"a\": " + "[".repeat(100000),
+				"It is nested too deeply", 1);
+	}
+
+	@Test
+	public void renamingAKeyLeavesAllElse() {
+		String text = "{\n  \"libraries\": {\n    \"noise\":  {},\n" +
+				"    \"glow\":  \"x:y\"\n  }\n}\n";
+		assertEquals(text.replace("\"noise\"", "\"shine\""), apply(text,
+				ProjectManifest.rename(text, "noise", "shine")));
+		assertNull(ProjectManifest.rename(text, "sdf", "shine"));
+		assertNull(ProjectManifest.rename(text, "noise", "Glow"));
+		assertNull(ProjectManifest.rename(text, "noise", "a>b"));
+		assertNull(ProjectManifest.rename("{", "noise", "shine"));
+	}
+
+	// Where the entry is renamed beside a manifest.
+	@Test
+	public void namingAnotherEntryLeavesAllElse() {
+		assertEquals("{\"entry\": \"a.frag\", \"libraries\": {}}", apply(
+				"{\"libraries\": {}}", ProjectManifest.retarget(
+						"{\"libraries\": {}}", "main.frag", "a.frag")));
+		String lines = "{\n\t\"libraries\": {}\n}\n";
+		assertEquals("{\n\t\"entry\": \"a.frag\",\n\t\"libraries\": {}\n}\n",
+				apply(lines, ProjectManifest.retarget(lines, "main.frag",
+						"a.frag")));
+		String named = "{\"libraries\": {}, \"entry\" : \"a.frag\"}";
+		assertEquals(named.replace("a.frag", "b.frag"), apply(named,
+				ProjectManifest.retarget(named, "a.frag", "b.frag")));
+		assertNull(ProjectManifest.retarget(named, "main.frag", "b.frag"));
+		assertEquals("{\"entry\": \"b.frag\"}", apply("{}",
+				ProjectManifest.retarget("{}", "main.frag", "b.frag")));
+		assertNull(ProjectManifest.retarget("{", "main.frag", "b.frag"));
+	}
+
+	private static String apply(String text, ProjectManifest.Edit edit) {
+		return text.substring(0, edit.start()) + edit.text() +
+				text.substring(edit.end());
+	}
+
+	private static void assertWarning(String text, String message, int line) {
+		ProjectManifest manifest = parse(text);
+		assertEquals(text, message, manifest.problem().message());
+		assertEquals(line, manifest.problem().line());
+		assertEquals(ProjectDiagnostic.Severity.WARNING,
+				manifest.problem().severity());
+		assertEquals("../glow", manifest.libraries().get("glow"));
 	}
 
 	@Test

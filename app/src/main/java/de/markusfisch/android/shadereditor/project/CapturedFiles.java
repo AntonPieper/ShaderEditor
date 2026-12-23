@@ -69,6 +69,23 @@ final class CapturedFiles implements ProjectFiles {
 		return read;
 	}
 
+	@Override
+	public String noProject() {
+		return files.noProject();
+	}
+
+	// A dependency by its presence alone, also where it is read as well.
+	@Override
+	public boolean marks(ProjectPath path) {
+		SourceAssembly.Dependency marker = new SourceAssembly.Dependency(
+				path, SourceAssembly.Dependency.MARKS);
+		boolean there = exists(path);
+		if (there && !dependencies.contains(marker)) {
+			dependencies.add(marker);
+		}
+		return there;
+	}
+
 	// Whether there is a file at path, readable or not, without it being a
 	// file of the build: it is not captured, counted or listed as a
 	// dependency.

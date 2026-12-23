@@ -69,8 +69,8 @@ public class FolderChoiceTest {
 	@Test
 	public void exploreIsNotInTheChooser() {
 		List<Row> top = new ArrayList<>(rows(TOP, "drafts/"));
-		top.add(0, Explore.block("Explore", Level.root("examples"),
-				List.of()));
+		top.add(0, Explore.block(Explore.COMMUNITY, "Community", "Shared",
+				null, Level.root("examples"), List.of()));
 
 		assertEquals(List.of("drafts"), names(choose(listing(false, null,
 				top)), Tap.ENTER));

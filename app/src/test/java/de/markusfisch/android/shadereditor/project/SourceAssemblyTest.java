@@ -107,16 +107,16 @@ public class SourceAssemblyTest {
 	}
 
 	@Test
-	public void rejectsMacroAndAngleIncludes() {
+	public void rejectsMacroIncludesAndAngleOfNoProject() {
 		SourceAssembly assembly = assemble(new MemoryProjectFiles()
 				.put("main.frag", lines(
 						"#define LIB \"a.glsl\"",
 						"#include LIB",
-						"#include <a.glsl>",
+						"#include <a.glsl",
 						"#include \"a.glsl\" extra")));
 		assertEquals(3, assembly.diagnostics().size());
 		assertError(assembly.diagnostics().get(0), "main.frag", 2, "macros");
-		assertError(assembly.diagnostics().get(1), "main.frag", 3, "Angle");
+		assertError(assembly.diagnostics().get(1), "main.frag", 3, ">");
 		assertError(assembly.diagnostics().get(2), "main.frag", 4, "extra");
 	}
 

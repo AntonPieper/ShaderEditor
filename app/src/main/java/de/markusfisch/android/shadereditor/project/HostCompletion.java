@@ -32,6 +32,11 @@ public final class HostCompletion {
 		default List<String> outputs(ProjectPath file) {
 			return List.of();
 		}
+
+		// Why the root is no project folder, or null.
+		default String noProject() {
+			return null;
+		}
 	}
 
 	// Choosing it replaces start to end with text and puts the caret at
@@ -70,11 +75,16 @@ public final class HostCompletion {
 		}
 	}
 
-	// Without the quotes; end is the closing quote, or the end of the line
-	// when there is none.
+	// Without the quotes or angles; end is the closing one, or the end of
+	// the line when there is none.
 	public record Path(Kind kind, int start, int end, boolean closed) {
 		public String text(String line) {
 			return line.substring(start, end);
+		}
+
+		// Written <...>.
+		boolean library(String line) {
+			return line.charAt(start - 1) == '<';
 		}
 	}
 
@@ -174,34 +184,79 @@ public final class HostCompletion {
 	public record Named(ProjectPath path, Kind kind) {
 	}
 
+	// The lib/ a <...> of file looks in, by the build's own search of the
+	// listings; null in no project, or while a folder is not listed.
+	private static ProjectPath libraries(ProjectPath file, Listing listing) {
+		boolean[] unlisted = {false};
+		ProjectPath marker = ProjectManifest.marker(file, listing.noProject(),
+				path -> {
+					List<Entry> entries = listing.list(folderOf(path));
+					unlisted[0] |= entries == null;
+					return !unlisted[0] && lists(entries, path.getFileName());
+				});
+		return marker != null && !unlisted[0]
+				? ProjectManifest.library(marker, ProjectPath.of("")) : null;
+	}
+
+	private static boolean lists(List<Entry> entries, String name) {
+		for (int i = 0; entries != null && i < entries.size(); ++i) {
+			Entry entry = entries.get(i);
+			if (!entry.folder() && entry.name().equals(name)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// null for the root.
+	private static ProjectPath folderOf(ProjectPath path) {
+		String folder = path.getFolder();
+		return folder.isEmpty() ? null : ProjectPath.of(folder);
+	}
+
+	// The file a path of file means, listed or not; null when none.
+	private static ProjectPath target(String line, Path path,
+			ProjectPath file, Listing listing) {
+		if (!path.library(line)) {
+			ProjectParseResult<ProjectPath> named =
+					ProjectPath.resolve(file, path.text(line));
+			return named.isSuccess() ? named.value() : null;
+		}
+		ProjectParseResult<ProjectPath> below =
+				ProjectPath.parse(path.text(line));
+		ProjectPath lib = below.isSuccess()
+				? libraries(file, listing) : null;
+		return lib != null
+				? ProjectPath.of(lib + "" + below.value()) : null;
+	}
+
+	// The path of an #include or host line, a comment behind it or not.
+	private static Path pathOf(String line) {
+		int quote = line.indexOf('"');
+		int angle = line.indexOf('<');
+		int open = angle >= 0 && (quote < 0 || angle < quote) ? angle : quote;
+		return open >= 0 ? pathAt(line, open + 1) : null;
+	}
+
 	// When its folder lists it as a file; null when it names none, or while
 	// the folder is not listed.
 	public static Named named(String line, int column, ProjectPath file,
 			Listing listing) {
 		Path path = pathAt(line, column);
-		ProjectParseResult<ProjectPath> named = path != null
-				? ProjectPath.resolve(file, path.text(line))
+		ProjectPath named = path != null
+				? target(line, path, file, listing) : null;
+		return named != null && lists(listing.list(folderOf(named)),
+				named.getFileName())
+				? new Named(named, path.kind())
 				: null;
-		if (named == null || !named.isSuccess()) {
-			return null;
-		}
-		String name = named.value().getFileName();
-		List<Entry> entries = listing.list(folderOf(file,
-				path.text(line)));
-		for (int i = 0; entries != null && i < entries.size(); ++i) {
-			Entry entry = entries.get(i);
-			if (!entry.folder() && entry.name().equals(name)) {
-				return new Named(named.value(), path.kind());
-			}
-		}
-		return null;
 	}
 
 	// As named does for a caret in the path.
 	public static Named namedOn(String line, ProjectPath file,
 			Listing listing) {
-		int quote = line.indexOf('"');
-		return quote >= 0 ? named(line, quote + 1, file, listing) : null;
+		Path path = pathOf(line);
+		return path != null
+				? named(line, path.start, file, listing) : null;
 	}
 
 	// near: a file of its folder to use instead, or null; use: the edit that
@@ -224,30 +279,15 @@ public final class HostCompletion {
 		if (!message.startsWith(CapturedFiles.NOT_FOUND)) {
 			return null;
 		}
-		String named = message.substring(CapturedFiles.NOT_FOUND.length());
-		for (String word : HostDirective.WORDS) {
-			String hint = String.format(CapturedFiles.WITHOUT_QUOTES, word);
-			if (named.endsWith(hint)) {
-				named = named.substring(0, named.length() - hint.length());
-			}
-		}
-		int from = named.indexOf(" (included from ");
-		ProjectParseResult<ProjectPath> path = ProjectPath.parse(from < 0
-				? named
-				: named.substring(0, from));
-		// In the path: a comment may follow it.
-		Path at = path.isSuccess()
-				? pathAt(line, line.indexOf('"') + 1)
-				: null;
-		ProjectParseResult<ProjectPath> written = at != null
-				? ProjectPath.resolve(file, at.text(line))
-				: null;
-		if (written == null || !written.isSuccess() ||
-				!written.value().equals(path.value())) {
+		String named = message.substring(CapturedFiles.NOT_FOUND.length())
+				.split(" \\((?:included from |the \\w+ is read |<\\.\\.\\.> )", 2)[0];
+		ProjectParseResult<ProjectPath> path = ProjectPath.parse(named);
+		Path at = path.isSuccess() ? pathOf(line) : null;
+		if (at == null || !path.value().equals(
+				target(line, at, file, listing))) {
 			return null;
 		}
-		String text = at.text(line);
-		List<Entry> entries = listing.list(folderOf(file, text));
+		List<Entry> entries = listing.list(folderOf(path.value()));
 		String near = entries != null
 				? nearest(path.value().getFileName(), at.kind, entries)
 				: null;
@@ -262,26 +302,66 @@ public final class HostCompletion {
 	// went with it.
 	public static Choice retarget(String line, ProjectPath file,
 			ProjectPath from, ProjectPath to) {
-		// In the path: a comment may follow it.
-		Path at = pathAt(line, line.indexOf('"') + 1);
-		ProjectPath named = at != null
-				? ProjectPath.resolve(file, at.text(line)).value()
-				: null;
-		if (named == null) {
+		return retarget(line, file, from, to, null);
+	}
+
+	// named: the file a <...> line meant before; null leaves such a line.
+	public static Choice retarget(String line, ProjectPath file,
+			ProjectPath from, ProjectPath to, ProjectPath named) {
+		Path at = pathOf(line);
+		if (at == null) {
+			return null;
+		}
+		boolean library = at.library(line);
+		ProjectParseResult<ProjectPath> below = library
+				? ProjectPath.parse(at.text(line))
+				: ProjectPath.resolve(file, at.text(line));
+		if (!below.isSuccess() || library && named == null) {
 			return null;
 		}
 		Journal.Move move = new Journal.Move(from, to);
-		ProjectPath now = move.moved(named);
 		ProjectPath in = move.moved(file);
+		if (library) {
+			return retargetLibrary(line, at, below.value(), named, move, in);
+		}
+		named = below.value();
+		ProjectPath now = move.moved(named);
 		if (now.equals(ProjectPath.resolve(in, at.text(line)).value())) {
 			return null;
 		} else if (named.equals(from) &&
 				from.getFolder().equals(to.getFolder())) {
 			return retarget(line, at, to.getFileName());
 		}
-		String path = in.relative(now);
-		return new Choice(path, at.start, at.end, path,
-				at.start + path.length());
+		return replace(at.start, at.end, in.relative(now));
+	}
+
+	// A <...> line keeps meaning what lib/ of its project has by that name;
+	// where what it meant went elsewhere, a quoted path says where.
+	private static Choice retargetLibrary(String line, Path at,
+			ProjectPath below, ProjectPath named, Journal.Move move,
+			ProjectPath in) {
+		ProjectPath now = move.moved(named);
+		String suffix = "lib/" + below;
+		if (now.equals(named) || !named.toString().endsWith(suffix)) {
+			return null;
+		}
+		// The folder of the project, moved along or not.
+		String folder = named.toString().substring(0,
+				named.toString().length() - suffix.length());
+		String lib = (folder.isEmpty() ? "" : move.moved(ProjectPath.of(
+				folder.substring(0, folder.length() - 1))) + "/") + "lib/";
+		if (now.toString().startsWith(lib) &&
+				now.toString().indexOf('>') < 0) {
+			String path = now.toString().substring(lib.length());
+			return path.equals(below.toString())
+					? null : replace(at.start, at.end, path);
+		}
+		return replace(at.start - 1, at.closed ? at.end + 1 : at.end,
+				"\"" + in.relative(now) + "\"");
+	}
+
+	private static Choice replace(int start, int end, String text) {
+		return new Choice(text, start, end, text, start + text.length());
 	}
 
 	/**
@@ -343,20 +423,15 @@ public final class HostCompletion {
 				start + name.length());
 	}
 
-	// The part of typed up to its last slash, relative to file, null for the
-	// root; file itself when it leaves the root or cannot be a folder.
-	static ProjectPath folderOf(ProjectPath file, String typed) {
+	// The folder typed names up to its last slash: from file, or from lib
+	// when it is not null. null for the root, file when it names none.
+	static ProjectPath folderTyped(ProjectPath file, ProjectPath lib,
+			String typed) {
 		String folder = typed.substring(0, typed.lastIndexOf('/') + 1);
-		ProjectParseResult<ProjectPath> named = ProjectPath.resolve(file,
-				folder + "_");
-		if (!named.isSuccess()) {
-			return file;
-		}
-		String path = named.value().toString();
-		int slash = path.lastIndexOf('/');
-		return slash < 0
-				? null
-				: ProjectPath.parse(path.substring(0, slash)).value();
+		ProjectParseResult<ProjectPath> named = lib == null
+				? ProjectPath.resolve(file, folder + "_")
+				: ProjectPath.parse(lib + "/" + folder + "_");
+		return named.isSuccess() ? folderOf(named.value()) : file;
 	}
 
 	private static Offer files(String line, int column, Path path,
@@ -365,7 +440,12 @@ public final class HostCompletion {
 		int slash = typed.lastIndexOf('/');
 		int nameStart = path.start + slash + 1;
 		String name = typed.substring(slash + 1);
-		ProjectPath folder = folderOf(file, typed);
+		boolean library = path.library(line);
+		ProjectPath lib = library ? libraries(file, listing) : null;
+		if (library && (lib == null || typed.contains(".."))) {
+			return new Offer(List.of(), 0);
+		}
+		ProjectPath folder = folderTyped(file, lib, typed);
 		List<Entry> entries = folder != file ? listing.list(folder) : null;
 		if (entries == null) {
 			return new Offer(List.of(), 0);
@@ -395,7 +475,7 @@ public final class HostCompletion {
 				continue;
 			}
 			// The options are offered after the closing quote.
-			String text = n + "\"";
+			String text = n + (library ? ">" : "\"");
 			ProjectParseResult<ProjectPath> named = ProjectPath.parse(
 					folder != null ? folder + "/" + n : n);
 			if (path.kind == Kind.INPUT && !hasFrame &&
@@ -410,14 +490,15 @@ public final class HostCompletion {
 					nameStart + text.length()));
 		}
 		// Up, from where the file is, while only going up was typed.
-		if (folder != null && name.isEmpty() &&
+		if (!library && folder != null && name.isEmpty() &&
 				typed.replace(UP, "").isEmpty()) {
 			folders.add(new Choice(UP, column, column, UP,
 					column + UP.length()));
 		}
-		List<Choice> all = new ArrayList<>(first);
-		all.addAll(then);
-		all.addAll(folders);
+		// The libraries before the files that lie loose in lib/.
+		List<Choice> all = new ArrayList<>(library ? folders : first);
+		all.addAll(library ? first : then);
+		all.addAll(library ? then : folders);
 		return new Offer(all, name.length());
 	}
 
@@ -614,8 +695,9 @@ public final class HostCompletion {
 			if (directive.equals("include")) {
 				tokens.include = true;
 				i = skip(line, i);
-				if (i < n && line.charAt(i) == '"') {
-					int close = line.indexOf('"', i + 1);
+				char open = i < n ? line.charAt(i) : 0;
+				if (open == '"' || open == '<') {
+					int close = line.indexOf(open == '<' ? '>' : '"', i + 1);
 					tokens.path = new Path(Kind.INCLUDE, i + 1,
 							close < 0 ? n : close, close >= 0);
 				}

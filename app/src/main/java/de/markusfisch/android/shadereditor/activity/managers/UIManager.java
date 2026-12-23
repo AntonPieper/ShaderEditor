@@ -700,6 +700,7 @@ public class UIManager implements PassesSheet.Line,
 		}
 		adjustWanted = wanted;
 		adjustOpen = open;
+		extraKeysManager.setAdjusting(open);
 		adjustChanged = changed;
 		MaterialButton adjust = toolbar.findViewById(R.id.adjust);
 		adjust.setActivated(open);
