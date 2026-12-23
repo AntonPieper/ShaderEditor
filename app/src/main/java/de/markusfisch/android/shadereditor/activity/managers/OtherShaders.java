@@ -11,7 +11,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
-import java.util.function.Consumer;
+import androidx.core.util.Consumer;
 import androidx.lifecycle.ViewModelProvider;
 
 import java.util.ArrayList;
