@@ -35,6 +35,11 @@ public final class Others {
 	 * by and the checksum of its ZIP, else null.
 	 */
 	public record Shown(Item.Place place, String id, String version) {
+		/** Whether it is some version of the shader with ids. */
+		public boolean isOf(Collection<String> ids) {
+			return id != null && ids.contains(id);
+		}
+
 		/**
 		 * Whether the row of About is the shader open, whichever of its
 		 * files this is, so its copy is of what the editor shows: the
@@ -43,11 +48,6 @@ public final class Others {
 		 * newer version on the site is another shader: nothing is
 		 * guessed.
 		 */
-		/** Whether it is some version of the shader with ids. */
-		public boolean isOf(Collection<String> ids) {
-			return id != null && ids.contains(id);
-		}
-
 		public boolean is(Item.Place example, Collection<String> ids,
 				String sha256) {
 			if (example != null) {
@@ -107,9 +107,15 @@ public final class Others {
 						: EnumSet.noneOf(Row.Action.class));
 	}
 
-	/** Row, marked as one that is on the phone. */
-	public static Row kept(Row row) {
+	/**
+	 * Row, marked as one that is on the phone, and where update as one
+	 * the site has another version of.
+	 */
+	public static Row kept(Row row, boolean update) {
 		Set<Row.Mark> marks = EnumSet.of(Row.Mark.KEPT);
+		if (update) {
+			marks.add(Row.Mark.UPDATE);
+		}
 		marks.addAll(row.marks());
 		return new Row(row.key(), row.kind(), row.picture(), row.name(),
 				row.detail(), row.changed(), row.enters(), marks,

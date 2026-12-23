@@ -27,7 +27,6 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.community.CommunityOpening;
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
-import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.Link;
 import de.markusfisch.android.shadereditor.community.Site;
@@ -218,26 +217,31 @@ final class OtherShaders implements FolderSource.Decoration,
 
 	/**
 	 * Ask the site at once, and say under the path what it brought; done
-	 * is run once it answered or did not.
+	 * gets that once it answered or did not, null where nothing is said.
 	 */
-	void reload(@NonNull Runnable done) {
+	void reload(@NonNull Consumer<String> done) {
 		seen = true;
 		asked = true;
 		answered = null;
 		catalog.reload((fresh, updates) -> {
-			if (fresh >= 0) {
+			if (fresh != null) {
 				answered = came(fresh, updates);
 				changed.run();
 			}
-			done.run();
+			done.accept(answered);
 		});
 	}
 
 	@NonNull
-	private String came(int fresh, int updates) {
+	private String came(@NonNull List<Index.Shader> fresh, int updates) {
 		List<String> parts = new ArrayList<>();
-		if (fresh > 0) {
-			parts.add(activity.getString(R.string.nav_new_count, fresh));
+		// An example of the app's own is not listed as new.
+		int listed = 0;
+		for (Index.Shader shader : fresh) {
+			listed += Others.comes(shader.id(), hold.names) ? 0 : 1;
+		}
+		if (listed > 0) {
+			parts.add(activity.getString(R.string.nav_new_count, listed));
 		}
 		if (updates > 0) {
 			parts.add(activity.getResources().getQuantityString(
@@ -469,6 +473,9 @@ final class OtherShaders implements FolderSource.Decoration,
 	void versions(@NonNull String id,
 			@NonNull Consumer<CommunityShaders.Versions> done) {
 		Index.Shader shader = catalog.latest(id);
+		for (Index.Shader unlisted : catalog.unlisted()) {
+			shader = unlisted.id().equals(id) ? unlisted : shader;
+		}
 		if (shader == null) {
 			done.accept(null);
 		} else {
@@ -476,20 +483,13 @@ final class OtherShaders implements FolderSource.Decoration,
 		}
 	}
 
-	/** What is on the phone of the shader the site knows by id, or null. */
-	void held(@NonNull String id,
-			@NonNull Consumer<CommunityShaders.Held> done) {
-		Index.Shader shader = catalog.latest(id);
-		if (shader == null) {
-			done.accept(null);
-		} else {
-			projects.communityHeld(List.of(shader), held ->
-					done.accept(held.isEmpty() ? null : held.get(0)));
-		}
+	/** See {@link Catalog#isRemovable}. */
+	boolean isRemovable(@NonNull CommunityShaders.Versions versions) {
+		return catalog.isRemovable(versions);
 	}
 
 	/** What "On this phone" lists, as far as it is on the phone. */
-	void onPhone(@NonNull Consumer<List<CommunityShaders.Held>> done) {
+	void onPhone(@NonNull Consumer<List<CommunityShaders.Versions>> done) {
 		List<Index.Shader> known = new ArrayList<>(catalog.standing(
 				Catalog.Order.NAME, null));
 		known.addAll(catalog.later(Catalog.Order.NAME, null));
@@ -500,6 +500,7 @@ final class OtherShaders implements FolderSource.Decoration,
 				listed.add(shader);
 			}
 		}
+		listed.addAll(catalog.unlisted());
 		projects.communityHeld(listed, done);
 	}
 
@@ -525,8 +526,11 @@ final class OtherShaders implements FolderSource.Decoration,
 		changed.run();
 	}
 
-	/** Deletes those of shaders that were not kept meanwhile. */
-	void remove(@NonNull List<Index.Shader> shaders) {
+	/**
+	 * Deletes those of shaders that were neither kept nor opened since
+	 * then.
+	 */
+	void remove(@NonNull List<Index.Shader> shaders, long since) {
 		List<Index.Shader> going = new ArrayList<>();
 		for (Index.Shader shader : shaders) {
 			if (catalog.isLeaving(shader)) {
@@ -536,9 +540,13 @@ final class OtherShaders implements FolderSource.Decoration,
 		if (going.isEmpty()) {
 			return;
 		}
-		projects.communityRemove(going, () -> {
+		projects.communityRemove(going, since, removed -> {
 			for (Index.Shader shader : going) {
-				catalog.left(shader);
+				if (removed.contains(shader)) {
+					catalog.left(shader);
+				} else {
+					catalog.stay(shader);
+				}
 			}
 			changed.run();
 		});
@@ -555,15 +563,23 @@ final class OtherShaders implements FolderSource.Decoration,
 			@NonNull Runnable failed) {
 		Index.Shader shader = catalog.latest(id);
 		if (shader == null) {
-			failed.run();
+			// Taken off the site: what the phone has of it.
+			opening.cancel();
+			projects.communityLast(id, shown -> {
+				if (shown != null) {
+					done.accept(shown);
+				} else {
+					failed.run();
+				}
+			});
 			return;
 		}
-		// A tap on one that is about to be removed keeps it.
-		catalog.stay(shader);
 		boolean here = catalog.isHere(shader);
 		CommunityOpening.Done answer = new CommunityOpening.Done() {
 			@Override
-			public void opened(Projects.Shown shown, Index.Shader now) {
+			public void opened(Projects.Shown shown, Index.Shader now,
+					CommunityShaders.Versions versions,
+					Site.Failure instead) {
 				// Null: an older version, which asked the site nothing.
 				if (now != null) {
 					catalog.keep(shader);
@@ -572,6 +588,24 @@ final class OtherShaders implements FolderSource.Decoration,
 					}
 				}
 				done.accept(shown);
+				if (instead != null) {
+					// Without a connection an older one is what one expects.
+					if (instead.why() != Site.Failure.Why.OFFLINE) {
+						tell.accept(activity.getString(why(instead),
+								shader.name()));
+					}
+				} else if (versions != null && versions.waits()) {
+					offer.offer(activity.getString(now == null
+									? R.string.nav_update_waits
+									: R.string.nav_updated, shader.name()),
+							now == null
+									? R.string.nav_open_update
+									: R.string.nav_previous_version,
+							now == null
+									? () -> openUpdate(id, done)
+									: () -> openPrevious(versions.older(),
+											done));
+				}
 			}
 
 			@Override
@@ -580,20 +614,6 @@ final class OtherShaders implements FolderSource.Decoration,
 						Site.Failure.Why.OFFLINE ? failure : null);
 				tell.accept(activity.getString(why(failure), shader.name()));
 				failed.run();
-			}
-
-			@Override
-			public void updateWaits() {
-				offer.offer(activity.getString(R.string.nav_update_waits,
-								shader.name()), R.string.nav_open_update,
-						() -> openUpdate(id, done));
-			}
-
-			@Override
-			public void updated(String older) {
-				offer.offer(activity.getString(R.string.nav_updated,
-								shader.name()), R.string.nav_previous_version,
-						() -> openPrevious(older, done));
 			}
 		};
 		if (newest) {
@@ -908,6 +928,15 @@ final class OtherShaders implements FolderSource.Decoration,
 		List<Row> every = every(order, subject);
 		List<Row> all = had(every);
 		List<Row> kept = marked(every);
+		int need = every.size() - kept.size();
+		if (subject == null) {
+			// And what the site has no more, which only the phone lists.
+			for (Index.Shader shader : catalog.unlisted()) {
+				kept.add(Others.kept(Others.row(shader.id(), shader.name(),
+						activity.getString(R.string.nav_by, shader.author()),
+						false, false), false));
+			}
+		}
 		List<Listing.Section> sections = new ArrayList<>();
 		if (onPhone || stranded) {
 			all = Collections.emptyList();
@@ -962,7 +991,6 @@ final class OtherShaders implements FolderSource.Decoration,
 					? activity.getString(R.string.nav_explore_all)
 					: holds(all.size()), root ? all.size() : -1, all));
 		}
-		int need = every.size() - kept.size();
 		Notice notice = stranded && !onPhone && need > 0
 				? new Notice(Notice.Kind.OFFLINE, activity.getResources()
 						.getQuantityString(R.plurals.nav_need_one, need, need))
@@ -1102,14 +1130,15 @@ final class OtherShaders implements FolderSource.Decoration,
 		List<Row> rows = new ArrayList<>();
 		for (Index.Shader shader : shaders) {
 			boolean kept = catalog.isKept(shader);
+			boolean update = kept && !catalog.isHere(shader);
 			Row row = Others.row(shader.id(), shader.name(),
-					kept && !catalog.isHere(shader)
+					update
 							? activity.getString(R.string.nav_update)
 							: activity.getString(R.string.nav_by,
 							shader.author()),
 					shader.picture() != null, !kept &&
 							(catalog.isOffline() || catalog.isUnreached()));
-			rows.add(kept ? Others.kept(row) : row);
+			rows.add(kept ? Others.kept(row, update) : row);
 		}
 		return rows;
 	}

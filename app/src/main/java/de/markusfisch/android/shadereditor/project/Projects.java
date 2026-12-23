@@ -330,6 +330,8 @@ public final class Projects {
 	/** See {@link CommunityShaders#versions}. On main. */
 	public void communityVersions(Index.Shader shader,
 			Consumer<CommunityShaders.Versions> done) {
+		// What was typed a moment ago counts too.
+		live().persist();
 		QUEUE.execute(() -> {
 			CommunityShaders.Versions versions = community().versions(shader);
 			main.post(() -> done.accept(versions));
@@ -346,18 +348,30 @@ public final class Projects {
 
 	/** See {@link CommunityShaders#held}. On main. */
 	public void communityHeld(List<Index.Shader> shaders,
-			Consumer<List<CommunityShaders.Held>> done) {
+			Consumer<List<CommunityShaders.Versions>> done) {
+		live().persist();
 		QUEUE.execute(() -> {
-			List<CommunityShaders.Held> held = community().held(shaders);
+			List<CommunityShaders.Versions> held = community().held(shaders);
 			main.post(() -> done.accept(held));
 		});
 	}
 
 	/** See {@link CommunityShaders#remove}. On main. */
-	public void communityRemove(List<Index.Shader> shaders, Runnable done) {
+	public void communityRemove(List<Index.Shader> shaders, long since,
+			Consumer<List<Index.Shader>> done) {
+		Set<String> open = live().ids();
 		QUEUE.execute(() -> {
-			community().remove(shaders);
-			main.post(done);
+			List<Index.Shader> removed =
+					community().remove(shaders, since, open);
+			main.post(() -> done.accept(removed));
+		});
+	}
+
+	/** See {@link CommunityShaders#last}. On main. */
+	public void communityLast(String id, Consumer<Shown> done) {
+		QUEUE.execute(() -> {
+			Shown shown = community().last(id);
+			main.post(() -> done.accept(shown));
 		});
 	}
 

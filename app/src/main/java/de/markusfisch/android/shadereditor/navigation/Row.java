@@ -67,7 +67,9 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		READ_ONLY,
 		RUNNING,
 		/** One of Community that is on the phone. */
-		KEPT
+		KEPT,
+		/** Its line says that there is an update; no icon of its own. */
+		UPDATE
 	}
 
 	/** Entries of a row's menu. */

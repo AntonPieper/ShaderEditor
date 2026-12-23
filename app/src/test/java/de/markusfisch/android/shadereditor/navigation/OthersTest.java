@@ -197,7 +197,7 @@ public class OthersTest {
 	public void oneOnThePhoneSaysSo() {
 		Row row = Others.row("a/One", "One", "by a", true, false);
 		assertFalse(row.marks().contains(Row.Mark.KEPT));
-		assertTrue(Others.kept(row).marks().contains(Row.Mark.KEPT));
+		assertTrue(Others.kept(row, false).marks().contains(Row.Mark.KEPT));
 	}
 
 	private static Row by(String id) {

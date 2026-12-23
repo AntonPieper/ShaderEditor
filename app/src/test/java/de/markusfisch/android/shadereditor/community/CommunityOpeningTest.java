@@ -26,6 +26,7 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -86,7 +87,8 @@ public class CommunityOpeningTest {
 		App(File root) {
 			kept = new File(root, "kept");
 			shelf = new Shelf(new File(root, "cache"), kept, 20 << 20,
-					() -> now += 1000);
+					// Later than the stamps a project that is opened takes.
+					() -> now = Math.max(now + 1, System.currentTimeMillis()));
 			CommunityShaders[] community = {null};
 			projects = new AppOnDisk(new File(root, "projects"),
 					locator -> community[0].files(locator));
@@ -130,24 +132,23 @@ public class CommunityOpeningTest {
 		}
 
 		@Override
-		public void opened(Shown shown, Index.Shader shader) {
+		public void opened(Shown shown, Index.Shader shader,
+				CommunityShaders.Versions versions, Site.Failure instead) {
 			opened.add(shown);
 			this.shader = shader;
+			// As the screen: without a connection nothing is said.
+			if (instead != null) {
+				if (instead.why() != Site.Failure.Why.OFFLINE) {
+					failed.add(instead);
+				}
+			} else if (versions != null && versions.waits()) {
+				said.add(shader == null ? "waits" : versions.older());
+			}
 		}
 
 		@Override
 		public void failed(Site.Failure failure) {
 			failed.add(failure);
-		}
-
-		@Override
-		public void updateWaits() {
-			said.add("waits");
-		}
-
-		@Override
-		public void updated(String older) {
-			said.add(older);
 		}
 
 		void tap(Index.Shader shader) {
@@ -308,7 +309,7 @@ public class CommunityOpeningTest {
 		BlockingQueue<Runnable> posted = new LinkedBlockingQueue<>();
 		Catalog catalog = new Catalog(() -> new Catalog.Opened(new Site(ROOT,
 				app.shelf, Runnable::run, server.opener()), app.shelf,
-				() -> CommunityShaders.ids(app.projects.sessions, app.shelf)),
+				() -> CommunityShaders.names(app.projects.sessions, app.shelf)),
 				() -> true, Runnable::run, posted::add);
 		boolean[] read = {false};
 		catalog.read(() -> read[0] = true);
@@ -443,15 +444,68 @@ public class CommunityOpeningTest {
 		assertEquals("ben/A", app.shader.id());
 	}
 
-	private List<CommunityShaders.Held> held(App app, Index.Shader shader) {
+	private List<CommunityShaders.Versions> held(App app, Index.Shader shader) {
 		return new CommunityShaders(app.projects.sessions, app.shelf)
 				.held(List.of(shader));
 	}
 
 	private void remove(App app, Index.Shader shader) {
+		remove(app, shader, app.shelf.now());
+	}
+
+	// The message of a Remove of since goes.
+	private void remove(App app, Index.Shader shader, long since) {
+		Set<String> open = app.projects.open();
 		app.projects.worker.execute(() -> new CommunityShaders(
-				app.projects.sessions, app.shelf).remove(List.of(shader)));
+				app.projects.sessions, app.shelf)
+				.remove(List.of(shader), since, open));
 		app.projects.settle();
+	}
+
+	// Opened again while the message stands, a shader is wanted after all,
+	// whether it is still open when the message goes or not.
+	@Test
+	public void whatIsOpenedWhileTheMessageStandsStays() throws Exception {
+		App app = app();
+		Shown first = app.take(version(1));
+		app.take(version(2));
+		CommunityShaders shaders = new CommunityShaders(app.projects.sessions,
+				app.shelf);
+
+		long since = app.shelf.now();
+		shaders.reopen(first.id());
+		remove(app, version(2), since);
+		assertNotNull(app.projects.sessions.locator(first.id()));
+
+		// As Back does, which asks Community nothing.
+		since = app.shelf.now();
+		OpenProject open = app.projects.open(first.id());
+		app.projects.type(open, "A.frag", "// an hour of work");
+		remove(app, version(2), since);
+		assertTrue(app.projects.sessions.holdsText(first.id()));
+		assertTrue(app.shelf.hasShader(version(2).zip().sha256()));
+	}
+
+	// Rain became Drizzle and its author made another Rain.
+	@Test
+	public void removingLeavesTheShaderThatTookOverAnId() throws Exception {
+		App app = app();
+		Index.Shader rain = served("anna/Rain", one("Rain.frag", MAIN));
+		Index.Shader drizzle = served("anna/Drizzle",
+				one("Drizzle.frag", "// d\n" + MAIN), "Drizzle.frag",
+				List.of("anna/Rain"));
+		Catalog catalog = listed(app, drizzle, rain);
+		app.take(catalog.latest("anna/Drizzle"));
+		OpenProject open = app.show(rain);
+		app.projects.type(open, "Rain.frag", "// mine, in the new Rain");
+		assertNotEquals(open.id(),
+				app.take(catalog.latest("anna/Drizzle")).id());
+		open.close();
+		app.projects.settle();
+
+		remove(app, catalog.latest("anna/Drizzle"));
+
+		assertTrue(app.projects.sessions.holdsText(open.id()));
 	}
 
 	@Test
@@ -495,8 +549,12 @@ public class CommunityOpeningTest {
 		App app = app();
 		app.take(version(1));
 		Catalog catalog = listed(app, version(1));
+		CommunityShaders.Versions there = held(app, version(1)).get(0);
+		assertTrue(catalog.isRemovable(there));
 		catalog.leave(version(1));
 		assertFalse(catalog.isKept(version(1)));
+		// Else a second Remove of it would leave nothing to undo.
+		assertFalse(catalog.isRemovable(there));
 		assertTrue(listed(app, version(1)).isKept(version(1)));
 		catalog.stay(version(1));
 		assertTrue(catalog.isKept(version(1)));
@@ -1079,5 +1137,52 @@ public class CommunityOpeningTest {
 		app.take(ink());
 		assertArrayEquals(Resources.bytes("ink.zip"),
 				Files.readAllBytes(kept.toPath()));
+	}
+
+	// Taken off the site, a shader is opened as the phone has it.
+	@Test
+	public void whatNoListHasOpensAsThePhoneKeepsIt() throws Exception {
+		App app = app();
+		app.take(version(1));
+		Shown second = app.take(version(2));
+		CommunityShaders shaders = new CommunityShaders(app.projects.sessions,
+				app.shelf);
+
+		assertEquals(Map.of("anna/A", "A"),
+				CommunityShaders.names(app.projects.sessions, app.shelf));
+		assertEquals(second.id(), shaders.last("anna/A").id());
+		assertNull(shaders.last("anna/B"));
+	}
+
+	// The site answers, but what it sends for the new version is none.
+	@Test
+	public void theOldOneOpensWhereTheNewOneIsNoShader() throws Exception {
+		App app = app();
+		Shown first = app.take(version(1));
+		Index.Shader second = served("anna/A", one("A.frag", "// 2\n" + MAIN));
+		server.on(second.zip().url().substring("https:/".length()),
+				"a login page".getBytes(), "\"x\"");
+
+		app.tap(second);
+		app.projects.settle();
+
+		assertEquals(2, app.opened.size());
+		assertEquals(first.id(), app.opened.get(1).id());
+		assertEquals(1, app.failed.size());
+		assertEquals(Site.Failure.Why.DAMAGED, app.failed.get(0).why());
+	}
+
+	@Test
+	public void theVersionOfferedIsNotLetGoByItsUpdate() throws Exception {
+		App app = app();
+		app.take(version(1));
+		for (int i = 1; i < Shelf.SHADERS; ++i) {
+			app.take(served("ben/B" + i, one("B" + i + ".frag",
+					"// " + i + "\n" + MAIN)));
+		}
+		app.take(version(2));
+
+		assertNotNull(new CommunityShaders(app.projects.sessions, app.shelf)
+				.reopen(app.said.get(0)));
 	}
 }

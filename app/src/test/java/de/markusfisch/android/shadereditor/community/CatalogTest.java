@@ -17,7 +17,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -49,8 +49,8 @@ public class CatalogTest {
 	private Catalog catalog;
 	private volatile boolean connected = true;
 	private volatile Site.Opener opener;
-	// The ids of which the phone holds some version.
-	private volatile Set<String> onPhone = Set.of();
+	// The shaders of which the phone holds some version, id and name.
+	private volatile Map<String, String> onPhone = Map.of();
 
 	@Before
 	public void setUp() throws IOException {
@@ -75,7 +75,8 @@ public class CatalogTest {
 	// As the app makes it after its process died.
 	private Catalog catalog() {
 		return new Catalog(() -> new Catalog.Opened(new Site(ROOT, shelf,
-				pool, url -> opener.open(url)), shelf, () -> onPhone), () -> connected, own,
+				pool, url -> opener.open(url)), shelf, () -> onPhone),
+				() -> connected, own,
 				posted::add);
 	}
 
@@ -235,7 +236,9 @@ public class CatalogTest {
 	private final List<String> came = new ArrayList<>();
 
 	private void reload() throws InterruptedException {
-		catalog.reload((fresh, updates) -> came.add(fresh + " " + updates));
+		catalog.reload((fresh, updates) -> came.add((fresh != null
+				? String.valueOf(fresh.size())
+				: "-") + " " + updates));
 		settle();
 	}
 
@@ -247,7 +250,7 @@ public class CatalogTest {
 		reload();
 		assertEquals(before + 2, sent());
 		assertEquals(List.of("0 0"), came);
-		onPhone = Set.of("anna/A");
+		onPhone = Map.of("anna/A", "A");
 		server.on(ALL, all("anna/A 1", "ben/B 5", "carl/C 2")
 				.replace(sum("anna/A"), sum("anna/new")));
 		came.clear();
@@ -257,13 +260,26 @@ public class CatalogTest {
 		assertEquals(List.of(), later());
 	}
 
+	// Before there was a list, nothing of it is news.
+	@Test
+	public void theFirstListByAReloadSaysNothing() throws Exception {
+		opener = url -> {
+			throw new IOException("no answer");
+		};
+		look(true);
+		opener = server.opener();
+		reload();
+		assertEquals(List.of("- 0"), came);
+		assertEquals(List.of("ben/B", "anna/A"), standing());
+	}
+
 	@Test
 	public void aReloadWithoutAnAnswerSaysAsToday() throws Exception {
 		look(true);
 		catalog.look(false);
 		server.close();
 		reload();
-		assertEquals(List.of("-1 -1"), came);
+		assertEquals(List.of("- 0"), came);
 		assertTrue(catalog.isUnreached());
 		assertEquals(List.of("ben/B", "anna/A"), standing());
 	}
@@ -809,6 +825,46 @@ public class CatalogTest {
 		assertEquals(List.of("ben/B"), standing());
 		assertTrue(catalog.isHidden("anna/Drizzle"));
 		assertFalse(catalog.isHidden("ben/B"));
+	}
+
+	// Rain became Drizzle and its author made another Rain: what the
+	// phone has as Rain is the new one's, and who hid Rain still does not
+	// see Drizzle. What no list has is named as the phone knows it.
+	@Test
+	public void anIdUsedAgainIsNobodysEarlierOne() throws Exception {
+		onPhone = Map.of("anna/Rain", "Rain", "carl/Gone", "Gone");
+		server.on(ALL, "{\"version\":1,\"fields\":[\"id\",\"name\"," +
+				"\"author\",\"zip\",\"bytes\",\"sha256\",\"likes\"," +
+				"\"was\",\"entry\"],\"shaders\":[[\"anna/Drizzle\"," +
+				"\"Drizzle\",\"anna\",\"zips/x.zip\",9,\"" +
+				sum("anna/Drizzle") + "\",1,[\"anna/Rain\"]],[\"anna/Rain\"," +
+				"\"Rain\",\"anna\",\"zips/y.zip\",9,\"" + sum("anna/Rain") +
+				"\",5,[]]]}");
+		look(true);
+		assertFalse(catalog.isKept(catalog.latest("anna/Drizzle")));
+		assertTrue(catalog.isKept(catalog.latest("anna/Rain")));
+		assertEquals(List.of("carl/Gone"), ids(catalog.unlisted()));
+		hide("anna/Rain", true);
+		assertTrue(catalog.isHidden("anna/Drizzle"));
+	}
+
+	@Test
+	public void whatWasCountedBeforeARemovalIsCountedAgain()
+			throws Exception {
+		onPhone = Map.of("anna/A", "A");
+		look(true);
+		catalog.look(false);
+		onPhone = Map.of("anna/A", "A", "ben/B", "B");
+		catalog.look(false);
+		Runnable counted = posted.poll(30, TimeUnit.SECONDS);
+		Index.Shader shader = catalog.find("ben/B");
+		catalog.leave(shader);
+		onPhone = Map.of("anna/A", "A");
+		catalog.left(shader);
+
+		counted.run();
+
+		assertFalse(catalog.isKept(shader));
 	}
 
 	// A list stored before the site said which file runs is no list to
