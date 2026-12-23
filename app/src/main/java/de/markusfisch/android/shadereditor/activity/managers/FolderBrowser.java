@@ -724,7 +724,8 @@ final class FolderBrowser {
 				: 1);
 		View row = list.getFocusedChild();
 		host.onListed(adapter(list), level, listing);
-		if (row != null) {
+		// A place put back, as after a turn, goes before it.
+		if (row != null && pendingScroll == null) {
 			follow(row);
 		}
 		tapWhenOpen();
@@ -749,7 +750,7 @@ final class FolderBrowser {
 	private void follow(@NonNull View row) {
 		GridLayoutManager layout = (GridLayoutManager) list.getLayoutManager();
 		int at = adapter(list).positionOf(list.getChildItemId(row));
-		if (at >= 0 && at != layout.getPosition(row)) {
+		if (at >= 0) {
 			layout.scrollToPositionWithOffset(at,
 					layout.getDecoratedTop(row) - list.getPaddingTop());
 		}
