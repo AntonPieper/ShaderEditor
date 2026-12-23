@@ -81,9 +81,10 @@ public record Preparation(
 				read.subList(before, read.size()));
 		// The root's manifest, read before, was also looked for by a search
 		// for a project folder.
-		if (captured.marked(ProjectManifest.FILE)) {
-			uses.add(read.stream().filter(used -> used.path().equals(
-					ProjectManifest.FILE)).findFirst().get());
+		for (SourceAssembly.Dependency used : read.subList(0, before)) {
+			if (captured.marked(used.path())) {
+				uses.add(used);
+			}
 		}
 		diagnostics.addAll(graph.diagnostics);
 		if (manifest != null && manifest.isSuccess() &&
