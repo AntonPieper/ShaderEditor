@@ -26,6 +26,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 
 /**
  * Changes the lines of every file of the folder that name a renamed or
@@ -49,6 +50,10 @@ final class RenameReferences {
 		final OpenProject project;
 		final ProjectPath from;
 		final ProjectPath to;
+		// The other of X.frag and X.vert, renamed with them, or null. from
+		// is the pass then, whichever of the two was chosen.
+		final ProjectPath beside;
+		final ProjectPath besideTo;
 		// The text files under from that the last build read, as they were
 		// called: all their lines are looked at.
 		final List<ProjectPath> inside = new ArrayList<>();
@@ -62,10 +67,26 @@ final class RenameReferences {
 
 		Rename(@NonNull String key, @NonNull OpenProject project,
 				@NonNull ProjectPath from, @NonNull ProjectPath to) {
+			this(key, project, from, to, null);
+		}
+
+		// at is renamed to target; other is the file that is there beside
+		// it, see OpenProject.Readers, and follows when the ending stays.
+		Rename(@NonNull String key, @NonNull OpenProject project,
+				@NonNull ProjectPath at, @NonNull ProjectPath target,
+				@Nullable ProjectPath other) {
+			ProjectPath otherTo = other != null &&
+					(ShaderLanguage.vertexOf(at.toString()) == null) ==
+							(ShaderLanguage.vertexOf(target.toString()) == null)
+					? ShaderLanguage.besideOf(target) : null;
+			boolean vertex = otherTo != null &&
+					ShaderLanguage.passOf(at.toString()) != null;
 			this.key = key;
 			this.project = project;
-			this.from = from;
-			this.to = to;
+			from = vertex ? other : at;
+			to = vertex ? otherTo : target;
+			beside = otherTo == null ? null : vertex ? at : other;
+			besideTo = otherTo == null ? null : vertex ? target : otherTo;
 			manifest = ProjectManifest.ofLibrary(from, to);
 			entryManifest = ProjectManifest.ofEntry(from, to);
 			if (project.reads(from)) {
@@ -77,6 +98,17 @@ final class RenameReferences {
 					}
 				}
 			}
+		}
+
+		void run(@NonNull FileTexts.Callback<OpenProject.Moved> done) {
+			project.rename(from, to, beside, besideTo, done);
+		}
+
+		// Where the file at path is after the rename.
+		@NonNull
+		ProjectPath moved(@NonNull ProjectPath path) {
+			ProjectPath moved = renamed(path, from, to);
+			return beside != null ? renamed(moved, beside, besideTo) : moved;
 		}
 
 		// To another folder.
@@ -198,8 +230,7 @@ final class RenameReferences {
 			ProjectPath was = entry.getKey();
 			// A file that names itself was renamed with it, and one under a
 			// folder with that.
-			ProjectPath file = ProjectPath.parse(Moves.renamed(
-					was.toString(), from.toString(), to.toString())).value();
+			ProjectPath file = rename.moved(was);
 			Runnable change = () -> {
 				Document document = project.document(file);
 				if (document != null && (was.equals(rename.manifest)
@@ -244,6 +275,9 @@ final class RenameReferences {
 		if (rename.moves() && FileKind.hint(rename.from.getFileName(),
 				null) != FileKind.PICTURE) {
 			byFile.put(rename.from, null);
+			if (rename.beside != null) {
+				byFile.put(rename.beside, null);
+			}
 		}
 		for (ProjectPath file : rename.inside) {
 			byFile.put(file, null);
@@ -306,7 +340,8 @@ final class RenameReferences {
 	static void takeBack(@NonNull Rename rename,
 			@NonNull FileTexts.Callback<OpenProject.Moved> done) {
 		rename.taking = true;
-		rename.project.rename(rename.to, rename.from, moved -> {
+		rename.project.rename(rename.to, rename.from, rename.besideTo,
+				rename.beside, moved -> {
 			rename.taking = false;
 			if (moved instanceof OpenProject.Renamed) {
 				for (Document document : rename.changed.keySet()) {
@@ -339,13 +374,16 @@ final class RenameReferences {
 			if (line < 1 || line > text.lineCount()) {
 				continue;
 			}
-			HostCompletion.Choice choice = HostCompletion.retarget(
-					text.line(line - 1), file, from, to,
-					named != null ? named.get(line) : null);
-			if (choice != null) {
-				int start = text.lineStart(line - 1);
-				document.replace(start + choice.start(),
-						start + choice.end(), Text.of(choice.text()));
+			ProjectPath meant = named != null ? named.get(line) : null;
+			boolean retargeted = retarget(document, line, file, from, to,
+					meant);
+			// The second file of a pair, on the line as the first left it.
+			if (link instanceof Rename rename && rename.beside != null) {
+				retargeted |= retarget(document, line,
+						renamed(file, from, to), rename.beside, rename.besideTo,
+						meant != null ? renamed(meant, from, to) : null);
+			}
+			if (retargeted) {
 				++changed;
 			}
 		}
@@ -354,5 +392,27 @@ final class RenameReferences {
 		}
 		document.endBatch();
 		return changed;
+	}
+
+	private static boolean retarget(@NonNull Document document, int line,
+			@NonNull ProjectPath file, @NonNull ProjectPath from,
+			@NonNull ProjectPath to, @Nullable ProjectPath named) {
+		Text text = document.text();
+		HostCompletion.Choice choice = HostCompletion.retarget(
+				text.line(line - 1), file, from, to, named);
+		if (choice == null) {
+			return false;
+		}
+		int start = text.lineStart(line - 1);
+		document.replace(start + choice.start(), start + choice.end(),
+				Text.of(choice.text()));
+		return true;
+	}
+
+	@NonNull
+	private static ProjectPath renamed(@NonNull ProjectPath path,
+			@NonNull ProjectPath from, @NonNull ProjectPath to) {
+		return ProjectPath.parse(Moves.renamed(path.toString(),
+				from.toString(), to.toString())).value();
 	}
 }

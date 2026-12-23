@@ -222,9 +222,13 @@ public final class OpenProject {
 			implements Moved {
 	}
 
-	// After PARTIAL, look again, see refresh.
-	public record Refused(ProjectStore.Refusal refusal, String reason)
-			implements Moved {
+	// After PARTIAL, look again, see refresh. taken is the name that stopped
+	// a rename of two files, else null.
+	public record Refused(ProjectStore.Refusal refusal, String reason,
+			ProjectPath taken) implements Moved {
+		Refused(ProjectStore.Refusal refusal, String reason) {
+			this(refusal, reason, null);
+		}
 	}
 
 	// Numbered in the order they happened, see events.
@@ -1630,6 +1634,55 @@ public final class OpenProject {
 		});
 	}
 
+	/**
+	 * {@link #rename} from to to and, unless it is null, the file at beside
+	 * to besideTo with it: neither moves when one of the two names is taken.
+	 * done gets what became of from, or why neither was renamed.
+	 */
+	public void rename(ProjectPath from, ProjectPath to, ProjectPath beside,
+			ProjectPath besideTo, Callback<Moved> done) {
+		if (beside == null) {
+			rename(from, to, done);
+			return;
+		}
+		Refused open = refusal(new Journal.Move(beside, besideTo));
+		if (open != null) {
+			main.execute(() -> done.done(new Refused(open.refusal(),
+					open.reason(), besideTo)));
+			return;
+		}
+		worker.execute(() -> {
+			// Where names ignore case, a change of case finds itself.
+			boolean taken = !beside.toString().equalsIgnoreCase(
+					besideTo.toString()) && store.read(besideTo, 0) != null;
+			main.execute(() -> {
+				if (taken) {
+					done.done(new Refused(ProjectStore.Refusal.EXISTS,
+							"there is already a " + besideTo, besideTo));
+					return;
+				}
+				rename(from, to, first -> {
+					if (!(first instanceof Renamed)) {
+						done.done(first instanceof Refused refused &&
+								refused.refusal() ==
+										ProjectStore.Refusal.EXISTS
+								? new Refused(refused.refusal(),
+										refused.reason(), to)
+								: first);
+						return;
+					}
+					rename(beside, besideTo, second -> {
+						if (second instanceof Refused refused) {
+							rename(to, from, back -> done.done(refused));
+						} else {
+							done.done(first);
+						}
+					});
+				});
+			});
+		});
+	}
+
 	// The manifests keepProject made. On the worker.
 	private final Set<ProjectPath> made = new HashSet<>();
 
@@ -2481,7 +2534,7 @@ public final class OpenProject {
 	// it too; givenUp: this device has not the memory for every text, so who
 	// else reads it is not known.
 	public record Readers(List<HostDirectives.Reference> lines,
-			List<ProjectPath> users, boolean givenUp) {
+			List<ProjectPath> users, boolean givenUp, ProjectPath beside) {
 	}
 
 	/**
@@ -2493,12 +2546,26 @@ public final class OpenProject {
 			Callback<Readers> done) {
 		ProjectPath entry = running;
 		folderTexts(wanted, folder -> worker.execute(orElse(() -> {
-			Readers told = readers(folder, path, entry);
+			Readers told = withBeside(folder, path, entry);
 			if (wanted.wanted()) {
 				main.execute(() -> done.done(told));
 			}
 		}, () -> main.execute(() -> done.done(
-				new Readers(List.of(), List.of(), true))))));
+				new Readers(List.of(), List.of(), true, null))))));
+	}
+
+	// Rename and Move take the other of X.frag and X.vert along, so the
+	// lines that name it are told too; who reads path stays as it is.
+	private static Readers withBeside(FolderTexts folder, ProjectPath path,
+			ProjectPath entry) {
+		Readers told = readers(folder, path, entry);
+		ProjectPath beside = ShaderLanguage.besideOf(path);
+		if (beside == null || folder.files().read(beside) == null) {
+			return told;
+		}
+		List<HostDirectives.Reference> lines = new ArrayList<>(told.lines());
+		lines.addAll(readers(folder, beside, entry).lines());
+		return new Readers(lines, told.users(), told.givenUp(), beside);
 	}
 
 	private static Readers readers(FolderTexts folder, ProjectPath path,
@@ -2576,7 +2643,7 @@ public final class OpenProject {
 			told.add(0, entry);
 		}
 		return new Readers(lines, told, folder.tooLarge() != null ||
-				folder.texts().isEmpty() && !folder.unread().isEmpty());
+				folder.texts().isEmpty() && !folder.unread().isEmpty(), null);
 	}
 
 	// Whether path alone makes the project of file, which has <...> lines.

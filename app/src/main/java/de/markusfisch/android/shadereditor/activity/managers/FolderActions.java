@@ -178,13 +178,14 @@ final class FolderActions {
 					// follows; the editor learns it from the project.
 					ProjectPath running = project.running();
 					var rename = new RenameReferences.Rename(key, project,
-							path, to);
+							path, to, told.beside());
 					FileTexts.Callback<OpenProject.Moved> done = moved -> {
 						if (moved instanceof OpenProject.Refused refused &&
 								refused.refusal() ==
 										ProjectStore.Refusal.EXISTS) {
 							shown[0].fail(activity.getString(
-									R.string.nav_name_taken, name));
+									R.string.nav_name_taken,
+									taken(refused, name)));
 							return;
 						}
 						shown[0].dismiss();
@@ -192,8 +193,8 @@ final class FolderActions {
 							// The lines of a file under a folder that leave
 							// it and come in again change unasked.
 							RenameReferences.change(project,
-									follow ? named : List.of(), path, to,
-									rename, () -> {
+									follow ? named : List.of(), rename.from,
+									rename.to, rename, () -> {
 										if (rename.named != null) {
 											tellEntry(rename.named);
 										} else {
@@ -201,14 +202,14 @@ final class FolderActions {
 													this::tellEntry);
 										}
 									});
-							follow(project, running, path, to);
+							follow(project, running, rename.from, rename.to);
 						}
 						answered(key, path, moved, R.string.nav_cannot_rename);
 					};
 					// In memory before it is renamed, so that no build finds
 					// the old lines.
 					RenameReferences.load(project, follow ? named : List.of(),
-							rename, () -> project.rename(path, to, done));
+							rename, () -> rename.run(done));
 				});
 	}
 
@@ -233,15 +234,17 @@ final class FolderActions {
 			ProjectPath running = project.running();
 			// Until Undo is gone, which needs the documents changed.
 			holds.hold(project);
-			var rename = new RenameReferences.Rename(key, project, path, to);
+			var rename = new RenameReferences.Rename(key, project, path, to,
+					told.beside());
 			FileTexts.Callback<OpenProject.Moved> done = moved -> {
 				if (moved instanceof OpenProject.Renamed) {
-					RenameReferences.change(project, named, path, to, rename,
+					RenameReferences.change(project, named, rename.from,
+							rename.to, rename,
 							() -> project.otherLibraries(path, to, other ->
 							host.tell(moved(file, name, told, other),
 									() -> undo(rename),
 									() -> holds.release(project))));
-					follow(project, running, path, to);
+					follow(project, running, rename.from, rename.to);
 					host.changed(key, to);
 				} else {
 					holds.release(project);
@@ -249,15 +252,23 @@ final class FolderActions {
 				if (moved instanceof OpenProject.Refused refused &&
 						refused.refusal() == ProjectStore.Refusal.EXISTS) {
 					chooser.refuse(activity.getString(
-							R.string.nav_name_taken, file));
+							R.string.nav_name_taken, taken(refused, file)));
 					return;
 				}
 				chooser.dismiss();
 				answered(key, path, moved, R.string.nav_cannot_move);
 			};
 			RenameReferences.load(project, named, rename, () ->
-					project.rename(path, to, done));
+					rename.run(done));
 		});
+	}
+
+	@NonNull
+	private static String taken(@NonNull OpenProject.Refused refused,
+			@NonNull String chosen) {
+		return refused.taken() != null
+				? refused.taken().getFileName()
+				: chosen;
 	}
 
 	private String moved(@NonNull String file, @NonNull String to,

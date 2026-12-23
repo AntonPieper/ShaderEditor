@@ -64,6 +64,16 @@ public enum ShaderLanguage {
 	}
 
 	/**
+	 * The other of X.frag and X.vert, which belong together by their name,
+	 * whether it is there or not; null for any other file.
+	 */
+	public static ProjectPath besideOf(ProjectPath file) {
+		String name = file.toString();
+		String other = vertexOf(name) != null ? vertexOf(name) : passOf(name);
+		return other != null ? ProjectPath.parse(other).value() : null;
+	}
+
+	/**
 	 * The file that stands for file among the passes: for the vertex
 	 * shader X.vert X.frag, whether it is there or not; else itself.
 	 */

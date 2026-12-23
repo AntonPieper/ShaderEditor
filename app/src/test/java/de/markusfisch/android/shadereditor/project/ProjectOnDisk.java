@@ -134,6 +134,19 @@ public final class ProjectOnDisk {
 		return lines;
 	}
 
+	public OpenProject.Readers readers(ProjectPath path) {
+		OpenProject.Readers[] told = {null};
+		project.readers(path, () -> true, read -> told[0] = read);
+		settle();
+		return told[0];
+	}
+
+	public void load(ProjectPath path) {
+		project.load(path, ProjectStore.UNKNOWN, problem -> {
+		});
+		settle();
+	}
+
 	public boolean has(String path) {
 		return new File(root, path).exists();
 	}
