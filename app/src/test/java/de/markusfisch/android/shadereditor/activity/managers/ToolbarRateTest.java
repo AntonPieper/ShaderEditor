@@ -9,9 +9,9 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
@@ -22,6 +22,7 @@ import java.lang.reflect.Proxy;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 
 // The editor's own toolbar, laid out at phone widths, with the warning
@@ -30,6 +31,9 @@ import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h760dp-420dpi")
 public class ToolbarRateTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	private AppCompatActivity activity;
 	private UIManager ui;
 
@@ -38,7 +42,7 @@ public class ToolbarRateTest {
 		RuntimeEnvironment.setFontScale(font);
 		// The editor's screen and its toolbar as it is, without the app
 		// that loads a shader into it.
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
+		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		activity = controller.create().start().resume().visible().get();
 		activity.setContentView(R.layout.activity_main);
