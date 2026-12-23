@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -397,6 +398,15 @@ public class IncludedNamesTest {
 				"float x;\nvoid main() {}\n");
 		assertEquals(List.of(), alone.names(path("main.frag")));
 		assertEquals(List.of(), alone.declared(path("main.frag")));
+	}
+
+	@Test
+	public void theCommentAFileStartsWithIsCutToo() {
+		String header = read("main.frag", "main.frag",
+				"// " + "word ".repeat(900) + "\n\n" + NOISE)
+				.header(path("main.frag"));
+		assertTrue(header, header.length() <= 1000 &&
+				header.endsWith(" word\u2026"));
 	}
 
 	/**

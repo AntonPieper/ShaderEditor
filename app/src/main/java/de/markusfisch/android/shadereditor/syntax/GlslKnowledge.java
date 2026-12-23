@@ -1,10 +1,12 @@
 package de.markusfisch.android.shadereditor.syntax;
 
+import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -93,9 +95,29 @@ public final class GlslKnowledge implements Knowledge {
 
 	// Reads all of the tree: not on the main thread.
 	public static GlslKnowledge of(ShaderTree tree, String text) {
-		Reader reader = new Reader(text, new int[0]);
+		// A tree too large to read says nothing of the text.
+		String read = tree.large() ? "" : text;
+		Reader reader = new Reader(read, new int[0]);
 		tree.declarations(reader);
-		return new GlslKnowledge(tree, text, reader);
+		return new GlslKnowledge(tree, read, reader);
+	}
+
+	/** The words of a comment, cut where a line may break if too long. */
+	public static String whole(String text) {
+		if (text.length() <= MAX_DOCUMENTATION) {
+			return text;
+		}
+		String most = text.substring(0, MAX_DOCUMENTATION + 1);
+		BreakIterator breaks = BreakIterator.getLineInstance(Locale.ROOT);
+		breaks.setText(most);
+		int end = breaks.preceding(MAX_DOCUMENTATION);
+		if (end < MAX_DOCUMENTATION / 2) {
+			// One endless word: between two characters.
+			breaks = BreakIterator.getCharacterInstance(Locale.ROOT);
+			breaks.setText(most);
+			end = breaks.preceding(MAX_DOCUMENTATION);
+		}
+		return most.substring(0, end).trim() + "…";
 	}
 
 	// The symbols alone, of a text put together of parts that start at
@@ -606,17 +628,7 @@ public final class GlslKnowledge implements Knowledge {
 				}
 				append(sb, i, eol);
 			}
-			return sb.length() > 0 ? whole(sb) : null;
-		}
-
-		// Cut behind a word where it is too long.
-		private static String whole(StringBuilder text) {
-			if (text.length() <= MAX_DOCUMENTATION) {
-				return text.toString();
-			}
-			int end = text.lastIndexOf(" ", MAX_DOCUMENTATION - 1);
-			return text.substring(0, end > 0 ? end
-					: MAX_DOCUMENTATION - 1) + "…";
+			return sb.length() > 0 ? whole(sb.toString()) : null;
 		}
 
 		// Appends the text of the comment from from to to without its

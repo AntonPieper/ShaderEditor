@@ -5,8 +5,10 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
 
 /**
@@ -39,6 +41,59 @@ final class TextBytes {
 		}
 		// Only closing ends the input, so a trailing surrogate is written.
 		writer.close();
+	}
+
+	// Null for more than limit bytes.
+	static byte[] of(Text text, long limit) {
+		if (text.length() > limit) {
+			return null;
+		}
+		byte[] ascii = Room.whole(text.length(), () -> ascii(text));
+		if (ascii != null) {
+			return ascii;
+		}
+		try {
+			long length = length(text);
+			if (length > limit) {
+				return null;
+			}
+			ByteBuffer bytes = Room.whole(length,
+					() -> ByteBuffer.allocate((int) length));
+			write(text, new OutputStream() {
+				@Override
+				public void write(int b) {
+					bytes.put((byte) b);
+				}
+
+				@Override
+				public void write(byte[] b, int off, int len) {
+					bytes.put(b, off, len);
+				}
+			});
+			return bytes.array();
+		} catch (IOException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	// Null where it has another character.
+	private static byte[] ascii(Text text) {
+		byte[] bytes = new byte[text.length()];
+		int at = 0;
+		for (Text.Cursor lines = text.cursor(0); ; ) {
+			String line = lines.line();
+			for (int i = 0, n = line.length(); i < n; ++i) {
+				char c = line.charAt(i);
+				if (c > 0x7f) {
+					return null;
+				}
+				bytes[at++] = (byte) c;
+			}
+			if (!lines.next()) {
+				return bytes;
+			}
+			bytes[at++] = '\n';
+		}
 	}
 
 	static long length(Text text) throws IOException {

@@ -243,6 +243,7 @@ final class SoundMaker {
 			tell(refused);
 			return;
 		}
+		next.forgetSources();
 		next.loadTextures(player::wake);
 	}
 
