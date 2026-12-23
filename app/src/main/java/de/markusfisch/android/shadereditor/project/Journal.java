@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -19,6 +20,7 @@ import java.util.Set;
 import java.util.zip.CRC32;
 
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
 
 /**
@@ -319,15 +321,38 @@ final class Journal {
 	private Tail write(String name, Header header, int revision,
 			Text text) {
 		byte[] head = header(header, revision);
-		byte[] bytes = encode(text.toString());
+		long[] length = {0};
+		CRC32 crc = new CRC32();
+		encode(text, bytes -> {
+			length[0] += bytes.length;
+			crc.update(bytes, 0, bytes.length);
+		});
 		return replace(disk, dir, name, out -> {
 			DataOutputStream data = new DataOutputStream(out);
 			data.writeInt(MAGIC);
 			writeBlock(data, head);
-			writeBlock(data, bytes);
+			// As writeBlock does, a line at a time.
+			data.writeInt((int) length[0]);
+			encode(text, data::write);
+			data.writeInt((int) crc.getValue());
 			data.flush();
-		}, this::whole) ? new Tail(revision, 12L + head.length + 8 + bytes.length,
-				bytes.length, 0, header.id()) : null;
+		}, this::whole) ? new Tail(revision, 12L + head.length + 8 + length[0],
+				length[0], 0, header.id()) : null;
+	}
+
+	private interface Bytes<E extends Exception> {
+		void take(byte[] bytes) throws E;
+	}
+
+	private static <E extends Exception> void encode(Text text,
+			Bytes<E> out) throws E {
+		byte[] feed = {'\n'};
+		for (int i = 0, lines = text.lineCount(); i < lines; ++i) {
+			if (i > 0) {
+				out.take(feed);
+			}
+			out.take(encode(text.line(i)));
+		}
 	}
 
 	/**
@@ -585,13 +610,31 @@ final class Journal {
 
 	private boolean whole(File file) {
 		try (DataInputStream in = new DataInputStream(
-				new ByteArrayInputStream(Disk.whole(disk, file,
-						MAX_FILE)))) {
-			return readMagic(in) && readBlock(in, MAX_HEAD) != null &&
-					readBlock(in, MAX_TEXT) != null;
-		} catch (IOException | RuntimeException | OutOfMemoryError e) {
+				new BufferedInputStream(disk.open(file)))) {
+			return readMagic(in) && isBlock(in, MAX_HEAD) &&
+					isBlock(in, MAX_TEXT);
+		} catch (IOException e) {
 			return false;
 		}
+	}
+
+	// Whether readBlock reads one, without keeping it.
+	private static boolean isBlock(DataInputStream in, long max)
+			throws IOException {
+		int left = in.readInt();
+		if (left < 0 || left > max) {
+			return false;
+		}
+		CRC32 crc = new CRC32();
+		byte[] buffer = new byte[8192];
+		for (int n; left > 0; left -= n) {
+			n = in.read(buffer, 0, Math.min(left, buffer.length));
+			if (n < 0) {
+				return false;
+			}
+			crc.update(buffer, 0, n);
+		}
+		return in.readInt() == (int) crc.getValue();
 	}
 
 	/**
@@ -880,6 +923,8 @@ final class Journal {
 					new ByteArrayInputStream(head))) : null;
 		} catch (IOException | RuntimeException e) {
 			return null;
+		} catch (OutOfMemoryError e) {
+			throw new IOException("it does not fit into memory", e);
 		}
 	}
 
@@ -1251,7 +1296,7 @@ final class Journal {
 			if (length < 0 || length > max || length > in.available()) {
 				return null;
 			}
-			byte[] bytes = new byte[length];
+			byte[] bytes = Room.whole(length, () -> new byte[length]);
 			in.readFully(bytes);
 			return in.readInt() == (int) crc(bytes) ? bytes : null;
 		} catch (EOFException e) {
@@ -1268,6 +1313,14 @@ final class Journal {
 	// Each char on its own, as modified UTF-8 does, so lone surrogates and
 	// NUL come back as they were.
 	static byte[] encode(String s) {
+		int plain = 0;
+		while (plain < s.length() && s.charAt(plain) >= 0x01 &&
+				s.charAt(plain) <= 0x7f) {
+			++plain;
+		}
+		if (plain == s.length()) {
+			return s.getBytes(StandardCharsets.US_ASCII);
+		}
 		ByteArrayOutputStream out = new ByteArrayOutputStream(s.length());
 		for (int i = 0, n = s.length(); i < n; ++i) {
 			char c = s.charAt(i);
@@ -1307,7 +1360,8 @@ final class Journal {
 	}
 
 	static String decode(byte[] bytes) throws IOException {
-		StringBuilder sb = new StringBuilder(bytes.length);
+		StringBuilder sb = Room.whole(6L * bytes.length,
+				() -> new StringBuilder(bytes.length));
 		for (int i = 0, n = bytes.length; i < n; ) {
 			int b = bytes[i++] & 0xff;
 			if (b < 0x80) {

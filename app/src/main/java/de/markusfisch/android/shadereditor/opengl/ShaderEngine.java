@@ -12,10 +12,12 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 // The only class a host talks to. Hosts set the plan and post input
 // from any thread; the GL thread calls the context, surface and frame
@@ -122,11 +124,31 @@ public final class ShaderEngine {
 			this.offer = offer;
 		}
 
-		// Of the files it holds.
+		// About what it holds: the files, and the lines of the shaders at
+		// two bytes a character, each a string with its place.
 		public long bytes() {
+			var preparation = offer.shader().preparation();
 			long bytes = 0;
-			for (var file : offer.shader().preparation().files().values()) {
-				bytes += file.bytes().length;
+			for (var file : preparation.files().values()) {
+				bytes += file.bytes().length *
+						(FileKind.picture(file.bytes()) == null ? 3L : 1L);
+			}
+			var plan = preparation.plan();
+			if (plan != null) {
+				bytes += lineBytes(plan);
+				if (plan.sound() != null) {
+					bytes += lineBytes(plan.sound().plan());
+				}
+			}
+			return bytes;
+		}
+
+		private static long lineBytes(@NonNull RenderPlan plan) {
+			long bytes = 0;
+			for (var program : plan.programs()) {
+				bytes += 64L * (program.lines().size() +
+						(program.vertex() != null
+								? program.vertex().lines().size() : 0));
 			}
 			return bytes;
 		}
@@ -967,6 +989,7 @@ public final class ShaderEngine {
 			report(revision, errors);
 			return;
 		}
+		build.forgetSources();
 		shaders.built(revision, build);
 		build.loadTextures(renderRequester);
 	}

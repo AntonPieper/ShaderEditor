@@ -135,7 +135,7 @@ public final class SafProjectFiles implements ProjectStore {
 				}
 				forgetListings();
 			} catch (OutOfMemoryError e) {
-				return new Failed("it is too large");
+				return new Failed(NO_MEMORY);
 			}
 		}
 	}

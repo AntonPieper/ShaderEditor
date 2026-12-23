@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.tree.OneText;
@@ -110,6 +111,8 @@ public final class BuiltTrees implements BuiltLines {
 			Map<Place, Knowledge.Symbol> found = outline.get();
 			if (found != null) {
 				return found;
+			} else if (tree.large()) {
+				return Map.of();
 			}
 			String compiledText = compiled.text();
 			StringBuilder text = new StringBuilder(compiledText.length());
@@ -215,6 +218,11 @@ public final class BuiltTrees implements BuiltLines {
 			boolean same = old != null && old.compiled.text().equals(text);
 			ShaderTree tree = same ? old.tree : old == null
 					? ShaderTree.read(text) : old.tree.edit(text);
+			if (tree.large()) {
+				// The tree is that of no text: nothing asks for it.
+				compiled = new CompiledSource("", compiled.sourceMap(),
+						compiled.version());
+			}
 			built.programs.add(new Program(program, compiled, tree,
 					same ? old.lineStarts : lineStarts(text),
 					same ? old.off : tree.offLines(),
@@ -518,10 +526,12 @@ public final class BuiltTrees implements BuiltLines {
 	private static int[] lineStarts(String text) {
 		int[] starts = new int[16];
 		int lines = 1;
+		Room room = new Room();
 		for (int i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) {
 			if (lines + 1 >= starts.length) {
 				starts = Arrays.copyOf(starts, lines * 2);
 			}
+			room.take(16);
 			starts[lines++] = i + 1;
 		}
 		starts[lines] = text.length() + 1;
