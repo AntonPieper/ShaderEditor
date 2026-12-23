@@ -5458,7 +5458,7 @@ public class OpenProjectTest {
 	}
 
 	@Test
-	public void aPutBackThatCannotBeWrittenLeavesNothingAndCanBeAskedAgain()
+	public void aPutBackThatCannotBeWrittenKeepsWhatItWroteAndWritesTheRestNextTime()
 			throws IOException {
 		putFolder();
 		ProjectStore real = new DirectoryProjectFiles(root);
@@ -5476,27 +5476,46 @@ public class OpenProjectTest {
 
 		full[0] = true;
 		assertTrue(restored(project, undo) instanceof OpenProject.Refused);
-		assertFalse(new File(root, "lib/noise").exists());
+		assertTrue(new File(root, "lib/noise").isDirectory());
+		put("lib/noise/theirs.glsl", "theirs");
 
 		full[0] = false;
-		restored(project, undo);
+		assertTrue(restored(project, undo) instanceof OpenProject.Restored);
 		assertFolderThere();
+		assertEquals("theirs", read("lib/noise/theirs.glsl"));
 	}
 
 	@Test
-	public void nothingIsPutBackWhereTheNameIsTakenOrTheFolderGone()
+	public void noFileIsWrittenOverAndAFolderThatIsGoneIsMadeAnew()
 			throws IOException {
 		put("Sun/a.glsl", "a");
+		put("Sun/b.glsl", "b");
 		OpenProject project = open();
-		OpenProject.Undo undo = deleted(project, path("Sun/a.glsl"));
+		OpenProject.Undo undo = deleted(project, path("Sun"));
 		put("Sun/a.glsl", "new");
+
 		assertTrue(restored(project, undo) instanceof OpenProject.Refused);
 		assertEquals("new", read("Sun/a.glsl"));
+		assertEquals("b", read("Sun/b.glsl"));
 
+		OpenProject.Undo file = deleted(project, path("Sun/b.glsl"));
 		assertTrue(new File(root, "Sun/a.glsl").delete());
 		assertTrue(new File(root, "Sun").delete());
-		assertTrue(restored(project, undo) instanceof OpenProject.Refused);
-		assertFalse(new File(root, "Sun").exists());
+		assertTrue(restored(project, file) instanceof OpenProject.Restored);
+		assertEquals("b", read("Sun/b.glsl"));
+	}
+
+	// What cannot be kept whole has no Undo, and that is known beforehand.
+	@Test
+	public void aFolderWithGitInItIsNotKept() throws IOException {
+		put("clone/a.glsl", "a");
+		put("clone/.git/HEAD", "x");
+		OpenProject project = open();
+
+		assertFalse(await((Callback<Boolean> done) ->
+				project.undoable(path("clone"), done)));
+		assertNull(deleted(project, path("clone")));
+		assertFalse(new File(root, "clone").exists());
 	}
 
 	@Test
@@ -6983,8 +7002,8 @@ public class OpenProjectTest {
 			assertEquals(row, project.row());
 			assertArrayEquals(new int[]{0, 5, 1},
 					project.scroll(path("a.glsl")));
-			// The same one again is refused and changes nothing.
-			assertTrue(restored(project, undo) instanceof OpenProject.Refused);
+			// The same one again finds nothing missing and changes nothing.
+			assertTrue(restored(project, undo) instanceof OpenProject.Restored);
 			assertEquals(row, project.row());
 		}
 		assertEquals(new Document.Selection(12, 12),

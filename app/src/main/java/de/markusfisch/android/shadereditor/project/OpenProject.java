@@ -1770,14 +1770,14 @@ public final class OpenProject {
 	}
 
 	/**
-	 * Put back what undo is of, where there is nothing now and its folder
-	 * is there; else, or when it cannot all be written, it is refused and
-	 * nothing of it is there. Text typed in since the deletion stays,
-	 * and no save writes it over the file. What ran before runs again. It
-	 * may be asked of a project of the session opened since.
+	 * Write what of undo is not there; no file is written over and nothing
+	 * removed. When not all of it can be written it is refused, and asked
+	 * again it writes the rest. Text typed in since the deletion stays, and
+	 * no save writes it over a file. What ran before runs again. It may be
+	 * asked of a project of the session opened since.
 	 */
 	public void restore(Undo undo, Callback<Moved> done) {
-		texts.putBack(undo.path(), undo.stored(), change -> {
+		texts.putBack(undo.stored(), change -> {
 			if (change instanceof ProjectStore.Refused refused) {
 				done.done(new Refused(refused.refusal(), refused.reason()));
 				return;

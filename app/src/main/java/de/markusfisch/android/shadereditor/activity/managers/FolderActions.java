@@ -470,6 +470,10 @@ final class FolderActions {
 	private void confirm(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name,
 			@Nullable CharSequence message) {
+		// Asked once the size is known, which may be too late for a screen.
+		if (activity.isFinishing() || activity.isDestroyed()) {
+			return;
+		}
 		new MaterialAlertDialogBuilder(activity)
 				.setTitle(activity.getString(R.string.delete_shader_title,
 						name))

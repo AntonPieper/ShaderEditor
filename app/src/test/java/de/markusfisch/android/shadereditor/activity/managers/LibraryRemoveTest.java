@@ -184,10 +184,6 @@ public class LibraryRemoveTest {
 		assertEquals("mine\n", read("Sun/lib/noise/.notes"));
 		assertEquals("float more;\n",
 				read("Sun/lib/noise/deep/more.glsl"));
-		// Put back once: what is there again stays.
-		undo.run();
-		until(() -> told.size() > 1);
-		assertTrue(told.get(1), told.get(1).contains("lib/noise exists"));
 	}
 
 	@Test

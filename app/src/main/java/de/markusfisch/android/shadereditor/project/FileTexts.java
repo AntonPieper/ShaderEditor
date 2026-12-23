@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -290,7 +291,7 @@ public final class FileTexts {
 	void fits(ProjectPath path, Callback<Boolean> done) {
 		run(() -> {
 			Map<ProjectPath, ProjectStore.Entry> all = walk(path);
-			long size = 0;
+			long size = all != null ? 0 : Long.MAX_VALUE;
 			if (all != null) {
 				for (ProjectStore.Entry entry : all.values()) {
 					size += entry.folder() ? 0 : Math.max(0, entry.size());
@@ -382,12 +383,13 @@ public final class FileTexts {
 			List<ProjectPath> folders = new ArrayList<>();
 			Map<ProjectPath, Copy> files = new LinkedHashMap<>();
 			long left = Document.MAX_BYTES;
+			ProjectStore walk = store.walk();
 			for (Map.Entry<ProjectPath, ProjectStore.Entry> at :
 					all.entrySet()) {
 				ProjectPath file = at.getKey();
 				if (at.getValue().folder()) {
 					folders.add(file);
-				} else if (store.read(file, left) instanceof Content content) {
+				} else if (walk.read(file, left) instanceof Content content) {
 					left -= content.bytes().length;
 					files.put(file, new Copy(content.bytes(),
 							history ? histories.keep(file) : null,
@@ -403,57 +405,43 @@ public final class FileTexts {
 		}
 	}
 
-	// Write what of stored is not there, a file before what is kept of it;
-	// the first refusal, else Done.
+	// Write what of stored is not there, a file before what is kept of it,
+	// never over a file, and take out of stored what is written: asked
+	// again, only the rest is. The first refusal, else Done.
 	private ProjectStore.Change write(Stored stored) {
-		for (ProjectPath folder : stored.folders()) {
-			ProjectStore.Change change = store.createFolder(folder);
-			if (change instanceof ProjectStore.Refused refused &&
+		for (Iterator<ProjectPath> folders = stored.folders().iterator();
+				folders.hasNext(); folders.remove()) {
+			if (store.createFolder(folders.next())
+					instanceof ProjectStore.Refused refused &&
 					refused.refusal() != ProjectStore.Refusal.EXISTS) {
-				return change;
+				return refused;
 			}
 		}
-		for (Map.Entry<ProjectPath, Copy> file : stored.files().entrySet()) {
-			if (store.exists(file.getKey())) {
-				continue;
-			}
+		ProjectStore.Change taken = new ProjectStore.Done(null);
+		for (Iterator<Map.Entry<ProjectPath, Copy>> files =
+				stored.files().entrySet().iterator(); files.hasNext(); ) {
+			Map.Entry<ProjectPath, Copy> file = files.next();
 			Copy copy = file.getValue();
-			ProjectStore.Change change = store.write(file.getKey(),
-					copy.bytes(), null);
-			if (change instanceof ProjectStore.Refused) {
-				return change;
+			if (store.write(file.getKey(), copy.bytes(), null)
+					instanceof ProjectStore.Refused refused) {
+				if (refused.refusal() != ProjectStore.Refusal.CONFLICT) {
+					return refused;
+				}
+				// The other files can still be written.
+				taken = new ProjectStore.Refused(refused.refusal(),
+						file.getKey() + " exists");
+				continue;
 			}
 			histories.putBack(file.getKey(), copy.history());
 			copy.kept().run();
+			files.remove();
 		}
-		return new ProjectStore.Done(null);
+		return taken;
 	}
 
-	// Where there is nothing at path now, in a folder that is there; all of
-	// it or nothing.
-	void putBack(ProjectPath path, Stored stored,
-			Callback<ProjectStore.Change> done) {
+	void putBack(Stored stored, Callback<ProjectStore.Change> done) {
 		run(() -> {
-			String in = path.getFolder();
-			ProjectStore.Change change;
-			if (store.exists(path)) {
-				change = new ProjectStore.Refused(
-						ProjectStore.Refusal.EXISTS, path + " exists");
-			} else if (!in.isEmpty() && !(store.list(ProjectPath.of(in))
-					instanceof ProjectStore.Entries)) {
-				change = new ProjectStore.Refused(
-						ProjectStore.Refusal.ABSENT, "there is no " + in);
-			} else {
-				change = write(stored);
-				// What another made there meanwhile is left alone.
-				if (change instanceof ProjectStore.Refused refused &&
-						refused.refusal() != ProjectStore.Refusal.EXISTS &&
-						refused.refusal() !=
-								ProjectStore.Refusal.CONFLICT) {
-					store.delete(path);
-				}
-			}
-			ProjectStore.Change made = change;
+			ProjectStore.Change made = write(stored);
 			main.execute(() -> done.done(made));
 		});
 	}
