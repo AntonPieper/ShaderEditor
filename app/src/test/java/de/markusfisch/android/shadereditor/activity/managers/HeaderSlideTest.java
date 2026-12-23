@@ -16,9 +16,9 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowChoreographer;
@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
@@ -38,6 +39,9 @@ import de.markusfisch.android.shadereditor.project.Projects;
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, qualifiers = "w360dp-h640dp", sdk = 23)
 public class HeaderSlideTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	private View drawer;
 	private FolderBrowser browser;
 
@@ -101,7 +105,7 @@ public class HeaderSlideTest {
 
 	// The drawer, at its top.
 	private void open() {
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
+		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
 		drawer = LayoutInflater.from(activity)

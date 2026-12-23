@@ -13,9 +13,9 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
@@ -25,6 +25,7 @@ import org.robolectric.shadows.ShadowPausedLooper;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
@@ -34,6 +35,9 @@ import de.markusfisch.android.shadereditor.project.Projects;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application.class, sdk = 35)
 public class RepoLineTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	private boolean opened;
 
 	// At large text the address does not fit: its front gives way, the
@@ -41,7 +45,7 @@ public class RepoLineTest {
 	@Test
 	public void theAddressKeepsTheRepositorysName() {
 		RuntimeEnvironment.setFontScale(2);
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
+		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
 		Projects projects = new Projects(activity);
