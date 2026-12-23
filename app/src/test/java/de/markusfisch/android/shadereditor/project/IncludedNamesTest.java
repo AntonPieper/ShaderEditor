@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
+import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge.Symbol;
 import de.markusfisch.android.shadereditor.syntax.Syntax.Names;
 
@@ -133,6 +134,51 @@ public class IncludedNamesTest {
 		// that it is not read as GLSL ES 1.00 first.
 		assertEquals(300, read(files, "new.frag", "new.frag")
 				.version(path("pick.glsl")));
+	}
+
+	// Behind a ".", a field of a struct another file declares, by the type
+	// of the value, as completion offers it; never a global of that name.
+	@Test
+	public void aFieldOfAStructOfAnIncludedFileIsFound() {
+		String main = "#include \"cell.glsl\"\n" +
+				"void main() {\n\tCell c;\n\tc.id = next(c) . heat + c.none;\n}\n" +
+				"// The end.\nCell last() { Cell d; return d; }\n";
+		MemoryProjectFiles files = new MemoryProjectFiles()
+				.put("main.frag", main)
+				.put("cell.glsl", "struct Cell {\n\tint id;\n\tfloat heat;\n" +
+						"};\nCell next(Cell c) { return c; }\nfloat none;\n");
+		IncludedNames names = read(files, "main.frag", "main.frag");
+		Knowledge.Scope scope = new Knowledge.Scope() {
+			@Override
+			public List<String> names() {
+				return names.names(path("main.frag"));
+			}
+
+			@Override
+			public List<Symbol> find(CharSequence word) {
+				return names.find(path("main.frag"), word);
+			}
+
+			@Override
+			public int line(Symbol symbol) {
+				return names.line(symbol);
+			}
+		};
+		Names reading = GlslSyntax.INSTANCE.names(main, Names.NONE);
+		Symbol id = GlslSyntax.field(reading, main.indexOf("id ="), "id",
+				scope).get(0);
+		assertEquals(Knowledge.Kind.FIELD, id.kind());
+		assertEquals("int id", id.detail());
+		assertEquals("cell.glsl", id.file());
+		assertEquals("float heat", GlslSyntax.field(reading,
+				main.indexOf("heat"), "heat", scope).get(0).detail());
+		assertEquals(List.of(), GlslSyntax.field(reading,
+				main.indexOf("none"), "none", scope));
+		assertEquals(null, GlslSyntax.field(reading, main.indexOf("next"),
+				"next", scope));
+		// The "." of a comment makes no member of the word below it.
+		assertEquals(null, GlslSyntax.field(reading, main.indexOf("Cell last"),
+				"Cell", scope));
 	}
 
 	// A library that uses what its includer declares.

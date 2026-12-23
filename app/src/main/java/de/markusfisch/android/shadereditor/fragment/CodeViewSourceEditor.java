@@ -271,6 +271,13 @@ final class CodeViewSourceEditor {
 				return document.selection().start();
 			}
 
+			@Nullable
+			@Override
+			public List<Knowledge.Symbol> field(@NonNull String word) {
+				return GlslSyntax.field(view.getAnalysis().reading(),
+						offset(), word, scope);
+			}
+
 			@Override
 			public int at(@NonNull String word) {
 				Document.Selection selection = document.selection();

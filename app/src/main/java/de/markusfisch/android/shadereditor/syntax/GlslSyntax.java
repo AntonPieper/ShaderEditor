@@ -129,6 +129,20 @@ public final class GlslSyntax implements Syntax {
 		return reading instanceof TreeNames read ? read.tree : null;
 	}
 
+	/**
+	 * The field word names at offset of the text reading is of, where its
+	 * struct is declared outside: typed as completion behind the "." types
+	 * it. Empty where that cannot be told, null where word there is no
+	 * member of a value whose type the text does not say.
+	 */
+	public static List<Knowledge.Symbol> field(Names reading, int offset,
+			String word, Knowledge.Scope outside) {
+		return reading instanceof TreeNames read
+				? read.knowledge.field(offset, word,
+						new GlslTyper(read.scopes, outside))
+				: null;
+	}
+
 	/** What reading, which {@link #names} gave, tells completion. */
 	static GlslCompletion.Scopes scopes(Names reading) {
 		return reading instanceof TreeNames read
