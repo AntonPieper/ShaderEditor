@@ -135,6 +135,14 @@ final class RenameReferences {
 		if (references.isEmpty()) {
 			return null;
 		}
+		return context.getString(R.string.rename_also,
+				lines(context, references));
+	}
+
+	// "line 3 of main.frag, …", a long list cut short.
+	@NonNull
+	static String lines(@NonNull Context context,
+			@NonNull List<HostDirectives.Reference> references) {
 		Shown shown = shown(references, SHOWN);
 		List<String> named = new ArrayList<>();
 		for (Map.Entry<ProjectPath, List<Integer>> entry :
@@ -148,10 +156,10 @@ final class RenameReferences {
 					TextUtils.join(", ", lines), name));
 		}
 		String list = String.join(", ", named);
-		return context.getString(R.string.rename_also, shown.more() > 0
+		return shown.more() > 0
 				? context.getString(R.string.rename_also_more, list,
 				shown.more())
-				: list);
+				: list;
 	}
 
 	// The files whose lines will change, in memory before from is renamed to

@@ -1061,5 +1061,8 @@
 	<string name="library_until_now">раніше %1$s</string>
 	<string name="library_move_add">Перемістити й додати</string>
 	<string name="library_added_moved">Додано: %1$s. %2$s тепер main.frag у папці %3$s</string>
+	<string name="library_already">Уже в цьому шейдері, у %1$s</string>
+	<string name="library_remove">Вилучити</string>
+	<string name="library_included">Підключається: %1$s</string>
 	<string name="library_stays">Маленький шейдер, щоб її спробувати. Залишається тут</string>
 </resources>

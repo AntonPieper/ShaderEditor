@@ -7,7 +7,9 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -17,6 +19,7 @@ import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostDirectives;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -425,9 +428,92 @@ final class FolderActions {
 		return then != null ? first + "\n\n" + then : first;
 	}
 
+	/**
+	 * As Delete for the folder path of a library, but its message has Undo,
+	 * and the question names the lines that include it. changed runs after
+	 * the files went and after they came back.
+	 */
+	void remove(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull Runnable changed) {
+		String name = path.getFileName();
+		ask(project, path, told -> {
+			List<HostDirectives.Reference> lines = new ArrayList<>();
+			for (HostDirectives.Reference line : told.lines()) {
+				if (!Moves.within(line.file().toString(), path.toString())) {
+					lines.add(line);
+				}
+			}
+			CharSequence uses = lines.isEmpty() ? readers(told) : join(
+					activity.getString(R.string.nav_delete_folder),
+					activity.getString(R.string.library_included,
+							RenameReferences.lines(activity, lines)));
+			confirm(name, true, uses, () -> removeKept(key, project, path,
+					changed));
+		});
+	}
+
+	// Kept first, since Delete keeps nothing of a folder.
+	private void removeKept(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull Runnable changed) {
+		List<Map<ProjectPath, byte[]>> kept = new ArrayList<>();
+		holds.hold(project);
+		projects.change(key, store -> {
+			try {
+				kept.add(LibraryAdding.kept(store, path));
+				return new ProjectStore.Done(null);
+			} catch (LibraryAdding.Refused e) {
+				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+						e.getMessage());
+			}
+		}, read -> {
+			holds.release(project);
+			if (read instanceof ProjectStore.Refused refused) {
+				host.tell(activity.getString(R.string.nav_cannot_delete,
+						path.getFileName(), refused.reason()));
+				return;
+			}
+			Deleting.delete(activity, holds, project, path, moved -> {
+				answered(key, path, moved, R.string.nav_cannot_delete);
+				if (moved instanceof OpenProject.Deleted) {
+					changed.run();
+					host.tell(activity.getString(R.string.nav_deleted,
+							path.getFileName()), () -> putBack(key, path,
+							kept.get(0), changed), null);
+				}
+			});
+		});
+	}
+
+	private void putBack(@NonNull String key, @NonNull ProjectPath path,
+			@NonNull Map<ProjectPath, byte[]> kept,
+			@NonNull Runnable changed) {
+		projects.change(key, store -> LibraryAdding.putBack(store, path,
+				kept), made -> {
+			if (made instanceof ProjectStore.Refused refused) {
+				host.tell(activity.getString(R.string.nav_not_put_back,
+						path.getFileName(), refused.reason()));
+			}
+			host.changed(key, path);
+			changed.run();
+		});
+	}
+
 	private void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder,
 			@Nullable CharSequence uses) {
+		confirm(name, folder, uses, () ->
+				Deleting.delete(activity, holds, project, path, moved -> {
+					if (moved instanceof OpenProject.Deleted deleted &&
+							deleted.undo() != null) {
+						offer(R.string.nav_deleted, null, key,
+								deleted.undo());
+					}
+					answered(key, path, moved, R.string.nav_cannot_delete);
+				}));
+	}
+
+	private void confirm(@NonNull String name, boolean folder,
+			@Nullable CharSequence uses, @NonNull Runnable yes) {
 		new MaterialAlertDialogBuilder(activity)
 				.setTitle(activity.getString(R.string.delete_shader_title,
 						name))
@@ -437,15 +523,7 @@ final class FolderActions {
 						? activity.getString(R.string.nav_delete_folder)
 						: null)
 				.setPositiveButton(R.string.nav_delete, (d, which) ->
-						Deleting.delete(activity, holds, project, path, moved -> {
-							if (moved instanceof OpenProject.Deleted deleted &&
-									deleted.undo() != null) {
-								offer(R.string.nav_deleted, null, key,
-										deleted.undo());
-							}
-							answered(key, path, moved,
-									R.string.nav_cannot_delete);
-						}))
+						yes.run())
 				.setNegativeButton(android.R.string.cancel, null)
 				.show();
 	}

@@ -4,6 +4,7 @@ import android.app.Activity;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -33,18 +34,20 @@ final class LibraryPicking {
 	private final NavigationDrawer drawer;
 	private final Supplier<ProjectFile> shown;
 	private final AddingLibrary adding;
+	private final Consumer<String> changed;
 	@Nullable
 	private BottomSheetDialog sheet;
 
 	LibraryPicking(@NonNull Activity activity, @NonNull ProjectHolds holds,
 			@NonNull NavigationDrawer drawer,
 			@NonNull Supplier<ProjectFile> shown,
-			@NonNull AddingLibrary adding) {
+			@NonNull AddingLibrary adding, @NonNull Consumer<String> changed) {
 		this.activity = activity;
 		this.holds = holds;
 		this.drawer = drawer;
 		this.shown = shown;
 		this.adding = adding;
+		this.changed = changed;
 	}
 
 	// name is that of one the app brings, or empty for a folder of one's
@@ -123,13 +126,15 @@ final class LibraryPicking {
 			LibraryAdding.Look found = look[0];
 			if (source.value() == null && found.files().size() == 1 &&
 					found.needed().isEmpty() && found.taken() == null &&
-					found.home() == null) {
+					found.home() == null && found.there() == null) {
 				add(key, file, source, List.of(found.entry()), null);
 				return;
 			}
 			sheet = LibrarySheet.show(activity, source.name(), from,
 					file.getPath().getFileName(), found,
-					chosen -> add(key, file, source, chosen, found.home()));
+					chosen -> add(key, file, source, chosen, found.home()),
+					() -> drawer.remove(key, file.getProject(), found.there(),
+							() -> changed.accept(key)));
 		});
 	}
 

@@ -953,5 +953,8 @@
 	<string name="library_until_now">原為 %1$s</string>
 	<string name="library_move_add">移動並加入</string>
 	<string name="library_added_moved">已加入 %1$s。%2$s 現在是資料夾 %3$s 中的 main.frag</string>
+	<string name="library_already">已在此著色器中：%1$s</string>
+	<string name="library_remove">移除</string>
+	<string name="library_included">引用處：%1$s</string>
 	<string name="library_stays">用來試用它的小著色器。留在這裡</string>
 </resources>

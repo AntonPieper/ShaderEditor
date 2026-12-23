@@ -38,6 +38,7 @@ public final class LibrarySheet {
 	private LibrarySheet() {
 	}
 
+	// remove: asked for where the project has the library already.
 	// from: where it is from; target: the file the lines go into. The
 	// sheet gives its content a parent only once it is set.
 	@SuppressLint("InflateParams")
@@ -45,7 +46,7 @@ public final class LibrarySheet {
 	public static BottomSheetDialog show(@NonNull Context context,
 			@NonNull String name, @NonNull String from,
 			@NonNull String target, @NonNull LibraryAdding.Look look,
-			@NonNull Chosen chosen) {
+			@NonNull Chosen chosen, @NonNull Runnable remove) {
 		View view = LayoutInflater.from(context).inflate(
 				R.layout.sheet_library, null);
 		((TextView) view.findViewById(R.id.library_name)).setText(name);
@@ -77,7 +78,10 @@ public final class LibrarySheet {
 					R.string.library_move_add);
 		}
 		((TextView) view.findViewById(R.id.library_files_heading)).setText(
-				context.getString(R.string.library_files, home != null
+				look.there() != null
+				? context.getString(R.string.library_already,
+						"lib/" + look.there().getFileName())
+				: context.getString(R.string.library_files, home != null
 						? home.main().getFileName() : target));
 		// A taken name says why nothing can be added.
 		set(view.findViewById(R.id.library_needed), look.taken() != null
@@ -125,6 +129,15 @@ public final class LibrarySheet {
 			}
 			dialog.dismiss();
 			chosen.add(checked);
+		});
+		View removes = view.findViewById(R.id.library_remove);
+		removes.setVisibility(look.there() != null
+				? View.VISIBLE : View.GONE);
+		removes.setOnClickListener(v -> {
+			if (dialog.isShowing()) {
+				dialog.dismiss();
+				remove.run();
+			}
 		});
 		View inside = view.findViewById(R.id.library_content);
 		int bottom = inside.getPaddingBottom();

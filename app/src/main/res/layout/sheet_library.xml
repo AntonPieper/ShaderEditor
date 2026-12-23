@@ -144,6 +144,19 @@
 			android:orientation="horizontal">
 
 			<Button
+				android:id="@+id/library_remove"
+				style="@style/Widget.Material3.Button.TextButton"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:text="@string/library_remove"
+				android:visibility="gone" />
+
+			<View
+				android:layout_width="0dp"
+				android:layout_height="0dp"
+				android:layout_weight="1" />
+
+			<Button
 				android:id="@+id/library_cancel"
 				style="@style/Widget.Material3.Button.TextButton"
 				android:layout_width="wrap_content"

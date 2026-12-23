@@ -1004,5 +1004,8 @@
 	<string name="library_until_now">until now %1$s</string>
 	<string name="library_move_add">Move and add</string>
 	<string name="library_added_moved">Added %1$s. %2$s is now main.frag in the folder %3$s</string>
+	<string name="library_already">Already in this shader, in %1$s</string>
+	<string name="library_remove">Remove</string>
+	<string name="library_included">Included by %1$s</string>
 	<string name="library_stays">The small shader to try it. Stays here</string>
 </resources>
