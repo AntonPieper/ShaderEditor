@@ -1,15 +1,20 @@
 package de.markusfisch.android.shadereditor.activity;
 
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.activity.managers.FullScreenRules;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
@@ -90,6 +95,7 @@ public class PreviewActivity extends AppCompatActivity {
 	private final Runnable finishRunnable = this::finish;
 
 	private ShaderView shaderView;
+	private int held = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
 
 	@Override
 	protected void onCreate(Bundle state) {
@@ -110,6 +116,12 @@ public class PreviewActivity extends AppCompatActivity {
 					public void onFramesPerSecond(int fps) {
 						// Invoked from the GL thread.
 						status.fps = fps;
+					}
+
+					@Override
+					public void onOrientation(
+							@Nullable HostDirective.Orientation orientation) {
+						runOnUiThread(() -> hold(orientation));
 					}
 
 					@Override
@@ -173,6 +185,24 @@ public class PreviewActivity extends AppCompatActivity {
 		super.onStop();
 
 		shaderView.onPause();
+	}
+
+	// A turn starts the preview anew, but not while the shader says how it
+	// is held: the turn it asks for itself must not start it twice. The
+	// manifest leaves these changes to this.
+	@Override
+	public void onConfigurationChanged(@NonNull Configuration config) {
+		super.onConfigurationChanged(config);
+		if (held == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
+			recreate();
+		}
+	}
+
+	private void hold(@Nullable HostDirective.Orientation orientation) {
+		held = FullScreenRules.requested(orientation);
+		if (getRequestedOrientation() != held) {
+			setRequestedOrientation(held);
+		}
 	}
 
 	protected ShaderView getShaderView() {

@@ -250,6 +250,7 @@
 			android:label="@string/preview"
 			android:theme="@style/Theme.ShaderEditor.Preview"
 			android:launchMode="singleTop"
+			android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
 			android:taskAffinity="${applicationId}.preview"
 			android:exported="false"/>
 		<activity

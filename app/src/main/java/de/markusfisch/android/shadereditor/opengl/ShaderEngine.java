@@ -44,6 +44,13 @@ public final class ShaderEngine {
 		// draws changes. A pause or detach ends the GL thread first, so
 		// passes() turns empty then without a call; the build that draws
 		// next calls it again.
+		// Called on the GL thread when a build starts to draw, and with
+		// null when nothing draws any more, but not for a lost context:
+		// how its running file wants the screen held.
+		default void onOrientation(
+				@Nullable HostDirective.Orientation orientation) {
+		}
+
 		default void onPasses(@NonNull RunningPasses passes) {
 		}
 
@@ -863,6 +870,7 @@ public final class ShaderEngine {
 		inputs.setFps(next.running().fps());
 		runSources(next);
 		showPasses(next.running());
+		tellOrientation(next.orientation());
 		built = errors;
 		sources.takeWarned();
 		rate.start();
@@ -996,6 +1004,16 @@ public final class ShaderEngine {
 	private void endPicture() {
 		clearConfiguration();
 		showPasses(RunningPasses.NONE);
+		tellOrientation(null);
+	}
+
+	// GL thread.
+	private void tellOrientation(
+			@Nullable HostDirective.Orientation orientation) {
+		var listener = this.listener;
+		if (listener != null) {
+			listener.onOrientation(orientation);
+		}
 	}
 
 	// GL thread. fresh: the watcher has not seen this frame, such as one

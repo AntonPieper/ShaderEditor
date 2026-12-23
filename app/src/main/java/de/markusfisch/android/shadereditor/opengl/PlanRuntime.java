@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
@@ -203,6 +204,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 						"and the running shader reads " + open));
 			}
 		}
+	}
+
+	/** How the running file wants the screen held, null for any way. */
+	@Nullable
+	HostDirective.Orientation orientation() {
+		return plan.passes().get(plan.output()).target().orientation();
 	}
 
 	// Of a target as its filter= says.
