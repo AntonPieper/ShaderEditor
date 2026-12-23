@@ -13,6 +13,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.os.BundleCompat;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -99,6 +100,9 @@ final class FolderBrowser {
 	// The shaders of other people in Explore, or null where none are.
 	@Nullable
 	private OtherShaders others;
+	// Puts a repository's address under the path, or null.
+	@Nullable
+	private GitDrawer git;
 	@Nullable
 	private final FolderSource.Opener opener;
 	@Nullable
@@ -107,6 +111,9 @@ final class FolderBrowser {
 	private final Breadcrumbs path;
 	private final View readOnly;
 	private final TextView subtitle;
+	// Null where the path has no header of its own, as in the chooser.
+	private final View header;
+	private final View hairline;
 	private final View lists;
 	// The images of the folder shown, read small for its rows.
 	private final ImageFaces imageFaces;
@@ -157,6 +164,8 @@ final class FolderBrowser {
 			@NonNull LibraryRoot libraryRoot,
 			@Nullable FolderSource.Opener opener,
 			@Nullable FolderSource.Actor actor, @NonNull Host host) {
+		header = view.findViewById(R.id.navigation_header);
+		hairline = view.findViewById(R.id.navigation_hairline);
 		context = view.getContext();
 		this.holds = holds;
 		projects = holds.projects();
@@ -182,6 +191,10 @@ final class FolderBrowser {
 	/** Takes what lists the shaders of other people in Explore. */
 	void setOthers(@Nullable OtherShaders others) {
 		this.others = others;
+	}
+
+	void setGit(@Nullable GitDrawer git) {
+		this.git = git;
 	}
 
 	@Nullable
@@ -477,6 +490,13 @@ final class FolderBrowser {
 		listing = list(to);
 		list.animate().cancel();
 		nextList.animate().cancel();
+		// Where it shows now, also amid the last slide.
+		int stood = lists.getTop() + Math.round(lists.getTranslationY());
+		if (header != null) {
+			lists.animate().cancel();
+			lists.setTranslationY(0);
+			cut();
+		}
 		list.setTranslationX(0);
 		nextList.setTranslationX(0);
 		nextList.setVisibility(View.GONE);
@@ -486,6 +506,9 @@ final class FolderBrowser {
 			list = nextList;
 			nextList = out;
 			list.setVisibility(View.VISIBLE);
+			if (header != null) {
+				grow(stood);
+			}
 		}
 		if (focused) {
 			((KeptFocusLayout) list.getLayoutManager()).hold();
@@ -504,6 +527,26 @@ final class FolderBrowser {
 					out.setVisibility(View.GONE);
 					out.setTranslationX(0);
 				});
+	}
+
+	// What the next level adds to the header, a line under the path, or
+	// takes from it comes with the slide: what is under the header goes from
+	// where it stood, and the header is cut there.
+	private void grow(int from) {
+		OneShotPreDrawListener.add(lists, () -> {
+			lists.setTranslationY(from - lists.getTop());
+			lists.animate().translationY(0).setDuration(SLIDE_MILLIS)
+					.setUpdateListener(at -> cut());
+			cut();
+		});
+	}
+
+	private void cut() {
+		int by = Math.round(lists.getTranslationY());
+		hairline.setTranslationY(by);
+		header.setClipBounds(by < 0
+				? new Rect(0, 0, header.getWidth(), header.getHeight() + by)
+				: null);
 	}
 
 	/** The parts of the path to level, which need not be shown. */
@@ -681,12 +724,15 @@ final class FolderBrowser {
 
 	@NonNull
 	private Listing list(@NonNull Level level) {
-		return level.key() == null
+		Listing listed = level.key() == null
 				? storageRoot.list()
 				: source(level.key()).at(level).list(ShaderEditorApp
 						.preferences.sortByLastModification()
 						? Order.CHANGED
 						: Order.BY_NAME);
+		return git != null
+				? git.decorate(level, listed, subtitle)
+				: listed;
 	}
 
 	private void show() {

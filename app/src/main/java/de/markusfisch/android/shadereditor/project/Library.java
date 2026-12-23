@@ -82,23 +82,30 @@ public final class Library {
 	 * changed first, each by its path from the root: GLSL with a
 	 * {@code main} or {@code mainImage}, so no picture, no text that is only
 	 * included and no file of another language. A file read by a pass is
-	 * not told from one that runs of its own here. No dot names. Off the
-	 * main thread.
+	 * not told from one that runs of its own here. No dot names, and no
+	 * links, as in every project. Off the main thread.
 	 */
 	public List<RootFile> runnableFiles() {
 		List<RootFile> found = new ArrayList<>();
-		collect(folder(), "", found);
-		Collections.sort(found, (a, b) -> Long.compare(b.modified(),
-				a.modified()));
+		try {
+			// Canonical, so that only a link below is told by its path.
+			collect(folder().getCanonicalFile(), "", found);
+		} catch (IOException e) {
+			// What was found until it could not be read is the list.
+		}
+		// By name where the time is the same, as in what a clone wrote.
+		Collections.sort(found, (a, b) -> a.modified() != b.modified()
+				? Long.compare(b.modified(), a.modified())
+				: a.name().compareTo(b.name()));
 		return found;
 	}
 
 	private static void collect(File folder, String prefix,
-			List<RootFile> found) {
+			List<RootFile> found) throws IOException {
 		File[] files = folder.listFiles();
 		for (File file : files != null ? files : new File[0]) {
 			String name = file.getName();
-			if (name.startsWith(".")) {
+			if (name.startsWith(".") || DirectoryProjectFiles.isLink(file)) {
 				continue;
 			} else if (file.isDirectory()) {
 				collect(file, prefix + name + "/", found);

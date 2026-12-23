@@ -12,12 +12,13 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
@@ -51,9 +52,12 @@ public class FolderBrowserPlaceTest {
 		}
 	}
 
+	@Rule
+	public final Screens screens = new Screens();
+
 	@Test
 	public void itIsNotTheOneOfALevelGoneToMeanwhile() {
-		var screen = Robolectric.buildActivity(AppCompatActivity.class);
+		var screen = screens.build(AppCompatActivity.class);
 		AppCompatActivity activity = screen.get();
 		activity.setTheme(R.style.Theme_ShaderEditor);
 		screen.setup();
@@ -78,6 +82,5 @@ public class FolderBrowserPlaceTest {
 		browser.go(Level.folder("folder", "other"));
 		assertFalse(browser.isRestoring());
 		browser.destroy();
-		screen.pause().stop().destroy();
 	}
 }

@@ -29,6 +29,7 @@
 	</LinearLayout>
 
 	<View
+		android:id="@+id/navigation_hairline"
 		android:layout_width="match_parent"
 		android:layout_height="@dimen/se_hairline"
 		android:background="?attr/colorOutlineVariant" />

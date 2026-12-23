@@ -56,6 +56,7 @@ uniform sampler2D noise;
 - A uniform that nothing provides is a warning and the shader still runs. This is not configurable.
 - The rendering engine is cleaned up first, in its own track: one table declares every builtin uniform, a program reflects its uniforms once at link, and the driver swaps plans without recreating the GL context (ENGINE.md).
 - Host directives are never allowed in include files; a library takes samplers as function parameters.
+- Git is Git: a folder that holds `.git` is a repository, from Android 8 on, in debug builds (NAVIGATION 13).
 - No scripting runtime, graph editor, asset sidecars, general override system, or new app framework in this work.
 
 ## Contract and change control
