@@ -120,6 +120,14 @@
 
 	</androidx.coordinatorlayout.widget.CoordinatorLayout>
 
+	<!-- Behind Android's bars while Full screen's bar is up; takes no
+		touch. -->
+	<androidx.core.view.insets.ProtectionLayout
+		android:id="@+id/full_screen_bars_ground"
+		android:layout_width="match_parent"
+		android:layout_height="match_parent"
+		android:visibility="gone" />
+
 	<!-- Full screen's bar. Only its own touches are ours: the picture
 		beside and below it is the shader's. -->
 	<include layout="@layout/full_screen_bar" />

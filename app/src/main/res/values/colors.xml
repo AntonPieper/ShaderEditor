@@ -17,6 +17,9 @@
 	<color name="se_surface_1">#1a1b20</color>
 	<color name="se_surface_2">#1f2126</color>
 	<color name="se_surface_3">#24262c</color>
+	<!-- Behind Android's bars over the picture: little more than half
+		black, which keeps their white time 4.5 : 1 over a white one. -->
+	<color name="se_bars_ground">#8a000000</color>
 	<!-- What an image stands on in a row, lighter than the drawer. -->
 	<color name="se_picture_mat">#34373e</color>
 	<color name="se_on_surface">#ecedef</color>
