@@ -483,11 +483,17 @@ final class FolderBrowser {
 		RecyclerView out = list;
 		list = nextList;
 		nextList = out;
+		// The list left goes, and with it a focus it holds: Android would
+		// give it to whatever it finds first, outside the drawer.
+		boolean focused = out.hasFocus();
 		show();
 		list.scrollToPosition(0);
 		int width = lists.getWidth();
 		list.setTranslationX(direction * width);
 		list.setVisibility(View.VISIBLE);
+		if (focused) {
+			list.requestFocus();
+		}
 		list.animate().translationX(0).setDuration(SLIDE_MILLIS);
 		out.animate().translationX(-direction * width)
 				.setDuration(SLIDE_MILLIS)

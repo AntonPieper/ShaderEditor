@@ -521,6 +521,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 	}
 
+	// The top and bottom margin of a heading's line that takes over more
+	// height than it is given. None of it reaches up: Tab and TalkBack
+	// take lines that overlap for one and go through it from the left, so
+	// a heading came before the end of the line above it.
+	static int[] headingMargins(int over) {
+		return new int[]{0, -2 * over};
+	}
+
 	private final class HeadingHolder extends RecyclerView.ViewHolder {
 		private final TextView heading;
 		private final TextView order;
@@ -529,6 +537,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		// The arrow of a menu, which only the order has.
 		private final Drawable arrow;
 		private final int endPadding;
+		private final int bottomPadding;
 
 		private final ViewGroup list;
 
@@ -540,6 +549,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			order = view.findViewById(R.id.navigation_order);
 			arrow = TextViewCompat.getCompoundDrawablesRelative(order)[2];
 			endPadding = order.getPaddingEnd();
+			bottomPadding = order.getPaddingBottom();
 			order.setOnClickListener(tapped -> {
 				if (link) {
 					listener.onLink();
@@ -568,7 +578,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 							}
 						}
 					});
-			// Over the lines beside it, where its order reaches into them.
+			// Over the line below, where its order reaches into it.
 			view.setTranslationZ(1);
 		}
 
@@ -617,10 +627,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					link ? null : arrow, null);
 			order.setPaddingRelative(order.getPaddingStart(),
 					order.getPaddingTop(), link ? order.getPaddingStart()
-					: endPadding, order.getPaddingBottom());
+					: endPadding, bottomPadding);
 			order.setVisibility(chooses ? View.VISIBLE : View.GONE);
 			// The line is no higher for what is tapped in it: what that
-			// takes more lies over the free space above and below.
+			// takes more lies over the free space below; its words stay
+			// where they would be if half of it lay above.
 			boolean stacked = chooses && !fitsBeside(text(item));
 			((LinearLayout) itemView).setOrientation(stacked
 					? LinearLayout.VERTICAL
@@ -632,10 +643,16 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? itemView.getResources().getDimensionPixelSize(
 							R.dimen.navigation_order_over)
 					: 0;
+			int[] margins = headingMargins(over);
 			ViewGroup.MarginLayoutParams line =
 					(ViewGroup.MarginLayoutParams) itemView.getLayoutParams();
-			line.topMargin = -over;
-			line.bottomMargin = -over;
+			line.topMargin = margins[0];
+			line.bottomMargin = margins[1];
+			((ViewGroup.MarginLayoutParams) heading.getLayoutParams())
+					.bottomMargin = 2 * over;
+			order.setPaddingRelative(order.getPaddingStart(),
+					order.getPaddingTop(), order.getPaddingEnd(),
+					bottomPadding + 2 * over);
 		}
 	}
 

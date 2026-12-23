@@ -36,6 +36,17 @@ public class NavigationAdapterTest {
 		assertEquals(0, NavigationAdapter.noticeAt(List.of()));
 	}
 
+	// Tab and TalkBack sort lines that overlap as one, from the left: the
+	// heading "All" came between two lines of folders.
+	@Test
+	public void aHeadingDoesNotReachIntoTheLineAbove() {
+		int[] margins = NavigationAdapter.headingMargins(6);
+
+		assertEquals(0, margins[0]);
+		// It is still no higher in the list than without its order.
+		assertEquals(-12, margins[0] + margins[1]);
+	}
+
 	private static List<Item> items(int files) {
 		List<Reading.Entry> entries = new ArrayList<>();
 		for (int i = 0; i < files; ++i) {
