@@ -924,4 +924,25 @@
 	<string name="step_position">%1$d of %2$d</string>
 	<string name="step_state_open">Row open</string>
 	<string name="step_state_closed">Row closed</string>
+	<string name="about_shader">About %s</string>
+	<string name="about_licence">%s licence</string>
+	<string name="about_licence_other">its own licence</string>
+	<string name="about_files">Show its files</string>
+	<string name="about_like">Like or comment</string>
+	<string name="about_apart">Hide or report…</string>
+	<string name="about_report">Report %s</string>
+	<string name="about_hide">Hide %s</string>
+	<string name="about_hide_author">Hide everything by %s</string>
+	<string name="about_back">Settings brings it back</string>
+	<string name="about_hidden">%s is hidden</string>
+	<string name="about_not_hidden">%s cannot be hidden now</string>
+	<string name="copy_busy">A copy is still being saved</string>
+	<string name="about_no_browser">No app on this device can open web pages</string>
+	<string name="pref_hidden">Hidden in Explore</string>
+	<string name="pref_hidden_none">Nothing is hidden.</string>
+	<string name="pref_show_again">Show again</string>
+	<plurals name="about_likes">
+		<item quantity="one">%d like · opens the web</item>
+		<item quantity="other">%d likes · opens the web</item>
+	</plurals>
 </resources>

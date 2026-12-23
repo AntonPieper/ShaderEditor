@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.community;
 
 import java.io.IOException;
+import java.io.UnsupportedEncodingException;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -46,10 +48,15 @@ public final class Catalog {
 		void loaded(All all, Site.Failure failure);
 	}
 
-	// The list as it was read once.
+	// The list as it was read once; byWas: each old id, what it leads to.
 	private record All(Site site, long at,
 			Map<Order, List<Index.Shader>> ordered,
-			Map<String, Index.Shader> byId, Set<String> kept) {
+			Map<String, Index.Shader> byId, Map<String, Index.Shader> byWas,
+			Set<String> kept, String report) {
+		Index.Shader find(String id) {
+			Index.Shader shader = byId.get(id);
+			return shader != null ? shader : byWas.get(id);
+		}
 	}
 
 	private final Opening opening;
@@ -72,6 +79,8 @@ public final class Catalog {
 	private boolean reading;
 	private boolean asking;
 	private Site.Failure failure;
+	// What waits for what is stored to be read.
+	private final List<Runnable> waiting = new ArrayList<>();
 
 	public Catalog(Opening opening, Executor threads, Executor main) {
 		this.opening = opening;
@@ -122,6 +131,11 @@ public final class Catalog {
 					findNews();
 					ask();
 					changed();
+					List<Runnable> then = new ArrayList<>(waiting);
+					waiting.clear();
+					for (Runnable run : then) {
+						run.run();
+					}
 				});
 			});
 		}
@@ -181,10 +195,18 @@ public final class Catalog {
 		return all != null && !all.byId().isEmpty();
 	}
 
-	/** The shader the site knows by id, or null. */
+	/**
+	 * The shader the site knows by id, also by an id it had before, which
+	 * its was says; null when no list has it. One that stands is what it
+	 * was when somebody looked, unless it has another id since.
+	 */
 	public Index.Shader find(String id) {
 		Index.Shader shader = stands != null ? stands.byId().get(id) : null;
-		return shader == null && all != null ? all.byId().get(id) : shader;
+		if (all != null && (shader == null || !all.byId().containsKey(id))) {
+			Index.Shader now = all.find(id);
+			shader = now != null ? now : shader;
+		}
+		return shader == null && stands != null ? stands.find(id) : shader;
 	}
 
 	/** Whether what is stored is being read. */
@@ -304,13 +326,15 @@ public final class Catalog {
 				}
 			}
 			Site from = front != null ? front.site() : site;
+			String report = front != null ? front.home().report() : null;
 			from.get(from.file("all.json"), Site.Kind.SEARCH,
 					(got, failed) -> {
 				All all = null;
 				Site.Failure why = got != null ? got.offline() : failed;
 				try {
 					all = got != null
-							? read(with.site().at(from.root()), with.shelf(), got)
+							? read(with.site().at(from.root()), with.shelf(), got,
+									report)
 							: null;
 				} catch (Index.Unreadable e) {
 					why = Site.Failure.unreadable(e);
@@ -322,19 +346,127 @@ public final class Catalog {
 		});
 	}
 
+	/** See {@link #isHidden(String)}. */
+	public boolean isHidden(Index.Shader shader) {
+		return isHidden(shader.id());
+	}
+
+	/**
+	 * Whether the shader the site knows by id was hidden, or everything by
+	 * its author, under any id it has or had: each list's entry of it and
+	 * its was say which, whichever came first.
+	 */
+	public boolean isHidden(String id) {
+		if (opened == null) {
+			return false;
+		}
+		Shelf shelf = opened.shelf();
+		for (String one : ids(id)) {
+			if (shelf.isHidden(one) ||
+					shelf.isHidden(one.substring(0, Math.max(0,
+							one.indexOf('/'))))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// Every id the shader the site knows by id has or had, id itself too.
+	private Set<String> ids(String id) {
+		Set<String> ids = new HashSet<>();
+		ids.add(id);
+		for (All list : new All[]{stands, all}) {
+			Index.Shader shader = list != null ? list.find(id) : null;
+			if (shader != null) {
+				ids.add(shader.id());
+				ids.addAll(shader.was());
+			}
+		}
+		return ids;
+	}
+
+	public interface Hidden {
+		/**
+		 * Whether the disk took it, else nothing changed, and whether it
+		 * changed anything: it may have been so before.
+		 */
+		void hidden(boolean taken, boolean changed);
+	}
+
+	/**
+	 * Hides what, an author or the id of a shader, in every list from
+	 * now on, or shows it again, once what is stored was read. A shader
+	 * hidden under an id it had is not hidden once more.
+	 */
+	public void hide(String what, boolean hide, Hidden done) {
+		read(() -> {
+			Set<String> ids = ids(what);
+			threads.execute(() -> {
+				boolean taken;
+				boolean changed;
+				try {
+					changed = hide
+							? !isAnyHidden(ids) && opened.shelf().hide(what)
+							: opened.shelf().unhide(what);
+					taken = true;
+				} catch (IOException e) {
+					taken = false;
+					changed = false;
+				}
+				boolean answer = taken;
+				boolean different = changed;
+				main.execute(() -> {
+					findNews();
+					changed();
+					done.hidden(answer, different);
+				});
+			});
+		});
+	}
+
+	private boolean isAnyHidden(Set<String> ids) {
+		for (String id : ids) {
+			if (opened.shelf().isHidden(id)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Runs then once what is stored was read, reading it if not yet. */
+	public void read(Runnable then) {
+		if (opened != null) {
+			then.run();
+			return;
+		}
+		waiting.add(then);
+		look(false);
+	}
+
+	/** Where the shader the site knows by id is reported, or null. */
+	public String report(String id) {
+		String report = all != null ? all.report() : null;
+		try {
+			return report == null ? null : report.replace("{id}",
+					URLEncoder.encode(id, "UTF-8").replace("+", "%20"));
+		} catch (UnsupportedEncodingException e) {
+			return null;
+		}
+	}
+
 	// Also after a clock was set back, or the list would never be.
 	private boolean isOld(long at) {
 		long age = opened.shelf().now() - at;
 		return age < 0 || age >= DAY_MS;
 	}
 
-	private static List<Index.Shader> of(All all, Order order,
+	private List<Index.Shader> of(All all, Order order,
 			String subject, Set<String> but) {
 		List<Index.Shader> shaders = new ArrayList<>();
 		if (all != null) {
 			for (Index.Shader shader : all.ordered().get(order)) {
 				if ((subject == null || subject.equals(shader.subject())) &&
-						!but.contains(shader.id())) {
+						!but.contains(shader.id()) && !isHidden(shader)) {
 					shaders.add(shader);
 				}
 			}
@@ -342,16 +474,26 @@ public final class Catalog {
 		return shaders;
 	}
 
-	private static All read(Site site, Shelf shelf, Site.Got got)
-			throws Index.Unreadable {
+	// null for a stored list of before the site said which file of a
+	// shader runs: none of it opens, so it is asked for again first.
+	private static All read(Site site, Shelf shelf, Site.Got got,
+			String report) throws Index.Unreadable {
+		if (got.offline() != null && !Index.saysEntry(got.bytes())) {
+			return null;
+		}
 		Map<String, Index.Shader> byId = new HashMap<>();
+		Map<String, Index.Shader> byWas = new HashMap<>();
 		Set<String> kept = new HashSet<>();
 		List<Index.Shader> newest = new ArrayList<>();
 		for (Index.Shader shader : Index.all(new String(got.bytes(),
 				StandardCharsets.UTF_8), site.root())) {
-			if (!shelf.isHidden(shader.author()) &&
-					byId.put(shader.id(), shader) == null) {
+			if (byId.put(shader.id(), shader) == null) {
 				newest.add(shader);
+				for (String was : shader.was()) {
+					if (!byWas.containsKey(was)) {
+						byWas.put(was, shader);
+					}
+				}
 				if (shelf.hasShader(shader.zip().sha256())) {
 					kept.add(shader.zip().sha256());
 				}
@@ -368,6 +510,7 @@ public final class Catalog {
 		ordered.put(Order.LIKES, likes);
 		ordered.put(Order.NEWEST, newest);
 		ordered.put(Order.NAME, name);
-		return new All(site, got.at(), ordered, byId, kept);
+		return new All(site, got.at(), ordered, byId, byWas, kept,
+				report);
 	}
 }

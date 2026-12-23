@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -732,6 +733,75 @@ public class OpenProjectTest {
 				"lib.glsl"), StandardCharsets.UTF_8));
 		assertEquals(text, new String(shared[0].files().get("main.frag"),
 				StandardCharsets.UTF_8));
+	}
+
+	// A line typed since the last build counts for a copy, which would
+	// not build without what it reads; what that build read stays.
+	@Test
+	public void aCopyTakesWhatTheTextsReadNow() throws IOException {
+		write("main.frag", "#include \"lib/a.glsl\"\n" + SHADER);
+		write("lib/a.glsl", "float a;\n");
+		write("lib/b.glsl", "#include \"c.glsl\"\n");
+		write("lib/c.glsl", "float c;\n");
+		write("lib/other.glsl", "float d;\n");
+		OpenProject project = open();
+		prepare(project);
+		assertEquals(Set.of(path("main.frag"), path("lib/a.glsl"),
+				path("lib/other.glsl")), reads(project.moment(),
+				"lib/other.glsl"));
+
+		document(project, "main.frag").replace(0, 0,
+				Text.of("#include \"lib/b.glsl\"\n"));
+		assertEquals(Set.of(path("main.frag"), path("lib/a.glsl"),
+				path("lib/b.glsl"), path("lib/c.glsl")),
+				reads(project.moment(), "main.frag"));
+	}
+
+	// What is typed while a copy is made is not in it, nor is what that
+	// reads, and it stays in the editor; the rest leaves it.
+	@Test
+	public void aCopyIsOfOneMoment() throws IOException {
+		write("main.frag", "#include \"lib/a.glsl\"\n" + SHADER);
+		write("lib/a.glsl", "float a;\n");
+		write("lib/b.glsl", "float b;\n");
+		OpenProject project = open();
+		document(project, "main.frag");
+		document(project, "lib/a.glsl");
+		edit(project, "lib/a.glsl", "float edited;\n");
+		edit(project, "main.frag", "#include \"lib/a.glsl\"\n// 1\n");
+
+		OpenProject.Moment moment = project.moment();
+		edit(project, "main.frag", "#include \"lib/b.glsl\"\n// 2\n");
+		Set<ProjectPath> paths = reads(moment, "main.frag");
+		MemoryProjectFiles copy = new MemoryProjectFiles();
+		copy.writable = true;
+		this.<Map<ProjectPath, String>>await(done ->
+				moment.copyTo(copy, paths, done));
+		// It closes, as when the copy is shown, once all are read.
+		Boolean[] left = {null};
+		moment.reread(paths, () -> {
+			left[0] = true;
+			project.close();
+		});
+		settle();
+
+		assertEquals(Set.of(path("main.frag"), path("lib/a.glsl")), paths);
+		assertEquals("#include \"lib/a.glsl\"\n// 1\n",
+				copy.text("main.frag"));
+		assertEquals("float edited;\n", copy.text("lib/a.glsl"));
+		assertEquals(true, left[0]);
+		OpenProject again = open();
+		assertEquals(Set.of(path("main.frag")), again.unsaved());
+		assertEquals("#include \"lib/b.glsl\"\n// 2\n",
+				document(again, "main.frag").text().toString());
+		assertEquals("float a;\n",
+				document(again, "lib/a.glsl").text().toString());
+	}
+
+	private Set<ProjectPath> reads(OpenProject.Moment moment, String shown) {
+		return new HashSet<>(this.<List<ProjectPath>>await(done ->
+				moment.reads(BuiltinNames.ALL, path("main.frag"),
+						path(shown), done)));
 	}
 
 	// What a file sees of the others is read from the texts as they
