@@ -374,14 +374,17 @@ public class UIManager implements PassesSheet.Line,
 	// before, so without a keyboard the toolbar is always there. Returns
 	// whether they changed.
 	private boolean fitTopBars(@NonNull FittingLinearLayout layout) {
+		// The status bar's ground is there only while the toolbar is not.
+		int room = codeRoom(layout, topBars) - topBarsHeight(layout) +
+				(statusbar.getVisibility() == View.GONE
+						? 0
+						: statusbar.getMeasuredHeight());
 		boolean aside = ToolbarSpace.stepsAside(
 				// A bar in the toolbar's place, as Find, keeps it.
 				toolbar.getVisibility() == View.VISIBLE &&
 						editorFragment.isCodeShown() &&
 						SoftKeyboard.takesRoom(topBars),
-				layout.getMeasuredHeight() - layout.getPaddingTop() -
-						layout.getPaddingBottom() - topBarsHeight(layout) -
-						extraKeysHeight(),
+				room,
 				editorFragment.getLineHeight());
 		if (aside == areTopBarsAside()) {
 			return false;
