@@ -30,7 +30,9 @@ import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -90,6 +92,10 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private final View referenceOpen;
 	@NonNull
 	private final View referenceReplace;
+	// What can be done with the file, and the icon of each.
+	@NonNull
+	private final Map<MaterialButton, Drawable> referenceActions =
+			new LinkedHashMap<>();
 	@NonNull
 	private final View nameRow;
 	@NonNull
@@ -97,7 +103,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	@NonNull
 	private final MaterialButton nameAction;
 	@NonNull
-	private final Button backView;
+	private final MaterialButton backView;
 	@NonNull
 	private final FileRow files;
 	// The way back, and the file looked at before, which the strip's one
@@ -174,6 +180,11 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		referenceLookUp = extraKeysView.findViewById(R.id.reference_look_up);
 		referenceOpen = extraKeysView.findViewById(R.id.reference_open);
 		referenceReplace = extraKeysView.findViewById(R.id.reference_replace);
+		for (View action : new View[]{referenceReplace, referenceShow,
+				referenceLookUp, referenceOpen}) {
+			MaterialButton button = (MaterialButton) action;
+			referenceActions.put(button, button.getIcon());
+		}
 		nameRow = extraKeysView.findViewById(R.id.name);
 		nameForm = extraKeysView.findViewById(R.id.name_form);
 		nameForm.setOnClickListener(v -> {
@@ -249,6 +260,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 					bottom, oldLeft, oldTop, oldRight, oldBottom) ->
 					v.post(() -> {
 						setKeyWidth();
+						fitReference();
 						fitKeys();
 					}));
 		}
@@ -458,6 +470,62 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		referenceReplace.setOnClickListener(reference.replace() != null
 				? v -> reference.replace().run()
 				: null);
+		fitReference();
+	}
+
+	// An action keeps its word, which says what it does: where they do
+	// not all fit beside the key back, as at the largest text sizes, their
+	// icons go, then the file name on that key is cut. Reckoned from the
+	// words, not from what is laid out, so that it settles at once.
+	private void fitReference() {
+		Resources resources = extraKeysView.getResources();
+		int most = resources.getDimensionPixelSize(
+				R.dimen.strip_back_max_width);
+		int room = extraKeysView.getWidth() - extraKeysView.getPaddingLeft() -
+				extraKeysView.getPaddingRight();
+		if (reference != null && room > 0) {
+			room -= referencePicture.getVisibility() == View.VISIBLE
+					? outer(referencePicture,
+							referencePicture.getLayoutParams().width) : 0;
+			int back = backView.getVisibility() == View.VISIBLE
+					? outer(backView, Math.min(most, wide(backView, true)))
+					: 0;
+			boolean icons = back + actions(true) <= room;
+			for (Map.Entry<MaterialButton, Drawable> action :
+					referenceActions.entrySet()) {
+				if (icons != (action.getKey().getIcon() != null)) {
+					action.getKey().setIcon(icons ? action.getValue() : null);
+				}
+			}
+			most = Math.min(most, Math.max(resources.getDimensionPixelSize(
+					R.dimen.strip_back_min_width),
+					room - actions(icons) - outer(backView, 0)));
+		}
+		if (backView.getMaxWidth() != most) {
+			backView.setMaxWidth(most);
+		}
+	}
+
+	private int actions(boolean icons) {
+		int width = 0;
+		for (MaterialButton action : referenceActions.keySet()) {
+			width += action.getVisibility() == View.VISIBLE
+					? wide(action, icons) : 0;
+		}
+		return width;
+	}
+
+	private static int wide(@NonNull MaterialButton button, boolean icon) {
+		return button.getPaddingLeft() + button.getPaddingRight() +
+				(int) Math.ceil(button.getPaint().measureText(
+						button.getText().toString())) +
+				(icon ? button.getIconSize() + button.getIconPadding() : 0);
+	}
+
+	private static int outer(@NonNull View view, int width) {
+		ViewGroup.MarginLayoutParams params =
+				(ViewGroup.MarginLayoutParams) view.getLayoutParams();
+		return width + params.getMarginStart() + params.getMarginEnd();
 	}
 
 	/**
@@ -579,6 +647,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		files.showBack(rows != null ? rows.label() : null,
 				rows != null ? rows.spoken() : null,
 				rows != null ? rows.action() : null);
+		fitReference();
 		fitKeys();
 	}
 

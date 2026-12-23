@@ -263,9 +263,11 @@ public class WordDocsTest {
 		assertEquals("noise.glsl", content.word());
 		assertEquals("lib/noise/noise.glsl", content.kind());
 		assertEquals("Noise.", content.text());
-		assertEquals("float top()\n\n// A number in 0..1, e.g. for p.\n" +
-				"float hash(vec2 p)\n\nfloat bare(float x)",
-				content.code());
+		assertEquals(List.of(new DocsSheet.Function(null, "float top()"),
+				new DocsSheet.Function("A number in 0..1, e.g. for p.",
+						"float hash(vec2 p)"),
+				new DocsSheet.Function(null, "float bare(float x)")),
+				content.functions());
 	}
 
 	@Test
@@ -274,30 +276,46 @@ public class WordDocsTest {
 		assertNull(WordDocs.file(path, null, List.of()));
 		assertNull(WordDocs.file(path, null, List.of(
 				symbol(Knowledge.Kind.UNIFORM, "uniform float t", null))));
-		assertNull(WordDocs.file(path, "Only a comment.", List.of()).code());
+		assertEquals(List.of(), WordDocs.file(path, "Only a comment.",
+				List.of()).functions());
 	}
 
 	@Test
 	public void aPrototypeDoesNotHideTheComment() {
-		assertEquals("// Doubles x.\nfloat f(float x)", code("float f(float x);" +
+		assertEquals(List.of(new DocsSheet.Function("Doubles x.",
+				"float f(float x)")), functions("float f(float x);" +
 				"\n\n// Doubles x.\nfloat f(float x) { return 2.0 * x; }\n"));
 	}
 
 	@Test
 	public void aCommentThatBeginsAsTheHeaderIsShown() {
-		assertEquals("float a()\n\n// Noise in two dimensions.\n" +
-				"float noise(vec2 p)", code("// Noise\n\n" +
+		assertEquals(List.of(new DocsSheet.Function(null, "float a()"),
+				new DocsSheet.Function("Noise in two dimensions.",
+						"float noise(vec2 p)")), functions("// Noise\n\n" +
 				"float a() { return 1.0; }\n\n" +
 				"// Noise in two dimensions.\n" +
 				"float noise(vec2 p) { return p.x; }\n"));
 	}
 
-	private static String code(String library) {
+	@Test
+	public void aCommentOfManyLinesIsOneSentenceOfWholeWords() {
+		assertEquals(List.of(new DocsSheet.Function("A number in 0..1 for " +
+				"each p; float arithmetic only, so it works.",
+				"float a(vec2 p)")), functions("#define N\n" +
+				"/* A number in 0..1 for each p;\n * float arithmetic only,\n" +
+				" * so it works. More. */\nfloat a(vec2 p) { return p.x; }\n"));
+		String endless = functions("#define N\n// " + "word ".repeat(900) +
+				"\nfloat a() { return 1.0; }\n").get(0).text();
+		assertTrue(endless, endless.length() <= 1000 &&
+				endless.endsWith(" word\u2026"));
+	}
+
+	private static List<DocsSheet.Function> functions(String library) {
 		IncludedNames read = IncludedNamesTest.read("main.frag", "main.frag",
 				"#include \"a.glsl\"\nvoid main() {}\n", "a.glsl", library);
 		ProjectPath path = ProjectPath.of("a.glsl");
 		return WordDocs.file(path, read.header(path), read.declared(path))
-				.code();
+				.functions();
 	}
 
 	@Test
