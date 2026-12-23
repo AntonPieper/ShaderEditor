@@ -962,7 +962,7 @@ final class WordUses {
 	@NonNull
 	private Snackbar message(@NonNull CharSequence text, int duration) {
 		return sheet != null && sheet.isShowing()
-				? Snackbar.make(sheet.getView(), text, duration)
+				? Message.whole(Snackbar.make(sheet.getView(), text, duration))
 						.setAnchorView(sheet.getBar())
 				: Message.make(view, text, duration);
 	}
