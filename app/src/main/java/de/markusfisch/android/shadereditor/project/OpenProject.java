@@ -1448,41 +1448,44 @@ public final class OpenProject {
 			Map<ProjectPath, byte[]> made = new HashMap<>(manifests);
 			anyWorker.execute(() -> {
 				Map<ProjectPath, String> problems = new LinkedHashMap<>();
-				ProjectPath at = null;
-				try { for (ProjectPath path : copied) {
-					at = path;
-					byte[] manifest = made.get(path);
-					Text text = manifest == null ? texts.get(path) : null;
-					Read read = manifest != null ? new Content(manifest, "")
-							: text == null && !numbers.touches(path)
-							? current.read(path) : null;
-					String unstorable = text != null
-							? FileTexts.unstorable(text)
-							: null;
-					ProjectStore.Change change;
-					if (unstorable != null) {
-						problems.put(path, unstorable);
-						continue;
-					} else if (numbers.touches(path)) {
-						change = destination.write(path,
-								numbers.into(path, null), null);
-					} else if (text != null) {
-						change = destination.write(path,
-								out -> TextBytes.write(text, out), null);
-					} else if (read instanceof Content content) {
-						change = destination.write(path, content.bytes(),
-								null);
-					} else {
-						problems.put(path, CapturedFiles.problem(path, read));
-						continue;
+				for (ProjectPath path : copied) {
+					try {
+						problems.put(path, copy(path, made.get(path), current,
+								numbers, destination));
+					} catch (OutOfMemoryError e) {
+						problems.put(path, "it does not fit into memory");
 					}
-					problems.put(path, change instanceof ProjectStore.Refused
-							refused ? refused.reason() : null);
-				} } catch (OutOfMemoryError e) {
-					problems.put(at, "it does not fit into memory");
 				}
 				anyMain.execute(() -> done.done(problems));
 			});
+		}
+
+		// Return why path is not written to destination, or null. manifest:
+		// what a copy has in its place, null for any other file.
+		private String copy(ProjectPath path, byte[] manifest,
+				ProjectFiles current, OwnNumbers numbers,
+				ProjectStore destination) {
+			Text text = manifest == null ? texts.get(path) : null;
+			String unstorable = text != null ? FileTexts.unstorable(text) : null;
+			if (unstorable != null) {
+				return unstorable;
+			}
+			ProjectStore.Change change;
+			if (numbers.touches(path)) {
+				change = destination.write(path, numbers.into(path, null), null);
+			} else if (text != null) {
+				change = destination.write(path,
+						out -> TextBytes.write(text, out), null);
+			} else {
+				Read read = manifest != null ? new Content(manifest, "")
+						: current.read(path);
+				if (!(read instanceof Content content)) {
+					return CapturedFiles.problem(path, read);
+				}
+				change = destination.write(path, content.bytes(), null);
+			}
+			return change instanceof ProjectStore.Refused refused
+					? refused.reason() : null;
 		}
 
 		/**
