@@ -19,7 +19,6 @@ import androidx.core.content.ContextCompat;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -36,6 +35,7 @@ import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.BuiltLines;
@@ -112,10 +112,10 @@ public final class ProjectFileManager {
 		// With the next frame.
 		void applyTuning();
 
-		// What it drew last, for the engine of the screen made again, or null
-		// when that is not of picture.
+		// What it drew last, to be drawn when picture runs again and does not
+		// build, or null when that is not of picture.
 		@Nullable
-		Object drawn(@NonNull Object picture);
+		ShaderEngine.Drawn drawn(@NonNull Object picture);
 
 		// 0 while unknown.
 		int glesVersion();
@@ -191,6 +191,9 @@ public final class ProjectFileManager {
 	private OpenProject built;
 	@Nullable
 	private ProjectPath builtEntry;
+	// Of what runs, as built; null while nothing does.
+	@Nullable
+	private ProjectHolds.Picture picture;
 	// Once the file asked for last is shown, or 0; the column, or -1.
 	private int line;
 	private int column;
@@ -239,6 +242,12 @@ public final class ProjectFileManager {
 	@Nullable
 	public OpenProject.Build build() {
 		return build;
+	}
+
+	// Of what was built last, or null.
+	@Nullable
+	ProjectHolds.Picture picture() {
+		return picture;
 	}
 
 	// As a tap on it does.
@@ -487,6 +496,12 @@ public final class ProjectFileManager {
 		boolean goesOn = edit && tuned;
 		built = project;
 		builtEntry = project.running();
+		setPicture(builtEntry != null
+				? holds.picture(project, builtEntry) : null);
+		// The file tapped may be what runs next.
+		if (deciding == null) {
+			holds.trim(picture);
+		}
 		project.prepare(UniformTable.builtins(), prepared -> {
 			ProjectFile now = file;
 			if (now == null || now.getProject() != project) {
@@ -559,7 +574,7 @@ public final class ProjectFileManager {
 		editor.setBuilt(lines != null ? lines.off(at, gles) : null,
 				prepared.texts().get(at), gles, located);
 		run(runner, engine, made, prepared.nothingRuns(), now.getQuality(),
-				goesOn ? Arrays.asList(key, project.running()) : null, () -> {
+				goesOn ? picture : null, () -> {
 			// The library answers later, and another build may be made then.
 			if (build == prepared && file != null &&
 					file.getProject() == project) {
@@ -628,9 +643,10 @@ public final class ProjectFileManager {
 					uniforms.set(value.getKey(), value.getValue());
 				}
 				adjusted = open ? uniforms : null;
-				engine.continuePlan(made.preparation(), file.getQuality(),
-						Arrays.asList(key, runs.entry()),
-						uniforms.tunings(), null);
+				if (picture != null) {
+					engine.continuePlan(made.preparation(), file.getQuality(),
+							picture, uniforms.tunings(), null);
+				}
 			});
 		});
 	}
@@ -680,21 +696,28 @@ public final class ProjectFileManager {
 		file = null;
 		deciding = null;
 		stale = false;
+		setPicture(null);
 		build = null;
 		built = null;
 		builtEntry = null;
 		ran = null;
 		++adjustAsked;
 		OpenProject project = left.getProject();
-		Object drawn = engine.drawn(Arrays.asList(key, project.running()));
-		if (drawn != null) {
-			holds.setDrawn(project, drawn);
-		}
 		keepPlace();
 		project.setListener(null, null);
 		project.setBeforeReading(null);
 		holds.release(project);
 		showOutside();
+	}
+
+	// What the one before drew last is kept for when it runs again.
+	private void setPicture(@Nullable ProjectHolds.Picture next) {
+		ShaderEngine.Drawn drawn = picture != null && picture != next
+				? engine.drawn(picture) : null;
+		if (drawn != null) {
+			holds.keepDrawn(picture, drawn);
+		}
+		picture = next;
 	}
 
 	// When the app is in front again.
@@ -898,10 +921,10 @@ public final class ProjectFileManager {
 				@Nullable Tuning.Listener heard) {
 			// Another project shown now runs its own picture.
 			ProjectFile shown = file;
-			if (shown != null && shown.getProject() == tunedProject) {
+			if (shown != null && shown.getProject() == tunedProject &&
+					picture != null) {
 				engine.continuePlan(preparation, shown.getQuality(),
-						Arrays.asList(key, shown.getProject().running()),
-						tunings, heard);
+						picture, tunings, heard);
 			}
 		}
 

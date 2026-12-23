@@ -21,7 +21,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -423,12 +422,13 @@ public final class LibraryScreen implements ShaderScreen {
 						ProjectPath running = project != null
 								? project.running() : null;
 						OpenProject.Build built = files.build();
+						ProjectHolds.Picture picture = files.picture();
 						looks.quality(files.key(), running, quality,
 								kept -> {
 									if (file != null) {
 										file.setQuality(kept);
 									}
-									if (key != null && running != null &&
+									if (picture == null || key != null &&
 											!mayRun(key, running)) {
 										given.run();
 										return;
@@ -436,11 +436,8 @@ public final class LibraryScreen implements ShaderScreen {
 									shaderViewManager.setSpeed(speed);
 									// What another folder showed never stays when this fails.
 									shaderViewManager.setPlan(
-											preparation, kept,
-											Arrays.asList(key, running),
-											project != null
-													? holds.takeDrawn(project)
-													: null);
+											preparation, kept, picture,
+											picture.drawn());
 									// A sheet that came back opened before they were set.
 									passesViewChanged();
 									looks.ran(key, running, project, built);

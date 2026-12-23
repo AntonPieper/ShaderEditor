@@ -62,17 +62,13 @@ public class ScreenModelTest {
 	}
 
 	@Test
-	public void theWayBackAndWhatWasDrawnStayWhileOneHolds() {
-		Object drawn = new Object();
+	public void theWayBackStaysWhileOneHolds() {
 		WayBack way = holds.wayBack(project);
-		holds.setDrawn(project, drawn);
 		// The drawer looks into the same folder, and lets it go again.
 		holds.hold(project);
 		holds.release(project);
 		assertOpen();
 		assertSame(way, holds.wayBack(project));
-		assertSame(drawn, holds.takeDrawn(project));
-		assertNull(holds.takeDrawn(project));
 	}
 
 	// The New sheet is told that it was dismissed when the next screen is
