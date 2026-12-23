@@ -8,6 +8,7 @@ import androidx.lifecycle.LifecycleOwner;
 
 import de.markusfisch.android.shadereditor.hardware.Loudspeaker;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 
 public interface EngineHost {
@@ -27,6 +28,12 @@ public interface EngineHost {
 	@NonNull
 	default MicInputListener.Opener microphone() {
 		return MicInputListener.device(context());
+	}
+
+	// What a shader's sound is heard through, at soundRate().
+	@NonNull
+	default SoundPlayer.Opener speaker() {
+		return new Loudspeaker(context());
 	}
 
 	// The samples a second of the microphone and of a shader's sound.

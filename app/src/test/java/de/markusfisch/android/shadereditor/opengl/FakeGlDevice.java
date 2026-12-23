@@ -37,6 +37,8 @@ class FakeGlDevice extends GlDevice {
 	private static final Pattern UNIFORM = Pattern.compile(
 			"\\buniform\\s+(?:(?:lowp|mediump|highp)\\s+)?(\\w+)\\s+(\\w+)" +
 					"\\s*(?:\\[\\s*(\\d+)\\s*\\])?\\s*;");
+	private static final Pattern DEFINE = Pattern.compile(
+			"(?m)^\\s*#\\s*define\\s+(\\w+)\\s+(\\w+)\\s*$");
 	private static final Pattern COMMENT = Pattern.compile(
 			"//[^\n]*|/\\*.*?\\*/", Pattern.DOTALL);
 
@@ -187,6 +189,25 @@ class FakeGlDevice extends GlDevice {
 				out.put((row - y) * width + column - x, value);
 			}
 		}
+	}
+
+	// What readFloats() answers for the block drawn last, or null when it
+	// fails.
+	interface Pixels {
+		float[] of(Draw draw);
+	}
+
+	Pixels floats = draw -> new float[4];
+
+	// The same at every pixel.
+	@Nullable
+	@Override
+	String readFloats(int width, int height, @NonNull Buffer buffer) {
+		float[] pixel = floats.of(draws.get(draws.size() - 1));
+		for (int i = 0; pixel != null && i < width * height * 4; ++i) {
+			((java.nio.FloatBuffer) buffer).put(i, pixel[i % 4]);
+		}
+		return pixel != null ? null : "glReadPixels failed";
 	}
 
 	@NonNull
@@ -473,9 +494,9 @@ class FakeGlDevice extends GlDevice {
 		var uniforms = new ArrayList<GlUniform>();
 		// A pass's own vertex shader declares uniforms too, once a name.
 		var names = new java.util.HashSet<String>();
-		var matcher = UNIFORM.matcher(COMMENT.matcher(fragmentSource +
+		var matcher = UNIFORM.matcher(defined(COMMENT.matcher(fragmentSource +
 				(vertexSourceMap != null ? "\n" + vertexSource : ""))
-				.replaceAll(" "));
+				.replaceAll(" ")));
 		int location = 0;
 		while (matcher.find()) {
 			if (!names.add(matcher.group(2))) {
@@ -509,6 +530,23 @@ class FakeGlDevice extends GlDevice {
 		}
 		programs.put(program.getId(), program);
 		return GlProgramBuildResult.success(program);
+	}
+
+	// As a compiler reads it: a word that #define names is what it stands
+	// for.
+	@NonNull
+	private static String defined(@NonNull String source) {
+		var names = new java.util.LinkedHashMap<String, String>();
+		var define = DEFINE.matcher(source);
+		while (define.find()) {
+			names.put(define.group(1), define.group(2));
+		}
+		source = DEFINE.matcher(source).replaceAll("");
+		for (var name : names.entrySet()) {
+			source = source.replaceAll("\\b" + name.getKey() + "\\b",
+					name.getValue());
+		}
+		return source;
 	}
 
 	// The sampler uniforms source declares, by name.

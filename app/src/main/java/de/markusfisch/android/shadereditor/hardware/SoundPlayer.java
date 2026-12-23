@@ -214,6 +214,15 @@ public final class SoundPlayer {
 		return ended ? ENDED : told ? WOKEN : run.next;
 	}
 
+	// The maker's, while it has nothing to make. Returns WOKEN or ENDED.
+	public synchronized long sleep() {
+		while (!ended && !woken) {
+			await();
+		}
+		woken = false;
+		return ended ? ENDED : WOKEN;
+	}
+
 	// The maker's. Dropped when the sound jumped since next().
 	public synchronized void put(long first, @NonNull float[] pairs) {
 		if (first == run.next) {
@@ -284,10 +293,13 @@ public final class SoundPlayer {
 		return copied;
 	}
 
+	// Not while it fades out for good or a pause: that takes what was made,
+	// and what it reads may rest already.
 	private boolean hasRoom() {
 		long made = run.next - run.taken;
 		filling = made < (filling ? second : second / 2);
-		return speaker != null && (ahead ? filling : made < lead * BLOCK);
+		return speaker != null && (sounds() || read) &&
+				(ahead ? filling : made < lead * BLOCK);
 	}
 
 	private boolean sounds() {

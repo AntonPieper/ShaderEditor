@@ -14,6 +14,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 // One pass of a plan linked in the current context; on GLES3 with a
 // sampler object per input.
@@ -216,6 +217,23 @@ final class PlanPass {
 				steps + " in each frame, and without highp it may be 16 " +
 				"bits and wrap after " + 32767 / (60 * steps) + " seconds; " +
 				"declare it uniform highp int frame;");
+	}
+
+	// An error at the declaration of the uniform name that is compiled,
+	// or in the pass's file where that is not to be found, as behind a
+	// #define.
+	@NonNull
+	ProjectDiagnostic error(@NonNull String name, @NonNull String message) {
+		var code = source.code();
+		var at = UniformWarnings.locate(message,
+				UniformWarnings.declarationLine(code, name,
+						ShaderTree.read(code).offLines()),
+				source.sourceMap());
+		return at.file() != null
+				? new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				message, at.file(), at.line())
+				: new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				message, pass.target().file(), 0);
 	}
 
 	// A warning at the declaration of the uniform name.
