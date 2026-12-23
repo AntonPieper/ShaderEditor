@@ -106,6 +106,7 @@ public final class ProjectOnDisk {
 	public List<String> shared(ProjectPath path) {
 		List<String> names = new ArrayList<>();
 		project.share(BuiltinNames.ALL, path,
+				(files, entry) -> OwnNumbers.NONE,
 				(sharing, problem) -> names.addAll(sharing.files().keySet()));
 		settle();
 		return names;

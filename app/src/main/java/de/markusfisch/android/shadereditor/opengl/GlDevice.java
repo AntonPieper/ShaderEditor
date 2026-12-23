@@ -754,6 +754,33 @@ class GlDevice {
 				buffer);
 	}
 
+	// Rows from y of the bound framebuffer, four numbers of type a pixel.
+	// Returns why it could not, or null.
+	@Nullable
+	String readTexels(int width, int y, int rows, int type,
+			@NonNull Buffer buffer) {
+		clearGlErrors();
+		GLES20.glReadPixels(0, y, width, rows, GLES20.GL_RGBA, type, buffer);
+		return takeError("glReadPixels");
+	}
+
+	// Replaces rows from y of texture with tightly packed pixels of layout
+	// and type. Returns why it could not, or null.
+	@Nullable
+	String writeTexels(@NonNull GlTexture2D texture, int y, int width,
+			int rows, int layout, int type, @NonNull Buffer pixels) {
+		if (!texture.isValid()) {
+			return NO_NAME;
+		}
+		clearGlErrors();
+		bindTexture(0, texture);
+		GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1);
+		GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, y, width, rows,
+				layout, type, pixels);
+		GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 4);
+		return takeError("glTexSubImage2D");
+	}
+
 	// GLES3: four floats a pixel of the bound target of half floats.
 	// Waits until they are drawn. Returns why it could not, or null.
 	@Nullable

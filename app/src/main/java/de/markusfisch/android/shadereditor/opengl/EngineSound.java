@@ -126,6 +126,20 @@ final class EngineSound implements SoundTexture.Samples {
 		}
 	}
 
+	// The sample heard last, 0 without a sound.
+	synchronized int position() {
+		return maker == null ? 0 : (int) (maker.player.heard(0) &
+				Integer.MAX_VALUE);
+	}
+
+	// The sound goes on at sample, as the picture does; one that reads the
+	// block before has none and begins anew (SoundMaker.make()).
+	synchronized void goOnAt(int sample) {
+		if (maker != null) {
+			maker.player.startAt(sample);
+		}
+	}
+
 	synchronized void applyTuning() {
 		if (maker != null) {
 			maker.applyTuning();

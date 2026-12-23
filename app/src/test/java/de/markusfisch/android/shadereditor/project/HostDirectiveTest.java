@@ -151,6 +151,18 @@ public class HostDirectiveTest {
 	}
 
 	@Test
+	public void parsesWhichWayUp() {
+		assertEquals(HostDirective.Orientation.PORTRAIT,
+				target("orientation=portrait").orientation());
+		assertEquals(HostDirective.Orientation.LANDSCAPE,
+				target("size=64x64 orientation=landscape").orientation());
+		assertNull(target("scale=1").orientation());
+		for (String wrong : new String[]{"sideways", "Portrait", ""}) {
+			assertError("orientation", "se target orientation=" + wrong);
+		}
+	}
+
+	@Test
 	public void recognizesOnlyTheSeNamespace() {
 		assertTrue(HostDirective.isHostPragma("se input \"a.png\""));
 		assertTrue(HostDirective.isHostPragma("se"));
