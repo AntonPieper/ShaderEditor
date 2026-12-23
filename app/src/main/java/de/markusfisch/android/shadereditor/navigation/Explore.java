@@ -79,15 +79,23 @@ public final class Explore {
 	}
 
 	/**
-	 * Where a shader of somebody else comes back to, kept as back: among
-	 * the levels of the examples only one of Community lists it, not the
-	 * subject an older version kept, else null.
+	 * Where a shader of somebody else comes back to, kept as back. An
+	 * older version kept the subject among the examples, which do not list
+	 * it: it lies in that subject of Community. Else back where it lists
+	 * it, or null.
 	 */
 	public static Level listsOthers(Level back, String examples) {
-		return back == null || examples == null ||
-				!examples.equals(back.key()) ||
-				COMMUNITY.equals(place(shown(back, examples).path()))
-				? back
+		if (back == null || examples == null ||
+				!examples.equals(back.key())) {
+			return back;
+		}
+		String path = shown(back, examples).path();
+		if (COMMUNITY.equals(place(path))) {
+			return back;
+		}
+		String subject = below(path);
+		return SUBJECTS.contains(subject)
+				? Level.folder(examples, COMMUNITY + "/" + subject)
 				: null;
 	}
 

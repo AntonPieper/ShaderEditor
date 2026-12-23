@@ -162,11 +162,15 @@ public class ExploreTest {
 				List.of(Listing.Section.listed(null, rows)), null);
 	}
 	// Kept before the places: a shader of somebody else, tapped in
-	// Explore / Wallpapers. It lies in Community now.
+	// Explore / Wallpapers. It lies in Community / Wallpapers now, also
+	// while the list that would say so is not read yet.
 	@Test
 	public void anOldSubjectDoesNotListAShaderOfSomebodyElse() {
 		Level old = Level.folder("examples", "Wallpapers");
-		assertNull(Explore.listsOthers(old, "examples"));
+		assertEquals(Level.folder("examples", "Community/Wallpapers"),
+				Explore.listsOthers(old, "examples"));
+		// Explore itself holds none.
+		assertNull(Explore.listsOthers(Level.root("examples"), "examples"));
 		Level community = Level.folder("examples", "Community/Wallpapers");
 		assertEquals(community,
 				Explore.listsOthers(community, "examples"));
