@@ -225,7 +225,8 @@ public final class ControlValues {
 				texts::get, build.replacements()).entrySet()) {
 			files.put(text.getKey(), ProjectFiles.content(text.getValue()));
 		}
-		Preparation built = Preparation.prepare(files::get, entry,
+		Preparation built = Preparation.prepare(
+				preparation.reading(files), entry,
 				ProjectLimits.DEFAULT, builtins);
 		if (built.isNoMemory()) {
 			return null;

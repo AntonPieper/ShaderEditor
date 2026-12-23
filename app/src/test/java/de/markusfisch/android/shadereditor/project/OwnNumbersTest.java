@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.tuning.ControlValues;
+
 /**
  * A copy and what is shared have the chosen values as their own numbers
  * (SPEC 3.3), and nothing else of the text is changed.
@@ -201,6 +203,84 @@ public class OwnNumbersTest {
 		assertEquals("// typed\n" + MAIN.replace("SIZE = 0.5", "SIZE = 0.75"),
 				copy.text("main.frag"));
 		assertEquals(MAIN, disk.stored("main.frag"));
+	}
+
+	// The wallpaper takes what is seen, and keeps it from then on.
+	@Test
+	public void theWallpaperHasThemAsItsOwn() throws IOException {
+		choose("controls.glsl", "DROPS", 0.85);
+		choose("main.frag", "time", 0.5);
+		WallpaperSnapshots wallpaper = new WallpaperSnapshots(
+				temp.newFolder("wallpaper"));
+		assertNull(install(wallpaper, of(files, false, Set.of())));
+		WallpaperSnapshots.Snapshot set = wallpaper.current();
+		choose("controls.glsl", "DROPS", 0.1);
+		choose("main.frag", "time", 2);
+
+		assertEquals(0.5f, set.speed(), 0f);
+		assertEquals(CONTROLS.replace("0.5; //", "0.85; //"),
+				new String(((ProjectFiles.Content) set.files().read(
+						path("controls.glsl"))).bytes(),
+						StandardCharsets.UTF_8));
+		assertEquals(0.5f, wallpaper.current().speed(), 0f);
+		// Set without any, the clock goes as ever.
+		assertNull(install(wallpaper, OwnNumbers.NONE));
+		assertEquals(1f, wallpaper.current().speed(), 0f);
+	}
+
+	// <...> where the file that marks the project is none the build reads.
+	private Preparation belowAManifest() throws IOException {
+		files.put("Rain/shader-project.json", "{\"entry\":\"wet.frag\"}")
+				.put("Rain/wet.frag", """
+						#include <rain/drop.glsl>
+						precision mediump float;
+						void main() { gl_FragColor = vec4(SIZE); }
+						""")
+				.put("Rain/lib/rain/drop.glsl", LIBRARY);
+		Preparation author = Preparation.prepare(files, path("Rain/wet.frag"),
+				ProjectLimits.DEFAULT, BuiltinNames.ALL);
+		assertNull(ChosenValues.keep(store, path("Rain/wet.frag"),
+				author.plan().controls(), Map.of(new Control.Key(
+						path("Rain/lib/rain/drop.glsl"), "SIZE"),
+						new double[]{0.875})));
+		return author;
+	}
+
+	@Test
+	public void theWallpaperHasAValueInALibraryBelowAManifest()
+			throws IOException {
+		Preparation author = belowAManifest();
+		WallpaperSnapshots wallpaper = new WallpaperSnapshots(
+				temp.newFolder("wallpaper"));
+		assertNull(wallpaper.install(author, path("Rain/wet.frag"), 1f, 0,
+				null, null, OwnNumbers.of(store,
+						author.reading(author.files()), path("Rain/wet.frag"),
+						true, Set.of(), BuiltinNames.ALL)));
+
+		assertEquals(LIBRARY.replace("0.25", "0.875"),
+				new String(((ProjectFiles.Content) wallpaper.current().files()
+						.read(path("Rain/lib/rain/drop.glsl"))).bytes(),
+						StandardCharsets.UTF_8));
+	}
+
+	@Test
+	public void thePictureHasAValueInALibraryBelowAManifest()
+			throws IOException {
+		Preparation author = belowAManifest();
+		Preparation seen = ControlValues.prepare(author, path("Rain/wet.frag"),
+				ChosenValues.take(store, path("Rain/wet.frag"),
+						author.plan().controls(), true, Set.of()),
+				BuiltinNames.ALL);
+
+		assertEquals(LIBRARY.replace("0.25", "0.875"), new String(seen.files()
+				.get(path("Rain/lib/rain/drop.glsl")).bytes(),
+				StandardCharsets.UTF_8));
+	}
+
+	private String install(WallpaperSnapshots wallpaper, OwnNumbers numbers) {
+		return wallpaper.install(Preparation.prepare(files, path("main.frag"),
+				ProjectLimits.DEFAULT, BuiltinNames.ALL), path("main.frag"),
+				1f, 0, null, null, numbers);
 	}
 
 	// Another app or a sync may write between the read for the controls and

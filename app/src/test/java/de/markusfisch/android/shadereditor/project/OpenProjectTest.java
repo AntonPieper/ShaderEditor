@@ -5950,7 +5950,7 @@ public class OpenProjectTest {
 		steps.settle();
 		assertNull(new WallpaperSnapshots(new File(root, "wallpaper"))
 				.install(made[0], path("main.frag"), 1f, 0, path("main.frag"),
-						null));
+						null, OwnNumbers.NONE));
 	}
 
 	// Each answers that there is nothing, and the text stays.
