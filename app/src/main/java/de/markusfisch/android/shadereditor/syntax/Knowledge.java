@@ -125,6 +125,13 @@ public interface Knowledge {
 		default boolean off(int glesVersion, Lines heard) {
 			return false;
 		}
+
+		/**
+		 * The text is not shown anymore: whoever asked to read hears
+		 * nothing more, and nothing here holds them.
+		 */
+		default void close() {
+		}
 	}
 
 	/** What hears the lines of a text. */
