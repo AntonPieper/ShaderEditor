@@ -2,9 +2,11 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -153,6 +155,41 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 			}
 		}
 		return edit;
+	}
+
+	/**
+	 * The manifest text of a copy: without the paths to libraries of one's
+	 * own, all else as it is. A text that is no JSON object stays.
+	 */
+	static String sent(String text) {
+		Value root;
+		try {
+			root = new Reader(text).readManifest();
+		} catch (SyntaxException e) {
+			return text;
+		}
+		Member libraries = root.members.get(LIBRARIES_KEY);
+		if (libraries == null || libraries.value.type != Type.OBJECT) {
+			return text;
+		}
+		List<Member> members = new ArrayList<>(
+				libraries.value.members.values());
+		StringBuilder copy = new StringBuilder(text);
+		// From the last on, so that what stands before is where it was.
+		boolean kept = false;
+		for (int i = members.size(); i-- > 0; ) {
+			Value value = members.get(i).value;
+			if (value.type != Type.STRING || !value.text.startsWith("../")) {
+				kept = true;
+				continue;
+			}
+			// With the comma to its neighbour that stays.
+			copy.delete(kept ? members.get(i).keyStart : i > 0
+							? members.get(i - 1).value.end
+							: libraries.value.start + 1,
+					kept ? members.get(i + 1).keyStart : value.end);
+		}
+		return copy.toString();
 	}
 
 	/**
@@ -472,16 +509,20 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 			}
 		}
 
+		// Counted on from the last place asked for, which pos never goes
+		// back behind.
+		private int counted;
+		private int lines = 1;
+
 		private int line() {
-			int line = 1;
-			for (int i = 0; i < pos; ++i) {
-				char c = text.charAt(i);
-				if (c == '\n' || (c == '\r' && (i + 1 >= text.length() ||
-						text.charAt(i + 1) != '\n'))) {
-					++line;
+			for (; counted < pos; ++counted) {
+				char c = text.charAt(counted);
+				if (c == '\n' || (c == '\r' && (counted + 1 >= text.length() ||
+						text.charAt(counted + 1) != '\n'))) {
+					++lines;
 				}
 			}
-			return line;
+			return lines;
 		}
 
 		private SyntaxException error(String message) {

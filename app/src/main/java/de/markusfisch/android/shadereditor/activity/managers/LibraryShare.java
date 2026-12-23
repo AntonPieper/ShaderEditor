@@ -77,7 +77,7 @@ final class LibraryShare {
 		}
 		sharing = true;
 		projects.share(whole, UniformTable.builtins(), (shared, problem) ->
-				shared(shared, problem, null, false, 1f));
+				shared(shared, problem, whole.name(), false, 1f));
 	}
 
 	// root: the name of the project's folder, or null.
@@ -90,7 +90,7 @@ final class LibraryShare {
 			return;
 		}
 		String name = name(shared.entry(), root);
-		Runnable send = () -> send(shared, name, library, quality);
+		Runnable send = () -> send(shared, name, root, library, quality);
 		if (shared.missing().isEmpty()) {
 			send.run();
 		} else {
@@ -124,7 +124,7 @@ final class LibraryShare {
 	}
 
 	private void send(@NonNull Sharing shared, @NonNull String name,
-			boolean library, float quality) {
+			@Nullable String root, boolean library, float quality) {
 		String text = shared.text();
 		if (text != null && NavigationManager.withTabs(text).length() <=
 				LONGEST_TEXT) {
@@ -135,7 +135,7 @@ final class LibraryShare {
 		File folder = new File(activity.getCacheDir(), FOLDER);
 		projects.onLibrary(files -> {
 			try {
-				return new Written(shared.write(folder, name,
+				return new Written(shared.write(folder, name, root,
 						library ? files.settings() : null, quality,
 						BuildConfig.VERSION_NAME,
 						System.currentTimeMillis()), null);
