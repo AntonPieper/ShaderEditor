@@ -1,0 +1,524 @@
+package de.markusfisch.android.shadereditor.widget;
+
+import android.content.Context;
+import android.content.res.Configuration;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.util.AttributeSet;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.content.res.AppCompatResources;
+import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.button.MaterialButtonToggleGroup;
+import com.google.android.material.color.MaterialColors;
+import com.google.android.material.slider.LabelFormatter;
+import com.google.android.material.slider.Slider;
+
+import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.Control;
+import de.markusfisch.android.shadereditor.tuning.Adjusting;
+
+/**
+ * The open panel of a shader's controls: a row each, a number a slider,
+ * a choice its words, a colour a colour. While a finger drags, only that
+ * row stays. A changed row has a small arrow beside its name, which
+ * brings it back; Reset all brings back every one, then offers to undo
+ * that. Main thread.
+ */
+public final class ControlPanel extends LinearLayout {
+	// A slider goes from 0 to this, a whole number's by its steps: in the
+	// control's own numbers a range may be too narrow for a float.
+	private static final int RANGE = 100;
+	// So near the author's value a slider under a finger stops at it, and
+	// one that is not is back at it.
+	private static final float DETENT = 2;
+	private static final float NEAR = 1e-3f;
+	// From this font scale on, names stand above their controls.
+	private static final float NAMES_ABOVE = 1.5f;
+
+	private final List<Row> rows = new ArrayList<>();
+	@Nullable
+	private Adjusting adjusting;
+	@Nullable
+	private Runnable done;
+	@Nullable
+	private View ceiling;
+	private LinearLayout list;
+	private Rows scroll;
+	private View footer;
+	private Button reset;
+	@Nullable
+	private Drawable background;
+	// Values set here, not by a person.
+	private boolean showing;
+	private boolean dragging;
+
+	public ControlPanel(Context context, @Nullable AttributeSet attrs) {
+		super(context, attrs);
+	}
+
+	@Override
+	protected void onFinishInflate() {
+		super.onFinishInflate();
+		list = findViewById(R.id.control_list);
+		scroll = findViewById(R.id.control_rows);
+		footer = findViewById(R.id.control_footer);
+		reset = findViewById(R.id.control_reset);
+		reset.setOnClickListener(v -> {
+			if (adjusting != null && adjusting.canUndoReset()) {
+				adjusting.undoReset();
+			} else if (adjusting != null) {
+				adjusting.resetAll();
+			}
+			showValues();
+		});
+		findViewById(R.id.control_done).setOnClickListener(v -> {
+			if (done != null) {
+				done.run();
+			}
+		});
+		ViewCompat.setOnApplyWindowInsetsListener(this, (v, insets) -> {
+			Insets bars = insets.getInsets(
+					WindowInsetsCompat.Type.navigationBars() |
+							WindowInsetsCompat.Type.displayCutout());
+			setPadding(isLandscape() ? 0 : bars.left, 0, bars.right,
+					bars.bottom);
+			return insets;
+		});
+	}
+
+	/** Never above the top of view, as the toolbar above it. */
+	public void setCeiling(@NonNull View view) {
+		ceiling = view;
+	}
+
+	/** done: Done was tapped; Back and Escape close it, too. */
+	public void open(@NonNull Adjusting adjusting, @NonNull Runnable done) {
+		this.adjusting = adjusting;
+		this.done = done;
+		for (Control control : adjusting.controls()) {
+			Row row = new Row(control);
+			rows.add(row);
+			list.addView(row.view);
+		}
+		showValues();
+		setVisibility(VISIBLE);
+		scroll.scrollTo(0, 0);
+	}
+
+	public void close() {
+		adjusting = null;
+		done = null;
+		drag(null);
+		setVisibility(GONE);
+		list.removeAllViews();
+		rows.clear();
+	}
+
+	@Override
+	protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+		int height = MeasureSpec.getSize(heightMeasureSpec);
+		int top = 0;
+		for (View view = ceiling; view != null && view != getParent();
+				view = view.getParent() instanceof View parent
+						? parent
+						: null) {
+			top += view.getTop();
+		}
+		int room = height - top;
+		if (isLandscape()) {
+			// At the side, under the bar; the picture keeps the rest.
+			widthMeasureSpec = MeasureSpec.makeMeasureSpec(Math.min(
+					MeasureSpec.getSize(widthMeasureSpec) / 2, dp(480)),
+					MeasureSpec.EXACTLY);
+		} else {
+			room = Math.min(room, height / 2);
+		}
+		measureChild(footer, widthMeasureSpec, heightMeasureSpec);
+		scroll.maxHeight = Math.max(0, room - getPaddingBottom() -
+				(footer.getVisibility() == VISIBLE
+						? footer.getMeasuredHeight()
+						: 0));
+		super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(
+				Math.max(0, room), MeasureSpec.AT_MOST));
+	}
+
+	private boolean isLandscape() {
+		return getResources().getConfiguration().orientation ==
+				Configuration.ORIENTATION_LANDSCAPE;
+	}
+
+	private int dp(float dp) {
+		return Math.round(dp * getResources().getDisplayMetrics().density);
+	}
+
+	// Every row as the values are now, the arrows and Reset all with them.
+	private void showValues() {
+		Adjusting now = adjusting;
+		if (now == null) {
+			return;
+		}
+		showing = true;
+		for (Row row : rows) {
+			row.show(now);
+		}
+		showing = false;
+		if (dragging) {
+			// It does not show, and a new text asks for a layout.
+			return;
+		}
+		reset.setText(now.canUndoReset()
+				? R.string.controls_undo_reset
+				: R.string.controls_reset_all);
+		reset.setEnabled(now.canUndoReset() || now.anyChanged());
+	}
+
+	// While a finger drags, only its row stays; when it lifts, it is kept.
+	private void drag(@Nullable Row dragged) {
+		dragging = dragged != null;
+		// The row stays under the finger, on a card; the picture shows
+		// around it.
+		if (dragging && background == null) {
+			background = getBackground();
+			setBackground(null);
+		} else if (!dragging && background != null) {
+			setBackground(background);
+			background = null;
+		}
+		scroll.setVerticalScrollBarEnabled(!dragging);
+		for (Row row : rows) {
+			row.view.setVisibility(dragged == null || row == dragged
+					? VISIBLE
+					: INVISIBLE);
+			row.view.setBackground(row == dragged ? card() : null);
+		}
+		footer.setVisibility(dragged == null ? VISIBLE : INVISIBLE);
+		if (!dragging && adjusting != null) {
+			adjusting.rest();
+			showValues();
+		}
+	}
+
+	// A key's change, a tap or a choice is whole; a drag rests on lifting.
+	private void moved(@NonNull Control control, @NonNull double[] value,
+			boolean resting) {
+		if (showing || adjusting == null) {
+			return;
+		}
+		adjusting.move(control, value);
+		if (resting) {
+			adjusting.rest();
+		}
+		showValues();
+	}
+
+	private Drawable card() {
+		GradientDrawable card = new GradientDrawable();
+		card.setColor(ContextCompat.getColor(getContext(),
+				R.color.se_level_bar));
+		card.setCornerRadius(dp(16));
+		return card;
+	}
+
+	// Whether its slider goes by whole numbers: a float counts no further.
+	private static boolean steps(@NonNull Control control) {
+		return control.kind() == Control.Kind.INT &&
+				control.max() - control.min() <= 1 << 24;
+	}
+
+	/** Where on its slider value is. */
+	static float position(@NonNull Control control, double value) {
+		double from = value - control.min();
+		return (float) (steps(control)
+				? from
+				: from / (control.max() - control.min()) * RANGE);
+	}
+
+	/** The value at position, the very author's where it stops at that. */
+	static double valueAt(@NonNull Control control, float position,
+			boolean dragging) {
+		double author = control.author().get(0);
+		boolean steps = steps(control);
+		if (Math.abs(position - position(control, author)) <
+				(dragging && !steps ? DETENT : NEAR)) {
+			return author;
+		}
+		return control.min() + (steps
+				? position
+				: (control.max() - control.min()) * position / RANGE);
+	}
+
+	private static String said(@NonNull Control control, float position) {
+		return control.kind() == Control.Kind.INT
+				? String.valueOf(Math.round(valueAt(control, position,
+				false)))
+				: NumberFormat.getPercentInstance().format(position / RANGE);
+	}
+
+	private final class Row {
+		@NonNull
+		final Control control;
+		@NonNull
+		final LinearLayout view;
+		@NonNull
+		final TextView name;
+		@Nullable
+		Slider slider;
+		@Nullable
+		MaterialButtonToggleGroup choices;
+		@Nullable
+		ColourControl colour;
+		// Whether the name offers a reset; null before it first shows.
+		@Nullable
+		private Boolean changed;
+
+		Row(@NonNull Control control) {
+			this.control = control;
+			Context context = getContext();
+			boolean above = getResources().getConfiguration().fontScale >=
+					NAMES_ABOVE;
+			view = new LinearLayout(context);
+			view.setOrientation(above ? VERTICAL : HORIZONTAL);
+			view.setGravity(above ? Gravity.NO_GRAVITY : Gravity.CENTER_VERTICAL);
+			view.setMinimumHeight(dp(52));
+			view.setPaddingRelative(dp(8), 0, dp(8), 0);
+			name = new TextView(context);
+			name.setText(control.name());
+			name.setTextAppearance(com.google.android.material.R.style
+					.TextAppearance_Material3_BodyLarge);
+			name.setCompoundDrawablePadding(dp(6));
+			name.setOnClickListener(v -> reset());
+			if (above) {
+				view.addView(name, new LayoutParams(
+						ViewGroup.LayoutParams.WRAP_CONTENT,
+						ViewGroup.LayoutParams.WRAP_CONTENT));
+			} else {
+				// The controls align; the arrow sits right beside the name.
+				FrameLayout column = new FrameLayout(context);
+				column.addView(name, new FrameLayout.LayoutParams(
+						ViewGroup.LayoutParams.WRAP_CONTENT,
+						ViewGroup.LayoutParams.WRAP_CONTENT,
+						Gravity.CENTER_VERTICAL | Gravity.START));
+				view.addView(column, new LayoutParams(dp(96),
+						ViewGroup.LayoutParams.WRAP_CONTENT));
+			}
+			View value = switch (control.kind()) {
+				case CHOICE -> choices = choices();
+				case COLOUR -> colour = new ColourControl(context,
+						control.name(), new ColourControl.Listener() {
+					@Override
+					public void onColour(@NonNull double[] rgb,
+							boolean resting) {
+						moved(control, rgb, resting);
+					}
+
+					@Override
+					public void onDrag(boolean down) {
+						drag(down ? Row.this : null);
+					}
+				});
+				default -> slider = slider();
+			};
+			view.addView(value, new LayoutParams(above
+					? ViewGroup.LayoutParams.MATCH_PARENT
+					: 0, ViewGroup.LayoutParams.WRAP_CONTENT, above ? 0 : 1));
+			ViewCompat.addAccessibilityAction(value, context.getString(
+					R.string.controls_reset, control.name()), (v, args) -> {
+				reset();
+				return true;
+			});
+			// A drag near the screen's edge is the row's, not Back.
+			view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or,
+					ob) -> ViewCompat.setSystemGestureExclusionRects(v,
+					List.of(new Rect(0, 0, r - l, b - t))));
+		}
+
+		void reset() {
+			if (adjusting != null) {
+				adjusting.reset(control);
+				showValues();
+			}
+		}
+
+		void show(@NonNull Adjusting adjusting) {
+			double[] value = adjusting.value(control);
+			if (changed == null || changed != adjusting.isChanged(control)) {
+				changed = adjusting.isChanged(control);
+				showChanged(changed);
+			}
+			if (choices != null) {
+				choices.check(choices.getChildAt((int) value[0]).getId());
+			} else if (colour != null) {
+				colour.setColour(value);
+			} else if (slider != null) {
+				slider.setValue(position(control, value[0]));
+			}
+		}
+
+		private void showChanged(boolean changed) {
+			// The name says it once; changed, a tap on it resets.
+			Drawable arrow = changed
+					? AppCompatResources.getDrawable(getContext(),
+					R.drawable.ic_history)
+					: null;
+			if (arrow != null) {
+				arrow = arrow.mutate();
+				arrow.setBounds(0, 0, dp(18), dp(18));
+				arrow.setTint(MaterialColors.getColor(name,
+						androidx.appcompat.R.attr.colorPrimary));
+			}
+			name.setCompoundDrawablesRelative(null, null, arrow, null);
+			name.setClickable(changed);
+			name.setFocusable(changed);
+			name.setContentDescription(changed
+					? getContext().getString(R.string.controls_reset,
+					control.name())
+					: null);
+			name.setImportantForAccessibility(changed
+					? IMPORTANT_FOR_ACCESSIBILITY_YES
+					: IMPORTANT_FOR_ACCESSIBILITY_NO);
+		}
+
+		private MaterialButtonToggleGroup choices() {
+			MaterialButtonToggleGroup group =
+					new MaterialButtonToggleGroup(getContext());
+			group.setSingleSelection(true);
+			group.setSelectionRequired(true);
+			group.setContentDescription(control.name());
+			for (String word : control.choices()) {
+				MaterialButton button = new MaterialButton(getContext(), null,
+						com.google.android.material.R.attr
+								.materialButtonOutlinedStyle);
+				button.setText(word);
+				button.setPaddingRelative(dp(4), button.getPaddingTop(),
+						dp(4), button.getPaddingBottom());
+				button.setMaxLines(1);
+				group.addView(button, new LayoutParams(0,
+						ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+			}
+			group.addOnButtonCheckedListener((g, id, checked) -> {
+				if (checked) {
+					moved(control, new double[]{
+							g.indexOfChild(g.findViewById(id))}, true);
+				}
+			});
+			return group;
+		}
+
+		// TalkBack: "Drops, 85 percent, author's value 50 percent".
+		private Slider slider() {
+			float author = position(control, control.author().get(0));
+			AuthorSlider slider = new AuthorSlider(getContext(), author);
+			slider.setValueTo(position(control, control.max()));
+			if (steps(control)) {
+				slider.setStepSize(1);
+				slider.setTickVisible(false);
+			}
+			slider.setLabelBehavior(LabelFormatter.LABEL_GONE);
+			slider.setTrackStopIndicatorSize(0);
+			slider.setContentDescription(control.name());
+			slider.setLabelFormatter(v -> said(control, v));
+			ViewCompat.setStateDescription(slider, getContext().getString(
+					R.string.controls_author, said(control, author)));
+			slider.addOnChangeListener((s, v, fromUser) -> {
+				if (fromUser) {
+					moved(control, new double[]{
+							valueAt(control, v, dragging)}, !dragging);
+				}
+			});
+			slider.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
+				@Override
+				public void onStartTrackingTouch(@NonNull Slider s) {
+					drag(Row.this);
+				}
+
+				@Override
+				public void onStopTrackingTouch(@NonNull Slider s) {
+					drag(null);
+				}
+			});
+			return slider;
+		}
+	}
+
+	/** A slider with a ring above where the author's value is. */
+	private static final class AuthorSlider extends Slider {
+		private final float author;
+		private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+		AuthorSlider(@NonNull Context context, float author) {
+			super(context);
+			this.author = author;
+			ring.setStyle(Paint.Style.STROKE);
+			ring.setStrokeWidth(1.5f * getResources().getDisplayMetrics()
+					.density);
+			ring.setColor(MaterialColors.getColor(this,
+					com.google.android.material.R.attr.colorOnSurface));
+		}
+
+		@Override
+		protected void onDraw(@NonNull Canvas canvas) {
+			super.onDraw(canvas);
+			float density = getResources().getDisplayMetrics().density;
+			canvas.drawCircle(getTrackSidePadding() + author / getValueTo() *
+							getTrackWidth(),
+					getHeight() / 2f - getTrackHeight() / 2f - 8 * density,
+					3 * density, ring);
+		}
+	}
+
+	/** Rows that scroll, at most as high as the whole rows that fit. */
+	public static final class Rows extends ScrollView {
+		int maxHeight = Integer.MAX_VALUE;
+
+		public Rows(Context context, @Nullable AttributeSet attrs) {
+			super(context, attrs);
+		}
+
+		@Override
+		protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+			super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(
+					maxHeight, MeasureSpec.AT_MOST));
+			ViewGroup content = (ViewGroup) getChildAt(0);
+			if (content == null ||
+					content.getMeasuredHeight() <= getMeasuredHeight()) {
+				return;
+			}
+			// Cut between rows, never through one; at least one shows.
+			int whole = 0;
+			int top = content.getPaddingTop();
+			for (int i = 0; i < content.getChildCount(); ++i) {
+				View row = content.getChildAt(i);
+				if (row.getVisibility() != GONE) {
+					top += row.getMeasuredHeight();
+					if (top > getMeasuredHeight() && whole > 0) {
+						break;
+					}
+					whole = top;
+				}
+			}
+			setMeasuredDimension(getMeasuredWidth(), whole);
+		}
+	}
+}

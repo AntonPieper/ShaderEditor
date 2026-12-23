@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A shader's own controls (SPEC 3.3): a row each, Reset all and Done.
+	At the bottom, at most half the height; in landscape at the side. -->
+<de.markusfisch.android.shadereditor.widget.ControlPanel
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/control_panel"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:layout_gravity="bottom|end"
+	android:background="@drawable/tuning_bar_background"
+	android:clickable="true"
+	android:orientation="vertical"
+	android:visibility="gone">
+
+	<view
+		android:id="@+id/control_rows"
+		class="de.markusfisch.android.shadereditor.widget.ControlPanel$Rows"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:fadeScrollbars="false"
+		android:scrollbars="vertical">
+
+		<LinearLayout
+			android:id="@+id/control_list"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:orientation="vertical"
+			android:paddingHorizontal="8dp"
+			android:paddingTop="8dp" />
+	</view>
+
+	<LinearLayout
+		android:id="@+id/control_footer"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:gravity="center_vertical"
+		android:orientation="horizontal"
+		android:paddingHorizontal="8dp"
+		android:paddingVertical="4dp">
+
+		<Button
+			android:id="@+id/control_reset"
+			style="@style/Widget.Material3.Button.TextButton"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:text="@string/controls_reset_all" />
+
+		<Space
+			android:layout_width="0dp"
+			android:layout_height="0dp"
+			android:layout_weight="1" />
+
+		<Button
+			android:id="@+id/control_done"
+			style="@style/Widget.Material3.Button"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginEnd="8dp"
+			android:text="@string/tuning_done"
+			app:icon="@drawable/ic_check" />
+	</LinearLayout>
+</de.markusfisch.android.shadereditor.widget.ControlPanel>
