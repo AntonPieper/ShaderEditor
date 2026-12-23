@@ -851,14 +851,22 @@ public final class Projects {
 				});
 	}
 
+	/**
+	 * What Android gives an app that asks for no large heap: what is only
+	 * kept to be fast is measured by it, as the rest is for large texts.
+	 */
+	public static long usualMemory(Context context) {
+		ActivityManager manager = (ActivityManager)
+				context.getSystemService(Context.ACTIVITY_SERVICE);
+		return manager.getMemoryClass() * 1024L * 1024;
+	}
+
 	private LiveProjects live() {
 		synchronized (Projects.class) {
 			if (live == null) {
-				ActivityManager manager = (ActivityManager)
-						context.getSystemService(Context.ACTIVITY_SERVICE);
 				live = new LiveProjects(sessions, QUEUE, main::post,
 						main::postDelayed, OpenProject.budget(
-								manager.getMemoryClass() * 1024L * 1024));
+								usualMemory(context)));
 			}
 			return live;
 		}

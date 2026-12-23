@@ -35,7 +35,8 @@ public class LastPictureTest {
 
 	@Rule
 	public final TemporaryFolder temp = new TemporaryFolder();
-	private ProjectHolds.Shared shared = new ProjectHolds.Shared(null);
+	private ProjectHolds.Shared shared = new ProjectHolds.Shared(null,
+			1 << 20);
 	private ProjectHolds holds;
 	private ShaderEngine engine;
 	private ProjectOnDisk disk;
