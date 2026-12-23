@@ -74,38 +74,20 @@
 
 				<TextView
 					android:id="@+id/library_folder"
-					android:layout_width="match_parent"
-					android:layout_height="wrap_content"
-					android:drawablePadding="@dimen/se_margin_screen"
-					android:gravity="center_vertical"
-					android:minHeight="32dp"
-					android:textAppearance="?attr/textAppearanceBodyMedium"
-					app:drawableStartCompat="@drawable/ic_folder"
-					app:drawableTint="?attr/colorOnSurfaceVariant" />
+					style="@style/LibraryTreeRow"
+					app:drawableStartCompat="@drawable/ic_folder" />
 
 				<TextView
 					android:id="@+id/library_main"
-					android:layout_width="match_parent"
-					android:layout_height="wrap_content"
-					android:drawablePadding="@dimen/se_margin_screen"
-					android:gravity="center_vertical"
-					android:minHeight="32dp"
-					android:textAppearance="?attr/textAppearanceBodyMedium"
-					app:drawableStartCompat="@drawable/ic_code"
-					app:drawableTint="?attr/colorOnSurfaceVariant"
-					android:layout_marginStart="24dp" />
+					style="@style/LibraryTreeRow"
+					android:layout_marginStart="24dp"
+					app:drawableStartCompat="@drawable/ic_code" />
 
 				<TextView
 					android:id="@+id/library_lib"
-					android:layout_width="match_parent"
-					android:layout_height="wrap_content"
-					android:drawablePadding="@dimen/se_margin_screen"
-					android:gravity="center_vertical"
-					android:minHeight="32dp"
-					android:textAppearance="?attr/textAppearanceBodyMedium"
-					app:drawableStartCompat="@drawable/ic_folder"
-					app:drawableTint="?attr/colorOnSurfaceVariant"
-					android:layout_marginStart="24dp" />
+					style="@style/LibraryTreeRow"
+					android:layout_marginStart="24dp"
+					app:drawableStartCompat="@drawable/ic_folder" />
 				</LinearLayout>
 			</com.google.android.material.card.MaterialCardView>
 		</LinearLayout>
