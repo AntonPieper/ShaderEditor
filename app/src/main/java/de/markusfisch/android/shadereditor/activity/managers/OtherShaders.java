@@ -94,6 +94,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		hold = new ViewModelProvider(activity).get(CommunityHold.class);
 		catalog = hold.catalog(activity.getApplicationContext(), projects);
 		opening = new CommunityOpening(projects::community,
+				projects::communityOwn,
 				main,
 				() -> this.changed.run());
 		link = new Link(catalog, hold.linked, this::fetch, new Link.Out() {
@@ -393,13 +394,16 @@ final class OtherShaders implements FolderSource.Decoration,
 			failed.run();
 			return;
 		}
-		boolean kept = catalog.isKept(shader);
+		boolean here = catalog.isHere(shader);
 		opening.open(catalog.site(), shader, new CommunityOpening.Done() {
 			@Override
 			public void opened(Projects.Shown shown, Index.Shader now) {
-				catalog.keep(shader);
-				if (!kept) {
-					catalog.setFailure(null);
+				// Null: an older version, which asked the site nothing.
+				if (now != null) {
+					catalog.keep(shader);
+					if (!here) {
+						catalog.setFailure(null);
+					}
 				}
 				done.accept(shown);
 			}
@@ -538,7 +542,7 @@ final class OtherShaders implements FolderSource.Decoration,
 	String loading() {
 		Index.Shader shader = opening.loading();
 		String waiting = link.waiting();
-		return shader != null && !catalog.isKept(shader)
+		return shader != null && !catalog.isHere(shader)
 				? activity.getString(R.string.nav_other_loading,
 						shader.name())
 				// A link waits for the list, which says what it is called.

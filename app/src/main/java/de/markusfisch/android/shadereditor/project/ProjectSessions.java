@@ -270,6 +270,12 @@ public final class ProjectSessions {
 				!journals.complete();
 	}
 
+	/** Whether values were chosen for the controls of its shaders. */
+	public boolean holdsChoices(String id) {
+		File file = file(id, ChosenValues.FILE);
+		return file != null && disk.isFile(file);
+	}
+
 	public ProjectPath running(String id) {
 		return readPath(file(id, RUNNING));
 	}

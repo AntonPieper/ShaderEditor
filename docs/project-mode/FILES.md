@@ -528,11 +528,13 @@ A shader of the Community site opens as a project of the kind `COMMUNITY`, read-
 
 | What | Where | Until when |
 | --- | --- | --- |
-| The ZIP, as it came | `no_backup/community/<sha256>` | the last 30 opened; one with unsaved text, one that is open and the one shown last never go |
+| The ZIP, as it came | `no_backup/community/<sha256>` | the last 30 opened; one with unsaved text or chosen values, one that is open and the one shown last never go |
 | The session: unsaved text, what runs, pictures | a session's folder, as of any project | it goes with its ZIP, through `ProjectSessions.remove`, which never removes unsaved text |
 
 - **Nothing is unpacked to the disk.** `ZipProjectFiles` holds the files in memory, so no name of a ZIP ever becomes a name on the phone, and an open project does not need its ZIP.
 - **A session is found by the ZIP's checksum and the file that runs**, not by the shader's id. A newer version is another session, and text typed into the old one stays there. What was chosen for its controls (5.1e) is copied once, from the version with the same id opened last, when the new session is made (what its own file had goes to the file that runs now, whatever its path); a shader whose id changed starts with the author's values. A shader whose author was renamed has the same ZIP and keeps its session.
+- **On the phone is by the id** (`CommunityShaders.ids`): a shader of which any version has a session and its ZIP stays marked and listed after an update, offline too.
+- **A tap may show the version on the phone** (`CommunityShaders.own`): the one opened last that holds unsaved text, else the one opened last where values were chosen for it; and, where the site does not answer for the newest, the one opened last. Else the newest.
 - **What goes is decided on the projects' queue**, when a shader is opened, after everything written before.
 
 **The list.** `Catalog` holds every shader of the site in one list, read from one file, `all.json` (about 450 bytes a shader; at most 8 MiB are taken). Its orders, its subjects and what is new are worked out on the phone, so no list is ever asked for by a name.

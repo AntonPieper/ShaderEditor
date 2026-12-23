@@ -16,11 +16,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.community.CommunityOpening;
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
+import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.Shelf;
 import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
@@ -322,6 +324,18 @@ public final class Projects {
 	public void communityFiles(Site.Fetched fetched,
 			CommunityOpening.Kept done) {
 		community(fetched, false, done);
+	}
+
+	/**
+	 * The version of a shader of Community on the phone to show in place
+	 * of the one its entry names, see {@link CommunityShaders#own}. On main.
+	 */
+	public void communityOwn(Index.Shader shader, boolean any,
+			Consumer<Shown> done) {
+		QUEUE.execute(() -> {
+			Shown shown = community().own(shader, any);
+			main.post(() -> done.accept(shown));
+		});
 	}
 
 	/**

@@ -28,7 +28,8 @@ import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
  * project, so unsaved text stays with the text it was typed into, one
  * renamed is the same, and the same ZIP of somebody else is another. Use
  * it on the queue the projects work on, so that what is let go is
- * decided after every text typed before was written.
+ * decided after every text typed before was written; {@link #ids} only
+ * reads and may be asked from any thread but main.
  */
 public final class CommunityShaders {
 	private static final int SUM = 64;
@@ -108,15 +109,67 @@ public final class CommunityShaders {
 		return new Shown(id, entry, false);
 	}
 
+	/**
+	 * The version of shader on the phone to show in place of the one its
+	 * entry names: the one opened last that holds unsaved text; else the
+	 * one opened last where values were chosen for it, or, with any, as
+	 * it is. Null where that is the entry's own version or there is none.
+	 */
+	public Shown own(Index.Shader shader, boolean any) {
+		Recent found = null;
+		Recent last = null;
+		for (Recent version : sessions.recent()) {
+			if (!isOf(version, shader)) {
+				continue;
+			} else if (version.unsaved()) {
+				found = version;
+				break;
+			} else if (last == null &&
+					shelf.hasShader(sum(version.locator()))) {
+				last = version;
+			}
+		}
+		if (found == null && last != null &&
+				(any || sessions.holdsChoices(last.id()))) {
+			found = last;
+		}
+		if (found == null || sum(found.locator())
+				.equals(shader.zip().sha256())) {
+			return null;
+		}
+		ProjectPath runs = sessions.running(found.id());
+		if (runs == null || !sessions.touch(found.id(), shelf.now())) {
+			return null;
+		}
+		return new Shown(found.id(), runs, false);
+	}
+
+	/** The ids of the shaders of which some version is on the phone. */
+	public static Set<String> ids(ProjectSessions sessions, Shelf shelf) {
+		Set<String> ids = new HashSet<>();
+		for (Recent version : sessions.recent()) {
+			if (version.locator().kind() == Kind.COMMUNITY &&
+					(version.unsaved() ||
+							shelf.hasShader(sum(version.locator())))) {
+				ids.add(version.location());
+			}
+		}
+		return ids;
+	}
+
+	private static boolean isOf(Recent session, Index.Shader shader) {
+		return session.locator().kind() == Kind.COMMUNITY &&
+				(session.location().equals(shader.id()) ||
+						shader.was().contains(session.location()));
+	}
+
 	// A version not shown before starts with what was chosen for the one
 	// opened last: what its running file had goes to the file that runs now,
 	// where this version has the old one no more.
 	private void carry(Index.Shader shader, ZipProjectFiles files, String id,
 			ProjectPath entry) {
 		for (Recent other : sessions.recent()) {
-			if (other.locator().kind() == Kind.COMMUNITY &&
-					(other.location().equals(shader.id()) ||
-							shader.was().contains(other.location()))) {
+			if (isOf(other, shader)) {
 				ProjectPath was = sessions.running(other.id());
 				ChosenValues.carry(sessions, other.id(), was == null ||
 						files.paths().contains(was) ? entry : was, id, entry);
@@ -195,8 +248,9 @@ public final class CommunityShaders {
 		for (String id : sessions.ids(Kind.COMMUNITY)) {
 			String sum = sum(sessions.locator(id));
 			sums.put(id, sum);
+			// What was chosen for its controls is theirs, as text is.
 			if (open.contains(id) || id.equals(last) ||
-					sessions.holdsText(id)) {
+					sessions.holdsText(id) || sessions.holdsChoices(id)) {
 				keep.add(sum);
 			}
 		}

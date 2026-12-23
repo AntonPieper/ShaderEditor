@@ -27,6 +27,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -76,6 +79,9 @@ public class CommunityOpeningTest {
 		// What was on its way each time somebody was told.
 		final List<String> loading = new ArrayList<>();
 		Index.Shader shader;
+		// The entry's version is opened whatever else is on the phone, as
+		// from the files of a shader.
+		boolean newest;
 
 		App(File root) {
 			kept = new File(root, "kept");
@@ -97,7 +103,10 @@ public class CommunityOpeningTest {
 						projects.main.execute(() -> done.done(null, e));
 					}
 				});
-			}, projects.main, this::changed);
+			}, (shader, any, done) -> projects.worker.execute(() -> {
+				Shown shown = newest ? null : community[0].own(shader, any);
+				projects.main.execute(() -> done.accept(shown));
+			}), projects.main, this::changed);
 		}
 
 		private void changed() {
@@ -128,6 +137,13 @@ public class CommunityOpeningTest {
 			assertEquals(List.of(), failed);
 			assertEquals(before + 1, opened.size());
 			return opened.get(before);
+		}
+
+		Shown update(Index.Shader shader) {
+			newest = true;
+			Shown shown = take(shader);
+			newest = false;
+			return shown;
 		}
 
 		OpenProject show(Index.Shader shader) {
@@ -244,6 +260,124 @@ public class CommunityOpeningTest {
 		} catch (IOException e) {
 			throw new UncheckedIOException(e);
 		}
+	}
+
+	// The list as it is stored, read by a catalog over what app has.
+	private Catalog listed(App app, Index.Shader... shaders) throws Exception {
+		List<String> rows = new ArrayList<>();
+		for (Index.Shader shader : shaders) {
+			rows.add("[\"" + shader.id() + "\",\"" + shader.name() + "\",\"" +
+					shader.author() + "\",\"" + shader.zip().url().substring(
+					ROOT.toString().length()) + "\"," + shader.zip().bytes() +
+					",\"" + shader.zip().sha256() + "\",0,\"" + shader.entry() +
+					"\",[" + (shader.was().isEmpty() ? "" : "\"" +
+					String.join("\",\"", shader.was()) + "\"") + "]]");
+		}
+		app.shelf.write(ROOT.resolve("index.json").toString(),
+				"{\"version\":1}".getBytes(), null);
+		app.shelf.write(ROOT.resolve("all.json").toString(), ("{\"version\":1," +
+				"\"fields\":[\"id\",\"name\",\"author\",\"zip\",\"bytes\"," +
+				"\"sha256\",\"likes\",\"entry\",\"was\"],\"shaders\":[" +
+				String.join(",", rows) + "]}").getBytes(), null);
+		BlockingQueue<Runnable> posted = new LinkedBlockingQueue<>();
+		Catalog catalog = new Catalog(() -> new Catalog.Opened(new Site(ROOT,
+				app.shelf, Runnable::run, server.opener()), app.shelf,
+				() -> CommunityShaders.ids(app.projects.sessions, app.shelf)),
+				() -> true, Runnable::run, posted::add);
+		boolean[] read = {false};
+		catalog.read(() -> read[0] = true);
+		while (!read[0]) {
+			Runnable next = posted.poll(30, TimeUnit.SECONDS);
+			assertNotNull("nothing more happens", next);
+			next.run();
+		}
+		return catalog;
+	}
+
+	@Test
+	public void aShaderStaysOnThePhoneWhenItsAuthorUpdatesIt()
+			throws Exception {
+		App app = app();
+		app.take(served("anna/A", one("A.frag", MAIN)));
+		Index.Shader now = served("anna/A", one("A.frag", MAIN + "// 2"));
+		assertTrue(listed(app, now).isKept(now));
+	}
+
+	@Test
+	public void textTypedIntoTheOldVersionHasARowThatLeadsToIt()
+			throws Exception {
+		App app = app();
+		OpenProject old = app.show(served("anna/A", one("A.frag", MAIN)));
+		app.projects.type(old, "A.frag", "// mine");
+		app.show(served("ben/B", one("B.frag", MAIN)));
+		assertEquals(old.id(), app.take(served("anna/A",
+				one("A.frag", MAIN + "// 2"))).id());
+	}
+
+	private Index.Shader version(int number) throws Exception {
+		return served("anna/A", one("A.frag", "// " + number + "\n" + MAIN));
+	}
+
+	@Test
+	public void aTapOpensTheNewestWhereNothingIsOnesOwn() throws Exception {
+		App app = app();
+		Shown first = app.take(version(1));
+		assertNotEquals(first.id(), app.take(version(2)).id());
+		assertEquals(version(2).zip().sha256(), app.shader.zip().sha256());
+	}
+
+	@Test
+	public void chosenValuesKeepTheirVersionInReach() throws Exception {
+		App app = app();
+		Shown first = app.take(version(1));
+		Files.write(chosen(first).toPath(),
+				"A.frag\tA.frag\tX\tFLOAT\t0.75\t0.5\n".getBytes(
+						StandardCharsets.UTF_8));
+		assertEquals(first, app.take(version(2)));
+		assertNull(app.shader);
+	}
+
+	@Test
+	public void withoutAnAnswerTheVersionOnThePhoneOpens() throws Exception {
+		App app = app();
+		app.take(version(1));
+		Shown second = app.take(version(2));
+		Index.Shader third = version(3);
+		offline();
+		// Two updates on: the one opened last.
+		assertEquals(second, app.take(third));
+		assertTrue(listed(app, third).isKept(third));
+		assertFalse(listed(app, third).isHere(third));
+	}
+
+	@Test
+	public void textStaysInReachThroughTwoUpdatesAndARename()
+			throws Exception {
+		App app = app();
+		OpenProject first = app.show(version(1));
+		app.projects.type(first, "A.frag", "// mine");
+		app.take(version(2));
+		assertEquals(first.id(), app.take(version(3)).id());
+		byte[] zip = one("Rain.frag", MAIN);
+		Index.Shader renamed = served("bo/Rain", zip, "Rain.frag",
+				List.of("anna/A"));
+		assertEquals(first.id(), app.take(renamed).id());
+		assertTrue(listed(app, renamed).isKept(renamed));
+	}
+
+	@Test
+	public void theSameZipOfSomebodyElseIsNotOnThePhoneForIt()
+			throws Exception {
+		App app = app();
+		byte[] zip = one("A.frag", MAIN);
+		OpenProject anna = app.show(served("anna/A", zip));
+		app.projects.type(anna, "A.frag", "// anna's");
+		app.take(served("ben/A", zip));
+		Index.Shader annas = served("anna/A", one("A.frag", "// 2" + MAIN));
+		Index.Shader bens = served("ben/A", one("A.frag", "// 3" + MAIN));
+		assertEquals(anna.id(), app.take(annas).id());
+		assertNotEquals(anna.id(), app.take(bens).id());
+		assertEquals("ben/A", app.shader.id());
 	}
 
 	@Test
@@ -668,6 +802,20 @@ public class CommunityOpeningTest {
 	}
 
 	@Test
+	public void chosenValuesAreNotLetGo() throws Exception {
+		App app = app();
+		Shown first = app.take(numbered(0));
+		Files.write(chosen(first).toPath(), "x".getBytes(
+				StandardCharsets.UTF_8));
+		for (int i = 1; i <= Shelf.SHADERS + 1; ++i) {
+			app.take(numbered(i));
+		}
+		assertTrue(app.shelf.hasShader(numbered(0).zip().sha256()));
+		assertFalse(app.shelf.hasShader(numbered(1).zip().sha256()));
+		assertTrue(chosen(first).exists());
+	}
+
+	@Test
 	public void undoneTextIsNotKept() throws Exception {
 		App app = app();
 		OpenProject project = app.show(ink());
@@ -700,7 +848,7 @@ public class CommunityOpeningTest {
 
 		Index.Shader newer = served("anna/A", one("A.frag",
 				"// new\n" + MAIN));
-		OpenProject second = app.show(newer);
+		OpenProject second = app.projects.open(app.update(newer).id());
 		assertNotEquals(first.id(), second.id());
 		assertEquals("// new\n" + MAIN, app.projects.text(second, "A.frag"));
 		assertEquals(Set.of(), second.unsaved());
@@ -722,14 +870,14 @@ public class CommunityOpeningTest {
 
 		Index.Shader newer = served("anna/A", one("A.frag",
 				"// 3\n" + MAIN));
-		Shown third = app.take(newer);
+		Shown third = app.update(newer);
 		assertEquals(line, new String(Files.readAllBytes(chosen(third)
 				.toPath()), StandardCharsets.UTF_8));
 		assertFalse(chosen(app.take(served("bo/A", one("A.frag",
 				"// 4\n" + MAIN)))).exists());
 
 		// So does one the site lists under another author's name now.
-		assertEquals(line, new String(Files.readAllBytes(chosen(app.take(
+		assertEquals(line, new String(Files.readAllBytes(chosen(app.update(
 				served("anne/A", one("A.frag", "// 5\n" + MAIN), "A.frag",
 						List.of("anna/A")))).toPath()),
 				StandardCharsets.UTF_8));
@@ -752,7 +900,7 @@ public class CommunityOpeningTest {
 				Ink.frag\tlib/a.glsl\tY\tFLOAT\t0.75\t0.5
 				B.frag\tlib/a.glsl\tY\tFLOAT\t0.25\t0.5
 				""").getBytes(StandardCharsets.UTF_8));
-		Shown second = app.take(served("anna/Ink",
+		Shown second = app.update(served("anna/Ink",
 				one("Ink/main.frag", MAIN),
 				"Ink/main.frag", List.of()));
 		assertEquals(Set.of(

@@ -1,12 +1,15 @@
 package de.markusfisch.android.shadereditor.community;
 
 import java.util.concurrent.Executor;
+import java.util.function.Consumer;
 
 import de.markusfisch.android.shadereditor.project.Projects;
 
 /**
- * Opens the shader of Community that was tapped last: fetched when it is
- * not kept, then a project of its own. One for a screen, on the main
+ * Opens the shader of Community that was tapped last: a version on the
+ * phone with something of the person's own, else the entry's, fetched
+ * when it is not kept, then a project of its own; without an answer the
+ * version that is on the phone. One for a screen, on the main
  * thread, where it answers too; it reads nothing there. A shader asked
  * for while another is on its way takes its place. However one ends,
  * opened, failed or cancelled, whoever shows that it is on its way is
@@ -18,6 +21,12 @@ public final class CommunityOpening {
 		void keep(Site.Fetched fetched, Kept done);
 	}
 
+	/** Where a version on the phone is found; Projects::communityOwn. */
+	public interface Own {
+		/** See {@link CommunityShaders#own}; null for none. */
+		void find(Index.Shader shader, boolean any, Consumer<Projects.Shown> done);
+	}
+
 	public interface Kept {
 		/** Exactly one of the two is null. */
 		void done(Projects.Shown shown, Site.Failure failure);
@@ -26,7 +35,8 @@ public final class CommunityOpening {
 	public interface Done {
 		/**
 		 * Show and run the file shown names, as one that was tapped;
-		 * shader is the entry the site has now.
+		 * shader is the entry the site has now, or null where it is an
+		 * older version from the phone.
 		 */
 		void opened(Projects.Shown shown, Index.Shader shader);
 
@@ -35,6 +45,7 @@ public final class CommunityOpening {
 	}
 
 	private final Keeper keeper;
+	private final Own own;
 	private final Executor main;
 	private final Runnable changed;
 	private Site.Request request;
@@ -45,8 +56,10 @@ public final class CommunityOpening {
 	}
 
 	/** @param changed told whenever {@link #loading} is another */
-	public CommunityOpening(Keeper keeper, Executor main, Runnable changed) {
+	public CommunityOpening(Keeper keeper, Own own, Executor main,
+			Runnable changed) {
 		this.keeper = keeper;
+		this.own = own;
 		this.main = main;
 		this.changed = changed;
 	}
@@ -62,13 +75,25 @@ public final class CommunityOpening {
 		Turn mine = new Turn(shader);
 		turn = mine;
 		changed.run();
-		request = site.shader(shader, (fetched, failure) ->
+		own.find(shader, false, shown -> {
+			if (turn != mine) {
+				return;
+			} else if (shown != null) {
+				end();
+				done.opened(shown, null);
+			} else {
+				fetch(site, mine, done);
+			}
+		});
+	}
+
+	private void fetch(Site site, Turn mine, Done done) {
+		request = site.shader(mine.shader(), (fetched, failure) ->
 				main.execute(() -> {
 					if (turn != mine) {
 						return;
 					} else if (failure != null) {
-						end();
-						done.failed(failure);
+						failed(mine, failure, done);
 						return;
 					}
 					keeper.keep(fetched, (shown, problem) -> {
@@ -83,6 +108,25 @@ public final class CommunityOpening {
 						}
 					});
 				}));
+	}
+
+	private void failed(Turn mine, Site.Failure failure, Done done) {
+		if (failure.why() != Site.Failure.Why.OFFLINE) {
+			end();
+			done.failed(failure);
+			return;
+		}
+		own.find(mine.shader(), true, shown -> {
+			if (turn != mine) {
+				return;
+			}
+			end();
+			if (shown != null) {
+				done.opened(shown, null);
+			} else {
+				done.failed(failure);
+			}
+		});
 	}
 
 	/** The one on its way is not wanted anymore: it opens nothing. */

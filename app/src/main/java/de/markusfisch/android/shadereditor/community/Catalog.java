@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.function.Supplier;
 
 /**
  * Every shader of the site, in one list.
@@ -36,8 +37,16 @@ public final class Catalog {
 		LIKES, NEWEST, NAME
 	}
 
-	/** What it works with, opened on the executor when first needed. */
-	public record Opened(Site site, Shelf shelf) {
+	/**
+	 * What it works with, opened on the executor when first needed. own:
+	 * the ids of the shaders of which some version is on the phone, asked
+	 * off the main thread.
+	 */
+	public record Opened(Site site, Shelf shelf, Supplier<Set<String>> own) {
+		/** Where only what the list's own entries say counts. */
+		public Opened(Site site, Shelf shelf) {
+			this(site, shelf, Set::of);
+		}
 	}
 
 	public interface Opening {
@@ -68,7 +77,8 @@ public final class Catalog {
 	private final Executor threads;
 	private final Executor main;
 	private final Connection connection;
-	// The checksums of the shaders found or brought to the phone.
+	// What is on the phone: the checksums of the listed versions found or
+	// brought there, and the ids of those there is any version of.
 	private final Set<String> kept = new HashSet<>();
 	private Runnable changed;
 	private Opened opened;
@@ -167,7 +177,7 @@ public final class Catalog {
 		}
 		Set<String> had = new HashSet<>(kept);
 		threads.execute(() -> {
-			Set<String> there = kept(opened.shelf(), list.byId().values());
+			Set<String> there = kept(opened, list.byId().values());
 			Set<String> gone = new HashSet<>(had);
 			gone.removeAll(there);
 			if (!gone.isEmpty() || !had.containsAll(there)) {
@@ -180,11 +190,11 @@ public final class Catalog {
 		});
 	}
 
-	private static Set<String> kept(Shelf shelf,
+	private static Set<String> kept(Opened with,
 			Iterable<Index.Shader> shaders) {
-		Set<String> kept = new HashSet<>();
+		Set<String> kept = new HashSet<>(with.own().get());
 		for (Index.Shader shader : shaders) {
-			if (shelf.hasShader(shader.zip().sha256())) {
+			if (with.shelf().hasShader(shader.zip().sha256())) {
 				kept.add(shader.zip().sha256());
 			}
 		}
@@ -343,8 +353,14 @@ public final class Catalog {
 		changed();
 	}
 
-	/** Whether shader is on the phone. */
+	/** Whether some version of shader is on the phone. */
 	public boolean isKept(Index.Shader shader) {
+		return isHere(shader) || kept.contains(shader.id()) ||
+				!Collections.disjoint(kept, shader.was());
+	}
+
+	/** Whether the version this entry names is on the phone. */
+	public boolean isHere(Index.Shader shader) {
 		return kept.contains(shader.zip().sha256());
 	}
 
@@ -430,7 +446,7 @@ public final class Catalog {
 				Site.Failure why = got != null ? got.offline() : failed;
 				try {
 					all = got != null
-							? read(with.site().at(from.root()), with.shelf(), got,
+							? read(with.site().at(from.root()), with, got,
 									report)
 							: null;
 				} catch (Index.Unreadable e) {
@@ -579,7 +595,7 @@ public final class Catalog {
 
 	// null for a stored list of before the site said which file of a
 	// shader runs: none of it opens, so it is asked for again first.
-	private static All read(Site site, Shelf shelf, Site.Got got,
+	private static All read(Site site, Opened with, Site.Got got,
 			String report) throws Index.Unreadable {
 		if (got.offline() != null && !Index.saysEntry(got.bytes())) {
 			return null;
@@ -610,6 +626,6 @@ public final class Catalog {
 		ordered.put(Order.NEWEST, newest);
 		ordered.put(Order.NAME, name);
 		return new All(site, ordered, byId, byWas,
-				kept(shelf, newest), report);
+				kept(with, newest), report);
 	}
 }
