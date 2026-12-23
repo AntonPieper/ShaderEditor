@@ -5,6 +5,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.app.WallpaperManager;
+import android.content.ComponentName;
 import android.content.DialogInterface;
 import android.os.Looper;
 import android.view.View;
@@ -26,9 +28,12 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowPausedLooper;
+import org.robolectric.util.ReflectionHelpers;
 
+import java.io.File;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -42,15 +47,23 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.LibrarySheet;
 
 // Remove on the sheet of a library the shader has.
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class LibraryRemoveTest {
+	private static final String MAIN =
+			"#include <noise/noise.glsl>\nvoid main() {}\n";
+	private static final ProjectPath NOISE = ProjectPath.of("Sun/lib/noise");
+
 	private final List<String> told = new ArrayList<>();
+	private final boolean[] changed = {false};
 	private AppCompatActivity activity;
 	private Projects projects;
+	private OpenProject project;
+	private FolderActions actions;
 
 	@Rule
 	public final Screens screens = new Screens();
@@ -101,8 +114,8 @@ public class LibraryRemoveTest {
 		return text[0];
 	}
 
-	@Test
-	public void itAsksNamingWhoIncludesItAndDeletesForGood() {
+	// A shader of the app's library that has noise, open.
+	private void open() {
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		activity = controller.setup().get();
@@ -115,18 +128,15 @@ public class LibraryRemoveTest {
 			holds.release(opened);
 		});
 		until(() -> projects.libraryKey() != null);
-		String main = "#include <noise/noise.glsl>\nvoid main() {}\n";
-		write("Sun/main.frag", main);
+		write("Sun/main.frag", MAIN);
 		write("Sun/lib/noise/noise.glsl", "float changed;\n");
 		write("Sun/lib/noise/.notes", "mine\n");
 		write("Sun/lib/noise/deep/more.glsl", "float more;\n");
 		write("Sun/lib/glow/glow.glsl", "#include <noise/noise.glsl>\n");
-		OpenProject[] editor = {null};
-		holds.open(projects.libraryKey(), it -> editor[0] = it.project());
-		until(() -> editor[0] != null);
+		holds.open(projects.libraryKey(), it -> project = it.project());
+		until(() -> project != null);
 
-		boolean[] changed = {false};
-		FolderActions actions = new FolderActions(activity, holds,
+		actions = new FolderActions(activity, holds,
 				new FolderActions.Host() {
 					@Override
 					public void open(@NonNull String key,
@@ -162,12 +172,24 @@ public class LibraryRemoveTest {
 						told.add(message);
 					}
 				});
-		actions.remove(projects.libraryKey(), editor[0],
-				ProjectPath.of("Sun/lib/noise"));
+	}
+
+	private AlertDialog asked() {
+		actions.remove(projects.libraryKey(), project, NOISE);
 		until(() -> ShadowDialog.getLatestDialog() != null);
-		AlertDialog question = (AlertDialog) ShadowDialog.getLatestDialog();
+		return (AlertDialog) ShadowDialog.getLatestDialog();
+	}
+
+	private static String message(AlertDialog question) {
 		TextView message = question.findViewById(android.R.id.message);
-		String asked = message.getText().toString();
+		return message.getText().toString();
+	}
+
+	@Test
+	public void itAsksNamingWhoIncludesItAndDeletesForGood() {
+		open();
+		AlertDialog question = asked();
+		String asked = message(question);
 		assertTrue(asked, asked.contains("cannot be undone") &&
 				asked.contains("line 1 of main.frag") &&
 				asked.contains("line 1 of glow.glsl"));
@@ -177,7 +199,60 @@ public class LibraryRemoveTest {
 		assertNull(read("Sun/lib/noise/noise.glsl"));
 		assertNull(read("Sun/lib/noise/.notes"));
 		assertNull(read("Sun/lib/noise/deep/more.glsl"));
-		assertEquals(main, read("Sun/main.frag"));
+		assertEquals(MAIN, read("Sun/main.frag"));
+	}
+
+	@Test
+	public void itSaysSoWhereTheWallpaperIsInTheLibrary() throws Exception {
+		open();
+		File snapshots = new File(activity.getFilesDir(), "wallpaper");
+		assertTrue(new File(snapshots, "1").mkdirs());
+		Files.write(new File(snapshots, "current").toPath(),
+				"1\n1\nmain.frag\nSun/lib/noise/try.frag\n\n0\n1\n"
+						.getBytes(StandardCharsets.UTF_8));
+		Shadows.shadowOf((Application) activity.getApplicationContext())
+				.grantPermissions("android.permission.SET_WALLPAPER_COMPONENT");
+		ReflectionHelpers.callInstanceMethod(
+				WallpaperManager.getInstance(activity),
+				"setWallpaperComponent", ReflectionHelpers.ClassParameter.from(
+						ComponentName.class, new ComponentName(activity,
+								ShaderWallpaperService.class)));
+
+		String asked = message(asked());
+
+		assertTrue(asked, asked.contains(activity.getString(
+				R.string.delete_is_wallpaper)) &&
+				asked.contains("line 1 of main.frag"));
+	}
+
+	@Test
+	public void aProjectClosedMeanwhileIsTold() {
+		open();
+		project.close();
+		actions.remove(projects.libraryKey(), project, NOISE);
+		until(() -> true);
+		assertEquals(List.of(
+				"noise cannot be deleted: the folder was closed"), told);
+		assertNull(ShadowDialog.getLatestDialog());
+	}
+
+	@Test
+	public void theSheetOffersItOnlyWhereTheLibraryIsThere() {
+		var controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		AppCompatActivity activity = controller.setup().get();
+		for (ProjectPath there : new ProjectPath[]{NOISE, null}) {
+			BottomSheetDialog dialog = LibrarySheet.show(activity, "noise",
+					"", "main.frag", new LibraryAdding.Look(null,
+							List.of(new LibraryAdding.Include("noise.glsl",
+									List.of())), "noise.glsl", List.of(), null,
+							null, there), files -> {
+					}, () -> {
+					});
+			assertEquals(there != null ? View.VISIBLE : View.GONE,
+					dialog.findViewById(R.id.library_remove)
+							.getVisibility());
+		}
 	}
 
 	@Test

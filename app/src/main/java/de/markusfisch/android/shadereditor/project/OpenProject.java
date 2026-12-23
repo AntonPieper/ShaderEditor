@@ -569,6 +569,11 @@ public final class OpenProject {
 		}
 	}
 
+	/** Whether nothing asked of it is answered anymore. */
+	public boolean closed() {
+		return closed;
+	}
+
 	void onClose(Runnable release) {
 		this.release = release;
 	}

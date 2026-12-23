@@ -120,6 +120,23 @@ public class LibAddTest {
 	}
 
 	@Test
+	public void onlyTheLibraryItselfIsThereToBeRemoved() throws Exception {
+		project("Sunset/main.frag", "void main() {}\n");
+		libraries("noise/noise.glsl", "float n;\n");
+		assertNull(look("Sunset/main.frag", source("noise")).there());
+		add("Sunset/main.frag", "noise");
+		assertEquals(ProjectPath.of("Sunset/lib/noise"),
+				look("Sunset/main.frag", source("noise")).there());
+
+		// One's own folder that has the name.
+		project("Sunset/main.frag", "void main() {}\n",
+				"Sunset/lib/noise/noise.glsl", "float mine;\n");
+		LibraryAdding.Look foreign = look("Sunset/main.frag", source("noise"));
+		assertNotNull(foreign.taken());
+		assertNull(foreign.there());
+	}
+
+	@Test
 	public void theFilesTheLicenceAndTheManifestLineAreWritten()
 			throws Exception {
 		project("Sunset/main.frag", "void main() {}\n");

@@ -390,29 +390,8 @@ final class FolderActions {
 	/** Ask whether to delete the file or folder at path, shown as name. */
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder) {
-		ask(project, path, told -> {
-			CharSequence uses = readers(told);
-			if (!holds.projects().isLibrary(key)) {
-				delete(key, project, path, name, folder, uses);
-				return;
-			}
-			// Where the files are, the home screen keeps its own copy of the
-			// wallpaper: the question says so when this is it.
-			holds.projects().onLibrary(library ->
-							library.wallpaperFile(holds.projects().wallpaper()
-									.current(), ShaderEditorApp.preferences
-									.getWallpaperShader()),
-					problem -> null, wallpaper -> {
-						boolean its = wallpaper != null && (wallpaper.equals(path) ||
-								folder && wallpaper.toString()
-										.startsWith(path + "/")) &&
-								ShaderWallpaperService.isActive(activity);
-						delete(key, project, path, name, folder, its
-								? join(activity.getString(
-										R.string.delete_is_wallpaper), uses)
-								: uses);
-					});
-		});
+		ask(project, path, told -> delete(key, project, path, name, folder,
+				readers(told)));
 	}
 
 	@NonNull
@@ -427,6 +406,12 @@ final class FolderActions {
 	 */
 	void remove(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path) {
+		// The library was read meanwhile; a closed project answers nothing.
+		if (project.closed()) {
+			host.tell(activity.getString(R.string.nav_cannot_delete,
+					path.getFileName(), "the folder was closed"));
+			return;
+		}
 		ask(project, path, told -> {
 			List<HostDirectives.Reference> lines = new ArrayList<>();
 			for (HostDirectives.Reference line : told.lines()) {
@@ -449,6 +434,31 @@ final class FolderActions {
 	}
 
 	private void delete(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull String name, boolean folder,
+			@Nullable CharSequence uses) {
+		if (!holds.projects().isLibrary(key)) {
+			question(key, project, path, name, folder, uses);
+			return;
+		}
+		// Where the files are, the home screen keeps its own copy of the
+		// wallpaper: the question says so when this is it.
+		holds.projects().onLibrary(library ->
+						library.wallpaperFile(holds.projects().wallpaper()
+								.current(), ShaderEditorApp.preferences
+								.getWallpaperShader()),
+				problem -> null, wallpaper -> {
+					boolean its = wallpaper != null && (wallpaper.equals(path) ||
+							folder && wallpaper.toString()
+									.startsWith(path + "/")) &&
+							ShaderWallpaperService.isActive(activity);
+					question(key, project, path, name, folder, its
+							? join(activity.getString(
+									R.string.delete_is_wallpaper), uses)
+							: uses);
+				});
+	}
+
+	private void question(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder,
 			@Nullable CharSequence uses) {
 		new MaterialAlertDialogBuilder(activity)
