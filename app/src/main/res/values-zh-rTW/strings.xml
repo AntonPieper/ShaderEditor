@@ -940,7 +940,8 @@
 	<string name="libraries">函式庫</string>
 	<string name="library_added">已加入 %1$s</string>
 	<string name="library_cannot_add">無法加入 %1$s：%2$s</string>
-	<string name="library_not_undone">未復原：%1$s 已變更</string>
+	<string name="library_not_undone">%1$s 仍在著色器中：%2$s 之後被變更過</string>
+	<string name="library_line_stays">%1$s 的檔案已刪除，它的那一行保留：%2$s 之後被變更過</string>
 	<string name="library_mine">我的函式庫…</string>
 	<string name="library_official">官方 · 在本機上</string>
 	<string name="library_add_named">新增%1$s</string>

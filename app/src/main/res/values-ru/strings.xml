@@ -1043,7 +1043,8 @@
 	<string name="libraries">Библиотеки</string>
 	<string name="library_added">Добавлено: %1$s</string>
 	<string name="library_cannot_add">Не удалось добавить %1$s: %2$s</string>
-	<string name="library_not_undone">Не отменено: %1$s изменён</string>
+	<string name="library_not_undone">%1$s остаётся в шейдере: %2$s с тех пор изменён</string>
+	<string name="library_line_stays">Файлы %1$s удалены, строка остаётся: %2$s с тех пор изменён</string>
 	<string name="library_mine">Моя библиотека…</string>
 	<string name="library_official">Официальная · на этом устройстве</string>
 	<string name="library_add_named">Добавить %1$s</string>

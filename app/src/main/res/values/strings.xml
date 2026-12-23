@@ -991,7 +991,8 @@
 	<string name="libraries">Libraries</string>
 	<string name="library_added">Added %1$s</string>
 	<string name="library_cannot_add">Cannot add %1$s: %2$s</string>
-	<string name="library_not_undone">Not undone: %1$s was changed</string>
+	<string name="library_not_undone">%1$s stays in the shader: %2$s was changed since</string>
+	<string name="library_line_stays">The files of %1$s are gone, its line stays: %2$s was changed since</string>
 	<string name="library_mine">A library of mine…</string>
 	<string name="library_official">Official · on this phone</string>
 	<string name="library_add_named">Add %1$s</string>

@@ -940,7 +940,8 @@
 	<string name="libraries">库</string>
 	<string name="library_added">已添加 %1$s</string>
 	<string name="library_cannot_add">无法添加 %1$s：%2$s</string>
-	<string name="library_not_undone">未撤销：%1$s 已更改</string>
+	<string name="library_not_undone">%1$s 仍在着色器中：%2$s 之后被更改过</string>
+	<string name="library_line_stays">%1$s 的文件已删除，它的那一行保留：%2$s 之后被更改过</string>
 	<string name="library_mine">我的库…</string>
 	<string name="library_official">官方 · 在本机上</string>
 	<string name="library_add_named">添加%1$s</string>

@@ -119,8 +119,11 @@ public class AddingLibraryTest {
 				told.add(message == R.string.library_added ? "added"
 						: message == R.string.library_was_there
 								? "was there " + args[0]
-						: (message == R.string.library_not_undone
-								? "not undone " : "cannot add ") + args[0]);
+						: message == R.string.library_not_undone
+								? "not undone " + args[0] + " " + args[1]
+						: message == R.string.library_line_stays
+								? "line stays " + args[0] + " " + args[1]
+						: "cannot add " + args[0]);
 				undo = action != null ? action : undo;
 			}
 		});
@@ -177,7 +180,7 @@ public class AddingLibraryTest {
 			type(document(edited));
 			undo.run();
 			run();
-			assertEquals("not undone " + edited, told.get(told.size() - 1));
+			assertEquals("not undone noise " + edited, told.get(told.size() - 1));
 			assertTrue(copied());
 			assertTrue(document(main).text().toString().contains("noise"));
 			assertTrue(document(manifest).text().toString()
@@ -268,7 +271,7 @@ public class AddingLibraryTest {
 		assertNull("left memory", document(manifest));
 		undo.run();
 		run();
-		assertEquals("not undone shader-project.json",
+		assertEquals("not undone noise shader-project.json",
 				told.get(told.size() - 1));
 		assertTrue(copied());
 		assertTrue(document(main).text().toString().contains("noise"));

@@ -1048,7 +1048,8 @@
 	<string name="libraries">Бібліотеки</string>
 	<string name="library_added">Додано: %1$s</string>
 	<string name="library_cannot_add">Не вдалося додати %1$s: %2$s</string>
-	<string name="library_not_undone">Не скасовано: %1$s змінено</string>
+	<string name="library_not_undone">%1$s залишається в шейдері: %2$s відтоді змінено</string>
+	<string name="library_line_stays">Файли %1$s видалено, рядок залишається: %2$s відтоді змінено</string>
 	<string name="library_mine">Моя бібліотека…</string>
 	<string name="library_official">Офіційна · на цьому пристрої</string>
 	<string name="library_add_named">Додати %1$s</string>

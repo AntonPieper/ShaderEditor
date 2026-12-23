@@ -61,6 +61,7 @@ final class AddingLibrary {
 	/** What was added, held by the documents that Undo may be asked in. */
 	record Link(@NonNull String key, @NonNull OpenProject project,
 			@NonNull LibraryAdding.Added added, @NonNull ProjectPath file,
+			@NonNull String name,
 			@NonNull Map<ProjectPath, Document> changed,
 			@NonNull boolean[] taking)
 			implements Document.Link {
@@ -97,7 +98,7 @@ final class AddingLibrary {
 				host.release(project);
 				return;
 			}
-			Link link = new Link(key, project, added[0], path,
+			Link link = new Link(key, project, added[0], path, name,
 					new HashMap<>(), new boolean[1]);
 			if (added[0].names().isEmpty()) {
 				include(link, name);
@@ -274,14 +275,14 @@ final class AddingLibrary {
 			// Also not when it left memory, as with its project.
 			if (link.project().document(changed.getKey()) !=
 					changed.getValue() || !changed.getValue().endsWith(link)) {
-				host.tell(R.string.library_not_undone, null,
+				host.tell(R.string.library_not_undone, null, link.name(),
 						changed.getKey().toString());
 				return;
 			}
 		}
 		for (ProjectPath unsaved : link.project().unsaved()) {
 			if (link.added().wrote(unsaved)) {
-				host.tell(R.string.library_not_undone, null,
+				host.tell(R.string.library_not_undone, null, link.name(),
 						unsaved.toString());
 				return;
 			}
@@ -300,7 +301,7 @@ final class AddingLibrary {
 		}, change -> {
 			if (change instanceof ProjectStore.Refused refused) {
 				link.taking()[0] = false;
-				host.tell(R.string.library_not_undone, null,
+				host.tell(R.string.library_not_undone, null, link.name(),
 						refused.reason());
 				host.release(link.project());
 				return;
@@ -309,7 +310,7 @@ final class AddingLibrary {
 					link.changed().entrySet()) {
 				// Typed in while the files were removed: its line stays.
 				if (!changed.getValue().endsWith(link)) {
-					host.tell(R.string.library_not_undone, null,
+					host.tell(R.string.library_line_stays, null, link.name(),
 							changed.getKey().toString());
 				}
 				changed.getValue().undoLinked(link);
