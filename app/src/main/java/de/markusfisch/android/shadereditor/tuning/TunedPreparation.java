@@ -15,6 +15,7 @@ import java.util.concurrent.Executor;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.project.Builtins;
@@ -56,12 +57,15 @@ public final class TunedPreparation {
 			String text) {
 	}
 
-	/** The project as the editor has it, see {@link #of}. */
-	public interface Project {
-		/** Return the text of path as the editor has it, or null. */
+	/** The texts a build is made of. */
+	public interface Texts {
+		/** Return the text of path, or null. */
 		@Nullable
 		Text text(@NonNull ProjectPath path);
+	}
 
+	/** The project as the editor has it, see {@link #of}. */
+	public interface Project extends Texts {
 		/**
 		 * As {@link OpenProject#prepare(Builtins, Map, boolean, Callback)}
 		 * does with {@link #texts}; done never hears of a text that
@@ -107,7 +111,7 @@ public final class TunedPreparation {
 	 * with replacements in place, or null when a path has no text.
 	 */
 	@Nullable
-	public static Map<ProjectPath, Text> texts(@NonNull Project project,
+	public static Map<ProjectPath, Text> texts(@NonNull Texts project,
 			@NonNull List<Replacement> replacements) {
 		// From the end, so that each range is where the document has it.
 		List<Replacement> backwards = new ArrayList<>(replacements);
@@ -140,7 +144,9 @@ public final class TunedPreparation {
 		project.prepare(parts, preparation -> {
 			Text text = project.text(path);
 			worker.execute(() -> {
-				Result result = result(preparation, path, text, parts, asked);
+				Result result = Room.orElse(() -> result(preparation, path,
+						text, parts, asked), failed(path, null, 0,
+						Preparation.NO_MEMORY));
 				main.execute(() -> done.done(result));
 			});
 		});
@@ -271,7 +277,7 @@ public final class TunedPreparation {
 				(vertex != null && reads(vertex.sourceMap(), path));
 	}
 
-	private static boolean reads(@NonNull SourceMap map,
+	static boolean reads(@NonNull SourceMap map,
 			@NonNull ProjectPath path) {
 		for (SourceLocation location : map.lines()) {
 			if (location != null && path.equals(location.file())) {

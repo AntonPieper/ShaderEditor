@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -609,13 +610,31 @@ final class Journal {
 
 	private boolean whole(File file) {
 		try (DataInputStream in = new DataInputStream(
-				new ByteArrayInputStream(Disk.whole(disk, file,
-						MAX_FILE)))) {
-			return readMagic(in) && readBlock(in, MAX_HEAD) != null &&
-					readBlock(in, MAX_TEXT) != null;
-		} catch (IOException | RuntimeException | OutOfMemoryError e) {
+				new BufferedInputStream(disk.open(file)))) {
+			return readMagic(in) && isBlock(in, MAX_HEAD) &&
+					isBlock(in, MAX_TEXT);
+		} catch (IOException e) {
 			return false;
 		}
+	}
+
+	// Whether readBlock reads one, without keeping it.
+	private static boolean isBlock(DataInputStream in, long max)
+			throws IOException {
+		int left = in.readInt();
+		if (left < 0 || left > max) {
+			return false;
+		}
+		CRC32 crc = new CRC32();
+		byte[] buffer = new byte[8192];
+		for (int n; left > 0; left -= n) {
+			n = in.read(buffer, 0, Math.min(left, buffer.length));
+			if (n < 0) {
+				return false;
+			}
+			crc.update(buffer, 0, n);
+		}
+		return in.readInt() == (int) crc.getValue();
 	}
 
 	/**
@@ -904,6 +923,8 @@ final class Journal {
 					new ByteArrayInputStream(head))) : null;
 		} catch (IOException | RuntimeException e) {
 			return null;
+		} catch (OutOfMemoryError e) {
+			throw new IOException("it does not fit into memory", e);
 		}
 	}
 

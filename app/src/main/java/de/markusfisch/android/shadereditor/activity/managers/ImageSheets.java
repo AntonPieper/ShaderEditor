@@ -181,7 +181,7 @@ final class ImageSheets {
 			@NonNull InsertTexture.Target edited, @NonNull ProjectPath path) {
 		ShaderInputs inputs = ShaderInputs.of(project);
 		FolderSource.LOOKS.execute(() -> {
-			boolean previous = inputs.reads(path, edited.path());
+			Boolean previous = inputs.reads(path, edited.path());
 			activity.runOnUiThread(() -> {
 				if (activity.isDestroyed()) {
 					return;
@@ -196,6 +196,11 @@ final class ImageSheets {
 									R.string.nav_insert_another_file)
 							: activity.getString(R.string.nav_insert_not_now,
 									now.path().getFileName()));
+					return;
+				}
+				if (previous == null) {
+					Message.show(activity, activity.getString(
+							R.string.names_too_large_in, path));
 					return;
 				}
 				InsertTexture.Lines added = InsertTexture.of(now.text().toString(),

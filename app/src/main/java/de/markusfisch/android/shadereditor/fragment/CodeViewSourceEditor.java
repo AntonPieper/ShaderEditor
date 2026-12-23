@@ -437,7 +437,6 @@ final class CodeViewSourceEditor {
 
 	/** Show text in place of the old one, without history and errors. */
 	public void setText(@NonNull String text) {
-		scope = Knowledge.Scope.NONE;
 		show(new Document(Text.of(text)), GLSL);
 		convert = true;
 		inserted.add(document.text());
@@ -981,6 +980,9 @@ final class CodeViewSourceEditor {
 	}
 
 	private void release() {
+		// An analysis may still end after this: it asks nobody.
+		scope.close();
+		scope = Knowledge.Scope.NONE;
 		document.removeListener(documentListener);
 		styles.close();
 		marks.close();
@@ -1084,10 +1086,12 @@ final class CodeViewSourceEditor {
 		complete();
 		// What other files declare follows the text as the analysis does.
 		scope.read(this::complete);
-		if (convert && isShaderToySource(analysis.knowledge())) {
+		// Only if an edit put its mainImage() in (#122): the text is copied
+		// for it.
+		if (convert && !inserted.isEmpty() &&
+				isShaderToySource(analysis.knowledge())) {
 			String source = getText();
-			// Only if an edit put its mainImage() in (#122), and not
-			// again after the conversion was undone.
+			// Not again after the conversion was undone.
 			Text now = document.text();
 			String converted = now == converting || converting != null &&
 					source.equals(converting.toString())

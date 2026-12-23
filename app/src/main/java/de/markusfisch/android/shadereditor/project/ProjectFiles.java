@@ -36,6 +36,12 @@ public interface ProjectFiles {
 	// This device has not the memory for it.
 	String NO_MEMORY = "it is too large for this device";
 
+	/** Whether it was not read for lack of memory: it may be there. */
+	static boolean isNoMemory(Read read) {
+		return read instanceof Failed failed &&
+				NO_MEMORY.equals(failed.reason());
+	}
+
 	// null when there is no file at path.
 	Read read(ProjectPath path);
 
@@ -65,6 +71,12 @@ public interface ProjectFiles {
 		return read(path, count) instanceof Content content
 				? content.bytes()
 				: null;
+	}
+
+	/** The file text is saved as; its lines are shared. */
+	static Content content(Text text) {
+		byte[] bytes = TextBytes.of(text, Integer.MAX_VALUE);
+		return new Content(bytes, revision(bytes), text);
 	}
 
 	// Every Java platform has it.

@@ -40,7 +40,7 @@ public class ScreenModelTest {
 		// Without projects: asking them for one fails the test.
 		model = new ViewModelProvider(store, ViewModelProvider.Factory.from(
 				new ViewModelInitializer<>(ScreenModel.class, extras ->
-						new ScreenModel(new ProjectHolds.Shared(null)))))
+						new ScreenModel(new ProjectHolds.Shared(null, 0)))))
 				.get(ScreenModel.class);
 		holds = new ProjectHolds(model.holds());
 		disk = new ProjectOnDisk(temp.getRoot(), "main.frag",
@@ -62,17 +62,13 @@ public class ScreenModelTest {
 	}
 
 	@Test
-	public void theWayBackAndWhatWasDrawnStayWhileOneHolds() {
-		Object drawn = new Object();
+	public void theWayBackStaysWhileOneHolds() {
 		WayBack way = holds.wayBack(project);
-		holds.setDrawn(project, drawn);
 		// The drawer looks into the same folder, and lets it go again.
 		holds.hold(project);
 		holds.release(project);
 		assertOpen();
 		assertSame(way, holds.wayBack(project));
-		assertSame(drawn, holds.takeDrawn(project));
-		assertNull(holds.takeDrawn(project));
 	}
 
 	// The New sheet is told that it was dismissed when the next screen is

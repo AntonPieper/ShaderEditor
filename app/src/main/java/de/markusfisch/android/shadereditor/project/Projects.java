@@ -67,6 +67,7 @@ public final class Projects {
 	// app's own, on the disk of the library.
 	private static final String COPYING = "copying";
 	private static final String COMMUNITY = "community";
+	public static final String NO_MEMORY = "it does not fit into memory";
 	private static final long COMMUNITY_CACHE = 20L << 20;
 	// The one queue every project of the process works on storage on.
 	private static final Executor QUEUE =
@@ -542,6 +543,8 @@ public final class Projects {
 				sharing = read(whole, builtins);
 			} catch (IOException | RuntimeException e) {
 				problem = e.getMessage();
+			} catch (OutOfMemoryError e) {
+				problem = NO_MEMORY;
 			}
 			Sharing shared = sharing;
 			String reason = problem;
@@ -656,10 +659,66 @@ public final class Projects {
 	// its files.
 	public void setPreview(String id, ProjectPath path, String revision,
 			byte[] png, Callback<String> done) {
+		changeStore(id, store -> Previews.put(store, path, revision, png),
+				done);
+	}
+
+	/** Makes something of what is chosen, on the queue. */
+	public interface Chosen<T> {
+		T of(Map<Control.Key, double[]> values);
+	}
+
+	/**
+	 * Hand done what make makes of the values chosen for the controls of
+	 * a build of project, so that it starts with them. One whose number
+	 * was typed over since goes, see {@link ChosenValues#take}. Only a
+	 * build with controls needs to ask.
+	 */
+	public <T> void chosen(OpenProject project, ProjectPath shader,
+			List<Control> controls, Chosen<T> make, Callback<T> done) {
+		boolean writable = project.storage().access() !=
+				OpenProject.Access.READ_ONLY;
+		Set<ProjectPath> unsaved = project.unsaved();
+		QUEUE.execute(() -> {
+			T made = guarded(() -> {
+				PictureStore store = store(project.id());
+				return make.of(store != null
+						? ChosenValues.take(store, shader, controls, writable,
+								unsaved)
+						: Map.of());
+			}, problem -> make.of(Map.of()));
+			main.post(() -> done.done(made));
+		});
+	}
+
+	/**
+	 * Keep the values chosen for controls of shader in the folder id, those
+	 * that were changed; see {@link ChosenValues#keep}. When a finger lifts
+	 * or a choice is made; done gets why it is not kept, or null.
+	 */
+	public void setChosen(String id, ProjectPath shader,
+			List<Control> controls, Map<Control.Key, double[]> values,
+			Callback<String> done) {
+		changeStore(id, store -> ChosenValues.keep(store, shader, controls,
+				values), done);
+	}
+
+	/** A constant that files declare got another name in their text. */
+	public void constantRenamed(String id, Collection<ProjectPath> files,
+			String from, String to, Callback<String> done) {
+		changeStore(id, store -> ChosenValues.renamed(store, files, from, to),
+				done);
+	}
+
+	private interface StoreChange {
+		String make(PictureStore store);
+	}
+
+	private void changeStore(String id, StoreChange change,
+			Callback<String> done) {
 		change(() -> {
 			PictureStore store = store(id);
-			return store != null
-					? Previews.put(store, path, revision, png)
+			return store != null ? change.make(store)
 					: "the folder is not known";
 		}, done);
 	}
@@ -706,7 +765,7 @@ public final class Projects {
 			return task.run();
 		} catch (RuntimeException | OutOfMemoryError e) {
 			return failure.of(e instanceof OutOfMemoryError
-					? "it does not fit into memory"
+					? NO_MEMORY
 					: e.getMessage() != null
 							? e.getMessage()
 							: e.getClass().getSimpleName());
@@ -792,14 +851,22 @@ public final class Projects {
 				});
 	}
 
+	/**
+	 * What Android gives an app that asks for no large heap: what is only
+	 * kept to be fast is measured by it, as the rest is for large texts.
+	 */
+	public static long usualMemory(Context context) {
+		ActivityManager manager = (ActivityManager)
+				context.getSystemService(Context.ACTIVITY_SERVICE);
+		return manager.getMemoryClass() * 1024L * 1024;
+	}
+
 	private LiveProjects live() {
 		synchronized (Projects.class) {
 			if (live == null) {
-				ActivityManager manager = (ActivityManager)
-						context.getSystemService(Context.ACTIVITY_SERVICE);
 				live = new LiveProjects(sessions, QUEUE, main::post,
 						main::postDelayed, OpenProject.budget(
-								manager.getMemoryClass() * 1024L * 1024));
+								usualMemory(context)));
 			}
 			return live;
 		}

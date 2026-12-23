@@ -42,11 +42,6 @@ public final class InsertTexture {
 	 */
 	public record Target(ProjectPath path, Text text,
 			ShaderLanguage language, Boolean runs, boolean included) {
-		public Target(ProjectPath path, String text,
-				ShaderLanguage language, Boolean runs, boolean included) {
-			this(path, Text.of(text), language, runs, included);
-		}
-
 		public static Target of(OpenProject project, ProjectPath path,
 				String text) {
 			return of(project, path, Text.of(text));

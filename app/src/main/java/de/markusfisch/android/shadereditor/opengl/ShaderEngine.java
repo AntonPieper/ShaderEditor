@@ -12,10 +12,12 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 // The only class a host talks to. Hosts set the plan and post input
 // from any thread; the GL thread calls the context, surface and frame
@@ -115,6 +117,25 @@ public final class ShaderEngine {
 
 		private Drawn(@NonNull Offer offer) {
 			this.offer = offer;
+		}
+
+		// About what it holds: the files, and the lines of the shaders at
+		// two bytes a character, each a string with its place.
+		public long bytes() {
+			var preparation = offer.shader().preparation();
+			long bytes = 0;
+			for (var file : preparation.files().values()) {
+				bytes += file.bytes().length *
+						(FileKind.picture(file.bytes()) == null ? 3L : 1L);
+			}
+			var plan = preparation.plan();
+			for (var program : plan != null ? plan.programs()
+					: List.<RenderPlan.Program>of()) {
+				bytes += 64L * (program.lines().size() +
+						(program.vertex() != null
+								? program.vertex().lines().size() : 0));
+			}
+			return bytes;
 		}
 	}
 
@@ -281,9 +302,9 @@ public final class ShaderEngine {
 	// the edits of one file; the preparation's diagnostics come with the
 	// build's. The current plan draws until this one links and uploads its
 	// images; if this one fails, the current one goes on only when it is of
-	// the same picture. earlier, if not null, is what the engine before this
-	// one drew last: where nothing drew here yet, it draws if this one fails
-	// and is of the same picture.
+	// the same picture. earlier, if not null, is what drew last of picture,
+	// here or in the engine before: unless that draws here now, earlier
+	// draws if this one fails.
 	public void setPlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture, @Nullable Drawn earlier) {
 		shaders.offer(new Offer(

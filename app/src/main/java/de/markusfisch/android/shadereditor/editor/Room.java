@@ -47,10 +47,25 @@ public final class Room {
 		}
 	}
 
+	/**
+	 * What making makes, or without where there is no room for it: for a
+	 * thread that nothing else tells of the OutOfMemoryError.
+	 */
+	public static <T> T orElse(Making<T> making, T without) {
+		try {
+			return making.make();
+		} catch (OutOfMemoryError e) {
+			return without;
+		}
+	}
+
 	private static void ask(long bytes) {
 		if (Thread.currentThread() == keeper) {
 			return;
 		}
+		// A small piece leaves a quarter: what others hold for a moment does
+		// not stop a small file.
+		long kept = bytes < STEP ? Room.kept / 4 : Room.kept;
 		synchronized (Room.class) {
 			if (free() - bytes >= kept) {
 				return;

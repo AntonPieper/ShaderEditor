@@ -122,8 +122,11 @@ public final class Library {
 			String text = SourceText.decode(bytes);
 			return text != null && EditorLanguage.runnable(
 					ShaderLanguage.GLSL, Text.of(text));
-		} catch (IOException | OutOfMemoryError e) {
+		} catch (IOException e) {
 			return false;
+		} catch (OutOfMemoryError e) {
+			// Its build tells more, as OpenProject.runs has it.
+			return true;
 		}
 	}
 
@@ -196,6 +199,7 @@ public final class Library {
 		return new PictureStore(state(),
 				this::enter, List.of(new LibrarySettings(
 				new File(state(), "settings"), null),
+				new ChosenValues(state()),
 				Previews.follower(state()),
 				WallpaperSnapshots.follower(
 						new File(appFiles, "wallpaper"))));

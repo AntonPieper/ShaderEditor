@@ -19,6 +19,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.RoomKept;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.Journal.Appended;
 import de.markusfisch.android.shadereditor.project.Journal.Change;
@@ -639,6 +640,20 @@ public class JournalTest {
 				journal.read(b).text().toString());
 		assertTrue(journal.replaced(A).isEmpty());
 		assertTrue(journal.replaced(b).isEmpty());
+	}
+
+	// The check of what was written keeps none of it.
+	@Test
+	public void aTextIsKeptWhereThereIsNoRoomToReadIt() {
+		Journal journal = new Journal(dir).own();
+		Header header = new Header(A, null, false, null, false, 21);
+
+		RoomKept.none(() -> {
+			assertTrue(journal.snapshot(header, 1, Text.of("mine")));
+			assertFalse(journal.scan().complete());
+		});
+
+		assertEquals("mine", journal.read(A).text().toString());
 	}
 
 	@Test
