@@ -44,6 +44,27 @@ public class NewPassTest {
 				""", builds("blur.frag", "ripples.frag", ES1));
 	}
 
+	// What runs after Add pass is the new pass, and it is heard as the one
+	// it reads was.
+	@Test
+	public void theNewPassHasTheSoundOfTheOneItReads() {
+		String main = "#pragma se sound \"song.frag\"\n" + ES1;
+		Map<ProjectPath, String> texts = new HashMap<>();
+		texts.put(path("main.frag"), main);
+		texts.put(path("song.frag"), ES1);
+		texts.put(path("blur.frag"), NewPass.of("blur.frag", "main.frag",
+				main));
+		Preparation built = Preparation.prepare(at -> texts.containsKey(at)
+				? new ProjectFiles.Content(texts.get(at).getBytes(
+						StandardCharsets.UTF_8), "r")
+				: null, path("blur.frag"), ProjectLimits.DEFAULT,
+				UniformTable.builtins());
+		assertTrue(built.diagnostics().toString(),
+				built.diagnostics().isEmpty());
+		assertEquals(path("song.frag"),
+				built.plan().sound().plan().programs().get(0).file());
+	}
+
 	@Test
 	public void drawsAShaderOfEs3() {
 		assertEquals("""

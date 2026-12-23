@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.opengl.SystemSources.MediaVolume;
 import de.markusfisch.android.shadereditor.opengl.SystemSources.Microphone;
 import de.markusfisch.android.shadereditor.opengl.SystemSources.NightMode;
 import de.markusfisch.android.shadereditor.opengl.SystemSources.Notifications;
+import de.markusfisch.android.shadereditor.opengl.SystemSources.SoundRate;
 import de.markusfisch.android.shadereditor.project.Builtins;
 import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
 
@@ -172,6 +173,11 @@ public final class UniformTable {
 							out.setFloat(mic.amplitude);
 						}
 					}),
+			uniform("soundSample", INT, R.string.sound_sample,
+					(in, out) -> out.setInt(in.soundSample)),
+			uniform("soundRate", INT, R.string.sound_rate, SoundRate.KEY,
+					(sound, out) -> out.setInt(sound.rate))
+					.on(Change.BUILD),
 			uniform("cameraOrientation", MAT2, R.string.camera_orientation, CameraSource.KEY,
 					(camera, out) -> {
 						if (camera.open) {

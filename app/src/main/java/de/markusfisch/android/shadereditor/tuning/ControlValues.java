@@ -249,7 +249,7 @@ public final class ControlValues {
 		// The stages of the programs, each with the files it reads.
 		List<ShaderTree> trees = new ArrayList<>();
 		List<SourceMap> stages = new ArrayList<>();
-		for (RenderPlan.Program program : plan.programs()) {
+		for (RenderPlan.Program program : plan.allPrograms()) {
 			trees.addAll(TunedPreparation.trees(program));
 			stages.add(program.sourceMap());
 			if (program.vertex() != null) {

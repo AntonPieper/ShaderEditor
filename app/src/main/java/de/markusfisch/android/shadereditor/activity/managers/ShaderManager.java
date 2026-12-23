@@ -35,6 +35,7 @@ import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.io.ShaderSourceReader;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.Message;
 
 // A database shader open in the editor, or text that becomes one when
@@ -185,10 +186,27 @@ public class ShaderManager implements OpenItem {
 									editorFragment.attachInput(statement, input);
 								} else if (statement != null && key != null &&
 										statement.startsWith("#pragma se input")) {
+									String text = String.valueOf(
+											editorFragment.getText());
+									var edited = at != null
+											? ProjectPath.parse(at)
+											: null;
+									int line = edited != null &&
+											edited.isSuccess()
+											? InsertTexture.readAlready(
+											statement, text, edited.value())
+											: 0;
+									// Read once is enough: it says where.
+									if (line > 0) {
+										Message.show(activity,
+												activity.getString(
+														R.string.nav_input_reads_already,
+														line));
+										return;
+									}
 									// Named as the text is when it goes in.
 									InsertTexture.Lines lines =
-											InsertTexture.named(statement,
-													String.valueOf(editorFragment.getText()));
+											InsertTexture.named(statement, text);
 									editorFragment.insertTexture(lines.statement(),
 											lines.name());
 								} else if (statement != null && sampler != null) {

@@ -89,6 +89,18 @@ public class ShaderEngineTest {
 		engine.onSurfaceChanged(8, 4);
 	}
 
+	// At speed 0 the picture stands, and an unheard sound with it.
+	@Test
+	public void anUnheardSoundGoesAtThePicturesSpeed() {
+		var frame = new FrameInputs();
+		frame.frame = 3;
+		frame.timeDelta = .1f;
+		frame.speed = 0;
+		assertEquals(0f, ShaderEngine.soundSeconds(frame), 0f);
+		frame.speed = 2;
+		assertEquals(.2f, ShaderEngine.soundSeconds(frame), 1e-6f);
+	}
+
 	@Test
 	public void timeIsTheHostsClock() {
 		run(TIME);
