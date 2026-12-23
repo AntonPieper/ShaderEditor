@@ -280,12 +280,13 @@ public final class EditCommands {
 			return;
 		}
 		document.beginBatch();
-		document.replace(text.lineStart(first),
+		if (document.replace(text.lineStart(first),
 				text.lineStart(last) + text.line(last).length(),
-				Text.of(shifted));
-		text = document.text();
-		document.select(text.lineStart(anchorLine) + anchor,
-				text.lineStart(headLine) + head);
+				Text.of(shifted))) {
+			text = document.text();
+			document.select(text.lineStart(anchorLine) + anchor,
+					text.lineStart(headLine) + head);
+		}
 		document.endBatch();
 	}
 
