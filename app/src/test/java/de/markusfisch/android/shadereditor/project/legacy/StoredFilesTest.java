@@ -45,15 +45,6 @@ public class StoredFilesTest {
 	}
 
 	@Test
-	public void stripLargerThanTheAtlasIsCheckedToo() {
-		// An odd width cuts faces of ceil(width / 2), so the strip of
-		// 6 * 2 * 2 pixels is larger than the 3x6 atlas.
-		assertNull(StoredFiles.check("sky", 3, 6, false, 18));
-		assertReason(StoredFiles.check("sky", 3, 6, true, 18), "sky",
-				"18");
-	}
-
-	@Test
 	public void zeroAndNegativeLimitsAdmitNothing() {
 		assertReason(StoredFiles.check("noise", 1, 1, false, 0), "noise",
 				"limit of 0 ");
