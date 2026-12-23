@@ -46,15 +46,8 @@ public final class FolderChoice {
 	 *                  the app was not granted yet, or null for none
 	 * @param moving    the folder of the file to move, which stays in its
 	 *                  project, or null when something is created
-	 */
-	public static List<Item> items(Listing listing, Level level,
-			Places places, String elsewhere, Level moving) {
-		return items(listing, level, places, elsewhere, moving, null);
-	}
-
-	/**
-	 * As above; stays is null unless a library is chosen. Then the files
-	 * are what comes, shown plain, and stays stands under main.frag.
+	 * @param stays     what stands under main.frag while a library is
+	 *                  chosen, its files shown plain, else null
 	 */
 	public static List<Item> items(Listing listing, Level level,
 			Places places, String elsewhere, Level moving, String stays) {

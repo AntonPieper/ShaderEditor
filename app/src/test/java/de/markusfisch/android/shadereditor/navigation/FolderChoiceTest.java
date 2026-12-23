@@ -120,7 +120,7 @@ public class FolderChoiceTest {
 								List.of(SKETCHES), Map.of(), "", ""))), null);
 
 		List<Item> top = FolderChoice.items(listing, TOP,
-				FolderChoiceTest::find, "Another folder", null);
+				FolderChoiceTest::find, "Another folder", null, null);
 		assertEquals(4, top.size());
 		assertEquals("Other places", top.get(1).heading());
 		assertEquals("Another folder", top.get(3).row().name());
@@ -158,11 +158,11 @@ public class FolderChoiceTest {
 
 		List<Item> items = FolderChoice.items(listing, TOP,
 				FolderChoiceTest::find, null,
-				Level.root("library0").enter("fx"));
+				Level.root("library0").enter("fx"), null);
 		assertEquals(List.of("Shaders"), names(items, Tap.ENTER));
 		assertEquals(List.of("drafts", "a.frag", "Sketches"), dimmed(items));
 		assertEquals(List.of("drafts"), names(FolderChoice.items(listing, TOP,
-				FolderChoiceTest::find, null, TOP), Tap.ENTER));
+				FolderChoiceTest::find, null, TOP, null), Tap.ENTER));
 	}
 
 	@Test
@@ -210,7 +210,7 @@ public class FolderChoiceTest {
 
 	private static List<Item> choose(Listing listing) {
 		return FolderChoice.items(listing, TOP, FolderChoiceTest::find, null,
-				null);
+				null, null);
 	}
 
 	private static Recent find(String key) {
