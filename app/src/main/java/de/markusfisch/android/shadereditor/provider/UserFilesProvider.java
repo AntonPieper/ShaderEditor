@@ -229,6 +229,8 @@ public class UserFilesProvider extends DocumentsProvider {
 			flags |= Document.FLAG_SUPPORTS_DELETE |
 					Document.FLAG_SUPPORTS_RENAME;
 		}
+		// Android says null where the time is not known.
+		long modified = file.lastModified();
 		result.newRow()
 				.add(Document.COLUMN_DOCUMENT_ID, id)
 				.add(Document.COLUMN_DISPLAY_NAME, name)
@@ -237,7 +239,8 @@ public class UserFilesProvider extends DocumentsProvider {
 						: mimeType(name))
 				.add(Document.COLUMN_FLAGS, flags)
 				.add(Document.COLUMN_SIZE, folder ? null : file.length())
-				.add(Document.COLUMN_LAST_MODIFIED, file.lastModified());
+				.add(Document.COLUMN_LAST_MODIFIED,
+						modified > 0 ? modified : null);
 	}
 
 	// Shader files are plain text, so every text editor can open them.
