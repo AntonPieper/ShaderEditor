@@ -28,6 +28,7 @@ import androidx.preference.PreferenceGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -363,7 +364,8 @@ public class PreferencesFragment
 					Catalog catalog = new Catalog(() -> new Catalog.Opened(
 							new Site(CommunityHold.HOME, shelf,
 									communityExecutor,
-									new SiteTrust(app.getResources())), shelf),
+									new SiteTrust(app.getResources())), shelf,
+									Collections::emptyMap),
 							// Only what is stored is read.
 							() -> true, communityExecutor, handler::post);
 					catalog.read(() -> showHidden(shelf, all, catalog));

@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.community;
 
+import androidx.core.util.Supplier;
+
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
@@ -18,9 +20,9 @@ import java.util.concurrent.Executor;
 /**
  * Every shader of the site, in one list.
  *
- * What is stored stands at once. The site is asked when somebody goes in
- * and the list was never stored or is older than {@link #DAY_MS}, never
- * by looking at the first level. What comes in is listed apart from what stands until
+ * What is stored stands at once. The site is asked when somebody goes in,
+ * once per opening of the drawer (again after no answer), never by looking
+ * at the first level. What comes in is listed apart from what stands until
  * somebody looks anew, the first list too, and an answer that is no list
  * of the site costs nothing that stands.
  *
@@ -32,15 +34,27 @@ import java.util.concurrent.Executor;
  * sorted on the executor.
  */
 public final class Catalog {
-	/** How old the list may be that is not asked for again. */
-	public static final long DAY_MS = 24 * 60 * 60 * 1000L;
-
 	public enum Order {
 		LIKES, NEWEST, NAME
 	}
 
-	/** What it works with, opened on the executor when first needed. */
-	public record Opened(Site site, Shelf shelf) {
+	/**
+	 * What it works with, opened on the executor when first needed. own:
+	 * the shaders of which some version is on the phone, each id with its
+	 * name, asked off the main thread.
+	 */
+	public record Opened(Site site, Shelf shelf,
+			Supplier<Map<String, String>> own) {
+	}
+
+	/** What a reload brought. */
+	public interface Reloaded {
+		/**
+		 * The shaders that are new and how many on the phone have an
+		 * update; null and 0 where the site gave no answer or nothing
+		 * stood before.
+		 */
+		void reloaded(List<Index.Shader> fresh, int updates);
 	}
 
 	public interface Opening {
@@ -57,10 +71,12 @@ public final class Catalog {
 	}
 
 	// The list as it was read once; byWas: each old id, what it leads to.
-	private record All(Site site, long at,
+	// reused: the was of the shaders that had an id another shader has now.
+	private record All(Site site,
 			Map<Order, List<Index.Shader>> ordered,
 			Map<String, Index.Shader> byId, Map<String, Index.Shader> byWas,
-			Set<String> kept, String report) {
+			Map<String, List<String>> reused, Set<String> kept,
+			Map<String, String> own, String report) {
 		Index.Shader find(String id) {
 			Index.Shader shader = byId.get(id);
 			return shader != null ? shader : byWas.get(id);
@@ -71,8 +87,15 @@ public final class Catalog {
 	private final Executor threads;
 	private final Executor main;
 	private final Connection connection;
-	// The checksums of the shaders found or brought to the phone.
+	// What is on the phone: the checksums of the listed versions found or
+	// brought there, and the ids of those there is any version of.
 	private final Set<String> kept = new HashSet<>();
+	// The ids of the shaders about to be removed: listed as gone already.
+	private final Set<String> leaving = new HashSet<>();
+	// Counts what was removed: what was counted before is out of date.
+	private int removals;
+	// What those of kept that are ids are called.
+	private final Map<String, String> names = new HashMap<>();
 	private Runnable changed;
 	private Opened opened;
 	private All all;
@@ -84,7 +107,11 @@ public final class Catalog {
 	private Set<String> before;
 	private List<Index.Shader> news = List.of();
 	private boolean entered;
+	// Whether the site answered since the drawer was opened.
+	private boolean answered;
 	private boolean reading;
+	// Who waits for the answer to a reload.
+	private Reloaded reloading;
 	private boolean asking;
 	private Site.Failure failure;
 	// Counts the looks and the answers that came: what was asked before
@@ -109,11 +136,15 @@ public final class Catalog {
 		this.changed = changed;
 	}
 
+	/** The drawer is opened: going in asks the site once more. */
+	public void reopen() {
+		answered = false;
+	}
+
 	/**
 	 * Somebody looks anew: all that is known stands, in order.
 	 *
 	 * @param entered whether they went in, so that the site may be asked
-	 *                for what is old or was never stored
 	 */
 	public void look(boolean entered) {
 		stands = all;
@@ -156,6 +187,58 @@ public final class Catalog {
 		}
 	}
 
+	/**
+	 * Somebody asks for it anew: the site is asked at once, and what it
+	 * answers stands, new ones and updates with it.
+	 */
+	public void reload(Reloaded done) {
+		read(() -> {
+			offline = !connection.isThere();
+			failure = null;
+			++since;
+			recount();
+			reloading = done;
+			if (!asking) {
+				send(opened.site().asking());
+			}
+			changed();
+		});
+	}
+
+	private void reloaded(Site.Failure why) {
+		Reloaded done = reloading;
+		if (done == null) {
+			return;
+		}
+		reloading = null;
+		List<Index.Shader> fresh = null;
+		int updates = 0;
+		if (why == null) {
+			if (stands != null) {
+				fresh = new ArrayList<>();
+				for (Index.Shader shader : all.byId().values()) {
+					// The one that stood, under the id it has or had.
+					Index.Shader had = null;
+					for (String id : shader.ids()) {
+						had = had != null ? had : stands.byId().get(id);
+					}
+					if (isHidden(shader)) {
+						continue;
+					} else if (had == null) {
+						fresh.add(shader);
+					} else if (!had.zip().sha256()
+							.equals(shader.zip().sha256()) && isKept(shader)) {
+						++updates;
+					}
+				}
+			}
+			stands = all;
+			findNews();
+		}
+		changed();
+		done.reloaded(fresh, updates);
+	}
+
 	// Shaders come to the phone and are let go without the list being read.
 	private void recount() {
 		All list = all;
@@ -163,23 +246,31 @@ public final class Catalog {
 			return;
 		}
 		Set<String> had = new HashSet<>(kept);
+		int asked = removals;
 		threads.execute(() -> {
-			Set<String> there = kept(opened.shelf(), list.byId().values());
+			Map<String, String> own = opened.own().get();
+			Set<String> there = kept(opened.shelf(), own,
+					list.byId().values());
 			Set<String> gone = new HashSet<>(had);
 			gone.removeAll(there);
 			if (!gone.isEmpty() || !had.containsAll(there)) {
 				main.execute(() -> {
+					if (asked != removals) {
+						recount();
+						return;
+					}
 					kept.removeAll(gone);
 					kept.addAll(there);
+					names.putAll(own);
 					changed();
 				});
 			}
 		});
 	}
 
-	private static Set<String> kept(Shelf shelf,
+	private static Set<String> kept(Shelf shelf, Map<String, String> own,
 			Iterable<Index.Shader> shaders) {
-		Set<String> kept = new HashSet<>();
+		Set<String> kept = new HashSet<>(own.keySet());
 		for (Index.Shader shader : shaders) {
 			if (shelf.hasShader(shader.zip().sha256())) {
 				kept.add(shader.zip().sha256());
@@ -283,6 +374,15 @@ public final class Catalog {
 		return shader == null && stands != null ? stands.find(id) : shader;
 	}
 
+	/**
+	 * The newest entry known for id, also one that came in since somebody
+	 * looked: what a tap takes.
+	 */
+	public Index.Shader latest(String id) {
+		Index.Shader now = all != null ? all.find(id) : null;
+		return now != null ? now : find(id);
+	}
+
 	/** Whether what is stored is being read. */
 	public boolean isReading() {
 		return reading;
@@ -331,8 +431,51 @@ public final class Catalog {
 		changed();
 	}
 
-	/** Whether shader is on the phone. */
+	/** Whether some version of shader is on the phone. */
 	public boolean isKept(Index.Shader shader) {
+		return !isLeaving(shader) && (isHere(shader) ||
+				!Collections.disjoint(kept, shader.ids()));
+	}
+
+	/** Whether there is something of it to remove, and it is not leaving. */
+	public boolean isRemovable(CommunityShaders.Versions versions) {
+		return versions.held() && !isLeaving(versions.shader());
+	}
+
+	/** Whether shader is about to be removed. */
+	public boolean isLeaving(Index.Shader shader) {
+		return !Collections.disjoint(leaving, shader.ids());
+	}
+
+	/** Shader is about to be removed; nothing of it is touched yet. */
+	public void leave(Index.Shader shader) {
+		leaving.add(shader.id());
+	}
+
+	/** Shader stays after all. */
+	public void stay(Index.Shader shader) {
+		leaving.removeAll(shader.ids());
+	}
+
+	/** What was about to be removed stays. */
+	public void stayAll() {
+		leaving.clear();
+	}
+
+	/** The shaders in removed were removed from the phone. */
+	public void left(List<Index.Shader> removed) {
+		++removals;
+		for (Index.Shader shader : removed) {
+			stay(shader);
+			kept.removeAll(shader.ids());
+			kept.remove(shader.zip().sha256());
+		}
+		// A ZIP another shader has is still there.
+		recount();
+	}
+
+	/** Whether the version this entry names is on the phone. */
+	public boolean isHere(Index.Shader shader) {
 		return kept.contains(shader.zip().sha256());
 	}
 
@@ -356,6 +499,7 @@ public final class Catalog {
 		if (now != null) {
 			all = now;
 			kept.addAll(now.kept());
+			names.putAll(now.own());
 		}
 	}
 
@@ -363,7 +507,7 @@ public final class Catalog {
 	private void ask() {
 		boolean wanted = entered;
 		entered = false;
-		if (asking || !wanted || !isOld(all != null ? all.at() : 0)) {
+		if (asking || !wanted || answered) {
 			return;
 		}
 		send(opened.site());
@@ -385,14 +529,20 @@ public final class Catalog {
 	private void send(Site site) {
 		asking = true;
 		int asked = since;
+		int removed = removals;
 		load(opened, site, (now, why) -> {
 			asking = false;
+			answered |= why == null;
 			know(why == null ? now : null);
+			if (removed != removals) {
+				recount();
+			}
 			if (seen == null) {
 				// The first visit, which finds nothing new in all of it.
 				see(all);
 			}
 			setFailure(why, asked != since);
+			reloaded(why);
 		});
 	}
 
@@ -417,7 +567,7 @@ public final class Catalog {
 				Site.Failure why = got != null ? got.offline() : failed;
 				try {
 					all = got != null
-							? read(with.site().at(from.root()), with.shelf(), got,
+							? read(with.site().at(from.root()), with, got,
 									report)
 							: null;
 				} catch (Index.Unreadable e) {
@@ -467,6 +617,25 @@ public final class Catalog {
 		return false;
 	}
 
+	/**
+	 * What is on the phone and in no list, as when its author took it off
+	 * the site: by the name it was opened under.
+	 */
+	public List<Index.Shader> unlisted() {
+		List<Index.Shader> unlisted = new ArrayList<>();
+		for (Map.Entry<String, String> own : names.entrySet()) {
+			Index.Shader shader = Index.Shader.unlisted(own.getKey(),
+					own.getValue());
+			if (find(shader.id()) == null && isKept(shader) &&
+					!isHidden(shader)) {
+				unlisted.add(shader);
+			}
+		}
+		Collections.sort(unlisted, (a, b) ->
+				a.name().compareToIgnoreCase(b.name()));
+		return unlisted;
+	}
+
 	// Every id the shader the site knows by id has or had, id itself too.
 	private Set<String> ids(String id) {
 		Set<String> ids = new HashSet<>();
@@ -476,6 +645,10 @@ public final class Catalog {
 			if (shader != null) {
 				ids.add(shader.id());
 				ids.addAll(shader.was());
+				List<String> reused = list.reused().get(shader.id());
+				if (reused != null) {
+					ids.addAll(reused);
+				}
 			}
 		}
 		return ids;
@@ -550,12 +723,6 @@ public final class Catalog {
 		}
 	}
 
-	// Also after a clock was set back, or the list would never be.
-	private boolean isOld(long at) {
-		long age = opened.shelf().now() - at;
-		return age < 0 || age >= DAY_MS;
-	}
-
 	private List<Index.Shader> of(All all, Order order,
 			String subject, Set<String> but) {
 		List<Index.Shader> shaders = new ArrayList<>();
@@ -572,22 +739,37 @@ public final class Catalog {
 
 	// null for a stored list of before the site said which file of a
 	// shader runs: none of it opens, so it is asked for again first.
-	private static All read(Site site, Shelf shelf, Site.Got got,
+	private static All read(Site site, Opened with, Site.Got got,
 			String report) throws Index.Unreadable {
 		if (got.offline() != null && !Index.saysEntry(got.bytes())) {
 			return null;
 		}
+		List<Index.Shader> listed = Index.all(new String(got.bytes(),
+				StandardCharsets.UTF_8), site.root());
+		Set<String> ids = new HashSet<>();
+		for (Index.Shader shader : listed) {
+			ids.add(shader.id());
+		}
 		Map<String, Index.Shader> byId = new HashMap<>();
 		Map<String, Index.Shader> byWas = new HashMap<>();
+		Map<String, List<String>> reused = new HashMap<>();
 		List<Index.Shader> newest = new ArrayList<>();
-		for (Index.Shader shader : Index.all(new String(got.bytes(),
-				StandardCharsets.UTF_8), site.root())) {
-			if (byId.put(shader.id(), shader) == null) {
-				newest.add(shader);
-				for (String was : shader.was()) {
-					if (!byWas.containsKey(was)) {
-						byWas.put(was, shader);
-					}
+		for (Index.Shader shader : listed) {
+			if (byId.containsKey(shader.id())) {
+				continue;
+			}
+			// An id that is a shader of its own now is no earlier one of
+			// another: what is on the phone under it is that shader's.
+			List<String> was = new ArrayList<>(shader.was());
+			if (was.removeAll(ids)) {
+				reused.put(shader.id(), shader.was());
+				shader = shader.withWas(was);
+			}
+			byId.put(shader.id(), shader);
+			newest.add(shader);
+			for (String old : was) {
+				if (!byWas.containsKey(old)) {
+					byWas.put(old, shader);
 				}
 			}
 		}
@@ -602,7 +784,8 @@ public final class Catalog {
 		ordered.put(Order.LIKES, likes);
 		ordered.put(Order.NEWEST, newest);
 		ordered.put(Order.NAME, name);
-		return new All(site, got.at(), ordered, byId, byWas,
-				kept(shelf, newest), report);
+		Map<String, String> own = with.own().get();
+		return new All(site, ordered, byId, byWas, reused,
+				kept(with.shelf(), own, newest), own, report);
 	}
 }

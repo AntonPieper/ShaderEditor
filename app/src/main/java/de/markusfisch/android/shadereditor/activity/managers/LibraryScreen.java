@@ -1804,6 +1804,19 @@ public final class LibraryScreen implements ShaderScreen {
 						files.sayLoading();
 					}
 
+					@Nullable
+					@Override
+					public Runnable onCloseOpen() {
+						if (!(open instanceof ProjectFile file)) {
+							return null;
+						}
+						String key = file.getProject().id();
+						ProjectPath path = file.getPath();
+						files.leave();
+						showNoFile();
+						return () -> openFile(key, path, false);
+					}
+
 					@Override
 					public void onOpenLibrary() {
 						libraryStart.openAgain();
@@ -1998,7 +2011,6 @@ public final class LibraryScreen implements ShaderScreen {
 			// for no file open.
 			@Override
 			public void onGone() {
-				steps.clear();
 				// A file of the library that went is followed by its newest, as a start
 				// whose file went (NAVIGATION 11.4); a file of another folder by
 				// nothing.
@@ -2006,11 +2018,7 @@ public final class LibraryScreen implements ShaderScreen {
 						? file.getProject().id()
 						: null;
 				// No shader of the database stands in for a file.
-				shaderManager.deselect();
-				open = nothing(OpenState.Kind.NOTHING);
-				forgetHeldMessage();
-				showOpen();
-				settlePasses(null);
+				showNoFile();
 				if (gone != null && holds.projects().isLibrary(gone)) {
 					showNewest(gone);
 				}
@@ -2301,6 +2309,16 @@ public final class LibraryScreen implements ShaderScreen {
 				host.showWallpaper();
 			}
 		});
+	}
+
+	// No file in place of the one that was open.
+	private void showNoFile() {
+		steps.clear();
+		shaderManager.deselect();
+		open = nothing(OpenState.Kind.NOTHING);
+		forgetHeldMessage();
+		showOpen();
+		settlePasses(null);
 	}
 
 	// The editor, or with nothing open a cover over it with a line that says

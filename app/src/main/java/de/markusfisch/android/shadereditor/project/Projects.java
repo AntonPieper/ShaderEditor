@@ -7,6 +7,8 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 
+import androidx.core.util.Consumer;
+
 import java.io.File;
 import java.io.IOException;
 import java.text.Normalizer;
@@ -21,6 +23,7 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.community.CommunityOpening;
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
+import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.Shelf;
 import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
@@ -322,6 +325,44 @@ public final class Projects {
 	public void communityFiles(Site.Fetched fetched,
 			CommunityOpening.Kept done) {
 		community(fetched, false, done);
+	}
+
+	/** See {@link CommunityShaders#versions}. On main. */
+	public void communityVersions(Index.Shader shader,
+			Consumer<CommunityShaders.Versions> done) {
+		ask(community -> community.versions(shader), done);
+	}
+
+	/** See {@link CommunityShaders#reopen}. On main. */
+	public void communityReopen(String session, Consumer<Shown> done) {
+		ask(community -> community.reopen(session), done);
+	}
+
+	private interface Question<T> {
+		T ask(CommunityShaders community);
+	}
+
+	// Community on the queue, after what was typed a moment ago is written;
+	// done gets the answer on main.
+	private <T> void ask(Question<T> question, Consumer<T> done) {
+		live().persist();
+		QUEUE.execute(() -> {
+			T answer = question.ask(community());
+			main.post(() -> done.accept(answer));
+		});
+	}
+
+	/** See {@link CommunityShaders#held}. On main. */
+	public void communityHeld(List<Index.Shader> shaders,
+			Consumer<List<CommunityShaders.Versions>> done) {
+		ask(community -> community.held(shaders), done);
+	}
+
+	/** See {@link CommunityShaders#remove}. On main. */
+	public void communityRemove(List<CommunityShaders.Versions> going,
+			Consumer<List<Index.Shader>> done) {
+		Set<String> open = live().ids();
+		ask(community -> community.remove(going, open), done);
 	}
 
 	/**

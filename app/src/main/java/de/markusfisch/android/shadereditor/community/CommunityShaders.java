@@ -28,7 +28,8 @@ import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
  * project, so unsaved text stays with the text it was typed into, one
  * renamed is the same, and the same ZIP of somebody else is another. Use
  * it on the queue the projects work on, so that what is let go is
- * decided after every text typed before was written.
+ * decided after every text typed before was written; {@link #names} only
+ * reads and may be asked from any thread but main.
  */
 public final class CommunityShaders {
 	private static final int SUM = 64;
@@ -104,8 +105,176 @@ public final class CommunityShaders {
 		}
 		Set<String> inUse = new HashSet<>(open);
 		inUse.add(id);
+		// And the version before it, which is offered with it.
+		for (Recent version : sessions.recent()) {
+			if (isOf(version, shader) &&
+					!sum(version.locator()).equals(sum)) {
+				inUse.add(version.id());
+				break;
+			}
+		}
 		letGo(inUse);
 		return new Shown(id, entry, false);
+	}
+
+	/**
+	 * What the phone holds of a shader. waits: the version opened last is
+	 * an older one than its entry's, so there is an update. older is the
+	 * session of the version to offer for the entry's: that one if waits,
+	 * else one with unsaved text before the one opened last; null where
+	 * there is none, and olderChanged whether it holds unsaved text or
+	 * values chosen for it. held: anything of it is there, bytes is what
+	 * only its ZIPs take, and changed whether any version holds something
+	 * of one's own. opened: when each version's session was opened last.
+	 */
+	public record Versions(Index.Shader shader, boolean waits, String older,
+			boolean olderChanged, boolean held, long bytes, boolean changed,
+			Map<String, Long> opened) {
+	}
+
+	public Versions versions(Index.Shader shader) {
+		return versions(shader, sessions.recent());
+	}
+
+	/** Those of shaders of which something is on the phone. */
+	public List<Versions> held(List<Index.Shader> shaders) {
+		List<Recent> recent = sessions.recent();
+		List<Versions> held = new ArrayList<>();
+		for (Index.Shader shader : shaders) {
+			Versions versions = versions(shader, recent);
+			if (versions.held()) {
+				held.add(versions);
+			}
+		}
+		return held;
+	}
+
+	private Versions versions(Index.Shader shader, List<Recent> recent) {
+		boolean waits = false;
+		boolean first = true;
+		boolean changed = false;
+		Recent older = null;
+		Set<String> sums = new HashSet<>();
+		sums.add(shader.zip().sha256());
+		Set<String> others = new HashSet<>();
+		Map<String, Long> opened = new HashMap<>();
+		for (Recent version : recent) {
+			if (version.locator().kind() != Kind.COMMUNITY) {
+				continue;
+			} else if (!isOf(version, shader)) {
+				others.add(sum(version.locator()));
+				continue;
+			}
+			String sum = sum(version.locator());
+			sums.add(sum);
+			opened.put(version.id(), version.opened());
+			changed |= holdsOwn(version);
+			if (!version.unsaved() && !shelf.hasShader(sum)) {
+				continue;
+			}
+			boolean entry = sum.equals(shader.zip().sha256());
+			if (first) {
+				first = false;
+				waits = !entry;
+			}
+			if (!entry && (older == null ||
+					!waits && version.unsaved() && !older.unsaved())) {
+				older = version;
+			}
+		}
+		boolean held = changed;
+		long bytes = 0;
+		for (String sum : sums) {
+			long size = shelf.size(sum);
+			held |= size > 0;
+			// One another shader has stays.
+			bytes += others.contains(sum) ? 0 : size;
+		}
+		return new Versions(shader, waits, older != null ? older.id() : null,
+				older != null && holdsOwn(older), held, bytes, changed,
+				opened);
+	}
+
+	private boolean holdsOwn(Recent version) {
+		return version.unsaved() || sessions.holdsChoices(version.id());
+	}
+
+	/**
+	 * The session of an older version, shown again and so the one opened
+	 * last; null when it is gone.
+	 */
+	public Shown reopen(String id) {
+		ProjectPath runs = sessions.running(id);
+		return runs != null && sessions.touch(id, shelf.now())
+				? new Shown(id, runs, false)
+				: null;
+	}
+
+	/**
+	 * Every version of the shaders in going goes, what was typed and
+	 * chosen too; a ZIP another shader has stays. One of which a version
+	 * is among open, or was opened since going was asked for, is wanted
+	 * again and left as it is. That is told by its time of opening being
+	 * another one, not a later one: the phone's clock may be set.
+	 *
+	 * @return those that went
+	 */
+	public List<Index.Shader> remove(List<Versions> going, Set<String> open) {
+		List<Recent> recent = sessions.recent();
+		List<Index.Shader> removed = new ArrayList<>();
+		Set<String> sums = new HashSet<>();
+		next:
+		for (Versions seen : going) {
+			List<Recent> versions = new ArrayList<>();
+			for (Recent version : recent) {
+				if (!isOf(version, seen.shader())) {
+					continue;
+				} else if (!Long.valueOf(version.opened()).equals(
+						seen.opened().get(version.id())) ||
+						open.contains(version.id())) {
+					continue next;
+				}
+				versions.add(version);
+			}
+			removed.add(seen.shader());
+			sums.add(seen.shader().zip().sha256());
+			for (Recent version : versions) {
+				sums.add(sum(version.locator()));
+				sessions.forget(version.id());
+			}
+		}
+		for (Recent other : sessions.recent()) {
+			if (other.locator().kind() == Kind.COMMUNITY) {
+				sums.remove(sum(other.locator()));
+			}
+		}
+		for (String sum : sums) {
+			shelf.drop(sum);
+		}
+		return removed;
+	}
+
+	/**
+	 * The shaders of which some version is on the phone: each id with the
+	 * name of the one opened last.
+	 */
+	public static Map<String, String> names(ProjectSessions sessions,
+			Shelf shelf) {
+		Map<String, String> names = new HashMap<>();
+		for (Recent version : sessions.recent()) {
+			if (version.locator().kind() == Kind.COMMUNITY &&
+					!names.containsKey(version.location()) &&
+					(version.unsaved() ||
+							shelf.hasShader(sum(version.locator())))) {
+				names.put(version.location(), version.name());
+			}
+		}
+		return names;
+	}
+
+	private static boolean isOf(Recent session, Index.Shader shader) {
+		return session.locator().kind() == Kind.COMMUNITY &&
+				shader.ids().contains(session.location());
 	}
 
 	// A version not shown before starts with what was chosen for the one
@@ -114,9 +283,7 @@ public final class CommunityShaders {
 	private void carry(Index.Shader shader, ZipProjectFiles files, String id,
 			ProjectPath entry) {
 		for (Recent other : sessions.recent()) {
-			if (other.locator().kind() == Kind.COMMUNITY &&
-					(other.location().equals(shader.id()) ||
-							shader.was().contains(other.location()))) {
+			if (isOf(other, shader)) {
 				ProjectPath was = sessions.running(other.id());
 				ChosenValues.carry(sessions, other.id(), was == null ||
 						files.paths().contains(was) ? entry : was, id, entry);
@@ -195,8 +362,9 @@ public final class CommunityShaders {
 		for (String id : sessions.ids(Kind.COMMUNITY)) {
 			String sum = sum(sessions.locator(id));
 			sums.put(id, sum);
+			// What was chosen for its controls is theirs, as text is.
 			if (open.contains(id) || id.equals(last) ||
-					sessions.holdsText(id)) {
+					sessions.holdsText(id) || sessions.holdsChoices(id)) {
 				keep.add(sum);
 			}
 		}

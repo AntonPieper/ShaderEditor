@@ -1071,4 +1071,40 @@
 	<string name="library_add_mine">Додати мою бібліотеку</string>
 	<string name="library_was_there">%1$s уже був і залишився як є</string>
 	<string name="library_stays">Маленький шейдер, щоб її спробувати. Залишається тут</string>
+	<string name="nav_update">Оновлення</string>
+	<string name="nav_updated">%1$s: оновлено</string>
+	<string name="nav_previous_version">Попередня версія</string>
+	<string name="nav_update_waits">Для «%1$s» є оновлення. Ваші зміни — у цій версії</string>
+	<string name="nav_open_update">Відкрити нову</string>
+	<string name="about_open_update">Відкрити оновлення</string>
+	<string name="about_open_previous">Відкрити попередню версію</string>
+	<string name="about_has_changes">У ній ваші зміни</string>
+	<string name="nav_reload">Оновити</string>
+	<string name="nav_nothing_new">Нічого нового</string>
+	<plurals name="nav_updates">
+		<item quantity="one">%d оновлення</item>
+		<item quantity="few">%d оновлення</item>
+		<item quantity="many">%d оновлень</item>
+		<item quantity="other">%d оновлення</item>
+	</plurals>
+	<string name="about_remove">Видалити з цього пристрою</string>
+	<string name="about_remove_size">%1$s · завантажиться знову під час відкриття</string>
+	<string name="nav_remove_all">Видалити всі · %1$s</string>
+	<string name="nav_removed_phone">%1$s: видалено з цього пристрою</string>
+	<string name="nav_remove_phone_title">Видалити «%1$s» з цього пристрою?</string>
+	<string name="nav_remove_phone_changes">Ваші зміни в ньому також буде видалено.</string>
+	<string name="nav_stays_changed">«%1$s» лишається: у ньому ваші зміни.</string>
+	<string name="nav_stays_open">«%1$s» лишається: його відкрито.</string>
+	<plurals name="nav_removed_shaders">
+		<item quantity="one">Видалено %d шейдер.</item>
+		<item quantity="few">Видалено %d шейдери.</item>
+		<item quantity="many">Видалено %d шейдерів.</item>
+		<item quantity="other">Видалено %d шейдери.</item>
+	</plurals>
+	<plurals name="nav_stay_changed">
+		<item quantity="one">%d лишається: у ньому ваші зміни.</item>
+		<item quantity="few">%d лишаються: у них ваші зміни.</item>
+		<item quantity="many">%d лишаються: у них ваші зміни.</item>
+		<item quantity="other">%d лишаються: у них ваші зміни.</item>
+	</plurals>
 </resources>

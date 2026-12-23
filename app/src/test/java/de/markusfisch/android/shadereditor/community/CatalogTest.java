@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -48,6 +49,8 @@ public class CatalogTest {
 	private Catalog catalog;
 	private volatile boolean connected = true;
 	private volatile Site.Opener opener;
+	// The shaders of which the phone holds some version, id and name.
+	private volatile Map<String, String> onPhone = Map.of();
 
 	@Before
 	public void setUp() throws IOException {
@@ -72,7 +75,8 @@ public class CatalogTest {
 	// As the app makes it after its process died.
 	private Catalog catalog() {
 		return new Catalog(() -> new Catalog.Opened(new Site(ROOT, shelf,
-				pool, url -> opener.open(url)), shelf), () -> connected, own,
+				pool, url -> opener.open(url)), shelf, () -> onPhone),
+				() -> connected, own,
 				posted::add);
 	}
 
@@ -125,8 +129,10 @@ public class CatalogTest {
 		return server.opened().size();
 	}
 
-	private void nextDay() {
-		clock.addAndGet(Catalog.DAY_MS);
+	// The drawer is opened again, once the stored files are old.
+	private void later10Minutes() {
+		clock.addAndGet(Shelf.FRESH_MS);
+		catalog.reopen();
 	}
 
 	private static List<String> ids(List<Index.Shader> shaders) {
@@ -150,7 +156,7 @@ public class CatalogTest {
 			throws InterruptedException {
 		for (int i = 0; i < 3; ++i) {
 			look(false);
-			nextDay();
+			later10Minutes();
 			catalog = catalog();
 		}
 		assertNull(catalog.failure());
@@ -197,20 +203,116 @@ public class CatalogTest {
 	}
 
 	@Test
-	public void afterTheFirstVisitItIsAskedForOnceADay()
+	public void itIsAskedOncePerOpeningOfTheDrawer()
 			throws InterruptedException {
 		look(true);
 		clock.addAndGet(60 * 60 * 1000);
 		look(true);
-		catalog = catalog();
+		look(false);
 		look(true);
 		assertEquals(List.of("ben/B", "anna/A"), standing());
 		assertEquals(2, sent());
 
-		nextDay();
+		catalog.reopen();
 		look(false);
+		assertEquals("the first level asks nothing", 2, sent());
 		look(true);
 		assertEquals(4, sent());
+	}
+
+	@Test
+	public void noAnswerIsAskedForAgainInTheSameOpening()
+			throws InterruptedException {
+		server.on(ALL, "nonsense");
+		look(true);
+		assertNotNull(catalog.failure());
+		clock.addAndGet(Shelf.FRESH_MS);
+		list("anna/A 1");
+		look(true);
+		assertNull(catalog.failure());
+		assertEquals(List.of("anna/A"), later());
+	}
+
+	private final List<String> came = new ArrayList<>();
+
+	private void reload() throws InterruptedException {
+		catalog.reload((fresh, updates) -> came.add((fresh != null
+				? String.valueOf(fresh.size())
+				: "-") + " " + updates));
+		settle();
+	}
+
+	@Test
+	public void aReloadAsksAtOnceAndWhatItBringsStands() throws Exception {
+		look(true);
+		catalog.look(false);
+		int before = sent();
+		reload();
+		assertEquals(before + 2, sent());
+		assertEquals(List.of("0 0"), came);
+		onPhone = Map.of("anna/A", "A");
+		server.on(ALL, all("anna/A 1", "ben/B 5", "carl/C 2")
+				.replace(sum("anna/A"), sum("anna/new")));
+		came.clear();
+		reload();
+		assertEquals(List.of("1 1"), came);
+		assertEquals(List.of("ben/B", "carl/C", "anna/A"), standing());
+		assertEquals(List.of(), later());
+	}
+
+	@Test
+	public void aRenamedOneAtAReloadIsNotNew() throws Exception {
+		look(true);
+		catalog.look(false);
+		server.on(ALL, "{\"version\":1,\"fields\":[\"id\",\"name\"," +
+				"\"author\",\"zip\",\"bytes\",\"sha256\",\"likes\"," +
+				"\"was\",\"entry\"],\"shaders\":[[\"anna/Drizzle\"," +
+				"\"Drizzle\",\"anna\",\"zips/x.zip\",9,\"" + sum("anna/A") +
+				"\",1,[\"anna/A\"]],[\"ben/B\",\"B\",\"ben\"," +
+				"\"zips/y.zip\",9,\"" + sum("ben/B") + "\",5,[]]]}");
+
+		reload();
+
+		assertEquals(List.of("0 0"), came);
+	}
+
+	// Before there was a list, nothing of it is news.
+	@Test
+	public void theFirstListByAReloadSaysNothing() throws Exception {
+		opener = url -> {
+			throw new IOException("no answer");
+		};
+		look(true);
+		opener = server.opener();
+		reload();
+		assertEquals(List.of("- 0"), came);
+		assertEquals(List.of("ben/B", "anna/A"), standing());
+	}
+
+	@Test
+	public void aReloadWithoutAnAnswerSaysAsToday() throws Exception {
+		look(true);
+		catalog.look(false);
+		server.close();
+		reload();
+		assertEquals(List.of("- 0"), came);
+		assertTrue(catalog.isUnreached());
+		assertEquals(List.of("ben/B", "anna/A"), standing());
+	}
+
+	@Test
+	public void aTapTakesWhatCameInSinceTheLook()
+			throws InterruptedException {
+		look(true);
+		catalog.look(false);
+		later10Minutes();
+		list("ben/B 9", "anna/A 1", "carl/C 2");
+		look(true);
+		assertEquals(List.of("ben/B", "anna/A"), standing());
+		assertEquals(5, catalog.find("ben/B").likes());
+		assertEquals(9, catalog.latest("ben/B").likes());
+		assertEquals("carl/C", catalog.latest("carl/C").id());
+		assertNull(catalog.latest("dora/D"));
 	}
 
 	// Only going in asks: looking at the first level sends nothing, however
@@ -219,7 +321,7 @@ public class CatalogTest {
 	public void lookingAtTheFirstLevelAsksNothing()
 			throws InterruptedException {
 		look(true);
-		nextDay();
+		later10Minutes();
 		look(false);
 		catalog = catalog();
 		look(false);
@@ -232,7 +334,8 @@ public class CatalogTest {
 	public void aClockSetBackKeepsNoListForGood()
 			throws InterruptedException {
 		look(true);
-		clock.addAndGet(-400 * Catalog.DAY_MS);
+		clock.addAndGet(-400 * 24 * 60 * 60 * 1000L);
+		catalog.reopen();
 		look(true);
 		assertEquals(4, sent());
 	}
@@ -243,7 +346,7 @@ public class CatalogTest {
 		server.on(INDEX, "{\"version\":1}".getBytes(), "\"i\"");
 		server.on(ALL, all("anna/A 1").getBytes(), "\"a\"");
 		look(true);
-		nextDay();
+		later10Minutes();
 		look(true);
 		assertNull(catalog.failure());
 		assertEquals(List.of("anna/A"), standing());
@@ -274,7 +377,7 @@ public class CatalogTest {
 			throws InterruptedException {
 		look(true);
 		catalog.look(false);
-		nextDay();
+		later10Minutes();
 		list("dora/D 9", "anna/A 7", "ben/B 5");
 		look(true);
 		// The likes of what stands are those it stands by.
@@ -330,7 +433,7 @@ public class CatalogTest {
 	public void whatCameSinceTheLastVisitIsNewUntilItWasShown()
 			throws InterruptedException {
 		look(true);
-		nextDay();
+		later10Minutes();
 		list("dora/D 0", "ben/B 9", "anna/A 1", "carl/C 5");
 		// Somebody goes in: the list comes, and stands the next time.
 		look(true);
@@ -372,7 +475,7 @@ public class CatalogTest {
 	public void whatComesInDuringAVisitIsNewInTheNext()
 			throws InterruptedException {
 		look(true);
-		nextDay();
+		later10Minutes();
 		list("dora/D 0", "ben/B 9", "anna/A 1");
 		look(true);
 		catalog.see();
@@ -404,7 +507,7 @@ public class CatalogTest {
 				"{\"list\":", "{\"error\":\"busy\"}",
 				"{\"a\":\"" + "x".repeat(8 << 20) + "\"}"}) {
 			for (String file : List.of(INDEX, ALL)) {
-				nextDay();
+				later10Minutes();
 				server.on(INDEX, "{\"version\":1}");
 				list("anna/A 1");
 				server.on(file, nonsense);
@@ -422,7 +525,7 @@ public class CatalogTest {
 	public void withoutAConnectionWhatIsStoredStands()
 			throws InterruptedException {
 		look(true);
-		nextDay();
+		later10Minutes();
 		server.close();
 		look(true);
 		assertTrue(catalog.isUnreached());
@@ -486,7 +589,7 @@ public class CatalogTest {
 		connected = false;
 		look(true);
 		assertTrue(catalog.isOffline());
-		assertEquals(2, sent());
+		assertEquals(List.of("ben/B", "anna/A"), standing());
 	}
 
 	// Only a look hides or brings back: not what ends later, and not the
@@ -513,7 +616,7 @@ public class CatalogTest {
 	public void anAskingThatFailsLaterHidesNothing()
 			throws InterruptedException {
 		look(true);
-		nextDay();
+		later10Minutes();
 		server.close();
 		catalog.look(true);
 		assertFalse(catalog.isOffline());
@@ -541,7 +644,7 @@ public class CatalogTest {
 	public void anOldTimeoutDoesNotGreyAfterAShaderWasFetched()
 			throws InterruptedException {
 		look(true);
-		nextDay();
+		later10Minutes();
 		CountDownLatch arrived = new CountDownLatch(1);
 		CountDownLatch end = new CountDownLatch(1);
 		opener = hanging(arrived, end);
@@ -558,7 +661,7 @@ public class CatalogTest {
 	public void aQuestionOfBeforeTheLookDoesNotGreyAfterIt()
 			throws InterruptedException {
 		look(true);
-		nextDay();
+		later10Minutes();
 		CountDownLatch arrived = new CountDownLatch(1);
 		CountDownLatch end = new CountDownLatch(1);
 		opener = hanging(arrived, end);
@@ -605,7 +708,7 @@ public class CatalogTest {
 	@Test
 	public void aListThatCameIsNoFailure() throws InterruptedException {
 		look(true);
-		nextDay();
+		later10Minutes();
 		catalog.look(true);
 		Runnable answer = posted.poll(30, TimeUnit.SECONDS);
 		connected = false;
@@ -622,7 +725,7 @@ public class CatalogTest {
 		assertFalse(catalog.isLiked());
 		catalog.look(false);
 		assertFalse(catalog.isLiked());
-		nextDay();
+		later10Minutes();
 		list("anna/A 0", "ben/B 1");
 		look(true);
 		assertFalse(catalog.isLiked());
@@ -685,7 +788,7 @@ public class CatalogTest {
 	public void aHiddenShaderStaysHiddenWhenItIsRenamed() throws Exception {
 		look(true);
 		shelf.hide("anna/A");
-		nextDay();
+		later10Minutes();
 		server.on(ALL, "{\"version\":1,\"fields\":[\"id\",\"name\"," +
 				"\"author\",\"zip\",\"bytes\",\"sha256\",\"likes\"," +
 				"\"was\",\"entry\"],\"shaders\":[[\"anna/Ann\",\"Ann\",\"anna\"," +
@@ -708,7 +811,7 @@ public class CatalogTest {
 		list("anna/Rain 1", "ben/B 5");
 		look(true);
 		look(true);
-		nextDay();
+		later10Minutes();
 		server.on(ALL, "{\"version\":1,\"fields\":[\"id\",\"name\"," +
 				"\"author\",\"zip\",\"bytes\",\"sha256\",\"likes\"," +
 				"\"was\",\"entry\"],\"shaders\":[[\"anna/Drizzle\",\"Drizzle\"," +
@@ -738,6 +841,62 @@ public class CatalogTest {
 		assertEquals(List.of("ben/B"), standing());
 		assertTrue(catalog.isHidden("anna/Drizzle"));
 		assertFalse(catalog.isHidden("ben/B"));
+	}
+
+	// Rain became Drizzle and its author made another Rain: what the
+	// phone has as Rain is the new one's, and who hid Rain still does not
+	// see Drizzle. What no list has is named as the phone knows it.
+	@Test
+	public void anIdUsedAgainIsNobodysEarlierOne() throws Exception {
+		onPhone = Map.of("anna/Rain", "Rain", "carl/Gone", "Gone");
+		server.on(ALL, "{\"version\":1,\"fields\":[\"id\",\"name\"," +
+				"\"author\",\"zip\",\"bytes\",\"sha256\",\"likes\"," +
+				"\"was\",\"entry\"],\"shaders\":[[\"anna/Drizzle\"," +
+				"\"Drizzle\",\"anna\",\"zips/x.zip\",9,\"" +
+				sum("anna/Drizzle") + "\",1,[\"anna/Rain\"]],[\"anna/Rain\"," +
+				"\"Rain\",\"anna\",\"zips/y.zip\",9,\"" + sum("anna/Rain") +
+				"\",5,[]]]}");
+		look(true);
+		assertFalse(catalog.isKept(catalog.latest("anna/Drizzle")));
+		assertTrue(catalog.isKept(catalog.latest("anna/Rain")));
+		assertEquals(List.of("carl/Gone"), ids(catalog.unlisted()));
+		hide("anna/Rain", true);
+		assertTrue(catalog.isHidden("anna/Drizzle"));
+	}
+
+	// Another shader may have the same ZIP: it is looked for again.
+	@Test
+	public void afterARemovalTheShelfIsCountedAgain() throws Exception {
+		shelf.putShader(sum("ben/B"), new byte[]{1});
+		look(true);
+		catalog.look(false);
+		Index.Shader shader = catalog.find("ben/B");
+
+		catalog.left(List.of(shader));
+		Runnable counted = posted.poll(30, TimeUnit.SECONDS);
+		assertNotNull("not counted again", counted);
+		counted.run();
+
+		assertTrue(catalog.isHere(shader));
+	}
+
+	@Test
+	public void whatWasCountedBeforeARemovalIsCountedAgain()
+			throws Exception {
+		onPhone = Map.of("anna/A", "A");
+		look(true);
+		catalog.look(false);
+		onPhone = Map.of("anna/A", "A", "ben/B", "B");
+		catalog.look(false);
+		Runnable counted = posted.poll(30, TimeUnit.SECONDS);
+		Index.Shader shader = catalog.find("ben/B");
+		catalog.leave(shader);
+		onPhone = Map.of("anna/A", "A");
+		catalog.left(List.of(shader));
+
+		counted.run();
+
+		assertFalse(catalog.isKept(shader));
 	}
 
 	// A list stored before the site said which file runs is no list to

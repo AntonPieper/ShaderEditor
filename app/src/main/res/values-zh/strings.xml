@@ -963,4 +963,31 @@
 	<string name="library_add_mine">添加我的库</string>
 	<string name="library_was_there">%1$s 已经存在，保持原样</string>
 	<string name="library_stays">用来试用它的小着色器。留在这里</string>
+	<string name="nav_update">有更新</string>
+	<string name="nav_updated">“%1$s”已更新</string>
+	<string name="nav_previous_version">上一版本</string>
+	<string name="nav_update_waits">“%1$s”有更新。你的改动在此版本中</string>
+	<string name="nav_open_update">打开更新</string>
+	<string name="about_open_update">打开更新</string>
+	<string name="about_open_previous">打开上一版本</string>
+	<string name="about_has_changes">其中有你的改动</string>
+	<string name="nav_reload">重新加载</string>
+	<string name="nav_nothing_new">没有新内容</string>
+	<plurals name="nav_updates">
+		<item quantity="other">%d 个更新</item>
+	</plurals>
+	<string name="about_remove">从本机删除</string>
+	<string name="about_remove_size">%1$s · 打开时会重新下载</string>
+	<string name="nav_remove_all">全部删除 · %1$s</string>
+	<string name="nav_removed_phone">已从本机删除“%1$s”</string>
+	<string name="nav_remove_phone_title">从本机删除“%1$s”？</string>
+	<string name="nav_remove_phone_changes">你对它做的改动也会一并删除。</string>
+	<string name="nav_stays_changed">“%1$s”保留：其中有你的改动。</string>
+	<string name="nav_stays_open">“%1$s”保留：它正打开着。</string>
+	<plurals name="nav_removed_shaders">
+		<item quantity="other">已删除 %d 个着色器。</item>
+	</plurals>
+	<plurals name="nav_stay_changed">
+		<item quantity="other">%d 个保留：其中有你的改动。</item>
+	</plurals>
 </resources>

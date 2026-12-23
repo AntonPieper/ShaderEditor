@@ -15,6 +15,7 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
@@ -66,7 +67,8 @@ public class ArrivalTest {
 	// As the app makes it when its process starts.
 	private void process() {
 		catalog = new Catalog(() -> new Catalog.Opened(new Site(ROOT, shelf,
-				pool, server.opener()), shelf), () -> true, own,
+				pool, server.opener()), shelf, Collections::emptyMap),
+				() -> true, own,
 				posted::add);
 		arrival = new Arrival(catalog, new Arrival.Then() {
 			@Override
@@ -157,6 +159,18 @@ public class ArrivalTest {
 		arrive("cleo/C");
 		assertEquals(List.of("cleo/C"), opened);
 		assertTrue(sent() > before);
+	}
+
+	// The page the link was on may show a newer version of one listed.
+	@Test
+	public void aLinkAsksThoughTheSiteAnsweredBefore()
+			throws InterruptedException {
+		arrive("ben/B");
+		clock.addAndGet(Shelf.FRESH_MS);
+		long before = lists();
+		arrive("ben/B");
+		assertEquals(1, lists() - before);
+		assertEquals(List.of("ben/B", "ben/B"), opened);
 	}
 
 	// How often the list itself was asked for.

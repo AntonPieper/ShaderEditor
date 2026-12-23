@@ -38,6 +38,8 @@ public final class Arrival {
 	public void start(String id) {
 		this.id = id;
 		asked = false;
+		// The page the link was on may be newer than what was answered.
+		catalog.reopen();
 		catalog.look(true);
 		step();
 	}
