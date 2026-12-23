@@ -354,18 +354,23 @@ public final class ShaderEngine {
 	// last there, set again.
 	public void setPlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture, @Nullable Drawn earlier) {
-		var state = earlier != null ? earlier.state : null;
+		// Only the first plan of an engine takes it, after another file it
+		// starts anew; and it is set before the plan, which may draw at once.
+		var state = earlier != null && shaders.requested() == 0
+				? earlier.state : null;
 		var world = state != null && Preparation.sameFiles(
 				earlier.last.shader().preparation().author(),
 				preparation.author()) ? earlier.last.world() : new Object();
+		if (earlier != null) {
+			earlier.state = null;
+		}
+		if (state != null) {
+			kept = state;
+		}
 		shaders.offer(new Offer(
 				new PlanShader(preparation, quality, AS_PREPARED.textureFix()),
 				preparation, 0, AS_PREPARED, picture, world),
 				earlier != null ? earlier.offer : null);
-		if (state != null) {
-			kept = state;
-			earlier.state = null;
-		}
 	}
 
 	// Any thread, also once the context is lost. What draws or drew last,
@@ -378,7 +383,8 @@ public final class ShaderEngine {
 		}
 		var last = shaders.latest();
 		var state = kept;
-		boolean goesOn = state != null && state.world == offer.world() &&
+		boolean goesOn = state != null && !restartAsked.get() &&
+				state.world == offer.world() &&
 				last != null && last.picture().equals(picture);
 		offer = offer.unheard();
 		return new Drawn(offer, goesOn ? last.unheard() : offer,

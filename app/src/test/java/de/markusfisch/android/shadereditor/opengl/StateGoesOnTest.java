@@ -463,6 +463,60 @@ public class StateGoesOnTest {
 		assertEquals(0f, last("state")[2], 0f);
 	}
 
+	// Asked for, but no frame came before the turn.
+	@Test
+	public void aRestartRightBeforeATurnStartsAnew() {
+		var fixed = sim("#pragma se target size=4x2");
+		show(fixed, 3);
+		engine.restart();
+		pause();
+		var drawn = engine.drawn("main.frag");
+		turn().setPlan(fixed, 1f, "main.frag", drawn);
+		frame();
+		assertEquals(0f, last("state")[2], 0f);
+	}
+
+	// Nor does the next turn bring it back.
+	@Test
+	public void anotherFileFirstAfterATurnStartsAnew() {
+		var fixed = sim("#pragma se target size=4x2");
+		show(fixed, 3);
+		pause();
+		var drawn = engine.drawn("main.frag");
+		turn().setPlan(sim("// b"), 1f, "b.frag", null);
+		frame();
+		engine.setPlan(fixed, 1f, "main.frag", drawn);
+		frame();
+		assertEquals(0f, last("state")[2], 0f);
+		turn().setPlan(fixed, 1f, "main.frag", drawn);
+		frame();
+		assertEquals(0f, last("state")[2], 0f);
+	}
+
+	@Test
+	public void aRunWithAStateAlreadyTakenStartsAnew() {
+		show(sim(""), 3);
+		pause();
+		var drawn = engine.drawn("main.frag");
+		resume();
+		engine.setPlan(sim(""), 1f, "main.frag", drawn);
+		frame();
+		assertEquals(0f, last("state")[2], 0f);
+	}
+
+	// The GL thread may draw once more before it pauses: the clock of the
+	// pass is of the same frame as its pixels.
+	@Test
+	public void aFrameDrawnAfterTheStateWasTakenDoesNotCount() {
+		show(sim("#pragma se target steps=3"), 3);
+		assertEquals(8f, last("state")[2], 0f);
+		engine.keepState();
+		frame();
+		engine.onContextLost();
+		resume();
+		assertEquals(11f, last("state")[2], 0f);
+	}
+
 	@Test
 	public void aRunAfterATurnStartsAnew() {
 		var fixed = sim("#pragma se target size=4x2");

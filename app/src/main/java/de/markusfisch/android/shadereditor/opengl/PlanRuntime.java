@@ -999,7 +999,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			if (clocks[i] != null && before != null &&
 					before.fps == clocks[i].fps &&
 					before.steps == clocks[i].steps) {
-				clocks[i] = before.copy();
+				clocks[i] = before;
 				if (!schedule.keepsHistory(i)) {
 					clocks[i].dueNow();
 				}
