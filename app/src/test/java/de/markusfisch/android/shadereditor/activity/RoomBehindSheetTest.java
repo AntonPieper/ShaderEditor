@@ -53,8 +53,7 @@ import de.markusfisch.android.shadereditor.widget.CodeView;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {23, 35}, qualifiers = "w411dp-h923dp-port-420dpi",
 		shadows = {RoomBehindSheetTest.Keyboard.class,
-				RoomBehindSheetTest.Input.class},
-		instrumentedPackages = "de.markusfisch.android.shadereditor.view")
+				RoomBehindSheetTest.Input.class})
 public class RoomBehindSheetTest {
 	@Rule
 	public final Screens screens = new Screens();
