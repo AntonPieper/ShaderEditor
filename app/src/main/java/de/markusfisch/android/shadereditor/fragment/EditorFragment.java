@@ -443,9 +443,14 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		shownEditor().goTo();
 	}
 
-	/** Give the code the focus and the keyboard. */
+	/**
+	 * Give the code the focus, and the keyboard once the window has its own:
+	 * as after a sheet or a page closed, where asking at once is dropped.
+	 */
 	public void showKeyboard() {
-		SoftKeyboard.show(getActivity(), editor.getView());
+		View view = editor.getView();
+		view.requestFocus();
+		SoftKeyboard.restore(view, true);
 	}
 
 	/** Give the code the input focus, without the keyboard. */
