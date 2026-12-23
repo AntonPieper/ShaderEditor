@@ -26,6 +26,7 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -130,24 +131,23 @@ public class CommunityOpeningTest {
 		}
 
 		@Override
-		public void opened(Shown shown, Index.Shader shader) {
+		public void opened(Shown shown, Index.Shader shader,
+				CommunityShaders.Versions versions, Site.Failure instead) {
 			opened.add(shown);
 			this.shader = shader;
+			// As the screen: without a connection nothing is said.
+			if (instead != null) {
+				if (instead.why() != Site.Failure.Why.OFFLINE) {
+					failed.add(instead);
+				}
+			} else if (versions != null && versions.waits()) {
+				said.add(shader == null ? "waits" : versions.older());
+			}
 		}
 
 		@Override
 		public void failed(Site.Failure failure) {
 			failed.add(failure);
-		}
-
-		@Override
-		public void updateWaits() {
-			said.add("waits");
-		}
-
-		@Override
-		public void updated(String older) {
-			said.add(older);
 		}
 
 		void tap(Index.Shader shader) {
@@ -308,7 +308,7 @@ public class CommunityOpeningTest {
 		BlockingQueue<Runnable> posted = new LinkedBlockingQueue<>();
 		Catalog catalog = new Catalog(() -> new Catalog.Opened(new Site(ROOT,
 				app.shelf, Runnable::run, server.opener()), app.shelf,
-				() -> CommunityShaders.ids(app.projects.sessions, app.shelf)),
+				() -> CommunityShaders.names(app.projects.sessions, app.shelf)),
 				() -> true, Runnable::run, posted::add);
 		boolean[] read = {false};
 		catalog.read(() -> read[0] = true);
@@ -1005,5 +1005,52 @@ public class CommunityOpeningTest {
 		app.take(ink());
 		assertArrayEquals(Resources.bytes("ink.zip"),
 				Files.readAllBytes(kept.toPath()));
+	}
+
+	// Taken off the site, a shader is opened as the phone has it.
+	@Test
+	public void whatNoListHasOpensAsThePhoneKeepsIt() throws Exception {
+		App app = app();
+		app.take(version(1));
+		Shown second = app.take(version(2));
+		CommunityShaders shaders = new CommunityShaders(app.projects.sessions,
+				app.shelf);
+
+		assertEquals(Map.of("anna/A", "A"),
+				CommunityShaders.names(app.projects.sessions, app.shelf));
+		assertEquals(second.id(), shaders.last("anna/A").id());
+		assertNull(shaders.last("anna/B"));
+	}
+
+	// The site answers, but what it sends for the new version is none.
+	@Test
+	public void theOldOneOpensWhereTheNewOneIsNoShader() throws Exception {
+		App app = app();
+		Shown first = app.take(version(1));
+		Index.Shader second = served("anna/A", one("A.frag", "// 2\n" + MAIN));
+		server.on(second.zip().url().substring("https:/".length()),
+				"a login page".getBytes(), "\"x\"");
+
+		app.tap(second);
+		app.projects.settle();
+
+		assertEquals(2, app.opened.size());
+		assertEquals(first.id(), app.opened.get(1).id());
+		assertEquals(1, app.failed.size());
+		assertEquals(Site.Failure.Why.DAMAGED, app.failed.get(0).why());
+	}
+
+	@Test
+	public void theVersionOfferedIsNotLetGoByItsUpdate() throws Exception {
+		App app = app();
+		app.take(version(1));
+		for (int i = 1; i < Shelf.SHADERS; ++i) {
+			app.take(served("ben/B" + i, one("B" + i + ".frag",
+					"// " + i + "\n" + MAIN)));
+		}
+		app.take(version(2));
+
+		assertNotNull(new CommunityShaders(app.projects.sessions, app.shelf)
+				.reopen(app.said.get(0)));
 	}
 }

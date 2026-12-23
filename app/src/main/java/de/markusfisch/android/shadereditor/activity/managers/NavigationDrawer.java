@@ -1945,7 +1945,12 @@ public class NavigationDrawer implements ShaderList {
 		Level level = browser.level();
 		if (others != null && others.areIn(level) && !Explore.EXAMPLES.equals(
 				Explore.place(level.path()))) {
-			others.reload(() -> refresh.setRefreshing(false));
+			others.reload(said -> {
+				refresh.setRefreshing(false);
+				if (said != null) {
+					refresh.announceForAccessibility(said);
+				}
+			});
 			return;
 		}
 		if (browser.folder() != null) {

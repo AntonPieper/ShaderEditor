@@ -330,6 +330,8 @@ public final class Projects {
 	/** See {@link CommunityShaders#versions}. On main. */
 	public void communityVersions(Index.Shader shader,
 			Consumer<CommunityShaders.Versions> done) {
+		// What was typed a moment ago counts too.
+		live().persist();
 		QUEUE.execute(() -> {
 			CommunityShaders.Versions versions = community().versions(shader);
 			main.post(() -> done.accept(versions));
@@ -340,6 +342,14 @@ public final class Projects {
 	public void communityReopen(String session, Consumer<Shown> done) {
 		QUEUE.execute(() -> {
 			Shown shown = community().reopen(session);
+			main.post(() -> done.accept(shown));
+		});
+	}
+
+	/** See {@link CommunityShaders#last}. On main. */
+	public void communityLast(String id, Consumer<Shown> done) {
+		QUEUE.execute(() -> {
+			Shown shown = community().last(id);
 			main.post(() -> done.accept(shown));
 		});
 	}
