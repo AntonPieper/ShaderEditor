@@ -372,6 +372,7 @@ public class CodeView extends View {
 	// A request before the window has the focus is dropped.
 	private boolean keyboardOnFocus;
 	private boolean caretIntoViewWhenLaidOut;
+	private int[] scrollWhenLaidOut;
 	// With it, a place is shown as a jump shows it, not just in view.
 	private boolean showWhenLaidOut;
 	// The axis a drag is locked to.
@@ -971,9 +972,27 @@ public class CodeView extends View {
 		postInvalidateOnAnimation();
 	}
 
+	// Where the view was left in this document. Before its first size the
+	// range of the text is not known: it waits for that.
+	public void restoreScroll(int x, int y) {
+		scrollTo(x, y);
+		if (getWidth() == 0 || getHeight() == 0) {
+			scrollWhenLaidOut = new int[]{x, y};
+		}
+	}
+
+	// x and y, also while a scroll waits for the first size.
+	@NonNull
+	public int[] scroll() {
+		return scrollWhenLaidOut != null
+				? scrollWhenLaidOut.clone()
+				: new int[]{getScrollX(), getScrollY()};
+	}
+
 	// Kept inside the range of the text.
 	@Override
 	public void scrollTo(int x, int y) {
+		scrollWhenLaidOut = null;
 		caretIntoViewWhenLaidOut = false;
 		scrollInside(x, y);
 	}
@@ -988,7 +1007,10 @@ public class CodeView extends View {
 			chooseRow();
 		}
 		placeRow();
-		if (h < oldh && !isFocused() && !found.isEmpty()) {
+		if (scrollWhenLaidOut != null && w > 0 && h > 0) {
+			scrollInside(scrollWhenLaidOut[0], scrollWhenLaidOut[1]);
+			scrollWhenLaidOut = null;
+		} else if (h < oldh && !isFocused() && !found.isEmpty()) {
 			// The keyboard came up for Find's field after the jump: the
 			// match goes where Find puts one.
 			showFound();

@@ -204,7 +204,7 @@ public final class OpenProject {
 	 * before, where the deletion may have changed that, else null.
 	 */
 	public record Undo(ProjectPath path, FileTexts.Stored stored,
-			boolean shown, ProjectPath ran) {
+			boolean shown, ProjectPath ran, int[] scroll) {
 	}
 
 	// The file is back as it was stored before it was deleted.
@@ -279,6 +279,8 @@ public final class OpenProject {
 			new HashMap<>();
 	// Opened or shown most recently last.
 	private final Set<ProjectPath> recent = new LinkedHashSet<>();
+	// Where each file was left, also while its document is not in memory.
+	private final OpenedFiles openedFiles = new OpenedFiles();
 	private final String id;
 	private final String name;
 	private final String location;
@@ -806,33 +808,33 @@ public final class OpenProject {
 		return record != null ? record.document() : null;
 	}
 
-	// Such as where it scrolled to; it goes with the document.
-	public Object editorState(ProjectPath path) {
-		FileRecord record = loaded(path);
-		return record != null ? record.state : null;
+	// Where path was left: the scroll of the editor, x and y, or null.
+	public int[] scroll(ProjectPath path) {
+		return openedFiles.scroll(path);
 	}
 
-	public void setEditorState(ProjectPath path, Object state) {
-		FileRecord record = loaded(path);
-		if (record != null) {
-			record.state = state;
+	// The file in the editor is left or about to be: its scroll is where it
+	// is shown again. Not for a file that is not in memory, or gone.
+	public void keepPlace(ProjectPath path, int[] scroll) {
+		if (document(path) != null && scroll != null) {
+			openedFiles.keep(path, scroll);
 		}
 	}
 
 	/**
 	 * Run runs, the copy of what ran, and load shown, the copy of the file
-	 * in the editor, with the selection and the editor state that file had,
+	 * in the editor, with the selection and the scroll that file had,
 	 * as a file opened again comes back where it was; done after.
 	 */
 	public void takeCopy(ProjectPath runs, ProjectPath shown,
-			Document.Selection selection, Object state, Runnable done) {
+			Document.Selection selection, int[] scroll, Runnable done) {
 		runThisFile(runs);
 		load(shown, ProjectStore.UNKNOWN, problem -> {
 			Document document = problem == null ? document(shown) : null;
 			if (document != null && selection.end() <=
 					document.text().length()) {
 				document.select(selection.anchor(), selection.head());
-				setEditorState(shown, state);
+				keepPlace(shown, scroll);
 			}
 			done.run();
 		});
@@ -1616,7 +1618,8 @@ public final class OpenProject {
 							failed.reason()));
 				} else {
 					deleted(move, held, stored[0] == null ? null
-							: new Undo(path, stored[0], shows, ran), done);
+							: new Undo(path, stored[0], shows, ran,
+									openedFiles.scroll(path)), done);
 				}
 			});
 		});
@@ -1633,6 +1636,9 @@ public final class OpenProject {
 			if (change instanceof ProjectStore.Refused refused) {
 				done.done(new Refused(refused.refusal(), refused.reason()));
 				return;
+			}
+			if (undo.scroll() != null) {
+				openedFiles.keep(undo.path(), undo.scroll());
 			}
 			++generation;
 			event(new Restored(undo.path()));
@@ -1680,6 +1686,7 @@ public final class OpenProject {
 			kept = new Selection(kept.shown(), null, kept.opened());
 			chosen = null;
 		}
+		openedFiles.follow(move);
 		++generation;
 		worker.execute(() -> follow(sessions, id, move));
 		Deleted deleted = new Deleted(move.from(), undo);
@@ -1816,6 +1823,7 @@ public final class OpenProject {
 		// What was built is of the old paths.
 		++generation;
 		// Behind what was written to them meanwhile.
+		openedFiles.follow(move);
 		texts.follow(move);
 		worker.execute(() -> follow(sessions, id, move));
 		Renamed renamed = new Renamed(move.from(), move.to());
@@ -3046,7 +3054,6 @@ public final class OpenProject {
 	private void drop(FileRecord record) {
 		keepHistory(record);
 		recent.remove(record.path);
-		record.state = null;
 		record.runs = Runs.UNKNOWN;
 		record.runsRevision = record.runsAsked = -1;
 		left.put(record.path, new Closed(record.document().isModified()

@@ -1968,7 +1968,7 @@ public final class LibraryScreen implements ShaderScreen {
 						shaderViewManager.getQuality(),
 						shaderViewManager.getFrameRateLimit());
 				Document.Selection selection = document.selection();
-				Object state = editorFragment.getDocumentState();
+				int[] state = editorFragment.getDocumentState();
 				OtherShaders others = drawer.others();
 				String made = project.madeAs();
 				if (made != null && project.version() != null &&

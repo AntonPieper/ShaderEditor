@@ -321,6 +321,10 @@ public final class ProjectFileManager {
 			}
 			project.load(path, ProjectStore.UNKNOWN, problem -> {
 				boolean asks = problem == null && ask == asked && !destroyed;
+				if (asks) {
+					// Showing may drop the file left from memory.
+					keepPlace();
+				}
 				Document document = asks ? project.show(path) : null;
 				if (document == null) {
 					holds.release(project);
@@ -378,7 +382,7 @@ public final class ProjectFileManager {
 		project.setBeforeReading(() -> endTuning(true));
 		editor.showDocument(document, project.syntax(path),
 				project.scope(path, UniformTable.builtins()),
-				project.editorState(path),
+				project.scroll(path),
 				holds.projects().isLibrary(key) &&
 						Library.convertsShaderToy(path));
 		listener.onShown(shown);
@@ -396,6 +400,15 @@ public final class ProjectFileManager {
 		if (project != built ||
 				!Objects.equals(project.running(), builtEntry)) {
 			run();
+		}
+	}
+
+	// Of the file in the editor, while its document is in memory.
+	private void keepPlace() {
+		ProjectFile shown = file;
+		if (shown != null) {
+			shown.getProject().keepPlace(shown.getPath(),
+					editor.getDocumentState());
 		}
 	}
 
@@ -633,6 +646,7 @@ public final class ProjectFileManager {
 		endTuning(true);
 		tunedDocument = null;
 		tunedStates = null;
+		keepPlace();
 		file = null;
 		deciding = null;
 		stale = false;
@@ -643,7 +657,6 @@ public final class ProjectFileManager {
 		ran = null;
 		++adjustAsked;
 		OpenProject project = left.getProject();
-		project.setEditorState(left.getPath(), editor.getDocumentState());
 		project.setListener(null, null);
 		project.setBeforeReading(null);
 		holds.release(project);
@@ -700,6 +713,7 @@ public final class ProjectFileManager {
 		// Back in front, a bar that is still shown is pointed out again.
 		pointed = null;
 		if (file != null) {
+			keepPlace();
 			file.getProject().flush(() -> {
 			});
 		}
@@ -712,8 +726,7 @@ public final class ProjectFileManager {
 		if (saved == null) {
 			return null;
 		}
-		saved.getProject().setEditorState(saved.getPath(),
-				editor.getDocumentState());
+		keepPlace();
 		if (key == null) {
 			return null;
 		}
