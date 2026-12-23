@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="font_licences">Ліцензії</string>
+	<string name="git_clone_more">Клонувати репозиторій…</string>
+	<string name="git_clone_title">Клонувати репозиторій</string>
+	<string name="git_clone">Клонувати</string>
+	<string name="git_address">Адреса</string>
+	<string name="git_folder">Папка</string>
+	<string name="git_cloning">Клонування %s</string>
+	<string name="git_connecting">Підключення до %s…</string>
+	<string name="git_receiving">Отримання об’єктів: %1$d з %2$d</string>
+	<string name="git_resolving">Визначення змін: %1$d з %2$d</string>
+	<string name="git_checking_out">Видобування файлів: %1$d з %2$d</string>
+	<string name="git_not_an_address">Це не адреса репозиторію</string>
+	<string name="git_not_https">Введіть адресу, що починається з https://</string>
+	<string name="git_no_repository">%s не показує за цією адресою відкритого репозиторію</string>
+	<string name="git_no_connection">Немає з’єднання</string>
+	<string name="git_unreachable">%s недоступний</string>
+	<string name="git_broken">З’єднання перервалося. Нічого не збережено</string>
+	<string name="git_no_storage">Бракує місця. Нічого не збережено</string>
+	<string name="git_not_cloned">Не клоновано: %s</string>
+</resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="font_licences">授權</string>
+	<string name="git_clone_more">複製存放區…</string>
+	<string name="git_clone_title">複製存放區</string>
+	<string name="git_clone">複製</string>
+	<string name="git_address">網址</string>
+	<string name="git_folder">資料夾</string>
+	<string name="git_cloning">正在複製 %s</string>
+	<string name="git_connecting">正在連線至 %s…</string>
+	<string name="git_receiving">接收物件：%1$d/%2$d</string>
+	<string name="git_resolving">處理差異：%1$d/%2$d</string>
+	<string name="git_checking_out">簽出檔案：%1$d/%2$d</string>
+	<string name="git_not_an_address">這不是存放區的網址</string>
+	<string name="git_not_https">請輸入以 https:// 開頭的網址</string>
+	<string name="git_no_repository">%s 在此網址上沒有公開存放區</string>
+	<string name="git_no_connection">沒有網路連線</string>
+	<string name="git_unreachable">無法連線到 %s</string>
+	<string name="git_broken">連線中斷。未保留任何內容</string>
+	<string name="git_no_storage">儲存空間不足。未保留任何內容</string>
+	<string name="git_not_cloned">複製失敗：%s</string>
+</resources>

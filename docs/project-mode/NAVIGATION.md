@@ -767,6 +767,15 @@ Save in the menu while the bar shows: refused for that file, with the message `%
 
 **Files not in the editor.** Their conflicts are kept and resolved when the file is shown. On return to the app, one message names them all at once, `Changed outside ShaderEditor, with unsaved text: a.glsl, lib/noise.glsl`, instead of one message per file of which only the last could be read. A Save that is refused for them says so in its message, as before. In the drawer their rows, and the rows of the folders they are in, carry the "changed outside" mark of 6.1 (`ic_sync_problem` in `se_warning`, 16 dp, after the unsaved dot, spoken "changed outside"). Unsaved text whose file another app deleted or renamed, also with the folder it was in, is listed at the root of its folder, first, in a section `Not in this folder`, each file by its path from the root with its marks; a tap opens it with its bar. So is text that Reload from file replaced, when the process ended and the file was deleted before it was opened again: with no stored text to undo from, it is the file's unsaved text again. So is unsaved text whose storage cannot be asked at all: a provider that is gone, a permission that was taken back, a folder opened through the picker that was renamed outside. The list comes from what the project last found of each file, not from a listing, so it needs none: it holds where a folder on the way is gone and where the root cannot be listed, and the text opens from its journal. Before this, such text was reachable from nowhere once another file was shown. Auto-save (on switching files, on leaving the app) and Save on run (on Run) skip files in conflict without a message: the bar and the mark say it; before, every switch repeated one message per file.
 
+## 13. Git
+
+Decided 2026-12-23. The app is an editor in which one uses Git as it is; nothing is made in the user's name that shows as something else.
+
+- **Android 8 on, debug builds only.** The app stays on 6, without any entry there. The store build has no network and no Git until that is decided for it and Community alike.
+- **A folder is a repository when it holds `.git`.** No list, no database, no second state. Only in the app's own storage: folders opened from elsewhere keep their own client. Files are what they are elsewhere; a dot name is not listed, exported or searched.
+- **JGit as designed.** Network on threads of its own; what reads or writes the folders runs on the projects' one queue (FILES R2), then the project looks again, so open files follow section 12.
+- **Clone** (Open menu) takes a public repository over HTTPS without signing in and makes a folder at the top of the library. It is made in a hidden folder and renamed when whole: cancelled, failed or ended, nothing is left that shows.
+
 ## Decisions of 2026-11-12
 
 The owner took every open decision as recommended (option a in each):

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="font_licences">许可证</string>
+	<string name="git_clone_more">克隆仓库…</string>
+	<string name="git_clone_title">克隆仓库</string>
+	<string name="git_clone">克隆</string>
+	<string name="git_address">地址</string>
+	<string name="git_folder">文件夹</string>
+	<string name="git_cloning">正在克隆 %s</string>
+	<string name="git_connecting">正在连接 %s…</string>
+	<string name="git_receiving">接收对象：%1$d/%2$d</string>
+	<string name="git_resolving">处理差异：%1$d/%2$d</string>
+	<string name="git_checking_out">检出文件：%1$d/%2$d</string>
+	<string name="git_not_an_address">这不是仓库地址</string>
+	<string name="git_not_https">请输入以 https:// 开头的地址</string>
+	<string name="git_no_repository">%s 在此地址上没有公开仓库</string>
+	<string name="git_no_connection">无网络连接</string>
+	<string name="git_unreachable">无法访问 %s</string>
+	<string name="git_broken">连接中断。未保留任何内容</string>
+	<string name="git_no_storage">存储空间不足。未保留任何内容</string>
+	<string name="git_not_cloned">克隆失败：%s</string>
+</resources>

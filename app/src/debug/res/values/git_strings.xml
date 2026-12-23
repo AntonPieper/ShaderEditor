@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<!-- The page of the fonts lists the libraries too in this build. -->
+	<string name="font_licences">Licences</string>
+	<string name="git_clone_more">Clone repository…</string>
+	<string name="git_clone_title">Clone repository</string>
+	<string name="git_clone">Clone</string>
+	<string name="git_address">Address</string>
+	<string name="git_folder">Folder</string>
+	<string name="git_cloning">Cloning %s</string>
+	<string name="git_connecting">Connecting to %s…</string>
+	<string name="git_receiving">Receiving objects: %1$d of %2$d</string>
+	<string name="git_resolving">Resolving deltas: %1$d of %2$d</string>
+	<string name="git_checking_out">Checking out files: %1$d of %2$d</string>
+	<string name="git_not_an_address">This is not an address of a repository</string>
+	<string name="git_not_https">Enter the address that starts with https://</string>
+	<string name="git_no_repository">%s shows no public repository at this address</string>
+	<string name="git_no_connection">No connection</string>
+	<string name="git_unreachable">%s cannot be reached</string>
+	<string name="git_broken">The connection broke off. Nothing was kept</string>
+	<string name="git_no_storage">Not enough storage. Nothing was kept</string>
+	<string name="git_not_cloned">Not cloned: %s</string>
+</resources>
