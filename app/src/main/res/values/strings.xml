@@ -55,6 +55,7 @@
 	<string name="run_mode">Run mode</string>
 	<string name="update_delay">Update delay</string>
 	<string name="text_size">Text size</string>
+	<string name="number_text_size_label">Size in sp</string>
 	<string name="font">Font</string>
 	<string name="font_licences">Font licences</string>
 	<string name="use_ligatures">Use ligatures</string>
@@ -741,7 +742,6 @@
 	<string name="passes_size_chip_spoken">%1$s, %2$d by %3$d</string>
 	<string name="passes_size_fixed">Fixed size</string>
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
-	<string name="passes_size_other">Other…</string>
 	<string name="passes_error">error</string>
 	<string name="passes_warning">warning</string>
 	<string name="passes_starts_from">Starts from</string>
@@ -765,6 +765,20 @@
 	<string name="passes_limit">At most %1$d fps</string>
 	<string name="passes_limit_none">None</string>
 	<string name="passes_limit_menu">Frame rate limit</string>
+	<string name="passes_size_title">Size</string>
+	<string name="number_quality_label">Share of the screen</string>
+	<string name="number_size_label">Share or pixels</string>
+	<string name="number_quality_range" formatted="false">0.01 to 2, as 0.4, 40 % or 2/5</string>
+	<string name="number_size_range" formatted="false">Up to 1, as 0.4, 40 % or 2/5, or pixels as 432x960</string>
+	<string name="number_too_large">%1$d × %2$d is more than the %3$d this device allows</string>
+	<string name="number_set">Set</string>
+	<string name="number_other">Other…</string>
+	<string name="number_range">%1$d to %2$d</string>
+	<string name="number_range_file">%1$d to %2$d. %3$s says %4$d.</string>
+	<string name="passes_limit_field">Frames a second</string>
+	<string name="passes_limit_screen">This screen shows at most %1$d</string>
+	<string name="number_above_zero">A number above 0</string>
+	<string name="number_whole_above_zero">A whole number above 0</string>
 	<string name="passes_a11y_itself">itself</string>
 	<string name="passes_a11y_last">%1$s last frame</string>
 	<string name="passes_a11y_first">%1$s first frame</string>
@@ -780,7 +794,6 @@
 	<string name="tuning_done">Done</string>
 	<string name="tuning_step">Step %1$s</string>
 	<string name="tuning_step_title">Step</string>
-	<string name="tuning_step_other">Other…</string>
 	<string name="tuning_decrease">Decrease by %1$s</string>
 	<string name="tuning_increase">Increase by %1$s</string>
 	<string name="tuning_not_a_number">Not a number of this type</string>

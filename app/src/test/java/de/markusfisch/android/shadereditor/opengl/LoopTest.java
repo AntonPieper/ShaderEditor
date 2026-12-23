@@ -107,7 +107,7 @@ public class LoopTest {
 						drawn(engine, graph, pictures));
 				--engine.frame.frame;
 				engine.runtime.draw(engine.pipeline, engine.builtins(),
-						engine.frame, 0, true);
+						engine.frame, 0, Playback.Draw.AGAIN, false);
 				++engine.frame.frame;
 				assertEquals("again " + files, expected.get(f),
 						drawn(engine, graph, pictures));

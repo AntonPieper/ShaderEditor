@@ -29,6 +29,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -165,6 +166,8 @@ public class PreferencesFragment
 	@Override
 	public void onCreatePreferences(Bundle state, String rootKey) {
 		setPreferencesFromResource(R.xml.preferences, rootKey);
+		TextSizeSetting.listen(this, Objects.requireNonNull(
+				findPreference(Preferences.TEXT_SIZE)));
 		if (!requireContext().getPackageManager().hasSystemFeature(
 				PackageManager.FEATURE_LIVE_WALLPAPER)) {
 			PreferenceCategory wallpaper = findPreference("wallpaper");
@@ -291,6 +294,10 @@ public class PreferencesFragment
 		} else if (APP_ICON.equals(preference.getKey())) {
 			preference.setSummary(AppIcons.chosenName(requireContext()));
 		} else if (preference instanceof ListPreference) {
+			if (Preferences.TEXT_SIZE.equals(preference.getKey())) {
+				TextSizeSetting.list(requireContext(),
+						(ListPreference) preference);
+			}
 			preference.setSummary(((ListPreference) preference).getEntry());
 		} else if (preference instanceof PreferenceGroup) {
 			setSummaries((PreferenceGroup) preference);

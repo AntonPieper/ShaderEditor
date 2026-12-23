@@ -68,6 +68,7 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ControlPanel;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.NumberDialog;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
 import de.markusfisch.android.shadereditor.widget.TuningBar;
 
@@ -458,6 +459,10 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 				}, shaderViewManager);
 		tuningBar = activity.findViewById(R.id.tuning_bar);
+		// Tuning does not come back with a screen made again, nor does the
+		// field of its step.
+		NumberDialog.dismiss(activity.getSupportFragmentManager(),
+				TuningBar.STEP_FIELD);
 		// Over the code, never over the toolbar or Find above it.
 		tuningBar.setCeiling(activity.findViewById(R.id.content_frame));
 		tuningBar.addOnLayoutChangeListener((v, left, top, right, bottom,
@@ -528,9 +533,10 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
-					public void resize(@NonNull ProjectPath path, double scale,
+					public void resize(@NonNull ProjectPath path,
+							@NonNull String property,
 							@NonNull Runnable otherwise) {
-						resizePass(path, scale, otherwise);
+						resizePass(path, property, otherwise);
 					}
 
 					@Override
@@ -2399,7 +2405,8 @@ public final class LibraryScreen implements ShaderScreen {
 	// once, as for typing); then runs, as Run does. The
 	// text is read as it is now, not as it was built. Nothing is
 	// written when the line cannot be told for sure: otherwise runs.
-	private void resizePass(@NonNull ProjectPath path, double scale,
+	private void resizePass(@NonNull ProjectPath path,
+			@NonNull String property,
 			@NonNull Runnable otherwise) {
 		ProjectFile file = files.file();
 		if (file == null) {
@@ -2414,7 +2421,7 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 			Document document = file.getProject().document(path);
 			var edit = document != null
-					? PassLine.scale(document.text().toString(), scale)
+					? PassLine.size(document.text().toString(), property)
 					: null;
 			if (edit == null) {
 				otherwise.run();

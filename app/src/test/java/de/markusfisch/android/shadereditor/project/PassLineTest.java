@@ -8,7 +8,7 @@ import org.junit.Test;
 public class PassLineTest {
 	// The text after the edit, null where there is none.
 	private static String set(String text, double scale) {
-		var edit = PassLine.scale(text, scale);
+		var edit = PassLine.size(text, PassLine.scaleProperty(scale));
 		return edit == null
 				? null
 				: text.substring(0, edit.start()) + edit.text() +
