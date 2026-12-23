@@ -431,9 +431,9 @@
 		<item name="android:fontFeatureSettings">tnum</item>
 	</style>
 
-	<!-- One of the three pictures on the line of Explore: they come with
-		the app and are only looked at; the line is what is tapped. -->
-	<style name="Widget.ShaderEditor.ExplorePicture" parent="">
+	<!-- One of the two pictures at the end of a place's row: they are only
+		looked at; the row is what is tapped. -->
+	<style name="Widget.ShaderEditor.PlacePicture" parent="">
 		<item name="android:layout_width">26dp</item>
 		<item name="android:layout_height">33dp</item>
 		<item name="android:layout_marginStart">6dp</item>

@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import androidx.annotation.NonNull;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -61,6 +62,14 @@ public final class RunGuard {
 	public synchronized boolean holds(@NonNull String key,
 			@NonNull String path) {
 		return held.equals(file(key, path));
+	}
+
+	// The controls of a file that the panel is offered: none while it is
+	// held, as every build of the panel runs it.
+	@NonNull
+	public synchronized <T> List<T> offered(@NonNull String key,
+			@NonNull String path, @NonNull List<T> controls) {
+		return holds(key, path) ? List.of() : controls;
 	}
 
 	public synchronized void running(@NonNull String key,
