@@ -95,6 +95,16 @@ public class LexerTest {
 		assertEquals("# error \" x y", words("#error \"x /* c */ y"));
 	}
 
+	// Behind #include "<" starts a path too, as "\"" does.
+	@Test
+	public void anAngleStartsAPathBehindInclude() {
+		assertEquals("# include <a//b.glsl> x",
+				words("#include <a//b.glsl> // n\nx"));
+		assertEquals("# include <a b.glsl y", words("#include <a b.glsl\ny"));
+		assertEquals("x < a ;", words("x <a; // > b"));
+		assertEquals("# pragma x < a", words("#pragma x <a // >"));
+	}
+
 	@Test
 	public void commentsStartInAPragmaOrErrorLine() {
 		assertEquals("# pragma y", words("#pragma/* x\n*/ y"));

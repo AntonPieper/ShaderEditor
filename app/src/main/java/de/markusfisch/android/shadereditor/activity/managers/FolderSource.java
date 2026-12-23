@@ -240,12 +240,21 @@ final class FolderSource {
 			file = known.file();
 		} else if (holds.projects().isLibrary(key)) {
 			name = UserFilesProvider.TITLE;
+		} else if (examples) {
+			// No recent place may say it yet, and no level of Community
+			// reads it: the path must not wait for either.
+			name = context.getString(R.string.nav_explore);
 		}
 	}
 
 	@NonNull
 	String key() {
 		return key;
+	}
+
+	/** Whether it was made knowing that it lists the examples. */
+	boolean isExamples() {
+		return examples;
 	}
 
 	@NonNull
@@ -525,7 +534,7 @@ final class FolderSource {
 			// listed that would open the project and start the walk.
 			open();
 		}
-		boolean root = level.path() == null;
+		boolean root = path(level).isEmpty();
 		if (root && !atRoot && exploring()) {
 			// Its examples' pictures are read when the root comes into view.
 			handler.post(this::hold);
@@ -553,7 +562,17 @@ final class FolderSource {
 	private Listing list(@NonNull Level level, @NonNull Order order) {
 		if (level.isAll()) {
 			return listAll(level);
+		} else if (examples &&
+				Explore.COMMUNITY.equals(Explore.place(level.path()))) {
+			// Nothing of it is a folder here.
+			Listing none = new Listing("", null, false, false,
+					Listing.Bar.SEARCH, List.of(), null);
+			return decoration != null
+					? decoration.decorate(level, none)
+					: none;
 		}
+		// The place the level is shown in is not a folder.
+		Level in = real(level);
 		String path = path(level);
 		Reading reading = readings.get(path);
 		if (reading == null) {
@@ -582,7 +601,7 @@ final class FolderSource {
 				? runs.toString()
 				: null;
 		List<Listing.Section> sections = FolderListing.sections(
-				new FolderListing.Facts(level, order, reading, pictures,
+				new FolderListing.Facts(in, order, reading, pictures,
 						wallpaper, manifestLine, defaultShader, ordered != null
 								? ordered.sections()
 								: List.of(), used, running(),
@@ -603,8 +622,7 @@ final class FolderSource {
 			sections = Explore.level(sections, path.isEmpty(),
 					read != null ? read.all() : null, shots,
 					words.folders(),
-					context.getString(R.string.nav_explore_all),
-					context.getString(R.string.nav_example));
+					context.getString(R.string.nav_explore_all));
 		}
 		// A folder that cannot be changed, such as the examples, says
 		// so; New there makes a shader in the library.
@@ -615,9 +633,7 @@ final class FolderSource {
 				? null
 				: location;
 		if (exploring()) {
-			// Where another place says who made it, Explore says Example.
-			where = Explore.under(path, folders.hint(),
-					context.getString(R.string.nav_example));
+			where = path.isEmpty() ? folders.hint() : null;
 		} else if (readOnly) {
 			String said = context.getString(R.string.nav_read_only);
 			where = where != null ? where + " \u00b7 " + said : said;
@@ -1388,6 +1404,11 @@ final class FolderSource {
 			}
 
 			@Override
+			public String explore() {
+				return context.getString(R.string.nav_explore);
+			}
+
+			@Override
 			public String holdsShaders(int count) {
 				return context.getResources().getQuantityString(
 						R.plurals.nav_holds_shaders, count, count);
@@ -1411,8 +1432,18 @@ final class FolderSource {
 		};
 	}
 
+	// The level of the folder that level of the examples is, without the
+	// place it is shown in.
 	@NonNull
-	private static String path(@NonNull Level level) {
-		return level.path() != null ? level.path() : "";
+	private Level real(@NonNull Level level) {
+		return examples && Explore.EXAMPLES.equals(Explore.place(level.path()))
+				? Level.folder(key, Explore.below(level.path()))
+				: level;
+	}
+
+	@NonNull
+	private String path(@NonNull Level level) {
+		String path = real(level).path();
+		return path != null ? path : "";
 	}
 }

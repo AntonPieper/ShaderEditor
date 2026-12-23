@@ -10,7 +10,7 @@ precision mediump float;
 #pragma se input "fall.frag"
 uniform sampler2D grains;
 
-#include "../../lib/noise.glsl"
+#include <noise/noise.glsl>
 
 uniform vec2 resolution; // size of the screen in pixels
 

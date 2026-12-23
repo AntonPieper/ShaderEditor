@@ -3,6 +3,9 @@
 	<!-- For the lists of Community only. Not in the release: where it is
 		not granted, the app has nothing that leads to them. -->
 	<uses-permission android:name="android.permission.INTERNET"/>
+	<!-- To say which of them work without a connection; granted without a
+		question. -->
+	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 
 	<application>
 		<!-- A shader from ShaderToy as JSON, which becomes a folder of

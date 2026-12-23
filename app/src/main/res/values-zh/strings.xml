@@ -308,8 +308,17 @@
 	<string name="nav_read_only">Read-only</string>
 	<string name="nav_examples_failed">Explore cannot be opened: its session cannot be kept</string>
 	<string name="nav_explore">探索</string>
+	<string name="nav_examples">示例</string>
+	<string name="nav_community">社区</string>
+	<string name="nav_examples_line">官方 · 已在手机上</string>
+	<string name="nav_community_line">大家分享的作品 · 在线</string>
+	<string name="nav_community_line_offline">大家分享的作品</string>
+	<string name="nav_kept">已在手机上</string>
+	<string name="nav_no_connection">无网络连接。</string>
+	<plurals name="nav_need_one">
+		<item quantity="other">还有 %d 个需要联网。</item>
+	</plurals>
 	<string name="nav_search_hint">搜索</string>
-	<string name="nav_example">示例</string>
 	<string name="nav_explore_all">全部</string>
 	<string name="nav_explore_wallpaper">其中任何一个都可以作为你的动态壁纸。</string>
 	<string name="nav_order_changed">Last changed</string>
@@ -320,9 +329,10 @@
 	<string name="nav_new_since">上次之后新增</string>
 	<string name="nav_new_count">%d 个新作品</string>
 	<string name="nav_others_loading">正在加载其他人的作品…</string>
-	<string name="nav_others_offline">无网络连接。这些已在手机上。</string>
+	<string name="nav_others_offline">无网络连接。</string>
+	<string name="nav_others_hidden">已隐藏的着色器可在“设置”的“在‘探索’中隐藏的内容”里恢复。</string>
 	<string name="nav_others_grey">无网络连接。灰色的需要联网。</string>
-	<string name="nav_others_failed">目前无法连接网站。这些已在手机上。</string>
+	<string name="nav_others_failed">目前无法连接网站。</string>
 	<string name="nav_others_newer_app">What other people made needs a newer ShaderEditor</string>
 	<string name="nav_other_loading">正在加载 %s…</string>
 	<string name="nav_other_offline">%s is not on this phone yet and needs a connection</string>
@@ -464,6 +474,8 @@
 	<string name="nav_cannot_rename">%1$s cannot be renamed: %2$s</string>
 	<string name="nav_cannot_move">%1$s cannot be moved: %2$s</string>
 	<string name="nav_moved">%1$s moved to %2$s</string>
+	<string name="nav_moved_libraries">%1$s 已移至 %2$s。其中的 &lt;…> 行现在指向那个项目的库</string>
+	<string name="nav_manifest_names">shader-project.json 现在指定运行 %1$s。</string>
 	<string name="nav_moved_back">%1$s moved back</string>
 	<string name="nav_move_not_undone">The move of %1$s is not undone: %2$s was changed since</string>
 	<string name="nav_cannot_delete">%1$s cannot be deleted: %2$s</string>
@@ -609,7 +621,6 @@
 	<string name="a11y_reference_show">Show %1$s</string>
 	<string name="a11y_reference_open">Open %1$s</string>
 	<string name="a11y_back_to">Back to %1$s</string>
-	<string name="a11y_back_to_file">Back to %1$s, line %2$d</string>
 	<string name="fix_use">Use %1$s</string>
 	<string name="fix_create">Create</string>
 	<string name="fix_insert_semicolon">Insert \';\'</string>

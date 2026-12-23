@@ -60,11 +60,12 @@ final class StorageRoot {
 	 */
 	@NonNull
 	Listing list() {
-		List<Row> rows = new ArrayList<>(mounts());
-		rows.addAll(places());
+		List<Listing.Section> sections = new ArrayList<>();
+		sections.add(Listing.Section.listed(
+				context.getString(R.string.nav_explore), mounts()));
+		sections.add(Listing.Section.listed(null, places()));
 		return new Listing(UserFilesProvider.TITLE, null, false, false,
-				Listing.Bar.OPEN, List.of(Listing.Section.listed(null, rows)),
-				waiting);
+				Listing.Bar.OPEN, sections, waiting);
 	}
 
 	@NonNull
@@ -123,16 +124,25 @@ final class StorageRoot {
 	}
 
 	/**
-	 * The block Explore, above everything: nothing of it is read, its
-	 * pictures come with the app, and until the session of the examples
-	 * is known a tap on it waits for it.
+	 * The rows of Explore's two places, above everything: nothing of them
+	 * is asked for, and until the session of the examples is known a tap
+	 * on one waits for it.
 	 */
 	@NonNull
 	List<Row> mounts() {
-		Row block = Explore.block(context.getString(R.string.nav_explore),
-				examples != null ? Level.root(examples) : null,
-				resources());
-		return List.of(others != null ? others.block(block) : block);
+		Level root = examples != null ? Level.root(examples) : null;
+		List<Row> pictures = new ArrayList<>();
+		for (int resource : resources().subList(0, 2)) {
+			pictures.add(Explore.picture(resource));
+		}
+		List<Row> rows = new ArrayList<>(List.of(Explore.block(
+				Explore.EXAMPLES, context.getString(R.string.nav_examples),
+				context.getString(R.string.nav_examples_line), null, root,
+				pictures)));
+		if (others != null) {
+			rows.add(others.block(root));
+		}
+		return rows;
 	}
 
 	/**
