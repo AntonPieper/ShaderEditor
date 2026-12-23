@@ -41,7 +41,8 @@ public class ShareRulesTest {
 				{"40 %", "0.4"}, {"40%", "0.4"}, {"40", "0.4"},
 				{"2/5", "0.4"}, {"2 / 5", "0.4"}, {".5", "0.5"},
 				{"100", "1"}, {"2", "2"}, {"3", "0.03"},
-				{"1/3", "0.333333"}}) {
+				{"1/3", "0.333333"}, {"40\uff05", "0.4"},
+				{"40\u00a0%", "0.4"}, {"\u0660\u066b\u0664", "0.4"}}) {
 			assertEquals(said[0], said[1],
 					ShareRules.parse(said[0]).toPlainString());
 		}
@@ -76,7 +77,10 @@ public class ShareRulesTest {
 		assertEquals("216 × 480", rule.read(activity, "0.4").line()
 				.toString());
 		assertEquals("size=432x960", rule.read(activity, "432x960").value());
-		assertEquals("size=432x960", rule.read(activity, "432 × 960")
+		assertEquals("size=432x960", rule.read(activity,
+				NumberDialog.plain("432 × 960"))
+				.value());
+		assertEquals("size=432x960", rule.read(activity, "432\u0445960")
 				.value());
 		for (String wrong : new String[]{"", "0", "0x0", "1.5", "150 %",
 				"5000x5", "99999999999x1", "0.0000001", "432x"}) {

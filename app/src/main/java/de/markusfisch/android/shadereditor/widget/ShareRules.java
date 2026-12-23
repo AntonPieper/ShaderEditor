@@ -18,7 +18,9 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 // A share typed, as quality and the size of a pass take it.
 public final class ShareRules {
 	private static final Pattern PIXELS = Pattern.compile(
-			"(\\d+)\\s*[x×*]\\s*(\\d+)", Pattern.CASE_INSENSITIVE);
+			// The Cyrillic letter looks the same as x.
+			"(\\d+)[x×*\u0445](\\d+)",
+			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 	private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 	private static final BigDecimal THREE = BigDecimal.valueOf(3);
 	// Longer than any number that is meant: it keeps the arithmetic small.
@@ -32,7 +34,7 @@ public final class ShareRules {
 	// both signs; null when it says none.
 	@Nullable
 	static BigDecimal parse(@NonNull String text) {
-		String t = text.trim().replace(',', '.');
+		String t = NumberDialog.plain(text);
 		if (t.length() > LONGEST) {
 			return null;
 		}
@@ -130,7 +132,7 @@ public final class ShareRules {
 		@Override
 		public NumberDialog.Reading read(@NonNull Context context,
 				@NonNull String text) {
-			Matcher pixels = PIXELS.matcher(text.trim());
+			Matcher pixels = PIXELS.matcher(text);
 			if (pixels.matches() && text.length() <= LONGEST) {
 				long width = Long.parseLong(pixels.group(1));
 				long height = Long.parseLong(pixels.group(2));

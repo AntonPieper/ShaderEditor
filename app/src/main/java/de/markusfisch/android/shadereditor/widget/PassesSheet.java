@@ -80,6 +80,7 @@ import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -754,9 +755,11 @@ public final class PassesSheet {
 					keepLimit(typedLimit);
 				});
 		activity.getSupportFragmentManager().setFragmentResultListener(
-				QUALITY_FIELD, activity, (key, result) -> chooseQuality(
-						Float.parseFloat(
-								result.getString(NumberDialog.VALUE))));
+				QUALITY_FIELD, activity, (key, result) -> {
+					typedQuality = result.getString(NumberDialog.TYPED);
+					chooseQuality(Float.parseFloat(
+							result.getString(NumberDialog.VALUE)));
+				});
 		activity.getSupportFragmentManager().setFragmentResultListener(
 				SIZE_FIELD, activity, (key, result) -> {
 					var rule = (ShareRules.PassSize) result.getSerializable(
@@ -971,8 +974,9 @@ public final class PassesSheet {
 				R.string.passes_limit_menu, R.string.passes_limit_field,
 				typedLimit > 0 ? String.valueOf(typedLimit) : "",
 				InputType.TYPE_CLASS_NUMBER,
-				new FrameRateRule(file, source, Math.round(ContextCompat
-						.getDisplayOrDefault(activity).getRefreshRate())));
+				new WholeNumberRule(1, HostDirective.MAX_FPS, file, source,
+						Math.round(ContextCompat.getDisplayOrDefault(activity)
+								.getRefreshRate())));
 	}
 
 	private static boolean isListed(int limit) {
@@ -1227,7 +1231,10 @@ public final class PassesSheet {
 	private void typeQuality() {
 		// A tap checked it: it is checked only for a quality of one's own.
 		renderOwnQuality();
-		if (!isListed(state.quality)) {
+		// The one chosen as it was typed, else as it reads.
+		var typed = ShareRules.parse(typedQuality);
+		if (!isListed(state.quality) &&
+				(typed == null || typed.floatValue() != state.quality)) {
 			typedQuality = ShareRules.label(state.quality);
 		}
 		NumberDialog.show(activity.getSupportFragmentManager(), QUALITY_FIELD,

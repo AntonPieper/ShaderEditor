@@ -19,6 +19,7 @@ leave no room. -->
 			android:layout_height="wrap_content"
 			android:imeOptions="actionDone"
 			android:importantForAutofill="no"
-			android:selectAllOnFocus="true" />
+			android:selectAllOnFocus="true"
+			android:singleLine="true" />
 	</com.google.android.material.textfield.TextInputLayout>
 </ScrollView>
