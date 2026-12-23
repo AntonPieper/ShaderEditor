@@ -66,7 +66,8 @@ public class ArrivalTest {
 	// As the app makes it when its process starts.
 	private void process() {
 		catalog = new Catalog(() -> new Catalog.Opened(new Site(ROOT, shelf,
-				pool, server.opener()), shelf), own, posted::add);
+				pool, server.opener()), shelf), () -> true, own,
+				posted::add);
 		arrival = new Arrival(catalog, new Arrival.Then() {
 			@Override
 			public void open(String id) {
