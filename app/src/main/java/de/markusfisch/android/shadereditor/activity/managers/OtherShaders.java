@@ -451,14 +451,13 @@ final class OtherShaders implements FolderSource.Decoration,
 		Index.Shader shader = catalog.latest(id);
 		if (shader == null) {
 			// Taken off the site: what the phone has of it.
-			opening.cancel();
-			projects.communityLast(id, shown -> {
-				if (shown != null) {
-					done.accept(shown);
-				} else {
-					failed.run();
-				}
-			});
+			Index.Shader dropped = unlisted(id);
+			if (dropped == null) {
+				failed.run();
+			} else {
+				projects.communityVersions(dropped, versions ->
+						openPrevious(versions.older(), done));
+			}
 			return;
 		}
 		boolean here = catalog.isHere(shader);
@@ -605,6 +604,23 @@ final class OtherShaders implements FolderSource.Decoration,
 	}
 
 	record Credit(@NonNull String about, @NonNull String name) {
+	}
+
+	/** The one the phone has under id and the list read has not, or null. */
+	@Nullable
+	Index.Shader dropped(@NonNull String id) {
+		return catalog.isKnown() ? unlisted(id) : null;
+	}
+
+	// The one the phone has under id and no list has.
+	@Nullable
+	private Index.Shader unlisted(@NonNull String id) {
+		for (Index.Shader shader : catalog.unlisted()) {
+			if (shader.id().equals(id)) {
+				return shader;
+			}
+		}
+		return null;
 	}
 
 	/** See {@link Catalog#isHidden(String)}. */

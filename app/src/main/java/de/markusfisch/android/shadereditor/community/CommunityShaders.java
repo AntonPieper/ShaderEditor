@@ -182,24 +182,6 @@ public final class CommunityShaders {
 		return names;
 	}
 
-	/**
-	 * The version of the shader with this id opened last, shown again and
-	 * so the last still; null when there is none.
-	 */
-	public Shown last(String id) {
-		for (Recent version : sessions.recent()) {
-			if (version.locator().kind() == Kind.COMMUNITY &&
-					version.location().equals(id)) {
-				ProjectPath runs = sessions.running(version.id());
-				return runs != null && sessions.touch(version.id(),
-						shelf.now())
-						? new Shown(version.id(), runs, false)
-						: null;
-			}
-		}
-		return null;
-	}
-
 	private static boolean isOf(Recent session, Index.Shader shader) {
 		return session.locator().kind() == Kind.COMMUNITY &&
 				(session.location().equals(shader.id()) ||
