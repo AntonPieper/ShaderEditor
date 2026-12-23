@@ -783,7 +783,8 @@ class GlDevice {
 		if (compiled[0] == 0) {
 			String log = GLES20.glGetShaderInfoLog(shaderId);
 			GLES20.glDeleteShader(shaderId);
-			List<ProjectDiagnostic> infoLog = DriverLog.parse(log, sourceMap);
+			List<ProjectDiagnostic> infoLog = EqualNames.tell(
+					DriverLog.parse(log, sourceMap), source, sourceMap);
 			var hint = this.hint;
 			if (type == GLES20.GL_FRAGMENT_SHADER && sourceMap != null &&
 					hint != null) {

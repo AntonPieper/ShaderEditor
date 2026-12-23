@@ -14,8 +14,8 @@ precision mediump float;
 #pragma se input "eye.frag"
 uniform sampler2D eye; // where one looks from, see there
 
-#include "../../lib/noise.glsl"
-#include "../../lib/pack.glsl"
+#include <noise/noise.glsl>
+#include <pack/pack.glsl>
 #include "solids.glsl"
 
 const vec3 LIGHT = vec3(-0.663, 0.599, 0.449); // towards the window; length 1

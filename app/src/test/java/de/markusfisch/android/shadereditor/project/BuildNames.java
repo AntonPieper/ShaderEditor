@@ -12,7 +12,7 @@ public final class BuildNames {
 	/** The files a text names, as the build reads them. */
 	public static List<ProjectPath> named(ProjectPath file, String text) {
 		return EditorLanguage.named(ShaderLanguage.GLSL, file,
-				Text.of(text));
+				Text.of(text), new MemoryProjectFiles());
 	}
 
 	/** The generated text of DirectiveCases for this seed. */

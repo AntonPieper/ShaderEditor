@@ -43,4 +43,16 @@ public class ProjectFileTest {
 		assertFalse(ProjectFile.tells(true, false, false));
 		assertFalse(ProjectFile.tells(false, false, true));
 	}
+
+	@Test
+	public void aReasonThatNamesTheFileSaysEnoughByItself() {
+		ProjectPath file = ProjectPath.parse("lib/noise.glsl").value();
+
+		assertTrue(ProjectFileManager.names("File not found: lib/noise.glsl",
+				file));
+		assertTrue(ProjectFileManager.names("lib/noise.glsl is too large",
+				file));
+		assertFalse(ProjectFileManager.names("File not found: noise.glsl",
+				file));
+	}
 }

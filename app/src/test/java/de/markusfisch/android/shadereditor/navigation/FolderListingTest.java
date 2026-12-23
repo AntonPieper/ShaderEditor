@@ -241,22 +241,20 @@ public class FolderListingTest {
 				other.picture().spoken());
 	}
 
-	// The examples: the root lists the six subjects, then the shared
-	// files; a subject lists its examples first, in its README's order and
+	// The examples: the root lists the six subjects; a subject lists its examples first, in its README's order and
 	// with its lines, and the README under them.
 	@Test
 	public void theExamplesListBySubject() throws IOException {
 		File root = ExamplesTest.folder();
 		List<Listing.Section> top = list(entriesOf(root), text(
 				new File(root, "README.md")), List.of());
-		assertEquals(java.util.Arrays.asList(null, "Shared files", "Other files"),
+		assertEquals(java.util.Arrays.asList(null, "Other files"),
 				headings(top));
 		assertEquals(List.of("Wallpapers", "Touch & tilt", "First steps",
 				"Patterns", "3D", "Simulations"), names(top.get(0)));
 		assertEquals("Shaders to leave on the home screen",
 				top.get(0).rows().get(0).detail());
-		assertEquals(List.of("lib", "textures"), names(top.get(1)));
-		assertEquals(List.of("README.md"), names(top.get(2)));
+		assertEquals(List.of("README.md"), names(top.get(1)));
 		for (Row subject : top.get(0).rows()) {
 			File dir = new File(root, subject.name());
 			List<Listing.Section> sections = list(entriesOf(dir),

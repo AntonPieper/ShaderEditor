@@ -7,7 +7,7 @@ precision mediump float;
 // Sparks that live by the rules of Conway's Game of Life. One that dies
 // leaves a glow, which spreads and fades. Touch to strike new ones.
 // Change first: FADE and the colours at the end.
-#include "../../lib/noise.glsl"
+#include <noise/noise.glsl>
 
 const float FADE = 0.975; // the glow that is left after each step
 const float CHARGE = 240.0; // steps until a strike has burnt out, up to 255
@@ -16,7 +16,7 @@ const float PAUSE = 1.2; // seconds from one strike by itself to the next
 
 // One cell per 8 x 8 pixels, 20 steps a second. The picture before the
 // first is this image: its bright spots are the first sparks.
-#pragma se target scale=0.125 fps=20 initial="../../textures/noise.png"
+#pragma se target scale=0.125 fps=20 initial="textures/noise.png"
 // What this shader drew last. Red is 1 for a live spark and less for a
 // glow, blue is the glow, alpha the charge a spark has left.
 uniform sampler2D backbuffer;

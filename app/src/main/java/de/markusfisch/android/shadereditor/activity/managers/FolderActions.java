@@ -191,6 +191,12 @@ final class FolderActions {
 							RenameReferences.change(project,
 									follow ? named : List.of(), path, to,
 									rename, () -> {
+										if (rename.named != null) {
+											tellEntry(rename.named);
+										} else {
+											project.manifestNamed(
+													this::tellEntry);
+										}
 									});
 							follow(project, running, path, to);
 						}
@@ -201,6 +207,13 @@ final class FolderActions {
 					RenameReferences.load(project, follow ? named : List.of(),
 							rename, () -> project.rename(path, to, done));
 				});
+	}
+
+	private void tellEntry(@Nullable ProjectPath file) {
+		if (file != null) {
+			host.tell(activity.getString(R.string.nav_manifest_names,
+					file.getFileName()));
+		}
 	}
 
 	// The lines that name it, and its own that name others, change with
@@ -220,10 +233,12 @@ final class FolderActions {
 			FileTexts.Callback<OpenProject.Moved> done = moved -> {
 				if (moved instanceof OpenProject.Renamed) {
 					RenameReferences.change(project, named, path, to, rename,
-							() -> host.tell(activity.getString(
-									R.string.nav_moved, file, name),
-									() -> undo(rename),
-									() -> holds.release(project)));
+							() -> project.otherLibraries(path, to, other ->
+									host.tell(activity.getString(other
+											? R.string.nav_moved_libraries
+											: R.string.nav_moved, file, name),
+											() -> undo(rename),
+											() -> holds.release(project))));
 					follow(project, running, path, to);
 					host.changed(key, to);
 				} else {

@@ -32,8 +32,11 @@ import de.markusfisch.android.shadereditor.navigation.Wording;
 // user's folders and files.
 public class StorageRootTest {
 	private static final Level TOP = Level.root("library0");
-	private static final List<Row> BLOCK = List.of(Explore.block("Explore",
-			Level.root("examples"), List.of(1, 2, 3)));
+	private static final List<Row> BLOCK = List.of(
+			Explore.block(Explore.EXAMPLES, "Examples", "Official", null,
+					Level.root("examples"), List.of()),
+			Explore.block(Explore.COMMUNITY, "Community", "Shared", null,
+					Level.root("examples"), List.of()));
 	private static final List<Row> PLACES = Recent.rows(List.of(
 			new Recent("a", false, "Sketches", "Local storage", 1, false,
 					false),
@@ -68,9 +71,10 @@ public class StorageRootTest {
 
 		Row block = rows.get(0);
 		Row own = rows.get(BLOCK.size());
-		assertEquals("Explore", block.name());
+		assertEquals("Examples", block.name());
 		assertEquals("Explore", own.name());
-		assertEquals(Level.root("examples"), block.enters());
+		assertEquals(Level.root("examples").enter(Explore.EXAMPLES),
+				block.enters());
 		assertEquals(TOP.enter("Explore"), own.enters());
 		assertEquals(Set.of(Row.Action.RENAME, Row.Action.NEW_HERE,
 				Row.Action.DELETE), own.actions());
@@ -79,7 +83,7 @@ public class StorageRootTest {
 		// The file in the editor selects the one it is in.
 		assertEquals(Boolean.TRUE, selected(Item.of(listing(rows, null), TOP,
 				Item.Place.file("library0", "Explore/Tilt.frag"), null,
-				Set.of())).get(1));
+				Set.of())).get(BLOCK.size()));
 	}
 
 	@Test
@@ -102,7 +106,7 @@ public class StorageRootTest {
 			}
 			List<Row> rows = rest(Order.BY_NAME, entries);
 			assertEquals(Reading.PAGE + 3 + BLOCK.size(), rows.size());
-			assertEquals("Explore", rows.get(0).name());
+			assertEquals("Examples", rows.get(0).name());
 			assertEquals(Row.Kind.MORE, rows.get(rows.size() - 1).kind());
 		}
 	}
@@ -118,7 +122,7 @@ public class StorageRootTest {
 				new Reading.Entry("main.frag", false, 1));
 		List<Listing.Section> sections = FolderListing.sections(facts(TOP,
 				Order.CHANGED, Reading.started().listed(entries), ""), Wording.AT_ZERO);
-		assertNull(sections.get(0).heading());
+		assertEquals("Explore", sections.get(0).heading());
 		assertTrue(sections.get(0).listed());
 		assertEquals("My folders", sections.get(1).heading());
 		assertEquals(3, sections.get(1).count());
@@ -182,7 +186,7 @@ public class StorageRootTest {
 		assertEquals(List.of(Notice.Action.TRY_AGAIN), lost.actions());
 	}
 
-	// Explore and its subjects, then names.
+	// Explore's places, then names.
 	private static List<String> withBlock(String... names) {
 		List<String> all = new ArrayList<>(names(BLOCK));
 		all.addAll(List.of(names));
@@ -190,11 +194,13 @@ public class StorageRootTest {
 	}
 
 	@Test
-	public void theBlockIsOneRowThatLeadsToTheExamples() {
-		assertEquals(List.of("Explore"), names(BLOCK));
-		assertEquals(Level.root("examples"), BLOCK.get(0).enters());
+	public void theRowsOfThePlacesLeadIntoThem() {
+		assertEquals(List.of("Examples", "Community"), names(BLOCK));
+		assertEquals(Level.root("examples").enter(Explore.EXAMPLES),
+				BLOCK.get(0).enters());
 		// Not known yet: it leads nowhere, and a tap waits for it.
-		assertNull(Explore.block("Explore", null, List.of()).enters());
+		assertNull(Explore.block(Explore.EXAMPLES, "Examples", "Official",
+				null, null, List.of()).enters());
 	}
 
 	// Nothing is read for its three pictures: the first example of each of

@@ -6,14 +6,20 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
  * What is shared of a project: entry and every file it reads, with the
- * bytes it had when asked, and nothing else of the folder.
+ * bytes it had when asked, the libraries it uses whole, and nothing else
+ * of the folder.
  *
  * @param files   by path, in their order
  * @param missing the paths of those that do not go along: absent,
@@ -26,18 +32,50 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 
 	/**
 	 * Of running, null for none, when it is or reads shown, else of shown
-	 * alone, which need not run. Nothing is compiled.
+	 * alone, which need not run. Nothing is compiled. What leaves has no
+	 * path to a library of one's own.
 	 *
 	 * @throws IOException when the file itself cannot be read
 	 */
-	static Sharing of(ProjectFiles files, ProjectPath running,
+	static Sharing of(ProjectStore files, ProjectPath running,
 			ProjectPath shown, Builtins builtins) throws IOException {
 		CapturedFiles read = running != null
 				? read(files, running, builtins)
 				: null;
-		return read != null && read.contents().containsKey(shown)
-				? of(read, running)
-				: of(read(files, shown, builtins), shown);
+		ProjectPath entry = running;
+		if (read == null || !read.contents().containsKey(shown)) {
+			read = read(files, shown, builtins);
+			entry = shown;
+		}
+		if (!read.contents().containsKey(entry)) {
+			throw new IOException(CapturedFiles.problem(entry,
+					read.read(entry)));
+		}
+		Sharing all = collect(files, read, entry, Set.of());
+		ProjectStore walk = files.walk();
+		long left = ZipProjectFiles.LIMITS.bytes();
+		Iterator<Map.Entry<String, byte[]>> each =
+				all.files.entrySet().iterator();
+		while (each.hasNext()) {
+			Map.Entry<String, byte[]> file = each.next();
+			byte[] bytes = file.getValue();
+			if (bytes == null) {
+				if (!(walk.read(ProjectPath.of(file.getKey()))
+						instanceof ProjectFiles.Content content)) {
+					all.missing.add(file.getKey());
+					each.remove();
+					continue;
+				}
+				bytes = content.bytes();
+				if ((left -= bytes.length) < 0) {
+					throw new IOException("its libraries hold more than " +
+							(ZipProjectFiles.LIMITS.bytes() >> 20) + " MiB");
+				}
+			}
+			file.setValue(isManifest(file.getKey())
+					? sent(bytes) : bytes);
+		}
+		return all;
 	}
 
 	static CapturedFiles read(ProjectFiles files, ProjectPath entry,
@@ -47,25 +85,155 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		return read;
 	}
 
-	private static Sharing of(CapturedFiles read, ProjectPath entry)
-			throws IOException {
-		if (!read.contents().containsKey(entry)) {
-			throw new IOException(CapturedFiles.problem(entry,
-					read.read(entry)));
-		}
-		Map<String, byte[]> files = new TreeMap<>();
+	static boolean isManifest(String path) {
+		return ("/" + path).endsWith("/" + ProjectManifest.FILE);
+	}
+
+	// A manifest that is not UTF-8 stays as it is.
+	static byte[] sent(byte[] manifest) {
+		return SourceText.decode(manifest) == null ? manifest
+				: ProjectManifest.sent(new String(manifest,
+						StandardCharsets.UTF_8))
+				.getBytes(StandardCharsets.UTF_8);
+	}
+
+	/**
+	 * What a copy of what entry read takes (SPEC 10): those files; of each
+	 * library one of them or of built is in and its project's manifest
+	 * names, the whole folder, as null: not read yet; the manifest of each
+	 * project whose libraries are read, one that makes entry portable where
+	 * the project has none.
+	 */
+	static Sharing collect(ProjectStore files, CapturedFiles read,
+			ProjectPath entry, Set<ProjectPath> built) {
+		Map<String, byte[]> taken = new TreeMap<>();
 		List<String> missing = new ArrayList<>();
+		Set<ProjectPath> manifests = new LinkedHashSet<>();
 		for (SourceAssembly.Dependency used : read.dependencies()) {
 			ProjectPath path = used.path();
 			ProjectFiles.Content content = read.contents().get(path);
-			if (content == null || !path.equals(entry) &&
+			if (used.marks()) {
+				manifests.add(ProjectManifest.beside(path));
+			} else if (content == null || !path.equals(entry) &&
 					("/" + path).contains("/.")) {
 				missing.add(path.toString());
-				continue;
+			} else {
+				taken.put(path.toString(), content.bytes());
 			}
-			files.put(path.toString(), content.bytes());
 		}
-		return new Sharing(entry, files, missing);
+		ProjectStore walk = files.walk();
+		Set<String> paths = new LinkedHashSet<>(taken.keySet());
+		for (ProjectPath path : built) {
+			paths.add(path.toString());
+		}
+		for (ProjectPath folder : libraries(walk, paths, manifests)) {
+			add(walk, folder, taken, missing);
+		}
+		// The manifest that is to name entry: the one of its project, and
+		// the top's where the top is a project that holds it.
+		ProjectPath marker = ProjectManifest.marker(entry, walk.noProject(),
+				walk::exists);
+		ProjectPath project = marker != null
+				? ProjectManifest.beside(marker) : null;
+		for (ProjectPath manifest : manifests) {
+			String at = manifest.toString();
+			// entry as this manifest names it, or null where it names none.
+			ProjectPath named = manifest.equals(ProjectManifest.FILE) ? entry
+					: manifest.equals(project) ? ProjectPath.of(entry.toString()
+					.substring(manifest.getFolder().length() + 1)) : null;
+			ProjectFiles.Read own = walk.read(manifest);
+			// A main.frag marks the folder. It does so in the copy too
+			// where it is there, and where it runs or runs nothing.
+			if (own instanceof ProjectFiles.Content content) {
+				taken.put(at, named != null ? naming(content.bytes(), named)
+						: content.bytes());
+				continue;
+			} else if (own != null) {
+				missing.add(at);
+			}
+			if (named != null && !named.equals(ProjectManifest.MAIN) ||
+					!taken.containsKey(at.replace(
+							ProjectManifest.FILE.toString(),
+							ProjectManifest.MAIN.toString()))) {
+				taken.put(at, named != null
+						? ProjectManifest.standIn(ProjectManifest.FILE, named)
+						: ProjectManifest.standIn(manifest, entry));
+			}
+		}
+		return new Sharing(entry, taken, missing);
+	}
+
+	// The folders in lib/ that hold one of paths and are named by the
+	// manifest of their project, which is added to manifests.
+	private static Set<ProjectPath> libraries(ProjectStore files,
+			Set<String> paths, Set<ProjectPath> manifests) {
+		Set<ProjectPath> folders = new LinkedHashSet<>();
+		Map<ProjectPath, ProjectManifest> read = new HashMap<>();
+		for (String path : paths) {
+			for (int lib = -1; (lib = ("/" + path).indexOf("/lib/",
+					lib + 1)) > -1; ) {
+				int end = path.indexOf('/', lib + 4);
+				if (end < 0 || lib == 0 && files.noProject() != null) {
+					continue;
+				}
+				ProjectPath manifest = ProjectPath.of(
+						path.substring(0, lib) + ProjectManifest.FILE);
+				if (!read.containsKey(manifest)) {
+					read.put(manifest, files.read(manifest)
+							instanceof ProjectFiles.Content content
+							? parse(content.bytes()) : null);
+				}
+				ProjectManifest own = read.get(manifest);
+				if (own != null && own.libraries().containsKey(
+						path.substring(lib + 4, end))) {
+					manifests.add(manifest);
+					folders.add(ProjectPath.of(path.substring(0, end)));
+				}
+			}
+		}
+		return folders;
+	}
+
+	// Null for one that is not valid.
+	private static ProjectManifest parse(byte[] manifest) {
+		String text = SourceText.decode(manifest);
+		return text != null ? ProjectManifest.parse(text).value() : null;
+	}
+
+	// Every file below folder that is not hidden; a folder that cannot be
+	// listed stands for itself, and fails when it is read.
+	private static void add(ProjectStore files, ProjectPath folder,
+			Map<String, byte[]> taken, List<String> missing) {
+		if (!(files.list(folder) instanceof ProjectStore.Entries entries)) {
+			taken.put(folder.toString(), null);
+			return;
+		}
+		for (ProjectStore.Entry entry : entries.entries()) {
+			String path = folder + "/" + entry.name();
+			if (ProjectPath.isHidden(entry.name())) {
+				continue;
+			} else if (!ProjectPath.parse(path).isSuccess()) {
+				missing.add(path);
+			} else if (entry.folder()) {
+				add(files, ProjectPath.of(path), taken, missing);
+			} else if (!taken.containsKey(path)) {
+				taken.put(path, null);
+			}
+		}
+	}
+
+	// A project's manifest with entry as its entry.
+	private static byte[] naming(byte[] manifest, ProjectPath entry) {
+		ProjectManifest read = parse(manifest);
+		if (read == null || read.entry().equals(entry) ||
+				isManifest(entry.toString())) {
+			return manifest;
+		}
+		String own = new String(manifest, StandardCharsets.UTF_8);
+		ProjectManifest.Edit edit = ProjectManifest.retarget(own,
+				read.entry().toString(), entry.toString());
+		return (own.substring(0, edit.start()) + edit.text() +
+				own.substring(edit.end())).getBytes(StandardCharsets.UTF_8);
 	}
 
 	/** Return the text of the only file, or null. */
@@ -80,12 +248,14 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 	 * shared, where those older than a day go. On the projects' queue.
 	 *
 	 * @param name    of the file, without its ending
+	 * @param project the name of the project's folder, or null
 	 * @param quality of entry where library, null for another folder,
 	 *                keeps none
 	 * @throws IOException with why there is none; then nothing is left
 	 */
-	public File write(File shared, String name, LibrarySettings library,
-			float quality, String app, long time) throws IOException {
+	public File write(File shared, String name, String project,
+			LibrarySettings library, float quality, String app, long time)
+			throws IOException {
 		for (File old : list(shared)) {
 			if (time - old.lastModified() > KEPT_MILLIS) {
 				remove(old);
@@ -97,6 +267,14 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		folder.mkdirs();
 		try (OutputStream out = new FileOutputStream(zip)) {
 			LibraryArchive.Names names = new LibraryArchive.Names();
+			// In a ZIP every project lies in a folder; the library's top is
+			// no project.
+			String in = library == null && (files.containsKey(
+					ProjectManifest.MAIN.toString()) || files.containsKey(
+					ProjectManifest.FILE.toString()))
+					? (project != null ? Naming.stem(project, name) : name) + "/"
+					: "";
+			Map<String, byte[]> zipped = new TreeMap<>();
 			for (String file : files.keySet()) {
 				ProjectPath path = names.file(file);
 				if (path == null) {
@@ -105,10 +283,11 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 				float kept = library != null ? library.quality(path)
 						: path.equals(entry) ? quality : 1f;
 				if (kept != 1f) {
-					qualities.put(file, kept);
+					qualities.put(in + file, kept);
 				}
+				zipped.put(in + file, files.get(file));
 			}
-			LibraryExport.zip(new ArrayList<>(files.keySet()),
+			LibraryExport.zip(new ArrayList<>(zipped.keySet()),
 					new LibraryArchive.Facts(null, qualities), app, time,
 					LibraryArchive.Limits.DEFAULT, new LibraryExport.Source() {
 						@Override
@@ -118,7 +297,7 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 
 						@Override
 						public InputStream open(String path) {
-							return new ByteArrayInputStream(files.get(path));
+							return new ByteArrayInputStream(zipped.get(path));
 						}
 					}, out);
 			return zip;

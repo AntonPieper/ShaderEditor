@@ -44,23 +44,24 @@ public final class EditorLanguage {
 	}
 
 	// A file a line of a file names.
-	record Named(ProjectPath path, int line) {
+	record Named(ProjectPath path, int line, boolean library) {
 	}
 
 	// What it includes and the files it reads as passes; none for a
 	// language that does not run.
 	static List<ProjectPath> named(ShaderLanguage language, ProjectPath file,
-			Text text) {
+			Text text, ProjectFiles files) {
 		List<ProjectPath> named = new ArrayList<>();
-		for (Named one : namedAt(language, file, text)) {
+		for (Named one : namedAt(language, file, text, files)) {
 			named.add(one.path());
 		}
 		return named;
 	}
 
 	// The same, each with the line of file, from 1, that names it.
+	// files: where a <...> line finds the project folder of file.
 	static List<Named> namedAt(ShaderLanguage language, ProjectPath file,
-			Text text) {
+			Text text, ProjectFiles files) {
 		List<Named> named = new ArrayList<>();
 		if (language != ShaderLanguage.GLSL ||
 				text.toString().indexOf('#') < 0) {
@@ -70,11 +71,29 @@ public final class EditorLanguage {
 		for (int i = 0; i < text.lineCount(); ++i) {
 			lines.add(text.line(i));
 		}
+		ProjectPath marker = null;
+		boolean searched = false;
 		for (PreprocessorScan.Directive directive :
 				PreprocessorScan.scan(lines, file).directives()) {
 			String argument = directive.argument();
 			ProjectPath path = null;
+			boolean library = false;
 			if (directive.kind() == PreprocessorScan.Kind.INCLUDE &&
+					argument.startsWith("<")) {
+				int close = argument.indexOf('>');
+				ProjectParseResult<ProjectPath> below = close > 0
+						? ProjectPath.parse(argument.substring(1, close))
+						: null;
+				if (!searched) {
+					searched = true;
+					marker = ProjectManifest.marker(file, files.noProject(),
+							files::exists);
+				}
+				if (marker != null && below != null && below.isSuccess()) {
+					path = ProjectManifest.library(marker, below.value());
+					library = true;
+				}
+			} else if (directive.kind() == PreprocessorScan.Kind.INCLUDE &&
 					argument.length() > 1 && argument.startsWith("\"")) {
 				int close = argument.indexOf('"', 1);
 				ProjectParseResult<ProjectPath> resolved = close > 0
@@ -90,7 +109,7 @@ public final class EditorLanguage {
 						directive.line(), null)).path();
 			}
 			if (path != null) {
-				named.add(new Named(path, directive.line()));
+				named.add(new Named(path, directive.line(), library));
 			}
 		}
 		return named;

@@ -10,7 +10,7 @@ precision mediump float;
 #pragma se input "ink.frag" filter=linear
 uniform sampler2D ink;
 // The paper's grain, one texel per pixel, tiled.
-#pragma se input "../../textures/noise.png" wrap=repeat
+#pragma se input "textures/noise.png" wrap=repeat
 uniform sampler2D paper;
 
 uniform vec2 resolution; // size of the screen in pixels
