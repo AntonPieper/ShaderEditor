@@ -8,7 +8,6 @@ import android.os.Handler;
 import android.os.Parcelable;
 import android.util.LruCache;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -48,6 +47,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.Breadcrumbs;
+import de.markusfisch.android.shadereditor.widget.KeptFocusLayout;
 
 /**
  * One column of levels, the path to the level shown on top: folders go
@@ -445,13 +445,11 @@ final class FolderBrowser {
 		Level from = outer(level);
 		to = shown(to);
 		restored = false;
-		// The row or the part of the path that was gone to goes, and with
-		// it a focus it holds: Android would give that to whatever it finds
-		// first, outside the drawer. It goes to the list of the level.
 		if (search != null && search.close()) {
 			pendingScroll = null;
 		}
-		// Read after the search, which gives its focus to the list.
+		// The focus belongs to the level shown. Read after the search,
+		// which gives its own to the list.
 		boolean focused = list.hasFocus() || path.hasFocus();
 		finding = false;
 		tapped = null;
@@ -481,25 +479,23 @@ final class FolderBrowser {
 		list.setTranslationX(0);
 		nextList.setTranslationX(0);
 		nextList.setVisibility(View.GONE);
-		if (direction == 0 || !lists.isShown()) {
-			show();
-			list.scrollToPosition(0);
-			if (focused) {
-				focusList();
-			}
-			return;
-		}
+		boolean slides = direction != 0 && lists.isShown();
 		RecyclerView out = list;
-		list = nextList;
-		nextList = out;
+		if (slides) {
+			list = nextList;
+			nextList = out;
+			list.setVisibility(View.VISIBLE);
+		}
+		if (focused) {
+			((KeptFocusLayout) list.getLayoutManager()).hold();
+		}
 		show();
 		list.scrollToPosition(0);
+		if (!slides) {
+			return;
+		}
 		int width = lists.getWidth();
 		list.setTranslationX(direction * width);
-		list.setVisibility(View.VISIBLE);
-		if (focused) {
-			focusList();
-		}
 		list.animate().translationX(0).setDuration(SLIDE_MILLIS);
 		out.animate().translationX(-direction * width)
 				.setDuration(SLIDE_MILLIS)
@@ -507,15 +503,6 @@ final class FolderBrowser {
 					out.setVisibility(View.GONE);
 					out.setTranslationX(0);
 				});
-	}
-
-	// Until the list is laid out it holds rows of another level: one of
-	// those would take the focus and go with it. So the list takes it itself
-	// and hands it to its first row at the layout.
-	private void focusList() {
-		list.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
-		list.requestFocus();
-		list.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
 	}
 
 	/** The parts of the path to level, which need not be shown. */
@@ -735,7 +722,11 @@ final class FolderBrowser {
 				? Tiles.perLine(context.getResources().getConfiguration()
 						.fontScale)
 				: 1);
+		View row = list.getFocusedChild();
 		host.onListed(adapter(list), level, listing);
+		if (row != null) {
+			follow(row);
+		}
 		tapWhenOpen();
 		// Back where it was before a rotation, once there is something
 		// to scroll: not on the empty list of a folder still read.
@@ -750,6 +741,17 @@ final class FolderBrowser {
 				layout.onRestoreInstanceState(pendingScroll);
 			}
 			pendingScroll = null;
+		}
+	}
+
+	// The row with the focus stays where it is on the screen, wherever it
+	// stands among the rows now.
+	private void follow(@NonNull View row) {
+		GridLayoutManager layout = (GridLayoutManager) list.getLayoutManager();
+		int at = adapter(list).positionOf(list.getChildItemId(row));
+		if (at >= 0 && at != layout.getPosition(row)) {
+			layout.scrollToPositionWithOffset(at,
+					layout.getDecoratedTop(row) - list.getPaddingTop());
 		}
 	}
 
@@ -848,8 +850,11 @@ final class FolderBrowser {
 					}
 				});
 		adapter.setImages(images());
+		// A row still there is the same one, and nothing moves.
+		adapter.setHasStableIds(true);
+		recyclerView.setItemAnimator(null);
 		// A grid of one is the list.
-		GridLayoutManager layout = new GridLayoutManager(context, 1);
+		GridLayoutManager layout = new KeptFocusLayout(recyclerView);
 		GridLayoutManager.SpanSizeLookup spans =
 				new GridLayoutManager.SpanSizeLookup() {
 					@Override
