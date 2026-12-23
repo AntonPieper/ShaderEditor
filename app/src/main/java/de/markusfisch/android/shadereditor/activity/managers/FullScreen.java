@@ -22,6 +22,7 @@ import androidx.lifecycle.ViewModelProvider;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
@@ -43,6 +44,10 @@ public final class FullScreen {
 		// The code had the keyboard, or only the focus, when it went.
 		boolean typing;
 		boolean focused;
+		// What the shader that runs says, also while nothing runs yet
+		// after a turn.
+		@Nullable
+		HostDirective.Orientation orientation;
 	}
 
 	private final AppCompatActivity activity;
@@ -119,7 +124,20 @@ public final class FullScreen {
 	public void restore() {
 		if (state.active) {
 			show();
+		} else {
+			// Android may keep a request over the end of the process.
+			holdOrientation();
 		}
+	}
+
+	/**
+	 * Take how what runs wants the screen held, null for any way. It is
+	 * held only while the picture is alone.
+	 */
+	public void setOrientation(
+			@Nullable HostDirective.Orientation orientation) {
+		state.orientation = orientation;
+		holdOrientation();
 	}
 
 	public boolean isActive() {
@@ -145,6 +163,7 @@ public final class FullScreen {
 			return;
 		}
 		state.active = false;
+		holdOrientation();
 		back.setEnabled(false);
 		line.setVisibility(View.GONE);
 		screen().setVisibility(View.VISIBLE);
@@ -154,6 +173,7 @@ public final class FullScreen {
 				ViewCompat.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
 		bars.show(WindowInsetsCompat.Type.systemBars());
 		limitPicture.run();
+		SoftKeyboard.setReturning(activity.getWindow(), state.typing);
 		if (state.focused) {
 			// Once the code is laid out again.
 			screen().post(() -> {
@@ -222,6 +242,17 @@ public final class FullScreen {
 				});
 		bars.hide(WindowInsetsCompat.Type.systemBars());
 		limitPicture.run();
+		holdOrientation();
+	}
+
+	// Android keeps a request over a turn, and ignores it in split screen
+	// and on screens of 600 dp and more (SPEC 5).
+	private void holdOrientation() {
+		int requested = FullScreenRules.requested(
+				state.active ? state.orientation : null);
+		if (activity.getRequestedOrientation() != requested) {
+			activity.setRequestedOrientation(requested);
+		}
 	}
 
 	// A new text only where the words changed: the rate is told at most

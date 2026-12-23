@@ -96,6 +96,10 @@ half a second, and 60 until it was counted for the first time. Use it where
 whole frames matter, such as "every fourth frame at 60 frames a second".
 It is not `1.0 / timeDelta`, which jumps from frame to frame.
 
+`#pragma se target orientation=portrait` (or `landscape`) in the running file
+holds the screen that way up in Full screen and in the preview. Android ignores
+it in split screen and on tablets and opened foldables.
+
 In a shader file, `#pragma se target fps=20` draws at most 20 times a second
 (1 to 240). In the file that runs it is the whole picture, which saves
 battery; in a pass it is that pass alone, and whoever reads it gets its last

@@ -69,6 +69,13 @@ class FakeGlDevice extends GlDevice {
 	boolean drawsFloat = true;
 	// The type each texture was allocated with, by name.
 	final Map<Integer, Integer> types = new HashMap<>();
+	// What each texture written or set holds, four numbers a pixel as
+	// floats, rows from the bottom; draws change nothing of it.
+	final Map<Integer, float[]> texels = new HashMap<>();
+	// The size of the texture of each framebuffer attachment.
+	private final Map<Integer, Integer> widths = new HashMap<>();
+	// Whether reading pixels back fails.
+	boolean readsBack = true;
 	// The name of the call that fails next, or null.
 	@Nullable
 	String failAt;
@@ -450,6 +457,64 @@ class FakeGlDevice extends GlDevice {
 			framebuffer.setColorAttachment(texture);
 		}
 		return fails("attachColor") ? "attach failed" : null;
+	}
+
+	@Nullable
+	@Override
+	String readTexels(int width, int y, int rows, int type,
+			@NonNull Buffer buffer) {
+		if (!readsBack) {
+			return "glReadPixels failed";
+		}
+		var from = texels.get(target());
+		var out = (java.nio.ByteBuffer) buffer;
+		for (int i = 0; i < width * rows * 4; ++i) {
+			float value = from == null ? 0 : from[y * width * 4 + i];
+			if (type == GLES20.GL_UNSIGNED_BYTE) {
+				out.put(i, (byte) Math.round(value * 255));
+			} else {
+				out.putInt(i * 4, Float.floatToRawIntBits(value));
+			}
+		}
+		return null;
+	}
+
+	@Nullable
+	@Override
+	String writeTexels(@NonNull GlTexture2D texture, int y, int width,
+			int rows, int layout, int type, @NonNull Buffer pixels) {
+		var in = (java.nio.ByteBuffer) pixels;
+		int channels = layout == GLES20.GL_RGBA ? 4
+				: layout == GLES30.GL_RED ? 1 : 2;
+		var into = texels.computeIfAbsent(texture.getId(),
+				id -> new float[texture.getWidth() * texture.getHeight() * 4]);
+		for (int pixel = 0; pixel < width * rows; ++pixel) {
+			for (int c = 0; c < 4; ++c) {
+				int at = pixel * channels + c;
+				float value = c >= channels ? (c == 3 ? 1 : 0)
+						: type == GLES20.GL_UNSIGNED_BYTE
+						? (in.get(at) & 0xff) / 255f
+						: type == GLES20.GL_FLOAT
+						? Float.intBitsToFloat(in.getInt(at * 4))
+						: fromHalf(in.getShort(at * 2));
+				into[(y * width + pixel) * 4 + c] = value;
+			}
+		}
+		return fails("writeTexels") ? "upload failed" : null;
+	}
+
+	static float fromHalf(short half) {
+		int sign = (half & 0x8000) << 16;
+		int exponent = half >> 10 & 0x1f;
+		int mantissa = half & 0x3ff;
+		if (exponent == 0x1f) {
+			return Float.intBitsToFloat(sign | 0x7f800000 | mantissa << 13);
+		} else if (exponent == 0) {
+			float tiny = mantissa * 0x1p-24f;
+			return sign != 0 ? -tiny : tiny;
+		}
+		return Float.intBitsToFloat(
+				sign | exponent + 112 << 23 | mantissa << 13);
 	}
 
 	// The window's framebuffer is complete, so a failed attachment would

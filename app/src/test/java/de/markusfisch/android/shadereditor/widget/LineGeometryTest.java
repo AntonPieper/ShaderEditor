@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -147,6 +148,23 @@ public class LineGeometryTest {
 		lines.setRow(29, 50);
 		assertTrue(lines.reveal(0, 29, -8, 392) <=
 				lines.maxScroll(30, 8, 8, 400));
+	}
+
+	// What a keyboard that comes up asks: a caret in sight is kept there, a
+	// place scrolled away from it stays.
+	@Test
+	public void showsALineAnyPartOfWhichIsInSight() {
+		LineGeometry lines = lines(20);
+		// Line 10 is 200 to 220; the view shows 100 pixels from scrollY.
+		assertTrue(lines.shows(150, 10, 0, 100));
+		assertFalse("below", lines.shows(100, 10, 0, 100));
+		assertFalse("above", lines.shows(220, 10, 0, 100));
+		assertTrue("partly below", lines.shows(101, 10, 0, 100));
+		assertTrue("partly above", lines.shows(219, 10, 0, 100));
+		// A row under an earlier line moves it down, out of sight.
+		lines.setRow(3, 50);
+		assertFalse(lines.shows(150, 10, 0, 100));
+		assertTrue(lines.shows(200, 10, 0, 100));
 	}
 
 	private static LineGeometry lines(int lineHeight) {

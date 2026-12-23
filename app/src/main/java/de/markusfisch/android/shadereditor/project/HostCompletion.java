@@ -100,7 +100,8 @@ public final class HostCompletion {
 	static final List<String> INPUT_OPTIONS = List.of(
 			"frame", "output", "filter", "wrap", "min", "mag", "mipmap");
 	static final List<String> TARGET_OPTIONS = List.of(
-			"scale", "size", "format", "initial", "present", "fps", "steps");
+			"scale", "size", "format", "initial", "present", "fps", "steps",
+			"orientation");
 	static final List<String> CONTROL_OPTIONS = List.of(
 			"min", "max", "choices");
 	private static final List<String> COMMANDS = List.of("input", "target",
@@ -604,6 +605,7 @@ public final class HostCompletion {
 			case "frame" -> names(HostDirective.Frame.values());
 			case "filter", "min", "mag", "present" ->
 					names(HostDirective.Filter.values());
+			case "orientation" -> names(HostDirective.Orientation.values());
 			case "mipmap" -> names(HostDirective.Mipmap.values());
 			case "wrap" -> names(HostDirective.Wrap.values());
 			// As the passes sheet's Size line offers them; any value can be typed.

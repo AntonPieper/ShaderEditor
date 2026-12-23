@@ -43,13 +43,13 @@ public class LeaveKeepsPlaceTest {
 
 		files.leave();
 
-		assertArrayEquals(new int[]{3, 40}, disk.project.scroll(main));
+		assertArrayEquals(new int[]{3, 40, 1}, disk.project.scroll(main));
 	}
 
 	public static class Scrolled extends EditorFragment {
 		@Override
 		public int[] getDocumentState() {
-			return new int[]{3, 40};
+			return new int[]{3, 40, 1};
 		}
 	}
 
