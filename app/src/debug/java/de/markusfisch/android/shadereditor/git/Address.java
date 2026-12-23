@@ -58,37 +58,37 @@ public record Address(String url, String host, String folder) {
 
 	/** The folder git clone would make for what is typed so far. */
 	public static String folderOf(String typed) {
-		String text = typed.trim();
+		String text = bare(typed);
+		int cut = Math.max(text.lastIndexOf('/'), text.lastIndexOf(':'));
+		// A host alone names no folder yet.
+		return cut < 0 ? "" : text.substring(cut + 1);
+	}
+
+	// Without the scheme, closing slashes and the .git of a repository.
+	private static String bare(String address) {
+		String text = address.trim();
 		int scheme = text.indexOf("://");
 		text = text.substring(scheme < 0 ? 0 : scheme + 3);
 		while (text.endsWith("/")) {
 			text = text.substring(0, text.length() - 1);
 		}
 		if (text.endsWith("/.git")) {
-			text = text.substring(0, text.length() - 5);
-		} else if (text.endsWith(".git")) {
-			text = text.substring(0, text.length() - 4);
-		}
-		int cut = Math.max(text.lastIndexOf('/'), text.lastIndexOf(':'));
-		// A host alone names no folder yet.
-		return cut < 0 ? "" : text.substring(cut + 1);
-	}
-
-	/** An address as the line under the path shows it. */
-	public static String shown(String url) {
-		String text = url;
-		int scheme = text.indexOf("://");
-		if (scheme >= 0) {
-			text = text.substring(scheme + 3);
-			int slash = text.indexOf('/');
-			int at = text.lastIndexOf('@', slash < 0 ? text.length() : slash);
-			text = text.substring(at + 1);
-		}
-		while (text.endsWith("/")) {
-			text = text.substring(0, text.length() - 1);
+			return text.substring(0, text.length() - 5);
 		}
 		return text.endsWith(".git")
 				? text.substring(0, text.length() - 4)
 				: text;
+	}
+
+	/** An address as the line under the path shows it. */
+	public static String shown(String url) {
+		String text = bare(url);
+		if (!url.contains("://")) {
+			return text;
+		}
+		// Without the name and password it may hold.
+		int slash = text.indexOf('/');
+		return text.substring(1 + text.lastIndexOf('@',
+				slash < 0 ? text.length() : slash));
 	}
 }

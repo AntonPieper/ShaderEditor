@@ -9,6 +9,8 @@ import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
+import android.view.View;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
@@ -36,6 +38,8 @@ final class RepoLines {
 	private static final Set<String> READING = new HashSet<>();
 
 	private final DrawerGit git;
+	// The folder of the library that shows, or null.
+	private String shown;
 
 	RepoLines(DrawerGit git) {
 		this.git = git;
@@ -60,7 +64,10 @@ final class RepoLines {
 	}
 
 	@NonNull
-	public Listing decorate(@NonNull Level level, @NonNull Listing listing) {
+	Listing decorate(@NonNull Level level, @NonNull Listing listing,
+			@NonNull View view) {
+		view.setContentDescription(null);
+		shown = libraryPath(level);
 		String key = git.projects.libraryKey();
 		if (key == null || !key.equals(level.key())) {
 			return listing;
@@ -74,30 +81,22 @@ final class RepoLines {
 				read(child);
 			}
 		}
-		String path = level.path();
-		if (path == null) {
+		if (shown == null) {
 			return listing;
 		}
-		read(path);
-		Line line = KNOWN.get(path);
-		return line == null || line.repository() == null
-				? listing
-				: new Listing(listing.title(), line.address(),
-						listing.readOnly(), listing.sortable(), listing.bar(),
-						listing.intro(), listing.sections(), listing.notice());
-	}
-
-	@Nullable
-	public CharSequence spoken(@NonNull Level level) {
-		String path = libraryPath(level);
-		Line line = path != null ? KNOWN.get(path) : null;
+		read(shown);
+		Line line = KNOWN.get(shown);
 		if (line == null || line.repository() == null) {
-			return null;
+			return listing;
 		}
-		return line.address().equals(git.activity.getString(R.string.git_repository))
+		view.setContentDescription(line.address().equals(
+				git.activity.getString(R.string.git_repository))
 				? line.address()
 				: git.activity.getString(R.string.git_repository_spoken,
-						line.address());
+						line.address()));
+		return new Listing(listing.title(), line.address(),
+				listing.readOnly(), listing.sortable(), listing.bar(),
+				listing.intro(), listing.sections(), listing.notice());
 	}
 
 	@Nullable
@@ -123,7 +122,9 @@ final class RepoLines {
 				READING.remove(path);
 				Line before = KNOWN.put(path, line);
 				// Where there was no line and is none, nothing changed.
+				// Only what shows is listed again, not what was read ahead.
 				if (!Objects.equals(before, line) && DrawerGit.screen != null &&
+						path.equals(DrawerGit.screen.lines.shown) &&
 						(before != null || repository != null)) {
 					DrawerGit.screen.host.relist();
 				}

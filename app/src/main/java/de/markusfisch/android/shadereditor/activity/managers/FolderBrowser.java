@@ -685,7 +685,9 @@ final class FolderBrowser {
 						.preferences.sortByLastModification()
 						? Order.CHANGED
 						: Order.BY_NAME);
-		return git != null ? git.decorate(level, listed) : listed;
+		return git != null
+				? git.decorate(level, listed, subtitle)
+				: listed;
 	}
 
 	private void show() {
@@ -696,7 +698,6 @@ final class FolderBrowser {
 				? View.VISIBLE
 				: View.GONE);
 		subtitle.setText(listing.subtitle());
-		subtitle.setContentDescription(git != null ? git.spoken(level) : null);
 		boolean hasLine = others != null && others.areIn(level);
 		showSign(hasLine ? Explore.place(level.path()) : null);
 		// Where a line can come, its room is kept, so that the list does

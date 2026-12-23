@@ -7,20 +7,31 @@ import org.eclipse.jgit.api.MergeCommand;
 import org.eclipse.jgit.api.MergeResult;
 import org.eclipse.jgit.api.errors.CheckoutConflictException;
 import org.eclipse.jgit.api.errors.GitAPIException;
+import org.eclipse.jgit.diff.DiffEntry;
 import org.eclipse.jgit.diff.DiffFormatter;
+import org.eclipse.jgit.dircache.DirCache;
+import org.eclipse.jgit.dircache.DirCacheEditor;
+import org.eclipse.jgit.dircache.DirCacheEntry;
+import org.eclipse.jgit.dircache.DirCacheIterator;
 import org.eclipse.jgit.dircache.InvalidPathException;
 import org.eclipse.jgit.errors.CorruptObjectException;
+import org.eclipse.jgit.errors.DirCacheNameConflictException;
 import org.eclipse.jgit.errors.NoRemoteRepositoryException;
 import org.eclipse.jgit.lib.BranchConfig;
 import org.eclipse.jgit.lib.ConfigConstants;
 import org.eclipse.jgit.lib.Constants;
+import org.eclipse.jgit.lib.FileMode;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.ProgressMonitor;
 import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.RepositoryBuilder;
 import org.eclipse.jgit.lib.StoredConfig;
+import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.transport.TrackingRefUpdate;
+import org.eclipse.jgit.treewalk.FileTreeIterator;
+import org.eclipse.jgit.treewalk.TreeWalk;
 import org.eclipse.jgit.util.io.DisabledOutputStream;
 
 import java.io.EOFException;
@@ -31,13 +42,18 @@ import java.net.NoRouteToHostException;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.net.ssl.SSLException;
 
@@ -76,6 +92,10 @@ public final class Repo {
 
 	/** Where clones are made, hidden, until they are whole. */
 	static final String STAGING = ".cloning";
+	// In a repository's folder, the commit a pull has yet to reach.
+	private static final String PULLING = "PULLING";
+	// By a repository's folder, held while it is fetched into.
+	private static final Map<File, Object> FETCHING = new ConcurrentHashMap<>();
 
 	private static final int TIMEOUT_SECONDS = 30;
 	// The clones of this process, which are not left over.
@@ -148,56 +168,245 @@ public final class Repo {
 	/** Fetch what the remote of the repository at folder has. */
 	public static void fetch(File folder, Progress progress) throws Failure {
 		Monitor monitor = new Monitor(progress);
-		try (Git git = Git.open(folder)) {
-			git.fetch().setRemoveDeletedRefs(true)
-					.setProgressMonitor(monitor).setTimeout(TIMEOUT_SECONDS)
-					.call();
-		} catch (IOException | GitAPIException | RuntimeException e) {
-			throw failure(e, monitor);
+		// A cancelled Pull's fetch may still run: after it, never beside.
+		synchronized (FETCHING.computeIfAbsent(folder, f -> new Object())) {
+			try (Git git = Git.open(folder)) {
+				unlock(git.getRepository().getDirectory(), false);
+				for (TrackingRefUpdate update : git.fetch()
+						.setRemoveDeletedRefs(true)
+						.setProgressMonitor(monitor)
+						.setTimeout(TIMEOUT_SECONDS).call()
+						.getTrackingRefUpdates()) {
+					switch (update.getResult()) {
+						case NEW, FAST_FORWARD, FORCED, NO_CHANGE, RENAMED -> {
+						}
+						default -> throw new Failure(Problem.OTHER,
+								new IOException("cannot write " +
+										update.getLocalName()));
+					}
+				}
+			} catch (IOException | GitAPIException | RuntimeException |
+					OutOfMemoryError e) {
+				throw failure(e, monitor);
+			}
+		}
+	}
+
+	// The locks an ended process left. Nobody else writes here, and no
+	// fetch or merge of this one runs: a merge is not cancelled, so no Pull
+	// comes after it before it ends.
+	private static void unlock(File folder, boolean refs) {
+		File[] files = folder.listFiles();
+		for (File file : files != null ? files : new File[0]) {
+			if (file.getName().endsWith(".lock")) {
+				file.delete();
+			} else if (refs || file.getName().equals("refs")) {
+				unlock(file, true);
+			}
 		}
 	}
 
 	/**
 	 * Fast-forward to what was fetched; where a file that it changes is
-	 * changed here, nothing is touched and the files are named.
+	 * changed here, nothing is touched and the files are named. A pull that
+	 * was cut short, at whatever moment, is finished first.
 	 */
 	public static Pulled merge(File folder) throws Failure {
 		try (Git git = Git.open(folder)) {
 			Repository repository = git.getRepository();
-			// Left by a process that ended: nobody else writes here.
-			new File(repository.getDirectory(), "index.lock").delete();
 			ObjectId head = repository.resolve(Constants.HEAD);
-			Ref upstream = upstream(repository, head);
-			if (upstream == null) {
-				if (head == null) {
-					return new Pulled(0, List.of());
+			ObjectId cut = pulling(repository);
+			List<String> changed = cut != null
+					? advance(git, cut)
+					: List.of();
+			if (changed.isEmpty()) {
+				Ref upstream = upstream(repository,
+						repository.resolve(Constants.HEAD));
+				if (upstream != null) {
+					changed = advance(git, upstream.getObjectId());
+				} else if (head != null) {
+					throw new IOException(
+							"the branch is not on the server any more");
 				}
-				throw new Failure(Problem.OTHER, new IOException(
-						"the branch is not on the server any more"));
 			}
-			MergeResult result = git.merge().include(upstream)
+			ObjectId now = repository.resolve(Constants.HEAD);
+			return new Pulled(!changed.isEmpty() || Objects.equals(head, now)
+					? 0
+					: changed(repository, head, now), changed);
+		} catch (IOException | GitAPIException | RuntimeException |
+				OutOfMemoryError e) {
+			throw new Failure(full(e) ? Problem.NO_STORAGE : Problem.OTHER, e);
+		}
+	}
+
+	// The commit whose files a pull was writing when it was cut short.
+	private static ObjectId pulling(Repository repository) throws IOException {
+		File file = new File(repository.getDirectory(), PULLING);
+		if (!file.isFile()) {
+			return null;
+		}
+		String id = new String(Files.readAllBytes(file.toPath()),
+				StandardCharsets.US_ASCII);
+		return ObjectId.isId(id) &&
+				repository.getObjectDatabase().has(ObjectId.fromString(id))
+				? ObjectId.fromString(id)
+				: null;
+	}
+
+	// Fast-forward to target; the files in the way, then nothing is touched.
+	private static List<String> advance(Git git, ObjectId target)
+			throws IOException, GitAPIException {
+		Repository repository = git.getRepository();
+		File marker = new File(repository.getDirectory(), PULLING);
+		ObjectId head = repository.resolve(Constants.HEAD);
+		Map<String, DiffEntry> changes = new HashMap<>();
+		try (RevWalk walk = new RevWalk(repository);
+				DiffFormatter diff = new DiffFormatter(
+						DisabledOutputStream.INSTANCE)) {
+			RevCommit to = walk.parseCommit(target);
+			RevCommit from = head != null ? walk.parseCommit(head) : null;
+			if (from != null) {
+				if (walk.isMergedInto(to, from)) {
+					marker.delete();
+					return List.of();
+				}
+				if (!walk.isMergedInto(from, to)) {
+					throw new IOException(
+							"the history there is another one now");
+				}
+			}
+			diff.setRepository(repository);
+			for (DiffEntry change : diff.scan(
+					from != null ? from.getTree() : null, to.getTree())) {
+				changes.put(change.getChangeType() == DiffEntry.ChangeType.DELETE
+						? change.getOldPath()
+						: change.getNewPath(), change);
+			}
+		}
+		Map<String, DiffEntry> done = new HashMap<>();
+		List<String> inTheWay = inTheWay(repository, changes, done);
+		if (!inTheWay.isEmpty()) {
+			return sorted(inTheWay);
+		}
+		// What is as the pull would leave it is nobody's own change: a pull
+		// cut short wrote it, or one did here what was done there.
+		stage(repository, done);
+		boolean cut = target.equals(pulling(repository));
+		Files.write(marker.toPath(),
+				target.name().getBytes(StandardCharsets.US_ASCII));
+		List<String> changed;
+		try {
+			MergeResult result = git.merge().include(target)
 					.setFastForward(MergeCommand.FastForwardMode.FF_ONLY)
 					.call();
-			switch (result.getMergeStatus()) {
-				case ALREADY_UP_TO_DATE:
-					return new Pulled(0, List.of());
-				case FAST_FORWARD:
-				case FAST_FORWARD_SQUASHED:
-					return new Pulled(changed(repository, head,
-							upstream.getObjectId()), List.of());
-				case CHECKOUT_CONFLICT:
-					return new Pulled(0, sorted(result.getCheckoutConflicts()));
-				case FAILED:
-					return new Pulled(0, sorted(new ArrayList<>(
-							result.getFailingPaths().keySet())));
-				default:
-					throw new Failure(Problem.OTHER, new IOException(
-							"the history there is another one now"));
+			MergeResult.MergeStatus status = result.getMergeStatus();
+			if (status == MergeResult.MergeStatus.CHECKOUT_CONFLICT) {
+				changed = sorted(result.getCheckoutConflicts());
+			} else if (status == MergeResult.MergeStatus.FAST_FORWARD) {
+				changed = List.of();
+			} else {
+				throw new IOException("merge: " + status);
 			}
 		} catch (CheckoutConflictException e) {
-			return new Pulled(0, sorted(e.getConflictingPaths()));
-		} catch (IOException | GitAPIException | RuntimeException e) {
-			throw new Failure(full(e) ? Problem.NO_STORAGE : Problem.OTHER, e);
+			changed = sorted(e.getConflictingPaths());
+		}
+		// A pull refused before it wrote anything is not one to finish.
+		if (changed.isEmpty() || !cut) {
+			marker.delete();
+		}
+		return changed;
+	}
+
+	// The files changed here that the pull would change, and what stands where
+	// it writes and Git does not track, ignored or not, which Git would
+	// partly write over. Into done go those the folder has as the pull would
+	// leave them.
+	private static List<String> inTheWay(Repository repository,
+			Map<String, DiffEntry> changes, Map<String, DiffEntry> done)
+			throws IOException {
+		Set<String> written = new HashSet<>();
+		Set<String> folders = new HashSet<>();
+		changes.forEach((path, change) -> {
+			if (change.getChangeType() == DiffEntry.ChangeType.DELETE) {
+				// Gone from the folder too, unless the walk finds it.
+				done.put(path, change);
+				return;
+			}
+			written.add(path);
+			for (String at = parent(path); !at.isEmpty(); at = parent(at)) {
+				folders.add(at);
+			}
+		});
+		List<String> inTheWay = new ArrayList<>();
+		try (TreeWalk walk = new TreeWalk(repository)) {
+			// As git add reads them, so that line endings are no change.
+			walk.setOperationType(TreeWalk.OperationType.CHECKIN_OP);
+			walk.addTree(new DirCacheIterator(repository.readDirCache()));
+			FileTreeIterator disk = new FileTreeIterator(repository);
+			walk.addTree(disk);
+			disk.setDirCacheIterator(walk, 0);
+			walk.setRecursive(true);
+			while (walk.next()) {
+				if (walk.getFileMode(1) == FileMode.MISSING) {
+					continue;
+				}
+				String path = walk.getPathString();
+				boolean tracked = walk.getFileMode(0) != FileMode.MISSING;
+				DiffEntry change = changes.get(path);
+				if (change != null &&
+						change.getChangeType() != DiffEntry.ChangeType.DELETE &&
+						walk.getObjectId(1).equals(
+								change.getNewId().toObjectId()) &&
+						(walk.getFileMode(1) == FileMode.SYMLINK) ==
+								(change.getNewMode() == FileMode.SYMLINK)) {
+					done.put(path, change);
+					continue;
+				}
+				done.remove(path);
+				boolean stands = false;
+				if (!tracked) {
+					stands = folders.contains(path);
+					for (String at = path; !at.isEmpty(); at = parent(at)) {
+						stands |= written.contains(at);
+					}
+				}
+				if (stands || tracked && change != null &&
+						!walk.getObjectId(1).equals(walk.getObjectId(0))) {
+					inTheWay.add(path);
+				}
+			}
+		}
+		return inTheWay;
+	}
+
+	private static String parent(String path) {
+		return path.substring(0, Math.max(0, path.lastIndexOf('/')));
+	}
+
+	// Into the index, as git add and git rm --cached would.
+	private static void stage(Repository repository,
+			Map<String, DiffEntry> done) throws IOException {
+		if (done.isEmpty()) {
+			return;
+		}
+		DirCache index = repository.lockDirCache();
+		try {
+			DirCacheEditor editor = index.editor();
+			done.forEach((path, change) -> editor.add(
+					change.getChangeType() == DiffEntry.ChangeType.DELETE
+							? new DirCacheEditor.DeletePath(path)
+							: new DirCacheEditor.PathEdit(path) {
+						@Override
+						public void apply(DirCacheEntry entry) {
+							entry.setFileMode(change.getNewMode());
+							entry.setObjectId(change.getNewId().toObjectId());
+						}
+					}));
+			if (!editor.commit()) {
+				throw new IOException("cannot write the index");
+			}
+		} finally {
+			index.unlock();
 		}
 	}
 
@@ -299,7 +508,8 @@ public final class Repo {
 		for (Throwable cause = e; cause != null; cause = cause.getCause()) {
 			if (cause instanceof OutOfMemoryError ||
 					cause instanceof InvalidPathException ||
-					cause instanceof CorruptObjectException) {
+					cause instanceof CorruptObjectException ||
+					cause instanceof DirCacheNameConflictException) {
 				return new Failure(Problem.OTHER, e);
 			}
 		}

@@ -17,6 +17,8 @@ final class PullMessage {
 	private static final class Pulling {
 		final String path;
 		final AtomicBoolean cancelled = new AtomicBoolean();
+		// The files are being changed: there is no Cancel any more.
+		boolean merging;
 		// What to tell once it ended.
 		Repo.Pulled pulled;
 		Repo.Failure failure;
@@ -27,6 +29,10 @@ final class PullMessage {
 
 		String name() {
 			return path.substring(path.lastIndexOf('/') + 1);
+		}
+
+		boolean runs() {
+			return pulled == null && failure == null;
 		}
 	}
 
@@ -52,8 +58,7 @@ final class PullMessage {
 	}
 
 	void start(String repository) {
-		if (pulling != null && pulling.pulled == null &&
-				pulling.failure == null) {
+		if (pulling != null && pulling.runs()) {
 			return;
 		}
 		Pulling pull = new Pulling(repository);
@@ -83,6 +88,11 @@ final class PullMessage {
 		if (pull.cancelled.get()) {
 			return;
 		}
+		pull.merging = true;
+		PullMessage on = shownBy();
+		if (on != null) {
+			on.show();
+		}
 		git.projects.<Object>onLibrary(files -> {
 			try {
 				return Repo.merge(folder);
@@ -110,9 +120,9 @@ final class PullMessage {
 		if (on == null) {
 			return;
 		}
-		if (done != null && done.files() > 0) {
-			on.git.lookAgain(() -> {
-			});
+		// A merge that failed half way changed files too.
+		if (pull.merging) {
+			on.git.lookAgain(null);
 		}
 		on.show();
 	}
@@ -127,14 +137,16 @@ final class PullMessage {
 			return;
 		}
 		Message.letGo();
-		if (pull.pulled == null && pull.failure == null) {
+		if (pull.runs()) {
 			bar = Message.make(git.activity, git.activity.getString(
 					R.string.git_pulling, pull.name()),
 					Snackbar.LENGTH_INDEFINITE);
-			bar.setAction(android.R.string.cancel, v -> {
-				pull.cancelled.set(true);
-				pulling = null;
-			});
+			if (!pull.merging) {
+				bar.setAction(android.R.string.cancel, v -> {
+					pull.cancelled.set(true);
+					pulling = null;
+				});
+			}
 			Message.hold(bar);
 			return;
 		}

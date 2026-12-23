@@ -5,6 +5,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -41,7 +42,7 @@ final class DrawerGit implements GitDrawer {
 	final File library;
 	final CloneScreen clone;
 	final PullMessage pull;
-	private final RepoLines lines;
+	final RepoLines lines;
 
 	static DrawerGit attach(Activity activity, Projects projects, Host host) {
 		// Where JGit keeps what it measured of the disk, which it does
@@ -90,14 +91,9 @@ final class DrawerGit implements GitDrawer {
 
 	@NonNull
 	@Override
-	public Listing decorate(@NonNull Level level, @NonNull Listing listing) {
-		return lines.decorate(level, listing);
-	}
-
-	@Nullable
-	@Override
-	public CharSequence spoken(@NonNull Level level) {
-		return lines.spoken(level);
+	public Listing decorate(@NonNull Level level, @NonNull Listing listing,
+			@NonNull View line) {
+		return lines.decorate(level, listing, line);
 	}
 
 	@Override
@@ -120,7 +116,7 @@ final class DrawerGit implements GitDrawer {
 
 	// The library's project reads its files again, open ones follow as they
 	// do when changed elsewhere, then the drawer lists them.
-	void lookAgain(Runnable then) {
+	void lookAgain(@Nullable Runnable then) {
 		String key = projects.libraryKey();
 		if (key == null) {
 			return;
@@ -134,7 +130,9 @@ final class DrawerGit implements GitDrawer {
 				DrawerGit on = screen;
 				if (on != null) {
 					on.host.readAgain();
-					then.run();
+					if (then != null) {
+						then.run();
+					}
 				}
 			});
 		});

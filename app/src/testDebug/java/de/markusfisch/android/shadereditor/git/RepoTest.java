@@ -312,14 +312,80 @@ public class RepoTest {
 	}
 
 	@Test
-	public void aLockAnEndedProcessLeftDoesNotStopThePull() throws Exception {
+	public void locksAnEndedProcessLeftDoNotStopThePull() throws Exception {
 		write("a.frag", "a");
 		publish();
 		File folder = cloned("sky");
 		write("a.frag", "b");
 		publish();
-		put(folder, ".git/index.lock", "");
+		for (String lock : new String[]{"index", "HEAD", "refs/heads/master",
+				"refs/remotes/origin/master"}) {
+			put(folder, ".git/" + lock + ".lock", "");
+		}
 		assertEquals(1, pull(folder).files());
+		assertEquals("b", read(folder, "a.frag"));
+	}
+
+	// Full storage, say: some files are written and the rest are not. The
+	// server moves on before the next Pull.
+	@Test
+	public void aPullThatFailedHalfWayIsFinishedByTheNext() throws Exception {
+		write("a.frag", "a");
+		write("z/b.frag", "b");
+		publish();
+		File folder = cloned("sky");
+		write("a.frag", "a there");
+		write("new.frag", "new there");
+		write("z/b.frag", "b there");
+		publish();
+		File z = new File(folder, "z");
+		assertTrue(z.setWritable(false));
+		try {
+			assertProblem(Repo.Problem.OTHER, () -> pull(folder));
+		} finally {
+			z.setWritable(true);
+		}
+		assertEquals("a there", read(folder, "a.frag"));
+		write("a.frag", "a later");
+		assertTrue(new File(work, "new.frag").delete());
+		publish();
+		assertEquals(List.of(), pull(folder).changed());
+		assertEquals("a later", read(folder, "a.frag"));
+		assertEquals("b there", read(folder, "z/b.frag"));
+		assertFalse(new File(folder, "new.frag").exists());
+	}
+
+	// Ended after the files and the index, before the branch moved.
+	@Test
+	public void filesAlreadyAsTheFetchedOnesAreNoConflict() throws Exception {
+		write("a.frag", "a");
+		publish();
+		File folder = cloned("sky");
+		write("a.frag", "a there");
+		write("new.frag", "new there");
+		publish();
+		put(folder, "a.frag", "a there");
+		put(folder, "new.frag", "new there");
+		assertEquals(List.of(), pull(folder).changed());
+		assertEquals(0, pull(folder).files());
+	}
+
+	// Git writes over an ignored file, and over one where a folder comes.
+	@Test
+	public void aFileGitDoesNotTrackIsNeverWrittenOver() throws Exception {
+		write(".gitignore", "notes.txt\nlib\n");
+		publish();
+		File folder = cloned("sky");
+		put(folder, "notes.txt", "mine");
+		put(folder, "lib", "mine too");
+		// The rules go there with them, and still stand here.
+		write(".gitignore", "");
+		write("notes.txt", "there");
+		write("lib/a.glsl", "there");
+		publish();
+		assertEquals(List.of("lib", "notes.txt"), pull(folder).changed());
+		assertEquals("mine", read(folder, "notes.txt"));
+		assertEquals("mine too", read(folder, "lib"));
 	}
 
 	@Test
