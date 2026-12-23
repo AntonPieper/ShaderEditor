@@ -23,13 +23,11 @@ public class PathPart extends AppCompatTextView implements FlowLayout.Edged {
 
 	@Override
 	public void setEdges(int above, int below) {
-		if (this.above != above || this.below != below) {
-			this.above = above;
-			this.below = below;
-			// A part as tall as before is not drawn anew by itself, and
-			// its text would stand where the edges were.
-			invalidate();
-		}
+		this.above = above;
+		this.below = below;
+		// A part as tall as before is not drawn anew by itself, and its text
+		// would stand where the edges were.
+		invalidate();
 	}
 
 	@Override
