@@ -14,7 +14,7 @@
 	<!-- A key keeps the focus with the code: a screen reader's click
 		would focus a key, and typing would go nowhere. -->
 
-	<Button
+	<com.google.android.material.button.MaterialButton
 		android:id="@+id/back_to_file"
 		style="@style/BarButton.Back"
 		android:layout_width="wrap_content"
