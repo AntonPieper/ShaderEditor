@@ -51,7 +51,7 @@ public class NewLibraryTest {
 		AppCompatActivity activity = controller.setup().get();
 		Projects projects = new Projects(activity);
 		ProjectHolds holds = new ProjectHolds(
-				new ProjectHolds.Shared(projects));
+				new ProjectHolds.Shared(projects, 0));
 		projects.openLibrary(library -> holds.release(hold(holds,
 				library.project())));
 		until(() -> projects.libraryKey() != null);
