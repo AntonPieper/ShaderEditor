@@ -16,6 +16,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -6345,7 +6347,7 @@ public class OpenProjectTest {
 		OpenProject opened = open();
 		write("other.glsl", "void main() {}\n");
 		write("copy.glsl", "#ifdef A\nvoid main() {}\n#endif\n");
-		int[] scrolled = {0, 120};
+		int[] scrolled = {0, 120, 1};
 
 		opened.takeCopy(path("copy.glsl"), path("copy.glsl"),
 				new Document.Selection(12, 12), scrolled, () -> {
@@ -6392,7 +6394,7 @@ public class OpenProjectTest {
 		write("main.glsl", "void main() {}\n");
 		Document a = shown(project, "lib/a.glsl");
 		a.select(4, 11);
-		project.keepPlace(path("lib/a.glsl"), new int[]{3, 40});
+		project.keepPlace(path("lib/a.glsl"), new int[]{3, 40, 1});
 
 		shown(project, "main.glsl");
 		settle();
@@ -6400,7 +6402,7 @@ public class OpenProjectTest {
 		assertNull(project.document(path("lib/a.glsl")));
 		assertEquals(new Document.Selection(4, 11),
 				shown(project, "lib/a.glsl").selection());
-		assertArrayEquals(new int[]{3, 40},
+		assertArrayEquals(new int[]{3, 40, 1},
 				project.scroll(path("lib/a.glsl")));
 	}
 
@@ -6412,14 +6414,14 @@ public class OpenProjectTest {
 		write("main.glsl", "void main() {}\n");
 		ProjectPath a = path("lib/noise/a.glsl");
 		shown(project, a.toString()).select(2, 2);
-		project.keepPlace(a, new int[]{0, 7});
+		project.keepPlace(a, new int[]{0, 7, 1});
 		shown(project, "main.glsl");
 
 		assertTrue(this.<OpenProject.Moved>await(done -> project.rename(
 				path("lib"), path("include"), done)) instanceof
 				OpenProject.Renamed);
 		ProjectPath moved = path("include/noise/a.glsl");
-		assertArrayEquals(new int[]{0, 7}, project.scroll(moved));
+		assertArrayEquals(new int[]{0, 7, 1}, project.scroll(moved));
 		assertNull(project.scroll(a));
 		assertEquals(new Document.Selection(2, 2),
 				shown(project, moved.toString()).selection());
@@ -6462,7 +6464,7 @@ public class OpenProjectTest {
 		assertTrue(this.<OpenProject.Moved>await(done -> project.delete(
 				path("include/b.glsl"), Map.of(), done)) instanceof
 				OpenProject.Deleted);
-		project.keepPlace(path("include/b.glsl"), new int[]{0, 1});
+		project.keepPlace(path("include/b.glsl"), new int[]{0, 1, 1});
 		assertNull(project.scroll(path("include/b.glsl")));
 		assertEquals(List.of(path("main.glsl"), path("include/a.glsl")),
 				project.row());
@@ -6490,11 +6492,11 @@ public class OpenProjectTest {
 		write("a.glsl", "float a;\nfloat b;\n");
 		write("main.glsl", "void main() {}\n");
 		goTo(project, null, null, "a.glsl");
-		goTo(project, "a.glsl", new int[]{3, 40}, "main.glsl");
-		assertArrayEquals(new int[]{3, 40},
+		goTo(project, "a.glsl", new int[]{3, 40, 1}, "main.glsl");
+		assertArrayEquals(new int[]{3, 40, 1},
 				project.scroll(path("a.glsl")));
 		// Gone, nothing is kept of it.
-		project.keepPlace(path("gone.glsl"), new int[]{1, 1});
+		project.keepPlace(path("gone.glsl"), new int[]{1, 1, 1});
 		assertNull(project.scroll(path("gone.glsl")));
 	}
 
@@ -6508,10 +6510,10 @@ public class OpenProjectTest {
 		goTo(project, null, null, "a.glsl");
 		project.document(path("a.glsl")).select(2, 2);
 		// The app went to the background once.
-		project.keepPlace(path("a.glsl"), new int[]{0, 5});
+		project.keepPlace(path("a.glsl"), new int[]{0, 5, 1});
 		project.document(path("a.glsl")).select(12, 12);
-		goTo(project, "a.glsl", new int[]{0, 40}, "main.glsl");
-		goTo(project, "main.glsl", new int[]{0, 0}, "a.glsl");
+		goTo(project, "a.glsl", new int[]{0, 40, 1}, "main.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0, 1}, "a.glsl");
 		assertEquals(new Document.Selection(12, 12),
 				project.document(path("a.glsl")).selection());
 	}
@@ -6523,7 +6525,7 @@ public class OpenProjectTest {
 		goTo(project, null, null, "a.glsl");
 		Document a = project.document(path("a.glsl"));
 		a.select(2, 2);
-		project.keepPlace(path("a.glsl"), new int[]{0, 5});
+		project.keepPlace(path("a.glsl"), new int[]{0, 5, 1});
 		settle();
 		// Typed and journaled in front, then killed.
 		a.select(9, 9);
@@ -6541,9 +6543,9 @@ public class OpenProjectTest {
 		write("main.glsl", "void main() {}\n");
 		write("a.glsl", "float a;\nfloat b;\n");
 		goTo(project, null, null, "a.glsl");
-		goTo(project, "a.glsl", new int[]{0, 40}, "main.glsl");
+		goTo(project, "a.glsl", new int[]{0, 40, 1}, "main.glsl");
 		restored(project, deleted(project, path("a.glsl")));
-		assertArrayEquals(new int[]{0, 40},
+		assertArrayEquals(new int[]{0, 40, 1},
 				project.scroll(path("a.glsl")));
 	}
 
@@ -6556,9 +6558,9 @@ public class OpenProjectTest {
 		write("b.glsl", "float b;\n");
 		project.runThisFile(path("main.glsl"));
 		goTo(project, null, null, "main.glsl");
-		goTo(project, "main.glsl", new int[]{0, 0}, "a.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0, 1}, "a.glsl");
 		project.document(path("a.glsl")).select(4, 4);
-		goTo(project, "a.glsl", new int[]{0, 40}, "b.glsl");
+		goTo(project, "a.glsl", new int[]{0, 40, 1}, "b.glsl");
 		OpenProject.Undo undo = deleted(project, path("a.glsl"));
 		restored(project, undo);
 		assertEquals("caret", new Document.Selection(4, 4),
@@ -6574,7 +6576,7 @@ public class OpenProjectTest {
 		write("a.glsl", "float a;\n");
 		write("b.glsl", "float b;\n");
 		goTo(project, null, null, "a.glsl");
-		goTo(project, "a.glsl", new int[]{0, 0}, "b.glsl");
+		goTo(project, "a.glsl", new int[]{0, 0, 1}, "b.glsl");
 		assertNull(project.running());
 		assertEquals(path("a.glsl"), project.before(path("b.glsl")));
 	}
@@ -6587,15 +6589,15 @@ public class OpenProjectTest {
 		}
 		project.runThisFile(path("m.glsl"));
 		goTo(project, null, null, "m.glsl");
-		goTo(project, "m.glsl", new int[]{0, 1}, "a.glsl");
+		goTo(project, "m.glsl", new int[]{0, 1, 1}, "a.glsl");
 		project.runThisFile(path("n.glsl"));
-		goTo(project, "a.glsl", new int[]{0, 2}, "n.glsl");
-		goTo(project, "n.glsl", new int[]{0, 3}, "b.glsl");
+		goTo(project, "a.glsl", new int[]{0, 2, 1}, "n.glsl");
+		goTo(project, "n.glsl", new int[]{0, 3, 1}, "b.glsl");
 		assertEquals(List.of(path("n.glsl"), path("b.glsl")), project.row());
 		project.runThisFile(path("m.glsl"));
-		goTo(project, "b.glsl", new int[]{0, 4}, "m.glsl");
+		goTo(project, "b.glsl", new int[]{0, 4, 1}, "m.glsl");
 		assertEquals(List.of(path("m.glsl"), path("a.glsl")), project.row());
-		assertArrayEquals(new int[]{0, 1}, project.scroll(path("m.glsl")));
+		assertArrayEquals(new int[]{0, 1, 1}, project.scroll(path("m.glsl")));
 	}
 
 	@Test
@@ -6609,7 +6611,7 @@ public class OpenProjectTest {
 		settle();
 		project.look(path("main.glsl"));
 		shown(project, "lib/a.glsl").select(3, 9);
-		project.keepPlace(path("lib/a.glsl"), new int[]{5, 50});
+		project.keepPlace(path("lib/a.glsl"), new int[]{5, 50, 1});
 		project.look(path("lib/a.glsl"));
 		// Gone while a file is on its way: the one shown stays the one
 		// before, and the row is as it was.
@@ -6625,7 +6627,7 @@ public class OpenProjectTest {
 		assertEquals(List.of(path("main.glsl"), path("lib/a.glsl")),
 				next.row());
 		assertEquals(path("main.glsl"), next.before(path("lib/a.glsl")));
-		assertArrayEquals(new int[]{5, 50},
+		assertArrayEquals(new int[]{5, 50, 1},
 				next.scroll(path("lib/a.glsl")));
 		assertEquals(new Document.Selection(3, 9),
 				shown(next, "lib/a.glsl").selection());
@@ -6647,6 +6649,32 @@ public class OpenProjectTest {
 				files.row(path("main.glsl")));
 	}
 
+	// Written before a place said whether the caret was in sight.
+	@Test
+	public void placesOfAnEarlierVersionAreKept() throws IOException {
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		DataOutputStream out = new DataOutputStream(bytes);
+		out.writeInt(0x53454f31);
+		out.writeInt(2);
+		out.writeUTF("main.glsl");
+		out.writeInt(0);
+		out.writeInt(-1);
+		out.writeUTF("a.glsl");
+		out.writeInt(3);
+		out.writeInt(40);
+		out.writeUTF("main.glsl");
+		out.writeInt(1);
+		out.writeUTF("a.glsl");
+
+		OpenedFiles files = OpenedFiles.read(OpenedFiles.read(
+				bytes.toByteArray()).encode());
+
+		assertNull(files.scroll(path("main.glsl")));
+		assertArrayEquals(new int[]{3, 40, 0}, files.scroll(path("a.glsl")));
+		assertEquals(List.of(path("main.glsl"), path("a.glsl")),
+				files.row(path("main.glsl")));
+	}
+
 	private File openedFile() {
 		return new File(new File(sessionsDir, id), "opened");
 	}
@@ -6656,7 +6684,7 @@ public class OpenProjectTest {
 			throws IOException {
 		write("a.glsl", "float a;\n");
 		OpenedFiles files = new OpenedFiles();
-		files.keep(path("a.glsl"), new int[]{0, 0});
+		files.keep(path("a.glsl"), new int[]{0, 0, 1});
 		byte[] bytes = files.encode();
 		// "a.glsl" becomes "/.glsl".
 		bytes[10] = '/';
@@ -6669,7 +6697,7 @@ public class OpenProjectTest {
 			throws IOException {
 		write("a.glsl", "float a;\n");
 		OpenedFiles files = new OpenedFiles();
-		files.keep(path("a.glsl"), new int[]{0, 0});
+		files.keep(path("a.glsl"), new int[]{0, 0, 1});
 		byte[] bytes = files.encode();
 		bytes[16] = (byte) 0x80;
 		Files.write(openedFile().toPath(), bytes);
@@ -6688,7 +6716,7 @@ public class OpenProjectTest {
 				ProjectPath p = path("Shaders/My shader " +
 						(count + i) + ".frag");
 				files.look(p, p);
-				files.keep(p, new int[]{0, 9});
+				files.keep(p, new int[]{0, 9, 1});
 			}
 		}
 		ProjectSessions sessions = new ProjectSessions(sessionsDir);
@@ -6699,7 +6727,7 @@ public class OpenProjectTest {
 	// As ProjectFileManager.switchTo for a file in memory, up to where the
 	// text is read again behind it.
 	private void tap(OpenProject project, String from, String to) {
-		project.keepPlace(path(from), new int[]{0, 7});
+		project.keepPlace(path(from), new int[]{0, 7, 1});
 		assertNotNull(project.show(path(to)));
 		project.look(path(to));
 		project.load(path(to), ProjectStore.UNKNOWN, problem -> {
@@ -6712,9 +6740,9 @@ public class OpenProjectTest {
 		OpenProject project = open(store);
 		project.runThisFile(path("main.glsl"));
 		goTo(project, null, null, "main.glsl");
-		goTo(project, "main.glsl", new int[]{0, 0}, "a.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0, 1}, "a.glsl");
 		project.document(path("a.glsl")).select(12, 12);
-		goTo(project, "a.glsl", new int[]{0, 5}, "main.glsl");
+		goTo(project, "a.glsl", new int[]{0, 5, 1}, "main.glsl");
 		return project;
 	}
 
@@ -6784,7 +6812,7 @@ public class OpenProjectTest {
 			throws IOException {
 		OpenProject project = two(new DirectoryProjectFiles(root));
 		write("b.glsl", "float b;\n");
-		goTo(project, "main.glsl", new int[]{0, 0}, "b.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0, 1}, "b.glsl");
 		// A tap on main.glsl, which cannot be read this time.
 		project.forget(path("main.glsl"));
 		project.look(path("b.glsl"));
@@ -6797,8 +6825,8 @@ public class OpenProjectTest {
 		OpenProject project = two(new DirectoryProjectFiles(root));
 		write("b.glsl", "float b;\n");
 		write("c.glsl", "float c;\n");
-		goTo(project, "main.glsl", new int[]{0, 0}, "b.glsl");
-		goTo(project, "b.glsl", new int[]{0, 0}, "c.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0, 1}, "b.glsl");
+		goTo(project, "b.glsl", new int[]{0, 0, 1}, "c.glsl");
 		assertEquals(path("b.glsl"), project.before(path("c.glsl")));
 		restored(project, deleted(project, path("a.glsl")));
 		project.look(path("c.glsl"));
@@ -6809,7 +6837,7 @@ public class OpenProjectTest {
 	public void undoOfADeleteTwice() throws IOException {
 		OpenProject project = two(new DirectoryProjectFiles(root));
 		write("b.glsl", "float b;\n");
-		goTo(project, "main.glsl", new int[]{0, 0}, "b.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0, 1}, "b.glsl");
 		List<ProjectPath> row = project.row();
 		for (int i = 0; i < 2; ++i) {
 			OpenProject.Undo undo = deleted(project, path("a.glsl"));
@@ -6817,7 +6845,7 @@ public class OpenProjectTest {
 					project.row());
 			restored(project, undo);
 			assertEquals(row, project.row());
-			assertArrayEquals(new int[]{0, 5},
+			assertArrayEquals(new int[]{0, 5, 1},
 					project.scroll(path("a.glsl")));
 			// The same one again is refused and changes nothing.
 			assertTrue(restored(project, undo) instanceof OpenProject.Refused);
@@ -6836,8 +6864,8 @@ public class OpenProjectTest {
 			throws IOException {
 		OpenProject project = two(new DirectoryProjectFiles(root));
 		write("lib/x.glsl", "float x;\n");
-		goTo(project, "main.glsl", new int[]{0, 0}, "lib/x.glsl");
-		goTo(project, "lib/x.glsl", new int[]{0, 3}, "main.glsl");
+		goTo(project, "main.glsl", new int[]{0, 0, 1}, "lib/x.glsl");
+		goTo(project, "lib/x.glsl", new int[]{0, 3, 1}, "main.glsl");
 		assertNull(deleted(project, path("lib")));
 		assertEquals(List.of(path("main.glsl"), path("a.glsl")),
 				project.row());
@@ -6854,7 +6882,7 @@ public class OpenProjectTest {
 		OpenProject again = open();
 		restored(again, undo);
 		assertEquals(List.of(path("main.glsl"), path("a.glsl")), again.row());
-		assertArrayEquals(new int[]{0, 5}, again.scroll(path("a.glsl")));
+		assertArrayEquals(new int[]{0, 5, 1}, again.scroll(path("a.glsl")));
 		assertEquals(new Document.Selection(12, 12),
 				document(again, "a.glsl").selection());
 	}

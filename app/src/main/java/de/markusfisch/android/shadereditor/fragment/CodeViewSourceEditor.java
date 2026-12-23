@@ -484,7 +484,7 @@ final class CodeViewSourceEditor {
 		converting = shaderToy ? document.text() : null;
 		convert = shaderToy;
 		if (scroll != null) {
-			view.restoreScroll(scroll[0], scroll[1]);
+			view.restoreScroll(scroll);
 		} else {
 			view.bringCaretIntoView();
 		}
@@ -500,8 +500,8 @@ final class CodeViewSourceEditor {
 	}
 
 	/**
-	 * Return where the view is in the document shown, x and y, besides
-	 * what the document keeps itself.
+	 * Return where the view is in the document shown, see
+	 * CodeView.scroll(), besides what the document keeps itself.
 	 */
 	@NonNull
 	public int[] getDocumentState() {

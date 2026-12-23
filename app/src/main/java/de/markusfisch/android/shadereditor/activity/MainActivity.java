@@ -56,6 +56,7 @@ import de.markusfisch.android.shadereditor.widget.TuningBar;
 public class MainActivity extends AppCompatActivity {
 	private static final String TOOLBAR_TITLE = "toolbar_title";
 	private static final String CODE_TYPING = "code_typing";
+	private static final String KEYBOARD_OPEN = "keyboard_open";
 	private static final String CRASH_RECOVERY_COMMENT = """
 			// Shader Editor disabled this shader because it caused a crash while loading.
 			// Fix the shader and remove the #if 0 wrapper to re-enable it.
@@ -89,10 +90,16 @@ public class MainActivity extends AppCompatActivity {
 				}
 			};
 	private DataSource dataSource;
+	// Or on its way back, as the state saves it.
+	private boolean keyboardOpen;
 
 	@Override
 	protected void onCreate(@Nullable Bundle state) {
 		super.onCreate(state);
+		keyboardOpen = state != null && state.getBoolean(KEYBOARD_OPEN);
+		SoftKeyboard.setReturning(getWindow(), keyboardOpen);
+		getWindow().getDecorView().getViewTreeObserver()
+				.addOnGlobalLayoutListener(this::keyboardSeen);
 		setContentView(R.layout.activity_main);
 		SystemBarMetrics.initMainLayout(this, null, null);
 
@@ -303,7 +310,8 @@ public class MainActivity extends AppCompatActivity {
 		}
 		CodeView code = editorFragment.findableCode();
 		state.putBoolean(CODE_TYPING, code != null && code.hasFocus() &&
-				SoftKeyboard.isOpen(code));
+				keyboardOpen);
+		state.putBoolean(KEYBOARD_OPEN, keyboardOpen);
 		super.onSaveInstanceState(state);
 	}
 
@@ -330,10 +338,23 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	public void onUserInteraction() {
 		Message.letGo();
+		SoftKeyboard.setReturning(getWindow(), false);
+	}
+
+	// Without the focus it may still be the one of the window before.
+	private void keyboardSeen() {
+		if (hasWindowFocus() &&
+				SoftKeyboard.isOpen(getWindow().getDecorView())) {
+			SoftKeyboard.setReturning(getWindow(), false);
+		}
 	}
 
 	@Override
 	protected void onPause() {
+		// Read now: the keyboard may be gone by the time the state is
+		// saved, once another app is in front.
+		keyboardOpen = SoftKeyboard.isOpenOrReturning(
+				getWindow().getDecorView());
 		// A dialog over the app pauses it too: tuning goes on, and the
 		// screen saves once it stops.
 		if (ShaderEditorApp.preferences.autoSave() && !screen.isTuning()) {
@@ -371,6 +392,7 @@ public class MainActivity extends AppCompatActivity {
 	public void onWindowFocusChanged(boolean hasFocus) {
 		super.onWindowFocusChanged(hasFocus);
 		if (hasFocus) {
+			keyboardSeen();
 			uiManager.fullScreen().onWindowFocus();
 		}
 	}
@@ -388,6 +410,9 @@ public class MainActivity extends AppCompatActivity {
 				screen.open().getShorterSubtitles(),
 				screen.open().isModified());
 		screen.onPostCreate();
+		if (state != null && !keyboardOpen) {
+			SoftKeyboard.keepClosed(getWindow());
+		}
 		if (uiManager.drawerToggle != null) {
 			uiManager.drawerToggle.syncState();
 		}
@@ -395,7 +420,7 @@ public class MainActivity extends AppCompatActivity {
 		// file is open again.
 		if (FindBar.wasOpen(state)) {
 			editorFragment.whenFindable(code -> findBar().restore(state,
-					code, findViewById(R.id.toolbar)));
+					code, findViewById(R.id.toolbar), keyboardOpen));
 		} else if (state != null && state.getBoolean(CODE_TYPING)) {
 			// Android 6 does not bring it back itself.
 			editorFragment.whenFindable(CodeView::showKeyboardWhenFocused);

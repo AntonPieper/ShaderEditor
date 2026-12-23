@@ -826,7 +826,7 @@ public final class OpenProject {
 		return record != null ? record.document() : null;
 	}
 
-	// Where path was left: the scroll of the editor, x and y, or null.
+	// Where path was left: what CodeView.scroll() returned, or null.
 	public int[] scroll(ProjectPath path) {
 		return openedFiles.scroll(path);
 	}
