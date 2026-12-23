@@ -294,7 +294,8 @@ public final class GoToSheet {
 				parameters, line);
 	}
 
-	private static boolean isFlag(@NonNull Knowledge.Symbol symbol) {
+	// A macro that stands for nothing.
+	public static boolean isFlag(@NonNull Knowledge.Symbol symbol) {
 		return symbol.kind() == Knowledge.Kind.MACRO &&
 				symbol.detail().trim().endsWith(symbol.name());
 	}

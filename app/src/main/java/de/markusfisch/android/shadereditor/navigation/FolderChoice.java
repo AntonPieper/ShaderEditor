@@ -5,6 +5,8 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
+
 /**
  * What a level lists while a folder is chosen to create in or to move a
  * file to, instead of a file to open: the same rows, of which only
@@ -44,9 +46,11 @@ public final class FolderChoice {
 	 *                  the app was not granted yet, or null for none
 	 * @param moving    the folder of the file to move, which stays in its
 	 *                  project, or null when something is created
+	 * @param stays     what stands under main.frag while a library is
+	 *                  chosen, its files shown plain, else null
 	 */
 	public static List<Item> items(Listing listing, Level level,
-			Places places, String elsewhere, Level moving) {
+			Places places, String elsewhere, Level moving, String stays) {
 		List<Item> items = new ArrayList<>();
 		for (Item item : Item.of(listing, level, null, null, Set.of())) {
 			// Nothing can be moved into Explore, nor made there.
@@ -54,10 +58,15 @@ public final class FolderChoice {
 					item.row() != null && Explore.isLine(item.row())) {
 				continue;
 			}
+			if (item.row() == null) {
+				dropHeading(items);
+			}
 			items.add(item.row() == null || item.row().kind() == Row.Kind.MORE
 					? item
-					: choosing(item, listing.readOnly(), places, moving));
+					: choosing(item, listing.readOnly(), places, moving,
+							stays));
 		}
+		dropHeading(items);
 		if (elsewhere != null) {
 			items.add(new Item(null, new Row(ELSEWHERE, Row.Kind.FOLDER,
 					Row.Picture.of(Row.Picture.Icon.ELSEWHERE), elsewhere,
@@ -68,9 +77,17 @@ public final class FolderChoice {
 		return items;
 	}
 
+	// The heading at the end, under which nothing was left.
+	private static void dropHeading(List<Item> items) {
+		int last = items.size() - 1;
+		if (last >= 0 && items.get(last).row() == null) {
+			items.remove(last);
+		}
+	}
+
 	// readOnly: nothing of the folder listed can be changed.
 	private static Item choosing(Item item, boolean readOnly,
-			Places places, Level moving) {
+			Places places, Level moving, String stays) {
 		Row row = item.row();
 		Level into = row.enters();
 		Recent place = into != null && into.path() == null
@@ -80,10 +97,13 @@ public final class FolderChoice {
 				!row.marks().contains(Row.Mark.READ_ONLY) &&
 				(place == null || !place.file()) &&
 				(moving == null || moving.key().equals(into.key()));
+		boolean comes = stays != null && row.kind() != Row.Kind.FOLDER;
 		return new Item(null, new Row(row.key(), row.kind(),
-				goes && (place == null || !place.lost())
+				comes || goes && (place == null || !place.lost())
 						? row.picture()
-						: row.picture().dimmed(), row.name(), row.detail(),
+						: row.picture().dimmed(), row.name(),
+				comes && row.name().equals(ProjectManifest.MAIN.toString())
+						? stays : row.detail(),
 				row.changed(), goes ? into : null, row.marks(),
 				EnumSet.noneOf(Row.Action.class)), false, item.marks(),
 				goes ? Tap.ENTER : Tap.NOTHING);

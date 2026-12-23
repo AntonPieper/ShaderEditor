@@ -2667,6 +2667,11 @@ public final class OpenProject {
 		return included.declared(file);
 	}
 
+	// Of the same reading: the comment file starts with, or null.
+	public String header(ProjectPath file) {
+		return included.header(file);
+	}
+
 	/**
 	 * What the file at path sees of the other files, as {@link IncludedNames}
 	 * tells. Read when the scope is asked to, from the texts as they are

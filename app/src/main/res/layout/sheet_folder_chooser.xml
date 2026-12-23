@@ -10,6 +10,16 @@
 		android:layout_width="match_parent"
 		android:layout_height="24dp" />
 
+	<!-- What the folder is chosen for, where that is a library -->
+	<TextView
+		android:id="@+id/chooser_title"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:paddingHorizontal="16dp"
+		android:paddingTop="4dp"
+		android:textAppearance="?attr/textAppearanceTitleLarge"
+		android:visibility="gone" />
+
 	<!-- The name of the file that is moved, only then -->
 	<TextView
 		android:id="@+id/chooser_moving"

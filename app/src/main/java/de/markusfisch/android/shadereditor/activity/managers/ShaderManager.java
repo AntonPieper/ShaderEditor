@@ -99,6 +99,18 @@ public class ShaderManager implements OpenItem {
 		void place(@Nullable String file, @NonNull Runnable add);
 	}
 
+	public interface Libraries {
+		void add(@Nullable String file, @NonNull String name);
+	}
+
+	/** Takes the library chosen for a file. */
+	private Libraries libraries = (file, name) -> {
+	};
+
+	public void setLibraries(@NonNull Libraries libraries) {
+		this.libraries = libraries;
+	}
+
 	public void setPlacing(@NonNull Placing placing) {
 		this.placing = placing;
 	}
@@ -162,6 +174,12 @@ public class ShaderManager implements OpenItem {
 								AddUniformActivity.SAMPLER);
 						String input = result.getData().getStringExtra(
 								AddUniformActivity.INPUT_FOR);
+						String library = result.getData().getStringExtra(
+								AddUniformActivity.LIBRARY);
+						if (library != null) {
+							placing.place(at, () -> libraries.add(at, library));
+							return;
+						}
 						Consumer<String> place = statement -> {
 							Runnable add = () -> {
 								if (statement != null && input != null) {

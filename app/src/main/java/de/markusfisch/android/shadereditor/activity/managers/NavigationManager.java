@@ -48,20 +48,22 @@ public class NavigationManager {
 			@Nullable String sampler, @Nullable String samplerType,
 			boolean copies) {
 		goToAddUniform(launcher, key, file, sampler, samplerType, copies,
-				false);
+				null);
 	}
 
-	/** As above; shaders is whether to open on the page Shaders. */
+	/** As above; page is the extra that says where to open, or null. */
 	public void goToAddUniform(@NonNull ActivityResultLauncher<Intent> launcher,
 			@Nullable String key, @Nullable ProjectPath file,
 			@Nullable String sampler, @Nullable String samplerType,
-			boolean copies, boolean shaders) {
+			boolean copies, @Nullable String page) {
 		Intent intent = new Intent(activity, AddUniformActivity.class);
 		if (key != null && file != null) {
 			intent.putExtra(AddUniformActivity.PROJECT, key);
 			intent.putExtra(AddUniformActivity.FILE, file.toString());
 			intent.putExtra(AddUniformActivity.COPIES, copies);
-			intent.putExtra(AddUniformActivity.SHADERS, shaders);
+			if (page != null) {
+				intent.putExtra(page, true);
+			}
 			if (sampler != null) {
 				intent.putExtra(AddUniformActivity.INPUT_FOR, sampler);
 				intent.putExtra(AddUniformActivity.INPUT_TYPE, samplerType);

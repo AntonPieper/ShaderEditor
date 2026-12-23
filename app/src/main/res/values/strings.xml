@@ -118,7 +118,7 @@
 	<string name="preview">Preview</string>
 
 	<!-- UniformPagesFragment -->
-	<string name="add_uniform">Add uniform/texture</string>
+	<string name="add_uniform">Add to shader</string>
 	<string name="sampler_2d">Textures</string>
 	<string name="sampler_cube">Cube maps</string>
 	<string name="preset">Built-in</string>
@@ -999,4 +999,19 @@
 		<item quantity="one">%d like · opens GitHub</item>
 		<item quantity="other">%d likes · opens GitHub</item>
 	</plurals>
+	<string name="add_library">Add library</string>
+	<string name="nav_new_library">Library</string>
+	<string name="nav_new_library_says">Functions for several shaders, and a small shader to try them</string>
+	<string name="libraries">Libraries</string>
+	<string name="library_added">Added %1$s</string>
+	<string name="library_cannot_add">Cannot add %1$s: %2$s</string>
+	<string name="library_not_undone">Not undone: %1$s was changed</string>
+	<string name="library_mine">A library of mine…</string>
+	<string name="library_official">Official · on this phone</string>
+	<string name="library_add_named">Add %1$s</string>
+	<string name="library_files">Files to use in %1$s</string>
+	<string name="library_needed">Added with it, because %1$s needs it</string>
+	<string name="library_add_mine">Add a library of mine</string>
+	<string name="library_was_there">%1$s was there already and stayed as it is</string>
+	<string name="library_stays">The small shader to try it. Stays here</string>
 </resources>

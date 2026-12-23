@@ -27,6 +27,7 @@ import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
+import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.FolderChoice;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
@@ -77,6 +78,7 @@ final class FolderChooser {
 	private final FolderBrowser browser;
 	private final View view;
 	private final TextView use;
+	private boolean library;
 	private final TextView refused;
 	private final View newFolder;
 	private final ProjectHolds holds;
@@ -116,7 +118,14 @@ final class FolderChooser {
 								listing.notice(), folder != null &&
 										folder.creates(level),
 								level, moving);
-						use.setEnabled(offer == FolderChoice.Use.OFFERED);
+						// The top of My shaders is no one library.
+						use.setEnabled(offer == FolderChoice.Use.OFFERED &&
+								!(library && level.path() == null && holds
+										.projects().isLibrary(level.key())));
+						if (library) {
+							use.setText(context.getString(
+									R.string.library_add_named, name(level)));
+						}
 						newFolder.setVisibility(folder != null &&
 								folder.creates(level)
 								? View.VISIBLE
@@ -131,7 +140,9 @@ final class FolderChooser {
 										browser.isTop()
 										? context.getString(
 												R.string.nav_another_folder)
-										: null, moving), false,
+										: null, moving,
+								library ? context.getString(
+										R.string.library_stays) : null), false,
 								FolderChoice.notice(listing.notice(),
 										moving));
 					}
@@ -253,6 +264,25 @@ final class FolderChooser {
 						}
 					});
 				});
+	}
+
+	/** Choose a library: the button says which folder it adds. */
+	void library() {
+		dialog.setTitle(R.string.library_add_mine);
+		TextView title = view.findViewById(R.id.chooser_title);
+		title.setText(R.string.library_add_mine);
+		title.setVisibility(View.VISIBLE);
+		ViewCompat.setAccessibilityHeading(title, true);
+		library = true;
+		// Listed before it was known what for.
+		browser.refresh();
+	}
+
+	/** The name of the folder of level, as its path shows it. */
+	@NonNull
+	String name(@NonNull Level level) {
+		List<String> names = Crumb.names(browser.path(level));
+		return names.get(names.size() - 1);
 	}
 
 	/** Say why the folder shown cannot be used after all. */

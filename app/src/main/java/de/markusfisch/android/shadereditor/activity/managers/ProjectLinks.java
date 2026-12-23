@@ -5,7 +5,6 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.TextUtils;
 import android.util.LruCache;
 
 import androidx.annotation.NonNull;
@@ -34,6 +33,7 @@ import de.markusfisch.android.shadereditor.editor.NewVertex;
 import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.FileLinks;
+import de.markusfisch.android.shadereditor.fragment.WordDocs;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.Moves;
@@ -53,6 +53,8 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
+import de.markusfisch.android.shadereditor.widget.DocsSheet;
+import de.markusfisch.android.shadereditor.widget.GoToSheet;
 
 /**
  * The files around the file of a folder in the editor. A folder is
@@ -71,6 +73,9 @@ final class ProjectLinks implements FileLinks {
 		// The completions when null.
 		void showReference(@Nullable ExtraKeysManager.Reference reference);
 
+		/** Whether an include of a library is being typed. */
+		void offerLibrary(boolean typing);
+
 		// At line, from 1, or where its caret is when 0, with the caret at
 		// column, from 0, or in it for -1.
 		void open(@NonNull ProjectPath path, int line, int column);
@@ -79,6 +84,9 @@ final class ProjectLinks implements FileLinks {
 		// from 1, when name is null; none when back is null.
 		void showBack(@Nullable String name, int line,
 				@Nullable Runnable back);
+
+		// Say what an include file holds, in the sheet of Look up.
+		void lookUp(@NonNull DocsSheet.Content content);
 
 		// A file was made: build what runs again, and list the file where the
 		// files are listed.
@@ -139,6 +147,8 @@ final class ProjectLinks implements FileLinks {
 	@Nullable
 	private HostCompletion.Named pointed;
 	private int pointedLine;
+	@Nullable
+	private String pointedNames;
 	// The sampler whose input Replace changes, where it is offered.
 	@Nullable
 	private String replacing;
@@ -361,10 +371,21 @@ final class ProjectLinks implements FileLinks {
 	}
 
 	@Override
+	public void offerLibrary(boolean typing) {
+		host.offerLibrary(typing);
+	}
+
+	@Override
 	public void point(@Nullable HostCompletion.Named named, int line) {
-		if (Objects.equals(named, pointed) && line == pointedLine) {
+		// The names of an include follow what was read since.
+		String names = named != null &&
+				named.kind() == HostCompletion.Kind.INCLUDE
+				? names(named.path()) : null;
+		if (Objects.equals(named, pointed) && line == pointedLine &&
+				Objects.equals(names, pointedNames)) {
 			return;
 		}
+		pointedNames = names;
 		pointed = named;
 		pointedLine = line;
 		replacing = null;
@@ -427,6 +448,13 @@ final class ProjectLinks implements FileLinks {
 		ProjectPath path = named.path();
 		PassShow show = passShow;
 		boolean code = !named.kind().isPicture();
+		// From what the last build read; no file is opened for it. An
+		// include still being typed has none: there Add library is offered.
+		DocsSheet.Content holds = named.kind() == HostCompletion.Kind.INCLUDE
+				&& named.closed() && project != null
+				? WordDocs.file(path, project.header(path),
+				project.declared(path))
+				: null;
 		return new ExtraKeysManager.Reference(path.getFileName(),
 				pictures.get(path),
 				code
@@ -438,25 +466,36 @@ final class ProjectLinks implements FileLinks {
 				show != null && !code && !image
 						? () -> show.show(path)
 						: null,
+				holds != null ? () -> host.lookUp(holds) : null,
 				image ? null : () -> open(path, 0),
 				replacing != null ? () -> attachInput(replacing, !image)
 						: null);
 	}
 
-	// Each once, in order, as the programs of the file shown compile it;
-	// null where they do not, or there are none.
+	// As the programs of the file shown compile it.
 	@Nullable
 	private String names(@NonNull ProjectPath path) {
-		OpenProject open = project;
-		Set<String> names = new LinkedHashSet<>();
-		for (Knowledge.Symbol symbol : open != null ? open.declared(path)
-				: List.<Knowledge.Symbol>of()) {
-			if (names.size() == MAX_NAMES) {
+		return project != null ? names(project.declared(path)) : null;
+	}
+
+	// Each once, in order, the functions first, without include guards;
+	// null where there are none.
+	@Nullable
+	static String names(@NonNull List<Knowledge.Symbol> declared) {
+		Set<String> functions = new LinkedHashSet<>();
+		Set<String> others = new LinkedHashSet<>();
+		for (Knowledge.Symbol symbol : declared) {
+			if (functions.size() == MAX_NAMES) {
 				break;
+			} else if (symbol.kind() == Knowledge.Kind.FUNCTION) {
+				functions.add(symbol.name());
+			} else if (others.size() < MAX_NAMES &&
+					!GoToSheet.isFlag(symbol)) {
+				others.add(symbol.name());
 			}
-			names.add(symbol.name());
 		}
-		return names.isEmpty() ? null : TextUtils.join(", ", names);
+		functions.addAll(others);
+		return functions.isEmpty() ? null : String.join(", ", functions);
 	}
 
 	@Nullable

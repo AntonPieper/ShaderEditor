@@ -111,7 +111,7 @@
 
 	<string name="preview">预览</string>
 
-	<string name="add_uniform">添加变量/纹理</string>
+	<string name="add_uniform">添加到着色器</string>
 	<string name="sampler_2d">sampler2D</string>
 	<string name="sampler_cube">samplerCube</string>
 	<string name="preset">预置变量</string>
@@ -948,4 +948,19 @@
 	<plurals name="about_likes">
 		<item quantity="other">%d 个赞 · 打开 GitHub</item>
 	</plurals>
+	<string name="add_library">添加库</string>
+	<string name="nav_new_library">库</string>
+	<string name="nav_new_library_says">供多个着色器使用的函数，以及一个用来试用它们的小着色器</string>
+	<string name="libraries">库</string>
+	<string name="library_added">已添加 %1$s</string>
+	<string name="library_cannot_add">无法添加 %1$s：%2$s</string>
+	<string name="library_not_undone">未撤销：%1$s 已更改</string>
+	<string name="library_mine">我的库…</string>
+	<string name="library_official">官方 · 在本机上</string>
+	<string name="library_add_named">添加%1$s</string>
+	<string name="library_files">在 %1$s 中使用的文件</string>
+	<string name="library_needed">因 %1$s 需要而一并添加</string>
+	<string name="library_add_mine">添加我的库</string>
+	<string name="library_was_there">%1$s 已经存在，保持原样</string>
+	<string name="library_stays">用来试用它的小着色器。留在这里</string>
 </resources>

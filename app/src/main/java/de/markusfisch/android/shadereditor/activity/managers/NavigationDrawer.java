@@ -1785,6 +1785,21 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
+	/** The folder of one's own chosen as a library, and its name. */
+	interface LibraryChosen {
+		void accept(@NonNull Level level, @NonNull String name);
+	}
+
+	void chooseLibrary(@NonNull LibraryChosen chosen) {
+		choose(Level.folder(projects.libraryKey(), null), null, null, null,
+				level -> {
+					String name = chooser.name(level);
+					chooser.dismiss();
+					chosen.accept(level, name);
+				});
+		chooser.library();
+	}
+
 	// Another folder to create in, from the drawer's own list.
 	private void chooseLocation(@Nullable Bundle state) {
 		choose(newFile.level(), null, null, state, level -> {
@@ -1861,7 +1876,7 @@ public class NavigationDrawer implements ShaderList {
 		Intent data = result.getData();
 		Uri uri = data != null ? data.getData() : null;
 		if (result.getResultCode() != Activity.RESULT_OK || uri == null ||
-				sheet == null) {
+				sheet == null && chooser == null) {
 			return;
 		}
 		projects.openTree(uri, data.getFlags(), opened -> {
@@ -1877,6 +1892,12 @@ public class NavigationDrawer implements ShaderList {
 				if (chooser != null) {
 					chooser.dismiss();
 				}
+			} else if (chooser != null && isActivityAlive() &&
+					opened.id() != null) {
+				// Chosen for a library: go into it there.
+				storageRoot.setLost(opened.id(), false);
+				chooser.browser().go(Level.folder(opened.id(),
+						opened.part()));
 			} else if (chooser != null && isActivityAlive()) {
 				chooser.tell(R.string.nav_cannot_open_folder);
 			}

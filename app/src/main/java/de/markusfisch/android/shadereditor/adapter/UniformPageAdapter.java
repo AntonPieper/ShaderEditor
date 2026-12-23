@@ -10,6 +10,7 @@ import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator.TabConfigurationStrategy;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.fragment.UniformLibraryPageFragment;
 import de.markusfisch.android.shadereditor.fragment.UniformMicrophonePageFragment;
 import de.markusfisch.android.shadereditor.fragment.UniformPresetPageFragment;
 import de.markusfisch.android.shadereditor.fragment.UniformSampler2dPageFragment;
@@ -18,9 +19,13 @@ import de.markusfisch.android.shadereditor.fragment.UniformShaderPageFragment;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 
 public class UniformPageAdapter extends FragmentStateAdapter implements TabConfigurationStrategy {
+	// The page Libraries, after those that stand at their position.
+	private static final int LIBRARIES = 6;
+
 	private final boolean shaders;
 	private final boolean attaching;
 	private final boolean cubes;
+	private final boolean libraries;
 
 	/**
 	 * @param shaders   whether the file edited can read other shaders
@@ -29,23 +34,31 @@ public class UniformPageAdapter extends FragmentStateAdapter implements TabConfi
 	 *                  takes copies, the app's textures can be one
 	 * @param cubes     whether that sampler is a samplerCube a copy of
 	 *                  the app's cube maps can go to
+	 * @param libraries whether the folder of the file can take a library
 	 */
 	public UniformPageAdapter(@NonNull FragmentManager fragmentManager,
 			@NonNull Lifecycle lifecycle, boolean shaders,
-			boolean attaching, boolean cubes) {
+			boolean attaching, boolean cubes, boolean libraries) {
 		super(fragmentManager, lifecycle);
 		this.shaders = shaders;
 		this.attaching = attaching;
 		this.cubes = cubes;
+		this.libraries = libraries;
 	}
 
+	// Libraries stand second.
 	private int page(int position) {
-		return attaching ? (cubes ? position + 1 : position * 2 + 1) : position;
+		if (attaching) {
+			return cubes ? position + 1 : position * 2 + 1;
+		} else if (!libraries || position == 0) {
+			return position;
+		}
+		return position == 1 ? LIBRARIES : position - 1;
 	}
 
 	/** The position of the page Shaders. */
 	public int shadersAt() {
-		return attaching ? (cubes ? 2 : 1) : 3;
+		return attaching ? (cubes ? 2 : 1) : libraries ? 4 : 3;
 	}
 
 	@NonNull
@@ -59,12 +72,14 @@ public class UniformPageAdapter extends FragmentStateAdapter implements TabConfi
 			case 4 -> UniformMicrophonePageFragment.of(
 					HostDirective.MICROPHONE);
 			case 5 -> UniformMicrophonePageFragment.of(HostDirective.SOUND);
+			case LIBRARIES -> new UniformLibraryPageFragment();
 		};
 	}
 
 	@Override
 	public int getItemCount() {
-		return attaching ? cubes ? 3 : 2 : shaders ? 6 : 3;
+		return attaching ? cubes ? 3 : 2
+				: (shaders ? 6 : 3) + (libraries ? 1 : 0);
 	}
 
 	@Override
@@ -76,6 +91,7 @@ public class UniformPageAdapter extends FragmentStateAdapter implements TabConfi
 			case 3 -> R.string.shaders;
 			case 4 -> R.string.passes_microphone;
 			case 5 -> R.string.passes_sound;
+			case LIBRARIES -> R.string.libraries;
 		});
 	}
 }

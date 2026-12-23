@@ -17,6 +17,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -29,6 +30,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.UniformDef;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.syntax.GlslDocs;
 import de.markusfisch.android.shadereditor.syntax.GlslWords;
@@ -46,7 +48,7 @@ import de.markusfisch.android.shadereditor.widget.SignatureView;
  * includes declares. The asset is read on the first request, off the main
  * thread; nothing happens per keystroke.
  */
-final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
+public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	interface Host {
 		// Possibly of an older text.
 		@NonNull
@@ -78,6 +80,8 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				boolean keyboard, boolean rename);
 	}
 
+	private static final Pattern SENTENCE_END = Pattern.compile(
+			"[.!?](?=\\s+\\p{Lu}|\\s*$)|\u3002");
 	private static final String ASSET = "glsl-docs.txt";
 	// A name in single quotes, as compilers quote the undeclared one.
 	private static final Pattern QUOTED = Pattern.compile(
@@ -359,6 +363,12 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				null);
 	}
 
+	// Of a file, see file().
+	void show(@NonNull DocsSheet.Content content) {
+		at = -1;
+		show(content, null, null, null, null);
+	}
+
 	private void showUniform(@NonNull UniformDef uniform, boolean declared) {
 		Context context = view.getContext();
 		String name = uniform.getName();
@@ -572,6 +582,52 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				kindName(first.kind())), documentation(forms), code(forms),
 				null, null, null, null), null, null, first.name(),
 				first.file());
+	}
+
+	/**
+	 * What the include file at path holds: the comment it starts with and
+	 * each function with the first sentence of its comment; null when it
+	 * has neither.
+	 */
+	@Nullable
+	public static DocsSheet.Content file(@NonNull ProjectPath path,
+			@Nullable String header,
+			@NonNull List<Knowledge.Symbol> declared) {
+		// Each form once, with its comment if any of them has one, as
+		// after a prototype. The comment on the first lines is the file's,
+		// not also that of a function right below it.
+		Map<String, String> forms = new LinkedHashMap<>();
+		boolean first = true;
+		for (Knowledge.Symbol symbol : declared) {
+			if (symbol.kind() != Knowledge.Kind.FUNCTION) {
+				continue;
+			}
+			String comment = symbol.documentation();
+			if (first && header != null && comment != null &&
+					comment.startsWith(header)) {
+				comment = null;
+			}
+			first = false;
+			if (forms.get(symbol.detail()) == null) {
+				forms.put(symbol.detail(), comment);
+			}
+		}
+		List<DocsSheet.Function> functions = new ArrayList<>();
+		for (Map.Entry<String, String> form : forms.entrySet()) {
+			functions.add(new DocsSheet.Function(form.getValue() != null
+					? sentence(form.getValue()) : null, form.getKey()));
+		}
+		return header == null && functions.isEmpty() ? null
+				: new DocsSheet.Content(path.getFileName(), path.toString(),
+				header, null, null, null, null, null, functions);
+	}
+
+	// To the first full stop that a new sentence or nothing follows, so
+	// that neither "0..1" nor "e.g. this" ends one.
+	@NonNull
+	static String sentence(@NonNull String text) {
+		Matcher end = SENTENCE_END.matcher(text);
+		return end.find() ? text.substring(0, end.end()) : text;
 	}
 
 	// For a built-in, an app uniform the file lacks or a name of a text

@@ -17,6 +17,8 @@
 	<!-- The key back to the file a reference was opened from. -->
 	<dimen name="strip_back_height">36dp</dimen>
 	<dimen name="strip_back_max_width">160dp</dimen>
+	<!-- The arrow and enough of a name to tell it is one -->
+	<dimen name="strip_back_min_width">96dp</dimen>
 	<dimen name="extra_key_divider_padding">12dp</dimen>
 	<dimen name="error_list_divider_padding">16dp</dimen>
 	<!-- Sizes and the one radius of the project-mode UI -->

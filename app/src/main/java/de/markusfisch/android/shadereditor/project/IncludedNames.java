@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
+import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge.Symbol;
 
@@ -38,6 +39,8 @@ public final class IncludedNames {
 	private final Map<ProjectPath, List<Symbol>> declared =
 			new LinkedHashMap<>();
 	private final Map<Symbol, Integer> lines = new IdentityHashMap<>();
+	// The first paragraph of the comment each file starts with.
+	private final Map<ProjectPath, String> headers = new HashMap<>();
 	// The files path includes, in the order their text comes in; what a
 	// word refers to in them; and in the programs that include path.
 	private final Set<ProjectPath> below = new LinkedHashSet<>();
@@ -91,6 +94,11 @@ public final class IncludedNames {
 				above.addAll(files);
 			}
 			compiled = true;
+			for (ProjectPath file : files) {
+				if (file != null && !read.headers.containsKey(file)) {
+					read.headers.put(file, header(program.plan(), file));
+				}
+			}
 			if (files.size() == 1) {
 				// No other file to tell of.
 				continue;
@@ -155,6 +163,53 @@ public final class IncludedNames {
 		return compiled ? read : null;
 	}
 
+	// The lines of file, in their order, and the comment they start with.
+	private static String header(RenderPlan.Program program, ProjectPath file) {
+		List<SourceLocation> at = program.sourceMap().lines();
+		List<String> own = new ArrayList<>();
+		for (int n = 0; n < at.size() && n < program.lines().size(); ++n) {
+			if (file.equals(at.get(n).file()) &&
+					at.get(n).line() == own.size() + 1) {
+				own.add(program.lines().get(n));
+			}
+		}
+		return comment(own);
+	}
+
+	/**
+	 * The comment on the first of lines, to its first empty line, as one
+	 * line without its marks; null for none.
+	 */
+	public static String comment(List<String> lines) {
+		StringBuilder text = new StringBuilder();
+		boolean block = false;
+		for (String written : lines) {
+			String line = written.trim();
+			boolean opens = !block && line.startsWith("/*");
+			if (!block && !opens && !line.startsWith("//")) {
+				if (line.isEmpty() && text.length() == 0) {
+					continue;
+				}
+				break;
+			}
+			int end = line.indexOf("*/", opens ? 2 : 0);
+			boolean closes = (block || opens) && end > -1;
+			block = (block || opens) && !closes;
+			String words = (closes ? line.substring(0, end) : line)
+					.replaceFirst("^(/[*/!]+|\\*+)", "").trim();
+			if (words.isEmpty() && text.length() > 0) {
+				break;
+			} else if (!words.isEmpty()) {
+				text.append(text.length() > 0 ? " " : "").append(words);
+			}
+			if (closes) {
+				break;
+			}
+		}
+		return text.length() > 0 ? GlslKnowledge.whole(text.toString())
+				: null;
+	}
+
 	// A function gathers its forms from every file; of anything else the
 	// first declaration stands.
 	private static void index(Map<String, List<Symbol>> index, Symbol symbol) {
@@ -174,6 +229,11 @@ public final class IncludedNames {
 	public List<Symbol> declared(ProjectPath file) {
 		List<Symbol> symbols = declared.get(file);
 		return symbols != null ? symbols : Collections.emptyList();
+	}
+
+	// The first paragraph of the comment file starts with, or null.
+	public String header(ProjectPath file) {
+		return headers.get(file);
 	}
 
 	// Where a program that compiles it with another file tells; else null,

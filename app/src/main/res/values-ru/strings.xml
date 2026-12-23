@@ -118,7 +118,7 @@
 	<string name="preview">Предпросмотр</string>
 
 	<!-- UniformPagesFragment -->
-	<string name="add_uniform">Добавить переменную/текстуру</string>
+	<string name="add_uniform">Добавить в шейдер</string>
 	<string name="sampler_2d">sampler2D</string>
 	<string name="sampler_cube">samplerCube</string>
 	<string name="preset">Переменные</string>
@@ -1051,4 +1051,19 @@
 		<item quantity="many">%d отметок · откроется GitHub</item>
 		<item quantity="other">%d отметки · откроется GitHub</item>
 	</plurals>
+	<string name="add_library">Добавить библиотеку</string>
+	<string name="nav_new_library">Библиотека</string>
+	<string name="nav_new_library_says">Функции для нескольких шейдеров и маленький шейдер, чтобы их попробовать</string>
+	<string name="libraries">Библиотеки</string>
+	<string name="library_added">Добавлено: %1$s</string>
+	<string name="library_cannot_add">Не удалось добавить %1$s: %2$s</string>
+	<string name="library_not_undone">Не отменено: %1$s изменён</string>
+	<string name="library_mine">Моя библиотека…</string>
+	<string name="library_official">Официальная · на этом устройстве</string>
+	<string name="library_add_named">Добавить %1$s</string>
+	<string name="library_files">Файлы для %1$s</string>
+	<string name="library_needed">Добавятся вместе с ней: %1$s без них не работает</string>
+	<string name="library_add_mine">Добавить мою библиотеку</string>
+	<string name="library_was_there">%1$s уже был и остался как есть</string>
+	<string name="library_stays">Маленький шейдер, чтобы её попробовать. Остаётся здесь</string>
 </resources>

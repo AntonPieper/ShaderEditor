@@ -118,7 +118,7 @@
 	<string name="preview">Попередній перегляд</string>
 
 	<!-- UniformPagesFragment -->
-	<string name="add_uniform">Додати однорідність/фактуру</string>
+	<string name="add_uniform">Додати в шейдер</string>
 	<string name="sampler_2d">sampler2D</string>
 	<string name="sampler_cube">samplerCube</string>
 	<string name="preset">Вбудовані</string>
@@ -1056,4 +1056,19 @@
 		<item quantity="many">%d вподобань · відкриється GitHub</item>
 		<item quantity="other">%d вподобання · відкриється GitHub</item>
 	</plurals>
+	<string name="add_library">Додати бібліотеку</string>
+	<string name="nav_new_library">Бібліотека</string>
+	<string name="nav_new_library_says">Функції для кількох шейдерів і маленький шейдер, щоб їх спробувати</string>
+	<string name="libraries">Бібліотеки</string>
+	<string name="library_added">Додано: %1$s</string>
+	<string name="library_cannot_add">Не вдалося додати %1$s: %2$s</string>
+	<string name="library_not_undone">Не скасовано: %1$s змінено</string>
+	<string name="library_mine">Моя бібліотека…</string>
+	<string name="library_official">Офіційна · на цьому пристрої</string>
+	<string name="library_add_named">Додати %1$s</string>
+	<string name="library_files">Файли для %1$s</string>
+	<string name="library_needed">Додаються разом, бо потрібні %1$s</string>
+	<string name="library_add_mine">Додати мою бібліотеку</string>
+	<string name="library_was_there">%1$s уже був і залишився як є</string>
+	<string name="library_stays">Маленький шейдер, щоб її спробувати. Залишається тут</string>
 </resources>

@@ -29,7 +29,9 @@ import com.google.android.material.button.MaterialButton;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -63,12 +65,13 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	 * The file the caret rests in the path of, as the strip shows it in
 	 * place of the completions: its name, its picture or null for none
 	 * yet, what it is, for code the names it declares or null where they
-	 * are not known, and what Show, Open and Replace do, each null when
-	 * it is not offered.
+	 * are not known, and what Show, Look up, Open and Replace do, each
+	 * null when it is not offered.
 	 */
 	public record Reference(@NonNull String name, @Nullable Bitmap picture,
 			@NonNull Kind kind, @Nullable String names,
-			@Nullable Runnable show, @Nullable Runnable open,
+			@Nullable Runnable show, @Nullable Runnable lookUp,
+			@Nullable Runnable open,
 			@Nullable Runnable replace) {
 		public enum Kind {PASS, IMAGE, CODE}
 	}
@@ -84,9 +87,18 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	@NonNull
 	private final View referenceShow;
 	@NonNull
+	private final View referenceLookUp;
+	@NonNull
 	private final View referenceOpen;
 	@NonNull
 	private final View referenceReplace;
+	// What can be done with the file, Add library beside it, and the icon
+	// of each.
+	@NonNull
+	private final Map<MaterialButton, Drawable> referenceActions =
+			new LinkedHashMap<>();
+	@NonNull
+	private final MaterialButton addLibrary;
 	@NonNull
 	private final View nameRow;
 	@NonNull
@@ -94,7 +106,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	@NonNull
 	private final MaterialButton nameAction;
 	@NonNull
-	private final Button backView;
+	private final MaterialButton backView;
 	@NonNull
 	private final FileRow files;
 	// The way back, and the file looked at before, which the strip's one
@@ -168,8 +180,15 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		referenceNames = extraKeysView.findViewById(R.id.reference_names);
 		referenceNames.setTypeface(ShaderEditorApp.preferences.getFont());
 		referenceShow = extraKeysView.findViewById(R.id.reference_show);
+		referenceLookUp = extraKeysView.findViewById(R.id.reference_look_up);
 		referenceOpen = extraKeysView.findViewById(R.id.reference_open);
 		referenceReplace = extraKeysView.findViewById(R.id.reference_replace);
+		addLibrary = extraKeysView.findViewById(R.id.add_library);
+		for (View action : new View[]{referenceReplace, referenceShow,
+				referenceLookUp, referenceOpen, addLibrary}) {
+			MaterialButton button = (MaterialButton) action;
+			referenceActions.put(button, button.getIcon());
+		}
 		nameRow = extraKeysView.findViewById(R.id.name);
 		nameForm = extraKeysView.findViewById(R.id.name_form);
 		nameForm.setOnClickListener(v -> {
@@ -245,6 +264,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 					bottom, oldLeft, oldTop, oldRight, oldBottom) ->
 					v.post(() -> {
 						setKeyWidth();
+						fitReference();
 						fitKeys();
 					}));
 		}
@@ -418,6 +438,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 				name == null));
 		referenceView.setVisibility(getVisibility(reference != null));
 		if (reference == null) {
+			// The key back has the room of the actions at once.
+			fitReference();
 			return;
 		}
 		String name = reference.name();
@@ -446,12 +468,113 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 				}, name));
 		bind(referenceShow, reference.show(), R.string.a11y_reference_show,
 				name);
+		bind(referenceLookUp, reference.lookUp(), R.string.a11y_look_up,
+				name);
 		bind(referenceOpen, reference.open(), R.string.a11y_reference_open,
 				name);
 		referenceReplace.setVisibility(getVisibility(reference.replace() != null));
 		referenceReplace.setOnClickListener(reference.replace() != null
 				? v -> reference.replace().run()
 				: null);
+		fitReference();
+	}
+
+	// Open is never lost, and an action keeps its word, which says what it
+	// does. Where the row is too narrow, as at the largest text sizes,
+	// these give way in turn: the names of the functions, the actions'
+	// icons, the file name on the key back, the words of Add library, which
+	// are long in some languages and leave its plus sign, then Look up.
+	// Reckoned from the words, not from what is laid out, so that it
+	// settles at once.
+	private void fitReference() {
+		Resources resources = extraKeysView.getResources();
+		int most = resources.getDimensionPixelSize(
+				R.dimen.strip_back_max_width);
+		int room = extraKeysView.getWidth() - extraKeysView.getPaddingLeft() -
+				extraKeysView.getPaddingRight();
+		boolean icons = true;
+		boolean addWord = true;
+		if (reference != null && room > 0) {
+			room -= referencePicture.getVisibility() == View.VISIBLE
+					? outer(referencePicture,
+							referencePicture.getLayoutParams().width) : 0;
+			int back = backView.getVisibility() == View.VISIBLE
+					? outer(backView, Math.min(most, wide(backView, true)))
+					: 0;
+			boolean lookUp = reference.lookUp() != null;
+			icons = back + actions(true, lookUp) <= room;
+			int leastBack = resources.getDimensionPixelSize(
+					R.dimen.strip_back_min_width);
+			int chip = back > 0
+					? Math.min(back, outer(backView, leastBack)) : 0;
+			int words = actions(icons, lookUp);
+			if (addLibrary.getVisibility() == View.VISIBLE &&
+					words + chip > room) {
+				addWord = false;
+				// Without its word it keeps the icon's padding.
+				words += Math.max(addLibrary.getMinWidth(),
+						addLibrary.getPaddingLeft() +
+								addLibrary.getPaddingRight() +
+								addLibrary.getIconSize() +
+								addLibrary.getIconPadding()) -
+						wide(addLibrary, icons);
+			}
+			if (lookUp && reference.open() != null && words + chip > room) {
+				lookUp = false;
+				words -= wide((MaterialButton) referenceLookUp, icons);
+			}
+			referenceLookUp.setVisibility(getVisibility(lookUp));
+			most = Math.min(most, Math.max(leastBack,
+					room - words - outer(backView, 0)));
+		}
+		for (Map.Entry<MaterialButton, Drawable> action :
+				referenceActions.entrySet()) {
+			boolean icon = icons || action.getKey() == addLibrary && !addWord;
+			if (icon != (action.getKey().getIcon() != null)) {
+				action.getKey().setIcon(icon ? action.getValue() : null);
+			}
+		}
+		// Only when it changes: a new text lays the strip out again.
+		if (addWord == (addLibrary.getText().length() == 0)) {
+			addLibrary.setText(addWord ? addLibraryWord() : null);
+		}
+		if (backView.getMaxWidth() != most) {
+			backView.setMaxWidth(most);
+		}
+	}
+
+	@NonNull
+	private CharSequence addLibraryWord() {
+		return extraKeysView.getResources().getText(R.string.add_library);
+	}
+
+	// The width of the actions the row offers, Look up only if asked.
+	private int actions(boolean icons, boolean lookUp) {
+		int width = 0;
+		for (MaterialButton action : referenceActions.keySet()) {
+			boolean shown = action == referenceLookUp
+					? lookUp
+					: action.getVisibility() == View.VISIBLE;
+			width += shown ? wide(action, icons) : 0;
+		}
+		return width;
+	}
+
+	private int wide(@NonNull MaterialButton button, boolean icon) {
+		// Add library may show none at the moment.
+		CharSequence word = button == addLibrary ? addLibraryWord()
+				: button.getText();
+		return Math.max(button.getMinWidth(), button.getPaddingLeft() +
+				button.getPaddingRight() +
+				(int) Math.ceil(button.getPaint().measureText(
+						word.toString())) +
+				(icon ? button.getIconSize() + button.getIconPadding() : 0));
+	}
+
+	private static int outer(@NonNull View view, int width) {
+		ViewGroup.MarginLayoutParams params =
+				(ViewGroup.MarginLayoutParams) view.getLayoutParams();
+		return width + params.getMarginStart() + params.getMarginEnd();
 	}
 
 	/**
@@ -573,6 +696,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		files.showBack(rows != null ? rows.label() : null,
 				rows != null ? rows.spoken() : null,
 				rows != null ? rows.action() : null);
+		fitReference();
 		fitKeys();
 	}
 
@@ -598,6 +722,16 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		tuneView.setContentDescription(tuneView.getContext().getString(
 				R.string.a11y_tune, number));
 		tuneView.setVisibility(View.VISIBLE);
+	}
+
+	/** Offer to add a library, doing add; not when null. */
+	public void showAddLibrary(@Nullable Runnable add) {
+		View button = extraKeysView.findViewById(R.id.add_library);
+		button.setOnClickListener(add != null ? v -> add.run() : null);
+		if (button.getVisibility() != getVisibility(add != null)) {
+			button.setVisibility(getVisibility(add != null));
+			fitReference();
+		}
 	}
 
 	public void updateVisibility() {

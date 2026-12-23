@@ -158,6 +158,58 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 	}
 
 	/**
+	 * The manifest text with the library key, from source, and all else as
+	 * it is; an entry of that name, of whatever case, is replaced. A text
+	 * that is no JSON object stays.
+	 */
+	static String add(String text, String key, String source) {
+		Value root;
+		try {
+			root = new Reader(text).readManifest();
+		} catch (SyntaxException e) {
+			return text;
+		}
+		Member libraries = root.members.get(LIBRARIES_KEY);
+		Value into = libraries != null ? libraries.value : root;
+		String member = quoted(key) + ": " + quoted(source);
+		if (libraries == null) {
+			member = "\"" + LIBRARIES_KEY + "\": {" + member + "}";
+		} else if (into.type != Type.OBJECT) {
+			return text;
+		}
+		if (libraries != null) {
+			for (Map.Entry<String, Member> one : into.members.entrySet()) {
+				if (nfc(one.getKey()).equalsIgnoreCase(nfc(key))) {
+					return text.substring(0, one.getValue().keyStart) +
+							member +
+							text.substring(one.getValue().value.end);
+				}
+			}
+		}
+		if (into.members.isEmpty()) {
+			return text.substring(0, into.start + 1) + member +
+					text.substring(into.start + 1);
+		}
+		// After the last, spaced as that one is.
+		Member last = null;
+		for (Member one : into.members.values()) {
+			last = one;
+		}
+		int space = last.keyStart;
+		while (" \t\n\r".indexOf(text.charAt(space - 1)) > -1) {
+			--space;
+		}
+		return text.substring(0, last.value.end) + "," +
+				(space < last.keyStart
+						? text.substring(space, last.keyStart) : " ") +
+				member + text.substring(last.value.end);
+	}
+
+	private static String quoted(String text) {
+		return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+	}
+
+	/**
 	 * The manifest text of a copy: without the paths to libraries of one's
 	 * own, all else as it is. A text that is no JSON object stays.
 	 */
@@ -257,7 +309,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 	}
 
 	// The folder of lib/ that key names, or null.
-	private static String folderName(String key) {
+	static String folderName(String key) {
 		ProjectParseResult<ProjectPath> path = ProjectPath.parse(key);
 		String name = nfc(key);
 		return path.isSuccess() && path.value().toString().equals(name) &&
@@ -425,7 +477,9 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 					} while (consume(','));
 					expect(']', "Expected ',' or ']'");
 				}
-				value = new Value(Type.OBJECT, "[", line, start, pos, Map.of());
+				// Nothing this app reads is a list.
+				value = new Value(Type.LITERAL, "a list", line, start, pos,
+						null);
 			}
 			--depth;
 			return value;

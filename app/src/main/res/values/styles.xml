@@ -320,6 +320,17 @@
 		<item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
 		<item name="android:fontFeatureSettings">tnum</item>
 	</style>
+	<!-- A kind in the New sheet: its sign gives way to the check mark, so
+	that no chip moves when another is chosen. -->
+	<style name="Widget.ShaderEditor.Chip.Kind" parent="Widget.Material3.Chip.Filter">
+		<item name="chipSurfaceColor">@android:color/transparent</item>
+		<item name="shapeAppearance">?attr/shapeAppearanceCornerSmall</item>
+		<item name="checkedIconVisible">false</item>
+		<item name="chipIconVisible">true</item>
+		<item name="chipIconSize">18dp</item>
+		<item name="chipIconTint">?attr/colorOnSurfaceVariant</item>
+		<item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
+	</style>
 	<!-- The pass shown, in the toolbar: filled as what is selected is,
 	so that its picture is never taken for the output, and with the
 	layers sign of the passes, so that it is never taken for a file. -->

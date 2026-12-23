@@ -370,7 +370,7 @@ Row menu: `Run this file` · `Insert as texture` · `Rename` · `Move…` · `Du
 
 Toolbar menu: `New shader` · `Save` or `Save %d files` · `Save a copy` · `Delete` · `Share` · `Set as wallpaper` or `Update wallpaper` (with the file's name, `Set Glow.frag as wallpaper`, when what runs is not the file open) · `Run this file` · `Add uniform or texture` · `Add include` · `About %s` · `Explore` · `Settings` · `FAQ` · `Show extra keys`.
 
-New sheet: `New` · `Shader` · `Empty file` · `Name` · `Location` · `Change` · `Cancel` · `Create`.
+New sheet: `New` · `Shader` · `Library` · `Empty file` · `Folder` · `Name` · `Location` · `Change` · `Cancel` · `Create`.
 
 Chooser: `Cancel` · `Use this folder` or `Move here` · `Another folder on this device…` · `Nothing can be created in this folder`.
 
@@ -412,7 +412,7 @@ All of them need the Russian, Ukrainian and both Chinese files (AGENTS 15); unti
 - A folder that can no longer be opened is dimmed but goes in, as in the drawer, where **Choose folder again** starts Android's picker at it.
 - No search, no menu and no long press. No **Default shader**, as nothing is run here.
 - At the end of the path is **New folder** (`ic_new_folder`, no fill), in a folder where something can be created and nowhere else: it asks for a name as Rename does, with the same check and the same "is already here", and **Create** makes the folder in the folder shown and goes into it, so that **Use this folder** or **Move here** is the next tap. Nothing is made before the name is confirmed; Cancel of the sheet afterwards leaves the folder, as one made with New stays. The name is asked in a dialog, which a rotation closes as it closes Rename's.
-- The bar has **Cancel** and **Use this folder**; there is no other way out besides Back and a swipe. For Move… the file's name stands above the path, cut in the middle when long; the New sheet's chooser has no such line. The second waits until the folder is read, and is disabled where New could create nothing (`OpenProject.offers`), with "Nothing can be created in this folder" above it.
+- The bar has **Cancel** and **Use this folder**; there is no other way out besides Back and a swipe. For Move… the file's name stands above the path, cut in the middle when long, and while a library is chosen the title **Add a library of mine**; the New sheet's chooser has no such line. The second waits until the folder is read, and is disabled where New could create nothing (`OpenProject.offers`), with "Nothing can be created in this folder" above it.
 - The last row of the top is **Another folder on this device…**, the one way to Android's picker from here. The folder picked there is used at once; one of the app's own storage is used where it is (6.2.1).
 
 Back closes the chooser, as it closes the drawer; it does not go up. The New sheet under it keeps the name typed, the kind and whether its keyboard was open, over Cancel, Use this folder, Back and a rotation, which keeps the chooser open at its level too.
