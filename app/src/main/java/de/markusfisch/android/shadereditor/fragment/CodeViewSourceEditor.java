@@ -424,6 +424,7 @@ final class CodeViewSourceEditor {
 	public void setText(@NonNull String text) {
 		scope = Knowledge.Scope.NONE;
 		show(new Document(Text.of(text)), GLSL);
+		view.setVersion(scope.version());
 		convert = true;
 		inserted.add(document.text());
 		if (listener != null) {
@@ -452,6 +453,7 @@ final class CodeViewSourceEditor {
 			@Nullable Object state, boolean shaderToy) {
 		show(document, syntax);
 		this.scope = scope;
+		view.setVersion(scope.version());
 		if (uses != null) {
 			uses.shown(document);
 		}

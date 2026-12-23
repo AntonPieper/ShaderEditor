@@ -43,6 +43,7 @@ final class DocumentWork {
 			}, "DocumentWork"));
 	private LineStylesScheduler stylesScheduler;
 	private AnalysisScheduler analysisScheduler;
+	private int version = 100;
 
 	// In place of the work before; restyled runs after lines may have new
 	// colours, analysed after each analysis.
@@ -58,6 +59,7 @@ final class DocumentWork {
 			}
 			analysed.onAnalysis(analysis);
 		});
+		analysisScheduler.setVersion(version);
 	}
 
 	// Possibly of an older text.
@@ -67,8 +69,9 @@ final class DocumentWork {
 				: Analysis.NONE;
 	}
 
-	// See AnalysisScheduler.setVersion.
+	// See AnalysisScheduler.setVersion; kept for what is started later.
 	void setVersion(int version) {
+		this.version = version;
 		if (analysisScheduler != null) {
 			analysisScheduler.setVersion(version);
 		}

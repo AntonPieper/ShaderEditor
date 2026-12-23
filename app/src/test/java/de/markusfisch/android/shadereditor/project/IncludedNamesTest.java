@@ -129,7 +129,10 @@ public class IncludedNamesTest {
 		// Nothing includes what runs, and only the file read is told of.
 		assertEquals(100, read(files, "new.frag", "new.frag")
 				.version(path("new.frag")));
-		assertEquals(100, names.version(path("lib.glsl")));
+		// Known of the other files read before one of them is opened, so
+		// that it is not read as GLSL ES 1.00 first.
+		assertEquals(300, read(files, "new.frag", "new.frag")
+				.version(path("pick.glsl")));
 	}
 
 	// A library that uses what its includer declares.
