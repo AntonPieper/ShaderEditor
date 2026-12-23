@@ -235,6 +235,8 @@ public final class ShaderEngine {
 	private static final long FACT_INTERVAL_NS = 1000000000L;
 
 	private final GlDevice device;
+	// Of the newest context; any size before there is one.
+	private volatile int maxTextureSize = Integer.MAX_VALUE;
 	private final ShaderRenderPipeline renderPipeline;
 	private final EngineInputs inputs = new EngineInputs();
 	private final ShaderSwap<Offer, PlanRuntime> shaders = new ShaderSwap<>(
@@ -557,6 +559,10 @@ public final class ShaderEngine {
 
 	// Any thread, when the host changed how often it asks for frames: the
 	// rate is measured again, and told even when it is the same.
+	public int maxTextureSize() {
+		return maxTextureSize;
+	}
+
 	public void paceChanged() {
 		paceChanged.set(true);
 	}
@@ -648,6 +654,7 @@ public final class ShaderEngine {
 
 		discardContextResources();
 		device.createContextResources(version);
+		maxTextureSize = device.getMaxTextureSize();
 		formats = device.targetFormats(version);
 		glesVersion = formats.glesVersion();
 		drawn = formats.drawn();

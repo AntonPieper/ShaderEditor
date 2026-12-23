@@ -770,7 +770,6 @@
 	<string name="passes_size_chip_spoken">%1$s, %2$d by %3$d</string>
 	<string name="passes_size_fixed">Fixed size</string>
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
-	<string name="passes_size_other">Other…</string>
 	<string name="passes_error">error</string>
 	<string name="passes_warning">warning</string>
 	<string name="passes_starts_from">Starts from</string>
@@ -796,6 +795,12 @@
 	<string name="passes_limit">At most %1$d fps</string>
 	<string name="passes_limit_none">None</string>
 	<string name="passes_limit_menu">Frame rate limit</string>
+	<string name="passes_size_title">Розмір</string>
+	<string name="number_quality_label">Частка екрана</string>
+	<string name="number_size_label">Частка або пікселі</string>
+	<string name="number_quality_range" formatted="false">Від 0.01 до 2, наприклад 0.4, 40 % або 2/5</string>
+	<string name="number_size_range" formatted="false">До 1, наприклад 0.4, 40 % або 2/5, або в пікселях: 432x960</string>
+	<string name="number_too_large">%1$d × %2$d більше за %3$d — максимум цього пристрою</string>
 	<string name="number_set">Задати</string>
 	<string name="number_other">Інше…</string>
 	<string name="number_range">Від %1$d до %2$d</string>

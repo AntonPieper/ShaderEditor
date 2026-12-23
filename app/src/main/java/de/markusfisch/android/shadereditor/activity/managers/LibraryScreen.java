@@ -533,9 +533,10 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
-					public void resize(@NonNull ProjectPath path, double scale,
+					public void resize(@NonNull ProjectPath path,
+							@NonNull String property,
 							@NonNull Runnable otherwise) {
-						resizePass(path, scale, otherwise);
+						resizePass(path, property, otherwise);
 					}
 
 					@Override
@@ -2404,7 +2405,8 @@ public final class LibraryScreen implements ShaderScreen {
 	// once, as for typing); then runs, as Run does. The
 	// text is read as it is now, not as it was built. Nothing is
 	// written when the line cannot be told for sure: otherwise runs.
-	private void resizePass(@NonNull ProjectPath path, double scale,
+	private void resizePass(@NonNull ProjectPath path,
+			@NonNull String property,
 			@NonNull Runnable otherwise) {
 		ProjectFile file = files.file();
 		if (file == null) {
@@ -2419,7 +2421,7 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 			Document document = file.getProject().document(path);
 			var edit = document != null
-					? TargetLine.scale(document.text().toString(), scale)
+					? TargetLine.size(document.text().toString(), property)
 					: null;
 			if (edit == null) {
 				otherwise.run();

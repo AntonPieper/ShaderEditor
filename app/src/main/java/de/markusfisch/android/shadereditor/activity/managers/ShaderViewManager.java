@@ -17,6 +17,8 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.util.Consumer;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -33,6 +35,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
 import de.markusfisch.android.shadereditor.widget.QualityChip;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
+import de.markusfisch.android.shadereditor.widget.ShareRules;
 
 public class ShaderViewManager implements PassesSheet.Engine,
 		ProjectFileManager.Engine {
@@ -85,7 +88,10 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	@Nullable
 	private volatile Consumer<RunningPasses> passesListener;
 	@NonNull
-	private float[] qualityValues;
+	// The listed qualities, then one's own if there is one.
+	private final List<Float> qualityValues = new ArrayList<>();
+	private final List<CharSequence> qualityNames = new ArrayList<>();
+	private int listedQualities;
 	private float quality = 1f;
 	private final Handler mainHandler = new Handler(Looper.getMainLooper());
 	// The request of the engine that settled last.
@@ -422,12 +428,44 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	 * hears it and the shader is built again with it.
 	 */
 	public void chooseQuality(float quality) {
-		for (int i = 0; i < qualityValues.length; ++i) {
-			if (qualityValues[i] == quality) {
-				qualitySpinner.setSelection(i);
-				return;
-			}
+		int at = qualityAt(quality);
+		if (at >= 0 && quality != this.quality) {
+			// Not left to the spinner: a number of one's own takes the place
+			// of the one before, so its selection may not change.
+			qualitySpinner.setSelection(at);
+			apply(quality);
 		}
+	}
+
+	@Override
+	public int maxTextureSize() {
+		return shaderView.getEngine().maxTextureSize();
+	}
+
+	private void apply(float quality) {
+		this.quality = quality;
+		// It is loaded again, so it has to settle again.
+		listener.onShaderLoading(shaderSource);
+		listener.onQualityChanged(quality);
+		shaderView.setQuality(quality);
+	}
+
+	// The entry of quality in the chip, made or changed for one that is
+	// none of the listed; -1 for none that can be drawn.
+	private int qualityAt(float quality) {
+		int at = qualityValues.indexOf(quality);
+		if (at >= 0 || !(quality > 0) || Float.isInfinite(quality) ||
+				adapter == null) {
+			return at;
+		}
+		if (qualityValues.size() > listedQualities) {
+			qualityValues.remove(listedQualities);
+			qualityNames.remove(listedQualities);
+		}
+		qualityValues.add(quality);
+		qualityNames.add(ShareRules.label(quality));
+		adapter.notifyDataSetChanged();
+		return listedQualities;
 	}
 
 	/** The most frames a second drawn, 0 for as fast as the screen. */
@@ -461,16 +499,14 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	}
 
 	public void setQuality(float quality) {
-		for (int i = 0; i < qualityValues.length; ++i) {
-			if (qualityValues[i] == quality) {
-				// Every run sets it; choosing the chosen one again would
-				// still lay the toolbar out.
-				if (qualitySpinner.getSelectedItemPosition() != i) {
-					qualitySpinner.setSelection(i);
-				}
-				this.quality = quality;
-				return;
+		int at = qualityAt(quality);
+		if (at >= 0) {
+			// Every run sets it; choosing the chosen one again would still
+			// lay the toolbar out.
+			if (qualitySpinner.getSelectedItemPosition() != at) {
+				qualitySpinner.setSelection(at);
 			}
+			this.quality = quality;
 		}
 	}
 
@@ -582,16 +618,18 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	private void initQualitySpinner(@NonNull Activity activity) {
 		String[] qualityStringValues =
 				activity.getResources().getStringArray(R.array.quality_values);
-		qualityValues = new float[qualityStringValues.length];
-		for (int i = 0; i < qualityStringValues.length; ++i) {
-			qualityValues[i] = Float.parseFloat(qualityStringValues[i]);
+		for (String value : qualityStringValues) {
+			qualityValues.add(Float.parseFloat(value));
 		}
+		listedQualities = qualityValues.size();
+		Collections.addAll(qualityNames, activity.getResources()
+				.getTextArray(R.array.quality_names));
 
 		// The frame rate stands before the quality chosen, when it is
 		// not in the toolbar's second line.
 		adapter = new ArrayAdapter<>(activity,
 				R.layout.toolbar_quality,
-				activity.getResources().getTextArray(R.array.quality_names)) {
+				qualityNames) {
 			@NonNull
 			@Override
 			public View getView(int position, @Nullable View convertView,
@@ -637,6 +675,9 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		adapter.setDropDownViewResource(
 				android.R.layout.simple_spinner_dropdown_item);
 		qualitySpinner.setAdapter(adapter);
+		// The quality comes back from what is kept, not from a position,
+		// which one of one's own may not have yet.
+		qualitySpinner.setSaveEnabled(false);
 		// The spinner tells its selection on the first layout, which
 		// would be the first entry and not the quality in use.
 		setQuality(quality);
@@ -644,15 +685,10 @@ public class ShaderViewManager implements PassesSheet.Engine,
 			@Override
 			public void onItemSelected(AdapterView<?> parent, View view,
 					int position, long id) {
-				float q = qualityValues[position];
-				if (q == quality) {
-					return;
+				float chosen = qualityValues.get(position);
+				if (chosen != quality) {
+					apply(chosen);
 				}
-				quality = q;
-				// It is loaded again, so it has to settle again.
-				listener.onShaderLoading(shaderSource);
-				listener.onQualityChanged(quality);
-				shaderView.setQuality(quality);
 			}
 
 			@Override

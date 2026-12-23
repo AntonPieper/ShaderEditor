@@ -694,7 +694,6 @@
 	<string name="passes_size_chip_spoken">%1$s, %2$d by %3$d</string>
 	<string name="passes_size_fixed">Fixed size</string>
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
-	<string name="passes_size_other">Other…</string>
 	<string name="passes_error">error</string>
 	<string name="passes_warning">warning</string>
 	<string name="passes_starts_from">Starts from</string>
@@ -717,6 +716,12 @@
 	<string name="passes_limit">At most %1$d fps</string>
 	<string name="passes_limit_none">None</string>
 	<string name="passes_limit_menu">Frame rate limit</string>
+	<string name="passes_size_title">尺寸</string>
+	<string name="number_quality_label">螢幕比例</string>
+	<string name="number_size_label">比例或像素</string>
+	<string name="number_quality_range" formatted="false">0.01 到 2，例如 0.4、40 % 或 2/5</string>
+	<string name="number_size_range" formatted="false">最大為 1，例如 0.4、40 % 或 2/5，或像素如 432x960</string>
+	<string name="number_too_large">%1$d × %2$d 超過此裝置支援的 %3$d</string>
 	<string name="number_set">設定</string>
 	<string name="number_other">其他…</string>
 	<string name="number_range">%1$d 到 %2$d</string>

@@ -33,12 +33,13 @@ import de.markusfisch.android.shadereditor.R;
  */
 public final class NumberDialog extends DialogFragment {
 	public static final String VALUE = "value";
+	/** The rule it was read by, which may say what it was asked about. */
+	public static final String RULE = "rule";
 	private static final String KEY = "key";
 	private static final String TITLE = "title";
 	private static final String LABEL = "label";
 	private static final String TEXT = "text";
 	private static final String INPUT = "input";
-	private static final String RULE = "rule";
 
 	/** What the field accepts. */
 	public interface Rule extends Serializable {
@@ -142,8 +143,10 @@ public final class NumberDialog extends DialogFragment {
 	@Override
 	public void onStart() {
 		super.onStart();
-		// The buttons exist from now on.
+		// The buttons exist from now on; a screen made again is laid out
+		// by the time the post runs, so that the line has its pixels.
 		read();
+		field.post(this::read);
 	}
 
 	// Say what the text comes to, and whether it can be set.
@@ -168,6 +171,8 @@ public final class NumberDialog extends DialogFragment {
 		if (value != null) {
 			var result = new Bundle();
 			result.putString(VALUE, value);
+			result.putSerializable(RULE,
+					requireArguments().getSerializable(RULE));
 			getParentFragmentManager().setFragmentResult(
 					requireArguments().getString(KEY), result);
 		}

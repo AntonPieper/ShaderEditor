@@ -83,6 +83,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.TargetLine;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 /**
@@ -127,6 +128,11 @@ public final class PassesSheet {
 		}
 
 		void setFit(@Nullable Fit fit);
+
+		/** The largest side of a texture here. */
+		default int maxTextureSize() {
+			return Integer.MAX_VALUE;
+		}
 
 		/** Choose quality as if it were chosen in the chip. */
 		void chooseQuality(float quality);
@@ -213,11 +219,11 @@ public final class PassesSheet {
 		void addPass(@NonNull ProjectPath file);
 
 		/**
-		 * Make the pass of file scale of the render size, by writing its
+		 * Give the pass of file the size property says, by writing its
 		 * target line in its text as a change of that file, and run what
 		 * runs. Run otherwise where the line cannot be told for sure.
 		 */
-		void resize(@NonNull ProjectPath file, double scale,
+		void resize(@NonNull ProjectPath file, @NonNull String property,
 				@NonNull Runnable otherwise);
 	}
 
@@ -225,6 +231,8 @@ public final class PassesSheet {
 	private static final int[] LIMITS = {60, 30, 15, 5};
 	// The key of the field a limit of one's own is typed in.
 	static final String LIMIT_FIELD = "passes_limit";
+	static final String QUALITY_FIELD = "passes_quality";
+	static final String SIZE_FIELD = "passes_size";
 
 	/**
 	 * What the sheet shows.
@@ -467,6 +475,10 @@ public final class PassesSheet {
 	private final Chip limit;
 	private final Button notRunning;
 	private final float[] qualityValues;
+	// Other…, or the quality of one's own that is chosen.
+	private final Chip ownQuality;
+	// The quality typed last, "" for none yet.
+	private String typedQuality = "";
 	private final View divider;
 	private final View scroll;
 	private final PassList list;
@@ -672,19 +684,15 @@ public final class PassesSheet {
 			Chip chip = (Chip) inflater.inflate(R.layout.chip_quality, row,
 					false);
 			chip.setText(names[i]);
-			// 48 dp wide, or as wide as its label with the largest text,
-			// so that the gaps between them are even.
-			float dp = activity.getResources().getDisplayMetrics().density;
-			float label = chip.getPaint().measureText(names[i]);
-			float pad = Math.max(4 * dp, (48 * dp - label) / 2);
-			chip.setChipStartPadding(pad);
-			chip.setChipEndPadding(pad);
+			pad(chip, names[i], 4);
 			chip.setContentDescription(activity.getString(
 					R.string.passes_quality, names[i]));
 			chip.setOnClickListener(v -> chooseQuality(quality));
 			row.addView(chip);
 			qualities[i] = chip;
 		}
+		ownQuality = sheet.findViewById(R.id.passes_own_quality);
+		ownQuality.setOnClickListener(v -> typeQuality());
 		// Spread over the width while they fit on one line; otherwise,
 		// as with the largest text, four to a line, sharing its width.
 		row.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
@@ -744,6 +752,17 @@ public final class PassesSheet {
 					typedLimit = Integer.parseInt(
 							result.getString(NumberDialog.VALUE));
 					keepLimit(typedLimit);
+				});
+		activity.getSupportFragmentManager().setFragmentResultListener(
+				QUALITY_FIELD, activity, (key, result) -> chooseQuality(
+						Float.parseFloat(
+								result.getString(NumberDialog.VALUE))));
+		activity.getSupportFragmentManager().setFragmentResultListener(
+				SIZE_FIELD, activity, (key, result) -> {
+					var rule = (ShareRules.PassSize) result.getSerializable(
+							NumberDialog.RULE);
+					resize(ProjectPath.of(rule.file()),
+							result.getString(NumberDialog.VALUE));
 				});
 	}
 
@@ -1196,6 +1215,50 @@ public final class PassesSheet {
 		set(state.withQuality(quality));
 	}
 
+	private boolean isListed(float quality) {
+		for (float listed : qualityValues) {
+			if (listed == quality) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void typeQuality() {
+		// A tap checked it: it is checked only for a quality of one's own.
+		renderOwnQuality();
+		if (!isListed(state.quality)) {
+			typedQuality = ShareRules.label(state.quality);
+		}
+		NumberDialog.show(activity.getSupportFragmentManager(), QUALITY_FIELD,
+				R.string.passes_quality_label, R.string.number_quality_label,
+				typedQuality, InputType.TYPE_CLASS_TEXT |
+						InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+				new ShareRules.Quality(view.maxTextureSize()));
+	}
+
+	// 48 dp wide, or as wide as label with the largest text and at least
+	// least dp at its sides, so that the gaps between chips are even.
+	private void pad(@NonNull Chip chip, @NonNull String label, int least) {
+		float dp = activity.getResources().getDisplayMetrics().density;
+		float pad = Math.max(least * dp,
+				(48 * dp - chip.getPaint().measureText(label)) / 2);
+		chip.setChipStartPadding(pad);
+		chip.setChipEndPadding(pad);
+	}
+
+	private void renderOwnQuality() {
+		boolean own = !isListed(state.quality);
+		String name = own
+				? ShareRules.label(state.quality)
+				: activity.getString(R.string.number_other);
+		ownQuality.setChecked(own);
+		ownQuality.setText(name);
+		pad(ownQuality, name, 12);
+		ownQuality.setContentDescription(activity.getString(
+				R.string.passes_quality, name));
+	}
+
 	private void set(@NonNull State next) {
 		State was = state;
 		state = next;
@@ -1276,6 +1339,7 @@ public final class PassesSheet {
 		for (int i = 0; i < qualities.length; ++i) {
 			qualities[i].setChecked(qualityValues[i] == state.quality);
 		}
+		renderOwnQuality();
 		if (state.quality != was.quality || state.open && !was.open) {
 			renderRenderSize();
 		}
@@ -1937,6 +2001,30 @@ public final class PassesSheet {
 		return true;
 	}
 
+	private void typeSize(@NonNull RunningPasses.SizeLine line) {
+		NumberDialog.show(activity.getSupportFragmentManager(), SIZE_FIELD,
+				R.string.passes_size_title, R.string.number_size_label,
+				line.fixed()
+						? line.width() + "x" + line.height()
+						: PassFactLine.scale(line.scale()),
+				InputType.TYPE_CLASS_TEXT |
+						InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+				new ShareRules.PassSize(line.file().toString(), state.quality,
+						view.maxTextureSize()));
+	}
+
+	// Write the size, or go to the line where that cannot be done.
+	private void resize(@NonNull ProjectPath file, @NonNull String property) {
+		files.resize(file, property, () -> {
+			for (var row : state.passes.rows()) {
+				if (row.sizeLine().file().equals(file)) {
+					openSizeLine(row.sizeLine());
+					return;
+				}
+			}
+		});
+	}
+
 	// Go to the line that sets the size of a pass, or where one would
 	// go when it has none. The completion of the directive lines offers
 	// the scales 1, 0.5, 0.25 and 0.125 in that line's value.
@@ -1947,8 +2035,8 @@ public final class PassesSheet {
 
 	// The sizes of a pass in a menu at its chip, each with the pixels it
 	// makes: its own first when it is none of them. A choice writes the
-	// line and the sheet stays; Other goes to the line, where any
-	// number or a fixed size is written.
+	// line and the sheet stays, also a number or pixels typed after
+	// Other….
 	private void chooseSize(@NonNull View anchor,
 			@NonNull RunningPasses.Row row) {
 		var line = row.sizeLine();
@@ -1984,15 +2072,15 @@ public final class PassesSheet {
 		}
 		items.setGroupCheckable(1, true, true);
 		items.add(Menu.NONE, scales.size(), scales.size(),
-				R.string.passes_size_other);
+				R.string.number_other);
 		int was = current;
 		menu.setOnMenuItemClickListener(item -> {
 			int chosen = item.getItemId();
 			if (chosen == scales.size()) {
-				openSizeLine(line);
+				typeSize(line);
 			} else if (chosen != was) {
-				files.resize(row.file(), scales.get(chosen),
-						() -> openSizeLine(line));
+				resize(row.file(),
+						TargetLine.scaleProperty(scales.get(chosen)));
 			}
 			return true;
 		});
