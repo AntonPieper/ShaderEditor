@@ -490,11 +490,16 @@ final class OtherShaders implements FolderSource.Decoration,
 
 	/** What "On this phone" lists, as far as it is on the phone. */
 	void onPhone(@NonNull Consumer<List<CommunityShaders.Held>> done) {
-		List<Index.Shader> listed = new ArrayList<>(catalog.standing(
+		List<Index.Shader> known = new ArrayList<>(catalog.standing(
 				Catalog.Order.NAME, null));
-		listed.addAll(catalog.later(Catalog.Order.NAME, null));
-		listed.removeIf(shader -> !catalog.isKept(shader) ||
-				Others.comes(shader.id(), hold.names));
+		known.addAll(catalog.later(Catalog.Order.NAME, null));
+		List<Index.Shader> listed = new ArrayList<>();
+		for (Index.Shader shader : known) {
+			if (catalog.isKept(shader) &&
+					!Others.comes(shader.id(), hold.names)) {
+				listed.add(shader);
+			}
+		}
 		projects.communityHeld(listed, done);
 	}
 
@@ -522,8 +527,12 @@ final class OtherShaders implements FolderSource.Decoration,
 
 	/** Deletes those of shaders that were not kept meanwhile. */
 	void remove(@NonNull List<Index.Shader> shaders) {
-		List<Index.Shader> going = new ArrayList<>(shaders);
-		going.removeIf(shader -> !catalog.isLeaving(shader));
+		List<Index.Shader> going = new ArrayList<>();
+		for (Index.Shader shader : shaders) {
+			if (catalog.isLeaving(shader)) {
+				going.add(shader);
+			}
+		}
 		if (going.isEmpty()) {
 			return;
 		}
