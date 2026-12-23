@@ -279,7 +279,7 @@ public class MainActivity extends AppCompatActivity {
 		// The picture alone comes first, also over a tuning that has its
 		// own.
 		if (escape && uiManager.fullScreen().isActive()) {
-			uiManager.fullScreen().back();
+			uiManager.fullScreen().back(true);
 			return true;
 		}
 		// The panel of controls closes as Done closes it.

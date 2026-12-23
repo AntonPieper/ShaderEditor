@@ -43,9 +43,10 @@ import de.markusfisch.android.shadereditor.widget.CodeView;
  * time are not touched. A small bar at the top, with the way out, comes
  * and goes as FullScreenRules.Bar says, and Android's bars with it. A
  * stroke from the screen's edge shows Android's bars over the picture for
- * a moment (developer.android.com/develop/ui/views/layout/immersive); the
- * shader gets no touch of it. A turn keeps it, by a view model, the end of
- * the process does not. Main thread only.
+ * a moment (developer.android.com/develop/ui/views/layout/immersive). The
+ * shader gets the first such stroke whole; of a later one nothing, or a
+ * short movement from the edge. A turn keeps it, by a view model, the end
+ * of the process does not. Main thread only.
  */
 public final class FullScreen {
 	/** What a turn keeps. */
@@ -78,7 +79,7 @@ public final class FullScreen {
 	private final OnBackPressedCallback back = new OnBackPressedCallback(false) {
 		@Override
 		public void handleOnBackPressed() {
-			back();
+			back(false);
 		}
 	};
 	private int endAction;
@@ -203,10 +204,13 @@ public final class FullScreen {
 		this.showError = showError;
 	}
 
-	/** Back or Escape: call the bar, or leave where it is there. */
+	/**
+	 * Back, or Escape where {@code byKey}: call the bar, or leave where it
+	 * is there.
+	 */
 	// A screen reader is taken to the bar it asked for, only then.
 	@SuppressLint("AccessibilityFocus")
-	public void back() {
+	public void back(boolean byKey) {
 		if (!state.active) {
 			return;
 		}
@@ -218,7 +222,13 @@ public final class FullScreen {
 		showBar();
 		// Keys and a screen reader go to it, once it is laid out.
 		bar.post(() -> {
-			leave.requestFocus();
+			// Escape, unlike Tab, leaves the window in touch mode, which
+			// refuses focus to a button. Back by touch must not end it.
+			if (byKey) {
+				leave.requestFocusFromTouch();
+			} else {
+				leave.requestFocus();
+			}
 			leave.performAccessibilityAction(
 					AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
 		});
