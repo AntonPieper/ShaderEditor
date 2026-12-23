@@ -32,11 +32,12 @@ final class OpenedFiles {
 	void follow(Journal.Move move) {
 		Map<ProjectPath, int[]> before = new LinkedHashMap<>(files);
 		files.clear();
-		before.forEach((path, scroll) -> {
+		for (Map.Entry<ProjectPath, int[]> file : before.entrySet()) {
+			ProjectPath path = file.getKey();
 			ProjectPath to = move.touches(path) ? move.moved(path) : path;
 			if (to != null) {
-				files.put(to, scroll);
+				files.put(to, file.getValue());
 			}
-		});
+		}
 	}
 }
