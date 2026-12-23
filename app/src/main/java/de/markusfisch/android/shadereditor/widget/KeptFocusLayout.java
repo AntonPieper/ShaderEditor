@@ -1,9 +1,13 @@
 package de.markusfisch.android.shadereditor.widget;
 
+import android.os.Bundle;
+import android.os.Parcelable;
 import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.os.BundleCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -11,12 +15,23 @@ import androidx.recyclerview.widget.RecyclerView;
  * A grid that never loses the focus of keys while its rows change. With
  * stable ids a row that is still there keeps it by itself, and a list that
  * has the focus gives it to its first row. But the row that goes gives it
- * to the window: here the list takes it before, for the nearest row.
+ * to the window: here the list takes it before, for the nearest row. The
+ * place that is saved holds the row with the focus too. Whatever row gets
+ * the focus here is wholly in sight.
  */
 public class KeptFocusLayout extends GridLayoutManager {
+	private static final String PLACE = "place";
+	private static final String FOCUSED = "focused";
+	private static final String FOCUSED_AT = "focused_at";
+
 	private final RecyclerView list;
 	// Where the row was that went with the focus, until the rows stand.
 	private int gone = RecyclerView.NO_POSITION;
+	// The row that had the focus in the place put back, until it can have
+	// it: not before the drawer is seen.
+	private long wanted = RecyclerView.NO_ID;
+	// Whether a place was put back that is not laid out yet.
+	private boolean restoring;
 
 	public KeptFocusLayout(@NonNull RecyclerView list) {
 		super(list.getContext(), 1);
@@ -30,6 +45,45 @@ public class KeptFocusLayout extends GridLayoutManager {
 		list.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
 	}
 
+	/**
+	 * Row, which had the focus before the rows changed, stays where it is
+	 * on the screen, wherever it stands among them now. A place put back
+	 * goes before it.
+	 */
+	public void follow(@NonNull View row) {
+		int at = positionOf(list.getChildItemId(row));
+		if (at != RecyclerView.NO_POSITION && !restoring) {
+			scrollToPositionWithOffset(at,
+					getDecoratedTop(row) - getPaddingTop());
+		}
+	}
+
+	@NonNull
+	@Override
+	public Parcelable onSaveInstanceState() {
+		View row = getFocusedChild();
+		Bundle state = new Bundle();
+		state.putParcelable(PLACE, super.onSaveInstanceState());
+		boolean has = wanted == RecyclerView.NO_ID && row != null;
+		state.putLong(FOCUSED, has ? list.getChildItemId(row) : wanted);
+		state.putInt(FOCUSED_AT, has ? getPosition(row) : gone);
+		return state;
+	}
+
+	@Override
+	public void onRestoreInstanceState(Parcelable state) {
+		if (!(state instanceof Bundle saved)) {
+			// Kept by the system from the app before an update.
+			return;
+		}
+		saved.setClassLoader(RecyclerView.class.getClassLoader());
+		wanted = saved.getLong(FOCUSED);
+		gone = saved.getInt(FOCUSED_AT);
+		restoring = true;
+		super.onRestoreInstanceState(BundleCompat.getParcelable(saved, PLACE,
+				Parcelable.class));
+	}
+
 	@Override
 	public void onLayoutChildren(RecyclerView.Recycler recycler,
 			RecyclerView.State state) {
@@ -40,6 +94,27 @@ public class KeptFocusLayout extends GridLayoutManager {
 		if (row != null && (row.getParent() == null || !row.hasFocus())) {
 			gone = at;
 			hold();
+		}
+		int back = restoring
+				? positionOf(wanted)
+				: RecyclerView.NO_POSITION;
+		if (back != RecyclerView.NO_POSITION &&
+				findViewByPosition(back) == null) {
+			// The window is shorter than where the place was saved.
+			scrollToPosition(back);
+			super.onLayoutChildren(recycler, state);
+		}
+		View next = restoring || gone != RecyclerView.NO_POSITION
+				? next()
+				: null;
+		if (next != null) {
+			// Within a layout the list scrolls to no row that gets the focus.
+			int above = getDecoratedTop(next) - getPaddingTop();
+			int below = getDecoratedBottom(next) -
+					(getHeight() - getPaddingBottom());
+			super.scrollVerticallyBy(above < 0
+					? above
+					: Math.max(0, Math.min(above, below)), recycler, state);
 		}
 	}
 
@@ -58,18 +133,50 @@ public class KeptFocusLayout extends GridLayoutManager {
 	@Override
 	public void onLayoutCompleted(RecyclerView.State state) {
 		super.onLayoutCompleted(state);
-		if (gone == RecyclerView.NO_POSITION) {
-			return;
-		}
-		View next = null;
-		for (int i = 0; i < getChildCount() &&
-				(next == null || getPosition(next) < gone); ++i) {
-			View row = getChildAt(i);
-			next = row.hasFocusable() ? row : next;
-		}
-		gone = RecyclerView.NO_POSITION;
+		View next = next();
+		restoring = false;
 		if (next != null) {
 			next.requestFocus();
 		}
+		if (wanted == RecyclerView.NO_ID || list.hasFocus() ||
+				list.isInTouchMode()) {
+			wanted = RecyclerView.NO_ID;
+			gone = RecyclerView.NO_POSITION;
+		}
+	}
+
+	// The row that is to get the focus: the one of the place put back, else
+	// the nearest to the one that went. Where that place was scrolled away
+	// from, it is one wholly in sight: the list stays where it is.
+	@Nullable
+	private View next() {
+		int back = positionOf(wanted);
+		View next = back != RecyclerView.NO_POSITION
+				? findViewByPosition(back)
+				: null;
+		if (next != null || gone == RecyclerView.NO_POSITION) {
+			return next;
+		}
+		boolean there = findViewByPosition(gone) != null;
+		for (int i = 0; i < getChildCount() &&
+				(next == null || getPosition(next) < gone); ++i) {
+			View row = getChildAt(i);
+			next = row.hasFocusable() &&
+					(there || isViewPartiallyVisible(row, true, true))
+					? row
+					: next;
+		}
+		return next;
+	}
+
+	private int positionOf(long id) {
+		RecyclerView.Adapter<?> rows = list.getAdapter();
+		for (int i = 0; id != RecyclerView.NO_ID && rows != null &&
+				i < rows.getItemCount(); ++i) {
+			if (rows.getItemId(i) == id) {
+				return i;
+			}
+		}
+		return RecyclerView.NO_POSITION;
 	}
 }
