@@ -100,6 +100,31 @@ public class KeysStepAsideTest {
 	}
 
 	@Test
+	@Config(qualifiers = LANDSCAPE)
+	public void theToolbarGivesWayBeforeTheKeysUnderAFileRow()
+			throws Exception {
+		start();
+		// As a folder of several files has one.
+		View row = screen.get().findViewById(R.id.file_row);
+		row.setMinimumHeight(115);
+		row.setVisibility(View.VISIBLE);
+		code.requestFocus();
+		frame();
+		int height = screen.get().getResources().getDisplayMetrics()
+				.heightPixels;
+		// Room for three lines under the toolbar, if the row were not.
+		keyboard(height - screen.get().findViewById(R.id.top_bars)
+				.getHeight() - keys().getHeight() -
+				3 * code.getLineHeight() - 10);
+		// Without files the screen put the row away again.
+		row.setVisibility(View.VISIBLE);
+		frame();
+		assertEquals(View.GONE, screen.get()
+				.findViewById(R.id.top_bars).getVisibility());
+		assertTrue(keys().getHeight() > 0);
+	}
+
+	@Test
 	@Config(qualifiers = PORTRAIT)
 	public void portraitKeepsTheKeys() throws Exception {
 		start();
