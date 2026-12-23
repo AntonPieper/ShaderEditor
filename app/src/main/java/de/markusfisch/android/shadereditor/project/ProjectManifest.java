@@ -138,7 +138,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 		}
 		Member libraries = root.members.get(LIBRARIES_KEY);
 		if (libraries == null || libraries.value.type != Type.OBJECT ||
-				folderName(newKey) == null || newKey.indexOf('"') >= 0) {
+				folderName(newKey) == null) {
 			return null;
 		}
 		Edit edit = null;
@@ -156,8 +156,8 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 	}
 
 	/**
-	 * The change that makes a manifest with libraries, whose entry is from,
-	 * name to; both are names in its folder. Null where it is not such a one.
+	 * The change that makes a manifest whose entry is from name to; both are
+	 * names in its folder. Null where it is not such a one.
 	 */
 	public static Edit retarget(String text, String from, String to) {
 		ProjectParseResult<ProjectManifest> read = parse(text);
@@ -165,30 +165,31 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 				!read.value().entry.toString().equals(nfc(from))) {
 			return null;
 		}
-		Map<String, Member> members;
+		Value root;
 		try {
-			members = new Reader(text).readManifest().members;
+			root = new Reader(text).readManifest();
 		} catch (SyntaxException e) {
 			return null;
 		}
-		Member libraries = members.get(LIBRARIES_KEY);
-		Member entry = members.get(ENTRY_KEY);
-		if (libraries == null) {
-			return null;
-		}
+		Member entry = root.members.get(ENTRY_KEY);
 		if (entry != null) {
 			return new Edit(entry.value.start, entry.value.end,
 					"\"" + to + "\"");
 		}
-		// Before libraries, as that one stands.
-		int space = libraries.keyStart;
+		if (root.members.isEmpty()) {
+			return new Edit(root.start + 1, root.start + 1,
+					"\"" + ENTRY_KEY + "\": \"" + to + "\"");
+		}
+		// Before the first, as that one stands.
+		int first = root.members.values().iterator().next().keyStart;
+		int space = first;
 		while (" \t\n\r".indexOf(text.charAt(space - 1)) > -1) {
 			--space;
 		}
-		return new Edit(libraries.keyStart, libraries.keyStart,
+		return new Edit(first, first,
 				"\"" + ENTRY_KEY + "\": \"" + to + "\"," +
-						(space < libraries.keyStart
-								? text.substring(space, libraries.keyStart)
+						(space < first
+								? text.substring(space, first)
 								: " "));
 	}
 

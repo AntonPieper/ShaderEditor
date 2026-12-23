@@ -68,32 +68,6 @@ public class LibProjectTest {
 		assertFalse(new File(root, "shader-project.json").exists());
 	}
 
-	@Test
-	public void aSecondRenameLeavesNoErrorOfTheWrittenManifest()
-			throws IOException {
-		File root = temp.newFolder();
-		ProjectStore store = new DirectoryProjectFiles(root);
-		write(store, "main.frag", END, "lib/a/x.glsl", "float o;\n");
-		OpenProject project = open(store, root.getPath());
-		rename(project, "main.frag", "a.frag");
-		assertEquals(List.of(), errors(store, "a.frag"));
-		rename(project, "a.frag", "b.frag");
-		assertEquals(List.of(), errors(store, "b.frag"));
-	}
-
-	@Test
-	public void backToMainByWayOfAnotherNameLeavesNoError()
-			throws IOException {
-		File root = temp.newFolder();
-		ProjectStore store = new DirectoryProjectFiles(root);
-		write(store, "main.frag", END, "lib/a/x.glsl", "float o;\n");
-		OpenProject project = open(store, root.getPath());
-		rename(project, "main.frag", "a.frag");
-		rename(project, "a.frag", "b.frag");
-		rename(project, "b.frag", "main.frag");
-		assertEquals(List.of(), errors(store, "main.frag"));
-	}
-
 	// The text is the one Share puts into a ZIP (ProjectManifest.standIn).
 	@Test
 	public void aManifestTheRenameDidNotWriteOutlivesRenameAndUndo()
@@ -165,21 +139,25 @@ public class LibProjectTest {
 		assertEquals("\"lib/n/a>b.glsl\"", choice.text());
 	}
 
-	// Files without <...>: 60 folders with 5 files each.
+	// Files without <...>: 60 folders with 5 files each, and the two rows
+	// whose menu looks for who needs them.
 	@Test
 	public void theMenuOfARowListsNoMoreThanBefore() throws IOException {
 		FakeDocuments documents = new FakeDocuments();
 		for (int i = 0; i < 300; ++i) {
 			documents.put("p" + i % 60 + "/f" + i + ".frag", END);
 		}
+		documents.put("main.frag", END);
 		OpenProject project = open(new SafProjectFiles(documents,
 				documents.root.id, true), "saf");
 		steps.settle();
-		documents.calls.clear();
-		readers(project, "p1/f1.frag");
-		long listed = documents.calls.stream().filter(
-				call -> call.startsWith("children")).count();
-		assertTrue("listings " + listed, listed <= 130);
+		for (String row : new String[]{"p1/f1.frag", "main.frag"}) {
+			documents.calls.clear();
+			readers(project, row);
+			long listed = documents.calls.stream().filter(
+					call -> call.startsWith("children")).count();
+			assertTrue(row + " listings " + listed, listed <= 130);
+		}
 	}
 
 	private static ProjectPath path(String path) {

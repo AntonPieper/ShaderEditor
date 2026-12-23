@@ -141,7 +141,7 @@ public class ProjectManifestTest {
 		assertNull(ProjectManifest.rename("{", "noise", "shine"));
 	}
 
-	// Where the entry is renamed beside a manifest that says libraries.
+	// Where the entry is renamed beside a manifest.
 	@Test
 	public void namingAnotherEntryLeavesAllElse() {
 		assertEquals("{\"entry\": \"a.frag\", \"libraries\": {}}", apply(
@@ -155,7 +155,8 @@ public class ProjectManifestTest {
 		assertEquals(named.replace("a.frag", "b.frag"), apply(named,
 				ProjectManifest.retarget(named, "a.frag", "b.frag")));
 		assertNull(ProjectManifest.retarget(named, "main.frag", "b.frag"));
-		assertNull(ProjectManifest.retarget("{}", "main.frag", "b.frag"));
+		assertEquals("{\"entry\": \"b.frag\"}", apply("{}",
+				ProjectManifest.retarget("{}", "main.frag", "b.frag")));
 		assertNull(ProjectManifest.retarget("{", "main.frag", "b.frag"));
 	}
 

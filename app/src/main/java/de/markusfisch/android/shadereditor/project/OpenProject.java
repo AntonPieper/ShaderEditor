@@ -1483,6 +1483,14 @@ public final class OpenProject {
 						worker.execute(() -> keepProject(from, to));
 					}
 					renamed(move, held, done);
+					// Its document, if any, sees what keepProject wrote.
+					afterWorker(() -> {
+						FileRecord open = loaded(ProjectManifest.beside(from));
+						if (open != null) {
+							open.whenIdle(() -> check(open, new HashSet<>(),
+									this::trim));
+						}
+					});
 				}
 			});
 		});
@@ -1492,31 +1500,24 @@ public final class OpenProject {
 	private final Set<ProjectPath> made = new HashSet<>();
 
 	// A main.frag with a lib/ beside it, renamed in its folder, still marks
-	// it through a manifest, which follows the next rename and goes when the
-	// file is main.frag again. On the worker.
+	// it through a manifest, which goes when the file is main.frag again. One
+	// that is there follows in its document (RenameReferences). On the worker.
 	private void keepProject(ProjectPath from, ProjectPath to) {
 		named = null;
 		ProjectPath manifest = ProjectManifest.beside(from);
 		ProjectFiles.Read read = store.read(manifest);
-		if (read instanceof Content content && Arrays.equals(
-				content.bytes(), entry(from))) {
-			if (isMain(to) && made.remove(manifest)) {
+		if (isMain(to) && made.remove(manifest)) {
+			if (read instanceof Content content && Arrays.equals(
+					content.bytes(), entry(from))) {
 				store.delete(manifest);
-			} else {
-				write(manifest, to, content.revision());
 			}
 		} else if (read == null && isMain(from) && (store.noProject() == null
 				|| !from.getFolder().isEmpty()) && hasLibraries(from)) {
-			write(manifest, to, null);
-			made.add(manifest);
-		}
-	}
-
-	private void write(ProjectPath manifest, ProjectPath entry,
-			String revision) {
-		if (!(store.write(manifest, entry(entry), revision) instanceof
-				ProjectStore.Refused)) {
-			named = entry;
+			if (!(store.write(manifest, entry(to), null) instanceof
+					ProjectStore.Refused)) {
+				named = to;
+				made.add(manifest);
+			}
 		}
 	}
 
@@ -2358,9 +2359,10 @@ public final class OpenProject {
 	// Whether path alone makes the project of file, which has <...> lines.
 	private static boolean needs(ProjectPath file, Text text,
 			ProjectPath path, ProjectFiles files) {
-		return !file.equals(path) && !Objects.equals(
-				libraries(files, file, null), libraries(files, file, path)) &&
-				readsLibrary(file, text, files);
+		// The text first: a file without such lines needs no folder listed.
+		return !file.equals(path) && readsLibrary(file, text, files) &&
+				!Objects.equals(libraries(files, file, null),
+						libraries(files, file, path));
 	}
 
 	private static boolean readsLibrary(ProjectPath file, byte[] bytes,

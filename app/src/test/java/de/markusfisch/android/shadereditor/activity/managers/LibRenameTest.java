@@ -16,6 +16,7 @@ import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
 
 // Renames, moves and deletions where files name a library, UX 6.
 public class LibRenameTest {
@@ -153,6 +154,24 @@ public class LibRenameTest {
 		disk.settle();
 	}
 
+	// The manifest is in memory, as after a look at it.
+	@Test
+	public void anOpenManifestSeesWhatTheRenameAndUndoWrite()
+			throws IOException {
+		open();
+		rename("main.frag", "a.frag");
+		project.load(path("shader-project.json"), ProjectStore.UNKNOWN,
+				problem -> {
+				});
+		disk.settle();
+		rename("a.frag", "b.frag");
+		assertEquals(List.of(), disk.messages(path("b.frag")));
+		RenameReferences.takeBack(rename, moved -> {
+		});
+		disk.settle();
+		assertEquals(List.of(), disk.messages(path("a.frag")));
+	}
+
 	@Test
 	public void usesFindTheShaderThatIncludesIt() throws IOException {
 		open();
@@ -194,8 +213,9 @@ public class LibRenameTest {
 		open();
 		rename("main.frag", "a.frag");
 		assertEquals(path("a.frag"), named());
+		// The manifest is there now, and follows as a file that names it.
 		rename("a.frag", "b.frag");
-		assertEquals(path("b.frag"), named());
+		assertEquals(path("b.frag"), rename.named);
 		// Back to main.frag, the manifest it made is gone.
 		rename("b.frag", "main.frag");
 		assertNull(named());
