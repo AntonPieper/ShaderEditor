@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
@@ -340,9 +341,11 @@ public final class LibraryAdding {
 				? path(at, library.folder()) : null;
 		found.add(new Found(name, value, check(name,
 				files(library, library.folder(), true, left), wanted)));
+		Set<String> done = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+		done.add(name);
 		for (int i = 0; i < wanted.size(); ++i) {
 			String need = wanted.get(i);
-			if (need.equalsIgnoreCase(name)) {
+			if (!done.add(need)) {
 				continue;
 			}
 			ProjectPath copy = ProjectPath.of(prefix(folder) + "lib/" + need);
@@ -455,11 +458,7 @@ public final class LibraryAdding {
 						argument.startsWith("<")) {
 					String library = argument.substring(1).split("[/>]", 2)[0];
 					outside = ProjectManifest.folderName(library) == null;
-					boolean known = library.equals(name);
-					for (String one : wanted) {
-						known |= one.equalsIgnoreCase(library);
-					}
-					if (!outside && !known) {
+					if (!outside) {
 						wanted.add(library);
 					}
 				} else if (directive.kind() == PreprocessorScan.Kind.INCLUDE &&
