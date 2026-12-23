@@ -248,7 +248,7 @@ Decode to RGBA8 numeric channel values with straight alpha; do not implicitly li
 | Source | filter | mipmap | wrap |
 | --- | --- | --- | --- |
 | Image | linear | none | clamp |
-| Pass output, backbuffer | nearest | none | clamp |
+| Pass output, backbuffer | nearest | none, of another pass with `levels` nearest | clamp |
 | Microphone and sound samples | nearest | not available | clamp |
 | Other engine sampler | existing provider default | not available | existing provider default |
 
@@ -285,6 +285,7 @@ Each independently compiled shader file may contain at most one `se target` dire
                   [present=nearest|linear]
                   [fps=integer]
                   [steps=integer]
+                  [levels=integer] [order=down|up]
                   [orientation=portrait|landscape]
 ```
 
@@ -305,6 +306,16 @@ To a pass with `fps` its own draws are the frames, because a simulation steps on
 As with `fps`, to the pass **its own draws are the frames**, here its runs: `frame` counts them (0 is the very first run), `timeDelta` is its share of the time since its last draw, the time of the frame divided by `steps`, `frameRate` is that of the frame, at most its `fps`, times `steps`, and a touch that began begins in the first run of the next draw only (`mouse.w`); `time`, fingers and sensors are the frame's. It is the one clock of `fps`: the running shader has it too when it has `steps`, though it is never held. Step while paused draws a whole frame, all runs, and a frame drawn again draws all runs again from what the frame started from. `initial` is what the first run reads, and a restart, new targets or a context lost start the count at 0, unless the state goes on (7).
 
 A pass that reads itself and runs more than once holds three textures: the runs take turns in two, and the one the frame before ended in stays, for passes that read it with `frame=previous` and to draw the frame again. A pass that reads no run of itself holds what it did, one texture or two; `steps` on it is a warning at its line, because each run draws what the one before did. A pass that draws the same picture in every frame (section 7) runs once. `frame` declared without `highp` may be 16 bits and wrap after 32767 runs, 17 seconds at 32 runs and 60 frames a second: a pass with `steps` that reads it so is warned, at the declaration, and so is nobody else. Held by `PassStepsTest`.
+
+**Which levels it draws.** `levels` is a whole number from 1 to 16: the pass draws that many mip levels of its own target, one after the other, so that a pyramid is one pass and one file. `levels=1` draws the whole target alone, as without it. Level 0 is the whole target, and each next one has half the size, rounded down and at least 1, as in GL: 9x5, 4x2, 2x1, 1x1. More levels than the size halves down to is an error at the line, which says how many fit. `order=down`, the default, draws level 0 first and the smallest last; `order=up` goes from the smallest to level 0. A V-cycle is two passes: one down, and one up that reads it (`examples/levels`).
+
+To the pass **the level is its target**: `resolution`, `gl_FragCoord` and the fingers are those of the level. `uniform int level` says which it is, 0 in every pass without `levels`. With `steps`, each level is drawn that many times before the next one, and `frame % steps` is the run of a level: `frame` counts the runs of one level, the same numbers in each. Each level of each run counts as a run of the 256 a frame has, and draws the vertices of a vertex shader again.
+
+Such a pass may name its own file in an input without `frame=previous`, and reads there **what the run just before drew**: in the first run of a level the level before, in a later run this level. It is black in the first run of all. With `frame=previous`, and in `backbuffer`, it reads **this same level of the frame before**, or with `steps`, from the second run on, of the run before. Either is one level alone, a texture of that size whose lod is 0, whatever its number in the pyramid. So a run cannot read two levels of what its own pass draws, nor a later run the level before: which levels of a texture are read is one setting of the texture in GL, not one of each reader, and the level drawn into must never be among them. Another pass can be read beside it, and what is needed longer can be carried in a channel or a second output.
+
+**Others read the whole pyramid** by its real numbers, `texelFetch(a, p, 3)` or `textureLod(a, uv, 3.0)`, also a pass that goes up and reads one that went down. GL reads no level but the first without a mipmap filter, so an input that names a pass with `levels` has `mipmap=nearest` unless its line says otherwise. The device never makes mipmaps over levels a pass drew. A 32-bit float pyramid is read with `mipmap=nearest` or none: blending two of its levels is an error like any linear read of it. The screen, the thumbnail and the passes sheet show level 0.
+
+All outputs of the pass have all levels, `initial` is stretched into each, and the state that goes on over a pause has them all (section 7). It holds one texture for each output, two when `steps` is above 1 or its frame before is read, three with both. OpenGL ES 2.0 cannot draw into a level but the first, and refuses `levels` above 1 at its line. Held by `PassLevelsTest`.
 
 **What it draws.** A pass covers its target, unless it has a vertex shader of its own: `X.frag` with `X.vert` beside it in the same folder, both endings spelled so, and no other file. Passes that share a vertex shader share it as code: each `X.vert` includes it. An `X.vert` that is there but cannot be read is an error of the pass, never a pass that covers its target. A shader opened alone, without its folder, reaches nothing beside it and so has none. A file the app makes as `X.vert` beside `X.frag`, from New, Add pass or a line that names it, starts as the smallest vertex shader that runs: twelve points in one wave across the picture, each placed by its `gl_VertexID` (`NewVertex`), without a uniform, which its pass may declare in another precision. A `.vert` is never a pass of its own nor read by an input: Add pass takes the name `X.vert` only beside `X.frag`, writes no `se input` for it, and refuses it elsewhere (`Naming.checkPass`). Run on either file runs the pass. Both are `#version 300 es`; an OpenGL ES 2.0 device refuses it with the message of any `#version 300 es`, and never draws it as something less. The vertex shader is part of the pass: it may have inputs and includes, reads every uniform, and an input of the same name in both files is one input (written twice, it must read the same, or the second is an error). Its target, `se target`, stands in the fragment shader. One line of the vertex shader says what it draws, and without it there is an error whose fix is that line:
 
@@ -331,7 +342,7 @@ File authoring creates one default pass per normalized shader path. Multiple ref
 
 Reachability starts at the running shader and follows ALL explicit shader-input edges, both current and previous, and every `initial` source. Do not discover/execute unrelated files by folder scanning. Create graph nodes before recursively traversing dependencies so previous-frame cycles terminate during discovery.
 
-Current-frame edges must form a DAG. Use only those edges for scheduling; use normalized path ordering to break ties deterministically. Previous edges do not impose same-frame order, but their producers still execute once per project frame, or as often as their `fps` says. Self-current reads are errors. Self-previous and cross-pass previous cycles are valid. Report cycle paths with the input source locations that caused them.
+Current-frame edges must form a DAG. Use only those edges for scheduling; use normalized path ordering to break ties deterministically. Previous edges do not impose same-frame order, but their producers still execute once per project frame, or as often as their `fps` says. Self-current reads are errors, but in a pass with `levels`, which reads there what its run before drew (section 5) and so adds no edge. Self-previous and cross-pass previous cycles are valid. Report cycle paths with the input source locations that caused them.
 
 An active implicit backbuffer requires own-pass history. An explicit previous edge requires history even if the producer has no backbuffer uniform. Do not wait for producer reflection to notice another pass's historical need.
 
@@ -344,11 +355,11 @@ One project frame has one input/time snapshot and one frame number; a pass with 
 Frame procedure:
 
 1. Freeze references to all previous-frame outputs and capture shared inputs/time.
-2. Draw reachable passes that are due (section 5, `fps`) and do not stand (below) in current-edge order, each as many times as `steps` says, one run after the other, using fixed previous references and freshly produced current references.
+2. Draw reachable passes that are due (section 5, `fps`) and do not stand (below) in current-edge order, each as many times as `steps` and `levels` say, one run after the other, using fixed previous references and freshly produced current references.
 3. Complete the entry output and present it.
 4. Publish the frame and advance histories/frame number together.
 
-Do not swap individual pass histories immediately after their draws. Never sample the texture attached as the current draw destination. A pass needs two outputs if any consumer needs its history; otherwise one is sufficient. There is no partial-frame recovery. Programs are linked and targets are complete before a plan becomes active, so a frame of an active plan either runs to the end or the context is lost, and context loss triggers the normal rebuild and reset. Do not poll GL errors per draw or keep a separate retained presentation copy.
+Do not swap individual pass histories immediately after their draws. Never sample the level of a texture attached as the current draw destination. A pass needs two outputs if any consumer needs its history; otherwise one is sufficient. There is no partial-frame recovery. Programs are linked and targets are complete before a plan becomes active, so a frame of an active plan either runs to the end or the context is lost, and context loss triggers the normal rebuild and reset. Do not poll GL errors per draw or keep a separate retained presentation copy.
 
 Restart, successful activation of a new project revision, changed render-target dimensions, and GL context recreation reset all project histories and frame number, except where the state goes on (below). Restart also restarts ordinary animation time as the existing restart/reload contract requires; do not accidentally reset separately persisted wallpaper runtime contrary to its existing contract. One exception, off in the app: a host that changes the size by itself may ask for the picture to go on over it (`ShaderEngine.setGoesOnOverResize`); time and frame number then run on, and each history is stretched into its new target. No selective history preservation in v1. Pausing stops frame advancement. If the context survives, preserve history; existing time providers retain their documented pause behavior. Do not implement catch-up simulation steps on resume.
 
@@ -359,11 +370,11 @@ Restart, successful activation of a new project revision, changed render-target 
 - in every frame: `time`, `runtime`, `subsecond`, `ftime`, `frame`, `timeDelta`, `frameRate`, the camera, the microphone, the motion sensors, `lastNotificationTime`, and any read of a previous picture;
 - when a second turns: `second` with `time`; `daytime` with the clock on the wall; `mediaVolume`, which Android does not announce, is looked up then. `date` too where only its year, month and day are read (`date.xyz` or fewer, by name): its last component goes on in every frame with its fraction;
 - when it is told: the touch, `offset`, `light`, `pressure`, `proximity`, `battery`, `powerConnected`, `nightMode`, `notificationCount`;
-- never while it runs: `resolution`, `startRandom`.
+- never while it runs: `resolution`, `level`, `startRandom`.
 
 The user's limit and the running file's `fps` hold for these frames too. A pass with `fps` that was not due when something changed gets another frame when it is. Where the battery is low and *Save battery* is on, a wallpaper that moves by itself stands, also when it is touched or swiped, and one that rests goes on. Held by `ChangeTest` and `RestingPictureTest`.
 
-A pass that reads only `resolution`, `startRandom`, images and other passes of which this is true draws the same picture in every frame. It is drawn once, also while other passes go on and whatever its `fps`, and again after a reset, with a new build and when a paused frame is drawn again. A painted background is a plain pass. One whose previous picture is read is drawn every frame.
+A pass that reads only `resolution`, `level`, `startRandom`, images and other passes of which this is true draws the same picture in every frame. It is drawn once, also while other passes go on and whatever its `fps`, and again after a reset, with a new build and when a paused frame is drawn again. A painted background is a plain pass. One whose previous picture is read is drawn every frame.
 
 ## 8. Includes and source maps
 

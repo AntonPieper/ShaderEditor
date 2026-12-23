@@ -66,7 +66,7 @@ _Avoid_: Parameter, tweakable
 What a file is (picture, text, other) comes from its bytes; what it does (running shader, pass, texture, include) from who refers to it; what it is written in from its name.
 
 **Target**:
-The output texture of a Pass File, configured by `#pragma se target`: scale or size, format, initial content, and how the Running Shader is scaled to the screen.
+The output texture of a Pass File, configured by `#pragma se target`: scale or size, format, initial content, the mip levels it draws, and how the Running Shader is scaled to the screen.
 _Avoid_: Render target when you mean the Running Shader
 
 **History**:
