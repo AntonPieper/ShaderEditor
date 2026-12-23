@@ -226,9 +226,12 @@ public class ShaderView extends GLSurfaceView {
 		return !paused && resumed && attached;
 	}
 
-	/** Return the lower of two limits, of which 0 is none. */
-	public static int limit(int a, int b) {
-		return a == 0 || b == 0 ? Math.max(a, b) : Math.min(a, b);
+	/**
+	 * Return the limit that holds: what the user chose, higher or lower than
+	 * what the file says, else the file's; 0 is none.
+	 */
+	public static int limit(int chosen, int file) {
+		return chosen > 0 ? chosen : file;
 	}
 
 	@Override

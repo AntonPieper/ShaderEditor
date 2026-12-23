@@ -1,0 +1,175 @@
+package de.markusfisch.android.shadereditor.widget;
+
+import android.app.Dialog;
+import android.content.Context;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.View;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.widget.Button;
+import android.widget.EditText;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
+import androidx.appcompat.app.AlertDialog;
+import androidx.fragment.app.DialogFragment;
+import androidx.fragment.app.FragmentManager;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputLayout;
+
+import java.io.Serializable;
+
+import de.markusfisch.android.shadereditor.R;
+
+/**
+ * Other…: the one field in which a number of one's own is typed. The line
+ * under it says what comes out, or in red why there is none, and Set is
+ * off then. It survives a turn with what was typed; the value goes to the
+ * fragment result listener of its key, as {@link #VALUE}.
+ */
+public final class NumberDialog extends DialogFragment {
+	public static final String VALUE = "value";
+	private static final String KEY = "key";
+	private static final String TITLE = "title";
+	private static final String LABEL = "label";
+	private static final String TEXT = "text";
+	private static final String INPUT = "input";
+	private static final String RULE = "rule";
+
+	/** What the field accepts. */
+	public interface Rule extends Serializable {
+		@NonNull
+		Reading read(@NonNull Context context, @NonNull String text);
+	}
+
+	/**
+	 * What a text comes to: value, null when it is none, and the line that
+	 * says so.
+	 */
+	public record Reading(@Nullable String value, @NonNull CharSequence line) {
+	}
+
+	private EditText field;
+	private TextInputLayout layout;
+
+	/** Ask under key, with text in the field. */
+	public static void show(@NonNull FragmentManager fragments,
+			@NonNull String key, @StringRes int title, @StringRes int label,
+			@NonNull String text, int inputType, @NonNull Rule rule) {
+		if (fragments.findFragmentByTag(key) != null ||
+				fragments.isStateSaved()) {
+			return;
+		}
+		var args = new Bundle();
+		args.putString(KEY, key);
+		args.putInt(TITLE, title);
+		args.putInt(LABEL, label);
+		args.putString(TEXT, text);
+		args.putInt(INPUT, inputType);
+		args.putSerializable(RULE, rule);
+		var dialog = new NumberDialog();
+		dialog.setArguments(args);
+		dialog.show(fragments, key);
+	}
+
+	/** Close the field asked under key, if it is there. */
+	public static void dismiss(@NonNull FragmentManager fragments,
+			@NonNull String key) {
+		if (fragments.findFragmentByTag(key) instanceof DialogFragment open) {
+			open.dismissAllowingStateLoss();
+		}
+	}
+
+	@NonNull
+	@Override
+	public Dialog onCreateDialog(@Nullable Bundle state) {
+		Bundle args = requireArguments();
+		Context context = requireContext();
+		View view = View.inflate(context, R.layout.dialog_number, null);
+		layout = view.findViewById(R.id.number_layout);
+		layout.setHint(args.getInt(LABEL));
+		layout.setErrorIconDrawable(null);
+		field = view.findViewById(R.id.number);
+		field.setInputType(args.getInt(INPUT));
+		// A field that comes back keeps what was typed: its state is put
+		// over this.
+		field.setText(args.getString(TEXT));
+		field.addTextChangedListener(new TextWatcher() {
+			@Override
+			public void beforeTextChanged(CharSequence s, int start,
+					int count, int after) {
+			}
+
+			@Override
+			public void onTextChanged(CharSequence s, int start, int before,
+					int count) {
+			}
+
+			@Override
+			public void afterTextChanged(Editable s) {
+				read();
+			}
+		});
+		var dialog = new MaterialAlertDialogBuilder(context)
+				.setTitle(args.getInt(TITLE))
+				.setView(view)
+				.setNegativeButton(android.R.string.cancel, null)
+				.setPositiveButton(R.string.number_set, (d, w) -> set())
+				.create();
+		field.setOnEditorActionListener((v, action, event) -> {
+			if (action != EditorInfo.IME_ACTION_DONE) {
+				return false;
+			}
+			if (read().value() != null) {
+				set();
+				dismiss();
+			}
+			return true;
+		});
+		field.requestFocus();
+		var window = dialog.getWindow();
+		if (window != null) {
+			window.setSoftInputMode(
+					WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+		}
+		return dialog;
+	}
+
+	@Override
+	public void onStart() {
+		super.onStart();
+		// The buttons exist from now on.
+		read();
+	}
+
+	// Say what the text comes to, and whether it can be set.
+	private Reading read() {
+		String text = field.getText().toString().trim();
+		var rule = (Rule) requireArguments().getSerializable(RULE);
+		Reading reading = rule.read(requireContext(), text);
+		boolean wrong = reading.value() == null && !text.isEmpty();
+		layout.setHelperText(wrong ? null : reading.line());
+		layout.setError(wrong ? reading.line() : null);
+		if (getDialog() instanceof AlertDialog dialog) {
+			Button set = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+			if (set != null) {
+				set.setEnabled(reading.value() != null);
+			}
+		}
+		return reading;
+	}
+
+	private void set() {
+		String value = read().value();
+		if (value != null) {
+			var result = new Bundle();
+			result.putString(VALUE, value);
+			getParentFragmentManager().setFragmentResult(
+					requireArguments().getString(KEY), result);
+		}
+	}
+}

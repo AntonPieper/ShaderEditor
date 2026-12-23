@@ -191,7 +191,7 @@ public record HostDirective(
 			"model", "fit");
 	/** Most vertices the passes of a build draw in a frame, copies too. */
 	public static final int MAX_VERTICES = 1000000;
-	static final int MAX_FPS = 240;
+	public static final int MAX_FPS = 240;
 	/** Most runs of one pass in a frame, and of all passes of a build. */
 	public static final int MAX_STEPS = 64;
 	public static final int MAX_RUNS = 256;

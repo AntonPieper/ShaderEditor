@@ -33,20 +33,14 @@ public class PassesSheetStateTest {
 	// The chip says the lower of the limit and the running file's own, and
 	// the menu offers nothing above that, which would do nothing.
 	@Test
-	public void theLimitIsNotAboveWhatTheRunningFileSays() {
-		var r = row("main.frag", true);
-		var state = PassesSheet.State.CLOSED.withPasses(new RunningPasses(
-				List.of(new RunningPasses.Row(r.file(), r.kind(), true, true,
-						r.reads(), r.pictures(), null, r.problems(),
-						r.sizeLine(), 20, 1))));
-		assertEquals(20, state.mostFrames());
-		assertEquals(20, state.withLimit(60).mostFrames());
-		assertEquals(15, state.withLimit(15).mostFrames());
-		assertTrue(PassesSheet.offersLimit(0, 20));
-		assertTrue(PassesSheet.offersLimit(15, 20));
-		assertFalse(PassesSheet.offersLimit(30, 20));
-		assertFalse(PassesSheet.offersLimit(15, 15));
-		assertTrue(PassesSheet.offersLimit(60, 0));
+	public void theMenuListsTheCommonLimitsAndTheChosenOne() {
+		assertEquals(List.of(60, 30, 15, 5), PassesSheet.limits(0, 0));
+		// The file's own stands in the place of None, not twice.
+		assertEquals(List.of(30, 15, 5), PassesSheet.limits(0, 60));
+		assertEquals(List.of(90, 60, 30, 15, 5), PassesSheet.limits(90, 20));
+		assertEquals(List.of(45, 30, 15, 5), PassesSheet.limits(45, 60));
+		// One chosen is listed, also where the file says the same.
+		assertEquals(List.of(60, 30, 15, 5), PassesSheet.limits(60, 60));
 	}
 
 	// A running file that reads nothing but itself has no row to show,

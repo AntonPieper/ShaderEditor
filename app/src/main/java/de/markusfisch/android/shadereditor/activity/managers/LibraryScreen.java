@@ -68,6 +68,7 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ControlPanel;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.NumberDialog;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
 import de.markusfisch.android.shadereditor.widget.TuningBar;
 
@@ -458,6 +459,10 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 				}, shaderViewManager);
 		tuningBar = activity.findViewById(R.id.tuning_bar);
+		// Tuning does not come back with a screen made again, nor does the
+		// field of its step.
+		NumberDialog.dismiss(activity.getSupportFragmentManager(),
+				TuningBar.STEP_FIELD);
 		// Over the code, never over the toolbar or Find above it.
 		tuningBar.setCeiling(activity.findViewById(R.id.content_frame));
 		tuningBar.addOnLayoutChangeListener((v, left, top, right, bottom,

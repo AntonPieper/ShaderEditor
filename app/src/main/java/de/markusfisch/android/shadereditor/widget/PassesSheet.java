@@ -13,6 +13,7 @@ import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.transition.AutoTransition;
 import android.transition.Fade;
@@ -36,6 +37,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
+import androidx.core.content.ContextCompat;
 import androidx.core.util.Consumer;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
@@ -62,10 +64,12 @@ import com.google.android.material.sidesheet.SideSheetCallback;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeSet;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.NameCut;
@@ -218,7 +222,9 @@ public final class PassesSheet {
 	}
 
 	// What the frame-rate limit offers, 0 for none.
-	private static final int[] LIMITS = {0, 60, 30, 15, 5};
+	private static final int[] LIMITS = {60, 30, 15, 5};
+	// The key of the field a limit of one's own is typed in.
+	static final String LIMIT_FIELD = "passes_limit";
 
 	/**
 	 * What the sheet shows.
@@ -375,7 +381,7 @@ public final class PassesSheet {
 					pictures, facts, fit, limit, frame, problems, tapped, restoring);
 		}
 
-		/** The limit and the running file's own, the lower one; 0 for none. */
+		/** The limit chosen, else the running file's own; 0 for none. */
 		int mostFrames() {
 			return ShaderView.limit(limit, passes.fps());
 		}
@@ -476,6 +482,8 @@ public final class PassesSheet {
 	private boolean allAlso;
 	@NonNull
 	private State state = State.CLOSED;
+	// The limit typed last, 0 for none yet: the field offers it again.
+	private int typedLimit;
 	// The pass's name as its chip shows it, "" for its sign and ✕ alone.
 	@NonNull
 	private String shownCut = "";
@@ -729,6 +737,14 @@ public final class PassesSheet {
 		view.setChipOpener(this::toggle);
 		render(state);
 		renderRows();
+		// Heard here and not where it is asked, so that a field that came
+		// back after a turn is heard too.
+		activity.getSupportFragmentManager().setFragmentResultListener(
+				LIMIT_FIELD, activity, (key, result) -> {
+					typedLimit = Integer.parseInt(
+							result.getString(NumberDialog.VALUE));
+					keepLimit(typedLimit);
+				});
 	}
 
 	/**
@@ -883,9 +899,19 @@ public final class PassesSheet {
 		return Math.max(0, code[1] - parent[1]);
 	}
 
-	// A limit that is not below what the running file says does nothing.
-	static boolean offersLimit(int limit, int file) {
-		return file == 0 || limit < file;
+	// The numbers the menu lists below what file says, highest first: the
+	// common ones and the one chosen.
+	static List<Integer> limits(int chosen, int file) {
+		var limits = new TreeSet<Integer>(Collections.reverseOrder());
+		for (int limit : LIMITS) {
+			if (limit != file) {
+				limits.add(limit);
+			}
+		}
+		if (chosen > 0) {
+			limits.add(chosen);
+		}
+		return new ArrayList<>(limits);
 	}
 
 	// The limits, in a menu at the chip.
@@ -893,29 +919,55 @@ public final class PassesSheet {
 		var menu = new PopupMenu(activity, anchor);
 		var output = state.passes.output();
 		int file = output != null ? output.fps() : 0;
-		int checked = file > 0 && state.mostFrames() == file
-				? 0
-				: state.limit;
-		for (int i = 0; i < LIMITS.length; ++i) {
-			if (!offersLimit(LIMITS[i], file)) {
-				continue;
-			}
-			menu.getMenu().add(1, i, i, LIMITS[i] > 0
-					? String.valueOf(LIMITS[i])
-					: file > 0
-					// Where that limit is written.
-					? file + " · " + output.file().getFileName()
-					: activity.getString(R.string.passes_limit_none))
-					.setChecked(LIMITS[i] == checked);
+		// Where that limit is written.
+		String source = file > 0 ? output.file().getFileName() : "";
+		// An item's id is its limit, 0 for the file's or none.
+		menu.getMenu().add(1, 0, 0, file > 0
+				? file + " · " + source
+				: activity.getString(R.string.passes_limit_none))
+				.setChecked(state.limit == 0);
+		for (int limit : limits(state.limit, file)) {
+			menu.getMenu().add(1, limit, 0, String.valueOf(limit))
+					.setChecked(limit == state.limit);
 		}
 		menu.getMenu().setGroupCheckable(1, true, true);
+		menu.getMenu().add(2, -1, 0, R.string.number_other);
 		menu.setOnMenuItemClickListener(item -> {
-			int chosen = LIMITS[item.getItemId()];
-			files.keepFrameRateLimit(chosen);
-			set(state.withLimit(chosen));
+			if (item.getItemId() < 0) {
+				typeLimit(file, source);
+			} else {
+				keepLimit(item.getItemId());
+			}
 			return true;
 		});
 		menu.show();
+	}
+
+	// The field offers the limit of one's own chosen, else the last one.
+	private void typeLimit(int file, @NonNull String source) {
+		if (state.limit > 0 && !isListed(state.limit)) {
+			typedLimit = state.limit;
+		}
+		NumberDialog.show(activity.getSupportFragmentManager(), LIMIT_FIELD,
+				R.string.passes_limit_menu, R.string.passes_limit_field,
+				typedLimit > 0 ? String.valueOf(typedLimit) : "",
+				InputType.TYPE_CLASS_NUMBER,
+				new FrameRateRule(file, source, Math.round(ContextCompat
+						.getDisplayOrDefault(activity).getRefreshRate())));
+	}
+
+	private static boolean isListed(int limit) {
+		for (int listed : LIMITS) {
+			if (listed == limit) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void keepLimit(int limit) {
+		files.keepFrameRateLimit(limit);
+		set(state.withLimit(limit));
 	}
 
 	/**

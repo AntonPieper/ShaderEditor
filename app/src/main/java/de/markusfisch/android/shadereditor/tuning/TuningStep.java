@@ -18,6 +18,8 @@ import de.markusfisch.android.shadereditor.opengl.Tuning;
 public final class TuningStep {
 	private static final BigDecimal TWENTY = BigDecimal.valueOf(20);
 	private static final BigDecimal FIFTEEN = BigDecimal.valueOf(15);
+	private static final BigDecimal LARGEST_STEP = new BigDecimal("1e39");
+	private static final int MOST_DECIMALS = 100;
 	private static final int[] DEGREES = {1, 5, 15, 45, 90};
 
 	private TuningStep() {
@@ -124,13 +126,17 @@ public final class TuningStep {
 	public static BigDecimal parse(@NonNull String text,
 			@NonNull Tuning.Type type) {
 		try {
-			BigDecimal step = new BigDecimal(text.trim());
-			if (step.signum() <= 0 || (type != Tuning.Type.FLOAT &&
+			// A comma is the point of many languages.
+			BigDecimal step = new BigDecimal(text.trim().replace(',', '.'));
+			// Past what a number of a shader can hold, writing it out would
+			// cost all memory.
+			if (step.signum() <= 0 || step.compareTo(LARGEST_STEP) > 0 ||
+					step.scale() > MOST_DECIMALS || (type != Tuning.Type.FLOAT &&
 					step.stripTrailingZeros().scale() > 0)) {
 				return null;
 			}
 			return normal(step);
-		} catch (NumberFormatException e) {
+		} catch (NumberFormatException | ArithmeticException e) {
 			return null;
 		}
 	}
