@@ -372,6 +372,58 @@ public class RepoTest {
 		assertEquals("a later", read(folder, "a.frag"));
 	}
 
+	// Made executable there, and nothing else, then changed there.
+	@Test
+	public void aFileOnlyMadeExecutableIsPulledAgainLater() throws Exception {
+		write("a.frag", "a");
+		publish();
+		File folder = aged(cloned("sky"));
+		assertTrue(new File(work, "a.frag").setExecutable(true));
+		publish();
+		assertEquals(new Repo.Pulled(1, List.of()), pull(folder));
+		write("a.frag", "a later");
+		publish();
+		assertEquals(new Repo.Pulled(1, List.of()), pull(folder));
+		assertEquals("a later", read(folder, "a.frag"));
+	}
+
+	// With git add, from a PC say.
+	@Test
+	public void aFileOnlyStagedHereStays() throws Exception {
+		File empty = cloned("empty");
+		put(empty, "own.frag", "mine");
+		write("a.frag", "a");
+		publish();
+		File folder = cloned("sky");
+		put(folder, "lib/own.glsl", "mine");
+		write("lib", "a file");
+		publish();
+		for (File each : List.of(empty, folder)) {
+			try (Git git = Git.open(each)) {
+				git.add().addFilepattern(".").call();
+			}
+		}
+		assertEquals(new Repo.Pulled(2, List.of()), pull(empty));
+		assertEquals("mine", read(empty, "own.frag"));
+		assertEquals(List.of("lib/own.glsl"), pull(folder).changed());
+		assertEquals("mine", read(folder, "lib/own.glsl"));
+	}
+
+	// Begun with a PC's git: no Pull forgets that it is a merge.
+	@Test
+	public void anOpenMergeStaysOpen() throws Exception {
+		write("a.frag", "a");
+		publish();
+		File folder = cloned("sky");
+		put(folder, ".git/MERGE_HEAD",
+				author.getRepository().resolve("HEAD").name() + "\n");
+		write("a.frag", "a there");
+		publish();
+		assertProblem(Repo.Problem.MERGE_OPEN, () -> pull(folder));
+		assertTrue(new File(folder, ".git/MERGE_HEAD").exists());
+		assertEquals("a", read(folder, "a.frag"));
+	}
+
 	// An empty folder of one's own, where a file comes, is seen by Git only.
 	@Test
 	public void aRefusedPullDoesNotStopTheNext() throws Exception {

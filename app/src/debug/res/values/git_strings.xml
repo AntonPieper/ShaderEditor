@@ -28,6 +28,7 @@
 	<string name="git_not_pulled_offline">Not pulled: no connection</string>
 	<string name="git_not_pulled">Not pulled: %s</string>
 	<string name="git_storage_full">not enough storage</string>
+	<string name="git_merge_open">a merge is open</string>
 	<string name="git_changed_here">Not pulled: %s is changed here too</string>
 	<plurals name="git_pulled">
 		<item quantity="one">Pulled: %d file changed</item>

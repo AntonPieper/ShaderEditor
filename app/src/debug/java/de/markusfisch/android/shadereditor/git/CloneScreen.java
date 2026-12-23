@@ -174,7 +174,8 @@ final class CloneScreen {
 			case NO_STORAGE -> git.activity.getString(R.string.git_no_storage);
 			case OTHER -> git.activity.getString(R.string.git_not_cloned,
 					clone.reason);
-			case NO_REPOSITORY, CANCELLED -> null;
+			// Pull's alone.
+			case NO_REPOSITORY, CANCELLED, MERGE_OPEN -> null;
 		};
 	}
 

@@ -27,6 +27,7 @@
 	<string name="git_not_pulled_offline">Pull не виконано: немає з’єднання</string>
 	<string name="git_not_pulled">Pull не виконано: %s</string>
 	<string name="git_storage_full">бракує місця</string>
+	<string name="git_merge_open">злиття не завершено</string>
 	<string name="git_changed_here">Pull не виконано: %s змінено й тут</string>
 	<plurals name="git_pulled">
 		<item quantity="one">Отримано %d змінений файл</item>

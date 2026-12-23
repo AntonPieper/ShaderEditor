@@ -27,6 +27,7 @@
 	<string name="git_not_pulled_offline">提取失敗：沒有網路連線</string>
 	<string name="git_not_pulled">提取失敗：%s</string>
 	<string name="git_storage_full">儲存空間不足</string>
+	<string name="git_merge_open">有尚未完成的合併</string>
 	<string name="git_changed_here">提取失敗：%s 在本機也有變更</string>
 	<plurals name="git_pulled">
 		<item quantity="other">已提取：%d 個檔案有變更</item>

@@ -171,13 +171,17 @@ final class PullMessage {
 	private String outcome(Pulling pull) {
 		Repo.Failure failure = pull.failure;
 		if (failure != null) {
-			return offline(failure.problem)
-					? git.activity.getString(R.string.git_not_pulled_offline)
-					: git.activity.getString(R.string.git_not_pulled,
-							failure.problem == Repo.Problem.NO_STORAGE
-									? git.activity.getString(
-											R.string.git_storage_full)
-									: failure.getMessage());
+			if (offline(failure.problem)) {
+				return git.activity.getString(R.string.git_not_pulled_offline);
+			}
+			return git.activity.getString(R.string.git_not_pulled,
+					switch (failure.problem) {
+						case NO_STORAGE -> git.activity.getString(
+								R.string.git_storage_full);
+						case MERGE_OPEN -> git.activity.getString(
+								R.string.git_merge_open);
+						default -> failure.getMessage();
+					});
 		}
 		List<String> changed = pull.pulled.changed();
 		if (changed.size() == 1) {

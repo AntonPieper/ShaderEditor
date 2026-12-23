@@ -4,6 +4,7 @@ import androidx.annotation.RequiresApi;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.MergeCommand;
+import org.eclipse.jgit.api.ResetCommand;
 import org.eclipse.jgit.api.errors.CheckoutConflictException;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.diff.DiffEntry;
@@ -25,11 +26,14 @@ import org.eclipse.jgit.lib.ProgressMonitor;
 import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.RepositoryBuilder;
+import org.eclipse.jgit.lib.RepositoryState;
 import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevWalk;
 import org.eclipse.jgit.transport.TrackingRefUpdate;
+import org.eclipse.jgit.treewalk.EmptyTreeIterator;
 import org.eclipse.jgit.treewalk.FileTreeIterator;
+import org.eclipse.jgit.treewalk.NameConflictTreeWalk;
 import org.eclipse.jgit.treewalk.TreeWalk;
 import org.eclipse.jgit.util.io.DisabledOutputStream;
 
@@ -46,7 +50,6 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -67,7 +70,8 @@ public final class Repo {
 	public enum Step { CONNECTING, RECEIVING, RESOLVING, CHECKING_OUT }
 
 	public enum Problem {
-		NO_REPOSITORY, UNREACHABLE, BROKEN, NO_STORAGE, CANCELLED, OTHER
+		NO_REPOSITORY, UNREACHABLE, BROKEN, NO_STORAGE, CANCELLED, MERGE_OPEN,
+		OTHER
 	}
 
 	/** Told what runs, from the thread it runs on; asked whether to stop. */
@@ -94,6 +98,8 @@ public final class Repo {
 	static final String STAGING = ".cloning";
 	// In a repository's folder, the commit a pull has yet to reach.
 	private static final String PULLING = "PULLING";
+	// The trees of a pull's walk.
+	private static final int HEAD = 0, TARGET = 1, DISK = 2, INDEX = 3;
 	// By a repository's folder, held while it is fetched into.
 	private static final Map<File, Object> FETCHING = new ConcurrentHashMap<>();
 
@@ -163,6 +169,10 @@ public final class Repo {
 			StoredConfig config = git.getRepository().getConfig();
 			config.setBoolean(ConfigConstants.CONFIG_GC_SECTION, null,
 					ConfigConstants.CONFIG_KEY_AUTODETACH, false);
+			// Nothing here is run: a file that differs only in its
+			// executable bit is not changed.
+			config.setBoolean(ConfigConstants.CONFIG_CORE_SECTION, null,
+					ConfigConstants.CONFIG_KEY_FILEMODE, false);
 			config.save();
 		} catch (IOException | GitAPIException | RuntimeException |
 				OutOfMemoryError e) {
@@ -215,7 +225,8 @@ public final class Repo {
 	/**
 	 * Fast-forward to what was fetched; where a file that it changes is
 	 * changed here, nothing is touched and the files are named. A pull that
-	 * was cut short, at whatever moment, is finished first.
+	 * was cut short, at whatever moment, is finished first. While a merge begun
+	 * elsewhere is open, nothing is pulled.
 	 */
 	public static Pulled merge(File folder) throws Failure {
 		try (Git git = Git.open(folder)) {
@@ -238,7 +249,7 @@ public final class Repo {
 			ObjectId now = repository.resolve(Constants.HEAD);
 			return new Pulled(!changed.isEmpty() || Objects.equals(head, now)
 					? 0
-					: diff(repository, head, now, true).size(), changed);
+					: diff(repository, head, now).size(), changed);
 		} catch (IOException | GitAPIException | RuntimeException |
 				OutOfMemoryError e) {
 			throw new Failure(full(e) ? Problem.NO_STORAGE : Problem.OTHER, e);
@@ -261,11 +272,10 @@ public final class Repo {
 
 	// Fast-forward to target; the files in the way, then nothing is touched.
 	private static List<String> advance(Git git, ObjectId target)
-			throws IOException, GitAPIException {
+			throws IOException, GitAPIException, Failure {
 		Repository repository = git.getRepository();
 		File marker = new File(repository.getDirectory(), PULLING);
 		ObjectId head = repository.resolve(Constants.HEAD);
-		Map<String, DiffEntry> changes = new HashMap<>();
 		if (head != null) {
 			try (RevWalk walk = new RevWalk(repository)) {
 				RevCommit to = walk.parseCommit(target);
@@ -280,19 +290,18 @@ public final class Repo {
 				}
 			}
 		}
-		for (DiffEntry change : diff(repository, head, target, false)) {
-			changes.put(change.getChangeType() == DiffEntry.ChangeType.DELETE
-					? change.getOldPath()
-					: change.getNewPath(), change);
+		// A reset would end it.
+		if (repository.getRepositoryState() != RepositoryState.SAFE) {
+			throw new Failure(Problem.MERGE_OPEN, null);
 		}
-		Set<String> done = new HashSet<>();
-		List<String> inTheWay = inTheWay(repository, changes, done);
+		// The index is only Git's cache of the folder: what a pull cut short
+		// or refused, or git add on a PC left in it, is not kept.
+		git.reset().setMode(ResetCommand.ResetType.MIXED).disableRefLog(true)
+				.call();
+		List<String> inTheWay = inTheWay(repository, head, target);
 		if (!inTheWay.isEmpty()) {
 			return inTheWay;
 		}
-		// What is as the pull would leave it is nobody's own change: a pull
-		// cut short wrote it, or one did here what was done there.
-		stage(repository, changes, done);
 		boolean cut = target.equals(pulling(repository));
 		if (!cut) {
 			Files.write(marker.toPath(),
@@ -300,8 +309,10 @@ public final class Repo {
 		}
 		List<String> changed = List.of();
 		try {
+			// Also where the config says to squash.
 			git.merge().include(target)
 					.setFastForward(MergeCommand.FastForwardMode.FF_ONLY)
+					.setSquash(false)
 					.call();
 		} catch (CheckoutConflictException e) {
 			changed = e.getConflictingPaths();
@@ -313,103 +324,83 @@ public final class Repo {
 		return changed;
 	}
 
-	// The files changed here that the pull would change, and what stands where
-	// it writes and Git does not track, ignored or not, which Git would
-	// partly write over. Into done go those the folder has as the pull would
-	// leave them.
-	private static List<String> inTheWay(Repository repository,
-			Map<String, DiffEntry> changes, Set<String> done)
-			throws IOException {
-		Set<String> written = new HashSet<>();
-		Set<String> folders = new HashSet<>();
-		changes.forEach((path, change) -> {
-			if (change.getChangeType() == DiffEntry.ChangeType.DELETE) {
-				// Gone from the folder too, unless the walk finds it.
-				done.add(path);
-				return;
-			}
-			written.add(path);
-			for (String at = parent(path); !at.isEmpty(); at = parent(at)) {
-				folders.add(at);
-			}
-		});
+	// The files that are neither as HEAD has them nor as target does, where
+	// the two differ: somebody's own. What is as target has it already, a
+	// pull cut short wrote, or one did here what was done there: that is
+	// staged, or Git would take it for changed.
+	private static List<String> inTheWay(Repository repository, ObjectId head,
+			ObjectId target) throws IOException {
 		List<String> inTheWay = new ArrayList<>();
-		try (TreeWalk walk = new TreeWalk(repository)) {
+		DirCache index = repository.lockDirCache();
+		try (NameConflictTreeWalk walk = new NameConflictTreeWalk(repository);
+				RevWalk commits = new RevWalk(repository)) {
 			// As git add reads them, so that line endings are no change.
 			walk.setOperationType(TreeWalk.OperationType.CHECKIN_OP);
-			walk.addTree(new DirCacheIterator(repository.readDirCache()));
+			if (head != null) {
+				walk.addTree(commits.parseTree(head));
+			} else {
+				walk.addTree(new EmptyTreeIterator());
+			}
+			walk.addTree(commits.parseTree(target));
 			FileTreeIterator disk = new FileTreeIterator(repository);
 			walk.addTree(disk);
-			disk.setDirCacheIterator(walk, 0);
-			walk.setRecursive(true);
+			// Knows the size and time of what was read before.
+			walk.addTree(new DirCacheIterator(index));
+			disk.setDirCacheIterator(walk, INDEX);
+			DirCacheEditor done = index.editor();
 			while (walk.next()) {
-				if (walk.getFileMode(1) == FileMode.MISSING) {
+				// One's own in a folder that becomes a file is in the way,
+				// though neither has it.
+				if (walk.getRawMode(HEAD) == walk.getRawMode(TARGET) &&
+						walk.idEqual(HEAD, TARGET) &&
+						(walk.getFileMode(HEAD) != FileMode.MISSING ||
+								!walk.isDirectoryFileConflict())) {
 					continue;
 				}
-				String path = walk.getPathString();
-				boolean tracked = walk.getFileMode(0) != FileMode.MISSING;
-				DiffEntry change = changes.get(path);
-				if (change != null &&
-						change.getChangeType() != DiffEntry.ChangeType.DELETE &&
-						walk.getObjectId(1).equals(
-								change.getNewId().toObjectId()) &&
-						(walk.getFileMode(1) == FileMode.SYMLINK) ==
-								(change.getNewMode() == FileMode.SYMLINK)) {
-					done.add(path);
-					continue;
-				}
-				done.remove(path);
-				boolean stands = folders.contains(path);
-				for (String at = path; !at.isEmpty(); at = parent(at)) {
-					stands |= written.contains(at);
-				}
-				if (!tracked && stands || tracked && change != null &&
-						!walk.getObjectId(1).equals(
-								change.getOldId().toObjectId())) {
-					inTheWay.add(path);
-				}
-			}
-		}
-		return inTheWay;
-	}
-
-	private static String parent(String path) {
-		return path.substring(0, Math.max(0, path.lastIndexOf('/')));
-	}
-
-	// The index as HEAD has it, and what is done as the pull leaves it: what
-	// a refused pull staged stops no later one.
-	private static void stage(Repository repository,
-			Map<String, DiffEntry> changes, Set<String> done)
-			throws IOException {
-		DirCache index = repository.lockDirCache();
-		try {
-			DirCacheEditor editor = index.editor();
-			changes.forEach((path, change) -> {
-				DiffEntry.Side side = done.contains(path)
-						? DiffEntry.Side.NEW
-						: DiffEntry.Side.OLD;
-				ObjectId id = change.getId(side).toObjectId();
-				editor.add(change.getMode(side) == FileMode.MISSING
-						? new DirCacheEditor.DeletePath(path)
-						: new DirCacheEditor.PathEdit(path) {
-					@Override
-					public void apply(DirCacheEntry entry) {
-						entry.setFileMode(change.getMode(side));
-						if (!id.equals(entry.getObjectId())) {
+				FileMode here = walk.getFileMode(DISK);
+				if (here == FileMode.MISSING || here == FileMode.TREE) {
+					// No file, so nobody's.
+				} else if (same(walk, TARGET)) {
+					FileMode mode = walk.getFileMode(TARGET);
+					ObjectId id = walk.getObjectId(TARGET);
+					done.add(new DirCacheEditor.PathEdit(
+							walk.getPathString()) {
+						@Override
+						public void apply(DirCacheEntry entry) {
+							entry.setFileMode(mode);
 							entry.setObjectId(id);
 							// Its size and time are of the old content.
 							entry.smudgeRacilyClean();
 						}
-					}
-				});
-			});
-			if (!editor.commit()) {
+					});
+				} else if (!same(walk, HEAD)) {
+					inTheWay.add(walk.getPathString());
+					continue;
+				}
+				if (walk.isSubtree()) {
+					walk.enterSubtree();
+				}
+			}
+			if (inTheWay.isEmpty() && !done.commit()) {
 				throw new IOException("cannot write the index");
 			}
 		} finally {
 			index.unlock();
 		}
+		return inTheWay;
+	}
+
+	// Whether the folder has the file at walk as tree has it.
+	private static boolean same(TreeWalk walk, int tree) {
+		FileMode mode = walk.getFileMode(tree);
+		return mode != FileMode.MISSING && mode != FileMode.TREE &&
+				(mode == FileMode.SYMLINK) ==
+						(walk.getFileMode(DISK) == FileMode.SYMLINK) &&
+				walk.getObjectId(tree).equals(walk.getObjectId(DISK));
+	}
+
+	private static String parent(String path) {
+		return path.substring(0, Math.max(0, path.lastIndexOf('/')));
 	}
 
 	// What the branch follows; of a clone of an empty repository, whose
@@ -452,11 +443,11 @@ public final class Repo {
 	}
 
 	private static List<DiffEntry> diff(Repository repository, ObjectId from,
-			ObjectId to, boolean renames) throws IOException {
+			ObjectId to) throws IOException {
 		try (DiffFormatter diff = new DiffFormatter(
 				DisabledOutputStream.INSTANCE)) {
 			diff.setRepository(repository);
-			diff.setDetectRenames(renames);
+			diff.setDetectRenames(true);
 			return diff.scan(from, to);
 		}
 	}
