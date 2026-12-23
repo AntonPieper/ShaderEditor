@@ -1,9 +1,11 @@
 package de.markusfisch.android.shadereditor.syntax;
 
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.tree.Preprocessor;
 import de.markusfisch.android.shadereditor.tree.RawLine;
 
 // GLSL as its compiler reads it, with keywords completed as the old
@@ -133,6 +135,11 @@ public final class GlslSyntax implements Syntax {
 		} else {
 			offer.offer(words, column - start);
 		}
+	}
+
+	@Override
+	public BitSet offLines(String text) {
+		return Preprocessor.offLines(text);
 	}
 
 	@Override

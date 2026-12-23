@@ -58,6 +58,32 @@ public class LineStylesSchedulerTest {
 	}
 
 	@Test
+	public void dimsWhatACompilerLeavesOutAsTheTextChanges() {
+		Document document = new Document(Text.of(
+				"#ifdef A\nfloat a;\n#endif\n" + "float b;\n".repeat(1000)));
+		LineStyles styles = new LineStyles(document, GLSL, 200);
+		Main main = new Main();
+		Background background = new Background();
+		int[] applied = new int[1];
+		new LineStylesScheduler(document, styles, background, main,
+				() -> ++applied[0]);
+		settle(main, background);
+		assertEquals(Style.COMMENT, styles.runs(1).style(0));
+		assertTrue(applied[0] > 0);
+		document.type(0, 0, Text.of("#define A\n"));
+		// Typed again while the reading runs: it is read once more.
+		background.runAll();
+		int at = document.text().lineStart(1);
+		document.type(at, at, Text.of("#undef A\n"));
+		settle(main, background);
+		assertEquals(Style.COMMENT, styles.runs(3).style(0));
+		document.replace(at, document.text().lineStart(2), Text.of(""));
+		settle(main, background);
+		assertEquals(Style.PRIMITIVE, styles.runs(2).style(0));
+		assertNull(styles.reading());
+	}
+
+	@Test
 	public void appliesNothingAfterClose() {
 		Document document = new Document(Text.of(
 				"float a;\n".repeat(1000)));

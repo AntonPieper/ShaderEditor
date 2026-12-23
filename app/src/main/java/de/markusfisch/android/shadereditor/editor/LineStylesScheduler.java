@@ -4,7 +4,8 @@ import java.util.concurrent.Executor;
 
 // Runs the continuations of a LineStyles on a background executor and applies
 // each result on the main thread, one apply call per message, so the main
-// thread never stores more than one call's states at a time.
+// thread never stores more than one call's states at a time. Reads the text for
+// its dimmed lines there too, one reading at a time.
 public final class LineStylesScheduler {
 	public interface Callback {
 		// Lines may need drawing again.
@@ -23,9 +24,11 @@ public final class LineStylesScheduler {
 		@Override
 		public void onUpdate() {
 			schedule();
+			read();
 		}
 	};
 	private boolean running;
+	private boolean reading;
 	private boolean closed;
 
 	public LineStylesScheduler(Document document, LineStyles styles,
@@ -38,6 +41,7 @@ public final class LineStylesScheduler {
 		this.callback = callback;
 		document.addListener(listener);
 		schedule();
+		read();
 	}
 
 	// Results still on their way are dropped.
@@ -58,6 +62,28 @@ public final class LineStylesScheduler {
 		background.execute(() -> {
 			LineStyles.Result result = continuation.run(CHUNK);
 			main.execute(() -> deliver(result));
+		});
+	}
+
+	private void read() {
+		LineStyles.Reading reading = closed || this.reading
+				? null : styles.reading();
+		if (reading == null) {
+			return;
+		}
+		this.reading = true;
+		background.execute(() -> {
+			reading.run();
+			main.execute(() -> {
+				this.reading = false;
+				if (closed) {
+					return;
+				}
+				if (styles.apply(reading)) {
+					callback.onApplied();
+				}
+				read();
+			});
 		});
 	}
 

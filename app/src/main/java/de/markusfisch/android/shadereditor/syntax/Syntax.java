@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.syntax;
 
+import java.util.BitSet;
 import java.util.List;
 
 // What the editor asks of a language. An implementation is immutable, so it
@@ -19,6 +20,9 @@ public interface Syntax {
 			LineTokens out);
 
 	void complete(LexedLine line, int column, Offer offer);
+
+	// The lines, from 0, that a compiler surely leaves out of text.
+	BitSet offLines(String text);
 
 	Indentation indentation();
 }
