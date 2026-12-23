@@ -122,10 +122,11 @@ public final class HostCompletion {
 		Token at = tokens.at;
 		if (tokens.command == null) {
 			List<String> commands = new ArrayList<>(COMMANDS);
-			// A target is a pass's, what is drawn its vertex shader's; an
-			// include has controls alone.
+			// A target and a sound are a pass's, what is drawn its vertex
+			// shader's; an include has controls alone.
 			if (stage != ShaderStage.FRAGMENT) {
 				commands.remove("target");
+				commands.remove("sound");
 			}
 			if (stage != ShaderStage.VERTEX) {
 				commands.remove("draw");
