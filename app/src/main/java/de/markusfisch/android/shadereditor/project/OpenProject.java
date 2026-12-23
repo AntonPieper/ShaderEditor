@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
 
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
@@ -279,6 +280,7 @@ public final class OpenProject {
 	private final String id;
 	private final String name;
 	private final String location;
+	private final String version;
 	private final ProjectStore store;
 	private final ProjectSessions sessions;
 	// Used on the worker only.
@@ -360,6 +362,10 @@ public final class OpenProject {
 		fromElsewhere = locator != null && locator.kind().fromElsewhere();
 		name = recent != null ? recent.name() : null;
 		location = recent != null ? recent.location() : null;
+		version = locator != null &&
+				locator.kind() == ProjectSessions.Kind.COMMUNITY
+				? CommunityShaders.sum(locator)
+				: null;
 		this.store = store;
 		this.sessions = sessions;
 		this.journal = journal;
@@ -515,6 +521,14 @@ public final class OpenProject {
 		return fromElsewhere && location != null && !location.isEmpty()
 				? location
 				: null;
+	}
+
+	/**
+	 * The checksum of the ZIP of the shader of somebody else this is a
+	 * version of, or null.
+	 */
+	public String version() {
+		return version;
 	}
 
 	/**
@@ -1326,43 +1340,118 @@ public final class OpenProject {
 			anyMain.execute(() -> done.done(problems));
 			return;
 		}
-		beforeReading();
-		Map<ProjectPath, Text> texts = new HashMap<>();
-		for (ProjectPath path : paths) {
-			FileRecord record = loaded(path);
-			if (record != null) {
-				texts.put(path, record.document().text());
+		moment().copyTo(destination, paths, done);
+	}
+
+	/** The texts as they are now, for a copy that is made meanwhile. */
+	public Moment moment() {
+		return new Moment();
+	}
+
+	/**
+	 * The texts of the project as they were at one moment: what a copy
+	 * takes, what it is found to read and what leaves the editor for it
+	 * are all of that moment, whatever is typed since.
+	 */
+	public final class Moment {
+		private final Map<ProjectPath, Text> texts = new HashMap<>();
+		private final Set<ProjectPath> journaled;
+		private final Set<ProjectPath> built = new LinkedHashSet<>();
+
+		private Moment() {
+			beforeReading();
+			for (FileRecord record : records.values()) {
+				if (record.document() != null) {
+					texts.put(record.path, record.document().text());
+				}
+			}
+			journaled = journaled();
+			if (running != null) {
+				for (Used use : used) {
+					built.add(use.path());
+				}
 			}
 		}
-		List<ProjectPath> copied = new ArrayList<>(paths);
-		ProjectFiles current = new Edited(Map.of(), journaled(), true,
-				store);
-		anyWorker.execute(() -> {
-			Map<ProjectPath, String> problems = new LinkedHashMap<>();
-			for (ProjectPath path : copied) {
-				Text text = texts.get(path);
-				Read read = text == null ? current.read(path) : null;
-				String unstorable = text != null
-						? FileTexts.unstorable(text)
-						: null;
-				ProjectStore.Change change;
-				if (unstorable != null) {
-					problems.put(path, unstorable);
-					continue;
-				} else if (text != null) {
-					change = destination.write(path,
-							out -> TextBytes.write(text, out), null);
-				} else if (read instanceof Content content) {
-					change = destination.write(path, content.bytes(), null);
-				} else {
-					problems.put(path, CapturedFiles.problem(path, read));
-					continue;
+
+		public OpenProject project() {
+			return OpenProject.this;
+		}
+
+		/**
+		 * Tell done the files a copy of entry takes: what it reads, run or
+		 * not, what the last build read, as a line half typed may end that
+		 * reading early, and shown.
+		 */
+		public void reads(Builtins builtins, ProjectPath entry,
+				ProjectPath shown, Callback<List<ProjectPath>> done) {
+			anyWorker.execute(() -> {
+				Set<ProjectPath> paths = new LinkedHashSet<>(built);
+				paths.add(entry);
+				paths.add(shown);
+				paths.addAll(Sharing.read(new Edited(texts, journaled), entry,
+						builtins).contents().keySet());
+				anyMain.execute(() -> done.done(new ArrayList<>(paths)));
+			});
+		}
+
+		/** See {@link OpenProject#copyTo}. */
+		public void copyTo(ProjectStore destination,
+				Collection<ProjectPath> paths,
+				Callback<Map<ProjectPath, String>> done) {
+			List<ProjectPath> copied = new ArrayList<>(paths);
+			ProjectFiles current = new Edited(Map.of(), journaled, true,
+					store);
+			anyWorker.execute(() -> {
+				Map<ProjectPath, String> problems = new LinkedHashMap<>();
+				for (ProjectPath path : copied) {
+					Text text = texts.get(path);
+					Read read = text == null ? current.read(path) : null;
+					String unstorable = text != null
+							? FileTexts.unstorable(text)
+							: null;
+					ProjectStore.Change change;
+					if (unstorable != null) {
+						problems.put(path, unstorable);
+						continue;
+					} else if (text != null) {
+						change = destination.write(path,
+								out -> TextBytes.write(text, out), null);
+					} else if (read instanceof Content content) {
+						change = destination.write(path, content.bytes(),
+								null);
+					} else {
+						problems.put(path, CapturedFiles.problem(path, read));
+						continue;
+					}
+					problems.put(path, change instanceof ProjectStore.Refused
+							refused ? refused.reason() : null);
 				}
-				problems.put(path, change instanceof ProjectStore.Refused
-						refused ? refused.reason() : null);
+				anyMain.execute(() -> done.done(problems));
+			});
+		}
+
+		/**
+		 * Read copied, whose unsaved text is in a copy, again from storage,
+		 * each unless it was edited since; done after.
+		 */
+		public void reread(Collection<ProjectPath> copied, Runnable done) {
+			int[] waits = {1};
+			Callback<String> one = problem -> {
+				if (--waits[0] == 0) {
+					done.run();
+				}
+			};
+			Set<ProjectPath> unsaved = unsaved();
+			for (ProjectPath path : copied) {
+				Document document = document(path);
+				if (unsaved.contains(path) && document != null &&
+						document.text() == texts.get(path)) {
+					++waits[0];
+					reload(path, one);
+				}
 			}
-			anyMain.execute(() -> done.done(problems));
-		});
+			one.done(null);
+		}
 	}
 
 	public interface Shared {

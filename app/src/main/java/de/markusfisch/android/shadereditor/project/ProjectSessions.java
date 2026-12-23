@@ -117,7 +117,7 @@ public final class ProjectSessions {
 	}
 
 	// What the session is over is at locator now. Returns whether it is kept.
-	synchronized boolean relocate(String id, Locator locator) {
+	public synchronized boolean relocate(String id, Locator locator) {
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (DataOutputStream out = new DataOutputStream(bytes)) {
 			out.writeInt(MAGIC);

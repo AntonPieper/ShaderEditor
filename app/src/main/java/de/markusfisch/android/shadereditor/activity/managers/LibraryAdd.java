@@ -7,9 +7,7 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
@@ -48,9 +46,12 @@ public final class LibraryAdd {
 		/**
 		 * It is the copy at path of the library, known by key, of the file
 		 * in the editor: shown, as the file it showed last, not tapped. What
-		 * ran there runs already.
+		 * ran there runs already. Once it is shown, the text of the files
+		 * copied is let go where it was at moment.
 		 */
-		void onCopied(@NonNull String key, @NonNull ProjectPath path);
+		void onCopied(@NonNull String key, @NonNull ProjectPath path,
+				@NonNull OpenProject.Moment moment,
+				@NonNull List<ProjectPath> copied);
 
 		/** Tell message: it was not made, or what to know of it. */
 		void onFailed(@NonNull String message);
@@ -63,13 +64,16 @@ public final class LibraryAdd {
 	private final DataSource database;
 	private final Listener listener;
 	private boolean destroyed;
-	// The file made and, for a copy, what runs and where the file in the
+	// For a copy, what was copied, what runs and where the file in the
 	// editor was.
-	private record Place(@NonNull ProjectPath runs,
+	private record Place(@NonNull OpenProject.Moment moment,
+			@NonNull List<ProjectPath> copied, @NonNull ProjectPath runs,
 			@NonNull Document.Selection selection, @Nullable int[] state) {
 	}
 
-	private record Added(@NonNull ProjectPath path, @Nullable Place place) {
+	// How a copy is made; done gets what became of it.
+	private interface Copier {
+		void copy(@NonNull Callback<Library.Copied> done);
 	}
 
 	// What a dialog says of a shader that was made.
@@ -86,7 +90,7 @@ public final class LibraryAdd {
 	private static int asking;
 	private static boolean copying;
 	@Nullable
-	private static Added lateAdded;
+	private static ProjectPath lateAdded;
 	@Nullable
 	private static Notice lateNotice;
 	@Nullable
@@ -116,7 +120,7 @@ public final class LibraryAdd {
 	 */
 	public void resume() {
 		String failed = lateFailed;
-		Added added = lateAdded;
+		ProjectPath added = lateAdded;
 		Notice notice = lateNotice;
 		lateFailed = null;
 		lateAdded = null;
@@ -125,7 +129,7 @@ public final class LibraryAdd {
 			listener.onFailed(failed);
 		}
 		if (added != null) {
-			show(added.path(), added.place());
+			show(added, null, false);
 		}
 		if (notice != null) {
 			show(notice);
@@ -133,57 +137,88 @@ public final class LibraryAdd {
 	}
 
 	/**
-	 * Save a copy of paths of project, a read-only folder, in the
-	 * library; entry, the file that runs, runs there as its copy, and
-	 * shown, the file in the editor, is shown with the selection and
-	 * editor state it had; see {@link Projects#saveCopy}. The unsaved
-	 * text of a file that went into the copy goes with it: that file is
-	 * read from storage again, unless it was edited since. Files the
+	 * Save a copy of paths of a read-only folder, with their texts at
+	 * moment, in the library; entry, the file that runs, runs there as its
+	 * copy, and shown, the file in the editor, is shown with the selection
+	 * and editor state it had; see {@link Projects#saveCopy}. Files the
 	 * library has already with other bytes are named. While a copy is
-	 * made, another is not. The file that runs keeps looks.
+	 * made, another is not, and that is told. The file that runs keeps
+	 * looks.
 	 */
-	public void saveCopy(@NonNull OpenProject project,
+	public void saveCopy(@NonNull OpenProject.Moment moment,
 			@NonNull ProjectPath entry, @NonNull ProjectPath shown,
 			@NonNull List<ProjectPath> paths, @NonNull Projects.Looks looks,
 			@NonNull Document.Selection selection, @Nullable int[] state) {
+		copy(moment, selection, state, done -> projects.saveCopy(moment,
+				entry, shown, paths, looks, done));
+	}
+
+	/**
+	 * Save a copy of a shader somebody else made or an example, in a
+	 * folder of its own, see {@link Projects#saveWhole}: paths, or for
+	 * null every file of its ZIP; about says who made it (null for none),
+	 * name names it. Else as {@link #saveCopy}.
+	 */
+	public void saveCopy(@NonNull OpenProject.Moment moment,
+			@NonNull ProjectPath entry, @NonNull ProjectPath shown,
+			@Nullable List<ProjectPath> paths, @Nullable String about,
+			@NonNull String name, @NonNull Projects.Looks looks,
+			@NonNull Document.Selection selection, @Nullable int[] state) {
+		copy(moment, selection, state, done -> projects.saveWhole(moment,
+				entry, shown, paths, about, name, looks, done));
+	}
+
+	// What becomes of it is told and shown on this screen only.
+	private void copy(@NonNull OpenProject.Moment moment,
+			@NonNull Document.Selection selection, @Nullable int[] state,
+			@NonNull Copier start) {
 		if (copying) {
+			tell(context.getString(R.string.copy_busy));
 			return;
 		}
 		copying = true;
-		++asking;
-		Map<ProjectPath, Integer> revisions = new HashMap<>();
-		for (ProjectPath path : paths) {
-			Document document = project.document(path);
-			if (document != null) {
-				revisions.put(path, document.revision());
-			}
-		}
-		projects.saveCopy(project, entry, shown, paths, looks, made -> {
+		start.copy(made -> {
 			copying = false;
-			--asking;
-			if (made.runs() == null) {
+			if (destroyed) {
+				return;
+			} else if (made.runs() == null) {
 				tell(context.getString(R.string.copy_not_saved,
 						made.problem()));
 				return;
-			}
-			if (made.problem() != null) {
+			} else if (made.problem() != null) {
 				// The copy is there; its quality or limit not.
 				tell(context.getString(R.string.library_not_kept,
 						made.problem()));
 			}
-			Set<ProjectPath> unsaved = project.unsaved();
-			for (ProjectPath copied : made.copied()) {
-				Document document = project.document(copied);
-				Integer revision = revisions.get(copied);
-				if (unsaved.contains(copied) && document != null &&
-						revision != null && document.revision() == revision) {
-					project.reload(copied, problem -> {
-					});
-				}
-			}
-			added(made.shown(), new Place(made.runs(), selection, state));
+			show(made.shown(), new Place(moment, made.copied(), made.runs(),
+					selection, state), true);
 			if (!made.kept().isEmpty()) {
 				kept(made.kept());
+			}
+		});
+	}
+
+	/**
+	 * Save a copy of whole, a shader somebody else made or an example, in
+	 * a folder of its own in the library, see {@link Projects#copy}, and
+	 * show it running, on this screen only. While a copy is made, another
+	 * is not, and that is told.
+	 */
+	public void saveWhole(@NonNull Projects.Whole whole) {
+		if (copying) {
+			listener.onFailed(context.getString(R.string.copy_busy));
+			return;
+		}
+		copying = true;
+		projects.copy(whole, UniformTable.builtins(), made -> {
+			copying = false;
+			if (destroyed) {
+				return;
+			} else if (made.path() == null) {
+				tell(context.getString(R.string.copy_not_saved,
+						made.problem()));
+			} else {
+				show(made.path(), null, true);
 			}
 		});
 	}
@@ -261,13 +296,16 @@ public final class LibraryAdd {
 	}
 
 	// The library learns of the file as of one made elsewhere, then
-	// shows it.
-	private void show(@NonNull ProjectPath path, @Nullable Place place) {
+	// shows it; here: only on this screen, or nowhere once it is gone.
+	private void show(@NonNull ProjectPath path, @Nullable Place place,
+			boolean here) {
 		projects.openLibrary(opened -> {
 			OpenProject project = opened.project();
 			String key = opened.id();
 			if (destroyed) {
-				added(path, place);
+				if (!here) {
+					added(path);
+				}
 				return;
 			} else if (project == null || key == null) {
 				failed(opened.problem());
@@ -275,10 +313,17 @@ public final class LibraryAdd {
 			}
 			project.refresh(reread -> {
 				if (destroyed) {
-					added(path, place);
+					if (!here) {
+						added(path);
+					}
 				} else if (place != null) {
 					project.takeCopy(place.runs(), path, place.selection(),
-							place.state(), () -> listener.onCopied(key, path));
+							place.state(), () -> {
+								if (!destroyed) {
+									listener.onCopied(key, path, place.moment(),
+											place.copied());
+								}
+							});
 				} else {
 					listener.onAdded(key, path);
 				}
@@ -294,17 +339,13 @@ public final class LibraryAdd {
 	}
 
 	// The file was made: the screen in front shows it, or the next.
-	private void added(@NonNull ProjectPath path, @Nullable Place place) {
+	private void added(@NonNull ProjectPath path) {
 		LibraryAdd front = destroyed ? current : this;
 		if (front != null) {
-			front.show(path, place);
+			front.show(path, null, false);
 		} else {
-			lateAdded = new Added(path, place);
+			lateAdded = path;
 		}
-	}
-
-	private void added(@NonNull ProjectPath path) {
-		added(path, null);
 	}
 
 	// A dialog, not a bottom message: the copy may fail to compile

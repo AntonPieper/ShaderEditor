@@ -25,14 +25,24 @@ import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceGroup;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import java.io.IOException;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.activity.managers.CommunityHold;
 import de.markusfisch.android.shadereditor.activity.managers.LibraryStart;
 import de.markusfisch.android.shadereditor.app.AppIcons;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.community.Catalog;
+import de.markusfisch.android.shadereditor.community.Index;
+import de.markusfisch.android.shadereditor.community.Shelf;
+import de.markusfisch.android.shadereditor.community.Site;
+import de.markusfisch.android.shadereditor.community.SiteTrust;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.database.Database;
@@ -52,8 +62,11 @@ public class PreferencesFragment
 		implements SharedPreferences.OnSharedPreferenceChangeListener {
 	// Not a stored setting: the choice is which launcher entry is enabled.
 	private static final String APP_ICON = "app_icon";
+	private static final String HIDDEN = "hidden_in_explore";
 	// Keep imports serialized across fragment recreation: they share import.db.
 	private static final ExecutorService databaseExecutor = Executors.newSingleThreadExecutor();
+	// What the list of Community is read and asked for on.
+	private static final ExecutorService communityExecutor = Executors.newCachedThreadPool();
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private boolean databaseOperationInProgress;
 	private ActivityResultLauncher<Intent> pickFileLauncher;
@@ -173,6 +186,7 @@ public class PreferencesFragment
 		}
 		wireFontLicences();
 		wireAppIcon();
+		wireHidden();
 		wireImportExport();
 		setDatabaseOperationInProgress(databaseOperationInProgress);
 	}
@@ -319,6 +333,85 @@ public class PreferencesFragment
 					FontLicencesSheet.TAG);
 			return true;
 		});
+	}
+
+	// What was hidden of Explore comes back here; only where Explore lists
+	// the shaders of other people.
+	private void wireHidden() {
+		Preference hidden = findPreference(HIDDEN);
+		if (hidden == null) {
+			return;
+		}
+		hidden.setVisible(getResources().getBoolean(R.bool.project_mode) &&
+				ContextCompat.checkSelfPermission(requireContext(),
+						Manifest.permission.INTERNET) ==
+						PackageManager.PERMISSION_GRANTED);
+		hidden.setOnPreferenceClickListener(preference -> {
+			Context app = requireContext().getApplicationContext();
+			databaseExecutor.execute(() -> {
+				Shelf shelf = new Projects(app).shelf();
+				List<String> all = shelf.hidden();
+				handler.post(() -> {
+					// The list kept on the phone says what each is called.
+					Catalog catalog = new Catalog(() -> new Catalog.Opened(
+							new Site(CommunityHold.HOME, shelf,
+									communityExecutor,
+									new SiteTrust(app.getResources())), shelf),
+							communityExecutor, handler::post);
+					catalog.read(() -> showHidden(shelf, all, catalog));
+				});
+			});
+			return true;
+		});
+	}
+
+	private void showHidden(@NonNull Shelf shelf, @NonNull List<String> all,
+			@NonNull Catalog catalog) {
+		if (!isAdded()) {
+			return;
+		}
+		MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(
+				requireContext()).setTitle(R.string.pref_hidden);
+		if (all.isEmpty()) {
+			dialog.setMessage(R.string.pref_hidden_none)
+					.setPositiveButton(android.R.string.ok, null).show();
+			return;
+		}
+		// An author by name, a shader by what the site calls it and who
+		// made it; one no list has by the last part of its id.
+		String[] names = new String[all.size()];
+		for (int i = 0; i < names.length; ++i) {
+			String what = all.get(i);
+			int slash = what.indexOf('/');
+			Index.Shader shader = slash > 0 ? catalog.find(what) : null;
+			names[i] = slash < 0
+					? getString(R.string.pref_hidden_author, what)
+					: (shader != null
+							? shader.name()
+							: what.substring(what.lastIndexOf('/') + 1)) +
+							"\n" + getString(R.string.nav_by, shader != null
+							? shader.author()
+							: what.substring(0, slash));
+		}
+		boolean[] back = new boolean[names.length];
+		// A list of ticks has no room for a sentence: its title asks.
+		dialog.setTitle(R.string.pref_hidden_pick)
+				.setMultiChoiceItems(names, back,
+						(d, which, checked) -> back[which] = checked)
+				.setPositiveButton(R.string.pref_show_again, (d, w) ->
+						databaseExecutor.execute(() -> {
+							for (int i = 0; i < back.length; ++i) {
+								try {
+									if (back[i]) {
+										shelf.unhide(all.get(i));
+									}
+								} catch (IOException e) {
+									// It stays hidden, as listed.
+								}
+							}
+						}))
+				.setNegativeButton(android.R.string.cancel, null)
+				.show();
 	}
 
 	private void wireAppIcon() {

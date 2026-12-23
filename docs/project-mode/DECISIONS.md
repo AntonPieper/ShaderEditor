@@ -99,14 +99,23 @@ It replaces two older rules: that `<...>` is an error (in SPEC since 2026-10-25)
 | Symbolic links | They point out of the project again; Android's shared storage and picker have none |
 | Equal copies the app keeps in step | Needs an index or a scan of all files, which remote files and the community make hard |
 
-The owner decided the first paragraph and the list above. Everything else in SPEC 8 and 8.1 was settled while writing and is open to change with the drawings; the main points:
+Decided by the owner on the drawings (2026-12-23):
+
+- The manifest remembers where a library of one's own came from, as a path, `"glow": "../glow"`. Rejected: finding the folder again every time, in every shader.
+- Adding a library in a single file makes it a project: `Sunset.frag` becomes `Sunset/main.frag`, said before, with one Undo. Rejected: not offering it there.
+- "Add uniform/texture" is called **Add to shader**.
+- **To library**, which makes a library of selected functions, comes as a later step.
+
+Everything else in SPEC 8 and 8.1 was settled while writing and drawing, not by the owner; the main points:
 
 - `<...>` looks in the project of the pass file, so libraries of libraries lie flat and in one version; those missing are added with the one that names them.
 - The top of the app's own storage is no project, else its `lib/` would be the shared one rejected above. A file in no project has no libraries.
 - A quoted path is not looked for in `lib/`, which C++ would do, and may still leave the project.
 - A clash of names stays the compiler's error: prefixes added by the app would make the code mean something else elsewhere.
 - What a copy leaves out; that Share sends a named library whole, with the manifest; versions as whole numbers from 1.
-- An update asks and offers to keep the old folder.
+- An update asks and offers to keep the old folder. Between a copy and one's own library the app cannot know which is newer in meaning, so it shows both dates and the user chooses the direction.
+- A path to one's own library is dropped from what leaves the app, and asked for again when the folder moved.
+- Search shows the copies of a library's file in one line that opens.
 - The bundled code becomes five libraries named `shadereditor/...`.
 
 The bundled examples follow the same model, without a rule of their own (EXAMPLES section 3).
