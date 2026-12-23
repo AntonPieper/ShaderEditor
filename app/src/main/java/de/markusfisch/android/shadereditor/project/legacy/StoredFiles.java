@@ -98,14 +98,10 @@ public final class StoredFiles {
 			return "The library texture \"" + name + "\" has no pixels";
 		}
 		limit = Math.max(limit, 0);
-		long pixels = (long) width * height;
-		if (cubemap) {
-			long side = CubemapAtlas.faceSize(width, height);
-			if (side < 1) {
-				return reason(Problem.NOT_A_CUBEMAP, name);
-			}
-			pixels = Math.max(pixels, 6 * side * side);
+		if (cubemap && CubemapAtlas.faceSize(width, height) < 1) {
+			return reason(Problem.NOT_A_CUBEMAP, name);
 		}
+		long pixels = (long) width * height;
 		return pixels > limit
 				? "The library texture \"" + name + "\" needs " + pixels +
 						" decoded pixels, more than the limit of " + limit +
