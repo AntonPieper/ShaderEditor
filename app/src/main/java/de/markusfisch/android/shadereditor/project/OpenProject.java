@@ -319,7 +319,7 @@ public final class OpenProject {
 	// texts then: a file opened shows what storage has, which no generation
 	// counts. Only worker tasks touch them: trees are read again from the
 	// ones before, by one thread at a time.
-	private BuiltTrees trees;
+	BuiltTrees trees;
 	private int treesAt = -1;
 	private Map<ProjectPath, Text> treesOf;
 	private ProjectPath treesFor;
@@ -1845,6 +1845,7 @@ public final class OpenProject {
 		Edited edited = new Edited(snapshot, journaled());
 		boolean temporary = !texts.isEmpty();
 		worker.execute(() -> {
+			forgetOthers(entry);
 			Preparation prepared = entry != null
 					? Preparation.prepare(edited, entry,
 							ProjectLimits.DEFAULT, builtins)
@@ -2086,7 +2087,6 @@ public final class OpenProject {
 	// Null where it tells none (offLinesOf).
 	private BuiltTrees offTrees(Preparation prepared, Edited edited,
 			ProjectPath entry, Builtins builtins, int generation) {
-		forgetOthers(entry);
 		try {
 			List<RenderPlan.Program> programs = offLinesOf(prepared, edited,
 					entry, ProjectLimits.DEFAULT, builtins);
@@ -2190,6 +2190,9 @@ public final class OpenProject {
 			List<ProjectPath> paths = new ArrayList<>();
 			List<String> unread = new ArrayList<>();
 			ProjectPath tooLarge = null;
+			// Of all that is kept: many small texts take what a large one does.
+			Room room = new Room();
+			boolean full = false;
 			if (lone != null) {
 				paths.add(lone);
 			} else {
@@ -2202,6 +2205,13 @@ public final class OpenProject {
 					return;
 				}
 				ProjectPath path = paths.get(i);
+				if (full) {
+					// Each would be refused after a collection of its own.
+					if (i < walked || walking.exists(path)) {
+						unread.add(path.toString());
+					}
+					continue;
+				}
 				ProjectFiles.Read got;
 				Text read;
 				try {
@@ -2213,6 +2223,12 @@ public final class OpenProject {
 					}
 					got = walking.read(path);
 					read = textOf(got);
+					if (read != null && !snapshot.containsKey(path)) {
+						// Two bytes a character, and its lines.
+						full = true;
+						room.take(4 * ((Content) got).bytes().length);
+						full = false;
+					}
 				} catch (OutOfMemoryError e) {
 					got = new ProjectFiles.Failed(ProjectFiles.NO_MEMORY);
 					read = null;

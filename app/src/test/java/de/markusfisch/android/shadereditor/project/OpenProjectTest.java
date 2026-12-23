@@ -6095,6 +6095,89 @@ public class OpenProjectTest {
 		assertNull(copy.read(path("a.glsl")));
 	}
 
+	// Together small texts take as much as a large one: where they do, the
+	// rest is not even read, as each would be refused on its own.
+	@Test
+	public void smallTextsAreReadWhileAllOfThemFit() throws IOException {
+		String text = "// sixteen here\n".repeat(4 << 10);
+		for (int i = 0; i < 10; ++i) {
+			write(i + ".glsl", text);
+		}
+		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
+		List<ProjectPath> read = new ArrayList<>();
+		OpenProject project = open(new ProjectStore() {
+			@Override
+			public Read read(ProjectPath path) {
+				return read(path, Long.MAX_VALUE);
+			}
+
+			@Override
+			public Read read(ProjectPath path, long limit) {
+				read.add(path);
+				return files.read(path, limit);
+			}
+
+			@Override
+			public byte[] head(ProjectPath path, int count) {
+				return files.head(path, count);
+			}
+
+			@Override
+			public Listing list(ProjectPath folder) {
+				return files.list(folder);
+			}
+		});
+		read.clear();
+		OpenProject.FolderTexts[] folder = {null};
+
+		RoomKept.small(() -> {
+			project.folderTexts(() -> true, told -> folder[0] = told);
+			steps.settle();
+		});
+
+		// Four of 64 KiB, at four bytes a character, are the first MiB.
+		assertEquals(4, read.size());
+		assertEquals(3, folder[0].texts().size());
+		assertEquals(7, folder[0].unread().size());
+		assertEquals(read.get(3), folder[0].tooLarge());
+	}
+
+	// Two large ones may not fit beside each other.
+	@Test
+	public void whatWasReadOfAShaderIsLetGoBeforeTheNextIsRead()
+			throws IOException {
+		write("a.frag", SHADER);
+		write("b.frag", "#include \"b.glsl\"\n" + SHADER);
+		write("b.glsl", "float b;\n");
+		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
+		OpenProject[] project = {null};
+		List<Object> kept = new ArrayList<>();
+		project[0] = open(new ProjectStore() {
+			@Override
+			public Read read(ProjectPath path) {
+				if (path.equals(path("b.glsl"))) {
+					kept.add(project[0].trees);
+				}
+				return files.read(path);
+			}
+
+			@Override
+			public Listing list(ProjectPath folder) {
+				return files.list(folder);
+			}
+		});
+		shown(project[0], "a.frag");
+		project[0].runThisFile(path("a.frag"));
+		prepare(project[0]);
+		assertNotNull(project[0].trees);
+
+		shown(project[0], "b.frag");
+		project[0].runThisFile(path("b.frag"));
+		assertNotNull(prepare(project[0]).plan());
+
+		assertNull(kept.get(0));
+	}
+
 	@Test
 	public void aManifestThereIsNoRoomForIsNotNone() throws IOException {
 		write("shader-project.json", "{\"entry\": \"b.frag\"}");
