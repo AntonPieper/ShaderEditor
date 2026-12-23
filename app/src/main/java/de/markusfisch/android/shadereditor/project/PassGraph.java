@@ -95,7 +95,7 @@ final class PassGraph {
 	 * many passes read it.
 	 */
 	final List<Control> controls = new ArrayList<>();
-	/** The running shader's pass, or null when the pass limit is 0. */
+	/** The running shader's pass. */
 	final Node entry;
 	/** What makes its sound, which is no pass of the picture, or null. */
 	Node sound;
@@ -106,7 +106,6 @@ final class PassGraph {
 	private final CapturedFiles files;
 	private final ProjectLimits limits;
 	private final Builtins builtins;
-	private boolean stopped;
 
 	private PassGraph(CapturedFiles files, ProjectPath entry,
 			ProjectLimits limits, Builtins builtins) {
@@ -122,9 +121,7 @@ final class PassGraph {
 			ProjectLimits limits,
 			Builtins builtins) {
 		PassGraph graph = new PassGraph(files, entry, limits, builtins);
-		if (graph.entry == null) {
-			return graph;
-		} else if (graph.entry.source == null) {
+		if (graph.entry.source == null) {
 			graph.error(graph.entry.file, 0, about(graph.entry.file,
 					graph.entry.problem));
 		} else if (!graph.entry.entryPoint) {
@@ -199,13 +196,8 @@ final class PassGraph {
 		ProjectPath file = there(ShaderLanguage.passOf(named.toString()));
 		file = file != null ? file : named;
 		Node node = byPath.get(file);
-		if (node != null || stopped) {
+		if (node != null) {
 			return node;
-		} else if (byPath.size() >= limits.passes()) {
-			stopped = true;
-			error(from, line, "Project has more than the limit of " +
-					limits.passes() + " passes");
-			return null;
 		}
 		node = new Node(file);
 		byPath.put(file, node);
@@ -338,7 +330,7 @@ final class PassGraph {
 	private void vertex(Node node) {
 		ProjectPath file = there(ShaderLanguage.vertexOf(
 				node.file.toString()));
-		if (file == null || stopped) {
+		if (file == null) {
 			return;
 		}
 		ShaderLanguage language = ShaderLanguage.of(file.toString());
@@ -525,7 +517,7 @@ final class PassGraph {
 	// Return the pass of a source that is text, null for a picture:
 	// what a file an input names is used as follows from its bytes.
 	private Node source(ProjectPath source, ProjectPath from, int line) {
-		if (source == null || stopped) {
+		if (source == null) {
 			return null;
 		} else if (source.toString().toLowerCase(Locale.ROOT)
 				.endsWith(".obj")) {

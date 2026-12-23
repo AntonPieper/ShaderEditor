@@ -245,7 +245,7 @@ public class SourceAssemblyTest {
 				.put("2.glsl", "#include \"3.glsl\"\n")
 				.put("3.glsl", "float x;\n");
 		SourceAssembly assembly = SourceAssembly.assemble(files, MAIN,
-				new ProjectLimits(2, 1000, 100, 10, 16, 100));
+				new ProjectLimits(2, 1000, 100, 10, 100));
 		assertError(single(assembly), "2.glsl", 1, "limit of 2");
 	}
 
@@ -258,11 +258,11 @@ public class SourceAssemblyTest {
 			MemoryProjectFiles files = new MemoryProjectFiles()
 					.put("main.frag", text);
 			assertEquals(List.of(), errors(SourceAssembly.assemble(files,
-					MAIN, new ProjectLimits(4, size, 100, 10, 16, 100))));
+					MAIN, new ProjectLimits(4, size, 100, 10, 100))));
 		}
 		assertError(single(SourceAssembly.assemble(new MemoryProjectFiles()
 						.put("main.frag", "float a;\nfloat b;"), MAIN,
-				new ProjectLimits(4, 16, 100, 10, 16, 100))), "main.frag", 2,
+				new ProjectLimits(4, 16, 100, 10, 100))), "main.frag", 2,
 				"limit of 16 bytes");
 	}
 
@@ -275,7 +275,7 @@ public class SourceAssemblyTest {
 								"#include \"a.glsl\"",
 								"#include \"a.glsl\""))
 						.put("a.glsl", "float aaaa;\n"),
-				MAIN, new ProjectLimits(4, 30, 100, 10, 16, 100));
+				MAIN, new ProjectLimits(4, 30, 100, 10, 100));
 		assertError(single(assembly), "a.glsl", 1, "limit of 30 bytes");
 		assertFalse(errors(assembly).isEmpty());
 		assertEquals(2, assembly.lines().size());
@@ -283,7 +283,7 @@ public class SourceAssemblyTest {
 
 	@Test
 	public void boundsFilesRead() {
-		ProjectLimits limits = new ProjectLimits(4, 1000, 100, 2, 16, 100);
+		ProjectLimits limits = new ProjectLimits(4, 1000, 100, 2, 100);
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", "#include \"a.glsl\"\n" +
 						"#include \"b.glsl\"\n")
@@ -304,10 +304,10 @@ public class SourceAssemblyTest {
 				.put("a.glsl", "#include \"b.glsl\"\n".repeat(3))
 				.put("b.glsl", "");
 		SourceAssembly assembly = SourceAssembly.assemble(files, MAIN,
-				new ProjectLimits(4, 1000, 12, 10, 16, 100));
+				new ProjectLimits(4, 1000, 12, 10, 100));
 		assertTrue(assembly.diagnostics().isEmpty());
 		assembly = SourceAssembly.assemble(files, MAIN,
-				new ProjectLimits(4, 1000, 11, 10, 16, 100));
+				new ProjectLimits(4, 1000, 11, 10, 100));
 		assertError(single(assembly), "a.glsl", 3,
 				"Includes are expanded more often than the limit of 11");
 	}
