@@ -18,6 +18,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.tuning.ControlValues;
+
 /**
  * A copy and what is shared have the chosen values as their own numbers
  * (SPEC 3.3), and nothing else of the text is changed.
@@ -223,6 +225,55 @@ public class OwnNumbersTest {
 		// Set without any, the clock goes as ever.
 		assertNull(install(wallpaper, OwnNumbers.NONE));
 		assertEquals(1f, wallpaper.current().speed(), 0f);
+	}
+
+	// <...> where the file that marks the project is none the build reads.
+	private Preparation belowAManifest() throws IOException {
+		files.put("Rain/shader-project.json", "{\"entry\":\"wet.frag\"}")
+				.put("Rain/wet.frag", """
+						#include <rain/drop.glsl>
+						precision mediump float;
+						void main() { gl_FragColor = vec4(SIZE); }
+						""")
+				.put("Rain/lib/rain/drop.glsl", LIBRARY);
+		Preparation author = Preparation.prepare(files, path("Rain/wet.frag"),
+				ProjectLimits.DEFAULT, BuiltinNames.ALL);
+		assertNull(ChosenValues.keep(store, path("Rain/wet.frag"),
+				author.plan().controls(), Map.of(new Control.Key(
+						path("Rain/lib/rain/drop.glsl"), "SIZE"),
+						new double[]{0.875})));
+		return author;
+	}
+
+	@Test
+	public void theWallpaperHasAValueInALibraryBelowAManifest()
+			throws IOException {
+		Preparation author = belowAManifest();
+		WallpaperSnapshots wallpaper = new WallpaperSnapshots(
+				temp.newFolder("wallpaper"));
+		assertNull(wallpaper.install(author, path("Rain/wet.frag"), 1f, 0,
+				null, null, OwnNumbers.of(store,
+						author.reading(author.files()), path("Rain/wet.frag"),
+						true, Set.of(), BuiltinNames.ALL)));
+
+		assertEquals(LIBRARY.replace("0.25", "0.875"),
+				new String(((ProjectFiles.Content) wallpaper.current().files()
+						.read(path("Rain/lib/rain/drop.glsl"))).bytes(),
+						StandardCharsets.UTF_8));
+	}
+
+	@Test
+	public void thePictureHasAValueInALibraryBelowAManifest()
+			throws IOException {
+		Preparation author = belowAManifest();
+		Preparation seen = ControlValues.prepare(author, path("Rain/wet.frag"),
+				ChosenValues.take(store, path("Rain/wet.frag"),
+						author.plan().controls(), true, Set.of()),
+				BuiltinNames.ALL);
+
+		assertEquals(LIBRARY.replace("0.25", "0.875"), new String(seen.files()
+				.get(path("Rain/lib/rain/drop.glsl")).bytes(),
+				StandardCharsets.UTF_8));
 	}
 
 	private String install(WallpaperSnapshots wallpaper, OwnNumbers numbers) {

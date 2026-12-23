@@ -203,7 +203,8 @@ public final class ControlValues {
 			files.put(text.getKey(), new ProjectFiles.Content(bytes,
 					ProjectFiles.revision(bytes)));
 		}
-		Preparation built = Preparation.prepare(files::get, entry,
+		Preparation built = Preparation.prepare(
+				preparation.reading(files), entry,
 				ProjectLimits.DEFAULT, builtins);
 		return built.plan() == null
 				? new Made(preparation, none)

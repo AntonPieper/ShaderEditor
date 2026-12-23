@@ -51,6 +51,25 @@ public record Preparation(
 		this(plan, diagnostics, uses, files, Map.of(), false);
 	}
 
+	/** What this read, with contents for its files, for a build of them. */
+	public ProjectFiles reading(
+			Map<ProjectPath, ProjectFiles.Content> contents) {
+		return new ProjectFiles() {
+			@Override
+			public Read read(ProjectPath path) {
+				return contents.get(path);
+			}
+
+			// Also the file that marks the project and is not read.
+			@Override
+			public boolean exists(ProjectPath path) {
+				return contents.containsKey(path) || uses.contains(
+						new SourceAssembly.Dependency(path,
+								SourceAssembly.Dependency.MARKS));
+			}
+		};
+	}
+
 	public Preparation asTemporary() {
 		return new Preparation(plan, diagnostics, uses, files, roles,
 				true);

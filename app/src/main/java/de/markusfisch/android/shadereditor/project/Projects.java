@@ -801,7 +801,8 @@ public final class Projects {
 			String source, OwnNumbers.Source numbers) {
 		return wallpaper().install(preparation, entry, quality,
 				frameRateLimit, origin, source, preparation != null
-						? numbers.of(preparation.files()::get, entry)
+						? numbers.of(preparation.reading(
+								preparation.files()), entry)
 						: OwnNumbers.NONE);
 	}
 

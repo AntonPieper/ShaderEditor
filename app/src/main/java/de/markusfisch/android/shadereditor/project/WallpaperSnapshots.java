@@ -208,13 +208,6 @@ public final class WallpaperSnapshots {
 	 * frameRateLimit: as fast as the screen for 0. numbers: what was chosen
 	 * for its controls, which the snapshot has from then on as its own.
 	 */
-	public String install(Preparation preparation, ProjectPath entry,
-			float quality, int frameRateLimit, ProjectPath origin,
-			String source) {
-		return install(preparation, entry, quality, frameRateLimit, origin,
-				source, OwnNumbers.NONE);
-	}
-
 	String install(Preparation preparation, ProjectPath entry,
 			float quality, int frameRateLimit, ProjectPath origin,
 			String source, OwnNumbers numbers) {
