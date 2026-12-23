@@ -378,7 +378,7 @@ public class UIManager implements PassesSheet.Line,
 				// A bar in the toolbar's place, as Find, keeps it.
 				toolbar.getVisibility() == View.VISIBLE &&
 						editorFragment.isCodeShown() &&
-						SoftKeyboard.isOpen(topBars),
+						SoftKeyboard.takesRoom(topBars),
 				layout.getMeasuredHeight() - layout.getPaddingTop() -
 						layout.getPaddingBottom() - topBarsHeight(layout) -
 						extraKeysHeight(),
@@ -441,7 +441,7 @@ public class UIManager implements PassesSheet.Line,
 		int height = activity.getResources().getDimensionPixelSize(
 				R.dimen.se_key_height);
 		if (ToolbarSpace.keysStepAside(
-				editorFragment.isCodeShown() && SoftKeyboard.isOpen(extraKeys),
+				editorFragment.isCodeShown() && SoftKeyboard.takesRoom(extraKeys),
 				codeRoom(layout, null), editorFragment.getLineHeight())) {
 			height = 0;
 		}

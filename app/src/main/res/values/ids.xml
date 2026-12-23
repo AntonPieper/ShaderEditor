@@ -16,4 +16,6 @@
 	<item name="engine_permission_pending" type="id" />
 	<!-- On a window's decor view: SoftKeyboard.setReturning(). -->
 	<item name="keyboard_returning" type="id" />
+	<!-- On a window's decor view: SoftKeyboard.holdRoom(). -->
+	<item name="keyboard_room" type="id" />
 </resources>
