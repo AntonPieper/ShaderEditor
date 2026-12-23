@@ -726,7 +726,7 @@ final class FolderBrowser {
 		host.onListed(adapter(list), level, listing);
 		// A place put back, as after a turn, goes before it.
 		if (row != null && pendingScroll == null) {
-			follow(row);
+			((KeptFocusLayout) list.getLayoutManager()).follow(row);
 		}
 		tapWhenOpen();
 		// Back where it was before a rotation, once there is something
@@ -745,17 +745,6 @@ final class FolderBrowser {
 		}
 	}
 
-	// The row with the focus stays where it is on the screen, wherever it
-	// stands among the rows now.
-	private void follow(@NonNull View row) {
-		GridLayoutManager layout = (GridLayoutManager) list.getLayoutManager();
-		int at = adapter(list).positionOf(list.getChildItemId(row));
-		if (at >= 0) {
-			layout.scrollToPositionWithOffset(at,
-					layout.getDecoratedTop(row) - list.getPaddingTop());
-		}
-	}
-
 	// The sign of the place the line under the path is of.
 	private void showSign(@Nullable String place) {
 		subtitle.setCompoundDrawablesRelativeWithIntrinsicBounds(
@@ -769,6 +758,9 @@ final class FolderBrowser {
 	@NonNull
 	private RecyclerView initList(int id) {
 		RecyclerView recyclerView = lists.findViewById(id);
+		// The place is saved here (save). A list would put back what the
+		// one with its id had, which may have been the one out of view.
+		recyclerView.setSaveEnabled(false);
 		NavigationAdapter adapter = new NavigationAdapter(bitmaps,
 				new NavigationAdapter.Listener() {
 					@Override

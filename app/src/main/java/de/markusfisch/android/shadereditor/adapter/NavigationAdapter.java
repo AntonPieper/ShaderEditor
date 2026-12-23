@@ -286,16 +286,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		return ids[position];
 	}
 
-	/** The position of what has id, or -1. */
-	public int positionOf(long id) {
-		for (int i = 0; i < ids.length; ++i) {
-			if (ids[i] == id) {
-				return i;
-			}
-		}
-		return -1;
-	}
-
 	// Under the rows, over Show more: seen where the rows shown end.
 	static int noticeAt(@NonNull List<Item> items) {
 		int last = items.size() - 1;
