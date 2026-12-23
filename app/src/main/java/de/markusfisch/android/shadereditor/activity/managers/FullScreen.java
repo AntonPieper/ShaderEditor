@@ -323,13 +323,14 @@ public final class FullScreen {
 		limitPicture.run();
 		SoftKeyboard.setReturning(activity.getWindow(), state.typing);
 		if (state.focused) {
+			// Now: giving up the orientation may make the screen again before
+			// anything posted runs, and it saves whether the code had the
+			// focus.
+			editorFragment.focusCode();
+		}
+		if (state.typing) {
 			// Once the code is laid out again.
-			screen().post(() -> {
-				editorFragment.focusCode();
-				if (state.typing) {
-					editorFragment.showKeyboard();
-				}
-			});
+			screen().post(editorFragment::showKeyboard);
 		}
 	}
 

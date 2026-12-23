@@ -148,7 +148,7 @@ public class KeysStepAsideTest {
 		ShaderEditorApp.preferences.update(app);
 		screen = screens.build(MainActivity.class).setup();
 		screen.windowFocusChanged(true);
-		code = shownCode();
+		code = shownCode(screen.get());
 		keyboard(0);
 		code.addOnLayoutChangeListener((v, left, top, right, bottom,
 				oldLeft, oldTop, oldRight, oldBottom) -> {
@@ -161,15 +161,15 @@ public class KeysStepAsideTest {
 	// The code, shown without a file: how much room it gets does not hang
 	// on its text. Nothing here waits for the storage, so whether the
 	// start already found nothing to open is undone as well.
-	private CodeView shownCode() throws Exception {
+	static CodeView shownCode(MainActivity activity) throws Exception {
 		Field field = MainActivity.class.getDeclaredField("editorFragment");
 		field.setAccessible(true);
-		var editor = (EditorFragment) field.get(screen.get());
+		var editor = (EditorFragment) field.get(activity);
 		editor.setCovered(false);
 		Field keysField = MainActivity.class
 				.getDeclaredField("extraKeysManager");
 		keysField.setAccessible(true);
-		var keys = (ExtraKeysManager) keysField.get(screen.get());
+		var keys = (ExtraKeysManager) keysField.get(activity);
 		keys.setCovered(false);
 		keys.setHasText(true);
 		if (!editor.isCodeVisible()) {

@@ -10,6 +10,8 @@ import android.os.Bundle;
 import android.view.MotionEvent;
 import android.view.View;
 
+import androidx.test.platform.app.InstrumentationRegistry;
+
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -21,7 +23,10 @@ import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowLooper;
 
+import java.lang.reflect.Field;
+
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.managers.UIManager;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
 // Whether the screen a turn makes again has the keyboard.
@@ -47,6 +52,8 @@ public class KeyboardAfterTurnTest {
 	@Before
 	public void start() {
 		Keyboard.open = false;
+		// Used with fingers: with keys Android gives the focus by itself.
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
 		screen = screens.build(MainActivity.class).setup();
 		screen.windowFocusChanged(true);
 	}
@@ -129,5 +136,40 @@ public class KeyboardAfterTurnTest {
 		SoftKeyboard.show(screen.get(), view);
 		turn();
 		assertFalse(comesBack());
+	}
+
+	// Full screen of a shader that says which way up it is turns the screen
+	// there, and Back turns it back before anything posted runs.
+	@Test
+	public void fullScreenThatTurnsGivesTheCodeItsKeyboardBack()
+			throws Exception {
+		assertTrue(typesAfterFullScreen(true));
+	}
+
+	@Test
+	public void fullScreenThatTurnsLeavesAClosedOneClosed()
+			throws Exception {
+		assertFalse(typesAfterFullScreen(false));
+	}
+
+	private boolean typesAfterFullScreen(boolean open) throws Exception {
+		KeysStepAsideTest.shownCode(screen.get()).requestFocus();
+		keyboard(open);
+		Field field = MainActivity.class.getDeclaredField("uiManager");
+		field.setAccessible(true);
+		((UIManager) field.get(screen.get())).fullScreen().start();
+		keyboard(false);
+		// Unlike turn(), it keeps the view models, as Android does.
+		screen.recreate();
+		assertTrue(((UIManager) field.get(screen.get()))
+				.fullScreen().isActive());
+
+		assertFalse(KeysStepAsideTest.shownCode(screen.get()).isFocused());
+		screen.get().getOnBackPressedDispatcher().onBackPressed();
+		screen.recreate();
+		assertTrue(KeysStepAsideTest.shownCode(screen.get()).isFocused());
+		Bundle state = new Bundle();
+		screen.saveInstanceState(state);
+		return state.getBoolean("code_typing");
 	}
 }
