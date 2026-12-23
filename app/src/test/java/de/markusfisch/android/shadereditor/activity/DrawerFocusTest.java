@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.app.Activity;
 import android.os.Parcelable;
 import android.util.SparseArray;
 import android.view.Gravity;
@@ -13,6 +14,7 @@ import android.view.View;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
@@ -26,6 +28,7 @@ import org.robolectric.annotation.Config;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
 
 // Keys in use: whose the focus and the place are on a screen made again.
 @RunWith(RobolectricTestRunner.class)
@@ -97,6 +100,28 @@ public class DrawerFocusTest {
 		assertTrue(drawer.requestFocus());
 		editor.setCovered(false);
 		assertTrue(drawer.isFocused());
+	}
+
+	// As Android asks where a finger comes down beside what had it.
+	@Test
+	public void theOpenDrawerGetsItBeforeTheContentItHides() {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+		var controller = Robolectric.buildActivity(Activity.class).setup();
+		screen = controller;
+		var main = new TouchThruDrawerLayout(controller.get());
+		View content = new View(controller.get());
+		content.setFocusableInTouchMode(true);
+		main.addView(content);
+		View opened = new View(controller.get());
+		opened.setFocusableInTouchMode(true);
+		main.addView(opened, new DrawerLayout.LayoutParams(100,
+				DrawerLayout.LayoutParams.MATCH_PARENT, Gravity.START));
+		controller.get().setContentView(main);
+		assertTrue(main.requestFocus());
+		assertTrue(content.isFocused());
+		main.openDrawer(opened, false);
+		assertTrue(main.requestFocus());
+		assertTrue(opened.isFocused());
 	}
 
 	// The two lists change roles, so by its id one would get the other's.

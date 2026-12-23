@@ -71,6 +71,7 @@ public class KeptFocusLayoutTest {
 	private ActivityController<Activity> screen;
 	private RecyclerView list;
 	private KeptFocusLayout layout;
+	private View path;
 	private Rows rows;
 
 	@Before
@@ -94,6 +95,9 @@ public class KeptFocusLayoutTest {
 		rows = new Rows();
 		list.setAdapter(rows);
 		FrameLayout root = new FrameLayout(screen.get());
+		path = new View(screen.get());
+		path.setFocusable(true);
+		root.addView(path, 10, 10);
 		root.addView(list);
 		screen.get().setContentView(root);
 		lay(450);
@@ -129,7 +133,7 @@ public class KeptFocusLayoutTest {
 		focus(20);
 		Parcelable place = layout.onSaveInstanceState();
 		make();
-		assertTrue(layout.findViewByPosition(1).requestFocus());
+		assertTrue(list.requestFocus());
 		layout.onRestoreInstanceState(place);
 		// Listed once more before the layout.
 		layout.follow(layout.getFocusedChild());
@@ -142,6 +146,7 @@ public class KeptFocusLayoutTest {
 		focus(20);
 		Parcelable place = layout.onSaveInstanceState();
 		make();
+		assertTrue(list.requestFocus());
 		layout.onRestoreInstanceState(place);
 		lay(150);
 		assertFocus(20, 50);
@@ -152,10 +157,29 @@ public class KeptFocusLayoutTest {
 		focus(20);
 		Parcelable place = layout.onSaveInstanceState();
 		make();
+		assertTrue(list.requestFocus());
 		rows.ids.remove(20L);
 		layout.onRestoreInstanceState(place);
 		changed();
 		assertFocus(21, 180);
+	}
+
+	@Test
+	public void aPlaceThatComesLateTakesNoFocusFromElsewhere() {
+		focus(20);
+		Parcelable place = layout.onSaveInstanceState();
+		make();
+		assertTrue(path.requestFocus());
+		layout.onRestoreInstanceState(place);
+		changed();
+		assertEquals(180, layout.findViewByPosition(20).getTop());
+		assertTrue(path.isFocused());
+		// Nor from the row gone to since.
+		assertTrue(layout.findViewByPosition(18).requestFocus());
+		assertTrue(list.findFocus().focusSearch(View.FOCUS_DOWN)
+				.requestFocus());
+		changed();
+		assertTrue(layout.findViewByPosition(19).isFocused());
 	}
 
 	// As after Show more, which stood where the first new row stands.
