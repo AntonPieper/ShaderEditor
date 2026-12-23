@@ -177,20 +177,14 @@ final class AddingLibrary {
 			@NonNull List<RenameReferences.Rename> moves,
 			@NonNull String name, @NonNull String why) {
 		host.tell(R.string.library_cannot_add, null, name, why);
-		moveBack(key, project, moves, () -> {
+		moveBack(key, project, moves, moves.size() - 1, () -> {
 			moving = false;
 			host.release(project);
 		});
 	}
 
-	// The last first, and then the folder that was made for them, where it
-	// is empty; then done.
-	private void moveBack(@NonNull String key, @NonNull OpenProject project,
-			@NonNull List<RenameReferences.Rename> moves,
-			@NonNull Runnable done) {
-		moveBack(key, project, moves, moves.size() - 1, done);
-	}
-
+	// The moves from i down, the last first, and then the folder that was made
+	// for them, where it is empty; then done.
 	private void moveBack(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<RenameReferences.Rename> moves, int i,
 			@NonNull Runnable done) {
@@ -513,7 +507,8 @@ final class AddingLibrary {
 				changed.getValue().undoLinked(link);
 			}
 			link.project().refresh(reread -> moveBack(link.key(),
-					link.project(), link.moves(), () -> {
+					link.project(), link.moves(),
+					link.moves().size() - 1, () -> {
 						host.changed(link.key());
 						host.release(link.project());
 					}));

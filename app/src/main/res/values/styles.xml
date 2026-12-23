@@ -452,4 +452,14 @@
 		<item name="android:importantForAccessibility">no</item>
 		<item name="android:scaleType">centerCrop</item>
 	</style>
+	<!-- A row of the folder a shader moves into. -->
+	<style name="LibraryTreeRow">
+		<item name="android:layout_width">match_parent</item>
+		<item name="android:layout_height">wrap_content</item>
+		<item name="android:drawablePadding">@dimen/se_margin_screen</item>
+		<item name="android:gravity">center_vertical</item>
+		<item name="android:minHeight">32dp</item>
+		<item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
+		<item name="drawableTint">?attr/colorOnSurfaceVariant</item>
+	</style>
 </resources>
