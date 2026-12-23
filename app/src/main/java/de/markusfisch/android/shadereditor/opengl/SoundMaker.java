@@ -284,7 +284,8 @@ final class SoundMaker {
 	private void make(long first) {
 		// After a time in which it was not made there is nothing to fade
 		// from: what waits takes over, and says what it needs of the past.
-		if (first != due && next != null && next.isComplete()) {
+		// A sample before due is one made again, which both draw.
+		if (first > due && next != null && next.isComplete()) {
 			swap();
 		}
 		if (first != 0 && (lacksPast(current) ||
