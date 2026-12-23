@@ -159,7 +159,7 @@ public final class ShareRules {
 					Math.max(1, picture.getHeight()), quality,
 					Integer.MAX_VALUE).value();
 			var size = new RenderPlan.Target(share.doubleValue(), 0, 0, null,
-					null, 0, 1, null, 0).size(render, Integer.MAX_VALUE)
+					null, 0, 1, 1, null, null, 0).size(render, Integer.MAX_VALUE)
 					.value();
 			return new NumberDialog.Reading(value, context.getString(
 					R.string.passes_size, size.width(), size.height()));
