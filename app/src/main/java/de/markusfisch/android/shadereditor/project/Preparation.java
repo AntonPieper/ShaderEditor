@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -9,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
@@ -26,6 +28,8 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
  * @param files      the content of every file read, in reading order:
  *                   later stages use these bytes and never read a file
  *                   again
+ * @param author     the same as its author has them: other than files where
+ *                   what somebody chose for the controls is in their text
  * @param temporary  whether a text no document has went into it, as while
  *                   a number is tuned: it runs and is never kept, as the
  *                   wallpaper is
@@ -35,38 +39,96 @@ public record Preparation(
 		List<ProjectDiagnostic> diagnostics,
 		List<SourceAssembly.Dependency> uses,
 		Map<ProjectPath, ProjectFiles.Content> files,
+		Map<ProjectPath, ProjectFiles.Content> author,
 		Map<ProjectPath, FileRole> roles,
 		boolean temporary) {
 	public Preparation {
 		diagnostics = List.copyOf(diagnostics);
 		uses = List.copyOf(uses);
 		files = Collections.unmodifiableMap(new LinkedHashMap<>(files));
+		author = Collections.unmodifiableMap(new LinkedHashMap<>(author));
 		roles = Collections.unmodifiableMap(new LinkedHashMap<>(roles));
 	}
+
+	public static final String NO_MEMORY = "too large to run on this device";
 
 	/** A preparation of no files at all, as for a shader of the database. */
 	public Preparation(RenderPlan plan, List<ProjectDiagnostic> diagnostics,
 			List<SourceAssembly.Dependency> uses,
 			Map<ProjectPath, ProjectFiles.Content> files) {
-		this(plan, diagnostics, uses, files, Map.of(), false);
+		this(plan, diagnostics, uses, files, files, Map.of(), false);
+	}
+
+	/** Whether both read the same files with the same bytes. */
+	public static boolean sameFiles(
+			Map<ProjectPath, ProjectFiles.Content> a,
+			Map<ProjectPath, ProjectFiles.Content> b) {
+		boolean same = a.keySet().equals(b.keySet());
+		for (var file : a.entrySet()) {
+			same = same && Arrays.equals(file.getValue().bytes(),
+					b.get(file.getKey()).bytes());
+		}
+		return same;
+	}
+
+	/** What this read, with contents for its files, for a build of them. */
+	public ProjectFiles reading(
+			Map<ProjectPath, ProjectFiles.Content> contents) {
+		return new ProjectFiles() {
+			@Override
+			public Read read(ProjectPath path) {
+				return contents.get(path);
+			}
+
+			// Also the file that marks the project and is not read.
+			@Override
+			public boolean exists(ProjectPath path) {
+				return contents.containsKey(path) || uses.contains(
+						new SourceAssembly.Dependency(path,
+								SourceAssembly.Dependency.MARKS));
+			}
+		};
+	}
+
+	/** Whether it has no plan for lack of memory. */
+	public boolean isNoMemory() {
+		return plan == null && diagnostics.size() == 1 &&
+				NO_MEMORY.equals(diagnostics.get(0).message());
 	}
 
 	public Preparation asTemporary() {
-		return new Preparation(plan, diagnostics, uses, files, roles,
-				true);
+		return new Preparation(plan, diagnostics, uses, files, author,
+				roles, true);
 	}
 
 	/**
 	 * Prepare entry, a text file of any name. Each file is read once, and
 	 * only the manifest, entry and the files it depends on are read. What
 	 * a file an input names is, a picture or a pass, is told from those
-	 * bytes; images are not decoded.
+	 * bytes; images are not decoded. Where this device has not the memory
+	 * for it, that is the error.
 	 */
 	public static Preparation prepare(
 			ProjectFiles files,
 			ProjectPath entry,
 			ProjectLimits limits,
 			Builtins builtins) {
+		try {
+			return read(files, entry, limits, builtins);
+		} catch (OutOfMemoryError e) {
+			return noMemory(entry);
+		}
+	}
+
+	/** Of a shader this device has not the memory to put together. */
+	public static Preparation noMemory(ProjectPath entry) {
+		return new Preparation(null, List.of(new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.ERROR, NO_MEMORY, entry, 0)),
+				List.of(), Map.of());
+	}
+
+	private static Preparation read(ProjectFiles files, ProjectPath entry,
+			ProjectLimits limits, Builtins builtins) {
 		CapturedFiles captured = new CapturedFiles(files, limits);
 		List<ProjectDiagnostic> diagnostics = new ArrayList<>();
 		ProjectParseResult<ProjectManifest> manifest = readManifest(captured);
@@ -96,7 +158,7 @@ public record Preparation(
 				? null
 				: plan(graph, diagnostics);
 		return new Preparation(plan, diagnostics, uses, captured.contents(),
-				roles(graph), false);
+				captured.contents(), roles(graph), false);
 	}
 
 	/**
@@ -109,7 +171,7 @@ public record Preparation(
 			ProjectPath entry, ProjectLimits limits, Builtins builtins) {
 		List<RenderPlan.Program> programs = new ArrayList<>();
 		for (PassGraph.Node node : PassGraph.discover(new CapturedFiles(files,
-				limits), entry, limits, builtins).nodes) {
+				limits), entry, limits, builtins).all()) {
 			if (node.source != null) {
 				programs.add(program(node));
 			}
@@ -140,10 +202,14 @@ public record Preparation(
 	private static Map<ProjectPath, FileRole> roles(PassGraph graph) {
 		Map<ProjectPath, FileRole.Kind> kinds = new LinkedHashMap<>();
 		Map<ProjectPath, Set<ProjectPath>> of = new LinkedHashMap<>();
-		for (PassGraph.Node node : graph.nodes) {
+		for (PassGraph.Node node : graph.all()) {
 			role(kinds, of, node.file, node == graph.entry
 					? FileRole.Kind.RUNS
-					: FileRole.Kind.PASS, null);
+					: node == graph.sound
+					? FileRole.Kind.SOUND
+					: FileRole.Kind.PASS, node == graph.sound
+					? graph.entry.file
+					: null);
 			if (node.source == null) {
 				continue;
 			}
@@ -221,7 +287,12 @@ public record Preparation(
 
 	// For a folder in which nothing runs; none when valid or absent.
 	public static List<ProjectDiagnostic> checkManifest(ProjectFiles files) {
-		ProjectParseResult<ProjectManifest> manifest = readManifest(files);
+		ProjectParseResult<ProjectManifest> manifest = Room.orElse(
+				() -> readManifest(files), ProjectParseResult.error(
+						CapturedFiles.problem(ProjectManifest.FILE,
+								new ProjectFiles.Failed(
+										ProjectFiles.NO_MEMORY)),
+						ProjectManifest.FILE, 0));
 		return manifest != null && !manifest.isSuccess()
 				? List.of(manifest.diagnostic())
 				: List.of();
@@ -298,30 +369,8 @@ public record Preparation(
 		for (PassGraph.Node node : graph.nodes) {
 			int self = index.get(node);
 			programs.add(program(node));
-			List<RenderPlan.Input> inputs = new ArrayList<>();
-			for (PassGraph.Edge edge : node.inputs) {
-				HostDirective.Input input = edge.input();
-				ProjectParseResult<Sampling> sampling = Sampling.of(input,
-						edge.producer() == null);
-				if (!sampling.isSuccess()) {
-					diagnostics.add(sampling.diagnostic());
-					continue;
-				}
-				Source from = Source.ENGINE;
-				Frame frame = Frame.CURRENT;
-				if (edge.producer() != null) {
-					from = Source.pass(index.get(edge.producer()), edge.output());
-					frame = input.frame() != null ? input.frame() : frame;
-				} else if (input.source() != null) {
-					from = Source.image(input.source());
-				} else if ("backbuffer".equals(input.uniform())) {
-					from = Source.pass(self);
-					frame = Frame.PREVIOUS;
-				}
-				inputs.add(new RenderPlan.Input(input.uniform(),
-						input.texture(), from, frame, sampling.value(),
-						input.file(), input.line()));
-			}
+			List<RenderPlan.Input> inputs = inputs(node, self, index,
+					diagnostics);
 			Source initial = null;
 			if (node.initialPass != null) {
 				initial = Source.pass(index.get(node.initialPass));
@@ -337,10 +386,85 @@ public record Preparation(
 		for (PassGraph.Node node : graph.reset) {
 			reset.add(index.get(node));
 		}
+		RenderPlan.Sound sound = sound(graph, diagnostics);
 		return hasErrors(diagnostics)
 				? null
 				: new RenderPlan(programs, passes, index.get(graph.entry),
-						reset, graph.controls);
+						reset, graph.controls, orientation(graph.entry),
+						sound);
+	}
+
+	// Only the running file's line says it.
+	private static HostDirective.Orientation orientation(PassGraph.Node entry) {
+		var target = entry.source.target();
+		return target != null ? target.orientation() : null;
+	}
+
+	private static RenderPlan.Sound sound(PassGraph graph,
+			List<ProjectDiagnostic> diagnostics) {
+		PassGraph.Node node = graph.sound;
+		if (node == null) {
+			return null;
+		}
+		RenderPlan.Target target = new RenderPlan.Target(1,
+				RenderPlan.SOUND_BLOCK, 1, HostDirective.Format.RGBA16F,
+				HostDirective.Filter.NEAREST, 0, 1, node.file, 0);
+		HostDirectives.Reference at = graph.entry.source.sound();
+		// Its first output only is drawn: no sheet shows the others. The
+		// one at the highest location stays named, so that a device that
+		// cannot write it says so on its line.
+		RenderPlan.Program program = new RenderPlan.Program(node.file,
+				node.source.lines(), node.source.sourceMap(),
+				node.source.head(), null, highest(node.source.outputs()));
+		return new RenderPlan.Sound(new RenderPlan(List.of(program),
+				List.of(new RenderPlan.Pass(0, inputs(node, 0, Map.of(),
+						diagnostics), target, null, node.history, true)), 0,
+				List.of()), at.file(), at.line());
+	}
+
+	// Of one, the schedule draws location 0 alone, whatever it names.
+	private static List<PassOutputs.Output> highest(
+			List<PassOutputs.Output> outputs) {
+		PassOutputs.Output highest = null;
+		for (PassOutputs.Output output : outputs) {
+			if (highest == null || output.location() > highest.location()) {
+				highest = output;
+			}
+		}
+		return highest != null ? List.of(highest) : List.of();
+	}
+
+	// Adds an error for an input that cannot be sampled as it says.
+	private static List<RenderPlan.Input> inputs(PassGraph.Node node,
+			int self, Map<PassGraph.Node, Integer> index,
+			List<ProjectDiagnostic> diagnostics) {
+		List<RenderPlan.Input> inputs = new ArrayList<>();
+		for (PassGraph.Edge edge : node.inputs) {
+			HostDirective.Input input = edge.input();
+			ProjectParseResult<Sampling> sampling = Sampling.of(input,
+					edge.producer() == null);
+			if (!sampling.isSuccess()) {
+				diagnostics.add(sampling.diagnostic());
+				continue;
+			}
+			Source from = Source.ENGINE;
+			Frame frame = Frame.CURRENT;
+			if (edge.producer() != null) {
+				from = Source.pass(index.get(edge.producer()), edge.output());
+				frame = input.frame() != null ? input.frame() : frame;
+			} else if (input.word() != null) {
+				from = Source.word(input.word());
+			} else if (input.source() != null) {
+				from = Source.image(input.source());
+			} else if ("backbuffer".equals(input.uniform())) {
+				from = Source.pass(self);
+				frame = Frame.PREVIOUS;
+			}
+			inputs.add(new RenderPlan.Input(input.uniform(),
+					input.texture(), from, frame, sampling.value(),
+					input.file(), input.line()));
+		}
+		return inputs;
 	}
 
 	private static boolean hasErrors(List<ProjectDiagnostic> diagnostics) {

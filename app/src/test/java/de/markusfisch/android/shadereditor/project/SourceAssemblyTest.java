@@ -249,6 +249,23 @@ public class SourceAssemblyTest {
 		assertError(single(assembly), "2.glsl", 1, "limit of 2");
 	}
 
+	// What may be opened may run: the last line has no end to count.
+	@Test
+	public void aFileOfExactlyTheLimitIsAssembled() {
+		for (String text : List.of("float a;\nfloat b;",
+				"float a;\nfloat b;\n")) {
+			int size = text.length();
+			MemoryProjectFiles files = new MemoryProjectFiles()
+					.put("main.frag", text);
+			assertEquals(List.of(), errors(SourceAssembly.assemble(files,
+					MAIN, new ProjectLimits(4, size, 100, 10, 16, 100))));
+		}
+		assertError(single(SourceAssembly.assemble(new MemoryProjectFiles()
+						.put("main.frag", "float a;\nfloat b;"), MAIN,
+				new ProjectLimits(4, 16, 100, 10, 16, 100))), "main.frag", 2,
+				"limit of 16 bytes");
+	}
+
 	@Test
 	public void boundsExpandedSourceBytes() {
 		SourceAssembly assembly = SourceAssembly.assemble(

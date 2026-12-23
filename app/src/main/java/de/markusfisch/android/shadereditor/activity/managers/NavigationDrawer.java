@@ -134,6 +134,9 @@ public class NavigationDrawer implements ShaderList {
 		/** The drawer begins to open over what the editor shows. */
 		void onOpening();
 
+		/** The drawer has closed: the editor is seen again. */
+		void onClosed();
+
 		/** Try once more to open the library. */
 		void onOpenLibrary();
 
@@ -536,6 +539,7 @@ public class NavigationDrawer implements ShaderList {
 				alignWithFile();
 				// Nothing more is read for rows nobody sees.
 				browser.imageFaces().stop();
+				host.onClosed();
 			}
 		});
 		// A drawer left open before a rotation is opened again without

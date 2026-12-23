@@ -12,7 +12,7 @@ import androidx.annotation.NonNull;
 // the next, or in the first run of a draw. So a simulation may step once
 // a run, or by timeDelta, as in a pass drawn every frame. fps 0 is a
 // pass that is due in every frame.
-final class PassClock {
+final class PassClock implements Cloneable {
 	final int fps;
 	final int steps;
 	private long now;
@@ -33,6 +33,21 @@ final class PassClock {
 	PassClock(int fps, int steps) {
 		this.fps = fps;
 		this.steps = steps;
+	}
+
+	// The clock as it is: a frame may still be drawn after a state was taken.
+	@NonNull
+	PassClock copy() {
+		try {
+			return (PassClock) clone();
+		} catch (CloneNotSupportedException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	// Drawn in the next frame, whatever its fps=, as its picture is gone.
+	void dueNow() {
+		due = now;
 	}
 
 	// The next frame is the pass's first, which is always due.

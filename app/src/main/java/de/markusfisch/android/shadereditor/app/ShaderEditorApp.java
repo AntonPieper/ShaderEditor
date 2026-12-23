@@ -8,6 +8,7 @@ import android.os.StrictMode;
 
 import de.markusfisch.android.shadereditor.BuildConfig;
 import de.markusfisch.android.shadereditor.database.Database;
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 
@@ -19,6 +20,7 @@ public class ShaderEditorApp extends Application {
 	@Override
 	public void onCreate() {
 		super.onCreate();
+		Room.keepFor(Thread.currentThread());
 
 		if (BuildConfig.DEBUG) {
 			StrictMode.setThreadPolicy(

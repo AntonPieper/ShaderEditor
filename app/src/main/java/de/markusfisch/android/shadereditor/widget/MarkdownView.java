@@ -67,6 +67,7 @@ import de.markusfisch.android.shadereditor.markdown.MarkdownRender.Kind;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender.Target;
 import de.markusfisch.android.shadereditor.navigation.ImageDecode;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
 
 /**
  * A Markdown page, one row per block, so that only what shows is laid
@@ -103,7 +104,7 @@ public final class MarkdownView extends RecyclerView {
 
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private final LruCache<String, Bitmap> pictures = new LruCache<>(
-			(int) (Runtime.getRuntime().maxMemory() / 8)) {
+			(int) (Projects.usualMemory(getContext()) / 8)) {
 		@Override
 		protected int sizeOf(String key, Bitmap bitmap) {
 			return bitmap.getByteCount();

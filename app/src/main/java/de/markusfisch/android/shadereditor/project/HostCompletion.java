@@ -11,13 +11,21 @@ import de.markusfisch.android.shadereditor.syntax.ShaderStage;
 /**
  * What the editor offers in the lines that name files to the host: the
  * files of a folder in the path of {@code #pragma se input "},
+ * {@code #pragma se sound "},
  * {@code #include "} and {@code initial="}, then the options the line
  * can take and their values. Only the caret's line is read, and the
  * folder's names as a listing has them; no file is read. The keys and
  * values are those {@link HostDirective} reads.
  */
 public final class HostCompletion {
-	public enum Kind {INPUT, INCLUDE, INITIAL}
+	public enum Kind {
+		INPUT, INCLUDE, INITIAL, SOUND;
+
+		// Whether what it names is a picture, or draws one.
+		public boolean isPicture() {
+			return this == INPUT || this == INITIAL;
+		}
+	}
 
 	public record Entry(String name, boolean folder) {
 	}
@@ -92,11 +100,12 @@ public final class HostCompletion {
 	static final List<String> INPUT_OPTIONS = List.of(
 			"frame", "output", "filter", "wrap", "min", "mag", "mipmap");
 	static final List<String> TARGET_OPTIONS = List.of(
-			"scale", "size", "format", "initial", "present", "fps", "steps");
+			"scale", "size", "format", "initial", "present", "fps", "steps",
+			"orientation");
 	static final List<String> CONTROL_OPTIONS = List.of(
 			"min", "max", "choices");
 	private static final List<String> COMMANDS = List.of("input", "target",
-			"control", "draw");
+			"control", "draw", "sound");
 	private static final String INITIAL = "initial=\"";
 	private static final String UP = "../";
 
@@ -124,10 +133,11 @@ public final class HostCompletion {
 		Token at = tokens.at;
 		if (tokens.command == null) {
 			List<String> commands = new ArrayList<>(COMMANDS);
-			// A target is a pass's, what is drawn its vertex shader's; an
-			// include has controls alone.
+			// A target and a sound are a pass's, what is drawn its vertex
+			// shader's; an include has controls alone.
 			if (stage != ShaderStage.FRAGMENT) {
 				commands.remove("target");
+				commands.remove("sound");
 			}
 			if (stage != ShaderStage.VERTEX) {
 				commands.remove("draw");
@@ -280,7 +290,7 @@ public final class HostCompletion {
 			return null;
 		}
 		String named = message.substring(CapturedFiles.NOT_FOUND.length())
-				.split(" \\((?:included from |<\\.\\.\\.> )", 2)[0];
+				.split(" \\((?:included from |the \\w+ is read |<\\.\\.\\.> )", 2)[0];
 		ProjectParseResult<ProjectPath> path = ProjectPath.parse(named);
 		Path at = path.isSuccess() ? pathOf(line) : null;
 		if (at == null || !path.value().equals(
@@ -513,12 +523,17 @@ public final class HostCompletion {
 					? -1
 					: name.toLowerCase(Locale.ROOT).endsWith(
 					ShaderLanguage.INCLUDE) ? 0 : 1;
+		} else if (kind == Kind.SOUND && picture) {
+			return -1;
 		}
 		return Naming.namesShader(name) ? 0 : picture ? 1 : -1;
 	}
 
 	private static Offer options(String line, int column, Token at,
 			Tokens tokens) {
+		if (tokens.command.equals("sound")) {
+			return new Offer(List.of(), 0);
+		}
 		if (tokens.command.equals("draw") && at.index == 2) {
 			// What is drawn comes first.
 			return words(names(HostDirective.Mode.values()), at, line,
@@ -534,6 +549,9 @@ public final class HostCompletion {
 				keys.add(key + (key.equals("initial") || key.equals("choices")
 						? "=\"" : "="));
 			}
+		}
+		if (input && at.index == 2 && tokens.source == null) {
+			keys.addAll(0, HostDirective.WORDS);
 		}
 		return words(keys, at, line, column, tokens.spaced ? " " : "", "");
 	}
@@ -563,6 +581,7 @@ public final class HostCompletion {
 			case "filter" -> !tokens.has("min") && !tokens.has("mag");
 			case "min", "mag" -> !tokens.has("filter");
 			case "frame", "output" -> source != null && !picture;
+			case "mipmap" -> !tokens.readsWord();
 			default -> true;
 		};
 	}
@@ -584,6 +603,7 @@ public final class HostCompletion {
 			case "frame" -> names(HostDirective.Frame.values());
 			case "filter", "min", "mag", "present" ->
 					names(HostDirective.Filter.values());
+			case "orientation" -> names(HostDirective.Orientation.values());
 			case "mipmap" -> names(HostDirective.Mipmap.values());
 			case "wrap" -> names(HostDirective.Wrap.values());
 			// As the passes sheet's Size line offers them; any value can be typed.
@@ -767,6 +787,9 @@ public final class HostCompletion {
 			if (index == 2 && quote == start && "input".equals(word(1))) {
 				path = new Path(Kind.INPUT, quote + 1, end, close >= 0);
 				source = line.substring(quote + 1, end);
+			} else if (index == 2 && quote == start &&
+					"sound".equals(word(1))) {
+				path = new Path(Kind.SOUND, quote + 1, end, close >= 0);
 			} else if (index >= 2 && "target".equals(word(1)) &&
 					line.startsWith(INITIAL, start) &&
 					quote == start + INITIAL.length() - 1) {
@@ -777,6 +800,12 @@ public final class HostCompletion {
 		private String word(int index) {
 			Token token = words.get(index);
 			return line.substring(token.start, token.end);
+		}
+
+		// Whether input reads what the engine makes, not a file.
+		private boolean readsWord() {
+			return words.size() > 2 &&
+					HostDirective.WORDS.contains(word(2));
 		}
 
 		// A word other than the caret's.

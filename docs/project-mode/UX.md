@@ -58,6 +58,8 @@ A single-file open has its selected file as the running shader. A file can run w
 
 Texture insertion uses an existing project-local file in place when it is within the selected folder. An outside/library resource is copied once into `textures/` at the project folder, or at the root for a file of no project (built: always at the root), also a texture or cube map of the app chosen in Add uniform/texture or Add input: the same bytes there already are used as they are, other bytes are never written over (the copy takes the next free name, `noise 2.png`), and one Undo takes back the lines while the copied picture stays; a folder that cannot be changed does not offer them; imported unsupported image formats are converted to PNG. Suggest a collision-free name and valid unused variable, then insert:
 
+Add input has the pages **Microphone** and **Sound** for a shader of a folder, with the same two rows; on Sound the pass is `SoundNotes.frag` and the word is `sound`. **Notes** writes `MicrophoneNotes.frag`, a pass of 512x1 that turns the samples into notes (`.r` how loud each note is now, `.g` the same falling slowly), and `lib/spectrum.glsl`, which it includes, beside the file edited, and adds `#pragma se input "MicrophoneNotes.frag"` over a `sampler2D`. **Samples** writes no file and adds `#pragma se input microphone` over `uniform highp sampler2D samples;`. A file there with the same text is used as it is; another file of that name is never written over, the new one takes the next free name (`MicrophoneNotes 2.frag`, `lib/spectrum 2.glsl`, which the pass then includes). One Undo takes back the lines, the files stay, as a copied picture does. Where Add input cannot give a file input (a single file, no shader of a folder) the page says what the page Shaders says, in place of the rows.
+
 ```glsl
 #pragma se input "textures/paper.png"
 uniform sampler2D paper;
@@ -69,7 +71,7 @@ Shader inputs default to current frame; a shader that needs the edited one drawn
 
 Output inspection shows a texture from the existing frame/graph and never runs a separate simulation. Hide output selection when only the final image is relevant. Restart is a secondary preview action. Keep per-file text/undo/selection independent.
 
-**Controls of a shader** (SPEC 3.3; decided, not built yet, owner 2026-12-20): their button and the sound switch stand in the toolbar. Moving a slider on a shader of one's own changes nothing in its code until the user taps **Write**.
+**Controls of a shader** (SPEC 3.3, owner 2026-12-20): their button and the sound switch stand in the toolbar (the switch is not built yet). A copy, what is shared and the wallpaper have the values chosen (SPEC 3.3 rule 7); the panel over the wallpaper is not built yet. Moving a slider on a shader of one's own changes nothing in its code until the user taps **Write**.
 
 ## 5. Saving and outside edits without storage modes
 

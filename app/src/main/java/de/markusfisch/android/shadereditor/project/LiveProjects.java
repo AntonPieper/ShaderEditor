@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
 
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
 
 /**
@@ -73,7 +74,7 @@ final class LiveProjects {
 		worker.execute(() -> {
 			OpenProject[] opened = {null};
 			try {
-				opened[0] = open(id, opener);
+				opened[0] = Room.orElse(() -> open(id, opener), null);
 			} finally {
 				main.execute(() -> publish(id, opener, opened[0]));
 			}

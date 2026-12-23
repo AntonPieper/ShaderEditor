@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.NewVertex;
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.FileLinks;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
@@ -373,17 +374,19 @@ final class ProjectLinks implements FileLinks {
 			return;
 		}
 		ProjectPath path = named.path();
-		boolean image = named.kind() != HostCompletion.Kind.INCLUDE &&
+		boolean image = named.kind().isPicture() &&
 				FileKind.hint(path.getFileName(), null) == FileKind.PICTURE;
 		host.showReference(reference(named, image));
 		Document document = file != null ? open.document(file) : null;
 		if (named.kind() == HostCompletion.Kind.INPUT && document != null &&
 				canAttachInput()) {
-			// Off the main thread: it reads the whole text.
+			// Off the main thread: it reads the whole text. Where there is no
+			// room for that, Replace is not offered.
 			Text text = document.text();
 			int asked = generation;
 			listings.execute(() -> {
-				String sampler = AttachInput.annotated(text.toString(), line);
+				String sampler = Room.orElse(() -> AttachInput.annotated(
+						text.toString(), line), null);
 				handler.post(() -> {
 					if (sampler != null && asked == generation &&
 							named.equals(pointed) && line == pointedLine) {
@@ -393,7 +396,7 @@ final class ProjectLinks implements FileLinks {
 				});
 			});
 		}
-		if (named.kind() == HostCompletion.Kind.INCLUDE ||
+		if (!named.kind().isPicture() ||
 				pictures.get(path) != null || unpictured.contains(path)) {
 			return;
 		}
@@ -423,7 +426,7 @@ final class ProjectLinks implements FileLinks {
 			@NonNull HostCompletion.Named named, boolean image) {
 		ProjectPath path = named.path();
 		PassShow show = passShow;
-		boolean code = named.kind() == HostCompletion.Kind.INCLUDE;
+		boolean code = !named.kind().isPicture();
 		return new ExtraKeysManager.Reference(path.getFileName(),
 				pictures.get(path),
 				code

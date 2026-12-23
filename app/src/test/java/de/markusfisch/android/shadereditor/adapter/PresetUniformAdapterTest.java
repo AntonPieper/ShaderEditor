@@ -66,6 +66,8 @@ public class PresetUniformAdapterTest {
 				"rotationVector",
 				"runtime",
 				"second",
+				"soundRate",
+				"soundSample",
 				"startRandom",
 				"subsecond",
 				"time",
