@@ -37,9 +37,12 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.color.MaterialColors;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -138,6 +141,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	@Nullable
 	private String order;
 	private List<Item> items = List.of();
+	private long[] ids = {};
 	private boolean empty;
 	private Notice notice;
 	private int noticeAt;
@@ -245,12 +249,48 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		this.notice = notice;
 		noticeAt = noticeAt(items);
 		this.empty = empty && items.isEmpty() && notice == null;
+		ids = ids();
 		if (stays) {
 			// A payload keeps the view.
 			notifyItemChanged(noticeAt, ended);
 		} else {
 			notifyDataSetChanged();
 		}
+	}
+
+	// What each line is, whatever stands around it. A file listed twice is
+	// one of Recent first: from the end, its own row is not told by that.
+	@NonNull
+	private long[] ids() {
+		long[] ids = new long[getItemCount()];
+		Set<Long> taken = new HashSet<>();
+		for (int i = ids.length - 1; i >= 0; --i) {
+			int type = getItemViewType(i);
+			Item item = type == EMPTY || type == NOTICE ? null : item(i);
+			long id = (long) (item == null ? 0 : Objects.hashCode(
+					item.row() != null ? item.row().key() : item.heading()))
+					<< 32 | (long) type << 24;
+			while (!taken.add(id)) {
+				++id;
+			}
+			ids[i] = id;
+		}
+		return ids;
+	}
+
+	@Override
+	public long getItemId(int position) {
+		return ids[position];
+	}
+
+	/** The position of what has id, or -1. */
+	public int positionOf(long id) {
+		for (int i = 0; i < ids.length; ++i) {
+			if (ids[i] == id) {
+				return i;
+			}
+		}
+		return -1;
 	}
 
 	// Under the rows, over Show more: seen where the rows shown end.
@@ -692,6 +732,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: title.getText());
 		}
 
+		private static boolean isMain(@NonNull Notice.Action way) {
+			return way == Notice.Action.CHOOSE_AGAIN ||
+					way == Notice.Action.NEW_SHADER;
+		}
+
 		private void bind(@NonNull Notice notice) {
 			Notice.Kind kind = notice.kind();
 			// What a search looks through, why the site gave nothing and
@@ -738,14 +783,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			reason.setText(notice.reason());
 			// Choosing again is the one main way out; the other is beside.
 			List<Notice.Action> actions = notice.actions();
-			main.setVisibility(View.GONE);
-			action.setVisibility(View.GONE);
+			// Set once: hidden in between, one would lose the focus.
+			long mains = actions.stream().filter(NoticeHolder::isMain).count();
+			main.setVisibility(mains > 0 ? View.VISIBLE : View.GONE);
+			action.setVisibility(actions.size() > mains
+					? View.VISIBLE
+					: View.GONE);
 			for (Notice.Action way : actions) {
-				TextView button = way == Notice.Action.CHOOSE_AGAIN ||
-						way == Notice.Action.NEW_SHADER
-						? main
-						: action;
-				button.setVisibility(View.VISIBLE);
+				TextView button = isMain(way) ? main : action;
 				button.setText(itemView.getContext().getString(switch (way) {
 					case STOP -> R.string.nav_stop;
 					case TRY_AGAIN -> R.string.nav_try_again;
