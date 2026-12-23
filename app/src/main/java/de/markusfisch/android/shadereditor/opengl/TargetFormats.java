@@ -25,8 +25,9 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 // and still not draw into them, so the device tries each format a build
 // uses once per context (GlDevice.tried) and a failure takes it back.
 // What a format is, its channels and bits, is all the rules ask: a 32-bit
-// float target is read with filter=nearest only, as filtering 32-bit
-// floats is an extension of its own that most devices lack.
+// target is read with filter=nearest only, as filtering 32-bit floats is an
+// extension of its own that most devices lack, and whole numbers never
+// filter.
 record TargetFormats(
 		int glesVersion,
 		boolean halfFloatTextures,
@@ -43,11 +44,13 @@ record TargetFormats(
 		@NonNull Map<Format, Boolean> tried) {
 	// OES_texture_half_float.
 	private static final int GL_HALF_FLOAT_OES = 0x8D61;
-	// By bits (8, 16, 32), by channels (1, 2, 3, 4), on OpenGL ES 3.0.
+	// By bits (8, 16, 32, and 32 of whole numbers), by channels (1, 2, 3, 4),
+	// on OpenGL ES 3.0.
 	private static final int[][] SIZED = {
 			{GLES30.GL_R8, GLES30.GL_RG8, 0, GLES20.GL_RGBA},
 			{GLES30.GL_R16F, GLES30.GL_RG16F, 0, GLES30.GL_RGBA16F},
-			{GLES30.GL_R32F, GLES30.GL_RG32F, 0, GLES30.GL_RGBA32F}};
+			{GLES30.GL_R32F, GLES30.GL_RG32F, 0, GLES30.GL_RGBA32F},
+			{GLES30.GL_R32UI, GLES30.GL_RG32UI, 0, GLES30.GL_RGBA32UI}};
 
 	@NonNull
 	static TargetFormats of(int glesVersion, @NonNull String extensions) {
@@ -80,11 +83,13 @@ record TargetFormats(
 	}
 
 	// What the context names for the format. OpenGL ES 2.0 has rgba8 and
-	// rgba16f only; the 8-bit formats are GL's promise, the half floats
-	// need what gives rgba16f, and 32 bits need EXT_color_buffer_float.
+	// rgba16f only; the 8-bit formats and whole numbers are GL's promise,
+	// the half floats need what gives rgba16f, and 32-bit floats need
+	// EXT_color_buffer_float.
 	private boolean named(@NonNull Format format) {
 		boolean has = glesVersion >= 3 || format.channels == 4;
-		return format.bits == 8 ? has
+		return format.whole ? glesVersion >= 3
+				: format.bits == 8 ? has
 				: format.bits == 16 ? has && drawingExtension != null
 				: glesVersion >= 3 && floatNamed;
 	}
@@ -92,7 +97,8 @@ record TargetFormats(
 	// Whether the device is to be asked: named, beyond what GL promises,
 	// and not yet asked.
 	boolean asks(@NonNull Format format) {
-		return format.bits > 8 && named(format) && !tried.containsKey(format);
+		return format.isFloat() && named(format) &&
+				!tried.containsKey(format);
 	}
 
 	private boolean draws(@NonNull Format format) {
@@ -103,7 +109,8 @@ record TargetFormats(
 	// they need and could not draw, so the ones not tried are not offered.
 	private boolean siblingFailed(@NonNull Format format) {
 		for (var entry : tried.entrySet()) {
-			if (!entry.getValue() && entry.getKey().bits == format.bits) {
+			if (!entry.getValue() && !format.whole &&
+					entry.getKey().bits == format.bits) {
 				return true;
 			}
 		}
@@ -131,6 +138,10 @@ record TargetFormats(
 		}
 		String kind = format.bits == 16 ? "half-float" : "32-bit float";
 		String needs = "format=" + name(format) + " needs ";
+		if (format.whole) {
+			// Nothing else holds them.
+			return needs + "OpenGL ES 3.0, which this device does not have";
+		}
 		String why;
 		if (tried.containsKey(format)) {
 			why = needs + "a device that draws into " + kind + " textures, " +
@@ -166,7 +177,7 @@ record TargetFormats(
 		for (var other : drawn()) {
 			int c = 4 * Math.abs(other.bits / 16 - format.bits / 16) +
 					Math.abs(other.channels - format.channels);
-			if (c < cost) {
+			if (c < cost && !other.whole) {
 				best = other;
 				cost = c;
 			}
@@ -194,7 +205,7 @@ record TargetFormats(
 	}
 
 	// Whether a target of this format can be read with a linear filter.
-	// A 32-bit float never is.
+	// One of 32 bits never is.
 	boolean filters(@NonNull Format format) {
 		return format.bits == 8 ||
 				format.bits == 16 && halfFloatFiltering;
@@ -232,19 +243,25 @@ record TargetFormats(
 
 	int internalFormat(@NonNull Format format) {
 		return glesVersion >= 3
-				? SIZED[format.bits / 16][format.channels - 1]
+				? SIZED[format.whole ? 3 : format.bits / 16][format.channels - 1]
 				: GLES20.GL_RGBA;
 	}
 
 	// The layout of the pixels given to glTexImage2D, which a texture of
 	// one or two channels must say.
 	int layout(@NonNull Format format) {
+		if (format.whole) {
+			return format.channels == 4 ? GLES30.GL_RGBA_INTEGER
+					: format.channels == 1 ? GLES30.GL_RED_INTEGER
+					: GLES30.GL_RG_INTEGER;
+		}
 		return glesVersion < 3 || format.channels == 4 ? GLES20.GL_RGBA
 				: format.channels == 1 ? GLES30.GL_RED : GLES30.GL_RG;
 	}
 
 	int type(@NonNull Format format) {
-		return format.bits == 8 ? GLES20.GL_UNSIGNED_BYTE
+		return format.whole ? GLES20.GL_UNSIGNED_INT
+				: format.bits == 8 ? GLES20.GL_UNSIGNED_BYTE
 				: format.bits == 32 ? GLES20.GL_FLOAT
 				: glesVersion >= 3 ? GLES30.GL_HALF_FLOAT : GL_HALF_FLOAT_OES;
 	}

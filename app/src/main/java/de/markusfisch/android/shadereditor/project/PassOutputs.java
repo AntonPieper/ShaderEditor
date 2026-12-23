@@ -3,11 +3,13 @@ package de.markusfisch.android.shadereditor.project;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.editor.Room;
+import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 
 /**
  * The out variables of a pass, as its compiled text declares them: the
@@ -29,7 +31,7 @@ public final class PassOutputs {
 			boolean array, boolean conditional, int line, String fault) {
 	}
 
-	/** An error of a file with several outputs, at line of its text. */
+	/** An error of a file's outputs, at line of its text. */
 	record Problem(int line, String message) {
 	}
 
@@ -163,16 +165,21 @@ public final class PassOutputs {
 	}
 
 	/**
-	 * Why the engine cannot draw them, for a file with several outputs
-	 * of its own; what stands in a condition is left to the driver.
+	 * Why the engine cannot draw them into a target of format, null for
+	 * the default; what stands in a condition is left to the driver.
 	 */
-	static List<Problem> problems(List<Output> outputs) {
+	static List<Problem> problems(List<Output> outputs, Format format) {
 		List<Problem> problems = new ArrayList<>();
 		List<Output> own = new ArrayList<>();
 		for (Output o : outputs) {
 			if (!o.conditional()) {
 				own.add(o);
 			}
+		}
+		boolean whole = format != null && format.whole;
+		if (own.size() == 1 && !fits(own.get(0).type(), whole)) {
+			problems.add(new Problem(own.get(0).line(),
+					mismatch(own.get(0), whole, format)));
 		}
 		if (own.size() < 2) {
 			return problems;
@@ -189,10 +196,13 @@ public final class PassOutputs {
 			} else if (o.location() < 0) {
 				message = o.name() + " has no location: with several " +
 						"outputs each needs layout(location = n)";
-			} else if (!o.type().equals("vec4")) {
+			} else if (!fits(o.type(), whole)) {
+				message = mismatch(o, whole, format);
+			} else if (!o.type().equals(whole ? "uvec4" : "vec4")) {
 				message = o.name() + " is a " + o.type() + ": an output " +
 						"is drawn into a texture of four numbers, write " +
-						"out vec4 " + o.name() + ";";
+						"out " + (whole ? "uvec4 " : "vec4 ") + o.name() +
+						";";
 			} else {
 				for (int j = 0; j < i && message == null; ++j) {
 					message = own.get(j).location() == o.location()
@@ -206,5 +216,28 @@ public final class PassOutputs {
 			}
 		}
 		return problems;
+	}
+
+	// What GL draws where a shader writes floats into whole numbers, or
+	// the reverse, is undefined, and it says so to nobody. A type of another name is
+	// left to the driver.
+	private static boolean fits(String type, boolean whole) {
+		return switch (type) {
+			case "float", "vec2", "vec3", "vec4" -> !whole;
+			case "uint", "uvec2", "uvec3", "uvec4" -> whole;
+			case "int", "ivec2", "ivec3", "ivec4" -> false;
+			default -> true;
+		};
+	}
+
+	private static String mismatch(Output o, boolean whole, Format format) {
+		return o.name() + " is " + (o.type().startsWith("i") ? "an " : "a ") +
+				o.type() + (whole
+				? ", but format=" + format.name().toLowerCase(Locale.ROOT) +
+				" holds whole numbers without a sign, write out uvec4 " +
+				o.name() + ";"
+				: ": the target holds no whole numbers, write out vec4 " +
+				o.name() + "; or format=rgba32ui with out uvec4 " +
+				o.name() + ";");
 	}
 }

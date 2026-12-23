@@ -16,6 +16,8 @@ final class GlTexture2D implements GlTexture {
 	// The mip levels GL reads of it, of those a pass drew.
 	private int first;
 	private int last;
+	// Whether it holds whole numbers, which only a usampler2D reads.
+	private boolean whole;
 	// Whether its mipmaps are made, so a mipmap filter samples it.
 	private boolean mipmaps;
 
@@ -55,6 +57,19 @@ final class GlTexture2D implements GlTexture {
 
 	void setSampling(@Nullable RenderPlan.Sampling sampling) {
 		this.sampling = sampling;
+	}
+
+	boolean isWhole() {
+		return whole;
+	}
+
+	void setWhole(boolean whole) {
+		this.whole = whole;
+	}
+
+	// The largest level GL reads of it.
+	int firstLevel() {
+		return first;
 	}
 
 	boolean hasMipmaps() {

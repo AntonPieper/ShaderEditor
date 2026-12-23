@@ -25,6 +25,8 @@ final class PlanSupport {
 			"OES_texture_half_float_linear; this device does not have it, ";
 	private static final String FLOAT = ", which a 32-bit float target " +
 			"does not allow, ";
+	private static final String WHOLE = ", which whole numbers do not " +
+			"allow, ";
 
 	private PlanSupport() {
 	}
@@ -84,17 +86,27 @@ final class PlanSupport {
 										blendsLevels(plan, input)) &&
 						!filters(plan, source.pass(), formats)) {
 					errors.add(error(input.uniform() + " reads " +
-							describe(plan, source.pass()) + " with a linear " +
+							describe(plan, source.pass()) + ", with a linear " +
 							"filter" + linear(plan, source.pass()) +
 							"read it with filter=nearest",
 							input.file(), input.line()));
 				}
 			}
 			var initial = pass.initial();
-			if (initial != null && initial.kind() == Source.Kind.PASS &&
+			boolean whole = target.format().whole;
+			if (initial != null && whole != (initial.kind() ==
+					Source.Kind.PASS && format(plan, initial.pass()).whole)) {
+				errors.add(error(whole
+						? "initial= of a target of whole numbers names a " +
+						"pass that draws whole numbers too"
+						: "initial stretches " + describe(plan,
+						initial.pass()) + ", over one that holds no " +
+						"whole numbers; start from a pass in format=rgba8", target.file(), target.line()));
+			} else if (initial != null && !whole &&
+					initial.kind() == Source.Kind.PASS &&
 					!filters(plan, initial.pass(), formats)) {
 				errors.add(error("initial stretches " +
-						describe(plan, initial.pass()) + " linearly" +
+						describe(plan, initial.pass()) + ", linearly" +
 						linear(plan, initial.pass()) +
 						"start from a pass in format=rgba8", target.file(),
 						target.line()));
@@ -122,7 +134,8 @@ final class PlanSupport {
 	// Why the target cannot be read with a linear filter.
 	@NonNull
 	private static String linear(@NonNull RenderPlan plan, int pass) {
-		return format(plan, pass).bits == 32 ? FLOAT : LINEAR;
+		var format = format(plan, pass);
+		return format.whole ? WHOLE : format.bits == 32 ? FLOAT : LINEAR;
 	}
 
 	// Where GL makes the levels it reads the base filter instead, and of
@@ -153,7 +166,7 @@ final class PlanSupport {
 		ProjectPath file = plan.programs().get(
 				plan.passes().get(pass).program()).file();
 		return file + ", a target in format=" +
-				TargetFormats.name(format(plan, pass)) + ",";
+				TargetFormats.name(format(plan, pass));
 	}
 
 	@NonNull

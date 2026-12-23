@@ -18,9 +18,9 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 
-// The nine formats, GL's own names, are one table: what a format is
+// The formats, GL's own names, are one table: what a format is
 // (channels and bits) says what a context does with it.
-public class NineFormatsTest {
+public class FormatsTest {
 	private static final String ALL = "GL_EXT_color_buffer_float " +
 			"GL_EXT_color_buffer_half_float";
 	private static final String MAIN = lines(
@@ -44,7 +44,18 @@ public class NineFormatsTest {
 		assertEquals(GLES30.GL_R32F, es3.internalFormat(Format.R32F));
 		assertEquals(GLES30.GL_RG32F, es3.internalFormat(Format.RG32F));
 		assertEquals(GLES30.GL_RGBA32F, es3.internalFormat(Format.RGBA32F));
+		assertEquals(GLES30.GL_R32UI, es3.internalFormat(Format.R32UI));
+		assertEquals(GLES30.GL_RG32UI, es3.internalFormat(Format.RG32UI));
+		assertEquals(GLES30.GL_RGBA32UI, es3.internalFormat(Format.RGBA32UI));
 		for (var format : Format.values()) {
+			if (format.whole) {
+				assertEquals(format.channels == 1 ? GLES30.GL_RED_INTEGER
+								: format.channels == 2 ? GLES30.GL_RG_INTEGER
+								: GLES30.GL_RGBA_INTEGER,
+						es3.layout(format));
+				assertEquals(GLES20.GL_UNSIGNED_INT, es3.type(format));
+				continue;
+			}
 			assertEquals(format.channels == 1 ? GLES30.GL_RED
 							: format.channels == 2 ? GLES30.GL_RG
 							: GLES20.GL_RGBA,
@@ -77,10 +88,12 @@ public class NineFormatsTest {
 	@Test
 	public void gles3DrawsEightBitByItselfAndHalfFloatsWithRgba16fsExtension() {
 		var bare = TargetFormats.of(3, "");
-		assertEquals(EnumSet.of(Format.R8, Format.RG8, Format.RGBA8),
+		assertEquals(EnumSet.of(Format.R8, Format.RG8, Format.RGBA8,
+						Format.R32UI, Format.RG32UI, Format.RGBA32UI),
 				bare.drawn());
 		assertEquals(EnumSet.of(Format.R8, Format.RG8, Format.RGBA8,
-						Format.R16F, Format.RG16F, Format.RGBA16F),
+						Format.R16F, Format.RG16F, Format.RGBA16F,
+						Format.R32UI, Format.RG32UI, Format.RGBA32UI),
 				TargetFormats.of(3, "GL_EXT_color_buffer_half_float").drawn());
 		// The 32-bit ones need EXT_color_buffer_float only, not half floats.
 		assertEquals(EnumSet.allOf(Format.class),

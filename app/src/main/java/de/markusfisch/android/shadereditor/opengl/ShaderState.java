@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import android.opengl.GLES20;
+import android.opengl.GLES30;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -102,8 +103,10 @@ final class ShaderState {
 		var texels = new byte[Math.multiplyExact(width * height,
 				format.channels * channel)];
 		int rows = Math.max(1, STRIP / width);
-		int type = format.bits == 8 ? GLES20.GL_UNSIGNED_BYTE : GLES20.GL_FLOAT;
-		// Read as RGBA, bytes of 8 bits and floats of more.
+		int layout = format.whole ? GLES30.GL_RGBA_INTEGER : GLES20.GL_RGBA;
+		int type = format.whole ? GLES20.GL_UNSIGNED_INT
+				: format.bits == 8 ? GLES20.GL_UNSIGNED_BYTE : GLES20.GL_FLOAT;
+		// Read as RGBA, bytes of 8 bits, floats of more and whole numbers.
 		int step = format.bits == 8 ? 1 : 4;
 		var strip = ByteBuffer.allocateDirect(width * Math.min(rows, height) *
 				4 * step).order(ByteOrder.nativeOrder());
@@ -116,7 +119,8 @@ final class ShaderState {
 		for (int y = 0; read && y < height; y += rows) {
 			int count = Math.min(rows, height - y);
 			strip.clear();
-			read = device.readTexels(width, y, count, type, strip) == null;
+			read = device.readTexels(width, y, count, layout, type,
+					strip) == null;
 			for (int pixel = 0; read && pixel < width * count; ++pixel) {
 				for (int c = 0; c < format.channels; ++c) {
 					int at = (pixel * 4 + c) * step;

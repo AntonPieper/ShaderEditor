@@ -381,9 +381,10 @@ final class PassGraph {
 		} else if (format != null && format.bits == 32) {
 			error(draw.file(), draw.line(), "blend=" +
 					draw.blend().name().toLowerCase(Locale.ROOT) + " into " +
-					"a 32-bit float target is not possible; write format=" +
+					(format.whole ? "whole numbers is not possible, remove it"
+					: "a 32-bit float target is not possible; write format=" +
 					(format.channels == 4 ? "rgba16f" : format.channels == 2
-					? "rg16f" : "r16f") + " in " + node.file.getFileName());
+					? "rg16f" : "r16f") + " in " + node.file.getFileName()));
 		}
 		HostDirectives.Reference sound = vertex.sound();
 		if (sound != null) {
@@ -570,6 +571,13 @@ final class PassGraph {
 		return producer;
 	}
 
+	// How a pass is read, by what its target holds.
+	private static TextureKind kind(Node producer) {
+		HostDirective.Target target = producer.source.target();
+		return target != null && target.format() != null &&
+				target.format().whole ? TextureKind.WHOLE : TextureKind.FLAT;
+	}
+
 	// The options of an input that depend on what its file is; the
 	// location it reads of a pass.
 	private int check(Node node, HostDirective.Input input,
@@ -581,14 +589,20 @@ final class PassGraph {
 			if (producer.source == null) {
 				return 0;
 			}
-			if (input.texture() != null &&
-					input.texture() != TextureKind.FLAT) {
-				error(input.file(), input.line(), "A pass is read as " +
-						node.language.declaration(TextureKind.FLAT,
-								input.uniform()) + ", not " +
-						node.language.type(input.texture()));
+			TextureKind kind = kind(producer);
+			if (input.texture() != null && input.texture() != kind) {
+				error(input.file(), input.line(), (kind == TextureKind.WHOLE
+						? source + " draws whole numbers, which are read as "
+						: "A pass is read as ") +
+						node.language.declaration(kind, input.uniform()) +
+						", not " + node.language.type(input.texture()));
 			}
 			return location(input, producer);
+		} else if (input.texture() == TextureKind.WHOLE) {
+			error(input.file(), input.line(), source + " is a picture and " +
+					"holds no whole numbers, read it as " +
+					node.language.declaration(TextureKind.FLAT,
+							input.uniform()));
 		} else if (pictures.contains(source) && input.frame() != null) {
 			error(input.file(), input.line(), "frame= applies only to " +
 					"a pass, " + source + " is a picture; remove it");

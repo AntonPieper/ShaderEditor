@@ -97,9 +97,9 @@ public class PassOutputsTest {
 						"vec4 ink;"),
 				problems(lines(HEAD, "layout(location = 0) out vec4 flow;",
 						"layout(location = 1) out vec3 ink;", BODY)));
-		assertEquals(List.of("flow.frag:4: ink is a int: an output is " +
-						"drawn into a texture of four numbers, write out " +
-						"vec4 ink;"),
+		assertEquals(List.of("flow.frag:4: ink is an int: the target holds " +
+						"no whole numbers, write out vec4 ink; or " +
+						"format=rgba32ui with out uvec4 ink;"),
 				problems(lines(HEAD, "layout(location = 0) out vec4 flow;",
 						"layout(location = 1) out int ink;", BODY)));
 	}

@@ -111,7 +111,7 @@ public class PlanSupportTest {
 						error("initial stretches " + a + " linearly" + linear +
 								"start from a pass in format=rgba8", 7),
 						error("present=linear scales main.frag, a target in " +
-								"format=rgba16f," + linear + "use " +
+								"format=rgba16f" + linear + "use " +
 								"present=nearest", 7)),
 				refusals(unfiltered, plan));
 		assertTrue(refusals(TargetFormats.of(2, "GL_OES_texture_half_float " +
@@ -147,7 +147,7 @@ public class PlanSupportTest {
 								float32 + "start from a pass in " +
 								"format=rgba8", 7),
 						error("present=linear scales main.frag, a target in " +
-								"format=rgba32f," + float32 + "use " +
+								"format=rgba32f" + float32 + "use " +
 								"present=nearest", 7)),
 				refusals(ALL, plan));
 		// Where it cannot be drawn into: that, and not the filters.

@@ -119,6 +119,7 @@ final class PassTarget {
 								size.height(), formats.internalFormat(format),
 								formats.layout(format), formats.type(format));
 				message = message != null ? message : made;
+				texture.setWhole(format.whole);
 				device.applySampling(texture, Sampling.PASS);
 			}
 			int status = GLES20.GL_FRAMEBUFFER_COMPLETE;
@@ -473,6 +474,12 @@ final class PassTarget {
 		device.bindFramebuffer(framebuffer);
 		device.setViewport(0, 0, framebuffer.getWidth(),
 				framebuffer.getHeight());
-		device.clear(GLES20.GL_COLOR_BUFFER_BIT);
+		if (!format.whole) {
+			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
+			return;
+		}
+		for (int location : locations) {
+			device.clearWhole(location);
+		}
 	}
 }

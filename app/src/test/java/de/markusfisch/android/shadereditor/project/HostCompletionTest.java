@@ -295,9 +295,10 @@ public class HostCompletionTest {
 	}
 
 	@Test
-	public void offersTheNineFormatsInGlsOrderLeavingOutWhatTheDeviceCannot() {
+	public void offersTheFormatsInGlsOrderLeavingOutWhatTheDeviceCannot() {
 		assertEquals(List.of("r8", "rg8", "rgba8", "r16f", "rg16f",
-						"rgba16f", "r32f", "rg32f", "rgba32f"),
+						"rgba16f", "r32f", "rg32f", "rgba32f", "r32ui",
+						"rg32ui", "rgba32ui"),
 				HostCompletion.offer("#pragma se target format=", 25, INK,
 						HostCompletionTest::list,
 						EnumSet.allOf(Format.class), FRAGMENT).words());
@@ -307,7 +308,7 @@ public class HostCompletionTest {
 						EnumSet.of(Format.R8, Format.RG8, Format.RGBA8), FRAGMENT)
 						.words());
 		assertEquals(List.of("rg8", "rgba8", "rg16f", "rgba16f", "rg32f",
-						"rgba32f"),
+						"rgba32f", "rg32ui", "rgba32ui"),
 				HostCompletion.offer("#pragma se target format=rg", 27, INK,
 						HostCompletionTest::list,
 						EnumSet.allOf(Format.class), FRAGMENT).words());

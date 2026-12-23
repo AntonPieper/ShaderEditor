@@ -546,8 +546,8 @@ public class HostDirectivesTest {
 	}
 
 	@Test
-	public void rejectsAFileReadAsAnotherSamplerThanTheTwoAFileCanBe() {
-		assertError("A file is read as sampler2D or samplerCube",
+	public void rejectsAFileReadAsASamplerNoFileCanBe() {
+		assertError("A file is read as sampler2D, samplerCube or",
 				"#pragma se input \"a.png\"",
 				"uniform samplerExternalOES camera;");
 	}

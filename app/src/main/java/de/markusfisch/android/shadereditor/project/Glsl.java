@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
@@ -47,7 +48,18 @@ final class Glsl {
 				: PassOutputs.scan(code, scan.depths());
 		List<ProjectDiagnostic> diagnostics = new ArrayList<>(
 				directives.diagnostics());
-		for (PassOutputs.Problem problem : PassOutputs.problems(outputs)) {
+		HostDirective.Target target = directives.target();
+		HostDirective.Format format = target != null ? target.format() : null;
+		if (outputs.isEmpty() && !vertex && format != null && format.whole) {
+			diagnostics.add(new ProjectDiagnostic(
+					ProjectDiagnostic.Severity.ERROR, "format=" +
+					format.name().toLowerCase(Locale.ROOT) + " holds whole " +
+					"numbers, which only an out variable writes: begin " +
+					"with #version 300 es and write out uvec4 color;",
+					target.file(), target.line()));
+		}
+		for (PassOutputs.Problem problem :
+				PassOutputs.problems(outputs, format)) {
 			SourceLocation at = directives.sourceMap().locate(problem.line());
 			if (at != null && !at.isGenerated()) {
 				diagnostics.add(new ProjectDiagnostic(
@@ -106,6 +118,8 @@ final class Glsl {
 	}
 
 	static String declaration(TextureKind kind, String name) {
-		return "uniform " + HostDirectives.keyword(kind) + " " + name;
+		// GLSL gives only sampler2D and samplerCube a precision by itself.
+		return "uniform " + (kind == TextureKind.WHOLE ? "highp " : "") +
+				HostDirectives.keyword(kind) + " " + name;
 	}
 }

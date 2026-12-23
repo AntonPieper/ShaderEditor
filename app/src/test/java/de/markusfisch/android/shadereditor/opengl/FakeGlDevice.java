@@ -163,6 +163,18 @@ class FakeGlDevice extends GlDevice {
 	}
 
 	@Override
+	void clearWhole(int location) {
+		calls.add("clearWhole " + target() + " " + location);
+	}
+
+	@Override
+	void stretchWhole(@NonNull GlTexture2D from,
+			@NonNull GlFramebuffer framebuffer) {
+		bindFramebuffer(framebuffer);
+		calls.add("stretchWhole " + from.getId() + " " + target());
+	}
+
+	@Override
 	void finish() {
 		calls.add("finish");
 	}
@@ -505,7 +517,7 @@ class FakeGlDevice extends GlDevice {
 
 	@Nullable
 	@Override
-	String readTexels(int width, int y, int rows, int type,
+	String readTexels(int width, int y, int rows, int layout, int type,
 			@NonNull Buffer buffer) {
 		if (!readsBack) {
 			return "glReadPixels failed";
@@ -529,8 +541,10 @@ class FakeGlDevice extends GlDevice {
 	String writeTexels(@NonNull GlTexture2D texture, int level, int y,
 			int width, int rows, int layout, int type, @NonNull Buffer pixels) {
 		var in = (java.nio.ByteBuffer) pixels;
-		int channels = layout == GLES20.GL_RGBA ? 4
-				: layout == GLES30.GL_RED ? 1 : 2;
+		int channels = layout == GLES20.GL_RGBA ||
+				layout == GLES30.GL_RGBA_INTEGER ? 4
+				: layout == GLES30.GL_RED ||
+				layout == GLES30.GL_RED_INTEGER ? 1 : 2;
 		var into = texels.computeIfAbsent(texture.getId() + LEVEL * level,
 				id -> new float[Math.max(1, texture.getWidth() >> level) *
 						Math.max(1, texture.getHeight() >> level) * 4]);
@@ -540,7 +554,8 @@ class FakeGlDevice extends GlDevice {
 				float value = c >= channels ? (c == 3 ? 1 : 0)
 						: type == GLES20.GL_UNSIGNED_BYTE
 						? (in.get(at) & 0xff) / 255f
-						: type == GLES20.GL_FLOAT
+						: type == GLES20.GL_FLOAT ||
+						type == GLES20.GL_UNSIGNED_INT
 						? Float.intBitsToFloat(in.getInt(at * 4))
 						: fromHalf(in.getShort(at * 2));
 				into[(y * width + pixel) * 4 + c] = value;
@@ -575,7 +590,8 @@ class FakeGlDevice extends GlDevice {
 		Integer type = attached != null ? types.get(attached.getId()) : null;
 		boolean full = type != null && type == GLES20.GL_FLOAT;
 		boolean halfFloat = type != null &&
-				type != GLES20.GL_UNSIGNED_BYTE && !full;
+				type != GLES20.GL_UNSIGNED_BYTE &&
+				type != GLES20.GL_UNSIGNED_INT && !full;
 		return fails("checkFramebufferStatus") ||
 				(halfFloat && !drawsHalfFloat) || (full && !drawsFloat)
 				? GLES20.GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT
@@ -802,6 +818,7 @@ class FakeGlDevice extends GlDevice {
 			case "mat2" -> GLES20.GL_FLOAT_MAT2;
 			case "mat3" -> GLES20.GL_FLOAT_MAT3;
 			case "sampler2D" -> GLES20.GL_SAMPLER_2D;
+			case "usampler2D" -> GLES30.GL_UNSIGNED_INT_SAMPLER_2D;
 			case "samplerCube" -> GLES20.GL_SAMPLER_CUBE;
 			case "samplerExternalOES" -> GLES11Ext.GL_SAMPLER_EXTERNAL_OES;
 			default -> GLES20.GL_FLOAT;

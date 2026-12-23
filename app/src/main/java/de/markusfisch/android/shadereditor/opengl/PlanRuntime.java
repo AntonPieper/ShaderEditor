@@ -315,7 +315,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 				reasons.add(ProjectDiagnostic.error(
 						"too large to run on this device"));
 			}
-			linked &= pass != null;
+			var wrong = pass != null ? pass.wrongBackbuffer() : null;
+			if (wrong != null) {
+				reasons.add(wrong);
+			}
+			linked &= pass != null && wrong == null;
 			passes.add(pass);
 		}
 		if (!linked) {

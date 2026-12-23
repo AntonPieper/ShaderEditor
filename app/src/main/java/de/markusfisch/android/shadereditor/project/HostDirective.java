@@ -79,29 +79,40 @@ public record HostDirective(
 			return vertices < corners ? 0 : (vertices - shared) / step;
 		}
 	}
-	// What a target holds, GL's own names: how many numbers a pixel has
-	// and how many bits each. A one or two channel target reads as GL
-	// says, (r, 0, 0, 1) and (r, g, 0, 1).
+	// What a target holds, GL's own names: how many numbers a pixel has,
+	// how many bits each and whether they are whole numbers, which a
+	// usampler2D reads. A one or two channel target reads as GL says,
+	// (r, 0, 0, 1) and (r, g, 0, 1).
 	public enum Format {
 		R8(1, 8), RG8(2, 8), RGBA8(4, 8),
 		R16F(1, 16), RG16F(2, 16), RGBA16F(4, 16),
-		R32F(1, 32), RG32F(2, 32), RGBA32F(4, 32);
+		R32F(1, 32), RG32F(2, 32), RGBA32F(4, 32),
+		R32UI(1), RG32UI(2), RGBA32UI(4);
 
 		public final int channels;
 		public final int bits;
+		public final boolean whole;
 
 		Format(int channels, int bits) {
 			this.channels = channels;
 			this.bits = bits;
+			whole = false;
+		}
+
+		// Whole numbers.
+		Format(int channels) {
+			this.channels = channels;
+			bits = 32;
+			whole = true;
 		}
 
 		public boolean isFloat() {
-			return bits > 8;
+			return bits > 8 && !whole;
 		}
 	}
-	// One picture, the six faces of a cube, or one the platform owns, such
-	// as a camera frame.
-	public enum TextureKind {FLAT, CUBE, EXTERNAL}
+	// One picture, one of whole numbers, the six faces of a cube, or one
+	// the platform owns, such as a camera frame.
+	public enum TextureKind {FLAT, WHOLE, CUBE, EXTERNAL}
 
 	/**
 	 * uniform and texture are null until the input is attached to its

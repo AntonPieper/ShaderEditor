@@ -45,6 +45,7 @@ public record HostDirectives(
 	// The GLSL types an input can be declared with.
 	private static final Map<String, TextureKind> SAMPLER_TYPES = Map.of(
 			"sampler2D", TextureKind.FLAT,
+			"usampler2D", TextureKind.WHOLE,
 			"samplerCube", TextureKind.CUBE,
 			"samplerExternalOES", TextureKind.EXTERNAL);
 	// What GLSL reads as whitespace besides the space and line ends.
@@ -314,10 +315,9 @@ public record HostDirectives(
 			}
 			// Whether the file is a picture or a pass narrows this once
 			// it is read.
-			if (source != null && !type.equals("sampler2D") &&
-					!type.equals("samplerCube")) {
-				error(at, "A file is read as sampler2D or samplerCube, " +
-						"not " + type);
+			if (source != null && type.equals("samplerExternalOES")) {
+				error(at, "A file is read as sampler2D, samplerCube or, " +
+						"a pass of whole numbers, usampler2D, not " + type);
 			}
 			if (word != null && !type.equals("sampler2D")) {
 				error(at, "The " + word + " is read as sampler2D, not " +
@@ -331,7 +331,11 @@ public record HostDirectives(
 					error(at, name + " is an engine sampler, rename the " +
 							"uniform to bind the " + word);
 				}
-			} else if (source == null && sampler != null && sampler != texture) {
+			} else if (source == null && sampler != null &&
+					sampler != texture && !(sampler == TextureKind.FLAT &&
+					texture == TextureKind.WHOLE)) {
+				// Whether backbuffer holds whole numbers is known with
+				// the pass's target.
 				String builtin = keyword(sampler);
 				error(at, name + " is an engine sampler of type " + builtin +
 						", declare it as uniform " + builtin + " " + name);

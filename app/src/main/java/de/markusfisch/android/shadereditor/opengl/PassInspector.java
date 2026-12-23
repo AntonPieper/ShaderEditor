@@ -166,21 +166,14 @@ final class PassInspector {
 	// What each source's texture was sampled with before a round.
 	private final List<Sampling> samplings = new ArrayList<>();
 	private final Map<ProjectPath, Seen> seen = new HashMap<>();
-	@Nullable
-	private GlProgram program;
-	private int originLocation;
-	private int resolutionLocation;
-	private int cutLocation;
-	private int scaleLocation;
-	private int offsetLocation;
-	private int frameUnit;
+	private final SurfacePrograms surfaces;
 	@Nullable
 	private GlTexture2D atlas;
 	@Nullable
 	private GlFramebuffer framebuffer;
 	private int atlasWidth;
 	private int atlasHeight;
-	// Whether a program could not be made: nothing is tried again.
+	// Whether its target could not be made: nothing is tried again.
 	private boolean failed;
 	// The float sample: its program, target and buffers.
 	@Nullable
@@ -199,6 +192,7 @@ final class PassInspector {
 
 	PassInspector(@NonNull GlDevice device) {
 		this.device = device;
+		surfaces = new SurfacePrograms(device);
 	}
 
 	// The longer side PICTURE, the other at least 1.
@@ -257,8 +251,6 @@ final class PassInspector {
 			device.disable(GLES20.GL_DITHER);
 		}
 		device.bindFramebuffer(framebuffer);
-		device.useProgram(program);
-		device.uniform4fv(cutLocation, 1, ShaderRenderPipeline.WHOLE);
 		samplings.clear();
 		for (int i = 0; i < count; ++i) {
 			var texture = sources.get(i).texture;
@@ -334,7 +326,8 @@ final class PassInspector {
 			} else {
 				facts.add(new PassFacts(file, row.drawn(), row.problems(),
 						source.width, source.height, source.format,
-						PICTURE, same(values), null, null, false,
+						PICTURE, source.format.whole ? null : same(values),
+						null, null, false,
 						unchanged));
 			}
 		}
@@ -344,7 +337,7 @@ final class PassInspector {
 
 	// GL thread.
 	void release() {
-		device.deleteProgram(program);
+		surfaces.release();
 		device.deleteFramebuffer(framebuffer);
 		device.deleteTexture(atlas);
 		device.deleteProgram(encoder);
@@ -355,7 +348,7 @@ final class PassInspector {
 
 	// After the context was lost with its objects.
 	void discard() {
-		program = null;
+		surfaces.discard();
 		framebuffer = null;
 		atlas = null;
 		atlasWidth = 0;
@@ -438,16 +431,22 @@ final class PassInspector {
 		cells[i * 4 + 1] = y;
 		cells[i * 4 + 2] = width;
 		cells[i * 4 + 3] = height;
+		var surface = surfaces.of(source.format.whole);
+		if (surface == null) {
+			return;
+		}
+		device.useProgram(surface.program());
+		device.uniform4fv(surface.cut(), 1, ShaderRenderPipeline.WHOLE);
 		device.setViewport(x, y, width, height);
 		vector[0] = x;
 		vector[1] = y;
-		device.uniform2fv(originLocation, 1, vector);
+		device.uniform2fv(surface.origin(), 1, vector);
 		vector[0] = width;
 		vector[1] = height;
-		device.uniform2fv(resolutionLocation, 1, vector);
-		device.uniform1f(scaleLocation, fit != null ? fit.scale() : 0f);
-		device.uniform1f(offsetLocation, fit != null ? fit.offset() : 0f);
-		device.bindTexture(frameUnit, source.texture);
+		device.uniform2fv(surface.resolution(), 1, vector);
+		device.uniform1f(surface.scale(), fit != null ? fit.scale() : 0f);
+		device.uniform1f(surface.offset(), fit != null ? fit.offset() : 0f);
+		device.bindTexture(surface.frameUnit(), source.texture);
 		device.draw(quad);
 	}
 
@@ -616,24 +615,8 @@ final class PassInspector {
 	}
 
 	private boolean prepare(int count) {
-		if (failed) {
+		if (failed || surfaces.of(false) == null) {
 			return false;
-		}
-		if (program == null) {
-			var built = device.createProgram(FullScreenQuad.VERTEX_SHADER,
-					ShaderRenderPipeline.SURFACE_FRAGMENT_SHADER, null);
-			var made = built.getProgram();
-			if (made == null) {
-				failed = true;
-				return false;
-			}
-			program = made;
-			originLocation = device.getUniformLocation(made, "origin");
-			resolutionLocation = device.getUniformLocation(made, "resolution");
-			cutLocation = device.getUniformLocation(made, "cut");
-			scaleLocation = device.getUniformLocation(made, "scale");
-			offsetLocation = device.getUniformLocation(made, "offset");
-			frameUnit = made.getTextureUnit("frame");
 		}
 		int width = Math.min(count, COLUMNS) * PICTURE;
 		int height = ((count + COLUMNS - 1) / COLUMNS) * PICTURE;
