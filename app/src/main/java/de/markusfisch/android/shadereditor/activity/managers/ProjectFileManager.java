@@ -693,6 +693,7 @@ public final class ProjectFileManager {
 		endTuning(true);
 		tunedDocument = null;
 		tunedStates = null;
+		keepPlace();
 		file = null;
 		deciding = null;
 		stale = false;
@@ -703,7 +704,6 @@ public final class ProjectFileManager {
 		ran = null;
 		++adjustAsked;
 		OpenProject project = left.getProject();
-		keepPlace();
 		project.setListener(null, null);
 		project.setBeforeReading(null);
 		holds.release(project);
