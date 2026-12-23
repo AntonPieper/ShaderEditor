@@ -168,7 +168,8 @@ public class PassFpsTest {
 		}
 		var last = engine.draws("sim.frag").get(1);
 		engine.runtime.draw(engine.pipeline, engine.builtins(), engine.frame,
-				engine.runtime.shown(null), true);
+				engine.runtime.shown(null), Playback.Draw.AGAIN,
+				false);
 		var sim = engine.draws("sim.frag");
 		assertEquals(3, sim.size());
 		assertEquals(last.target(), sim.get(2).target());

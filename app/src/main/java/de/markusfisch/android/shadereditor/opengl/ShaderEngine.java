@@ -505,8 +505,9 @@ public final class ShaderEngine {
 		if (build != null) {
 			build.applyTuning();
 			sound.applyTuning();
-			// Paused, the frame drawn last shows the value.
-			againAsked.set(paused);
+			// Paused, the frame drawn last shows the value, also when the
+			// pause comes before the next frame: a playing one forgets this.
+			againAsked.set(true);
 		}
 	}
 
@@ -792,8 +793,10 @@ public final class ShaderEngine {
 		frame.soundSample = sound.heard(draw, soundSeconds(frame));
 		// Once for every program the frame draws.
 		sources.update(now);
-		build.draw(renderPipeline, builtins, frame, shownPass,
-				draw == Playback.Draw.AGAIN);
+		// Watched, the pictures are read from the textures: drawing to the
+		// screen would draw the running pass a second time for them.
+		build.draw(renderPipeline, builtins, frame, shownPass, draw,
+				watching.get() != null);
 		// A source that failed after it started, such as a camera that
 		// did not open.
 		// Or samples that could not be had any more: said as the build's.
@@ -967,6 +970,9 @@ public final class ShaderEngine {
 			return;
 		}
 		var build = shaders.current();
+		if (build != null) {
+			build.keepPicture();
+		}
 		byte[] output = null;
 		for (var request : requests) {
 			if (request.file() == null) {
