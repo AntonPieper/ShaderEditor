@@ -206,6 +206,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 				schedule.locations(output) == 1 &&
 				plan.passes().get(output).target().format() ==
 						HostDirective.Format.RGBA8 &&
+				plan.passes().get(output).target().levels() == 1 &&
 				clocks[output] == null && !still[output];
 		presentSampling = sampling(
 				plan.passes().get(plan.output()).target().present());

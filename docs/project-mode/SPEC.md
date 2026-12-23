@@ -358,7 +358,7 @@ Frame procedure:
 
 1. Freeze references to all previous-frame outputs and capture shared inputs/time.
 2. Draw reachable passes that are due (section 5, `fps`) and do not stand (below) in current-edge order, each as many times as `steps` and `levels` say, one run after the other, using fixed previous references and freshly produced current references.
-3. Complete the entry output and present it. While playing it draws into the screen itself when the screen holds all it would draw into its texture: nothing reads that as a pass, `rgba8` of the screen's size, one output, no brightness limit, no fit. What asks for the picture after all (pause, a thumbnail, the passes sheet) has that frame drawn into the texture first.
+3. Complete the entry output and present it. While playing it draws into the screen itself when the screen holds all it would draw into its texture: nothing reads that as a pass, `rgba8` of the screen's size, one output, one level, no brightness limit, no fit. What asks for the picture after all (pause, a thumbnail, the passes sheet) has that frame drawn into the texture first.
 4. Publish the frame and advance histories/frame number together.
 
 Do not swap individual pass histories immediately after their draws. Never sample the level of a texture attached as the current draw destination. A pass needs two outputs if any consumer needs its history; otherwise one is sufficient. There is no partial-frame recovery. Programs are linked and targets are complete before a plan becomes active, so a frame of an active plan either runs to the end or the context is lost, and context loss triggers the normal rebuild and reset. Do not poll GL errors per draw or keep a separate retained presentation copy.

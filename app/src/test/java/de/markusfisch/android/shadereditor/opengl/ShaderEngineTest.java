@@ -394,7 +394,8 @@ public class ShaderEngineTest {
 		for (var target : new String[]{
 				"#pragma se target scale=0.5",
 				"#pragma se target size=8x8",
-				"#pragma se target format=r8"}) {
+				"#pragma se target format=r8",
+				"#pragma se target levels=2"}) {
 			run(lines(target, TIME));
 			assertNotEquals(target, 0, lastOf("time").target());
 		}
