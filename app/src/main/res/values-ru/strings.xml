@@ -341,7 +341,6 @@
 	<string name="nav_examples_line">Официальные · в телефоне</string>
 	<string name="nav_community_line">Поделились люди · в сети</string>
 	<string name="nav_search_hint">Поиск</string>
-	<string name="nav_example">Пример</string>
 	<string name="nav_explore_all">Все</string>
 	<string name="nav_explore_wallpaper">Любой из них можно сделать живыми обоями.</string>
 	<string name="nav_order_changed">Last changed</string>
@@ -352,9 +351,9 @@
 	<string name="nav_new_since">Новое с прошлого раза</string>
 	<string name="nav_new_count">новых: %d</string>
 	<string name="nav_others_loading">Загружаются шейдеры других людей…</string>
-	<string name="nav_others_offline">Нет соединения. Эти уже в телефоне.</string>
+	<string name="nav_others_offline">Нет соединения.</string>
 	<string name="nav_others_grey">Нет соединения. Серым оно нужно.</string>
-	<string name="nav_others_failed">Сайт сейчас недоступен. Эти уже в телефоне.</string>
+	<string name="nav_others_failed">Сайт сейчас недоступен.</string>
 	<string name="nav_others_newer_app">What other people made needs a newer ShaderEditor</string>
 	<string name="nav_other_loading">Загрузка: %s…</string>
 	<string name="nav_other_offline">%s is not on this phone yet and needs a connection</string>

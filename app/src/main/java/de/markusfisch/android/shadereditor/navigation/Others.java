@@ -223,6 +223,11 @@ public final class Others {
 				row.changed(), row.enters(), row.marks(), row.actions());
 	}
 
+	/** Whether the shader the site knows by id is one of the examples named. */
+	public static boolean comes(String id, Set<String> names) {
+		return names.contains(exampleOf(id));
+	}
+
 	// The name of the example the site knows by id, or "" for none.
 	private static String exampleOf(String id) {
 		return id.startsWith(EXAMPLE) ? id.substring(EXAMPLE.length()) : "";

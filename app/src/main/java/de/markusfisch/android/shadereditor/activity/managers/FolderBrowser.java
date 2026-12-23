@@ -802,6 +802,10 @@ final class FolderBrowser {
 							search.stop();
 						} else if (finding) {
 							search.again();
+						} else if (action == Notice.Action.TRY_AGAIN &&
+								others != null && others.areIn(level)) {
+							others.look(true);
+							refresh();
 						} else if (folder != null &&
 								action == Notice.Action.STOP) {
 							folder.stop(level);

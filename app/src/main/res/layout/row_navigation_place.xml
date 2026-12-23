@@ -59,6 +59,7 @@
 		style="@style/Widget.ShaderEditor.PlacePicture" />
 
 	<ImageView
+		android:id="@+id/place_chevron"
 		android:layout_width="@dimen/se_icon"
 		android:layout_height="@dimen/se_icon"
 		android:layout_marginStart="@dimen/navigation_mark_spacing"

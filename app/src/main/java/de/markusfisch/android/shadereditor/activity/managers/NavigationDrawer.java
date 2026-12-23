@@ -475,11 +475,6 @@ public class NavigationDrawer implements ShaderList {
 					codeIsDefaultFocus(false);
 					if (others != null) {
 						others.look(false);
-						if (Explore.COMMUNITY.equals(Explore.place(
-								browser.level().path()))) {
-							// It stands there, as after a start.
-							others.look(true);
-						}
 						unlisted = true;
 					}
 					// The code's keyboard does not stay over the drawer,
@@ -545,7 +540,8 @@ public class NavigationDrawer implements ShaderList {
 			back.setEnabled(open);
 			codeIsDefaultFocus(!open);
 			if (open && others != null) {
-				others.wake();
+				others.seen();
+				browser.refresh();
 			}
 		});
 
@@ -1265,6 +1261,9 @@ public class NavigationDrawer implements ShaderList {
 					: null;
 			Level back = cameFrom != null ? cameFrom.comeback(
 					listed(open)) : null;
+			if (openOther != null) {
+				back = Explore.listsOthers(back, examplesKey);
+			}
 			// Explore itself holds no shader: one kept from a version
 			// where it did lies in its place now.
 			return back != null && !back.equals(explore)

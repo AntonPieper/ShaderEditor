@@ -539,10 +539,9 @@ A shader of the Community site opens as a project of the kind `COMMUNITY`, read-
 
 | What happens | What is asked |
 | --- | --- |
-| The app starts; the drawer opens before anybody went into Explore | nothing |
-| Somebody goes in, and the list was never stored or is a day old | `index.json`, which says whether the site moved, then `all.json`; each with the ETag of the stored one, so a list that is still current costs two short answers |
+| The app starts; the drawer shows its first level, or a level of Examples | nothing |
+| Somebody goes into Explore or Community, or the drawer stands there (also at a first start and after a restart), and the list was never stored or is a day old | `index.json`, which says whether the site moved, then `all.json`; each with the ETag of the stored one, so a list that is still current costs two short answers |
 | Somebody goes in after the site could not be reached | the same; a file that was current in the last ten minutes is not asked for |
-| The drawer opens, or a level above Community is shown | nothing: the first level asks the network for nothing (Explore in two places, 2026-12-23) |
 
 The list, `index.json` and what was seen of them, lie beside the kept ZIPs, in `no_backup/community`: the pictures share 20 MB of the cache, where the oldest go first, and never push those out.
 

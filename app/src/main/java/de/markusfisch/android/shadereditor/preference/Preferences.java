@@ -306,8 +306,6 @@ public class Preferences {
 		preferences.edit().putBoolean(DRAWER_PICTURES, pictures).apply();
 	}
 
-	/** How the shaders of Explore are ordered, also after a start. */
-	@NonNull
 	/** The order chosen in Explore, or null where none was. */
 	@Nullable
 	public Catalog.Order exploreOrder() {

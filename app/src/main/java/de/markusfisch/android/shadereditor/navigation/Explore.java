@@ -79,6 +79,29 @@ public final class Explore {
 	}
 
 	/**
+	 * Where a shader of somebody else comes back to, kept as back: among
+	 * the levels of the examples only one of Community lists it, not the
+	 * subject an older version kept, else null.
+	 */
+	public static Level listsOthers(Level back, String examples) {
+		return back == null || examples == null ||
+				!examples.equals(back.key()) ||
+				COMMUNITY.equals(place(shown(back, examples).path()))
+				? back
+				: null;
+	}
+
+	/**
+	 * The heading of a place's results: its sign, name and line, which
+	 * lead nowhere.
+	 */
+	public static Row heading(String place, String name, String line) {
+		Row row = block(place, name, line, null, null, List.of());
+		return new Row(row.key(), Row.Kind.OTHER, row.picture(), name, line,
+				0, null, row.marks(), row.actions());
+	}
+
+	/**
 	 * The row of a place: its name, what it is, at its end trailing or
 	 * pictures, and where it leads.
 	 *
@@ -117,18 +140,15 @@ public final class Explore {
 	 * @param all      the shaders read below the root, or null while
 	 *                 they are not
 	 * @param pictures kept pictures, by path of file
-	 * @param example  what stands under an example's name, or null
 	 */
 	public static List<Listing.Section> level(List<Listing.Section> sections,
 			boolean root, List<Contents.Entry> all,
-			Map<String, byte[]> pictures, String folders, String every,
-			String example) {
+			Map<String, byte[]> pictures, String folders, String every) {
 		List<Listing.Section> made = new ArrayList<>();
 		for (Listing.Section section : sections) {
 			List<Row> rows = new ArrayList<>();
 			for (Row row : section.rows()) {
-				rows.add(isExample(row) ? example(row, pictures, example)
-						: row);
+				rows.add(isExample(row) ? example(row, pictures) : row);
 			}
 			made.add(new Listing.Section(section.heading(), section.count(),
 					section.ordered(), section.listed(), rows,
@@ -150,7 +170,7 @@ public final class Explore {
 				if (SUBJECTS.contains(entry.path().substring(0,
 						Math.max(0, entry.path().indexOf('/'))))) {
 					rows.add(Latest.row(entry, pictures.get(entry.path()),
-							example));
+							null));
 				}
 			}
 		}
@@ -167,14 +187,13 @@ public final class Explore {
 				SUBJECTS.contains(row.key().substring(0, slash));
 	}
 
-	private static Row example(Row folder, Map<String, byte[]> pictures,
-			String line) {
+	private static Row example(Row folder, Map<String, byte[]> pictures) {
 		String main = folder.key() + "/" + ProjectManifest.MAIN;
 		byte[] png = pictures.get(main);
 		Row.Inside inside = folder.picture().inside();
 		if (png == null && inside != null && !inside.shown().isEmpty()) {
 			png = inside.shown().get(0).picture().png();
 		}
-		return Latest.row(new Contents.Entry(main, false, 0), png, line);
+		return Latest.row(new Contents.Entry(main, false, 0), png, null);
 	}
 }

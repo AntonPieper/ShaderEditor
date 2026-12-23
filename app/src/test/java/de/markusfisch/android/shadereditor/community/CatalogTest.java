@@ -445,6 +445,16 @@ public class CatalogTest {
 	}
 
 	@Test
+	public void theNewestFewAreFoundAmongThoseWanted()
+			throws InterruptedException {
+		list("anna/A 1", "ben/B 5", "cy/C 2");
+		look(true);
+		look(false);
+		assertEquals(List.of("anna/A", "cy/C"), ids(catalog.newest(2,
+				shader -> !shader.id().startsWith("ben/"))));
+	}
+
+	@Test
 	public void likesAreAnOrderOnceSomebodyLikedOne()
 			throws InterruptedException {
 		list("anna/A 0", "ben/B 0");

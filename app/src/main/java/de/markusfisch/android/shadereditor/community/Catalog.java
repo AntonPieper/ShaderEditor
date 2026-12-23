@@ -159,6 +159,33 @@ public final class Catalog {
 		return news;
 	}
 
+	public interface Wanted {
+		boolean is(Index.Shader shader);
+	}
+
+	/**
+	 * The newest of what stands and of what came in since, at most this
+	 * many that wanted takes: for a few, not all of them are looked at.
+	 */
+	public List<Index.Shader> newest(int most, Wanted wanted) {
+		List<Index.Shader> newest = new ArrayList<>();
+		for (All list : new All[]{stands, all == stands ? null : all}) {
+			if (list == null) {
+				continue;
+			}
+			for (Index.Shader shader : list.ordered().get(Order.NEWEST)) {
+				if (newest.size() == most) {
+					return newest;
+				} else if ((list == stands || stands == null ||
+						!stands.byId().containsKey(shader.id())) &&
+						wanted.is(shader) && !isHidden(shader)) {
+					newest.add(shader);
+				}
+			}
+		}
+		return newest;
+	}
+
 	/** What stands is shown now: the next time it is not new. */
 	public void see() {
 		see(stands);

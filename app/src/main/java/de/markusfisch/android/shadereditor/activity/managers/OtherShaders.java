@@ -36,6 +36,7 @@ import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Latest;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
+import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.navigation.Row;
@@ -63,6 +64,8 @@ final class OtherShaders implements FolderSource.Decoration,
 	private Runnable linkedMissing;
 	// Whether somebody sees what is listed: the drawer is open.
 	private boolean seen;
+	// Whether the site was asked for since somebody last looked.
+	private boolean asked;
 
 	/**
 	 * Those of activity, or null where nothing may be loaded.
@@ -181,8 +184,15 @@ final class OtherShaders implements FolderSource.Decoration,
 	/** Somebody looks anew, having gone into one of the levels or not. */
 	void look(boolean entered) {
 		seen = true;
+		asked = entered;
 		hold.allNew &= entered;
 		catalog.look(entered);
+	}
+
+	/** The drawer is open without having been opened, as after a turn. */
+	void seen() {
+		seen = true;
+		wake();
 	}
 
 	/** They are shown without the drawer having been opened. */
@@ -215,15 +225,20 @@ final class OtherShaders implements FolderSource.Decoration,
 	 */
 	@NonNull
 	Row block(@Nullable Level root) {
-		int news = news().size();
-		List<Row> shown = community(Catalog.Order.NEWEST, null);
+		int news = 0;
+		for (Index.Shader shader : catalog.news()) {
+			news += Others.comes(shader.id(), hold.names) ? 0 : 1;
+		}
+		// Only what is shown is made into rows: the list is long.
+		List<Row> shown = rows(catalog.newest(2,
+				shader -> !Others.comes(shader.id(), hold.names)));
 		return Explore.block(Explore.COMMUNITY,
 				activity.getString(R.string.nav_community),
 				activity.getString(R.string.nav_community_line),
 				news > 0
 						? activity.getString(R.string.nav_new_count, news)
 						: null,
-				root, shown.subList(0, Math.min(2, shown.size())));
+				root, shown);
 	}
 
 	/** Where the shader the site knows by id is listed below root. */
@@ -588,6 +603,11 @@ final class OtherShaders implements FolderSource.Decoration,
 			return listing;
 		}
 		String place = Explore.place(level.path());
+		// The examples are on the phone. Everywhere else of Explore asks,
+		// also where nobody went in: at a first start, after a restart.
+		if (seen && !asked && !Explore.EXAMPLES.equals(place)) {
+			look(true);
+		}
 		if (place == null) {
 			return explore(level, listing);
 		} else if (Explore.EXAMPLES.equals(place)) {
@@ -727,7 +747,7 @@ final class OtherShaders implements FolderSource.Decoration,
 				? line
 				: activity.getString(R.string.nav_community_line),
 				listing.readOnly(), true, listing.bar(), null, sections,
-				null);
+				unanswered());
 	}
 
 	@NonNull
@@ -819,6 +839,22 @@ final class OtherShaders implements FolderSource.Decoration,
 		return rows;
 	}
 
+	// Why there is no list to show, with a way to ask again, or null.
+	@Nullable
+	private Notice unanswered() {
+		Site.Failure failure = catalog.failure();
+		if (catalog.isKnown() || failure == null || catalog.isAsking() ||
+				catalog.isReading()) {
+			return null;
+		}
+		return new Notice(Notice.Kind.UNANSWERED, activity.getString(
+				catalog.isOffline()
+						? R.string.nav_others_offline
+						: failure.needsNewerApp()
+						? R.string.nav_others_newer_app
+						: R.string.nav_others_failed));
+	}
+
 	// What goes on, as far as it matters to what is seen, or null.
 	@Nullable
 	private String line() {
@@ -832,14 +868,11 @@ final class OtherShaders implements FolderSource.Decoration,
 			return others
 					? null
 					: activity.getString(R.string.nav_others_loading);
-		} else if (failure == null || others && !catalog.isOffline()) {
+		} else if (failure == null || !others || !catalog.isOffline()) {
+			// Without a list the level itself says why.
 			return null;
 		}
-		return activity.getString(catalog.isOffline()
-				? others ? R.string.nav_others_grey : R.string.nav_others_offline
-				: failure.needsNewerApp()
-				? R.string.nav_others_newer_app
-				: R.string.nav_others_failed);
+		return activity.getString(R.string.nav_others_grey);
 	}
 
 	// Why a shader, by its name, cannot be had.

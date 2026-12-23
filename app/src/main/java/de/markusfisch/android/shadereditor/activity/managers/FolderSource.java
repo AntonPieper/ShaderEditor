@@ -613,7 +613,7 @@ final class FolderSource {
 			sections = Explore.level(sections, path.isEmpty(),
 					read != null ? read.all() : null, shots,
 					words.folders(),
-					context.getString(R.string.nav_explore_all), null);
+					context.getString(R.string.nav_explore_all));
 		}
 		// A folder that cannot be changed, such as the examples, says
 		// so; New there makes a shader in the library.

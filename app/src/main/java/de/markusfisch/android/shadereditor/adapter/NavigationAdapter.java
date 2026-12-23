@@ -133,7 +133,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private boolean tiles;
 	// Whether tiles are the short ones of the row under the toolbar.
 	private boolean stepping;
-	// Whether the subjects of Explore wrap, as where nothing else stands.
 	// What the order chosen is called, or null where none is chosen.
 	@Nullable
 	private String order;
@@ -419,6 +418,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private final TextView name;
 		private final TextView detail;
 		private final TextView count;
+		private final View chevron;
 		private final ImageView[] shown;
 		private final boolean large;
 		private Item bound;
@@ -429,6 +429,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			name = view.findViewById(R.id.place_name);
 			detail = view.findViewById(R.id.place_detail);
 			count = view.findViewById(R.id.place_count);
+			chevron = view.findViewById(R.id.place_chevron);
 			shown = new ImageView[]{
 					view.findViewById(R.id.place_picture_0),
 					view.findViewById(R.id.place_picture_1)};
@@ -460,7 +461,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					show(shown[i], pictures.get(i), item);
 				}
 			}
-			itemView.setOnClickListener(v -> {
+			// Over results it is a heading and leads nowhere.
+			boolean heading = row.kind() == Row.Kind.OTHER;
+			chevron.setVisibility(heading ? View.GONE : View.VISIBLE);
+			ViewCompat.setAccessibilityHeading(itemView, heading);
+			itemView.setOnClickListener(heading ? null : v -> {
 				// Where it is not known yet, the first tap waits for it.
 				if (place != null) {
 					listener.onEnter(place);
@@ -469,14 +474,20 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				}
 			});
 			// As every row says what it is first.
-			itemView.setContentDescription(TextUtils.join(", ",
-					end == null
-							? new CharSequence[]{itemView.getContext()
-							.getString(R.string.nav_kind_folder), row.name(),
-							row.detail()}
-							: new CharSequence[]{itemView.getContext()
-							.getString(R.string.nav_kind_folder), row.name(),
-							row.detail(), end}));
+			List<CharSequence> said = new ArrayList<>();
+			if (!heading) {
+				said.add(itemView.getContext()
+						.getString(R.string.nav_kind_folder));
+			}
+			said.add(row.name());
+			said.add(row.detail());
+			if (end != null) {
+				said.add(end);
+			}
+			itemView.setContentDescription(TextUtils.join(", ", said));
+			itemView.setClickable(!heading);
+			itemView.setFocusable(!heading);
+			ViewCompat.setScreenReaderFocusable(itemView, true);
 		}
 
 		// One that does not come with the app stands once it is loaded.
@@ -643,8 +654,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 		private void bind(@NonNull Notice notice) {
 			Notice.Kind kind = notice.kind();
-			// What a search looks through is a plain line, high up.
-			boolean plain = kind == Notice.Kind.SEARCH_WHAT;
+			// What a search looks through, and why the site gave nothing, is
+			// a plain line, high up.
+			boolean plain = kind == Notice.Kind.SEARCH_WHAT ||
+					kind == Notice.Kind.UNANSWERED;
 			((LinearLayout) itemView).setGravity(plain
 					? Gravity.START
 					: Gravity.CENTER_HORIZONTAL);

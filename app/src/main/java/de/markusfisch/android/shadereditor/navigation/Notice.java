@@ -34,7 +34,9 @@ public record Notice(Kind kind, String reason, List<Action> actions) {
 		/** Searching was stopped. */
 		SEARCH_STOPPED,
 		/** All was searched; the reason says what came of it. */
-		SEARCHED
+		SEARCHED,
+		/** The site gave no list: the reason says why. */
+		UNANSWERED
 	}
 
 	public enum Action {
@@ -49,7 +51,8 @@ public record Notice(Kind kind, String reason, List<Action> actions) {
 	private static List<Action> actions(Kind kind) {
 		return switch (kind) {
 			case READING, SEARCHING -> List.of(Action.STOP);
-			case STOPPED, FAILED, SEARCH_STOPPED -> List.of(Action.TRY_AGAIN);
+			case STOPPED, FAILED, SEARCH_STOPPED, UNANSWERED ->
+					List.of(Action.TRY_AGAIN);
 			case LOST_FOLDER, LOST_FILE ->
 					List.of(Action.CHOOSE_AGAIN, Action.REMOVE);
 			case NO_SHADERS -> List.of(Action.NEW_SHADER, Action.EXAMPLES);
