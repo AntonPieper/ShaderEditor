@@ -25,17 +25,32 @@ final class ToolbarSpace {
 	}
 
 	/**
-	 * Return whether the toolbar, or after it the extra keys, step aside
-	 * for the code: only while an on-screen keyboard is open over code
-	 * that is shown, and the code would show fewer than
-	 * {@link #MIN_LINES} lines with them in their place.
+	 * Return whether the toolbar steps aside for the code: only while an
+	 * on-screen keyboard is open over code that is shown, and the code
+	 * would show fewer than {@link #MIN_LINES} lines with the toolbar in
+	 * its place.
 	 *
 	 * @param typing     an on-screen keyboard is open over code shown
-	 * @param room       height of the code with them in their place
+	 * @param room       height of the code with the toolbar in its place
 	 * @param lineHeight height of one line of code
 	 */
 	static boolean stepsAside(boolean typing, int room, int lineHeight) {
 		return typing && isShort(room, lineHeight);
+	}
+
+	/**
+	 * Return whether the extra keys step aside for the code, after the
+	 * toolbar: only while an on-screen keyboard is open over code that is
+	 * shown, and not even one line of it would be left with them. They are
+	 * typed with, so they stay longer than the toolbar.
+	 *
+	 * @param typing     an on-screen keyboard is open over code shown
+	 * @param room       height of the code with the extra keys in their
+	 *                   place
+	 * @param lineHeight height of one line of code
+	 */
+	static boolean keysStepAside(boolean typing, int room, int lineHeight) {
+		return typing && room < lineHeight;
 	}
 
 	/**

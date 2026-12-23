@@ -37,6 +37,14 @@ public class ToolbarSpaceTest {
 	}
 
 	@Test
+	public void theKeysStayWhileOneLineIsLeft() {
+		assertTrue(ToolbarSpace.keysStepAside(true, 36, 37));
+		assertTrue(ToolbarSpace.keysStepAside(true, -40, 37));
+		assertFalse(ToolbarSpace.keysStepAside(true, 37, 37));
+		assertFalse(ToolbarSpace.keysStepAside(false, -40, 37));
+	}
+
+	@Test
 	public void findPutsReplaceBesideItOnlyForTooLittleCode() {
 		// Landscape, docked keyboard: Find and Replace one under the
 		// other leave no code at all.

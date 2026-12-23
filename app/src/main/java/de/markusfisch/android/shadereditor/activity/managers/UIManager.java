@@ -433,14 +433,14 @@ public class UIManager implements PassesSheet.Line,
 		return room;
 	}
 
-	// Last to give way: where the code typed into still has too little
-	// room, the extra keys do. They keep their visibility, which is
+	// Last to give way: where not one line of the code typed into would
+	// be left, the extra keys do. They keep their visibility, which is
 	// ExtraKeysManager's, and take no height. Decided from the sizes just
 	// measured, like the top bars.
 	private boolean fitExtraKeys(@NonNull FittingLinearLayout layout) {
 		int height = activity.getResources().getDimensionPixelSize(
 				R.dimen.se_key_height);
-		if (ToolbarSpace.stepsAside(
+		if (ToolbarSpace.keysStepAside(
 				editorFragment.isCodeShown() && SoftKeyboard.isOpen(extraKeys),
 				codeRoom(layout, null), editorFragment.getLineHeight())) {
 			height = 0;

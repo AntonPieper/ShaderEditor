@@ -5,6 +5,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.Insets;
+import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewStub;
 import android.view.WindowInsets;
@@ -110,14 +111,31 @@ public class KeysStepAsideTest {
 
 	@Test
 	@Config(qualifiers = LANDSCAPE)
-	public void theToolbarGoesFirst() throws Exception {
+	public void withoutFindTheKeysStayAtEveryTextSize() throws Exception {
 		start();
+		for (int sp : new int[]{12, 16, 22}) {
+			theToolbarAloneGivesWay(sp);
+		}
+	}
+
+	@Test
+	@Config(qualifiers = LANDSCAPE)
+	public void withoutFindTheKeysStayAtTwiceTheFontSize() throws Exception {
+		RuntimeEnvironment.setFontScale(2f);
+		start();
+		theToolbarAloneGivesWay(12);
+	}
+
+	private void theToolbarAloneGivesWay(int sp) {
+		code.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
 		code.requestFocus();
+		keyboard(0);
 		keyboard(662);
 		assertEquals(View.GONE, screen.get()
 				.findViewById(R.id.top_bars).getVisibility());
-		assertTrue(keys().getHeight() > 0);
-		assertTrue(code.getHeight() > 0);
+		assertTrue(sp + " sp", keys().getHeight() > 0);
+		assertTrue(sp + " sp", code.getHeight() >= code.getLineHeight());
+		assertTrue(sp + " sp", code.isFocused());
 	}
 
 	private void start() throws Exception {
