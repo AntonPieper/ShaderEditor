@@ -19,6 +19,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -53,8 +54,9 @@ public class LibraryRemoveTest {
 	private AppCompatActivity activity;
 	private Projects projects;
 
-	// The library and what is open are of the process: the next test has
-	// its own storage.
+	// The library and what is open are of the process, in the storage of
+	// whoever asked first: each test has its own.
+	@Before
 	@After
 	public void forget() throws ReflectiveOperationException {
 		for (String name : new String[]{"live", "libraryId"}) {
