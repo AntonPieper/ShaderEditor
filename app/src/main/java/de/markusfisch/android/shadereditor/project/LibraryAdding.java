@@ -60,10 +60,15 @@ public final class LibraryAdding {
 	 * comment or null, its files to include, the one an include line is
 	 * written for unless another is chosen, the libraries that come
 	 * with it, and why it cannot be added where its name or one of
-	 * theirs is taken, else null.
+	 * theirs is taken, else null; and where a shader in no project moves
+	 * to take it, else null.
 	 */
 	public record Look(String comment, List<Include> files, String entry,
-			List<String> needed, String taken) {
+			List<String> needed, String taken, Home home) {
+	}
+
+	// The main.frag of a new folder, and whether a vertex shader goes along.
+	public record Home(ProjectPath main, boolean vertex) {
 	}
 
 	// A library to copy, with what the project's manifest says of where
@@ -152,7 +157,16 @@ public final class LibraryAdding {
 	/** What adding library to the project of file would bring. */
 	public static Look look(ProjectStore files, ProjectPath file,
 			Edited edited, Source library) throws Refused {
-		Into into = into(files, file, edited);
+		Home home = home(files, file, library.name());
+		Into into;
+		if (home == null) {
+			into = into(files, file, edited);
+		} else {
+			// The folder is not there yet, and nothing is in its way.
+			into = new Into(ProjectManifest.beside(home.main()),
+					prefix(home.main().getFolder()) + "lib", null, Map.of(),
+					Map.of());
+		}
 		List<Found> found = found(library, into.at());
 		Map<String, byte[]> own = found.get(0).files();
 		String entry = entry(library.name(), own.keySet());
@@ -190,7 +204,49 @@ public final class LibraryAdding {
 				needed.add(one.name());
 			}
 		}
-		return new Look(comment, includes, entry, needed, taken);
+		return new Look(comment, includes, entry, needed, taken, home);
+	}
+
+	// Where file moves to take library; null where it is in a project, or
+	// is no shader at all.
+	private static Home home(ProjectStore files, ProjectPath file,
+			String library) throws Refused {
+		if (ShaderLanguage.of(file.toString()) != ShaderLanguage.GLSL ||
+				ProjectManifest.marker(file, files.noProject(),
+						files::exists) != null) {
+			return null;
+		}
+		String name = file.getFileName();
+		ProjectStore.Offers offers = files.offers(file);
+		if (!offers.move() || !offers.rename()) {
+			// A file opened alone says which folder to open.
+			String alone = files.noProject();
+			throw new Refused(alone != null &&
+					!alone.equals(ProjectManifest.NONE)
+					? alone : "this folder cannot be changed");
+		} else if (!name.endsWith(ShaderLanguage.PASS)) {
+			throw new Refused("add " + library +
+					" to the shader that uses this file");
+		}
+		String parent = file.getFolder();
+		ProjectPath at = parent.isEmpty() ? null : ProjectPath.of(parent);
+		if (!files.offers(at).create() || !(files.list(at)
+				instanceof ProjectStore.Entries entries)) {
+			throw new Refused("this folder cannot be changed");
+		}
+		List<String> names = new ArrayList<>();
+		for (ProjectStore.Entry entry : entries.entries()) {
+			names.add(entry.name());
+		}
+		Naming naming = new Naming(names);
+		// A folder of that name holds libraries.
+		naming.take("lib");
+		String folder = prefix(parent) + naming.unused(Naming.stem(
+				name.substring(0, name.length() -
+						ShaderLanguage.PASS.length()), "shader"), "");
+		return new Home(ProjectPath.of(folder + "/" + ProjectManifest.MAIN),
+				files.exists(ProjectPath.of(
+						ShaderLanguage.vertexOf(file.toString()))));
 	}
 
 	/**

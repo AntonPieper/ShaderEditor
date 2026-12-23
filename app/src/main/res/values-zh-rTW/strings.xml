@@ -949,5 +949,9 @@
 	<string name="library_needed">因 %1$s 需要而一併加入</string>
 	<string name="library_add_mine">新增我的函式庫</string>
 	<string name="library_was_there">%1$s 已經存在，維持原樣</string>
+	<string name="library_moves">%1$s 將移入專屬資料夾</string>
+	<string name="library_until_now">原為 %1$s</string>
+	<string name="library_move_add">移動並加入</string>
+	<string name="library_added_moved">已加入 %1$s。%2$s 現在是資料夾 %3$s 中的 main.frag</string>
 	<string name="library_stays">用來試用它的小著色器。留在這裡</string>
 </resources>

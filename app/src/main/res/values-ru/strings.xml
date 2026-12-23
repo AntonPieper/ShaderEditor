@@ -1052,5 +1052,9 @@
 	<string name="library_needed">Добавятся вместе с ней: %1$s без них не работает</string>
 	<string name="library_add_mine">Добавить мою библиотеку</string>
 	<string name="library_was_there">%1$s уже был и остался как есть</string>
+	<string name="library_moves">%1$s переезжает в собственную папку</string>
+	<string name="library_until_now">раньше %1$s</string>
+	<string name="library_move_add">Переместить и добавить</string>
+	<string name="library_added_moved">Добавлено: %1$s. %2$s теперь main.frag в папке %3$s</string>
 	<string name="library_stays">Маленький шейдер, чтобы её попробовать. Остаётся здесь</string>
 </resources>

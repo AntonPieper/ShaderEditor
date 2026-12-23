@@ -122,23 +122,31 @@ final class LibraryPicking {
 			}
 			LibraryAdding.Look found = look[0];
 			if (source.value() == null && found.files().size() == 1 &&
-					found.needed().isEmpty() && found.taken() == null) {
-				add(key, file, source, List.of(found.entry()));
+					found.needed().isEmpty() && found.taken() == null &&
+					found.home() == null) {
+				add(key, file, source, List.of(found.entry()), null);
 				return;
 			}
 			sheet = LibrarySheet.show(activity, source.name(), from,
 					file.getPath().getFileName(), found,
-					chosen -> add(key, file, source, chosen));
+					chosen -> add(key, file, source, chosen, found.home()));
 		});
 	}
 
 	private void add(@NonNull String key, @NonNull ProjectFile file,
 			@NonNull LibraryAdding.Source source,
-			@NonNull List<String> chosen) {
+			@NonNull List<String> chosen,
+			@Nullable LibraryAdding.Home home) {
 		ProjectFile now = shown.get();
 		if (now != null && now.getProject() == file.getProject() &&
 				now.getPath().equals(file.getPath())) {
-			adding.add(key, now.getProject(), now.getPath(), source, chosen);
+			if (home == null) {
+				adding.add(key, now.getProject(), now.getPath(), source,
+						chosen);
+			} else {
+				adding.moveAndAdd(key, now.getProject(), now.getPath(), home,
+						source, chosen);
+			}
 		} else {
 			fail(source.name(), file.getPath() + " was closed");
 		}

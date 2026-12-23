@@ -13,6 +13,7 @@ import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -241,6 +242,41 @@ public class LibAddTest {
 		project("main.frag", "", "lib/noise/noise.glsl", "other");
 		why = refusal("main.frag", "noise");
 		assertTrue(why, why.contains("lib/noise was there already"));
+	}
+
+	@Test
+	public void aShaderInNoProjectIsToldWhereItWouldMove() throws Exception {
+		libraries("noise/noise.glsl", "");
+		project("Sunset.frag", "", "part.glsl", "", "Sunset.vert", "");
+		assertEquals(new LibraryAdding.Home(
+				ProjectPath.of("Sunset/main.frag"), true),
+				look("Sunset.frag", source("noise")).home());
+		for (String file : new String[]{"part.glsl", "Sunset.vert"}) {
+			try {
+				look(file, source("noise"));
+				fail(file);
+			} catch (LibraryAdding.Refused e) {
+				assertEquals("add noise to the shader that uses this file",
+						e.getMessage());
+			}
+		}
+		// A storage that cannot move refuses before anything changes.
+		DirectoryProjectFiles files = files();
+		ProjectStore stuck = (ProjectStore) Proxy.newProxyInstance(
+				ProjectStore.class.getClassLoader(),
+				new Class<?>[]{ProjectStore.class},
+				(proxy, method, args) -> method.getName().equals("offers")
+						? ProjectStore.Offers.NONE
+						: method.invoke(files, args));
+		try {
+			LibraryAdding.look(stuck, ProjectPath.of("Sunset.frag"),
+					path -> null, source("noise"));
+			fail("moves");
+		} catch (LibraryAdding.Refused e) {
+			assertEquals("this folder cannot be changed", e.getMessage());
+		}
+		assertEquals(List.of("Sunset.frag", "Sunset.vert", "part.glsl"),
+				all(project, ""));
 	}
 
 	@Test

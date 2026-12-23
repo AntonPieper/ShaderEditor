@@ -949,5 +949,9 @@
 	<string name="library_needed">因 %1$s 需要而一并添加</string>
 	<string name="library_add_mine">添加我的库</string>
 	<string name="library_was_there">%1$s 已经存在，保持原样</string>
+	<string name="library_moves">%1$s 将移入单独的文件夹</string>
+	<string name="library_until_now">原为 %1$s</string>
+	<string name="library_move_add">移动并添加</string>
+	<string name="library_added_moved">已添加 %1$s。%2$s 现在是文件夹 %3$s 中的 main.frag</string>
 	<string name="library_stays">用来试用它的小着色器。留在这里</string>
 </resources>

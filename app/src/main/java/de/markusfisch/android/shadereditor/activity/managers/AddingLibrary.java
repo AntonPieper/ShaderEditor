@@ -4,7 +4,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.AbstractList;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -15,6 +17,7 @@ import de.markusfisch.android.shadereditor.editor.AddUniform;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.FileTexts;
+import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
@@ -22,11 +25,15 @@ import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 
 /**
  * Add to shader, for a library: it is copied, its include line goes into
  * the file shown with the caret in the path, so that the row above the
- * keyboard shows what it holds, and one Undo takes all of it back. Main
+ * keyboard shows what it holds, and one Undo takes all of it back. A
+ * shader in no project first moves into a folder of its own, as Move in
+ * the drawer moves it, which that Undo takes back too. One class above 400
+ * lines: what is done and what takes it back are read together. Main
  * thread only; the screen is its {@link Host}.
  */
 final class AddingLibrary {
@@ -62,12 +69,18 @@ final class AddingLibrary {
 	record Link(@NonNull String key, @NonNull OpenProject project,
 			@NonNull LibraryAdding.Added added, @NonNull ProjectPath file,
 			@NonNull String name,
+			@NonNull List<RenameReferences.Rename> moves,
 			@NonNull Map<ProjectPath, Document> changed,
 			@NonNull boolean[] taking)
 			implements Document.Link {
 	}
 
+	private static final Pattern INCLUDE =
+			Pattern.compile("\\s*#\\s*include\\b.*");
+
 	private final Host host;
+	// A second tap while the shader moves finds it half way.
+	private boolean moving;
 
 	AddingLibrary(@NonNull Host host) {
 		this.host = host;
@@ -78,6 +91,139 @@ final class AddingLibrary {
 	void add(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull LibraryAdding.Source source,
 			@NonNull List<String> chosen) {
+		add(key, project, path, source, chosen, List.of());
+	}
+
+	// Move path, which is in no project, to home, then add source to it.
+	void moveAndAdd(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull LibraryAdding.Home home,
+			@NonNull LibraryAdding.Source source,
+			@NonNull List<String> chosen) {
+		if (moving) {
+			return;
+		}
+		moving = true;
+		host.hold(project);
+		List<RenameReferences.Rename> moves = new ArrayList<>();
+		String name = source.name();
+		Runnable add = () -> {
+			add(key, project, home.main(), source, chosen, moves);
+			host.release(project);
+		};
+		move(key, project, path, home.main(), name, moves, !home.vertex()
+				? add : () -> move(key, project, vertex(path),
+				vertex(home.main()), name, moves, add));
+	}
+
+	@NonNull
+	private static ProjectPath vertex(@NonNull ProjectPath pass) {
+		return ProjectPath.of(ShaderLanguage.vertexOf(pass.toString()));
+	}
+
+	// As Move in the drawer does it, with the lines that name the file and
+	// its own; then next. Refused, what moved before moves back.
+	private void move(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath from, @NonNull ProjectPath to,
+			@NonNull String name,
+			@NonNull List<RenameReferences.Rename> moves,
+			@NonNull Runnable next) {
+		project.readers(from, () -> true, told -> {
+			var rename = new RenameReferences.Rename(key, project, from, to);
+			RenameReferences.load(project, told.lines(), rename, () -> {
+				ProjectPath includer = includer(project, told, from);
+				if (includer != null) {
+					// Its <...> lines would look beside the includer.
+					stay(key, project, moves, name, includer + " includes " +
+							from.getFileName());
+					return;
+				}
+				ProjectPath running = project.running();
+				project.rename(from, to, moved -> {
+					if (moved instanceof OpenProject.Refused refused) {
+						stay(key, project, moves, name, refused.reason());
+						return;
+					}
+					moves.add(rename);
+					RenameReferences.change(project, told.lines(), from, to,
+							rename, next);
+					FolderActions.follow(project, running, from, to);
+				});
+			});
+		});
+	}
+
+	@Nullable
+	private static ProjectPath includer(@NonNull OpenProject project,
+			@NonNull OpenProject.Readers told, @NonNull ProjectPath path) {
+		for (HostDirectives.Reference reference : told.lines()) {
+			Document document = reference.path().equals(path) &&
+					!reference.file().equals(path)
+					? project.document(reference.file()) : null;
+			if (document != null && INCLUDE.matcher(document.text()
+					.line(reference.line() - 1)).matches()) {
+				return reference.file();
+			}
+		}
+		return null;
+	}
+
+	// Nothing was added: what moved goes back, and why is told.
+	private void stay(@NonNull String key, @NonNull OpenProject project,
+			@NonNull List<RenameReferences.Rename> moves,
+			@NonNull String name, @NonNull String why) {
+		host.tell(R.string.library_cannot_add, null, name, why);
+		moveBack(key, project, moves, () -> {
+			moving = false;
+			host.release(project);
+		});
+	}
+
+	// The last first, and then the folder that was made for them, where it
+	// is empty; then done.
+	private void moveBack(@NonNull String key, @NonNull OpenProject project,
+			@NonNull List<RenameReferences.Rename> moves,
+			@NonNull Runnable done) {
+		moveBack(key, project, moves, moves.size() - 1, done);
+	}
+
+	private void moveBack(@NonNull String key, @NonNull OpenProject project,
+			@NonNull List<RenameReferences.Rename> moves, int i,
+			@NonNull Runnable done) {
+		if (i < 0) {
+			if (moves.isEmpty()) {
+				done.run();
+				return;
+			}
+			ProjectPath folder = ProjectPath.of(
+					moves.get(0).to.getFolder());
+			host.change(key, store -> store.list(folder)
+					instanceof ProjectStore.Entries entries &&
+					entries.entries().isEmpty()
+					? store.delete(folder) : new ProjectStore.Done(null),
+					change -> {
+						host.changed(key);
+						done.run();
+					});
+			return;
+		}
+		RenameReferences.Rename rename = moves.get(i);
+		ProjectPath running = project.running();
+		RenameReferences.takeBack(rename, moved -> {
+			if (moved instanceof OpenProject.Refused refused) {
+				host.tell(R.string.nav_cannot_move, null,
+						rename.to.getFileName(), refused.reason());
+				done.run();
+				return;
+			}
+			FolderActions.follow(project, running, rename.to, rename.from);
+			moveBack(key, project, moves, i - 1, done);
+		});
+	}
+
+	private void add(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull LibraryAdding.Source source,
+			@NonNull List<String> chosen,
+			@NonNull List<RenameReferences.Rename> moves) {
 		LibraryAdding.Edited edited = edited(project);
 		String name = source.name();
 		LibraryAdding.Added[] added = {null};
@@ -93,13 +239,23 @@ final class AddingLibrary {
 			}
 		}, change -> {
 			if (change instanceof ProjectStore.Refused refused) {
-				host.tell(R.string.library_cannot_add, null, name,
-						refused.reason());
-				host.release(project);
+				if (moves.isEmpty()) {
+					host.tell(R.string.library_cannot_add, null, name,
+							refused.reason());
+					host.release(project);
+				} else {
+					stay(key, project, moves, name, refused.reason());
+				}
 				return;
 			}
-			Link link = new Link(key, project, added[0], path, name,
+			Link link = new Link(key, project, added[0], path, name, moves,
 					new HashMap<>(), new boolean[1]);
+			for (RenameReferences.Rename move : moves) {
+				move.of = link;
+			}
+			if (!moves.isEmpty()) {
+				moving = false;
+			}
 			if (added[0].names().isEmpty()) {
 				include(link, name);
 			} else {
@@ -197,7 +353,13 @@ final class AddingLibrary {
 			host.caret(row + 1,
 					at + line.length() - 1 - document.text().lineStart(row));
 			host.changed(link.key());
-			if (link.added().copied()) {
+			if (!link.moves().isEmpty()) {
+				RenameReferences.Rename move = link.moves().get(0);
+				String folder = move.to.getFolder();
+				host.tell(R.string.library_added_moved, () -> undo(link), name,
+						move.from.getFileName(),
+						folder.substring(folder.lastIndexOf('/') + 1));
+			} else if (link.added().copied()) {
 				host.tell(R.string.library_added, () -> undo(link), name);
 			} else {
 				String include = link.added().includes().get(0);
@@ -270,13 +432,31 @@ final class AddingLibrary {
 		if (link.taking()[0]) {
 			return;
 		}
+		// The steps of each document, the last first.
+		Map<Document, List<Document.Link>> steps = new LinkedHashMap<>();
+		Map<Document, ProjectPath> paths = new HashMap<>();
 		for (Map.Entry<ProjectPath, Document> changed :
 				link.changed().entrySet()) {
+			steps.put(changed.getValue(), new ArrayList<>(List.of(link)));
+			paths.put(changed.getValue(), changed.getKey());
+		}
+		for (int i = link.moves().size() - 1; i >= 0; --i) {
+			RenameReferences.Rename move = link.moves().get(i);
+			for (Map.Entry<Document, ProjectPath> changed :
+					move.changed.entrySet()) {
+				steps.computeIfAbsent(changed.getKey(),
+						document -> new ArrayList<>()).add(move);
+				paths.put(changed.getKey(), changed.getValue());
+			}
+		}
+		for (Map.Entry<Document, List<Document.Link>> step :
+				steps.entrySet()) {
+			ProjectPath path = paths.get(step.getKey());
 			// Also not when it left memory, as with its project.
-			if (link.project().document(changed.getKey()) !=
-					changed.getValue() || !changed.getValue().endsWith(link)) {
+			if (link.project().document(path) != step.getKey() ||
+					!step.getKey().endsWith(step.getValue())) {
 				host.tell(R.string.library_not_undone, null, link.name(),
-						changed.getKey().toString());
+						path.toString());
 				return;
 			}
 		}
@@ -294,6 +474,14 @@ final class AddingLibrary {
 		link.taking()[0] = true;
 		host.hold(link.project());
 		host.change(link.key(), store -> {
+			// Or the shader could not go back after its library went.
+			for (RenameReferences.Rename move : link.moves()) {
+				if (store.exists(move.from)) {
+					return new ProjectStore.Refused(
+							ProjectStore.Refusal.FAILED,
+							move.from.toString());
+				}
+			}
 			String changed = link.added().takeBack(store);
 			return changed == null ? new ProjectStore.Done(null)
 					: new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
@@ -315,10 +503,11 @@ final class AddingLibrary {
 				}
 				changed.getValue().undoLinked(link);
 			}
-			link.project().refresh(reread -> {
-				host.changed(link.key());
-				host.release(link.project());
-			});
+			link.project().refresh(reread -> moveBack(link.key(),
+					link.project(), link.moves(), () -> {
+						host.changed(link.key());
+						host.release(link.project());
+					}));
 		});
 	}
 }

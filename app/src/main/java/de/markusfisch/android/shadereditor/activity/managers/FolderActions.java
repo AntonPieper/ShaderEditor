@@ -309,7 +309,7 @@ final class FolderActions {
 
 	// What ran by the rule, as main.frag, keeps running under its new
 	// name.
-	private static void follow(@NonNull OpenProject project,
+	static void follow(@NonNull OpenProject project,
 			@Nullable ProjectPath running, @NonNull ProjectPath from,
 			@NonNull ProjectPath to) {
 		if (running == null ||

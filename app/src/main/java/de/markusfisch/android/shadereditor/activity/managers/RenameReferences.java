@@ -58,6 +58,10 @@ final class RenameReferences {
 		final ProjectPath entryManifest;
 		// The entry that manifest was changed to name, or null.
 		ProjectPath named;
+		// The larger action this move is a step of: its Undo takes all of
+		// that back. Null for a move or rename of its own.
+		@Nullable
+		Document.Link of;
 		boolean taking;
 
 		Rename(@NonNull String key, @NonNull OpenProject project,
