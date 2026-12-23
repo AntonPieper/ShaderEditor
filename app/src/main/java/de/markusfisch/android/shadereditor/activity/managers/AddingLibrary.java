@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
@@ -61,9 +62,12 @@ final class AddingLibrary {
 		this.host = host;
 	}
 
-	// Add source to the project of the file path, which is in the editor.
+	// Add source to the project of the file path, which is in the editor,
+	// with an include line for each of chosen, or for its entry. bundled
+	// holds the app's libraries.
 	void add(@NonNull String key, @NonNull OpenProject project,
-			@NonNull ProjectPath path, @NonNull LibraryAdding.Source source) {
+			@NonNull ProjectPath path, @NonNull LibraryAdding.Source source,
+			@NonNull ProjectStore bundled, @NonNull List<String> chosen) {
 		Map<ProjectPath, String> unsaved = new HashMap<>();
 		for (ProjectPath changed : project.unsaved()) {
 			// A manifest is small, another text may be large.
@@ -80,7 +84,7 @@ final class AddingLibrary {
 		host.change(key, store -> {
 			try {
 				added[0] = LibraryAdding.add(store, path, unsaved::get,
-						source);
+						source, bundled, chosen);
 				return new ProjectStore.Done(null);
 			} catch (LibraryAdding.Refused e) {
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
@@ -138,18 +142,24 @@ final class AddingLibrary {
 				host.release(project);
 				return;
 			}
-			String line = "#include <" + link.added().include() + ">";
-			int at = find(document.text(), line);
-			if (at < 0) {
-				document.beginBatch();
-				at = AddUniform.apply(document, line);
-				if (link.added().copied()) {
-					document.link(link);
-					link.changed().put(link.file(), document);
+			// The lines that are not there yet, as one step.
+			document.beginBatch();
+			String line = null;
+			boolean wrote = false;
+			for (String include : link.added().includes()) {
+				line = "#include <" + include + ">";
+				if (find(document.text(), line) < 0) {
+					AddUniform.apply(document, line);
+					wrote = true;
 				}
-				document.endBatch();
 			}
+			if (wrote && link.added().copied()) {
+				document.link(link);
+				link.changed().put(link.file(), document);
+			}
+			document.endBatch();
 			// Before the closing bracket, where the names and Open show.
+			int at = find(document.text(), line);
 			int row = document.text().lineOf(at);
 			host.caret(row + 1,
 					at + line.length() - 1 - document.text().lineStart(row));

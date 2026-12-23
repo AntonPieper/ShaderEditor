@@ -16,7 +16,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class LibAddTest {
 	@Rule
@@ -48,16 +50,34 @@ public class LibAddTest {
 		return new DirectoryProjectFiles(project);
 	}
 
+	private DirectoryProjectFiles store() {
+		return new DirectoryProjectFiles(libraries);
+	}
+
 	private LibraryAdding.Source source(String name) {
-		return new LibraryAdding.Source(
-				new DirectoryProjectFiles(libraries), ProjectPath.of(name),
-				name, "shadereditor/" + name + "@1");
+		return LibraryAdding.Source.bundled(store(), name);
+	}
+
+	// A folder of one's own, in the project's files.
+	private LibraryAdding.Source own(String path, String... unsaved) {
+		Set<ProjectPath> edited = new HashSet<>();
+		for (String one : unsaved) {
+			edited.add(ProjectPath.of(one));
+		}
+		ProjectPath at = ProjectPath.of(path);
+		return new LibraryAdding.Source(files(), at, at.getFileName(), null,
+				true, edited);
+	}
+
+	private LibraryAdding.Added add(String file, LibraryAdding.Source source)
+			throws LibraryAdding.Refused {
+		return LibraryAdding.add(files(), ProjectPath.of(file), path -> null,
+				source, store(), List.of());
 	}
 
 	private LibraryAdding.Added add(String file, String name)
 			throws LibraryAdding.Refused {
-		return LibraryAdding.add(files(), ProjectPath.of(file), path -> null,
-				source(name));
+		return add(file, source(name));
 	}
 
 	private String refusal(String file, String name) throws IOException {
@@ -101,7 +121,7 @@ public class LibAddTest {
 				"noise/shader-project.json", "{}", "noise/.git", "no");
 		LibraryAdding.Added added = add("Sunset/main.frag", "noise");
 		assertTrue(added.copied());
-		assertEquals("noise/noise.glsl", added.include());
+		assertEquals(List.of("noise/noise.glsl"), added.includes());
 		assertNull(added.edit());
 		assertEquals(List.of("Sunset", "Sunset/lib", "Sunset/lib/noise",
 				"Sunset/lib/noise/LICENSE", "Sunset/lib/noise/demo",
@@ -139,7 +159,7 @@ public class LibAddTest {
 		LibraryAdding.Added added = LibraryAdding.add(files(),
 				ProjectPath.of("main.frag"),
 				path -> "{\"entry\": \"main.frag\"}",
-				source("noise"));
+				source("noise"), store(), List.of());
 		assertNotNull(added.edit());
 		assertTrue(added.edit().text().contains("noise"));
 	}
@@ -153,7 +173,7 @@ public class LibAddTest {
 		put(project, "lib/noise/noise.glsl", "edited\n");
 		LibraryAdding.Added again = add("main.frag", "noise");
 		assertFalse(again.copied());
-		assertEquals("noise/noise.glsl", again.include());
+		assertEquals(List.of("noise/noise.glsl"), again.includes());
 		assertNull(again.edit());
 		assertEquals("edited\n", read("lib/noise/noise.glsl"));
 	}
@@ -213,8 +233,100 @@ public class LibAddTest {
 		libraries = new File("src/debug/assets/libraries");
 		for (String name : libraries.list()) {
 			project("main.frag", "");
-			assertEquals(name + "/" + name + ".glsl",
-					add("main.frag", name).include());
+			assertEquals(List.of(name + "/" + name + ".glsl"),
+					add("main.frag", name).includes());
 		}
+	}
+
+	private String why(String file, LibraryAdding.Source source)
+			throws IOException {
+		List<String> before = all(project, "");
+		try {
+			add(file, source);
+			fail("added");
+		} catch (LibraryAdding.Refused e) {
+			assertEquals(before, all(project, ""));
+			return e.getMessage();
+		}
+		return null;
+	}
+
+	@Test
+	public void anOwnFolderIsNamedByItsPathWithWhatItNeeds()
+			throws Exception {
+		libraries("noise/noise.glsl", "float n;\n");
+		project("Sunset/main.frag", "", "LICENSE", "top", "mine/NOTICE", "near",
+				"mine/glow/lights.glsl", "#include <sdf/sdf.glsl>\n" +
+						"#include <noise/noise.glsl>\n",
+				"mine/glow/main.frag", "", "mine/glow/shader-project.json",
+				"{\"libraries\": {\"sdf\": \"../sdf\", " +
+						"\"noise\": \"shadereditor/noise@1\"}}",
+				"mine/sdf/sdf.glsl", "// Shapes.\nfloat disc(vec2 p) " +
+						"{ return 1.0; }\n");
+		LibraryAdding.Look look = LibraryAdding.look(own("mine/glow"), store());
+		assertEquals("lights.glsl", look.entry());
+		assertEquals(List.of("sdf", "noise"), look.needed());
+		assertNull(look.comment());
+		assertEquals("Shapes.", LibraryAdding.look(own("mine/sdf"), store())
+				.comment());
+		assertEquals(List.of("disc"), LibraryAdding.look(own("mine/sdf"),
+				store()).files().get(0).functions());
+		LibraryAdding.Added added = add("Sunset/main.frag", own("mine/glow"));
+		assertEquals(List.of("glow/lights.glsl"), added.includes());
+		assertEquals("near", read("Sunset/lib/glow/NOTICE"));
+		assertFalse(new File(project, "Sunset/lib/glow/LICENSE").exists());
+		assertEquals("{\"libraries\": {\"glow\": \"../mine/glow\", " +
+				"\"sdf\": \"../mine/sdf\", \"noise\": " +
+				"\"shadereditor/noise@1\"}}\n",
+				read("Sunset/shader-project.json"));
+		assertNull(added.takeBack(files()));
+		assertFalse(new File(project, "Sunset/lib").exists());
+	}
+
+	@Test
+	public void aFileNamedOutsideRefusesWithItsLine() throws Exception {
+		libraries("noise/noise.glsl", "");
+		for (String line : new String[]{"#include \"../other.glsl\"",
+				"#include \"../../../up.glsl\"", "#include <color/color.glsl>",
+				"#include \"main.frag\"",
+				"#pragma se input \"../p.png\"\nuniform sampler2D p;"}) {
+			project("main.frag", "", "bad/bad.glsl",
+					"float a;\n" + line + "\n", "bad/main.frag", "");
+			String why = why("main.frag", own("bad"));
+			assertTrue(line + ": " + why, why.contains("bad/bad.glsl line 2"));
+		}
+	}
+
+	@Test
+	public void whatAnOwnFolderCannotBringLeavesNothing() throws Exception {
+		libraries("noise/noise.glsl", "");
+		project("main.frag", "", "a/a.glsl", "", "a/shader-project.json",
+				"{\"libraries\": {\"far\": \"anna/far@1\"}}");
+		assertTrue(why("main.frag", own("a")).contains("anna/far@1"));
+		// Gone while the page was open.
+		assertEquals("gone cannot be read", why("main.frag", own("gone")));
+		assertEquals("a/a.glsl has unsaved changes",
+				why("main.frag", own("a", "a/a.glsl")));
+		put(project, "a/shader-project.json", "{broken");
+		assertTrue(why("main.frag", own("a"))
+				.startsWith("a/shader-project.json line 1:"));
+		// Another library of the name is there.
+		put(project, "a/shader-project.json", "{}", "lib/a/a.glsl", "",
+				"shader-project.json",
+				"{\"libraries\": {\"a\": \"anna/a@2\"}}");
+		assertTrue(why("main.frag", own("a")).contains("anna/a@2"));
+		for (int i = 0; i <= ZipProjectFiles.LIMITS.entries(); ++i) {
+			put(project, "many/f" + i + ".glsl", "");
+		}
+		assertTrue(why("main.frag", own("many")).contains("more than"));
+	}
+
+	@Test
+	public void aProjectAtTheTopHasNoPathToItsOwnFolders() throws Exception {
+		libraries("noise/noise.glsl", "");
+		project("main.frag", "", "glow/glow.glsl", "");
+		add("main.frag", own("glow"));
+		assertTrue(new File(project, "lib/glow/glow.glsl").exists());
+		assertFalse(new File(project, "shader-project.json").exists());
 	}
 }

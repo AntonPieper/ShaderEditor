@@ -32,7 +32,7 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 
 	// Those the app brings, which a release build has none of: a few.
 	@NonNull
-	static String[] bundled(@NonNull Context context) {
+	private static String[] bundled(@NonNull Context context) {
 		try {
 			String[] names = context.getAssets().list(LibraryAdding.BUNDLED);
 			return names != null ? names : new String[0];
@@ -50,8 +50,10 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 				container, false);
 		Context context = view.getContext();
 		none = view.findViewById(R.id.no_uniforms);
-		adapter = new ArrayAdapter<String>(context, 0,
-				new ArrayList<>(List.of(bundled(context)))) {
+		// The first row is the folder of one's own, "" as its name.
+		List<String> names = new ArrayList<>(List.of(""));
+		names.addAll(List.of(bundled(context)));
+		adapter = new ArrayAdapter<String>(context, 0, names) {
 			@NonNull
 			@Override
 			public View getView(int position, @Nullable View row,
@@ -61,13 +63,17 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 				}
 				String name = getItem(position);
 				TextView title = row.findViewById(R.id.name);
-				title.setText(name);
+				boolean own = name.isEmpty();
+				title.setText(own ? context.getString(R.string.library_mine)
+						: name);
 				title.setCompoundDrawablesRelativeWithIntrinsicBounds(
-						R.drawable.ic_package, 0, 0, 0);
+						own ? R.drawable.ic_folder_open : R.drawable.ic_package,
+						0, 0, 0);
 				title.setCompoundDrawablePadding(context.getResources()
 						.getDimensionPixelSize(R.dimen.se_margin_screen));
-				((TextView) row.findViewById(R.id.rationale))
-						.setText(comment(context, name));
+				TextView rationale = row.findViewById(R.id.rationale);
+				rationale.setText(own ? null : comment(context, name));
+				rationale.setVisibility(own ? View.GONE : View.VISIBLE);
 				return row;
 			}
 		};

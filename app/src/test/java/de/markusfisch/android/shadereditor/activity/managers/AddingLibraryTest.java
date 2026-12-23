@@ -114,9 +114,9 @@ public class AddingLibraryTest {
 	}
 
 	private void add() {
-		adding.add("key", disk.project, main, new LibraryAdding.Source(
-				new DirectoryProjectFiles(libraries), ProjectPath.of("noise"),
-				"noise", "shadereditor/noise@1"));
+		adding.add("key", disk.project, main, LibraryAdding.Source.bundled(
+				new DirectoryProjectFiles(libraries), "noise"),
+				new DirectoryProjectFiles(libraries), List.of());
 	}
 
 	private void run() {

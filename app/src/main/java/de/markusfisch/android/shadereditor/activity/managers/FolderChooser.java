@@ -254,6 +254,10 @@ final class FolderChooser {
 				});
 	}
 
+	void title(int title) {
+		dialog.setTitle(title);
+	}
+
 	/** Say why the folder shown cannot be used after all. */
 	void refuse(@NonNull String why) {
 		use.setEnabled(false);

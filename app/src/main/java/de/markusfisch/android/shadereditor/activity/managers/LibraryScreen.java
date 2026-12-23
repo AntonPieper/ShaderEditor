@@ -39,8 +39,6 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.fragment.ListedErrors;
 import de.markusfisch.android.shadereditor.project.FileTexts;
-import de.markusfisch.android.shadereditor.project.LibraryAdding;
-import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Library;
@@ -125,6 +123,7 @@ public final class LibraryScreen implements ShaderScreen {
 	@Nullable
 	private LibraryAdd libraryAdd;
 	private AddingLibrary addingLibrary;
+	private LibraryPicking libraryPicking;
 	private final LibraryShare share;
 	// From the frame-rate chip.
 	private final PassesSheet passes;
@@ -565,15 +564,12 @@ public final class LibraryScreen implements ShaderScreen {
 		shaderManager.setOnGoneListener(this::showLibraryFile);
 		shaderManager.setPlacing(this::addAtFile);
 		addingLibrary = new AddingLibrary(new LibraryHost());
+		libraryPicking = new LibraryPicking(activity, holds, drawer,
+				files::file, addingLibrary);
 		shaderManager.setLibraries((at, name) -> {
-			ProjectFile file = files.file();
 			String key = files.key();
-			if (file != null && key != null) {
-				addingLibrary.add(key, file.getProject(), file.getPath(),
-						new LibraryAdding.Source(AssetProjectFiles.of(
-								activity.getAssets(), LibraryAdding.BUNDLED),
-								ProjectPath.of(name), name,
-								"shadereditor/" + name + "@1"));
+			if (key != null) {
+				libraryPicking.pick(key, name);
 			}
 		});
 		// Text another app shares or opens becomes a file of the library.
