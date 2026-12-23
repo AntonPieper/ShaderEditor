@@ -99,8 +99,8 @@ public final class ProjectFileManager {
 		// With the next frame.
 		void applyTuning();
 
-		// What it drew last, for the engine of the screen made again, or null
-		// when that is not of picture.
+		// What it drew last, to be drawn when picture runs again and does not
+		// build, or null when that is not of picture.
 		@Nullable
 		Object drawn(@NonNull Object picture);
 
@@ -387,6 +387,9 @@ public final class ProjectFileManager {
 			tunedStates = null;
 		}
 		boolean goesOn = edit && tuned;
+		if (!Objects.equals(project.running(), builtEntry)) {
+			keepDrawn();
+		}
 		built = project;
 		builtEntry = project.running();
 		project.prepare(UniformTable.builtins(), prepared -> {
@@ -451,19 +454,25 @@ public final class ProjectFileManager {
 		file = null;
 		deciding = null;
 		stale = false;
+		keepDrawn();
 		build = null;
 		built = null;
 		builtEntry = null;
 		OpenProject project = left.getProject();
-		Object drawn = engine.drawn(Arrays.asList(key, project.running()));
-		if (drawn != null) {
-			holds.setDrawn(project, drawn);
-		}
 		project.setEditorState(left.getPath(), editor.getDocumentState());
 		project.setListener(null, null);
 		project.setBeforeReading(null);
 		holds.release(project);
 		showOutside();
+	}
+
+	// Before something else runs.
+	private void keepDrawn() {
+		Object picture = Arrays.asList(key, builtEntry);
+		Object drawn = built != null ? engine.drawn(picture) : null;
+		if (drawn != null) {
+			holds.setDrawn(picture, drawn);
+		}
 	}
 
 	// When the app is in front again.

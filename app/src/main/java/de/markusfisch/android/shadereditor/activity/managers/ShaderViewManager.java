@@ -166,7 +166,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	 * Run a prepared project at quality, a revision of picture, which is
 	 * equal for the edits of what runs: if it fails, what is shown stays
 	 * only when it is of the same picture, and goes otherwise. earlier,
-	 * of drawn(), is shown then where nothing was shown yet.
+	 * of drawn(), is shown then unless what is shown is of picture.
 	 */
 	public void setPlan(@NonNull Preparation preparation, float quality,
 			@NonNull Object picture, @Nullable Object earlier) {

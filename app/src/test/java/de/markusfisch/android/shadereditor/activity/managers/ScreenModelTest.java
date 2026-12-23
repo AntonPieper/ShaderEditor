@@ -16,6 +16,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.io.IOException;
+import java.util.List;
 
 import de.markusfisch.android.shadereditor.activity.ScreenModel;
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -62,17 +63,40 @@ public class ScreenModelTest {
 	}
 
 	@Test
-	public void theWayBackAndWhatWasDrawnStayWhileOneHolds() {
-		Object drawn = new Object();
+	public void theWayBackStaysWhileOneHolds() {
 		WayBack way = holds.wayBack(project);
-		holds.setDrawn(project, drawn);
 		// The drawer looks into the same folder, and lets it go again.
 		holds.hold(project);
 		holds.release(project);
 		assertOpen();
 		assertSame(way, holds.wayBack(project));
-		assertSame(drawn, holds.takeDrawn(project));
-		assertNull(holds.takeDrawn(project));
+	}
+
+	// Leaving a file closes its project when nobody else holds it; the
+	// screen that opens it again may be the next one.
+	@Test
+	public void whatWasDrawnOutlivesItsProjectAndItsScreen() {
+		Object drawn = new Object();
+		holds.setDrawn(List.of("key", MAIN), drawn);
+		holds.release(project);
+		assertClosed();
+		holds.end();
+		ProjectHolds next = new ProjectHolds(model.holds());
+		assertNull(next.takeDrawn(List.of("key", path("foo.glsl"))));
+		assertSame(drawn, next.takeDrawn(List.of("key", MAIN)));
+		assertNull(next.takeDrawn(List.of("key", MAIN)));
+	}
+
+	@Test
+	public void onlyWhatWasDrawnLastIsKept() {
+		for (int i = 0; i < 4; ++i) {
+			holds.setDrawn(i, "drawn");
+		}
+		holds.setDrawn(0, "again");
+		holds.setDrawn(4, "drawn");
+		assertNull(holds.takeDrawn(1));
+		assertSame("again", holds.takeDrawn(0));
+		assertSame("drawn", holds.takeDrawn(2));
 	}
 
 	// The New sheet is told that it was dismissed when the next screen is

@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import java.util.IdentityHashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.FileTexts;
@@ -24,9 +25,21 @@ public final class ProjectHolds {
 	 * What the screens of one model hold, one made again after the other.
 	 */
 	public static final class Shared {
+		// Each holds the files it was built from, images too: the shaders the
+		// title lists as recent, and one more.
+		private static final int DRAWN = 4;
+
 		@NonNull
 		private final Projects projects;
 		private final Map<OpenProject, Held> held = new IdentityHashMap<>();
+		// By picture, the one kept last at the end: its project may be closed.
+		private final Map<Object, Object> drawn = new LinkedHashMap<>() {
+			@Override
+			protected boolean removeEldestEntry(
+					Map.Entry<Object, Object> eldest) {
+				return size() > DRAWN;
+			}
+		};
 		private boolean cleared;
 
 		public Shared(@NonNull Projects projects) {
@@ -54,7 +67,6 @@ public final class ProjectHolds {
 	private static final class Held {
 		private int count;
 		private final WayBack wayBack = new WayBack();
-		private Object drawn;
 	}
 
 	@NonNull
@@ -123,25 +135,17 @@ public final class ProjectHolds {
 		}
 	}
 
-	// What the engine drew last of what a held project runs, while no
-	// screen shows it: the engine of the screen made again draws it when
-	// the texts as they are now do not build. Forgotten once taken.
-	void setDrawn(@NonNull OpenProject project, @Nullable Object drawn) {
-		Held held = shared.held.get(project);
-		if (held != null) {
-			held.drawn = drawn;
-		}
+	// What the engine drew last of picture, while it does not run: when it
+	// runs again, here or on the screen made again, and the texts as they
+	// are then do not build, that is drawn. Forgotten once taken.
+	void setDrawn(@NonNull Object picture, @NonNull Object drawn) {
+		shared.drawn.remove(picture);
+		shared.drawn.put(picture, drawn);
 	}
 
 	@Nullable
-	Object takeDrawn(@NonNull OpenProject project) {
-		Held held = shared.held.get(project);
-		if (held == null) {
-			return null;
-		}
-		Object drawn = held.drawn;
-		held.drawn = null;
-		return drawn;
+	Object takeDrawn(@NonNull Object picture) {
+		return shared.drawn.remove(picture);
 	}
 
 	// The screen is destroyed, before its parts let go what they hold.

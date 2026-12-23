@@ -371,12 +371,11 @@ public final class LibraryScreen implements ShaderScreen {
 										return;
 									}
 									// What another folder showed never stays when this fails.
+									Object picture =
+											Arrays.asList(key, running);
 									shaderViewManager.setPlan(
-											preparation, kept,
-											Arrays.asList(key, running),
-											project != null
-													? holds.takeDrawn(project)
-													: null);
+											preparation, kept, picture,
+											holds.takeDrawn(picture));
 									// A sheet that came back opened before they were set.
 									passesViewChanged();
 									looks.ran(key, running, project, built);
