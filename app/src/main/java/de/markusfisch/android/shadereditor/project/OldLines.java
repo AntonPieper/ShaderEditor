@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -102,7 +103,7 @@ public final class OldLines {
 				return new Updated(text, file + ": " + problem);
 			}
 		}
-		lines.removeIf(line -> line == null);
+		lines.removeAll(Collections.singleton(null));
 		return new Updated(String.join("\n", lines), null);
 	}
 
