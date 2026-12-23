@@ -8,7 +8,7 @@ uniform highp sampler2D down;
 
 // Its own file: the level drawn just before, here the next smaller one.
 #pragma se input "up.frag" filter=linear
-uniform sampler2D before;
+uniform highp sampler2D before;
 
 uniform int level;
 uniform vec2 resolution;
@@ -16,7 +16,8 @@ out vec4 fragColor;
 
 void main() {
 	fragColor = texelFetch(down, ivec2(gl_FragCoord.xy), level);
-	if (level < 9) {
+	// All but the last level, which is one pixel.
+	if (resolution != vec2(1.0)) {
 		fragColor += (1.0 - fragColor.a) *
 				texture(before, gl_FragCoord.xy / resolution);
 	} else {
