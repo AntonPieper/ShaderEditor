@@ -10,7 +10,7 @@ precision mediump float;
 // It moves a third of a pixel a picture, so ten a second look smooth.
 #pragma se target fps=10
 
-#include "../../lib/noise.glsl"
+#include <noise/noise.glsl>
 
 uniform vec2 resolution; // size of the surface in pixels
 uniform float time; // seconds since load

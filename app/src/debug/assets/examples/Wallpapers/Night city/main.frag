@@ -11,7 +11,7 @@ precision mediump float;
 // 30 pictures a second are for the swipe.
 #pragma se target fps=30
 
-#include "../../lib/noise.glsl"
+#include <noise/noise.glsl>
 #include "houses.glsl"
 
 uniform vec2 resolution; // size of the surface in pixels

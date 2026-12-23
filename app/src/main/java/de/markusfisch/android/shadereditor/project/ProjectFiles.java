@@ -24,6 +24,12 @@ public interface ProjectFiles {
 	/** Why a file was not read: it is larger than the limit asked. */
 	String TOO_LARGE = "it is too large";
 
+	// Why the root is no project folder whatever it holds (SPEC 1), or
+	// null. Every store that wraps another hands this on.
+	default String noProject() {
+		return null;
+	}
+
 	// null when there is no file at path.
 	Read read(ProjectPath path);
 
@@ -31,6 +37,11 @@ public interface ProjectFiles {
 	// that reads a stream reads no more than a buffer of it.
 	default boolean exists(ProjectPath path) {
 		return read(path, 0) != null;
+	}
+
+	// As exists, for a file that then marks a project folder of the build.
+	default boolean marks(ProjectPath path) {
+		return exists(path);
 	}
 
 	// Fails with TOO_LARGE past limit bytes; a store that reads a stream

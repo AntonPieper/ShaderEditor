@@ -109,6 +109,16 @@
 		app:tint="@color/navigation_row_mark" />
 
 	<ImageView
+		android:id="@+id/navigation_kept"
+		android:layout_width="@dimen/navigation_state_mark"
+		android:layout_height="@dimen/navigation_state_mark"
+		android:layout_marginStart="@dimen/navigation_mark_spacing"
+		android:contentDescription="@string/nav_kept"
+		android:src="@drawable/ic_on_phone"
+		android:visibility="gone"
+		app:tint="@color/navigation_row_mark" />
+
+	<ImageView
 		android:id="@+id/navigation_running"
 		android:layout_width="@dimen/navigation_state_mark"
 		android:layout_height="@dimen/navigation_state_mark"
