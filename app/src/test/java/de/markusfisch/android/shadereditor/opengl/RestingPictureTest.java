@@ -92,12 +92,12 @@ public class RestingPictureTest {
 	// nothing back.
 	@Test
 	public void aPassThatStandsIsDrawnOnceWhateverTheOthersAsk() {
-		for (String fps : new String[]{"", "#pragma se target fps=1\n"}) {
+		for (String fps : new String[]{"", "#pragma se pass fps=1\n"}) {
 			var engine = engine("main.frag", lines(
 					"#pragma se input \"fall.frag\"",
 					"uniform sampler2D fall;", reads(SIZE, "")),
 					"back.frag", fps + SIZE,
-					"fall.frag", "#pragma se target fps=20\n" + TIME);
+					"fall.frag", "#pragma se pass fps=20\n" + TIME);
 			engine.resize(8, 4);
 			for (int i = 0; i < 120; ++i) {
 				engine.frame.timeDelta = 1f / 60;
@@ -141,7 +141,7 @@ public class RestingPictureTest {
 	@Test
 	public void aPassThatWasNotDueAsksForAnotherFrame() {
 		var engine = engine("main.frag", reads(DAYTIME, ""), "back.frag",
-				lines("#pragma se target fps=2", DAYTIME));
+				lines("#pragma se pass fps=2", DAYTIME));
 		engine.resize(8, 4);
 		var held = new ArrayList<Boolean>();
 		for (float delta : new float[]{.016f, 1f, .1f, .1f, .4f}) {

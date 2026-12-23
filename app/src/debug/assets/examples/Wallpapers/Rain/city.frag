@@ -6,7 +6,7 @@ precision mediump float;
 
 // The street behind the window. Lamps out of focus are discs, not
 // points; discs this soft need a quarter of the size and few frames.
-#pragma se target scale=0.25 fps=15
+#pragma se pass scale=0.25 fps=15
 
 #include <noise/noise.glsl>
 

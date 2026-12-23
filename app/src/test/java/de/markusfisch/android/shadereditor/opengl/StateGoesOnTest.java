@@ -209,7 +209,7 @@ public class StateGoesOnTest {
 
 	@Test
 	public void atAnotherSizeOnlyFixedSizesGoOn() {
-		show(sim("#pragma se target size=4x2"), 3);
+		show(sim("#pragma se pass size=4x2"), 3);
 		pause();
 		engine.onContextCreated(glesVersion);
 		engine.onSurfaceChanged(4, 8);
@@ -217,7 +217,7 @@ public class StateGoesOnTest {
 		assertEquals(3f, last("state")[2], 0f);
 
 		engine = engine();
-		show(sim("#pragma se target scale=0.5"), 3);
+		show(sim("#pragma se pass scale=0.5"), 3);
 		pause();
 		engine.onContextCreated(glesVersion);
 		engine.onSurfaceChanged(4, 8);
@@ -251,8 +251,8 @@ public class StateGoesOnTest {
 						"uniform sampler2D b;",
 						"void main() { gl_FragColor = texture2D(a, vec2(0.0))" +
 								" + texture2D(b, vec2(0.0)); }"),
-				"a.frag", past("#pragma se target size=4x2", "a.frag"),
-				"b.frag", past("", "b.frag"));
+				"a.frag", past("#pragma se pass size=4x2"),
+				"b.frag", past(""));
 		show(two, 3);
 		pause();
 		engine.onContextCreated(glesVersion);
@@ -320,7 +320,7 @@ public class StateGoesOnTest {
 	// A held pass keeps its picture and the one before, and its clock.
 	@Test
 	public void aPassWithFpsGoesOnAtItsOwnClock() {
-		show(sim("#pragma se target fps=1"), 6);
+		show(sim("#pragma se pass fps=1"), 6);
 		assertEquals(1f, last("state")[2], 0f);
 		pause();
 		int from = device.draws.size();
@@ -343,8 +343,8 @@ public class StateGoesOnTest {
 						"uniform sampler2D slow;",
 						"void main() { gl_FragColor = texture2D(sim, vec2(0.0))" +
 								" + texture2D(slow, vec2(0.0)); }"),
-				"sim.frag", past("", "sim.frag"),
-				"slow.frag", lines("#pragma se target fps=1",
+				"sim.frag", past(""),
+				"slow.frag", lines("#pragma se pass fps=1",
 						"uniform sampler2D ticks;",
 						"void main() { gl_FragColor = texture2D(ticks, vec2(0.0)); }"));
 		show(plan, 6);
@@ -373,7 +373,7 @@ public class StateGoesOnTest {
 						"uniform sampler2D before;",
 						"void main() { gl_FragColor = texture2D(before, " +
 								"vec2(0.0)); }"),
-				"sim.frag", past("", "sim.frag"));
+				"sim.frag", past(""));
 		show(plan, 3);
 		engine.setPaused(true);
 		frame();
@@ -448,8 +448,8 @@ public class StateGoesOnTest {
 	// uniforms of the panel that was open, whether those drew or not.
 	@Test
 	public void aTurnWithAPanelOpenGoesOn() {
-		var text = sim("#pragma se target size=4x2");
-		var uniforms = sim("#pragma se target size=4x2 // uniforms");
+		var text = sim("#pragma se pass size=4x2");
+		var uniforms = sim("#pragma se pass size=4x2 // uniforms");
 		var open = new Preparation(uniforms.plan(), uniforms.diagnostics(),
 				uniforms.uses(), uniforms.files(), text.author(),
 				uniforms.roles(), true);
@@ -471,7 +471,7 @@ public class StateGoesOnTest {
 	// The same files, but not to go on: also over a turn.
 	@Test
 	public void aRunThatHadNotDrawnStartsAnew() {
-		var fixed = sim("#pragma se target size=4x2");
+		var fixed = sim("#pragma se pass size=4x2");
 		show(fixed, 3);
 		engine.setPlan(fixed, 1f, "main.frag", null);
 		pause();
@@ -491,7 +491,7 @@ public class StateGoesOnTest {
 	// Asked for, but no frame came before the turn.
 	@Test
 	public void aRestartRightBeforeATurnStartsAnew() {
-		var fixed = sim("#pragma se target size=4x2");
+		var fixed = sim("#pragma se pass size=4x2");
 		show(fixed, 3);
 		engine.restart();
 		pause();
@@ -504,7 +504,7 @@ public class StateGoesOnTest {
 	// Nor does the next turn bring it back.
 	@Test
 	public void anotherFileFirstAfterATurnStartsAnew() {
-		var fixed = sim("#pragma se target size=4x2");
+		var fixed = sim("#pragma se pass size=4x2");
 		show(fixed, 3);
 		pause();
 		var drawn = engine.drawn("main.frag");
@@ -533,7 +533,7 @@ public class StateGoesOnTest {
 	// pass is of the same frame as its pixels.
 	@Test
 	public void aFrameDrawnAfterTheStateWasTakenDoesNotCount() {
-		show(sim("#pragma se target steps=3"), 3);
+		show(sim("#pragma se pass steps=3"), 3);
 		assertEquals(8f, last("state")[2], 0f);
 		engine.keepState();
 		frame();
@@ -544,7 +544,7 @@ public class StateGoesOnTest {
 
 	@Test
 	public void aRunAfterATurnStartsAnew() {
-		var fixed = sim("#pragma se target size=4x2");
+		var fixed = sim("#pragma se pass size=4x2");
 		show(fixed, 3);
 		pause();
 		var drawn = engine.drawn("main.frag");
@@ -614,7 +614,7 @@ public class StateGoesOnTest {
 	// an edit: not the world of the turn.
 	@Test
 	public void aTurnWithAnErrorInTheText() {
-		var fixed = sim("#pragma se target size=4x2");
+		var fixed = sim("#pragma se pass size=4x2");
 		show(fixed, 3);
 		var broken = prepare("main.frag", "#include \"gone\"\n");
 		engine.setPlan(broken, 1f, "main.frag", null);
@@ -672,8 +672,7 @@ public class StateGoesOnTest {
 						"uniform sampler2D sim;",
 						"void main() { gl_FragColor = texture2D(sim, " +
 								"vec2(0.0)); }"),
-				"sim.frag", past("#pragma se output initial=\"seed.frag\"",
-						"sim.frag"),
+				"sim.frag", past("#pragma se output initial=\"seed.frag\""),
 				"seed.frag", lines("uniform float seed;",
 						"void main() { gl_FragColor = vec4(1.0); }"));
 		show(plan, 3);
@@ -691,7 +690,7 @@ public class StateGoesOnTest {
 	// A turn makes another view and engine, which take what was drawn.
 	@Test
 	public void theNextEngineTakesItOnce() {
-		show(sim("#pragma se target size=1024x1024\n#pragma se output format=rgba16f"), 3);
+		show(sim("#pragma se pass size=1024x1024\n#pragma se output format=rgba16f"), 3);
 		pause();
 		var drawn = engine.drawn("main.frag");
 		// Two textures of 8 MB would be read, one is kept, and the files.
@@ -700,13 +699,13 @@ public class StateGoesOnTest {
 		engine = engine();
 		engine.onContextCreated(glesVersion);
 		engine.onSurfaceChanged(4, 8);
-		engine.setPlan(sim("#pragma se target size=1024x1024\n#pragma se output format=rgba16f"),
+		engine.setPlan(sim("#pragma se pass size=1024x1024\n#pragma se output format=rgba16f"),
 				1f, "main.frag", drawn);
 		frame();
 		assertEquals(3f, last("state")[2], 0f);
 		// Taken: nothing is held for another.
 		assertTrue(drawn.bytes() < 1024 * 1024);
-		engine.setPlan(sim("#pragma se target size=1024x1024\n#pragma se output format=rgba16f"),
+		engine.setPlan(sim("#pragma se pass size=1024x1024\n#pragma se output format=rgba16f"),
 				1f, "main.frag", drawn);
 		frame();
 		assertEquals(0f, last("state")[2], 0f);
@@ -734,12 +733,12 @@ public class StateGoesOnTest {
 						"uniform sampler2D sim;", "uniform int frame;",
 						"void main() { gl_FragColor = texture2D(sim, vec2(0.0))" +
 								" * float(frame); }"),
-				"sim.frag", past(head, "sim.frag"));
+				"sim.frag", past(head));
 	}
 
 	@NonNull
-	private static String past(@NonNull String head, @NonNull String file) {
-		return lines(head, "#pragma se input \"" + file + "\" frame=previous",
+	private static String past(@NonNull String head) {
+		return lines(head, "#pragma se input self frame=previous",
 				"uniform sampler2D self;",
 				"uniform vec3 state;",
 				"uniform float startRandom;",

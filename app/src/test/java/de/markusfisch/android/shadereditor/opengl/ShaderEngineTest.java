@@ -214,7 +214,7 @@ public class ShaderEngineTest {
 		engine.setGoesOnOverResize(true);
 		var head = "#version 300 es\nprecision highp float;\n";
 		engine.setPlan(prepare("main.frag", lines(head.trim(),
-				"#pragma se input \"two.frag\"",
+				"#pragma se input \"two.frag\" output=a",
 				"uniform sampler2D a;",
 				"#pragma se input \"two.frag\" output=b",
 				"uniform sampler2D b;",
@@ -263,7 +263,7 @@ public class ShaderEngineTest {
 	@Test
 	public void theThirdTextureOfStepsGoesOnToo() {
 		engine.setGoesOnOverResize(true);
-		runSim("#pragma se target steps=4", 3);
+		runSim("#pragma se pass steps=4", 3);
 		int drewLast = sim(1).target();
 		var copies = copies(() -> resize(16, 8));
 		assertEquals(4, copies.size());
@@ -281,7 +281,7 @@ public class ShaderEngineTest {
 	@Test
 	public void aPassOfAFixedSizeKeepsItsTarget() {
 		engine.setGoesOnOverResize(true);
-		runSim("#pragma se target size=4x4", 3);
+		runSim("#pragma se pass size=4x4", 3);
 		int drewLast = sim(1).target();
 		int drewBefore = sim(2).target();
 		// Only main.frag has another size.
@@ -296,7 +296,7 @@ public class ShaderEngineTest {
 		runSim("", 2);
 		assertFalse(sampledFor(copies(() -> resize(16, 8)).get(0))
 				.contains("LINEAR"));
-		runSim("#pragma se target present=linear", 2);
+		runSim("#pragma se pass present=linear", 2);
 		assertTrue(sampledFor(copies(() -> resize(8, 4)).get(0))
 				.contains("LINEAR"));
 
@@ -305,7 +305,7 @@ public class ShaderEngineTest {
 				"GL_EXT_color_buffer_half_float";
 		engine.onContextLost();
 		engine.onContextCreated(2);
-		runSim("#pragma se target present=linear\n#pragma se output format=rgba16f", 2);
+		runSim("#pragma se pass present=linear\n#pragma se output format=rgba16f", 2);
 		assertFalse(sampledFor(copies(() -> resize(16, 8)).get(0))
 				.contains("LINEAR"));
 	}

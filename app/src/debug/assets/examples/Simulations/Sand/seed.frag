@@ -6,7 +6,7 @@ precision mediump float;
 
 // The first sand: dunes in layers of colour. As large as the passes
 // that let it fall, so that one pixel here is one grain there.
-#pragma se target scale=0.2
+#pragma se pass scale=0.2
 #include <noise/noise.glsl>
 
 uniform vec2 resolution; // size of the sand in cells

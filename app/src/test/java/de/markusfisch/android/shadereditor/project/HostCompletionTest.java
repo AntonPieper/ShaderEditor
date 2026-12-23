@@ -211,9 +211,9 @@ public class HostCompletionTest {
 				words("#pragma se input \"blur.frag\" filter=linear |"));
 		assertEquals(List.of("present=", "fps=", "steps=", "levels=",
 						"orientation="),
-				words("#pragma se target size=64x64 |"));
+				words("#pragma se pass size=64x64 |"));
 		// order says how levels are drawn.
-		assertTrue(words("#pragma se target levels=7 |").contains("order="));
+		assertTrue(words("#pragma se pass levels=7 |").contains("order="));
 		assertEquals("#pragma se output initial=\"|",
 				choose("#pragma se output i|", "initial="));
 		// A name in quotes does not start an option; min and max exclude
@@ -262,18 +262,18 @@ public class HostCompletionTest {
 		assertEquals(List.of("clamp", "repeat", "mirror"),
 				words("#pragma se input \"a.png\" wrap=repeat,|"));
 		assertEquals(List.of("1", "0.5", "0.25", "0.125", "0.0625", "0.03125"),
-				words("#pragma se target scale=|"));
+				words("#pragma se pass scale=|"));
 		assertEquals(List.of("0.5", "0.25", "0.125", "0.0625", "0.03125"),
-				words("#pragma se target scale=0.|"));
+				words("#pragma se pass scale=0.|"));
 		assertEquals(List.of("60", "30", "20", "15", "5", "1"),
-				words("#pragma se target fps=|"));
+				words("#pragma se pass fps=|"));
 		assertEquals(List.of("32", "16", "8", "4", "2"),
-				words("#pragma se target steps=|"));
-		assertEquals(List.of("10"), words("#pragma se target levels=1|"));
+				words("#pragma se pass steps=|"));
+		assertEquals(List.of("10"), words("#pragma se pass levels=1|"));
 		assertEquals(List.of("down", "up"),
-				words("#pragma se target levels=7 order=|"));
+				words("#pragma se pass levels=7 order=|"));
 		assertEquals(List.of("portrait", "landscape"),
-				words("#pragma se target orientation=|"));
+				words("#pragma se pass orientation=|"));
 		assertEquals("#pragma se input \"a.png\" filter=linear| wrap=clamp",
 				choose("#pragma se input \"a.png\" filter=l| wrap=clamp",
 						"linear"));
@@ -315,13 +315,13 @@ public class HostCompletionTest {
 
 	@Test
 	public void offersTheCommands() {
-		assertEquals(List.of("input", "target", "output", "control",
+		assertEquals(List.of("input", "pass", "output", "control",
 						"sound"),
 				words("#pragma se |"));
 		assertEquals("#pragma se control |",
 				choose("#pragma se c|", "control"));
-		assertEquals("#pragma se target |",
-				choose("#pragma se t|", "target"));
+		assertEquals("#pragma se pass |",
+				choose("#pragma se p|", "pass"));
 	}
 
 	@Test
@@ -344,8 +344,8 @@ public class HostCompletionTest {
 	public void offersEveryOptionThatTheDirectiveReads() {
 		assertEquals(new HashSet<>(HostDirective.INPUT_KEYS),
 				new HashSet<>(HostCompletion.INPUT_OPTIONS));
-		assertEquals(new HashSet<>(HostDirective.TARGET_KEYS),
-				new HashSet<>(HostCompletion.TARGET_OPTIONS));
+		assertEquals(new HashSet<>(HostDirective.PASS_KEYS),
+				new HashSet<>(HostCompletion.PASS_OPTIONS));
 		assertEquals(new HashSet<>(HostDirective.CONTROL_KEYS),
 				new HashSet<>(HostCompletion.CONTROL_OPTIONS));
 	}

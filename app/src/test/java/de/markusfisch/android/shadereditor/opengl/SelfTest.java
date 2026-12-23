@@ -68,7 +68,7 @@ public class SelfTest {
 						"frame=previous",
 				lines(self + " frame=current", BEFORE, MAIN));
 		for (String runs : new String[]{"steps=2", "levels=2"}) {
-			assertEquals(Frame.CURRENT, input("#pragma se target " + runs,
+			assertEquals(Frame.CURRENT, input("#pragma se pass " + runs,
 					self, BEFORE).frame());
 		}
 	}
@@ -81,7 +81,7 @@ public class SelfTest {
 						MAIN));
 		assertProblem("main.frag:2: main.frag reads itself by its name: " +
 						"write se input self",
-				lines("#pragma se target steps=2",
+				lines("#pragma se pass steps=2",
 						"#pragma se input \"main.frag\"", BEFORE, MAIN));
 		String drawn = "#pragma se draw points vertices=1 blend=add";
 		assertProblem("main.vert:2: main.frag reads itself by its name: " +

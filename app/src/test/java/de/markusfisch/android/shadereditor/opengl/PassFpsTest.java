@@ -228,7 +228,7 @@ public class PassFpsTest {
 	@Test
 	public void theRunningFilesOwnIsToldToTheHost() {
 		var engine = new FakeEngine(prepare("main.frag", lines(
-				"#pragma se target fps=20", CLOCK)), 3);
+				"#pragma se pass fps=20", CLOCK)), 3);
 		engine.resize(8, 4);
 		for (int i = 0; i < 3; ++i) {
 			frame(engine, i);
@@ -264,7 +264,7 @@ public class PassFpsTest {
 						"uniform sampler2D before;",
 						CLOCK),
 				"sim.frag", lines(
-						"#pragma se target fps=" + fps,
+						"#pragma se pass fps=" + fps,
 						"#pragma se input self frame=previous",
 						"uniform sampler2D self;",
 						CLOCK));

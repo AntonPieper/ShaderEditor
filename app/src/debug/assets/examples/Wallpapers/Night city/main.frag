@@ -9,7 +9,7 @@ precision mediump float;
 // reads `time`, only the clock and the home screen page.
 // Change first: SHORE here, OWLS and LIT in houses.glsl.
 // 30 pictures a second are for the swipe.
-#pragma se target fps=30
+#pragma se pass fps=30
 
 #include <noise/noise.glsl>
 #include "houses.glsl"

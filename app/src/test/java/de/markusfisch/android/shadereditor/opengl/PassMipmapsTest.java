@@ -88,7 +88,7 @@ public class PassMipmapsTest {
 	@Test
 	public void everyRunOfStepsMakesThem() {
 		var engine = new FakeEngine(prepare("main.frag", lines(
-				"#pragma se target steps=3",
+				"#pragma se pass steps=3",
 				"#pragma se input filter=linear mipmap=linear",
 				"uniform sampler2D backbuffer;",
 				MAIN)), 3);

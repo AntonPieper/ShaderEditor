@@ -9,18 +9,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Host lines as they were written before the format and the start of an
- * output stood at the output, and a pass that reads itself said self,
- * written as they are now; nothing else of a text changes. The build
+ * Host lines as they were written before se target was se pass, the format
+ * and the start of an output stood at it, and a pass that reads itself said
+ * self, written as they are now; nothing else of a text changes. The build
  * refuses the old ones, each at its line.
  */
 public final class OldLines {
 	private static final Pattern TARGET = Pattern.compile(
-			"^\\s*#\\s*pragma\\s+se\\s+target\\b.*", Pattern.DOTALL);
+			"(\\s*#\\s*pragma\\s+se\\s+)target\\b(.*)", Pattern.DOTALL);
 	private static final Pattern OF_OUTPUT = Pattern.compile(
 			"\\s(format=[^\\s/]+|initial=\"[^\"]*\")");
 	private static final Pattern EMPTY = Pattern.compile(
-			"(\\s*#\\s*pragma\\s+se\\s+)target\\s*(//.*)?");
+			"\\s*#\\s*pragma\\s+se\\s+target\\s*(//.*)?");
 
 	private static final Pattern INPUT = Pattern.compile(
 			"(\\s*#\\s*pragma\\s+se\\s+input\\s+)\"([^\"]*)\"(.*?)(\\s*)",
@@ -36,8 +36,7 @@ public final class OldLines {
 	}
 
 	private static boolean isTarget(String code) {
-		return TARGET.matcher(code).matches() &&
-				OF_OUTPUT.matcher(code).find();
+		return TARGET.matcher(code).matches();
 	}
 
 	// The parts of an input that names the pass it is in, or null.
@@ -60,11 +59,15 @@ public final class OldLines {
 				lines.set(line, self(input, lines.get(line), scan));
 			}
 		}
-		scan = PreprocessorScan.scan(lines, null);
-		for (int line : pragmas(scan)) {
-			if (isTarget(scan.code().get(line))) {
-				toOutputs(file, lines, line, scan);
-				break;
+		// Each writes lines, so the next is looked for anew.
+		for (boolean found = true; found; ) {
+			found = false;
+			scan = PreprocessorScan.scan(lines, null);
+			for (int line : pragmas(scan)) {
+				if (!found && isTarget(scan.code().get(line))) {
+					toOutputs(file, lines, line, scan);
+					found = true;
+				}
 			}
 		}
 		return String.join("\n", lines);
@@ -117,11 +120,11 @@ public final class OldLines {
 				format = " " + option;
 			}
 		}
-		String old = left.toString();
+		String now = TARGET.matcher(left).replaceFirst("$1pass$2");
 		List<PassOutputs.Output> outputs = PassOutputs.scan(scan.code(),
 				scan.depths());
 		int started = started(file, scan, outputs);
-		String end = old.endsWith("\r") ? "\r" : "";
+		String end = now.endsWith("\r") ? "\r" : "";
 		// By the line, from 0, that each new one goes before.
 		Map<Integer, String> added = new TreeMap<>();
 		boolean one = PassOutputs.above(outputs, 0) >= 0;
@@ -137,10 +140,10 @@ public final class OldLines {
 						!initial.isEmpty())) {
 			added.put(line + 1, format + initial);
 		}
-		Matcher empty = EMPTY.matcher(old);
+		Matcher empty = EMPTY.matcher(left);
 		boolean gone = empty.matches();
-		String note = gone && empty.group(2) != null
-				? " " + empty.group(2).stripTrailing() : "";
+		String note = gone && empty.group(1) != null
+				? " " + empty.group(1).stripTrailing() : "";
 		List<String> updated = new ArrayList<>();
 		for (int i = 0; i <= lines.size(); ++i) {
 			String says = added.get(i);
@@ -149,7 +152,7 @@ public final class OldLines {
 				note = "";
 			}
 			if (i < lines.size() && (i != line || !gone)) {
-				updated.add(i == line ? old : lines.get(i));
+				updated.add(i == line ? now : lines.get(i));
 			}
 		}
 		lines.clear();

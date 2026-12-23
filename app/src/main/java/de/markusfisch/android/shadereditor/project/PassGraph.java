@@ -518,7 +518,7 @@ final class PassGraph {
 		HostDirective.Target target = node.source.target();
 		if (target != null) {
 			error(target.file(), target.line(), "A sound is always drawn " +
-					"256 samples at a time, remove se target");
+					"256 samples at a time, remove se pass");
 		}
 		// The samples are read as floats.
 		for (HostDirective.Output output : node.source.said().values()) {

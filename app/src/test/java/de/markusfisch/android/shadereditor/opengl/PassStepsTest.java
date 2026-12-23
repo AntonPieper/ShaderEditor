@@ -140,7 +140,7 @@ public class PassStepsTest {
 	@Test
 	public void theRunningPassCountsItsRunsToo() {
 		var engine = new FakeEngine(prepare("main.frag", lines(
-				"#pragma se target steps=3",
+				"#pragma se pass steps=3",
 				"#pragma se input self frame=previous",
 				"uniform sampler2D self;", CLOCK)), 3);
 		engine.resize(8, 4);
@@ -217,7 +217,7 @@ public class PassStepsTest {
 						"#pragma se input \"sim.frag\"",
 						"uniform sampler2D now;", CLOCK),
 				"sim.frag", lines(
-						"#pragma se target steps=3\n#pragma se output initial=\"seed.frag\"",
+						"#pragma se pass steps=3\n#pragma se output initial=\"seed.frag\"",
 						"uniform sampler2D backbuffer;", CLOCK),
 				"seed.frag", CLOCK), 3);
 		engine.resize(8, 4);
@@ -287,7 +287,7 @@ public class PassStepsTest {
 						"void main() { gl_FragColor = texture2D(now, " +
 								"vec2(0.0)); }"),
 				"sim.frag", lines(
-						"#pragma se target steps=4",
+						"#pragma se pass steps=4",
 						"void main() { gl_FragColor = vec4(1.0); }")), 3);
 		engine.resize(8, 4);
 		frame(engine, 0);
@@ -390,7 +390,7 @@ public class PassStepsTest {
 						"void main() { gl_FragColor = texture2D(now, " +
 								"vec2(0.0)); }"),
 				"sim.frag", lines(
-						"#pragma se target steps=" + steps,
+						"#pragma se pass steps=" + steps,
 						"#pragma se input self frame=previous",
 						"uniform sampler2D self;",
 						declared,
@@ -428,7 +428,7 @@ public class PassStepsTest {
 						others ? "uniform sampler2D before;" : "",
 						CLOCK),
 				"sim.frag", lines(
-						target.isEmpty() ? "" : "#pragma se target " + target,
+						target.isEmpty() ? "" : "#pragma se pass " + target,
 						itself ? "#pragma se input self frame=previous"
 								: "",
 						itself ? "uniform sampler2D self;" : "",

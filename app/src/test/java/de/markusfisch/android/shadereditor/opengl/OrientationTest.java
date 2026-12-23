@@ -90,7 +90,7 @@ public class OrientationTest {
 
 	private static String shader(@Nullable String orientation) {
 		return (orientation == null ? ""
-				: "#pragma se target orientation=" + orientation + "\n") +
+				: "#pragma se pass orientation=" + orientation + "\n") +
 				"void main() { gl_FragColor = vec4(1.0); }\n";
 	}
 

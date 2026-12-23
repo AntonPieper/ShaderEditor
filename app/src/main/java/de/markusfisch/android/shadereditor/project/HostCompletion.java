@@ -99,12 +99,12 @@ public final class HostCompletion {
 	// The common ones first.
 	static final List<String> INPUT_OPTIONS = List.of(
 			"frame", "output", "filter", "wrap", "min", "mag", "mipmap");
-	static final List<String> TARGET_OPTIONS = List.of(
+	static final List<String> PASS_OPTIONS = List.of(
 			"scale", "size", "present", "fps", "steps", "levels", "order",
 			"orientation");
 	static final List<String> CONTROL_OPTIONS = List.of(
 			"min", "max", "choices");
-	private static final List<String> COMMANDS = List.of("input", "target",
+	private static final List<String> COMMANDS = List.of("input", "pass",
 			"output", "control", "draw", "sound");
 	// What a pass reads of itself, in most of them.
 	private static final String BEFORE = HostDirective.SELF +
@@ -135,10 +135,10 @@ public final class HostCompletion {
 		Token at = tokens.at;
 		if (tokens.command == null) {
 			List<String> commands = new ArrayList<>(COMMANDS);
-			// A target, its outputs and a sound are a pass's, what is drawn
+			// Its own line, its outputs and a sound are a pass's, what is drawn
 			// its vertex shader's; an include has controls alone.
 			if (stage != ShaderStage.FRAGMENT) {
-				commands.remove("target");
+				commands.remove("pass");
 				commands.remove("output");
 				commands.remove("sound");
 			}
@@ -547,7 +547,7 @@ public final class HostCompletion {
 				: tokens.command.equals("control") ? CONTROL_OPTIONS
 				: tokens.command.equals("draw") ? HostDirective.DRAW_KEYS
 				: tokens.command.equals("output") ? HostDirective.OUTPUT_KEYS
-				: TARGET_OPTIONS) {
+				: PASS_OPTIONS) {
 			if (fits(key, tokens)) {
 				keys.add(key + (key.equals("initial") || key.equals("choices")
 						? "=\"" : "="));
@@ -571,7 +571,7 @@ public final class HostCompletion {
 				case "choices" -> !tokens.has("min") && !tokens.has("max");
 				default -> !tokens.has("choices");
 			};
-		} else if (tokens.command.equals("target")) {
+		} else if (tokens.command.equals("pass")) {
 			return switch (key) {
 				case "scale" -> !tokens.has("size");
 				case "size" -> !tokens.has("scale");
@@ -634,7 +634,7 @@ public final class HostCompletion {
 			case "control" -> HostDirective.CONTROL_KEYS;
 			case "draw" -> HostDirective.DRAW_KEYS;
 			case "output" -> HostDirective.OUTPUT_KEYS;
-			default -> HostDirective.TARGET_KEYS;
+			default -> HostDirective.PASS_KEYS;
 		}).contains(key);
 		if (values == null || !known) {
 			return new Offer(List.of(), 0);

@@ -65,7 +65,7 @@ public class PlanRuntimeTest {
 						"	gl_FragColor = vec4(timeDelta * frameRate);",
 						"}"),
 				"small.frag", lines(
-						"#pragma se target scale=0.25",
+						"#pragma se pass scale=0.25",
 						uniforms + "void main() {",
 						"	gl_FragColor = vec4(timeDelta * frameRate);",
 						"}")), 3);
@@ -237,7 +237,7 @@ public class PlanRuntimeTest {
 						"uniform sampler2D b;",
 						MAIN),
 				"data.frag", lines(
-						"#pragma se target size=2x2",
+						"#pragma se pass size=2x2",
 						MAIN));
 		var gles2 = new FakeEngine(preparation, 2);
 		assertTrue(gles2.runtime.hasFailed());
@@ -271,12 +271,12 @@ public class PlanRuntimeTest {
 		var plan = plan("main.frag", lines(
 						"#pragma se input \"sim.frag\"",
 						"uniform sampler2D sim;",
-						"#pragma se target scale=0.5",
+						"#pragma se pass scale=0.5",
 						MAIN),
 				"sim.frag", lines(
 						"#pragma se input self frame=previous",
 						"uniform sampler2D state;",
-						"#pragma se target size=256x256",
+						"#pragma se pass size=256x256",
 						MAIN));
 		var schedule = PassSchedule.of(plan);
 		var errors = new ArrayList<ProjectDiagnostic>();
@@ -291,7 +291,7 @@ public class PlanRuntimeTest {
 		assertEquals(new Size(540, 1200), portrait[main]);
 		assertEquals(new Size(1200, 540), landscape[main]);
 		var fixed = plan("main.frag", lines(
-				"#pragma se target size=512x512",
+				"#pragma se pass size=512x512",
 				"uniform sampler2D backbuffer;",
 				MAIN));
 		var fixedSchedule = PassSchedule.of(fixed);
@@ -306,7 +306,7 @@ public class PlanRuntimeTest {
 	@Test
 	public void aTargetLargerThanTheDeviceAllowsIsAnErrorOnItsLine() {
 		var plan = plan("main.frag", lines(
-				"#pragma se target size=8192x16",
+				"#pragma se pass size=8192x16",
 				MAIN));
 		var errors = new ArrayList<ProjectDiagnostic>();
 		assertNull(PlanRuntime.targetSizes(plan,
@@ -321,18 +321,18 @@ public class PlanRuntimeTest {
 	public void targetsThatFitAreMadeAtARenderSizeThatDoesNot() {
 		var errors = new ArrayList<ProjectDiagnostic>();
 		var fixed = plan("main.frag", lines(
-				"#pragma se target size=16x16",
+				"#pragma se pass size=16x16",
 				MAIN));
 		assertArrayEquals(new Size[]{new Size(16, 16)},
 				PlanRuntime.targetSizes(fixed, PassSchedule.of(fixed), 4097, 100, 4096, errors));
 		var half = plan("main.frag", lines(
-				"#pragma se target scale=0.5",
+				"#pragma se pass scale=0.5",
 				MAIN));
 		assertArrayEquals(new Size[]{new Size(2048, 50)},
 				PlanRuntime.targetSizes(half, PassSchedule.of(half), 4097, 100, 4096, errors));
 		assertEquals(List.of(), errors);
 		var full = plan("main.frag", lines(
-				"#pragma se target scale=1",
+				"#pragma se pass scale=1",
 				MAIN));
 		assertNull(PlanRuntime.targetSizes(full, PassSchedule.of(full), 4097, 100, 4096, errors));
 		assertEquals(1, errors.size());
@@ -345,7 +345,7 @@ public class PlanRuntimeTest {
 	@Test
 	public void aResizeThatChangesNoTargetKeepsTheHistory() {
 		var engine = new FakeEngine(prepare("main.frag", lines(
-				"#pragma se target size=64x64",
+				"#pragma se pass size=64x64",
 				"uniform sampler2D backbuffer;",
 				MAIN)), 3);
 		engine.device.maxTextureSize = 4096;

@@ -52,7 +52,7 @@ public class PreparationTest {
 						"uniform sampler2D b;",
 						"#pragma se input \"noise.png\" wrap=repeat",
 						"uniform sampler2D noise;",
-						"#pragma se target scale=0.5 present=linear",
+						"#pragma se pass scale=0.5 present=linear",
 						MAIN))
 				.put("pass/b.glsl", lines(input("d.glsl", "d"), MAIN))
 				.put("pass/c.glsl", lines(input("d.glsl", "d"), MAIN))
@@ -951,11 +951,11 @@ public class PreparationTest {
 				"#pragma se input microphone", "uniform sampler2D heard;");
 		assertSoundError("Song.frag", 1, "self frame=previous",
 				"#pragma se input sound", "uniform sampler2D heard;");
-		assertSoundError("Song.frag", 1, "remove se target",
-				"#pragma se target scale=0.5");
+		assertSoundError("Song.frag", 1, "remove se pass",
+				"#pragma se pass scale=0.5");
 		// Not drawn per frame, it has no runs a frame either.
-		assertSoundError("Song.frag", 1, "remove se target",
-				"#pragma se target steps=4");
+		assertSoundError("Song.frag", 1, "remove se pass",
+				"#pragma se pass steps=4");
 		assertSoundError("Song.frag", 1, "reads pictures but no passes",
 				"#pragma se input \"b.frag\"", "uniform sampler2D b;");
 		assertSoundError("Song.frag", 1, "A sound has no sound itself",
@@ -1062,7 +1062,7 @@ public class PreparationTest {
 				.put("main.frag", lines(input("a.frag", "a"),
 						"#pragma se input \"a.frag\" mipmap=none",
 						"uniform sampler2D b;", MAIN))
-				.put("a.frag", lines("#pragma se target levels=3",
+				.put("a.frag", lines("#pragma se pass levels=3",
 						"#pragma se input self", "uniform sampler2D before;", MAIN))).plan();
 		assertEquals(Mipmap.NONE,
 				plan.passes().get(0).inputs().get(0).sampling().mipmap());

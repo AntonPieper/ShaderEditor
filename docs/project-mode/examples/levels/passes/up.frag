@@ -1,5 +1,5 @@
 #version 300 es
-#pragma se target size=512x512 levels=10 order=up
+#pragma se pass size=512x512 levels=10 order=up
 precision highp float;
 
 // Another pass is read by its real levels.

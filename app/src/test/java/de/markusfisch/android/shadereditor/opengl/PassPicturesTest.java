@@ -98,7 +98,7 @@ public class PassPicturesTest {
 						"uniform sampler2D life;",
 						MAIN),
 				"life.frag", lines(
-						"#pragma se target scale=0.5\n#pragma se output initial=\"seed.frag\"",
+						"#pragma se pass scale=0.5\n#pragma se output initial=\"seed.frag\"",
 						"#pragma se input self frame=previous",
 						"uniform sampler2D life;",
 						MAIN),

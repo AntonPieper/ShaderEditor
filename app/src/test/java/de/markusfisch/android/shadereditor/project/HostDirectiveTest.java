@@ -51,7 +51,7 @@ public class HostDirectiveTest {
 		assertNull(input("\"pass.glsl\"").output());
 		assertEquals(1, parse("se input \"pass.glsl\" output=2x")
 				.diagnostics().size());
-		assertEquals(1, parse("se target output=ink").diagnostics().size());
+		assertEquals(1, parse("se pass output=ink").diagnostics().size());
 	}
 
 	@Test
@@ -157,7 +157,7 @@ public class HostDirectiveTest {
 				target("size=64x64 orientation=landscape").orientation());
 		assertNull(target("scale=1").orientation());
 		for (String wrong : new String[]{"sideways", "Portrait", ""}) {
-			assertError("orientation", "se target orientation=" + wrong);
+			assertError("orientation", "se pass orientation=" + wrong);
 		}
 	}
 
@@ -173,7 +173,7 @@ public class HostDirectiveTest {
 
 	@Test
 	public void rejectsMisspelledNamespace() {
-		for (String command : List.of("input", "target")) {
+		for (String command : List.of("input", "pass")) {
 			for (String separator : List.of(".", "::", "_")) {
 				ProjectDiagnostic error = HostDirective.checkSpelling(
 						"se" + separator + command + " x", AT);
@@ -193,12 +193,12 @@ public class HostDirectiveTest {
 
 	@Test
 	public void rejectsUnknownAndRepeatedKeys() {
-		assertError("Unknown key 'name'", "se target name=foo scale=1");
+		assertError("Unknown key 'name'", "se pass name=foo scale=1");
 		assertError("Unknown key 'uniform'", "se input \"a.png\" uniform=tex");
 		assertError("Unknown key 'Filter'", "se input \"a.png\" Filter=linear");
 		assertError("Repeated key wrap",
 				"se input \"a.png\" wrap=clamp wrap=repeat");
-		assertError("Repeated key scale", "se target scale=1 scale=1");
+		assertError("Repeated key scale", "se pass scale=1 scale=1");
 	}
 
 	@Test
@@ -207,8 +207,8 @@ public class HostDirectiveTest {
 		assertError("Invalid wrap", "se input \"a.png\" wrap=clamp,");
 		assertError("Invalid wrap", "se input \"a.png\" wrap=clamp,clamp,clamp");
 		assertError("format=r8|rg8|rgba8|r16f|rg16f|rgba16f|r32f|rg32f|rgba32f", "se output format=rgb8");
-		assertError("Invalid scale", "se target scale=1e-1");
-		assertError("Invalid size", "se target size=12");
+		assertError("Invalid scale", "se pass scale=1e-1");
+		assertError("Invalid size", "se pass size=12");
 		assertError("double quotes", "se output initial=start.png");
 		assertError("closing quote", "se input \"a.png");
 	}
@@ -236,12 +236,12 @@ public class HostDirectiveTest {
 
 	@Test
 	public void rejectsInvalidTargetSizes() {
-		assertError("cannot be combined", "se target scale=0.5 size=2x2");
-		assertError("greater than 0", "se target scale=0");
-		assertError("at most 1", "se target scale=1.5");
-		assertError("positive", "se target size=0x10");
-		assertError("too large", "se target size=99999999999x1");
-		assertError("at least one property", "se target");
+		assertError("cannot be combined", "se pass scale=0.5 size=2x2");
+		assertError("greater than 0", "se pass scale=0");
+		assertError("at most 1", "se pass scale=1.5");
+		assertError("positive", "se pass size=0x10");
+		assertError("too large", "se pass size=99999999999x1");
+		assertError("at least one property", "se pass");
 	}
 
 	@Test
@@ -249,12 +249,12 @@ public class HostDirectiveTest {
 		assertEquals(Integer.valueOf(1), target("fps=1").fps());
 		assertEquals(Integer.valueOf(240), target("scale=0.5 fps=240").fps());
 		assertNull(target("scale=0.5").fps());
-		assertError("at least 1 and at most 240", "se target fps=0");
-		assertError("at least 1 and at most 240", "se target fps=241");
-		assertError("at most 240", "se target fps=99999999999");
+		assertError("at least 1 and at most 240", "se pass fps=0");
+		assertError("at least 1 and at most 240", "se pass fps=241");
+		assertError("at most 240", "se pass fps=99999999999");
 		for (String value : new String[]{"", "-1", "29.97", "30fps", "1e1"}) {
 			assertError("write a whole number such as fps=30",
-					"se target fps=" + value);
+					"se pass fps=" + value);
 		}
 	}
 
@@ -265,22 +265,22 @@ public class HostDirectiveTest {
 		assertNull(target("levels=2").order());
 		assertEquals(HostDirective.Order.UP,
 				target("order=up levels=2 steps=3").order());
-		assertError("at least 1 and at most 16", "se target levels=0");
-		assertError("at least 1 and at most 16", "se target levels=17");
+		assertError("at least 1 and at most 16", "se pass levels=0");
+		assertError("at least 1 and at most 16", "se pass levels=17");
 		assertError("write a whole number such as levels=7",
-				"se target levels=all");
+				"se pass levels=all");
 		assertError("Invalid order=back, use order=down|up",
-				"se target levels=3 order=back");
+				"se pass levels=3 order=back");
 		assertError("order= says how levels= are drawn, write both",
-				"se target order=up");
+				"se pass order=up");
 		assertEquals(Integer.valueOf(64), target("fps=5 steps=64").steps());
 		assertNull(target("scale=0.5").steps());
-		assertError("at least 1 and at most 64", "se target steps=0");
-		assertError("at least 1 and at most 64", "se target steps=65");
-		assertError("at most 64", "se target steps=99999999999");
+		assertError("at least 1 and at most 64", "se pass steps=0");
+		assertError("at least 1 and at most 64", "se pass steps=65");
+		assertError("at most 64", "se pass steps=99999999999");
 		for (String value : new String[]{"", "-1", "2.5", "8x", "1e1"}) {
 			assertError("write a whole number such as steps=8",
-					"se target steps=" + value);
+					"se pass steps=" + value);
 		}
 	}
 
@@ -316,9 +316,9 @@ public class HostDirectiveTest {
 	}
 
 	private static Target target(String arguments) {
-		HostDirective directive = parse("se target " + arguments);
+		HostDirective directive = parse("se pass " + arguments);
 		assertEquals(List.of(), directive.diagnostics());
-		assertEquals(Command.TARGET, directive.command());
+		assertEquals(Command.PASS, directive.command());
 		return directive.target();
 	}
 

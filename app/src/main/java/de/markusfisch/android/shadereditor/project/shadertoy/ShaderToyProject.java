@@ -224,7 +224,7 @@ public final class ShaderToyProject {
 					"precision mediump float;\n\n" +
 					"// What a buffer holds before the first frame: " +
 					"nothing, as on ShaderToy.\n" +
-					"#pragma se target size=1x1\n\n" +
+					"#pragma se pass size=1x1\n\n" +
 					"out vec4 color;\n\n" +
 					"void main() {\n\tcolor = vec4(0.0);\n}\n");
 		}

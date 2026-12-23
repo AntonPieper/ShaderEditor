@@ -186,7 +186,7 @@ public class WholeNumbersTest {
 		assertEquals(List.of("main.frag:3: present=linear scales main.frag, " +
 						"which draws whole numbers, which whole numbers do " +
 						"not allow, use present=nearest"),
-				problems(cells("#pragma se target present=linear"), ""));
+				problems(cells("#pragma se pass present=linear"), ""));
 	}
 
 	@Test

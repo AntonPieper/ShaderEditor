@@ -58,7 +58,7 @@ import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.Projects;
-import de.markusfisch.android.shadereditor.project.TargetLine;
+import de.markusfisch.android.shadereditor.project.PassLine;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.tuning.Adjusting;
@@ -2414,7 +2414,7 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 			Document document = file.getProject().document(path);
 			var edit = document != null
-					? TargetLine.scale(document.text().toString(), scale)
+					? PassLine.scale(document.text().toString(), scale)
 					: null;
 			if (edit == null) {
 				otherwise.run();

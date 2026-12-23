@@ -1,6 +1,6 @@
 #version 300 es
 // 512 halves down to 1 in 10 levels.
-#pragma se target size=512x512 levels=10
+#pragma se pass size=512x512 levels=10
 precision highp float;
 
 // Its own file: the level drawn just before, as a plain texture.

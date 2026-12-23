@@ -226,13 +226,23 @@ public class OutputFormatTest {
 	// The words of the lines before this one, each at its line.
 	@Test
 	public void aTargetHasNoFormatAndStartsAsNothing() {
-		assertEquals(List.of("main.frag:1: format= belongs to an output: " +
-						"write #pragma se output format=r8 above it"),
+		assertEquals(List.of("main.frag:1: #pragma se target is gone, " +
+						"write #pragma se pass scale=0.5 and #pragma se " +
+						"output format=r8 above the output"),
 				problems(lines("#pragma se target scale=0.5 format=r8",
 						"void main() { }"), ""));
-		assertEquals(List.of("main.frag:1: initial= belongs to an output: " +
-						"write #pragma se output initial=\"a.frag\" above it"),
+		assertEquals(List.of("main.frag:1: #pragma se target is gone, " +
+						"write #pragma se output initial=\"a.frag\" above " +
+						"the output"),
 				problems(lines("#pragma se target initial=\"a.frag\"",
+						"void main() { }"), ""));
+	}
+
+	@Test
+	public void aPassHasNoFormatEither() {
+		assertEquals(List.of("main.frag:1: format= belongs to an output: " +
+						"write #pragma se output format=r8 above it"),
+				problems(lines("#pragma se pass scale=0.5 format=r8",
 						"void main() { }"), ""));
 	}
 

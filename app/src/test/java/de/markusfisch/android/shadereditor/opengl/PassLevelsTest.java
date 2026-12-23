@@ -175,7 +175,7 @@ public class PassLevelsTest {
 				"main.frag", lines("#pragma se input \"a.frag\"",
 						"uniform sampler2D a;", MAIN),
 				"seed.frag", MAIN,
-				"a.frag", lines("#pragma se target size=8x8 levels=3\n" +
+				"a.frag", lines("#pragma se pass size=8x8 levels=3\n" +
 						"#pragma se output initial=\"seed.frag\"", PREVIOUS, MAIN)), 3);
 		engine.resize(8, 4);
 		engine.draw(0);
@@ -189,7 +189,7 @@ public class PassLevelsTest {
 		var engine = new FakeEngine(prepare(
 				"main.frag", lines("#pragma se output initial=\"a.frag\"",
 						"uniform sampler2D backbuffer;", MAIN),
-				"a.frag", lines("#pragma se target size=4x4 levels=3 " +
+				"a.frag", lines("#pragma se pass size=4x4 levels=3 " +
 						"order=up", SELF, MAIN)), 3);
 		engine.resize(8, 4);
 		engine.draw(0);
@@ -240,7 +240,7 @@ public class PassLevelsTest {
 		var blended = new FakeEngine(prepare(
 				"main.frag", lines("#pragma se input \"a.frag\" " +
 						"mipmap=linear", "uniform sampler2D a;", MAIN),
-				"a.frag", lines("#pragma se target levels=2\n#pragma se output format=r32f",
+				"a.frag", lines("#pragma se pass levels=2\n#pragma se output format=r32f",
 						MAIN)), 3);
 		assertEquals(1, errors(blended).size());
 		assertTrue(errors(blended).get(0).startsWith("main.frag:1 a reads " +
@@ -339,7 +339,7 @@ public class PassLevelsTest {
 		var engine = new FakeEngine(prepare(
 				"main.frag", lines("#pragma se input \"a.frag\"",
 						"uniform sampler2D a;", MAIN),
-				"a.frag", lines("#pragma se target " + target,
+				"a.frag", lines("#pragma se pass " + target,
 						lines(text), MAIN)), glesVersion);
 		if (engine.runtime != null) {
 			engine.resize(8, 4);

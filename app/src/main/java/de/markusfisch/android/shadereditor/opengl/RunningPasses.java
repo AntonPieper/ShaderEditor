@@ -46,7 +46,7 @@ public record RunningPasses(@NonNull List<Row> rows) {
 	}
 
 	/**
-	 * Where a pass's size is written: its {@code #pragma se target} line,
+	 * Where a pass's size is written: its {@code #pragma se pass} line,
 	 * or, when it has none, the line where a new one goes in its file:
 	 * right after {@code #version}, else the first line. line is 1-based;
 	 * when exists is false, a new one is inserted as line, before what is

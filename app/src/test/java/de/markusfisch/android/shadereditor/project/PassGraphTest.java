@@ -358,7 +358,7 @@ public class PassGraphTest {
 	// it is told, at its own line, with the number.
 	@Test
 	public void rejectsMoreRunsThanTheLimit() {
-		String steps = "#pragma se target steps=64\n";
+		String steps = "#pragma se pass steps=64\n";
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines(steps, input("a.glsl", "a"),
 						input("b.glsl", "b"), input("c.glsl", "c"), MAIN))
@@ -380,13 +380,13 @@ public class PassGraphTest {
 
 	@Test
 	public void everyLevelIsARun() {
-		String levels = "#pragma se target levels=8 steps=16\n";
+		String levels = "#pragma se pass levels=8 steps=16\n";
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines(levels, input("a.glsl", "a"), MAIN))
-				.put("a.glsl", lines("#pragma se target levels=8 steps=16",
+				.put("a.glsl", lines("#pragma se pass levels=8 steps=16",
 						MAIN));
 		assertEquals(List.of(), messages(discover(files)));
-		files.put("a.glsl", lines("#pragma se target levels=9 steps=16",
+		files.put("a.glsl", lines("#pragma se pass levels=9 steps=16",
 				MAIN));
 		assertEquals(1, discover(files).diagnostics.size());
 	}
@@ -399,23 +399,23 @@ public class PassGraphTest {
 				"uniform sampler2D before;");
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines(input("a.glsl", "a"), MAIN))
-				.put("a.glsl", lines("#pragma se target levels=2", self,
+				.put("a.glsl", lines("#pragma se pass levels=2", self,
 						MAIN));
 		PassGraph graph = discover(files);
 		assertEquals(List.of(), messages(graph));
 		assertFalse(graph.nodes.get(0).history);
 		// One rule for whatever runs more than once, and for what does not.
 		for (String runs : List.of("steps=4", "levels=1 steps=4")) {
-			files.put("a.glsl", lines("#pragma se target " + runs, self,
+			files.put("a.glsl", lines("#pragma se pass " + runs, self,
 					MAIN));
 			assertEquals(List.of(), messages(discover(files)));
 		}
 		for (String once : List.of("levels=1", "steps=1", "scale=0.5")) {
-			files.put("a.glsl", lines("#pragma se target " + once, self,
+			files.put("a.glsl", lines("#pragma se pass " + once, self,
 					MAIN));
 			assertEquals(1, messages(discover(files)).size());
 		}
-		files.put("a.glsl", lines("#pragma se target levels=4",
+		files.put("a.glsl", lines("#pragma se pass levels=4",
 				input("main.frag", "main"), MAIN));
 		assertEquals(1, discover(files).diagnostics.size());
 	}

@@ -104,7 +104,7 @@ public class LegacyShaderConverterTest {
 		Result result = convert(lines("#version 300 es",
 				"uniform sampler2D backbuffer; ///min:l;mag:l;s:c;t:c;"));
 		assertEquals(lines("#version 300 es",
-				"#pragma se target present=linear",
+				"#pragma se pass present=linear",
 				"#pragma se input self frame=previous filter=linear",
 				"uniform sampler2D backbuffer;"), result.shader());
 		assertEquals(List.of(1, -2, -2, 2), result.lines());
@@ -254,7 +254,7 @@ public class LegacyShaderConverterTest {
 				"\tuniform sampler2D backbuffer;///min:l;mag:l;",
 				"DECL");
 		result = convert(text);
-		assertEquals("#pragma se target present=linear\n" + text,
+		assertEquals("#pragma se pass present=linear\n" + text,
 				result.shader());
 		assertEquals(List.of(2, 3), lines(result.diagnostics()));
 	}
@@ -459,7 +459,7 @@ public class LegacyShaderConverterTest {
 		Result result = convert(lines(
 				"uniform samplerCube backbuffer;///min:l;mag:l;s:r;t:r;",
 				"void main() {}"));
-		assertEquals(lines("#pragma se target present=linear",
+		assertEquals(lines("#pragma se pass present=linear",
 				"uniform samplerCube backbuffer;///min:l;mag:l;s:r;t:r;",
 				"void main() {}"), result.shader());
 		assertTrue(errors(prepare(result).diagnostics()).isEmpty());
@@ -467,7 +467,7 @@ public class LegacyShaderConverterTest {
 
 	@Test
 	public void backbufferSettingsReachTheQualifiedDeclaration() {
-		assertEquals(lines("#pragma se target present=linear",
+		assertEquals(lines("#pragma se pass present=linear",
 						"// uniform sampler2D backbuffer; ///mag:l;",
 						"#pragma se input self frame=previous min=nearest mag=linear",
 						"uniform highp sampler2D backbuffer;"),
@@ -499,7 +499,7 @@ public class LegacyShaderConverterTest {
 
 	@Test
 	public void backbufferSettingsInACommentStillScaleTheOutput() {
-		assertEquals(lines("#pragma se target present=linear",
+		assertEquals(lines("#pragma se pass present=linear",
 						"// uniform sampler2D backbuffer; ///mag:l;",
 						"#pragma se input self frame=previous min=nearest mag=linear",
 						"uniform sampler2D backbuffer;"),
@@ -513,7 +513,7 @@ public class LegacyShaderConverterTest {
 	public void backbufferKeepsItsMipmapFilter() {
 		Result result = convert(lines("uniform sampler2D backbuffer; " +
 				"///min:ll;mag:l;s:c;t:c;"));
-		assertEquals(lines("#pragma se target present=linear",
+		assertEquals(lines("#pragma se pass present=linear",
 				"#pragma se input self frame=previous filter=linear mipmap=linear",
 				"uniform sampler2D backbuffer;"), result.shader());
 		assertEquals(List.of(), result.diagnostics());
@@ -523,7 +523,7 @@ public class LegacyShaderConverterTest {
 	public void backbufferPresentationThatHasNoExactForm() {
 		Result result = convert(lines("uniform sampler2D backbuffer; " +
 				"///min:n;mag:l;s:r;t:c;"));
-		assertEquals(lines("#pragma se target present=linear",
+		assertEquals(lines("#pragma se pass present=linear",
 				"#pragma se input self frame=previous min=nearest mag=linear wrap=repeat,clamp",
 				"uniform sampler2D backbuffer;"), result.shader());
 		assertEquals(List.of(
@@ -586,14 +586,14 @@ public class LegacyShaderConverterTest {
 				"uniform sampler2D backbuffer;///mag:l;"));
 		assertEquals(lines("#version 300 es /* note",
 				"*/",
-				"#pragma se target present=linear",
+				"#pragma se pass present=linear",
 				"#pragma se input self frame=previous min=nearest mag=linear",
 				"uniform sampler2D backbuffer;"), result.shader());
 		assertEquals(List.of(1, 2, -3, -3, 3), result.lines());
 		assertEquals(lines("#version 300 es /* a",
 				"b",
 				"*/",
-				"#pragma se target present=linear",
+				"#pragma se pass present=linear",
 				" precision mediump float;",
 				"#pragma se input self frame=previous min=nearest mag=linear",
 				"uniform sampler2D backbuffer;"),
@@ -894,17 +894,17 @@ public class LegacyShaderConverterTest {
 		Result result = convert(lines(
 				"#pragma se input \"x.png\" // a note",
 				"#define K 0.5",
-				"  #pragma se_target present=linear",
+				"  #pragma se_pass present=linear",
 				"#pragma optimize(off)",
-				"#pragma /* x */ se target scale=0.5",
+				"#pragma /* x */ se pass scale=0.5",
 				"uniform sampler2D tex;",
 				"uniform sampler2D noise;"));
 		assertEquals(lines(
 				"//#pragma se input \"x.png\" // a note",
 				"#define K 0.5",
-				"  //#pragma se_target present=linear",
+				"  //#pragma se_pass present=linear",
 				"#pragma optimize(off)",
-				"//#pragma /* x */ se target scale=0.5",
+				"//#pragma /* x */ se pass scale=0.5",
 				"uniform sampler2D tex;",
 				NOISE_DEFAULT,
 				"uniform sampler2D noise;"), result.shader());

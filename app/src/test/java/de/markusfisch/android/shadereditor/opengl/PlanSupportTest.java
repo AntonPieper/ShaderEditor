@@ -31,7 +31,7 @@ public class PlanSupportTest {
 						"#pragma se input filter=linear",
 						"uniform samplerExternalOES cameraBack;",
 						"uniform sampler2D backbuffer;",
-						"#pragma se target scale=1 present=nearest\n#pragma se output format=rgba8",
+						"#pragma se pass scale=1 present=nearest\n#pragma se output format=rgba8",
 						MAIN),
 				"a.png", PNG);
 		assertTrue(PlanSupport.refusals(plan, ALL).isEmpty());
@@ -65,11 +65,11 @@ public class PlanSupportTest {
 	@Test
 	public void acceptsTargetsOfAnySizeAndPresent() {
 		assertTrue(refusals(ALL, plan("main.frag", lines(
-				"#pragma se target scale=0.5 present=linear",
+				"#pragma se pass scale=0.5 present=linear",
 				MAIN))).isEmpty());
 		assertTrue(refusals(ALL, plan("main.frag", lines(
 				MAIN,
-				"#pragma se target size=64x64"))).isEmpty());
+				"#pragma se pass size=64x64"))).isEmpty());
 	}
 
 	@Test
@@ -94,7 +94,7 @@ public class PlanSupportTest {
 						"uniform sampler2D smooth;",
 						"#pragma se input self frame=previous",
 						"uniform sampler2D self;",
-						"#pragma se target present=linear\n#pragma se output format=rgba16f " +
+						"#pragma se pass present=linear\n#pragma se output format=rgba16f " +
 								"initial=\"a.frag\"",
 						MAIN),
 				"a.frag", lines(
@@ -132,7 +132,7 @@ public class PlanSupportTest {
 						"uniform sampler2D smooth;",
 						"#pragma se input self frame=previous",
 						"uniform sampler2D self;",
-						"#pragma se target present=linear\n#pragma se output format=rgba32f " +
+						"#pragma se pass present=linear\n#pragma se output format=rgba32f " +
 								"initial=\"a.frag\"",
 						MAIN),
 				"a.frag", lines(
@@ -177,7 +177,7 @@ public class PlanSupportTest {
 				"seed.glsl", lines(
 						"#pragma se input \"a.png\"",
 						"uniform sampler2D a;",
-						"#pragma se target scale=0.5",
+						"#pragma se pass scale=0.5",
 						MAIN),
 				"a.png", PNG)).isEmpty());
 		// Ordered by path, the initial shader may come first.

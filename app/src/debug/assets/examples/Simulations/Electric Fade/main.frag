@@ -16,7 +16,7 @@ const float PAUSE = 1.2; // seconds from one strike by itself to the next
 
 // One cell per 8 x 8 pixels, 20 steps a second. The picture before the
 // first is this image: its bright spots are the first sparks.
-#pragma se target scale=0.125 fps=20
+#pragma se pass scale=0.125 fps=20
 #pragma se output initial="textures/noise.png"
 // What this shader drew last. Red is 1 for a live spark and less for a
 // glow, blue is the glow, alpha the charge a spark has left.

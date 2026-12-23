@@ -238,12 +238,12 @@ public record HostDirectives(
 			return text.append(part).toString().strip();
 		}
 
-		// Return whether the directive became an input or the target.
+		// Return whether the directive became an input or the pass's.
 		private boolean apply(HostDirective directive, int line,
 				SourceLocation at) {
-			if (directive.command() == HostDirective.Command.TARGET) {
+			if (directive.command() == HostDirective.Command.PASS) {
 				if (targetLine > 0) {
-					error(at, "Only one #pragma se target per file, merge " +
+					error(at, "Only one #pragma se pass per file, merge " +
 							"it into the one on line " + targetLine);
 					return false;
 				}

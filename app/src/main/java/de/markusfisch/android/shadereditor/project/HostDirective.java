@@ -10,7 +10,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * One #pragma se input, se target or se sound line parsed into values. Only
+ * One #pragma se input, se pass or se sound line parsed into values. Only
  * the directive's own text is checked here; a null option was not written.
  *
  * @param command null when it could not be read
@@ -40,7 +40,7 @@ public record HostDirective(
 	/** The pass itself: what its own runs drew. */
 	public static final String SELF = "self";
 	static final List<String> WORDS = List.of(SELF, MICROPHONE, SOUND);
-	public enum Command {INPUT, TARGET, OUTPUT, CONTROL, DRAW, SOUND}
+	public enum Command {INPUT, PASS, OUTPUT, CONTROL, DRAW, SOUND}
 	public enum Frame {CURRENT, PREVIOUS}
 	public enum Filter {NEAREST, LINEAR}
 	// Which way up the screen is held while the picture is alone on it.
@@ -222,7 +222,7 @@ public record HostDirective(
 	// The option keys of each command; HostCompletion offers them.
 	static final List<String> INPUT_KEYS = List.of(
 			"frame", "filter", "min", "mag", "mipmap", "wrap", "output");
-	static final List<String> TARGET_KEYS = List.of(
+	static final List<String> PASS_KEYS = List.of(
 			"scale", "size", "present", "fps", "steps", "levels", "order",
 			"orientation");
 	static final List<String> OUTPUT_KEYS = List.of("format", "initial");
@@ -242,11 +242,11 @@ public record HostDirective(
 	/** More than the largest texture of any device has. */
 	private static final int MAX_LEVELS = 16;
 	private static final Pattern MISSPELLED = Pattern.compile(
-			"se(\\.|::|_)(input|target|output|control|draw|sound)\\b.*", Pattern.DOTALL);
-	// se input, target, output, control, draw or sound behind other text: the
+			"se(\\.|::|_)(input|pass|output|control|draw|sound)\\b.*", Pattern.DOTALL);
+	// se input, pass, output, control, draw or sound behind other text: the
 	// compiler would ignore the line.
 	private static final Pattern MISPLACED = Pattern.compile(
-			"\\bse(\\s+|\\.|::|_)(input|target|output|control|draw|sound)\\b");
+			"\\bse(\\s+|\\.|::|_)(input|pass|output|control|draw|sound)\\b");
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
 	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
@@ -341,12 +341,12 @@ public record HostDirective(
 				return null;
 			} else if (tokens.size() < 2) {
 				error("#pragma se needs a command, write #pragma se " +
-						"input, target, output, control, draw or sound");
+						"input, pass, output, control, draw or sound");
 				return null;
 			}
 			Command command = switch (tokens.get(1)) {
 				case "input" -> Command.INPUT;
-				case "target" -> Command.TARGET;
+				case "pass" -> Command.PASS;
 				case "output" -> Command.OUTPUT;
 				case "control" -> Command.CONTROL;
 				case "draw" -> Command.DRAW;
@@ -355,8 +355,8 @@ public record HostDirective(
 			};
 			if (command == Command.INPUT) {
 				input(tokens);
-			} else if (command == Command.TARGET) {
-				target(tokens);
+			} else if (command == Command.PASS) {
+				pass(tokens);
 			} else if (command == Command.OUTPUT) {
 				output(tokens);
 			} else if (command == Command.CONTROL) {
@@ -365,9 +365,11 @@ public record HostDirective(
 				draw(tokens);
 			} else if (command == Command.SOUND) {
 				sound(tokens);
+			} else if (tokens.get(1).equals("target")) {
+				formerPass(tokens);
 			} else {
 				error("Unknown command se " + tokens.get(1) + ", only " +
-						"#pragma se input, target, output, control, draw " +
+						"#pragma se input, pass, output, control, draw " +
 						"and sound exist");
 			}
 			return command;
@@ -475,7 +477,7 @@ public record HostDirective(
 					wrap != null ? wrap[1] : null, output);
 		}
 
-		private void target(List<String> tokens) {
+		private void pass(List<String> tokens) {
 			for (String token : tokens.subList(2, tokens.size())) {
 				String key = token.split("=", 2)[0];
 				if (OUTPUT_KEYS.contains(key)) {
@@ -485,13 +487,13 @@ public record HostDirective(
 				}
 			}
 			int errors = diagnostics.size();
-			Map<String, String> options = options(tokens, 2, TARGET_KEYS,
-					"target");
+			Map<String, String> options = options(tokens, 2, PASS_KEYS,
+					"pass");
 			if (diagnostics.size() > errors) {
 				return;
 			} else if (options.isEmpty()) {
-				error("#pragma se target needs at least one property, " +
-						"for example #pragma se target scale=0.5");
+				error("#pragma se pass needs at least one property, " +
+						"for example #pragma se pass scale=0.5");
 				return;
 			} else if (options.containsKey("scale") &&
 					options.containsKey("size")) {
@@ -517,6 +519,21 @@ public record HostDirective(
 						size != null ? size[1] : null,
 						present, fps, steps, levels, order, orientation);
 			}
+		}
+
+		// Its line was named after the target, and its outputs' was in it.
+		private void formerPass(List<String> tokens) {
+			StringBuilder pass = new StringBuilder();
+			StringBuilder output = new StringBuilder();
+			for (String token : tokens.subList(2, tokens.size())) {
+				(OUTPUT_KEYS.contains(token.split("=", 2)[0]) ? output : pass)
+						.append(' ').append(token);
+			}
+			error("#pragma se target is gone, write " + (output.length() == 0
+					|| pass.length() > 0 ? "#pragma se pass" + pass : "") +
+					(output.length() > 0 && pass.length() > 0 ? " and " : "") +
+					(output.length() > 0 ? "#pragma se output" + output +
+							" above the output" : ""));
 		}
 
 		private void output(List<String> tokens) {

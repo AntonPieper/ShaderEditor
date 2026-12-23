@@ -54,7 +54,7 @@ public class HostDirectivesTest {
 				"#version 300 es",
 				"#pragma se input \"a.png\"",
 				TEX,
-				"#pragma se target scale=0.5",
+				"#pragma se pass scale=0.5",
 				"#pragma sequence",
 				"#pragma optimize(off)");
 		assertTrue(result.diagnostics().isEmpty());
@@ -194,13 +194,13 @@ public class HostDirectivesTest {
 		HostDirectives result = parse(
 				"// #pragma se input \"a.png\"",
 				"/*",
-				"#pragma se target scale=2",
+				"#pragma se pass scale=2",
 				"*/",
 				TEX);
 		assertTrue(result.diagnostics().isEmpty());
 		assertTrue(result.inputs().isEmpty());
 		assertNull(result.target());
-		assertEquals("#pragma se target scale=2", result.lines().get(2));
+		assertEquals("#pragma se pass scale=2", result.lines().get(2));
 	}
 
 	@Test
@@ -218,9 +218,9 @@ public class HostDirectivesTest {
 		assertError("#pragma se input", "#pragma se.input \"a.png\"", TEX);
 		assertError("#pragma se input", "#pragma se::input \"a.png\"", TEX);
 		assertError("#pragma se input", "#pragma se_input \"a.png\"", TEX);
-		assertError("#pragma se target", "#pragma se.target scale=1");
-		assertError("#pragma se target", "#pragma se::target scale=1");
-		assertError("#pragma se target", "#pragma se_target scale=1");
+		assertError("#pragma se pass", "#pragma se.pass scale=1");
+		assertError("#pragma se pass", "#pragma se::pass scale=1");
+		assertError("#pragma se pass", "#pragma se_pass scale=1");
 		// A comment behind it: se_input is not se.
 		assertError("#pragma se input", "#pragma se_input \"a.png\" // b");
 		assertError("#pragma se input",
@@ -233,7 +233,7 @@ public class HostDirectivesTest {
 		assertError("Unknown command se sampler", "#pragma se sampler tex");
 		assertError("needs a command", "#pragma se");
 		assertError("Unknown key 'name'",
-				"#pragma se target name=foo scale=1");
+				"#pragma se pass name=foo scale=1");
 		assertError("Unknown key 'uniform'",
 				"#pragma se input \"a.png\" uniform=tex", TEX);
 	}
@@ -245,7 +245,7 @@ public class HostDirectivesTest {
 		assertError("Repeated key wrap",
 				"#pragma se input \"a.png\" wrap=clamp wrap=repeat", TEX);
 		assertError("Repeated key scale",
-				"#pragma se target scale=1 scale=1");
+				"#pragma se pass scale=1 scale=1");
 	}
 
 	@Test
@@ -258,8 +258,8 @@ public class HostDirectivesTest {
 		assertError("Invalid wrap",
 				"#pragma se input \"a.png\" wrap=clamp,clamp,clamp", TEX);
 		assertError("format=r8|rg8|rgba8|r16f|rg16f|rgba16f|r32f|rg32f|rgba32f", "#pragma se output format=rgb8");
-		assertError("Invalid scale", "#pragma se target scale=1e-1");
-		assertError("Invalid size", "#pragma se target size=12");
+		assertError("Invalid scale", "#pragma se pass scale=1e-1");
+		assertError("Invalid size", "#pragma se pass size=12");
 		assertError("double quotes", "#pragma se output initial=start.png");
 		assertError("closing quote", "#pragma se input \"a.png", TEX);
 	}
@@ -283,7 +283,7 @@ public class HostDirectivesTest {
 		assertError("Block comments", "/* hello",
 				"*/ #pragma se input \"a.png\"", TEX);
 		assertError("Block comments", "#/**/pragma se input \"a.png\"", TEX);
-		assertError("Block comments", "#pragma se target scale=0.5 /* a",
+		assertError("Block comments", "#pragma se pass scale=0.5 /* a",
 				"b */");
 		assertEquals(Filter.LINEAR,
 				input("\"a.png\" filter=linear // a /* b").min());
@@ -293,7 +293,7 @@ public class HostDirectivesTest {
 	@Test
 	public void rejectsAHostDirectiveBehindOtherText() {
 		assertError("right after #pragma",
-				"#pragma x se target scale=0.5");
+				"#pragma x se pass scale=0.5");
 		assertError("Block comments", "#pragma /**/se input \"a.png\"",
 				TEX);
 		assertError("one line", "#pragma \\", "/* x */ se input \"a.png\"",
@@ -302,10 +302,10 @@ public class HostDirectivesTest {
 
 	@Test
 	public void rejectsPragmaContinuedIntoHostDirective() {
-		assertError("one line", "#pragma \\", "se target scale=0.5",
+		assertError("one line", "#pragma \\", "se pass scale=0.5",
 				"void main() {}");
 		assertError("one line", "#pragma s\\", "e input \"a.png\"", TEX);
-		assertError("one line", "#pragma se target scale=0.5 \\", "");
+		assertError("one line", "#pragma se pass scale=0.5 \\", "");
 		HostDirectives unrelated = parse("#pragma optimize(on) \\",
 				"debug(off)");
 		assertTrue(unrelated.diagnostics().isEmpty());
@@ -340,7 +340,7 @@ public class HostDirectivesTest {
 	public void rejectsOtherDirectiveBetweenInputAndDeclaration() {
 		HostDirectives result = parse(
 				"#pragma se input \"a.png\"",
-				"#pragma se target scale=0.5",
+				"#pragma se pass scale=0.5",
 				TEX);
 		ProjectDiagnostic error = singleError(result);
 		assertEquals(1, error.line());
@@ -408,8 +408,8 @@ public class HostDirectivesTest {
 	@Test
 	public void rejectsMoreThanOneTarget() {
 		ProjectDiagnostic error = singleError(parse(
-				"#pragma se target scale=0.5",
-				"#pragma se target fps=30"));
+				"#pragma se pass scale=0.5",
+				"#pragma se pass fps=30"));
 		assertEquals(2, error.line());
 		assertTrue(error.message().contains("line 1"));
 	}
@@ -442,26 +442,26 @@ public class HostDirectivesTest {
 	@Test
 	public void rejectsInvalidTargetSizes() {
 		assertError("cannot be combined",
-				"#pragma se target scale=0.5 size=2x2");
-		assertError("greater than 0", "#pragma se target scale=0");
-		assertError("at most 1", "#pragma se target scale=1.5");
+				"#pragma se pass scale=0.5 size=2x2");
+		assertError("greater than 0", "#pragma se pass scale=0");
+		assertError("at most 1", "#pragma se pass scale=1.5");
 		assertError("six digits",
-				"#pragma se target scale=0.99999999999999999");
+				"#pragma se pass scale=0.99999999999999999");
 		assertError("six digits",
-				"#pragma se target scale=1.00000000000000001");
-		assertError("at most 1", "#pragma se target scale=1.000001");
+				"#pragma se pass scale=1.00000000000000001");
+		assertError("at most 1", "#pragma se pass scale=1.000001");
 		assertEquals(0.000001, target("scale=0.000001").scale(), 0);
 		assertEquals(0.999999, target("scale=0.999999").scale(), 0);
-		assertError("positive", "#pragma se target size=0x10");
-		assertError("too large", "#pragma se target size=99999999999x1");
-		assertError("at least one property", "#pragma se target // empty");
+		assertError("positive", "#pragma se pass size=0x10");
+		assertError("too large", "#pragma se pass size=99999999999x1");
+		assertError("at least one property", "#pragma se pass // empty");
 	}
 
 	@Test
 	public void rejectsDirectiveInConditionalBlock() {
 		ProjectDiagnostic error = singleError(parse(
 				"#ifdef GL_ES",
-				"#pragma se target scale=0.5",
+				"#pragma se pass scale=0.5",
 				"#endif"));
 		assertEquals(2, error.line());
 		assertTrue(error.message().contains("#if"));
@@ -518,7 +518,7 @@ public class HostDirectivesTest {
 		HostDirectives result = HostDirectives.parse(SourceAssembly.assemble(
 				new MemoryProjectFiles().put("main.frag", lines(
 						"#include \"missing.glsl\"",
-						"#pragma se target size=0x0")),
+						"#pragma se pass size=0x0")),
 				path("main.frag"), ProjectLimits.DEFAULT), BuiltinNames.ALL);
 		assertEquals(2, result.diagnostics().size());
 		assertTrue(result.diagnostics().get(0).message()
@@ -639,7 +639,7 @@ public class HostDirectivesTest {
 	}
 
 	private static Target target(String arguments) {
-		HostDirectives result = parse("#pragma se target " + arguments);
+		HostDirectives result = parse("#pragma se pass " + arguments);
 		assertEquals(List.of(), result.diagnostics());
 		return result.target();
 	}

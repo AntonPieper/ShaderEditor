@@ -107,7 +107,7 @@ public class RunningPassesTest {
 	@Test
 	public void everyRowSaysWhereItsSizeIsWritten() {
 		var ink = example("Wallpapers/Ink/main.frag").rows();
-		// ink.frag: "#pragma se target scale=0.5" on line 11.
+		// ink.frag: "#pragma se pass scale=0.5" on line 11.
 		assertEquals(new RunningPasses.SizeLine(path("Wallpapers/Ink/ink.frag"), 11,
 						true, 0.5, 0, 0),
 				ink.get(1).sizeLine());

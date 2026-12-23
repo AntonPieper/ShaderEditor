@@ -14,7 +14,7 @@ public class OldLinesTest {
 	public void withoutAnOutVariableItGoesWhereItWas() {
 		assertUpdated("#pragma se output format=rgba16f // why\n" + END,
 				"#pragma se target format=rgba16f // why\n" + END);
-		assertUpdated("#pragma se target scale=0.5 fps=60 // why\n" +
+		assertUpdated("#pragma se pass scale=0.5 fps=60 // why\n" +
 						"#pragma se output format=r8 initial=\"a b.frag\"\n" +
 						END,
 				"#pragma se target scale=0.5 format=r8 " +
@@ -22,9 +22,18 @@ public class OldLinesTest {
 	}
 
 	@Test
+	public void theTargetIsThePass() {
+		assertUpdated("  #pragma  se pass\tscale=1 // se target\r\n" + END,
+				"  #pragma  se target\tscale=1 // se target\r\n" + END);
+		// Two were one too many, and still are.
+		assertUpdated("#pragma se pass fps=1\n#pragma se pass fps=2\n",
+				"#pragma se target fps=1\n#pragma se target fps=2\n");
+	}
+
+	@Test
 	public void theFormatGoesAboveEveryOutputOfFloats() {
 		String head = "#version 300 es\r\n";
-		assertUpdated(head + "#pragma se target size=2x2\r\n" +
+		assertUpdated(head + "#pragma se pass size=2x2\r\n" +
 						"#pragma se output format=rg16f\r\n" +
 						"layout(location = 0) out vec4 a;\r\n" +
 						"layout(location = 1) out uvec2 b;\r\n" +
@@ -85,7 +94,7 @@ public class OldLinesTest {
 
 	@Test
 	public void whatIsWrittenAsNowStays() {
-		for (String text : new String[]{"", "#pragma se target scale=0.5\n",
+		for (String text : new String[]{"", "#pragma se pass scale=0.5\n",
 				"// #pragma se target format=r8\n",
 				"#pragma se output format=r8\n" + END}) {
 			assertEquals(text, OldLines.update(ProjectPath.of("main.frag"),
@@ -94,7 +103,7 @@ public class OldLinesTest {
 		assertTrue(OldLines.has(ProjectPath.of("main.frag"),
 				"#pragma se target format=r8"));
 		assertFalse(OldLines.has(ProjectPath.of("main.frag"),
-				"#pragma se target scale=1 // format=r8"));
+				"#pragma se pass scale=1 // se target"));
 	}
 
 	private static void assertUpdated(String now, String old) {

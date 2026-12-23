@@ -19,7 +19,7 @@ precision mediump float;
 // called a Margolus neighbourhood.
 //
 // Before the first frame the sand is the heap that seed.frag draws.
-#pragma se target scale=0.2 fps=60 steps=4
+#pragma se pass scale=0.2 fps=60 steps=4
 #pragma se output initial="seed.frag"
 #pragma se input self frame=previous
 uniform sampler2D grains;

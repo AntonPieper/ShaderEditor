@@ -243,7 +243,7 @@ public class PassVertexTest {
 				"one needs blend=add or blend=mix"),
 				messages(prepare(files, "main.frag")));
 		files.put("main.vert", vertex("#pragma se draw points vertices=5 " +
-				"blend=add", "#pragma se target scale=0.5"));
+				"blend=add", "#pragma se pass scale=0.5"));
 		files.put("main.frag", lines("#version 300 es",
 				"#pragma se draw points vertices=5 blend=add",
 				FRAGMENT.substring(FRAGMENT.indexOf('\n') + 1)));
@@ -314,14 +314,14 @@ public class PassVertexTest {
 	public void aFrameDrawsAtMostAMillionVertices() {
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines("#version 300 es",
-						"#pragma se target steps=2",
+						"#pragma se pass steps=2",
 						"#pragma se input \"a.frag\"",
 						"uniform sampler2D a;",
 						FRAGMENT.substring(FRAGMENT.indexOf('\n') + 1)))
 				.put("main.vert", vertex("#pragma se draw triangles " +
 						"vertices=3000 copies=100 blend=add"))
 				.put("a.frag", lines("#version 300 es",
-						"#pragma se target steps=4",
+						"#pragma se pass steps=4",
 						FRAGMENT.substring(FRAGMENT.indexOf('\n') + 1)))
 				.put("a.vert", vertex("#pragma se draw lines " +
 						"vertices=1000 copies=100 blend=add"));

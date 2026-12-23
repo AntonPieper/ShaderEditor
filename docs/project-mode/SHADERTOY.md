@@ -184,7 +184,7 @@ void main() {
 }
 ```
 
-It stands above the code, as on the site, so that a macro of the shader (`#define color …`) cannot change it. The order in a file is: version and precision, the target line of a buffer, the channels, the inputs, `main`, the include of Common, the code.
+It stands above the code, as on the site, so that a macro of the shader (`#define color …`) cannot change it. The order in a file is: version and precision, the `se pass` line of a buffer, the channels, the inputs, `main`, the include of Common, the code.
 
 **A shader that already defines `main`** is not ShaderToy's form. That file is written as it came, with a warning, as today's paste leaves such text alone.
 

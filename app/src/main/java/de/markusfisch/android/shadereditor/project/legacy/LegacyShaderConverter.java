@@ -557,7 +557,7 @@ public final class LegacyShaderConverter {
 			target.add("present=linear");
 		}
 		if (!target.isEmpty()) {
-			insert(version() + 1, new Line("#pragma se target " +
+			insert(version() + 1, new Line("#pragma se pass " +
 					String.join(" ", target), -at));
 		}
 	}

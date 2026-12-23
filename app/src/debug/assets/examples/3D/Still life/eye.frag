@@ -8,7 +8,7 @@ precision mediump float;
 // it, and the next one goes on from there. Two pixels remember it:
 // 0: how far round and how high the eye is, both 0..1;
 // 1: where the finger was a frame ago, 0..1 of the screen; 0 for none.
-#pragma se target size=2x1
+#pragma se pass size=2x1
 #pragma se input self frame=previous
 uniform sampler2D before;
 
