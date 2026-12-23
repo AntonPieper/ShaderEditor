@@ -1037,4 +1037,12 @@
 		<item quantity="many">%d отметок · откроется GitHub</item>
 		<item quantity="other">%d отметки · откроется GitHub</item>
 	</plurals>
+	<string name="nav_update">Обновление</string>
+	<string name="nav_updated">%1$s: обновлено</string>
+	<string name="nav_previous_version">Прошлая версия</string>
+	<string name="nav_update_waits">Для «%1$s» есть обновление. Ваши изменения — в этой версии</string>
+	<string name="nav_open_update">Открыть новую</string>
+	<string name="about_open_update">Открыть обновление</string>
+	<string name="about_open_previous">Открыть прошлую версию</string>
+	<string name="about_has_changes">В ней ваши изменения</string>
 </resources>

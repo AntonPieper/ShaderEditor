@@ -4,6 +4,7 @@ import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.Acces
 
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -754,6 +755,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private final View folderMark;
 		private final FileNameView name;
 		private final TextView detail;
+		private final Typeface quiet;
+		private final ColorStateList quietColor;
 		private final View unsaved;
 		private final View outside;
 		private final View wallpaper;
@@ -775,6 +778,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			name = view.findViewById(R.id.navigation_name);
 			name.setTwoLines(place != null);
 			detail = view.findViewById(R.id.navigation_detail);
+			quiet = detail.getTypeface();
+			quietColor = detail.getTextColors();
 			unsaved = view.findViewById(R.id.navigation_unsaved);
 			outside = view.findViewById(R.id.navigation_outside);
 			wallpaper = view.findViewById(R.id.navigation_wallpaper);
@@ -834,6 +839,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: TextUtils.TruncateAt.END);
 			detail.setText(marked(line, row.placeAt()));
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
+			stress(item, line);
 			if (stepping) {
 				// Two lines of text under the picture in every tile, so
 				// that the row is as high for all of them: a name of two
@@ -846,6 +852,20 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? View.GONE
 					: View.VISIBLE);
 			speak(item, row, row.detail());
+		}
+
+		// That there is an update stands out where the author stood.
+		private void stress(@NonNull Item item, @Nullable String line) {
+			boolean update = itemView.getContext()
+					.getString(R.string.nav_update).equals(line);
+			detail.setTypeface(update
+					? Typeface.create("sans-serif-medium", Typeface.NORMAL)
+					: quiet);
+			if (update) {
+				detail.setTextColor(color(item, R.color.navigation_row_text));
+			} else {
+				detail.setTextColor(quietColor);
+			}
 		}
 
 		private void bindRow(@NonNull Item item, @NonNull Row row) {
@@ -898,6 +918,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: said instanceof Spannable ? Integer.MAX_VALUE : 2);
 			detail.setText(said);
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
+			stress(item, line);
 			enters.setVisibility(row.enters() != null
 					? View.VISIBLE
 					: View.GONE);

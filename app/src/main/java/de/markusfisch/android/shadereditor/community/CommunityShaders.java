@@ -110,38 +110,50 @@ public final class CommunityShaders {
 	}
 
 	/**
-	 * The version of shader on the phone to show in place of the one its
-	 * entry names: the one opened last that holds unsaved text; else the
-	 * one opened last where values were chosen for it, or, with any, as
-	 * it is. Null where that is the entry's own version or there is none.
+	 * What the phone holds of a shader beside the version its entry names.
+	 * waits: the version opened last is an older one, so there is an update.
+	 * older is the session of the version to offer for the entry's: that
+	 * one if waits, else one with unsaved text before the one opened last;
+	 * null where there is none. changed: it holds unsaved text or values
+	 * chosen for it.
 	 */
-	public Shown own(Index.Shader shader, boolean any) {
-		Recent found = null;
-		Recent last = null;
+	public record Versions(boolean waits, String older, boolean changed) {
+	}
+
+	public Versions versions(Index.Shader shader) {
+		boolean waits = false;
+		boolean first = true;
+		Recent older = null;
 		for (Recent version : sessions.recent()) {
-			if (!isOf(version, shader)) {
+			if (!isOf(version, shader) || !version.unsaved() &&
+					!shelf.hasShader(sum(version.locator()))) {
 				continue;
-			} else if (version.unsaved()) {
-				found = version;
-				break;
-			} else if (last == null &&
-					shelf.hasShader(sum(version.locator()))) {
-				last = version;
+			}
+			boolean entry = sum(version.locator())
+					.equals(shader.zip().sha256());
+			if (first) {
+				first = false;
+				waits = !entry;
+			}
+			if (!entry && (older == null ||
+					!waits && version.unsaved() && !older.unsaved())) {
+				older = version;
 			}
 		}
-		if (found == null && last != null &&
-				(any || sessions.holdsChoices(last.id()))) {
-			found = last;
-		}
-		if (found == null || sum(found.locator())
-				.equals(shader.zip().sha256())) {
-			return null;
-		}
-		ProjectPath runs = sessions.running(found.id());
-		if (runs == null || !sessions.touch(found.id(), shelf.now())) {
-			return null;
-		}
-		return new Shown(found.id(), runs, false);
+		return new Versions(waits, older != null ? older.id() : null,
+				older != null && (older.unsaved() ||
+						sessions.holdsChoices(older.id())));
+	}
+
+	/**
+	 * The session of an older version, shown again and so the one opened
+	 * last; null when it is gone.
+	 */
+	public Shown reopen(String id) {
+		ProjectPath runs = sessions.running(id);
+		return runs != null && sessions.touch(id, shelf.now())
+				? new Shown(id, runs, false)
+				: null;
 	}
 
 	/** The ids of the shaders of which some version is on the phone. */

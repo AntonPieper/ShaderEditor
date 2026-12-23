@@ -11,7 +11,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
-import androidx.core.util.Consumer;
+import java.util.function.Consumer;
 import androidx.lifecycle.ViewModelProvider;
 
 import java.util.ArrayList;
@@ -26,6 +26,7 @@ import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.community.CommunityOpening;
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.Link;
@@ -55,6 +56,7 @@ final class OtherShaders implements FolderSource.Decoration,
 	private final Catalog catalog;
 	private final CommunityOpening opening;
 	private final Consumer<String> tell;
+	private final Offer offer;
 	private final Projects projects;
 	private final Executor main = new Handler(Looper.getMainLooper())::post;
 	private Runnable changed;
@@ -71,22 +73,24 @@ final class OtherShaders implements FolderSource.Decoration,
 	 * Those of activity, or null where nothing may be loaded.
 	 *
 	 * @param tell    shows why a shader cannot be opened
+	 * @param offer   says what happened, with something to do about it
 	 * @param changed lists the level shown again
 	 */
 	@Nullable
 	static OtherShaders of(@NonNull AppCompatActivity activity,
 			@NonNull Projects projects, @NonNull Consumer<String> tell,
-			@NonNull Runnable changed) {
+			@NonNull Offer offer, @NonNull Runnable changed) {
 		return ContextCompat.checkSelfPermission(activity,
 				Manifest.permission.INTERNET) ==
 				PackageManager.PERMISSION_GRANTED
-				? new OtherShaders(activity, projects, tell, changed)
+				? new OtherShaders(activity, projects, tell, offer, changed)
 				: null;
 	}
 
 	private OtherShaders(@NonNull AppCompatActivity activity,
 			@NonNull Projects projects, @NonNull Consumer<String> tell,
-			@NonNull Runnable changed) {
+			@NonNull Offer offer, @NonNull Runnable changed) {
+		this.offer = offer;
 		this.activity = activity;
 		this.projects = projects;
 		this.tell = tell;
@@ -94,7 +98,19 @@ final class OtherShaders implements FolderSource.Decoration,
 		hold = new ViewModelProvider(activity).get(CommunityHold.class);
 		catalog = hold.catalog(activity.getApplicationContext(), projects);
 		opening = new CommunityOpening(projects::community,
-				projects::communityOwn,
+				new CommunityOpening.Phone() {
+					@Override
+					public void versions(Index.Shader shader,
+							Consumer<CommunityShaders.Versions> done) {
+						projects.communityVersions(shader, done);
+					}
+
+					@Override
+					public void reopen(String session,
+							Consumer<Projects.Shown> done) {
+						projects.communityReopen(session, done);
+					}
+				},
 				main,
 				() -> this.changed.run());
 		link = new Link(catalog, hold.linked, this::fetch, new Link.Out() {
@@ -386,7 +402,50 @@ final class OtherShaders implements FolderSource.Decoration,
 		});
 	}
 
+	/** A message with one thing to do about it. */
+	interface Offer {
+		void offer(@NonNull String message, @StringRes int action,
+				@NonNull Runnable run);
+	}
+
+	/** Open the newest version of the shader the site knows by id. */
+	void openUpdate(@NonNull String id,
+			@NonNull Consumer<Projects.Shown> done) {
+		link.replace();
+		fetch(id, true, done, () -> {
+		});
+	}
+
+	/** Open the version before it, of session. */
+	void openPrevious(@NonNull String session,
+			@NonNull Consumer<Projects.Shown> done) {
+		link.replace();
+		opening.cancel();
+		projects.communityReopen(session, shown -> {
+			if (shown != null) {
+				done.accept(shown);
+			}
+		});
+	}
+
+	/** What the phone holds of the shader the site knows by id, or null. */
+	void versions(@NonNull String id,
+			@NonNull Consumer<CommunityShaders.Versions> done) {
+		Index.Shader shader = catalog.latest(id);
+		if (shader == null) {
+			done.accept(null);
+		} else {
+			projects.communityVersions(shader, done);
+		}
+	}
+
 	private void fetch(@NonNull String id,
+			@NonNull Consumer<Projects.Shown> done,
+			@NonNull Runnable failed) {
+		fetch(id, false, done, failed);
+	}
+
+	private void fetch(@NonNull String id, boolean newest,
 			@NonNull Consumer<Projects.Shown> done,
 			@NonNull Runnable failed) {
 		Index.Shader shader = catalog.latest(id);
@@ -395,7 +454,7 @@ final class OtherShaders implements FolderSource.Decoration,
 			return;
 		}
 		boolean here = catalog.isHere(shader);
-		opening.open(catalog.site(), shader, new CommunityOpening.Done() {
+		CommunityOpening.Done answer = new CommunityOpening.Done() {
 			@Override
 			public void opened(Projects.Shown shown, Index.Shader now) {
 				// Null: an older version, which asked the site nothing.
@@ -415,7 +474,26 @@ final class OtherShaders implements FolderSource.Decoration,
 				tell.accept(activity.getString(why(failure), shader.name()));
 				failed.run();
 			}
-		});
+
+			@Override
+			public void updateWaits() {
+				offer.offer(activity.getString(R.string.nav_update_waits,
+								shader.name()), R.string.nav_open_update,
+						() -> openUpdate(id, done));
+			}
+
+			@Override
+			public void updated(String older) {
+				offer.offer(activity.getString(R.string.nav_updated,
+								shader.name()), R.string.nav_previous_version,
+						() -> openPrevious(older, done));
+			}
+		};
+		if (newest) {
+			opening.openEntry(catalog.site(), shader, answer);
+		} else {
+			opening.open(catalog.site(), shader, answer);
+		}
 	}
 
 	/** The entry of the shader the site knows by id, or null. */
@@ -918,7 +996,10 @@ final class OtherShaders implements FolderSource.Decoration,
 		for (Index.Shader shader : shaders) {
 			boolean kept = catalog.isKept(shader);
 			Row row = Others.row(shader.id(), shader.name(),
-					activity.getString(R.string.nav_by, shader.author()),
+					kept && !catalog.isHere(shader)
+							? activity.getString(R.string.nav_update)
+							: activity.getString(R.string.nav_by,
+							shader.author()),
 					shader.picture() != null, !kept &&
 							(catalog.isOffline() || catalog.isUnreached()));
 			rows.add(kept ? Others.kept(row) : row);

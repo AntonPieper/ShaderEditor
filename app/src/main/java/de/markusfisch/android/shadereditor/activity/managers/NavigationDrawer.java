@@ -71,6 +71,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.fragment.LibraryBackup;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.community.Catalog;
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.navigation.Aligned;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
@@ -431,7 +432,7 @@ public class NavigationDrawer implements ShaderList {
 		browser = new FolderBrowser(drawer, holds, listings, handler,
 				storageRoot, libraryRoot, opener(), folderActions::act,
 				browserHost());
-		others = OtherShaders.of(activity, projects, this::tell, () -> {
+		others = OtherShaders.of(activity, projects, this::tell, this::offer, () -> {
 			if (browser.listing() != null) {
 				browser.refresh();
 			}
@@ -2023,19 +2024,27 @@ public class NavigationDrawer implements ShaderList {
 		if (id == null || id.indexOf('/') < 1) {
 			return;
 		} else if (others == null) {
-			showAbout(id, example, version, ofOpen);
+			showAbout(id, example, version, ofOpen, null);
 		} else {
 			others.read(() -> {
-				if (!destroyed) {
-					showAbout(id, example, version, ofOpen);
+				if (destroyed) {
+					return;
+				} else if (example != null) {
+					showAbout(id, example, version, ofOpen, null);
+					return;
 				}
+				others.versions(id, versions -> {
+					if (!destroyed) {
+						showAbout(id, null, version, ofOpen, versions);
+					}
+				});
 			});
 		}
 	}
 
 	private void showAbout(@NonNull String asked,
 			@Nullable Item.Place example, @Nullable String version,
-			boolean ofOpen) {
+			boolean ofOpen, @Nullable CommunityShaders.Versions versions) {
 		Index.Shader shader = others != null ? others.find(asked) : null;
 		// What the list says it is now, also after its author was renamed.
 		String id = shader != null ? shader.id() : asked;
@@ -2059,6 +2068,10 @@ public class NavigationDrawer implements ShaderList {
 				default -> {
 					answer.answered();
 					switch (entry) {
+						case UPDATE -> others.openUpdate(id,
+								shown -> opened(shown, null));
+						case PREVIOUS -> others.openPrevious(versions.older(),
+								shown -> opened(shown, null));
 						case LIKE -> browse(shader.talk());
 						case REPORT -> browse(report);
 						case HIDE -> hide(id, name, R.string.about_hidden,
@@ -2072,8 +2085,14 @@ public class NavigationDrawer implements ShaderList {
 				}
 			}
 		};
+		AboutMenu.Entry other = versions == null || versions.older() == null
+				? null
+				: versions.waits()
+				? AboutMenu.Entry.UPDATE
+				: AboutMenu.Entry.PREVIOUS;
 		AboutMenu.show(activity, name, author, shader, licence,
-				example != null, report != null, ofOpen || isOpen(example,
+				example != null, report != null, other,
+				versions != null && versions.changed(), ofOpen || isOpen(example,
 						shader)
 						? AboutMenu.ofOpen(host::onSaveCopyOfOpen, chosen)
 						: chosen);
@@ -2187,6 +2206,13 @@ public class NavigationDrawer implements ShaderList {
 
 	private void tell(@NonNull String message) {
 		tell(message, null, null);
+	}
+
+	// With one thing to do about it, long enough to be read.
+	private void offer(@NonNull String message, @StringRes int action,
+			@NonNull Runnable run) {
+		Message.hold(Message.make(activity, message, UNDO_MILLIS)
+				.setAction(action, v -> run.run()));
 	}
 
 	// gone: once the message with Undo is.

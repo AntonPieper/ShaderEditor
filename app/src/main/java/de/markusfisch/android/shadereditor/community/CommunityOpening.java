@@ -6,10 +6,10 @@ import java.util.function.Consumer;
 import de.markusfisch.android.shadereditor.project.Projects;
 
 /**
- * Opens the shader of Community that was tapped last: a version on the
- * phone with something of the person's own, else the entry's, fetched
- * when it is not kept, then a project of its own; without an answer the
- * version that is on the phone. One for a screen, on the main
+ * Opens the shader of Community that was tapped last: where the version
+ * opened last is an older one that holds something of the person's own,
+ * that one, else the entry's, fetched when it is not kept, then a project
+ * of its own; without an answer the version that is on the phone. One for a screen, on the main
  * thread, where it answers too; it reads nothing there. A shader asked
  * for while another is on its way takes its place. However one ends,
  * opened, failed or cancelled, whoever shows that it is on its way is
@@ -21,10 +21,14 @@ public final class CommunityOpening {
 		void keep(Site.Fetched fetched, Kept done);
 	}
 
-	/** Where a version on the phone is found; Projects::communityOwn. */
-	public interface Own {
-		/** See {@link CommunityShaders#own}; null for none. */
-		void find(Index.Shader shader, boolean any, Consumer<Projects.Shown> done);
+	/** The versions on the phone, as the projects' queue knows them. */
+	public interface Phone {
+		/** See {@link CommunityShaders#versions}. */
+		void versions(Index.Shader shader,
+				Consumer<CommunityShaders.Versions> done);
+
+		/** See {@link CommunityShaders#reopen}. */
+		void reopen(String session, Consumer<Projects.Shown> done);
 	}
 
 	public interface Kept {
@@ -42,10 +46,18 @@ public final class CommunityOpening {
 
 		/** Nothing was opened. */
 		void failed(Site.Failure failure);
+
+		/** After opened: an older version ran, though there is an update. */
+		default void updateWaits() {
+		}
+
+		/** After opened: it is an update of the one of session older. */
+		default void updated(String older) {
+		}
 	}
 
 	private final Keeper keeper;
-	private final Own own;
+	private final Phone phone;
 	private final Executor main;
 	private final Runnable changed;
 	private Site.Request request;
@@ -56,10 +68,10 @@ public final class CommunityOpening {
 	}
 
 	/** @param changed told whenever {@link #loading} is another */
-	public CommunityOpening(Keeper keeper, Own own, Executor main,
+	public CommunityOpening(Keeper keeper, Phone phone, Executor main,
 			Runnable changed) {
 		this.keeper = keeper;
-		this.own = own;
+		this.phone = phone;
 		this.main = main;
 		this.changed = changed;
 	}
@@ -71,29 +83,58 @@ public final class CommunityOpening {
 
 	/** Open shader, an entry of site, in place of the one on its way. */
 	public void open(Site site, Index.Shader shader, Done done) {
-		stop();
-		Turn mine = new Turn(shader);
-		turn = mine;
-		changed.run();
-		own.find(shader, false, shown -> {
+		Turn mine = start(shader);
+		phone.versions(shader, versions -> {
 			if (turn != mine) {
 				return;
-			} else if (shown != null) {
-				end();
-				done.opened(shown, null);
+			} else if (versions.waits() && versions.changed()) {
+				older(versions.older(), mine, () -> fetch(site, mine,
+						versions, done), shown -> {
+					done.opened(shown, null);
+					done.updateWaits();
+				});
 			} else {
-				fetch(site, mine, done);
+				fetch(site, mine, versions, done);
 			}
 		});
 	}
 
-	private void fetch(Site site, Turn mine, Done done) {
+	/** Open the version shader names, whatever else is on the phone. */
+	public void openEntry(Site site, Index.Shader shader, Done done) {
+		fetch(site, start(shader), null, done);
+	}
+
+	private Turn start(Index.Shader shader) {
+		stop();
+		Turn mine = new Turn(shader);
+		turn = mine;
+		changed.run();
+		return mine;
+	}
+
+	private void older(String session, Turn mine, Runnable gone,
+			Consumer<Projects.Shown> opened) {
+		phone.reopen(session, shown -> {
+			if (turn != mine) {
+				return;
+			} else if (shown == null) {
+				gone.run();
+				return;
+			}
+			end();
+			opened.accept(shown);
+		});
+	}
+
+	// versions: what the phone holds, null where that is not asked.
+	private void fetch(Site site, Turn mine,
+			CommunityShaders.Versions versions, Done done) {
 		request = site.shader(mine.shader(), (fetched, failure) ->
 				main.execute(() -> {
 					if (turn != mine) {
 						return;
 					} else if (failure != null) {
-						failed(mine, failure, done);
+						failed(mine, versions, failure, done);
 						return;
 					}
 					keeper.keep(fetched, (shown, problem) -> {
@@ -103,30 +144,29 @@ public final class CommunityOpening {
 						end();
 						if (problem != null) {
 							done.failed(problem);
-						} else {
-							done.opened(shown, fetched.shader());
+							return;
+						}
+						done.opened(shown, fetched.shader());
+						if (versions != null && versions.waits()) {
+							done.updated(versions.older());
 						}
 					});
 				}));
 	}
 
-	private void failed(Turn mine, Site.Failure failure, Done done) {
-		if (failure.why() != Site.Failure.Why.OFFLINE) {
+	private void failed(Turn mine, CommunityShaders.Versions versions,
+			Site.Failure failure, Done done) {
+		Runnable told = () -> {
 			end();
 			done.failed(failure);
-			return;
+		};
+		if (failure.why() == Site.Failure.Why.OFFLINE && versions != null &&
+				versions.waits()) {
+			older(versions.older(), mine, told,
+					shown -> done.opened(shown, null));
+		} else {
+			told.run();
 		}
-		own.find(mine.shader(), true, shown -> {
-			if (turn != mine) {
-				return;
-			}
-			end();
-			if (shown != null) {
-				done.opened(shown, null);
-			} else {
-				done.failed(failure);
-			}
-		});
 	}
 
 	/** The one on its way is not wanted anymore: it opens nothing. */

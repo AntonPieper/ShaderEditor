@@ -1042,4 +1042,12 @@
 		<item quantity="many">%d вподобань · відкриється GitHub</item>
 		<item quantity="other">%d вподобання · відкриється GitHub</item>
 	</plurals>
+	<string name="nav_update">Оновлення</string>
+	<string name="nav_updated">%1$s: оновлено</string>
+	<string name="nav_previous_version">Попередня версія</string>
+	<string name="nav_update_waits">Для «%1$s» є оновлення. Ваші зміни — у цій версії</string>
+	<string name="nav_open_update">Відкрити нову</string>
+	<string name="about_open_update">Відкрити оновлення</string>
+	<string name="about_open_previous">Відкрити попередню версію</string>
+	<string name="about_has_changes">У ній ваші зміни</string>
 </resources>

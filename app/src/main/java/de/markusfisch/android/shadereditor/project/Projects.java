@@ -326,14 +326,19 @@ public final class Projects {
 		community(fetched, false, done);
 	}
 
-	/**
-	 * The version of a shader of Community on the phone to show in place
-	 * of the one its entry names, see {@link CommunityShaders#own}. On main.
-	 */
-	public void communityOwn(Index.Shader shader, boolean any,
-			Consumer<Shown> done) {
+	/** See {@link CommunityShaders#versions}. On main. */
+	public void communityVersions(Index.Shader shader,
+			Consumer<CommunityShaders.Versions> done) {
 		QUEUE.execute(() -> {
-			Shown shown = community().own(shader, any);
+			CommunityShaders.Versions versions = community().versions(shader);
+			main.post(() -> done.accept(versions));
+		});
+	}
+
+	/** See {@link CommunityShaders#reopen}. On main. */
+	public void communityReopen(String session, Consumer<Shown> done) {
+		QUEUE.execute(() -> {
+			Shown shown = community().reopen(session);
 			main.post(() -> done.accept(shown));
 		});
 	}

@@ -934,4 +934,12 @@
 	<plurals name="about_likes">
 		<item quantity="other">%d 個讚 · 開啟 GitHub</item>
 	</plurals>
+	<string name="nav_update">有更新</string>
+	<string name="nav_updated">「%1$s」已更新</string>
+	<string name="nav_previous_version">上一版本</string>
+	<string name="nav_update_waits">「%1$s」有更新。你的變更在此版本中</string>
+	<string name="nav_open_update">開啟更新</string>
+	<string name="about_open_update">開啟更新</string>
+	<string name="about_open_previous">開啟上一版本</string>
+	<string name="about_has_changes">其中有你的變更</string>
 </resources>

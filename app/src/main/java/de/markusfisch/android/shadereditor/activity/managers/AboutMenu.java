@@ -35,7 +35,8 @@ import de.markusfisch.android.shadereditor.community.Index;
  */
 final class AboutMenu {
 	enum Entry {
-		WALLPAPER, COPY, SHARE, FILES, LIKE, APART, REPORT, HIDE, HIDE_AUTHOR
+		UPDATE, PREVIOUS, WALLPAPER, COPY, SHARE, FILES, LIKE, APART, REPORT, HIDE,
+		HIDE_AUTHOR
 	}
 
 	interface Chosen {
@@ -106,12 +107,14 @@ final class AboutMenu {
 	/**
 	 * Shows the menu of the shader called name by author, with shader its
 	 * entry in the list where it has one and licence, "" where it is not
-	 * known; report says whether it can be reported.
+	 * known; report says whether it can be reported. other is the entry to
+	 * go to another version, or null; changed whether that one holds
+	 * something of one's own.
 	 */
 	static void show(@NonNull Context context, @NonNull String name,
 			@NonNull String author, @Nullable Index.Shader shader,
 			@NonNull String licence, boolean example, boolean report,
-			@NonNull Chosen chosen) {
+			@Nullable Entry other, boolean changed, @NonNull Chosen chosen) {
 		String under = example
 				? context.getString(R.string.nav_examples)
 				: context.getString(R.string.nav_community) + " · " +
@@ -131,13 +134,18 @@ final class AboutMenu {
 			append(context, title, "\n" + line, com.google.android.material.R
 					.style.TextAppearance_Material3_BodyMedium, true);
 		}
-		show(context, title, entries(example, shader != null &&
-				shader.talk() != null), name, author, shader,
+		List<Entry> entries = entries(example, shader != null &&
+				shader.talk() != null);
+		if (other != null) {
+			entries.add(0, other);
+		}
+		show(context, title, entries, name, author, shader,
+				other == Entry.PREVIOUS && changed,
 				(entry, answer) -> {
 			if (entry == Entry.APART) {
 				answer.answered();
 				show(context, null, apart(report), name, author, shader,
-						chosen);
+						false, chosen);
 			} else {
 				chosen.chosen(entry, answer);
 			}
@@ -147,10 +155,12 @@ final class AboutMenu {
 	private static void show(@NonNull Context context,
 			@Nullable CharSequence title, @NonNull List<Entry> entries,
 			@NonNull String name, @NonNull String author,
-			@Nullable Index.Shader shader, @NonNull Chosen tapped) {
+			@Nullable Index.Shader shader, boolean changed,
+			@NonNull Chosen tapped) {
 		CharSequence[] items = new CharSequence[entries.size()];
 		for (int i = 0; i < items.length; ++i) {
-			items[i] = label(context, entries.get(i), name, author, shader);
+			items[i] = label(context, entries.get(i), name, author, shader,
+					changed);
 		}
 		MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(
 				context).setItems(items, null);
@@ -201,8 +211,11 @@ final class AboutMenu {
 	@NonNull
 	private static CharSequence label(@NonNull Context context,
 			@NonNull Entry entry, @NonNull String name,
-			@NonNull String author, @Nullable Index.Shader shader) {
+			@NonNull String author, @Nullable Index.Shader shader,
+			boolean changed) {
 		SpannableStringBuilder sb = new SpannableStringBuilder(switch (entry) {
+			case UPDATE -> context.getString(R.string.about_open_update);
+			case PREVIOUS -> context.getString(R.string.about_open_previous);
 			case WALLPAPER -> context.getString(R.string.set_as_wallpaper);
 			case COPY -> context.getString(R.string.duplicate_shader);
 			case SHARE -> context.getString(R.string.share_shader);
@@ -218,6 +231,9 @@ final class AboutMenu {
 			case LIKE -> context.getResources().getQuantityString(
 					R.plurals.about_likes, shader.likes(), shader.likes());
 			case HIDE, HIDE_AUTHOR -> context.getString(R.string.about_back);
+			case PREVIOUS -> changed
+					? context.getString(R.string.about_has_changes)
+					: null;
 			default -> null;
 		};
 		if (detail != null) {

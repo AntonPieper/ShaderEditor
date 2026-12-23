@@ -985,4 +985,12 @@
 		<item quantity="one">%d like · opens GitHub</item>
 		<item quantity="other">%d likes · opens GitHub</item>
 	</plurals>
+	<string name="nav_update">Update</string>
+	<string name="nav_updated">%1$s was updated</string>
+	<string name="nav_previous_version">Previous version</string>
+	<string name="nav_update_waits">%1$s has an update. Your changes are in this version</string>
+	<string name="nav_open_update">Open update</string>
+	<string name="about_open_update">Open the update</string>
+	<string name="about_open_previous">Open the previous version</string>
+	<string name="about_has_changes">It has your changes</string>
 </resources>

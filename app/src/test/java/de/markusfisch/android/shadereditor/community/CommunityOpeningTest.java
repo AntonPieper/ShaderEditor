@@ -30,6 +30,7 @@ import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -79,9 +80,8 @@ public class CommunityOpeningTest {
 		// What was on its way each time somebody was told.
 		final List<String> loading = new ArrayList<>();
 		Index.Shader shader;
-		// The entry's version is opened whatever else is on the phone, as
-		// from the files of a shader.
-		boolean newest;
+		// What was said after one opened.
+		final List<String> said = new ArrayList<>();
 
 		App(File root) {
 			kept = new File(root, "kept");
@@ -103,10 +103,25 @@ public class CommunityOpeningTest {
 						projects.main.execute(() -> done.done(null, e));
 					}
 				});
-			}, (shader, any, done) -> projects.worker.execute(() -> {
-				Shown shown = newest ? null : community[0].own(shader, any);
-				projects.main.execute(() -> done.accept(shown));
-			}), projects.main, this::changed);
+			}, new CommunityOpening.Phone() {
+				@Override
+				public void versions(Index.Shader shader,
+						Consumer<CommunityShaders.Versions> done) {
+					projects.worker.execute(() -> {
+						CommunityShaders.Versions found =
+								community[0].versions(shader);
+						projects.main.execute(() -> done.accept(found));
+					});
+				}
+
+				@Override
+				public void reopen(String session, Consumer<Shown> done) {
+					projects.worker.execute(() -> {
+						Shown shown = community[0].reopen(session);
+						projects.main.execute(() -> done.accept(shown));
+					});
+				}
+			}, projects.main, this::changed);
 		}
 
 		private void changed() {
@@ -125,6 +140,16 @@ public class CommunityOpeningTest {
 			failed.add(failure);
 		}
 
+		@Override
+		public void updateWaits() {
+			said.add("waits");
+		}
+
+		@Override
+		public void updated(String older) {
+			said.add(older);
+		}
+
 		void tap(Index.Shader shader) {
 			opening.open(site, shader, this);
 		}
@@ -140,10 +165,11 @@ public class CommunityOpeningTest {
 		}
 
 		Shown update(Index.Shader shader) {
-			newest = true;
-			Shown shown = take(shader);
-			newest = false;
-			return shown;
+			int before = opened.size();
+			opening.openEntry(site, shader, this);
+			projects.settle();
+			assertEquals(before + 1, opened.size());
+			return opened.get(before);
 		}
 
 		OpenProject show(Index.Shader shader) {
@@ -319,6 +345,42 @@ public class CommunityOpeningTest {
 	}
 
 	@Test
+	public void anUpdateIsSaidWithTheVersionBeforeItOnce() throws Exception {
+		App app = app();
+		Shown first = app.take(version(1));
+		app.take(version(1));
+		assertEquals(List.of(), app.said);
+		app.take(version(2));
+		app.take(version(2));
+		assertEquals(List.of(first.id()), app.said);
+		// Gone back to, it is offered again with the next tap.
+		app.projects.worker.execute(() -> new CommunityShaders(
+				app.projects.sessions, app.shelf).reopen(first.id()));
+		app.projects.settle();
+		app.take(version(2));
+		assertEquals(List.of(first.id(), first.id()), app.said);
+	}
+
+	@Test
+	public void theVersionWithYourTextRunsUntilYouTakeTheUpdate()
+			throws Exception {
+		App app = app();
+		OpenProject first = app.show(version(1));
+		app.projects.type(first, "A.frag", "// mine");
+		assertEquals(first.id(), app.take(version(2)).id());
+		assertEquals(List.of("waits"), app.said);
+		Shown second = app.update(version(2));
+		assertNotEquals(first.id(), second.id());
+		assertEquals(second, app.take(version(2)));
+		// Another update: the one taken holds nothing, the text is still
+		// the version to go back to.
+		Shown third = app.take(version(3));
+		assertNotEquals(second.id(), third.id());
+		assertEquals(first.id(), new CommunityShaders(app.projects.sessions,
+				app.shelf).versions(version(3)).older());
+	}
+
+	@Test
 	public void aTapOpensTheNewestWhereNothingIsOnesOwn() throws Exception {
 		App app = app();
 		Shown first = app.take(version(1));
@@ -346,6 +408,7 @@ public class CommunityOpeningTest {
 		offline();
 		// Two updates on: the one opened last.
 		assertEquals(second, app.take(third));
+		assertEquals(List.of(second.id()).size(), app.said.size());
 		assertTrue(listed(app, third).isKept(third));
 		assertFalse(listed(app, third).isHere(third));
 	}
