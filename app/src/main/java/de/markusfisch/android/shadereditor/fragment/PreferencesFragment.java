@@ -385,7 +385,7 @@ public class PreferencesFragment
 			int slash = what.indexOf('/');
 			Index.Shader shader = slash > 0 ? catalog.find(what) : null;
 			names[i] = slash < 0
-					? getString(R.string.nav_by, what)
+					? getString(R.string.pref_hidden_author, what)
 					: (shader != null
 							? shader.name()
 							: what.substring(what.lastIndexOf('/') + 1)) +
@@ -394,7 +394,9 @@ public class PreferencesFragment
 							: what.substring(0, slash));
 		}
 		boolean[] back = new boolean[names.length];
-		dialog.setMultiChoiceItems(names, back,
+		// A list of ticks has no room for a sentence: its title asks.
+		dialog.setTitle(R.string.pref_hidden_pick)
+				.setMultiChoiceItems(names, back,
 						(d, which, checked) -> back[which] = checked)
 				.setPositiveButton(R.string.pref_show_again, (d, w) ->
 						databaseExecutor.execute(() -> {
