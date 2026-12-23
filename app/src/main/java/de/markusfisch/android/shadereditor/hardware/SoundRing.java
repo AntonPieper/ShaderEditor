@@ -43,6 +43,28 @@ public final class SoundRing {
 		return at == 0 ? 0f : (float) sum / Math.min(at, window) / Short.MAX_VALUE;
 	}
 
+	// Writer only, for a source whose samples are pairs of left and right.
+	void appendPairs(@NonNull short[] pairs) {
+		long at = written;
+		for (int i = 0; i < pairs.length; i += 2) {
+			ring.set((int) (at++ % size),
+					(pairs[i] & 0xffff) | (pairs[i + 1] << 16));
+		}
+		written = at;
+	}
+
+	// Any thread. The pairs before the place end, the newest last; 0 where
+	// there are none yet. The ring has to be longer than a copy takes.
+	void copy(long begin, long end, @NonNull float[] left,
+			@NonNull float[] right) {
+		for (int i = 0, n = left.length; i < n; ++i) {
+			long at = end - n + i;
+			int pair = at < Math.max(begin, 0) ? 0 : ring.get((int) (at % size));
+			left[i] = (short) pair / 32768f;
+			right[i] = (pair >> 16) / 32768f;
+		}
+	}
+
 	// Any thread. The newest target.length samples, -1 to 1, the newest
 	// last; where there are fewer, 0 before them. Returns how many
 	// samples had been appended when the copy was made.
