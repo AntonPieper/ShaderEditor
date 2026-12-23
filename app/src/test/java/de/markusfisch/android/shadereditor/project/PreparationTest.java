@@ -901,6 +901,21 @@ public class PreparationTest {
 	}
 
 	@Test
+	public void aVertexShaderNamesNoSound() {
+		var files = new MemoryProjectFiles()
+				.put("main.frag", MAIN)
+				.put("main.vert", lines(
+						"#pragma se draw points vertices=3 blend=add",
+						"#pragma se sound \"a.frag\"", MAIN))
+				.put("a.frag", MAIN);
+		var errors = prepare(files).diagnostics();
+		assertEquals(errors.toString(), 1, errors.size());
+		assertEquals(2, errors.get(0).line());
+		assertTrue(errors.get(0).message().endsWith("move this line to " +
+				"main.frag"));
+	}
+
+	@Test
 	public void aSoundRefusesWhatItCannotReadAndNamesTheFix() {
 		assertSoundError("Song.frag", 1, "read it in a pass of the picture",
 				"#pragma se input microphone", "uniform sampler2D heard;");

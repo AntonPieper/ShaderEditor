@@ -368,6 +368,12 @@ final class PassGraph {
 					(format.channels == 4 ? "rgba16f" : format.channels == 2
 					? "rg16f" : "r16f") + " in " + node.file.getFileName());
 		}
+		HostDirectives.Reference sound = vertex.sound();
+		if (sound != null) {
+			error(sound.file(), sound.line(), "The sound of a shader is " +
+					"named in its fragment shader, move this line to " +
+					node.file.getFileName());
+		}
 		addInputs(node, vertex.inputs());
 		for (HostDirectives.Reference reference : vertex.references()) {
 			source(reference.path(), reference.file(), reference.line());
