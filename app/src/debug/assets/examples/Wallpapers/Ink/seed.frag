@@ -8,8 +8,8 @@ precision mediump float;
 // clouds, so the paper is never blank. Drawn at full size and stretched
 // over ink.frag's picture, whatever size that has.
 
-#include "../../lib/noise.glsl"
-#include "../../lib/color.glsl"
+#include <noise/noise.glsl>
+#include <color/color.glsl>
 
 uniform vec2 resolution; // size of this pass's picture in pixels
 

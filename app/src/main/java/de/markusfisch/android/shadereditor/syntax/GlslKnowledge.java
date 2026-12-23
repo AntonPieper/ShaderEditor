@@ -214,6 +214,31 @@ public final class GlslKnowledge implements Knowledge {
 		return list != null ? list : Collections.<T>emptyList();
 	}
 
+	// GlslSyntax.field, of this text.
+	List<Symbol> field(int offset, String word, GlslTyper typer) {
+		boolean member = false;
+		for (ShaderTree.Meaning meaning : offset < 0 ||
+				!word.equals(nameAt(text, offset))
+				? Collections.<ShaderTree.Meaning>emptyList()
+				: tree.meanings(offset)) {
+			member |= meaning.kind() == ShaderTree.Meaning.Kind.UNKNOWN_TYPE;
+		}
+		if (!member) {
+			return null;
+		}
+		int before = Math.min(offset, text.length());
+		while (before > 0 && isNameChar(text.charAt(before - 1))) {
+			--before;
+		}
+		while (before > 0 && Character.isWhitespace(text.charAt(before - 1))) {
+			--before;
+		}
+		// A comment may stand between the "." and the name.
+		return before == 0 || text.charAt(before - 1) != '.'
+				? Collections.emptyList()
+				: typer.field(tree.valueBefore(before - 1), word);
+	}
+
 	// The name written around offset, or right before it.
 	private static String nameAt(String text, int offset) {
 		int start = Math.min(offset, text.length());
@@ -479,7 +504,8 @@ public final class GlslKnowledge implements Knowledge {
 
 		@Override
 		public void included(int start, int end) {
-			int to = end > start + 1 && text.charAt(end - 1) == '"' ? end - 1 : end;
+			char close = text.charAt(start) == '<' ? '>' : '"';
+			int to = end > start + 1 && text.charAt(end - 1) == close ? end - 1 : end;
 			if (to > start + 1) {
 				links.add(new Symbol(text.substring(start + 1, to), Kind.INCLUDE,
 						"#include", null, null, start + 1, to, start, end,

@@ -358,11 +358,14 @@ public final class Projects {
 	public void saveCopy(OpenProject.Moment moment, ProjectPath entry,
 			ProjectPath shown, Collection<ProjectPath> paths, Looks looks,
 			Callback<Library.Copied> done) {
+		String name = moment.project().name();
+		String root = isLibrary(moment.project().id())
+				? null : name != null ? name : entry.getFileName();
 		QUEUE.execute(() -> {
 			Library library = library();
 			Map<ProjectPath, ProjectPath> places = guarded(() ->
 					library.enter() == null
-							? library.places(entry, paths)
+							? library.places(entry, paths, root)
 							: null, problem -> null);
 			Library.Copy copy = places != null ? library.copy(places) : null;
 			main.post(() -> {

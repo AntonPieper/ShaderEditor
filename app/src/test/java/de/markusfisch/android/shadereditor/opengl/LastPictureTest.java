@@ -230,6 +230,21 @@ public class LastPictureTest {
 		assertNotNull(of("b.frag").drawn());
 	}
 
+	// The sound's lines are held like the picture's.
+	@Test
+	public void thePicturesCountTheLinesOfTheirSounds() throws IOException {
+		shared = new ProjectHolds.Shared(null, 3000);
+		String sounding = "#pragma se sound \"song.frag\"\n";
+		start("a.frag", sounding + good("a"), "b.frag", sounding + good("b"),
+				"d.frag", good("d"), "song.frag",
+				"\n".repeat(100) + good("s"));
+		open("a.frag");
+		open("b.frag");
+		open("d.frag");
+		assertNull(of("a.frag").drawn());
+		assertNotNull(of("b.frag").drawn());
+	}
+
 	private void start(String... files) throws IOException {
 		disk = new ProjectOnDisk(temp.getRoot(), files);
 		project = disk.project;

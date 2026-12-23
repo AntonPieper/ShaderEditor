@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -173,6 +174,24 @@ public final class UniformWarnings {
 	// The first one, 1-based, or 0. code has no comments; preprocessor
 	// conditions are not evaluated.
 	static int declarationLine(@NonNull String code, @NonNull String name) {
+		return declarationLine(code, name, new BitSet());
+	}
+
+	// The first one in the code that is compiled: lines of off, which
+	// count from 0, are read as empty.
+	static int declarationLine(@NonNull String code, @NonNull String name,
+			@NonNull BitSet off) {
+		if (!off.isEmpty()) {
+			var compiled = new StringBuilder(code);
+			for (int i = 0, line = 0; i < compiled.length(); ++i) {
+				if (compiled.charAt(i) == '\n') {
+					++line;
+				} else if (off.get(line)) {
+					compiled.setCharAt(i, ' ');
+				}
+			}
+			code = compiled.toString();
+		}
 		int[] declaration = declaration(code, name);
 		if (declaration == null) {
 			return 0;

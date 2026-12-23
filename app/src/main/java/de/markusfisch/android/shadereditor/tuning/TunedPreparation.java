@@ -167,7 +167,7 @@ public final class TunedPreparation {
 			return new Failed(errors(preparation));
 		}
 		boolean read = false;
-		for (RenderPlan.Program program : plan.programs()) {
+		for (RenderPlan.Program program : plan.allPrograms()) {
 			read |= reads(program, path);
 		}
 		if (!read || text == null) {
@@ -186,7 +186,7 @@ public final class TunedPreparation {
 		}
 		// The programs that read the file, as the engine compiles them.
 		List<ShaderTree> trees = new ArrayList<>();
-		for (RenderPlan.Program program : plan.programs()) {
+		for (RenderPlan.Program program : plan.allPrograms()) {
 			if (!asked.isEmpty() && reads(program, path)) {
 				trees.addAll(trees(program));
 			}

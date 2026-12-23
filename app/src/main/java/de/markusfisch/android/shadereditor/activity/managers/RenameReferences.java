@@ -23,6 +23,7 @@ import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 
@@ -51,6 +52,12 @@ final class RenameReferences {
 		// The text files under from that the last build read, as they were
 		// called: all their lines are looked at.
 		final List<ProjectPath> inside = new ArrayList<>();
+		// The manifest with a key for from, which follows it; or null.
+		final ProjectPath manifest;
+		// The manifest that may name from as its entry, or null.
+		final ProjectPath entryManifest;
+		// The entry that manifest was changed to name, or null.
+		ProjectPath named;
 		boolean taking;
 
 		Rename(@NonNull String key, @NonNull OpenProject project,
@@ -59,6 +66,8 @@ final class RenameReferences {
 			this.project = project;
 			this.from = from;
 			this.to = to;
+			manifest = ProjectManifest.ofLibrary(from, to);
+			entryManifest = ProjectManifest.ofEntry(from, to);
 			if (project.reads(from)) {
 				for (OpenProject.Used used : project.used()) {
 					if (!used.image() && !used.path().equals(from) &&
@@ -172,6 +181,17 @@ final class RenameReferences {
 			done.run();
 			return;
 		}
+		// What each line named, for those that only say a library.
+		Map<ProjectPath, Map<Integer, ProjectPath>> named =
+				new LinkedHashMap<>();
+		for (HostDirectives.Reference reference : references) {
+			Map<Integer, ProjectPath> of = named.get(reference.file());
+			if (of == null) {
+				of = new LinkedHashMap<>();
+				named.put(reference.file(), of);
+			}
+			of.put(reference.line(), reference.path());
+		}
 		int[] waiting = {byFile.size()};
 		for (Map.Entry<ProjectPath, List<Integer>> entry :
 				byFile.entrySet()) {
@@ -182,15 +202,22 @@ final class RenameReferences {
 					was.toString(), from.toString(), to.toString())).value();
 			Runnable change = () -> {
 				Document document = project.document(file);
-				if (document != null && change(document, was,
-						entry.getValue(), from, to, rename) > 0) {
+				if (document != null && (was.equals(rename.manifest)
+						? rekey(document, rename)
+						: was.equals(rename.entryManifest)
+						? reenter(document, rename)
+						: change(document, was, entry.getValue(),
+								named.get(was), from, to, rename) > 0)) {
 					rename.changed.put(document, file);
 				}
 				if (--waiting[0] == 0) {
 					done.run();
 				}
 			};
-			if (project.document(file) != null) {
+			// keepProject may just have written that manifest, which a load
+			// looks for again.
+			if (!was.equals(rename.entryManifest) &&
+					project.document(file) != null) {
 				change.run();
 			} else {
 				project.load(file, ProjectStore.UNKNOWN,
@@ -221,7 +248,44 @@ final class RenameReferences {
 		for (ProjectPath file : rename.inside) {
 			byFile.put(file, null);
 		}
+		// Loaded and changed as the others, if it is there.
+		if (rename.manifest != null) {
+			byFile.put(rename.manifest, null);
+		}
+		if (rename.entryManifest != null) {
+			byFile.put(rename.entryManifest, null);
+		}
 		return byFile;
+	}
+
+	private static boolean rekey(@NonNull Document document,
+			@NonNull Rename rename) {
+		return apply(document, rename, ProjectManifest.rename(
+				document.text().toString(), rename.from.getFileName(),
+				rename.to.getFileName()));
+	}
+
+	private static boolean reenter(@NonNull Document document,
+			@NonNull Rename rename) {
+		if (!apply(document, rename, ProjectManifest.retarget(
+				document.text().toString(), rename.from.getFileName(),
+				rename.to.getFileName()))) {
+			return false;
+		}
+		rename.named = rename.to;
+		return true;
+	}
+
+	private static boolean apply(@NonNull Document document,
+			@NonNull Rename rename, @Nullable ProjectManifest.Edit edit) {
+		if (edit == null) {
+			return false;
+		}
+		document.beginBatch();
+		document.replace(edit.start(), edit.end(), Text.of(edit.text()));
+		document.link(rename);
+		document.endBatch();
+		return true;
 	}
 
 	// The file whose lines of rename were changed since, so that it cannot be
@@ -258,6 +322,14 @@ final class RenameReferences {
 	static int change(@NonNull Document document, @NonNull ProjectPath file,
 			@Nullable List<Integer> lines, @NonNull ProjectPath from,
 			@NonNull ProjectPath to, @Nullable Document.Link link) {
+		return change(document, file, lines, null, from, to, link);
+	}
+
+	private static int change(@NonNull Document document,
+			@NonNull ProjectPath file, @Nullable List<Integer> lines,
+			@Nullable Map<Integer, ProjectPath> named,
+			@NonNull ProjectPath from, @NonNull ProjectPath to,
+			@Nullable Document.Link link) {
 		int changed = 0;
 		document.beginBatch();
 		int count = lines != null ? lines.size() : document.text().lineCount();
@@ -268,7 +340,8 @@ final class RenameReferences {
 				continue;
 			}
 			HostCompletion.Choice choice = HostCompletion.retarget(
-					text.line(line - 1), file, from, to);
+					text.line(line - 1), file, from, to,
+					named != null ? named.get(line) : null);
 			if (choice != null) {
 				int start = text.lineStart(line - 1);
 				document.replace(start + choice.start(),
