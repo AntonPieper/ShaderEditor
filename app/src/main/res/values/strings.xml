@@ -503,6 +503,7 @@
 	<string name="nav_used_by">%s, which runs, uses this file.</string>
 	<string name="nav_read_by">Used by %s</string>
 	<string name="nav_read_by_more">Used by %1$s and %2$d more</string>
+	<string name="nav_read_by_unknown">The folder is too large to look up which files use this one</string>
 	<string name="nav_cannot_rename">%1$s cannot be renamed: %2$s</string>
 	<string name="nav_cannot_move">%1$s cannot be moved: %2$s</string>
 	<string name="nav_moved">%1$s moved to %2$s</string>
@@ -530,6 +531,7 @@
 	<string name="library_not_added">The shader could not be made: %s</string>
 	<string name="library_not_opened">The shaders could not be opened: %s</string>
 	<string name="file_not_run_after_crash">Shader Editor closed while %s was starting. It does not run again by itself.</string>
+	<string name="file_not_opened_after_memory">Shader Editor closed for lack of memory while %s was open. It does not open again by itself.</string>
 	<string name="cannot_install_wallpaper">The wallpaper was not set: %s</string>
 	<string name="nothing_runs_here">nothing runs here</string>
 	<string name="wallpaper_shader_has_errors">the shader has errors</string>
@@ -864,10 +866,7 @@
 	<string name="uses_in_comments">In comments</string>
 	<string name="uses_other">Files not connected to this one</string>
 	<string name="uses_glued">A name that a macro glues together with ## is not listed.</string>
-	<plurals name="uses_unread">
-		<item quantity="one">%1$d file could not be read.</item>
-		<item quantity="other">%1$d files could not be read.</item>
-	</plurals>
+	<string name="uses_unread">Could not read %1$s.</string>
 	<string name="a11y_use">Line %1$d: %2$s</string>
 	<string name="a11y_use_in">%1$s, line %2$d: %3$s</string>
 	<string name="uses_declared_here">Declared here</string>

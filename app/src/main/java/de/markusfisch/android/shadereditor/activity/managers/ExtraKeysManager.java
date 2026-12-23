@@ -434,6 +434,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 				name == null));
 		referenceView.setVisibility(getVisibility(reference != null));
 		if (reference == null) {
+			// The key back has the room of the actions at once.
+			fitReference();
 			return;
 		}
 		String name = reference.name();

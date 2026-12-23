@@ -80,13 +80,6 @@
 			style="@style/DocsCode"
 			android:layout_marginTop="12dp" />
 
-		<!-- Those of a file, each a docs_function. -->
-		<LinearLayout
-			android:id="@+id/docs_functions"
-			android:layout_width="match_parent"
-			android:layout_height="wrap_content"
-			android:orientation="vertical" />
-
 		<TextView
 			android:id="@+id/docs_detail"
 			style="@style/DocsNote" />

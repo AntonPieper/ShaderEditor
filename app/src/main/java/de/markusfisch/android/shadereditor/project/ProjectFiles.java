@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.project;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
+import de.markusfisch.android.shadereditor.editor.Text;
+
 /**
  * The files of one opened project root, keyed by logical path, as a
  * build reads them. Nothing throws: every outcome, also bad input and
@@ -13,8 +15,16 @@ public interface ProjectFiles {
 	interface Read {
 	}
 
-	/** revision is opaque and changes whenever the bytes do. */
-	record Content(byte[] bytes, String revision) implements Read {
+	/**
+	 * revision is opaque and changes whenever the bytes do; text is what
+	 * the bytes were written from, so that every build of a file in the
+	 * editor shares its lines, or null.
+	 */
+	record Content(byte[] bytes, String revision, Text text)
+			implements Read {
+		public Content(byte[] bytes, String revision) {
+			this(bytes, revision, null);
+		}
 	}
 
 	/** reason tells the user why, such as lost permission. */
@@ -23,6 +33,14 @@ public interface ProjectFiles {
 
 	/** Why a file was not read: it is larger than the limit asked. */
 	String TOO_LARGE = "it is too large";
+	// This device has not the memory for it.
+	String NO_MEMORY = "it is too large for this device";
+
+	/** Whether it was not read for lack of memory: it may be there. */
+	static boolean isNoMemory(Read read) {
+		return read instanceof Failed failed &&
+				NO_MEMORY.equals(failed.reason());
+	}
 
 	// Why the root is no project folder whatever it holds (SPEC 1), or
 	// null. Every store that wraps another hands this on.
@@ -64,6 +82,12 @@ public interface ProjectFiles {
 		return read(path, count) instanceof Content content
 				? content.bytes()
 				: null;
+	}
+
+	/** The file text is saved as; its lines are shared. */
+	static Content content(Text text) {
+		byte[] bytes = TextBytes.of(text, Integer.MAX_VALUE);
+		return new Content(bytes, revision(bytes), text);
 	}
 
 	// Every Java platform has it.

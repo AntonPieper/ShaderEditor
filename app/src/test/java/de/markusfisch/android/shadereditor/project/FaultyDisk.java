@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -310,7 +311,11 @@ final class FaultyDisk implements Disk {
 
 	@Override
 	public InputStream open(File file) throws IOException {
-		return disk.open(file);
+		// The check of a journal is a read like any other.
+		String name = file.getName();
+		return name.contains(".journal") || name.endsWith(".replaced")
+				? new ByteArrayInputStream(read(file, Long.MAX_VALUE))
+				: disk.open(file);
 	}
 
 	@Override

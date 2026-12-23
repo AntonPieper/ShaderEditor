@@ -441,6 +441,27 @@ public class GlslKnowledgeTest {
 				now.indexOf("speed;"), "speed")));
 	}
 
+	// Chinese text has no spaces, an address is one word and an emoji two
+	// chars: each is cut where a line may break, never to the first word
+	// and never in half a pair.
+	@Test
+	public void aLongCommentIsCutWhereALineMayBreak() {
+		for (String comment : new String[]{
+				"FBM " + "\u566a\u58f0\u51fd\u6570\u3002".repeat(600),
+				"See https://example.com/" + "a".repeat(3000),
+				"\ud83d\ude00".repeat(1500),
+				"a" + "\ud83d\ude00".repeat(1500)}) {
+			String cut = GlslKnowledge.of("// " + comment + "\nfloat a;\n")
+					.symbols().get(0).documentation();
+			assertTrue(cut, cut.length() > 500 && cut.length() <= 1000 &&
+					cut.endsWith("\u2026"));
+			assertTrue(cut, comment.startsWith(cut.substring(0,
+					cut.length() - 1)));
+			assertTrue(cut, !Character.isHighSurrogate(
+					cut.charAt(cut.length() - 2)));
+		}
+	}
+
 	@Test
 	public void theFilesATextIncludes() {
 		String text = "#include \"lib/noise.glsl\"\n" +
