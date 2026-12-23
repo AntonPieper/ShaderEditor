@@ -237,7 +237,8 @@ public class PlaybackTest {
 
 	private static void redraw(@NonNull FakeEngine engine) {
 		engine.runtime.draw(engine.pipeline, engine.builtins(), engine.frame,
-				engine.runtime.shown(null), true);
+				engine.runtime.shown(null), Playback.Draw.AGAIN,
+				false);
 	}
 
 	// The texture life.frag read as its last frame in its last draw.

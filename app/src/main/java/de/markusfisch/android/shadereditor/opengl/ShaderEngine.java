@@ -235,6 +235,8 @@ public final class ShaderEngine {
 	private static final long FACT_INTERVAL_NS = 1000000000L;
 
 	private final GlDevice device;
+	// Of the newest context; any size before there is one.
+	private volatile int maxTextureSize = Integer.MAX_VALUE;
 	private final ShaderRenderPipeline renderPipeline;
 	private final EngineInputs inputs = new EngineInputs();
 	private final ShaderSwap<Offer, PlanRuntime> shaders = new ShaderSwap<>(
@@ -305,6 +307,8 @@ public final class ShaderEngine {
 	private final AtomicBoolean restartAsked = new AtomicBoolean();
 	private final AtomicBoolean againAsked = new AtomicBoolean();
 	private final AtomicBoolean paceChanged = new AtomicBoolean();
+	// The most frames a second the host asks for, 0 for any.
+	private volatile int frameLimit;
 	// The state a build takes once it fits; and the one keepState() took
 	// in this context, kept once that is lost.
 	@Nullable
@@ -505,8 +509,9 @@ public final class ShaderEngine {
 		if (build != null) {
 			build.applyTuning();
 			sound.applyTuning();
-			// Paused, the frame drawn last shows the value.
-			againAsked.set(paused);
+			// Paused, the frame drawn last shows the value, also when the
+			// pause comes before the next frame: a playing one forgets this.
+			againAsked.set(true);
 		}
 	}
 
@@ -555,9 +560,14 @@ public final class ShaderEngine {
 		}
 	}
 
+	public int maxTextureSize() {
+		return maxTextureSize;
+	}
+
 	// Any thread, when the host changed how often it asks for frames: the
 	// rate is measured again, and told even when it is the same.
-	public void paceChanged() {
+	public void paceChanged(int limit) {
+		frameLimit = limit;
 		paceChanged.set(true);
 	}
 
@@ -648,6 +658,7 @@ public final class ShaderEngine {
 
 		discardContextResources();
 		device.createContextResources(version);
+		maxTextureSize = device.getMaxTextureSize();
 		formats = device.targetFormats(version);
 		glesVersion = formats.glesVersion();
 		drawn = formats.drawn();
@@ -741,6 +752,7 @@ public final class ShaderEngine {
 		if (paceChanged.getAndSet(false)) {
 			// A new limit: no sample is of the pace before.
 			rate.start();
+			inputs.setFps(frameLimit);
 		}
 		if (restartAsked.getAndSet(false)) {
 			drop();
@@ -792,8 +804,10 @@ public final class ShaderEngine {
 		frame.soundSample = sound.heard(draw, soundSeconds(frame));
 		// Once for every program the frame draws.
 		sources.update(now);
-		build.draw(renderPipeline, builtins, frame, shownPass,
-				draw == Playback.Draw.AGAIN);
+		// Watched, the pictures are read from the textures: drawing to the
+		// screen would draw the running pass a second time for them.
+		build.draw(renderPipeline, builtins, frame, shownPass, draw,
+				watching.get() != null);
 		// A source that failed after it started, such as a camera that
 		// did not open.
 		// Or samples that could not be had any more: said as the build's.
@@ -967,6 +981,9 @@ public final class ShaderEngine {
 			return;
 		}
 		var build = shaders.current();
+		if (build != null) {
+			build.keepPicture();
+		}
 		byte[] output = null;
 		for (var request : requests) {
 			if (request.file() == null) {
@@ -1086,7 +1103,6 @@ public final class ShaderEngine {
 		}
 		sources.setRenderSize(inputs.getRenderWidth(), inputs.getRenderHeight());
 		fTimeMax = next.fTimeMax();
-		inputs.setFps(next.running().fps());
 		runSources(next);
 		showPasses(next.running());
 		tellOrientation(next.orientation());
