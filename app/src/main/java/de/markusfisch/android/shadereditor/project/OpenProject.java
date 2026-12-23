@@ -313,6 +313,9 @@ public final class OpenProject {
 	private List<Used> used = List.of();
 	// What marks a project folder of the last build, not of used for it.
 	private List<ProjectPath> marks = List.of();
+	// What that build found wrong, also in files it is not made of, as the
+	// manifest.
+	private List<ProjectDiagnostic> found = List.of();
 	// What the file shown sees of the files around it, as last read; the
 	// last reading asked, and how many were.
 	private IncludedNames included = IncludedNames.NONE;
@@ -1945,6 +1948,8 @@ public final class OpenProject {
 				}
 				used = Collections.unmodifiableList(read);
 				marks = marking;
+				found = preparation != null
+						? preparation.diagnostics() : List.of();
 				usedFor = entry;
 				changed();
 				done.done(new Build(preparation, nothingRuns, generation,
@@ -2556,11 +2561,13 @@ public final class OpenProject {
 		});
 	}
 
-	// False while what runs changed and was not built yet, as the last
-	// build is of what ran before.
+	// Whether the last build read the file at path or has something to say
+	// about it. False while what runs changed and was not built yet, as the
+	// last build is of what ran before.
 	public boolean reads(ProjectPath path) {
 		return running != null && running.equals(usedFor) &&
-				usesWithin(path);
+				(usesWithin(path) || found.stream().anyMatch(
+						one -> path.equals(one.file())));
 	}
 
 	// Whether the last build read the file at path, or one below it, or
