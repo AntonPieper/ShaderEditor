@@ -69,6 +69,16 @@ final class CapturedFiles implements ProjectFiles {
 		return read;
 	}
 
+	// Whether there is a file at path, readable or not, without it being a
+	// file of the build: it is not captured, counted or listed as a
+	// dependency.
+	@Override
+	public boolean exists(ProjectPath path) {
+		return captured.containsKey(path)
+				? captured.get(path) != null
+				: files.exists(path);
+	}
+
 	// In order; a null revision: absent or unreadable.
 	List<SourceAssembly.Dependency> dependencies() {
 		return List.copyOf(dependencies);

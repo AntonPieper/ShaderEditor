@@ -331,6 +331,7 @@
 	<string name="nav_role_first_frame">First frame of %1$s</string>
 	<string name="nav_role_include">Included by %1$s</string>
 	<string name="nav_role_texture">Texture of %1$s</string>
+	<string name="nav_role_vertex">Vertex shader of %1$s</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
 	<string name="nav_path_part">%1$s, %2$d of %3$d</string>
 	<string name="nav_read_only">Read-only</string>
@@ -487,6 +488,7 @@
 	<string name="nav_name_invalid">A name cannot contain / \\ : * ? \" &lt; &gt; |</string>
 	<string name="nav_name_hidden">A name that starts with a dot is not shown</string>
 	<string name="nav_name_taken">%s is already here</string>
+	<string name="nav_name_no_pass">A vertex shader belongs beside its pass, %s</string>
 	<string name="nav_cannot_create">%1$s cannot be created: %2$s</string>
 	<string name="nav_cannot_change_folder">Nothing can be created in this folder</string>
 	<string name="nav_run_this_file">Run this file</string>
@@ -689,6 +691,26 @@
 		<item quantity="many">%d passes</item>
 		<item quantity="other">%d passes</item>
 	</plurals>
+	<plurals name="passes_points">
+		<item quantity="one">%1$s point</item>
+		<item quantity="few">%1$s points</item>
+		<item quantity="many">%1$s points</item>
+		<item quantity="other">%1$s points</item>
+	</plurals>
+	<plurals name="passes_lines">
+		<item quantity="one">%1$s line</item>
+		<item quantity="few">%1$s lines</item>
+		<item quantity="many">%1$s lines</item>
+		<item quantity="other">%1$s lines</item>
+	</plurals>
+	<plurals name="passes_triangles">
+		<item quantity="one">%1$s triangle</item>
+		<item quantity="few">%1$s triangles</item>
+		<item quantity="many">%1$s triangles</item>
+		<item quantity="other">%1$s triangles</item>
+	</plurals>
+	<string name="passes_copies">%1$s × %2$s</string>
+	<string name="passes_point_size">%1$s, up to %2$d px</string>
 	<plurals name="passes_runs">
 		<item quantity="one">%d run</item>
 		<item quantity="few">%d runs</item>
@@ -956,4 +978,41 @@
 	<string name="step_position">%1$d из %2$d</string>
 	<string name="step_state_open">Ряд открыт</string>
 	<string name="step_state_closed">Ряд закрыт</string>
+	<string name="adjust">Настроить</string>
+	<string name="adjust_changed">Настроить · изменено</string>
+	<string name="controls_reset_all">Сбросить всё</string>
+	<string name="controls_undo_reset">Вернуть</string>
+	<string name="controls_reset">Сбросить %1$s</string>
+	<string name="controls_author">авторское значение %1$s</string>
+	<string name="controls_hue">Цвет</string>
+	<string name="controls_strength">Насыщенность</string>
+	<string name="controls_brightness">Яркость</string>
+	<string name="controls_kept">%1$s на этом телефоне так и останется.</string>
+	<string name="about_shader">О шейдере %s</string>
+	<string name="about_licence">лицензия %s</string>
+	<string name="about_licence_other">своя лицензия</string>
+	<string name="about_files">Показать его файлы</string>
+	<string name="about_like">Нравится или комментарий</string>
+	<string name="about_apart">Скрыть или пожаловаться…</string>
+	<string name="about_report">Пожаловаться на шейдер %s через GitHub</string>
+	<string name="about_hide">Скрыть %s</string>
+	<string name="about_hide_author">Скрыть всё от %s</string>
+	<string name="about_back">Вернуть можно: Настройки → Скрытое в «Обзоре»</string>
+	<string name="about_hidden">%s скрыт</string>
+	<string name="about_hidden_author">Шейдеры автора %s скрыты</string>
+	<string name="about_not_hidden">%s сейчас нельзя скрыть</string>
+	<string name="about_not_hidden_author">Шейдеры автора %s сейчас нельзя скрыть</string>
+	<string name="copy_busy">Копия ещё сохраняется</string>
+	<string name="about_no_browser">На устройстве нет приложения для веб-страниц</string>
+	<string name="pref_hidden">Скрытое в «Обзоре»</string>
+	<string name="pref_hidden_author">Всё от %s</string>
+	<string name="pref_hidden_none">Ничего не скрыто.</string>
+	<string name="pref_hidden_pick">Что снова показывать?</string>
+	<string name="pref_show_again">Показать снова</string>
+	<plurals name="about_likes">
+		<item quantity="one">%d отметка · откроется GitHub</item>
+		<item quantity="few">%d отметки · откроется GitHub</item>
+		<item quantity="many">%d отметок · откроется GitHub</item>
+		<item quantity="other">%d отметки · откроется GitHub</item>
+	</plurals>
 </resources>

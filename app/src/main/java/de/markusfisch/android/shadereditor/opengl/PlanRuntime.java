@@ -331,7 +331,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@NonNull
 	RunningPasses running() {
 		if (running == null) {
-			running = RunningPasses.of(plan, schedule, backbuffer, warnings);
+			running = RunningPasses.of(plan, schedule, backbuffer, warnings,
+					(int) device.getMaxPointSize());
 		}
 		return running;
 	}
@@ -1003,9 +1004,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			@NonNull ShaderRenderPipeline pipeline,
 			@NonNull ActiveBuiltins builtins,
 			@NonNull FrameInputs frame) {
-		for (var target : targets) {
-			if (target != null) {
-				target.clearHistory();
+		for (int pass = 0; pass < targets.length; ++pass) {
+			if (targets[pass] != null) {
+				clear(pass, true);
 			}
 		}
 		for (int i = 0; i < schedule.reset.length; ++i) {
@@ -1060,7 +1061,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			int run) {
 		var target = targets[pass];
 		var linked = passes.get(pass);
-		target.clear();
+		clear(pass, false);
 		passFrame.scale(frame, target.size().width(), target.size().height());
 		passFrame.fTimeMax = linked.fTimeMax;
 		if (initializing) {
@@ -1074,9 +1075,31 @@ final class PlanRuntime implements ShaderSwap.Build {
 				initializing
 						? onReset
 						: run > 0 ? inRun : inFrame);
-		device.draw(quad);
+		var draw = linked.pass.draw();
+		if (draw != null) {
+			device.drawVertices(draw);
+		} else {
+			device.draw(quad);
+		}
 		linked.unbind();
 		target.updateMipmaps();
+	}
+
+	// Its target, or its history; to (0,0,0,0) where a vertex shader
+	// draws, so its alpha says where it drew.
+	private void clear(int pass, boolean history) {
+		boolean clear = plan.passes().get(pass).draw() != null;
+		if (clear) {
+			device.setClearColor(0f, 0f, 0f, 0f);
+		}
+		if (history) {
+			targets[pass].clearHistory();
+		} else {
+			targets[pass].clear();
+		}
+		if (clear) {
+			device.setClearColor(0f, 0f, 0f, 1f);
+		}
 	}
 
 	private boolean needsMipmaps(@NonNull PlanBindings.Texture texture) {

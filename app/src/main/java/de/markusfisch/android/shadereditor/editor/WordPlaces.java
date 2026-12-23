@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Style;
@@ -171,7 +172,8 @@ public final class WordPlaces {
 	}
 
 	// The files connected to start through the files each names, in
-	// either direction: what it includes, what includes it, and so on.
+	// either direction: what it includes, what includes it, and so on;
+	// a pass X.frag and X.vert beside it are connected too.
 	public static Set<String> connected(Map<String, List<String>> names,
 			String start) {
 		Map<String, List<String>> edges = new HashMap<>();
@@ -179,6 +181,12 @@ public final class WordPlaces {
 			for (String named : file.getValue()) {
 				edge(edges, file.getKey(), named);
 				edge(edges, named, file.getKey());
+			}
+			// A pass and its vertex shader are one program.
+			String vertex = ShaderLanguage.vertexOf(file.getKey());
+			if (vertex != null && names.containsKey(vertex)) {
+				edge(edges, file.getKey(), vertex);
+				edge(edges, vertex, file.getKey());
 			}
 		}
 		Set<String> found = new HashSet<>();

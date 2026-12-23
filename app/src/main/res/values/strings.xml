@@ -326,6 +326,7 @@
 	<string name="nav_role_first_frame">First frame of %1$s</string>
 	<string name="nav_role_include">Included by %1$s</string>
 	<string name="nav_role_texture">Texture of %1$s</string>
+	<string name="nav_role_vertex">Vertex shader of %1$s</string>
 	<!-- A part of the drawer's path, its place in the path: "Examples, 2 of 3" -->
 	<string name="nav_path_part">%1$s, %2$d of %3$d</string>
 	<string name="nav_read_only">Read-only</string>
@@ -478,6 +479,7 @@
 	<string name="nav_name_invalid">A name cannot contain / \\ : * ? \" &lt; &gt; |</string>
 	<string name="nav_name_hidden">A name that starts with a dot is not shown</string>
 	<string name="nav_name_taken">%s is already here</string>
+	<string name="nav_name_no_pass">A vertex shader belongs beside its pass, %s</string>
 	<string name="nav_cannot_create">%1$s cannot be created: %2$s</string>
 	<string name="nav_cannot_change_folder">Nothing can be created in this folder</string>
 	<string name="nav_run_this_file">Run this file</string>
@@ -668,6 +670,20 @@
 		<item quantity="one">%d pass</item>
 		<item quantity="other">%d passes</item>
 	</plurals>
+	<plurals name="passes_points">
+		<item quantity="one">%1$s point</item>
+		<item quantity="other">%1$s points</item>
+	</plurals>
+	<plurals name="passes_lines">
+		<item quantity="one">%1$s line</item>
+		<item quantity="other">%1$s lines</item>
+	</plurals>
+	<plurals name="passes_triangles">
+		<item quantity="one">%1$s triangle</item>
+		<item quantity="other">%1$s triangles</item>
+	</plurals>
+	<string name="passes_copies">%1$s × %2$s</string>
+	<string name="passes_point_size">%1$s, up to %2$d px</string>
 	<plurals name="passes_runs">
 		<item quantity="one">%d run</item>
 		<item quantity="other">%d runs</item>
@@ -912,4 +928,39 @@
 	<string name="step_position">%1$d of %2$d</string>
 	<string name="step_state_open">Row open</string>
 	<string name="step_state_closed">Row closed</string>
+	<string name="adjust">Adjust</string>
+	<string name="adjust_changed">Adjust · changed</string>
+	<string name="controls_reset_all">Reset all</string>
+	<string name="controls_undo_reset">Undo reset</string>
+	<string name="controls_reset">Reset %1$s</string>
+	<string name="controls_author">author\'s value %1$s</string>
+	<string name="controls_hue">Colour</string>
+	<string name="controls_strength">Strength</string>
+	<string name="controls_brightness">Brightness</string>
+	<string name="controls_kept">%1$s stays like this on this phone.</string>
+	<string name="about_shader">About %s</string>
+	<string name="about_licence">%s licence</string>
+	<string name="about_licence_other">its own licence</string>
+	<string name="about_files">Show its files</string>
+	<string name="about_like">Like or comment</string>
+	<string name="about_apart">Hide or report…</string>
+	<string name="about_report">Report the shader %s on GitHub</string>
+	<string name="about_hide">Hide %s</string>
+	<string name="about_hide_author">Hide everything by %s</string>
+	<string name="about_back">You can undo this in Settings, under Hidden in Explore</string>
+	<string name="about_hidden">%s is hidden</string>
+	<string name="about_hidden_author">Shaders by %s are hidden</string>
+	<string name="about_not_hidden">%s cannot be hidden now</string>
+	<string name="about_not_hidden_author">Shaders by %s cannot be hidden now</string>
+	<string name="copy_busy">A copy is still being saved</string>
+	<string name="about_no_browser">No app on this device can open web pages</string>
+	<string name="pref_hidden">Hidden in Explore</string>
+	<string name="pref_hidden_author">Everything by %s</string>
+	<string name="pref_hidden_none">Nothing is hidden.</string>
+	<string name="pref_hidden_pick">Choose what to show again</string>
+	<string name="pref_show_again">Show again</string>
+	<plurals name="about_likes">
+		<item quantity="one">%d like · opens GitHub</item>
+		<item quantity="other">%d likes · opens GitHub</item>
+	</plurals>
 </resources>

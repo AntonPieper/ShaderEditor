@@ -418,7 +418,11 @@ public final class Finding {
 				? row.picture()
 				: row.picture().with(why, row.picture().inside()),
 				shown.substring(slash + 1), why, row.changed(), row.enters(),
-				row.marks(), EnumSet.noneOf(Row.Action.class),
+				// An example of Explore has its menu About here too.
+				row.marks(), root.explore() &&
+						Others.example(entry.path) != null
+						? EnumSet.of(Row.Action.ABOUT)
+						: EnumSet.noneOf(Row.Action.class),
 				said == null && why != null ? Math.max(1,
 						words.in().indexOf("%s")) : 0);
 	}

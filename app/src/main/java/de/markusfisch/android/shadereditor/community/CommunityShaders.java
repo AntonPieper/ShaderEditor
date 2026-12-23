@@ -1,17 +1,21 @@
 package de.markusfisch.android.shadereditor.community;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Locale;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.ChosenValues;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Kind;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
+import de.markusfisch.android.shadereditor.project.ProjectSessions.Recent;
+import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Projects.Shown;
 import de.markusfisch.android.shadereditor.project.SafProjects;
 import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
@@ -19,15 +23,14 @@ import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
 /**
  * The shaders of Community that were opened, each a read-only project
  * over its kept ZIP, with a session as every project has. A session is
- * found by the ZIP's checksum and the file that runs: a newer version of
- * a shader is another project, so unsaved text stays with the text it was
- * typed into, and one whose author was renamed is the same. Use it on
- * the queue the projects work on, so that what is let go is decided
- * after every text typed before was written.
+ * found by the ZIP's checksum and the shader's id, also an id it had
+ * before, which its was says: a newer version of a shader is another
+ * project, so unsaved text stays with the text it was typed into, one
+ * renamed is the same, and the same ZIP of somebody else is another. Use
+ * it on the queue the projects work on, so that what is let go is
+ * decided after every text typed before was written.
  */
 public final class CommunityShaders {
-	private static final String ENDING = ".frag";
-	private static final String MAIN = "/main.frag";
 	private static final int SUM = 64;
 
 	private final ProjectSessions sessions;
@@ -41,24 +44,24 @@ public final class CommunityShaders {
 	/**
 	 * The session of a shader that was fetched, which shows and runs its
 	 * own file, and lets go of what is beyond the last
-	 * {@link Shelf#SHADERS}.
+	 * {@link Shelf#SHADERS}. One that is there already is left as it is
+	 * unless show.
 	 *
 	 * @param open the sessions open now, which are not let go
 	 */
-	public Shown open(Site.Fetched fetched, Set<String> open)
+	public Shown open(Site.Fetched fetched, Set<String> open, boolean show)
 			throws Site.Failure {
 		Index.Shader shader = fetched.shader();
 		String sum = shader.zip().sha256();
+		ZipProjectFiles files;
 		ProjectPath entry;
 		try {
-			entry = entry(ZipProjectFiles.of(fetched.zip()), shader.id());
-		} catch (ZipProjectFiles.Unusable e) {
-			throw new Site.Failure(Site.Failure.Why.UNUSABLE, e.getMessage(),
-					e);
-		}
-		if (entry == null) {
-			throw new Site.Failure(Site.Failure.Why.UNUSABLE,
-					"it has no file for " + shader.id(), null);
+			files = files(fetched);
+			entry = entry(files, shader);
+		} catch (Site.Failure e) {
+			// Its ZIP was kept when it was fetched, and counts.
+			letGo(open);
+			throw e;
 		}
 		if (!shelf.hasShader(sum)) {
 			// Let go by an opening between its fetching and now.
@@ -68,17 +71,105 @@ public final class CommunityShaders {
 				throw full(e);
 			}
 		}
-		String id = sessions.open(new Locator(Kind.COMMUNITY,
-				sum + "/" + entry));
+		Locator at = new Locator(Kind.COMMUNITY, sum + "/" + shader.id());
+		String id = sessions.find(at);
+		boolean there = id != null;
+		// Under an id it had, or as builds before kept it: under the
+		// checksum and the file that runs, which the same ZIP of somebody
+		// else has too, so whose it was decides.
+		List<String> earlier = new ArrayList<>(shader.was());
+		earlier.add(entry.toString());
+		for (String key : earlier) {
+			String before = id == null ? sessions.find(new Locator(
+					Kind.COMMUNITY, sum + "/" + key)) : null;
+			Recent recent = before != null ? sessions.recent(before) : null;
+			if (recent != null && (recent.location().equals(shader.id()) ||
+					shader.was().contains(recent.location())) &&
+					sessions.relocate(before, at)) {
+				id = before;
+				there = true;
+			}
+		}
+		if (id == null) {
+			id = sessions.open(at);
+		}
+		if (id != null && sessions.recent(id) == null) {
+			carry(shader, files, id, entry);
+		}
 		if (id == null || !sessions.remember(id, shader.name(), shader.id(),
-				shelf.now()) || !sessions.setRunning(id, entry) ||
-				!sessions.setShown(id, entry)) {
+				shelf.now()) || (show || !there) &&
+				(!sessions.setRunning(id, entry) ||
+						!sessions.setShown(id, entry))) {
 			throw full(null);
 		}
 		Set<String> inUse = new HashSet<>(open);
 		inUse.add(id);
 		letGo(inUse);
 		return new Shown(id, entry, false);
+	}
+
+	// A version not shown before starts with what was chosen for the one
+	// opened last: what its running file had goes to the file that runs now,
+	// where this version has the old one no more.
+	private void carry(Index.Shader shader, ZipProjectFiles files, String id,
+			ProjectPath entry) {
+		for (Recent other : sessions.recent()) {
+			if (other.locator().kind() == Kind.COMMUNITY &&
+					(other.location().equals(shader.id()) ||
+							shader.was().contains(other.location()))) {
+				ProjectPath was = sessions.running(other.id());
+				ChosenValues.carry(sessions, other.id(), was == null ||
+						files.paths().contains(was) ? entry : was, id, entry);
+				return;
+			}
+		}
+	}
+
+	/**
+	 * A shader that was fetched, as one answer of its own, with no session:
+	 * its copy is named as its folder in the app is.
+	 */
+	public static Projects.Whole whole(Site.Fetched fetched, String site)
+			throws Site.Failure {
+		Index.Shader shader = fetched.shader();
+		ZipProjectFiles files = files(fetched);
+		return new Projects.Whole(null, files, entry(files, shader),
+				shader.folder().isEmpty() ? shader.name() : shader.folder(),
+				about(shader.name(), shader.id(), shader.licence(), site));
+	}
+
+	/**
+	 * What a copy says of a shader called name the site knows by id: who
+	 * made it, licence where the list says one ("" where it is not known)
+	 * and where it is from, in the words of its entry only.
+	 */
+	public static String about(String name, String id, String licence,
+			String site) {
+		StringBuilder text = new StringBuilder(name).append("\nby ")
+				.append(id, 0, Math.max(0, id.indexOf('/'))).append('\n');
+		if (!licence.isEmpty()) {
+			text.append("Licence: ").append(licence.equals("other")
+					? "none the list knows by name"
+					: licence).append(", as the list says\n");
+		}
+		return text.append("From ").append(site).append(" as ").append(id)
+				.append('\n').toString();
+	}
+
+	/** The checksum of the ZIP a session of it is over. */
+	public static String sum(Locator locator) {
+		String value = locator.value();
+		return value.substring(0, Math.min(SUM, value.length()));
+	}
+
+	/**
+	 * Lets go of what is beyond the last {@link Shelf#SHADERS}, as an
+	 * opening does, once a ZIP came with no session.
+	 *
+	 * @param open the sessions open now, which are not let go
+	 */
+	public void trim(Set<String> open) {
+		letGo(open);
 	}
 
 	/** The files of a session of it, from what is kept, without a request. */
@@ -117,67 +208,27 @@ public final class CommunityShaders {
 		}
 	}
 
-	private static String sum(Locator locator) {
-		String value = locator.value();
-		return value.substring(0, Math.min(SUM, value.length()));
+	private static ZipProjectFiles files(Site.Fetched fetched)
+			throws Site.Failure {
+		try {
+			return ZipProjectFiles.of(fetched.zip());
+		} catch (ZipProjectFiles.Unusable e) {
+			throw new Site.Failure(Site.Failure.Why.UNUSABLE, e.getMessage(),
+					e);
+		}
 	}
 
-	// An id is the author and the path of the file that runs, without its
-	// ending or, for a folder, without /main.frag, and without the folders
-	// of its author's README that it lies in: Wallpapers/Ink/main.frag is
-	// shadereditor/Ink (the site's FORMAT.md). So the file is the one whose
-	// path ends with that, at a folder's edge. Where there are several, the
-	// one with the fewest folders above it, and at the same depth the file
-	// itself before a folder's main.frag.
-	private static ProjectPath entry(ZipProjectFiles files, String id) {
+	// The file of the ZIP that runs is the one the site names; every
+	// action takes it from here, and nothing is guessed.
+	private static ProjectPath entry(ZipProjectFiles files,
+			Index.Shader shader) throws Site.Failure {
 		ProjectParseResult<ProjectPath> parsed = ProjectPath.parse(
-				id.substring(id.indexOf('/') + 1) + ENDING);
-		if (!parsed.isSuccess()) {
-			return null;
+				shader.entry());
+		if (!parsed.isSuccess() || !files.paths().contains(parsed.value())) {
+			throw new Site.Failure(Site.Failure.Why.UNUSABLE,
+					"it has no file for " + shader.id(), null);
 		}
-		String file = parsed.value().toString();
-		String stem = file.substring(0, file.length() - ENDING.length());
-		ProjectPath best = null;
-		int bestCost = Integer.MAX_VALUE;
-		for (ProjectPath path : files.paths()) {
-			String name = path.toString();
-			int cost = -1;
-			// The site takes the ending in any case.
-			int above = nameAt(name, stem.length() + ENDING.length());
-			if (above >= 0 && name.startsWith(stem, above) &&
-					name.regionMatches(true, above + stem.length(), ENDING,
-							0, ENDING.length())) {
-				cost = folders(name, above) * 2;
-			} else if ((above = nameAt(name, stem.length() + MAIN.length()))
-					>= 0 && name.startsWith(stem + MAIN, above)) {
-				cost = folders(name, above) * 2 + 1;
-			}
-			if (cost >= 0 && cost < bestCost) {
-				best = path;
-				bestCost = cost;
-			}
-		}
-		return best;
-	}
-
-	// How many folders name lies in above where its id's part begins.
-	private static int folders(String name, int above) {
-		int folders = 0;
-		for (int i = 0; i < above; ++i) {
-			if (name.charAt(i) == '/') {
-				++folders;
-			}
-		}
-		return folders;
-	}
-
-	// Where the last length characters of name begin, when that is the
-	// start of a name or follows a /; else -1.
-	private static int nameAt(String name, int length) {
-		int from = name.length() - length;
-		return from == 0 || from > 0 && name.charAt(from - 1) == '/'
-				? from
-				: -1;
+		return parsed.value();
 	}
 
 	private static Site.Failure full(Throwable cause) {

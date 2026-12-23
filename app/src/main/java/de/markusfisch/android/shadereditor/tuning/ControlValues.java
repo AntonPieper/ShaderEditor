@@ -4,18 +4,23 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
+import de.markusfisch.android.shadereditor.project.Builtins;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
+import de.markusfisch.android.shadereditor.project.ProjectLimits;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.SourceMap;
+import de.markusfisch.android.shadereditor.project.SourceText;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 /**
@@ -24,74 +29,54 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree;
  * the text replaced for one build only, and the {@link Tuning}s the
  * engine writes without building again. The host owns the values and
  * hands them in; nothing here keeps one, and nothing handed in is trusted.
- *
- * <pre>
- * Build build = ControlValues.build(project, controls, values, adjusting,
- *         tuneParts);                       // values: Key to double[]
- * project.prepare(build.replacements(), prepared -&gt; engine.continuePlan(
- *         prepared, quality, picture, build.tunings(), heard));
- * build.set(key, value); engine.applyTuning();   // while a finger moves
- * </pre>
  */
 public final class ControlValues {
+	/** What the uniform of an adjusted control is called; a number follows. */
+	private static final String PREFIX = "se_control";
+
 	/**
-	 * replacements go to {@link TunedPreparation.Project#prepare}, tunings
-	 * to the engine; dropped are the controls whose value a number of the
-	 * text tuned at the same place took over (the host forgets theirs).
+	 * replacements go into the text, the tunings of uniforms to the
+	 * engine.
 	 */
 	public record Build(
 			@NonNull List<TunedPreparation.Replacement> replacements,
-			@NonNull List<Tuning> tunings,
-			@NonNull Map<Control.Key, Control> uniforms,
-			@NonNull List<Control.Key> dropped) {
+			@NonNull Map<Control.Key, Uniform> uniforms) {
+		@NonNull
+		public List<Tuning> tunings() {
+			List<Tuning> tunings = new ArrayList<>();
+			for (Uniform uniform : uniforms.values()) {
+				tunings.add(uniform.tuning());
+			}
+			return tunings;
+		}
+
 		/**
 		 * Write the value of a control that is a uniform of this build,
-		 * as {@link ControlValues#safe} makes it; false for any other.
+		 * as {@link Control#safe} makes it; false for any other.
 		 */
 		public boolean set(@NonNull Control.Key key,
 				@Nullable double[] value) {
-			Control control = uniforms.get(key);
-			if (control == null) {
-				return false;
+			Uniform uniform = uniforms.get(key);
+			if (uniform != null) {
+				uniform.set(value);
 			}
-			for (Tuning tuning : tunings) {
-				if (tuning.name().equals(control.constant())) {
-					write(tuning, control, safe(control, value));
-				}
+			return uniform != null;
+		}
+	}
+
+	/** An adjusted control and what the engine writes for it. */
+	public record Uniform(@NonNull Control control, @NonNull Tuning tuning) {
+		private void set(@Nullable double[] value) {
+			double[] safe = control.safe(value);
+			if (control.kind() == Control.Kind.COLOUR) {
+				tuning.setColour(safe[0], safe[1], safe[2]);
+			} else {
+				tuning.set(safe[0]);
 			}
-			return true;
 		}
 	}
 
 	private ControlValues() {
-	}
-
-	/**
-	 * Return value as the control can take it: the author's where it is
-	 * null, of the wrong length or not a number, else every part in the
-	 * range (a whole number for an int or a choice).
-	 */
-	@NonNull
-	public static double[] safe(@NonNull Control control,
-			@Nullable double[] value) {
-		double[] author = new double[control.author().size()];
-		for (int i = 0; i < author.length; ++i) {
-			author[i] = control.author().get(i);
-		}
-		if (value == null || value.length != author.length) {
-			return author;
-		}
-		double[] safe = new double[author.length];
-		boolean whole = control.kind() == Control.Kind.INT ||
-				control.kind() == Control.Kind.CHOICE;
-		for (int i = 0; i < safe.length; ++i) {
-			if (Double.isNaN(value[i])) {
-				return author;
-			}
-			double part = whole ? Math.rint(value[i]) : value[i];
-			safe[i] = Math.max(control.min(), Math.min(control.max(), part));
-		}
-		return safe;
 	}
 
 	/**
@@ -115,96 +100,222 @@ public final class ControlValues {
 	}
 
 	private static String real(double value) {
-		String text = new BigDecimal(Float.toString((float) value))
-				.toPlainString();
+		String text = BigDecimal.valueOf(value).toPlainString();
 		return text.indexOf('.') < 0 ? text + ".0" : text;
 	}
 
 	/**
 	 * Return the build of the values given for the controls of the plan
 	 * that runs: each stands in the text where the author's value was,
-	 * or, where its key is in adjusting, is a uniform of the constant's
-	 * name that takes the place of the declaration. Controls without a
-	 * value, or with the author's, change nothing; so does one whose
-	 * place the text no longer has, and the speed, which is no text
-	 * (ENGINE 2.7). A number tuned at the same place keeps it: others
-	 * are the replacements of the tuning, and the control's value there
-	 * is dropped.
+	 * or is the uniform that names has for it, which the constant's name
+	 * stands for from its declaration on. Controls without a value, or with
+	 * the author's, change nothing where they are no uniforms; so does one
+	 * whose place the text no longer has, and the speed, which is no text
+	 * (ENGINE 2.7).
 	 */
 	@NonNull
-	public static Build build(@NonNull TunedPreparation.Project project,
+	public static Build build(@NonNull TunedPreparation.Texts project,
 			@NonNull List<Control> controls,
 			@NonNull Map<Control.Key, double[]> values,
-			@NonNull Set<Control.Key> adjusting,
-			@NonNull List<TunedPreparation.Replacement> others) {
-		List<TunedPreparation.Replacement> parts = new ArrayList<>(others);
-		List<Tuning> tunings = new ArrayList<>();
-		Map<Control.Key, Control> uniforms = new HashMap<>();
-		List<Control.Key> dropped = new ArrayList<>();
-		Set<String> names = new HashSet<>();
+			@NonNull Map<Control.Key, String> names) {
+		List<TunedPreparation.Replacement> parts = new ArrayList<>();
+		Map<Control.Key, Uniform> uniforms = new HashMap<>();
 		for (Control control : controls) {
-			Control.Key key = control.key();
+			double[] value = control.safe(values.get(control.key()));
+			String name = names.get(control.key());
 			if (control.kind() == Control.Kind.SPEED ||
-					!values.containsKey(key)) {
+					name == null && same(control, value)) {
 				continue;
 			}
-			double[] value = safe(control, values.get(key));
-			// One uniform to a name: another control of the constant's name,
-			// in another file, stands in the text.
-			boolean uniform = adjusting.contains(key) &&
-					!names.contains(control.constant());
 			Text text = project.text(control.file());
 			TunedPreparation.Replacement part = text != null
-					? part(control, text, uniform, literal(control, value))
+					? part(control, text, name, literal(control, value))
 					: null;
-			if (part == null || (!uniform && same(control, value))) {
-				continue;
-			} else if (overlaps(others, part)) {
-				dropped.add(key);
+			if (part == null) {
 				continue;
 			}
 			parts.add(part);
-			if (uniform) {
-				tunings.add(tuning(control, value));
-				uniforms.put(key, control);
-				names.add(control.constant());
+			if (name != null) {
+				Uniform uniform = new Uniform(control, new Tuning(name,
+						switch (control.kind()) {
+							case COLOUR -> Tuning.Type.VEC3;
+							case FLOAT -> Tuning.Type.FLOAT;
+							default -> Tuning.Type.INT;
+						}, 0));
+				uniform.set(value);
+				uniforms.put(control.key(), uniform);
 			}
 		}
-		return new Build(parts, tunings, uniforms, dropped);
+		return new Build(parts, uniforms);
+	}
+
+	/** A build made from the bytes a preparation read, see prepare. */
+	public record Made(@NonNull Preparation preparation, @NonNull Build build) {
 	}
 
 	/**
-	 * The adjusted controls that GLSL needs as constants somewhere, which
-	 * can only stand in the text: ask again with them out of adjusting.
+	 * Return preparation, the author's build of entry, with values in its
+	 * text, made of the very bytes it read; what it tells of the files
+	 * stays. It is preparation itself when they change nothing. Off the
+	 * main thread.
 	 */
 	@NonNull
-	public static List<Control.Key> constants(
-			@NonNull Preparation preparation, @NonNull Build build) {
-		List<Control.Key> constants = new ArrayList<>();
-		RenderPlan plan = preparation.plan();
-		if (plan == null || build.uniforms().isEmpty()) {
-			return constants;
-		}
-		List<ShaderTree> trees = new ArrayList<>();
-		for (RenderPlan.Program program : plan.programs()) {
-			trees.add(TunedPreparation.tree(program));
-		}
-		for (Control control : build.uniforms().values()) {
-			if (TunedPreparation.place(trees, control.constant()) ==
-					ShaderTree.Place.CONSTANT) {
-				constants.add(control.key());
-			}
-		}
-		return constants;
+	public static Preparation prepare(@NonNull Preparation preparation,
+			@NonNull ProjectPath entry,
+			@NonNull Map<Control.Key, double[]> values,
+			@NonNull Builtins builtins) {
+		return prepare(preparation, entry, values, false, builtins)
+				.preparation();
 	}
 
-	// The value, or for a uniform the pragma and the declaration, as the
-	// text has them, or null when the text has something else there now.
-	// A uniform leaves the lines blank: the pragma has to go with the
-	// declaration it annotates, and every line stays where it was.
+	/**
+	 * Return tuned, a build of a tuning session, with the values chosen
+	 * for the controls author. A number tuned at the place of one keeps
+	 * it, as one typed there does.
+	 */
+	@NonNull
+	public static Preparation prepareTuned(@NonNull Preparation tuned,
+			@NonNull ProjectPath entry, @NonNull List<Control> author,
+			@NonNull Map<Control.Key, double[]> values,
+			@NonNull Builtins builtins) {
+		Map<Control.Key, double[]> left = new HashMap<>();
+		List<Control> controls = tuned.plan() != null
+				? tuned.plan().controls()
+				: List.of();
+		for (Control now : controls) {
+			for (Control was : author) {
+				double[] value = values.get(was.key());
+				if (value != null && was.key().equals(now.key())) {
+					left.put(now.key(), now.from(was, value));
+				}
+			}
+		}
+		return prepare(tuned, entry, left, builtins);
+	}
+
+	/**
+	 * Return the same with every control a uniform where adjusting, but
+	 * those that can be none, which stand in the text, see uniforms.
+	 */
+	@NonNull
+	public static Made prepare(@NonNull Preparation preparation,
+			@NonNull ProjectPath entry,
+			@NonNull Map<Control.Key, double[]> values, boolean adjusting,
+			@NonNull Builtins builtins) {
+		Build none = new Build(List.of(), Map.of());
+		RenderPlan plan = preparation.plan();
+		if (plan == null || values.isEmpty() && !adjusting) {
+			return new Made(preparation, none);
+		}
+		Map<ProjectPath, ProjectFiles.Content> read = preparation.files();
+		Map<ProjectPath, Text> texts = new HashMap<>();
+		for (Control control : plan.controls()) {
+			if (!texts.containsKey(control.file())) {
+				texts.put(control.file(), Text.of(SourceText.decode(
+						read.get(control.file()).bytes())));
+			}
+		}
+		Build build = build(texts::get, plan.controls(), values, adjusting
+				? uniforms(plan)
+				: Map.of());
+		if (build.replacements().isEmpty()) {
+			return new Made(preparation, none);
+		}
+		Map<ProjectPath, ProjectFiles.Content> files = new HashMap<>(read);
+		for (Map.Entry<ProjectPath, Text> text : TunedPreparation.texts(
+				texts::get, build.replacements()).entrySet()) {
+			byte[] bytes = text.getValue().toString().getBytes(
+					StandardCharsets.UTF_8);
+			files.put(text.getKey(), new ProjectFiles.Content(bytes,
+					ProjectFiles.revision(bytes)));
+		}
+		Preparation built = Preparation.prepare(files::get, entry,
+				ProjectLimits.DEFAULT, builtins);
+		return built.plan() == null
+				? new Made(preparation, none)
+				: new Made(new Preparation(built.plan(),
+				preparation.diagnostics(), preparation.uses(),
+				built.files(), preparation.roles(), true), build);
+	}
+
+	/**
+	 * The controls of plan, the author's, that can be uniforms, each with
+	 * the name of its own, which no program has. A name of the author's
+	 * could be a constant of another pass, or what the engine calls a
+	 * value of its own.
+	 */
+	@NonNull
+	public static Map<Control.Key, String> uniforms(@NonNull RenderPlan plan) {
+		// The stages of the programs, each with the files it reads.
+		List<ShaderTree> trees = new ArrayList<>();
+		List<SourceMap> stages = new ArrayList<>();
+		for (RenderPlan.Program program : plan.programs()) {
+			trees.addAll(TunedPreparation.trees(program));
+			stages.add(program.sourceMap());
+			if (program.vertex() != null) {
+				stages.add(program.vertex().sourceMap());
+			}
+		}
+		Map<Control.Key, String> names = new HashMap<>();
+		int n = 0;
+		for (Control control : plan.controls()) {
+			boolean can = control.kind() != Control.Kind.SPEED;
+			for (int i = 0; can && i < trees.size(); ++i) {
+				can = !TunedPreparation.reads(stages.get(i), control.file()) ||
+						isOneVariable(trees.get(i), control.constant());
+			}
+			if (can) {
+				while (isWritten(trees, PREFIX + n)) {
+					++n;
+				}
+				names.put(control.key(), PREFIX + n++);
+			}
+		}
+		return names;
+	}
+
+	// Whether every name that is compiled in tree means one declaration, for
+	// sure, and none stands where GLSL needs a constant: only then can the
+	// text have another name for each, which is what a #define does. The tree
+	// of a text too large for one knows nothing.
+	private static boolean isOneVariable(ShaderTree tree, String name) {
+		if (tree.large()) {
+			return false;
+		}
+		ShaderTree.Meaning one = null;
+		for (ShaderTree.Reference reference : tree.references(name)) {
+			ShaderTree.Meaning meaning = reference.meaning();
+			if (meaning == null || !meaning.guess() && meaning.kind() ==
+					ShaderTree.Meaning.Kind.NOT_COMPILED) {
+				continue;
+			}
+			if (meaning.kind() != ShaderTree.Meaning.Kind.DECLARED ||
+					meaning.guess() || meaning.orLanguage() ||
+					one != null && one.start() != meaning.start()) {
+				return false;
+			}
+			one = meaning;
+		}
+		return TunedPreparation.place(List.of(tree), name) !=
+				ShaderTree.Place.CONSTANT;
+	}
+
+	private static boolean isWritten(List<ShaderTree> trees, String name) {
+		for (ShaderTree tree : trees) {
+			if (!tree.references(name).isEmpty()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// The value, or for the name of a uniform the pragma and the
+	// declaration, as the text has them, or null when the text has
+	// something else there now. The pragma goes with the declaration it
+	// annotates, and every line stays where it was.
 	@Nullable
 	private static TunedPreparation.Replacement part(Control control,
-			Text text, boolean uniform, String literal) {
+			Text text, @Nullable String uniform, String literal) {
 		int n = control.line() - 1;
 		int pragma = control.pragma() - 1;
 		Control.Span statement = control.statement();
@@ -220,30 +331,19 @@ public final class ControlValues {
 		if (!declaration.startsWith("const") || !declaration.endsWith(";") ||
 				!declaration.matches("(?s).*\\b" + control.constant() +
 						"\\b.*") ||
-				uniform && !text.line(pragma).matches(
+				uniform != null && !text.line(pragma).matches(
 						"\\s*#\\s*pragma\\s+se\\s+control\\b.*")) {
 			return null;
 		}
 		int start = text.lineStart(n);
-		return uniform
+		return uniform != null
 				? new TunedPreparation.Replacement(control.file(),
 				text.lineStart(pragma), start + statement.end(),
-				"\n".repeat(n - pragma))
+				"\n".repeat(n - pragma) + "#define " + control.constant() +
+						" " + uniform)
 				: new TunedPreparation.Replacement(control.file(),
 				start + control.value().start(), start + control.value().end(),
 				literal);
-	}
-
-	private static boolean overlaps(
-			List<TunedPreparation.Replacement> others,
-			TunedPreparation.Replacement part) {
-		for (TunedPreparation.Replacement other : others) {
-			if (other.path().equals(part.path()) &&
-					other.start() < part.end() && part.start() < other.end()) {
-				return true;
-			}
-		}
-		return false;
 	}
 
 	private static boolean same(Control control, double[] value) {
@@ -253,22 +353,5 @@ public final class ControlValues {
 			}
 		}
 		return true;
-	}
-
-	private static Tuning tuning(Control control, double[] value) {
-		Tuning tuning = control.kind() == Control.Kind.COLOUR
-				? Tuning.colour(control.constant(), 0, 0, 0)
-				: new Tuning(control.constant(), control.kind() ==
-				Control.Kind.FLOAT ? Tuning.Type.FLOAT : Tuning.Type.INT, 0);
-		write(tuning, control, value);
-		return tuning;
-	}
-
-	private static void write(Tuning tuning, Control control, double[] value) {
-		if (control.kind() == Control.Kind.COLOUR) {
-			tuning.setColour(value[0], value[1], value[2]);
-		} else {
-			tuning.set(value[0]);
-		}
 	}
 }
