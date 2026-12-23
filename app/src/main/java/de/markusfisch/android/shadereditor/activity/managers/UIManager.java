@@ -188,10 +188,10 @@ public class UIManager implements PassesSheet.Line,
 		// closing, Find closing, the conflict bar, the code shown.
 		FittingLinearLayout mainLayout = activity.findViewById(
 				R.id.main_layout);
-		mainLayout.setFit(layout -> {
+		mainLayout.setFits(layout -> {
 			closeStepsWithoutName();
 			return fitTopBars(layout) | fitFind(layout);
-		});
+		}, this::fitExtraKeys);
 		// The one place that limits the picture for the code over it, for
 		// every way the code comes to be shown or not: the start, a
 		// restore, the code button, nothing open and something opened.
@@ -381,9 +381,7 @@ public class UIManager implements PassesSheet.Line,
 						SoftKeyboard.isOpen(topBars),
 				layout.getMeasuredHeight() - layout.getPaddingTop() -
 						layout.getPaddingBottom() - topBarsHeight(layout) -
-						(extraKeys.getVisibility() == View.VISIBLE
-								? extraKeys.getMeasuredHeight()
-								: 0),
+						extraKeysHeight(),
 				editorFragment.getLineHeight());
 		if (aside == areTopBarsAside()) {
 			return false;
@@ -401,21 +399,58 @@ public class UIManager implements PassesSheet.Line,
 		if (find == null) {
 			return false;
 		}
-		// What the bars leave of the layout, which a keyboard pads, to
-		// the code, the child that takes the rest.
+		int room = codeRoom(layout, find);
+		return find.setOneRow(ToolbarSpace.findInOneRow(find.isReplacing(),
+				room - find.stackedHeight(),
+				editorFragment.getLineHeight()));
+	}
+
+	// The height the extra keys take where they are shown, also while
+	// they stand aside: what comes first is decided as with them there.
+	private int extraKeysHeight() {
+		return extraKeys.getVisibility() == View.VISIBLE
+				? activity.getResources().getDimensionPixelSize(
+						R.dimen.se_key_height)
+				: 0;
+	}
+
+	// What the bars but except leave of the layout, which a keyboard pads,
+	// to the code, the child that takes the rest.
+	private int codeRoom(@NonNull FittingLinearLayout layout,
+			@Nullable View except) {
 		int room = layout.getMeasuredHeight() - layout.getPaddingTop() -
 				layout.getPaddingBottom();
 		for (int i = layout.getChildCount(); i-- > 0; ) {
 			View child = layout.getChildAt(i);
-			if (child != find && child.getVisibility() != View.GONE &&
+			if (child != except && child.getVisibility() != View.GONE &&
 					((LinearLayout.LayoutParams) child.getLayoutParams())
 							.weight == 0) {
-				room -= child.getMeasuredHeight();
+				room -= child == extraKeys
+						? extraKeysHeight()
+						: child.getMeasuredHeight();
 			}
 		}
-		return find.setOneRow(ToolbarSpace.findInOneRow(find.isReplacing(),
-				room - find.stackedHeight(),
-				editorFragment.getLineHeight()));
+		return room;
+	}
+
+	// Last to give way: where the code typed into still has too little
+	// room, the extra keys do. They keep their visibility, which is
+	// ExtraKeysManager's, and take no height. Decided from the sizes just
+	// measured, like the top bars.
+	private boolean fitExtraKeys(@NonNull FittingLinearLayout layout) {
+		int height = activity.getResources().getDimensionPixelSize(
+				R.dimen.se_key_height);
+		if (ToolbarSpace.stepsAside(
+				editorFragment.isCodeShown() && SoftKeyboard.isOpen(extraKeys),
+				codeRoom(layout, null), editorFragment.getLineHeight())) {
+			height = 0;
+		}
+		ViewGroup.LayoutParams params = extraKeys.getLayoutParams();
+		if (params.height == height) {
+			return false;
+		}
+		params.height = height;
+		return true;
 	}
 
 	// The height of the top bars, measured on their own while they are
