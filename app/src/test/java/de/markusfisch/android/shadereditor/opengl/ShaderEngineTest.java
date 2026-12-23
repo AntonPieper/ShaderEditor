@@ -410,6 +410,29 @@ public class ShaderEngineTest {
 		assertNotEquals(0, sim(1).target());
 	}
 
+	// A trail: main.frag reads x.frag of the frame before, x.frag what
+	// main.frag just drew, which must then be in a texture. Unread, it
+	// draws to the screen, whatever it reads itself.
+	@Test
+	public void theRunningPassReadInThisFrameDrawsIntoItsTexture() {
+		var main = lines("#pragma se input \"x.frag\" frame=previous",
+				"uniform sampler2D x;",
+				TIME);
+		engine.setPlan(prepare("main.frag", main, "x.frag", lines(
+				"#pragma se input \"main.frag\"",
+				"uniform sampler2D shown;",
+				"void main() { gl_FragColor = texture2D(shown, vec2(0.0)); }")),
+				1f, "main.frag", null);
+		engine.drawFrame();
+		int texture = lastOf("time").target();
+		assertNotEquals(0, texture);
+		assertTrue(lastReading("shown").units().containsValue(texture));
+		engine.setPlan(prepare("main.frag", main, "x.frag", TOUCH), 1f,
+				"main.frag", null);
+		engine.drawFrame();
+		assertEquals(0, lastOf("time").target());
+	}
+
 	@NonNull
 	private FakeGlDevice.Draw lastOf(@NonNull String uniform) {
 		for (int i = device.draws.size() - 1; i >= 0; --i) {
