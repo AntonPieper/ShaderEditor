@@ -450,7 +450,15 @@ final class OtherShaders implements FolderSource.Decoration,
 			@NonNull Runnable failed) {
 		Index.Shader shader = catalog.latest(id);
 		if (shader == null) {
-			failed.run();
+			// Taken off the site: what the phone has of it.
+			opening.cancel();
+			projects.communityLast(id, shown -> {
+				if (shown != null) {
+					done.accept(shown);
+				} else {
+					failed.run();
+				}
+			});
 			return;
 		}
 		boolean here = catalog.isHere(shader);
@@ -801,6 +809,15 @@ final class OtherShaders implements FolderSource.Decoration,
 		List<Row> every = every(order, subject);
 		List<Row> all = had(every);
 		List<Row> kept = marked(every);
+		int need = every.size() - kept.size();
+		if (subject == null) {
+			// And what the site has no more, which only the phone lists.
+			for (Index.Shader shader : catalog.unlisted()) {
+				kept.add(Others.kept(Others.row(shader.id(), shader.name(),
+						activity.getString(R.string.nav_by, shader.author()),
+						false, false)));
+			}
+		}
 		List<Listing.Section> sections = new ArrayList<>();
 		if (onPhone || stranded) {
 			all = Collections.emptyList();
@@ -855,7 +872,6 @@ final class OtherShaders implements FolderSource.Decoration,
 					? activity.getString(R.string.nav_explore_all)
 					: holds(all.size()), root ? all.size() : -1, all));
 		}
-		int need = every.size() - kept.size();
 		Notice notice = stranded && !onPhone && need > 0
 				? new Notice(Notice.Kind.OFFLINE, activity.getResources()
 						.getQuantityString(R.plurals.nav_need_one, need, need))

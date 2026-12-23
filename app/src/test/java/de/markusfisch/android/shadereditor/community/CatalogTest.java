@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -48,6 +49,8 @@ public class CatalogTest {
 	private Catalog catalog;
 	private volatile boolean connected = true;
 	private volatile Site.Opener opener;
+	// The shaders of which the phone holds some version, id and name.
+	private volatile Map<String, String> onPhone = Map.of();
 
 	@Before
 	public void setUp() throws IOException {
@@ -72,7 +75,8 @@ public class CatalogTest {
 	// As the app makes it after its process died.
 	private Catalog catalog() {
 		return new Catalog(() -> new Catalog.Opened(new Site(ROOT, shelf,
-				pool, url -> opener.open(url)), shelf), () -> connected, own,
+				pool, url -> opener.open(url)), shelf, () -> onPhone),
+				() -> connected, own,
 				posted::add);
 	}
 
@@ -770,6 +774,27 @@ public class CatalogTest {
 		assertEquals(List.of("ben/B"), standing());
 		assertTrue(catalog.isHidden("anna/Drizzle"));
 		assertFalse(catalog.isHidden("ben/B"));
+	}
+
+	// Rain became Drizzle and its author made another Rain: what the
+	// phone has as Rain is the new one's, and who hid Rain still does not
+	// see Drizzle. What no list has is named as the phone knows it.
+	@Test
+	public void anIdUsedAgainIsNobodysEarlierOne() throws Exception {
+		onPhone = Map.of("anna/Rain", "Rain", "carl/Gone", "Gone");
+		server.on(ALL, "{\"version\":1,\"fields\":[\"id\",\"name\"," +
+				"\"author\",\"zip\",\"bytes\",\"sha256\",\"likes\"," +
+				"\"was\",\"entry\"],\"shaders\":[[\"anna/Drizzle\"," +
+				"\"Drizzle\",\"anna\",\"zips/x.zip\",9,\"" +
+				sum("anna/Drizzle") + "\",1,[\"anna/Rain\"]],[\"anna/Rain\"," +
+				"\"Rain\",\"anna\",\"zips/y.zip\",9,\"" + sum("anna/Rain") +
+				"\",5,[]]]}");
+		look(true);
+		assertFalse(catalog.isKept(catalog.latest("anna/Drizzle")));
+		assertTrue(catalog.isKept(catalog.latest("anna/Rain")));
+		assertEquals(List.of("carl/Gone"), ids(catalog.unlisted()));
+		hide("anna/Rain", true);
+		assertTrue(catalog.isHidden("anna/Drizzle"));
 	}
 
 	// A list stored before the site said which file runs is no list to

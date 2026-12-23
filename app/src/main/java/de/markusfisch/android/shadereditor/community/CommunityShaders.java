@@ -28,7 +28,7 @@ import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
  * project, so unsaved text stays with the text it was typed into, one
  * renamed is the same, and the same ZIP of somebody else is another. Use
  * it on the queue the projects work on, so that what is let go is
- * decided after every text typed before was written; {@link #ids} only
+ * decided after every text typed before was written; {@link #names} only
  * reads and may be asked from any thread but main.
  */
 public final class CommunityShaders {
@@ -156,17 +156,40 @@ public final class CommunityShaders {
 				: null;
 	}
 
-	/** The ids of the shaders of which some version is on the phone. */
-	public static Set<String> ids(ProjectSessions sessions, Shelf shelf) {
-		Set<String> ids = new HashSet<>();
+	/**
+	 * The shaders of which some version is on the phone: each id with the
+	 * name of the one opened last.
+	 */
+	public static Map<String, String> names(ProjectSessions sessions,
+			Shelf shelf) {
+		Map<String, String> names = new HashMap<>();
 		for (Recent version : sessions.recent()) {
 			if (version.locator().kind() == Kind.COMMUNITY &&
+					!names.containsKey(version.location()) &&
 					(version.unsaved() ||
 							shelf.hasShader(sum(version.locator())))) {
-				ids.add(version.location());
+				names.put(version.location(), version.name());
 			}
 		}
-		return ids;
+		return names;
+	}
+
+	/**
+	 * The version of the shader with this id opened last, shown again and
+	 * so the last still; null when there is none.
+	 */
+	public Shown last(String id) {
+		for (Recent version : sessions.recent()) {
+			if (version.locator().kind() == Kind.COMMUNITY &&
+					version.location().equals(id)) {
+				ProjectPath runs = sessions.running(version.id());
+				return runs != null && sessions.touch(version.id(),
+						shelf.now())
+						? new Shown(version.id(), runs, false)
+						: null;
+			}
+		}
+		return null;
 	}
 
 	private static boolean isOf(Recent session, Index.Shader shader) {

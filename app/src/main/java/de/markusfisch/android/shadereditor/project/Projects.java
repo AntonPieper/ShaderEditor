@@ -344,6 +344,14 @@ public final class Projects {
 		});
 	}
 
+	/** See {@link CommunityShaders#last}. On main. */
+	public void communityLast(String id, Consumer<Shown> done) {
+		QUEUE.execute(() -> {
+			Shown shown = community().last(id);
+			main.post(() -> done.accept(shown));
+		});
+	}
+
 	/**
 	 * Lets the shaders of Community kept beyond {@link Shelf#SHADERS} go,
 	 * once one was fetched with no session. On main.
