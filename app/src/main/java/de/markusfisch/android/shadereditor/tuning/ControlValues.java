@@ -216,7 +216,7 @@ public final class ControlValues {
 		}
 		List<ShaderTree> trees = new ArrayList<>();
 		for (RenderPlan.Program program : plan.programs()) {
-			trees.add(TunedPreparation.tree(program));
+			trees.addAll(TunedPreparation.trees(program));
 		}
 		for (Control control : build.uniforms().values()) {
 			if (TunedPreparation.place(trees, control.constant()) ==

@@ -502,7 +502,7 @@ SPEC 12.2 says what the archive holds. In short: export reads the library on the
 
 **Import, step 2: add to the library.** What is added, and under which name, is decided against the library as it is at that moment. Three kinds, told without reading any text:
 
-- **A shader of several files** is a folder that holds `main.frag`, the outermost such folder. It is taken as a whole so that the paths between its files stay true. Not there: made. There with every one of these files, byte for byte: already there. There otherwise: made beside it under the next free name (`Ink 2`).
+- **A shader of several files** is a folder that holds `main.frag` or, once libraries are built, `shader-project.json`, the outermost such folder. It is taken as a whole so that the paths between its files stay true. Not there: made. There with every one of these files, byte for byte: already there. There otherwise: made beside it under the next free name (`Ink 2`).
 - **A shader of one file** is any other file named as a shader that runs (`.frag`, `.fs`, `.fsh`). Not there: made. There with the same bytes: already there. There with other bytes: made beside it under the next free name (`Plasma 2.frag`); it reads shared files by the same paths as before.
 - **Any other file is shared**: textures, included code, presets, READMEs. Not there: made. There with the same bytes: already there. There with other bytes: **kept as it is and named in the result**, the rule of Save a copy and of every other way a file comes into the library (`Library.copy`, `Library.add`): what other shaders read is never written over, and a second copy under another name would be read by nobody.
 

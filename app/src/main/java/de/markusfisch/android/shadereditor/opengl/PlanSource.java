@@ -9,13 +9,15 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.project.SourceMap;
 import de.markusfisch.android.shadereditor.project.Word;
 
-// What a program of a plan compiles to. The vertex shader has the
-// fragment's version; code is the fragment with its comments blanked,
+// What a program of a plan compiles to. The vertex shader is the pass's
+// own, else the engine's with the fragment's version; code is the
+// fragment and the pass's vertex shader with their comments blanked,
 // which the GL thread reads. warnings say where it builds otherwise
 // than the text asks, as a period of ftime that is not a number.
 record PlanSource(
@@ -24,7 +26,9 @@ record PlanSource(
 		@NonNull String vertex,
 		@NonNull SourceMap sourceMap,
 		float fTimeMax,
-		@NonNull List<ProjectDiagnostic> warnings) {
+		@NonNull List<ProjectDiagnostic> warnings,
+		@Nullable SourceMap vertexSourceMap,
+		@NonNull String vertexCode) {
 	private static final float DEFAULT_FTIME_MAX = 3f;
 	// The macro whose number is the period of ftime.
 	static final String FTIME_PERIOD = "FTIME_PERIOD";
@@ -49,42 +53,91 @@ record PlanSource(
 		var scan = PreprocessorScan.scan(program.lines(), null);
 		int version = CompiledSource.version(scan);
 		if (!CompiledSource.compiles(version, glesVersion)) {
-			// The first line of the #version, which head is the last of.
-			int line = program.head();
-			for (var directive : scan.directives()) {
-				if (directive.kind() == PreprocessorScan.Kind.VERSION) {
-					line = directive.line();
-					break;
-				}
-			}
-			SourceLocation at = program.sourceMap().locate(line);
-			errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
-					"#version " + version + " es needs OpenGL ES 3.0, but " +
-							"this device only has OpenGL ES 2.0",
-					at != null ? at.file() : program.file(),
-					at != null ? at.line() : 0));
+			errors.add(atVersion(scan, program.head(), program.sourceMap(),
+					program.file(), "#version " + version + " es needs " +
+							"OpenGL ES 3.0, but this device only has OpenGL " +
+							"ES 2.0"));
 			return null;
 		}
-		// The first #define of the period whose value is digits and dots.
+		var vertex = program.vertex();
+		var vertexScan = vertex != null
+				? PreprocessorScan.scan(vertex.lines(), null)
+				: null;
+		int vertexVersion = vertexScan != null
+				? CompiledSource.version(vertexScan) : 300;
+		if (vertex != null && (version < 300 || vertexVersion < 300)) {
+			boolean fragment = version < 300;
+			errors.add(atVersion(fragment ? scan : vertexScan, fragment
+					? program.head() : vertex.head(), fragment
+					? program.sourceMap() : vertex.sourceMap(), fragment
+					? program.file() : vertex.file(), "#version 300 es is " +
+					"needed here, as in both files of a pass with a vertex " +
+					"shader"));
+			return null;
+		}
+		// The first #define of the period whose value is digits and dots,
+		// of the vertex shader where the fragment shader has none.
 		float fTimeMax = DEFAULT_FTIME_MAX;
 		List<ProjectDiagnostic> warnings = List.of();
-		for (var directive : scan.directives()) {
-			String period = directive.name().equals("define")
-					? fTimePeriod(directive.argument())
-					: null;
-			if (period != null) {
-				fTimeMax = fTimeMax(period);
-				if (Float.isNaN(fTimeMax)) {
-					// Upstream builds it with the default period.
-					warnings = List.of(fTimeWarning(program, directive.line(),
-							period));
-					fTimeMax = DEFAULT_FTIME_MAX;
+		search:
+		for (var stage : vertexScan != null ? List.of(scan, vertexScan)
+				: List.of(scan)) {
+			for (var directive : stage.directives()) {
+				String period = directive.name().equals("define")
+						? fTimePeriod(directive.argument())
+						: null;
+				if (period != null) {
+					fTimeMax = fTimeMax(period);
+					if (Float.isNaN(fTimeMax)) {
+						// Upstream builds it with the default period.
+						warnings = List.of(fTimeWarning(stage == scan
+								? program.sourceMap() : vertex.sourceMap(),
+								stage == scan ? program.file() : vertex.file(),
+								directive.line(), period));
+						fTimeMax = DEFAULT_FTIME_MAX;
+					}
+					break search;
 				}
-				break;
 			}
 		}
 		// The text itself is made where everybody who has to know what
 		// the compiler reads can make it too.
+		List<String> lines = new ArrayList<>();
+		CompiledSource compiled = compile(program.lines(), scan,
+				program.head(), program.sourceMap(), tunings, lines);
+		String vertexText = version >= 300
+				? "#version " + version + " es\n" +
+				FullScreenQuad.VERTEX_SHADER_3
+				: FullScreenQuad.VERTEX_SHADER;
+		SourceMap vertexMap = null;
+		String vertexCode = "";
+		if (vertex != null) {
+			List<String> vertexLines = new ArrayList<>();
+			CompiledSource made = compile(vertex.lines(), vertexScan,
+					vertex.head(), vertex.sourceMap(), tunings, vertexLines);
+			vertexText = made.text();
+			vertexMap = made.sourceMap();
+			vertexCode = String.join("\n",
+					PreprocessorScan.scan(vertexLines, null).code());
+		}
+		return new PlanSource(
+				compiled.text(),
+				String.join("\n", PreprocessorScan.scan(lines, null).code()),
+				vertexText,
+				compiled.sourceMap(),
+				fTimeMax,
+				warnings,
+				vertexMap,
+				vertexCode);
+	}
+
+	// With the declaration of each of tunings the code uses; what the
+	// compiler gets goes to lines.
+	@NonNull
+	private static CompiledSource compile(@NonNull List<String> source,
+			@NonNull PreprocessorScan scan, int head,
+			@NonNull SourceMap sourceMap, @NonNull List<Tuning> tunings,
+			@NonNull List<String> lines) {
 		int after = 0;
 		List<String> declaration = new ArrayList<>();
 		for (Tuning tuning : tunings) {
@@ -94,21 +147,29 @@ record PlanSource(
 		}
 		if (!declaration.isEmpty()) {
 			// After every #extension, which no declaration may precede.
-			after = declarationLine(scan, program.head());
+			after = declarationLine(scan, head);
 		}
-		List<String> lines = new ArrayList<>();
-		CompiledSource compiled = CompiledSource.of(program.lines(), scan,
-				program.head(), program.sourceMap(), after, declaration, lines);
-		return new PlanSource(
-				compiled.text(),
-				String.join("\n", PreprocessorScan.scan(lines, null).code()),
-				version >= 300
-						? "#version " + version + " es\n" +
-						FullScreenQuad.VERTEX_SHADER_3
-						: FullScreenQuad.VERTEX_SHADER,
-				compiled.sourceMap(),
-				fTimeMax,
-				warnings);
+		return CompiledSource.of(source, scan, head, sourceMap, after,
+				declaration, lines);
+	}
+
+	// An error at the first line of the #version, which head is the last
+	// of.
+	@NonNull
+	private static ProjectDiagnostic atVersion(@NonNull PreprocessorScan scan,
+			int head, @NonNull SourceMap sourceMap, @NonNull ProjectPath file,
+			@NonNull String message) {
+		int line = head;
+		for (var directive : scan.directives()) {
+			if (directive.kind() == PreprocessorScan.Kind.VERSION) {
+				line = directive.line();
+				break;
+			}
+		}
+		SourceLocation at = sourceMap.locate(line);
+		return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+				message, at != null ? at.file() : file,
+				at != null ? at.line() : 0);
 	}
 
 	// Whether the code, not a comment, names the uniform.
@@ -182,14 +243,13 @@ record PlanSource(
 	}
 
 	@NonNull
-	private static ProjectDiagnostic fTimeWarning(
-			@NonNull RenderPlan.Program program, int line,
-			@NonNull String period) {
-		SourceLocation at = program.sourceMap().locate(line);
+	private static ProjectDiagnostic fTimeWarning(@NonNull SourceMap map,
+			@NonNull ProjectPath file, int line, @NonNull String period) {
+		SourceLocation at = map.locate(line);
 		return new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
 				"FTIME_PERIOD " + period + " is not a number; the period " +
 						"is 3 seconds",
-				at != null ? at.file() : program.file(),
+				at != null ? at.file() : file,
 				at != null ? at.line() : 0);
 	}
 }

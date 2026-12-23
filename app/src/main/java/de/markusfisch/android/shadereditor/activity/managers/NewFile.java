@@ -16,12 +16,14 @@ import java.util.concurrent.RejectedExecutionException;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.NewPass;
+import de.markusfisch.android.shadereditor.editor.NewVertex;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.SourceText;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
@@ -168,14 +170,17 @@ final class NewFile {
 		}
 		// One at a time: Create waits until this is made or failed.
 		asking.setBusy(true);
+		// A vertex shader is part of a pass, no shader of the library.
 		if (kind == NewSheet.Kind.SHADER && folder == null && reads == null &&
+				ShaderLanguage.passOf(name) == null &&
 				holds.projects().isLibrary(at)) {
 			newShader(asking, in, at, name);
 			return;
 		}
 		ProjectPath path = parsed.value();
 		Context app = context.getApplicationContext();
-		ProjectPath pass = reads;
+		// X.vert reads no pass, it is part of one (NewVertex).
+		ProjectPath pass = ShaderLanguage.passOf(name) == null ? reads : null;
 		Document document = pass != null ? in.document(pass) : null;
 		String unsaved = document != null ? document.text().toString() : null;
 		holds.projects().change(at, files -> {
@@ -184,17 +189,17 @@ final class NewFile {
 			} else if (kind == NewSheet.Kind.FOLDER) {
 				return files.createFolder(path);
 			}
-			byte[] bytes;
+			String text;
 			try {
-				bytes = kind == NewSheet.Kind.SHADER
+				text = kind == NewSheet.Kind.SHADER
 						? Resources.loadRawResource(app, R.raw.new_shader)
-								.getBytes(StandardCharsets.UTF_8)
-						: new byte[0];
+						: "";
 			} catch (IOException e) {
 				return new ProjectStore.Refused(
 						ProjectStore.Refusal.FAILED, e.getMessage());
 			}
-			return files.write(path, bytes, null);
+			return files.write(path, NewVertex.or(path, files, text)
+					.getBytes(StandardCharsets.UTF_8), null);
 		}, change -> {
 			// The sheet may be gone, with its screen or without.
 			boolean waiting = sheet == asking;
