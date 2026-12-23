@@ -12,7 +12,7 @@ These are required observable outcomes, not claims that tests already exist. Imp
 | F04 | `filter` together with `min` or `mag`; `mipmap` on a camera; `wrap` on a cubemap; named target, placeholder, unsupported se.input/se::input/se_input spelling, unknown command/key, duplicate key/annotation, missing/unsupported declaration | Source-located error; no permissive fallback to old syntax |
 | F05 | Pragmas inside comments, conditional blocks, includes, or separated from target by directives | Comments ignored; invalid placement rejected; no accidental capture of later uniforms |
 | F06 | Nested/repeated includes, normal include guards, `#pragma once` | Correct assembled GLSL and original file/line mapping; no hidden include-once; located warning for `#pragma once` |
-| F07 | Missing include in `#if 0`; guarded include cycle; macro/angle include; crossed conditional boundary | Defined static-resolution/placement errors, with the include chain |
+| F07 | Missing include in `#if 0`; guarded include cycle; macro include; `<...>` that is not in the project's `lib/`, leaves it, or stands in a file of no project; crossed conditional boundary | Defined static-resolution/placement errors, with the include chain |
 | F08 | ESSL version plus extensions and the two engine-generated lines; version inside include | Valid entry ordering preserved; included version rejected; generated diagnostics not blamed on user lines |
 | F09 | Error in a nested include; unfamiliar driver-log format | Correct source navigation where mapping is possible; raw fallback retained |
 | F10 | Excessive include depth/expanded bytes; BOM/CRLF; UTF-8 path | Bounded helpful error; normalized text with correct source identity |

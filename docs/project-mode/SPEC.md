@@ -6,10 +6,12 @@ Status: proposed implementation contract. MUST, MUST NOT, and SHOULD describe re
 
 | Term | Meaning |
 | --- | --- |
-| Project root | The folder the user opened. It bounds every path reference. |
+| Project folder | The folder of the project a file belongs to: the nearest one upwards, beginning with the file's own, that holds a `shader-project.json` or a `main.frag`. |
+| Root | The top folder the app may read: its own storage, or a folder Android granted. It bounds every path. It is no concept for the user, who sees an open file and the project around it. |
+| Library | A project whose code other projects include. Each of them has its own copy, in `lib/<name>/` (section 8.1). |
 | Running shader | The one text file whose output is shown. Also called the entry. |
 | Pass file | A text file compiled as its own program: the running shader, or any text file named by an input. |
-| Include file | A file pulled into a pass file by `#include`. |
+| Include file | A file pulled into a pass file by `#include`, beside it or from a library. |
 | Kind | What a file is, read from its bytes: a picture, text, or other (section 2.1). |
 | Role | What a file does in a build: running shader, pass, texture, include. It comes from how the file is referenced, never from its name, its folder or a guess at its content (section 2.1). |
 | Language | What a text file is written in. It comes from the file's name through one table; GLSL where the table says nothing (section 2.1). |
@@ -18,32 +20,33 @@ Status: proposed implementation contract. MUST, MUST NOT, and SHOULD describe re
 
 ## 1. Project and entry
 
-A native project is an ordinary folder used as a bounded logical file tree. Any folder granted by Android can be opened, including an empty, mixed-content, or read-only folder. Opening/browsing does not require a manifest or a runnable shader. The portable default entry is `main.frag`. Only the selected entry and its dependencies participate in execution. Directory names such as `passes`, `include`, and `assets` are conveniences, not semantic namespaces.
+A native project is an ordinary folder used as a bounded logical file tree. Any folder granted by Android can be opened, including an empty, mixed-content, or read-only folder. Opening/browsing does not require a manifest or a runnable shader. The portable default entry is `main.frag`. Only the selected entry and its dependencies participate in execution. Directory names such as `passes`, `include`, and `assets` are conveniences, not semantic namespaces; the one name with a meaning is `lib`, where `#include <...>` looks (section 8).
 
 An optional UTF-8 `shader-project.json` in a folder supports exactly:
 
 ```json
 {
   "projectVersion": 1,
-  "entry": "main.frag"
+  "entry": "main.frag",
+  "libraries": {"noise": "anna/noise@3"}
 }
 ```
 
-Both fields are optional and default to the values shown. A missing manifest permanently means v1 with portable default `main.frag`; it never means the latest format. This default does not prevent explicitly running another file. The manifest must be a JSON object. Duplicate keys, unknown keys, a version other than integer 1, or a non-string entry are errors. Entry resolves relative to the folder that holds the manifest and may name any file, whatever it is called; what the file must be is decided when it runs (section 2.1).
+All fields are optional. `projectVersion` and `entry` default to the values shown, `libraries` to none; what it says is in section 8.1. A missing manifest permanently means v1 with portable default `main.frag`; it never means the latest format. This default does not prevent explicitly running another file. The manifest must be a JSON object. Duplicate keys, unknown keys, a version other than integer 1, a non-string entry, or a library that is not written as section 8.1 says are errors. Entry resolves relative to the folder that holds the manifest and may name any file, whatever it is called; what the file must be is decided when it runs (section 2.1).
 
-A folder without a manifest is a complete project: nothing in this format needs one. The manifest exists only to make another file than `main.frag` the portable default.
+A folder without a manifest is a complete project: nothing in this format needs one. The manifest exists to make another file than `main.frag` the portable default, and to say where the libraries in `lib/` come from.
 
 `README.md` is an ordinary file; the format never reads it. The drawer may use it to order a listing (NAVIGATION 6.4).
 
-The project root is the folder the user opened. A folder that holds a `shader-project.json`, the root or a folder below it, is a project, and the `entry` of that manifest (`main.frag` where it names none) is that folder's main entry (DECISIONS, A folder with a manifest is a project). A file can therefore sit under different roots at different times, and a reference that leaves the current root is an error. Code shared by several shaders belongs in a folder that contains all of them (DECISIONS, Reusing code across shaders).
+A file belongs to the project of the nearest folder upwards that holds a `shader-project.json` or a `main.frag`, its own folder first and the root last. The `entry` of that manifest (`main.frag` where it names none) is that folder's main entry (DECISIONS, A folder with a manifest is a project). A file with no such folder above it belongs to no project: it runs, and has no libraries. Where the user opened a folder changes none of this.
 
-Not decided for a project below the root; until it is, paths, the rule below and Set default shader speak of the root:
+A project is whole when everything it reads lies in its folder: it can then be moved, copied and shared as it is. A `"..."` reference may still leave the project folder with `../`, as in C, and an error is only one that leaves the root; the app writes no such line for code, and code used by several projects is a library (section 8.1).
+
+Not decided for a project below the root; until it is, the rule below and Set default shader speak of the root:
 
 - what the UI and UX do with its entry, such as what a tap or Run starts;
-- whether its `../` references may leave its folder, and whether that folder or the opened root bounds its paths;
 - whether a remembered Run this file choice wins over its entry, and for which of the two folders it is remembered;
-- which manifest Set default shader writes, and where an invalid manifest below the root is reported;
-- whether a folder below the root with a `main.frag` and no manifest is a project too.
+- which manifest Set default shader writes, and where an invalid manifest below the root is reported.
 
 One rule selects the running shader, and it applies identically on open, reopen, and refresh:
 
@@ -64,7 +67,7 @@ Project names, thumbnail caches, editor state, storage locators, quality prefere
 
 ## 2. Paths and file contents
 
-A path reference is the text between two double quotes, taken literally. There are no escape sequences, in `#include` and in `se input` alike, so `"` and `\` cannot appear in a path. The manifest is JSON, so its `entry` string is decoded by JSON's own rules first; the decoded text must then be a valid path. Spaces and Unicode are allowed. `/` separates segments. Reject empty paths, NUL/control characters, absolute paths, drive-qualified paths, and URI schemes. Normalize `.` and `..`, rejecting any escape above the project root. Resolve an input or include relative to the file containing that directive. Path identity is case-sensitive; require exact spelling. Compare segments in Unicode NFC, so a name stored decomposed (common in archives made on macOS) matches the same name typed composed. Do not derive paths from `content://` URI text: map logical directory entries to opaque provider locators.
+A path reference is the text between two double quotes, taken literally. There are no escape sequences, in `#include` and in `se input` alike, so `"` and `\` cannot appear in a path. The manifest is JSON, so its `entry` string is decoded by JSON's own rules first; the decoded text must then be a valid path. Spaces and Unicode are allowed. `/` separates segments. Reject empty paths, NUL/control characters, absolute paths, drive-qualified paths, and URI schemes. Normalize `.` and `..`, rejecting any escape above the root. Resolve an input or a quoted include relative to the file containing that directive; `#include <...>` is the one other lookup (section 8). Path identity is case-sensitive; require exact spelling. Compare segments in Unicode NFC, so a name stored decomposed (common in archives made on macOS) matches the same name typed composed. Do not derive paths from `content://` URI text: map logical directory entries to opaque provider locators.
 
 Different spellings that normalize to the same path identify the same resource. A project snapshot must reject duplicate normalized paths. If a provider cannot represent a project's distinct paths, report the conflict rather than renaming silently. Filesystem links and archive links must not escape the root; initially reject links rather than inventing link semantics. Version-control administration directories are not valid dependency targets and are omitted from project export: a path with a segment `.git`, `.hg` or `.svn` is an error.
 
@@ -85,7 +88,7 @@ Three questions are asked of a file, and each has one answer from one place. A f
 
 The signature is looked at first, so a picture is never text. The name plays no part: `noise.png` holding GLSL is text, and `photo.txt` holding a JPEG is a picture. A build learns the kind of each file from the bytes it reads for that file anyway, the one read of section 10; telling a picture needs only its first bytes, and nothing is decoded to plan a build. Every file whose kind was looked at is one of the build's dependencies. Where a file is not read whole, a store reads its first bytes alone.
 
-**Role comes from references.** Nothing is a shader, a texture or a library because of what it is called or where it lies:
+**Role comes from references.** Nothing is a shader, a texture or an include because of what it is called or where it lies:
 
 - The running shader is the file the rule of section 1 selects.
 - A file named by an input (`#pragma se input "..."`, or `initial="..."` of a target) is a texture when it is a picture and a pass when it is text. Anything else is an error on that line: `data.bin is neither a picture (PNG, JPEG) nor text`.
@@ -320,13 +323,36 @@ A pass that reads only `resolution`, `startRandom`, images and other passes of w
 
 ## 8. Includes and source maps
 
-Support only literal `#include "relative/path.glsl"`. Angle-bracket lookup and macro-generated include operands are errors. Resolve relative to the including file, with no fallback search directories or global library. An included file must be text in the language of the file that includes it. Includes may be nested.
+Two literal forms name an include, and each has one place to look:
+
+- `#include "relative/path.glsl"` looks beside the including file, and nowhere else.
+- `#include <noise/simplex.glsl>` looks in `lib/` of the project folder, and nowhere else: the file is `lib/noise/simplex.glsl`.
+
+The project folder is that of the pass file being compiled, also for a line inside an included file. This is `glslc -I lib`, one include path for one program, so what builds here means the same there. Less is accepted than there: a quoted path that is not beside its file is not looked for in `lib/`, and a `<...>` that leaves `lib/` is an error. So is `<...>` in a pass file that belongs to no project, with a message that says so. The text between `<` and `>` is a path as in section 2, without `>`. Macro-generated include operands are errors. An included file must be text in the language of the file that includes it. Includes may be nested.
 
 Include expansion is static source assembly before driver preprocessing: every literal include must resolve even inside `#if 0`. Ordinary include guards control the resulting GLSL, but do not make files optional. Reject include-stack cycles even if guards would terminate them. Repeated acyclic includes are expanded repeatedly; no implicit include-once behavior. `#pragma once` is not supported: warn where it appears and point to include guards, because the driver would ignore it and report confusing redefinitions. Document this intentionally smaller contract in editor help.
 
 Track conditional nesting in each physical file and reject unbalanced conditional boundaries across include files. Includes do not supply or replace `#version`: reject version directives in included files. The entry retains ownership of version and extension requirements; do not hoist extensions silently. Existing engine-injected extension directives must retain valid GLSL ordering.
 
 Map every prepared line back to original file and line, preserving an include stack where useful. Map engine-generated lines to an explicit generated-source origin, not an arbitrary user line. Retain raw compiler logs and show them when a driver log cannot be mapped reliably. Native host metadata in an included file is an error with that file's location.
+
+### 8.1 Libraries
+
+A library is a project like any other, and may be published in the community as one, with an id such as `anna/noise`. A project that uses it holds a copy of its files in `lib/<name>/` and names it in its manifest:
+
+```json
+{"libraries": {"noise": "anna/noise@3"}}
+```
+
+The key is the folder in `lib/`, one valid path segment. The value is where the copy came from: the id, `@`, and the version, a whole number from 1. **A build never asks for it**: it reads the files in `lib/`, and a folder there that the manifest does not name works the same. Only adding a library and looking for a newer version read the value, when the user taps, one library at its own source. Nothing is searched, indexed or fetched otherwise.
+
+- **What is copied** is the library's folder without what makes it a project of its own: its manifest, its `main.frag`, its `lib/`, and folders below it that are projects, such as a demo. So a copy is never a project, and its files belong to the project they were copied into. Its `LICENSE` and notices are copied too, also where they lay above the folder.
+- **Inside a library** its own files name each other with `"..."`.
+- **A library that uses a library** says `<sdf/shapes.glsl>` and names `sdf` in its own manifest. All of them lie side by side in the `lib/` of the project that is built, never inside each other, so there is one copy and one version of each name. Adding a library adds those it names that are missing, and says which. Where one is there already in an older version than named, the app says so and offers the newer; it changes nothing by itself. Where the name is taken by a library of another source, the new one is not added, and the message names both.
+- **Two functions of one name** and the same parameters, in two libraries or a library and the shader, are a compile error, as in C. The message names both places. Nothing is renamed or hidden by the app. Functions that differ in their parameters are overloads and fine. The way out is another name in one's own code, or for a library `#define hash noise_hash` before its include and `#undef hash` after it. A file included twice without an include guard gives the same error, and then both places are one.
+- **The copy is the project's own file** and may be edited. A newer version replaces it whole. Where the copy is not, byte for byte, the version the manifest names, or that version can no longer be had to compare, the app first names the files that would change and asks; one answer keeps the old folder under a free name beside the new (`lib/noise 2/`).
+
+Not decided: whether the manifest records the source of a library of one's own that is not published, as a path (`"noise": "../noise"`), or the user picks its folder each time.
 
 ## 9. Diagnostics and revision activation
 
@@ -340,11 +366,11 @@ Follow UX.md for the native picker, saving in place, external edits, drafts, and
 
 Render immutable snapshots of the selected dependency closure, overlaid with current drafts. Do not clone or recursively read an entire folder on open. Capture each required file once for a build; all consumers of it use those bytes. Check available revisions/content on acquisition and before publishing when practical. Retry/report observed concurrent changes. Providers need not offer a transaction across files, so do not claim a globally atomic external snapshot. Once acquired, candidate bytes remain immutable: no lazy read of newer provider content midway through preparation/drawing.
 
-Share and Save a copy gather the selected entry plus the transitive closure of shader inputs, literal includes, and local images, following both current and previous edges. Never implicitly copy unrelated files from the opened folder. Preserve root-relative paths so relative references remain valid. A dependency-free shader may be shared as a single shader document only when no manifest metadata is required to preserve its meaning. Otherwise use a ZIP with no enclosing synthetic directory; include a minimal v1 manifest when needed to make the selected entry portable. Adjust the manifest only in the copy, never as a side effect in the source folder. Allow explicit extra files; omit app state and VCS administration directories. Save a copy uses the same collection rules and switches to the copy only on successful completion.
+Share and Save a copy gather the selected entry plus the transitive closure of shader inputs, literal includes, and local images, following both current and previous edges. Where that closure holds a file of `lib/<name>/`, the whole folder `lib/<name>/` goes along, so that its licence does, and so does the project's manifest, which says where it came from. Never implicitly copy other unrelated files. Preserve root-relative paths so relative references remain valid. A dependency-free shader may be shared as a single shader document only when no manifest metadata is required to preserve its meaning. Otherwise use a ZIP with no enclosing synthetic directory; include a minimal v1 manifest when needed to make the selected entry portable. Adjust the manifest only in the copy, never as a side effect in the source folder. Allow explicit extra files; omit app state and VCS administration directories. Save a copy uses the same collection rules and switches to the copy only on successful completion.
 
 Sharing does not require successful compilation. Dependency collection is a tolerant use of the same lexer/path rules, not a second guessed language. If malformed directives, missing files, or unreadable resources prevent complete collection, identify them and allow explicit extras or an acknowledged incomplete source package. Never describe that package as self-contained. Invalid/unsupported existing manifests are not silently downgraded; an incomplete source export retains that file as-is, with the limitation shown.
 
-ZIP import rejects unsafe paths, duplicate normalized entries, links, and bounded-size/count violations before publishing. If every entry lies under one top-level directory, as in archives produced by code-hosting sites, that directory is the project root. Extract into a new unused folder at the chosen destination, using app-private staging for validation where necessary. A structurally safe archive with invalid/unsupported shader configuration may still be extracted and browsed; preserve its manifest and report the render error. Never overwrite unrelated destination files. Local publication can be atomic; arbitrary document providers cannot promise atomic multi-file writes. On failure retain drafts/staging as needed for retry and report partial destination writes without selecting them as a successful copy/import.
+ZIP import rejects unsafe paths, duplicate normalized entries, links, and bounded-size/count violations before publishing. If every entry lies under one top-level directory, as in archives produced by code-hosting sites, that directory is the project folder. Extract into a new unused folder at the chosen destination, using app-private staging for validation where necessary. A structurally safe archive with invalid/unsupported shader configuration may still be extracted and browsed; preserve its manifest and report the render error. Never overwrite unrelated destination files. Local publication can be atomic; arbitrary document providers cannot promise atomic multi-file writes. On failure retain drafts/staging as needed for retry and report partial destination writes without selecting them as a successful copy/import.
 
 Wallpaper application captures the selected dependency closure from the current valid requested revision and its selected entry. Publish its installed app-private snapshot reference atomically. Never apply an older successful preview by accident. The installed snapshot must survive source permission loss and process recreation without depending on the provider.
 

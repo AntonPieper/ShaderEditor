@@ -10,7 +10,7 @@ This records why the contract takes its present shape. SPEC.md and UX.md define 
 | Work in an existing repository/folder | Open the granted folder in place, then run a file; no initialization/import step |
 | Edit in another Android app | ShaderEditor user files appear in the native picker through DocumentsProvider |
 | Use an image or another shader's output | An adjacent annotation names its path; GLSL names the variable once |
-| Reuse calculations | Literal includes; wrapper shader files when distinct configured passes are needed |
+| Reuse calculations | Literal includes and libraries copied into the project; wrapper shader files when distinct configured passes are needed |
 | Keep previous state | Backbuffer for this pass; `frame=previous` for another pass |
 | Send the result | Package the selected shader's dependencies, independent of whether it compiles |
 | Apply wallpaper reliably | Explicitly install the current valid revision; source access can later disappear |
@@ -79,18 +79,28 @@ The implementation sessions choose concrete class names, reasonable admission li
 
 ## Reusing code across shaders
 
-The first request in issue #191 was a personal library of functions shared by many shaders. The format has no include search path and no global library, and it needs none: the project root is whichever folder the user opens, and "Run this file" picks the shader.
+The first request in issue #191 was a personal library of functions shared by many shaders. **Libraries are packages** (the owner's, 2026-12-23): a library is a project like any other and may be published as a pure library; who uses it has its files in the project's own `lib/noise/`, named with their version in `shader-project.json`, and writes `#include <noise/simplex.glsl>`. Building needs nothing outside the project, and a newer version is looked for only on a tap. SPEC 8 and 8.1 have the rules.
 
-```text
-Shaders/                 <- open this folder
-  lib/sdf.glsl
-  clouds/main.frag       #include "../lib/sdf.glsl"
-  tunnel.frag            #include "lib/sdf.glsl"
-```
+What the owner asked of it:
 
-Share and Set wallpaper collect only what the running shader depends on, so one large folder costs nothing. A shader folder opened on its own cannot reach a sibling `lib/`; the missing-file diagnostic says so. Library code bundled with the app follows the texture rule: what a user keeps is a copy, and an app update never changes it. Decided with the examples (EXAMPLES.md section 3): the app bundles a small include library in its examples, `lib/sdf.glsl`, `lib/noise.glsl` and `lib/color.glsl`. Its files hold pure functions only, with no uniforms, `precision`, `#version`, host directives or texture lookups, behind include guards; every function is called by a bundled example; functions are added and never changed. Save a copy of an example that includes them copies them with it.
+- A shared file that anybody can edit must not change other shaders unasked.
+- A project is whole by itself, also after it was moved or copied to another device.
+- Somebody can publish a pure library, and somebody else use it.
+- Where the syntax of C++ is used, its rules hold.
+- For the user there is the open file and the frame of its project, no "opened folder" beside it.
 
-Include search roots with vendoring on export were considered in June (ADR 0003) and rejected: they make a project depend on app state, and they need manifest keys, a search order, and a collision rule to solve what a parent folder already solves.
+It replaces two older rules: that `<...>` is an error (in SPEC since 2026-10-25), and that shared code belongs in a folder above all its shaders, reached by `../lib/`. The reason against include paths was that a project then depends on the state of the app; with the files in the project it does not.
+
+| Rejected | Why |
+| --- | --- |
+| `../lib/` above the shaders, or a search upwards | Moving a project breaks it, and alone it is not whole |
+| One shared `ShaderEditor/lib/` for `<...>` | One edit changes every shader; a project copied elsewhere lacks it |
+| Symbolic links | They point out of the project again; Android's shared storage and picker have none |
+| Equal copies the app keeps in step | Needs an index or a scan of all files, which remote files and the community make hard |
+
+Settled while writing the specification, not by the owner, and open to change with the drawings: `<...>` looks in the project of the pass file, so libraries of libraries lie flat and in one version; a clash of names stays the compiler's error, since prefixes added by the app would make the code mean something else elsewhere; a copy may be edited, and an update asks before it replaces an edit; a project may still reach out with `"../"`, because a quoted path is what it always was; a file in no project has no libraries.
+
+The bundled examples follow the same model, without a rule of their own (EXAMPLES section 3).
 
 ## Review of 2026-11-11
 
@@ -139,13 +149,13 @@ Not done on purpose: no package renames, no Kotlin or Compose migration, no depe
 Host directives are forbidden in include files, permanently. A library that needs a texture should not choose the image; the shader that includes it does:
 
 ```glsl
-// lib/dither.glsl: takes the sampled value, not the sampler
+// lib/dither/dither.glsl: takes the sampled value, not the sampler
 vec3 dither(vec3 color, float noise) { return color + (noise - 0.5) / 255.0; }
 
 // main.frag
 #pragma se input "textures/blue-noise.png" filter=nearest wrap=repeat
 uniform sampler2D blue;
-#include "lib/dither.glsl"
+#include <dither/dither.glsl>
 ... dither(color, texture2D(blue, gl_FragCoord.xy / 64.0).r) ...
 ```
 
@@ -191,4 +201,4 @@ The owner's, kept here as they have no other place.
 
 ## A folder with a manifest is a project (2026-12-23)
 
-The owner's. A folder with a `shader-project.json` is a project, and the main entry written there is that folder's main entry, wherever the folder lies (SPEC 1). Asked whether such a file in a subfolder should name what starts there, the owner said the rule is not about the Run button: it is about what the folder is, and how UI and UX use it stays open. It replaces "a `shader-project.json` deeper in the tree is an ordinary file".
+The owner's. A folder with a `shader-project.json` is a project, and the main entry written there is that folder's main entry, wherever the folder lies (SPEC 1). Asked whether such a file in a subfolder should name what starts there, the owner said the rule is not about the Run button: it is about what the folder is, and how UI and UX use it stays open. The same day: for the user a project is the frame around the open file, the nearest folder upwards with a `shader-project.json` or a `main.frag`. It replaces "a `shader-project.json` deeper in the tree is an ordinary file".

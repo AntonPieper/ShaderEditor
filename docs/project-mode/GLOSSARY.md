@@ -7,12 +7,12 @@ The Project Mode contract is [SPEC.md](SPEC.md). This glossary follows it; where
 ## Language
 
 **Shader Project**:
-A folder used as a bounded file tree: shader files, images, and an optional manifest. Any folder can be one; nothing needs to be initialized. A folder that holds a Shader Project Manifest is one, also below the Project Root.
+A folder used as a bounded file tree: shader files, images, and an optional manifest. Any folder can be one; nothing needs to be initialized. A file belongs to the nearest folder upwards that holds a Shader Project Manifest or a `main.frag`, the Project Folder.
 _Avoid_: Sketch, folder shader, workspace
 
-**Project Root**:
-The folder the user opened. Every path reference resolves inside it.
-_Avoid_: Base path, project folder
+**Root**:
+The top folder the app may read: its own storage or a folder Android granted. It bounds every path and is no word for the user.
+_Avoid_: Project root, opened folder
 
 **Project Location**:
 The user-facing place where a Shader Project lives. ShaderEditor's own storage is the top of the drawer and appears as the ShaderEditor location in Android's system picker; other folders are opened through that picker.
@@ -23,7 +23,7 @@ The file-based workflow where ShaderEditor opens, edits, previews, and saves fil
 _Avoid_: Folder mode, file mode
 
 **Shader Project Manifest**:
-The optional `shader-project.json` in a Shader Project's folder. It holds exactly `projectVersion` and `entry`; `entry` names that folder's main entry.
+The optional `shader-project.json` in a Shader Project's folder. It holds exactly `projectVersion`, `entry`, which names that folder's main entry, and `libraries`.
 _Avoid_: Root config, project config, lock file
 
 **Project Version**:
@@ -31,7 +31,7 @@ The integer format version. A folder without a manifest is version 1 permanently
 _Avoid_: App version, semantic version
 
 **Running Shader**:
-The one text file whose output is shown, by convention a `.frag`: the remembered Run this file choice, else the `entry` of the manifest in the Project Root, else `main.frag`. Also called the entry.
+The one text file whose output is shown, by convention a `.frag`: the remembered Run this file choice, else the `entry` of the manifest in the Root, else `main.frag`. Also called the entry.
 _Avoid_: Main shader, root shader, render target, session entry
 
 **Pass File**:
@@ -39,8 +39,12 @@ A text file compiled as its own program: the Running Shader, or any text file na
 _Avoid_: Buffer, channel, Pass ID
 
 **Include File**:
-A file inserted into a Pass File through a literal `#include "relative/path"`. Resolution is relative to the including file; there are no search roots.
-_Avoid_: Header, library file, include root
+A file inserted into a Pass File through a literal `#include "relative/path"`, beside the including file, or `#include <noise/simplex.glsl>`, from a Library.
+_Avoid_: Header, include root
+
+**Library**:
+A Shader Project whose code others include, published as `anna/noise` or not. Who uses it has a copy in the project's `lib/<name>/`. Not the Library Folder.
+_Avoid_: Dependency, module, shared folder
 
 **Host Directive**:
 A `#pragma se ...` line. ShaderEditor consumes it and the GLSL compiler never sees it. Version 1 has three: `se input`, `se target` and `se control`.

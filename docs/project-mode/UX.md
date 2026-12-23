@@ -50,11 +50,12 @@ A single-file open has its selected file as the running shader. A file can run w
 | Add texture | Pick image/library item (for a file of a folder the page Textures lists the folder's pictures first, the nearest first, all the way up to the root, and a tap on a texture of the app inserts it with the defaults; a long press opens its parameters); insert generated annotation and uniform; return to code |
 | Add shader input | Select a shader from the open folder or create one; insert input; return to code |
 | Add a pass that reads the running shader | Add pass in the passes sheet; confirm the name; the new shader runs and draws the same picture |
-| Add include | Select/create a source file, or pick a bundled library file, which is copied to `lib/` at the project root (an existing file is reused, never overwritten); insert its relative include |
+| Add include | Select/create a source file; insert its relative include |
+| Add library | Pick a library, bundled, from the community or an own project; its files are copied to the project's `lib/<name>/` and named in its manifest (SPEC 8.1); insert `#include <name/file.glsl>`. How it looks is not decided |
 | Change sampling | Edit optional settings beside the input or in its contextual properties |
 | View pass output | Choose a reachable output in the preview selector; keep the same running graph |
 
-Texture insertion uses an existing project-local file in place when it is within the selected folder. An outside/library resource is copied once into `textures/` at the project root, also a texture or cube map of the app chosen in Add uniform/texture or Add input: the same bytes there already are used as they are, other bytes are never written over (the copy takes the next free name, `noise 2.png`), and one Undo takes back the lines while the copied picture stays; a folder that cannot be changed does not offer them; imported unsupported image formats are converted to PNG. Suggest a collision-free name and valid unused variable, then insert:
+Texture insertion uses an existing project-local file in place when it is within the selected folder. An outside/library resource is copied once into `textures/` at the root, also a texture or cube map of the app chosen in Add uniform/texture or Add input: the same bytes there already are used as they are, other bytes are never written over (the copy takes the next free name, `noise 2.png`), and one Undo takes back the lines while the copied picture stays; a folder that cannot be changed does not offer them; imported unsupported image formats are converted to PNG. Suggest a collision-free name and valid unused variable, then insert:
 
 ```glsl
 #pragma se input "textures/paper.png"
