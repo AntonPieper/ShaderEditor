@@ -87,6 +87,21 @@ public class HostCompletionTest {
 	}
 
 	@Test
+	public void theMicrophoneIsOfferedRightAfterInputAndTakesNoMipmapOrFrame() {
+		assertEquals(List.of("microphone"),
+				words("#pragma se input mic|"));
+		assertTrue(words("#pragma se input |").contains("microphone"));
+		// Not after a path, nor as a second word.
+		assertFalse(words("#pragma se input \"a.png\" |").contains("microphone"));
+		assertFalse(words("#pragma se input microphone |").contains("microphone"));
+		var after = words("#pragma se input microphone |");
+		assertTrue(after.contains("filter="));
+		assertTrue(after.contains("wrap="));
+		assertFalse(after.contains("mipmap="));
+		assertFalse(after.contains("frame="));
+	}
+
+	@Test
 	public void ownsTheStripOnlyWhereItCompletes() {
 		String input = "#pragma se input \"blur.frag\" filter=linear";
 		// In the path, among the options, at the command.
@@ -360,6 +375,15 @@ public class HostCompletionTest {
 		assertTrue(missing.creatable());
 		assertEquals(new Choice("Blur.frag", 18, 28, "Blur.frag", 27),
 				missing.use());
+	}
+
+	@Test
+	public void offersAFileOfAWordsNameThoughTheMessageSaysMore() {
+		HostCompletion.Missing missing = HostCompletion.missing(
+				"#pragma se input \"microphone\"", INK,
+				"File not found: fx/microphone (the microphone is read " +
+						"without quotes)", HostCompletionTest::list);
+		assertEquals(path("fx/microphone"), missing.path());
 	}
 
 	@Test

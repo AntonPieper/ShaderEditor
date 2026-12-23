@@ -64,6 +64,13 @@ final class PlanSupport {
 			}
 			for (var input : pass.inputs()) {
 				var source = input.source();
+				var sound = source.kind() == Source.Kind.WORD
+						? formats.soundRefusal(input.sampling())
+						: null;
+				if (sound != null) {
+					errors.add(error(input.uniform() + " " + sound,
+							input.file(), input.line()));
+				}
 				if (source.kind() == Source.Kind.PASS &&
 						isLinear(input.sampling()) &&
 						!filters(plan, source.pass(), formats)) {

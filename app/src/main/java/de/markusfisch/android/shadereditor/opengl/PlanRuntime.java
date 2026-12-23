@@ -54,6 +54,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// Told with the outcome, whatever it is.
 	@NonNull
 	private final List<ProjectDiagnostic> warnings = new ArrayList<>();
+	@Nullable
+	private ProjectDiagnostic late;
 	private final Map<PlanBindings.Texture, GlTexture> textures =
 			new HashMap<>();
 	private final TextureHandOver<DecodedImages> decoded =
@@ -66,6 +68,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private final PlanPass.Outputs onReset;
 	@Nullable
 	private final CameraSource.Binding camera;
+	// The samples of the microphone, or null when no pass reads them.
+	@Nullable
+	private final SoundTexture sound;
 	// By pass; null where the schedule needs none or before they are made.
 	@NonNull
 	private final PassTarget[] targets;
@@ -190,6 +195,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 		presentSampling = sampling(
 				plan.passes().get(plan.output()).target().present());
 		checkInitial(plan, schedule, warnings);
+		boolean listens = false;
+		for (var linked : passes) {
+			listens |= !linked.bindings.sounds.isEmpty();
+		}
+		sound = listens ? new SoundTexture(device, formats) : null;
 		checkSteps(plan, passes, backbuffer, warnings);
 		var open = PlanBindings.openCamera(bindings);
 		camera = open != null
@@ -333,6 +343,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return passes;
 	}
 
+	// Whether the pass is drawn at all; what one that is not reads is
+	// never read.
+	boolean draws(int pass) {
+		return schedule.draws(pass);
+	}
+
 	float quality() {
 		return quality;
 	}
@@ -461,6 +477,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (camera != null && !camera.texture().isValid()) {
 			errors.add(ProjectDiagnostic.error("Cannot make the texture of " +
 					camera.sampler() + ": GL gave it no name"));
+		}
+		if (sound != null && errors.isEmpty()) {
+			var problem = sound.make(maxSize);
+			if (problem != null) {
+				errors.add(soundError(problem));
+			}
 		}
 		for (int i = 0; glesVersion >= 3 && errors.isEmpty() &&
 				i < passes.size(); ++i) {
@@ -719,6 +741,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (redraws) {
 			swapFrame();
 		}
+		if (sound != null) {
+			// Once for the frame, whatever passes read it, an initial
+			// shader too.
+			var problem = sound.update(builtins.microphone());
+			if (problem != null) {
+				late = soundError(problem);
+			}
+		}
 		if (reset) {
 			reset = false;
 			stillDrawn = false;
@@ -923,6 +953,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (camera != null) {
 			device.deleteTexture(camera.texture());
 		}
+		if (sound != null) {
+			device.deleteTexture(sound.texture);
+		}
 		releaseTargets();
 	}
 
@@ -938,6 +971,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		textures.clear();
 		if (camera != null) {
 			camera.texture().invalidate();
+		}
+		if (sound != null) {
+			sound.texture.invalidate();
 		}
 		for (int i = 0; i < targets.length; ++i) {
 			if (targets[i] != null) {
@@ -1035,9 +1071,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 			clocks[pass].write(passFrame, run);
 		}
 		builtins.write(pass, passFrame);
-		linked.bind(textures, camera, initializing
-				? onReset
-				: run > 0 ? inRun : inFrame);
+		linked.bind(textures, camera, sound != null ? sound.texture : null,
+				initializing
+						? onReset
+						: run > 0 ? inRun : inFrame);
 		var draw = linked.pass.draw();
 		if (draw != null) {
 			device.drawVertices(draw);
@@ -1072,6 +1109,32 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		return false;
+	}
+
+	// GL thread. A problem that came up while it drew, once, or null.
+	@Nullable
+	ProjectDiagnostic takeLate() {
+		var taken = late;
+		late = null;
+		return taken;
+	}
+
+	// A problem with the samples, at the first input that reads them in a
+	// pass that is drawn.
+	@NonNull
+	private ProjectDiagnostic soundError(@NonNull String problem) {
+		for (int i = 0; i < passes.size(); ++i) {
+			if (!schedule.draws(i)) {
+				continue;
+			}
+			for (var binding : passes.get(i).bindings.sounds) {
+				var input = binding.input();
+				return new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+						input.uniform() + " " + problem, input.file(),
+						input.line());
+			}
+		}
+		return ProjectDiagnostic.error(problem);
 	}
 
 	// A problem with an image, at the first input that reads it, or else

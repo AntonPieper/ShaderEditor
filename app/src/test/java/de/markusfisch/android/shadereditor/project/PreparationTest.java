@@ -146,6 +146,45 @@ public class PreparationTest {
 				Wrap.CLAMP, Wrap.CLAMP), camera.sampling());
 	}
 
+	// Nothing smooths samples: nearest and clamp, unless the line says.
+	@Test
+	public void plansTheMicrophoneAsAWordWithItsOwnSampling() {
+		RenderPlan plan = prepare(new MemoryProjectFiles()
+				.put("main.frag", lines(
+						"#pragma se input microphone",
+						"uniform highp sampler2D heard;",
+						"#pragma se input microphone filter=linear wrap=repeat",
+						"uniform highp sampler2D room;",
+						MAIN))).plan();
+		assertNotNull(plan);
+		var inputs = plan.passes().get(0).inputs();
+		assertEquals(Source.word("microphone"), inputs.get(0).source());
+		assertEquals(Sampling.PASS, inputs.get(0).sampling());
+		assertEquals(new Sampling(Filter.LINEAR, Filter.LINEAR, Mipmap.NONE,
+				Wrap.REPEAT, Wrap.REPEAT), inputs.get(1).sampling());
+		assertEquals(1, plan.passes().size());
+	}
+
+	@Test
+	public void theMicrophoneInQuotesIsAFileAndSoundIsNoSourceYet() {
+		var quoted = prepare(new MemoryProjectFiles()
+				.put("main.frag", lines(
+						"#pragma se input \"microphone\"",
+						"uniform sampler2D heard;",
+						MAIN)));
+		assertNull(quoted.plan());
+		assertEquals(List.of("ERROR main.frag:1 File not found: microphone " +
+				"(the microphone is read without quotes)"), messages(quoted));
+		var sound = prepare(new MemoryProjectFiles()
+				.put("main.frag", lines(
+						"#pragma se input sound",
+						"uniform highp sampler2D heard;",
+						MAIN)));
+		assertNull(sound.plan());
+		assertTrue(messages(sound).toString(),
+				messages(sound).get(0).contains("Unknown source sound"));
+	}
+
 	@Test
 	public void cameraWrapIsAnErrorWithoutPlan() {
 		Preparation preparation = prepare(new MemoryProjectFiles()

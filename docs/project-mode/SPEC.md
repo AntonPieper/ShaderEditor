@@ -157,7 +157,8 @@ Use a comment-aware lexer. A pragma-looking string inside a comment is not a dir
 ### 3.1 Input attachment
 
 ```text
-input-directive := #pragma se input [quoted-path] [input-option ...]
+input-directive := #pragma se input [quoted-path | word] [input-option ...]
+word            := microphone
 input-option    := frame=current|previous
                  | output=NAME
                  | filter=nearest|linear
@@ -171,7 +172,7 @@ declaration     := uniform [lowp|mediump|highp] sampler-type identifier ;
 
 The sampling options are three independent choices, as in GL: the base filter, the mipmap mode, and the wrap mode. `filter` sets minification and magnification together; `min` and `mag` set them separately and cannot be combined with `filter`. `wrap` with one value sets both axes; with two values it sets the horizontal axis, then the vertical one.
 
-For a pass, sampler-type is `sampler2D`. For a picture it is `sampler2D`, or `samplerCube` to read the image as a cubemap (section 4). For source-less engine samplers, use their existing supported GLSL type (`sampler2D` for backbuffer, the supported camera sampler type for camera inputs). Validate capabilities through existing engine providers.
+For a pass, sampler-type is `sampler2D`; so it is for a word. For a picture it is `sampler2D`, or `samplerCube` to read the image as a cubemap (section 4). For source-less engine samplers, use their existing supported GLSL type (`sampler2D` for backbuffer, the supported camera sampler type for camera inputs). Validate capabilities through existing engine providers.
 
 An input annotation applies to exactly one immediately following direct uniform declaration in the same file. Allow comments, whitespace, and a multiline declaration, but not another declaration, another directive, or a file boundary in between. Do not support annotated comma-separated declarations, arrays, structs, layout qualifiers, or macro-generated declarations in v1. Give a targeted error explaining the supported shape. Unannotated GLSL may use ordinary legal constructs independently of this attachment grammar.
 
@@ -200,6 +201,15 @@ uniform sampler2D previousState;
 #pragma se input filter=linear
 uniform sampler2D backbuffer;
 ```
+
+A word without quotes names what the engine makes the texture of; `"microphone"` in quotes is still a file. The only word is `microphone`; any other (`sound` among them, which comes with a shader's own sound) is an error that says the word is unknown and that a file goes in quotes. `#pragma se input microphone` is complete as it stands, and takes `filter=`, `min=`, `mag=` and `wrap=` as for an image. `frame=` and `mipmap=` are errors that say they do not apply, and so is a sampler type other than `sampler2D`, or a uniform of a builtin's name, as for a file. The sampler's name is the author's.
+
+```glsl
+#pragma se input microphone
+uniform highp sampler2D samples;
+```
+
+`samples` is a texture of 2048x1 half floats: the newest 2048 samples of the microphone, the newest at the right (x = 1), from -1 to 1, the same in `.r` and `.g` (and `.b`); the older the further left, and before the first sample 0. `highp` belongs on the declaration: without it GLSL makes the sampler `lowp`. The new uniform `int soundRate` is the samples a second (44100); a shader that has a uniform of that name follows the rule of every builtin name: an `int` is the builtin, another type is warned about and reads zero. The engine gives samples, never a spectrum: a pass makes one of them from the samples. Two passes of one frame read the same numbers; a pass with its own `fps` reads the newest at its draw. A pass that reads it is drawn in every frame, so the picture never rests, and nothing is recorded, uploaded or allocated per frame when no pass reads it. While the microphone is off (no permission, another app records, the picture is paused, a wallpaper stands still) the samples are the last ones, and silence before the first; a Step while paused shows the samples of the pause. A device without half-float textures refuses the input on its line, as for `rgba16f`; `filter=linear` needs half floats that filter (`OES_texture_half_float_linear` on OpenGL ES 2.0).
 
 An unannotated active `backbuffer` retains the implicit previous output of its own pass. `backbuffer` and an input that names the pass's own file with `frame=previous` read the same history texture. Other engine uniforms continue to work under their existing names and types. An unannotated arbitrary sampler does not trigger file/library lookup.
 
@@ -235,6 +245,7 @@ Decode to RGBA8 numeric channel values with straight alpha; do not implicitly li
 | --- | --- | --- | --- |
 | Image | linear | none | clamp |
 | Pass output, backbuffer | nearest | none | clamp |
+| Microphone samples | nearest | not available | clamp |
 | Other engine sampler | existing provider default | not available | existing provider default |
 
 `clamp` means clamp-to-edge. Unsupported combinations (including GLES2 non-power-of-two images with `repeat`, `mirror`, or mipmaps, and external-texture constraints) fail clearly rather than changing sampling silently. The one exception is a pass output read with mipmaps where GLES2 cannot make them (below): it is read with its base filter and a warning, so the picture does not turn black.

@@ -173,6 +173,7 @@
 	<string name="start_random">Випадкове значення від 0,0 до 1,0, ініціалізується під час завантаження</string>
 	<string name="media_volume_level">Рівень гучності медіа від 0,0 до 1,0</string>
 	<string name="microphone_amplitude">Амплітуда вхідного сигналу мікрофона від 0,0 до 1,0</string>
+	<string name="sound_rate">Частота дискретизації звуку з мікрофона, відліків за секунду</string>
 
 	<!-- UniformSampler2dPageFragment -->
 	<string name="texture_preview">Попередній перегляд текстури</string>
@@ -624,6 +625,8 @@
 	<string name="a11y_takes_nothing">%1$s takes nothing</string>
 	<string name="a11y_uses_of">Uses of %1$s</string>
 	<string name="docs_name">Name</string>
+	<string name="docs_microphone_kind">Джерело входу</string>
+	<string name="docs_microphone">Останні 2048 відліків мікрофона в одному рядку, найновіший справа, від -1 до 1, однаково в червоному й зеленому. Запис іде, лише якщо його читає прохід.</string>
 	<string name="a11y_rename_name">Rename %1$s</string>
 	<string name="a11y_and">%1$s and %2$s</string>
 	<string name="docs_builtin_uniform">Built-in uniform</string>
@@ -764,6 +767,7 @@
 	<string name="passes_warning">warning</string>
 	<string name="passes_starts_from">Starts from</string>
 	<string name="passes_reads">Reads</string>
+	<string name="passes_microphone">Мікрофон</string>
 	<string name="passes_read_by">Read by</string>
 	<string name="passes_itself_last">itself, last frame</string>
 	<string name="passes_last_chip">%1$s, last frame</string>

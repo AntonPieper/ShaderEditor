@@ -15,7 +15,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 // What a context can do with the formats of targets, from its version
 // and the extensions it names, never from its version alone. A device
@@ -170,6 +172,24 @@ record TargetFormats(
 			}
 		}
 		return best;
+	}
+
+	// Why the microphone's samples, half floats, cannot be read as
+	// sampling says on this device, or null: half floats are textures here
+	// as for rgba16f, and a linear filter needs them filterable.
+	@Nullable
+	String soundRefusal(@NonNull RenderPlan.Sampling sampling) {
+		if (!halfFloatTextures) {
+			return "reads the microphone as half-float textures " +
+					"(OES_texture_half_float), which this device does not have";
+		} else if (!halfFloatFiltering &&
+				(sampling.min() == HostDirective.Filter.LINEAR ||
+						sampling.mag() == HostDirective.Filter.LINEAR)) {
+			return "reads the microphone with a linear filter, which " +
+					"needs OES_texture_half_float_linear; this device does " +
+					"not have it, read it with filter=nearest";
+		}
+		return null;
 	}
 
 	// Whether a target of this format can be read with a linear filter.

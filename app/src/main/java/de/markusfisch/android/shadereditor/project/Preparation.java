@@ -312,6 +312,8 @@ public record Preparation(
 				if (edge.producer() != null) {
 					from = Source.pass(index.get(edge.producer()), edge.output());
 					frame = input.frame() != null ? input.frame() : frame;
+				} else if (input.word() != null) {
+					from = Source.word(input.word());
 				} else if (input.source() != null) {
 					from = Source.image(input.source());
 				} else if ("backbuffer".equals(input.uniform())) {

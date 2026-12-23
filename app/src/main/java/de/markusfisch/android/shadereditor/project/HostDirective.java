@@ -32,6 +32,9 @@ public record HostDirective(
 		Draw draw,
 		ProjectPath path,
 		List<ProjectDiagnostic> diagnostics) {
+	public static final String MICROPHONE = "microphone";
+	// The sources a word names.
+	static final List<String> WORDS = List.of(MICROPHONE);
 	public enum Command {INPUT, TARGET, CONTROL, DRAW}
 	public enum Frame {CURRENT, PREVIOUS}
 	public enum Filter {NEAREST, LINEAR}
@@ -96,9 +99,11 @@ public record HostDirective(
 
 	/**
 	 * uniform and texture are null until the input is attached to its
-	 * declaration; a null source means an engine sampler. filter= sets min
-	 * and mag, a single wrap= value both axes. output is the name of the
-	 * out variable of a pass that it reads, null for the one at location 0.
+	 * declaration; a null source and word mean an engine sampler. word is
+	 * what the engine makes the texture of, written without quotes (a name
+	 * in quotes is a file): MICROPHONE. filter= sets min and mag, a single
+	 * wrap= value both axes. output is the name of the out variable of a
+	 * pass that it reads, null for the one at location 0.
 	 */
 	public record Input(
 			ProjectPath file,
@@ -106,6 +111,7 @@ public record HostDirective(
 			String uniform,
 			TextureKind texture,
 			ProjectPath source,
+			String word,
 			Frame frame,
 			Filter min,
 			Filter mag,
@@ -117,8 +123,8 @@ public record HostDirective(
 				TextureKind texture, ProjectPath source, Frame frame,
 				Filter min, Filter mag, Mipmap mipmap, Wrap wrapS,
 				Wrap wrapT) {
-			this(file, line, uniform, texture, source, frame, min, mag,
-					mipmap, wrapS, wrapT, null);
+			this(file, line, uniform, texture, source, null, frame, min,
+					mag, mipmap, wrapS, wrapT, null);
 		}
 	}
 
@@ -199,6 +205,22 @@ public record HostDirective(
 
 	public HostDirective {
 		diagnostics = List.copyOf(diagnostics);
+	}
+
+	// A word, not a path that was left without its quotes: a letter,
+	// then letters and digits.
+	private static boolean isName(String token) {
+		if (token.isEmpty()) {
+			return false;
+		}
+		for (int i = 0; i < token.length(); ++i) {
+			char c = token.charAt(i);
+			boolean letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+			if (!letter && (i == 0 || !Word.isDigit(c))) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	// argument is comment-free. A pragma such as sequence is not in the se
@@ -326,15 +348,34 @@ public record HostDirective(
 			int errors = diagnostics.size();
 			int first = 2;
 			ProjectPath source = null;
+			String word = null;
 			if (tokens.size() > 2 && tokens.get(2).startsWith("\"")) {
 				source = path(tokens.get(2));
 				named = source;
 				++first;
+			} else if (tokens.size() > 2 && isName(tokens.get(2))) {
+				word = tokens.get(2);
+				++first;
+				if (!WORDS.contains(word)) {
+					error("Unknown source " + word + " in #pragma se " +
+							"input, the only word is " + MICROPHONE +
+							"; write a file in quotes, \"" + word + "\"");
+					return;
+				}
 			}
 			Map<String, String> options = options(tokens, first, INPUT_KEYS,
 					"input");
 			if (diagnostics.size() > errors) {
 				return;
+			}
+			// Whatever its value: the samples are one row in this frame.
+			for (String key : new String[]{"frame", "mipmap"}) {
+				if (word != null && options.containsKey(key)) {
+					error(key + "= does not apply to the " + word +
+							", whose samples are one row in this frame; " +
+							"remove it");
+					return;
+				}
 			}
 			Frame frame = choice(options, "frame", Frame.values());
 			Filter filter = choice(options, "filter", Filter.values());
@@ -349,13 +390,13 @@ public record HostDirective(
 				min = filter;
 				mag = filter;
 			}
-			if (source == null && options.isEmpty()) {
+			if (source == null && word == null && options.isEmpty()) {
 				error("#pragma se input needs a path or an option, for " +
 						"example #pragma se input \"assets/noise.png\"");
 			}
 			// What a path names, a picture or a pass, is known once the
 			// file is read; only an engine sampler is known here.
-			if (frame != null && source == null) {
+			if (frame != null && source == null && word == null) {
 				error("frame= applies only to a pass, remove it");
 			}
 			String output = options.get("output");
@@ -366,7 +407,7 @@ public record HostDirective(
 						"out variable such as output=ink");
 				output = null;
 			}
-			input = new Input(at.file(), at.line(), null, null, source,
+			input = new Input(at.file(), at.line(), null, null, source, word,
 					frame, min, mag, mipmap,
 					wrap != null ? wrap[0] : null,
 					wrap != null ? wrap[1] : null, output);

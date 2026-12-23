@@ -123,6 +123,32 @@ public class HostDirectivesTest {
 	}
 
 	@Test
+	public void theMicrophoneIsReadAsAnyNamedSampler2d() {
+		HostDirectives result = parse(
+				"#pragma se input microphone wrap=repeat",
+				"uniform highp sampler2D whatIHear;");
+		assertTrue(result.diagnostics().isEmpty());
+		Input input = single(result.inputs());
+		assertEquals("whatIHear", input.uniform());
+		assertEquals("microphone", input.word());
+		assertEquals(TextureKind.FLAT, input.texture());
+		assertNull(input.source());
+	}
+
+	@Test
+	public void theMicrophoneIsNoCubeNoCameraAndNoBuiltinsName() {
+		assertError("read as sampler2D, not samplerCube",
+				"#pragma se input microphone",
+				"uniform samplerCube heard;");
+		assertError("read as sampler2D, not samplerExternalOES",
+				"#pragma se input microphone",
+				"uniform samplerExternalOES heard;");
+		assertError("reserved for a builtin uniform",
+				"#pragma se input microphone",
+				"uniform sampler2D time;");
+	}
+
+	@Test
 	public void acceptsCubemapImage() {
 		HostDirectives result = parse(
 				"#pragma se input \"sky.png\" mipmap=linear",

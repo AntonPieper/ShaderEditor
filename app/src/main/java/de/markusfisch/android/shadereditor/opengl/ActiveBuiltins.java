@@ -106,12 +106,14 @@ final class ActiveBuiltins {
 	@NonNull
 	private final Slot[][] slots;
 
+	// Of the passes that build draws: one that is never drawn starts no
+	// source.
 	ActiveBuiltins(
 			@NonNull GlDevice device,
-			@NonNull List<PlanPass> passes,
+			@NonNull PlanRuntime build,
 			@NonNull UniformSources sources) {
-		this(UniformTable.BUILTINS, uniforms(passes), sources,
-				outputs(device, passes));
+		this(UniformTable.BUILTINS, uniforms(build), sources,
+				outputs(device, build.passes()), listens(build));
 	}
 
 	ActiveBuiltins(
@@ -119,7 +121,7 @@ final class ActiveBuiltins {
 			@NonNull Map<String, GlUniform> reflected,
 			@NonNull UniformSources sources,
 			@NonNull Output output) {
-		this(table, List.of(reflected), sources, List.of(output));
+		this(table, List.of(reflected), sources, List.of(output), false);
 	}
 
 	ActiveBuiltins(
@@ -127,9 +129,22 @@ final class ActiveBuiltins {
 			@NonNull List<Map<String, GlUniform>> reflected,
 			@NonNull UniformSources sources,
 			@NonNull List<Output> outputs) {
+		this(table, reflected, sources, outputs, false);
+	}
+
+	ActiveBuiltins(
+			@NonNull List<UniformDef> table,
+			@NonNull List<Map<String, GlUniform>> reflected,
+			@NonNull UniformSources sources,
+			@NonNull List<Output> outputs,
+			boolean listens) {
 		this.sources = sources;
 		this.outputs = outputs;
 		var keys = new LinkedHashSet<UniformSource.Key<?>>();
+		if (listens) {
+			// Read by an input, not by a uniform of the table.
+			keys.add(SystemSources.Microphone.KEY);
+		}
 		var active = new ArrayList<List<Slot>>();
 		for (var uniforms : reflected) {
 			var program = new ArrayList<Slot>();
@@ -166,6 +181,22 @@ final class ActiveBuiltins {
 		}
 	}
 
+	// Null unless a pass reads the microphone, or its amplitude.
+	@Nullable
+	SystemSources.Microphone microphone() {
+		return sources.get(SystemSources.Microphone.KEY);
+	}
+
+	private static boolean listens(@NonNull PlanRuntime build) {
+		var passes = build.passes();
+		for (int i = 0; i < passes.size(); ++i) {
+			if (build.draws(i) && !passes.get(i).bindings.sounds.isEmpty()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	// Of the first program. The sources update once per frame before.
 	void write(@NonNull FrameInputs inputs) {
 		write(0, inputs);
@@ -182,10 +213,13 @@ final class ActiveBuiltins {
 
 	@NonNull
 	private static List<Map<String, GlUniform>> uniforms(
-			@NonNull List<PlanPass> passes) {
+			@NonNull PlanRuntime build) {
+		var passes = build.passes();
 		var uniforms = new ArrayList<Map<String, GlUniform>>();
-		for (var pass : passes) {
-			uniforms.add(pass.uniforms);
+		for (int i = 0; i < passes.size(); ++i) {
+			uniforms.add(build.draws(i)
+					? passes.get(i).uniforms
+					: Map.of());
 		}
 		return uniforms;
 	}

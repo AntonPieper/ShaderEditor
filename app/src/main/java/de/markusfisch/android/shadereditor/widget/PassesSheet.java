@@ -1579,6 +1579,14 @@ public final class PassesSheet {
 					reads.add(chip(lines, picture.getFileName(),
 							R.drawable.ic_image));
 				}
+				if (row.listens()) {
+					// No file, so nothing to open: a word, not outlined
+					// as the files are.
+					Chip microphone = chip(lines, activity.getString(
+							R.string.passes_microphone), 0);
+					microphone.setChipStrokeWidth(0f);
+					reads.add(microphone);
+				}
 			}
 			if (all) {
 				for (var read : row.reads()) {

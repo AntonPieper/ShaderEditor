@@ -30,6 +30,7 @@ import java.util.regex.Pattern;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.UniformDef;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.syntax.GlslDocs;
 import de.markusfisch.android.shadereditor.syntax.GlslWords;
@@ -218,6 +219,7 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	@Override
 	public boolean has(@NonNull String word) {
 		return UNIFORMS.containsKey(word) ||
+				HostDirective.MICROPHONE.equals(word) ||
 				GlslWords.style(word, 0, word.length()) != Style.IDENTIFIER ||
 				!declared(word).isEmpty();
 	}
@@ -252,6 +254,8 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 			showUniform(uniform, !declared(word).isEmpty());
 		} else if (!declared(word).isEmpty()) {
 			showDeclared(declared(word));
+		} else if (HostDirective.MICROPHONE.equals(word)) {
+			showMicrophone();
 		} else if (listsUses(word)) {
 			// Declared nowhere the editor knows: its Uses and Rename.
 			show(new DocsSheet.Content(word, view.getContext().getString(
@@ -361,6 +365,16 @@ final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 				declared ? null : context.getString(R.string.docs_add_uniform),
 				() -> host.addUniforms(List.of(statement)),
 				declared ? name : null, null);
+	}
+
+	// The word of #pragma se input microphone.
+	private void showMicrophone() {
+		Context context = view.getContext();
+		show(new DocsSheet.Content(HostDirective.MICROPHONE,
+				context.getString(R.string.docs_microphone_kind),
+				context.getString(R.string.docs_microphone),
+				"#pragma se input microphone\nuniform highp sampler2D samples;",
+				null, null, null, null), null, null, null, null);
 	}
 
 	// "smoothstep takes edge0, edge1 and x", once for each list of names.

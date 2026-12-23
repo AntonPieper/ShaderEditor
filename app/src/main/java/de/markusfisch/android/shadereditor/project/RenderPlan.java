@@ -166,27 +166,28 @@ public record RenderPlan(
 	}
 
 	/**
-	 * An image, the output of a pass, or the engine sampler named by the
-	 * input's uniform. image is null and pass -1 where they do not apply.
+	 * An image, the output of a pass, the engine sampler named by the
+	 * input's uniform, or what the engine makes of a word (the microphone).
+	 * image is null, pass -1 and word null where they do not apply.
 	 * output is the location of the pass's out variable that is read.
 	 */
 	public record Source(Kind kind, ProjectPath image, int pass,
-			int output) {
-		public enum Kind {IMAGE, PASS, ENGINE}
+			int output, String word) {
+		public enum Kind {IMAGE, PASS, ENGINE, WORD}
 
-		public static final Source ENGINE = new Source(Kind.ENGINE, null, -1,
-				0);
+		public static final Source ENGINE = new Source(Kind.ENGINE, null, -1);
 
 		public Source(Kind kind, ProjectPath image, int pass) {
-			this(kind, image, pass, 0);
+			this(kind, image, pass, 0, null);
 		}
 
-		// The first out variable is not written: whoever has one reads
-		// what the text of a plan always said.
+		// The first out variable and a word that is none are not written:
+		// whoever has them reads what the text of a plan always said.
 		@Override
 		public String toString() {
 			return "Source[kind=" + kind + ", image=" + image + ", pass=" +
-					pass + (output != 0 ? ", output=" + output : "") + "]";
+					pass + (output != 0 ? ", output=" + output : "") +
+					(word != null ? ", word=" + word : "") + "]";
 		}
 
 		public static Source image(ProjectPath image) {
@@ -194,11 +195,15 @@ public record RenderPlan(
 		}
 
 		public static Source pass(int pass) {
-			return new Source(Kind.PASS, null, pass, 0);
+			return new Source(Kind.PASS, null, pass);
 		}
 
 		public static Source pass(int pass, int output) {
-			return new Source(Kind.PASS, null, pass, output);
+			return new Source(Kind.PASS, null, pass, output, null);
+		}
+
+		public static Source word(String word) {
+			return new Source(Kind.WORD, null, -1, 0, word);
 		}
 	}
 
@@ -226,7 +231,10 @@ public record RenderPlan(
 		public static ProjectParseResult<Sampling> of(HostDirective.Input input,
 				boolean picture) {
 			Sampling defaults;
-			if (input.source() != null) {
+			if (input.word() != null) {
+				// Samples, which nothing smooths.
+				defaults = PASS;
+			} else if (input.source() != null) {
 				defaults = picture ? IMAGE : PASS;
 			} else if ("backbuffer".equals(input.uniform())) {
 				defaults = PASS;
