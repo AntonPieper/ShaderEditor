@@ -425,7 +425,6 @@ final class CodeViewSourceEditor {
 
 	/** Show text in place of the old one, without history and errors. */
 	public void setText(@NonNull String text) {
-		scope = Knowledge.Scope.NONE;
 		show(new Document(Text.of(text)), GLSL);
 		convert = true;
 		inserted.add(document.text());
@@ -968,6 +967,9 @@ final class CodeViewSourceEditor {
 	}
 
 	private void release() {
+		// An analysis may still end after this: it asks nobody.
+		scope.close();
+		scope = Knowledge.Scope.NONE;
 		document.removeListener(documentListener);
 		styles.close();
 		marks.close();
