@@ -606,7 +606,17 @@ public final class GlslKnowledge implements Knowledge {
 				}
 				append(sb, i, eol);
 			}
-			return sb.length() > 0 ? sb.toString() : null;
+			return sb.length() > 0 ? whole(sb) : null;
+		}
+
+		// Cut behind a word where it is too long.
+		private static String whole(StringBuilder text) {
+			if (text.length() <= MAX_DOCUMENTATION) {
+				return text.toString();
+			}
+			int end = text.lastIndexOf(" ", MAX_DOCUMENTATION - 1);
+			return text.substring(0, end > 0 ? end
+					: MAX_DOCUMENTATION - 1) + "…";
 		}
 
 		// Appends the text of the comment from from to to without its
@@ -617,9 +627,10 @@ public final class GlslKnowledge implements Knowledge {
 				// leads a line, and the "*/" or "\\" that ends it.
 				line = COMMENT_START.matcher(line.trim()).replaceFirst("");
 				line = COMMENT_END.matcher(line).replaceFirst("").trim();
-				if (!line.isEmpty() && out.length() < MAX_DOCUMENTATION) {
+				if (!line.isEmpty() && out.length() <= MAX_DOCUMENTATION) {
+					// One more says that it is too long.
 					out.append(out.length() > 0 ? " " : "").append(line, 0,
-							Math.min(line.length(), MAX_DOCUMENTATION - out.length()));
+							Math.min(line.length(), MAX_DOCUMENTATION + 1));
 				}
 			}
 		}
