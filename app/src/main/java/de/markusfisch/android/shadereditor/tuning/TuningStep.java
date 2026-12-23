@@ -126,8 +126,7 @@ public final class TuningStep {
 	public static BigDecimal parse(@NonNull String text,
 			@NonNull Tuning.Type type) {
 		try {
-			// A comma is the point of many languages.
-			BigDecimal step = new BigDecimal(text.trim().replace(',', '.'));
+			BigDecimal step = new BigDecimal(text.trim());
 			// Past what a number of a shader can hold, writing it out would
 			// cost all memory.
 			if (step.signum() <= 0 || step.compareTo(LARGEST_STEP) > 0 ||

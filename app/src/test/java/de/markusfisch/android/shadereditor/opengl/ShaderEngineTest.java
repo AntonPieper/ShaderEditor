@@ -113,6 +113,19 @@ public class ShaderEngineTest {
 		assertEquals(false, rests);
 	}
 
+	// The host's limit, the user's too, lets a frame take that long.
+	@Test
+	public void aFrameASecondMovesByASecond() {
+		engine.paceChanged(1);
+		run(lines("uniform float ftime;", "uniform float time;",
+				"uniform float timeDelta;",
+				"void main() { gl_FragColor = vec4(time + timeDelta); }"));
+		engine.drawFrame();
+		now += SECOND;
+		engine.drawFrame();
+		assertEquals(1f, last("timeDelta")[0], 1e-6f);
+	}
+
 	@Test
 	public void aPictureThatRestsIsDueWhenAFingerMoves() {
 		run(TOUCH);

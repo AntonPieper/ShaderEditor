@@ -68,8 +68,11 @@ public class NumberDialogTest {
 		return (AlertDialog) fragment.requireDialog();
 	}
 
+	// As a keyboard does it, through the filters of the field.
 	private static void type(AlertDialog dialog, String text) {
-		((EditText) dialog.findViewById(R.id.number)).setText(text);
+		var field = ((EditText) dialog.findViewById(R.id.number)).getText();
+		field.clear();
+		field.append(text);
 	}
 
 	private static Button set(AlertDialog dialog) {
@@ -82,7 +85,7 @@ public class NumberDialogTest {
 
 	@Test
 	public void onlyAWholeNumberFrom1To240IsALimit() {
-		var dialog = ask(new FrameRateRule(60, "main.frag", 120), "");
+		var dialog = ask(new WholeNumberRule(1, 240, 60, "main.frag", 120), "");
 		// Nothing typed: no error yet, and nothing to set.
 		assertFalse(set(dialog).isEnabled());
 		assertNull(layout(dialog).getError());
@@ -107,7 +110,7 @@ public class NumberDialogTest {
 
 	@Test
 	public void moreThanTheScreenShowsIsSaidAndAllowed() {
-		var dialog = ask(new FrameRateRule(0, "", 60), "90");
+		var dialog = ask(new WholeNumberRule(1, 240, 0, "", 60), "90");
 		assertTrue(set(dialog).isEnabled());
 		assertEquals("This screen shows at most 60",
 				layout(dialog).getHelperText().toString());
@@ -115,7 +118,7 @@ public class NumberDialogTest {
 
 	@Test
 	public void aTurnKeepsWhatWasTypedAndSetStillArrives() {
-		type(ask(new FrameRateRule(0, "", 60), "30"), "4");
+		type(ask(new WholeNumberRule(1, 240, 0, "", 60), "30"), "4");
 		controller.recreate();
 		var dialog = dialog();
 		assertEquals("4", ((EditText) dialog.findViewById(R.id.number))
@@ -129,7 +132,7 @@ public class NumberDialogTest {
 	@Test
 	@Config(qualifiers = "w640dp-h360dp-land", fontScale = 2f)
 	public void theFieldScrollsWhereThereIsNoRoom() {
-		var dialog = ask(new FrameRateRule(60, "main.frag", 60), "90");
+		var dialog = ask(new WholeNumberRule(1, 240, 60, "main.frag", 60), "90");
 		assertTrue(set(dialog).isEnabled());
 		assertTrue(dialog.findViewById(R.id.number).getParent().getParent()
 				.getParent() instanceof android.widget.ScrollView);
@@ -137,8 +140,10 @@ public class NumberDialogTest {
 
 	@Test
 	public void aStepTakesACommaAndSaysWhatItCannotTake() {
-		var dialog = ask(new StepRule(Tuning.Type.FLOAT), "0,4");
-		assertTrue(set(dialog).isEnabled());
+		var dialog = ask(new StepRule(Tuning.Type.FLOAT), "");
+		type(dialog, "0,4");
+		assertEquals("0,4", ((EditText) dialog.findViewById(R.id.number))
+				.getText().toString());
 		for (String wrong : new String[]{"0", "-1", "1e999999999",
 				"1e-999999999", "a"}) {
 			type(dialog, wrong);
@@ -150,5 +155,26 @@ public class NumberDialogTest {
 		set(dialog).performClick();
 		ShadowLooper.idleMainLooper();
 		assertEquals(List.of("0.4"), controller.get().set);
+	}
+
+	// Full width, Arabic digits and marks, spaces of any kind.
+	@Test
+	public void aNumberIsReadHoweverItsKeyboardWritesIt() {
+		var dialog = ask(new StepRule(Tuning.Type.FLOAT), "");
+		for (String typed : new String[]{"0.4", " 0,4\u00a0", "0\u30024",
+				"\uff10\uff0e\uff14", "\u0660\u066b\u0664",
+				"\u200f\u06f0\u066b\u06f4"}) {
+			type(dialog, typed);
+			assertTrue(typed, set(dialog).isEnabled());
+			set(dialog).performClick();
+			ShadowLooper.idleMainLooper();
+			assertEquals(typed, "0.4", controller.get().set.get(
+					controller.get().set.size() - 1));
+			NumberDialog.show(controller.get().getSupportFragmentManager(),
+					KEY, R.string.tuning_step_title, R.string.tuning_step_title,
+					"", InputType.TYPE_CLASS_NUMBER,
+					new StepRule(Tuning.Type.FLOAT));
+			dialog = dialog();
+		}
 	}
 }

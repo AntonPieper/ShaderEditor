@@ -22,6 +22,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputLayout;
 
 import java.io.Serializable;
+import java.text.Normalizer;
 
 import de.markusfisch.android.shadereditor.R;
 
@@ -51,6 +52,33 @@ public final class NumberDialog extends DialogFragment {
 	 * says so.
 	 */
 	public record Reading(@Nullable String value, @NonNull CharSequence line) {
+	}
+
+	/**
+	 * Return text as every rule reads it, however a keyboard wrote it:
+	 * digits of any script and width as 0 to 9, a decimal mark as a
+	 * point, and no spaces or direction marks.
+	 */
+	@NonNull
+	public static String plain(@NonNull String text) {
+		String narrow = Normalizer.normalize(text, Normalizer.Form.NFKC);
+		var plain = new StringBuilder();
+		for (int i = 0, c; i < narrow.length(); i += Character.charCount(c)) {
+			c = narrow.codePointAt(i);
+			int digit = Character.digit(c, 10);
+			if (digit >= 0) {
+				plain.append(digit);
+			} else if (c == ',' || c == '\u066b' || c == '\u3002') {
+				plain.append('.');
+			} else if (c == '\u066a') {
+				plain.append('%');
+			} else if (!Character.isWhitespace(c) &&
+					!Character.isSpaceChar(c) &&
+					Character.getType(c) != Character.FORMAT) {
+				plain.appendCodePoint(c);
+			}
+		}
+		return plain.toString();
 	}
 
 	private EditText field;
@@ -94,7 +122,10 @@ public final class NumberDialog extends DialogFragment {
 		layout.setHint(args.getInt(LABEL));
 		layout.setErrorIconDrawable(null);
 		field = view.findViewById(R.id.number);
-		field.setInputType(args.getInt(INPUT));
+		// Only which keyboard comes: a number one would drop what it does
+		// not know, so that 0,4 would be set as 4. The rule says what is
+		// wrong.
+		field.setRawInputType(args.getInt(INPUT));
 		// A field that comes back keeps what was typed: its state is put
 		// over this.
 		field.setText(args.getString(TEXT));
@@ -148,7 +179,7 @@ public final class NumberDialog extends DialogFragment {
 
 	// Say what the text comes to, and whether it can be set.
 	private Reading read() {
-		String text = field.getText().toString().trim();
+		String text = plain(field.getText().toString());
 		var rule = (Rule) requireArguments().getSerializable(RULE);
 		Reading reading = rule.read(requireContext(), text);
 		boolean wrong = reading.value() == null && !text.isEmpty();

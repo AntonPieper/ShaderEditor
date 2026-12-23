@@ -80,6 +80,7 @@ import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -952,8 +953,9 @@ public final class PassesSheet {
 				R.string.passes_limit_menu, R.string.passes_limit_field,
 				typedLimit > 0 ? String.valueOf(typedLimit) : "",
 				InputType.TYPE_CLASS_NUMBER,
-				new FrameRateRule(file, source, Math.round(ContextCompat
-						.getDisplayOrDefault(activity).getRefreshRate())));
+				new WholeNumberRule(1, HostDirective.MAX_FPS, file, source,
+						Math.round(ContextCompat.getDisplayOrDefault(activity)
+								.getRefreshRate())));
 	}
 
 	private static boolean isListed(int limit) {

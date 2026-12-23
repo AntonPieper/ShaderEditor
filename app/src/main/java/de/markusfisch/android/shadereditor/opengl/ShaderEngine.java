@@ -305,6 +305,8 @@ public final class ShaderEngine {
 	private final AtomicBoolean restartAsked = new AtomicBoolean();
 	private final AtomicBoolean againAsked = new AtomicBoolean();
 	private final AtomicBoolean paceChanged = new AtomicBoolean();
+	// The most frames a second the host asks for, 0 for any.
+	private volatile int frameLimit;
 	// The state a build takes once it fits; and the one keepState() took
 	// in this context, kept once that is lost.
 	@Nullable
@@ -557,7 +559,8 @@ public final class ShaderEngine {
 
 	// Any thread, when the host changed how often it asks for frames: the
 	// rate is measured again, and told even when it is the same.
-	public void paceChanged() {
+	public void paceChanged(int limit) {
+		frameLimit = limit;
 		paceChanged.set(true);
 	}
 
@@ -741,6 +744,7 @@ public final class ShaderEngine {
 		if (paceChanged.getAndSet(false)) {
 			// A new limit: no sample is of the pace before.
 			rate.start();
+			inputs.setFps(frameLimit);
 		}
 		if (restartAsked.getAndSet(false)) {
 			drop();
@@ -1086,7 +1090,6 @@ public final class ShaderEngine {
 		}
 		sources.setRenderSize(inputs.getRenderWidth(), inputs.getRenderHeight());
 		fTimeMax = next.fTimeMax();
-		inputs.setFps(next.running().fps());
 		runSources(next);
 		showPasses(next.running());
 		tellOrientation(next.orientation());
