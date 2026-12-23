@@ -64,7 +64,7 @@ public class WallpaperSnapshotsTest {
 			assertNull(example.toString(), snapshots.install(
 					Preparation.prepare(examples, example,
 							ProjectLimits.DEFAULT, BuiltinNames.ALL),
-					example, 1f, 0, null, "Examples"));
+					example, 1f, 0, null, "Examples", OwnNumbers.NONE));
 			WallpaperSnapshots.Snapshot snapshot = snapshots.current();
 			assertNull(snapshot.origin());
 			Preparation again = Preparation.prepare(snapshot.files(),
@@ -81,7 +81,8 @@ public class WallpaperSnapshotsTest {
 		library.move(database(), "Untitled", new LibraryMove.Chosen(0, 0), null, null);
 		WallpaperSnapshots snapshots = snapshots();
 		assertNull(snapshots.install(prepare(library, "Plasma.frag"),
-				path("Plasma.frag"), .5f, 0, path("Plasma.frag"), null));
+				path("Plasma.frag"), .5f, 0, path("Plasma.frag"), null,
+				OwnNumbers.NONE));
 
 		WallpaperSnapshots.Snapshot snapshot = snapshots().current();
 		assertEquals(path("Plasma.frag"), snapshot.entry());
@@ -108,13 +109,15 @@ public class WallpaperSnapshotsTest {
 		library.move(database(), "Untitled", new LibraryMove.Chosen(0, 0), null, null);
 		WallpaperSnapshots snapshots = snapshots();
 		assertNull(snapshots.install(prepare(library, "Plasma.frag"),
-				path("Plasma.frag"), .5f, 15, path("Plasma.frag"), null));
+				path("Plasma.frag"), .5f, 15, path("Plasma.frag"), null,
+				OwnNumbers.NONE));
 		WallpaperSnapshots.Snapshot snapshot = snapshots().current();
 		assertEquals(15, snapshot.frameRateLimit());
 		assertEquals(.5f, snapshot.quality(), 0f);
 		// Installed without one, it has none.
 		assertNull(snapshots.install(prepare(library, "Plasma.frag"),
-				path("Plasma.frag"), 1f, 0, path("Plasma.frag"), null));
+				path("Plasma.frag"), 1f, 0, path("Plasma.frag"), null,
+				OwnNumbers.NONE));
 		assertEquals(0, snapshots().current().frameRateLimit());
 	}
 
@@ -127,7 +130,7 @@ public class WallpaperSnapshotsTest {
 
 		assertNotNull(snapshots.install(prepare(library, "Plasma.frag")
 						.asTemporary(), path("Plasma.frag"), 1f, 0,
-				path("Plasma.frag"), null));
+				path("Plasma.frag"), null, OwnNumbers.NONE));
 		assertNull(snapshots.current());
 	}
 
@@ -138,7 +141,8 @@ public class WallpaperSnapshotsTest {
 		library.move(database(), "Untitled", new LibraryMove.Chosen(0, 0), null, null);
 		WallpaperSnapshots snapshots = snapshots();
 		snapshots.install(prepare(library, "Plasma.frag"),
-				path("Plasma.frag"), 1f, 0, path("Plasma.frag"), null);
+				path("Plasma.frag"), 1f, 0, path("Plasma.frag"), null,
+				OwnNumbers.NONE);
 		File first = snapshots.current().folder();
 
 		// A shader with errors is not installed, and nothing changes.
@@ -146,7 +150,8 @@ public class WallpaperSnapshotsTest {
 				"#include \"missing.glsl\"\n" + MAIN);
 		assertEquals("the shader has errors; fix them first",
 				snapshots.install(prepare(library, "Broken.frag"),
-						path("Broken.frag"), 1f, 0, path("Broken.frag"), null));
+						path("Broken.frag"), 1f, 0, path("Broken.frag"), null,
+				OwnNumbers.NONE));
 		assertEquals(first, snapshots().current().folder());
 		// A snapshot that was written and never published is not shown.
 		write(new File(temp.getRoot(), "files/wallpaper/7/Clouds.frag"),
@@ -156,7 +161,7 @@ public class WallpaperSnapshotsTest {
 		// The next one takes its place. What was never installed
 		// goes; the one that was shown until now stays for its reader.
 		assertNull(snapshots.install(prepare(library, "Clouds.frag"),
-				path("Clouds.frag"), 1f, 0, null, null));
+				path("Clouds.frag"), 1f, 0, null, null, OwnNumbers.NONE));
 		WallpaperSnapshots.Snapshot second = snapshots().current();
 		assertEquals(path("Clouds.frag"), second.entry());
 		assertNull(second.origin());
@@ -166,7 +171,7 @@ public class WallpaperSnapshotsTest {
 		assertTrue(new File(second.folder(), "Clouds.frag").isFile());
 		// The install after that removes it.
 		assertNull(snapshots.install(prepare(library, "Clouds.frag"),
-				path("Clouds.frag"), 1f, 0, null, null));
+				path("Clouds.frag"), 1f, 0, null, null, OwnNumbers.NONE));
 		assertFalse(first.exists());
 		assertTrue(second.folder().exists());
 	}
@@ -182,16 +187,16 @@ public class WallpaperSnapshotsTest {
 		WallpaperSnapshots snapshots = snapshots();
 		Preparation build = prepare(library, "Plasma.frag");
 		assertNull(snapshots.install(build, path("Plasma.frag"), 1f, 0,
-				path("Plasma.frag"), null));
+				path("Plasma.frag"), null, OwnNumbers.NONE));
 		WallpaperSnapshots.Snapshot told = snapshots.current();
 		assertNull(snapshots.install(build, path("Plasma.frag"), 1f, 0,
-				path("Plasma.frag"), null));
+				path("Plasma.frag"), null, OwnNumbers.NONE));
 		assertNotNull(Preparation.prepare(told.files(), told.entry(),
 				ProjectLimits.DEFAULT, BuiltinNames.ALL).plan());
 		// A reader two installs behind finds nothing, reads current
 		// again, and finds that one whole.
 		assertNull(snapshots.install(build, path("Plasma.frag"), 1f, 0,
-				path("Plasma.frag"), null));
+				path("Plasma.frag"), null, OwnNumbers.NONE));
 		assertNull(Preparation.prepare(told.files(), told.entry(),
 				ProjectLimits.DEFAULT, BuiltinNames.ALL).plan());
 		WallpaperSnapshots.Snapshot again = snapshots.current();
@@ -267,7 +272,8 @@ public class WallpaperSnapshotsTest {
 						path("Plasma.frag")));
 
 		assertNull(snapshots.install(prepare(library, "Plasma.frag"),
-				path("Plasma.frag"), 1f, 0, path("Plasma.frag"), null));
+				path("Plasma.frag"), 1f, 0, path("Plasma.frag"), null,
+				OwnNumbers.NONE));
 		assertEquals(new WallpaperSnapshots.Touched(true, true),
 				snapshots.touched(List.of(path("Plasma.frag")),
 						path("Plasma.frag")));
@@ -286,7 +292,8 @@ public class WallpaperSnapshotsTest {
 
 		// A shader of another folder is no file of the library.
 		assertNull(snapshots.install(prepare(library, "Plasma.frag"),
-				path("Plasma.frag"), 1f, 0, null, "Elsewhere"));
+				path("Plasma.frag"), 1f, 0, null, "Elsewhere",
+				OwnNumbers.NONE));
 		assertEquals(new WallpaperSnapshots.Touched(false, false),
 				snapshots.touched(List.of(path("Plasma.frag")),
 						path("Plasma.frag")));
@@ -303,7 +310,8 @@ public class WallpaperSnapshotsTest {
 		WallpaperSnapshots snapshots = snapshots();
 		assertNull(snapshots.uninstall());
 		assertNull(snapshots.install(prepare(library, "Plasma.frag"),
-				path("Plasma.frag"), 1f, 0, path("Plasma.frag"), null));
+				path("Plasma.frag"), 1f, 0, path("Plasma.frag"), null,
+				OwnNumbers.NONE));
 		WallpaperSnapshots.Snapshot told = snapshots.current();
 
 		assertNull(snapshots.uninstall());
@@ -315,7 +323,8 @@ public class WallpaperSnapshotsTest {
 
 		// And a file again after that.
 		assertNull(snapshots.install(prepare(library, "Clouds.frag"),
-				path("Clouds.frag"), 1f, 0, path("Clouds.frag"), null));
+				path("Clouds.frag"), 1f, 0, path("Clouds.frag"), null,
+				OwnNumbers.NONE));
 		assertEquals(path("Clouds.frag"), snapshots.current().entry());
 	}
 
@@ -329,7 +338,8 @@ public class WallpaperSnapshotsTest {
 				null, null);
 		WallpaperSnapshots snapshots = snapshots();
 		assertNull(snapshots.install(prepare(library, "Plasma.frag"),
-				path("Plasma.frag"), 1f, 0, null, "Proj"));
+				path("Plasma.frag"), 1f, 0, null, "Proj",
+				OwnNumbers.NONE));
 		WallpaperSnapshots.Snapshot snapshot = snapshots.current();
 		assertNull(snapshot.origin());
 		assertEquals("Proj", snapshot.source());
@@ -459,13 +469,14 @@ public class WallpaperSnapshotsTest {
 		assertTrue(library.kept().follow(move("Dawn.frag", null)));
 		// Another one is installed, taken of no file of the library.
 		assertNull(snapshots.install(prepare(library, "Dawn.frag"),
-				path("Dawn.frag"), 1f, 0, null, null));
+				path("Dawn.frag"), 1f, 0, null, null, OwnNumbers.NONE));
 		undo.run();
 		assertNull(snapshots.current().origin());
 		// And the same wallpaper set again from another file.
 		write(new File(library.folder(), "Dusk.frag"), MAIN);
 		assertNull(snapshots.install(prepare(library, "Dusk.frag"),
-				path("Dusk.frag"), 1f, 0, path("Dusk.frag"), null));
+				path("Dusk.frag"), 1f, 0, path("Dusk.frag"), null,
+				OwnNumbers.NONE));
 		undo.run();
 		assertEquals(path("Dusk.frag"), snapshots.current().origin());
 	}
@@ -488,7 +499,7 @@ public class WallpaperSnapshotsTest {
 			String name) throws IOException {
 		write(new File(library.folder(), name), MAIN);
 		assertNull(snapshots.install(prepare(library, name), path(name), 1f, 0,
-				path(name), null));
+				path(name), null, OwnNumbers.NONE));
 	}
 
 	private static Journal.Move move(String from, String to) {

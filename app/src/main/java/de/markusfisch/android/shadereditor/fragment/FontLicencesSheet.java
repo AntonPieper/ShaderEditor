@@ -25,10 +25,12 @@ import de.markusfisch.android.shadereditor.R;
 
 /**
  * The licence text of every bundled font, from assets/fonts/ (which is
- * licenses/fonts/ in the repository), under the font's name.
+ * licenses/fonts/ in the repository), under the font's name; and of the
+ * libraries in assets/licences/, which only the debug build has.
  */
 public class FontLicencesSheet extends BottomSheetDialogFragment {
 	public static final String TAG = "FontLicencesSheet";
+	private static final String LIBRARIES = "licences";
 
 	@Override
 	public void onStart() {
@@ -56,24 +58,39 @@ public class FontLicencesSheet extends BottomSheetDialogFragment {
 			if (values[i].equals(system)) {
 				continue;
 			}
-			String text = readLicence(context, values[i]);
-			if (text == null) {
-				continue;
+			add(inflater, list, names[i], "fonts/" + values[i] + ".txt");
+		}
+		// The libraries of this build, where it has more than the fonts:
+		// each file is named as its row.
+		try {
+			String[] libraries = context.getAssets().list(LIBRARIES);
+			for (String file : libraries != null ? libraries : new String[0]) {
+				add(inflater, list, file.substring(0, file.lastIndexOf('.')),
+						LIBRARIES + "/" + file);
 			}
-			View row = inflater.inflate(R.layout.row_font_licence, list,
-					false);
-			((TextView) row.findViewById(R.id.font_name)).setText(names[i]);
-			((TextView) row.findViewById(R.id.licence_text)).setText(text);
-			list.addView(row);
+		} catch (IOException e) {
+			// The assets cannot be listed: the fonts stand.
 		}
 		return view;
 	}
 
+	private void add(@NonNull LayoutInflater inflater,
+			@NonNull LinearLayout list, @NonNull String name,
+			@NonNull String asset) {
+		String text = readLicence(requireContext(), asset);
+		if (text == null) {
+			return;
+		}
+		View row = inflater.inflate(R.layout.row_font_licence, list, false);
+		((TextView) row.findViewById(R.id.font_name)).setText(name);
+		((TextView) row.findViewById(R.id.licence_text)).setText(text);
+		list.addView(row);
+	}
+
 	@Nullable
 	private static String readLicence(@NonNull Context context,
-			@NonNull String font) {
-		try (InputStream in = context.getAssets().open(
-				"fonts/" + font + ".txt")) {
+			@NonNull String asset) {
+		try (InputStream in = context.getAssets().open(asset)) {
 			var out = new ByteArrayOutputStream();
 			var buffer = new byte[8192];
 			for (int n; (n = in.read(buffer)) > 0; ) {

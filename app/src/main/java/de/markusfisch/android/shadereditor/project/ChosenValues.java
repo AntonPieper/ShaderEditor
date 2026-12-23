@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
+import androidx.core.util.Supplier;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -50,6 +52,14 @@ public final class ChosenValues implements PictureStore.Follower {
 	static Map<Control.Key, double[]> take(PictureStore store,
 			ProjectPath shader, List<Control> controls, boolean writable,
 			Set<ProjectPath> unsaved) {
+		return take(store, shader, () -> controls, writable, unsaved, true);
+	}
+
+	// The controls are asked for only where something is kept for shader.
+	// Unless keep, what is kept stays as it is.
+	static Map<Control.Key, double[]> take(PictureStore store,
+			ProjectPath shader, Supplier<List<Control>> controls,
+			boolean writable, Set<ProjectPath> unsaved, boolean keep) {
 		Map<Control.Key, double[]> values = new HashMap<>();
 		boolean followed = store.enter() == null;
 		ChosenValues kept = new ChosenValues(store.folder());
@@ -59,14 +69,18 @@ public final class ChosenValues implements PictureStore.Follower {
 		} catch (IOException e) {
 			return values;
 		}
-		if (state.isEmpty()) {
-			return values;
-		}
 		// Where it is kept while a rename has not been followed.
 		Following following = store.following();
 		ProjectPath stored = following.stored(shader);
+		boolean any = false;
+		for (Place place : state.keySet()) {
+			any |= place.shader().equals(stored);
+		}
+		if (!any) {
+			return values;
+		}
 		boolean changed = false;
-		for (Control control : controls) {
+		for (Control control : controls.get()) {
 			Place place = new Place(stored, following.stored(control.file()),
 					control.constant());
 			Value value = state.get(place);
@@ -92,11 +106,21 @@ public final class ChosenValues implements PictureStore.Follower {
 				changed = true;
 			}
 		}
-		if (changed && followed) {
+		if (changed && followed && keep) {
 			// Else the next build does the same again.
 			kept.write(state);
 		}
 		return values;
+	}
+
+	/** As fast as the clock goes with values: 1 where none says. */
+	public static float speed(Map<Control.Key, double[]> values) {
+		for (Map.Entry<Control.Key, double[]> value : values.entrySet()) {
+			if (value.getKey().constant().equals(Control.TIME)) {
+				return (float) value.getValue()[0];
+			}
+		}
+		return 1f;
 	}
 
 	/**

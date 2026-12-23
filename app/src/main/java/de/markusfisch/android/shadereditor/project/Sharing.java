@@ -236,6 +236,15 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 				own.substring(edit.end())).getBytes(StandardCharsets.UTF_8);
 	}
 
+	// What leaves, with numbers in it.
+	Sharing with(OwnNumbers numbers) {
+		for (Map.Entry<String, byte[]> file : files.entrySet()) {
+			file.setValue(numbers.into(ProjectPath.of(file.getKey()),
+					file.getValue()));
+		}
+		return this;
+	}
+
 	/** Return the text of the only file, or null. */
 	public String text() {
 		return files.size() == 1
