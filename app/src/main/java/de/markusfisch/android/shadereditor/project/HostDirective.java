@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -171,6 +172,10 @@ public record HostDirective(
 			int line,
 			Format format,
 			ProjectPath initial) {
+		boolean says(Output other) {
+			return format == other.format &&
+					Objects.equals(initial, other.initial);
+		}
 	}
 
 	/**
