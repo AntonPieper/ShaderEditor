@@ -163,6 +163,9 @@ final class CodeViewSourceEditor {
 	@Nullable
 	private Listener listener;
 	private Document document;
+	// Told that no name of it is known, as this device has not the memory.
+	@Nullable
+	private Document givenUp;
 	private LineStyles styles;
 	private LineMarks marks;
 	private DimmedLines dimmed;
@@ -1067,6 +1070,10 @@ final class CodeViewSourceEditor {
 
 	// Only of the text now.
 	private void analysed(@NonNull Analysis analysis) {
+		if (analysis.isGivenUp() && document != givenUp) {
+			givenUp = document;
+			Message.show(view, R.string.names_too_large);
+		}
 		List<WordUses.Analysed> waiting = new ArrayList<>(analysedWaits);
 		analysedWaits.clear();
 		for (WordUses.Analysed then : waiting) {
@@ -1306,8 +1313,9 @@ final class CodeViewSourceEditor {
 	// Whether the analysis found the text too large for a tree: no name of
 	// it is gone to, nor are its uses listed; says so when tell.
 	private boolean tooLarge(boolean tell) {
-		ShaderTree tree = GlslSyntax.tree(view.getAnalysis().reading());
-		boolean large = tree != null && tree.large();
+		Analysis analysis = view.getAnalysis();
+		ShaderTree tree = GlslSyntax.tree(analysis.reading());
+		boolean large = analysis.isGivenUp() || tree != null && tree.large();
 		if (large && tell) {
 			Message.show(view, R.string.names_too_large);
 		}

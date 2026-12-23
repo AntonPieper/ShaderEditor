@@ -2060,7 +2060,7 @@ public final class OpenProject {
 		int generation = this.generation;
 		ProjectPath entry = running;
 		Edited edited = new Edited(snapshot(), journaled());
-		worker.execute(() -> {
+		worker.execute(orElse(() -> {
 			BuiltTrees read = trees(builtins, entry, edited, generation);
 			if (!read.compiles(path)) {
 				read = aside = BuiltTrees.of(Preparation.programs(edited,
@@ -2073,7 +2073,7 @@ public final class OpenProject {
 					done.done(definition);
 				}
 			});
-		});
+		}, () -> main.execute(() -> done.done(null))));
 	}
 
 	/**
@@ -2085,7 +2085,8 @@ public final class OpenProject {
 	 * the rename cannot be put together, the rename is refused. The trees
 	 * are read from texts, and from folder for every other file, so the
 	 * places and what they mean are of one moment. done gets null when
-	 * nothing runs or what runs cannot be put together. It ends between two
+	 * nothing runs, what runs cannot be put together, or no text of the
+	 * folder could be read: a rename would miss the other shaders. It ends between two
 	 * shaders, and tells nothing, once it is not wanted.
 	 */
 	public void uses(Wanted wanted, Builtins builtins, FolderTexts folder,
@@ -2111,9 +2112,10 @@ public final class OpenProject {
 				return texts.containsKey(path) || folder.files().exists(path);
 			}
 		};
-		worker.execute(() -> {
-			RenderPlan plan = entry == null ? null : Preparation.prepare(
-					files, entry, ProjectLimits.DEFAULT, builtins).plan();
+		worker.execute(orElse(() -> {
+			RenderPlan plan = entry == null || folder.texts().isEmpty()
+					? null : Preparation.prepare(files, entry,
+					ProjectLimits.DEFAULT, builtins).plan();
 			List<BuiltTrees> builds = new ArrayList<>();
 			Set<ProjectPath> named = new HashSet<>();
 			for (List<ProjectPath> names : folder.names().values()) {
@@ -2161,9 +2163,13 @@ public final class OpenProject {
 							OneText.Refused.UNREAD, other, -1));
 				}
 			}
+			if (uses != null && folder.tooLarge() != null) {
+				uses = uses.refuse(new BuiltTrees.Refusal(
+						OneText.Refused.UNREAD, folder.tooLarge(), -1));
+			}
 			BuiltTrees.Uses told = uses;
 			main.execute(() -> done.done(told));
-		});
+		}, () -> main.execute(() -> done.done(null))));
 	}
 
 	// Whether from, or a file it names, directly or not, is one of to.
@@ -2230,15 +2236,39 @@ public final class OpenProject {
 	// Null where it tells none (offLinesOf).
 	private BuiltTrees offTrees(Preparation prepared, Edited edited,
 			ProjectPath entry, Builtins builtins, int generation) {
-		List<RenderPlan.Program> programs = offLinesOf(prepared, edited,
-				entry, ProjectLimits.DEFAULT, builtins);
-		if (programs == null) {
+		try {
+			List<RenderPlan.Program> programs = offLinesOf(prepared, edited,
+					entry, ProjectLimits.DEFAULT, builtins);
+			if (programs == null) {
+				return null;
+			}
+			trees = BuiltTrees.of(programs, trees, true);
+		} catch (OutOfMemoryError e) {
+			forgetTrees();
 			return null;
 		}
-		trees = BuiltTrees.of(programs, trees, true);
 		treesAt = generation;
 		treesOf = edited.snapshot;
 		return trees;
+	}
+
+	private void forgetTrees() {
+		trees = null;
+		treesOf = null;
+		aside = null;
+	}
+
+	// A task of the worker that this device may lack the memory for: then
+	// what was read before goes too, and without runs in its place.
+	private Runnable orElse(Runnable task, Runnable without) {
+		return () -> {
+			try {
+				task.run();
+			} catch (OutOfMemoryError e) {
+				forgetTrees();
+				without.run();
+			}
+		};
 	}
 
 	/**
@@ -2272,34 +2302,38 @@ public final class OpenProject {
 	}
 
 	// names: the files each names as its language reads them; unread: files
-	// or folders not read.
+	// or folders not read; tooLarge: the first of them this device has not
+	// the memory for, or null.
 	public record FolderTexts(Map<ProjectPath, Text> texts,
-			Map<ProjectPath, List<ProjectPath>> names, int unread,
-			ProjectFiles files) {
+			Map<ProjectPath, List<ProjectPath>> names, List<String> unread,
+			ProjectPath tooLarge, ProjectFiles files) {
 	}
 
 	/**
 	 * Tell done the text of every GLSL file of the folder and its folders,
 	 * and of every file one of these names that a build reads, hidden or
 	 * not, as a build reads it. Pictures are left out, and a named file
-	 * that is not there, as a build fails on it; one that cannot be read
-	 * counts as not read. Read on the worker; it ends between two files or
+	 * that is not there, as a build fails on it; one that cannot be read,
+	 * or does not fit beside the others, is told in unread. Read on the worker; it ends between two files or
 	 * folders, and tells nothing, once it is not wanted.
 	 */
 	public void folderTexts(Wanted wanted, Callback<FolderTexts> done) {
 		Map<ProjectPath, Text> snapshot = snapshot();
 		Set<ProjectPath> journaled = journaled();
 		Edited files = new Edited(snapshot, journaled);
-		worker.execute(() -> {
+		worker.execute(orElse(() -> {
 			// Each folder is listed once for all of its files.
 			ProjectStore walk = store.walk();
 			Edited walking = new Edited(snapshot, journaled, false, walk);
 			Map<ProjectPath, Text> texts = new LinkedHashMap<>();
 			Map<ProjectPath, List<ProjectPath>> names = new HashMap<>();
 			List<ProjectPath> paths = new ArrayList<>();
-			int unread = lone != null ? 0 : collect(wanted, walk, null, paths);
+			List<String> unread = new ArrayList<>();
+			ProjectPath tooLarge = null;
 			if (lone != null) {
 				paths.add(lone);
+			} else {
+				collect(wanted, walk, null, paths, unread);
 			}
 			int walked = paths.size();
 			Set<ProjectPath> seen = new HashSet<>(paths);
@@ -2308,19 +2342,22 @@ public final class OpenProject {
 					return;
 				}
 				ProjectPath path = paths.get(i);
-				if (!snapshot.containsKey(path) &&
-						!journaled.contains(path)) {
-					byte[] head = walk.head(path, FileKind.HEAD);
+				ProjectFiles.Read got;
+				Text read;
+				try {
+					byte[] head = snapshot.containsKey(path) ||
+							journaled.contains(path)
+							? null : walk.head(path, FileKind.HEAD);
 					if (head != null && FileKind.picture(head) != null) {
 						continue;
 					}
+					got = walking.read(path);
+					read = textOf(got);
+				} catch (OutOfMemoryError e) {
+					got = new ProjectFiles.Failed(ProjectFiles.TOO_LARGE);
+					read = null;
 				}
-				ProjectFiles.Read got = walking.read(path);
-				String text = got instanceof Content content
-						? SourceText.decode(content.bytes())
-						: null;
-				if (text != null) {
-					Text read = Text.of(text);
+				if (read != null) {
 					texts.put(path, read);
 					List<ProjectPath> named = EditorLanguage.named(
 							ShaderLanguage.of(path.toString()), path, read,
@@ -2332,40 +2369,55 @@ public final class OpenProject {
 						}
 					}
 				} else if (i < walked || got != null) {
-					++unread;
+					unread.add(path.toString());
+					if (tooLarge == null &&
+							got instanceof ProjectFiles.Failed failed &&
+							ProjectFiles.TOO_LARGE.equals(failed.reason())) {
+						tooLarge = path;
+					}
 				}
 			}
-			int count = unread;
+			ProjectPath first = tooLarge;
 			main.execute(() -> done.done(new FolderTexts(texts, names,
-					count, files)));
-		});
+					unread, first, files)));
+		}, () -> main.execute(() -> done.done(new FolderTexts(Map.of(),
+				Map.of(), List.of("/"), null, files)))));
+	}
+
+	// Null where it is no text.
+	private static Text textOf(ProjectFiles.Read read) {
+		String text = read instanceof Content content
+				? SourceText.decode(content.bytes())
+				: null;
+		return text != null ? Text.of(text) : null;
 	}
 
 	// lines: every line that names path, or a file below it, from outside
 	// it or from path itself, the running shader's file first, then the
 	// files it reads, then the others as the folder lists them; users: the
 	// other shaders that read it through them, the running one first, else
-	// the files that do; unread: as FolderTexts. A file whose <...> lines need
-	// path, a marker, reads it too.
+	// the files that do. A file whose <...> lines need path, a marker, reads
+	// it too; givenUp: this device has not the memory for every text, so who
+	// else reads it is not known.
 	public record Readers(List<HostDirectives.Reference> lines,
-			List<ProjectPath> users, int unread) {
+			List<ProjectPath> users, boolean givenUp) {
 	}
 
 	/**
 	 * Tell done who reads path, a file or a folder, from the texts as the
 	 * editor has them, as folderTexts reads them, and the walk and the
-	 * limits of it: what could not be read is counted in unread, and what
-	 * is told is read. Tells nothing once it is not wanted.
+	 * limits of it: what is told is read. Tells nothing once it is not wanted.
 	 */
 	public void readers(ProjectPath path, Wanted wanted,
 			Callback<Readers> done) {
 		ProjectPath entry = running;
-		folderTexts(wanted, folder -> worker.execute(() -> {
+		folderTexts(wanted, folder -> worker.execute(orElse(() -> {
 			Readers told = readers(folder, path, entry);
 			if (wanted.wanted()) {
 				main.execute(() -> done.done(told));
 			}
-		}));
+		}, () -> main.execute(() -> done.done(
+				new Readers(List.of(), List.of(), true))))));
 	}
 
 	private static Readers readers(FolderTexts folder, ProjectPath path,
@@ -2442,7 +2494,8 @@ public final class OpenProject {
 		if (told.remove(entry)) {
 			told.add(0, entry);
 		}
-		return new Readers(lines, told, folder.unread());
+		return new Readers(lines, told, folder.tooLarge() != null ||
+				folder.texts().isEmpty() && !folder.unread().isEmpty());
 	}
 
 	// Whether path alone makes the project of file, which has <...> lines.
@@ -2492,7 +2545,7 @@ public final class OpenProject {
 	public void otherLibraries(ProjectPath from, ProjectPath to,
 			Callback<Boolean> done) {
 		ProjectFiles files = new Edited(snapshot(), journaled());
-		worker.execute(() -> {
+		worker.execute(orElse(() -> {
 			ProjectPath marker = ProjectManifest.marker(from,
 					files.noProject(),
 					path -> path.equals(from) || files.exists(path));
@@ -2501,28 +2554,30 @@ public final class OpenProject {
 					files.read(to) instanceof Content content &&
 					readsLibrary(to, content.bytes(), files);
 			main.execute(() -> done.done(other));
-		});
+		}, () -> main.execute(() -> done.done(false))));
 	}
 
-	// The root for null; returns how many folders could not be listed.
-	private static int collect(Wanted wanted, ProjectStore store,
-			ProjectPath folder, List<ProjectPath> paths) {
+	// The root for null; the folders that could not be listed go to unlisted.
+	private static void collect(Wanted wanted, ProjectStore store,
+			ProjectPath folder, List<ProjectPath> paths,
+			List<String> unlisted) {
 		if (!wanted.wanted()) {
-			return 0;
+			return;
 		}
 		Folder listed = list(store, folder);
-		int unlisted = listed.problem() != null ? 1 : 0;
+		if (listed.problem() != null) {
+			unlisted.add(folder != null ? folder.toString() : "/");
+		}
 		for (Item item : listed.items()) {
 			if (ProjectPath.isHidden(item.path().getFileName())) {
 				continue;
 			} else if (item.folder()) {
-				unlisted += collect(wanted, store, item.path(), paths);
+				collect(wanted, store, item.path(), paths, unlisted);
 			} else if (ShaderLanguage.of(item.path().toString()) ==
 					ShaderLanguage.GLSL) {
 				paths.add(item.path());
 			}
 		}
-		return unlisted;
 	}
 
 	// As the programs that compile the file shown compiled it when last
@@ -2640,7 +2695,7 @@ public final class OpenProject {
 		int generation = this.generation;
 		ProjectPath entry = running;
 		Edited edited = new Edited(snapshot(), journaled());
-		worker.execute(() -> {
+		worker.execute(orElse(() -> {
 			if (asked != readings) {
 				return;
 			}
@@ -2658,7 +2713,12 @@ public final class OpenProject {
 					heard.run();
 				}
 			});
-		});
+		}, () -> main.execute(() -> {
+			if (asked == readings) {
+				included = IncludedNames.NONE;
+				heard.run();
+			}
+		})));
 	}
 
 	// Whether the last build read the file at path or has something to say
@@ -2727,8 +2787,7 @@ public final class OpenProject {
 				if (record.runsAsked != revision) {
 					return;
 				}
-				Runs runs = EditorLanguage.runnable(ShaderLanguage.of(
-						path.toString()), text) ? Runs.YES : Runs.NO;
+				Runs runs = runs(path, text);
 				main.execute(() -> {
 					if (record.document() == document &&
 							document.revision() == revision) {
@@ -2740,6 +2799,17 @@ public final class OpenProject {
 			});
 		}
 		return record.runs;
+	}
+
+	// Of a text this device has not the memory to look through, a build
+	// tells more.
+	private static Runs runs(ProjectPath path, Text text) {
+		try {
+			return EditorLanguage.runnable(ShaderLanguage.of(
+					path.toString()), text) ? Runs.YES : Runs.NO;
+		} catch (OutOfMemoryError e) {
+			return Runs.YES;
+		}
 	}
 
 	public void setDiagnostics(Build build,

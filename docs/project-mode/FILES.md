@@ -767,6 +767,7 @@ The owner decided every question of section 8; where he wrote text it is quoted.
 | D5 | Save a copy | One core operation `copyTo(destination, paths)` that never touches the source |
 | D6 | A clean file deleted elsewhere while shown | Keep showing its text with a notice; it is not built; Save re-creates it |
 | D7 | Large files | Whole-file analysis runs at every size (it is bounded in memory and paced). **One fixed size limit of 16 MiB on every device, for opening and for editing**: an edit that would grow a text past it is refused with a message and the text stays as it was |
+| D7, on small devices | Work a device has not the memory for | A text that does not fit is "too large for this device" (`FileTexts.open`). Analysis, a build and what other files declare are each given up whole where they do not fit; the text stays editable, and the build's error or one message says what is missing. Uses tells what it finds in the texts that fit and names the files that do not; a rename then ticks nothing, and Delete, Rename and Move say so where nobody is known to use the file. |
 
 On D7 the owner asked about a limit derived from the device's memory: "would this make some files editable by some devices and block on others? E.g. someone shares a shader with someone that has a lower-end phone. Would that be expected?" It would not be expected, so the limit is the same number everywhere. A device that cannot hold a text below the limit reports that it is too large for this device instead of crashing.
 

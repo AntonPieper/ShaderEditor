@@ -157,6 +157,8 @@ public final class ProjectFileManager {
 	// One at a time.
 	@NonNull
 	private final Tuner tuner;
+	@NonNull
+	private final MemoryGuard memory = MemoryGuard.install();
 	private final ExecutorService tuning =
 			Executors.newSingleThreadExecutor();
 	private boolean tuningEdits;
@@ -304,7 +306,21 @@ public final class ProjectFileManager {
 	// is.
 	public void show(@NonNull String key, @NonNull ProjectPath path,
 			boolean single) {
-		open(key, path, single, false, null);
+		if (!held(key, path)) {
+			open(key, path, single, false, null);
+		}
+	}
+
+	// Whether path is not opened again without being asked for: then nothing
+	// is open.
+	private boolean held(@NonNull String key, @NonNull ProjectPath path) {
+		if (!memory.holds(key, path.toString())) {
+			return false;
+		}
+		listener.onFailed(activity.getString(
+				R.string.file_not_opened_after_memory, path.toString()));
+		listener.onGone();
+		return true;
 	}
 
 	/**
@@ -354,6 +370,11 @@ public final class ProjectFileManager {
 		int ask = ++asked;
 		line = 0;
 		arrived();
+		if (file == null) {
+			// Of any size until it is read. Beside another file, that one is
+			// what takes the memory until this one is shown.
+			memory.open(key, path.toString(), Integer.MAX_VALUE);
+		}
 		holds.open(key, opened -> {
 			OpenProject project = opened.project();
 			if (project == null) {
@@ -388,6 +409,17 @@ public final class ProjectFileManager {
 		});
 	}
 
+	private void noteOpen() {
+		Document document = file != null
+				? file.getProject().document(file.getPath()) : null;
+		if (document != null && key != null) {
+			memory.open(key, file.getPath().toString(),
+					document.text().length());
+		} else {
+			memory.close();
+		}
+	}
+
 	// A reason that names the file says enough by itself.
 	static boolean names(@NonNull String reason, @NonNull ProjectPath path) {
 		return reason.startsWith(path + " ") || reason.endsWith(": " + path);
@@ -401,6 +433,7 @@ public final class ProjectFileManager {
 		if (ask != asked || destroyed || problem == null) {
 			return;
 		}
+		noteOpen();
 		listener.onFailed(names(problem, path)
 				? problem
 				: activity.getString(R.string.file_cannot_open,
@@ -424,6 +457,7 @@ public final class ProjectFileManager {
 			shown.setQuality(kept.quality());
 		}
 		file = shown;
+		noteOpen();
 		heard = last(project.events(0));
 		project.setListener(ContextCompat.getMainExecutor(activity),
 				this::changed);
@@ -711,6 +745,7 @@ public final class ProjectFileManager {
 		project.setListener(null, null);
 		project.setBeforeReading(null);
 		holds.release(project);
+		noteOpen();
 		showOutside();
 	}
 
@@ -797,6 +832,8 @@ public final class ProjectFileManager {
 		if (parsed == null || !parsed.isSuccess() || restored == null) {
 			listener.onGone();
 			return;
+		} else if (held(restored, parsed.value())) {
+			return;
 		}
 		if (state.kind() == OpenState.Kind.FILE) {
 			keptQuality = new Kept(restored, parsed.value(),
@@ -810,6 +847,7 @@ public final class ProjectFileManager {
 		leave();
 		tuner.destroy();
 		tuning.shutdown();
+		memory.close();
 		destroyed = true;
 	}
 
@@ -1195,6 +1233,7 @@ public final class ProjectFileManager {
 			file = new ProjectFile(activity, project, now, shown.isSingle(),
 					() -> holds.projects().isLibrary(key), listener);
 			file.setQuality(shown.getQuality());
+			noteOpen();
 			// A file moved to or from the library's root.
 			onLibrary();
 			listener.onShown(file);

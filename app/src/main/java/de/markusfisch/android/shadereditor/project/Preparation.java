@@ -44,6 +44,8 @@ public record Preparation(
 		roles = Collections.unmodifiableMap(new LinkedHashMap<>(roles));
 	}
 
+	static final String NO_MEMORY = "too large to run on this device";
+
 	/** A preparation of no files at all, as for a shader of the database. */
 	public Preparation(RenderPlan plan, List<ProjectDiagnostic> diagnostics,
 			List<SourceAssembly.Dependency> uses,
@@ -60,13 +62,25 @@ public record Preparation(
 	 * Prepare entry, a text file of any name. Each file is read once, and
 	 * only the manifest, entry and the files it depends on are read. What
 	 * a file an input names is, a picture or a pass, is told from those
-	 * bytes; images are not decoded.
+	 * bytes; images are not decoded. Where this device has not the memory
+	 * for it, that is the error.
 	 */
 	public static Preparation prepare(
 			ProjectFiles files,
 			ProjectPath entry,
 			ProjectLimits limits,
 			Builtins builtins) {
+		try {
+			return read(files, entry, limits, builtins);
+		} catch (OutOfMemoryError e) {
+			return new Preparation(null, List.of(new ProjectDiagnostic(
+					ProjectDiagnostic.Severity.ERROR, NO_MEMORY, entry, 0)),
+					List.of(), Map.of());
+		}
+	}
+
+	private static Preparation read(ProjectFiles files, ProjectPath entry,
+			ProjectLimits limits, Builtins builtins) {
 		CapturedFiles captured = new CapturedFiles(files, limits);
 		List<ProjectDiagnostic> diagnostics = new ArrayList<>();
 		ProjectParseResult<ProjectManifest> manifest = readManifest(captured);

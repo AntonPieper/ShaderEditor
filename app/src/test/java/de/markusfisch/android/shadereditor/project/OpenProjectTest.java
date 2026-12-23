@@ -128,7 +128,7 @@ public class OpenProjectTest {
 		assertEquals("float sdf;\n",
 				read.texts().get(path("lib/sdf.glsl")).toString());
 		assertNull(project.document(path("lib/sdf.glsl")));
-		assertEquals(1, read.unread());
+		assertEquals(1, read.unread().size());
 	}
 
 	// The shaders that read a picture, the running one first, through the
@@ -164,13 +164,13 @@ public class OpenProjectTest {
 				new HostDirectives.Reference(path("textures/noise.png"),
 						path("other.frag"), 1)),
 				read.lines());
-		assertEquals(0, read.unread());
+		assertFalse(read.givenUp());
 	}
 
 	// A folder is read by what outside it names something in it; nobody
-	// reading it tells nothing, and what cannot be read is counted.
+	// reading it tells nothing; a file that is no text names nothing.
 	@Test
-	public void readersOfAFolderAreOutsideItAndWhatIsNotReadIsCounted()
+	public void readersOfAFolderAreOutsideIt()
 			throws IOException {
 		write("main.frag", SHADER);
 		write("textures/a.png", "png");
@@ -186,7 +186,7 @@ public class OpenProjectTest {
 
 		assertEquals(List.of(), none.lines());
 		assertEquals(List.of(), none.users());
-		assertEquals(1, none.unread());
+		assertFalse(none.givenUp());
 
 		// A shader of the folder goes with it: only what it includes stays.
 		write("lib/tex.glsl", "#pragma se input \"../textures/a.png\"\n");
@@ -457,12 +457,12 @@ public class OpenProjectTest {
 				() -> true, done));
 		assertEquals(Set.of(path("main.frag"), path(".defs.glsl"),
 				path(".more.glsl")), read.texts().keySet());
-		assertEquals(0, read.unread());
+		assertEquals(List.of(), read.unread());
 		write(".more.glsl", "// " + "x".repeat(
 				(int) de.markusfisch.android.shadereditor.editor.Document.MAX_BYTES)
 				+ "\n");
 		read = await(done -> open().folderTexts(() -> true, done));
-		assertEquals(1, read.unread());
+		assertEquals(1, read.unread().size());
 	}
 
 	// Each folder once, the nearest first; one that cannot be read is told
@@ -5922,6 +5922,124 @@ public class OpenProjectTest {
 		assertEquals("big.glsl is too large for this device", problem);
 		assertNull(project.document(big));
 		assertEquals("stored", text(project, "a.glsl"));
+	}
+
+	// Each answers that there is nothing, and the text stays.
+	@Test
+	public void aRenameIsNotToldWithoutTheTextsOfTheFolder()
+			throws IOException {
+		String include = "#include \"lib.glsl\"\n";
+		write("main.frag", include + "void main() {}\n");
+		write("other.frag", include + "void main() { f(); }\n");
+		write("lib.glsl", "void f() {}\n");
+		OpenProject project = open();
+		project.prepare(BuiltinNames.ALL, build -> {
+		});
+		settle();
+		OpenProject.FolderTexts whole = await(done -> project.folderTexts(
+				() -> true, done));
+		ProjectPath lib = path("lib.glsl");
+		BuiltTrees.Place declared = new BuiltTrees.Place(lib, 0, 5, 6,
+				"void f() {}");
+		BuiltTrees.Place called = new BuiltTrees.Place(path("other.frag"),
+				1, 14, 15, "void main() { f(); }");
+
+		BuiltTrees.Uses uses = await(done -> project.uses(() -> true,
+				BuiltinNames.ALL, whole, whole.texts(),
+				List.of(declared, called), 0, done));
+		assertEquals(Set.of(0, 1), uses.renamed());
+		// Another file may call it too.
+		uses = await(done -> project.uses(() -> true, BuiltinNames.ALL,
+				new OpenProject.FolderTexts(whole.texts(), whole.names(),
+						List.of("big.frag"), path("big.frag"), whole.files()),
+				whole.texts(), List.of(declared, called), 0, done));
+		assertEquals(2, uses.meanings().size());
+		assertEquals(Set.of(), uses.renamed());
+		assertEquals(path("big.frag"), uses.refused().file());
+		BuiltTrees.Uses without = await(done -> project.uses(() -> true,
+				BuiltinNames.ALL, new OpenProject.FolderTexts(Map.of(),
+						Map.of(), List.of("/"), null, whole.files()),
+				Map.of(lib, whole.texts().get(lib)), List.of(declared), 0,
+				done));
+		assertNull(without);
+	}
+
+	@Test
+	public void workTheDeviceHasNoMemoryForIsGivenUp() throws IOException {
+		write("main.frag", "#include \"big.glsl\"\n" + SHADER);
+		write("big.glsl", "float big;\n");
+		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
+		boolean[] full = {false};
+		OpenProject project = open(new ProjectStore() {
+			@Override
+			public Read read(ProjectPath path) {
+				return read(path, Long.MAX_VALUE);
+			}
+
+			@Override
+			public Read read(ProjectPath path, long limit) {
+				if (full[0] && path.equals(path("big.glsl"))) {
+					throw new OutOfMemoryError();
+				}
+				return files.read(path, limit);
+			}
+
+			@Override
+			public Listing list(ProjectPath folder) {
+				return files.list(folder);
+			}
+		});
+		ProjectPath main = path("main.frag");
+		Document document = document(project, "main.frag");
+		full[0] = true;
+		List<Object> told = new ArrayList<>();
+
+		project.prepare(BuiltinNames.ALL, build -> {
+			assertNull(build.preparation().plan());
+			assertEquals(List.of(new ProjectDiagnostic(
+					ProjectDiagnostic.Severity.ERROR,
+					Preparation.NO_MEMORY, main, 0)),
+					build.preparation().diagnostics());
+			told.add("build");
+		});
+		steps.settle();
+		project.definition(BuiltinNames.ALL, main, 0, 0, definition -> {
+			assertNull(definition);
+			told.add("definition");
+		});
+		steps.settle();
+		project.scope(main, BuiltinNames.ALL).read(() -> told.add("scope"));
+		steps.settle();
+		project.offLines(BuiltinNames.ALL, main, 3, off -> {
+			assertEquals(List.of(), off);
+			told.add("off");
+		});
+		steps.settle();
+		project.folderTexts(() -> true, folder -> {
+			// What fits is told all the same, and what does not by its name.
+			assertEquals(Set.of(main), folder.texts().keySet());
+			assertEquals(List.of("big.glsl"), folder.unread());
+			assertEquals(path("big.glsl"), folder.tooLarge());
+			told.add("folder");
+		});
+		steps.settle();
+		// Others may read it than those known to.
+		project.readers(path("big.glsl"), () -> true, readers -> {
+			assertEquals(List.of(main), readers.users());
+			assertTrue(readers.givenUp());
+			told.add("readers");
+		});
+		steps.settle();
+		assertEquals(List.of("build", "definition", "scope", "off",
+				"folder", "readers"), told);
+		assertEquals(document, project.document(main));
+
+		full[0] = false;
+		Preparation[] again = {null};
+		project.prepare(BuiltinNames.ALL,
+				build -> again[0] = build.preparation());
+		steps.settle();
+		assertNotNull(again[0].plan());
 	}
 
 	@Test

@@ -507,7 +507,7 @@ final class WordUses {
 		ShaderTree tree = GlslSyntax.tree(analysis.reading());
 		BuiltTrees.Uses uses = tree == null ? null : told(text,
 				OneText.uses(tree, spelled, anchor, uniforms));
-		return found(listed, word, ONE, 0, rows, uses, known, texts, null);
+		return found(listed, word, ONE, List.of(), rows, uses, known, texts, null);
 	}
 
 	// The places of word in texts, grouped, and those of left, a word a
@@ -554,7 +554,7 @@ final class WordUses {
 	// listed in order.
 	@NonNull
 	private static Found found(@NonNull Listed listed, @NonNull String word,
-			@NonNull String file, int unread,
+			@NonNull String file, @NonNull List<String> unread,
 			@NonNull List<WordPlaces.Place> rows,
 			@Nullable BuiltTrees.Uses uses, @NonNull Knowledge known,
 			@NonNull Map<String, Text> texts,
