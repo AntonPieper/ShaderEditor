@@ -13,10 +13,12 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 // The only class a host talks to. Hosts set the plan and post input
 // from any thread; the GL thread calls the context, surface and frame
@@ -141,15 +143,41 @@ public final class ShaderEngine {
 			this.state = state;
 		}
 
-		// Of the files it holds and of its state.
+		// About what it holds: its state, the files, and the lines of the
+		// shaders at two bytes a character, each a string with its place.
 		public long bytes() {
 			var state = this.state;
 			long bytes = state != null ? state.bytes() : 0;
-			var files = new HashSet<>(
-					offer.shader().preparation().files().values());
-			files.addAll(last.shader().preparation().files().values());
+			var drew = offer.shader().preparation();
+			var set = last.shader().preparation();
+			var files = new HashSet<>(drew.files().values());
+			files.addAll(set.files().values());
 			for (var file : files) {
-				bytes += file.bytes().length;
+				bytes += file.bytes().length *
+						(FileKind.picture(file.bytes()) == null ? 3L : 1L);
+			}
+			bytes += lineBytes(drew);
+			return set == drew ? bytes : bytes + lineBytes(set);
+		}
+
+		private static long lineBytes(@NonNull Preparation preparation) {
+			var plan = preparation.plan();
+			if (plan == null) {
+				return 0;
+			}
+			long bytes = lineBytes(plan);
+			if (plan.sound() != null) {
+				bytes += lineBytes(plan.sound().plan());
+			}
+			return bytes;
+		}
+
+		private static long lineBytes(@NonNull RenderPlan plan) {
+			long bytes = 0;
+			for (var program : plan.programs()) {
+				bytes += 64L * (program.lines().size() +
+						(program.vertex() != null
+								? program.vertex().lines().size() : 0));
 			}
 			return bytes;
 		}
@@ -1118,6 +1146,7 @@ public final class ShaderEngine {
 			report(revision, errors);
 			return;
 		}
+		build.forgetSources();
 		shaders.built(revision, build);
 		build.loadTextures(renderRequester);
 	}

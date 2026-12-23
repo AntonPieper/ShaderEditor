@@ -122,7 +122,7 @@ record PlanSource(
 		}
 		return new PlanSource(
 				compiled.text(),
-				String.join("\n", PreprocessorScan.scan(lines, null).code()),
+				CompiledSource.join(PreprocessorScan.scan(lines, null).code(), false),
 				vertexText,
 				compiled.sourceMap(),
 				fTimeMax,

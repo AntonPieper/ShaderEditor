@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
@@ -88,7 +89,7 @@ public class FileActionsTest {
 				true, true, Listing.Bar.NEW, null,
 				List.of(new Listing.Section(null, rows)), null), ROOT, null,
 				null, Set.of()), new InsertTexture.Target(path("edited.frag"),
-				"", ShaderLanguage.GLSL, true, false));
+				Text.of(""), ShaderLanguage.GLSL, true, false));
 		assertEquals(Set.of(), items.get(0).row().actions());
 		assertEquals(List.of(Row.Action.RUN, Row.Action.INSERT),
 				List.copyOf(items.get(1).row().actions()));
@@ -120,7 +121,7 @@ public class FileActionsTest {
 
 	private static InsertTexture.Target edited(String text, boolean runs,
 			boolean included) {
-		return new InsertTexture.Target(path("main.frag"), text,
+		return new InsertTexture.Target(path("main.frag"), Text.of(text),
 				ShaderLanguage.GLSL, runs, included);
 	}
 

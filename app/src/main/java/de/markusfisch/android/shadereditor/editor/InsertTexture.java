@@ -41,11 +41,16 @@ public final class InsertTexture {
 	 * folder can be changed is not asked: lines added there stay in
 	 * memory as typed ones do.
 	 */
-	public record Target(ProjectPath path, String text,
+	public record Target(ProjectPath path, Text text,
 			ShaderLanguage language, Boolean runs, boolean included) {
-		/** The file at path of project, whose text is text now. */
 		public static Target of(OpenProject project, ProjectPath path,
 				String text) {
+			return of(project, path, Text.of(text));
+		}
+
+		/** The file at path of project, whose text is text now. */
+		public static Target of(OpenProject project, ProjectPath path,
+				Text text) {
 			OpenProject.Runs runs = project.runs(path);
 			// Included by what runs: never the target.
 			boolean included = false;
@@ -152,7 +157,8 @@ public final class InsertTexture {
 			return Offer.NO_SHADER_HERE;
 		} else if (!target.isShader()) {
 			return Offer.NOT_A_SHADER;
-		} else if (reads(target.text(), target.path(), image)) {
+		} else if (inputs(
+				target.text(), target.path()).contains(image)) {
 			return Offer.READS_ALREADY;
 		}
 		return Offer.OFFERED;
@@ -263,9 +269,23 @@ public final class InsertTexture {
 	 */
 	public static Set<ProjectPath> inputs(String text, ProjectPath edited,
 			boolean sameFrame) {
+		return inputs(SourceText.lines(text), edited, sameFrame);
+	}
+
+	// Without a string of the whole text, as the main thread asks.
+	public static Set<ProjectPath> inputs(Text text, ProjectPath edited) {
+		List<String> lines = new ArrayList<>(text.lineCount());
+		for (int i = 0; i < text.lineCount(); ++i) {
+			lines.add(text.line(i));
+		}
+		return inputs(lines, edited, false);
+	}
+
+	private static Set<ProjectPath> inputs(List<String> lines,
+			ProjectPath edited, boolean sameFrame) {
 		Set<ProjectPath> inputs = new LinkedHashSet<>();
 		for (PreprocessorScan.Directive pragma : PreprocessorScan.scan(
-				SourceText.lines(text), edited).directives()) {
+				lines, edited).directives()) {
 			String argument = pragma.argument();
 			if (pragma.kind() != PreprocessorScan.Kind.PRAGMA ||
 					!HostDirective.isHostPragma(argument)) {
