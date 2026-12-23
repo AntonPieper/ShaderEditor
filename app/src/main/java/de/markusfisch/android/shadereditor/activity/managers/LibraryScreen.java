@@ -1992,6 +1992,9 @@ public final class LibraryScreen implements ShaderScreen {
 						paths -> {
 					if (destroyed) {
 						return;
+					} else if (paths == null) {
+						libraryAdd.notCopied(Projects.NO_MEMORY);
+						return;
 					} else if (!holds.projects().isExamples(project.id())) {
 						libraryAdd.saveCopy(moment, entry, shown, paths,
 								looks, selection, state);

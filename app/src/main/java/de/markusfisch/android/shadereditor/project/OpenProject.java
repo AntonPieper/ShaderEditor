@@ -1344,18 +1344,32 @@ public final class OpenProject {
 		/**
 		 * Tell done the files a copy of entry takes: what it reads, run or
 		 * not, what the last build read, as a line half typed may end that
-		 * reading early, and shown.
+		 * reading early, and shown. Null where this device has not the memory
+		 * to find them all: a copy would lack files.
 		 */
 		public void reads(Builtins builtins, ProjectPath entry,
 				ProjectPath shown, Callback<List<ProjectPath>> done) {
 			anyWorker.execute(() -> {
-				Set<ProjectPath> paths = new LinkedHashSet<>(built);
-				paths.add(entry);
-				paths.add(shown);
-				paths.addAll(Sharing.read(new Edited(texts, journaled), entry,
-						builtins).contents().keySet());
-				anyMain.execute(() -> done.done(new ArrayList<>(paths)));
+				List<ProjectPath> paths = Room.orElse(() ->
+						reads(builtins, entry, shown), null);
+				anyMain.execute(() -> done.done(paths));
 			});
+		}
+
+		private List<ProjectPath> reads(Builtins builtins, ProjectPath entry,
+				ProjectPath shown) {
+			Set<ProjectPath> paths = new LinkedHashSet<>(built);
+			paths.add(entry);
+			paths.add(shown);
+			CapturedFiles read = Sharing.read(new Edited(texts, journaled),
+					entry, builtins);
+			for (SourceAssembly.Dependency used : read.dependencies()) {
+				if (ProjectFiles.isNoMemory(read.read(used.path()))) {
+					return null;
+				}
+			}
+			paths.addAll(read.contents().keySet());
+			return new ArrayList<>(paths);
 		}
 
 		/** See {@link OpenProject#copyTo}. */
@@ -1363,13 +1377,13 @@ public final class OpenProject {
 				Collection<ProjectPath> paths,
 				Callback<Map<ProjectPath, String>> done) {
 			List<ProjectPath> copied = new ArrayList<>(paths);
-			ProjectFiles current = new Edited(Map.of(), journaled, true,
+			Edited current = new Edited(Map.of(), journaled, true,
 					store);
 			anyWorker.execute(() -> {
 				Map<ProjectPath, String> problems = new LinkedHashMap<>();
 				for (ProjectPath path : copied) {
 					Text text = texts.get(path);
-					Read read = text == null ? current.read(path) : null;
+					Read read = text == null ? current.readAlone(path) : null;
 					String unstorable = text != null
 							? FileTexts.unstorable(text)
 							: null;
@@ -1445,7 +1459,7 @@ public final class OpenProject {
 			} catch (IOException e) {
 				problem = e.getMessage();
 			} catch (OutOfMemoryError e) {
-				problem = "it does not fit into memory";
+				problem = Projects.NO_MEMORY;
 			}
 			Sharing shared = sharing;
 			String reason = problem;
