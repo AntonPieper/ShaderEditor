@@ -2,6 +2,7 @@
 <!-- Other…: a number typed. It scrolls where keyboard and large text
 leave no room. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+	android:id="@+id/number_scroll"
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content"
 	android:paddingHorizontal="@dimen/se_margin_sheet"
@@ -17,7 +18,7 @@ leave no room. -->
 			android:id="@+id/number"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:imeOptions="actionDone"
+			android:imeOptions="actionDone|flagNoExtractUi"
 			android:importantForAutofill="no"
 			android:selectAllOnFocus="true"
 			android:singleLine="true" />
