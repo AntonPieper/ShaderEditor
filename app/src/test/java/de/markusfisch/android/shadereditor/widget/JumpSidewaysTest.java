@@ -9,14 +9,15 @@ import android.view.View;
 import androidx.appcompat.app.AppCompatActivity;
 
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -27,6 +28,9 @@ import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application.class, qualifiers = "w360dp-h640dp")
 public class JumpSidewaysTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	private static final String TEXT = "float fbm(vec2 p) {\n" +
 			"// " + "a long comment ".repeat(20) + "end\n";
 
@@ -35,7 +39,7 @@ public class JumpSidewaysTest {
 
 	@Before
 	public void leftScrolledSideways() {
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
+		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		view = new CodeView(controller.create().get());
 		view.setDocument(document,
