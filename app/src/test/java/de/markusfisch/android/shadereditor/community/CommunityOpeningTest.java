@@ -443,6 +443,80 @@ public class CommunityOpeningTest {
 		assertEquals("ben/A", app.shader.id());
 	}
 
+	private List<CommunityShaders.Held> held(App app, Index.Shader shader) {
+		return new CommunityShaders(app.projects.sessions, app.shelf)
+				.held(List.of(shader));
+	}
+
+	private void remove(App app, Index.Shader shader) {
+		app.projects.worker.execute(() -> new CommunityShaders(
+				app.projects.sessions, app.shelf).remove(List.of(shader)));
+		app.projects.settle();
+	}
+
+	@Test
+	public void removingTakesEveryVersionWithWhatWasTyped() throws Exception {
+		App app = app();
+		OpenProject first = app.show(version(1));
+		app.projects.type(first, "A.frag", "// mine");
+		first.close();
+		app.projects.settle();
+		app.update(version(2));
+		Index.Shader other = served("ben/B", one("B.frag", MAIN));
+		app.take(other);
+		assertTrue(held(app, version(2)).get(0).changed());
+		assertEquals(version(1).zip().bytes() + version(2).zip().bytes(),
+				held(app, version(2)).get(0).bytes());
+		remove(app, version(2));
+		assertEquals(List.of(), held(app, version(2)));
+		assertNull(app.projects.sessions.locator(first.id()));
+		assertFalse(listed(app, version(2)).isKept(version(2)));
+		assertEquals(1, app.kept.listFiles(file -> file.getName().length() ==
+				64).length);
+		assertEquals(1, held(app, other).size());
+	}
+
+	@Test
+	public void aZipAnotherShaderHasStays() throws Exception {
+		App app = app();
+		byte[] zip = one("A.frag", MAIN);
+		app.take(served("anna/A", zip));
+		OpenProject ben = app.show(served("ben/A", zip));
+		ben.close();
+		app.projects.settle();
+		remove(app, served("anna/A", zip));
+		assertTrue(app.shelf.hasShader(sha256(zip)));
+		assertNotNull(app.projects.sessions.locator(ben.id()));
+	}
+
+	@Test
+	public void oneAboutToBeRemovedIsStillThereInTheNextProcess()
+			throws Exception {
+		App app = app();
+		app.take(version(1));
+		Catalog catalog = listed(app, version(1));
+		catalog.leave(version(1));
+		assertFalse(catalog.isKept(version(1)));
+		assertTrue(listed(app, version(1)).isKept(version(1)));
+		catalog.stay(version(1));
+		assertTrue(catalog.isKept(version(1)));
+	}
+
+	// The tap is let go when the shader is removed, also after its ZIP came.
+	@Test
+	public void removingWhileItLoadsLeavesNothing() throws Exception {
+		App app = app();
+		Index.Shader shader = version(1);
+		app.tap(shader);
+		app.projects.request();
+		app.opening.cancel();
+		app.projects.settle();
+		remove(app, shader);
+		assertEquals(List.of(), app.opened);
+		assertFalse(app.shelf.hasShader(shader.zip().sha256()));
+		assertEquals(List.of(), app.projects.sessions.recent());
+	}
+
 	@Test
 	public void aShaderOfTheSiteRunsWithWhatItReads() throws Exception {
 		App app = app();

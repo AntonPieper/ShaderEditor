@@ -1709,6 +1709,24 @@ public final class LibraryScreen implements ShaderScreen {
 						files.sayLoading();
 					}
 
+					@Nullable
+					@Override
+					public Runnable onCloseOpen() {
+						if (!(open instanceof ProjectFile file)) {
+							return null;
+						}
+						String key = file.getProject().id();
+						ProjectPath path = file.getPath();
+						steps.clear();
+						files.leave();
+						shaderManager.deselect();
+						open = nothing(OpenState.Kind.NOTHING);
+						forgetHeldMessage();
+						showOpen();
+						settlePasses(null);
+						return () -> openFile(key, path, false);
+					}
+
 					@Override
 					public void onOpenLibrary() {
 						libraryStart.openAgain();

@@ -13,6 +13,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.text.SpannableString;
+import android.text.format.Formatter;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.Menu;
@@ -138,6 +139,13 @@ public class NavigationDrawer implements ShaderList {
 
 		/** The drawer has closed: the editor is seen again. */
 		void onClosed();
+
+		/**
+		 * Shows no file in place of the one open; what opens that one
+		 * again, or null where no file of a folder is open.
+		 */
+		@Nullable
+		Runnable onCloseOpen();
 
 		/** Try once more to open the library. */
 		void onOpenLibrary();
@@ -1874,8 +1882,23 @@ public class NavigationDrawer implements ShaderList {
 		return browser.list().canScrollVertically(-1);
 	}
 
-	// Pictures or a list, and apart from that Reload, on every level.
+	// Pictures or a list, and apart from that Reload, on every level; in
+	// "On this phone" what removes all of it, with what that frees.
 	private void showLookMenu() {
+		Level level = browser.level();
+		if (others == null || !others.areIn(level) ||
+				!Explore.KEPT.equals(Explore.below(level.path()))) {
+			showLookMenu(List.of());
+			return;
+		}
+		others.onPhone(held -> {
+			if (!destroyed) {
+				showLookMenu(held);
+			}
+		});
+	}
+
+	private void showLookMenu(@NonNull List<CommunityShaders.Held> held) {
 		PopupMenu popup = new PopupMenu(drawer.getContext(), menu,
 				Gravity.END);
 		Menu items = popup.getMenu();
@@ -1887,8 +1910,21 @@ public class NavigationDrawer implements ShaderList {
 				.setChecked(!pictures);
 		items.setGroupCheckable(1, true, true);
 		items.add(2, R.string.nav_reload, Menu.NONE, R.string.nav_reload);
+		long frees = 0;
+		for (CommunityShaders.Held one : held) {
+			if (!one.changed() && !isOpenVersion(one.shader())) {
+				frees += one.bytes();
+			}
+		}
+		if (frees > 0) {
+			items.add(2, R.string.nav_remove_all, Menu.NONE,
+					activity.getString(R.string.nav_remove_all,
+							Formatter.formatShortFileSize(activity, frees)));
+		}
 		popup.setOnMenuItemClickListener(item -> {
-			if (item.getItemId() == R.string.nav_reload) {
+			if (item.getItemId() == R.string.nav_remove_all) {
+				removeAll(held);
+			} else if (item.getItemId() == R.string.nav_reload) {
 				refresh.setRefreshing(true);
 				reload();
 			} else {
@@ -2073,27 +2109,28 @@ public class NavigationDrawer implements ShaderList {
 		if (id == null || id.indexOf('/') < 1) {
 			return;
 		} else if (others == null) {
-			showAbout(id, example, version, ofOpen, null);
+			showAbout(id, example, version, ofOpen, null, null);
 		} else {
 			others.read(() -> {
 				if (destroyed) {
 					return;
 				} else if (example != null) {
-					showAbout(id, example, version, ofOpen, null);
+					showAbout(id, example, version, ofOpen, null, null);
 					return;
 				}
-				others.versions(id, versions -> {
+				others.versions(id, versions -> others.held(id, held -> {
 					if (!destroyed) {
-						showAbout(id, null, version, ofOpen, versions);
+						showAbout(id, null, version, ofOpen, versions, held);
 					}
-				});
+				}));
 			});
 		}
 	}
 
 	private void showAbout(@NonNull String asked,
 			@Nullable Item.Place example, @Nullable String version,
-			boolean ofOpen, @Nullable CommunityShaders.Versions versions) {
+			boolean ofOpen, @Nullable CommunityShaders.Versions versions,
+			@Nullable CommunityShaders.Held held) {
 		Index.Shader shader = others != null ? others.find(asked) : null;
 		// What the list says it is now, also after its author was renamed.
 		String id = shader != null ? shader.id() : asked;
@@ -2121,6 +2158,7 @@ public class NavigationDrawer implements ShaderList {
 								shown -> opened(shown, null));
 						case PREVIOUS -> others.openPrevious(versions.older(),
 								shown -> opened(shown, null));
+						case REMOVE -> remove(held);
 						case LIKE -> browse(shader.talk());
 						case REPORT -> browse(report);
 						case HIDE -> hide(id, name, R.string.about_hidden,
@@ -2141,7 +2179,10 @@ public class NavigationDrawer implements ShaderList {
 				: AboutMenu.Entry.PREVIOUS;
 		AboutMenu.show(activity, name, author, shader, licence,
 				example != null, report != null, other,
-				versions != null && versions.changed(), ofOpen || isOpen(example,
+				versions != null && versions.changed(), held == null
+						? null
+						: Formatter.formatShortFileSize(activity,
+						held.bytes()), ofOpen || isOpen(example,
 						shader)
 						? AboutMenu.ofOpen(host::onSaveCopyOfOpen, chosen)
 						: chosen);
@@ -2222,6 +2263,99 @@ public class NavigationDrawer implements ShaderList {
 						}
 					}), null);
 		});
+	}
+
+	// Asked only where something of one's own goes with it.
+	private void remove(@NonNull CommunityShaders.Held held) {
+		String name = held.shader().name();
+		if (!held.changed()) {
+			removeShader(held.shader());
+			return;
+		}
+		new MaterialAlertDialogBuilder(activity)
+				.setTitle(activity.getString(R.string.nav_remove_phone_title,
+						name))
+				.setMessage(R.string.nav_remove_phone_changes)
+				.setPositiveButton(R.string.nav_remove,
+						(d, which) -> removeShader(held.shader()))
+				.setNegativeButton(android.R.string.cancel, null)
+				.show();
+	}
+
+	// The open one closes, as a deleted file does, and Undo opens it.
+	private void removeShader(@NonNull Index.Shader shader) {
+		Runnable reopen = isOpenVersion(shader) ? host.onCloseOpen() : null;
+		List<Index.Shader> going = List.of(shader);
+		others.leaveOut(going);
+		leftOut();
+		tell(activity.getString(R.string.nav_removed_phone, shader.name()),
+				() -> {
+					others.keep(going);
+					if (reopen != null) {
+						reopen.run();
+					}
+				}, () -> {
+					// Shown again meanwhile, by Back: then it stays.
+					if (reopen != null && isOpenVersion(shader)) {
+						others.keep(going);
+					}
+					others.remove(going);
+				});
+	}
+
+	// Those with something of one's own and the open one stay.
+	private void removeAll(@NonNull List<CommunityShaders.Held> held) {
+		List<Index.Shader> going = new ArrayList<>();
+		List<String> changed = new ArrayList<>();
+		String open = null;
+		for (CommunityShaders.Held one : held) {
+			if (one.changed()) {
+				changed.add(one.shader().name());
+			} else if (isOpenVersion(one.shader())) {
+				open = one.shader().name();
+			} else {
+				going.add(one.shader());
+			}
+		}
+		others.leaveOut(going);
+		leftOut();
+		StringBuilder said = new StringBuilder(activity.getResources()
+				.getQuantityString(R.plurals.nav_removed_shaders, going.size(),
+						going.size()));
+		if (changed.size() == 1) {
+			said.append(' ').append(activity.getString(
+					R.string.nav_stays_changed, changed.get(0)));
+		} else if (changed.size() > 1) {
+			said.append(' ').append(activity.getResources().getQuantityString(
+					R.plurals.nav_stay_changed, changed.size(),
+					changed.size()));
+		}
+		if (open != null) {
+			said.append(' ').append(activity.getString(
+					R.string.nav_stays_open, open));
+		}
+		tell(said.toString(), () -> others.keep(going),
+				() -> others.remove(going));
+	}
+
+	private boolean isOpenVersion(@NonNull Index.Shader shader) {
+		List<String> ids = new ArrayList<>(shader.was());
+		ids.add(shader.id());
+		return shown != null && shown.isOf(ids);
+	}
+
+	// "On this phone" with nothing left on it is left for Community.
+	private void leftOut() {
+		Level level = browser.level();
+		if (others != null && others.areIn(level) &&
+				Explore.KEPT.equals(Explore.below(level.path()))) {
+			others.onPhone(held -> {
+				if (!destroyed && held.isEmpty() &&
+						level.equals(browser.level())) {
+					browser.go(level.up());
+				}
+			});
+		}
 	}
 
 	// Only https leaves the app, as the list was read.

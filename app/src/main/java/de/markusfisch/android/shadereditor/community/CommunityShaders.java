@@ -156,6 +156,64 @@ public final class CommunityShaders {
 				: null;
 	}
 
+	/**
+	 * What is on the phone of a shader: the bytes of the ZIPs of its
+	 * versions, and whether one holds unsaved text or chosen values.
+	 */
+	public record Held(Index.Shader shader, long bytes, boolean changed) {
+	}
+
+	/** Those of shaders of which something is on the phone. */
+	public List<Held> held(List<Index.Shader> shaders) {
+		List<Recent> recent = sessions.recent();
+		List<Held> held = new ArrayList<>();
+		for (Index.Shader shader : shaders) {
+			Set<String> sums = new HashSet<>();
+			sums.add(shader.zip().sha256());
+			boolean changed = false;
+			for (Recent version : recent) {
+				if (isOf(version, shader)) {
+					sums.add(sum(version.locator()));
+					changed |= version.unsaved() ||
+							sessions.holdsChoices(version.id());
+				}
+			}
+			long bytes = 0;
+			for (String sum : sums) {
+				bytes += shelf.size(sum);
+			}
+			if (bytes > 0 || changed) {
+				held.add(new Held(shader, bytes, changed));
+			}
+		}
+		return held;
+	}
+
+	/**
+	 * Every version of shaders goes, what was typed and chosen too; a ZIP
+	 * another shader has stays.
+	 */
+	public void remove(List<Index.Shader> shaders) {
+		Set<String> sums = new HashSet<>();
+		for (Index.Shader shader : shaders) {
+			sums.add(shader.zip().sha256());
+			for (Recent version : sessions.recent()) {
+				if (isOf(version, shader)) {
+					sums.add(sum(version.locator()));
+					sessions.forget(version.id());
+				}
+			}
+		}
+		for (Recent other : sessions.recent()) {
+			if (other.locator().kind() == Kind.COMMUNITY) {
+				sums.remove(sum(other.locator()));
+			}
+		}
+		for (String sum : sums) {
+			shelf.drop(sum);
+		}
+	}
+
 	/** The ids of the shaders of which some version is on the phone. */
 	public static Set<String> ids(ProjectSessions sessions, Shelf shelf) {
 		Set<String> ids = new HashSet<>();

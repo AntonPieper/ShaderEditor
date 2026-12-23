@@ -43,6 +43,11 @@ public final class Others {
 		 * newer version on the site is another shader: nothing is
 		 * guessed.
 		 */
+		/** Whether it is some version of the shader with ids. */
+		public boolean isOf(Collection<String> ids) {
+			return id != null && ids.contains(id);
+		}
+
 		public boolean is(Item.Place example, Collection<String> ids,
 				String sha256) {
 			if (example != null) {

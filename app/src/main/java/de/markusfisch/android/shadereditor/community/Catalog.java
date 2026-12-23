@@ -93,6 +93,8 @@ public final class Catalog {
 	// What is on the phone: the checksums of the listed versions found or
 	// brought there, and the ids of those there is any version of.
 	private final Set<String> kept = new HashSet<>();
+	// The ids of the shaders about to be removed: listed as gone already.
+	private final Set<String> leaving = new HashSet<>();
 	private Runnable changed;
 	private Opened opened;
 	private All all;
@@ -429,8 +431,38 @@ public final class Catalog {
 
 	/** Whether some version of shader is on the phone. */
 	public boolean isKept(Index.Shader shader) {
-		return isHere(shader) || kept.contains(shader.id()) ||
-				!Collections.disjoint(kept, shader.was());
+		return !isLeaving(shader) && (isHere(shader) || kept.contains(shader.id()) ||
+				!Collections.disjoint(kept, shader.was()));
+	}
+
+	/** Whether shader is about to be removed. */
+	public boolean isLeaving(Index.Shader shader) {
+		return leaving.contains(shader.id()) ||
+				!Collections.disjoint(leaving, shader.was());
+	}
+
+	/** Shader is about to be removed; nothing of it is touched yet. */
+	public void leave(Index.Shader shader) {
+		leaving.add(shader.id());
+	}
+
+	/** Shader stays after all. */
+	public void stay(Index.Shader shader) {
+		leaving.remove(shader.id());
+		leaving.removeAll(shader.was());
+	}
+
+	/** What was about to be removed stays. */
+	public void stayAll() {
+		leaving.clear();
+	}
+
+	/** Shader was removed from the phone. */
+	public void left(Index.Shader shader) {
+		stay(shader);
+		kept.remove(shader.id());
+		kept.removeAll(shader.was());
+		kept.remove(shader.zip().sha256());
 	}
 
 	/** Whether the version this entry names is on the phone. */

@@ -388,6 +388,8 @@ final class OtherShaders implements FolderSource.Decoration,
 		opening.cancel();
 		link.leave();
 		catalog.setListener(null);
+		// A message that went with the screen deletes nothing.
+		catalog.stayAll();
 	}
 
 	/** The orders to choose from: likes are none until somebody liked one. */
@@ -474,6 +476,65 @@ final class OtherShaders implements FolderSource.Decoration,
 		}
 	}
 
+	/** What is on the phone of the shader the site knows by id, or null. */
+	void held(@NonNull String id,
+			@NonNull Consumer<CommunityShaders.Held> done) {
+		Index.Shader shader = catalog.latest(id);
+		if (shader == null) {
+			done.accept(null);
+		} else {
+			projects.communityHeld(List.of(shader), held ->
+					done.accept(held.isEmpty() ? null : held.get(0)));
+		}
+	}
+
+	/** What "On this phone" lists, as far as it is on the phone. */
+	void onPhone(@NonNull Consumer<List<CommunityShaders.Held>> done) {
+		List<Index.Shader> listed = new ArrayList<>(catalog.standing(
+				Catalog.Order.NAME, null));
+		listed.addAll(catalog.later(Catalog.Order.NAME, null));
+		listed.removeIf(shader -> !catalog.isKept(shader) ||
+				Others.comes(shader.id(), hold.names));
+		projects.communityHeld(listed, done);
+	}
+
+	/**
+	 * Lists shaders as gone from the phone. Nothing is deleted before
+	 * {@link #remove} is run for them, which {@link #keep} forestalls.
+	 */
+	void leaveOut(@NonNull List<Index.Shader> shaders) {
+		for (Index.Shader shader : shaders) {
+			catalog.leave(shader);
+			Index.Shader loading = opening.loading();
+			if (loading != null && loading.id().equals(shader.id())) {
+				opening.cancel();
+			}
+		}
+		changed.run();
+	}
+
+	void keep(@NonNull List<Index.Shader> shaders) {
+		for (Index.Shader shader : shaders) {
+			catalog.stay(shader);
+		}
+		changed.run();
+	}
+
+	/** Deletes those of shaders that were not kept meanwhile. */
+	void remove(@NonNull List<Index.Shader> shaders) {
+		List<Index.Shader> going = new ArrayList<>(shaders);
+		going.removeIf(shader -> !catalog.isLeaving(shader));
+		if (going.isEmpty()) {
+			return;
+		}
+		projects.communityRemove(going, () -> {
+			for (Index.Shader shader : going) {
+				catalog.left(shader);
+			}
+			changed.run();
+		});
+	}
+
 	private void fetch(@NonNull String id,
 			@NonNull Consumer<Projects.Shown> done,
 			@NonNull Runnable failed) {
@@ -488,6 +549,8 @@ final class OtherShaders implements FolderSource.Decoration,
 			failed.run();
 			return;
 		}
+		// A tap on one that is about to be removed keeps it.
+		catalog.stay(shader);
 		boolean here = catalog.isHere(shader);
 		CommunityOpening.Done answer = new CommunityOpening.Done() {
 			@Override

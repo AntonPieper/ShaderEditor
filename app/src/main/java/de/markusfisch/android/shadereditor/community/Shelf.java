@@ -185,6 +185,20 @@ public final class Shelf {
 				new File(kept, sha256).isFile();
 	}
 
+	/** How many bytes the kept ZIP has, 0 where none is kept. */
+	public long size(String sha256) {
+		return SUM.matcher(sha256).matches()
+				? new File(kept, sha256).length()
+				: 0;
+	}
+
+	/** Lets the kept ZIP of a shader go. */
+	public void drop(String sha256) {
+		if (SUM.matcher(sha256).matches()) {
+			new File(kept, sha256).delete();
+		}
+	}
+
 	/** Keeps the ZIP of a shader that was opened. */
 	public void putShader(String sha256, byte[] zip) throws IOException {
 		if (!SUM.matcher(sha256).matches()) {

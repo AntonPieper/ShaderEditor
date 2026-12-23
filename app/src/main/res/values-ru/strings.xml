@@ -1053,4 +1053,24 @@
 		<item quantity="many">%d обновлений</item>
 		<item quantity="other">%d обновления</item>
 	</plurals>
+	<string name="about_remove">Удалить с этого устройства</string>
+	<string name="about_remove_size">%1$s · загрузится снова при открытии</string>
+	<string name="nav_remove_all">Удалить все · %1$s</string>
+	<string name="nav_removed_phone">%1$s: удалено с этого устройства</string>
+	<string name="nav_remove_phone_title">Удалить «%1$s» с этого устройства?</string>
+	<string name="nav_remove_phone_changes">Ваши изменения в нём тоже будут удалены.</string>
+	<string name="nav_stays_changed">«%1$s» остаётся: в нём ваши изменения.</string>
+	<string name="nav_stays_open">«%1$s» остаётся: он открыт.</string>
+	<plurals name="nav_removed_shaders">
+		<item quantity="one">Удалён %d шейдер.</item>
+		<item quantity="few">Удалено %d шейдера.</item>
+		<item quantity="many">Удалено %d шейдеров.</item>
+		<item quantity="other">Удалено %d шейдера.</item>
+	</plurals>
+	<plurals name="nav_stay_changed">
+		<item quantity="one">%d остаётся: в нём ваши изменения.</item>
+		<item quantity="few">%d остаются: в них ваши изменения.</item>
+		<item quantity="many">%d остаются: в них ваши изменения.</item>
+		<item quantity="other">%d остаются: в них ваши изменения.</item>
+	</plurals>
 </resources>

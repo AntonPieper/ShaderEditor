@@ -999,4 +999,20 @@
 		<item quantity="one">%d update</item>
 		<item quantity="other">%d updates</item>
 	</plurals>
+	<string name="about_remove">Remove from this phone</string>
+	<string name="about_remove_size">%1$s · loads again when you open it</string>
+	<string name="nav_remove_all">Remove all · %1$s</string>
+	<string name="nav_removed_phone">%1$s removed from this phone</string>
+	<string name="nav_remove_phone_title">Remove %1$s from this phone?</string>
+	<string name="nav_remove_phone_changes">What you changed in it is deleted too.</string>
+	<string name="nav_stays_changed">%1$s stays: it has your changes.</string>
+	<string name="nav_stays_open">%1$s stays: it is open.</string>
+	<plurals name="nav_removed_shaders">
+		<item quantity="one">%d shader removed.</item>
+		<item quantity="other">%d shaders removed.</item>
+	</plurals>
+	<plurals name="nav_stay_changed">
+		<item quantity="one">%d stays: it has your changes.</item>
+		<item quantity="other">%d stay: they have your changes.</item>
+	</plurals>
 </resources>

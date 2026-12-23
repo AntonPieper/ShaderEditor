@@ -344,6 +344,23 @@ public final class Projects {
 		});
 	}
 
+	/** See {@link CommunityShaders#held}. On main. */
+	public void communityHeld(List<Index.Shader> shaders,
+			Consumer<List<CommunityShaders.Held>> done) {
+		QUEUE.execute(() -> {
+			List<CommunityShaders.Held> held = community().held(shaders);
+			main.post(() -> done.accept(held));
+		});
+	}
+
+	/** See {@link CommunityShaders#remove}. On main. */
+	public void communityRemove(List<Index.Shader> shaders, Runnable done) {
+		QUEUE.execute(() -> {
+			community().remove(shaders);
+			main.post(done);
+		});
+	}
+
 	/**
 	 * Lets the shaders of Community kept beyond {@link Shelf#SHADERS} go,
 	 * once one was fetched with no session. On main.

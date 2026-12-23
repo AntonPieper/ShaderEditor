@@ -421,6 +421,29 @@ public final class ProjectSessions {
 	}
 
 	/**
+	 * Remove session id with its unsaved text, which somebody said to
+	 * delete: only for a project of files that are elsewhere.
+	 */
+	public synchronized boolean forget(String id) {
+		if (file(id, null) == null) {
+			return true;
+		}
+		File drafts;
+		try {
+			drafts = new File(resolved(id), DRAFTS);
+		} catch (IOException e) {
+			return false;
+		}
+		File[] held = isLink(drafts) ? null : disk.list(drafts);
+		if (held != null) {
+			for (File file : held) {
+				delete(file);
+			}
+		}
+		return remove(id);
+	}
+
+	/**
 	 * Forget session id, which has no unsaved text. The folder of its
 	 * journal is removed only empty, and before anything else: when it holds
 	 * a file, also one no listing shows, it stays, and with it everything
