@@ -21,7 +21,6 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -41,6 +40,7 @@ import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.NameView;
 import de.markusfisch.android.shadereditor.widget.SignatureView;
@@ -622,7 +622,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 
 	public void setVisible(boolean visible) {
 		boolean code = hasText && !covered && !inFind();
-		boolean keyboard = isKeyboardOpen();
+		boolean keyboard = SoftKeyboard.takesRoom(extraKeysView);
 		boolean shown = visible && code &&
 				(!ShaderEditorApp.preferences.autoHideExtraKeys() || keyboard);
 		boolean changed = shown !=
@@ -660,12 +660,6 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			}
 		}
 		return false;
-	}
-
-	// An on-screen keyboard is open, docked or floating.
-	private boolean isKeyboardOpen() {
-		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(extraKeysView);
-		return insets != null && insets.isVisible(WindowInsetsCompat.Type.ime());
 	}
 
 	private record Key(@NonNull CharSequence label,

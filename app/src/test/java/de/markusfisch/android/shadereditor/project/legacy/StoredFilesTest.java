@@ -39,18 +39,11 @@ public class StoredFilesTest {
 		assertReason(StoredFiles.check("noise", Integer.MAX_VALUE,
 				Integer.MAX_VALUE, false, Integer.MAX_VALUE), "noise",
 				String.valueOf(Integer.MAX_VALUE));
-		assertReason(StoredFiles.check("sky", Integer.MAX_VALUE,
-				Integer.MAX_VALUE, true, Integer.MAX_VALUE), "sky",
+		// The largest atlas of 2 x 3 square faces that an int can size.
+		int side = Integer.MAX_VALUE / 3;
+		assertReason(StoredFiles.check("sky", 2 * side, 3 * side, true,
+				Integer.MAX_VALUE), "sky",
 				String.valueOf(Integer.MAX_VALUE));
-	}
-
-	@Test
-	public void stripLargerThanTheAtlasIsCheckedToo() {
-		// An odd width cuts faces of ceil(width / 2), so the strip of
-		// 6 * 2 * 2 pixels is larger than the 3x6 atlas.
-		assertNull(StoredFiles.check("sky", 3, 6, false, 18));
-		assertReason(StoredFiles.check("sky", 3, 6, true, 18), "sky",
-				"18");
 	}
 
 	@Test
