@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -287,6 +289,24 @@ public class FindingTest {
 				false), "ben", "");
 		assertEquals("by ben", finding.find("fog", 10).sections().get(0)
 				.rows().get(0).detail());
+	}
+
+	// A search looks through a place from its row, whose key therefore
+	// begins that of every file found there. Only the row itself is drawn
+	// as a place's row, which shows what no file has.
+	@Test
+	public void whatIsFoundInAPlaceIsNotTheRowOfThePlace() {
+		Row place = Explore.heading(Explore.EXAMPLES, "Examples", "line");
+		Finding finding = new Finding(words());
+		finding.add(new Finding.Root("abcd1234", place.key() + "/", Set.of(),
+				Set.of(), Set.of(), null, item -> null, true, false),
+				items("Wallpapers/Rain/main.frag"));
+
+		assertTrue(Explore.isLine(place));
+		assertNotNull(place.picture().inside());
+		List<Row> found = rows(finding, "rain");
+		assertEquals(1, found.size());
+		assertFalse(found.get(0).key(), Explore.isLine(found.get(0)));
 	}
 
 	private static Finding.Root root(boolean explore, boolean near) {

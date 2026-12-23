@@ -354,6 +354,7 @@
 	<string name="nav_new_count">%d new</string>
 	<string name="nav_others_loading">Loading what other people made…</string>
 	<string name="nav_others_offline">No connection.</string>
+	<string name="nav_others_hidden">Hidden shaders come back in Settings, under “Hidden in Explore”.</string>
 	<string name="nav_others_grey">No connection. The grey ones need one.</string>
 	<string name="nav_others_failed">The site cannot be reached now.</string>
 	<string name="nav_others_newer_app">What other people made needs a newer ShaderEditor</string>
