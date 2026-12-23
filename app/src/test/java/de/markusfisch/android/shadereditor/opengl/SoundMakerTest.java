@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
@@ -19,7 +20,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -37,6 +38,10 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 public class SoundMakerTest {
 	private static final int BLOCK = SoundPlayer.BLOCK;
 	private static final String MAIN = "void main() {}";
+	// A sound that reads the block before; what else it reads keeps its
+	// blocks from being made ahead.
+	private static final String PAST = "uniform sampler2D backbuffer; " +
+			"uniform vec2 touch; uniform float time, reads;";
 	private static final String ES3 = "GL_EXT_color_buffer_half_float";
 
 	private static final class Host implements EngineHost, SoundPlayer.Opener,
@@ -181,13 +186,34 @@ public class SoundMakerTest {
 		final List<Draw> blocks = Collections.synchronizedList(
 				new ArrayList<>());
 		final Semaphore read = new Semaphore(0);
+		// The first sample of the block that a texture holds.
+		private final Map<Integer, Integer> holds = new HashMap<>();
+		// The first sample of each block that read another than the one
+		// before it.
+		final List<Integer> lost = Collections.synchronizedList(
+				new ArrayList<>());
+
+		@Override
+		void clear(int mask) {
+			super.clear(mask);
+			holds.remove(target());
+		}
 
 		@Nullable
 		@Override
 		String readFloats(int width, int height,
 				@NonNull java.nio.Buffer buffer) {
 			var message = super.readFloats(width, height, buffer);
-			blocks.add(draws.get(draws.size() - 1));
+			var draw = draws.get(draws.size() - 1);
+			int sample = (int) draw.uniforms().get("soundSample")[0];
+			if (sample != 0 && draw.uniforms().containsKey("reads") &&
+					!Integer.valueOf(sample - BLOCK).equals(holds.get(
+							draw.units().get(programs.get(draw.program())
+									.getTextureUnit("backbuffer"))))) {
+				lost.add(sample);
+			}
+			holds.put(draw.target(), sample);
+			blocks.add(draw);
 			read.release();
 			return message;
 		}
@@ -205,6 +231,9 @@ public class SoundMakerTest {
 	private final Semaphore contextClosed = new Semaphore(0);
 	private final AtomicInteger contexts = new AtomicInteger();
 	private int version = 3;
+	// What happens while the sound is not built yet, on its thread.
+	private Runnable opening = () -> {
+	};
 	private final EngineSound sound = new EngineSound(host, inputs, () -> {
 		contexts.incrementAndGet();
 		return new SoundContext() {
@@ -216,6 +245,7 @@ public class SoundMakerTest {
 
 			@Override
 			public int open() {
+				opening.run();
 				return version;
 			}
 
@@ -386,39 +416,108 @@ public class SoundMakerTest {
 		assertEquals(was.units().get(unit), now.units().get(newUnit));
 	}
 
-	// The mark is set at sample 0 and handed on from block to block.
 	@Test
 	public void anUnusedOutputKeepsTheBlockBefore() {
-		var marked = new HashSet<Integer>();
-		var heard = Collections.synchronizedList(new ArrayList<Boolean>());
-		device.floats = draw -> {
-			Integer before = draw.units().get(device.programs.get(
-					draw.program()).getTextureUnit("backbuffer"));
-			boolean on = draw.uniforms().get("soundSample")[0] == 0 ||
-					marked.contains(before);
-			if (on) {
-				marked.add(draw.target());
-			} else {
-				marked.remove(draw.target());
-			}
-			heard.add(on);
-			return new float[]{on ? .2f : 0, on ? .2f : 0, 0, 0};
-		};
 		String song = lines("#version 300 es", "uniform int soundSample;",
-				"uniform sampler2D backbuffer;", "uniform vec2 touch;",
-				"layout(location = 0) out vec4 color;");
+				PAST, "layout(location = 0) out vec4 color;");
 		sound.show(shaderOf(song + MAIN), true);
 		sound.setAudible(true);
 		until(5);
-		int old = device.blocks.get(0).program();
+		int last = device.blocks.size() - 1;
 		sound.show(shaderOf(song + lines(
 				"layout(location = 1) out vec4 unused;", MAIN)), true);
-		int at = 5;
-		while (device.blocks.get(device.blocks.size() - 1).program() == old) {
-			until(++at);
+		int first = untilAnotherProgram(last);
+		assertNotEquals(0, device.sample(first));
+		until(first + 4);
+		assertEquals(List.of(), device.lost);
+	}
+
+	// The first pictures are drawn while the sound is still built.
+	@Test
+	public void aSoundWithAPastBeginsAtItsFirstSampleHoweverLate() {
+		opening = () -> sound.heard(Playback.Draw.FRAME, .25f);
+		sound.setAudible(true);
+		show(PAST);
+		until(5);
+		assertEquals(0, device.sample(0));
+		assertEquals(4 * BLOCK, device.sample(4));
+		assertEquals(List.of(), device.lost);
+	}
+
+	@Test
+	public void anEditBeforeTheFirstBlockLosesNoPast() {
+		opening = () -> {
+			sound.heard(Playback.Draw.FRAME, .25f);
+			show(PAST, "uniform float b;");
+		};
+		sound.setAudible(true);
+		show(PAST);
+		until(5);
+		assertEquals(0, device.sample(0));
+		assertEquals(List.of(), device.lost);
+	}
+
+	// Silent, the picture's time went on, and no block was made of it.
+	@Test
+	public void aSoundWithAPastBeginsAnewAfterItWasNotMade() {
+		show(PAST);
+		sound.setAudible(true);
+		until(5);
+		silentForASecond();
+		int made = device.blocks.size();
+		sound.setAudible(true);
+		until(made + 4);
+		assertEquals(0, device.sample(made));
+		assertEquals(List.of(), device.lost);
+	}
+
+	// One without a past is the same at any sample.
+	@Test
+	public void aSoundWithoutAPastGoesOnWithThePicture() {
+		show("uniform vec2 touch;");
+		sound.setAudible(true);
+		until(5);
+		silentForASecond();
+		int made = device.blocks.size();
+		sound.setAudible(true);
+		until(made + 1);
+		assertTrue(device.sample(made) > 48000);
+	}
+
+	private void silentForASecond() {
+		sound.setAudible(false);
+		host.take.release(100);
+		host.closed.acquireUninterruptibly();
+		host.take.drainPermits();
+		sound.heard(Playback.Draw.FRAME, 1);
+	}
+
+	// An edit that begins to read the block before has none to go on from;
+	// one that stops to read it needs none.
+	@Test
+	public void anEditThatBeginsToReadThePastBeginsAnew() {
+		show("uniform vec2 touch;");
+		sound.setAudible(true);
+		until(5);
+		int last = device.blocks.size() - 1;
+		show(PAST);
+		int first = untilAnotherProgram(last);
+		assertEquals(0, device.sample(first));
+		until(first + 5);
+		assertEquals(List.of(), device.lost);
+		last = device.blocks.size() - 1;
+		show("uniform vec2 touch;");
+		assertNotEquals(0, device.sample(untilAnotherProgram(last)));
+	}
+
+	// The first block of a program that did not draw block last.
+	private int untilAnotherProgram(int last) {
+		int old = device.blocks.get(last).program();
+		int at = last;
+		while (device.blocks.get(at).program() == old) {
+			until(++at + 1);
 		}
-		until(device.blocks.size() + 3);
-		assertFalse(heard.contains(false));
+		return at;
 	}
 
 	@Test

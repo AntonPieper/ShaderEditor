@@ -78,6 +78,8 @@ final class SoundMaker {
 	// Built and not heard yet.
 	@Nullable
 	private PlanRuntime next;
+	// The first sample after the block drawn last.
+	private long due;
 
 	// told is run on the sound's thread when diagnostics are new.
 	SoundMaker(@NonNull EngineHost host, @NonNull EngineInputs inputs,
@@ -242,7 +244,7 @@ final class SoundMaker {
 			return;
 		}
 		built = errors;
-		if (current == null || current.needsFrame()) {
+		if (current == null || current.needsFrame() || lacksPast(next)) {
 			swap();
 		} else {
 			// What was made ahead of it is made again.
@@ -277,7 +279,15 @@ final class SoundMaker {
 		stopSources();
 	}
 
+	// A sound that reads the block before begins anew at sample 0 where
+	// first does not follow the one it drew last.
 	private void make(long first) {
+		if (first != 0 && (lacksPast(current) ||
+				first != due && current.readsItself())) {
+			player.restart();
+			return;
+		}
+		due = first + BLOCK;
 		if (first == 0) {
 			current.restart();
 			if (next != null) {
@@ -387,6 +397,11 @@ final class SoundMaker {
 			}
 		}
 		return errors;
+	}
+
+	// Whether it reads the block before and has none: its targets are new.
+	private static boolean lacksPast(@NonNull PlanRuntime build) {
+		return build.needsFrame() && build.readsItself();
 	}
 
 	private static boolean isAhead(@NonNull PlanRuntime build) {
