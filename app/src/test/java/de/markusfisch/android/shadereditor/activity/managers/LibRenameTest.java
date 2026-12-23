@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Rule;
@@ -79,7 +80,7 @@ public class LibRenameTest {
 		open();
 		assertEquals(List.of(path("passes/blur.frag")),
 				needs("main.frag"));
-		assertEquals(List.of(), needs("near.glsl"));
+		assertEquals(List.of(path("main.frag")), needs("near.glsl"));
 		// A manifest marks the folder too.
 		open("shader-project.json", "{}");
 		assertEquals(List.of(), needs("main.frag"));
@@ -97,6 +98,27 @@ public class LibRenameTest {
 		disk.settle();
 		assertFalse(disk.has("shader-project.json"));
 		assertTrue(disk.has("main.frag"));
+	}
+
+	@Test
+	public void theRenameSaysWhatTheManifestNamesNow() throws IOException {
+		open();
+		rename("main.frag", "a.frag");
+		assertEquals(path("a.frag"), named());
+		rename("a.frag", "b.frag");
+		assertEquals(path("b.frag"), named());
+		// Back to main.frag, the manifest it made is gone.
+		rename("b.frag", "main.frag");
+		assertNull(named());
+		rename("near.glsl", "far.glsl");
+		assertNull(named());
+	}
+
+	private ProjectPath named() {
+		ProjectPath[] told = {null};
+		project.manifestNamed(file -> told[0] = file);
+		disk.settle();
+		return told[0];
 	}
 
 	@Test
@@ -129,7 +151,7 @@ public class LibRenameTest {
 		OpenProject.Readers[] told = {null};
 		project.readers(path(path), () -> true, read -> told[0] = read);
 		disk.settle();
-		return told[0].needs();
+		return told[0].users();
 	}
 
 	private void open(String... more) throws IOException {
