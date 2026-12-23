@@ -78,6 +78,30 @@ public class UpdateLinesTest {
 		assertFalse(main.canUndo());
 	}
 
+	// It is a step like any other there: nothing else has to go back.
+	@Test
+	public void aShaderWithoutAFolderIsTakenBackByItself() {
+		OpenProject.FolderTexts one = new OpenProject.FolderTexts(
+				Map.of(MAIN, main.text()), Map.of(), List.of(), null,
+				file -> null);
+		new UpdateLines(null, new FileFixes.Host() {
+			@Override
+			public FileLinks links() {
+				return null;
+			}
+
+			@Override
+			public Document document() {
+				return main;
+			}
+		}, null).write(UpdateLines.find(one), one, documents::get);
+		assertEquals(NOW, main.text().toString());
+
+		main.undo();
+
+		assertEquals(OLD, main.text().toString());
+	}
+
 	private OpenProject.FolderTexts folder() {
 		Map<ProjectPath, Text> texts = new LinkedHashMap<>();
 		texts.put(MAIN, main.text());

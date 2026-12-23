@@ -21,7 +21,8 @@ public final class OldLines {
 	private static final Pattern OF_OUTPUT = Pattern.compile(
 			"\\s(format=[^\\s/]+|initial=\"[^\"]*\")");
 	private static final Pattern EMPTY = Pattern.compile(
-			"\\s*#\\s*pragma\\s+se\\s+target\\s*(//.*|/\\*.*)?");
+			"\\s*#\\s*pragma\\s+se\\s+target\\s*(//.*|/\\*.*)?",
+			Pattern.DOTALL);
 
 	private static final Pattern BACKBUFFER = Pattern.compile(
 			"\\bbackbuffer\\b");
@@ -157,18 +158,20 @@ public final class OldLines {
 		return null;
 	}
 
-	// The line of what it is above is the declaration's own then.
+	// Right above the declaration, whatever stands before it on its line,
+	// as that may end a comment.
 	private void above(int line, String name, String says, String end) {
 		String text = lines.get(line);
 		Matcher declared = PassOutputs.DECLARATION.matcher(code.get(line));
 		int at = 0;
-		for (boolean first = true; declared.find(); first = false) {
-			if (!first && declared.group(4).split("\\W", 2)[0].equals(name)) {
+		while (declared.find()) {
+			if (declared.group(4).split("\\W", 2)[0].equals(name)) {
 				at = declared.start();
 			}
 		}
-		lines.set(line, (at > 0 ? text.substring(0, at).stripTrailing() +
-				end + "\n" : "") + says + text.substring(at));
+		String before = text.substring(0, at).stripTrailing();
+		lines.set(line, before.isEmpty() ? says + text
+				: before + end + "\n" + says + text.substring(at));
 	}
 
 	// Why what name starts as is another picture now, or null: of several
