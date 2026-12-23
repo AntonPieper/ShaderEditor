@@ -66,7 +66,7 @@ public final class LibraryAdd {
 	// The file made and, for a copy, what runs and where the file in the
 	// editor was.
 	private record Place(@NonNull ProjectPath runs,
-			@NonNull Document.Selection selection, @Nullable Object state) {
+			@NonNull Document.Selection selection, @Nullable int[] state) {
 	}
 
 	private record Added(@NonNull ProjectPath path, @Nullable Place place) {
@@ -145,7 +145,7 @@ public final class LibraryAdd {
 	public void saveCopy(@NonNull OpenProject project,
 			@NonNull ProjectPath entry, @NonNull ProjectPath shown,
 			@NonNull List<ProjectPath> paths, @NonNull Projects.Looks looks,
-			@NonNull Document.Selection selection, @Nullable Object state) {
+			@NonNull Document.Selection selection, @Nullable int[] state) {
 		if (copying) {
 			return;
 		}

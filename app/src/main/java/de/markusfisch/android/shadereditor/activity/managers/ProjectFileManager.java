@@ -331,7 +331,7 @@ public final class ProjectFileManager {
 		project.setBeforeReading(() -> endTuning(true));
 		editor.showDocument(document, project.syntax(path),
 				project.scope(path, UniformTable.builtins()),
-				project.editorState(path),
+				project.scroll(path),
 				holds.projects().isLibrary(key) &&
 						Library.convertsShaderToy(path));
 		listener.onShown(shown);
@@ -459,7 +459,7 @@ public final class ProjectFileManager {
 		if (drawn != null) {
 			holds.setDrawn(project, drawn);
 		}
-		project.setEditorState(left.getPath(), editor.getDocumentState());
+		project.keepPlace(left.getPath(), editor.getDocumentState());
 		project.setListener(null, null);
 		project.setBeforeReading(null);
 		holds.release(project);
@@ -506,6 +506,8 @@ public final class ProjectFileManager {
 		// Back in front, a bar that is still shown is pointed out again.
 		pointed = null;
 		if (file != null) {
+			file.getProject().keepPlace(file.getPath(),
+					editor.getDocumentState());
 			file.getProject().flush(() -> {
 			});
 		}
@@ -518,7 +520,7 @@ public final class ProjectFileManager {
 		if (saved == null) {
 			return null;
 		}
-		saved.getProject().setEditorState(saved.getPath(),
+		saved.getProject().keepPlace(saved.getPath(),
 				editor.getDocumentState());
 		if (key == null) {
 			return null;

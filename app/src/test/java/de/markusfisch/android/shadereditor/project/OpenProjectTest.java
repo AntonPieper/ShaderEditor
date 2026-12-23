@@ -5871,7 +5871,7 @@ public class OpenProjectTest {
 		OpenProject opened = open();
 		write("other.glsl", "void main() {}\n");
 		write("copy.glsl", "#ifdef A\nvoid main() {}\n#endif\n");
-		Object scrolled = new int[]{0, 120};
+		int[] scrolled = {0, 120};
 
 		opened.takeCopy(path("copy.glsl"), path("copy.glsl"),
 				new Document.Selection(12, 12), scrolled, () -> {
@@ -5880,7 +5880,7 @@ public class OpenProjectTest {
 
 		Document copy = opened.document(path("copy.glsl"));
 		assertEquals(new Document.Selection(12, 12), copy.selection());
-		assertSame(scrolled, opened.editorState(path("copy.glsl")));
+		assertArrayEquals(scrolled, opened.scroll(path("copy.glsl")));
 	}
 
 	@Test
@@ -5908,6 +5908,76 @@ public class OpenProjectTest {
 				});
 		settle();
 		assertEquals(path("main.glsl"), opened.running());
+	}
+
+	@Test
+	public void aFileComesBackWhereItWasLeft() throws IOException {
+		budget = 0;
+		OpenProject project = open();
+		write("lib/a.glsl", "float a;\nfloat b;\n");
+		write("main.glsl", "void main() {}\n");
+		Document a = shown(project, "lib/a.glsl");
+		a.select(4, 11);
+		project.keepPlace(path("lib/a.glsl"), new int[]{3, 40});
+
+		shown(project, "main.glsl");
+		settle();
+		// Its document left memory; the place did not.
+		assertNull(project.document(path("lib/a.glsl")));
+		assertEquals(new Document.Selection(4, 11),
+				shown(project, "lib/a.glsl").selection());
+		assertArrayEquals(new int[]{3, 40},
+				project.scroll(path("lib/a.glsl")));
+	}
+
+	@Test
+	public void aPlaceFollowsRenamesAndGoesWithItsFile() throws IOException {
+		budget = 0;
+		OpenProject project = open();
+		write("lib/noise/a.glsl", "float a;\n");
+		write("main.glsl", "void main() {}\n");
+		ProjectPath a = path("lib/noise/a.glsl");
+		shown(project, a.toString()).select(2, 2);
+		project.keepPlace(a, new int[]{0, 7});
+		shown(project, "main.glsl");
+
+		assertTrue(this.<OpenProject.Moved>await(done -> project.rename(
+				path("lib"), path("include"), done)) instanceof
+				OpenProject.Renamed);
+		ProjectPath moved = path("include/noise/a.glsl");
+		assertArrayEquals(new int[]{0, 7}, project.scroll(moved));
+		assertNull(project.scroll(a));
+		assertEquals(new Document.Selection(2, 2),
+				shown(project, moved.toString()).selection());
+
+		assertTrue(this.<OpenProject.Moved>await(done -> project.delete(
+				path("include"), Map.of(), done)) instanceof
+				OpenProject.Deleted);
+		assertNull(project.scroll(moved));
+		// A file of the same name is another one.
+		write(moved.toString(), "float a;\n");
+		assertEquals(new Document.Selection(0, 0),
+				shown(project, moved.toString()).selection());
+	}
+
+	@Test
+	public void aPlaceBeyondATextMadeShorterElsewhereIsItsEnd()
+			throws IOException {
+		budget = 0;
+		OpenProject project = open();
+		write("a.glsl", "float aVeryLongName;\n");
+		write("main.glsl", "void main() {}\n");
+		shown(project, "a.glsl").select(5, 18);
+		project.keepPlace(path("a.glsl"), new int[]{0, 900});
+		shown(project, "main.glsl");
+		settle();
+
+		write("a.glsl", "int i;\n");
+		assertEquals(new Document.Selection(5, 7),
+				shown(project, "a.glsl").selection());
+		// Gone, nothing is kept of it.
+		project.keepPlace(path("gone.glsl"), new int[]{1, 1});
+		assertNull(project.scroll(path("gone.glsl")));
 	}
 
 	private Document document(OpenProject project, String path) {
