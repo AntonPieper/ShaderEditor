@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<!-- The page of the fonts lists the libraries too in this build. -->
+	<string name="font_licences">Licences</string>
+	<string name="git_clone_more">Clone repository…</string>
+	<string name="git_clone_title">Clone repository</string>
+	<string name="git_clone">Clone</string>
+	<string name="git_address">Address</string>
+	<string name="git_folder">Folder</string>
+	<string name="git_cloning">Cloning %s</string>
+	<string name="git_connecting">Connecting to %s…</string>
+	<string name="git_receiving">Receiving objects: %1$d of %2$d</string>
+	<string name="git_resolving">Resolving deltas: %1$d of %2$d</string>
+	<string name="git_checking_out">Checking out files: %1$d of %2$d</string>
+	<string name="git_not_an_address">This is not an address of a repository</string>
+	<string name="git_not_https">Enter the address that starts with https://</string>
+	<string name="git_no_repository">%s shows no public repository at this address</string>
+	<string name="git_no_connection">No connection</string>
+	<string name="git_unreachable">%s cannot be reached</string>
+	<string name="git_broken">The connection broke off. Nothing was kept</string>
+	<string name="git_no_storage">Not enough storage. Nothing was kept</string>
+	<string name="git_not_cloned">Not cloned: %s</string>
+	<string name="git_repository">Git repository</string>
+	<string name="git_repository_spoken">Repository, %s</string>
+	<string name="git_pull">Pull</string>
+	<string name="git_pulling">Pulling %s…</string>
+	<string name="git_up_to_date">Already up to date</string>
+	<string name="git_not_pulled_offline">Not pulled: no connection</string>
+	<string name="git_not_pulled">Not pulled: %s</string>
+	<string name="git_storage_full">not enough storage</string>
+	<string name="git_merge_open">a merge is open</string>
+	<string name="git_changed_here">Not pulled: %s is changed here too</string>
+	<plurals name="git_pulled">
+		<item quantity="one">Pulled: %d file changed</item>
+		<item quantity="other">Pulled: %d files changed</item>
+	</plurals>
+	<plurals name="git_changed_here_more">
+		<item quantity="one">Not pulled: %1$s and %2$d more are changed here too</item>
+		<item quantity="other">Not pulled: %1$s and %2$d more are changed here too</item>
+	</plurals>
+</resources>

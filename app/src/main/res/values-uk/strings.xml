@@ -995,8 +995,8 @@
 	<string name="not_shared">Не надіслано: %s</string>
 	<string name="full_screen">На весь екран</string>
 	<string name="full_screen_end">Вийти з повноекранного режиму</string>
-	<string name="full_screen_back_ends">Назад — вийти з повноекранного режиму</string>
-	<string name="full_screen_back_shows">Назад покаже її</string>
+	<string name="full_screen_hint">«Назад» показує цю панель.\nЩе раз «Назад» — вихід із повноекранного режиму.</string>
+	<string name="full_screen_show">Показати</string>
 	<string name="full_screen_failed">На весь екран, %1$s</string>
 	<plurals name="full_screen_errors">
 		<item quantity="one">%d помилка</item>

@@ -990,8 +990,8 @@
 	<string name="not_shared">Не отправлено: %s</string>
 	<string name="full_screen">Полный экран</string>
 	<string name="full_screen_end">Выйти из полноэкранного режима</string>
-	<string name="full_screen_back_ends">Назад — выйти из полноэкранного режима</string>
-	<string name="full_screen_back_shows">Назад покажет её</string>
+	<string name="full_screen_hint">«Назад» показывает эту панель.\nЕщё раз «Назад» — выход из полноэкранного режима.</string>
+	<string name="full_screen_show">Показать</string>
 	<string name="full_screen_failed">Полный экран, %1$s</string>
 	<plurals name="full_screen_errors">
 		<item quantity="one">%d ошибка</item>
