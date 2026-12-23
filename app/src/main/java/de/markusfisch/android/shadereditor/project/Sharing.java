@@ -129,24 +129,35 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		for (ProjectPath folder : libraries(walk, paths, manifests)) {
 			add(walk, folder, taken, missing, Integer.MAX_VALUE);
 		}
+		// The manifest that is to name entry: the one of its project, and
+		// the top's where the top is a project that holds it.
+		ProjectPath marker = ProjectManifest.marker(entry, walk.noProject(),
+				walk::exists);
+		ProjectPath project = marker != null
+				? ProjectManifest.beside(marker) : null;
 		for (ProjectPath manifest : manifests) {
 			String at = manifest.toString();
-			boolean root = manifest.equals(ProjectManifest.FILE);
+			// entry as this manifest names it, or null where it names none.
+			ProjectPath named = manifest.equals(ProjectManifest.FILE) ? entry
+					: manifest.equals(project) ? ProjectPath.of(entry.toString()
+					.substring(manifest.getFolder().length() + 1)) : null;
 			ProjectFiles.Read own = walk.read(manifest);
 			// A main.frag marks the folder. It does so in the copy too
 			// where it is there, and where it runs or runs nothing.
 			if (own instanceof ProjectFiles.Content content) {
-				taken.put(at, root ? naming(content.bytes(), entry)
+				taken.put(at, named != null ? naming(content.bytes(), named)
 						: content.bytes());
 				continue;
 			} else if (own != null) {
 				missing.add(at);
 			}
-			if (root && !entry.equals(ProjectManifest.MAIN) ||
+			if (named != null && !named.equals(ProjectManifest.MAIN) ||
 					!taken.containsKey(at.replace(
 							ProjectManifest.FILE.toString(),
 							ProjectManifest.MAIN.toString()))) {
-				taken.put(at, ProjectManifest.standIn(manifest, entry));
+				taken.put(at, named != null
+						? ProjectManifest.standIn(ProjectManifest.FILE, named)
+						: ProjectManifest.standIn(manifest, entry));
 			}
 		}
 		return new Sharing(entry, taken, missing);
@@ -215,7 +226,7 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		}
 	}
 
-	// The root's manifest with entry as its entry.
+	// A project's manifest with entry as its entry.
 	private static byte[] naming(byte[] manifest, ProjectPath entry) {
 		ProjectManifest read = parse(manifest);
 		if (read == null || read.entry().equals(entry) ||
