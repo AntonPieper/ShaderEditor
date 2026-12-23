@@ -45,8 +45,6 @@ public class HeaderSlideTest {
 	private View drawer;
 	private FolderBrowser browser;
 
-	// On Android 6, and so in a sandbox of its own: the projects of a
-	// process stay where the first test made them.
 	// A level with a line under the path is higher at its header. The
 	// level left must not jump down by it: the height goes with the slide.
 	@Test
