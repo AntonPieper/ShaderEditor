@@ -11,7 +11,7 @@ Status: design for the offline import decided on 2026-11-15. Nothing here uses t
 - **Pasting a single tab** works as it does today.
 - **Frame time.** `iTimeDelta` and `iFrameRate` are two builtins of the app, `timeDelta` and `frameRate`, with ShaderToy's rules; every shader may use them.
 - **Checked against the site itself.** The mapping was read in the script ShaderToy's own pages run, in a browser, without a login or a key (2026-11-15). Section 7 says what that covered and what is still unverified.
-- **Several tabs without JSON** (copying each tab's code on the phone) need a small form in the New sheet. The converter for it is built and tested; the form waits until the New sheet is free to change.
+- **Several tabs without JSON** (copying each tab's code on the phone) need a small form in the New sheet. The converter for it is built and tested; the form is not wanted (section 8).
 - **GLSL.** An import is always `#version 300 es`, as ShaderToy is. A phone with OpenGL ES 2.0 only cannot run it and the app says so.
 
 ## 1. What a person can get out of ShaderToy
@@ -357,3 +357,12 @@ The app is offered for `.json` files (types `application/json`, `text/json`) onl
   - The licence of ShaderToy's own textures, cubemaps, volumes, music and videos. The how-to documents how to fetch them through the API and says nothing of their licence.
   - `iSampleRate` on a given device; the app says 44100.
   - Whether a 16-bit buffer is enough for a given shader.
+
+## 8. Decisions of the owner after the offline import
+
+- 2026-11-15: import offline now, and ask ShaderToy's operators before anything uses their API.
+- 2026-12-06: with internet access the integration can be better; build it without waiting for their answer (built as opening a link through the documented API with the user's own key).
+- 2026-12-19: very few people have the status that grants a key, and copying code by hand is "an awful way for mobile": it does not work well with several passes, and opening the shader's page can make the phone lag.
+
+So a way in is good enough only when a link suffices, every pass comes along and the shader's page is never opened. Only the documented API does that, and the site's own endpoint stays unused, because it would pass over the authors' choice of "Public + API". The link import with a user's key is not landed; this is parked until the operators answer or somebody holds a key for the app.
+

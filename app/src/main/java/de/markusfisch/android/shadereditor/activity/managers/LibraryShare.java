@@ -62,25 +62,40 @@ final class LibraryShare {
 		float quality = file.getQuality();
 		ProjectPath running = project.running();
 		project.share(UniformTable.builtins(), file.getPath(),
-				(shared, problem) -> {
-					if (!answers()) {
-						return;
-					} else if (shared == null) {
-						failed(problem);
-						return;
-					}
-					String name = name(shared.entry(), library || file.isSingle()
-							? null
-							: project.name());
-					// What another folder runs at is known of what runs.
-					Runnable send = () -> send(shared, name, library,
-							shared.entry().equals(running) ? quality : 1f);
-					if (shared.missing().isEmpty()) {
-						send.run();
-					} else {
-						ask(shared, send);
-					}
-				});
+				(shared, problem) -> shared(shared, problem, library ||
+						file.isSingle() ? null : project.name(), library,
+						// What another folder runs at is known of what runs.
+						shared != null && shared.entry().equals(running)
+								? quality
+								: 1f));
+	}
+
+	/** Share whole, a shader somebody else made or an example, as it is. */
+	void share(@NonNull Projects.Whole whole) {
+		if (sharing) {
+			return;
+		}
+		sharing = true;
+		projects.share(whole, UniformTable.builtins(), (shared, problem) ->
+				shared(shared, problem, null, false, 1f));
+	}
+
+	// root: the name of the project's folder, or null.
+	private void shared(@Nullable Sharing shared, @Nullable String problem,
+			@Nullable String root, boolean library, float quality) {
+		if (!answers()) {
+			return;
+		} else if (shared == null) {
+			failed(problem);
+			return;
+		}
+		String name = name(shared.entry(), root);
+		Runnable send = () -> send(shared, name, library, quality);
+		if (shared.missing().isEmpty()) {
+			send.run();
+		} else {
+			ask(shared, send);
+		}
 	}
 
 	// As the drawer calls it: a main.frag by its folder; root is the

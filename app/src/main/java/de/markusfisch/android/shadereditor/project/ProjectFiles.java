@@ -27,6 +27,12 @@ public interface ProjectFiles {
 	// null when there is no file at path.
 	Read read(ProjectPath path);
 
+	// Whether a file is at path, whether or not it can be read; a store
+	// that reads a stream reads no more than a buffer of it.
+	default boolean exists(ProjectPath path) {
+		return read(path, 0) != null;
+	}
+
 	// Fails with TOO_LARGE past limit bytes; a store that reads a stream
 	// stops after limit bytes and a buffer.
 	default Read read(ProjectPath path, long limit) {

@@ -422,7 +422,6 @@ final class CodeViewSourceEditor {
 
 	/** Show text in place of the old one, without history and errors. */
 	public void setText(@NonNull String text) {
-		scope = Knowledge.Scope.NONE;
 		show(new Document(Text.of(text)), GLSL);
 		convert = true;
 		inserted.add(document.text());
@@ -965,6 +964,9 @@ final class CodeViewSourceEditor {
 	}
 
 	private void release() {
+		// An analysis may still end after this: it asks nobody.
+		scope.close();
+		scope = Knowledge.Scope.NONE;
 		document.removeListener(documentListener);
 		styles.close();
 		marks.close();
@@ -1378,7 +1380,7 @@ final class CodeViewSourceEditor {
 			return true;
 		}
 		HostCompletion.Offer offer = HostCompletion.offer(text, column,
-				links.file(), links, links.drawnFormats());
+				links.file(), links, links.drawnFormats(), scope.stage());
 		if (offer.choices().isEmpty()) {
 			// A name typed whole is shown as if the caret rested in it.
 			HostCompletion.Named whole = HostCompletion.named(text, column,

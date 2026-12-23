@@ -30,7 +30,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
+import de.markusfisch.android.shadereditor.project.BuiltinNames;
+import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.tuning.ControlValues;
 
 // The whole way from a plan to the loudspeaker, with a GL device and a
 // loudspeaker that take the next block when the test says so: no test
@@ -482,6 +485,37 @@ public class SoundMakerTest {
 		sound.setAudible(true);
 		until(made + 1);
 		assertTrue(device.sample(made) > 48000);
+	}
+
+	// Made a second ahead, what waits is made again with the new value.
+	@Test
+	public void aControlOfTheSoundReachesTheBlocksNotHeardYet() {
+		var author = shader("#pragma se control min=0 max=1",
+				"const float LOUD = 0.5;",
+				"float loud() { return LOUD; }").preparation();
+		var open = ControlValues.prepare(author, path("main.frag"), Map.of(),
+				true, BuiltinNames.ALL);
+		var key = new Control.Key(path("Song.frag"), "LOUD");
+		String name = open.build().uniforms().get(key).tuning().name();
+		sound.show(new PlanShader(open.preparation(), 1f, "fix",
+				open.build().tunings(), null), true);
+		sound.setAudible(true);
+		device.read.acquireUninterruptibly(48000 / BLOCK);
+		assertEquals(.5f, device.blocks.get(0).uniforms().get(name)[0], 0f);
+		int made = device.blocks.size();
+		assertTrue(open.build().set(key, new double[]{.25}));
+		sound.applyTuning();
+		int at = made;
+		device.read.drainPermits();
+		while (at >= device.blocks.size() || device.blocks.get(at).uniforms()
+				.get(name)[0] != .25f) {
+			if (at < device.blocks.size()) {
+				++at;
+			} else {
+				device.read.acquireUninterruptibly();
+			}
+		}
+		assertTrue(device.sample(at) < made * BLOCK);
 	}
 
 	private void silentForASecond() {

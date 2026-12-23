@@ -47,12 +47,14 @@ public class GlslWordsTest {
 				"cross dFdx dFdy degrees determinant distance dot equal exp exp2 " +
 				"faceforward floatBitsToInt floatBitsToUint floor fract fwidth " +
 				"gl_DepthRange gl_FragColor gl_FragCoord gl_FragData gl_FragDepth " +
-				"gl_FrontFacing gl_MaxCombinedTextureImageUnits gl_MaxDrawBuffers " +
+				"gl_FrontFacing gl_InstanceID gl_MaxCombinedTextureImageUnits " +
+				"gl_MaxDrawBuffers " +
 				"gl_MaxFragmentInputVectors gl_MaxFragmentUniformVectors " +
 				"gl_MaxProgramTexelOffset gl_MaxTextureImageUnits " +
 				"gl_MaxVaryingVectors gl_MaxVertexAttribs gl_MaxVertexOutputVectors " +
 				"gl_MaxVertexTextureImageUnits gl_MaxVertexUniformVectors " +
-				"gl_MinProgramTexelOffset gl_PointCoord greaterThan " +
+				"gl_MinProgramTexelOffset gl_PointCoord gl_PointSize gl_Position " +
+				"gl_VertexID greaterThan " +
 				"greaterThanEqual intBitsToFloat inverse inversesqrt isinf isnan " +
 				"length lessThan lessThanEqual log log2 matrixCompMult max min mix " +
 				"mod modf normalize not notEqual outerProduct packHalf2x16 " +
@@ -84,7 +86,7 @@ public class GlslWordsTest {
 					(a, b) -> a + " " + b);
 		}
 		assertEquals(WORDS, actual);
-		assertEquals(188, allWords().size());
+		assertEquals(192, allWords().size());
 	}
 
 	@Test
@@ -162,11 +164,11 @@ public class GlslWordsTest {
 	@Test
 	public void noWordsOfDesktopGlsl() {
 		// Neither in GLSL ES 1.00 nor in 3.00: misspelt, desktop only, from
-		// a later version, or not for fragment shaders.
+		// a later version, or of a stage ShaderEditor has no files for.
 		for (String word : new String[]{"samplerbuffer", "samplerBuffer",
 				"uimage1DArray", "image2D", "atomic_uint", "double", "dvec2",
 				"dmat4", "restrict", "precise", "subroutine", "noise",
-				"textureGather", "fma", "gl_Position", "gl_PointSize"}) {
+				"textureGather", "fma", "gl_TessCoord", "gl_PrimitiveID"}) {
 			assertEquals(word, Style.IDENTIFIER, style(word));
 		}
 	}

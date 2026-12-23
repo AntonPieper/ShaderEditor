@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.view.View;
 import android.view.ViewTreeObserver;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -75,13 +76,14 @@ public final class Message {
 		}
 		return context instanceof Activity activity
 				? make(activity, text, duration)
-				: Snackbar.make(view, text, duration);
+				: whole(Snackbar.make(view, text, duration));
 	}
 
 	@NonNull
 	public static Snackbar make(@NonNull Activity activity,
 			@NonNull CharSequence text, int duration) {
-		Snackbar snackbar = Snackbar.make(root(activity), text, duration);
+		Snackbar snackbar = whole(Snackbar.make(root(activity), text,
+				duration));
 		snackbar.setAnchorView(anchor(activity));
 		// The keyboard, coming or going while it shows, moves the strip
 		// and shows or hides the extra keys: it moves with them.
@@ -106,6 +108,21 @@ public final class Message {
 					}
 				});
 		return snackbar;
+	}
+
+	/**
+	 * Show all of bar's text instead of Material's two lines (one on a
+	 * tablet). Only text that would fill more than half of the screen
+	 * is cut, so that the code stays to be seen and the action stays
+	 * on the screen.
+	 */
+	@NonNull
+	public static Snackbar whole(@NonNull Snackbar bar) {
+		TextView text = bar.getView().findViewById(
+				com.google.android.material.R.id.snackbar_text);
+		int half = bar.getContext().getResources()
+				.getDisplayMetrics().heightPixels / 2;
+		return bar.setTextMaxLines(Math.max(2, half / text.getLineHeight()));
 	}
 
 	@NonNull

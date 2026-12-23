@@ -58,6 +58,31 @@ public class PassFactLineTest {
 		public String runs(int steps) {
 			return steps + " runs";
 		}
+
+		@Override
+		public String points(int count) {
+			return count + " points";
+		}
+
+		@Override
+		public String lines(int count) {
+			return count + " lines";
+		}
+
+		@Override
+		public String triangles(int count) {
+			return count + " triangles";
+		}
+
+		@Override
+		public String copies(String drawn, int copies) {
+			return drawn + " \u00d7 " + copies;
+		}
+
+		@Override
+		public String pointSize(String drawn, int size) {
+			return drawn + ", up to " + size + " px";
+		}
 	};
 
 	// A pass that is black on purpose is told like any other.
@@ -201,5 +226,56 @@ public class PassFactLineTest {
 			boolean nonFinite, int width, int height) {
 		return new PassFacts(FILE, true, List.of(), width, height,
 				HostDirective.Format.RGBA8, 96, same, low, high, nonFinite, 0);
+	}
+
+	// A pass with a vertex shader says how many points it draws, and how
+	// wide the device draws one at most.
+	@Test
+	public void aPassOfPointsSaysHowManyAndHowWide() {
+		assertEquals("3000 points, up to 64 px",
+				PassFactLine.does(draw("points", 3000, 1), 64, 1, WORDS));
+		assertEquals("3000 points \u00d7 4, up to 64 px \u00b7 4 runs",
+				PassFactLine.does(draw("points", 3000, 4), 64, 4, WORDS));
+		assertEquals("4 runs", PassFactLine.does(null, 64, 4, WORDS));
+		assertNull(PassFactLine.does(null, 64, 1, WORDS));
+	}
+
+	// Of each mode the sheet counts what GL makes of the vertices: a
+	// strip or fan shares its corners, a loop closes, and what is left
+	// over makes nothing.
+	@Test
+	public void eachModeCountsWhatGlMakes() {
+		String[][] said = {
+				{"points", "7", "7 points, up to 64 px"},
+				{"lines", "7", "3 lines"},
+				{"lines", "1", "0 lines"},
+				{"line_strip", "7", "6 lines"},
+				{"line_strip", "1", "0 lines"},
+				{"line_loop", "7", "7 lines"},
+				{"line_loop", "2", "2 lines"},
+				{"line_loop", "1", "0 lines"},
+				{"triangles", "7", "2 triangles"},
+				{"triangles", "2", "0 triangles"},
+				{"triangle_strip", "7", "5 triangles"},
+				{"triangle_strip", "2", "0 triangles"},
+				{"triangle_fan", "7", "5 triangles"},
+				{"triangle_fan", "3", "1 triangles"},
+				{"triangles", "6000", "2000 triangles \u00d7 64"},
+		};
+		for (String[] row : said) {
+			int copies = row[2].contains("\u00d7") ? 64 : 1;
+			assertEquals(row[0] + " " + row[1], row[2], PassFactLine.does(
+					draw(row[0], Integer.parseInt(row[1]), copies), 64, 1,
+					WORDS));
+		}
+		// All seven are there.
+		assertEquals(7, HostDirective.Mode.values().length);
+	}
+
+	private static HostDirective.Draw draw(String mode, int vertices,
+			int copies) {
+		return new HostDirective.Draw(FILE, 2, HostDirective.Mode.valueOf(
+				mode.toUpperCase(java.util.Locale.ROOT)), vertices, copies,
+				HostDirective.Blend.ADD);
 	}
 }

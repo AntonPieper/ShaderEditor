@@ -253,7 +253,8 @@ final class LibraryArchive {
 					" differ only by case, which a phone cannot keep apart";
 		}
 
-		private static String fold(String path) {
+		// The name two names share that an archive does not tell apart.
+		static String fold(String path) {
 			return path.toLowerCase(Locale.ROOT);
 		}
 	}
