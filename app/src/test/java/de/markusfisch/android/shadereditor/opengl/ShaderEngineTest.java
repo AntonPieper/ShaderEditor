@@ -308,6 +308,60 @@ public class ShaderEngineTest {
 		assertNotEquals(0, device.draws.get(before).target());
 	}
 
+	@Test
+	public void aThumbnailIsSampledAsPresentSays() {
+		run(lines("#pragma se target present=linear", TIME));
+		int picture = lastOf("time").target();
+		assertEquals(0, picture);
+		assertThrows(RuntimeException.class, () -> {
+			engine.requestThumbnail(png -> {
+			});
+			engine.answerThumbnails();
+		});
+		int texture = device.draws.get(device.draws.size() - 1).units()
+				.values().iterator().next();
+		var sampled = device.calls.stream()
+				.filter(call -> call.startsWith("sample " + texture + " "))
+				.reduce((a, b) -> b).orElseThrow();
+		assertTrue(sampled, sampled.contains("LINEAR"));
+	}
+
+	@Test
+	public void watchedTheRunningShaderDrawsOnceAFrame() {
+		run(TIME);
+		engine.watchPasses(pictures -> {
+		});
+		int before = device.draws.size();
+		for (int i = 0; i < 30; ++i) {
+			now += SECOND / 60;
+			engine.drawFrame();
+		}
+		assertEquals(30, device.draws.subList(before, device.draws.size())
+				.stream().filter(draw -> draw.uniforms().containsKey("time"))
+				.count());
+	}
+
+	@Test
+	public void aValueTunedBeforeThePauseIsInEveryPass() {
+		var tuning = new Tuning("tuned", Tuning.Type.FLOAT, 1);
+		engine.continuePlan(prepare("main.frag", lines(
+				"#pragma se input \"other.frag\"",
+				"uniform sampler2D other;",
+				"uniform float time;",
+				"void main() {",
+				"	gl_FragColor = texture2D(other, vec2(time * tuned));",
+				"}"),
+				"other.frag", TIME), 1f, "main.frag", List.of(tuning), null);
+		engine.drawFrame();
+		tuning.set(2);
+		engine.applyTuning();
+		engine.setPaused(true);
+		int before = device.draws.size();
+		engine.drawFrame();
+		// Both passes again, and the copy of what they drew.
+		assertEquals(3, device.draws.size() - before);
+	}
+
 	// The first of the draws since before repeats seen in a texture, which
 	// the second reads.
 	private void assertKept(@NonNull FakeGlDevice.Draw seen, int before) {

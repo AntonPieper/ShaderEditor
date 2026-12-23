@@ -210,8 +210,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			still[pass] = stands;
 		}
 		int output = plan.output();
-		direct = schedule.textures(output) == 1 &&
-				Integer.bitCount(schedule.locations(output)) == 1 &&
+		// Location 0, the one the screen is, is always among them.
+		direct = !schedule.keepsHistory(output) &&
+				schedule.locations(output) == 1 &&
 				plan.passes().get(output).target().format() ==
 						HostDirective.Format.RGBA8 &&
 				clocks[output] == null && !still[output];
@@ -781,44 +782,35 @@ final class PlanRuntime implements ShaderSwap.Build {
 			@NonNull ActiveBuiltins builtins,
 			@NonNull FrameInputs frame,
 			int shown) {
-		draw(pipeline, builtins, frame, shown, false);
+		draw(pipeline, builtins, frame, shown, Playback.Draw.STEP, false);
 	}
 
-	// With again, the frame drawn last is drawn again in its place
-	// (Playback.Draw.AGAIN): the passes read the histories that frame read,
-	// and what they draw replaces it, so the next frame goes on from what
-	// is shown. A pass held in that frame is drawn again too, at the time
-	// it was drawn.
+	// With AGAIN, the frame drawn last is drawn again in its place: the
+	// passes read the histories that frame read, and what they draw
+	// replaces it, so the next frame goes on from what is shown. A pass held
+	// in that frame is drawn again too, at the time it was drawn.
+	// With FRAME, the next frame follows by itself: unless the passes are
+	// watched, and where the screen can take the running pass as it is, it
+	// draws there and not into its texture. keepPicture() fills that for
+	// whoever reads it after all.
 	void draw(
 			@NonNull ShaderRenderPipeline pipeline,
 			@NonNull ActiveBuiltins builtins,
 			@NonNull FrameInputs frame,
 			int shown,
-			boolean again) {
-		draw(pipeline, builtins, frame, shown, again, false);
-	}
-
-	// With play, the next frame follows by itself: where the screen can
-	// take the running pass as it is, it draws there and not into its
-	// texture. keepPicture() fills that for whoever reads it after all.
-	void draw(
-			@NonNull ShaderRenderPipeline pipeline,
-			@NonNull ActiveBuiltins builtins,
-			@NonNull FrameInputs frame,
-			int shown,
-			boolean again,
-			boolean play) {
+			@NonNull Playback.Draw how,
+			boolean watched) {
 		var output = targets[plan.output()];
 		if (output == null) {
 			return;
 		}
-		boolean screen = play && direct && pipeline.showsAsDrawn() &&
-				shown == plan.output() && shownLocation == 0 &&
+		boolean screen = how == Playback.Draw.FRAME && !watched && direct &&
+				pipeline.showsAsDrawn() && shown == plan.output() &&
 				output.size().width() == frame.surfaceWidth &&
 				output.size().height() == frame.surfaceHeight;
 		screenFrame = screen ? frame : null;
 		screenBuiltins = screen ? builtins : null;
-		drawPasses(pipeline, builtins, frame, again);
+		drawPasses(pipeline, builtins, frame, how == Playback.Draw.AGAIN);
 		var picture = output.drawn();
 		if (screen) {
 			pipeline.shown(picture);
@@ -855,6 +847,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		swapFrame();
 		drawPass(plan.output(), Objects.requireNonNull(screenBuiltins), frame,
 				false, 0);
+		// As present() samples it: a thumbnail shrinks it so.
+		device.applySampling(targets[plan.output()].drawn(), presentSampling);
 		swapFrame();
 	}
 
@@ -1345,8 +1339,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 	}
 
-	// Its target, its history or the screen, which is bound; to (0,0,0,0) where a vertex shader
-	// draws, so its alpha says where it drew.
+	// Its target, its history or the screen, which is bound; to (0,0,0,0)
+	// where a vertex shader draws, so its alpha says where it drew.
 	private void clear(int pass, boolean history, boolean screen) {
 		boolean clear = plan.passes().get(pass).draw() != null;
 		if (clear) {
