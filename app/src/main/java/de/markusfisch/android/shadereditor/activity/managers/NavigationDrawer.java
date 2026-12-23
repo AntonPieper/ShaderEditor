@@ -64,6 +64,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.git.GitFeature;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -182,6 +183,8 @@ public class NavigationDrawer implements ShaderList {
 	private final View searchButton;
 	private final View searchField;
 	private final FolderBrowser browser;
+	@Nullable
+	private final GitDrawer git;
 	private final StorageRoot storageRoot;
 	private final Projects projects;
 	private final ProjectHolds holds;
@@ -439,6 +442,7 @@ public class NavigationDrawer implements ShaderList {
 		});
 		browser.setOthers(others);
 		storageRoot.setOthers(others);
+		git = GitFeature.of(activity, projects, gitHost());
 		newButton.setOnClickListener(v -> {
 			if (browser.listing().bar() == Listing.Bar.OPEN_FOLDER) {
 				pick(true);
@@ -903,6 +907,9 @@ public class NavigationDrawer implements ShaderList {
 	public void destroy() {
 		// What this screen asked for shows nowhere from now on.
 		destroyed = true;
+		if (git != null) {
+			git.destroy();
+		}
 		if (chooser != null) {
 			chooser.dismiss();
 		}
@@ -921,6 +928,25 @@ public class NavigationDrawer implements ShaderList {
 		executor.shutdownNow();
 		listings.shutdownNow();
 		handler.removeCallbacksAndMessages(null);
+	}
+
+	@NonNull
+	private GitDrawer.Host gitHost() {
+		return new GitDrawer.Host() {
+			@Override
+			public void goTo(@NonNull Level level) {
+				browser.go(level);
+				drawerLayout.openDrawer(drawer);
+			}
+
+			@Override
+			public void readAgain() {
+				String key = projects.libraryKey();
+				if (key != null) {
+					reread(key);
+				}
+			}
+		};
 	}
 
 	@NonNull
@@ -1925,6 +1951,9 @@ public class NavigationDrawer implements ShaderList {
 				R.string.nav_open_file_more);
 		openMenu.add(Menu.NONE, R.string.nav_import_zip, Menu.NONE,
 				R.string.nav_import_zip);
+		if (git != null) {
+			git.addClone(openMenu);
+		}
 		popup.setOnMenuItemClickListener(item -> {
 			int id = item.getItemId();
 			if (id == R.string.nav_import_zip) {
