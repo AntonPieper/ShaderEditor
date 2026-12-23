@@ -36,7 +36,7 @@ them only the line with the range or the reason. -->
 					android:imeOptions="actionDone|flagNoExtractUi"
 					android:importantForAutofill="no"
 					android:minHeight="48dp"
-					android:paddingVertical="8dp"
+					android:paddingVertical="8sp"
 					android:selectAllOnFocus="true"
 					android:singleLine="true" />
 			</com.google.android.material.textfield.TextInputLayout>
