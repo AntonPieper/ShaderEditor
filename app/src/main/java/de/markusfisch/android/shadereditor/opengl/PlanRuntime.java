@@ -206,9 +206,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		int output = plan.output();
 		// Location 0, the one the screen is, is always among them.
-		// A backbuffer is no input: only the history knows of it.
-		direct = !outputRead && !schedule.keepsHistory(output) &&
-				schedule.locations(output) == 1 &&
+		direct = !outputRead && schedule.locations(output) == 1 &&
 				plan.format(output, 0) == HostDirective.Format.RGBA8 &&
 				plan.passes().get(output).target().levels() == 1 &&
 				clocks[output] == null && !still[output];
