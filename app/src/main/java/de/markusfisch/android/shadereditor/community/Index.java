@@ -67,6 +67,13 @@ public final class Index {
 					List.of(), "");
 		}
 
+		/** The one it has and those it had. */
+		public List<String> ids() {
+			List<String> ids = new ArrayList<>(was);
+			ids.add(id);
+			return ids;
+		}
+
 		Shader withWas(List<String> other) {
 			return new Shader(id, name, line, author, licence, licenceText,
 					groups, picture, square, zip, likes, comments, talk,

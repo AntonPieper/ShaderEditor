@@ -211,12 +211,19 @@ public final class Catalog {
 		int updates = 0;
 		if (why == null) {
 			if (stands != null) {
-				fresh = later(Order.NEWEST, null);
+				fresh = new ArrayList<>();
 				for (Index.Shader shader : all.byId().values()) {
-					Index.Shader had = stands.byId().get(shader.id());
-					if (had != null && !had.zip().sha256()
-							.equals(shader.zip().sha256()) &&
-							isKept(shader) && !isHidden(shader)) {
+					// The one that stood, under the id it has or had.
+					Index.Shader had = null;
+					for (String id : shader.ids()) {
+						had = had != null ? had : stands.byId().get(id);
+					}
+					if (isHidden(shader)) {
+						continue;
+					} else if (had == null) {
+						fresh.add(shader);
+					} else if (!had.zip().sha256()
+							.equals(shader.zip().sha256()) && isKept(shader)) {
 						++updates;
 					}
 				}

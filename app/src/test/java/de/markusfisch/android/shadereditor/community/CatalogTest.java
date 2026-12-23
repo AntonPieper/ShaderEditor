@@ -260,6 +260,22 @@ public class CatalogTest {
 		assertEquals(List.of(), later());
 	}
 
+	@Test
+	public void aRenamedOneAtAReloadIsNotNew() throws Exception {
+		look(true);
+		catalog.look(false);
+		server.on(ALL, "{\"version\":1,\"fields\":[\"id\",\"name\"," +
+				"\"author\",\"zip\",\"bytes\",\"sha256\",\"likes\"," +
+				"\"was\",\"entry\"],\"shaders\":[[\"anna/Drizzle\"," +
+				"\"Drizzle\",\"anna\",\"zips/x.zip\",9,\"" + sum("anna/A") +
+				"\",1,[\"anna/A\"]],[\"ben/B\",\"B\",\"ben\"," +
+				"\"zips/y.zip\",9,\"" + sum("ben/B") + "\",5,[]]]}");
+
+		reload();
+
+		assertEquals(List.of("0 0"), came);
+	}
+
 	// Before there was a list, nothing of it is news.
 	@Test
 	public void theFirstListByAReloadSaysNothing() throws Exception {
