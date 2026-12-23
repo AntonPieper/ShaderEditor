@@ -158,7 +158,7 @@ public final class ShareRules {
 			var render = RenderPlan.Size.project(picture.getWidth(),
 					Math.max(1, picture.getHeight()), quality,
 					Integer.MAX_VALUE).value();
-			var size = new RenderPlan.Target(share.doubleValue(), 0, 0, null,
+			var size = new RenderPlan.Target(share.doubleValue(), 0, 0, null, 0,
 					null, 0, 1, 1, null, null, 0).size(render, Integer.MAX_VALUE)
 					.value();
 			return new NumberDialog.Reading(value, context.getString(

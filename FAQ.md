@@ -96,20 +96,21 @@ half a second, and 60 until it was counted for the first time. Use it where
 whole frames matter, such as "every fourth frame at 60 frames a second".
 It is not `1.0 / timeDelta`, which jumps from frame to frame.
 
-`#pragma se target orientation=portrait` (or `landscape`) in the running file
+`#pragma se pass orientation=portrait` (or `landscape`) in the running file
 holds the screen that way up in Full screen and in the preview. Android ignores
 it in split screen and on tablets and opened foldables.
 
-In a shader file, `#pragma se target fps=20` draws at most 20 times a second
+In a shader file, `#pragma se pass fps=20` draws at most 20 times a second
 (1 to 240). In the file that runs it is the whole picture, which saves
 battery; in a pass it is that pass alone, and whoever reads it gets its last
 picture in between. A simulation that steps once a frame so runs at the same
 speed on every screen that draws at least that often.
 
-`#pragma se target steps=32` draws a pass up to 64 times each time it is drawn,
+`#pragma se pass steps=32` draws a pass up to 64 times each time it is drawn,
 so that a simulation that carries a value one pixel per run reaches 32 pixels
-in a frame. Each run reads what the run before drew, in `backbuffer`; the
-other passes see the last run. In a pass that runs several times, `frame`
+in a frame. Each run reads what the run before drew, with
+`#pragma se input self frame=previous` above its sampler or in `backbuffer`;
+the other passes see the last run. In a pass that runs several times, `frame`
 counts the runs, so declare it `uniform highp int frame;`, or it may wrap
 after seconds. A build draws at most 256 runs in a frame.
 

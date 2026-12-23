@@ -67,12 +67,10 @@ public class ConverterEquivalenceTest {
 	// The engine binds these by name, so the plan lists no input for
 	// them unless the shader gives settings: the goldens' bindings of
 	// them cannot be judged here.
-	private static final Set<String> BY_NAME = Set.of("backbuffer",
-			"cameraBack", "cameraFront");
+	private static final Set<String> BY_NAME = Set.of("cameraBack",
+			"cameraFront");
 	private static final Set<String> BOUND_BY_NAME = Set.of(
-			"sample_camera_back", "sample_cloudy_conway",
-			"sample_electric_fade", "sample_game_of_life", "row06", "row07",
-			"row15");
+			"sample_camera_back", "row07");
 
 	@Test
 	public void convertedShadersCompileAndBindAsTodaysRenderer()
@@ -174,12 +172,15 @@ public class ConverterEquivalenceTest {
 		Set<String> uniforms = new HashSet<>();
 		for (RenderPlan.Input input : output.inputs()) {
 			RenderPlan.Sampling sampling = input.sampling();
-			bindings.add(input.uniform() + " " + input.texture() + " " +
+			// A backbuffer no line speaks of has no type in the plan.
+			var kind = input.texture() != null ? input.texture()
+					: HostDirective.TextureKind.FLAT;
+			bindings.add(input.uniform() + " " + kind + " " +
 					filter(sampling.min()) + mipmap(sampling.mipmap()) + " " +
 					filter(sampling.mag()) + " " + wrap(sampling.wrapS()) +
 					" " + wrap(sampling.wrapT()) +
 					("backbuffer".equals(input.uniform()) &&
-							output.initial() != null ? " preset" : ""));
+							!output.starts().isEmpty() ? " preset" : ""));
 			uniforms.add(input.uniform());
 		}
 		Collections.sort(bindings);

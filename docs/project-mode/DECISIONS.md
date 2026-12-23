@@ -19,7 +19,7 @@ A folder is a permission/path boundary, not a container the application must imp
 
 ## Pragma namespace spelling
 
-Choose **`#pragma se input`** and **`#pragma se target`**.
+Choose **`#pragma se input`** and **`#pragma se pass`**.
 
 ```glsl
 #pragma se input "assets/noise.png"
@@ -187,12 +187,12 @@ Made with the maintainer, one by one, after both reviews. The guiding principle 
 
 | Question | Decision | Why, and what was rejected |
 | --- | --- | --- |
-| How the running shader is scaled to the screen | `present=nearest|linear` on `se target`, default nearest | Nearest is what every existing shader shows, and a default can never change later. The option ships now so smooth upscaling and exact conversion are both possible. Rejected: linear as the fixed rule. |
+| How the running shader is scaled to the screen | `present=nearest|linear` on `se pass`, default nearest | Nearest is what every existing shader shows, and a default can never change later. The option ships now so smooth upscaling and exact conversion are both possible. Rejected: linear as the fixed rule. |
 | Mipmaps | Supported for image inputs | The existing app has them. Rejected: deferring, because it would regress shaders that use them. |
 | Spelling of sampling options | Orthogonal keys: `filter` or `min`/`mag`, `mipmap`, `wrap` with one or two values | Three independent GL choices get three keys; the common case stays one short key; all twelve old filter combinations and every wrap pair convert exactly. Rejected: `filter` plus `mipmap` only (the old default would still be inexact) and GL-style combined values (long and easy to get backwards). |
 | Size of an input in GLSL ES 1.00 | Not provided | `textureSize` exists with `#version 300 es`. Rejected: a companion uniform found by name, which is the inference the format removed everywhere else. |
 | Cubemaps | Supported: an image declared `samplerCube` is a six-face horizontal strip in GL order | The declared type decides, so there is no new syntax. One layout with a one-sentence rule; conversion repacks stored atlases. Rejected: keeping the old 2-by-3 atlas (odd face order forever), the cross layout (ambiguous orientation), and accepting several layouts. |
-| Initial backbuffer content | `se target initial="..."` takes any source: an image, or an ordinary shader drawn once per reset | Exact conversion of presets without the old fit rule entering the format, and procedural initial state for new projects. The shader is unrestricted so there is no special kind of shader to learn. Rejected: a restricted seed shader, a `fit` key, and stretched images only. |
+| Initial backbuffer content | `se output initial="..."` takes any source: an image, or an ordinary shader drawn once per reset | Exact conversion of presets without the old fit rule entering the format, and procedural initial state for new projects. The shader is unrestricted so there is no special kind of shader to learn. Rejected: a restricted seed shader, a `fit` key, and stretched images only. |
 | Host directives in include files | Forbidden by design | See Libraries and textures. Rejected: allowing them, which needs a merge rule for repeated includes and hides inputs from the pass file. |
 | Enabling project creation | At Gate A, before multipass | Includes and local textures reach users sooner and feedback arrives before the multipass work. |
 | Existing DB shaders | Convert in memory, migrate to files, remove the database code | No second path in the engine and no legacy flag. Possible because every setting now converts exactly. Rejected: a runtime adapter, permanent or temporary, because the old conventions would then live in two places. Migration and removal need the upstream maintainer's agreement; without it the database view stays and nothing else changes. |
@@ -226,3 +226,9 @@ The owner's. A folder with a `shader-project.json` is a project, and the main en
 The owner's: "A, zwei Orte". Explore holds Examples and Community, built alike, and the path says whose a shader is, on every level. Examples and other people's shaders were one folder from 2026-12-20 until then. Drawings: `reports/explore-design` in the work folder. NAVIGATION 6.2.2 says how it behaves.
 
 Without a connection a shader that cannot be had is not listed, where it was grey before; only one that was listed when the connection was lost turns grey. A community shader on the phone says so with a mark. Whether there is a connection is Android's to say when somebody looks (`ACCESS_NETWORK_STATE`, debug only, granted without a question); guessing it from the app's own requests was tried and hid or showed shaders at the wrong time.
+
+## The language of a pass (2026-12-23)
+
+The owner's. A pass reads its own picture as `self`; `se target` is `se pass`, since its line says how the pass is drawn (size, pace, runs, levels) and not what it is drawn into; the format and the start stand at the output, also for `gl_FragColor`, and name no variable there. No older spelling stays beside the new one: each is an error at its line that says the new one, with a button that writes the whole project anew (`OldLines`).
+
+Passes that take turns say so with `#pragma se loop 8 "magnetic.frag"`: this file and those it names. The reads give their order, as for all passes, so the line does not repeat it, and `previous` has one meaning for a run, a turn and a frame (SPEC 5).

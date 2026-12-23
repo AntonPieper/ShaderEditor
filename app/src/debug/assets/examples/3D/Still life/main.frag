@@ -10,7 +10,7 @@ precision mediump float;
 // Change solids() there first: move one, add one.
 
 // Half size: marching is work for every pixel, and soft light hides it.
-#pragma se target scale=0.5 present=linear
+#pragma se pass scale=0.5 present=linear
 #pragma se input "eye.frag"
 uniform sampler2D eye; // where one looks from, see there
 

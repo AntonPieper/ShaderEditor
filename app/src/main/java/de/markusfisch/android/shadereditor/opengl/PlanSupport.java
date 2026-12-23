@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -9,6 +10,7 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
+import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -25,6 +27,8 @@ final class PlanSupport {
 			"OES_texture_half_float_linear; this device does not have it, ";
 	private static final String FLOAT = ", which a 32-bit float target " +
 			"does not allow, ";
+	private static final String WHOLE = ", which whole numbers do not " +
+			"allow, ";
 
 	private PlanSupport() {
 	}
@@ -58,10 +62,17 @@ final class PlanSupport {
 							"(locations 0 to " + (maxOutputs - 1) + ")",
 							at.file(), at.line()));
 				}
+				var own = formats.refusal(plan.format(i,
+						Math.max(0, output.location())));
+				if (own != null && at != null) {
+					errors.add(error(own, at.file(), at.line()));
+				}
 			}
-			var refusal = formats.refusal(target.format());
+			var refusal = program.outputs().isEmpty()
+					? formats.refusal(target.format()) : null;
 			if (refusal != null) {
-				errors.add(error(refusal, target.file(), target.line()));
+				errors.add(error(refusal, program.file(),
+						target.formatLine()));
 			}
 			if (target.levels() > 1 && formats.glesVersion() < 3) {
 				errors.add(error("levels= needs OpenGL ES 3.0, and this " +
@@ -82,31 +93,49 @@ final class PlanSupport {
 						(isLinear(input.sampling()) ||
 								source.pass() != i &&
 										blendsLevels(plan, input)) &&
-						!filters(plan, source.pass(), formats)) {
+						!filters(plan, source, formats)) {
 					errors.add(error(input.uniform() + " reads " +
-							describe(plan, source.pass()) + " with a linear " +
-							"filter" + linear(plan, source.pass()) +
+							describe(plan, source) + ", with a linear " +
+							"filter" + linear(plan, source) +
 							"read it with filter=nearest",
 							input.file(), input.line()));
 				}
 			}
-			var initial = pass.initial();
-			if (initial != null && initial.kind() == Source.Kind.PASS &&
-					!filters(plan, initial.pass(), formats)) {
-				errors.add(error("initial stretches " +
-						describe(plan, initial.pass()) + " linearly" +
-						linear(plan, initial.pass()) +
-						"start from a pass in format=rgba8", target.file(),
-						target.line()));
+			for (var start : pass.starts()) {
+				var problem = startsAs(plan, plan.format(i,
+						start.location()).whole, start.source(), formats);
+				if (problem != null) {
+					errors.add(error(problem, start.file(), start.line()));
+				}
 			}
+			var self = Source.pass(i);
 			if (i == plan.output() && target.present() == Filter.LINEAR &&
-					!filters(plan, i, formats)) {
-				errors.add(error("present=linear scales " + describe(plan, i) +
-						linear(plan, i) + "use present=nearest", target.file(),
+					!filters(plan, self, formats)) {
+				errors.add(error("present=linear scales " + describe(plan, self) +
+						linear(plan, self) + "use present=nearest", target.file(),
 						target.line()));
 			}
 		}
 		return errors;
+	}
+
+	// Why an output, of whole numbers or not, cannot start as source.
+	@Nullable
+	private static String startsAs(@NonNull RenderPlan plan, boolean whole,
+			@NonNull Source source, @NonNull TargetFormats formats) {
+		boolean pass = source.kind() == Source.Kind.PASS;
+		if (whole) {
+			return pass && plan.format(source.pass(), source.output()).whole
+					? null : "An output of whole numbers starts as one of " +
+					"whole numbers too: initial= names a pass that draws them";
+		} else if (!pass || filters(plan, source, formats)) {
+			return null;
+		}
+		return "initial= stretches " + describe(plan, source) +
+				", linearly" + linear(plan, source) +
+				"start from a pass " + (plan.format(source.pass(),
+				source.output()).whole ? "that writes a vec4"
+				: "in format=rgba8");
 	}
 
 	// The formats the targets of a plan are in.
@@ -115,14 +144,21 @@ final class PlanSupport {
 		var formats = EnumSet.noneOf(Format.class);
 		for (var pass : plan.passes()) {
 			formats.add(pass.target().format());
+			for (var output : plan.programs().get(pass.program()).outputs()) {
+				if (output.format() != null) {
+					formats.add(output.format());
+				}
+			}
 		}
 		return formats;
 	}
 
 	// Why the target cannot be read with a linear filter.
 	@NonNull
-	private static String linear(@NonNull RenderPlan plan, int pass) {
-		return format(plan, pass).bits == 32 ? FLOAT : LINEAR;
+	private static String linear(@NonNull RenderPlan plan,
+			@NonNull Source source) {
+		var format = plan.format(source.pass(), source.output());
+		return format.whole ? WHOLE : format.bits == 32 ? FLOAT : LINEAR;
 	}
 
 	// Where GL makes the levels it reads the base filter instead, and of
@@ -142,23 +178,20 @@ final class PlanSupport {
 	// one it cannot draw into is refused already.
 	private static boolean filters(
 			@NonNull RenderPlan plan,
-			int pass,
+			@NonNull Source source,
 			@NonNull TargetFormats formats) {
-		var format = format(plan, pass);
+		var format = plan.format(source.pass(), source.output());
 		return formats.refusal(format) != null || formats.filters(format);
 	}
 
 	@NonNull
-	private static String describe(@NonNull RenderPlan plan, int pass) {
+	private static String describe(@NonNull RenderPlan plan,
+			@NonNull Source source) {
 		ProjectPath file = plan.programs().get(
-				plan.passes().get(pass).program()).file();
-		return file + ", a target in format=" +
-				TargetFormats.name(format(plan, pass)) + ",";
-	}
-
-	@NonNull
-	private static Format format(@NonNull RenderPlan plan, int pass) {
-		return plan.passes().get(pass).target().format();
+				plan.passes().get(source.pass()).program()).file();
+		var format = plan.format(source.pass(), source.output());
+		return file + (format.whole ? ", which draws whole numbers"
+				: ", a target in format=" + TargetFormats.name(format));
 	}
 
 	@NonNull

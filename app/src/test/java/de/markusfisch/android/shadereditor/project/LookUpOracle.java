@@ -178,7 +178,8 @@ public final class LookUpOracle {
 				String code = text.substring(lineStart, Math.max(lineStart,
 						text.indexOf('\n', lineStart))).trim();
 				count(definition.why() == OneText.Why.NO_NAME ||
-						code.matches("#\\s*(pragma|include)\\b.*\"[^\"]*" + word + ".*")
+						code.matches("#\\s*(pragma\\b|include\\b.*\"[^\"]*" + word +
+						").*")
 						? "no name to go to (a comment or a path): only Look up answers"
 						: "defect: only Look up has a declaration, " +
 						definition.why(), where);

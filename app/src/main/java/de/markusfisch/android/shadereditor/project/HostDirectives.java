@@ -25,6 +25,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
  * @param sound       the shader whose pixels are the sound, or null
  * @param references  paths that invalid directives name: not in inputs
  *                    nor the target, and still files the build depends on
+ * @param loop        the files it takes turns with, or null
  * @param draw        what a vertex shader draws, null when it says nothing
  * @param diagnostics assembly diagnostics followed by directive ones
  */
@@ -34,17 +35,27 @@ public record HostDirectives(
 		List<Input> inputs,
 		List<Control> controls,
 		Target target,
+		List<OutputLine> outputs,
 		Reference sound,
 		List<Reference> references,
+		HostDirective.Loop loop,
 		HostDirective.Draw draw,
 		List<ProjectDiagnostic> diagnostics) {
 	/** A path named on a 1-based line of file. */
 	public record Reference(ProjectPath path, ProjectPath file, int line) {
 	}
 
+	/**
+	 * A #pragma se output and the line of the text it stands above, from
+	 * 1, where only comments and blank lines are between; 0 for none.
+	 */
+	public record OutputLine(HostDirective.Output said, int above) {
+	}
+
 	// The GLSL types an input can be declared with.
 	private static final Map<String, TextureKind> SAMPLER_TYPES = Map.of(
 			"sampler2D", TextureKind.FLAT,
+			"usampler2D", TextureKind.WHOLE,
 			"samplerCube", TextureKind.CUBE,
 			"samplerExternalOES", TextureKind.EXTERNAL);
 	// What GLSL reads as whitespace besides the space and line ends.
@@ -61,6 +72,7 @@ public record HostDirectives(
 		inputs = List.copyOf(inputs);
 		controls = List.copyOf(controls);
 		references = List.copyOf(references);
+		outputs = List.copyOf(outputs);
 		diagnostics = List.copyOf(diagnostics);
 	}
 
@@ -74,8 +86,8 @@ public record HostDirectives(
 		diagnostics.addAll(parser.diagnostics);
 		return new HostDirectives(parser.lines, assembly.sourceMap(),
 				parser.inputs, new ArrayList<>(parser.controls.values()),
-				parser.target, parser.sound,
-				parser.references, parser.draw, diagnostics);
+				parser.target, parser.outputs, parser.sound,
+				parser.references, parser.loop, parser.draw, diagnostics);
 	}
 
 	public String text() {
@@ -106,7 +118,9 @@ public record HostDirectives(
 		private int found;
 		private Target target;
 		private int targetLine;
+		private final List<OutputLine> outputs = new ArrayList<>();
 		private Reference sound;
+		private HostDirective.Loop loop;
 		private HostDirective.Draw draw;
 		private int drawLine;
 
@@ -143,27 +157,32 @@ public record HostDirectives(
 				HostDirective parsed = HostDirective.parse(argument, at);
 				boolean control = parsed.command() ==
 						HostDirective.Command.CONTROL;
+				boolean output = parsed.command() ==
+						HostDirective.Command.OUTPUT;
+				// Both stand at a declaration, wherever that is.
+				boolean attached = control || output;
 				if (here.blockComment()) {
 					error(at, "Block comments are not allowed on a line " +
 							"with a host directive, use a trailing // comment");
-				} else if (at.includedFrom() != null && !control) {
+				} else if (at.includedFrom() != null && !attached) {
 					error(at, "Host directives are not allowed in included " +
 							"files (included from " + at.includedFrom() +
 							"), write them in the shader that includes " +
 							"this file and pass samplers as parameters");
-				} else if (directive.depth() > (control &&
-						at.includedFrom() != null && here.guarded() ? 1 : 0)) {
+				} else if (directive.depth() > (attached &&
+						at.includedFrom() != null && here.guarded() ? 1 : 0) &&
+						!(output && above(line) > 0)) {
 					error(at, "Host directives are not allowed inside " +
 							"#if, #ifdef or #ifndef, move it outside the " +
 							"conditional block" + (control ? " (a control " +
 							"may stand in the guard of an included file)"
+							: output ? " or right above its out variable"
 							: ""));
 				} else if (apply(parsed, line, at)) {
 					continue;
 				}
-				if (parsed.path() != null) {
-					references.add(new Reference(parsed.path(), at.file(),
-							at.line()));
+				for (ProjectPath path : parsed.paths()) {
+					references.add(new Reference(path, at.file(), at.line()));
 				}
 			}
 			checkCharacters();
@@ -224,12 +243,12 @@ public record HostDirectives(
 			return text.append(part).toString().strip();
 		}
 
-		// Return whether the directive became an input or the target.
+		// Return whether the directive became an input or the pass's.
 		private boolean apply(HostDirective directive, int line,
 				SourceLocation at) {
-			if (directive.command() == HostDirective.Command.TARGET) {
+			if (directive.command() == HostDirective.Command.PASS) {
 				if (targetLine > 0) {
-					error(at, "Only one #pragma se target per file, merge " +
+					error(at, "Only one #pragma se pass per file, merge " +
 							"it into the one on line " + targetLine);
 					return false;
 				}
@@ -250,22 +269,54 @@ public record HostDirectives(
 					error(at, "Only one #pragma se sound, remove this one " +
 							"or the one on line " + sound.line());
 				} else if (directive.diagnostics().isEmpty()) {
-					sound = new Reference(directive.path(), at.file(),
+					sound = new Reference(directive.paths().get(0), at.file(),
 							at.line());
 					return true;
 				}
 				return false;
+			}
+			if (directive.loop() != null) {
+				if (loop != null) {
+					error(at, "Only one #pragma se loop per file, a file is " +
+							"in one loop; merge it into the one on line " +
+							loop.line());
+				} else {
+					loop = directive.loop();
+				}
+				return true;
 			}
 			if (directive.command() == HostDirective.Command.INPUT &&
 					directive.input() != null) {
 				return input(directive.input(),
 						directive.diagnostics().isEmpty(), line, at);
 			}
+			if (directive.output() != null) {
+				outputs.add(new OutputLine(directive.output(), above(line)));
+				return true;
+			}
 			if (directive.command() == HostDirective.Command.CONTROL) {
 				return directive.diagnostics().isEmpty() &&
 						control(directive.control(), line, at);
 			}
 			return directive.target() != null || directive.draw() != null;
+		}
+
+		// The next line of code after an output's own, 0 where something
+		// else comes first; another se output is told by who joins them.
+		private int above(int line) {
+			for (int l = line + 1; l <= source.size(); ++l) {
+				SourceAssembly.Line next = source.get(l - 1);
+				PreprocessorScan.Directive directive = next.directive();
+				if (next.at().isGenerated()) {
+					continue;
+				} else if (next.boundary() || directive != null &&
+						!directive.argument().matches("se\\s+output\\b.*")) {
+					return 0;
+				} else if (directive == null && !next.code().isBlank()) {
+					return l;
+				}
+			}
+			return 0;
 		}
 
 		// The declaration under the pragma is read; false after an error.
@@ -314,31 +365,37 @@ public record HostDirectives(
 			}
 			// Whether the file is a picture or a pass narrows this once
 			// it is read.
-			if (source != null && !type.equals("sampler2D") &&
-					!type.equals("samplerCube")) {
-				error(at, "A file is read as sampler2D or samplerCube, " +
-						"not " + type);
+			if (source != null && type.equals("samplerExternalOES")) {
+				error(at, "A file is read as sampler2D, samplerCube or, " +
+						"a pass of whole numbers, usampler2D, not " + type);
 			}
-			if (word != null && !type.equals("sampler2D")) {
-				error(at, "The " + word + " is read as sampler2D, not " +
-						type + ", write: uniform highp sampler2D " + name +
-						";");
+			boolean self = HostDirective.SELF.equals(word);
+			if (self ? !type.equals("sampler2D") && !type.equals("usampler2D")
+					: word != null && !type.equals("sampler2D")) {
+				error(at, (self ? "A pass" : "The " + word) + " is read as " +
+						"sampler2D, not " + type + ", write: uniform highp " +
+						"sampler2D " + name + ";");
 			}
 			TextureKind texture = SAMPLER_TYPES.get(type);
 			TextureKind sampler = builtins.samplers().get(name);
 			if (word != null) {
-				if (sampler != null) {
+				if (sampler != null && !(self &&
+						sampler == TextureKind.FLAT)) {
 					error(at, name + " is an engine sampler, rename the " +
-							"uniform to bind the " + word);
+							"uniform to bind " + (self ? word : "the " + word));
 				}
-			} else if (source == null && sampler != null && sampler != texture) {
+			} else if (source == null && sampler != null &&
+					sampler != texture && !(sampler == TextureKind.FLAT &&
+					texture == TextureKind.WHOLE)) {
+				// Whether backbuffer holds whole numbers is known with
+				// the pass's target.
 				String builtin = keyword(sampler);
 				error(at, name + " is an engine sampler of type " + builtin +
 						", declare it as uniform " + builtin + " " + name);
 			} else if (source == null && sampler == null) {
-				error(at, name + " is not an engine sampler, add a path " +
-						"such as #pragma se input \"assets/" + name +
-						".png\"");
+				error(at, "Say what " + name + " reads: a file, #pragma se " +
+						"input \"assets/" + name + ".png\", or this pass, " +
+						"#pragma se input self frame=previous");
 			} else if (source != null && sampler != null) {
 				error(at, name + " is an engine sampler, rename the " +
 						"uniform to bind " + source);
@@ -347,7 +404,9 @@ public record HostDirectives(
 				return false;
 			}
 			inputs.add(new Input(parsed.file(), parsed.line(), name, texture,
-					source, word, parsed.frame(), parsed.min(), parsed.mag(),
+					source, word, source == null && word == null &&
+					sampler == TextureKind.FLAT ? HostDirective.Frame.PREVIOUS
+					: parsed.frame(), parsed.min(), parsed.mag(),
 					parsed.mipmap(), parsed.wrapS(), parsed.wrapT(),
 					parsed.output()));
 			return true;

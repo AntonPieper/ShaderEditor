@@ -228,7 +228,7 @@ public class ShaderEngineTest {
 		engine.setGoesOnOverResize(true);
 		var head = "#version 300 es\nprecision highp float;\n";
 		engine.setPlan(prepare("main.frag", lines(head.trim(),
-				"#pragma se input \"two.frag\"",
+				"#pragma se input \"two.frag\" output=a",
 				"uniform sampler2D a;",
 				"#pragma se input \"two.frag\" output=b",
 				"uniform sampler2D b;",
@@ -323,7 +323,7 @@ public class ShaderEngineTest {
 
 	@Test
 	public void aThumbnailIsSampledAsPresentSays() {
-		run(lines("#pragma se target present=linear", TIME));
+		run(lines("#pragma se pass present=linear", TIME));
 		int picture = lastOf("time").target();
 		assertEquals(0, picture);
 		assertThrows(RuntimeException.class, () -> {
@@ -392,19 +392,31 @@ public class ShaderEngineTest {
 	@Test
 	public void aPictureThatIsNotTheSurfacesGoesThroughItsTexture() {
 		for (var target : new String[]{
-				"#pragma se target scale=0.5",
-				"#pragma se target size=8x8",
-				"#pragma se target format=r8",
-				"#pragma se target levels=2"}) {
+				"#pragma se pass scale=0.5",
+				"#pragma se pass size=8x8",
+				"#pragma se output format=r8",
+				"#pragma se pass levels=2"}) {
 			run(lines(target, TIME));
 			assertNotEquals(target, 0, lastOf("time").target());
 		}
+		run(lines("#version 300 es", "precision mediump float;",
+				"uniform float time;", "out highp uvec4 bits;",
+				"void main() { bits = uvec4(uint(time)); }"));
+		assertNotEquals("whole numbers", 0, lastOf("time").target());
 		engine.limitPicture(PictureLimit.BALANCED, false);
 		run(TIME);
 		assertNotEquals(0, lastOf("time").target());
 		engine.limitPicture(255, false);
 		engine.drawFrame();
 		assertEquals(0, lastOf("time").target());
+		// It is drawn in turns.
+		engine.setPlan(prepare("main.frag", lines(
+				"#pragma se loop 2 \"m.frag\"", "#pragma se input \"m.frag\"",
+				"uniform sampler2D turned;", "void main() { gl_FragColor = " +
+						"texture2D(turned, vec2(0.0)); }"),
+				"m.frag", TIME), 1f, "main.frag", null);
+		engine.drawFrame();
+		assertNotEquals(0, lastReading("turned").target());
 		// Its own last frame is read.
 		runSim("", 2);
 		assertNotEquals(0, sim(1).target());
@@ -457,7 +469,7 @@ public class ShaderEngineTest {
 	@Test
 	public void theThirdTextureOfStepsGoesOnToo() {
 		engine.setGoesOnOverResize(true);
-		runSim("#pragma se target steps=4", 3);
+		runSim("#pragma se pass steps=4", 3);
 		int drewLast = sim(1).target();
 		var copies = copies(() -> resize(16, 8));
 		assertEquals(4, copies.size());
@@ -475,7 +487,7 @@ public class ShaderEngineTest {
 	@Test
 	public void aPassOfAFixedSizeKeepsItsTarget() {
 		engine.setGoesOnOverResize(true);
-		runSim("#pragma se target size=4x4", 3);
+		runSim("#pragma se pass size=4x4", 3);
 		int drewLast = sim(1).target();
 		int drewBefore = sim(2).target();
 		// Only main.frag has another size.
@@ -490,7 +502,7 @@ public class ShaderEngineTest {
 		runSim("", 2);
 		assertFalse(sampledFor(copies(() -> resize(16, 8)).get(0))
 				.contains("LINEAR"));
-		runSim("#pragma se target present=linear", 2);
+		runSim("#pragma se pass present=linear", 2);
 		assertTrue(sampledFor(copies(() -> resize(8, 4)).get(0))
 				.contains("LINEAR"));
 
@@ -499,7 +511,7 @@ public class ShaderEngineTest {
 				"GL_EXT_color_buffer_half_float";
 		engine.onContextLost();
 		engine.onContextCreated(2);
-		runSim("#pragma se target present=linear format=rgba16f", 2);
+		runSim("#pragma se pass present=linear\n#pragma se output format=rgba16f", 2);
 		assertFalse(sampledFor(copies(() -> resize(16, 8)).get(0))
 				.contains("LINEAR"));
 	}
@@ -561,7 +573,7 @@ public class ShaderEngineTest {
 	// quarter of a second, the first at 0.
 	private void runSim(@NonNull String target, int frames) {
 		engine.setPlan(prepare("main.frag", MAIN, "sim.frag", lines(target,
-				"#pragma se input \"sim.frag\" frame=previous",
+				"#pragma se input self frame=previous",
 				"uniform sampler2D self;",
 				"void main() { gl_FragColor = texture2D(self, vec2(0.0)); }")),
 				1f, "main.frag", null);

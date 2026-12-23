@@ -448,7 +448,7 @@ public class ControlLineTest {
 	public void inputAndTargetStillStayOutOfIncludes() {
 		MemoryProjectFiles files = new MemoryProjectFiles()
 				.put("main.frag", lines("#include \"lib.glsl\"", MAIN))
-				.put("lib.glsl", "#pragma se target scale=0.5\n");
+				.put("lib.glsl", "#pragma se pass scale=0.5\n");
 		assertTrue(onlyError(prepare(files)).contains("not allowed in " +
 				"included files"));
 	}
@@ -459,8 +459,8 @@ public class ControlLineTest {
 				"const float C = 0.5;", MAIN), 1,
 				"Unsupported spelling se.control, write #pragma se control");
 		assertError(lines("#pragma se controls", "const float C = 0.5;",
-				MAIN), 1, "only #pragma se input, target, control, draw and " +
-				"sound exist");
+				MAIN), 1, "only #pragma se input, pass, output, loop, " +
+				"control, draw and sound exist");
 	}
 
 	private static double floatValue(String literal) {

@@ -39,7 +39,9 @@ class GlDevice {
 	private static final String NO_NAME = "GL gave the object no name";
 	// The side of the target that tries a format.
 	private static final int PROBE_SIZE = 4;
+	private static final int[] ZEROS = new int[4];
 
+	private float[] clearColor = new float[4];
 	private int maxTextureUnits;
 	private int maxTextureSize;
 	private int maxCubemapSize;
@@ -128,10 +130,43 @@ class GlDevice {
 
 	void setClearColor(float red, float green, float blue, float alpha) {
 		GLES20.glClearColor(red, green, blue, alpha);
+		clearColor = new float[]{red, green, blue, alpha};
 	}
 
 	void clear(int mask) {
 		GLES20.glClear(mask);
+	}
+
+	// GLES3. The attachment at location to the clear color, beside others of
+	// whole numbers.
+	void clearColor(int location) {
+		GLES30.glClearBufferfv(GLES30.GL_COLOR, location, clearColor, 0);
+	}
+
+	// GLES3. The attachment at location, of whole numbers, to zeros: glClear
+	// is an error there.
+	void clearWhole(int location) {
+		GLES30.glClearBufferuiv(GLES30.GL_COLOR, location, ZEROS, 0);
+	}
+
+	// GLES3. Stretches the largest level GL reads of from, of whole
+	// numbers, over framebuffer, nearest: no shader samples both kinds.
+	void stretchWhole(@NonNull GlTexture2D from,
+			@NonNull GlFramebuffer framebuffer) {
+		int level = from.firstLevel();
+		var source = createFramebuffer();
+		if (attachColor(source, from, 0, level) == null &&
+				framebuffer.isValid()) {
+			GLES20.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER,
+					framebuffer.getId());
+			GLES30.glBlitFramebuffer(0, 0,
+					Math.max(1, from.getWidth() >> level),
+					Math.max(1, from.getHeight() >> level), 0, 0,
+					framebuffer.getWidth(), framebuffer.getHeight(),
+					GLES20.GL_COLOR_BUFFER_BIT, GLES20.GL_NEAREST);
+		}
+		bindFramebuffer(framebuffer);
+		deleteFramebuffer(source);
 	}
 
 	// Blocks until the GPU has run every command given so far.
@@ -796,13 +831,13 @@ class GlDevice {
 				buffer);
 	}
 
-	// Rows from y of the bound framebuffer, four numbers of type a pixel.
-	// Returns why it could not, or null.
+	// Rows from y of the bound framebuffer, four numbers of layout and type
+	// a pixel. Returns why it could not, or null.
 	@Nullable
-	String readTexels(int width, int y, int rows, int type,
+	String readTexels(int width, int y, int rows, int layout, int type,
 			@NonNull Buffer buffer) {
 		clearGlErrors();
-		GLES20.glReadPixels(0, y, width, rows, GLES20.GL_RGBA, type, buffer);
+		GLES20.glReadPixels(0, y, width, rows, layout, type, buffer);
 		return takeError("glReadPixels");
 	}
 

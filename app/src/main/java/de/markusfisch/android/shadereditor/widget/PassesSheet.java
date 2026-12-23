@@ -81,9 +81,9 @@ import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.PassLine;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
-import de.markusfisch.android.shadereditor.project.TargetLine;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 /**
@@ -2066,7 +2066,7 @@ public final class PassesSheet {
 			current = is ? i : current;
 			var size = scale == null
 					? new RenderPlan.Size(line.width(), line.height())
-					: new RenderPlan.Target(scale, 0, 0, null, null, 0, 1, 1,
+					: new RenderPlan.Target(scale, 0, 0, null, 0, null, 0, 1, 1,
 							null, row.file(), 0).size(render, Integer.MAX_VALUE)
 					.value();
 			items.add(1, i, i, scale == null
@@ -2086,7 +2086,7 @@ public final class PassesSheet {
 				typeSize(line);
 			} else if (chosen != was) {
 				resize(row.file(),
-						TargetLine.scaleProperty(scales.get(chosen)));
+						PassLine.scaleProperty(scales.get(chosen)));
 			}
 			return true;
 		});

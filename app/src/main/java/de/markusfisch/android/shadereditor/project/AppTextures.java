@@ -17,6 +17,7 @@ import de.markusfisch.android.shadereditor.project.ProjectStore.Entries;
 import de.markusfisch.android.shadereditor.project.ProjectStore.Entry;
 import de.markusfisch.android.shadereditor.project.ProjectStore.Refused;
 import de.markusfisch.android.shadereditor.project.ProjectStore.Unlisted;
+import de.markusfisch.android.shadereditor.project.legacy.LegacySamplerSettings;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter.TextureFile;
 
@@ -50,6 +51,8 @@ public final class AppTextures {
 	record Placed(ProjectPath path, String problem) {
 	}
 
+	private static final String BACKBUFFER = "uniform sampler2D backbuffer;";
+
 	private AppTextures() {
 	}
 
@@ -57,12 +60,20 @@ public final class AppTextures {
 	 * As {@link #bring(LegacyShaderConverter.Result, ProjectFiles,
 	 * ProjectStore, ProjectPath)} for statement, the text of Add
 	 * uniform; it is returned as it is when it reads no texture of the
-	 * app. Reads the database: use it off the main thread.
+	 * app, except that one of the pass itself says so. Reads the database: use it off the main thread.
 	 */
 	@NonNull
 	public static Brought bring(@NonNull TextureDao textures,
 			@NonNull String statement, @NonNull Set<String> reserved,
 			@NonNull ProjectStore target, @NonNull ProjectPath edited) {
+		if (statement.startsWith(BACKBUFFER) &&
+				!statement.contains("p:")) {
+			String options = LegacySamplerSettings.BACKBUFFER.parse(
+							statement.substring(BACKBUFFER.length()), true)
+					.options(RenderPlan.Sampling.PASS, true);
+			return new Brought(("#pragma se input self frame=previous " +
+					options).trim() + "\n" + BACKBUFFER, null, null);
+		}
 		DatabaseProjectFiles files = DatabaseProjectFiles.convert(textures,
 				statement, ProjectLimits.DEFAULT, reserved);
 		return files.conversion().textures().isEmpty()

@@ -6,11 +6,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * One #pragma se input, se target or se sound line parsed into values. Only
+ * One #pragma se input, se pass or se sound line parsed into values. Only
  * the directive's own text is checked here; a null option was not written.
  *
  * @param command null when it could not be read
@@ -19,6 +20,7 @@ import java.util.regex.Pattern;
  * @param control the control line when it could be read, also when
  *                diagnostics report a problem with it
  * @param target  null unless valid
+ * @param output  null unless valid
  * @param draw    null unless valid
  * @param path    the file the line names as a source, initial or sound,
  *                also when other parts are invalid; null when it names
@@ -29,14 +31,18 @@ public record HostDirective(
 		Input input,
 		ControlLine control,
 		Target target,
+		Output output,
+		Loop loop,
 		Draw draw,
-		ProjectPath path,
+		List<ProjectPath> paths,
 		List<ProjectDiagnostic> diagnostics) {
 	public static final String MICROPHONE = "microphone";
 	public static final String SOUND = "sound";
 	// The sources a word names.
-	static final List<String> WORDS = List.of(MICROPHONE, SOUND);
-	public enum Command {INPUT, TARGET, CONTROL, DRAW, SOUND}
+	/** The pass itself: what its own runs drew. */
+	public static final String SELF = "self";
+	static final List<String> WORDS = List.of(SELF, MICROPHONE, SOUND);
+	public enum Command {INPUT, PASS, OUTPUT, LOOP, CONTROL, DRAW, SOUND}
 	public enum Frame {CURRENT, PREVIOUS}
 	public enum Filter {NEAREST, LINEAR}
 	// Which way up the screen is held while the picture is alone on it.
@@ -79,29 +85,40 @@ public record HostDirective(
 			return vertices < corners ? 0 : (vertices - shared) / step;
 		}
 	}
-	// What a target holds, GL's own names: how many numbers a pixel has
-	// and how many bits each. A one or two channel target reads as GL
-	// says, (r, 0, 0, 1) and (r, g, 0, 1).
+	// What a target holds, GL's own names: how many numbers a pixel has,
+	// how many bits each and whether they are whole numbers, which the type
+	// of the out variable gives, no word, and a usampler2D reads. A one or
+	// two channel target reads as GL says, (r, 0, 0, 1) and (r, g, 0, 1).
 	public enum Format {
 		R8(1, 8), RG8(2, 8), RGBA8(4, 8),
 		R16F(1, 16), RG16F(2, 16), RGBA16F(4, 16),
-		R32F(1, 32), RG32F(2, 32), RGBA32F(4, 32);
+		R32F(1, 32), RG32F(2, 32), RGBA32F(4, 32),
+		R32UI(1), RG32UI(2), RGBA32UI(4);
 
 		public final int channels;
 		public final int bits;
+		public final boolean whole;
 
 		Format(int channels, int bits) {
 			this.channels = channels;
 			this.bits = bits;
+			whole = false;
+		}
+
+		// Whole numbers.
+		Format(int channels) {
+			this.channels = channels;
+			bits = 32;
+			whole = true;
 		}
 
 		public boolean isFloat() {
-			return bits > 8;
+			return bits > 8 && !whole;
 		}
 	}
-	// One picture, the six faces of a cube, or one the platform owns, such
-	// as a camera frame.
-	public enum TextureKind {FLAT, CUBE, EXTERNAL}
+	// One picture, one of whole numbers, the six faces of a cube, or one
+	// the platform owns, such as a camera frame.
+	public enum TextureKind {FLAT, WHOLE, CUBE, EXTERNAL}
 
 	/**
 	 * uniform and texture are null until the input is attached to its
@@ -109,7 +126,8 @@ public record HostDirective(
 	 * what the engine makes the texture of, written without quotes (a name
 	 * in quotes is a file): one of WORDS. filter= sets min and mag, a single
 	 * wrap= value both axes. output is the name of the out variable of a
-	 * pass that it reads, null for the one at location 0.
+	 * pass that it reads. line is 0 for one that no line says: a uniform
+	 * backbuffer reads the pass itself, previous, at location 0.
 	 */
 	public record Input(
 			ProjectPath file,
@@ -132,6 +150,33 @@ public record HostDirective(
 			this(file, line, uniform, texture, source, null, frame, min,
 					mag, mipmap, wrapS, wrapT, null);
 		}
+
+		/** What a uniform backbuffer in file reads without a line. */
+		static Input backbuffer(ProjectPath file) {
+			return new Input(file, 0, "backbuffer", null, null,
+					Frame.PREVIOUS, null, null, null, null, null);
+		}
+
+		/** Whether it reads the pass it is in. */
+		boolean isSelf() {
+			return SELF.equals(word) || (source == null && word == null &&
+					"backbuffer".equals(uniform));
+		}
+	}
+
+	/**
+	 * What one output of a pass holds, null for eight bits a channel, and
+	 * the file its history starts as, null for black.
+	 */
+	public record Output(
+			ProjectPath file,
+			int line,
+			Format format,
+			ProjectPath initial) {
+		boolean says(Output other) {
+			return format == other.format &&
+					Objects.equals(initial, other.initial);
+		}
 	}
 
 	/**
@@ -145,8 +190,6 @@ public record HostDirective(
 			Double scale,
 			Integer width,
 			Integer height,
-			Format format,
-			ProjectPath initial,
 			Filter present,
 			Integer fps,
 			Integer steps,
@@ -182,12 +225,21 @@ public record HostDirective(
 			List<String> choices) {
 	}
 
+	/** The file the line is in and files draw in turns, turns times. */
+	public record Loop(ProjectPath file, int line, int turns,
+			List<ProjectPath> files) {
+		public Loop {
+			files = List.copyOf(files);
+		}
+	}
+
 	// The option keys of each command; HostCompletion offers them.
 	static final List<String> INPUT_KEYS = List.of(
 			"frame", "filter", "min", "mag", "mipmap", "wrap", "output");
-	static final List<String> TARGET_KEYS = List.of(
-			"scale", "size", "format", "initial", "present", "fps", "steps",
-			"levels", "order", "orientation");
+	static final List<String> PASS_KEYS = List.of(
+			"scale", "size", "present", "fps", "steps", "levels", "order",
+			"orientation");
+	static final List<String> OUTPUT_KEYS = List.of("format", "initial");
 	static final List<String> CONTROL_KEYS = List.of(
 			"min", "max", "choices");
 	static final List<String> DRAW_KEYS = List.of(
@@ -204,11 +256,11 @@ public record HostDirective(
 	/** More than the largest texture of any device has. */
 	private static final int MAX_LEVELS = 16;
 	private static final Pattern MISSPELLED = Pattern.compile(
-			"se(\\.|::|_)(input|target|control|draw|sound)\\b.*", Pattern.DOTALL);
-	// se input, target, control, draw or sound behind other text: the
+			"se(\\.|::|_)(input|pass|output|loop|control|draw|sound)\\b.*", Pattern.DOTALL);
+	// se input, pass, output, loop, control, draw or sound behind other text: the
 	// compiler would ignore the line.
 	private static final Pattern MISPLACED = Pattern.compile(
-			"\\bse(\\s+|\\.|::|_)(input|target|control|draw|sound)\\b");
+			"\\bse(\\s+|\\.|::|_)(input|pass|output|loop|control|draw|sound)\\b");
 	private static final Pattern DECIMAL = Pattern.compile(
 			"[0-9]+(\\.[0-9]*)?|\\.[0-9]+");
 	private static final Pattern WHOLE = Pattern.compile("[0-9]+");
@@ -217,6 +269,7 @@ public record HostDirective(
 			"([0-9]+)x([0-9]+)");
 
 	public HostDirective {
+		paths = List.copyOf(paths);
 		diagnostics = List.copyOf(diagnostics);
 	}
 
@@ -275,7 +328,8 @@ public record HostDirective(
 		Reader reader = new Reader(at);
 		Command command = reader.parse(text);
 		return new HostDirective(command, reader.input, reader.control,
-				reader.target, reader.draw, reader.named, reader.diagnostics);
+				reader.target, reader.output, reader.loop, reader.draw,
+				reader.named, reader.diagnostics);
 	}
 
 	private static ProjectDiagnostic error(SourceLocation at, String message) {
@@ -289,8 +343,10 @@ public record HostDirective(
 		private Input input;
 		private ControlLine control;
 		private Target target;
+		private Output output;
 		private Draw draw;
-		private ProjectPath named;
+		private Loop loop;
+		private final List<ProjectPath> named = new ArrayList<>();
 
 		private Reader(SourceLocation at) {
 			this.at = at;
@@ -302,12 +358,14 @@ public record HostDirective(
 				return null;
 			} else if (tokens.size() < 2) {
 				error("#pragma se needs a command, write #pragma se " +
-						"input, target, control, draw or sound");
+						"input, pass, output, loop, control, draw or sound");
 				return null;
 			}
 			Command command = switch (tokens.get(1)) {
 				case "input" -> Command.INPUT;
-				case "target" -> Command.TARGET;
+				case "pass" -> Command.PASS;
+				case "output" -> Command.OUTPUT;
+				case "loop" -> Command.LOOP;
 				case "control" -> Command.CONTROL;
 				case "draw" -> Command.DRAW;
 				case "sound" -> Command.SOUND;
@@ -315,18 +373,24 @@ public record HostDirective(
 			};
 			if (command == Command.INPUT) {
 				input(tokens);
-			} else if (command == Command.TARGET) {
-				target(tokens);
+			} else if (command == Command.PASS) {
+				pass(tokens);
+			} else if (command == Command.OUTPUT) {
+				output(tokens);
+			} else if (command == Command.LOOP) {
+				loop(tokens);
 			} else if (command == Command.CONTROL) {
 				control(tokens);
 			} else if (command == Command.DRAW) {
 				draw(tokens);
 			} else if (command == Command.SOUND) {
 				sound(tokens);
+			} else if (tokens.get(1).equals("target")) {
+				formerPass(tokens);
 			} else {
 				error("Unknown command se " + tokens.get(1) + ", only " +
-						"#pragma se input, target, control, draw and sound " +
-						"exist");
+						"#pragma se input, pass, output, loop, control, " +
+						"draw and sound exist");
 			}
 			return command;
 		}
@@ -367,15 +431,15 @@ public record HostDirective(
 			String word = null;
 			if (tokens.size() > 2 && tokens.get(2).startsWith("\"")) {
 				source = path(tokens.get(2));
-				named = source;
+				name(source);
 				++first;
 			} else if (tokens.size() > 2 && isName(tokens.get(2))) {
 				word = tokens.get(2);
 				++first;
 				if (!WORDS.contains(word)) {
 					error("Unknown source " + word + " in #pragma se " +
-							"input, the words are " + MICROPHONE +
-							" and " + SOUND +
+							"input, the words are " + SELF + ", " +
+							MICROPHONE + " and " + SOUND +
 							"; write a file in quotes, \"" + word + "\"");
 					return;
 				}
@@ -387,7 +451,8 @@ public record HostDirective(
 			}
 			// Whatever its value: the samples are one row in this frame.
 			for (String key : new String[]{"frame", "mipmap"}) {
-				if (word != null && options.containsKey(key)) {
+				if (word != null && !word.equals(SELF) &&
+						options.containsKey(key)) {
 					error(key + "= does not apply to the " + word +
 							", whose samples are one row in this frame; " +
 							"remove it");
@@ -414,10 +479,12 @@ public record HostDirective(
 			// What a path names, a picture or a pass, is known once the
 			// file is read; only an engine sampler is known here.
 			if (frame != null && source == null && word == null) {
-				error("frame= applies only to a pass, remove it");
+				error("frame= needs the pass it is of, a file in quotes or " +
+						"self for this one: #pragma se input self " +
+						"frame=previous");
 			}
 			String output = options.get("output");
-			if (output != null && source == null) {
+			if (output != null && source == null && !SELF.equals(word)) {
 				error("output= applies only to a pass, remove it");
 			} else if (output != null && !NAME.matcher(output).matches()) {
 				error("Invalid output=" + output + ", write the name of an " +
@@ -430,16 +497,23 @@ public record HostDirective(
 					wrap != null ? wrap[1] : null, output);
 		}
 
-		private void target(List<String> tokens) {
-			named = initial(tokens);
+		private void pass(List<String> tokens) {
+			for (String token : tokens.subList(2, tokens.size())) {
+				String key = token.split("=", 2)[0];
+				if (OUTPUT_KEYS.contains(key)) {
+					error(key + "= belongs to an output: write " +
+							"#pragma se output " + token + " above it");
+					return;
+				}
+			}
 			int errors = diagnostics.size();
-			Map<String, String> options = options(tokens, 2, TARGET_KEYS,
-					"target");
+			Map<String, String> options = options(tokens, 2, PASS_KEYS,
+					"pass");
 			if (diagnostics.size() > errors) {
 				return;
 			} else if (options.isEmpty()) {
-				error("#pragma se target needs at least one property, " +
-						"for example #pragma se target scale=0.5");
+				error("#pragma se pass needs at least one property, " +
+						"for example #pragma se pass scale=0.5");
 				return;
 			} else if (options.containsKey("scale") &&
 					options.containsKey("size")) {
@@ -448,12 +522,6 @@ public record HostDirective(
 			}
 			Double scale = scale(options.get("scale"));
 			int[] size = size(options.get("size"));
-			Format format = choice(options, "format", Format.values());
-			String initial = options.get("initial");
-			ProjectPath initialPath = null;
-			if (initial != null) {
-				initialPath = path(initial);
-			}
 			Filter present = choice(options, "present", Filter.values());
 			Integer fps = whole(options, "fps", MAX_FPS, 30);
 			Integer steps = whole(options, "steps", MAX_STEPS, 8);
@@ -469,8 +537,90 @@ public record HostDirective(
 				target = new Target(at.file(), at.line(), scale,
 						size != null ? size[0] : null,
 						size != null ? size[1] : null,
-						format, initialPath, present, fps, steps,
-						levels, order, orientation);
+						present, fps, steps, levels, order, orientation);
+			}
+		}
+
+		// Its line was named after the target, and its outputs' was in it.
+		private void formerPass(List<String> tokens) {
+			StringBuilder pass = new StringBuilder();
+			StringBuilder output = new StringBuilder();
+			for (String token : tokens.subList(2, tokens.size())) {
+				(OUTPUT_KEYS.contains(token.split("=", 2)[0]) ? output : pass)
+						.append(' ').append(token);
+			}
+			error("#pragma se target is gone, write " + (output.length() == 0
+					|| pass.length() > 0 ? "#pragma se pass" + pass : "") +
+					(output.length() > 0 && pass.length() > 0 ? " and " : "") +
+					(output.length() > 0 ? "#pragma se output" + output +
+							" above the output" : ""));
+		}
+
+		private void output(List<String> tokens) {
+			name(initial(tokens));
+			int errors = diagnostics.size();
+			Map<String, String> options = options(tokens, 2, OUTPUT_KEYS,
+					"output");
+			if (options.isEmpty() && diagnostics.size() == errors) {
+				error("#pragma se output needs a format or what it starts " +
+						"as, for example #pragma se output format=rgba16f");
+			}
+			Format format = format(options);
+			String initial = options.get("initial");
+			ProjectPath path = initial != null ? path(initial) : null;
+			if (diagnostics.size() == errors) {
+				output = new Output(at.file(), at.line(), format, path);
+			}
+		}
+
+		private void name(ProjectPath path) {
+			if (path != null) {
+				named.add(path);
+			}
+		}
+
+		// #pragma se loop TURNS "b.frag" ["c.frag" ...]
+		private void loop(List<String> tokens) {
+			String turns = tokens.size() > 2 ? tokens.get(2) : "";
+			if (!WHOLE.matcher(turns).matches()) {
+				error("#pragma se loop needs a number of turns and the " +
+						"files that take turns with this one, for example " +
+						"#pragma se loop 8 \"magnetic.frag\"");
+				return;
+			}
+			BigDecimal number = new BigDecimal(turns);
+			if (number.compareTo(BigDecimal.valueOf(2)) < 0 ||
+					number.compareTo(BigDecimal.valueOf(MAX_STEPS)) > 0) {
+				error("A loop has at least 2 and at most " + MAX_STEPS +
+						" turns, not " + turns);
+				return;
+			} else if (tokens.size() == 3) {
+				error("A loop is of several files, name the others; to run " +
+						"this pass alone " + turns + " times write " +
+						"#pragma se pass steps=" + turns);
+				return;
+			}
+			int errors = diagnostics.size();
+			for (String token : tokens.subList(3, tokens.size())) {
+				ProjectPath path = path(token);
+				ProjectPath file = path != null
+						? ShaderLanguage.passFile(path) : null;
+				if (file == null) {
+					continue;
+				} else if (file.equals(ShaderLanguage.passFile(at.file()))) {
+					error("This file is in its loop by itself, remove " +
+							token);
+				} else if (named.contains(file)) {
+					error(file + " is named twice, but has one turn after " +
+							"the other; to run it 2 times in each write " +
+							"#pragma se pass steps=2 there");
+				} else {
+					named.add(file);
+				}
+			}
+			if (diagnostics.size() == errors) {
+				loop = new Loop(at.file(), at.line(), number.intValue(),
+						named);
 			}
 		}
 
@@ -480,7 +630,7 @@ public record HostDirective(
 						"sound, for example #pragma se sound \"Song.frag\"");
 				return;
 			}
-			named = path(tokens.get(2));
+			name(path(tokens.get(2)));
 			if (tokens.size() > 3) {
 				error("#pragma se sound takes only a path, remove " +
 						tokens.get(3));
@@ -652,6 +802,23 @@ public record HostDirective(
 				}
 			}
 			return null;
+		}
+
+		// Whole numbers are said by the type of the out variable alone.
+		private Format format(Map<String, String> options) {
+			List<Format> floats = new ArrayList<>();
+			for (Format format : Format.values()) {
+				if (!format.whole) {
+					floats.add(format);
+				} else if (format.name().toLowerCase(Locale.ROOT)
+						.equals(options.get("format"))) {
+					error("format=" + options.get("format") + ": the type " +
+							"of the out variable says that alone, uint, " +
+							"uvec2 or uvec4; remove it");
+					return null;
+				}
+			}
+			return choice(options, "format", floats.toArray(new Format[0]));
 		}
 
 		private Double scale(String value) {

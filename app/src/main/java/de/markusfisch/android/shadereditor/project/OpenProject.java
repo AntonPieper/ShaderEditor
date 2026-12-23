@@ -2736,7 +2736,7 @@ public final class OpenProject {
 	}
 
 	// The root for null; the folders that could not be listed go to unlisted.
-	private static void collect(Wanted wanted, ProjectStore store,
+	static void collect(Wanted wanted, ProjectStore store,
 			ProjectPath folder, List<ProjectPath> paths,
 			List<String> unlisted) {
 		if (!wanted.wanted()) {

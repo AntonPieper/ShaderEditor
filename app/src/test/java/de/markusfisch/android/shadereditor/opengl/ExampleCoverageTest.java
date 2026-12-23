@@ -23,6 +23,8 @@ public class ExampleCoverageTest {
 	private static final Map<String, String> EXEMPT = new TreeMap<>();
 
 	static {
+		EXEMPT.put("backbuffer", "#pragma se input self says the same with a "
+				+ "name of one's own");
 		EXEMPT.put("frameRate", "Ink read it to fade at the same speed on every "
 				+ "screen, which fps= does now; nothing else needs it");
 		EXEMPT.put("gyroscope", "a direction that turns with the phone, (1, 1, 1) "

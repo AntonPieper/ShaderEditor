@@ -7,7 +7,7 @@ precision mediump float;
 // Silk in slow motion. The folds are soft, so folds.frag works them out at an
 // eighth of the size; this file colours them. Change PALETTE first: 1, 2 or 3.
 // Ten pictures a second are enough for something this slow.
-#pragma se target fps=10
+#pragma se pass fps=10
 #pragma se input "folds.frag" filter=linear
 uniform sampler2D folds;
 

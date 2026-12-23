@@ -618,6 +618,8 @@
 	<string name="docs_microphone">The newest 2048 samples of the microphone as one row, the newest at the right, from -1 to 1, in red and green alike. Nothing is recorded unless a pass reads it.</string>
 	<string name="docs_sound_kind">Sound of a shader</string>
 	<string name="docs_sound">The shader that makes the sound of this one. Each of its pixels is one sample, from -1 to 1, red for the left and green for the right: int n = soundSample + int(gl_FragCoord.x). Silent until you turn it on. As an input: the 2048 samples heard last, the newest at the right, heard or silent.</string>
+	<string name="docs_previous_kind">Which picture an input reads</string>
+	<string name="docs_previous">The picture before, in the smallest repetition that the reader and the file it names share: for its own file the run, for a file of its loop the turn, for any other the frame.</string>
 	<string name="a11y_rename_name">Rename %1$s</string>
 	<string name="a11y_and">%1$s and %2$s</string>
 	<string name="docs_builtin_uniform">Built-in uniform</string>
@@ -673,6 +675,12 @@
 	<string name="fix_insert_semicolon">Insert \';\'</string>
 	<string name="fix_convert_shadertoy">Convert from Shadertoy</string>
 	<string name="fix_add_precision">Add precision</string>
+	<string name="fix_update">Update</string>
+	<string name="fix_update_files">Update all files</string>
+	<string name="lines_not_updated">Not updated: %1$s</string>
+	<string name="update_changed">%1$s was changed meanwhile, press Update again</string>
+	<string name="wallpaper_old">Change the shader and set the wallpaper again: %1$s</string>
+	<string name="update_not_undone">Not undone: %1$s was changed since</string>
 	<string name="file_not_in_folder">Not in this folder</string>
 	<string name="rename_also">Also change %1$s</string>
 	<string name="rename_undone">Renamed back to %1$s</string>

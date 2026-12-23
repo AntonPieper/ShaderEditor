@@ -70,23 +70,23 @@ public class RenderPlanTest {
 
 	@Test
 	public void missingTargetIsFullScaleRgba8PresentedNearest() {
-		Target target = Target.of(null, MAIN);
-		assertEquals(new Target(1, 0, 0, Format.RGBA8, Filter.NEAREST, 0, 1,
+		Target target = Target.of(null, Format.RGBA8, 0, MAIN);
+		assertEquals(new Target(1, 0, 0, Format.RGBA8, 0, Filter.NEAREST, 0, 1,
 				1, Order.DOWN, MAIN, 0), target);
 		assertFalse(target.isFixed());
 	}
 
 	@Test
 	public void targetDirectiveKeepsWhatItWrote() {
-		assertEquals(new Target(0.5, 0, 0, Format.RGBA8, Filter.LINEAR, 0, 1,
+		assertEquals(new Target(0.5, 0, 0, Format.RGBA8, 0, Filter.LINEAR, 0, 1,
 						1, Order.DOWN, MAIN, 7),
 				Target.of(new HostDirective.Target(MAIN, 7, 0.5, null, null,
-						null, null, Filter.LINEAR, null, null, null, null,
-						null), MAIN));
+						Filter.LINEAR, null, null, null, null, null),
+						Format.RGBA8, 0, MAIN));
 		Target fixed = Target.of(new HostDirective.Target(MAIN, 2, null, 64,
-				32, Format.RGBA16F, null, null, 25, null, 3, Order.UP,
-				null), MAIN);
-		assertEquals(new Target(1, 64, 32, Format.RGBA16F, Filter.NEAREST,
+				32, null, 25, null, 3, Order.UP, null), Format.RGBA16F, 0,
+				MAIN);
+		assertEquals(new Target(1, 64, 32, Format.RGBA16F, 0, Filter.NEAREST,
 				25, 1, 3, Order.UP, MAIN, 2), fixed);
 		assertTrue(fixed.isFixed());
 	}
@@ -138,7 +138,7 @@ public class RenderPlanTest {
 
 	@Test
 	public void rejectsScaledTargetAboveTextureLimit() {
-		ProjectParseResult<Size> result = Target.of(null, MAIN)
+		ProjectParseResult<Size> result = Target.of(null, Format.RGBA8, 0, MAIN)
 				.size(new Size(8192, 8192), MAX);
 		assertFalse(result.isSuccess());
 		assertEquals(MAIN, result.diagnostic().file());
@@ -153,7 +153,8 @@ public class RenderPlanTest {
 	@Test
 	public void fixedTargetIgnoresQuality() {
 		Target fixed = Target.of(new HostDirective.Target(MAIN, 1, null, 256,
-				128, null, null, null, null, null, null, null, null), MAIN);
+				128, null, null, null, null, null, null), Format.RGBA8, 0,
+				MAIN);
 		assertEquals(new Size(256, 128), size(fixed, project(1080, 1920, 1)));
 		assertEquals(new Size(256, 128),
 				size(fixed, project(1080, 1920, 0.125f)));
@@ -172,7 +173,8 @@ public class RenderPlanTest {
 	@Test
 	public void rejectsFixedTargetAboveTextureLimit() {
 		Target big = Target.of(new HostDirective.Target(MAIN, 4, null, 8192,
-				16, null, null, null, null, null, null, null, null), MAIN);
+				16, null, null, null, null, null, null), Format.RGBA8, 0,
+				MAIN);
 		ProjectParseResult<Size> result = big.size(new Size(100, 100), MAX);
 		assertFalse(result.isSuccess());
 		assertEquals(MAIN, result.diagnostic().file());
@@ -191,7 +193,7 @@ public class RenderPlanTest {
 	@Test
 	public void moreLevelsThanTheSizeHasAreRefusedAtTheLine() {
 		Target target = Target.of(new HostDirective.Target(MAIN, 4, null, 9,
-				5, null, null, null, null, null, 5, null, null), MAIN);
+				5, null, null, null, 5, null, null), Format.RGBA8, 0, MAIN);
 		var error = target.size(new Size(100, 100), MAX).diagnostic();
 		assertEquals("levels=5 does not fit a target of 9x5, which halves " +
 				"down to 1x1 in 4; write levels=4 or less", error.message());
@@ -203,8 +205,8 @@ public class RenderPlanTest {
 	@Test
 	public void aTargetThatFollowsTheScreenDrawsTheLevelsItHas() {
 		Target target = Target.of(new HostDirective.Target(MAIN, 4, null,
-				null, null, null, null, null, null, null, 10, null, null),
-				MAIN);
+				null, null, null, null, null, 10, null, null),
+				Format.RGBA8, 0, MAIN);
 		for (int[] size : new int[][]{{1080, 2400, 10}, {270, 600, 10},
 				{135, 300, 9}, {34, 75, 7}, {1, 1, 1}}) {
 			var own = target.size(new Size(size[0], size[1]), MAX);
@@ -244,7 +246,7 @@ public class RenderPlanTest {
 
 	private static Target scaled(double scale) {
 		return Target.of(new HostDirective.Target(MAIN, 1, scale, null, null,
-				null, null, null, null, null, null, null, null), MAIN);
+				null, null, null, null, null, null), Format.RGBA8, 0, MAIN);
 	}
 
 	private static Size project(int width, int height, float quality) {

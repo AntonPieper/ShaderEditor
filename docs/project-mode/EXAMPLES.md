@@ -98,7 +98,7 @@ Status: K keep, R rework, N new, X remove. Lengths are targets. The row numbers 
 | 4 | Start | Texture | Sampling an image; later wrap, filter and mipmap options | library texture; `se input` options, `mipmap` | K now, R after Gate A |
 | 5 | Inputs | Tilt | m/s² to a tilt vector; a ball rolls downhill; a shake kicks it | `gravity`, `linear` | R, replaces Gravity |
 | 6 | Inputs | Compass | A heading from the orientation angles; field strength and dip | `orientation`, `magnetic`, `inclination`, `inclinationMatrix` | R, replaces Orientation |
-| 7 | Inputs | Shadow box | A box behind the glass; a tilt, measured from how the phone was lately held, moves the eye | `rotationMatrix`, `timeDelta`, `backbuffer` | N, replaces Window, which showed the ground to whoever held the phone to read |
+| 7 | Inputs | Shadow box | A box behind the glass; a tilt, measured from how the phone was lately held, moves the eye | `rotationMatrix`, `timeDelta`, `self frame=previous` | N, replaces Window, which showed the ground to whoever held the phone to read |
 | 8 | Inputs | Meters | The raw-display example: three bars with unit-to-range mapping; swap in any uniform | `light`, `pressure`, `proximity` | N |
 | 9 | Inputs | Battery | Charge as a fill level; animates while charging | `battery`, `powerConnected` | R |
 | 10 | Inputs | Clock | Angles from time of day; date marks; dark palette at night | `daytime`, `date`, `nightMode` | N |
@@ -106,20 +106,20 @@ Status: K keep, R rework, N new, X remove. Lengths are targets. The row numbers 
 | 12 | Inputs | Notifications | A dot per notification, a pulse for a new one; handles the NaN "none yet" value (notification access) | `notificationCount`, `lastNotificationTime` | N |
 | 13 | Inputs | Camera | Getting the camera image upright; the orientation maths is the lesson (camera permission) | `cameraBack`, `cameraAddent`, `cameraOrientation` | K; fix the description, which still mentions Ice Cream Sandwich |
 | 14 | Inputs | Mirror | A filter on the front camera | `cameraFront` | N. A separate shader because both cameras cannot be open together |
-| 15 | Techniques | Trails | Feedback as previous × decay + new: finger painting that fades | `backbuffer` with linear sampling, `touch` | N. The most reusable feedback idiom |
-| 16 | Techniques | Game of Life | State in the backbuffer at low resolution | `backbuffer`, quality 1/8; later `se target scale` | K |
-| 17 | Techniques | Electric Fade | Starting feedback from an image; sparks that burn out and leave a glow | `se target initial`, `scale`, `fps`; `backbuffer` | R |
+| 15 | Techniques | Trails | Feedback as previous × decay + new: finger painting that fades | `self frame=previous filter=linear`, `touch` | N. The most reusable feedback idiom |
+| 16 | Techniques | Game of Life | State in its own last picture at low resolution | `self frame=previous`, `se pass scale` | K |
+| 17 | Techniques | Electric Fade | Starting feedback from an image; sparks that burn out and leave a glow | `se output initial`, `se pass scale`, `fps`; `self frame=previous` | R |
 | 18 | Techniques | Swirl | Distorting texture coordinates by a drag | texture, `touch`, `touchStart` | R, small |
 | 19 | Techniques | GLES 3 | Something 3.00 only: integer hash, `textureSize` | `#version 300 es` | R. Today it is the default shader with a version line and the default thumbnail |
-| 20 | Wallpapers | Horizon | A complete, cheap wallpaper: sky by time of day, layers that shift with the home screen | `offset`, `daytime`, `nightMode`, `se target present` later | N |
+| 20 | Wallpapers | Horizon | A complete, cheap wallpaper: sky by time of day, layers that shift with the home screen | `offset`, `daytime`, `nightMode`, `se pass present` later | N |
 | — | — | Cloudy Conway | — | — | X. Third variant of the same automaton; 67 lines that differ from Electric Fade in channel order |
 | 21 | Techniques | Blobs | Composing shapes and colour from the library | `#include`, the libraries `sdf` and `color` | N, after Gate A |
 | 22 | Techniques | Skybox | The sky all around, read from a cubemap; the look is lifted by 45 degrees, so a phone held to read shows the horizon | `samplerCube` strip, `rotationMatrix` | N, after Gate A. Needs a generated, original strip image |
-| 23 | Techniques | Bloom | Bright parts out, blur small, add back | shader input, `se target scale`, `filter=linear` | N, after Gate B |
+| 23 | Techniques | Bloom | Bright parts out, blur small, add back | shader input, `se pass scale`, `filter=linear` | N, after Gate B |
 | 24 | Wallpapers | Ink | The technique kitchen sink: a simulation pass with history and a display pass | `frame=previous`, `initial` from a shader, `#include`, a texture, `touch`, `gravity` | N, after Gate B |
 | 25 | Wallpapers | Rain | A lens is a second look at another pass; what is wiped is remembered in alpha | shader inputs, `scale`, `fps`, `frame=previous`, `pointers` | N |
 | 31 | Wallpapers | Night city | A picture from the clock alone; a hash that gives each window its own evening | `daytime`, `offset` | N |
-| 32 | Wallpapers | Silk | A soft picture at an eighth of the size, coloured and dithered at full size | `time`, `se target scale`, `filter=linear` | N |
+| 32 | Wallpapers | Silk | A soft picture at an eighth of the size, coloured and dithered at full size | `time`, `se pass scale`, `filter=linear` | N |
 | 33 | Wallpapers | Contours | Lines equally thin on any slope, from an analytic gradient | `time` | N |
 
 Built: Blobs (X11); Skybox, whose strip `3D/Skybox/textures/sky.png` is drawn by `tools/examples/sky.py`, and Texture's floor in perspective with `filter`, `mipmap` and `wrap` (X12). Texture keeps its list picture and line, which release builds share. Bloom (X13): five passes in `Bloom/` (lanterns over a lake, a bright pass and a blur along x and then y at `scale=0.0625`, the composite); the small pictures hold square roots, because 8 bits are coarse in the dark; every target is `rgba8`, so it runs the same on every device, and the threshold lies below 1 because a pixel cannot be brighter. Game of Life and Ink (X14): `Game of Life/` keeps the board in `life.frag` at `scale=0.125`, the one place the cell size is written, which reads its own previous frame and starts from `seed.frag` (drawn at full size and stretched over the board), and `main.frag` draws it large with cell borders, the board's size read with `textureSize`; `Ink/` moves ink in `ink.frag` at `scale=0.5` along a curl-noise flow and downhill with `gravity`, starts from `seed.frag` and is laid on paper grain from `textures/noise.png` by `main.frag`. In 8 bits a fade of a fraction per frame rounds back to the same value, so Ink fades one step 15 times a second, which is every fourth frame at 60 frames a second: the number of frames between two steps comes from `frameRate`, and the ink moves by `timeDelta`, so both look the same at any frame rate. Game of Life keeps its list picture, which release builds share.
@@ -178,7 +178,7 @@ After Gate A (needs M11 read-only handling and M13 Save a copy):
 | X11 ★ | Include library with Blobs; Add include offers the bundled files |
 | X12 ★ | Skybox with its strip image; Texture gains sampling and mipmap options |
 
-After Gate B: X13 ★ Bloom, X14 ★ Ink and Game of Life on `se target scale`.
+After Gate B: X13 ★ Bloom, X14 ★ Ink and Game of Life on `se pass scale`.
 
 Separately, not for upstream review of the app: `docs-site/` holds a full copy of each sample's source in the front matter of 13 walkthrough files. It should read the code from the example files at build time, as its FAQ loader already reads `FAQ.md`.
 
@@ -211,7 +211,7 @@ Not verified:
 
 - Nothing was built, run or rendered. No example in the list has been written, so the line targets and the claim that each mapping is legible are estimates. `rotationVector` and `inclinationMatrix` are the likeliest to need an exemption.
 - That lint fails on a missing translation. The lint configuration does not disable the check and the locale files are kept in parity, but lint was not run.
-- That `se target scale` takes effect for a single-pass shader before M15. If it does not, Game of Life keeps its quality as app metadata until then.
+- That `se pass scale` takes effect for a single-pass shader before M15. If it does not, Game of Life keeps its quality as app metadata until then.
 - How the shader list will show files in subfolders, and how much of read-only handling M11 will deliver; X10 depends on both.
 - Emulator support for each sensor used in by-eye checks.
 - The licence of any third-party function. None is proposed for inclusion here.

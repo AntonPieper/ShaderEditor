@@ -95,7 +95,7 @@ The import writes exactly that:
 | The pass reads | Line the import writes |
 | --- | --- |
 | a buffer drawn before it | `#pragma se input "bufferA.frag"` |
-| itself | `#pragma se input "bufferA.frag" frame=previous` |
+| itself | `#pragma se input self frame=previous` |
 | a buffer drawn after it | `#pragma se input "bufferB.frag" frame=previous` |
 | any buffer, from Image | `#pragma se input "bufferA.frag"` |
 
@@ -120,7 +120,7 @@ One pass may read the same buffer once with nearest and once with linear. The im
 
 **Site:** buffers are `RGBA32F`, the size of the picture, and both pictures of each are cleared to (0, 0, 0, 0) before frame 0. There are at most four of them. When the picture's size changes, the site keeps what a buffer held; the app starts every buffer again (SPEC 7).
 
-- **Format: `#pragma se target format=rgba16f` on every buffer.** 16-bit float is the widest the app has. The alternative, 8 bits, would silently break every shader that keeps positions, speeds or negative numbers in a buffer, which is most of them. On a device that cannot draw into half-float pictures the engine refuses the build and names the fix: "format=rgba16f needs … which this device does not have; use format=rgba8". The user can then decide; the import does not decide for them.
+- **Format: `#pragma se output format=rgba16f` on every buffer.** 16-bit float is the widest the app has. The alternative, 8 bits, would silently break every shader that keeps positions, speeds or negative numbers in a buffer, which is most of them. On a device that cannot draw into half-float pictures the engine refuses the build and names the fix: "format=rgba16f needs … which this device does not have; use format=rgba8". The user can then decide; the import does not decide for them.
 - **16 against 32 bits** is not detected. A shader that packs data into the bits of a float, or counts above 2048 in one, can differ. The README of every import with buffers says this in one line.
 - **Size:** the default, the size of the picture. Equal.
 - **Start: `initial="empty.frag"`**, a file that draws (0, 0, 0, 0), on every buffer whose earlier frame someone reads. The app's own start is (0, 0, 0, 1), and shaders test the alpha of a buffer to see whether they have run before. A buffer whose earlier frame nobody reads gets no `initial`, as that would be a warning of the engine.
@@ -184,7 +184,7 @@ void main() {
 }
 ```
 
-It stands above the code, as on the site, so that a macro of the shader (`#define color …`) cannot change it. The order in a file is: version and precision, the target line of a buffer, the channels, the inputs, `main`, the include of Common, the code.
+It stands above the code, as on the site, so that a macro of the shader (`#define color …`) cannot change it. The order in a file is: version and precision, the `se pass` line of a buffer, the channels, the inputs, `main`, the include of Common, the code.
 
 **A shader that already defines `main`** is not ShaderToy's form. That file is written as it came, with a warning, as today's paste leaves such text alone.
 

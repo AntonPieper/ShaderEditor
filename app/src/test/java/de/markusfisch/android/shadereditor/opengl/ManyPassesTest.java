@@ -66,7 +66,7 @@ public class ManyPassesTest {
 
 	@Test
 	public void moreRunsThanAFrameDrawsSaysSo() {
-		var preparation = chain(59, "#pragma se target steps=5");
+		var preparation = chain(59, "#pragma se pass steps=5");
 
 		assertNull(preparation.plan());
 		assertTrue(preparation.diagnostics().toString(), preparation

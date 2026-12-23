@@ -9,8 +9,8 @@ uniform float time; // seconds since load
 uniform vec2 touch; // last touch in pixels; 0,0 before any; kept after the finger lifts
 uniform int pointerCount; // fingers on the screen now, 0..10
 // The previous frame, 8 bits per channel, read with linear filtering.
-#pragma se input filter=linear
-uniform sampler2D backbuffer;
+#pragma se input self frame=previous filter=linear
+uniform sampler2D before;
 
 void main(void) {
 	float unit = min(resolution.x, resolution.y);
@@ -32,7 +32,7 @@ void main(void) {
 	// The feedback idiom: the previous frame times a decay, plus the new mark.
 	// 1. Read the previous frame half a pixel lower, so the ink drifts up;
 	//    linear filtering blends neighbours, which softens it as it rises.
-	vec3 previous = texture2D(backbuffer, (gl_FragCoord.xy - vec2(0.0, 0.5)) / resolution).rgb;
+	vec3 previous = texture2D(before, (gl_FragCoord.xy - vec2(0.0, 0.5)) / resolution).rgb;
 	// 2. Fade it. 0.98 a frame halves the ink every 34 frames: 0.6 s at
 	//    60 Hz but 1.1 s at 30 Hz, because the decay counts frames, not
 	//    seconds. In 8 bits, 0.98 of a dim value rounds back to itself, so

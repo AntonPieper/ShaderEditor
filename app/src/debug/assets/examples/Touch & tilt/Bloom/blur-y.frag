@@ -7,7 +7,7 @@ precision mediump float;
 // Step 4: blur the result of blur-x.frag up and down. Now it is round.
 #include "blur.glsl"
 
-#pragma se target scale=0.0625
+#pragma se pass scale=0.0625
 #pragma se input "blur-x.frag" filter=linear
 uniform sampler2D blurred;
 

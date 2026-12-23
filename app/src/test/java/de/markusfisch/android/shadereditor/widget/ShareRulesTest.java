@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
-import de.markusfisch.android.shadereditor.project.TargetLine;
+import de.markusfisch.android.shadereditor.project.PassLine;
 
 // What a typed quality or size of a pass comes to.
 @RunWith(RobolectricTestRunner.class)
@@ -94,9 +94,9 @@ public class ShareRulesTest {
 
 	@Test
 	public void theSizeReplacesWhatTheLineSays() {
-		String text = "#version 300 es\n#pragma se target scale=0.5\n";
-		var edit = TargetLine.size(text, "size=432x960");
-		assertEquals("#version 300 es\n#pragma se target size=432x960\n",
+		String text = "#version 300 es\n#pragma se pass scale=0.5\n";
+		var edit = PassLine.size(text, "size=432x960");
+		assertEquals("#version 300 es\n#pragma se pass size=432x960\n",
 				text.substring(0, edit.start()) + edit.text() +
 						text.substring(edit.end()));
 	}

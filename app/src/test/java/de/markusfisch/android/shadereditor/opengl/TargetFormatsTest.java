@@ -64,7 +64,7 @@ public class TargetFormatsTest {
 		assertNull(drawn.refusal(Format.RGBA32F));
 		assertEquals(GLES30.GL_RGBA32F, drawn.internalFormat(Format.RGBA32F));
 		assertEquals(GLES20.GL_FLOAT, drawn.type(Format.RGBA32F));
-		assertEquals(EnumSet.allOf(Format.class), drawn.drawn());
+		assertEquals(EnumSet.range(Format.R8, Format.RGBA32F), drawn.drawn());
 		assertEquals(EnumSet.of(Format.RGBA8),
 				TargetFormats.of(2, "").drawn());
 		assertEquals(EnumSet.of(Format.R8, Format.RG8, Format.RGBA8,

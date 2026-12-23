@@ -126,7 +126,7 @@ public class PlanBindingsTest {
 				text(plan));
 		assertEquals(1, bindings.passes.size());
 		assertEquals(2, bindings.passes.get(0).sampler().unit());
-		assertSame(Sampling.PASS, bindings.passes.get(0).sampling());
+		assertEquals(Sampling.PASS, bindings.passes.get(0).sampling());
 		assertTrue(bindings.images.isEmpty());
 	}
 
@@ -147,7 +147,7 @@ public class PlanBindingsTest {
 		var plan = plan("main.frag", lines(
 				"#pragma se input filter=linear",
 				"uniform sampler2D backbuffer;",
-				"#pragma se input \"main.frag\" frame=previous wrap=repeat",
+				"#pragma se input self frame=previous wrap=repeat",
 				"uniform sampler2D self;",
 				MAIN));
 		var bindings = PlanBindings.of(plan, 0, List.of(
@@ -168,9 +168,9 @@ public class PlanBindingsTest {
 	public void gles2CannotReadThePreviousFrameWithDifferentSettings() {
 		var plan = plan("main.frag", lines(
 				"uniform sampler2D backbuffer;",
-				"#pragma se input \"main.frag\" frame=previous filter=linear",
+				"#pragma se input self frame=previous filter=linear",
 				"uniform sampler2D smooth;",
-				"#pragma se input \"main.frag\" frame=previous",
+				"#pragma se input self frame=previous",
 				"uniform sampler2D crisp;",
 				MAIN));
 		var bindings = PlanBindings.of(plan, 0, List.of(
@@ -178,7 +178,7 @@ public class PlanBindingsTest {
 				sampler("smooth", GLES20.GL_SAMPLER_2D).withUnit(1),
 				sampler("crisp", GLES20.GL_SAMPLER_2D).withUnit(2)), text(plan));
 		assertEquals("backbuffer", bindings.passes.get(0).sampler().name());
-		assertNull(bindings.passes.get(0).input());
+		assertEquals(0, bindings.passes.get(0).input().line());
 		assertEquals(List.of(error("backbuffer and smooth read the previous " +
 						"frame with different settings, which needs OpenGL ES " +
 						"3.0; this device only has OpenGL ES 2.0", 2)),

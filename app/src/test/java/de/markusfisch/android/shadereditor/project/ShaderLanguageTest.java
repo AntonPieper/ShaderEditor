@@ -93,7 +93,7 @@ public class ShaderLanguageTest {
 								"#include \"lib.glsl\"\n" +
 								"#pragma se input \"a.png\" // noise\n" +
 								"uniform sampler2D a;\n" +
-								"#pragma se target scale=0.5\n" +
+								"#pragma se pass scale=0.5\n" +
 								"void main() {} // backbuffer\n")
 						.put("lib.glsl", "float one() { return 1.; }\n"),
 				main, ProjectLimits.DEFAULT, BuiltinNames.ALL);

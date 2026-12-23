@@ -154,7 +154,7 @@ public class PassFactsTest {
 	@Test
 	public void theSamplingOfWhatItReadsIsSetBack() {
 		var engine = new FakeEngine(prepare("main.frag", lines(
-				"#pragma se target present=linear", MAIN)), 3);
+				"#pragma se pass present=linear", MAIN)), 3);
 		engine.resize(8, 4);
 		engine.draw(0);
 		var inspector = new PassInspector(engine.device);
@@ -234,10 +234,10 @@ public class PassFactsTest {
 						"uniform sampler2D life;",
 						MAIN),
 				"life.frag", lines(
-						"#pragma se target scale=0.5 initial=\"seed.frag\" " +
+						"#pragma se pass scale=0.5\n#pragma se output initial=\"seed.frag\" " +
 								"format=" + format.name().toLowerCase(
 										java.util.Locale.ROOT),
-						"#pragma se input \"life.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D life;",
 						MAIN),
 				"seed.frag", MAIN), glesVersion);

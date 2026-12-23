@@ -634,6 +634,8 @@
 	<string name="docs_microphone">Последние 2048 отсчётов микрофона в одной строке, самый новый справа, от -1 до 1, одинаково в красном и зелёном. Запись идёт, только если её читает проход.</string>
 	<string name="docs_sound_kind">Звук шейдера</string>
 	<string name="docs_sound">Шейдер, который создаёт звук этого шейдера. Каждый его пиксель — один отсчёт от -1 до 1, красный для левого канала, зелёный для правого: int n = soundSample + int(gl_FragCoord.x). Звука нет, пока вы его не включите. Как вход: 2048 последних услышанных отсчётов, самый новый справа, со звуком и без.</string>
+	<string name="docs_previous_kind">Какую картинку читает вход</string>
+	<string name="docs_previous">Предыдущая картинка в наименьшем повторении, общем для читающего файла и названного: для самого файла — запуск, для файла из того же цикла — ход, для любого другого — кадр.</string>
 	<string name="a11y_rename_name">Rename %1$s</string>
 	<string name="a11y_and">%1$s and %2$s</string>
 	<string name="docs_builtin_uniform">Built-in uniform</string>
@@ -693,6 +695,12 @@
 	<string name="fix_insert_semicolon">Insert \';\'</string>
 	<string name="fix_convert_shadertoy">Convert from Shadertoy</string>
 	<string name="fix_add_precision">Add precision</string>
+	<string name="fix_update">Обновить</string>
+	<string name="fix_update_files">Обновить все файлы</string>
+	<string name="lines_not_updated">Не обновлено: %1$s</string>
+	<string name="update_changed">%1$s тем временем изменён, нажмите «Обновить» ещё раз</string>
+	<string name="wallpaper_old">Измените шейдер и снова установите обои: %1$s</string>
+	<string name="update_not_undone">Не отменено: %1$s с тех пор изменён</string>
 	<string name="file_not_in_folder">Не в этой папке</string>
 	<string name="rename_also">Also change %1$s</string>
 	<string name="rename_undone">Прежнее имя возвращено: %1$s</string>

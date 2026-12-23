@@ -12,10 +12,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
 
 /**
  * What to render, with every default applied. Passes refer to programs
- * and to other passes by index. Whether a pass reads an unannotated
- * backbuffer is known only after linking, so the plan leaves it out; the
- * renderer then gives such a pass a history sampled with
- * {@link Sampling#PASS}.
+ * and to other passes by index.
  *
  * @param passes in execution order: a pass comes after every pass it
  *               reads in the current frame, ties broken by the order of
@@ -39,6 +36,28 @@ public record RenderPlan(
 		Sound sound) {
 	/** The samples a block of a sound has, one a pixel. */
 	public static final int SOUND_BLOCK = 256;
+
+	/**
+	 * What is left once linking knows which passes read a backbuffer that
+	 * no line says: the others only seemed to.
+	 */
+	public RenderPlan linked(boolean[] backbuffer) {
+		List<Pass> linked = new ArrayList<>();
+		for (int i = 0; i < passes.size(); ++i) {
+			Pass pass = passes.get(i);
+			List<Input> inputs = new ArrayList<>();
+			for (Input input : pass.inputs()) {
+				if (input.line() > 0 || backbuffer[i]) {
+					inputs.add(input);
+				}
+			}
+			linked.add(new Pass(pass.program(), inputs, pass.target(),
+					pass.starts(), pass.history(), pass.perFrame(),
+					pass.draw(), pass.loop()));
+		}
+		return new RenderPlan(programs, linked, output, reset, controls,
+				orientation, sound);
+	}
 
 	public RenderPlan {
 		programs = List.copyOf(programs);
@@ -124,6 +143,23 @@ public record RenderPlan(
 		}
 	}
 
+	/** What the target of pass holds of the out variable at location. */
+	public Format format(int pass, int location) {
+		return PassOutputs.format(programs.get(passes.get(pass).program())
+				.outputs(), location, passes.get(pass).target().format());
+	}
+
+	/** The same of each location that is a bit of read, ascending. */
+	public Format[] formats(int pass, int read) {
+		Format[] formats = new Format[Integer.bitCount(read)];
+		for (int slot = 0, at = 0; slot < formats.length; ++at) {
+			if ((read & 1 << at) != 0) {
+				formats[slot++] = format(pass, at);
+			}
+		}
+		return formats;
+	}
+
 	/**
 	 * The vertex shader of a pass, as a {@link Program}'s fragment shader:
 	 * includes expanded, host directives blanked; lacks as there.
@@ -140,52 +176,82 @@ public record RenderPlan(
 	}
 
 	/**
+	 * What the output at location starts as on reset, as a line of file
+	 * says: an image, or an output of a pass drawn once with time and frame
+	 * at zero.
+	 */
+	public record Start(int location, Source source, ProjectPath file,
+			int line) {
+	}
+
+	/**
 	 * One draw per project frame into its own target.
 	 *
-	 * @param initial  what its history starts as on reset: an image, a pass
-	 *                 drawn once with time and frame at zero, or null for
-	 *                 opaque black
+	 * @param starts   what its outputs start as; the others are black
 	 * @param history  whether a declared input reads its previous frame
 	 * @param perFrame false for a pass only drawn on reset, as an initial
 	 *                 source
 	 * @param draw     what its vertex shader draws, null when it covers
 	 *                 its target
+	 * @param loop     the loop it takes turns in, null for none; the passes
+	 *                 of one stand side by side
 	 */
 	public record Pass(
 			int program,
 			List<Input> inputs,
 			Target target,
-			Source initial,
+			List<Start> starts,
 			boolean history,
 			boolean perFrame,
-			HostDirective.Draw draw) {
+			HostDirective.Draw draw,
+			Loop loop) {
 		public Pass {
 			inputs = List.copyOf(inputs);
+			starts = List.copyOf(starts);
 		}
 
 		public Pass(int program, List<Input> inputs, Target target,
-				Source initial, boolean history, boolean perFrame) {
-			this(program, inputs, target, initial, history, perFrame, null);
+				List<Start> starts, boolean history, boolean perFrame) {
+			this(program, inputs, target, starts, history, perFrame, null, null);
 		}
 
 		// One that covers its target reads as a plan always said.
 		@Override
 		public String toString() {
 			return "Pass[program=" + program + ", inputs=" + inputs +
-					", target=" + target + ", initial=" + initial +
+					", target=" + target + ", starts=" + starts +
 					", history=" + history + ", perFrame=" + perFrame +
-					(draw != null ? ", draw=" + draw : "") + "]";
+					(draw != null ? ", draw=" + draw : "") +
+					(loop != null ? ", loop=" + loop : "") + "]";
+		}
+
+		/** Whether both take turns in one loop. */
+		public boolean takesTurnsWith(Pass other) {
+			return loop != null && loop.equals(other.loop);
+		}
+
+		public int turns() {
+			return loop != null ? loop.turns : 1;
+		}
+
+		/** How often it is drawn at a level when it is due. */
+		public int runs() {
+			return turns() * target.steps();
 		}
 	}
 
+	/** Passes drawn one after the other, turns times; line of file says so. */
+	public record Loop(ProjectPath file, int line, int turns) {
+	}
+
 	/**
-	 * A texture a program reads and where it comes from. An annotated
-	 * backbuffer reads the previous frame of its own pass.
+	 * A texture a program reads and where it comes from.
 	 *
 	 * @param uniform the name the program's text declares it with
 	 * @param frame   images and engine samplers are always
 	 *                {@link Frame#CURRENT}
-	 * @param line    of the input directive, from 1
+	 * @param line    of the input directive, from 1, or 0 for a backbuffer
+	 *                without one, which linking keeps when it is read
 	 */
 	public record Input(
 			String uniform,
@@ -272,7 +338,7 @@ public record RenderPlan(
 				defaults = PASS;
 			} else if (input.source() != null) {
 				defaults = picture ? IMAGE : PASS;
-			} else if ("backbuffer".equals(input.uniform())) {
+			} else if (input.isSelf()) {
 				defaults = PASS;
 			} else {
 				defaults = CAMERA;
@@ -306,6 +372,8 @@ public record RenderPlan(
 	 * width and height are 0, else that fixed size.
 	 *
 	 * @param scale   a decimal with at most six digits after the point
+	 * @param format  of the output where no out variable has one: of
+	 *                gl_FragColor, said on formatLine of the pass file
 	 * @param present how the running shader's output is scaled to the
 	 *                surface; no effect on other passes
 	 * @param fps     the most often the pass is drawn a second, and of the
@@ -322,6 +390,7 @@ public record RenderPlan(
 			int width,
 			int height,
 			Format format,
+			int formatLine,
 			Filter present,
 			int fps,
 			int steps,
@@ -330,9 +399,10 @@ public record RenderPlan(
 			ProjectPath file,
 			int line) {
 		// target may be null.
-		public static Target of(HostDirective.Target target, ProjectPath file) {
+		public static Target of(HostDirective.Target target, Format format,
+				int formatLine, ProjectPath file) {
 			if (target == null) {
-				return new Target(1, 0, 0, Format.RGBA8, Filter.NEAREST,
+				return new Target(1, 0, 0, format, formatLine, Filter.NEAREST,
 						0, 1, 1, HostDirective.Order.DOWN, file, 0);
 			}
 			boolean fixed = target.width() != null;
@@ -340,7 +410,7 @@ public record RenderPlan(
 					target.scale() != null ? target.scale() : 1,
 					fixed ? target.width() : 0,
 					fixed ? target.height() : 0,
-					target.format() != null ? target.format() : Format.RGBA8,
+					format, formatLine,
 					target.present() != null ? target.present() : Filter.NEAREST,
 					target.fps() != null ? target.fps() : 0,
 					target.steps() != null ? target.steps() : 1,
