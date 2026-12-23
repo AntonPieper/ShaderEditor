@@ -151,9 +151,7 @@ final class OpenedFiles {
 		// First in the order looked at: the file before stays the one it was.
 		Map<ProjectPath, int[]> later = new LinkedHashMap<>(files);
 		files.clear();
-		if (kept.scroll() != null) {
-			files.put(file, kept.scroll());
-		}
+		files.put(file, kept.scroll());
 		files.putAll(later);
 		if (kept.own() != null) {
 			rows.put(file, new ArrayList<>(kept.own()));

@@ -499,8 +499,7 @@
 	<string name="nav_run_this_file">Run this file</string>
 	<string name="nav_new_file_here">New file here</string>
 	<string name="nav_cannot_duplicate">%1$s cannot be duplicated: %2$s</string>
-	<string name="nav_delete_folder">Everything in it is deleted too.</string>
-	<string name="nav_delete_no_undo">Too large to be put back, or with files like .git in it: there is no Undo.</string>
+	<string name="nav_delete_folder">Everything in it is deleted too. This cannot be undone.</string>
 	<string name="nav_used_by">%s, which runs, uses this file.</string>
 	<string name="nav_read_by">Used by %s</string>
 	<string name="nav_read_by_more">Used by %1$s and %2$d more</string>

@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -50,7 +49,6 @@ import de.markusfisch.android.shadereditor.widget.LibrarySheet;
 @Config(application = Application.class)
 public class LibraryRemoveTest {
 	private final List<String> told = new ArrayList<>();
-	private Runnable undo;
 	private AppCompatActivity activity;
 	private Projects projects;
 
@@ -104,7 +102,7 @@ public class LibraryRemoveTest {
 	}
 
 	@Test
-	public void itAsksNamingWhoIncludesItAndUndoBringsBackWhatWasChanged() {
+	public void itAsksNamingWhoIncludesItAndDeletesForGood() {
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		activity = controller.setup().get();
@@ -127,6 +125,7 @@ public class LibraryRemoveTest {
 		holds.open(projects.libraryKey(), it -> editor[0] = it.project());
 		until(() -> editor[0] != null);
 
+		boolean[] changed = {false};
 		FolderActions actions = new FolderActions(activity, holds,
 				new FolderActions.Host() {
 					@Override
@@ -142,6 +141,7 @@ public class LibraryRemoveTest {
 					@Override
 					public void changed(@NonNull String key,
 							@NonNull ProjectPath path) {
+						changed[0] = true;
 					}
 
 					@Override
@@ -160,7 +160,6 @@ public class LibraryRemoveTest {
 							@Nullable Runnable taken,
 							@Nullable Runnable gone) {
 						told.add(message);
-						undo = taken;
 					}
 				});
 		actions.remove(projects.libraryKey(), editor[0],
@@ -169,20 +168,16 @@ public class LibraryRemoveTest {
 		AlertDialog question = (AlertDialog) ShadowDialog.getLatestDialog();
 		TextView message = question.findViewById(android.R.id.message);
 		String asked = message.getText().toString();
-		assertTrue(asked, asked.contains("line 1 of main.frag") &&
+		assertTrue(asked, asked.contains("cannot be undone") &&
+				asked.contains("line 1 of main.frag") &&
 				asked.contains("line 1 of glow.glsl"));
 		question.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
-		until(() -> undo != null);
-		assertEquals(List.of("noise deleted"), told);
+		until(() -> changed[0]);
+		assertEquals(List.of(), told);
 		assertNull(read("Sun/lib/noise/noise.glsl"));
+		assertNull(read("Sun/lib/noise/.notes"));
+		assertNull(read("Sun/lib/noise/deep/more.glsl"));
 		assertEquals(main, read("Sun/main.frag"));
-
-		undo.run();
-		until(() -> read("Sun/lib/noise/deep/more.glsl") != null);
-		assertEquals("float changed;\n", read("Sun/lib/noise/noise.glsl"));
-		assertEquals("mine\n", read("Sun/lib/noise/.notes"));
-		assertEquals("float more;\n",
-				read("Sun/lib/noise/deep/more.glsl"));
 	}
 
 	@Test

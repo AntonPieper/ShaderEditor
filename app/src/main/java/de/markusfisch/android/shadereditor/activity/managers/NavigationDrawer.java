@@ -871,7 +871,7 @@ public class NavigationDrawer implements ShaderList {
 		folderActions.delete(key, project, path, path.getFileName(), false);
 	}
 
-	/** Ask whether to remove the library folder at path, with Undo. */
+	/** Ask whether to remove the library folder at path. */
 	void remove(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path) {
 		folderActions.remove(key, project, path);

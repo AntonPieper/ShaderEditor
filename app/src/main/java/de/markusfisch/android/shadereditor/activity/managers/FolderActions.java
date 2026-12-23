@@ -409,12 +409,7 @@ final class FolderActions {
 								ShaderWallpaperService.isActive(activity);
 						delete(key, project, path, name, folder, its
 								? join(activity.getString(
-										R.string.delete_is_wallpaper), uses != null
-										? uses
-										: folder
-										? activity.getString(
-										R.string.nav_delete_folder)
-										: null)
+										R.string.delete_is_wallpaper), uses)
 								: uses);
 					});
 		});
@@ -441,9 +436,8 @@ final class FolderActions {
 			}
 			CharSequence uses = readers(told);
 			if (!lines.isEmpty()) {
-				uses = join(activity.getString(R.string.nav_delete_folder),
-						activity.getString(R.string.library_included,
-								RenameReferences.lines(activity, lines)));
+				uses = activity.getString(R.string.library_included,
+						RenameReferences.lines(activity, lines));
 				// There may be more lines than those read.
 				if (told.givenUp()) {
 					uses = join(uses.toString(), activity.getString(
@@ -457,35 +451,24 @@ final class FolderActions {
 	private void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder,
 			@Nullable CharSequence uses) {
-		CharSequence also = uses != null
-				? uses
-				: folder
-				? activity.getString(R.string.nav_delete_folder)
-				: null;
-		project.undoable(path, undoable -> {
-			// The size is known late, maybe too late for this screen.
-			if (activity.isFinishing() || activity.isDestroyed()) {
-				return;
-			}
-			new MaterialAlertDialogBuilder(activity)
-					.setTitle(activity.getString(R.string.delete_shader_title,
-							name))
-					.setMessage(undoable ? also : join(activity.getString(
-							R.string.nav_delete_no_undo), also))
-					.setPositiveButton(R.string.nav_delete, (d, which) ->
-							Deleting.delete(activity, holds, project, path,
-									moved -> {
-								if (moved instanceof OpenProject.Deleted
-										deleted && deleted.undo() != null) {
-									offer(R.string.nav_deleted, null, key,
-											deleted.undo());
-								}
-								answered(key, path, moved,
-										R.string.nav_cannot_delete);
-							}))
-					.setNegativeButton(android.R.string.cancel, null)
-					.show();
-		});
+		new MaterialAlertDialogBuilder(activity)
+				.setTitle(activity.getString(R.string.delete_shader_title,
+						name))
+				.setMessage(folder
+						? join(activity.getString(R.string.nav_delete_folder), uses)
+						: uses)
+				.setPositiveButton(R.string.nav_delete, (d, which) ->
+						Deleting.delete(activity, holds, project, path, moved -> {
+							if (moved instanceof OpenProject.Deleted deleted &&
+									deleted.undo() != null) {
+								offer(R.string.nav_deleted, null, key,
+										deleted.undo());
+							}
+							answered(key, path, moved,
+									R.string.nav_cannot_delete);
+						}))
+				.setNegativeButton(android.R.string.cancel, null)
+				.show();
 	}
 
 	// The message alone holds the file: once it goes, so does Undo.
@@ -508,8 +491,8 @@ final class FolderActions {
 				if (moved instanceof OpenProject.Refused refused) {
 					offer(R.string.nav_not_put_back, refused.reason(), key,
 							undo);
-				} else if (undo.shown() != null) {
-					host.show(key, undo.shown());
+				} else if (undo.shown()) {
+					host.show(key, undo.path());
 				}
 				host.changed(key, undo.path());
 				holds.release(project);
