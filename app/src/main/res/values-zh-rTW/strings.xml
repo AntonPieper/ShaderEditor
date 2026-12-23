@@ -751,7 +751,7 @@
 	<string name="a11y_replaced">%1$s replaces %2$s</string>
 	<string name="a11y_lines">%1$d lines</string>
 	<string name="a11y_list_and">%1$s and %2$s</string>
-	<string name="conflict_changed">%s was changed and has unsaved text here</string>
+	<string name="conflict_changed">已儲存的 %s 已變更；此處有未儲存的文字</string>
 	<string name="conflict_deleted">%s was deleted and has unsaved text here</string>
 	<string name="conflict_gone">%s was deleted</string>
 	<string name="conflict_unreadable">ShaderEditor cannot read %s anymore</string>
@@ -765,8 +765,8 @@
 	<string name="conflict_discard_title">Discard the unsaved text of %s?</string>
 	<string name="conflict_discard_message">ShaderEditor could not read it, and it cannot be brought back once it is discarded. The file itself stays as it is.</string>
 	<string name="nav_delete_changed">Changed and deleted as it is now, with what was written there: %s</string>
-	<string name="conflict_others">Changed, with unsaved text: %s</string>
-	<string name="nav_changed_outside">changed outside</string>
+	<string name="conflict_others">已儲存的檔案已變更，此處有未儲存的文字：%s</string>
+	<string name="nav_changed_outside">changed</string>
 	<string name="find">Find</string>
 	<string name="find_hint">Find</string>
 	<string name="find_close">Close find</string>

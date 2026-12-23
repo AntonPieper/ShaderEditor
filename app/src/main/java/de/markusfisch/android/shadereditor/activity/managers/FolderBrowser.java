@@ -1,8 +1,5 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
@@ -11,13 +8,12 @@ import android.os.Handler;
 import android.os.Parcelable;
 import android.util.LruCache;
 import android.view.View;
-import android.view.ViewGroup;
-import android.view.ViewTreeObserver;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.os.BundleCompat;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -116,7 +112,7 @@ final class FolderBrowser {
 	private final TextView subtitle;
 	// Null where the path has no header of its own, as in the chooser.
 	private final View header;
-	private ValueAnimator growing;
+	private final View hairline;
 	private final View lists;
 	// The images of the folder shown, read small for its rows.
 	private final ImageFaces imageFaces;
@@ -168,6 +164,7 @@ final class FolderBrowser {
 			@Nullable FolderSource.Opener opener,
 			@Nullable FolderSource.Actor actor, @NonNull Host host) {
 		header = view.findViewById(R.id.navigation_header);
+		hairline = view.findViewById(R.id.navigation_hairline);
 		context = view.getContext();
 		this.holds = holds;
 		projects = holds.projects();
@@ -488,6 +485,13 @@ final class FolderBrowser {
 		listing = list(to);
 		list.animate().cancel();
 		nextList.animate().cancel();
+		// Where it shows now, also amid the last slide.
+		int stood = lists.getTop() + Math.round(lists.getTranslationY());
+		if (header != null) {
+			lists.animate().cancel();
+			lists.setTranslationY(0);
+			cut();
+		}
 		list.setTranslationX(0);
 		nextList.setTranslationX(0);
 		nextList.setVisibility(View.GONE);
@@ -500,7 +504,7 @@ final class FolderBrowser {
 		list = nextList;
 		nextList = out;
 		if (header != null) {
-			grow(header);
+			grow(stood);
 		}
 		show();
 		list.scrollToPosition(0);
@@ -517,52 +521,20 @@ final class FolderBrowser {
 	}
 
 	// What the next level adds to the header, a line under the path, or
-	// takes from it comes with the slide: what is under the header goes
-	// from where it stood to where it will, and the header is cut there.
-	// Its own height stays the final one, so the path is not squeezed. No
-	// transition of the framework: that holds back the layout, and so the
-	// rows of the level that comes, until it ends.
-	private void grow(@NonNull View header) {
-		// Where what follows stands now, also amid the last slide.
-		int from = header.getHeight() + ((ViewGroup.MarginLayoutParams)
-				header.getLayoutParams()).bottomMargin;
-		if (growing != null) {
-			growing.cancel();
-		}
-		header.getViewTreeObserver().addOnPreDrawListener(
-				new ViewTreeObserver.OnPreDrawListener() {
-					@Override
-					public boolean onPreDraw() {
-						header.getViewTreeObserver()
-								.removeOnPreDrawListener(this);
-						int to = header.getHeight();
-						if (to == from) {
-							return true;
-						}
-						growing = ValueAnimator.ofInt(from - to, 0)
-								.setDuration(SLIDE_MILLIS);
-						growing.addUpdateListener(at -> cut(header,
-								(int) at.getAnimatedValue()));
-						growing.addListener(new AnimatorListenerAdapter() {
-							@Override
-							public void onAnimationEnd(Animator animation) {
-								cut(header, 0);
-							}
-						});
-						cut(header, from - to);
-						growing.start();
-						// Not the frame that has it all at once.
-						return false;
-					}
-				});
+	// takes from it comes with the slide: what is under the header goes from
+	// where it stood, and the header is cut there.
+	private void grow(int from) {
+		OneShotPreDrawListener.add(lists, () -> {
+			lists.setTranslationY(from - lists.getTop());
+			lists.animate().translationY(0).setDuration(SLIDE_MILLIS)
+					.setUpdateListener(at -> cut());
+			cut();
+		});
 	}
 
-	// What follows the header starts by off its end.
-	private static void cut(@NonNull View header, int by) {
-		ViewGroup.MarginLayoutParams params =
-				(ViewGroup.MarginLayoutParams) header.getLayoutParams();
-		params.bottomMargin = by;
-		header.setLayoutParams(params);
+	private void cut() {
+		int by = Math.round(lists.getTranslationY());
+		hairline.setTranslationY(by);
 		header.setClipBounds(by < 0
 				? new Rect(0, 0, header.getWidth(), header.getHeight() + by)
 				: null);

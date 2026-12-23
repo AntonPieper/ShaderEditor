@@ -1,5 +1,8 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -35,22 +38,79 @@ import de.markusfisch.android.shadereditor.project.Projects;
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, qualifiers = "w360dp-h640dp", sdk = 23)
 public class HeaderSlideTest {
+	private View drawer;
+	private FolderBrowser browser;
+
 	// On Android 6, and so in a sandbox of its own: the projects of a
 	// process stay where the first test made them.
 	// A level with a line under the path is higher at its header. The
 	// level left must not jump down by it: the height goes with the slide.
 	@Test
 	public void theHeaderGrowsWithTheSlide() {
+		open();
+		View lists = drawer.findViewById(R.id.navigation_lists);
+		int before = lists.getTop();
+
+		// Frames that take their time, so that there is one in between.
+		ShadowChoreographer.setPaused(true);
+		ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
+		// Where the lists stand in every frame that is drawn.
+		List<Integer> drawn = new ArrayList<>();
+		browser.go(Level.root("sky"));
+		// Added after the browser's own, which holds a frame back by
+		// asking for another layout.
+		drawer.getViewTreeObserver().addOnPreDrawListener(() -> {
+			if (!lists.isLayoutRequested() && !drawer.isLayoutRequested()) {
+				drawn.add(lists.getTop() +
+						Math.round(lists.getTranslationY()));
+			}
+			return true;
+		});
+		// Well past the slide, a frame at a time.
+		for (int i = 0; i < 30; ++i) {
+			shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
+		}
+
+		int after = drawn.get(drawn.size() - 1);
+		assertTrue("no higher: " + drawn, after > before);
+		assertTrue(before + " then " + drawn,
+				drawn.get(0) < before + (after - before) / 2);
+	}
+
+	// A level beside replaces without a slide, also amid one: nothing of
+	// that slide stays, which drew the lists over the path.
+	@Test
+	public void aLevelBesideAmidTheSlideEndsIt() {
+		open();
+		View lists = drawer.findViewById(R.id.navigation_lists);
+		ShadowChoreographer.setPaused(true);
+		ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
+		browser.go(Level.root("sky"));
+		for (int i = 0; i < 4; ++i) {
+			shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
+		}
+		assertNotNull("not amid it", drawer.findViewById(
+				R.id.navigation_header).getClipBounds());
+
+		browser.go(Level.root("other"));
+
+		assertEquals(0, lists.getTranslationY(), 0);
+		assertNull(drawer.findViewById(R.id.navigation_header)
+				.getClipBounds());
+	}
+
+	// The drawer, at its top.
+	private void open() {
 		var controller = Robolectric.buildActivity(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
-		View drawer = LayoutInflater.from(activity)
+		drawer = LayoutInflater.from(activity)
 				.inflate(R.layout.navigation_drawer, null);
 		activity.setContentView(drawer);
 		Projects projects = new Projects(activity);
 		StorageRoot storage = new StorageRoot(activity);
 		Handler handler = new Handler(Looper.getMainLooper());
-		FolderBrowser browser = new FolderBrowser(drawer,
+		browser = new FolderBrowser(drawer,
 				new ProjectHolds(new ProjectHolds.Shared(projects)),
 				Runnable::run, handler, storage, new LibraryRoot(activity,
 				storage, Runnable::run, handler, () -> {
@@ -103,31 +163,5 @@ public class HeaderSlideTest {
 		});
 		browser.go(Level.TOP);
 		shadowOf(Looper.getMainLooper()).idle();
-		View lists = drawer.findViewById(R.id.navigation_lists);
-		int before = lists.getTop();
-
-		// Frames that take their time, so that there is one in between.
-		ShadowChoreographer.setPaused(true);
-		ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
-		// Where the lists stand in every frame that is drawn.
-		List<Integer> drawn = new ArrayList<>();
-		browser.go(Level.root("sky"));
-		// Added after the browser's own, which holds a frame back by
-		// asking for another layout.
-		drawer.getViewTreeObserver().addOnPreDrawListener(() -> {
-			if (!lists.isLayoutRequested() && !drawer.isLayoutRequested()) {
-				drawn.add(lists.getTop());
-			}
-			return true;
-		});
-		// Well past the slide, a frame at a time.
-		for (int i = 0; i < 30; ++i) {
-			shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
-		}
-
-		int after = drawn.get(drawn.size() - 1);
-		assertTrue("no higher: " + drawn, after > before);
-		assertTrue(before + " then " + drawn,
-				drawn.get(0) < before + (after - before) / 2);
 	}
 }

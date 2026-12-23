@@ -19,6 +19,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -109,6 +111,20 @@ public class RepoTest {
 		File folder = cloned("sky");
 		assertEquals(Arrays.asList("mine.frag", "sky/a.frag",
 				"sky/deep/b.frag"), shaders());
+		// Also after an export and an import into an empty library.
+		ByteArrayOutputStream backup = new ByteArrayOutputStream();
+		new Library(library, temporary.getRoot()).export("1",
+				System.currentTimeMillis(), backup);
+		Library restored = new Library(temporary.newFolder("restored"),
+				temporary.newFolder("state"));
+		restored.take(new ByteArrayInputStream(backup.toByteArray()),
+				temporary.newFolder("staging"));
+		List<String> names = new ArrayList<>();
+		for (Library.RootFile file : restored.runnableFiles()) {
+			names.add(file.name());
+		}
+		assertEquals(Arrays.asList("mine.frag", "sky/a.frag",
+				"sky/deep/b.frag"), names);
 		Files.write(new File(folder, "deep/b.frag").toPath(),
 				(shader + "// mine\n").getBytes(StandardCharsets.UTF_8));
 		assertEquals(Arrays.asList("sky/deep/b.frag", "mine.frag",

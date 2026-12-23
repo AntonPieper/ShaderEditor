@@ -46,13 +46,13 @@ import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.attribute.FileTime;
-import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.Path;
 import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -146,7 +146,6 @@ public final class Repo {
 		staged.getParentFile().delete();
 	}
 
-	/** Give what was staged its name; false when the name is taken. */
 	// What a clone wrote is nobody's work: without a time it stands behind
 	// what was worked on, wherever shaders go by their last change, until
 	// it is changed. Links are not followed.
@@ -171,6 +170,7 @@ public final class Repo {
 		});
 	}
 
+	/** Give what was staged its name; false when the name is taken. */
 	public static boolean place(File staged, File folder) throws IOException {
 		if (folder.exists()) {
 			return false;

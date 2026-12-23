@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.content.Context;
@@ -32,5 +34,19 @@ public class ConflictWordsTest {
 				assertFalse(said, said.contains("ShaderEditor"));
 			}
 		}
+	}
+
+	// One's own unsaved file is changed too: what asks to act says that
+	// it is the stored one.
+	@Test
+	public void whatAsksToActSaysTheStoredFileChanged() {
+		Context context = RuntimeEnvironment.getApplication();
+		for (int words : new int[]{R.string.conflict_changed,
+				R.string.conflict_others}) {
+			String said = context.getString(words, "a.frag");
+			assertTrue(said, said.contains("stored"));
+		}
+		assertEquals("changed",
+				context.getString(R.string.nav_changed_outside));
 	}
 }
