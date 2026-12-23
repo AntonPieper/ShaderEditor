@@ -452,7 +452,7 @@ public final class OpenProject {
 		project.shown = sessions.shown(id);
 		project.kept = new Selection(project.shown, null, 0);
 		project.running = project.findRunning(Map.of(),
-				project.journaled());
+				project.journaled(), null);
 		return project;
 	}
 
@@ -3100,8 +3100,10 @@ public final class OpenProject {
 		int generation = this.generation;
 		Map<ProjectPath, Text> snapshot = snapshot();
 		Set<ProjectPath> journaled = journaled();
+		ProjectPath now = running;
 		worker.execute(() -> {
-			ProjectPath found = findRunning(snapshot, journaled);
+			ProjectPath found = Room.orElse(() ->
+					findRunning(snapshot, journaled, now), now);
 			main.execute(() -> {
 				if (choice != this.choice) {
 					then.run();
@@ -3125,28 +3127,29 @@ public final class OpenProject {
 
 	// The one rule: the file last chosen with Run this file if it still
 	// exists, else the entry of a valid manifest, else main.frag, else
-	// nothing. It asks only whether a file exists, never what is in it. On
-	// the worker.
+	// nothing. It asks only whether a file exists, never what is in it; now
+	// where this device has not the memory to read the manifest. On the
+	// worker.
 	private ProjectPath findRunning(Map<ProjectPath, Text> snapshot,
-			Set<ProjectPath> journaled) {
+			Set<ProjectPath> journaled, ProjectPath now) {
 		if (lone != null) {
 			return lone;
 		}
-		ProjectFiles files = new Edited(snapshot, journaled);
-		long limit = Document.MAX_BYTES;
+		Edited files = new Edited(snapshot, journaled);
 		ProjectPath found = sessions.running(id);
-		if (found == null ||
-				!(files.read(found, limit) instanceof Content)) {
+		if (found == null || !files.has(found)) {
 			found = null;
 			ProjectParseResult<ProjectManifest> manifest = null;
-			if (files.read(ProjectManifest.FILE, limit) instanceof
-					Content content) {
+			Read read = files.readAlone(ProjectManifest.FILE);
+			if (ProjectFiles.isNoMemory(read)) {
+				return now;
+			} else if (read instanceof Content content) {
 				String text = SourceText.decode(content.bytes());
 				manifest = text != null ? ProjectManifest.parse(text) : null;
 			}
 			if (manifest != null && manifest.isSuccess()) {
 				found = manifest.value().entry();
-			} else if (files.read(ProjectManifest.MAIN, limit) instanceof Content) {
+			} else if (files.has(ProjectManifest.MAIN)) {
 				found = ProjectManifest.MAIN;
 			}
 		}
@@ -3241,6 +3244,22 @@ public final class OpenProject {
 		public boolean exists(ProjectPath path) {
 			return snapshot.containsKey(path) || journaled.contains(path) ||
 					stored.exists(path);
+		}
+
+		// Whether it is there to be run, also where it does not fit into
+		// memory now.
+		private boolean has(ProjectPath path) {
+			if (snapshot.containsKey(path) || journaled.contains(path)) {
+				return true;
+			}
+			Read read = readAlone(path);
+			return read instanceof Content || ProjectFiles.isNoMemory(read);
+		}
+
+		// For a task that is about this file. A build gets the error, as it
+		// is given up whole.
+		private Read readAlone(ProjectPath path) {
+			return Room.orElse(() -> read(path), new Failed(NO_MEMORY));
 		}
 
 		@Override
