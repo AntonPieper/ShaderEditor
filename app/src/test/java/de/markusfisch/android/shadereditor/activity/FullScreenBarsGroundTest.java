@@ -10,10 +10,9 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
 
-import org.junit.After;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
@@ -25,6 +24,7 @@ import org.robolectric.util.ReflectionHelpers;
 import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.managers.FullScreen;
 import de.markusfisch.android.shadereditor.activity.managers.UIManager;
 
@@ -32,6 +32,9 @@ import de.markusfisch.android.shadereditor.activity.managers.UIManager;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 23, shadows = FullScreenBarsGroundTest.Android6Bars.class)
 public class FullScreenBarsGroundTest {
+	@Rule
+	public final Screens screens = new Screens();
+
 	// As Android 6 does for a window laid out under its bars: the insets
 	// stay as they are, only the window's flags say whether a bar is there,
 	// and they are handed on again after the views are measured.
@@ -52,12 +55,6 @@ public class FullScreenBarsGroundTest {
 
 	private ActivityController<MainActivity> screen;
 
-	// One left alive takes the memory of the tests after it.
-	@After
-	public void end() {
-		screen.pause().stop().destroy();
-	}
-
 	@Test
 	public void aCornerSharedWithABarAtTheRightIsGreyOnce() {
 		check(new Rect(0, 36, 84, 0));
@@ -75,7 +72,7 @@ public class FullScreenBarsGroundTest {
 
 	private void check(Rect bars) {
 		Android6Bars.bars.set(bars);
-		screen = Robolectric.buildActivity(MainActivity.class).setup();
+		screen = screens.build(MainActivity.class).setup();
 		idle();
 		UIManager ui = ReflectionHelpers.getField(screen.get(), "uiManager");
 		FullScreen fullScreen = ui.fullScreen();
