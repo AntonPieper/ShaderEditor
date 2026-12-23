@@ -15,7 +15,6 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
-import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowLooper;
 
 import java.lang.reflect.Proxy;
@@ -28,7 +27,6 @@ import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 // The editor's own toolbar, laid out at phone widths, with the warning
 // sign and the eye: where the frame rate stands.
 @RunWith(RobolectricTestRunner.class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h760dp-420dpi")
 public class ToolbarRateTest {
 	@Rule
