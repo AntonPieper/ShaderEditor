@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Parcelable;
 import android.util.LruCache;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -447,10 +448,11 @@ final class FolderBrowser {
 		// The row or the part of the path that was gone to goes, and with
 		// it a focus it holds: Android would give that to whatever it finds
 		// first, outside the drawer. It goes to the list of the level.
-		boolean focused = list.hasFocus() || path.hasFocus();
 		if (search != null && search.close()) {
 			pendingScroll = null;
 		}
+		// Read after the search, which gives its focus to the list.
+		boolean focused = list.hasFocus() || path.hasFocus();
 		finding = false;
 		tapped = null;
 		int direction = to.isBelow(from) ? 1 : from.isBelow(to) ? -1 : 0;
@@ -483,7 +485,7 @@ final class FolderBrowser {
 			show();
 			list.scrollToPosition(0);
 			if (focused) {
-				list.requestFocus();
+				focusList();
 			}
 			return;
 		}
@@ -496,7 +498,7 @@ final class FolderBrowser {
 		list.setTranslationX(direction * width);
 		list.setVisibility(View.VISIBLE);
 		if (focused) {
-			list.requestFocus();
+			focusList();
 		}
 		list.animate().translationX(0).setDuration(SLIDE_MILLIS);
 		out.animate().translationX(-direction * width)
@@ -505,6 +507,15 @@ final class FolderBrowser {
 					out.setVisibility(View.GONE);
 					out.setTranslationX(0);
 				});
+	}
+
+	// Until the list is laid out it holds rows of another level: one of
+	// those would take the focus and go with it. So the list takes it itself
+	// and hands it to its first row at the layout.
+	private void focusList() {
+		list.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+		list.requestFocus();
+		list.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
 	}
 
 	/** The parts of the path to level, which need not be shown. */
