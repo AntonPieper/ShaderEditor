@@ -16,6 +16,8 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -6641,6 +6643,32 @@ public class OpenProjectTest {
 		files = OpenedFiles.read(new byte[]{1, 2});
 		files = OpenedFiles.read(null);
 		files = OpenedFiles.read(whole);
+		assertEquals(List.of(path("main.glsl"), path("a.glsl")),
+				files.row(path("main.glsl")));
+	}
+
+	// Written before a place said whether the caret was in sight.
+	@Test
+	public void placesOfAnEarlierVersionAreKept() throws IOException {
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		DataOutputStream out = new DataOutputStream(bytes);
+		out.writeInt(0x53454f31);
+		out.writeInt(2);
+		out.writeUTF("main.glsl");
+		out.writeInt(0);
+		out.writeInt(-1);
+		out.writeUTF("a.glsl");
+		out.writeInt(3);
+		out.writeInt(40);
+		out.writeUTF("main.glsl");
+		out.writeInt(1);
+		out.writeUTF("a.glsl");
+
+		OpenedFiles files = OpenedFiles.read(OpenedFiles.read(
+				bytes.toByteArray()).encode());
+
+		assertNull(files.scroll(path("main.glsl")));
+		assertArrayEquals(new int[]{3, 40, 0}, files.scroll(path("a.glsl")));
 		assertEquals(List.of(path("main.glsl"), path("a.glsl")),
 				files.row(path("main.glsl")));
 	}

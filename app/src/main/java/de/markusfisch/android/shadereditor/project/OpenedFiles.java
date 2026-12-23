@@ -27,6 +27,8 @@ final class OpenedFiles {
 	private static final int MOST_KEPT = 200;
 	// Of what encode writes.
 	private static final int MAGIC = 0x53454f32;
+	// Of what it wrote before a place said whether the caret was in sight.
+	private static final int MAGIC_BEFORE = 0x53454f31;
 
 	// What a deleted file had: at its index in the rows of others, own the
 	// row it had as a shader.
@@ -231,12 +233,14 @@ final class OpenedFiles {
 		try (DataInputStream in = new DataInputStream(
 				new ByteArrayInputStream(bytes != null ? bytes
 						: new byte[0]))) {
-			if (in.readInt() != MAGIC) {
+			int magic = in.readInt();
+			if (magic != MAGIC && magic != MAGIC_BEFORE) {
 				return opened;
 			}
 			for (int i = in.readInt(); i > 0; --i) {
 				ProjectPath path = ProjectPath.of(in.readUTF());
-				int[] scroll = {in.readInt(), in.readInt(), in.readInt()};
+				int[] scroll = {in.readInt(), in.readInt(),
+						magic == MAGIC ? in.readInt() : 0};
 				opened.files.put(path, scroll[1] < 0 ? null : scroll);
 			}
 			while (in.available() > 0) {
