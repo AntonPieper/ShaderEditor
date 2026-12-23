@@ -72,7 +72,7 @@ All paths below are under `app/src/main/java/de/markusfisch/android/shadereditor
 | Project models | `project/ProjectFiles`, `OpenProject`, `EditingSession`, `ProjectSessions`, `Preparation`, `RenderPlan` | Keep origins/locators separate from semantic descriptions; support binary resources and revision snapshots |
 | Editor/session loading | `activity/managers/ShaderManager`, `ShaderViewManager` | Stop reducing every session to the entry source; route save to its actual store |
 | Navigation | `activity/managers/NavigationManager`, `activity/PreviewActivity` | Small recoverable session/snapshot identifiers instead of serialized project payloads |
-| Editor UI | `fragment/EditorFragment`, `widget/ShaderEditor`, `view/UndoRedo` | File-aware editing, source diagnostics, separate per-file history |
+| Editor UI | `fragment/EditorFragment`, `widget/CodeView`, `editor/Document` | File-aware editing, source diagnostics, separate per-file history |
 | Source preparation | `project/Preparation`, `SourceAssembly`, `SourceMap`, `opengl/PlanSource` | `prepare` produces the plan and diagnostics; the sampler pattern and `///` parsing are in the converter (`project/legacy/LegacyShaderConverter`) |
 | Program lifecycle | `opengl/ShaderSwap`, `PlanRuntime` | Candidate build/activation; old plan survives failed build |
 | Rendering | `opengl/ShaderEngine`, `PlanRuntime`, `ShaderRenderPipeline` | Consume ordered plan; targets per instance; project-wide frame transaction |
@@ -133,6 +133,8 @@ Maintain stable local session/recent IDs as app metadata. Folder/document locato
 
 ## 8. Avoid these implementation detours
 
+- No waiting on real time, in app code or tests: no sleep, no timeout or delay that decides that something did or did not happen; synchronize on the event. A timeout may only bound a test that would hang (owner, 2026-12-05).
+- No splitting by line count: moving code from one class to another brought bugs and made it harder to read. A large file has to earn it by one responsibility, and clean-ups aim at less code in total and a better design (owner, 2026-11-15, 2026-12-21). Simplicity has a floor: it never trades away a feature, a fix or a clean seam (owner, 2026-11-17).
 - No app-wide rewrite, Compose migration, new DI framework, or speculative module split.
 - No full custom GLSL preprocessor. V1 explicitly uses static include assembly and restricted host annotations.
 - No metadata synthesized by guessing variable names or interpreting arbitrary comments.

@@ -1,8 +1,8 @@
 # A visual language for ShaderEditor
 
-Status: proposal of 2026-11-12, revised the same day after the owner's decisions (last section). Two decisions are open: S6, the shape rule, and S8, where the drawer ends (section 9). No production code was written, nothing was pushed. Pictures are in `.foreman/show/style/`; every sheet named below is a PNG there with the HTML it was rendered from next to it (section 11 says how to rebuild them).
+Status: proposal of 2026-11-12, revised the same day after the owner's decisions (last section). Every decision is taken, S6 (shape) and S8 (where the drawer ends) on 2026-11-13 (last section). No production code was written, nothing was pushed. The sheets named below are not part of the repository.
 
-What is evidence and what is taste is marked. "Measured" means computed from pixels of real screenshots by `show/style/data/measure.mjs`. "Computed" means arithmetic on colour values. Everything about how the recommended design looks is a mock-up; none of it has run on a device.
+What is evidence and what is taste is marked. "Measured" means computed from pixels of real screenshots. "Computed" means arithmetic on colour values. Everything about how the recommended design looks is a mock-up; none of it has run on a device.
 
 ## Summary
 
@@ -36,8 +36,6 @@ What is evidence and what is taste is marked. "Measured" means computed from pix
 ---
 
 ## 1. Audit
-
-![audit](../show/style/sheet-audit.png)
 
 The sheet has the screenshots; each caption names what is wrong and which root cause it comes from. The root causes, each with where it sits in the code:
 
@@ -73,8 +71,6 @@ Argued from the app, not from preference:
 
 ### A. Material 3 by the book
 
-![A](../show/style/sheet-direction-a-material.png)
-
 - **Says:** an Android app like the others on this phone.
 - **What it is:** what the theme already asks for, carried through: dynamic colour, tonal opaque surfaces, pill selection, 28 dp sheets, standard components everywhere, hard-coded colours deleted.
 - **Cost to build:** the lowest. Mostly deleting overrides. It does not answer the app's own problem, text over a picture; that needs section 5 in any direction.
@@ -87,8 +83,6 @@ Argued from the app, not from preference:
 
 ### B. Glass over the shader
 
-![B](../show/style/sheet-direction-b-glass.png)
-
 - **Says:** the picture is everything; the app is a pane on it.
 - **What it is:** every surface is a translucent pane with the picture blurred behind it, on every screen; white is the only accent; colour comes from the picture.
 - **Cost to build:** the highest. Android cannot blur a GL surface behind views: the window-blur API (Android 12) blurs what is behind the window, a `RenderEffect` blurs a view's own content. The blur has to be drawn by the app's presentation step for each pane's rectangle, every frame. Settings, Examples and Add uniform are separate activities without the GL surface; they would have to become panels of the main activity or carry a frozen frame.
@@ -100,8 +94,6 @@ Argued from the app, not from preference:
 - **Worst at:** cost and legibility at once. And a settings list over a moving picture is harder to read for no gain.
 
 ### C. Instrument (recommended)
-
-![C](../show/style/sheet-direction-c-instrument.png)
 
 - **Says:** a precise tool; your picture and your code are the colour.
 - **What it is:** a fixed neutral dark scheme of four surface tones, one accent (icon blue), an error red and a warning amber. The library's standard components with their standard shapes and behaviour, fed that scheme through the theme. Translucent only where the picture is being looked at: the code and its bars. The picture behind code limited in brightness; a lighter syntax palette. The code font for everything that is GLSL.
@@ -167,9 +159,7 @@ A flat layer of black cannot fix this without removing the picture: to bring a w
 
 ### 5.2 Options, on the same frames
 
-![options](../show/style/sheet-reading-1-options.png)
-
-Lowest "worst" contrast over the eight frames, for comments and for the weakest other code colour (measured; the full tables are in `show/style/data/report.txt`):
+Lowest "worst" contrast over the eight frames, for comments and for the weakest other code colour (measured):
 
 | Treatment | Today's colours | Lighter colours (5.4) | Picture left, mean brightness of 255 (GLES 3 / Clock) | Cost |
 | --- | --- | --- | --- | --- |
@@ -198,15 +188,13 @@ Feasibility I checked in the code: the presentation step exists for every frame 
 ### 5.3 What is decided
 
 - **The limit, default ceiling `#333`, with the lighter palette of 5.4.** The scrim `@color/background_editor` becomes transparent.
-- **Target: 4.5 : 1 for every code colour against the brightest pixel the limit allows.** That is WCAG's AA for body text. Not 3 : 1, because 12 sp regular monospace is the opposite of large text. Not 7 : 1, because that needs a ceiling near `#1A` and leaves a mean brightness under 20 of 255. **Comments and line numbers are held to 3 : 1** instead: they are read when one wants to, not at a glance, and at 4.8 comments stood as bright as the code beside them, so they could not be skipped (the owner, 2026-11-15: "too strong, making them hard to ignore"). 3 : 1 is WCAG's floor for large text and for parts of the screen one must still make out; comments keep a margin above it at Balanced (3.8) and are 6.3 on a dark picture (`show/comment-colour-1/`).
+- **Target: 4.5 : 1 for every code colour against the brightest pixel the limit allows.** That is WCAG's AA for body text. Not 3 : 1, because 12 sp regular monospace is the opposite of large text. Not 7 : 1, because that needs a ceiling near `#1A` and leaves a mean brightness under 20 of 255. **Comments and line numbers are held to 3 : 1** instead: they are read when one wants to, not at a glance, and at 4.8 comments stood as bright as the code beside them, so they could not be skipped (the owner, 2026-11-15: "too strong, making them hard to ignore"). 3 : 1 is WCAG's floor for large text and for parts of the screen one must still make out; comments keep a margin above it at Balanced (3.8) and are 6.3 on a dark picture.
 - **It holds for every shader, by construction, not only for the examples**: no pixel behind code is brighter than `#333`, and on `#333` the palette has 5.9 (keywords), 6.5 to 8.7 (the others), 12.6 (text), and 3.8 (comments) and 3.9 (line numbers) against their own target. Measured on the eight frames for the earlier comment colour `#9BA1A8` the worst was 5.0 and 6.0, a first-percentile figure on frames that never reach white; in the running app, on shaders that do reach the ceiling (Texture, Electric Fade), the measured worst was the computed 4.85 and 5.9.
 - **What stays adjustable:** one setting, "Picture behind code", with three values (`sheet-reading-2-levels.png`): **Bright** (ceiling `#4D`: in the worst case comments 2.5, invalid characters 3.4, keywords 3.9, control-flow words 4.4 and line numbers 2.6, all below their target; for people who prefer the picture), **Balanced** (`#33`, default), **Dim** (`#1A`: comments 5.2, every other code colour 8.1 or more). A list of three, like the other settings, not a slider: each value has a known guarantee.
 - **The eye button** shows the picture untouched, as today; on a Markdown file it shows the rendered page, and the limit stays.
 - **How it fits the rest:** it is the first of the two translucency levels of 6.2, and both follow one rule: fix the brightest thing that can be behind a surface's text, so that the surface's dimmest text keeps 4.5 : 1. For code the limit does it in the engine; for the bars a view colour does it.
 - **It changes on one occasion only:** the eye button, which today removes the black and then removes the limit. Nothing else moves it: not the shader, not typing, not the drawer.
 - **Line marks and selection darken, never lighten.** A light tint over the ceiling would eat the margin that comments have. The marks in 6.9 are dark tints: comments keep 4.2 on an error line and 3.8 on a warning line; on a selection text has 9.8, keywords 4.6, comments 2.9 (all computed for the worst case).
-
-![levels](../show/style/sheet-reading-2-levels.png)
 
 ### 5.4 The syntax palette
 
@@ -238,8 +226,6 @@ The 21 `syntax_*` names stay as they are and point at these nine, so the highlig
 It is not free of confusions, and no palette with five hues is. The honest weak pair is number against flow for red-green deficiencies. Today's palette is worse in every row (protanopia: keyword / built-in 12, number / flow 11; tritanopia: built-in / qualifier 6).
 
 ### 5.5 Two awkward pictures
-
-![questions](../show/style/sheet-reading-3-questions.png)
 
 The owner asked what happens with a shader that is mostly black with a few bright spots, and with one that constantly changes brightness. Both questions assume the backdrop is adjusted dynamically. It is not: the limit is the same fixed curve for every pixel of every frame, and a pixel value always comes out the same. The option that *would* adjust dynamically is "adaptive" in 5.2, and these two cases are why it is rejected.
 
@@ -286,8 +272,6 @@ All fixed, in `values/colors.xml`, mapped once in the theme (`Theme.Material3.Da
 | `se_on_accent_container` | `#D6EAFF` | `colorOnPrimaryContainer`, `colorOnSecondaryContainer` | All text and marks on it (7.3 : 1) |
 
 **The accent is a setting.** By default it is the fixed blue above. The setting "Use device colours" (`use_device_colours`, under a new category Appearance, off by default, shown only on Android 12 and later, where the device has such colours) lets it follow the wallpaper (`sheet-accent-setting.png`).
-
-![accent](../show/style/sheet-accent-setting.png)
 
 | Follows the device when the setting is on | Stays fixed, always |
 | --- | --- |
@@ -337,6 +321,8 @@ The UI font is the system's (Roboto). Seven Material text appearances and no oth
 
 Dialog titles keep the library's own `?textAppearanceHeadlineSmall` (24 sp); it is the one place an eighth appearance is used, because the dialog is the library's and is not restyled.
 
+**The bundled code fonts** are kept at their latest release, regular faces only, no variable fonts (owner, 2026-11-13 and 14): people do not compare before and after, and maintainers have reasons for updates.
+
 **The code font** is the one the user chose in Settings (`TextAppearance.ShaderEditor.Code`, falling back to `monospace`). It is used for what is GLSL, anywhere in the app, at 14 sp or more outside the editor: the editor and gutter, the completion strip and extra keys, uniform names and their types (16 sp), GL constants, source quoted in a message. Numbers the app reports (frame rate, sizes, settings values) and file names are in the UI font: a monospace at small sizes is harder to read than Roboto, and they are not code.
 
 ### 6.4 Size, spacing, shape
@@ -361,7 +347,7 @@ Spacing is 4, 8, 12, 16 or 24 dp; nothing else.
 | `se_drawer_max_width` | 328 dp | The drawer: the smaller of this and the screen minus 56 dp |
 | `se_hairline` | 1 dp | Dividers, in `colorOutlineVariant`. Between groups, not between rows |
 
-Settings use the library's preference rows as they are, title over current value, with `iconSpaceReserved` off. The frame-rate and quality control is a 36 dp filled chip (14 % white on the bar) with a dropdown arrow. For a shader in the database the frame rate is in the toolbar's second line and the chip shows the quality; for a file of a folder the frame rate stands in the chip ("22 fps · 1/1", NAVIGATION D3) only while the title then keeps the width it needs, at most 108 dp (`toolbar_title_min`: "common.glsl" and the unsaved mark). Otherwise the chip shows the quality alone until there is room: the title, the unsaved mark and the error button come first. With more than one row in the passes sheet the chip names them instead: the `ic_layers` icon (18 dp, 6 dp gap) and "4 passes", no arrow, 36 dp tall, start 10 dp and end 12 dp, as wide as its own text; the frame rate then leads the second line ("58 fps · Bloom", the last folder only). Without that room by the same rule the chip is the icon and the number, and the second line is the folder alone. It changes when a build's passes change, never with the frame rate.
+Settings use the library's preference rows as they are, title over current value, with `iconSpaceReserved` off. Their groups are Appearance, Keyboard, Running, Shaders, Wallpaper and Import/export. The frame-rate and quality control is a 36 dp filled chip (14 % white on the bar) with a dropdown arrow. For a shader in the database the frame rate is in the toolbar's second line and the chip shows the quality; for a file of a folder the frame rate stands in the chip ("22 fps · 1/1", NAVIGATION D3) only while the title then keeps the width it needs, at most 108 dp (`toolbar_title_min`: "common.glsl" and the unsaved mark). Otherwise the chip shows the quality alone until there is room: the title, the unsaved mark and the error button come first. With more than one row in the passes sheet the chip names them instead: the `ic_layers` icon (18 dp, 6 dp gap) and "4 passes", no arrow, 36 dp tall, start 10 dp and end 12 dp, as wide as its own text; the frame rate then leads the second line ("58 fps · Bloom", the last folder only). Without that room by the same rule the chip is the icon and the number, and the second line is the folder alone. It changes when a build's passes change, never with the frame rate.
 
 Toolbars and menus are never a fixed size: the toolbar is at least `?actionBarSize`, which is 64 dp in Material 3 (the mock-ups assumed 56), and grows with the text; a menu is between 200 and 280 dp wide.
 
@@ -374,6 +360,8 @@ Shape, as recommended in S6 and open until it is decided: **anything up to 56 dp
 One family: **Material Symbols, Outlined, weight 400, grade 0, 24 dp optical size, not filled**, as vector drawables named `ic_<symbol name>` with `android:tint="?attr/colorControlNormal"`. The existing 24 already are. One deliberate exception: the running mark is a filled triangle, because filled means "happening now".
 
 Replace: `ic_delete_forever` → `ic_delete` (an ordinary delete) · `ic_quick_reference_all` → `ic_book_2` (Examples) · `ic_forum` → `ic_help` (FAQ) · `ic_file_copy` → `ic_content_copy`. Add for the drawer and sheets, from the same family: `folder`, `folder_open`, `draft` (a file), `image`, `lock`, `chevron_right`, `arrow_upward`, `edit`, `check`, `sync_problem`, `arrow_drop_down`. The navigation mock-ups and the first implementation use filled pencil, bin and book: those are the wrong family.
+
+**The app icon** (owner, 2026-12-20) is Vector, and Settings, **App icon**, offers others, so that people can choose: Call, Fold and the icon the app had before (how: AGENTS.md, App icons). A new one is modern and simple, and reads as an icon of this app, a shader editor, with a clear silhouette at small sizes.
 
 An icon alone is a button only in a toolbar and with a `contentDescription`. Anywhere else an action has a word: the floating buttons become labelled ("Insert", "Save", "Crop").
 
@@ -395,7 +383,7 @@ Never colour alone: every state has an icon or a shape, and a spoken text.
 
 ### 6.7 Motion
 
-The library's defaults and nothing bespoke. Changes inside a surface (a drawer level sliding, a fade) take `motionDurationShort4` (200 ms); sheets and dialogs keep the component's own. The code's opacity and the picture's limit follow the drawer's slide directly. On the eye button the picture is limited at once when the code appears, because code over a bright picture cannot be read, and the limit lifts over 150 ms when the code is hidden. Nothing loops except the caret. Nothing moves because a key was pressed. With the system's animations off, everything is instant.
+The library's defaults and nothing bespoke. Changes inside a surface (a drawer level sliding, a fade) take `motionDurationShort4` (200 ms); sheets and dialogs keep the component's own. The code's opacity and the picture's limit follow the drawer's slide directly. On the eye button the picture is limited at once when the code appears, because code over a bright picture cannot be read, and the limit lifts over 150 ms when the code is hidden. The extra-keys strip swaps a new list in at once, without item animations (owner, 2026-12-05). Nothing loops except the caret. Nothing moves because a key was pressed. With the system's animations off, everything is instant.
 
 ### 6.8 Wording
 
@@ -420,6 +408,7 @@ Every changed string changes in all five languages (AGENTS 15); a rule about Eng
 - On screens without a picture the bars are `colorSurface` with a hairline under the toolbar.
 - The drawer, as recommended in S8, draws behind both system bars: its header is padded by the status-bar inset, its bottom bar by the navigation inset.
 - The keyboard moves the extra-keys row; nothing else resizes.
+- **Portrait with the keyboard up is the case to design for** (owner, 2026-11-14). Landscape must not break in its three forms: hardware keyboard or tablet, floating keyboard (no inset is reported), docked keyboard on a phone.
 - **The toolbar steps aside while typing leaves the code too little room:** while an on-screen keyboard is open over code that is shown and the code would show fewer than three lines under the toolbar, the toolbar and what hangs from it (the conflict bar) step aside and the code runs up to the status bar; when the keyboard closes they are back. It is decided where the screen is measured, from what is on screen then, never remembered, so without a keyboard the toolbar is always there; the bars change in the same layout as the code's size, so the code is resized once, in the frame the keyboard changes it, without an animation of its own. A floating keyboard, which takes no room, a hardware keyboard and a tablet keep the toolbar; a phone in landscape with a docked keyboard (status bar 137 px + toolbar 168 + extra keys 105 + keyboard 662 of 1080 left 8 px of code) gets the toolbar's height back, about five lines. What stays: a bar in the toolbar's place, as Find, because what is typed there must stay in view (in the case above the code keeps 113 px under Find, three lines with the current match; with Replace open no code is left and the Replace row itself is cut by the keyboard, which is open); the extra keys and completions; the new editor's message row, which is part of the code. The snackbar of today's editor that tells a compile error over the toolbar is not shown while the toolbar is away: the code marks the error, and the error button is back with the toolbar. The tuning bar hides the code, so the toolbar stays while a value is typed into it.
 - **Full screen** takes the bars away (`WindowInsetsControllerCompat`, transient bars by swipe, developer.android.com/develop/ui/views/layout/immersive) and the whole layer of the toolbar, code and sheets with them (one view, hidden), so the picture's view, which is not in it, is never laid out again: the window is laid out under the bars as if they were there (`EdgeToEdge`), and into a cutout in every state, which `FullScreen` sets itself because `EdgeToEdge` 1.8 does not (the default pushes a window out of the cutout once the status bar goes). One line, at the top left, outside the cutout: `textAppearanceBodyMedium` in `se_on_surface` on a menu's solid ground with its hairline and 16 dp corners (it lies over a black picture as over a white one), 16 dp from the screen's edges and the cutout, 16 dp beside the text, 8 dp above and below; at font 2.0 it wraps to the width of the screen and is never cut. It takes no touch and is not announced. It is drawn when its words change, and the engine tells a rate at most every 200 ms and only when it changed, so at a steady rate it is not drawn at all.
 - A display cutout: the window draws into it (`FullScreen` sets the mode on the main screen; `EdgeToEdge` 1.8 sets none). The bars' backgrounds and content run through it and keep out of the system bars only (`SystemBarMetrics`): the status-bar inset pads the toolbar, the left, right and bottom insets of the system bars and the keyboard pad the rest. A cutout on a short edge stays beside the toolbar in landscape, so nothing of the bars is under it. What is read in a column keeps out of the cutout as well: the drawer pads its content by the system bars and the cutout (`NavigationDrawer`), and the new code view starts its gutter, text and caret after both (`CodeView`). The old editor does not; in landscape its line numbers can lie under a cutout.
@@ -427,7 +416,7 @@ Every changed string changes in all five languages (AGENTS 15); a rule about Eng
 
 ### 6.10 The code editor
 
-Binding for the new editor view (EDITOR 4.4); the old widget gets the palette and the limit only.
+Binding for the editor view (EDITOR 4.4).
 
 | Part | Rule | Resource |
 | --- | --- | --- |
@@ -458,7 +447,7 @@ Binding for the new editor view (EDITOR 4.4); the old widget gets the palette an
 | Saved state | State, not a message: the unsaved dot (6.6) is there while the open shader has changes nobody saved and goes as soon as any save writes them (explicit, auto save, save on run) |
 | The success of an explicit save | "Shader saved" for 2 s in the toolbar's second line ("3 files saved" when the save wrote several), in place of the frame rate, which then returns. Auto save and save on run say nothing: the dot going is the signal. One owner of the second line decides what it shows: a notice until its time, otherwise the line of what is open, otherwise the frame rate |
 | A failure, or a result with an action | Snackbar at the bottom, above the extra-keys row when it is shown, otherwise above the navigation bar and the keyboard; in a form, above the button that was pressed. `colorSurfaceInverse` (`se_surface_3`), 8 dp corners. An action only where it leads somewhere. Results of actions on other screens (Settings, the texture screens) are shown the same way |
-| The compile error | In the new editor, the message row under the failing line (6.10); the list of all errors stays behind the toolbar's error button. Today's editor, and the new one while its code is hidden, keep the snackbar with a Details action, right under the toolbar: three walks of newcomers met it over the buttons that lead to the error. So does an error in a file that is not shown |
+| The compile error | In the new editor, the message row under the failing line (6.10); the list of all errors stays behind the toolbar's error button. While the code is hidden the editor keeps the snackbar with a Details action, right under the toolbar: three walks of newcomers met it over the buttons that lead to the error. So does an error in a file that is not shown |
 | Rule for the editor | Nothing floats over the line being edited. With the keyboard up a snackbar at the bottom covers the caret's line when the caret is on the last visible line, so the editor sends there only failures, which are rare and must be read, and the few results of menu actions that are not a save (wallpaper set, a link that cannot be opened) |
 | Where no screen of the app is in front | A toast: the wallpaper service, filling the database on first start, and a screen that closes right after its message |
 | Something wrong that stays wrong | In place: the error button with its count, a bar in the file, a line in the list |
@@ -471,8 +460,6 @@ Binding for the new editor view (EDITOR 4.4); the old widget gets the palette an
 - **Code editor view**: 6.10.
 
 ## 7. The new drawer in the recommended style
-
-![drawer](../show/style/sheet-recommended-2-drawer.png)
 
 `c-11-drawer-library.png`, `c-12-drawer-folders.png`, `c-13-drawer-project.png` and `c-14-row-menu.png` (drawn with the recommended answers to S6 and S8) redraw `r-02`, `r-03`, `r-04` and `r-21`. Structure, content and gestures are unchanged, and so is more of the look than in my first draft: the pill-shaped buttons and the filled chip in the toolbar were right. Every difference:
 
@@ -496,7 +483,7 @@ Binding for the new editor view (EDITOR 4.4); the old widget gets the palette an
 
 **The accent**: the icon's blue by default, the device's colours as a setting (decided; 6.1).
 
-**The first implementation** (`show/nav-1/`, three screenshots on the sheet). To change:
+**The first implementation** (three screenshots on the sheet). To change:
 
 1. The code shows through the panel. Make the panel solid, and let it run from the top edge to the bottom edge (S8): today it stops under a translucent toolbar and above a translucent strip.
 2. The selected row is a 17 % tint that is hard to find over a bright shader; make it the solid container colour (difference 3).
@@ -549,9 +536,7 @@ Two. Everything else is decided (last section).
 
 ### S6. Shape: one rule
 
-![shapes](../show/style/sheet-shapes.png)
-
-**What is in use.** Going through `c-01` to `c-19` as they were, and the first built drawer (`show/nav-1/`):
+**What is in use.** Going through `c-01` to `c-19` as they were, and the first built drawer:
 
 | Corner | In the recommended frames until now | In the first built drawer |
 | --- | --- | --- |
@@ -577,8 +562,6 @@ Why 1: it is the only one of the three that removes the mixture without creating
 
 ### S8. Where the drawer ends
 
-![edges](../show/style/sheet-drawer-edges.png)
-
 The owner found it wrong that the solid drawer stops abruptly under the toolbar and above the navigation bar. It does because the drawer layout is a child *under* the toolbar in `activity_main.xml`, and the strip over the gesture bar is a separate translucent view. (`TouchThruDrawerLayout` is not the reason: that class only lets touches through to the shader where its picture lies open, wherever the drawer is, and stays as it is.)
 
 - **a (recommended). A standard full-height modal drawer.** The panel runs from the top edge to the bottom edge, behind the status bar and the navigation bar, with its own insets; its header sits in the toolbar's place and has the toolbar's height, so the list starts where the code starts; the scrim covers everything beside it, the rest of the toolbar included.
@@ -594,7 +577,7 @@ Why a: it is the drawer every Android user knows, it removes both seams instead 
 
 ## 10. Not captured, not verified
 
-- **Not captured:** the crop screen and the screens after picking an image (they need Android's picker, which I may not drive); the wallpaper picker and the full-screen preview (older captures exist under `show/sweep-3`, `show/camera`); landscape (an older capture exists, `show/X2`). The soft keyboard does not appear on this emulator, so audit 23 and 24 are earlier captures.
+- **Not captured:** the crop screen and the screens after picking an image (they need Android's picker, which I may not drive); the wallpaper picker and the full-screen preview (older captures exist); landscape (an older capture exists). The soft keyboard does not appear on this emulator, so audit 23 and 24 are earlier captures.
 - **Five of the eight measured frames are from today's emulator**: GLES 3, Clock, Texture, Electric Fade and Swirl. Three are earlier captures of the same build family, one of which (the white corner) is a user's shader, not a bundled example. Fourteen of the twenty examples were not measured; the limit's guarantee does not depend on them.
 - **The limit was simulated on screenshots, not compiled.** The arithmetic is on encoded values, as the screen blends today; I checked that model against one real screenshot. That the presentation shader is the only place the picture reaches the screen is read from the code, not tested.
 - **WCAG contrast is a model.** It ignores hue, motion and the thinness of strokes. Nobody has read code over the limited picture on a phone.
@@ -611,14 +594,7 @@ Why a: it is the drawer every Android user knows, it removes both seams instead 
 
 ## 11. Files
 
-All under `.foreman/show/style/`.
-
-- `sheet-*.png` (15) and `c-*.png` (20), each with its `.html`. The `c-*` frames are drawn with the recommended answers to S6 and S8.
-- `shots/`: the real screenshots. `a*` (28) and `r-<example>-code` / `-picture` (20) were captured today; `x-*`, `n-*` and `r-NN-*` are copies from other folders of `show/`.
-- `assets/frames/`: the pictures behind the code, cropped from `r-*-picture.png`, and their limited versions (`-l4d`, `-l33`, `-l1a`).
-- `data/measure.mjs` (contrast), `data/palette.mjs` (colour-vision check), `data/frames.mjs` (applies the limit), `data/questions.mjs` (the two cases of 5.5), `data/report.txt` and `data/contrast.json` (results).
-- `lib.mjs` (parts), `screens.mjs` (screens per direction), `sheets.mjs` and `build.mjs` (pages), `assets/style.css` (the three directions as CSS variables).
-- Rebuild: `node data/measure.mjs > data/report.txt; node build.mjs && ./render.sh`. Rendering uses Playwright's Chromium from the npx cache.
+None of these is part of the repository.
 
 The mock-ups use the app's own material: `jetbrains_mono.ttf`, the thumbnails from `drawable-nodpi`, the bundled sources from `res/raw` coloured by a small lexer, the app's vector icons, and Material Symbols outlined (fetched from Google Fonts) for icons the app does not have yet. The keyboard is a grey placeholder.
 

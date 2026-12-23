@@ -28,6 +28,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.activity.ScreenModel;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.ShaderLink;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -109,9 +110,8 @@ public final class LibraryScreen implements ShaderScreen {
 	private NavigationDrawer drawer;
 	// The row of pictures the shader's name opens.
 	private StepRow steps;
-	// With project mode only, else null.
-	@Nullable
-	private ProjectHolds holds;
+	@NonNull
+	private final ProjectHolds holds;
 	@Nullable
 	private ProjectFileManager files;
 	@Nullable
@@ -206,14 +206,13 @@ public final class LibraryScreen implements ShaderScreen {
 			@NonNull ExtraKeysManager extraKeysManager,
 			@NonNull NavigationManager navigationManager,
 			@NonNull DataSource dataSource,
+			@NonNull ScreenModel model,
 			@NonNull ShaderViewManager.Listener shaderViewListener,
 			@NonNull Host host) {
 		this.activity = activity;
 		this.editorFragment = editorFragment;
 		this.uiManager = uiManager;
-		// A uniform goes where a file's rule puts it.
 		uiManager.setTitleIsFileName(true);
-		editorFragment.setAddsByFileRule(true);
 		// Resized for the keyboard whatever has the focus, also the tuning
 		// bar's value with the code set aside, so that the views keep clear of
 		// it themselves (SystemBarMetrics).
@@ -224,8 +223,8 @@ public final class LibraryScreen implements ShaderScreen {
 		this.navigationManager = navigationManager;
 		this.dataSource = dataSource;
 		this.host = host;
-		holds = new ProjectHolds(new Projects(activity));
-		links = new ProjectLinks(activity, holds.projects(),
+		holds = new ProjectHolds(model.holds());
+		links = new ProjectLinks(activity, holds,
 				new ProjectLinks.Host() {
 					@Override
 					public Set<HostDirective.Format> drawnFormats() {
@@ -379,7 +378,7 @@ public final class LibraryScreen implements ShaderScreen {
 											preparation, kept,
 											Arrays.asList(key, running),
 											project != null
-													? project.takeDrawn()
+													? holds.takeDrawn(project)
 													: null);
 									// A sheet that came back opened before they were set.
 									passesViewChanged();
@@ -717,11 +716,8 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Override
-	public void onDestroy(boolean finishing) {
-		// The screen made again after a configuration change takes them.
-		if (!finishing) {
-			holds.keepOpen();
-		}
+	public void onDestroy() {
+		holds.end();
 		destroyed = true;
 		if (importQuestion != null) {
 			// The screen made again asks; no window is left behind.
@@ -1236,11 +1232,9 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 		if (ShaderEditorApp.preferences.doesRunOnChange() &&
 				open instanceof ProjectFile) {
-			editorFragment.runningEdit();
 			files.runEdit();
 		} else if (ShaderEditorApp.preferences.doesRunOnChange() &&
 				open.hasText()) {
-			editorFragment.runningEdit();
 			shaderViewManager.setShader(text.toString(), open.getQuality());
 		} else if (open instanceof ProjectFile &&
 				!ShaderEditorApp.preferences.doesRunInBackground() &&

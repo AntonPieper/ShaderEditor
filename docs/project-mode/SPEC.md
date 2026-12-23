@@ -20,7 +20,7 @@ Status: proposed implementation contract. MUST, MUST NOT, and SHOULD describe re
 
 A native project is an ordinary folder used as a bounded logical file tree. Any folder granted by Android can be opened, including an empty, mixed-content, or read-only folder. Opening/browsing does not require a manifest or a runnable shader. The portable default entry is `main.frag`. Only the selected entry and its dependencies participate in execution. Directory names such as `passes`, `include`, and `assets` are conveniences, not semantic namespaces.
 
-An optional UTF-8 `shader-project.json` at the root supports exactly:
+An optional UTF-8 `shader-project.json` in a folder supports exactly:
 
 ```json
 {
@@ -29,18 +29,26 @@ An optional UTF-8 `shader-project.json` at the root supports exactly:
 }
 ```
 
-Both fields are optional and default to the values shown. A missing manifest permanently means v1 with portable default `main.frag`; it never means the latest format. This default does not prevent explicitly running another file. The manifest must be a JSON object. Duplicate keys, unknown keys, a version other than integer 1, or a non-string entry are errors. Entry resolves relative to the project root and may name any file, whatever it is called; what the file must be is decided when it runs (section 2.1).
+Both fields are optional and default to the values shown. A missing manifest permanently means v1 with portable default `main.frag`; it never means the latest format. This default does not prevent explicitly running another file. The manifest must be a JSON object. Duplicate keys, unknown keys, a version other than integer 1, or a non-string entry are errors. Entry resolves relative to the folder that holds the manifest and may name any file, whatever it is called; what the file must be is decided when it runs (section 2.1).
 
 A folder without a manifest is a complete project: nothing in this format needs one. The manifest exists only to make another file than `main.frag` the portable default.
 
 `README.md` is an ordinary file; the format never reads it. The drawer may use it to order a listing (NAVIGATION 6.4).
 
-The project root is the folder the user opened. Only a manifest directly in that root is read; a `shader-project.json` deeper in the tree is an ordinary file. A file can therefore sit under different roots at different times, and a reference that leaves the current root is an error. Code shared by several shaders belongs in a folder that contains all of them (DECISIONS, Reusing code across shaders).
+The project root is the folder the user opened. A folder that holds a `shader-project.json`, the root or a folder below it, is a project, and the `entry` of that manifest (`main.frag` where it names none) is that folder's main entry (DECISIONS, A folder with a manifest is a project). A file can therefore sit under different roots at different times, and a reference that leaves the current root is an error. Code shared by several shaders belongs in a folder that contains all of them (DECISIONS, Reusing code across shaders).
+
+Not decided for a project below the root; until it is, paths, the rule below and Set default shader speak of the root:
+
+- what the UI and UX do with its entry, such as what a tap or Run starts;
+- whether its `../` references may leave its folder, and whether that folder or the opened root bounds its paths;
+- whether a remembered Run this file choice wins over its entry, and for which of the two folders it is remembered;
+- which manifest Set default shader writes, and where an invalid manifest below the root is reported;
+- whether a folder below the root with a `main.frag` and no manifest is a project too.
 
 One rule selects the running shader, and it applies identically on open, reopen, and refresh:
 
 1. the file the user last ran in this folder (by tapping it or with Run this file), if it still exists;
-2. otherwise the `entry` of a valid manifest;
+2. otherwise the `entry` of a valid manifest in the root;
 3. otherwise `main.frag`, if present;
 4. otherwise nothing runs.
 
@@ -473,3 +481,8 @@ Nothing here is part of v1. These notes say where two likely additions attach, s
 **A vertex shader.** A pass today is one fragment shader drawn over a full-screen rectangle with a vertex shader the engine supplies. A user's vertex shader would belong to a pass, and the pass file would name it, never the other way round: by default the sibling with the same stem (`X.vert` beside `X.frag`), or the file a line in the fragment shader names. The consumer names the producer, in one direction, as an input names its source. Nothing is found by scanning a folder, and a `.vert` file that no pass names has no role. What this needs from v1 is already there: role comes from references (section 2.1), a pass is identified by its fragment file's path (section 6), and an ending has meaning only through the language table, so a stage is not read out of a name anywhere else. The stem rule would be the one new place a name is looked at, and it only says where to look by default.
 
 **A second language.** A text file's language comes from the one table of section 2.1, so another language is a row there. A pass is compiled in the language of its file, and an include is in the language of the file that includes it (section 8). What a host directive says is the same in every language (section 3); how it is written is the language's. A language without a preprocessor, which WGSL and AGSL are, would carry the same `se` text in a line comment of the pass file, not in the manifest, and say a control's declaration in its own form (3.3 asks for a constant of a number, a whole number or three parts, alone on its line): a folder needs no manifest, an opened loose document has none, and a directive belongs next to the declaration it describes. GLSL keeps `#pragma se` as its only spelling. Such a language also brings its own entry point where GLSL has `main`, its own declaration for an input to attach to, and, where it has no loose uniforms, declarations of the engine's uniforms that the host generates. A build would have to say which languages a device can run. Kind, role, the entry rule, what inputs, sampling and targets mean, and the pass graph do not ask about language. NEUTRALITY.md lists where the implementation assumes GLSL ES or OpenGL ES, and what would have to move.
+
+**Sound, in and out** (owner, 2026-12-20; not built). A shader reads sound and a shader makes sound. The source is named and never switched silently; own sound and the microphone can be read side by side, so that a visualizer of the shader's own music is not disturbed by the room. The delay between finger and sound is kept low. Frequency analysis should work on pictures as well as on sound; whether it is a pass with an include or part of the format is decided by proof.
+
+**Wanted together** (owner, 2026-12-20): sound, a shader's own controls (3.3), stronger simulations (section 5) and vertex shaders. A pass's geometry is to be general (points, triangles, strips), composing with the other features, not a special case (owner, 2026-12-21). Scripts that control the rendering, the loop and the uniforms are a possible later addition to plan ahead for (owner, 2026-11-11).
+

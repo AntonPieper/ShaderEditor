@@ -55,19 +55,6 @@
 			android:entries="@array/tab_width_names"
 			android:entryValues="@array/tab_width_values"
 			android:defaultValue="2"/>
-		<androidx.preference.SwitchPreferenceCompat
-			app:iconSpaceReserved="false"
-			android:key="disable_highlighting"
-			android:title="@string/disable_highlighting"
-			android:summary="@string/disable_highlighting_summary"
-			android:checked="false"
-			android:defaultValue="false"/>
-		<androidx.preference.SwitchPreferenceCompat
-			app:iconSpaceReserved="false"
-			android:key="new_editor"
-			android:title="@string/new_editor"
-			android:summary="@string/new_editor_summary"
-			android:defaultValue="@bool/project_mode"/>
 		<Preference
 			app:iconSpaceReserved="false"
 			android:key="app_icon"

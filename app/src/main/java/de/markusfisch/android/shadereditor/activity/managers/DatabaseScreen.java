@@ -122,7 +122,7 @@ public final class DatabaseScreen implements ShaderScreen {
 	}
 
 	@Override
-	public void onDestroy(boolean finishing) {
+	public void onDestroy() {
 		shaderManager.destroy();
 		shaderListManager.destroy();
 	}
@@ -209,7 +209,6 @@ public final class DatabaseScreen implements ShaderScreen {
 	@Override
 	public void onEditPaused(@NonNull CharSequence text) {
 		if (ShaderEditorApp.preferences.doesRunOnChange()) {
-			editorFragment.runningEdit();
 			shaderViewManager.setShader(text.toString(), open.getQuality());
 		}
 	}
