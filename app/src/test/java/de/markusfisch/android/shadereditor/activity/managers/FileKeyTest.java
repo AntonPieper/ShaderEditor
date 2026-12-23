@@ -30,7 +30,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 // The strip's key to the file before, on the real strip.
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 35, application = Application.class)
+@Config(application = Application.class)
 public class FileKeyTest {
 	@Rule
 	public final TemporaryFolder temp = new TemporaryFolder();
