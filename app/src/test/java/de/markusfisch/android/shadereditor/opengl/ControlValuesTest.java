@@ -379,6 +379,69 @@ public class ControlValuesTest {
 				"main.frag").contains("const int LIGHTS = 0;"));
 	}
 
+	// A control of a vertex shader, or of a file both shaders of a pass
+	// include, is in the panel once and reaches what reads it; a constant
+	// a stage needs for itself concerns only the file it is in.
+	@Test
+	public void theControlsOfAPassWithAVertexShader() {
+		texts.put("main.frag", lines("#version 300 es",
+				"precision highp float;",
+				"#include \"both.glsl\"",
+				"#pragma se control min=1 max=8",
+				"const int N = 4;",
+				"out vec4 color;",
+				"void main() { color = vec4(BOTH, float(N), 0.0, 1.0); }"));
+		texts.put("main.vert", lines("#version 300 es",
+				"#pragma se draw points vertices=10 blend=add",
+				"#include \"both.glsl\"",
+				"#pragma se control min=1 max=9",
+				"const float SIZE = 4.0;",
+				"const int N = 2;",
+				"void main() {",
+				"	float a[N];",
+				"	a[0] = SIZE * BOTH;",
+				"	gl_PointSize = a[0];",
+				"	gl_Position = vec4(0.0);",
+				"}"));
+		texts.put("both.glsl", lines("#pragma se control min=0 max=1",
+				"const float BOTH = 0.5;"));
+		var made = adjusted(Map.of());
+		assertEquals(3, controls().size());
+		assertEquals(3, made.build().tunings().size());
+		var engine = new FakeEngine(new FakeGlDevice(), made.preparation(),
+				TargetFormats.of(3, ""), made.build().tunings());
+		assertNotNull(engine.diagnostics.toString(), engine.runtime);
+		engine.resize(4, 4);
+		var both = new Control.Key(path("both.glsl"), "BOTH");
+		var size = new Control.Key(path("main.vert"), "SIZE");
+		assertTrue(made.build().set(both, new double[]{0.75}));
+		assertTrue(made.build().set(size, new double[]{6}));
+		engine.runtime.applyTuning();
+		engine.draw(0);
+		var draw = engine.draws("main.frag").get(0);
+		var names = made.build().uniforms();
+		assertEquals(0.75f, draw.uniforms().get(
+				names.get(both).tuning().name())[0], 0f);
+		assertEquals(6f, draw.uniforms().get(
+				names.get(size).tuning().name())[0], 0f);
+		// Both stages of the include declare the one name.
+		var program = made.preparation().plan().programs().get(0);
+		var source = PlanSource.of(program, 3, made.build().tunings(),
+				new ArrayList<>());
+		String declared = "uniform highp float " +
+				names.get(both).tuning().name() + ";";
+		assertTrue(source.fragment().contains(declared));
+		assertTrue(source.vertex().contains(declared));
+		// Chosen values are in the text of both files of a built shader.
+		var built = ControlValues.prepare(prepare(null), path("main.frag"),
+				Map.of(both, new double[]{0.25}, size, new double[]{2}),
+				BuiltinNames.ALL);
+		assertTrue(new String(built.files().get(path("main.vert")).bytes(),
+				StandardCharsets.UTF_8).contains("const float SIZE = 2.0;"));
+		assertTrue(built.plan().programs().get(0).vertex().lines()
+				.contains("const float BOTH = 0.25;"));
+	}
+
 	private ControlValues.Made adjusted(Map<Control.Key, double[]> values) {
 		return ControlValues.prepare(prepare(null), path("main.frag"), values,
 				true, BuiltinNames.ALL);

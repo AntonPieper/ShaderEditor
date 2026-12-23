@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.editor.NewVertex;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.FileLinks;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
@@ -473,7 +474,7 @@ final class ProjectLinks implements FileLinks {
 		holds.projects().change(open.id(), files -> {
 			byte[] bytes;
 			try {
-				bytes = (include
+				bytes = NewVertex.or(path, files, include
 						? guard(path.getFileName())
 						: Resources.loadRawResource(context,
 						R.raw.new_shader))

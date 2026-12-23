@@ -9,7 +9,9 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -36,6 +38,9 @@ final class PassGraph {
 		// Whether the source, with its includes, has an entry point, as
 		// far as the pass graph tells.
 		boolean entryPoint;
+		// Its vertex shader, or null when it covers its target.
+		PassSource vertex;
+		ProjectPath vertexFile;
 
 		private Node(ProjectPath file) {
 			this.file = file;
@@ -101,10 +106,11 @@ final class PassGraph {
 		if (graph.entry == null) {
 			return graph;
 		} else if (graph.entry.source == null) {
-			graph.error(entry, 0, about(entry, graph.entry.problem));
+			graph.error(graph.entry.file, 0, about(graph.entry.file,
+					graph.entry.problem));
 		} else if (!graph.entry.entryPoint) {
 			int line = graph.entry.source.shaderToyLine();
-			graph.error(entry, line, line > 0
+			graph.error(graph.entry.file, line, line > 0
 					? ProjectDiagnostic.SHADERTOY_FORM
 					: "defines no " + graph.entry.language.entryPoint() +
 					", so it cannot run");
@@ -118,8 +124,14 @@ final class PassGraph {
 		if (node == null || !seen.add(node)) {
 			return;
 		}
-		for (Control control : node.source != null
-				? node.source.controls() : List.<Control>of()) {
+		List<Control> own = new ArrayList<>();
+		if (node.source != null) {
+			own.addAll(node.source.controls());
+		}
+		if (node.vertex != null) {
+			own.addAll(node.vertex.controls());
+		}
+		for (Control control : own) {
 			Control speed = null;
 			boolean known = false;
 			for (Control other : controls) {
@@ -151,7 +163,10 @@ final class PassGraph {
 				: problem;
 	}
 
-	private Node node(ProjectPath file, ProjectPath from, int line) {
+	private Node node(ProjectPath named, ProjectPath from, int line) {
+		// The vertex shader of a pass stands for it.
+		ProjectPath file = there(ShaderLanguage.passOf(named.toString()));
+		file = file != null ? file : named;
 		Node node = byPath.get(file);
 		if (node != null || stopped) {
 			return node;
@@ -164,41 +179,29 @@ final class PassGraph {
 		node = new Node(file);
 		byPath.put(file, node);
 		nodes.add(node);
-		ProjectFiles.Read read = files.read(file);
-		node.problem = CapturedFiles.problem(file, read);
-		if (node.problem == null) {
-			// A pass is text, whatever the file is called.
-			FileKind kind = FileKind.of(
-					((ProjectFiles.Content) read).bytes());
-			node.problem = kind == FileKind.TEXT ? null
-					: kind == FileKind.PICTURE
-					? file + " is a picture, not a shader"
-					: file + " is not text";
-		}
-		if (node.problem == null) {
-			node.problem = node.language.refusal(file);
-		}
+		node.problem = problem(file, node.language);
 		if (node.problem != null) {
 			return node;
 		}
-		node.source = node.language.pass(files, file, limits, builtins);
+		node.source = node.language.pass(files, file, limits, builtins,
+				false);
 		// Not told for a file with errors of its own: they come first,
 		// and may be why no entry point is found.
 		node.entryPoint = node.source.entryPoint() ||
 				hasError(node.source.diagnostics());
 		diagnostics.addAll(node.source.diagnostics());
-		for (HostDirective.Input input : node.source.inputs()) {
-			Node producer = source(input.source(), input.file(),
-					input.line());
-			node.inputs.add(new Edge(input, producer,
-					check(node, input, producer)));
-			if (producer != null && input.frame() == Frame.PREVIOUS) {
-				producer.history = true;
-			} else if (input.source() == null &&
-					"backbuffer".equals(input.uniform())) {
-				node.history = true;
-			}
+		HostDirective.Draw draw = node.source.draw();
+		if (draw != null) {
+			String name = file.getFileName();
+			String stem = name.contains(".")
+					? name.substring(0, name.lastIndexOf('.')) : name;
+			error(draw.file(), draw.line(), node.language.directive("draw") +
+					" belongs in the vertex shader of a pass, a file " + stem +
+					ShaderLanguage.VERTEX + " beside " + stem +
+					ShaderLanguage.PASS);
 		}
+		addInputs(node, node.source.inputs());
+		vertex(node);
 		HostDirective.Target target = node.source.target();
 		ProjectPath initial = target != null ? target.initial() : null;
 		if (initial != null) {
@@ -212,10 +215,169 @@ final class PassGraph {
 		return node;
 	}
 
+	// Why file cannot be a shader in language, or null.
+	private String problem(ProjectPath file, ShaderLanguage language) {
+		ProjectFiles.Read read = files.read(file);
+		String problem = CapturedFiles.problem(file, read);
+		if (problem != null) {
+			return problem;
+		}
+		// A pass is text, whatever the file is called.
+		FileKind kind = FileKind.of(((ProjectFiles.Content) read).bytes());
+		return kind == FileKind.PICTURE ? file + " is a picture, not a shader"
+				: kind != FileKind.TEXT ? file + " is not text"
+				: language.refusal(file);
+	}
+
+	private void addInputs(Node node, List<HostDirective.Input> inputs) {
+		for (HostDirective.Input input : inputs) {
+			// Each is resolved and told on its own.
+			Node producer = source(input.source(), input.file(),
+					input.line());
+			Edge edge = new Edge(input, producer,
+					check(node, input, producer));
+			// One name in both files of a pass is one input.
+			Edge same = null;
+			for (Edge other : node.inputs) {
+				same = other.input.uniform().equals(input.uniform()) &&
+						!other.input.file().equals(input.file())
+						? other : same;
+			}
+			if (same != null) {
+				if (resolved(same) && resolved(edge) &&
+						!sameRead(same, edge)) {
+					HostDirective.Input first = same.input;
+					error(input.file(), input.line(), input.uniform() +
+							" is an input in " + first.file() + ":" +
+							first.line() + " already, which reads it " +
+							"otherwise; write it once");
+				}
+				continue;
+			}
+			node.inputs.add(edge);
+			if (producer != null && input.frame() == Frame.PREVIOUS) {
+				producer.history = true;
+			} else if (input.source() == null &&
+					"backbuffer".equals(input.uniform())) {
+				node.history = true;
+			}
+		}
+	}
+
+	// Whether what edge reads was found: a pass, a picture or what the
+	// engine provides.
+	private boolean resolved(Edge edge) {
+		ProjectPath source = edge.input.source();
+		return source == null || edge.producer != null ||
+				pictures.contains(source);
+	}
+
+	// Whether b reads what a does, as both resolve: the same pass or
+	// picture, out variable, frame and sampling, defaults applied.
+	private boolean sameRead(Edge a, Edge b) {
+		boolean picture = a.producer == null && a.input.source() != null;
+		ProjectParseResult<RenderPlan.Sampling> was =
+				RenderPlan.Sampling.of(a.input, picture);
+		ProjectParseResult<RenderPlan.Sampling> is =
+				RenderPlan.Sampling.of(b.input, picture);
+		if (!is.isSuccess()) {
+			// Told as for any input.
+			diagnostics.add(is.diagnostic());
+			return true;
+		}
+		return a.producer == b.producer && a.output == b.output &&
+				(a.producer != null || Objects.equals(a.input.source(),
+						b.input.source())) &&
+				texture(a.input) == texture(b.input) &&
+				(a.producer == null || frame(a.input) == frame(b.input)) &&
+				was.isSuccess() && was.value().equals(is.value());
+	}
+
+	private static TextureKind texture(HostDirective.Input input) {
+		return input.texture() != null ? input.texture() : TextureKind.FLAT;
+	}
+
+	private static Frame frame(HostDirective.Input input) {
+		return input.frame() != null ? input.frame() : Frame.CURRENT;
+	}
+
+	// The vertex shader of a pass X.frag is X.vert beside it; a file there
+	// that cannot be read is an error of the pass. Its inputs are the
+	// pass's, its target is not its own.
+	private void vertex(Node node) {
+		ProjectPath file = there(ShaderLanguage.vertexOf(
+				node.file.toString()));
+		if (file == null || stopped) {
+			return;
+		}
+		ShaderLanguage language = ShaderLanguage.of(file.toString());
+		String problem = problem(file, language);
+		if (problem != null) {
+			error(node.file, 0, problem);
+			return;
+		}
+		PassSource vertex = language.pass(files, file, limits, builtins,
+				true);
+		node.vertex = vertex;
+		node.vertexFile = file;
+		diagnostics.addAll(vertex.diagnostics());
+		HostDirective.Target target = vertex.target();
+		HostDirective.Draw draw = vertex.draw();
+		HostDirective.Format format = node.source.target() != null
+				? node.source.target().format() : null;
+		if (target != null) {
+			error(target.file(), target.line(), "The target of a pass is " +
+					"set in its fragment shader, move this line to " +
+					node.file.getFileName());
+		}
+		if (hasError(vertex.diagnostics())) {
+			// Its own errors come first.
+		} else if (!vertex.entryPoint()) {
+			error(file, 0, "defines no " + language.entryPoint() + ", so " +
+					"it cannot be the vertex shader of " +
+					node.file.getFileName());
+		} else if (draw == null) {
+			SourceLocation at = vertex.sourceMap().locate(vertex.head());
+			error(file, at != null ? at.line() : 0, file.getFileName() +
+					" does not say what it draws: add " +
+					language.directive("draw") +
+					" points vertices=1000 blend=add");
+		} else if (draw.blend() == null) {
+			// Without blend, what is nearer will hide what is behind.
+			error(draw.file(), draw.line(), "Without blend= a later " +
+					"version draws what is nearer over what is behind; " +
+					"this one needs blend=add or blend=mix");
+		} else if (format != null && format.bits == 32) {
+			error(draw.file(), draw.line(), "blend=" +
+					draw.blend().name().toLowerCase(Locale.ROOT) + " into " +
+					"a 32-bit float target is not possible; write format=" +
+					(format.channels == 4 ? "rgba16f" : format.channels == 2
+					? "rg16f" : "r16f") + " in " + node.file.getFileName());
+		}
+		addInputs(node, vertex.inputs());
+		for (HostDirectives.Reference reference : vertex.references()) {
+			source(reference.path(), reference.file(), reference.line());
+		}
+	}
+
+	// The file at path, null for none, when one is there, readable or not.
+	private ProjectPath there(String path) {
+		ProjectPath file = path != null ? ProjectPath.parse(path).value()
+				: null;
+		return file != null && files.exists(file) ? file : null;
+	}
+
+
 	// Return the pass of a source that is text, null for a picture:
 	// what a file an input names is used as follows from its bytes.
 	private Node source(ProjectPath source, ProjectPath from, int line) {
 		if (source == null || stopped) {
+			return null;
+		} else if (source.toString().toLowerCase(Locale.ROOT)
+				.endsWith(".obj")) {
+			// Kept for models, whatever the file holds.
+			error(from, line, source + " is a model, which this version " +
+					"does not use yet; it cannot be an input");
 			return null;
 		}
 		ProjectFiles.Read read = files.read(source);
@@ -313,7 +475,6 @@ final class PassGraph {
 	private void validate() {
 		Map<Node, Set<Link>> current = new HashMap<>();
 		Map<Node, Set<Link>> initial = new HashMap<>();
-		Set<Node> readAtReset = new HashSet<>();
 		for (Node node : nodes) {
 			Node shader = node.initialPass;
 			if (shader != null) {
@@ -323,7 +484,6 @@ final class PassGraph {
 				for (Edge edge : shader.inputs) {
 					if (edge.producer != null && edge.producer != shader &&
 							edge.producer.hasInitial()) {
-						readAtReset.add(edge.producer);
 						link(initial, shader, edge.producer,
 								edge.input.file(), edge.input.line(), "reads");
 					}
@@ -343,10 +503,6 @@ final class PassGraph {
 				"read one of them with frame=previous", true);
 		List<Node> resetOrder = order(initial, "Initial source cycle",
 				"start one of them from an image or from black", false);
-		if (order != null) {
-			nodes.clear();
-			nodes.addAll(order);
-		}
 		if (resetOrder != null) {
 			for (Node node : resetOrder) {
 				if (node.hasInitial()) {
@@ -354,14 +510,29 @@ final class PassGraph {
 				}
 			}
 		}
-		// With a backbuffer in the text, linking decides.
-		for (Node node : nodes) {
-			if (node.hasInitial() && !node.history &&
-					!readAtReset.contains(node) && !mentionsBackbuffer(node)) {
+		// From the last to the first, as the engine does: only a shader that
+		// is drawn on reset reads what other passes start as. With a
+		// backbuffer in the text, linking decides.
+		Set<Node> drawn = new HashSet<>();
+		Set<Node> read = new HashSet<>();
+		for (int i = reset.size() - 1; i >= 0; --i) {
+			Node node = reset.get(i);
+			if (!node.history && !read.contains(node) &&
+					!mentionsBackbuffer(node)) {
 				HostDirective.Target target = node.source.target();
 				diagnostics.add(Preparation.initialWithoutEffect(node.file,
 						target.file(), target.line()));
+			} else if (node.initialPass != null) {
+				drawn.add(node.initialPass);
+				for (Edge edge : node.initialPass.inputs) {
+					read.add(edge.producer);
+				}
 			}
+		}
+		checkVertices(drawn);
+		if (order != null) {
+			nodes.clear();
+			nodes.addAll(order);
 		}
 	}
 
@@ -382,6 +553,33 @@ final class PassGraph {
 						"The passes of this build would run more than " +
 								HostDirective.MAX_RUNS + " times a frame; " +
 								"lower steps= here or in another pass");
+				return;
+			}
+		}
+	}
+
+	// The vertices of a frame, each pass's copies as often as it is drawn,
+	// are at most MAX_VERTICES; the pass that passes it is told. The first
+	// frame draws the most: initial, what others start as, once more.
+	private void checkVertices(Set<Node> initial) {
+		long vertices = 0;
+		for (Node node : nodes) {
+			HostDirective.Draw draw = node.vertex != null
+					? node.vertex.draw() : null;
+			if (draw == null) {
+				continue;
+			}
+			HostDirective.Target target = node.source.target();
+			int runs = !node.perFrame ? 0
+					: target != null && target.steps() != null
+					? target.steps() : 1;
+			vertices += (long) draw.vertices() * draw.copies() *
+					(runs + (initial.contains(node) ? 1 : 0));
+			if (vertices > HostDirective.MAX_VERTICES) {
+				error(draw.file(), draw.line(), "The passes of this build " +
+						"would draw more than " + HostDirective.MAX_VERTICES +
+						" vertices a frame, copies counted; lower vertices= " +
+						"or copies= here or in another pass");
 				return;
 			}
 		}
@@ -515,8 +713,12 @@ final class PassGraph {
 
 	// Whether the code of node, comments apart, names the backbuffer.
 	private static boolean mentionsBackbuffer(Node node) {
-		for (String code : node.source.code()) {
-			if (BACKBUFFER.matcher(code).find()) {
+		List<String> code = new ArrayList<>(node.source.code());
+		if (node.vertex != null) {
+			code.addAll(node.vertex.code());
+		}
+		for (String line : code) {
+			if (BACKBUFFER.matcher(line).find()) {
 				return true;
 			}
 		}

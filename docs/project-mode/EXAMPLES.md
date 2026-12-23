@@ -66,7 +66,9 @@ The rejected alternative is copying on tap into the open folder with a shared `l
 
 ## 3. A shared include library
 
-Yes, small, and only from the point where includes exist (Gate A). It answers the request in upstream issue 191 for bundled 2D and 3D SDF functions, and DECISIONS already fixes the model: bundled library code is copied into the project like a texture. **Add include** offers the bundled files and copies the chosen one to `lib/` at the project root; an existing file is reused, never overwritten.
+Yes, small, and only from the point where includes exist (Gate A). It answers the request in upstream issue 191 for bundled 2D and 3D SDF functions, and DECISIONS (Reusing code across shaders) fixes the model: a library is a project, and who uses it has a copy.
+
+**To be converted** (SPEC 8.1, 2026-12-23): the files below become five libraries, `shadereditor/noise` and so on, in the examples' tree. Each example that uses one has it in its own `lib/noise/`, named in its own manifest, and says `#include <noise/noise.glsl>` instead of `../../lib/noise.glsl`; the shared pictures go into the examples that read them. An example is then a whole project like any other, Save a copy copies its folder, and the shared `lib/` and `textures/` at the top are gone. A test holds the copies equal to the library.
 
 Rules that keep it from becoming a dumping ground:
 
@@ -74,10 +76,10 @@ Rules that keep it from becoming a dumping ground:
 - `sdf.glsl` (2D shapes, smooth union), `noise.glsl` (hash, value noise, fbm), `color.glsl` (palette), `digits.glsl` (numbers as distances to strokes) and `pack.glsl` (a number in two 8-bit channels, for the simulations and the passes that remember). About 80 lines each at most.
 - **Pure functions only**: no uniforms, no `precision`, no `#version`, no host directives, no texture lookups. The last point matters: `texture2D` exists only in GLSL ES 1.00 and `texture` only in 3.00, so a library that samples cannot serve both. The sampler example in DECISIONS has this problem.
 - Include guards, since `#pragma once` is unsupported. Conventional names (`sdCircle`, `hash21`, `fbm`) without an app prefix, so pasted code reads the same.
-- Functions are added, not changed. A copy in a user's folder never updates.
+- Functions are added, not changed. A copy in a user's folder changes only when the user takes a newer version.
 - Each file header states origin and licence. Contributions are welcome under the first rule.
 
-Built (X11): the three files and Blobs, which calls every function in them. The editor has no Add include action yet, so the second half (offering the bundled files, copied to `lib/`) waits for it.
+Built (X11): the three files and Blobs, which calls every function in them.
 
 Most examples keep their helpers inline. On a phone, the function the learner wants to read should be on the same screen; only composition examples include the library.
 
@@ -180,7 +182,7 @@ Separately, not for upstream review of the app: `docs-site/` holds a full copy o
 Changes to the documents:
 
 - **SPEC 4**, last paragraph: bundled include files and examples follow the same rule as bundled textures (copies, no global references, no updates).
-- **UX 1 and 4**: Examples as an entry that opens the bundled project read-only; Add include may pick a bundled library file, copied to `lib/`.
+- **UX 1 and 4**: Examples as an entry that opens the bundled project read-only; Add library may pick a bundled library, copied to the project's `lib/`.
 - **DECISIONS**: "library code, if it is ever added" becomes a decision, with the pure-function rule and a corrected sampler example.
 - **IMPLEMENTATION**: track X; rule 8 names the examples to check and notes that no cubemap example exists before X12.
 - **ACCEPTANCE**: one case for opening an example and saving a copy.

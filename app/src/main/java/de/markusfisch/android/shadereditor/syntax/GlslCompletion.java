@@ -90,7 +90,8 @@ public final class GlslCompletion {
 		}
 		return ofWord(line, text, index, prefix, line.inDirective(index),
 				GlslSyntax.scopes(reading), place(lineStart + start, alike),
-				MAX_WORDS, extraWords);
+				MAX_WORDS, extraWords, outside != null ? outside.stage()
+						: ShaderStage.BOTH);
 	}
 
 	private static final int SCAN = 200;
@@ -101,7 +102,7 @@ public final class GlslCompletion {
 	// Never the word itself.
 	private static Completions ofWord(LexedLine run, CharSequence text,
 			int index, String prefix, boolean directive, Scopes scopes,
-			int place, int limit, List<String> extraWords) {
+			int place, int limit, List<String> extraWords, ShaderStage stage) {
 		if (!directive && (Character.isLetter(prefix.charAt(0)) ||
 				prefix.charAt(0) == '_') &&
 				declares(run, text, index, scopes, place)) {
@@ -118,7 +119,7 @@ public final class GlslCompletion {
 			return of(prefix, new ArrayList<>(declared));
 		}
 		List<String> words = words(prefix, directive, scopes, place, limit,
-				extraWords);
+				extraWords, stage);
 		boolean whole = words.remove(prefix);
 		if (words.isEmpty()) {
 			return NO_WORD;
@@ -435,7 +436,8 @@ public final class GlslCompletion {
 	// In a directive the directive names, then the names seen at place,
 	// sorted, then the language's words, then the extra words.
 	static List<String> words(String prefix, boolean inDirective,
-			Scopes scopes, int place, int limit, List<String> extraWords) {
+			Scopes scopes, int place, int limit, List<String> extraWords,
+			ShaderStage stage) {
 		Set<String> words = new LinkedHashSet<>();
 		if (prefix.isEmpty()) {
 			return new ArrayList<>();
@@ -443,7 +445,13 @@ public final class GlslCompletion {
 			add(words, GlslWords.matchingDirectives(prefix), prefix, limit);
 		}
 		scopes.add(words, prefix, place, limit);
-		add(words, GlslWords.matching(prefix), prefix, limit);
+		List<String> language = GlslWords.matching(prefix);
+		for (int i = language.size(); i-- > 0; ) {
+			if (!stage.has(language.get(i))) {
+				language.remove(i);
+			}
+		}
+		add(words, language, prefix, limit);
 		add(words, extraWords, prefix, limit);
 		return new ArrayList<>(words);
 	}

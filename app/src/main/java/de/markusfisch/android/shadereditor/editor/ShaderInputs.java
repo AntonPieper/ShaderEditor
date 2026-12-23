@@ -14,6 +14,7 @@ import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.SourceText;
 
 /**
@@ -90,19 +91,27 @@ public final class ShaderInputs {
 	/**
 	 * Whether file needs edited drawn first, as it or a file it reads
 	 * reads edited: read by edited in the same frame it would make a
-	 * circle (SPEC 6). What is read with frame=previous makes none.
+	 * circle (SPEC 6). What is read with frame=previous makes none. A
+	 * vertex shader is its pass, which reads what either of its files does.
 	 * Reads files: off the main thread, by one thread at a time.
 	 */
 	public boolean reads(ProjectPath file, ProjectPath edited) {
 		Set<ProjectPath> seen = new HashSet<>();
 		Deque<ProjectPath> next = new ArrayDeque<>();
-		next.add(file);
+		next.add(ShaderLanguage.passFile(file));
+		ProjectPath self = ShaderLanguage.passFile(edited);
 		while (!next.isEmpty()) {
 			ProjectPath at = next.remove();
-			if (at.equals(edited)) {
+			if (at.equals(self)) {
 				return true;
 			} else if (seen.add(at)) {
-				next.addAll(inputs(at));
+				String vertex = ShaderLanguage.vertexOf(at.toString());
+				Set<ProjectPath> read = new HashSet<>(inputs(at));
+				read.addAll(vertex != null ? inputs(ProjectPath.parse(vertex)
+						.value()) : Set.of());
+				for (ProjectPath input : read) {
+					next.add(ShaderLanguage.passFile(input));
+				}
 			}
 		}
 		return false;
@@ -112,7 +121,8 @@ public final class ShaderInputs {
 		Set<ProjectPath> read = inputs.get(file);
 		if (read == null) {
 			String text = unsaved.get(file);
-			if (text == null && Naming.namesShader(file.getFileName()) &&
+			if (text == null && (Naming.namesShader(file.getFileName()) ||
+					ShaderLanguage.passOf(file.toString()) != null) &&
 					files.read(file, Document.MAX_BYTES) instanceof
 							ProjectFiles.Content content) {
 				text = SourceText.decode(content.bytes());
