@@ -444,8 +444,12 @@ final class AddingLibrary {
 			RenameReferences.Rename move = link.moves().get(i);
 			for (Map.Entry<Document, ProjectPath> changed :
 					move.changed.entrySet()) {
-				steps.computeIfAbsent(changed.getKey(),
-						document -> new ArrayList<>()).add(move);
+				List<Document.Link> of = steps.get(changed.getKey());
+				if (of == null) {
+					of = new ArrayList<>();
+					steps.put(changed.getKey(), of);
+				}
+				of.add(move);
 				paths.put(changed.getKey(), changed.getValue());
 			}
 		}
