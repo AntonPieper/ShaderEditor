@@ -143,6 +143,12 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 		return revision != null ? revision.shader() : null;
 	}
 
+	// Any thread. The shader offered last, whether it drew or not.
+	@Nullable
+	synchronized S latest() {
+		return latest != null ? latest.shader() : null;
+	}
+
 	// Any thread. Offers a change of the shader requested last, if any;
 	// one that is still being made changes once it is offered.
 	synchronized void offerChanged(@NonNull Change<S> change) {
