@@ -1,13 +1,23 @@
 package de.markusfisch.android.shadereditor.project;
 
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
- * The optional {@code shader-project.json} in a project root.
+ * The optional {@code shader-project.json} in a project root. libraries says
+ * where a folder in {@code lib/} came from, which no build asks.
  */
-public record ProjectManifest(int projectVersion, ProjectPath entry) {
+public record ProjectManifest(int projectVersion, ProjectPath entry,
+		Map<String, String> libraries) {
 	public static final ProjectPath FILE = ProjectPath.parse(
 			"shader-project.json").value();
 	/** The file that runs when nothing else was chosen. */
@@ -18,23 +28,27 @@ public record ProjectManifest(int projectVersion, ProjectPath entry) {
 			" or " + FILE + " in a folder makes it one";
 	/** What a missing manifest means, permanently. */
 	public static final ProjectManifest DEFAULT = new ProjectManifest(
-			1, MAIN);
+			1, MAIN, Map.of());
 
 	static final String VERSION_KEY = "projectVersion";
 	static final String ENTRY_KEY = "entry";
+	static final String LIBRARIES_KEY = "libraries";
+	// A published library's id and version, or the folder of one's own.
+	private static final Pattern SOURCE = Pattern.compile(
+			"[^/@\\s]+/[^/@\\s]+@[1-9][0-9]*|\\.\\./[^\\\\\\p{Cntrl}\"]+");
 
 	public static ProjectParseResult<ProjectManifest> parse(String text) {
-		Reader reader = new Reader(text);
-		Map<String, Value> fields;
+		Map<String, Member> fields;
 		try {
-			fields = reader.readObject();
+			fields = new Reader(text).readManifest().members;
 		} catch (SyntaxException e) {
 			return ProjectParseResult.error(e.getMessage(), FILE, e.line);
 		}
 
 		ProjectPath entry = DEFAULT.entry;
-		for (Map.Entry<String, Value> field : fields.entrySet()) {
-			Value value = field.getValue();
+		Map<String, String> libraries = new LinkedHashMap<>();
+		for (Map.Entry<String, Member> field : fields.entrySet()) {
+			Value value = field.getValue().value;
 			switch (field.getKey()) {
 				case VERSION_KEY:
 					if (value.type != Type.NUMBER || !"1".equals(value.text)) {
@@ -60,13 +74,181 @@ public record ProjectManifest(int projectVersion, ProjectPath entry) {
 					}
 					entry = path.value();
 					break;
+				case LIBRARIES_KEY:
+					if (value.type != Type.OBJECT) {
+						return ProjectParseResult.error(
+								"\"libraries\" must be an object, found " +
+										value.display(),
+								FILE, value.line);
+					}
+					Set<String> folded = new HashSet<>();
+					for (Map.Entry<String, Member> library :
+							value.members.entrySet()) {
+						String key = library.getKey();
+						String folder = folderName(key);
+						if (folder == null) {
+							return ProjectParseResult.error("\"" + key +
+									"\" is not the name of a folder in lib/",
+									FILE, library.getValue().keyLine);
+						}
+						if (!folded.add(folder.toLowerCase(Locale.ROOT))) {
+							return ProjectParseResult.error(
+									"Duplicate library \"" + key + "\"",
+									FILE, library.getValue().keyLine);
+						}
+						Value source = library.getValue().value;
+						if (source.type != Type.STRING ||
+								!SOURCE.matcher(source.text).matches()) {
+							return ProjectParseResult.error("Library \"" +
+									key + "\": name it author/name@version " +
+									"or by a path that begins with ../",
+									FILE, source.line);
+						}
+						libraries.put(folder, source.text);
+					}
+					break;
 				default:
 					return ProjectParseResult.error(
 							"Unknown key \"" + field.getKey() + "\"",
 							FILE, value.line);
 			}
 		}
-		return ProjectParseResult.success(new ProjectManifest(1, entry));
+		return ProjectParseResult.success(new ProjectManifest(1, entry,
+				Collections.unmodifiableMap(libraries)));
+	}
+
+	/** What goes in place of the characters from start to end. */
+	public record Edit(int start, int end, String text) {
+	}
+
+	/**
+	 * The one change to the manifest text, null where there is no file, that
+	 * gives the library key the name newKey and the source value, or keeps
+	 * the source for a null value; it adds a library that is not there and
+	 * drops one for a null newKey. All else stays as it is. Null where there
+	 * is nothing to do, or text or what would come of it is no manifest.
+	 */
+	public static Edit edit(String text, String key, String newKey,
+			String value) {
+		if (newKey != null && !plain(newKey) ||
+				value != null && !plain(value)) {
+			return null;
+		}
+		String old = text != null ? text : "{}";
+		Value root;
+		try {
+			root = new Reader(old).readManifest();
+		} catch (SyntaxException e) {
+			return null;
+		}
+		Member libraries = root.members.get(LIBRARIES_KEY);
+		if (libraries != null && libraries.value.type != Type.OBJECT) {
+			return null;
+		}
+		List<Member> members = new ArrayList<>();
+		int found = -1;
+		if (libraries != null) {
+			for (Map.Entry<String, Member> member :
+					libraries.value.members.entrySet()) {
+				if (nfc(member.getKey()).equals(nfc(key))) {
+					found = members.size();
+				}
+				members.add(member.getValue());
+			}
+		}
+		Edit edit;
+		if (found > -1) {
+			Member member = members.get(found);
+			if (newKey != null) {
+				edit = new Edit(member.keyStart, member.value.end,
+						(newKey.equals(key)
+								? old.substring(member.keyStart, member.keyEnd)
+								: quote(newKey)) +
+								old.substring(member.keyEnd,
+										member.value.start) +
+								(value != null ? quote(value)
+										: old.substring(member.value.start,
+										member.value.end)));
+			} else if (members.size() == 1) {
+				edit = new Edit(libraries.value.start + 1,
+						libraries.value.end - 1, "");
+			} else if (found > 0) {
+				edit = new Edit(members.get(found - 1).value.end,
+						member.value.end, "");
+			} else {
+				edit = new Edit(member.keyStart, members.get(1).keyStart, "");
+			}
+		} else if (newKey == null || value == null) {
+			return null;
+		} else if (text == null) {
+			edit = new Edit(0, 0, "{\n\t\"libraries\": {\n\t\t" + quote(newKey) +
+					": " + quote(value) + "\n\t}\n}\n");
+		} else {
+			Value object = libraries != null ? libraries.value : root;
+			String entry = quote(newKey) + ": " + quote(value);
+			if (libraries == null) {
+				entry = quote(LIBRARIES_KEY) + ": {" + entry + "}";
+			}
+			Member last = null;
+			for (Member member : object.members.values()) {
+				last = member;
+			}
+			if (last == null) {
+				edit = new Edit(object.start + 1, object.end - 1, entry);
+			} else {
+				// Behind the last one, as that one stands.
+				int space = last.keyStart;
+				while (" \t\n\r".indexOf(old.charAt(space - 1)) > -1) {
+					--space;
+				}
+				if (libraries != null) {
+					entry = quote(newKey) +
+							old.substring(last.keyEnd, last.value.start) +
+							quote(value);
+				}
+				edit = new Edit(last.value.end, last.value.end, "," +
+						(space < last.keyStart
+								? old.substring(space, last.keyStart)
+								: " ") + entry);
+			}
+		}
+		String result = text == null ? edit.text : old.substring(0,
+				edit.start) + edit.text + old.substring(edit.end);
+		return parse(result).isSuccess() ? edit : null;
+	}
+
+	/**
+	 * The manifest that has a key for the folder from, when it becomes to,
+	 * or null: that of the project whose lib/ holds both.
+	 */
+	public static ProjectPath ofLibrary(ProjectPath from, ProjectPath to) {
+		String lib = from.getFolder();
+		return lib.equals(to.getFolder()) &&
+				(lib.equals("lib") || lib.endsWith("/lib"))
+				? beside(ProjectPath.of(lib))
+				: null;
+	}
+
+	// Needs no escape in JSON.
+	private static boolean plain(String text) {
+		return text.indexOf('"') < 0 && text.indexOf('\\') < 0;
+	}
+
+	private static String quote(String text) {
+		return "\"" + text + "\"";
+	}
+
+	private static String nfc(String text) {
+		return Normalizer.normalize(text, Normalizer.Form.NFC);
+	}
+
+	// The folder of lib/ that key names, or null.
+	private static String folderName(String key) {
+		ProjectParseResult<ProjectPath> path = ProjectPath.parse(key);
+		String name = nfc(key);
+		return path.isSuccess() && path.value().toString().equals(name) &&
+				name.indexOf('/') < 0 && name.indexOf('>') < 0 &&
+				!ProjectPath.isHidden(name) ? name : null;
 	}
 
 	/** The manifest of the folder that marker marks. */
@@ -127,14 +309,22 @@ public record ProjectManifest(int projectVersion, ProjectPath entry) {
 	private enum Type {
 		STRING,
 		NUMBER,
-		LITERAL
+		LITERAL,
+		OBJECT
 	}
 
-	/** {@code text} is the decoded string, or the raw token otherwise. */
-	private record Value(Type type, String text, int line) {
+	/**
+	 * {@code text} is the decoded string, or the raw token otherwise; start
+	 * and end say where it stands, members what an object holds.
+	 */
+	private record Value(Type type, String text, int line, int start, int end,
+			Map<String, Member> members) {
 		private String display() {
 			return type == Type.STRING ? "\"" + text + "\"" : text;
 		}
+	}
+
+	private record Member(int keyStart, int keyEnd, int keyLine, Value value) {
 	}
 
 	private static final class SyntaxException extends Exception {
@@ -147,8 +337,8 @@ public record ProjectManifest(int projectVersion, ProjectPath entry) {
 	}
 
 	/**
-	 * Strict reader for a flat JSON object whose values are strings,
-	 * numbers or literals. Anything else is rejected.
+	 * Strict reader for a JSON object whose values are strings, numbers or
+	 * literals, and libraries an object of such. Anything else is rejected.
 	 */
 	private static final class Reader {
 		private final String text;
@@ -159,46 +349,61 @@ public record ProjectManifest(int projectVersion, ProjectPath entry) {
 			pos = !text.isEmpty() && text.charAt(0) == 0xFEFF ? 1 : 0;
 		}
 
-		private Map<String, Value> readObject() throws SyntaxException {
-			Map<String, Value> fields = new LinkedHashMap<>();
+		private Value readManifest() throws SyntaxException {
+			Value object = readObject(true);
+			skipWhitespace();
+			if (pos < text.length()) {
+				throw error("Unexpected text after the JSON object");
+			}
+			return object;
+		}
+
+		private Value readObject(boolean root) throws SyntaxException {
+			Map<String, Member> fields = new LinkedHashMap<>();
+			skipWhitespace();
+			int start = pos;
+			int line = line();
 			expect('{', "The manifest must be a JSON object");
 			if (!consume('}')) {
 				do {
 					skipWhitespace();
+					int keyStart = pos;
 					int keyLine = line();
 					String key = readString();
+					int keyEnd = pos;
 					if (fields.containsKey(key)) {
 						throw new SyntaxException(
 								"Duplicate key \"" + key + "\"", keyLine);
 					}
 					expect(':', "Expected ':' after key");
-					fields.put(key, readValue());
+					skipWhitespace();
+					Value value = root && LIBRARIES_KEY.equals(key) &&
+							peek() == '{' ? readObject(false) : readValue();
+					fields.put(key,
+							new Member(keyStart, keyEnd, keyLine, value));
 				} while (consume(','));
 				expect('}', "Expected ',' or '}'");
 			}
-			skipWhitespace();
-			if (pos < text.length()) {
-				throw error("Unexpected text after the JSON object");
-			}
-			return fields;
+			return new Value(Type.OBJECT, "{", line, start, pos, fields);
 		}
 
 		private Value readValue() throws SyntaxException {
 			skipWhitespace();
 			int line = line();
-			if (peek() == '"') {
-				return new Value(Type.STRING, readString(), line);
-			}
 			int start = pos;
+			if (peek() == '"') {
+				String string = readString();
+				return new Value(Type.STRING, string, line, start, pos, null);
+			}
 			while (pos < text.length() && "+-.0123456789Eabcdeflnrstu"
 					.indexOf(text.charAt(pos)) > -1) {
 				++pos;
 			}
 			String token = text.substring(start, pos);
 			if (token.matches("-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?")) {
-				return new Value(Type.NUMBER, token, line);
+				return new Value(Type.NUMBER, token, line, start, pos, null);
 			} else if (token.matches("true|false|null")) {
-				return new Value(Type.LITERAL, token, line);
+				return new Value(Type.LITERAL, token, line, start, pos, null);
 			}
 			throw error("Values must be strings or numbers");
 		}

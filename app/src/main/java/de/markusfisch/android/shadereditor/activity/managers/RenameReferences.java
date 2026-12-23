@@ -23,6 +23,7 @@ import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 
@@ -51,6 +52,8 @@ final class RenameReferences {
 		// The text files under from that the last build read, as they were
 		// called: all their lines are looked at.
 		final List<ProjectPath> inside = new ArrayList<>();
+		// The manifest with a key for from, which follows it; or null.
+		final ProjectPath manifest;
 		boolean taking;
 
 		Rename(@NonNull String key, @NonNull OpenProject project,
@@ -59,6 +62,7 @@ final class RenameReferences {
 			this.project = project;
 			this.from = from;
 			this.to = to;
+			manifest = ProjectManifest.ofLibrary(from, to);
 			if (project.reads(from)) {
 				for (OpenProject.Used used : project.used()) {
 					if (!used.image() && !used.path().equals(from) &&
@@ -193,9 +197,10 @@ final class RenameReferences {
 					was.toString(), from.toString(), to.toString())).value();
 			Runnable change = () -> {
 				Document document = project.document(file);
-				if (document != null && change(document, was,
-						entry.getValue(), named.get(was), from, to,
-						rename) > 0) {
+				if (document != null && (was.equals(rename.manifest)
+						? rekey(document, rename)
+						: change(document, was, entry.getValue(),
+								named.get(was), from, to, rename) > 0)) {
 					rename.changed.put(document, file);
 				}
 				if (--waiting[0] == 0) {
@@ -233,7 +238,26 @@ final class RenameReferences {
 		for (ProjectPath file : rename.inside) {
 			byFile.put(file, null);
 		}
+		// Loaded and changed as the others, if it is there.
+		if (rename.manifest != null) {
+			byFile.put(rename.manifest, null);
+		}
 		return byFile;
+	}
+
+	private static boolean rekey(@NonNull Document document,
+			@NonNull Rename rename) {
+		ProjectManifest.Edit edit = ProjectManifest.edit(
+				document.text().toString(), rename.from.getFileName(),
+				rename.to.getFileName(), null);
+		if (edit == null) {
+			return false;
+		}
+		document.beginBatch();
+		document.replace(edit.start(), edit.end(), Text.of(edit.text()));
+		document.link(rename);
+		document.endBatch();
+		return true;
 	}
 
 	// The file whose lines of rename were changed since, so that it cannot be

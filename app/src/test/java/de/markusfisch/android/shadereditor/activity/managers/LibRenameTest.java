@@ -63,6 +63,46 @@ public class LibRenameTest {
 		assertEquals(X, disk.stored("x.glsl"));
 	}
 
+	private static final String MANIFEST = "{\"libraries\": " +
+			"{\"noise\": \"anna/noise@3\", \"glow\": \"../glow\"}}\n";
+
+	@Test
+	public void theManifestsKeyFollowsItsFolder() throws IOException {
+		open("shader-project.json", MANIFEST);
+		rename("lib/noise", "lib/snoise");
+		assertEquals(MANIFEST.replace("\"noise\":", "\"snoise\":"),
+				text("shader-project.json"));
+		RenameReferences.takeBack(rename, moved -> {
+		});
+		disk.settle();
+		assertEquals(MANIFEST, text("shader-project.json"));
+		assertEquals(MAIN, text("main.frag"));
+	}
+
+	@Test
+	public void theKeyFollowsAlsoWhereNoLineNamesTheLibrary()
+			throws IOException {
+		disk = new ProjectOnDisk(temp.newFolder(), "Rain/main.frag", END,
+				"Rain/shader-project.json", MANIFEST,
+				"Rain/lib/glow/g.glsl", "float g;\n");
+		project = disk.project;
+		rename("Rain/lib/glow", "Rain/lib/shine");
+		assertEquals(MANIFEST.replace("\"glow\":", "\"shine\":"),
+				text("Rain/shader-project.json"));
+	}
+
+	@Test
+	public void onlyALibrarysFolderChangesTheManifest() throws IOException {
+		open("shader-project.json", MANIFEST);
+		rename("lib/noise/x.glsl", "lib/noise/z.glsl");
+		rename("lib/noise", "noise");
+		assertEquals(MANIFEST, disk.stored("shader-project.json"));
+		// None is made for it.
+		open();
+		rename("lib/noise", "lib/snoise");
+		assertFalse(disk.has("shader-project.json"));
+	}
+
 	@Test
 	public void usesFindTheShaderThatIncludesIt() throws IOException {
 		open();

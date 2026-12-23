@@ -21,7 +21,8 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
 final class ManifestSyntax implements Syntax {
 	private static final Syntax JSON = JsonSyntax.INSTANCE;
 	private static final List<String> KEYS = List.of(
-			ProjectManifest.VERSION_KEY, ProjectManifest.ENTRY_KEY);
+			ProjectManifest.VERSION_KEY, ProjectManifest.ENTRY_KEY,
+			ProjectManifest.LIBRARIES_KEY);
 	private static final String ENTRY = "\"" + ProjectManifest.ENTRY_KEY +
 			"\"";
 

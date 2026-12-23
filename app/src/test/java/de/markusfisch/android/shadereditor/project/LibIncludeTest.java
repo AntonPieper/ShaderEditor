@@ -426,6 +426,14 @@ public class LibIncludeTest {
 		assertNull(prepare(files, "Rain/passes/blur.frag").plan());
 	}
 
+	@Test
+	public void theBuildNeverAsksWhatTheManifestSaysOfALibrary() {
+		MemoryProjectFiles files = rain().put("Rain/shader-project.json",
+				"{\"libraries\": {\"gone\": \"anna/gone@1\", " +
+						"\"n\": \"../nowhere\"}}");
+		assertNotNull(prepare(files, "Rain/passes/blur.frag").plan());
+	}
+
 	private MemoryProjectFiles rain() {
 		return new MemoryProjectFiles().put("Rain/main.frag", MAIN)
 				.put("Rain/passes/blur.frag", USES)

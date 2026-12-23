@@ -16,9 +16,14 @@ public class ManifestSyntaxTest {
 	@Test
 	public void completesTheKeysWhereAKeyStands() {
 		assertEquals("[entry] 2", complete("{\"en", null));
-		assertEquals("[projectVersion, entry] 0", complete("\t\"", null));
+		assertEquals("[projectVersion, entry, libraries] 0", complete("\t\"", null));
 		assertEquals("[projectVersion] 1",
 				complete("{\"entry\": \"a\", \"p", null));
+	}
+
+	@Test
+	public void completesTheKeyOfTheLibraries() {
+		assertEquals("[libraries] 1", complete("{\"entry\": \"a\", \"l", null));
 	}
 
 	@Test
