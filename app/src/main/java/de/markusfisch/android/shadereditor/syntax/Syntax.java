@@ -71,6 +71,12 @@ public interface Syntax {
 		return Names.NONE;
 	}
 
+	// The same, of a text that is in the language's version unless it
+	// says one itself (Knowledge.Scope.version).
+	default Names names(CharSequence text, Names previous, int version) {
+		return names(text, previous);
+	}
+
 	Indentation indentation();
 
 	// Tokenized when asked for.

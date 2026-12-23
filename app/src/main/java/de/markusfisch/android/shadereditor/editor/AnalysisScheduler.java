@@ -134,6 +134,15 @@ public final class AnalysisScheduler {
 				document.text().substring(alike, caret).matches(SPAN) ? alike : -1;
 	}
 
+	// What the text is in where it says none; reads it again if that is
+	// news.
+	public void setVersion(int version) {
+		if (version != latest.version) {
+			latest = latest.in(version);
+			schedule();
+		}
+	}
+
 	// Results still on their way are dropped.
 	public void close() {
 		closed = true;
@@ -174,7 +183,8 @@ public final class AnalysisScheduler {
 			return;
 		}
 		idleUntil = clock.millis() + SPACING * took;
-		if (analysis != null && analysis.revision() == document.revision()) {
+		if (analysis != null && analysis.revision() == document.revision() &&
+				analysis.version == latest.version) {
 			latest = analysis;
 			analysed = document.text();
 			from = tail = alike = Syntax.CURRENT;

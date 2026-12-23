@@ -18,7 +18,7 @@ import de.markusfisch.android.shadereditor.widget.NewSheet;
 /** The fields of the dialog Clone repository. */
 final class CloneForm {
 	interface Changed {
-		void to(String address, String folder, boolean folderEdited);
+		void to(String address, String folder);
 	}
 
 	private final View view;
@@ -28,9 +28,9 @@ final class CloneForm {
 	private final TextInputLayout folderLayout;
 	private final TextView elsewhere;
 	private Naming naming;
-	private boolean edited;
-	// While the folder follows the address.
-	private boolean following;
+	// What the address gave as the folder's name: the field follows the
+	// address as long as it holds that.
+	private String followed;
 
 	CloneForm(View view) {
 		this.view = view;
@@ -45,26 +45,21 @@ final class CloneForm {
 		return view;
 	}
 
-	void bind(String typed, String name, Changed changed, boolean kept) {
-		edited = kept;
+	void bind(String typed, String name, Changed changed) {
+		followed = Address.folderOf(typed);
 		address.setText(typed);
 		folder.setText(name);
+		Runnable tell = () -> changed.to(address.getText().toString(),
+				folder.getText().toString());
 		address.addTextChangedListener(watch(() -> {
-			if (!edited) {
-				following = true;
-				folder.setText(Address.folderOf(address.getText().toString()));
-				following = false;
+			boolean follows = folder.getText().toString().equals(followed);
+			followed = Address.folderOf(address.getText().toString());
+			if (follows) {
+				folder.setText(followed);
 			}
-			changed.to(address.getText().toString(),
-					folder.getText().toString(), edited);
+			tell.run();
 		}));
-		folder.addTextChangedListener(watch(() -> {
-			if (!following) {
-				edited = true;
-				changed.to(address.getText().toString(),
-						folder.getText().toString(), true);
-			}
-		}));
+		folder.addTextChangedListener(watch(tell));
 		address.requestFocus();
 	}
 

@@ -190,8 +190,14 @@ final class FolderActions {
 							// it and come in again change unasked.
 							RenameReferences.change(project,
 									follow ? named : List.of(), path, to,
-									rename, () -> project.manifestNamed(
-											this::tellEntry));
+									rename, () -> {
+										if (rename.named != null) {
+											tellEntry(rename.named);
+										} else {
+											project.manifestNamed(
+													this::tellEntry);
+										}
+									});
 							follow(project, running, path, to);
 						}
 						answered(key, path, moved, R.string.nav_cannot_rename);
