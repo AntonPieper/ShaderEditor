@@ -5,7 +5,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
-import android.app.Activity;
 import android.os.Parcelable;
 import android.util.SparseArray;
 import android.view.Gravity;
@@ -15,18 +14,16 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
 import androidx.test.platform.app.InstrumentationRegistry;
-import androidx.test.platform.app.InstrumentationRegistry;
 
-import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
 
@@ -34,16 +31,12 @@ import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {23, 35})
 public class DrawerFocusTest {
-	private ActivityController<? extends Activity> screen;
+	@Rule
+	public final Screens screens = new Screens();
 
 	@Before
 	public void start() {
 		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
-	}
-
-	@After
-	public void end() {
-		screen.pause().stop().destroy();
 	}
 
 	private DrawerLayout layout;
@@ -52,8 +45,7 @@ public class DrawerFocusTest {
 
 	// The editor beside a drawer, and nothing that opens files.
 	private void editorMadeAgainWithTheCodeFocused() {
-		var controller = Robolectric.buildActivity(AppCompatActivity.class);
-		screen = controller;
+		var controller = screens.build(AppCompatActivity.class);
 		AppCompatActivity activity = controller.get();
 		activity.setTheme(R.style.Theme_ShaderEditor);
 		controller.setup();
@@ -106,8 +98,7 @@ public class DrawerFocusTest {
 	@Test
 	public void theOpenDrawerGetsItBeforeTheContentItHides() {
 		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
-		var controller = Robolectric.buildActivity(Activity.class).setup();
-		screen = controller;
+		var controller = screens.build(Activity.class).setup();
 		var main = new TouchThruDrawerLayout(controller.get());
 		View content = new View(controller.get());
 		content.setFocusableInTouchMode(true);
@@ -127,11 +118,11 @@ public class DrawerFocusTest {
 	// The two lists change roles, so by its id one would get the other's.
 	@Test
 	public void theDrawerAloneKeepsThePlaceOfItsLists() {
-		screen = Robolectric.buildActivity(MainActivity.class).setup();
+		MainActivity screen = screens.build(MainActivity.class).setup().get();
 		for (int id : new int[]{R.id.navigation_list,
 				R.id.navigation_list_next}) {
 			SparseArray<Parcelable> saved = new SparseArray<>();
-			screen.get().findViewById(id).saveHierarchyState(saved);
+			screen.findViewById(id).saveHierarchyState(saved);
 			assertEquals(0, saved.size());
 		}
 	}
