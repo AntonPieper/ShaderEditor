@@ -43,10 +43,18 @@ public class FlowLayout extends ViewGroup {
 		requestLayout();
 	}
 
-	/** Fills the lines from the last child back. */
+	/**
+	 * Fills the lines from the last child back. The last line is shown by
+	 * itself then, with the edges above and below.
+	 */
 	public void setFromEnd(boolean fromEnd) {
 		this.fromEnd = fromEnd;
 		requestLayout();
+	}
+
+	/** How tall the last line was measured. */
+	int lastLine() {
+		return heights.length == 0 ? 0 : heights[heights.length - 1];
 	}
 
 	@Override
@@ -86,7 +94,9 @@ public class FlowLayout extends ViewGroup {
 			View child = getChildAt(i);
 			if (child instanceof Edged edged && child.getVisibility() != GONE &&
 					(lines[i] == 0 || lines[i] == last)) {
-				int[] extra = PathLayout.edges(lines[i], last, edge);
+				int[] extra = fromEnd && lines[i] == last
+						? PathLayout.edges(0, 0, edge)
+						: PathLayout.edges(lines[i], last, edge);
 				int above = extra[0];
 				int below = extra[1];
 				edged.setEdges(above, below);
