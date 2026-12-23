@@ -639,7 +639,9 @@
 	<string name="fix_add_precision">Add precision</string>
 	<string name="fix_update">更新</string>
 	<string name="fix_update_files">更新所有文件</string>
-	<string name="lines_not_updated">未更新任何内容：%1$s</string>
+	<string name="lines_not_updated">未更新：%1$s</string>
+	<string name="update_changed">%1$s 在此期间已被更改，请再次点按“更新”</string>
+	<string name="wallpaper_old">请修改着色器并重新设置壁纸：%1$s</string>
 	<string name="update_not_undone">未撤销：%1$s 之后已被更改</string>
 	<string name="file_not_in_folder">Not in this folder</string>
 	<string name="rename_also">Also change %1$s</string>

@@ -4,6 +4,8 @@ import android.content.Context;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 
 import com.google.android.material.snackbar.Snackbar;
 
@@ -11,12 +13,17 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.OldLines;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.Message;
@@ -32,6 +39,17 @@ final class UpdateLines implements CodeView.RowFix {
 				new LinkedHashMap<>();
 	}
 
+	/** The files that change, as they are then; why others stay. */
+	record Found(@NonNull Map<ProjectPath, String> now,
+			@NonNull List<String> left) {
+	}
+
+	interface Documents {
+		@Nullable
+		Document of(@NonNull ProjectPath file);
+	}
+
+	private static final Executor FINDER = Executors.newSingleThreadExecutor();
 	// The name of a shader that has no folder.
 	private static final ProjectPath ONE = ProjectPath.of("main.frag");
 
@@ -71,20 +89,56 @@ final class UpdateLines implements CodeView.RowFix {
 		}
 		FileLinks links = host.links();
 		if (links == null) {
-			write(host.document(), ONE, null);
-			return;
+			find(new OpenProject.FolderTexts(
+					Map.of(ONE, host.document().text()), Map.of(), List.of(),
+					null, file -> null), null);
+		} else {
+			links.folderTexts(() -> true, folder -> find(folder, links));
 		}
-		links.folderTexts(() -> true, folder -> {
-			List<ProjectPath> old = old(folder);
-			links.load(old, problem -> {
-				if (problem != null) {
-					tell(context().getString(R.string.lines_not_updated,
-							problem));
-				} else {
-					update(links, old);
+	}
+
+	// links is null for a shader that has no folder.
+	private void find(@NonNull OpenProject.FolderTexts folder,
+			@Nullable FileLinks links) {
+		Executor main = ContextCompat.getMainExecutor(context());
+		FINDER.execute(() -> {
+			Found found = find(folder);
+			main.execute(() -> {
+				if (links == null) {
+					write(found, folder, file -> host.document());
+					return;
 				}
+				links.load(new ArrayList<>(found.now().keySet()),
+						problem -> {
+					if (problem != null) {
+						tell(context().getString(R.string.lines_not_updated,
+								problem));
+					} else {
+						write(found, folder, links::document);
+					}
+				});
 			});
 		});
+	}
+
+	private void write(@NonNull Found found,
+			@NonNull OpenProject.FolderTexts folder,
+			@NonNull Documents documents) {
+		List<String> told = new ArrayList<>();
+		String changed = write(found, folder.texts(), documents, new Update());
+		if (changed != null) {
+			told.add(context().getString(R.string.update_changed, changed));
+		} else if (!found.left().isEmpty()) {
+			told.add(context().getString(R.string.lines_not_updated,
+					String.join("\n", found.left())));
+		}
+		if (!folder.unread().isEmpty()) {
+			told.add(context().getString(R.string.uses_unread,
+					String.join(", ", folder.unread())));
+		}
+		if (!told.isEmpty()) {
+			tell(String.join("\n", told));
+		}
 	}
 
 	private boolean isOld(int line) {
@@ -94,35 +148,52 @@ final class UpdateLines implements CodeView.RowFix {
 				? links.file() : ONE, text.line(line));
 	}
 
+	// Not on the main thread: it reads every line of the folder.
 	@NonNull
-	private static List<ProjectPath> old(
-			@NonNull OpenProject.FolderTexts folder) {
-		List<ProjectPath> old = new ArrayList<>();
+	static Found find(@NonNull OpenProject.FolderTexts folder) {
+		Map<ProjectPath, String> now = new LinkedHashMap<>();
+		List<String> left = new ArrayList<>();
 		for (Map.Entry<ProjectPath, Text> entry : folder.texts().entrySet()) {
-			String text = entry.getValue().toString();
-			if (!OldLines.update(entry.getKey(), text).equals(text)) {
-				old.add(entry.getKey());
+			ProjectPath file = entry.getKey();
+			String was = Room.orElse(entry.getValue()::toString, null);
+			OldLines.Updated updated = was == null ? null
+					: Room.orElse(() -> OldLines.update(file, was,
+					folder.files(), UniformTable.builtins()), null);
+			if (updated == null) {
+				left.add(file + ": " + ProjectFiles.NO_MEMORY);
+			} else if (updated.problem() != null) {
+				left.add(updated.problem());
+			} else if (!updated.text().equals(was)) {
+				now.put(file, updated.text());
 			}
 		}
-		return old;
+		return new Found(now, left);
 	}
 
-	private static void update(@NonNull FileLinks links,
-			@NonNull List<ProjectPath> files) {
-		Update update = new Update();
-		for (ProjectPath file : files) {
-			Document document = links.document(file);
-			if (document != null && write(document, file, update)) {
-				update.changed.put(document, file);
+	// All of found, one step in each file, or nothing where a file is not
+	// what it was found in: that one's name.
+	@Nullable
+	static String write(@NonNull Found found,
+			@NonNull Map<ProjectPath, Text> texts,
+			@NonNull Documents documents, @NonNull Update update) {
+		for (ProjectPath file : found.now().keySet()) {
+			Document document = documents.of(file);
+			if (document == null || !document.text().toString().equals(
+					texts.get(file).toString())) {
+				return file.toString();
 			}
 		}
+		for (Map.Entry<ProjectPath, String> entry : found.now().entrySet()) {
+			Document document = documents.of(entry.getKey());
+			write(document, entry.getValue(), update);
+			update.changed.put(document, entry.getKey());
+		}
+		return null;
 	}
 
-	// One step, of link when it is not null; false when nothing was old.
-	static boolean write(@NonNull Document document,
-			@NonNull ProjectPath file, Update link) {
+	private static void write(@NonNull Document document,
+			@NonNull String now, @NonNull Update update) {
 		String was = document.text().toString();
-		String now = OldLines.update(file, was);
 		int start = 0;
 		int end = Math.min(was.length(), now.length());
 		while (start < end && was.charAt(start) == now.charAt(start)) {
@@ -133,17 +204,11 @@ final class UpdateLines implements CodeView.RowFix {
 				now.charAt(now.length() - 1 - tail)) {
 			++tail;
 		}
-		if (was.equals(now)) {
-			return false;
-		}
 		document.beginBatch();
 		document.replace(start, was.length() - tail,
 				Text.of(now.substring(start, now.length() - tail)));
-		if (link != null) {
-			document.link(link);
-		}
+		document.link(update);
 		document.endBatch();
-		return true;
 	}
 
 	void undo(@NonNull Update update) {

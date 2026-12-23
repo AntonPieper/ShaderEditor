@@ -124,6 +124,33 @@ public class OutputFormatTest {
 						""));
 	}
 
+	// What one branch says of a location holds for it, as its variable is
+	// the pass's in every branch.
+	@Test
+	public void inAConditionItStandsRightAboveItsVariable() {
+		String line = "#pragma se output format=r16f";
+		String a = "layout(location = 0) out vec4 a;";
+		String b = "layout(location = 1) out vec4 b;";
+		String end = "void main() { }";
+		var plan = prepare("main.frag", lines(HEAD, a, "#ifdef A", line, b,
+				"#else", line, "// The same.", b, "#endif", end)).plan();
+		assertNotNull(plan);
+		assertEquals(Format.RGBA8, plan.format(0, 0));
+		assertEquals(Format.R16F, plan.format(0, 1));
+		assertEquals(List.of("main.frag:8: Only one #pragma se output for " +
+						"each output, merge it into the one on line 5"),
+				problems(lines(HEAD, a, "#ifdef A", line, b, "#else",
+						"#pragma se output format=r8", b, "#endif", end), ""));
+		assertEquals(List.of("main.frag:4: This pass has the outputs a: " +
+						"write #pragma se output right above the one it is " +
+						"of"),
+				problems(lines(HEAD, "#ifdef A", line, "float x;", "#endif",
+						a, end), ""));
+		// Above nothing it is what any host directive is there.
+		assertEquals(1, problems(lines(HEAD, "#ifdef A", line, "#endif", a,
+				end), "").size());
+	}
+
 	// Whose outputs are declared there says it there.
 	@Test
 	public void anIncludedFileSpeaksOfItsOwnOutputs() {
