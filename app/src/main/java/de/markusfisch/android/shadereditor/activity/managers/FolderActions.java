@@ -7,7 +7,6 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
@@ -191,8 +190,8 @@ final class FolderActions {
 							// it and come in again change unasked.
 							RenameReferences.change(project,
 									follow ? named : List.of(), path, to,
-									rename, () -> {
-									});
+									rename, () -> project.manifestNamed(
+											this::tellEntry));
 							follow(project, running, path, to);
 						}
 						answered(key, path, moved, R.string.nav_cannot_rename);
@@ -202,6 +201,13 @@ final class FolderActions {
 					RenameReferences.load(project, follow ? named : List.of(),
 							rename, () -> project.rename(path, to, done));
 				});
+	}
+
+	private void tellEntry(@Nullable ProjectPath file) {
+		if (file != null) {
+			host.tell(activity.getString(R.string.nav_manifest_names,
+					file.getFileName()));
+		}
 	}
 
 	// The lines that name it, and its own that name others, change with
@@ -461,12 +467,7 @@ final class FolderActions {
 	// where none is known to.
 	@Nullable
 	private CharSequence readers(@NonNull OpenProject.Readers readers) {
-		List<ProjectPath> users = new ArrayList<>(readers.users());
-		for (ProjectPath file : readers.needs()) {
-			if (!users.contains(file)) {
-				users.add(file);
-			}
-		}
+		List<ProjectPath> users = readers.users();
 		if (users.isEmpty()) {
 			return null;
 		}

@@ -350,7 +350,8 @@ public final class HostCompletion {
 				named.toString().length() - suffix.length());
 		String lib = (folder.isEmpty() ? "" : move.moved(ProjectPath.of(
 				folder.substring(0, folder.length() - 1))) + "/") + "lib/";
-		if (now.toString().startsWith(lib)) {
+		if (now.toString().startsWith(lib) &&
+				now.toString().indexOf('>') < 0) {
 			String path = now.toString().substring(lib.length());
 			return path.equals(below.toString())
 					? null : replace(at.start, at.end, path);
