@@ -59,6 +59,19 @@ public final class Index {
 			String picture, String square, Zip zip, int likes, int comments,
 			String talk, String changed, String subject, String folder,
 			String since, List<String> was, String entry) {
+		/** One no list has, as the phone knows it. */
+		static Shader unlisted(String id, String name) {
+			return new Shader(id, name, "", id.substring(0,
+					Math.max(0, id.indexOf('/'))), "", null, List.of(), null,
+					null, new Zip("", 0, ""), 0, 0, null, "", "", "", "",
+					List.of(), "");
+		}
+
+		Shader withWas(List<String> other) {
+			return new Shader(id, name, line, author, licence, licenceText,
+					groups, picture, square, zip, likes, comments, talk,
+					changed, subject, folder, since, other, entry);
+		}
 	}
 
 	public record Pick(String heading, List<Shader> shaders) {

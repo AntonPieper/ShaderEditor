@@ -15,6 +15,7 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
@@ -66,7 +67,8 @@ public class ArrivalTest {
 	// As the app makes it when its process starts.
 	private void process() {
 		catalog = new Catalog(() -> new Catalog.Opened(new Site(ROOT, shelf,
-				pool, server.opener()), shelf), () -> true, own,
+				pool, server.opener()), shelf, Collections::emptyMap),
+				() -> true, own,
 				posted::add);
 		arrival = new Arrival(catalog, new Arrival.Then() {
 			@Override

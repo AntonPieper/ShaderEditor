@@ -74,7 +74,7 @@ public final class CommunityHold extends ViewModel {
 				names = found;
 				return new Catalog.Opened(new Site(HOME, projects.shelf(),
 						threads, new SiteTrust(resources)), projects.shelf(),
-						() -> CommunityShaders.ids(projects.sessions(),
+						() -> CommunityShaders.names(projects.sessions(),
 								projects.shelf()));
 			}, () -> isConnected(network), threads,
 					new Handler(Looper.getMainLooper())::post);

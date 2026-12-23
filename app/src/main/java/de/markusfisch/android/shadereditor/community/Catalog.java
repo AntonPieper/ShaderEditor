@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.community;
 
+import androidx.core.util.Supplier;
+
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
@@ -38,19 +40,11 @@ public final class Catalog {
 
 	/**
 	 * What it works with, opened on the executor when first needed. own:
-	 * the ids of the shaders of which some version is on the phone, asked
-	 * off the main thread.
+	 * the shaders of which some version is on the phone, each id with its
+	 * name, asked off the main thread.
 	 */
-	public record Opened(Site site, Shelf shelf, Ids own) {
-		/** Where only what the list's own entries say counts. */
-		public Opened(Site site, Shelf shelf) {
-			this(site, shelf, Collections::emptySet);
-		}
-	}
-
-	/** Some ids of shaders. */
-	public interface Ids {
-		Set<String> get();
+	public record Opened(Site site, Shelf shelf,
+			Supplier<Map<String, String>> own) {
 	}
 
 	public interface Opening {
@@ -67,10 +61,12 @@ public final class Catalog {
 	}
 
 	// The list as it was read once; byWas: each old id, what it leads to.
+	// reused: the was of the shaders that had an id another shader has now.
 	private record All(Site site,
 			Map<Order, List<Index.Shader>> ordered,
 			Map<String, Index.Shader> byId, Map<String, Index.Shader> byWas,
-			Set<String> kept, String report) {
+			Map<String, List<String>> reused, Set<String> kept,
+			Map<String, String> own, String report) {
 		Index.Shader find(String id) {
 			Index.Shader shader = byId.get(id);
 			return shader != null ? shader : byWas.get(id);
@@ -84,6 +80,8 @@ public final class Catalog {
 	// What is on the phone: the checksums of the listed versions found or
 	// brought there, and the ids of those there is any version of.
 	private final Set<String> kept = new HashSet<>();
+	// What those of kept that are ids are called.
+	private final Map<String, String> names = new HashMap<>();
 	private Runnable changed;
 	private Opened opened;
 	private All all;
@@ -181,24 +179,27 @@ public final class Catalog {
 		}
 		Set<String> had = new HashSet<>(kept);
 		threads.execute(() -> {
-			Set<String> there = kept(opened, list.byId().values());
+			Map<String, String> own = opened.own().get();
+			Set<String> there = kept(opened.shelf(), own,
+					list.byId().values());
 			Set<String> gone = new HashSet<>(had);
 			gone.removeAll(there);
 			if (!gone.isEmpty() || !had.containsAll(there)) {
 				main.execute(() -> {
 					kept.removeAll(gone);
 					kept.addAll(there);
+					names.putAll(own);
 					changed();
 				});
 			}
 		});
 	}
 
-	private static Set<String> kept(Opened with,
+	private static Set<String> kept(Shelf shelf, Map<String, String> own,
 			Iterable<Index.Shader> shaders) {
-		Set<String> kept = new HashSet<>(with.own().get());
+		Set<String> kept = new HashSet<>(own.keySet());
 		for (Index.Shader shader : shaders) {
-			if (with.shelf().hasShader(shader.zip().sha256())) {
+			if (shelf.hasShader(shader.zip().sha256())) {
 				kept.add(shader.zip().sha256());
 			}
 		}
@@ -388,6 +389,7 @@ public final class Catalog {
 		if (now != null) {
 			all = now;
 			kept.addAll(now.kept());
+			names.putAll(now.own());
 		}
 	}
 
@@ -500,6 +502,25 @@ public final class Catalog {
 		return false;
 	}
 
+	/**
+	 * What is on the phone and in no list, as when its author took it off
+	 * the site: by the name it was opened under.
+	 */
+	public List<Index.Shader> unlisted() {
+		List<Index.Shader> unlisted = new ArrayList<>();
+		for (Map.Entry<String, String> own : names.entrySet()) {
+			Index.Shader shader = Index.Shader.unlisted(own.getKey(),
+					own.getValue());
+			if (find(shader.id()) == null && isKept(shader) &&
+					!isHidden(shader)) {
+				unlisted.add(shader);
+			}
+		}
+		Collections.sort(unlisted, (a, b) ->
+				a.name().compareToIgnoreCase(b.name()));
+		return unlisted;
+	}
+
 	// Every id the shader the site knows by id has or had, id itself too.
 	private Set<String> ids(String id) {
 		Set<String> ids = new HashSet<>();
@@ -509,6 +530,10 @@ public final class Catalog {
 			if (shader != null) {
 				ids.add(shader.id());
 				ids.addAll(shader.was());
+				List<String> reused = list.reused().get(shader.id());
+				if (reused != null) {
+					ids.addAll(reused);
+				}
 			}
 		}
 		return ids;
@@ -604,17 +629,32 @@ public final class Catalog {
 		if (got.offline() != null && !Index.saysEntry(got.bytes())) {
 			return null;
 		}
+		List<Index.Shader> listed = Index.all(new String(got.bytes(),
+				StandardCharsets.UTF_8), site.root());
+		Set<String> ids = new HashSet<>();
+		for (Index.Shader shader : listed) {
+			ids.add(shader.id());
+		}
 		Map<String, Index.Shader> byId = new HashMap<>();
 		Map<String, Index.Shader> byWas = new HashMap<>();
+		Map<String, List<String>> reused = new HashMap<>();
 		List<Index.Shader> newest = new ArrayList<>();
-		for (Index.Shader shader : Index.all(new String(got.bytes(),
-				StandardCharsets.UTF_8), site.root())) {
-			if (byId.put(shader.id(), shader) == null) {
-				newest.add(shader);
-				for (String was : shader.was()) {
-					if (!byWas.containsKey(was)) {
-						byWas.put(was, shader);
-					}
+		for (Index.Shader shader : listed) {
+			if (byId.containsKey(shader.id())) {
+				continue;
+			}
+			// An id that is a shader of its own now is no earlier one of
+			// another: what is on the phone under it is that shader's.
+			List<String> was = new ArrayList<>(shader.was());
+			if (was.removeAll(ids)) {
+				reused.put(shader.id(), shader.was());
+				shader = shader.withWas(was);
+			}
+			byId.put(shader.id(), shader);
+			newest.add(shader);
+			for (String old : was) {
+				if (!byWas.containsKey(old)) {
+					byWas.put(old, shader);
 				}
 			}
 		}
@@ -629,7 +669,8 @@ public final class Catalog {
 		ordered.put(Order.LIKES, likes);
 		ordered.put(Order.NEWEST, newest);
 		ordered.put(Order.NAME, name);
-		return new All(site, ordered, byId, byWas,
-				kept(with, newest), report);
+		Map<String, String> own = with.own().get();
+		return new All(site, ordered, byId, byWas, reused,
+				kept(with.shelf(), own, newest), own, report);
 	}
 }

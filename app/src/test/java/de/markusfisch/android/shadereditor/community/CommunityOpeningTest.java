@@ -26,6 +26,7 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -282,7 +283,7 @@ public class CommunityOpeningTest {
 		BlockingQueue<Runnable> posted = new LinkedBlockingQueue<>();
 		Catalog catalog = new Catalog(() -> new Catalog.Opened(new Site(ROOT,
 				app.shelf, Runnable::run, server.opener()), app.shelf,
-				() -> CommunityShaders.ids(app.projects.sessions, app.shelf)),
+				() -> CommunityShaders.names(app.projects.sessions, app.shelf)),
 				() -> true, Runnable::run, posted::add);
 		boolean[] read = {false};
 		catalog.read(() -> read[0] = true);
@@ -942,5 +943,20 @@ public class CommunityOpeningTest {
 		app.take(ink());
 		assertArrayEquals(Resources.bytes("ink.zip"),
 				Files.readAllBytes(kept.toPath()));
+	}
+
+	// Taken off the site, a shader is opened as the phone has it.
+	@Test
+	public void whatNoListHasOpensAsThePhoneKeepsIt() throws Exception {
+		App app = app();
+		app.take(version(1));
+		Shown second = app.take(version(2));
+		CommunityShaders shaders = new CommunityShaders(app.projects.sessions,
+				app.shelf);
+
+		assertEquals(Map.of("anna/A", "A"),
+				CommunityShaders.names(app.projects.sessions, app.shelf));
+		assertEquals(second.id(), shaders.last("anna/A").id());
+		assertNull(shaders.last("anna/B"));
 	}
 }
