@@ -58,7 +58,7 @@ public class PassesSheetStateTest {
 		assertFalse(PassesSheet.lists(new RunningPasses(List.of(plain)),
 				false));
 		var several = new RunningPasses.Row(path, RunningPasses.Kind.PASS,
-				true, true, plain.reads(), plain.pictures(), null,
+				true, true, plain.reads(), plain.pictures(), List.of(), null,
 				plain.problems(), plain.sizeLine(), 0, 1,
 				List.of(output("a", 0), output("b", 1)));
 		assertTrue(PassesSheet.lists(new RunningPasses(List.of(several)),
@@ -72,8 +72,8 @@ public class PassesSheetStateTest {
 	public void theOutputChosenIsTheOneShownInTheRowShown() {
 		var plain = row("move.frag", false);
 		var move = new RunningPasses.Row(plain.file(), plain.kind(), false,
-				true, plain.reads(), plain.pictures(), null, plain.problems(),
-				plain.sizeLine(), 0, 1,
+				true, plain.reads(), plain.pictures(), List.of(), null,
+				plain.problems(), plain.sizeLine(), 0, 1,
 				List.of(output("place", 0), output("speed", 1)));
 		var state = PassesSheet.State.CLOSED
 				.withPasses(new RunningPasses(List.of(move)));

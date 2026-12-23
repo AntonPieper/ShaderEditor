@@ -292,6 +292,10 @@ public class DeclarationsTest {
 		// The tree ends the function at a word that starts an item.
 		assertFalse(typed("float one(float value) ) { return value; } " +
 				"[v]ec4 get(float x) { return x; }"));
+		// Behind a macro that may name a type, where the older analysis
+		// tells no names at all.
+		assertFalse(edited("#define P 1\nint a = 1", "", ";;",
+				"\nconst int S = P ve"));
 		assertFalse(edited("void f() { float q = 1.;", "", "in",
 				" float a = 1.5 * (q); }"));
 		assertFalse(edited("void f() { float q = 1.; q = 6", "u ", "in",
@@ -397,8 +401,12 @@ public class DeclarationsTest {
 			edited.add(now.substring(word[0], word[1]));
 		}
 		List<Set<String>> offered = new ArrayList<>();
+		List<Boolean> unknown = new ArrayList<>();
 		for (int caret : carets) {
 			offered.add(lag.strip(caret, false));
+			// Whether a name behind a name is declared, only one who
+			// knows the first can tell.
+			unknown.add(lag.alike() < 0 && isBehindWord(now, caret));
 		}
 		ShaderTree tree = ShaderTree.read(now);
 		int[] compared = new int[2];
@@ -409,7 +417,7 @@ public class DeclarationsTest {
 			// Which names of an arm a driver may compile count depends on
 			// all its brackets, also those behind the caret.
 			if (was != null && is != null && !startsItem(tree, head, caret) &&
-					!isUndecided(tree, caret)) {
+					!unknown.get(c) && !isUndecided(tree, caret)) {
 				++compared[0];
 				compared[1] += !was.isEmpty() ? 1 : 0;
 				was.removeAll(is);
@@ -419,6 +427,19 @@ public class DeclarationsTest {
 			}
 		}
 		return compared;
+	}
+
+	// Whether the word that ends at caret follows another on its line.
+	private static boolean isBehindWord(String text, int caret) {
+		int i = caret;
+		while (i > 0 && Character.isUnicodeIdentifierPart(text.charAt(i - 1))) {
+			--i;
+		}
+		while (i > 0 && (text.charAt(i - 1) == ' ' ||
+				text.charAt(i - 1) == '\t')) {
+			--i;
+		}
+		return i > 0 && Character.isUnicodeIdentifierPart(text.charAt(i - 1));
 	}
 
 	// Whether the word before caret is in an arm a driver may compile.

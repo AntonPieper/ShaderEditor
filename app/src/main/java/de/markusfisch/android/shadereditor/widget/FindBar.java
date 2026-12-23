@@ -303,7 +303,7 @@ public class FindBar extends LinearLayout {
 	}
 
 	public void restore(@NonNull Bundle state, @NonNull CodeView code,
-			@NonNull View toolbar) {
+			@NonNull View toolbar, boolean keyboard) {
 		matchCase = state.getBoolean(MATCH_CASE);
 		wholeWord = state.getBoolean(WHOLE_WORD);
 		replacement.setText(state.getString(REPLACEMENT));
@@ -311,8 +311,8 @@ public class FindBar extends LinearLayout {
 				state.getInt(REPLACEMENT_END));
 		// Not open yet, so this does not search.
 		field.setText(state.getString(QUERY));
-		// The keyboard comes back in the field that had it.
-		open(code, toolbar, true, state.getBoolean(REPLACING),
+		// A keyboard that was up comes back where the typing was.
+		open(code, toolbar, true, state.getBoolean(REPLACING), keyboard,
 				state.getBoolean(IN_CODE)
 						? code
 						: state.getBoolean(TYPING_REPLACEMENT)
@@ -342,13 +342,14 @@ public class FindBar extends LinearLayout {
 	// Starts with the selection when it is short and in one line; else with
 	// the last query.
 	public void open(@NonNull CodeView code, @NonNull View toolbar) {
-		open(code, toolbar, false, false, field);
+		open(code, toolbar, false, false, true, field);
 	}
 
 	// Opens as it was if again, else as open says. typing gets the focus,
-	// and the keyboard if it is a field of the bar.
+	// and the keyboard if keyboard says so.
 	private void open(@NonNull CodeView code, @NonNull View toolbar,
-			boolean again, boolean replacing, @NonNull View typing) {
+			boolean again, boolean replacing, boolean keyboard,
+			@NonNull View typing) {
 		if (state.open()) {
 			field.requestFocus();
 			field.selectAll();
@@ -395,7 +396,7 @@ public class FindBar extends LinearLayout {
 		swap(toolbar, this);
 		// The keys of a keyboard go there from now on.
 		typing.requestFocus();
-		if (typing != code) {
+		if (keyboard) {
 			showKeyboardWithFocus(typing);
 		}
 		if (openChanged != null) {

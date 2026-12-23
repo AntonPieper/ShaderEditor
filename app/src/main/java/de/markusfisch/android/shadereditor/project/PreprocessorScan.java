@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Deque;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.tree.RawLine;
 
 /**
@@ -66,7 +67,8 @@ public record PreprocessorScan(
 	// Without fast, the lexer reads every line.
 	static PreprocessorScan scan(List<String> lines, ProjectPath file,
 			boolean fast) {
-		Lexed lexed = new Lexed(lines, fast);
+		Room room = new Room();
+		Lexed lexed = new Lexed(lines, fast, room);
 		List<Directive> directives = new ArrayList<>();
 		List<Integer> depths = new ArrayList<>(lines.size());
 		List<ProjectDiagnostic> diagnostics = new ArrayList<>();
@@ -93,6 +95,7 @@ public record PreprocessorScan(
 				default -> {
 				}
 			}
+			room.take(256);
 			directives.add(directive);
 		}
 		// First, since a comment left open can hide an #endif.
@@ -104,6 +107,7 @@ public record PreprocessorScan(
 			diagnostics.add(error("Conditional is not closed by #endif " +
 					"in this file", file, line));
 		}
+		room.take(16 * lines.size());
 		return new PreprocessorScan(List.copyOf(lexed.code),
 				List.copyOf(directives), List.copyOf(depths),
 				List.copyOf(lexed.openComments), List.copyOf(diagnostics));
@@ -181,8 +185,9 @@ public record PreprocessorScan(
 		private final int[] states;
 		private int unclosed;
 
-		private Lexed(List<String> lines, boolean fast) {
+		private Lexed(List<String> lines, boolean fast, Room room) {
 			int n = lines.size();
+			room.take(24 * n);
 			code = new ArrayList<>(n);
 			openComments = new ArrayList<>(n);
 			directives = new String[n];
@@ -198,6 +203,7 @@ public record PreprocessorScan(
 			int tokens = 0;
 			for (int i = 0; i < n; ++i) {
 				String line = lines.get(i).replace('\r', ' ');
+				room.take(4 * line.length() + 64);
 				int from = state;
 				if (fast && from == 0 && line.indexOf('/') < 0 &&
 						line.indexOf('#') < 0 && line.indexOf('\\') < 0) {

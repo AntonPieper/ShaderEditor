@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.editor.RoomKept;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.BuiltinNames;
 import de.markusfisch.android.shadereditor.project.FileTexts;
@@ -166,6 +167,17 @@ public class TunedBuildTest {
 				"}"));
 		assertEquals(new TunedPreparation.Taken(Set.of("se_tune0")),
 				prepare("main.frag", "0.3", "se_tune0"));
+	}
+
+	@Test
+	public void aTextThereIsNoRoomForSaysSo() {
+		texts.put("main.frag", "void main() { gl_FragColor = vec4(0.3); }");
+		TunedPreparation.Result[] result = {null};
+		TunedPreparation.prepare(new Project(), path("main.frag"),
+				List.of(), List.of(), RoomKept::none, Runnable::run,
+				done -> result[0] = done);
+		assertEquals(Preparation.NO_MEMORY, ((TunedPreparation.Failed)
+				result[0]).errors().get(0).message());
 	}
 
 	// Several numbers of one build, two of one line and one in the body

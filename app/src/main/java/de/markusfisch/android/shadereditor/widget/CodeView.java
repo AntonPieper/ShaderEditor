@@ -371,7 +371,10 @@ public class CodeView extends View {
 	private boolean selecting;
 	// A request before the window has the focus is dropped.
 	private boolean keyboardOnFocus;
+	// At the first size; once there is one, when the view next gets lower: a
+	// place put back had the caret in sight, and the keyboard may follow.
 	private boolean caretIntoViewWhenLaidOut;
+	private int[] scrollWhenLaidOut;
 	// With it, a place is shown as a jump shows it, not just in view.
 	private boolean showWhenLaidOut;
 	// The axis a drag is locked to.
@@ -740,6 +743,12 @@ public class CodeView extends View {
 		return work.latest();
 	}
 
+	// The GLSL ES version of a text that says none, for the document
+	// shown.
+	public void setVersion(int version) {
+		work.setVersion(version);
+	}
+
 	// Runs task on the thread that analyses, which owns the analysis' tree.
 	public void onAnalysisThread(@NonNull Runnable task) {
 		work.run(task);
@@ -951,7 +960,7 @@ public class CodeView extends View {
 		int scrollY = lines.landing(getScrollY(), n, insets.top - textTop,
 				getHeight() - insets.bottom - textTop);
 		scroller.forceFinished(true);
-		scrollInside(getScrollX(), scrollY);
+		scrollInside(fitsFromTheLineStart(n) ? 0 : getScrollX(), scrollY);
 		bringCaretIntoView();
 		// Its start too, which a long line can leave beside the screen.
 		Text text = document.text();
@@ -964,6 +973,27 @@ public class CodeView extends View {
 		}
 	}
 
+	// Whether line n shows the caret, and the name or match it is at, with
+	// no sideways scroll. A jump then shows the line from its start: the
+	// scroll the file was left with would cut its first letters.
+	private boolean fitsFromTheLineStart(int n) {
+		Text text = document.text();
+		int lineStart = text.lineStart(n);
+		String line = text.line(n);
+		int head = document.selection().head() - lineStart;
+		int end = Math.min(document.selection().end() - lineStart,
+				line.length());
+		while (end < line.length() &&
+				Character.isJavaIdentifierPart(line.charAt(end))) {
+			++end;
+		}
+		LineLayout layout = layoutOf(n);
+		float right = textLeft(text.lineCount()) + Math.max(layout.xOf(end),
+				layout.xOf(Math.min(head, line.length())) +
+						appearance.charWidth * 4);
+		return right <= getWidth() - insets.right;
+	}
+
 	// In pixels per second.
 	public void fling(int velocityX, int velocityY) {
 		scroller.fling(getScrollX(), getScrollY(), velocityX, velocityY,
@@ -971,9 +1001,33 @@ public class CodeView extends View {
 		postInvalidateOnAnimation();
 	}
 
+	// Where the view was left in this document. Before its first size the
+	// range of the text is not known: it waits for that.
+	public void restoreScroll(@NonNull int[] scroll) {
+		scrollTo(scroll[0], scroll[1]);
+		if (getWidth() == 0 || getHeight() == 0) {
+			scrollWhenLaidOut = scroll.clone();
+		}
+		caretIntoViewWhenLaidOut = scroll[2] != 0;
+	}
+
+	// x, y and whether the caret's line is in sight there, 1 or 0, also
+	// while a scroll waits for the first size.
+	@NonNull
+	public int[] scroll() {
+		if (scrollWhenLaidOut != null) {
+			return scrollWhenLaidOut.clone();
+		}
+		boolean seen = caretIntoViewWhenLaidOut || document != null &&
+				inSight(document.text().lineOf(document.selection().head()),
+						getHeight());
+		return new int[]{getScrollX(), getScrollY(), seen ? 1 : 0};
+	}
+
 	// Kept inside the range of the text.
 	@Override
 	public void scrollTo(int x, int y) {
+		scrollWhenLaidOut = null;
 		caretIntoViewWhenLaidOut = false;
 		scrollInside(x, y);
 	}
@@ -988,26 +1042,41 @@ public class CodeView extends View {
 			chooseRow();
 		}
 		placeRow();
-		if (h < oldh && !isFocused() && !found.isEmpty()) {
+		if (scrollWhenLaidOut != null && w > 0 && h > 0) {
+			scrollInside(scrollWhenLaidOut[0], scrollWhenLaidOut[1]);
+			scrollWhenLaidOut = null;
+		} else if (h < oldh && !isFocused() && !found.isEmpty()) {
 			// The keyboard came up for Find's field after the jump: the
 			// match goes where Find puts one.
 			showFound();
-		} else if (caretIntoViewWhenLaidOut && showWhenLaidOut) {
-			showFound();
-		} else if (caretIntoViewWhenLaidOut || (h < oldh && isFocused())) {
-			bringCaretIntoView();
+		} else if (caretIntoViewWhenLaidOut &&
+				(oldw == 0 || oldh == 0 || h < oldh)) {
+			if (showWhenLaidOut) {
+				showFound();
+			} else {
+				bringCaretIntoView();
+			}
 		} else {
 			int scrollY = getScrollY();
-			// The row of the caret's line stays in view with it.
-			int caret = document != null
-					? document.text().lineOf(document.selection().head())
-					: -1;
-			if (h < oldh && caret >= 0 && caret == lines.rowLine() &&
-					anchorLine() == caret) {
-				scrollY = revealLine(scrollY, caret);
+			if (h < oldh && document != null) {
+				// A caret that was seen stays seen, and the row of its line
+				// in view with it; a place scrolled away from it stays. Up
+				// and down only: a keyboard takes no width.
+				int caret = document.text().lineOf(document.selection().head());
+				if ((isFocused() || caret == lines.rowLine()) &&
+						inSight(caret, oldh)) {
+					scrollY = revealLine(scrollY, caret);
+				}
 			}
 			scrollInside(getScrollX(), scrollY);
 		}
+	}
+
+	// Whether any of line n is on screen in a view of this height.
+	private boolean inSight(int n, int height) {
+		float textTop = textTop();
+		return lines.shows(getScrollY(), n, insets.top - textTop,
+				height - insets.bottom - textTop);
 	}
 
 	@Override
@@ -3119,9 +3188,7 @@ public class CodeView extends View {
 	// line on screen.
 	private int anchorLine() {
 		int caret = document.text().lineOf(document.selection().head());
-		float top = lineTop(caret) - getScrollY();
-		if (top + appearance.lineHeight > insets.top &&
-				top < getHeight() - insets.bottom) {
+		if (inSight(caret, getHeight())) {
 			return caret;
 		}
 		return lineAt(getScrollY() + insets.top);

@@ -153,7 +153,13 @@ public final class ColourControl extends LinearLayout {
 
 	private double[] rgb() {
 		int colour = colour();
-		return new double[]{Color.red(colour) / 255.0,
-				Color.green(colour) / 255.0, Color.blue(colour) / 255.0};
+		return new double[]{part(Color.red(colour)),
+				part(Color.green(colour)), part(Color.blue(colour))};
+	}
+
+	// With the three digits that tell all 256 apart: a copy and a shared
+	// text show the number.
+	static double part(int of255) {
+		return Math.round(of255 * 1000 / 255.0) / 1000.0;
 	}
 }

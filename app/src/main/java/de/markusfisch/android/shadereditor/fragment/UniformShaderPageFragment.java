@@ -36,6 +36,7 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.widget.Message;
 
 /**
  * The shaders of the folder, the nearest first, which the file edited
@@ -208,7 +209,8 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 						: null;
 				Look look = new Look(kept != null
 						? OldPlaceholder.real(context, kept.png())
-						: null, folder.inputs().reads(path, folder.edited()));
+						: null, Boolean.TRUE.equals(folder.inputs().reads(path,
+						folder.edited())));
 				folder.post(reader, () -> {
 					reading = false;
 					looks.put(path, look);
@@ -230,8 +232,13 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 		ProjectPath path = path(item);
 		ExecutorService reader = folder.reader();
 		reader.execute(() -> {
-			boolean previous = folder.inputs().reads(path, folder.edited());
+			Boolean previous = folder.inputs().reads(path, folder.edited());
 			folder.post(reader, () -> {
+				if (previous == null) {
+					Message.show(requireActivity(), getString(
+							R.string.names_too_large_in, path));
+					return;
+				}
 				InsertTexture.Lines lines = InsertTexture.of(folder.text(),
 						folder.edited().toString(), path.toString(), previous);
 				((AddUniformActivity) requireActivity()).answer(

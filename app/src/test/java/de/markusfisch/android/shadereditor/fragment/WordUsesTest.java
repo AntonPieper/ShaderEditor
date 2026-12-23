@@ -18,6 +18,7 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Analysis;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.RoomKept;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.WordPlaces;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
@@ -72,6 +73,10 @@ public class WordUsesTest {
 		texts.put("lib.glsl", Text.of(LIB));
 		texts.put("big.glsl", Text.of(big));
 		assertEquals("big.glsl", WordUses.tooLarge(texts, "wave"));
+		// The one there is no room to look through now is named as well.
+		String first = texts.keySet().iterator().next();
+		RoomKept.none(() -> assertEquals(first,
+				WordUses.tooLarge(texts, "wave")));
 		// Not where it does not write the word, nor under the count.
 		assertNull(WordUses.tooLarge(texts, "sdCircle"));
 		texts.put("big.glsl", Text.of(under));

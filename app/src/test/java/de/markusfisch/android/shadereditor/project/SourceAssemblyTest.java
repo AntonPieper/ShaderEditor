@@ -107,16 +107,16 @@ public class SourceAssemblyTest {
 	}
 
 	@Test
-	public void rejectsMacroAndAngleIncludes() {
+	public void rejectsMacroIncludesAndAngleOfNoProject() {
 		SourceAssembly assembly = assemble(new MemoryProjectFiles()
 				.put("main.frag", lines(
 						"#define LIB \"a.glsl\"",
 						"#include LIB",
-						"#include <a.glsl>",
+						"#include <a.glsl",
 						"#include \"a.glsl\" extra")));
 		assertEquals(3, assembly.diagnostics().size());
 		assertError(assembly.diagnostics().get(0), "main.frag", 2, "macros");
-		assertError(assembly.diagnostics().get(1), "main.frag", 3, "Angle");
+		assertError(assembly.diagnostics().get(1), "main.frag", 3, ">");
 		assertError(assembly.diagnostics().get(2), "main.frag", 4, "extra");
 	}
 
@@ -247,6 +247,23 @@ public class SourceAssemblyTest {
 		SourceAssembly assembly = SourceAssembly.assemble(files, MAIN,
 				new ProjectLimits(2, 1000, 100, 10, 16, 100));
 		assertError(single(assembly), "2.glsl", 1, "limit of 2");
+	}
+
+	// What may be opened may run: the last line has no end to count.
+	@Test
+	public void aFileOfExactlyTheLimitIsAssembled() {
+		for (String text : List.of("float a;\nfloat b;",
+				"float a;\nfloat b;\n")) {
+			int size = text.length();
+			MemoryProjectFiles files = new MemoryProjectFiles()
+					.put("main.frag", text);
+			assertEquals(List.of(), errors(SourceAssembly.assemble(files,
+					MAIN, new ProjectLimits(4, size, 100, 10, 16, 100))));
+		}
+		assertError(single(SourceAssembly.assemble(new MemoryProjectFiles()
+						.put("main.frag", "float a;\nfloat b;"), MAIN,
+				new ProjectLimits(4, 16, 100, 10, 16, 100))), "main.frag", 2,
+				"limit of 16 bytes");
 	}
 
 	@Test

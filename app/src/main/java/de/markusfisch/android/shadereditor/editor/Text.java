@@ -114,7 +114,7 @@ public abstract class Text {
 
 	@Override
 	public final String toString() {
-		return substring(0, length);
+		return Room.whole(4L * length, () -> substring(0, length));
 	}
 
 	abstract String lineAt(int n);
@@ -152,7 +152,8 @@ public abstract class Text {
 		}
 	}
 
-	private static Text ofLines(List<String> lines) {
+	// At least one, without line ends and no-break spaces.
+	public static Text ofLines(List<String> lines) {
 		List<Text> leaves = new ArrayList<>();
 		for (int i = 0, size = lines.size(); i < size; i += BRANCH) {
 			leaves.add(new Leaf(lines.subList(i, Math.min(size, i + BRANCH))));

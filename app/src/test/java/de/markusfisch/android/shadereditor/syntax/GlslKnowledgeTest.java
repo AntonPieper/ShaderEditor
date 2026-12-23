@@ -456,7 +456,8 @@ public class GlslKnowledgeTest {
 		}
 		assertEquals(Arrays.asList(
 				"INCLUDE lib/noise.glsl lib/noise.glsl",
-				"INCLUDE maybe.glsl maybe.glsl"), links);
+				"INCLUDE maybe.glsl maybe.glsl",
+				"INCLUDE angle angle"), links);
 	}
 
 	// Every symbol lies in the text, its name is where it says, and

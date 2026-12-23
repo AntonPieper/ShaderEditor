@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -84,6 +85,29 @@ public record Control(
 			safe[i] = Math.max(min, Math.min(max, part));
 		}
 		return safe;
+	}
+
+	/**
+	 * The text of a value as GLSL of both versions reads it at the place
+	 * of the author's: a float with a point and every digit it has, never
+	 * rounded to 0.0 nor written with a comma, an int whole.
+	 */
+	public String literal(double[] value) {
+		switch (kind) {
+			case COLOUR:
+				return "vec3(" + real(value[0]) + ", " + real(value[1]) +
+						", " + real(value[2]) + ")";
+			case INT:
+			case CHOICE:
+				return Long.toString((long) value[0]);
+			default:
+				return real(value[0]);
+		}
+	}
+
+	private static String real(double value) {
+		String text = BigDecimal.valueOf(value).toPlainString();
+		return text.indexOf('.') < 0 ? text + ".0" : text;
 	}
 
 	/**

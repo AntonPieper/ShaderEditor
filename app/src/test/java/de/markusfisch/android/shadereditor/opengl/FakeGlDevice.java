@@ -37,10 +37,16 @@ class FakeGlDevice extends GlDevice {
 	private static final Pattern UNIFORM = Pattern.compile(
 			"\\buniform\\s+(?:(?:lowp|mediump|highp)\\s+)?(\\w+)\\s+(\\w+)" +
 					"\\s*(?:\\[\\s*(\\d+)\\s*\\])?\\s*;");
+	private static final Pattern DEFINE = Pattern.compile(
+			"(?m)^\\s*#\\s*define\\s+(\\w+)\\s+(\\w+)\\s*$");
 	private static final Pattern COMMENT = Pattern.compile(
 			"//[^\n]*|/\\*.*?\\*/", Pattern.DOTALL);
 
 	final List<Draw> draws = new ArrayList<>();
+	// What each sampler made samples with, and the sampler last bound to
+	// each unit, by what it samples with.
+	private final Map<Integer, Sampling> samplings = new HashMap<>();
+	final Map<Integer, Sampling> unitSamplings = new HashMap<>();
 	// Calls by name, in order, for tests that count them.
 	final List<String> calls = new ArrayList<>();
 	final Map<Integer, GlProgram> programs = new HashMap<>();
@@ -63,6 +69,13 @@ class FakeGlDevice extends GlDevice {
 	boolean drawsFloat = true;
 	// The type each texture was allocated with, by name.
 	final Map<Integer, Integer> types = new HashMap<>();
+	// What each texture written or set holds, four numbers a pixel as
+	// floats, rows from the bottom; draws change nothing of it.
+	final Map<Integer, float[]> texels = new HashMap<>();
+	// The size of the texture of each framebuffer attachment.
+	private final Map<Integer, Integer> widths = new HashMap<>();
+	// Whether reading pixels back fails.
+	boolean readsBack = true;
 	// The name of the call that fails next, or null.
 	@Nullable
 	String failAt;
@@ -185,6 +198,25 @@ class FakeGlDevice extends GlDevice {
 		}
 	}
 
+	// What readFloats() answers for the block drawn last, or null when it
+	// fails.
+	interface Pixels {
+		float[] of(Draw draw);
+	}
+
+	Pixels floats = draw -> new float[4];
+
+	// The same at every pixel.
+	@Nullable
+	@Override
+	String readFloats(int width, int height, @NonNull Buffer buffer) {
+		float[] pixel = floats.of(draws.get(draws.size() - 1));
+		for (int i = 0; pixel != null && i < width * height * 4; ++i) {
+			((java.nio.FloatBuffer) buffer).put(i, pixel[i % 4]);
+		}
+		return pixel != null ? null : "glReadPixels failed";
+	}
+
 	@NonNull
 	@Override
 	GlTexture2D createTexture2D() {
@@ -285,6 +317,28 @@ class FakeGlDevice extends GlDevice {
 		return fails("uploadTexture2D") ? "upload failed" : null;
 	}
 
+	// Each upload of half floats: the texture and its numbers.
+	// drawn: how many draws came before.
+	record Halves(int texture, int width, int height, short[] values,
+			int drawn) {
+	}
+
+	final List<Halves> halves = new ArrayList<>();
+	// What uploadHalfFloats says from then on, or null.
+	@Nullable
+	String halvesFail;
+
+	@Nullable
+	@Override
+	String uploadHalfFloats(@NonNull GlTexture2D texture, int width,
+			int height, int type, @NonNull Buffer data) {
+		var values = new short[data.remaining()];
+		((java.nio.ShortBuffer) data).duplicate().get(values);
+		halves.add(new Halves(texture.getId(), width, height, values,
+				draws.size()));
+		return halvesFail;
+	}
+
 	@Nullable
 	@Override
 	String uploadCubemapFace(@NonNull GlCubemap cubemap, int face, int side,
@@ -349,11 +403,16 @@ class FakeGlDevice extends GlDevice {
 
 	@Override
 	int createSampler(@NonNull Sampling sampling) {
-		return name("createSampler");
+		int sampler = name("createSampler");
+		samplings.put(sampler, sampling);
+		return sampler;
 	}
 
 	@Override
 	void bindSampler(int unit, int sampler) {
+		if (sampler != 0) {
+			unitSamplings.put(unit, samplings.get(sampler));
+		}
 	}
 
 	@Override
@@ -400,6 +459,64 @@ class FakeGlDevice extends GlDevice {
 		return fails("attachColor") ? "attach failed" : null;
 	}
 
+	@Nullable
+	@Override
+	String readTexels(int width, int y, int rows, int type,
+			@NonNull Buffer buffer) {
+		if (!readsBack) {
+			return "glReadPixels failed";
+		}
+		var from = texels.get(target());
+		var out = (java.nio.ByteBuffer) buffer;
+		for (int i = 0; i < width * rows * 4; ++i) {
+			float value = from == null ? 0 : from[y * width * 4 + i];
+			if (type == GLES20.GL_UNSIGNED_BYTE) {
+				out.put(i, (byte) Math.round(value * 255));
+			} else {
+				out.putInt(i * 4, Float.floatToRawIntBits(value));
+			}
+		}
+		return null;
+	}
+
+	@Nullable
+	@Override
+	String writeTexels(@NonNull GlTexture2D texture, int y, int width,
+			int rows, int layout, int type, @NonNull Buffer pixels) {
+		var in = (java.nio.ByteBuffer) pixels;
+		int channels = layout == GLES20.GL_RGBA ? 4
+				: layout == GLES30.GL_RED ? 1 : 2;
+		var into = texels.computeIfAbsent(texture.getId(),
+				id -> new float[texture.getWidth() * texture.getHeight() * 4]);
+		for (int pixel = 0; pixel < width * rows; ++pixel) {
+			for (int c = 0; c < 4; ++c) {
+				int at = pixel * channels + c;
+				float value = c >= channels ? (c == 3 ? 1 : 0)
+						: type == GLES20.GL_UNSIGNED_BYTE
+						? (in.get(at) & 0xff) / 255f
+						: type == GLES20.GL_FLOAT
+						? Float.intBitsToFloat(in.getInt(at * 4))
+						: fromHalf(in.getShort(at * 2));
+				into[(y * width + pixel) * 4 + c] = value;
+			}
+		}
+		return fails("writeTexels") ? "upload failed" : null;
+	}
+
+	static float fromHalf(short half) {
+		int sign = (half & 0x8000) << 16;
+		int exponent = half >> 10 & 0x1f;
+		int mantissa = half & 0x3ff;
+		if (exponent == 0x1f) {
+			return Float.intBitsToFloat(sign | 0x7f800000 | mantissa << 13);
+		} else if (exponent == 0) {
+			float tiny = mantissa * 0x1p-24f;
+			return sign != 0 ? -tiny : tiny;
+		}
+		return Float.intBitsToFloat(
+				sign | exponent + 112 << 23 | mantissa << 13);
+	}
+
 	// The window's framebuffer is complete, so a failed attachment would
 	// pass this check if it did not look at what is bound.
 	@Override
@@ -442,9 +559,9 @@ class FakeGlDevice extends GlDevice {
 		var uniforms = new ArrayList<GlUniform>();
 		// A pass's own vertex shader declares uniforms too, once a name.
 		var names = new java.util.HashSet<String>();
-		var matcher = UNIFORM.matcher(COMMENT.matcher(fragmentSource +
+		var matcher = UNIFORM.matcher(defined(COMMENT.matcher(fragmentSource +
 				(vertexSourceMap != null ? "\n" + vertexSource : ""))
-				.replaceAll(" "));
+				.replaceAll(" ")));
 		int location = 0;
 		while (matcher.find()) {
 			if (!names.add(matcher.group(2))) {
@@ -478,6 +595,23 @@ class FakeGlDevice extends GlDevice {
 		}
 		programs.put(program.getId(), program);
 		return GlProgramBuildResult.success(program);
+	}
+
+	// As a compiler reads it: a word that #define names is what it stands
+	// for.
+	@NonNull
+	private static String defined(@NonNull String source) {
+		var names = new java.util.LinkedHashMap<String, String>();
+		var define = DEFINE.matcher(source);
+		while (define.find()) {
+			names.put(define.group(1), define.group(2));
+		}
+		source = DEFINE.matcher(source).replaceAll("");
+		for (var name : names.entrySet()) {
+			source = source.replaceAll("\\b" + name.getKey() + "\\b",
+					name.getValue());
+		}
+		return source;
 	}
 
 	// The sampler uniforms source declares, by name.

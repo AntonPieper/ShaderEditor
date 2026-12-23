@@ -18,19 +18,35 @@ public final class Analysis {
 	}
 
 	public static final Analysis NONE = new Analysis(-1, Knowledge.NONE,
-			Syntax.Names.NONE, Collections.emptyMap());
+			Syntax.Names.NONE, Collections.emptyMap(), 100);
+
+	private static final Syntax.Names GIVEN_UP = Collections::emptyMap;
 
 	private final int revision;
 	private final Knowledge knowledge;
 	private final Syntax.Names reading;
 	private final Map<String, Style> names;
+	// What the text is in where it says none; the next reading's too.
+	final int version;
+
+	// Of a text this device has not the memory to analyse.
+	static Analysis givenUp(int revision, int version) {
+		return new Analysis(revision, Knowledge.NONE, GIVEN_UP, NONE.names,
+				version);
+	}
 
 	private Analysis(int revision, Knowledge knowledge,
-			Syntax.Names reading, Map<String, Style> names) {
+			Syntax.Names reading, Map<String, Style> names, int version) {
 		this.revision = revision;
 		this.knowledge = knowledge;
 		this.reading = reading;
 		this.names = names;
+		this.version = version;
+	}
+
+	// This one, the next reading after it in another version.
+	Analysis in(int version) {
+		return new Analysis(revision, knowledge, reading, names, version);
 	}
 
 	// Shares the names of previous if they are the same.
@@ -45,18 +61,24 @@ public final class Analysis {
 		if (cancel.cancelled()) {
 			return null;
 		}
+		int version = previous != null ? previous.version : NONE.version;
 		Syntax.Names reading = syntax.names(text.toString(),
-				previous != null ? previous.reading : Syntax.Names.NONE);
+				previous != null ? previous.reading : Syntax.Names.NONE,
+				version);
 		Knowledge knowledge = syntax.knowledge(reading);
 		Map<String, Style> names = reading.colours();
 		boolean same = previous != null && previous.names.equals(names);
 		return new Analysis(revision, knowledge, reading, same
 				? previous.names
-				: Collections.unmodifiableMap(names));
+				: Collections.unmodifiableMap(names), version);
 	}
 
 	public int revision() {
 		return revision;
+	}
+
+	public boolean isGivenUp() {
+		return reading == GIVEN_UP;
 	}
 
 	// The names of its symbols are what completion offers.
