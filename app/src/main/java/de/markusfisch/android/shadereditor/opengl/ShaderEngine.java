@@ -50,6 +50,13 @@ public final class ShaderEngine {
 		default void onPasses(@NonNull RunningPasses passes) {
 		}
 
+		// Called on the GL thread when a build starts to draw, and with
+		// null when nothing draws any more, but not for a lost context:
+		// how its running file wants the screen held.
+		default void onOrientation(
+				@Nullable HostDirective.Orientation orientation) {
+		}
+
 		// Called on the GL thread, once for every context, when the GPU ran
 		// the first frame of the newest request, or when it will never draw
 		// one; after the diagnostics that say why. See requested().
@@ -1082,6 +1089,7 @@ public final class ShaderEngine {
 		inputs.setFps(next.running().fps());
 		runSources(next);
 		showPasses(next.running());
+		tellOrientation(next.orientation());
 		next.setOwnSound(sound);
 		sound.setRead(next.readsOwnSound());
 		sound.show(shown.shader().shader(), samePicture);
@@ -1230,6 +1238,16 @@ public final class ShaderEngine {
 	private void endPicture() {
 		clearConfiguration();
 		showPasses(RunningPasses.NONE);
+		tellOrientation(null);
+	}
+
+	// GL thread.
+	private void tellOrientation(
+			@Nullable HostDirective.Orientation orientation) {
+		var listener = this.listener;
+		if (listener != null) {
+			listener.onOrientation(orientation);
+		}
 	}
 
 	// GL thread. fresh: the watcher has not seen this frame, such as one

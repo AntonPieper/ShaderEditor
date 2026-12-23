@@ -390,7 +390,14 @@ public record Preparation(
 		return hasErrors(diagnostics)
 				? null
 				: new RenderPlan(programs, passes, index.get(graph.entry),
-						reset, graph.controls, sound);
+						reset, graph.controls, orientation(graph.entry),
+						sound);
+	}
+
+	// Only the running file's line says it.
+	private static HostDirective.Orientation orientation(PassGraph.Node entry) {
+		var target = entry.source.target();
+		return target != null ? target.orientation() : null;
 	}
 
 	private static RenderPlan.Sound sound(PassGraph graph,

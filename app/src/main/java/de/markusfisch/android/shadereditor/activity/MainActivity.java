@@ -44,6 +44,7 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
@@ -467,6 +468,13 @@ public class MainActivity extends AppCompatActivity {
 			@Override
 			public void onLastPicture(boolean shown) {
 				runOnUiThread(() -> editorFragment.setShowsLastPicture(shown));
+			}
+
+			@Override
+			public void onOrientation(
+					@Nullable HostDirective.Orientation orientation) {
+				runOnUiThread(() ->
+						uiManager.fullScreen().setOrientation(orientation));
 			}
 
 			@Override
