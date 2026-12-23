@@ -15,7 +15,11 @@ public class SoftKeyboard {
 		if (context != null && view != null) {
 			InputMethodManager imm = ((InputMethodManager) context.getSystemService(
 					Context.INPUT_METHOD_SERVICE));
-			want(view, false);
+			// Android ignores it for a window without the focus, as one
+			// still being made.
+			if (view.hasWindowFocus()) {
+				want(view, false);
+			}
 			if (imm != null) {
 				imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
 			}
