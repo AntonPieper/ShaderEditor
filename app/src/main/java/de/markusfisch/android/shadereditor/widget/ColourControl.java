@@ -31,6 +31,9 @@ public final class ColourControl extends LinearLayout {
 
 		/** A finger came down on a slider, or lifted. */
 		void onDrag(boolean down);
+
+		/** The swatch was tapped: the sliders show now, or no more. */
+		void onOpen();
 	}
 
 	private static final int[] PARTS = {R.string.controls_hue,
@@ -68,11 +71,12 @@ public final class ColourControl extends LinearLayout {
 			slider.setValueTo(i == 0 ? 360 : 1);
 			slider.setLabelBehavior(LabelFormatter.LABEL_GONE);
 			slider.setTrackStopIndicatorSize(0);
-			slider.setContentDescription(name + ", " + part);
 			float max = slider.getValueTo();
 			slider.setLabelFormatter(v -> NumberFormat.getPercentInstance()
 					.format(v / max));
+			say(slider, name + ", " + part, max);
 			slider.addOnChangeListener((s, v, fromUser) -> {
+				say(s, name + ", " + part, max);
 				if (fromUser) {
 					listener.onColour(rgb(), !dragging);
 				}
@@ -95,7 +99,18 @@ public final class ColourControl extends LinearLayout {
 		}
 		addView(parts);
 		open(false);
-		swatch.setOnClickListener(v -> open(parts.getVisibility() != VISIBLE));
+		swatch.setOnClickListener(v -> {
+			open(parts.getVisibility() != VISIBLE);
+			listener.onOpen();
+		});
+	}
+
+	// The whole of it, as a state: TalkBack reads that before a name.
+	private static void say(@NonNull Slider slider, @NonNull String name,
+			float max) {
+		ViewCompat.setStateDescription(slider, name + ", " +
+				NumberFormat.getPercentInstance().format(
+						slider.getValue() / max));
 	}
 
 	// Colour, Strength and Brightness show, and the swatch says so.

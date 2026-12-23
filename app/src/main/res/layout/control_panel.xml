@@ -10,6 +10,7 @@
 	android:layout_gravity="bottom|end"
 	android:background="@drawable/tuning_bar_background"
 	android:clickable="true"
+	android:focusable="false"
 	android:orientation="vertical"
 	android:visibility="gone">
 
@@ -19,6 +20,7 @@
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:fadeScrollbars="false"
+		android:saveEnabled="false"
 		android:scrollbars="vertical">
 
 		<LinearLayout
@@ -39,17 +41,20 @@
 		android:paddingHorizontal="8dp"
 		android:paddingVertical="4dp">
 
-		<Button
-			android:id="@+id/control_reset"
-			style="@style/Widget.Material3.Button.TextButton"
-			android:layout_width="wrap_content"
-			android:layout_height="wrap_content"
-			android:text="@string/controls_reset_all" />
-
-		<Space
+		<!-- Done whole; Reset all has what is left, on two lines if
+			need be. -->
+		<FrameLayout
 			android:layout_width="0dp"
-			android:layout_height="0dp"
-			android:layout_weight="1" />
+			android:layout_height="wrap_content"
+			android:layout_weight="1">
+
+			<Button
+				android:id="@+id/control_reset"
+				style="@style/Widget.Material3.Button.TextButton"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:text="@string/controls_reset_all" />
+		</FrameLayout>
 
 		<Button
 			android:id="@+id/control_done"

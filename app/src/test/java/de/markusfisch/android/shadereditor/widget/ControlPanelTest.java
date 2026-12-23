@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -79,6 +80,33 @@ public class ControlPanelTest {
 			steps -= 1;
 		}
 		assertEquals(0.3, value(DROPS, steps, false), 0);
+	}
+
+	@Test
+	public void talkBackSaysTheNameTheValueAndThenTheAuthorsOtherOne() {
+		assertEquals("X, 85, author's value 50", ControlPanel.spoken(COUNT,
+				85, true, "author's value 50"));
+		assertEquals("X, 50", ControlPanel.spoken(COUNT, 50, false,
+				"author's value 50"));
+	}
+
+	@Test
+	public void wordsStandBesideEachOtherOnlyWhereTheWidestFitsItsShare() {
+		assertTrue(Choices.beside(300, 3, 100));
+		// All three together would fit, one in its share would not.
+		assertFalse(Choices.beside(300, 3, 101));
+	}
+
+	@Test
+	public void rowsAreCutOnlyWhereThatGivesAwayLessThanARow() {
+		assertEquals(164, cut(200, 52, 52, 52, 52));
+		// Above a tall row, and a first row that does not fit.
+		assertEquals(300, cut(300, 52, 52, 200));
+		assertEquals(40, cut(40, 52));
+	}
+
+	private static int cut(int room, int... rows) {
+		return ControlPanel.Rows.cut(room, 8, rows, 52);
 	}
 
 	private static double value(Control control, float position,

@@ -54,6 +54,8 @@ public final class ControlPanel extends LinearLayout {
 	// one that is not is back at it.
 	private static final float DETENT = 2;
 	private static final float NEAR = 1e-3f;
+	// An ordinary row's height, in dp.
+	private static final int ROW = 52;
 	// From this font scale on, names stand above their controls.
 	private static final float NAMES_ABOVE = 1.5f;
 
@@ -73,6 +75,9 @@ public final class ControlPanel extends LinearLayout {
 	// Values set here, not by a person.
 	private boolean showing;
 	private boolean dragging;
+	// The row whose colour opened or closed, to be in sight once laid out.
+	@Nullable
+	private View toShow;
 
 	public ControlPanel(Context context, @Nullable AttributeSet attrs) {
 		super(context, attrs);
@@ -131,6 +136,8 @@ public final class ControlPanel extends LinearLayout {
 		adjusting = null;
 		done = null;
 		drag(null);
+		toShow = null;
+		reset.setMinHeight(dp(48));
 		setVisibility(GONE);
 		list.removeAllViews();
 		rows.clear();
@@ -156,12 +163,23 @@ public final class ControlPanel extends LinearLayout {
 			room = Math.min(room, height / 2);
 		}
 		measureChild(footer, widthMeasureSpec, heightMeasureSpec);
+		// Also while a finger drags and it does not show: it keeps its
+		// place, so the row under the finger does, too.
 		scroll.maxHeight = Math.max(0, room - getPaddingBottom() -
-				(footer.getVisibility() == VISIBLE
-						? footer.getMeasuredHeight()
-						: 0));
+				footer.getMeasuredHeight());
 		super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(
 				Math.max(0, room), MeasureSpec.AT_MOST));
+	}
+
+	@Override
+	protected void onLayout(boolean changed, int l, int t, int r, int b) {
+		super.onLayout(changed, l, t, r, b);
+		if (toShow != null) {
+			// Of a row taller than the rows, its top.
+			toShow.requestRectangleOnScreen(new Rect(0, 0, toShow.getWidth(),
+					Math.min(toShow.getHeight(), scroll.getHeight())), true);
+			toShow = null;
+		}
 	}
 
 	private boolean isLandscape() {
@@ -188,6 +206,9 @@ public final class ControlPanel extends LinearLayout {
 			// It does not show, and a new text asks for a layout.
 			return;
 		}
+		// Two lines for one text, one for the other: the footer keeps the
+		// higher, so no row moves when a finger lifts.
+		reset.setMinHeight(Math.max(reset.getMinHeight(), reset.getHeight()));
 		reset.setText(now.canUndoReset()
 				? R.string.controls_undo_reset
 				: R.string.controls_reset_all);
@@ -276,6 +297,17 @@ public final class ControlPanel extends LinearLayout {
 				: NumberFormat.getPercentInstance().format(position / RANGE);
 	}
 
+	/**
+	 * What TalkBack says of a slider: its name, its value, and the
+	 * author's where that is another one.
+	 */
+	static String spoken(@NonNull Control control, double value,
+			boolean changed, @NonNull String authors) {
+		return control.name() + ", " +
+				said(control, position(control, value)) +
+				(changed ? ", " + authors : "");
+	}
+
 	private final class Row {
 		@NonNull
 		final Control control;
@@ -301,7 +333,7 @@ public final class ControlPanel extends LinearLayout {
 			view = new LinearLayout(context);
 			view.setOrientation(above ? VERTICAL : HORIZONTAL);
 			view.setGravity(above ? Gravity.NO_GRAVITY : Gravity.CENTER_VERTICAL);
-			view.setMinimumHeight(dp(52));
+			view.setMinimumHeight(dp(ROW));
 			view.setPaddingRelative(dp(8), 0, dp(8), 0);
 			name = new TextView(context);
 			name.setText(control.name());
@@ -315,13 +347,18 @@ public final class ControlPanel extends LinearLayout {
 						ViewGroup.LayoutParams.WRAP_CONTENT));
 			} else {
 				// The controls align; the arrow sits right beside the name.
+				// Beside the first line of a tall control: as high as an
+				// ordinary row, at its top.
 				FrameLayout column = new FrameLayout(context);
+				column.setMinimumHeight(dp(ROW));
 				column.addView(name, new FrameLayout.LayoutParams(
 						ViewGroup.LayoutParams.WRAP_CONTENT,
 						ViewGroup.LayoutParams.WRAP_CONTENT,
 						Gravity.CENTER_VERTICAL | Gravity.START));
-				view.addView(column, new LayoutParams(dp(96),
-						ViewGroup.LayoutParams.WRAP_CONTENT));
+				LayoutParams top = new LayoutParams(dp(96),
+						ViewGroup.LayoutParams.WRAP_CONTENT);
+				top.gravity = Gravity.TOP;
+				view.addView(column, top);
 			}
 			View value = switch (control.kind()) {
 				case CHOICE -> choices = choices();
@@ -337,6 +374,11 @@ public final class ControlPanel extends LinearLayout {
 					public void onDrag(boolean down) {
 						drag(down ? Row.this : null);
 					}
+
+					@Override
+					public void onOpen() {
+						toShow = view;
+					}
 				});
 				default -> slider = slider();
 			};
@@ -348,10 +390,6 @@ public final class ControlPanel extends LinearLayout {
 				reset();
 				return true;
 			});
-			// A drag near the screen's edge is the row's, not Back.
-			view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or,
-					ob) -> ViewCompat.setSystemGestureExclusionRects(v,
-					List.of(new Rect(0, 0, r - l, b - t))));
 		}
 
 		void reset() {
@@ -373,6 +411,12 @@ public final class ControlPanel extends LinearLayout {
 				colour.setColour(value);
 			} else if (slider != null) {
 				slider.setValue(position(control, value[0]));
+				// The whole of it: TalkBack reads a state before a name.
+				ViewCompat.setStateDescription(slider, spoken(control,
+						value[0], changed, getContext().getString(
+								R.string.controls_author, said(control,
+										position(control,
+												control.author().get(0))))));
 			}
 		}
 
@@ -390,19 +434,21 @@ public final class ControlPanel extends LinearLayout {
 			}
 			name.setCompoundDrawablesRelative(null, null, arrow, null);
 			name.setClickable(changed);
-			name.setFocusable(changed);
+			// What holds a focus keeps it: after its reset the name stays,
+			// or the focus would jump to the top of the screen.
+			name.setFocusable(changed || name.isFocused());
 			name.setContentDescription(changed
 					? getContext().getString(R.string.controls_reset,
 					control.name())
 					: null);
-			name.setImportantForAccessibility(changed
+			name.setImportantForAccessibility(
+					changed || name.isAccessibilityFocused()
 					? IMPORTANT_FOR_ACCESSIBILITY_YES
 					: IMPORTANT_FOR_ACCESSIBILITY_NO);
 		}
 
 		private MaterialButtonToggleGroup choices() {
-			MaterialButtonToggleGroup group =
-					new MaterialButtonToggleGroup(getContext());
+			MaterialButtonToggleGroup group = new Choices(getContext());
 			group.setSingleSelection(true);
 			group.setSelectionRequired(true);
 			group.setContentDescription(control.name());
@@ -411,11 +457,12 @@ public final class ControlPanel extends LinearLayout {
 						com.google.android.material.R.attr
 								.materialButtonOutlinedStyle);
 				button.setText(word);
+				// A word wider than the panel breaks, and is not cut.
+				button.setEllipsize(null);
 				button.setPaddingRelative(dp(4), button.getPaddingTop(),
 						dp(4), button.getPaddingBottom());
-				button.setMaxLines(1);
 				group.addView(button, new LayoutParams(0,
-						ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+						ViewGroup.LayoutParams.WRAP_CONTENT));
 			}
 			group.addOnButtonCheckedListener((g, id, checked) -> {
 				if (checked) {
@@ -426,7 +473,6 @@ public final class ControlPanel extends LinearLayout {
 			return group;
 		}
 
-		// TalkBack: "Drops, 85 percent, author's value 50 percent".
 		private Slider slider() {
 			float author = position(control, control.author().get(0));
 			AuthorSlider slider = new AuthorSlider(getContext(), author);
@@ -437,10 +483,7 @@ public final class ControlPanel extends LinearLayout {
 			}
 			slider.setLabelBehavior(LabelFormatter.LABEL_GONE);
 			slider.setTrackStopIndicatorSize(0);
-			slider.setContentDescription(control.name());
 			slider.setLabelFormatter(v -> said(control, v));
-			ViewCompat.setStateDescription(slider, getContext().getString(
-					R.string.controls_author, said(control, author)));
 			slider.addOnChangeListener((s, v, fromUser) -> {
 				if (fromUser) {
 					moved(control, new double[]{
@@ -488,7 +531,7 @@ public final class ControlPanel extends LinearLayout {
 		}
 	}
 
-	/** Rows that scroll, at most as high as the whole rows that fit. */
+	/** Rows that scroll, cut between two of them where that costs little. */
 	public static final class Rows extends ScrollView {
 		int maxHeight = Integer.MAX_VALUE;
 
@@ -505,20 +548,36 @@ public final class ControlPanel extends LinearLayout {
 					content.getMeasuredHeight() <= getMeasuredHeight()) {
 				return;
 			}
-			// Cut between rows, never through one; at least one shows.
-			int whole = 0;
-			int top = content.getPaddingTop();
-			for (int i = 0; i < content.getChildCount(); ++i) {
-				View row = content.getChildAt(i);
-				if (row.getVisibility() != GONE) {
-					top += row.getMeasuredHeight();
-					if (top > getMeasuredHeight() && whole > 0) {
-						break;
-					}
-					whole = top;
+			int[] heights = new int[content.getChildCount()];
+			// An ordinary row at this font is a slider's; where there is
+			// none, the lowest.
+			int slider = 0;
+			int lowest = Integer.MAX_VALUE;
+			for (int i = 0; i < heights.length; ++i) {
+				ViewGroup row = (ViewGroup) content.getChildAt(i);
+				heights[i] = row.getMeasuredHeight();
+				lowest = Math.min(lowest, heights[i]);
+				// Its control comes after its name.
+				if (slider == 0 && row.getChildAt(1) instanceof Slider) {
+					slider = heights[i];
 				}
 			}
-			setMeasuredDimension(getMeasuredWidth(), whole);
+			setMeasuredDimension(getMeasuredWidth(), cut(getMeasuredHeight(),
+					content.getPaddingTop(), heights,
+					slider > 0 ? slider : lowest));
+		}
+
+		/**
+		 * How high rows, below top, show in room: up to the last that is
+		 * whole where that gives away less than give, else all of room.
+		 */
+		static int cut(int room, int top, @NonNull int[] rows, int give) {
+			int whole = top;
+			int count = 0;
+			while (count < rows.length && whole + rows[count] <= room) {
+				whole += rows[count++];
+			}
+			return count > 0 && room - whole < give ? whole : room;
 		}
 	}
 }
