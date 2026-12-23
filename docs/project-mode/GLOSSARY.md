@@ -43,7 +43,7 @@ A file inserted into a Pass File through a literal `#include "relative/path"`, b
 _Avoid_: Header, include root
 
 **Library**:
-A folder whose code Shader Projects include, each from its copy in `lib/<name>/`; `anna/noise` once it is published. Not the Library Folder.
+A folder whose code Shader Projects include, each from its copy in `lib/<name>/`; `anna/noise` once it is published, `../glow` in a manifest for one's own. Not the Library Folder.
 _Avoid_: Dependency, module, shared folder
 
 **Host Directive**:

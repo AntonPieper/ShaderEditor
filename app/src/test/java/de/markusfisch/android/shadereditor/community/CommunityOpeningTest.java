@@ -35,6 +35,7 @@ import de.markusfisch.android.shadereditor.project.AppOnDisk;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects.Shown;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Source;
@@ -90,7 +91,7 @@ public class CommunityOpeningTest {
 				Set<String> open = projects.open();
 				projects.worker.execute(() -> {
 					try {
-						Shown shown = community[0].open(fetched, open);
+						Shown shown = community[0].open(fetched, open, true);
 						projects.main.execute(() -> done.done(shown, null));
 					} catch (Site.Failure e) {
 						projects.main.execute(() -> done.done(null, e));
@@ -177,12 +178,26 @@ public class CommunityOpeningTest {
 		return entry(id, name, zip);
 	}
 
+	// Its file that runs is the id's path with .frag at the top.
 	private static Index.Shader entry(String id, String name, byte[] zip)
 			throws Exception {
+		return entry(id, name, zip, id.substring(id.indexOf('/') + 1) +
+				".frag", List.of());
+	}
+
+	private static Index.Shader entry(String id, String name, byte[] zip,
+			String runs, List<String> was) throws Exception {
 		return new Index.Shader(id, id.substring(id.indexOf('/') + 1), "",
 				id.substring(0, id.indexOf('/')), "MIT", null, List.of(), null,
 				null, new Index.Zip(ROOT.resolve(name).toString(), zip.length,
-				sha256(zip)), 0, 0, null, "", "", "", "");
+				sha256(zip)), 0, 0, null, "", "", "", "", was, runs);
+	}
+
+	private Index.Shader served(String id, byte[] zip, String runs,
+			List<String> was) throws Exception {
+		String name = "zips/" + sha256(zip).substring(0, 8) + ".zip";
+		server.on("/a.test/" + name, zip, "\"" + name + "\"");
+		return entry(id, name, zip, runs, was);
 	}
 
 	private static String json(Index.Shader shader) {
@@ -190,7 +205,8 @@ public class CommunityOpeningTest {
 				"\",\"author\":\"" + shader.author() + "\",\"zip\":{\"url\":\"" +
 				shader.zip().url().substring(ROOT.toString().length()) +
 				"\",\"bytes\":" + shader.zip().bytes() + ",\"sha256\":\"" +
-				shader.zip().sha256() + "\"}}";
+				shader.zip().sha256() + "\"},\"entry\":\"" + shader.entry() +
+				"\"}";
 	}
 
 	private static String list(int page, int pages, Index.Shader shader) {
@@ -361,52 +377,48 @@ public class CommunityOpeningTest {
 		assertEquals(List.of(), app.projects.sessions.recent());
 	}
 
-	// FORMAT.md of the site: an id has none of the folders of its author's
-	// README, Wallpapers/Ink/main.frag is shadereditor/Ink. The examples
-	// of the app are listed so, and a link or a tap on one opened nothing.
+	// Builds before kept a session under the ZIP's checksum and the file
+	// that runs: it is taken over, with what was typed in it.
 	@Test
-	public void aShaderInAFolderOfItsAuthorsReadmeIsFoundByItsId()
-			throws Exception {
+	public void aSessionOfAnOlderBuildIsTakenOver() throws Exception {
+		byte[] zip = one("A.frag", MAIN);
 		App app = app();
-		byte[] folder = new Zips()
-				.add("Wallpapers/Ink/ink.frag", MAIN)
-				.add("Wallpapers/Ink/main.frag", MAIN)
-				.add("lib/noise.glsl", "").end();
-		assertEquals(path("Wallpapers/Ink/main.frag"),
-				app.take(served("shadereditor/Ink", folder)).path());
-		byte[] single = new Zips().add("Wallpapers/Ink.frag", MAIN)
-				.add("Wallpapers/Inks/main.frag", MAIN).end();
-		assertEquals(path("Wallpapers/Ink.frag"),
-				app.take(served("shadereditor/Ink", single)).path());
+		String old = app.projects.sessions.open(new ProjectSessions.Locator(
+				ProjectSessions.Kind.COMMUNITY, sha256(zip) + "/A.frag"));
+		app.shelf.putShader(sha256(zip), zip);
+		assertTrue(app.projects.sessions.remember(old, "A", "anna/A", 1));
+		app.projects.type(app.projects.open(old), "A.frag", "// anna's");
+
+		// The same ZIP of somebody else, opened first, takes nothing.
+		OpenProject ben = app.show(served("ben/A", zip));
+		assertNotEquals(old, ben.id());
+		assertEquals(MAIN, app.projects.text(ben, "A.frag"));
+
+		// Its author was renamed since.
+		OpenProject anna = app.show(served("bo/A", zip, "A.frag",
+				List.of("anna/A")));
+		assertEquals(old, anna.id());
+		assertEquals("// anna's", app.projects.text(anna, "A.frag"));
+		assertEquals("bo/A", app.projects.sessions.recent(old).location());
 	}
 
+	// A shader in a folder of its author's README has no folder in its
+	// id, and its ZIP may hold another file of that name: the site says
+	// which file runs, and nothing is guessed.
 	@Test
-	public void theNearestFileOfTheNameIsTheOneThatRuns() throws Exception {
+	public void theFileThatRunsIsTheOneTheSiteNames() throws Exception {
+		byte[] zip = new Zips().add("Wallpapers/Tide/main.frag", MAIN)
+				.add("lib/x.glsl", "").add("Tide.frag", MAIN)
+				.add("LICENSE", "MIT").end();
 		App app = app();
-		assertEquals(path("Ink/main.frag"), app.take(served("anna/Ink",
-				new Zips().add("Wallpapers/Ink/main.frag", MAIN)
-						.add("Ink/main.frag", MAIN).end())).path());
-		// Fewer folders, not a shorter prefix: one folder of a long name is
-		// nearer than two of short ones.
-		assertEquals(path("Wallpapers/Ink.frag"), app.take(served("anna/Ink",
-				new Zips().add("X/Y/Ink/main.frag", MAIN)
-						.add("Wallpapers/Ink.frag", MAIN).end())).path());
-		// The file itself before a folder's main.frag, as before.
-		assertEquals(path("Ink.frag"), app.take(served("anna/Ink",
-				new Zips().add("Ink/main.frag", MAIN)
-						.add("Ink.frag", MAIN).end())).path());
-	}
-
-	@Test
-	public void aNameThatOnlyEndsLikeTheIdIsNotThatShader() throws Exception {
-		App app = app();
-		for (String name : new String[]{"WallpapersInk/main.frag",
-				"Wallpapers/XInk.frag", "Wallpapers/ink/main.frag"}) {
-			assertEquals(name, Site.Failure.Why.UNUSABLE,
-					app.refuse(served("shadereditor/Ink",
-							one(name, MAIN))).why());
+		for (String runs : new String[]{"", "Tide/main.frag", "../Tide.frag"}) {
+			assertEquals(runs, Site.Failure.Why.UNUSABLE, app.refuse(served(
+					"mira/Tide", zip, runs, List.of())).why());
+			app.failed.clear();
 		}
-		assertEquals(List.of(), app.projects.sessions.recent());
+		assertEquals(path("Wallpapers/Tide/main.frag"), app.take(served(
+				"mira/Tide", zip, "Wallpapers/Tide/main.frag", List.of()))
+				.path());
 	}
 
 	@Test
@@ -642,6 +654,19 @@ public class CommunityOpeningTest {
 		assertEquals("// mine", restarted.projects.text(again, "S0.frag"));
 	}
 
+	// A ZIP without the file the site names was kept when it was fetched.
+	@Test
+	public void oneThatIsRefusedLetsTheOldestGoToo() throws Exception {
+		App app = app();
+		for (int i = 0; i < Shelf.SHADERS; ++i) {
+			app.take(numbered(i));
+		}
+		app.tap(served("anna/A", one("A.frag", MAIN), "B.frag", List.of()));
+		app.projects.settle();
+		assertEquals(Site.Failure.Why.UNUSABLE, app.failed.get(0).why());
+		assertEquals(Shelf.SHADERS, app.kept.listFiles().length);
+	}
+
 	@Test
 	public void undoneTextIsNotKept() throws Exception {
 		App app = app();
@@ -703,6 +728,12 @@ public class CommunityOpeningTest {
 		assertFalse(chosen(app.take(served("bo/A", one("A.frag",
 				"// 4\n" + MAIN)))).exists());
 
+		// So does one the site lists under another author's name now.
+		assertEquals(line, new String(Files.readAllBytes(chosen(app.take(
+				served("anne/A", one("A.frag", "// 5\n" + MAIN), "A.frag",
+						List.of("anna/A")))).toPath()),
+				StandardCharsets.UTF_8));
+
 		// Reset there stays, however often it is opened.
 		assertTrue(chosen(third).delete());
 		assertEquals(third.id(), app.take(newer).id());
@@ -722,7 +753,8 @@ public class CommunityOpeningTest {
 				B.frag\tlib/a.glsl\tY\tFLOAT\t0.25\t0.5
 				""").getBytes(StandardCharsets.UTF_8));
 		Shown second = app.take(served("anna/Ink",
-				one("Ink/main.frag", MAIN)));
+				one("Ink/main.frag", MAIN),
+				"Ink/main.frag", List.of()));
 		assertEquals(Set.of(
 				"Ink/main.frag\tInk/main.frag\tX\tFLOAT\t0.75\t0.5",
 				"Ink/main.frag\tlib/a.glsl\tY\tFLOAT\t0.75\t0.5",
@@ -735,14 +767,22 @@ public class CommunityOpeningTest {
 				"/controls");
 	}
 
-	// The site gave its author another name; the ZIP is the same.
+	// The site gave its author another name, and its was says so; the
+	// ZIP is the same. The same ZIP of somebody else is another shader.
 	@Test
 	public void aRenamedAuthorKeepsTheText() throws Exception {
 		byte[] zip = one("A.frag", MAIN);
 		App app = app();
 		OpenProject project = app.show(served("anna/A", zip));
 		app.projects.type(project, "A.frag", "// mine");
-		assertEquals(project.id(), app.take(served("bo/A", zip)).id());
+		Shown other = app.take(served("cy/A", zip));
+		assertNotEquals(project.id(), other.id());
+		assertEquals("anna/A", app.projects.sessions.recent(project.id())
+				.location());
+		assertEquals(project.id(), app.take(served("bo/A", zip, "A.frag",
+				List.of("anna/A"))).id());
+		assertEquals("bo/A", app.projects.sessions.recent(project.id())
+				.location());
 	}
 
 	@Test

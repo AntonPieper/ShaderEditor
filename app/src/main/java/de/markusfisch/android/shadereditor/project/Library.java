@@ -11,9 +11,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -615,6 +617,102 @@ public final class Library {
 	}
 
 	/**
+	 * Save a copy of a shader somebody else made, whole, see
+	 * {@link #bringIn}: files at their paths, put together in aside first.
+	 */
+	Created copyWhole(File aside, Map<ProjectPath, byte[]> files,
+			ProjectPath entry, String about, String name) {
+		ProjectStore out = aside(aside);
+		if (out == null) {
+			return new Created(null, "the library cannot be listed");
+		}
+		for (Map.Entry<ProjectPath, byte[]> file : files.entrySet()) {
+			if (out.write(file.getKey(), file.getValue(), null)
+					instanceof ProjectStore.Refused refused) {
+				empty(out);
+				return new Created(null, file.getKey() +
+						" cannot be written: " + refused.reason());
+			}
+		}
+		return bringIn(aside, entry, about, name);
+	}
+
+	/**
+	 * Where a copy of a shader somebody else made is put together: aside,
+	 * a folder of the app's own on the disk of the library. What it held
+	 * was left by a copy a process ended, and goes first. Null when the
+	 * library cannot be listed.
+	 */
+	ProjectStore aside(File aside) {
+		if (enter() != null) {
+			return null;
+		}
+		aside.mkdirs();
+		DirectoryProjectFiles out = new DirectoryProjectFiles(aside);
+		empty(out);
+		return out;
+	}
+
+	/**
+	 * Brings what was put together in aside into the library with one
+	 * rename, in a folder of its own named as name ("name 2" where that
+	 * is taken), with about, who made it, beside the files in ABOUT.txt
+	 * ("ABOUT 2.txt" where a file or folder has that name in any case, as
+	 * an archive of the library tells names apart; none for null).
+	 * Nothing of the library is written over or deleted; a copy that does
+	 * not come in leaves aside empty. The path is where entry is in it.
+	 */
+	Created bringIn(File aside, ProjectPath entry, String about,
+			String name) {
+		DirectoryProjectFiles out = new DirectoryProjectFiles(aside);
+		String problem = null;
+		if (about != null) {
+			Set<String> taken = new HashSet<>();
+			String[] top = aside.list();
+			for (String one : top != null ? top : new String[0]) {
+				taken.add(LibraryArchive.Names.fold(one));
+			}
+			String note = "ABOUT.txt";
+			for (int n = 2; taken.contains(LibraryArchive.Names.fold(note));
+					++n) {
+				note = "ABOUT " + n + ".txt";
+			}
+			if (out.write(ProjectPath.parse(note).value(),
+					about.getBytes(StandardCharsets.UTF_8), null)
+					instanceof ProjectStore.Refused refused) {
+				problem = note + " cannot be written: " + refused.reason();
+			}
+		}
+		String[] names = folder().list();
+		String unused = new Naming(names != null ? Arrays.asList(names)
+				: List.of()).unused(Naming.stem(name, "Untitled"), "");
+		File copy = new File(folder(), unused);
+		if (problem == null && (!folder().isDirectory() && !folder().mkdirs() ||
+				copy.exists() || !aside.renameTo(copy))) {
+			problem = "it cannot be moved into the library";
+		}
+		if (problem != null) {
+			empty(out);
+			return new Created(null, problem);
+		}
+		return new Created(ProjectPath.parse(unused + "/" + entry).value(),
+				null);
+	}
+
+	/** Empties aside, where a copy was not put together. */
+	static void clear(File aside) {
+		empty(new DirectoryProjectFiles(aside));
+	}
+
+	private static void empty(ProjectStore folder) {
+		if (folder.list(null) instanceof ProjectStore.Entries left) {
+			for (ProjectStore.Entry entry : left.entries()) {
+				folder.delete(ProjectPath.parse(entry.name()).value());
+			}
+		}
+	}
+
+	/**
 	 * A file with a place is written there, never over another, and noted
 	 * as copied; any other is one the library has, which stays and is
 	 * noted as kept when the copy's bytes differ. One thread at a time.
@@ -634,7 +732,10 @@ public final class Library {
 		// What the copied files moved by, as one move: a folder, or the one
 		// file; null when none moved.
 		private final Journal.Move move;
-
+		// The folders a write made, the outer first: an undo removes those
+		// and no other.
+		private final List<ProjectPath> made =
+				Collections.synchronizedList(new ArrayList<>());
 		private Copy(ProjectStore files, Map<ProjectPath, ProjectPath> places) {
 			this.files = files;
 			this.places = places;
@@ -707,6 +808,15 @@ public final class Library {
 				String expectedRevision) {
 			ProjectPath place = places.get(path);
 			if (place != null) {
+				String at = place.toString();
+				for (int slash = at.indexOf('/'); slash > 0;
+						slash = at.indexOf('/', slash + 1)) {
+					ProjectPath folder = ProjectPath.parse(
+							at.substring(0, slash)).value();
+					if (!made.contains(folder) && files.list(folder) == null) {
+						made.add(folder);
+					}
+				}
 				Change change = files.write(place,
 						retargeted(path, bytes), null);
 				if (change instanceof Done) {
@@ -739,19 +849,13 @@ public final class Library {
 					left.add(place.toString());
 				}
 			}
-			// A folder the copy made under an unused name is its own.
-			for (ProjectPath place : places.values()) {
-				String at = place.toString();
-				int slash = at.indexOf('/');
-				ProjectParseResult<ProjectPath> folder = slash > 0
-						? ProjectPath.parse(at.substring(0, slash))
-						: null;
-				if (folder != null && folder.isSuccess() &&
-						!places.containsValue(folder.value()) &&
-						isEmpty(folder.value())) {
-					files.delete(folder.value());
+			// The folders it made, the inner first.
+			for (int i = made.size() - 1; i >= 0; --i) {
+				if (isEmpty(made.get(i))) {
+					files.delete(made.get(i));
 				}
 			}
+			made.clear();
 			copied.clear();
 			StringBuilder sb = new StringBuilder();
 			for (String path : left) {
