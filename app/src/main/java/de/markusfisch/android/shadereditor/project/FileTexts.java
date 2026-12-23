@@ -917,6 +917,9 @@ public final class FileTexts {
 		if (read instanceof ProjectFiles.Failed failed &&
 				ProjectFiles.TOO_LARGE.equals(failed.reason())) {
 			return tooLarge(path, unread, null);
+		} else if (read instanceof ProjectFiles.Failed failed &&
+				ProjectFiles.NO_MEMORY.equals(failed.reason())) {
+			return tooLargeHere(path, unread);
 		}
 		if (!(read instanceof Content content)) {
 			return unopened(CapturedFiles.problem(path, read), unread,
@@ -943,10 +946,20 @@ public final class FileTexts {
 
 	// Null when they are not text the editor opens.
 	private static Text decode(byte[] bytes) {
-		String text = bytes.length <= Document.MAX_BYTES
-				? SourceText.decode(bytes)
+		List<String> lines = bytes.length <= Document.MAX_BYTES
+				? SourceText.split(bytes)
 				: null;
-		return text != null && text.indexOf('\0') < 0 ? Text.of(text) : null;
+		if (lines == null) {
+			return null;
+		}
+		for (int i = 0; i < lines.size(); ++i) {
+			String line = lines.get(i);
+			if (line.indexOf('\0') >= 0) {
+				return null;
+			}
+			lines.set(i, line.replace('\u00a0', ' '));
+		}
+		return Text.ofLines(lines);
 	}
 
 	private static Unopened picture(ProjectPath path, Unread unread,

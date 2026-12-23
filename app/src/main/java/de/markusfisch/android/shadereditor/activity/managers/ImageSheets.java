@@ -103,7 +103,7 @@ final class ImageSheets {
 					runs.substring(runs.lastIndexOf('/') + 1));
 		}
 		InsertTexture.Lines lines = offer == InsertTexture.Offer.OFFERED
-				? InsertTexture.of(edited.text(), edited.path().toString(),
+				? InsertTexture.of(edited.text().toString(), edited.path().toString(),
 						path.toString())
 				: null;
 		String sampler = offer == InsertTexture.Offer.READS_ALREADY
@@ -198,7 +198,7 @@ final class ImageSheets {
 									now.path().getFileName()));
 					return;
 				}
-				InsertTexture.Lines added = InsertTexture.of(now.text(),
+				InsertTexture.Lines added = InsertTexture.of(now.text().toString(),
 						now.path().toString(), path.toString(), previous);
 				editor.insertTexture(added.statement(), added.name());
 				inserted.run();

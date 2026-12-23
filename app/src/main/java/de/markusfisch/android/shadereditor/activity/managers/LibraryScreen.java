@@ -1607,9 +1607,12 @@ public final class LibraryScreen implements ShaderScreen {
 								!key.equals(files.key())) {
 							return null;
 						}
-						String text = editorFragment.getText();
+						// Asked at every listing: no copy of the text is made.
+						Document document = file.getProject().document(
+								file.getPath());
 						return InsertTexture.Target.of(file.getProject(),
-								file.getPath(), text != null ? text : "");
+								file.getPath(), document != null
+										? document.text() : Text.EMPTY);
 					}
 
 					@Override

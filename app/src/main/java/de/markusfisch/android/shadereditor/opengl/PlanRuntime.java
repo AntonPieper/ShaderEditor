@@ -202,6 +202,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 						" reads black, because only one camera can be open " +
 						"and the running shader reads " + open));
 			}
+			linked.forgetSource();
 		}
 	}
 

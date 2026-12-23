@@ -18,6 +18,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.editor.Room;
+
 
 /**
  * A project root that is a directory of the file system. Names are
@@ -81,7 +83,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		} catch (IOException e) {
 			return new Failed(reason(e));
 		} catch (OutOfMemoryError e) {
-			return new Failed("it is too large");
+			return new Failed(NO_MEMORY);
 		}
 	}
 
@@ -467,7 +469,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		// once and not about twice.
 		int size = 0 < length && length <= Math.min(limit,
 				Integer.MAX_VALUE - 8) ? (int) length : 0;
-		byte[] bytes = new byte[size];
+		byte[] bytes = Room.whole(size, () -> new byte[size]);
 		int read = 0;
 		for (int n; read < size &&
 				(n = in.read(bytes, read, size - read)) > -1; ) {
@@ -479,12 +481,15 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		// The length was unknown, or the file has more than it said.
 		ByteArrayOutputStream out = null;
 		byte[] buffer = new byte[8192];
+		Room room = new Room();
 		long total = size;
 		for (int n; (n = in.read(buffer)) > -1; ) {
 			total += n;
 			if (total > limit) {
 				return null;
 			}
+			// As much again once it grows, and once more to hand it on.
+			room.take(4 * n);
 			if (out == null) {
 				out = new ByteArrayOutputStream(size + 8192);
 				out.write(bytes, 0, size);

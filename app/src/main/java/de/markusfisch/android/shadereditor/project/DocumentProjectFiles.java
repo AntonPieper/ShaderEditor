@@ -96,7 +96,7 @@ public final class DocumentProjectFiles implements ProjectStore {
 		} catch (IOException | RuntimeException e) {
 			return new Failed(SafProjectFiles.reason(e, LOST_FILE));
 		} catch (OutOfMemoryError e) {
-			return new Failed("it is too large");
+			return new Failed(NO_MEMORY);
 		}
 	}
 

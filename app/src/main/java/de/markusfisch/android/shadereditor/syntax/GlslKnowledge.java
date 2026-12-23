@@ -93,9 +93,11 @@ public final class GlslKnowledge implements Knowledge {
 
 	// Reads all of the tree: not on the main thread.
 	public static GlslKnowledge of(ShaderTree tree, String text) {
-		Reader reader = new Reader(text, new int[0]);
+		// A tree too large to read says nothing of the text.
+		String read = tree.large() ? "" : text;
+		Reader reader = new Reader(read, new int[0]);
 		tree.declarations(reader);
-		return new GlslKnowledge(tree, text, reader);
+		return new GlslKnowledge(tree, read, reader);
 	}
 
 	// The symbols alone, of a text put together of parts that start at

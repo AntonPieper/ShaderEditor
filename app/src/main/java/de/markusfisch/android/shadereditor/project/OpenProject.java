@@ -321,6 +321,7 @@ public final class OpenProject {
 	private BuiltTrees trees;
 	private int treesAt = -1;
 	private Map<ProjectPath, Text> treesOf;
+	private ProjectPath treesFor;
 	// The same of the file shown where what runs does not compile it.
 	private BuiltTrees aside;
 	private ProjectPath running;
@@ -838,6 +839,10 @@ public final class OpenProject {
 	public Document show(ProjectPath path) {
 		if (!Objects.equals(path, shown)) {
 			shown = path;
+			// The scope of the file shown now asks for itself.
+			reading = () -> {
+			};
+			included = IncludedNames.NONE;
 			persist();
 		}
 		if (loaded(path) != null) {
@@ -1924,8 +1929,8 @@ public final class OpenProject {
 			public Read read(ProjectPath path) {
 				Text text = texts.get(path);
 				return text == null ? folder.files().read(path)
-						: new Content(text.toString().getBytes(
-								StandardCharsets.UTF_8), "uses");
+						: new Content(TextBytes.of(text, Integer.MAX_VALUE),
+								"uses", text);
 			}
 
 			@Override
@@ -2015,6 +2020,7 @@ public final class OpenProject {
 	// Read again on the worker when the trees are not of generation.
 	private BuiltTrees trees(Builtins builtins, ProjectPath entry,
 			Edited edited, int generation) {
+		forgetOthers(entry);
 		if (treesAt != generation || !edited.snapshot.equals(treesOf)) {
 			trees = BuiltTrees.of(entry == null ? List.of() : Preparation
 					.programs(edited, entry, ProjectLimits.DEFAULT, builtins),
@@ -2038,10 +2044,9 @@ public final class OpenProject {
 		}
 		for (ProjectDiagnostic diagnostic : prepared.diagnostics()) {
 			Content content = prepared.files().get(diagnostic.file());
-			String text = content != null
-					? SourceText.decode(content.bytes()) : null;
-			List<String> lines = text != null
-					? SourceText.lines(text) : List.of();
+			List<String> read = content != null
+					? SourceText.lines(content) : null;
+			List<String> lines = read != null ? read : List.of();
 			int line = diagnostic.line() - 1;
 			if (diagnostic.severity() == ProjectDiagnostic.Severity.ERROR &&
 					(line < 0 || line >= lines.size() ||
@@ -2057,6 +2062,7 @@ public final class OpenProject {
 	// Null where it tells none (offLinesOf).
 	private BuiltTrees offTrees(Preparation prepared, Edited edited,
 			ProjectPath entry, Builtins builtins, int generation) {
+		forgetOthers(entry);
 		try {
 			List<RenderPlan.Program> programs = offLinesOf(prepared, edited,
 					entry, ProjectLimits.DEFAULT, builtins);
@@ -2071,6 +2077,15 @@ public final class OpenProject {
 		treesAt = generation;
 		treesOf = edited.snapshot;
 		return trees;
+	}
+
+	// What was read of the shader that ran before is let go before this one
+	// is read, not after: two large ones may not fit.
+	private void forgetOthers(ProjectPath entry) {
+		if (!Objects.equals(entry, treesFor)) {
+			forgetTrees();
+			treesFor = entry;
+		}
 	}
 
 	private void forgetTrees() {
@@ -2175,7 +2190,7 @@ public final class OpenProject {
 					got = walking.read(path);
 					read = textOf(got);
 				} catch (OutOfMemoryError e) {
-					got = new ProjectFiles.Failed(ProjectFiles.TOO_LARGE);
+					got = new ProjectFiles.Failed(ProjectFiles.NO_MEMORY);
 					read = null;
 				}
 				if (read != null) {
@@ -2192,7 +2207,7 @@ public final class OpenProject {
 					unread.add(path.toString());
 					if (tooLarge == null &&
 							got instanceof ProjectFiles.Failed failed &&
-							ProjectFiles.TOO_LARGE.equals(failed.reason())) {
+							ProjectFiles.NO_MEMORY.equals(failed.reason())) {
 						tooLarge = path;
 					}
 				}
@@ -2206,9 +2221,12 @@ public final class OpenProject {
 
 	// Null where it is no text.
 	private static Text textOf(ProjectFiles.Read read) {
-		String text = read instanceof Content content
-				? SourceText.decode(content.bytes())
-				: null;
+		if (!(read instanceof Content content)) {
+			return null;
+		} else if (content.text() != null) {
+			return content.text();
+		}
+		String text = SourceText.decode(content.bytes());
 		return text != null ? Text.of(text) : null;
 	}
 
@@ -2425,7 +2443,9 @@ public final class OpenProject {
 			}
 			IncludedNames read = IncludedNames.of(trees(builtins, entry,
 					edited, generation), path);
-			if (read == null) {
+			if (read != null) {
+				aside = null;
+			} else {
 				aside = BuiltTrees.of(Preparation.programs(edited, path,
 						ProjectLimits.DEFAULT, builtins), aside);
 				read = IncludedNames.of(aside, path);
@@ -3223,12 +3243,12 @@ public final class OpenProject {
 			if (unstorable != null) {
 				return new Failed(unstorable);
 			}
-			byte[] bytes = text.toString().getBytes(StandardCharsets.UTF_8);
-			if (bytes.length > limit) {
+			byte[] bytes = TextBytes.of(text, limit);
+			if (bytes == null) {
 				return new Failed(TOO_LARGE);
 			}
 			return new Content(bytes,
-					"editor:" + ProjectFiles.revision(bytes));
+					"editor:" + ProjectFiles.revision(bytes), text);
 		}
 
 		@Override

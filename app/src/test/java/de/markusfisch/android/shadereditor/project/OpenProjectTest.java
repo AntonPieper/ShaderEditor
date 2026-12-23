@@ -122,8 +122,8 @@ public class OpenProjectTest {
 		assertEquals(List.of(path("lib/sdf.glsl"), path("main.frag")),
 				read.names().get(path("pass.frag")));
 		assertEquals(List.of(), read.names().get(path("main.frag")));
-		assertEquals(main.text().toString(),
-				read.texts().get(path("main.frag")).toString());
+		// The one in memory, not a second one.
+		assertSame(main.text(), read.texts().get(path("main.frag")));
 		// Not in memory: as stored, its lines as a document has them.
 		assertEquals("float sdf;\n",
 				read.texts().get(path("lib/sdf.glsl")).toString());

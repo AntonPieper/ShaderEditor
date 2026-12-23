@@ -1,7 +1,10 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+
+import de.markusfisch.android.shadereditor.editor.Room;
 
 /**
  * The text of one program as the driver gets it, and the origin of each
@@ -30,6 +33,7 @@ public record CompiledSource(String text, SourceMap sourceMap, int version) {
 	public static CompiledSource of(List<String> lines,
 			PreprocessorScan scan, int head, SourceMap sourceMap, int after,
 			List<String> added, List<String> text) {
+		new Room().take(16 * lines.size());
 		int version = version(scan);
 		List<String> generated = new ArrayList<>();
 		generated.add("#define " + SHADER_EDITOR + " 1");
@@ -58,20 +62,37 @@ public record CompiledSource(String text, SourceMap sourceMap, int version) {
 			sourceMap = sourceMap.insertGenerated(after, added.size());
 		}
 		text.addAll(head, generated);
-		// One copy of the text: the lines are joined into a builder of
-		// its size.
-		int length = 0;
 		for (int i = 0; i < text.size(); ++i) {
-			String line = removeNonAscii(text.get(i));
-			text.set(i, line);
+			text.set(i, removeNonAscii(text.get(i)));
+		}
+		return new CompiledSource(join(text, true),
+				sourceMap.insertGenerated(head, generated.size()), version);
+	}
+
+	// Lines of ASCII, with a line feed between them, and one behind the
+	// last if ended. By way of bytes: a builder would take as much as the
+	// text beside it.
+	public static String join(List<String> lines, boolean ended) {
+		int length = ended || lines.isEmpty() ? 0 : -1;
+		for (String line : lines) {
 			length += line.length() + 1;
 		}
-		StringBuilder joined = new StringBuilder(length);
-		for (String line : text) {
-			joined.append(line).append('\n');
+		int size = length;
+		return Room.whole(3L * size, () -> joined(lines, size));
+	}
+
+	private static String joined(List<String> lines, int length) {
+		byte[] ascii = new byte[length];
+		int at = 0;
+		for (String line : lines) {
+			for (int i = 0, n = line.length(); i < n; ++i) {
+				ascii[at++] = (byte) line.charAt(i);
+			}
+			if (at < length) {
+				ascii[at++] = '\n';
+			}
 		}
-		return new CompiledSource(joined.toString(),
-				sourceMap.insertGenerated(head, generated.size()), version);
+		return new String(ascii, StandardCharsets.ISO_8859_1);
 	}
 
 	// GLSL ES 3.00 and later need OpenGL ES 3.0; the engine refuses any
