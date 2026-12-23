@@ -1,11 +1,17 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.annotation.SuppressLint;
 import android.os.Build;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
@@ -20,7 +26,10 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.google.android.material.color.MaterialColors;
+
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
@@ -31,16 +40,18 @@ import de.markusfisch.android.shadereditor.widget.CodeView;
  * drawer and sheets are in the one view that goes, and Android's bars with
  * it. The picture's view is not in that layout, and the window is laid out
  * under the bars, and into a cutout, with or without them, so its size and
- * time are not touched. One line stays at the top, only to be read, and
- * takes no touch. A stroke from the screen's edge shows Android's bars over
- * the picture for a moment (developer.android.com/develop/ui/views/layout/
- * immersive); the shader gets no touch of it. A turn keeps it, by a view
- * model, the end of the process does not. Main thread only.
+ * time are not touched. A small bar at the top, with the way out, comes
+ * and goes as FullScreenRules.Bar says, and Android's bars with it. A
+ * stroke from the screen's edge shows Android's bars over the picture for
+ * a moment (developer.android.com/develop/ui/views/layout/immersive); the
+ * shader gets no touch of it. A turn keeps it, by a view model, the end of
+ * the process does not. Main thread only.
  */
 public final class FullScreen {
 	/** What a turn keeps. */
 	public static final class State extends ViewModel {
 		boolean active;
+		final FullScreenRules.Bar bar = new FullScreenRules.Bar();
 		// The code had the keyboard, or only the focus, when it went.
 		boolean typing;
 		boolean focused;
@@ -53,22 +64,26 @@ public final class FullScreen {
 	private final AppCompatActivity activity;
 	private final EditorFragment editorFragment;
 	private final View picture;
-	private final TextView line;
+	private final View bar;
+	private final View leave;
+	private final TextView status;
+	private final View hint;
 	private final State state;
 	private final WindowInsetsControllerCompat bars;
 	private final Runnable limitPicture;
+	private Runnable showError = () -> {
+	};
 	// Over everything else, which cannot be open while the picture is
 	// alone but for a page to go back to: registered last, see registerBack.
 	private final OnBackPressedCallback back = new OnBackPressedCallback(false) {
 		@Override
 		public void handleOnBackPressed() {
-			end();
+			back();
 		}
 	};
 	private int endAction;
 	@Nullable
 	private CharSequence rate;
-	private int errors;
 
 	public FullScreen(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editorFragment,
@@ -77,7 +92,16 @@ public final class FullScreen {
 		this.editorFragment = editorFragment;
 		this.limitPicture = limitPicture;
 		picture = activity.findViewById(R.id.preview);
-		line = activity.findViewById(R.id.full_screen_line);
+		bar = activity.findViewById(R.id.full_screen_bar);
+		leave = bar.findViewById(R.id.full_screen_leave);
+		status = bar.findViewById(R.id.full_screen_status);
+		hint = bar.findViewById(R.id.full_screen_hint);
+		leave.setOnClickListener(v -> end());
+		ViewCompat.setTooltipText(leave,
+				activity.getText(R.string.full_screen_end));
+		ViewCompat.setAccessibilityPaneTitle(bar,
+				activity.getText(R.string.full_screen));
+		watchTouches();
 		state = new ViewModelProvider(activity).get(State.class);
 		Window window = activity.getWindow();
 		// The window reaches into a cutout whether the bars are there or
@@ -97,18 +121,96 @@ public final class FullScreen {
 		bars = WindowCompat.getInsetsController(window, window.getDecorView());
 		bars.setSystemBarsBehavior(WindowInsetsControllerCompat
 				.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-		// The bars are away, but a cutout stays: the line keeps out of it.
-		ViewCompat.setOnApplyWindowInsetsListener(line, (v, insets) -> {
-			Insets cutout = insets.getInsets(
-					WindowInsetsCompat.Type.displayCutout());
-			var params = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
-			int margin = v.getResources()
-					.getDimensionPixelSize(R.dimen.se_margin_screen);
-			// The side the line is on, whichever way the layout runs.
-			params.setMargins(margin + cutout.left, margin + cutout.top,
-					margin + cutout.right, margin);
-			v.setLayoutParams(params);
+		// Below where Android's bars are when they are there, also while
+		// they are not, so that the bar never jumps; and outside a cutout.
+		ViewCompat.setOnApplyWindowInsetsListener(bar, (v, insets) -> {
+			place();
 			return insets;
+		});
+	}
+
+	// The shader's view gets every touch whole; this only looks on.
+	@SuppressLint("ClickableViewAccessibility")
+	private void watchTouches() {
+		picture.setOnTouchListener((v, event) -> {
+			if (!state.active) {
+				return false;
+			}
+			boolean shown = state.bar.isShown();
+			boolean hinted = state.bar.hasHint();
+			int action = event.getActionMasked();
+			if (action == MotionEvent.ACTION_DOWN) {
+				state.bar.touchDown(isAtEdge(event));
+			} else if (action == MotionEvent.ACTION_UP) {
+				state.bar.touchUp();
+			}
+			// Only for a change: Android's bars that a first stroke
+			// showed stay for the second, which is then Back.
+			if (shown != state.bar.isShown() || hinted != state.bar.hasHint()) {
+				showBar();
+			}
+			return false;
+		});
+	}
+
+	private boolean isAtEdge(@NonNull MotionEvent event) {
+		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(picture);
+		if (insets == null) {
+			return false;
+		}
+		Insets edges = insets.getInsets(
+				WindowInsetsCompat.Type.systemGestures());
+		return event.getX() < edges.left || event.getY() < edges.top ||
+				event.getX() >= picture.getWidth() - edges.right ||
+				event.getY() >= picture.getHeight() - edges.bottom;
+	}
+
+	// The root's insets: before Android 11 a view before this one may
+	// have consumed what is handed on.
+	private void place() {
+		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(bar);
+		if (insets == null) {
+			return;
+		}
+		Insets taken = insets.getInsetsIgnoringVisibility(
+				WindowInsetsCompat.Type.systemBars() |
+						WindowInsetsCompat.Type.displayCutout());
+		var params = (ViewGroup.MarginLayoutParams) bar.getLayoutParams();
+		int side = bar.getResources()
+				.getDimensionPixelSize(R.dimen.se_margin_screen);
+		int top = taken.top + bar.getResources()
+				.getDimensionPixelSize(R.dimen.se_margin_bar_top);
+		int left = side + taken.left;
+		int right = side + taken.right;
+		if (params.leftMargin != left || params.topMargin != top ||
+				params.rightMargin != right) {
+			// The side the insets are on, whichever way the layout runs.
+			params.setMargins(left, top, right, 0);
+			bar.setLayoutParams(params);
+		}
+	}
+
+	/** Take what leads to the first error in the code. */
+	public void setOnShowError(@NonNull Runnable showError) {
+		this.showError = showError;
+	}
+
+	/** Back or Escape: call the bar, or leave where it is there. */
+	public void back() {
+		if (!state.active) {
+			return;
+		}
+		if (!state.bar.call()) {
+			end();
+			return;
+		}
+		ShaderEditorApp.preferences.setFullScreenBarCalled();
+		showBar();
+		// Keys and a screen reader go to it, once it is laid out.
+		bar.post(() -> {
+			leave.requestFocus();
+			leave.performAccessibilityAction(
+					AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
 		});
 	}
 
@@ -151,6 +253,7 @@ public final class FullScreen {
 		state.typing = state.focused && SoftKeyboard.isOpen(code);
 		SoftKeyboard.hide(activity, screen());
 		state.active = true;
+		state.bar.enter(ShaderEditorApp.preferences.fullScreenBarCalled());
 		show();
 	}
 
@@ -162,7 +265,7 @@ public final class FullScreen {
 		state.active = false;
 		holdOrientation();
 		back.setEnabled(false);
-		line.setVisibility(View.GONE);
+		bar.setVisibility(View.GONE);
 		screen().setVisibility(View.VISIBLE);
 		ViewCompat.removeAccessibilityAction(picture, endAction);
 		picture.setContentDescription(null);
@@ -182,12 +285,12 @@ public final class FullScreen {
 	}
 
 	/**
-	 * Hide Android's bars again where they came back without the user
+	 * Put Android's bars as ours is, where they came back without the user
 	 * asking, as on Android 6 to 10 when the window gets the focus again.
 	 */
 	public void onWindowFocus() {
 		if (state.active) {
-			bars.hide(WindowInsetsCompat.Type.systemBars());
+			showSystemBars();
 		}
 	}
 
@@ -195,16 +298,18 @@ public final class FullScreen {
 	public void setRate(@Nullable CharSequence rate) {
 		if (!TextUtils.equals(rate, this.rate)) {
 			this.rate = rate;
-			showLine();
+			showStatus();
 		}
 	}
 
 	/** Take how many errors the last build has. */
 	public void setErrors(int errors) {
-		if (errors != this.errors) {
-			this.errors = errors;
-			showLine();
-			describePicture();
+		if (errors != state.bar.errors()) {
+			state.bar.setErrors(errors);
+			if (state.active) {
+				showBar();
+				describePicture();
+			}
 		}
 	}
 
@@ -224,8 +329,8 @@ public final class FullScreen {
 	private void show() {
 		back.setEnabled(true);
 		screen().setVisibility(View.GONE);
-		line.setVisibility(View.VISIBLE);
-		showLine();
+		place();
+		showBar();
 		// One item, with one action, for a screen reader.
 		describePicture();
 		ViewCompat.setImportantForAccessibility(picture,
@@ -236,9 +341,24 @@ public final class FullScreen {
 					end();
 					return true;
 				});
-		bars.hide(WindowInsetsCompat.Type.systemBars());
 		limitPicture.run();
 		holdOrientation();
+	}
+
+	// Ours and Android's come and go together.
+	private void showBar() {
+		bar.setVisibility(state.bar.isShown() ? View.VISIBLE : View.GONE);
+		hint.setVisibility(state.bar.hasHint() ? View.VISIBLE : View.GONE);
+		showStatus();
+		showSystemBars();
+	}
+
+	private void showSystemBars() {
+		if (state.bar.isShown()) {
+			bars.show(WindowInsetsCompat.Type.systemBars());
+		} else {
+			bars.hide(WindowInsetsCompat.Type.systemBars());
+		}
 	}
 
 	// Android keeps a request over a turn, and ignores it in split screen
@@ -251,19 +371,36 @@ public final class FullScreen {
 		}
 	}
 
-	// A new text only where the words changed: the rate is told at most
-	// every 200 ms and not at all while it holds, so nothing is drawn
-	// while nothing changes.
-	private void showLine() {
-		if (!state.active) {
+	// The rate, or the errors with what leads to them. A new text only
+	// where the words changed, and none while the bar is away.
+	private void showStatus() {
+		if (!state.active || !state.bar.isShown()) {
 			return;
 		}
-		CharSequence text = FullScreenRules.line(rate, failed(),
-				activity.getString(R.string.full_screen_back_ends),
-				activity.getString(R.string.full_screen_back_shows));
-		if (!TextUtils.equals(text, line.getText())) {
-			line.setText(text);
+		String failed = failed();
+		CharSequence text = failed == null
+				? rate != null ? rate : ""
+				: failedAndShow(failed);
+		if (!TextUtils.equals(text, status.getText())) {
+			status.setText(text);
 		}
+		status.setOnClickListener(failed == null ? null : v -> {
+			end();
+			// Once the code is laid out again.
+			screen().post(showError);
+		});
+		status.setClickable(failed != null);
+		status.setFocusable(failed != null);
+	}
+
+	private CharSequence failedAndShow(@NonNull String failed) {
+		String show = activity.getString(R.string.full_screen_show);
+		var text = new SpannableString(failed + " \u00b7 " + show);
+		text.setSpan(new ForegroundColorSpan(MaterialColors.getColor(status,
+						androidx.appcompat.R.attr.colorPrimary)),
+				text.length() - show.length(), text.length(),
+				Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+		return text;
 	}
 
 	private void describePicture() {
@@ -277,6 +414,7 @@ public final class FullScreen {
 
 	@Nullable
 	private String failed() {
+		int errors = state.bar.errors();
 		return errors > 0
 				? activity.getResources().getQuantityString(
 						R.plurals.full_screen_errors, errors, errors)

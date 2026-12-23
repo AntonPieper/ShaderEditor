@@ -182,6 +182,7 @@ public class MainActivity extends AppCompatActivity {
 		// After every callback of the screen, which Back asks first
 		// otherwise.
 		uiManager.fullScreen().registerBack();
+		uiManager.fullScreen().setOnShowError(this::showFirstError);
 		uiManager.fullScreen().restore();
 
 		editorFragment.setOnEditPausedListener(text ->
@@ -211,6 +212,17 @@ public class MainActivity extends AppCompatActivity {
 						return screen.canTune();
 					}
 				});
+	}
+
+	// From Full screen's bar: to the line of the first error in the code.
+	private void showFirstError() {
+		screen.showCode();
+		for (var error : editorFragment.getListedErrors()) {
+			if (error.severity() == ProjectDiagnostic.Severity.ERROR) {
+				editorFragment.onErrorChosen(error.file(), error.line());
+				break;
+			}
+		}
 	}
 
 	// A touch on the code closes the row of the shader's name; one on the
@@ -248,7 +260,7 @@ public class MainActivity extends AppCompatActivity {
 		return super.onKeyShortcut(keyCode, event);
 	}
 
-	// Escape ends Full screen, or closes what stands over the code: Find,
+	// Escape does in Full screen what Back does, or closes what stands over the code: Find,
 	// the drawer, the passes. Before the views get it: those of Android 16
 	// clear the focus with it and leave all of that open. The tuning bar has
 	// its own.
@@ -256,9 +268,12 @@ public class MainActivity extends AppCompatActivity {
 	public boolean dispatchKeyEvent(KeyEvent event) {
 		boolean escape = event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE &&
 				event.getAction() == KeyEvent.ACTION_DOWN;
-		// The picture alone ends first, also over a tuning that has its own.
+		// The picture alone comes first, also over a tuning that has its
+		// own. A held key is one press.
 		if (escape && uiManager.fullScreen().isActive()) {
-			uiManager.fullScreen().end();
+			if (event.getRepeatCount() == 0) {
+				uiManager.fullScreen().back();
+			}
 			return true;
 		}
 		// The panel of controls closes as Done closes it.

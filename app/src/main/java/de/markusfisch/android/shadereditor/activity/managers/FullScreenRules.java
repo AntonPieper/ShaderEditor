@@ -9,8 +9,6 @@ import de.markusfisch.android.shadereditor.project.HostDirective;
 
 /** What Full screen says and asks of Android, decided without a screen. */
 public final class FullScreenRules {
-	private static final String SEPARATOR = " \u00b7 ";
-
 	private FullScreenRules() {
 	}
 
@@ -39,21 +37,77 @@ public final class FullScreenRules {
 	}
 
 	/**
-	 * The line: what failed, or the frame rate when it is known, and what
-	 * Back does. A failed shader draws no rate, so the error stands in its
-	 * place.
-	 *
-	 * @param rate        as the chip has it, null where there is none
-	 * @param failed      "1 error", null when nothing failed
-	 * @param backEnds    "Back ends full screen"
-	 * @param backShows   "Back shows it"
+	 * Whether the bar over the picture is there. It stands at the start
+	 * until it was once called, comes when Back calls it and while an
+	 * error holds it, and goes with a touch on the picture. No time.
 	 */
-	@NonNull
-	static String line(@Nullable CharSequence rate, @Nullable String failed,
-			@NonNull String backEnds, @NonNull String backShows) {
-		if (failed != null) {
-			return failed + SEPARATOR + backShows;
+	static final class Bar {
+		private boolean raised;
+		// The words on how to call it, at the start only.
+		private boolean hint;
+		// A touch at an edge, which Android may still take for itself.
+		private boolean atEdge;
+		private int errors;
+
+		/** Start anew, learned once the bar was called. */
+		void enter(boolean learned) {
+			raised = !learned;
+			hint = !learned;
+			atEdge = false;
 		}
-		return rate != null ? rate + SEPARATOR + backEnds : backEnds;
+
+		/**
+		 * Call it, as Back does.
+		 *
+		 * @return false where it is there already, and Back leaves
+		 */
+		boolean call() {
+			if (isShown()) {
+				return false;
+			}
+			raised = true;
+			return true;
+		}
+
+		/**
+		 * A finger went down on the picture. Where Android takes a stroke
+		 * from there for itself (a side stroke is Back), it may still
+		 * lift it again: that one counts only once the finger is up, or
+		 * Back would find the bar gone and call it instead of leaving.
+		 */
+		void touchDown(boolean atEdge) {
+			this.atEdge = atEdge;
+			if (!atEdge) {
+				touched();
+			}
+		}
+
+		void touchUp() {
+			if (atEdge) {
+				touched();
+			}
+		}
+
+		private void touched() {
+			atEdge = false;
+			raised = false;
+			hint = false;
+		}
+
+		void setErrors(int errors) {
+			this.errors = errors;
+		}
+
+		int errors() {
+			return errors;
+		}
+
+		boolean isShown() {
+			return raised || errors > 0;
+		}
+
+		boolean hasHint() {
+			return hint;
+		}
 	}
 }

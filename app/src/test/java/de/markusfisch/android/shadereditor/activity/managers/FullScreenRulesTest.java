@@ -11,9 +11,6 @@ import org.junit.Test;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 
 public class FullScreenRulesTest {
-	private static final String ENDS = "Back ends full screen";
-	private static final String SHOWS = "Back shows it";
-
 	@Test
 	public void itIsOfferedOnlyOverAPictureOfSomethingOpen() {
 		assertTrue(FullScreenRules.offered(true, false));
@@ -35,20 +32,99 @@ public class FullScreenRulesTest {
 	}
 
 	@Test
-	public void theLineSaysTheRateAndWhatBackDoes() {
-		assertEquals("58 fps \u00b7 " + ENDS,
-				FullScreenRules.line("58 fps", null, ENDS, SHOWS));
-		// No rate is known yet, or the picture does not run.
-		assertEquals(ENDS, FullScreenRules.line(null, null, ENDS, SHOWS));
-		assertEquals("paused \u00b7 " + ENDS,
-				FullScreenRules.line("paused", null, ENDS, SHOWS));
+	public void theBarStandsAtTheStartUntilATouchUntilItWasCalled() {
+		var bar = entered(false);
+		assertTrue(bar.isShown());
+		assertTrue(bar.hasHint());
+
+		tap(bar);
+		assertFalse(bar.isShown());
+		// Again at the next entry, as long as it was never called.
+		bar.enter(false);
+		assertTrue(bar.isShown() && bar.hasHint());
+
+		bar.enter(true);
+		assertFalse(bar.isShown());
+		assertFalse(bar.hasHint());
 	}
 
 	@Test
-	public void whatFailedStandsInThePlaceOfTheRate() {
-		assertEquals("1 error \u00b7 " + SHOWS,
-				FullScreenRules.line("58 fps", "1 error", ENDS, SHOWS));
-		assertEquals("2 errors \u00b7 " + SHOWS,
-				FullScreenRules.line(null, "2 errors", ENDS, SHOWS));
+	public void backCallsItFirstAndLeavesWhereItIsThere() {
+		var bar = entered(true);
+		assertTrue(bar.call());
+		assertTrue(bar.isShown());
+		assertFalse(bar.hasHint());
+		assertFalse(bar.call());
+
+		// At the start it is there already: nothing is called.
+		assertFalse(entered(false).call());
+	}
+
+	@Test
+	public void aTouchOnThePictureTakesItAtOnce() {
+		var bar = entered(true);
+		bar.call();
+		bar.touchDown(false);
+		assertFalse(bar.isShown());
+	}
+
+	@Test
+	public void aStrokeAndroidTakesLeavesItSoThatBackLeaves() {
+		var bar = entered(true);
+		bar.call();
+		// A side stroke: the finger lands, Android lifts it, then Back.
+		bar.touchDown(true);
+		assertTrue(bar.isShown());
+		assertFalse(bar.call());
+
+		// A finger that comes up there was the shader's: the bar goes.
+		bar.touchDown(true);
+		bar.touchUp();
+		assertFalse(bar.isShown());
+	}
+
+	@Test
+	public void anErrorHoldsItUntilItIsCured() {
+		var bar = entered(true);
+		bar.setErrors(1);
+		assertTrue(bar.isShown());
+		tap(bar);
+		assertTrue(bar.isShown());
+		// With it there, one Back leaves.
+		assertFalse(bar.call());
+
+		bar.setErrors(0);
+		assertFalse(bar.isShown());
+	}
+
+	@Test
+	public void whatWasCalledStaysWhenAnErrorOverItIsCured() {
+		var bar = entered(true);
+		bar.call();
+		bar.setErrors(2);
+		bar.setErrors(0);
+		assertTrue(bar.isShown());
+	}
+
+	@Test
+	public void anErrorAtTheStartIsThereBesideTheHint() {
+		var bar = new FullScreenRules.Bar();
+		bar.setErrors(1);
+		bar.enter(false);
+		assertTrue(bar.hasHint());
+		tap(bar);
+		assertFalse(bar.hasHint());
+		assertTrue(bar.isShown());
+	}
+
+	private static FullScreenRules.Bar entered(boolean learned) {
+		var bar = new FullScreenRules.Bar();
+		bar.enter(learned);
+		return bar;
+	}
+
+	private static void tap(FullScreenRules.Bar bar) {
+		bar.touchDown(false);
+		bar.touchUp();
 	}
 }

@@ -865,8 +865,8 @@
 	<string name="not_shared">未分享：%s</string>
 	<string name="full_screen">全螢幕</string>
 	<string name="full_screen_end">結束全螢幕</string>
-	<string name="full_screen_back_ends">按返回鍵結束全螢幕</string>
-	<string name="full_screen_back_shows">按返回鍵查看</string>
+	<string name="full_screen_hint">按返回鍵顯示此列。\n再按一次返回鍵結束全螢幕。</string>
+	<string name="full_screen_show">查看</string>
 	<string name="full_screen_failed">全螢幕，%1$s</string>
 	<plurals name="full_screen_errors">
 		<item quantity="other">%d 個錯誤</item>

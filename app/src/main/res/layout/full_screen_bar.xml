@@ -1,0 +1,63 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/full_screen_bar"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:layout_gravity="top"
+	android:background="@drawable/background_full_screen_bar"
+	android:clickable="true"
+	android:orientation="vertical"
+	android:visibility="gone">
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:gravity="center_vertical"
+		android:minHeight="56dp"
+		android:orientation="horizontal"
+		android:paddingHorizontal="4dp">
+
+		<ImageButton
+			android:id="@+id/full_screen_leave"
+			android:layout_width="48dp"
+			android:layout_height="48dp"
+			android:background="?attr/selectableItemBackgroundBorderless"
+			android:contentDescription="@string/full_screen_end"
+			android:src="@drawable/ic_fullscreen_exit"
+			app:tint="?attr/colorOnSurface" />
+
+		<!-- The rate, or "1 error · Show", which is then tapped. -->
+		<TextView
+			android:id="@+id/full_screen_status"
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_weight="1"
+			android:background="?attr/selectableItemBackground"
+			android:gravity="center_vertical"
+			android:minHeight="48dp"
+			android:paddingHorizontal="4dp"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="@color/se_on_surface" />
+	</LinearLayout>
+
+	<LinearLayout
+		android:id="@+id/full_screen_hint"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical">
+
+		<View
+			android:layout_width="match_parent"
+			android:layout_height="@dimen/se_hairline"
+			android:background="?attr/colorOutlineVariant" />
+
+		<TextView
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:paddingHorizontal="@dimen/se_margin_screen"
+			android:paddingVertical="12dp"
+			android:text="@string/full_screen_hint"
+			android:textAppearance="?attr/textAppearanceBodyLarge"
+			android:textColor="@color/se_on_surface" />
+	</LinearLayout>
+</LinearLayout>
