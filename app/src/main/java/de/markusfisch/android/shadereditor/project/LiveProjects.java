@@ -96,6 +96,13 @@ final class LiveProjects {
 				opener.kept(id, locator));
 	}
 
+	// Sends what every open one holds to the worker now. On main.
+	void persist() {
+		for (OpenProject project : live.values()) {
+			project.persist();
+		}
+	}
+
 	// What is open or being opened. On main.
 	Set<String> ids() {
 		Set<String> ids = new HashSet<>(live.keySet());

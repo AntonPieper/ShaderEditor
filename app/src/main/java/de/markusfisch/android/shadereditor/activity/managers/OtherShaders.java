@@ -464,7 +464,9 @@ final class OtherShaders implements FolderSource.Decoration,
 		boolean here = catalog.isHere(shader);
 		CommunityOpening.Done answer = new CommunityOpening.Done() {
 			@Override
-			public void opened(Projects.Shown shown, Index.Shader now) {
+			public void opened(Projects.Shown shown, Index.Shader now,
+					CommunityShaders.Versions versions,
+					Site.Failure instead) {
 				// Null: an older version, which asked the site nothing.
 				if (now != null) {
 					catalog.keep(shader);
@@ -473,6 +475,24 @@ final class OtherShaders implements FolderSource.Decoration,
 					}
 				}
 				done.accept(shown);
+				if (instead != null) {
+					// Without a connection an older one is what one expects.
+					if (instead.why() != Site.Failure.Why.OFFLINE) {
+						tell.accept(activity.getString(why(instead),
+								shader.name()));
+					}
+				} else if (versions != null && versions.waits()) {
+					offer.offer(activity.getString(now == null
+									? R.string.nav_update_waits
+									: R.string.nav_updated, shader.name()),
+							now == null
+									? R.string.nav_open_update
+									: R.string.nav_previous_version,
+							now == null
+									? () -> openUpdate(id, done)
+									: () -> openPrevious(versions.older(),
+											done));
+				}
 			}
 
 			@Override
@@ -481,20 +501,6 @@ final class OtherShaders implements FolderSource.Decoration,
 						Site.Failure.Why.OFFLINE ? failure : null);
 				tell.accept(activity.getString(why(failure), shader.name()));
 				failed.run();
-			}
-
-			@Override
-			public void updateWaits() {
-				offer.offer(activity.getString(R.string.nav_update_waits,
-								shader.name()), R.string.nav_open_update,
-						() -> openUpdate(id, done));
-			}
-
-			@Override
-			public void updated(String older) {
-				offer.offer(activity.getString(R.string.nav_updated,
-								shader.name()), R.string.nav_previous_version,
-						() -> openPrevious(older, done));
 			}
 		};
 		if (newest) {
@@ -815,7 +821,7 @@ final class OtherShaders implements FolderSource.Decoration,
 			for (Index.Shader shader : catalog.unlisted()) {
 				kept.add(Others.kept(Others.row(shader.id(), shader.name(),
 						activity.getString(R.string.nav_by, shader.author()),
-						false, false)));
+						false, false), false));
 			}
 		}
 		List<Listing.Section> sections = new ArrayList<>();
@@ -1011,14 +1017,15 @@ final class OtherShaders implements FolderSource.Decoration,
 		List<Row> rows = new ArrayList<>();
 		for (Index.Shader shader : shaders) {
 			boolean kept = catalog.isKept(shader);
+			boolean update = kept && !catalog.isHere(shader);
 			Row row = Others.row(shader.id(), shader.name(),
-					kept && !catalog.isHere(shader)
+					update
 							? activity.getString(R.string.nav_update)
 							: activity.getString(R.string.nav_by,
 							shader.author()),
 					shader.picture() != null, !kept &&
 							(catalog.isOffline() || catalog.isUnreached()));
-			rows.add(kept ? Others.kept(row) : row);
+			rows.add(kept ? Others.kept(row, update) : row);
 		}
 		return rows;
 	}

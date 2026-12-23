@@ -839,7 +839,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: TextUtils.TruncateAt.END);
 			detail.setText(marked(line, row.placeAt()));
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
-			stress(item, line);
+			stress(item);
 			if (stepping) {
 				// Two lines of text under the picture in every tile, so
 				// that the row is as high for all of them: a name of two
@@ -855,9 +855,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 
 		// That there is an update stands out where the author stood.
-		private void stress(@NonNull Item item, @Nullable String line) {
-			boolean update = itemView.getContext()
-					.getString(R.string.nav_update).equals(line);
+		private void stress(@NonNull Item item) {
+			boolean update = item.marks().contains(Row.Mark.UPDATE);
 			detail.setTypeface(update
 					? Typeface.create("sans-serif-medium", Typeface.NORMAL)
 					: quiet);
@@ -918,7 +917,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: said instanceof Spannable ? Integer.MAX_VALUE : 2);
 			detail.setText(said);
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
-			stress(item, line);
+			stress(item);
 			enters.setVisibility(row.enters() != null
 					? View.VISIBLE
 					: View.GONE);
@@ -1209,8 +1208,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						index(getBindingAdapterPosition()) + 1, items.size()));
 			}
 			for (Row.Mark mark : Row.Mark.values()) {
-				if (item.marks().contains(mark)) {
-					said.add(mark(mark).getContentDescription());
+				View icon = mark(mark);
+				if (icon != null && item.marks().contains(mark)) {
+					said.add(icon.getContentDescription());
 				}
 			}
 			itemView.setContentDescription(TextUtils.join(", ", said));
@@ -1246,7 +1246,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			});
 		}
 
-		@NonNull
+		@Nullable
 		private View mark(@NonNull Row.Mark mark) {
 			return switch (mark) {
 				case UNSAVED -> unsaved;
@@ -1255,6 +1255,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case READ_ONLY -> readOnly;
 				case RUNNING -> running;
 				case KEPT -> kept;
+				case UPDATE -> null;
 			};
 		}
 	}

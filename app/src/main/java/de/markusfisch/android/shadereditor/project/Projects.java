@@ -330,6 +330,8 @@ public final class Projects {
 	/** See {@link CommunityShaders#versions}. On main. */
 	public void communityVersions(Index.Shader shader,
 			Consumer<CommunityShaders.Versions> done) {
+		// What was typed a moment ago counts too.
+		live().persist();
 		QUEUE.execute(() -> {
 			CommunityShaders.Versions versions = community().versions(shader);
 			main.post(() -> done.accept(versions));

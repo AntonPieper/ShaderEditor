@@ -102,9 +102,15 @@ public final class Others {
 						: EnumSet.noneOf(Row.Action.class));
 	}
 
-	/** Row, marked as one that is on the phone. */
-	public static Row kept(Row row) {
+	/**
+	 * Row, marked as one that is on the phone, and where update as one
+	 * the site has another version of.
+	 */
+	public static Row kept(Row row, boolean update) {
 		Set<Row.Mark> marks = EnumSet.of(Row.Mark.KEPT);
+		if (update) {
+			marks.add(Row.Mark.UPDATE);
+		}
 		marks.addAll(row.marks());
 		return new Row(row.key(), row.kind(), row.picture(), row.name(),
 				row.detail(), row.changed(), row.enters(), marks,

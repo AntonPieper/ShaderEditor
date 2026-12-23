@@ -105,6 +105,14 @@ public final class CommunityShaders {
 		}
 		Set<String> inUse = new HashSet<>(open);
 		inUse.add(id);
+		// And the version before it, which is offered with it.
+		for (Recent version : sessions.recent()) {
+			if (isOf(version, shader) &&
+					!sum(version.locator()).equals(sum)) {
+				inUse.add(version.id());
+				break;
+			}
+		}
 		letGo(inUse);
 		return new Shown(id, entry, false);
 	}

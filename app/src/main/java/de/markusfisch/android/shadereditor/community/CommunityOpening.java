@@ -10,8 +10,8 @@ import de.markusfisch.android.shadereditor.project.Projects;
  * Opens the shader of Community that was tapped last: where the version
  * opened last is an older one that holds something of the person's own,
  * that one, else the entry's, fetched when it is not kept, then a project
- * of its own; without an answer the version that is on the phone. One for a screen, on the main
- * thread, where it answers too; it reads nothing there. A shader asked
+ * of its own; where that cannot be had, the version that is on the phone.
+ * One for a screen, on the main thread, where it answers too; it reads nothing there. A shader asked
  * for while another is on its way takes its place. However one ends,
  * opened, failed or cancelled, whoever shows that it is on its way is
  * told.
@@ -41,20 +41,15 @@ public final class CommunityOpening {
 		/**
 		 * Show and run the file shown names, as one that was tapped;
 		 * shader is the entry the site has now, or null where it is an
-		 * older version from the phone.
+		 * older version from the phone. versions is what the phone held
+		 * before, null where that was not asked; instead says why the
+		 * entry's version could not be had and this one is shown for it.
 		 */
-		void opened(Projects.Shown shown, Index.Shader shader);
+		void opened(Projects.Shown shown, Index.Shader shader,
+				CommunityShaders.Versions versions, Site.Failure instead);
 
 		/** Nothing was opened. */
 		void failed(Site.Failure failure);
-
-		/** After opened: an older version ran, though there is an update. */
-		default void updateWaits() {
-		}
-
-		/** After opened: it is an update of the one of session older. */
-		default void updated(String older) {
-		}
 	}
 
 	private final Keeper keeper;
@@ -89,11 +84,9 @@ public final class CommunityOpening {
 			if (turn != mine) {
 				return;
 			} else if (versions.waits() && versions.changed()) {
-				older(versions.older(), mine, () -> fetch(site, mine,
-						versions, done), shown -> {
-					done.opened(shown, null);
-					done.updateWaits();
-				});
+				older(versions.older(), mine,
+						() -> fetch(site, mine, versions, done),
+						shown -> done.opened(shown, null, versions, null));
 			} else {
 				fetch(site, mine, versions, done);
 			}
@@ -141,16 +134,12 @@ public final class CommunityOpening {
 					keeper.keep(fetched, (shown, problem) -> {
 						if (turn != mine) {
 							return;
-						}
-						end();
-						if (problem != null) {
-							done.failed(problem);
+						} else if (problem != null) {
+							failed(mine, versions, problem, done);
 							return;
 						}
-						done.opened(shown, fetched.shader());
-						if (versions != null && versions.waits()) {
-							done.updated(versions.older());
-						}
+						end();
+						done.opened(shown, fetched.shader(), versions, null);
 					});
 				}));
 	}
@@ -161,10 +150,9 @@ public final class CommunityOpening {
 			end();
 			done.failed(failure);
 		};
-		if (failure.why() == Site.Failure.Why.OFFLINE && versions != null &&
-				versions.waits()) {
+		if (versions != null && versions.waits()) {
 			older(versions.older(), mine, told,
-					shown -> done.opened(shown, null));
+					shown -> done.opened(shown, null, versions, failure));
 		} else {
 			told.run();
 		}
