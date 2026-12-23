@@ -222,9 +222,13 @@ public final class OpenProject {
 			implements Moved {
 	}
 
-	// After PARTIAL, look again, see refresh.
-	public record Refused(ProjectStore.Refusal refusal, String reason)
-			implements Moved {
+	// After PARTIAL, look again, see refresh. taken is the name that stopped
+	// a rename of two files, else null.
+	public record Refused(ProjectStore.Refusal refusal, String reason,
+			ProjectPath taken) implements Moved {
+		Refused(ProjectStore.Refusal refusal, String reason) {
+			this(refusal, reason, null);
+		}
 	}
 
 	// Numbered in the order they happened, see events.
@@ -1630,6 +1634,72 @@ public final class OpenProject {
 		});
 	}
 
+	/**
+	 * {@link #rename} from to to and, unless it is null, the file at beside
+	 * to besideTo with it: neither moves when one of the two names is taken.
+	 * done gets what became of from, or why neither was renamed.
+	 */
+	public void rename(ProjectPath from, ProjectPath to, ProjectPath beside,
+			ProjectPath besideTo, Callback<Moved> done) {
+		if (beside == null) {
+			rename(from, to, done);
+			return;
+		}
+		Refused open = refusal(new Journal.Move(beside, besideTo));
+		if (open != null) {
+			main.execute(() -> done.done(new Refused(open.refusal(),
+					open.reason(), besideTo)));
+			return;
+		}
+		worker.execute(() -> {
+			// Where names ignore case, a change of case finds itself.
+			boolean taken = !beside.toString().equalsIgnoreCase(
+					besideTo.toString()) && store.exists(besideTo);
+			main.execute(() -> {
+				if (taken) {
+					done.done(new Refused(ProjectStore.Refusal.EXISTS,
+							"there is already a " + besideTo, besideTo));
+					return;
+				}
+				// Nobody builds while one of the two has its new name.
+				between = true;
+				Callback<Moved> both = moved -> {
+					between = false;
+					done.done(moved);
+					announce();
+				};
+				rename(from, to, first -> {
+					if (!(first instanceof Renamed)) {
+						both.done(naming(first, to));
+						return;
+					}
+					rename(beside, besideTo, second -> {
+						if (!(second instanceof Refused refused)) {
+							both.done(first);
+							return;
+						}
+						rename(to, from, back -> both.done(
+								back instanceof Refused stuck
+										? new Refused(ProjectStore.Refusal.PARTIAL,
+										from + " is " + to + " now, but " +
+												beside + " could not follow (" +
+												refused.reason() + ") nor " + to +
+												" go back: " + stuck.reason())
+										: naming(refused, besideTo)));
+					});
+				});
+			});
+		});
+	}
+
+	// A name that is taken is told with the refusal.
+	private static Moved naming(Moved moved, ProjectPath to) {
+		return moved instanceof Refused refused &&
+				refused.refusal() == ProjectStore.Refusal.EXISTS
+				? new Refused(refused.refusal(), refused.reason(), to)
+				: moved;
+	}
+
 	// The manifests keepProject made. On the worker.
 	private final Set<ProjectPath> made = new HashSet<>();
 
@@ -2481,7 +2551,14 @@ public final class OpenProject {
 	// it too; givenUp: this device has not the memory for every text, so who
 	// else reads it is not known.
 	public record Readers(List<HostDirectives.Reference> lines,
-			List<ProjectPath> users, boolean givenUp) {
+			List<ProjectPath> users, boolean givenUp, ProjectPath beside,
+			List<HostDirectives.Reference> besideLines) {
+		// Also those of beside, which change when it follows.
+		public List<HostDirectives.Reference> all() {
+			List<HostDirectives.Reference> all = new ArrayList<>(lines);
+			all.addAll(besideLines);
+			return all;
+		}
 	}
 
 	/**
@@ -2492,13 +2569,22 @@ public final class OpenProject {
 	public void readers(ProjectPath path, Wanted wanted,
 			Callback<Readers> done) {
 		ProjectPath entry = running;
-		folderTexts(wanted, folder -> worker.execute(orElse(() -> {
-			Readers told = readers(folder, path, entry);
-			if (wanted.wanted()) {
-				main.execute(() -> done.done(told));
-			}
-		}, () -> main.execute(() -> done.done(
-				new Readers(List.of(), List.of(), true))))));
+		ProjectPath other = ShaderLanguage.besideOf(path);
+		folderTexts(wanted, folder -> worker.execute(() -> {
+			// Asked of the storage: known also where the texts do not fit.
+			ProjectPath beside = other != null && store.exists(other)
+					? other : null;
+			orElse(() -> {
+				Readers told = readers(folder, path, entry);
+				Readers all = new Readers(told.lines(), told.users(),
+						told.givenUp(), beside, beside == null ? List.of()
+						: readers(folder, beside, entry).lines());
+				if (wanted.wanted()) {
+					main.execute(() -> done.done(all));
+				}
+			}, () -> main.execute(() -> done.done(new Readers(List.of(),
+					List.of(), true, beside, List.of())))).run();
+		}));
 	}
 
 	private static Readers readers(FolderTexts folder, ProjectPath path,
@@ -2576,7 +2662,8 @@ public final class OpenProject {
 			told.add(0, entry);
 		}
 		return new Readers(lines, told, folder.tooLarge() != null ||
-				folder.texts().isEmpty() && !folder.unread().isEmpty());
+				folder.texts().isEmpty() && !folder.unread().isEmpty(), null,
+				List.of());
 	}
 
 	// Whether path alone makes the project of file, which has <...> lines.
@@ -3538,9 +3625,12 @@ public final class OpenProject {
 		executor.execute(this::announce);
 	}
 
+	// One of two files that are renamed together was.
+	private boolean between;
+
 	private void announce() {
 		pending = false;
-		if (listener != null) {
+		if (!between && listener != null) {
 			listener.run();
 		}
 	}
