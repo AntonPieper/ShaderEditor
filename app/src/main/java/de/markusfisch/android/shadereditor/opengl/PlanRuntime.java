@@ -138,10 +138,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 		this.formats = formats;
 		glesVersion = formats.glesVersion();
 		var targets = this.targets = new PassTarget[passes.size()];
-		outputs = (pass, location, frame) -> targets[pass] == null
+		outputs = (unit, pass, location, frame) -> targets[pass] == null
 				? null
 				: pass == drawing
-						? targets[pass].own(location, frame)
+						? targets[pass].own(unit, location, frame)
 						: initializing || frame == Frame.PREVIOUS
 								? targets[pass].completed(location)
 								: targets[pass].drawn(location);
@@ -274,9 +274,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 					? new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
 					"steps=" + target.steps() + " runs this pass " +
 							target.steps() + " times a frame, but it reads " +
-							"neither backbuffer nor itself with " +
-							"frame=previous, so a run draws what the run " +
-							"before did; remove steps=", target.file(),
+							"neither backbuffer nor itself, so a run draws " +
+							"what the run before did; remove steps=",
+					target.file(),
 					target.line())
 					: passes.get(i).frameWithoutHighp(target.steps());
 			if (warning != null) {

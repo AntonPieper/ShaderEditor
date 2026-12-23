@@ -221,10 +221,10 @@ public class PassLevelsTest {
 	// Without levels= nothing is as in a texture with levels.
 	@Test
 	public void aPassWithoutLevelsMakesTheCallsItMade() {
-		var engine = engine("size=8x8", CLOCK);
+		var engine = engine("size=8x8 levels=1", CLOCK);
 		a(engine, 2);
 		assertFalse(engine.device.calls.toString().contains(
-				"allocateLevels"));
+				"Levels"));
 		assertEquals(1, targets(engine));
 	}
 
@@ -245,6 +245,76 @@ public class PassLevelsTest {
 		assertEquals(1, errors(blended).size());
 		assertTrue(errors(blended).get(0).startsWith("main.frag:1 a reads " +
 				"a.frag, a target in format=r32f, with a linear filter"));
+	}
+
+	// One that follows the screen draws the levels it has at this size.
+	@Test
+	public void aSmallPictureHasFewerLevels() {
+		var engine = engine("levels=10", SELF, CLOCK);
+		for (int[] size : new int[][]{{135, 300, 9}, {1080, 2400, 10},
+				{8, 5, 4}, {1, 1, 1}}) {
+			assertEquals(ShaderSwap.Allocation.MADE,
+					engine.resize(size[0], size[1]));
+			int from = engine.draws("a.frag").size();
+			engine.draw(0);
+			var draws = engine.draws("a.frag");
+			assertEquals(size[2], draws.size() - from);
+			assertEquals(size[0] + "x" + size[1],
+					draws.get(from).viewport());
+			for (var draw : draws.subList(from, draws.size())) {
+				assertDrawsNoLevelItReads(draw);
+			}
+		}
+		assertEquals(List.of(), errors(engine));
+	}
+
+	// Without levels= a pass of several runs reads them by the same rule.
+	@Test
+	public void theRunsOfStepsReadTheRunBeforeWithoutFrame() {
+		for (String target : List.of("size=8x8 steps=3",
+				"size=8x8 steps=3 levels=1")) {
+			var engine = engine(target, SELF);
+			assertEquals(List.of(), engine.diagnostics);
+			int unit = engine.unit("a.frag", "before");
+			var draws = a(engine, 2);
+			assertEquals(6, draws.size());
+			for (int i = 0; i < 6; ++i) {
+				int read = draws.get(i).units().get(unit);
+				assertEquals(i % 3 == 0 ? FakeGlDevice.EMPTY
+						: draws.get(i - 1).target(), read);
+				assertNotEquals(draws.get(i).target(), read);
+			}
+		}
+	}
+
+	// An engine value of a sampler's name is never written into it, which
+	// would send it to another texture.
+	@Test
+	public void aSamplerNamedAsAValueIsReadAsTheInputItIs() {
+		var engine = new FakeEngine(prepare(
+				"main.frag", lines("#pragma se input \"a.frag\"",
+						"uniform sampler2D level;",
+						"#pragma se input \"b.frag\"",
+						"uniform sampler2D time;", MAIN),
+				"a.frag", MAIN, "b.frag", MAIN), 3);
+		engine.resize(8, 4);
+		engine.draw(0);
+		assertEquals(List.of(), engine.diagnostics);
+		var main = engine.draws("main.frag").get(0);
+		assertFalse(main.uniforms().containsKey("level"));
+		assertFalse(main.uniforms().containsKey("time"));
+		assertEquals(engine.draws("a.frag").get(0).target(), (int) main
+				.units().get(engine.unit("main.frag", "level")));
+		assertEquals(engine.draws("b.frag").get(0).target(), (int) main
+				.units().get(engine.unit("main.frag", "time")));
+	}
+
+	// Of itself it reads one level alone, so there is nothing to blend.
+	@Test
+	public void itsOwnLevelsAreNeverBlended() {
+		assertEquals(List.of(), errors(engine("size=8x8 levels=3 " +
+				"format=r32f", lines("#pragma se input \"a.frag\" " +
+				"mipmap=linear", "uniform sampler2D before;"))));
 	}
 
 	private static void assertDrawsNoLevelItReads(@NonNull Draw draw) {

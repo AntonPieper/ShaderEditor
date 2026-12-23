@@ -25,7 +25,7 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 //
 // With levels= each texture has mip levels, all drawn by the pass, steps=
 // times each; a pass without is one of one level. What such a pass reads
-// of itself is one level, which GL sets on the texture (readLevels), so it
+// of itself is one level, which GL keeps with the texture (readLevels), so it
 // never reads the level it draws into. Who else reads it sees them all.
 final class PassTarget {
 	@NonNull
@@ -84,7 +84,7 @@ final class PassTarget {
 			}
 		}
 		textures = new GlTexture2D[locations.length][count];
-		framebuffers = new GlFramebuffer[count][target.levels()];
+		framebuffers = new GlFramebuffer[count][target.levels(size)];
 		previous = history ? 1 : 0;
 		spare = count > previous + 1 ? previous + 1 : -1;
 	}
@@ -105,7 +105,7 @@ final class PassTarget {
 		var format = target.format();
 		var pass = new PassTarget(device, size, target, count, history,
 				read);
-		int levels = target.levels();
+		int levels = pass.levels();
 		pass.mipmaps = mipmaps;
 		for (int i = 0; i < count; ++i) {
 			String message = null;
@@ -195,7 +195,7 @@ final class PassTarget {
 			@NonNull RenderPlan.Size size, int count, boolean history,
 			int read, int mipmaps) {
 		return this.size.equals(size) && format == target.format() &&
-				levels() == target.levels() &&
+				levels() == target.levels(size) &&
 				up == (target.order() == HostDirective.Order.UP) &&
 				framebuffers.length == count && this.history == history &&
 				this.read == read &&
@@ -239,7 +239,8 @@ final class PassTarget {
 			for (int i = 0; before >= 0 && i < textures[slot].length; ++i) {
 				var picture = from.textures[before][i];
 				for (int l = 0; l < levels(); ++l) {
-					picture.readLevels(l, l);
+					int read = Math.min(l, from.levels() - 1);
+					device.readLevels(0, picture, read, read);
 					device.applySampling(picture, sampling);
 					stretchInto(pipeline, picture, slot, i, l);
 				}
@@ -331,7 +332,7 @@ final class PassTarget {
 	void finish() {
 		for (var slot : textures) {
 			for (var texture : slot) {
-				texture.readAllLevels();
+				device.readLevels(0, texture, 0, levels() - 1);
 			}
 		}
 	}
@@ -341,7 +342,8 @@ final class PassTarget {
 	// first; else the level it draws, of its run before or, in the first,
 	// of the frame before.
 	@Nullable
-	GlTexture2D own(int location, @NonNull HostDirective.Frame frame) {
+	GlTexture2D own(int unit, int location,
+			@NonNull HostDirective.Frame frame) {
 		boolean previousFrame = frame == HostDirective.Frame.PREVIOUS &&
 				!again;
 		if (!previousFrame && ran < 0) {
@@ -349,7 +351,7 @@ final class PassTarget {
 		}
 		var texture = textures[slot(location)][previousFrame ? previous : ran];
 		int read = previousFrame ? level : ranLevel;
-		texture.readLevels(read, read);
+		device.readLevels(unit, texture, read, read);
 		return texture;
 	}
 
