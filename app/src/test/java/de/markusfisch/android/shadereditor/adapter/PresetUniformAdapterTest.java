@@ -46,6 +46,7 @@ public class PresetUniformAdapterTest {
 				"inclination",
 				"inclinationMatrix",
 				"lastNotificationTime",
+				"level",
 				"light",
 				"linear",
 				"magnetic",

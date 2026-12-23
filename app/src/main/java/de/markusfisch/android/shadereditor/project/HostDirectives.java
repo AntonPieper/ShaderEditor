@@ -327,9 +327,9 @@ public record HostDirectives(
 			TextureKind texture = SAMPLER_TYPES.get(type);
 			TextureKind sampler = builtins.samplers().get(name);
 			if (word != null) {
-				if (builtins.names().contains(name)) {
-					error(at, name + " is reserved for a builtin uniform, " +
-							"rename the uniform to bind the " + word);
+				if (sampler != null) {
+					error(at, name + " is an engine sampler, rename the " +
+							"uniform to bind the " + word);
 				}
 			} else if (source == null && sampler != null && sampler != texture) {
 				String builtin = keyword(sampler);
@@ -339,9 +339,9 @@ public record HostDirectives(
 				error(at, name + " is not an engine sampler, add a path " +
 						"such as #pragma se input \"assets/" + name +
 						".png\"");
-			} else if (source != null && builtins.names().contains(name)) {
-				error(at, name + " is reserved for a builtin uniform, " +
-						"rename the uniform to bind " + source);
+			} else if (source != null && sampler != null) {
+				error(at, name + " is an engine sampler, rename the " +
+						"uniform to bind " + source);
 			}
 			if (diagnostics.size() > errors) {
 				return false;

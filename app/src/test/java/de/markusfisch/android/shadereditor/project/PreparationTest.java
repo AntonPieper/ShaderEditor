@@ -25,6 +25,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
+import de.markusfisch.android.shadereditor.project.HostDirective.Order;
 import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
 import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Pass;
@@ -81,13 +82,13 @@ public class PreparationTest {
 								path("main.frag"), 6)),
 				main.inputs());
 		assertEquals(new RenderPlan.Target(0.5, 0, 0, Format.RGBA8,
-				Filter.LINEAR, 0, 1, path("main.frag"), 8), main.target());
+				Filter.LINEAR, 0, 1, 1, Order.DOWN, path("main.frag"), 8), main.target());
 		assertEquals(Source.pass(0),
 				plan.passes().get(1).inputs().get(0).source());
 		assertEquals(Source.pass(0),
 				plan.passes().get(2).inputs().get(0).source());
 		assertEquals(new RenderPlan.Target(1, 0, 0, Format.RGBA8,
-				Filter.NEAREST, 0, 1, path("pass/d.glsl"), 0),
+				Filter.NEAREST, 0, 1, 1, Order.DOWN, path("pass/d.glsl"), 0),
 				plan.passes().get(0).target());
 		for (Pass pass : plan.passes()) {
 			assertTrue(pass.perFrame());
@@ -856,7 +857,7 @@ public class PreparationTest {
 		assertEquals(List.of("Song.frag"), programFiles(sound.plan()));
 		Pass pass = sound.plan().passes().get(0);
 		assertEquals(new RenderPlan.Target(1, 256, 1, Format.RGBA16F,
-				Filter.NEAREST, 0, 1, path("Song.frag"), 0), pass.target());
+				Filter.NEAREST, 0, 1, 1, Order.DOWN, path("Song.frag"), 0), pass.target());
 		assertTrue(pass.history());
 		assertEquals(Source.image(path("wave.png")),
 				pass.inputs().get(0).source());
@@ -1049,6 +1050,24 @@ public class PreparationTest {
 		assertTrue(error.message(), error.message().contains(expected));
 		assertEquals(path(file), error.file());
 		assertEquals(line, error.line());
+	}
+
+	// GL reads a level past the first only with a mipmap filter; what a
+	// pass reads of itself is one level.
+	@Test
+	public void aPassOfLevelsIsReadWithMipmapsUnlessTheLineSaysOtherwise() {
+		RenderPlan plan = prepare(new MemoryProjectFiles()
+				.put("main.frag", lines(input("a.frag", "a"),
+						"#pragma se input \"a.frag\" mipmap=none",
+						"uniform sampler2D b;", MAIN))
+				.put("a.frag", lines("#pragma se target levels=3",
+						input("a.frag", "self"), MAIN))).plan();
+		assertEquals(Mipmap.NONE,
+				plan.passes().get(0).inputs().get(0).sampling().mipmap());
+		assertEquals(Mipmap.NEAREST,
+				plan.passes().get(1).inputs().get(0).sampling().mipmap());
+		assertEquals(Mipmap.NONE,
+				plan.passes().get(1).inputs().get(1).sampling().mipmap());
 	}
 
 	private static Preparation prepare(ProjectFiles files, String entry) {

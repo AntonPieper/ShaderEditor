@@ -42,6 +42,9 @@ public record HostDirective(
 	// Which way up the screen is held while the picture is alone on it.
 	public enum Orientation {PORTRAIT, LANDSCAPE}
 	public enum Mipmap {NONE, NEAREST, LINEAR}
+	// In which order a pass draws the levels of its target: from the whole
+	// target to the smallest, or back up.
+	public enum Order {DOWN, UP}
 	public enum Wrap {CLAMP, REPEAT, MIRROR}
 	// How what a vertex shader draws meets what is drawn already: summed,
 	// or covering it by its alpha.
@@ -133,7 +136,8 @@ public record HostDirective(
 
 	/**
 	 * width and height are set together by size=; fps is the most often
-	 * it is drawn a second, steps how many times it runs when it is.
+	 * it is drawn a second, steps how many times it runs when it is,
+	 * levels how many mip levels of it are drawn, in order.
 	 */
 	public record Target(
 			ProjectPath file,
@@ -146,6 +150,8 @@ public record HostDirective(
 			Filter present,
 			Integer fps,
 			Integer steps,
+			Integer levels,
+			Order order,
 			Orientation orientation) {
 	}
 
@@ -181,7 +187,7 @@ public record HostDirective(
 			"frame", "filter", "min", "mag", "mipmap", "wrap", "output");
 	static final List<String> TARGET_KEYS = List.of(
 			"scale", "size", "format", "initial", "present", "fps", "steps",
-			"orientation");
+			"levels", "order", "orientation");
 	static final List<String> CONTROL_KEYS = List.of(
 			"min", "max", "choices");
 	static final List<String> DRAW_KEYS = List.of(
@@ -191,10 +197,12 @@ public record HostDirective(
 			"model", "fit");
 	/** Most vertices the passes of a build draw in a frame, copies too. */
 	public static final int MAX_VERTICES = 1000000;
-	static final int MAX_FPS = 240;
+	public static final int MAX_FPS = 240;
 	/** Most runs of one pass in a frame, and of all passes of a build. */
 	public static final int MAX_STEPS = 64;
 	public static final int MAX_RUNS = 256;
+	/** More than the largest texture of any device has. */
+	private static final int MAX_LEVELS = 16;
 	private static final Pattern MISSPELLED = Pattern.compile(
 			"se(\\.|::|_)(input|target|control|draw|sound)\\b.*", Pattern.DOTALL);
 	// se input, target, control, draw or sound behind other text: the
@@ -447,8 +455,14 @@ public record HostDirective(
 				initialPath = path(initial);
 			}
 			Filter present = choice(options, "present", Filter.values());
-			Integer fps = fps(options.get("fps"));
-			Integer steps = steps(options.get("steps"));
+			Integer fps = whole(options, "fps", MAX_FPS, 30);
+			Integer steps = whole(options, "steps", MAX_STEPS, 8);
+			Integer levels = whole(options, "levels", MAX_LEVELS, 7);
+			Order order = choice(options, "order", Order.values());
+			if (order != null && !options.containsKey("levels")) {
+				error("order= says how levels= are drawn, write both, " +
+						"for example levels=7 order=up");
+			}
 			Orientation orientation = choice(options, "orientation",
 					Orientation.values());
 			if (diagnostics.size() == errors) {
@@ -456,7 +470,7 @@ public record HostDirective(
 						size != null ? size[0] : null,
 						size != null ? size[1] : null,
 						format, initialPath, present, fps, steps,
-						orientation);
+						levels, order, orientation);
 			}
 		}
 
@@ -662,40 +676,26 @@ public record HostDirective(
 			return scale.doubleValue();
 		}
 
-		private Integer fps(String value) {
+		// A whole number from 1 to max, else null and an error that shows
+		// example.
+		private Integer whole(Map<String, String> options, String key,
+				int max, int example) {
+			String value = options.get(key);
 			if (value == null) {
 				return null;
 			} else if (!WHOLE.matcher(value).matches()) {
-				error("Invalid fps=" + value + ", write a whole number " +
-						"such as fps=30");
+				error("Invalid " + key + "=" + value + ", write a whole " +
+						"number such as " + key + "=" + example);
 				return null;
 			}
-			BigDecimal fps = new BigDecimal(value);
-			if (fps.signum() == 0 ||
-					fps.compareTo(BigDecimal.valueOf(MAX_FPS)) > 0) {
-				error("fps=" + value + " must be at least 1 and at most " +
-						MAX_FPS);
+			BigDecimal number = new BigDecimal(value);
+			if (number.signum() == 0 ||
+					number.compareTo(BigDecimal.valueOf(max)) > 0) {
+				error(key + "=" + value + " must be at least 1 and at most " +
+						max);
 				return null;
 			}
-			return fps.intValue();
-		}
-
-		private Integer steps(String value) {
-			if (value == null) {
-				return null;
-			} else if (!WHOLE.matcher(value).matches()) {
-				error("Invalid steps=" + value + ", write a whole number " +
-						"such as steps=8");
-				return null;
-			}
-			BigDecimal steps = new BigDecimal(value);
-			if (steps.signum() == 0 ||
-					steps.compareTo(BigDecimal.valueOf(MAX_STEPS)) > 0) {
-				error("steps=" + value + " must be at least 1 and at most " +
-						MAX_STEPS);
-				return null;
-			}
-			return steps.intValue();
+			return number.intValue();
 		}
 
 		private int[] size(String value) {

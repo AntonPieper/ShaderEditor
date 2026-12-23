@@ -101,7 +101,7 @@ public final class HostCompletion {
 			"frame", "output", "filter", "wrap", "min", "mag", "mipmap");
 	static final List<String> TARGET_OPTIONS = List.of(
 			"scale", "size", "format", "initial", "present", "fps", "steps",
-			"orientation");
+			"levels", "order", "orientation");
 	static final List<String> CONTROL_OPTIONS = List.of(
 			"min", "max", "choices");
 	private static final List<String> COMMANDS = List.of("input", "target",
@@ -571,6 +571,7 @@ public final class HostCompletion {
 			return switch (key) {
 				case "scale" -> !tokens.has("size");
 				case "size" -> !tokens.has("scale");
+				case "order" -> tokens.has("levels");
 				default -> true;
 			};
 		}
@@ -611,6 +612,8 @@ public final class HostCompletion {
 					"0.03125");
 			case "fps" -> List.of("60", "30", "20", "15", "5", "1");
 			case "steps" -> List.of("32", "16", "8", "4", "2");
+			case "levels" -> List.of("10", "8", "6", "4", "2");
+			case "order" -> names(HostDirective.Order.values());
 			case "output" -> outputsOf(line, tokens, file, listing);
 			case "blend" -> names(HostDirective.Blend.values());
 			case "format" -> names(

@@ -181,6 +181,18 @@ final class ShaderRenderPipeline {
 		this.fit = fit;
 	}
 
+	// Whether present() would show the running pass as it was drawn: no
+	// limit and no fit.
+	boolean showsAsDrawn() {
+		return limit <= 0f && fit == null;
+	}
+
+	// The running pass drew into the surface itself; picture is its
+	// texture, for thumbnails once that holds the frame.
+	void shown(@NonNull GlTexture2D picture) {
+		presented = picture;
+	}
+
 	@Nullable
 	GlTexture2D picture() {
 		return presented;

@@ -214,7 +214,10 @@ public record RunningPasses(@NonNull List<Row> rows) {
 						!words.contains(source.word())) {
 					words.add(source.word());
 				}
-				if (source.kind() == Source.Kind.PASS) {
+				// What a pass draws from its own runs is within its row.
+				if (source.kind() == Source.Kind.PASS &&
+						(source.pass() != index ||
+								input.frame() == Frame.PREVIOUS)) {
 					reads.add(new Read(rowOf[source.pass()],
 							input.frame() == Frame.PREVIOUS
 									? ReadKind.LAST_FRAME

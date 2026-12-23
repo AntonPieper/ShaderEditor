@@ -52,6 +52,7 @@
 	<string name="run_mode">執行模式</string>
 	<string name="update_delay">更新延遲</string>
 	<string name="text_size">字型大小</string>
+	<string name="number_text_size_label">字型大小（sp）</string>
 	<string name="font">字型</string>
 	<string name="font_licences">字型授權</string>
 	<string name="use_ligatures">啟用連字 (Ligatures)</string>
@@ -124,6 +125,7 @@
 
 	<string name="uniform_format">%1$s (%2$s)</string>
 	<string name="resolution_in_pixels">渲染表面的像素解析度</string>
+	<string name="level_drawn">帶 levels= 的渲染通道正在繪製的目標細節層級，0 為整個目標</string>
 	<string name="rendered_runtime">算繪執行時間（秒），不含暫停時間</string>
 	<string name="time_in_seconds_since_load">自載入後的執行時間（秒）</string>
 	<string name="int_seconds_since_load">自載入後的整秒時間</string>
@@ -694,7 +696,6 @@
 	<string name="passes_size_chip_spoken">%1$s, %2$d by %3$d</string>
 	<string name="passes_size_fixed">Fixed size</string>
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
-	<string name="passes_size_other">Other…</string>
 	<string name="passes_error">error</string>
 	<string name="passes_warning">warning</string>
 	<string name="passes_starts_from">Starts from</string>
@@ -717,6 +718,20 @@
 	<string name="passes_limit">At most %1$d fps</string>
 	<string name="passes_limit_none">None</string>
 	<string name="passes_limit_menu">Frame rate limit</string>
+	<string name="passes_size_title">尺寸</string>
+	<string name="number_quality_label">螢幕比例</string>
+	<string name="number_size_label">比例或像素</string>
+	<string name="number_quality_range" formatted="false">0.01 到 2，例如 0.4、40 % 或 2/5</string>
+	<string name="number_size_range" formatted="false">最大為 1，例如 0.4、40 % 或 2/5，或像素如 432x960</string>
+	<string name="number_too_large">%1$d × %2$d 超過此裝置支援的 %3$d</string>
+	<string name="number_set">設定</string>
+	<string name="number_other">其他…</string>
+	<string name="number_range">%1$d 到 %2$d</string>
+	<string name="number_range_file">%1$d 到 %2$d。%3$s 中為 %4$d。</string>
+	<string name="passes_limit_field">每秒影格數</string>
+	<string name="passes_limit_screen">此螢幕最多顯示 %1$d</string>
+	<string name="number_above_zero">大於 0 的數</string>
+	<string name="number_whole_above_zero">大於 0 的整數</string>
 	<string name="passes_a11y_itself">itself</string>
 	<string name="passes_a11y_last">%1$s last frame</string>
 	<string name="passes_a11y_first">%1$s first frame</string>
@@ -732,7 +747,6 @@
 	<string name="tuning_done">Done</string>
 	<string name="tuning_step">Step %1$s</string>
 	<string name="tuning_step_title">Step</string>
-	<string name="tuning_step_other">Other…</string>
 	<string name="tuning_decrease">Decrease by %1$s</string>
 	<string name="tuning_increase">Increase by %1$s</string>
 	<string name="tuning_not_a_number">Not a number of this type</string>

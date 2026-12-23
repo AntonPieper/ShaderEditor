@@ -252,7 +252,11 @@ public record RenderPlan(
 				Filter.NEAREST, Mipmap.NONE, Wrap.CLAMP, Wrap.CLAMP);
 		/** The same with its base filter for the mipmap filter. */
 		public Sampling withoutMipmap() {
-			return new Sampling(min, mag, Mipmap.NONE, wrapS, wrapT);
+			return withMipmap(Mipmap.NONE);
+		}
+
+		public Sampling withMipmap(Mipmap mipmap) {
+			return new Sampling(min, mag, mipmap, wrapS, wrapT);
 		}
 
 		/** The camera samplers' existing default. */
@@ -307,6 +311,9 @@ public record RenderPlan(
 	 * @param fps     the most often the pass is drawn a second, and of the
 	 *                running shader the whole picture; 0 for every frame
 	 * @param steps   how many times it runs when it is drawn, from 1
+	 * @param levels  how many mip levels of its target it draws, each
+	 *                steps times, from 1
+	 * @param order   which of them comes first
 	 * @param file    the pass file when there is no target directive
 	 * @param line    of the directive, from 1, or 0
 	 */
@@ -318,13 +325,15 @@ public record RenderPlan(
 			Filter present,
 			int fps,
 			int steps,
+			int levels,
+			HostDirective.Order order,
 			ProjectPath file,
 			int line) {
 		// target may be null.
 		public static Target of(HostDirective.Target target, ProjectPath file) {
 			if (target == null) {
 				return new Target(1, 0, 0, Format.RGBA8, Filter.NEAREST,
-						0, 1, file, 0);
+						0, 1, 1, HostDirective.Order.DOWN, file, 0);
 			}
 			boolean fixed = target.width() != null;
 			return new Target(
@@ -335,6 +344,9 @@ public record RenderPlan(
 					target.present() != null ? target.present() : Filter.NEAREST,
 					target.fps() != null ? target.fps() : 0,
 					target.steps() != null ? target.steps() : 1,
+					target.levels() != null ? target.levels() : 1,
+					target.order() != null ? target.order()
+							: HostDirective.Order.DOWN,
 					target.file(), target.line());
 		}
 
@@ -354,7 +366,22 @@ public record RenderPlan(
 						", the largest texture this device supports", file,
 						line);
 			}
+			if (isFixed() && levels > size.levels()) {
+				return ProjectParseResult.error("levels=" + levels +
+						" does not fit a target of " + size.width + "x" +
+						size.height + ", which halves down to 1x1 in " +
+						size.levels() + "; write levels=" + size.levels() +
+						" or less", file, line);
+			}
 			return ProjectParseResult.success(size);
+		}
+
+		/**
+		 * How many levels are drawn of a target of this size. One that
+		 * follows the screen has fewer on a small one.
+		 */
+		public int levels(Size size) {
+			return Math.min(levels, size.levels());
 		}
 
 		// A written scale has at most six digits after the point, so in
@@ -366,6 +393,18 @@ public record RenderPlan(
 	}
 
 	public record Size(int width, int height) {
+		/** Of a mip level, as GL has it: halved, rounded down, from 1. */
+		public Size level(int level) {
+			return new Size(Math.max(1, width >> level),
+					Math.max(1, height >> level));
+		}
+
+		/** How many mip levels it has, itself the first. */
+		public int levels() {
+			return 32 - Integer.numberOfLeadingZeros(
+					Math.max(width, height));
+		}
+
 		// As the engine has always computed it, or why it is invalid.
 		public static ProjectParseResult<Size> project(
 				int surfaceWidth,

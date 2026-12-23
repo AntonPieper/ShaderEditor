@@ -22,6 +22,11 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 // that writes several out variables has such textures for each one that
 // is read, drawn into together, the one at a location in the attachment
 // of that number; they always belong to the same frame and run.
+//
+// With levels= each texture has mip levels, all drawn by the pass, steps=
+// times each; a pass without is one of one level. What such a pass reads
+// of itself is one level, which GL keeps with the texture (readLevels), so it
+// never reads the level it draws into. Who else reads it sees them all.
 final class PassTarget {
 	@NonNull
 	private final GlDevice device;
@@ -34,19 +39,27 @@ final class PassTarget {
 	@NonNull
 	private final int[] locations;
 	private final int read;
+	// By texture, then by level.
 	@NonNull
-	private final GlFramebuffer[] framebuffers;
+	private final GlFramebuffer[][] framebuffers;
+	private final boolean up;
 	@NonNull
 	private final HostDirective.Format format;
 	// The out variables with mipmaps, as bits; only what is read with
 	// them costs a call.
 	private int mipmaps;
 	private int current;
-	// Of completed(), and of what holds the run before in a frame of
-	// several runs; the same as current without a second texture, and
-	// spare is -1 without a third.
+	// Of completed(), the same as current without a history, and of the
+	// texture the runs of a frame take turns with, -1 where they do not.
 	private int previous;
-	private int spare = -1;
+	private int spare;
+	// What start() was told: the level drawn into, and the texture and
+	// level of the run just before, -1 for none in this frame.
+	private int level;
+	private int ran = -1;
+	private int ranLevel;
+	private boolean again;
+	private final boolean history;
 	// The builds that draw into it: the one it was made for, and the
 	// build that goes on from that one, until either is released.
 	private int owners = 1;
@@ -54,13 +67,16 @@ final class PassTarget {
 	private PassTarget(
 			@NonNull GlDevice device,
 			@NonNull RenderPlan.Size size,
-			@NonNull HostDirective.Format format,
+			@NonNull RenderPlan.Target target,
 			int count,
+			boolean history,
 			int read) {
 		this.device = device;
 		this.size = size;
-		this.format = format;
+		this.format = target.format();
+		this.history = history;
 		this.read = read;
+		up = target.order() == HostDirective.Order.UP;
 		locations = new int[Integer.bitCount(read)];
 		for (int slot = 0, at = 0; slot < locations.length; ++at) {
 			if ((read & 1 << at) != 0) {
@@ -68,9 +84,9 @@ final class PassTarget {
 			}
 		}
 		textures = new GlTexture2D[locations.length][count];
-		framebuffers = new GlFramebuffer[count];
-		previous = count > 1 ? 1 : 0;
-		spare = count > 2 ? 2 : -1;
+		framebuffers = new GlFramebuffer[count][target.levels(size)];
+		previous = history ? 1 : 0;
+		spare = count > previous + 1 ? previous + 1 : -1;
 	}
 
 	// Returns null and adds why when it cannot be drawn into. Where the
@@ -81,33 +97,46 @@ final class PassTarget {
 			@NonNull RenderPlan.Target target,
 			@NonNull RenderPlan.Size size,
 			int count,
+			boolean history,
 			int read,
 			int mipmaps,
 			@NonNull TargetFormats formats,
 			@NonNull List<ProjectDiagnostic> errors) {
 		var format = target.format();
-		var pass = new PassTarget(device, size, format, count, read);
+		var pass = new PassTarget(device, size, target, count, history,
+				read);
+		int levels = pass.levels();
 		pass.mipmaps = mipmaps;
 		for (int i = 0; i < count; ++i) {
 			String message = null;
 			for (int slot = 0; slot < pass.locations.length; ++slot) {
 				var texture = pass.textures[slot][i] = device.createTexture2D();
-				var made = device.allocateTexture2D(texture, size.width(),
-						size.height(), formats.internalFormat(format),
-						formats.layout(format), formats.type(format));
+				var made = levels > 1
+						? device.allocateLevels(texture, size.width(),
+								size.height(), levels,
+								formats.internalFormat(format))
+						: device.allocateTexture2D(texture, size.width(),
+								size.height(), formats.internalFormat(format),
+								formats.layout(format), formats.type(format));
 				message = message != null ? message : made;
 				device.applySampling(texture, Sampling.PASS);
 			}
-			var framebuffer = pass.framebuffers[i] = device.createFramebuffer();
-			for (int slot = 0; message == null &&
-					slot < pass.locations.length; ++slot) {
-				message = device.attachColor(framebuffer,
-						pass.textures[slot][i], pass.locations[slot]);
+			int status = GLES20.GL_FRAMEBUFFER_COMPLETE;
+			for (int level = 0; level < levels && message == null &&
+					status == GLES20.GL_FRAMEBUFFER_COMPLETE; ++level) {
+				var framebuffer = pass.framebuffers[i][level] =
+						device.createFramebuffer();
+				for (int slot = 0; message == null &&
+						slot < pass.locations.length; ++slot) {
+					message = device.attachColor(framebuffer,
+							pass.textures[slot][i], pass.locations[slot],
+							level);
+				}
+				if (message == null && read != 1) {
+					device.drawBuffers(framebuffer, read);
+				}
+				status = device.checkFramebufferStatus(framebuffer);
 			}
-			if (message == null && read != 1) {
-				device.drawBuffers(framebuffer, read);
-			}
-			int status = device.checkFramebufferStatus(framebuffer);
 			if (message != null || status != GLES20.GL_FRAMEBUFFER_COMPLETE) {
 				device.bindFramebuffer(null);
 				pass.release();
@@ -144,7 +173,7 @@ final class PassTarget {
 		}
 		for (int i = 0; i < pass.textures.length; ++i) {
 			for (var texture : pass.textures[i]) {
-				texture.setMipmaps(pass.mipmapped(i));
+				texture.setMipmaps(levels > 1 || pass.mipmapped(i));
 			}
 		}
 		return pass;
@@ -163,10 +192,13 @@ final class PassTarget {
 	// A pass whose out variables read are not the same is made again with
 	// all of them, so that they never belong to different runs.
 	boolean fits(@NonNull RenderPlan.Target target,
-			@NonNull RenderPlan.Size size, int count, int read,
-			int mipmaps) {
+			@NonNull RenderPlan.Size size, int count, boolean history,
+			int read, int mipmaps) {
 		return this.size.equals(size) && format == target.format() &&
-				framebuffers.length == count && this.read == read &&
+				levels() == target.levels(size) &&
+				up == (target.order() == HostDirective.Order.UP) &&
+				framebuffers.length == count && this.history == history &&
+				this.read == read &&
 				this.mipmaps == mipmaps;
 	}
 
@@ -197,8 +229,7 @@ final class PassTarget {
 	}
 
 	// Every texture of from, which has as many, stretched into its own:
-	// the pass goes on from them at this size. A pass of several outputs
-	// goes on in each of them, through a framebuffer of that texture only.
+	// the pass goes on from them at this size, in each output and level.
 	void goOnFrom(@NonNull PassTarget from,
 			@NonNull ShaderRenderPipeline pipeline,
 			@NonNull Sampling sampling) {
@@ -206,13 +237,12 @@ final class PassTarget {
 			int before = from.has(locations[slot])
 					? from.slot(locations[slot]) : -1;
 			for (int i = 0; before >= 0 && i < textures[slot].length; ++i) {
-				device.applySampling(from.textures[before][i], sampling);
-				if (read == 1) {
-					pipeline.stretch(from.textures[before][i],
-							framebuffers[i]);
-				} else {
-					stretchInto(pipeline, from.textures[before][i],
-							textures[slot][i]);
+				var picture = from.textures[before][i];
+				for (int l = 0; l < levels(); ++l) {
+					int read = Math.min(l, from.levels() - 1);
+					device.readLevels(0, picture, read, read);
+					device.applySampling(picture, sampling);
+					stretchInto(pipeline, picture, slot, i, l);
 				}
 				if (mipmapped(slot)) {
 					device.updateMipmap(textures[slot][i]);
@@ -222,13 +252,20 @@ final class PassTarget {
 		current = from.current;
 		previous = from.previous;
 		spare = from.spare;
+		from.finish();
 	}
 
-	// What picture shows, stretched into texture alone.
+	// What picture shows, stretched into a level of one texture: of several
+	// outputs through a framebuffer of that texture only.
 	private void stretchInto(@NonNull ShaderRenderPipeline pipeline,
-			@NonNull GlTexture2D picture, @NonNull GlTexture2D texture) {
+			@NonNull GlTexture2D picture, int slot, int i, int level) {
+		if (read == 1) {
+			pipeline.stretch(picture, framebuffers[i][level]);
+			return;
+		}
 		var framebuffer = device.createFramebuffer();
-		if (device.attachColor(framebuffer, texture) == null) {
+		if (device.attachColor(framebuffer, textures[slot][i], 0, level) ==
+				null) {
 			pipeline.stretch(picture, framebuffer);
 		}
 		device.bindFramebuffer(null);
@@ -257,51 +294,87 @@ final class PassTarget {
 		return textures[slot(location)][previous];
 	}
 
-	// What holds the previous frame until swap().
-	@NonNull
-	GlFramebuffer history() {
-		return framebuffers[previous];
+	int levels() {
+		return framebuffers[0].length;
 	}
 
-	// Before each run of a frame but the first: the run drawn last stays
-	// to be read, lastRun(), and the next draws into the texture the run
-	// before it drew into.
-	void nextRun() {
-		if (spare >= 0) {
-			int run = current;
+	// Before each run of a frame: at counts the levels as they are drawn,
+	// run the runs of each. Runs that read one another take turns in two
+	// textures, so that every level ends in the same one: with an even
+	// number of runs its first begins in the other again.
+	void start(int at, int run, int runs) {
+		boolean first = at == 0 && run == 0;
+		ran = first ? -1 : current;
+		ranLevel = level;
+		again = run > 0;
+		level = up ? levels() - 1 - at : at;
+		if (spare >= 0 && !first && (again || runs % 2 == 0)) {
 			current = spare;
-			spare = run;
+			spare = ran;
+			previous = history ? previous : current;
 		}
 	}
 
-	// What the run before drew, after nextRun().
-	@NonNull
-	GlTexture2D lastRun(int location) {
-		return textures[slot(location)][spare];
+	// The level drawn into, and its size.
+	int level() {
+		return level;
 	}
 
-	// An initial picture is drawn by a shader of one output, which writes
-	// attachment 0 alone. With several outputs it is drawn into the
-	// history texture of the one at location, through a framebuffer of
-	// that texture only, made for it.
+	int width() {
+		return framebuffers[current][level].getWidth();
+	}
+
+	int height() {
+		return framebuffers[current][level].getHeight();
+	}
+
+	// After the last run, for who else reads it.
+	void finish() {
+		for (var slot : textures) {
+			for (var texture : slot) {
+				device.readLevels(0, texture, 0, levels() - 1);
+			}
+		}
+	}
+
+	// What the pass itself reads between start() and finish(), one level:
+	// for the current frame what the run before drew, null before the
+	// first; else the level it draws, of its run before or, in the first,
+	// of the frame before.
+	@Nullable
+	GlTexture2D own(int unit, int location,
+			@NonNull HostDirective.Frame frame) {
+		boolean previousFrame = frame == HostDirective.Frame.PREVIOUS &&
+				!again;
+		if (!previousFrame && ran < 0) {
+			return null;
+		}
+		var texture = textures[slot(location)][previousFrame ? previous : ran];
+		int read = previousFrame ? level : ranLevel;
+		device.readLevels(unit, texture, read, read);
+		return texture;
+	}
+
+	// Draws an initial picture into the history of the output at location,
+	// into each level of it.
 	void seed(@NonNull ShaderRenderPipeline pipeline,
 			@NonNull GlTexture2D picture, int location) {
-		if (read == 1) {
-			pipeline.stretch(picture, history());
-			return;
+		for (int l = 0; l < levels(); ++l) {
+			stretchInto(pipeline, picture, slot(location), previous, l);
 		}
-		stretchInto(pipeline, picture, textures[slot(location)][previous]);
 	}
 
 	// The texels of the frame completed last, or before it of the one
-	// drawn into next, by out variable read; null when one cannot be read.
+	// drawn into next, by out variable read and level; null when one cannot
+	// be read.
 	@Nullable
 	byte[][] read(boolean completed) {
-		var texels = new byte[locations.length][];
-		for (int slot = 0; slot < locations.length; ++slot) {
-			texels[slot] = ShaderState.read(device,
-					textures[slot][completed ? previous : current], format);
-			if (texels[slot] == null) {
+		int levels = levels();
+		var texels = new byte[locations.length * levels][];
+		for (int i = 0; i < texels.length; ++i) {
+			texels[i] = ShaderState.read(device, textures[i / levels]
+					[completed ? previous : current], i % levels, format);
+			if (texels[i] == null) {
 				return null;
 			}
 		}
@@ -311,10 +384,11 @@ final class PassTarget {
 	// Puts what read() gave back, mipmaps made again. False when it cannot.
 	boolean write(@NonNull byte[][] texels, boolean completed,
 			@NonNull TargetFormats formats) {
-		for (int slot = 0; slot < locations.length; ++slot) {
-			if (!ShaderState.write(device,
-					textures[slot][completed ? previous : current],
-					texels[slot], format, formats.layout(format),
+		int levels = levels();
+		for (int i = 0; i < texels.length; ++i) {
+			if (!ShaderState.write(device, textures[i / levels]
+							[completed ? previous : current], i % levels,
+					texels[i], format, formats.layout(format),
 					formats.type(format))) {
 				return false;
 			}
@@ -333,11 +407,13 @@ final class PassTarget {
 	}
 
 	void clearHistory() {
-		bind(history());
+		for (var framebuffer : framebuffers[previous]) {
+			bind(framebuffer);
+		}
 	}
 
 	void clear() {
-		bind(framebuffers[current]);
+		bind(framebuffers[current][level]);
 	}
 
 	// After the pass drew into drawn().
@@ -369,7 +445,9 @@ final class PassTarget {
 			return;
 		}
 		for (int i = 0; i < framebuffers.length; ++i) {
-			device.deleteFramebuffer(framebuffers[i]);
+			for (var framebuffer : framebuffers[i]) {
+				device.deleteFramebuffer(framebuffer);
+			}
 			for (var slot : textures) {
 				device.deleteTexture(slot[i]);
 			}
@@ -382,7 +460,9 @@ final class PassTarget {
 			return;
 		}
 		for (int i = 0; i < framebuffers.length; ++i) {
-			framebuffers[i].invalidate();
+			for (var framebuffer : framebuffers[i]) {
+				framebuffer.invalidate();
+			}
 			for (var slot : textures) {
 				slot[i].invalidate();
 			}
@@ -391,7 +471,8 @@ final class PassTarget {
 
 	private void bind(@NonNull GlFramebuffer framebuffer) {
 		device.bindFramebuffer(framebuffer);
-		device.setViewport(0, 0, size.width(), size.height());
+		device.setViewport(0, 0, framebuffer.getWidth(),
+				framebuffer.getHeight());
 		device.clear(GLES20.GL_COLOR_BUFFER_BIT);
 	}
 }

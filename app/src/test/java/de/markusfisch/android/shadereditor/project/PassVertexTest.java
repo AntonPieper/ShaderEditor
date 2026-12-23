@@ -334,6 +334,13 @@ public class PassVertexTest {
 				"would draw more than 1000000 vertices a frame, copies " +
 				"counted; lower vertices= or copies= here or in another " +
 				"pass"), messages(prepare(files, "main.frag")));
+		// And each level draws them.
+		files.put("main.vert", vertex("#pragma se draw points " +
+				"vertices=1 blend=add"));
+		files.put("a.frag", files.text("a.frag").replace("steps=4",
+				"steps=4 levels=3"));
+		assertEquals(1, messages(prepare(files, "main.frag")).size());
+		files.put("a.frag", files.text("a.frag").replace(" levels=3", ""));
 		files.put("main.vert", vertex("#pragma se draw points " +
 				"vertices=1000001 blend=add"));
 		assertEquals(List.of("ERROR main.vert:2 vertices=1000001 must be " +

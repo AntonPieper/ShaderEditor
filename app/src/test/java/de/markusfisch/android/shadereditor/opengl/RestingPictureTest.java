@@ -84,7 +84,8 @@ public class RestingPictureTest {
 		engine.draw(2);
 		assertEquals(3, engine.draws("back.frag").size());
 		engine.runtime.draw(engine.pipeline, engine.builtins(), engine.frame,
-				engine.runtime.shown(null), true);
+				engine.runtime.shown(null), Playback.Draw.AGAIN,
+				false);
 		assertEquals(4, engine.draws("back.frag").size());
 	}
 

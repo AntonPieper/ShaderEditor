@@ -85,6 +85,8 @@ final class PassSchedule {
 		// Whether a pass reads its own last frame, which a pass of several
 		// runs reads as the run before.
 		var itself = new boolean[count];
+		// Whether it reads what its run just before drew, without frame=.
+		var before = new boolean[count];
 		for (int i = 0; i < count; ++i) {
 			var pass = passes.get(i);
 			if (!pass.perFrame()) {
@@ -98,6 +100,7 @@ final class PassSchedule {
 					read[producer] = true;
 					itself[i] |= producer == i;
 				}
+				before[i] |= producer == i && input.frame() == Frame.CURRENT;
 			}
 		}
 		// From the last initialized to the first, so a pass is known to
@@ -122,7 +125,8 @@ final class PassSchedule {
 				readOnReset[shader] |= backbuffer[shader];
 				for (var input : passes.get(shader).inputs()) {
 					int producer = producer(input);
-					if (producer > -1) {
+					if (producer > -1 && (producer != shader ||
+							input.frame() == Frame.PREVIOUS)) {
 						readOnReset[producer] = true;
 					}
 				}
@@ -177,9 +181,9 @@ final class PassSchedule {
 			history[i] = read[i] || (drawnOnReset[i] && readOnReset[i]);
 			// Runs that read one another take turns in two textures, and
 			// the frame before is not lost to them.
-			textures[i] = !history[i]
-					? 1
-					: itself[i] && passes.get(i).target().steps() > 1 ? 3 : 2;
+			textures[i] = (history[i] ? 2 : 1) +
+					((itself[i] || before[i]) &&
+							passes.get(i).target().steps() > 1 ? 1 : 0);
 		}
 		locations[plan.output()] |= 1;
 		// The running file with several out variables keeps each of them:
@@ -251,8 +255,8 @@ final class PassSchedule {
 			}
 			for (var input : pass.inputs()) {
 				int producer = producer(input);
-				if (producer > -1 && input.frame() == Frame.CURRENT &&
-						!placed[producer]) {
+				if (producer > -1 && producer != i &&
+						input.frame() == Frame.CURRENT && !placed[producer]) {
 					throw new IllegalArgumentException("Pass " + i +
 							" reads the current frame of pass " + producer +
 							" before it is drawn");

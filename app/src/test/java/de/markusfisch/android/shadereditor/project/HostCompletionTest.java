@@ -210,8 +210,10 @@ public class HostCompletionTest {
 		assertEquals(List.of("frame=", "output=", "wrap=", "mipmap="),
 				words("#pragma se input \"blur.frag\" filter=linear |"));
 		assertEquals(List.of("format=", "initial=", "present=", "fps=", "steps=",
-						"orientation="),
+						"levels=", "orientation="),
 				words("#pragma se target size=64x64 |"));
+		// order says how levels are drawn.
+		assertTrue(words("#pragma se target levels=7 |").contains("order="));
 		assertEquals("#pragma se target initial=\"|",
 				choose("#pragma se target i|", "initial="));
 		// A name in quotes does not start an option; min and max exclude
@@ -267,6 +269,9 @@ public class HostCompletionTest {
 				words("#pragma se target fps=|"));
 		assertEquals(List.of("32", "16", "8", "4", "2"),
 				words("#pragma se target steps=|"));
+		assertEquals(List.of("10"), words("#pragma se target levels=1|"));
+		assertEquals(List.of("down", "up"),
+				words("#pragma se target levels=7 order=|"));
 		assertEquals(List.of("portrait", "landscape"),
 				words("#pragma se target orientation=|"));
 		assertEquals("#pragma se input \"a.png\" filter=linear| wrap=clamp",

@@ -18,8 +18,9 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 // goes back into a build of the same world (ShaderEngine.Offer), and only
 // when every such pass has the size it had. Taken back once: spend().
 final class ShaderState {
-	// The pixels of a pass, by out variable read: the frame completed
-	// last, and for a pass with fps=, which may be held, the one before.
+	// The pixels of a pass, by out variable read and level: the frame
+	// completed last, and for a pass with fps=, which may be held, the one
+	// before.
 	// Every texel as the format holds it, rows from the bottom.
 	record Past(
 			int pass,
@@ -90,13 +91,13 @@ final class ShaderState {
 		return bytes;
 	}
 
-	// GL thread. The texels of texture, or null when this device cannot
-	// read them.
+	// GL thread. The texels of a level of texture, or null when this device
+	// cannot read them.
 	@Nullable
 	static byte[] read(@NonNull GlDevice device, @NonNull GlTexture2D texture,
-			@NonNull Format format) {
-		int width = texture.getWidth();
-		int height = texture.getHeight();
+			int level, @NonNull Format format) {
+		int width = Math.max(1, texture.getWidth() >> level);
+		int height = Math.max(1, texture.getHeight() >> level);
 		int channel = channelBytes(format);
 		var texels = new byte[Math.multiplyExact(width * height,
 				format.channels * channel)];
@@ -108,7 +109,8 @@ final class ShaderState {
 				4 * step).order(ByteOrder.nativeOrder());
 		var out = ByteBuffer.wrap(texels).order(ByteOrder.nativeOrder());
 		var framebuffer = device.createFramebuffer();
-		boolean read = device.attachColor(framebuffer, texture) == null &&
+		boolean read = device.attachColor(framebuffer, texture, 0,
+				level) == null &&
 				device.checkFramebufferStatus(framebuffer) ==
 						GLES20.GL_FRAMEBUFFER_COMPLETE;
 		for (int y = 0; read && y < height; y += rows) {
@@ -133,13 +135,13 @@ final class ShaderState {
 		return read ? texels : null;
 	}
 
-	// GL thread. Puts texels of read() into texture, which has their size
+	// GL thread. Puts texels of read() into the level, which has their size
 	// and format, given as layout and type. False when it cannot.
 	static boolean write(@NonNull GlDevice device,
-			@NonNull GlTexture2D texture, @NonNull byte[] texels,
+			@NonNull GlTexture2D texture, int level, @NonNull byte[] texels,
 			@NonNull Format format, int layout, int type) {
-		int width = texture.getWidth();
-		int height = texture.getHeight();
+		int width = Math.max(1, texture.getWidth() >> level);
+		int height = Math.max(1, texture.getHeight() >> level);
 		int row = width * format.channels * channelBytes(format);
 		if (texels.length != row * height) {
 			return false;
@@ -152,8 +154,8 @@ final class ShaderState {
 			strip.clear();
 			strip.put(texels, y * row, count * row);
 			strip.flip();
-			if (device.writeTexels(texture, y, width, count, layout, type,
-					strip) != null) {
+			if (device.writeTexels(texture, level, y, width, count, layout,
+					type, strip) != null) {
 				return false;
 			}
 		}

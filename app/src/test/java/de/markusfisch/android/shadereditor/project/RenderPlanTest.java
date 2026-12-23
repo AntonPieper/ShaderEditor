@@ -9,6 +9,7 @@ import org.junit.Test;
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
+import de.markusfisch.android.shadereditor.project.HostDirective.Order;
 import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
 import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
@@ -71,20 +72,22 @@ public class RenderPlanTest {
 	public void missingTargetIsFullScaleRgba8PresentedNearest() {
 		Target target = Target.of(null, MAIN);
 		assertEquals(new Target(1, 0, 0, Format.RGBA8, Filter.NEAREST, 0, 1,
-				MAIN, 0), target);
+				1, Order.DOWN, MAIN, 0), target);
 		assertFalse(target.isFixed());
 	}
 
 	@Test
 	public void targetDirectiveKeepsWhatItWrote() {
 		assertEquals(new Target(0.5, 0, 0, Format.RGBA8, Filter.LINEAR, 0, 1,
-						MAIN, 7),
+						1, Order.DOWN, MAIN, 7),
 				Target.of(new HostDirective.Target(MAIN, 7, 0.5, null, null,
-						null, null, Filter.LINEAR, null, null, null), MAIN));
+						null, null, Filter.LINEAR, null, null, null, null,
+						null), MAIN));
 		Target fixed = Target.of(new HostDirective.Target(MAIN, 2, null, 64,
-				32, Format.RGBA16F, null, null, 25, null, null), MAIN);
+				32, Format.RGBA16F, null, null, 25, null, 3, Order.UP,
+				null), MAIN);
 		assertEquals(new Target(1, 64, 32, Format.RGBA16F, Filter.NEAREST,
-				25, 1, MAIN, 2), fixed);
+				25, 1, 3, Order.UP, MAIN, 2), fixed);
 		assertTrue(fixed.isFixed());
 	}
 
@@ -150,7 +153,7 @@ public class RenderPlanTest {
 	@Test
 	public void fixedTargetIgnoresQuality() {
 		Target fixed = Target.of(new HostDirective.Target(MAIN, 1, null, 256,
-				128, null, null, null, null, null, null), MAIN);
+				128, null, null, null, null, null, null, null, null), MAIN);
 		assertEquals(new Size(256, 128), size(fixed, project(1080, 1920, 1)));
 		assertEquals(new Size(256, 128),
 				size(fixed, project(1080, 1920, 0.125f)));
@@ -169,11 +172,45 @@ public class RenderPlanTest {
 	@Test
 	public void rejectsFixedTargetAboveTextureLimit() {
 		Target big = Target.of(new HostDirective.Target(MAIN, 4, null, 8192,
-				16, null, null, null, null, null, null), MAIN);
+				16, null, null, null, null, null, null, null, null), MAIN);
 		ProjectParseResult<Size> result = big.size(new Size(100, 100), MAX);
 		assertFalse(result.isSuccess());
 		assertEquals(MAIN, result.diagnostic().file());
 		assertEquals(4, result.diagnostic().line());
+	}
+
+	@Test
+	public void theLevelsOfASizeAreGLs() {
+		assertEquals(new Size(2, 1), new Size(9, 5).level(2));
+		assertEquals(new Size(1, 1), new Size(9, 5).level(3));
+		assertEquals(4, new Size(9, 5).levels());
+		assertEquals(1, new Size(1, 1).levels());
+		assertEquals(12, new Size(16, 2048).levels());
+	}
+
+	@Test
+	public void moreLevelsThanTheSizeHasAreRefusedAtTheLine() {
+		Target target = Target.of(new HostDirective.Target(MAIN, 4, null, 9,
+				5, null, null, null, null, null, 5, null, null), MAIN);
+		var error = target.size(new Size(100, 100), MAX).diagnostic();
+		assertEquals("levels=5 does not fit a target of 9x5, which halves " +
+				"down to 1x1 in 4; write levels=4 or less", error.message());
+		assertEquals(4, error.line());
+	}
+
+	// One that follows the screen draws the levels it has, on a small one
+	// fewer than its author saw: it never fails by the size of a picture.
+	@Test
+	public void aTargetThatFollowsTheScreenDrawsTheLevelsItHas() {
+		Target target = Target.of(new HostDirective.Target(MAIN, 4, null,
+				null, null, null, null, null, null, null, 10, null, null),
+				MAIN);
+		for (int[] size : new int[][]{{1080, 2400, 10}, {270, 600, 10},
+				{135, 300, 9}, {34, 75, 7}, {1, 1, 1}}) {
+			var own = target.size(new Size(size[0], size[1]), MAX);
+			assertTrue(own.isSuccess());
+			assertEquals(size[2], target.levels(own.value()));
+		}
 	}
 
 	private static Sampling sampling(
@@ -207,7 +244,7 @@ public class RenderPlanTest {
 
 	private static Target scaled(double scale) {
 		return Target.of(new HostDirective.Target(MAIN, 1, scale, null, null,
-				null, null, null, null, null, null), MAIN);
+				null, null, null, null, null, null, null, null), MAIN);
 	}
 
 	private static Size project(int width, int height, float quality) {
