@@ -2248,8 +2248,8 @@ public final class OpenProject {
 		} else if (content.text() != null) {
 			return content.text();
 		}
-		String text = SourceText.decode(content.bytes());
-		return text != null ? Text.of(text) : null;
+		List<String> lines = SourceText.split(content.bytes());
+		return lines != null ? Text.ofLines(lines) : null;
 	}
 
 	// lines: every line that names path, or a file below it, from outside
