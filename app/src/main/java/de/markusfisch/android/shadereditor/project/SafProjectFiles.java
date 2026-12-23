@@ -309,7 +309,9 @@ public final class SafProjectFiles implements ProjectStore {
 						moved ? into : null, parent)) {
 					throw partial(e, LOST_FOLDER);
 				}
-				made.forEach(this::deleteEmpty);
+				for (String folder : made) {
+					deleteEmpty(folder);
+				}
 				throw e;
 			}
 			return new Done(null);
