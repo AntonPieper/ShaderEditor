@@ -35,6 +35,7 @@ final class LabRunner implements AutoCloseable {
 	private final Map<String, JSONObject> specs = new HashMap<>();
 	private final LabCase ref;
 	private final int refCount;
+	private final String refDrawn;
 	private final int[] query = new int[1];
 	private final long started;
 	private double oneMs;
@@ -54,6 +55,7 @@ final class LabRunner implements AutoCloseable {
 		}
 		ref = open("ref");
 		refCount = calibrate(ref);
+		refDrawn = drawRef();
 	}
 
 	/** Cases this run leaves out, wherever they would be drawn. */
@@ -74,21 +76,24 @@ final class LabRunner implements AutoCloseable {
 	}
 
 	/**
-	 * Whether the reference picture still draws what it should. After a
-	 * GPU reset the context takes every call and draws nothing, so all
-	 * that follows would be timed at zero.
+	 * Whether the reference picture is no longer what this phone drew at
+	 * first. After a GPU reset the context takes every call and draws
+	 * nothing, so all that follows would be timed at zero.
 	 */
 	boolean lost() {
 		try {
-			ref.draw();
-			ref.finish();
-			StringBuilder crcs = new StringBuilder();
-			long[] diff = {0};
-			ref.compare(context.getAssets(), ref.read(), crcs, diff);
-			return diff[0] != 0;
+			return !drawRef().equals(refDrawn);
 		} catch (IOException | JSONException | RuntimeException e) {
 			return true;
 		}
+	}
+
+	private String drawRef() throws IOException, JSONException {
+		ref.draw();
+		ref.finish();
+		StringBuilder crcs = new StringBuilder();
+		ref.compare(context.getAssets(), ref.read(), crcs, new long[1]);
+		return crcs.toString();
 	}
 
 	double seconds() {
