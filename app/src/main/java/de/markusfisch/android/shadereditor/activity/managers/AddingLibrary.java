@@ -1,12 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import android.app.Activity;
-
 import androidx.annotation.NonNull;
-import androidx.core.util.Consumer;
-import androidx.core.util.Supplier;
-
-import com.google.android.material.snackbar.Snackbar;
+import androidx.annotation.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -15,21 +10,44 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AddUniform;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
-import de.markusfisch.android.shadereditor.fragment.EditorFragment;
-import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
+import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
-import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.project.Projects;
 
 /**
  * Add to shader, for a library: it is copied, its include line goes into
  * the file shown with the caret in the path, so that the row above the
- * keyboard shows what it holds, and one Undo takes all of it back.
+ * keyboard shows what it holds, and one Undo takes all of it back. Main
+ * thread only; the screen is its {@link Host}.
  */
 final class AddingLibrary {
+	interface Host {
+		// As Projects.change does: on the queue, the answer here.
+		void change(@NonNull String key, @NonNull Projects.Change change,
+				@NonNull FileTexts.Callback<ProjectStore.Change> done);
+
+		void hold(@NonNull OpenProject project);
+
+		void release(@NonNull OpenProject project);
+
+		// Whether file of project is in the editor.
+		boolean shows(@NonNull OpenProject project, @NonNull ProjectPath file);
+
+		// At line, from 1, and column, from 0, with the keyboard.
+		void caret(int line, int column);
+
+		// The files of the folder key changed: build and list them again.
+		void changed(@NonNull String key);
+
+		// Say message; undo is what its button does, null for no button.
+		void tell(int message, @Nullable Runnable undo,
+				@NonNull Object... args);
+	}
+
 	/** What was added, held by the documents that Undo may be asked in. */
 	record Link(@NonNull String key, @NonNull OpenProject project,
 			@NonNull LibraryAdding.Added added, @NonNull ProjectPath file,
@@ -37,46 +55,32 @@ final class AddingLibrary {
 			implements Document.Link {
 	}
 
-	private final Activity activity;
-	private final ProjectHolds holds;
-	private final EditorFragment editor;
-	// The files of the folder key changed: build and list them again.
-	private final Consumer<String> changedFiles;
+	private final Host host;
 
-	AddingLibrary(@NonNull Activity activity, @NonNull ProjectHolds holds,
-			@NonNull EditorFragment editor,
-			@NonNull Consumer<String> changedFiles) {
-		this.activity = activity;
-		this.holds = holds;
-		this.editor = editor;
-		this.changedFiles = changedFiles;
+	AddingLibrary(@NonNull Host host) {
+		this.host = host;
 	}
 
-	// shown: the file in the editor, asked again when the copy is done.
-	void add(@NonNull String key, @NonNull String name,
-			@NonNull Supplier<ProjectFile> shown) {
-		ProjectFile file = shown.get();
-		if (file == null) {
-			return;
-		}
-		OpenProject project = file.getProject();
-		ProjectPath path = file.getPath();
+	// Add source to the project of the file path, which is in the editor.
+	void add(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull LibraryAdding.Source source) {
 		Map<ProjectPath, String> unsaved = new HashMap<>();
 		for (ProjectPath changed : project.unsaved()) {
-			Document document = project.document(changed);
+			// A manifest is small, another text may be large.
+			Document document = changed.getFileName().equals(
+					ProjectManifest.FILE.toString())
+					? project.document(changed) : null;
 			if (document != null) {
 				unsaved.put(changed, document.text().toString());
 			}
 		}
+		String name = source.name();
 		LibraryAdding.Added[] added = {null};
-		holds.hold(project);
-		holds.projects().change(key, store -> {
+		host.hold(project);
+		host.change(key, store -> {
 			try {
 				added[0] = LibraryAdding.add(store, path, unsaved::get,
-						new LibraryAdding.Source(AssetProjectFiles.of(
-								activity.getAssets(), LibraryAdding.BUNDLED),
-								ProjectPath.of(name), name,
-								"shadereditor/" + name + "@1"));
+						source);
 				return new ProjectStore.Done(null);
 			} catch (LibraryAdding.Refused e) {
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
@@ -84,79 +88,90 @@ final class AddingLibrary {
 			}
 		}, change -> {
 			if (change instanceof ProjectStore.Refused refused) {
-				Message.show(activity, activity.getString(
-						R.string.library_cannot_add, name, refused.reason()));
-				holds.release(project);
+				host.tell(R.string.library_cannot_add, null, name,
+						refused.reason());
+				host.release(project);
 				return;
 			}
-			ProjectManifest.Edit edit = added[0].edit();
 			Link link = new Link(key, project, added[0], path,
 					new HashMap<>());
-			Runnable include = () -> project.refresh(reread -> {
-				ProjectFile now = shown.get();
-				if (now != null && now.getProject() == project &&
-						now.getPath().equals(path)) {
-					include(link, name);
-				} else {
-					takeBack(link);
-				}
-				holds.release(project);
-			});
-			if (edit == null) {
-				include.run();
-				return;
+			if (added[0].edit() == null) {
+				include(link, name);
+			} else {
+				name(link, name);
 			}
-			ProjectPath manifest = added[0].manifest();
-			project.load(manifest, ProjectStore.UNKNOWN, problem -> {
-				Document document = project.document(manifest);
-				// Without its line the library would stay half added.
-				if (document == null) {
-					Message.show(activity, activity.getString(
-							R.string.library_cannot_add, name,
-							String.valueOf(problem)));
-					takeBack(link);
-					holds.release(project);
-					return;
-				}
-				document.beginBatch();
-				document.replace(edit.start(), Math.min(edit.end(),
-						document.text().length()), Text.of(edit.text()));
-				document.link(link);
-				document.endBatch();
-				link.changed().put(manifest, document);
-				include.run();
-			});
 		});
 	}
 
-	private void include(@NonNull Link link, @NonNull String name) {
-		Document document = link.project().document(link.file());
-		if (document == null) {
-			return;
-		}
-		String line = "#include <" + link.added().include() + ">";
-		int at = document.text().toString().indexOf(line);
-		if (at < 0) {
-			document.beginBatch();
-			at = AddUniform.apply(document, line);
-			if (link.added().copied()) {
-				document.link(link);
-				link.changed().put(link.file(), document);
+	// The manifest that was there names the library in its document.
+	private void name(@NonNull Link link, @NonNull String name) {
+		ProjectManifest.Edit edit = link.added().edit();
+		ProjectPath manifest = link.added().manifest();
+		link.project().load(manifest, ProjectStore.UNKNOWN, problem -> {
+			Document document = link.project().document(manifest);
+			// Without its line the library would stay half added.
+			if (document == null) {
+				host.tell(R.string.library_cannot_add, null, name,
+						String.valueOf(problem));
+				takeBack(link);
+				host.release(link.project());
+				return;
 			}
+			document.beginBatch();
+			document.replace(edit.start(), Math.min(edit.end(),
+					document.text().length()), Text.of(edit.text()));
+			document.link(link);
 			document.endBatch();
+			link.changed().put(manifest, document);
+			include(link, name);
+		});
+	}
+
+	// The line into the file, unless it was closed while copying: then
+	// nothing stays.
+	private void include(@NonNull Link link, @NonNull String name) {
+		OpenProject project = link.project();
+		project.refresh(reread -> {
+			Document document = project.document(link.file());
+			if (document == null || !host.shows(project, link.file())) {
+				takeBack(link);
+				host.release(project);
+				return;
+			}
+			String line = "#include <" + link.added().include() + ">";
+			int at = find(document.text(), line);
+			if (at < 0) {
+				document.beginBatch();
+				at = AddUniform.apply(document, line);
+				if (link.added().copied()) {
+					document.link(link);
+					link.changed().put(link.file(), document);
+				}
+				document.endBatch();
+			}
+			// Before the closing bracket, where the names and Open show.
+			int row = document.text().lineOf(at);
+			host.caret(row + 1,
+					at + line.length() - 1 - document.text().lineStart(row));
+			host.changed(link.key());
+			if (link.added().copied()) {
+				host.tell(R.string.library_added, () -> undo(link), name);
+			}
+			host.release(project);
+		});
+	}
+
+	// Where a line of text starts with include, or -1. Line by line: a
+	// file may be too large for one string more.
+	static int find(@NonNull Text text, @NonNull String include) {
+		for (int i = 0, n = text.lineCount(); i < n; ++i) {
+			String line = text.line(i);
+			int at = line.indexOf(include);
+			if (at > -1 && line.substring(0, at).trim().isEmpty()) {
+				return text.lineStart(i) + at;
+			}
 		}
-		// Before the closing bracket, where the names and Open show.
-		int row = document.text().lineOf(at);
-		editor.navigateTo(row + 1,
-				at + line.length() - 1 - document.text().lineStart(row));
-		editor.showKeyboard();
-		changedFiles.accept(link.key());
-		if (link.added().copied()) {
-			Message.make(activity, activity.getString(R.string.library_added,
-							name),
-					Snackbar.LENGTH_LONG)
-					.setAction(R.string.undo, v -> undo(link)).show();
-		}
+		return -1;
 	}
 
 	// All of it, or nothing and why.
@@ -164,13 +179,15 @@ final class AddingLibrary {
 		for (Map.Entry<ProjectPath, Document> changed :
 				link.changed().entrySet()) {
 			if (!changed.getValue().endsWith(link)) {
-				tell(changed.getKey().toString());
+				host.tell(R.string.library_not_undone, null,
+						changed.getKey().toString());
 				return;
 			}
 		}
 		for (ProjectPath unsaved : link.project().unsaved()) {
 			if (link.added().wrote(unsaved)) {
-				tell(unsaved.toString());
+				host.tell(R.string.library_not_undone, null,
+						unsaved.toString());
 				return;
 			}
 		}
@@ -178,30 +195,26 @@ final class AddingLibrary {
 	}
 
 	private void takeBack(@NonNull Link link) {
-		holds.hold(link.project());
-		holds.projects().change(link.key(), store -> {
+		host.hold(link.project());
+		host.change(link.key(), store -> {
 			String changed = link.added().takeBack(store);
 			return changed == null ? new ProjectStore.Done(null)
 					: new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 							changed);
 		}, change -> {
 			if (change instanceof ProjectStore.Refused refused) {
-				tell(refused.reason());
-				holds.release(link.project());
+				host.tell(R.string.library_not_undone, null,
+						refused.reason());
+				host.release(link.project());
 				return;
 			}
 			for (Document document : link.changed().values()) {
 				document.undoLinked(link);
 			}
 			link.project().refresh(reread -> {
-				changedFiles.accept(link.key());
-				holds.release(link.project());
+				host.changed(link.key());
+				host.release(link.project());
 			});
 		});
-	}
-
-	private void tell(@NonNull String changed) {
-		Message.show(activity, activity.getString(
-				R.string.library_not_undone, changed));
 	}
 }
