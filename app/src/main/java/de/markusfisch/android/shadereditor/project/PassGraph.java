@@ -413,6 +413,14 @@ final class PassGraph {
 		sound = node;
 		if (drawn == null) {
 			diagnostics.addAll(node.source.diagnostics());
+			ProjectPath unused = there(ShaderLanguage.vertexOf(
+					file.toString()));
+			if (unused != null) {
+				diagnostics.add(new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.WARNING, unused + " is " +
+						"not used: a sound has no vertex shader",
+						from.file(), from.line()));
+			}
 		}
 		if (!node.source.entryPoint() &&
 				!hasError(node.source.diagnostics())) {

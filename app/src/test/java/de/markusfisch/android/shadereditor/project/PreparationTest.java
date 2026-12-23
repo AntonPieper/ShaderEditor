@@ -924,6 +924,22 @@ public class PreparationTest {
 	}
 
 	@Test
+	public void aVertexShaderBesideASoundIsToldAsNotUsed() {
+		var files = new MemoryProjectFiles()
+				.put("main.frag", lines("#pragma se sound \"a.frag\"", MAIN))
+				.put("a.frag", MAIN)
+				.put("a.vert", MAIN);
+		var preparation = prepare(files);
+		var warnings = preparation.diagnostics();
+		assertEquals(warnings.toString(), 1, warnings.size());
+		assertEquals(ProjectDiagnostic.Severity.WARNING,
+				warnings.get(0).severity());
+		assertEquals(1, warnings.get(0).line());
+		assertTrue(warnings.get(0).message().startsWith("a.vert is not used"));
+		assertNotNull(preparation.plan());
+	}
+
+	@Test
 	public void aSoundRefusesWhatItCannotReadAndNamesTheFix() {
 		assertSoundError("Song.frag", 1, "read it in a pass of the picture",
 				"#pragma se input microphone", "uniform sampler2D heard;");
