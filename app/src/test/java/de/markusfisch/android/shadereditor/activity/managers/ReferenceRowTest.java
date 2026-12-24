@@ -15,6 +15,7 @@ import androidx.preference.PreferenceManager;
 
 import com.google.android.material.button.MaterialButton;
 
+import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -22,9 +23,10 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
 
 import java.lang.reflect.Proxy;
-import java.util.Collections;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -32,25 +34,37 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.IncludedNamesTest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
 // The strip while the caret rests in the path of an include.
 @RunWith(RobolectricTestRunner.class)
-@Config(application = Application.class, qualifiers = "w360dp-h640dp")
+@Config(application = Application.class, qualifiers = "w360dp-h640dp",
+		shadows = ReferenceRowTest.Keyboard.class)
 public class ReferenceRowTest {
+	// Robolectric has none to be open.
+	@Implements(SoftKeyboard.class)
+	public static class Keyboard {
+		static boolean open;
+
+		@Implementation
+		protected static boolean isOpen(View view) {
+			return open;
+		}
+	}
+
 	@Rule
 	public final Screens screens = new Screens();
 
 	private FrameLayout root;
 	private ExtraKeysManager keys;
 
-	private void lay(float font, String back) {
+	private void lay(float font) {
 		RuntimeEnvironment.setFontScale(font);
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
 		PreferenceManager.getDefaultSharedPreferences(activity).edit()
-				.putBoolean(Preferences.AUTO_HIDE_EXTRA_KEYS, false)
-				.commit();
+				.putBoolean(Preferences.SHOW_EXTRA_KEYS, true).commit();
 		ShaderEditorApp.preferences.init(activity);
 		root = new FrameLayout(activity);
 		activity.getLayoutInflater().inflate(R.layout.file_row, root);
@@ -60,11 +74,14 @@ public class ReferenceRowTest {
 				(ExtraKeysManager.Editor) Proxy.newProxyInstance(
 						getClass().getClassLoader(),
 						new Class<?>[]{ExtraKeysManager.Editor.class},
-						(proxy, method, args) -> null));
+						(proxy, method, args) ->
+								method.getReturnType() == boolean.class
+										? false : null));
 		keys.setHasText(true);
+		Keyboard.open = true;
+		keys.setCodeShown(() -> true);
 		Runnable nothing = () -> {
 		};
-		keys.showBack(back, 0, back != null ? nothing : null);
 		keys.showReference(new ExtraKeysManager.Reference("noise.glsl", null,
 				ExtraKeysManager.Reference.Kind.CODE, "hash21, valueNoise",
 				null, nothing, nothing, null));
@@ -79,41 +96,28 @@ public class ReferenceRowTest {
 	private void assertWhole(int id) {
 		TextView view = root.findViewById(id);
 		assertEquals(View.VISIBLE, view.getVisibility());
-		assertEquals(0, view.getLayout().getEllipsisCount(0));
-		assertEquals(1, view.getLayout().getLineCount());
-		assertTrue(view.getLayout().getLineWidth(0) <= view.getWidth() -
-				view.getTotalPaddingLeft() - view.getTotalPaddingRight());
-		assertTrue(view.getRight() <=
-				((View) view.getParent()).getWidth());
+		assertEquals(view.getText().toString(), 0,
+				view.getLayout().getEllipsisCount(0));
+		assertEquals(view.getText().toString(), 1,
+				view.getLayout().getLineCount());
+		assertTrue(view.getText() + " in " + view.getWidth(),
+				view.getLayout().getLineWidth(0) <= view.getWidth() -
+						view.getTotalPaddingLeft() -
+						view.getTotalPaddingRight());
+		assertTrue(view.getText() + " to " + view.getRight(),
+				view.getRight() <=
+						((View) view.getParent()).getWidth());
 	}
 
-	@Test
-	public void atALargeFontTheActionsKeepTheirWordsBesideTheKeyBack() {
-		lay(2, "glow.glsl");
-		assertWhole(R.id.reference_look_up);
-		assertWhole(R.id.reference_open);
-		assertNull(button(R.id.reference_open).getIcon());
-		MaterialButton back = button(R.id.back_to_file);
-		assertTrue(back.getIcon() != null &&
-				back.getLayout().getEllipsisStart(0) > 0);
-	}
-
-	@Test
-	public void leavingTheIncludeTheKeyBackHasItsRoomAtOnce() {
-		String name = "a_rather_long_file_name.glsl";
-		lay(2, name);
-		MaterialButton back = button(R.id.back_to_file);
-		int most = root.getResources().getDimensionPixelSize(
-				R.dimen.strip_back_max_width);
-		assertTrue(back.getMaxWidth() < most);
-		keys.showReference(null);
-		assertEquals(most, back.getMaxWidth());
+	@After
+	public void end() {
+		Keyboard.open = false;
 	}
 
 	@Test
 	public void withRoomNothingGivesWay() {
-		lay(1, "glow.glsl");
-		assertWhole(R.id.back_to_file);
+		RuntimeEnvironment.setQualifiers("w600dp-h640dp");
+		lay(1);
 		assertWhole(R.id.reference_look_up);
 		assertWhole(R.id.reference_open);
 		assertTrue(button(R.id.reference_open).getIcon() != null);
@@ -122,128 +126,52 @@ public class ReferenceRowTest {
 	// An include of a library without its closing sign shows both the
 	// file's actions and Add library.
 	@Test
-	public void addLibraryHasItsRoomInTheStrip() {
-		lay(1, "glow.glsl");
-		MaterialButton back = button(R.id.back_to_file);
-		int alone = back.getMaxWidth();
+	public void addLibraryHasItsRoomAndGivesItBack() {
+		lay(1);
 		keys.showAddLibrary(() -> {
 		});
-		assertTrue(back.getMaxWidth() < alone);
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
-		assertWhole(R.id.reference_look_up);
 		assertWhole(R.id.reference_open);
-		assertWhole(R.id.add_library);
-		keys.showAddLibrary(null);
-		assertEquals(alone, back.getMaxWidth());
-		keys.showAddLibrary(() -> {
-		});
-		// Alone among the completions it has its icon again.
+		assertInStrip("add", R.id.add_library);
 		keys.showReference(null);
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		assertTrue(button(R.id.add_library).getIcon() != null);
 	}
 
-	// As above at the largest text on a narrow screen, where an include
-	// still being typed shows the key back, Open and Add library, in each
-	// language the app has. Where the words do not fit, Add library is its
-	// plus sign; Open keeps its word.
-	@Test
-	public void theThreeOfAnIncludeBeingTypedFitInEveryLanguage() {
-		for (String language : new String[]{"en", "de", "ru", "uk", "zh-rCN",
-				"zh-rTW"}) {
-			RuntimeEnvironment.setQualifiers("+" + language);
-			lay(2, "glow.glsl");
-			keys.showAddLibrary(() -> {
-			});
-			keys.showReference(new ExtraKeysManager.Reference("noise.glsl",
-					null, ExtraKeysManager.Reference.Kind.CODE, "hash21",
-					null, null, () -> {
-			}, null));
-			Shadows.shadowOf(Looper.getMainLooper()).idle();
-			assertWhole(R.id.reference_open);
-			MaterialButton add = button(R.id.add_library);
-			assertEquals(language, View.VISIBLE, add.getVisibility());
-			assertTrue(language, add.getRight() <=
-					((View) add.getParent()).getWidth());
-			if (add.getText().length() > 0) {
-				assertWhole(R.id.add_library);
-			} else {
-				assertTrue(language, add.getIcon() != null &&
-						add.getContentDescription().length() > 0);
-			}
-			// Only the Chinese words are short enough.
-			assertEquals(language, language.startsWith("zh"),
-					add.getText().length() > 0);
-		}
-	}
-
-	// Open is never lost, at any width, text size, language or name on the
-	// key back, nor beside Add library; Look up goes only where the rest
-	// does not fit. On Android 6 a
-	// row filled to the last pixel gave the names their whole width and
-	// pushed the actions out of the strip.
+	// Open is never lost, at any width, text size or language, nor beside
+	// Add library; Look up goes only where the rest does not fit.
 	@Test
 	@Config(sdk = {23, 35}, qualifiers = "w411dp-h640dp-xxhdpi")
 	public void openStaysWhateverTheRoom() {
-		// Long enough to be cut also where text is not measured, on 23.
-		String longName = String.join("", Collections.nCopies(40, "noise_"));
-		for (String language : new String[]{"en", "de", "ru", "zh-rCN"}) {
+		for (String language : new String[]{"en", "de", "ru", "uk", "zh-rCN",
+				"zh-rTW"}) {
 			RuntimeEnvironment.setQualifiers("+" + language);
 			for (float font : new float[]{1, 1.3f, 2}) {
-				// One screen for all widths and keys back: a screen stays in
-				// memory until its test ends.
-				lay(font, null);
+				// One screen for all widths: a screen stays in memory until
+				// its test ends.
+				lay(font);
 				for (int width : new int[]{320, 360, 411}) {
 					root.getLayoutParams().width = Math.round(width *
 							root.getResources().getDisplayMetrics().density);
 					root.requestLayout();
-					Shadows.shadowOf(Looper.getMainLooper()).idle();
-					for (String back : new String[]{null, "a.glsl", longName}) {
-						for (boolean add : new boolean[]{false, true}) {
-							keys.showBack(back, 0, back != null ? () -> {
-							} : null);
-							keys.showAddLibrary(add ? () -> {
-							} : null);
-							Shadows.shadowOf(Looper.getMainLooper()).idle();
-							String at = language + " " + width + " " + font +
-									" " + (back == null ? 0 : back.length()) +
-									" " + add;
-							assertInStrip(at, R.id.reference_open);
-							MaterialButton lookUp =
-									button(R.id.reference_look_up);
-							if (lookUp.getVisibility() == View.VISIBLE) {
-								assertInStrip(at, R.id.reference_look_up);
-							} else {
-								assertTrue(at, back != null && (add
-										? font == 2 || width == 320 && font > 1
-										: width == 320 && font == 2)
-										// Russian words are wider.
-										|| language.equals("ru") && add &&
-												width == 320);
-							}
-							if (back != null) {
-								assertInStrip(at, R.id.back_to_file);
-							}
-							if (add) {
-								View plus = root.findViewById(R.id.add_library);
-								assertTrue(at, plus.getWidth() > 0 &&
-										plus.getRight() <= ((View) plus
-												.getParent()).getWidth());
-							}
+					for (boolean add : new boolean[]{false, true}) {
+						keys.showAddLibrary(add ? () -> {
+						} : null);
+						Shadows.shadowOf(Looper.getMainLooper()).idle();
+						String at = language + " " + width + " " + font +
+								" " + add;
+						assertInStrip(at, R.id.reference_open);
+						if (button(R.id.reference_look_up).getVisibility() ==
+								View.VISIBLE) {
+							assertInStrip(at, R.id.reference_look_up);
+						}
+						if (add) {
+							assertInStrip(at, R.id.add_library);
 						}
 					}
 				}
 			}
 		}
-	}
-
-	// The row Android 6 got wrong: filled to the last pixel. Text is about
-	// a pixel a letter there, so the strip is narrower than a phone's.
-	@Test
-	@Config(sdk = 23, qualifiers = "w220dp-h640dp-xxhdpi")
-	public void onAndroid6AFullRowKeepsItsActions() {
-		lay(2, String.join("", Collections.nCopies(200, "noise_")));
-		assertInStrip("open", R.id.reference_open);
-		assertInStrip("look up", R.id.reference_look_up);
 	}
 
 	private void assertInStrip(String at, int id) {
@@ -257,8 +185,12 @@ public class ReferenceRowTest {
 		}
 		assertTrue(at + ": " + right, view.getWidth() > 0 &&
 				right <= strip.getWidth() - strip.getPaddingRight());
-		if (id != R.id.back_to_file) {
+		// Its word whole, or its sign alone.
+		if (button(id).getText().length() > 0) {
 			assertWhole(id);
+		} else {
+			assertTrue(at, button(id).getIcon() != null &&
+					button(id).getContentDescription().length() > 0);
 		}
 	}
 

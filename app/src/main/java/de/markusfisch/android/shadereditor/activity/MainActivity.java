@@ -68,7 +68,7 @@ public class MainActivity extends AppCompatActivity {
 	private NavigationManager navigationManager;
 	// The world this screen is in: rows of the database, or files.
 	private ShaderScreen screen;
-	// Find in the status bar's place and below, made the first time it opens.
+	// Find at the foot, made the first time it opens.
 	@Nullable
 	private FindBar findBar;
 
@@ -199,6 +199,7 @@ public class MainActivity extends AppCompatActivity {
 		editorFragment.setCodeCompletionListener(extraKeysManager::setCompletions);
 		editorFragment.setOnSignatureListener(extraKeysManager::setSignature);
 		editorFragment.setOnNameListener(extraKeysManager::showName);
+		editorFragment.setOnMissingListener(extraKeysManager::setMissing);
 		extraKeysManager.setCodeShown(editorFragment::isCodeShown);
 		// The tuning bar and Find never stand together: tuning closes Find.
 		editorFragment.setOnTunableListener(
@@ -525,7 +526,7 @@ public class MainActivity extends AppCompatActivity {
 		// file is open again.
 		if (FindBar.wasOpen(state)) {
 			editorFragment.whenFindable(code -> findBar().restore(state,
-					code, findViewById(R.id.statusbar), keyboardOpen));
+					code, keyboardOpen));
 		} else if (state != null && state.getBoolean(CODE_TYPING)) {
 			// Android 6 does not bring it back itself.
 			editorFragment.whenFindable(CodeView::showKeyboardWhenFocused);
@@ -781,7 +782,7 @@ public class MainActivity extends AppCompatActivity {
 		if (code == null) {
 			return;
 		}
-		findBar().open(code, findViewById(R.id.statusbar));
+		findBar().open(code);
 	}
 
 	@NonNull
@@ -791,15 +792,25 @@ public class MainActivity extends AppCompatActivity {
 					R.id.find_bar_stub)).inflate();
 			findBar.setOnOpenChanged(() ->
 					findBack.setEnabled(findBar.isOpen()));
-			findBar.setErrors(new FindBar.Errors() {
+			findBar.setHost(new FindBar.Host() {
 				@Override
-				public boolean any() {
+				public boolean hasErrors() {
 					return editorFragment.hasProblems();
 				}
 
 				@Override
-				public void show() {
+				public void showErrors() {
 					editorFragment.showErrors();
+				}
+
+				@Override
+				public boolean canGoTo() {
+					return createEditorActions().canGoTo();
+				}
+
+				@Override
+				public void goTo() {
+					editorFragment.goTo();
 				}
 			});
 		}

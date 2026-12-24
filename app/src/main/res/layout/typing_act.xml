@@ -1,0 +1,16 @@
+<!-- A row of the list at the keyboard. -->
+<Button xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	style="@style/BarButton"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:gravity="center_vertical|start"
+	android:minHeight="48dp"
+	android:paddingLeft="16dp"
+	android:paddingRight="24dp"
+	android:textAppearance="?attr/textAppearanceBodyLarge"
+	app:cornerRadius="0dp"
+	app:iconGravity="start"
+	app:iconPadding="16dp"
+	app:iconSize="24dp"
+	app:iconTint="?attr/colorOnSurfaceVariant" />
