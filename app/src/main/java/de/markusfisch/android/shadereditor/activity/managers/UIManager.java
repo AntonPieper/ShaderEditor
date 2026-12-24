@@ -806,9 +806,10 @@ public class UIManager implements PassesSheet.Line,
 		int room = controlsStart() - titleColumn.getLeft();
 		int need = titleLeast();
 		// Nor is a word of the second line cut, as "on change", where it
-		// stands there and not in the chip.
+		// stands there. A chip of passes shares the room by its own rule.
 		CharSequence rate = secondLine.rate();
-		if (rate != null && secondLine.besideQuality() == null) {
+		if (rate != null && !passShown && passesNamed == 0 &&
+				secondLine.besideQuality() == null) {
 			need = Math.max(need, (int) Math.ceil(subtitleView.getPaint()
 					.measureText(rate.toString())));
 		}
