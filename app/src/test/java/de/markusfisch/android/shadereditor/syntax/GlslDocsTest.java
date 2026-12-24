@@ -64,7 +64,10 @@ public class GlslDocsTest {
 			String name = entry.name();
 			// dFdx, dFdy and fwidth are an extension of 1.00.
 			assertEquals(name, FUNCTIONS_100.contains(name), entry.es100());
-			assertEquals(name, !GONE_IN_300.contains(name), entry.es300());
+			// What 3.10 added, 3.00 has not.
+			assertEquals(name, !GONE_IN_300.contains(name),
+					entry.es300() || entry.es310());
+			assertFalse(name, entry.es300() && entry.es310());
 		}
 		assertTrue(functions > FUNCTIONS_100.size());
 	}

@@ -148,7 +148,8 @@ final class Meanings {
 					if (name == null) {
 						name = new Declared();
 						name.heads = new ArrayList<>();
-						name.orLanguage = isBuiltin(piece.spelling(a));
+						name.orLanguage = isBuiltin(piece.spelling(a),
+								piece.versionAfter);
 						scopes.get(0).put(symbol[a], name);
 					}
 					if (name.heads == null) {
@@ -224,7 +225,8 @@ final class Meanings {
 					is = is != null && is.heads != null ? called(is, b) : is;
 					types[i] = is == null || is == REDECLARED ? UNKNOWN
 							: is.kind == Declared.FUNCTION ? is.type : is;
-					if (is == null && isBuiltin(piece.spelling(a))) {
+					if (is == null &&
+							isBuiltin(piece.spelling(a), piece.versionAfter)) {
 						is = LANGUAGE;
 						types[i] = null;
 					}
@@ -377,8 +379,8 @@ final class Meanings {
 		return null;
 	}
 
-	// The functions of GLSL ES 1.00 and 3.00 that a fragment shader can
-	// call.
+	// The functions of GLSL ES 1.00, 3.00 and 3.10 that a fragment shader
+	// can call.
 	static final Set<String> FUNCTIONS = new HashSet<>(Arrays.asList((
 			"radians degrees sin cos tan asin acos atan sinh cosh tanh " +
 			"asinh acosh atanh pow exp log exp2 log2 sqrt inversesqrt abs " +
@@ -394,10 +396,23 @@ final class Meanings {
 			"textureLod textureOffset texelFetch texelFetchOffset " +
 			"textureProjOffset textureLodOffset textureProjLod " +
 			"textureProjLodOffset textureGrad textureGradOffset " +
-			"textureProjGrad textureProjGradOffset dFdx dFdy fwidth"
+			"textureProjGrad textureProjGradOffset dFdx dFdy fwidth " +
+			"textureGather textureGatherOffset bitfieldExtract " +
+			"bitfieldInsert bitfieldReverse bitCount findLSB findMSB " +
+			"uaddCarry usubBorrow umulExtended imulExtended frexp ldexp " +
+			"packUnorm4x8 packSnorm4x8 unpackUnorm4x8 unpackSnorm4x8"
 	).split(" ")));
 
-	private static boolean isBuiltin(String name) {
-		return name.startsWith("gl_") || FUNCTIONS.contains(name);
+	// The words GLSL ES 3.10 added, which an older text is free to use.
+	static final Set<String> NEW_310 = new HashSet<>(Arrays.asList((
+			"textureGather textureGatherOffset bitfieldExtract " +
+			"bitfieldInsert bitfieldReverse bitCount findLSB findMSB " +
+			"uaddCarry usubBorrow umulExtended imulExtended frexp ldexp " +
+			"packUnorm4x8 packSnorm4x8 unpackUnorm4x8 unpackSnorm4x8 " +
+			"gl_HelperInvocation").split(" ")));
+
+	private static boolean isBuiltin(String name, int version) {
+		return name.startsWith("gl_") || FUNCTIONS.contains(name) &&
+				ShaderTree.has(name, version);
 	}
 }

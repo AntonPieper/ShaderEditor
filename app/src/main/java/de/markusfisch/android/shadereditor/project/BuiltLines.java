@@ -7,8 +7,8 @@ import java.util.List;
  * see {@link BuiltTrees#off} and {@link BuiltTrees#located}.
  */
 public interface BuiltLines {
-	List<Integer> off(ProjectPath file, int glesVersion);
+	List<Integer> off(ProjectPath file, int language);
 
-	BuiltTrees.Place located(ProjectPath file, int line, int glesVersion,
+	BuiltTrees.Place located(ProjectPath file, int line, int language,
 			boolean semicolon);
 }
