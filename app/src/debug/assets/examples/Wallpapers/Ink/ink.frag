@@ -19,12 +19,20 @@ uniform sampler2D ink;
 #include <color/color.glsl>
 
 uniform vec2 resolution; // size of this pass's picture in pixels
-uniform float time; // seconds since load
+// Seconds since load; Adjust can make them, and the ink, go faster.
+#pragma se control min=0.25 max=4.0
+uniform float time;
 uniform int frame; // how often this pass was drawn since load
 uniform float timeDelta; // seconds since this pass was drawn last
 uniform vec3 gravity; // m/s^2 along the phone's axes; 0 without the sensor
 uniform int pointerCount; // fingers on the screen now, 0..10
 uniform vec3 pointers[10]; // x, y in pixels of this picture, and pressure
+
+// How many swirls, and how wide the two wandering drops are.
+#pragma se control min=1.0 max=5.0
+const float SWIRLS = 2.0;
+#pragma se control min=0.03 max=0.1
+const float DROP_SIZE = 0.05;
 
 // A flow that swirls but never piles ink up: the curl of slow noise.
 // One octave of value noise is enough here and four times cheaper than
@@ -49,7 +57,7 @@ void main(void) {
 	// Speed in pixels of this picture per sixtieth of a second. A frame
 	// moves the ink by the time it took, so the ink flows as fast where
 	// fewer frames are drawn.
-	vec2 v = 0.6 * flow(2.0 * p + 0.02 * time) + 0.6 * down;
+	vec2 v = 0.6 * flow(SWIRLS * p + 0.02 * time) + 0.6 * down;
 	v *= 60.0 * timeDelta;
 
 	// Move: what is here now was a little upstream a frame ago.
@@ -67,7 +75,7 @@ void main(void) {
 		float k = float(i) * 3.0;
 		vec2 drop = resolution * (0.5 + 0.35 * vec2(sin(0.11 * time + k),
 			cos(0.07 * time + 2.0 * k)));
-		color += 0.04 * hue * exp(-pow(distance(gl_FragCoord.xy, drop) / (0.05 * unit), 2.0));
+		color += 0.04 * hue * exp(-pow(distance(gl_FragCoord.xy, drop) / (DROP_SIZE * unit), 2.0));
 	}
 	for (int i = 0; i < 10; ++i) {
 		if (i >= pointerCount) {

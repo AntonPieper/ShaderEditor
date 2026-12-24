@@ -114,6 +114,7 @@ public class DrawerUpTest {
 	public void theFolderLeftIsInSightAndHasTheFocusOfKeys() {
 		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
 		var screen = screens.build(MainActivity.class).setup().visible();
+		Screens.awaitFirstFile(screen);
 		MainActivity activity = screen.get();
 		Projects projects = new Projects(activity);
 		until("the library", () -> projects.libraryKey() != null);
@@ -153,6 +154,7 @@ public class DrawerUpTest {
 	@Test
 	public void aFolderThatWasNotThereDoesNotMoveTheListLater() {
 		var screen = screens.build(MainActivity.class).setup().visible();
+		Screens.awaitFirstFile(screen);
 		MainActivity activity = screen.get();
 		Projects projects = new Projects(activity);
 		until("the library", () -> projects.libraryKey() != null);

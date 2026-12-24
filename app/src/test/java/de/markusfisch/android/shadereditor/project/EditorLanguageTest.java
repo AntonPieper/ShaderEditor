@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.markdown.MarkdownSyntax;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.JsonSyntax;
 import de.markusfisch.android.shadereditor.syntax.PlainSyntax;
@@ -17,7 +18,7 @@ public class EditorLanguageTest {
 	public void theLanguageSaysHowTheEditorTreatsAFile() {
 		assertSame(GlslSyntax.INSTANCE, syntax("a.txt"));
 		assertSame(JsonSyntax.INSTANCE, syntax("a.json"));
-		assertSame(PlainSyntax.INSTANCE, syntax("a.md"));
+		assertSame(MarkdownSyntax.INSTANCE, syntax("a.md"));
 		// Never coloured as GLSL, which it is not.
 		assertSame(PlainSyntax.INSTANCE, syntax("a.wgsl"));
 	}

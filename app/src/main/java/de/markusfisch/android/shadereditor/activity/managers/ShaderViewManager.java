@@ -253,6 +253,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderView.setPaused(paused);
 	}
 
+	/** See {@link ShaderView#setUnseen}. */
+	public void setUnseen(boolean unseen) {
+		shaderView.setUnseen(unseen);
+	}
+
 	/** While paused, draw the next frame; every pass advances together. */
 	public void step() {
 		shaderView.step();

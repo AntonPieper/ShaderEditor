@@ -360,7 +360,7 @@ public class RepoTest {
 				.setAuthor("a", "a@example.org")
 				.setCommitter("a", "a@example.org").call();
 		author.push().setForce(true).call();
-		assertProblem(Repo.Problem.OTHER, () -> pull(folder));
+		assertProblem(Repo.Problem.PARTED, () -> pull(folder));
 		assertEquals("a", read(folder, "a.frag"));
 	}
 

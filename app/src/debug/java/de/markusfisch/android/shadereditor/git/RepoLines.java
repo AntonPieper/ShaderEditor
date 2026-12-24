@@ -16,8 +16,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
-import com.google.android.material.color.MaterialColors;
-
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
@@ -110,13 +108,12 @@ final class RepoLines {
 		if (!telling) {
 			count(line.repository());
 		}
-		String waiting = show(line.repository(), action);
-		view.setContentDescription((line.address().equals(
+		show(line.repository(), action);
+		view.setContentDescription(line.address().equals(
 				git.activity.getString(R.string.git_repository))
 				? line.address()
 				: git.activity.getString(R.string.git_repository_spoken,
-						line.address())) +
-				(waiting != null ? ", " + waiting : ""));
+						line.address()));
 		return new Listing(listing.title(), line.address(),
 				listing.readOnly(), listing.sortable(), listing.bar(),
 				listing.intro(), listing.sections(), listing.notice());
@@ -132,39 +129,37 @@ final class RepoLines {
 				: line.address();
 	}
 
-	// What is to be done in repository goes on action. Its room is kept from
-	// the start and is as wide for every count, so that what comes moves
-	// neither the action under the address nor the list. Where nothing is
-	// changed, it says what waits to be pushed, which comes back: said with
-	// the address, as it is no button yet.
-	@Nullable
-	private String show(String repository, TextView action) {
+	// What is to be done in repository goes on action: Commit, and where
+	// nothing is changed, Push for the commits that wait. Its room is kept
+	// from the start and is as wide for every count, so that what comes moves
+	// neither the action under the address nor the list.
+	private void show(String repository, TextView action) {
 		Count count = COUNTS.get(repository);
 		int files = count != null ? count.files() : 0;
 		int waiting = count != null && files == 0 ? count.waiting() : 0;
+		String push = git.activity.getString(R.string.git_push);
 		String text = files > 0
 				? words(R.plurals.git_commit_files, files)
-				: waiting > 0 ? words(R.plurals.git_waiting, waiting) : "";
+				: waiting > 0 ? push : "";
 		float room = 0;
-		for (String wide : new String[]{text,
-				words(R.plurals.git_commit_files, WIDEST),
-				words(R.plurals.git_waiting, WIDEST)}) {
+		for (String wide : new String[]{text, push,
+				words(R.plurals.git_commit_files, WIDEST)}) {
 			room = Math.max(room, action.getPaint().measureText(wide));
 		}
 		action.setMinWidth((int) Math.ceil(room) + action.getPaddingLeft() +
 				action.getPaddingRight());
 		action.setText(text);
+		action.setContentDescription(waiting > 0
+				? push + ", " + words(R.plurals.git_waiting, waiting)
+				: null);
 		action.setVisibility(text.isEmpty() ? View.INVISIBLE : View.VISIBLE);
-		action.setTextColor(MaterialColors.getColor(action, files > 0
-				? androidx.appcompat.R.attr.colorPrimary
-				: com.google.android.material.R.attr.colorOnSurfaceVariant));
-		action.setOnClickListener(v -> git.commit.start(repository));
-		action.setClickable(files > 0);
-		action.setFocusable(files > 0);
-		action.setImportantForAccessibility(files > 0
-				? View.IMPORTANT_FOR_ACCESSIBILITY_YES
-				: View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-		return waiting > 0 ? text : null;
+		action.setOnClickListener(v -> {
+			if (waiting > 0) {
+				git.pull.push(repository);
+			} else {
+				git.commit.start(repository);
+			}
+		});
 	}
 
 	private String words(int plural, int count) {
