@@ -255,7 +255,8 @@ public class FindBar extends LinearLayout {
 		return getPaddingTop() + getPaddingBottom() +
 				row.getMeasuredHeight() + (replaceRow.getVisibility() == GONE
 				? 0
-				: replaceRow.heightAt(getMeasuredWidth()));
+				: replaceRow.heightAt(getMeasuredWidth(), replaceIndent +
+						replaceRow.getPaddingEnd()));
 	}
 
 	// Beside, the replace row takes half the width and no indent; under,

@@ -293,28 +293,16 @@ public class ScreensFitTest {
 		this.state = state;
 		portrait = size.endsWith("port");
 		RuntimeEnvironment.setQualifiers(language + "-" + size + "-mdpi");
-		// Text as large as the font scale says, as up to Android 13: from
-		// 14 on large text grows less, which would hide what a phone before
-		// cuts.
-		curves = ReflectionHelpers.getStaticField(curvesFactory(),
-				CURVES_FROM);
-		ReflectionHelpers.setStaticField(curvesFactory(), CURVES_FROM,
-				Float.MAX_VALUE);
+		curves = Screens.growTextLinearly();
 		RuntimeEnvironment.setFontScale(font);
 	}
 
-	private static final String CURVES_FROM = "sMinScaleBeforeCurvesApplied";
-	private Object curves;
+	private final Object curves;
 
 	@After
 	public void end() {
-		ReflectionHelpers.setStaticField(curvesFactory(), CURVES_FROM, curves);
+		Screens.growTextAsBefore(curves);
 		Keyboard.height = 0;
-	}
-
-	private static Class<?> curvesFactory() {
-		return ReflectionHelpers.loadClass(ScreensFitTest.class
-				.getClassLoader(), "android.content.res.FontScaleConverterFactory");
 	}
 
 	@Test

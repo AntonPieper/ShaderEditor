@@ -34,6 +34,28 @@ public final class Screens extends ExternalResource {
 		return screen;
 	}
 
+	// Text as large as the font scale says, as up to Android 13: from 14 on
+	// large text grows less, which would hide what a phone before cuts.
+	// Before the font scale is set; hand the answer back after the test.
+	public static float growTextLinearly() {
+		float curves = ReflectionHelpers.getStaticField(curvesFactory(),
+				CURVES_FROM);
+		ReflectionHelpers.setStaticField(curvesFactory(), CURVES_FROM,
+				Float.MAX_VALUE);
+		return curves;
+	}
+
+	public static void growTextAsBefore(Object curves) {
+		ReflectionHelpers.setStaticField(curvesFactory(), CURVES_FROM, curves);
+	}
+
+	private static final String CURVES_FROM = "sMinScaleBeforeCurvesApplied";
+
+	private static Class<?> curvesFactory() {
+		return ReflectionHelpers.loadClass(Screens.class.getClassLoader(),
+				"android.content.res.FontScaleConverterFactory");
+	}
+
 	// The first start moves the database's shader to a file on a thread,
 	// then opens that file, which takes the focus and may say a message: a
 	// test that acts before this has all of it arrive in its middle.

@@ -72,8 +72,12 @@ public final class WholeWordsTextView extends MaterialTextView {
 	private static boolean breaksAWord(Layout layout) {
 		CharSequence text = layout.getText();
 		for (int i = 0; i < layout.getLineCount() - 1; ++i) {
-			char last = text.charAt(layout.getLineEnd(i) - 1);
-			if (!Character.isWhitespace(last) && last != '-') {
+			int end = layout.getLineEnd(i);
+			char last = text.charAt(end - 1);
+			// Chinese breaks between any two of its signs.
+			if (!Character.isWhitespace(last) && last != '-' &&
+					!Character.isIdeographic(last) &&
+					!Character.isIdeographic(text.charAt(end))) {
 				return true;
 			}
 		}

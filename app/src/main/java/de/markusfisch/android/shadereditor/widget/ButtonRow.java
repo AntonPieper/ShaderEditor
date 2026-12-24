@@ -4,10 +4,13 @@ import android.content.Context;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import com.google.android.material.textfield.TextInputLayout;
 
 /**
  * Buttons side by side at the end of a row, or one under another, each
@@ -20,6 +23,7 @@ public final class ButtonRow extends LinearLayout {
 	@Nullable
 	private View field;
 	private boolean stacks = true;
+	private int wanted;
 
 	public ButtonRow(@NonNull Context context, @Nullable AttributeSet attrs) {
 		super(context, attrs);
@@ -41,37 +45,33 @@ public final class ButtonRow extends LinearLayout {
 		this.stacks = stacks;
 	}
 
-	/** How tall it is at width px, where it may stack. */
-	int heightAt(int width) {
-		int n = getChildCount();
-		int[] widths = new int[n];
-		int[] heights = new int[n];
-		for (int i = 0; i < n; ++i) {
-			widths[i] = getChildAt(i).getMeasuredWidth();
-			heights[i] = getChildAt(i).getMeasuredHeight();
-		}
-		boolean beside = fits(MeasureSpec.makeMeasureSpec(width,
-				MeasureSpec.EXACTLY));
-		int height = 0;
-		for (int i = 0; i < n; ++i) {
+	/**
+	 * How tall it is at width px with padding px beside its children, from
+	 * the sizes of its last measure, where it may stack.
+	 */
+	int heightAt(int width, int padding) {
+		int tallest = 0;
+		int sum = 0;
+		for (int i = 0; i < getChildCount(); ++i) {
 			View child = getChildAt(i);
 			if (child.getVisibility() != GONE) {
-				int one = child.getMeasuredHeight();
-				height = beside ? Math.max(height, one) : height + one;
-				// Asked outside a layout: the sizes stay as laid out.
-				child.measure(MeasureSpec.makeMeasureSpec(widths[i],
-								MeasureSpec.EXACTLY),
-						MeasureSpec.makeMeasureSpec(heights[i],
-								MeasureSpec.EXACTLY));
+				tallest = Math.max(tallest, child.getMeasuredHeight());
+				sum += child.getMeasuredHeight();
 			}
 		}
+		int height = wanted + padding <= width ? tallest : sum;
 		return Math.max(height, getSuggestedMinimumHeight()) +
 				getPaddingTop() + getPaddingBottom();
 	}
 
 	@Override
 	protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-		boolean beside = !stacks || fits(widthMeasureSpec);
+		wanted = wanted();
+		boolean beside = !stacks ||
+				MeasureSpec.getMode(widthMeasureSpec) ==
+						MeasureSpec.UNSPECIFIED ||
+				wanted + getPaddingLeft() + getPaddingRight() <=
+						MeasureSpec.getSize(widthMeasureSpec);
 		setOrientation(beside ? HORIZONTAL : VERTICAL);
 		if (field != null) {
 			LayoutParams params = (LayoutParams) field.getLayoutParams();
@@ -81,11 +81,10 @@ public final class ButtonRow extends LinearLayout {
 		super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 	}
 
-	private boolean fits(int widthMeasureSpec) {
-		if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) {
-			return true;
-		}
-		int wanted = getPaddingLeft() + getPaddingRight();
+	// The width of the children side by side, whole. A field counts with
+	// its hint, not with what was typed into it.
+	private int wanted() {
+		int width = 0;
 		int unspecified = MeasureSpec.makeMeasureSpec(0,
 				MeasureSpec.UNSPECIFIED);
 		for (int i = 0, n = getChildCount(); i < n; ++i) {
@@ -95,9 +94,18 @@ public final class ButtonRow extends LinearLayout {
 			}
 			child.measure(unspecified, unspecified);
 			LayoutParams params = (LayoutParams) child.getLayoutParams();
-			wanted += child.getMeasuredWidth() + params.leftMargin +
+			width += (child == field
+					? hintWidth(((TextInputLayout) child).getEditText())
+					: child.getMeasuredWidth()) + params.leftMargin +
 					params.rightMargin;
 		}
-		return wanted <= MeasureSpec.getSize(widthMeasureSpec);
+		return width;
+	}
+
+	private static int hintWidth(@NonNull EditText field) {
+		return (int) Math.ceil(field.getPaint().measureText(
+				String.valueOf(field.getHint()))) +
+				field.getCompoundPaddingLeft() +
+				field.getCompoundPaddingRight() + 1;
 	}
 }

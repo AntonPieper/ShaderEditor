@@ -220,12 +220,14 @@
 			app:dividerInsetEnd="8dp"
 			app:dividerInsetStart="8dp" />
 
+		<!-- Without its style's limit of 320 dp, which breaks a long word -->
 		<CheckBox
 			android:id="@+id/show_extra_keys_box"
 			style="@style/Widget.Material3.Button.UnelevatedButton"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:minHeight="@dimen/menu_item_height"
+			android:maxWidth="1000dp"
 			android:background="?attr/selectableItemBackground"
 			android:button="@null"
 			android:drawableStart="@drawable/ic_bottom_panel_open"

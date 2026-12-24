@@ -9,6 +9,7 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.PopupWindow;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -306,13 +307,17 @@ public class MainMenuManager {
 		View contentView = popupWindow.getContentView();
 		contentView.measure(View.MeasureSpec.UNSPECIFIED,
 				View.MeasureSpec.UNSPECIFIED);
-		// Where an entry takes a second line, the menu takes the screen's
-		// width, so that no word is broken.
+		// Where an entry takes a second line, the menu takes the width the
+		// longest one wants, up to the screen's, so that no word is broken.
+		ViewGroup rows = (ViewGroup) ((ViewGroup) contentView).getChildAt(0);
 		if (contentView.getMeasuredWidth() > visibleFrame.width() ||
-				hasTallRow((ViewGroup) ((ViewGroup) contentView)
-						.getChildAt(0))) {
-			contentView.measure(View.MeasureSpec.makeMeasureSpec(
-							visibleFrame.width(), View.MeasureSpec.EXACTLY),
+				takesTwoLines(rows)) {
+			// Its own padding is its background's.
+			contentView.measure(View.MeasureSpec.makeMeasureSpec(Math.min(
+							widestEntry(rows) + contentView.getPaddingLeft() +
+									contentView.getPaddingRight(),
+							visibleFrame.width()),
+							View.MeasureSpec.EXACTLY),
 					View.MeasureSpec.UNSPECIFIED);
 		}
 		int height = contentView.getMeasuredHeight();
@@ -328,15 +333,29 @@ public class MainMenuManager {
 				-anchor.getHeight());
 	}
 
-	private boolean hasTallRow(@NonNull ViewGroup rows) {
-		int one = activity.getResources().getDimensionPixelSize(
-				R.dimen.menu_item_height);
+	private static boolean takesTwoLines(@NonNull ViewGroup rows) {
 		for (int i = 0; i < rows.getChildCount(); ++i) {
-			if (rows.getChildAt(i).getMeasuredHeight() > one) {
+			if (rows.getChildAt(i) instanceof TextView entry &&
+					entry.getVisibility() == View.VISIBLE &&
+					entry.getLineCount() > 1) {
 				return true;
 			}
 		}
 		return false;
+	}
+
+	// Leaves the entries measured on one line each.
+	private static int widestEntry(@NonNull ViewGroup rows) {
+		int widest = 0;
+		for (int i = 0; i < rows.getChildCount(); ++i) {
+			if (rows.getChildAt(i) instanceof TextView entry &&
+					entry.getVisibility() == View.VISIBLE) {
+				entry.measure(View.MeasureSpec.UNSPECIFIED,
+						View.MeasureSpec.UNSPECIFIED);
+				widest = Math.max(widest, entry.getMeasuredWidth());
+			}
+		}
+		return widest;
 	}
 
 	private static int heightToLastWholeRow(@NonNull ViewGroup rows,
