@@ -676,37 +676,32 @@ public class CodeView extends View {
 		return docs.hiding(line) != null;
 	}
 
-	// How wide such a page of document is, also before the first size: then
-	// as the window has it, whose sides the code and what is round it leave to
-	// the system.
+	// How wide such a page of document is, 0 before the first size.
 	int pageWidth(Document document) {
-		int width = getWidth() - insets.left - insets.right;
-		if (getWidth() == 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-			WindowMetrics window = window();
-			android.graphics.Insets sides = window.getWindowInsets()
-					.getInsetsIgnoringVisibility(
-							WindowInsets.Type.systemBars() |
-									WindowInsets.Type.displayCutout());
-			width = window.getBounds().width() - sides.left - sides.right;
-		} else if (getWidth() == 0) {
-			width = getResources().getDisplayMetrics().widthPixels;
-		}
+		return getWidth() == 0 ? 0 : pageWidth(getWidth() - insets.left -
+				insets.right, document.text().lineCount());
+	}
+
+	// In as much room for the code, on any thread.
+	int pageWidth(int width, int lineCount) {
 		return Math.round(width - appearance.padding - getPaddingLeft() -
-				gutterWidth(document.text().lineCount()));
+				gutterWidth(lineCount));
 	}
 
-	// Before the first size no less than it will be.
-	int shownHeight() {
-		return getHeight() > 0 ? getHeight()
-				: Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-						? window().getBounds().height()
-						: getResources().getDisplayMetrics().heightPixels;
-	}
-
-	@RequiresApi(Build.VERSION_CODES.R)
-	private WindowMetrics window() {
-		return getContext().getSystemService(WindowManager.class)
+	// How wide the code will be, before the first size: what is round it
+	// leaves the sides of the window to the system, and nothing else. It
+	// asks the system, so not on the main thread.
+	int windowWidth() {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+			return getResources().getDisplayMetrics().widthPixels;
+		}
+		WindowMetrics window = getContext()
+				.getSystemService(WindowManager.class)
 				.getCurrentWindowMetrics();
+		android.graphics.Insets sides = window.getWindowInsets()
+				.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() |
+						WindowInsets.Type.displayCutout());
+		return window.getBounds().width() - sides.left - sides.right;
 	}
 
 	/**
