@@ -609,6 +609,18 @@ public class LibShareTest {
 		}
 	}
 
+	// A licence lying in lib/ itself covers the files directly in it.
+	@Test
+	public void theLicenceDirectlyInLibGoesAlong() throws Exception {
+		put("Sun/lit.frag", "#include \"lib/noise.glsl\"\nvoid main() {}\n");
+		put("Sun/lib/noise.glsl", "float n;\n");
+		put("Sun/lib/LICENSE", "MIT");
+
+		Sharing sharing = share(new File(source, "Sun"), "lit.frag");
+
+		assertEquals("MIT", text(sharing, "lib/LICENSE"));
+	}
+
 	private Sharing share(File root, String shown) throws IOException {
 		return Sharing.of(new DirectoryProjectFiles(root), null, path(shown),
 				BuiltinNames.ALL);

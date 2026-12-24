@@ -205,9 +205,9 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			for (int lib = -1; (lib = ("/" + path).indexOf("/lib/",
 					lib + 1)) > -1; ) {
 				int end = path.indexOf('/', lib + 4);
-				if (end > 0) {
-					folders.add(ProjectPath.of(path.substring(0, end)));
-				}
+				// The library's folder, or lib/ for a file directly in it.
+				folders.add(ProjectPath.of(path.substring(0,
+						end > 0 ? end : lib + 3)));
 			}
 		}
 		folders.removeAll(whole);
