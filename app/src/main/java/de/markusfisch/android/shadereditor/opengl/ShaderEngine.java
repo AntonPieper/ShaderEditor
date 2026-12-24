@@ -245,6 +245,10 @@ public final class ShaderEngine {
 	private final UniformSources sources;
 	private final EngineHost host;
 	private final EngineSound sound;
+	private final Builder builder;
+	// GL thread: the build whose programs are being made, one at a time.
+	@Nullable
+	private Making making;
 	// file: the pass of that file is what the picture is of, else the
 	// running one.
 	private record Thumbnail(@Nullable ProjectPath file,
@@ -337,11 +341,22 @@ public final class ShaderEngine {
 	private float limitCeiling = 1f;
 	private long limitSince;
 
-	public ShaderEngine(@NonNull EngineHost host) {
-		this(host, new GlDevice());
+	private record Making(@NonNull ShaderSwap.Revision<Offer> revision,
+			@NonNull PlanLink link) {
 	}
 
+	public ShaderEngine(@NonNull EngineHost host) {
+		this(host, new GlDevice(), new BuildThread());
+	}
+
+	// Builds in place, for a host that has no threads.
 	ShaderEngine(@NonNull EngineHost host, @NonNull GlDevice device) {
+		this(host, device, Builder.IN_PLACE);
+	}
+
+	ShaderEngine(@NonNull EngineHost host, @NonNull GlDevice device,
+			@NonNull Builder builder) {
+		this.builder = builder;
 		this.host = host;
 		this.device = device;
 		renderPipeline = new ShaderRenderPipeline(device, host.thumbnailWidth());
@@ -1086,11 +1101,7 @@ public final class ShaderEngine {
 
 	@NonNull
 	private Playback.Swap swapInNewestShader() {
-		for (var revision = shaders.take();
-				revision != null;
-				revision = shaders.take()) {
-			build(revision);
-		}
+		buildNewest();
 		// A next build that a newer request superseded is gone.
 		var next = shaders.next();
 		if (next == null) {
@@ -1212,16 +1223,40 @@ public final class ShaderEngine {
 		}
 	}
 
+	// The newest waits while programs are made, for a frame that comes
+	// once they are; what it replaces stops by itself.
+	private void buildNewest() {
+		while (making == null || making.link().isDone()) {
+			if (making != null) {
+				var made = making;
+				making = null;
+				built(made.revision(), made.link());
+			}
+			var revision = shaders.take();
+			if (revision == null) {
+				return;
+			}
+			build(revision);
+		}
+	}
+
 	private void build(@NonNull ShaderSwap.Revision<Offer> revision) {
-		var errors = new ArrayList<ProjectDiagnostic>();
 		var plan = revision.shader().shader().preparation().plan();
 		if (plan != null) {
 			formats = device.tried(formats, PlanSupport.formats(plan));
 			drawn = formats.drawn();
 		}
-		var build = PlanRuntime.link(device, revision.shader().shader(),
+		var link = new PlanLink(device, revision.shader().shader(),
 				shaders.current(), formats,
-				() -> shaders.isSuperseded(revision), errors);
+				() -> shaders.isSuperseded(revision));
+		making = new Making(revision, link);
+		builder.build(link, glesVersion, this::requestRender);
+	}
+
+	private void built(@NonNull ShaderSwap.Revision<Offer> revision,
+			@NonNull PlanLink link) {
+		var errors = new ArrayList<ProjectDiagnostic>();
+		var build = link.end(errors);
 		if (build == null) {
 			if (shaders.isSuperseded(revision)) {
 				// Like one replaced while its images load: nobody hears.
@@ -1438,6 +1473,10 @@ public final class ShaderEngine {
 	private void discardContextResources() {
 		clearConfiguration();
 		passes = RunningPasses.NONE;
+		if (making != null) {
+			making.link().drop();
+			making = null;
+		}
 		shaders.contextLost();
 		took = false;
 		captured = null;

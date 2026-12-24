@@ -1,0 +1,391 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import androidx.annotation.NonNull;
+
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+
+// A build whose programs are made beside the thread that draws: the test
+// says when that thread gets to it, so every order of events is forced.
+public class BuildBesideTest {
+	private static final int PASSES = 3;
+
+	private final ProgramCounter device = new ProgramCounter();
+	// What waits for the compiler, of all engines.
+	private final ArrayDeque<Runnable> compiler = new ArrayDeque<>();
+	private final List<String> told = new ArrayList<>();
+	private ShaderEngine engine;
+	private int asked;
+
+	@Before
+	public void show() {
+		engine = engine();
+		set("1");
+		engine.drawFrame();
+		assertEquals(0, compiled());
+		compile();
+		engine.drawFrame();
+		assertShows("1");
+		device.compiled.clear();
+		asked = 0;
+	}
+
+	@NonNull
+	private ShaderEngine engine() {
+		var engine = new ShaderEngine(UniformSourcesTest.HOST, device,
+				(link, glesVersion, done) -> compiler.add(() -> {
+					link.run(true);
+					done.run();
+				}));
+		engine.setRenderRequester(() -> ++asked);
+		engine.setListener(new ShaderEngine.Listener() {
+			@Override
+			public void onDiagnostics(
+					@NonNull List<ProjectDiagnostic> diagnostics) {
+				for (var diagnostic : diagnostics) {
+					told.add(diagnostic.message());
+				}
+			}
+
+			@Override
+			public void onFramesPerSecond(int fps) {
+			}
+		});
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 4);
+		return engine;
+	}
+
+	@Test
+	public void thePictureGoesOnAndNothingIsCompiledWhereItIsDrawn() {
+		set("2");
+		for (int i = 0; i < 5; ++i) {
+			assertShows("1");
+		}
+		assertEquals(0, compiled());
+		assertEquals(1, compiler.size());
+		compile();
+		assertEquals(PASSES, compiled());
+		// Done, and a view that draws on demand is asked for a frame.
+		assertTrue(asked > 0);
+		device.compiled.clear();
+		assertShows("2");
+		assertEquals(0, compiled());
+		assertEquals(PASSES, there());
+	}
+
+	@Test
+	public void aNewerEditStopsItBetweenTwoPrograms() {
+		for (int at = 1; at < PASSES; ++at) {
+			set("2");
+			engine.drawFrame();
+			during(at, () -> set("3"));
+			device.compiled.clear();
+			compile();
+			assertEquals(at, compiled());
+			// Still one at a time: the newest begins once that one ended.
+			assertEquals(0, compiler.size());
+			assertShows("1");
+			assertEquals(1, compiler.size());
+			compile();
+			assertShows("3");
+			assertEquals(PASSES, there());
+			set("1");
+			engine.drawFrame();
+			compile();
+			assertShows("1");
+		}
+		assertEquals(List.of(), told);
+	}
+
+	// Many edits while one compiles: only the last is built.
+	@Test
+	public void whatWaitsAndIsReplacedIsNeverCompiled() {
+		set("2");
+		engine.drawFrame();
+		for (int i = 3; i < 9; ++i) {
+			set("" + i);
+			assertShows("1");
+		}
+		compile();
+		assertEquals(0, compiled());
+		engine.drawFrame();
+		compile();
+		assertShows("8");
+		assertEquals(PASSES, compiled());
+	}
+
+	// Replaced once it was done, before a frame came for it.
+	@Test
+	public void aFinishedBuildThatWasReplacedLeavesNothing() {
+		set("2");
+		engine.drawFrame();
+		compile();
+		set("3");
+		assertShows("1");
+		assertEquals(PASSES, there());
+		compile();
+		assertShows("3");
+		assertEquals(PASSES, there());
+	}
+
+	@Test
+	public void aBuildThatFailsLeavesThePicture() {
+		set("not_compiled");
+		engine.drawFrame();
+		compile();
+		assertEquals(List.of(), told);
+		assertShows("1");
+		assertEquals("not_compiled", told.get(0));
+		assertEquals(PASSES, there());
+	}
+
+	// Paused, no frame comes by itself: the one asked for shows it.
+	@Test
+	public void aPausedPictureChangesWithTheFrameAskedFor() {
+		engine.setPaused(true);
+		engine.drawFrame();
+		set("2");
+		int from = device.draws.size();
+		engine.drawFrame();
+		for (var draw : device.draws.subList(from, device.draws.size())) {
+			assertFalse(draw.toString(), String.valueOf(
+					device.there.get(draw.program())).contains("/2/"));
+		}
+		asked = 0;
+		compile();
+		assertTrue(asked > 0);
+		assertShows("2");
+	}
+
+	// Home while it compiles: before the compiler got to it, in the middle,
+	// and after. Nothing of the lost context is used in the next.
+	@Test
+	public void theContextIsLostMeanwhile() {
+		for (int at = 0; at <= PASSES; ++at) {
+			var name = "a" + at;
+			set(name);
+			engine.drawFrame();
+			device.compiled.clear();
+			if (at == 0) {
+				lose();
+				compile();
+				assertEquals(0, compiled());
+			} else {
+				during(at, this::lose);
+				compile();
+				assertEquals(at, compiled());
+			}
+			var lost = new HashSet<>(device.there.keySet());
+			device.there.clear();
+			engine.onContextCreated(3);
+			engine.onSurfaceChanged(8, 4);
+			engine.drawFrame();
+			compile();
+			assertShows(name);
+			for (var id : lost) {
+				assertFalse(device.there.containsKey(id));
+			}
+			assertEquals(PASSES, there());
+		}
+		assertEquals(List.of(), told);
+	}
+
+	// A turn: another engine has the picture, and waits for the compiler
+	// that the one before still has.
+	@Test
+	public void aTurnWaitsForTheOneCompiler() {
+		set("2");
+		engine.drawFrame();
+		var before = engine;
+		var earlier = before.drawn("");
+		before.onDetached();
+		device.there.clear();
+		engine = engine();
+		engine.setPlan(project("2"), 1f, "", earlier);
+		engine.drawFrame();
+		assertEquals(2, compiler.size());
+		compiler.remove().run();
+		assertEquals(0, compiled());
+		compile();
+		assertShows("2");
+	}
+
+	// What draws ends while a build that took over its programs is made.
+	@Test
+	public void keptProgramsOutliveTheBuildTheyAreOf() {
+		var edited = project("1", "// edited");
+		engine.setPlan(edited, 1f, "", null);
+		engine.drawFrame();
+		compile();
+		assertEquals(1, compiled());
+		device.allocating = () -> device.failAt = "allocateTexture2D";
+		engine.onSurfaceChanged(16, 8);
+		device.allocating = () -> {
+		};
+		device.failAt = null;
+		assertShows("1");
+		assertEquals(PASSES, there());
+	}
+
+	@Test
+	public void aNumberTurnedMeanwhileIsTheOneItStartsWith() {
+		var tuning = new Tuning("se_tune0", Tuning.Type.FLOAT, 1);
+		engine.continuePlan(prepare("main.frag",
+				"void main() { gl_FragColor = vec4(se_tune0); }"), 1f, "",
+				List.of(tuning), null);
+		engine.drawFrame();
+		compile();
+		tuning.set(7);
+		engine.applyTuning();
+		engine.drawFrame();
+		boolean seen = false;
+		for (var draw : device.draws) {
+			var value = draw.uniforms().get("se_tune0");
+			// Not the draw nobody sees, which had no value yet.
+			if (value != null && !draw.viewport().equals("1x1")) {
+				assertEquals(7f, value[0], 0f);
+				seen = true;
+			}
+		}
+		assertTrue(seen);
+	}
+
+	// Each new program draws once into one pixel of its own formats, so the
+	// picture's thread does not wait for what a driver leaves to that.
+	@Test
+	public void newProgramsDrawOnceBeforeThePictureHasThem() {
+		int from = device.draws.size();
+		var objects = new HashSet<>(device.live);
+		engine.setPlan(project("1", "// edited"), 1f, "", null);
+		engine.drawFrame();
+		int drawn = device.draws.size();
+		compile();
+		var warm = device.draws.subList(drawn, device.draws.size());
+		assertTrue(drawn > from);
+		assertEquals(1, warm.size());
+		assertEquals("1x1", warm.get(0).viewport());
+		assertTrue(warm.get(0).target() != 0);
+		assertTrue(device.there.get(warm.get(0).program())
+				.contains("// edited"));
+		assertEquals(objects, device.live);
+	}
+
+	@Test
+	public void aMillionPointsAreWarmedByThree() {
+		engine.setPlan(prepare(
+				"main.frag", lines("#version 300 es",
+						"precision mediump float;",
+						"#pragma se output format=r8",
+						"out vec4 color;",
+						"void main() { color = vec4(1.0); }"),
+				"main.vert", lines("#version 300 es",
+						"#pragma se draw points vertices=1000000 blend=add",
+						"void main() { gl_Position = vec4(1.0); }")),
+				1f, "", null);
+		engine.drawFrame();
+		int from = device.draws.size();
+		compile();
+		var warm = new ArrayList<>(
+				device.draws.subList(from, device.draws.size()));
+		engine.drawFrame();
+		assertEquals(List.of(), told);
+		assertEquals(1, warm.size());
+		var draw = warm.get(0).drawn();
+		assertEquals(3, draw.vertices());
+		assertEquals(1, draw.copies());
+		assertEquals(HostDirective.Mode.POINTS, draw.mode());
+		assertEquals(HostDirective.Blend.ADD, draw.blend());
+	}
+
+	// Of the picture: the surface's own program comes with the context.
+	private int compiled() {
+		return count(device.compiled);
+	}
+
+	private int there() {
+		return count(device.there.values());
+	}
+
+	private static int count(@NonNull Iterable<String> texts) {
+		int count = 0;
+		for (var text : texts) {
+			count += text.contains("NAME") ? 1 : 0;
+		}
+		return count;
+	}
+
+	private void lose() {
+		engine.onContextLost();
+	}
+
+	private void compile() {
+		assertTrue(compiler.size() > 0);
+		while (!compiler.isEmpty()) {
+			compiler.remove().run();
+		}
+	}
+
+	// Runs then once the program compiled as the at-th from now is.
+	private void during(int at, @NonNull Runnable then) {
+		var left = new int[]{at};
+		device.meanwhile = () -> {
+			if (--left[0] == 0) {
+				then.run();
+			}
+		};
+	}
+
+	private void set(@NonNull String name) {
+		engine.setPlan(project(name), 1f, "", null);
+	}
+
+	// What the next frame shows, all of it.
+	private void assertShows(@NonNull String name) {
+		int from = device.draws.size();
+		engine.drawFrame();
+		var programs = new HashSet<Integer>();
+		for (var draw : device.draws.subList(from, device.draws.size())) {
+			var text = device.there.get(draw.program());
+			if (text != null && text.contains("NAME")) {
+				assertTrue(name, text.contains("/" + name + "/"));
+				programs.add(draw.program());
+			}
+		}
+		assertEquals(PASSES, programs.size());
+	}
+
+	// A chain of passes, each of which says the name; more is in the first.
+	@NonNull
+	private static Preparation project(@NonNull String name,
+			@NonNull String... more) {
+		var files = new ArrayList<String>();
+		for (int i = 0; i < PASSES; ++i) {
+			boolean last = i == PASSES - 1;
+			files.add(i == 0 ? "main.frag" : i + ".frag");
+			files.add(lines(
+					last ? "" : "#pragma se input \"" + (i + 1) + ".frag\"",
+					last ? "" : "uniform sampler2D next;",
+					"uniform float time;",
+					"#define NAME /" + name + "/",
+					i == 0 ? String.join("\n", more) : "",
+					"void main() { gl_FragColor = vec4(time); }"));
+		}
+		return prepare(files.toArray(new String[0]));
+	}
+}

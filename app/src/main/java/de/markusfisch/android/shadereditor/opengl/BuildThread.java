@@ -1,0 +1,98 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import android.opengl.EGL14;
+import android.opengl.EGLConfig;
+import android.opengl.EGLContext;
+import android.opengl.EGLDisplay;
+import android.opengl.EGLSurface;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+// Compiles beside the thread that draws, in a context that shares its
+// objects. A call of the compiler cannot be ended: when the context that
+// draws goes meanwhile, this one keeps the programs until the call returns,
+// and they go with it. There is one thread for all engines, as a compiler
+// can take hundreds of megabytes: a second build waits.
+final class BuildThread implements Builder {
+	private static final int OPENGL_ES3_BIT = 0x40;
+	private static final ExecutorService COMPILER =
+			Executors.newSingleThreadExecutor(runnable -> {
+				var thread = new Thread(runnable, "ShaderCompiler");
+				thread.setDaemon(true);
+				return thread;
+			});
+
+	@Override
+	public void build(@NonNull PlanLink link, int glesVersion,
+			@NonNull Runnable told) {
+		var context = Shared.make(glesVersion);
+		if (context == null) {
+			IN_PLACE.build(link, glesVersion, told);
+			return;
+		}
+		COMPILER.execute(() -> {
+			try {
+				if (context.enter()) {
+					link.run(true);
+				} else {
+					link.refuse("Cannot build: the device gave no context");
+				}
+			} finally {
+				context.leave();
+			}
+			told.run();
+		});
+	}
+
+	private record Shared(@NonNull EGLDisplay display,
+			@NonNull EGLContext context, @NonNull EGLSurface surface) {
+		// Null where the device makes no second context.
+		@Nullable
+		static Shared make(int glesVersion) {
+			var display = EGL14.eglGetCurrentDisplay();
+			var configs = new EGLConfig[1];
+			var count = new int[1];
+			if (!EGL14.eglChooseConfig(display, new int[]{
+					EGL14.EGL_RENDERABLE_TYPE, glesVersion >= 3
+							? OPENGL_ES3_BIT : EGL14.EGL_OPENGL_ES2_BIT,
+					EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
+					EGL14.EGL_RED_SIZE, 8,
+					EGL14.EGL_NONE}, 0, configs, 0, 1, count, 0) ||
+					count[0] == 0) {
+				return null;
+			}
+			var context = EGL14.eglCreateContext(display, configs[0],
+					EGL14.eglGetCurrentContext(), new int[]{
+							EGL14.EGL_CONTEXT_CLIENT_VERSION, glesVersion,
+							EGL14.EGL_NONE}, 0);
+			if (EGL14.EGL_NO_CONTEXT.equals(context)) {
+				return null;
+			}
+			// Never drawn into.
+			var surface = EGL14.eglCreatePbufferSurface(display, configs[0],
+					new int[]{EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1,
+							EGL14.EGL_NONE}, 0);
+			if (EGL14.EGL_NO_SURFACE.equals(surface)) {
+				EGL14.eglDestroyContext(display, context);
+				return null;
+			}
+			return new Shared(display, context, surface);
+		}
+
+		boolean enter() {
+			return EGL14.eglMakeCurrent(display, surface, surface, context);
+		}
+
+		void leave() {
+			EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE,
+					EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+			EGL14.eglDestroySurface(display, surface);
+			EGL14.eglDestroyContext(display, context);
+			EGL14.eglReleaseThread();
+		}
+	}
+}

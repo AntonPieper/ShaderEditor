@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.opengl;
 
+import android.opengl.GLES20;
 import android.opengl.GLES30;
 
 import androidx.annotation.NonNull;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -54,7 +56,7 @@ final class PlanPass {
 	@NonNull
 	private final RenderPlan.Program compiled;
 	// Whether its text names a tuning, whose value it holds.
-	private final boolean tuned;
+	final boolean tuned;
 	// Until every warning is told.
 	@Nullable
 	private PlanSource source;
@@ -122,11 +124,12 @@ final class PlanPass {
 		return changes;
 	}
 
-	// GL thread. Returns null and adds why when it does not link. textureFix
-	// is the fix its warnings name for a sampler without an image. before
-	// are the passes of the build that draws, in this context: a program of
-	// one with the same text is taken over, and that pass removed, so that
-	// no two passes of a build write into one program.
+	// Any thread with the context. Returns null and adds why when it does
+	// not link. textureFix is the fix its warnings name for a sampler without an image. before
+	// are untuned passes of the build that draws, whose programs are held
+	// for this one: that of one with the same text is taken over with its
+	// hold, and that pass removed, so that no two passes of a build write
+	// into one program.
 	@Nullable
 	static PlanPass link(
 			@NonNull GlDevice device,
@@ -144,7 +147,7 @@ final class PlanPass {
 			return null;
 		}
 		boolean tuned = names(code(source), tunings);
-		var same = tuned ? null : takeSame(before, compiled);
+		var same = tuned ? null : findSame(before, compiled);
 		var program = same != null
 				? same.program
 				: create(device, source, compiled, errors);
@@ -182,7 +185,7 @@ final class PlanPass {
 				warnings, source, compiled, tuned);
 		if (same != null) {
 			// Once there is who releases it: memory may run out before.
-			program.share();
+			before.remove(same);
 		}
 		return linked;
 	}
@@ -227,11 +230,10 @@ final class PlanPass {
 
 	// Without tunings, equal lines are compiled to the same text.
 	@Nullable
-	private static PlanPass takeSame(@NonNull List<PlanPass> before,
+	private static PlanPass findSame(@NonNull List<PlanPass> before,
 			@NonNull RenderPlan.Program compiled) {
 		for (var pass : before) {
-			if (!pass.tuned && sameText(pass.compiled, compiled)) {
-				before.remove(pass);
+			if (sameText(pass.compiled, compiled)) {
 				return pass;
 			}
 		}
@@ -247,6 +249,56 @@ final class PlanPass {
 						? vertex == other
 						: vertex.head() == other.head() &&
 						vertex.lines().equals(other.lines()));
+	}
+
+	// Any thread with the context. A driver leaves some of its work to the
+	// first draw with a program into targets of these formats, the ones at
+	// the locations in read: here that is one pixel that nobody sees.
+	void warmUp(int read, @NonNull HostDirective.Format[] formats,
+			@NonNull TargetFormats context, @NonNull FullScreenQuad quad) {
+		var framebuffer = device.createFramebuffer();
+		var textures = new ArrayList<GlTexture2D>();
+		String message = null;
+		for (int at = 0; message == null && textures.size() < formats.length;
+				++at) {
+			if ((read & 1 << at) == 0) {
+				continue;
+			}
+			var format = formats[textures.size()];
+			var texture = device.createTexture2D();
+			textures.add(texture);
+			message = device.allocateTexture2D(texture, 1, 1,
+					context.internalFormat(format), context.layout(format),
+					context.type(format));
+			if (message == null) {
+				device.applySampling(texture, RenderPlan.Sampling.PASS);
+				message = device.attachColor(framebuffer, texture, at, 0);
+			}
+		}
+		if (message == null) {
+			if (read != 1) {
+				device.drawBuffers(framebuffer, read);
+			}
+			if (device.checkFramebufferStatus(framebuffer) ==
+					GLES20.GL_FRAMEBUFFER_COMPLETE) {
+				device.setViewport(0, 0, 1, 1);
+				device.bindEmptyTextures(bindings.samplers);
+				device.useProgram(program);
+				var draw = pass.draw();
+				if (draw != null) {
+					device.drawVertices(new HostDirective.Draw(draw.file(),
+							draw.line(), draw.mode(),
+							Math.min(draw.vertices(), 3), 1, draw.blend()));
+				} else {
+					device.draw(quad);
+				}
+			}
+		}
+		device.bindFramebuffer(null);
+		device.deleteFramebuffer(framebuffer);
+		for (var texture : textures) {
+			device.deleteTexture(texture);
+		}
 	}
 
 	// GL thread, once the build before draws no more: what that wrote last
