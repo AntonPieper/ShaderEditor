@@ -17,6 +17,7 @@
 	<string name="git_no_repository">%s shows no public repository at this address</string>
 	<string name="git_no_connection">No connection</string>
 	<string name="git_unreachable">%s cannot be reached</string>
+	<string name="git_host_ed25519">%s offers only an Ed25519 host key, which this app cannot check</string>
 	<string name="git_broken">The connection broke off. Nothing was kept</string>
 	<string name="git_no_storage">Not enough storage. Nothing was kept</string>
 	<string name="git_not_cloned">Not cloned: %s</string>

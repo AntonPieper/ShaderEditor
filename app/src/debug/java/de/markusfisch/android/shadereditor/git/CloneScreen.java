@@ -227,6 +227,8 @@ final class CloneScreen {
 					? git.activity.getString(R.string.git_unreachable, clone.host)
 					: git.activity.getString(R.string.git_no_connection);
 			case BROKEN -> git.activity.getString(R.string.git_broken);
+			case HOST_ED25519 -> git.activity.getString(
+					R.string.git_host_ed25519, clone.host);
 			case NO_STORAGE -> git.activity.getString(R.string.git_no_storage);
 			case OTHER -> git.activity.getString(R.string.git_not_cloned,
 					clone.reason);

@@ -16,6 +16,7 @@
 	<string name="git_no_repository">%s не показывает по этому адресу открытого репозитория</string>
 	<string name="git_no_connection">Нет соединения</string>
 	<string name="git_unreachable">%s недоступен</string>
+	<string name="git_host_ed25519">%s предлагает только ключ хоста Ed25519, который это приложение не может проверить</string>
 	<string name="git_broken">Соединение прервалось. Ничего не сохранено</string>
 	<string name="git_no_storage">Не хватает места. Ничего не сохранено</string>
 	<string name="git_not_cloned">Не клонировано: %s</string>

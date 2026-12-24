@@ -234,6 +234,8 @@ final class PullMessage {
 								R.string.git_behind, failure.getMessage());
 						case PARTED -> git.activity.getString(
 								R.string.git_parted, failure.getMessage());
+						case HOST_ED25519 -> git.activity.getString(
+								R.string.git_host_ed25519, failure.getMessage());
 						default -> failure.getMessage();
 					});
 		}
