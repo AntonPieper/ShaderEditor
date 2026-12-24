@@ -201,11 +201,17 @@ public class RepoLineTest {
 		until(() -> relisted[0] > before);
 		assertEquals(address,
 				git.decorate(level, empty, line, action).subtitle());
-		assertEquals("Repository, " + address + ", 1 commit not pushed",
-				line.getContentDescription());
-		assertEquals("1 commit not pushed", action.getText().toString());
-		assertFalse(action.isClickable());
+		assertEquals("Repository, " + address, line.getContentDescription());
+		assertEquals("Push", action.getText().toString());
+		assertEquals(View.VISIBLE, action.getVisibility());
 		assertEquals("the list moves", room, roomOf(action, drawer, activity));
+		// A button, for TalkBack too.
+		assertTrue(action.isClickable() && action.isFocusable());
+		assertTrue(action.isImportantForAccessibility());
+		assertEquals("Push, 1 commit not pushed",
+				action.getContentDescription());
+		action.performClick();
+		until(() -> git.pull.bar != null);
 
 		git.decorate(Level.TOP, empty, line, action);
 		assertEquals(View.GONE, action.getVisibility());
