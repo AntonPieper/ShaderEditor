@@ -85,6 +85,11 @@ public final class LibraryBackup {
 	@NonNull
 	private static WeakReference<Activity> asker = new WeakReference<>(null);
 
+	// Told after an import, from wherever it was started: the drawer of
+	// the screen there is.
+	@Nullable
+	private static Runnable imported;
+
 	private final Fragment fragment;
 	// Of the app.
 	private final Context context;
@@ -137,6 +142,18 @@ public final class LibraryBackup {
 	void destroy() {
 		if (front == this) {
 			front = null;
+		}
+	}
+
+	/** Tell listener from now on that the library has imported files. */
+	public static void setOnImported(@NonNull Runnable listener) {
+		imported = listener;
+	}
+
+	/** No longer, unless another took its place. */
+	public static void removeOnImported(@NonNull Runnable listener) {
+		if (imported == listener) {
+			imported = null;
 		}
 	}
 
@@ -297,6 +314,9 @@ public final class LibraryBackup {
 								R.string.library_not_imported,
 								imported.problem()), null);
 						return;
+					}
+					if (LibraryBackup.imported != null) {
+						LibraryBackup.imported.run();
 					}
 					StringBuilder more = new StringBuilder();
 					if (!imported.renamed().isEmpty()) {

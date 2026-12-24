@@ -222,6 +222,7 @@ public class NavigationDrawer implements ShaderList {
 	private final ActivityResultLauncher<Intent> pickZip;
 	private final NewFile newFile;
 	private final RowFiles rowFiles;
+	private final Runnable onImported = this::rereadLibrary;
 	private final ZipOpening zips;
 	// Whether the drawer opened on a folder just unpacked, until it closes.
 	private boolean showsUnpacked;
@@ -338,7 +339,8 @@ public class NavigationDrawer implements ShaderList {
 		pickLocation = activity.registerForActivityResult(
 				new ActivityResultContracts.StartActivityForResult(),
 				this::onLocationPicked);
-		// The same import as the settings'.
+		// The same import as the settings', which may end after they closed.
+		LibraryBackup.setOnImported(onImported);
 		pickZip = activity.registerForActivityResult(
 				new ActivityResultContracts.StartActivityForResult(),
 				result -> {
@@ -1041,6 +1043,15 @@ public class NavigationDrawer implements ShaderList {
 		});
 	}
 
+	// Files came into the library, or went, by something other than the
+	// drawer's own actions.
+	private void rereadLibrary() {
+		String key = projects.libraryKey();
+		if (key != null) {
+			reread(key);
+		}
+	}
+
 	/** The pictures of the examples are kept now, see ExamplePictures. */
 	void examplesPictured() {
 		if (!destroyed) {
@@ -1067,6 +1078,7 @@ public class NavigationDrawer implements ShaderList {
 	public void destroy() {
 		// What this screen asked for shows nowhere from now on.
 		destroyed = true;
+		LibraryBackup.removeOnImported(onImported);
 		rowFiles.destroy();
 		folderActions.destroy();
 		if (git != null) {
@@ -1111,10 +1123,7 @@ public class NavigationDrawer implements ShaderList {
 
 			@Override
 			public void readAgain() {
-				String key = projects.libraryKey();
-				if (key != null) {
-					reread(key);
-				}
+				rereadLibrary();
 			}
 		};
 	}
