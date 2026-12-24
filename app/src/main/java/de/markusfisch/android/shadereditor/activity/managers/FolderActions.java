@@ -18,6 +18,7 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.Row;
@@ -116,13 +117,21 @@ final class FolderActions {
 			case SAVE_COPY -> saveCopy(key, project, path,
 					source.namesBeside(path), row.kind() == Row.Kind.FOLDER);
 			case RENAME -> rename(key, project, path,
-					source.namesBeside(path));
+					source.namesBeside(path), row.kind() == Row.Kind.FOLDER
+							? both(row, path) : null);
 			case MOVE -> move(key, project, path, level);
-			case DELETE -> delete(key, project, path, row.name(),
+			case DELETE -> delete(key, project, path,
+					row.kind() == Row.Kind.FOLDER ? both(row, path) : row.name(),
 					row.kind() == Row.Kind.FOLDER);
 			default -> {
 			}
 		}
+	}
+
+	// What a folder is called with the name of its file, on which these act.
+	@NonNull
+	private static String both(@NonNull Row folder, @NonNull ProjectPath path) {
+		return Finding.both(folder.name(), path.getFileName());
 	}
 
 	// A copy beside it with the texts it has now, unsaved or not; of a
@@ -151,11 +160,14 @@ final class FolderActions {
 	}
 
 	private void rename(@NonNull String key, @NonNull OpenProject project,
-			@NonNull ProjectPath path, @NonNull List<String> names) {
+			@NonNull ProjectPath path, @NonNull List<String> names,
+			@Nullable String shownAs) {
 		Reading asked = take(project, path);
 		// Its own name, also where a row names it by its path.
 		String old = path.getFileName();
 		names.remove(old);
+		// The field has the name of the file.
+		String called = old.equals(shownAs) ? null : shownAs;
 		Naming naming = new Naming(names);
 		RenameDialog.Shown[] shown = {null};
 		// The lines of every file of the folder that name it change with it.
@@ -173,7 +185,7 @@ final class FolderActions {
 					}
 					return NewSheet.describe(activity, naming.check(name), name);
 				},
-				activity.getString(R.string.nav_reading_by),
+				under(called, activity.getString(R.string.nav_reading_by)),
 				null, name -> {
 					ProjectPath to = sibling(path, name);
 					if (to == null || name.equals(old)) {
@@ -237,7 +249,7 @@ final class FolderActions {
 			OpenProject.Readers told = asked.told;
 			also[0] = RenameReferences.sentence(activity, told.all());
 			also[1] = RenameReferences.sentence(activity, told.lines());
-			shown[0].say(aboveName(project, path, told));
+			shown[0].say(under(called, aboveName(project, path, told)));
 			ProjectPath to = sibling(path, shown[0].name());
 			CharSequence lines = also[to != null &&
 					!RenameReferences.Rename.follows(path, to) ? 1 : 0];
@@ -260,6 +272,12 @@ final class FolderActions {
 			@NonNull ProjectPath path, @NonNull OpenProject.Readers told) {
 		return told.givenUp() ? readers(told)
 				: told.all().isEmpty() ? uses(project, path) : null;
+	}
+
+	@Nullable
+	private static CharSequence under(@Nullable String called,
+			@Nullable CharSequence then) {
+		return called != null ? join(called, then) : then;
 	}
 
 	private void tellEntry(@Nullable ProjectPath file) {

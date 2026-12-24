@@ -11,17 +11,18 @@ import android.widget.EditText;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.FolderListing;
@@ -34,6 +35,7 @@ import de.markusfisch.android.shadereditor.navigation.Reading;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.SafProjectFiles;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.FitColumn;
 
@@ -438,6 +440,7 @@ final class GoToFile {
 			// What the drawer read already, taken here: Kept is the main
 			// thread's. It counts, as what a walk reads does.
 			List<OpenProject.Item> kept = Kept.of(id).items;
+			Map<String, String> known = Kept.of(id).called;
 			if (kept != null) {
 				walk.read.addAndGet(kept.size());
 			}
@@ -447,24 +450,38 @@ final class GoToFile {
 						passes, wallpaper != null ? wallpaper.toString() : null,
 						item -> FolderSource.picture(looks, item), explore,
 						here, project.noProject() == null);
-				Set<String> names = new HashSet<>();
+				List<OpenProject.Item> items = new ArrayList<>();
 				if (kept != null) {
 					handler.post(() -> take(walk, root, kept, null));
-					names(kept, names);
+					items.addAll(kept);
 				} else {
 					project.walk(null, folder -> {
 						handler.post(() -> take(walk, root, folder.items(),
 								folder.problem()));
-						names(folder.items(), names);
+						items.addAll(folder.items());
 						return walk.read.addAndGet(folder.items().size()) <=
 								MOST && !walk.stopped;
 					});
 				}
-				if (explore) {
-					Map<String, String> said = sentences(project, names);
+				// As the drawer calls them, which reads no names through a
+				// provider of the system.
+				Map<String, String> called = kept != null
+						? known
+						: project.files() instanceof SafProjectFiles ||
+						items.size() > MOST
+						? Map.of()
+						: ContentsReader.called(project, items,
+								new Contents("", items));
+				Map<String, String> said = explore
+						? sentences(project, items)
+						: Map.of();
+				if (!called.isEmpty() || explore) {
 					handler.post(() -> {
-						walk.found.add(() -> walk.finding.say(root, said));
-						if (browser.others() != null) {
+						walk.found.add(() -> {
+							walk.finding.say(root, said);
+							walk.finding.call(root, called);
+						});
+						if (explore && browser.others() != null) {
 							walk.found.add(browser.others().into(
 									walk.finding, root));
 						}
@@ -480,29 +497,28 @@ final class GoToFile {
 		});
 	}
 
-	private static void names(@NonNull List<OpenProject.Item> items,
-			@NonNull Set<String> names) {
-		for (OpenProject.Item item : items) {
-			names.add(item.path().getFileName());
-		}
-	}
-
 	// What the README of each subject of Explore says of its examples, by
 	// their paths: the line after the link to one.
 	@NonNull
 	private static Map<String, String> sentences(
-			@NonNull OpenProject project, @NonNull Set<String> names) {
+			@NonNull OpenProject project,
+			@NonNull List<OpenProject.Item> items) {
+		Set<String> names = new HashSet<>();
+		for (OpenProject.Item item : items) {
+			names.add(item.path().getFileName());
+		}
 		Map<String, String> said = new HashMap<>();
+		List<String> readmes = Readme.of(names, Locale.getDefault());
 		for (String subject : Explore.SUBJECTS) {
-			byte[] head = project.files().head(ProjectPath.parse(
-					subject + "/README.md").value(), Readme.HEAD);
-			if (head == null) {
+			Readme.Page page = Readme.page(readmes, names, name ->
+					project.files().head(ProjectPath.parse(
+							subject + "/" + name).value(), Readme.HEAD));
+			if (page == null) {
 				continue;
 			}
-			for (Readme.Section section : Readme.sections(new String(head,
-					StandardCharsets.UTF_8), names)) {
+			for (Readme.Section section : page.sections()) {
 				for (Readme.Linked linked : section.entries()) {
-					if (linked.line() != null && !linked.line().isEmpty()) {
+					if (linked.line() != null) {
 						said.put(subject + "/" + linked.name(), linked.line());
 					}
 				}
