@@ -15,8 +15,10 @@ concurrency:
   # for the same branch then go one after another.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Assembling with lint, and the tests in two parts, each on a runner of its
+# own: one runner has two cores, which tests side by side do not speed up.
 jobs:
-  build:
+  assemble:
     runs-on: ubuntu-latest
     # A hung step must not hold this branch's run queue for the default six hours.
     timeout-minutes: 20
@@ -60,10 +62,10 @@ jobs:
 
       # A pushed build has a version of its own, such as 2.37.0-dev2654: that
       # is how Obtainium sees an update.
-      - name: Build, lint and test
+      - name: Build and lint
         env:
           VERSION_ARG: ${{ github.event_name == 'push' && format('-PdebugVersionSuffix=-dev{0}', github.run_number) || '' }}
-        run: ./gradlew :app:assembleDebug :app:lintDebug :app:testDebugUnitTest $SIGNING_ARGS $VERSION_ARG
+        run: ./gradlew :app:assembleDebug :app:lintDebug $SIGNING_ARGS $VERSION_ARG
 
       - name: Name the APK
         id: apk
@@ -77,6 +79,49 @@ jobs:
           name: ShaderEditor-debug
           path: ShaderEditor-debug-*.apk
           retention-days: 14
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # See testShard in app/build.gradle.kts.
+        shard: [screens, rest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+
+      - name: Test
+        run: ./gradlew :app:testDebugUnitTest -PtestShard=${{ matrix.shard }}
+
+  # The one check that landing asks for: green only if all above are.
+  build:
+    needs: [assemble, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ needs.assemble.outputs.version }}
+    steps:
+      - name: Require the build, lint and all tests
+        env:
+          ASSEMBLE: ${{ needs.assemble.result }}
+          TEST: ${{ needs.test.result }}
+        run: |
+          echo "assemble: $ASSEMBLE, test: $TEST"
+          [ "$ASSEMBLE" = success ] && [ "$TEST" = success ]
 
   # One pre-release per branch, replaced on every push, so the newest build can
   # be downloaded on a phone without signing in. Its tag is the version in the

@@ -197,7 +197,7 @@ final class LibraryImport {
 			throws IOException, Refused {
 		for (int n; (n = in.read(buffer)) > -1; ) {
 			if ((left -= n) < 0) {
-				throw new LibraryArchive.TooLarge(limits);
+				throw new LibraryArchive.TooLarge(limits.bytes());
 			}
 			if (out != null) {
 				out.write(buffer, 0, n);

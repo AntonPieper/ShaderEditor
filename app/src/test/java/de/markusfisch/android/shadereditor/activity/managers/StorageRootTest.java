@@ -57,7 +57,8 @@ public class StorageRootTest {
 			// Their place is their line, and they can be removed.
 			int at = BLOCK.size() + 3;
 			assertEquals("Local storage", rows.get(at).detail());
-			assertEquals(Set.of(Row.Action.REMOVE), rows.get(at).actions());
+			assertEquals(Set.of(Row.Action.SHARE, Row.Action.REMOVE),
+					rows.get(at).actions());
 			assertEquals(Level.root("a"), rows.get(at).enters());
 		}
 	}
@@ -76,7 +77,7 @@ public class StorageRootTest {
 		assertEquals(Level.root("examples").enter(Explore.EXAMPLES),
 				block.enters());
 		assertEquals(TOP.enter("Explore"), own.enters());
-		assertEquals(Set.of(Row.Action.RENAME, Row.Action.NEW_HERE,
+		assertEquals(Set.of(Row.Action.RENAME, Row.Action.SHARE, Row.Action.NEW_HERE,
 				Row.Action.DELETE), own.actions());
 		assertNotEquals(block.key(), own.key());
 
