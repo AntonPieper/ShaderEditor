@@ -1121,4 +1121,11 @@
 		<item quantity="many">%d остаются: в них ваши изменения.</item>
 		<item quantity="other">%d остаются: в них ваши изменения.</item>
 	</plurals>
+	<string name="state_none">В этом файле нет сохранённого состояния шейдера.</string>
+	<string name="state_damaged">Это состояние повреждено или обрезано. Его нельзя открыть.</string>
+	<string name="state_newer">Это состояние сохранено более новой версией Shader Editor. Обновите приложение, чтобы открыть его.</string>
+	<string name="state_too_large">Это состояние слишком велико для памяти этого устройства.</string>
+	<string name="state_device">Это устройство не может скопировать текстуры, которые помнит этот шейдер.</string>
+	<string name="state_other_shader">Это состояние от другого шейдера или от другой версии этого: они различаются в %1$s.</string>
+	<string name="state_other_target">Это состояние не подходит: %1$s при сохранении — %2$s, а сейчас — %3$s.</string>
 </resources>

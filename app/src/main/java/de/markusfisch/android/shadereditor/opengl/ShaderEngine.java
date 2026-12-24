@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -97,6 +98,18 @@ public final class ShaderEngine {
 		// shader will not draw. After the view was detached, null comes on
 		// the detaching or asking thread.
 		void onThumbnail(@Nullable byte[] png);
+	}
+
+	public interface Started {
+		// Called once on the GL thread: null when the shader goes on from
+		// the state, else why not, and what ran runs on. Never called when
+		// the host sets another shader or text first, or the view goes.
+		void onStarted(@Nullable StateRefused refused);
+	}
+
+	// world is that of the plan it is for.
+	private record Start(@NonNull ShaderState state, @NonNull Object world,
+			@NonNull Started started) {
 	}
 
 	// How a host shows what the engine reports about a plan it set.
@@ -316,6 +329,8 @@ public final class ShaderEngine {
 	@Nullable
 	private ShaderState captured;
 	private boolean took;
+	// The state the host asked to start from.
+	private final AtomicReference<Start> start = new AtomicReference<>();
 	// The formats that formats says are drawn into, for any thread.
 	private volatile Set<HostDirective.Format> drawn =
 			Set.of(HostDirective.Format.RGBA8);
@@ -434,24 +449,49 @@ public final class ShaderEngine {
 	// the state of a shader with a past, for a build in the next context.
 	public void keepState() {
 		var build = shaders.current();
-		var revision = shaders.currentRevision();
-		if (build == null || revision == null || build.needsFrame()) {
+		if (build == null || build.needsFrame()) {
 			return;
 		}
 		ShaderState state = null;
 		try {
-			var pasts = build.capturePasts(paused);
-			if (pasts != null) {
-				var offer = revision.shader();
-				state = new ShaderState(offer.world(),
-						offer.shader().unheard(), pasts,
-						build.copyClocks(), inputs.keep(), sound.position());
-			}
-		} catch (OutOfMemoryError e) {
-			// A picture too large for the heap starts anew.
+			state = state();
+		} catch (StateRefused e) {
+			// It starts anew.
 		}
 		captured = state;
 		took = true;
+	}
+
+	// GL thread, between two frames. The state of what draws, for a file
+	// (ShaderStateFile, on another thread), which holds this frame while it
+	// is read back; null for a shader without a past or without a frame.
+	@Nullable
+	public ShaderState state() throws StateRefused {
+		var build = shaders.current();
+		var revision = shaders.currentRevision();
+		if (build == null || revision == null || build.needsFrame()) {
+			return null;
+		}
+		try {
+			var pasts = build.capturePasts(paused);
+			var offer = revision.shader();
+			return pasts.isEmpty() ? null : new ShaderState(offer.world(),
+					offer.shader().unheard(), pasts,
+					build.copyClocks(), inputs.keep(), sound.position());
+		} catch (OutOfMemoryError e) {
+			throw StateRefused.tooLarge();
+		}
+	}
+
+	// Any thread, after the plan it is for was set. That plan goes on from
+	// state, at once or with its first frame, if it fits.
+	public void startFrom(@NonNull ShaderState state,
+			@NonNull Started started) {
+		var last = shaders.latest();
+		if (last != null) {
+			start.set(new Start(state, last.world(), started));
+			requestRender();
+		}
 	}
 
 	// Any thread, before the host prepares the plan. From then on,
@@ -767,6 +807,11 @@ public final class ShaderEngine {
 		if (state != null && goOn(state, build, revision, builtins, now)) {
 			swap = state.shader.goOnTo(revision.shader().shader());
 		}
+		var start = this.start.get();
+		if (start != null && startFrom(start, build, revision, builtins, now)) {
+			// Paused, it is shown as it was.
+			swap = Playback.Swap.NONE;
+		}
 		var draw = Playback.decide(paused, steps.get() > 0,
 				againAsked.getAndSet(false), inputs.restarted(),
 				build.needsFrame(), swap);
@@ -883,9 +928,49 @@ public final class ShaderEngine {
 			return false;
 		}
 		var pasts = state.pasts();
-		if (pasts == null || !build.fits(pasts)) {
+		if (pasts == null || build.refuses(pasts) != null ||
+				!resume(state, build, revision, builtins, now)) {
 			return false;
 		}
+		drop();
+		return true;
+	}
+
+	// Whether the build that draws now goes on from the state of start.
+	private boolean startFrom(@NonNull Start start,
+			@NonNull PlanRuntime build,
+			@NonNull ShaderSwap.Revision<Offer> revision,
+			@NonNull ActiveBuiltins builtins, long now) {
+		if (start.world() != revision.shader().world()) {
+			// It waits for its build, unless another was set since.
+			var last = shaders.latest();
+			if (last == null || last.world() != start.world()) {
+				this.start.compareAndSet(start, null);
+			}
+			return false;
+		}
+		this.start.compareAndSet(start, null);
+		var pasts = start.state().pasts();
+		var refused = pasts == null ? StateRefused.damaged()
+				: build.refuses(pasts);
+		if (refused == null) {
+			drop();
+			build.restart();
+			thumbnails.onFramesLost();
+			if (!resume(start.state(), build, revision, builtins, now)) {
+				refused = StateRefused.device();
+			}
+		}
+		start.started().onStarted(refused);
+		return refused == null;
+	}
+
+	// Puts a state that fits into the build; it starts anew when the
+	// device cannot.
+	private boolean resume(@NonNull ShaderState state,
+			@NonNull PlanRuntime build,
+			@NonNull ShaderSwap.Revision<Offer> revision,
+			@NonNull ActiveBuiltins builtins, long now) {
 		inputs.goOn(state.clock, revision.shader().origin(), now);
 		var frame = inputs.capture(Playback.Draw.AGAIN, now, fTimeMax);
 		frame.soundSample = state.sample;
@@ -896,7 +981,6 @@ public final class ShaderEngine {
 			return false;
 		}
 		sound.goOnAt(state.sample);
-		drop();
 		return true;
 	}
 

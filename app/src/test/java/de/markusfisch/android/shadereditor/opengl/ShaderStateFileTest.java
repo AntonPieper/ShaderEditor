@@ -1,0 +1,276 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+
+import androidx.annotation.NonNull;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.zip.DeflaterOutputStream;
+import java.util.zip.InflaterInputStream;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
+import de.markusfisch.android.shadereditor.project.HostDirective.Format;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
+
+// What a file of a shader's state holds, and what is refused of one. That
+// an engine goes on from it: StateGoesOnTest.
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
+public class ShaderStateFileTest {
+	private static final long MOST = 1 << 20;
+	// The magic number and the version.
+	private static final int HEAD = 12;
+
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
+	private final Random random = new Random(1);
+
+	@Test
+	public void everyFormatWithItsLevelsComesBackAsItWas() throws Exception {
+		for (var format : Format.values()) {
+			var past = past(9, 5, 0b101, 3, format, true);
+			var back = read(file(past)).pasts().get(0);
+			assertEquals(past.file(), back.file());
+			assertEquals(past.size(), back.size());
+			assertEquals(past.formats(), back.formats());
+			assertEquals(past.locations(), back.locations());
+			assertArrayEquals(past.completed(), back.completed());
+			assertArrayEquals(past.older(), back.older());
+		}
+		assertNull(read(file(past(1, 1, 1, 1, Format.R8, false)))
+				.pasts().get(0).older());
+	}
+
+	@Test
+	public void theClocksComeBack() throws Exception {
+		var state = state(past(1, 1, 1, 1, Format.R8, false));
+		var back = read(bytes(state));
+		assertEquals(state.clock, back.clock);
+		assertEquals(state.sample, back.sample);
+		var in = new FrameInputs();
+		back.clocks.get(ProjectPath.of("sim.frag")).write(in, 1);
+		assertEquals(2.5f, in.time, 0f);
+		assertEquals(4, in.frame);
+	}
+
+	@Test
+	public void aFileCutAnywhereIsRefused() throws Exception {
+		var whole = file(past(4, 2, 1, 1, Format.RGBA8, true));
+		for (int length = 0; length < whole.length; ++length) {
+			assertRefused(length < 8 ? R.string.state_none
+					: R.string.state_damaged, Arrays.copyOf(whole, length));
+		}
+	}
+
+	// But where the packed bits still say the same.
+	@Test
+	public void aFileWithAnyByteChangedIsRefused() throws Exception {
+		var whole = file(past(4, 2, 1, 1, Format.RGBA8, true));
+		for (int at = 0; at < whole.length; ++at) {
+			var changed = whole.clone();
+			changed[at] ^= 0x10;
+			try {
+				assertArrayEquals(whole, bytes(read(changed)));
+				// The checksum itself.
+				assertTrue(at < whole.length - 4);
+			} catch (StateRefused e) {
+				// As it should be.
+			}
+		}
+	}
+
+	@Test
+	public void anotherFileOrANewerOneIsRefused() throws Exception {
+		assertRefused(R.string.state_none,
+				"void main() { gl_FragColor = vec4(1.0); }".getBytes());
+		var newer = file(past(1, 1, 1, 1, Format.R8, false));
+		newer[HEAD - 1] = 2;
+		// Whatever comes behind the version.
+		assertRefused(R.string.state_newer, Arrays.copyOf(newer, HEAD));
+	}
+
+	// Each with a right checksum, as somebody would make it.
+	@Test
+	public void sizesThatLieAreRefused() throws Exception {
+		var past = past(4, 2, 1, 1, Format.RGBA8, false);
+		var file = file(past);
+		// More and fewer rows than there are texels.
+		assertRefused(R.string.state_damaged, resized(file, 4, 3));
+		assertRefused(R.string.state_damaged, resized(file, 4, 1));
+		assertRefused(R.string.state_damaged, resized(file, 0, 2));
+		assertRefused(R.string.state_damaged, resized(file, -4, -2));
+		assertRefused(R.string.state_damaged,
+				resized(file, Integer.MAX_VALUE, 2));
+		// 16 GB, of which none is made.
+		assertRefused(R.string.state_too_large, resized(file, 65536, 65536));
+	}
+
+	@Test
+	public void aPassTwiceIsRefused() throws Exception {
+		var once = state(past(4, 2, 1, 1, Format.RGBA8, false));
+		assertRefused(R.string.state_damaged, bytes(new ShaderState(null,
+				null, List.of(once.pasts().get(0),
+				past(2, 2, 1, 2, Format.R8, false)), once.clocks, once.clock,
+				once.sample)));
+	}
+
+	@Test
+	public void whatTheHeapHasNoRoomForIsRefused() throws Exception {
+		var file = file(past(16, 16, 1, 1, Format.RGBA32F, true));
+		int bytes = 16 * 16 * 16 * 2;
+		ShaderStateFile.read(new ByteArrayInputStream(file), bytes);
+		var refused = assertThrows(StateRefused.class, () -> ShaderStateFile
+				.read(new ByteArrayInputStream(file), bytes - 1));
+		assertEquals(R.string.state_too_large, refused.text);
+	}
+
+	@Test
+	public void withoutSpaceNoFileIsLeftAndItCanBeSavedAgain()
+			throws Exception {
+		var state = state(past(64, 64, 1, 1, Format.RGBA8, false));
+		var store = new DirectoryProjectFiles(folder.getRoot());
+		var path = ProjectPath.of("Castle.state");
+		var refused = store.write(path, out -> ShaderStateFile.write(state,
+				new OutputStream() {
+					private int left = 5000;
+
+					@Override
+					public void write(int b) throws IOException {
+						if (--left < 0) {
+							throw new IOException("No space left on device");
+						}
+						out.write(b);
+					}
+				}), null);
+		assertEquals(new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+				"I/O error: No space left on device"), refused);
+		assertEquals(0, folder.getRoot().list().length);
+
+		assertTrue(store.write(path, out -> ShaderStateFile.write(state, out),
+				null) instanceof ProjectStore.Done);
+		var content = (ProjectFiles.Content) store.read(path);
+		assertArrayEquals(state.pasts().get(0).completed(),
+				read(content.bytes()).pasts().get(0).completed());
+	}
+
+	@Test
+	public void aPersonIsToldWhatDoesNotFit() {
+		var past = past(216, 480, 1, 1, Format.RGBA8, false);
+		assertEquals("This state does not fit: sim.frag was 216 × 480 rgba8 " +
+						"when it was saved and is 216 × 368 rgba16f now.",
+				StateRefused.otherTarget(past, new RenderPlan.Size(216, 368),
+								List.of(Format.RGBA16F))
+						.say(RuntimeEnvironment.getApplication()
+								.getResources()));
+	}
+
+	private static void assertRefused(int text, @NonNull byte[] file) {
+		var refused = assertThrows(StateRefused.class, () -> read(file));
+		assertEquals(text, refused.text);
+	}
+
+	@NonNull
+	private static ShaderState read(@NonNull byte[] file) throws Exception {
+		return ShaderStateFile.read(new ByteArrayInputStream(file), MOST);
+	}
+
+	// The file with another size of its only past, packed again.
+	@NonNull
+	private static byte[] resized(@NonNull byte[] file, int width, int height)
+			throws IOException {
+		byte[] data;
+		try (var in = new InflaterInputStream(new ByteArrayInputStream(file,
+				HEAD, file.length - HEAD))) {
+			data = in.readAllBytes();
+		}
+		// Behind the name said last, of the past.
+		int at = new String(data, "ISO-8859-1").lastIndexOf("sim.frag") + 8;
+		ByteBuffer.wrap(data).putInt(at, width).putInt(at + 4, height);
+		var out = new ByteArrayOutputStream();
+		out.write(file, 0, HEAD);
+		try (var packed = new DeflaterOutputStream(out)) {
+			packed.write(data);
+		}
+		return out.toByteArray();
+	}
+
+	@NonNull
+	private static byte[] file(@NonNull ShaderState.Past past)
+			throws IOException {
+		return bytes(state(past));
+	}
+
+	@NonNull
+	private static byte[] bytes(@NonNull ShaderState state)
+			throws IOException {
+		var out = new ByteArrayOutputStream();
+		ShaderStateFile.write(state, out);
+		return out.toByteArray();
+	}
+
+	@NonNull
+	private static ShaderState state(@NonNull ShaderState.Past past) {
+		var frame = new FrameInputs();
+		frame.time = 2.5f;
+		frame.timeDelta = .25f;
+		var clock = new PassClock(0, 3);
+		clock.advance(frame);
+		clock.advance(frame);
+		return new ShaderState(null, null, List.of(past),
+				Map.of(ProjectPath.of("sim.frag"), clock),
+				new EngineInputs.Clock(2.5f, 11, 10, .25f, 1f, 9f, .5f,
+						9000000000L), 512);
+	}
+
+	@NonNull
+	private ShaderState.Past past(int width, int height, int locations,
+			int levels, @NonNull Format format, boolean held) {
+		var size = new RenderPlan.Size(width, height);
+		var formats = new Format[Integer.bitCount(locations)];
+		Arrays.fill(formats, format);
+		return new ShaderState.Past(ProjectPath.of("sim.frag"), size,
+				List.of(formats), locations,
+				texels(size, formats, levels),
+				held ? texels(size, formats, levels) : null);
+	}
+
+	@NonNull
+	private byte[][] texels(@NonNull RenderPlan.Size size,
+			@NonNull Format[] formats, int levels) {
+		var texels = new byte[formats.length * levels][];
+		for (int i = 0; i < texels.length; ++i) {
+			var level = size.level(i % levels);
+			var format = formats[i / levels];
+			texels[i] = new byte[level.width() * level.height() *
+					format.channels * format.bits / 8];
+			random.nextBytes(texels[i]);
+		}
+		return texels;
+	}
+}

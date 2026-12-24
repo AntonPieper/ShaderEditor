@@ -2,6 +2,10 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import androidx.annotation.NonNull;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+
 // The clock of a pass with fps=, which is not drawn in every frame, or
 // with steps= or in a loop, which is drawn several times in one. It counts by the
 // frames' timeDelta, so it stands while the picture is paused, and a
@@ -44,6 +48,40 @@ final class PassClock implements Cloneable {
 		} catch (CloneNotSupportedException e) {
 			throw new AssertionError(e);
 		}
+	}
+
+	void save(@NonNull DataOutputStream out) throws IOException {
+		out.writeInt(fps);
+		out.writeInt(runs);
+		out.writeLong(Math.max(0, due - now));
+		out.writeFloat(waited);
+		out.writeBoolean(touched);
+		out.writeFloat(time);
+		out.writeFloat(runtime);
+		out.writeFloat(timeDelta);
+		out.writeInt(before);
+		out.writeInt(frame);
+		out.writeBoolean(touchBegan);
+	}
+
+	// What save() wrote of the clock of a pass that has drawn.
+	@NonNull
+	static PassClock load(@NonNull DataInputStream in)
+			throws IOException, StateRefused {
+		var clock = new PassClock(ShaderStateFile.count(in),
+				ShaderStateFile.count(in));
+		// Within a second, the longest fps= says, whatever a file says.
+		clock.due = Math.max(0, Math.min(in.readLong(), 1000000000L));
+		clock.waited = ShaderStateFile.number(in);
+		clock.touched = in.readBoolean();
+		clock.time = ShaderStateFile.number(in);
+		clock.runtime = ShaderStateFile.number(in);
+		clock.timeDelta = ShaderStateFile.number(in);
+		clock.before = ShaderStateFile.count(in);
+		clock.frame = ShaderStateFile.count(in);
+		clock.touchBegan = in.readBoolean();
+		clock.drawn = true;
+		return clock;
 	}
 
 	// Drawn in the next frame, whatever its fps=, as its picture is gone.

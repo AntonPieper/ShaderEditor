@@ -1009,4 +1009,11 @@
 	<plurals name="nav_stay_changed">
 		<item quantity="other">%d 個保留：其中有你的變更。</item>
 	</plurals>
+	<string name="state_none">此檔案中沒有已儲存的著色器狀態。</string>
+	<string name="state_damaged">此狀態已損毀或不完整，無法開啟。</string>
+	<string name="state_newer">此狀態由較新版本的 Shader Editor 儲存。請更新應用程式後再開啟。</string>
+	<string name="state_too_large">此狀態對本裝置的記憶體來說太大。</string>
+	<string name="state_device">本裝置無法複製此著色器所記住的紋理。</string>
+	<string name="state_other_shader">此狀態來自另一個著色器，或此著色器的另一個版本：兩者在 %1$s 上不同。</string>
+	<string name="state_other_target">此狀態不相符：%1$s 儲存時為 %2$s，現在為 %3$s。</string>
 </resources>

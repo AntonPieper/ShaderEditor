@@ -9,6 +9,7 @@ import androidx.annotation.Nullable;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;
+import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -18,13 +19,14 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 // pixels of the passes whose previous frame is read, and the clocks. It
 // goes back into a build of the same world (ShaderEngine.Offer), and only
 // when every such pass has the size it had. Taken back once: spend().
-final class ShaderState {
+// Or it goes through a file (ShaderStateFile) into any build it fits
+// (ShaderEngine.startFrom), as often as one likes.
+public final class ShaderState {
 	// The pixels of a pass, by out variable read and level: the frame
 	// completed last, and for a pass with fps=, which may be held, the one
 	// before.
 	// Every texel as the format holds it, rows from the bottom.
 	record Past(
-			int pass,
 			@NonNull ProjectPath file,
 			@NonNull RenderPlan.Size size,
 			@NonNull List<Format> formats,
@@ -39,26 +41,26 @@ final class ShaderState {
 	// four floats a pixel beside it.
 	private static final int STRIP = 1 << 16;
 
-	@NonNull
+	// Null from a file, as what drew it.
+	@Nullable
 	final Object world;
-	// What drew it.
-	@NonNull
+	@Nullable
 	final PlanShader shader;
 	@NonNull
 	final EngineInputs.Clock clock;
 	// The sample of the sound heard last.
 	final int sample;
-	// By pass; null for one without a clock.
+	// Of the passes that have one.
 	@NonNull
-	final PassClock[] clocks;
+	final Map<ProjectPath, PassClock> clocks;
 	@Nullable
 	private volatile List<Past> pasts;
 
 	ShaderState(
-			@NonNull Object world,
-			@NonNull PlanShader shader,
+			@Nullable Object world,
+			@Nullable PlanShader shader,
 			@NonNull List<Past> pasts,
-			@NonNull PassClock[] clocks,
+			@NonNull Map<ProjectPath, PassClock> clocks,
 			@NonNull EngineInputs.Clock clock,
 			int sample) {
 		this.world = world;
@@ -121,6 +123,12 @@ final class ShaderState {
 			strip.clear();
 			read = device.readTexels(width, y, count, layout, type,
 					strip) == null;
+			if (format.channels * channel == 4 * step) {
+				// As it was read.
+				strip.limit(width * count * 4 * step);
+				out.put(strip);
+				continue;
+			}
 			for (int pixel = 0; read && pixel < width * count; ++pixel) {
 				for (int c = 0; c < format.channels; ++c) {
 					int at = (pixel * 4 + c) * step;
@@ -166,7 +174,7 @@ final class ShaderState {
 		return true;
 	}
 
-	private static int channelBytes(@NonNull Format format) {
+	static int channelBytes(@NonNull Format format) {
 		return format.bits == 8 ? 1 : format.bits == 16 ? HALF : 4;
 	}
 

@@ -6,7 +6,9 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -17,9 +19,12 @@ import androidx.lifecycle.LifecycleOwner;
 
 import org.junit.Test;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -40,6 +45,8 @@ public class StateGoesOnTest {
 	private long now = 5 * SECOND;
 	private ShaderEngine engine;
 	private int glesVersion = 3;
+	// What startFrom() told: null inside for a start.
+	private final List<StateRefused> told = new ArrayList<>();
 
 	public StateGoesOnTest() {
 		device.extensions = "GL_OES_texture_half_float " +
@@ -785,6 +792,249 @@ public class StateGoesOnTest {
 			assertEquals((short) half,
 					ShaderState.half(Float.floatToRawIntBits(value)));
 		}
+	}
+
+	@Test
+	public void aStateFromAFileGoesOnInEveryFormat() throws Exception {
+		for (String format : new String[]{"rgba8", "r8", "rg8", "rgba16f",
+				"r16f", "rg16f", "rgba32f", "r32f", "rg32f"}) {
+			engine = engine();
+			show(sim("#pragma se output format=" + format), 3);
+			var before = last("state");
+			float[] pixels = write(format, completed());
+			var file = save();
+			// As often as one likes.
+			for (int i = 0; i < 2; ++i) {
+				frames(4);
+				start(file);
+				assertGoesOn(format, before, pixels);
+			}
+			// Another process, and a shader edited since.
+			engine = engine();
+			engine.onContextCreated(glesVersion);
+			engine.onSurfaceChanged(8, 4);
+			engine.setPlan(sim("#pragma se output format=" + format +
+					" // edited"), 1f, "main.frag", null);
+			int from = device.draws.size();
+			start(file);
+			assertGoesOn(format, before, pixels);
+			// With its first frame.
+			assertEquals(1, drawsOf("self", from));
+		}
+	}
+
+	@Test
+	public void aStateFromAFileGoesOnUnderOpenGlEs2() throws Exception {
+		glesVersion = 2;
+		for (String format : new String[]{"rgba8", "rgba16f"}) {
+			engine = engine();
+			show(sim("#pragma se output format=" + format), 3);
+			var before = last("state");
+			float[] pixels = write(format, completed());
+			var file = save();
+			frames(2);
+			start(file);
+			assertGoesOn(format, before, pixels);
+		}
+	}
+
+	// The world has its own size, so any screen takes it.
+	@Test
+	public void aFixedSizeGoesOnFromAFileAtAnotherScreen() throws Exception {
+		show(sim("#pragma se pass size=4x2"), 3);
+		var file = save();
+		turn().setPlan(sim("#pragma se pass size=4x2"), 1f, "main.frag",
+				null);
+		start(file);
+		assertEquals(3f, last("state")[2], 0f);
+	}
+
+	// By their files: a pass more before them changes nothing.
+	@Test
+	public void levelsRunsAndALoopGoOnFromAFile() throws Exception {
+		for (String head : new String[]{"#pragma se pass levels=2",
+				"#pragma se pass steps=3",
+				"#pragma se loop 4 \"a.frag\"\n#pragma se input \"a.frag\" " +
+						"frame=previous\nuniform sampler2D a;"}) {
+			engine = engine();
+			String sim = past(head);
+			if (head.contains("a;")) {
+				sim = sim.replace("texture2D(self, vec2(0.0))",
+						"texture2D(self, vec2(0.0)) + " +
+								"texture2D(a, vec2(0.0))");
+			}
+			String a = lines("#pragma se input \"sim.frag\"",
+					"uniform sampler2D sim;",
+					"void main() { gl_FragColor = texture2D(sim, " +
+							"vec2(0.0)); }");
+			var plan = prepare("main.frag", lines(
+							"#pragma se input \"a.frag\"",
+							"uniform sampler2D a;",
+							"void main() { gl_FragColor = texture2D(a, " +
+									"vec2(0.0)); }"),
+					"a.frag", a, "sim.frag", sim);
+			assertNotNull(plan.diagnostics().toString(), plan.plan());
+			show(plan, 3);
+			float frame = last("state")[2];
+			var file = save();
+			frame();
+			float next = last("state")[2];
+			frames(3);
+			start(file);
+			assertEquals(head, List.of("goes on"), said());
+			assertEquals(head, next, last("state")[2], 0f);
+			assertNotEquals(frame, next, 0f);
+
+			engine.setPlan(prepare("main.frag", lines(
+							"#pragma se input \"0.frag\"",
+							"uniform sampler2D zero;",
+							"#pragma se input \"a.frag\"",
+							"uniform sampler2D a;",
+							"void main() { gl_FragColor = texture2D(a, " +
+									"vec2(0.0)) + texture2D(zero, " +
+									"vec2(0.0)); }"),
+					"0.frag", "void main() { gl_FragColor = vec4(1.0); }",
+					"a.frag", a, "sim.frag", sim), 1f, "main.frag", null);
+			start(file);
+			assertEquals(head, List.of("goes on"), said());
+			assertEquals(head, next, last("state")[2], 0f);
+		}
+	}
+
+	@Test
+	public void aHeldPassGoesOnFromAFileAtItsOwnClock() throws Exception {
+		show(sim("#pragma se pass fps=1"), 6);
+		var file = save();
+		frames(4);
+		int from = device.draws.size();
+		start(file);
+		frame();
+		assertEquals(0, drawsOf("self", from));
+		frame();
+		assertEquals(2f, last("state")[2], 0f);
+	}
+
+	@Test
+	public void aStateThatDoesNotFitIsRefusedAndThePictureRunsOn()
+			throws Exception {
+		show(sim("#pragma se pass size=4x2"), 3);
+		var file = save();
+		for (var other : new Object[][]{
+				{R.string.state_other_target, sim("#pragma se pass size=2x4")},
+				{R.string.state_other_target, sim("")},
+				{R.string.state_other_target, sim("#pragma se pass size=4x2\n" +
+						"#pragma se output format=rgba16f")},
+				{R.string.state_other_target,
+						sim("#pragma se pass size=4x2 levels=2")},
+				// Another file with a past, one more, and none.
+				{R.string.state_other_shader, prepare("main.frag", past(""))},
+				{R.string.state_other_shader, prepare("main.frag", lines(
+								"#pragma se input \"sim.frag\"",
+								"uniform sampler2D sim;",
+								past("").replace("vec4(startRandom",
+										"texture2D(sim, vec2(0.0)) + " +
+												"vec4(startRandom")),
+						"sim.frag", past("#pragma se pass size=4x2"))},
+				{R.string.state_other_shader, prepare("main.frag",
+						"void main() { gl_FragColor = vec4(1.0); }")}}) {
+			engine.setPlan((Preparation) other[1], 1f, "main.frag", null);
+			frames(2);
+			told.clear();
+			int from = device.draws.size();
+			start(file);
+			assertEquals(1, told.size());
+			assertEquals(other[0], told.get(0).text);
+			for (var draw : device.draws.subList(from,
+					device.draws.size())) {
+				var frame = draw.uniforms().get("frame");
+				assertTrue(frame == null || frame[0] == 2f);
+			}
+		}
+	}
+
+	@Test
+	public void anotherShaderSetMeanwhileTakesNoState() throws Exception {
+		show(sim(""), 3);
+		var file = save();
+		engine.startFrom(ShaderStateFile.read(new ByteArrayInputStream(file)),
+				told::add);
+		engine.setPlan(sim("// b"), 1f, "main.frag", null);
+		frames(2);
+		assertEquals(1f, last("state")[2], 0f);
+		engine.setPlan(sim(""), 1f, "main.frag", null);
+		frame();
+		assertEquals(0f, last("state")[2], 0f);
+		assertTrue(told.isEmpty());
+	}
+
+	@Test
+	public void aPausedPictureShowsAStateAsItWas() throws Exception {
+		show(sim(""), 3);
+		var file = save();
+		frames(4);
+		engine.setPaused(true);
+		frame();
+		int from = device.draws.size();
+		start(file);
+		assertEquals(0, drawsOf("self", from));
+		assertEquals(2f, value("frame"), 0f);
+		engine.step();
+		frame();
+		assertEquals(3f, last("state")[2], 0f);
+	}
+
+	@Test
+	public void aDeviceThatCannotCopySaysSo() throws Exception {
+		show(sim(""), 3);
+		var file = save();
+		device.failAt = "writeTexels";
+		start(file);
+		assertEquals(R.string.state_device, told.get(0).text);
+		assertEquals(0f, last("state")[2], 0f);
+		device.readsBack = false;
+		assertEquals(R.string.state_device,
+				assertThrows(StateRefused.class, engine::state).text);
+	}
+
+	@Test
+	public void aShaderWithoutAPastHasNoState() throws Exception {
+		assertNull(engine.state());
+		show(prepare("main.frag",
+				"void main() { gl_FragColor = vec4(1.0); }"), 1);
+		assertNull(engine.state());
+	}
+
+	private void assertGoesOn(@NonNull String format, @NonNull float[] before,
+			@NonNull float[] pixels) {
+		assertEquals(format, List.of("goes on"), said());
+		var after = last("state");
+		assertEquals(format, before[2] + 1, after[2], 0f);
+		assertEquals(format, before[1] + .25f, after[1], 1e-6f);
+		assertEquals(format, before[0], after[0], 0f);
+		assertTexels(format, pixels, device.texels.get(readBySim()));
+	}
+
+	@NonNull
+	private List<String> said() {
+		var said = new ArrayList<String>();
+		for (var refused : told) {
+			said.add(refused == null ? "goes on" : "refused " + refused.text);
+		}
+		told.clear();
+		return said;
+	}
+
+	@NonNull
+	private byte[] save() throws Exception {
+		var out = new ByteArrayOutputStream();
+		ShaderStateFile.write(engine.state(), out);
+		return out.toByteArray();
+	}
+
+	private void start(@NonNull byte[] file) throws Exception {
+		engine.startFrom(ShaderStateFile.read(new ByteArrayInputStream(file)),
+				told::add);
+		frame();
 	}
 
 	// What a panel does as it opens or closes, and a host that comes back.
