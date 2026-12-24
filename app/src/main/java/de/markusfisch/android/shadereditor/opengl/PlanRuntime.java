@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -1187,17 +1188,17 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 	}
 
-	// GL thread. The pasts of the frame drawn last, or null when there is
-	// none while playing, or this device cannot read one back. Paused, the
+	// GL thread. The pasts of the frame drawn last, none for a shader
+	// without; refused when this device cannot read one back. Paused, the
 	// pictures of the passes that cannot be drawn again the same too: what
 	// they were drawn from may be gone when they are shown again, as a
 	// camera's frame is.
-	@Nullable
-	List<ShaderState.Past> capturePasts(boolean paused) {
-		if (needsFrame()) {
-			return null;
+	@NonNull
+	List<ShaderState.Past> capturePasts(boolean paused)
+			throws StateRefused {
+		if (paused) {
+			keepPicture();
 		}
-		keepPicture();
 		var pasts = new ArrayList<ShaderState.Past>();
 		for (int pass : schedule.frame) {
 			boolean carried = schedule.carries(pass);
@@ -1210,14 +1211,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 					clocks[pass] != null && clocks[pass].fps > 0);
 			var older = held && completed != null ? target.read(false) : null;
 			if (completed != null && (!held || older != null)) {
-				pasts.add(new ShaderState.Past(pass, fileOf(pass),
-						target.size(), target.formats(), target.read(),
-						completed, older, carried));
+				pasts.add(new ShaderState.Past(fileOf(pass), target.size(),
+						target.formats(), target.read(), completed, older,
+						carried));
 			} else if (carried) {
-				return null;
+				throw StateRefused.device();
 			}
 		}
-		return pasts.isEmpty() && !paused ? null : pasts;
+		return pasts;
 	}
 
 	// Whether the pass, drawn again with the clock put back, is the same
@@ -1227,52 +1228,87 @@ final class PlanRuntime implements ShaderSwap.Build {
 				Change.PICTURE_SECOND).containsAll(passes.get(pass).changes);
 	}
 
-	// The clocks as they are, by pass.
+	// What the passes that read the camera and have no past show, for a
+	// state put in while the camera gave nothing; none that cannot be read.
 	@NonNull
-	PassClock[] copyClocks() {
-		var copies = new PassClock[clocks.length];
-		for (int i = 0; i < clocks.length; ++i) {
-			copies[i] = clocks[i] != null ? clocks[i].copy() : null;
+	List<ShaderState.Past> cameraPictures() {
+		var pictures = new ArrayList<ShaderState.Past>();
+		if (camera == null || needsFrame()) {
+			return pictures;
+		}
+		var readers = new HashSet<ProjectPath>();
+		for (int pass : schedule.frame) {
+			if (passes.get(pass).uniforms.containsKey(camera.sampler())) {
+				readers.add(fileOf(pass));
+			}
+		}
+		try {
+			for (var past : capturePasts(true)) {
+				if (!past.carried() && readers.contains(past.file())) {
+					pictures.add(past);
+				}
+			}
+		} catch (StateRefused | OutOfMemoryError e) {
+			// They are drawn black until Play.
+		}
+		return pictures;
+	}
+
+	// The clocks as they are.
+	@NonNull
+	Map<ProjectPath, PassClock> copyClocks() {
+		var copies = new HashMap<ProjectPath, PassClock>();
+		for (int pass : schedule.frame) {
+			if (clocks[pass] != null) {
+				copies.put(fileOf(pass), clocks[pass].copy());
+			}
 		}
 		return copies;
 	}
 
-	// Whether every pass with a past is one of pasts, as large and in the
+	// Null when every pass with a past is one of pasts, as large and in the
 	// same format as it was: all of them, or none goes on. Of a camera's
 	// shader under a pause the size may differ: what it was drawn from is
 	// gone, so its pictures are stretched into the new ones.
-	boolean fits(@NonNull List<ShaderState.Past> pasts, boolean paused) {
-		int missing = 0;
-		for (int pass : schedule.frame) {
-			missing += schedule.carries(pass) ? 1 : 0;
-		}
+	@Nullable
+	StateRefused refuses(@NonNull List<ShaderState.Past> pasts,
+			boolean paused) {
+		var left = new HashMap<ProjectPath, ShaderState.Past>();
 		for (var past : pasts) {
-			if (!past.carried()) {
+			if (past.carried()) {
+				left.put(past.file(), past);
+			}
+		}
+		for (int pass : schedule.frame) {
+			if (!schedule.carries(pass)) {
 				continue;
 			}
-			if (!isOf(past, paused) || !schedule.carries(past.pass())) {
-				return false;
+			var target = targets[pass];
+			var past = left.remove(fileOf(pass));
+			if (past == null || target == null) {
+				return StateRefused.otherShader(fileOf(pass));
 			}
-			--missing;
+			if (!isOf(past, target, paused && camera != null)) {
+				return StateRefused.otherTarget(past, target,
+						!plan.passes().get(pass).target().isFixed());
+			}
 		}
-		return missing == 0;
+		return left.isEmpty() ? null
+				: StateRefused.otherShader(left.keySet().iterator().next());
 	}
 
-	// Whether the pass of past is here, in the same format and as large,
-	// unless its picture is to be stretched.
-	private boolean isOf(@NonNull ShaderState.Past past, boolean paused) {
-		int pass = past.pass();
-		var target = pass < targets.length ? targets[pass] : null;
-		return target != null && past.file().equals(fileOf(pass)) &&
+	// Whether past is in the format of target and as large, unless its
+	// picture is to be stretched.
+	private static boolean isOf(@NonNull ShaderState.Past past,
+			@Nullable PassTarget target, boolean anySize) {
+		return target != null &&
 				past.formats().equals(target.formats()) &&
 				past.locations() == target.read() &&
-				(paused && camera != null ||
-						past.size().equals(target.size()) &&
-						past.completed().length == Integer.bitCount(
-								target.read()) * target.levels());
+				(anySize || past.size().equals(target.size()) &&
+						past.levels() == target.levels());
 	}
 
-	// GL thread, for a build that fits() the state and drew no frame since
+	// GL thread, for a build that takes the state and drew no frame since
 	// its reset. It starts as after a reset, then takes the pasts and the
 	// clocks; the next frame goes on from them. While paused no frame
 	// does, so the pictures of the other passes are put back too, and those
@@ -1288,21 +1324,27 @@ final class PlanRuntime implements ShaderSwap.Build {
 		update(HostDirective.MICROPHONE, builtins.microphone());
 		update(HostDirective.SOUND, own);
 		initialize(pipeline, builtins, frame);
+		var passes = new HashMap<ProjectPath, Integer>();
+		for (int pass : schedule.frame) {
+			passes.put(fileOf(pass), pass);
+		}
 		var written = new boolean[targets.length];
 		for (var past : pasts) {
-			if (!past.carried() && !(paused && isOf(past, paused))) {
+			var pass = passes.get(past.file());
+			if (!past.carried() && !(paused && pass != null &&
+					isOf(past, targets[pass], camera != null))) {
 				continue;
 			}
-			written[past.pass()] = true;
-			var target = targets[past.pass()];
+			int at = Objects.requireNonNull(pass);
+			written[at] = true;
+			var target = targets[at];
 			// One of another size is filled at its own, then stretched.
 			var into = past.size().equals(target.size()) ? target
 					: PassTarget.create(device,
-					plan.passes().get(past.pass()).target(), past.size(),
-					schedule.textures(past.pass()),
-					schedule.keepsHistory(past.pass()), past.locations(),
-					madeMipmaps[past.pass()],
-					plan.formats(past.pass(), past.locations()), formats,
+					plan.passes().get(at).target(), past.size(),
+					schedule.textures(at), schedule.keepsHistory(at),
+					past.locations(), madeMipmaps[at],
+					plan.formats(at, past.locations()), formats,
 					null, new ArrayList<>());
 			// As a frame leaves them before swapFrame().
 			boolean put = into != null &&
@@ -1312,7 +1354,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			if (into != null && into != target) {
 				if (put) {
 					target.goOnFrom(into, pipeline, sampling(plan.passes()
-							.get(past.pass()).target().present()), formats);
+							.get(at).target().present()), formats);
 				}
 				into.release();
 			}
@@ -1321,14 +1363,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 				return false;
 			}
 		}
-		for (int i = 0; i < clocks.length; ++i) {
-			var before = state.clocks[i];
-			if (clocks[i] != null && before != null &&
-					before.fps == clocks[i].fps &&
-					before.runs == clocks[i].runs) {
-				clocks[i] = before;
-				if (!schedule.carries(i)) {
-					clocks[i].dueNow();
+		for (int pass : schedule.frame) {
+			if (clocks[pass] != null) {
+				clocks[pass] = PassClock.goOn(clocks[pass].fps,
+						clocks[pass].runs, state.clocks.get(fileOf(pass)),
+						state.clock);
+				if (!schedule.carries(pass)) {
+					clocks[pass].dueNow();
 				}
 			}
 		}

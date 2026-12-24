@@ -4,6 +4,8 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -22,11 +24,13 @@ import org.robolectric.RuntimeEnvironment;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.hardware.CameraListener;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
+import de.markusfisch.android.shadereditor.project.Preparation;
 
 // Which of camera and microphone a paused engine keeps open.
 @RunWith(RobolectricTestRunner.class)
@@ -165,6 +169,87 @@ public class PausedSourcesTest {
 						.anyMatch(texture -> Arrays.equals(pixels,
 								device.texels.get(texture)))));
 		assertEquals(0, open());
+	}
+
+	// A saved state of another size is refused under a pause as playing:
+	// only what was kept over a turn is stretched.
+	@Test
+	public void aPausedCameraShaderRefusesAStateOfAnotherSize()
+			throws StateRefused {
+		var shader = beside("");
+		var state = pausedState(shader);
+
+		turn(shader);
+
+		assertNotNull(startFrom(state));
+	}
+
+	// It holds no camera picture, and the camera is closed.
+	@Test
+	public void aStateOpenedAfterATurnKeepsTheCameraPicture()
+			throws StateRefused {
+		var shader = beside("#pragma se pass size=2x2");
+		var state = pausedState(shader);
+		turn(shader);
+		int shown = device.draws.get(device.draws.size() - 1).units()
+				.values().iterator().next();
+		var pixels = new float[4 * 8 * 4];
+		for (int i = 0; i < pixels.length; ++i) {
+			pixels[i] = i % 2;
+		}
+		device.texels.put(shown, pixels);
+		int from = device.draws.size();
+
+		assertNull(startFrom(state));
+
+		assertEquals(0, cameraDraws(from));
+		assertArrayEquals(pixels, device.texels.get(device.draws.get(
+						device.draws.size() - 1).units().values().iterator()
+				.next()), 0f);
+		assertEquals(0, open());
+	}
+
+	// A camera beside a simulation, which alone has a past.
+	private static Preparation beside(String size) {
+		return prepare("main.frag", lines(
+						"#extension GL_OES_EGL_image_external : require",
+						"#pragma se input \"sim.frag\"",
+						"uniform sampler2D sim;",
+						"uniform samplerExternalOES cameraBack;",
+						"void main() { gl_FragColor = texture2D(cameraBack, " +
+								"vec2(0.0)) + texture2D(sim, vec2(0.0)); }"),
+				"sim.frag", lines(size, "#pragma se input self frame=previous",
+						"uniform sampler2D self;",
+						"void main() { gl_FragColor = texture2D(self, " +
+								"vec2(0.0)); }"));
+	}
+
+	private ShaderState pausedState(Preparation shader) throws StateRefused {
+		engine.setPlan(shader, 1f, "main.frag", null);
+		engine.drawFrame();
+		pause(true);
+		return Objects.requireNonNull(engine.state());
+	}
+
+	private void turn(Preparation shader) {
+		engine.keepState();
+		engine.onContextLost();
+		var drawn = engine.drawn("main.frag");
+		engine = new ShaderEngine(new Host(), device);
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(4, 8);
+		engine.setPaused(true);
+		engine.setPlan(shader, 1f, "main.frag", drawn);
+		engine.drawFrame();
+	}
+
+	@Nullable
+	private StateRefused startFrom(ShaderState state) {
+		var answered = new ArrayList<StateRefused>();
+		engine.startFrom(state, answered::add);
+		engine.drawFrame();
+		assertEquals(1, answered.size());
+		return answered.get(0);
 	}
 
 	// Draws of the shader itself, which reads the camera.

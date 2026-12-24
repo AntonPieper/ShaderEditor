@@ -102,6 +102,14 @@ public interface ShaderScreen {
 	@Nullable
 	String wallpaperFrom();
 
+	// Whether what runs remembers something, and can so be saved.
+	default boolean canSaveState() {
+		return false;
+	}
+
+	default void saveState() {
+	}
+
 	void showExamples();
 
 	void run();
