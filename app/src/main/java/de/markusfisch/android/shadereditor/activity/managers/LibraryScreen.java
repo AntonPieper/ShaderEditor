@@ -2269,6 +2269,9 @@ public final class LibraryScreen implements ShaderScreen {
 				String gone = open instanceof ProjectFile file
 						? file.getProject().id()
 						: null;
+				// Its sheet must not come up when a file of its name is back.
+				movingToLibrary.sheet.drop();
+				libraryPicking.sheet.drop();
 				// No shader of the database stands in for a file.
 				showNoFile();
 				if (gone != null && holds.projects().isLibrary(gone)) {
