@@ -1,8 +1,11 @@
 package de.markusfisch.android.shadereditor.syntax;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.markdown.MarkdownSyntax;
 import de.markusfisch.android.shadereditor.tree.RawLine;
@@ -144,24 +147,9 @@ public final class DocComment {
 	 * for each tag.
 	 */
 	public static String words(String comment) {
-		StringBuilder markdown = new StringBuilder();
-		for (String line : comment.split("\r\n|\r|\n")) {
-			line = MARKS.matcher(line.trim()).replaceFirst("");
-			if (line.endsWith("*/")) {
-				line = line.substring(0, line.length() - 2);
-			}
-			String s = line.trim();
-			Matcher tag = TAG.matcher(s);
-			if (tag.lookingAt()) {
-				line = "\n" + (tag.group(2) != null ? tag.group(2) + ": "
-						: tag.group(1) != null ? "\u2192 " : "") +
-						s.substring(tag.end()).trim();
-			}
-			markdown.append(line).append('\n');
-		}
 		StringBuilder words = new StringBuilder();
 		for (MarkdownRender.Block block : MarkdownRender.blocks(
-				markdown.toString(), null)) {
+				markdown(comment, "", ": ", "\u2192 "), null)) {
 			String text = block.text().text();
 			if (!text.isEmpty()) {
 				words.append(words.length() > 0 ? "\n" : "")
@@ -172,6 +160,77 @@ public final class DocComment {
 			}
 		}
 		return words.toString();
+	}
+
+	/**
+	 * The Markdown of a doc comment without its marks; each tag starts a
+	 * paragraph: a parameter's name between before and behind, or returns.
+	 */
+	public static String markdown(String comment, String before,
+			String behind, String returns) {
+		StringBuilder markdown = new StringBuilder();
+		for (String line : comment.split("\r\n|\r|\n")) {
+			line = MARKS.matcher(line.trim()).replaceFirst("");
+			if (line.endsWith("*/")) {
+				line = line.substring(0, line.length() - 2);
+			}
+			String s = line.trim();
+			Matcher tag = TAG.matcher(s);
+			if (tag.lookingAt()) {
+				line = "\n" + (tag.group(2) != null
+						? before + tag.group(2) + behind
+						: tag.group(1) != null ? returns : "") +
+						s.substring(tag.end()).trim();
+			}
+			markdown.append(line).append('\n');
+		}
+		return markdown.toString();
+	}
+
+	/**
+	 * The first and last line of each doc comment of text that has its
+	 * lines for itself and an end; lines of three slashes one below the
+	 * other are one. Reads all of the text: not on the main thread.
+	 */
+	public static List<int[]> find(Text text) {
+		List<int[]> found = new ArrayList<>();
+		LineTokens tokens = new LineTokens();
+		int state = Syntax.TEXT_START;
+		int open = -1;
+		int slashes = -2;
+		Text.Cursor line = text.cursor(0);
+		for (int n = 0, count = text.lineCount(); n < count; ++n) {
+			String s = line.line();
+			int next = GlslSyntax.INSTANCE.lexLine(s, n < count - 1, state,
+					tokens);
+			boolean goesOn = (next & BLOCK) == BLOCK;
+			boolean alone = tokens.size() == 1 &&
+					tokens.style(0) == Style.COMMENT;
+			if (open >= 0) {
+				if (!goesOn) {
+					if (alone) {
+						found.add(new int[]{open, n});
+					}
+					open = -1;
+				}
+			} else if (alone && (state & BLOCK) == 0 &&
+					is(s, tokens.start(0), tokens.end(0))) {
+				if (goesOn) {
+					open = n;
+				} else if (s.charAt(tokens.start(0) + 1) == '*') {
+					if (s.endsWith("*/")) {
+						found.add(new int[]{n, n});
+					}
+				} else if (slashes == n - 1) {
+					found.get(found.size() - 1)[1] = slashes = n;
+				} else {
+					found.add(new int[]{n, slashes = n});
+				}
+			}
+			state = next;
+			line.next();
+		}
+		return found;
 	}
 
 	private static boolean isDoc(int state) {

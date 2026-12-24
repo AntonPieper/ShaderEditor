@@ -8,6 +8,16 @@ final class LineGeometry {
 	private int lineHeight = 1;
 	private int rowLine = -1;
 	private int rowHeight;
+	// Null in a document without any.
+	private DocBlocks docs;
+
+	void setDocs(DocBlocks docs) {
+		this.docs = docs;
+	}
+
+	private float docs(int n) {
+		return docs == null ? 0 : docs.offset(n);
+	}
 
 	void setLineHeight(int lineHeight) {
 		this.lineHeight = Math.max(1, lineHeight);
@@ -29,11 +39,12 @@ final class LineGeometry {
 	}
 
 	float top(int n) {
-		return n * (float) lineHeight + offset(n, rowLine, rowHeight);
+		return n * (float) lineHeight + docs(n) +
+				offset(n, rowLine, rowHeight);
 	}
 
 	float rowTop() {
-		return (rowLine + 1) * (float) lineHeight;
+		return (rowLine + 1) * (float) lineHeight + docs(rowLine);
 	}
 
 	// The row's line on the row; the first line above all lines, the last below
@@ -47,12 +58,14 @@ final class LineGeometry {
 				return Math.min(rowLine, lineCount - 1);
 			}
 		}
-		int line = (int) Math.floor(y / lineHeight);
+		int line = docs != null ? docs.lineAt(y)
+				: (int) Math.floor(y / lineHeight);
 		return Math.max(0, Math.min(lineCount - 1, line));
 	}
 
 	float height(int lineCount) {
 		return lineCount * (float) lineHeight +
+				(docs == null ? 0 : docs.total()) +
 				(rowLine >= 0 && rowLine < lineCount ? rowHeight : 0);
 	}
 

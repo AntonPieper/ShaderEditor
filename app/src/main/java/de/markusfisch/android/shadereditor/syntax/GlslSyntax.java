@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.tree.RawLine;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
@@ -67,6 +68,16 @@ public final class GlslSyntax implements Syntax {
 	@Override
 	public boolean comment(LexedLine line, int index, LineTokens out) {
 		return DocComment.colour(line, index, out);
+	}
+
+	@Override
+	public List<int[]> docs(Text text) {
+		return DocComment.find(text);
+	}
+
+	@Override
+	public String markdown(String comment) {
+		return DocComment.markdown(comment, "`", "`\t", "`return`\t");
 	}
 
 	/** The tokens of a whole text, see {@link #lex(CharSequence, int, int)}. */

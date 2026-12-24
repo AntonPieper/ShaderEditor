@@ -4,6 +4,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.editor.Text;
+
 /**
  * How the editor treats the text of one language. An implementation is
  * immutable, so the editor may call it on any thread.
@@ -33,6 +35,19 @@ public interface Syntax {
 	 */
 	default boolean comment(LexedLine line, int index, LineTokens out) {
 		return false;
+	}
+
+	/**
+	 * The first and last line of each comment of text the editor may show
+	 * rendered. Reads all of it: not on the main thread.
+	 */
+	default List<int[]> docs(Text text) {
+		return Collections.emptyList();
+	}
+
+	/** The Markdown of such a comment, see {@link DocComment#markdown}. */
+	default String markdown(String comment) {
+		return comment;
 	}
 
 	// What this language knows of the text reading is of.
