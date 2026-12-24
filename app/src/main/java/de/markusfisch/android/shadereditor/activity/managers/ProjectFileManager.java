@@ -70,6 +70,16 @@ public final class ProjectFileManager {
 	public interface Listener extends ProjectFile.Listener {
 		void onShown(@NonNull ProjectFile file);
 
+		// A file or folder of the folder opened before with key has a new
+		// name, before the file in the editor is shown under it, at shown.
+		void onRenamed(@NonNull String key, @NonNull ProjectPath from,
+				@NonNull ProjectPath to, @NonNull ProjectPath shown);
+
+		/** A file that was asked for cannot be opened in its folder. */
+		default void onOpenFailed(@NonNull String key,
+				@NonNull ProjectPath path) {
+		}
+
 		// What a tap opened was decided: it shows a picture of its own, as a
 		// shader that starts or ran already, or not, as a file of what ran
 		// or a text.
@@ -342,6 +352,11 @@ public final class ProjectFileManager {
 		open(key, path, false, false, made);
 	}
 
+	/** Counts the files asked for, also one that is not shown yet. */
+	int asked() {
+		return asked;
+	}
+
 	/**
 	 * Show path at line, from 1, as an error does, with the caret at column,
 	 * from 0, in it for -1, or at its error for EditorFragment.AT_ERROR;
@@ -410,6 +425,9 @@ public final class ProjectFileManager {
 					// as storage has it now.
 					if (tapped && problem != null) {
 						listener.onMoved(key);
+						if (ask == asked && !destroyed) {
+							listener.onOpenFailed(key, path);
+						}
 					}
 					return;
 				}
@@ -470,6 +488,12 @@ public final class ProjectFileManager {
 		project.setListener(ContextCompat.getMainExecutor(activity),
 				this::changed);
 		project.setBeforeReading(() -> endTuning(true));
+		project.setPaused(() -> {
+			// A save would end the tuning, whose end saves.
+			if (!isTuning()) {
+				shown.savePaused();
+			}
+		});
 		editor.showDocument(document, project.syntax(path),
 				project.scope(path, UniformTable.builtins()),
 				project.scroll(path),
@@ -778,6 +802,7 @@ public final class ProjectFileManager {
 		OpenProject project = left.getProject();
 		project.setListener(null, null);
 		project.setBeforeReading(null);
+		project.setPaused(null);
 		holds.release(project);
 		noteOpen();
 		showOutside();
@@ -823,6 +848,8 @@ public final class ProjectFileManager {
 			if (unprotected != null) {
 				listener.onFailed(unprotected);
 			}
+			// Also what could not be saved when the app was left.
+			checked.save(false);
 			run(false, true);
 			listener.onChanged();
 		});
@@ -921,12 +948,21 @@ public final class ProjectFileManager {
 			return;
 		}
 		session.end(keep);
+		tuningEnded(session, List.of());
+	}
+
+	/** The session ended, by itself where errors say why. */
+	void tuningEnded(@NonNull TuningSession session,
+			@NonNull List<ProjectDiagnostic> errors) {
 		ProjectFile shown = file;
 		tunedDocument = shown != null
 				? shown.getProject().document(shown.getPath())
 				: null;
 		tunedStates = session.states();
-		listener.onTuningEnded(List.of());
+		listener.onTuningEnded(errors);
+		if (shown != null) {
+			shown.savePaused();
+		}
 	}
 
 	private final class TuningHost implements TuningSession.Host {
@@ -1243,6 +1279,8 @@ public final class ProjectFileManager {
 				renamed = true;
 				path = Moves.renamed(path, rename.from().toString(),
 						rename.to().toString());
+				listener.onRenamed(key, rename.from(), rename.to(),
+						ProjectPath.parse(path).value());
 			} else if (event.change() instanceof
 					OpenProject.Deleted deleted) {
 				gone |= Moves.within(path, deleted.path().toString());

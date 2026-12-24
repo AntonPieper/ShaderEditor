@@ -49,7 +49,7 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
  * drawer read of each place last, and a place it did not read stands as
  * the list had it. Main thread only.
  */
-final class StepRow implements UIManager.Stepping {
+final class StepRow implements Frame.Stepping {
 	interface Host {
 		/** Open the shader as a tap on its tile in the drawer does. */
 		void open(@NonNull OpenedFrom.Entry entry,
@@ -226,6 +226,20 @@ final class StepRow implements UIManager.Stepping {
 		given = list;
 		this.runs = runs;
 		update(true);
+	}
+
+	/** The list of the shader in the editor has other names now. */
+	void follow(@NonNull OpenedFrom list) {
+		given = list;
+		update(false);
+	}
+
+	/**
+	 * A walk of a place ended: a list read before it, of files that had
+	 * just come, is whole only now.
+	 */
+	void listedAnew() {
+		update(false);
 	}
 
 	/** Whether the shader in the editor runs, as is found out for a tap. */

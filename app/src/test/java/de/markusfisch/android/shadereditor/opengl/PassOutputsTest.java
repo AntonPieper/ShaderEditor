@@ -248,7 +248,7 @@ public class PassOutputsTest {
 		var made = PassTarget.create(new FakeGlDevice(), target,
 				new de.markusfisch.android.shadereditor.project.RenderPlan
 						.Size(8, 4), 2, false, 3, 0, plan.formats(0, 3),
-				TargetFormats.of(3, ""), errors);
+				TargetFormats.of(3, ""), null, errors);
 		var size8 = new de.markusfisch.android.shadereditor.project
 				.RenderPlan.Size(8, 4);
 		assertNotNull(made);

@@ -75,14 +75,12 @@
 	</de.markusfisch.android.shadereditor.widget.FlowLayout>
 
 	<!-- The render size at the quality chosen, which the passes' sizes
-		are shares of. -->
-	<LinearLayout
+		are shares of; the chip on a line of its own where the largest
+		text leaves it no room. -->
+	<de.markusfisch.android.shadereditor.widget.FlowLayout
 		android:id="@+id/passes_render"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:gravity="center_vertical"
-		android:minHeight="48dp"
-		android:orientation="horizontal"
 		android:paddingHorizontal="@dimen/se_margin_screen">
 
 		<TextView
@@ -101,17 +99,13 @@
 			android:textAppearance="?attr/textAppearanceBodyMedium"
 			android:textColor="?attr/colorOnSurface" />
 
-		<Space
-			android:layout_width="0dp"
-			android:layout_height="0dp"
-			android:layout_weight="1" />
-
 		<com.google.android.material.chip.Chip
 			android:id="@+id/passes_own_quality"
 			style="@style/Widget.ShaderEditor.Chip.Quality"
 			android:layout_width="wrap_content"
-			android:layout_height="wrap_content" />
-	</LinearLayout>
+			android:layout_height="wrap_content"
+			android:layout_gravity="end" />
+	</de.markusfisch.android.shadereditor.widget.FlowLayout>
 
 	<!-- Seven chips spread over the width, or on two lines when they do
 		not fit, as with the largest text. -->
@@ -195,7 +189,7 @@
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:minHeight="48dp"
-			android:text="@string/passes_add_input"
+			android:text="@string/add_uniform"
 			android:textColor="?attr/colorOnSurfaceVariant"
 			android:visibility="gone" />
 

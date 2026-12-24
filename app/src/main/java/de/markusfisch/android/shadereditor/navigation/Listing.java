@@ -12,8 +12,14 @@ import java.util.List;
 public record Listing(String title, String subtitle, boolean readOnly,
 		boolean sortable, Bar bar, Intro intro, List<Section> sections,
 		Notice notice) {
-	/** The first words of the README whose row has key. */
-	public record Intro(String text, String key) {
+	/**
+	 * The first words of the README whose row has key; or, with library,
+	 * where the library in the folder key was copied from.
+	 */
+	public record Intro(String text, String key, boolean library) {
+		public Intro(String text, String key) {
+			this(text, key, false);
+		}
 	}
 
 	/**

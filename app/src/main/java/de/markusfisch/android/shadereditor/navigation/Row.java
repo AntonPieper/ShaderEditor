@@ -24,6 +24,18 @@ public record Row(String key, Kind kind, Picture picture, String name,
 				actions, 0);
 	}
 
+	/** The same, saying what a README says of it. */
+	Row says(String sentence) {
+		return new Row(key, kind, picture.says(sentence), name, sentence,
+				changed, enters, marks, actions, placeAt);
+	}
+
+	/** The same, called name. */
+	public Row called(String name) {
+		return new Row(key, kind, picture, name, detail, changed, enters,
+				marks, actions, placeAt);
+	}
+
 	/** What a row stands for, which decides what a tap does. */
 	public enum Kind {
 		/** Leads into another level. */
@@ -36,8 +48,17 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		IMAGE,
 		/** A file the editor cannot open. */
 		OTHER,
-		/** Shows more rows of the level. */
+		/**
+		 * Shows more rows of the level, or, with a key, opens and closes
+		 * what stands under it.
+		 */
 		MORE
+	}
+
+	/** Whether it opens and closes what stands under it. */
+	public boolean opens() {
+		return picture.icon() == Picture.Icon.OPENED ||
+				picture.icon() == Picture.Icon.CLOSED;
 	}
 
 	/** What a level lists together, in this order. */
@@ -76,14 +97,13 @@ public record Row(String key, Kind kind, Picture picture, String name,
 	public enum Action {
 		/** Runs the file from now on. */
 		RUN,
-		/** Makes it a texture of the file in the editor. */
-		INSERT,
 		RENAME,
+		/** Lists what of the folder can be shared. */
+		SHARE,
 		/** Moves the file to another folder of its project. */
 		MOVE,
-		DUPLICATE,
-		/** Creates something in the folder. */
-		NEW_HERE,
+		/** Puts a copy beside it. */
+		SAVE_COPY,
 		DELETE,
 		/** Removes it from the top; its files stay. */
 		REMOVE,
@@ -108,15 +128,24 @@ public record Row(String key, Kind kind, Picture picture, String name,
 	 * an empty frame where a shader's picture will be; or an icon
 	 * without a tile. dim says that the row cannot be opened, and
 	 * spoken what the row is, for TalkBack. under is what a tile says
-	 * under its name, or null, and inside what the folder it is of holds,
-	 * or null where that is not shown.
+	 * under its name, or null, said that this is a sentence, shown whole,
+	 * and inside what the folder it is of holds, or null where that is not
+	 * shown.
 	 */
 	public record Picture(Icon icon, byte[] png, int resource, boolean own,
 			boolean frame, boolean dim, Spoken spoken, String under,
-			Inside inside) {
+			boolean said, Inside inside) {
 		public Picture(Icon icon, byte[] png, int resource, boolean own,
 				boolean frame, boolean dim, Spoken spoken) {
 			this(icon, png, resource, own, frame, dim, spoken, null, null);
+		}
+
+		/** One that says no sentence. */
+		public Picture(Icon icon, byte[] png, int resource, boolean own,
+				boolean frame, boolean dim, Spoken spoken, String under,
+				Inside inside) {
+			this(icon, png, resource, own, frame, dim, spoken, under, false,
+					inside);
 		}
 
 		/** Icons for rows without a picture, without a tile. */
@@ -144,7 +173,10 @@ public record Row(String key, Kind kind, Picture picture, String name,
 			/** The place of the examples. */
 			EXAMPLES,
 			/** And that of what other people made. */
-			COMMUNITY
+			COMMUNITY,
+			/** A line that what stands under it is shown by, or not. */
+			OPENED,
+			CLOSED
 		}
 
 		/** What a row is, as TalkBack says it. */
@@ -168,7 +200,7 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		/** The same, dimmed. */
 		public Picture dimmed() {
 			return new Picture(icon, png, resource, own, frame, true, spoken,
-					under, inside);
+					under, said, inside);
 		}
 
 		/** The same, with what stands under a tile's name. */
@@ -177,10 +209,16 @@ public record Row(String key, Kind kind, Picture picture, String name,
 					under, inside);
 		}
 
+		/** The same, with a sentence there. */
+		public Picture says(String sentence) {
+			return new Picture(icon, png, resource, own, frame, dim, spoken,
+					sentence, true, inside);
+		}
+
 		/** The same, of a folder that is a library. */
 		Picture ofLibrary() {
 			return new Picture(Icon.LIBRARY, png, resource, own, frame, dim,
-					spoken, under, inside);
+					spoken, under, said, inside);
 		}
 
 		public static Picture of(Icon icon) {

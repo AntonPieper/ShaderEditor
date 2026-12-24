@@ -10,6 +10,7 @@ import java.util.Locale;
 import de.markusfisch.android.shadereditor.opengl.PassFacts;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 /**
  * What the passes sheet says of a pass, as facts, never as verdicts: a
@@ -64,6 +65,22 @@ final class PassFactLine {
 		String runs = steps > 1 ? words.runs(steps) : null;
 		return drawn != null && runs != null ? drawn + " \u00b7 " + runs
 				: drawn != null ? drawn : runs;
+	}
+
+	/**
+	 * The second line of a pass without a problem, null when there is
+	 * none: what second() says, after how often the pass runs, else what
+	 * it does.
+	 */
+	@Nullable
+	static String worth(@Nullable PassFacts facts,
+			@Nullable HostDirective.Draw draw, int pointSize, int steps,
+			@NonNull Words words) {
+		String second = facts != null ? second(facts, words) : null;
+		if (second == null) {
+			return does(draw, pointSize, steps, words);
+		}
+		return steps > 1 ? words.runs(steps) + " \u00b7 " + second : second;
 	}
 
 	// What GL makes of the vertices, copies times; points with the size
@@ -136,7 +153,7 @@ final class PassFactLine {
 		return name > beside && (name <= whole || 2 * beside < whole);
 	}
 
-	// Add input: the row grown of several passes, or once at the end for
+	// Add to shader: the row grown of several passes, or once at the end for
 	// one; in a project that can be changed.
 	static boolean hasAddInput(int passes, boolean grown, boolean writable) {
 		return writable && passes > 1 && grown;
@@ -167,6 +184,16 @@ final class PassFactLine {
 			return "1/" + Math.round(1 / scale);
 		}
 		return BigDecimal.valueOf(scale).stripTrailingZeros().toPlainString();
+	}
+
+	/** The same of the pass whose size it is a share of, null for the screen. */
+	@NonNull
+	static String scale(double scale, @Nullable RenderPlan.Target of) {
+		if (of == null) {
+			return scale(scale);
+		}
+		String name = of.file().getFileName();
+		return scale == 1 ? name : scale(scale) + " × " + name;
 	}
 
 	/** The pixels of the pass's picture, null before it is known. */

@@ -118,18 +118,33 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 	 * @param rows   the rows of the level, in the order they stand
 	 * @param latest all shaders by last change, or null when not read
 	 * @param folder the name of the folder opened before
+	 * @param called what the folder of shown is called, or null for its own
+	 *               name
 	 */
 	@Nullable
 	public static OpenedFrom tapped(@NonNull Item item, @NonNull Level shown,
 			@NonNull List<Row> rows, @NonNull List<Row> mounts,
 			@Nullable Latest latest, boolean explore,
-			@NonNull String folder) {
+			@NonNull String folder, @Nullable String called) {
+		return tapped(item, shown, rows, mounts, latest, explore, folder,
+				called, List.of());
+	}
+
+	/** As above, where Recent begins with what was opened. */
+	@Nullable
+	public static OpenedFrom tapped(@NonNull Item item, @NonNull Level shown,
+			@NonNull List<Row> rows, @NonNull List<Row> mounts,
+			@Nullable Latest latest, boolean explore,
+			@NonNull String folder, @Nullable String called,
+			@NonNull List<LastOpened> opened) {
 		Row row = item.row();
 		if (row == null) {
 			return null;
 		}
 		Item.Place at = Item.Place.of(shown, row.key(), mounts);
-		String label = shown.path() != null && !shown.isAll()
+		String label = called != null
+				? called
+				: shown.path() != null && !shown.isAll()
 				? shown.path().substring(shown.path().lastIndexOf('/') + 1)
 				: null;
 		if (explore) {
@@ -138,8 +153,11 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 		boolean recent = item.link() != null;
 		if (latest != null && (shown.isAll() || recent)) {
 			List<Entry> all = new ArrayList<>();
-			for (Contents.Entry entry : latest.all()) {
-				all.add(new Entry(shown.key(), entry.path()));
+			for (LastOpened one : LastOpened.order(
+					shown.isAll() ? List.of() : opened, latest.all(),
+					shown.key())) {
+				all.add(new Entry(one.from() == null ? shown.key()
+						: one.key(), one.path()));
 			}
 			return of(shown.isAll() ? Kind.ALL : Kind.RECENT, null, all, at);
 		}
@@ -172,6 +190,48 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 				? new OpenedFrom(kind, label == null ? null : line(label),
 				kept, null)
 				: null;
+	}
+
+	/**
+	 * This list after from was renamed or moved to in the folder opened
+	 * before with key: the shaders under it, and the folder it was tapped
+	 * in, stay in it under their new names. A folder's list loses what was
+	 * moved out of that folder; Recent, All shaders and a search follow.
+	 */
+	@NonNull
+	public OpenedFrom renamed(@NonNull String key, @NonNull String from,
+			@NonNull String to) {
+		List<Entry> now = new ArrayList<>(entries.size());
+		for (Entry entry : entries) {
+			now.add(key.equals(entry.key)
+					? new Entry(key, Moves.renamed(entry.path, from, to))
+					: entry);
+		}
+		Level tapped = level != null ? Level.of(level) : null;
+		String path = tapped != null && key.equals(tapped.key()) &&
+				!tapped.isAll() ? tapped.path() : null;
+		String moved = path != null ? Moves.renamed(path, from, to) : null;
+		boolean renamed = moved != null && !moved.equals(path);
+		String at = renamed ? Level.folder(key, moved).name() : level;
+		if (kind != Kind.FOLDER) {
+			return new OpenedFrom(kind, label, now, at);
+		}
+		if (tapped != null && key.equals(tapped.key()) && !tapped.isAll()) {
+			String folder = moved != null ? moved : "";
+			// A shader with parts lies in the folder above its own, and is
+			// also tapped inside its own.
+			for (Iterator<Entry> i = now.iterator(); i.hasNext(); ) {
+				Entry entry = i.next();
+				if (key.equals(entry.key) &&
+						!folder.equals(entry.folder()) &&
+						!folder.equals(entry.parent())) {
+					i.remove();
+				}
+			}
+		}
+		return new OpenedFrom(kind, renamed
+				? line(moved.substring(moved.lastIndexOf('/') + 1))
+				: label, now, at);
 	}
 
 	/** This list, tapped on in level. */

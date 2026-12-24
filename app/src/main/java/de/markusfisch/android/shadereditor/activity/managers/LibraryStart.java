@@ -44,9 +44,6 @@ public final class LibraryStart {
 		/** The move found shaders to move; say so until it is done. */
 		void onMoving();
 
-		/** The code starts hidden, or not: see {@link Projects#codeHidden}. */
-		void onEye(boolean hidden);
-
 		/** The library is open, as the session key. */
 		void onLibrary(@NonNull String key);
 
@@ -62,6 +59,9 @@ public final class LibraryStart {
 		 */
 		void onShow(@NonNull String key, @NonNull ProjectPath path,
 				boolean single, boolean chosen);
+
+		/** What onShow shows next is the first file this app ever shows. */
+		void onFirst();
 
 		/** The library has no file to show. */
 		void onEmpty(@NonNull String key);
@@ -263,7 +263,6 @@ public final class LibraryStart {
 		Set<ProjectPath> unsaved = project.unsaved();
 		try {
 			listing.execute(() -> {
-				boolean hidden = projects.codeHidden();
 				Projects.Shown last = library ? null : projects.lastShown();
 				boolean other = last != null && !key.equals(last.id());
 				ProjectPath own = last != null && !other ? last.path() : shown;
@@ -272,15 +271,19 @@ public final class LibraryStart {
 						? null
 						: Library.startFile(project, own,
 								unsaved.contains(own));
+				boolean first = shown == null &&
+						projects.lastShown() == null;
 				handler.post(() -> {
 					if (destroyed) {
 						return;
 					}
-					listener.onEye(hidden);
 					if (other) {
 						listener.onShow(last.id(), last.path(), last.single(),
 								true);
 					} else if (start != null) {
+						if (first) {
+							listener.onFirst();
+						}
 						// The newest comes as tapped, so that it runs.
 						listener.onShow(key, start, false,
 								start.equals(shown));

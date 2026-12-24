@@ -1,19 +1,26 @@
 package de.markusfisch.android.shadereditor.project;
 
 import android.app.ActivityManager;
+import android.content.ContentResolver;
 import android.content.Context;
+import android.database.Cursor;
 import android.net.Uri;
 
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
+import android.provider.OpenableColumns;
 
 import androidx.core.util.Consumer;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -75,13 +82,22 @@ public final class Projects {
 	// The one queue every project of the process works on storage on.
 	private static final Executor QUEUE =
 			Executors.newSingleThreadExecutor();
+	private static final Executor READER =
+			Executors.newSingleThreadExecutor();
+	// Reads what was chosen to be opened: a provider that does not answer
+	// holds up nothing else.
+	private static final Executor OPENING = Executors.newCachedThreadPool();
 	private static LiveProjects live;
 	private static Shelf shelf;
 	// Listed once a process under that name, until removed. On the queue.
 	private static String examplesId;
 	private static String examplesName;
+	// Whether what the process before left was removed. On the queue.
+	private static boolean swept;
 	// Once an opening of it told. Written on main.
 	private static volatile String libraryId;
+	// How many ZIPs this process read. On main.
+	private static int unzips;
 
 	// The file at path of the project with the session id; single: of a
 	// project of that one file.
@@ -192,6 +208,187 @@ public final class Projects {
 		});
 	}
 
+	/** The name of a ZIP as its provider says it, or null; zip: it is one. */
+	public record Named(String name, boolean zip) {
+	}
+
+	/** Tell uri by its first bytes, whatever its name. */
+	public void name(Uri uri, Callback<Named> done) {
+		OPENING.execute(() -> {
+			ContentResolver resolver = context.getContentResolver();
+			String name = name(resolver, uri);
+			boolean zip = false;
+			try (InputStream in = resolver.openInputStream(uri)) {
+				byte[] head = in != null
+						? DirectoryProjectFiles.head(in, 4)
+						: new byte[0];
+				zip = head.length == 4 && head[0] == 'P' &&
+						head[1] == 'K' && (head[2] == 3 && head[3] == 4 ||
+						head[2] == 5 && head[3] == 6);
+			} catch (IOException | RuntimeException e) {
+				// Who opens it is told why.
+			}
+			Named named = new Named(name, zip);
+			main.post(() -> done.done(named));
+		});
+	}
+
+	// As its provider says it, or null.
+	private static String name(ContentResolver resolver, Uri uri) {
+		try (Cursor cursor = resolver.query(uri, new String[]{
+				OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+			String name = cursor != null && cursor.moveToFirst()
+					? cursor.getString(0)
+					: null;
+			return name != null && !name.trim().isEmpty() ? name : null;
+		} catch (RuntimeException e) {
+			return null;
+		}
+	}
+
+	/**
+	 * Read the ZIP at uri, called name unless its provider says another,
+	 * which named gets, to {@link #unpack} it; done gets why it cannot be,
+	 * or null. {@link #discard} it in the end.
+	 */
+	public Unzip unzip(Uri uri, String name, String untitled,
+			Callback<String> named, Callback<String> done) {
+		File folder = new File(context.getCacheDir(), "unzip");
+		String own = Process.myPid() + "-";
+		Unzip zip = new Unzip(new File(folder, own + unzips++));
+		OPENING.execute(() -> {
+			File[] there = folder.listFiles();
+			for (File file : there != null ? there : new File[0]) {
+				if (!file.getName().startsWith(own)) {
+					// Of a process that ended.
+					Library.remove(file);
+				}
+			}
+			String problem = guarded(() -> {
+				String told = name(context.getContentResolver(), uri);
+				if (told != null) {
+					main.post(() -> named.done(told));
+				}
+				try (InputStream in = context.getContentResolver()
+						.openInputStream(uri)) {
+					return in != null
+							? zip.read(in, told != null ? told : name,
+									untitled)
+							: "the file cannot be opened";
+				} catch (IOException e) {
+					return "the file cannot be read: " + e.getMessage();
+				}
+			}, reason -> reason);
+			main.post(() -> done.done(problem));
+		});
+		return zip;
+	}
+
+	public void discard(Unzip zip) {
+		zip.cancel();
+		OPENING.execute(zip::discard);
+	}
+
+	/**
+	 * Write zip, once it was read, into a new folder of in, the root when
+	 * null, of the folder opened before with id. Each file is a storage
+	 * operation of its own, so nothing waits for all of them; written gets
+	 * how many there are.
+	 *
+	 * @param reserved names the new folder may not have
+	 */
+	public void unpack(Unzip zip, String id, ProjectPath in,
+			Collection<String> reserved, Callback<Integer> written,
+			Callback<Unzip.Result> done) {
+		boolean own = isLibrary(id);
+		QUEUE.execute(() -> {
+			Library library = own ? library() : null;
+			List<String> taken = new ArrayList<>(reserved);
+			// Unsaved text of a folder that is gone would be text of the
+			// new one.
+			String above = in != null ? in + "/" : "";
+			for (ProjectPath path : sessions.unsaved(id)) {
+				if (path.toString().startsWith(above)) {
+					taken.add(path.toString().substring(above.length())
+							.split("/")[0]);
+				}
+			}
+			step(zip.into(files(id), in, taken,
+					own ? library::enter : () -> null,
+					own ? qualities -> library.settings().adopt(qualities,
+							null) : null,
+					new Unzip.Unfinished(unfinished(), id)), written, done);
+		});
+	}
+
+	/** unkept: the copy stands, why without its quality and frame limit. */
+	public record Beside(String problem, String unkept) {
+	}
+
+	/**
+	 * Save a copy of the file or folder at from of the project with key
+	 * beside it, at to, see {@link OpenProject.Moment#copyBeside}. In the
+	 * library it draws as large and as often as what it is a copy of.
+	 */
+	public void copyBeside(OpenProject.Moment moment, String key,
+			ProjectPath from, ProjectPath to, boolean folder,
+			Builtins builtins, Callback<Beside> done) {
+		boolean own = isLibrary(key);
+		moment.copyBeside(() -> files(key), from, to, folder,
+				numbers(moment.project(), builtins),
+				new Unzip.Unfinished(unfinishedCopy(), key), problem -> {
+					if (problem != null || !own) {
+						done.done(new Beside(problem, null));
+						return;
+					}
+					copyLooks(from, to, unkept -> done.done(
+							new Beside(null, unkept)));
+				});
+	}
+
+	// On the queue; the next step waits its turn there.
+	private void step(Unzip.Writing writing, Callback<Integer> written,
+			Callback<Unzip.Result> done) {
+		Unzip.Result result = writing.step();
+		int count = writing.written();
+		main.post(() -> {
+			if (result != null) {
+				done.done(result);
+			} else {
+				written.done(count);
+			}
+		});
+		if (result == null) {
+			QUEUE.execute(() -> step(writing, written, done));
+		}
+	}
+
+	private File unfinished() {
+		return new File(context.getNoBackupFilesDir(), "unpacking");
+	}
+
+	// A note of its own: a copy may run between two steps of a ZIP.
+	private File unfinishedCopy() {
+		return new File(context.getNoBackupFilesDir(), "copying");
+	}
+
+	/**
+	 * Remove what a process that ended left of a ZIP it unpacked or a
+	 * folder it copied. Before this one unpacks any.
+	 */
+	public void sweepUnzips() {
+		QUEUE.execute(() -> {
+			if (!swept) {
+				swept = true;
+				guarded(() -> {
+					Unzip.Unfinished.sweep(unfinished(), this::files);
+					Unzip.Unfinished.sweep(unfinishedCopy(), this::files);
+					return null;
+				}, problem -> null);
+			}
+		});
+	}
+
 	// Like a folder the picker granted.
 	public void openDirectory(File dir, Callback<Opened> done) {
 		QUEUE.execute(() -> openNew(directory(dir), done));
@@ -235,21 +432,6 @@ public final class Projects {
 	// none. Off the main thread.
 	public Shown lastShown() {
 		return lastShown(sessions, libraryLocator());
-	}
-
-	/**
-	 * Whether the code starts hidden: as it was left, and where nothing
-	 * was kept, only for somebody who never showed a file. Off the main
-	 * thread.
-	 */
-	public boolean codeHidden() {
-		Boolean kept = sessions.codeHidden();
-		return kept != null ? kept : lastShown() == null;
-	}
-
-	/** Keep whether the code is hidden, for the next start. */
-	public void keepCodeHidden(boolean hidden) {
-		QUEUE.execute(() -> sessions.setCodeHidden(hidden));
 	}
 
 	static Shown lastShown(ProjectSessions sessions, Locator library) {
@@ -726,12 +908,7 @@ public final class Projects {
 	// as the shader it reads.
 	public void copyLooks(ProjectPath from, ProjectPath path,
 			Callback<String> done) {
-		change(() -> {
-			Library library = library();
-			LibrarySettings settings = library.settings();
-			return library.keepLooks(path, settings.quality(from),
-					settings.frameRateLimit(from));
-		}, done);
+		change(() -> library().copyLooks(from, path), done);
 	}
 
 	// A file in the library's root, none when null.
@@ -751,6 +928,115 @@ public final class Projects {
 			byte[] png, Callback<String> done) {
 		changeStore(id, store -> Previews.put(store, path, revision, png),
 				done);
+	}
+
+	/** The person opened the shader at path of the folder id now. */
+	public void noteOpened(String id, ProjectPath path) {
+		long now = System.currentTimeMillis();
+		changeStore(id, store -> {
+			// The number of the last opening, of all folders.
+			File last = new File(context.getFilesDir(), "opening");
+			try {
+				byte[] bytes = StateFile.read(last);
+				long order = bytes != null && bytes.length == 8
+						? Math.max(now, ByteBuffer.wrap(bytes).getLong() + 1)
+						: now;
+				return StateFile.replace(last, ByteBuffer.allocate(8)
+						.putLong(order).array()) && store.enter() == null &&
+						new OpenTimes(store.folder()).note(path,
+								new OpenTimes.Time(now, order))
+						? null : "not kept";
+			} catch (IOException e) {
+				return "not kept";
+			}
+		}, done -> {
+		});
+	}
+
+	/** Forgets the opening only if its folder, being there, lacks the file. */
+	public void forgetOpened(String id, ProjectPath path) {
+		changeStore(id, store -> isGone(files(id), path) &&
+				store.enter() == null &&
+				new OpenTimes(store.folder()).follow(
+						new Journal.Move(path, null))
+				? null : "not forgotten", done -> {
+		});
+	}
+
+	// A folder that is away or may not be read says nothing.
+	private static boolean isGone(ProjectStore files, ProjectPath path) {
+		files.forgetListings();
+		String name = path.toString();
+		while (true) {
+			int slash = name.lastIndexOf('/');
+			ProjectStore.Listing listing = files.list(slash < 0 ? null
+					: ProjectPath.of(name.substring(0, slash)));
+			if (listing instanceof ProjectStore.Entries entries) {
+				for (ProjectStore.Entry entry : entries.entries()) {
+					if (entry.name().equals(name.substring(slash + 1))) {
+						return false;
+					}
+				}
+				return true;
+			} else if (listing != null || slash < 0) {
+				return false;
+			}
+			// No folder there: the one above says whether it is gone.
+			name = name.substring(0, slash);
+		}
+	}
+
+	/** A shader opened before, with its folder's name and kind. */
+	public record Seen(String id, ProjectPath path, long opened,
+			long order, Kind kind, String name, byte[] png) {
+	}
+
+	/** The shaders opened, the one opened last first, of every folder. */
+	public void lastOpened(Callback<List<Seen>> done) {
+		// After what was asked before, but no build waits for the reading.
+		QUEUE.execute(() -> READER.execute(() -> {
+			Locator library = libraryLocator();
+			List<Seen> opened = new ArrayList<>();
+			for (Recent session : sessions.recent()) {
+				PictureStore store = store(session.id());
+				if (store == null) {
+					continue;
+				}
+				Kind kind = session.locator().equals(library)
+						? null : session.locator().kind();
+				try {
+					for (Map.Entry<ProjectPath, OpenTimes.Time> one :
+							new OpenTimes(store.folder()).read().entrySet()) {
+						// Deleted, though Undo can still bring it back.
+						if (Asides.holds(one.getKey())) {
+							continue;
+						}
+						opened.add(new Seen(session.id(), one.getKey(),
+								one.getValue().at(),
+								one.getValue().order(), kind,
+								session.shownName(), null));
+					}
+				} catch (IOException e) {
+					// Of this folder none for now.
+				}
+			}
+			Collections.sort(opened, (a, b) ->
+					Long.compare(b.order, a.order));
+			List<Seen> shown = new ArrayList<>();
+			for (Seen one : opened.subList(0,
+					Math.min(OpenTimes.MOST, opened.size()))) {
+				// Its folder may have left the list meanwhile.
+				PictureStore store = store(one.id);
+				if (store == null) {
+					continue;
+				}
+				Previews.Picture picture = Previews.of(store).get(one.path);
+				shown.add(new Seen(one.id, one.path, one.opened, one.order,
+						one.kind,
+						one.name, picture != null ? picture.png() : null));
+			}
+			main.post(() -> done.done(shown));
+		}));
 	}
 
 	/** Makes something of what is chosen, on the queue. */

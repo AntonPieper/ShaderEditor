@@ -34,7 +34,7 @@ import java.lang.reflect.Field;
 import java.time.Duration;
 
 import de.markusfisch.android.shadereditor.Screens;
-import de.markusfisch.android.shadereditor.activity.managers.UIManager;
+import de.markusfisch.android.shadereditor.activity.managers.Frame;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
 // Whether the screen a turn makes again has the keyboard.
@@ -223,13 +223,13 @@ public class KeyboardAfterTurnTest {
 			@NonNull Runnable beforeTheTurn) throws Exception {
 		KeysStepAsideTest.shownCode(screen.get()).requestFocus();
 		keyboard(open);
-		Field field = MainActivity.class.getDeclaredField("uiManager");
+		Field field = MainActivity.class.getDeclaredField("frame");
 		field.setAccessible(true);
-		((UIManager) field.get(screen.get())).fullScreen().start();
+		((Frame) field.get(screen.get())).fullScreen().start();
 		keyboard(false);
 		// Unlike turn(), it keeps the view models, as Android does.
 		screen.recreate();
-		assertTrue(((UIManager) field.get(screen.get()))
+		assertTrue(((Frame) field.get(screen.get()))
 				.fullScreen().isActive());
 
 		if (!covered) {

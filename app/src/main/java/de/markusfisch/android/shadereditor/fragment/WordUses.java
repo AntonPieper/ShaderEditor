@@ -74,6 +74,10 @@ final class WordUses {
 		void jump(@Nullable String file, int line, int column,
 				@Nullable Runnable back);
 
+		// As jump, to another file, shown over this one: see FileLinks.look.
+		void look(@NonNull String file, int line, int column,
+				@Nullable String note);
+
 		void refocus(boolean keyboard);
 
 		// Runs what runs from the texts now, if edits run it.

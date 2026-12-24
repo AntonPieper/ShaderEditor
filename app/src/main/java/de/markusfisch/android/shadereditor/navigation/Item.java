@@ -80,6 +80,10 @@ public record Item(String heading, int count, boolean ordered, Row row,
 		 * shader of somebody else is in a place of its own.
 		 */
 		public static Place of(Level level, String key, List<Row> mounts) {
+			Place seen = LastOpened.place(key);
+			if (seen != null) {
+				return seen;
+			}
 			String other = Others.id(key);
 			if (other != null) {
 				return Others.place(other);
@@ -117,7 +121,8 @@ public record Item(String heading, int count, boolean ordered, Row row,
 		List<Item> items = new ArrayList<>();
 		if (listing.intro() != null) {
 			items.add(new Item(listing.intro().text(), null, false,
-					EnumSet.noneOf(Row.Mark.class), Tap.READ_README));
+					EnumSet.noneOf(Row.Mark.class), listing.intro().library() ? Tap.COMPARE
+							: Tap.READ_README));
 		}
 		for (Listing.Section section : listing.sections()) {
 			if (section.heading() != null) {

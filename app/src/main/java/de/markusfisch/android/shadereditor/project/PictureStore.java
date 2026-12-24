@@ -124,22 +124,6 @@ public final class PictureStore implements FileTexts.Kept {
 		return true;
 	}
 
-	// Nothing before all moves are followed: it may be another file's.
-	@Override
-	public Runnable keep(ProjectPath path) {
-		List<Runnable> kept = new ArrayList<>();
-		if (follow()) {
-			for (Follower follower : followers) {
-				kept.add(follower.keep(path));
-			}
-		}
-		return () -> {
-			for (Runnable one : enter() == null ? kept : List.<Runnable>of()) {
-				one.run();
-			}
-		};
-	}
-
 	/** The noted moves, which what is kept is answered under. */
 	Following following() {
 		synchronized (unnoted) {

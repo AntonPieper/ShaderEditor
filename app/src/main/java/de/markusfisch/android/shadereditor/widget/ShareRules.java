@@ -125,8 +125,9 @@ public final class ShareRules {
 	}
 
 	// The size of the pass of file at quality: a share up to 1 or pixels,
-	// as the property of its target line.
-	record PassSize(String file, float quality, int max)
+	// as the property of its target line; the share is of of, null for the
+	// picture.
+	record PassSize(String file, float quality, int max, RenderPlan.Target of)
 			implements NumberDialog.Rule {
 		@NonNull
 		@Override
@@ -158,9 +159,8 @@ public final class ShareRules {
 			var render = RenderPlan.Size.project(picture.getWidth(),
 					Math.max(1, picture.getHeight()), quality,
 					Integer.MAX_VALUE).value();
-			var size = new RenderPlan.Target(share.doubleValue(), 0, 0, null, 0,
-					null, 0, 1, 1, null, null, 0).size(render, Integer.MAX_VALUE)
-					.value();
+			var size = RenderPlan.Target.share(share.doubleValue(), of)
+					.size(render);
 			return new NumberDialog.Reading(value, context.getString(
 					R.string.passes_size, size.width(), size.height()));
 		}

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What of a folder is shared: the list, and under it, always in sight,
+	how much that is. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:orientation="vertical">
+
+	<com.google.android.material.bottomsheet.BottomSheetDragHandleView
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content" />
+
+	<androidx.recyclerview.widget.RecyclerView
+		android:id="@+id/share_list"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_weight="1" />
+
+	<com.google.android.material.divider.MaterialDivider
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content" />
+
+	<TextView
+		android:id="@+id/share_note"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:accessibilityLiveRegion="polite"
+		android:layout_marginHorizontal="@dimen/se_margin_sheet"
+		android:layout_marginTop="8dp"
+		android:textAppearance="?attr/textAppearanceBodyMedium"
+		android:textColor="?attr/colorError"
+		android:visibility="gone" />
+
+	<de.markusfisch.android.shadereditor.widget.ButtonRow
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_marginHorizontal="@dimen/se_margin_sheet"
+		android:layout_marginVertical="8dp">
+
+		<TextView
+			android:id="@+id/share_total"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:accessibilityLiveRegion="polite"
+			android:layout_gravity="center_vertical"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurfaceVariant" />
+
+		<View
+			android:layout_width="0dp"
+			android:layout_height="0dp"
+			android:layout_weight="1" />
+
+		<Button
+			android:id="@+id/share_send"
+			style="@style/Widget.Material3.Button"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="8dp"
+			android:text="@string/share_shader" />
+	</de.markusfisch.android.shadereditor.widget.ButtonRow>
+</LinearLayout>

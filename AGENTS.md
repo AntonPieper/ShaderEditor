@@ -51,7 +51,7 @@ This document captures how the app is structured today so you can change it conf
   - `ShaderViewManager` (GLSurfaceView preview + quality spinner).
   - `ShaderManager` (load/save shaders, handle `ACTION_SEND`/`ACTION_VIEW` intents, duplicate/delete, persist thumbnails).
   - `ShaderListManager` (ListView + background loader for saved shaders).
-  - `UIManager` (toolbar buttons, drawer, toggling editor visibility, extra keys).
+  - One `Frame` (`activity/managers/Frame.java:1`), what stands round the code: `UIManager` is the toolbar, the drawer, toggling editor visibility and the extra keys. Screens and the passes sheet know only `Frame`.
   - `MainMenuManager` (popup menu with editor actions, navigation to Add Uniform, samples, settings).
   - `NavigationManager` (previews, FAQ link, share intent).
   - `ExtraKeysManager` (soft keyboard helpers + completions strip).
@@ -123,8 +123,9 @@ This document captures how the app is structured today so you can change it conf
 - Preference keys/constants live in `Preferences` (`preference/Preferences.java:1`). Important toggles:
   - Run mode (auto vs manual vs manual-with-preview activity).
   - Update delay/debounce for shader recompiles.
+  - Project mode has one setting `run` in place of the two above, and no `export_tabs` or `use_tab_for_indent` (`Preferences.readOldRun` reads the old ones).
   - Editor styling (font, tab width, ligatures, extra keys, line numbers).
-  - Auto-save, save-on-run, default shader template ID, default wallpaper shader, "show extra keys".
+  - Auto-save and save-on-run (the release only; project mode always saves, UX 5), default shader template ID, default wallpaper shader, "show extra keys".
   - Hide native IME suggestions.
   - Import/export directory preferences (only used for labeling).
 - `PreferencesFragment` (`fragment/PreferencesFragment.java:1`) renders `res/xml/preferences.xml`, requests runtime permissions for file I/O, and wires preference click listeners for import/export, database backup, etc. It also updates preference summaries (shader pickers via `ShaderListPreference`/`ShaderListPreferenceDialogFragment`) and triggers `BatteryLevelReceiver` when save-battery changes.

@@ -26,7 +26,7 @@ public class FindingTest {
 		Finding finding = mine("lib/", "lib/glow/", "lib/glow/glow.glsl",
 				"lib/glowing/", "lib/glowing/glow.glsl");
 		Map<String, Row> found = new HashMap<>();
-		for (Listing.Section section : finding.find("glow", 10).sections()) {
+		for (Listing.Section section : finding.find("glow", 10, Map.of()).sections()) {
 			for (Row row : section.rows()) {
 				if (row.kind() == Row.Kind.FOLDER) {
 					found.put(row.name(), row);
@@ -74,6 +74,38 @@ public class FindingTest {
 		assertEquals(List.of(), names(finding, "rain boat"));
 	}
 
+	// By its own name, by what its folder is called and by that folder's name.
+	@Test
+	public void anExampleIsFoundByWhatItsFolderIsCalled() {
+		Finding finding = explore("Simulations/Sand/main.frag",
+				"Patterns/Julia/main.frag");
+		finding.say(root(true, false), Map.of("Simulations/Sand",
+				"Сыплется песок"));
+		finding.call(root(true, false), Map.of("Simulations", "Симуляции"));
+
+		assertEquals(List.of("Sand"), names(finding, "симул"));
+		assertEquals(List.of("Sand"), names(finding, "simul"));
+		assertEquals(List.of("Sand"), names(finding, "sand песок"));
+		assertEquals("Сыплется песок",
+				rows(finding, "sand").get(0).detail());
+		assertTrue(rows(finding, "sand").get(0).picture().said());
+	}
+
+	// In one's own folders by either name, and both are shown.
+	@Test
+	public void aFolderCalledSomethingElseIsFoundAndShownByBothNames() {
+		Finding finding = mine("Sketches/", "Sketches/Old/",
+				"Sketches/Old/a.frag", "Sketches/b.frag");
+		finding.call(root(false, false), Map.of("Sketches", "Skizzen"));
+
+		assertEquals(List.of("Skizzen (Sketches)", "b.frag", "Old", "a.frag"),
+				names(finding, "skizz"));
+		assertEquals(names(finding, "skizz"), names(finding, "sketch"));
+		assertTrue(rows(finding, "a.frag").get(0).detail()
+				.contains("Skizzen (Sketches)/Old"));
+		assertEquals(List.of("a.frag"), names(finding, "skizzen a.fr"));
+	}
+
 	@Test
 	public void lettersWithAccentsAndCyrillicIgnoreCase() {
 		Finding finding = mine("Café.frag", "Дождь.frag", "Ärger/x.frag");
@@ -105,7 +137,7 @@ public class FindingTest {
 				"Rain falls", "Wallpapers/Window", "Look at the rain"));
 
 		assertEquals(List.of("Rain", "Window"), names(finding, "rain"));
-		assertEquals(2, finding.find("rain", 10).count());
+		assertEquals(2, finding.find("rain", 10, Map.of()).count());
 	}
 
 	// A name that begins with the word, one that holds it, a folder, a
@@ -136,7 +168,7 @@ public class FindingTest {
 		finding.say(root(true, false), Map.of("Wallpapers/Pond",
 				"Touch the water; rings cross"));
 
-		List<Listing.Section> sections = finding.find("water", 10)
+		List<Listing.Section> sections = finding.find("water", 10, Map.of())
 				.sections();
 		assertEquals("My shaders", sections.get(0).heading());
 		Row mine = sections.get(0).rows().get(0);
@@ -183,7 +215,7 @@ public class FindingTest {
 		assertEquals(0, rain.placeAt());
 		// An exact path still goes to the file.
 		assertEquals("\u0000explore/Wallpapers/Rain/glass.frag", finding.find(
-				"Wallpapers/Rain/glass.frag", 10).exact().key());
+				"Wallpapers/Rain/glass.frag", 10, Map.of()).exact().key());
 	}
 
 	// My own shaders stay as they are: there a file is what is looked for.
@@ -223,7 +255,7 @@ public class FindingTest {
 		Finding finding = new Finding(words());
 		finding.add(root(false, false), items("noise.glsl"));
 		Finding.Root here = new Finding.Root("ffff0000", "\u0000ffff0000/",
-				Set.of(), Set.of(), Set.of(), null, item -> null, false, true);
+				Set.of(), Set.of(), Set.of(), null, item -> null, false, "", false);
 		finding.add(here, items("deep/er/b_noise.glsl"));
 
 		assertEquals(List.of("b_noise.glsl", "noise.glsl"),
@@ -235,16 +267,16 @@ public class FindingTest {
 	public void whatStandsStaysWhileMoreIsRead() {
 		Finding finding = new Finding(words());
 		finding.add(root(false, false), items("x/b_noise.glsl"));
-		assertEquals(List.of("b_noise.glsl"), names(finding.find("noise", 10)));
+		assertEquals(List.of("b_noise.glsl"), names(finding.find("noise", 10, Map.of())));
 
 		finding.add(root(false, false), items("noise.glsl", "a_noise.glsl"));
 		assertEquals(List.of("b_noise.glsl", "noise.glsl", "a_noise.glsl"),
-				names(finding.find("noise", 10)));
+				names(finding.find("noise", 10, Map.of())));
 		assertEquals(List.of("b_noise.glsl", "noise.glsl", "a_noise.glsl"),
-				names(finding.find("noise", 10)));
+				names(finding.find("noise", 10, Map.of())));
 		// Other words rank anew.
 		assertEquals(List.of("noise.glsl", "a_noise.glsl", "b_noise.glsl"),
-				names(finding.find("noise.", 10)));
+				names(finding.find("noise.", 10, Map.of())));
 	}
 
 	// What Enter goes to: only what is there by exactly that path.
@@ -254,13 +286,13 @@ public class FindingTest {
 				"old/lib/noise.glsl", "Ink/", "Ink/main.frag");
 
 		assertEquals(KEY + "lib/noise.glsl",
-				finding.find("lib/noise.glsl", 10).exact().key());
+				finding.find("lib/noise.glsl", 10, Map.of()).exact().key());
 		assertEquals(Level.folder("abcd1234", "lib"),
-				finding.find("lib/", 10).exact().enters());
+				finding.find("lib/", 10, Map.of()).exact().enters());
 		assertEquals(Level.folder("abcd1234", "Ink"),
-				finding.find("Ink", 10).exact().enters());
-		assertNull(finding.find("noise.glsl", 10).exact());
-		assertNull(finding.find("lib/Noise.glsl", 10).exact());
+				finding.find("Ink", 10, Map.of()).exact().enters());
+		assertNull(finding.find("noise.glsl", 10, Map.of()).exact());
+		assertNull(finding.find("lib/Noise.glsl", 10, Map.of()).exact());
 	}
 
 	@Test
@@ -271,7 +303,7 @@ public class FindingTest {
 		}
 		Finding finding = mine(paths);
 
-		Finding.Result result = finding.find("file12", 30);
+		Finding.Result result = finding.find("file12", 30, Map.of());
 		assertEquals(111, result.count());
 		assertEquals(31, result.sections().get(0).rows().size());
 		assertEquals(Row.Kind.MORE, result.sections().get(0).rows().get(30)
@@ -295,7 +327,7 @@ public class FindingTest {
 				names(finding, "rain", "Community"));
 		assertEquals(List.of("Rainy day"), names(finding, "MIRA"));
 		assertEquals(List.of("Koi"), names(finding, "pond tomoko"));
-		List<Row> rows = finding.find("rain", 10).sections().get(1).rows();
+		List<Row> rows = finding.find("rain", 10, Map.of()).sections().get(1).rows();
 		// As an example does, each says its sentence, whatever found it.
 		assertEquals("Umbrellas cross the street", rows.get(0).detail());
 		assertEquals("Umbrellas cross the street",
@@ -307,7 +339,7 @@ public class FindingTest {
 		// One that says nothing of itself says who made it.
 		finding.add(explore, Others.row("ben/Fog", "Fog", "by ben", true,
 				false), "ben", "");
-		assertEquals("by ben", finding.find("fog", 10).sections().get(0)
+		assertEquals("by ben", finding.find("fog", 10, Map.of()).sections().get(0)
 				.rows().get(0).detail());
 	}
 
@@ -319,7 +351,7 @@ public class FindingTest {
 		Row place = Explore.heading(Explore.EXAMPLES, "Examples", "line");
 		Finding finding = new Finding(words());
 		finding.add(new Finding.Root("abcd1234", place.key() + "/", Set.of(),
-				Set.of(), Set.of(), null, item -> null, true, false),
+				Set.of(), Set.of(), null, item -> null, true, null, false),
 				items("Wallpapers/Rain/main.frag"));
 
 		assertTrue(Explore.isLine(place));
@@ -335,12 +367,12 @@ public class FindingTest {
 	public void theExamplesSearchedAsThePlaceShownTooAreFoundOnce() {
 		Finding finding = new Finding(words());
 		finding.add(new Finding.Root("examples", "\u0000examples/", Set.of(),
-				Set.of(), Set.of(), null, item -> null, false, true),
+				Set.of(), Set.of(), null, item -> null, false, "", false),
 				items("Touch & tilt/Back camera/main.frag"));
 		finding.add(root(true, true),
 				items("Touch & tilt/Back camera/main.frag"));
 
-		Finding.Result result = finding.find("Back camera", 10);
+		Finding.Result result = finding.find("Back camera", 10, Map.of());
 		assertEquals(1, result.count());
 		assertEquals("Examples", result.sections().get(0).heading());
 		assertEquals(1, result.sections().size());
@@ -370,16 +402,211 @@ public class FindingTest {
 		assertEquals(Tap.SAY_WHY, Tap.of(found.kind(), false));
 	}
 
+	// The first copy by its rows, the others as a line that opens.
+	@Test
+	public void theCopiesOfALibraryAreOneLineUnderTheNearest() {
+		Finding finding = mine("noise.frag", "Rain/noise.glsl");
+		for (String shader : List.of("Cloth", "Fog", "Dunes")) {
+			finding.add(root(false, false), copy(shader));
+		}
+
+		assertEquals(List.of("noise.frag", "noise.glsl", "noise", "noise.glsl",
+				"LICENSE", "Also in 2"), names(finding, "noise"));
+		Finding.Result found = finding.find("noise", 20, Map.of());
+		assertEquals(11, found.count());
+		Row line = found.sections().get(0).rows().get(5);
+		assertEquals(Row.Kind.MORE, line.kind());
+		assertEquals("in Cloth/lib",
+				found.sections().get(0).rows().get(2).detail());
+
+		found = finding.find("noise", 20, Map.of(line.key(), 20));
+		assertEquals(List.of("noise.frag", "noise.glsl", "noise", "noise.glsl",
+				"LICENSE", "Also in 2", "noise", "noise", "noise.glsl",
+				"noise.glsl", "LICENSE", "LICENSE"), names(found));
+		assertEquals(Row.Picture.Icon.OPENED,
+				found.sections().get(0).rows().get(5).picture().icon());
+	}
+
+	// The lib/ of no project, or a file in lib/ itself, is no copy.
+	@Test
+	public void whatIsNoCopyKeepsItsRow() {
+		Finding finding = mine("lib/noise/noise.glsl", "Old/lib/noise/noise.glsl",
+				"Fog/main.frag", "Fog/lib/noise.glsl", "glow/noise.glsl");
+		finding.add(root(false, false), copy("Cloth"));
+
+		assertEquals(5, rows(finding, "noise.glsl").size());
+		// Opened as a project, its own lib/ holds copies.
+		Finding.Root opened = new Finding.Root("ffff0000", "\u0000ffff0000/",
+				Set.of(), Set.of(), Set.of(), null, item -> null, false, "",
+				true);
+		finding.add(opened, items("main.frag", "lib/Noise/noise.glsl"));
+		List<Row> rows = rows(finding, "/noise.glsl");
+		assertEquals("in lib/Noise", rows.get(0).detail());
+		assertEquals("Also in 1", rows.get(1).name());
+		assertEquals("\u0000ffff0000/lib/Noise/noise.glsl",
+				rows.get(0).key());
+	}
+
+	@Test
+	public void theCopyThatStandsStaysWhileMoreAreRead() {
+		Finding finding = mine();
+		finding.add(root(false, false), copy("Fog"));
+		assertEquals("in Fog/lib/noise",
+				rows(finding, "noise.glsl").get(0).detail());
+
+		finding.add(root(false, false), copy("Cloth"));
+		List<Row> rows = rows(finding, "noise.glsl");
+		assertEquals("in Fog/lib/noise", rows.get(0).detail());
+		assertEquals("Also in 1", rows.get(1).name());
+		assertEquals(2, rows.size());
+	}
+
+	// The copy of the project one is in, however deep, else the shortest
+	// path, else the alphabet.
+	@Test
+	public void theNearestCopyIsThatOfTheProjectOneIsIn() {
+		List<String> all = List.of("Fog", "Cloth", "Deep/er/Sunset");
+		assertEquals("in Cloth/lib/noise", nearest(null, all));
+		assertEquals("in Deep/er/Sunset/lib/noise",
+				nearest("Deep/er/Sunset", all));
+		assertEquals("in Fog/lib/noise", nearest("Fog/textures", all));
+		// Beside it, or a name that only begins the same, is not in it.
+		assertEquals("in Cloth/lib/noise", nearest("Deep/er/Sunset 2", all));
+		assertEquals("in Cloth/lib/noise", nearest("", all));
+		assertEquals("in A/z/lib/noise",
+				nearest(null, List.of("B/b/b", "A/z", "a/z/z")));
+	}
+
+	private static String nearest(String here, List<String> shaders) {
+		Finding finding = new Finding(words());
+		for (String shader : shaders) {
+			finding.add(at(here), copy(shader));
+		}
+		return rows(finding, "noise.glsl").get(0).detail();
+	}
+
+	// It takes the place of the one that stood, and nothing else moves.
+	@Test
+	public void theCopyOfThisProjectReadLaterTakesThePlace() {
+		Finding finding = new Finding(words());
+		finding.add(at("Sunset"), copy("Cloth"));
+		finding.add(at("Sunset"), items("a/b/c/d/noise.glsl"));
+		assertEquals(List.of("noise.glsl", "noise.glsl"),
+				names(finding, "noise.glsl"));
+
+		finding.add(at("Sunset"), copy("Sunset"));
+		List<Row> rows = rows(finding, "noise.glsl");
+		assertEquals(3, rows.size());
+		assertEquals("in Sunset/lib/noise", rows.get(0).detail());
+		assertEquals("Also in 1", rows.get(1).name());
+		assertEquals("in a/b/c/d", rows.get(2).detail());
+	}
+
+	@Test
+	public void theLineSaysHowManyCopiesHaveOtherFiles() {
+		Finding finding = mine("Cloth/main.frag", "Dunes/main.frag",
+				"Fog/main.frag", "Same/main.frag");
+		for (String shader : List.of("Cloth", "Dunes", "Fog", "Same")) {
+			finding.add(root(false, false), List.of(sized(shader +
+					"/lib/noise/noise.glsl", shader.equals("Fog") ? 8 : 7)));
+		}
+		finding.add(root(false, false), items("Dunes/lib/noise/worley.glsl"));
+		assertEquals("Also in 3", rows(finding, "noise.glsl").get(1).name());
+		assertEquals("2 differ", rows(finding, "noise.glsl").get(1).detail());
+		// What only the other copy has is found by its name.
+		assertEquals("in Dunes/lib/noise",
+				rows(finding, "worley").get(0).detail());
+
+		// The sizes of folders say nothing.
+		finding = mine("Cloth/main.frag", "Dunes/main.frag",
+				"Cloth/lib/noise/noise.glsl", "Dunes/lib/noise/noise.glsl");
+		finding.add(root(false, false), List.of(new OpenProject.Item(
+				ProjectPath.parse("Dunes/lib/noise").value(), true, 4096, 0)));
+		assertNull(rows(finding, "noise.glsl").get(1).detail());
+	}
+
+	private static OpenProject.Item sized(String path, long size) {
+		return new OpenProject.Item(ProjectPath.parse(path).value(), false,
+				size, 0);
+	}
+
+	// Its copies take nothing from the page, so that what is below stays.
+	@Test
+	public void anOpenLineShowsItsCopiesInStepsOfItsOwn() {
+		Finding finding = mine("x/my_noise.glsl");
+		for (int i = 0; i < 200; ++i) {
+			finding.add(root(false, false), copy("S" + i));
+		}
+		finding.add(root(true, false), items("Water/noise.glsl/main.frag"));
+		String line = finding.find("noise.glsl", 4, Map.of()).sections()
+				.get(0).rows().get(1).key();
+
+		Finding.Result found = finding.find("noise.glsl", 4, Map.of(line, 20));
+		List<Row> under = found.sections().get(1).rows();
+		assertEquals(21, under.size());
+		assertEquals("20 of 199", under.get(20).detail());
+		assertEquals(line, Finding.line(under.get(20).key()));
+		assertNull(Finding.line(line));
+		assertEquals(List.of("my_noise.glsl"),
+				names(new Finding.Result("", 0,
+						List.of(found.sections().get(2)), null)));
+		assertEquals("Examples", found.sections().get(3).heading());
+		assertEquals(1, found.sections().get(3).rows().size());
+
+		assertEquals(199, finding.find("noise.glsl", 4, Map.of(line, 200))
+				.sections().get(1).rows().size());
+	}
+
+	@Test
+	public void inPicturesTheShadersOfACopyStayUnderTheLine() {
+		Finding finding = mine("glow/glow2.frag");
+		for (String shader : List.of("Cloth", "Dunes")) {
+			finding.add(root(false, false), items(shader + "/main.frag",
+					shader + "/lib/glow/glow.glsl",
+					shader + "/lib/glow/demo.frag"));
+		}
+		String line = null;
+		for (Row row : rows(finding, "glow")) {
+			line = row.opens() ? row.key() : line;
+		}
+
+		List<String> seen = new ArrayList<>();
+		for (Item item : Tiles.arrange(Item.of(new Listing("", null, false,
+				false, null, finding.find("glow", 30, Map.of(line, 20))
+				.sections(), null), Level.TOP, null, null, Set.of()))) {
+			if (item.row() != null) {
+				seen.add((item.tile() ? "tile " : "") + (item.row().opens()
+						? "line" : item.row().key().substring(KEY.length())));
+			}
+		}
+		assertEquals(List.of("tile glow/glow2.frag",
+				"tile Cloth/lib/glow/demo.frag", "Cloth/lib/glow/glow.glsl",
+				"line", "Dunes/lib/glow/glow.glsl",
+				"Dunes/lib/glow/demo.frag"), seen);
+	}
+
+	private static Finding.Root at(String here) {
+		return new Finding.Root("abcd1234", KEY, Set.of(), Set.of(),
+				Set.of(), null, item -> null, false, here, false);
+	}
+
+	private static List<OpenProject.Item> copy(String shader) {
+		return items(shader + "/", shader + "/main.frag", shader + "/lib/",
+				shader + "/lib/noise/", shader + "/lib/noise/LICENSE",
+				shader + "/lib/noise/noise.glsl");
+	}
+
 	private static Finding.Root root(boolean explore, boolean near) {
 		return new Finding.Root(explore ? "examples" : "abcd1234",
 				explore ? "\u0000explore/" : KEY,
 				Set.of(), Set.of(), Set.of(), null, item -> null, explore,
-				near);
+				near ? "" : null, false);
 	}
 
 	private static Finding.Words words() {
 		return new Finding.Words("My shaders", "Examples", "Community", "Show more",
-				"%1$d of %2$d", "in %s");
+				"%1$d of %2$d", "in %s",
+				shaders -> "Also in " + shaders, shaders -> shaders + " differ");
 	}
 
 	private static List<OpenProject.Item> items(String... paths) {
@@ -405,7 +632,7 @@ public class FindingTest {
 
 	private static List<Row> rows(Finding finding, String query) {
 		List<Row> rows = new ArrayList<>();
-		for (Listing.Section section : finding.find(query, 10)
+		for (Listing.Section section : finding.find(query, 10, Map.of())
 				.sections()) {
 			rows.addAll(section.rows());
 		}
@@ -413,12 +640,12 @@ public class FindingTest {
 	}
 
 	private static List<String> names(Finding finding, String query) {
-		return names(finding.find(query, 10));
+		return names(finding.find(query, 10, Map.of()));
 	}
 
 	private static List<String> names(Finding finding, String query,
 			String heading) {
-		for (Listing.Section section : finding.find(query, 10)
+		for (Listing.Section section : finding.find(query, 10, Map.of())
 				.sections()) {
 			if (heading.equals(section.heading())) {
 				return names(new Finding.Result(query, 0, List.of(section),

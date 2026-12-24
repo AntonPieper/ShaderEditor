@@ -4,11 +4,9 @@ import android.app.WallpaperManager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.ViewStub;
 
 import androidx.activity.OnBackPressedCallback;
@@ -17,10 +15,8 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.lifecycle.ViewModelProvider;
 
-import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 
@@ -33,6 +29,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.managers.DatabaseScreen;
 import de.markusfisch.android.shadereditor.activity.managers.ErrorBanner;
 import de.markusfisch.android.shadereditor.activity.managers.ExtraKeysManager;
+import de.markusfisch.android.shadereditor.activity.managers.Frame;
 import de.markusfisch.android.shadereditor.activity.managers.LibraryScreen;
 import de.markusfisch.android.shadereditor.activity.managers.MainMenuManager;
 import de.markusfisch.android.shadereditor.activity.managers.NavigationManager;
@@ -63,7 +60,7 @@ public class MainActivity extends AppCompatActivity {
 			""";
 
 	private EditorFragment editorFragment;
-	private UIManager uiManager;
+	private Frame frame;
 	private ShaderViewManager shaderViewManager;
 	private ExtraKeysManager extraKeysManager;
 	private NavigationManager navigationManager;
@@ -72,6 +69,8 @@ public class MainActivity extends AppCompatActivity {
 	// Find in the toolbar's place, made the first time it opens.
 	@Nullable
 	private FindBar findBar;
+	private MainMenuManager mainMenuManager;
+
 	private final OnBackPressedCallback findBack =
 			new OnBackPressedCallback(false) {
 				@Override
@@ -158,25 +157,30 @@ public class MainActivity extends AppCompatActivity {
 						editorFragment.lookUp(word);
 					}
 				});
-		uiManager = new UIManager(this,
+		boolean files = getResources().getBoolean(R.bool.project_mode);
+		UIManager uiManager = new UIManager(this,
 				editorFragment,
 				extraKeysManager,
 				shaderViewManager);
+		if (files) {
+			uiManager.setTitleIsFileName(true);
+		}
+		frame = uiManager;
 		MainMenuManager.ShaderActions shaderActions =
 				createShaderActions(extraKeysManager);
 		// The one place that decides which world this screen is in.
-		screen = getResources().getBoolean(R.bool.project_mode)
-				? new LibraryScreen(this, editorFragment, uiManager,
+		screen = files
+				? new LibraryScreen(this, editorFragment, frame,
 						shaderViewManager, extraKeysManager,
 						navigationManager, dataSource,
 						new ViewModelProvider(this, ScreenModel.FACTORY)
 								.get(ScreenModel.class),
 						shaderViewListener, createScreenHost())
-				: new DatabaseScreen(this, editorFragment, uiManager,
+				: new DatabaseScreen(this, editorFragment, frame,
 						shaderViewManager, navigationManager, dataSource,
 						shaderViewListener, createScreenHost());
 
-		MainMenuManager mainMenuManager = new MainMenuManager(
+		mainMenuManager = new MainMenuManager(
 				this,
 				createEditorActions(),
 				shaderActions,
@@ -185,6 +189,10 @@ public class MainActivity extends AppCompatActivity {
 		uiManager.setupToolbar(mainMenuManager::show,
 				v -> screen.run(),
 				v -> {
+					if (uiManager.hasFullScreenButton()) {
+						shaderActions.onFullScreen();
+						return;
+					}
 					screen.toggleCode();
 					uiManager.announceCodeButton();
 				},
@@ -193,9 +201,9 @@ public class MainActivity extends AppCompatActivity {
 		screen.start(state, getIntent());
 		// After every callback of the screen, which Back asks first
 		// otherwise.
-		uiManager.fullScreen().registerBack();
-		uiManager.fullScreen().setOnShowError(this::showFirstError);
-		uiManager.fullScreen().restore();
+		frame.fullScreen().registerBack();
+		frame.fullScreen().setOnShowError(this::showFirstError);
+		frame.fullScreen().restore();
 
 		editorFragment.setOnEditPausedListener(text ->
 				screen.onEditPaused(text));
@@ -249,7 +257,7 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	public boolean onKeyShortcut(int keyCode, KeyEvent event) {
 		// Nothing of the code is in sight, and none of it is shown.
-		if (!uiManager.fullScreen().isActive() && event.isCtrlPressed() &&
+		if (!frame.fullScreen().isActive() && event.isCtrlPressed() &&
 				!event.isAltPressed()) {
 			MainMenuManager.EditorActions actions = createEditorActions();
 			if ((keyCode == KeyEvent.KEYCODE_F ||
@@ -287,15 +295,15 @@ public class MainActivity extends AppCompatActivity {
 		}
 		// The picture alone comes first, also over a tuning that has its
 		// own.
-		if (escape && uiManager.fullScreen().isActive()) {
-			uiManager.fullScreen().back(true);
+		if (escape && frame.fullScreen().isActive()) {
+			frame.fullScreen().back(true);
 			return true;
 		}
 		// Before the code, which types a tab.
 		boolean before = event.getKeyCode() == KeyEvent.KEYCODE_TAB &&
 				event.isCtrlPressed() &&
 				event.getAction() == KeyEvent.ACTION_DOWN &&
-				!uiManager.fullScreen().isActive();
+				!frame.fullScreen().isActive();
 		// A key held down goes there once. The panel of controls closes as
 		// Done closes it.
 		return before && (event.getRepeatCount() > 0 ||
@@ -351,7 +359,7 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onResume() {
 		super.onResume();
-		uiManager.updateUiToPreferences();
+		frame.toPreferences();
 		screen.onResume();
 		shaderViewManager.onResume();
 	}
@@ -404,7 +412,7 @@ public class MainActivity extends AppCompatActivity {
 		super.onNewIntent(intent);
 		// What comes from outside is shown as it is; it is not the user's
 		// to wait behind a picture.
-		uiManager.fullScreen().end();
+		frame.fullScreen().end();
 		screen.onNewIntent(intent);
 	}
 
@@ -413,7 +421,7 @@ public class MainActivity extends AppCompatActivity {
 		super.onWindowFocusChanged(hasFocus);
 		if (hasFocus) {
 			keyboardSeen();
-			uiManager.fullScreen().onWindowFocus();
+			frame.fullScreen().onWindowFocus();
 		}
 	}
 
@@ -424,9 +432,7 @@ public class MainActivity extends AppCompatActivity {
 		if (state != null && !keyboardOpen) {
 			SoftKeyboard.keepClosed(getWindow());
 		}
-		if (uiManager.drawerToggle != null) {
-			uiManager.drawerToggle.syncState();
-		}
+		frame.onPostCreate();
 		// What was typed into Find stays over a recreation, once the
 		// file is open again.
 		if (FindBar.wasOpen(state)) {
@@ -442,7 +448,6 @@ public class MainActivity extends AppCompatActivity {
 	@Contract(" -> new")
 	private ShaderViewManager.Listener createShaderViewListener() {
 		return new ShaderViewManager.Listener() {
-			private final MaterialButton showErrors = findViewById(R.id.show_errors);
 			private final View mainCoordinator = findViewById(R.id.main_coordinator);
 			// Warnings show once, not again on every run.
 			private List<ProjectDiagnostic> shownWarnings = List.of();
@@ -453,22 +458,20 @@ public class MainActivity extends AppCompatActivity {
 			private ProjectDiagnostic barWarning;
 			// The bar telling it: it stays only while the report holds it.
 			private final ErrorBanner errorBanner = new ErrorBanner();
-			// A new icon is a new drawable and a layout: only on a change.
-			private int shownIcon;
 
 			@Override
 			public void onFramesPerSecond(int fps) {
 				if (fps > 0) {
-					uiManager.setFrameRate(fps + " fps");
+					frame.setFrameRate(fps + " fps");
 				} else {
 					// No rate without a picture that runs.
-					uiManager.setFrameRate(null);
+					frame.setFrameRate(null);
 				}
 			}
 
 			@Override
 			public void onDrawnOnChange() {
-				uiManager.setFrameRate(getString(R.string.passes_on_change));
+				frame.setFrameRate(getString(R.string.passes_on_change));
 			}
 
 			@Override
@@ -480,15 +483,15 @@ public class MainActivity extends AppCompatActivity {
 			public void onOrientation(
 					@Nullable HostDirective.Orientation orientation) {
 				runOnUiThread(() ->
-						uiManager.fullScreen().setOrientation(orientation));
+						frame.fullScreen().setOrientation(orientation));
 			}
 
 			@Override
 			public void onNothingReported() {
 				runOnUiThread(() -> {
 					screen.forgetErrors();
-					uiManager.fullScreen().setErrors(0);
-					showErrors.setVisibility(View.GONE);
+					frame.fullScreen().setErrors(0);
+					frame.setProblems(List.of());
 					shownWarnings = List.of();
 					lastError = null;
 					errorBanner.hide();
@@ -510,19 +513,10 @@ public class MainActivity extends AppCompatActivity {
 						return;
 					}
 					screen.showErrors(infoLog);
-					uiManager.fullScreen().setErrors(ProjectDiagnostic.errorCount(infoLog));
+					frame.fullScreen().setErrors(ProjectDiagnostic.errorCount(infoLog));
 					ProjectDiagnostic before = lastError;
 					lastError = null;
-					showErrors.setVisibility(infoLog.isEmpty()
-							? View.GONE
-							: View.VISIBLE);
-					int icon = editorFragment.hasErrors()
-							? R.drawable.ic_error
-							: R.drawable.ic_warning;
-					if (icon != shownIcon) {
-						shownIcon = icon;
-						showErrors.setIconResource(icon);
-					}
+					frame.setProblems(infoLog);
 					if (editorFragment.hasErrors()) {
 						shownWarnings = List.of();
 						for (var diagnostic : infoLog) {
@@ -600,12 +594,8 @@ public class MainActivity extends AppCompatActivity {
 
 			@Nullable
 			private Snackbar showError(String error) {
-				// Not over the few lines of code left while the toolbar
-				// steps aside: the code marks the error, and the error
-				// button is back with the toolbar.
-				// Nor over the picture alone, which no touch is taken from.
-				if (uiManager.areTopBarsAside() || Message.isHeld() ||
-						uiManager.fullScreen().isActive()) {
+				// Not over the picture alone, which no touch is taken from.
+				if (Message.isHeld() || frame.fullScreen().isActive()) {
 					return null;
 				}
 				Snackbar snackbar = Snackbar.make(mainCoordinator,
@@ -613,29 +603,13 @@ public class MainActivity extends AppCompatActivity {
 								Snackbar.LENGTH_LONG)
 						.setAction(R.string.details,
 								v -> editorFragment.showErrors());
-				moveSnackBarUnderActionBar(snackbar.getView());
+				if (!frame.place(snackbar)) {
+					return null;
+				}
 				// Polite stays: it comes by itself, while one types.
 				Message.touchable(snackbar);
 				snackbar.show();
 				return snackbar;
-			}
-
-			private void moveSnackBarUnderActionBar(View snackbarView) {
-				if (snackbarView == null) {
-					return;
-				}
-
-				ViewGroup.LayoutParams layoutParams =
-						snackbarView.getLayoutParams();
-				if (!(layoutParams instanceof
-						CoordinatorLayout.LayoutParams params)) {
-					return;
-				}
-
-				// The toolbar stays free: its buttons lead to the error.
-				params.gravity = Gravity.TOP;
-				params.topMargin = findViewById(R.id.top_bars).getBottom();
-				snackbarView.setLayoutParams(params);
 			}
 		};
 	}
@@ -771,15 +745,16 @@ public class MainActivity extends AppCompatActivity {
 
 			@Override
 			public boolean canFullScreen() {
-				return uiManager.canFullScreen();
+				return frame.canFullScreen() &&
+						!frame.hasFullScreenButton();
 			}
 
 			@Override
 			public void onFullScreen() {
-				if (uiManager.canFullScreen()) {
-					uiManager.closeSteps();
+				if (frame.canFullScreen()) {
+					frame.closeTop();
 					screen.closeAdjust();
-					uiManager.fullScreen().start();
+					frame.fullScreen().start();
 				}
 			}
 
@@ -815,7 +790,6 @@ public class MainActivity extends AppCompatActivity {
 			public void onToggleExtraKeys() {
 				extraKeysManager.setVisible(ShaderEditorApp.preferences.toggleShowExtraKeys());
 			}
-
 
 			@Override
 			public boolean isWallpaper() {
@@ -898,6 +872,13 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
+			public void projectChanged() {
+				if (mainMenuManager != null) {
+					mainMenuManager.projectChanged();
+				}
+			}
+
+			@Override
 			public void clearErrors() {
 				MainActivity.this.clearErrors();
 			}
@@ -935,7 +916,7 @@ public class MainActivity extends AppCompatActivity {
 	// nothing back, as a preview in a new task does.
 	private void clearErrors() {
 		editorFragment.clearError();
-		findViewById(R.id.show_errors).setVisibility(View.GONE);
+		frame.setProblems(List.of());
 	}
 
 	private void recoverFromCrashIfNeeded() {

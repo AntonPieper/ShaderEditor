@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
@@ -34,6 +35,14 @@ final class LibraryImport {
 	 * file had none, as what a clone wrote.
 	 */
 	record Staged(ProjectPath path, File file, long modified) {
+		void writeTo(OutputStream out) throws IOException {
+			try (InputStream in = new FileInputStream(file)) {
+				byte[] buffer = new byte[8192];
+				for (int n; (n = in.read(buffer)) > -1; ) {
+					out.write(buffer, 0, n);
+				}
+			}
+		}
 	}
 
 	/**
@@ -90,6 +99,28 @@ final class LibraryImport {
 		}, limits).read(in);
 		return new Archive(files, rest.folders(), rest.facts(),
 				rest.hidden());
+	}
+
+	/**
+	 * As {@link #read(InputStream, File, Limits)}, with the limits every
+	 * archive has and at most half of the room there is, as its files are
+	 * there twice until they are where they go.
+	 */
+	static Archive read(InputStream in, File staging) throws Refused {
+		if (!staging.isDirectory() && !staging.mkdirs()) {
+			throw new Refused("there is no room to unpack it");
+		}
+		Limits most = Limits.DEFAULT;
+		long room = staging.getUsableSpace() / 2;
+		try {
+			return read(in, staging, new Limits(most.entries(),
+					Math.min(most.bytes(), room)));
+		} catch (LibraryArchive.TooLarge e) {
+			throw room < most.bytes()
+					? new Refused(e.getMessage() +
+							", and this phone has no room for more")
+					: e;
+		}
 	}
 
 	/**
@@ -197,7 +228,7 @@ final class LibraryImport {
 			throws IOException, Refused {
 		for (int n; (n = in.read(buffer)) > -1; ) {
 			if ((left -= n) < 0) {
-				throw new LibraryArchive.TooLarge(limits);
+				throw new LibraryArchive.TooLarge(limits.bytes());
 			}
 			if (out != null) {
 				out.write(buffer, 0, n);

@@ -3,9 +3,11 @@ package de.markusfisch.android.shadereditor.adapter;
 import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK;
 
 import android.content.res.ColorStateList;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Spannable;
@@ -162,7 +164,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	/**
 	 * Decoded pictures, for the lists that share it. Bounded, as on API
 	 * 23 bitmaps take the Java heap and a library can have hundreds, but
-	 * with room for the tiles of a screen, some 15 of 400 KB: else they
+	 * with room for the tiles of a screen, some 13 to 20 of 350 to 650 KB
+	 * as they are decoded to their width: else they
 	 * would be decoded again at every refresh.
 	 */
 	@NonNull
@@ -274,7 +277,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			Item item = type == EMPTY || type == NOTICE ? null : item(i);
 			long id = (long) (item == null ? 0 : Objects.hashCode(
 					item.row() == null ? item.heading()
-							: item.row().kind() == Row.Kind.MORE
+							: item.row().kind() == Row.Kind.MORE &&
+							item.row().key().isEmpty()
 							? item.row().detail() : item.row().key()))
 					<< 32 | (long) type << 24;
 			while (!taken.add(id)) {
@@ -294,7 +298,19 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	static int noticeAt(@NonNull List<Item> items) {
 		int last = items.size() - 1;
 		Row row = last >= 0 ? items.get(last).row() : null;
-		return row != null && row.kind() == Row.Kind.MORE ? last : last + 1;
+		return row != null && row.kind() == Row.Kind.MORE &&
+				row.key().isEmpty() ? last : last + 1;
+	}
+
+	/** The position of the row with key, or -1. */
+	public int positionOf(@NonNull String key) {
+		for (int i = 0; !empty && i < items.size(); ++i) {
+			Row row = items.get(i).row();
+			if (row != null && row.key().equals(key)) {
+				return i;
+			}
+		}
+		return -1;
 	}
 
 	/** The position of the selected row, or -1. */
@@ -325,7 +341,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			return NOTICE;
 		}
 		Item item = item(position);
-		return item.tap() == Tap.READ_README
+		return item.tap() == Tap.READ_README || item.tap() == Tap.COMPARE
 				? INTRO
 				: item.row() == null
 				? HEADING
@@ -396,14 +412,20 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			headingHolder.bind(items.get(position));
 		} else if (holder instanceof IntroHolder introHolder) {
 			introHolder.text.setText(items.get(position).heading());
+			introHolder.read.setText(item(position).tap() == Tap.COMPARE
+					? R.string.library_compare : R.string.nav_read_readme);
 			introHolder.read.setOnClickListener(v ->
 					listener.onTap(items.get(position)));
 		}
 	}
 
+	// The most lines of what a README says of an entry: a sentence of the
+	// examples is whole on them at any font size.
+	private static final int SENTENCE = 7;
+
 	private static final class IntroHolder extends RecyclerView.ViewHolder {
 		private final TextView text;
-		private final View read;
+		private final TextView read;
 
 		private IntroHolder(@NonNull View view) {
 			super(view);
@@ -834,7 +856,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private final View running;
 		private final View kept;
 		@Nullable
-		private final View enters;
+		private final ImageView enters;
 		private Item item;
 
 		private RowHolder(@NonNull View view) {
@@ -900,13 +922,17 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			name.setName(marked(row.name(), 0));
 			name.setTextColor(color(item, R.color.navigation_row_text));
 			// A shader has nothing under its name but that it is the main
-			// one; its line is only said, or what a search found it by.
+			// one, or what a README says of it; its line is only said, or
+			// what a search found it by.
 			String line = row.picture().under() != null
 					? row.picture().under()
 					: row.kind() == Row.Kind.FOLDER ? row.detail() : null;
 			detail.setEllipsize(row.placeAt() > 0
 					? TextUtils.TruncateAt.START
 					: TextUtils.TruncateAt.END);
+			detail.setMaxLines(row.picture().said() && !stepping
+					? SENTENCE
+					: 1);
 			detail.setText(marked(line, row.placeAt()));
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
 			stress(item);
@@ -948,7 +974,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 							: R.dimen.se_row_height_two_line));
 			bindPicture(item, row.picture());
 			// Its place stays, so that the text lines up with the names.
-			frame.setVisibility(row.kind() == Row.Kind.MORE
+			// A line that opens begins where the headings do.
+			boolean opens = row.opens();
+			frame.setVisibility(opens
+					? View.GONE
+					: row.kind() == Row.Kind.MORE
 					? View.INVISIBLE
 					: View.VISIBLE);
 			// Beside the name when there is a second line, else centred.
@@ -982,13 +1012,20 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			detail.setEllipsize(row.placeAt() > 0
 					? TextUtils.TruncateAt.START
 					: TextUtils.TruncateAt.END);
-			detail.setMaxLines(row.placeAt() > 0 || face.inside() != null
+			detail.setMaxLines(face.said()
+					? SENTENCE
+					: row.placeAt() > 0 || face.inside() != null
 					? 1
 					: said instanceof Spannable ? Integer.MAX_VALUE : 2);
 			detail.setText(said);
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
 			stress(item);
-			enters.setVisibility(row.enters() != null
+			enters.setImageResource(!opens
+					? R.drawable.ic_chevron_right
+					: face.icon() == Row.Picture.Icon.OPENED
+					? R.drawable.ic_keyboard_arrow_up
+					: R.drawable.ic_keyboard_arrow_down);
+			enters.setVisibility(opens || row.enters() != null
 					? View.VISIBLE
 					: View.GONE);
 			speak(item, row, line);
@@ -1132,6 +1169,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case EXAMPLES -> R.drawable.ic_place_examples;
 				case COMMUNITY -> R.drawable.ic_place_community;
 				case KEPT -> R.drawable.ic_on_phone;
+				// Lines without a picture; their arrow says it.
+				case OPENED, CLOSED -> 0;
 			};
 			// A shader's tile is one without a picture, too.
 			// A folder of shaders that never ran is a tile too, its frame
@@ -1220,7 +1259,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 		// What starts something else stands out, as a button does.
 		private ColorStateList color(@NonNull Item item, int color) {
-			return item.tap() == Tap.ELSEWHERE
+			return item.tap() == Tap.ELSEWHERE || item.row().opens()
 					? MaterialColors.getColorStateList(itemView.getContext(),
 							androidx.appcompat.R.attr.colorPrimary,
 							ColorStateList.valueOf(0))
@@ -1281,7 +1320,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			if (!TextUtils.isEmpty(detail)) {
 				said.add(detail);
 			}
-			String state = state(row.picture().spoken());
+			String state = row.opens()
+					? Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+							? openState(row)
+							: null
+					: state(row.picture().spoken());
 			if (state != null) {
 				said.add(state);
 			}
@@ -1297,6 +1340,32 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				}
 			}
 			itemView.setContentDescription(TextUtils.join(", ", said));
+			// From Android 11 whether a line is open is the view's own
+			// state: a screen reader says its change under the focus.
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+				if (row.opens()) {
+					// Once the list has the row back, as for a notice.
+					itemView.post(this::tellState);
+				} else {
+					ViewCompat.setStateDescription(itemView, null);
+				}
+			}
+		}
+
+		private void tellState() {
+			// The view may be another row's by now.
+			if (item.row() != null && item.row().opens()) {
+				ViewCompat.setStateDescription(itemView,
+						openState(item.row()));
+			}
+		}
+
+		@NonNull
+		private String openState(@NonNull Row row) {
+			return itemView.getContext().getString(
+					row.picture().icon() == Row.Picture.Icon.OPENED
+							? R.string.a11y_expanded
+							: R.string.a11y_collapsed);
 		}
 
 		// Off the main thread, unless the row is gone by then. What is no
@@ -1316,7 +1385,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 		private void decode(@NonNull Decoded picture) {
 			int width = picture.tile()
-					? Integer.MAX_VALUE
+					? tileWidth(itemView.getResources())
 					: itemView.getResources().getDimensionPixelSize(
 							R.dimen.se_thumbnail);
 			DECODER.execute(() -> {
@@ -1341,6 +1410,15 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case UPDATE -> null;
 			};
 		}
+	}
+
+	// How wide a tile's picture is shown: its part of the drawer, less the
+	// 4 dp the tile keeps free at both sides.
+	private static int tileWidth(@NonNull Resources resources) {
+		int drawer = Math.min(resources.getDisplayMetrics().widthPixels,
+				resources.getDimensionPixelSize(R.dimen.se_drawer_max_width));
+		return drawer / Tiles.perLine(resources.getConfiguration().fontScale) -
+				Math.round(8 * resources.getDisplayMetrics().density);
 	}
 
 	private static int visibleIf(@NonNull Item item, @NonNull Row.Mark mark) {

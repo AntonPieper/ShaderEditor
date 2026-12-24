@@ -21,6 +21,20 @@ final class ProgramCounter extends FakeGlDevice {
 	Runnable meanwhile = () -> {
 	};
 
+	// Run before a texture to draw into gets its memory.
+	@NonNull
+	Runnable allocating = () -> {
+	};
+
+	@Nullable
+	@Override
+	String allocateTexture2D(@NonNull GlTexture2D texture, int width,
+			int height, int internalFormat, int layout, int type) {
+		allocating.run();
+		return super.allocateTexture2D(texture, width, height,
+				internalFormat, layout, type);
+	}
+
 	@NonNull
 	@Override
 	GlProgramBuildResult createProgram(
@@ -29,9 +43,9 @@ final class ProgramCounter extends FakeGlDevice {
 			@NonNull String fragmentSource,
 			@Nullable SourceMap fragmentSourceMap) {
 		// As a compiler refuses it.
-		var result = fragmentSource.contains("broken")
+		var result = fragmentSource.contains("not_compiled")
 				? GlProgramBuildResult.failure(List.of(
-						ProjectDiagnostic.error("broken")))
+						ProjectDiagnostic.error("not_compiled")))
 				: super.createProgram(vertexSource, vertexSourceMap,
 						fragmentSource, fragmentSourceMap);
 		compiled.add(fragmentSource);

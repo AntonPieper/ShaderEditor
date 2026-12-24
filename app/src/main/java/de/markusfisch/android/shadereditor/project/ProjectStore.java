@@ -18,7 +18,7 @@ public interface ProjectStore extends ProjectFiles {
 	record Unlisted(String reason) implements Listing {
 	}
 
-	// In no particular order.
+	// In no particular order, without what was set aside (Asides).
 	record Entries(List<Entry> entries) implements Listing {
 		public Entries {
 			entries = List.copyOf(entries);
@@ -133,6 +133,46 @@ public interface ProjectStore extends ProjectFiles {
 	// And any missing folders above it.
 	default Change createFolder(ProjectPath folder) {
 		return unsupported();
+	}
+
+	/**
+	 * A folder that is made with everything in it, by one thread: begun,
+	 * filled, and ended or undone. What is in it was checked before, so
+	 * nothing is looked up for each file and the time is linear in them.
+	 */
+	interface NewFolder {
+		// Refused as EXISTS where the path is taken.
+		Change begin();
+
+		/**
+		 * Where it is until {@link #end}: what to delete when the process
+		 * ended before.
+		 */
+		ProjectPath at();
+
+		// inside is its path in the folder; the folders above it are made.
+		// modified is milliseconds since the epoch, or UNKNOWN.
+		Change write(ProjectPath inside, Source source, long modified);
+
+		Change createFolder(ProjectPath inside);
+
+		Change end();
+
+		// Remove it with what was written.
+		Change undo();
+	}
+
+	// Null where the store makes none.
+	default NewFolder newFolder(ProjectPath folder) {
+		return null;
+	}
+
+	/**
+	 * Remove what a process that ended left at {@link NewFolder#at}, and
+	 * nothing else that is there by now.
+	 */
+	default Change deleteUnfinished(ProjectPath at) {
+		return delete(at);
 	}
 
 	// To a path that is not taken.

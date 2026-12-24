@@ -84,7 +84,8 @@ public final class Previews implements PictureStore.Follower {
 		return folder != null
 				? new PictureStore(folder, null,
 						List.of(follower(folder),
-								new ChosenValues(folder)))
+								new ChosenValues(folder),
+								new OpenTimes(folder)))
 				: null;
 	}
 
@@ -198,16 +199,6 @@ public final class Previews implements PictureStore.Follower {
 			}
 		}
 		return followed;
-	}
-
-	@Override
-	public Runnable keep(ProjectPath path) {
-		Picture picture = get(path);
-		return () -> {
-			if (picture != null) {
-				put(path, picture.revision(), picture.png());
-			}
-		};
 	}
 
 	// The path a picture file names; null when nothing here wrote it.

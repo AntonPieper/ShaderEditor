@@ -84,6 +84,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	// rate; on any thread.
 	@Nullable
 	private volatile DrawingListener drawing;
+	@Nullable
+	private Runnable leaving;
 	// Told what draws now; on the GL thread.
 	@Nullable
 	private volatile Consumer<RunningPasses> passesListener;
@@ -105,6 +107,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	// whether there is a picture to show.
 	private boolean visible = true;
 	private boolean picture = true;
+	private Runnable onPicture = () -> {
+	};
 	private ArrayAdapter<CharSequence> adapter;
 	@Nullable
 	private CharSequence frameRate;
@@ -129,12 +133,20 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	// so that one shown later draws.
 	public void onPause() {
 		if (visible) {
+			if (leaving != null) {
+				leaving.run();
+			}
 			shaderView.onPause();
 		}
 		// What the engine told before must not reach an activity that is
 		// gone already, or count for the shader loaded on resume. The GL
 		// thread is paused now and tells nothing more.
 		mainHandler.removeCallbacksAndMessages(null);
+	}
+
+	/** Run leaving before a pause, while the last frame can be asked for. */
+	public void setLeaving(@Nullable Runnable leaving) {
+		this.leaving = leaving;
 	}
 
 	public void onResume() {
@@ -320,10 +332,16 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		return visible && picture;
 	}
 
+	/** Take what is told when a picture comes or goes. */
+	public void setOnPictureListener(@NonNull Runnable onPicture) {
+		this.onPicture = onPicture;
+	}
+
 	private void showPicture(boolean picture) {
 		if (this.picture != picture) {
 			this.picture = picture;
 			apply();
+			onPicture.run();
 		}
 	}
 

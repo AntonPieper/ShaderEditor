@@ -141,8 +141,21 @@ public class SoftKeyboard {
 	 * until releaseRoom() or showAgain().
 	 */
 	public static void holdRoom(@NonNull View view) {
-		if (isOpen(view)) {
+		// Also while it is on its way back after the sheet before.
+		if (takesRoom(view)) {
 			setRoom(view, Room.SHEET);
+		}
+	}
+
+	/**
+	 * A sheet over view went: view has the focus again, and the keyboard, if
+	 * it was up before the sheet.
+	 */
+	public static void refocus(@NonNull View view, boolean keyboard) {
+		if (view.isAttachedToWindow() && view.requestFocus() && keyboard) {
+			showAgain(view);
+		} else {
+			releaseRoom(view);
 		}
 	}
 
@@ -177,15 +190,22 @@ public class SoftKeyboard {
 							if (result != InputMethodManager.RESULT_SHOWN &&
 									result != InputMethodManager
 											.RESULT_UNCHANGED_SHOWN) {
-								releaseRoom(root);
+								notReturning(root);
 							}
 						}
 					});
 			// Open already, it sends no insets anymore.
 			if (!asked || isOpen(root)) {
-				releaseRoom(root);
+				notReturning(root);
 			}
 		}));
+	}
+
+	// Another sheet that came meanwhile holds the room on.
+	private static void notReturning(@NonNull View root) {
+		if (room(root) == Room.RETURNING) {
+			releaseRoom(root);
+		}
 	}
 
 	/** Return whether the screen is laid out for a keyboard, open or held. */
