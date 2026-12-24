@@ -111,7 +111,11 @@ public class PauseFollowsShaderTest {
 
 		screen.recreate();
 		Screens.awaitFirstFile(screen);
-		until("a shader running", () -> running() != null);
+		// The restore names the picture already: only this tells that the
+		// restored shader ran.
+		until("its run at the engine", () -> (int) ReflectionHelpers.getField(
+				(Object) ReflectionHelpers.getField(library(), "files"),
+				"got") > 0);
 
 		assertTrue(paused());
 		assertTrue(passes().isPaused());
