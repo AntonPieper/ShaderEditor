@@ -15,7 +15,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.opengl.LabPrograms;
 
@@ -25,7 +24,6 @@ import de.markusfisch.android.shadereditor.opengl.LabPrograms;
  * them to the driver.
  */
 final class LabEngine {
-	private static final int SIZE = 256;
 	private static final int PROGRAM_BINARY_LENGTH = 0x8741;
 
 	private final Context context;
@@ -142,10 +140,8 @@ final class LabEngine {
 			double first, int binary) {
 	}
 
-	/**
-	 * @param warm whether to draw one pixel with it, into targets of its own
-	 */
-	private Built build(LabPrograms.Program p, String salt, boolean warm) {
+	// Draws one pixel with it, into targets of its own.
+	private Built build(LabPrograms.Program p, String salt) {
 		long start = System.nanoTime();
 		int vertex = LabGl.shader(GLES20.GL_VERTEX_SHADER, p.vertex());
 		int fragment = LabGl.shader(GLES20.GL_FRAGMENT_SHADER,
@@ -155,15 +151,12 @@ final class LabEngine {
 		int program = LabGl.link(vertex, fragment);
 		double link = ms(start);
 		bindSamplers(program);
-		double first = -1;
-		if (warm) {
-			int[] made = targets(p, 1);
-			start = System.nanoTime();
-			draw(program, made[0], 1);
-			GLES20.glFinish();
-			first = ms(start);
-			drop(made);
-		}
+		int[] made = targets(p, 1);
+		start = System.nanoTime();
+		draw(program, made[0], 1);
+		GLES20.glFinish();
+		double first = ms(start);
+		drop(made);
 		int[] length = new int[1];
 		GLES20.glGetProgramiv(program, PROGRAM_BINARY_LENGTH, length, 0);
 		return new Built(program, compile, link, first, length[0]);
@@ -223,7 +216,7 @@ final class LabEngine {
 		JSONArray list = new JSONArray();
 		for (LabPrograms.Program p : programs) {
 			try {
-				Built b = build(p, salt, true);
+				Built b = build(p, salt);
 				list.put(new JSONArray().put(p.name()).put(b.compile)
 						.put(b.link).put(b.first).put(b.binary)
 						.put(GLES20.glGetError()));
@@ -237,218 +230,10 @@ final class LabEngine {
 				"name/compile/link/first/binary/glError", list);
 	}
 
-	/** Cold, again in the same context, and again in a new context. */
+	/** Whether each program compiles, and what a cold start takes. */
 	void builds() {
 		try (LabGl gl = new LabGl(null)) {
 			buildAll("cold", "a");
-			buildAll("same context", "a");
-		}
-		try (LabGl gl = new LabGl(null)) {
-			buildAll("new context", "a");
-		}
-	}
-
-	/** The same texts in a process started afterwards. */
-	void buildsInNewProcess() {
-		try (LabGl gl = new LabGl(null)) {
-			buildAll("new process", "a");
-		}
-	}
-
-	// Frames of an easy picture until done() says so: {n, median, p99, max}
-	private JSONArray frames(int[] target, int easy, BooleanSupplier done)
-			throws JSONException {
-		List<Double> gaps = new ArrayList<>();
-		long last = System.nanoTime();
-		java.nio.ByteBuffer pixel = LabCase.direct(16);
-		for (int frame = 0; !done.get(frame); ++frame) {
-			draw(easy, target[0], SIZE);
-			GLES20.glReadPixels(0, 0, 1, 1, GLES20.GL_RGBA,
-					GLES20.GL_UNSIGNED_BYTE, pixel);
-			long now = System.nanoTime();
-			gaps.add((now - last) * 1e-6);
-			last = now;
-		}
-		double[] s = new double[gaps.size()];
-		for (int i = 0; i < s.length; ++i) {
-			s[i] = gaps.get(i);
-		}
-		java.util.Arrays.sort(s);
-		return new JSONArray().put(s.length)
-				.put(LabRunner.round(s[s.length / 2]))
-				.put(LabRunner.round(s[(int) (s.length * .99)]))
-				.put(LabRunner.round(s[s.length - 1]));
-	}
-
-	private interface BooleanSupplier {
-		boolean get(int frame);
-	}
-
-	private Thread builder(LabGl share, Runnable work,
-			AtomicReference<Throwable> failed) {
-		Thread thread = new Thread(() -> {
-			try (LabGl gl = new LabGl(share)) {
-				work.run();
-				GLES20.glFinish();
-			} catch (Throwable e) {
-				failed.set(e);
-			}
-		});
-		thread.start();
-		return thread;
-	}
-
-	private int easyProgram() {
-		return LabGl.link(LabGl.shader(GLES20.GL_VERTEX_SHADER,
-				"attribute vec2 position; void main() { gl_Position = " +
-						"vec4(position, 0.0, 1.0); }"),
-				LabGl.shader(GLES20.GL_FRAGMENT_SHADER,
-				"precision mediump float; void main() { gl_FragColor = " +
-						"vec4(fract(gl_FragCoord.xy * 0.01), 0.5, 1.0); }"));
-	}
-
-	/** The longest gap between an easy picture's frames during a build. */
-	void gap() throws JSONException, InterruptedException {
-		try (LabGl gl = new LabGl(null)) {
-			int easy = easyProgram();
-			int[] target = targets(new LabPrograms.Program("easy", "", "",
-					"RGBA8", 1), SIZE);
-			JSONArray before = frames(target, easy, f -> f >= 300);
-			AtomicReference<Throwable> failed = new AtomicReference<>();
-			long start = System.nanoTime();
-			double[] built = {0};
-			Thread thread = builder(gl, () -> {
-				for (LabPrograms.Program p : programs) {
-					GLES20.glDeleteProgram(build(p, "g", false).program);
-					beat.run();
-				}
-				built[0] = ms(start);
-			}, failed);
-			JSONArray during = frames(target, easy, f -> !thread.isAlive());
-			thread.join();
-			report.line("gap", "buildMs", built[0], "frames/median/p99/max alone",
-					before, "frames/median/p99/max during", during, "error",
-					String.valueOf(failed.get()));
-		}
-	}
-
-	/** First draw after a warm-up draw in the other context, and without. */
-	void warmUp() throws JSONException, InterruptedException {
-		try (LabGl gl = new LabGl(null)) {
-			for (boolean warm : new boolean[]{false, true}) {
-				int[] made = new int[programs.size()];
-				AtomicReference<Throwable> failed = new AtomicReference<>();
-				Thread thread = builder(gl, () -> {
-					for (int i = 0; i < made.length; ++i) {
-						made[i] = build(programs.get(i), warm ? "w" : "n",
-								warm).program;
-						beat.run();
-					}
-				}, failed);
-				thread.join();
-				gl.current();
-				texels();
-				JSONArray list = new JSONArray();
-				double sum = 0;
-				for (int i = 0; i < made.length && failed.get() == null; ++i) {
-					LabPrograms.Program p = programs.get(i);
-					int[] target = targets(p, SIZE);
-					long start = System.nanoTime();
-					draw(made[i], target[0], SIZE);
-					GLES20.glFinish();
-					double first = ms(start);
-					start = System.nanoTime();
-					draw(made[i], target[0], SIZE);
-					GLES20.glFinish();
-					double second = ms(start);
-					sum += first - second;
-					list.put(new JSONArray().put(p.name()).put(first)
-							.put(second).put(GLES20.glGetError()));
-					drop(target);
-					GLES20.glDeleteProgram(made[i]);
-				}
-				report.line("warm", "warmed", warm, "firstMinusSecond",
-						LabRunner.round(sum), "name/first/second/glError", list,
-						"error", String.valueOf(failed.get()));
-			}
-		}
-	}
-
-	/** The sum of a timer query per pass against one around the frame. */
-	static void timer(LabRunner runner, LabReport report, String... ids)
-			throws JSONException, IOException {
-		if (!LabGl.extension("GL_EXT_disjoint_timer_query")) {
-			report.line("timer", "extension", false);
-			return;
-		}
-		List<LabCase> cases = new ArrayList<>();
-		try {
-			for (String id : ids) {
-				try {
-					cases.add(runner.open(id));
-				} catch (Throwable e) {
-					report.line("error", "id", id, "error", e.toString());
-				}
-			}
-			int frames = 20;
-			int[] queries = new int[cases.size() + 1];
-			GLES30.glGenQueries(queries.length, queries, 0);
-			double[] sum = new double[frames];
-			double[] whole = new double[frames];
-			int[] zero = new int[cases.size()];
-			int disjointFrames = 0;
-			int[] value = new int[1];
-			for (int f = -2; f < frames; ++f) {
-				for (boolean each : new boolean[]{true, false}) {
-					GLES20.glGetIntegerv(0x8FBB, value, 0);
-					if (!each) {
-						GLES30.glBeginQuery(0x88BF, queries[cases.size()]);
-					}
-					for (int i = 0; i < cases.size(); ++i) {
-						if (each) {
-							GLES30.glBeginQuery(0x88BF, queries[i]);
-						}
-						cases.get(i).draw();
-						if (each) {
-							GLES30.glEndQuery(0x88BF);
-						}
-					}
-					if (!each) {
-						GLES30.glEndQuery(0x88BF);
-					}
-					cases.get(0).finish();
-					GLES20.glFinish();
-					double total = 0;
-					for (int i = 0; i < (each ? cases.size() : 1); ++i) {
-						GLES30.glGetQueryObjectuiv(
-								queries[each ? i : cases.size()],
-								GLES30.GL_QUERY_RESULT, value, 0);
-						double t = (value[0] & 0xffffffffL) * 1e-6;
-						total += t;
-						if (each && f >= 0 && t == 0) {
-							++zero[i];
-						}
-					}
-					GLES20.glGetIntegerv(0x8FBB, value, 0);
-					if (f >= 0) {
-						(each ? sum : whole)[f] = total;
-						disjointFrames += value[0] != 0 ? 1 : 0;
-					}
-				}
-			}
-			GLES30.glDeleteQueries(queries.length, queries, 0);
-			JSONArray zeros = new JSONArray();
-			for (int z : zero) {
-				zeros.put(z);
-			}
-			report.line("timer", "extension", true, "passes",
-					new JSONArray(ids), "sumOfPasses", LabRunner.spread(sum),
-					"oneAroundFrame", LabRunner.spread(whole), "zeroOfPass",
-					zeros, "disjoint", disjointFrames, "frames", frames);
-		} finally {
-			for (LabCase c : cases) {
-				c.close();
-			}
 		}
 	}
 }

@@ -2,7 +2,6 @@ package de.markusfisch.android.shadereditor.probe;
 
 import android.app.Service;
 import android.content.Intent;
-import android.opengl.EGL14;
 import android.opengl.GLES20;
 import android.os.Build;
 import android.os.Handler;
@@ -35,9 +34,14 @@ public class LabService extends Service {
 	static final int DONE = 4;
 
 	// Past this, a device's remaining cases are left out.
-	private static final double CASES_END = 660;
-	private static final double WARM_FROM = 360;
-	private static final double LOAD_SECONDS = 600;
+	private static final double CASES_END = 1500;
+	// Test Lab ends a run at 45 minutes; the load's two halves end by this.
+	private static final double LOAD_END = 2520;
+	// PowerVR GE8320, 70 times slower than the fastest: only what says
+	// whether it compiles, and the price of a draw.
+	private static final String SLOW = "a03su";
+	private static final List<String> SLOW_GROUPS =
+			List.of("forms", "chain");
 
 	private Messenger back;
 
@@ -65,60 +69,56 @@ public class LabService extends Service {
 	private record Named(String name, Step step) {
 	}
 
+	// The cases in the order of what they decide, then the load, which would
+	// spoil the timings of whatever came after it.
 	private static List<Named> steps(JSONArray cases, LabReport report,
-			LabService service, int[] at, String nonce, boolean load, String[] projects)
-			throws JSONException {
+			LabService service, int[] at, String nonce, int load,
+			String[] projects) throws JSONException {
 		List<Named> steps = new ArrayList<>();
 		Runnable beat = () -> service.send(BEAT, at[0]);
-		addCases(steps, cases, "cold", false, "forms", "alive", "bits", "empty",
-				"particles", "meet");
+		boolean slow = Build.DEVICE.equals(SLOW);
+		addCases(steps, cases, slow, "forms");
 		steps.add(new Named("engine builds", r ->
 				new LabEngine(service, report, beat, nonce, projects).builds()));
-		steps.add(new Named("restart", r -> {
-		}));
-		steps.add(new Named("engine new process", r ->
-				new LabEngine(service, report, beat, nonce, projects)
-						.buildsInNewProcess()));
-		steps.add(new Named("engine gap", r ->
-				new LabEngine(service, report, beat, nonce, projects).gap()));
-		steps.add(new Named("engine warm-up", r ->
-				new LabEngine(service, report, beat, nonce, projects).warmUp()));
-		steps.add(new Named("engine timer", r -> LabEngine.timer(r, report,
-				"react-today", "rest-push", "once-push", "meet-events-from0",
-				"alive-128", "group-1-16")));
-		addCases(steps, cases, "cold", false, "passes", "group", "points",
-				"table", "code", "tiles", "cover", "sleep");
-		steps.add(new Named("load to warm", r -> {
-			r.beat = beat;
-			r.load(WARM_FROM, "react-today", "rest-push", "alive-128");
-		}));
-		addCases(steps, cases, "warm", true, "alive", "bits", "empty");
-		if (load) {
-			steps.add(new Named("load ten minutes", r -> {
-				r.beat = beat;
-				r.load(r.seconds() + LOAD_SECONDS, "react-today", "rest-push",
-						"alive-128", "empty-quads-32766");
-			}));
+		addCases(steps, cases, slow, "chain", "split", "meet64", "built",
+				"apart", "mask", "home", "force", "compute", "alive", "bits",
+				"empty", "particles", "meet", "passes");
+		if (load > 0 && !slow) {
+			int[] draws = {0};
+			for (boolean paced : new boolean[]{true, false}) {
+				steps.add(new Named(paced ? "load paced" : "load unpaced",
+						r -> {
+							r.beat = beat;
+							// The same work in both, also after a restart.
+							if (draws[0] == 0) {
+								draws[0] = r.loadDraws();
+							}
+							double left = LOAD_END - r.seconds();
+							r.load(paced, Math.min(load,
+									paced ? left / 2 : left), draws[0]);
+						}));
+			}
 		}
 		return steps;
 	}
 
-	// A warm case runs even past the end of the cold ones.
 	private static void addCases(List<Named> steps, JSONArray cases,
-			String pass, boolean always, String... groups)
-			throws JSONException {
+			boolean slow, String... groups) throws JSONException {
 		for (String group : groups) {
+			if (slow && !SLOW_GROUPS.contains(group)) {
+				continue;
+			}
 			for (int i = 0; i < cases.length(); ++i) {
 				JSONObject c = cases.getJSONObject(i);
 				if (!c.getString("group").equals(group)) {
 					continue;
 				}
 				String id = c.getString("id");
-				steps.add(new Named(pass + " " + id, r -> {
-					if (!always && r.seconds() > CASES_END) {
+				steps.add(new Named(id, r -> {
+					if (r.seconds() > CASES_END) {
 						throw new IllegalStateException("out of time");
 					}
-					r.measure(id, pass);
+					r.measure(id, "cold");
 				}));
 			}
 		}
@@ -129,7 +129,7 @@ public class LabService extends Service {
 		int from = message.arg1;
 		long started = message.getData().getLong("started");
 		String nonce = message.getData().getString("nonce");
-		boolean load = message.getData().getBoolean("load");
+		int load = message.getData().getInt("load");
 		String given = message.getData().getString("skip");
 		List<String> skip = given == null ? List.of()
 				: Arrays.asList(given.split(","));
@@ -150,21 +150,7 @@ public class LabService extends Service {
 				send(BEGIN, i);
 				Named step = steps.get(i);
 				report.line("begin", "step", i, "name", step.name());
-				if (step.name().equals("restart")) {
-					if (gl != null) {
-						runner.close();
-						gl.close();
-						gl = null;
-					}
-					// Writes the driver's cache out before the end.
-					EGL14.eglTerminate(EGL14.eglGetDisplay(
-							EGL14.EGL_DEFAULT_DISPLAY));
-					send(RESTART, i);
-					Process.killProcess(Process.myPid());
-					return true;
-				}
-				boolean engine = step.name().startsWith("engine") &&
-						!step.name().equals("engine timer");
+				boolean engine = step.name().equals("engine builds");
 				try {
 					if (engine) {
 						// They make contexts of their own.

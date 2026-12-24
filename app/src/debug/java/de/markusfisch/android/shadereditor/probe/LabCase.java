@@ -23,13 +23,13 @@ import java.util.zip.GZIPInputStream;
  * and two sets of targets drawn in turns, so that every draw is a render
  * pass of its own and a tiler cannot drop it as overdrawn.
  */
-final class LabCase implements AutoCloseable {
+class LabCase implements AutoCloseable {
 	final String id;
 	final String group;
-	private final JSONObject spec;
+	final JSONObject spec;
 	private final int width;
 	private final int height;
-	private final String[] out;
+	final String[] out;
 	private final String blend;
 	private final boolean clear;
 	private final int mode;
@@ -39,9 +39,9 @@ final class LabCase implements AutoCloseable {
 	private int program;
 	private int[] textures = new int[0];
 	private int[] uniformLocations;
-	private final int[] framebuffers = new int[2];
+	final int[] framebuffers = new int[2];
 	private int[] targets = new int[0];
-	private int turn;
+	int turn;
 	double compileMs;
 	double linkMs;
 
@@ -66,6 +66,10 @@ final class LabCase implements AutoCloseable {
 		count = spec.getInt("count");
 		instances = spec.getInt("instances");
 		draws = spec.getInt("draws");
+	}
+
+	static LabCase of(JSONObject spec) throws JSONException {
+		return spec.has("passes") ? new LabTick(spec) : new LabCase(spec);
 	}
 
 	void load(AssetManager assets) throws IOException, JSONException {
@@ -102,19 +106,14 @@ final class LabCase implements AutoCloseable {
 			GLES20.glActiveTexture(GLES20.GL_TEXTURE0 + i);
 			storage(textures[i], format, w, h,
 					t.optString("filter").equals("linear"));
-			ByteBuffer data = t.has("noise")
-					? noise(t.getInt("noise"), w * h * bytes(format) / 4)
-					: unzip(assets, "lab/d/" + t.getString("data"));
-			GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1);
-			GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, w, h,
-					layout(format), type(format), data);
+			upload(assets, t, format, w, h);
 			uniformLocations[i] = GLES20.glGetUniformLocation(program,
 					t.getString("u"));
 			GLES20.glUniform1i(uniformLocations[i], i);
 		}
 		JSONArray uniforms = spec.getJSONArray("uniforms");
 		for (int i = 0; i < uniforms.length(); ++i) {
-			uniform(uniforms.getJSONObject(i));
+			uniform(program, uniforms.getJSONObject(i));
 		}
 		targets = new int[2 * out.length];
 		GLES20.glGenTextures(targets.length, targets, 0);
@@ -145,7 +144,7 @@ final class LabCase implements AutoCloseable {
 		}
 	}
 
-	private void uniform(JSONObject u) throws JSONException {
+	static void uniform(int program, JSONObject u) throws JSONException {
 		int at = GLES20.glGetUniformLocation(program, u.getString("n"));
 		if (at < 0) {
 			return;
@@ -186,7 +185,23 @@ final class LabCase implements AutoCloseable {
 		}
 	}
 
+	/** The bound texture's texels: the case's noise or its file. */
+	static void upload(AssetManager assets, JSONObject t, String format, int w,
+			int h) throws IOException, JSONException {
+		ByteBuffer data = t.has("noise")
+				? noise(t.getInt("noise"), w * h * bytes(format) / 4)
+				: unzip(assets, "lab/d/" + t.getString("data"));
+		GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1);
+		GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, w, h,
+				layout(format), type(format), data);
+	}
+
 	private void clearTargets() {
+		clear(out);
+	}
+
+	/** Zeros into the bound framebuffer's targets of these formats. */
+	static void clear(String[] out) {
 		for (int i = 0; i < out.length; ++i) {
 			if (out[i].endsWith("UI")) {
 				GLES30.glClearBufferuiv(GLES30.GL_COLOR, i, new int[4], 0);
@@ -275,7 +290,7 @@ final class LabCase implements AutoCloseable {
 	 * brings the pixels, how many 32 bit words differ (else -1 for some).
 	 */
 	void compare(AssetManager assets, ByteBuffer[] read, StringBuilder crcs,
-			long[] diff) throws IOException, JSONException {
+			long[] diff, JSONArray diffs) throws IOException, JSONException {
 		JSONArray expect = spec.optJSONArray("expect");
 		for (int i = 0; i < read.length; ++i) {
 			CRC32 crc = new CRC32();
@@ -293,22 +308,29 @@ final class LabCase implements AutoCloseable {
 			}
 			JSONObject want = expect.getJSONObject(i);
 			if (want.getLong("crc") == crc.getValue()) {
+				diffs.put(0);
 				continue;
 			}
-			if (!want.has("file") || diff[0] < 0) {
+			if (!want.has("file")) {
+				diffs.put(-1);
 				diff[0] = -1;
 				continue;
 			}
 			ByteBuffer pixels = unzip(assets, "lab/d/" + want.getString("file"));
+			long words = 0;
 			for (int at = 0; at < pixels.capacity(); at += 4) {
 				if (pixels.getInt(at) != read[i].getInt(at)) {
-					++diff[0];
+					++words;
 				}
+			}
+			diffs.put(words);
+			if (diff[0] >= 0) {
+				diff[0] += words;
 			}
 		}
 	}
 
-	private static void storage(int texture, String format, int w, int h,
+	static void storage(int texture, String format, int w, int h,
 			boolean linear) {
 		GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);
 		GLES30.glTexStorage2D(GLES20.GL_TEXTURE_2D, 1, internal(format), w, h);
@@ -323,7 +345,7 @@ final class LabCase implements AutoCloseable {
 				GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
 	}
 
-	private static int internal(String f) {
+	static int internal(String f) {
 		return switch (f) {
 			case "RGBA32UI" -> GLES30.GL_RGBA32UI;
 			case "RGBA32I" -> GLES30.GL_RGBA32I;
@@ -365,11 +387,11 @@ final class LabCase implements AutoCloseable {
 		};
 	}
 
-	private static int readLayout(String f) {
+	static int readLayout(String f) {
 		return f.endsWith("UI") ? GLES30.GL_RGBA_INTEGER : GLES20.GL_RGBA;
 	}
 
-	private static int readType(String f) {
+	static int readType(String f) {
 		if (f.equals("RGBA8")) {
 			return GLES20.GL_UNSIGNED_BYTE;
 		}

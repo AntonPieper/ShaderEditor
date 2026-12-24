@@ -17,6 +17,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.locks.LockSupport;
 
 /**
  * Times a case in turns with a reference picture: reference, case,
@@ -28,6 +29,8 @@ final class LabRunner implements AutoCloseable {
 	private static final int GPU_DISJOINT = 0x8FBB;
 	private static final double BATCH_MS = 40;
 	private static final int ROUNDS = 7;
+	private static final double LOAD_MS = 8;
+	private static final long FRAME_NS = 1_000_000_000L / 60;
 
 	private final Context context;
 	private final LabReport report;
@@ -65,7 +68,7 @@ final class LabRunner implements AutoCloseable {
 		if (skip.contains(id)) {
 			throw new IllegalStateException("skipped");
 		}
-		LabCase c = new LabCase(specs.get(id));
+		LabCase c = LabCase.of(specs.get(id));
 		try {
 			c.load(context.getAssets());
 		} catch (Throwable e) {
@@ -92,7 +95,8 @@ final class LabRunner implements AutoCloseable {
 		ref.draw();
 		ref.finish();
 		StringBuilder crcs = new StringBuilder();
-		ref.compare(context.getAssets(), ref.read(), crcs, new long[1]);
+		ref.compare(context.getAssets(), ref.read(), crcs, new long[1],
+				new JSONArray());
 		return crcs.toString();
 	}
 
@@ -119,11 +123,16 @@ final class LabRunner implements AutoCloseable {
 			line.add(round((System.nanoTime() - start) * 1e-6));
 			StringBuilder crcs = new StringBuilder();
 			long[] diff = {0};
-			c.compare(context.getAssets(), c.read(), crcs, diff);
+			JSONArray diffs = new JSONArray();
+			c.compare(context.getAssets(), c.read(), crcs, diff, diffs);
 			line.add("crc");
 			line.add(crcs.toString());
 			line.add("diff");
 			line.add(diff[0]);
+			if (diff[0] != 0) {
+				line.add("diffs");
+				line.add(diffs);
+			}
 
 			int n = calibrate(c);
 			int rounds = oneMs > 100 ? 3 : ROUNDS;
@@ -219,56 +228,69 @@ final class LabRunner implements AutoCloseable {
 	}
 
 	/**
-	 * Keeps the GPU busy with real passes until the lab is that old, a line
-	 * of the reference and each pass every round.
+	 * Ten minutes, or what is given, of the same work in every frame of a
+	 * 60th of a second (paced) or without a pause: the work's time a frame,
+	 * with the reference picture timed before and after.
 	 */
-	void load(double untilSeconds, String... ids) {
-		List<LabCase> cases = new ArrayList<>();
-		List<Integer> counts = new ArrayList<>();
-		for (String id : ids) {
-			try {
-				LabCase c = open(id);
-				cases.add(c);
-				counts.add(calibrate(c));
-			} catch (Throwable e) {
-				report.line("error", "id", id, "error", e.toString());
-			}
-		}
-		while (seconds() < untilSeconds) {
-			// Five rounds a line: 600 lines of ten minutes say no more.
-			JSONObject line = new JSONObject();
-			double[] sums = new double[cases.size()];
-			double refSum = 0;
-			double refGpu = 0;
-			for (int k = 0; k < 5; ++k) {
-				double[] r = batch(ref, refCount);
-				refSum += r[0];
-				refGpu += r[1];
-				for (int i = 0; i < cases.size(); ++i) {
-					sums[i] += batch(cases.get(i), counts.get(i))[0];
+	void load(boolean paced, double seconds, int draws)
+			throws IOException, JSONException {
+		String mode = paced ? "paced" : "unpaced";
+		try (LabCase work = open("load-unit")) {
+			reference(mode, "before", draws);
+			double[] frames = new double[2048];
+			int n = 0;
+			double until = seconds() + seconds;
+			double next = seconds() + 5;
+			long frame = System.nanoTime();
+			while (seconds() < until) {
+				double ms = batch(work, draws)[0] * draws;
+				// The last of them, where 5 s hold more than the array.
+				frames[n++ % frames.length] = ms;
+				if (paced) {
+					// The pause is what is measured, not a wait for
+					// something.
+					frame = Math.max(frame + FRAME_NS, System.nanoTime());
+					LockSupport.parkNanos(frame - System.nanoTime());
+				}
+				if (seconds() >= next) {
+					next += 5;
+					report.line("load", "mode", mode, "t", round(seconds()),
+							"frames", n, "work",
+							spread(Arrays.copyOf(frames,
+									Math.min(n, frames.length))), "thermal",
+							thermal());
+					n = 0;
+					beat.run();
+					if (lost()) {
+						return;
+					}
 				}
 			}
-			try {
-				line.put("kind", "load");
-				line.put("t", round(seconds()));
-				line.put("ref", round(refSum / 5));
-				line.put("refGpu", round(refGpu / 5));
-				for (int i = 0; i < cases.size(); ++i) {
-					line.put(cases.get(i).id, round(sums[i] / 5));
-				}
-				line.put("thermal", thermal());
-			} catch (JSONException e) {
-				throw new IllegalStateException(e);
-			}
-			report.line(line);
-			beat.run();
-			if (lost()) {
-				break;
-			}
+			reference(mode, "after", draws);
 		}
-		for (LabCase c : cases) {
-			c.close();
+	}
+
+	/** The draws of the load's work that take 8 ms. */
+	int loadDraws() throws IOException, JSONException {
+		try (LabCase work = open("load-unit")) {
+			calibrate(work);
+			return (int) Math.max(1, Math.round(LOAD_MS / oneMs));
 		}
+	}
+
+	private void reference(String mode, String when, int draws)
+			throws JSONException {
+		double[] ms = new double[9];
+		double[] gpu = new double[9];
+		for (int i = 0; i < ms.length; ++i) {
+			double[] x = batch(ref, refCount);
+			ms[i] = x[0];
+			gpu[i] = x[1];
+		}
+		report.line("reference", "mode", mode, "when", when, "t",
+				round(seconds()), "draws", draws, "ms", spread(ms), "gpu",
+				spread(gpu), "thermal", thermal());
+		beat.run();
 	}
 
 	/** Called whenever a line was written inside a long step. */

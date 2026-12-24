@@ -23,17 +23,15 @@ import android.widget.TextView;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
-import java.util.Arrays;
 
 /**
  * Debug builds only: the phone lab (reports/phone-lab/HOW.md). Started as a
  * Test Lab game loop; the report also goes to the file in the intent's
  * data. The extras skip (cases to leave out, by comma), projects (whose
- * programs the engine-start steps build) and load say whether to end with ten minutes of load; without
- * it, the phones named here do.
+ * programs the engine-start step builds) and load: the seconds of each half
+ * of the load at the end, 600 without it, 0 for none.
  */
 public class LabActivity extends Activity {
-	private static final String[] LOADED = {"e3q", "shiba"};
 	// A step that says nothing for this long hangs and is ended.
 	private static final long SILENCE_MS = 2 * 60_000;
 
@@ -49,7 +47,7 @@ public class LabActivity extends Activity {
 	private int step = -1;
 	private int pid;
 	private boolean restarting;
-	private boolean load;
+	private int load;
 	private final Runnable silence = () -> {
 		report.line("timeout", "step", step);
 		if (pid > 0) {
@@ -64,8 +62,7 @@ public class LabActivity extends Activity {
 		status = new TextView(this);
 		status.setPadding(48, 200, 48, 48);
 		setContentView(status);
-		load = getIntent().getBooleanExtra("load",
-				Arrays.asList(LOADED).contains(Build.DEVICE));
+		load = getIntent().getIntExtra("load", 600);
 		report = new LabReport(getFilesDir());
 		report.file().delete();
 		try {
@@ -102,7 +99,7 @@ public class LabActivity extends Activity {
 				Bundle data = new Bundle();
 				data.putLong("started", started);
 				data.putString("nonce", nonce);
-				data.putBoolean("load", load);
+				data.putInt("load", load);
 				data.putString("skip", getIntent().getStringExtra("skip"));
 				data.putString("projects",
 						getIntent().getStringExtra("projects"));

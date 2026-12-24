@@ -6,6 +6,7 @@ import android.opengl.EGLContext;
 import android.opengl.EGLDisplay;
 import android.opengl.EGLSurface;
 import android.opengl.GLES20;
+import android.opengl.GLES31;
 
 /** An ES 3 context over a 1 x 1 pbuffer, and programs. */
 final class LabGl implements AutoCloseable {
@@ -75,6 +76,21 @@ final class LabGl implements AutoCloseable {
 		GLES20.glLinkProgram(program);
 		GLES20.glDeleteShader(vertex);
 		GLES20.glDeleteShader(fragment);
+		int[] ok = new int[1];
+		GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, ok, 0);
+		if (ok[0] == 0) {
+			throw new IllegalStateException("link: " +
+					GLES20.glGetProgramInfoLog(program));
+		}
+		return program;
+	}
+
+	static int compute(String source) {
+		int shader = shader(GLES31.GL_COMPUTE_SHADER, source);
+		int program = GLES20.glCreateProgram();
+		GLES20.glAttachShader(program, shader);
+		GLES20.glLinkProgram(program);
+		GLES20.glDeleteShader(shader);
 		int[] ok = new int[1];
 		GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, ok, 0);
 		if (ok[0] == 0) {
