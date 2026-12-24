@@ -21,6 +21,8 @@ public enum Tap {
 	READ_README,
 	/** Compares the folder, a copy of a library of one's own, with it. */
 	COMPARE,
+	/** Asks Community whether the folder, a copy of its library, is old. */
+	UPDATE,
 	/** Shows more rows of the level. */
 	MORE,
 	/** Says why the editor cannot open the file, or what it waits for. */

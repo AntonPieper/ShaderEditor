@@ -117,6 +117,9 @@ Everything else in SPEC 8 and 8.1 was settled while writing and drawing, not by 
 - A path to one's own library is dropped from what leaves the app, and asked for again when the folder moved.
 - Search shows the copies of a library's file in one line that opens.
 - The bundled code becomes five libraries named `shadereditor/...`.
+- The site keeps the newest version of a published library only. Rejected: every version for good, which needs storage outside the site's build; a copy in a shader keeps working without it.
+- The page of libraries shows the list on the phone and asks the site on a tap on its last row. Rejected: asking when the page opens, since nothing is requested before a tap.
+- A library that was renamed on the site is told, not swapped, since every `#include <...>` of it would change.
 
 The bundled examples follow the same model, without a rule of their own (EXAMPLES section 3).
 

@@ -48,11 +48,24 @@ public final class LibraryAdding {
 	 */
 	public record Source(ProjectStore files, ProjectPath folder, String name,
 			String value, boolean beside, Set<ProjectPath> unsaved) {
+		/** The same in a folder of another name. */
+		public Source as(String name) {
+			return new Source(files, folder, name, value, beside, unsaved);
+		}
+
 		// One the app brings, of the folder BUNDLED as files.
 		public static Source bundled(ProjectStore files, String name) {
 			return new Source(files, ProjectPath.of(name), name,
 					OFFICIAL + name + "@1", false, Set.of());
 		}
+	}
+
+	/**
+	 * Whether value, what a manifest says of a library, is one the app
+	 * brings, which no site has.
+	 */
+	public static boolean isBundled(String value) {
+		return value.startsWith(OFFICIAL);
 	}
 
 	// A file to include, with the names of its functions.
@@ -66,10 +79,16 @@ public final class LibraryAdding {
 	 * with it, and why it cannot be added where its name or one of
 	 * theirs is taken, else null; where a shader in no project moves to
 	 * take it, else null; and the folder of its name that the project has
-	 * already, else null.
+	 * already, else null; and those of the library and the libraries it
+	 * needs that are there in an older version, which stay.
 	 */
 	public record Look(String comment, List<Include> files, String entry,
-			List<String> needed, String taken, Home home, ProjectPath there) {
+			List<String> needed, String taken, Home home, ProjectPath there,
+			List<Older> older) {
+	}
+
+	/** A library in lib/ in version has, where version is what would come. */
+	public record Older(String name, int has, int version) {
 	}
 
 	// The main.frag of a new folder, and whether a vertex shader goes along.
@@ -274,12 +293,14 @@ public final class LibraryAdding {
 			}
 		}
 		List<String> needed = new ArrayList<>();
+		List<Older> older = new ArrayList<>();
 		String taken = null;
 		for (Found one : found) {
 			if (into.there(one.name()) != null &&
 					!unfinished(files, one, into)) {
 				try {
 					requireSame(files, one, into);
+					older(one, into, older);
 				} catch (Refused e) {
 					taken = e.getMessage();
 				}
@@ -295,7 +316,7 @@ public final class LibraryAdding {
 				? ProjectPath.of(into.lib() + "/" + there) : null;
 		return new Look(comment, includes, entry, needed, taken, home,
 				at != null && files.list(at) instanceof ProjectStore.Entries
-				? at : null);
+				? at : null, older);
 	}
 
 	/**
@@ -516,19 +537,21 @@ public final class LibraryAdding {
 	}
 
 	/**
-	 * Whether the folder of library in lib/ is what a copy that was cut off
-	 * left: something of the library is missing or ends early, and nothing
-	 * there is anything else. The manifest then names no source for it, or
-	 * this very version, left from before the folder was removed. A file
-	 * that only ends early may as well be one the user cut: it counts where
-	 * it is empty, or where the manifest still waits for the line that a
-	 * whole copy gets.
+	 * Whether the folder of library in lib/ holds no file, whatever is said of
+	 * it, or is what a copy that was cut off left: something of the library is
+	 * missing or ends early, and nothing there is anything else. The manifest
+	 * then names no source for it, or this very version, left from before the
+	 * folder was removed. A file that only ends early may as well be one the
+	 * user cut: it counts where it is empty, or where the manifest still waits
+	 * for the line that a whole copy gets.
 	 */
 	private static boolean unfinished(ProjectStore files, Found library,
 			Into into) {
 		String there = into.there(library.name());
 		if (there == null) {
 			return false;
+		} else if (isEmpty(files, into, there)) {
+			return true;
 		}
 		String named = into.entry(there);
 		if (named != null && (!named.equals(library.value()) ||
@@ -560,6 +583,12 @@ public final class LibraryAdding {
 			}
 		}
 		return part;
+	}
+
+	// Whether there, a folder in lib/, holds no file: as good as none.
+	static boolean isEmpty(ProjectStore files, Into into, String there) {
+		return only(files, ProjectPath.of(into.lib() + "/" + there), "",
+				Set.of());
 	}
 
 	// Whether folder, which is prefix in the library, holds no file that is
@@ -881,6 +910,28 @@ public final class LibraryAdding {
 						" was there already and stayed as it is");
 			}
 		}
+	}
+
+	// Adds library to older where the one there is an older version of it.
+	static void older(Found library, Into into, List<Older> older) {
+		String there = into.there(library.name());
+		int has = version(into.entry(there));
+		int now = version(library.value());
+		if (has > 0 && has < now) {
+			older.add(new Older(there, has, now));
+		}
+	}
+
+	/** The version a manifest says of a published library, 0 of another. */
+	public static int version(String value) {
+		int at = value == null || value.startsWith("../") ? -1
+				: value.lastIndexOf('@');
+		if (at < 0) {
+			return 0;
+		}
+		// The manifest allows any number of digits.
+		return value.length() - at > 10 ? Integer.MAX_VALUE
+				: Integer.parseInt(value.substring(at + 1));
 	}
 
 	private static String unversioned(String value) {

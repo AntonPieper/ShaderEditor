@@ -1588,7 +1588,7 @@ public class NavigationDrawer implements ShaderList {
 			return;
 		}
 		switch (item.tap()) {
-			case COMPARE -> host.onCompareLibrary(browser.level().key(),
+			case COMPARE, UPDATE -> host.onCompareLibrary(browser.level().key(),
 					browser.listing().intro().key());
 			case READ_README -> showReadme(
 					browser.listing().intro().key(), null);

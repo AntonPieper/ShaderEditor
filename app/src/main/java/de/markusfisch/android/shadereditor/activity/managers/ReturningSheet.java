@@ -34,6 +34,9 @@ final class ReturningSheet {
 	private Bundle asked;
 	@Nullable
 	private Bundle left;
+	// Ends what the sheet waits for before it can show, null for nothing.
+	@Nullable
+	private Runnable waiting;
 
 	ReturningSheet(@NonNull String state, @NonNull Runnable changed) {
 		this.state = state;
@@ -45,7 +48,8 @@ final class ReturningSheet {
 	void show(@NonNull BottomSheetDialog sheet, @NonNull Bundle asked) {
 		this.sheet = sheet;
 		this.asked = asked;
-		if (left != null) {
+		// Turned while it waited, there was no sheet yet.
+		if (left != null && left.containsKey(SHEET)) {
 			sheet.onRestoreInstanceState(left.getBundle(SHEET));
 			if (left.containsKey(KEYBOARD)) {
 				NewSheet.keyboard(sheet, left.getBoolean(KEYBOARD));
@@ -54,7 +58,29 @@ final class ReturningSheet {
 		forget();
 	}
 
+	// The sheet about asked comes later: a turn asks again meanwhile, and
+	// end is run when it is closed before.
+	void await(@NonNull Bundle asked, @NonNull Runnable end) {
+		close();
+		this.asked = asked;
+		waiting = end;
+	}
+
+	// Whether what is asked is still waited for.
+	boolean awaits(@NonNull Bundle asked) {
+		return waiting != null && this.asked == asked;
+	}
+
+	void awaited() {
+		waiting = null;
+	}
+
 	void close() {
+		Runnable end = waiting;
+		waiting = null;
+		if (end != null) {
+			end.run();
+		}
 		if (sheet != null) {
 			sheet.dismiss();
 		}
@@ -67,6 +93,8 @@ final class ReturningSheet {
 			if (name != null) {
 				asked.putBoolean(KEYBOARD, SoftKeyboard.isOpen(name));
 			}
+			out.putBundle(state, asked);
+		} else if (waiting != null && left == null) {
 			out.putBundle(state, asked);
 		} else {
 			out.putBundle(state, left);
@@ -99,9 +127,9 @@ final class ReturningSheet {
 		close();
 	}
 
-	// Whether the sheet stands over the file it asks about.
+	// Whether the sheet stands over the file it asks about, or will.
 	boolean isOver(@NonNull String path) {
-		return sheet != null && sheet.isShowing() &&
+		return (waiting != null || sheet != null && sheet.isShowing()) &&
 				path.equals(asked.getString(PATH));
 	}
 

@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryCalls;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -69,8 +70,39 @@ public final class LibraryUpdateSheet {
 	@NonNull
 	private BottomSheetDialog show(@NonNull Chosen chosen) {
 		String name = compared.copy().getFileName();
-		String title = context.getString(R.string.library_differs, name);
+		String published = compared.published();
+		String title = context.getString(published != null
+				? R.string.library_update : R.string.library_differs, name);
 		((TextView) view.findViewById(R.id.library_name)).setText(title);
+		if (published != null) {
+			// The copy is what may change: there is nothing to choose.
+			TextView from = view.findViewById(R.id.library_from);
+			from.setVisibility(View.VISIBLE);
+			from.setText(context.getString(R.string.library_versions,
+					published.substring(0, published.indexOf('/')),
+					LibraryAdding.version(compared.was()),
+					LibraryAdding.version(published)));
+			view.findViewById(R.id.library_sides).setVisibility(View.GONE);
+			choose(compared.take());
+		} else {
+			sides(name);
+		}
+		view.findViewById(R.id.library_cut).setVisibility(compared.cut()
+				? View.VISIBLE : View.GONE);
+		BottomSheetDialog dialog = LibrarySheet.dialog(context, view, title);
+		view.findViewById(R.id.library_apply).setOnClickListener(v -> {
+			// A second tap comes after the sheet was answered.
+			if (dialog.isShowing() && side != null) {
+				dialog.dismiss();
+				chosen.apply(side, ((MaterialCheckBox) view.findViewById(
+						R.id.library_keep)).isChecked());
+			}
+		});
+		dialog.show();
+		return dialog;
+	}
+
+	private void sides(@NonNull String name) {
 		RadioButton put = view.findViewById(R.id.library_put);
 		RadioButton take = view.findViewById(R.id.library_take);
 		choice(put, compared.put(), context.getString(R.string.library_put,
@@ -86,19 +118,6 @@ public final class LibraryUpdateSheet {
 				choose(checked ? compared.take() : side));
 		put.setChecked(later == compared.put());
 		take.setChecked(later == compared.take());
-		view.findViewById(R.id.library_cut).setVisibility(compared.cut()
-				? View.VISIBLE : View.GONE);
-		BottomSheetDialog dialog = LibrarySheet.dialog(context, view, title);
-		view.findViewById(R.id.library_apply).setOnClickListener(v -> {
-			// A second tap comes after the sheet was answered.
-			if (dialog.isShowing() && side != null) {
-				dialog.dismiss();
-				chosen.apply(side, ((MaterialCheckBox) view.findViewById(
-						R.id.library_keep)).isChecked());
-			}
-		});
-		dialog.show();
-		return dialog;
 	}
 
 	private void choice(@NonNull RadioButton button,
@@ -123,7 +142,9 @@ public final class LibraryUpdateSheet {
 				? View.VISIBLE : View.GONE);
 		TextView apply = view.findViewById(R.id.library_apply);
 		apply.setEnabled(side != null);
-		apply.setText(side == compared.take()
+		apply.setText(compared.published() != null
+				? context.getString(R.string.nav_update)
+				: side == compared.take()
 				? context.getString(R.string.library_take_now, project)
 				: context.getString(R.string.library_put_now));
 		if (side == null) {
@@ -177,6 +198,10 @@ public final class LibraryUpdateSheet {
 					TextUtils.join(", ", side.needed()),
 					context.getString(R.string.library_needed,
 							compared.copy().getFileName())));
+		}
+		for (LibraryAdding.Older older : side.older()) {
+			row(files, R.drawable.ic_package, LibrarySheet.older(context,
+					older));
 		}
 		((MaterialCheckBox) view.findViewById(R.id.library_keep)).setText(
 				lines(context.getString(R.string.library_keep),
