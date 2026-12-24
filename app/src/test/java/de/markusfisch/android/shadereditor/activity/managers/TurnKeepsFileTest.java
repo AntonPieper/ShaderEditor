@@ -82,8 +82,6 @@ public class TurnKeepsFileTest {
 	@After
 	public void end() {
 		letGo();
-		// What waited would open the projects of this test in the next.
-		work();
 		autoSave(true);
 	}
 
