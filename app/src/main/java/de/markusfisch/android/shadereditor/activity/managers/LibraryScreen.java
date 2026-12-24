@@ -135,6 +135,9 @@ public final class LibraryScreen implements ShaderScreen {
 	private LibraryAdd libraryAdd;
 	private AddingLibrary addingLibrary;
 	private LibraryPicking libraryPicking;
+	private UpdatingLibrary updatingLibrary;
+	@Nullable
+	private UpdatingLibrary.Dialogs updateDialogs;
 	private final LibraryShare share;
 	// From the frame-rate chip.
 	private final PassesSheet passes;
@@ -656,6 +659,9 @@ public final class LibraryScreen implements ShaderScreen {
 		shaderManager.setOnGoneListener(this::showLibraryFile);
 		shaderManager.setPlacing(this::addAtFile);
 		addingLibrary = new AddingLibrary(new LibraryHost());
+		updatingLibrary = new UpdatingLibrary(new LibraryHost(),
+				(key, looked) -> holds.look(key, opened -> looked.opened(
+						opened.project(), opened.problem())));
 		libraryPicking = new LibraryPicking(activity, holds, drawer,
 				files::file, addingLibrary);
 		shaderManager.setLibraries((at, name) -> {
@@ -856,6 +862,9 @@ public final class LibraryScreen implements ShaderScreen {
 		destroyed = true;
 		if (libraryPicking != null) {
 			libraryPicking.close();
+		}
+		if (updateDialogs != null) {
+			updateDialogs.close();
 		}
 		if (importQuestion != null) {
 			// The screen made again asks; no window is left behind.
@@ -1789,6 +1798,15 @@ public final class LibraryScreen implements ShaderScreen {
 					public void onShowFile(@NonNull String key,
 							@NonNull ProjectPath path) {
 						files.show(key, path, false);
+					}
+
+					@Override
+					public void onCompareLibrary(@NonNull String key,
+							@NonNull String path) {
+						updateDialogs = new UpdatingLibrary.Dialogs(activity,
+								drawer, updatingLibrary, key);
+						updatingLibrary.compare(key,
+								ProjectPath.parse(path).value(), updateDialogs);
 					}
 
 					@Override

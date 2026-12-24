@@ -723,6 +723,12 @@ public final class OpenProject {
 		return store;
 	}
 
+	// The stored text of a small file, or null. Off the main thread.
+	public String text(ProjectPath path) {
+		return store.read(path, Document.MAX_BYTES) instanceof Content content
+				? SourceText.decode(content.bytes()) : null;
+	}
+
 	public record Manifest(ProjectPath entry, String problem) {
 		private static final Manifest NO_MEMORY = new Manifest(null,
 				ProjectFiles.NO_MEMORY);
@@ -2308,7 +2314,7 @@ public final class OpenProject {
 	}
 
 	// Whether from, or a file it names, directly or not, is one of to.
-	private static boolean reaches(Map<ProjectPath, List<ProjectPath>> names,
+	static boolean reaches(Map<ProjectPath, List<ProjectPath>> names,
 			ProjectPath from, Set<ProjectPath> to) {
 		List<ProjectPath> reached = new ArrayList<>(List.of(from));
 		for (int i = 0; i < reached.size(); ++i) {
@@ -2450,7 +2456,7 @@ public final class OpenProject {
 	// the memory for, or null.
 	public record FolderTexts(Map<ProjectPath, Text> texts,
 			Map<ProjectPath, List<ProjectPath>> names, List<String> unread,
-			ProjectPath tooLarge, ProjectFiles files) {
+			ProjectPath tooLarge, ProjectStore files) {
 	}
 
 	/**

@@ -143,6 +143,12 @@ public final class GlslSyntax implements Syntax {
 				: null;
 	}
 
+	/** Whether arguments of these types, null for one not known, fit. */
+	public static boolean accepts(List<String> parameters,
+			List<String> arguments) {
+		return GlslTypes.accepts(parameters, arguments);
+	}
+
 	/** What reading, which {@link #names} gave, tells completion. */
 	static GlslCompletion.Scopes scopes(Names reading) {
 		return reading instanceof TreeNames read

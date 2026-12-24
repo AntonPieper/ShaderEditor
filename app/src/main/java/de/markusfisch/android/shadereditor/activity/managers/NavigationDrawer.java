@@ -131,6 +131,9 @@ public class NavigationDrawer implements ShaderList {
 		/** Show the file at path of key; what runs stays. */
 		void onShowFile(@NonNull String key, @NonNull ProjectPath path);
 
+		/** Compare the folder at path of key, a copy, with its library. */
+		void onCompareLibrary(@NonNull String key, @NonNull String path);
+
 		/** Open the shader of the database with id, which was not moved. */
 		void onOpenShader(long id);
 
@@ -1520,6 +1523,8 @@ public class NavigationDrawer implements ShaderList {
 			return;
 		}
 		switch (item.tap()) {
+			case COMPARE -> host.onCompareLibrary(browser.level().key(),
+					browser.listing().intro().key());
 			case READ_README -> showReadme(
 					browser.listing().intro().key(), null);
 			case OPEN, OPEN_AND_RUN, SHOW_IMAGE -> {
@@ -1831,13 +1836,19 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	void chooseLibrary(@NonNull LibraryChosen chosen) {
+		chooseLibrary(null, chosen);
+	}
+
+	/** title: what the folder is asked for, null to add it to a shader. */
+	void chooseLibrary(@Nullable String title,
+			@NonNull LibraryChosen chosen) {
 		choose(Level.folder(projects.libraryKey(), null), null, null, null,
 				level -> {
 					String name = chooser.name(level);
 					chooser.dismiss();
 					chosen.accept(level, name);
 				});
-		chooser.library();
+		chooser.library(title);
 	}
 
 	// Another folder to create in, from the drawer's own list.

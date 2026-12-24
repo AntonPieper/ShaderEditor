@@ -79,6 +79,7 @@ final class FolderChooser {
 	private final View view;
 	private final TextView use;
 	private boolean library;
+	private boolean adds;
 	private final TextView refused;
 	private final View newFolder;
 	private final ProjectHolds holds;
@@ -122,7 +123,7 @@ final class FolderChooser {
 						use.setEnabled(offer == FolderChoice.Use.OFFERED &&
 								!(library && level.path() == null && holds
 										.projects().isLibrary(level.key())));
-						if (library) {
+						if (library && adds) {
 							use.setText(context.getString(
 									R.string.library_add_named, name(level)));
 						}
@@ -141,7 +142,7 @@ final class FolderChooser {
 										? context.getString(
 												R.string.nav_another_folder)
 										: null, moving,
-								library ? context.getString(
+								library && adds ? context.getString(
 										R.string.library_stays) : null), false,
 								FolderChoice.notice(listing.notice(),
 										moving));
@@ -266,11 +267,17 @@ final class FolderChooser {
 				});
 	}
 
-	/** Choose a library: the button says which folder it adds. */
-	void library() {
-		dialog.setTitle(R.string.library_add_mine);
+	/**
+	 * Choose a library, asked for by asked; with null, to add it: the
+	 * button says which folder.
+	 */
+	void library(@Nullable String asked) {
+		String said = asked != null ? asked
+				: view.getContext().getString(R.string.library_add_mine);
+		dialog.setTitle(said);
 		TextView title = view.findViewById(R.id.chooser_title);
-		title.setText(R.string.library_add_mine);
+		title.setText(said);
+		adds = asked == null;
 		title.setVisibility(View.VISIBLE);
 		ViewCompat.setAccessibilityHeading(title, true);
 		library = true;

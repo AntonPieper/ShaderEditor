@@ -322,7 +322,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			return NOTICE;
 		}
 		Item item = item(position);
-		return item.tap() == Tap.READ_README
+		return item.tap() == Tap.READ_README || item.tap() == Tap.COMPARE
 				? INTRO
 				: item.row() == null
 				? HEADING
@@ -393,6 +393,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			headingHolder.bind(items.get(position));
 		} else if (holder instanceof IntroHolder introHolder) {
 			introHolder.text.setText(items.get(position).heading());
+			introHolder.read.setText(item(position).tap() == Tap.COMPARE
+					? R.string.library_compare : R.string.nav_read_readme);
 			introHolder.read.setOnClickListener(v ->
 					listener.onTap(items.get(position)));
 		}
@@ -400,7 +402,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 	private static final class IntroHolder extends RecyclerView.ViewHolder {
 		private final TextView text;
-		private final View read;
+		private final TextView read;
 
 		private IntroHolder(@NonNull View view) {
 			super(view);
