@@ -16,7 +16,7 @@
 	<string name="duplicate_shader">Kopie speichern</string>
 	<string name="delete_shader">Löschen</string>
 	<string name="share_shader">Teilen</string>
-	<string name="update_wallpaper">Hintergrund-Update</string>
+	<string name="update_wallpaper">Hintergrund ändern</string>
 	<string name="set_as_wallpaper">Als Hintergrundbild</string>
 	<string name="faq">FAQ</string>
 	<string name="show_extra_keys">Zusatztasten zeigen</string>
@@ -539,7 +539,7 @@
 	<string name="wallpaper_shader_has_errors">der Shader hat Fehler</string>
 	<string name="saved_wallpaper_unchanged">Gespeichert. Das Hintergrundbild ist unverändert.</string>
 	<string name="set_file_as_wallpaper">%s als Hintergrundbild festlegen</string>
-	<string name="update_wallpaper_from">Hintergrund aus %s aktualisieren</string>
+	<string name="update_wallpaper_from">Hintergrund aus %s ändern</string>
 	<string name="delete_is_wallpaper">Das ist dein Hintergrundbild. Der Startbildschirm zeigt es weiter.</string>
 	<string name="wallpaper_of_deleted_file">Kopie einer gelöschten Datei</string>
 	<string name="wallpaper_not_updated_runs">Nicht aktualisiert: Jetzt läuft %s</string>
