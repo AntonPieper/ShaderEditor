@@ -538,9 +538,15 @@ public class RepoTest {
 		assertEquals(new Repo.Pulled(1, List.of()), pull(folder));
 		assertEquals("mine", read(folder, "lib"));
 		assertEquals("b there", read(folder, "b.frag"));
-		write("lib/a.glsl", "a there");
+		// Changed there in the same way, once with other words.
+		author.rm().addFilepattern("lib/a.glsl").call();
+		write("lib", "theirs");
 		publish();
-		assertFalse(pull(folder).changed().isEmpty());
+		assertEquals(List.of("lib"), pull(folder).changed());
+		assertEquals("mine", read(folder, "lib"));
+		write("lib", "mine");
+		publish();
+		assertEquals(List.of(), pull(folder).changed());
 		assertEquals("mine", read(folder, "lib"));
 	}
 
