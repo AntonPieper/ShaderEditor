@@ -105,8 +105,7 @@ public final class NewSheet {
 			}
 			check();
 		});
-		create.setOnClickListener(v -> listener.onCreate(kind(),
-				nameView.getText().toString().trim()));
+		create.setOnClickListener(v -> listener.onCreate(kind(), name()));
 		view.findViewById(R.id.new_change).setOnClickListener(v -> {
 			setKeyboard(SoftKeyboard.isOpen(nameView));
 			listener.onChangeLocation();
@@ -338,8 +337,15 @@ public final class NewSheet {
 		};
 	}
 
-	private void check() {
+	// What would be made.
+	@NonNull
+	private String name() {
 		String name = nameView.getText().toString().trim();
+		return kind() == Kind.SHADER ? Naming.shader(name) : name;
+	}
+
+	private void check() {
+		String name = name();
 		Naming.Problem problem = naming == null
 				? Naming.Problem.NONE
 				: pass ? naming.checkPass(name) : naming.check(name);

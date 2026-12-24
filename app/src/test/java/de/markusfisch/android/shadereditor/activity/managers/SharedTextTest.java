@@ -1,7 +1,12 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
+import android.graphics.Bitmap;
 import android.os.Looper;
 
 import org.junit.Before;
@@ -10,6 +15,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
@@ -17,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.concurrent.CountDownLatch;
 
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
@@ -42,6 +49,9 @@ public class SharedTextTest {
 
 	@Before
 	public void setUp() {
+		// Both outlive the storage of the test that made them.
+		ReflectionHelpers.setStaticField(Projects.class, "libraryId", null);
+		ReflectionHelpers.setStaticField(Projects.class, "live", null);
 		projects = new Projects(RuntimeEnvironment.getApplication());
 	}
 
@@ -83,6 +93,104 @@ public class SharedTextTest {
 
 		assertEquals(true, stored.contains("\n" + CONTROL));
 		assertEquals(true, stored.contains("void main() {"));
+	}
+
+	@Test
+	public void aLinkOpenedAgainShowsTheFileItMade() throws Exception {
+		empty();
+		String directive = "#pragma se sound\n" + MAIN;
+		for (String text : new String[]{MAIN, directive}) {
+			String name = text.equals(MAIN) ? "Glow.glsl" : "Hum.frag";
+			ProjectPath first = added(name, text);
+			assertEquals(first, added(name, text));
+			// Also the second of that name, once its text is another.
+			ProjectPath second = added(name, "// b\n" + text);
+			assertNotEquals(first, second);
+			assertEquals(second, added(name, "// b\n" + text));
+			assertEquals(first, added(name, text));
+		}
+		assertEquals(4, library().list().length);
+		// Text without a file is no link: it is another shader each time.
+		assertNotEquals(added(null, MAIN), added(null, MAIN));
+	}
+
+	@Test
+	public void aShaderToyLinkOpenedAgainShowsTheFolderItMade()
+			throws Exception {
+		empty();
+		String json = "{\"Shader\":{\"info\":{\"name\":\"Sea\"}," +
+				"\"renderpass\":[{\"type\":\"image\",\"name\":\"Image\"," +
+				"\"code\":\"void mainImage(out vec4 c, in vec2 p) {}\"," +
+				"\"inputs\":[],\"outputs\":[]}]}}";
+
+		assertEquals(added("sea.json", json), added("sea.json", json));
+		assertEquals(1, library().list().length);
+	}
+
+	@Test
+	public void aLinkOpenedAgainSeesToItsTexturesAsTheFirstTime()
+			throws Exception {
+		empty();
+		Database.getInstance(RuntimeEnvironment.getApplication())
+				.getDataSource().texture.insertTexture("grain",
+						Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888));
+		String text = "uniform sampler2D grain;\n" + MAIN;
+		ProjectPath first = added("Grain.glsl", text);
+		File[] textures = new File(library(), "textures").listFiles();
+		assertEquals(1, textures.length);
+		byte[] bytes = Files.readAllBytes(textures[0].toPath());
+
+		Files.delete(textures[0].toPath());
+		assertEquals(first, added("Grain.glsl", text));
+		assertArrayEquals(bytes, Files.readAllBytes(textures[0].toPath()));
+
+		Files.write(textures[0].toPath(), new byte[]{1});
+		assertNull(added("Grain.glsl", text));
+		assertTrue(failed, failed.contains("is another file than"));
+		assertArrayEquals(new byte[]{1},
+				Files.readAllBytes(textures[0].toPath()));
+	}
+
+	private String failed;
+
+	private void empty() throws Exception {
+		ShaderEditorApp.preferences.init(RuntimeEnvironment.getApplication());
+		for (File file : library().listFiles()) {
+			Files.delete(file.toPath());
+		}
+	}
+
+	// Where a share of text named name is shown.
+	private ProjectPath added(String name, String text)
+			throws InterruptedException {
+		ProjectPath[] shown = {null};
+		failed = null;
+		LibraryAdd add = new LibraryAdd(RuntimeEnvironment.getApplication(),
+				projects, Database.getInstance(
+						RuntimeEnvironment.getApplication()).getDataSource(),
+				new LibraryAdd.Listener() {
+					@Override
+					public void onAdded(String key, ProjectPath path) {
+						shown[0] = path;
+					}
+
+					@Override
+					public void onCopied(String key, ProjectPath path,
+							de.markusfisch.android.shadereditor.project
+									.OpenProject.Moment moment,
+							java.util.List<ProjectPath> copied) {
+					}
+
+					@Override
+					public void onFailed(String message) {
+						failed = message;
+					}
+				});
+		add.addShared(name, text);
+		Screens.until("the shader",
+				() -> shown[0] != null || failed != null);
+		add.destroy();
+		return shown[0];
 	}
 
 	// The text of the file a share of text named name makes.

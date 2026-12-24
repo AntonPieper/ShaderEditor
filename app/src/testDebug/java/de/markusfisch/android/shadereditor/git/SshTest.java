@@ -9,6 +9,7 @@ import static org.junit.Assert.fail;
 import android.app.Application;
 
 import com.jcraft.jsch.HostKeyRepository;
+import com.jcraft.jsch.JSch;
 
 import org.apache.sshd.common.config.keys.KeyUtils;
 import org.eclipse.jgit.api.Git;
@@ -154,6 +155,28 @@ public class SshTest {
 			} catch (Repo.Failure e) {
 				assertEquals(Repo.Problem.HOST_CHANGED, e.problem);
 			}
+		}
+	}
+
+	// As on Android, where JSch cannot check an Ed25519 key.
+	@Test
+	public void aHostWithOnlyAnEd25519KeyIsNamed() throws Exception {
+		String kinds = JSch.getConfig("server_host_key");
+		JSch.setConfig("server_host_key", "ecdsa-sha2-nistp256,rsa-sha2-256");
+		try {
+			server.close();
+			server = new SshGitServer(served, "Ed25519", 0);
+			String url = server.url("sky.git");
+			server.allow(refused(Repo.Problem.KEY_NEW, url).ssh.key);
+			try {
+				Repo.clone(url, new File(library, "sky"), QUIET);
+				fail("no failure");
+			} catch (Repo.Failure e) {
+				assertEquals(Repo.Problem.HOST_ED25519, e.problem);
+				assertEquals("127.0.0.1", e.getMessage());
+			}
+		} finally {
+			JSch.setConfig("server_host_key", kinds);
 		}
 	}
 
