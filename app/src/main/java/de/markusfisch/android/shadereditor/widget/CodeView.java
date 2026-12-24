@@ -82,6 +82,7 @@ import de.markusfisch.android.shadereditor.editor.Motion;
 import de.markusfisch.android.shadereditor.editor.Search;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.TextInput;
+import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.resource.Resources;
 
@@ -723,6 +724,16 @@ public class CodeView extends View {
 		appearanceChanged();
 	}
 
+	/** Look as the settings of the editor say. */
+	public void applyAppearance(@NonNull Preferences preferences) {
+		setTextSize(TypedValue.COMPLEX_UNIT_SP, preferences.getTextSize());
+		Typeface font = preferences.getFont();
+		setTypeface(font);
+		setFontFeatureSettings(font == Typeface.MONOSPACE ? null :
+				preferences.useLigatures() ? "normal" : "calt off");
+		setTabWidth(preferences.getTabWidth());
+	}
+
 	public void setTabWidth(int tabWidth) {
 		appearance.tabWidth = tabWidth;
 		if (commands != null) {
@@ -1010,15 +1021,23 @@ public class CodeView extends View {
 	// Where the view was left in this document. Before its first size the
 	// range of the text is not known: it waits for that.
 	public void restoreScroll(@NonNull int[] scroll) {
-		scrollTo(scroll[0], scroll[1]);
+		// The same lines, also where the text has another size now, as
+		// after a change of the font scale.
+		int left = scroll[2] >> 1;
+		float scale = left > 0 ? (float) appearance.lineHeight / left : 1f;
+		int[] to = {Math.round(scroll[0] * scale),
+				Math.round(scroll[1] * scale),
+				scroll[2] & 1 | appearance.lineHeight << 1};
+		scrollTo(to[0], to[1]);
 		if (getWidth() == 0 || getHeight() == 0) {
-			scrollWhenLaidOut = scroll.clone();
+			scrollWhenLaidOut = to;
 		}
-		caretIntoViewWhenLaidOut = scroll[2] != 0;
+		caretIntoViewWhenLaidOut = (to[2] & 1) != 0;
 	}
 
-	// x, y and whether the caret's line is in sight there, 1 or 0, also
-	// while a scroll waits for the first size.
+	// x, y and, in one number, whether the caret's line is in sight there
+	// (bit 0) and the height of a line x and y were measured with (the
+	// rest), also while a scroll waits for the first size.
 	@NonNull
 	public int[] scroll() {
 		if (scrollWhenLaidOut != null) {
@@ -1027,7 +1046,8 @@ public class CodeView extends View {
 		boolean seen = caretIntoViewWhenLaidOut || document != null &&
 				inSight(document.text().lineOf(document.selection().head()),
 						getHeight());
-		return new int[]{getScrollX(), getScrollY(), seen ? 1 : 0};
+		return new int[]{getScrollX(), getScrollY(),
+				(seen ? 1 : 0) | appearance.lineHeight << 1};
 	}
 
 	// Kept inside the range of the text.
@@ -1125,6 +1145,10 @@ public class CodeView extends View {
 		}
 		if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
 			touchDx = touchDy = 0;
+			if (isReadOnly() && getParent() != null) {
+				// Of a sheet, which a drag on its code does not move.
+				getParent().requestDisallowInterceptTouchEvent(true);
+			}
 			if (document != null && accessibility.exploresByTouch()) {
 				placeExploredTouch(event.getX(), event.getY());
 			}

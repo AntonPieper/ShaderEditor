@@ -72,6 +72,8 @@ public class MainActivity extends AppCompatActivity {
 	// Find in the toolbar's place, made the first time it opens.
 	@Nullable
 	private FindBar findBar;
+	private MainMenuManager mainMenuManager;
+
 	private final OnBackPressedCallback findBack =
 			new OnBackPressedCallback(false) {
 				@Override
@@ -176,7 +178,7 @@ public class MainActivity extends AppCompatActivity {
 						shaderViewManager, navigationManager, dataSource,
 						shaderViewListener, createScreenHost());
 
-		MainMenuManager mainMenuManager = new MainMenuManager(
+		mainMenuManager = new MainMenuManager(
 				this,
 				createEditorActions(),
 				shaderActions,
@@ -900,6 +902,13 @@ public class MainActivity extends AppCompatActivity {
 			@Override
 			public void showWallpaper() {
 				MainActivity.this.showWallpaper();
+			}
+
+			@Override
+			public void projectChanged() {
+				if (mainMenuManager != null) {
+					mainMenuManager.projectChanged();
+				}
 			}
 
 			@Override
