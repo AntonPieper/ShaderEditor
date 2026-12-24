@@ -170,7 +170,7 @@ public class CommunityRemoveTest {
 
 	@Test
 	public void removeAllSaysTheSizeAfterwardsNotInTheMenu() {
-		ReflectionHelpers.callInstanceMethod(drawer(), "showLookMenu",
+		ReflectionHelpers.callInstanceMethod(drawer(), "showLevelMenu",
 				ClassParameter.from(List.class, List.of(tide())));
 		idle();
 		assertNotNull(text("Remove all"::equals));
