@@ -1758,6 +1758,12 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
+	// SPIKE. A path from the library's root.
+	public void spikeOpen(@NonNull String path) {
+		files.open(holds.projects().libraryKey(),
+				ProjectPath.parse(path).value(), false);
+	}
+
 	// As a tap on its row does.
 	private void openFile(@NonNull String key, @NonNull ProjectPath path,
 			boolean single) {

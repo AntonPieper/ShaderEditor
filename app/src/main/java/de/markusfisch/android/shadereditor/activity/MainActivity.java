@@ -29,6 +29,7 @@ import org.jetbrains.annotations.Contract;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.BuildConfig;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.managers.DatabaseScreen;
 import de.markusfisch.android.shadereditor.activity.managers.ErrorBanner;
@@ -198,6 +199,12 @@ public class MainActivity extends AppCompatActivity {
 		uiManager.fullScreen().registerBack();
 		uiManager.fullScreen().setOnShowError(this::showFirstError);
 		uiManager.fullScreen().restore();
+
+		if (BuildConfig.DEBUG && screen instanceof LibraryScreen library) {
+			new de.markusfisch.android.shadereditor.spike.SheetSpike(this,
+					shaderViewManager, uiManager, editorFragment,
+					library::spikeOpen);
+		}
 
 		editorFragment.setOnEditPausedListener(text ->
 				screen.onEditPaused(text));

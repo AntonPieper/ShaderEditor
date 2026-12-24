@@ -794,6 +794,7 @@ public final class ShaderEngine {
 					inputs.getSurfaceHeight(), shownPass);
 			thumbnails.onFrame(revision.number());
 			answerThumbnails();
+			answerStill();
 			if (framed != revision.number()) {
 				// Gone on to without a draw: it settles as a drawn one.
 				framed = revision.number();
@@ -825,6 +826,7 @@ public final class ShaderEngine {
 		}
 		thumbnails.onFrame(revision.number());
 		answerDueThumbnails();
+		answerStill();
 		boolean first = framed != revision.number();
 		if (first) {
 			framed = revision.number();
@@ -975,6 +977,37 @@ public final class ShaderEngine {
 		if (requester != null) {
 			requester.run();
 		}
+	}
+
+	// SPIKE. Any thread. One still of the picture drawn last, without the
+	// limit, of cut (0..1 of the surface: left, bottom, width, height).
+	public interface StillCallback {
+		// GL thread; null when there is none.
+		void onStill(@Nullable android.graphics.Bitmap still);
+	}
+
+	private record Still(int width, int height, float[] cut,
+			StillCallback callback) {
+	}
+
+	private final java.util.concurrent.atomic.AtomicReference<Still> still =
+			new java.util.concurrent.atomic.AtomicReference<>();
+
+	public void requestStill(int width, int height, float[] cut,
+			StillCallback callback) {
+		still.set(new Still(width, height, cut, callback));
+		requestRender();
+	}
+
+	private void answerStill() {
+		var asked = still.getAndSet(null);
+		var build = shaders.current();
+		if (asked == null || build == null) {
+			return;
+		}
+		build.keepPicture();
+		asked.callback().onStill(renderPipeline.captureStill(asked.width(),
+				asked.height(), asked.cut()));
 	}
 
 	// A picture that goes on from the one before, such as a simulation's,

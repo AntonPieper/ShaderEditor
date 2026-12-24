@@ -71,6 +71,9 @@ public class ShaderView extends GLSurfaceView {
 
 	// The newest shader request that waits to be prepared.
 	private final AtomicReference<Runnable> waiting = new AtomicReference<>();
+	// SPIKE. GL thread, before the frame is shown.
+	@Nullable
+	public volatile Runnable afterFrame;
 	private ShaderEngine engine;
 	// What the runtime of the shader set last belongs to.
 	@Nullable
@@ -510,6 +513,10 @@ public class ShaderView extends GLSurfaceView {
 			@Override
 			public void onDrawFrame(GL10 gl) {
 				engine.drawFrame();
+				var after = afterFrame;
+				if (after != null) {
+					after.run();
+				}
 			}
 		});
 		setRenderMode(renderMode);

@@ -237,6 +237,31 @@ final class ShaderRenderPipeline {
 		}
 	}
 
+	// SPIKE. Upside down for GL, so upright in the bitmap: no loop over pixels.
+	@Nullable
+	Bitmap captureStill(int width, int height, @NonNull float[] cut) {
+		if (presented == null || !presented.isValid()) {
+			return null;
+		}
+		var texture = device.createTexture2D();
+		device.applySampling(texture, Sampling.IMAGE);
+		device.allocateTexture2D(texture, width, height);
+		var framebuffer = device.createFramebuffer();
+		device.attachColor(framebuffer, texture);
+		drawSurface(presented, width, height, framebuffer, 0f, new float[]{
+				cut[0], cut[1] + cut[3], cut[2], -cut[3]}, null);
+		var pixels = java.nio.ByteBuffer.allocateDirect(width * height * 4);
+		device.readPixels(0, 0, width, height, pixels);
+		device.bindFramebuffer(null);
+		device.deleteFramebuffer(framebuffer);
+		device.deleteTexture(texture);
+		var bitmap = Bitmap.createBitmap(width, height,
+				Bitmap.Config.ARGB_8888);
+		bitmap.setHasAlpha(false);
+		bitmap.copyPixelsFromBuffer(pixels);
+		return bitmap;
+	}
+
 	private void drawSurface(
 			@Nullable GlTexture2D sourceTexture,
 			int drawWidth,
