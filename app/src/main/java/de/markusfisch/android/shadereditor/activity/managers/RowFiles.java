@@ -210,7 +210,8 @@ final class RowFiles {
 			stale |= !reading && !isBeside(of);
 			this.of = of;
 		}
-		if (stale && !files.contains(of)) {
+		if (stale && !files.contains(of) || !isIn(folder, of)) {
+			// Also while it is read again: these are another project's.
 			clear();
 		}
 		if (!path.equals(shown)) {

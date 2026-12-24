@@ -165,6 +165,7 @@ final class FolderBrowser {
 	// open.
 	@Nullable
 	private Item tapped;
+	private int taps;
 	// The search the tapped row was found by, until it is taken.
 	@Nullable
 	private OpenedFrom foundIn;
@@ -465,6 +466,33 @@ final class FolderBrowser {
 	/** Whether the level shown is the top. */
 	boolean isTop() {
 		return outer(level).equals(Level.TOP);
+	}
+
+	// Goes into the folder of row, or runs it where it is a project that is
+	// not known to be one yet, unless another tap or level came meanwhile.
+	private void enter(@NonNull Row row) {
+		FolderSource in = folder;
+		Row.Inside inside = row.picture().inside();
+		if (in == null || inside == null || inside.known()) {
+			visit(row.enters());
+			return;
+		}
+		Level from = level;
+		int tap = taps;
+		in.findMain(row.key(), () -> {
+			if (tap != taps || !level.equals(from)) {
+				return;
+			}
+			refresh();
+			for (Row now : rows()) {
+				if (now.key().equals(row.key()) && now.main() != null) {
+					host.onTap(new Item(null, now, false, now.marks(),
+							Tap.of(Row.Kind.SHADER, false)));
+					return;
+				}
+			}
+			visit(row.enters());
+		});
 	}
 
 	/** Goes to a level somebody tapped: what it lists may be asked for. */
@@ -904,8 +932,10 @@ final class FolderBrowser {
 				new NavigationAdapter.Listener() {
 					@Override
 					public void onTap(@NonNull Item item) {
+						// The last tap is the one that counts.
+						++taps;
 						switch (item.tap()) {
-							case ENTER -> visit(item.row().enters());
+							case ENTER -> enter(item.row());
 							case MORE -> {
 								if (finding) {
 									search.more(item.row().key());

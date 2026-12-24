@@ -35,7 +35,7 @@ public final class Holdings {
 	}
 
 	private final Map<String, Held> held = new HashMap<>();
-	// The main shaders of the folders listed before they were read.
+	// The main shaders of folders tapped before they were read.
 	private final Map<String, String> mains = new HashMap<>();
 	// My shaders by when they were changed: the reading that stands, and
 	// the last one, which stands from the next settle. And the pictures
@@ -90,12 +90,9 @@ public final class Holdings {
 		held.putAll(read);
 	}
 
-	/**
-	 * Takes the main shaders of folders, or null, by their paths, as long as
-	 * what they hold is not read: a tap on one runs it from the start.
-	 */
-	public void putMains(Map<String, String> read) {
-		mains.putAll(read);
+	/** Takes main, the main shader of the folder at path, not read yet. */
+	public void putMain(String path, String main) {
+		mains.put(path, main);
 	}
 
 	/**
@@ -187,7 +184,7 @@ public final class Holdings {
 
 	/**
 	 * The row of a folder, saying what it holds. One that is one shader
-	 * has the face of that, once its main shader is known.
+	 * has the face of that; until it is read, any is a folder.
 	 *
 	 * @param picture that of its main.frag, or null: it is known before
 	 *                what else is there

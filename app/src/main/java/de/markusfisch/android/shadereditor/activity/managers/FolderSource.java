@@ -1104,7 +1104,6 @@ final class FolderSource {
 		// written on this thread only.
 		Ordered was = readmes.get(path);
 		Map<String, byte[]> had = new HashMap<>(pictures);
-		boolean below = readsBelow() && !contents.isTooMuch();
 		Contents known = readsBelow() ? contents.known() : null;
 		Map<String, byte[]> hadBelow = holdings.pictures();
 		// Which read this is: one asked for later replaces it.
@@ -1158,9 +1157,6 @@ final class FolderSource {
 				}
 				Map<String, Holdings.Held> held = held(known, listed, looks,
 						folders, hadBelow);
-				Map<String, String> first = below && known == null
-						? mains(listed, folders)
-						: Map.of();
 				ProjectPath wallpaperFile = looks.wallpaper();
 				// The README, read again only when it was changed.
 				Map<String, OpenProject.Item> files = new HashMap<>();
@@ -1200,7 +1196,6 @@ final class FolderSource {
 					forgetPictures(path);
 					pictures.putAll(read);
 					holdings.put(held);
-					holdings.putMains(first);
 					readmes.put(path, readme);
 					if (origin != null) {
 						origins.put(path, new Listing.Intro(context.getString(
@@ -1240,20 +1235,34 @@ final class FolderSource {
 		}
 	}
 
-	// The main shaders of the folders at paths, by those, or null: before
-	// a walk told what they hold. Off the main thread.
-	@NonNull
-	private static Map<String, String> mains(@NonNull OpenProject project,
-			@NonNull List<String> paths) {
-		Map<String, String> mains = new HashMap<>();
-		for (String path : paths) {
-			OpenProject.Manifest manifest = project.manifest(path);
-			ProjectPath main = ProjectManifest.mainShader(path,
-					manifest != null ? manifest.entry() : null,
-					project.files()::exists);
-			mains.put(path, main != null ? main.toString() : null);
+	/**
+	 * Asks for the main shader of the folder at path alone, as a tap may
+	 * come before the walk told what the folders hold; its row has it, if
+	 * there is one, when done is called.
+	 */
+	void findMain(@NonNull String path, @NonNull Runnable done) {
+		OpenProject in = project;
+		if (in == null) {
+			return;
 		}
-		return mains;
+		try {
+			listings.execute(() -> {
+				OpenProject.Manifest manifest = in.manifest(path);
+				ProjectPath main = ProjectManifest.mainShader(path,
+						manifest != null ? manifest.entry() : null,
+						in.files()::exists);
+				handler.post(() -> {
+					if (!closed) {
+						holdings.putMain(path, main != null
+								? main.toString()
+								: null);
+						done.run();
+					}
+				});
+			});
+		} catch (RejectedExecutionException e) {
+			// Closed.
+		}
 	}
 
 	private static boolean has(@NonNull OpenProject.Folder folder,

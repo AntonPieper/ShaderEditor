@@ -284,4 +284,23 @@ public class RowFilesTest {
 		assertEquals(List.of("*main.frag", "b.frag"),
 				names("Q/main.frag"));
 	}
+
+	// "+" would make a file in P while Q runs.
+	@Test
+	public void noFilesOfTheProjectBeforeWhileItIsReadAgain()
+			throws IOException {
+		disk("P/main.frag", TEXT, "P/a.frag", TEXT, "Q/main.frag", TEXT,
+				"Q/b.frag", TEXT);
+		run("P/main.frag");
+		assertEquals(2, names("P/main.frag").size());
+		files.reread();
+		now("P/main.frag");
+		run("Q/main.frag");
+		assertEquals(List.of("*main.frag"), now("Q/main.frag"));
+		assertFalse(files.adds());
+		files.add();
+		assertEquals(List.of(), did);
+		names("Q/main.frag");
+		assertEquals(List.of("*main.frag", "b.frag"), names("Q/main.frag"));
+	}
 }

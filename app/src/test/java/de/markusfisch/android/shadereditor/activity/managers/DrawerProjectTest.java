@@ -28,6 +28,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -310,7 +312,8 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		}
 	}
 
-	// As after the process ended: the folders are listed, not yet read.
+	// As after the process ended: the names are there without a look into
+	// any folder, and the walk of all has not ended.
 	@Test
 	public void aProjectRunsAtATapBeforeTheFoldersAreRead()
 			throws IOException {
@@ -318,21 +321,48 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		water();
 		enter("Water");
 		Kept kept = Kept.of(browser.folder().key());
-		kept.known = null;
-		ReflectionHelpers.<Map<?, ?>>getField(kept.holdings, "held").clear();
-		ReflectionHelpers.<Map<?, ?>>getField(kept.holdings, "mains").clear();
-		// Its folders are listed, and the walk of all has not ended.
-		ReflectionHelpers.callInstanceMethod(browser.folder(), "read",
-				ReflectionHelpers.ClassParameter.from(String.class, "Water"));
-		Screens.finish(ReflectionHelpers.getField(drawer, "listings"));
-		Shadows.shadowOf(Looper.getMainLooper()).idle();
-		browser.refresh();
-		assertNull(ReflectionHelpers.<Map<?, ?>>getField(kept.holdings,
-				"held").get("Water/Pond"));
-		shown("Lost");
-		shown("Pond").performClick();
+		CountDownLatch walk = new CountDownLatch(1);
+		ReflectionHelpers.<ExecutorService>getStaticField(FolderSource.class,
+				"LOOKS").execute(() -> {
+			try {
+				walk.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		try {
+			kept.known = null;
+			ReflectionHelpers.<Map<?, ?>>getField(kept.holdings, "held")
+					.clear();
+			ReflectionHelpers.callInstanceMethod(browser.folder(), "read",
+					ReflectionHelpers.ClassParameter.from(String.class,
+							"Water"));
+			listed();
+			browser.refresh();
+			assertEquals(List.of("Glow", "Lost", "Pond", "Studies"), names());
+			for (Row row : rows()) {
+				assertNull(row.name(), row.main());
+			}
+			shown("Studies").performClick();
+			listed();
+			assertEquals("Water/Studies", browser.level().path());
+			browser.go(browser.level().up());
+			listed();
+			// The last tap counts.
+			shown("Glow").performClick();
+			shown("Pond").performClick();
+			listed();
+		} finally {
+			walk.countDown();
+		}
 		work();
 		assertEquals("Water/Pond/wide.frag", open());
 		assertEquals("Water", browser.level().path());
+	}
+
+	private void listed() {
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		Screens.finish(ReflectionHelpers.getField(drawer, "listings"));
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
 	}
 }
