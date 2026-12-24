@@ -745,6 +745,9 @@ public final class LibraryScreen implements ShaderScreen {
 		Bundle state = latest(saved);
 		shaderManager.restorePendingImport(state);
 		share.restore(state, true);
+		// Before the file is read: from here on the sheet has the keys.
+		movingToLibrary.restore(state);
+		libraryPicking.restore(state);
 		steps.restore(state.getBoolean(STEPS_OPEN),
 				restored != null ? restored.key() : null,
 				restored != null ? restored.path() : null);
@@ -775,6 +778,11 @@ public final class LibraryScreen implements ShaderScreen {
 			settle();
 		}
 		// Else not that far yet: the start shows what the library shows.
+		if (restored == null || !restored.isFile()) {
+			// No file comes back that a library's sheet could be about.
+			movingToLibrary.close();
+			libraryPicking.close();
+		}
 	}
 
 	// All of it from one screen at one time.
@@ -804,6 +812,10 @@ public final class LibraryScreen implements ShaderScreen {
 				left.pass() != null ? left.pass().toString() : null);
 		shaderManager.savePendingImport(state);
 		share.save(state);
+		if (movingToLibrary != null) {
+			movingToLibrary.save(state);
+			libraryPicking.save(state);
+		}
 		// With nothing open the editor's view is gone for that reason.
 		state.putBoolean(ShaderScreen.CODE_VISIBLE, open.hasText()
 				? editorFragment.isCodeVisible()
@@ -2088,6 +2100,8 @@ public final class LibraryScreen implements ShaderScreen {
 				onChanged();
 				askToImportAgain();
 				placeAdded();
+				movingToLibrary.resume(file);
+				libraryPicking.resume(files.key(), file);
 			}
 
 			// The list the file was opened from goes on under the new names,

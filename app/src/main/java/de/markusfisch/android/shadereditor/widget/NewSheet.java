@@ -262,7 +262,7 @@ public final class NewSheet {
 	 * Say before dialog is shown whether the keyboard is open for its
 	 * focused field.
 	 */
-	static void keyboard(@NonNull BottomSheetDialog dialog, boolean open) {
+	public static void keyboard(@NonNull BottomSheetDialog dialog, boolean open) {
 		if (dialog.getWindow() != null) {
 			// The sheet stands on the keyboard, so that its buttons stay
 			// in view.
