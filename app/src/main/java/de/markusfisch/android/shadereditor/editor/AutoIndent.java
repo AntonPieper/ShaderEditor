@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.editor;
 
 import de.markusfisch.android.shadereditor.editor.Document.Change;
+import de.markusfisch.android.shadereditor.syntax.DocComment;
 import de.markusfisch.android.shadereditor.syntax.Indentation;
 import de.markusfisch.android.shadereditor.syntax.Style;
 
@@ -121,7 +122,10 @@ public final class AutoIndent {
 			if (comment != null && caret < s.length() &&
 					s.startsWith(comment, i) &&
 					i + comment.length() <= limit) {
-				return i + comment.length();
+				int behind = i + comment.length();
+				// A doc comment stays one: its third character too.
+				return behind < limit && DocComment.is(s, i, s.length())
+						? behind + 1 : behind;
 			}
 			if (c != ' ' && c != '\t') {
 				break;

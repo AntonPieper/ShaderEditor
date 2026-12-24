@@ -13,19 +13,19 @@ import de.markusfisch.android.shadereditor.tree.RawLine;
  * Its words are Markdown. One more star or slash makes it a rule, no text.
  * <p>
  * A line's state says that a doc comment goes on with values the lexer
- * never gives: both comment bits are a block, {@link #LINE} is a line, and
- * in a block outside of directives the bits of a directive say which fence
- * is open.
+ * never gives: both comment bits are a block, {@link #LINE} is a line. A
+ * fence is not followed: its code has the colours of words.
  */
 public final class DocComment {
 	private static final int BLOCK =
 			RawLine.BLOCK_COMMENT | RawLine.LINE_COMMENT;
 	private static final int LINE = RawLine.LINE_COMMENT | RawLine.GOES_ON;
-	private static final int FENCE = 0x60;
-	private static final int GLSL_FENCE = 0x70;
-	private static final String TICKS = "```";
+	// The most characters read as Markdown, whose search for closing marks
+	// takes the square of the length: far more than any place shows.
+	private static final int LONGEST = 4_000;
 	private static final Pattern MARKS = Pattern.compile(
-			"^(?:/\\*[*!]?|//[/!]?)<?|^\\*(?=\\s|$)");
+			"^(?:/\\*[*!]*/?|//[/!]*)<?|^\\*(?=\\s|$)");
+	private static final Pattern END = Pattern.compile("(?:\\*+/|\\\\)$");
 	private static final Pattern TAG = Pattern.compile(
 			"^[@\\\\](?:brief|(return)s?|param(?:\\[[a-z, ]*])?" +
 					"(?:\\s+(\\w+))?)(?!\\w)");
@@ -49,8 +49,7 @@ public final class DocComment {
 	/** The lexer's state of state. */
 	static int raw(int state) {
 		if ((state & BLOCK) == BLOCK) {
-			return state & ~RawLine.LINE_COMMENT &
-					~(fence(state) != 0 ? RawLine.DIRECTIVE : 0);
+			return state & ~RawLine.LINE_COMMENT;
 		}
 		return state == LINE ? RawLine.LINE_COMMENT : state;
 	}
@@ -68,26 +67,7 @@ public final class DocComment {
 		} else if ((next & RawLine.LINE_COMMENT) != 0) {
 			return LINE;
 		}
-		next |= BLOCK;
-		if ((next & RawLine.DIRECTIVE) != 0) {
-			return next;
-		}
-		int fence = goesOn ? fence(state) : 0;
-		int from = last < 0 ? 0 : body(line, raw.start(last), line.length(),
-				!goesOn);
-		int text = from;
-		while (text < line.length() && line.charAt(text) <= ' ') {
-			++text;
-		}
-		if (line.startsWith(TICKS, text)) {
-			String s = line.substring(from);
-			fence = fence != 0
-					? MarkdownRender.closes(s, TICKS) ? 0 : fence
-					: !MarkdownRender.opens(s) ? 0
-					: s.trim().equalsIgnoreCase(TICKS + "glsl") ? GLSL_FENCE
-					: FENCE;
-		}
-		return next | fence;
+		return next | BLOCK;
 	}
 
 	/**
@@ -98,7 +78,7 @@ public final class DocComment {
 		String text = line.text();
 		int start = line.start(index);
 		int end = line.end(index);
-		int state = line.state();
+		int state = line.state() & ~GlslSyntax.DOT;
 		boolean goesOn = goesOn(state, index, start);
 		if (goesOn ? !isDoc(state) : !is(text, start, end)) {
 			return false;
@@ -109,30 +89,27 @@ public final class DocComment {
 				: body(text, start, end, !goesOn);
 		int to = block && end - from >= 2 && text.startsWith("*/", end - 2)
 				? end - 2 : end;
-		int fence = goesOn && block ? fence(state) : 0;
+		// All stars before the slash are the mark.
+		while (to < end && to > from && text.charAt(to - 1) == '*') {
+			--to;
+		}
 		String s = text.substring(from, to);
 		out.clear();
-		if (fence == 0 || MarkdownRender.closes(s, TICKS)) {
-			Matcher tag = TAG.matcher(s);
-			int words = 0;
-			while (words < s.length() && s.charAt(words) <= ' ') {
-				++words;
+		Matcher tag = TAG.matcher(s);
+		int words = 0;
+		while (words < s.length() && s.charAt(words) <= ' ') {
+			++words;
+		}
+		if (tag.region(words, s.length()).lookingAt()) {
+			int name = tag.start(2);
+			words = tag.end();
+			out.add(tag.start(), name < 0 ? words : name, Style.KEYWORD);
+			if (name > -1) {
+				out.add(name, words, Style.STRING);
 			}
-			if (tag.region(words, s.length()).lookingAt()) {
-				int name = tag.start(2);
-				words = tag.end();
-				out.add(tag.start(), name < 0 ? words : name, Style.KEYWORD);
-				if (name > -1) {
-					out.add(name, words, Style.STRING);
-				}
-				MarkdownSyntax.words(s, words, Style.DOC, out);
-			} else {
-				MarkdownSyntax.text(s, Style.DOC, out);
-			}
-		} else if (fence == GLSL_FENCE) {
-			GlslSyntax.INSTANCE.lexLine(s, false, Syntax.TEXT_START, out);
+			MarkdownSyntax.words(s, words, Style.DOC, out);
 		} else {
-			out.add(0, s.length(), Style.STRING);
+			MarkdownSyntax.text(s, Style.DOC, out);
 		}
 		out.enclose(start, from, to, end, Style.COMMENT);
 		return true;
@@ -141,15 +118,14 @@ public final class DocComment {
 	/**
 	 * The words of a doc comment, or of several one below the other, as
 	 * they read once rendered: a line for each block of its Markdown and
-	 * for each tag.
+	 * for each tag. Of a long one, those of its first characters.
 	 */
 	public static String words(String comment) {
+		comment = comment.substring(0, Math.min(LONGEST, comment.length()));
 		StringBuilder markdown = new StringBuilder();
 		for (String line : comment.split("\r\n|\r|\n")) {
 			line = MARKS.matcher(line.trim()).replaceFirst("");
-			if (line.endsWith("*/")) {
-				line = line.substring(0, line.length() - 2);
-			}
+			line = END.matcher(line).replaceFirst("");
 			String s = line.trim();
 			Matcher tag = TAG.matcher(s);
 			if (tag.lookingAt()) {
@@ -176,11 +152,6 @@ public final class DocComment {
 
 	private static boolean isDoc(int state) {
 		return (state & BLOCK) == BLOCK || state == LINE;
-	}
-
-	private static int fence(int state) {
-		int bits = state & RawLine.DIRECTIVE;
-		return bits >= FENCE ? bits : 0;
 	}
 
 	// Whether token index, at start, goes on the comment of state.

@@ -614,8 +614,11 @@ public final class GlslKnowledge implements Knowledge {
 				comments = comments.subList(first, comments.size());
 				for (int[] c : comments) {
 					if (DocComment.is(text, c[0], c[1])) {
-						return words(comments.get(0)[0],
-								comments.get(comments.size() - 1)[1]);
+						sb.append(DocComment.words(text.substring(
+								comments.get(0)[0],
+								comments.get(comments.size() - 1)[1])));
+						comments = Collections.emptyList();
+						break;
 					}
 				}
 				for (int[] c : comments) {
@@ -634,19 +637,12 @@ public final class GlslKnowledge implements Knowledge {
 					++eol;
 				}
 				if (DocComment.is(text, i, eol)) {
-					return words(i, eol);
+					sb.append(DocComment.words(text.substring(i, eol)));
+				} else {
+					append(sb, i, eol);
 				}
-				append(sb, i, eol);
 			}
 			return sb.length() > 0 ? whole(sb.toString()) : null;
-		}
-
-		// Those of doc comments. Their Markdown takes the square of its
-		// length at worst, so no more is read than may be shown.
-		private String words(int from, int to) {
-			String words = DocComment.words(text.substring(from,
-					Math.min(to, from + 4 * MAX_DOCUMENTATION)));
-			return words.isEmpty() ? null : whole(words);
 		}
 
 		// Appends the text of the comment from from to to without its

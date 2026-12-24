@@ -59,12 +59,20 @@ public class DocCommentTest {
 	}
 
 	@Test
-	public void aFenceHasTheColoursOfItsCode() {
-		colours("/**\n * ```glsl\n * 1. a\n * ```\n * b\n */ 1.",
-				"ccc\n c ccccccc\n c oo o\n c ccc\n c d\n cc oo");
-		colours("/**\n```\n*a*\n```\na */", "ccc\nccc\nsss\nccc\nd cc");
-		// One left open ends with its comment.
-		colours("/**\n```\na */\n/** b", "ccc\nccc\ns cc\nccc d");
+	public void theCodeOfAFenceIsReadAsWords() {
+		colours("/**\n * ```glsl\n * a;\n * ```\n */",
+				"ccc\n c ccccccc\n c dd\n c ccc\n cc");
+	}
+
+	@Test
+	public void allStarsBeforeTheEndAreItsMark() {
+		colours("/** a **/ 1.", "ccc d ccc oo");
+		colours("/**\n * a\n **/", "ccc\n c d\n ccc");
+	}
+
+	@Test
+	public void aPointBeforeItChangesNoColour() {
+		colours("a.\n/// b \\\nc d", "oo\nccc d d\nd d");
 	}
 
 	@Test
@@ -113,7 +121,8 @@ public class DocCommentTest {
 							assertTrue(tokens.start(j) >= last);
 							last = tokens.end(j);
 						}
-						assertEquals(end, Math.max(last, end));
+						assertTrue(last <= end);
+						assertEquals("", line.substring(last, end).trim());
 					}
 				}
 			}
@@ -131,10 +140,10 @@ public class DocCommentTest {
 		}
 		styles.show(2_500, 2_540);
 		int at = document.text().lineStart(2_500);
-		document.replace(at, at, Text.of(" * ```\n"));
+		document.replace(at, at, Text.of("*/ /*\n"));
 		styles.show(2_500, 2_540);
-		assertEquals(Style.STRING, styles.runs(2_510).style(1));
-		document.replace(at, at + 7, Text.of(""));
+		assertEquals(1, styles.runs(2_510).size());
+		document.replace(at, at + 6, Text.of(""));
 		styles.show(2_500, 2_540);
 		assertEquals(Style.DOC, styles.runs(2_510).style(1));
 		// Not one any more.
@@ -190,6 +199,31 @@ public class DocCommentTest {
 		assertEquals("Head\n\u2022 a\n\u2022 b", documentation(
 				"/// # Head\n/// - a\n/// - b\n"));
 		assertEquals("2*pi*r, `x`", documentation("// 2*pi*r, `x`\n"));
+	}
+
+	@Test
+	public void aBannerIsNoWord() {
+		String bar = "/".repeat(30) + "\n";
+		assertEquals("Smooth noise.", documentation(
+				bar + "/// Smooth noise.\n" + bar));
+		assertEquals("Smooth noise.", documentation(
+				"/** Smooth noise. **/\n"));
+		assertEquals("Goes on here", DocComment.words(
+				"/// Goes on \\\n    here\n"));
+	}
+
+	@Test
+	public void anEmptyOneDoesNotHideTheCommentBehind() {
+		assertEquals("the size", GlslKnowledge.of(
+				"/** */\nfloat a; // the size\n").symbols().get(0)
+				.documentation());
+	}
+
+	// Its Markdown would take the square of its length.
+	@Test
+	public void onlyTheFirstCharactersAreRead() {
+		String words = DocComment.words("/// " + "a ".repeat(30_000));
+		assertTrue(words.length() > 3_900 && words.length() <= 4_000);
 	}
 
 	private static String documentation(String comment) {

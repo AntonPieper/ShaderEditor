@@ -212,9 +212,9 @@ public final class IncludedNames {
 				break;
 			}
 		}
-		return text.length() > 0 ? GlslKnowledge.whole(doc
-				? DocComment.words(written.toString()) : text.toString())
-				: null;
+		String words = doc ? DocComment.words(written.toString())
+				: text.toString();
+		return words.isEmpty() ? null : GlslKnowledge.whole(words);
 	}
 
 	// A function gathers its forms from every file; of anything else the
