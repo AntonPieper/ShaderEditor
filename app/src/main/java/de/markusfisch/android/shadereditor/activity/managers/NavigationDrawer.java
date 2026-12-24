@@ -1078,6 +1078,15 @@ public class NavigationDrawer implements ShaderList {
 				guessed = false;
 			}
 
+			// Out of sight it moves by itself: the row over the code is what
+			// the person taps then.
+			@Override
+			public void onForgetTap() {
+				if (panel.isShown()) {
+					rowFiles.forgetTap();
+				}
+			}
+
 			@Override
 			public void onContents() {
 				settle();
@@ -1474,7 +1483,9 @@ public class NavigationDrawer implements ShaderList {
 			return;
 		}
 		guessed = false;
-		if (startsAtHome() && !home().equals(browser.level())) {
+		// Both as shown: the library's root is the top.
+		if (startsAtHome() && !browser.shown(home()).equals(
+				browser.shown(browser.level()))) {
 			goHome();
 		}
 	}
@@ -1907,7 +1918,7 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	private void showNew(@NonNull Level in, @NonNull NewSheet.Kind kind) {
-		browser.forgetTap();
+		forgetTap();
 		if (sheet != null) {
 			sheet.dismiss();
 		}
@@ -2653,7 +2664,10 @@ public class NavigationDrawer implements ShaderList {
 			return;
 		}
 		Snackbar bar = Message.make(activity, message, UNDO_MILLIS)
-				.setAction(R.string.undo, v -> undo.run());
+				.setAction(R.string.undo, v -> {
+					forgetTap();
+					undo.run();
+				});
 		if (gone != null) {
 			bar.addCallback(new Snackbar.Callback() {
 				@Override
@@ -2669,6 +2683,16 @@ public class NavigationDrawer implements ShaderList {
 
 	void close() {
 		panel.close();
+	}
+
+	/**
+	 * Something else is asked for: a file tapped before, here or in the row
+	 * over the code, does not open anymore. Call it at the asking, as what
+	 * was asked for may come after a newer tap.
+	 */
+	void forgetTap() {
+		browser.forgetTap();
+		rowFiles.forgetTap();
 	}
 
 	// It opens again where it was left.

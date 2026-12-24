@@ -63,6 +63,10 @@ final class FolderBrowser {
 		default void onGo(@NonNull Level to) {
 		}
 
+		/** What was tapped before does not open anymore. */
+		default void onForgetTap() {
+		}
+
 		/** Show listing, what level lists now, through adapter. */
 		void onListed(@NonNull NavigationAdapter adapter,
 				@NonNull Level level, @NonNull Listing listing);
@@ -528,6 +532,7 @@ final class FolderBrowser {
 		if (folder != null) {
 			folder.forgetTap();
 		}
+		host.onForgetTap();
 	}
 
 	/** Goes to a level somebody tapped: what it lists may be asked for. */

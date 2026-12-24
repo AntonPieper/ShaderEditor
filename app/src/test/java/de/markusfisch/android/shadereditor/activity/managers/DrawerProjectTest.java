@@ -7,20 +7,25 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.content.DialogInterface;
+import android.content.Intent;
 import android.os.Looper;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ListView;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
+import androidx.recyclerview.widget.LinearLayoutManager;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -42,6 +47,7 @@ import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 // A folder with a main shader is that shader, on the real screen.
@@ -405,9 +411,7 @@ public class DrawerProjectTest extends DrawerOnScreen {
 
 	@Test
 	public void aFileInTheRowLetsTheFileTappedGo() throws IOException {
-		afterASlowTap(() -> ReflectionHelpers
-				.<RowFiles>getField(drawer, "rowFiles")
-				.open(ProjectPath.of("Loose.frag")));
+		afterASlowTap(() -> row("Loose.frag"));
 		assertEquals("Loose.frag", open());
 	}
 
@@ -428,29 +432,108 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		afterASlowTap(() -> {
 			before[0] = open();
 			screen.getOnBackPressedDispatcher().onBackPressed();
-			// The slide's end needs drawn frames.
-			screen.<DrawerLayout>findViewById(R.id.drawer_layout)
-					.closeDrawer(GravityCompat.START, false);
+			shut();
 		});
 		assertEquals(before[0], open());
 	}
 
-	// Pond is tapped, then happens while its file is still being read, and
-	// that read ends last.
-	private void afterASlowTap(Runnable then) throws IOException {
+	// As the app's settings ask for it. The drawer stays open.
+	@Test
+	public void firstStepsAskedForLetTheFileTappedGo() throws IOException {
+		afterASlowTap(() -> {
+			int asked = asked();
+			controller.newIntent(new Intent(FirstSteps.ACTION));
+			Screens.until("First steps", () -> asked() > asked);
+		});
+		assertEquals("First steps.frag", open());
+	}
+
+	@Test
+	public void undoLetsTheFileTappedGo() throws IOException {
+		inWater();
+		File loose = new File(library, "Water/Loose.frag");
+		shown("Loose.frag").performClick();
+		work();
+		openDrawer();
+		enter("Water");
+		browser.folder().at(browser.level()).act(rows().get(
+				names().indexOf("Loose.frag")), Row.Action.DELETE);
+		work();
+		((AlertDialog) ShadowDialog.getLatestDialog())
+				.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+		Screens.until("Undo", () -> !loose.exists() && undo() != null);
+		work();
+		afterPond(() -> {
+			int asked = asked();
+			undo().performClick();
+			Screens.until("Loose.frag again", () -> asked() > asked);
+		});
+		assertEquals("Water/Loose.frag", open());
+	}
+
+	private View undo() {
+		return screen.getWindow().getDecorView().findViewById(
+				com.google.android.material.R.id.snackbar_action);
+	}
+
+	private int asked() {
+		return ReflectionHelpers.<ProjectFileManager>getField(
+				ReflectionHelpers.<Object>getField(screen, "screen"),
+				"files").asked();
+	}
+
+	@Test
+	public void aTapInTheDrawerLetsTheFileOfTheRowGo() throws IOException {
+		inWater();
+		slowly(() -> row("Loose.frag"),
+				() -> shown("Loose.frag").performClick());
+		assertEquals("Water/Loose.frag", open());
+	}
+
+	// Closed, it goes to another level by itself: nobody tapped anything.
+	@Test
+	public void aClosedDrawerThatMovesKeepsTheFileOfTheRow()
+			throws IOException {
+		inWater();
+		shut();
+		slowly(() -> row("Loose.frag"),
+				() -> browser.go(browser.level().up()));
+		assertEquals("Loose.frag", open());
+	}
+
+	private void row(String path) {
+		ReflectionHelpers.<RowFiles>getField(drawer, "rowFiles")
+				.open(ProjectPath.of(path));
+	}
+
+	private void inWater() throws IOException {
 		start();
 		water();
 		file("Water/Loose.frag", TEXT, 7);
 		file("Loose.frag", TEXT, 7);
 		openDrawer();
 		enter("Water");
+	}
+
+	private void afterASlowTap(Runnable then) throws IOException {
+		inWater();
+		afterPond(then);
+	}
+
+	private void afterPond(Runnable then) {
+		slowly(() -> shown("Pond").performClick(), then);
+	}
+
+	// A file is tapped, then happens while it is still being read, and that
+	// read ends last.
+	private void slowly(Runnable tap, Runnable then) {
 		Executor looks = ReflectionHelpers.getStaticField(FolderSource.class,
 				"LOOKS");
 		List<Runnable> held = new ArrayList<>();
 		ReflectionHelpers.setStaticField(FolderSource.class, "LOOKS",
 				(Executor) held::add);
 		try {
-			shown("Pond").performClick();
+			tap.run();
 			listed();
 			assertFalse(held.isEmpty());
 			then.run();
@@ -474,8 +557,7 @@ public class DrawerProjectTest extends DrawerOnScreen {
 
 	@Test
 	public void anOpenDrawerStaysWhenTheFoldersAreRead() throws IOException {
-		startedInAProject(() -> screen.<DrawerLayout>findViewById(
-				R.id.drawer_layout).openDrawer(GravityCompat.START, false));
+		startedInAProject(this::openAtOnce);
 		assertEquals("Water/Pond", browser.level().path());
 	}
 
@@ -491,6 +573,49 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		assertEquals("Water/Pond", browser.level().path());
 	}
 
+	// The root is the top: it is home already.
+	@Test
+	public void aDrawerScrolledAtTheRootStaysAfterATurn()
+			throws IOException {
+		start();
+		for (int i = 10; i < 60; ++i) {
+			file("S" + i + ".frag", TEXT, 3);
+		}
+		browser.folder().forget();
+		work();
+		int[] before = new int[1];
+		startedAgain(() -> {
+			controller.recreate();
+			on(controller);
+			listed();
+			openAtOnce();
+			listed();
+			browser.list().scrollToPosition(FolderBrowser.adapter(
+					browser.list()).getItemCount() - 1);
+			listed();
+			before[0] = first();
+			shut();
+		});
+		assertTrue(before[0] > 0);
+		assertEquals(before[0], first());
+	}
+
+	private int first() {
+		return ((LinearLayoutManager) browser.list().getLayoutManager())
+				.findFirstVisibleItemPosition();
+	}
+
+	// The slide needs drawn frames.
+	private void openAtOnce() {
+		screen.<DrawerLayout>findViewById(R.id.drawer_layout)
+				.openDrawer(GravityCompat.START, false);
+	}
+
+	private void shut() {
+		screen.<DrawerLayout>findViewById(R.id.drawer_layout)
+				.closeDrawer(GravityCompat.START, false);
+	}
+
 	// The app starts on a project's file after its process ended; before
 	// happens while no folder has been read yet.
 	private void startedInAProject(Runnable before) throws IOException {
@@ -499,6 +624,13 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		enter("Water");
 		shown("Pond").performClick();
 		work();
+		startedAgain(() -> {
+			assertEquals("Water/Pond", browser.level().path());
+			before.run();
+		});
+	}
+
+	private void startedAgain(Runnable before) {
 		Kept kept = Kept.of(browser.folder().key());
 		screen.finish();
 		Executor looks = ReflectionHelpers.getStaticField(FolderSource.class,
@@ -512,11 +644,8 @@ public class DrawerProjectTest extends DrawerOnScreen {
 				ReflectionHelpers.<Map<?, ?>>getField(kept.holdings, map)
 						.clear();
 			}
-			var controller = screens.build(MainActivity.class).setup();
-			Screens.awaitFirstFile(controller);
-			on(controller.get());
+			on(screens.build(MainActivity.class).setup());
 			listed();
-			assertEquals("Water/Pond", browser.level().path());
 			before.run();
 			listed();
 		} finally {

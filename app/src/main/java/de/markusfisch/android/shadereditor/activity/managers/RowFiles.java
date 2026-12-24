@@ -154,8 +154,8 @@ final class RowFiles {
 	 * its name; any other file opens.
 	 */
 	void open(@NonNull ProjectPath path) {
-		int tap = ++tapped;
 		host.onTap();
+		int tap = ++tapped;
 		OpenProject in = project;
 		if (in == null) {
 			return;
@@ -172,6 +172,11 @@ final class RowFiles {
 				opener.open(path);
 			}
 		});
+	}
+
+	/** What was tapped before does not open anymore. */
+	void forgetTap() {
+		++tapped;
 	}
 
 	void add() {
