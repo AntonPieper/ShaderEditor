@@ -135,7 +135,7 @@ public class LibraryRemoveTest {
 		write("Sun/lib/noise/.notes", "mine\n");
 		write("Sun/lib/noise/deep/more.glsl", "float more;\n");
 		write("Sun/lib/glow/glow.glsl", "#include <noise/noise.glsl>\n");
-		holds.open(projects.libraryKey(), it -> project = it.project());
+		holds.look(projects.libraryKey(), it -> project = it.project());
 		until(() -> project != null);
 
 		actions = new FolderActions(activity, holds,

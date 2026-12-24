@@ -108,19 +108,23 @@ public final class ProjectHolds {
 
 	// See Projects.look. A screen that ended opens nothing more: nobody
 	// there would let it go.
-	void look(@NonNull String id,
+	public void look(@NonNull String id,
 			@NonNull FileTexts.Callback<Projects.Opened> done) {
 		if (!ended) {
 			projects().look(id, opened -> done.done(hold(opened)));
 		}
 	}
 
-	// See Projects.open, and look.
-	void open(@NonNull String id,
-			@NonNull FileTexts.Callback<Projects.Opened> done) {
-		if (!ended) {
-			projects().open(id, opened -> done.done(hold(opened)));
+	// The project of id while it is open here, also as the screen before
+	// left it, or null.
+	@Nullable
+	OpenProject held(@NonNull String id) {
+		for (OpenProject project : shared.held.keySet()) {
+			if (project.id().equals(id)) {
+				return project;
+			}
 		}
+		return null;
 	}
 
 	// Opened elsewhere, such as through the picker.
