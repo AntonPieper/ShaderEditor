@@ -67,6 +67,13 @@ public interface FileLinks extends HostCompletion.Listing {
 	void open(@NonNull ProjectPath path, int line, int column,
 			@Nullable Runnable then);
 
+	// Another file asked for from a name or a path in the code: shown over
+	// the one in the editor, with line, from 1, marked and the caret Edit
+	// goes to at column, or from its top for 0. note is said with it, unless
+	// null. In the file shown the caret goes there, as open does.
+	void look(@NonNull ProjectPath path, int line, int column,
+			@Nullable String note);
+
 	// link: an action on the files.
 	default void undo(@NonNull Document.Link link) {
 	}

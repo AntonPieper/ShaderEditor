@@ -602,13 +602,14 @@
 	<string name="docs_variable">變數</string>
 	<string name="a11y_definition_of">前往 %1$s 的定義</string>
 	<string name="definition">定義</string>
+	<string name="look_edit">編輯</string>
+	<string name="look_close">關閉</string>
 	<plurals name="definitions">
 		<item quantity="other">%1$d 個定義</item>
 	</plurals>
 	<string name="definition_guess">%1$s 在哪裡宣告取決於只有裝置能決定的 #if</string>
 	<string name="definition_or_language">此處 %1$s 也可能是內建的</string>
 	<string name="definition_unbuilt">著色器的檔案組合正確之前找不到 %1$s</string>
-	<string name="definition_here">%1$s 在此處宣告</string>
 	<string name="definition_not_compiled">%1$s 在此處不會編譯</string>
 	<string name="definition_not_compiled_guess">%1$s 在此處可能不會編譯：由裝置的 #if 決定</string>
 	<string name="definition_broken">程式碼有錯誤時無法判斷 %1$s 在哪裡宣告</string>

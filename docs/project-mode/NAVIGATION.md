@@ -634,6 +634,8 @@ Decided again on 2026-11-15, after following references made going back frequent
 
 Decided again on 2026-12-23, once the drawer trip between the files of one shader was the frequent one: c's row, but only while reading, so that no line of code is lost while typing, and without tabs to close; b's key while typing (EDITOR, "The files of the shader").
 
+Since 2026-12-24 **Open** at a line, and Definition, show the other file in a sheet over yours instead (EDITOR, "Looking into another file"); the key back comes with its **Edit**.
+
 **D5. What Back does.**
 - **a (recommended).** It closes what is on top, then leaves the app.
 - b. With the drawer open it goes up one level first. Familiar from file managers; leaving the drawer from a deep folder takes several presses.

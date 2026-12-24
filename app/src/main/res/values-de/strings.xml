@@ -633,6 +633,8 @@
 	<string name="docs_variable">Variable</string>
 	<string name="a11y_definition_of">Zur Definition von %1$s</string>
 	<string name="definition">Definition</string>
+	<string name="look_edit">Bearbeiten</string>
+	<string name="look_close">Schließen</string>
 	<plurals name="definitions">
 		<item quantity="one">%1$d Definition</item>
 		<item quantity="other">%1$d Definitionen</item>
@@ -640,7 +642,6 @@
 	<string name="definition_guess">Wo %1$s deklariert ist, hängt von einem #if ab, das erst das Gerät entscheidet</string>
 	<string name="definition_or_language">%1$s kann hier auch eingebaut sein</string>
 	<string name="definition_unbuilt">%1$s ist erst auffindbar, wenn die Dateien des Shaders zusammenpassen</string>
-	<string name="definition_here">Hier ist %1$s deklariert</string>
 	<string name="definition_not_compiled">%1$s wird hier nicht kompiliert</string>
 	<string name="definition_not_compiled_guess">%1$s wird hier vielleicht nicht kompiliert: ein #if, das erst das Gerät entscheidet</string>
 	<string name="definition_broken">Bei Fehlern im Code ist unklar, wo %1$s deklariert ist</string>

@@ -657,6 +657,8 @@
 	<string name="docs_variable">Змінна</string>
 	<string name="a11y_definition_of">До визначення %1$s</string>
 	<string name="definition">Визначення</string>
+	<string name="look_edit">Змінити</string>
+	<string name="look_close">Закрити</string>
 	<plurals name="definitions">
 		<item quantity="one">%1$d визначення</item>
 		<item quantity="few">%1$d визначення</item>
@@ -666,7 +668,6 @@
 	<string name="definition_guess">Де оголошено %1$s, залежить від #if, який вирішує лише пристрій</string>
 	<string name="definition_or_language">Тут %1$s може бути й вбудованим</string>
 	<string name="definition_unbuilt">%1$s не знайти, доки файли шейдера не складаються</string>
-	<string name="definition_here">Тут оголошено %1$s</string>
 	<string name="definition_not_compiled">%1$s тут не компілюється</string>
 	<string name="definition_not_compiled_guess">%1$s, можливо, тут не компілюється: це вирішує #if на пристрої</string>
 	<string name="definition_broken">Поки в коді помилки, не зрозуміти, де оголошено %1$s</string>
