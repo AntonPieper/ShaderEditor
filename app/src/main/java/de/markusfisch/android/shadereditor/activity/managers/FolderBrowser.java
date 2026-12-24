@@ -129,6 +129,10 @@ final class FolderBrowser {
 	private RecyclerView nextList;
 	private Level level = Level.TOP;
 	private Listing listing;
+	// The folder gone up from, until its row is listed: the list is
+	// scrolled to it, and keys stand on it.
+	@Nullable
+	private Level left;
 	// The folder opened before whose levels are shown, or null.
 	@Nullable
 	private FolderSource folder;
@@ -495,6 +499,7 @@ final class FolderBrowser {
 			String library = projects.libraryKey();
 			to = library != null ? Level.root(library) : to;
 		}
+		left = leftBelow(level, to);
 		level = to;
 		if (folder != null && !folder.key().equals(to.key())) {
 			// The one way a source is let go: the examples' stay.
@@ -544,6 +549,48 @@ final class FolderBrowser {
 					out.setVisibility(View.GONE);
 					out.setTranslationX(0);
 				});
+	}
+
+	// The folder in to that from is in, or is: null unless from is below.
+	@Nullable
+	private Level leftBelow(@NonNull Level from, @NonNull Level to) {
+		for (Level at = from; at.up() != null; at = at.up()) {
+			if (outer(at.up()).equals(outer(to))) {
+				return at;
+			}
+		}
+		return null;
+	}
+
+	private void showLeft() {
+		if (left == null || pendingScroll != null) {
+			return;
+		}
+		for (Row row : rows()) {
+			if (row.enters() != null && shown(row.enters()).equals(left)) {
+				NavigationAdapter rows = adapter(list);
+				int at = rows.positionOf(row.key());
+				if (at >= 0) {
+					((KeptFocusLayout) list.getLayoutManager())
+							.goTo(rows.getItemId(at));
+					left = null;
+				}
+				return;
+			}
+		}
+		// Read, and without it: a later listing must not jump to it.
+		if (isRead()) {
+			left = null;
+		}
+	}
+
+	// Whether the listing is all of the level, not what is there so far.
+	private boolean isRead() {
+		Notice notice = listing.notice();
+		return (notice == null || notice.kind() != Notice.Kind.READING) &&
+				(folder == null || !folder.awaitsRows(level)) &&
+				(others == null || !others.isReading(level)) &&
+				(search == null || !search.isSettling());
 	}
 
 	// What the next level adds to the header, a line under the path, or
@@ -793,15 +840,11 @@ final class FolderBrowser {
 		if (row != null && pendingScroll == null) {
 			((KeptFocusLayout) list.getLayoutManager()).follow(row);
 		}
+		showLeft();
 		tapWhenOpen();
 		// Back where it was before a rotation, once there is something
 		// to scroll: not on the empty list of a folder still read.
-		Notice notice = listing.notice();
-		if (pendingScroll != null && listing.size() > 0 && (notice == null ||
-				notice.kind() != Notice.Kind.READING) &&
-				(folder == null || !folder.awaitsRows(level)) &&
-				(others == null || !others.isReading(level)) &&
-				(search == null || !search.isSettling())) {
+		if (pendingScroll != null && listing.size() > 0 && isRead()) {
 			RecyclerView.LayoutManager layout = list.getLayoutManager();
 			if (layout != null) {
 				layout.onRestoreInstanceState(pendingScroll);
@@ -826,6 +869,16 @@ final class FolderBrowser {
 		// The place is saved here (save). A list would put back what the
 		// one with its id had, which may have been the one out of view.
 		recyclerView.setSaveEnabled(false);
+		recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+			@Override
+			public void onScrollStateChanged(@NonNull RecyclerView list,
+					int state) {
+				// Who scrolls is not taken elsewhere afterwards.
+				if (state == RecyclerView.SCROLL_STATE_DRAGGING) {
+					left = null;
+				}
+			}
+		});
 		NavigationAdapter adapter = new NavigationAdapter(bitmaps,
 				new NavigationAdapter.Listener() {
 					@Override
