@@ -89,4 +89,18 @@
 		<item quantity="one">%d weitere Datei</item>
 		<item quantity="other">%d weitere Dateien</item>
 	</plurals>
+	<string name="git_push">Push</string>
+	<string name="git_pushing">%s: Push läuft…</string>
+	<string name="git_not_pushed_offline">Kein Push: keine Verbindung</string>
+	<string name="git_not_pushed">Kein Push: %s</string>
+	<string name="git_behind">%s hat neuere Commits</string>
+	<string name="git_parted">%s und dieses Gerät haben beide neue Commits. Deine Commits bleiben hier.</string>
+	<string name="git_pushed_branch">Push: %s übertragen</string>
+	<string name="git_key_write_push">Für den Push braucht er Schreibzugriff: Erlaube ihn dort.</string>
+	<string name="git_key_read_only">%s lässt mit diesem Schlüssel keinen Push zu</string>
+	<string name="git_key_write_again">Der Schlüssel braucht Schreibzugriff. Ist er dort ohne eingetragen, lösche ihn und füge ihn neu hinzu.</string>
+	<plurals name="git_pushed">
+		<item quantity="one">Push: %d Commit übertragen</item>
+		<item quantity="other">Push: %d Commits übertragen</item>
+	</plurals>
 </resources>
