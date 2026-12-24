@@ -23,6 +23,7 @@ import java.io.File;
 import java.nio.file.Files;
 import java.util.concurrent.CountDownLatch;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -38,9 +39,9 @@ public class DrawerImageBackTest extends DrawerOnScreen {
 				.compress(Bitmap.CompressFormat.PNG, 100, out);
 		Files.write(new File(library, "pics/photo.png").toPath(), out.toByteArray());
 		file("pics/sub/note.md", "x", 1);
-		DrawerLayout layout = ReflectionHelpers.getField(drawer, "drawerLayout");
-		View view = ReflectionHelpers.getField(drawer, "drawer");
-		layout.openDrawer(view, false);
+		DrawerLayout layout = screen.findViewById(R.id.drawer_layout);
+		layout.openDrawer((View) screen.findViewById(R.id.navigation_drawer),
+				false);
 		work();
 		View lists = ReflectionHelpers.getField(browser, "lists");
 		assertTrue("lists shown", lists.isShown());
