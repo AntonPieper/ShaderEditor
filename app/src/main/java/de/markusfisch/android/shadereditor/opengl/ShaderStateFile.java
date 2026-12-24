@@ -1,8 +1,10 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
+import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.EOFException;
@@ -101,6 +103,23 @@ public final class ShaderStateFile {
 			packed.finish();
 		} finally {
 			deflater.end();
+		}
+	}
+
+	// The shader a file that begins with head was saved from, or null where
+	// that cannot be told.
+	@Nullable
+	public static String savedFrom(@NonNull byte[] head) {
+		var inflater = new Inflater();
+		try (var in = new DataInputStream(new ByteArrayInputStream(head))) {
+			return in.readLong() == MAGIC && in.readInt() == VERSION
+					? new DataInputStream(new InflaterInputStream(in,
+							inflater)).readUTF()
+					: null;
+		} catch (IOException e) {
+			return null;
+		} finally {
+			inflater.end();
 		}
 	}
 

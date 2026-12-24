@@ -208,6 +208,7 @@ public final class Library {
 				new File(state(), "settings"), null),
 				new ChosenValues(state()),
 				Previews.follower(state()),
+				BeforeStates.follower(state()),
 				WallpaperSnapshots.follower(
 						new File(appFiles, "wallpaper"))));
 	}

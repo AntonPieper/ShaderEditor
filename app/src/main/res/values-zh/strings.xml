@@ -1026,7 +1026,9 @@
 	<string name="state_no_place">无法在 %s 旁保存内容</string>
 	<string name="state_phone_full">未保存：手机存储空间已满</string>
 	<string name="state_not_saved">未保存：%s</string>
+	<string name="state_not_running">未保存：%s 没有在运行</string>
 	<string name="state_before">之前</string>
+	<string name="state_unsaved">未保存 · %s</string>
 	<string name="state_opened">已打开 %s</string>
 	<string name="state_not_from_title">不属于此着色器</string>
 	<string name="state_not_from">“%1$s”保存自 %2$s，无法在此运行。</string>
@@ -1034,6 +1036,9 @@
 	<string name="state_unreadable_title">无法读取 %s</string>
 	<string name="state_newer_title">由更新的版本保存</string>
 	<string name="state_not_opened_title">无法打开 %s</string>
+	<string name="state_not_kept">无法保留当前运行的内容，因此没有打开任何状态。</string>
+	<string name="state_not_kept_full">手机存储空间已满，无法保留当前运行的内容。没有打开任何状态。</string>
+	<string name="state_not_read">无法读取该文件。它可能已被移动或删除。</string>
 	<string name="state_none">此文件中没有已保存的着色器状态。</string>
 	<string name="state_damaged">此状态已损坏或不完整，无法打开。</string>
 	<string name="state_newer">此状态由更新版本的 Shader Editor 保存。请更新应用后再打开。</string>

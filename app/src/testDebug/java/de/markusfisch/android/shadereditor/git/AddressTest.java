@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.git;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import org.junit.Test;
@@ -17,21 +18,78 @@ public class AddressTest {
 		}
 		assertEquals("https://github.com/anna/sky",
 				Address.of("github.com/anna/sky/").url());
-		assertEquals("https://bücher.example/a/Небо",
+		assertEquals("https://xn--bcher-kva.example/a/Небо",
 				Address.of("bücher.example/a/Небо").url());
 		assertEquals("github.com/anna/sky",
 				Address.shown("https://anna@github.com/anna/sky.git"));
+		assertEquals("github.com/anna/sky",
+				Address.shown("git@github.com:anna/sky.git"));
+		assertEquals("git.example.org:2222/sky",
+				Address.shown("ssh://anna@git.example.org:2222/sky.git"));
 		assertEquals("", Address.folderOf("github.com"));
 		assertEquals("sky", Address.folderOf("git@github.com:anna/sky.git"));
 	}
 
+	// Whatever way it is written, a repository has one key.
 	@Test
-	public void saysWhatIsNoAddressAndWhatIsNotHttps() {
-		refused(Address.Problem.NOT_HTTPS, "git@github.com:anna/sky.git",
-				"ssh://git@github.com/anna/sky", "http://github.com/anna/sky");
+	public void namesARepositoryTheSameHoweverItIsWritten() throws Exception {
+		for (String typed : new String[]{"git@github.com:anna/sky.git",
+				"git@GitHub.com:/Anna/Sky/", "org-1@github.com:anna/sky",
+				"ssh://git@ssh.github.com:443/anna/Sky.git",
+				"git@www.github.com:anna/sky", "https://github.com/anna/sky",
+				"ssh://git@github.com/anna/sky.git",
+				"SSH://github.com:22/anna/sky"}) {
+			Address address = Address.of(typed);
+			assertEquals(typed, !typed.startsWith("https"), address.ssh());
+			assertEquals(typed, "github.com/anna/sky", address.repository());
+			assertEquals(typed, "GitHub", address.forge());
+			assertEquals(typed, "sky", address.folder().toLowerCase());
+			assertEquals(typed,
+					"https://github.com/anna/sky/settings/keys/new",
+					address.keyPage().toLowerCase());
+		}
+		assertEquals("ssh://git@github.com/anna/sky",
+				Address.of("ssh://github.com/anna/sky").url());
+		Address other = Address.of("ssh://anna@git.example.org:2222/~/a/sky");
+		assertEquals("anna@git.example.org:2222/~/a/sky", other.repository());
+		// Elsewhere a user and the case may name another repository.
+		assertEquals("bob@git.example.org/Sky",
+				Address.of("bob@git.example.org:Sky").repository());
+		assertEquals("Sky", Address.of("git@github.com:a/Sky").folder());
+		assertEquals("ssh://anna@git.example.org:2222/~/a/sky", other.url());
+		assertEquals("https://git.example.org/~/a/sky", other.keyPage());
+		assertEquals("git@github.com:anna/sky", Address.of(
+				"https://anna@www.github.com:443/anna/sky.git").overSsh()
+				.url());
+	}
+
+	// The second letter is Cyrillic.
+	@Test
+	public void aNameThatOnlyLooksLikeAnotherIsShownAsWhatItIs()
+			throws Exception {
+		for (String typed : new String[]{"g\u0456thub.com/anna/sky",
+				"git@g\u0456thub.com:anna/sky",
+				"ssh://git@g\u0456thub.com:22/anna/sky"}) {
+			Address address = Address.of(typed);
+			assertEquals("xn--gthub-n2e.com", address.host());
+			assertEquals("xn--gthub-n2e.com", address.forge());
+			assertTrue(address.url(),
+					address.url().contains("xn--gthub-n2e.com"));
+			assertTrue(Address.shown(typed), Address.shown(
+					typed.startsWith("g\u0456") ? "https://" + typed : typed)
+					.startsWith("xn--gthub-n2e.com"));
+		}
+	}
+
+	@Test
+	public void saysWhatIsNoAddressAndWhatNeitherWayTakes() {
+		refused(Address.Problem.OTHER_SCHEME, "git://github.com/anna/sky",
+				"file:///sky", "http://github.com/anna/sky");
 		refused(Address.Problem.NOT_AN_ADDRESS, "sky", "github.com",
 				"github.com/", "my repository/sky", "github.com/a b",
-				"https://", "github.com/a/b?tab=1", "https:///a/b", "../a");
+				"https://", "github.com/a/b?tab=1", "https:///a/b", "../a",
+				"git@github.com:", "git@github.com:a b/c",
+				"git@sky:anna/sky", "ssh://anna:secret@github.com/anna/sky");
 	}
 
 	private static void refused(Address.Problem problem, String... typed) {

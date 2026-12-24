@@ -1078,7 +1078,9 @@
 	<string name="state_no_place">Neben %s kann nichts gespeichert werden</string>
 	<string name="state_phone_full">Nicht gespeichert: Das Gerät ist voll</string>
 	<string name="state_not_saved">Nicht gespeichert: %s</string>
+	<string name="state_not_running">Nicht gespeichert: %s läuft nicht</string>
 	<string name="state_before">Vorher</string>
+	<string name="state_unsaved">Nicht gespeichert · %s</string>
 	<string name="state_opened">%s geöffnet</string>
 	<string name="state_not_from_title">Nicht von diesem Shader</string>
 	<string name="state_not_from">„%1$s“ wurde aus %2$s gespeichert und kann hier nicht laufen.</string>
@@ -1086,6 +1088,9 @@
 	<string name="state_unreadable_title">%s kann nicht gelesen werden</string>
 	<string name="state_newer_title">Von einer neueren Version gespeichert</string>
 	<string name="state_not_opened_title">%s kann nicht geöffnet werden</string>
+	<string name="state_not_kept">Was gerade läuft, konnte nicht aufgehoben werden. Es wurde nichts geöffnet.</string>
+	<string name="state_not_kept_full">Was gerade läuft, konnte nicht aufgehoben werden, weil das Gerät voll ist. Es wurde nichts geöffnet.</string>
+	<string name="state_not_read">Die Datei konnte nicht gelesen werden. Vielleicht wurde sie verschoben oder gelöscht.</string>
 	<string name="state_none">Diese Datei enthält keinen gespeicherten Zustand eines Shaders.</string>
 	<string name="state_damaged">Dieser Zustand ist beschädigt oder unvollständig. Er kann nicht geöffnet werden.</string>
 	<string name="state_newer">Dieser Zustand wurde von einem neueren Shader Editor gespeichert. Aktualisiere die App, um ihn zu öffnen.</string>

@@ -22,7 +22,6 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.ShaderState;
 import de.markusfisch.android.shadereditor.opengl.ShaderStateFile;
 import de.markusfisch.android.shadereditor.opengl.StateRefused;
-import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
@@ -43,14 +42,9 @@ import de.markusfisch.android.shadereditor.widget.RenameDialog;
  */
 public final class StateActions implements FullScreen.Saving {
 	/** The ending of a saved state. */
-	public static final String SUFFIX = FileKind.STATE;
+	public static final String SUFFIX = ".state";
 	// Of a message with something to tap (LibraryScreen.tellReadOnly).
 	private static final int ACTION_MILLIS = 10000;
-
-	/** Runs the shader at path of the folder key. */
-	interface Opener {
-		void open(@NonNull String key, @NonNull ProjectPath path);
-	}
 
 	/** What became of Save or Open, in the words of the screen that shows it. */
 	record Answer(@StringRes int said, @Nullable String word,
@@ -68,37 +62,79 @@ public final class StateActions implements FullScreen.Saving {
 		}
 
 		static Answer failed(@NonNull String key, @NonNull String reason) {
-			return reason.contains("No space left on device")
+			return isFull(reason)
 					? new Answer(R.string.state_phone_full, null, null, 0, key,
 							null)
 					: new Answer(R.string.state_not_saved, reason, null, 0,
 							key, null);
 		}
+
+		static Answer refused(@NonNull String key,
+				@NonNull StateRefused refused) {
+			return new Answer(0, null, refused, 0, key, null);
+		}
+	}
+
+	// A state asked for: of running of the folder key, for a file of its
+	// own or for a copy.
+	private static final class Wish {
+		final String key;
+		final ProjectPath running;
+		final boolean copy;
+		// What the file is called, and what it says it is from.
+		final String stem;
+		final String from;
+		// Whether the view of the screen there is was asked.
+		boolean asked;
+
+		Wish(@NonNull String key, @NonNull ProjectPath running, boolean copy,
+				@NonNull String stem, @NonNull String from) {
+			this.key = key;
+			this.running = running;
+			this.copy = copy;
+			this.stem = stem;
+			this.from = from;
+		}
 	}
 
 	/** What a turn keeps: a file is written on, and its answer told after. */
 	public static final class Model extends ViewModel {
-		// The view that is asked for a state, until it came.
+		// Never cleared: what comes while no screen is there is kept here.
+		final Handler main = new Handler(Looper.getMainLooper());
+		// Until its state came. A view that goes before tells nothing: the
+		// next one is asked, once it draws.
 		@Nullable
-		private Object asked;
+		private Wish wish;
+		@Nullable
+		private Carried carried;
 		private boolean writing;
 		@Nullable
 		private Answer answer;
 		private boolean told = true;
 		@Nullable
 		private StateActions screen;
+		final StateOpening.Kept opening = new StateOpening.Kept();
 
-		private void answer(@NonNull Answer answer) {
+		void answer(@NonNull Answer answer) {
 			this.answer = answer;
 			writing = false;
 			told = false;
 			tell();
 		}
 
-		private void tell() {
-			if (screen != null && !told) {
+		void tell() {
+			if (screen == null) {
+				return;
+			} else if (!told) {
 				told = true;
 				screen.tell(answer);
+			}
+			screen.opening.tell();
+		}
+
+		void look() {
+			if (screen != null) {
+				screen.look();
 			}
 		}
 	}
@@ -125,13 +161,10 @@ public final class StateActions implements FullScreen.Saving {
 	private final FullScreen fullScreen;
 	// The file in the editor, null where none of a folder is.
 	private final Supplier<ProjectFile> open;
-	// Hears of a folder with a new, renamed or deleted file.
+	// Hears of a folder with a new or renamed file.
 	private final Consumer<String> changed;
-	private final StateOpening opening;
 	private final Model model;
-	private final Handler main = new Handler(Looper.getMainLooper());
-	@Nullable
-	private Carried carried;
+	private final StateOpening opening;
 	@Nullable
 	private Snackbar said;
 
@@ -140,7 +173,7 @@ public final class StateActions implements FullScreen.Saving {
 			@NonNull FullScreen fullScreen,
 			@NonNull Supplier<ProjectFile> open,
 			@NonNull Consumer<String> changed,
-			@NonNull Opener openShader, @NonNull Runnable started) {
+			@NonNull Consumer<ProjectPath> delete) {
 		this.activity = activity;
 		this.holds = holds;
 		this.view = view;
@@ -149,37 +182,13 @@ public final class StateActions implements FullScreen.Saving {
 		this.changed = changed;
 		model = new ViewModelProvider(activity).get(Model.class);
 		model.screen = this;
-		opening = new StateOpening(activity, holds, view, open,
-				new StateOpening.Host() {
-					@Override
-					public void openShader(@NonNull String key,
-							@NonNull ProjectPath path) {
-						openShader.open(key, path);
-					}
-
-					@Override
-					public void started() {
-						started.run();
-					}
-
-					@Override
-					public void answer(@NonNull Answer answer) {
-						model.answer(answer);
-					}
-
-					@Override
-					public void changed(@NonNull String key) {
-						changed.accept(key);
-						look();
-					}
-				});
+		opening = new StateOpening(activity, holds, view, open, delete, model);
 		// Of the screen before this one, once this is made.
-		main.post(model::tell);
+		model.main.post(model::tell);
 		fullScreen.setSaving(this);
 	}
 
 	void destroy() {
-		main.removeCallbacksAndMessages(null);
 		opening.destroy();
 		// A turn tells it again, as its Undo is not to be lost.
 		if (said != null && said.isShownOrQueued()) {
@@ -188,9 +197,12 @@ public final class StateActions implements FullScreen.Saving {
 		if (model.screen == this) {
 			model.screen = null;
 		}
-		// Its view tells nothing anymore.
-		if (model.asked == view) {
-			model.asked = null;
+		if (model.wish != null) {
+			model.wish.asked = false;
+		}
+		// A copy that is still made is shown by no other screen.
+		if (model.carried != null && model.carried.key == null) {
+			model.carried = null;
 		}
 	}
 
@@ -210,7 +222,7 @@ public final class StateActions implements FullScreen.Saving {
 
 	@Override
 	public void open() {
-		if (model.asked == null) {
+		if (model.wish == null) {
 			opening.choose();
 		}
 	}
@@ -223,16 +235,9 @@ public final class StateActions implements FullScreen.Saving {
 		}
 	}
 
-	/** Opens the state in the file at path of the folder key. */
-	void openFile(@NonNull String key, @NonNull ProjectPath path) {
-		if (model.asked == null) {
-			opening.openFile(key, path);
-		}
-	}
-
 	@Override
 	public void save() {
-		if (!canSave() || model.asked != null || model.writing ||
+		if (!canSave() || model.wish != null || model.writing ||
 				opening.isBusy()) {
 			return;
 		}
@@ -248,17 +253,8 @@ public final class StateActions implements FullScreen.Saving {
 			return;
 		}
 		String name = project.name();
-		String from = from(holds.projects(), project, running);
-		take((state, refused, picture) -> {
-			if (state != null) {
-				write(key, running, stem(running, name), from,
-						state.seenFrom(running), picture, null);
-			} else {
-				model.answer(refused != null
-						? new Answer(0, null, refused, 0, key, null)
-						: Answer.failed(key, "the shader has not drawn yet"));
-			}
-		});
+		ask(new Wish(key, running, false, stem(running, name),
+				from(holds.projects(), project, running)));
 	}
 
 	// Which shader it is, for a person to read.
@@ -269,14 +265,76 @@ public final class StateActions implements FullScreen.Saving {
 				? running.toString() : project.name() + "/" + running;
 	}
 
-	// Taken on the GL thread; taken hears on this one, unless the screen
-	// went before.
-	private void take(@NonNull ShaderViewManager.StateListener taken) {
-		model.asked = view;
-		view.takeState((state, refused, picture) -> main.post(() -> {
-			model.asked = null;
-			taken.onState(state, refused, picture);
-		}));
+	/** A frame was drawn: what a turn cut short is asked for again. */
+	void drawn() {
+		look();
+		if (canSave()) {
+			opening.drawn();
+		}
+		Wish wish = model.wish;
+		if (wish == null || wish.asked || !canSave()) {
+			return;
+		} else if (runs(wish)) {
+			ask(wish);
+		} else {
+			model.wish = null;
+			model.answer(notRunning(wish));
+		}
+	}
+
+	// Taken on the GL thread.
+	private void ask(@NonNull Wish wish) {
+		model.wish = wish;
+		wish.asked = true;
+		view.takeState((state, refused, picture) -> model.main.post(() ->
+				taken(wish, state, refused, picture)));
+	}
+
+	// This screen may have gone meanwhile.
+	private void taken(@NonNull Wish wish, @Nullable ShaderState state,
+			@Nullable StateRefused refused, @Nullable byte[] picture) {
+		StateActions now = model.screen;
+		if (model.wish != wish ||
+				now != this && state == null && refused == null ||
+				now == null && wish.copy) {
+			// It came already, or the next screen asks.
+			return;
+		}
+		model.wish = null;
+		if (refused != null) {
+			model.answer(Answer.refused(wish.key, refused));
+		} else if (state == null || now != null && !now.runs(wish)) {
+			// Else the state of another shader would get its name.
+			model.answer(notRunning(wish));
+		} else if (wish.copy) {
+			now.open.get().copyElsewhere();
+			model.carried = new Carried(state.seenFrom(wish.running),
+					picture);
+		} else {
+			write(wish.key, wish.running, wish.stem, wish.from,
+					state.seenFrom(wish.running), picture, null);
+		}
+	}
+
+	private boolean runs(@NonNull Wish wish) {
+		return runs(open.get(), wish.key, wish.running);
+	}
+
+	// Whether running of the folder key runs, file being the one open.
+	static boolean runs(@Nullable ProjectFile file, @NonNull String key,
+			@NonNull ProjectPath running) {
+		return file != null && file.getProject().id().equals(key) &&
+				running.equals(file.getProject().running());
+	}
+
+	static boolean isFull(@Nullable String reason) {
+		return reason != null && reason.contains("No space left on device");
+	}
+
+	@NonNull
+	private static Answer notRunning(@NonNull Wish wish) {
+		return new Answer(R.string.state_not_running,
+				wish.running.getFileName(), null, 0, wish.key, null);
 	}
 
 	// state is as seen from running; instead is told where it is saved, if
@@ -301,7 +359,7 @@ public final class StateActions implements FullScreen.Saving {
 				}
 				if (model.screen != null) {
 					model.screen.changed.accept(key);
-					model.screen.look();
+					model.look();
 				}
 				model.answer(instead != null ? instead
 						: Answer.saved(key, made[0]));
@@ -405,10 +463,8 @@ public final class StateActions implements FullScreen.Saving {
 
 	private void act(@NonNull Answer answer) {
 		if (answer.action() == R.string.undo) {
-			ProjectFile file = open.get();
-			if (file != null && file.getProject().id().equals(answer.key()) &&
-					answer.file().equals(file.getProject().running())) {
-				opening.undo();
+			if (runs(open.get(), answer.key(), answer.file())) {
+				opening.open(null);
 			}
 		} else if (answer.file() != null) {
 			rename(answer.key(), answer.file());
@@ -473,48 +529,54 @@ public final class StateActions implements FullScreen.Saving {
 	private void copy(@NonNull String key) {
 		ProjectFile file = open.get();
 		if (file == null || !file.getProject().id().equals(key) ||
-				model.asked != null) {
+				model.wish != null) {
 			return;
 		}
 		ProjectPath running = file.getProject().running();
-		take((state, refused, picture) -> {
-			if (open.get() == file) {
-				carried = state != null && running != null
-						? new Carried(state.seenFrom(running), picture)
-						: null;
-				file.copyElsewhere();
-			}
-		});
+		if (running == null) {
+			file.copyElsewhere();
+		} else {
+			ask(new Wish(key, running, true, "", ""));
+		}
 	}
 
-	/** The copy is made and shows shown of the folder key, or, null, not. */
-	void copied(@Nullable String key, @Nullable ProjectPath shown) {
-		if (key == null) {
-			carried = null;
-		} else if (carried != null) {
-			carried.key = key;
-			carried.shown = shown;
+	/** A copy is asked for, by whomever: it takes no other's state along. */
+	void copying() {
+		model.carried = null;
+	}
+
+	/** The copy is made and shows shown of the folder key. */
+	void copied(@NonNull String key, @NonNull ProjectPath shown) {
+		if (model.carried != null) {
+			model.carried.key = key;
+			model.carried.shown = shown;
 		}
 	}
 
 	/** The plan of running of file was set: a copy goes on as it was. */
 	void ran(@NonNull ProjectFile file, @NonNull ProjectPath running) {
-		opening.ran(file, running);
-		Carried copy = carried;
+		Carried copy = model.carried;
 		if (copy == null || copy.key == null) {
 			return;
 		}
-		carried = null;
 		OpenProject project = file.getProject();
 		String key = project.id();
 		if (!key.equals(copy.key) || !file.getPath().equals(copy.shown)) {
+			// It runs before its file is shown.
 			return;
 		}
+		String stem = stem(running, project.name());
 		view.startFrom(copy.state.runBy(running), refused ->
-				main.post(() -> write(key, running, stem(running,
-						project.name()), running.toString(), copy.state,
-						copy.picture, refused != null && !refused.isOvertaken()
-								? new Answer(0, null, refused, 0, key, null)
-								: null)));
+				model.main.post(() -> {
+			boolean overtaken = refused != null && refused.isOvertaken();
+			if (model.carried != copy || overtaken && model.screen != this) {
+				// The next screen starts it.
+				return;
+			}
+			model.carried = null;
+			write(key, running, stem, running.toString(), copy.state,
+					copy.picture, refused != null && !overtaken
+							? Answer.refused(key, refused) : null);
+		}));
 	}
 }

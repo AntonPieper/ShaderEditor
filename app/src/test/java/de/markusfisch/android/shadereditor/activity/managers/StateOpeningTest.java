@@ -1,10 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -18,15 +15,16 @@ import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
-import de.markusfisch.android.shadereditor.opengl.ShaderState;
 import de.markusfisch.android.shadereditor.opengl.States;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
-// What Open lists, which shader a state is opened in, and what ran before.
+// What Open lists, and which shader a state is from.
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class StateOpeningTest {
@@ -51,96 +49,91 @@ public class StateOpeningTest {
 		assertEquals(List.of(), saved(ProjectPath.of("Gone/main.frag")));
 	}
 
+	// Two loose shaders with the same targets fit each other, and only the
+	// name in the state tells them apart.
 	@Test
-	public void aStateIsOpenedInTheShaderItIsFrom() throws IOException {
-		folder.newFolder("Pond");
-		file("Pond/main.frag", 1000);
-		file("Pond/rain.frag", 1000);
-		var state = ProjectPath.of("Pond/Pond 1.state");
-		var rain = ProjectPath.of("Pond/rain.frag");
-		// The folder was renamed since.
-		assertEquals(POND, shaderOf(state, "Lake/main.frag", rain));
-		assertEquals(POND, shaderOf(state, "Lake/main.frag", null));
-		// The file was: what runs beside it may be it.
-		assertEquals(rain, shaderOf(state, "Pond/old.frag", rain));
-		assertNull(shaderOf(state, "Pond/old.frag",
-				ProjectPath.of("Sea/main.frag")));
-		assertNull(shaderOf(state, null, null));
-		assertNull(shaderOf(state, "Pond/..", null));
+	public void theStateOfAnotherShaderIsNotListed() throws Exception {
+		file("Sand.frag", 1);
+		file("Trails.frag", 1);
+		state("Sand 1.state", "Sand.frag");
+		state("Trails 1.state", "Trails.frag");
+		state("mine.state", "Trails.frag");
+		state("theirs.state", "Sand.frag");
+		assertEquals(List.of("Trails 1.state", "mine.state"),
+				sorted(ProjectPath.of("Trails.frag")));
+		assertEquals(List.of("Sand 1.state", "theirs.state"),
+				sorted(ProjectPath.of("Sand.frag")));
+		// Sand is Dunes now, and has its own.
+		assertTrue(new File(folder.getRoot(), "Sand.frag").renameTo(
+				new File(folder.getRoot(), "Dunes.frag")));
+		assertEquals(List.of("Sand 1.state", "theirs.state"),
+				sorted(ProjectPath.of("Dunes.frag")));
 	}
 
 	@Test
-	public void whatRanBeforeStaysOverTheProcessUntilTheNextStarts()
-			throws Exception {
-		var before = new KeptBefore(folder.getRoot());
-		assertFalse(before.has("key", POND));
-		before.put(States.of(1), "Pond", new byte[]{7});
-		// Not before the other has started.
-		assertFalse(before.has("key", POND));
-		before.take("key", POND);
-
-		before = new KeptBefore(folder.getRoot());
-		assertTrue(before.has("key", POND));
-		assertTrue(before.left("key", POND) > 0);
-		assertArrayEquals(new byte[]{7}, before.picture("key", POND));
-		assertEquals(States.bytes(1), States.bytes(before.read("key", POND)));
-		assertFalse(before.has("other", POND));
-
-		// One that is refused leaves it.
-		before.put(States.of(2), "Pond", null);
-		before.drop();
-		assertEquals(States.bytes(1), States.bytes(before.read("key", POND)));
-
-		// Before is opened: what ran takes its place.
-		before.put(States.of(2), "Pond", null);
-		ShaderState first = before.read("key", POND);
-		before.take("key", POND);
-		assertEquals(States.bytes(1), States.bytes(first));
-		assertEquals(States.bytes(2), States.bytes(before.read("key", POND)));
-		assertNull(before.picture("key", POND));
+	public void aStateCopiedIntoAnotherFolderIsOfTheOther()
+			throws IOException {
+		folder.newFolder("Sand");
+		folder.newFolder("Trails");
+		folder.newFolder("Art", "Sand");
+		file("Sand/main.frag", 1);
+		file("Trails/main.frag", 1);
+		file("Trails/rain.frag", 1);
+		assertTrue(other("Sand/main.frag", "Trails/main.frag"));
+		assertTrue(other("Trails/rain.frag", "Trails/main.frag"));
+		assertFalse(other("Sand/main.frag", "Sand/main.frag"));
+		// Moved, and renamed since.
+		assertFalse(other("Sand/main.frag", "Art/Sand/main.frag"));
+		assertFalse(other("Dunes/main.frag", "Sand/main.frag"));
+		assertFalse(other("Dunes.frag", "Trails/main.frag"));
+		assertFalse(other(null, "Trails/main.frag"));
+		assertFalse(other("..", "Trails/main.frag"));
 	}
 
 	@Test
-	public void ofManyShadersThoseOpenedInLastAreKept() throws Exception {
-		var before = new KeptBefore(folder.getRoot());
-		for (int i = 0; i < 13; ++i) {
-			var shader = ProjectPath.of(i + ".frag");
-			before.put(States.of(i), "Pond", null);
-			before.take("key", shader);
-			File[] kept = new File(folder.getRoot(), "before").listFiles();
-			for (File file : kept) {
-				// So that each is older than the next.
-				assertTrue(file.setLastModified(file.lastModified() - 10000));
-			}
-		}
-		assertFalse(before.has("key", ProjectPath.of("2.frag")));
-		assertTrue(before.has("key", ProjectPath.of("3.frag")));
-		assertTrue(before.has("key", ProjectPath.of("12.frag")));
+	public void inAFolderFromElsewhereItsNameStandsBefore()
+			throws IOException {
+		folder.newFolder("Sand");
+		file("main.frag", 1);
+		file("rain.frag", 1);
+		file("Sand/main.frag", 1);
+		var files = new DirectoryProjectFiles(folder.getRoot());
+		var main = ProjectPath.of("main.frag");
+		assertFalse(StateOpening.isOther(files, "Pond/main.frag", main,
+				"Pond"));
+		assertFalse(StateOpening.isOther(files, "Pond/main.frag", main,
+				"Lake"));
+		assertTrue(StateOpening.isOther(files, "Pond/rain.frag", main,
+				"Pond"));
+		assertTrue(StateOpening.isOther(files, "Pond/Sand/main.frag", main,
+				"Pond"));
 	}
 
-	@Test
-	public void whereNothingCanBeKeptItSaysSo() throws IOException {
-		var none = new KeptBefore(folder.newFile("file"));
-		assertThrows(IOException.class,
-				() -> none.put(States.of(1), "Pond", null));
-		assertFalse(none.has("key", POND));
-		assertNull(none.picture("key", POND));
+	private boolean other(String from, String running) {
+		return StateOpening.isOther(
+				new DirectoryProjectFiles(folder.getRoot()), from,
+				ProjectPath.of(running), null);
 	}
 
-	private ProjectPath shaderOf(ProjectPath state, String from,
-			ProjectPath running) {
-		return StateOpening.shaderOf(
-				new DirectoryProjectFiles(folder.getRoot()), state, from,
-				running);
+	private List<String> sorted(ProjectPath running) {
+		List<String> names = saved(running);
+		Collections.sort(names);
+		return names;
 	}
 
 	private List<String> saved(ProjectPath running) {
 		List<String> names = new ArrayList<>();
 		for (var one : StateOpening.saved(
-				new DirectoryProjectFiles(folder.getRoot()), running)) {
+				new DirectoryProjectFiles(folder.getRoot()), running, null,
+				false)) {
 			names.add(one.path().toString());
 		}
 		return names;
+	}
+
+	private void state(String path, String from) throws Exception {
+		Files.write(new File(folder.getRoot(), path).toPath(),
+				States.file(1, from));
 	}
 
 	private void file(String path, long modified) throws IOException {

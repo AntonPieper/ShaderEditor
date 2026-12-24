@@ -21,9 +21,6 @@ public enum FileKind {
 			new Format("JPEG", new int[]{0xff, 0xd8, 0xff}, ".jpg", ".jpeg"),
 	};
 
-	/** The ending of a saved state of a shader. */
-	public static final String STATE = ".state";
-
 	/** How many of its first bytes tell whether a file is a picture. */
 	public static final int HEAD = 8;
 
