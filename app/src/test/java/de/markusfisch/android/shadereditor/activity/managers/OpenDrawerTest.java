@@ -3,19 +3,31 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import android.net.Uri;
+
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.fragment.LibraryBackup;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -27,6 +39,13 @@ public class OpenDrawerTest extends DrawerOnScreen {
 	private static final String TEXT = "void main() {}\n";
 
 	private int before;
+
+	// Those of the test before, whose library is gone.
+	@Before
+	public void forget() {
+		ReflectionHelpers.setStaticField(LibraryBackup.class, "projects",
+				null);
+	}
 
 	// The drawer open at the first level, with a shader in a folder.
 	private void opened() throws IOException {
@@ -69,9 +88,64 @@ public class OpenDrawerTest extends DrawerOnScreen {
 		return section("Last opened").link();
 	}
 
+	private void importZip() throws IOException {
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+			for (String name : List.of("Reef.frag", "Tide.frag")) {
+				zip.putNextEntry(new ZipEntry(name));
+				zip.write(TEXT.getBytes(StandardCharsets.UTF_8));
+				zip.closeEntry();
+			}
+		}
+		Uri uri = Uri.parse("content://elsewhere/library.zip");
+		Shadows.shadowOf(screen.getContentResolver())
+				.registerInputStreamSupplier(uri, () ->
+						new ByteArrayInputStream(bytes.toByteArray()));
+		LibraryBackup.importFile(screen, uri);
+		Screens.until("the import ended", () -> new File(library,
+				"Tide.frag").exists() && !ReflectionHelpers
+				.<Boolean>getStaticField(LibraryBackup.class, "running"));
+		work();
+	}
+
 	private void assertThere(String... names) {
 		List<String> there = names();
 		assertTrue(there.toString(), there.containsAll(List.of(names)));
+	}
+
+	@Test
+	public void anImportIsListedAtOnce() throws IOException {
+		opened();
+		importZip();
+		assertThere("Reef.frag", "Tide.frag");
+		assertEquals(before + 2, said());
+		assertEquals("All " + (before + 2), all());
+	}
+
+	@Test
+	public void anImportIsThereAfterExamplesWereShown() throws IOException {
+		opened();
+		Level mine = browser.level();
+		browser.go(Level.root(ReflectionHelpers.getField(drawer,
+				"examplesKey")));
+		work();
+		importZip();
+		browser.go(mine);
+		work();
+		assertThere("Reef.frag", "Tide.frag");
+		assertEquals(before + 2, said());
+	}
+
+	// The screen turned while it ran.
+	@Test
+	public void anImportIsListedOnTheScreenThereIs() throws IOException {
+		opened();
+		NavigationDrawer gone = drawer;
+		start();
+		reopen();
+		gone.destroy();
+		importZip();
+		assertThere("Reef.frag", "Tide.frag");
 	}
 
 	// Another app put them there: the list has them when the drawer opens
