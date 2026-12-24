@@ -295,6 +295,9 @@ final class Deciding {
 				: left > -1
 				? activity.getString(R.string.git_mark_left, left + 1)
 				: activity.getString(R.string.git_no_conflicts));
+		// With a width by weight it would keep that of the text before, by
+		// which the bar decides whether one row is enough.
+		view(R.id.git_bar_state).requestLayout();
 		this.<TextView>view(R.id.git_bar_next).setText(count > 0
 				? R.string.git_next_conflict
 				: left > -1
@@ -416,6 +419,10 @@ final class Deciding {
 	void edit(String repository, String path) {
 		coming = ProjectPath.parse(repository + "/" + path).value();
 		git.host.edit(coming);
+		if (Objects.equals(coming, path)) {
+			// It was there already.
+			update();
+		}
 	}
 
 	// Then gets the merge as it is with the text saved.

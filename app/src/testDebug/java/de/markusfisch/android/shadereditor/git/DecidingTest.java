@@ -133,6 +133,9 @@ public class DecidingTest {
 		press(R.id.git_bar_phone);
 		assertEquals("No conflicts left", state());
 		assertEquals("Save, next file", text(R.id.git_bar_next));
+		layout();
+		assertEquals("not beside the button, where it is cut", 1,
+				this.<TextView>view(R.id.git_bar_state).getLineCount());
 		assertEquals(SUN.replace("a = 1.", "a = 2.").replace("b = 1.",
 				"b = 3."), document().text().toString());
 		press(R.id.git_bar_next);
@@ -176,6 +179,20 @@ public class DecidingTest {
 		assertEquals(code[1] + code().getHeight(), bar[1]);
 		assertEquals(view(R.id.git_bar_phone).getTop(),
 				view(R.id.git_bar_both).getTop());
+	}
+
+	@Test
+	public void fromTheSheetToTheFileThatIsOpen() {
+		start();
+		press(R.id.git_bar_down);
+		menu("All files…");
+		Screens.until("the sheet", () -> git().merge.dialog != null);
+		assertEquals("Conflict 2 of 2", state());
+		((ViewGroup) git().merge.dialog.findViewById(R.id.git_conflicts))
+				.getChildAt(0).findViewById(R.id.git_file_row).performClick();
+		Screens.until("the first conflict", () ->
+				git().merge.dialog == null &&
+						"Conflict 1 of 2".equals(state()));
 	}
 
 	@Test
