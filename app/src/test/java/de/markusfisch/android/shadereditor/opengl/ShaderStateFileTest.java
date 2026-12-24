@@ -256,7 +256,7 @@ public class ShaderStateFileTest {
 			clocks.put(file, clock);
 			var past = one.pasts().get(0);
 			pasts.add(new ShaderState.Past(file, past.size(), past.formats(),
-					past.locations(), past.completed(), null));
+					past.locations(), past.completed(), null, true));
 		}
 		var back = read(bytes(new ShaderState(null, null, pasts, clocks,
 				one.clock, 0, null)));
@@ -269,7 +269,7 @@ public class ShaderStateFileTest {
 				null, one.pasts(), clocks, one.clock, 0, null)));
 		var past = one.pasts().get(0);
 		pasts.add(new ShaderState.Past(more, past.size(), past.formats(),
-				past.locations(), past.completed(), null));
+				past.locations(), past.completed(), null, true));
 		assertRefused(R.string.state_damaged, bytes(new ShaderState(null,
 				null, pasts, one.clocks, one.clock, 0, null)));
 	}
@@ -367,7 +367,7 @@ public class ShaderStateFileTest {
 		return new ShaderState.Past(ProjectPath.of("sim.frag"), size,
 				List.of(formats), locations,
 				texels(size, formats, levels),
-				held ? texels(size, formats, levels) : null);
+				held ? texels(size, formats, levels) : null, true);
 	}
 
 	@NonNull

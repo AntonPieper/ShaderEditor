@@ -87,6 +87,34 @@ public class StateGoesOnTest extends StateFixture {
 		assertEquals(0f, value("frame"), 0f);
 	}
 
+	// Paused, also without a past: the picture left, its time and frame.
+	// Paused just after a frame that may be on the screen only.
+	@Test
+	public void aPausedPictureWithoutAPastStaysWhereItStood() {
+		for (int drawnPaused = 0; drawnPaused < 2; ++drawnPaused) {
+			engine = engine();
+			show(prepare("main.frag", lines("uniform float time;",
+					"uniform int frame;",
+					"void main() { gl_FragColor = vec4(time, frame, 0, 1); }")),
+					3);
+			float time = value("time");
+			float number = value("frame");
+			engine.setPaused(true);
+			if (drawnPaused > 0) {
+				frame();
+			}
+			pause();
+			resume();
+			assertEquals(number, value("frame"), 0f);
+			assertEquals(time, value("time"),
+					1e-6f);
+			engine.step();
+			frame();
+			assertEquals(number + 1, value("frame"), 0f);
+			engine.setPaused(false);
+		}
+	}
+
 	@Test
 	public void aDeviceThatCannotReadBackStartsAnew() {
 		show(sim(""), 3);
@@ -246,12 +274,10 @@ public class StateGoesOnTest extends StateFixture {
 		engine.onSurfaceChanged(8, 4);
 		int from = device.draws.size();
 		frame();
-		// main.frag, which has no past, at the frame it stood at, and the
-		// surface: sim.frag is not drawn.
-		var drawn = device.draws.subList(from, device.draws.size());
-		assertEquals(2, drawn.size());
-		assertEquals(2f, drawn.get(0).uniforms().get("frame")[0], 0f);
-		assertEquals(0, drawn.get(1).target());
+		// Only the surface: main.frag's picture was kept, so neither file
+		// is drawn.
+		assertEquals(from + 1, device.draws.size());
+		assertEquals(0, device.draws.get(from).target());
 		engine.step();
 		frame();
 		assertEquals(3f, last("state")[2], 0f);
@@ -351,10 +377,14 @@ public class StateGoesOnTest extends StateFixture {
 		var previous = new float[8 * 4 * 4];
 		java.util.Arrays.fill(previous, 1f);
 		device.texels.put(readBy("before"), previous);
+		var picture = write("rgba8", output("before"));
 		pause();
 		resume();
-		assertTexels("presented", previous,
-				device.texels.get(readBy("before")));
+		assertTexels("presented", picture, presented());
+		// A tuned value draws the frame again, from what it read.
+		engine.applyTuning();
+		frame();
+		assertTexels("read", previous, device.texels.get(readBy("before")));
 		// What comes back with it draws no pass again, only the surface.
 		int from = device.draws.size();
 		engine.continuePlan(plan, 1f, "main.frag", List.of(), null);
@@ -422,12 +452,13 @@ public class StateGoesOnTest extends StateFixture {
 										"texture2D(m, vec2(0.0))")), 3);
 		engine.setPaused(true);
 		frame();
-		var picture = write("rgba8", readBy("shown"));
+		var picture = write("rgba8", output("shown"));
 		pause();
 		int from = device.draws.size();
 		resume();
 		assertEquals(0, drawsOf("before", from));
-		assertTexels("shown", picture, device.texels.get(readBy("shown")));
+		assertEquals(0, drawsOf("shown", from));
+		assertTexels("shown", picture, presented());
 	}
 
 	// The host sets the broken text again as it comes back.
