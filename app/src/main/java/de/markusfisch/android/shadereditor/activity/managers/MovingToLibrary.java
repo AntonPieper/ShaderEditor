@@ -20,6 +20,7 @@ import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.widget.LibrarySheet;
+import de.markusfisch.android.shadereditor.widget.Message;
 
 /**
  * To library: from the functions selected in the editor to a library of
