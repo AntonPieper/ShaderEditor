@@ -42,7 +42,7 @@ public class LineCompletionTest {
 						"[define, default, degrees, determinant]"},
 				{"float time2;\nvoid main() { tim", "[time2, time]"},
 				{"x \\\nfl", FL},
-				{"a \uD83D\uDE00b", "[bitCount, bitfieldExtract, bitfieldInsert, bitfieldReverse, bool, break, bvec2, bvec3, bvec4]"},
+				{"a \uD83D\uDE00b", "[bool, break, bvec2, bvec3, bvec4]"},
 		};
 		for (String[] c : cases) {
 			String text = c[0];

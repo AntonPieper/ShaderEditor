@@ -843,7 +843,7 @@ final class CodeViewSourceEditor {
 		if (!set) {
 			dimmed.clear();
 		}
-		language = language;
+		this.language = language;
 		view.invalidate();
 	}
 

@@ -33,10 +33,12 @@ record PlanSource(
 	private static final float DEFAULT_FTIME_MAX = 3f;
 	// The macro whose number is the period of ftime.
 	static final String FTIME_PERIOD = "FTIME_PERIOD";
-	// Words GLSL ES 3.10 keeps for these.
+	// Words GLSL ES 3.10 keeps for what the app binds nothing to.
 	private static final Pattern UNOFFERED = Pattern.compile(
 			"\\b([iu]?image(2D|3D|Cube|2DArray)|atomic_uint|buffer|" +
 					"local_size_[xyz])\\b");
+	private static final Pattern MULTISAMPLE = Pattern.compile(
+			"\\b[iu]?sampler2DMS(Array)?\\b");
 
 	// Returns null and adds why when this context cannot compile it.
 	@Nullable
@@ -176,14 +178,15 @@ record PlanSource(
 	@NonNull
 	private static String needs(int version, int language) {
 		return "#version " + version + " es needs OpenGL ES " +
-				CompiledSource.openGlEs(version) + ", but this device only " +
+				(version == 310 || version == 320
+						? CompiledSource.openGlEs(version) : "3.0") + ", but this device only " +
 				"has OpenGL ES " + (language < 300 ? "2.0"
 				: CompiledSource.openGlEs(language));
 	}
 
-	// GLSL ES 3.10 also has compute shaders, images and storage buffers,
-	// which the app binds nothing to: the first line of code that asks for
-	// one, or null. Not inside a conditional block, which may be left out.
+	// GLSL ES 3.10 also has compute shaders, images, storage buffers and
+	// multisample textures, which the app has none of: the first line of
+	// code that asks for one, or null. Not inside a conditional block, which may be left out.
 	@Nullable
 	private static ProjectDiagnostic unoffered(@NonNull PreprocessorScan scan,
 			int version, @NonNull SourceMap sourceMap,
@@ -195,8 +198,10 @@ record PlanSource(
 		var code = scan.code();
 		int next = 0;
 		int depth = 0;
+		// The last line of the directive read last, which a backslash or a
+		// comment may carry on.
+		int directive = 0;
 		for (int i = 0; i < code.size(); ++i) {
-			boolean directive = false;
 			while (next < directives.size() &&
 					directives.get(next).line() <= i + 1) {
 				var at = directives.get(next++);
@@ -206,15 +211,21 @@ record PlanSource(
 					default -> {
 					}
 				}
-				directive |= at.line() == i + 1;
+				directive = at.end();
 			}
-			if (depth <= 0 && !directive &&
-					UNOFFERED.matcher(code.get(i)).find()) {
+			if (depth > 0 || i < directive) {
+				continue;
+			}
+			String message = UNOFFERED.matcher(code.get(i)).find()
+					? "The app has no compute shaders, images or storage " +
+					"buffers"
+					: MULTISAMPLE.matcher(code.get(i)).find()
+					? "The app has no multisample textures"
+					: null;
+			if (message != null) {
 				SourceLocation at = sourceMap.locate(i + 1);
 				return new ProjectDiagnostic(
-						ProjectDiagnostic.Severity.ERROR,
-						"The app has no compute shaders, images or storage " +
-								"buffers",
+						ProjectDiagnostic.Severity.ERROR, message,
 						at != null ? at.file() : file,
 						at != null ? at.line() : 0);
 			}

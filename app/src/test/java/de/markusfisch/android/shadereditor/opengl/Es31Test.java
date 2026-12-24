@@ -102,6 +102,36 @@ public class Es31Test {
 				"uniform sampler2D buffer;", "void main() {}")));
 	}
 
+	// The engine would set no unit for one, and GL would draw nothing.
+	@Test
+	public void aMultisampleSamplerIsRefused() {
+		for (String type : new String[]{"sampler2DMS", "usampler2DMS"}) {
+			assertEquals(type, List.of(error("main.frag", 2,
+					"The app has no multisample textures")),
+					refused(310, "main.frag", lines("#version 310 es",
+							"uniform highp " + type + " m;",
+							"void main() {}")));
+		}
+	}
+
+	@Test
+	public void aDirectiveGoesOnOverItsLines() {
+		assertNotNull(source(310, "main.frag", lines("#version 310 es",
+				"#define STORE(N) \\", "\tbuffer N { uint n; }",
+				"void main() {}")));
+		assertEquals(1, refused(310, "main.frag", lines("#version 310 es",
+				"#define A \\", "\t1", "buffer B { uint n; };",
+				"void main() {}")).size());
+	}
+
+	@Test
+	public void anyOtherVersionNeedsOpenGlEs3() {
+		assertEquals(List.of(error("main.frag", 1, "#version 330 es needs " +
+				"OpenGL ES 3.0, but this device only has OpenGL ES 2.0")),
+				refused(100, "main.frag", lines("#version 330 es",
+						"void main() {}")));
+	}
+
 	@Test
 	public void passesOf300And310MixWhereTheContextHasBoth() {
 		var preparation = prepare(

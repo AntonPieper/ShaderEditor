@@ -958,7 +958,7 @@ final class Parser {
 		} else if (!name(p)) {
 			miss(Nodes.MISSING);
 		} else if (at(1, Words.LEFT_PAREN)) {
-			int constants = version >= 300 ? Words.offset(s) : 0;
+			int constants = Words.offset(s, version);
 			value = names.add(Names.CALL, p++, 0);
 			// After the arguments, which may move the steps to a larger array.
 			int count = arguments(constants);

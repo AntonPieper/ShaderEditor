@@ -99,8 +99,8 @@ public class ConstantPlacesTest {
 				"textureGather(s, vec2(0.0), @2)",
 				"textureGatherOffset(s, vec2(0.0), ivec2(@1))",
 				"textureGatherOffset(s, vec2(0.0), ivec2(1), @2)"}) {
-			assertEquals(constant, Place.CONSTANT, es300(String.format(call,
-					constant)));
+			assertEquals(constant, Place.CONSTANT, of("#version 310 es\n" +
+					String.format(call, constant)));
 		}
 		for (String free : new String[]{
 				"textureGather(s, vec2(@0.5), 2)",
@@ -108,8 +108,19 @@ public class ConstantPlacesTest {
 				"textureOffset(s, vec2(0.0), ivec2(1), @0.5)",
 				"textureLodOffset(s, vec2(0.0), @0.5, ivec2(1))",
 				"textureLod(s, vec2(0.0), @0.5)"}) {
-			assertEquals(free, Place.FREE, es300(String.format(call, free)));
+			assertEquals(free, Place.FREE, of("#version 310 es\n" +
+					String.format(call, free)));
 		}
+	}
+
+	// Before 3.10 a textureGather is the shader's own.
+	@Test
+	public void theGathersAre310s() {
+		String own = "float textureGather(float a, float b, float c) " +
+				"{ return c; } void main() { textureGather(1.0, 2.0, @3.0); }";
+		assertEquals(Place.FREE, es300(own));
+		assertEquals(Place.CONSTANT, of("#version 310 es\nuniform sampler2D s; " +
+				"void main() { textureGather(s, vec2(0.0), @2); }"));
 	}
 
 	// A macro's text is compiled where the macro is invoked; one the

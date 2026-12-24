@@ -620,7 +620,7 @@
 	<string name="docs_builtin_constant">Eingebaute Konstante</string>
 	<string name="docs_es_both">GLSL ES 1.00 und 3.00</string>
 	<string name="docs_es_100">Nur GLSL ES 1.00</string>
-	<string name="docs_es_300">Nur GLSL ES 3.00</string>
+	<string name="docs_es_300">Ab GLSL ES 3.00</string>
 	<string name="docs_es_310">Ab GLSL ES 3.10</string>
 	<string name="docs_example">Beispiel</string>
 	<string name="a11y_takes">%1$s erwartet %2$s</string>

@@ -224,8 +224,7 @@ public class GlslCompletionTest {
 						"gl_FragDepth"),
 				complete("gl_Frag"));
 		assertEquals(Arrays.asList("texelFetch", "texelFetchOffset", "texture",
-						"texture2D", "texture2DProj", "textureCube", "textureGather",
-						"textureGatherOffset", "textureGrad",
+						"texture2D", "texture2DProj", "textureCube", "textureGrad",
 						"textureGradOffset", "textureLod", "textureLodOffset",
 						"textureOffset", "textureProj", "textureProjGrad",
 						"textureProjGradOffset", "textureProjLod", "textureProjLodOffset",
@@ -233,6 +232,21 @@ public class GlslCompletionTest {
 				complete("tex"));
 		// restrict cannot be used in an OpenGL ES fragment shader.
 		assertEquals(Collections.emptyList(), complete("res"));
+	}
+
+	// GLSL ES 3.10's words only in a text of it, and what only a fragment
+	// shader has in none of a vertex shader.
+	@Test
+	public void completeTheWordsOfTheTextsVersion() {
+		for (String older : new String[]{"", "#version 300 es\n"}) {
+			assertEquals(older, Collections.emptyList(),
+					completeAt(older + "bitC", (older + "bitC").length()));
+		}
+		String text = "#version 310 es\nbitC";
+		assertEquals(Arrays.asList("bitCount"),
+				completeAt(text, text.length()));
+		assertFalse(ShaderStage.VERTEX.has("gl_HelperInvocation"));
+		assertTrue(ShaderStage.FRAGMENT.has("gl_HelperInvocation"));
 	}
 
 	@Test
