@@ -8,6 +8,7 @@ import android.net.Uri;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -45,6 +46,13 @@ public class OpenDrawerTest extends DrawerOnScreen {
 	public void forget() {
 		ReflectionHelpers.setStaticField(LibraryBackup.class, "projects",
 				null);
+	}
+
+	// An import's result not answered is the process's: the next screen
+	// would be told it.
+	@After
+	public void answered() {
+		ReflectionHelpers.setStaticField(LibraryBackup.class, "untold", null);
 	}
 
 	// The drawer open at the first level, with a shader in a folder.
