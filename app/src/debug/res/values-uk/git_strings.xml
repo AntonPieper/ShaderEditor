@@ -61,6 +61,8 @@
 	<string name="git_commit_more">Коміт…</string>
 	<string name="git_commit">Коміт</string>
 	<string name="git_commit_to">%1$s, до %2$s</string>
+	<string name="git_looking">Пошук змін у %s…</string>
+	<string name="git_committing">Створення коміту…</string>
 	<string name="git_changed">змінено</string>
 	<string name="git_new">новий</string>
 	<string name="git_deleted">видалено</string>
@@ -77,7 +79,7 @@
 	<string name="git_nothing_to_commit">Немає змін для коміту</string>
 	<string name="git_not_committed">Коміт не створено: %s</string>
 	<string name="git_folder_gone">папки більше немає</string>
-	<string name="git_changed_meanwhile">Коміт не створено: файли тим часом змінилися. Перегляньте список ще раз</string>
+	<string name="git_changed_meanwhile">файли тим часом змінилися. Перегляньте список ще раз</string>
 	<plurals name="git_commit_files">
 		<item quantity="one">Коміт: %d файл</item>
 		<item quantity="few">Коміт: %d файли</item>
@@ -101,6 +103,8 @@
 	<string name="git_not_pushed_offline">Push не виконано: немає з’єднання</string>
 	<string name="git_not_pushed">Push не виконано: %s</string>
 	<string name="git_behind">на %s є новіші коміти</string>
+	<string name="git_parted">нові коміти є і на %s, і на цьому телефоні. Ваші коміти залишаються тут.</string>
+	<string name="git_pushed_branch">Надіслано: %s</string>
 	<string name="git_key_write_push">Для Push йому потрібен доступ на запис: дозвольте його там.</string>
 	<string name="git_key_read_only">%s не дозволяє Push із цим ключем</string>
 	<string name="git_key_write_again">Ключу потрібен доступ на запис. Якщо його додано там без нього, видаліть його й додайте знову.</string>

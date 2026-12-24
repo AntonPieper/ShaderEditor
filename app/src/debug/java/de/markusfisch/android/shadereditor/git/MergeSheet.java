@@ -150,7 +150,9 @@ final class MergeSheet {
 
 	private void failed(Merging merge, Repo.Failure failure) {
 		if (failure.problem == Repo.Problem.CHANGED && !merge.closed) {
-			run(merge, git.activity.getString(R.string.git_changed_meanwhile),
+			run(merge, git.activity.getString(R.string.git_not_merged,
+							git.activity.getString(
+									R.string.git_changed_meanwhile)),
 					folder -> Merge.look(folder), look -> {
 					});
 			return;

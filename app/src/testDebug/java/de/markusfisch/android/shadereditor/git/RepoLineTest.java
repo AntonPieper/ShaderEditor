@@ -18,7 +18,6 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.transport.URIish;
-import org.eclipse.jgit.util.FS;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -32,6 +31,7 @@ import java.io.File;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
@@ -98,9 +98,24 @@ public class RepoLineTest {
 	}
 
 	// What is to be done stands beside the address, or under it where there
-	// is no room.
+	// is no room, and what comes does not move the list.
 	@Test
+	@Config(qualifiers = "w360dp-h640dp-xhdpi")
 	public void theLineSaysWhatIsToBeDone() throws Exception {
+		theLineSaysWhatIsToBeDone("github.com/anna/sea", true);
+	}
+
+	@Test
+	@Config(qualifiers = "w360dp-h640dp-xhdpi")
+	public void underALongAddressItsRoomIsKeptToo() throws Exception {
+		theLineSaysWhatIsToBeDone("github.com/AntonPieper/pocket-shaders",
+				false);
+	}
+
+	private void theLineSaysWhatIsToBeDone(String address, boolean beside)
+			throws Exception {
+		// What was counted is kept by the process, so each has its own.
+		String name = address.substring(address.lastIndexOf('/') + 1);
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
@@ -122,16 +137,16 @@ public class RepoLineTest {
 					public void readAgain() {
 					}
 				});
-		FS.DETECTED.setUserHome(temporary.newFolder("home"));
+		ChangesTest.home(temporary.newFolder("home"));
 		opened = false;
 		projects.openLibrary(library -> {
 			library.project().close();
 			opened = true;
 		});
 		until(() -> opened);
-		File here = new File(git.library, "sea");
+		File here = new File(git.library, name);
 		Repo.delete(here);
-		String url = "https://github.com/anna/sea";
+		String url = "https://" + address;
 		try (Git repository = Git.init().setDirectory(here).call()) {
 			repository.remoteAdd().setName("origin")
 					.setUri(new URIish(url)).call();
@@ -146,36 +161,57 @@ public class RepoLineTest {
 				.inflate(R.layout.navigation_drawer, null);
 		TextView line = drawer.findViewById(R.id.navigation_subtitle);
 		TextView action = drawer.findViewById(R.id.navigation_line_action);
-		RepoLines.put("sea", url);
-		Level level = Level.folder(projects.libraryKey(), "sea");
-		Listing empty = new Listing("sea", null, false, false,
+		// As in the library, which can be written.
+		drawer.findViewById(R.id.navigation_read_only)
+				.setVisibility(View.GONE);
+		line.setText(address);
+		RepoLines.put(name, url);
+		Level level = Level.folder(projects.libraryKey(), name);
+		Listing empty = new Listing(name, null, false, false,
 				Listing.Bar.NEW, null, List.of(), null);
 		git.decorate(level, empty, line, action);
 		assertEquals("its room is kept", View.INVISIBLE,
 				action.getVisibility());
+		int room = roomOf(action, drawer, activity);
+		// It does not wait for the projects.
+		CountDownLatch wait = new CountDownLatch(1);
+		projects.onLibrary(files -> {
+			try {
+				wait.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+			return null;
+		}, problem -> null, done -> {
+		});
 		until(() -> relisted[0] > 0);
-		assertEquals("github.com/anna/sea",
+		wait.countDown();
+		assertEquals(address,
 				git.decorate(level, empty, line, action).subtitle());
 		assertEquals(View.VISIBLE, action.getVisibility());
 		assertEquals("Commit 1 file", action.getText().toString());
 
-		line.setText("github.com/anna/sea");
-		assertTrue("beside it", bottomOf(line, drawer, activity) >
-				topOf(action, drawer));
-		line.setText("github.com/anna/a-repository-with-a-long-name");
-		assertTrue("under it", bottomOf(line, drawer, activity) <=
+		assertEquals("the list moves", room, roomOf(action, drawer, activity));
+		assertEquals(beside, bottomOf(line, drawer, activity) >
 				topOf(action, drawer) + action.getPaddingTop());
 
 		Files.writeString(new File(here, "a.frag").toPath(), "a");
 		int before = relisted[0];
 		git.decorate(level, empty, line, action);
 		until(() -> relisted[0] > before);
-		assertEquals("github.com/anna/sea",
+		assertEquals(address,
 				git.decorate(level, empty, line, action).subtitle());
-		assertEquals(View.VISIBLE, action.getVisibility());
+		assertEquals("Repository, " + address, line.getContentDescription());
 		assertEquals("Push", action.getText().toString());
+		assertEquals(View.VISIBLE, action.getVisibility());
+		assertEquals("the list moves", room, roomOf(action, drawer, activity));
+		// A button, for TalkBack too.
+		assertTrue(action.isClickable() && action.isFocusable());
+		assertTrue(action.isImportantForAccessibility());
 		assertEquals("Push, 1 commit not pushed",
 				action.getContentDescription());
+		action.performClick();
+		until(() -> git.pull.bar != null);
 
 		git.decorate(Level.TOP, empty, line, action);
 		assertEquals(View.GONE, action.getVisibility());
@@ -183,14 +219,21 @@ public class RepoLineTest {
 
 	private static int bottomOf(View view, View drawer,
 			AppCompatActivity activity) {
-		int width = Math.round(280 * activity.getResources()
-				.getDisplayMetrics().density);
+		int width = activity.getResources().getDimensionPixelSize(
+				R.dimen.se_drawer_max_width);
 		drawer.measure(View.MeasureSpec.makeMeasureSpec(width,
 						View.MeasureSpec.EXACTLY),
 				View.MeasureSpec.makeMeasureSpec(width * 2,
 						View.MeasureSpec.EXACTLY));
 		drawer.layout(0, 0, width, width * 2);
 		return topOf(view, drawer) + view.getHeight();
+	}
+
+	// How high the address and what is to be done are together.
+	private static int roomOf(View action, View drawer,
+			AppCompatActivity activity) {
+		View both = (View) action.getParent();
+		return bottomOf(both, drawer, activity) - topOf(both, drawer);
 	}
 
 	private static int topOf(View view, View drawer) {

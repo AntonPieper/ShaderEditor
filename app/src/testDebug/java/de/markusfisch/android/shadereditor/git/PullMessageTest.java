@@ -13,7 +13,6 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.snackbar.Snackbar;
 
 import org.eclipse.jgit.api.Git;
-import org.eclipse.jgit.util.FS;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -70,7 +69,7 @@ public class PullMessageTest {
 						readAgain = true;
 					}
 				});
-		FS.DETECTED.setUserHome(temporary.newFolder("home"));
+		ChangesTest.home(temporary.newFolder("home"));
 		projects.openLibrary(library -> {
 			library.project().close();
 			opened = true;

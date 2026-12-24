@@ -232,9 +232,8 @@ final class CloneScreen {
 					clone.reason);
 			// Said elsewhere, or not of a clone.
 			case NO_REPOSITORY, CANCELLED, MERGE_OPEN, CHANGED, UNSAVED,
-					UNRELATED, BEHIND,
-					KEY_NEW, KEY_UNKNOWN, KEY_READ_ONLY, HOST_UNKNOWN,
-					HOST_CHANGED -> null;
+					UNRELATED, BEHIND, PARTED, KEY_NEW, KEY_UNKNOWN,
+					KEY_READ_ONLY, HOST_UNKNOWN, HOST_CHANGED -> null;
 		};
 	}
 

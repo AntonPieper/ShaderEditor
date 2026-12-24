@@ -137,20 +137,32 @@ final class Merge {
 	/** Fails while a merge is open, or what else Git on a PC has begun. */
 	static void refuse(Repository repository)
 			throws IOException, Repo.Failure {
+		if (over(repository)) {
+			// Its process ended right after the commit.
+			end(repository);
+		}
+	}
+
+	/**
+	 * Fails as refuse does and writes nothing, for a thread beside the
+	 * queue; whether the merge that Git still has open is committed.
+	 */
+	static boolean over(Repository repository)
+			throws IOException, Repo.Failure {
 		ObjectId there = there(repository);
 		if (there != null) {
 			ObjectId head = repository.resolve(Constants.HEAD);
 			if (!committed(repository, head, there)) {
 				throw new Repo.Failure(Repo.Problem.MERGE_OPEN, null);
 			}
-			// Its process ended right after the commit.
-			end(repository);
+			return true;
 		}
 		RepositoryState state = repository.getRepositoryState();
 		if (state != RepositoryState.SAFE) {
 			throw new Repo.Failure(Repo.Problem.OTHER,
 					new IOException(state.getDescription()));
 		}
+		return false;
 	}
 
 	// The commit being merged, or null.
@@ -202,6 +214,7 @@ final class Merge {
 	static ObjectId begin(Repository repository, ObjectId there,
 			String message, Set<String> unsaved, List<String> inTheWay)
 			throws IOException, Repo.Failure {
+		Changes.keepWhole(repository);
 		ObjectId head = repository.resolve(Constants.HEAD);
 		Plan plan = plan(repository, head, there);
 		for (String path : plan.paths()) {
@@ -583,6 +596,7 @@ final class Merge {
 			Set<String> unsaved) throws Repo.Failure {
 		try (Git git = Changes.repository(folder)) {
 			Repository repository = git.getRepository();
+			Changes.keepWhole(repository);
 			Plan plan = open(repository);
 			Look look = look(repository, false);
 			if (!look.decided() ||
@@ -786,7 +800,7 @@ final class Merge {
 			FileTreeIterator folder = new FileTreeIterator(repository);
 			walk.addTree(folder);
 			// With it the folder knows the walk, and so its attributes.
-			walk.addTree(new DirCacheIterator(repository.readDirCache()));
+			walk.addTree(new DirCacheIterator(Changes.index(repository)));
 			folder.setDirCacheIterator(walk, 1);
 			walk.setFilter(PathFilterGroup.createFromStrings(paths));
 			while (walk.next()) {

@@ -18,11 +18,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 
 import org.eclipse.jgit.api.Git;
-import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevCommit;
-import org.eclipse.jgit.transport.URIish;
-import org.eclipse.jgit.util.FS;
-import org.eclipse.jgit.util.SystemReader;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -72,12 +68,7 @@ public class MergeSheetTest {
 	@Before
 	public void changeBothSides() throws Exception {
 		open();
-		FS.DETECTED.setUserHome(temporary.newFolder("home"));
-		SystemReader.setInstance(null);
-		// Whatever this computer's Git makes of line endings.
-		StoredConfig config = SystemReader.getInstance().getUserConfig();
-		config.setString("core", null, "autocrlf", "false");
-		config.save();
+		ChangesTest.home(temporary.newFolder("home"));
 		Changes.keep(new Changes.Author("anna", "anna@example.org"));
 		served = temporary.newFolder("sky.git");
 		Git.init().setBare(true).setDirectory(served).call().close();
@@ -102,17 +93,12 @@ public class MergeSheetTest {
 	}
 
 	@After
-	public void close() throws Exception {
+	public void close() {
 		// The merge that is shown belongs to the process.
 		if (git.merge.dialog != null) {
 			git.merge.dialog.cancel();
 			until(() -> git.merge.dialog == null);
 		}
-		// The reader of the settings outlives the test.
-		StoredConfig config = SystemReader.getInstance().getUserConfig();
-		config.unsetSection("user", null);
-		config.unsetSection("core", null);
-		config.save();
 	}
 
 	private void open() {
@@ -147,7 +133,8 @@ public class MergeSheetTest {
 	@Test
 	public void fromAPushThatIsBehindToOneThatHasBoth() throws Exception {
 		git.pull.push("sky");
-		said("Not pushed: " + url() + " has newer commits", "Pull and push");
+		said("Not pushed: origin and this phone both have new commits. Your " +
+				"commits stay here.", "Pull and push");
 		until(() -> git.merge.dialog != null);
 
 		assertTrue(text(R.id.git_tip_phone).startsWith(
@@ -281,10 +268,6 @@ public class MergeSheetTest {
 		assertEquals(phone.getWidth(), other.getWidth());
 		View scroll = ((ViewGroup) content).getChildAt(1);
 		assertTrue("no room is left", scroll.getHeight() > 200);
-	}
-
-	private String url() throws Exception {
-		return new URIish(served.toURI().toString()).toString();
 	}
 
 	// The message shown next is text; its action, if any, is clicked.

@@ -8,6 +8,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -50,6 +51,9 @@ final class CommitSheet {
 		final AtomicBoolean keeping = new AtomicBoolean();
 		// The files left out, by path.
 		final Set<String> out = new HashSet<>();
+		// Those deleted whose text is still open, which go in only when
+		// they are ticked.
+		Set<String> open = Set.of();
 		// Null until they are read first.
 		List<Row> rows;
 		int shown = PAGE;
@@ -60,11 +64,17 @@ final class CommitSheet {
 		String problem;
 		// Something is read or written: nothing can be changed.
 		boolean busy = true;
+		// It is the commit that is written.
+		boolean commits;
 		// The sheet was closed meanwhile.
 		boolean closed;
 
 		Committing(String path) {
 			this.path = path;
+		}
+
+		String folder() {
+			return path.substring(path.lastIndexOf('/') + 1);
 		}
 
 		List<Changes.Change> chosen() {
@@ -92,6 +102,8 @@ final class CommitSheet {
 
 	private final DrawerGit git;
 	BottomSheetDialog dialog;
+	// Says what runs while there is no sheet.
+	Snackbar bar;
 
 	CommitSheet(DrawerGit git) {
 		this.git = git;
@@ -103,6 +115,7 @@ final class CommitSheet {
 
 	/** The screen goes; what was typed is kept in the repository. */
 	void destroy() {
+		dismissBar();
 		if (dialog != null) {
 			dialog.dismiss();
 			dialog = null;
@@ -113,10 +126,21 @@ final class CommitSheet {
 		}
 	}
 
+	private void dismissBar() {
+		if (bar != null) {
+			bar.dismiss();
+			bar = null;
+		}
+	}
+
 	private static void close(Committing commit) {
 		commit.closed = true;
 		if (!commit.busy && committing == commit) {
 			committing = null;
+		}
+		CommitSheet on = shownBy();
+		if (on != null) {
+			on.show();
 		}
 	}
 
@@ -125,6 +149,8 @@ final class CommitSheet {
 			return;
 		}
 		committing = new Committing(repository);
+		Message.letGo();
+		show();
 		read(committing, null);
 	}
 
@@ -166,6 +192,9 @@ final class CommitSheet {
 		CommitSheet on = shownBy();
 		if (commit.closed || on == null && commit.rows == null) {
 			committing = null;
+			if (on != null) {
+				on.show();
+			}
 			return;
 		}
 		if (result instanceof Repo.Failure failure) {
@@ -189,6 +218,22 @@ final class CommitSheet {
 			commit.asksWho = commit.name.isBlank() || commit.mail.isBlank();
 		}
 		commit.rows = rows(read.look());
+		Set<String> open = new HashSet<>();
+		for (Row row : commit.rows) {
+			if (row.unsaved() && row.change() != null &&
+					row.change().kind() == Changes.Kind.DELETED) {
+				open.add(row.path());
+				if (!commit.open.contains(row.path())) {
+					commit.out.add(row.path());
+				}
+			}
+		}
+		for (String path : commit.open) {
+			if (!open.contains(path)) {
+				commit.out.remove(path);
+			}
+		}
+		commit.open = open;
 		commit.problem = problem;
 		if (commit.rows.isEmpty()) {
 			end(commit, git.activity.getString(R.string.git_nothing_to_commit));
@@ -233,6 +278,7 @@ final class CommitSheet {
 			on.dialog.dismiss();
 			on.dialog = null;
 		}
+		on.dismissBar();
 		if (message != null) {
 			Message.letGo();
 			Message.make(on.git.activity, message, Snackbar.LENGTH_LONG)
@@ -250,6 +296,8 @@ final class CommitSheet {
 							R.string.git_merge_open);
 					case NO_REPOSITORY -> git.activity.getString(
 							R.string.git_folder_gone);
+					case CHANGED -> git.activity.getString(
+							R.string.git_changed_meanwhile);
 					default -> failure.getMessage();
 				});
 	}
@@ -270,10 +318,19 @@ final class CommitSheet {
 		return dialog;
 	}
 
-	/** Show the commit being prepared, where there is one. */
+	/** Show the commit being prepared or made, where there is one. */
 	void show() {
 		Committing commit = committing;
-		if (commit == null || commit.rows == null || commit.closed) {
+		dismissBar();
+		if (commit == null) {
+			return;
+		}
+		if (commit.rows == null || commit.closed) {
+			bar = Message.make(git.activity, commit.commits
+					? git.activity.getString(R.string.git_committing)
+					: git.activity.getString(R.string.git_looking,
+							commit.folder()), Snackbar.LENGTH_INDEFINITE);
+			Message.hold(bar);
 			return;
 		}
 		if (dialog == null) {
@@ -291,7 +348,7 @@ final class CommitSheet {
 	}
 
 	private void bind(Committing commit) {
-		String name = commit.path.substring(commit.path.lastIndexOf('/') + 1);
+		String name = commit.folder();
 		String address = git.lines.address(commit.path);
 		((TextView) dialog.findViewById(R.id.git_commit_to)).setText(
 				address != null
@@ -301,8 +358,9 @@ final class CommitSheet {
 		File folder = new File(git.library, commit.path);
 		type(dialog.findViewById(R.id.git_message), commit.message, text -> {
 			commit.message = text;
-			// The newest text is written, however many came.
-			if (commit.keeping.compareAndSet(false, true)) {
+			// The newest text is written, however many came. What is being
+			// committed is no draft any more.
+			if (!commit.commits && commit.keeping.compareAndSet(false, true)) {
 				git.projects.onLibrary(files -> {
 					commit.keeping.set(false);
 					Changes.keepDraft(folder, commit.message);
@@ -404,6 +462,10 @@ final class CommitSheet {
 					case DELETED -> R.string.git_deleted;
 					case RENAMED -> R.string.git_renamed;
 				});
+		if (commit.open.contains(row.path())) {
+			state = git.activity.getString(R.string.git_deleted) + ", " +
+					state;
+		}
 		CompoundButton box = view.findViewById(R.id.git_file);
 		box.setText(name);
 		box.setContentDescription(name + ", " + state);
@@ -461,7 +523,19 @@ final class CommitSheet {
 		problem.setVisibility(commit.problem != null
 				? View.VISIBLE
 				: View.GONE);
-		dialog.findViewById(R.id.git_commit).setEnabled(commit.ready());
+		for (int field : new int[]{R.id.git_message, R.id.git_name,
+				R.id.git_mail}) {
+			dialog.findViewById(field).setEnabled(!commit.commits);
+		}
+		Button button = dialog.findViewById(R.id.git_commit);
+		button.setEnabled(commit.ready());
+		// Spoken as it begins, not each time the button turns on or off.
+		button.setAccessibilityLiveRegion(commit.commits
+				? View.ACCESSIBILITY_LIVE_REGION_POLITE
+				: View.ACCESSIBILITY_LIVE_REGION_NONE);
+		button.setText(commit.commits
+				? R.string.git_committing
+				: R.string.git_commit);
 	}
 
 	private void save(Committing commit, Row row) {
@@ -500,6 +574,7 @@ final class CommitSheet {
 
 	private void commit(Committing commit) {
 		commit.busy = true;
+		commit.commits = true;
 		commit.problem = null;
 		update(commit);
 		File folder = new File(git.library, commit.path);
@@ -519,14 +594,14 @@ final class CommitSheet {
 				return e;
 			}
 		}, CommitSheet::failure, failure -> {
+			commit.commits = false;
 			if (failure == null) {
 				end(commit, git.activity.getString(R.string.git_committed,
 						Changes.title(message)));
 			} else if (commit.closed) {
 				end(commit, reason(failure));
 			} else if (failure.problem == Repo.Problem.CHANGED) {
-				read(commit, git.activity.getString(
-						R.string.git_changed_meanwhile));
+				read(commit, reason(failure));
 			} else {
 				commit.busy = false;
 				commit.problem = reason(failure);

@@ -37,7 +37,11 @@ final class RepoLines {
 	private record Count(int files, int waiting, boolean merging) {
 	}
 
-	// Reads for the line under the path.
+	// Counts so many wide are reckoned with for the room of what is to be
+	// done.
+	private static final int WIDEST = 99;
+	// Reads for the line under the path, beside the projects' queue: a file
+	// that is opened or saved does not wait for it.
 	private static final Executor READER = Executors.newSingleThreadExecutor();
 	// By a folder's path in the library, as last read.
 	private static final Map<String, Line> KNOWN = new HashMap<>();
@@ -50,6 +54,8 @@ final class RepoLines {
 	private final DrawerGit git;
 	// The folder of the library that shows, or null.
 	private String shown;
+	// The level is listed for a new count, not to be counted again.
+	private boolean telling;
 
 	RepoLines(DrawerGit git) {
 		this.git = git;
@@ -100,7 +106,9 @@ final class RepoLines {
 		if (line == null || line.repository() == null) {
 			return listing;
 		}
-		count(line.repository());
+		if (!telling) {
+			count(line.repository());
+		}
 		show(line.repository(), action);
 		view.setContentDescription(line.address().equals(
 				git.activity.getString(R.string.git_repository))
@@ -135,28 +143,34 @@ final class RepoLines {
 		}
 	}
 
-	// What is to be done in repository goes on action, whose room is kept
-	// so that the list does not move: Continue merge, or Commit, and where nothing is changed,
-	// Push for the commits that wait.
+	// What is to be done in repository goes on action: Continue merge, or
+	// Commit, and where nothing is changed, Push for the commits that wait.
+	// Its room is kept from the start and is as wide for every count, so that
+	// what comes moves neither the action under the address nor the list.
 	private void show(String repository, TextView action) {
 		Count count = COUNTS.get(repository);
 		int files = count != null ? count.files() : 0;
 		int waiting = count != null && files == 0 ? count.waiting() : 0;
 		String push = git.activity.getString(R.string.git_push);
 		boolean merging = count != null && count.merging();
-		action.setVisibility(merging || files > 0 || waiting > 0
-				? View.VISIBLE
-				: View.INVISIBLE);
-		action.setText(merging
-				? git.activity.getString(R.string.git_continue_merge)
+		String more = git.activity.getString(R.string.git_continue_merge);
+		String text = merging
+				? more
 				: files > 0
-				? git.activity.getResources().getQuantityString(
-						R.plurals.git_commit_files, files, files)
-				: waiting > 0 ? push : "");
+				? words(R.plurals.git_commit_files, files)
+				: waiting > 0 ? push : "";
+		float room = 0;
+		for (String wide : new String[]{text, push, more,
+				words(R.plurals.git_commit_files, WIDEST)}) {
+			room = Math.max(room, action.getPaint().measureText(wide));
+		}
+		action.setMinWidth((int) Math.ceil(room) + action.getPaddingLeft() +
+				action.getPaddingRight());
+		action.setText(text);
 		action.setContentDescription(waiting > 0
-				? push + ", " + git.activity.getResources().getQuantityString(
-						R.plurals.git_waiting, waiting, waiting)
+				? push + ", " + words(R.plurals.git_waiting, waiting)
 				: null);
+		action.setVisibility(text.isEmpty() ? View.INVISIBLE : View.VISIBLE);
 		action.setOnClickListener(v -> {
 			if (merging) {
 				git.merge.start(repository);
@@ -168,6 +182,11 @@ final class RepoLines {
 		});
 	}
 
+	private String words(int plural, int count) {
+		return git.activity.getResources().getQuantityString(plural, count,
+				count);
+	}
+
 	private void count(String repository) {
 		if (COUNTING.containsKey(repository)) {
 			COUNTING.put(repository, true);
@@ -175,33 +194,41 @@ final class RepoLines {
 		}
 		COUNTING.put(repository, false);
 		File folder = new File(git.library, repository);
-		git.projects.onLibrary(files -> {
+		READER.execute(() -> {
+			Count count;
 			try {
 				Changes.Look look = Changes.look(folder, Set.of());
-				return new Count(look.files().size(), look.waiting(),
+				count = new Count(look.files().size(), look.waiting(),
 						false);
 			} catch (Repo.Failure e) {
 				// Of anything else Commit says why.
-				return new Count(0, 0,
+				count = new Count(0, 0,
 						e.problem == Repo.Problem.MERGE_OPEN);
 			}
-		}, problem -> new Count(0, 0, false), count -> {
-			boolean again = COUNTING.remove(repository);
-			boolean changed = !count.equals(COUNTS.put(repository, count));
-			DrawerGit on = DrawerGit.screen;
-			if (on == null) {
-				return;
-			}
-			Line line = KNOWN.get(on.lines.shown);
-			if (line == null || !repository.equals(line.repository())) {
-				return;
-			}
-			if (changed) {
-				on.host.relist();
-			} else if (again) {
-				on.lines.count(repository);
-			}
+			Count counted = count;
+			DrawerGit.MAIN.post(() -> counted(repository, counted));
 		});
+	}
+
+	private static void counted(String repository, Count count) {
+		boolean again = COUNTING.remove(repository);
+		boolean changed = !count.equals(COUNTS.put(repository, count));
+		DrawerGit on = DrawerGit.screen;
+		if (on == null) {
+			return;
+		}
+		Line line = KNOWN.get(on.lines.shown);
+		if (line == null || !repository.equals(line.repository())) {
+			return;
+		}
+		if (changed) {
+			on.lines.telling = true;
+			on.host.relist();
+			on.lines.telling = false;
+		}
+		if (again) {
+			on.lines.count(repository);
+		}
 	}
 
 	@Nullable

@@ -18,6 +18,8 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.PopupMenu;
 
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.lib.RefUpdate;
+import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.util.FS;
 import org.junit.After;
 import org.junit.Before;
@@ -60,6 +62,17 @@ public class AccessScreenTest {
 
 	@Rule
 	public final FakeKeyStore keys = new FakeKeyStore();
+
+	private static final Repo.Progress QUIET = new Repo.Progress() {
+		@Override
+		public void step(Repo.Step step, int done, int total) {
+		}
+
+		@Override
+		public boolean cancelled() {
+			return false;
+		}
+	};
 
 	private boolean opened;
 	private Level shown;
@@ -211,7 +224,7 @@ public class AccessScreenTest {
 			PhoneKey key = PhoneKey.of(Address.of(server.url("sky.git"))
 					.repository());
 			server.allow(key);
-			server.readOnly = true;
+			server.refusal = SshGitServer.READ_ONLY;
 			confirm().performClick();
 			until(() -> message().contains("SHA256:"));
 			confirm().performClick();
@@ -220,7 +233,7 @@ public class AccessScreenTest {
 					"127.0.0.1"), this.<TextView>find(R.id.git_key_problem)
 					.getText().toString());
 
-			server.readOnly = false;
+			server.refusal = null;
 			confirm().performClick();
 			String pushing = activity.getString(R.string.git_pushing, "sea");
 			until(() -> !told().isEmpty() && !told().equals(pushing));
@@ -228,21 +241,19 @@ public class AccessScreenTest {
 		}
 	}
 
+	// Pull alone where the phone has no commits of its own.
 	@Test
-	public void aPushThatIsBehindOffersPullAndPush() throws Exception {
+	public void aPushThatIsBehindOffersWhatHelps() throws Exception {
 		try (SshGitServer server = new SshGitServer(served, "EC", 0)) {
 			String url = server.url("sky.git");
 			for (String name : new String[]{"one", "two"}) {
 				File folder = new File(first.library, name);
 				Repo.delete(folder);
 				try (Git git = Git.init().setDirectory(folder).call()) {
-					git.getRepository().getConfig().setString("remote",
-							"origin", "url", url);
-					git.getRepository().getConfig().save();
+					git.remoteAdd().setName("origin").setUri(new URIish(url))
+							.call();
 				}
-				Files.writeString(new File(folder, name).toPath(), name);
-				Changes.commit(folder, Changes.look(folder, Set.of()).files(),
-						name, new Changes.Author("anna", "anna@example.org"));
+				commit(folder, name);
 			}
 			server.allow(PhoneKey.of(Address.of(url).repository()));
 			first.pull.push("one");
@@ -251,11 +262,70 @@ public class AccessScreenTest {
 			until(() -> told().startsWith("Pushed"));
 			first.pull.push("two");
 			until(() -> told().startsWith("Not pushed"));
+			assertEquals("Not pushed: 127.0.0.1 and this phone both have new " +
+					"commits. Your commits stay here.", told());
+			assertEquals("Pull and push", action().getText().toString());
+			action().performClick();
+			until(() -> told().startsWith("Not pulled"));
+			assertEquals("Not pulled: the history there has no commit in " +
+					"common with the one here", told());
+
+			// Without any of its own.
+			File one = new File(first.library, "one");
+			try (Git git = Git.open(one)) {
+				String branch = git.getRepository().getFullBranch();
+				commit(one, "more");
+				Repo.push(one, QUIET);
+				RefUpdate back = git.getRepository().updateRef(branch);
+				back.setNewObjectId(git.getRepository().resolve("HEAD~1"));
+				back.setForceUpdate(true);
+				back.update();
+			}
+			first.pull.push("one");
+			until(() -> told().startsWith("Not pushed"));
 			assertEquals("Not pushed: 127.0.0.1 has newer commits", told());
-			TextView pull = activity.findViewById(
-					com.google.android.material.R.id.snackbar_action);
-			assertEquals("Pull and push", pull.getText().toString());
+			assertEquals("Pull", action().getText().toString());
 		}
+	}
+
+	@Test
+	public void onlyAPushThatMovedNothingIsUpToDate() throws Exception {
+		try (SshGitServer server = new SshGitServer(served, "EC", 0)) {
+			String url = server.url("sky.git");
+			File folder = new File(first.library, "tide");
+			Repo.delete(folder);
+			String branch;
+			try (Git git = Git.init().setDirectory(folder).call()) {
+				git.remoteAdd().setName("origin").setUri(new URIish(url))
+						.call();
+				commit(folder, "a.frag");
+				branch = git.getRepository().getBranch();
+				// Another branch there had it.
+				RefUpdate other = git.getRepository().updateRef(
+						"refs/remotes/origin/other");
+				other.setNewObjectId(git.getRepository().resolve("HEAD"));
+				other.update();
+			}
+			server.allow(PhoneKey.of(Address.of(url).repository()));
+			first.pull.push("tide");
+			until(() -> message().contains("SHA256:"));
+			confirm().performClick();
+			until(() -> told().startsWith("Pushed"));
+			assertEquals("Pushed: " + branch, told());
+			first.pull.push("tide");
+			until(() -> told().startsWith("Already"));
+		}
+	}
+
+	private static void commit(File folder, String name) throws Exception {
+		Files.writeString(new File(folder, name).toPath(), name);
+		Changes.commit(folder, Changes.look(folder, Set.of()).files(), name,
+				new Changes.Author("anna", "anna@example.org"));
+	}
+
+	private TextView action() {
+		return activity.findViewById(
+				com.google.android.material.R.id.snackbar_action);
 	}
 
 	private String told() {

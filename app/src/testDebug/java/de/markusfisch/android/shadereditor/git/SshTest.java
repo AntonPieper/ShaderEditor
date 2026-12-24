@@ -13,6 +13,7 @@ import com.jcraft.jsch.HostKeyRepository;
 import org.apache.sshd.common.config.keys.KeyUtils;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.RefUpdate;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.RepositoryBuilder;
 import org.eclipse.jgit.util.FS;
@@ -28,10 +29,16 @@ import org.robolectric.annotation.Config;
 import java.io.File;
 import java.net.ServerSocket;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** A private repository: this phone's key and the host's, against sshd. */
 @RunWith(RobolectricTestRunner.class)
@@ -243,24 +250,32 @@ public class SshTest {
 		change(sky, "b.frag", "star");
 		change(sky, "b.frag", "stars");
 		assertEquals(2, waiting(sky));
-		assertEquals(2, Repo.push(sky, QUIET));
+		assertEquals(new Repo.Pushed(true, 2, branch(sky)),
+				Repo.push(sky, QUIET));
 		assertEquals(head(sky), there("sky.git"));
 		assertEquals(0, waiting(sky));
-		assertEquals(0, Repo.push(sky, QUIET));
+		assertFalse(Repo.push(sky, QUIET).moved());
 
-		// The other folder of that repository does not have them.
+		// The other folder of that repository does not have them: a Pull
+		// helps until it has commits of its own.
+		assertEquals("127.0.0.1",
+				notPushed(Repo.Problem.BEHIND, second).getMessage());
 		change(second, "c.frag", "rain");
 		ObjectId rain = head(second);
 		assertEquals("127.0.0.1",
-				notPushed(Repo.Problem.BEHIND, second).getMessage());
+				notPushed(Repo.Problem.PARTED, second).getMessage());
 		assertEquals(head(sky), there("sky.git"));
 		assertEquals(rain, head(second));
 		assertEquals(1, waiting(second));
 
-		// Nor when it knows them.
+		// Nor when it knows them, until a merge has both.
 		Repo.fetch(second, QUIET);
-		notPushed(Repo.Problem.BEHIND, second);
+		notPushed(Repo.Problem.PARTED, second);
 		assertEquals(head(sky), there("sky.git"));
+		assertEquals(rain, head(second));
+		assertTrue(Repo.merge(second, Set.of()).merged());
+		assertEquals(2, Repo.push(second, QUIET).commits());
+		assertEquals(head(second), there("sky.git"));
 	}
 
 	@Test
@@ -274,6 +289,8 @@ public class SshTest {
 					"url", https);
 			git.getRepository().getConfig().save();
 		}
+		// An ended process left it.
+		Files.createFile(new File(sky, ".git/config.lock").toPath());
 		Repo.Failure failure = notPushed(Repo.Problem.KEY_NEW, sky);
 		assertEquals("github.com/anna/sky", failure.ssh.address.repository());
 		assertEquals("https://github.com/Anna/Sky/settings/keys/new",
@@ -288,7 +305,7 @@ public class SshTest {
 					"pushurl", server.url("sky.git"));
 			git.getRepository().getConfig().save();
 		}
-		assertEquals(1, Repo.push(sky, QUIET));
+		assertEquals(1, Repo.push(sky, QUIET).commits());
 		assertEquals(head(sky), there("sky.git"));
 		assertEquals(0, waiting(sky));
 		assertEquals(https, Repo.remote(sky));
@@ -299,7 +316,7 @@ public class SshTest {
 			throws Exception {
 		File sky = known("sky.git", "sky");
 		change(sky, "b.frag", "star");
-		server.readOnly = true;
+		server.refusal = SshGitServer.READ_ONLY;
 		notPushed(Repo.Problem.KEY_READ_ONLY, sky);
 		server.allowed.clear();
 		notPushed(Repo.Problem.KEY_UNKNOWN, sky);
@@ -307,6 +324,79 @@ public class SshTest {
 		server.allow(PhoneKey.of(Address.of(server.url("sky.git"))
 				.repository()));
 		notPushed(Repo.Problem.NO_REPOSITORY, sky);
+	}
+
+	// The key may read there, and more is not known.
+	@Test
+	public void whatElseRefusesAPushIsNoMatterOfTheKey() throws Exception {
+		File sky = known("sky.git", "sky");
+		change(sky, "b.frag", "star");
+		server.refusal =
+				"ERROR: This repository was archived so it is read-only.";
+		assertEquals("This repository was archived so it is read-only.",
+				notPushed(Repo.Problem.OTHER, sky).getMessage());
+		// Others put it amid lines of their own.
+		server.refusal = "remote: \nremote: ====\nremote: ERROR: You are not " +
+				"allowed to push.\nremote: ====";
+		assertEquals("You are not allowed to push.",
+				notPushed(Repo.Problem.OTHER, sky).getMessage());
+		server.refusal = "";
+		notPushed(Repo.Problem.BROKEN, sky);
+		server.refusal = null;
+		assertEquals(1, Repo.push(sky, QUIET).commits());
+	}
+
+	@Test
+	public void aDamagedRepositoryIsLeftAsItIs() throws Exception {
+		File sky = known("sky.git", "sky");
+		change(sky, "b.frag", "star");
+		Path head = new File(sky, ".git/HEAD").toPath();
+		for (String text : new String[]{null, "", "no branch"}) {
+			if (text == null) {
+				Files.delete(head);
+			} else {
+				Files.writeString(head, text);
+			}
+			Map<String, String> before = bytes(sky);
+			notPushed(Repo.Problem.OTHER, sky);
+			assertEquals(before, bytes(sky));
+			if (text == null) {
+				try {
+					Repo.fetch(sky, QUIET);
+					fail("no failure");
+				} catch (Repo.Failure e) {
+					assertEquals(before, bytes(sky));
+				}
+			}
+		}
+	}
+
+	private static Map<String, String> bytes(File folder) throws Exception {
+		Map<String, String> bytes = new TreeMap<>();
+		try (Stream<Path> files = Files.walk(folder.toPath())) {
+			for (Path file : files.collect(Collectors.toList())) {
+				bytes.put(file.toString(), Files.isDirectory(file) ? ""
+						: Arrays.toString(Files.readAllBytes(file)));
+			}
+		}
+		return bytes;
+	}
+
+	// Another branch there has the commit already.
+	@Test
+	public void aBranchThatMovedWithoutNewCommitsIsPushed() throws Exception {
+		File sky = known("sky.git", "sky");
+		change(sky, "b.frag", "star");
+		try (Git git = Git.open(sky)) {
+			RefUpdate other = git.getRepository().updateRef(
+					"refs/remotes/origin/other");
+			other.setNewObjectId(head(sky));
+			other.update();
+		}
+		assertEquals(0, waiting(sky));
+		assertEquals(new Repo.Pushed(true, 0, branch(sky)),
+				Repo.push(sky, QUIET));
+		assertEquals(head(sky), there("sky.git"));
 	}
 
 	@Test
@@ -333,7 +423,7 @@ public class SshTest {
 		server.endAtReport = false;
 		Files.createFile(new File(sky,
 				".git/refs/remotes/origin/" + branch(sky) + ".lock").toPath());
-		assertEquals(0, Repo.push(sky, QUIET));
+		assertFalse(Repo.push(sky, QUIET).moved());
 		assertEquals(0, waiting(sky));
 
 		change(sky, "b.frag", "stars");
@@ -347,12 +437,24 @@ public class SshTest {
 		Git.init().setBare(true).setDirectory(new File(served, "new.git"))
 				.call().close();
 		File here = known("new.git", "new");
-		assertEquals(0, Repo.push(here, QUIET));
+		File late = cloned(server.url("new.git"), "late");
+		assertFalse(Repo.push(here, QUIET).moved());
 		change(here, "a.frag", "sun");
-		assertEquals(1, Repo.push(here, QUIET));
+		assertEquals(1, Repo.push(here, QUIET).commits());
 		assertEquals(0, waiting(here));
 		Repo.fetch(here, QUIET);
 		assertEquals(0, Repo.merge(here, Set.of()).files());
+
+		// Both began one.
+		change(late, "a.frag", "moon");
+		notPushed(Repo.Problem.PARTED, late);
+		Repo.fetch(late, QUIET);
+		try {
+			Repo.merge(late, Set.of());
+			fail("no failure");
+		} catch (Repo.Failure e) {
+			assertEquals(Repo.Problem.UNRELATED, e.problem);
+		}
 	}
 
 	@Test
@@ -374,11 +476,7 @@ public class SshTest {
 			Repo.delete(sky);
 			return null;
 		};
-		try {
-			Repo.push(sky, QUIET);
-		} catch (Repo.Failure e) {
-			// What it says does not matter.
-		}
+		Repo.push(sky, QUIET);
 		assertFalse(sky.exists());
 	}
 

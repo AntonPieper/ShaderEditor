@@ -16,11 +16,9 @@ import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.FileMode;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.ObjectInserter;
-import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.treewalk.TreeWalk;
 import org.eclipse.jgit.util.FS;
-import org.eclipse.jgit.util.SystemReader;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -57,13 +55,8 @@ public class MergeTest {
 
 	@Before
 	public void cloneOnce() throws Exception {
-		FS.DETECTED.setUserHome(temporary.newFolder("home"));
+		ChangesTest.home(temporary.newFolder("home"));
 		FS.FileStoreAttributes.setBackground(true);
-		SystemReader.setInstance(null);
-		// Whatever this computer's Git makes of line endings.
-		StoredConfig config = SystemReader.getInstance().getUserConfig();
-		config.setString("core", null, "autocrlf", "false");
-		config.save();
 		Changes.keep(new Changes.Author("anna", "anna@example.org"));
 		served = temporary.newFolder("sky.git");
 		Git.init().setBare(true).setDirectory(served).call().close();
@@ -81,13 +74,8 @@ public class MergeTest {
 	}
 
 	@After
-	public void close() throws Exception {
+	public void close() {
 		author.close();
-		// The reader of the settings outlives the test.
-		StoredConfig config = SystemReader.getInstance().getUserConfig();
-		config.unsetSection("user", null);
-		config.unsetSection("core", null);
-		config.save();
 	}
 
 	@Test
@@ -110,7 +98,7 @@ public class MergeTest {
 		assertEquals("anna", merge.getAuthorIdent().getName());
 		assertEquals(Set.of("other.frag"), status().getUntracked());
 		assertTrue(status().getUncommittedChanges().isEmpty());
-		assertEquals(2, Repo.push(here, QUIET));
+		assertEquals(2, Repo.push(here, QUIET).commits());
 		assertEquals(merge, head(served));
 	}
 
@@ -179,7 +167,7 @@ public class MergeTest {
 		assertTrue(status().getUncommittedChanges().isEmpty());
 		assertEquals(Set.of("other.frag"), status().getUntracked());
 		assertTrue(Changes.look(here, Set.of()).files().size() == 1);
-		assertEquals(2, Repo.push(here, QUIET));
+		assertEquals(2, Repo.push(here, QUIET).commits());
 		assertEquals(merge, head(served));
 	}
 
@@ -289,6 +277,9 @@ public class MergeTest {
 		Files.write(new File(here, ".git/index").toPath(), open);
 		assertEquals(List.of(), Changes.look(here, Set.of()).files().stream()
 				.filter(file -> !file.path().equals("other.frag")).toList());
+		// A look writes nothing; what comes first on the queue does.
+		assertTrue(new File(here, ".git/MERGE_HEAD").exists());
+		Repo.finish(here);
 		assertFalse(new File(here, ".git/MERGE_HEAD").exists());
 		assertEquals(merge, head(here));
 		assertTrue(status().isClean());
