@@ -99,6 +99,8 @@ public final class FullScreen {
 	};
 	private int endAction;
 	@Nullable
+	private Runnable afterFirst;
+	@Nullable
 	private CharSequence rate;
 
 	public FullScreen(@NonNull AppCompatActivity activity,
@@ -364,6 +366,18 @@ public final class FullScreen {
 		show();
 	}
 
+	/**
+	 * As {@link #start()}, for somebody who did not ask for it: the bar
+	 * with the way out is there. Afterwards runs once it ended, unless a
+	 * turn came between.
+	 */
+	public void startFirst(@NonNull Runnable afterwards) {
+		start();
+		state.bar.enter(false);
+		showBar();
+		afterFirst = afterwards;
+	}
+
 	/** Give back what was in sight. */
 	public void end() {
 		if (!state.active) {
@@ -399,6 +413,10 @@ public final class FullScreen {
 		if (state.typing) {
 			// Once the code is laid out again.
 			screen().post(editorFragment::showKeyboard);
+		}
+		if (afterFirst != null) {
+			afterFirst.run();
+			afterFirst = null;
 		}
 	}
 

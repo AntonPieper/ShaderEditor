@@ -146,6 +146,12 @@ public final class LibraryScreen implements ShaderScreen {
 	// Also while the screen made again has nothing open yet: the page
 	// shows again once its file is shown.
 	private final Eye eye = new Eye();
+	// The very first start waits for its shader to draw, to show it in Full
+	// screen; whatever the user does first is not interrupted.
+	private boolean firstPicture;
+	// What the move told in this start, to be read after that.
+	@Nullable
+	private String movedMessage;
 	// The file made to write in, until it is shown: its text shows.
 	@Nullable
 	private String writes;
@@ -1204,6 +1210,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onTextModified() {
+		firstPicture = false;
 		// Changed by something else than the session.
 		if (files.isTuning()) {
 			files.endTuning(true);
@@ -1240,6 +1247,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onTouch(@NonNull MotionEvent event, boolean codeShown) {
+		firstPicture = false;
 		steps.onTouch(event, codeShown);
 	}
 
@@ -1514,11 +1522,23 @@ public final class LibraryScreen implements ShaderScreen {
 	@Override
 	public void onFrame() {
 		guard.ran();
+		if (firstPicture && open instanceof ProjectFile) {
+			firstPicture = false;
+			if (uiManager.hasFullScreenButton()) {
+				uiManager.fullScreen().startFirst(() -> {
+					if (movedMessage != null) {
+						Message.show(activity, movedMessage);
+					}
+				});
+			}
+		}
 	}
 
 	@Override
 	public void onFailed() {
 		guard.none();
+		// Its code shows, with the error.
+		firstPicture = false;
 	}
 
 	@Override
@@ -1631,6 +1651,11 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onFirst() {
+						firstPicture = true;
+					}
+
+					@Override
 					public void onEmpty(@NonNull String key) {
 						drawer.setFirst(true);
 						settle();
@@ -1647,6 +1672,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public void onMoved(@NonNull String message) {
+						movedMessage = message;
 						Message.show(activity, message);
 					}
 
@@ -1700,6 +1726,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private void openFile(@NonNull String key, @NonNull ProjectPath path,
 			boolean single, @Nullable Bundle from,
 			@Nullable OpenedFrom list) {
+		firstPicture = false;
 		listAsked = list;
 		listAskedFor = key + "/" + path;
 		back.cancel();
