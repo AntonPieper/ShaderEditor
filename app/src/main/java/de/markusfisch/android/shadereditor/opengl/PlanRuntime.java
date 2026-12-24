@@ -1188,9 +1188,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 	}
 
 	// GL thread. The pasts of the frame drawn last, or null when there is
-	// none, or this device cannot read one back. Paused, the pictures of
-	// the other passes too: what they were drawn from may be gone when they
-	// are shown again, as a camera's frame is.
+	// none while playing, or this device cannot read one back. Paused, the
+	// pictures of the passes that cannot be drawn again the same too: what
+	// they were drawn from may be gone when they are shown again, as a
+	// camera's frame is.
 	@Nullable
 	List<ShaderState.Past> capturePasts(boolean paused) {
 		if (needsFrame()) {
@@ -1200,7 +1201,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		var pasts = new ArrayList<ShaderState.Past>();
 		for (int pass : schedule.frame) {
 			boolean carried = schedule.carries(pass);
-			if (!carried && !paused) {
+			if (!carried && !(paused && !redraws(pass))) {
 				continue;
 			}
 			var target = targets[pass];
@@ -1216,7 +1217,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 				return null;
 			}
 		}
-		return pasts.isEmpty() ? null : pasts;
+		return pasts.isEmpty() && !paused ? null : pasts;
+	}
+
+	// Whether the pass, drawn again with the clock put back, is the same
+	// picture: it reads nothing else that moves on, and holds no older frame.
+	private boolean redraws(int pass) {
+		return clocks[pass] == null && EnumSet.of(Change.BUILD, Change.CLOCK,
+				Change.PICTURE_SECOND).containsAll(passes.get(pass).changes);
 	}
 
 	// The clocks as they are, by pass.

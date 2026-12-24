@@ -169,6 +169,44 @@ public class StateGoesOnTest {
 		assertEquals(3, device.draws.size() - from);
 	}
 
+	// Another shader opened under a pause: the sheet lets Play go before
+	// its first frame, which takes both at once.
+	@Test
+	public void theShaderAfterAPausedOneStartsAtZero() {
+		show(clocked("float(frame)"), 3);
+		engine.setPaused(true);
+		frame();
+		engine.setPlan(clocked("float(frame) + 1.0"), 1f, "other.frag", null);
+		engine.setPaused(false);
+		frame();
+		assertEquals(0f, value("frame"), 0f);
+		assertEquals(0f, value("time"), 0f);
+	}
+
+	// Drawn again with the clock put back it is the same: nothing is kept.
+	@Test
+	public void aPausedPictureOfTheClockAloneIsDrawnAgain() {
+		var plan = prepare("main.frag", lines("uniform float time;",
+				"void main() { gl_FragColor = vec4(time); }"));
+		show(plan, 3);
+		float time = value("time");
+		engine.setPaused(true);
+		frame();
+		pause();
+		int from = device.draws.size();
+		resume();
+		assertEquals(2, device.draws.size() - from);
+		assertEquals(time, value("time"), 1e-6f);
+	}
+
+	@NonNull
+	private Preparation clocked(@NonNull String blue) {
+		return prepare("main.frag", lines("uniform float time;",
+				"uniform int frame;",
+				"void main() { gl_FragColor = vec4(time, 0, " + blue +
+						", 1); }"));
+	}
+
 	@Test
 	public void aDeviceThatCannotReadBackStartsAnew() {
 		show(sim(""), 3);
@@ -506,13 +544,12 @@ public class StateGoesOnTest {
 										"texture2D(m, vec2(0.0))")), 3);
 		engine.setPaused(true);
 		frame();
-		var picture = write("rgba8", output("shown"));
+		var picture = write("rgba8", readBy("shown"));
 		pause();
 		int from = device.draws.size();
 		resume();
 		assertEquals(0, drawsOf("before", from));
-		assertEquals(0, drawsOf("shown", from));
-		assertTexels("shown", picture, presented());
+		assertTexels("shown", picture, device.texels.get(readBy("shown")));
 	}
 
 	// The host sets the broken text again as it comes back.
