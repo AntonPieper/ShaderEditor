@@ -829,7 +829,8 @@ public final class ProjectFileManager {
 		keepPlace();
 		Document undecided = deciding != null
 				? left.getProject().document(deciding) : null;
-		if (undecided != null) {
+		if (undecided != null &&
+				runsTapped(left.getProject(), deciding, true)) {
 			listener.onTapLeft(left, undecided.text());
 		}
 		file = null;
@@ -1390,14 +1391,20 @@ public final class ProjectFileManager {
 		}
 		ProjectPath path = deciding;
 		deciding = null;
-		boolean running = path.equals(project.running());
-		boolean inUse = running || project.uses(path);
-		boolean runsNow = Tap.of(runs == OpenProject.Runs.YES
-				? Row.Kind.SHADER
-				: Row.Kind.TEXT, inUse) == Tap.OPEN_AND_RUN;
-		if (runsNow) {
+		boolean runsNow = runsTapped(project, path,
+				runs == OpenProject.Runs.YES);
+		if (runsNow && !path.equals(project.running())) {
 			project.runThisFile(path);
 		}
-		listener.onTapDecided(tapped, runsNow || running);
+		listener.onTapDecided(tapped, runsNow);
+	}
+
+	// Whether path runs once tapped, or does already. One that what runs
+	// uses is only shown.
+	private static boolean runsTapped(@NonNull OpenProject project,
+			@NonNull ProjectPath path, boolean shader) {
+		return path.equals(project.running()) ||
+				Tap.of(shader ? Row.Kind.SHADER : Row.Kind.TEXT,
+						project.uses(path)) == Tap.OPEN_AND_RUN;
 	}
 }
