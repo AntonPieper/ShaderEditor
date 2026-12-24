@@ -109,7 +109,7 @@ public class OthersTest {
 		String says = "To leave on the home screen";
 		Row folder = new Row("Wallpapers", Row.Kind.FOLDER, Face.of(
 				Row.Kind.FOLDER, "Wallpapers", null).with(says, new Row.Inside(
-				true, true, false, List.of(example("Rain", png[0]),
+				true, true, null, List.of(example("Rain", png[0]),
 				example("Aurora", png[1])))), "Wallpapers", says, 0, null,
 				EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));

@@ -767,19 +767,25 @@ public final class OpenProject {
 				ProjectFiles.NO_MEMORY);
 	}
 
-	// Null where there is none. Off the main thread.
-	public Manifest manifest() {
+	/**
+	 * The manifest in folder, "" for the root, with its entry as a path
+	 * from the root; null where there is none. Off the main thread.
+	 */
+	public Manifest manifest(String folder) {
 		if (lone != null) {
 			return null;
 		}
-		Read read = store.read(ProjectManifest.FILE, Document.MAX_BYTES);
+		ProjectPath path = folder.isEmpty() ? ProjectManifest.FILE
+				: ProjectPath.of(folder + "/" + ProjectManifest.FILE);
+		Read read = store.read(path, Document.MAX_BYTES);
 		return ProjectFiles.isNoMemory(read) ? Manifest.NO_MEMORY
 				: read instanceof Content content
-				? Room.orElse(() -> manifest(content), Manifest.NO_MEMORY)
+				? Room.orElse(() -> manifest(folder, content),
+						Manifest.NO_MEMORY)
 				: null;
 	}
 
-	private static Manifest manifest(Content content) {
+	private static Manifest manifest(String folder, Content content) {
 		String text = SourceText.decode(content.bytes());
 		if (text == null) {
 			return new Manifest(null, "it is not text");
@@ -787,7 +793,9 @@ public final class OpenProject {
 		ProjectParseResult<ProjectManifest> manifest =
 				ProjectManifest.parse(text);
 		return manifest.isSuccess()
-				? new Manifest(manifest.value().entry(), null)
+				? new Manifest(folder.isEmpty() ? manifest.value().entry()
+						: ProjectPath.of(folder + "/" +
+								manifest.value().entry()), null)
 				: new Manifest(null, manifest.diagnostic().message());
 	}
 
@@ -1267,6 +1275,25 @@ public final class OpenProject {
 			});
 		}
 		afterWorker(checked);
+	}
+
+	/**
+	 * Undo leads no further back than to what paths hold now, also where
+	 * they are opened again. Unsaved text in conflict with storage keeps its
+	 * history: what it was typed over is not in the file any more.
+	 */
+	public void forgetHistory(Collection<ProjectPath> paths) {
+		for (ProjectPath path : paths) {
+			FileRecord record = records.get(path);
+			Document document = record != null ? record.document() : null;
+			if (document == null) {
+				texts.forgetHistory(path);
+			} else if (conflict(path) == null) {
+				document.forgetHistory();
+				record.historyAt = -1;
+				flush(record);
+			}
+		}
 	}
 
 	/**
@@ -2399,7 +2426,7 @@ public final class OpenProject {
 		}
 		persist();
 		ProjectPath entry = running;
-		Edited edited = new Edited(snapshot, journaled());
+		Edited edited = new Edited(snapshot, journaled()).running();
 		boolean temporary = !texts.isEmpty();
 		worker.execute(() -> {
 			forgetOthers(entry);
@@ -2478,7 +2505,7 @@ public final class OpenProject {
 			int column, Callback<BuiltTrees.Definition> done) {
 		int generation = this.generation;
 		ProjectPath entry = running;
-		Edited edited = new Edited(snapshot(), journaled());
+		Edited edited = new Edited(snapshot(), journaled()).running();
 		worker.execute(orElse(() -> {
 			BuiltTrees read = trees(builtins, entry, edited, generation);
 			if (!read.compiles(path)) {
@@ -2694,7 +2721,7 @@ public final class OpenProject {
 		int asked = ++offAsks;
 		int generation = this.generation;
 		ProjectPath entry = running;
-		Edited edited = new Edited(snapshot(), journaled());
+		Edited edited = new Edited(snapshot(), journaled()).running();
 		worker.execute(() -> {
 			if (asked != offAsks) {
 				return;
@@ -2848,7 +2875,7 @@ public final class OpenProject {
 	}
 
 	// Null where it is no text.
-	private static Text textOf(ProjectFiles.Read read) {
+	static Text textOf(ProjectFiles.Read read) {
 		if (!(read instanceof Content content)) {
 			return null;
 		} else if (content.text() != null) {
@@ -3026,6 +3053,14 @@ public final class OpenProject {
 		return marker != null ? marker.getFolder() : null;
 	}
 
+	/**
+	 * The project folder file is in (SPEC 1), "" for the root, or null
+	 * where it is in none. Off the main thread.
+	 */
+	public String projectFolder(ProjectPath file) {
+		return lone != null ? null : libraries(store, file, null);
+	}
+
 	// Why the root is no project folder, or null.
 	public String noProject() {
 		return store.noProject();
@@ -3192,7 +3227,7 @@ public final class OpenProject {
 		int asked = ++readings;
 		int generation = this.generation;
 		ProjectPath entry = running;
-		Edited edited = new Edited(snapshot(), journaled());
+		Edited edited = new Edited(snapshot(), journaled()).running();
 		worker.execute(orElse(() -> {
 			if (asked != readings) {
 				return;
@@ -3976,6 +4011,7 @@ public final class OpenProject {
 		// bytes written for it.
 		private final boolean exact;
 		private final ProjectStore stored;
+		private boolean runs;
 
 		private Edited(Map<ProjectPath, Text> snapshot,
 				Set<ProjectPath> journaled) {
@@ -3989,6 +4025,12 @@ public final class OpenProject {
 			this.journaled = journaled;
 			this.exact = exact;
 			this.stored = stored;
+		}
+
+		// Read as what runs, see SideThatRuns.
+		private Edited running() {
+			runs = true;
+			return this;
 		}
 
 		@Override
@@ -4025,6 +4067,11 @@ public final class OpenProject {
 
 		@Override
 		public Read read(ProjectPath path, long limit) {
+			Read read = readAll(path, limit);
+			return runs ? SideThatRuns.of(stored, path, read) : read;
+		}
+
+		private Read readAll(ProjectPath path, long limit) {
 			Text text = snapshot.get(path);
 			if (text == null && journaled.contains(path)) {
 				Journal.Recovered recovered = journal.read(path);
@@ -4042,6 +4089,10 @@ public final class OpenProject {
 			if (unstorable != null) {
 				return new Failed(unstorable);
 			}
+			return content(text, limit);
+		}
+
+		private Read content(Text text, long limit) {
 			byte[] bytes = TextBytes.of(text, limit);
 			if (bytes == null) {
 				return new Failed(TOO_LARGE);
@@ -4057,7 +4108,10 @@ public final class OpenProject {
 
 		@Override
 		public ProjectStore walk() {
-			return new Edited(snapshot, journaled, exact, stored.walk());
+			Edited walk = new Edited(snapshot, journaled, exact,
+					stored.walk());
+			walk.runs = runs;
+			return walk;
 		}
 	}
 }

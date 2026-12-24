@@ -154,6 +154,23 @@ public class CodeView extends View {
 		String wayBack();
 	}
 
+	/** Draws some lines its own way, by what they mean. */
+	public interface Bands {
+		/** Whether line shows as a band, without its text and number. */
+		boolean covers(int line);
+
+		/** The first line from line on that is not as any other, or -1. */
+		int next(int line);
+
+		/** Draw the ground of line, and all of it where it is a band. */
+		void draw(@NonNull Canvas canvas, int line, boolean band,
+				float left, float top, float right, float height);
+
+		/** What a screen reader says of line beside its number, or null. */
+		@Nullable
+		String describe(int line);
+	}
+
 	public interface LineLink {
 		// The name of the file line names, to be opened; null for none.
 		@Nullable
@@ -288,6 +305,10 @@ public class CodeView extends View {
 				touched = null;
 				toolbar.close();
 			}
+			if (bands != null) {
+				// The caret's line has its number.
+				gutterLast = -1;
+			}
 			placeRow();
 			edited = false;
 			toolbar.moved();
@@ -410,6 +431,8 @@ public class CodeView extends View {
 	private Runnable toLibrary;
 	@Nullable
 	private Names names;
+	@Nullable
+	private Bands bands;
 	private LineLink lineLink;
 	private RowFix rowFix;
 	// The lines marked after a fix put them in, until the next edit.
@@ -851,6 +874,35 @@ public class CodeView extends View {
 	@Nullable
 	Names names() {
 		return onTap == null ? names : null;
+	}
+
+	/** Null for none, the default. */
+	public void setBands(@Nullable Bands bands) {
+		this.bands = bands;
+		bandsChanged();
+	}
+
+	/** Other lines have a meaning now. */
+	public void bandsChanged() {
+		gutterLast = -1;
+		docs.marksChanged();
+		invalidate();
+	}
+
+	// Whether any of the lines from from to to has a meaning of the bands.
+	boolean isInBands(int from, int to) {
+		int next = bands != null ? bands.next(from) : -1;
+		return next > -1 && next <= to;
+	}
+
+	// The caret's line shows what is in it.
+	private boolean isBand(int line) {
+		return bands != null && bands.covers(line) && line != caretLine();
+	}
+
+	@Nullable
+	String caretLineBand() {
+		return bands != null ? bands.describe(caretLine()) : null;
 	}
 
 	// For a line that names a file; none for null, the default.
@@ -1793,6 +1845,10 @@ public class CodeView extends View {
 			shownWidest = Math.max(shownWidest, layout.width());
 			float top = textTop + lines.top(n);
 			int lineEnd = lineStart + s.length();
+			boolean band = isBand(n);
+			if (bands != null) {
+				bands.draw(canvas, n, band, clipLeft, top, right, lineHeight);
+			}
 			ProjectDiagnostic.Severity severity =
 					marks != null ? marks.severity(n) : null;
 			if (severity != null) {
@@ -1825,7 +1881,7 @@ public class CodeView extends View {
 					canvas.drawRect(x, 0, x + a.charWidth, lineHeight, fill);
 				}
 			}
-			if (!s.isEmpty()) {
+			if (!s.isEmpty() && !band) {
 				boolean record = recordable > 0;
 				if (line.needsRecording(canvas)) {
 					if (record) {
@@ -3297,6 +3353,9 @@ public class CodeView extends View {
 			if (doc != null && n > doc.from()) {
 				// A page has the number of its first line.
 				n = doc.to();
+				continue;
+			}
+			if (isBand(n)) {
 				continue;
 			}
 			boolean marked = marks != null &&

@@ -258,6 +258,10 @@ final class ShaderSheet {
 	}
 
 	void close() {
+		// A finger or a fling that ends before the sheet has gone a pixel
+		// would make it open for the behaviour, which moves it all the same.
+		scroll.stopNestedScroll(ViewCompat.TYPE_TOUCH);
+		scroll.stopNestedScroll(ViewCompat.TYPE_NON_TOUCH);
 		to(BottomSheetBehavior.STATE_COLLAPSED);
 	}
 

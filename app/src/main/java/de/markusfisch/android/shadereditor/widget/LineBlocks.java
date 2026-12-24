@@ -8,15 +8,15 @@ import de.markusfisch.android.shadereditor.editor.Text;
 
 // Runs of whole lines, in order and apart, each of which stands as one block of
 // its own height in the place of its lines, unless it is open: then its lines
-// show. Those the selection touches are open, and those with an error. A place
-// or a line is found by halves; opening one and a line break go through the
-// blocks below it, any other key through none.
+// show. Which are open is for the owner to say; one with a line that must be
+// seen always is. A place or a line is found by halves; opening one and a line
+// break go through the blocks below it, any other key through none.
 final class LineBlocks {
 	static class Block {
 		private int from;
 		private int to;
 		private int height;
-		private boolean touched;
+		private boolean opened;
 		private boolean failing;
 
 		Block(int from, int to, int height) {
@@ -40,12 +40,22 @@ final class LineBlocks {
 		}
 
 		boolean isOpen() {
-			return touched || failing;
+			return opened || failing;
+		}
+
+		// Whether its owner opened it.
+		boolean isOpened() {
+			return opened;
 		}
 
 		private int lines() {
 			return to - from + 1;
 		}
+	}
+
+	interface Lines {
+		// Whether any of them is from from to to.
+		boolean any(int from, int to);
 	}
 
 	private final Block[] blocks;
@@ -54,16 +64,12 @@ final class LineBlocks {
 	private final int[] shift;
 	private int lineHeight;
 	private int size;
-	// The blocks touched are among these.
-	private int first;
-	private int last = -1;
 
 	LineBlocks(List<? extends Block> blocks, int lineHeight) {
 		this.blocks = blocks.toArray(new Block[0]);
 		this.lineHeight = lineHeight;
 		size = this.blocks.length;
 		shift = new int[size + 1];
-		last = size - 1;
 		sum(0);
 	}
 
@@ -106,8 +112,8 @@ final class LineBlocks {
 	}
 
 	// How much further down than among lines alone the top of line is. The
-	// first line of a block is at its top and the last at its bottom, so a
-	// caret that walks in at either end stays where it is.
+	// first line of a block is at its top and the last at its bottom, where
+	// the ends of a selection of all of it are.
 	float offset(int line) {
 		int i = from(line);
 		if (i == size || blocks[i].from >= line || blocks[i].isOpen()) {
@@ -177,62 +183,17 @@ final class LineBlocks {
 		return shift[size];
 	}
 
-	// Whether touch would open or close one.
-	boolean touches(int from, int to) {
-		int begin = from(from);
-		for (int i = first; i <= last; ++i) {
-			if (blocks[i].touched != (i >= begin && blocks[i].from <= to)) {
-				return true;
-			}
-		}
-		for (int i = begin; i < size && blocks[i].from <= to; ++i) {
-			if (!blocks[i].touched) {
-				return true;
-			}
-		}
-		return false;
+	void open(int index, boolean open) {
+		blocks[index].opened = open;
+		sum(index);
 	}
 
-	// The selection touches the lines from from to to, and no others.
-	void touch(int from, int to) {
-		int begin = from(from);
-		int end = begin;
-		int changed = Math.min(begin, first);
-		for (int i = first; i <= last; ++i) {
-			blocks[i].touched = false;
+	// Those with any of lines show them, whoever opened them or not.
+	void fail(Lines lines) {
+		for (int i = 0; i < size; ++i) {
+			blocks[i].failing = lines.any(blocks[i].from, blocks[i].to);
 		}
-		while (end < size && blocks[end].from <= to) {
-			blocks[end++].touched = true;
-		}
-		first = begin;
-		last = end - 1;
-		sum(changed);
-	}
-
-	// lines, in order, are all that have an error. Returns whether one more
-	// or one less is open now.
-	boolean fail(int[] lines) {
-		boolean changed = false;
-		for (int i = 0, k = 0; i < size; ++i) {
-			Block b = blocks[i];
-			while (k < lines.length && lines[k] < b.from) {
-				++k;
-			}
-			boolean open = b.isOpen();
-			b.failing = k < lines.length && lines[k] <= b.to;
-			changed |= open != b.isOpen();
-		}
-		if (changed) {
-			sum(0);
-		}
-		return changed;
-	}
-
-	void resize(int index, int height) {
-		if (blocks[index].height != height) {
-			blocks[index].height = height;
-			sum(index);
-		}
+		sum(0);
 	}
 
 	// For another size of the text; heights go with it until they are
@@ -246,17 +207,13 @@ final class LineBlocks {
 		sum(0);
 	}
 
-	// Moves the blocks below an edit. One it touches is none any more: its
-	// lines show until the text is read again.
-	void change(Document.Change change, Text before) {
-		int line = before.lineOf(change.start());
-		int removed = change.removed().lineCount() - 1;
-		int moved = change.inserted().lineCount() - 1 - removed;
-		int begin = from(line);
-		int end = begin;
-		while (end < size && blocks[end].from <= line + removed) {
-			++end;
-		}
+	// Moves the blocks below an edit, which made after of before. One it
+	// changed is none any more: its lines show until the text is read again.
+	void change(Document.Change change, Text before, Text after) {
+		int moved = change.inserted().lineCount() -
+				change.removed().lineCount();
+		int begin = changed(change, before, after, true);
+		int end = changed(change, before, after, false);
 		if (moved != 0) {
 			for (int i = end; i < size; ++i) {
 				blocks[i].from += moved;
@@ -268,9 +225,46 @@ final class LineBlocks {
 			int kept = size - (end - begin);
 			Arrays.fill(blocks, kept, size, null);
 			size = kept;
-			first = 0;
-			last = size - 1;
 			sum(begin);
 		}
+	}
+
+	// Whether an edit shows lines that a block hid.
+	boolean uncovers(Document.Change change, Text before, Text after) {
+		int end = changed(change, before, after, false);
+		for (int i = changed(change, before, after, true); i < end; ++i) {
+			if (!blocks[i].isOpen()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// The first of the blocks an edit changed, or the one behind the last.
+	// One it only comes before or after, in lines of its own, is as it was.
+	private int changed(Document.Change change, Text before, Text after,
+			boolean first) {
+		int line = before.lineOf(change.start());
+		int last = line + change.removed().lineCount() - 1;
+		int begin = from(line);
+		if (begin < size && blocks[begin].to == line &&
+				change.start() == before.lineStart(line) +
+						before.line(line).length() &&
+				after.line(line).equals(before.line(line))) {
+			++begin;
+		}
+		if (first) {
+			return begin;
+		}
+		int end = begin;
+		while (end < size && blocks[end].from <= last) {
+			++end;
+		}
+		int moved = change.inserted().lineCount() - 1 - (last - line);
+		return end > begin && blocks[end - 1].from == last &&
+				change.start() + change.removed().length() ==
+						before.lineStart(last) &&
+				after.line(last + moved).equals(before.line(last))
+				? end - 1 : end;
 	}
 }

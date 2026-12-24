@@ -89,7 +89,7 @@ public class FolderMarkTest {
 				null, Set.of(), Set.of());
 		return new Row.Picture(icon, null, 0, false, false, false,
 				Row.Picture.Spoken.FOLDER, "", new Row.Inside(true, true,
-						false, pictured ? List.of(shader) : List.of()));
+						null, pictured ? List.of(shader) : List.of()));
 	}
 
 	private static Item item(Row.Picture picture) {

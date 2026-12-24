@@ -20,7 +20,8 @@ public class FileActionsTest {
 			List.of(new Reading.Entry("lib", true),
 					new Reading.Entry("main.frag", false),
 					new Reading.Entry("noise.png", false)), null,
-			Reading.PAGE).rows(ROOT, "more", "%1$d of %2$d");
+			Reading.PAGE).rows(ROOT, "more", "%1$d of %2$d",
+						null, Set.of());
 
 	@Test
 	public void aShaderFileThatDoesNotRunCanBeRun() {
@@ -49,10 +50,11 @@ public class FileActionsTest {
 	// system, and where it is one shader; New in it is the New button.
 	@Test
 	public void aFolderThatMayBeOneShaderIsCopied() {
-		for (Row row : List.of(ROWS.get(0), folder(true))) {
-			assertEquals(EnumSet.of(Row.Action.RENAME, Row.Action.SHARE,
-					Row.Action.SAVE_COPY, Row.Action.DELETE), of(row));
-		}
+		Set<Row.Action> copied = EnumSet.of(Row.Action.RENAME,
+				Row.Action.SHARE, Row.Action.SAVE_COPY, Row.Action.DELETE);
+		assertEquals(copied, of(ROWS.get(0)));
+		copied.add(Row.Action.SHOW_FILES);
+		assertEquals(copied, of(folder(true)));
 		assertEquals(EnumSet.of(Row.Action.RENAME, Row.Action.SHARE,
 				Row.Action.DELETE),
 				of(folder(false)));
@@ -66,7 +68,8 @@ public class FileActionsTest {
 	private static Row folder(boolean one) {
 		Row row = ROWS.get(0);
 		return new Row(row.key(), row.kind(), row.picture().with("",
-				new Row.Inside(true, true, one, List.of())), row.name(), null,
+				new Row.Inside(true, true, one ? row.key() + "/main.frag"
+						: null, List.of())), row.name(), null,
 				0, row.enters(), row.marks(), row.actions());
 	}
 
@@ -85,7 +88,8 @@ public class FileActionsTest {
 						new Reading.Entry("main.frag", false),
 						new Reading.Entry("noise.png", false),
 						new Reading.Entry("shader-project.json", false)),
-				null, Reading.PAGE).rows(ROOT, "more", "%1$d of %2$d");
+				null, Reading.PAGE).rows(ROOT, "more", "%1$d of %2$d",
+						null, Set.of());
 		List<String> moved = new ArrayList<>();
 		for (Row row : FileActions.of(rows, null, Map.of(), true, true)) {
 			if (row.actions().contains(Row.Action.MOVE)) {
