@@ -48,7 +48,7 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
  * drawer read of each place last, and a place it did not read stands as
  * the list had it. Main thread only.
  */
-final class StepRow implements UIManager.Stepping {
+final class StepRow implements Frame.Stepping {
 	interface Host {
 		/** Open the shader as a tap on its tile in the drawer does. */
 		void open(@NonNull OpenedFrom.Entry entry,
