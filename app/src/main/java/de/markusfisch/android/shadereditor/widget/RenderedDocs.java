@@ -377,14 +377,15 @@ final class RenderedDocs implements Document.Folds {
 	// to do, or no old text that could stay for so long.
 	void ahead(Document document, Syntax syntax, int line,
 			@Nullable Runnable then) {
-		int screen = view.shownHeight() / appearance.lineHeight + 1;
+		int height = view.getHeight() > 0 ? view.getHeight()
+				: view.getResources().getDisplayMetrics().heightPixels;
+		int screen = height / appearance.lineHeight + 1;
 		int from = Math.max(0, line - 2 * screen);
 		int start = Math.max(0, line - screen - ABOVE);
 		int to = line + 2 * screen;
-		int width = view.pageWidth(document);
 		Runnable shows = then;
-		if (on && width > 0 && syntax.mayHaveDocs(document.text(), start, to)) {
-			Lay lay = new Lay(document, syntax, width,
+		if (on && syntax.mayHaveDocs(document.text(), start, to)) {
+			Lay lay = new Lay(document, syntax, view.pageWidth(document),
 					DocPage.Look.of(appearance), start, from, to);
 			if (ahead == null || !ahead.covers(lay)) {
 				ahead = lay;
@@ -481,7 +482,8 @@ final class RenderedDocs implements Document.Folds {
 		private final Syntax syntax;
 		private final Text text;
 		private final int revision;
-		private final int width;
+		// 0 until the window told it.
+		private volatile int width;
 		private final DocPage.Look look;
 		// The lines that are read, and the first a comment may end in.
 		private final int start;
@@ -507,6 +509,10 @@ final class RenderedDocs implements Document.Folds {
 		// For the first frame, and runs then, if not null, after.
 		void start(@Nullable Runnable then) {
 			work.soon(() -> {
+				if (width == 0) {
+					width = view.pageWidth(view.windowWidth(),
+							text.lineCount());
+				}
 				laid = run(List.of());
 				handler.post(() -> {
 					show(this);
@@ -520,7 +526,8 @@ final class RenderedDocs implements Document.Folds {
 		// Whether it lays out all that other does.
 		boolean covers(Lay other) {
 			return of == other.of && revision == other.revision &&
-					width == other.width && look.equals(other.look) &&
+					(other.width == 0 || width == other.width) &&
+					look.equals(other.look) &&
 					start <= other.start && from <= other.from &&
 					to >= other.to;
 		}

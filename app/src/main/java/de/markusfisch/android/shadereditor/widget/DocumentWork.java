@@ -6,6 +6,7 @@ import android.os.Process;
 
 import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
@@ -21,6 +22,11 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
 // analysis, whose names colour the lines.
 final class DocumentWork {
 	private static final long ANALYSIS_DELAY = 50;
+	// One for all, that stays: starting it takes longer than what asks for
+	// it may.
+	private static final Executor SOON = new ThreadPoolExecutor(1, 1, 0,
+			TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
+			named("DocumentWork soon", Process.THREAD_PRIORITY_DEFAULT));
 
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final AnalysisScheduler.MainThread main =
@@ -37,18 +43,20 @@ final class DocumentWork {
 			};
 	private final Executor thread = thread("DocumentWork",
 			Process.THREAD_PRIORITY_BACKGROUND);
-	private final Executor soon = thread("DocumentWork soon",
-			Process.THREAD_PRIORITY_DEFAULT);
 	private LineStylesScheduler stylesScheduler;
 	private AnalysisScheduler analysisScheduler;
 	private int version = 100;
 
 	private static Executor thread(String name, int priority) {
 		return new ThreadPoolExecutor(0, 1, 1, TimeUnit.SECONDS,
-				new LinkedBlockingQueue<>(), task -> new Thread(() -> {
+				new LinkedBlockingQueue<>(), named(name, priority));
+	}
+
+	private static ThreadFactory named(String name, int priority) {
+		return task -> new Thread(() -> {
 			Process.setThreadPriority(priority);
 			task.run();
-		}, name));
+		}, name);
 	}
 
 	// In place of the work before; restyled runs after lines may have new
@@ -98,7 +106,7 @@ final class DocumentWork {
 
 	// At once, beside that work: a frame waits for it.
 	void soon(Runnable task) {
-		soon.execute(task);
+		SOON.execute(task);
 	}
 
 	// Results still on their way are dropped.
