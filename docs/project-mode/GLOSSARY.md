@@ -126,7 +126,7 @@ One word per thing in every translation. German says "du"; words of GLSL and Git
 | picture (what is drawn) | Bild | картинка | картинка | 画面 | 畫面 |
 | image (a file) | Bild | изображение | зображення | 图片 | 圖片 |
 | texture | Textur | текстура | текстура | 纹理 | 紋理 |
-| library | Bibliothek | библиотека | бібліотека | 库 | 函式庫 |
+| library | Bibliothek | библиотека | бібліотека | 库 | 著色器庫 (the user's collection), 函式庫 (GLSL libraries) |
 | folder | Ordner | папка | папка | 文件夹 | 資料夾 |
 | file | Datei | файл | файл | 文件 | 檔案 |
 | wallpaper | Hintergrundbild | обои | шпалери | 壁纸 | 桌布 |

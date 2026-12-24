@@ -16,7 +16,7 @@
 	<string name="duplicate_shader">Kopie speichern</string>
 	<string name="delete_shader">Löschen</string>
 	<string name="share_shader">Teilen</string>
-	<string name="update_wallpaper">Hintergrund erneuern</string>
+	<string name="update_wallpaper">Hintergrund-Update</string>
 	<string name="set_as_wallpaper">Als Hintergrundbild</string>
 	<string name="faq">FAQ</string>
 	<string name="show_extra_keys">Zusatztasten zeigen</string>
@@ -25,7 +25,7 @@
 	<string name="rename_shader">Shader umbenennen</string>
 	<string name="enter_name">Namen eingeben</string>
 	<string name="wallpaper_set">Hintergrundbild festgelegt</string>
-	<string name="cannot_set_wallpaper">Hintergrundbild nicht festlegbar</string>
+	<string name="cannot_set_wallpaper">Hintergrundbild lässt sich nicht festlegen</string>
 	<string name="pick_live_wallpaper_manually">Wähle erst diese App als Live-Hintergrund aus</string>
 	<string name="menu_btn">Weitere Optionen</string>
 	<string name="show_errors">Fehler zeigen</string>
@@ -49,7 +49,7 @@
 	<string name="file_in_folder">%1$s · %2$s</string>
 	<string name="shader">Shader</string>
 	<string name="keyboard">Tastatur</string>
-	<string name="running">Ausführen</string>
+	<string name="running">Ausführung</string>
 	<string name="shaders">Shader</string>
 	<string name="run_mode">Ausführungsmodus</string>
 	<string name="update_delay">Verzögerung beim Aktualisieren</string>
@@ -93,7 +93,7 @@
 	<string name="go_to_settings">Zu den Einstellungen</string>
 	<string name="enable_notification_listener_title">Benachrichtigungszugriff aktivieren</string>
 	<string name="hide_native_suggestions">Tastaturvorschläge ausblenden</string>
-	<string name="hide_native_suggestions_summary">Ausschalten, wenn das Tippen spinnt</string>
+	<string name="hide_native_suggestions_summary">Ausschalten, wenn das Tippen Probleme macht</string>
 
 	<!-- Preferences -->
 	<string name="run_auto">Bei Änderung automatisch ausführen</string>
@@ -174,7 +174,7 @@
 	<string name="start_random">Zufallswert von 0.0 bis 1.0, beim Laden gesetzt</string>
 	<string name="media_volume_level">Medienlautstärke von 0.0 bis 1.0</string>
 	<string name="microphone_amplitude">Pegel am Mikrofon von 0.0 bis 1.0</string>
-	<string name="sound_sample">In einem Sound das erste Sample des gerechneten Blocks, in einem Bild das gerade hörbare</string>
+	<string name="sound_sample">In einem Ton-Shader das erste Sample des gerechneten Blocks, in einem Bild das gerade hörbare</string>
 	<string name="sound_rate">Samples pro Sekunde bei jedem Ton, Ein- und Ausgabe</string>
 
 	<!-- UniformSampler2dPageFragment -->
@@ -463,7 +463,7 @@
 	<string name="search_none">Nichts hier passt zu „%1$s“</string>
 	<string name="nav_search_none">Nichts gefunden zu „%1$s“</string>
 	<string name="nav_search_what">Durchsucht deine Shader und Entdecken: Namen, Ordner und Wörter wie rain, touch oder sound.</string>
-	<string name="nav_search_cut">Zu viele Dateien: Nur die nächsten wurden durchsucht</string>
+	<string name="nav_search_cut">Zu viele Dateien: Nur die nächstgelegenen wurden durchsucht</string>
 	<plurals name="nav_search_unread">
 		<item quantity="one">%d Ordner ließ sich nicht lesen</item>
 		<item quantity="other">%d Ordner ließen sich nicht lesen</item>
@@ -519,10 +519,10 @@
 	<string name="nav_remove_title">%s aus der Liste entfernen?</string>
 	<string name="nav_remove">Entfernen</string>
 	<plurals name="nav_remove_unsaved">
-		<item quantity="one">%d Datei hat ungespeicherte Änderungen. Sie bleiben, bis du es wieder öffnest.</item>
-		<item quantity="other">%d Dateien haben ungespeicherte Änderungen. Sie bleiben, bis du es wieder öffnest.</item>
+		<item quantity="one">%d Datei hat ungespeicherte Änderungen. Sie bleiben bis zum nächsten Öffnen.</item>
+		<item quantity="other">%d Dateien haben ungespeicherte Änderungen. Sie bleiben bis zum nächsten Öffnen.</item>
 	</plurals>
-	<string name="nav_remove_unread">Vielleicht gibt es ungespeicherte Änderungen, die gerade nicht lesbar sind. Sie bleiben, bis du es wieder öffnest.</string>
+	<string name="nav_remove_unread">Vielleicht gibt es ungespeicherte Änderungen, die gerade nicht lesbar sind. Sie bleiben bis zum nächsten Öffnen.</string>
 	<plurals name="library_moved">
 		<item quantity="one">%d Shader ist jetzt eine Datei in ShaderEditor</item>
 		<item quantity="other">%d Shader sind jetzt Dateien in ShaderEditor</item>
@@ -532,17 +532,17 @@
 	<string name="library_not_kept">Das ließ sich nicht behalten: %s</string>
 	<string name="library_not_added">Der Shader ließ sich nicht erstellen: %s</string>
 	<string name="library_not_opened">Die Shader ließen sich nicht öffnen: %s</string>
-	<string name="file_not_run_after_crash">Shader Editor wurde beim Starten von %s beendet. Es startet nicht von selbst neu.</string>
-	<string name="file_not_opened_after_memory">Shader Editor wurde wegen Speichermangels beendet, während %s offen war. Es öffnet sich nicht von selbst wieder.</string>
+	<string name="file_not_run_after_crash">Shader Editor wurde beim Starten von %s beendet. Der Shader startet nicht von selbst neu.</string>
+	<string name="file_not_opened_after_memory">Shader Editor wurde wegen Speichermangels beendet, während %s offen war. Die Datei öffnet sich nicht von selbst wieder.</string>
 	<string name="cannot_install_wallpaper">Hintergrundbild nicht festgelegt: %s</string>
 	<string name="nothing_runs_here">hier läuft nichts</string>
 	<string name="wallpaper_shader_has_errors">der Shader hat Fehler</string>
 	<string name="saved_wallpaper_unchanged">Gespeichert. Das Hintergrundbild ist unverändert.</string>
 	<string name="set_file_as_wallpaper">%s als Hintergrundbild festlegen</string>
-	<string name="update_wallpaper_from">Hintergrund aus %s erneuern</string>
+	<string name="update_wallpaper_from">Hintergrund aus %s aktualisieren</string>
 	<string name="delete_is_wallpaper">Das ist dein Hintergrundbild. Der Startbildschirm zeigt es weiter.</string>
 	<string name="wallpaper_of_deleted_file">Kopie einer gelöschten Datei</string>
-	<string name="wallpaper_not_updated_runs">Nicht erneuert: Jetzt läuft %s</string>
+	<string name="wallpaper_not_updated_runs">Nicht aktualisiert: Jetzt läuft %s</string>
 	<string name="library_not_moved_section">Nicht verschoben (%d)</string>
 	<string name="library_database_section">Datenbank (%d)</string>
 	<string name="move_database">Datenbank-Shader in Dateien verschieben</string>
@@ -607,8 +607,8 @@
 	<string name="docs_es_100">Nur GLSL ES 1.00</string>
 	<string name="docs_es_300">Nur GLSL ES 3.00</string>
 	<string name="docs_example">Beispiel</string>
-	<string name="a11y_takes">%1$s nimmt %2$s</string>
-	<string name="a11y_takes_nothing">%1$s nimmt nichts</string>
+	<string name="a11y_takes">%1$s erwartet %2$s</string>
+	<string name="a11y_takes_nothing">%1$s erwartet keine Argumente</string>
 	<string name="a11y_uses_of">Verwendungen von %1$s</string>
 	<string name="docs_name">Name</string>
 	<string name="docs_microphone_kind">Quelle eines Eingangs</string>
@@ -634,7 +634,7 @@
 		<item quantity="other">%1$d Definitionen</item>
 	</plurals>
 	<string name="definition_guess">Wo %1$s deklariert ist, hängt von einem #if ab, das erst das Gerät entscheidet</string>
-	<string name="definition_or_language">%1$s kann hier auch das eingebaute sein</string>
+	<string name="definition_or_language">%1$s kann hier auch eingebaut sein</string>
 	<string name="definition_unbuilt">%1$s ist erst auffindbar, wenn die Dateien des Shaders zusammenpassen</string>
 	<string name="definition_here">Hier ist %1$s deklariert</string>
 	<string name="definition_not_compiled">%1$s wird hier nicht kompiliert</string>
@@ -642,7 +642,7 @@
 	<string name="definition_broken">Bei Fehlern im Code ist unklar, wo %1$s deklariert ist</string>
 	<string name="definition_unknown_type">Unklar, zu welchem Typ %1$s gehört</string>
 	<string name="definition_none">%1$s ist nicht deklariert</string>
-	<string name="definition_unread">%1$s ist vielleicht in %2$s deklariert, das nicht lesbar ist</string>
+	<string name="definition_unread">%1$s ist vielleicht in %2$s deklariert, diese Datei ist nicht lesbar</string>
 	<string name="names_too_large">Der Text ist zu groß, um darin Namen nachzuschlagen</string>
 	<string name="names_too_large_in">%1$s ist zu groß, um darin Namen nachzuschlagen</string>
 	<string name="definition_none_guess">%1$s ist vielleicht in einem #if deklariert, das erst das Gerät entscheidet</string>
@@ -680,7 +680,7 @@
 	<string name="update_not_undone">Nicht rückgängig: %1$s wurde seither geändert</string>
 	<string name="file_not_in_folder">Nicht in diesem Ordner</string>
 	<string name="rename_also">Auch %1$s ändern</string>
-	<string name="rename_undone">Wieder in %1$s umbenannt</string>
+	<string name="rename_undone">Heißt wieder %1$s</string>
 	<string name="rename_not_undone">Umbenennen von %1$s nicht rückgängig: %2$s wurde seither geändert</string>
 	<string name="rename_not_undone_code">Umbenennen von %1$s nicht rückgängig: Der Code wurde seither geändert</string>
 	<string name="rename_also_line">Zeile %1$d von %2$s</string>
@@ -694,7 +694,7 @@
 	<string name="passes_chip">Passes, %1$s, Qualität %2$s</string>
 	<string name="passes_chip_quality">Passes, Qualität %1$s</string>
 	<string name="a11y_quality">Qualität %1$s</string>
-	<string name="passes_chip_rate">%1$d Frames pro Sekunde</string>
+	<string name="passes_chip_rate">Frames pro Sekunde: %1$d</string>
 	<string name="passes_chip_named">%1$s, %2$s</string>
 	<plurals name="passes_chip_count">
 		<item quantity="one">%d Pass</item>
@@ -782,8 +782,8 @@
 	<string name="number_above_zero">Eine Zahl über 0</string>
 	<string name="number_whole_above_zero">Eine ganze Zahl über 0</string>
 	<string name="passes_a11y_itself">sich selbst</string>
-	<string name="passes_a11y_last">%1$s letzter Frame</string>
-	<string name="passes_a11y_first">%1$s erster Frame</string>
+	<string name="passes_a11y_last">%1$s aus dem letzten Frame</string>
+	<string name="passes_a11y_first">%1$s aus dem ersten Frame</string>
 	<string name="passes_a11y_reads">liest %1$s</string>
 	<string name="passes_a11y_read_by">gelesen von %1$s</string>
 	<string name="passes_a11y_shown">angezeigt</string>
@@ -807,7 +807,7 @@
 	<string name="tuning_part">%1$s %2$s</string>
 	<string name="a11y_tuning_value">%1$s, Start bei %2$s</string>
 	<string name="a11y_tuning_open">%1$s wird justiert</string>
-	<string name="a11y_tuning_code">sag die Zahl, die justiert wird</string>
+	<string name="a11y_tuning_code">die justierte Zahl ansagen</string>
 	<string name="tuning_previous">Vorige Zahl %1$s</string>
 	<string name="tuning_next">Nächste Zahl %1$s</string>
 	<string name="tuning_number_tunable">%1$s, justierbar</string>
@@ -829,7 +829,7 @@
 	<string name="a11y_undone">Rückgängig: %1$s</string>
 	<string name="a11y_redone">Wiederholt: %1$s</string>
 	<string name="a11y_deleted">%1$s gelöscht</string>
-	<string name="a11y_replaced">%1$s ersetzt %2$s</string>
+	<string name="a11y_replaced">%1$s statt %2$s</string>
 	<string name="a11y_lines">%1$d Zeilen</string>
 	<string name="a11y_list_and">%1$s und %2$s</string>
 	<string name="conflict_changed">Die gespeicherte Datei %s wurde geändert; hier ist ungespeicherter Text</string>
@@ -839,7 +839,7 @@
 	<string name="conflict_unreadable_unsaved">ShaderEditor kann %s nicht mehr lesen; der ungespeicherte Text bleibt hier</string>
 	<string name="conflict_reload">Neu laden</string>
 	<string name="a11y_reloaded">%1$s neu geladen</string>
-	<string name="conflict_keep">Meine behalten</string>
+	<string name="conflict_keep">Meinen Text behalten</string>
 	<string name="a11y_kept">Deine Änderungen an %1$s behalten</string>
 	<string name="conflict_journal">ShaderEditor konnte den ungespeicherten Text von %s nicht lesen; der angezeigte Text ist der der Datei</string>
 	<string name="conflict_discard">Verwerfen</string>
@@ -898,12 +898,12 @@
 		<item quantity="other">An %1$d Stellen deklariert</item>
 	</plurals>
 	<string name="uses_guess">%1$s, außer das Gerät entscheidet ein #if anders</string>
-	<string name="uses_or_built_in">%1$s, oder das eingebaute</string>
+	<string name="uses_or_built_in">%1$s oder eingebaut</string>
 	<string name="uses_untold">Unklar, was %1$s hier meint</string>
 	<string name="uses_unbuilt">Was die Stellen meinen, ist erst klar, wenn die Dateien des Shaders zusammenpassen.</string>
 	<string name="a11y_use_meaning">%1$s. %2$s</string>
 	<string name="rename_not_compiled">Nichts angehakt: %1$s in %2$s wird nicht kompiliert.</string>
-	<string name="rename_built_in">Nichts angehakt: %1$s in %2$s ist vielleicht das eingebaute.</string>
+	<string name="rename_built_in">Nichts angehakt: %1$s in %2$s ist vielleicht eingebaut.</string>
 	<string name="rename_untold">Nichts angehakt: Unklar, was %1$s in %2$s meint.</string>
 	<string name="rename_unwritten">Nichts angehakt: %1$s in %2$s steht nicht als ein Name da.</string>
 	<string name="rename_app_uniform">Nichts angehakt: %1$s in %2$s ist global, und die App setzt ein Uniform namens %1$s.</string>
@@ -966,7 +966,7 @@
 	<string name="icon_classic">Klassisch</string>
 	<!-- The row of pictures behind the shader's name: its heading for a search,
 		what a screen reader says of the name, and of each picture -->
-	<string name="step_search">„%s“ suchen</string>
+	<string name="step_search">Suche „%s“</string>
 	<string name="step_name_opens">%1$s, öffnet %2$s</string>
 	<string name="step_position">%1$d von %2$d</string>
 	<string name="step_state_open">Leiste offen</string>
@@ -974,7 +974,7 @@
 	<string name="adjust">Anpassen</string>
 	<string name="adjust_changed">Anpassen · geändert</string>
 	<string name="controls_reset_all">Alles zurück</string>
-	<string name="controls_undo_reset">Doch nicht zurücksetzen</string>
+	<string name="controls_undo_reset">Rückgängig</string>
 	<string name="controls_reset">%1$s zurücksetzen</string>
 	<string name="controls_author">Wert des Autors %1$s</string>
 	<string name="controls_hue">Farbe</string>
@@ -1050,7 +1050,7 @@
 	<string name="nav_removed_phone">%1$s von diesem Gerät entfernt</string>
 	<string name="nav_remove_phone_title">%1$s entfernen?</string>
 	<string name="nav_remove_phone_changes">Der Shader wird von diesem Gerät entfernt, samt deinen Änderungen.</string>
-	<string name="nav_stays_changed">%1$s bleibt: mit deinen Änderungen.</string>
+	<string name="nav_stays_changed">%1$s bleibt: enthält deine Änderungen.</string>
 	<string name="nav_stays_open">%1$s bleibt: gerade geöffnet.</string>
 	<plurals name="nav_removed_shaders">
 		<item quantity="one">%d Shader entfernt.</item>
