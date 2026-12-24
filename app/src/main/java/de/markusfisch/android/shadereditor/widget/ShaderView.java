@@ -2,11 +2,12 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.opengl.EGL14;
+import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
-import android.view.Choreographer;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 
@@ -27,7 +28,6 @@ import javax.microedition.khronos.opengles.GL10;
 
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.opengl.Fit;
-import de.markusfisch.android.shadereditor.opengl.Pace;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.Touch;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
@@ -77,7 +77,8 @@ public class ShaderView extends GLSurfaceView {
 	private volatile Object runtimeOwner;
 	// Written by the context factory on the GL thread.
 	private int contextVersion = 2;
-	private int requestedRenderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY;
+	// Whether the host asks for no frames by itself, to save power.
+	private boolean stands;
 	private boolean paused;
 	// Frames a second, 0 for as fast as the screen: what the user chose,
 	// and what the file that runs says.
@@ -85,47 +86,25 @@ public class ShaderView extends GLSurfaceView {
 	private int fileLimit;
 	// Whether frames come only when one is due (ShaderEngine.Pacer).
 	private boolean rests;
-	// When the next frame of the limit is due.
-	private long due;
 	private boolean resumed = true;
 	// Whether there is a surface, so the GL thread's context is current.
 	private boolean surface;
 	// Not attached only after it was detached: the wallpaper's view is
 	// never in a window.
 	private boolean attached = true;
-	private boolean pacing;
+	private final DisplayFrames frames = new DisplayFrames(this::requestRender);
 	// Not post(): the wallpaper's view is never in a window.
 	private final Handler main = new Handler(Looper.getMainLooper());
 	private final Runnable frameDue = this::drawOnChange;
-	// Asks for the next frame on the first display frame after a frame
-	// of the limit is over: the GL thread draws only then. A picture that
-	// rests goes on when the next frame is due.
-	private final Choreographer.FrameCallback pace = frameTimeNanos -> {
-		if (pacing) {
-			requestRender();
-			due = Pace.next(due, frameTimeNanos,
-					limit(frameRateLimit, fileLimit));
-			if (rests) {
-				pacing = false;
-			} else {
-				schedulePace();
-			}
-		}
-	};
-
-	public ShaderView(Context context, int renderMode) {
-		super(context);
-		init(context, renderMode);
-	}
 
 	public ShaderView(Context context) {
 		super(context);
-		init(context, GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+		init(context);
 	}
 
 	public ShaderView(Context context, AttributeSet attrs) {
 		super(context, attrs);
-		init(context, GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+		init(context);
 	}
 
 	@Override
@@ -137,13 +116,14 @@ public class ShaderView extends GLSurfaceView {
 		super.onPause();
 		engine.onContextLost();
 		resumed = false;
-		applyRenderMode();
+		applyFrames();
 	}
 
 	@Override
 	public void surfaceCreated(SurfaceHolder holder) {
 		surface = true;
 		super.surfaceCreated(holder);
+		applyFrames();
 	}
 
 	// An activity's surface goes before its view pauses, as it stops.
@@ -151,6 +131,7 @@ public class ShaderView extends GLSurfaceView {
 	public void surfaceDestroyed(SurfaceHolder holder) {
 		keepState();
 		surface = false;
+		applyFrames();
 		super.surfaceDestroyed(holder);
 	}
 
@@ -165,13 +146,10 @@ public class ShaderView extends GLSurfaceView {
 	public void onResume() {
 		super.onResume();
 		resumed = true;
-		applyRenderMode();
+		applyFrames();
 	}
 
-	// A limit draws on demand, asked from the display's frame callback;
-	// timeDelta and frameRate say what really happens. Not told to the
-	// surface: Surface.setFrameRate() slows the whole display, so all that
-	// is over the picture too, also while it is touched. Main thread.
+	// timeDelta and frameRate say what really happens. Main thread.
 	public void setFrameRateLimit(int limit) {
 		setPace(Math.max(0, limit), fileLimit, rests);
 	}
@@ -184,13 +162,12 @@ public class ShaderView extends GLSurfaceView {
 		if (limit(user, file) != before) {
 			// The rate it tells was of the limit before.
 			engine.paceChanged(limit(user, file));
-			// Paced again from now: the frame that waits may be far away.
-			stopPacing();
-			due = System.nanoTime();
+		}
+		applyFrames();
+		if (limit(user, file) != before) {
 			// The frame that waited may have been for a change.
 			drawOnChange();
 		}
-		applyRenderMode();
 	}
 
 	// Main thread. Draws what rests, when the limit allows; also while the
@@ -202,9 +179,8 @@ public class ShaderView extends GLSurfaceView {
 		}
 		if (limit(frameRateLimit, fileLimit) == 0) {
 			requestRender();
-		} else if (!pacing) {
-			pacing = true;
-			schedulePace();
+		} else {
+			frames.next();
 		}
 	}
 
@@ -223,7 +199,7 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	private boolean isPlaying() {
-		return !paused && resumed && attached;
+		return !paused && resumed && attached && surface;
 	}
 
 	/**
@@ -239,7 +215,7 @@ public class ShaderView extends GLSurfaceView {
 		super.onAttachedToWindow();
 		engine.onAttached();
 		attached = true;
-		applyRenderMode();
+		applyFrames();
 	}
 
 	@Override
@@ -250,7 +226,7 @@ public class ShaderView extends GLSurfaceView {
 		// A detached view asks for no frames, nor keeps its callback,
 		// which would keep the view.
 		attached = false;
-		applyRenderMode();
+		applyFrames();
 	}
 
 	// Click handling is implemented in the engine.
@@ -327,7 +303,7 @@ public class ShaderView extends GLSurfaceView {
 	// Paused, the picture stays at the frame drawn last.
 	public void setPaused(boolean paused) {
 		this.paused = paused;
-		applyRenderMode();
+		applyFrames();
 		engine.setPaused(paused);
 	}
 
@@ -340,66 +316,24 @@ public class ShaderView extends GLSurfaceView {
 		engine.restart();
 	}
 
-	// The mode a host asks for is kept for when the view plays again.
-	@Override
-	public void setRenderMode(int renderMode) {
-		requestedRenderMode = renderMode;
-		engine.setStands(renderMode == GLSurfaceView.RENDERMODE_WHEN_DIRTY);
-		applyRenderMode();
+	// With it the host asks for no frames by itself: one is drawn only when
+	// something asks for it.
+	public void setStands(boolean stands) {
+		this.stands = stands;
+		engine.setStands(stands);
+		applyFrames();
 	}
 
-	private void applyRenderMode() {
-		int limit = limit(frameRateLimit, fileLimit);
-		super.setRenderMode(renderMode(paused, limit, requestedRenderMode,
-				rests));
-		if (rests && isPlaying()) {
-			return;
+	private void applyFrames() {
+		if (!isPlaying()) {
+			frames.stop();
+		} else {
+			frames.run(limit(frameRateLimit, fileLimit), !rests && !stands);
 		}
-		// Play and a return draw a frame, which says when the next is due.
-		main.removeCallbacks(frameDue);
-		boolean pace = !rests && paces(paused, limit, requestedRenderMode,
-				resumed, attached);
-		if (!pace) {
-			stopPacing();
-		} else if (!pacing) {
-			pacing = true;
-			requestRender();
-			long now = System.nanoTime();
-			due = Pace.next(now, now, limit);
-			schedulePace();
+		if (!rests || !isPlaying()) {
+			// Play and a return draw a frame, which says when the next is due.
+			main.removeCallbacks(frameDue);
 		}
-	}
-
-	private void stopPacing() {
-		if (pacing) {
-			pacing = false;
-			Choreographer.getInstance().removeFrameCallback(pace);
-		}
-	}
-
-	static int renderMode(boolean paused, int limit, int requested,
-			boolean rests) {
-		return paused || rests || paced(paused, limit, requested)
-				? GLSurfaceView.RENDERMODE_WHEN_DIRTY
-				: requested;
-	}
-
-	static boolean paces(boolean paused, int limit, int requested,
-			boolean resumed, boolean attached) {
-		return paced(paused, limit, requested) && resumed && attached;
-	}
-
-	private static boolean paced(boolean paused, int limit, int requested) {
-		return !paused && limit > 0 &&
-				requested == GLSurfaceView.RENDERMODE_CONTINUOUSLY;
-	}
-
-	// Timed from the display frame, not from when its callback ran, so a
-	// late callback does not make the next frame late; 4 ms, a quarter of
-	// a 60 Hz frame, early, as display frames do not come exactly evenly.
-	private void schedulePace() {
-		Choreographer.getInstance().postFrameCallbackDelayed(pace, Math.max(0,
-				(due - 4000000L - System.nanoTime()) / 1000000L));
 	}
 
 	public void setFit(@Nullable Fit fit) {
@@ -473,7 +407,7 @@ public class ShaderView extends GLSurfaceView {
 		}
 	}
 
-	private void init(Context context, int renderMode) {
+	private void init(Context context) {
 		engine = new ShaderEngine(new ContextEngineHost(context));
 		engine.setRenderRequester(this::requestRender);
 		engine.setPacer(new ShaderEngine.Pacer() {
@@ -500,6 +434,10 @@ public class ShaderView extends GLSurfaceView {
 			@Override
 			public void onSurfaceCreated(GL10 gl, EGLConfig config) {
 				engine.onContextCreated(contextVersion);
+				// Frames come as the display shows them: of two that wait it
+				// takes the newer. With an interval it shows both in turn,
+				// and after one slow frame all are late for good.
+				EGL14.eglSwapInterval(EGL14.eglGetCurrentDisplay(), 0);
 			}
 
 			@Override
@@ -509,10 +447,13 @@ public class ShaderView extends GLSurfaceView {
 
 			@Override
 			public void onDrawFrame(GL10 gl) {
-				engine.drawFrame();
+				engine.drawFrame(frames.startedAt());
+				// Handed over when it is done: else one that is still drawn
+				// replaces the one that waits to be shown.
+				GLES20.glFinish();
 			}
 		});
-		setRenderMode(renderMode);
+		setRenderMode(RENDERMODE_WHEN_DIRTY);
 	}
 
 	private class ContextFactory implements GLSurfaceView.EGLContextFactory {

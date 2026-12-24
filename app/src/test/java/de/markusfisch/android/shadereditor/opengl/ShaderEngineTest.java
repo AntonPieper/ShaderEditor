@@ -114,6 +114,33 @@ public class ShaderEngineTest {
 		assertEquals(false, rests);
 	}
 
+	// Not when it is drawn, which is uneven.
+	@Test
+	public void timeGoesOnAsTheDisplayStartsFrames() {
+		run(TIME);
+		long start = now;
+		now += SECOND * 5 / 16;
+		engine.drawFrame(start + SECOND / 4);
+		assertEquals(.25f, last("time")[0], 0f);
+		now += SECOND * 7 / 16;
+		engine.drawFrame(start + SECOND / 2);
+		assertEquals(.5f, last("time")[0], 0f);
+		// On demand, for a frame that was drawn already.
+		engine.drawFrame(start + SECOND / 2);
+		assertEquals(.75f, last("time")[0], 0f);
+	}
+
+	// Its clock starts when it is built, after the display's frame began.
+	@Test
+	public void timeIsNeverBeforeTheStartOfAShader() {
+		run(TIME);
+		long started = now + SECOND / 8;
+		now += SECOND / 4;
+		engine.setPlan(prepare("main.frag", TIME), 1f, "main.frag", null);
+		engine.drawFrame(started);
+		assertEquals(0f, last("time")[0], 0f);
+	}
+
 	// The host's limit, the user's too, lets a frame take that long.
 	@Test
 	public void aFrameASecondMovesByASecond() {
