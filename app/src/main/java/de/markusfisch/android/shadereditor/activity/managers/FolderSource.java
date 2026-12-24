@@ -984,9 +984,10 @@ final class FolderSource {
 	}
 
 	private void readBelow() {
-		Boolean follows = rereads.due(readsBelow());
-		if (follows != null) {
-			contents.read(project, () -> hold(null, follows));
+		Integer walk = rereads.due(readsBelow());
+		if (walk != null) {
+			contents.read(project,
+					() -> hold(null, rereads.follows(walk)));
 		}
 	}
 

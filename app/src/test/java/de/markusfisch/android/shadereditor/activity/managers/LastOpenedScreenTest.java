@@ -1,11 +1,18 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
+import android.app.Dialog;
 import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+
+import androidx.appcompat.app.AlertDialog;
 
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.preference.PreferenceManager;
@@ -19,6 +26,8 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -53,6 +62,7 @@ import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -325,6 +335,155 @@ public class LastOpenedScreenTest {
 		work();
 		List<String> now = first();
 		assertEquals("renamed.frag", now.get(1));
+	}
+
+	// By the row's menu, which reads the folder again more than once.
+	@Test
+	@Config(sdk = {23, 35})
+	public void aShaderRenamedByItsMenuShowsAtOnce()
+			throws IOException {
+		threeInTheDrawer();
+		act("b.frag", Row.Action.RENAME);
+		until(() -> dialog() != null);
+		((EditText) find(dialog().getWindow().getDecorView(),
+				EditText.class)).setText("renamed.frag");
+		((AlertDialog) dialog()).getButton(AlertDialog.BUTTON_POSITIVE)
+				.performClick();
+		until(() -> new File(folder, "renamed.frag").exists());
+		listed();
+		assertEquals(List.of("main.frag", "renamed.frag", "a.frag"),
+				first());
+	}
+
+	@Test
+	@Config(sdk = {23, 35})
+	public void aDeletedShaderGoesAtOnceAndUndoBringsItBackToItsPlace()
+			throws IOException {
+		threeInTheDrawer();
+		act("b.frag", Row.Action.DELETE);
+		until(() -> dialog() != null);
+		((AlertDialog) dialog()).getButton(AlertDialog.BUTTON_POSITIVE)
+				.performClick();
+		until(() -> !new File(folder, "b.frag").exists() && undo() != null);
+		listed();
+		// One never opened takes the place that is free.
+		assertEquals(List.of("main.frag", "a.frag"), first().subList(0, 2));
+		assertFalse(first().contains("b.frag"));
+
+		undo().performClick();
+		until(() -> new File(folder, "b.frag").exists());
+		listed();
+		assertEquals(List.of("main.frag", "b.frag", "a.frag"), first());
+	}
+
+	// Pictures put tiles before rows: whatever was opened is a tile, though
+	// its name is not that of a shader, as .glsl names an include.
+	@Test
+	@Config(sdk = {23, 35})
+	public void aSingleFileOpenedLastStandsFirst() throws IOException {
+		threeInTheDrawer();
+		ProjectSessions sessions = ReflectionHelpers.getField(
+				new Projects(screen.get()), "sessions");
+		String key = sessions.open(new ProjectSessions.Locator(
+				ProjectSessions.Kind.DOCUMENT, "content://docs/theirs"));
+		sessions.remember(key, "theirs.glsl", "", 1);
+		new Projects(screen.get()).noteOpened(key,
+				ProjectPath.of("theirs.glsl"));
+		drawer().loadRecent();
+		listed();
+		assertEquals("theirs.glsl", seen().get(0));
+	}
+
+	// Last opened has main.frag, b.frag and a.frag, and the drawer shows it.
+	private void threeInTheDrawer() throws IOException {
+		write("b.frag", CODE);
+		screen.pause().stop().destroy();
+		screen = screens.build(MainActivity.class).setup().visible();
+		Screens.awaitFirstFile(screen);
+		work();
+		asTapped(libraryKey(), ProjectPath.of("a.frag"));
+		asTapped(libraryKey(), ProjectPath.of("b.frag"));
+		asTapped(libraryKey(), ProjectPath.of("main.frag"));
+		((DrawerLayout) screen.get().findViewById(R.id.drawer_layout))
+				.openDrawer(screen.get().findViewById(
+						R.id.navigation_drawer), false);
+		FolderBrowser browser =
+				ReflectionHelpers.getField(drawer(), "browser");
+		browser.go(Level.root(libraryKey()));
+		work();
+		assertEquals(List.of("main.frag", "b.frag", "a.frag"), opened());
+		assertEquals(List.of("main.frag", "b.frag", "a.frag"), first());
+	}
+
+	// Returns once the folders are walked and listed.
+	private void listed() {
+		for (int i = 0; i < 3; ++i) {
+			work();
+			Screens.finish((ExecutorService) FolderSource.LOOKS);
+			Screens.finish(ReflectionHelpers.getField(drawer(), "listings"));
+		}
+		work();
+	}
+
+	private static ExecutorService reader() {
+		return ReflectionHelpers.getStaticField(Projects.class, "READER");
+	}
+
+	// The first names under Last opened as the pictures show them.
+	private List<String> seen() {
+		FolderBrowser browser =
+				ReflectionHelpers.getField(drawer(), "browser");
+		List<Item> items = ReflectionHelpers.getField(
+				browser.list().getAdapter(), "items");
+		List<String> names = new ArrayList<>();
+		for (Item item : items) {
+			if (item.row() != null && first().contains(item.row().name())) {
+				names.add(item.row().name());
+			}
+		}
+		return names;
+	}
+
+	// As the menu of the row of Last opened does.
+	private void act(String name, Row.Action action) {
+		FolderBrowser browser =
+				ReflectionHelpers.getField(drawer(), "browser");
+		for (var section : browser.listing().sections()) {
+			for (Row row : section.rows()) {
+				if (section.leadsToAll() && row.name().equals(name)) {
+					browser.folder().at(Level.root(libraryKey()))
+							.act(row, action);
+					return;
+				}
+			}
+		}
+		throw new AssertionError(name);
+	}
+
+	private static Dialog dialog() {
+		Dialog dialog = ShadowDialog.getLatestDialog();
+		return dialog != null && dialog.isShowing() ? dialog : null;
+	}
+
+	private static View find(View in, Class<?> kind) {
+		if (kind.isInstance(in)) {
+			return in;
+		}
+		for (int i = 0; in instanceof ViewGroup group &&
+				i < group.getChildCount(); ++i) {
+			View found = find(group.getChildAt(i), kind);
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	private View undo() {
+		View action = screen.get().getWindow().getDecorView().findViewById(
+				com.google.android.material.R.id.snackbar_action);
+		return action != null && action.getVisibility() == View.VISIBLE
+				? action : null;
 	}
 
 	private List<String> first() {
