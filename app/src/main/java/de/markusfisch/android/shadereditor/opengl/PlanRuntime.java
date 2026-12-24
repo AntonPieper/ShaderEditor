@@ -1390,6 +1390,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 			}
 		}
+		for (int pass : schedule.frame) {
+			// What it marks while the other is held nobody would see.
+			if (masks[pass] != null && clocks[pass] != null &&
+					clocks[pass].fps > 0) {
+				clocks[masks[pass].source().pass()].keepStepWith(
+						clocks[pass]);
+			}
+		}
 		reset = false;
 		drawn = true;
 		stillDrawn = false;
@@ -1399,7 +1407,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (paused) {
 			for (int pass : schedule.frame) {
 				if (!written[pass]) {
+					// All of it, and so in the frame after.
+					targets[pass].begin(true);
 					drawPass(pass, 0, builtins, frame);
+					targets[pass].drawAll();
 				}
 			}
 			stillDrawn = true;

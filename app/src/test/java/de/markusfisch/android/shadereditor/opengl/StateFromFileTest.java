@@ -472,6 +472,114 @@ public class StateFromFileTest extends StateFixture {
 		assertEquals(3f, last("state")[2], 0f);
 	}
 
+	// A world drawn where busy.frag says, which reads it, and main.frag,
+	// which has no past and is drawn where glow.frag says.
+	@NonNull
+	private static Preparation tiled(@NonNull String pass,
+			@NonNull String busy) {
+		String version = "#version 300 es";
+		return prepare("main.frag", lines(version,
+						"#pragma se pass where=\"glow.frag\"",
+						"#pragma se input \"sim.frag\"",
+						"uniform sampler2D sim;", "out vec4 o;",
+						"void main() { o = texture(sim, vec2(0.0)); }"),
+				"glow.frag", lines(version, "#pragma se pass size=2x2",
+						"uniform float time;", "out vec4 o;",
+						"void main() { o = vec4(time); }"),
+				"sim.frag", lines(version, "#pragma se pass size=8x4 " + pass,
+						"#pragma se input self frame=previous",
+						"uniform sampler2D self;", "uniform vec3 state;",
+						"uniform float startRandom;", "uniform float time;",
+						"uniform int frame;", "out vec4 o;",
+						"void main() { o = texture(self, vec2(0.0)); }"),
+				"busy.frag", lines(version, "#pragma se pass size=2x2 " + busy,
+						"#pragma se input \"sim.frag\" frame=previous",
+						"uniform sampler2D world;", "out vec4 o;",
+						"void main() { o = texture(world, vec2(0.0)); }"));
+	}
+
+	// Of the draws from here on, whether each of the pass with sampler drew
+	// all of it.
+	@NonNull
+	private List<Boolean> whole(@NonNull String sampler, int from) {
+		var whole = new ArrayList<Boolean>();
+		for (var draw : device.draws.subList(from, device.draws.size())) {
+			var area = draw.uniforms().get(Tiles.AREA);
+			if (unit(draw, sampler) > -1 && area != null) {
+				whole.add(area[2] == 0);
+			}
+		}
+		return whole;
+	}
+
+	// What it holds is the world alone, so where= may come and go.
+	@Test
+	public void aWorldDrawnInTilesGoesOnFromAFile() throws Exception {
+		var tiled = tiled("where=\"busy.frag\"", "");
+		var plain = tiled("", "");
+		for (var saved : List.of(tiled, plain)) {
+			for (var opened : List.of(tiled, plain)) {
+				engine = engine();
+				told.clear();
+				show(saved, 3);
+				var pixels = write("rgba8", completed());
+				var before = last("state");
+				var state = engine.state();
+				assertEquals(1, state.pasts().size());
+				var file = save();
+				engine.setPlan(opened, 1f, "main.frag", null);
+				frames(3);
+				int from = device.draws.size();
+				start(file);
+				assertGoesOn("rgba8", before, pixels);
+				frame();
+				assertEquals(opened == tiled ? List.of(true, false)
+						: List.of(), whole("self", from));
+				assertEquals(List.of(true, false), whole("sim", from));
+			}
+		}
+	}
+
+	// Else what rests would be of the shader that ran before.
+	@Test
+	public void openedPausedWhatHasNoPastIsDrawnInAll() throws Exception {
+		show(tiled("where=\"busy.frag\"", ""), 3);
+		var file = save();
+		frames(3);
+		engine.setPaused(true);
+		frame();
+		int from = device.draws.size();
+		start(file);
+		assertEquals(List.of(true), whole("sim", from));
+		assertEquals(List.of(), whole("self", from));
+		engine.setPaused(false);
+		frames(2);
+		assertEquals(List.of(true, true, false), whole("sim", from));
+		assertEquals(List.of(true, false), whole("self", from));
+	}
+
+	// Its small pass is drawn in the frames in which it is.
+	@Test
+	public void aHeldWorldKeepsStepWithItsTiles() throws Exception {
+		var tiled = tiled("fps=1 where=\"busy.frag\"", "fps=1");
+		for (var saved : List.of(tiled, tiled("fps=1", ""))) {
+			engine = engine();
+			show(saved, 6);
+			var file = save();
+			engine.setPlan(tiled, 1f, "main.frag", null);
+			frames(3);
+			start(file);
+			for (int i = 0; i < 8; ++i) {
+				int from = device.draws.size();
+				frame();
+				assertEquals("frame " + i, drawsOf("self", from),
+						drawsOf("world", from));
+				assertEquals("frame " + i, i % 4 == 1 ? 1 : 0,
+						drawsOf("self", from));
+			}
+		}
+	}
+
 	private ShaderEngine turn(int width, int height) {
 		engine = engine();
 		engine.onContextCreated(glesVersion);

@@ -32,6 +32,10 @@ final class PassSchedule {
 	private final boolean[] target;
 	@NonNull
 	private final boolean[] history;
+	// By pass: whether its history is read by a shader, and not only to know
+	// which tiles another drew (Tiles).
+	@NonNull
+	private final boolean[] past;
 	@NonNull
 	private final boolean[] initialized;
 	@NonNull
@@ -64,6 +68,7 @@ final class PassSchedule {
 			@NonNull int[] reset,
 			@NonNull boolean[] target,
 			@NonNull boolean[] history,
+			@NonNull boolean[] past,
 			@NonNull boolean[] initialized,
 			@NonNull boolean[] drawnOnReset,
 			@NonNull boolean[] drawing,
@@ -77,6 +82,7 @@ final class PassSchedule {
 		this.reset = reset;
 		this.target = target;
 		this.history = history;
+		this.past = past;
 		this.initialized = initialized;
 		this.drawnOnReset = drawnOnReset;
 		this.drawing = drawing;
@@ -122,6 +128,7 @@ final class PassSchedule {
 				before[i] |= producer == i && input.frame() == Frame.CURRENT;
 			}
 		}
+		var past = read.clone();
 		// A target with two textures lacks in one what was drawn into the
 		// other, and the mask before says where that is. From the last, as
 		// a mask may have tiles too.
@@ -206,7 +213,9 @@ final class PassSchedule {
 					(readOnReset[i] && passes.get(i).draw() != null);
 			// A pass drawn on reset must not draw over what it starts as
 			// while another reads that.
-			history[i] = read[i] || (drawnOnReset[i] && readOnReset[i]);
+			boolean startsApart = drawnOnReset[i] && readOnReset[i];
+			history[i] = read[i] || startsApart;
+			past[i] |= startsApart;
 			// Runs that read one another take turns in two textures, and
 			// the frame before is not lost to them. Nor is the turn before,
 			// whose texture serves the runs once the first has read it,
@@ -234,7 +243,7 @@ final class PassSchedule {
 			}
 		}
 		return new PassSchedule(order(passes), reset, target, history,
-				initialized, drawnOnReset, drawing, textures, turns,
+				past, initialized, drawnOnReset, drawing, textures, turns,
 				looped, alternates, locations,
 				until(plan, history, drawnOnReset, readOnReset, locations));
 	}
@@ -313,9 +322,10 @@ final class PassSchedule {
 	}
 
 	// Whether its picture goes along with the state: a past, or one that a
-	// loop drew, whose turns before the last are gone.
+	// loop drew, whose turns before the last are gone. Not that of a mask as
+	// such: what goes on from a state draws all its tiles first.
 	boolean carries(int pass) {
-		return history[pass] || looped[pass];
+		return past[pass] || looped[pass];
 	}
 
 	boolean keepsTurn(int pass) {
