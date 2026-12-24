@@ -18,7 +18,7 @@
 	<string name="share_shader">Поділитися шейдером</string>
 	<string name="update_wallpaper">Оновити шпалери</string>
 	<string name="set_as_wallpaper">Встановити як шпалери</string>
-	<string name="faq">FAQ</string>
+	<string name="faq">Часті запитання</string>
 	<string name="show_extra_keys">Показати додаткові клавіші</string>
 	<string name="settings">Налаштування</string>
 	<string name="delete_shader_title">Видалити %1$s?</string>
@@ -188,7 +188,7 @@
 
 	<!-- CropImageFragment -->
 	<string name="crop_image">Обрізати зображення</string>
-	<string name="cannot_pick_image">Не вдається відкрити зображення. Спробуйте інший додаток, щоб вибрати зображення.</string>
+	<string name="cannot_pick_image">Не вдається відкрити зображення. Спробуйте інший застосунок, щоб вибрати зображення.</string>
 	<string name="rotate_clockwise">Обернути за годинниковою стрілкою</string>
 
 	<!-- CubeMapFragment -->
@@ -554,8 +554,8 @@
 	<string name="library_not_kept">Не вдалося це зберегти: %s</string>
 	<string name="library_not_added">Не вдалося створити шейдер: %s</string>
 	<string name="library_not_opened">Не вдалося відкрити шейдери: %s</string>
-	<string name="file_not_run_after_crash">Shader Editor закрився, коли запускався %s. Сам він знову не запуститься.</string>
-	<string name="file_not_opened_after_memory">Shader Editor закрився через брак пам’яті, коли був відкритий %s. Сам він знову не відкриється.</string>
+	<string name="file_not_run_after_crash">Shader Editor закрився, коли запускався %s. Шейдер сам знову не запуститься.</string>
+	<string name="file_not_opened_after_memory">Shader Editor закрився через брак пам’яті, коли був відкритий %s. Файл сам знову не відкриється.</string>
 	<string name="cannot_install_wallpaper">Шпалери не встановлено: %s</string>
 	<string name="nothing_runs_here">тут нічого не запускається</string>
 	<string name="wallpaper_shader_has_errors">у шейдері є помилки</string>
@@ -669,8 +669,8 @@
 	<string name="definition_unknown_type">Не зрозуміти, до якого типу належить %1$s</string>
 	<string name="definition_none">%1$s не оголошено</string>
 	<string name="definition_unread">%1$s може бути оголошено в %2$s, який не прочитати</string>
-	<string name="names_too_large">Текст завеликий, щоб шукати в ньому імена</string>
-	<string name="names_too_large_in">%1$s: файл завеликий, щоб шукати в ньому імена</string>
+	<string name="names_too_large">Текст завеликий, щоб шукати в ньому назви</string>
+	<string name="names_too_large_in">%1$s завеликий, щоб шукати в ньому назви</string>
 	<string name="definition_none_guess">%1$s може бути оголошено в #if, який вирішує лише пристрій</string>
 	<string name="definition_builtin">%1$s вбудований</string>
 	<string name="a11y_completion_function">%1$s, функція</string>
@@ -707,7 +707,7 @@
 	<string name="wallpaper_old">Змініть шейдер і знову встановіть шпалери: %1$s</string>
 	<string name="update_not_undone">Не скасовано: %1$s відтоді змінено</string>
 	<string name="file_not_in_folder">Не в цій папці</string>
-	<string name="rename_also">Змінити також %1$s</string>
+	<string name="rename_also">Змінити також: %1$s</string>
 	<string name="rename_undone">Повернуто назву %1$s</string>
 	<string name="rename_not_undone">Перейменування %1$s не скасовано: %2$s відтоді змінено</string>
 	<string name="rename_not_undone_code">Перейменування %1$s не скасовано: код відтоді змінено</string>
@@ -722,7 +722,7 @@
 	<string name="passes_chip">Проходи, %1$s, якість %2$s</string>
 	<string name="passes_chip_quality">Проходи, якість %1$s</string>
 	<string name="a11y_quality">Якість %1$s</string>
-	<string name="passes_chip_rate">%1$d кадрів за секунду</string>
+	<string name="passes_chip_rate">Кадрів за секунду: %1$d</string>
 	<string name="passes_chip_named">%1$s, %2$s</string>
 	<plurals name="passes_chip_count">
 		<item quantity="one">%d прохід</item>
@@ -780,7 +780,7 @@
 	<string name="passes_quality_spoken">Якість, %1$d на %2$d</string>
 	<string name="passes_size_chip">Розмір %1$s</string>
 	<string name="passes_size_chip_spoken">%1$s, %2$d на %3$d</string>
-	<string name="passes_size_fixed">Власний розмір</string>
+	<string name="passes_size_fixed">Фіксований розмір</string>
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
 	<string name="passes_error">помилка</string>
 	<string name="passes_warning">попередження</string>
@@ -822,10 +822,10 @@
 	<string name="number_above_zero">Число, більше за 0</string>
 	<string name="number_whole_above_zero">Ціле число, більше за 0</string>
 	<string name="passes_a11y_itself">себе</string>
-	<string name="passes_a11y_last">%1$s, попередній кадр</string>
-	<string name="passes_a11y_first">%1$s, перший кадр</string>
+	<string name="passes_a11y_last">попередній кадр %1$s</string>
+	<string name="passes_a11y_first">перший кадр %1$s</string>
 	<string name="passes_a11y_reads">читає %1$s</string>
-	<string name="passes_a11y_read_by">читає його %1$s</string>
+	<string name="passes_a11y_read_by">хто читає: %1$s</string>
 	<string name="passes_a11y_shown">показано</string>
 	<string name="passes_frame">кадр %1$,d</string>
 	<string name="a11y_tune">Підібрати %1$s</string>
@@ -847,7 +847,7 @@
 	<string name="tuning_part">%1$s %2$s</string>
 	<string name="a11y_tuning_value">%1$s, було %2$s</string>
 	<string name="a11y_tuning_open">Підбирається %1$s</string>
-	<string name="a11y_tuning_code">назвіть число, яке підбирається</string>
+	<string name="a11y_tuning_code">назвати число, яке підбирається</string>
 	<string name="tuning_previous">Попереднє число %1$s</string>
 	<string name="tuning_next">Наступне число %1$s</string>
 	<string name="tuning_number_tunable">%1$s, можна підібрати</string>
@@ -870,9 +870,9 @@
 	<string name="a11y_added_uniforms">%1$s додано в рядках %2$s</string>
 	<string name="a11y_undone">Скасовано: %1$s</string>
 	<string name="a11y_redone">Повторено: %1$s</string>
-	<string name="a11y_deleted">%1$s видалено</string>
+	<string name="a11y_deleted">Видалено: %1$s</string>
 	<string name="a11y_replaced">%1$s замість %2$s</string>
-	<string name="a11y_lines">%1$d рядків</string>
+	<string name="a11y_lines">Рядків: %1$d</string>
 	<string name="a11y_list_and">%1$s і %2$s</string>
 	<string name="conflict_changed">Збережений файл %s змінено; тут є незбережений текст</string>
 	<string name="conflict_deleted">%s видалено, а тут є незбережений текст</string>
@@ -882,7 +882,7 @@
 	<string name="conflict_reload">Завантажити з файлу</string>
 	<string name="a11y_reloaded">%1$s перечитано</string>
 	<string name="conflict_keep">Залишити мої</string>
-	<string name="a11y_kept">Ваші зміни %1$s збережено</string>
+	<string name="a11y_kept">Ваші зміни %1$s залишено</string>
 	<string name="conflict_journal">ShaderEditor не зміг прочитати незбережений текст %s; показано текст файлу</string>
 	<string name="conflict_discard">Відкинути</string>
 	<string name="conflict_discard_title">Відкинути незбережений текст %s?</string>
@@ -923,10 +923,10 @@
 		<item quantity="other">%1$d місця</item>
 	</plurals>
 	<plurals name="uses_files">
-		<item quantity="one">%1$d файл</item>
-		<item quantity="few">%1$d файли</item>
-		<item quantity="many">%1$d файлів</item>
-		<item quantity="other">%1$d файлу</item>
+		<item quantity="one">%1$d файлі</item>
+		<item quantity="few">%1$d файлах</item>
+		<item quantity="many">%1$d файлах</item>
+		<item quantity="other">%1$d файлах</item>
 	</plurals>
 	<string name="uses_in_function">У %1$s</string>
 	<string name="uses_elsewhere">В інших місцях</string>
@@ -946,15 +946,15 @@
 		<item quantity="other">Оголошено в %1$d місцях</item>
 	</plurals>
 	<string name="uses_guess">%1$s, якщо пристрій не вирішить #if інакше</string>
-	<string name="uses_or_built_in">%1$s або вбудований</string>
+	<string name="uses_or_built_in">%1$s або вбудоване</string>
 	<string name="uses_untold">Не зрозуміти, що тут означає %1$s</string>
 	<string name="uses_unbuilt">Що означають ці місця, стане ясно, коли файли шейдера складуться.</string>
 	<string name="a11y_use_meaning">%1$s. %2$s</string>
-	<string name="rename_not_compiled">Нічого не позначено: %1$s у %2$s не компілюється.</string>
-	<string name="rename_built_in">Нічого не позначено: %1$s у %2$s може бути вбудованим.</string>
-	<string name="rename_untold">Нічого не позначено: не зрозуміти, що означає %1$s у %2$s.</string>
-	<string name="rename_unwritten">Нічого не позначено: %1$s у %2$s записано не одним іменем.</string>
-	<string name="rename_app_uniform">Нічого не позначено: %1$s у %2$s глобальний, а застосунок задає uniform з іменем %1$s.</string>
+	<string name="rename_not_compiled">Нічого не позначено: %1$s (%2$s) не компілюється.</string>
+	<string name="rename_built_in">Нічого не позначено: %1$s (%2$s) може бути вбудованим.</string>
+	<string name="rename_untold">Нічого не позначено: не зрозуміти, що означає %1$s (%2$s).</string>
+	<string name="rename_unwritten">Нічого не позначено: %1$s (%2$s) записано не однією назвою.</string>
+	<string name="rename_app_uniform">Нічого не позначено: %1$s (%2$s) глобальний, а застосунок задає uniform з назвою %1$s.</string>
 	<string name="rename_unread">Нічого не позначено: що означає %1$s у %2$s, стане ясно, коли файли складуться.</string>
 	<string name="uses_line">рядок %1$d</string>
 	<plurals name="rename_left_out">

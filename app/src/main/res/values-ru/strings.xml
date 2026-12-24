@@ -183,12 +183,12 @@
 	<string name="texture_name_noise">noise</string>
 	<string name="texture_name_rgba_noise">rgba_noise</string>
 	<string name="choose_image">Выбрать изображение</string>
-	<string name="no_textures">Нет доступных изображений</string>
+	<string name="no_textures">Нет доступных текстур</string>
 	<string name="texture_size_format" formatted="false">%d x %d</string>
 
 	<!-- CropImageFragment -->
 	<string name="crop_image">Обрезать изображение</string>
-	<string name="cannot_pick_image">Не удалось открыть изображение. Пожалуйста, попробуйте выбрать другое изображение.</string>
+	<string name="cannot_pick_image">Не удалось открыть изображение. Пожалуйста, попробуйте выбрать его другим приложением.</string>
 	<string name="rotate_clockwise">Повернуть по часовой стрелке</string>
 
 	<!-- CubeMapFragment -->
@@ -554,8 +554,8 @@
 	<string name="library_not_kept">Это не удалось сохранить: %s</string>
 	<string name="library_not_added">Не удалось создать шейдер: %s</string>
 	<string name="library_not_opened">Не удалось открыть шейдеры: %s</string>
-	<string name="file_not_run_after_crash">Shader Editor закрылся, когда запускался %s. Сам он снова не запустится.</string>
-	<string name="file_not_opened_after_memory">Shader Editor закрылся из-за нехватки памяти, когда был открыт %s. Сам он снова не откроется.</string>
+	<string name="file_not_run_after_crash">Shader Editor закрылся, когда запускался %s. Шейдер сам снова не запустится.</string>
+	<string name="file_not_opened_after_memory">Shader Editor закрылся из-за нехватки памяти, когда был открыт %s. Файл сам снова не откроется.</string>
 	<string name="cannot_install_wallpaper">Обои не установлены: %s</string>
 	<string name="nothing_runs_here">здесь ничего не запускается</string>
 	<string name="wallpaper_shader_has_errors">в шейдере есть ошибки</string>
@@ -707,7 +707,7 @@
 	<string name="wallpaper_old">Измените шейдер и снова установите обои: %1$s</string>
 	<string name="update_not_undone">Не отменено: %1$s с тех пор изменён</string>
 	<string name="file_not_in_folder">Не в этой папке</string>
-	<string name="rename_also">Изменить и %1$s</string>
+	<string name="rename_also">Изменить также: %1$s</string>
 	<string name="rename_undone">Прежнее имя возвращено: %1$s</string>
 	<string name="rename_not_undone">Переименование %1$s не отменено: %2$s с тех пор изменился</string>
 	<string name="rename_not_undone_code">Переименование %1$s не отменено: код с тех пор изменился</string>
@@ -722,7 +722,7 @@
 	<string name="passes_chip">Проходы, %1$s, качество %2$s</string>
 	<string name="passes_chip_quality">Проходы, качество %1$s</string>
 	<string name="a11y_quality">Качество %1$s</string>
-	<string name="passes_chip_rate">%1$d кадров в секунду</string>
+	<string name="passes_chip_rate">Кадров в секунду: %1$d</string>
 	<string name="passes_chip_named">%1$s, %2$s</string>
 	<plurals name="passes_chip_count">
 		<item quantity="one">%d проход</item>
@@ -780,7 +780,7 @@
 	<string name="passes_quality_spoken">Качество, %1$d на %2$d</string>
 	<string name="passes_size_chip">Размер %1$s</string>
 	<string name="passes_size_chip_spoken">%1$s, %2$d на %3$d</string>
-	<string name="passes_size_fixed">Свой размер</string>
+	<string name="passes_size_fixed">Фиксированный размер</string>
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
 	<string name="passes_error">ошибка</string>
 	<string name="passes_warning">предупреждение</string>
@@ -822,10 +822,10 @@
 	<string name="number_above_zero">Число больше 0</string>
 	<string name="number_whole_above_zero">Целое число больше 0</string>
 	<string name="passes_a11y_itself">себя</string>
-	<string name="passes_a11y_last">%1$s, прошлый кадр</string>
-	<string name="passes_a11y_first">%1$s, первый кадр</string>
+	<string name="passes_a11y_last">прошлый кадр %1$s</string>
+	<string name="passes_a11y_first">первый кадр %1$s</string>
 	<string name="passes_a11y_reads">читает %1$s</string>
-	<string name="passes_a11y_read_by">читает его %1$s</string>
+	<string name="passes_a11y_read_by">кто читает: %1$s</string>
 	<string name="passes_a11y_shown">показан</string>
 	<string name="passes_frame">кадр %1$,d</string>
 	<string name="a11y_tune">Подобрать %1$s</string>
@@ -847,7 +847,7 @@
 	<string name="tuning_part">%1$s %2$s</string>
 	<string name="a11y_tuning_value">%1$s, было %2$s</string>
 	<string name="a11y_tuning_open">Подбирается %1$s</string>
-	<string name="a11y_tuning_code">произнесите подбираемое число</string>
+	<string name="a11y_tuning_code">произнести подбираемое число</string>
 	<string name="tuning_previous">Предыдущее число %1$s</string>
 	<string name="tuning_next">Следующее число %1$s</string>
 	<string name="tuning_number_tunable">%1$s, можно подобрать</string>
@@ -870,9 +870,9 @@
 	<string name="a11y_added_uniforms">%1$s добавлены в строках %2$s</string>
 	<string name="a11y_undone">Отменено: %1$s</string>
 	<string name="a11y_redone">Повторено: %1$s</string>
-	<string name="a11y_deleted">%1$s удалено</string>
+	<string name="a11y_deleted">Удалено: %1$s</string>
 	<string name="a11y_replaced">%1$s вместо %2$s</string>
-	<string name="a11y_lines">%1$d строк</string>
+	<string name="a11y_lines">Строк: %1$d</string>
 	<string name="a11y_list_and">%1$s и %2$s</string>
 	<string name="conflict_changed">Сохранённый файл %s изменён; здесь есть несохранённый текст</string>
 	<string name="conflict_deleted">%s удалён, а здесь есть несохранённый текст</string>
@@ -882,7 +882,7 @@
 	<string name="conflict_reload">Загрузить из файла</string>
 	<string name="a11y_reloaded">%1$s перечитан</string>
 	<string name="conflict_keep">Оставить мои</string>
-	<string name="a11y_kept">Ваши изменения %1$s сохранены</string>
+	<string name="a11y_kept">Ваши изменения %1$s оставлены</string>
 	<string name="conflict_journal">ShaderEditor не смог прочитать несохранённый текст %s; показан текст файла</string>
 	<string name="conflict_discard">Отбросить</string>
 	<string name="conflict_discard_title">Отбросить несохранённый текст %s?</string>
@@ -923,10 +923,10 @@
 		<item quantity="other">%1$d места</item>
 	</plurals>
 	<plurals name="uses_files">
-		<item quantity="one">%1$d файл</item>
-		<item quantity="few">%1$d файла</item>
-		<item quantity="many">%1$d файлов</item>
-		<item quantity="other">%1$d файла</item>
+		<item quantity="one">%1$d файле</item>
+		<item quantity="few">%1$d файлах</item>
+		<item quantity="many">%1$d файлах</item>
+		<item quantity="other">%1$d файлах</item>
 	</plurals>
 	<string name="uses_in_function">В %1$s</string>
 	<string name="uses_elsewhere">В других местах</string>
@@ -946,15 +946,15 @@
 		<item quantity="other">Объявлено в %1$d местах</item>
 	</plurals>
 	<string name="uses_guess">%1$s, если устройство не решит #if иначе</string>
-	<string name="uses_or_built_in">%1$s или встроенный</string>
+	<string name="uses_or_built_in">%1$s или встроено</string>
 	<string name="uses_untold">Не понять, что здесь значит %1$s</string>
 	<string name="uses_unbuilt">Что значат эти места, станет ясно, когда файлы шейдера сойдутся.</string>
 	<string name="a11y_use_meaning">%1$s. %2$s</string>
-	<string name="rename_not_compiled">Ничего не отмечено: %1$s в %2$s не компилируется.</string>
-	<string name="rename_built_in">Ничего не отмечено: %1$s в %2$s может быть встроенным.</string>
-	<string name="rename_untold">Ничего не отмечено: не понять, что значит %1$s в %2$s.</string>
-	<string name="rename_unwritten">Ничего не отмечено: %1$s в %2$s записано не одним именем.</string>
-	<string name="rename_app_uniform">Ничего не отмечено: %1$s в %2$s глобальный, а приложение задаёт uniform с именем %1$s.</string>
+	<string name="rename_not_compiled">Ничего не отмечено: %1$s (%2$s) не компилируется.</string>
+	<string name="rename_built_in">Ничего не отмечено: %1$s (%2$s) может быть встроенным.</string>
+	<string name="rename_untold">Ничего не отмечено: не понять, что значит %1$s (%2$s).</string>
+	<string name="rename_unwritten">Ничего не отмечено: %1$s (%2$s) записано не одним именем.</string>
+	<string name="rename_app_uniform">Ничего не отмечено: %1$s (%2$s) глобальный, а приложение задаёт uniform с именем %1$s.</string>
 	<string name="rename_unread">Ничего не отмечено: что значит %1$s в %2$s, станет ясно, когда файлы сойдутся.</string>
 	<string name="uses_line">строка %1$d</string>
 	<plurals name="rename_left_out">
@@ -1031,7 +1031,7 @@
 	<string name="step_state_closed">Ряд закрыт</string>
 	<string name="adjust">Настроить</string>
 	<string name="adjust_changed">Настроить · изменено</string>
-	<string name="controls_reset_all">Сброс всех</string>
+	<string name="controls_reset_all">Сброс</string>
 	<string name="controls_undo_reset">Вернуть</string>
 	<string name="controls_reset">Сбросить %1$s</string>
 	<string name="controls_author">авторское значение %1$s</string>

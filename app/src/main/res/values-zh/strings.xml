@@ -125,7 +125,7 @@
 
 	<string name="uniform_format">%1$s (%2$s)</string>
 	<string name="resolution_in_pixels">渲染表面的像素分辨率</string>
-	<string name="level_drawn">带 levels= 的渲染通道正在绘制的目标细节级别，0 为整个目标</string>
+	<string name="level_drawn">带 levels= 的通道正在绘制的目标细节级别，0 为整个目标</string>
 	<string name="rendered_runtime">渲染运行时间（秒），不含暂停时间</string>
 	<string name="time_in_seconds_since_load">自加载以来的运行时间（秒）</string>
 	<string name="int_seconds_since_load">自加载以来的整秒时间</string>
@@ -178,7 +178,7 @@
 	<string name="texture_size_format" formatted="false">%d x %d 像素</string>
 
 	<string name="crop_image">裁剪图片</string>
-	<string name="cannot_pick_image">无法打开图片，请尝试选择其他文件。</string>
+	<string name="cannot_pick_image">无法打开图片，请尝试用其他应用选择图片。</string>
 	<string name="rotate_clockwise">顺时针旋转</string>
 
 	<string name="compose_sampler_cube">合成立方体纹理 (Cube Map)</string>
@@ -502,8 +502,8 @@
 	<string name="library_not_kept">无法保存：%s</string>
 	<string name="library_not_added">无法创建着色器：%s</string>
 	<string name="library_not_opened">无法打开着色器：%s</string>
-	<string name="file_not_run_after_crash">启动 %s 时 Shader Editor 已关闭。它不会自动重新运行。</string>
-	<string name="file_not_opened_after_memory">打开 %s 时 Shader Editor 因内存不足而关闭。它不会自动重新打开。</string>
+	<string name="file_not_run_after_crash">启动 %s 时 Shader Editor 已关闭。着色器不会自动重新运行。</string>
+	<string name="file_not_opened_after_memory">打开 %s 时 Shader Editor 因内存不足而关闭。文件不会自动重新打开。</string>
 	<string name="cannot_install_wallpaper">未设置壁纸：%s</string>
 	<string name="nothing_runs_here">这里没有可运行的内容</string>
 	<string name="wallpaper_shader_has_errors">着色器有错误</string>
@@ -581,9 +581,9 @@
 	<string name="a11y_uses_of">%1$s 的使用处</string>
 	<string name="docs_name">名称</string>
 	<string name="docs_microphone_kind">输入的来源</string>
-	<string name="docs_microphone">麦克风最新的 2048 个采样排成一行，最新的在右边，范围 -1 到 1，红色和绿色相同。只有渲染通道读取时才会录音。</string>
+	<string name="docs_microphone">麦克风最新的 2048 个采样排成一行，最新的在右边，范围 -1 到 1，红色和绿色相同。只有通道读取时才会录音。</string>
 	<string name="docs_sound_kind">着色器的声音</string>
-	<string name="docs_sound">为此着色器发声的着色器。它的每个像素是一个采样，范围 -1 到 1，红色为左声道，绿色为右声道：int n = soundSample + int(gl_FragCoord.x)。在您打开之前保持静音。作为输入时：最近听到的 2048 个采样，最新的在最右边，静音时也有。</string>
+	<string name="docs_sound">为此着色器发声的着色器。它的每个像素是一个采样，范围 -1 到 1，红色为左声道，绿色为右声道：int n = soundSample + int(gl_FragCoord.x)。在你打开之前保持静音。作为输入时：最近听到的 2048 个采样，最新的在最右边，静音时也有。</string>
 	<string name="docs_previous_kind">输入读取哪一幅画面</string>
 	<string name="docs_previous">之前的画面，以读取方和所指文件共有的最小重复为准：对自身文件是上一次运行，对同一循环中的文件是上一轮，对其他文件是上一帧。</string>
 	<string name="a11y_rename_name">重命名 %1$s</string>
@@ -832,7 +832,7 @@
 	<string name="a11y_find_none">无匹配项</string>
 	<string name="a11y_find_matches">匹配项：%1$s</string>
 	<string name="uses">使用处</string>
-	<string name="uses_count">%2$s 中的 %1$s</string>
+	<string name="uses_count">%2$s中的%1$s</string>
 	<string name="uses_searching">正在搜索…</string>
 	<plurals name="uses_places">
 		<item quantity="other">%1$d 处</item>

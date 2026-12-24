@@ -25,7 +25,7 @@
 	<string name="enter_name">請輸入名稱</string>
 	<string name="wallpaper_set">桌布已設定</string>
 	<string name="cannot_set_wallpaper">無法設定桌布</string>
-	<string name="pick_live_wallpaper_manually">您需要先將此程式選取為「動態桌布」</string>
+	<string name="pick_live_wallpaper_manually">你需要先將此程式選取為「動態桌布」</string>
 	<string name="menu_btn">更多選項</string>
 	<string name="show_errors">顯示錯誤</string>
 	<string name="error">錯誤</string>
@@ -107,7 +107,7 @@
 	<string name="medium">中號</string>
 	<string name="big">大號</string>
 
-	<string name="wallpaper_description">編寫您專屬的動態桌布</string>
+	<string name="wallpaper_description">編寫你專屬的動態桌布</string>
 
 	<string name="preview">預覽</string>
 
@@ -125,7 +125,7 @@
 
 	<string name="uniform_format">%1$s (%2$s)</string>
 	<string name="resolution_in_pixels">渲染表面的像素解析度</string>
-	<string name="level_drawn">帶 levels= 的渲染通道正在繪製的目標細節層級，0 為整個目標</string>
+	<string name="level_drawn">帶 levels= 的通道正在繪製的目標細節層級，0 為整個目標</string>
 	<string name="rendered_runtime">算繪執行時間（秒），不含暫停時間</string>
 	<string name="time_in_seconds_since_load">自載入後的執行時間（秒）</string>
 	<string name="int_seconds_since_load">自載入後的整秒時間</string>
@@ -502,8 +502,8 @@
 	<string name="library_not_kept">無法保存：%s</string>
 	<string name="library_not_added">無法建立著色器：%s</string>
 	<string name="library_not_opened">無法開啟著色器：%s</string>
-	<string name="file_not_run_after_crash">啟動 %s 時 Shader Editor 已關閉。它不會自動重新執行。</string>
-	<string name="file_not_opened_after_memory">開啟 %s 時 Shader Editor 因記憶體不足而關閉。它不會自動重新開啟。</string>
+	<string name="file_not_run_after_crash">啟動 %s 時 Shader Editor 已關閉。著色器不會自動重新執行。</string>
+	<string name="file_not_opened_after_memory">開啟 %s 時 Shader Editor 因記憶體不足而關閉。檔案不會自動重新開啟。</string>
 	<string name="cannot_install_wallpaper">未設定桌布：%s</string>
 	<string name="nothing_runs_here">這裡沒有可執行的內容</string>
 	<string name="wallpaper_shader_has_errors">著色器有錯誤</string>
@@ -516,7 +516,7 @@
 	<string name="library_not_moved_section">未移入（%d）</string>
 	<string name="library_database_section">資料庫（%d）</string>
 	<string name="move_database">將資料庫中的著色器移入檔案</string>
-	<string name="move_database_summary">下次啟動時進行。關閉後，它們仍作為記錄排在函式庫檔案之後</string>
+	<string name="move_database_summary">下次啟動時進行。關閉後，它們仍作為記錄排在著色器庫檔案之後</string>
 	<string name="library_not_moved_line">未移入</string>
 	<plurals name="nav_delete_unsaved">
 		<item quantity="other">%1$d 個檔案有未儲存的變更，也會一併刪除：%2$s</item>
@@ -531,30 +531,30 @@
 	<string name="file_read_only_add">%s 為唯讀。儲存副本後即可新增。</string>
 	<string name="copy_not_saved">副本未儲存：%s</string>
 	<string name="copy_saved">副本已儲存</string>
-	<string name="copy_kept">函式庫中已有這些檔案，維持原樣。副本使用它們，而不是範例自帶的：%s</string>
+	<string name="copy_kept">著色器庫中已有這些檔案，維持原樣。副本使用它們，而不是範例自帶的：%s</string>
 	<string name="shadertoy_untitled">ShaderToy</string>
 	<string name="shadertoy_not_imported">未從 ShaderToy 匯入：%s</string>
 	<string name="shadertoy_imported">已從 ShaderToy 匯入</string>
-	<string name="shadertoy_not_carried_over">著色器現在是函式庫中的一個資料夾。未帶入的內容：%s\n\n此清單也在該資料夾的 README.md 中。</string>
+	<string name="shadertoy_not_carried_over">著色器現在是著色器庫中的一個資料夾。未帶入的內容：%s\n\n此清單也在該資料夾的 README.md 中。</string>
 	<string name="shadertoy_import_title">從 ShaderToy 匯入？</string>
 	<string name="shadertoy_import_message">這段文字是帶通道的 ShaderToy 著色器。要匯入為單獨的資料夾嗎？文字仍保留在此檔案中，「復原」可將其移除。</string>
 	<string name="shadertoy_import">匯入</string>
 	<string name="file_runs_behind_code">資料夾中的檔案只能在程式碼後執行。請在設定中選擇其他執行模式。</string>
 	<string name="share_selection">分享</string>
 	<string name="selection_too_large">所選文字過多，無法執行此操作</string>
-	<string name="export_library">匯出函式庫</string>
+	<string name="export_library">匯出著色器庫</string>
 	<string name="export_library_summary">將所有著色器、紋理和資料夾儲存為一個 zip 檔案。解除安裝應用程式會刪除它們。</string>
-	<string name="import_library">匯入函式庫</string>
+	<string name="import_library">匯入著色器庫</string>
 	<string name="import_library_summary">加入 zip 檔案或舊資料庫備份中的著色器</string>
 	<string name="library_no_chooser">此裝置上沒有可選擇儲存位置的應用程式。</string>
 	<string name="library_exported">已匯出檔案：%1$d。</string>
 	<string name="library_exported_unmoved">仍在資料庫中、不在此檔案中的著色器：%1$d。</string>
 	<string name="library_exported_unsaved">有未儲存變更、按上次儲存內容匯出的檔案：%1$d。</string>
 	<string name="library_hidden_left_out">未包含的隱藏檔案：%1$d。</string>
-	<string name="library_not_exported">函式庫未匯出：%1$s</string>
+	<string name="library_not_exported">著色器庫未匯出：%1$s</string>
 	<string name="library_imported">已匯入著色器：%1$d。其他檔案：%2$d。已存在：%3$d。</string>
 	<string name="library_imported_renamed">因名稱已被佔用，以其他名稱匯入：%1$s</string>
-	<string name="library_imported_kept">維持原樣，因為函式庫中同名檔案內容不同。匯入的著色器使用你的檔案：%1$s</string>
+	<string name="library_imported_kept">維持原樣，因為著色器庫中同名檔案內容不同。匯入的著色器使用你的檔案：%1$s</string>
 	<string name="library_hidden_skipped">已略過隱藏檔案：%1$d。</string>
 	<string name="library_qualities_not_kept">無法保留匯入著色器的畫質設定。</string>
 	<string name="library_not_imported">未匯入任何內容：%1$s</string>
@@ -583,7 +583,7 @@
 	<string name="docs_microphone_kind">輸入的來源</string>
 	<string name="docs_microphone">麥克風最新的 2048 個取樣排成一行，最新的在右邊，範圍 -1 到 1，紅色和綠色相同。只有通道讀取時才會錄音。</string>
 	<string name="docs_sound_kind">著色器的聲音</string>
-	<string name="docs_sound">為此著色器發聲的著色器。它的每個像素是一個取樣，範圍 -1 到 1，紅色為左聲道，綠色為右聲道：int n = soundSample + int(gl_FragCoord.x)。在您開啟之前保持靜音。作為輸入時：最近聽到的 2048 個取樣，最新的在最右邊，靜音時也有。</string>
+	<string name="docs_sound">為此著色器發聲的著色器。它的每個像素是一個取樣，範圍 -1 到 1，紅色為左聲道，綠色為右聲道：int n = soundSample + int(gl_FragCoord.x)。在你開啟之前保持靜音。作為輸入時：最近聽到的 2048 個取樣，最新的在最右邊，靜音時也有。</string>
 	<string name="docs_previous_kind">輸入讀取哪一幅畫面</string>
 	<string name="docs_previous">之前的畫面，以讀取方和所指檔案共有的最小重複為準：對自身檔案是上一次執行，對同一迴圈中的檔案是上一輪，對其他檔案是上一影格。</string>
 	<string name="a11y_rename_name">重新命名 %1$s</string>
@@ -832,7 +832,7 @@
 	<string name="a11y_find_none">沒有符合項目</string>
 	<string name="a11y_find_matches">符合項目：%1$s</string>
 	<string name="uses">使用處</string>
-	<string name="uses_count">%2$s 中的 %1$s</string>
+	<string name="uses_count">%2$s中的%1$s</string>
 	<string name="uses_searching">正在搜尋…</string>
 	<plurals name="uses_places">
 		<item quantity="other">%1$d 處</item>
