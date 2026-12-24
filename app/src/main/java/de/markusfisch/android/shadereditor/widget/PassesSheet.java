@@ -1866,12 +1866,8 @@ public final class PassesSheet {
 			} else if (row.kind() == RunningPasses.Kind.FIRST_FRAME) {
 				more = activity.getString(R.string.passes_first_frame);
 			} else {
-				more = facts != null ? PassFactLine.second(facts, words) : null;
-				// What the pass does, where nothing is worth more.
-				if (more == null) {
-					more = PassFactLine.does(row.draw(), row.pointSize(),
-							row.steps(), words);
-				}
+				more = PassFactLine.worth(facts, row.draw(), row.pointSize(),
+						row.steps(), words);
 			}
 			// Of a pass with several pictures, the line says which the facts
 			// are of, by its name.
