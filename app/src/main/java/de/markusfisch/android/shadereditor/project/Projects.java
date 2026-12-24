@@ -763,6 +763,15 @@ public final class Projects {
 		});
 	}
 
+	/** The shader at path of the folder id is no longer one of those. */
+	public void forgetOpened(String id, ProjectPath path) {
+		changeStore(id, store -> store.enter() == null &&
+				new OpenTimes(store.folder()).follow(
+						new Journal.Move(path, null))
+				? null : "not kept", done -> {
+		});
+	}
+
 	/** A shader opened before, with its folder's name and kind. */
 	public record Seen(String id, ProjectPath path, long time, Kind kind,
 			String name, byte[] png) {

@@ -78,6 +78,11 @@ public final class ProjectFileManager {
 		// What a tap opened was decided: it shows a picture of its own, as a
 		// shader that starts or ran already, or not, as a file of what ran
 		// or a text.
+		/** A file that was asked for cannot be opened. */
+		default void onOpenFailed(@NonNull String key,
+				@NonNull ProjectPath path) {
+		}
+
 		default void onTapDecided(@NonNull ProjectFile file, boolean runs) {
 		}
 
@@ -396,6 +401,10 @@ public final class ProjectFileManager {
 			OpenProject project = opened.project();
 			if (project == null) {
 				failed(ask, path, opened.problem(), failed);
+				if (tapped && ask == asked && !destroyed &&
+						opened.problem() != null) {
+					listener.onOpenFailed(key, path);
+				}
 				return;
 			} else if (ask != asked || destroyed) {
 				holds.release(project);
@@ -415,6 +424,9 @@ public final class ProjectFileManager {
 					// as storage has it now.
 					if (tapped && problem != null) {
 						listener.onMoved(key);
+						if (ask == asked && !destroyed) {
+							listener.onOpenFailed(key, path);
+						}
 					}
 					return;
 				}

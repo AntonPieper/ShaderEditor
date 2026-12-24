@@ -2006,6 +2006,10 @@ public final class LibraryScreen implements ShaderScreen {
 						.equals(listAskedFor) ? listAsked : null;
 				listAsked = null;
 				listAskedFor = null;
+				// Another file came first: what was asked for no longer does.
+				if (!(files.key() + "/" + file.getPath()).equals(opening)) {
+					opening = null;
+				}
 				drawer.setCameFrom(listFrom);
 				// A shader opened from a list runs once it is decided.
 				steps.setOpen(files.key(), file.getPath(),
@@ -2092,9 +2096,12 @@ public final class LibraryScreen implements ShaderScreen {
 					boolean runs) {
 				steps.setRuns(runs);
 				// The person asked for it and it runs: that is an opening.
-				if (runs && (files.key() + "/" + file.getPath())
-						.equals(opening)) {
-					holds.projects().noteOpened(files.key(), file.getPath());
+				if ((files.key() + "/" + file.getPath()).equals(opening)) {
+					if (runs) {
+						holds.projects().noteOpened(files.key(),
+								file.getPath());
+						drawer.loadRecent();
+					}
 					opening = null;
 				}
 				if (!runs && open == file && !editorFragment.hasPage() &&
@@ -2161,6 +2168,17 @@ public final class LibraryScreen implements ShaderScreen {
 				back.cancel();
 				pageState = null;
 				Message.show(activity, message);
+			}
+
+			// Gone, as far as can be told: it leaves Last opened.
+			@Override
+			public void onOpenFailed(@NonNull String key,
+					@NonNull ProjectPath path) {
+				if ((key + "/" + path).equals(opening)) {
+					holds.projects().forgetOpened(key, path);
+					drawer.loadRecent();
+					opening = null;
+				}
 			}
 
 			@Override

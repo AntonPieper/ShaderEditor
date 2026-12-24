@@ -10,7 +10,7 @@ The Project Mode contract is [SPEC.md](SPEC.md). This glossary follows it; where
 A folder used as a bounded file tree: shader files, images, and an optional manifest. A file belongs to the nearest folder upwards that holds a Shader Project Manifest or a `main.frag`, the Project Folder.
 _Avoid_: Sketch, folder shader, workspace
 
-**Last opened**:
+**Last opened** (de Zuletzt geöffnet, ru Недавно открытые, uk Нещодавно відкриті, zh 最近打开, zh-rTW 最近開啟):
 The shaders the person opened, newest first; a shader is opened when it runs because the person opened it.
 _Avoid_: Recent, history
 

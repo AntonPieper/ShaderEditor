@@ -1090,7 +1090,9 @@ public class NavigationDrawer implements ShaderList {
 		};
 	}
 
-	private void loadRecent() {
+	// Also once what was opened changed, so that it is there before the
+	// drawer is.
+	void loadRecent() {
 		projects.lastOpened(opened -> {
 			if (isActivityAlive()) {
 				storageRoot.setOpened(opened);
