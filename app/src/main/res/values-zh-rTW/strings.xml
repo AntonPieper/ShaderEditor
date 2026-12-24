@@ -307,7 +307,6 @@
 	<string name="nav_running">執行中</string>
 	<string name="nav_all_files">所有檔案</string>
 	<string name="nav_other_files">其他檔案</string>
-	<string name="nav_readme_orders">決定此清單的順序</string>
 	<string name="nav_read_readme">閱讀 README</string>
 	<string name="nav_role_first_frame">%1$s 的第一個影格</string>
 	<string name="nav_role_include">被 %1$s 引用</string>
@@ -333,7 +332,6 @@
 	<string name="nav_search_hint">搜尋</string>
 	<string name="nav_explore_all">全部</string>
 	<string name="nav_explore_wallpaper">其中任何一個都可以作為你的動態桌布。</string>
-	<string name="nav_order_changed">最近修改</string>
 	<string name="nav_order_name">依名稱</string>
 	<string name="nav_order_liked">最受喜愛</string>
 	<string name="nav_order_newest">最新</string>
@@ -353,8 +351,6 @@
 	<string name="nav_other_too_large">%s 太大，無法開啟</string>
 	<string name="nav_other_storage">無法保存 %s：儲存空間已滿</string>
 	<string name="nav_other_failed">目前無法載入 %s</string>
-	<string name="nav_pictures">圖片</string>
-	<string name="nav_list">清單</string>
 	<string name="nav_recent">最近開啟</string>
 	<string name="nav_all_link">全部 %d</string>
 	<string name="nav_all_link_spoken">%s 個著色器</string>
@@ -364,8 +360,6 @@
 	<string name="nav_undated">無日期</string>
 	<string name="nav_today">今天</string>
 	<string name="nav_in_folder">在 %s</string>
-	<string name="nav_my_folders">我的資料夾</string>
-	<string name="nav_in_no_folder">不在資料夾中</string>
 	<string name="nav_my_shaders">我的著色器</string>
 	<string name="unsaved_changes">未儲存的變更</string>
 	<string name="nav_rename">重新命名</string>
@@ -401,10 +395,10 @@
 	</plurals>
 	<string name="nav_holds_nothing">空</string>
 	<string name="nav_main_shader">主著色器</string>
+	<string name="nav_no_main_shader">沒有主著色器</string>
+	<string name="nav_show_files">顯示檔案</string>
 	<string name="nav_runs">執行 %1$s</string>
 	<string name="nav_manifest_invalid">無效：%1$s</string>
-	<string name="nav_default_shader">預設著色器</string>
-	<string name="nav_default_shader_line">輕觸執行</string>
 	<string name="nav_cannot_open_size">無法在此開啟 · %1$s</string>
 	<string name="nav_size_bytes">%1$s B</string>
 	<string name="nav_size_kilobytes">%1$s kB</string>
@@ -487,6 +481,7 @@
 	<string name="nav_cannot_create">無法建立 %1$s：%2$s</string>
 	<string name="nav_cannot_change_folder">無法在此資料夾中建立內容</string>
 	<string name="nav_run_this_file">執行此檔案</string>
+	<string name="nav_new_file_here">在此新增檔案</string>
 	<string name="nav_delete_folder">其中的所有內容也會被刪除。</string>
 	<string name="nav_delete_no_undo">此操作無法復原。</string>
 	<string name="nav_used_by">執行中的 %s 使用此檔案。</string>
@@ -1092,6 +1087,13 @@
 		<item>7 個字元</item>
 		<item>8 個字元</item>
 	</string-array>
+	<string name="first_steps">入門</string>
+	<string name="first_steps_intro">這段程式碼一點一點\n畫出它背後的畫面。</string>
+	<string name="first_steps_play">點按底部的%1$s，\n再用手指劃過圓環：\n圓環會彎曲。</string>
+	<string name="first_steps_tune">點按 RINGS 後面的%1$s，\n再點%2$s，左右拖曳：\n圓環變多或變少。</string>
+	<string name="first_steps_wallpaper">點按下方的%1$s，\n再點%2$s並確認：\n它就成了手機桌布。</string>
+	<string name="first_steps_rings">圓環</string>
+	<string name="first_steps_size">大小</string>
 	<string name="bar_fails">出錯</string>
 	<string name="resolution">解析度</string>
 	<string name="sheet_files">檔案</string>

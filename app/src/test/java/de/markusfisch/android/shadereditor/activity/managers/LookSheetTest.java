@@ -41,6 +41,7 @@ import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -491,7 +492,11 @@ public class LookSheetTest {
 			frame(dialog().getWindow().getDecorView());
 			kept.add(new WeakReference<>(sheetCode()));
 			kept.add(new WeakReference<>(sheetCode().getDocument()));
+			ExecutorService thread = field(field(sheetCode(), "work"),
+					"thread");
 			dialog().dismiss();
+			// What is still to be analysed holds the code until it is done.
+			Screens.finish(thread);
 			idle();
 			assertClosed();
 			Shadows.shadowOf(Looper.getMainLooper())

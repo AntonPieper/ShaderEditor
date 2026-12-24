@@ -23,17 +23,6 @@ public class PreferencesTest {
 				Map.of(Preferences.MOVE_DATABASE, false))));
 	}
 
-	// The drawer shows pictures until a list is chosen, which is kept.
-	@Test
-	public void theDrawersLookIsKept() {
-		Map<String, Boolean> kept = new HashMap<>();
-		assertTrue(Preferences.drawerPictures(stored(kept)));
-		Preferences.setDrawerPictures(stored(kept), false);
-		assertFalse(Preferences.drawerPictures(stored(kept)));
-		Preferences.setDrawerPictures(stored(kept), true);
-		assertTrue(Preferences.drawerPictures(stored(kept)));
-	}
-
 	// Stored values that only getBoolean reads and putBoolean changes.
 	private static SharedPreferences stored(Map<String, Boolean> values) {
 		return (SharedPreferences) Proxy.newProxyInstance(

@@ -331,7 +331,6 @@
 	<string name="nav_running">Läuft</string>
 	<string name="nav_all_files">Alle Dateien</string>
 	<string name="nav_other_files">Andere Dateien</string>
-	<string name="nav_readme_orders">Ordnet diese Liste</string>
 	<string name="nav_read_readme">README lesen</string>
 	<string name="nav_role_first_frame">Erster Frame von %1$s</string>
 	<string name="nav_role_include">Eingebunden von %1$s</string>
@@ -358,7 +357,6 @@
 	<string name="nav_search_hint">Suchen</string>
 	<string name="nav_explore_all">Alle</string>
 	<string name="nav_explore_wallpaper">Jeder davon kann dein Live-Hintergrund sein.</string>
-	<string name="nav_order_changed">Zuletzt geändert</string>
 	<string name="nav_order_name">Nach Name</string>
 	<string name="nav_order_liked">Beliebteste</string>
 	<string name="nav_order_newest">Neueste</string>
@@ -378,8 +376,6 @@
 	<string name="nav_other_too_large">%s ist zum Öffnen zu groß</string>
 	<string name="nav_other_storage">%s ließ sich nicht behalten: Der Speicher ist voll</string>
 	<string name="nav_other_failed">%s lässt sich gerade nicht laden</string>
-	<string name="nav_pictures">Bilder</string>
-	<string name="nav_list">Liste</string>
 	<string name="nav_recent">Zuletzt geöffnet</string>
 	<string name="nav_all_link">Alle %d</string>
 	<string name="nav_all_link_spoken">%s Shader</string>
@@ -389,8 +385,6 @@
 	<string name="nav_undated">Ohne Datum</string>
 	<string name="nav_today">Heute</string>
 	<string name="nav_in_folder">in %s</string>
-	<string name="nav_my_folders">Meine Ordner</string>
-	<string name="nav_in_no_folder">In keinem Ordner</string>
 	<string name="nav_my_shaders">Meine Shader</string>
 	<string name="unsaved_changes">ungespeicherte Änderungen</string>
 	<string name="nav_rename">Umbenennen</string>
@@ -428,10 +422,10 @@
 	</plurals>
 	<string name="nav_holds_nothing">Leer</string>
 	<string name="nav_main_shader">Haupt-Shader</string>
+	<string name="nav_no_main_shader">Kein Haupt-Shader</string>
+	<string name="nav_show_files">Dateien anzeigen</string>
 	<string name="nav_runs">Führt %1$s aus</string>
 	<string name="nav_manifest_invalid">Ungültig: %1$s</string>
-	<string name="nav_default_shader">Standard-Shader</string>
-	<string name="nav_default_shader_line">Zum Ausführen tippen</string>
 	<string name="nav_cannot_open_size">Hier nicht zu öffnen · %1$s</string>
 	<string name="nav_size_bytes">%1$s B</string>
 	<string name="nav_size_kilobytes">%1$s kB</string>
@@ -517,6 +511,7 @@
 	<string name="nav_cannot_create">%1$s lässt sich nicht erstellen: %2$s</string>
 	<string name="nav_cannot_change_folder">In diesem Ordner lässt sich nichts erstellen</string>
 	<string name="nav_run_this_file">Diese Datei ausführen</string>
+	<string name="nav_new_file_here">Neue Datei hier</string>
 	<string name="nav_delete_folder">Der ganze Inhalt wird mitgelöscht.</string>
 	<string name="nav_delete_no_undo">Das lässt sich nicht rückgängig machen.</string>
 	<string name="nav_used_by">%s läuft und verwendet diese Datei.</string>
@@ -1146,6 +1141,13 @@
 		<item>7 Zeichen</item>
 		<item>8 Zeichen</item>
 	</string-array>
+	<string name="first_steps">Erste Schritte</string>
+	<string name="first_steps_intro">Dieser Code malt das Bild\ndahinter, Punkt für Punkt.</string>
+	<string name="first_steps_play">Tippe unten auf %1$s, dann\nverbiegt dein Finger die Ringe.</string>
+	<string name="first_steps_tune">Tippe auf die %1$s bei RINGS,\ndann %2$s und zieh:\nmehr oder weniger Ringe.</string>
+	<string name="first_steps_wallpaper">Tippe unten auf\n%1$s,\ndann auf %2$s.\nBestätige: dein Hintergrund!</string>
+	<string name="first_steps_rings">Ringe</string>
+	<string name="first_steps_size">Größe</string>
 	<string name="bar_fails">Fehler</string>
 	<string name="resolution">Auflösung</string>
 	<string name="sheet_files">Dateien</string>

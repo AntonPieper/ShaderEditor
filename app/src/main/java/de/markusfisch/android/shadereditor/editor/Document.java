@@ -246,6 +246,22 @@ public final class Document {
 		return true;
 	}
 
+	// Undo and redo lead nowhere from here; the text stays, and whether it is
+	// modified. Not in a batch.
+	public void forgetHistory() {
+		if (batches > 0 || undo.isEmpty() && redo.isEmpty()) {
+			return;
+		}
+		beginBatch();
+		undo.clear();
+		redo.clear();
+		typing = null;
+		historyChars = 0;
+		// Whether something can be undone is told.
+		updated = true;
+		endBatch();
+	}
+
 	public int historyChars() {
 		return historyChars;
 	}

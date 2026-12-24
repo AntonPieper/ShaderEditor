@@ -128,7 +128,7 @@ final class CommitSheet {
 
 	private void dismissBar() {
 		if (bar != null) {
-			bar.dismiss();
+			Message.dismiss(bar);
 			bar = null;
 		}
 	}
