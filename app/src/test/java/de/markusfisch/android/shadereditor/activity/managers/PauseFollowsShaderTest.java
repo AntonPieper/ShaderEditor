@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Rule;
@@ -12,6 +13,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CountDownLatch;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -46,7 +48,12 @@ public class PauseFollowsShaderTest {
 
 	// A new file of the library that runs, opened as a tap on it does.
 	private void open(String name) {
-		Object before = running();
+		write(name);
+		tap(name);
+		awaitPicture(name);
+	}
+
+	private void write(String name) {
 		Projects projects = new Projects(screen.get());
 		boolean[] written = {false};
 		projects.change(projects.libraryKey(), store -> {
@@ -55,12 +62,37 @@ public class PauseFollowsShaderTest {
 			return new ProjectStore.Done(null);
 		}, done -> written[0] = true);
 		until("the files", () -> written[0]);
+	}
+
+	private void tap(String name) {
 		NavigationDrawer.Host host = ReflectionHelpers.getField(
 				(Object) ReflectionHelpers.getField(library(), "drawer"),
 				"host");
-		host.onOpenFile(projects.libraryKey(), ProjectPath.of(name), false,
-				null, null);
-		until("another shader running", () -> running() != before);
+		host.onOpenFile(new Projects(screen.get()).libraryKey(),
+				ProjectPath.of(name), false, null, null);
+	}
+
+	// Its own, not just another: a screen made again may run the one it
+	// was paused in only now.
+	private void awaitPicture(String name) {
+		until(name + " running", () -> running() != null &&
+				name.equals(ReflectionHelpers.getField(running(), "path")
+						.toString()));
+	}
+
+	// Holds what projects do off the main thread until counted down.
+	private CountDownLatch hold() {
+		CountDownLatch held = new CountDownLatch(1);
+		new Projects(screen.get()).onLibrary(library -> {
+			try {
+				held.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+			return null;
+		}, problem -> null, ignored -> {
+		});
+		return held;
 	}
 
 	private PassesSheet passes() {
@@ -101,6 +133,7 @@ public class PauseFollowsShaderTest {
 		open("one.frag");
 		passes().toggle();
 		screen.get().findViewById(R.id.passes_pause).performClick();
+		write("two.frag");
 		boolean[] written = {false};
 		projects.change(projects.libraryKey(), store -> {
 			store.write(ProjectPath.of("notes.md"), "# Notes\n"
@@ -109,17 +142,21 @@ public class PauseFollowsShaderTest {
 		}, done -> written[0] = true);
 		until("the notes written", () -> written[0]);
 		Object before = openFile();
-		NavigationDrawer.Host host = ReflectionHelpers.getField(
-				(Object) ReflectionHelpers.getField(library(), "drawer"),
-				"host");
-		host.onOpenFile(projects.libraryKey(), ProjectPath.of("notes.md"),
-				false, null, null);
+		tap("notes.md");
 		until("the notes open", () -> openFile() != before);
 		if (turn) {
+			// The next is tapped while the one paused has yet to run on the
+			// screen made again.
+			CountDownLatch held = hold();
 			screen.recreate();
 			Screens.awaitFirstFile(screen);
+			assertNull(running());
+			tap("two.frag");
+			held.countDown();
+		} else {
+			tap("two.frag");
 		}
-		open("two.frag");
+		awaitPicture("two.frag");
 		assertFalse(paused());
 	}
 
