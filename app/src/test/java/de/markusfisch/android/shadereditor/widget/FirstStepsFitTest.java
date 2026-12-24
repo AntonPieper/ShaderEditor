@@ -56,7 +56,9 @@ public class FirstStepsFitTest {
 				ReflectionHelpers.getField(view, "appearance"), "paint");
 		for (String line : lines) {
 			if (line.startsWith("//")) {
-				float width = paint.measureText(line);
+				// The marks that close bold say nothing and may be cut.
+				float width = paint.measureText(
+						line.replaceFirst("\\*\\*$", ""));
 				assertTrue(language + ": " + line + " is " + width +
 						" wide of " + room, width <= room);
 			}

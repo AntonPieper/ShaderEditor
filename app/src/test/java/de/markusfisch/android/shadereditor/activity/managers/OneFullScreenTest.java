@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
@@ -36,7 +37,8 @@ import java.nio.file.Files;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.function.BooleanSupplier;
+
+import com.google.android.material.button.MaterialButton;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -44,10 +46,11 @@ import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.Message;
 
-// The button beside the menu: Full screen for a shader, the eye for a
-// Markdown file; and the controls of a shader over the whole picture.
+// The picture in the bar: Full screen and back; the page of a Markdown file;
+// and the controls of a shader over the whole picture.
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {23, 35})
 public class OneFullScreenTest {
@@ -75,52 +78,82 @@ public class OneFullScreenTest {
 		screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
 		open("controls.frag");
-		until(() -> view(R.id.adjust).getVisibility() == View.VISIBLE);
+		until("Adjust offered", this::offersAdjust);
 	}
 
 	@Test
 	public void theButtonOfAShaderIsFullScreenWithOneTap() {
-		assertButton(R.string.full_screen);
+		assertButton(true);
 		assertTrue(editor().isCodeVisible());
 		button().performClick();
 		assertTrue(fullScreen().isActive());
-		fullScreen().end();
+		// The same place brings the code back.
+		assertButton(false);
+		button().performClick();
+		assertFalse(fullScreen().isActive());
 		assertTrue(editor().isCodeVisible());
-		assertButton(R.string.full_screen);
+		assertButton(true);
 	}
 
 	@Test
-	public void aMarkdownFileKeepsItsEyeAndFullScreenItsPlaceInTheMenu() {
-		assertFalse(menuOffersFullScreen());
+	public void aMarkdownFileHasItsPageInTheStateAndNoPicture() {
 		open("notes.md");
-		assertButton(R.string.markdown_show_rendered);
-		assertTrue(menuOffersFullScreen());
-		button().performClick();
-		assertButton(R.string.markdown_show_text);
+		MaterialButton state = view(R.id.shader_bar).findViewById(
+				R.id.bar_state);
+		assertEquals(View.VISIBLE, state.getVisibility());
+		assertEquals(screen.get().getString(R.string.markdown_show_rendered),
+				state.getText().toString());
+		state.performClick();
+		assertEquals(screen.get().getString(R.string.markdown_show_text),
+				state.getText().toString());
 		assertFalse(fullScreen().isActive());
 		assertFalse(editor().isCodeVisible());
 		open("plain.frag");
-		assertButton(R.string.full_screen);
+		assertEquals(View.GONE, state.getVisibility());
+		assertButton(true);
 		assertTrue(editor().isCodeVisible());
 	}
 
 	@Test
-	public void withoutAPictureThereIsNoButton() {
+	public void withoutAPictureThereIsNothingToTap() {
 		ShaderViewManager pictures = field(screen.get(), "shaderViewManager");
 		pictures.showNothing();
-		assertEquals(View.GONE, button().getVisibility());
+		assertFalse(button().isEnabled());
 		pictures.setShader("void main() {}", 1f);
-		assertButton(R.string.full_screen);
+		assertButton(true);
 	}
 
 	@Test
-	public void theBarHasAdjustOnlyForAShaderWithControls() {
-		assertEquals(View.VISIBLE,
-				view(R.id.full_screen_adjust).getVisibility());
+	public void adjustIsThereOnlyForAShaderWithControls() {
+		button().performClick();
+		work();
+		assertTrue(view(R.id.full_screen_foot_adjust).isShown());
+		button().performClick();
 		open("plain.frag");
-		until(() -> view(R.id.adjust).getVisibility() == View.GONE);
-		assertEquals(View.GONE,
-				view(R.id.full_screen_adjust).getVisibility());
+		until("Adjust gone", () -> !offersAdjust());
+		button().performClick();
+		work();
+		assertFalse(view(R.id.full_screen_foot_adjust).isShown());
+	}
+
+	// Another run of the same files, asked for while the first build is on
+	// its way to the engine, finds it there and hands nothing over: what the
+	// first one offers to adjust has to be told all the same.
+	@Test
+	public void aSecondRunOnTheWayKeepsAdjust() {
+		open("plain.frag");
+		until("Adjust gone", () -> !offersAdjust());
+		ProjectFileManager files = field(field(screen.get(), "screen"),
+				"files");
+		ProjectPath path = ProjectPath.of("controls.frag");
+		Object before = files.build();
+		files.open(files.key(), path, false);
+		// One message at a time: the second run goes in right after the
+		// first build is known, before anything further has come of it.
+		Screens.untilJust("the first build", () -> files.build() != before &&
+				path.equals(files.file().getPath()));
+		files.run();
+		until("Adjust offered", this::offersAdjust);
 	}
 
 	@Test
@@ -139,7 +172,7 @@ public class OneFullScreenTest {
 				fullScreen().back(false);
 			}
 			assertTrue(isBarShown());
-			view(R.id.full_screen_adjust).performClick();
+			view(R.id.full_screen_foot_adjust).performClick();
 			work();
 			assertTrue(panel.isShown());
 			assertNotSame(home, panel.getParent());
@@ -165,7 +198,7 @@ public class OneFullScreenTest {
 		Message.show(screen.get(), "Saved");
 		work();
 		button().performClick();
-		view(R.id.full_screen_adjust).performClick();
+		view(R.id.full_screen_foot_adjust).performClick();
 		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
 				Duration.ofSeconds(20));
 		assertTrue(view(R.id.control_panel).isShown());
@@ -174,17 +207,11 @@ public class OneFullScreenTest {
 	@Test
 	public void leavingFullScreenClosesTheControls() {
 		button().performClick();
-		view(R.id.full_screen_adjust).performClick();
+		view(R.id.full_screen_foot_adjust).performClick();
 		fullScreen().end();
 		work();
 		assertFalse(fullScreen().isActive());
 		assertEquals(View.GONE, view(R.id.control_panel).getVisibility());
-		assertTrue(editor().isCodeVisible());
-		// And they open over the code as ever.
-		view(R.id.adjust).performClick();
-		assertTrue(view(R.id.control_panel).isShown());
-		assertFalse(editor().isCodeVisible());
-		view(R.id.adjust).performClick();
 		assertTrue(editor().isCodeVisible());
 	}
 
@@ -196,7 +223,7 @@ public class OneFullScreenTest {
 		View code = editor().findableCode();
 		assertTrue(code.requestFocus());
 		button().performClick();
-		view(R.id.full_screen_adjust).performClick();
+		view(R.id.full_screen_foot_adjust).performClick();
 		work();
 		fullScreen().end();
 		work();
@@ -207,7 +234,7 @@ public class OneFullScreenTest {
 	public void afterATouchBesideTheControlsEscapeFocusesNoHiddenButton() {
 		keysInUse();
 		button().performClick();
-		view(R.id.full_screen_adjust).performClick();
+		view(R.id.full_screen_foot_adjust).performClick();
 		work();
 		View picture = view(R.id.preview);
 		for (int action : new int[]{MotionEvent.ACTION_DOWN,
@@ -222,7 +249,7 @@ public class OneFullScreenTest {
 		work();
 		assertEquals(View.GONE, view(R.id.control_panel).getVisibility());
 		assertFalse(isBarShown());
-		assertFalse(view(R.id.full_screen_adjust).isFocused());
+		assertFalse(view(R.id.full_screen_foot_adjust).isFocused());
 	}
 
 	// Android's bars come with an error, and by a stroke, and on Android 6
@@ -231,10 +258,11 @@ public class OneFullScreenTest {
 	@Test
 	public void doneStaysClearOfAndroidsBarsThatCome() {
 		button().performClick();
-		view(R.id.full_screen_adjust).performClick();
+		view(R.id.full_screen_foot_adjust).performClick();
 		fullScreen().setErrors(1);
 		work();
-		assertTrue(isBarShown());
+		assertEquals(View.VISIBLE,
+				view(R.id.full_screen_bars_ground).getVisibility());
 		assertTrue(view(R.id.control_panel).isShown());
 		// The last the panel hears, though the bars are there by now.
 		view(R.id.control_panel).dispatchApplyWindowInsets(hiddenBars(63));
@@ -283,7 +311,7 @@ public class OneFullScreenTest {
 	@Test
 	public void aTurnKeepsFullScreenAndClosesTheControls() {
 		button().performClick();
-		view(R.id.full_screen_adjust).performClick();
+		view(R.id.full_screen_foot_adjust).performClick();
 		screen.recreate();
 		work();
 		assertTrue(fullScreen().isActive());
@@ -291,26 +319,26 @@ public class OneFullScreenTest {
 		assertTrue(isBarShown());
 		fullScreen().end();
 		assertTrue(editor().isCodeVisible());
-		assertButton(R.string.full_screen);
+		assertButton(true);
 	}
 
-	private void assertButton(int name) {
-		assertEquals(View.VISIBLE, button().getVisibility());
-		assertEquals(screen.get().getString(name),
-				String.valueOf(button().getContentDescription()));
+	private void assertButton(boolean code) {
+		assertTrue(button().isShown());
+		assertTrue(button().isEnabled());
+		assertEquals(code, ((CodeSwitch) button()).isChecked());
 	}
 
-	private boolean menuOffersFullScreen() {
-		Frame ui = field(screen.get(), "frame");
-		return ui.canFullScreen() && !ui.hasFullScreenButton();
+	private boolean offersAdjust() {
+		return view(R.id.full_screen_foot_adjust).getVisibility() ==
+				View.VISIBLE;
 	}
 
 	private boolean isBarShown() {
-		return view(R.id.full_screen_bar).getVisibility() == View.VISIBLE;
+		return button().isShown();
 	}
 
 	private View button() {
-		return view(R.id.toggle_code);
+		return view(R.id.bar_code);
 	}
 
 	private View view(int id) {
@@ -331,7 +359,7 @@ public class OneFullScreenTest {
 				"files");
 		ProjectPath path = ProjectPath.parse(name).value();
 		files.open(files.key(), path, false);
-		until(() -> path.equals(files.file().getPath()));
+		until("the file opened", () -> path.equals(files.file().getPath()));
 		work();
 	}
 
@@ -343,12 +371,6 @@ public class OneFullScreenTest {
 		for (int i = 0; i < ROUNDS; ++i) {
 			round();
 		}
-	}
-
-	// By time, not by rounds: a shader's text is prepared on a thread of
-	// its own, which a round does not wait for.
-	private static void until(BooleanSupplier done) {
-		Screens.until("the screen follows", done);
 	}
 
 	private static void round() {

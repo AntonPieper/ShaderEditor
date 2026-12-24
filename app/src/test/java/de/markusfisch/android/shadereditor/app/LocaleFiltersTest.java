@@ -20,8 +20,9 @@ public class LocaleFiltersTest {
 		assertNotNull(folders);
 		for (File folder : folders) {
 			String name = folder.getName();
-			// values-v31 and the like are API qualifiers, not languages
-			if (name.startsWith("values-") && !name.matches("values-v\\d+")) {
+			// values-v31 and the like, and values-land, are no languages.
+			if (name.startsWith("values-") &&
+					!name.matches("values-(v\\d+|land)")) {
 				translated.add(name.substring("values-".length()));
 			}
 		}

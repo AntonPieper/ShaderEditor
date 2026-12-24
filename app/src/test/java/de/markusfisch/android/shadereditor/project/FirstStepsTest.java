@@ -74,9 +74,12 @@ public class FirstStepsTest {
 	@Test
 	public void theWordsAreTheButtonsOwn() throws IOException {
 		assertTrue(FirstSteps.text(in(Locale.ENGLISH)).startsWith(
-				"// 1 Tap a number:\n//   Tune\n" +
-						"// 2 Use the camera:\n//   Add to shader\n" +
-						"// 3 Tap the name:\n//   Wallpaper\n\n"));
+				"/// # First steps\n" +
+						"/// A shader paints\n/// every pixel.\n" +
+						"/// 1. Tap a number:\n///    **Tune**\n" +
+						"/// 2. Camera:\n///    tap the name,\n" +
+						"///    then \u22ee,\n///    **Add to**\n///    **shader**\n" +
+						"/// 3. Tap the name:\n///    **Wallpaper**\n\n"));
 		// Three deeds end in a colon, also one that needs two lines.
 		for (Locale language : LANGUAGES) {
 			int deeds = 0;
@@ -88,9 +91,10 @@ public class FirstStepsTest {
 			}
 			assertEquals(language.toString(), 3, deeds);
 		}
-		// A button too long for the line goes on in the next.
+		// A button too long for the line goes on in the next, bold on
+		// each.
 		assertTrue(FirstSteps.text(in(Locale.GERMAN)).contains(
-				"//   Zum Shader\n//   hinzufügen\n"));
+				"///    **Zum Shader**\n///    **hinzufügen**\n"));
 	}
 
 	// Somebody's own file of that name stays as it is.

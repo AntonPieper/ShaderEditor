@@ -1,11 +1,11 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -18,12 +18,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.Shadows;
-import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.nio.charset.StandardCharsets;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -36,22 +33,9 @@ import de.markusfisch.android.shadereditor.project.Projects;
 // Up by the path: the list stands on the folder that was left.
 @RunWith(RobolectricTestRunner.class)
 public class DrawerUpTest {
-	private static final int STEPS = 3000;
 
 	@Rule
 	public final Screens screens = new Screens();
-
-	// Ends by steps of the looper, naming what never came.
-	private static void until(String what, BooleanSupplier done) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				Shadows.shadowOf(Looper.getMainLooper());
-		main.idle();
-		for (int step = 0; !done.getAsBoolean(); ++step) {
-			assertTrue("never came: " + what, step < STEPS);
-			main.poll(10);
-			main.idle();
-		}
-	}
 
 	// The part of the path before the last.
 	private static View above(ViewGroup path) {

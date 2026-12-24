@@ -61,6 +61,13 @@
 			android:title="@string/app_icon"/>
 	</PreferenceCategory>
 	<PreferenceCategory app:iconSpaceReserved="false" android:title="@string/keyboard">
+		<!-- The menu has it where there is a toolbar. -->
+		<androidx.preference.SwitchPreferenceCompat
+			app:iconSpaceReserved="false"
+			android:key="show_extra_keys"
+			android:title="@string/extra_keys"
+			android:defaultValue="true"
+			app:isPreferenceVisible="@bool/project_mode"/>
 		<androidx.preference.SwitchPreferenceCompat
 			app:iconSpaceReserved="false"
 			android:key="show_insert_tab"

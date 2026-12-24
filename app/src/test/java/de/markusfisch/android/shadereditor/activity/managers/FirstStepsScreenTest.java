@@ -15,7 +15,6 @@ import android.widget.TextView;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 
-import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -241,38 +240,41 @@ public class FirstStepsScreenTest {
 		return view != null && view.isShown() ? view : null;
 	}
 
-	// Step 3 of the text says to tap the name for the Wallpaper button.
-	// Only the bar of feat/frame-bar has both; take the assumption out
-	// when it is merged.
+	// Steps 2 and 3 of the text go through the name: its sheet has the
+	// Wallpaper button, and behind the three dots Add to shader.
 	@Test
-	public void tappingTheNameShowsTheWallpaperButton() {
+	public void theNameLeadsToWhatTheStepsSay() {
 		// Without the feature there is no wallpaper to offer.
 		Shadows.shadowOf(RuntimeEnvironment.getApplication()
 				.getPackageManager()).setSystemFeature(
 				PackageManager.FEATURE_LIVE_WALLPAPER, true);
 		start();
 		MainActivity activity = screen.get();
-		int names = activity.getResources().getIdentifier("bar_names", "id",
-				activity.getPackageName());
-		Assume.assumeTrue("the bar with the name is not there yet",
-				names != 0);
 		screen.visible();
 		// A first start shows the picture in Full screen: leave it.
 		Frame frame = ReflectionHelpers.getField(
 				ReflectionHelpers.getField(activity, "screen"), "frame");
 		frame.fullScreen().end();
 		Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
-		activity.findViewById(names).performClick();
+		activity.findViewById(R.id.bar_names).performClick();
 		String wallpaper = activity.getString(R.string.wallpaper);
-		Screens.until("a button says " + wallpaper, () -> {
-			// The sheet slides up.
+		awaitShown(activity, wallpaper, Button.class);
+		activity.findViewById(R.id.sheet_more).performClick();
+		awaitShown(activity, activity.getString(R.string.add_uniform),
+				TextView.class);
+	}
+
+	private static void awaitShown(MainActivity activity, String text,
+			Class<? extends View> kind) {
+		Screens.until(text + " is shown", () -> {
+			// The sheet slides.
 			Shadows.shadowOf(android.os.Looper.getMainLooper())
 					.idleFor(Duration.ofMillis(60));
 			ArrayList<View> found = new ArrayList<>();
 			activity.getWindow().getDecorView().findViewsWithText(found,
-					wallpaper, View.FIND_VIEWS_WITH_TEXT);
+					text, View.FIND_VIEWS_WITH_TEXT);
 			return found.stream().anyMatch(view -> view.isShown() &&
-					view instanceof Button);
+					kind.isInstance(view));
 		});
 	}
 

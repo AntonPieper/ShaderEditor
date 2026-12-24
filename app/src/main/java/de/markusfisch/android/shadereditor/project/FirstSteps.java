@@ -16,9 +16,9 @@ import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.resource.Resources;
 
 /**
- * The shader a new user starts with: it says in its first lines what the
- * app can do, in the language of context and with the strings of the
- * buttons it names. The text is made once, when it is written; it is
+ * The shader a new user starts with: its first lines are a doc comment
+ * that says in Markdown what the app can do, in the language of context
+ * and with the strings of the buttons it names. The text is made once, when it is written; it is
  * the user's from then on.
  */
 public final class FirstSteps {
@@ -42,12 +42,17 @@ public final class FirstSteps {
 	@NonNull
 	public static String text(@NonNull Context context) throws IOException {
 		StringBuilder comment = new StringBuilder();
+		wrap(comment, "/// # ", "/// ", title(context), false);
+		wrap(comment, "/// ", "/// ",
+				context.getString(R.string.first_steps_intro), false);
 		step(comment, 1, context.getString(R.string.first_steps_number),
-				context.getString(R.string.tune_offer));
+				null, context.getString(R.string.tune_offer));
 		step(comment, 2, context.getString(R.string.first_steps_camera),
+				context.getString(R.string.first_steps_more),
 				context.getString(R.string.add_uniform));
 		step(comment, 3, context.getString(R.string.first_steps_name),
-				context.getString(R.string.wallpaper));
+				null, context.getString(R.string.wallpaper));
+		comment.append('\n');
 		return comment + Resources.loadRawResource(context,
 				R.raw.first_steps)
 				.replace("%RINGS%", context.getString(
@@ -114,33 +119,44 @@ public final class FirstSteps {
 		}
 	}
 
+	// An item of the list: the deed, the way there where it is not on
+	// the screen, and the button's own name in bold.
 	private static void step(StringBuilder to, int number, String what,
-			String button) {
-		wrap(to, "// " + number + " ", what);
-		wrap(to, "//   ", button);
+			String way, String button) {
+		String next = "///    ";
+		wrap(to, "/// " + number + ". ", next, what, false);
+		if (way != null) {
+			wrap(to, next, next, way, false);
+		}
+		wrap(to, next, next, button, true);
 	}
 
-	// Broken between words; a word longer than a line stays whole.
-	private static void wrap(StringBuilder to, String start, String words) {
-		StringBuilder line = new StringBuilder(start);
-		int width = start.length();
-		boolean empty = true;
+	// Broken between words; a word longer than a line stays whole. Bold
+	// is closed on each line, which colours it line by line. A bold word
+	// that leaves no room for the indent goes without it, which Markdown
+	// reads the same, and only its closing marks may end past the edge.
+	private static void wrap(StringBuilder to, String first, String next,
+			String words, boolean bold) {
+		String mark = bold ? "**" : "";
+		String start = first;
+		StringBuilder line = new StringBuilder();
 		for (String word : words.split(" ")) {
-			if (!empty && width + 1 + columns(word) > COLUMNS) {
-				to.append(line).append('\n');
-				line = new StringBuilder("//   ");
-				width = line.length();
-				empty = true;
+			if (line.length() > 0 && start.length() + 2 * mark.length() +
+					columns(line + " " + word) > COLUMNS) {
+				to.append(start).append(mark).append(line).append(mark)
+						.append('\n');
+				start = next;
+				line.setLength(0);
 			}
-			if (!empty) {
+			if (line.length() > 0) {
 				line.append(' ');
-				++width;
+			} else if (bold &&
+					start.length() + mark.length() + columns(word) > COLUMNS) {
+				start = "/// ";
 			}
 			line.append(word);
-			width += columns(word);
-			empty = false;
 		}
-		to.append(line).append('\n');
+		to.append(start).append(mark).append(line).append(mark).append('\n');
 	}
 
 	// Chinese characters and their punctuation take two columns.

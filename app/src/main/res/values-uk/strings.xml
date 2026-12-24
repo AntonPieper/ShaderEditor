@@ -19,6 +19,7 @@
 	<string name="update_wallpaper">Оновити шпалери</string>
 	<string name="set_as_wallpaper">Встановити як шпалери</string>
 	<string name="faq">Часті запитання</string>
+	<string name="extra_keys">Додаткові клавіші</string>
 	<string name="show_extra_keys">Показати додаткові клавіші</string>
 	<string name="settings">Налаштування</string>
 	<string name="delete_shader_title">Видалити %1$s?</string>
@@ -783,7 +784,6 @@
 	<string name="passes_on_change">при зміні</string>
 	<string name="passes_showing">Показано %1$s</string>
 	<string name="passes_back_to_output">Показати результат</string>
-	<string name="passes_show_output">Знову показати результат</string>
 	<string name="passes_error_line">помилка в рядку %1$d</string>
 	<string name="passes_warning_line">попередження в рядку %1$d</string>
 	<string name="passes_every_pixel">усі пікселі %1$s</string>
@@ -875,6 +875,7 @@
 	<string name="tuning_before">До</string>
 	<string name="tuning_before_on">Увімк.: значення до підбору</string>
 	<string name="tuning_before_off">Вимк.</string>
+	<string name="code">Код</string>
 	<string name="show_code">Показати код</string>
 	<string name="hide_code">Приховати код</string>
 	<string name="tuning_building">Збирання</string>
@@ -1049,13 +1050,8 @@
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">Класичний</string>
-	<!-- The row of pictures behind the shader's name: its heading for a search,
-		what a screen reader says of the name, and of each picture -->
-	<string name="step_search">Пошук «%s»</string>
-	<string name="step_name_opens">%1$s, відкриває: %2$s</string>
+	<!-- What a screen reader says of a row's place among those shown -->
 	<string name="step_position">%1$d з %2$d</string>
-	<string name="step_state_open">Ряд відкрито</string>
-	<string name="step_state_closed">Ряд закрито</string>
 	<string name="adjust">Налаштувати</string>
 	<string name="adjust_changed">Налаштувати · змінено</string>
 	<string name="controls_reset_all">Скинути все</string>
@@ -1100,7 +1096,18 @@
 	<string name="library_added">Додано: %1$s</string>
 	<string name="library_cannot_add">Не вдалося додати %1$s: %2$s</string>
 	<string name="library_not_undone">%1$s залишається в шейдері: %2$s відтоді змінено</string>
-	<string name="library_line_stays">Файли %1$s видалено, рядок залишається: %2$s відтоді змінено</string>
+	<string name="to_library">До бібліотеки…</string>
+	<string name="to_library_title">До бібліотеки</string>
+	<string name="to_library_name">Назва бібліотеки</string>
+	<string name="to_library_functions">Перемістяться з %1$s</string>
+	<string name="to_library_copy">У шейдера лишається власна копія, у lib/%1$s</string>
+	<string name="to_library_move">Перемістити</string>
+	<string name="to_library_done">%1$s: тепер у вашій бібліотеці %2$s. Шейдер використовує власну копію</string>
+	<string name="to_library_kept">Функції знову в шейдері. Бібліотека %1$s лишається: її змінено, або шейдер не вдалося зберегти</string>
+	<string name="to_library_none">Виділіть принаймні одну функцію, щоб перемістити її до бібліотеки</string>
+	<string name="to_library_unread">Виділене не можна перемістити: у ньому помилка або розрізано блок #if</string>
+	<string name="to_library_stays">Це може бути лише в шейдері, не виділяйте його: %1$s</string>
+	<string name="to_library_needs">Виділеному потрібне те, що лишилося б у шейдері: %1$s. Виділіть і це або передайте параметром</string>
 	<string name="library_mine">Моя бібліотека…</string>
 	<string name="library_official">Офіційна · на цьому пристрої</string>
 	<string name="library_add_named">Додати %1$s</string>
@@ -1199,9 +1206,53 @@
 		<item>8 символів</item>
 	</string-array>
 	<string name="first_steps">Перші кроки</string>
+	<string name="first_steps_intro">Шейдер малює кожен піксель.</string>
 	<string name="first_steps_number">Торкніть число:</string>
-	<string name="first_steps_camera">Увімкніть камеру:</string>
-	<string name="first_steps_name">Торкніть назву:</string>
+	<string name="first_steps_camera">Камера:</string>
+	<string name="first_steps_more">торкніть ім’я, потім ⋮,</string>
+	<string name="first_steps_name">Торкніть ім’я:</string>
 	<string name="first_steps_rings">Кільця</string>
 	<string name="first_steps_size">Розмір</string>
+	<string name="bar_fails">Помилка</string>
+	<string name="resolution">Роздільність</string>
+	<string name="sheet_files">Файли</string>
+	<string name="last_opened_all">Усі</string>
+	<string name="full_screen_foot_hint">Торкайтеся картинки. «Назад» поверне цю панель.</string>
+	<plurals name="bar_warnings">
+		<item quantity="one">%d попередження</item>
+		<item quantity="few">%d попередження</item>
+		<item quantity="many">%d попереджень</item>
+		<item quantity="other">%d попередження</item>
+	</plurals>
+	<string name="state_save">Зберегти стан</string>
+	<string name="state_open">Відкрити стан…</string>
+	<string name="state_saved">«%s» збережено</string>
+	<string name="state_in_example">Приклади не можна змінити</string>
+	<string name="state_no_place">Поруч із «%s» нічого не можна зберегти</string>
+	<string name="state_phone_full">Не збережено: на телефоні немає місця</string>
+	<string name="state_not_saved">Не збережено: %s</string>
+	<string name="state_not_running">Не збережено: %s не запущено</string>
+	<string name="state_before">До цього</string>
+	<string name="state_unsaved">Не збережено · %s</string>
+	<string name="state_opened">%s відкрито</string>
+	<string name="state_saved_from">%1$s, збережено з %2$s</string>
+	<string name="state_not_from_title">Не від цього шейдера</string>
+	<string name="state_not_from">«%1$s» збережено з %2$s, і тут воно не може працювати.</string>
+	<string name="state_no_fit_title">%s не підходить</string>
+	<string name="state_unreadable_title">Не вдається прочитати %s</string>
+	<string name="state_newer_title">Збережено новішою версією</string>
+	<string name="state_not_opened_title">Не вдається відкрити %s</string>
+	<string name="state_not_kept">Не вдалося зберегти те, що працює зараз, тому нічого не відкрито.</string>
+	<string name="state_not_kept_full">Не вдалося зберегти те, що працює зараз: на телефоні немає місця. Нічого не відкрито.</string>
+	<string name="state_not_read">Не вдалося прочитати файл. Можливо, його переміщено або видалено.</string>
+	<string name="state_none">У цьому файлі немає збереженого стану шейдера.</string>
+	<string name="state_damaged">Цей стан пошкоджено або обрізано. Його не можна відкрити.</string>
+	<string name="state_newer">Цей стан збережено новішою версією Shader Editor. Оновіть застосунок, щоб відкрити його.</string>
+	<string name="state_too_large">Цей стан завеликий для пам’яті цього пристрою.</string>
+	<string name="state_device">Цей пристрій не може скопіювати текстури, які пам’ятає цей шейдер.</string>
+	<string name="state_other_shader">Цей стан від іншого шейдера або від іншої версії цього: вони різняться в %1$s.</string>
+	<string name="state_other_target">Цей стан не підходить: %1$s під час збереження — %2$s, а зараз — %3$s.</string>
+	<string name="state_overtaken">Перш ніж цей стан, було відкрито щось інше.</string>
+	<string name="state_no_shader">Цей шейдер не запускається, тому стан не можна відкрити.</string>
+	<string name="state_started_anew">Цей пристрій не зміг відновити стан. Шейдер почався заново.</string>
 </resources>
