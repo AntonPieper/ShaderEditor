@@ -108,6 +108,10 @@ final class ProjectLinks implements FileLinks {
 		/** Add the library folder of lib/, of which the manifest says value. */
 		void bringLibrary(@NonNull String folder, @NonNull String value);
 
+		// Files of folder, a published library, are missing: what is there is
+		// compared before anything takes its place.
+		void compareLibrary(@NonNull ProjectPath folder);
+
 		// See FileLinks.undo.
 		void undo(@NonNull Document.Link link);
 
@@ -331,8 +335,14 @@ final class ProjectLinks implements FileLinks {
 	public void bringLibrary(@NonNull ProjectPath path) {
 		ProjectPath folder = libraryOf(path);
 		String source = folder != null ? source(folder) : null;
-		if (source != null) {
+		if (source == null) {
+			return;
+		}
+		List<HostCompletion.Entry> there = list(folder);
+		if (LibraryAdding.isBundled(source) || there.isEmpty()) {
 			host.bringLibrary(folder.getFileName(), source);
+		} else {
+			host.compareLibrary(folder);
 		}
 	}
 
@@ -348,15 +358,13 @@ final class ProjectLinks implements FileLinks {
 		return null;
 	}
 
-	// Where the library folder, which is not there, can be had from; null
-	// also until its place and the manifest are read.
+	// Where the library folder, of which a file is missing, can be had from;
+	// null also until its place and the manifest are read.
 	@Nullable
 	private String source(@NonNull ProjectPath folder) {
 		OpenProject open = project;
-		List<HostCompletion.Entry> there = list(folder);
-		if (open == null || open.isSingleFile() || there == null ||
-				!there.isEmpty() || open.storage().access() ==
-				OpenProject.Access.READ_ONLY) {
+		if (open == null || open.isSingleFile() || list(folder) == null ||
+				open.storage().access() == OpenProject.Access.READ_ONLY) {
 			return null;
 		}
 		ProjectPath manifest = LibraryUpdate.manifestOf(folder);

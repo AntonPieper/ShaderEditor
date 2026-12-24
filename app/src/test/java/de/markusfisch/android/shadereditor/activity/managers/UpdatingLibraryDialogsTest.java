@@ -68,7 +68,8 @@ public class UpdatingLibraryDialogsTest {
 		// Nothing answers: a comparison runs until it is cancelled.
 		updating = new UpdatingLibrary(null, (key, looked) -> asked.add(key),
 				null, null);
-		dialogs = new UpdatingLibrary.Dialogs(activity, null, updating, "key");
+		dialogs = new UpdatingLibrary.Dialogs(activity, null, updating, "key",
+				true);
 		File at = folder.newFolder();
 		var disk = new ProjectOnDisk(at, "Sunset/main.frag",
 				"#include <glow/glow.glsl>\nvoid main() { a(); b(); }\n",
@@ -122,6 +123,7 @@ public class UpdatingLibraryDialogsTest {
 				.setChecked(false);
 		turn();
 		assertEquals(List.of("key"), asked);
+		assertTrue(dialogs.isHalf());
 		// Turned once more before that is done.
 		turn();
 		List<LibraryUpdate.Side> chosen = new ArrayList<>();

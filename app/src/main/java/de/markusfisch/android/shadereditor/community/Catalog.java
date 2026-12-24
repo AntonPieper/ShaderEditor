@@ -411,6 +411,11 @@ public final class Catalog {
 		return asking;
 	}
 
+	/** Whether the site answered since the drawer was opened. */
+	public boolean isAnswered() {
+		return answered;
+	}
+
 	/** Why the site gave nothing newer when it was asked last, or null. */
 	public Site.Failure failure() {
 		return failure;
@@ -764,7 +769,8 @@ public final class Catalog {
 			return null;
 		}
 		String text = new String(got.bytes(), StandardCharsets.UTF_8);
-		List<Index.Shader> listed = Index.all(text, site.root());
+		Index.Listed all = Index.all(text, site.root());
+		List<Index.Shader> listed = all.shaders();
 		Set<String> ids = new HashSet<>();
 		for (Index.Shader shader : listed) {
 			ids.add(shader.id());
@@ -806,6 +812,6 @@ public final class Catalog {
 		Map<String, String> own = with.own().get();
 		return new All(site, ordered, byId, byWas, reused,
 				kept(with.shelf(), own, newest), own, report,
-				Index.libraries(text));
+				all.libraries());
 	}
 }

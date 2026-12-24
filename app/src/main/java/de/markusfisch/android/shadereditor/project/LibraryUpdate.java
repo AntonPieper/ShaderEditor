@@ -351,7 +351,9 @@ public final class LibraryUpdate {
 			List<LibraryAdding.Found> found = LibraryAdding.found(source,
 					manifest);
 			for (LibraryAdding.Found one : found.subList(1, found.size())) {
-				if (into.there(one.name()) != null) {
+				String there = into.there(one.name());
+				if (there != null &&
+						!LibraryAdding.isEmpty(files, into, there)) {
 					LibraryAdding.requireSame(files, one, into);
 					LibraryAdding.older(one, into, older);
 					continue;

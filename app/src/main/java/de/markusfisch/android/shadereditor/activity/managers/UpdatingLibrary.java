@@ -57,6 +57,9 @@ final class UpdatingLibrary {
 				@NonNull String project,
 				@NonNull LibraryUpdateSheet.Chosen chosen);
 
+		/** Files of it are missing: it is compared in the same version too. */
+		boolean isHalf();
+
 		/** The library was at path: ask for the folder it is in now. */
 		void whereIs(@NonNull ProjectPath copy, @NonNull String path);
 	}
@@ -70,11 +73,13 @@ final class UpdatingLibrary {
 		private static final String LIBRARY = "updates_library";
 		private static final String KEY = "updates_key";
 		private static final String CHOICE = "updates_choice";
+		private static final String HALF = "updates_half";
 
 		private final Activity activity;
 		private final NavigationDrawer drawer;
 		private final UpdatingLibrary updating;
 		private final String key;
+		private final boolean half;
 		private final Handler handler = new Handler(Looper.getMainLooper());
 		private Runnable cancel = () -> {
 		};
@@ -87,11 +92,13 @@ final class UpdatingLibrary {
 		private Bundle choice;
 
 		Dialogs(@NonNull Activity activity, @NonNull NavigationDrawer drawer,
-				@NonNull UpdatingLibrary updating, @NonNull String key) {
+				@NonNull UpdatingLibrary updating, @NonNull String key,
+				boolean half) {
 			this.activity = activity;
 			this.drawer = drawer;
 			this.updating = updating;
 			this.key = key;
+			this.half = half;
 		}
 
 		/** Compares as the screen before did when it saved state, or null. */
@@ -103,7 +110,8 @@ final class UpdatingLibrary {
 			if (key == null) {
 				return null;
 			}
-			Dialogs dialogs = new Dialogs(activity, drawer, updating, key);
+			Dialogs dialogs = new Dialogs(activity, drawer, updating, key,
+					state.getBoolean(HALF));
 			dialogs.choice = state.getBundle(CHOICE);
 			String library = state.getString(LIBRARY);
 			updating.compare(key, ProjectPath.of(state.getString(COPY)),
@@ -116,6 +124,7 @@ final class UpdatingLibrary {
 				return;
 			}
 			state.putString(KEY, key);
+			state.putBoolean(HALF, half);
 			state.putString(COPY, copy.toString());
 			state.putString(LIBRARY, library != null ? library.toString()
 					: null);
@@ -170,6 +179,11 @@ final class UpdatingLibrary {
 				dialog.onRestoreInstanceState(choice);
 				choice = null;
 			}
+		}
+
+		@Override
+		public boolean isHalf() {
+			return half;
 		}
 
 		@Override
@@ -283,7 +297,7 @@ final class UpdatingLibrary {
 	}
 
 	// Ask the site for what published names; no more than its version comes
-	// where that is not newer. One that was cut off is compared anyway.
+	// where that is not newer. One that is there in part is compared anyway.
 	private void load(@NonNull String key, @NonNull ProjectPath copy,
 			@NonNull LibraryUpdate.Published published,
 			@NonNull AtomicBoolean wanted, @NonNull Runnable[] loading,
@@ -296,7 +310,8 @@ final class UpdatingLibrary {
 		}
 		int version = LibraryAdding.version(published.value);
 		loading[0] = community.fetch(published.id(),
-				published.cut ? 0 : version, (found, failure) -> {
+				published.cut || asker.isHalf() ? 0 : version,
+				(found, failure) -> {
 			if (!wanted.get()) {
 				return;
 			}

@@ -60,6 +60,7 @@ public class UpdatingLibraryTest {
 	private File root;
 	private Runnable undo;
 	private boolean full;
+	private boolean half;
 	private int held;
 	private LibraryUpdate.Compared compared;
 	private LibraryUpdateSheet.Chosen chosen;
@@ -87,6 +88,11 @@ public class UpdatingLibraryTest {
 			told.add("show " + project);
 			compared = found;
 			chosen = then;
+		}
+
+		@Override
+		public boolean isHalf() {
+			return half;
 		}
 
 		@Override
@@ -350,7 +356,7 @@ public class UpdatingLibraryTest {
 		site = published(id, version, files);
 	}
 
-	private static PublishedLibrary published(String id, int version,
+	private PublishedLibrary published(String id, int version,
 			String... files) throws IOException {
 		var library = new SiteLibrary(id, version, Map.of(), files);
 		String name = id.substring(id.indexOf('/') + 1);
@@ -362,7 +368,8 @@ public class UpdatingLibraryTest {
 		}
 		String value = id + "@" + version;
 		return new PublishedLibrary(new Index.Library(id, name, "mira",
-				"MIT", version, null, Map.of()), version <= 3 ? null
+				"MIT", version, null, Map.of()), version <= 3 && !half
+				? null
 				: new LibraryAdding.Source(zip, ProjectPath.of(name), name,
 				value, false, Set.of()));
 	}
@@ -428,6 +435,24 @@ public class UpdatingLibraryTest {
 		update();
 		assertEquals(List.of("current glow"), told);
 		assertEquals(OLD, disk.stored(file.toString()));
+	}
+
+	// The user deleted one file and changed the other: that one is named
+	// before anything takes its place, though the version is the same.
+	@Test
+	public void aHalfCopyIsComparedInItsOwnVersion() throws Exception {
+		half = true;
+		publish("mira/glow", 3, "glow.glsl", NEW, "fog.glsl", NEW);
+		update();
+		assertEquals(List.of("mira/glow above 0"), asked);
+		assertEquals(Map.of("glow.glsl", LibraryUpdate.State.CHANGES,
+				"fog.glsl", LibraryUpdate.State.NEW),
+				compared.take().files());
+		assertEquals(OLD, disk.stored(file.toString()));
+		chosen.apply(compared.take(), true);
+		run();
+		assertEquals(NEW, disk.stored("Sunset/lib/glow/fog.glsl"));
+		assertEquals(OLD, disk.stored("Sunset/lib/glow 2/glow.glsl"));
 	}
 
 	@Test

@@ -2,7 +2,6 @@ package de.markusfisch.android.shadereditor.fragment;
 
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -14,7 +13,6 @@ import android.widget.TextView;
 import androidx.annotation.LayoutRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.view.ViewCompat;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -64,9 +62,7 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 	// Null where nothing may be loaded, as in a release.
 	@Nullable
 	private Catalog catalog;
-	// What asking came to, until it is asked again.
-	@Nullable
-	private String answered;
+	// Whether the site was being asked when this was listed last.
 	private boolean asking;
 
 	@Override
@@ -88,6 +84,8 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 					.get(CommunityHold.class)
 					.catalog(context.getApplicationContext(),
 							new Projects(context));
+			asking = catalog.isAsking();
+			catalog.setListener(this::changed);
 			// Reads what is on the phone.
 			catalog.read(this::list);
 		}
@@ -98,7 +96,10 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 		list.setOnItemClickListener((parent, row, position, id) -> {
 			String answer = rows.get(position).answer();
 			if (LOOK.equals(answer)) {
-				look(list);
+				if (!catalog.isAsking()) {
+					catalog.reload((fresh, updates) -> {
+					});
+				}
 				return;
 			}
 			AddUniformActivity activity =
@@ -116,33 +117,44 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 		list();
 	}
 
-	private void look(@NonNull View view) {
-		if (asking) {
+	@Override
+	public void onDestroyView() {
+		none = null;
+		if (catalog != null) {
+			catalog.setListener(null);
+		}
+		super.onDestroyView();
+	}
+
+	private void changed() {
+		if (none == null || !isAdded()) {
 			return;
 		}
-		asking = true;
-		answered = getString(R.string.nav_others_loading);
-		view.announceForAccessibility(answered);
 		list();
-		catalog.reload((fresh, updates) -> {
-			asking = false;
-			if (!isAdded()) {
-				return;
-			}
-			Site.Failure failure = catalog.failure();
-			answered = failure == null ? catalog.libraries().isEmpty()
-					? getString(R.string.library_community_none) : null
-					: failure.needsNewerApp()
-					? getString(R.string.library_newer_app,
-							getString(R.string.nav_community))
-					: failure.why() == Site.Failure.Why.OFFLINE
-					? getString(R.string.nav_no_connection)
-					: getString(R.string.nav_other_failed,
-							getString(R.string.nav_community));
-			view.announceForAccessibility(answered != null ? answered
+		if (asking != catalog.isAsking()) {
+			asking = catalog.isAsking();
+			String answer = answer(catalog);
+			requireView().announceForAccessibility(answer != null ? answer
 					: getString(R.string.library_community));
-			list();
-		});
+		}
+	}
+
+	// What asking came to, until it is asked again; null for a list.
+	@Nullable
+	private String answer(@NonNull Catalog catalog) {
+		Site.Failure failure = catalog.failure();
+		if (catalog.isAsking()) {
+			return getString(R.string.nav_others_loading);
+		} else if (failure == null) {
+			return catalog.isAnswered() && catalog.libraries().isEmpty()
+					? getString(R.string.library_community_none) : null;
+		}
+		return failure.why() == Site.Failure.Why.OFFLINE
+				? getString(R.string.nav_no_connection)
+				: getString(failure.needsNewerApp()
+						? R.string.library_newer_app
+						: R.string.nav_other_failed,
+						getString(R.string.nav_community));
 	}
 
 	private void list() {
@@ -160,8 +172,11 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 			List<Row> published = new ArrayList<>();
 			for (Index.ListedLibrary library : catalog.libraries()) {
 				published.add(new Row(library.id(), library.name(),
-						getString(R.string.library_by, library.author(),
-								library.line()), R.drawable.ic_place_community));
+						library.line().isEmpty()
+								? getString(R.string.nav_by, library.author())
+								: getString(R.string.library_by,
+										library.author(), library.line()),
+						R.drawable.ic_package));
 			}
 			section(R.string.library_community, published);
 		}
@@ -172,7 +187,7 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 		none.setVisibility(nothing ? View.VISIBLE : View.GONE);
 		if (catalog != null && query == null) {
 			rows.add(new Row(LOOK, getString(R.string.library_community_look),
-					answered, R.drawable.ic_search));
+					answer(catalog), R.drawable.ic_search));
 		}
 		adapter.notifyDataSetChanged();
 	}
@@ -245,12 +260,8 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 			}
 			TextView title = view.findViewById(R.id.name);
 			title.setText(row.title());
-			// The icon of Community is smaller, and the names are in line.
-			Drawable icon = AppCompatResources.getDrawable(
-					view.getContext(), row.icon());
-			int size = getResources().getDimensionPixelSize(R.dimen.se_icon);
-			icon.setBounds(0, 0, size, size);
-			title.setCompoundDrawablesRelative(icon, null, null, null);
+			title.setCompoundDrawablesRelativeWithIntrinsicBounds(row.icon(),
+					0, 0, 0);
 			title.setCompoundDrawablePadding(getResources()
 					.getDimensionPixelSize(R.dimen.se_margin_screen));
 			TextView rationale = view.findViewById(R.id.rationale);

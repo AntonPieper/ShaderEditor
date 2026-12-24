@@ -45,9 +45,15 @@ public final class ZipProjectFiles implements ProjectStore {
 	}
 
 	public static ZipProjectFiles of(byte[] zip) throws Unusable {
+		return of(zip, LIMITS.bytes());
+	}
+
+	/** As above, where its files may have most bytes together. */
+	public static ZipProjectFiles of(byte[] zip, long most) throws Unusable {
 		try {
 			return new ZipProjectFiles(LibraryImport.contents(
-					new ByteArrayInputStream(zip), LIMITS));
+					new ByteArrayInputStream(zip),
+					new Limits(LIMITS.entries(), most)));
 		} catch (LibraryArchive.TooLarge | LibraryArchive.TooMany e) {
 			throw new Unusable(e.getMessage(), true);
 		} catch (LibraryArchive.Refused e) {
@@ -89,6 +95,15 @@ public final class ZipProjectFiles implements ProjectStore {
 		files.put(ProjectPath.of(name + "/" + ProjectManifest.FILE),
 				manifest.getBytes(StandardCharsets.UTF_8));
 		return new ZipProjectFiles(files);
+	}
+
+	/** What its files hold together. */
+	public long bytes() {
+		long bytes = 0;
+		for (byte[] file : files.values()) {
+			bytes += file.length;
+		}
+		return bytes;
 	}
 
 	/** Whether all its files are in the one folder name. */

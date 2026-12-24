@@ -12,13 +12,17 @@ import android.app.Activity;
 import android.app.Dialog;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
+import androidx.lifecycle.ViewModelProvider;
+import androidx.lifecycle.ViewModelStore;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -34,18 +38,23 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.community.Shelf;
+import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.community.SiteLibrary;
+import de.markusfisch.android.shadereditor.community.SiteTrust;
 import de.markusfisch.android.shadereditor.fragment.FileLinks;
 import de.markusfisch.android.shadereditor.fragment.UniformLibraryPageFragment;
 import de.markusfisch.android.shadereditor.navigation.Level;
@@ -220,6 +229,88 @@ public class CommunityLibraryTest {
 				.getResultIntent().getStringExtra(AddUniformActivity.LIBRARY));
 	}
 
+	private static List<String> rows(ActivityController<?> page) {
+		View shown = pageOf(((AddUniformActivity) page.get())
+				.getSupportFragmentManager());
+		ListView list = shown != null ? shown.findViewById(R.id.uniforms)
+				: null;
+		List<String> rows = new ArrayList<>();
+		for (int i = 0; list != null && i < list.getAdapter().getCount();
+				++i) {
+			View row = list.getAdapter().getView(i, null, list);
+			TextView title = row.findViewById(R.id.name);
+			rows.add(title == null ? ((TextView) row).getText().toString()
+					: title.getText() + ": " + ((TextView) row.findViewById(
+							R.id.rationale)).getText());
+		}
+		return rows;
+	}
+
+	// Nothing listens at that address of this machine.
+	@Test
+	public void theAnswerToALookIsSaidAfterATurnToo() {
+		String site = "https://localhost:1/";
+		Projects projects = new Projects(RuntimeEnvironment.getApplication());
+		List<Runnable> held = new ArrayList<>();
+		boolean[] holds = {false};
+		Executor threads = task -> {
+			if (holds[0]) {
+				held.add(task);
+			} else {
+				task.run();
+			}
+		};
+		ActivityController<AddUniformActivity> page = screens.build(
+				AddUniformActivity.class, new Intent()
+						.putExtra(AddUniformActivity.PROJECT, "key")
+						.putExtra(AddUniformActivity.FILE, "Sun/main.frag")
+						.putExtra(AddUniformActivity.COPIES, true)
+						.putExtra(AddUniformActivity.LIBRARIES, true));
+		ReflectionHelpers.setField(new ViewModelProvider(page.get())
+				.get(CommunityHold.class), "catalog", new Catalog(() ->
+				new Catalog.Opened(new Site(URI.create(site),
+						projects.shelf(), threads, new SiteTrust(
+						page.get().getResources())), projects.shelf(),
+						Map::of), () -> true, threads,
+				new Handler(Looper.getMainLooper())::post));
+		page.setup();
+		String look = page.get().getString(R.string.library_community_look);
+		until("the page", () -> rows(page).contains(look + ": "));
+		holds[0] = true;
+		ListView list = pageOf(page.get().getSupportFragmentManager())
+				.findViewById(R.id.uniforms);
+		int last = list.getAdapter().getCount() - 1;
+		list.performItemClick(list, last, last);
+		String loading = look + ": " + page.get().getString(
+				R.string.nav_others_loading);
+		assertTrue(rows(page).toString(), rows(page).contains(loading));
+		page.recreate();
+		until("the page after a turn", () -> rows(page).contains(loading));
+		holds[0] = false;
+		held.get(0).run();
+		idle();
+		assertTrue(rows(page).toString(), rows(page).contains(look + ": " +
+				page.get().getString(R.string.nav_no_connection)));
+	}
+
+	// Its threads are gone, and an answer still asks for the next file.
+	@Test
+	public void leavingWhileTheSiteIsAskedIsNoError() {
+		ViewModelStore store = new ViewModelStore();
+		Catalog catalog = new ViewModelProvider(store,
+				new ViewModelProvider.NewInstanceFactory())
+				.get(CommunityHold.class)
+				.catalog(RuntimeEnvironment.getApplication(),
+						new Projects(RuntimeEnvironment.getApplication()));
+		boolean[] read = {false};
+		catalog.read(() -> read[0] = true);
+		until("what is stored", () -> read[0]);
+		store.clear();
+		catalog.reload((fresh, updates) -> {
+		});
+		assertTrue(catalog.isAsking());
+	}
+
 	@Test
 	public void oneIsAddedFromItsSheetWithWhatItNeeds() throws IOException {
 		open();
@@ -288,6 +379,55 @@ public class CommunityLibraryTest {
 		until("its file", () -> browser.listing() != null &&
 				browser.listing().toString().contains("color.glsl"));
 		assertNull(browser.listing().intro());
+	}
+
+	private FileLinks missing(ProjectPath path) {
+		open();
+		FileLinks links = ReflectionHelpers.getField(library(), "links");
+		until("the offer", () -> links.missingLibrary(path) != null);
+		return links;
+	}
+
+	// What is there may be the user's: it is named, and kept if wished.
+	@Test
+	public void ofAHalfOneTheFilesThatChangeAreNamedFirst()
+			throws IOException {
+		write("Sun/main.frag", "#include <clouds/clouds.glsl>\n" + CODE);
+		write("Sun/shader-project.json",
+				"{\"libraries\": {\"clouds\": \"mira/clouds@3\"}}\n");
+		write("Sun/lib/clouds/LICENSE", "mine\n");
+		ProjectPath path = ProjectPath.of("Sun/lib/clouds/clouds.glsl");
+		missing(path).bringLibrary(path);
+		until("the sheet", () -> from() != null);
+		Dialog sheet = ShadowDialog.getLatestDialog();
+		LinearLayout files = sheet.findViewById(R.id.library_files);
+		StringBuilder named = new StringBuilder();
+		for (int i = 0; i < files.getChildCount(); ++i) {
+			named.append(((TextView) files.getChildAt(i)).getText())
+					.append('\n');
+		}
+		assertTrue(named.toString(), named.toString().contains("LICENSE") &&
+				named.toString().contains("clouds.glsl"));
+		assertEquals("mine\n", read("Sun/lib/clouds/LICENSE"));
+		sheet.findViewById(R.id.library_apply).performClick();
+		until("the files", () ->
+				new File(folder, "Sun/lib/clouds/clouds.glsl").isFile() &&
+						new File(folder, "Sun/lib/mist/mist.glsl").isFile());
+		assertEquals("mine\n", read("Sun/lib/clouds 2/LICENSE"));
+	}
+
+	@Test
+	public void anEmptyFolderOfAnotherNameGetsItsFiles() throws IOException {
+		write("Sun/main.frag", "#include <sky/clouds.glsl>\n" + CODE);
+		write("Sun/shader-project.json",
+				"{\"libraries\": {\"sky\": \"mira/clouds@2\"}}\n");
+		assertTrue(new File(folder, "Sun/lib/sky").mkdirs());
+		ProjectPath path = ProjectPath.of("Sun/lib/sky/clouds.glsl");
+		missing(path).bringLibrary(path);
+		until("the files", () ->
+				new File(folder, "Sun/lib/mist/mist.glsl").isFile() &&
+						new File(folder, "Sun/lib/sky/clouds.glsl").isFile());
+		assertFalse(new File(folder, "Sun/lib/clouds").exists());
 	}
 
 	@Test

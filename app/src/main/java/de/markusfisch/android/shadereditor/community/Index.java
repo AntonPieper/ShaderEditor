@@ -126,11 +126,17 @@ public final class Index {
 			List<Shader> shaders) {
 	}
 
+	/** all.json: its shaders, newest first, and its libraries, by name. */
+	public record Listed(List<Shader> shaders,
+			List<ListedLibrary> libraries) {
+	}
+
 	/**
-	 * all.json: every shader, newest first, as rows whose columns its
-	 * "fields" name; the three of a ZIP stand in the row itself.
+	 * all.json: the shaders are rows whose columns its "fields" name; the
+	 * three of a ZIP stand in the row itself. One of before there were
+	 * libraries has none.
 	 */
-	public static List<Shader> all(String text, URI site)
+	public static Listed all(String text, URI site)
 			throws Unreadable {
 		Map<?, ?> root = versioned(text);
 		List<?> fields = list(root.get("fields"));
@@ -148,14 +154,13 @@ public final class Index {
 			entry.put("zip", entry);
 			entries.add(entry);
 		}
-		return shaders(entries, site);
+		return new Listed(shaders(entries, site),
+				libraries(root.get("libraries")));
 	}
 
-	/** The libraries of all.json, by name; none in one of before them. */
-	public static List<ListedLibrary> libraries(String text)
-			throws Unreadable {
+	private static List<ListedLibrary> libraries(Object given) {
 		List<ListedLibrary> libraries = new ArrayList<>();
-		for (Object o : list(versioned(text).get("libraries"))) {
+		for (Object o : list(given)) {
 			String id = o instanceof Map<?, ?> entry
 					? libraryId(text(entry.get("id"))) : null;
 			if (id != null) {

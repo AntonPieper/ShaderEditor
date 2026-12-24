@@ -48,6 +48,11 @@ public final class LibraryAdding {
 	 */
 	public record Source(ProjectStore files, ProjectPath folder, String name,
 			String value, boolean beside, Set<ProjectPath> unsaved) {
+		/** The same in a folder of another name. */
+		public Source as(String name) {
+			return new Source(files, folder, name, value, beside, unsaved);
+		}
+
 		// One the app brings, of the folder BUNDLED as files.
 		public static Source bundled(ProjectStore files, String name) {
 			return new Source(files, ProjectPath.of(name), name,
@@ -532,19 +537,21 @@ public final class LibraryAdding {
 	}
 
 	/**
-	 * Whether the folder of library in lib/ is what a copy that was cut off
-	 * left: something of the library is missing or ends early, and nothing
-	 * there is anything else. The manifest then names no source for it, or
-	 * this very version, left from before the folder was removed. A file
-	 * that only ends early may as well be one the user cut: it counts where
-	 * it is empty, or where the manifest still waits for the line that a
-	 * whole copy gets.
+	 * Whether the folder of library in lib/ holds no file, whatever is said of
+	 * it, or is what a copy that was cut off left: something of the library is
+	 * missing or ends early, and nothing there is anything else. The manifest
+	 * then names no source for it, or this very version, left from before the
+	 * folder was removed. A file that only ends early may as well be one the
+	 * user cut: it counts where it is empty, or where the manifest still waits
+	 * for the line that a whole copy gets.
 	 */
 	private static boolean unfinished(ProjectStore files, Found library,
 			Into into) {
 		String there = into.there(library.name());
 		if (there == null) {
 			return false;
+		} else if (isEmpty(files, into, there)) {
+			return true;
 		}
 		String named = into.entry(there);
 		if (named != null && (!named.equals(library.value()) ||
@@ -576,6 +583,12 @@ public final class LibraryAdding {
 			}
 		}
 		return part;
+	}
+
+	// Whether there, a folder in lib/, holds no file: as good as none.
+	static boolean isEmpty(ProjectStore files, Into into, String there) {
+		return only(files, ProjectPath.of(into.lib() + "/" + there), "",
+				Set.of());
 	}
 
 	// Whether folder, which is prefix in the library, holds no file that is

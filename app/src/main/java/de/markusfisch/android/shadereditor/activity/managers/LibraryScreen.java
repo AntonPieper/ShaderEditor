@@ -402,6 +402,14 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void compareLibrary(@NonNull ProjectPath folder) {
+						String key = files.key();
+						if (key != null) {
+							LibraryScreen.this.compareLibrary(key, folder, true);
+						}
+					}
+
+					@Override
 					public void undo(@NonNull Document.Link link) {
 						if (link instanceof RenameReferences.Rename rename &&
 								rename.of != null) {
@@ -762,6 +770,16 @@ public final class LibraryScreen implements ShaderScreen {
 			shares = true;
 			libraryAdd.addShared(shared.name(), shared.text());
 		});
+	}
+
+	// half: files of it are missing.
+	private void compareLibrary(@NonNull String key, @NonNull ProjectPath copy,
+			boolean half) {
+		if (!updatingLibrary.isBusy()) {
+			updateDialogs = new UpdatingLibrary.Dialogs(activity, drawer,
+					updatingLibrary, key, half);
+			updatingLibrary.compare(key, copy, updateDialogs);
+		}
 	}
 
 	@Override
@@ -1962,13 +1980,8 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onCompareLibrary(@NonNull String key,
 							@NonNull String path) {
-						if (updatingLibrary.isBusy()) {
-							return;
-						}
-						updateDialogs = new UpdatingLibrary.Dialogs(activity,
-								drawer, updatingLibrary, key);
-						updatingLibrary.compare(key,
-								ProjectPath.parse(path).value(), updateDialogs);
+						compareLibrary(key, ProjectPath.parse(path).value(),
+								false);
 					}
 
 					@Override

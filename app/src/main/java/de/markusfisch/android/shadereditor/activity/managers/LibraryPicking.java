@@ -166,8 +166,9 @@ final class LibraryPicking {
 			} else if (missing != null) {
 				loaded();
 				sheet.forget();
-				if (now.equals(missing)) {
-					add(key, file, library.source(), List.of(), null);
+				if (now.equals(name)) {
+					add(key, file, library.source().as(missing), List.of(),
+							null);
 				} else {
 					Message.show(activity, activity.getString(
 							R.string.library_renamed, missing, now));

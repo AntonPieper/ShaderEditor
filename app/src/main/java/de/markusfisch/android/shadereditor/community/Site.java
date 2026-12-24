@@ -246,11 +246,12 @@ public final class Site {
 	private static final ScheduledThreadPoolExecutor ALARMS = alarms();
 	// A redirect inside the site, such as a folder gaining its slash.
 	private static final int REDIRECTS = 5;
-	// What the app's import takes for one shader.
+	// What the app's import takes for one shader, and for a library with all
+	// it needs.
 	private static final long ZIP_LIMIT = 16L << 20;
 	// Android's default would name the phone's model; nothing else is sent.
 	static final String USER_AGENT = "ShaderEditor";
-	// Far more than any library needs.
+	// A library with all it needs: far more than any does.
 	private static final int LIBRARIES = 50;
 
 	private final URI root;
@@ -506,12 +507,12 @@ public final class Site {
 		for (int i = 0; i < todo.size(); ++i) {
 			String folder = todo.get(i).getKey();
 			Index.Library one = todo.get(i).getValue();
-			left -= one.zip().bytes();
-			if (left < 0 || i == LIBRARIES) {
-				throw new Failure(Failure.Why.TOO_LARGE,
-						"the libraries are too large", null);
+			if (one.needs().size() >= LIBRARIES) {
+				throw tooMany();
 			}
-			parts.put(folder, libraryZip(one, abort));
+			ZipProjectFiles part = libraryZip(one, left, abort);
+			left -= part.bytes();
+			parts.put(folder, part);
 			if (i > 0) {
 				all.put(folder, one);
 			}
@@ -520,6 +521,8 @@ public final class Site {
 				String has = ids.get(key);
 				if (need.getValue().equals(has)) {
 					continue;
+				} else if (has == null && todo.size() == LIBRARIES) {
+					throw tooMany();
 				}
 				Index.Library needed = published(need.getValue(), ask, abort);
 				if (needed == null) {
@@ -543,6 +546,11 @@ public final class Site {
 		return new PublishedLibrary(library, new LibraryAdding.Source(
 				ZipProjectFiles.library(name, named, parts),
 				ProjectPath.of(name), name, library.value(), false, Set.of()));
+	}
+
+	private static Failure tooMany() {
+		return new Failure(Failure.Why.TOO_LARGE, "it needs more than " +
+				(LIBRARIES - 1) + " other libraries", null);
 	}
 
 	// The library as its own file says it, under its new id when it was
@@ -580,9 +588,10 @@ public final class Site {
 	}
 
 	// Kept with the files of the site, not with the shaders that were
-	// opened: once added, the library is in the shader.
-	private ZipProjectFiles libraryZip(Index.Library library, Flight abort)
-			throws Failure {
+	// opened: once added, the library is in the shader. Its files have no
+	// more than left bytes, or it is refused while it is unpacked.
+	private ZipProjectFiles libraryZip(Index.Library library, long left,
+			Flight abort) throws Failure {
 		Index.Zip zip = library.zip();
 		Shelf.Stored stored = shelf.read(zip.url());
 		byte[] bytes = stored != null ? stored.bytes() : null;
@@ -594,7 +603,7 @@ public final class Site {
 				// It is fetched again the next time.
 			}
 		}
-		ZipProjectFiles files = opened(bytes);
+		ZipProjectFiles files = opened(bytes, left);
 		if (!files.isFolder(library.name())) {
 			throw new Failure(Failure.Why.UNUSABLE,
 					"the ZIP is not the folder " + library.name(), null);
@@ -712,7 +721,7 @@ public final class Site {
 			return kept;
 		}
 		byte[] bytes = checked(zip, abort);
-		opened(bytes);
+		opened(bytes, ZIP_LIMIT);
 		try {
 			shelf.putShader(zip.sha256(), bytes);
 		} catch (IOException e) {
@@ -746,9 +755,10 @@ public final class Site {
 		return d.bytes;
 	}
 
-	private static ZipProjectFiles opened(byte[] zip) throws Failure {
+	private static ZipProjectFiles opened(byte[] zip, long most)
+			throws Failure {
 		try {
-			return ZipProjectFiles.of(zip);
+			return ZipProjectFiles.of(zip, most);
 		} catch (ZipProjectFiles.Unusable e) {
 			throw new Failure(e.tooLarge() ? Failure.Why.TOO_LARGE
 					: Failure.Why.UNUSABLE, e.getMessage(), e);

@@ -49,7 +49,7 @@ public interface FileLinks extends HostCompletion.Listing {
 	void create(@NonNull ProjectPath path, boolean include);
 
 	// The folder in lib/ that path, which is not there, would be in, where
-	// all of it is missing and the manifest says a source to have it from.
+	// the manifest says a source to have it from.
 	@Nullable
 	default String missingLibrary(@NonNull ProjectPath path) {
 		return null;

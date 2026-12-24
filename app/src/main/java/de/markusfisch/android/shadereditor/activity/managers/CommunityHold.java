@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
 
 import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
@@ -44,8 +45,10 @@ public final class CommunityHold extends ViewModel {
 
 	// A request that hangs holds its thread until it times out: pictures,
 	// of which there are many, have a few of their own.
-	private final ExecutorService threads = Executors.newCachedThreadPool();
-	private final ExecutorService few = Executors.newFixedThreadPool(4);
+	private final ExecutorService threads = ending(
+			Executors.newCachedThreadPool());
+	private final ExecutorService few = ending(
+			Executors.newFixedThreadPool(4));
 	final CommunityPictures pictures = new CommunityPictures(few);
 	// The names of the examples that come with the app, of every subject.
 	volatile Set<String> names = Set.of();
@@ -66,6 +69,15 @@ public final class CommunityHold extends ViewModel {
 	// closed: what Undo opens again, or null.
 	record Left(List<CommunityShaders.Versions> going, String said,
 			@Nullable NavigationDrawer.Closed closed) {
+	}
+
+	// An answer that comes when the screen is gone may ask for the next file:
+	// then nobody waits for that, and it is no error.
+	@NonNull
+	private static ExecutorService ending(@NonNull ExecutorService threads) {
+		((ThreadPoolExecutor) threads).setRejectedExecutionHandler(
+				new ThreadPoolExecutor.DiscardPolicy());
+		return threads;
 	}
 
 	/** Whether anything may be loaded: a release has no such permission. */

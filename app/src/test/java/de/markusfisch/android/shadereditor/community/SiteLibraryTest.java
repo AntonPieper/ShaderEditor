@@ -1,7 +1,6 @@
 package de.markusfisch.android.shadereditor.community;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -18,14 +17,17 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
+import de.markusfisch.android.shadereditor.project.Json;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -273,21 +275,91 @@ public class SiteLibraryTest {
 					"n.glsl", NOISE));
 		}
 		assertEquals(Site.Failure.Why.TOO_LARGE, fails("mira/n0").why());
+		assertEquals("a file and a ZIP of each", 100, asked().size());
 		assertNull(ask("mira/n10", 0).failure());
 	}
 
-	// Each may have 16 MiB, but not all together: the second is not fetched.
+	@Test
+	public void ofOneThatNamesTooManyNothingElseIsAskedFor()
+			throws Exception {
+		Map<String, String> needs = new HashMap<>();
+		for (int i = 0; i < 1000; ++i) {
+			needs.put("n" + i, "mira/n" + i + "@1");
+		}
+		SiteLibrary all = publish(new SiteLibrary("mira/all", 1, needs,
+				"all.glsl", NOISE));
+		assertEquals(Site.Failure.Why.TOO_LARGE, fails("mira/all").why());
+		assertEquals(List.of(all.file), asked());
+	}
+
+	// A few KB as ZIPs: what they unpack to counts, all together.
 	@Test
 	public void theSizeOfAllTogetherIsLimited() throws Exception {
-		clouds(3, CLOUDS);
-		SiteLibrary noise = noise(1);
-		String text = new String(noise.files.get(noise.file),
-				StandardCharsets.UTF_8).replaceFirst("\"bytes\":[0-9]+",
-				"\"bytes\":" + (16 << 20));
-		server.on("/a.test/" + noise.file, e -> TestServer.reply(e, 200,
-				text.getBytes(StandardCharsets.UTF_8)));
-		assertEquals(Site.Failure.Why.TOO_LARGE, fails("mira/clouds").why());
-		assertFalse(asked().contains(noise.zip));
+		String big = "//" + " ".repeat((4 << 20) - 100) + "\n";
+		SiteLibrary[] all = new SiteLibrary[6];
+		for (int i = 0; i < 6; ++i) {
+			all[i] = publish(new SiteLibrary("mira/n" + i, 1, i == 5 ? Map.of()
+					: Map.of("n" + (i + 1), "mira/n" + (i + 1) + "@1"),
+					"n.glsl", big));
+		}
+		assertNull(ask("mira/n2", 0).failure());
+		assertEquals(Site.Failure.Why.TOO_LARGE, fails("mira/n0").why());
+		assertTrue(asked().contains(all[4].zip));
+	}
+
+	// The site's check reads the same cases and has to say the same: what it
+	// lists can be added.
+	@Test
+	public void theSitesCheckAndTheAppRefuseTheSame() throws Exception {
+		Map<?, ?> cases = (Map<?, ?>) Json.parse(
+				Resources.text("library-cases.json"));
+		Map<String, List<String>> folders = new TreeMap<>();
+		Map<String, Map<String, String>> needs = new HashMap<>();
+		for (Map.Entry<?, ?> file :
+				((Map<?, ?>) cases.get("files")).entrySet()) {
+			String[] path = ((String) file.getKey()).split("/", 2);
+			// The site leaves the lib/ of a library out of its ZIP.
+			if (path.length < 2 || path[1].startsWith("lib/")) {
+				continue;
+			}
+			folders.computeIfAbsent(path[0], name -> new ArrayList<>())
+					.addAll(List.of(path[1], (String) file.getValue()));
+			if (path[1].equals("shader-project.json")) {
+				Map<String, String> named = new HashMap<>();
+				((Map<?, ?>) ((Map<?, ?>) Json.parse((String) file.getValue()))
+						.get("libraries")).forEach((key, value) ->
+						named.put((String) key, (String) value));
+				needs.put(path[0], named);
+			}
+		}
+		for (Map.Entry<String, List<String>> one : folders.entrySet()) {
+			publish(new SiteLibrary("anna/" + one.getKey(), 1,
+					needs.getOrDefault(one.getKey(), Map.of()),
+					one.getValue().toArray(new String[0])));
+		}
+		List<String> refused = new ArrayList<>();
+		for (String name : folders.keySet()) {
+			if (!isAdded("anna/" + name)) {
+				refused.add(name);
+			}
+		}
+		assertEquals(cases.get("refused"), refused);
+	}
+
+	private boolean isAdded(String id) throws Exception {
+		Answer answer = ask(id, 0);
+		if (answer.failure() != null) {
+			return false;
+		}
+		File root = folder.newFolder();
+		Files.write(new File(root, "main.frag").toPath(), new byte[0]);
+		try {
+			return LibraryAdding.add(new DirectoryProjectFiles(root),
+					ProjectPath.of("main.frag"), path -> null,
+					answer.library().source(), List.of()).copied();
+		} catch (LibraryAdding.Refused e) {
+			return false;
+		}
 	}
 
 	@Test
