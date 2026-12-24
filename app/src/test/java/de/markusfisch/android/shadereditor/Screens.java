@@ -14,6 +14,10 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.activity.managers.ProjectFile;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -43,6 +47,27 @@ public final class Screens extends ExternalResource {
 		}
 	}
 
+	// Returns once what threads were given is done. A pool that starts a
+	// thread for a job that finds none free would run an empty job beside
+	// the work waited for: it is done when no thread is left, and each
+	// leaves as soon as it has nothing to do.
+	public static void finish(ExecutorService threads) {
+		if (threads instanceof ThreadPoolExecutor pool) {
+			pool.setKeepAliveTime(1, TimeUnit.NANOSECONDS);
+			pool.allowCoreThreadTimeOut(true);
+			while (pool.getPoolSize() > 0) {
+				Thread.yield();
+			}
+		} else {
+			try {
+				threads.submit(() -> {
+				}).get();
+			} catch (InterruptedException | ExecutionException e) {
+				throw new AssertionError(e);
+			}
+		}
+	}
+
 	@Override
 	protected void before() {
 		forgetProjects();
@@ -54,8 +79,21 @@ public final class Screens extends ExternalResource {
 		for (ActivityController<?> screen : built) {
 			screen.close();
 		}
+		storageIsDone();
 		forgetProjects();
 		forgetAndroid6Frame();
+	}
+
+	// What still waits for the storage would open a project of this test
+	// after it is forgotten, and the next test would ask that for its own.
+	private static void storageIsDone() {
+		try {
+			ReflectionHelpers.<ExecutorService>getStaticField(Projects.class,
+					"QUEUE").submit(() -> {
+			}).get();
+		} catch (InterruptedException | ExecutionException e) {
+			throw new AssertionError(e);
+		}
 	}
 
 	// What Projects keeps for the process: the storage of the test that

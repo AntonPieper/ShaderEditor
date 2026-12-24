@@ -16,6 +16,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.Word;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 
 // One pass of a plan linked in the current context; on GLES3 with a
@@ -49,6 +50,11 @@ final class PlanPass {
 	final Set<Change> changes;
 	@NonNull
 	private final GlDevice device;
+	// What program was compiled from, but for the declarations of tunings.
+	@NonNull
+	private final RenderPlan.Program compiled;
+	// Whether its text names a tuning, whose value it holds.
+	private final boolean tuned;
 	// Until every warning is told.
 	@Nullable
 	private PlanSource source;
@@ -68,8 +74,12 @@ final class PlanPass {
 			@NonNull PlanBindings bindings,
 			@NonNull Map<String, GlUniform> uniforms,
 			@NonNull List<ProjectDiagnostic> warnings,
-			@NonNull PlanSource source) {
+			@NonNull PlanSource source,
+			@NonNull RenderPlan.Program compiled,
+			boolean tuned) {
 		this.device = device;
+		this.compiled = compiled;
+		this.tuned = tuned;
 		this.pass = pass;
 		this.program = program;
 		this.bindings = bindings;
@@ -113,7 +123,10 @@ final class PlanPass {
 	}
 
 	// GL thread. Returns null and adds why when it does not link. textureFix
-	// is the fix its warnings name for a sampler without an image.
+	// is the fix its warnings name for a sampler without an image. before
+	// are the passes of the build that draws, in this context: a program of
+	// one with the same text is taken over, and that pass removed, so that
+	// no two passes of a build write into one program.
 	@Nullable
 	static PlanPass link(
 			@NonNull GlDevice device,
@@ -122,34 +135,20 @@ final class PlanPass {
 			int glesVersion,
 			@NonNull String textureFix,
 			@NonNull List<Tuning> tunings,
+			@NonNull List<PlanPass> before,
 			@NonNull List<ProjectDiagnostic> errors) {
 		var pass = plan.passes().get(index);
-		var source = PlanSource.of(plan.programs().get(pass.program()),
-				glesVersion, tunings, errors);
+		var compiled = plan.programs().get(pass.program());
+		var source = PlanSource.of(compiled, glesVersion, tunings, errors);
 		if (source == null) {
 			return null;
 		}
-		var result = device.createProgram(source.vertex(),
-				source.vertexSourceMap(), source.fragment(),
-				source.sourceMap());
-		var program = result.getProgram();
-		if (!result.succeeded() || program == null) {
-			// A driver may name no line; the file it is about is still
-			// known.
-			var compiled = plan.programs().get(pass.program());
-			var file = result.failedInVertexShader() &&
-					compiled.vertex() != null
-					? compiled.vertex().file() : compiled.file();
-			for (var error : result.failedToLink() &&
-					compiled.vertex() != null
-					? StageLink.place(source, compiled.vertex().file(),
-							result.getInfoLog())
-					: result.getInfoLog()) {
-				errors.add(error.file() != null
-						? error
-						: new ProjectDiagnostic(error.severity(),
-								error.message(), file, 0));
-			}
+		boolean tuned = names(code(source), tunings);
+		var same = tuned ? null : takeSame(before, compiled);
+		var program = same != null
+				? same.program
+				: create(device, source, compiled, errors);
+		if (program == null) {
 			return null;
 		}
 		var bindings = PlanBindings.of(plan, index, program.getSamplers(),
@@ -179,8 +178,81 @@ final class PlanPass {
 				textureFix, source.code(), source.sourceMap()));
 		warnings.addAll(UniformWarnings.check(vertex, inputs,
 				textureFix, source.vertexCode(), source.vertexSourceMap()));
-		return new PlanPass(device, pass, program, bindings, uniforms,
-				warnings, source);
+		var linked = new PlanPass(device, pass, program, bindings, uniforms,
+				warnings, source, compiled, tuned);
+		if (same != null) {
+			// Once there is who releases it: memory may run out before.
+			program.share();
+		}
+		return linked;
+	}
+
+	// Returns null and adds why when it does not compile or link.
+	@Nullable
+	private static GlProgram create(
+			@NonNull GlDevice device,
+			@NonNull PlanSource source,
+			@NonNull RenderPlan.Program compiled,
+			@NonNull List<ProjectDiagnostic> errors) {
+		var result = device.createProgram(source.vertex(),
+				source.vertexSourceMap(), source.fragment(),
+				source.sourceMap());
+		if (result.succeeded()) {
+			return result.getProgram();
+		}
+		// A driver may name no line; the file it is about is still known.
+		var file = result.failedInVertexShader() && compiled.vertex() != null
+				? compiled.vertex().file() : compiled.file();
+		for (var error : result.failedToLink() && compiled.vertex() != null
+				? StageLink.place(source, compiled.vertex().file(),
+						result.getInfoLog())
+				: result.getInfoLog()) {
+			errors.add(error.file() != null
+					? error
+					: new ProjectDiagnostic(error.severity(),
+							error.message(), file, 0));
+		}
+		return null;
+	}
+
+	private static boolean names(@NonNull String code,
+			@NonNull List<Tuning> tunings) {
+		for (var tuning : tunings) {
+			if (Word.find(code, tuning.name, 0) >= 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// Without tunings, equal lines are compiled to the same text.
+	@Nullable
+	private static PlanPass takeSame(@NonNull List<PlanPass> before,
+			@NonNull RenderPlan.Program compiled) {
+		for (var pass : before) {
+			if (!pass.tuned && sameText(pass.compiled, compiled)) {
+				before.remove(pass);
+				return pass;
+			}
+		}
+		return null;
+	}
+
+	private static boolean sameText(@NonNull RenderPlan.Program a,
+			@NonNull RenderPlan.Program b) {
+		var vertex = a.vertex();
+		var other = b.vertex();
+		return a.head() == b.head() && a.lines().equals(b.lines()) &&
+				(vertex == null || other == null
+						? vertex == other
+						: vertex.head() == other.head() &&
+						vertex.lines().equals(other.lines()));
+	}
+
+	// GL thread, once the build before draws no more: what that wrote last
+	// into a program of both is gone.
+	void begin() {
+		device.clearUniforms(program);
 	}
 
 	// GL thread.
@@ -396,7 +468,9 @@ final class PlanPass {
 	}
 
 	void release() {
-		device.deleteProgram(program);
+		if (program.release()) {
+			device.deleteProgram(program);
+		}
 		if (samplers != null && passSamplers != null) {
 			device.deleteSamplers(samplers);
 			device.deleteSamplers(passSamplers);

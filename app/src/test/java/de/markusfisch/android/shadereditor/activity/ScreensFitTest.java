@@ -56,7 +56,6 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -190,7 +189,7 @@ public class ScreensFitTest {
 		for (State state : State.values()) {
 			for (String size : SIZES) {
 				for (float font : new float[]{1, 2}) {
-					for (String language : new String[]{"en", "ru"}) {
+					for (String language : new String[]{"en", "de", "ru"}) {
 						cases.add(new Object[]{state, size, font, language});
 					}
 				}
@@ -432,12 +431,7 @@ public class ScreensFitTest {
 	private void work() {
 		for (ExecutorService threads : threads()) {
 			if (!threads.isShutdown()) {
-				try {
-					threads.submit(() -> {
-					}).get();
-				} catch (InterruptedException | ExecutionException e) {
-					throw new AssertionError(e);
-				}
+				Screens.finish(threads);
 			}
 		}
 	}

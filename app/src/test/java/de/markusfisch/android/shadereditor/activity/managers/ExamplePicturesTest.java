@@ -16,7 +16,6 @@ import org.robolectric.util.ReflectionHelpers;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 
@@ -68,12 +67,7 @@ public class ExamplePicturesTest {
 		for (int round = 0; round < ROUNDS; ++round) {
 			Shadows.shadowOf(Looper.getMainLooper()).idle();
 			for (Executor thread : threads) {
-				try {
-					((ExecutorService) thread).submit(() -> {
-					}).get();
-				} catch (InterruptedException | ExecutionException e) {
-					throw new AssertionError(e);
-				}
+				Screens.finish((ExecutorService) thread);
 			}
 		}
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
