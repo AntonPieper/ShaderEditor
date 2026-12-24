@@ -169,7 +169,7 @@ public final class ControlPanel extends LinearLayout {
 		int height = MeasureSpec.getSize(heightMeasureSpec);
 		int top = 0;
 		for (View view = home == null ? ceiling : null;
-				view != null && view != getParent();
+				view != null && view != getParent().getParent();
 				view = view.getParent() instanceof View parent
 						? parent
 						: null) {

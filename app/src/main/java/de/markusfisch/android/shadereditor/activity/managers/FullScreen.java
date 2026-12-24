@@ -265,10 +265,14 @@ public final class FullScreen {
 	}
 
 	// Keys and a screen reader go to it, once it is laid out: a screen
-	// reader is taken only to what it asked for.
+	// reader is taken only to what it asked for. Not to a button that is
+	// gone by then, as Full screen or the bar may be: Android would.
 	@SuppressLint("AccessibilityFocus")
 	private void focus(@NonNull View button, boolean byKey) {
 		bar.post(() -> {
+			if (!button.isShown()) {
+				return;
+			}
 			// Escape, unlike Tab, leaves the window in touch mode, which
 			// refuses focus to a button. Back by touch must not end it.
 			if (byKey) {

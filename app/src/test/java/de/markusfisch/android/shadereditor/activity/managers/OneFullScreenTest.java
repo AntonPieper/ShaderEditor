@@ -8,8 +8,11 @@ import static org.junit.Assert.assertTrue;
 
 import android.os.Looper;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -179,6 +182,48 @@ public class OneFullScreenTest {
 		assertFalse(editor().isCodeVisible());
 		view(R.id.adjust).performClick();
 		assertTrue(editor().isCodeVisible());
+	}
+
+	// Keys in use: what closes the panel must not leave the focus on the
+	// bar's button, which is gone with Full screen.
+	@Test
+	public void leavingWithTheControlsOpenGivesTheCodeItsFocus() {
+		keysInUse();
+		View code = editor().findableCode();
+		assertTrue(code.requestFocus());
+		button().performClick();
+		view(R.id.full_screen_adjust).performClick();
+		work();
+		fullScreen().end();
+		work();
+		assertTrue(code.isFocused());
+	}
+
+	@Test
+	public void afterATouchBesideTheControlsEscapeFocusesNoHiddenButton() {
+		keysInUse();
+		button().performClick();
+		view(R.id.full_screen_adjust).performClick();
+		work();
+		View picture = view(R.id.preview);
+		for (int action : new int[]{MotionEvent.ACTION_DOWN,
+				MotionEvent.ACTION_UP}) {
+			var event = MotionEvent.obtain(0, 0, action,
+					picture.getWidth() / 2f, picture.getHeight() / 3f, 0);
+			picture.dispatchTouchEvent(event);
+			event.recycle();
+		}
+		screen.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,
+				KeyEvent.KEYCODE_ESCAPE));
+		work();
+		assertEquals(View.GONE, view(R.id.control_panel).getVisibility());
+		assertFalse(isBarShown());
+		assertFalse(view(R.id.full_screen_adjust).isFocused());
+	}
+
+	private static void keysInUse() {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
 	}
 
 	@Test
