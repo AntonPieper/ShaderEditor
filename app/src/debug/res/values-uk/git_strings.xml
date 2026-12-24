@@ -174,6 +174,8 @@
 	<string name="git_save_next">Зберегти, наступний файл</string>
 	<string name="git_save_commit">Зберегти, коміт…</string>
 	<string name="git_both">Обидві</string>
+	<string name="git_combine">Поєднати</string>
+	<string name="git_combined">Поєднано</string>
 	<string name="git_keep">Залишити: %s</string>
 	<string name="git_kept">Залишено: %s</string>
 	<string name="git_band_drawn">на зображенні</string>

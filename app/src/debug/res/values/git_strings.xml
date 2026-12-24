@@ -157,6 +157,8 @@
 	<string name="git_save_next">Save, next file</string>
 	<string name="git_save_commit">Save, commit…</string>
 	<string name="git_both">Both</string>
+	<string name="git_combine">Combine</string>
+	<string name="git_combined">Combined</string>
 	<string name="git_keep">Keep: %s</string>
 	<string name="git_kept">Kept: %s</string>
 	<string name="git_band_drawn">in the picture</string>

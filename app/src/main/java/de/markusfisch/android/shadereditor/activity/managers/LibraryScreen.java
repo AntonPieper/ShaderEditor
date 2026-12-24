@@ -124,7 +124,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	private final AppCompatActivity activity;
 	private final EditorFragment editorFragment;
-	private final Frame frame;
+	private final BarFrame frame;
 	private final ShaderViewManager shaderViewManager;
 	private final ShaderViewManager.Listener shaderViewListener;
 	private final ExtraKeysManager extraKeysManager;
@@ -312,7 +312,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	public LibraryScreen(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editorFragment,
-			@NonNull Frame frame,
+			@NonNull BarFrame frame,
 			@NonNull ShaderViewManager shaderViewManager,
 			@NonNull ExtraKeysManager extraKeysManager,
 			@NonNull NavigationManager navigationManager,
@@ -2036,7 +2036,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@NonNull
 	private NavigationDrawer createDrawer() {
-		return new NavigationDrawer(activity, holds,
+		return new NavigationDrawer(activity, holds, frame.shaders(),
 				new NavigationDrawer.Host() {
 					@Override
 					public boolean onOpenFile(@NonNull String key,
@@ -2872,7 +2872,11 @@ public final class LibraryScreen implements ShaderScreen {
 						file.getPath().toString().equals(restored.path()) &&
 						Objects.equals(files.key(), restored.key());
 		if (left != null && same) {
-			passes.restore(left.open(), left.pass(), left.paused());
+			// Told now, as its run may come after that of one opened since.
+			OpenProject project = file != null ? file.getProject() : null;
+			ProjectPath runs = project != null ? project.running() : null;
+			passes.restore(left.open(), left.pass(), left.paused(),
+					runs != null ? holds.picture(project, runs) : null);
 		}
 	}
 

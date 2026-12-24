@@ -88,6 +88,7 @@ final class Merge {
 	 * A file both sides changed; a side that deleted it is null. Both are
 	 * where Git merged it and it is not as Git left it any more.
 	 *
+	 * @param base   the file before both, or null where neither had it
 	 * @param is     what the folder has, or null where it has no such file
 	 * @param own   that is neither a side's nor what the merge wrote
 	 * @param marks the conflicts in it as Git marks them, also half ones;
@@ -96,8 +97,8 @@ final class Merge {
 	 * @param text  they are decided in its text, which the editor can open
 	 * @param settled Git has it in conflict no more, whatever is in it
 	 */
-	record Conflict(String path, Side phone, Side there, Choice choice,
-			ObjectId is, boolean own, int marks, boolean text,
+	record Conflict(String path, ObjectId base, Side phone, Side there,
+			Choice choice, ObjectId is, boolean own, int marks, boolean text,
 			boolean settled) {
 		/** Whether it can be taken as it is, once the person says so. */
 		boolean keepable() {
@@ -505,7 +506,7 @@ final class Merge {
 				boolean open = marked || unmerged.contains(path) &&
 						(is == null || !Boolean.TRUE.equals(text) ||
 								undecided.contains(path));
-				conflicts.add(new Conflict(path, phone, there,
+				conflicts.add(new Conflict(path, base(of, path), phone, there,
 						open ? Choice.OPEN
 								: same(is, phone) ? Choice.PHONE
 								: same(is, there) ? Choice.THERE
@@ -530,7 +531,7 @@ final class Merge {
 					laid.getFileMode() == FileMode.GITLINK) {
 				merged.add(path);
 			} else {
-				conflicts.add(new Conflict(path, null, null, Choice.BY_HAND,
+				conflicts.add(new Conflict(path, null, null, null, Choice.BY_HAND,
 						id(is), is != null, 0, false, true));
 			}
 		}
@@ -601,6 +602,37 @@ final class Merge {
 					Boolean.TRUE.equals(text) && cut(file));
 		}
 		return null;
+	}
+
+	private static ObjectId base(DirCache index, String path) {
+		int at = index.findEntry(path);
+		return at >= 0 && index.getEntry(at).getStage() ==
+				DirCacheEntry.STAGE_1 ? index.getEntry(at).getObjectId() : null;
+	}
+
+	/** The three files of conflict, by which its sides are held. */
+	static Words words(File folder, Conflict conflict) throws Repo.Failure {
+		try (Git git = Changes.repository(folder);
+				ObjectReader reader = git.getRepository().newObjectReader()) {
+			String[] texts = new String[3];
+			ObjectId[] ids = {conflict.base(),
+					conflict.phone() != null ? conflict.phone().id() : null,
+					conflict.there() != null ? conflict.there().id() : null};
+			for (int i = 0; i < ids.length; ++i) {
+				if (ids[i] == null) {
+					continue;
+				}
+				texts[i] = SourceText.decode(reader.open(ids[i])
+						.getCachedBytes((int) Document.MAX_BYTES));
+				if (texts[i] == null) {
+					throw new IOException(conflict.path());
+				}
+			}
+			return new Words(texts[0], texts[1] != null ? texts[1] : "",
+					texts[2] != null ? texts[2] : "");
+		} catch (IOException | RuntimeException | OutOfMemoryError e) {
+			throw Repo.local(e);
+		}
 	}
 
 	private static boolean cut(ObjectLoader file) throws IOException {
