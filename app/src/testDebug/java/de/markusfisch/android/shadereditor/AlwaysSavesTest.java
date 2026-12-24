@@ -3,12 +3,16 @@ package de.markusfisch.android.shadereditor;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.PopupWindow;
+import android.widget.TextView;
+
+import androidx.drawerlayout.widget.DrawerLayout;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -19,6 +23,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -26,6 +31,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
@@ -33,12 +39,16 @@ import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.activity.managers.MainMenuManager;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectFile;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectFileManager;
+import de.markusfisch.android.shadereditor.activity.managers.ShaderScreen;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.navigation.Holdings;
+import de.markusfisch.android.shadereditor.navigation.Latest;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.tuning.TuningSession;
 
 // Project mode, which debug builds are, saves by itself.
 @RunWith(RobolectricTestRunner.class)
@@ -61,6 +71,13 @@ public class AlwaysSavesTest {
 		assertTrue(folder.isDirectory() || folder.mkdirs());
 		write("main.frag", CODE);
 		write("other.frag", CODE);
+		// Recent stands only where a folder holds a shader.
+		File water = new File(folder, "Water");
+		assertTrue(water.isDirectory() || water.mkdirs());
+		write("Water/w.frag", CODE);
+		assertTrue(new File(folder, "Water/w.frag").setLastModified(1000) &&
+				new File(folder, "main.frag").setLastModified(1000) &&
+				new File(folder, "other.frag").setLastModified(3000));
 		screen = screens.build(MainActivity.class).setup().visible();
 		Screens.awaitFirstFile(screen);
 		open("main.frag");
@@ -136,8 +153,7 @@ public class AlwaysSavesTest {
 	public void aSaveThatFailsIsMarkedAndTriedAgain() {
 		// No file can hold half a surrogate pair.
 		type("\ud800");
-		pause(() -> ReflectionHelpers.<List<String>>getField(file(),
-				"toldPaused").size() == 1);
+		pause(() -> file().isStuck());
 		assertTrue(file().isStuck());
 		assertEquals(CODE, read("main.frag"));
 
@@ -168,6 +184,144 @@ public class AlwaysSavesTest {
 		until("it is read", () -> loaded[0]);
 		assertEquals(TYPED + CODE,
 				again[0].document(MAIN).text().toString());
+	}
+
+	@Test
+	public void whatIsSavedByItselfComesFirstInRecent() {
+		openDrawer();
+		steps("the files are listed", () -> listed().size() > 1);
+		assertTrue(before(listed(), "other.frag", "main.frag"));
+		closeDrawer();
+
+		type(TYPED);
+		pause(() -> !file().isModified());
+		// Told while it is closed: once open, what is listed stands still.
+		Object holdings = holdings();
+		steps("the save is told", () -> {
+			Latest later = field(holdings, "later");
+			return before(paths(later), "main.frag", "other.frag");
+		});
+
+		openDrawer();
+		assertTrue(before(listed(), "main.frag", "other.frag"));
+	}
+
+	// Read a while after a level shows: by steps of the looper's clock.
+	private static void steps(String what, BooleanSupplier done) {
+		ShadowPausedLooper main = (ShadowPausedLooper)
+				Shadows.shadowOf(Looper.getMainLooper());
+		for (int step = 0; !done.getAsBoolean(); ++step) {
+			assertTrue("never came: " + what, step < 1000);
+			main.poll(10);
+			main.idleFor(Duration.ofMillis(10));
+		}
+	}
+
+	private static boolean before(List<String> paths, String first,
+			String second) {
+		return paths.contains(first) &&
+				paths.indexOf(first) < paths.indexOf(second);
+	}
+
+	private Object holdings() {
+		Object source = ReflectionHelpers.callInstanceMethod(field(
+				drawer(), "browser"), "folder");
+		return source != null ? field(source, "holdings") : null;
+	}
+
+	private List<String> listed() {
+		Holdings holdings = (Holdings) holdings();
+		return paths(holdings != null ? holdings.latest() : null);
+	}
+
+	private static List<String> paths(Latest latest) {
+		List<String> paths = new ArrayList<>();
+		if (latest != null) {
+			latest.all().forEach(entry -> paths.add(entry.path()));
+		}
+		return paths;
+	}
+
+	private Object drawer() {
+		return field(field(screen.get(), "screen"), "drawer");
+	}
+
+	// Robolectric slides nothing: told as a slide tells it.
+	private void openDrawer() {
+		DrawerLayout layout = field(drawer(), "drawerLayout");
+		for (DrawerLayout.DrawerListener told : new ArrayList<>(
+				ReflectionHelpers.<List<DrawerLayout.DrawerListener>>getField(
+						layout, "mListeners"))) {
+			told.onDrawerStateChanged(DrawerLayout.STATE_SETTLING);
+		}
+		layout.openDrawer(ReflectionHelpers.<View>getField(drawer(),
+				"drawer"), false);
+	}
+
+	private void closeDrawer() {
+		DrawerLayout layout = field(drawer(), "drawerLayout");
+		layout.closeDrawer(ReflectionHelpers.<View>getField(drawer(),
+				"drawer"), false);
+	}
+
+	// Left at once: the first save that fails is the one of leaving.
+	@Test
+	public void aFailureOfLeavingIsToldOnceBackInFront() {
+		type("\ud800");
+		screen.pause();
+		until("it failed", () -> file().isStuck());
+		Object model = field(field(screen.get(), "screen"), "model");
+		until("it is held", () -> field(model, "untold") != null);
+		assertFalse(tells("main.frag"));
+
+		screen.resume();
+		until("it is told", () -> tells("main.frag"));
+		assertNull(field(model, "untold"));
+	}
+
+	private boolean tells(String name) {
+		TextView text = screen.get().findViewById(
+				com.google.android.material.R.id.snackbar_text);
+		return text != null && text.getText().toString().contains(name);
+	}
+
+	private TuningSession tune(int line, int column) {
+		Document document = document();
+		int at = document.text().offsetOf(line, column);
+		document.select(at, at);
+		ShaderScreen shown = field(screen.get(), "screen");
+		shown.tune();
+		TuningSession session = field(shown, "tuning");
+		assertNotNull(session);
+		return session;
+	}
+
+	private void tunes(boolean two) {
+		type("const float a = 1.0;\nconst float b = 2.0;\n");
+		pause(() -> !file().isModified());
+		TuningSession session = tune(0, 17);
+		session.set("1.5");
+		if (two) {
+			assertNotNull(session.move(document().text().offsetOf(1, 17)));
+			// Longer than any pause: it is left out while tuning.
+			Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+					Duration.ofSeconds(6));
+			assertTrue(file().isModified());
+		}
+		files().endTuning(true);
+		assertFalse(files().isTuning());
+		pause(() -> !file().isModified());
+		assertTrue(read("main.frag").contains("1.5"));
+	}
+
+	@Test
+	public void oneNumberTunedIsSavedAfterDone() {
+		tunes(false);
+	}
+
+	@Test
+	public void aNumberLeftBeforeDoneIsSavedAfterDone() {
+		tunes(true);
 	}
 
 	private void type(String text) {

@@ -122,8 +122,6 @@ public final class ProjectFile implements OpenItem {
 	private final Library library;
 	private float quality = 1f;
 	private boolean toldReadOnly;
-	// What the last save after a pause said, not said again by the next.
-	private List<String> toldPaused = List.of();
 	private boolean drawing;
 
 	// single: the project is a single file rather than a folder; library:
@@ -324,13 +322,6 @@ public final class ProjectFile implements OpenItem {
 				action == Action.RUN_THIS_FILE) && can(action);
 	}
 
-	// Unsaved text of a read-only file stays journaled until it is copied
-	// or reloaded.
-	@Override
-	public void save(boolean explicit) {
-		save(explicit, false);
-	}
-
 	/**
 	 * Save after a pause in typing, where a write replaces the file in one
 	 * step: the library. Another app's storage is written in place, may
@@ -338,11 +329,14 @@ public final class ProjectFile implements OpenItem {
 	 */
 	public void savePaused() {
 		if (library.is()) {
-			save(false, true);
+			save(false);
 		}
 	}
 
-	private void save(boolean explicit, boolean paused) {
+	// Unsaved text of a read-only file stays journaled until it is copied
+	// or reloaded.
+	@Override
+	public void save(boolean explicit) {
 		if (isReadOnly()) {
 			if (explicit && isModified()) {
 				listener.onReadOnly(this);
@@ -362,11 +356,8 @@ public final class ProjectFile implements OpenItem {
 				if (explicit) {
 					listener.onSaved(written.size());
 				}
-			} else if (!paused || !told.equals(toldPaused)) {
+			} else {
 				listener.onFailed(TextUtils.join("\n", told));
-			}
-			if (paused) {
-				toldPaused = told;
 			}
 			listener.onChanged();
 		});

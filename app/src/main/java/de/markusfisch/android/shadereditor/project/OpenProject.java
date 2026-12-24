@@ -1129,7 +1129,8 @@ public final class OpenProject {
 	 * explicit, the file shown is looked at first; gone, it is written again
 	 * ({@link Created}); changed, its document takes the stored text
 	 * ({@link Reread}); unreadable, that fails. Other files without unsaved
-	 * text are left as storage has them: no save brings one back.
+	 * text are left as storage has them: no save brings one back. When not
+	 * explicit, why a file could not be saved is told once.
 	 */
 	public void save(boolean explicit, Callback<Map<ProjectPath, Outcome>> done) {
 		beforeReading();
@@ -1150,7 +1151,11 @@ public final class OpenProject {
 			// another operation, which may have found the file changed, or behind
 			// an undo.
 			record.whenIdle(() -> save(record, explicit, false, outcome -> {
-				if (outcome != null) {
+				boolean news = record.refuse(outcome instanceof Failed failed
+						? failed.reason()
+						: outcome instanceof Unreadable unread
+								? unread.reason() : null);
+				if (outcome != null && (explicit || news)) {
 					outcomes.put(path, outcome);
 				}
 				finished.run();
@@ -3408,6 +3413,7 @@ public final class OpenProject {
 					}
 					// Clean again, it is dropped first; not while its listeners are called.
 					if (!document.isModified()) {
+						record.refuse(null);
 						main.execute(OpenProject.this::trim);
 					}
 				}
@@ -3438,11 +3444,8 @@ public final class OpenProject {
 						// Closed since.
 					} else if (save.outcome() instanceof Saved saved) {
 						record.adoptSaved(request, saved.revision());
-						record.refused = false;
 					} else if (save.outcome() instanceof Unreadable damage) {
 						record.unread(damage.reason(), damage.damaged());
-					} else if (save.outcome() instanceof Failed) {
-						record.refused = true;
 					} else if (save.found() != null) {
 						record.observe(request, save.found().found(),
 								save.found().revision());

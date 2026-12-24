@@ -85,8 +85,9 @@ final class FileRecord {
 	private int tickets;
 	// The user chose to keep the unsaved text over the base.
 	private boolean kept;
-	// The last save of it failed, other than for a conflict.
-	boolean refused;
+	// Why the last save of it failed, other than for a conflict; null once
+	// it is saved or has no unsaved text.
+	private String refused;
 	// While UNREADABLE: why, and whether reading again finds the same.
 	private Journaled journal = Journaled.NONE;
 	private String unreadable;
@@ -221,8 +222,15 @@ final class FileRecord {
 
 	// Whether no save takes the unsaved text by itself, as far as is known.
 	boolean stuck() {
-		return unsaved() && (refused || unreadable() != null ||
+		return unsaved() && (refused != null || unreadable() != null ||
 				conflict() != null || found == FileTexts.Found.UNAVAILABLE);
+	}
+
+	// Why a save failed, null when it did not; returns whether that is new.
+	boolean refuse(String reason) {
+		boolean told = reason != null && reason.equals(refused);
+		refused = reason;
+		return !told;
 	}
 
 	boolean needed() {
@@ -237,7 +245,10 @@ final class FileRecord {
 		}
 		return switch (found) {
 			case SAME, UNAVAILABLE -> null;
-			case MISSING -> base != null ? "the file was deleted" : null;
+			// Also text of a file deleted here, until the user keeps it.
+			case MISSING -> kept && base == null
+					? null
+					: "the file was deleted";
 			case NOT_TEXT -> "the file is not text anymore";
 			case TOO_LARGE -> "the file is too large now";
 			default -> base == null
@@ -480,7 +491,7 @@ final class FileRecord {
 	}
 
 	// The user consented to overwrite revision, null for none, at the next
-	// explicit save.
+	// save.
 	void consent(String revision) {
 		goOn();
 		base = revision;

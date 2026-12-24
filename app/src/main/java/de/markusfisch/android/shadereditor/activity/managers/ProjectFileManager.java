@@ -481,7 +481,7 @@ public final class ProjectFileManager {
 				this::changed);
 		project.setBeforeReading(() -> endTuning(true));
 		project.setPaused(() -> {
-			// A save would end the tuning.
+			// A save would end the tuning, whose end saves.
 			if (!isTuning()) {
 				shown.savePaused();
 			}
@@ -946,6 +946,9 @@ public final class ProjectFileManager {
 				: null;
 		tunedStates = session.states();
 		listener.onTuningEnded(List.of());
+		if (shown != null) {
+			shown.savePaused();
+		}
 	}
 
 	private final class TuningHost implements TuningSession.Host {

@@ -141,7 +141,7 @@ Every transition, with what must be durable **before** it happens and what the u
 | a reload that main does not take (typed since the tap, the file changed again, closed) | `TEXT` stays | — | the worker puts the journal back: renamed back, or dropped when a newer journal was written meanwhile. A death in between leaves the file as stored with undo to the text, which is what the tap asked for |
 | undo or redo cannot lead to a replaced text anymore (typed after undoing past it, or the history dropped the step) | entry leaves `replaced` | — | checked at each flush, not per key; the file beside the journal is removed |
 | delete through the app, with consent | any → `NONE`, `replaced` empty | storage deleted the file; journals, histories and replaced texts go in the same worker task | — |
-| typing after a deletion through the app was asked for | → `NONE`, base none | — | the text is unsaved text of no file: no conflict, a save creates the file |
+| typing after a deletion through the app was asked for | → `NONE`, base none | — | the text is unsaved text of no file, in conflict as that of a file deleted outside: no save creates the file by itself, **Keep my edits** does, and Undo of the deletion finds the name free |
 
 What follows from it, and is tested as such (section 7): **no state exists in which typing is not journaled.** A flush of a modified document always sends its text, whatever a reload replaced before; it is refused only while a deletion the user consented to is under way, for exactly the text that goes with it.
 

@@ -753,7 +753,7 @@ What happens to the file in the editor when another app changes it: a synced fol
 | --- | --- | --- |
 | Changed outside, no unsaved text here | nothing: the stored text is taken as one step Undo can take back (UX 5, "Reload clean files automatically") | – |
 | Changed outside, unsaved text here | `The stored %s was changed; it has unsaved text here` | Reload from file · Keep my edits · Save a copy |
-| Deleted outside (or renamed: the app sees the old name gone), unsaved text here | `%s was deleted and has unsaved text here` | Keep my edits · Save a copy |
+| Deleted outside (or renamed: the app sees the old name gone), or here while it was typed in, unsaved text here | `%s was deleted and has unsaved text here` | Keep my edits · Save a copy |
 | Deleted outside, no unsaved text here | `%s was deleted` (FILES D6: the text stays shown, it is not built) | Save |
 | Cannot be read anymore (no permission, provider gone, now not text or over 16 MiB), no unsaved text | `ShaderEditor cannot read %s anymore` | – |
 | Cannot be read anymore (the same reasons), unsaved text here | `ShaderEditor cannot read %s anymore; its unsaved text is kept here` | Save a copy. No Reload, since there is no text to take, and no Keep: nothing consents to writing over a picture or a file the app cannot read |

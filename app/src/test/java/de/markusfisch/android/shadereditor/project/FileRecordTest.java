@@ -364,10 +364,13 @@ public class FileRecordTest {
 
 		record.orphan();
 
-		// Not deleted elsewhere: nothing to consent to, a save makes it.
-		assertNull(record.conflict());
+		// No save makes the file again until the user keeps the text.
+		assertEquals("the file was deleted", record.conflict());
+		assertTrue(record.decides());
 		assertNull(record.base());
 		assertEquals("typed stored", record.flush().text().toString());
+		record.consent(null);
+		assertNull(record.conflict());
 	}
 
 	private void open(String text, String revision) {

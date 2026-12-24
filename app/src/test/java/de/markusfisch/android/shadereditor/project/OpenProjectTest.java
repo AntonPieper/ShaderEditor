@@ -5411,6 +5411,74 @@ public class OpenProjectTest {
 	}
 
 	@Test
+	public void textTypedWhileItsFileIsDeletedMakesNoFileUntilItIsKept()
+			throws IOException {
+		OpenProject project = open();
+		ProjectPath a = path("a.glsl");
+		Document document = shown(project, "a.glsl", "stored");
+		OpenProject.Moved[] moved = {null};
+		project.delete(a, Map.of(), done -> moved[0] = done);
+		edit(project, document, "typed");
+		settle();
+
+		save(project, false);
+		// Also not by a save asked for another file.
+		save(project, true);
+		assertFalse(new File(root, "a.glsl").exists());
+		assertEquals(Set.of(a), project.stuck());
+		flush(project);
+		assertEquals("typed", journaled("a.glsl"));
+
+		// Nor after a restart.
+		OpenProject next = open();
+		save(next, false);
+		assertFalse(new File(root, "a.glsl").exists());
+		assertEquals(Set.of(a), next.stuck());
+
+		restored(next, ((OpenProject.Deleted) moved[0]).undo());
+		assertEquals("stored", read("a.glsl"));
+		assertEquals("typed", text(next, "a.glsl"));
+
+		assertTrue(new File(root, "a.glsl").delete());
+		refresh(next);
+		next.resolve(a, OpenProject.Choice.KEEP, next.seen(a));
+		assertTrue(save(next, false).get(a) instanceof Saved);
+		assertEquals("typed", read("a.glsl"));
+	}
+
+	@Test
+	public void keepOverAFileChangedAgainWritesNothing() throws IOException {
+		OpenProject project = editedElsewhere();
+		ProjectPath a = path("a.glsl");
+		String seen = project.seen(a);
+		write("a.glsl", "theirs 2");
+		project.resolve(a, OpenProject.Choice.KEEP, seen);
+		assertTrue(save(project, true).get(a) instanceof Conflict);
+		assertEquals("theirs 2", read("a.glsl"));
+		assertEquals(Set.of(a), project.stuck());
+	}
+
+	@Test
+	public void aFailureGoesWithItsTextAndIsToldOnce() throws IOException {
+		OpenProject project = open();
+		ProjectPath a = path("a.glsl");
+		Document document = shown(project, "a.glsl", "stored");
+		document.replace(0, 0, Text.of("\ud800"));
+		assertTrue(save(project, false).get(a) instanceof Failed);
+		assertEquals(Map.of(), save(project, false));
+		assertTrue(save(project, true).get(a) instanceof Failed);
+		assertEquals(Map.of(), save(project, false));
+		assertEquals(Set.of(a), project.stuck());
+
+		document.undo();
+		assertEquals(Set.of(), project.stuck());
+		document.replace(0, 0, Text.of("fine "));
+		assertEquals(Set.of(), project.stuck());
+		document.replace(0, 0, Text.of("\ud800"));
+		assertTrue(save(project, false).get(a) instanceof Failed);
+	}
+
+	@Test
 	public void whatReadADeletedFileIsBuiltAgainOnceItIsBack()
 			throws IOException {
 		write("main.frag", "#include \"lib.glsl\"\n" + SHADER);

@@ -20,6 +20,7 @@ import androidx.core.content.IntentCompat;
 import androidx.core.os.BundleCompat;
 import androidx.core.util.Consumer;
 import androidx.core.view.ViewCompat;
+import androidx.lifecycle.Lifecycle;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
@@ -862,6 +863,10 @@ public final class LibraryScreen implements ShaderScreen {
 		shaderListManager.loadShadersAsync();
 		shaderManager.setResumed(true);
 		guard.setDraws(true);
+		String untold = model.takeUntold();
+		if (untold != null) {
+			Message.show(activity, untold);
+		}
 	}
 
 	@Override
@@ -2149,10 +2154,6 @@ public final class LibraryScreen implements ShaderScreen {
 									: activity.getText(R.string.shader_saved),
 							ShaderScreen.SAVED_NOTICE_MILLIS);
 				});
-				ProjectFile file = files.file();
-				if (file != null) {
-					drawer.saved(files.key(), file.getPath());
-				}
 			}
 
 			@Override
@@ -2162,13 +2163,22 @@ public final class LibraryScreen implements ShaderScreen {
 				// Of the project that wrote them, not the one shown now.
 				looks.saved(file.getProject().id(), file.getProject(),
 						written);
+				for (ProjectPath path : written) {
+					drawer.saved(file.getProject().id(), path);
+				}
 			}
 
 			@Override
 			public void onFailed(@NonNull String message) {
 				back.cancel();
 				pageState = null;
-				Message.show(activity, message);
+				if (activity.getLifecycle().getCurrentState().isAtLeast(
+						Lifecycle.State.RESUMED)) {
+					Message.show(activity, message);
+				} else {
+					// Told once, so not while nobody looks.
+					model.setUntold(message);
+				}
 			}
 
 			@Override
