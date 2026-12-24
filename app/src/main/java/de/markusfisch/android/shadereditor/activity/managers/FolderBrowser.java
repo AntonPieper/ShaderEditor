@@ -578,6 +578,19 @@ final class FolderBrowser {
 				return;
 			}
 		}
+		// Read, and without it: a later listing must not jump to it.
+		if (isRead()) {
+			left = null;
+		}
+	}
+
+	// Whether the listing is all of the level, not what is there so far.
+	private boolean isRead() {
+		Notice notice = listing.notice();
+		return (notice == null || notice.kind() != Notice.Kind.READING) &&
+				(folder == null || !folder.awaitsRows(level)) &&
+				(others == null || !others.isReading(level)) &&
+				(search == null || !search.isSettling());
 	}
 
 	// What the next level adds to the header, a line under the path, or
@@ -831,12 +844,7 @@ final class FolderBrowser {
 		tapWhenOpen();
 		// Back where it was before a rotation, once there is something
 		// to scroll: not on the empty list of a folder still read.
-		Notice notice = listing.notice();
-		if (pendingScroll != null && listing.size() > 0 && (notice == null ||
-				notice.kind() != Notice.Kind.READING) &&
-				(folder == null || !folder.awaitsRows(level)) &&
-				(others == null || !others.isReading(level)) &&
-				(search == null || !search.isSettling())) {
+		if (pendingScroll != null && listing.size() > 0 && isRead()) {
 			RecyclerView.LayoutManager layout = list.getLayoutManager();
 			if (layout != null) {
 				layout.onRestoreInstanceState(pendingScroll);
@@ -861,6 +869,16 @@ final class FolderBrowser {
 		// The place is saved here (save). A list would put back what the
 		// one with its id had, which may have been the one out of view.
 		recyclerView.setSaveEnabled(false);
+		recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+			@Override
+			public void onScrollStateChanged(@NonNull RecyclerView list,
+					int state) {
+				// Who scrolls is not taken elsewhere afterwards.
+				if (state == RecyclerView.SCROLL_STATE_DRAGGING) {
+					left = null;
+				}
+			}
+		});
 		NavigationAdapter adapter = new NavigationAdapter(bitmaps,
 				new NavigationAdapter.Listener() {
 					@Override

@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.os.Looper;
@@ -146,5 +147,48 @@ public class DrawerUpTest {
 		assertNotNull("f40 is out of sight", row(browser.list(), "f40"));
 		assertEquals(row(browser.list(), "f40"),
 				browser.list().getFocusedChild());
+	}
+
+	// A folder that was not listed on the way up is not looked for later.
+	@Test
+	public void aFolderThatWasNotThereDoesNotMoveTheListLater() {
+		var screen = screens.build(MainActivity.class).setup().visible();
+		MainActivity activity = screen.get();
+		Projects projects = new Projects(activity);
+		until("the library", () -> projects.libraryKey() != null);
+		int[] written = {0};
+		for (int i = 0; i < 40; ++i) {
+			write(projects, "f" + (10 + i) + "/notes.txt", written);
+		}
+		until("the folders", () -> written[0] == 40);
+		Object library = ReflectionHelpers.getField(activity, "screen");
+		NavigationDrawer drawer =
+				ReflectionHelpers.getField(library, "drawer");
+		FolderBrowser browser =
+				ReflectionHelpers.getField(drawer, "browser");
+		DrawerLayout layout = activity.findViewById(R.id.drawer_layout);
+		layout.openDrawer(activity.findViewById(R.id.navigation_drawer),
+				false);
+		drawer.reread(projects.libraryKey());
+		until("the list of the top", () -> lists(browser, "f49"));
+		browser.go(Level.folder(projects.libraryKey(), "zz"));
+		until("the folder's list", () -> !lists(browser, "f49"));
+		above(activity.findViewById(R.id.navigation_path)).performClick();
+		until("the list of the top again", () -> lists(browser, "f49"));
+
+		write(projects, "zz/notes.txt", written);
+		until("the folder", () -> written[0] == 41);
+		drawer.reread(projects.libraryKey());
+		until("its row", () -> lists(browser, "zz"));
+
+		assertNull("the list jumped", row(browser.list(), "zz"));
+	}
+
+	private static void write(Projects projects, String path, int[] written) {
+		projects.change(projects.libraryKey(), store -> {
+			store.write(ProjectPath.of(path),
+					"x".getBytes(StandardCharsets.UTF_8), null);
+			return new ProjectStore.Done(null);
+		}, done -> ++written[0]);
 	}
 }
