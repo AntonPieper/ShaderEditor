@@ -90,8 +90,8 @@ public class FirstStartTest {
 	}
 
 	private FullScreen fullScreen() {
-		return ReflectionHelpers.<UIManager>getField(screen.get(),
-				"uiManager").fullScreen();
+		return ReflectionHelpers.<Frame>getField(screen.get(),
+				"frame").fullScreen();
 	}
 
 	private EditorFragment editor() {

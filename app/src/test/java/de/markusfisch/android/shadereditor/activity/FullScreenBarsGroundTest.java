@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.managers.FullScreen;
-import de.markusfisch.android.shadereditor.activity.managers.UIManager;
+import de.markusfisch.android.shadereditor.activity.managers.Frame;
 
 // The grey behind Android's bars in Full screen, on Android 6.
 @RunWith(RobolectricTestRunner.class)
@@ -74,7 +74,7 @@ public class FullScreenBarsGroundTest {
 		Android6Bars.bars.set(bars);
 		screen = screens.build(MainActivity.class).setup();
 		idle();
-		UIManager ui = ReflectionHelpers.getField(screen.get(), "uiManager");
+		Frame ui = ReflectionHelpers.getField(screen.get(), "frame");
 		FullScreen fullScreen = ui.fullScreen();
 		fullScreen.start();
 		idle();

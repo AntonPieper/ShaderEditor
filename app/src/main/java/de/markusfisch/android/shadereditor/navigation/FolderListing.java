@@ -270,11 +270,42 @@ public final class FolderListing {
 			}
 			return null;
 		}
-		return latest.inFolder()
-				? new Listing.Section(words.recent(), -1, false, false,
-				dress(facts, latest.firstRows(holdings.pictures(), words)),
-				words.allLink(latest.all().size()))
-				: null;
+		if (holdings.opened().isEmpty() && !latest.inFolder()) {
+			return null;
+		}
+		List<Row> rows = new ArrayList<>();
+		Map<String, byte[]> pictures = holdings.pictures();
+		Map<String, Contents.Entry> mine = new HashMap<>();
+		for (Contents.Entry entry : latest.all()) {
+			mine.put(entry.path(), entry);
+		}
+		List<LastOpened> order = LastOpened.order(holdings.opened(),
+				latest.all(), "");
+		for (LastOpened one : order.subList(0,
+				Math.min(Latest.FIRST, order.size()))) {
+			if (one.from() == null) {
+				Contents.Entry entry = mine.get(one.path());
+				byte[] png = pictures.get(one.path());
+				rows.addAll(dress(facts, List.of(Latest.row(entry,
+						png != null ? png : one.png(),
+						Latest.line(entry, null, words)))));
+			} else {
+				Contents.Entry entry = new Contents.Entry(one.path(), false,
+						0);
+				Row row = Latest.row(entry, one.png(),
+						words.in(one.from()));
+				// What was opened ran: a shader, however it is named.
+				rows.add(new Row(one.rowKey(), Row.Kind.SHADER, row.picture(),
+						one.name() != null ? one.name() : row.name(),
+						row.detail(), 0, null, row.marks(), row.actions()));
+			}
+		}
+		return rows.isEmpty()
+				? null
+				: new Listing.Section(words.recent(), -1, false, false, rows,
+				latest.all().isEmpty()
+						? null
+						: words.allLink(latest.all().size()));
 	}
 
 	/**

@@ -51,7 +51,7 @@ This document captures how the app is structured today so you can change it conf
   - `ShaderViewManager` (GLSurfaceView preview + quality spinner).
   - `ShaderManager` (load/save shaders, handle `ACTION_SEND`/`ACTION_VIEW` intents, duplicate/delete, persist thumbnails).
   - `ShaderListManager` (ListView + background loader for saved shaders).
-  - `UIManager` (toolbar buttons, drawer, toggling editor visibility, extra keys).
+  - One `Frame` (`activity/managers/Frame.java:1`), what stands round the code: `UIManager` is the toolbar, the drawer, toggling editor visibility and the extra keys. Screens and the passes sheet know only `Frame`.
   - `MainMenuManager` (popup menu with editor actions, navigation to Add Uniform, samples, settings).
   - `NavigationManager` (previews, FAQ link, share intent).
   - `ExtraKeysManager` (soft keyboard helpers + completions strip).
