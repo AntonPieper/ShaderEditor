@@ -6,6 +6,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Spannable;
@@ -1306,10 +1307,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				said.add(detail);
 			}
 			String state = row.opens()
-					? itemView.getContext().getString(row.picture().icon() ==
-							Row.Picture.Icon.OPENED
-							? R.string.a11y_expanded
-							: R.string.a11y_collapsed)
+					? Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+							? openState(row)
+							: null
 					: state(row.picture().spoken());
 			if (state != null) {
 				said.add(state);
@@ -1326,6 +1326,32 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				}
 			}
 			itemView.setContentDescription(TextUtils.join(", ", said));
+			// From Android 11 whether a line is open is the view's own
+			// state: a screen reader says its change under the focus.
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+				if (row.opens()) {
+					// Once the list has the row back, as for a notice.
+					itemView.post(this::tellState);
+				} else {
+					ViewCompat.setStateDescription(itemView, null);
+				}
+			}
+		}
+
+		private void tellState() {
+			// The view may be another row's by now.
+			if (item.row() != null && item.row().opens()) {
+				ViewCompat.setStateDescription(itemView,
+						openState(item.row()));
+			}
+		}
+
+		@NonNull
+		private String openState(@NonNull Row row) {
+			return itemView.getContext().getString(
+					row.picture().icon() == Row.Picture.Icon.OPENED
+							? R.string.a11y_expanded
+							: R.string.a11y_collapsed);
 		}
 
 		// Off the main thread, unless the row is gone by then. What is no
