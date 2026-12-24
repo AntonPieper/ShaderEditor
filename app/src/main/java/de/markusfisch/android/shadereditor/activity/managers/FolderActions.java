@@ -154,8 +154,20 @@ final class FolderActions {
 			if (problem != null) {
 				host.tell(activity.getString(R.string.nav_cannot_duplicate,
 						path.getFileName(), problem));
+				host.changed(key, copy);
+			} else if (!projects.isLibrary(key)) {
+				host.changed(key, copy);
+			} else {
+				// The library keeps them by path: the copy draws as large
+				// and as often as its original.
+				projects.copyLooks(path, copy, unkept -> {
+					if (unkept != null) {
+						host.tell(activity.getString(R.string.library_not_kept,
+								unkept));
+					}
+					host.changed(key, copy);
+				});
 			}
-			host.changed(key, copy);
 		});
 	}
 
@@ -619,6 +631,8 @@ final class FolderActions {
 						}))
 				.setNegativeButton(android.R.string.cancel, null)
 				.create();
+		// What asked for it, a sheet or a menu, closes as this opens: the
+		// second tap of a double tap comes down beside it.
 		dialog.setCanceledOnTouchOutside(false);
 		dialog.setOnDismissListener(d -> asked.end());
 		dialog.show();

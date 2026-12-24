@@ -228,6 +228,12 @@ final class StepRow implements UIManager.Stepping {
 		update(true);
 	}
 
+	/** The list of the shader in the editor has other names now. */
+	void follow(@NonNull OpenedFrom list) {
+		given = list;
+		update(false);
+	}
+
 	/** Whether the shader in the editor runs, as is found out for a tap. */
 	void setRuns(boolean runs) {
 		if (open != null && this.runs != runs) {

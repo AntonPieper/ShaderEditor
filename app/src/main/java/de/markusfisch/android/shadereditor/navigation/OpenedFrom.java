@@ -174,6 +174,48 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 				: null;
 	}
 
+	/**
+	 * This list after from was renamed or moved to in the folder opened
+	 * before with key: the shaders under it, and the folder it was tapped
+	 * in, stay in it under their new names. A folder's list loses what was
+	 * moved out of that folder; Recent, All shaders and a search follow.
+	 */
+	@NonNull
+	public OpenedFrom renamed(@NonNull String key, @NonNull String from,
+			@NonNull String to) {
+		List<Entry> now = new ArrayList<>(entries.size());
+		for (Entry entry : entries) {
+			now.add(key.equals(entry.key)
+					? new Entry(key, Moves.renamed(entry.path, from, to))
+					: entry);
+		}
+		Level tapped = level != null ? Level.of(level) : null;
+		String path = tapped != null && key.equals(tapped.key()) &&
+				!tapped.isAll() ? tapped.path() : null;
+		String moved = path != null ? Moves.renamed(path, from, to) : null;
+		boolean renamed = moved != null && !moved.equals(path);
+		String at = renamed ? Level.folder(key, moved).name() : level;
+		if (kind != Kind.FOLDER) {
+			return new OpenedFrom(kind, label, now, at);
+		}
+		if (tapped != null && key.equals(tapped.key()) && !tapped.isAll()) {
+			String folder = moved != null ? moved : "";
+			// A shader with parts lies in the folder above its own, and is
+			// also tapped inside its own.
+			for (Iterator<Entry> i = now.iterator(); i.hasNext(); ) {
+				Entry entry = i.next();
+				if (key.equals(entry.key) &&
+						!folder.equals(entry.folder()) &&
+						!folder.equals(entry.parent())) {
+					i.remove();
+				}
+			}
+		}
+		return new OpenedFrom(kind, renamed
+				? line(moved.substring(moved.lastIndexOf('/') + 1))
+				: label, now, at);
+	}
+
 	/** This list, tapped on in level. */
 	@NonNull
 	public OpenedFrom at(@NonNull Level level) {
