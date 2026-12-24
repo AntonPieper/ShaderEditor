@@ -1298,7 +1298,8 @@ public final class OpenProject {
 			FileRecord record = records.get(path);
 			Document document = record != null ? record.document() : null;
 			if (document == null) {
-				texts.forgetHistory(path);
+				// Opening would make steps of what reloads replaced, too.
+				texts.forgetAll(path);
 			} else if (conflict(path) == null) {
 				document.forgetHistory();
 				record.historyAt = -1;

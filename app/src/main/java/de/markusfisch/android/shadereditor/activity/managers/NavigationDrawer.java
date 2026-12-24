@@ -30,7 +30,6 @@ import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
 import androidx.core.view.MenuCompat;
 import androidx.core.view.MenuItemCompat;
-import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.color.MaterialColors;
@@ -190,7 +189,7 @@ public class NavigationDrawer implements ShaderList {
 
 	private final AppCompatActivity activity;
 	private final Host host;
-	private final DrawerPanel panel;
+	private final ListHolder panel;
 	private final FolderBrowser browser;
 	@Nullable
 	private final GitDrawer git;
@@ -285,9 +284,10 @@ public class NavigationDrawer implements ShaderList {
 	private Bundle following;
 
 	public NavigationDrawer(@NonNull AppCompatActivity activity,
-			@NonNull ProjectHolds holds,
+			@NonNull ProjectHolds holds, @NonNull ListHolder panel,
 			@NonNull Host host) {
 		this.activity = activity;
+		this.panel = panel;
 		this.host = host;
 		storageRoot = new StorageRoot(activity);
 		storageRoot.setWaiting(moving());
@@ -452,7 +452,7 @@ public class NavigationDrawer implements ShaderList {
 			}
 		});
 
-		panel = new DrawerPanel(activity, this);
+		panel.hold(this);
 		browser = new FolderBrowser(panel.view(), holds, listings, handler,
 				storageRoot, libraryRoot, opener(), folderActions::act,
 				browserHost());
@@ -546,11 +546,18 @@ public class NavigationDrawer implements ShaderList {
 		}
 		reread();
 		browser.arrived();
-		if (aligned.scrolls()) {
-			scrollToSelected();
-		}
 		loadRecent();
-		// Faces let go when it closed are asked for again.
+	}
+
+	/**
+	 * The file in the editor comes into sight, once, and faces let go when
+	 * the list went are asked for again. Not under a finger: both move or
+	 * make its rows anew.
+	 */
+	void showSelected() {
+		if (aligned.scrolls()) {
+			browser.scrollToSelected();
+		}
 		RecyclerView.Adapter<?> rows = browser.list().getAdapter();
 		if (rows != null) {
 			rows.notifyDataSetChanged();
@@ -565,7 +572,7 @@ public class NavigationDrawer implements ShaderList {
 		}
 		// It shows the file in the editor, as when opened (NAVIGATION 6.2).
 		if (!browser.wasRestored()) {
-			scrollToSelected();
+			browser.scrollToSelected();
 		}
 	}
 
@@ -1424,7 +1431,7 @@ public class NavigationDrawer implements ShaderList {
 		goHome();
 		if (panel.isShown()) {
 			aligned.scrolls();
-			scrollToSelected();
+			browser.scrollToSelected();
 		}
 	}
 
@@ -2621,30 +2628,6 @@ public class NavigationDrawer implements ShaderList {
 			});
 		}
 		Message.hold(bar);
-	}
-
-	// As far as needed to show the selected row, with its heading when
-	// both fit, and not at all when the row is in view: pinned a third
-	// down, a short list lost the heading above it off the top.
-	private void scrollToSelected() {
-		RecyclerView list = browser.list();
-		NavigationAdapter adapter = FolderBrowser.adapter(list);
-		int position = adapter.getSelectedPosition();
-		if (position < 0) {
-			return;
-		}
-		LinearLayoutManager layout =
-				(LinearLayoutManager) list.getLayoutManager();
-		int first = layout.findFirstCompletelyVisibleItemPosition();
-		int last = layout.findLastCompletelyVisibleItemPosition();
-		int heading = adapter.getHeadingPosition(position);
-		if (first != RecyclerView.NO_POSITION && position < first &&
-				position - heading <= last - first) {
-			layout.scrollToPositionWithOffset(heading, 0);
-		} else if (position < first || position > last) {
-			// Aligned to the nearer edge, as much as it takes.
-			layout.scrollToPosition(position);
-		}
 	}
 
 	void close() {

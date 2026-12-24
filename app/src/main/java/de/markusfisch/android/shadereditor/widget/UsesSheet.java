@@ -60,6 +60,7 @@ import de.markusfisch.android.shadereditor.editor.WordPlaces;
 import de.markusfisch.android.shadereditor.editor.WordPlaces.Group;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.tree.OneText;
+import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 
 /**
  * Every place a name is written in the folder, in the groups
@@ -642,11 +643,8 @@ public final class UsesSheet {
 			top[0] = insets.getInsets(WindowInsetsCompat.Type.statusBars())
 					.top;
 			v.setPadding(v.getPaddingLeft(), v.getPaddingTop(),
-					v.getPaddingRight(), insets.isVisible(
-							WindowInsetsCompat.Type.ime())
-							? 0
-							: insets.getInsets(WindowInsetsCompat.Type
-							.navigationBars()).bottom);
+					v.getPaddingRight(),
+					SystemBarMetrics.navigationInset(insets));
 			return insets;
 		});
 		((View) view.getParent().getParent()).addOnLayoutChangeListener(

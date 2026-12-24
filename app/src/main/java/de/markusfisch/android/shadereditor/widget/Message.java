@@ -215,8 +215,8 @@ public final class Message {
 		if (bar != null && bar.isShown()) {
 			return bar;
 		}
-		// The uppermost at the foot: the tools, the extra keys, the bar.
-		for (int id : new int[]{R.id.bar_tools, R.id.extra_keys,
+		// The uppermost at the foot: Find, the row of the keys, the bar.
+		for (int id : new int[]{R.id.find_bar, R.id.extra_keys,
 				R.id.bar_room, R.id.navbar}) {
 			View foot = activity.findViewById(id);
 			if (foot != null && foot.getVisibility() == View.VISIBLE) {

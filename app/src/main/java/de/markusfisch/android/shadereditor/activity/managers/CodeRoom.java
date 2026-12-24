@@ -27,8 +27,7 @@ final class CodeRoom {
 	CodeRoom(@NonNull View extraKeys, @NonNull EditorFragment editorFragment) {
 		this.editorFragment = editorFragment;
 		this.extraKeys = extraKeys;
-		keysHeight = extraKeys.getResources().getDimensionPixelSize(
-				R.dimen.se_key_height);
+		keysHeight = extraKeys.getLayoutParams().height;
 	}
 
 	// What the bars but except leave of the layout, which a keyboard pads,

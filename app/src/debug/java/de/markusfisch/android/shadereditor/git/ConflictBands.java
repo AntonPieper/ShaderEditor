@@ -27,6 +27,12 @@ final class ConflictBands implements CodeView.Bands {
 	record Name(String who, String more) {
 	}
 
+	/** The changed words of a line of a side, or null. */
+	interface Changed {
+		@Nullable
+		int[] words(int line);
+	}
+
 	private final Context context;
 	// None while the view shows another text.
 	private final Supplier<Conflicts> conflicts;
@@ -34,14 +40,19 @@ final class ConflictBands implements CodeView.Bands {
 	private final Paint fill = new Paint();
 	private final Typeface bold = Typeface.create("sans-serif-medium",
 			Typeface.NORMAL);
+	private final Changed changed;
+	private final float underline;
 	private final Drawable phoneIcon;
 	private final Drawable thereIcon;
 	private Name phone = new Name("", "");
 	private Name there = phone;
 
-	ConflictBands(Context context, Supplier<Conflicts> conflicts) {
+	ConflictBands(Context context, Supplier<Conflicts> conflicts,
+			Changed changed) {
 		this.context = context;
 		this.conflicts = conflicts;
+		this.changed = changed;
+		underline = 2 * context.getResources().getDisplayMetrics().density;
 		phoneIcon = icon(R.drawable.ic_git_phone, R.color.git_on_phone_band);
 		thereIcon = icon(R.drawable.ic_git_cloud, R.color.git_on_there_band);
 	}
@@ -110,6 +121,24 @@ final class ConflictBands implements CodeView.Bands {
 					R.string.git_end_of_conflict)), null,
 					R.color.se_on_surface, left, top, right, height);
 		}
+	}
+
+	@Nullable
+	@Override
+	public int[] words(int line) {
+		return changed.words(line);
+	}
+
+	@Override
+	public void drawWord(@NonNull Canvas canvas, int line, float left,
+			float right, float height) {
+		fill.setColor(context.getColor(R.color.git_word));
+		canvas.drawRect(left, 0, right, height, fill);
+		fill.setColor(context.getColor(
+				conflicts.get().role(line) == Conflicts.Role.OURS
+						? R.color.git_phone_word
+						: R.color.git_there_end));
+		canvas.drawRect(left, height - underline, right, height, fill);
 	}
 
 	private void name(Canvas canvas, Name name, @Nullable Drawable icon,

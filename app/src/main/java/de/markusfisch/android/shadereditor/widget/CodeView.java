@@ -174,6 +174,17 @@ public class CodeView extends View {
 		/** What a screen reader says of line beside its number, or null. */
 		@Nullable
 		String describe(int line);
+
+		/**
+		 * The words of line to be marked, each as its start and end in it,
+		 * in their order, or null.
+		 */
+		@Nullable
+		int[] words(int line);
+
+		/** Mark one of them, from left to right of a line at 0. */
+		void drawWord(@NonNull Canvas canvas, int line, float left,
+				float right, float height);
 	}
 
 	public interface LineLink {
@@ -1985,6 +1996,10 @@ public class CodeView extends View {
 				canvas.drawRect(clipLeft, top, right, top + lineHeight, fill);
 			}
 			canvas.translate(textLeft, top);
+			if (bands != null && !band) {
+				drawWords(canvas, n, layout, s.length(), clipLeft - textLeft,
+						right - textLeft);
+			}
 			if (!found.isEmpty()) {
 				drawFound(canvas, text, lineStart, s, layout,
 						selStart - lineStart, selEnd - lineStart,
@@ -2048,6 +2063,33 @@ public class CodeView extends View {
 		if (unrecorded) {
 			// Record the lines drawn directly in the frames to come.
 			postInvalidateOnAnimation();
+		}
+	}
+
+	// Those of the bands, of which a long line has many more than show.
+	private void drawWords(Canvas canvas, int n, LineLayout layout,
+			int length, float left, float right) {
+		int[] words = bands.words(n);
+		if (words == null) {
+			return;
+		}
+		int from = layout.offsetAt(left);
+		int to = layout.offsetAt(right) + 1;
+		int low = 0;
+		int high = words.length / 2;
+		while (low < high) {
+			int mid = (low + high) >>> 1;
+			if (words[2 * mid + 1] < from) {
+				low = mid + 1;
+			} else {
+				high = mid;
+			}
+		}
+		for (int i = 2 * low; i < words.length && words[i] <= to; i += 2) {
+			float a = layout.xOf(Math.min(words[i], length));
+			float b = layout.xOf(Math.min(words[i + 1], length));
+			bands.drawWord(canvas, n, Math.min(a, b), Math.max(a, b),
+					appearance.lineHeight);
 		}
 	}
 

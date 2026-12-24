@@ -1,43 +1,45 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 /**
- * The arithmetic of the keys of the strip, in pixels: how wide a key is
- * and where the room for keys that do not all fit ends.
+ * The arithmetic of the signs of the row, in pixels: how wide one is and
+ * where the room for signs that do not all fit ends.
  */
 final class StripKeys {
 	private StripKeys() {
 	}
 
 	/**
-	 * The width of one of count keys with a hairline between each two in
-	 * a strip room wide: as wide as the room allows, between min and max.
-	 * It follows from nothing but these, so a key never changes its
-	 * width while one types.
+	 * The width of one of count signs in room: as wide as it allows,
+	 * between min and max, and where not all fit, so wide that the last one
+	 * shown is cut in half. It follows from nothing but these, so a sign
+	 * never changes its width while one types.
 	 */
-	static int width(int room, int count, int hairline, int min, int max) {
+	static int width(int room, int count, int min, int max) {
 		if (count < 1) {
 			return max;
+		} else if (room / count >= min) {
+			return Math.min(max, room / count);
 		}
-		int fit = (room - (count - 1) * hairline) / count;
-		return Math.max(min, Math.min(max, fit));
+		// Halves shown, an odd number: 3 for a sign and a half.
+		int halves = Math.max(1, (2 * room / min - 1) / 2) * 2 + 1;
+		return Math.max(min, Math.min(max, 2 * room / halves));
 	}
 
 	/**
-	 * What room, for cells of width key one after the other, with keys
-	 * their width in all, has to give up so that its end cuts a key in
-	 * half, through its symbol, which stands in the middle of the key:
-	 * nothing where they all fit, nor where the end already cuts one
-	 * between 45 % and 55 % of its width; never a sliver.
+	 * What room, for signs of width key one after the other, with keys
+	 * their width in all, has to give up so that its end cuts one in half,
+	 * through its symbol, which stands in the middle: nothing where they
+	 * all fit, nor where the end already cuts one between 45 % and 55 % of
+	 * its width; never a sliver.
 	 */
-	static int halfKey(int room, int keys, int key, int hairline) {
-		int pitch = key + hairline;
+	static int halfKey(int room, int keys, int key) {
 		if (keys <= room || room <= key) {
 			return 0;
 		}
-		int rest = room % pitch;
+		int rest = room % key;
 		if (rest >= key * 45 / 100 && rest <= key * 55 / 100) {
 			return 0;
 		}
-		return ((rest - key / 2) % pitch + pitch) % pitch;
+		return ((rest - key / 2) % key + key) % key;
 	}
 }
