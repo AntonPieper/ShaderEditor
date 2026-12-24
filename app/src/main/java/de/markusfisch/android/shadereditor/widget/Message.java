@@ -64,7 +64,13 @@ public final class Message {
 
 	private static boolean stands() {
 		Snackbar bar = held.get();
-		return bar != null && bar.isShownOrQueued();
+		if (bar == null || !bar.isShownOrQueued()) {
+			return false;
+		}
+		// Material keeps the one of a screen that was turned away for a
+		// while yet.
+		Activity activity = activity(bar.getContext());
+		return activity == null || !activity.isDestroyed();
 	}
 
 	/**
