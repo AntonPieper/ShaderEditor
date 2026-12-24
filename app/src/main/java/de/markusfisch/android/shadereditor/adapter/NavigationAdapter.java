@@ -234,6 +234,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			// Kept for another row: the cache alone says which pictures
 			// stay, as on API 23 bitmaps take the Java heap.
 			row.picture.setImageDrawable(null);
+			row.pictured = null;
 			wanted.remove(row);
 			if (images != null) {
 				Row.Picture picture = row.item.row().picture();
@@ -1091,6 +1092,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		@Nullable
 		private final ImageView enters;
 		private Item item;
+		// The row a picture is shown of, or null where none is.
+		@Nullable
+		private Object pictured;
 
 		private RowHolder(@NonNull View view) {
 			super(view);
@@ -1407,6 +1411,17 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? View.IMPORTANT_FOR_ACCESSIBILITY_YES
 					: View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 			this.picture.setContentDescription(spoken);
+			// What it shows of this row stays until what comes in its
+			// place is there: nothing is blank in between.
+			boolean coming = held.isEmpty()
+					? bitmap == null && (png != null ||
+							picture.own() && images != null)
+					: isComing(picture, held);
+			Object shows = Arrays.asList(of, row.key());
+			if (coming && shows.equals(pictured)) {
+				return;
+			}
+			pictured = bitmap != null || !held.isEmpty() ? shows : null;
 			// Whether it is drawn as a sign, with no picture to show.
 			boolean isIcon = held.isEmpty() && png == null && bitmap == null &&
 					picture.resource() == 0;
@@ -1496,6 +1511,20 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			folderMark.setVisibility(pictured && (library || !ofItsFiles)
 					? View.VISIBLE
 					: View.GONE);
+		}
+
+		// Whether a picture a folder shows is still to be read.
+		private boolean isComing(@NonNull Row.Picture picture,
+				@NonNull List<Bitmap> held) {
+			List<Row> files = NavigationAdapter.held(picture);
+			for (int i = 0; i < held.size(); ++i) {
+				Row.Picture file = files.get(i).picture();
+				if (held.get(i) == null &&
+						(file.png() != null || file.own())) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		// The pictures a folder shows, null for those still to come: those
