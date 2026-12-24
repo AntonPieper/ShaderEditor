@@ -154,12 +154,13 @@
 	</de.markusfisch.android.shadereditor.widget.FlowLayout>
 
 	<!-- The passes, then what the shader also reads: not shown for a
-		shader of one pass that reads nothing else. A hairline in the
-		middle of its height. -->
-	<de.markusfisch.android.shadereditor.widget.FrameDivider
+		shader of one pass that reads nothing else. -->
+	<View
 		android:id="@+id/passes_divider"
 		android:layout_width="match_parent"
-		android:layout_height="17dp" />
+		android:layout_height="@dimen/se_hairline"
+		android:layout_marginVertical="8dp"
+		android:background="?attr/colorOutlineVariant" />
 
 	<androidx.core.widget.NestedScrollView
 		android:id="@+id/passes_scroll"

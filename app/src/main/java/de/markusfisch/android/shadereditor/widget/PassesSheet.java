@@ -498,7 +498,7 @@ public final class PassesSheet {
 	private final String[] qualityNames;
 	// The quality typed last, "" for none yet.
 	private String typedQuality = "";
-	private final FrameDivider divider;
+	private final View divider;
 	private final View scroll;
 	private final PassList list;
 	private final TextView key;
@@ -541,7 +541,6 @@ public final class PassesSheet {
 	// Fit opening or closing its range, while it does.
 	@Nullable
 	private ValueAnimator fitting;
-	private float stepsStart;
 	// Whether the rail shows only the selected row's lines, so that
 	// another selection lays the rows out again.
 	private boolean collapsed;
@@ -1536,7 +1535,9 @@ public final class PassesSheet {
 		if (!times.available()) {
 			text = spoken = activity.getString(R.string.passes_gpu_unavailable);
 		} else {
-			String of = PassFactLine.millis(frameNanos());
+			String of = PassFactLine.millis(PassFactLine.frameNanos(
+					state.mostFrames(), ContextCompat.getDisplayOrDefault(
+							activity).getRefreshRate()));
 			String sum = PassFactLine.millis(Math.max(0, times.sum()));
 			text = activity.getString(R.string.passes_gpu_of, sum, of);
 			spoken = activity.getString(R.string.passes_gpu_of_spoken, sum,
@@ -1545,36 +1546,10 @@ public final class PassesSheet {
 		boolean known = !times.available() ||
 				times.sum() != PassTimes.UNKNOWN;
 		// Its place is kept until it is known.
-		say(gpuText, text);
+		gpuText.setText(text);
 		gpuText.setVisibility(known ? View.VISIBLE : View.INVISIBLE);
 		String label = activity.getString(R.string.passes_gpu_label);
 		gpuLine.setContentDescription(known ? label + ", " + spoken : label);
-		renderSteps();
-	}
-
-	// The passes as steps through the frame, under their rows and, as one,
-	// on the line above them; not told, as each time is.
-	private void renderSteps() {
-		var rows = state.passes.rows();
-		FrameSteps steps = null;
-		if (state.times.available() && !state.times.costs().isEmpty()) {
-			var costs = new long[rows.size()];
-			for (int r = 0; r < costs.length; ++r) {
-				var row = rows.get(r);
-				Long cost = row.kind() == RunningPasses.Kind.FIRST_FRAME ? null
-						: state.times.costs().get(row.file());
-				costs[r] = cost != null ? cost : 0;
-			}
-			steps = new FrameSteps(costs, frameNanos());
-		}
-		list.setSteps(steps, stepsStart);
-		divider.setSteps(steps, stepsStart);
-	}
-
-	// What the limit, or the screen where that is slower, leaves a frame.
-	private long frameNanos() {
-		return PassFactLine.frameNanos(state.mostFrames(),
-				ContextCompat.getDisplayOrDefault(activity).getRefreshRate());
 	}
 
 	// What the pass costs a frame, under its size; returns how it is spoken,
@@ -1597,7 +1572,7 @@ public final class PassesSheet {
 		long nanos = cost != null ? cost : 0;
 		boolean unknown = nanos == PassTimes.UNKNOWN;
 		String text = unknown ? "\u2013" : PassFactLine.millis(nanos);
-		say(time, unknown ? text
+		time.setText(unknown ? text
 				: activity.getString(R.string.passes_time, text));
 		row.findViewById(R.id.pass_end).setVisibility(
 				timed || size.getVisibility() != View.GONE
@@ -1608,14 +1583,6 @@ public final class PassesSheet {
 				: unknown ? activity.getString(R.string.passes_time_unknown)
 				: nanos == 0 ? activity.getString(R.string.passes_time_none)
 				: activity.getString(R.string.passes_time_spoken, text);
-	}
-
-	// A text that stays is not set again, which would lay the sheet out each
-	// time the times are told.
-	private static void say(@NonNull TextView view, @Nullable String text) {
-		if (!TextUtils.equals(text != null ? text : "", view.getText())) {
-			view.setText(text);
-		}
 	}
 
 	// The rows of what draws, and the rail beside them.
@@ -1708,8 +1675,6 @@ public final class PassesSheet {
 			dashed |= line.form() == PassRail.Form.LANE && line.read().last();
 		}
 		list.setRail(rail);
-		// From where the names begin.
-		stepsStart = (rail.pictureLeft() + PassRail.PICTURE + 16) * dp;
 		collapsed = rail.collapsed();
 		listed = rail.listed();
 		renderSelection();
@@ -2020,17 +1985,14 @@ public final class PassesSheet {
 				}
 			}
 			TextView line = view.findViewById(R.id.pass_line);
-			say(line, more);
+			line.setText(more);
 			line.setVisibility(more != null ? View.VISIBLE : View.GONE);
 			boolean error = problem != null &&
 					problem.severity() == ProjectDiagnostic.Severity.ERROR;
-			// Setting none again would lay it out again.
-			if (problem != null || line.getCompoundDrawablesRelative()[0] != null) {
-				line.setCompoundDrawablesRelativeWithIntrinsicBounds(
-						problem == null ? 0
-								: error ? R.drawable.ic_error_small
-								: R.drawable.ic_warning_small, 0, 0, 0);
-			}
+			line.setCompoundDrawablesRelativeWithIntrinsicBounds(problem == null
+					? 0
+					: error ? R.drawable.ic_error_small : R.drawable.ic_warning_small,
+					0, 0, 0);
 			// A row kept over builds loses the red once its error is fixed.
 			if (error) {
 				line.setTextColor(MaterialColors.getColor(line,
@@ -2043,14 +2005,14 @@ public final class PassesSheet {
 					? PassFactLine.shown(facts, state.paused, words)
 					: null;
 			TextView factsLine = view.findViewById(R.id.pass_facts);
-			say(factsLine, shown);
+			factsLine.setText(shown);
 			factsLine.setVisibility(shown != null ? View.VISIBLE : View.GONE);
 			view.findViewById(R.id.pass_actions).setVisibility(grown
 					? View.VISIBLE
 					: View.GONE);
 			Button open = view.findViewById(R.id.pass_open);
 			int at = problem != null ? problem.line() : 0;
-			say(open, error && at > 0
+			open.setText(error && at > 0
 					? activity.getString(R.string.passes_open_line, at)
 					: activity.getString(R.string.passes_open));
 			var file = row.file();
@@ -2081,7 +2043,6 @@ public final class PassesSheet {
 			fit.setOnClickListener(v -> fit(fitted ? null : facts));
 			view.setContentDescription(spoken(r, more, time, shown));
 		}
-		renderSteps();
 	}
 
 	private void addInput(@NonNull ProjectPath file) {
@@ -2106,7 +2067,7 @@ public final class PassesSheet {
 				? activity.getString(R.string.passes_size_fixed)
 				: activity.getString(R.string.passes_size_chip,
 				PassFactLine.scale(line.scale(), line.of()));
-		say(view, pixels != null ? pixels : name);
+		view.setText(pixels != null ? pixels : name);
 		// With the pass it is of and what it is, a menu button.
 		String spoken = pixels != null
 				? activity.getString(R.string.passes_size_chip_spoken, name,
