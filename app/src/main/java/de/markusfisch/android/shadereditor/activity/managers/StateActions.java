@@ -37,11 +37,10 @@ import de.markusfisch.android.shadereditor.widget.RenameDialog;
 /**
  * Saves the state of what runs as a file beside it, under a free name,
  * without a question; Rename stands beside the answer. Where nothing can
- * be put beside it, as in an example, a copy takes the state along. The
- * answer is told in Full screen's bar or, outside of it, by a message.
- * Main thread only.
+ * be put beside it, as in an example, a copy takes the state along. A
+ * message tells the answer. Main thread only.
  */
-public final class StateActions implements FullScreen.Saving {
+public final class StateActions {
 	/** The ending of a saved state. */
 	public static final String SUFFIX = FileKind.STATE;
 	// Of a message with something to tap (LibraryScreen.tellReadOnly).
@@ -140,11 +139,6 @@ public final class StateActions implements FullScreen.Saving {
 			screen.opening.tell();
 		}
 
-		void look() {
-			if (screen != null) {
-				screen.look();
-			}
-		}
 	}
 
 	// The state a copy takes along: where it is from and, once that is
@@ -166,7 +160,6 @@ public final class StateActions implements FullScreen.Saving {
 	private final AppCompatActivity activity;
 	private final ProjectHolds holds;
 	private final ShaderViewManager view;
-	private final FullScreen fullScreen;
 	// The file in the editor, null where none of a folder is.
 	private final Supplier<ProjectFile> open;
 	// Hears of a folder with a new or renamed file.
@@ -178,14 +171,12 @@ public final class StateActions implements FullScreen.Saving {
 
 	StateActions(@NonNull AppCompatActivity activity,
 			@NonNull ProjectHolds holds, @NonNull ShaderViewManager view,
-			@NonNull FullScreen fullScreen,
 			@NonNull Supplier<ProjectFile> open,
 			@NonNull Consumer<String> changed,
 			@NonNull StateOpening.Host host) {
 		this.activity = activity;
 		this.holds = holds;
 		this.view = view;
-		this.fullScreen = fullScreen;
 		this.open = open;
 		this.changed = changed;
 		model = new ViewModelProvider(activity).get(Model.class);
@@ -193,7 +184,6 @@ public final class StateActions implements FullScreen.Saving {
 		opening = new StateOpening(activity, holds, view, open, host, model);
 		// Of the screen before this one, once this is made.
 		model.main.post(model::tell);
-		fullScreen.setSaving(this);
 	}
 
 	void destroy() {
@@ -217,21 +207,19 @@ public final class StateActions implements FullScreen.Saving {
 	}
 
 	/** Whether what runs is of the file open, and remembers something. */
-	@Override
-	public boolean canSave() {
+	boolean canSave() {
 		ProjectFile file = open.get();
 		return file != null && file.getProject().running() != null &&
 				view.showsPicture() && view.hasShaderSettled() &&
 				view.passes().remembers();
 	}
 
-	@Override
-	public boolean canOpen() {
+	/** Whether look found something to open. */
+	boolean canOpen() {
 		return opening.hasFound() && canSave();
 	}
 
-	@Override
-	public void open() {
+	void open() {
 		if (model.wish == null) {
 			opening.choose();
 		}
@@ -244,16 +232,12 @@ public final class StateActions implements FullScreen.Saving {
 		}
 	}
 
-	/** Looks for what Open can show, where its bar can be seen. */
-	@Override
-	public void look() {
-		if (fullScreen.isActive()) {
-			opening.look(fullScreen::refresh);
-		}
+	/** Looks for what Open can show; then runs found. */
+	void look(@NonNull Runnable found) {
+		opening.look(found);
 	}
 
-	@Override
-	public void save() {
+	void save() {
 		if (!canSave() || model.wish != null || model.writing ||
 				opening.isBusy()) {
 			return;
@@ -284,7 +268,6 @@ public final class StateActions implements FullScreen.Saving {
 
 	/** A frame was drawn: what a turn cut short is asked for again. */
 	void drawn() {
-		look();
 		opening.drawn();
 		Wish wish = model.wish;
 		if (wish == null || wish.asked) {
@@ -375,7 +358,6 @@ public final class StateActions implements FullScreen.Saving {
 				}
 				if (model.screen != null) {
 					model.screen.changed.accept(key);
-					model.look();
 				}
 				model.answer(instead != null ? instead
 						: Answer.saved(key, made[0]));
@@ -444,10 +426,6 @@ public final class StateActions implements FullScreen.Saving {
 	}
 
 	private void tell(@NonNull Answer answer) {
-		if (fullScreen.isActive()) {
-			fullScreen.answer();
-			return;
-		}
 		Snackbar bar = Message.make(activity,
 				answer.text(activity.getResources()), answer.action() != 0
 						? ACTION_MILLIS : Snackbar.LENGTH_LONG);
@@ -459,19 +437,16 @@ public final class StateActions implements FullScreen.Saving {
 	}
 
 	@NonNull
-	@Override
-	public String answer() {
+	String answer() {
 		return model.answer != null
 				? model.answer.text(activity.getResources()) : "";
 	}
 
-	@Override
-	public int action() {
+	int action() {
 		return model.answer != null ? model.answer.action() : 0;
 	}
 
-	@Override
-	public void act() {
+	void act() {
 		if (model.answer != null) {
 			act(model.answer);
 		}
@@ -568,8 +543,7 @@ public final class StateActions implements FullScreen.Saving {
 	}
 
 	/** The person changes what runs. */
-	@Override
-	public void touched() {
+	void touched() {
 		opening.touched();
 	}
 

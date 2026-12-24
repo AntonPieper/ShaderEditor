@@ -590,7 +590,6 @@ final class StateOpening {
 					wanted.name, other, refused,
 					kept.undo != null ? R.string.undo : 0, wanted.key,
 					wanted.running));
-			model.look();
 		});
 	}
 

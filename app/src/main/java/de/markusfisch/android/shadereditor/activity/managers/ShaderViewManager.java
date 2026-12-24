@@ -261,6 +261,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderView.setUnseen(unseen);
 	}
 
+	/** See {@link ShaderView#yieldTo}. */
+	void yieldTo(boolean moves) {
+		shaderView.yieldTo(moves, rate);
+	}
+
 	/** While paused, draw the next frame; every pass advances together. */
 	public void step() {
 		shaderView.step();
@@ -437,21 +442,6 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		}
 	}
 
-	/** Return the width of the chip that names count passes, or -1. */
-	public int passesChipWidth(int count) {
-		if (!(qualitySpinner.getSelectedView() instanceof TextView chip)) {
-			return -1;
-		}
-		var res = chip.getResources();
-		return Math.round(chip.getPaint().measureText(
-				res.getQuantityString(R.plurals.passes_chip_count, count,
-						count))) +
-				res.getDimensionPixelSize(R.dimen.quality_chip_padding_start) +
-				res.getDimensionPixelSize(R.dimen.quality_chip_icon) +
-				res.getDimensionPixelSize(R.dimen.quality_chip_icon_gap) +
-				res.getDimensionPixelSize(R.dimen.quality_chip_padding_end_names);
-	}
-
 	/** What the chip says without the rate: "4 passes", "Quality 1/2". */
 	@NonNull
 	public CharSequence chipLabel() {
@@ -463,6 +453,15 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				: res.getString(R.string.a11y_quality, selected < 0
 						? ""
 						: adapter.getItem(selected));
+	}
+
+	/** What is chosen, without the word for it: "4 passes", "1/2". */
+	@NonNull
+	public CharSequence passesOrQuality() {
+		int selected = qualitySpinner.getSelectedItemPosition();
+		return passCount > 0
+				? chipLabel()
+				: selected < 0 ? "" : adapter.getItem(selected).toString();
 	}
 
 	/**
@@ -590,10 +589,14 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		this.drawing = drawing;
 	}
 
+	// As the engine told it last, 0 for none.
+	private volatile int rate;
+
 	private void initShaderView() {
 		shaderView.getEngine().setListener(new ShaderEngine.Listener() {
 			@Override
 			public void onFramesPerSecond(int fps) {
+				rate = fps;
 				listener.onFramesPerSecond(fps);
 				DrawingListener told = drawing;
 				if (told != null) {
@@ -603,6 +606,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 			@Override
 			public void onDrawnOnChange() {
+				rate = 0;
 				listener.onDrawnOnChange();
 				DrawingListener told = drawing;
 				if (told != null) {
