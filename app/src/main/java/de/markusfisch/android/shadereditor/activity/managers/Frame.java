@@ -110,6 +110,11 @@ public interface Frame extends PassesSheet.Line {
 	@NonNull
 	FullScreen fullScreen();
 
+	/** Whether something lies over the code and what stands at its foot. */
+	default boolean isCodeCovered() {
+		return false;
+	}
+
 	/** Whether the code is in sight and gets the keys. */
 	default boolean isCodeInFront() {
 		return !fullScreen().isActive();

@@ -88,7 +88,7 @@ public final class Latest {
 	/** The folder a shader lies in, or "": that of a project is above it. */
 	static String place(Contents.Entry entry) {
 		String folder = parent(entry.path());
-		return entry.hasParts() ? parent(folder) : folder;
+		return entry.hasParts() ? parent(entry.project()) : folder;
 	}
 
 	private static String parent(String path) {
@@ -160,7 +160,7 @@ public final class Latest {
 	static String line(Contents.Entry entry, String day, Words words) {
 		String folder = place(entry);
 		String where = entry.hasParts()
-				? "main.frag"
+				? entry.part()
 				: folder.isEmpty() ? null : words.in(folder);
 		return day == null ? where : where == null ? day : day + ", " + where;
 	}

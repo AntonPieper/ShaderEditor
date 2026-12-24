@@ -30,8 +30,8 @@ public class OpenedFromTest {
 
 	private static Row project(String key) {
 		Row.Picture picture = Row.Picture.of(Row.Picture.Icon.FOLDER)
-				.with(null, new Row.Inside(true, true, true,
-						List.of()));
+				.with(null, new Row.Inside(true, true,
+						key + "/main.frag", List.of()));
 		return new Row(key, Row.Kind.FOLDER, picture, key, null, 0,
 				ROOT.enter(key), EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));
