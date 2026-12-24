@@ -80,6 +80,10 @@ _Avoid_: Render target when you mean the Running Shader
 **Loop**, **Turn**:
 Pass files that are drawn one after the other several times in a frame, said by `se loop` in one of them; each time through is a turn. One pass alone has `steps`, its runs.
 
+**Tile**:
+A part of a target that is drawn or rests as a whole, said by a pixel of the small pass that `where=` names, the target's **mask**.
+_Avoid_: Block, chunk
+
 **History**:
 A pass's picture before, that of the last run, turn or frame (SPEC 5), read with `frame=previous`: another pass's by its file, its own as `self`, or as `backbuffer`.
 _Avoid_: Feedback buffer
