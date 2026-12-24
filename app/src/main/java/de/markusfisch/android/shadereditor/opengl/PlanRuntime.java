@@ -1438,6 +1438,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		for (int pass = 0; pass < targets.length; ++pass) {
 			if (targets[pass] != null) {
 				clear(pass, true, false);
+				targets[pass].updateHistoryMipmaps();
 			}
 		}
 		// A shader is drawn once for all that start as it.
@@ -1464,11 +1465,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 					targets[pass].seed(pipeline, texture, start.location());
 				}
 			}
-		}
-		for (var target : targets) {
-			if (target != null) {
-				target.updateHistoryMipmaps();
-			}
+			// Before the next one is drawn, which may read it.
+			targets[pass].updateHistoryMipmaps();
 		}
 	}
 
