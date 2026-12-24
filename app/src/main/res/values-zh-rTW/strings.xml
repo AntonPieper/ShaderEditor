@@ -873,8 +873,8 @@
 	<plurals name="rename_left_out">
 		<item quantity="other">%1$d places that may mean %2$s too are not ticked.</item>
 	</plurals>
-	<string name="a11y_collapsed">Collapsed</string>
-	<string name="a11y_expanded">Expanded</string>
+	<string name="a11y_collapsed">已摺疊</string>
+	<string name="a11y_expanded">已展開</string>
 	<string name="uses_new_name">New name</string>
 	<plurals name="uses_rename_places">
 		<item quantity="other">Rename %1$d places</item>

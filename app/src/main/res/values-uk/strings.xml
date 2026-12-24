@@ -969,8 +969,8 @@
 		<item quantity="many">%1$d places that may mean %2$s too are not ticked.</item>
 		<item quantity="other">%1$d places that may mean %2$s too are not ticked.</item>
 	</plurals>
-	<string name="a11y_collapsed">Collapsed</string>
-	<string name="a11y_expanded">Expanded</string>
+	<string name="a11y_collapsed">Згорнуто</string>
+	<string name="a11y_expanded">Розгорнуто</string>
 	<string name="uses_new_name">New name</string>
 	<plurals name="uses_rename_places">
 		<item quantity="one">Rename %1$d place</item>
