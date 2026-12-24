@@ -93,8 +93,8 @@
 	<string name="export_database">Datenbank exportieren</string>
 	<string name="export_database_summary">Alle Shader in eine SQLite-Datenbank exportieren</string>
 	<string name="show_line_numbers">Zeilennummern zeigen</string>
-	<string name="render_doc_comments">Doku-Kommentare gerendert zeigen</string>
-	<string name="render_doc_comments_summary">Tippe einen an, um seinen Quelltext zu bearbeiten</string>
+	<string name="render_doc_comments">Doku gerendert zeigen</string>
+	<string name="render_doc_comments_summary">Tippe einen Kommentar an, um seinen Quelltext zu bearbeiten</string>
 	<string name="enable_notification_listener">Für die Uniforms notificationCount und lastNotificationTime aktiviere den Benachrichtigungszugriff in den Einstellungen.</string>
 	<string name="go_to_settings">Zu den Einstellungen</string>
 	<string name="enable_notification_listener_title">Benachrichtigungszugriff aktivieren</string>
