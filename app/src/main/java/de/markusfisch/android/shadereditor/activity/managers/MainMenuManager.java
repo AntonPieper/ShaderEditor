@@ -296,8 +296,11 @@ public class MainMenuManager {
 		View contentView = popupWindow.getContentView();
 		contentView.measure(View.MeasureSpec.UNSPECIFIED,
 				View.MeasureSpec.UNSPECIFIED);
-		// No wider than the screen: a longer entry takes a second line.
-		if (contentView.getMeasuredWidth() > visibleFrame.width()) {
+		// Where an entry takes a second line, the menu takes the screen's
+		// width, so that no word is broken.
+		if (contentView.getMeasuredWidth() > visibleFrame.width() ||
+				hasTallRow((ViewGroup) ((ViewGroup) contentView)
+						.getChildAt(0))) {
 			contentView.measure(View.MeasureSpec.makeMeasureSpec(
 							visibleFrame.width(), View.MeasureSpec.EXACTLY),
 					View.MeasureSpec.UNSPECIFIED);
@@ -313,6 +316,17 @@ public class MainMenuManager {
 		popupWindow.showAsDropDown(anchor,
 				anchor.getWidth() - contentView.getMeasuredWidth(),
 				-anchor.getHeight());
+	}
+
+	private boolean hasTallRow(@NonNull ViewGroup rows) {
+		int one = activity.getResources().getDimensionPixelSize(
+				R.dimen.menu_item_height);
+		for (int i = 0; i < rows.getChildCount(); ++i) {
+			if (rows.getChildAt(i).getMeasuredHeight() > one) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static int heightToLastWholeRow(@NonNull ViewGroup rows,
