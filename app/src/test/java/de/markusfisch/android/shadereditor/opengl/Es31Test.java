@@ -9,7 +9,12 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Application;
+
 import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +26,8 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 // GLSL ES 3.10: which context compiles it, and what a person reads on one
 // that does not.
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class, sdk = {23, 35})
 public class Es31Test {
 	private static final String DRAWS =
 			"#pragma se draw points vertices=1 blend=add";
