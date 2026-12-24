@@ -246,10 +246,11 @@ public class CommunityLibraryTest {
 		return rows;
 	}
 
-	// Nothing listens at that address of this machine.
+	// A JVM test has none of the certificates of Android, so the site ends in
+	// a failure before anything connects.
 	@Test
 	public void theAnswerToALookIsSaidAfterATurnToo() {
-		String site = "https://localhost:1/";
+		String site = "https://a.test/";
 		Projects projects = new Projects(RuntimeEnvironment.getApplication());
 		List<Runnable> held = new ArrayList<>();
 		boolean[] holds = {false};
@@ -290,7 +291,8 @@ public class CommunityLibraryTest {
 		held.get(0).run();
 		idle();
 		assertTrue(rows(page).toString(), rows(page).contains(look + ": " +
-				page.get().getString(R.string.nav_no_connection)));
+				page.get().getString(R.string.nav_other_failed,
+						page.get().getString(R.string.nav_community))));
 	}
 
 	// Its threads are gone, and an answer still asks for the next file.
