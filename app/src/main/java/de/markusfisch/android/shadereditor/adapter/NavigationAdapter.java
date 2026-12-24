@@ -294,6 +294,17 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		return row != null && row.kind() == Row.Kind.MORE ? last : last + 1;
 	}
 
+	/** The position of the row with key, or -1. */
+	public int positionOf(@NonNull String key) {
+		for (int i = 0; !empty && i < items.size(); ++i) {
+			Row row = items.get(i).row();
+			if (row != null && row.key().equals(key)) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
 	/** The position of the selected row, or -1. */
 	public int getSelectedPosition() {
 		return empty ? -1 : Item.selectedAt(items);

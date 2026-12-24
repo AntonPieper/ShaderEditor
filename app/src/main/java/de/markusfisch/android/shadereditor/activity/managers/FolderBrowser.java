@@ -129,6 +129,10 @@ final class FolderBrowser {
 	private RecyclerView nextList;
 	private Level level = Level.TOP;
 	private Listing listing;
+	// The folder gone up from, until its row is listed: the list is
+	// scrolled to it, and keys stand on it.
+	@Nullable
+	private Level left;
 	// The folder opened before whose levels are shown, or null.
 	@Nullable
 	private FolderSource folder;
@@ -495,6 +499,7 @@ final class FolderBrowser {
 			String library = projects.libraryKey();
 			to = library != null ? Level.root(library) : to;
 		}
+		left = leftBelow(level, to);
 		level = to;
 		if (folder != null && !folder.key().equals(to.key())) {
 			// The one way a source is let go: the examples' stay.
@@ -544,6 +549,35 @@ final class FolderBrowser {
 					out.setVisibility(View.GONE);
 					out.setTranslationX(0);
 				});
+	}
+
+	// The folder in to that from is in, or is: null unless from is below.
+	@Nullable
+	private Level leftBelow(@NonNull Level from, @NonNull Level to) {
+		for (Level at = from; at.up() != null; at = at.up()) {
+			if (outer(at.up()).equals(outer(to))) {
+				return at;
+			}
+		}
+		return null;
+	}
+
+	private void showLeft() {
+		if (left == null || pendingScroll != null) {
+			return;
+		}
+		for (Row row : rows()) {
+			if (row.enters() != null && shown(row.enters()).equals(left)) {
+				NavigationAdapter rows = adapter(list);
+				int at = rows.positionOf(row.key());
+				if (at >= 0) {
+					((KeptFocusLayout) list.getLayoutManager())
+							.goTo(rows.getItemId(at));
+					left = null;
+				}
+				return;
+			}
+		}
 	}
 
 	// What the next level adds to the header, a line under the path, or
@@ -793,6 +827,7 @@ final class FolderBrowser {
 		if (row != null && pendingScroll == null) {
 			((KeptFocusLayout) list.getLayoutManager()).follow(row);
 		}
+		showLeft();
 		tapWhenOpen();
 		// Back where it was before a rotation, once there is something
 		// to scroll: not on the empty list of a folder still read.

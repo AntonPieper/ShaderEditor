@@ -1,0 +1,150 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.drawerlayout.widget.DrawerLayout;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
+import org.robolectric.shadows.ShadowPausedLooper;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.nio.charset.StandardCharsets;
+import java.util.function.BooleanSupplier;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.Projects;
+
+// Up by the path: the list stands on the folder that was left.
+@RunWith(RobolectricTestRunner.class)
+public class DrawerUpTest {
+	private static final int STEPS = 3000;
+
+	@Rule
+	public final Screens screens = new Screens();
+
+	// Ends by steps of the looper, naming what never came.
+	private static void until(String what, BooleanSupplier done) {
+		ShadowPausedLooper main = (ShadowPausedLooper)
+				Shadows.shadowOf(Looper.getMainLooper());
+		main.idle();
+		for (int step = 0; !done.getAsBoolean(); ++step) {
+			assertTrue("never came: " + what, step < STEPS);
+			main.poll(10);
+			main.idle();
+		}
+	}
+
+	// The part of the path before the last.
+	private static View above(ViewGroup path) {
+		return above(path, path.getContext()
+				.getString(R.string.nav_path_part, "%", 1, 2)
+				.substring(1));
+	}
+
+	private static View above(ViewGroup in, String ending) {
+		for (int i = 0; i < in.getChildCount(); ++i) {
+			View child = in.getChildAt(i);
+			CharSequence said = child.getContentDescription();
+			if (said != null && said.toString().endsWith(ending)) {
+				return child;
+			}
+			View found = child instanceof ViewGroup group
+					? above(group, ending)
+					: null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	private static View part(ViewGroup in, String text) {
+		for (int i = 0; i < in.getChildCount(); ++i) {
+			View child = in.getChildAt(i);
+			if (child instanceof TextView label &&
+					label.getText().toString().startsWith(text)) {
+				return label;
+			}
+			View found = child instanceof ViewGroup group
+					? part(group, text)
+					: null;
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	private static boolean lists(FolderBrowser browser, String name) {
+		return browser.listing() != null && browser.rows().stream()
+				.anyMatch(row -> row.name().equals(name));
+	}
+
+	private static View row(RecyclerView list, String name) {
+		for (int i = 0; i < list.getChildCount(); ++i) {
+			View row = list.getChildAt(i);
+			if (row instanceof ViewGroup group && part(group, name) != null &&
+					row.getBottom() > 0 && row.getTop() < list.getHeight()) {
+				return row;
+			}
+		}
+		return null;
+	}
+
+	@Test
+	public void theFolderLeftIsInSightAndHasTheFocusOfKeys() {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		var screen = screens.build(MainActivity.class).setup().visible();
+		MainActivity activity = screen.get();
+		Projects projects = new Projects(activity);
+		until("the library", () -> projects.libraryKey() != null);
+		int[] written = {0};
+		for (int i = 0; i < 40; ++i) {
+			String name = "f" + (10 + i);
+			projects.change(projects.libraryKey(), store -> {
+				store.write(ProjectPath.of(name + "/notes.txt"),
+						"x".getBytes(StandardCharsets.UTF_8), null);
+				return new ProjectStore.Done(null);
+			}, done -> ++written[0]);
+		}
+		until("the folders", () -> written[0] == 40);
+		Object library = ReflectionHelpers.getField(activity, "screen");
+		NavigationDrawer drawer =
+				ReflectionHelpers.getField(library, "drawer");
+		FolderBrowser browser =
+				ReflectionHelpers.getField(drawer, "browser");
+		DrawerLayout layout = activity.findViewById(R.id.drawer_layout);
+		layout.openDrawer(activity.findViewById(R.id.navigation_drawer),
+				false);
+		drawer.reread(projects.libraryKey());
+		until("the list of the top", () -> lists(browser, "f49"));
+		browser.go(Level.folder(projects.libraryKey(), "f40"));
+		until("the folder's list", () -> lists(browser, "notes.txt"));
+		assertTrue(browser.list().requestFocus());
+
+		above(activity.findViewById(R.id.navigation_path)).performClick();
+		until("the list of the top again", () -> lists(browser, "f40"));
+
+		assertNotNull("f40 is out of sight", row(browser.list(), "f40"));
+		assertEquals(row(browser.list(), "f40"),
+				browser.list().getFocusedChild());
+	}
+}
