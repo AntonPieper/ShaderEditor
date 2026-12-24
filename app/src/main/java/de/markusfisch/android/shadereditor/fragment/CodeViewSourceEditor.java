@@ -499,6 +499,12 @@ final class CodeViewSourceEditor {
 		}
 	}
 
+	/** Run shown once what showDocument will show is made: CodeView.prepare. */
+	public void prepare(@NonNull Document document, @NonNull Syntax syntax,
+			@Nullable int[] scroll, @NonNull Runnable shown) {
+		view.prepare(document, syntax, scroll, shown);
+	}
+
 	// What is in the document now is as it was written; only what is
 	// put in from here on is converted.
 	public void setShaderToy(boolean shaderToy) {

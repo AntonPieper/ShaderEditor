@@ -222,6 +222,95 @@ public class RenderedDocsTest {
 		assertFalse("none near", view.docs().isWaiting());
 	}
 
+	// Posted by the background, with nothing else on this thread meanwhile.
+	private void background() {
+		CountDownLatch done = new CountDownLatch(1);
+		view.soon(done::countDown);
+		try {
+			done.await();
+		} catch (InterruptedException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	// As a start and a turn: the pages are there with the first size.
+	@Test
+	public void beforeTheFirstSizeThePagesAreMadeForTheWindow() {
+		open("float a;\n".repeat(300) + INTRO + PART);
+		view.restoreScroll(new int[]{0, 298 * view.getLineHeight(),
+				view.getLineHeight() << 1});
+		background();
+		var window = activity.getResources().getDisplayMetrics();
+		layout(window.widthPixels, window.heightPixels);
+		draw();
+		assertFalse(view.docs().isWaiting());
+		assertTrue(isHidden(300));
+	}
+
+	@Test
+	public void aWidthTheWindowDidNotTellLaysThemOutAgain() {
+		open(INTRO + PART);
+		view.bringCaretIntoView();
+		background();
+		layout(222, 800);
+		frame();
+		assertTrue(isHidden(0));
+		assertEquals(view.pageWidth(document), RenderedDocs.page(
+				view.docs().hiding(0)).width());
+	}
+
+	// The document before stays until those of the next are made, which then
+	// shows in one frame.
+	@Test
+	public void theNextDocumentComesWithItsPages() {
+		show("float a;\n".repeat(3));
+		Document before = document;
+		Document next = new Document(Text.of(
+				"float a;\n".repeat(300) + INTRO + PART));
+		next.select(next.text().lineStart(306), next.text().lineStart(306));
+		boolean[] made = {false};
+		view.prepare(next, GlslSyntax.INSTANCE, null, () -> made[0] = true);
+		assertFalse(made[0]);
+		assertSame(before, view.getDocument());
+		background();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertTrue(made[0]);
+		document = next;
+		view.setDocument(next, new LineStyles(next, GlslSyntax.INSTANCE,
+				LineStyles.BUDGET), null);
+		view.bringCaretIntoView();
+		assertFalse(view.docs().isWaiting());
+		assertTrue(isHidden(300));
+	}
+
+	@Test
+	public void anEditMeanwhileLaysThemOutAgain() {
+		show("float a;\n");
+		Document next = new Document(Text.of(INTRO + PART));
+		view.prepare(next, GlslSyntax.INSTANCE, null, () -> {
+		});
+		background();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		next.replace(0, 0, Text.of("float b;\n"));
+		next.select(0, 0);
+		document = next;
+		view.setDocument(next, new LineStyles(next, GlslSyntax.INSTANCE,
+				LineStyles.BUDGET), null);
+		view.bringCaretIntoView();
+		frame();
+		assertFalse(isHidden(0));
+		assertTrue(isHidden(1));
+	}
+
+	@Test
+	public void aTextWithoutAnyIsReadyAtOnce() {
+		show(INTRO + PART);
+		boolean[] made = {false};
+		view.prepare(new Document(Text.of("float a;\n")),
+				GlslSyntax.INSTANCE, null, () -> made[0] = true);
+		assertTrue(made[0]);
+	}
+
 	@Test
 	public void aPlaceInOneOpensItUntilTheSelectionLeftAndRests() {
 		show(INTRO + PART.repeat(3));
