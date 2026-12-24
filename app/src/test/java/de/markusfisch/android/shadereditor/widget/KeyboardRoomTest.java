@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.FrameLayout;
 
@@ -107,6 +108,20 @@ public class KeyboardRoomTest {
 				0, view.getScrollY());
 		layout(1200, 200);
 		assertCaretInSight();
+	}
+
+	// As a change of the font scale does.
+	@Test
+	public void aPlaceStaysAtItsLineInALargerText() {
+		view.setTextSize(TypedValue.COMPLEX_UNIT_PX, 30f);
+		layout(600, 400);
+		view.scrollTo(0, 100 * view.getLineHeight());
+		int[] left = view.scroll();
+		show();
+		view.setTextSize(TypedValue.COMPLEX_UNIT_PX, 60f);
+		view.restoreScroll(left);
+		layout(600, 400);
+		assertEquals(100 * view.getLineHeight(), view.getScrollY());
 	}
 
 	@Test

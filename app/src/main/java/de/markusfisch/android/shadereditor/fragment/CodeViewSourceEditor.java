@@ -1,8 +1,6 @@
 package de.markusfisch.android.shadereditor.fragment;
 
-import android.graphics.Typeface;
 import android.os.Bundle;
-import android.util.TypedValue;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -371,6 +369,12 @@ final class CodeViewSourceEditor {
 				public void jump(@Nullable String file, int line,
 						int column, @Nullable Runnable back) {
 					CodeViewSourceEditor.this.jump(file, line, column, back);
+				}
+
+				@Override
+				public void look(@NonNull String file, int line, int column,
+						@Nullable String note) {
+					links.look(ProjectPath.of(file), line, column, note);
 				}
 
 				@Override
@@ -926,12 +930,7 @@ final class CodeViewSourceEditor {
 	 */
 	public void applySettings(@NonNull Preferences preferences) {
 		updateDelay = preferences.getUpdateDelay();
-		view.setTextSize(TypedValue.COMPLEX_UNIT_SP, preferences.getTextSize());
-		Typeface font = preferences.getFont();
-		view.setTypeface(font);
-		view.setFontFeatureSettings(font == Typeface.MONOSPACE ? null :
-				preferences.useLigatures() ? "normal" : "calt off");
-		view.setTabWidth(preferences.getTabWidth());
+		view.applyAppearance(preferences);
 		view.setTabIndents(preferences.useTabForIndent());
 		int type = preferences.hideNativeSuggestions()
 				? CodeView.INPUT_TYPE_NO_SUGGESTIONS
@@ -1466,7 +1465,7 @@ final class CodeViewSourceEditor {
 		public void open(int line) {
 			HostCompletion.Named named = namedOn(line);
 			if (named != null) {
-				links.open(named.path(), 0);
+				links.look(named.path(), 0, 0, null);
 			}
 		}
 	};
