@@ -52,4 +52,29 @@
 	<plurals name="git_changed_here_more">
 		<item quantity="other">提取失敗：%1$s 和另外 %2$d 個檔案在本機也有變更</item>
 	</plurals>
+	<string name="git_commit_more">提交…</string>
+	<string name="git_commit">提交</string>
+	<string name="git_commit_to">%1$s，到 %2$s</string>
+	<string name="git_looking">正在尋找 %s 中的變更…</string>
+	<string name="git_committing">正在提交…</string>
+	<string name="git_changed">已變更</string>
+	<string name="git_new">新增</string>
+	<string name="git_deleted">已刪除</string>
+	<string name="git_renamed">已重新命名</string>
+	<string name="git_unsaved">未儲存</string>
+	<string name="git_save">儲存</string>
+	<string name="git_all_files">所有檔案（%d）</string>
+	<string name="git_message">提交訊息</string>
+	<string name="git_name">姓名</string>
+	<string name="git_mail">電子郵件</string>
+	<string name="git_who_sees">能看到此存放區的人都能看到姓名和電子郵件。GitHub 為你提供 no-reply 地址，見其設定中的 Emails</string>
+	<string name="git_author">作者：%s</string>
+	<string name="git_committed">已提交：%s</string>
+	<string name="git_nothing_to_commit">沒有可提交的內容</string>
+	<string name="git_not_committed">提交失敗：%s</string>
+	<string name="git_folder_gone">資料夾已不存在</string>
+	<string name="git_changed_meanwhile">檔案在此期間有變更。請重新查看清單</string>
+	<plurals name="git_more_files">
+		<item quantity="other">還有 %d 個檔案</item>
+	</plurals>
 </resources>

@@ -58,4 +58,32 @@
 		<item quantity="many">Pull не виконано: %1$s і ще %2$d змінено й тут</item>
 		<item quantity="other">Pull не виконано: %1$s і ще %2$d змінено й тут</item>
 	</plurals>
+	<string name="git_commit_more">Коміт…</string>
+	<string name="git_commit">Коміт</string>
+	<string name="git_commit_to">%1$s, до %2$s</string>
+	<string name="git_looking">Пошук змін у %s…</string>
+	<string name="git_committing">Створення коміту…</string>
+	<string name="git_changed">змінено</string>
+	<string name="git_new">новий</string>
+	<string name="git_deleted">видалено</string>
+	<string name="git_renamed">перейменовано</string>
+	<string name="git_unsaved">не збережено</string>
+	<string name="git_save">Зберегти</string>
+	<string name="git_all_files">Усі файли (%d)</string>
+	<string name="git_message">Повідомлення коміту</string>
+	<string name="git_name">Ім’я</string>
+	<string name="git_mail">Ел. пошта</string>
+	<string name="git_who_sees">Ім’я та адресу бачать усі, хто бачить репозиторій. GitHub має для вас адресу no-reply: у налаштуваннях, розділ Emails</string>
+	<string name="git_author">Автор: %s</string>
+	<string name="git_committed">Коміт створено: %s</string>
+	<string name="git_nothing_to_commit">Немає змін для коміту</string>
+	<string name="git_not_committed">Коміт не створено: %s</string>
+	<string name="git_folder_gone">папки більше немає</string>
+	<string name="git_changed_meanwhile">файли тим часом змінилися. Перегляньте список ще раз</string>
+	<plurals name="git_more_files">
+		<item quantity="one">Ще %d файл</item>
+		<item quantity="few">Ще %d файли</item>
+		<item quantity="many">Ще %d файлів</item>
+		<item quantity="other">Ще %d файлу</item>
+	</plurals>
 </resources>

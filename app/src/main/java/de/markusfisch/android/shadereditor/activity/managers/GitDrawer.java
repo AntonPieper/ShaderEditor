@@ -30,10 +30,10 @@ public interface GitDrawer {
 	void addClone(@NonNull Menu menu);
 
 	/**
-	 * Pull, where the folder at path of the library is a repository
-	 * itself; with path null, where level is in one.
+	 * Commit and Pull, where the folder at path of the library is a
+	 * repository itself; with path null, where level is in one.
 	 */
-	void addPull(@NonNull Menu menu, @Nullable String path,
+	void addActions(@NonNull Menu menu, @Nullable String path,
 			@NonNull Level level);
 
 	/**

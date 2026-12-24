@@ -99,6 +99,16 @@ final class RepoLines {
 				listing.intro(), listing.sections(), listing.notice());
 	}
 
+	/** Where the repository at path came from, or null if unknown. */
+	@Nullable
+	String address(String path) {
+		Line line = KNOWN.get(path);
+		return line == null || git.activity.getString(R.string.git_repository)
+				.equals(line.address())
+				? null
+				: line.address();
+	}
+
 	@Nullable
 	private String libraryPath(Level level) {
 		String key = git.projects.libraryKey();

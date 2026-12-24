@@ -2104,7 +2104,7 @@ public class NavigationDrawer implements ShaderList {
 		MenuCompat.setGroupDividerEnabled(items, true);
 		if (git != null) {
 			// Above the choice, set apart from it.
-			git.addPull(items, null, browser.level());
+			git.addActions(items, null, browser.level());
 		}
 		boolean pictures = ShaderEditorApp.preferences.drawerPictures();
 		items.add(1, R.string.nav_pictures, Menu.NONE, R.string.nav_pictures)
@@ -2268,7 +2268,7 @@ public class NavigationDrawer implements ShaderList {
 							.setIcon(R.drawable.ic_add);
 					if (git != null && browser.folder() != null &&
 							projects.isLibrary(browser.folder().key())) {
-						git.addPull(rowMenu, row.key(), browser.level());
+						git.addActions(rowMenu, row.key(), browser.level());
 					}
 				}
 				case RENAME -> rowMenu.add(Menu.NONE, action.ordinal(),

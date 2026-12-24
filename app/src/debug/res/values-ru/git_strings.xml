@@ -58,4 +58,32 @@
 		<item quantity="many">Pull не выполнен: %1$s и ещё %2$d изменены и здесь</item>
 		<item quantity="other">Pull не выполнен: %1$s и ещё %2$d изменены и здесь</item>
 	</plurals>
+	<string name="git_commit_more">Коммит…</string>
+	<string name="git_commit">Коммит</string>
+	<string name="git_commit_to">%1$s, в %2$s</string>
+	<string name="git_looking">Поиск изменений в %s…</string>
+	<string name="git_committing">Создание коммита…</string>
+	<string name="git_changed">изменён</string>
+	<string name="git_new">новый</string>
+	<string name="git_deleted">удалён</string>
+	<string name="git_renamed">переименован</string>
+	<string name="git_unsaved">не сохранён</string>
+	<string name="git_save">Сохранить</string>
+	<string name="git_all_files">Все файлы (%d)</string>
+	<string name="git_message">Сообщение коммита</string>
+	<string name="git_name">Имя</string>
+	<string name="git_mail">Эл. почта</string>
+	<string name="git_who_sees">Имя и адрес видят все, кто видит репозиторий. У GitHub есть для вас адрес no-reply: в настройках, раздел Emails</string>
+	<string name="git_author">Автор: %s</string>
+	<string name="git_committed">Коммит создан: %s</string>
+	<string name="git_nothing_to_commit">Нет изменений для коммита</string>
+	<string name="git_not_committed">Коммит не создан: %s</string>
+	<string name="git_folder_gone">папки больше нет</string>
+	<string name="git_changed_meanwhile">файлы тем временем изменились. Проверьте список ещё раз</string>
+	<plurals name="git_more_files">
+		<item quantity="one">Ещё %d файл</item>
+		<item quantity="few">Ещё %d файла</item>
+		<item quantity="many">Ещё %d файлов</item>
+		<item quantity="other">Ещё %d файла</item>
+	</plurals>
 </resources>
