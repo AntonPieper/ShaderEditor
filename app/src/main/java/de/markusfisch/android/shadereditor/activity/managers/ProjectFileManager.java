@@ -39,6 +39,7 @@ import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.BuiltLines;
 import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.ChosenValues;
@@ -131,7 +132,7 @@ public final class ProjectFileManager {
 		ShaderEngine.Drawn drawn(@NonNull Object picture);
 
 		// 0 while unknown.
-		int glesVersion();
+		int language();
 
 		// Whether error is of the last report, and that is of the build of
 		// preparation.
@@ -660,7 +661,7 @@ public final class ProjectFileManager {
 		OpenProject project = now.getProject();
 		// Delivered only for the texts as they are now.
 		ProjectPath at = now.getPath();
-		int gles = glesVersion();
+		int language = language();
 		BuiltLines lines = prepared.lines();
 		Preparation preparation = made.preparation();
 		// What the engine was given last is of these files: going to another
@@ -675,10 +676,10 @@ public final class ProjectFileManager {
 		// Only for what this build reported.
 		BuiltTrees.Located located = lines == null ? null : error ->
 				engine.reported(given, error)
-						? lines.located(at, error.line(), gles,
+						? lines.located(at, error.line(), language,
 						error.isMissingSemicolon()) : null;
-		editor.setBuilt(lines != null ? lines.off(at, gles) : null,
-				prepared.texts().get(at), gles, located);
+		editor.setBuilt(lines != null ? lines.off(at, language) : null,
+				prepared.texts().get(at), language, located);
 		if (stands) {
 			return;
 		}
@@ -790,13 +791,15 @@ public final class ProjectFileManager {
 
 	// Its context's once it has one, else the device's, which the context
 	// asks for first.
-	private int glesVersion() {
-		int version = engine.glesVersion();
+	private int language() {
+		int language = engine.language();
 		ActivityManager manager = activity.getSystemService(
 				ActivityManager.class);
-		return version > 0 || manager == null
-				? version
-				: manager.getDeviceConfigurationInfo().reqGlEsVersion >> 16;
+		if (language > 0 || manager == null) {
+			return language;
+		}
+		int gles = manager.getDeviceConfigurationInfo().reqGlEsVersion;
+		return CompiledSource.language(gles >> 16, gles & 0xffff);
 	}
 
 	public void onDiagnostics(@NonNull List<ProjectDiagnostic> diagnostics) {

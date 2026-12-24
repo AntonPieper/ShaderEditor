@@ -251,12 +251,12 @@ public final class BuiltTrees implements BuiltLines {
 	 * not compiled.
 	 */
 	@Override
-	public List<Integer> off(ProjectPath file, int glesVersion) {
+	public List<Integer> off(ProjectPath file, int language) {
 		Set<Integer> off = null;
 		for (Program program : programs) {
 			List<SourceLocation> origins = program.compiled.sourceMap().lines();
 			boolean compiles = CompiledSource.compiles(
-					program.compiled.version(), glesVersion);
+					program.compiled.version(), language);
 			Set<Integer> lines = new TreeSet<>();
 			boolean has = false;
 			for (int n = 0; n < origins.size(); ++n) {
@@ -292,12 +292,12 @@ public final class BuiltTrees implements BuiltLines {
 	 * twice, as a file included twice, cannot tell which the driver meant.
 	 */
 	@Override
-	public Place located(ProjectPath file, int line, int glesVersion,
+	public Place located(ProjectPath file, int line, int language,
 			boolean semicolon) {
 		Place found = null;
 		for (Program program : programs) {
 			if (!CompiledSource.compiles(program.compiled.version(),
-					glesVersion)) {
+					language)) {
 				continue;
 			}
 			List<SourceLocation> origins = program.compiled.sourceMap().lines();

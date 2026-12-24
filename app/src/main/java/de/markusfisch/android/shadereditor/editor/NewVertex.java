@@ -1,9 +1,12 @@
 package de.markusfisch.android.shadereditor.editor;
 
+import de.markusfisch.android.shadereditor.project.CompiledSource;
+import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
+import de.markusfisch.android.shadereditor.project.SourceText;
 
 /**
  * What a file starts as that is made as the vertex shader of a pass, X.vert
@@ -37,6 +40,20 @@ public final class NewVertex {
 		ProjectParseResult<ProjectPath> parsed = pass != null
 				? ProjectPath.parse(pass) : null;
 		return parsed != null && parsed.isSuccess() &&
-				files.exists(parsed.value()) ? TEXT : otherwise;
+				files.exists(parsed.value())
+				? of(files.read(parsed.value())) : otherwise;
+	}
+
+	// In the version of its pass where that is newer than 3.00: GL links
+	// only shaders of one version.
+	private static String of(ProjectFiles.Read pass) {
+		if (!(pass instanceof ProjectFiles.Content content)) {
+			return TEXT;
+		}
+		int version = CompiledSource.version(PreprocessorScan.scan(
+				SourceText.lines(SourceText.decode(content.bytes())), null));
+		return version > 300
+				? TEXT.replace("#version 300 es", "#version " + version + " es")
+				: TEXT;
 	}
 }

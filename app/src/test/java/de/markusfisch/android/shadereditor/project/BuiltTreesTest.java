@@ -280,9 +280,9 @@ public class BuiltTreesTest {
 	// error as they do.
 	private static String located(BuiltTrees trees, String file, int line,
 			boolean semicolon) {
-		BuiltTrees.Place place = trees.located(path(file), line, 3, semicolon);
+		BuiltTrees.Place place = trees.located(path(file), line, 300, semicolon);
 		BuiltTrees lines = (BuiltTrees) trees.lines();
-		assertEquals(place, lines.located(path(file), line, 3, semicolon));
+		assertEquals(place, lines.located(path(file), line, 300, semicolon));
 		for (BuiltTrees.Program program : lines.programs) {
 			assertNull(program.tree());
 		}
@@ -298,7 +298,7 @@ public class BuiltTreesTest {
 	public void aProgramTooLargeForATreeHasNoneAndBuildsAsBefore() {
 		BuiltTrees under = build(MAIN, SHAPES + lines(30_000), null);
 		assertEquals("lib/shapes.glsl:1:6-12", at(under, "main.frag", MAIN, "circle("));
-		assertEquals(List.of(7), under.off(path("main.frag"), 3));
+		assertEquals(List.of(7), under.off(path("main.frag"), 300));
 		String large = SHAPES + lines(34_000);
 		MemoryProjectFiles files = new MemoryProjectFiles();
 		files.put("main.frag", MAIN);
@@ -309,7 +309,7 @@ public class BuiltTreesTest {
 		assertTrue(built.plan().programs().get(0).lines().size() > 34_000);
 		BuiltTrees over = BuiltTrees.of(built.plan(), under);
 		assertEquals("NO_NAME", at(over, "main.frag", MAIN, "circle("));
-		assertEquals(List.of(), over.off(path("main.frag"), 3));
+		assertEquals(List.of(), over.off(path("main.frag"), 300));
 		assertTrue(over.compiles(path("main.frag")));
 		assertEquals("lib/shapes.glsl:1:6-12",
 				at(build(MAIN, SHAPES, over), "main.frag", MAIN, "circle("));

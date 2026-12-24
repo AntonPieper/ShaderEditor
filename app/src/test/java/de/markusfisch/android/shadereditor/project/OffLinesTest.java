@@ -37,10 +37,10 @@ public class OffLinesTest {
 				"#endif\n" +
 				"void main() { color = vec4(S(1.0)); }\n");
 		BuiltTrees built = built(files);
-		assertEquals(List.of(8), built.off(MAIN, 3));
+		assertEquals(List.of(8), built.off(MAIN, 300));
 		// The guard is off the second time; nothing of a file that is
 		// included is told.
-		assertEquals(List.of(), built.off(LIB, 3));
+		assertEquals(List.of(), built.off(LIB, 300));
 	}
 
 	@Test
@@ -55,9 +55,9 @@ public class OffLinesTest {
 				"#ifdef SHADER_EDITOR\n#else\nnot\n#endif\n" +
 				"void main() { color = texture(a, vec2(0.0)); }\n");
 		BuiltTrees built = built(files);
-		assertEquals(List.of(7), built.off(MAIN, 3));
+		assertEquals(List.of(7), built.off(MAIN, 300));
 		assertEquals(List.of(4), built.off(ProjectPath.parse("a.frag")
-				.value(), 3));
+				.value(), 300));
 	}
 
 	private static final String SWITCHED = """
@@ -91,7 +91,7 @@ public class OffLinesTest {
 		Document document = new Document(Text.of(SWITCHED));
 		DimmedLines dimmed = new DimmedLines(document, () -> asked = true);
 		assertTrue(dimmed.set(document.text(),
-				BuiltTrees.of(preparation.plan(), null).off(MAIN, 3)));
+				BuiltTrees.of(preparation.plan(), null).off(MAIN, 300)));
 		assertEquals("______X______X___", marked(dimmed, document));
 		int at = SWITCHED.indexOf("AA 1") + 3;
 		document.replace(at, at + 1, Text.of("2"));
@@ -104,7 +104,7 @@ public class OffLinesTest {
 		assertEquals("________X____X___", marked(dimmed, document));
 		files.put("main.frag", document.text().toString());
 		assertEquals(BuiltTrees.of(prepared(files).plan(), null)
-				.off(MAIN, 3), off);
+				.off(MAIN, 300), off);
 	}
 
 	@Test
@@ -116,7 +116,7 @@ public class OffLinesTest {
 		Document document = new Document(Text.of(SWITCHED));
 		DimmedLines dimmed = new DimmedLines(document, () -> asked = true);
 		dimmed.set(document.text(),
-				BuiltTrees.of(preparation.plan(), null).off(MAIN, 3));
+				BuiltTrees.of(preparation.plan(), null).off(MAIN, 300));
 		document.replace(0, 0, Text.of("// note\n"));
 		assertTrue(asked);
 		assertEquals("_______X______X___", marked(dimmed, document));
@@ -154,9 +154,9 @@ public class OffLinesTest {
 		ProjectPath a = ProjectPath.parse("a.frag").value();
 		Preparation preparation = prepared(files);
 		BuiltTrees built = BuiltTrees.of(preparation.plan(), null);
-		assertEquals(List.of(5), built.off(a, 3));
-		assertEquals(List.of(), built.off(a, 2));
-		assertEquals(List.of(4), built.off(MAIN, 2));
+		assertEquals(List.of(5), built.off(a, 300));
+		assertEquals(List.of(), built.off(a, 100));
+		assertEquals(List.of(4), built.off(MAIN, 100));
 		String edited = pass.replace("#if 0", "#if 1 - 1");
 		assertEquals(List.of(), off(files, MAIN, a, edited, 2));
 		assertEquals(List.of(5), off(files, MAIN, a, edited, 3));
@@ -177,7 +177,7 @@ public class OffLinesTest {
 						BuiltinNames.ALL), edited, entry, ProjectLimits.DEFAULT,
 				BuiltinNames.ALL);
 		return programs == null ? List.of()
-				: BuiltTrees.of(programs, null).off(path, gles);
+				: BuiltTrees.of(programs, null).off(path, CompiledSource.language(gles, 0));
 	}
 
 	private static Preparation prepared(MemoryProjectFiles files) {
@@ -224,7 +224,7 @@ public class OffLinesTest {
 				out vec4 o;
 				void main() { o = vec4(0.0); }
 				""");
-		assertEquals(List.of(4, 10, 14), built(files).off(MAIN, 3));
+		assertEquals(List.of(4, 10, 14), built(files).off(MAIN, 300));
 	}
 
 	private static BuiltTrees built(MemoryProjectFiles files) {

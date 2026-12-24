@@ -447,7 +447,8 @@ public final class GlslCompletion {
 		scopes.add(words, prefix, place, limit);
 		List<String> language = GlslWords.matching(prefix);
 		for (int i = language.size(); i-- > 0; ) {
-			if (!stage.has(language.get(i))) {
+			if (!stage.has(language.get(i)) ||
+					!ShaderTree.has(language.get(i), scopes.version)) {
 				language.remove(i);
 			}
 		}
@@ -476,7 +477,7 @@ public final class GlslCompletion {
 	// look at every declaration. Immutable.
 	public static final class Scopes {
 		public static final Scopes NONE = new Scopes(new ArrayList<>(),
-				new HashMap<>(), new HashMap<>());
+				new HashMap<>(), new HashMap<>(), 100);
 
 		// parameters: of a function's head, each null if one of them has
 		// no name.
@@ -489,10 +490,13 @@ public final class GlslCompletion {
 		// by its name.
 		private final Map<Object, Map<String, String>> fields;
 		final Map<String, String> aliases;
+		// Of the text, which decides the words of the language.
+		private final int version;
 
 		private Scopes(List<Declared> declared,
 				Map<Object, Map<String, String>> fields,
-				Map<String, String> aliases) {
+				Map<String, String> aliases, int version) {
+			this.version = version;
 			this.declared = declared;
 			this.fields = fields;
 			this.aliases = aliases;
@@ -545,7 +549,8 @@ public final class GlslCompletion {
 				}
 			});
 			Collections.sort(declared, (a, b) -> a.name.compareTo(b.name));
-			return new Scopes(declared, fields, tree.oneWordMacros());
+			return new Scopes(declared, fields, tree.oneWordMacros(),
+					tree.version());
 		}
 
 		// Adds the names that start with prefix and are seen at offset
