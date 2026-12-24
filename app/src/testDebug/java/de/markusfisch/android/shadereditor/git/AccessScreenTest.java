@@ -240,10 +240,9 @@ public class AccessScreenTest {
 		}
 	}
 
-	// Pull is offered where it helps: not to a phone with commits of its own.
+	// Pull alone where the phone has no commits of its own.
 	@Test
-	public void aPushThatIsBehindOffersPullOnlyWhereItHelps()
-			throws Exception {
+	public void aPushThatIsBehindOffersWhatHelps() throws Exception {
 		try (SshGitServer server = new SshGitServer(served, "EC", 0)) {
 			String url = server.url("sky.git");
 			for (String name : new String[]{"one", "two"}) {
@@ -260,15 +259,15 @@ public class AccessScreenTest {
 			until("the host's key shown", () -> message().contains("SHA256:"));
 			confirm().performClick();
 			untilTold("Pushed");
-			String both = "127.0.0.1 and this phone both have new commits. " +
-					"Your commits stay here.";
 			first.pull.push("two");
 			untilTold("Not pushed");
-			assertEquals("Not pushed: " + both, told());
-			assertEquals(View.GONE, action().getVisibility());
-			first.pull.start("two");
+			assertEquals("Not pushed: 127.0.0.1 and this phone both have new " +
+					"commits. Your commits stay here.", told());
+			assertEquals("Pull and push", action().getText().toString());
+			action().performClick();
 			untilTold("Not pulled");
-			assertEquals("Not pulled: " + both, told());
+			assertEquals("Not pulled: the history there has no commit in " +
+					"common with the one here", told());
 
 			// Without any of its own.
 			File one = new File(first.library, "one");
