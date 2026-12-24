@@ -30,6 +30,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.ArrayList;
 
 import de.markusfisch.android.shadereditor.R;
@@ -252,12 +253,17 @@ public class FirstStepsScreenTest {
 		Assume.assumeTrue("the bar with the name is not there yet",
 				names != 0);
 		screen.visible();
-		// A first start shows the picture; Back brings the bar.
-		activity.getOnBackPressedDispatcher().onBackPressed();
+		// A first start shows the picture in Full screen: leave it.
+		Frame frame = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(activity, "screen"), "frame");
+		frame.fullScreen().end();
 		Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
 		activity.findViewById(names).performClick();
 		String wallpaper = activity.getString(R.string.wallpaper);
 		Screens.until("a button says " + wallpaper, () -> {
+			// The sheet slides up.
+			Shadows.shadowOf(android.os.Looper.getMainLooper())
+					.idleFor(Duration.ofMillis(60));
 			ArrayList<View> found = new ArrayList<>();
 			activity.getWindow().getDecorView().findViewsWithText(found,
 					wallpaper, View.FIND_VIEWS_WITH_TEXT);
