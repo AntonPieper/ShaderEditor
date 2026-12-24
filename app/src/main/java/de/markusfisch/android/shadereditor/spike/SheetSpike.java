@@ -71,7 +71,13 @@ public final class SheetSpike {
 		// A hole all the way; the small still fades in near the bar.
 		HOLE,
 		// Each frame of the engine copied into a TextureView.
-		MIRROR
+		MIRROR,
+		// A bitmap of 576 pixels' width, there before the finger comes,
+		// grows; the running surface shows through once the sheet stands,
+		// in 100 ms.
+		KEPT,
+		// The same, over the last fifth of the way.
+		KEPTWAY
 	}
 
 	// What the shader does while the sheet moves.
@@ -290,7 +296,7 @@ public final class SheetSpike {
 			lines.addView(line);
 		}
 		rest.addView(lines);
-		rest.setVisibility(View.INVISIBLE);
+		rest.setAlpha(0f);
 		sheet.addView(rest);
 
 		behavior.setGestureInsetBottomIgnored(true);
@@ -367,7 +373,7 @@ public final class SheetSpike {
 						new IntentFilter("sheet.spike"),
 						ContextCompat.RECEIVER_EXPORTED);
 				if (!open) {
-					capture(6, null);
+					capture(less(), null);
 				}
 			}
 
@@ -442,7 +448,7 @@ public final class SheetSpike {
 		if (shaders.hasShaderSettled() && (same || shaders.given() != before)) {
 			// A shader in a folder opens as its picture alone.
 			showCode.run();
-			afterGl(30, () -> capture(6, () -> log("opened, code " +
+			afterGl(30, () -> capture(less(), () -> log("opened, code " +
 					(editor.isCodeShown() ? "shown" : "HIDDEN"))));
 		} else {
 			afterFrames(1, () -> drawn(before, same));
@@ -531,11 +537,17 @@ public final class SheetSpike {
 		name.setTranslationY(mix((px(BAR_DP) - name.getHeight()) / 2f,
 				wide ? big[1] + px(12) : under, wide ? p : early));
 		fade(buttons, 1 - p / .2f);
-		fade(rest, (p - .4f) / .6f);
+		// Never invisible: only with a visible list in it does Material take
+		// a flick whose first move is already above the bar.
+		rest.setAlpha(Math.min(1, Math.max(0, (p - .4f) / .6f)));
 		rest.setTranslationY((1 - p) * px(48));
 		scrim.setVisibility(p > 0 ? View.VISIBLE : View.INVISIBLE);
 		scrim.setAlpha(.7f * p);
-		if (picture == Picture.HOLE || picture == Picture.MIRROR) {
+		if (picture == Picture.KEPTWAY) {
+			still.setAlpha(Math.min(1, (1 - p) / .2f));
+		}
+		if (picture == Picture.HOLE || picture == Picture.MIRROR ||
+				picture == Picture.KEPTWAY) {
 			// Bright as the sheet opens, dim behind the code when shut.
 			shaders.limitPicture(Math.round(mix(ceiling(),
 					PictureLimit.NONE, Math.min(1, p * 2))), false);
@@ -549,6 +561,14 @@ public final class SheetSpike {
 		alpha = Math.min(1, Math.max(0, alpha));
 		view.setAlpha(alpha);
 		view.setVisibility(alpha > 0 ? View.VISIBLE : View.INVISIBLE);
+	}
+
+	private static boolean kept() {
+		return picture == Picture.KEPT || picture == Picture.KEPTWAY;
+	}
+
+	private int less() {
+		return kept() ? 0 : 6;
 	}
 
 	private static float mix(float from, float to, float t) {
@@ -591,6 +611,26 @@ public final class SheetSpike {
 				hole.setVisibility(View.VISIBLE);
 				still.setVisibility(View.VISIBLE);
 			}
+			case KEPT -> {
+				hole.setVisibility(open ? View.VISIBLE : View.INVISIBLE);
+				if (open) {
+					still.setVisibility(View.VISIBLE);
+					still.animate().alpha(1).setDuration(100)
+							.withEndAction(() -> {
+						if (moving) {
+							hole.setVisibility(View.INVISIBLE);
+							shaders.limitPicture(ceiling(), false);
+						}
+					});
+				} else {
+					still.animate().cancel();
+					still.setAlpha(1f);
+				}
+			}
+			case KEPTWAY -> {
+				hole.setVisibility(View.VISIBLE);
+				still.setVisibility(View.VISIBLE);
+			}
 			case MIRROR -> mirrorView.setVisibility(View.VISIBLE);
 			default -> {
 			}
@@ -612,8 +652,23 @@ public final class SheetSpike {
 			mirrorView.setVisibility(View.INVISIBLE);
 			still.setVisibility(View.VISIBLE);
 			still.setAlpha(1f);
+			still.animate().cancel();
 			shaders.limitPicture(ceiling(), false);
 			run();
+			if (kept()) {
+				// For the next pull, as the app keeps it anyway.
+				capture(0, null);
+			}
+			return;
+		}
+		if (picture == Picture.KEPT) {
+			run();
+			// Bright under the bitmap, which lies over all of it.
+			shaders.limitPicture(PictureLimit.NONE, false);
+			afterGl(3, () -> {
+				hole.setVisibility(View.VISIBLE);
+				still.animate().alpha(0).setDuration(100);
+			});
 			return;
 		}
 		if (picture != Picture.STILL) {
@@ -657,7 +712,9 @@ public final class SheetSpike {
 				(height - big[1] - big[3]) / (float) height,
 				big[2] / (float) width, big[3] / (float) height};
 		long asked = System.nanoTime();
-		surface.getEngine().requestStill(big[2] / less, big[3] / less, cut,
+		int wide = less == 0 ? 576 : big[2] / less;
+		int high = wide * big[3] / big[2];
+		surface.getEngine().requestStill(wide, high, cut,
 				bitmap -> sheet.post(() -> {
 					frames.still(System.nanoTime() - asked);
 					if (bitmap != null) {
