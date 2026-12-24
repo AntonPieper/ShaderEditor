@@ -422,9 +422,28 @@ public final class LibraryScreen implements ShaderScreen {
 					if (drawer != null) {
 						drawer.reread(key);
 					}
-				}, path -> {
-					if (drawer != null && open instanceof ProjectFile file) {
-						drawer.delete(files.key(), file.getProject(), path);
+				}, new StateOpening.Host() {
+					@Override
+					public void show(@NonNull String key,
+							@NonNull ProjectPath path) {
+						openFile(key, path, false);
+						started();
+					}
+
+					@Override
+					public void started() {
+						if (drawer != null) {
+							drawer.close();
+						}
+					}
+
+					@Override
+					public void delete(@NonNull String key,
+							@NonNull ProjectPath path) {
+						OpenProject project = holds.held(key);
+						if (project != null && drawer != null) {
+							drawer.delete(key, project, path);
+						}
 					}
 				});
 		looks = new LibraryLooks(activity, holds.projects(), shaderViewManager,
@@ -1814,6 +1833,12 @@ public final class LibraryScreen implements ShaderScreen {
 							@Nullable Bundle from, @Nullable OpenedFrom list) {
 						openFile(key, path, single, from, list);
 						return true;
+					}
+
+					@Override
+					public void onOpenState(@NonNull String key,
+							@NonNull ProjectPath path) {
+						states.openFile(key, path);
 					}
 
 					@Override

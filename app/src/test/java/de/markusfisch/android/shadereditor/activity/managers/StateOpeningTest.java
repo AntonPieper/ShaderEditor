@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -107,6 +108,31 @@ public class StateOpeningTest {
 				"Pond"));
 		assertTrue(StateOpening.isOther(files, "Pond/Sand/main.frag", main,
 				"Pond"));
+	}
+
+	@Test
+	public void aStateIsOpenedInTheShaderItIsFrom() throws IOException {
+		folder.newFolder("Pond");
+		file("Pond/main.frag", 1000);
+		file("Pond/rain.frag", 1000);
+		var state = ProjectPath.of("Pond/Pond 1.state");
+		var rain = ProjectPath.of("Pond/rain.frag");
+		// The folder was renamed since.
+		assertEquals(POND, shaderOf(state, "Lake/main.frag", rain));
+		assertEquals(POND, shaderOf(state, "Lake/main.frag", null));
+		// The file was: what runs beside it may be it.
+		assertEquals(rain, shaderOf(state, "Pond/old.frag", rain));
+		assertNull(shaderOf(state, "Pond/old.frag",
+				ProjectPath.of("Sea/main.frag")));
+		assertNull(shaderOf(state, null, null));
+		assertNull(shaderOf(state, "Pond/..", null));
+	}
+
+	private ProjectPath shaderOf(ProjectPath state, String from,
+			ProjectPath running) {
+		return StateOpening.shaderOf(
+				new DirectoryProjectFiles(folder.getRoot()), state, from,
+				running);
 	}
 
 	private boolean other(String from, String running) {
