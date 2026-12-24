@@ -148,11 +148,16 @@ public class PauseFollowsShaderTest {
 			// The next is tapped while the one paused has yet to run on the
 			// screen made again.
 			CountDownLatch held = hold();
-			screen.recreate();
-			Screens.awaitFirstFile(screen);
-			assertNull(running());
-			tap("two.frag");
-			held.countDown();
+			try {
+				screen.recreate();
+				Screens.awaitFirstFile(screen);
+				assertNull(running());
+				tap("two.frag");
+			} finally {
+				// Held for good, the queue all projects share would let
+				// no later test end.
+				held.countDown();
+			}
 		} else {
 			tap("two.frag");
 		}
