@@ -184,12 +184,28 @@ final class StateWorld extends ExternalResource {
 	}
 
 	void open(String name) {
+		open(file().getProject().id(), name);
+	}
+
+	void open(String key, String name) {
 		ProjectPath path = ProjectPath.of(name);
 		ProjectFileManager files = field(library(), "files");
-		files.open(files.key(), path, false);
-		until(() -> name.equals(shown()) &&
+		files.open(key, path, false);
+		until(() -> key.equals(files.key()) && name.equals(shown()) &&
 				path.equals(file().getProject().running()));
 		work();
+	}
+
+	// The key of dir, opened as a folder from elsewhere.
+	String openFolder(File dir) {
+		Projects.Opened[] got = {null};
+		new Projects(screen.get()).openDirectory(dir, opened ->
+				got[0] = opened);
+		until(() -> got[0] != null);
+		String key = got[0].project().id();
+		got[0].project().close();
+		work();
+		return key;
 	}
 
 	void write(String path, String text) throws IOException {
