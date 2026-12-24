@@ -415,6 +415,7 @@ public class LookSheetTest {
 		int[] at = new int[2];
 		code.getLocationInWindow(at);
 		drag(root, at[0] + 200, at[1] + 100, dx, dy);
+		lift(root);
 		int[] now = new int[2];
 		code.getLocationInWindow(now);
 		assertEquals(at[0], now[0]);
@@ -426,6 +427,16 @@ public class LookSheetTest {
 		code.getLocationInWindow(now);
 		folderLine.getLocationInWindow(now);
 		assertTrue(now[0] - at[0] + now[1] - at[1] > 100);
+		lift(root);
+	}
+
+	// A finger left down would keep the screen in memory after its test.
+	private static void lift(View root) {
+		long now = SystemClock.uptimeMillis();
+		MotionEvent event = MotionEvent.obtain(now, now,
+				MotionEvent.ACTION_CANCEL, 0, 0, 0);
+		root.dispatchTouchEvent(event);
+		event.recycle();
 	}
 
 	private static void drag(View root, int x, int y, int dx, int dy) {
