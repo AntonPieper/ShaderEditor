@@ -11,6 +11,7 @@ import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.CompoundButton;
 import android.widget.EditText;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -39,6 +40,23 @@ public final class RenameDialog {
 
 		/** Return whether the check box of also is checked. */
 		boolean also();
+
+		/** Say message above the field, where one was given to show. */
+		void say(@Nullable CharSequence message);
+
+		/** Keep the room of the message and the check box while empty. */
+		void holdRoom();
+
+		/** Take no other input until {@link #confirm}. */
+		void await();
+
+		/** Confirm the name in the field. */
+		void confirm();
+
+		@NonNull
+		String name();
+
+		void onDismiss(@NonNull Runnable gone);
 
 		void dismiss();
 	}
@@ -115,9 +133,13 @@ public final class RenameDialog {
 		dialog.show();
 		nameView.requestFocus();
 		View rename = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+		TextView told = dialog.findViewById(android.R.id.message);
 		Shown shown = new Shown() {
+			private boolean room;
+
 			@Override
 			public void fail(@NonNull String reason) {
+				nameView.setEnabled(true);
 				nameLayout.setError(reason);
 				rename.setEnabled(false);
 			}
@@ -125,7 +147,54 @@ public final class RenameDialog {
 			@Override
 			public void tells(@Nullable CharSequence also) {
 				alsoView.setText(also);
-				alsoView.setVisibility(also != null ? View.VISIBLE : View.GONE);
+				alsoView.setVisibility(also != null ? View.VISIBLE
+						: room ? View.INVISIBLE : View.GONE);
+			}
+
+			@Override
+			public void say(@Nullable CharSequence message) {
+				if (told != null) {
+					told.setText(message);
+					if (message == null && !room) {
+						told.setVisibility(View.GONE);
+					}
+				}
+			}
+
+			@Override
+			public void holdRoom() {
+				room = true;
+				if (told != null) {
+					told.setMinLines(3);
+					told.setAccessibilityLiveRegion(
+							View.ACCESSIBILITY_LIVE_REGION_POLITE);
+				}
+				alsoView.setMinLines(2);
+				alsoView.setVisibility(View.INVISIBLE);
+			}
+
+			@Override
+			public void await() {
+				nameView.setEnabled(false);
+				rename.setEnabled(false);
+			}
+
+			@Override
+			public void confirm() {
+				nameView.setEnabled(true);
+				rename.setEnabled(true);
+				rename.performClick();
+			}
+
+			@Override
+			@NonNull
+			public String name() {
+				return nameView.getText().toString().trim();
+			}
+
+			@Override
+			public void onDismiss(@NonNull Runnable gone) {
+				dialog.setOnDismissListener(d -> gone.run());
 			}
 
 			@Override

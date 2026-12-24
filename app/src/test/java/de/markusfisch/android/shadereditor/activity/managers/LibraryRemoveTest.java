@@ -176,13 +176,22 @@ public class LibraryRemoveTest {
 
 	private AlertDialog asked() {
 		actions.remove(projects.libraryKey(), project, NOISE);
-		until(() -> ShadowDialog.getLatestDialog() != null);
-		return (AlertDialog) ShadowDialog.getLatestDialog();
+		AlertDialog question = (AlertDialog) ShadowDialog.getLatestDialog();
+		View delete = question.getButton(DialogInterface.BUTTON_POSITIVE);
+		// A folder waits for what the question tells; the wallpaper is
+		// asked first.
+		until(delete::isEnabled);
+		return question;
 	}
 
 	private static String message(AlertDialog question) {
-		TextView message = question.findViewById(android.R.id.message);
-		return message.getText().toString();
+		StringBuilder said = new StringBuilder();
+		for (int id : new int[]{android.R.id.message, R.id.wallpaper,
+				R.id.used_by}) {
+			TextView line = question.findViewById(id);
+			said.append(line.getText()).append('\n');
+		}
+		return said.toString();
 	}
 
 	@Test

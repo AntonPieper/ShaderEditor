@@ -518,6 +518,7 @@
 	<string name="nav_used_by">%s сейчас работает и использует этот файл.</string>
 	<string name="nav_read_by">Используется в %s</string>
 	<string name="nav_read_by_more">Используется в %1$s и ещё в %2$d</string>
+	<string name="nav_reading_by">Выясняется, какие файлы используют этот…</string>
 	<string name="nav_read_by_unknown">Папка слишком большая, чтобы узнать, какие файлы используют этот</string>
 	<string name="nav_cannot_rename">Не удалось переименовать %1$s: %2$s</string>
 	<string name="nav_cannot_move">Не удалось переместить %1$s: %2$s</string>

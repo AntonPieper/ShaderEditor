@@ -1834,6 +1834,16 @@ public final class OpenProject {
 		});
 	}
 
+	/** Tell done whether deleting what is at path now would keep its Undo. */
+	public void undoable(ProjectPath path, Callback<Boolean> done) {
+		worker.execute(orElse(() -> {
+			// As a deletion keeps it: a file that can be read, no folder.
+			boolean kept = store.read(path, Document.MAX_BYTES)
+					instanceof Content;
+			main.execute(() -> done.done(kept));
+		}, () -> main.execute(() -> done.done(false))));
+	}
+
 	/**
 	 * Put back the file undo is of, where there is none now; else it is
 	 * refused and nothing happens. Text typed in since the deletion stays,
@@ -2462,6 +2472,19 @@ public final class OpenProject {
 	 * folders, and tells nothing, once it is not wanted.
 	 */
 	public void folderTexts(Wanted wanted, Callback<FolderTexts> done) {
+		folderTexts(wanted, false, () -> {
+		}, done);
+	}
+
+	// How much a reading of who names a file looks at before it says so.
+	static final int LOOKED_FILES = 5_000;
+	private static final long LOOKED_BYTES = 32L * 1024 * 1024;
+
+	// names: only what can name others, the GLSL files. beyond runs on
+	// main, once, when there is more than the two bounds; the reading goes
+	// on while it is wanted.
+	private void folderTexts(Wanted wanted, boolean naming, Runnable beyond,
+			Callback<FolderTexts> done) {
 		Map<ProjectPath, Text> snapshot = snapshot();
 		Set<ProjectPath> journaled = journaled();
 		Edited files = new Edited(snapshot, journaled);
@@ -2477,18 +2500,32 @@ public final class OpenProject {
 			// Of all that is kept: many small texts take what a large one does.
 			Room room = new Room();
 			boolean full = false;
+			long bytes = 0;
+			boolean[] told = {false};
+			// Asked at every folder and file, so it also counts them.
+			Wanted counted = () -> {
+				if (!told[0] && paths.size() > LOOKED_FILES) {
+					told[0] = true;
+					main.execute(beyond);
+				}
+				return wanted.wanted();
+			};
 			if (lone != null) {
 				paths.add(lone);
 			} else {
-				collect(wanted, walk, null, paths, unread);
+				collect(counted, walk, null, paths, unread);
 			}
 			int walked = paths.size();
 			Set<ProjectPath> seen = new HashSet<>(paths);
 			for (int i = 0; i < paths.size(); ++i) {
-				if (!wanted.wanted()) {
+				if (!counted.wanted()) {
 					return;
 				}
 				ProjectPath path = paths.get(i);
+				if (naming && ShaderLanguage.of(path.toString()) !=
+						ShaderLanguage.GLSL) {
+					continue;
+				}
 				if (full) {
 					// Each would be refused after a collection of its own.
 					if (i < walked || walking.exists(path)) {
@@ -2499,13 +2536,26 @@ public final class OpenProject {
 				ProjectFiles.Read got;
 				Text read;
 				try {
-					byte[] head = snapshot.containsKey(path) ||
-							journaled.contains(path)
-							? null : walk.head(path, FileKind.HEAD);
+					boolean stored = !snapshot.containsKey(path) &&
+							!journaled.contains(path);
+					// A file that is only named may be a large picture; a
+					// walked one is opened once.
+					byte[] head = stored && i >= walked
+							? walk.head(path, FileKind.HEAD) : null;
 					if (head != null && FileKind.picture(head) != null) {
 						continue;
 					}
 					got = walking.read(path);
+					if (stored && got instanceof Content content) {
+						if (FileKind.picture(content.bytes()) != null) {
+							continue;
+						}
+						bytes += content.bytes().length;
+						if (!told[0] && bytes > LOOKED_BYTES) {
+							told[0] = true;
+							main.execute(beyond);
+						}
+					}
 					read = textOf(got);
 					if (read != null && !snapshot.containsKey(path)) {
 						// Two bytes a character, and its lines.
@@ -2578,9 +2628,19 @@ public final class OpenProject {
 	 */
 	public void readers(ProjectPath path, Wanted wanted,
 			Callback<Readers> done) {
+		readers(path, wanted, () -> {
+		}, done);
+	}
+
+	/**
+	 * The same, and beyond runs once the folder is more than is quickly
+	 * looked through; who stops wanting it then does not learn it.
+	 */
+	public void readers(ProjectPath path, Wanted wanted, Runnable beyond,
+			Callback<Readers> done) {
 		ProjectPath entry = running;
 		ProjectPath other = ShaderLanguage.besideOf(path);
-		folderTexts(wanted, folder -> worker.execute(() -> {
+		folderTexts(wanted, true, beyond, folder -> worker.execute(() -> {
 			// Asked of the storage: known also where the texts do not fit.
 			ProjectPath beside = other != null && store.exists(other)
 					? other : null;

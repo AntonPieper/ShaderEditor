@@ -477,6 +477,7 @@
 	<string name="nav_used_by">正在运行的 %s 使用此文件。</string>
 	<string name="nav_read_by">被 %s 使用</string>
 	<string name="nav_read_by_more">被 %1$s 及另外 %2$d 个使用</string>
+	<string name="nav_reading_by">正在查找哪些文件使用此文件…</string>
 	<string name="nav_read_by_unknown">文件夹太大，无法查找哪些文件使用了此文件</string>
 	<string name="nav_cannot_rename">无法重命名 %1$s：%2$s</string>
 	<string name="nav_cannot_move">无法移动 %1$s：%2$s</string>

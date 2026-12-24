@@ -79,6 +79,8 @@ final class FolderChooser {
 	private final View view;
 	private final TextView use;
 	private boolean library;
+	private Runnable gone = () -> {
+	};
 	private final TextView refused;
 	private final View newFolder;
 	private final ProjectHolds holds;
@@ -196,6 +198,7 @@ final class FolderChooser {
 		dialog.setContentView(view);
 		dialog.setOnDismissListener(d -> {
 			browser.destroy();
+			gone.run();
 			host.onDismissed();
 		});
 		fill(context);
@@ -299,6 +302,16 @@ final class FolderChooser {
 
 	void dismiss() {
 		dialog.dismiss();
+	}
+
+	/** Run gone once it closed. */
+	void onGone(@NonNull Runnable gone) {
+		this.gone = gone;
+	}
+
+	/** Whether it is open, at level. */
+	boolean shows(@NonNull Level level) {
+		return dialog.isShowing() && level.equals(browser.level());
 	}
 
 	// As high on every level, so that nothing moves from one to the next.
