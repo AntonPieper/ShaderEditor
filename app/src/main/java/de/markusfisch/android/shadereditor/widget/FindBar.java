@@ -39,17 +39,23 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
 /**
- * Find in the file shown, at the top. What it shows is one
+ * Find in the file shown, at the foot. What it shows is one
  * {@link State}, changed only through set(). The matches are counted off
  * the main thread, and a newer query or edit cancels the count. Closed, it
  * listens to nothing, so typing in the code costs it nothing.
  */
 public class FindBar extends LinearLayout {
-	/** The list of what is wrong with the shader, for the menu. */
-	public interface Errors {
-		boolean any();
+	/** What the menu leads to besides. */
+	public interface Host {
+		/** Whether something is wrong with the shader. */
+		boolean hasErrors();
 
-		void show();
+		void showErrors();
+
+		boolean canGoTo();
+
+		/** Ask for a line to go to. */
+		void goTo();
 	}
 
 	// matches is null while they are counted; current is -1 for none and
@@ -116,9 +122,7 @@ public class FindBar extends LinearLayout {
 	@Nullable
 	private Document document;
 	@Nullable
-	private View standIn;
-	@Nullable
-	private Errors errors;
+	private Host host;
 	// Where a query looks for its first match from: the caret when Find
 	// opened, then where Next, Previous or a tap went. Typing does not move
 	// it, so a query shows the same match whatever was typed before it.
@@ -289,8 +293,8 @@ public class FindBar extends LinearLayout {
 		return true;
 	}
 
-	public void setErrors(@NonNull Errors errors) {
-		this.errors = errors;
+	public void setHost(@NonNull Host host) {
+		this.host = host;
 	}
 
 	public void setOnOpenChanged(@Nullable Runnable changed) {
@@ -319,7 +323,7 @@ public class FindBar extends LinearLayout {
 	}
 
 	public void restore(@NonNull Bundle state, @NonNull CodeView code,
-			@NonNull View standIn, boolean keyboard) {
+			boolean keyboard) {
 		matchCase = state.getBoolean(MATCH_CASE);
 		wholeWord = state.getBoolean(WHOLE_WORD);
 		replacement.setText(state.getString(REPLACEMENT));
@@ -328,7 +332,7 @@ public class FindBar extends LinearLayout {
 		// Not open yet, so this does not search.
 		field.setText(state.getString(QUERY));
 		// A keyboard that was up comes back where the typing was.
-		open(code, standIn, true, state.getBoolean(REPLACING), keyboard,
+		open(code, true, state.getBoolean(REPLACING), keyboard,
 				state.getBoolean(IN_CODE)
 						? code
 						: state.getBoolean(TYPING_REPLACEMENT)
@@ -357,14 +361,14 @@ public class FindBar extends LinearLayout {
 
 	// Starts with the selection when it is short and in one line; else with
 	// the last query.
-	public void open(@NonNull CodeView code, @NonNull View standIn) {
-		open(code, standIn, false, false, true, field);
+	public void open(@NonNull CodeView code) {
+		open(code, false, false, true, field);
 	}
 
 	// Opens as it was if again, else as open says. typing gets the focus,
 	// and the keyboard if keyboard says so.
-	private void open(@NonNull CodeView code, @NonNull View standIn,
-			boolean again, boolean replacing, boolean keyboard,
+	private void open(@NonNull CodeView code, boolean again,
+			 boolean replacing, boolean keyboard,
 			@NonNull View typing) {
 		if (state.open()) {
 			field.requestFocus();
@@ -372,7 +376,6 @@ public class FindBar extends LinearLayout {
 			return;
 		}
 		this.code = code;
-		this.standIn = standIn;
 		code.setOnDocumentShown(this::documentShown);
 		listen(code.getDocument());
 		Document.Selection selection = document.selection();
@@ -402,9 +405,7 @@ public class FindBar extends LinearLayout {
 			search();
 		}
 		field.selectAll();
-		setPadding(standIn.getPaddingLeft(), standIn.getPaddingTop(),
-				standIn.getPaddingRight(), getPaddingBottom());
-		swap(standIn, this);
+		fadeIn();
 		// The keys of a keyboard go there from now on.
 		typing.requestFocus();
 		if (keyboard) {
@@ -440,9 +441,7 @@ public class FindBar extends LinearLayout {
 				shown.requestFocus();
 			}
 		}
-		if (standIn != null) {
-			swap(this, standIn);
-		}
+		setVisibility(GONE);
 	}
 
 	private void set(@NonNull State state) {
@@ -830,13 +829,14 @@ public class FindBar extends LinearLayout {
 	}
 
 	// Return whether the menu fits in the room the popup gets: what the
-	// window shows below anchor, which an open keyboard shortens.
+	// window shows below or above anchor, which an open keyboard shortens.
 	private boolean menuFits(@NonNull View anchor) {
 		Rect shown = new Rect();
 		anchor.getWindowVisibleDisplayFrame(shown);
 		int[] at = new int[2];
 		anchor.getLocationOnScreen(at);
-		int room = shown.bottom - at[1] - anchor.getHeight();
+		int room = Math.max(at[1] - shown.top,
+				shown.bottom - at[1] - anchor.getHeight());
 		float dp = getResources().getDisplayMetrics().density;
 		TypedValue value = new TypedValue();
 		float entry = getContext().getTheme().resolveAttribute(
@@ -845,12 +845,16 @@ public class FindBar extends LinearLayout {
 				? value.getDimension(getResources().getDisplayMetrics())
 				: 48 * dp;
 		// The entries, and the list's padding above and below them.
-		int entries = hasErrors() ? 4 : 3;
+		int entries = 3 + (hasErrors() ? 1 : 0) + (goesTo() ? 1 : 0);
 		return entries * entry + 16 * dp <= room;
 	}
 
 	private boolean hasErrors() {
-		return errors != null && errors.any();
+		return host != null && host.hasErrors();
+	}
+
+	private boolean goesTo() {
+		return host != null && host.canGoTo();
 	}
 
 	// Show the menu; with sentAway, the keyboard comes back when it
@@ -864,6 +868,9 @@ public class FindBar extends LinearLayout {
 				.setCheckable(true).setChecked(wholeWord);
 		popup.getMenu().add(0, R.string.replace, 0, R.string.replace)
 				.setCheckable(true).setChecked(state.replacing());
+		if (goesTo()) {
+			popup.getMenu().add(1, R.string.go_to, 1, R.string.go_to);
+		}
 		// The state of the shader is hidden by the keyboard and Find, so the
 		// list of errors is one tap away here.
 		if (hasErrors()) {
@@ -875,7 +882,13 @@ public class FindBar extends LinearLayout {
 			if (id == R.string.show_errors) {
 				// Their list opens in place of typing.
 				typeOn[0] = false;
-				errors.show();
+				host.showErrors();
+				return true;
+			} else if (id == R.string.go_to) {
+				// The line asked for is not one of the matches'.
+				typeOn[0] = false;
+				close();
+				host.goTo();
 				return true;
 			} else if (id == R.string.replace) {
 				boolean replacing = !state.replacing();
@@ -920,17 +933,12 @@ public class FindBar extends LinearLayout {
 		});
 	}
 
-	// Puts in in the place of out and fades its content in. At once, so
-	// that a key typed right after Ctrl+F goes to the field and not over
-	// the selection in the code.
-	private static void swap(@NonNull View out, @NonNull View in) {
-		out.setVisibility(GONE);
-		in.setVisibility(VISIBLE);
-		if (!(in instanceof ViewGroup content)) {
-			return;
-		}
-		for (int i = content.getChildCount(); i-- > 0; ) {
-			View child = content.getChildAt(i);
+	// Shows its ground at once, so that a key typed right after Ctrl+F goes
+	// to the field and not over the selection in the code.
+	private void fadeIn() {
+		setVisibility(VISIBLE);
+		for (int i = getChildCount(); i-- > 0; ) {
+			View child = getChildAt(i);
 			child.setAlpha(0);
 			child.animate().alpha(1).setDuration(FADE_IN);
 		}

@@ -1,11 +1,9 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import android.content.res.Configuration;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewStub;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -28,7 +26,7 @@ import de.markusfisch.android.shadereditor.widget.ControlPanel;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 
 /**
- * What stands at the foot: the bar while one reads, the row of tools while
+ * What stands at the foot: the bar while one reads, the row of the keys while
  * one types, and neither while Find, a tuned number, the passes or the
  * controls have it. The code keeps the room of the bar under those that lie
  * over it, so that it is laid out for the keyboard alone. In Full screen the
@@ -40,7 +38,7 @@ final class BarFoot implements FullScreenBar {
 	private final ShaderSheet sheet;
 	private final FittingLinearLayout layout;
 	private final View topBars;
-	private final View tools;
+	private final ExtraKeysManager keys;
 	private final View room;
 	private final View over;
 	private final View hint;
@@ -49,8 +47,6 @@ final class BarFoot implements FullScreenBar {
 	private final CodeRoom codeRoom;
 	private final CodeLayer codeLayer;
 	private FullScreen fullScreen;
-	@Nullable
-	private MainMenuManager.EditorActions edits;
 	private boolean tuning;
 	private boolean adjusting;
 	private boolean passes;
@@ -59,11 +55,10 @@ final class BarFoot implements FullScreenBar {
 	private boolean undrawn;
 	// As the last layout had it.
 	private boolean covered;
-	// Too little room for the code: what hangs over it and the tools go.
-	private boolean aside;
 
 	BarFoot(@NonNull AppCompatActivity activity,
-			@NonNull EditorFragment editorFragment, @NonNull ShaderSheet sheet,
+			@NonNull EditorFragment editorFragment,
+			@NonNull ExtraKeysManager keys, @NonNull ShaderSheet sheet,
 			@NonNull CodeLayer codeLayer, @NonNull Runnable tapState,
 			@NonNull Runnable tapAdjust) {
 		this.activity = activity;
@@ -72,11 +67,10 @@ final class BarFoot implements FullScreenBar {
 		this.codeLayer = codeLayer;
 		layout = activity.findViewById(R.id.main_layout);
 		topBars = activity.findViewById(R.id.top_bars);
-		tools = ((ViewStub) activity.findViewById(R.id.bar_tools_stub))
-				.inflate();
+		this.keys = keys;
 		room = activity.findViewById(R.id.bar_room);
-		states = new StateButtons((FittingLinearLayout) sheet.bar(), tools,
-				tapState);
+		states = new StateButtons((FittingLinearLayout) sheet.bar(),
+				activity.findViewById(R.id.extra_keys), tapState);
 		CoordinatorLayout screen = activity.findViewById(
 				R.id.main_coordinator);
 		over = activity.getLayoutInflater().inflate(R.layout.full_screen_foot,
@@ -93,7 +87,7 @@ final class BarFoot implements FullScreenBar {
 				editorFragment);
 		layout.setFits(l -> fit() | codeRoom.fitFind(l),
 				codeRoom::fitExtraKeys);
-		// With a keyboard of its own the tools come with the focus.
+		// The row of the keys can come with the focus.
 		ViewTreeObserver.OnGlobalFocusChangeListener focus =
 				(from, to) -> update();
 		layout.addOnAttachStateChangeListener(
@@ -113,41 +107,6 @@ final class BarFoot implements FullScreenBar {
 
 	void setFullScreen(@NonNull FullScreen fullScreen) {
 		this.fullScreen = fullScreen;
-	}
-
-	void setUp(@NonNull MainMenuManager.EditorActions edits,
-			@NonNull Runnable add) {
-		this.edits = edits;
-		tool(R.id.tool_undo, () -> {
-			edits.onUndo();
-			showTools();
-		});
-		tool(R.id.tool_redo, () -> {
-			edits.onRedo();
-			showTools();
-		});
-		tool(R.id.tool_find, edits::onFind);
-		tool(R.id.tool_go_to, edits::onGoTo);
-		tool(R.id.tool_add, add);
-	}
-
-	private void tool(int id, @NonNull Runnable run) {
-		View button = tools.findViewById(id);
-		button.setOnClickListener(v -> run.run());
-		ViewCompat.setTooltipText(button, button.getContentDescription());
-	}
-
-	/** Show which of the tools do something now. */
-	void showTools() {
-		if (edits == null || tools.getVisibility() != View.VISIBLE) {
-			return;
-		}
-		tools.findViewById(R.id.tool_undo).setEnabled(edits.canUndo());
-		tools.findViewById(R.id.tool_redo).setEnabled(edits.canRedo());
-		tools.findViewById(R.id.tool_find).setVisibility(edits.canFind()
-				? View.VISIBLE : View.GONE);
-		tools.findViewById(R.id.tool_go_to).setVisibility(edits.canGoTo()
-				? View.VISIBLE : View.GONE);
 	}
 
 	void setTuning(boolean on) {
@@ -182,13 +141,6 @@ final class BarFoot implements FullScreenBar {
 		return find != null && find.getVisibility() == View.VISIBLE;
 	}
 
-	private boolean hardwareKeys() {
-		Configuration config = activity.getResources().getConfiguration();
-		return config.keyboard == Configuration.KEYBOARD_QWERTY &&
-				config.hardKeyboardHidden ==
-						Configuration.HARDKEYBOARDHIDDEN_NO;
-	}
-
 	/** Show at the foot what belongs there now. */
 	void update() {
 		if (covered != covered()) {
@@ -198,10 +150,7 @@ final class BarFoot implements FullScreenBar {
 		}
 		boolean alone = fullScreen != null && fullScreen.isActive();
 		boolean keyboard = SoftKeyboard.takesRoom(layout);
-		boolean code = editorFragment.isCodeShown() && !covered() && !finds();
-		boolean typing = code && (keyboard ||
-				hardwareKeys() && codeLayer.hasFocus());
-		set(tools, typing && !aside);
+		keys.setOver(covered());
 		set(room, !keyboard && !finds());
 		sheet.setShown(alone
 				? shownAlone && !adjusting
@@ -224,9 +173,6 @@ final class BarFoot implements FullScreenBar {
 	private void set(@NonNull View view, boolean shown) {
 		if (shown != (view.getVisibility() == View.VISIBLE)) {
 			view.setVisibility(shown ? View.VISIBLE : View.GONE);
-			if (view == tools) {
-				showTools();
-			}
 		}
 	}
 
@@ -234,10 +180,10 @@ final class BarFoot implements FullScreenBar {
 	// Returns whether anything changed.
 	private boolean fit() {
 		int before = shape();
-		int height = CodeRoom.heightOf(tools, layout);
-		int left = codeRoom.beside(layout, topBars, tools) - height -
+		int left = codeRoom.beside(layout, topBars) -
 				CodeRoom.heightOf(topBars, layout);
-		aside = ToolbarSpace.stepsAside(editorFragment.isCodeShown() &&
+		// Too little room for the code: what hangs over it goes.
+		boolean aside = ToolbarSpace.stepsAside(editorFragment.isCodeShown() &&
 						SoftKeyboard.takesRoom(layout) && !finds(),
 				left, editorFragment.getLineHeight());
 		set(topBars, !aside);
@@ -256,7 +202,7 @@ final class BarFoot implements FullScreenBar {
 
 	private int shape() {
 		return (topBars.getVisibility() == View.VISIBLE ? 1 : 0) |
-				(tools.getVisibility() == View.VISIBLE ? 2 : 0) |
+				(keys.isShown() ? 2 : 0) |
 				(room.getVisibility() == View.VISIBLE ? 4 : 0);
 	}
 
@@ -274,6 +220,7 @@ final class BarFoot implements FullScreenBar {
 	/** Take what is needed, and whether there is no picture for that yet. */
 	void showState(@NonNull BarState state, boolean undrawn) {
 		states.show(state);
+		keys.tools().setHasState(state.kind() != BarState.Kind.NONE);
 		if (undrawn != this.undrawn) {
 			this.undrawn = undrawn;
 			showHint();

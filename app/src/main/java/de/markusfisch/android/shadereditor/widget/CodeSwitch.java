@@ -33,7 +33,9 @@ import de.markusfisch.android.shadereditor.R;
 /**
  * Whether the code is shown over the shader: the sign with its word, lit
  * while it is, hollow while it is away. All that this control says, and how
- * it looks, is here; who has it says what a tap does.
+ * it looks, is here; who has it says what a tap does. The word is the
+ * layout's android:text: without one, as at the keyboard, the sign stands
+ * alone.
  */
 public final class CodeSwitch extends LinearLayout {
 	private final GradientDrawable tile = new GradientDrawable();
@@ -61,28 +63,22 @@ public final class CodeSwitch extends LinearLayout {
 		context.getTheme().resolveAttribute(androidx.appcompat.R.attr
 				.selectableItemBackgroundBorderless, touched, true);
 		setBackgroundResource(touched.resourceId);
-		tile.setCornerRadius(10 * dp);
+		boolean words = attrs != null && attrs.getAttributeValue(
+				"http://schemas.android.com/apk/res/android", "text") != null;
+		tile.setCornerRadius((words ? 10 : 9) * dp);
 		sign = new ImageView(context);
 		sign.setImageResource(R.drawable.ic_code);
 		sign.setScaleType(ImageView.ScaleType.CENTER);
 		sign.setBackground(tile);
-		addView(sign, new LayoutParams(
+		addView(sign, words ? new LayoutParams(
 				getResources().getDimensionPixelSize(R.dimen.code_tile_width),
 				getResources().getDimensionPixelSize(
-						R.dimen.code_tile_height)));
-		TextView word = new TextView(context);
-		word.setText(R.string.code);
-		word.setTextSize(TypedValue.COMPLEX_UNIT_PX,
-				wordSize(getResources()));
-		word.setTextColor(color(com.google.android.material.R.attr
-				.colorOnSurfaceVariant));
-		word.setMaxLines(1);
-		word.setIncludeFontPadding(false);
-		var under = new LayoutParams(LayoutParams.WRAP_CONTENT,
-				LayoutParams.WRAP_CONTENT);
-		under.topMargin = Math.round(3 * dp);
-		addView(word, under);
-		setContentDescription(word.getText());
+						R.dimen.code_tile_height))
+				: new LayoutParams(Math.round(36 * dp), Math.round(36 * dp)));
+		setContentDescription(context.getText(R.string.code));
+		if (words) {
+			addWord(context, dp);
+		}
 		ViewCompat.setAccessibilityDelegate(this,
 				new AccessibilityDelegateCompat() {
 			@Override
@@ -99,6 +95,21 @@ public final class CodeSwitch extends LinearLayout {
 			}
 		});
 		setLit(1);
+	}
+
+	private void addWord(@NonNull Context context, float dp) {
+		TextView word = new TextView(context);
+		word.setText(R.string.code);
+		word.setTextSize(TypedValue.COMPLEX_UNIT_PX,
+				wordSize(getResources()));
+		word.setTextColor(color(com.google.android.material.R.attr
+				.colorOnSurfaceVariant));
+		word.setMaxLines(1);
+		word.setIncludeFontPadding(false);
+		var under = new LayoutParams(LayoutParams.WRAP_CONTENT,
+				LayoutParams.WRAP_CONTENT);
+		under.topMargin = Math.round(3 * dp);
+		addView(word, under);
 	}
 
 	/**
