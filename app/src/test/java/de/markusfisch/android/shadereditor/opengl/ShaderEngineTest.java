@@ -32,6 +32,11 @@ public class ShaderEngineTest {
 	private static final String TIME = lines(
 			"uniform float time;",
 			"void main() { gl_FragColor = vec4(time); }");
+	private static final String TRAIL = lines(
+			"uniform sampler2D backbuffer;",
+			"uniform float time;",
+			"void main() { gl_FragColor = texture2D(backbuffer, vec2(0.0)) " +
+					"+ vec4(time); }");
 	private static final String TOUCH = lines(
 			"uniform vec2 touch;",
 			"void main() { gl_FragColor = touch.xyxy; }");
@@ -344,6 +349,38 @@ public class ShaderEngineTest {
 		// Bitmap to encode it with: the draws before that are what count.
 		assertThrows(RuntimeException.class, engine::answerThumbnails);
 		assertKept(seen, before);
+	}
+
+	// A simulation's first frame is often black: its picture is taken once
+	// it has run. The JVM has no Bitmap, so taking one throws.
+	@Test
+	public void aSimulationsThumbnailIsTakenOnceItHasRun() {
+		run(TRAIL);
+		engine.requestThumbnail(png -> {
+		});
+		int frames = 0;
+		try {
+			for (; frames < 100; ++frames) {
+				now += SECOND / 60;
+				engine.drawFrame();
+			}
+		} catch (RuntimeException e) {
+			// run() drew frame 0: the 60th frame after it is frame 60.
+			assertEquals(59, frames);
+			return;
+		}
+		throw new AssertionError("no thumbnail");
+	}
+
+	@Test
+	public void aSimulationLeftEarlyStillGetsItsThumbnail() {
+		run(TRAIL);
+		engine.requestThumbnail(png -> {
+		});
+		now += SECOND / 60;
+		engine.drawFrame();
+		engine.setPlan(prepare("main.frag", TIME), 1f, "other.frag", null);
+		assertThrows(RuntimeException.class, engine::drawFrame);
 	}
 
 	@Test

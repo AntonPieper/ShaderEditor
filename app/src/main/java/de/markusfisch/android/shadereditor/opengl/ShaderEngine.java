@@ -735,7 +735,11 @@ public final class ShaderEngine {
 			pace(reads, pacedFps);
 		}
 		// Before a newer shader replaces the frame it was asked for.
-		answerRequested();
+		if (shaders.requested() != framed) {
+			answerRequested();
+		} else {
+			answerDueThumbnails();
+		}
 		var swap = swapInNewestShader();
 		answerThumbnails(thumbnails.drop(drawable), null);
 		settle();
@@ -842,7 +846,7 @@ public final class ShaderEngine {
 			report(revision, diagnostics());
 		}
 		thumbnails.onFrame(revision.number());
-		answerRequested();
+		answerDueThumbnails();
 		boolean first = framed != revision.number();
 		if (first) {
 			framed = revision.number();
@@ -995,7 +999,21 @@ public final class ShaderEngine {
 		}
 	}
 
-	// GL thread; the driver also calls it before the GL thread pauses.
+	// A picture that goes on from the one before, such as a simulation's,
+	// is often empty at first: while it runs, its thumbnail waits for this
+	// many frames, or until the picture is left.
+	private static final int PICTURE_FRAMES = 60;
+
+	private void answerDueThumbnails() {
+		var build = shaders.current();
+		if (build == null || paused || rests() || !build.hasPast() ||
+				inputs.lastFrame() >= PICTURE_FRAMES) {
+			answerRequested();
+		}
+	}
+
+	// GL thread; the driver also calls it before the GL thread pauses, and
+	// gets the frame as it is then.
 	public void answerThumbnails() {
 		answerRequested();
 		if (endLost()) {

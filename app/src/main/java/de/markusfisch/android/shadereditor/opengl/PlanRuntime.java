@@ -1302,6 +1302,16 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return true;
 	}
 
+	// Whether a picture goes on from the one before, as a simulation's.
+	boolean hasPast() {
+		for (int pass : schedule.frame) {
+			if (schedule.carries(pass)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	// Whether present() has nothing to show: no frame was drawn since
 	// the targets were made, or a restart asks for its first frame.
 	boolean needsFrame() {

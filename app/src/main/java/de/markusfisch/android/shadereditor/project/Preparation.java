@@ -308,8 +308,14 @@ public record Preparation(
 		ProjectParseResult<ProjectManifest> own =
 				path.equals(ProjectManifest.FILE)
 						? top : readManifest(files, path);
-		ProjectDiagnostic problem = own != null && own.isSuccess()
-				? own.value().problem() : null;
+		// The top's manifest that is not valid stops the build, and is told
+		// there; one below only goes unread, which is told as a warning.
+		ProjectDiagnostic problem = own == null ? null
+				: own.isSuccess() ? own.value().problem()
+				: path.equals(ProjectManifest.FILE) ? null
+				: new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
+						own.diagnostic().message(), path,
+						own.diagnostic().line());
 		return problem == null ? null : new ProjectDiagnostic(
 				problem.severity(), problem.message(), path, problem.line());
 	}

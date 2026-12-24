@@ -126,9 +126,11 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		for (ProjectPath path : built) {
 			paths.add(path.toString());
 		}
-		for (ProjectPath folder : libraries(walk, paths, manifests)) {
+		Set<ProjectPath> whole = libraries(walk, paths, manifests);
+		for (ProjectPath folder : whole) {
 			add(walk, folder, taken, missing, Integer.MAX_VALUE, null);
 		}
+		notices(walk, paths, whole, taken);
 		// The manifest that is to name entry: the one of its project, and
 		// the top's where the top is a project that holds it.
 		ProjectPath marker = ProjectManifest.marker(entry, walk.noProject(),
@@ -192,6 +194,35 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			}
 		}
 		return folders;
+	}
+
+	// A folder in lib/ that no manifest names goes file by file, but the
+	// licence and notices of what is taken from it go along.
+	private static void notices(ProjectStore files, Set<String> paths,
+			Set<ProjectPath> whole, Map<String, byte[]> taken) {
+		Set<ProjectPath> folders = new LinkedHashSet<>();
+		for (String path : paths) {
+			for (int lib = -1; (lib = ("/" + path).indexOf("/lib/",
+					lib + 1)) > -1; ) {
+				int end = path.indexOf('/', lib + 4);
+				// The library's folder, or lib/ for a file directly in it.
+				folders.add(ProjectPath.of(path.substring(0,
+						end > 0 ? end : lib + 3)));
+			}
+		}
+		folders.removeAll(whole);
+		for (ProjectPath folder : folders) {
+			if (files.list(folder) instanceof ProjectStore.Entries entries) {
+				for (ProjectStore.Entry entry : entries.entries()) {
+					String path = folder + "/" + entry.name();
+					if (!entry.folder() && LibraryAdding.NOTICE
+							.matcher(entry.name()).matches() &&
+							!taken.containsKey(path)) {
+						taken.put(path, null);
+					}
+				}
+			}
+		}
 	}
 
 	// Null for one that is not valid.

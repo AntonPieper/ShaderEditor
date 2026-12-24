@@ -217,7 +217,8 @@ public class LibShareTest {
 
 		Sharing sharing = share(source, "Rain/main.frag");
 
-		assertEquals(List.of("Rain/lib/noise/n.glsl",
+		assertEquals(List.of("Rain/lib/noise/LICENSE",
+				"Rain/lib/noise/n.glsl",
 				"Rain/lib/vendor/v.glsl", "Rain/main.frag",
 				"Rain/shader-project.json"), names(sharing));
 		assertEquals("{\"libraries\": ",
@@ -581,6 +582,43 @@ public class LibShareTest {
 						file.toPath()), StandardCharsets.UTF_8));
 			}
 		}
+	}
+
+	@Test
+	public void theLicenceOfALibraryNoManifestNamesGoesAlong()
+			throws Exception {
+		put("Sun/lit.frag", "#include \"lib/noise/n.glsl\"\nvoid main() {}\n");
+		put("Sun/lib/noise/n.glsl", "float n;\n");
+		put("Sun/lib/noise/LICENSE", "MIT");
+		put("Sun/lib/noise/unread.glsl", "no");
+		put("Sun/lib/unused/COPYING", "no");
+		File sun = new File(source, "Sun");
+
+		for (String manifest : new String[]{null, "{}", "nonsense"}) {
+			File file = new File(sun, "shader-project.json");
+			if (manifest == null) {
+				assertFalse(file.exists());
+			} else {
+				put("Sun/shader-project.json", manifest);
+			}
+			Sharing sharing = share(sun, "lit.frag");
+			assertTrue(names(sharing).contains("lib/noise/LICENSE"));
+			assertFalse(names(sharing).contains("lib/noise/unread.glsl"));
+			assertFalse(names(sharing).contains("lib/unused/COPYING"));
+			assertEquals("MIT", text(sharing, "lib/noise/LICENSE"));
+		}
+	}
+
+	// A licence lying in lib/ itself covers the files directly in it.
+	@Test
+	public void theLicenceDirectlyInLibGoesAlong() throws Exception {
+		put("Sun/lit.frag", "#include \"lib/noise.glsl\"\nvoid main() {}\n");
+		put("Sun/lib/noise.glsl", "float n;\n");
+		put("Sun/lib/LICENSE", "MIT");
+
+		Sharing sharing = share(new File(source, "Sun"), "lit.frag");
+
+		assertEquals("MIT", text(sharing, "lib/LICENSE"));
 	}
 
 	private Sharing share(File root, String shown) throws IOException {
