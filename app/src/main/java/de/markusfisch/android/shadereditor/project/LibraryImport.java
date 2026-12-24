@@ -93,6 +93,28 @@ final class LibraryImport {
 	}
 
 	/**
+	 * As {@link #read(InputStream, File, Limits)}, with the limits every
+	 * archive has and at most half of the room there is, as its files are
+	 * there twice until they are where they go.
+	 */
+	static Archive read(InputStream in, File staging) throws Refused {
+		if (!staging.isDirectory() && !staging.mkdirs()) {
+			throw new Refused("there is no room to unpack it");
+		}
+		Limits most = Limits.DEFAULT;
+		long room = staging.getUsableSpace() / 2;
+		try {
+			return read(in, staging, new Limits(most.entries(),
+					Math.min(most.bytes(), room)));
+		} catch (LibraryArchive.TooLarge e) {
+			throw room < most.bytes()
+					? new Refused(e.getMessage() +
+							", and this phone has no room for more")
+					: e;
+		}
+	}
+
+	/**
 	 * Read the archive in, which is not closed, into memory, by the same
 	 * checks: what each of its files holds.
 	 */

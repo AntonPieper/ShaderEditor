@@ -501,6 +501,8 @@ SPEC 12.2 says what the archive holds. In short: export reads the library on the
 | No file at all | Refused: there is nothing to import |
 | A folder entry with nothing under it | An empty folder to make. One that holds only skipped names is not made |
 
+**A ZIP opened like a folder** (UX 7) is read by step 1 as it stands and then goes into a new folder of any store instead of step 2 (`Unzip`, `ProjectStore.newFolder`). Each file is a task of its own on the one queue, so a save waits for one file and not for thousands. Nothing is looked up for each file: the folder is new and the names were checked. In the app's own storage it is filled under a hidden name in the root and appears whole, in one rename. A provider may not be able to rename, so there it is under its name from the start. When a file fails or the user cancels, the folder is removed. `no_backup/unpacking` names the folder while it is filled; the next process removes what it names, once, before it unpacks anything, and the screen that comes back asks again.
+
 **Import, step 2: add to the library.** What is added, and under which name, is decided against the library as it is at that moment. Three kinds, told without reading any text:
 
 - **A shader of several files** is a folder that holds `main.frag` or, once libraries are built, `shader-project.json`, the outermost such folder. It is taken as a whole so that the paths between its files stay true. Not there: made. There with every one of these files, byte for byte: already there. There otherwise: made beside it under the next free name (`Ink 2`).

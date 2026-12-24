@@ -1,0 +1,331 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import android.net.Uri;
+import android.os.Bundle;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.os.BundleCompat;
+import androidx.core.util.Consumer;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleOwner;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Unzip;
+import de.markusfisch.android.shadereditor.widget.Message;
+
+/**
+ * Opens a ZIP like a folder: the chooser of a folder asks where to,
+ * while the ZIP is read behind it, and shows how far it is; then the
+ * drawer shows the new folder. One at a time. It belongs to the process,
+ * so it goes on over a new screen, and what became of it waits for a
+ * screen that is seen. A process that ended starts over with the
+ * chooser as it was. Call it on the main thread.
+ */
+final class ZipOpening {
+	interface Host {
+		/**
+		 * Show the chooser, as it was saved in state if that is not null.
+		 *
+		 * @param chosen    gets the folder, as often as one is chosen
+		 * @param dismissed runs once the chooser is gone
+		 */
+		@NonNull
+		FolderChooser choose(@Nullable Bundle state,
+				@NonNull Consumer<Level> chosen,
+				@NonNull Runnable dismissed);
+
+		/** Show the new folder at path of key. */
+		void onUnpacked(@NonNull String key, @NonNull ProjectPath path);
+	}
+
+	private static final class Job {
+		private final Uri uri;
+		private final String name;
+		private Unzip zip;
+		private boolean read;
+		// Why it cannot be unpacked anywhere.
+		@Nullable
+		private String unusable;
+		// Where it goes, once chosen, and why that refused it.
+		@Nullable
+		private Level into;
+		@Nullable
+		private String refused;
+		private int written;
+		@Nullable
+		private Unzip.Result done;
+
+		private Job(@NonNull Uri uri, @NonNull String name) {
+			this.uri = uri;
+			this.name = name;
+		}
+	}
+
+	private static final String URI = "uri";
+	private static final String NAME = "name";
+	private static final String CHOOSER = "chooser";
+
+	@Nullable
+	private static Job job;
+	// The one of the screen in front.
+	@Nullable
+	private static ZipOpening front;
+
+	private final AppCompatActivity activity;
+	private final Projects projects;
+	private final Host host;
+	@Nullable
+	private FolderChooser chooser;
+	// The chooser as it was, until it is shown again.
+	@Nullable
+	private Bundle saved;
+	// Whether the library is known, where a ZIP goes by default.
+	private boolean ready;
+	private boolean destroyed;
+
+	ZipOpening(@NonNull AppCompatActivity activity,
+			@NonNull Projects projects, @NonNull Host host) {
+		this.activity = activity;
+		this.projects = projects;
+		this.host = host;
+		front = this;
+		projects.sweepUnzips();
+	}
+
+	/** Go on with what the screen before had, saved in state, if any. */
+	void restore(@Nullable Bundle state) {
+		if (state != null) {
+			saved = state.getBundle(CHOOSER);
+			Uri uri = BundleCompat.getParcelable(state, URI, Uri.class);
+			if (job == null && uri != null) {
+				start(uri, state.getString(NAME, ""));
+			}
+		}
+		// What is done while nobody looks waits: the state saved then has
+		// the ZIP still.
+		activity.getLifecycle().addObserver(new DefaultLifecycleObserver() {
+			@Override
+			public void onStart(@NonNull LifecycleOwner owner) {
+				show();
+			}
+		});
+	}
+
+	@Nullable
+	Bundle save() {
+		if (job == null) {
+			return null;
+		}
+		Bundle state = new Bundle();
+		state.putParcelable(URI, job.uri);
+		state.putString(NAME, job.name);
+		Bundle chosen = saved;
+		if (chooser != null) {
+			chosen = new Bundle();
+			chooser.browser().save(chosen);
+		}
+		state.putBundle(CHOOSER, chosen);
+		return state;
+	}
+
+	/** The library is known. */
+	void setReady() {
+		ready = true;
+		show();
+	}
+
+	void destroy() {
+		destroyed = true;
+		if (front == this) {
+			front = null;
+			// Not asked for by any screen to come.
+			if (activity.isFinishing() && job != null && job.into == null) {
+				drop();
+			}
+		}
+	}
+
+	/** Whether a folder is being chosen for a ZIP. */
+	boolean isChoosing() {
+		return chooser != null;
+	}
+
+	/** Open the ZIP at uri, called name if that is known. */
+	void open(@NonNull Uri uri, @Nullable String name) {
+		if (job != null && job.into != null) {
+			if (!destroyed) {
+				Message.show(activity, activity.getString(
+						R.string.nav_unpack_waits, job.name));
+			}
+			return;
+		}
+		if (job != null) {
+			// Another was shared before a folder was chosen.
+			drop();
+			if (front != null) {
+				front.close();
+			}
+		}
+		String last = uri.getLastPathSegment();
+		start(uri, name != null && !name.trim().isEmpty() ? name
+				: last != null ? last.substring(last.lastIndexOf('/') + 1)
+				: activity.getString(R.string.nav_untitled));
+		shown();
+	}
+
+	private void start(@NonNull Uri uri, @NonNull String name) {
+		Job started = new Job(uri, name);
+		Projects projects = this.projects;
+		job = started;
+		started.zip = projects.unzip(uri, name, activity.getString(
+				R.string.nav_untitled), problem -> {
+			if (job != started) {
+				return;
+			}
+			started.read = true;
+			started.unusable = problem;
+			if (problem == null && started.into != null) {
+				unpack(projects, started, started.into);
+			}
+			shown();
+		});
+	}
+
+	private void use(@NonNull Level level) {
+		if (job == null || job.into != null) {
+			return;
+		}
+		job.into = level;
+		job.refused = null;
+		if (job.read) {
+			unpack(projects, job, level);
+		}
+		show();
+	}
+
+	private static void unpack(@NonNull Projects projects, @NonNull Job of,
+			@NonNull Level into) {
+		String key = into.key();
+		String path = into.path();
+		of.written = 0;
+		projects.unpack(of.zip, key,
+				path != null ? ProjectPath.parse(path).value() : null,
+				path == null && projects.isLibrary(key)
+						? NewFile.LIBRARY_NAMES
+						: List.of(),
+				written -> {
+					of.written = written;
+					if (job == of) {
+						shown();
+					}
+				}, result -> {
+					ProjectPath folder = result.folder();
+					if (job != of) {
+						// Cancelled between its last step and this.
+						if (folder != null) {
+							projects.change(key, files ->
+									files.delete(folder), gone -> {
+							});
+						}
+						return;
+					} else if (folder == null) {
+						// It can go into another folder.
+						of.into = null;
+						of.refused = result.problem();
+					} else {
+						of.done = result;
+						projects.discard(of.zip);
+					}
+					shown();
+				});
+	}
+
+	// Ends it; what it made goes.
+	private void drop() {
+		projects.discard(job.zip);
+		job = null;
+	}
+
+	private void close() {
+		FolderChooser open = chooser;
+		chooser = null;
+		if (open != null) {
+			open.dismiss();
+		}
+	}
+
+	private static void shown() {
+		if (front != null) {
+			front.show();
+		}
+	}
+
+	private void show() {
+		Job of = job;
+		if (of == null || destroyed || !activity.getLifecycle()
+				.getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
+			return;
+		} else if (of.unusable != null) {
+			drop();
+			close();
+			new MaterialAlertDialogBuilder(activity)
+					.setMessage(refusal(of, of.unusable))
+					.setPositiveButton(android.R.string.ok, null)
+					.show();
+			return;
+		} else if (of.done != null && of.into != null) {
+			if (!ready) {
+				// The drawer goes to the library once that is known.
+				return;
+			}
+			job = null;
+			close();
+			host.onUnpacked(of.into.key(), of.done.folder());
+			if (of.done.unkept()) {
+				Message.show(activity, activity.getString(
+						R.string.library_qualities_not_kept));
+			}
+			return;
+		}
+		if (chooser == null) {
+			if (!ready && saved == null) {
+				return;
+			}
+			chooser = host.choose(saved, this::use, () -> {
+				// Cancelled, unless it was closed here or with its screen.
+				if (!destroyed && chooser != null && job == of) {
+					chooser = null;
+					drop();
+				}
+			});
+			chooser.unpack(of.name);
+			saved = null;
+		}
+		if (of.refused != null) {
+			// Once: another folder may be shown the next time.
+			chooser.refuse(refusal(of, of.refused));
+			of.refused = null;
+		}
+		if (of.into != null) {
+			chooser.setBusy(of.read && of.zip.files() > 0
+					? activity.getString(R.string.nav_unpacking_files,
+							of.written, of.zip.files())
+					: activity.getString(R.string.nav_unpacking));
+		}
+	}
+
+	@NonNull
+	private String refusal(@NonNull Job of, @NonNull String why) {
+		return activity.getString(R.string.nav_not_unpacked, of.name, why);
+	}
+}

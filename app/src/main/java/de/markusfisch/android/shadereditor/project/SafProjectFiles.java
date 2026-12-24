@@ -258,6 +258,98 @@ public final class SafProjectFiles implements ProjectStore {
 		}
 	}
 
+	/**
+	 * It is there from the start, as not every provider can rename. Its
+	 * documents are made by their ids, without listing a folder again.
+	 */
+	@Override
+	public NewFolder newFolder(ProjectPath folder) {
+		return new NewFolder() {
+			// By its path in the new one, "" for that itself.
+			private final Map<String, Document> folders = new HashMap<>();
+
+			@Override
+			public Change begin() {
+				try {
+					Document root = changeableRoot();
+					String[] segments = StoreProblem.segments(folder);
+					int last = segments.length - 1;
+					if (find(root, segments) != null) {
+						throw new StoreProblem(Refusal.EXISTS,
+								folder + " exists");
+					}
+					Document in = find(root, segments, last);
+					if (in == null) {
+						throw new StoreProblem(Refusal.ABSENT,
+								"the folder it goes into is gone");
+					}
+					folders.put("", create(in, segments[last], true));
+					return new Done(null);
+				} catch (IOException | RuntimeException e) {
+					return refused(e);
+				} finally {
+					forgetListings();
+				}
+			}
+
+			@Override
+			public ProjectPath at() {
+				return folder;
+			}
+
+			@Override
+			public Change write(ProjectPath inside, Source source,
+					long modified) {
+				try {
+					resolver.write(create(made(inside.getFolder()),
+							inside.getFileName(), false).id(), source);
+					return new Done(null);
+				} catch (IOException | RuntimeException e) {
+					return refused(e);
+				}
+			}
+
+			@Override
+			public Change createFolder(ProjectPath inside) {
+				try {
+					made(inside.toString());
+					return new Done(null);
+				} catch (IOException | RuntimeException e) {
+					return refused(e);
+				}
+			}
+
+			private Document made(String path) throws IOException {
+				Document made = folders.get(path);
+				if (made == null) {
+					int slash = path.lastIndexOf('/');
+					made = create(made(path.substring(0, Math.max(0, slash))),
+							path.substring(slash + 1), true);
+					folders.put(path, made);
+				}
+				return made;
+			}
+
+			@Override
+			public Change end() {
+				forgetListings();
+				return new Done(null);
+			}
+
+			@Override
+			public Change undo() {
+				try {
+					resolver.delete(folders.get("").id());
+					return new Done(null);
+				} catch (IOException | RuntimeException e) {
+					return refused(e);
+				} finally {
+					forgetListings();
+				}
+			}
+		};
+	}
+
 	@Override
 	public Change rename(ProjectPath from, ProjectPath to) {
 		try {
