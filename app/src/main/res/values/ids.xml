@@ -18,4 +18,6 @@
 	<item name="keyboard_returning" type="id" />
 	<!-- On a window's decor view: SoftKeyboard.holdRoom(). -->
 	<item name="keyboard_room" type="id" />
+	<!-- On a window's decor view: the message Message keeps until it goes. -->
+	<item name="message_kept" type="id" />
 </resources>
