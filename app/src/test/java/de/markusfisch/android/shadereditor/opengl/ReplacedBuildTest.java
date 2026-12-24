@@ -115,23 +115,60 @@ public class ReplacedBuildTest {
 		assertShows("1");
 	}
 
-	// After a lost context, too, a build made again stops for a newer one.
+	// After a lost context, what drew last is made again when the newest
+	// text has an error. It is finished whatever is asked for meanwhile, as
+	// text being typed mostly has errors itself.
 	@Test
-	public void aBuildMadeAgainStops() {
-		set("2");
+	public void typingInABrokenTextLeavesTheLastPictureItsBuild() {
+		breakAndLoseTheContext();
+		var edits = new int[]{5};
+		device.meanwhile = () -> {
+			var last = device.compiled.get(device.compiled.size() - 1);
+			if (last.contains("/1/") && compiled("1") % PASSES == 3 &&
+					edits[0]-- > 0) {
+				set("broken" + edits[0]);
+			}
+		};
 		engine.drawFrame();
+		assertEquals(PASSES, compiled("1"));
+		assertShows("1");
+	}
+
+	// It cannot be built itself, so it takes nothing's place.
+	@Test
+	public void anOfferThatIsReplacedStopsNothing() {
+		breakAndLoseTheContext();
+		during(PASSES + 2, () -> {
+			set("2");
+			engine.request();
+		});
+		engine.drawFrame();
+		assertEquals(0, compiled("2"));
+		assertEquals(PASSES, compiled("1"));
+		assertShows("1");
+	}
+
+	@Test
+	public void aBuildMadeAgainIsNotThrownAwayAsItIsDone() {
+		breakAndLoseTheContext();
+		during(2 * PASSES, () -> set("broken2"));
+		engine.drawFrame();
+		assertEquals(PASSES, compiled("1"));
+		assertShows("1");
+	}
+
+	private void breakAndLoseTheContext() {
+		set("broken");
+		engine.drawFrame();
+		assertShows("1");
 		device.there.clear();
 		engine.onContextCreated(3);
+		// In the next frame the newest fails at each pass, then this is made.
 		device.compiled.clear();
-		during(1, () -> set("3"));
-		engine.drawFrame();
-		assertEquals(1, compiled("2"));
-		assertEquals(PASSES, compiled("3"));
-		assertShows("3");
 	}
 
 	// Where only what drew before can draw, it is finished while the newer
-	// one is still being made, and built again when that has an error.
+	// one is still being made, and stays when that has an error.
 	@Test
 	public void whatDrewBeforeComesBackWhenTheNewerOneFails() {
 		device.there.clear();

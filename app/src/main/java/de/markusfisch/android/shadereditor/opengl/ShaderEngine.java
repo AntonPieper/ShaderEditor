@@ -1161,9 +1161,9 @@ public final class ShaderEngine {
 			drawn = formats.drawn();
 		}
 		var build = PlanRuntime.link(device, revision.shader().shader(),
-				formats, () -> shaders.isReplaced(revision), errors);
+				formats, () -> shaders.isSuperseded(revision), errors);
 		if (build == null) {
-			if (shaders.isReplaced(revision)) {
+			if (shaders.isSuperseded(revision)) {
 				// Like one replaced while its images load: nobody hears.
 				return;
 			}
