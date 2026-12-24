@@ -197,6 +197,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	@Override
 	public void onViewRecycled(@NonNull RecyclerView.ViewHolder holder) {
 		if (holder instanceof RowHolder row && row.item != null) {
+			// Kept for another row: the cache alone says which pictures
+			// stay, as on API 23 bitmaps take the Java heap.
+			row.picture.setImageDrawable(null);
 			wanted.remove(row);
 			if (images != null) {
 				Row.Picture picture = row.item.row().picture();
