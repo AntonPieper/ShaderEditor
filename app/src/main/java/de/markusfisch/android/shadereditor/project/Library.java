@@ -902,8 +902,13 @@ public final class Library {
 
 		// What lies, or will be written, in the folder from is in to.
 		void relocate(ProjectPath from, ProjectPath to) {
-			places.replaceAll((path, place) -> in(place, from, to));
-			made.replaceAll(folder -> in(folder, from, to));
+			for (Map.Entry<ProjectPath, ProjectPath> place :
+					places.entrySet()) {
+				place.setValue(in(place.getValue(), from, to));
+			}
+			for (int i = 0; i < made.size(); ++i) {
+				made.set(i, in(made.get(i), from, to));
+			}
 		}
 
 		private static ProjectPath in(ProjectPath path, ProjectPath from,
