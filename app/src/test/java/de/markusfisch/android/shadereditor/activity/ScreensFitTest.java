@@ -69,7 +69,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.activity.managers.NavigationDrawer;
-import de.markusfisch.android.shadereditor.activity.managers.UIManager;
+import de.markusfisch.android.shadereditor.activity.managers.Frame;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
@@ -245,8 +245,8 @@ public class ScreensFitTest {
 		}),
 		// What a picture that stands still says instead of a frame rate.
 		DRAWN_ON_CHANGE(at -> {
-			((UIManager) ReflectionHelpers.getField(at.screen.get(),
-					"uiManager")).setFrameRate(
+			((Frame) ReflectionHelpers.getField(at.screen.get(),
+					"frame")).setFrameRate(
 					at.string(R.string.passes_on_change));
 		}),
 		MENU(at -> {
