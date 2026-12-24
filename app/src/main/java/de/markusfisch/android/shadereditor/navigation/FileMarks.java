@@ -1,7 +1,6 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
@@ -45,14 +44,11 @@ public final class FileMarks {
 		for (Row row : rows) {
 			boolean says = row.picture().frame() && failed.contains(row.file());
 			marked.add(says
-					? new Row(row.key(), row.kind(),
-							new Row.Picture(Row.Picture.Icon.WARNING, null, 0,
-									false, false, false,
-									Row.Picture.Spoken.SHADER_FAILED,
-									row.picture().under(),
-									row.picture().inside()),
-							row.name(), row.detail(), row.changed(),
-							row.enters(), row.marks(), row.actions())
+					? row.with(new Row.Picture(Row.Picture.Icon.WARNING, null,
+							0, false, false, false,
+							Row.Picture.Spoken.SHADER_FAILED,
+							row.picture().under(),
+							row.picture().inside()), row.detail())
 					: row);
 		}
 		return marked;
@@ -62,7 +58,7 @@ public final class FileMarks {
 			Row.Mark mark) {
 		List<Row> marked = new ArrayList<>(rows.size());
 		for (Row row : rows) {
-			marked.add(holds(row, paths) ? withMark(row, mark) : row);
+			marked.add(holds(row, paths) ? row.marked(mark) : row);
 		}
 		return marked;
 	}
@@ -78,13 +74,5 @@ public final class FileMarks {
 			}
 		}
 		return false;
-	}
-
-	private static Row withMark(Row row, Row.Mark mark) {
-		Set<Row.Mark> marks = EnumSet.of(mark);
-		marks.addAll(row.marks());
-		return new Row(row.key(), row.kind(), row.picture(), row.name(),
-				row.detail(), row.changed(), row.enters(), marks,
-				row.actions());
 	}
 }

@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 
 import de.markusfisch.android.shadereditor.Screens;
@@ -212,5 +213,75 @@ public class RowFilesTest {
 		assertEquals(5001, names.size());
 		assertEquals(List.of("s2.frag", "s10.frag"), List.of(names.get(3),
 				names.get(11)));
+	}
+
+	// Through a provider each read asks it for every folder. A new file
+	// that nobody told the app of shows whether it was read.
+	@Test
+	public void filesShownInTurnReadTheFolderOnce() throws IOException {
+		disk("P/main.frag", TEXT, "P/a.frag", TEXT, "P/lib/b.glsl", "",
+				"Else.glsl", "");
+		run("P/main.frag");
+		assertEquals(3, names("P/main.frag").size());
+		disk.write("P/new.glsl", "");
+		for (String path : new String[]{"P/a.frag", "P/lib/b.glsl",
+				"P/main.frag"}) {
+			show(path);
+			assertEquals(path, 3, names(path).size());
+		}
+		show("Else.glsl");
+		assertEquals(4, names("Else.glsl").size());
+		// One shown that was not there, as after New.
+		show("P/new.glsl");
+		assertEquals(List.of("main.frag", "a.frag", "b.glsl", "*new.glsl",
+				"Else.glsl"), names("P/new.glsl"));
+	}
+
+	// Whoever taps faster than the folder is read has the row all the same.
+	@Test
+	public void aTapWhileItIsReadDoesNotEndTheRead() throws Exception {
+		disk("P/main.frag", TEXT, "P/a.frag", TEXT, "P/b.frag", TEXT);
+		for (boolean runs : new boolean[]{false, true}) {
+			if (runs) {
+				run("P/main.frag");
+				files.entries(null, null, () -> {
+				});
+			}
+			show("P/main.frag");
+			ExecutorService looks = ReflectionHelpers.getStaticField(
+					FolderSource.class, "LOOKS");
+			now("P/main.frag");
+			Screens.finish(looks);
+			CountDownLatch slow = new CountDownLatch(1);
+			looks.execute(() -> {
+				try {
+					slow.await();
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			});
+			show("P/a.frag");
+			now("P/a.frag");
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			List<String> names = now("P/a.frag");
+			slow.countDown();
+			settle();
+			assertEquals(3, names.size());
+		}
+	}
+
+	// A shader of another project runs while the first is read.
+	@Test
+	public void theRowIsOfTheProjectThatRunsLast() throws IOException {
+		disk("P/main.frag", TEXT, "P/a.frag", TEXT, "Q/main.frag", TEXT,
+				"Q/b.frag", TEXT);
+		run("P/main.frag");
+		now("P/main.frag");
+		run("Q/main.frag");
+		// The read of P ends and says to ask again.
+		names("Q/main.frag");
+		assertEquals(1, changes);
+		assertEquals(List.of("*main.frag", "b.frag"),
+				names("Q/main.frag"));
 	}
 }

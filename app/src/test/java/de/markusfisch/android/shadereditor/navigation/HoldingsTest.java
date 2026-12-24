@@ -173,7 +173,6 @@ public class HoldingsTest {
 			assertNull(row(folder).main());
 			assertEquals("No main shader", row(folder).detail().split(
 					" \u00b7 ")[0]);
-			assertEquals(Set.of(Row.Mark.NO_MAIN), row(folder).marks());
 		}
 		// A library needs none.
 		assertEquals("Library", row("glow").detail());

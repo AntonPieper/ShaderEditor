@@ -112,23 +112,15 @@ public final class Others {
 	 * the site has another version of.
 	 */
 	public static Row kept(Row row, boolean update) {
-		Set<Row.Mark> marks = EnumSet.of(Row.Mark.KEPT);
-		if (update) {
-			marks.add(Row.Mark.UPDATE);
-		}
-		marks.addAll(row.marks());
-		return new Row(row.key(), row.kind(), row.picture(), row.name(),
-				row.detail(), row.changed(), row.enters(), marks,
-				row.actions());
+		Row kept = row.marked(Row.Mark.KEPT);
+		return update ? kept.marked(Row.Mark.UPDATE) : kept;
 	}
 
 	/** Row with About in its menu, as every shader of Explore has. */
 	public static Row about(Row row) {
 		Set<Row.Action> actions = EnumSet.of(Row.Action.ABOUT);
 		actions.addAll(row.actions());
-		return new Row(row.key(), row.kind(), row.picture(), row.name(),
-				row.detail(), row.changed(), row.enters(), row.marks(),
-				actions);
+		return row.offering(actions);
 	}
 
 	/**
@@ -186,7 +178,7 @@ public final class Others {
 			if (at == Holdings.MOST) {
 				break;
 			} else if (picture.own()) {
-				shown.add(row(row, new Row.Picture(picture.icon(),
+				shown.add(row.with(new Row.Picture(picture.icon(),
 						at < inside.shown().size()
 								? inside.shown().get(at).picture().png()
 								: null, 0, true, true, false,
@@ -198,7 +190,7 @@ public final class Others {
 		Row.Picture face = folder.picture().with(folder.picture().under(),
 				new Row.Inside(inside.tile(), inside.known(), inside.main(),
 						shown));
-		return row(folder, folder.picture().said()
+		return folder.with(folder.picture().said()
 				? face.says(face.under())
 				: face, detail);
 	}
@@ -239,11 +231,6 @@ public final class Others {
 			}
 		}
 		return rest;
-	}
-
-	private static Row row(Row row, Row.Picture picture, String detail) {
-		return new Row(row.key(), row.kind(), picture, row.name(), detail,
-				row.changed(), row.enters(), row.marks(), row.actions());
 	}
 
 	/** Whether the shader the site knows by id is one of the examples named. */

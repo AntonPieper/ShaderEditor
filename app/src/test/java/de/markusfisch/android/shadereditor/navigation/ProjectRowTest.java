@@ -86,4 +86,14 @@ public class ProjectRowTest {
 		}
 		return list;
 	}
+
+	// Of those of one rank by what the row says, not by their folders.
+	@Test
+	public void theFilesGoFromAToZAsTheyAreShown() {
+		assertEquals(paths("P/main.frag", "P/b/a.glsl", "P/m.glsl",
+				"P/x/n.glsl", "P/y/n.glsl", "P/a/z.glsl"),
+				ProjectRow.order(paths("P/a/z.glsl", "P/b/a.glsl",
+						"P/m.glsl", "P/main.frag", "P/y/n.glsl",
+						"P/x/n.glsl"), ProjectPath.of("P/main.frag")));
+	}
 }

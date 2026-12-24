@@ -35,6 +35,8 @@ public final class Holdings {
 	}
 
 	private final Map<String, Held> held = new HashMap<>();
+	// The main shaders of the folders listed before they were read.
+	private final Map<String, String> mains = new HashMap<>();
 	// My shaders by when they were changed: the reading that stands, and
 	// the last one, which stands from the next settle. And the pictures
 	// kept of the first of them, and how many of them are shown.
@@ -86,6 +88,14 @@ public final class Holdings {
 	/** Takes what folders hold, by their paths. */
 	public void put(Map<String, Held> read) {
 		held.putAll(read);
+	}
+
+	/**
+	 * Takes the main shaders of folders, or null, by their paths, as long as
+	 * what they hold is not read: a tap on one runs it from the start.
+	 */
+	public void putMains(Map<String, String> read) {
+		mains.putAll(read);
 	}
 
 	/**
@@ -177,14 +187,14 @@ public final class Holdings {
 
 	/**
 	 * The row of a folder, saying what it holds. One that is one shader
-	 * has the face of that; until it is read, any is a folder.
+	 * has the face of that, once its main shader is known.
 	 *
 	 * @param picture that of its main.frag, or null: it is known before
 	 *                what else is there
 	 */
 	Row row(Row row, byte[] picture, FolderListing.Words words) {
 		Held in = held.get(row.key());
-		String main = in != null ? in.main() : null;
+		String main = in != null ? in.main() : mains.get(row.key());
 		// Its line has its place before it is known.
 		boolean library = in != null && in.library();
 		String count = in == null
@@ -199,25 +209,22 @@ public final class Holdings {
 				? words.holdsFiles(in.files())
 				: words.holdsNothing();
 		Row.Picture face = main != null
-				? Face.of(Row.Kind.TEXT, main, in.pictures().isEmpty()
+				? Face.of(Row.Kind.TEXT, main, in == null
+						? picture
+						: in.pictures().isEmpty()
 						? null
 						: in.pictures().get(0).picture().png())
 				: Face.of(row.kind(), row.name(), in == null ? picture : null);
 		if (library) {
 			face = face.ofLibrary();
 		}
-		Set<Row.Mark> marks = EnumSet.noneOf(Row.Mark.class);
-		marks.addAll(row.marks());
-		if (in != null && in.lacksMain()) {
-			marks.add(Row.Mark.NO_MAIN);
-		}
-		return new Row(row.key(), row.kind(), face.with(
-				count, new Row.Inside(true, in != null, main, in == null ||
-						main != null ? List.of() : in.pictures())), row.name(),
+		return row.with(face.with(count, new Row.Inside(true, in != null,
+				main, in == null || main != null
+						? List.of()
+						: in.pictures())),
 				in == null || in.names().isEmpty()
 						? count
-						: count + " \u00b7 " + String.join(", ", in.names()),
-				row.changed(), row.enters(), marks, row.actions());
+						: count + " \u00b7 " + String.join(", ", in.names()));
 	}
 
 	private static Row picture(Contents.Entry entry, byte[] png) {

@@ -1171,7 +1171,7 @@ public class NavigationDrawer implements ShaderList {
 			@Override
 			public void image(@NonNull Level level, @NonNull Row row) {
 				following = null;
-				showImage(level, row);
+				showImage(browser.folder(), level, row);
 			}
 		};
 	}
@@ -1226,27 +1226,27 @@ public class NavigationDrawer implements ShaderList {
 
 	/**
 	 * Show the image at path in the folder of the file in the editor in
-	 * its sheet, as a tap on its row does, also while the drawer is closed.
+	 * its sheet, as a tap on its row does, also while the drawer is closed
+	 * or in another place, where it stays.
 	 */
 	public void showImage(@NonNull ProjectPath path) {
-		if (open != null && open.level().key() != null &&
-				folder(open.level().key()) == null) {
-			// The drawer was left in another.
-			browser.go(open.level());
+		OpenProject project = rowFiles.project();
+		if (open == null || project == null) {
+			return;
 		}
-		FolderSource folder = browser.folder();
-		if (folder != null) {
-			String key = path.toString();
-			showImage(Item.Place.file(folder.key(), key).level(), new Row(key,
-					Row.Kind.IMAGE, Face.of(Row.Kind.IMAGE, key, null), key,
-					null, 0, null, Set.of(), Set.of()));
-		}
+		FolderSource folder = browser.beside(open.level().key(), project);
+		String key = path.toString();
+		showImage(folder, Item.Place.file(folder.key(), key).level(),
+				new Row(key, Row.Kind.IMAGE, Face.of(Row.Kind.IMAGE, key,
+						null), key, null, 0, null, Set.of(), Set.of()));
+		// The sheet has what it needs, and the editor holds the project.
+		folder.close();
 	}
 
 	// The image of row in the folder of level, in its sheet. Its read
 	// stops when the sheet goes.
-	private void showImage(@NonNull Level level, @NonNull Row row) {
-		FolderSource folder = browser.folder();
+	private void showImage(@Nullable FolderSource folder,
+			@NonNull Level level, @NonNull Row row) {
 		if (folder != null) {
 			imageSheets.show(folder, level, row, running, used,
 					(project, path, sheet) -> sheet.setOnDismiss(

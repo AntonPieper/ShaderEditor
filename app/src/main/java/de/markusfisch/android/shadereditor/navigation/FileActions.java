@@ -75,9 +75,7 @@ public final class FileActions {
 				default -> {
 				}
 			}
-			offered.add(new Row(row.key(), row.kind(), row.picture(),
-					row.name(), row.detail(), row.changed(), row.enters(),
-					row.marks(), actions));
+			offered.add(row.offering(actions));
 		}
 		return offered;
 	}

@@ -198,7 +198,7 @@ final class ContentsReader {
 	// The shaders the manifests among items name, by their folders. Only
 	// a manifest that is not in read as it is now is opened.
 	@NonNull
-	private static Map<String, ProjectPath> named(@NonNull OpenProject project,
+	static Map<String, ProjectPath> named(@NonNull OpenProject project,
 			@NonNull List<OpenProject.Item> items,
 			@NonNull Map<String, Kept.Named> read) {
 		Map<String, ProjectPath> entries = new HashMap<>();

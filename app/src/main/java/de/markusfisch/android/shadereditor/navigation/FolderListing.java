@@ -226,10 +226,8 @@ public final class FolderListing {
 	// A folder of which nothing is read before it is entered, in the frame
 	// every folder has.
 	private static Row framed(Row row) {
-		return new Row(row.key(), row.kind(), row.picture().with(
-				row.detail(), new Row.Inside(true, true, null, List.of())),
-				row.name(), row.detail(), row.changed(), row.enters(),
-				row.marks(), row.actions());
+		return row.with(row.picture().with(row.detail(),
+				new Row.Inside(true, true, null, List.of())), row.detail());
 	}
 
 	// What was changed last, wherever it lies, under the other folders'
@@ -321,14 +319,7 @@ public final class FolderListing {
 					actions.add(Row.Action.RUN);
 				}
 			}
-			Set<Row.Mark> marks = EnumSet.noneOf(Row.Mark.class);
-			marks.addAll(row.marks());
-			if (row.key().equals(facts.wallpaper())) {
-				marks.add(Row.Mark.WALLPAPER);
-			}
-			dressed.add(new Row(row.key(), row.kind(), row.picture(),
-					row.name(), row.detail(), row.changed(), row.enters(),
-					marks, actions));
+			dressed.add(row.offering(actions));
 		}
 		return marked(dressed, facts);
 	}
@@ -377,7 +368,7 @@ public final class FolderListing {
 			if (row.kind() == Row.Kind.FOLDER) {
 				dressed.add(facts.holdings() != null
 						? facts.holdings().row(row, picture, words)
-						: dressed(row, picture, false, false,
+						: dressed(row, picture, false,
 								words.changed(row.changed())));
 				continue;
 			}
@@ -395,8 +386,7 @@ public final class FolderListing {
 					row.name().equals(ProjectManifest.FILE.toString())
 					? facts.manifestLine()
 					: words.changed(row.changed());
-			row = dressed(row, picture, passes.contains(row.key()),
-					row.key().equals(facts.wallpaper()), detail);
+			row = dressed(row, picture, passes.contains(row.key()), detail);
 			dressed.add(row.key().equals(facts.main())
 					? withDetail(row, words.mainShader())
 					: row);
@@ -416,22 +406,23 @@ public final class FolderListing {
 	}
 
 	private static List<Row> marked(List<Row> rows, Facts facts) {
-		return FileMarks.failed(FileMarks.outside(FileMarks.unsaved(rows,
+		List<Row> marked = new ArrayList<>(rows.size());
+		for (Row row : rows) {
+			// Of a project it is the main shader's.
+			marked.add(row.file().equals(facts.wallpaper())
+					? row.marked(Row.Mark.WALLPAPER)
+					: row);
+		}
+		return FileMarks.failed(FileMarks.outside(FileMarks.unsaved(marked,
 				facts.unsaved()), facts.outside()), facts.failed());
 	}
 
-	// The row with its face, its line and the mark of the wallpaper's file.
+	// The row with its face and its line.
 	static Row dressed(Row row, byte[] picture, boolean pass,
-			boolean wallpaper, String detail) {
-		Set<Row.Mark> marks = EnumSet.noneOf(Row.Mark.class);
-		marks.addAll(row.marks());
-		if (wallpaper) {
-			marks.add(Row.Mark.WALLPAPER);
-		}
-		return new Row(row.key(), row.kind(), pass
+			String detail) {
+		return row.with(pass
 				? Face.of(Face.Of.PASS, row.name(), picture, true)
-				: Face.of(row.kind(), row.name(), picture), row.name(),
-				detail, row.changed(), row.enters(), marks, row.actions());
+				: Face.of(row.kind(), row.name(), picture), detail);
 	}
 
 	/** The files of used that are passes of what runs, by their paths. */
@@ -476,10 +467,8 @@ public final class FolderListing {
 	// A tile says it under its name, if it says anything there.
 	private static Row withDetail(Row row, String detail) {
 		Row.Picture face = row.picture();
-		return new Row(row.key(), row.kind(), face.under() != null ||
-				Contents.isMain(row.name())
+		return row.with(face.under() != null || Contents.isMain(row.name())
 				? face.with(detail, face.inside())
-				: face, row.name(), detail, row.changed(), row.enters(),
-				row.marks(), row.actions());
+				: face, detail);
 	}
 }

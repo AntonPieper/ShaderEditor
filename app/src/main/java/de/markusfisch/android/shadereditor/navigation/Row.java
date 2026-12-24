@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.navigation;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
@@ -34,6 +35,26 @@ public record Row(String key, Kind kind, Picture picture, String name,
 	public Row called(String name) {
 		return new Row(key, kind, picture, name, detail, changed, enters,
 				marks, actions, placeAt);
+	}
+
+	/** The same with that picture and line. */
+	Row with(Picture picture, String detail) {
+		return new Row(key, kind, picture, name, detail, changed, enters,
+				marks, actions);
+	}
+
+	/** The same with that menu. */
+	Row offering(Set<Action> actions) {
+		return new Row(key, kind, picture, name, detail, changed, enters,
+				marks, actions, placeAt);
+	}
+
+	/** The same with mark besides its own. */
+	Row marked(Mark mark) {
+		Set<Mark> all = EnumSet.of(mark);
+		all.addAll(marks);
+		return new Row(key, kind, picture, name, detail, changed, enters, all,
+				actions, placeAt);
 	}
 
 	/** What a row stands for, which decides what a tap does. */
@@ -90,9 +111,7 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		/** One of Community that is on the phone. */
 		KEPT,
 		/** Its line says that there is an update; no icon of its own. */
-		UPDATE,
-		/** A project without its main shader, as its line says. */
-		NO_MAIN
+		UPDATE
 	}
 
 	/** Entries of a row's menu. */

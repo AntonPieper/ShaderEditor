@@ -368,7 +368,6 @@ public class Preferences {
 		return saveBattery;
 	}
 
-	/** Whether the drawer shows pictures, as it does at first, or a list. */
 	/** The order chosen in Explore, or null where none was. */
 	@Nullable
 	public Catalog.Order exploreOrder() {

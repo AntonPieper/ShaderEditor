@@ -16,6 +16,7 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
  * What a search has collected from the places it looks through, and what
@@ -76,16 +77,12 @@ public final class Finding {
 
 	// An entry of a root: a file or folder of it, or other, the row of a
 	// shader of somebody else, whose path is who made it and its name.
+	// project is the folder whose main shader it is, or null.
 	private record Found(Root root, OpenProject.Item item, String path,
-			Row other) {
-		boolean main() {
-			return other == null && !item.folder() && path.indexOf('/') > 0 &&
-					Contents.isMain(path);
-		}
-
-		// As it stands: a folder's main.frag is the folder, as a shader.
+			Row other, String project) {
+		// As it stands: a folder's main shader is the folder, as a shader.
 		String shown() {
-			return main() ? path.substring(0, path.lastIndexOf('/')) : path;
+			return project != null ? project : path;
 		}
 	}
 
@@ -117,8 +114,12 @@ public final class Finding {
 
 	private final Words words;
 	private final List<Found> found = new ArrayList<>();
-	// The folders that have a main.frag: each is one shader, shown by it.
+	// The folders that have a main shader: each is that one, shown by it.
 	private final Set<String> projects = new HashSet<>();
+	// What the manifest of a folder names, and by that the folder, by root
+	// and path.
+	private final Map<String, String> named = new HashMap<>();
+	private final Map<String, String> naming = new HashMap<>();
 	// The folders that are libraries, by root and path.
 	private final Set<String> libraries = new HashSet<>();
 	// The folders that are projects, whose lib/ holds copies of libraries.
@@ -141,14 +142,29 @@ public final class Finding {
 		this.words = words;
 	}
 
-	/** Takes the items of one folder of root. */
-	public void add(Root root, List<OpenProject.Item> items) {
+	/**
+	 * Takes the items of a folder of root, before those of the folders in
+	 * it, and what the valid manifests among them name, from the root, by
+	 * the folders they are in.
+	 */
+	public void add(Root root, List<OpenProject.Item> items,
+			Map<String, ProjectPath> entries) {
+		for (Map.Entry<String, ProjectPath> entry : entries.entrySet()) {
+			String main = root.key() + entry.getValue();
+			named.put(root.key() + entry.getKey(), main);
+			// The outermost of several shows it.
+			String other = naming.get(main);
+			if (other == null || other.length() > entry.getKey().length()) {
+				naming.put(main, entry.getKey());
+			}
+		}
 		for (OpenProject.Item item : items) {
-			Found entry = new Found(root, item, item.path().toString(),
-					null);
+			String path = item.path().toString();
+			String project = item.folder() ? null : project(root, path);
+			Found entry = new Found(root, item, path, null, project);
 			found.add(entry);
-			if (entry.main()) {
-				projects.add(root.key() + entry.shown());
+			if (project != null) {
+				projects.add(root.key() + project);
 			}
 			String name = item.path().getFileName();
 			String in = item.path().getFolder();
@@ -164,13 +180,25 @@ public final class Finding {
 		}
 	}
 
+	// The folder whose main shader the file at path of root is, or null.
+	private String project(Root root, String path) {
+		String folder = path.substring(0, Math.max(0, path.lastIndexOf('/')));
+		String naming = this.naming.get(root.key() + path);
+		return naming != null
+				? naming
+				: !folder.isEmpty() && Contents.isMain(path) &&
+						!named.containsKey(root.key() + folder)
+				? folder
+				: null;
+	}
+
 	/**
 	 * Takes a shader of somebody else, listed with those of root as row:
 	 * who made it, and what they say of it.
 	 */
 	public void add(Root root, Row row, String author, String said) {
 		String path = author + "/" + row.name();
-		found.add(new Found(root, null, path, row));
+		found.add(new Found(root, null, path, row, null));
 		if (!said.isEmpty()) {
 			says.put(root.key() + path, said);
 		}
@@ -240,7 +268,7 @@ public final class Finding {
 					one = new Example(typed.size());
 					examples.put(id, one);
 				}
-				one.main = entry.path.equals(folder + "/main.frag")
+				one.main = folder.equals(entry.project)
 						? entry
 						: one.main;
 				String name = folder.substring(folder.lastIndexOf('/') + 1);
@@ -492,7 +520,7 @@ public final class Finding {
 	}
 
 	// The folder of the example the entry of an Explore root is part of,
-	// a folder two levels down with a main.frag: that is the shader, and
+	// a folder two levels down with a main shader: that is the shader, and
 	// whatever of it matches is it, once. Or null.
 	private String example(Found entry) {
 		int a = entry.path.indexOf('/');
@@ -629,7 +657,7 @@ public final class Finding {
 				words.copies().say(one.shaders.size()),
 				differ > 0 ? words.differ().say(differ) : null, 0, null,
 				EnumSet.noneOf(Row.Mark.class),
-				EnumSet.noneOf(Row.Action.class)));
+				EnumSet.noneOf(Row.Action.class)), null);
 	}
 
 	// The files of each copy with their sizes, as they were listed: no
@@ -711,9 +739,8 @@ public final class Finding {
 		if (entry.other != null) {
 			Row other = entry.other;
 			String said = says.get(root.key() + entry.path);
-			return said == null ? other : new Row(other.key(), other.kind(),
-					other.picture().with(said, null), other.name(), said, 0,
-					null, other.marks(), other.actions());
+			return said == null ? other : other.with(
+					other.picture().with(said, null), said);
 		}
 		String key = root.key() + entry.path;
 		byte[] picture = before.containsKey(key)
@@ -725,17 +752,19 @@ public final class Finding {
 				new Reading.Entry(entry.item.path().getFileName(),
 						entry.item.folder(), entry.item.modified(),
 						entry.item.size()));
-		// A folder's main.frag is the folder as a shader, named without
+		// A folder's main shader is the folder as a shader, named without
 		// an ending, which says nothing of what it is.
 		// One the editor cannot open stays what it was said to be.
-		if (entry.main() && listed.kind() == Row.Kind.TEXT) {
+		if (entry.project != null && listed.kind() == Row.Kind.TEXT) {
 			listed = new Row(listed.key(), Row.Kind.SHADER, listed.picture(),
 					listed.name(), listed.detail(), listed.changed(),
 					listed.enters(), listed.marks(), listed.actions());
 		}
 		Row row = FolderListing.dressed(listed, picture,
-				root.passes().contains(entry.path),
-				entry.path.equals(root.wallpaper()), null);
+				root.passes().contains(entry.path), null);
+		if (entry.path.equals(root.wallpaper())) {
+			row = row.marked(Row.Mark.WALLPAPER);
+		}
 		row = FileMarks.outside(FileMarks.unsaved(List.of(row),
 				root.unsaved()), root.outside()).get(0);
 		Row.Picture face = entry.item.folder() && libraries.contains(key)

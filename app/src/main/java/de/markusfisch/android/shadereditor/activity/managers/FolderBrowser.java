@@ -715,6 +715,20 @@ final class FolderBrowser {
 		return folder;
 	}
 
+	/**
+	 * The folder with key, open as project, for one thing done in it while
+	 * another may be shown: close it after.
+	 */
+	@NonNull
+	FolderSource beside(@NonNull String key, @NonNull OpenProject project) {
+		FolderSource beside = new FolderSource(context, holds, listings,
+				handler, key, storageRoot, null, null, looks(key), null,
+				() -> {
+		});
+		beside.adopt(project, null, false);
+		return beside;
+	}
+
 	@NonNull
 	private FolderSource make(@NonNull String key, @NonNull Level at) {
 		ContentsReader holdings = host.showsPictures()

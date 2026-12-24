@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,26 +19,28 @@ public final class ProjectRow {
 	/**
 	 * The files of a project: main, its main shader, if it is there, then
 	 * the other shaders, the rest of its code, whatever else is there, and
-	 * the pictures, each from A to Z.
+	 * the pictures, each from A to Z by the names shown.
 	 */
 	public static List<ProjectPath> order(List<ProjectPath> files,
 			ProjectPath main) {
-		List<List<ProjectPath>> ranks = new ArrayList<>();
-		for (int i = 0; i < 5; ++i) {
-			ranks.add(new ArrayList<>());
+		List<String> names = names(files);
+		Map<ProjectPath, String> shown = new HashMap<>();
+		for (int i = 0; i < names.size(); ++i) {
+			shown.put(files.get(i), names.get(i));
 		}
-		for (ProjectPath file : NameOrder.sort(files, ProjectPath::toString)) {
-			String name = file.getFileName();
-			ranks.get(file.equals(main) ? 0
-					: Naming.namesShader(name) ? 1
-					: ShaderLanguage.listed(name) == ShaderLanguage.GLSL ? 2
-					: FileKind.hint(name, null) != FileKind.PICTURE ? 3 : 4).add(file);
-		}
-		List<ProjectPath> ordered = new ArrayList<>(files.size());
-		for (List<ProjectPath> rank : ranks) {
-			ordered.addAll(rank);
-		}
+		List<ProjectPath> ordered = NameOrder.sort(files, shown::get);
+		// Those of one rank stay as they are.
+		Collections.sort(ordered, (a, b) -> Integer.compare(rank(a, main),
+				rank(b, main)));
 		return ordered;
+	}
+
+	private static int rank(ProjectPath file, ProjectPath main) {
+		String name = file.getFileName();
+		return file.equals(main) ? 0
+				: Naming.namesShader(name) ? 1
+				: ShaderLanguage.listed(name) == ShaderLanguage.GLSL ? 2
+				: FileKind.hint(name, null) != FileKind.PICTURE ? 3 : 4;
 	}
 
 	/**

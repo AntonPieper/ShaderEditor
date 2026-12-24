@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.os.Looper;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
@@ -21,14 +22,20 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.navigation.Item;
+import de.markusfisch.android.shadereditor.navigation.Kept;
+import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 // A folder with a main shader is that shader, on the real screen.
@@ -258,5 +265,74 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		new File(library, "Water/Pond/shader-project.json").delete();
 		enter("Water");
 		assertNull(rows().get(names().indexOf("Pond")).main());
+	}
+
+	private Object sheet() {
+		return ReflectionHelpers.getField(ReflectionHelpers
+				.<Object>getField(drawer, "imageSheets"), "sheet");
+	}
+
+	// The drawer may have been left anywhere, and stays there.
+	@Test
+	public void aPictureInTheRowShowsWhereverTheDrawerIs()
+			throws IOException {
+		start();
+		file("Water/Pond/main.frag", TEXT, 3);
+		file("Water/Pond/leaf.png", "", 3);
+		Files.write(new File(library, "Water/Pond/leaf.png").toPath(),
+				new byte[]{(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a,
+						'\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R'});
+		enter("Water");
+		shown("Pond").performClick();
+		work();
+		Level examples = Level.root(ReflectionHelpers.getField(drawer,
+				"examplesKey"));
+		browser.go(examples);
+		work();
+		RowFiles row = ReflectionHelpers.getField(drawer, "rowFiles");
+		row.open(ProjectPath.of("Water/Pond/leaf.png"));
+		work();
+		assertNotNull(sheet());
+		assertEquals(examples, browser.level());
+	}
+
+	@Test
+	public void theWallpapersMarkIsOnItsProject() throws IOException {
+		start();
+		water();
+		enter("Water");
+		ReflectionHelpers.setField(browser.folder(), "wallpaper",
+				"Water/Pond/wide.frag");
+		browser.refresh();
+		for (Row row : rows()) {
+			assertEquals(row.name(), row.name().equals("Pond"),
+					row.marks().contains(Row.Mark.WALLPAPER));
+		}
+	}
+
+	// As after the process ended: the folders are listed, not yet read.
+	@Test
+	public void aProjectRunsAtATapBeforeTheFoldersAreRead()
+			throws IOException {
+		start();
+		water();
+		enter("Water");
+		Kept kept = Kept.of(browser.folder().key());
+		kept.known = null;
+		ReflectionHelpers.<Map<?, ?>>getField(kept.holdings, "held").clear();
+		ReflectionHelpers.<Map<?, ?>>getField(kept.holdings, "mains").clear();
+		// Its folders are listed, and the walk of all has not ended.
+		ReflectionHelpers.callInstanceMethod(browser.folder(), "read",
+				ReflectionHelpers.ClassParameter.from(String.class, "Water"));
+		Screens.finish(ReflectionHelpers.getField(drawer, "listings"));
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		browser.refresh();
+		assertNull(ReflectionHelpers.<Map<?, ?>>getField(kept.holdings,
+				"held").get("Water/Pond"));
+		shown("Lost");
+		shown("Pond").performClick();
+		work();
+		assertEquals("Water/Pond/wide.frag", open());
+		assertEquals("Water", browser.level().path());
 	}
 }

@@ -856,7 +856,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private final View readOnly;
 		private final View running;
 		private final View kept;
-		private final View noMain;
 		@Nullable
 		private final ImageView enters;
 		private Item item;
@@ -880,7 +879,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			readOnly = view.findViewById(R.id.navigation_read_only_mark);
 			running = view.findViewById(R.id.navigation_running);
 			kept = view.findViewById(R.id.navigation_kept);
-			noMain = view.findViewById(R.id.navigation_no_main);
 			enters = view.findViewById(R.id.navigation_enters);
 			view.setOnClickListener(v -> listener.onTap(item));
 			view.setOnLongClickListener(v -> {
@@ -913,7 +911,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			readOnly.setVisibility(visibleIf(item, Row.Mark.READ_ONLY));
 			running.setVisibility(visibleIf(item, Row.Mark.RUNNING));
 			kept.setVisibility(visibleIf(item, Row.Mark.KEPT));
-			noMain.setVisibility(visibleIf(item, Row.Mark.NO_MAIN));
 		}
 
 		// The whole name under the picture, and a folder's line under it.
@@ -1407,7 +1404,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case READ_ONLY -> readOnly;
 				case RUNNING -> running;
 				case KEPT -> kept;
-				case UPDATE, NO_MAIN -> null;
+				case UPDATE -> null;
 			};
 		}
 	}

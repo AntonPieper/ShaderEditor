@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.navigation.ProjectRow;
 import de.markusfisch.android.shadereditor.navigation.Tap;
@@ -47,7 +48,7 @@ final class RowFiles {
 	@Nullable
 	private OpenProject project;
 	@Nullable
-	private ProjectPath of;
+	private volatile ProjectPath of;
 	@Nullable
 	private ProjectPath shown;
 	// The project folder, null where of is in none, whether files can be
@@ -62,8 +63,10 @@ final class RowFiles {
 	@Nullable
 	private Runnable changed;
 	private int event;
+	// Whether the folder is being read, and is to be read again.
+	private boolean reading;
 	private boolean stale;
-	// The reads and the taps asked for; an answer to one before is void.
+	// The projects followed and the taps; an answer to one before is void.
 	private volatile int asked;
 	private int tapped;
 
@@ -111,6 +114,12 @@ final class RowFiles {
 					one.equals(path), unsaved.contains(one)));
 		}
 		return entries;
+	}
+
+	/** The project whose files are listed, if there is one. */
+	@Nullable
+	OpenProject project() {
+		return project;
 	}
 
 	/** Whether the row offers to make a file. */
@@ -161,6 +170,7 @@ final class RowFiles {
 		project = null;
 		of = null;
 		shown = null;
+		reading = false;
 		clear();
 	}
 
@@ -177,52 +187,87 @@ final class RowFiles {
 		}
 	}
 
-	// Reads again where another file runs or is shown, as one just made is,
-	// and after a file was renamed, deleted or put back.
+	// Reads again where a file of another folder runs, where one of this
+	// folder is shown that was not there, as one just made is, and after a
+	// file was renamed, deleted or put back. A read under way goes on, so
+	// that the row fills however fast files are shown.
 	private void follow(@NonNull OpenProject project,
 			@NonNull ProjectPath path) {
-		ProjectPath of = project.running() != null ? project.running() : path;
-		List<OpenProject.Event> events = project.events(
-				project == this.project ? event : 0);
+		if (project != this.project) {
+			forget();
+			this.project = project;
+			event = 0;
+			stale = true;
+		}
+		List<OpenProject.Event> events = project.events(event);
 		if (!events.isEmpty()) {
 			event = events.get(events.size() - 1).number();
-		} else if (project == this.project && !stale &&
-				of.equals(this.of) && path.equals(shown)) {
-			return;
-		} else if (project != this.project) {
-			event = 0;
+			stale = true;
 		}
-		if (project != this.project || !files.contains(of)) {
+		ProjectPath of = project.running() != null ? project.running() : path;
+		if (!of.equals(this.of)) {
+			// While it is read, take says whether that was of its folder.
+			stale |= !reading && !isBeside(of);
+			this.of = of;
+		}
+		if (stale && !files.contains(of)) {
 			clear();
 		}
-		this.project = project;
-		this.of = of;
-		shown = path;
-		stale = false;
-		read(project, of);
+		if (!path.equals(shown)) {
+			shown = path;
+			stale |= isIn(folder, path) && !files.contains(path);
+		}
+		if (stale && !reading) {
+			stale = false;
+			reading = true;
+			read(project, of);
+		}
+	}
+
+	// Surely of the project folder listed: one deeper may have its own.
+	private boolean isBeside(@NonNull ProjectPath path) {
+		return path.getFolder().equals(folder);
+	}
+
+	private static boolean isIn(@Nullable String folder,
+			@Nullable ProjectPath path) {
+		return folder != null && path != null && (folder.isEmpty() ||
+				path.toString().startsWith(folder + "/"));
 	}
 
 	private void read(@NonNull OpenProject project, @NonNull ProjectPath of) {
-		int read = ++asked;
+		int read = asked;
 		FolderSource.LOOKS.execute(() -> {
 			String folder = project.projectFolder(of);
 			if (folder == null) {
-				handler.post(() -> take(read, null, false, List.of()));
+				handler.post(() -> take(read, of, null, false, List.of()));
 				return;
 			}
 			ProjectPath at = folder.isEmpty()
 					? null
 					: ProjectPath.parse(folder).value();
 			List<ProjectPath> found = new ArrayList<>();
+			AtomicBoolean left = new AtomicBoolean();
 			project.walk(at, listed -> {
 				for (OpenProject.Item item : listed.items()) {
 					if (!item.folder()) {
 						found.add(item.path());
 					}
 				}
-				return read == asked && found.size() <= ContentsReader.MOST;
+				left.set(left.get() || !isIn(folder, this.of));
+				return read == asked && !left.get() &&
+						found.size() <= ContentsReader.MOST;
 			});
 			if (read != asked) {
+				return;
+			} else if (left.get()) {
+				// A file of another folder runs: that is the one to read.
+				handler.post(() -> {
+					if (read == asked) {
+						reading = false;
+						reread();
+					}
+				});
 				return;
 			}
 			Set<ProjectPath> there = new HashSet<>(found);
@@ -232,20 +277,28 @@ final class RowFiles {
 							? manifest.entry()
 							: null, there::contains));
 			boolean creates = project.offers(at).create();
-			handler.post(() -> take(read, folder, creates, ordered));
+			handler.post(() -> take(read, of, folder, creates, ordered));
 		});
 	}
 
-	private void take(int read, @Nullable String folder, boolean adds,
+	// What was found for the file at first, unless another project's file
+	// runs by now.
+	private void take(int read, @NonNull ProjectPath first,
+			@Nullable String folder, boolean adds,
 			@NonNull List<ProjectPath> files) {
 		if (read != asked || changed == null) {
 			return;
 		}
-		boolean same = this.adds == adds && files.equals(this.files);
-		this.folder = folder;
-		this.adds = adds;
-		this.files = files;
-		if (!same) {
+		reading = false;
+		boolean same = true;
+		if (first.equals(of) || isIn(folder, of)) {
+			same = this.adds == adds && files.equals(this.files);
+			this.folder = folder;
+			this.adds = adds;
+			this.files = files;
+		}
+		stale |= !first.equals(of) && !isBeside(of);
+		if (!same || stale) {
 			changed.run();
 		}
 	}
