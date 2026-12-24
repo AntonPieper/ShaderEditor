@@ -17,4 +17,13 @@ public record Act(@NonNull CharSequence title, @DrawableRes int icon,
 			@NonNull Runnable run) {
 		this(title, icon, null, false, run);
 	}
+
+	private static final Runnable NOTHING = () -> {
+	};
+
+	/** Equal for two that a list draws the same. */
+	@NonNull
+	Act look() {
+		return new Act(title, icon, value, danger, NOTHING);
+	}
 }
