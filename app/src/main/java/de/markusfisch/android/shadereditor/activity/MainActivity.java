@@ -185,6 +185,10 @@ public class MainActivity extends AppCompatActivity {
 		uiManager.setupToolbar(mainMenuManager::show,
 				v -> screen.run(),
 				v -> {
+					if (uiManager.hasFullScreenButton()) {
+						shaderActions.onFullScreen();
+						return;
+					}
 					screen.toggleCode();
 					uiManager.announceCodeButton();
 				},
@@ -771,7 +775,8 @@ public class MainActivity extends AppCompatActivity {
 
 			@Override
 			public boolean canFullScreen() {
-				return uiManager.canFullScreen();
+				return uiManager.canFullScreen() &&
+						!uiManager.hasFullScreenButton();
 			}
 
 			@Override

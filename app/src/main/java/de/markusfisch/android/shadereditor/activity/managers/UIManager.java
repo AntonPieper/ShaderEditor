@@ -17,6 +17,7 @@ import android.widget.TextView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.content.res.AppCompatResources;
@@ -186,7 +187,13 @@ public class UIManager implements PassesSheet.Line,
 		statusbar = activity.findViewById(R.id.statusbar);
 		extraKeys = activity.findViewById(R.id.extra_keys);
 		fullScreen = new FullScreen(activity, editorFragment,
-				() -> limitPicture(false));
+				() -> limitPicture(false), this::tapAdjust);
+		shaderViewManager.setOnPictureListener(() -> {
+			// Only Full screen's button is there for a picture alone.
+			if (titleIsFileName) {
+				showEye();
+			}
+		});
 		// Whether the top bars step aside is decided where the room is
 		// measured, from what is there then: the keyboard opening or
 		// closing, Find closing, the conflict bar, the code shown.
@@ -257,6 +264,16 @@ public class UIManager implements PassesSheet.Line,
 				editorFragment.isCovered());
 	}
 
+	/**
+	 * Whether the button beside the menu leads to Full screen. It is the
+	 * eye for the page of a Markdown file, for the code while a number is
+	 * tuned, and where the shaders are rows of the database.
+	 */
+	public boolean hasFullScreenButton() {
+		return titleIsFileName && !tuning && !editorFragment.hasPage() &&
+				canFullScreen();
+	}
+
 	public FullScreen fullScreen() {
 		return fullScreen;
 	}
@@ -296,6 +313,8 @@ public class UIManager implements PassesSheet.Line,
 	/** The tuning bar is up or gone: the row is not for it. */
 	void setTuning(boolean on) {
 		tuning = on;
+		showEye();
+		showYielding();
 		awayFromName();
 	}
 
@@ -496,7 +515,7 @@ public class UIManager implements PassesSheet.Line,
 
 	/**
 	 * Take the page the code button switches to for the file shown, or
-	 * null where it shows the picture.
+	 * null where it has none.
 	 */
 	public void setPage(@Nullable EditorFragment.Page page) {
 		editorFragment.setPage(page);
@@ -504,36 +523,46 @@ public class UIManager implements PassesSheet.Line,
 		showEye();
 	}
 
-	// The code button as the file shown has it, named for what it does: the
+	// The button as the file shown has it, named for what it does: the
 	// one place that sets the name, from whether the code is visible. A page
 	// needs no picture behind the code and leaves no code for the keys.
 	private void showEye() {
-		boolean hidden = !editorFragment.isCodeVisible();
 		boolean page = editorFragment.hasPage();
-		View eye = toolbar.findViewById(R.id.toggle_code);
-		eye.setVisibility(page ||
-				ShaderEditorApp.preferences.doesRunInBackground()
-						? View.VISIBLE
-						: View.GONE);
+		MaterialButton eye = toolbar.findViewById(R.id.toggle_code);
+		if (titleIsFileName && !page && !tuning) {
+			eye.setVisibility(canFullScreen() ? View.VISIBLE : View.GONE);
+			eye.setActivated(false);
+			eye.setIconResource(R.drawable.ic_fullscreen);
+			nameEye(eye, R.string.full_screen);
+			return;
+		}
+		boolean hidden = !editorFragment.isCodeVisible();
 		// A Markdown file's button shows where it leads, not an eye: no
 		// picture is behind its text.
-		((MaterialButton) eye).setIconResource(!page
+		eye.setIconResource(!page
 				? R.drawable.ic_visibility
 				: hidden
 						? R.drawable.ic_code
 						: R.drawable.ic_description);
-		CharSequence name = activity.getText(page
+		eye.setVisibility(page ||
+				ShaderEditorApp.preferences.doesRunInBackground()
+						? View.VISIBLE
+						: View.GONE);
+		nameEye(eye, page
 				? hidden
 						? R.string.markdown_show_text
 						: R.string.markdown_show_rendered
 				: hidden
 						? R.string.show_code
 						: R.string.hide_code);
-		eye.setContentDescription(name);
-		ViewCompat.setTooltipText(eye, name);
 		if (page) {
 			extraKeysManager.setCovered(hidden);
 		}
+	}
+
+	private void nameEye(@NonNull View eye, @StringRes int name) {
+		eye.setContentDescription(activity.getText(name));
+		ViewCompat.setTooltipText(eye, activity.getText(name));
 	}
 
 	/**
@@ -745,7 +774,16 @@ public class UIManager implements PassesSheet.Line,
 		adjustOpen = open;
 		extraKeysManager.setAdjusting(open);
 		adjustChanged = changed;
-		MaterialButton adjust = toolbar.findViewById(R.id.adjust);
+		showAdjust(toolbar.findViewById(R.id.adjust), open, changed);
+		showAdjust(activity.findViewById(R.id.full_screen_adjust), open,
+				changed);
+		fullScreen.setAdjusting(open);
+		toolbar.requestLayout();
+		showYielding();
+	}
+
+	private void showAdjust(@NonNull MaterialButton adjust, boolean open,
+			boolean changed) {
 		adjust.setActivated(open);
 		Drawable icon = Objects.requireNonNull(AppCompatResources.getDrawable(
 				activity, R.drawable.ic_tune)).mutate();
@@ -773,8 +811,6 @@ public class UIManager implements PassesSheet.Line,
 		adjust.setContentDescription(activity.getString(changed
 				? R.string.adjust_changed
 				: R.string.adjust));
-		toolbar.requestLayout();
-		showYielding();
 	}
 
 	@Override
@@ -797,6 +833,8 @@ public class UIManager implements PassesSheet.Line,
 				adjustWanted && (adjustOpen || !adjustAway)
 						? View.VISIBLE
 						: View.GONE);
+		activity.findViewById(R.id.full_screen_adjust).setVisibility(
+				adjustWanted && !tuning ? View.VISIBLE : View.GONE);
 	}
 
 	// From the room measured: the controls the menu can stand for give
