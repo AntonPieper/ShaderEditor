@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Over the shader above the open sheet: close, the folder, more. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/sheet_signs"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:gravity="center_vertical"
+	android:orientation="horizontal"
+	android:padding="4dp"
+	android:visibility="invisible">
+
+	<ImageButton
+		android:id="@+id/sheet_close"
+		android:layout_width="48dp"
+		android:layout_height="48dp"
+		android:background="@drawable/ground_disc"
+		android:contentDescription="@string/look_close"
+		android:src="@drawable/ic_keyboard_arrow_down"
+		app:tint="?attr/colorOnSurface" />
+
+	<FrameLayout
+		android:layout_width="0dp"
+		android:layout_height="wrap_content"
+		android:layout_marginHorizontal="8dp"
+		android:layout_weight="1">
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/sheet_folder"
+			style="@style/Widget.ShaderEditor.Button.TonalButton"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_gravity="center"
+			android:ellipsize="middle"
+			android:insetTop="6dp"
+			android:insetBottom="6dp"
+			android:minHeight="48dp"
+			android:maxLines="1"
+			android:textColor="?attr/colorOnSurface"
+			app:backgroundTint="@color/sheet_disc"
+			app:cornerRadius="18dp"
+			app:icon="@drawable/ic_folder"
+			app:iconSize="18dp"
+			app:iconTint="?attr/colorOnSurface" />
+	</FrameLayout>
+
+	<ImageButton
+		android:id="@+id/sheet_more"
+		android:layout_width="48dp"
+		android:layout_height="48dp"
+		android:background="@drawable/ground_disc"
+		android:contentDescription="@string/menu_btn"
+		android:src="@drawable/ic_more_vert"
+		app:tint="?attr/colorOnSurface" />
+</LinearLayout>

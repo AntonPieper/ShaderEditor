@@ -2,14 +2,16 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
 
+import android.content.pm.PackageManager;
 import android.view.View;
-import android.widget.Button;
-import android.widget.PopupWindow;
+import android.widget.TextView;
 
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.nio.charset.StandardCharsets;
@@ -32,6 +34,9 @@ public class MenuWallpaperTest {
 
 	@Test
 	public void theLineSaysWhatRunsNow() {
+		Shadows.shadowOf(RuntimeEnvironment.getApplication()
+				.getPackageManager()).setSystemFeature(
+				PackageManager.FEATURE_LIVE_WALLPAPER, true);
 		var screen = screens.build(MainActivity.class).setup().visible();
 		Screens.awaitFirstFile(screen);
 		MainActivity activity = screen.get();
@@ -62,20 +67,16 @@ public class MenuWallpaperTest {
 						instanceof ProjectFile file &&
 						"row/part.glsl".equals(file.getPath().toString()));
 		ProjectFile part = ReflectionHelpers.getField(library, "open");
-		MainMenuManager menu =
-				ReflectionHelpers.getField(activity, "mainMenuManager");
-		menu.show(activity.findViewById(R.id.menu_btn));
-		PopupWindow popup = ReflectionHelpers.getField(menu, "popupWindow");
-		View content = popup.getContentView();
-		Button line = content.findViewById(R.id.update_wallpaper);
+		// What a tap on Wallpaper takes, said under it.
+		TextView line = activity.findViewById(R.id.sheet_wallpaper_of);
 
 		part.getProject().runThisFile(ProjectPath.of("row/main.frag"));
 		until("the line of main.frag", () ->
-				line.getText().toString().contains("main.frag"));
+				line.getVisibility() == View.VISIBLE &&
+						line.getText().toString().contains("row"));
 
 		part.getProject().runThisFile(part.getPath());
-		String own = activity.getString(R.string.set_as_wallpaper);
-		until("the line of the open file", () ->
-				own.equals(line.getText().toString()));
+		until("no line for the open file", () ->
+				line.getVisibility() == View.GONE);
 	}
 }

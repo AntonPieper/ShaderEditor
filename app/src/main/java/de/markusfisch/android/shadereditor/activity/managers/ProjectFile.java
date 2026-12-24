@@ -15,6 +15,7 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.FileActions;
 import de.markusfisch.android.shadereditor.navigation.FileLine;
+import de.markusfisch.android.shadereditor.navigation.PathName;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -159,6 +160,13 @@ public final class ProjectFile implements OpenItem {
 	@Override
 	public String getTitle() {
 		return path.getFileName();
+	}
+
+	/** What a file of its project is called, as the drawer calls it. */
+	@NonNull
+	String called(@NonNull ProjectPath file) {
+		return PathName.called(file.toString(),
+				library.is() ? null : project.name());
 	}
 
 	@Nullable
