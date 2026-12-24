@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.widget;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -14,9 +15,12 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityNodeProvider;
 import android.widget.FrameLayout;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -27,6 +31,7 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
@@ -444,5 +449,50 @@ public class RenderedDocsTest {
 		view.setRendersDocs(true);
 		frame();
 		assertTrue(isHidden(0));
+	}
+
+	private AccessibilityNodeInfo node(int id) {
+		return view.getAccessibilityNodeProvider()
+				.createAccessibilityNodeInfo(id);
+	}
+
+	private List<Integer> pages() {
+		List<Integer> ids = new ArrayList<>();
+		for (int id = 0; id < 2 << 12; ++id) {
+			if (id % (1 << 12) < 9 && node(id).getText().length() > 0) {
+				ids.add(id);
+			}
+		}
+		return ids;
+	}
+
+	@Test
+	public void aScreenReaderMeetsEachBlockOfAPageAsItsWords() {
+		show(INTRO + PART);
+		StringBuilder said = new StringBuilder();
+		for (int id : pages()) {
+			AccessibilityNodeInfo node = node(id);
+			said.append(AccessibilityNodeInfoCompat.wrap(node).isHeading()
+					? "# " : "").append(node.getText()).append('\n');
+		}
+		assertEquals("# First steps\nTap a number to tune it.\n" +
+				"1. Change 0.5\n2. Look at the picture\n# Part\n" +
+				"Some code and words.\np: the place\n", said.toString());
+		assertEquals(7, node(AccessibilityNodeProvider.HOST_VIEW_ID)
+				.getChildCount());
+	}
+
+	@Test
+	public void aDoubleTapOnOneOpensItsSourceThere() {
+		show(INTRO + PART);
+		assertTrue(view.getAccessibilityNodeProvider().performAction(2,
+				AccessibilityNodeInfo.ACTION_CLICK, null));
+		assertEquals(3, caretLine());
+		assertFalse(isHidden(3));
+		assertTrue(view.isFocused());
+		assertEquals("", node(0).getText().toString());
+		document.replace(0, document.text().length(), Text.of("a"));
+		settle();
+		assertNull(view.getAccessibilityNodeProvider());
 	}
 }

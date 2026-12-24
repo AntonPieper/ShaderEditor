@@ -91,6 +91,8 @@
 	<string name="export_database">导出数据库</string>
 	<string name="export_database_summary">将所有着色器导出到 SQLite 数据库</string>
 	<string name="show_line_numbers">显示行号</string>
+	<string name="render_doc_comments">渲染显示文档注释</string>
+	<string name="render_doc_comments_summary">点按注释即可编辑其源文本</string>
 	<string name="enable_notification_listener">使用 \"notificationCount\" 和 \"lastNotificationTime\" 变量前，请在设置中开启通知监听权限。</string>
 	<string name="go_to_settings">前往设置</string>
 	<string name="enable_notification_listener_title">启用通知监听</string>
@@ -577,6 +579,7 @@
 	<string name="library_database_in_settings">这是旧版本的数据库备份：请在设置中导入</string>
 	<string name="look_up">查阅</string>
 	<string name="a11y_look_up">查阅 %1$s</string>
+	<string name="a11y_doc_source">显示源文本</string>
 	<string name="a11y_code_line">第 %1$d 行，共 %2$d 行</string>
 	<string name="a11y_code_line_error">第 %1$d 行，共 %2$d 行，有错误</string>
 	<string name="docs_kind_versions">%1$s · %2$s</string>

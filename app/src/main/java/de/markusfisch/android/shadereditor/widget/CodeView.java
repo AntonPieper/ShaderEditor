@@ -651,10 +651,24 @@ public class CodeView extends View {
 		return inSight(caret, getHeight()) ? caret : -1;
 	}
 
+	// As a tap at y on what a page shows of offset, for a service.
+	void openSource(int offset, float y) {
+		select(offset, offset, y);
+		touched = null;
+		requestFocus();
+		showKeyboard();
+		accessibility.jumped();
+	}
+
+	RenderedDocs docs() {
+		return docs;
+	}
+
 	// Lines have other heights now: to where what one looks at stays. With
 	// rests that may be beyond an end of the text, until the user scrolls.
 	void moveTo(int y, boolean rests) {
 		gutterLast = -1;
+		accessibility.pagesChanged();
 		if (rests) {
 			resting = y;
 		}
@@ -780,6 +794,7 @@ public class CodeView extends View {
 		setFontFeatureSettings(font == Typeface.MONOSPACE ? null :
 				preferences.useLigatures() ? "normal" : "calt off");
 		setTabWidth(preferences.getTabWidth());
+		setRendersDocs(preferences.renderDocComments());
 	}
 
 	public void setTabWidth(int tabWidth) {
@@ -1203,6 +1218,11 @@ public class CodeView extends View {
 			exploredY = event.getY();
 		}
 		return super.onHoverEvent(event);
+	}
+
+	@Override
+	protected boolean dispatchHoverEvent(MotionEvent event) {
+		return accessibility.hovers(event) || super.dispatchHoverEvent(event);
 	}
 
 	void forgetExplored() {

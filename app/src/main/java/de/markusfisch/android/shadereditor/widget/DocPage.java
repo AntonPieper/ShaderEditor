@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.text.Layout;
 import android.text.SpannableStringBuilder;
@@ -15,6 +16,7 @@ import android.text.style.StyleSpan;
 import android.text.style.TabStopSpan;
 import android.text.style.TypefaceSpan;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
@@ -37,6 +39,11 @@ final class DocPage {
 		}
 	}
 
+	// A heading, a paragraph, an item or a row, as a screen reader meets it:
+	// what it says and where it is in the text of the page.
+	record Stop(String said, int start, int end, boolean isHeading) {
+	}
+
 	// Its words are not monospaced and look smaller than code.
 	private static final float SIZE = 1.1f;
 
@@ -46,6 +53,7 @@ final class DocPage {
 	private final Traced.Builder from = new Traced.Builder();
 	private final Traced source;
 	private final Layout layout;
+	private final List<Stop> stops = new ArrayList<>();
 	private final Paint bar = new Paint();
 	private final float inset;
 	private final int above;
@@ -104,6 +112,12 @@ final class DocPage {
 		}
 		int words = text.length();
 		text.append(block.text().text());
+		if (text.length() > words) {
+			stops.add(new Stop(text.toString().substring(start)
+					.replace("\t", name(block) > 0 ? ": " : " "), start,
+					text.length(),
+					block.kind() == MarkdownRender.Kind.HEADING));
+		}
 		from.append(block.text().from());
 		if (block.kind() == MarkdownRender.Kind.HEADING) {
 			span(new StyleSpan(Typeface.BOLD), start);
@@ -169,6 +183,23 @@ final class DocPage {
 		canvas.translate(inset, above);
 		layout.draw(canvas);
 		canvas.translate(-inset, -above);
+	}
+
+	List<Stop> stops() {
+		return stops;
+	}
+
+	// The lines of stop, from the page's top.
+	Rect bounds(Stop stop) {
+		return new Rect(0,
+				above + layout.getLineTop(layout.getLineForOffset(stop.start)),
+				Math.round(inset) + layout.getWidth(), above +
+				layout.getLineBottom(layout.getLineForOffset(stop.end)));
+	}
+
+	// Where in the comment stop starts.
+	int sourceOf(Stop stop) {
+		return source.at(stop.start);
 	}
 
 	// Where in the comment the character nearest to x and y was.

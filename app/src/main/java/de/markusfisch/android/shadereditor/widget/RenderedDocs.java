@@ -125,9 +125,32 @@ final class RenderedDocs {
 		return ((Doc) block).page;
 	}
 
+	// The blocks from the first to the last that are in view.
+	int firstInView() {
+		return blocks == null ? 0
+				: blocks.from(view.lineAt(view.getScrollY()));
+	}
+
+	int lastInView() {
+		return blocks == null ? -1 : blocks.from(view.lineAt(
+				view.getScrollY() + view.getHeight()) + 1) - 1;
+	}
+
+	int indexOf(LineBlocks.Block block) {
+		return blocks.from(block.from());
+	}
+
+	// Block index if it stands rendered, else null.
+	@Nullable
+	LineBlocks.Block rendered(int index) {
+		return blocks != null && index < blocks.size() &&
+				!doc(index).isOpen() && doc(index).page != null
+				? doc(index) : null;
+	}
+
 	// A height may change while it is shown.
 	boolean isEmpty() {
-		return blocks == null;
+		return blocks == null || blocks.size() == 0;
 	}
 
 	// The selection made next, until NaN, is at y of the view: its line
