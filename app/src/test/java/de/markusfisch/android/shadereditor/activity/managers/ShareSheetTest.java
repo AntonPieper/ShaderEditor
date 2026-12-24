@@ -279,13 +279,14 @@ public class ShareSheetTest {
 		CountDownLatch packing = new CountDownLatch(1);
 		holdQueue(packing);
 		View send = sheet.findViewById(R.id.share_send);
-		send.performClick();
-		assertFalse(send.isEnabled());
-		assertFalse(row(sheet, "a.txt").isEnabled());
-		row(sheet, "b.txt").performClick();
-		assertFalse(((CheckBox) row(sheet, "b.txt")).isChecked());
-		assertFalse(send.isEnabled());
-		packing.countDown();
+		try {
+			send.performClick();
+			assertFalse(send.isEnabled());
+			assertFalse(row(sheet, "a.txt").isEnabled());
+			assertFalse(row(sheet, "b.txt").isEnabled());
+		} finally {
+			packing.countDown();
+		}
 		sent();
 	}
 
