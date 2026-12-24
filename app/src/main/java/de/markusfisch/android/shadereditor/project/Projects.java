@@ -236,7 +236,7 @@ public final class Projects {
 	}
 
 	// As its provider says it, or null.
-	private static String name(ContentResolver resolver, Uri uri) {
+	public static String name(ContentResolver resolver, Uri uri) {
 		try (Cursor cursor = resolver.query(uri, new String[]{
 				OpenableColumns.DISPLAY_NAME}, null, null, null)) {
 			String name = cursor != null && cursor.moveToFirst()
@@ -292,7 +292,7 @@ public final class Projects {
 
 	// What is known of a ZIP before it is unpacked, see Unzip.refusal. A
 	// provider that gives no file is left to the reading.
-	private static String refusal(ContentResolver resolver, Uri uri) {
+	public static String refusal(ContentResolver resolver, Uri uri) {
 		try (ParcelFileDescriptor file = resolver.openFileDescriptor(uri, "r");
 				FileInputStream in = file != null
 						? new FileInputStream(file.getFileDescriptor())
