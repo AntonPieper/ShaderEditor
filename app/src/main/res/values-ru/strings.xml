@@ -648,6 +648,8 @@
 	<string name="docs_variable">Variable</string>
 	<string name="a11y_definition_of">Go to definition of %1$s</string>
 	<string name="definition">Definition</string>
+	<string name="look_edit">Изменить</string>
+	<string name="look_close">Закрыть</string>
 	<plurals name="definitions">
 		<item quantity="one">%1$d definition</item>
 		<item quantity="few">%1$d definitions</item>

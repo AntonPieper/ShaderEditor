@@ -55,6 +55,7 @@ import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.widget.DocsSheet;
 import de.markusfisch.android.shadereditor.widget.GoToSheet;
+import de.markusfisch.android.shadereditor.widget.LookSheet;
 
 /**
  * The files around the file of a folder in the editor. A folder is
@@ -84,6 +85,10 @@ final class ProjectLinks implements FileLinks {
 		// from 1, when name is null; none when back is null.
 		void showBack(@Nullable String name, int line,
 				@Nullable Runnable back);
+
+		// Show document, of the file at place, over the file shown.
+		void look(@NonNull LookSheet.Place place, @NonNull OpenProject project,
+				@NonNull Document document, @Nullable String note);
 
 		// Say what an include file holds, in the sheet of Look up.
 		void lookUp(@NonNull DocsSheet.Content content);
@@ -182,6 +187,8 @@ final class ProjectLinks implements FileLinks {
 	});
 	// Counts the forgettings; a listing made before one is void.
 	private int generation;
+	// Counts what was asked to be shown over the file: the last one is.
+	private int looks;
 
 	ProjectLinks(@NonNull Context context, @NonNull ProjectHolds holds,
 			@NonNull Host host) {
@@ -467,7 +474,7 @@ final class ProjectLinks implements FileLinks {
 						? () -> show.show(path)
 						: null,
 				holds != null ? () -> host.lookUp(holds) : null,
-				image ? null : () -> open(path, 0),
+				image ? null : () -> look(path, 0, 0, null),
 				replacing != null ? () -> attachInput(replacing, !image)
 						: null);
 	}
@@ -780,6 +787,48 @@ final class ProjectLinks implements FileLinks {
 		}
 		host.open(path, line, column);
 		showWay();
+	}
+
+	@Override
+	public void look(@NonNull ProjectPath path, int line, int column,
+			@Nullable String note) {
+		if (path.equals(file)) {
+			open(path, line);
+		} else {
+			look(new LookSheet.Place(path, line - 1, Math.max(0, line - 1),
+					column, null, false), note);
+		}
+	}
+
+	// A file that cannot be read is said to be so, and nothing is shown.
+	void look(@NonNull LookSheet.Place place, @Nullable String note) {
+		OpenProject open = project;
+		ProjectPath from = file;
+		int asked = ++looks;
+		load(List.of(place.path()), problem -> {
+			if (asked != looks || open != project ||
+					!Objects.equals(from, file)) {
+				return;
+			}
+			Document document = document(place.path());
+			if (document != null) {
+				host.look(place, open, document, note);
+			} else if (problem != null) {
+				host.failed(problem);
+			}
+		});
+	}
+
+	// Edit in the sheet: opened only once it can be, so that one that went
+	// meanwhile leaves the file shown where it is.
+	void edit(@NonNull LookSheet.Place place) {
+		load(List.of(place.path()), problem -> {
+			if (problem != null) {
+				host.failed(problem);
+			} else {
+				open(place.path(), place.line() + 1, place.column(), null);
+			}
+		});
 	}
 
 	// As it ran last. Off the main thread.

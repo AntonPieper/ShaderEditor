@@ -82,6 +82,7 @@ import de.markusfisch.android.shadereditor.editor.Motion;
 import de.markusfisch.android.shadereditor.editor.Search;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.TextInput;
+import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.resource.Resources;
 
@@ -723,6 +724,16 @@ public class CodeView extends View {
 		appearanceChanged();
 	}
 
+	/** Look as the settings of the editor say. */
+	public void applyAppearance(@NonNull Preferences preferences) {
+		setTextSize(TypedValue.COMPLEX_UNIT_SP, preferences.getTextSize());
+		Typeface font = preferences.getFont();
+		setTypeface(font);
+		setFontFeatureSettings(font == Typeface.MONOSPACE ? null :
+				preferences.useLigatures() ? "normal" : "calt off");
+		setTabWidth(preferences.getTabWidth());
+	}
+
 	public void setTabWidth(int tabWidth) {
 		appearance.tabWidth = tabWidth;
 		if (commands != null) {
@@ -1125,6 +1136,10 @@ public class CodeView extends View {
 		}
 		if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
 			touchDx = touchDy = 0;
+			if (isReadOnly() && getParent() != null) {
+				// Of a sheet, which a drag on its code does not move.
+				getParent().requestDisallowInterceptTouchEvent(true);
+			}
 			if (document != null && accessibility.exploresByTouch()) {
 				placeExploredTouch(event.getX(), event.getY());
 			}

@@ -598,6 +598,8 @@
 	<string name="docs_variable">Variable</string>
 	<string name="a11y_definition_of">Go to definition of %1$s</string>
 	<string name="definition">Definition</string>
+	<string name="look_edit">编辑</string>
+	<string name="look_close">关闭</string>
 	<plurals name="definitions">
 		<item quantity="other">%1$d definitions</item>
 	</plurals>
