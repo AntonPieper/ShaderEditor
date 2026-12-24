@@ -316,6 +316,9 @@ public final class Library {
 		File folder = folder();
 		try {
 			LibraryImport.Archive archive = LibraryImport.read(in, staging);
+			if (!Unzip.isOurs(archive)) {
+				return Imported.refused(Unzip.NO_SHADER);
+			}
 			LibraryMerge.Result merged = LibraryMerge.place(files, archive,
 					settings(), (path, time) -> new File(folder,
 							path.toString()).setLastModified(time));

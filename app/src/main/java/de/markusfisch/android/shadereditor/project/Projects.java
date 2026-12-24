@@ -313,7 +313,7 @@ public final class Projects {
 
 	// What is known of a ZIP before it is unpacked, see Unzip.refusal. A
 	// provider that gives no file is left to the reading.
-	private static String refusal(ContentResolver resolver, Uri uri) {
+	public static String refusal(ContentResolver resolver, Uri uri) {
 		try (ParcelFileDescriptor file = resolver.openFileDescriptor(uri, "r");
 				FileInputStream in = file != null
 						? new FileInputStream(file.getFileDescriptor())
