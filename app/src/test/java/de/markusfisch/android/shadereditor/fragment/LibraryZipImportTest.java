@@ -77,6 +77,27 @@ public class LibraryZipImportTest {
 		assertEquals(1, new File(temp.getRoot(), "user-files").list().length);
 	}
 
+	// It comes after a long work: a line at the bottom is gone before one
+	// looks.
+	@Test
+	public void theResultOfAnImportStaysUntilItIsAnswered()
+			throws IOException {
+		File zip = temp.newFile("one.zip");
+		Files.write(zip.toPath(),
+				new Zips().add("a.frag", "void main() {}\n").end());
+		FragmentActivity activity = Robolectric
+				.buildActivity(FragmentActivity.class).get();
+		activity.setTheme(R.style.Theme_ShaderEditor);
+
+		LibraryBackup.importFile(activity, Uri.fromFile(zip));
+		until("what is told", () -> ShadowDialog.getLatestDialog() != null);
+
+		TextView told = ((AlertDialog) ShadowDialog.getLatestDialog())
+				.findViewById(android.R.id.message);
+		assertEquals(activity.getString(R.string.library_imported, 1, 0, 0),
+				told.getText().toString());
+	}
+
 	private Library.Imported take(Library library, byte[] zip)
 			throws IOException {
 		return library.take(new ByteArrayInputStream(zip),

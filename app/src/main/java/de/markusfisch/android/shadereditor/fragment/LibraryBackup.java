@@ -344,10 +344,12 @@ public final class LibraryBackup {
 						more.append("\n\n").append(context.getString(
 								R.string.library_qualities_not_kept));
 					}
-					end(context, title, context.getString(
-							R.string.library_imported,
-							imported.shaders(), imported.files(),
-							imported.there()), more.toString());
+					// A dialog also with nothing more to say: a line is
+					// gone before one looks again after a long import.
+					String first = context.getString(
+							R.string.library_imported, imported.shaders(),
+							imported.files(), imported.there());
+					end(context, title, first + more, null);
 				}));
 	}
 
