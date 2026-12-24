@@ -1059,9 +1059,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 		private void bindPicture(@NonNull Item item,
 				@NonNull Row.Picture picture) {
-			if (folderMark != null) {
-				folderMark.setVisibility(View.GONE);
-			}
 			byte[] png = picture.png();
 			Decoded decoded = png != null
 					? new Decoded(png, place != null)
@@ -1093,6 +1090,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? View.IMPORTANT_FOR_ACCESSIBILITY_YES
 					: View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 			this.picture.setContentDescription(spoken);
+			// Whether it is drawn as a sign, with no picture to show.
+			boolean isIcon = held.isEmpty() && png == null && bitmap == null &&
+					picture.resource() == 0;
+			markFolder(picture, row.kind() == Row.Kind.FOLDER && !isIcon,
+					!held.isEmpty());
 			if (!held.isEmpty()) {
 				// Its place in a row has no frame around it.
 				this.picture.setBackgroundResource(place != null
@@ -1128,19 +1130,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case COMMUNITY -> R.drawable.ic_place_community;
 				case KEPT -> R.drawable.ic_on_phone;
 			};
-			boolean isIcon = png == null && bitmap == null &&
-					picture.resource() == 0;
-			// A folder that shows a picture is told from a file by its mark;
-			// without one its icon says it. A library has the package for
-			// both.
-			if (folderMark != null &&
-					row.kind() == Row.Kind.FOLDER && !isIcon) {
-				folderMark.setImageResource(
-						picture.icon() == Row.Picture.Icon.LIBRARY
-								? R.drawable.ic_package
-								: R.drawable.ic_folder);
-				folderMark.setVisibility(View.VISIBLE);
-			}
 			// A shader's tile is one without a picture, too.
 			// A folder of shaders that never ran is a tile too, its frame
 			// empty as a shader's.
@@ -1174,6 +1163,24 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						? icon
 						: 0);
 			}
+		}
+
+		// A folder that shows one picture is told from a file by its mark;
+		// without one its icon says it, and one drawn from the pictures of
+		// its files does by that. A library has the package, as its icon
+		// and as a mark on whatever picture it shows.
+		private void markFolder(@NonNull Row.Picture picture,
+				boolean pictured, boolean ofItsFiles) {
+			if (folderMark == null) {
+				return;
+			}
+			boolean library = picture.icon() == Row.Picture.Icon.LIBRARY;
+			folderMark.setImageResource(library
+					? R.drawable.ic_package
+					: R.drawable.ic_folder);
+			folderMark.setVisibility(pictured && (library || !ofItsFiles)
+					? View.VISIBLE
+					: View.GONE);
 		}
 
 		// The pictures a folder shows, null for those still to come: those

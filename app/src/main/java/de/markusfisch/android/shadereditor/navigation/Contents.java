@@ -147,10 +147,8 @@ public final class Contents {
 		Entry entry = new Entry(path, image, Math.max(0, project != null
 				? project
 				: file.modified()));
-		String holder = parent(path);
-		if (!holder.isEmpty() && name.equals(holder.substring(
-				holder.lastIndexOf('/') + 1) + ShaderLanguage.INCLUDE)) {
-			folders.get(holder).library = true;
+		if (namesLibrary(path)) {
+			folders.get(parent(path)).library = true;
 		}
 		String at = path;
 		do {
@@ -171,6 +169,14 @@ public final class Contents {
 				shader = false;
 			}
 		} while (!at.equals(in));
+	}
+
+	/** Whether the file at path makes the folder it is in a library. */
+	static boolean namesLibrary(String path) {
+		String holder = parent(path);
+		return !holder.isEmpty() && path.substring(holder.length() + 1)
+				.equals(holder.substring(holder.lastIndexOf('/') + 1) +
+						ShaderLanguage.INCLUDE);
 	}
 
 	private static boolean isMain(String path) {
