@@ -1,4 +1,4 @@
-# Hintergrundbilder
+# Hintergründe
 
 - [Horizon](Horizon/) Wische zwischen Startseiten; nahe Hügel bewegen sich am meisten
 - [Ink](Ink/) Neige das Gerät; die Tinte treibt bergab
