@@ -1863,6 +1863,11 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onContents() {
+						steps.listedAnew();
+					}
+
+					@Override
 					public void onOthersChanged() {
 						steps.othersChanged();
 					}

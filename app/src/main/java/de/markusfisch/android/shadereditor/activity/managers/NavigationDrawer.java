@@ -153,6 +153,9 @@ public class NavigationDrawer implements ShaderList {
 		/** Something is different about the shaders of other people. */
 		void onOthersChanged();
 
+		/** What the folders of the folder opened hold was read anew. */
+		void onContents();
+
 		/**
 		 * Save a copy of the shader open, of what the editor shows, as
 		 * About's Save a copy of it.
@@ -1001,6 +1004,11 @@ public class NavigationDrawer implements ShaderList {
 	@NonNull
 	private FolderBrowser.Host browserHost() {
 		return new FolderBrowser.Host() {
+			@Override
+			public void onContents() {
+				host.onContents();
+			}
+
 			@Override
 			public void onListed(@NonNull NavigationAdapter adapter,
 					@NonNull Level level, @NonNull Listing listing) {

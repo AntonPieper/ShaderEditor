@@ -75,6 +75,10 @@ final class FolderBrowser {
 
 		void onLongPress(@NonNull Item item, @NonNull View view);
 
+		/** What the folders of the folder opened hold was read anew. */
+		default void onContents() {
+		}
+
 		/**
 		 * Whether its levels are shown as chosen, in pictures or as a
 		 * list, and the order is chosen at their headings: the drawer's.
@@ -705,7 +709,7 @@ final class FolderBrowser {
 	@NonNull
 	private FolderSource make(@NonNull String key, @NonNull Level at) {
 		ContentsReader holdings = host.choosesLook()
-				? new ContentsReader(key)
+				? new ContentsReader(key, host::onContents)
 				: null;
 		FolderSource made = new FolderSource(context, holds, listings,
 				handler, key, storageRoot, opener, actor,
