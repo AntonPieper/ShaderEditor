@@ -2,7 +2,6 @@ package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -19,9 +18,9 @@ import de.markusfisch.android.shadereditor.project.ProjectManifest;
 /**
  * The sections a level of a folder opened before lists, from what is
  * known of it, with nothing read and nothing kept: the sections the
- * folder's README gives it, then the rest in pages: the folders, the
- * shaders and whatever is neither. Each row has its face, line, marks
- * and menu.
+ * folder's README names, then the rest as one list in one order, in
+ * pages: the main shader, folders and shaders mixed, and whatever is
+ * neither. Each row has its face, line, marks and menu.
  */
 public final class FolderListing {
 	/** The words a listing says, in the user's language. */
@@ -31,12 +30,6 @@ public final class FolderListing {
 
 		/** At its end: "All 39", the level of all shaders. */
 		String allLink(int count);
-
-		String allFiles();
-
-		String otherFiles();
-
-		String readmeOrders();
 
 		String showMore();
 
@@ -49,32 +42,11 @@ public final class FolderListing {
 		/** "Runs main.frag". */
 		String runs(String entry);
 
-		/** "Default shader". */
-		String defaultShader();
-
-		/** What the default shader's row says: "Tap to run it". */
-		String defaultShaderLine();
-
 		/** When a file was changed, from milliseconds since the epoch. */
 		String changed(long time);
 
 		/** The heading of unsaved text whose file is gone. */
 		String notInFolder();
-
-		/** The folders of the first level. */
-		String myFolders();
-
-		/** Its shaders beside them. */
-		String inNoFolder();
-
-		/** Its shaders where there is no folder. */
-		String myShaders();
-
-		/** The folders of any other level. */
-		String folders();
-
-		/** And its shaders. */
-		String shaders();
 
 		/** The line of a folder: "14 shaders", those below it too. */
 		String holdsShaders(int count);
@@ -91,7 +63,7 @@ public final class FolderListing {
 		/** Of one without a file. */
 		String holdsNothing();
 
-		/** The line of the main.frag of a folder that is one shader. */
+		/** The line of the shader a folder runs. */
 		String mainShader();
 	}
 
@@ -103,22 +75,21 @@ public final class FolderListing {
 	/**
 	 * What is known of a level: its reading, the pictures by path, the
 	 * file the wallpaper shows, the manifest's line (what it runs or
-	 * why not), the file that runs by the rule of SPEC 1 before it was
-	 * built here, offered as the default shader, the README's
-	 * sections, the files the running shader's last build read, whose
-	 * passes show as passes, the file that runs, whether the
-	 * folder can be changed, the paths of the folders read that can be
+	 * why not), the shader the manifest names, by its path, or null
+	 * where that is main.frag if it is there, the README's sections, the
+	 * files the running shader's last build read, whose passes show as
+	 * passes, the file that runs, whether the folder can be changed, the paths of the folders read that can be
 	 * changed ("" for the root) and of those whose files can be moved,
 	 * the files with unsaved text, those of
 	 * them another app changed or deleted, those of them whose file
 	 * storage was last found not to hold, and the rows of other folders
-	 * at the root: mounts above everything, places after its own folders;
+	 * at the root: mounts above everything, places among its own folders;
 	 * and what its folders hold, or null where nothing is read of a
 	 * folder before it is entered.
 	 */
 	public record Facts(Level level, Order order, Reading reading,
 			Map<String, byte[]> pictures, String wallpaper,
-			String manifestLine, String defaultShader,
+			String manifestLine, String entry,
 			List<Readme.Section> readme,
 			List<OpenProject.Used> used, String running,
 			Runs runs, boolean writable, Set<String> writableFolders,
@@ -157,85 +128,38 @@ public final class FolderListing {
 			sections.add(Listing.Section.listed(words.notInFolder(),
 					marked(rows, facts)));
 		}
-		if (facts.defaultShader() != null &&
-				facts.pictures().get(facts.defaultShader()) == null) {
-			// It was not built here yet, as it has no picture: what
-			// would run comes first, also from a folder below, as a
-			// manifest's "passes/main.frag", named by its path then.
-			List<Row> named = facts.defaultShader().indexOf('/') < 0
-					? files(facts, words, facts.reading().rowsNamed(
-							facts.level(), List.of(facts.defaultShader())))
-					: List.of(fileRow(facts, facts.defaultShader(),
-							Row.Kind.TEXT));
-			for (Row row : named) {
-				sections.add(Listing.Section.listed(words.defaultShader(),
-						List.of(withDetail(row, words.defaultShaderLine()))));
-			}
-		}
-		// The entries the README takes leave the pages to the rest.
+		// Only a heading gives a place: what stands under one leaves the
+		// list to the rest.
 		Set<String> linked = new LinkedHashSet<>();
 		for (Readme.Section section : facts.readme()) {
-			for (Readme.Linked entry : section.entries()) {
-				linked.add(entry.name());
+			if (section.heading() != null) {
+				for (Readme.Linked entry : section.entries()) {
+					linked.add(entry.name());
+				}
 			}
 		}
-		Reading reading = facts.reading();
+		Reading reading = timed(facts);
 		Map<String, Row> named = new HashMap<>();
 		for (Row row : files(facts, words, reading.rowsNamed(facts.level(),
 				new ArrayList<>(linked)))) {
 			named.put(row.name(), row);
 		}
-		// A folder that is one shader shows it first, whatever the order.
-		boolean one = isOneShader(facts);
-		// What the README links that is not there stays in the pages.
-		Set<String> taken = new HashSet<>(named.keySet());
-		List<Row> rest = files(facts, words, reading.rows(
-				facts.level(), words.showMore(), words.shownOf(),
-				one ? Order.MAIN_FIRST : facts.order(), taken));
-		List<Row> untitled = new ArrayList<>();
-		List<Listing.Section> described = new ArrayList<>();
 		for (Readme.Section section : facts.readme()) {
 			List<Row> rows = new ArrayList<>();
 			for (Readme.Linked entry : section.entries()) {
-				Row row = named.get(entry.name());
+				Row row = section.heading() != null
+						? named.get(entry.name())
+						: null;
 				if (row != null) {
-					rows.add(entry.line() != null
-							? withDetail(row, entry.line())
-							: Readme.is(row.name())
-							? withDetail(row, words.readmeOrders())
-							: row);
+					rows.add(row);
 				}
 			}
-			if (rows.isEmpty()) {
-				continue;
-			} else if (section.heading() != null) {
-				described.add(section(section.heading(), rows.size(), false,
-						rows));
-			} else {
-				untitled.addAll(rows);
+			if (!rows.isEmpty()) {
+				sections.add(new Listing.Section(section.heading(),
+						rows.size(), false, false, rows));
 			}
 		}
-		boolean orders = !described.isEmpty() || !untitled.isEmpty();
-		if (orders) {
-			// The README says that it orders the list.
-			rest = ordering(rest, words);
-		}
-		// Links before the first heading: first, when nothing stands
-		// above them; else under a heading of their own.
-		if (!untitled.isEmpty()) {
-			sections.add(sections.isEmpty()
-					? new Listing.Section(null, untitled)
-					: section(words.otherFiles(), untitled.size(), false,
-							untitled));
-		}
-		sections.addAll(described);
-		List<Listing.Section> groups = groups(facts, words, rest,
-				reading.counts(taken), !one, orders
-						? words.otherFiles()
-						: words.allFiles());
-		sections.addAll(one && sections.isEmpty() && !leadsOn(rest)
-				? List.of(together(groups))
-				: groups);
+		List<Row> rest = rest(facts, words, reading, named.keySet());
 		Listing.Section recent = recent(facts, words);
 		if (recent != null) {
 			sections.add(0, recent);
@@ -245,7 +169,87 @@ public final class FolderListing {
 			sections.add(0, Listing.Section.listed(words.explore(),
 					facts.mounts()));
 		}
+		if (!rest.isEmpty()) {
+			// One alone has no order, nor has the main shader.
+			int free = rest.size() - (isMain(rest.get(0), main(facts)) ? 1 : 0);
+			sections.add(new Listing.Section(sections.isEmpty()
+					? null
+					: Listing.Section.LINE, -1, free > 1, false, rest));
+		}
 		return sections;
+	}
+
+	// The one list: the main shader, then the rest without those taken,
+	// what was opened from elsewhere among the folders.
+	private static List<Row> rest(Facts facts, Words words, Reading reading,
+			Set<String> taken) {
+		String main = main(facts);
+		int slash = main != null ? main.lastIndexOf('/') : -1;
+		String level = facts.level().path();
+		boolean below = main != null && !main.substring(0, Math.max(0, slash))
+				.equals(level != null ? level : "");
+		List<Row> rows = files(facts, words, reading.rows(facts.level(),
+				words.showMore(), words.shownOf(), facts.order(),
+				main == null || below ? null : main.substring(slash + 1),
+				taken));
+		for (Row place : facts.places()) {
+			facts.order().insert(rows, inFrame(place), main);
+		}
+		if (below) {
+			// As a manifest's "passes/main.frag", named by its path.
+			rows.add(0, withDetail(fileRow(facts, main, Row.Kind.TEXT),
+					words.mainShader()));
+		}
+		return rows;
+	}
+
+	// The shader the folder runs, by its path from the root, or null. Not
+	// on the first level, where a main.frag is one shader of many.
+	private static String main(Facts facts) {
+		if (!facts.mounts().isEmpty()) {
+			return null;
+		} else if (facts.entry() != null) {
+			return facts.entry();
+		}
+		for (Reading.Entry entry : facts.reading().entries()) {
+			if (!entry.folder() && Order.isMain(entry.name())) {
+				String level = facts.level().path();
+				return level == null ? entry.name()
+						: level + "/" + entry.name();
+			}
+		}
+		return null;
+	}
+
+	private static boolean isMain(Row row, String main) {
+		return row.key().equals(main);
+	}
+
+	// The reading with each folder as new as the newest file in it.
+	private static Reading timed(Facts facts) {
+		if (facts.holdings() == null) {
+			return facts.reading();
+		}
+		String level = facts.level().path();
+		Map<String, Long> times = new HashMap<>();
+		for (Reading.Entry entry : facts.reading().entries()) {
+			if (entry.folder()) {
+				times.put(entry.name(), facts.holdings().changed(
+						level == null ? entry.name()
+								: level + "/" + entry.name(),
+						entry.modified()));
+			}
+		}
+		return facts.reading().with(times);
+	}
+
+	// A folder of which nothing is read before it is entered, in the frame
+	// every folder has.
+	private static Row inFrame(Row row) {
+		return new Row(row.key(), row.kind(), row.picture().with(
+				row.detail(), new Row.Inside(true, true, false, List.of())),
+				row.name(), row.detail(), row.changed(), row.enters(),
+				row.marks(), row.actions());
 	}
 
 	// What was changed last, wherever it lies, under the other folders'
@@ -318,100 +322,6 @@ public final class FolderListing {
 		return marked(dressed, facts);
 	}
 
-	// Not the first level, where a main.frag is one shader of many.
-	private static boolean isOneShader(Facts facts) {
-		for (Reading.Entry entry : facts.reading().entries()) {
-			if (!entry.folder() && Order.isMain(entry.name())) {
-				return facts.mounts().isEmpty();
-			}
-		}
-		return false;
-	}
-
-	// Whether a folder among rows has a picture, as one with a shader of
-	// its own has.
-	private static boolean leadsOn(List<Row> rows) {
-		for (Row row : rows) {
-			if (row.kind() == Row.Kind.FOLDER && Tiles.is(row)) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	// One shader and its parts, without a heading: the shaders, then the
-	// folders, which hold only parts, then the files.
-	private static Listing.Section together(List<Listing.Section> groups) {
-		List<Row> rows = new ArrayList<>();
-		int shaders = 0;
-		for (Listing.Section group : groups) {
-			for (Row row : group.rows()) {
-				if (row.group() == Row.Group.SHADER) {
-					rows.add(shaders++, row);
-				} else {
-					rows.add(row);
-				}
-			}
-		}
-		return new Listing.Section(null, rows);
-	}
-
-	// The rest, in order, by what it is. The order is chosen at the
-	// shaders, and at the files only where there is no shader; files
-	// under shaders need no heading to be told from them.
-	private static List<Listing.Section> groups(Facts facts, Words words,
-			List<Row> rest, Map<Row.Group, Integer> counts, boolean ordered,
-			String files) {
-		Map<Row.Group, List<Row>> groups = new EnumMap<>(Row.Group.class);
-		for (Row.Group group : Row.Group.values()) {
-			groups.put(group, new ArrayList<>());
-		}
-		Row more = null;
-		for (Row row : rest) {
-			if (row.kind() == Row.Kind.MORE) {
-				more = row;
-			} else {
-				groups.get(row.group()).add(row);
-			}
-		}
-		// What was opened from elsewhere, after the user's own.
-		List<Row> folders = groups.get(Row.Group.FOLDER);
-		folders.addAll(facts.places());
-		List<Row> shaders = groups.get(Row.Group.SHADER);
-		// Only the first level leads to folders of others.
-		boolean first = !facts.mounts().isEmpty();
-		List<Listing.Section> sections = new ArrayList<>();
-		if (!folders.isEmpty()) {
-			sections.add(section(first ? words.myFolders() : words.folders(),
-					counts.get(Row.Group.FOLDER) + facts.places().size(),
-					false, folders));
-		}
-		if (!shaders.isEmpty()) {
-			sections.add(section(!first
-					? words.shaders()
-					: folders.isEmpty()
-					? words.myShaders()
-					: words.inNoFolder(), counts.get(Row.Group.SHADER),
-					ordered, shaders));
-		}
-		List<Row> others = groups.get(Row.Group.FILE);
-		if (!others.isEmpty()) {
-			sections.add(shaders.isEmpty()
-					? section(files, counts.get(Row.Group.FILE), ordered,
-							others)
-					: new Listing.Section(null, others));
-		}
-		if (more != null) {
-			sections.get(sections.size() - 1).rows().add(more);
-		}
-		return sections;
-	}
-
-	private static Listing.Section section(String heading, int count,
-			boolean ordered, List<Row> rows) {
-		return new Listing.Section(heading, count, ordered, false, rows);
-	}
-
 	// The rows of files of the folder with their faces, lines, marks and
 	// menus.
 	private static List<Row> files(Facts facts, Words words,
@@ -421,7 +331,15 @@ public final class FolderListing {
 			sizes.put(entry.name(), entry.size());
 		}
 		Set<String> passes = passes(facts.used());
-		boolean one = isOneShader(facts);
+		String main = main(facts);
+		Map<String, String> lines = new HashMap<>();
+		for (Readme.Section section : facts.readme()) {
+			for (Readme.Linked entry : section.entries()) {
+				if (entry.line() != null) {
+					lines.put(entry.name(), entry.line());
+				}
+			}
+		}
 		List<Row> dressed = new ArrayList<>(rows.size());
 		Map<String, OpenProject.Runs> runs = new HashMap<>();
 		for (Row row : rows) {
@@ -431,10 +349,7 @@ public final class FolderListing {
 			}
 			byte[] picture = facts.pictures().get(row.key());
 			if (row.kind() == Row.Kind.FOLDER) {
-				dressed.add(facts.holdings() != null
-						? facts.holdings().row(row, picture, one, words)
-						: dressed(row, picture, false, false,
-								words.changed(row.changed())));
+				dressed.add(said(folder(facts, words, row, picture), lines));
 				continue;
 			}
 			OpenProject.Runs known = facts.runs().of(row.key(), row.name());
@@ -453,15 +368,38 @@ public final class FolderListing {
 					: words.changed(row.changed());
 			row = dressed(row, picture, passes.contains(row.key()),
 					row.key().equals(facts.wallpaper()), detail);
-			dressed.add(one && Order.isMain(row.name())
-					? withDetail(row, words.mainShader())
-					: row);
+			dressed.add(said(withDetail(row, isMain(row, main)
+					? words.mainShader()
+					: detail), lines));
 		}
 		return marked(FileActions.of(dressed, facts.running(),
 				runs, facts.writable(), facts.movableFolders().contains(
 						facts.level().path() != null
 								? facts.level().path()
 								: "")), facts);
+	}
+
+	// A folder says the day it was changed where that orders the list, else
+	// what it holds; a library that it is one.
+	private static Row folder(Facts facts, Words words, Row row,
+			byte[] picture) {
+		Row folder = facts.holdings() != null
+				? facts.holdings().row(row, picture, words)
+				: inFrame(dressed(row, picture, false, false, null));
+		String day = facts.order() == Order.CHANGED ||
+				facts.holdings() == null
+				? words.changed(row.changed())
+				: null;
+		return day != null &&
+				folder.picture().icon() != Row.Picture.Icon.LIBRARY
+				? withDetail(folder, day)
+				: folder;
+	}
+
+	// The row, with the line the README gives it.
+	private static Row said(Row row, Map<String, String> lines) {
+		String line = lines.get(row.name());
+		return line != null ? withDetail(row, line) : row;
 	}
 
 	private static List<Row> marked(List<Row> rows, Facts facts) {
@@ -521,22 +459,10 @@ public final class FolderListing {
 				facts.movableFolders().contains(folder)).get(0);
 	}
 
-	// The rows, a README among them saying that it orders the list.
-	private static List<Row> ordering(List<Row> rows, Words words) {
-		List<Row> said = new ArrayList<>(rows.size());
-		for (Row row : rows) {
-			said.add(Readme.is(row.name())
-					? withDetail(row, words.readmeOrders())
-					: row);
-		}
-		return said;
-	}
-
-	// A tile says it under its name, if it says anything there.
+	// A tile says it under its name, too.
 	private static Row withDetail(Row row, String detail) {
 		Row.Picture face = row.picture();
-		return new Row(row.key(), row.kind(), face.under() != null ||
-				Order.isMain(row.name())
+		return new Row(row.key(), row.kind(), row.group() != Row.Group.FILE
 				? face.with(detail, face.inside())
 				: face, row.name(), detail, row.changed(), row.enters(),
 				row.marks(), row.actions());

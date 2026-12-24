@@ -1,7 +1,6 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -163,16 +162,17 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 	 */
 	public List<Row> rows(Level level, String more, String shownOf,
 			Order order) {
-		return rows(level, more, shownOf, order, Set.of());
+		return rows(level, more, shownOf, order, null, Set.of());
 	}
 
 	/**
 	 * The rows as {@link #rows(Level, String, String, Order)} without
 	 * the entries named taken, which are shown elsewhere, as a README's
-	 * sections show them: pages count only the rest.
+	 * sections show them: pages count only the rest. The shader named
+	 * main stands first.
 	 */
-	public List<Row> rows(Level level, String more, String shownOf,
-			Order order, Set<String> taken) {
+	List<Row> rows(Level level, String more, String shownOf,
+			Order order, String main, Set<String> taken) {
 		List<Entry> visible = new ArrayList<>();
 		for (Entry entry : visible()) {
 			if (!taken.contains(entry.name)) {
@@ -181,7 +181,7 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 		}
 		// Ordered whole, then only the rows shown are made.
 		List<Entry> ordered = order != null
-				? order.sortEntries(visible)
+				? order.sort(visible, main)
 				: visible;
 		List<Row> rows = new ArrayList<>();
 		for (Entry entry : ordered.subList(0, Math.min(shown,
@@ -194,22 +194,16 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 		return rows;
 	}
 
-	/**
-	 * How many entries of each group the folder has without those named
-	 * taken, shown or not.
-	 */
-	Map<Row.Group, Integer> counts(Set<String> taken) {
-		Map<Row.Group, Integer> counts = new EnumMap<>(Row.Group.class);
-		for (Row.Group group : Row.Group.values()) {
-			counts.put(group, 0);
+	/** The same, but each folder changed when times says, if it does. */
+	Reading with(Map<String, Long> times) {
+		List<Entry> told = new ArrayList<>(entries.size());
+		for (Entry entry : entries) {
+			Long time = entry.folder ? times.get(entry.name) : null;
+			told.add(time == null
+					? entry
+					: new Entry(entry.name, true, time, entry.size));
 		}
-		for (Entry entry : visible()) {
-			if (!taken.contains(entry.name)) {
-				Row.Group group = entry.group();
-				counts.put(group, counts.get(group) + 1);
-			}
-		}
-		return counts;
+		return new Reading(phase, told, reason, shown, generation);
 	}
 
 	// The row that offers the rest of size rows; see rows.
@@ -287,7 +281,7 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 		return new Reading(phase, entries, reason, shown, generation);
 	}
 
-	private List<Entry> visible() {
+	List<Entry> visible() {
 		List<Entry> visible = new ArrayList<>();
 		for (Entry entry : entries) {
 			if (!ProjectPath.isHidden(entry.name)) {

@@ -333,9 +333,6 @@
 	<string name="nav_new">Створити</string>
 	<string name="nav_new_heading">Нове</string>
 	<string name="nav_running">Запущено</string>
-	<string name="nav_all_files">Усі файли</string>
-	<string name="nav_other_files">Інші файли</string>
-	<string name="nav_readme_orders">Задає порядок цього списку</string>
 	<string name="nav_read_readme">Читати README</string>
 	<string name="nav_role_first_frame">Перший кадр: %1$s</string>
 	<string name="nav_role_include">Підключається в %1$s</string>
@@ -395,8 +392,6 @@
 	<string name="nav_undated">Без дати</string>
 	<string name="nav_today">Сьогодні</string>
 	<string name="nav_in_folder">у %s</string>
-	<string name="nav_my_folders">Мої папки</string>
-	<string name="nav_in_no_folder">Поза папками</string>
 	<string name="nav_my_shaders">Мої шейдери</string>
 	<string name="unsaved_changes">незбережені зміни</string>
 	<string name="nav_rename">Перейменувати</string>
@@ -435,8 +430,6 @@
 	<string name="nav_main_shader">Головний шейдер</string>
 	<string name="nav_runs">Запускає %1$s</string>
 	<string name="nav_manifest_invalid">Помилка: %1$s</string>
-	<string name="nav_default_shader">Типовий шейдер</string>
-	<string name="nav_default_shader_line">Торкніться, щоб запустити</string>
 	<string name="nav_cannot_open_size">Тут не відкрити · %1$s</string>
 	<string name="nav_size_bytes">%1$s Б</string>
 	<string name="nav_size_kilobytes">%1$s КБ</string>

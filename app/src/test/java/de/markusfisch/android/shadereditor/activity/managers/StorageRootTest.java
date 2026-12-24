@@ -28,8 +28,8 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Wording;
 
 // What the top level, the library's root, lists besides its files: the
-// block Explore first, and what was opened from elsewhere between the
-// user's folders and files.
+// block Explore first, and what was opened from elsewhere among the
+// user's folders and shaders.
 public class StorageRootTest {
 	private static final Level TOP = Level.root("library0");
 	private static final List<Row> BLOCK = List.of(
@@ -50,12 +50,17 @@ public class StorageRootTest {
 				new Reading.Entry("zebra", true, 2),
 				new Reading.Entry("aurora", true, 5));
 
+		// Those from elsewhere by when they were opened: no more is known.
+		Map<Order, List<String>> orders = Map.of(Order.CHANGED,
+				withBlock("scratch.frag", "aurora", "wave.frag", "zebra",
+						"Sketches"), Order.BY_NAME,
+				withBlock("aurora", "scratch.frag", "Sketches", "wave.frag",
+						"zebra"));
 		for (Order order : Order.values()) {
 			List<Row> rows = rest(order, entries);
-			assertEquals(withBlock("aurora", "zebra", "wave.frag", "Sketches",
-					"scratch.frag"), names(rows));
+			assertEquals(orders.get(order), names(rows));
 			// Their place is their line, and they can be removed.
-			int at = BLOCK.size() + 3;
+			int at = names(rows).indexOf("Sketches");
 			assertEquals("Local storage", rows.get(at).detail());
 			assertEquals(Set.of(Row.Action.REMOVE), rows.get(at).actions());
 			assertEquals(Level.root("a"), rows.get(at).enters());
@@ -92,7 +97,7 @@ public class StorageRootTest {
 				Reading.started().failed("no space"))) {
 			List<Listing.Section> sections = FolderListing.sections(
 					facts(TOP, Order.BY_NAME, reading, ""), Wording.AT_ZERO);
-			assertEquals(withBlock("wave.frag", "Sketches"),
+			assertEquals(withBlock("Sketches", "wave.frag"),
 					names(rows(sections)));
 		}
 	}
@@ -111,38 +116,40 @@ public class StorageRootTest {
 		}
 	}
 
-	// The first level names its groups for what is the user's, and counts
-	// what was opened from elsewhere among the folders. The examples stay
-	// a row above them.
+	// Under Explore, one list without a name. A main.frag there is one
+	// shader of many.
 	@Test
-	public void theFirstLevelNamesItsGroups() {
+	public void theFirstLevelIsOneListUnderExplore() {
 		List<Reading.Entry> entries = List.of(
 				new Reading.Entry("aurora", true, 5),
-				new Reading.Entry("a.frag", false, 2),
+				new Reading.Entry("a.frag", false, 9),
+				new Reading.Entry("notes.md", false, 20),
 				new Reading.Entry("main.frag", false, 1));
 		List<Listing.Section> sections = FolderListing.sections(facts(TOP,
 				Order.CHANGED, Reading.started().listed(entries), ""), Wording.AT_ZERO);
+		assertEquals(2, sections.size());
 		assertEquals("Explore", sections.get(0).heading());
 		assertTrue(sections.get(0).listed());
-		assertEquals("My folders", sections.get(1).heading());
-		assertEquals(3, sections.get(1).count());
-		assertFalse(sections.get(1).ordered());
-		assertEquals("Not in a folder", sections.get(2).heading());
-		assertEquals(2, sections.get(2).count());
-		// A main.frag there is one shader of many.
-		assertTrue(sections.get(2).ordered());
-		assertEquals(List.of("a.frag", "main.frag"),
-				names(sections.get(2).rows()));
+		assertEquals(Listing.Section.LINE, sections.get(1).heading());
+		assertTrue(sections.get(1).ordered());
+		assertEquals(List.of("a.frag", "aurora", "wave.frag", "Sketches",
+				"main.frag", "notes.md"), names(sections.get(1).rows()));
+	}
 
-		sections = FolderListing.sections(new FolderListing.Facts(TOP,
-				Order.CHANGED, Reading.started().listed(entries.subList(1, 3)),
-				Map.of(), null, null, null, List.of(), List.of(), null,
-				(key, name) -> null, true, Set.of(""), Set.of(), Set.of(),
-				Set.of(), Set.of(), Set.of(), BLOCK, List.of(),
-				null),
-				Wording.AT_ZERO);
-		assertEquals(2, sections.size());
-		assertEquals("My shaders", sections.get(1).heading());
+	// Past the page shown, one waits there as any folder does.
+	@Test
+	public void onePastThePageComesWithShowMore() {
+		List<Reading.Entry> entries = new ArrayList<>();
+		for (int i = 0; i < Reading.PAGE + 5; ++i) {
+			entries.add(new Reading.Entry("a" + i, true, 1));
+		}
+		Reading reading = Reading.started().listed(entries);
+		List<Row> rows = rows(FolderListing.sections(facts(TOP,
+				Order.BY_NAME, reading, ""), Wording.AT_ZERO));
+		assertFalse(names(rows).contains("Sketches"));
+		assertTrue(names(rows(FolderListing.sections(facts(TOP,
+				Order.BY_NAME, reading.more(), ""), Wording.AT_ZERO)))
+				.contains("Sketches"));
 	}
 
 	// A README that orders every file of the root hides no other folder.
@@ -154,7 +161,7 @@ public class StorageRootTest {
 				"## Mine\n- [All](fx/) What I keep\n"), Wording.AT_ZERO);
 		assertEquals(withBlock(), names(sections.get(0).rows()));
 		assertEquals("Mine", sections.get(1).heading());
-		assertEquals(List.of("wave.frag", "Sketches"),
+		assertEquals(List.of("Sketches", "wave.frag"),
 				names(sections.get(2).rows()));
 	}
 
@@ -235,7 +242,7 @@ public class StorageRootTest {
 		return new FolderListing.Facts(level, order, reading, Map.of(), null,
 				null, null, Readme.sections(readme, names), List.of(), null,
 				(key, name) -> null, true, Set.of(""), Set.of(), Set.of(),
-				Set.of(), Set.of(), Set.of(), BLOCK, PLACES, null);
+				Set.of(), Set.of(), Set.of(), level.path() == null ? BLOCK : List.of(), PLACES, null);
 	}
 
 	private static Listing listing(List<Row> rows, Notice notice) {

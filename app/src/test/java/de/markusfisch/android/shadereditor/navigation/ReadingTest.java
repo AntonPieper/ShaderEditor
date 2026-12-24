@@ -78,28 +78,12 @@ public class ReadingTest {
 		List<Row> rows = reading.rows(ROOT, "Show more", "%1$d of %2$d",
 				Order.CHANGED);
 		assertEquals(201, rows.size());
-		assertEquals("textures", rows.get(0).name());
-		assertEquals("f299.frag", rows.get(1).name());
-		assertEquals("f101.frag", rows.get(199).name());
+		assertEquals("f299.frag", rows.get(0).name());
+		assertEquals("f100.frag", rows.get(199).name());
 		assertEquals("200 of 301", rows.get(200).detail());
-		assertEquals("f0.frag", reading.more().rows(ROOT, "Show more",
+		// Without a time, last.
+		assertEquals("textures", reading.more().rows(ROOT, "Show more",
 				"%1$d of %2$d", Order.CHANGED).get(300).name());
-	}
-
-	// Only the rows shown are made, in the order all rows would have.
-	@Test
-	public void entriesAreOrderedAsTheirRowsAre() {
-		List<Reading.Entry> entries = new ArrayList<>();
-		for (int i = 0; i < 60; ++i) {
-			entries.add(new Reading.Entry((i % 7 == 0 ? "B" : "a") + i +
-					".frag", i % 11 == 0, i % 5 == 0 ? 0 : i % 13));
-		}
-		Reading reading = Reading.started().listed(entries);
-		for (Order order : Order.values()) {
-			assertEquals(order.sort(reading.rows(ROOT, "Show more",
-							"%1$d of %2$d")),
-					reading.rows(ROOT, "Show more", "%1$d of %2$d", order));
-		}
 	}
 
 	// The order the provider lists in never shows: folders first, by

@@ -11,12 +11,10 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 
 /**
- * How the folders of the levels shown say what they hold. What is known
- * later never moves what stands there: a folder not read yet is a tile
- * with nothing in its frame, and a folder stays the tile or the row it
- * was first until {@link #settle()}. A folder that holds a shader is a
- * tile whether one ran or not, so that it does not change its place when
- * one runs; a row is a folder that holds none.
+ * How the folders of the levels shown say what they hold, and when each
+ * was changed. What is known later never moves what stands there: a
+ * folder not read yet is a tile with nothing in its frame, and it keeps
+ * the time it was first ordered by until {@link #settle()}.
  */
 public final class Holdings {
 	/** The most pictures a folder shows. */
@@ -30,14 +28,17 @@ public final class Holdings {
 	/**
 	 * What a folder holds: how many shaders, or how many files where it
 	 * is one shader or has none; the rows of the files whose pictures it
-	 * shows; the names said of it; and whether it is a library.
+	 * shows; the names said of it; whether it is a library; and when the
+	 * newest file in it was changed, or 0.
 	 */
 	public record Held(int shaders, int files, boolean one,
-			List<Row> pictures, List<String> names, boolean library) {
+			List<Row> pictures, List<String> names, boolean library,
+			long changed) {
 	}
 
 	private final Map<String, Held> held = new HashMap<>();
-	private final Map<String, Boolean> tiles = new HashMap<>();
+	// When each folder was changed, as it stands.
+	private final Map<String, Long> times = new HashMap<>();
 	// My shaders by when they were changed: the reading that stands, and
 	// the last one, which stands from the next settle. And the pictures
 	// kept of the first of them, and how many of them are shown.
@@ -83,7 +84,7 @@ public final class Holdings {
 		}
 		return new Held(main != null ? 0 : folder.entries.size(),
 				folder.files, main != null, shown, names,
-				folder.library);
+				folder.library, folder.changed);
 	}
 
 	/** Takes what folders hold, by their paths. */
@@ -103,6 +104,7 @@ public final class Holdings {
 		shots = pictures;
 		if (follow) {
 			latest = read;
+			times.clear();
 		}
 	}
 
@@ -166,8 +168,22 @@ public final class Holdings {
 
 	/** Nobody sees them now: each may stand anew. */
 	public void settle() {
-		tiles.clear();
+		times.clear();
 		latest = null;
+	}
+
+	/**
+	 * When the folder at path was changed: as the newest file in it, or
+	 * when the folder itself was where that is not known.
+	 */
+	long changed(String path, long itself) {
+		Long stands = times.get(path);
+		if (stands == null) {
+			Held in = held.get(path);
+			stands = in != null && in.changed() > 0 ? in.changed() : itself;
+			times.put(path, stands);
+		}
+		return stands;
 	}
 
 	/**
@@ -175,10 +191,8 @@ public final class Holdings {
 	 *
 	 * @param main the picture of its main.frag, or null: it is known
 	 *             before what else is there
-	 * @param part whether it lies in a folder that is one shader, where
-	 *             folders hold parts and have no picture as a rule
 	 */
-	Row row(Row row, byte[] main, boolean part, FolderListing.Words words) {
+	Row row(Row row, byte[] main, FolderListing.Words words) {
 		Held in = held.get(row.key());
 		List<Row> pictures = in != null
 				? in.pictures()
@@ -186,15 +200,6 @@ public final class Holdings {
 				? List.of(picture(new Contents.Entry(row.key() + "/" +
 						ProjectManifest.MAIN, false, 0), main))
 				: List.of();
-		Boolean stands = tiles.get(row.key());
-		if (stands == null) {
-			// A folder that holds a shader is a tile, its frame empty until
-			// one of them ran; a row is what holds none.
-			stands = in == null
-					? main != null || !part
-					: in.shaders() > 0 || in.one();
-			tiles.put(row.key(), stands);
-		}
 		// Its line has its place before it is known.
 		boolean library = in != null && in.library();
 		String count = in == null
@@ -210,7 +215,7 @@ public final class Holdings {
 				? row.picture().ofLibrary()
 				: row.picture();
 		return new Row(row.key(), row.kind(), face.with(
-				count, new Row.Inside(stands, in != null, in != null
+				count, new Row.Inside(true, in != null, in != null
 						? in.one()
 						: main != null, pictures)), row.name(),
 				in == null || in.names().isEmpty()

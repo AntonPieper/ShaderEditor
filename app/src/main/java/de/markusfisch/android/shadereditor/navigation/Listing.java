@@ -44,7 +44,8 @@ public record Listing(String title, String subtitle, boolean readOnly,
 	}
 
 	/**
-	 * Rows under a heading; a section without heading shows none.
+	 * Rows under a heading; a section without heading shows none, and
+	 * one with {@link #LINE} for it a line that ends what stands above.
 	 *
 	 * @param count   how many it has, shown or not, or -1 to say none
 	 * @param ordered whether the order chosen is the order of its rows
@@ -54,6 +55,8 @@ public record Listing(String title, String subtitle, boolean readOnly,
 	 */
 	public record Section(String heading, int count, boolean ordered,
 			boolean listed, List<Row> rows, String link) {
+		public static final String LINE = "";
+
 		public Section(String heading, int count, boolean ordered,
 				boolean listed, List<Row> rows) {
 			this(heading, count, ordered, listed, rows, null);
@@ -83,6 +86,16 @@ public record Listing(String title, String subtitle, boolean readOnly,
 			Notice notice) {
 		this(title, subtitle, readOnly, sortable, bar, null, sections,
 				notice);
+	}
+
+	/** Whether an order can be chosen for some of its rows. */
+	public boolean ordered() {
+		for (Section section : sections) {
+			if (section.ordered()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** The same level with other rows, and notice under them. */

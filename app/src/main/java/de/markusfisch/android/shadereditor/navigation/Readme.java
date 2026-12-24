@@ -15,27 +15,31 @@ import java.util.regex.Pattern;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 
 /**
- * How a folder's README.md orders its listing, any folder at any
+ * What a folder's README.md adds to its listing, any folder at any
  * depth: each line starting with "## " begins a section named by the
  * rest of the line, and each list item that begins with a link to an
  * entry directly in the folder puts that entry into the section, in
  * that order, with the text after the link as its row's line; where
  * nothing follows the link, the next line that is not empty gives the
- * line when it is text: no heading, no list item, no link.
- * Everything else is ignored: links to the web, to deeper paths or to
- * files that are not there, images, text, other headings. Nothing in
- * a README is ever an error, and it never changes what a tap does. An
- * entry linked twice counts once, where it is first linked. A fenced
- * code block is text, up to a fence of its character at least as long
- * as the one that opened it, and a heading's closing hashes are not
- * its name.
+ * line when it is text: no heading, no list item, no link. A link
+ * before the first heading gives the line alone: only a heading gives a
+ * place. Everything else is ignored: links to the web, to deeper paths
+ * or to files that are not there, images, text, other headings. Nothing
+ * in a README is ever an error, and it never changes what a tap does.
+ * An entry linked under two headings counts once, under the first. A
+ * fenced code block is text, up to a fence of its character at least as
+ * long as the one that opened it, and a heading's closing hashes are
+ * not its name.
  */
 public final class Readme {
 	/** An entry the README links, and the line it gives it, or null. */
 	public record Linked(String name, String line) {
 	}
 
-	/** A section of the README: its heading and the entries under it. */
+	/**
+	 * A section of the README: its heading and the entries under it. The
+	 * one without a heading only gives lines, no place.
+	 */
 	public record Section(String heading, List<Linked> entries) {
 	}
 
@@ -131,7 +135,11 @@ public final class Readme {
 				continue;
 			}
 			String name = entry(item.group(2), names);
-			if (name == null || !linked.add(name)) {
+			// Linked in the text on top and then under a heading, it stands
+			// there.
+			if (name == null || !linked.add(heading.isEmpty()
+					? "/" + name
+					: name)) {
 				continue;
 			}
 			List<Linked> entries = sections.get(heading);

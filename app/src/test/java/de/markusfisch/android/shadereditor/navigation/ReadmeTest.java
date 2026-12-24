@@ -84,20 +84,26 @@ public class ReadmeTest {
 				new Readme.Linked("Loop.frag", null)), entries);
 	}
 
-	// An entry linked twice counts where it is first linked; list items
-	// before any heading form a section without one.
+	// Under two headings an entry stands under the first. What the text on
+	// top links has its line and no place, so a heading can still give one.
 	@Test
-	public void anEntryCountsOnce() {
+	public void onlyTheFirstHeadingGivesAPlace() {
 		List<Readme.Section> sections = Readme.sections("""
 				- [Loop](Loop.frag) first
-				## Again
+				- [Loop](Loop.frag) once more
+				## Here
 				- [Loop](Loop.frag) second
+				## Again
+				- [Loop](Loop.frag) third
 				- [Shapes](Shapes.frag)
 				""", NAMES);
-		assertEquals(new Readme.Section(null, List.of(
-				new Readme.Linked("Loop.frag", "first"))), sections.get(0));
-		assertEquals(List.of(new Readme.Linked("Shapes.frag", null)),
-				sections.get(1).entries());
+		assertEquals(List.of(
+				new Readme.Section(null, List.of(
+						new Readme.Linked("Loop.frag", "first"))),
+				new Readme.Section("Here", List.of(
+						new Readme.Linked("Loop.frag", "second"))),
+				new Readme.Section("Again", List.of(
+						new Readme.Linked("Shapes.frag", null)))), sections);
 	}
 
 	@Test

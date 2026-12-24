@@ -161,6 +161,10 @@ final class FolderSource {
 	// What the manifest at the root says, or null without one.
 	@Nullable
 	private OpenProject.Manifest manifest;
+	// The shader it says the root runs, whatever file was tapped, if that
+	// is there.
+	@Nullable
+	private String entry;
 	// How far each folder is read, by its path; the root is "".
 	private final Map<String, Reading> readings = new HashMap<>();
 	// Whether nothing of it can be changed, as the examples', once its
@@ -598,7 +602,6 @@ final class FolderSource {
 		}
 		// The level as FolderListing builds it from what is known.
 		Ordered ordered = readmes.get(path);
-		ProjectPath runs = project != null ? project.defaultShader() : null;
 		List<OpenProject.Used> used = used(project);
 		// What the root's manifest says: what it runs, or why not.
 		String manifestLine = manifest == null
@@ -607,17 +610,10 @@ final class FolderSource {
 				? words.runs(manifest.entry().toString())
 				: context.getString(R.string.nav_manifest_invalid,
 						manifest.problem());
-		// What runs by the rule of SPEC 1 before it was built here: the
-		// root offers it as its default shader. A file that was tapped
-		// is none: its rows would come and go, and the list with them.
-		String defaultShader = opener != null && path.isEmpty() &&
-				runs != null &&
-				project.used().isEmpty() && !project.reads(runs)
-				? runs.toString()
-				: null;
+		String entry = path.isEmpty() ? this.entry : null;
 		List<Listing.Section> sections = FolderListing.sections(
 				new FolderListing.Facts(in, order, reading, pictures,
-						wallpaper, manifestLine, defaultShader, ordered != null
+						wallpaper, manifestLine, entry, ordered != null
 								? ordered.sections()
 								: List.of(), used, running(),
 						this::runs, !file && writable.contains(path),
@@ -636,7 +632,7 @@ final class FolderSource {
 			shots.putAll(pictures);
 			sections = Explore.level(sections, path.isEmpty(),
 					read != null ? read.all() : null, shots,
-					words.folders(),
+					context.getString(R.string.nav_search_folders),
 					context.getString(R.string.nav_explore_all));
 		}
 		// A folder that cannot be changed, such as the examples, says
@@ -652,6 +648,10 @@ final class FolderSource {
 		} else if (readOnly) {
 			String said = context.getString(R.string.nav_read_only);
 			where = where != null ? where + " \u00b7 " + said : said;
+		}
+		String count = exploring() || contents == null ? null : count(path);
+		if (count != null) {
+			where = where != null ? count + " \u00b7 " + where : count;
 		}
 		Listing listing = new Listing(title(level),
 				where,
@@ -675,6 +675,18 @@ final class FolderSource {
 		return decoration != null
 				? decoration.decorate(level, listing)
 				: listing;
+	}
+
+	// How much the folder at path holds, as its tile says it from outside;
+	// null while that is not known, and where nothing is in it.
+	@Nullable
+	private String count(@NonNull String path) {
+		Contents known = readsBelow() ? contents.known() : null;
+		return known != null
+				? known.count(path, words)
+				: readsBelow() && !contents.isTooMuch()
+				? null
+				: Contents.count(readings.get(path), words);
 	}
 
 	// Every shader of mine by the day it was changed, as far as it is
@@ -1057,11 +1069,6 @@ final class FolderSource {
 		ProjectPath folder = path.isEmpty()
 				? null
 				: ProjectPath.parse(path).value();
-		// The root offers what runs as its default shader until it has a
-		// picture, also from a folder below: that picture is read too.
-		ProjectPath runs = folder == null && listed != null
-				? listed.running()
-				: null;
 		try {
 			listings.execute(() -> {
 				OpenProject.Folder items = listed != null
@@ -1075,6 +1082,15 @@ final class FolderSource {
 				boolean fixed = folder == null && listed != null &&
 						reachable && !listed.offers(null).any();
 				Looks looks = this.looks.listed();
+				OpenProject.Manifest said = folder == null && listed != null
+						? listed.manifest()
+						: null;
+				// The root shows it first, also from a folder below: that
+				// picture is read too.
+				ProjectPath runs = said != null && said.entry() != null &&
+						listed.files().exists(said.entry())
+						? said.entry()
+						: null;
 				Map<String, byte[]> read = pictures(looks, items.items(), runs);
 				keep(read, had);
 				List<String> folders = new ArrayList<>();
@@ -1086,9 +1102,6 @@ final class FolderSource {
 				Map<String, Holdings.Held> held = held(known, listed, looks,
 						folders, hadBelow);
 				ProjectPath wallpaperFile = looks.wallpaper();
-				OpenProject.Manifest said = folder == null && listed != null
-						? listed.manifest()
-						: null;
 				// The README, read again only when it was changed.
 				Ordered ordered = null;
 				for (OpenProject.Item item : items.items()) {
@@ -1138,6 +1151,7 @@ final class FolderSource {
 					}
 					if (folder == null) {
 						manifest = said;
+						entry = runs != null ? runs.toString() : null;
 					}
 					wallpaper = wallpaperFile != null
 							? wallpaperFile.toString()
@@ -1337,21 +1351,6 @@ final class FolderSource {
 			}
 
 			@Override
-			public String allFiles() {
-				return context.getString(R.string.nav_all_files);
-			}
-
-			@Override
-			public String otherFiles() {
-				return context.getString(R.string.nav_other_files);
-			}
-
-			@Override
-			public String readmeOrders() {
-				return context.getString(R.string.nav_readme_orders);
-			}
-
-			@Override
 			public String showMore() {
 				return context.getString(R.string.nav_show_more);
 			}
@@ -1373,16 +1372,6 @@ final class FolderSource {
 			}
 
 			@Override
-			public String defaultShader() {
-				return context.getString(R.string.nav_default_shader);
-			}
-
-			@Override
-			public String defaultShaderLine() {
-				return context.getString(R.string.nav_default_shader_line);
-			}
-
-			@Override
 			public String changed(long time) {
 				return ChangeTimes.describe(context, time,
 						System.currentTimeMillis());
@@ -1391,31 +1380,6 @@ final class FolderSource {
 			@Override
 			public String notInFolder() {
 				return context.getString(R.string.file_not_in_folder);
-			}
-
-			@Override
-			public String myFolders() {
-				return context.getString(R.string.nav_my_folders);
-			}
-
-			@Override
-			public String inNoFolder() {
-				return context.getString(R.string.nav_in_no_folder);
-			}
-
-			@Override
-			public String myShaders() {
-				return context.getString(R.string.nav_my_shaders);
-			}
-
-			@Override
-			public String folders() {
-				return context.getString(R.string.nav_search_folders);
-			}
-
-			@Override
-			public String shaders() {
-				return context.getString(R.string.shaders);
 			}
 
 			@Override

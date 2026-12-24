@@ -323,9 +323,6 @@
 	<!-- The heading over the newest shaders, not the button -->
 	<string name="nav_new_heading">Neues</string>
 	<string name="nav_running">Läuft</string>
-	<string name="nav_all_files">Alle Dateien</string>
-	<string name="nav_other_files">Andere Dateien</string>
-	<string name="nav_readme_orders">Ordnet diese Liste</string>
 	<string name="nav_read_readme">README lesen</string>
 	<string name="nav_role_first_frame">Erster Frame von %1$s</string>
 	<string name="nav_role_include">Eingebunden von %1$s</string>
@@ -383,8 +380,6 @@
 	<string name="nav_undated">Ohne Datum</string>
 	<string name="nav_today">Heute</string>
 	<string name="nav_in_folder">in %s</string>
-	<string name="nav_my_folders">Meine Ordner</string>
-	<string name="nav_in_no_folder">In keinem Ordner</string>
 	<string name="nav_my_shaders">Meine Shader</string>
 	<string name="unsaved_changes">ungespeicherte Änderungen</string>
 	<string name="nav_rename">Umbenennen</string>
@@ -419,8 +414,6 @@
 	<string name="nav_main_shader">Haupt-Shader</string>
 	<string name="nav_runs">Führt %1$s aus</string>
 	<string name="nav_manifest_invalid">Ungültig: %1$s</string>
-	<string name="nav_default_shader">Standard-Shader</string>
-	<string name="nav_default_shader_line">Zum Ausführen tippen</string>
 	<string name="nav_cannot_open_size">Hier nicht zu öffnen · %1$s</string>
 	<string name="nav_size_bytes">%1$s B</string>
 	<string name="nav_size_kilobytes">%1$s kB</string>

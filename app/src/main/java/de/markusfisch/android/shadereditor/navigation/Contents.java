@@ -9,6 +9,7 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 
 /**
@@ -38,7 +39,8 @@ public final class Contents {
 	}
 
 	/**
-	 * What a folder holds: how many files, those below it too; its
+	 * What a folder holds: how many files, those below it too, and when
+	 * the newest of them was changed, 0 where none has a time; its
 	 * main.frag, if it is one shader, else null; and its shaders, the one
 	 * changed last first, or beside main its parts: passes, then images,
 	 * by name. It is a library where it holds a file of its own name,
@@ -47,6 +49,7 @@ public final class Contents {
 	public static final class Folder {
 		final List<Entry> entries = new ArrayList<>();
 		int files;
+		long changed;
 		Entry main;
 		boolean library;
 	}
@@ -134,6 +137,35 @@ public final class Contents {
 		return folders.get(path);
 	}
 
+	/**
+	 * What is said of how much the folder at path holds: "14 shaders", or
+	 * "7 files" where it is one shader or has none; null for nothing.
+	 */
+	public String count(String path, FolderListing.Words words) {
+		Folder folder = folders.get(path);
+		return folder == null || folder.files == 0
+				? null
+				: folder.main == null && !folder.entries.isEmpty()
+				? words.holdsShaders(folder.entries.size())
+				: words.holdsFiles(folder.files);
+	}
+
+	/**
+	 * The same of a folder of which only its own listing is read: null
+	 * where it has folders, as nobody knows what these hold.
+	 */
+	public static String count(Reading reading, FolderListing.Words words) {
+		List<OpenProject.Item> items = new ArrayList<>();
+		for (Reading.Entry entry : reading.visible()) {
+			if (entry.folder()) {
+				return null;
+			}
+			items.add(new OpenProject.Item(ProjectPath.parse(entry.name())
+					.value(), false, entry.size(), entry.modified()));
+		}
+		return new Contents("", items).count("", words);
+	}
+
 	// Counts the file in every folder it is below.
 	private void add(String in, OpenProject.Item file,
 			Map<String, Long> projects) {
@@ -155,6 +187,7 @@ public final class Contents {
 			at = parent(at);
 			Folder folder = folders.get(at);
 			++folder.files;
+			folder.changed = Math.max(folder.changed, file.modified());
 			if (!projects.containsKey(at)) {
 				if (shader) {
 					folder.entries.add(entry);

@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * How a level is shown in pictures: a folder that has one and every
- * shader are tiles, side by side; whatever else there is stays a row.
+ * How a level is shown in pictures: every folder and every shader is a
+ * tile, side by side; whatever else there is stays a row.
  */
 public final class Tiles {
 	private Tiles() {

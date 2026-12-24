@@ -9,17 +9,19 @@ import androidx.annotation.Nullable;
 import java.util.Calendar;
 import java.util.TimeZone;
 
+import de.markusfisch.android.shadereditor.R;
+
 /** How a list says when a shader was last changed. */
 final class ChangeTimes {
-	private static final long MINUTE = 60_000L;
 	private static final long DAY = 86_400_000L;
 
 	private ChangeTimes() {
 	}
 
 	/**
-	 * Today how long ago, at least a minute; yesterday; or the date,
-	 * with the year only when it is not this one; null when not known.
+	 * "Today", also of a time in the future; the weekday in the week
+	 * before; or the date, with the year only when it is not this one;
+	 * null when not known.
 	 */
 	@Nullable
 	static String describe(@NonNull Context context, long changed, long now) {
@@ -28,14 +30,13 @@ final class ChangeTimes {
 		}
 		TimeZone zone = TimeZone.getDefault();
 		long days = daysBetween(changed, now, zone);
-		if (days == 0) {
-			return DateUtils.getRelativeTimeSpanString(
-					Math.min(changed, now - MINUTE), now,
-					DateUtils.MINUTE_IN_MILLIS).toString();
+		if (days <= 0) {
+			return context.getString(R.string.nav_today);
 		}
-		if (days == 1) {
-			return DateUtils.getRelativeTimeSpanString(
-					changed, now, DateUtils.DAY_IN_MILLIS).toString();
+		if (days < 7) {
+			return DateUtils.formatDateTime(context, changed,
+					DateUtils.FORMAT_SHOW_WEEKDAY |
+							DateUtils.FORMAT_ABBREV_WEEKDAY);
 		}
 		Calendar then = Calendar.getInstance(zone);
 		then.setTimeInMillis(changed);

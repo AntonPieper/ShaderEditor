@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** A level as the drawer shows it: what is in which group, and a tile. */
+/** A level as the drawer shows it: its one order, and what is a tile. */
 public class TilesTest {
 	private static final Level FOLDER = Level.root("abcd1234");
 	private static final byte[] PICTURE = {1};
@@ -28,95 +28,106 @@ public class TilesTest {
 									? "%1$d of %2$d"
 									: method.getName());
 
-	// Folders by name whatever the order, then shaders in the order
-	// chosen, then the rest; a folder may be named like a shader.
+	// Folders and shaders in one order, then the rest in the same; a
+	// folder may be named like a shader.
 	@Test
-	public void foldersThenShadersThenTheRest() {
+	public void foldersAndShadersMixedThenTheRest() {
 		List<Reading.Entry> entries = List.of(
 				file("new.frag", 9), file("notes.md", 8), folder("b", 1),
 				file("Old.frag", 2), folder("A.frag", 5), folder("c", 7),
-				file("noise.glsl", 3));
-		assertEquals(List.of("[folders 3]", "A.frag", "b", "c",
-				"[shaders 2 ordered]", "new.frag", "Old.frag",
-				"notes.md", "noise.glsl"),
-				shown(entries, Order.CHANGED, Map.of(), false));
-		assertEquals(List.of("[folders 3]", "A.frag", "b", "c",
-				"[shaders 2 ordered]", "new.frag", "Old.frag",
+				file("noise.glsl", 30));
+		assertEquals(List.of("new.frag", "c", "A.frag", "Old.frag", "b",
 				"noise.glsl", "notes.md"),
-				shown(entries, Order.BY_NAME, Map.of(), false));
+				shown(entries, Order.CHANGED, Map.of(), false));
+		assertEquals(List.of("<A.frag>", "<b>", "<c>", "<new.frag>",
+				"<Old.frag>", "noise.glsl", "notes.md"),
+				shown(entries, Order.BY_NAME, Map.of(), true));
 	}
 
-	// The list keeps the order; in pictures the folder without one is a
-	// row under the tiles of its section.
+	// Names decide where times are the same, whatever the storage lists
+	// first; what has no time is last, a clock that was ahead is first.
 	@Test
-	public void aFolderWithoutAPictureStandsUnderTheTiles() {
-		List<Reading.Entry> entries = List.of(folder("a", 1),
-				folder("b.frag", 1), folder("c", 1), file("x.frag", 1));
-		Map<String, byte[]> pictures = Map.of("b.frag", PICTURE, "c",
-				PICTURE);
-		assertEquals(List.of("[folders 3]", "a", "b.frag", "c",
-				"[shaders 1]", "x.frag"),
-				shown(entries, Order.BY_NAME, pictures, false));
-		assertEquals(List.of("[folders 3]", "<b.frag>", "<c>", "a",
-				"[shaders 1]", "<x.frag>"),
-				shown(entries, Order.BY_NAME, pictures, true));
+	public void timesThatSayLittleStillGiveOneOrder() {
+		List<Reading.Entry> entries = new ArrayList<>(List.of(
+				file("b.frag", 5), folder("a", 5), file("C.frag", 5),
+				file("none.frag", 0), folder("nor", -1),
+				file("ahead.frag", Long.MAX_VALUE)));
+		for (int i = 0; i < entries.size(); ++i) {
+			java.util.Collections.rotate(entries, 1);
+			assertEquals(List.of("ahead.frag", "a", "b.frag", "C.frag",
+					"none.frag", "nor"),
+					shown(entries, Order.CHANGED, Map.of(), false));
+		}
 	}
 
 	@Test
-	public void anEmptyLevelHasNoHeading() {
+	public void namesOfManyScriptsHaveOneOrder() {
+		List<Reading.Entry> entries = new ArrayList<>(List.of(
+				folder("\u6c34", 1), file("\u0412\u043e\u0434\u0430.frag", 2),
+				folder("\u0645\u0627\u0621", 3), file("water.frag", 4),
+				file("\u0432\u043e\u043b\u043d\u0430.frag", 5),
+				file("\u706b.frag", 6)));
+		for (int i = 0; i < entries.size(); ++i) {
+			java.util.Collections.rotate(entries, 1);
+			assertEquals(List.of("water.frag", "\u0412\u043e\u0434\u0430.frag",
+					"\u0432\u043e\u043b\u043d\u0430.frag",
+					"\u0645\u0627\u0621", "\u6c34", "\u706b.frag"),
+					shown(entries, Order.BY_NAME, Map.of(), false));
+		}
+	}
+
+	@Test
+	public void noneAndOneHaveNoOrderToChoose() {
 		assertEquals(List.of(), shown(List.of(), Order.CHANGED, Map.of(),
 				true));
+		assertFalse(listing(List.of(), Order.CHANGED, Map.of()).ordered());
+		assertFalse(listing(List.of(file("a.frag", 1)), Order.CHANGED,
+				Map.of()).ordered());
+		// The main shader is first in any.
+		assertFalse(listing(List.of(file("a.frag", 1), file("main.frag", 1)),
+				Order.CHANGED, Map.of()).ordered());
+		assertTrue(listing(List.of(folder("a", 1), file("b.md", 1)),
+				Order.CHANGED, Map.of()).ordered());
 	}
 
-	// The order is chosen at the files where there is no shader.
 	@Test
-	public void aLevelOfFilesIsRowsWithTheirOrder() {
+	public void aLevelOfFilesIsRows() {
 		List<Reading.Entry> entries = List.of(file("a.png", 1),
 				file("b.glsl", 2));
-		assertEquals(List.of("[allFiles 2 ordered]", "b.glsl", "a.png"),
+		assertEquals(List.of("b.glsl", "a.png"),
 				shown(entries, Order.CHANGED, Map.of(), true));
 	}
 
-	// The number is of all, the rows come in pages.
 	@Test
-	public void threeHundredShadersAreCountedWhole() {
+	public void threeHundredShadersComeInPages() {
 		List<Reading.Entry> entries = new ArrayList<>();
 		for (int i = 0; i < 300; ++i) {
 			entries.add(file(i + ".frag", i + 1));
 		}
-		entries.add(folder("z", 1));
+		entries.add(folder("z", 300));
 		List<String> shown = shown(entries, Order.CHANGED, Map.of(), true);
-		assertEquals(List.of("[folders 1]", "z", "[shaders 300 ordered]",
-				"<299.frag>"), shown.subList(0, 4));
-		// Two headings, a page with the folder in it, and Show more.
-		assertEquals(2 + Reading.PAGE + 1, shown.size());
+		assertEquals(List.of("<299.frag>", "<z>", "<298.frag>"),
+				shown.subList(0, 3));
+		assertEquals(Reading.PAGE + 1, shown.size());
 		assertEquals("showMore", shown.get(shown.size() - 1));
 	}
 
-	// A folder that is one shader: main.frag first whatever the order,
-	// and neither a heading nor an order.
+	// A folder that is one shader: main.frag first, the rest in the order.
 	@Test
-	public void aFolderThatIsOneShaderHasNoHeading() {
-		List<Reading.Entry> entries = List.of(file("a.frag", 9),
-				file("z.frag", 8), file("main.frag", 1), folder("lib", 1),
+	public void theMainShaderIsFirstInAnyOrder() {
+		List<Reading.Entry> entries = List.of(file("a.frag", 7),
+				file("z.frag", 8), file("main.frag", 1), folder("lib", 9),
 				file("README.md", 1));
-		assertEquals(List.of("<main.frag>", "<a.frag>", "<z.frag>", "lib",
+		assertEquals(List.of("<main.frag>", "<lib>", "<z.frag>", "<a.frag>",
 				"README.md"),
 				shown(entries, Order.CHANGED, Map.of(), true));
-		assertEquals(List.of("main.frag", "a.frag", "z.frag", "lib",
+		assertEquals(List.of("main.frag", "a.frag", "lib", "z.frag",
 				"README.md"),
-				shown(entries, Order.CHANGED, Map.of(), false));
-	}
-
-	// With a folder that has a picture in it the headings stand, and
-	// there is still no order.
-	@Test
-	public void aFolderWithAPictureInItBringsTheHeadings() {
-		assertEquals(List.of("[folders 1]", "<old>", "[shaders 2]",
-				"<main.frag>", "<a.frag>"),
-				shown(List.of(file("a.frag", 9), file("main.frag", 1),
-						folder("old", 1)), Order.CHANGED,
-						Map.of("old", PICTURE), true));
+				shown(entries, Order.BY_NAME, Map.of(), false));
+		// Not a folder of that name.
+		assertEquals(List.of("<a.frag>", "<main.frag>"), shown(List.of(
+				folder("main.frag", 1), file("a.frag", 1)), Order.BY_NAME,
+				Map.of(), true));
 	}
 
 	// main.frag stands first also where a page ends before its name.
@@ -164,8 +175,9 @@ public class TilesTest {
 				Order.CHANGED, Map.of()).get(0).row();
 		assertEquals("mainShader", main.detail());
 		assertEquals("mainShader", main.picture().under());
-		assertNull(items(List.of(file("a.frag", 1)), Order.CHANGED,
-				Map.of()).get(1).row().picture().under());
+		// Any other says when it was changed.
+		assertEquals("changed", items(List.of(file("a.frag", 1)),
+				Order.CHANGED, Map.of()).get(0).row().picture().under());
 	}
 
 	// Every tile of a line is as wide, whatever its place in it.
@@ -190,7 +202,7 @@ public class TilesTest {
 	@Test
 	public void aLineForAnotherRowStaysWhatItIs() {
 		Item item = items(List.of(file("a.frag", 1)), Order.CHANGED,
-				Map.of()).get(1);
+				Map.of()).get(0);
 		assertTrue(item.tile());
 		assertTrue(item.with(item.row()).tile());
 		assertNull(item.heading());
@@ -215,14 +227,19 @@ public class TilesTest {
 
 	private static List<Item> items(List<Reading.Entry> entries, Order order,
 			Map<String, byte[]> pictures) {
-		return Item.of(new Listing("", null, false, true, Listing.Bar.NEW,
+		return Item.of(listing(entries, order, pictures), FOLDER, null, null,
+				Set.of());
+	}
+
+	private static Listing listing(List<Reading.Entry> entries, Order order,
+			Map<String, byte[]> pictures) {
+		return new Listing("", null, false, true, Listing.Bar.NEW,
 				FolderListing.sections(new FolderListing.Facts(FOLDER, order,
 						Reading.started().listed(entries), pictures, null,
 						null, null, List.of(), List.of(), null,
 						(key, name) -> null, true, Set.of(""), Set.of(),
 						Set.of(), Set.of(), Set.of(), Set.of(), List.of(),
-						List.of(), null), WORDS), null), FOLDER, null, null,
-				Set.of());
+						List.of(), null), WORDS), null);
 	}
 
 	private static Reading.Entry file(String name, long changed) {

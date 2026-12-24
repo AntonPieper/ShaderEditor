@@ -14,6 +14,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.os.BundleCompat;
 import androidx.core.view.OneShotPreDrawListener;
+import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
@@ -73,7 +74,7 @@ final class FolderBrowser {
 
 		/**
 		 * Whether its levels are shown as chosen, in pictures or as a
-		 * list, and the order is chosen at their headings: the drawer's.
+		 * list, and their order is chosen: the drawer's.
 		 */
 		default boolean choosesLook() {
 			return false;
@@ -111,7 +112,10 @@ final class FolderBrowser {
 	private final Host host;
 	private final Breadcrumbs path;
 	private final View readOnly;
+	private final View line;
 	private final TextView subtitle;
+	// The order of the level, at the end of the same line.
+	private final TextView order;
 	// Null where the path has no header of its own, as in the chooser.
 	private final View header;
 	private final View hairline;
@@ -184,6 +188,11 @@ final class FolderBrowser {
 		path = view.findViewById(R.id.navigation_path);
 		readOnly = view.findViewById(R.id.navigation_read_only);
 		subtitle = view.findViewById(R.id.navigation_subtitle);
+		line = view.findViewById(R.id.navigation_line);
+		order = view.findViewById(R.id.navigation_sort);
+		order.setOnClickListener(host::onOrder);
+		ViewCompat.setAccessibilityDelegate(order,
+				NavigationAdapter.POP_UP_MENU);
 		lists = view.findViewById(R.id.navigation_lists);
 		below = lists.getParent() instanceof SwipeRefreshLayout frame
 				? frame
@@ -762,26 +771,28 @@ final class FolderBrowser {
 		subtitle.setText(listing.subtitle());
 		boolean hasLine = others != null && others.areIn(level);
 		showSign(hasLine ? Explore.place(level.path()) : null);
+		boolean chosen = host.choosesLook();
+		order.setText(ShaderEditorApp.preferences.sortByLastModification()
+				? R.string.nav_order_changed
+				: R.string.nav_order_name);
+		// What is found has an order of its own, which is not chosen, and
+		// Explore has its own at the heading.
+		order.setVisibility(chosen && !hasLine && !finding &&
+				listing.ordered() ? View.VISIBLE : View.GONE);
 		// Where a line can come, the room of one is kept, so that the list
 		// does not move when it does. At font 1.8 and larger the words can
 		// need a second one, and the list moves by it: better than cut.
-		((View) subtitle.getParent()).setVisibility(
-				listing.subtitle() != null
-						? View.VISIBLE
-						: hasLine ? View.INVISIBLE : View.GONE);
+		line.setVisibility(listing.subtitle() != null ||
+				order.getVisibility() == View.VISIBLE
+				? View.VISIBLE
+				: hasLine || chosen && folder != null
+				? View.INVISIBLE
+				: View.GONE);
 		adapter(list).setQuery(finding ? search.query() : null);
-		// What is found has an order of its own, which is not chosen.
-		boolean chosen = host.choosesLook();
 		boolean tiles = chosen && ShaderEditorApp.preferences.drawerPictures();
 		adapter(list).setTiles(tiles);
-		adapter(list).setOrder(chosen && listing.sortable()
-				? hasLine
-						? context.getString(OtherShaders.title(
-								others.order(level)))
-						: context.getString(ShaderEditorApp.preferences
-								.sortByLastModification()
-								? R.string.nav_order_changed
-								: R.string.nav_order_name)
+		adapter(list).setOrder(chosen && listing.sortable() && hasLine
+				? context.getString(OtherShaders.title(others.order(level)))
 				: null);
 		((GridLayoutManager) list.getLayoutManager()).setSpanCount(tiles
 				? Tiles.perLine(context.getResources().getConfiguration()

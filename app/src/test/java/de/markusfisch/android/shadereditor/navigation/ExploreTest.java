@@ -86,17 +86,19 @@ public class ExploreTest {
 				.allMatch(row -> row.key().isEmpty()));
 	}
 
-	// A subject keeps its README's order and its examples run at a tap.
+	// The examples of a subject run at a tap; what lies beside them is
+	// under them.
 	@Test
 	public void anExampleInASubjectIsOneShaderThatRuns() {
 		Row shapes = folder("First steps/Shapes");
 		Row loop = folder("First steps/Loop");
 		byte[] png = {1};
 		List<Listing.Section> sections = Explore.level(List.of(
-				new Listing.Section(null, List.of(shapes, loop))), false,
+				new Listing.Section(null, List.of(shapes, folder("lib"), loop))), false,
 				null, Map.of("First steps/Loop/main.frag", png), "Folders",
 				"All");
-		assertEquals(1, sections.size());
+		assertEquals(2, sections.size());
+		assertEquals(List.of("lib"), names(sections.get(1)));
 		List<Row> rows = sections.get(0).rows();
 		assertEquals(List.of("Shapes", "Loop"), names(sections.get(0)));
 		assertEquals("First steps/Shapes/main.frag", rows.get(0).key());
@@ -137,8 +139,9 @@ public class ExploreTest {
 						folder("lib"), folder("textures"))));
 	}
 
+	// In the order of the drawer, which is not theirs.
 	private static List<Row> subjects() {
-		return Explore.SUBJECTS.stream().map(name -> folder(name))
+		return Explore.SUBJECTS.stream().sorted().map(name -> folder(name))
 				.toList();
 	}
 

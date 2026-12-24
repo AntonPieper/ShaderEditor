@@ -119,6 +119,20 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private static final int INTRO = 4;
 	private static final int TILE = 5;
 	private static final int PLACE = 6;
+	private static final int LINE = 7;
+
+	/** Says of a view that a tap opens a menu. */
+	public static final AccessibilityDelegateCompat POP_UP_MENU =
+			new AccessibilityDelegateCompat() {
+				@Override
+				public void onInitializeAccessibilityNodeInfo(
+						@NonNull View host,
+						@NonNull AccessibilityNodeInfoCompat info) {
+					super.onInitializeAccessibilityNodeInfo(host, info);
+					info.setRoleDescription(host.getContext()
+							.getString(R.string.nav_pop_up_menu));
+				}
+			};
 
 	// Where pictures are decoded, one after the other.
 	private static final Executor DECODER = Executors.newSingleThreadExecutor(
@@ -325,7 +339,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		return item.tap() == Tap.READ_README
 				? INTRO
 				: item.row() == null
-				? HEADING
+				? item.heading().isEmpty() ? LINE : HEADING
 				: Explore.isLine(item.row())
 				? PLACE
 				: tiles && item.tile() ? TILE : ROW;
@@ -357,6 +371,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		if (viewType == PLACE) {
 			return new PlaceHolder(inflater.inflate(
 					R.layout.row_navigation_place, parent, false));
+		}
+		if (viewType == LINE) {
+			return new RecyclerView.ViewHolder(inflater.inflate(
+					R.layout.row_navigation_line, parent, false)) {
+			};
 		}
 		if (viewType == HEADING) {
 			return new HeadingHolder(inflater.inflate(
@@ -896,8 +915,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			bindPicture(item, row.picture());
 			name.setName(marked(row.name(), 0));
 			name.setTextColor(color(item, R.color.navigation_row_text));
-			// A shader has nothing under its name but that it is the main
-			// one; its line is only said, or what a search found it by.
+			// What its list says there; the line of any other shader is
+			// only said.
 			String line = row.picture().under() != null
 					? row.picture().under()
 					: row.kind() == Row.Kind.FOLDER ? row.detail() : null;
@@ -1130,18 +1149,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case COMMUNITY -> R.drawable.ic_place_community;
 				case KEPT -> R.drawable.ic_on_phone;
 			};
-			// A shader's tile is one without a picture, too.
-			// A folder of shaders that never ran is a tile too, its frame
-			// empty as a shader's.
-			boolean emptyFolder = isIcon && place != null &&
-					row.kind() == Row.Kind.FOLDER &&
-					picture.inside() != null && picture.inside().tile();
 			this.picture.setBackgroundResource(!isIcon
 					? place != null && row.kind() == Row.Kind.FOLDER
 							? R.drawable.tile_picture_in_folder
 							: R.drawable.picture_placeholder
-					: place != null && (row.kind() != Row.Kind.FOLDER ||
-							emptyFolder)
+					: place != null
 							? R.drawable.picture_empty_frame
 							: 0);
 			this.picture.setScaleType(isIcon
@@ -1157,9 +1169,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			} else {
 				// Its place is there until the picture is decoded, and a
 				// folder's frame until it is known what the folder holds.
-				this.picture.setImageResource(isIcon && !emptyFolder &&
-						(place == null || picture.inside() == null ||
-								picture.inside().known())
+				this.picture.setImageResource(isIcon &&
+						(picture.inside() == null || picture.inside().known())
 						? icon
 						: 0);
 			}

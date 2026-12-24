@@ -299,9 +299,6 @@
 	<string name="nav_new">新建</string>
 	<string name="nav_new_heading">最新</string>
 	<string name="nav_running">运行中</string>
-	<string name="nav_all_files">所有文件</string>
-	<string name="nav_other_files">其他文件</string>
-	<string name="nav_readme_orders">决定此列表的顺序</string>
 	<string name="nav_read_readme">阅读 README</string>
 	<string name="nav_role_first_frame">%1$s 的第一帧</string>
 	<string name="nav_role_include">被 %1$s 引用</string>
@@ -358,8 +355,6 @@
 	<string name="nav_undated">无日期</string>
 	<string name="nav_today">今天</string>
 	<string name="nav_in_folder">在 %s</string>
-	<string name="nav_my_folders">我的文件夹</string>
-	<string name="nav_in_no_folder">不在文件夹中</string>
 	<string name="nav_my_shaders">我的着色器</string>
 	<string name="unsaved_changes">未保存的更改</string>
 	<string name="nav_rename">重命名</string>
@@ -392,8 +387,6 @@
 	<string name="nav_main_shader">主着色器</string>
 	<string name="nav_runs">运行 %1$s</string>
 	<string name="nav_manifest_invalid">无效：%1$s</string>
-	<string name="nav_default_shader">默认着色器</string>
-	<string name="nav_default_shader_line">点按运行</string>
 	<string name="nav_cannot_open_size">无法在此打开 · %1$s</string>
 	<string name="nav_size_bytes">%1$s B</string>
 	<string name="nav_size_kilobytes">%1$s kB</string>

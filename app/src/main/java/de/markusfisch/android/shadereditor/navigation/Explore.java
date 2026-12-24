@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -164,8 +165,9 @@ public final class Explore {
 	/**
 	 * The sections of the root of Explore or of one subject as the
 	 * folders list them, with each example one shader called by its
-	 * folder, saying example under its name. The root gets its subjects
-	 * under folders and, after them, all: every example once, by name.
+	 * folder. They stand first; what else the level has follows. The root
+	 * gets its subjects, in their order, under folders and, after them,
+	 * all: every example once, by name.
 	 *
 	 * @param all      the shaders read below the root, or null while
 	 *                 they are not
@@ -174,23 +176,40 @@ public final class Explore {
 	public static List<Listing.Section> level(List<Listing.Section> sections,
 			boolean root, List<Contents.Entry> all,
 			Map<String, byte[]> pictures, String folders, String every) {
+		Map<String, Row> subjects = new HashMap<>();
+		List<Row> examples = new ArrayList<>();
 		List<Listing.Section> made = new ArrayList<>();
 		for (Listing.Section section : sections) {
-			List<Row> rows = new ArrayList<>();
+			List<Row> rest = new ArrayList<>();
 			for (Row row : section.rows()) {
-				rows.add(isExample(row) ? example(row, pictures) : row);
+				if (isExample(row)) {
+					examples.add(example(row, pictures));
+				} else if (root && SUBJECTS.contains(row.key())) {
+					subjects.put(row.key(), row);
+				} else {
+					rest.add(row);
+				}
 			}
-			made.add(new Listing.Section(section.heading(), section.count(),
-					section.ordered(), section.listed(), rows,
-					section.link()));
+			if (!rest.isEmpty()) {
+				made.add(new Listing.Section(section.heading() == null
+						? Listing.Section.LINE
+						: section.heading(), rest));
+			}
+		}
+		if (!examples.isEmpty()) {
+			made.add(0, new Listing.Section(null, examples));
 		}
 		if (!root) {
 			return made;
 		}
-		if (!made.isEmpty() && made.get(0).heading() == null) {
-			Listing.Section subjects = made.get(0);
-			made.set(0, new Listing.Section(folders, -1, false, false,
-					subjects.rows()));
+		List<Row> folder = new ArrayList<>();
+		for (String subject : SUBJECTS) {
+			if (subjects.containsKey(subject)) {
+				folder.add(subjects.get(subject));
+			}
+		}
+		if (!folder.isEmpty()) {
+			made.add(0, new Listing.Section(folders, folder));
 		}
 		List<Row> rows = new ArrayList<>();
 		if (all == null) {

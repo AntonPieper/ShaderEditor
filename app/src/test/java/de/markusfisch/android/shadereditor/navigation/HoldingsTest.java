@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.navigation;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -10,7 +11,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -53,20 +53,65 @@ public class HoldingsTest {
 		assertEquals(2, contents.of("Night/Walk/old").files);
 	}
 
-	// Only a name tells a shader, as the heading of its level does.
+	// What stands under the path is what the tile says from outside.
 	@Test
-	public void theNumberIsTheOneOfTheHeading() {
-		String[] names = {"a.frag", "B.FRAG", "c.glsl", "d.fs", "e.wgsl",
-				"f.png", "README.md"};
-		List<String> items = new ArrayList<>(List.of("in/"));
-		List<Reading.Entry> entries = new ArrayList<>();
-		for (String name : names) {
-			items.add("in/" + name + " 1");
-			entries.add(new Reading.Entry(name, false, 1));
+	public void howMuchALevelHolds() {
+		Contents contents = read("in/", "in/a.frag 1", "in/B.FRAG 1",
+				"in/c.glsl 1", "in/f.png 1", "lib/", "lib/a.glsl 1",
+				"lib/b.glsl 1", "new/", "one/", "one/main.frag 1",
+				"one/x.frag 1");
+		hold(contents, "in", "lib", "one");
+		for (String folder : new String[]{"in", "lib", "one"}) {
+			assertEquals(row(folder).picture().under(),
+					contents.count(folder, Wording.AT_ZERO));
 		}
-		assertEquals((int) Reading.started().listed(entries).counts(Set.of())
-						.get(Row.Group.SHADER),
-				read(items.toArray(new String[0])).of("in").entries.size());
+		assertEquals("3 shaders", contents.count("", Wording.AT_ZERO));
+		assertNull(contents.count("new", Wording.AT_ZERO));
+		assertNull(contents.count("gone", Wording.AT_ZERO));
+	}
+
+	// Of a folder below which nothing is read, only what is certain.
+	@Test
+	public void howMuchALevelHoldsAsItIsListed() {
+		assertEquals("1 shaders", counted(new Reading.Entry("a.frag", false),
+				new Reading.Entry("b.png", false),
+				new Reading.Entry(".c.frag", false)));
+		assertEquals("1 files", counted(new Reading.Entry("b.png", false)));
+		assertNull(counted(new Reading.Entry("a.frag", false),
+				new Reading.Entry("deep", true)));
+		assertNull(counted());
+	}
+
+	private static String counted(Reading.Entry... entries) {
+		return Contents.count(Reading.started().listed(List.of(entries)),
+				Wording.AT_ZERO);
+	}
+
+	// As new as the newest file in it, however deep and whatever it is.
+	@Test
+	public void aFolderIsAsNewAsTheNewestInIt() {
+		hold(read("A/", "A/a.frag 5", "A/in/", "A/in/notes.md 9", "new/",
+				"old/", "old/none.frag 0"), "A", "new", "old");
+		assertEquals(9, holdings.changed("A", 7));
+		// Nothing in it has a time: its own.
+		assertEquals(7, holdings.changed("new", 7));
+		assertEquals(3, holdings.changed("old", 3));
+	}
+
+	// What is read late moves nothing until the level comes into view.
+	@Test
+	public void aTimeThatComesLateWaits() {
+		assertEquals(7, holdings.changed("A", 7));
+		hold(read("A/", "A/a.frag 9"), "A");
+		assertEquals(7, holdings.changed("A", 8));
+		holdings.settle();
+		assertEquals(9, holdings.changed("A", 8));
+		// But for what the user does here.
+		hold(read("A/", "A/a.frag 12"), "A");
+		holdings.put(null, Map.of(), false);
+		assertEquals(9, holdings.changed("A", 8));
+		holdings.put(null, Map.of(), true);
+		assertEquals(12, holdings.changed("A", 8));
 	}
 
 	// However much else it holds; its files are not read for it.
@@ -138,74 +183,35 @@ public class HoldingsTest {
 				row("Walk").picture().inside().shown().get(2).kind());
 	}
 
+	// Whatever is in it, known or not.
 	@Test
-	public void aFolderOfShadersIsATileWhetherOneRanOrNot() {
+	public void everyFolderIsATile() {
+		assertTrue(Tiles.is(row("New")));
+		assertEquals("", row("New").picture().under());
 		hold(read("New/", "Never/", "Never/a.frag 1", "One/",
 				"One/main.frag 1", "One/a.png 1", "lib/", "lib/a.glsl 1"),
 				"New", "Never", "One", "lib");
-		// What holds a shader, one that never ran too, is a tile with an
-		// empty frame; what holds none is a row.
-		assertEquals(true, Tiles.is(row("Never")));
-		assertEquals(true, Tiles.is(row("One")));
+		for (String folder : new String[]{"New", "Never", "One", "lib"}) {
+			assertTrue(folder, Tiles.is(row(folder)));
+		}
 		assertEquals(List.of(), row("Never").picture().inside().shown());
-		holdings.settle();
-		assertEquals(true, Tiles.is(row("Never")));
-		assertEquals(true, Tiles.is(row("One")));
-		assertEquals(false, Tiles.is(row("New")));
-		assertEquals(false, Tiles.is(row("lib")));
-		// Once one ran, it keeps its place.
-		pictures.put("Never/a.frag", new byte[]{1});
-		hold(read("Never/", "Never/a.frag 1"), "Never");
-		holdings.settle();
-		assertEquals(true, Tiles.is(row("Never")));
 		assertEquals("Empty", row("New").detail());
 		assertEquals("1 shaders \u00b7 a.frag", row("Never").detail());
 		assertEquals("2 files \u00b7 a.png", row("One").detail());
 		assertEquals("1 files", row("lib").detail());
 	}
 
-	// What is read later changes no place and no height.
-	@Test
-	public void aFolderStaysWhereItStood() {
-		pictures.put("Water/w7.frag", new byte[]{1});
-		assertEquals(true, Tiles.is(row("Water")));
-		assertEquals(true, Tiles.is(row("lib")));
-		assertEquals("", row("lib").detail());
-		assertEquals("", row("lib").picture().under());
-		hold(read("lib/", "lib/a.glsl 1"), "lib");
-		assertEquals(true, Tiles.is(row("lib")));
-		assertEquals("1 files", row("lib").detail());
-		holdings.settle();
-		assertEquals(false, Tiles.is(row("lib")));
-		// And a row one whose shader ran meanwhile.
-		pictures.put("lib/b.frag", new byte[]{1});
-		hold(read("lib/", "lib/b.frag 1"), "lib");
-		assertEquals(false, Tiles.is(row("lib")));
-		assertEquals(List.of("lib/b.frag"), shown("lib"));
-		// A folder of a shader is a tile from the next settle.
-		holdings.settle();
-		assertEquals(true, Tiles.is(row("lib")));
-	}
-
 	// Its main.frag's picture is known with the level that lists it.
 	@Test
 	public void aProjectShowsItsPictureBeforeItIsRead() {
 		byte[] png = {1};
-		Row row = holdings.row(folder("Walk"), png, false,
+		Row row = holdings.row(folder("Walk"), png,
 				Wording.AT_ZERO);
 		assertSame(png, row.picture().inside().shown().get(0).picture().png());
 		assertEquals("Walk/main.frag",
 				row.picture().inside().shown().get(0).key());
 		assertEquals(true, row.picture().inside().one());
 		assertEquals("", row.detail());
-	}
-
-	// A folder of parts stands under the shaders from the start.
-	@Test
-	public void inOneShaderAFolderNotReadIsARow() {
-		Row row = holdings.row(folder("lib"), null, true,
-				Wording.AT_ZERO);
-		assertEquals(false, Tiles.is(row));
 	}
 
 	// A change while the drawer is open: a file made, saved, moved, gone.
@@ -292,7 +298,7 @@ public class HoldingsTest {
 	}
 
 	private Row row(String folder) {
-		return holdings.row(folder(folder), null, false,
+		return holdings.row(folder(folder), null,
 				Wording.AT_ZERO);
 	}
 

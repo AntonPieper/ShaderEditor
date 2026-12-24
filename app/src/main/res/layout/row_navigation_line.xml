@@ -1,0 +1,8 @@
+<!-- Ends what stands above it, where the rest of a folder follows -->
+<View
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="@dimen/se_hairline"
+	android:layout_marginTop="4dp"
+	android:layout_marginBottom="8dp"
+	android:background="?attr/colorOutlineVariant" />
