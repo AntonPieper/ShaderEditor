@@ -44,6 +44,7 @@ final class DrawerGit implements GitDrawer {
 	final Projects projects;
 	final Host host;
 	final File library;
+	final AccessScreen access;
 	final CloneScreen clone;
 	final CommitSheet commit;
 	final PullMessage pull;
@@ -67,6 +68,7 @@ final class DrawerGit implements GitDrawer {
 		projects = holds.projects();
 		this.host = host;
 		library = UserFilesProvider.getUserFilesDir(activity);
+		access = new AccessScreen(this);
 		clone = new CloneScreen(this);
 		commit = new CommitSheet(this);
 		pull = new PullMessage(this);
@@ -117,15 +119,17 @@ final class DrawerGit implements GitDrawer {
 		if (screen == this) {
 			screen = null;
 		}
+		access.destroy();
 		clone.destroy();
 		commit.destroy();
 		pull.destroy();
 	}
 
 	// What the screen shows of what runs.
-	private void show() {
+	void show() {
 		if (screen == this && !activity.isFinishing() &&
 				!activity.isDestroyed()) {
+			access.show();
 			clone.showClone();
 			commit.show();
 			pull.show();
