@@ -73,14 +73,14 @@ public class PauseFollowsShaderTest {
 		screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
 		Projects projects = new Projects(screen.get());
-		until(() -> projects.libraryKey() != null);
+		until("the library", () -> projects.libraryKey() != null);
 		open("one.frag");
 		passes().toggle();
 		screen.get().findViewById(R.id.passes_pause).performClick();
 
 		screen.recreate();
 		Screens.awaitFirstFile(screen);
-		until(() -> running() != null);
+		until("a shader running", () -> running() != null);
 
 		assertTrue(paused());
 		assertTrue(passes().isPaused());
@@ -97,7 +97,7 @@ public class PauseFollowsShaderTest {
 		screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
 		Projects projects = new Projects(screen.get());
-		until(() -> projects.libraryKey() != null);
+		until("the library", () -> projects.libraryKey() != null);
 		open("one.frag");
 		passes().toggle();
 		screen.get().findViewById(R.id.passes_pause).performClick();
@@ -107,14 +107,14 @@ public class PauseFollowsShaderTest {
 					.getBytes(StandardCharsets.UTF_8), null);
 			return new ProjectStore.Done(null);
 		}, done -> written[0] = true);
-		until(() -> written[0]);
+		until("the notes written", () -> written[0]);
 		Object before = openFile();
 		NavigationDrawer.Host host = ReflectionHelpers.getField(
 				(Object) ReflectionHelpers.getField(library(), "drawer"),
 				"host");
 		host.onOpenFile(projects.libraryKey(), ProjectPath.of("notes.md"),
 				false, null, null);
-		until(() -> openFile() != before);
+		until("the notes open", () -> openFile() != before);
 		if (turn) {
 			screen.recreate();
 			Screens.awaitFirstFile(screen);
