@@ -853,4 +853,3 @@ Anton: "Vielleicht gibt es noch andere Stellen, die sich kombinieren und somit r
 - **Add to shader** is the one name (it was also Add input and Insert as texture). The long press on a picture or a shader no longer inserts it.
 - No **Save** in the menu and no settings **Auto save** and **Save on run**: it always saves by itself (UX 5).
 - No settings **Export tabs** and **Use tab key**: a text is shared as it is, and Tab types a tab (Escape, then Tab moves the focus).
-

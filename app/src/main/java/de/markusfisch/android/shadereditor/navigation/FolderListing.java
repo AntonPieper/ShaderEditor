@@ -274,7 +274,8 @@ public final class FolderListing {
 						0);
 				Row row = Latest.row(entry, one.png(),
 						words.in(one.from()));
-				rows.add(new Row(one.rowKey(), row.kind(), row.picture(),
+				// What was opened ran: a shader, however it is named.
+				rows.add(new Row(one.rowKey(), Row.Kind.SHADER, row.picture(),
 						one.name() != null ? one.name() : row.name(),
 						row.detail(), 0, null, row.marks(), row.actions()));
 			}

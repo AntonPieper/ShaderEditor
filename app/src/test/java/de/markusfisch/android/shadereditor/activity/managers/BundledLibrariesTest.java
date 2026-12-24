@@ -97,6 +97,7 @@ public class BundledLibrariesTest {
 	@Test
 	public void oneIsAddedToAShaderFromItsSheet() throws IOException {
 		var screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
 		Object library = ReflectionHelpers.getField(screen.get(), "screen");
 		Projects projects = new Projects(screen.get());
 		until(() -> projects.libraryKey() != null);
