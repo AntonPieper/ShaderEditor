@@ -200,12 +200,12 @@ public final class ShaderTree {
 	// written, a macro the driver may change, the limit of depth, a
 	// condition the driver decides but for a choice of precision, a
 	// #line that is compiled or may be, which renumbers the lines, or
-	// a version above GLSL ES 3.00, whose words the parser does not know.
+	// a version above GLSL ES 3.10, whose words the parser does not know.
 	private boolean readInDoubt() {
 		for (Piece piece : pieces) {
 			// Every piece: an arm may go on in a later piece than its #if.
 			if (piece.deep > 0 || !choosesPrecision(piece.raw) ||
-					numbersLines(piece.raw) || piece.versionAfter > 300) {
+					numbersLines(piece.raw) || piece.versionAfter > 310) {
 				return true;
 			}
 			for (int i = 1; i < piece.doubts.length; i += 2) {
@@ -449,7 +449,7 @@ public final class ShaderTree {
 			int token = (first >> 2) - ((first & 3) > 0 ? 1 : 0);
 			int r = token < 0 || token >= piece.tokens.size ||
 					piece.tokens.via[token] >= 0 ? -1 : piece.tokens.raw[token];
-			if (r < 0 || (strict ? readInDoubt() : (first & 3) != 2 || piece.versionAfter > 300)) {
+			if (r < 0 || (strict ? readInDoubt() : (first & 3) != 2 || piece.versionAfter > 310)) {
 				return null;
 			}
 			int start = starts[k] + piece.raw.start[r];
@@ -1241,9 +1241,24 @@ public final class ShaderTree {
 				version);
 	}
 
+	// What the text is in behind its #version.
+	public int version() {
+		return pieces[pieces.length - 1].versionAfter;
+	}
+
+	// Whether a word of the language is one in this version of it.
+	public static boolean has(String word, int version) {
+		return version >= 310 || !Meanings.NEW_310.contains(word);
+	}
+
 	// What the text is in up to a #version of its own.
 	public int startVersion() {
 		return pieces[0].versionBefore;
+	}
+
+	// What it is in below its #version.
+	public int endVersion() {
+		return pieces[pieces.length - 1].versionAfter;
 	}
 
 	/**

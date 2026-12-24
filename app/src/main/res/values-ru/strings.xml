@@ -648,7 +648,8 @@
 	<string name="docs_builtin_constant">Встроенная константа</string>
 	<string name="docs_es_both">GLSL ES 1.00 и 3.00</string>
 	<string name="docs_es_100">Только GLSL ES 1.00</string>
-	<string name="docs_es_300">Только GLSL ES 3.00</string>
+	<string name="docs_es_300">Начиная с GLSL ES 3.00</string>
+	<string name="docs_es_310">Начиная с GLSL ES 3.10</string>
 	<string name="docs_example">Пример</string>
 	<string name="a11y_takes">%1$s принимает %2$s</string>
 	<string name="a11y_takes_nothing">%1$s ничего не принимает</string>
@@ -738,7 +739,6 @@
 	<string name="passes_play">Пуск</string>
 	<string name="passes_step">Шаг на один кадр</string>
 	<string name="passes_restart">Сначала</string>
-	<string name="passes_quality">Качество %1$s</string>
 	<string name="passes_chip">Проходы, %1$s, качество %2$s</string>
 	<string name="passes_chip_quality">Проходы, качество %1$s</string>
 	<string name="a11y_quality">Качество %1$s</string>
@@ -797,7 +797,7 @@
 	<string name="passes_also_reads_all">Показать все %1$d</string>
 	<string name="passes_open_line">Открыть в строке %1$d</string>
 	<string name="passes_quality_label">Качество</string>
-	<string name="passes_quality_spoken">Качество, %1$d на %2$d</string>
+	<string name="passes_quality_spoken">Качество, %1$s, %2$d на %3$d</string>
 	<string name="passes_size_chip">Размер %1$s</string>
 	<string name="passes_size_chip_spoken">%1$s, %2$d на %3$d</string>
 	<string name="passes_size_fixed">Фиксированный размер</string>
@@ -1100,7 +1100,18 @@
 	<string name="library_added">Добавлено: %1$s</string>
 	<string name="library_cannot_add">Не удалось добавить %1$s: %2$s</string>
 	<string name="library_not_undone">%1$s остаётся в шейдере: %2$s с тех пор изменён</string>
-	<string name="library_line_stays">Файлы %1$s удалены, строка остаётся: %2$s с тех пор изменён</string>
+	<string name="to_library">В библиотеку…</string>
+	<string name="to_library_title">В библиотеку</string>
+	<string name="to_library_name">Имя библиотеки</string>
+	<string name="to_library_functions">Переместятся из %1$s</string>
+	<string name="to_library_copy">У шейдера остаётся своя копия, в lib/%1$s</string>
+	<string name="to_library_move">Переместить</string>
+	<string name="to_library_done">%1$s: теперь в вашей библиотеке %2$s. Шейдер использует свою копию</string>
+	<string name="to_library_kept">Функции снова в шейдере. Библиотека %1$s остаётся: она изменена, или шейдер не удалось сохранить</string>
+	<string name="to_library_none">Выделите хотя бы одну функцию, чтобы переместить её в библиотеку</string>
+	<string name="to_library_unread">Выделенное нельзя переместить: в нём ошибка или разрезан блок #if</string>
+	<string name="to_library_stays">Это может быть только в шейдере, не выделяйте его: %1$s</string>
+	<string name="to_library_needs">Выделенному нужно то, что осталось бы в шейдере: %1$s. Выделите и это или передайте параметром</string>
 	<string name="library_mine">Моя библиотека…</string>
 	<string name="library_official">Официальная · на этом устройстве</string>
 	<string name="library_add_named">Добавить %1$s</string>
@@ -1198,4 +1209,35 @@
 		<item>7 символов</item>
 		<item>8 символов</item>
 	</string-array>
+	<string name="state_save">Сохранить состояние</string>
+	<string name="state_save_short">Сохранить</string>
+	<string name="state_saved">«%s» сохранено</string>
+	<string name="state_in_example">Примеры нельзя изменить</string>
+	<string name="state_no_place">Рядом с «%s» ничего нельзя сохранить</string>
+	<string name="state_phone_full">Не сохранено: на телефоне нет места</string>
+	<string name="state_not_saved">Не сохранено: %s</string>
+	<string name="state_not_running">Не сохранено: %s не запущен</string>
+	<string name="state_before">До этого</string>
+	<string name="state_unsaved">Не сохранено · %s</string>
+	<string name="state_opened">%s открыто</string>
+	<string name="state_saved_from">%1$s, сохранено из %2$s</string>
+	<string name="state_not_from_title">Не от этого шейдера</string>
+	<string name="state_not_from">«%1$s» сохранено из %2$s и не может работать здесь.</string>
+	<string name="state_no_fit_title">%s не подходит</string>
+	<string name="state_unreadable_title">Не удаётся прочитать %s</string>
+	<string name="state_newer_title">Сохранено более новой версией</string>
+	<string name="state_not_opened_title">Не удаётся открыть %s</string>
+	<string name="state_not_kept">Не удалось сохранить то, что работает сейчас, поэтому ничего не открыто.</string>
+	<string name="state_not_kept_full">Не удалось сохранить то, что работает сейчас: на телефоне нет места. Ничего не открыто.</string>
+	<string name="state_not_read">Не удалось прочитать файл. Возможно, он перемещён или удалён.</string>
+	<string name="state_none">В этом файле нет сохранённого состояния шейдера.</string>
+	<string name="state_damaged">Это состояние повреждено или обрезано. Его нельзя открыть.</string>
+	<string name="state_newer">Это состояние сохранено более новой версией Shader Editor. Обновите приложение, чтобы открыть его.</string>
+	<string name="state_too_large">Это состояние слишком велико для памяти этого устройства.</string>
+	<string name="state_device">Это устройство не может скопировать текстуры, которые помнит этот шейдер.</string>
+	<string name="state_other_shader">Это состояние от другого шейдера или от другой версии этого: они различаются в %1$s.</string>
+	<string name="state_other_target">Это состояние не подходит: %1$s при сохранении — %2$s, а сейчас — %3$s.</string>
+	<string name="state_overtaken">Прежде этого состояния было открыто что-то другое.</string>
+	<string name="state_no_shader">Этот шейдер не запускается, поэтому состояние нельзя открыть.</string>
+	<string name="state_started_anew">Это устройство не смогло восстановить состояние. Шейдер начался заново.</string>
 </resources>

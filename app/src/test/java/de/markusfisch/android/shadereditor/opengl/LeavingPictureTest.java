@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.opengl;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 
@@ -17,14 +18,12 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowGLSurfaceView;
-import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -59,21 +58,12 @@ public class LeavingPictureTest {
 	private ShaderEngine engine;
 	private Object library;
 
-	// Runs what the queues post until done.
-	private static void until(BooleanSupplier done) {
-		var main = (ShadowPausedLooper) Shadows.shadowOf(
-				Looper.getMainLooper());
-		for (main.idle(); !done.getAsBoolean(); main.idle()) {
-			main.poll(0);
-		}
-	}
-
 	@Before
 	public void start() {
 		screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
 		projects = new Projects(screen.get());
-		until(() -> projects.libraryKey() != null);
+		until("the library", () -> projects.libraryKey() != null);
 		library = ReflectionHelpers.getField(screen.get(), "screen");
 		ShaderView view = screen.get().findViewById(R.id.preview);
 		engine = new ShaderEngine(ReflectionHelpers.getField(view.getEngine(),
@@ -94,12 +84,12 @@ public class LeavingPictureTest {
 					"}").getBytes(StandardCharsets.UTF_8), null);
 			return new ProjectStore.Done(null);
 		}, done -> written[0] = true);
-		until(() -> written[0]);
+		until("the files", () -> written[0]);
 		NavigationDrawer.Host host = ReflectionHelpers.getField(
 				(Object) ReflectionHelpers.getField(library, "drawer"),
 				"host");
 		host.onOpenFile(projects.libraryKey(), TRAIL, false, null, null);
-		until(() -> {
+		until("a pass of the trail", () -> {
 			engine.drawFrame();
 			return engine.passes().toString().contains(TRAIL.toString());
 		});
@@ -121,7 +111,7 @@ public class LeavingPictureTest {
 	@Test
 	public void homeKeepsTheFrame() throws Exception {
 		open();
-		until(() -> waiting() == 1);
+		until("one waiting", () -> waiting() == 1);
 		screen.pause().stop();
 		assertPictured();
 	}
@@ -156,7 +146,7 @@ public class LeavingPictureTest {
 	@Test
 	public void aTurnKeepsTheFrame() throws Exception {
 		open();
-		until(() -> waiting() == 1);
+		until("one waiting", () -> waiting() == 1);
 		screen.pause().stop().destroy();
 		assertPictured();
 	}

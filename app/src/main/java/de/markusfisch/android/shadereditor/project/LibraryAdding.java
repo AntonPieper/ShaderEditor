@@ -10,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -112,11 +113,8 @@ public final class LibraryAdding {
 			return written.containsKey(path);
 		}
 
-		/**
-		 * Removes what was written, or returns the file that was changed
-		 * since and leaves all of it.
-		 */
-		public String takeBack(ProjectStore files) {
+		/** The file of what was written that was changed since, or null. */
+		public String changed(ProjectStore files) {
 			for (Map.Entry<ProjectPath, byte[]> file : written.entrySet()) {
 				if (!(files.read(file.getKey())
 						instanceof ProjectFiles.Content content &&
@@ -124,7 +122,16 @@ public final class LibraryAdding {
 					return file.getKey().toString();
 				}
 			}
-			return copy.undo();
+			return null;
+		}
+
+		/**
+		 * Removes what was written, or returns the file that was changed
+		 * since and leaves all of it.
+		 */
+		public String takeBack(ProjectStore files) {
+			String changed = changed(files);
+			return changed != null ? changed : copy.undo();
 		}
 	}
 
@@ -140,12 +147,74 @@ public final class LibraryAdding {
 		}
 	}
 
+	/**
+	 * A new library of one's own with one file, made of text a shader has,
+	 * and that shader as its main.frag, or null for none. On the queue.
+	 */
+	public static final class Own {
+		private final Source source;
+		private final String text;
+		private final String main;
+		private boolean made;
+
+		public Own(Source source, String text, String main) {
+			this.source = source;
+			this.text = text;
+			this.main = main;
+		}
+
+		public Source source() {
+			return source;
+		}
+
+		/** Its file, by its path in the library. */
+		public String file() {
+			return source.name() + ShaderLanguage.INCLUDE;
+		}
+
+		public void create() throws Refused {
+			if (LibraryAdding.create(source.files(), source.folder(), text,
+					main) instanceof ProjectStore.Refused refused) {
+				throw new Refused(source.folder() + ": " + refused.reason());
+			}
+			made = true;
+		}
+
+		/** Removes it; return whether it is gone: not once it changed. */
+		public boolean takeBack() {
+			ProjectStore files = source.files();
+			if (!made) {
+				return true;
+			}
+			if (!only(files, source.folder(), "", main != null
+					? Set.of(file(), ProjectManifest.MAIN.toString())
+					: Set.of(file())) || !isStill(file(), text) ||
+					main != null && !isStill(ProjectManifest.MAIN.toString(),
+							main) || files.delete(source.folder())
+							instanceof ProjectStore.Refused) {
+				return false;
+			}
+			made = false;
+			return true;
+		}
+
+		// What is not there any more was not changed.
+		private boolean isStill(String file, String was) {
+			ProjectFiles.Read read = source.files().read(
+					ProjectPath.of(source.folder() + "/" + file));
+			return read == null || read
+					instanceof ProjectFiles.Content content &&
+					Arrays.equals(content.bytes(),
+							was.getBytes(StandardCharsets.UTF_8));
+		}
+	}
+
 	private LibraryAdding() {
 	}
 
 	/**
 	 * A new library of one's own: folder with its file of functions and
-	 * a main.frag, main, that includes it by the folder's name for %s.
+	 * a main.frag, main, that includes it, or null for none.
 	 */
 	public static ProjectStore.Change create(ProjectStore files,
 			ProjectPath folder, String library, String main) {
@@ -156,10 +225,9 @@ public final class LibraryAdding {
 		}
 		made = files.write(ProjectPath.of(folder + "/" + name + ".glsl"),
 				library.getBytes(StandardCharsets.UTF_8), null);
-		if (!(made instanceof ProjectStore.Refused)) {
+		if (main != null && !(made instanceof ProjectStore.Refused)) {
 			made = files.write(ProjectPath.of(folder + "/" +
-					ProjectManifest.MAIN), main.replace("%s", name)
-					.getBytes(StandardCharsets.UTF_8), null);
+					ProjectManifest.MAIN), main.getBytes(StandardCharsets.UTF_8), null);
 		}
 		// Or the name would be taken at the next try.
 		if (made instanceof ProjectStore.Refused) {
@@ -230,9 +298,12 @@ public final class LibraryAdding {
 				? at : null);
 	}
 
-	// Where file moves to take library; null where it is in a project, or
-	// is no shader at all.
-	private static Home home(ProjectStore files, ProjectPath file,
+	/**
+	 * Where file moves to take library; null where it is in a project, or
+	 * alone in a folder, which becomes its project, or is no shader at
+	 * all.
+	 */
+	public static Home home(ProjectStore files, ProjectPath file,
 			String library) throws Refused {
 		if (ShaderLanguage.of(file.toString()) != ShaderLanguage.GLSL ||
 				ProjectManifest.marker(file, files.noProject(),
@@ -252,6 +323,9 @@ public final class LibraryAdding {
 		} else if (!name.endsWith(ShaderLanguage.PASS)) {
 			throw new Refused("add " + library +
 					" to the shader that uses this file");
+		}
+		if (alone(files, file)) {
+			return null;
 		}
 		String parent = file.getFolder();
 		ProjectPath at = parent.isEmpty() ? null : ProjectPath.of(parent);
@@ -274,6 +348,26 @@ public final class LibraryAdding {
 						ShaderLanguage.vertexOf(file.toString()))));
 	}
 
+	// Whether file has a folder to itself, with its vertex shader, which a
+	// manifest naming it can make its project: nothing has to move.
+	private static boolean alone(ProjectStore files, ProjectPath file) {
+		String folder = file.getFolder();
+		String name = file.getFileName();
+		if (folder.isEmpty() || !name.endsWith(ShaderLanguage.PASS) ||
+				!files.offers(ProjectPath.of(folder)).create() ||
+				!(files.list(ProjectPath.of(folder))
+						instanceof ProjectStore.Entries entries)) {
+			return false;
+		}
+		String vertex = ShaderLanguage.vertexOf(name);
+		for (ProjectStore.Entry entry : entries.entries()) {
+			if (!entry.name().equals(name) && !entry.name().equals(vertex)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/**
 	 * Add library to the project of file, with an include of each of the
 	 * chosen files of it.
@@ -283,6 +377,9 @@ public final class LibraryAdding {
 			throws Refused {
 		Into into = into(files, file, edited);
 		ProjectPath at = into.at();
+		// A file alone in its folder: the manifest written names it.
+		boolean marked = ProjectManifest.marker(file, files.noProject(),
+				files::exists) != null;
 		Map<ProjectPath, ProjectPath> places = new LinkedHashMap<>();
 		// The folders in lib/ to write, each with whether it is new.
 		Map<String, Boolean> copies = new LinkedHashMap<>();
@@ -345,8 +442,10 @@ public final class LibraryAdding {
 		if (into.manifest() != null) {
 			return new Added(copied, includes, at, entries, made, written);
 		}
-		if (!entries.isEmpty()) {
-			byte[] bytes = named("{}\n", at, entries)
+		if (!marked || !entries.isEmpty()) {
+			byte[] bytes = named(marked ? "{}\n" : "{\"entry\": " +
+					ProjectManifest.quoted(file.getFileName()) + "}\n",
+					at, entries)
 					.getBytes(StandardCharsets.UTF_8);
 			// Not through the copy, which takes own paths out.
 			write(files, made, at, bytes);
@@ -482,6 +581,30 @@ public final class LibraryAdding {
 		return true;
 	}
 
+	/**
+	 * The first of readers that is not in the project of file, or null: a
+	 * {@code <...>} line of file means another lib/ there.
+	 */
+	public static ProjectPath elsewhere(ProjectStore files, ProjectPath file,
+			Collection<ProjectPath> readers) {
+		ProjectPath at = ProjectManifest.marker(file, files.noProject(),
+				files::exists);
+		for (ProjectPath reader : readers) {
+			if (ShaderLanguage.of(reader.toString()) == ShaderLanguage.GLSL &&
+					!Objects.equals(at, ProjectManifest.marker(reader,
+							files.noProject(), files::exists))) {
+				return reader;
+			}
+		}
+		return null;
+	}
+
+	/** The names that lib/ of the project of file has. */
+	public static Collection<String> names(ProjectStore files,
+			ProjectPath file, Edited edited) throws Refused {
+		return into(files, file, edited).there().values();
+	}
+
 	// The project whose manifest is at, as files has the text of that.
 	static Into into(ProjectStore files, ProjectPath at) throws Refused {
 		return into(files, path -> null, at);
@@ -494,6 +617,9 @@ public final class LibraryAdding {
 		}
 		ProjectPath marker = ProjectManifest.marker(file, files.noProject(),
 				files::exists);
+		if (marker == null && alone(files, file)) {
+			marker = file;
+		}
 		if (marker == null) {
 			throw new Refused(files.noProject() != null
 					? files.noProject() : ProjectManifest.NONE);

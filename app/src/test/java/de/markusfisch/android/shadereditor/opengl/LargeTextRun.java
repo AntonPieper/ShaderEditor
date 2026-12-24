@@ -147,7 +147,7 @@ public final class LargeTextRun {
 			} else {
 				step("link " + round);
 				try {
-					PlanSource.of(made.plan().programs().get(0), 3,
+					PlanSource.of(made.plan().programs().get(0), 300,
 							new ArrayList<>());
 					drawn = built[0];
 				} catch (OutOfMemoryError e) {

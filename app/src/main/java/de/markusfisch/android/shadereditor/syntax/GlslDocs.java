@@ -29,7 +29,8 @@ public final class GlslDocs {
 
 	// Each but the text may be empty.
 	public record Entry(@NonNull String name, @NonNull Kind kind,
-			boolean es100, boolean es300, @NonNull List<String> forms,
+			boolean es100, boolean es300, boolean es310,
+			@NonNull List<String> forms,
 			@Nullable String detail, @NonNull String text,
 			@Nullable String note, @NonNull List<String> example) {
 	}
@@ -132,6 +133,7 @@ public final class GlslDocs {
 		private final List<String> example = new ArrayList<>();
 		private boolean es100;
 		private boolean es300;
+		private boolean es310;
 		private String detail;
 		private String text;
 		private String note;
@@ -153,6 +155,8 @@ public final class GlslDocs {
 					es100 = true;
 				} else if ("300".equals(parts[i]) && !es300) {
 					es300 = true;
+				} else if ("310".equals(parts[i]) && !es310) {
+					es310 = true;
 				} else {
 					throw error("Unknown version " + parts[i]);
 				}
@@ -190,7 +194,7 @@ public final class GlslDocs {
 			if (text == null) {
 				throw error("No text for " + name);
 			}
-			return new Entry(name, kind, es100, es300,
+			return new Entry(name, kind, es100, es300, es310,
 					Collections.unmodifiableList(forms), detail, text, note,
 					Collections.unmodifiableList(example));
 		}

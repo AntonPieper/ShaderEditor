@@ -1542,7 +1542,7 @@ public class OpenProjectTest {
 		OpenProject.Build build = await(done -> project.prepare(
 				BuiltinNames.ALL, done));
 		assertSame(main.text(), build.texts().get(path("main.frag")));
-		assertEquals(List.of(3), build.lines().off(path("main.frag"), 3));
+		assertEquals(List.of(3), build.lines().off(path("main.frag"), 300));
 		int at = text.indexOf("1.0");
 		OpenProject.Build tuned = await(done -> project.prepare(
 				BuiltinNames.ALL, inPlace("main.frag", text, at, at + 3,
@@ -1564,7 +1564,7 @@ public class OpenProjectTest {
 				BuiltinNames.ALL, done));
 		ProjectPath at = path("main.frag");
 		assertNull(build.preparation().plan());
-		assertEquals(List.of(5), build.lines().off(at, 3));
+		assertEquals(List.of(5), build.lines().off(at, 300));
 		edit(project, main, text.replace("#if 0", "// x\n#if 0"));
 		assertEquals(List.of(6), off(project, "main.frag", 3));
 		edit(project, main, text.replace("#if 0", "#if 1"));
@@ -1589,7 +1589,7 @@ public class OpenProjectTest {
 		lib.replace(0, 0, Text.of("// one\n"));
 		OpenProject.Build build = await(done -> project.prepare(
 				BuiltinNames.ALL, done));
-		assertEquals(List.of(7), build.lines().off(path("main.frag"), 3));
+		assertEquals(List.of(7), build.lines().off(path("main.frag"), 300));
 		edit(project, lib, "// none\n");
 		assertFalse(build.holds(project, path("main.frag")));
 		assertEquals(List.of(5), off(project, "main.frag", 3));
@@ -1646,7 +1646,7 @@ public class OpenProjectTest {
 		OpenProject.Build build = await(done -> project.prepare(
 				BuiltinNames.ALL, done));
 		ProjectPath at = path("main.frag");
-		assertEquals(List.of(7), build.lines().off(at, 3));
+		assertEquals(List.of(7), build.lines().off(at, 300));
 		edit(project, included, lib.replace("libShade", "libTone"));
 		edit(project, main, text.replace("libShade", "libTone"));
 		assertFalse(build.holds(project, at));
@@ -1693,7 +1693,7 @@ public class OpenProjectTest {
 		files.read.clear();
 		edit(project, main, text.replace("AA 1", "AA 3"));
 		List<List<Integer>> told = new ArrayList<>();
-		assertTrue(scope.off(3, told::add));
+		assertTrue(scope.off(300, told::add));
 		scope.read(() -> {
 		});
 		settle();
@@ -1702,8 +1702,8 @@ public class OpenProjectTest {
 		assertEquals(1, Collections.frequency(files.read, path("lib.glsl")));
 		// One ask replaces the one before it.
 		edit(project, main, text);
-		assertTrue(scope.off(3, told::add));
-		assertTrue(scope.off(3, told::add));
+		assertTrue(scope.off(300, told::add));
+		assertTrue(scope.off(300, told::add));
 		settle();
 		assertEquals(List.of(List.of(), List.of(6)), told);
 	}
@@ -1727,7 +1727,7 @@ public class OpenProjectTest {
 		ProjectPath at = path("pass.frag");
 		assertTrue(build.holds(project, at));
 		assertSame(pass.text(), build.texts().get(at));
-		assertEquals(List.of(4), build.lines().off(at, 3));
+		assertEquals(List.of(4), build.lines().off(at, 300));
 		edit(project, pass, text.replace("#if 0", "#if 1"));
 		assertEquals(List.of(), off(project, "pass.frag", 3));
 		// Its own text the editor checks; any other drops it.
@@ -7337,7 +7337,7 @@ public class OpenProjectTest {
 
 	private List<Integer> off(OpenProject project, String path, int gles) {
 		return await(done -> project.offLines(BuiltinNames.ALL, path(path),
-				gles, done));
+				CompiledSource.language(gles, 0), done));
 	}
 
 	private static Knowledge.Scope scope(OpenProject project, String path) {

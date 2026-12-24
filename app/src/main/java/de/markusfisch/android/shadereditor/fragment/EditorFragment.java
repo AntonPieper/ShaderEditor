@@ -181,6 +181,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 					return insets;
 				});
 		editor.setFileLinks(fileLinks);
+		editor.setToLibrary(toLibrary);
 		editor.setListener(new CodeViewSourceEditor.Listener() {
 			@Override
 			public void onTextModified() {
@@ -453,6 +454,24 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		SoftKeyboard.restore(view, true);
 	}
 
+	/**
+	 * While held, the code takes no focus, so that neither a key nor the
+	 * keyboard reaches it; it has the focus again after.
+	 */
+	public void holdCode(boolean held) {
+		View view = editor.getView();
+		if (held == view.isFocusable()) {
+			view.setFocusable(!held);
+			view.setFocusableInTouchMode(!held);
+			if (held) {
+				// Before its first layout that alone leaves it the focus.
+				view.clearFocus();
+			} else {
+				focusCode();
+			}
+		}
+	}
+
 	/** Give the code the input focus, without the keyboard. */
 	public void focusCode() {
 		editor.getView().requestFocus();
@@ -642,9 +661,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	/** See CodeViewSourceEditor.setBuilt. */
 	public void setBuilt(@Nullable List<Integer> off, @Nullable Text text,
-			int glesVersion, @Nullable BuiltTrees.Located located) {
+			int language, @Nullable BuiltTrees.Located located) {
 		if (editor != null) {
-			editor.setBuilt(off, text, glesVersion, located);
+			editor.setBuilt(off, text, language, located);
 		}
 	}
 
@@ -914,12 +933,22 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
+	/** What To library does with the functions selected; null: no such entry. */
+	public void setToLibrary(@Nullable Runnable toLibrary) {
+		this.toLibrary = toLibrary;
+		if (editor != null) {
+			editor.setToLibrary(toLibrary);
+		}
+	}
+
 	public void tab() {
 		editor.tab();
 	}
 
 	@Nullable
 	private FileLinks fileLinks;
+	@Nullable
+	private Runnable toLibrary;
 
 	public void addUniform(@Nullable String statement) {
 		if (statement != null) {

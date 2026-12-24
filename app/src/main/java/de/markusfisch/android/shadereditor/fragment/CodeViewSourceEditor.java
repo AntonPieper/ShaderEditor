@@ -176,7 +176,7 @@ final class CodeViewSourceEditor {
 	private DimmedLines dimmed;
 	// The OpenGL ES major of the dimmed lines, and whether an edit made
 	// some stale, which is asked about once the edit is done.
-	private int gles;
+	private int language;
 	private boolean staleLines;
 	// Where the last build's trees place its errors, in the text it read.
 	@Nullable
@@ -618,6 +618,13 @@ final class CodeViewSourceEditor {
 		view.bringCaretIntoView();
 	}
 
+	/** Move the functions selected into a library, or not when null. */
+	public void setToLibrary(@Nullable Runnable toLibrary) {
+		this.toLibrary = toLibrary;
+		view.setToLibrary(styles != null && styles.syntax() == GLSL
+				? toLibrary : null);
+	}
+
 	/** Complete the lines that name files from links, or not when null. */
 	public void setFileLinks(@Nullable FileLinks links) {
 		if (this.links != null) {
@@ -831,19 +838,19 @@ final class CodeViewSourceEditor {
 
 	/**
 	 * Take the lines of the file shown that the last build does not
-	 * compile on OpenGL ES glesVersion, as of text, the text it read;
+	 * compile on a context of this language, as of text, the text it read;
 	 * null for off forgets them. located places the errors of the build
 	 * in text.
 	 */
 	public void setBuilt(@Nullable List<Integer> off, @Nullable Text text,
-			int glesVersion, @Nullable BuiltTrees.Located located) {
+			int language, @Nullable BuiltTrees.Located located) {
 		this.located = located;
 		builtText = text;
 		boolean set = off != null && text != null && dimmed.set(text, off);
 		if (!set) {
 			dimmed.clear();
 		}
-		gles = glesVersion;
+		this.language = language;
 		view.invalidate();
 	}
 
@@ -867,7 +874,7 @@ final class CodeViewSourceEditor {
 		staleLines = false;
 		DimmedLines lines = dimmed;
 		Text text = document.text();
-		if (!scope.off(gles, off -> {
+		if (!scope.off(language, off -> {
 			if (dimmed == lines && lines.answer(text, off)) {
 				view.invalidate();
 			}
@@ -980,6 +987,7 @@ final class CodeViewSourceEditor {
 		styles = new LineStyles(document, syntax, LineStyles.BUDGET);
 		// GLSL's words, in GLSL only.
 		view.setLookUp(syntax == GLSL ? docs : null);
+		view.setToLibrary(syntax == GLSL ? toLibrary : null);
 		view.setNames(syntax == GLSL ? names : null);
 		view.setLineLink(syntax == GLSL ? lineLink : null);
 		marks = new LineMarks(document);
@@ -1453,6 +1461,8 @@ final class CodeViewSourceEditor {
 		return true;
 	}
 
+	@Nullable
+	private Runnable toLibrary;
 	private final CodeView.LineLink lineLink = new CodeView.LineLink() {
 		@Nullable
 		@Override

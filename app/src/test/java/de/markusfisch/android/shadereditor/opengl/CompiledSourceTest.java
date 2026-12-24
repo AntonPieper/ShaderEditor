@@ -124,7 +124,7 @@ public class CompiledSourceTest {
 		assertNotNull(about, plan);
 		for (RenderPlan.Program program : plan.programs()) {
 			List<ProjectDiagnostic> errors = new ArrayList<>();
-			PlanSource source = PlanSource.of(program, 3, errors);
+			PlanSource source = PlanSource.of(program, 300, errors);
 			assertNotNull(about + " " + errors, source);
 			List<String> generated = new ArrayList<>();
 			assertEquals(about + " " + program.file(), before(program,
@@ -134,7 +134,7 @@ public class CompiledSourceTest {
 					source.sourceMap());
 			// The code is the text's, with its comments blanked, also
 			// with the declaration of a tuned number put in.
-			PlanSource tuned = PlanSource.of(program, 3, List.of(new Tuning(
+			PlanSource tuned = PlanSource.of(program, 300, List.of(new Tuning(
 					"se_tune0", Tuning.Type.FLOAT, .5)), errors);
 			for (PlanSource made : new PlanSource[]{source, tuned}) {
 				assertEquals(about + " " + program.file(), String.join("\n",

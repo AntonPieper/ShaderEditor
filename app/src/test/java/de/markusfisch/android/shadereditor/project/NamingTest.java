@@ -48,6 +48,14 @@ public class NamingTest {
 	}
 
 	@Test
+	public void aNumberIsTheFirstFreeOneWhateverItsCase() {
+		assertEquals("Pond 1.state",
+				new Naming(List.of()).numbered("Pond", ".state"));
+		assertEquals("Pond 2.state", new Naming(List.of("pond 1.STATE",
+				"Pond 3.state")).numbered("Pond", ".state"));
+	}
+
+	@Test
 	public void makesAFileNameStemFromAnyTitle() {
 		assertEquals("Plasma", Naming.stem("Plasma", "Untitled"));
 		assertEquals("Plasma", Naming.stem("  Plasma \t", "Untitled"));
