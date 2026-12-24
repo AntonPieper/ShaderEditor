@@ -64,6 +64,10 @@ public final class LibraryLooks {
 	@Nullable
 	private OpenProject.Build ranBuild;
 	private int ranGiven;
+	// Asks for the picture of what runs, while storage has not said yet
+	// whether there is one.
+	@Nullable
+	private Runnable undecided;
 	// Counts the qualities and limits kept: a read asked before one may
 	// have found the one before it.
 	private int keeps;
@@ -107,6 +111,13 @@ public final class LibraryLooks {
 		this.kept = kept;
 		this.pictured = pictured;
 		this.told = told;
+		// Left before storage answered: asked later, it would get none.
+		view.setLeaving(() -> {
+			if (undecided != null) {
+				undecided.run();
+				undecided = null;
+			}
+		});
 	}
 
 	/** The library is known: files of other folders get none of this. */
@@ -204,6 +215,12 @@ public final class LibraryLooks {
 		int given = ranGiven = view.given();
 		String stored = build.isCurrent(project, path)
 				? project.stored(path) : null;
+		Runnable ask = undecided = () -> {
+			// Not of what took over meanwhile.
+			if (!destroyed && view.given() == given) {
+				capture(key, path, null, stored);
+			}
+		};
 		execute(() -> {
 			Previews previews = projects.previews(key);
 			Previews.Picture picture = previews != null
@@ -215,9 +232,12 @@ public final class LibraryLooks {
 					!picture.shows(stored) ||
 					OldPlaceholder.real(context, picture.png()) == null);
 			handler.post(() -> {
-				// Not of what took over meanwhile.
-				if (missing && !destroyed && view.given() == given) {
-					capture(key, path, null, stored);
+				if (undecided != ask) {
+					return;
+				}
+				undecided = null;
+				if (missing) {
+					ask.run();
 				}
 			});
 		});
@@ -400,21 +420,18 @@ public final class LibraryLooks {
 	}
 
 	// The preview answers after its next complete frame, with the picture
-	// of the pass of file, or the final one for null.
+	// of the pass of file, or the final one for null. It is kept from the
+	// GL thread: a turn ends this before the main thread does anything else.
 	private void capture(@NonNull String key, @NonNull ProjectPath path,
 			@Nullable ProjectPath file, @Nullable String revision) {
 		view.requestThumbnail(file, png -> {
 			if (png == null) {
 				return;
 			}
-			handler.post(() -> {
-				if (!destroyed) {
-					projects.setPreview(key, path, revision, png, problem -> {
-						tell(problem);
-						if (problem == null && !destroyed) {
-							pictured.pictured(key, path, png);
-						}
-					});
+			projects.setPreview(key, path, revision, png, problem -> {
+				tell(problem);
+				if (problem == null && !destroyed) {
+					pictured.pictured(key, path, png);
 				}
 			});
 		});

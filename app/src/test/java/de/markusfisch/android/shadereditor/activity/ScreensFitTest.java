@@ -102,11 +102,16 @@ public class ScreensFitTest {
 			at.tap(R.string.adjust);
 			at.await(() -> at.find(at.saying("Lighthouse")));
 		}),
+		LOOK(at -> {
+			at.definition("fbm(float");
+			at.await(() -> at.find(v -> v.getId() == R.id.look_edit));
+		}),
 		KEYS_IN_INCLUDE(at -> {
 			CodeView code = at.code();
 			// To where fbm is, in the include, and on from there within it:
 			// that is where the key back comes.
-			at.definition("fbm(float");
+			State.LOOK.way.go(at);
+			at.tapId(R.id.look_edit);
 			at.await(() -> at.find(v -> v instanceof CodeView &&
 					text((CodeView) v).contains("float fbm(")));
 			at.settle();

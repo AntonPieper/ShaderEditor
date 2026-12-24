@@ -352,6 +352,11 @@ public final class ProjectFileManager {
 		open(key, path, false, false, made);
 	}
 
+	/** Counts the files asked for, also one that is not shown yet. */
+	int asked() {
+		return asked;
+	}
+
 	/**
 	 * Show path at line, from 1, as an error does, with the caret at column,
 	 * from 0, in it for -1, or at its error for EditorFragment.AT_ERROR;

@@ -598,13 +598,14 @@
 	<string name="docs_variable">变量</string>
 	<string name="a11y_definition_of">转到 %1$s 的定义</string>
 	<string name="definition">定义</string>
+	<string name="look_edit">编辑</string>
+	<string name="look_close">关闭</string>
 	<plurals name="definitions">
 		<item quantity="other">%1$d 个定义</item>
 	</plurals>
 	<string name="definition_guess">%1$s 在哪里声明取决于只有设备能决定的 #if</string>
 	<string name="definition_or_language">此处 %1$s 也可能是内置的</string>
 	<string name="definition_unbuilt">着色器的文件组合正确之前找不到 %1$s</string>
-	<string name="definition_here">%1$s 在此处声明</string>
 	<string name="definition_not_compiled">%1$s 在此处不会编译</string>
 	<string name="definition_not_compiled_guess">%1$s 在此处可能不会编译：由设备的 #if 决定</string>
 	<string name="definition_broken">代码有错误时无法判断 %1$s 在哪里声明</string>
