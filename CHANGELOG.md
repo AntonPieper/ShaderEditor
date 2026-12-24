@@ -1,5 +1,8 @@
 # Change Log
 
+## Unreleased
+* Hide the extra keys beside a hardware keyboard, too, if "Auto hide extra keys" is on
+
 ## 2.37.0
 * Add a new code editor that can be turned on in the settings
 * Support iTime, iFrame and iMouse in ShaderToy shaders

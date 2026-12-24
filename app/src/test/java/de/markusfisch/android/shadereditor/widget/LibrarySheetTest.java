@@ -103,25 +103,26 @@ public class LibrarySheetTest {
 		assertEquals(title.getHeight(), seen.height());
 	}
 
-	// The keyboard covers the navigation bar: no room is left for that.
+	// The keyboard covers the navigation bar: no room is left for that. One
+	// that floats, or whose window has no height, does not.
 	@Test
 	@Config(sdk = 35)
 	public void noRoomForTheNavigationBarAboveAKeyboard() {
 		BottomSheetDialog dialog = ask();
 		View buttons = dialog.findViewById(R.id.library_buttons);
 		int without = buttons.getPaddingBottom();
-		for (boolean keyboard : new boolean[]{false, true}) {
+		for (int keyboard : new int[]{-1, 0, 300}) {
 			ViewCompat.dispatchApplyWindowInsets(buttons,
 					new WindowInsetsCompat.Builder()
 							.setInsets(WindowInsetsCompat.Type.ime(),
-									Insets.of(0, 0, 0, keyboard ? 300 : 0))
+									Insets.of(0, 0, 0, Math.max(0, keyboard)))
 							.setVisible(WindowInsetsCompat.Type.ime(),
-									keyboard)
+									keyboard >= 0)
 							.setInsets(WindowInsetsCompat.Type
 											.navigationBars(),
 									Insets.of(0, 0, 0, 48))
 							.build());
-			assertEquals(keyboard ? without : without + 48,
+			assertEquals(keyboard > 0 ? without : without + 48,
 					buttons.getPaddingBottom());
 		}
 	}

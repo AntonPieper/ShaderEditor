@@ -1,7 +1,9 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
@@ -10,6 +12,7 @@ import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModel;
 
 import java.io.IOException;
@@ -20,6 +23,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
 
 import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
@@ -41,8 +45,10 @@ public final class CommunityHold extends ViewModel {
 
 	// A request that hangs holds its thread until it times out: pictures,
 	// of which there are many, have a few of their own.
-	private final ExecutorService threads = Executors.newCachedThreadPool();
-	private final ExecutorService few = Executors.newFixedThreadPool(4);
+	private final ExecutorService threads = ending(
+			Executors.newCachedThreadPool());
+	private final ExecutorService few = ending(
+			Executors.newFixedThreadPool(4));
 	final CommunityPictures pictures = new CommunityPictures(few);
 	// The names of the examples that come with the app, of every subject.
 	volatile Set<String> names = Set.of();
@@ -65,8 +71,24 @@ public final class CommunityHold extends ViewModel {
 			@Nullable NavigationDrawer.Closed closed) {
 	}
 
+	// An answer that comes when the screen is gone may ask for the next file:
+	// then nobody waits for that, and it is no error.
 	@NonNull
-	Catalog catalog(@NonNull Context app, @NonNull Projects projects) {
+	private static ExecutorService ending(@NonNull ExecutorService threads) {
+		((ThreadPoolExecutor) threads).setRejectedExecutionHandler(
+				new ThreadPoolExecutor.DiscardPolicy());
+		return threads;
+	}
+
+	/** Whether anything may be loaded: a release has no such permission. */
+	public static boolean isOffered(@NonNull Context context) {
+		return ContextCompat.checkSelfPermission(context,
+				Manifest.permission.INTERNET) ==
+				PackageManager.PERMISSION_GRANTED;
+	}
+
+	@NonNull
+	public Catalog catalog(@NonNull Context app, @NonNull Projects projects) {
 		if (catalog == null) {
 			Resources resources = app.getResources();
 			ConnectivityManager network =

@@ -28,8 +28,7 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.ViewHolder> {
 	@FunctionalInterface
 	public interface OnInsertListener {
-		/** word was chosen; typed of its characters are typed already. */
-		void onChoose(@NonNull String word, int typed);
+		void onChoose(@NonNull String word);
 	}
 
 	/** Explains words; a long press on a word asks it. */
@@ -52,6 +51,8 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 	private int position = 0;
 	// How wide a key is, in pixels; 0 leaves it to its style.
 	private int keyWidth = 0;
+	// How wide a word may be, in pixels; 0 leaves it to the layout.
+	private int maxWidth = 0;
 
 	public CompletionsAdapter(OnInsertListener onInsertListener,
 			LookUp lookUp, boolean saysInsert) {
@@ -83,14 +84,45 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 		}
 	}
 
+	/** Set how wide a word may be; one that is wider is cut in the middle. */
+	public void setMaxWidth(int width) {
+		if (maxWidth != width) {
+			maxWidth = width;
+			notifyItemRangeChanged(0, getItemCount());
+		}
+	}
+
+	// Where what is shown of item starts: a path shows its last part, the
+	// line has the rest, unless two of the items end alike.
+	private int shownFrom(@NonNull String item) {
+		int from = isKey(item) ? 0
+				: item.lastIndexOf('/', item.length() - 2) + 1;
+		if (from > 0) {
+			String end = item.substring(from - 1);
+			for (String other : getCurrentList()) {
+				if (!other.equals(item) && (other.endsWith(end) ||
+						other.equals(item.substring(from)))) {
+					return 0;
+				}
+			}
+		}
+		return from;
+	}
+
 	/** Whether item is a key, Tab or a symbol, and no word. */
-	private static boolean isKey(@NonNull String item) {
+	public static boolean isKey(@NonNull String item) {
 		return TAB.equals(item) || item.length() == 1 &&
 				!Character.isJavaIdentifierPart(item.charAt(0));
 	}
 
-	public void submitCompletions(@NonNull List<String> completions, int position) {
+	/**
+	 * Show completions, of each of which position characters are typed;
+	 * shown runs as they take the place of those before.
+	 */
+	public void submitCompletions(@NonNull List<String> completions,
+			int position, @NonNull Runnable shown) {
 		submitList(completions, () -> {
+			shown.run();
 			if (this.position != position) {
 				this.position = position;
 				// Same words with a longer prefix: split them again.
@@ -102,6 +134,7 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 	public class ViewHolder extends RecyclerView.ViewHolder {
 		private final Button btn;
 		private final int padding;
+		private final int widest;
 		private final int tabPadding;
 		private final int typedColor;
 		private String item = "";
@@ -109,15 +142,14 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 		public ViewHolder(@NonNull View itemView) {
 			super(itemView);
 			btn = itemView.findViewById(R.id.btn);
+			widest = btn.getMaxWidth();
 			padding = btn.getPaddingStart();
 			tabPadding = Math.round(10 * btn.getResources()
 					.getDisplayMetrics().density);
 			btn.setTypeface(ShaderEditorApp.preferences.getFont());
 			typedColor = MaterialColors.getColor(btn,
 					androidx.appcompat.R.attr.colorPrimary);
-			btn.setOnClickListener((v) -> {
-				onInsertListener.onChoose(item, prefixLength());
-			});
+			btn.setOnClickListener(v -> onInsertListener.onChoose(item));
 			if (saysInsert) {
 				ViewCompat.replaceAccessibilityAction(btn,
 						AccessibilityNodeInfoCompat.AccessibilityActionCompat
@@ -156,6 +188,7 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 						key.getPaddingBottom());
 			}
 			if (tab) {
+				btn.setMaxWidth(widest);
 				btn.setText(null);
 				btn.setContentDescription(btn.getContext().getString(
 						R.string.insert_tab));
@@ -168,9 +201,12 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 			}
 			// The typed prefix is marked in the accent, the rest keeps the
 			// row's text colour; one face, so both parts share a baseline.
-			SpannableString text = new SpannableString(item);
-			text.setSpan(new ForegroundColorSpan(typedColor), 0, prefixLength(),
+			int from = shownFrom(item);
+			SpannableString text = new SpannableString(item.substring(from));
+			text.setSpan(new ForegroundColorSpan(typedColor), 0,
+					Math.max(0, prefixLength() - from),
 					Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			btn.setMaxWidth(maxWidth > 0 ? maxWidth : widest);
 			btn.setText(text);
 			// A word with docs looks itself up on a long press, which
 			// TalkBack offers as Look up; a function without its
@@ -182,7 +218,7 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 			btn.setContentDescription(function
 					? btn.getContext().getString(
 					R.string.a11y_completion_function, word)
-					: null);
+					: from > 0 ? item : null);
 			if (lookUp.hasDocs(word)) {
 				btn.setOnLongClickListener(v -> {
 					lookUp.lookUp(word);

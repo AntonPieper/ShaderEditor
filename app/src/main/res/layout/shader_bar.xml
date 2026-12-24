@@ -20,7 +20,8 @@ place as the sheet opens (SheetPath). -->
 		android:layout_height="wrap_content"
 		android:layout_marginStart="10dp"
 		android:minWidth="64dp"
-		android:minHeight="@dimen/code_switch_height" />
+		android:minHeight="@dimen/code_switch_height"
+		android:text="@string/code" />
 
 	<LinearLayout
 		android:id="@+id/bar_names"
