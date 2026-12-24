@@ -359,6 +359,25 @@ public class AsidesTest {
 	}
 
 	@Test
+	public void aFolderHalfSetAsideGoesBackAtTheNextOpening()
+			throws IOException {
+		if (!linked) {
+			return;
+		}
+		Map<String, Long> before = there();
+		documents.failRename = 3;
+		assertTrue(delete("lib/noise", Map.of())
+				instanceof OpenProject.Refused);
+		documents.failure = null;
+		Asides.forgetAll();
+
+		open();
+
+		assertEquals(before, there());
+		assertEquals("a", load("lib/noise/a.glsl").text().toString());
+	}
+
+	@Test
 	public void aFullDiskLeavesTheFolderAsItWas() throws IOException {
 		Map<String, Long> before = there();
 		disk.full = true;

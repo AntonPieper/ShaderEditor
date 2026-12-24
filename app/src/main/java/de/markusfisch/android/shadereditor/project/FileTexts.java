@@ -439,6 +439,14 @@ public final class FileTexts {
 		Boolean from = exists(move.from());
 		Boolean to = move.to() != null ? exists(move.to()) : Boolean.TRUE;
 		if (Boolean.FALSE.equals(from) && Boolean.TRUE.equals(to)) {
+			if (Asides.is(move.to()) && asides.find(move.to()) == null) {
+				// Half set aside, and told as not deleted: it goes back.
+				if (store.rename(move.to(), move.from())
+						instanceof ProjectStore.Done) {
+					journal.setNote(null);
+				}
+				return null;
+			}
 			// Once more where a file could not be read or written just then; else
 			// it stays noted for the next opening.
 			Journal.Note left = follow(note);
