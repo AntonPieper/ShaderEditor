@@ -1,6 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
-import java.io.ByteArrayInputStream;
+import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -148,7 +148,20 @@ public final class Previews implements PictureStore.Follower {
 	 * kept.
 	 */
 	boolean put(ProjectPath path, String revision, byte[] png) {
-		File file = file(path);
+		return put(path, revision, png, true);
+	}
+
+	private boolean put(ProjectPath path, String revision, byte[] png,
+			boolean forced) {
+		// What its folders are named has no picture: one kept there is of
+		// a file that went without the app knowing, and follow() must not
+		// take it for all there is of the folder.
+		String at = path.toString();
+		for (int i = at.indexOf('/'); i >= 0; i = at.indexOf('/', i + 1)) {
+			if (!StateFile.remove(file(ProjectPath.of(at.substring(0, i))))) {
+				return false;
+			}
+		}
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (DataOutputStream out = new DataOutputStream(bytes)) {
 			out.writeInt(MAGIC);
@@ -158,18 +171,29 @@ public final class Previews implements PictureStore.Follower {
 		} catch (IOException e) {
 			return false;
 		}
-		return StateFile.replace(file, bytes.toByteArray());
+		return StateFile.replace(file(path), bytes.toByteArray(), forced);
 	}
 
 	/**
 	 * Follow a file or folder that was renamed or deleted: its picture,
 	 * and the picture of every file under it, is kept for where the
 	 * file is now, or removed. Return whether none is left behind.
+	 * <p>
+	 * Nothing is forced to disk: a picture that a crash loses is made
+	 * again when its shader runs, and one names its path, so none can
+	 * turn into another's.
 	 */
 	@Override
 	public boolean follow(Journal.Move move) {
 		if (!folder.exists()) {
 			return true;
+		}
+		// A file's picture is found by its name, without a look at any
+		// other; only a folder's have to be looked for.
+		ProjectPath from = move.from();
+		File own = file(from);
+		if (from.equals(path(own))) {
+			return follow(move, own, from);
 		}
 		File[] files = folder.listFiles((d, name) -> name.endsWith(SUFFIX));
 		if (files == null) {
@@ -177,42 +201,38 @@ public final class Previews implements PictureStore.Follower {
 		}
 		boolean followed = true;
 		for (File file : files) {
-			byte[] bytes;
-			ProjectPath path;
-			try {
-				bytes = StateFile.read(file);
-				path = bytes != null ? path(bytes) : null;
-			} catch (IOException e) {
-				// Whose picture it is cannot be told, and it is shown
-				// for nobody; it holds nothing up.
-				continue;
-			}
-			if (path == null || !move.touches(path)) {
-				continue;
-			}
-			ProjectPath now = move.moved(path);
-			Picture picture = now != null ? get(path) : null;
-			if (picture != null && !put(now, picture.revision(),
-					picture.png())) {
-				followed = false;
-			} else if (!file.delete()) {
-				followed = false;
+			ProjectPath path = path(file);
+			if (path != null && move.touches(path)) {
+				followed &= follow(move, file, path);
 			}
 		}
 		return followed;
 	}
 
-	// The path a picture file names; null when nothing here wrote it.
-	private static ProjectPath path(byte[] bytes) throws IOException {
+	// The picture of path, which move touches, kept in file.
+	private boolean follow(Journal.Move move, File file, ProjectPath path) {
+		ProjectPath now = move.moved(path);
+		Picture picture = now != null ? get(path) : null;
+		if (picture != null && !put(now, picture.revision(), picture.png(),
+				false)) {
+			return false;
+		}
+		return file.delete();
+	}
+
+	// The path a picture file names, read without its picture; null when
+	// nothing here wrote it, or it cannot be read: whose it is cannot be
+	// told then, it is shown for nobody and holds nothing up.
+	private static ProjectPath path(File file) {
 		try (DataInputStream in = new DataInputStream(
-				new ByteArrayInputStream(bytes))) {
-			if (bytes.length < 4 || in.readInt() != MAGIC) {
+				new BufferedInputStream(new FileInputStream(file), 256))) {
+			if (in.readInt() != MAGIC) {
 				return null;
 			}
 			ProjectParseResult<ProjectPath> path =
 					ProjectPath.parse(in.readUTF());
 			return path.isSuccess() ? path.value() : null;
-		} catch (java.io.EOFException | java.io.UTFDataFormatException e) {
+		} catch (IOException e) {
 			return null;
 		}
 	}
