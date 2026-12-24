@@ -6,7 +6,7 @@ plugins {
 // src/main/res, English being values). Libraries ship strings for about 85
 // languages; only these are packaged. Add a new translation here too;
 // LocaleFiltersTest fails when one is missing.
-val appLocales = listOf("en", "ru", "uk", "zh", "zh-rTW")
+val appLocales = listOf("en", "de", "ru", "uk", "zh", "zh-rTW")
 
 // The Android jars of the layout tests. Gradle fetches and caches them, so
 // that no test downloads anything. Each is resolved by itself, as two
@@ -109,6 +109,9 @@ android {
 		// Layouts are inflated and measured, see FileRowLayoutTest.
 		unitTests.isIncludeAndroidResources = true
 		unitTests.all {
+			// The screens of every language stand in one JVM; Gradle's
+			// 512 MB are too few beside them.
+			it.maxHeapSize = "1g"
 			// A failure says why in the log: CI keeps no report.
 			it.testLogging {
 				exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
