@@ -14,6 +14,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -293,6 +294,7 @@ public final class ShaderEngine {
 	private boolean wasStands;
 	private boolean wasSourcesPaused;
 	private volatile int glesVersion;
+	private volatile int language;
 	@Nullable
 	private volatile Fit fit;
 	// Who watches the passes, and who was told last; GL thread only:
@@ -614,6 +616,14 @@ public final class ShaderEngine {
 		return glesVersion;
 	}
 
+	/**
+	 * The newest GLSL ES its context compiles, as CompiledSource.language;
+	 * 0 before it has one.
+	 */
+	public int language() {
+		return language;
+	}
+
 	// Any thread. Builds the shader requested last again at this quality,
 	// or once it is prepared.
 	public void setQuality(float quality) {
@@ -660,6 +670,7 @@ public final class ShaderEngine {
 
 		discardContextResources();
 		device.createContextResources(version);
+		language = CompiledSource.language(version, device.minorVersion());
 		maxTextureSize = device.getMaxTextureSize();
 		formats = device.targetFormats(version);
 		glesVersion = formats.glesVersion();

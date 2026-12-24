@@ -89,7 +89,7 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 /**
  * The passes sheet, opened from the frame-rate chip where the shaders
  * are files: what the running shader is made of, and its controls.
- * Pause, Step and Restart act on the picture; quality is one tap. While
+ * Pause, Step and Restart act on the picture; quality is a menu. While
  * the sheet is open the code is set aside, so that the picture is seen
  * as it is.
  *
@@ -476,15 +476,14 @@ public final class PassesSheet {
 	private Object running;
 	private final View restart;
 	private final TextView frame;
-	private final Chip[] qualities;
-	// The render size at the quality chosen.
-	private final View renderLine;
+	// The render size at the quality chosen, and the quality.
 	private final TextView renderText;
+	private final Chip quality;
 	private final Chip limit;
 	private final Button notRunning;
 	private final float[] qualityValues;
-	// Other…, or the quality of one's own that is chosen.
-	private final Chip ownQuality;
+	// What the menu calls them.
+	private final String[] qualityNames;
 	// The quality typed last, "" for none yet.
 	private String typedQuality = "";
 	private final View divider;
@@ -665,9 +664,11 @@ public final class PassesSheet {
 		// reader, not a second one for the chip's close icon.
 		ViewCompat.setAccessibilityDelegate(limit, null);
 
-		renderLine = sheet.findViewById(R.id.passes_render);
-		// One stop for a screen reader: "Quality, 1080 by 2424".
-		ViewCompat.setScreenReaderFocusable(renderLine, true);
+		quality = sheet.findViewById(R.id.passes_quality);
+		quality.setOnClickListener(this::chooseQuality);
+		quality.setOnCloseIconClickListener(this::chooseQuality);
+		// One stop for a screen reader, as the limit's box.
+		ViewCompat.setAccessibilityDelegate(quality, null);
 		renderText = sheet.findViewById(R.id.passes_render_size);
 		// The picture is smaller while the keyboard is up. Posted, as a text
 		// set during a layout keeps the width of the one before.
@@ -676,34 +677,17 @@ public final class PassesSheet {
 						oldBottom) -> {
 					if (state.open && (right - left != oldRight - oldLeft ||
 							bottom - top != oldBottom - oldTop)) {
-						v.post(this::renderRenderSize);
+						v.post(this::renderQuality);
 					}
 				});
-		var names = activity.getResources().getStringArray(R.array.quality_names);
+		qualityNames = activity.getResources()
+				.getStringArray(R.array.quality_names);
 		var values = activity.getResources().getStringArray(R.array.quality_values);
-		qualities = new Chip[names.length];
 		qualityValues = new float[values.length];
-		ChipGroup row = sheet.findViewById(R.id.passes_quality);
-		var inflater = LayoutInflater.from(activity);
-		for (int i = 0; i < names.length; ++i) {
-			float quality = Float.parseFloat(values[i]);
-			qualityValues[i] = quality;
-			Chip chip = (Chip) inflater.inflate(R.layout.chip_quality, row,
-					false);
-			chip.setText(names[i]);
-			pad(chip, names[i], 4);
-			chip.setContentDescription(activity.getString(
-					R.string.passes_quality, names[i]));
-			chip.setOnClickListener(v -> chooseQuality(quality));
-			row.addView(chip);
-			qualities[i] = chip;
+		for (int i = 0; i < values.length; ++i) {
+			qualityValues[i] = Float.parseFloat(values[i]);
 		}
-		ownQuality = sheet.findViewById(R.id.passes_own_quality);
-		ownQuality.setOnClickListener(v -> typeQuality());
-		// Spread over the width while they fit on one line; otherwise,
-		// as with the largest text, four to a line, sharing its width.
-		row.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
-				spreadQualities(row));
+		var inflater = LayoutInflater.from(activity);
 		divider = sheet.findViewById(R.id.passes_divider);
 		scroll = sheet.findViewById(R.id.passes_scroll);
 		list = sheet.findViewById(R.id.passes_list);
@@ -1240,21 +1224,48 @@ public final class PassesSheet {
 		set(state.withQuality(quality));
 	}
 
-	private boolean isListed(float quality) {
-		for (float listed : qualityValues) {
-			if (listed == quality) {
-				return true;
+	// The qualities, in a menu at the box.
+	private void chooseQuality(@NonNull View anchor) {
+		var menu = new PopupMenu(activity, anchor);
+		var items = menu.getMenu();
+		// An item's id is its place in the list, or own for one's own.
+		int own = qualityValues.length;
+		int chosen = listed(state.quality);
+		for (int i = 0; i < own; ++i) {
+			items.add(1, i, 0, qualityNames[i]).setChecked(i == chosen);
+		}
+		float ownValue = state.quality;
+		if (chosen < 0) {
+			items.add(1, own, 0, ShareRules.label(ownValue)).setChecked(true);
+		}
+		items.setGroupCheckable(1, true, true);
+		items.add(2, -1, 0, R.string.number_other);
+		menu.setOnMenuItemClickListener(item -> {
+			int id = item.getItemId();
+			if (id < 0) {
+				typeQuality();
+			} else {
+				chooseQuality(id < own ? qualityValues[id] : ownValue);
+			}
+			return true;
+		});
+		menu.show();
+	}
+
+	// Its place in the list, -1 for one of one's own.
+	private int listed(float quality) {
+		for (int i = 0; i < qualityValues.length; ++i) {
+			if (qualityValues[i] == quality) {
+				return i;
 			}
 		}
-		return false;
+		return -1;
 	}
 
 	private void typeQuality() {
-		// A tap checked it: it is checked only for a quality of one's own.
-		renderOwnQuality();
 		// The one chosen as it was typed, else as it reads.
 		var typed = ShareRules.parse(typedQuality);
-		if (!isListed(state.quality) &&
+		if (listed(state.quality) < 0 &&
 				(typed == null || typed.floatValue() != state.quality)) {
 			typedQuality = ShareRules.label(state.quality);
 		}
@@ -1263,28 +1274,6 @@ public final class PassesSheet {
 				typedQuality, InputType.TYPE_CLASS_TEXT |
 						InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
 				new ShareRules.Quality(view.maxTextureSize()));
-	}
-
-	// 48 dp wide, or as wide as label with the largest text and at least
-	// least dp at its sides, so that the gaps between chips are even.
-	private void pad(@NonNull Chip chip, @NonNull String label, int least) {
-		float dp = activity.getResources().getDisplayMetrics().density;
-		float pad = Math.max(least * dp,
-				(48 * dp - chip.getPaint().measureText(label)) / 2);
-		chip.setChipStartPadding(pad);
-		chip.setChipEndPadding(pad);
-	}
-
-	private void renderOwnQuality() {
-		boolean own = !isListed(state.quality);
-		String name = own
-				? ShareRules.label(state.quality)
-				: activity.getString(R.string.number_other);
-		ownQuality.setChecked(own);
-		ownQuality.setText(name);
-		pad(ownQuality, name, 12);
-		ownQuality.setContentDescription(activity.getString(
-				R.string.passes_quality, name));
 	}
 
 	private void set(@NonNull State next) {
@@ -1364,12 +1353,8 @@ public final class PassesSheet {
 					? activity.getString(R.string.passes_limit, most)
 					: activity.getString(R.string.passes_no_limit));
 		}
-		for (int i = 0; i < qualities.length; ++i) {
-			qualities[i].setChecked(qualityValues[i] == state.quality);
-		}
-		renderOwnQuality();
 		if (state.quality != was.quality || state.open && !was.open) {
-			renderRenderSize();
+			renderQuality();
 		}
 		// Nothing runs because the build failed: say so, with the way
 		// to its errors.
@@ -1488,14 +1473,25 @@ public final class PassesSheet {
 						!rows.get(0).outputs().isEmpty());
 	}
 
-	// "Quality 1080 × 2424": the render size the passes' sizes are
-	// shares of.
-	private void renderRenderSize() {
+	// "Quality 1080 × 2424   1/1": the render size the passes' sizes are
+	// shares of, and the box of the quality.
+	private void renderQuality() {
 		var size = renderSize();
 		renderText.setText(activity.getString(R.string.passes_size, size.width(),
 				size.height()));
-		renderLine.setContentDescription(activity.getString(
-				R.string.passes_quality_spoken, size.width(), size.height()));
+		int listed = listed(state.quality);
+		String name = listed < 0 ? ShareRules.label(state.quality)
+				: qualityNames[listed];
+		// Filled while the picture is made smaller, as the limit's box
+		// is while it holds frames back.
+		quality.setChipBackgroundColor(ColorStateList.valueOf(state.quality < 1
+				? MaterialColors.getColor(quality,
+						com.google.android.material.R.attr.colorSecondaryContainer)
+				: Color.TRANSPARENT));
+		quality.setText(name);
+		quality.setContentDescription(activity.getString(
+				R.string.passes_quality_spoken, name, size.width(),
+				size.height()));
 	}
 
 	// The picture at the quality chosen, as the engine sizes it.
@@ -2390,57 +2386,6 @@ public final class PassesSheet {
 			argb[i] |= 0xff000000;
 		}
 		return argb;
-	}
-
-	private void spreadQualities(@NonNull ChipGroup row) {
-		float dp = activity.getResources().getDisplayMetrics().density;
-		int space = row.getWidth() - row.getPaddingLeft() -
-				row.getPaddingRight();
-		if (space <= 0) {
-			return;
-		}
-		// Each chip's own width: 48 dp, or its label with 4 dp a side.
-		int natural = 0;
-		for (var chip : qualities) {
-			natural += Math.max(Math.round(48 * dp), Math.round(
-					chip.getPaint().measureText(chip.getText().toString()) +
-							8 * dp));
-		}
-		int least = Math.round(4 * dp);
-		int gaps = qualities.length - 1;
-		int gap;
-		int width;
-		if (natural + gaps * least <= space) {
-			gap = (space - natural) / gaps;
-			width = ViewGroup.LayoutParams.WRAP_CONTENT;
-		} else {
-			int perLine = (qualities.length + 1) / 2;
-			gap = Math.round(8 * dp);
-			width = (space - (perLine - 1) * gap) / perLine;
-		}
-		boolean changed = Math.abs(gap - row.getChipSpacingHorizontal()) > 1;
-		for (var chip : qualities) {
-			changed |= chip.getLayoutParams().width != width;
-		}
-		if (!changed) {
-			return;
-		}
-		row.post(() -> {
-			row.setChipSpacingHorizontal(gap);
-			for (var chip : qualities) {
-				// The label in the middle of the width it has.
-				float label = chip.getPaint().measureText(
-						chip.getText().toString());
-				float own = width > 0
-						? width
-						: Math.max(48 * dp, label + 8 * dp);
-				float pad = Math.max(0, (own - label) / 2);
-				chip.setChipStartPadding(pad);
-				chip.setChipEndPadding(pad);
-				chip.getLayoutParams().width = width;
-				chip.requestLayout();
-			}
-		});
 	}
 
 	// Whether the system plays animations.

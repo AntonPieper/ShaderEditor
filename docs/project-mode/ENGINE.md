@@ -177,6 +177,8 @@ A pass with several out variables (SPEC 3.1) draws all of them into one framebuf
 
 A plan is the `RenderPlan` of ARCHITECTURE 2, and `prepare` is its only producer. A DB shader is converted to project files in memory first (SPEC 12), so the engine has one dialect: name-based texture lookup, `///` comments, and backbuffer presets are known to the converter and to nothing else. Images are decoded before the plan reaches the GL thread.
 
+**The context's version.** `ShaderView`, the view of the editor, Full screen and the wallpaper, asks EGL for version 3 and else 2. That needs no minor version (`EGL_CONTEXT_MINOR_VERSION` of EGL_KHR_create_context): EGL returns the requested version "or any later version which is backwards compatible" ([eglCreateContext](https://registry.khronos.org/EGL/sdk/docs/man/html/eglCreateContext.xhtml)), and the five phones of the lab of 24 December 2026, asked this way, all reported OpenGL ES 3.2. So the engine reads `GL_MINOR_VERSION` once a context and derives the newest GLSL ES it compiles (`CompiledSource.language`); what a context does with anything else is unchanged.
+
 ### 2.6 Tuned numbers
 
 While numbers of the text are tuned, the host builds a temporary preparation with some of them replaced by names of uniforms (`se_tune0`, `se_tune1`, …) and hands it over with `continuePlan(preparation, quality, picture, tunings, heard)`:

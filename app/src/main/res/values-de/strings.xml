@@ -620,7 +620,8 @@
 	<string name="docs_builtin_constant">Eingebaute Konstante</string>
 	<string name="docs_es_both">GLSL ES 1.00 und 3.00</string>
 	<string name="docs_es_100">Nur GLSL ES 1.00</string>
-	<string name="docs_es_300">Nur GLSL ES 3.00</string>
+	<string name="docs_es_300">Ab GLSL ES 3.00</string>
+	<string name="docs_es_310">Ab GLSL ES 3.10</string>
 	<string name="docs_example">Beispiel</string>
 	<string name="a11y_takes">%1$s erwartet %2$s</string>
 	<string name="a11y_takes_nothing">%1$s erwartet keine Argumente</string>
@@ -706,7 +707,6 @@
 	<string name="passes_play">Start</string>
 	<string name="passes_step">Einen Frame weiter</string>
 	<string name="passes_restart">Neustart</string>
-	<string name="passes_quality">Qualität %1$s</string>
 	<string name="passes_chip">Passes, %1$s, Qualität %2$s</string>
 	<string name="passes_chip_quality">Passes, Qualität %1$s</string>
 	<string name="a11y_quality">Qualität %1$s</string>
@@ -755,7 +755,7 @@
 	<string name="passes_also_reads_all">Alle %1$d zeigen</string>
 	<string name="passes_open_line">In Zeile %1$d öffnen</string>
 	<string name="passes_quality_label">Qualität</string>
-	<string name="passes_quality_spoken">Qualität, %1$d mal %2$d</string>
+	<string name="passes_quality_spoken">Qualität, %1$s, %2$d mal %3$d</string>
 	<string name="passes_size_chip">Größe %1$s</string>
 	<string name="passes_size_chip_spoken">%1$s, %2$d mal %3$d</string>
 	<string name="passes_size_fixed">Feste Größe</string>

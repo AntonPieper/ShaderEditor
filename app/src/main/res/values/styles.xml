@@ -334,22 +334,6 @@
 		<item name="cornerFamily">rounded</item>
 		<item name="cornerSizeTopLeft">@dimen/se_corner_container</item>
 	</style>
-	<!-- A quality in the passes sheet: 48 x 32, the one radius, no check
-	mark, which a 48 dp chip has no room for; the fill says which. -->
-	<style name="Widget.ShaderEditor.Chip.Quality" parent="Widget.Material3.Chip.Filter">
-		<item name="chipSurfaceColor">@android:color/transparent</item>
-		<item name="shapeAppearance">?attr/shapeAppearanceCornerSmall</item>
-		<item name="checkedIconVisible">false</item>
-		<item name="chipMinHeight">32dp</item>
-		<item name="android:minWidth">48dp</item>
-		<item name="android:gravity">center</item>
-		<item name="chipStartPadding">4dp</item>
-		<item name="chipEndPadding">4dp</item>
-		<item name="textStartPadding">0dp</item>
-		<item name="textEndPadding">0dp</item>
-		<item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
-		<item name="android:fontFeatureSettings">tnum</item>
-	</style>
 	<!-- A kind in the New sheet: its sign gives way to the check mark, so
 	that no chip moves when another is chosen. -->
 	<style name="Widget.ShaderEditor.Chip.Kind" parent="Widget.Material3.Chip.Filter">
@@ -429,8 +413,8 @@
 		<item name="android:textColor">@color/fit_chip_text</item>
 		<item name="checkedIconTint">?attr/colorSecondaryContainer</item>
 	</style>
-	<!-- The frame-rate limit in the passes sheet: a menu chip, not a
-	filter, filled while the shader is throttled. -->
+	<!-- The frame-rate limit and the quality in the passes sheet: a menu
+	chip, not a filter, filled while the shader is held back. -->
 	<style name="Widget.ShaderEditor.Chip.Limit" parent="Widget.Material3.Chip.Assist">
 		<item name="chipSurfaceColor">@android:color/transparent</item>
 		<item name="shapeAppearance">?attr/shapeAppearanceCornerSmall</item>
