@@ -1014,6 +1014,38 @@ public class BarFrameTest {
 		assertEquals(List.of(), messages());
 	}
 
+	// Another file was opened while it waited.
+	@Test
+	public void aWaitingErrorIsNotToldOverAnotherFile() {
+		Snackbar bar = held("a");
+		listener().onInfoLog(List.of(new ProjectDiagnostic(Severity.ERROR,
+				"Gone", ProjectPath.parse("plain.frag").value(), 0)));
+		settle();
+		open("other.frag");
+		bar.dismiss();
+		settle();
+		assertEquals(List.of(), messages());
+	}
+
+	// Full screen has no bar for it.
+	@Test
+	public void aWarningWithoutABarIsToldByALaterReport() {
+		// The start may offer First steps, which the warning would wait for.
+		held("a").dismiss();
+		settle();
+		view(R.id.bar_code).performClick();
+		settle();
+		report(Severity.WARNING, "Careful");
+		settle();
+		assertEquals(List.of(), messages());
+		view(R.id.bar_code).performClick();
+		settle();
+		report(Severity.WARNING, "Careful");
+		settle();
+		assertEquals(1, messages().size());
+		assertTrue(messages().get(0).contains("Careful"));
+	}
+
 	private static void tapAction(Snackbar bar) {
 		bar.getView().findViewById(com.google.android.material.R.id
 				.snackbar_action).performClick();

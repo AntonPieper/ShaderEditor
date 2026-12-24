@@ -677,11 +677,13 @@ public class MainActivity extends AppCompatActivity {
 				screen.onShaderLoading(source);
 			}
 
-			// Marked by now, or seen by nobody: the next report tells.
+			// Marked by now, of another file or seen by nobody: the next
+			// report tells.
 			private boolean isUntold(@NonNull ProjectDiagnostic problem) {
 				return getLifecycle().getCurrentState().isAtLeast(
 						Lifecycle.State.STARTED) &&
-						!editorFragment.showsErrorMessage(problem);
+						!editorFragment.showsErrorMessage(problem) &&
+						screen.isAbout(problem);
 			}
 
 			private void tellError(@NonNull ProjectDiagnostic error) {
@@ -700,13 +702,16 @@ public class MainActivity extends AppCompatActivity {
 				if (!isUntold(warning)) {
 					return;
 				}
-				shownWarnings = report;
 				if (warningBar != null) {
 					warningBar.dismiss();
 				}
 				barWarning = warning;
 				warningBar = showError(getString(R.string.warning_message,
 						warning.toString()));
+				// Without a bar it is not shown: a later report tells.
+				if (warningBar != null) {
+					shownWarnings = report;
+				}
 			}
 
 			@Nullable
