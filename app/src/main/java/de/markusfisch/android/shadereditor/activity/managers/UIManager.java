@@ -808,16 +808,7 @@ public class UIManager implements PassesSheet.Line,
 	// as soon as there is the room.
 	private void fitName() {
 		View run = toolbar.findViewById(R.id.run_code);
-		int end = toolbar.getWidth() - toolbar.getPaddingRight() -
-				toolbar.getCurrentContentInsetRight();
-		for (int id : new int[]{R.id.show_errors, R.id.toggle_code,
-				R.id.menu_btn}) {
-			View control = toolbar.findViewById(id);
-			if (control.getVisibility() == View.VISIBLE) {
-				end -= widthOf(control);
-			}
-		}
-		int room = end - titleColumn.getLeft();
+		int room = controlsStart() - titleColumn.getLeft();
 		int need = titleLeast();
 		int chip = slot == null ? 0 : widthOf(slot);
 		int runs = runWanted ? widthOf(run) : 0;
@@ -867,6 +858,20 @@ public class UIManager implements PassesSheet.Line,
 		}
 	}
 
+	// Where the controls that never give way begin, those there are.
+	private int controlsStart() {
+		int start = toolbar.getWidth() - toolbar.getPaddingRight() -
+				toolbar.getCurrentContentInsetRight();
+		for (int id : new int[]{R.id.show_errors, R.id.toggle_code,
+				R.id.menu_btn}) {
+			View control = toolbar.findViewById(id);
+			if (control.getVisibility() == View.VISIBLE) {
+				start -= widthOf(control);
+			}
+		}
+		return start;
+	}
+
 	// The width a control takes with its margins, also while it is gone:
 	// measured then as the toolbar measures it.
 	private int widthOf(@NonNull View control) {
@@ -888,15 +893,22 @@ public class UIManager implements PassesSheet.Line,
 
 	@Override
 	public int passChipRoom(@NonNull String pass) {
+		// While Find stands in its place no layout reaches the toolbar, and
+		// after a turn none ever did: lay it out, unseen, as wide as it is
+		// where it stands.
+		if (toolbar.getVisibility() == View.GONE) {
+			int width = topBars.getWidth();
+			toolbar.measure(View.MeasureSpec.makeMeasureSpec(width,
+							View.MeasureSpec.EXACTLY),
+					View.MeasureSpec.makeMeasureSpec(0,
+							View.MeasureSpec.UNSPECIFIED));
+			toolbar.layout(0, 0, width, toolbar.getMeasuredHeight());
+		}
 		if (toolbar.getWidth() == 0) {
 			return 0;
 		}
-		int end = toolbar.getWidth() - toolbar.getPaddingRight() -
-				toolbar.getCurrentContentInsetRight() -
-				((ViewGroup.MarginLayoutParams) quality.getLayoutParams())
-						.getMarginEnd() -
-				widthOf(toolbar.findViewById(R.id.toggle_code)) -
-				widthOf(toolbar.findViewById(R.id.menu_btn));
+		int end = controlsStart() - ((ViewGroup.MarginLayoutParams)
+				quality.getLayoutParams()).getMarginEnd();
 		if (adjustOpen) {
 			end -= widthOf(toolbar.findViewById(R.id.adjust));
 		}
@@ -907,7 +919,8 @@ public class UIManager implements PassesSheet.Line,
 		if (errors.getVisibility() == View.VISIBLE) {
 			errorRoomKept = key;
 		}
-		if (key.equals(errorRoomKept)) {
+		if (errors.getVisibility() != View.VISIBLE &&
+				key.equals(errorRoomKept)) {
 			end -= widthOf(errors);
 		}
 		return end - titleColumn.getLeft();
@@ -942,7 +955,9 @@ public class UIManager implements PassesSheet.Line,
 	// keeps its room; otherwise it is not shown until there is room.
 	private void showFrameRate() {
 		secondLine.setPassesNamed(passesNamed > 0);
-		shaderViewManager.setPasses(passesNamed, frameRateFits);
+		// Beside the line it is short: the second line needs the room.
+		shaderViewManager.setPasses(passesNamed,
+				frameRateFits && !shownLined);
 		// A chip that names the passes only speaks the rate.
 		shaderViewManager.setFrameRate(passesNamed > 0
 				? secondLine.rate()

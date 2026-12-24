@@ -2,10 +2,12 @@ package de.markusfisch.android.shadereditor.widget;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Spinner;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -136,6 +138,46 @@ public class PassesSheetShownLineTest {
 		ui.setToolbarTitle("main.frag", "Tinderbox", List.of(), true);
 		idle();
 		assertEquals(View.VISIBLE, line().getVisibility());
+	}
+
+	@Test
+	public void besideTheLineTheControlIsShortAndTheSecondLineWhole() {
+		open(1.3f, "blur.frag", "a.frag");
+		assertLine("Showing blur.frag");
+		assertEquals("2", chipText());
+		TextView second = activity.findViewById(R.id.toolbar_subtitle);
+		assertEquals("60 fps \u00b7 Tinderbox", second.getText().toString());
+		assertEquals(0, second.getLayout().getEllipsisCount(0));
+	}
+
+	@Test
+	public void atTheLargestFontOnChangeStaysToBeRead() {
+		open(2, "blur.frag", "a");
+		String onChange = activity.getString(R.string.passes_on_change);
+		ui.setFrameRate(onChange);
+		idle();
+		TextView second = activity.findViewById(R.id.toolbar_subtitle);
+		var layout = second.getLayout();
+		int read = layout.getEllipsisCount(0) == 0
+				? second.length()
+				: layout.getEllipsisStart(0);
+		// The word alone fits, but not with the mark of the cut behind it.
+		assertTrue(second.getText() + " cut at " + read,
+				read >= onChange.length() - 1);
+	}
+
+	@Test
+	public void anEyeThatIsGoneTakesNoRoom() {
+		open(1.3f, "blur.frag", "main.frag");
+		assertLine("Showing blur.frag");
+		activity.findViewById(R.id.toggle_code).setVisibility(View.GONE);
+		idle();
+		assertChip("blur.frag");
+	}
+
+	private String chipText() {
+		Spinner quality = activity.findViewById(R.id.quality);
+		return ((TextView) quality.getSelectedView()).getText().toString();
 	}
 
 	private void open(float font, String pass, String title) {

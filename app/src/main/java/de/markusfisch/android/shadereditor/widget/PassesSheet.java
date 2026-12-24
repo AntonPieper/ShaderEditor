@@ -502,13 +502,12 @@ public final class PassesSheet {
 	private State state = State.CLOSED;
 	// The limit typed last, 0 for none yet: the field offers it again.
 	private int typedLimit;
-	// The pass's name as its chip shows it, "" for its sign and ✕ alone.
+	// The pass's name as its chip shows it, cut where it has to be.
 	@NonNull
 	private String shownCut = "";
+	// Whether the line under the toolbar names the pass shown, not a chip.
 	private boolean lined;
 	private final FittingLinearLayout shownLine;
-	// The shown chip's paddings with a name: text start, text end, chip
-	// start; and without: chip start, so that sign and ✕ stand centred.
 	private final View qualityChip;
 	private final Chip shownChip;
 	private final FileNameView title;
@@ -729,8 +728,10 @@ public final class PassesSheet {
 		title = toolbar.findViewById(R.id.toolbar_title);
 		subtitle = toolbar.findViewById(R.id.toolbar_subtitle);
 		nameRoom = 120 * activity.getResources().getDisplayMetrics().density;
-		toolbar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
-				fitShownChip());
+		// Of what holds the toolbar: it is laid out also while Find has
+		// taken the toolbar's place.
+		((View) toolbar.getParent()).addOnLayoutChangeListener(
+				(v, l, t, r, b, ol, ot, or, ob) -> fitShownChip());
 		shownChip.setOnClickListener(v -> toggle());
 		shownChip.setOnCloseIconClickListener(v -> show(null));
 		shownChip.setCloseIconContentDescription(activity.getText(
@@ -2305,12 +2306,14 @@ public final class PassesSheet {
 	}
 
 	// Where the toolbar is crowded, things give way in this order: the
-	// second line at its end, but never into the frame rate before it;
-	// then the pass's name in the chip, in its middle, down to three
-	// characters and its ending; then the chip, to the line under the
-	// toolbar; only then the title, at its end. Nothing here hangs from
-	// what changes as one types: not the rate shown, a notice or the
-	// unsaved mark.
+	// second line at its end; then the pass's name in the chip, in its
+	// middle, down to three characters and its ending; then the chip, to
+	// the line under the toolbar; only then the title, at its end. Room is
+	// kept for a rate of three digits before the second line gives way;
+	// what stands there longer, as "on change", a long name may cut into.
+	// Whether the chip goes does not hang from what changes as one types:
+	// not the rate shown, a notice or the unsaved mark. The mark does
+	// count for how much of the name the chip shows.
 	private void fitShownChip() {
 		if (state.shown == null) {
 			return;
