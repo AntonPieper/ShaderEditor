@@ -125,14 +125,14 @@ final class FileFixes implements CodeView.RowFix {
 	List<CodeView.Fix> ofWarning(@NonNull String message) {
 		return attachable(message) != null
 				? List.of(CodeView.Fix.of(
-				context.getString(R.string.passes_add_input)))
+				context.getString(R.string.add_uniform)))
 				: renaming(message) != null
 				? List.of(CodeView.Fix.of(context.getString(R.string.fix_use,
 				UniformWarnings.misnamed(message)[1])))
 				: List.of();
 	}
 
-	// Returns whether the text was changed; Add input opens a screen.
+	// Returns whether the text was changed; Add to shader opens a screen.
 	boolean applyToWarning(@NonNull String message) {
 		String sampler = attachable(message);
 		if (sampler != null) {
@@ -149,7 +149,7 @@ final class FileFixes implements CodeView.RowFix {
 	}
 
 	// The rename for a likely typo, where the file is a shader of a folder
-	// that can be changed (as for Add input) or one of the database.
+	// that can be changed (as for Add to shader) or one of the database.
 	@Nullable
 	private UseBuiltin.Edit renaming(@NonNull String message) {
 		String[] names = UniformWarnings.misnamed(message);

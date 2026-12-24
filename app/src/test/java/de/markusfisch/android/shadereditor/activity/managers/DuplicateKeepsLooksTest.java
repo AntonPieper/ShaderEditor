@@ -25,7 +25,7 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
-// The drawer's Duplicate: the copy draws as large and as often.
+// The drawer's Save a copy: the copy draws as large and as often.
 @RunWith(RobolectricTestRunner.class)
 public class DuplicateKeepsLooksTest {
 	private static final int STEPS = 3000;
@@ -83,7 +83,7 @@ public class DuplicateKeepsLooksTest {
 		FolderActions actions =
 				ReflectionHelpers.getField(drawer, "folderActions");
 		actions.act(browser.folder(), browser.level(), row,
-				Row.Action.DUPLICATE);
+				Row.Action.SAVE_COPY);
 		File copy = new File(UserFilesProvider.getUserFilesDir(activity),
 				"fx/Glow copy.frag");
 		until("the copy", copy::isFile);

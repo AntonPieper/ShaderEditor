@@ -21,6 +21,11 @@ public final class Kept {
 	public volatile Contents known;
 	/** What the last walk listed, or null. */
 	public volatile List<OpenProject.Item> items;
+	/**
+	 * What folders are called in the reader's language, by their paths, as
+	 * the last walk read it.
+	 */
+	public Map<String, String> called = Map.of();
 	/** The files saved here since, by time. */
 	public final Map<String, Long> touched = new ConcurrentHashMap<>();
 	/** Whether there was more than it reads: nothing is known then. */
