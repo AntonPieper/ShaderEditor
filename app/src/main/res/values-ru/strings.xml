@@ -1148,6 +1148,7 @@
 	<string name="state_before">До этого</string>
 	<string name="state_unsaved">Не сохранено · %s</string>
 	<string name="state_opened">%s открыто</string>
+	<string name="state_saved_from">%1$s, сохранено из %2$s</string>
 	<string name="state_not_from_title">Не от этого шейдера</string>
 	<string name="state_not_from">«%1$s» сохранено из %2$s и не может работать здесь.</string>
 	<string name="state_no_fit_title">%s не подходит</string>

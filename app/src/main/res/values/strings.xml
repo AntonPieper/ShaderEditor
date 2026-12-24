@@ -1075,6 +1075,7 @@
 	<string name="state_before">Before</string>
 	<string name="state_unsaved">Not saved · %s</string>
 	<string name="state_opened">%s opened</string>
+	<string name="state_saved_from">%1$s, saved from %2$s</string>
 	<string name="state_not_from_title">Not from this shader</string>
 	<string name="state_not_from">“%1$s” was saved from %2$s and cannot run here.</string>
 	<string name="state_no_fit_title">%s does not fit</string>

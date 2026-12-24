@@ -89,6 +89,9 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	// Told what draws now; on the GL thread.
 	@Nullable
 	private volatile Consumer<RunningPasses> passesListener;
+	// Told that what runs begins anew.
+	@Nullable
+	private Runnable restarted;
 	@NonNull
 	// The listed qualities, then one's own if there is one.
 	private final List<Float> qualityValues = new ArrayList<>();
@@ -249,6 +252,13 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	/** Draw the first frames again, from time and frame 0, without a build. */
 	public void restart() {
 		shaderView.restart();
+		if (restarted != null) {
+			restarted.run();
+		}
+	}
+
+	void setRestartListener(@NonNull Runnable restarted) {
+		this.restarted = restarted;
 	}
 
 	/**

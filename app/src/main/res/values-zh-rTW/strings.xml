@@ -1030,6 +1030,7 @@
 	<string name="state_before">之前</string>
 	<string name="state_unsaved">未儲存 · %s</string>
 	<string name="state_opened">已開啟 %s</string>
+	<string name="state_saved_from">%1$s，儲存自 %2$s</string>
 	<string name="state_not_from_title">不屬於此著色器</string>
 	<string name="state_not_from">「%1$s」儲存自 %2$s，無法在此執行。</string>
 	<string name="state_no_fit_title">%s 不相符</string>

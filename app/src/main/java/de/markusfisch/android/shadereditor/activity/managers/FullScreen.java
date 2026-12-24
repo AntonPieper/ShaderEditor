@@ -75,6 +75,9 @@ public final class FullScreen {
 		/** Full screen begins: look whether there is one. */
 		void look();
 
+		/** A finger changes what runs. */
+		void touched();
+
 		@NonNull
 		String answer();
 
@@ -199,28 +202,50 @@ public final class FullScreen {
 	@SuppressLint("ClickableViewAccessibility")
 	private void watchTouches() {
 		bar.setOnTouchListener((v, event) -> true);
+		// What the touch there is does beside: it takes the bar away, or it
+		// may become a stroke of Android's.
+		boolean[] took = {false};
+		boolean[] atEdge = {false};
 		picture.setOnTouchListener((v, event) -> {
-			if (!state.active) {
-				return false;
-			}
 			int action = event.getActionMasked();
-			boolean changed = false;
 			if (action == MotionEvent.ACTION_DOWN) {
-				changed = state.bar.touchDown(isAtEdge(event));
-			} else if (action == MotionEvent.ACTION_POINTER_DOWN &&
-					!isAtEdge(event)) {
-				// Also while a first finger rests at an edge.
-				changed = state.bar.touchDown(false);
-			} else if (action == MotionEvent.ACTION_UP) {
-				changed = state.bar.touchUp();
+				took[0] = false;
+				atEdge[0] = isAtEdge(event);
 			}
-			// Only for a change: Android's bars that a first stroke
-			// showed stay for the second, which is then Back.
-			if (changed) {
-				showBar();
+			took[0] |= state.active && touchBar(event);
+			// A tap for the bar, or a stroke for Back, was not meant for the
+			// shader, though it gets them.
+			if (saving != null && action != MotionEvent.ACTION_CANCEL &&
+					(event.getEventTime() - event.getDownTime() >=
+							ViewConfiguration.getLongPressTimeout() ||
+							action == MotionEvent.ACTION_POINTER_DOWN ||
+							!took[0] && (!atEdge[0] ||
+									action == MotionEvent.ACTION_UP))) {
+				saving.touched();
 			}
 			return false;
 		});
+	}
+
+	// Returns whether that changed the bar.
+	private boolean touchBar(@NonNull MotionEvent event) {
+		int action = event.getActionMasked();
+		boolean changed = false;
+		if (action == MotionEvent.ACTION_DOWN) {
+			changed = state.bar.touchDown(isAtEdge(event));
+		} else if (action == MotionEvent.ACTION_POINTER_DOWN &&
+				!isAtEdge(event)) {
+			// Also while a first finger rests at an edge.
+			changed = state.bar.touchDown(false);
+		} else if (action == MotionEvent.ACTION_UP) {
+			changed = state.bar.touchUp();
+		}
+		// Only for a change: Android's bars that a first stroke showed
+		// stay for the second, which is then Back.
+		if (changed) {
+			showBar();
+		}
+		return changed;
 	}
 
 	private boolean isAtEdge(@NonNull MotionEvent event) {
