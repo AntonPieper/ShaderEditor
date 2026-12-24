@@ -110,11 +110,17 @@ public final class ContentDocumentResolver implements DocumentResolver {
 
 	@Override
 	public void write(String id, byte[] bytes) throws IOException {
+		write(id, out -> out.write(bytes));
+	}
+
+	@Override
+	public void write(String id, ProjectStore.Source source)
+			throws IOException {
 		try (OutputStream out = resolver.openOutputStream(uri(id), "wt")) {
 			if (out == null) {
 				throw new FileNotFoundException(id);
 			}
-			out.write(bytes);
+			source.writeTo(out);
 		}
 	}
 

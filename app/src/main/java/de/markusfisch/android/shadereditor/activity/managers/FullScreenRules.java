@@ -28,7 +28,7 @@ public final class FullScreenRules {
 	}
 
 	/**
-	 * Whether the menu offers it: a picture is on screen, which is not so
+	 * Whether it is offered: a picture is on screen, which is not so
 	 * where shaders run in a screen of their own (full screen already) or
 	 * where nothing runs, and something is open.
 	 */
@@ -40,7 +40,8 @@ public final class FullScreenRules {
 	 * Whether the bar over the picture is there. It stands at the start
 	 * until it was once called, comes when Back calls it, with the answer
 	 * to Save and while an error holds it, and goes with a touch on the
-	 * picture. No time.
+	 * picture. No time. It stands aside for the panel of controls, and is
+	 * back after it.
 	 */
 	static final class Bar {
 		private boolean raised;
@@ -51,6 +52,7 @@ public final class FullScreenRules {
 		private int errors;
 		// It says what became of Save.
 		private boolean answered;
+		private boolean aside;
 
 		/** Start anew, learned once the bar was called. */
 		void enter(boolean learned) {
@@ -58,6 +60,7 @@ public final class FullScreenRules {
 			hint = !learned;
 			atEdge = false;
 			answered = false;
+			aside = false;
 		}
 
 		/**
@@ -111,6 +114,14 @@ public final class FullScreenRules {
 			return answered;
 		}
 
+		void setAside(boolean aside) {
+			this.aside = aside;
+		}
+
+		boolean isAside() {
+			return aside;
+		}
+
 		void setErrors(int errors) {
 			this.errors = errors;
 		}
@@ -120,11 +131,11 @@ public final class FullScreenRules {
 		}
 
 		boolean isShown() {
-			return raised || errors > 0;
+			return raised && !aside || errors > 0;
 		}
 
 		boolean hasHint() {
-			return hint;
+			return hint && !aside;
 		}
 	}
 }

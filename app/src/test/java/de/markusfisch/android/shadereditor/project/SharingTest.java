@@ -86,6 +86,15 @@ public class SharingTest {
 				names(share(null, "passes/blur.vert")));
 	}
 
+	// Also where nothing reads its picture.
+	@Test
+	public void theFileWhoseSizeAPassTakesGoesWithIt() throws Exception {
+		files.put("alone.frag", "#pragma se pass size=\"other.frag\"\n" +
+				MAIN);
+		assertEquals(List.of("alone.frag", "lib/common.glsl", "other.frag"),
+				names(share("main.frag", "alone.frag")));
+	}
+
 	// Absent, too large, or with a dot name: named once, in the order
 	// read, while the rest goes along.
 	@Test

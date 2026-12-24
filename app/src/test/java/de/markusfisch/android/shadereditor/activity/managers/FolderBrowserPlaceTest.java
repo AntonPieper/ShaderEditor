@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -55,15 +56,14 @@ public class FolderBrowserPlaceTest {
 	@Rule
 	public final Screens screens = new Screens();
 
-	@Test
-	public void itIsNotTheOneOfALevelGoneToMeanwhile() {
+	private FolderBrowser browser() {
 		var screen = screens.build(AppCompatActivity.class);
 		AppCompatActivity activity = screen.get();
 		activity.setTheme(R.style.Theme_ShaderEditor);
 		screen.setup();
 		StorageRoot storage = new StorageRoot(activity);
 		Handler handler = new Handler(Looper.getMainLooper());
-		FolderBrowser browser = new FolderBrowser(LayoutInflater.from(activity)
+		return new FolderBrowser(LayoutInflater.from(activity)
 				.inflate(R.layout.navigation_drawer, null, false),
 				new ProjectHolds(new ProjectHolds.Shared(
 						new Projects(activity), 0)),
@@ -72,6 +72,11 @@ public class FolderBrowserPlaceTest {
 				never -> {
 				}, handler, () -> {
 		}), null, null, new Host());
+	}
+
+	@Test
+	public void itIsNotTheOneOfALevelGoneToMeanwhile() {
+		FolderBrowser browser = browser();
 		browser.go(Level.folder("folder", "many"));
 		Bundle state = new Bundle();
 		browser.save(state);
@@ -81,6 +86,21 @@ public class FolderBrowserPlaceTest {
 		assertTrue(browser.isRestoring());
 		browser.go(Level.folder("folder", "other"));
 		assertFalse(browser.isRestoring());
+		browser.destroy();
+	}
+
+	// Android can hand back what the app saved before an update.
+	@Test
+	public void aSearchSavedBeforeLinesOpenedComesBack() {
+		FolderBrowser browser = browser();
+		Bundle state = new Bundle();
+		browser.save(state);
+		state.putString("query", "noise");
+		state.putInt("shown", 200);
+		browser.restore(state);
+		Bundle again = new Bundle();
+		browser.save(again);
+		assertEquals("noise", again.getString("query"));
 		browser.destroy();
 	}
 }

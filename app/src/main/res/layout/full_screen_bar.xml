@@ -66,6 +66,19 @@
 					android:minHeight="48dp" />
 			</de.markusfisch.android.shadereditor.widget.FlowLayout>
 		</de.markusfisch.android.shadereditor.widget.FlowLayout>
+
+		<!-- Only for a shader with controls, as in the toolbar. -->
+		<Button
+			android:id="@+id/full_screen_adjust"
+			style="@style/IconButton"
+			android:layout_width="48dp"
+			android:layout_height="48dp"
+			android:contentDescription="@string/adjust"
+			android:visibility="gone"
+			app:backgroundTint="@color/eye_background"
+			app:icon="@drawable/ic_tune"
+			app:iconSize="24dp"
+			app:iconTint="@color/pass_name" />
 	</LinearLayout>
 
 	<LinearLayout

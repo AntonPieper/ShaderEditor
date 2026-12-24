@@ -306,6 +306,37 @@ public class KeptProgramsTest {
 		assertCompiles("c");
 	}
 
+	// b takes its size from c: edited there, no program is compiled, and
+	// both draw at the new size.
+	@Test
+	public void aKeptProgramDrawsAtTheNewSizeOfItsPass() {
+		files.put("b.frag", lines(
+				"#pragma se pass size=\"c.frag\" scale=0.5", "// b",
+				"uniform vec2 resolution;",
+				"void main() { gl_FragColor = resolution.xyxy; }"));
+		files.put("c.frag", "#pragma se pass size=64x32\n// c\n" + TAIL);
+		start(3);
+		assertEquals("32x16", drawnBy("b").viewport());
+		edit("c.frag", "64x32", "128x16");
+		assertCompiles();
+		assertEquals("128x16", drawnBy("c").viewport());
+		var draw = drawnBy("b");
+		assertEquals("64x8", draw.viewport());
+		assertArrayEquals(new float[]{64f, 8f},
+				draw.uniforms().get("resolution"), 0f);
+	}
+
+	@NonNull
+	private FakeGlDevice.Draw drawnBy(@NonNull String name) {
+		for (int i = device.draws.size() - 1; i >= 0; --i) {
+			var text = device.there.get(device.draws.get(i).program());
+			if (text != null && text.contains("// " + name + "\n")) {
+				return device.draws.get(i);
+			}
+		}
+		throw new AssertionError(name);
+	}
+
 	// The wallpaper beside the editor has a context of its own.
 	@Test
 	public void anotherEngineTakesNothing() {

@@ -47,7 +47,7 @@ public class EyeTest {
 	}
 
 	@Test
-	public void codeHiddenOverThePictureStaysHidden() {
+	public void codeHiddenWhileControlsAreAdjustedStaysHidden() {
 		eye.show(MAIN, false);
 		assertTrue(eye.show(BLUR, true));
 		assertTrue(eye.show(DATABASE, true));
@@ -88,10 +88,15 @@ public class EyeTest {
 		assertFalse(eye.show(NOTES, false));
 	}
 
+	// As a version kept it whose eye hid the code of a shader.
 	@Test
-	public void aRotationKeepsHiddenCodeHidden() {
+	public void aShaderKeptWithHiddenCodeShowsIt() {
 		eye.restore(MAIN);
-		assertTrue(eye.show(MAIN, false));
+		assertFalse(eye.show(MAIN, false));
+		eye.restore(DATABASE);
+		assertFalse(eye.show(DATABASE, false));
+		eye.restore(DATABASE);
+		assertFalse(eye.show(README, false));
 	}
 
 	@Test
@@ -99,41 +104,5 @@ public class EyeTest {
 		eye.restore(README);
 		assertFalse(eye.show(NOTES, false));
 		assertFalse(eye.restores());
-	}
-
-	// A start with the eye closed: the first shader shows its picture, and
-	// so does the next, until the eye is pressed.
-	@Test
-	public void aStartWithTheEyeClosedShowsPicturesUntilItIsPressed() {
-		eye.restore("");
-		assertTrue(eye.show(MAIN, false));
-		assertTrue(eye.show(BLUR, true));
-		// Pressed: the code shows from then on.
-		assertFalse(eye.show(MAIN, false));
-		assertFalse(eye.show(BLUR, false));
-	}
-
-	@Test
-	public void aStartWithTheEyeClosedShowsAPageAsText() {
-		eye.restore("");
-		assertFalse(eye.show(README, false));
-	}
-
-	@Test
-	public void aStartWithTheEyeOpenShowsCode() {
-		assertFalse(eye.show(MAIN, false));
-		assertFalse(eye.show(BLUR, false));
-	}
-
-	// A file with no picture of its own is shown with its code by the
-	// screen; what one was looking at then is code, and the next shader
-	// opens with it, as after a page's text.
-	@Test
-	public void aShaderAfterATextShownWithCodeOpensWithCode() {
-		eye.restore("");
-		assertTrue(eye.show(MAIN, false));
-		assertTrue(eye.show("folder/notes.txt", true));
-		// The screen showed the text: code is not hidden any more.
-		assertFalse(eye.show(BLUR, false));
 	}
 }

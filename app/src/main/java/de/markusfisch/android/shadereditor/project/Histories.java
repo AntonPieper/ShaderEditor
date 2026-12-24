@@ -115,17 +115,6 @@ final class Histories {
 		}
 	}
 
-	// What putBack writes again, whatever text it is kept for, or null.
-	byte[] keep(ProjectPath path) {
-		return body(file(path));
-	}
-
-	void putBack(ProjectPath path, byte[] kept) {
-		if (kept != null) {
-			write(name(path), kept);
-		}
-	}
-
 	void remove(ProjectPath path) {
 		disk.delete(file(path));
 	}
@@ -168,13 +157,17 @@ final class Histories {
 		}
 	}
 
-	// None when the folder cannot be listed.
+	// None when the folder cannot be listed. What a write cut short left
+	// goes: none is under way, as this and every write is on the worker.
 	private File[] list() {
 		File[] files = disk.list(dir);
 		List<File> listed = new ArrayList<>();
 		for (File file : files != null ? files : new File[0]) {
 			if (file.getName().endsWith(SUFFIX)) {
 				listed.add(file);
+			} else if (file.getName().startsWith(Journal.TEMP_PREFIX) &&
+					file.getName().endsWith(Journal.TEMP)) {
+				disk.delete(file);
 			}
 		}
 		return listed.toArray(new File[0]);
