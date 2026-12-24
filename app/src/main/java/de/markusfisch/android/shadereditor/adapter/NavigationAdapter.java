@@ -819,7 +819,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private final ImageView picture;
 		private final View frame;
 		@Nullable
-		private final View folderMark;
+		private final ImageView folderMark;
 		private final FileNameView name;
 		private final TextView detail;
 		private final Typeface quiet;
@@ -1115,6 +1115,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			}
 			int icon = switch (picture.icon()) {
 				case FOLDER -> R.drawable.ic_folder;
+				case LIBRARY -> R.drawable.ic_package;
 				case ELSEWHERE -> R.drawable.ic_folder_open;
 				case IMAGE -> R.drawable.ic_image;
 				case CODE -> R.drawable.ic_code;
@@ -1130,9 +1131,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			boolean isIcon = png == null && bitmap == null &&
 					picture.resource() == 0;
 			// A folder that shows a picture is told from a file by its mark;
-			// without one its icon says it.
+			// without one its icon says it. A library has the package for
+			// both.
 			if (folderMark != null &&
 					row.kind() == Row.Kind.FOLDER && !isIcon) {
+				folderMark.setImageResource(
+						picture.icon() == Row.Picture.Icon.LIBRARY
+								? R.drawable.ic_package
+								: R.drawable.ic_folder);
 				folderMark.setVisibility(View.VISIBLE);
 			}
 			// A shader's tile is one without a picture, too.
