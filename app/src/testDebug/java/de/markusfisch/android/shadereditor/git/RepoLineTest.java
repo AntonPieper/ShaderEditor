@@ -1,14 +1,12 @@
 package de.markusfisch.android.shadereditor.git;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
-import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
 import android.graphics.Rect;
-import android.os.Looper;
 import android.text.Layout;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -27,14 +25,12 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
-import org.robolectric.shadows.ShadowPausedLooper;
 
 import java.io.File;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -70,7 +66,7 @@ public class RepoLineTest {
 			library.project().close();
 			opened = true;
 		});
-		until(() -> opened);
+		until("the library", () -> opened);
 		View drawer = LayoutInflater.from(activity)
 				.inflate(R.layout.navigation_drawer, null);
 		TextView line = drawer.findViewById(R.id.navigation_subtitle);
@@ -146,7 +142,7 @@ public class RepoLineTest {
 			library.project().close();
 			opened = true;
 		});
-		until(() -> opened);
+		until("the library", () -> opened);
 		File here = new File(git.library, name);
 		Repo.delete(here);
 		String url = "https://" + address;
@@ -190,7 +186,7 @@ public class RepoLineTest {
 		}, problem -> null, done -> {
 		});
 		// Listing again alone says nothing: a push that ends asks for it too.
-		until(() -> "Commit 1 file".contentEquals(action.getText()));
+		until("the count of one file", () -> "Commit 1 file".contentEquals(action.getText()));
 		wait.countDown();
 		assertEquals(address,
 				git.decorate(level, empty, line, action).subtitle());
@@ -203,7 +199,7 @@ public class RepoLineTest {
 
 		Files.writeString(new File(here, "a.frag").toPath(), "a");
 		git.decorate(level, empty, line, action);
-		until(() -> "Push".contentEquals(action.getText()));
+		until("the count of one commit to push", () -> "Push".contentEquals(action.getText()));
 		assertEquals(address,
 				git.decorate(level, empty, line, action).subtitle());
 		assertEquals("Repository, " + address, line.getContentDescription());
@@ -225,7 +221,7 @@ public class RepoLineTest {
 		}
 		action.performClick();
 		assertNotNull(git.pull.bar);
-		until(() -> git.pull.bar == null);
+		until("the push ended", () -> git.pull.bar == null);
 
 		git.decorate(Level.TOP, empty, line, action);
 		assertEquals(View.GONE, action.getVisibility());
@@ -254,15 +250,5 @@ public class RepoLineTest {
 		Rect at = new Rect();
 		((ViewGroup) drawer).offsetDescendantRectToMyCoords(view, at);
 		return at.top;
-	}
-
-	private static void until(BooleanSupplier happened) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				shadowOf(Looper.getMainLooper());
-		while (!happened.getAsBoolean()) {
-			main.poll(20_000);
-			assertFalse("nothing comes any more", main.isIdle());
-			main.runOneTask();
-		}
 	}
 }

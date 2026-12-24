@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 
 import android.app.Application;
@@ -15,14 +16,11 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
-import org.robolectric.shadows.ShadowPausedLooper;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -40,15 +38,6 @@ public class NewLibraryTest {
 	public final Screens screens = new Screens();
 
 	private ProjectPath opened;
-
-	// Runs what the queue of the projects posts until done.
-	private static void until(BooleanSupplier done) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				Shadows.shadowOf(Looper.getMainLooper());
-		for (main.idle(); !done.getAsBoolean(); main.idle()) {
-			main.poll(0);
-		}
-	}
 
 	// The process keeps its open projects and which one is the library, in
 	// the storage of whoever asked first, as a test before this one.
@@ -71,7 +60,7 @@ public class NewLibraryTest {
 				new ProjectHolds.Shared(projects, 0));
 		projects.openLibrary(library -> holds.release(hold(holds,
 				library.project())));
-		until(() -> projects.libraryKey() != null);
+		until("the library", () -> projects.libraryKey() != null);
 
 		NewFile made = new NewFile(activity, holds, Runnable::run,
 				new Handler(Looper.getMainLooper()), new NewFile.Created() {
@@ -99,15 +88,15 @@ public class NewLibraryTest {
 						(proxy, method, args) -> null));
 		made.show(sheet, Level.folder(projects.libraryKey(), null));
 		Dialog dialog = ShadowDialog.getLatestDialog();
-		until(() -> dialog.findViewById(R.id.new_create).isEnabled());
+		until("Create enabled", () -> dialog.findViewById(R.id.new_create).isEnabled());
 		made.create(NewSheet.Kind.LIBRARY, "glow");
-		until(() -> opened != null);
+		until("the project opened", () -> opened != null);
 
 		assertEquals("glow/glow.glsl", opened.toString());
 		// As the editor opens it next.
 		OpenProject[] editor = {null};
 		holds.look(projects.libraryKey(), it -> editor[0] = it.project());
-		until(() -> editor[0] != null);
+		until("the editor", () -> editor[0] != null);
 		assertEquals("glow/main.frag", editor[0].running().toString());
 	}
 
