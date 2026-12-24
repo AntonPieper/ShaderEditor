@@ -173,8 +173,12 @@ public class LibraryRemoveTest {
 
 	private AlertDialog asked() {
 		actions.remove(projects.libraryKey(), project, NOISE);
-		until(() -> ShadowDialog.getLatestDialog() != null);
-		return (AlertDialog) ShadowDialog.getLatestDialog();
+		AlertDialog question = (AlertDialog) ShadowDialog.getLatestDialog();
+		View delete = question.getButton(DialogInterface.BUTTON_POSITIVE);
+		// A folder waits for what the question tells; the wallpaper is
+		// asked first.
+		until(delete::isEnabled);
+		return question;
 	}
 
 	private static String message(AlertDialog question) {
@@ -239,7 +243,7 @@ public class LibraryRemoveTest {
 		String asked = message(asked());
 
 		assertTrue(asked, asked.contains(activity.getString(
-				R.string.delete_is_wallpaper)) &&
+				R.string.delete_is_wallpaper) + "\n\n") &&
 				asked.contains("line 1 of main.frag"));
 	}
 
