@@ -343,12 +343,17 @@ public class ShaderManager implements OpenItem {
 
 	/** Another item is in the editor now: no shader is selected. */
 	public void deselect() {
-		++asked;
+		cancelAsked();
 		selectedShaderId = NO_SHADER;
 		title = "";
 		isModified = false;
 		shaderListManager.setSelectedShaderId(NO_SHADER);
 		updatePendingCrashShaderId();
+	}
+
+	/** A shader asked for that is not shown yet no longer comes. */
+	public void cancelAsked() {
+		++asked;
 	}
 
 	public long getSelectedShaderId() {
