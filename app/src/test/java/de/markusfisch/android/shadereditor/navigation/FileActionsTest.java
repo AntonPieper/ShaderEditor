@@ -50,10 +50,11 @@ public class FileActionsTest {
 	@Test
 	public void aFolderThatMayBeOneShaderIsCopied() {
 		for (Row row : List.of(ROWS.get(0), folder(true))) {
-			assertEquals(EnumSet.of(Row.Action.RENAME, Row.Action.SAVE_COPY,
-					Row.Action.DELETE), of(row));
+			assertEquals(EnumSet.of(Row.Action.RENAME, Row.Action.SHARE,
+					Row.Action.SAVE_COPY, Row.Action.DELETE), of(row));
 		}
-		assertEquals(EnumSet.of(Row.Action.RENAME, Row.Action.DELETE),
+		assertEquals(EnumSet.of(Row.Action.RENAME, Row.Action.SHARE,
+				Row.Action.DELETE),
 				of(folder(false)));
 	}
 
@@ -70,9 +71,9 @@ public class FileActionsTest {
 	}
 
 	@Test
-	public void aFolderThatCannotChangeOffersOnlyToRun() {
+	public void aFolderThatCannotChangeOffersOnlyToRunAndToShare() {
 		List<Row> rows = FileActions.of(ROWS, null, Map.of(), false, false);
-		assertEquals(Set.of(), rows.get(0).actions());
+		assertEquals(Set.of(Row.Action.SHARE), rows.get(0).actions());
 		assertEquals(EnumSet.of(Row.Action.RUN), rows.get(1).actions());
 	}
 

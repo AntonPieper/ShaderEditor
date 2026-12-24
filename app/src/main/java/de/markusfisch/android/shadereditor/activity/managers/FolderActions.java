@@ -45,6 +45,9 @@ final class FolderActions {
 		/** Open the file at path of key, as a tap does. */
 		void open(@NonNull String key, @NonNull ProjectPath path);
 
+		/** Choose what to share of folder of key. */
+		void share(@NonNull String key, @NonNull ProjectPath folder);
+
 		/** The folder that holds path changed. */
 		void changed(@NonNull String key, @NonNull ProjectPath path);
 
@@ -109,6 +112,7 @@ final class FolderActions {
 				project.runThisFile(path);
 				host.open(key, path);
 			}
+			case SHARE -> host.share(key, path);
 			case SAVE_COPY -> saveCopy(key, project, path,
 					source.namesBeside(path), row.kind() == Row.Kind.FOLDER);
 			case RENAME -> rename(key, project, path,

@@ -368,7 +368,7 @@ Drawer: `ShaderEditor` (the name of the app's storage, not translated) · `Explo
 
 Drawer menu: `Pictures` · `List`. First level: `Recent` · `All %d`. All shaders: `All shaders` · `This week` · `Last week` · `Today` · `in %s` · `No date`. Order: `Last changed` · `By name`, in Explore `Most liked` · `Newest` · `By name`. Explore: `Examples` · `Community` · `Official · on this phone` · `Shared by people · online` · `New` · `Folders` · `All` · `by %s` · `New since your last visit` · `%d new` · `Loading what other people made…` · `Shared by people` · `Shared by people · on this phone` · `On this phone` · `No connection.` · `%d more need one.` · `No connection. The grey ones need one.`
 
-Row menu: `Run this file` · `Rename` · `Move…` · `Save a copy` · `Delete` · `Set as default shader` · `Remove from list`.
+Row menu: `Run this file` · `Rename` · `Share…` (a folder, SPEC 10) · `Move…` · `Save a copy` · `Delete` · `Set as default shader` · `Remove from list`.
 
 Toolbar menu: `New shader` · `Save` or `Save %d files` · `Save a copy` · `Delete` · `Share` · `Set as wallpaper` or `Update wallpaper` (with the file's name, `Set Glow.frag as wallpaper`, when what runs is not the file open) · `Run this file` · `Add to shader` · `Add include` · `About %s` · `Explore` · `Settings` · `FAQ` · `Show extra keys`.
 

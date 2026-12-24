@@ -20,7 +20,7 @@ public final class FileActions {
 	 * deleted, a folder renamed and deleted, and copied where it is one
 	 * shader, or where what it holds is not read, as through a provider
 	 * of the system; all of that only where the folder they are in can
-	 * be changed.
+	 * be changed. Any folder can be shared.
 	 *
 	 * @param running  the path of the file that runs, as the rows' keys
 	 *                 are, or null
@@ -38,6 +38,7 @@ public final class FileActions {
 			Set<Row.Action> actions = EnumSet.noneOf(Row.Action.class);
 			switch (row.kind()) {
 				case FOLDER -> {
+					actions.add(Row.Action.SHARE);
 					if (writable) {
 						actions.add(Row.Action.RENAME);
 						Row.Inside inside = row.picture().inside();

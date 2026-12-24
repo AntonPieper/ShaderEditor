@@ -1022,7 +1022,14 @@
 	<string name="markdown_show_text">Показать текстом</string>
 	<string name="share_missing">Поделиться без того, чего не хватает?</string>
 	<string name="share_missing_message">Не хватает или нельзя отправить:\n\n%s</string>
+	<string name="share_unticked_message">Не отмечено, но нужно отмеченному шейдеру:\n\n%s</string>
 	<string name="share_anyway">Всё равно поделиться</string>
+	<string name="nav_share_more">Поделиться…</string>
+	<string name="share_more_files">Добавить ещё файлы</string>
+	<string name="share_named">Поделиться: %1$s</string>
+	<string name="share_needed">Нужно для %1$s</string>
+	<string name="share_not_there">Не хватает или нельзя отправить</string>
+	<string name="share_too_much">Выберите меньше: можно отправить не больше %1$s и файлов: %2$d.</string>
 	<string name="not_shared">Не отправлено: %s</string>
 	<string name="full_screen">Полный экран</string>
 	<string name="full_screen_end">Выйти из полноэкранного режима</string>

@@ -86,6 +86,8 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		/** Runs the file from now on. */
 		RUN,
 		RENAME,
+		/** Lists what of the folder can be shared. */
+		SHARE,
 		/** Moves the file to another folder of its project. */
 		MOVE,
 		/** Puts a copy beside it. */
