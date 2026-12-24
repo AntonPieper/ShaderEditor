@@ -92,31 +92,6 @@ final class OpenTimes implements PictureStore.Follower {
 		return followed.equals(times) || write(followed);
 	}
 
-	// What Undo of a deletion puts back: the file, or all in the folder.
-	@Override
-	public Runnable keep(ProjectPath path) {
-		Journal.Move gone = new Journal.Move(path, null);
-		Map<ProjectPath, Time> kept = new LinkedHashMap<>();
-		try {
-			for (Map.Entry<ProjectPath, Time> one : read().entrySet()) {
-				if (gone.touches(one.getKey())) {
-					kept.put(one.getKey(), one.getValue());
-				}
-			}
-		} catch (IOException e) {
-			// Nothing to put back.
-		}
-		return () -> {
-			try {
-				Map<ProjectPath, Time> times = read();
-				times.putAll(kept);
-				write(times);
-			} catch (IOException e) {
-				// Not written over.
-			}
-		};
-	}
-
 	private boolean write(Map<ProjectPath, Time> times) {
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (DataOutputStream out = new DataOutputStream(bytes)) {

@@ -121,7 +121,8 @@ public record Item(String heading, int count, boolean ordered, Row row,
 		List<Item> items = new ArrayList<>();
 		if (listing.intro() != null) {
 			items.add(new Item(listing.intro().text(), null, false,
-					EnumSet.noneOf(Row.Mark.class), Tap.READ_README));
+					EnumSet.noneOf(Row.Mark.class), listing.intro().library() ? Tap.COMPARE
+							: Tap.READ_README));
 		}
 		for (Listing.Section section : listing.sections()) {
 			if (section.heading() != null) {

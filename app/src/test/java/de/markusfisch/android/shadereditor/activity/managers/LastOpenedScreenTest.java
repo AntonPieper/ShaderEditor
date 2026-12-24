@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -55,9 +56,11 @@ import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.preference.Preferences;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.Projects;
+import java.util.Map;
 
 // What counts as opened, by the screen itself.
 @RunWith(RobolectricTestRunner.class)
@@ -325,6 +328,34 @@ public class LastOpenedScreenTest {
 		work();
 		List<String> now = first();
 		assertEquals("renamed.frag", now.get(1));
+	}
+
+	@Test
+	public void aDeletedShaderLeavesTheListAndUndoBringsItBack()
+			throws Exception {
+		write("b.frag", CODE);
+		write("c.frag", CODE);
+		screen.pause().stop().destroy();
+		screen = screens.build(MainActivity.class).setup().visible();
+		Screens.awaitFirstFile(screen);
+		work();
+		tap("b.frag");
+		tap("c.frag");
+		assertEquals(List.of("c.frag", "b.frag"), opened().subList(0, 2));
+		OpenProject project = files().file().getProject();
+		OpenProject.Moved[] gone = {null};
+		project.delete(ProjectPath.of("b.frag"), Map.of(),
+				moved -> gone[0] = moved);
+		until(() -> gone[0] != null);
+		List<String> left = opened();
+		assertEquals("c.frag", left.get(0));
+		assertFalse(left.toString(), left.toString().contains("deleted") ||
+				left.contains("b.frag"));
+		boolean[] done = {false};
+		project.restore(((OpenProject.Deleted) gone[0]).undo(),
+				moved -> done[0] = true);
+		until(() -> done[0]);
+		assertEquals(List.of("c.frag", "b.frag"), opened().subList(0, 2));
 	}
 
 	private List<String> first() {

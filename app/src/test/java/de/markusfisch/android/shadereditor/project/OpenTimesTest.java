@@ -46,10 +46,10 @@ public class OpenTimesTest {
 		assertTrue(times().follow(new Journal.Move(path("a"), path("b"))));
 		assertEquals(Long.valueOf(10), at("b/one.frag"));
 		assertNull(at("a/one.frag"));
-		Runnable undo = times().keep(path("b"));
-		assertTrue(times().follow(new Journal.Move(path("b"), null)));
+		Journal.Move aside = Asides.of(path("b"));
+		assertTrue(times().follow(aside));
 		assertNull(at("b/one.frag"));
-		undo.run();
+		assertTrue(times().follow(new Journal.Move(aside.to(), aside.from())));
 		assertEquals(Long.valueOf(10), at("b/one.frag"));
 		assertEquals(Long.valueOf(20), at("two.frag"));
 	}

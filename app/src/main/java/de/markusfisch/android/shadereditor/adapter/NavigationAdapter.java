@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.adapter;
 import static androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK;
 
 import android.content.res.ColorStateList;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -164,7 +165,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	/**
 	 * Decoded pictures, for the lists that share it. Bounded, as on API
 	 * 23 bitmaps take the Java heap and a library can have hundreds, but
-	 * with room for the tiles of a screen, some 15 of 400 KB: else they
+	 * with room for the tiles of a screen, some 13 to 20 of 350 to 650 KB
+	 * as they are decoded to their width: else they
 	 * would be decoded again at every refresh.
 	 */
 	@NonNull
@@ -340,7 +342,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			return NOTICE;
 		}
 		Item item = item(position);
-		return item.tap() == Tap.READ_README
+		return item.tap() == Tap.READ_README || item.tap() == Tap.COMPARE
 				? INTRO
 				: item.row() == null
 				? HEADING
@@ -411,6 +413,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			headingHolder.bind(items.get(position));
 		} else if (holder instanceof IntroHolder introHolder) {
 			introHolder.text.setText(items.get(position).heading());
+			introHolder.read.setText(item(position).tap() == Tap.COMPARE
+					? R.string.library_compare : R.string.nav_read_readme);
 			introHolder.read.setOnClickListener(v ->
 					listener.onTap(items.get(position)));
 		}
@@ -418,7 +422,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 	private static final class IntroHolder extends RecyclerView.ViewHolder {
 		private final TextView text;
-		private final View read;
+		private final TextView read;
 
 		private IntroHolder(@NonNull View view) {
 			super(view);
@@ -1371,7 +1375,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 		private void decode(@NonNull Decoded picture) {
 			int width = picture.tile()
-					? Integer.MAX_VALUE
+					? tileWidth(itemView.getResources())
 					: itemView.getResources().getDimensionPixelSize(
 							R.dimen.se_thumbnail);
 			DECODER.execute(() -> {
@@ -1401,6 +1405,15 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	// A folder that is one shader is shown as that.
 	private static boolean isFolder(@NonNull Row row) {
 		return row.kind() == Row.Kind.FOLDER && row.main() == null;
+	}
+
+	// How wide a tile's picture is shown: its part of the drawer, less the
+	// 4 dp the tile keeps free at both sides.
+	private static int tileWidth(@NonNull Resources resources) {
+		int drawer = Math.min(resources.getDisplayMetrics().widthPixels,
+				resources.getDimensionPixelSize(R.dimen.se_drawer_max_width));
+		return drawer / Tiles.perLine(resources.getConfiguration().fontScale) -
+				Math.round(8 * resources.getDisplayMetrics().density);
 	}
 
 	private static int visibleIf(@NonNull Item item, @NonNull Row.Mark mark) {

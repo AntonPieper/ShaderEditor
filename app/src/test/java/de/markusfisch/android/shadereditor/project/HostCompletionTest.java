@@ -220,6 +220,16 @@ public class HostCompletionTest {
 	}
 
 	@Test
+	public void offersPassesWhoseSizeAPassTakes() {
+		assertEquals("#pragma se pass size=\"|",
+				choose("#pragma se pass size=|", "\""));
+		assertEquals(words("#pragma se loop 8 \"|"),
+				words("#pragma se pass size=\"|"));
+		assertEquals(List.of("seed.frag"),
+				words("#pragma se pass size=\"s|"));
+	}
+
+	@Test
 	public void offersOptionsAfterThePathByWhatItReads() {
 		assertEquals(List.of("frame=", "output=", "filter=", "wrap=", "min=",
 						"mag=", "mipmap="),
@@ -231,6 +241,11 @@ public class HostCompletionTest {
 		assertEquals(List.of("present=", "fps=", "steps=", "levels=",
 						"orientation="),
 				words("#pragma se pass size=64x64 |"));
+		// A share may be of a file's size, not of pixels.
+		assertTrue(words("#pragma se pass size=\"blur.frag\" |")
+				.contains("scale="));
+		assertEquals("#pragma se pass scale=0.5 size=\"|",
+				choose("#pragma se pass scale=0.5 s|", "size="));
 		// order says how levels are drawn.
 		assertTrue(words("#pragma se pass levels=7 |").contains("order="));
 		assertEquals("#pragma se output initial=\"|",
@@ -505,6 +520,9 @@ public class HostCompletionTest {
 				"gl/sub/ink.frag");
 		assertMoved("#pragma se output initial=\"../fx/seed.frag\"",
 				"#pragma se output initial=\"seed.frag\"",
+				"lib/ink.frag");
+		assertMoved("#pragma se pass size=\"../fx/seed.frag\" scale=0.5",
+				"#pragma se pass size=\"seed.frag\" scale=0.5",
 				"lib/ink.frag");
 		// A line not updated yet is updated where the file is then.
 		assertMoved("#pragma se target initial=\"../fx/seed.frag\" fps=9",
