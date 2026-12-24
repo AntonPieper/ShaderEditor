@@ -190,7 +190,7 @@ public class ScreensFitTest {
 		for (State state : State.values()) {
 			for (String size : SIZES) {
 				for (float font : new float[]{1, 2}) {
-					for (String language : new String[]{"en", "ru"}) {
+					for (String language : new String[]{"en", "de", "ru"}) {
 						cases.add(new Object[]{state, size, font, language});
 					}
 				}
