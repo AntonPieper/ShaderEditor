@@ -15,8 +15,8 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 
 /**
- * What the shader needs, on the button in the bar and on the one among the
- * tools. In the bar it is a sign alone where the name would have no room.
+ * What the shader needs, on the button in the bar and on the one in the row
+ * at the keyboard. In the bar it is a sign alone where the name would have no room.
  */
 final class StateButtons {
 	// What the name keeps, in dp.
@@ -24,21 +24,21 @@ final class StateButtons {
 
 	private final Context context;
 	private final MaterialButton inBar;
-	private final MaterialButton inTools;
+	private final MaterialButton inKeys;
 	private final View names;
 	@NonNull
 	private BarState state = BarState.NONE;
 	@NonNull
 	private CharSequence text = "";
 
-	StateButtons(@NonNull FittingLinearLayout bar, @NonNull View tools,
+	StateButtons(@NonNull FittingLinearLayout bar, @NonNull View keys,
 			@NonNull Runnable tap) {
 		context = bar.getContext();
 		inBar = bar.findViewById(R.id.bar_state);
 		names = bar.findViewById(R.id.bar_names);
-		inTools = tools.findViewById(R.id.tool_state);
+		inKeys = keys.findViewById(R.id.tool_state);
 		inBar.setOnClickListener(v -> tap.run());
-		inTools.setOnClickListener(v -> tap.run());
+		inKeys.setOnClickListener(v -> tap.run());
 		bar.setFits(this::fit);
 	}
 
@@ -46,7 +46,7 @@ final class StateButtons {
 		this.state = state;
 		CharSequence says = says();
 		text = says == null ? "" : says;
-		for (MaterialButton button : new MaterialButton[]{inBar, inTools}) {
+		for (MaterialButton button : new MaterialButton[]{inBar, inKeys}) {
 			button.setVisibility(says != null ? View.VISIBLE : View.GONE);
 			if (says != null) {
 				dress(button);

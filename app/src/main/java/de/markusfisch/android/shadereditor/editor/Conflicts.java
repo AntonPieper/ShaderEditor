@@ -178,6 +178,18 @@ public final class Conflicts {
 		return low;
 	}
 
+	/** The lines of the text from from to to, exclusive, as a side has them. */
+	public static List<String> side(Text text, int from, int to) {
+		List<String> lines = new ArrayList<>(Math.max(0, to - from));
+		for (int i = from; i < to; ++i) {
+			String line = text.line(i);
+			lines.add(i == from && line.startsWith("\uFEFF")
+					? line.substring(1)
+					: line);
+		}
+		return lines;
+	}
+
 	public Role role(int line) {
 		int at = at(line);
 		if (at < 0) {
@@ -215,6 +227,20 @@ public final class Conflicts {
 		}
 	}
 
+	/** As {@link #decide}, with kept in place of the conflict at index. */
+	public void decide(Document document, int index, String kept,
+			boolean cut) {
+		document.beginBatch();
+		try {
+			put(document, all.get(index), Text.of(kept), cut);
+			int at = document.text().lineStart(Math.min(
+					all.get(index).start(), document.text().lineCount() - 1));
+			document.select(at, at);
+		} finally {
+			document.endBatch();
+		}
+	}
+
 	private static void decide(Document document, Conflict c, Side side,
 			boolean cut) {
 		Text text = document.text();
@@ -223,6 +249,12 @@ public final class Conflicts {
 		Text kept = side == Side.OURS ? ours
 				: side == Side.THEIRS ? theirs
 				: ours.replace(ours.length(), ours.length(), theirs);
+		put(document, c, kept, cut);
+	}
+
+	private static void put(Document document, Conflict c, Text kept,
+			boolean cut) {
+		Text text = document.text();
 		int below = text.lineCount() - 1 - c.end();
 		boolean last = below == 0 || cut && below == 1 &&
 				text.line(c.end() + 1).isEmpty();

@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.view;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -232,10 +233,26 @@ public class SoftKeyboard {
 		view.getRootView().setTag(R.id.keyboard_room, room);
 	}
 
-	/** Return whether an on-screen keyboard is open over view's window. */
+	/**
+	 * Return whether an on-screen keyboard is open over view's window. One
+	 * that floats takes no height; beside a hardware keyboard, what takes
+	 * none is only the window that Gboard keeps with nothing in it.
+	 */
 	public static boolean isOpen(View view) {
 		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(view);
-		return insets != null &&
-				insets.isVisible(WindowInsetsCompat.Type.ime());
+		int ime = WindowInsetsCompat.Type.ime();
+		return insets != null && insets.isVisible(ime) &&
+				(insets.getInsets(ime).bottom > 0 || !hasHardware(view));
+	}
+
+	/**
+	 * Return whether a hardware keyboard is attached and not hidden, by the
+	 * device's configuration; a cover or a dock may report one too.
+	 */
+	public static boolean hasHardware(@NonNull View view) {
+		Configuration config = view.getResources().getConfiguration();
+		return config.keyboard == Configuration.KEYBOARD_QWERTY &&
+				config.hardKeyboardHidden ==
+						Configuration.HARDKEYBOARDHIDDEN_NO;
 	}
 }

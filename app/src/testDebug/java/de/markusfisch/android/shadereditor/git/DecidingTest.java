@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import android.content.DialogInterface;
 import android.graphics.Rect;
 import android.view.Menu;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -33,8 +34,12 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -126,6 +131,7 @@ public class DecidingTest {
 
 	@After
 	public void close() {
+		Deciding.reckoner = reckoner;
 		if (git() != null && git().merge.dialog != null) {
 			git().merge.dialog.cancel();
 			Screens.until("it is closed", () -> git().merge.dialog == null);
@@ -548,7 +554,9 @@ public class DecidingTest {
 		git().merge.asks.getButton(DialogInterface.BUTTON_POSITIVE)
 				.performClick();
 		Screens.until("the bar goes", () -> !shown(R.id.git_bar));
-		assertFalse(document().text().toString().contains("<<<<<<<"));
+		// The file is read again in its own time.
+		Screens.until("the text is back", () ->
+				!document().text().toString().contains("<<<<<<<"));
 		assertNull(describe(1));
 	}
 
@@ -630,6 +638,12 @@ public class DecidingTest {
 	public void theBarGoesUnderWhatLiesOverTheCode() throws Exception {
 		merge();
 		start();
+		// Else they arrive later and close what is opened below; the run
+		// takes more than one turn on the queue.
+		Object library = ReflectionHelpers.getField(screen.get(), "screen");
+		Screens.until("what runs has told its controls", () ->
+				((String) ReflectionHelpers.getField(library, "adjustName"))
+						.contains("Sun"));
 		Frame frame = ReflectionHelpers.getField(screen.get(), "frame");
 		frame.setTuning(true);
 		Screens.until("it is covered", () -> !shown(R.id.git_bar));
@@ -639,6 +653,189 @@ public class DecidingTest {
 		Screens.until("it is covered", () -> !shown(R.id.git_bar));
 		frame.setAdjust(false, false, false);
 		Screens.until("it is back", () -> shown(R.id.git_bar));
+	}
+
+	private static final String GLOW = "float a;\nfloat g = x * 4.0;\nfloat b;\n";
+
+	// Sun.frag with the one line in conflict, as before, there and here.
+	private void mergeLine(String before, String there, String here)
+			throws Exception {
+		merge(new String[]{"Sun.frag", GLOW.replace("float g = x * 4.0;",
+				before), GLOW.replace("float g = x * 4.0;", there),
+				GLOW.replace("float g = x * 4.0;", here)});
+	}
+
+	@Test
+	public void whatDoesNotTouchIsCombinedAndUndone() throws Exception {
+		mergeLine("g = x * 4.0;", "g = x * beat();", "g = y * 4.0;");
+		start();
+		combines(true);
+		assertEquals("Combine", said(R.id.git_bar_both));
+		// What each side changed, by line, from and to.
+		assertEquals("[y]", marked(2));
+		assertEquals("[beat()]", marked(4));
+		assertEquals("[]", marked(1));
+		String marks = document().text().toString();
+		press(R.id.git_bar_both);
+		assertEquals("No conflicts left", state());
+		assertEquals("float a;\ng = y * beat();\nfloat b;\n",
+				document().text().toString());
+		press(R.id.git_bar_undo);
+		assertEquals(marks, document().text().toString());
+		combines(true);
+	}
+
+	@Test
+	public void whatTouchesStaysBoth() throws Exception {
+		mergeLine("g = 1;", "g = 2;", "g = 3;");
+		start();
+		marksArrive();
+		combines(false);
+		assertEquals("Keep: Both", said(R.id.git_bar_both));
+		press(R.id.git_bar_both);
+		assertEquals("float a;\ng = 3;\ng = 2;\nfloat b;\n",
+				document().text().toString());
+	}
+
+	@Test
+	public void aFileOfWindowsIsCombinedWithItsEnds() throws Exception {
+		assertSavedCombined("one = 1; two = 2;\r\nx\r\n",
+				"one = 1; two = 5;\r\nx\r\n",
+				"one = 7; two = 2;\r\nx\r\n",
+				"one = 7; two = 5;\r\nx\r\n");
+	}
+
+	@Test
+	public void noLineBreakIsAddedToWhatIsCombined() throws Exception {
+		assertSavedCombined("one = 1; two = 2;", "one = 1; two = 5;",
+				"one = 7; two = 2;", "one = 7; two = 5;");
+	}
+
+	private void assertSavedCombined(String base, String there, String mine,
+			String combined) throws Exception {
+		merge(new String[]{"Sun.frag", base, there, mine});
+		start();
+		combines(true);
+		press(R.id.git_bar_both);
+		press(R.id.git_bar_next);
+		Screens.until("the sheet", () -> git().merge.dialog != null);
+		assertEquals(combined, read("Sun.frag"));
+	}
+
+	// A text about Git: the marks it shows are lines like any others.
+	@Test
+	public void marksInTheTextDoNotHinder() throws Exception {
+		String shown = "<<<<<<< yours\nx\n=======\ny\n>>>>>>> theirs\n";
+		merge(new String[]{"Sun.frag", "p = 1; q = 1;\n" + shown,
+				"p = 1; q = 2;\n" + shown, "p = 2; q = 1;\n" + shown});
+		start();
+		combines(true);
+		press(R.id.git_bar_both);
+		assertEquals("p = 2; q = 2;\n" + shown,
+				document().text().toString());
+	}
+
+	// What is reckoned for a text that has changed meanwhile says nothing
+	// of the new one.
+	@Test
+	public void editedWhileItIsReckoned() throws Exception {
+		List<Runnable> later = hold();
+		mergeLine("g = x * 4.0;", "g = x * beat();", "g = y * 4.0;");
+		start();
+		combines(false);
+		assertEquals("[]", marked(2));
+		Screens.until("asked for", () -> !later.isEmpty());
+		int line = document().text().lineStart(2);
+		document().replace(line, line, Text.of("f"));
+		later.remove(0).run();
+		Screens.until("asked for again", () -> !later.isEmpty());
+		assertEquals("[]", marked(4));
+		combines(false);
+		later.remove(0).run();
+		Screens.until("reckoned", () -> "Combine".equals(
+				text(R.id.git_bar_both)));
+		assertEquals("[fg, y]", marked(2));
+		press(R.id.git_bar_both);
+		assertEquals("float a;\nfg = y * beat();\nfloat b;\n",
+				document().text().toString());
+	}
+
+	@Test
+	public void theButtonDoesNotChangeUnderAFinger() throws Exception {
+		List<Runnable> later = hold();
+		mergeLine("g = x * 4.0;", "g = x * beat();", "g = y * 4.0;");
+		start();
+		Screens.until("asked for", () -> !later.isEmpty());
+		View both = view(R.id.git_bar_both);
+		touch(both, MotionEvent.ACTION_DOWN);
+		later.remove(0).run();
+		Screens.until("the words are there", () -> "[y]".equals(marked(2)));
+		assertEquals("Both", text(R.id.git_bar_both));
+		touch(both, MotionEvent.ACTION_UP);
+		// What the button said is what it did.
+		Screens.until("tapped", () -> "No conflicts left".equals(state()));
+		assertEquals("float a;\ng = y * 4.0;\ng = x * beat();\n" +
+				"float b;\n", document().text().toString());
+	}
+
+	@Test
+	public void afterAFingerLeftTheButtonSaysWhatItDoes() throws Exception {
+		List<Runnable> later = hold();
+		mergeLine("g = x * 4.0;", "g = x * beat();", "g = y * 4.0;");
+		start();
+		Screens.until("asked for", () -> !later.isEmpty());
+		View both = view(R.id.git_bar_both);
+		touch(both, MotionEvent.ACTION_DOWN);
+		later.remove(0).run();
+		Screens.until("the words are there", () -> "[y]".equals(marked(2)));
+		touch(both, MotionEvent.ACTION_CANCEL);
+		combines(true);
+	}
+
+	private final Executor reckoner = Deciding.reckoner;
+
+	// Nothing is reckoned until the test runs it.
+	private List<Runnable> hold() {
+		List<Runnable> later = new CopyOnWriteArrayList<>();
+		Deciding.reckoner = later::add;
+		return later;
+	}
+
+	// Of the bar, where the finger is put on button.
+	private void touch(View button, int action) {
+		View bar = view(R.id.git_bar);
+		int[] at = new int[2];
+		int[] of = new int[2];
+		button.getLocationInWindow(at);
+		bar.getLocationInWindow(of);
+		MotionEvent event = MotionEvent.obtain(0, 0, action,
+				at[0] - of[0] + button.getWidth() / 2f,
+				at[1] - of[1] + button.getHeight() / 2f, 0);
+		bar.dispatchTouchEvent(event);
+		event.recycle();
+	}
+
+	private void combines(boolean combine) {
+		if (combine) {
+			Screens.until("Combine", () -> "Combine".equals(
+					text(R.id.git_bar_both)));
+		} else {
+			assertEquals("Both", text(R.id.git_bar_both));
+		}
+	}
+
+	private void marksArrive() {
+		Screens.until("reckoned", () -> !"[]".equals(marked(2)));
+	}
+
+	private String marked(int line) {
+		String text = document().text().line(line);
+		int[] words = git().deciding.words(line);
+		List<String> marked = new ArrayList<>();
+		for (int i = 0; words != null && i < words.length; i += 2) {
+			marked.add(text.substring(words[i], words[i + 1]));
+		}
+		return marked.toString();
 	}
 
 	private void layout() {
@@ -768,6 +965,94 @@ public class DecidingTest {
 					.setAuthor("a", "a@example.org")
 					.setCommitter("a", "a@example.org").call();
 			author.push().call();
+		}
+	}
+
+	private static final String TWICE =
+			"x += 0.1;\nfloat m;\nfloat n;\nx += 0.2;\nfloat b;\n";
+
+	// This phone deleted the line; there its number changed, and is typed
+	// over to a line that stands elsewhere.
+	@Test
+	public void typedIntoALineThatStandsElsewhere() throws Exception {
+		List<Runnable> later = hold();
+		merge(new String[]{"Sun.frag", TWICE, TWICE.replace("0.2", "0.3"),
+				TWICE.replace("x += 0.2;\n", "")});
+		start();
+		Screens.until("asked for", () -> !later.isEmpty());
+		later.remove(0).run();
+		int at = document().text().toString().indexOf("0.3");
+		document().replace(at + 2, at + 3, Text.of("1"));
+		Screens.until("asked again", () -> !later.isEmpty());
+		later.remove(0).run();
+		combines(false);
+		press(R.id.git_bar_both);
+		assertEquals("x += 0.1;\nfloat m;\nfloat n;\nx += 0.1;\nfloat b;\n",
+				document().text().toString());
+	}
+
+	// Git's mark stands before it, so it is not the first of the text.
+	@Test
+	public void theWordsBehindAByteOrderMarkAreWhereTheyStand()
+			throws Exception {
+		merge(new String[]{"Sun.frag", "\uFEFFone = 1; two = 2;\nx\n",
+				"\uFEFFone = 1; two = 55;\nx\n",
+				"\uFEFFone = 77; two = 2;\nx\n"});
+		start();
+		combines(true);
+		int at = document().text().lineStart(1);
+		document().replace(at, at, Text.of("\uFEFF"));
+		Screens.until("reckoned", () -> git().deciding.words(1) != null);
+		assertEquals("[77]", marked(1));
+		assertEquals("[55]", marked(3));
+		press(R.id.git_bar_both);
+		press(R.id.git_bar_next);
+		Screens.until("the sheet", () -> git().merge.dialog != null);
+		assertEquals("one = 77; two = 55;\nx\n",
+				read("Sun.frag").replace("\uFEFF", ""));
+	}
+
+	@Test
+	public void whatComesLateFindsTheTextAsItIsThen() throws Exception {
+		List<Runnable> later = hold();
+		String two = "p = 1; q = 1;\nmid\nmid2\nmid3\nr = 1; s = 1;\n";
+		merge(new String[]{"Sun.frag", two,
+				two.replace("q = 1", "q = 2").replace("s = 1", "s = 2"),
+				two.replace("p = 1", "p = 3").replace("r = 1", "r = 3")},
+				new String[]{"Tail.frag", "k = 1; l = 1;\n",
+						"k = 1; l = 2;\n", "k = 3; l = 1;\n"});
+		start();
+		Screens.until("asked for", () -> !later.isEmpty());
+		// The first by hand.
+		String text = document().text().toString();
+		int end = text.indexOf('\n', text.indexOf(">>>>>>>")) + 1;
+		document().replace(0, end, Text.of("p = 9; q = 9;\n"));
+		run(later);
+		press(R.id.git_bar_next);
+		combines(true);
+		press(R.id.git_bar_both);
+		assertEquals("p = 9; q = 9;\nmid\nmid2\nmid3\nr = 3; s = 2;\n",
+				document().text().toString());
+		press(R.id.git_bar_next);
+		Screens.until("the next file", () ->
+				"Conflict 1 of 1".equals(state()) && document().text()
+						.toString().contains("k = "));
+		Screens.until("asked", () -> !later.isEmpty());
+		combines(false);
+		// The screen is made anew while it is out.
+		screen.recreate();
+		Screens.until("the bar", () -> git() != null && shown(R.id.git_bar));
+		later.remove(0).run();
+		Screens.until("the new one asks", () -> !later.isEmpty());
+		run(later);
+		combines(true);
+		press(R.id.git_bar_both);
+		assertEquals("k = 3; l = 2;\n", document().text().toString());
+	}
+
+	private static void run(List<Runnable> later) {
+		while (!later.isEmpty()) {
+			later.remove(0).run();
 		}
 	}
 }

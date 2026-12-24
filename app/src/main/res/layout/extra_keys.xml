@@ -1,4 +1,8 @@
-<LinearLayout
+<!-- The row at the keyboard, in the order TalkBack reads. Where the shaders
+	are files: Undo and the list, what is typed next, one thing the place of
+	the caret offers, Redo, and what the shader needs or the way to its picture
+	(KeysRow says what gives way). The released app has the words alone. -->
+<de.markusfisch.android.shadereditor.widget.KeysLayout
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	android:id="@+id/extra_keys"
@@ -6,6 +10,7 @@
 	android:layout_height="@dimen/se_key_height"
 	android:background="@drawable/extra_keys_background"
 	android:clickable="true"
+	android:clipToPadding="false"
 	android:descendantFocusability="blocksDescendants"
 	android:focusable="true"
 	android:orientation="horizontal"
@@ -14,16 +19,30 @@
 	<!-- A key keeps the focus with the code: a screen reader's click
 		would focus a key, and typing would go nowhere. -->
 
-	<com.google.android.material.button.MaterialButton
-		android:id="@+id/back_to_file"
-		style="@style/BarButton.Back"
-		android:layout_width="wrap_content"
-		android:layout_height="wrap_content"
-		android:layout_marginEnd="4dp"
-		android:layout_weight="0"
+	<Button
+		android:id="@+id/tool_undo"
+		style="@style/IconButton"
+		android:layout_width="@dimen/tool_width"
+		android:layout_height="match_parent"
+		android:contentDescription="@string/undo"
 		android:visibility="gone"
-		app:icon="@drawable/ic_arrow_back"
-		app:iconSize="18dp" />
+		app:icon="@drawable/ic_undo" />
+
+	<Button
+		android:id="@+id/tool_more"
+		style="@style/IconButton"
+		android:layout_width="@dimen/tool_width"
+		android:layout_height="match_parent"
+		android:contentDescription="@string/menu_btn"
+		android:visibility="gone"
+		app:icon="@drawable/ic_more_vert" />
+
+	<View
+		android:id="@+id/tool_divider"
+		android:layout_width="1dp"
+		android:layout_height="match_parent"
+		android:background="@drawable/divider_with_padding_vertical"
+		android:visibility="gone" />
 
 	<Button
 		android:id="@+id/insert_tab"
@@ -44,8 +63,26 @@
 		android:layout_weight="1"
 		android:orientation="horizontal" />
 
-	<!-- The call being written, behind the keys, see ExtraKeysManager;
-		it ends at the edge of the screen, in the strip's own padding -->
+	<!-- In place of the signs without a keyboard on the screen: what the
+		list has, by name. -->
+	<HorizontalScrollView
+		android:id="@+id/named_tools"
+		android:layout_width="0dp"
+		android:layout_height="match_parent"
+		android:layout_weight="1"
+		android:fillViewport="false"
+		android:scrollbars="none"
+		android:visibility="gone">
+
+		<LinearLayout
+			android:id="@+id/named_tools_row"
+			android:layout_width="wrap_content"
+			android:layout_height="match_parent"
+			android:orientation="horizontal" />
+	</HorizontalScrollView>
+
+	<!-- The call being written, behind the keys; in the released app it
+		ends at the edge of the screen, in the strip's own padding -->
 	<de.markusfisch.android.shadereditor.widget.SignatureView
 		android:id="@+id/signature"
 		style="@style/StripInfo"
@@ -108,7 +145,7 @@
 			android:text="@string/reference_show"
 			app:icon="@drawable/ic_visibility" />
 
-		<Button
+		<com.google.android.material.button.MaterialButton
 			android:id="@+id/reference_look_up"
 			style="@style/BarButton.Action"
 			android:layout_width="wrap_content"
@@ -116,46 +153,49 @@
 			android:text="@string/look_up"
 			app:icon="@drawable/ic_info" />
 
-		<Button
+		<com.google.android.material.button.MaterialButton
 			android:id="@+id/reference_open"
 			style="@style/BarButton.Action"
 			android:layout_width="wrap_content"
 			android:layout_height="match_parent"
 			android:text="@string/reference_open"
 			app:icon="@drawable/ic_arrow_forward" />
-
 	</LinearLayout>
-	<!-- The name the caret rests in, in place of the keys: its form,
-		which looks it up, and its one action, see ExtraKeysManager. -->
-	<LinearLayout
-		android:id="@+id/name"
+
+	<!-- The name the caret rests in: its form, which looks it up, and its
+		one action. -->
+	<de.markusfisch.android.shadereditor.widget.NameView
+		android:id="@+id/name_form"
+		style="@style/StripInfo"
 		android:layout_width="0dp"
 		android:layout_height="match_parent"
 		android:layout_weight="1"
+		android:background="?attr/selectableItemBackground"
 		android:gravity="center_vertical"
-		android:orientation="horizontal"
-		android:visibility="gone">
+		android:paddingHorizontal="8dp"
+		android:visibility="gone" />
 
-		<de.markusfisch.android.shadereditor.widget.NameView
-			android:id="@+id/name_form"
-			style="@style/StripInfo"
-			android:layout_width="0dp"
-			android:layout_height="match_parent"
-			android:layout_weight="1"
-			android:background="?attr/selectableItemBackground"
-			android:gravity="center_vertical"
-			android:paddingHorizontal="8dp" />
+	<com.google.android.material.button.MaterialButton
+		android:id="@+id/name_action"
+		style="@style/BarButton.Action"
+		android:layout_width="wrap_content"
+		android:layout_height="match_parent"
+		android:visibility="gone" />
 
-		<com.google.android.material.button.MaterialButton
-			android:id="@+id/name_action"
-			style="@style/BarButton.Action"
-			android:layout_width="wrap_content"
-			android:layout_height="match_parent" />
-	</LinearLayout>
+	<!-- What the row of the error offers, where the last build misses a
+		';' in the line of the caret. -->
+	<com.google.android.material.button.MaterialButton
+		android:id="@+id/insert_semicolon"
+		style="@style/BarButton.Action"
+		android:layout_width="wrap_content"
+		android:layout_height="match_parent"
+		android:contentDescription="@string/fix_insert_semicolon"
+		android:text="@string/fix_insert_semicolon"
+		android:visibility="gone" />
 
 	<!-- Tune the number the caret is on, offered only then, after the
 		keys, which keep their places. -->
-	<Button
+	<com.google.android.material.button.MaterialButton
 		android:id="@+id/tune"
 		style="@style/BarButton.Action"
 		android:layout_width="wrap_content"
@@ -172,10 +212,50 @@
 		android:layout_width="wrap_content"
 		android:layout_height="match_parent"
 		android:layout_weight="0"
-		android:text="@string/add_library"
 		android:contentDescription="@string/add_library"
+		android:text="@string/add_library"
 		android:visibility="gone"
 		app:icon="@drawable/ic_add" />
 
+	<Button
+		android:id="@+id/tool_redo"
+		style="@style/IconButton"
+		android:layout_width="@dimen/tool_width"
+		android:layout_height="match_parent"
+		android:contentDescription="@string/redo"
+		android:visibility="gone"
+		app:icon="@drawable/ic_redo" />
 
-</LinearLayout>
+	<!-- What the shader needs, else the way to the picture without the code,
+		lit as in the bar and set apart from the signs one types. -->
+	<LinearLayout
+		android:id="@+id/tool_end"
+		android:layout_width="wrap_content"
+		android:layout_height="match_parent"
+		android:layout_marginEnd="-4dp"
+		android:orientation="horizontal"
+		android:visibility="gone">
+
+		<include
+			android:id="@+id/tool_state"
+			layout="@layout/bar_state" />
+
+		<LinearLayout
+			android:id="@+id/tool_code"
+			android:layout_width="wrap_content"
+			android:layout_height="match_parent"
+			android:orientation="horizontal">
+
+			<View
+				android:layout_width="1dp"
+				android:layout_height="match_parent"
+				android:background="@drawable/divider_with_padding_vertical" />
+
+			<!-- Without its word it is the sign alone. -->
+			<de.markusfisch.android.shadereditor.widget.CodeSwitch
+				android:id="@+id/tool_code_switch"
+				android:layout_width="@dimen/typing_row"
+				android:layout_height="match_parent" />
+		</LinearLayout>
+	</LinearLayout>
+</de.markusfisch.android.shadereditor.widget.KeysLayout>

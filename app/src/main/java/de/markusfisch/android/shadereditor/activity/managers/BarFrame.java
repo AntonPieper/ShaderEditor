@@ -6,12 +6,12 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.List;
+import java.util.Objects;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -49,11 +49,14 @@ public final class BarFrame implements Frame {
 	private final ExtraKeysManager extraKeysManager;
 	private final ShaderViewManager shaderViewManager;
 	private final TouchThruDrawerLayout drawerLayout;
+	private final ListHolder shaders;
 	private final ShaderSheet sheet;
 	private final CodeLayer code;
 	private final BarFoot foot;
 	private final FullScreen fullScreen;
 	private final CodeSwitch codeSwitch;
+	// The same at the end of the row at the keyboard.
+	private final CodeSwitch keysSwitch;
 	private final View statusbar;
 	private final BarLine line;
 	private Actions actions;
@@ -61,6 +64,9 @@ public final class BarFrame implements Frame {
 	};
 	@NonNull
 	private CharSequence name = "";
+	// Two projects may have files of one name.
+	@Nullable
+	private Object shown;
 	private boolean waits;
 	private boolean paused;
 	private List<ProjectDiagnostic> problems = List.of();
@@ -75,7 +81,9 @@ public final class BarFrame implements Frame {
 		this.editorFragment = editorFragment;
 		this.extraKeysManager = extraKeysManager;
 		this.shaderViewManager = shaderViewManager;
+		DrawerPanel.holdScreen(activity);
 		drawerLayout = activity.findViewById(R.id.drawer_layout);
+		shaders = new DrawerPanel(activity);
 		statusbar = activity.findViewById(R.id.statusbar);
 		activity.findViewById(R.id.toolbar).setVisibility(View.GONE);
 		statusbar.setVisibility(View.VISIBLE);
@@ -97,7 +105,7 @@ public final class BarFrame implements Frame {
 			public void onFront(boolean sheet) {
 				code.setUnder(sheet);
 				if (sheet) {
-					drawerLayout.closeDrawers();
+					shaders.giveWay();
 				}
 			}
 
@@ -125,12 +133,14 @@ public final class BarFrame implements Frame {
 		code = new CodeLayer(editorFragment, shaderViewManager, codeSwitch,
 				activity.findViewById(R.id.main_layout), statusbar,
 				covers -> line.setUnseen(covers));
-		foot = new BarFoot(activity, editorFragment, sheet, code,
-				this::tapState, () -> toggleAdjust.run());
+		foot = new BarFoot(activity, editorFragment, extraKeysManager, sheet,
+				code, this::tapState, () -> toggleAdjust.run());
 		fullScreen = new FullScreen(activity, editorFragment, foot,
 				this::fullScreenChanged, () -> toggleAdjust.run());
 		foot.setFullScreen(fullScreen);
 		codeSwitch.setOnClickListener(v -> tapCode());
+		keysSwitch = activity.findViewById(R.id.tool_code_switch);
+		keysSwitch.setOnClickListener(v -> tapCode());
 		sheet.bar().findViewById(R.id.bar_shaders).setOnClickListener(
 				v -> openShaders());
 		drawerLayout.setTouchThru(() -> editorFragment.isPictureBare() ||
@@ -147,8 +157,11 @@ public final class BarFrame implements Frame {
 			@NonNull MainMenuManager.EditorActions edits,
 			@NonNull Runnable add, @NonNull SheetContent.Subject subject) {
 		this.actions = actions;
-		foot.setUp(edits, add);
+		extraKeysManager.setHost(edits, add, code::hasFocus);
 		sheet.content().setSubject(subject);
+		sheet.content().setOnSeen(before -> extraKeysManager.showLast(
+				before != null ? SheetContent.nameOf(before) : null,
+				() -> subject.open(before)));
 		// The drawer registered before.
 		sheet.registerBack();
 		changed();
@@ -179,12 +192,18 @@ public final class BarFrame implements Frame {
 
 	@Override
 	public void textChanged() {
-		foot.showTools();
+		extraKeysManager.tools().textChanged();
 	}
 
-	/** Open the drawer. */
+	/** Return what holds the list of all shaders. */
+	@NonNull
+	ListHolder shaders() {
+		return shaders;
+	}
+
+	/** Open the list of all shaders. */
 	public void openShaders() {
-		overCode(() -> drawerLayout.openDrawer(GravityCompat.START));
+		overCode(shaders::open);
 	}
 
 	/** Run what shows something over the code: Full screen ends first. */
@@ -247,6 +266,7 @@ public final class BarFrame implements Frame {
 
 	private void showSwitch() {
 		codeSwitch.setEnabled(fullScreen.isActive() || canFullScreen());
+		keysSwitch.setEnabled(codeSwitch.isEnabled());
 	}
 
 	@Override
@@ -258,6 +278,11 @@ public final class BarFrame implements Frame {
 		if (!now.toString().contentEquals(this.name)) {
 			this.name = now;
 			sheet.atRest(() -> sheet.setName(this.name));
+		}
+		Object id = sheet.content().id();
+		if (!Objects.equals(id, shown)) {
+			shown = id;
+			extraKeysManager.tools().textChanged();
 			sheet.content().readSeen(sheet::atRest);
 		}
 		showState();
@@ -379,7 +404,7 @@ public final class BarFrame implements Frame {
 	@Override
 	public void closeTop() {
 		sheet.close();
-		drawerLayout.closeDrawers();
+		shaders.giveWay();
 	}
 
 	@Override
