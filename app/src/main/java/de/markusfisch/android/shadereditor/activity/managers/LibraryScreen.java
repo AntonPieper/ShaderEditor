@@ -2597,7 +2597,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (writing) {
 			writes = null;
 		}
-		uiManager.setOpaqueText(!ShaderLanguage.of(name).changesPicture());
+		frame.setOpaqueText(!ShaderLanguage.of(name).changesPicture());
 		if ((eye.show(name, hidden) && !writing) != hidden) {
 			frame.toggleCodeVisibility();
 		}
