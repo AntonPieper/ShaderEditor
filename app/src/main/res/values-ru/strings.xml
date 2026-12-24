@@ -738,7 +738,6 @@
 	<string name="passes_play">Пуск</string>
 	<string name="passes_step">Шаг на один кадр</string>
 	<string name="passes_restart">Сначала</string>
-	<string name="passes_quality">Качество %1$s</string>
 	<string name="passes_chip">Проходы, %1$s, качество %2$s</string>
 	<string name="passes_chip_quality">Проходы, качество %1$s</string>
 	<string name="a11y_quality">Качество %1$s</string>
@@ -797,7 +796,7 @@
 	<string name="passes_also_reads_all">Показать все %1$d</string>
 	<string name="passes_open_line">Открыть в строке %1$d</string>
 	<string name="passes_quality_label">Качество</string>
-	<string name="passes_quality_spoken">Качество, %1$d на %2$d</string>
+	<string name="passes_quality_spoken">Качество, %1$s, %2$d на %3$d</string>
 	<string name="passes_size_chip">Размер %1$s</string>
 	<string name="passes_size_chip_spoken">%1$s, %2$d на %3$d</string>
 	<string name="passes_size_fixed">Фиксированный размер</string>

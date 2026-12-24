@@ -671,7 +671,6 @@
 	<string name="passes_play">執行</string>
 	<string name="passes_step">前進一個影格</string>
 	<string name="passes_restart">重新開始</string>
-	<string name="passes_quality">畫質 %1$s</string>
 	<string name="passes_chip">通道，%1$s，畫質 %2$s</string>
 	<string name="passes_chip_quality">通道，畫質 %1$s</string>
 	<string name="a11y_quality">畫質 %1$s</string>
@@ -715,7 +714,7 @@
 	<string name="passes_also_reads_all">顯示全部 %1$d 個</string>
 	<string name="passes_open_line">在第 %1$d 行開啟</string>
 	<string name="passes_quality_label">畫質</string>
-	<string name="passes_quality_spoken">畫質，%1$d × %2$d</string>
+	<string name="passes_quality_spoken">畫質，%1$s，%2$d × %3$d</string>
 	<string name="passes_size_chip">尺寸 %1$s</string>
 	<string name="passes_size_chip_spoken">%1$s，%2$d × %3$d</string>
 	<string name="passes_size_fixed">固定尺寸</string>
