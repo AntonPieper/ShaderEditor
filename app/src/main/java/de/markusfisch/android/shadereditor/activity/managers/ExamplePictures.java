@@ -77,7 +77,9 @@ final class ExamplePictures {
 				if (waiting == told) {
 					waiting = null;
 				}
-				told.forEach(Runnable::run);
+				for (Runnable one : told) {
+				one.run();
+			}
 			};
 			READING.execute(() -> {
 				Previews previews = projects.previews(key);
