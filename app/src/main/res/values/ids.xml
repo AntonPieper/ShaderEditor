@@ -18,4 +18,5 @@
 	<item name="keyboard_returning" type="id" />
 	<!-- On a window's decor view: SoftKeyboard.holdRoom(). -->
 	<item name="keyboard_room" type="id" />
+	<item name="whole_words" type="id"/>
 </resources>

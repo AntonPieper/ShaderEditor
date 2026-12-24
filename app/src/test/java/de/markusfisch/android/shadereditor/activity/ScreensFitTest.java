@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity;
 
 import static org.junit.Assert.assertEquals;
 
+import android.app.Activity;
 import android.app.Application;
 import android.graphics.Insets;
 import android.graphics.Rect;
@@ -10,14 +11,17 @@ import android.text.Layout;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.ExtractedTextRequest;
 import android.widget.AbsListView;
 import android.widget.AdapterView;
+import android.widget.CheckedTextView;
 import android.widget.EditText;
 import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -53,6 +57,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -66,6 +71,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.activity.managers.NavigationDrawer;
+import de.markusfisch.android.shadereditor.activity.managers.UIManager;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
@@ -92,6 +98,37 @@ public class ScreensFitTest {
 		protected static boolean isOpen(View view) {
 			return height > 0;
 		}
+	}
+
+	// Another screen of the app, over the editor.
+	private void open(Class<? extends Activity> type) {
+		screens.build(type).setup();
+		settle();
+	}
+
+	// What is checked at once, and again after each step down a list.
+	private void checkEverything(Set<String> faults) {
+		for (int step = 0; step < 500; ++step) {
+			List<String> found = new ArrayList<>();
+			for (View root : windows()) {
+				check(root, root, false, found);
+			}
+			faults.addAll(found);
+			View list = find(v -> (v instanceof RecyclerView &&
+					v.getId() == androidx.preference.R.id.recycler_view ||
+					v instanceof AbsListView) &&
+					v.canScrollVertically(1) &&
+					v.getGlobalVisibleRect(new Rect()));
+			if (list instanceof RecyclerView rows) {
+				rows.scrollBy(0, Math.max(1, rows.getHeight() / 2));
+			} else if (list instanceof AbsListView menu) {
+				menu.scrollListBy(Math.max(1, menu.getHeight() / 2));
+			} else {
+				return;
+			}
+			idle();
+		}
+		throw new AssertionError("a list without an end");
 	}
 
 	private interface Way {
@@ -157,11 +194,62 @@ public class ScreensFitTest {
 					KeyEvent.META_CTRL_ON));
 			at.await(() -> at.find(v -> v instanceof FindBar));
 		}),
-		TWO_FILES(at -> {
-			at.intoFolder();
-			at.tap("fbm.glsl");
+		REPLACE(at -> {
+			State.FIND_WITH_KEYBOARD.way.go(at);
+			at.tapId(R.id.find_menu);
+			at.tap(R.string.replace);
+			at.await(() -> at.find(v -> v.getId() == R.id.replace_field));
+		}),
+		RENAME(at -> {
+			at.definition("fbm(float");
 			at.await(() -> at.find(v -> v instanceof CodeView &&
 					text((CodeView) v).contains("float fbm(")));
+			at.settle();
+			// On a name where it is declared, the key is its uses.
+			CodeView code = at.code();
+			int caret = text(code).indexOf("quarter(float");
+			code.onCreateInputConnection(new EditorInfo())
+					.setSelection(caret, caret);
+			at.typing();
+			at.tapId(R.id.name_action);
+			at.tapId(R.id.uses_start);
+			((EditText) at.await(() -> at.find(v -> v instanceof EditText &&
+					"quarter".contentEquals(((EditText) v).getText()))))
+					.setText("fourth");
+			at.await(() -> at.find(v -> v.getId() == R.id.uses_rename &&
+					v.isEnabled()));
+		}),
+		// What a picture that stands still says instead of a frame rate.
+		DRAWN_ON_CHANGE(at -> {
+			((UIManager) ReflectionHelpers.getField(at.screen.get(),
+					"uiManager")).setFrameRate(
+					at.string(R.string.passes_on_change));
+		}),
+		MENU(at -> {
+			at.tap(R.string.menu_btn);
+			at.await(() -> at.find(v -> v.getId() == R.id.settings));
+		}),
+		SETTINGS(at -> {
+			at.open(PreferencesActivity.class);
+			at.await(() -> at.find(v -> v instanceof RecyclerView &&
+					v.getId() == androidx.preference.R.id.recycler_view));
+		}),
+		RUN_MODE(at -> {
+			State.SETTINGS.way.go(at);
+			at.tap(R.string.run_mode);
+			at.await(() -> at.find(v -> v instanceof CheckedTextView));
+		}),
+		ADD_UNIFORM(at -> {
+			at.open(AddUniformActivity.class);
+			at.await(() -> at.find(v -> v instanceof AbsListView));
+		}),
+		EXPLORE_PLACES(at -> {
+			// The top of the drawer, where Explore's places stand. One of
+			// Community is the same row; it needs the site.
+			at.drawer();
+			at.tap(v -> String.valueOf(v.getContentDescription())
+					.startsWith("ShaderEditor, "));
+			at.await(() -> at.listed(v -> v.getId() == R.id.place_name));
 		}),
 		EXPLORE(at -> {
 			at.drawer();
@@ -212,12 +300,28 @@ public class ScreensFitTest {
 		this.state = state;
 		portrait = size.endsWith("port");
 		RuntimeEnvironment.setQualifiers(language + "-" + size + "-mdpi");
+		// Text as large as the font scale says, as up to Android 13: from
+		// 14 on large text grows less, which would hide what a phone before
+		// cuts.
+		curves = ReflectionHelpers.getStaticField(curvesFactory(),
+				CURVES_FROM);
+		ReflectionHelpers.setStaticField(curvesFactory(), CURVES_FROM,
+				Float.MAX_VALUE);
 		RuntimeEnvironment.setFontScale(font);
 	}
 
+	private static final String CURVES_FROM = "sMinScaleBeforeCurvesApplied";
+	private Object curves;
+
 	@After
 	public void end() {
+		ReflectionHelpers.setStaticField(curvesFactory(), CURVES_FROM, curves);
 		Keyboard.height = 0;
+	}
+
+	private static Class<?> curvesFactory() {
+		return ReflectionHelpers.loadClass(ScreensFitTest.class
+				.getClassLoader(), "android.content.res.FontScaleConverterFactory");
 	}
 
 	@Test
@@ -267,10 +371,8 @@ public class ScreensFitTest {
 		state.way.go(this);
 		settle();
 		insets();
-		List<String> faults = new ArrayList<>();
-		for (View root : windows()) {
-			check(root, root, false, faults);
-		}
+		Set<String> faults = new LinkedHashSet<>();
+		checkEverything(faults);
 		assertEquals("", String.join("\n", faults));
 	}
 
@@ -597,6 +699,15 @@ public class ScreensFitTest {
 		if (view instanceof TextView text && !(view instanceof EditText)) {
 			checkWords(text, faults);
 		}
+		// What an empty field says it takes.
+		if (view instanceof EditText field && field.length() == 0 &&
+				field.getHint() != null && field.getWidth() > 0 &&
+				!besideInFind(field) &&
+				field.getPaint().measureText(field.getHint().toString()) >
+						field.getWidth() - field.getCompoundPaddingLeft() -
+								field.getCompoundPaddingRight() + 1) {
+			faults.add("cut (hint): \"" + field.getHint() + "\"");
+		}
 		// A control, not a bar that only takes the touches beside its own.
 		if (view.isClickable() && !scrolls && !hasControls(view)) {
 			Rect seen = new Rect();
@@ -629,6 +740,18 @@ public class ScreensFitTest {
 				sheet.getState() == BottomSheetBehavior.STATE_HIDDEN;
 	}
 
+	// Find's two rows stand beside each other only where the window has no
+	// height for more: half the width cannot hold a long hint.
+	private static boolean besideInFind(View view) {
+		for (ViewParent up = view.getParent(); up != null;
+				up = up.getParent()) {
+			if (up instanceof FindBar find) {
+				return find.getOrientation() == LinearLayout.HORIZONTAL;
+			}
+		}
+		return false;
+	}
+
 	private static boolean hasControls(View view) {
 		if (view instanceof ViewGroup group) {
 			for (int i = 0; i < group.getChildCount(); ++i) {
@@ -651,8 +774,14 @@ public class ScreensFitTest {
 						", ");
 	}
 
-	private static void checkWords(TextView view, List<String> faults) {
+	private void checkWords(TextView view, List<String> faults) {
 		String words = view.getText().toString();
+		String onChange = string(R.string.passes_on_change);
+		if (view.getId() == R.id.toolbar_subtitle && view.getLayout() != null &&
+				words.startsWith(onChange) && view.getLayout()
+				.getPaint().measureText(onChange) > view.getWidth() + 1) {
+			faults.add("cut (no room): \"" + onChange + "\" in the toolbar");
+		}
 		Layout text = view.getLayout();
 		// What a README says, first or of a folder, is the text of a file,
 		// as the code is.

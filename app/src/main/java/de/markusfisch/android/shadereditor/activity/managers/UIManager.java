@@ -810,6 +810,13 @@ public class UIManager implements PassesSheet.Line,
 		}
 		int room = end - titleColumn.getLeft();
 		int need = titleLeast();
+		// Nor is a word of the second line cut, as "on change", where it
+		// stands there and not in the chip.
+		CharSequence rate = secondLine.rate();
+		if (rate != null && secondLine.besideQuality() == null) {
+			need = Math.max(need, (int) Math.ceil(subtitleView.getPaint()
+					.measureText(rate.toString())));
+		}
 		int chip = slot == null ? 0 : widthOf(slot);
 		int runs = runWanted ? widthOf(run) : 0;
 		int adjusts = adjustWanted

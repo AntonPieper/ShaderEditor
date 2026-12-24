@@ -4,6 +4,7 @@ import android.app.Dialog;
 import android.content.DialogInterface;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -12,6 +13,8 @@ import androidx.preference.DialogPreference;
 import androidx.preference.PreferenceDialogFragmentCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import de.markusfisch.android.shadereditor.widget.WholeWords;
 
 public abstract class MaterialPreferenceDialogFragmentCompat extends PreferenceDialogFragmentCompat {
 	private int mWhichButtonClicked = 0;
@@ -40,6 +43,17 @@ public abstract class MaterialPreferenceDialogFragmentCompat extends PreferenceD
 
 		// inputMethod handling removed
 		return builder.create();
+	}
+
+	@Override
+	public void onStart() {
+		super.onStart();
+		// Its title may be one long word, as "Ausf\u00fchrungsmodus".
+		TextView title = requireDialog().findViewById(
+				androidx.appcompat.R.id.alertTitle);
+		if (title != null) {
+			WholeWords.keep(title);
+		}
 	}
 
 	@Override
