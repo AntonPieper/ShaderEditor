@@ -214,7 +214,7 @@ public class ShareSheetTest {
 
 		LibraryShare again = new LibraryShare(activity, holds,
 				new NavigationManager(activity), () -> null);
-		again.restore(state);
+		again.restore(state, true);
 		BottomSheetDialog sheet = sheet();
 		assertFalse(((CheckBox) row(sheet, "a.txt")).isChecked());
 		assertTrue(((CheckBox) row(sheet, "b.txt")).isChecked());

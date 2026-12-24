@@ -723,7 +723,7 @@ public final class LibraryScreen implements ShaderScreen {
 	public void onRestoreInstanceState(@NonNull Bundle saved) {
 		Bundle state = latest(saved);
 		shaderManager.restorePendingImport(state);
-		share.restore(state);
+		share.restore(state, true);
 		steps.restore(state.getBoolean(STEPS_OPEN),
 				restored != null ? restored.key() : null,
 				restored != null ? restored.path() : null);
@@ -933,7 +933,7 @@ public final class LibraryScreen implements ShaderScreen {
 			return false;
 		}
 		intent.setAction(null);
-		share.restore(intent.getExtras());
+		share.restore(intent.getExtras(), false);
 		return true;
 	}
 

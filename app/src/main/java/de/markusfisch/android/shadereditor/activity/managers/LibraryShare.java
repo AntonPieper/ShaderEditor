@@ -296,12 +296,23 @@ final class LibraryShare {
 		}
 	}
 
-	/** Go on as the screen before was left, or as the button asks. */
-	void restore(@NonNull Bundle state) {
+	/**
+	 * Go on as the screen before was left, or, not own, as an intent asks.
+	 * Any app can send one, so it ticks nothing hidden.
+	 */
+	void restore(@NonNull Bundle state, boolean own) {
 		String[] choosing = state.getStringArray(CHOOSING);
 		List<String> ticked = state.getStringArrayList(TICKED);
 		if (choosing != null && choosing.length == 3 &&
 				choosing[0] != null && ticked != null) {
+			if (!own) {
+				String in = "/" + choosing[1] + "/" + choosing[2] + "/";
+				for (int i = ticked.size(); i-- > 0; ) {
+					if ((in + ticked.get(i)).contains("/.")) {
+						ticked.remove(i);
+					}
+				}
+			}
 			choose(new Asked(choosing[0], choosing[1], choosing[2],
 					ticked));
 		}

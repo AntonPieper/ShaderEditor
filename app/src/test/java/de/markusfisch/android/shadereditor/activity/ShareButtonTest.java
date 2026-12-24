@@ -27,6 +27,8 @@ import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
@@ -163,5 +165,24 @@ public class ShareButtonTest {
 		assertNull(shared(projects().libraryKey(), "loose.frag")
 				.getParcelableArrayExtra(Intent.EXTRA_CHOOSER_CUSTOM_ACTIONS,
 						ChooserAction.class));
+	}
+
+	// Any app can start the exported screen with the same action.
+	@Test
+	public void anIntentTicksNothingHidden() {
+		start(null);
+		write("Ink/main.frag");
+		write("Ink/notes.txt");
+		write("Ink/.git/config");
+		write("Ink/glow/.env");
+		Intent button = button(shared(projects().libraryKey(),
+				"Ink/main.frag"));
+		button.putStringArrayListExtra("share_ticked", new ArrayList<>(
+				List.of(".git", "glow/.env", "gone.txt", "notes.txt")));
+		controller.newIntent(button);
+		Dialog sheet = sheet();
+		assertFalse(row(sheet, ".git").isChecked());
+		assertFalse(row(sheet, "glow/.env").isChecked());
+		assertTrue(row(sheet, "notes.txt").isChecked());
 	}
 }
