@@ -101,7 +101,7 @@ public final class HostCompletion {
 			"frame", "output", "filter", "wrap", "min", "mag", "mipmap");
 	static final List<String> PASS_OPTIONS = List.of(
 			"scale", "size", "present", "fps", "steps", "levels", "order",
-			"tiles", "orientation");
+			HostDirective.TILES_KEY, "orientation");
 	static final List<String> CONTROL_OPTIONS = List.of(
 			"min", "max", "choices");
 	private static final List<String> COMMANDS = List.of("input", "pass",
@@ -112,7 +112,7 @@ public final class HostCompletion {
 	private static final List<String> TURNS = List.of("2", "4", "8", "16");
 	private static final String INITIAL = "initial=\"";
 	private static final String SIZE = "size=\"";
-	private static final String TILES = "tiles=\"";
+	private static final String TILES = HostDirective.TILES_KEY + "=\"";
 	private static final String UP = "../";
 
 	private HostCompletion() {
@@ -588,7 +588,7 @@ public final class HostCompletion {
 			if (fits(key, tokens)) {
 				// Beside a share, a size is the one of a file.
 				keys.add(key + (key.equals("initial") || key.equals("choices")
-						|| key.equals("tiles") ||
+						|| key.equals(HostDirective.TILES_KEY) ||
 						key.equals("size") && tokens.has("scale")
 						? "=\"" : "="));
 			}
@@ -616,8 +616,8 @@ public final class HostCompletion {
 				case "scale" -> !tokens.has("size") ||
 						tokens.path != null && tokens.path.kind == Kind.SIZE;
 				case "order" -> tokens.has("levels");
-				case "levels" -> !tokens.has("tiles");
-				case "tiles" -> !tokens.has("levels");
+				case "levels" -> !tokens.has(HostDirective.TILES_KEY);
+				case HostDirective.TILES_KEY -> !tokens.has("levels");
 				default -> true;
 			};
 		}
@@ -662,7 +662,7 @@ public final class HostCompletion {
 			case "scale" -> List.of("1", "0.5", "0.25", "0.125", "0.0625",
 					"0.03125");
 			// Pixels are typed; the quote starts the name of a pass.
-			case "size", "tiles" -> List.of("\"");
+			case "size", HostDirective.TILES_KEY -> List.of("\"");
 			case "fps" -> List.of("60", "30", "20", "15", "5", "1");
 			case "steps" -> List.of("32", "16", "8", "4", "2");
 			case "levels" -> List.of("10", "8", "6", "4", "2");

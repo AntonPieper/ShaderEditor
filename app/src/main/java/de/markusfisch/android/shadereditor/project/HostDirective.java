@@ -38,6 +38,7 @@ public record HostDirective(
 		List<ProjectDiagnostic> diagnostics) {
 	public static final String MICROPHONE = "microphone";
 	public static final String SOUND = "sound";
+	static final String TILES_KEY = "tiles";
 	/** The uniform in which a pass reads what tiles= names. */
 	public static final String TILES = "se_tiles";
 	// The sources a word names.
@@ -250,7 +251,7 @@ public record HostDirective(
 			"frame", "filter", "min", "mag", "mipmap", "wrap", "output");
 	static final List<String> PASS_KEYS = List.of(
 			"scale", "size", "present", "fps", "steps", "levels", "order",
-			"tiles", "orientation");
+			TILES_KEY, "orientation");
 	static final List<String> OUTPUT_KEYS = List.of("format", "initial");
 	static final List<String> CONTROL_KEYS = List.of(
 			"min", "max", "choices");
@@ -549,7 +550,7 @@ public record HostDirective(
 				error("order= says how levels= are drawn, write both, " +
 						"for example levels=7 order=up");
 			}
-			String busy = options.get("tiles");
+			String busy = options.get(TILES_KEY);
 			ProjectPath tiles = busy != null ? path(busy) : null;
 			name(tiles);
 			if (tiles != null && levels != null && levels > 1) {

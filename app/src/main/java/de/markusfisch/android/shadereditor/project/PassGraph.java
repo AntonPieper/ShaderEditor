@@ -452,9 +452,9 @@ final class PassGraph {
 		List<PassOutputs.Output> outputs = busy.source.outputs();
 		int location = PassOutputs.above(outputs, 0);
 		if (location < 0) {
-			error(said.file(), said.line(), file + " has the outputs " +
-					PassOutputs.list(outputs) + "; tiles= names a pass with " +
-					"one");
+			error(said.file(), said.line(), "tiles= needs a pass with one " +
+					"output, and " + file + " has " +
+					PassOutputs.list(outputs));
 		} else if (node.vertex != null) {
 			error(said.file(), said.line(), "tiles= is of a pass that " +
 					"covers its target, and " +

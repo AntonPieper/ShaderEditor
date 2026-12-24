@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.plan;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -602,7 +603,7 @@ public class TilesTest {
 						"tiles=\"main.frag\""), BUSY),
 				List.of("write one of them", world(
 						"levels=3 tiles=\"busy.frag\""), BUSY),
-				List.of("tiles= names a pass with one", tiled, BUSY.replace(
+				List.of("tiles= needs a pass with one output, and busy.frag has o, p", tiled, BUSY.replace(
 						"out highp vec4 o;", "layout(location=0) out highp " +
 								"vec4 o;\nlayout(location=1) out highp vec4 " +
 								"p;")))) {
@@ -653,11 +654,49 @@ public class TilesTest {
 				"#pragma se pass tiles=\"busy.frag\"", "void main() {}"),
 				"busy.frag", "#pragma se pass size=2x2\nvoid main() {}\n");
 		assertEquals(path("main.frag"), refused.get(0).file());
-		assertTrue(refused.toString(), refused.get(0).message().contains(
-				"#version 300 es is needed"));
+		assertEquals(1, refused.get(0).line());
+		assertEquals("tiles= needs #version 300 es in the first line of " +
+				"this file", refused.get(0).message());
 		assertEquals(List.of(), refused(3, "main.frag", world(
 				"tiles=\"busy.frag\""), "busy.frag",
 				"#pragma se pass size=2x2\nvoid main() {}\n"));
+	}
+
+	// GL links two shaders of one version only.
+	@Test
+	public void theEnginesVertexShaderTakesTheVersionOfThePass() {
+		for (int version : new int[]{300, 310}) {
+			var errors = new ArrayList<ProjectDiagnostic>();
+			var plan = plan("main.frag", world("tiles=\"busy.frag\"")
+					.replace("300", "" + version), "busy.frag", BUSY);
+			var pass = plan.passes().get(plan.output());
+			var source = PlanSource.of(plan.programs().get(pass.program()),
+					310, List.of(), Tiles.of(pass), errors);
+			assertEquals(List.of(), errors);
+			assertNotNull(source);
+			assertTrue(source.vertex().startsWith("#version " + version +
+					" es\n"));
+			assertTrue(source.vertex().contains(Tiles.AREA));
+		}
+	}
+
+	@Test
+	public void aTunedNumberDrawsAllOnce() {
+		var screen = new Screen(false);
+		screen.engine = new FakeEngine(screen, prepare("main.frag", world(
+				"tiles=\"busy.frag\""), "busy.frag", BUSY), ALL,
+				List.of(new Tuning("se_tune0", Tuning.Type.FLOAT, .5)));
+		screen.drawAll();
+		screen.engine.resize(8, 8);
+		draw(screen);
+		draw(screen);
+		assertEquals(1, screen.parts);
+		screen.engine.runtime.applyTuning();
+		screen.drawAll();
+		draw(screen);
+		assertEquals(1, screen.parts);
+		draw(screen);
+		assertEquals(2, screen.parts);
 	}
 
 	@Test
