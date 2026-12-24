@@ -2,6 +2,8 @@ package de.markusfisch.android.shadereditor.git;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
 
 import android.app.Application;
 import android.view.View;
@@ -43,7 +45,6 @@ public class PullMessageTest {
 	private boolean opened;
 	private boolean readAgain;
 
-	// The bar with Cancel is still going away when the files are changed.
 	@Test
 	public void aCancelTooLateDoesNotKeepTheOldTextOnScreen()
 			throws Exception {
@@ -110,12 +111,14 @@ public class PullMessageTest {
 		Snackbar going = git.pull.bar;
 		View cancel = going.getView().findViewById(
 				com.google.android.material.R.id.snackbar_action);
-		until("another bar", () -> git.pull.bar != going);
+		until("no Cancel", () -> cancel.getVisibility() == View.GONE);
+		assertSame("a second one would wait for it", going, git.pull.bar);
 		cancel.performClick();
 		cancelled.release();
 		until("the files read again", () -> readAgain);
 		assertEquals("a there", Files.readString(
 				new File(here, "a.frag").toPath()));
+		assertNotSame(going, git.pull.bar);
 	}
 
 	private static void commit(Git author, File folder, String text)
