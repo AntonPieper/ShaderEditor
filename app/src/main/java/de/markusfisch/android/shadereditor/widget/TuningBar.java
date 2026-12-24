@@ -624,10 +624,8 @@ public class TuningBar extends LinearLayout {
 	// takes a view that is not opaque yet, or is under the keyboard, for one
 	// it cannot see.
 	private void focusRuler() {
-		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(this);
 		if (!focusing || tuned == null || getAlpha() < 1f || keyboardMoves ||
-				(insets != null && insets.isVisible(
-						WindowInsetsCompat.Type.ime()))) {
+				SoftKeyboard.isOpen(this)) {
 			return;
 		}
 		focusing = false;

@@ -19,9 +19,15 @@ import org.eclipse.jgit.lib.Constants;
 
 import java.io.File;
 import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Conflicts;
@@ -45,6 +51,9 @@ final class Deciding {
 	private record Found(String repository, @Nullable String url,
 			Merge.Look look) {
 	}
+
+	// Where the words of conflicts are reckoned: one long line takes long.
+	static Executor reckoner = Executors.newSingleThreadExecutor();
 
 	private final DrawerGit git;
 	private final Activity activity;
@@ -75,14 +84,29 @@ final class Deciding {
 	private boolean shows;
 	// Whether something can be undone where no conflict is.
 	private boolean undoes;
-	private View bar;
+	// The files of wordsOf, once read, and what they say of each block.
+	@Nullable
+	private Words words;
+	private List<Object> wordsOf = List.of();
+	// Those of the file shown, or null: what reckons for another stops.
+	@Nullable
+	private volatile List<Object> wanted;
+	private final Map<Words.Sides, Words.Reckoned> known = new HashMap<>();
+	private boolean reckons;
+	// Of each conflict of read: its lines, and what is known of them.
+	private final List<Words.Sides> sides = new ArrayList<>();
+	private Words.Reckoned[] reckoned = {};
+	// Whether the third button says Combine.
+	private boolean combines;
+	private DecidingBar bar;
 	private List<Object> shown = List.of();
 
 	Deciding(DrawerGit git) {
 		this.git = git;
 		activity = git.activity;
 		bands = new ConflictBands(activity, () -> shows &&
-				code.getDocument() == document ? conflicts : Conflicts.NONE);
+				code.getDocument() == document ? conflicts : Conflicts.NONE,
+				this::words);
 	}
 
 	/** As {@link DrawerGit#setShown}. */
@@ -111,6 +135,7 @@ final class Deciding {
 	private void leave() {
 		if (shows) {
 			shows = false;
+			wanted = null;
 			document.removeListener(listener);
 			code.setBands(null);
 		}
@@ -205,6 +230,16 @@ final class Deciding {
 				document.addListener(listener);
 			}
 			code.setBands(bands);
+			Merge.Conflict file = listed();
+			List<Object> of = Arrays.asList(path, file.base(),
+					file.phone() != null ? file.phone().id() : null,
+					file.there() != null ? file.there().id() : null);
+			if (!of.equals(wordsOf)) {
+				wordsOf = of;
+				words = null;
+				known.clear();
+			}
+			wanted = wordsOf;
 			read = null;
 			shown = List.of();
 			show();
@@ -226,8 +261,13 @@ final class Deciding {
 		if (bar != null || main == null) {
 			return bar != null;
 		}
-		bar = LayoutInflater.from(activity).inflate(
+		bar = (DecidingBar) LayoutInflater.from(activity).inflate(
 				R.layout.git_deciding_bar, main, false);
+		bar.setOnReleased(() -> {
+			if (shows) {
+				show();
+			}
+		});
 		main.addView(bar, main.indexOfChild(main.findViewById(
 				R.id.content_frame)) + 1);
 		ViewCompat.setOnApplyWindowInsetsListener(bar, (v, insets) -> {
@@ -241,7 +281,13 @@ final class Deciding {
 		main.getViewTreeObserver().addOnGlobalLayoutListener(this::place);
 		on(R.id.git_bar_phone, () -> keep(Conflicts.Side.OURS));
 		on(R.id.git_bar_there, () -> keep(Conflicts.Side.THEIRS));
-		on(R.id.git_bar_both, () -> keep(Conflicts.Side.BOTH));
+		on(R.id.git_bar_both, () -> {
+			if (combines) {
+				combine();
+			} else {
+				keep(Conflicts.Side.BOTH);
+			}
+		});
 		on(R.id.git_bar_up, () -> step(-1));
 		on(R.id.git_bar_down, () -> step(1));
 		on(R.id.git_bar_next, this::next);
@@ -284,12 +330,22 @@ final class Deciding {
 			// What is settled is text, but for what Undo brings back.
 			conflicts = listed().settled() ? ofMerge() : Conflicts.of(text);
 			code.bandsChanged();
+			sides.clear();
+			for (int i = 0; i < conflicts.count(); ++i) {
+				sides.add(sides(text, conflicts.get(i)));
+			}
+			reckoned = new Words.Reckoned[sides.size()];
+			reckon();
 		}
 		int at = conflicts.at(caretLine());
 		int count = conflicts.count();
 		int left = conflicts.left();
 		undoes = at < 0 && document.canUndo();
-		List<Object> now = List.of(at, count, left, undoes);
+		if (!bar.isHeld()) {
+			combines = at > -1 && reckoned[at] != null &&
+					reckoned[at].combined() != null;
+		}
+		List<Object> now = List.of(at, count, left, undoes, combines);
 		if (now.equals(shown)) {
 			return;
 		}
@@ -313,10 +369,24 @@ final class Deciding {
 				? R.string.git_save_next
 				: R.string.git_save_commit);
 		String there = git.lines.forge(repository);
-		this.<TextView>view(R.id.git_bar_there).setText(there);
+		// Set anew, it would put its icon at the edge until laid out again.
+		TextView theirs = view(R.id.git_bar_there);
+		if (!there.contentEquals(theirs.getText())) {
+			theirs.setText(there);
+		}
 		says(R.id.git_bar_phone, activity.getString(R.string.git_this_phone));
 		says(R.id.git_bar_there, there);
-		says(R.id.git_bar_both, activity.getString(R.string.git_both));
+		TextView third = view(R.id.git_bar_both);
+		String label = activity.getString(combines
+				? R.string.git_combine
+				: R.string.git_both);
+		if (!label.contentEquals(third.getText())) {
+			third.setText(label);
+		}
+		// "Keep: Combine" would say something else.
+		third.setContentDescription(combines
+				? label
+				: activity.getString(R.string.git_keep, label));
 		place();
 		visible(R.id.git_bar_up, count > 0);
 		visible(R.id.git_bar_down, count > 0);
@@ -343,6 +413,129 @@ final class Deciding {
 			first.post(() -> first.performAccessibilityAction(
 					AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
 		}
+	}
+
+	private static Words.Sides sides(Text text, Conflicts.Conflict c) {
+		return new Words.Sides(
+				Conflicts.side(text, c.start() + 1, c.base()),
+				Conflicts.side(text, c.middle() + 1, c.end()));
+	}
+
+	// What is known of the conflicts, and the rest asked for, off the main
+	// thread; what comes back is shown, and asks for what was typed since.
+	private void reckon() {
+		List<Words.Sides> missing = new ArrayList<>();
+		for (int i = 0; i < reckoned.length; ++i) {
+			reckoned[i] = behindBom(i, known.get(sides.get(i)));
+			if (reckoned[i] == null) {
+				missing.add(sides.get(i));
+			}
+		}
+		if (missing.isEmpty() || reckons) {
+			return;
+		}
+		reckons = true;
+		known.keySet().retainAll(new HashSet<>(sides));
+		List<Object> of = wordsOf;
+		Words files = words;
+		Merge.Conflict file = listed();
+		File folder = new File(git.library, repository);
+		reckoner.execute(() -> {
+			Words found = files;
+			Map<Words.Sides, Words.Reckoned> results = new HashMap<>();
+			try {
+				if (found == null) {
+					found = Merge.words(folder, file);
+				}
+				for (Words.Sides block : missing) {
+					if (!of.equals(wanted)) {
+						break;
+					}
+					results.put(block, found.reckon(block));
+				}
+			} catch (Repo.Failure | RuntimeException | OutOfMemoryError e) {
+				// Then nothing is said of them, and Both stays.
+				for (Words.Sides block : missing) {
+					results.put(block, Words.Reckoned.NONE);
+				}
+			}
+			Words read = found;
+			activity.runOnUiThread(() -> reckoned(of, read, results));
+		});
+	}
+
+	private void reckoned(List<Object> of, @Nullable Words files,
+			Map<Words.Sides, Words.Reckoned> results) {
+		reckons = false;
+		if (DrawerGit.screen != git) {
+			return;
+		}
+		if (of.equals(wordsOf)) {
+			words = files;
+			known.putAll(results);
+		}
+		if (shows) {
+			reckon();
+			show();
+			code.invalidate();
+		}
+	}
+
+	// A side is reckoned without the byte order mark that the text has before
+	// its first line, where the file had one.
+	@Nullable
+	private Words.Reckoned behindBom(int at, @Nullable Words.Reckoned of) {
+		if (of == null) {
+			return null;
+		}
+		Conflicts.Conflict c = conflicts.get(at);
+		return new Words.Reckoned(of.combined(),
+				behindBom(c.start() + 1, of.ours()),
+				behindBom(c.middle() + 1, of.theirs()));
+	}
+
+	private int[][] behindBom(int first, int[][] side) {
+		if (side.length == 0 || side[0] == null ||
+				!document.text().line(first).startsWith("\uFEFF")) {
+			return side;
+		}
+		int[][] moved = side.clone();
+		moved[0] = new int[side[0].length];
+		for (int i = 0; i < moved[0].length; ++i) {
+			moved[0][i] = side[0][i] + 1;
+		}
+		return moved;
+	}
+
+	// The words a side changed in line of the text shown, or null.
+	@Nullable
+	int[] words(int line) {
+		if (!shows || code.getDocument() != document) {
+			return null;
+		}
+		int at = conflicts.at(line);
+		if (at < 0 || reckoned[at] == null) {
+			return null;
+		}
+		Conflicts.Conflict c = conflicts.get(at);
+		Conflicts.Role role = conflicts.role(line);
+		int[][] side = role == Conflicts.Role.OURS ? reckoned[at].ours()
+				: role == Conflicts.Role.THEIRS ? reckoned[at].theirs()
+				: null;
+		int i = line - 1 - (role == Conflicts.Role.OURS
+				? c.start()
+				: c.middle());
+		return side != null && i < side.length ? side[i] : null;
+	}
+
+	private void combine() {
+		int at = conflicts.at(caretLine());
+		if (at < 0 || reckoned[at] == null || reckoned[at].combined() == null) {
+			return;
+		}
+		conflicts.decide(document, at, reckoned[at].combined(),
+				words != null && words.cut);
+		kept(activity.getString(R.string.git_combined));
 	}
 
 	// Those that this merge made. One begun by Git on a PC may name a branch:
@@ -399,14 +592,18 @@ final class Deciding {
 				: file.there();
 		conflicts.decide(document, from, to, side,
 				last != null && last.cut());
+		kept(activity.getString(R.string.git_kept, switch (side) {
+			case OURS -> activity.getString(R.string.git_this_phone);
+			case THEIRS -> git.lines.forge(repository);
+			case BOTH -> activity.getString(R.string.git_both);
+		}));
+	}
+
+	// Once a decision is in the text.
+	private void kept(String said) {
 		// The code above it stays where it is, unless that is out of sight.
 		code.bringCaretIntoView();
-		bar.announceForAccessibility(activity.getString(R.string.git_kept,
-				switch (side) {
-					case OURS -> activity.getString(R.string.git_this_phone);
-					case THEIRS -> git.lines.forge(repository);
-					case BOTH -> activity.getString(R.string.git_both);
-				}) + ". " +
+		bar.announceForAccessibility(said + ". " +
 				this.<TextView>view(R.id.git_bar_state).getText());
 	}
 

@@ -829,6 +829,7 @@
 	<string name="nav_delete_changed">已更改，将按现状删除，连同写入的内容：%s</string>
 	<string name="conflict_others">已存储的文件已更改，此处有未保存的文本：%s</string>
 	<string name="nav_changed_outside">已更改</string>
+	<string name="find_or_go_to">查找或转到行</string>
 	<string name="find">查找</string>
 	<string name="find_hint">查找</string>
 	<string name="find_close">关闭查找</string>
