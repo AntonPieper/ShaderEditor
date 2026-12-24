@@ -1082,10 +1082,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			if (!past.size().equals(target.size()) ||
 					!past.formats().equals(target.formats()) ||
 					past.locations() != target.read() ||
-					past.completed().length != Integer.bitCount(
-							target.read()) * target.levels()) {
-				return StateRefused.otherTarget(past, target.size(),
-						target.formats());
+					past.levels() != target.levels()) {
+				return StateRefused.otherTarget(past, target,
+						!plan.passes().get(pass).target().isFixed());
 			}
 		}
 		return left.isEmpty() ? null
@@ -1123,11 +1122,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		for (int pass : schedule.frame) {
-			var before = state.clocks.get(fileOf(pass));
-			if (clocks[pass] != null && before != null &&
-					before.fps == clocks[pass].fps &&
-					before.runs == clocks[pass].runs) {
-				clocks[pass] = before.copy();
+			if (clocks[pass] != null) {
+				clocks[pass] = PassClock.goOn(clocks[pass].fps,
+						clocks[pass].runs, state.clocks.get(fileOf(pass)),
+						state.clock);
 				if (!schedule.carries(pass)) {
 					clocks[pass].dueNow();
 				}

@@ -1016,4 +1016,7 @@
 	<string name="state_device">本设备无法复制此着色器所记住的纹理。</string>
 	<string name="state_other_shader">此状态来自另一个着色器，或此着色器的另一个版本：两者在 %1$s 上不同。</string>
 	<string name="state_other_target">此状态不匹配：%1$s 保存时为 %2$s，现在为 %3$s。</string>
+	<string name="state_overtaken">在此状态打开之前，已打开了其他内容。</string>
+	<string name="state_no_shader">此着色器无法运行，因此无法打开该状态。</string>
+	<string name="state_started_anew">本设备无法恢复该状态。着色器已重新开始。</string>
 </resources>

@@ -15,7 +15,6 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import java.io.ByteArrayInputStream;
@@ -39,11 +38,12 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 // What a file of a shader's state holds, and what is refused of one. That
-// an engine goes on from it: StateGoesOnTest.
+// an engine goes on from it: StateFromFileTest.
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class)
 public class ShaderStateFileTest {
 	private static final long MOST = 1 << 20;
+	private static final String FROM = "Tinderbox/main.frag";
 	// The magic number and the version.
 	private static final int HEAD = 12;
 
@@ -73,6 +73,8 @@ public class ShaderStateFileTest {
 		var back = read(bytes(state));
 		assertEquals(state.clock, back.clock);
 		assertEquals(state.sample, back.sample);
+		assertEquals(FROM, back.savedFrom());
+		assertNull(state.savedFrom());
 		var in = new FrameInputs();
 		back.clocks.get(ProjectPath.of("sim.frag")).write(in, 1);
 		assertEquals(2.5f, in.time, 0f);
@@ -137,7 +139,7 @@ public class ShaderStateFileTest {
 		assertRefused(R.string.state_damaged, bytes(new ShaderState(null,
 				null, List.of(once.pasts().get(0),
 				past(2, 2, 1, 2, Format.R8, false)), once.clocks, once.clock,
-				once.sample)));
+				once.sample, null)));
 	}
 
 	@Test
@@ -156,7 +158,7 @@ public class ShaderStateFileTest {
 		var state = state(past(64, 64, 1, 1, Format.RGBA8, false));
 		var store = new DirectoryProjectFiles(folder.getRoot());
 		var path = ProjectPath.of("Castle.state");
-		var refused = store.write(path, out -> ShaderStateFile.write(state,
+		var refused = store.write(path, out -> ShaderStateFile.write(state, FROM,
 				new OutputStream() {
 					private int left = 5000;
 
@@ -172,22 +174,47 @@ public class ShaderStateFileTest {
 				"I/O error: No space left on device"), refused);
 		assertEquals(0, folder.getRoot().list().length);
 
-		assertTrue(store.write(path, out -> ShaderStateFile.write(state, out),
+		assertTrue(store.write(path, out -> ShaderStateFile.write(state, FROM, out),
 				null) instanceof ProjectStore.Done);
 		var content = (ProjectFiles.Content) store.read(path);
 		assertArrayEquals(state.pasts().get(0).completed(),
 				read(content.bytes()).pasts().get(0).completed());
 	}
 
+	// Frames and runs wrap in the shader too, after days of a fast loop.
 	@Test
-	public void aPersonIsToldWhatDoesNotFit() {
-		var past = past(216, 480, 1, 1, Format.RGBA8, false);
-		assertEquals("This state does not fit: sim.frag was 216 × 480 rgba8 " +
-						"when it was saved and is 216 × 368 rgba16f now.",
-				StateRefused.otherTarget(past, new RenderPlan.Size(216, 368),
-								List.of(Format.RGBA16F))
-						.say(RuntimeEnvironment.getApplication()
-								.getResources()));
+	public void aCountPast31BitsComesBack() throws Exception {
+		var frame = new FrameInputs();
+		var clock = new PassClock(0, 1 << 30);
+		for (int i = 0; i < 3; ++i) {
+			clock.advance(frame);
+		}
+		var state = state(past(1, 1, 1, 1, Format.R8, false));
+		var file = bytes(new ShaderState(null, null, state.pasts(),
+				Map.of(ProjectPath.of("sim.frag"), clock),
+				new EngineInputs.Clock(2.5f, Integer.MIN_VALUE + 1,
+						Integer.MIN_VALUE, .25f, 1f, 9f, .5f, 0), 0, null));
+		var back = read(file);
+		assertEquals(Integer.MIN_VALUE + 1, back.clock.frame());
+		clock.advance(frame);
+		clock.write(frame, 0);
+		int next = frame.frame;
+		var on = PassClock.goOn(0, 1 << 30,
+				back.clocks.get(ProjectPath.of("sim.frag")), back.clock);
+		on.advance(frame);
+		on.write(frame, 0);
+		assertEquals(next, frame.frame);
+	}
+
+	@Test
+	public void aTargetIsNamedWithAllThatIsCompared() {
+		var size = new RenderPlan.Size(216, 480);
+		var one = List.of(Format.RGBA8);
+		assertEquals("216 × 480 rgba8", StateRefused.target(size, 1, one, 1));
+		assertEquals("216 × 480 1: rgba8 levels=3",
+				StateRefused.target(size, 2, one, 3));
+		assertEquals("216 × 480 0: rgba8, 2: r32ui", StateRefused.target(size,
+				5, List.of(Format.RGBA8, Format.R32UI), 1));
 	}
 
 	private static void assertRefused(int text, @NonNull byte[] file) {
@@ -230,7 +257,7 @@ public class ShaderStateFileTest {
 	private static byte[] bytes(@NonNull ShaderState state)
 			throws IOException {
 		var out = new ByteArrayOutputStream();
-		ShaderStateFile.write(state, out);
+		ShaderStateFile.write(state, FROM, out);
 		return out.toByteArray();
 	}
 
@@ -245,7 +272,7 @@ public class ShaderStateFileTest {
 		return new ShaderState(null, null, List.of(past),
 				Map.of(ProjectPath.of("sim.frag"), clock),
 				new EngineInputs.Clock(2.5f, 11, 10, .25f, 1f, 9f, .5f,
-						9000000000L), 512);
+						9000000000L), 512, null);
 	}
 
 	@NonNull

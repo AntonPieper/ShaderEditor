@@ -33,6 +33,16 @@ public final class ShaderState {
 			int locations,
 			@NonNull byte[][] completed,
 			@Nullable byte[][] older) {
+		int levels() {
+			return completed.length / formats.size();
+		}
+
+		// Each frame kept, as completed.
+		@NonNull
+		List<byte[][]> frames() {
+			return older != null ? List.of(completed, older)
+					: List.<byte[][]>of(completed);
+		}
 	}
 
 	// GL_HALF_FLOAT_OES and GL_HALF_FLOAT have these bytes a number.
@@ -53,6 +63,9 @@ public final class ShaderState {
 	// Of the passes that have one.
 	@NonNull
 	final Map<ProjectPath, PassClock> clocks;
+	// From a file: what the host said it was saved from.
+	@Nullable
+	private final String savedFrom;
 	@Nullable
 	private volatile List<Past> pasts;
 
@@ -62,13 +75,22 @@ public final class ShaderState {
 			@NonNull List<Past> pasts,
 			@NonNull Map<ProjectPath, PassClock> clocks,
 			@NonNull EngineInputs.Clock clock,
-			int sample) {
+			int sample,
+			@Nullable String savedFrom) {
 		this.world = world;
 		this.shader = shader;
 		this.pasts = List.copyOf(pasts);
 		this.clocks = clocks;
 		this.clock = clock;
 		this.sample = sample;
+		this.savedFrom = savedFrom;
+	}
+
+	// Such as "Tinderbox/main.frag", to be shown: a shader may have been
+	// renamed since, so nothing is refused by it. Null where no file is.
+	@Nullable
+	public String savedFrom() {
+		return savedFrom;
 	}
 
 	// Null once it was taken back.
@@ -85,10 +107,10 @@ public final class ShaderState {
 		var pasts = this.pasts;
 		long bytes = 0;
 		for (int i = 0; pasts != null && i < pasts.size(); ++i) {
-			var past = pasts.get(i);
-			for (int slot = 0; slot < past.completed.length; ++slot) {
-				bytes += past.completed[slot].length;
-				bytes += past.older != null ? past.older[slot].length : 0;
+			for (var frame : pasts.get(i).frames()) {
+				for (var texels : frame) {
+					bytes += texels.length;
+				}
 			}
 		}
 		return bytes;

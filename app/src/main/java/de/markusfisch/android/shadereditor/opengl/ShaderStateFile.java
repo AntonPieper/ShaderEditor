@@ -28,22 +28,29 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
  * stream, whose checksum tells a damaged file, the clocks, the passes with
  * a past and, in their order, the texels ShaderState.read() gives, low
  * byte first as on every Android device. Everything else is big-endian.
+ * Before the clocks stands which shader it was saved from, for a person.
  * What such a file says is trusted in nothing: whether it fits is decided
  * by the targets of the build that draws (PlanRuntime.refuses).
  */
 public final class ShaderStateFile {
 	private static final long MAGIC = 0x5345207374617465L; // "SE state"
 	private static final int VERSION = 1;
-	// More than any plan or device has.
-	private static final int MOST_PASSES = 4096;
+	// Larger than any device has.
 	private static final int LARGEST_SIZE = 1 << 16;
 
 	private ShaderStateFile() {
 	}
 
-	// Any thread but one that draws. Leaves out open. It may be done again
-	// when out fails, as for want of space.
-	public static void write(@NonNull ShaderState state,
+	// The bytes of texels a state may have, to be saved or opened: what is
+	// saved on a device can be opened there.
+	static long most() {
+		return Runtime.getRuntime().maxMemory() / 2;
+	}
+
+	// Any thread but one that draws. from names the shader as a person
+	// knows it, with its project: ShaderState.savedFrom(). Leaves out open.
+	// It may be done again when out fails, as for want of space.
+	public static void write(@NonNull ShaderState state, @NonNull String from,
 			@NonNull OutputStream out) throws IOException {
 		var pasts = state.pasts();
 		if (pasts == null) {
@@ -56,6 +63,7 @@ public final class ShaderStateFile {
 		try {
 			var packed = new DeflaterOutputStream(out, deflater, 1 << 14);
 			var data = new DataOutputStream(packed);
+			data.writeUTF(from);
 			var clock = state.clock;
 			data.writeFloat(clock.time());
 			data.writeInt(clock.frame());
@@ -80,17 +88,14 @@ public final class ShaderStateFile {
 				for (var format : past.formats()) {
 					data.writeUTF(format.name());
 				}
-				data.writeInt(past.completed().length /
-						past.formats().size());
+				data.writeInt(past.levels());
 				data.writeBoolean(past.older() != null);
 			}
 			for (var past : pasts) {
-				for (var texels : past.completed()) {
-					data.write(texels);
-				}
-				for (int i = 0; past.older() != null &&
-						i < past.older().length; ++i) {
-					data.write(past.older()[i]);
+				for (var frame : past.frames()) {
+					for (var texels : frame) {
+						data.write(texels);
+					}
 				}
 			}
 			packed.finish();
@@ -103,7 +108,7 @@ public final class ShaderStateFile {
 	@NonNull
 	public static ShaderState read(@NonNull InputStream in)
 			throws IOException, StateRefused {
-		return read(in, Runtime.getRuntime().maxMemory() / 2);
+		return read(in, most());
 	}
 
 	// most is how many bytes of texels are taken into memory.
@@ -142,18 +147,19 @@ public final class ShaderStateFile {
 	@NonNull
 	private static ShaderState unpack(@NonNull DataInputStream data,
 			long most) throws IOException, StateRefused {
-		var clock = new EngineInputs.Clock(number(data), count(data),
-				count(data), number(data), number(data), number(data),
+		var from = data.readUTF();
+		var clock = new EngineInputs.Clock(number(data), data.readInt(),
+				data.readInt(), number(data), number(data), number(data),
 				number(data), data.readLong());
 		int sample = count(data);
 		var clocks = new HashMap<ProjectPath, PassClock>();
-		for (int i = passes(data); i > 0; --i) {
+		for (int i = count(data); i > 0; --i) {
 			clocks.put(ProjectPath.of(data.readUTF()), PassClock.load(data));
 		}
 		var pasts = new ArrayList<ShaderState.Past>();
 		var files = new HashSet<ProjectPath>();
 		long bytes = 0;
-		for (int i = passes(data); i > 0; --i) {
+		for (int i = count(data); i > 0; --i) {
 			var file = ProjectPath.of(data.readUTF());
 			check(files.add(file));
 			var size = new RenderPlan.Size(data.readInt(), data.readInt());
@@ -173,7 +179,7 @@ public final class ShaderStateFile {
 			var past = new ShaderState.Past(file, size, formats, locations,
 					completed, older);
 			for (int slot = 0; slot < completed.length; ++slot) {
-				bytes += length(past, slot) * (older != null ? 2 : 1);
+				bytes += length(past, slot) * past.frames().size();
 			}
 			// Before the first of them is made.
 			if (bytes > most) {
@@ -182,32 +188,22 @@ public final class ShaderStateFile {
 			pasts.add(past);
 		}
 		for (var past : pasts) {
-			fill(data, past, past.completed());
-			if (past.older() != null) {
-				fill(data, past, past.older());
+			for (var frame : past.frames()) {
+				for (int slot = 0; slot < frame.length; ++slot) {
+					frame[slot] = new byte[(int) length(past, slot)];
+					data.readFully(frame[slot]);
+				}
 			}
 		}
 		// Reads on to the checksum.
 		check(data.read() == -1 && !pasts.isEmpty());
-		return new ShaderState(null, null, pasts, clocks, clock, sample);
-	}
-
-	private static void fill(@NonNull DataInputStream data,
-			@NonNull ShaderState.Past past, @NonNull byte[][] texels)
-			throws IOException, StateRefused {
-		for (int slot = 0; slot < texels.length; ++slot) {
-			long length = length(past, slot);
-			if (length > Integer.MAX_VALUE) {
-				throw StateRefused.tooLarge();
-			}
-			texels[slot] = new byte[(int) length];
-			data.readFully(texels[slot]);
-		}
+		return new ShaderState(null, null, pasts, clocks, clock, sample,
+				from);
 	}
 
 	// Of the texels at slot, an out variable read and a level of it.
 	private static long length(@NonNull ShaderState.Past past, int slot) {
-		int levels = past.completed().length / past.formats().size();
+		int levels = past.levels();
 		var size = past.size().level(slot % levels);
 		var format = past.formats().get(slot / levels);
 		return (long) size.width() * size.height() * format.channels *
@@ -222,13 +218,6 @@ public final class ShaderStateFile {
 			}
 		}
 		throw StateRefused.damaged();
-	}
-
-	private static int passes(@NonNull DataInputStream data)
-			throws IOException, StateRefused {
-		int count = count(data);
-		check(count <= MOST_PASSES);
-		return count;
 	}
 
 	static int count(@NonNull DataInputStream data)

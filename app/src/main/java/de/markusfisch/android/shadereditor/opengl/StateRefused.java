@@ -18,6 +18,8 @@ public final class StateRefused extends Exception {
 	@StringRes
 	final int text;
 	private final Object[] args;
+	// Whether the size that comes next may take it.
+	boolean bySize;
 
 	private StateRefused(@StringRes int text, Object... args) {
 		this.text = text;
@@ -57,6 +59,29 @@ public final class StateRefused extends Exception {
 		return new StateRefused(R.string.state_too_large);
 	}
 
+	// The state goes on nowhere, as another shader or text was set, another
+	// state asked for, or the view went: nothing to tell a person.
+	public boolean isOvertaken() {
+		return text == R.string.state_overtaken;
+	}
+
+	@NonNull
+	static StateRefused overtaken() {
+		return new StateRefused(R.string.state_overtaken);
+	}
+
+	// The shader it is for does not run.
+	@NonNull
+	static StateRefused noShader() {
+		return new StateRefused(R.string.state_no_shader);
+	}
+
+	// Found out too late to keep what ran.
+	@NonNull
+	static StateRefused startedAnew() {
+		return new StateRefused(R.string.state_started_anew);
+	}
+
 	@NonNull
 	static StateRefused device() {
 		return new StateRefused(R.string.state_device);
@@ -68,19 +93,32 @@ public final class StateRefused extends Exception {
 		return new StateRefused(R.string.state_other_shader, file);
 	}
 
+	// follows: the target has the size of the screen.
 	@NonNull
 	static StateRefused otherTarget(@NonNull ShaderState.Past was,
-			@NonNull RenderPlan.Size size, @NonNull List<Format> formats) {
-		return new StateRefused(R.string.state_other_target, was.file(),
-				target(was.size(), was.formats()), target(size, formats));
+			@NonNull PassTarget is, boolean follows) {
+		var refused = new StateRefused(R.string.state_other_target, was.file(),
+				target(was.size(), was.locations(), was.formats(),
+						was.levels()),
+				target(is.size(), is.read(), is.formats(), is.levels()));
+		refused.bySize = follows && !was.size().equals(is.size());
+		return refused;
 	}
 
-	private static String target(RenderPlan.Size size, List<Format> formats) {
+	// All that is compared: the size, each output read, by its location
+	// but for the first alone, and levels= as it is written.
+	@NonNull
+	static String target(@NonNull RenderPlan.Size size, int locations,
+			@NonNull List<Format> formats, int levels) {
 		var text = new StringBuilder(size.width() + " × " + size.height());
-		for (int i = 0; i < formats.size(); ++i) {
-			text.append(i > 0 ? ", " : " ").append(
-					formats.get(i).name().toLowerCase(Locale.ROOT));
+		for (int slot = 0, at = 0; slot < formats.size(); ++at) {
+			if ((locations & 1 << at) != 0) {
+				text.append(slot > 0 ? ", " : " ")
+						.append(locations != 1 ? at + ": " : "")
+						.append(formats.get(slot++).name()
+								.toLowerCase(Locale.ROOT));
+			}
 		}
-		return text.toString();
+		return text.append(levels > 1 ? " levels=" + levels : "").toString();
 	}
 }
