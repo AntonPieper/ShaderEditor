@@ -765,6 +765,32 @@ class GlDevice {
 		GLES20.glUseProgram(programId);
 	}
 
+	// What the engine wrote into program is zero again, as after a link;
+	// its samplers keep their units.
+	void clearUniforms(@NonNull GlProgram program) {
+		useProgram(program);
+		for (var uniform : program.getUniforms().values()) {
+			int location = uniform.location();
+			int size = uniform.size();
+			var zeros = new float[9 * size];
+			switch (uniform.type()) {
+				case GLES20.GL_INT, GLES20.GL_BOOL -> uniform1i(location, 0);
+				case GLES20.GL_FLOAT -> uniform1f(location, 0f);
+				case GLES20.GL_FLOAT_VEC2, GLES20.GL_BOOL_VEC2 ->
+						uniform2fv(location, size, zeros);
+				case GLES20.GL_FLOAT_VEC3, GLES20.GL_BOOL_VEC3 ->
+						uniform3fv(location, size, zeros);
+				case GLES20.GL_FLOAT_VEC4, GLES20.GL_BOOL_VEC4 ->
+						uniform4fv(location, size, zeros);
+				case GLES20.GL_FLOAT_MAT2 -> uniformMatrix2fv(location, zeros);
+				case GLES20.GL_FLOAT_MAT3 -> uniformMatrix3fv(location, zeros);
+				default -> {
+					// A sampler, or of a type the engine never writes.
+				}
+			}
+		}
+	}
+
 	int getUniformLocation(@NonNull GlProgram program, @NonNull String name) {
 		GlUniform uniform = program.getUniforms().get(name);
 		return uniform != null ? uniform.location() : -1;
