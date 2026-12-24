@@ -160,12 +160,13 @@ final class WordDefinition {
 			case JUMP -> {
 				BuiltTrees.Place place = definition.places().get(0);
 				String to = Objects.toString(place.file(), WordUses.ONE);
-				host.jump(to.equals(file) ? null : to, place.line() + 1,
-						place.start(), null);
-				// On its own declaration, so the move is not silent.
-				if (doubt != null || step == Step.USES) {
-					tell(doubt != null ? doubt
-							: context.getString(R.string.definition_here, word));
+				if (!to.equals(file)) {
+					host.look(to, place.line() + 1, place.start(), doubt);
+					return;
+				}
+				host.jump(null, place.line() + 1, place.start(), null);
+				if (doubt != null) {
+					tell(doubt);
 				}
 			}
 		}

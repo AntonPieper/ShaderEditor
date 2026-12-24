@@ -665,6 +665,8 @@
 	<string name="docs_variable">Переменная</string>
 	<string name="a11y_definition_of">К определению %1$s</string>
 	<string name="definition">Определение</string>
+	<string name="look_edit">Изменить</string>
+	<string name="look_close">Закрыть</string>
 	<plurals name="definitions">
 		<item quantity="one">%1$d определение</item>
 		<item quantity="few">%1$d определения</item>
@@ -674,7 +676,6 @@
 	<string name="definition_guess">Где объявлен %1$s, зависит от #if, который решает только устройство</string>
 	<string name="definition_or_language">Здесь %1$s может быть и встроенным</string>
 	<string name="definition_unbuilt">%1$s не найти, пока файлы шейдера не сходятся</string>
-	<string name="definition_here">Здесь объявлен %1$s</string>
 	<string name="definition_not_compiled">%1$s здесь не компилируется</string>
 	<string name="definition_not_compiled_guess">%1$s, возможно, здесь не компилируется: это решает #if на устройстве</string>
 	<string name="definition_broken">Пока в коде ошибки, не понять, где объявлен %1$s</string>
