@@ -167,7 +167,14 @@ public class StateSwapTest {
 		world.turn();
 		world.library().onFrame();
 		world.work();
-		world.states().act();
+		// A tap on it, which takes the message away.
+		Snackbar message = StateWorld.field(world.states(), "said");
+		message.getView().findViewById(
+				com.google.android.material.R.id.snackbar_action)
+				.performClick();
+		world.work();
+		Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1));
+		assertFalse(message.isShownOrQueued());
 		world.view.gives(States.of(7));
 		world.work();
 		world.view.started.get(0).onStarted(sideways());
