@@ -41,7 +41,10 @@ public final class Previews implements PictureStore.Follower {
 	 */
 	public static final String NOT_CAPTURED = "bundled";
 
-	private static final int MAGIC = 0x53455032;
+	private static final int MAGIC = 0x53455033;
+	// As earlier versions wrote them, forced to disk and without the
+	// length of the picture.
+	private static final int UNSIZED = 0x53455032;
 	private static final String SUFFIX = ".preview";
 	private static final char[] HEX = "0123456789abcdef".toCharArray();
 
@@ -131,12 +134,18 @@ public final class Previews implements PictureStore.Follower {
 		try (DataInputStream in = new DataInputStream(
 				new FileInputStream(file))) {
 			// A file named alike that is of another path is not shown.
-			if (in.readInt() != MAGIC ||
+			int magic = in.readInt();
+			if (magic != MAGIC && magic != UNSIZED ||
 					!in.readUTF().equals(path.toString())) {
 				return null;
 			}
 			String revision = in.readUTF();
-			return new Picture(StateFile.read(in, file.length()), revision);
+			int length = magic == MAGIC ? in.readInt() : -1;
+			byte[] png = StateFile.read(in, file.length());
+			// One cut short is none, and so made again.
+			return length < 0 || length == png.length
+					? new Picture(png, revision)
+					: null;
 		} catch (IOException e) {
 			return null;
 		}
@@ -167,6 +176,7 @@ public final class Previews implements PictureStore.Follower {
 			out.writeInt(MAGIC);
 			out.writeUTF(path.toString());
 			out.writeUTF(revision != null ? revision : "");
+			out.writeInt(png.length);
 			out.write(png);
 		} catch (IOException e) {
 			return false;
@@ -179,9 +189,9 @@ public final class Previews implements PictureStore.Follower {
 	 * and the picture of every file under it, is kept for where the
 	 * file is now, or removed. Return whether none is left behind.
 	 * <p>
-	 * Nothing is forced to disk: a picture that a crash loses is made
-	 * again when its shader runs, and one names its path, so none can
-	 * turn into another's.
+	 * Nothing is forced to disk: a picture that a crash loses or cuts
+	 * short counts as none and is made again when its shader runs, and
+	 * one names its path, so none can turn into another's.
 	 */
 	@Override
 	public boolean follow(Journal.Move move) {
@@ -226,7 +236,8 @@ public final class Previews implements PictureStore.Follower {
 	private static ProjectPath path(File file) {
 		try (DataInputStream in = new DataInputStream(
 				new BufferedInputStream(new FileInputStream(file), 256))) {
-			if (in.readInt() != MAGIC) {
+			int magic = in.readInt();
+			if (magic != MAGIC && magic != UNSIZED) {
 				return null;
 			}
 			ProjectParseResult<ProjectPath> path =

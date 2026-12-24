@@ -9,10 +9,12 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.DataOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.lang.reflect.Method;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.HashMap;
@@ -97,19 +99,44 @@ public class PreviewsFollowTest {
 				previews.get(path("New.frag")).png());
 	}
 
-	// What a power loss can leave of one not forced to disk: it shows as
-	// none or as a cut one of its own path, and follows as any.
+	// What a power loss can leave of one not forced to disk: cut anywhere
+	// it shows as none, so that it is made again, and follows as any.
 	@Test
-	public void aPictureCutShortHoldsNothingUp() throws IOException {
+	public void aPictureCutShortIsNone() throws IOException {
+		Previews previews = previews();
+		for (int length : new int[]{0, 3, 12, 6000, -1}) {
+			assertTrue(previews.put(path("a.frag"), "r", PNG));
+			File file = new File(temp.getRoot(), "previews").listFiles()[0];
+			try (RandomAccessFile cut = new RandomAccessFile(file, "rw")) {
+				cut.setLength(length < 0 ? cut.length() - 1 : length);
+			}
+			assertNull(previews.get(path("a.frag")));
+			assertTrue(previews.follow(move("a.frag", "b.frag")));
+			assertNull(previews.get(path("b.frag")));
+		}
+		assertTrue(previews.put(path("b.frag"), "r", PNG));
+		assertArrayEquals(PNG, previews.get(path("b.frag")).png());
+	}
+
+	// Kept by a version that wrote no length.
+	@Test
+	public void aPictureOfAnEarlierVersionIsShownAndFollows()
+			throws IOException {
 		Previews previews = previews();
 		previews.put(path("a.frag"), "r", PNG);
 		File file = new File(temp.getRoot(), "previews").listFiles()[0];
-		Files.write(file.toPath(), new byte[0]);
-		assertNull(previews.get(path("a.frag")));
+		try (DataOutputStream out = new DataOutputStream(
+				new FileOutputStream(file))) {
+			out.writeInt(0x53455032);
+			out.writeUTF("a.frag");
+			out.writeUTF("r");
+			out.write(Pictures.png(4));
+		}
+		assertArrayEquals(Pictures.png(4),
+				previews.get(path("a.frag")).png());
 		assertTrue(previews.follow(move("a.frag", "b.frag")));
-		assertNull(previews.get(path("b.frag")));
-		assertTrue(previews.put(path("b.frag"), "r", PNG));
-		assertArrayEquals(PNG, previews.get(path("b.frag")).png());
+		assertArrayEquals(Pictures.png(4),
+				previews.get(path("b.frag")).png());
 	}
 
 	// A file that went without the app knowing left its picture, and a
