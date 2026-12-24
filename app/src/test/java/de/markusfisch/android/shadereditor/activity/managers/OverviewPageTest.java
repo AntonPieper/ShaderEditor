@@ -457,6 +457,40 @@ public class OverviewPageTest {
 		assertClosed();
 	}
 
+	// As after another font size, language or a split screen.
+	@Test
+	public void aScreenMadeAnewUprightShowsTheListWhereItStood()
+			throws IOException {
+		start(200);
+		listTop();
+		for (float font : new float[]{1.3f, 2f, 1f}) {
+			RuntimeEnvironment.setFontScale(font);
+			screen.recreate();
+			insets(48, 0);
+			settle();
+			assertAtList("font " + font);
+			assertSeen("font " + font);
+			assertFalse("font " + font, rowsOnScreen().isEmpty());
+		}
+		rows().scrollBy(0, dp(1500));
+		settle();
+		Row seen = seen();
+		RuntimeEnvironment.setFontScale(1.1f);
+		screen.recreate();
+		insets(48, 0);
+		settle();
+		assertAtList("deep");
+		assertSeen("deep");
+		assertTrue(rowsOnScreen().contains(seen.key()));
+	}
+
+	// Rows can be there and be cut away.
+	private void assertSeen(String is) {
+		View lists = view(R.id.navigation_lists);
+		assertEquals(is, new android.graphics.Rect(0, 0, lists.getWidth(),
+				lists.getHeight()), lists.getClipBounds());
+	}
+
 	@Test
 	public void anyNumberOfShadersFillsThePage() throws IOException {
 		for (int number : new int[]{0, 1, 500}) {

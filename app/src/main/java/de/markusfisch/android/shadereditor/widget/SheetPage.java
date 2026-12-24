@@ -509,6 +509,10 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			}
 			lists.measure(inside, exactly(whole - begins));
 			clip.set(-bars.left, 0, width, whole - begins);
+			if (clipped) {
+				// It took a copy, before a turn's first measuring an empty one.
+				lists.setClipBounds(clip);
+			}
 			tone.measure(across, exactly(first));
 		}
 		plain.measure(across, exactly(whole));
