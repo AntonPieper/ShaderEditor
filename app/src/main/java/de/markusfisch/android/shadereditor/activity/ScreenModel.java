@@ -1,8 +1,10 @@
 package de.markusfisch.android.shadereditor.activity;
 
 import android.app.Application;
+import android.os.Bundle;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.lifecycle.viewmodel.ViewModelInitializer;
@@ -28,6 +30,8 @@ public final class ScreenModel extends ViewModel {
 
 	@NonNull
 	private final ProjectHolds.Shared holds;
+	@Nullable
+	private Bundle left;
 
 	public ScreenModel(@NonNull ProjectHolds.Shared holds) {
 		this.holds = holds;
@@ -36,6 +40,20 @@ public final class ScreenModel extends ViewModel {
 	@NonNull
 	public ProjectHolds.Shared holds() {
 		return holds;
+	}
+
+	/**
+	 * The state of the screen before as it went, or null for the first:
+	 * only that one reads what Android saved, which is older when a file
+	 * came while the screen was stopped.
+	 */
+	@Nullable
+	public Bundle left() {
+		return left;
+	}
+
+	public void setLeft(@NonNull Bundle left) {
+		this.left = left;
 	}
 
 	@Override

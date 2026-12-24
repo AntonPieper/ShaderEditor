@@ -129,6 +129,8 @@ public final class LibraryScreen implements ShaderScreen {
 	// The row of pictures the shader's name opens.
 	private StepRow steps;
 	@NonNull
+	private final ScreenModel model;
+	@NonNull
 	private final ProjectHolds holds;
 	@Nullable
 	private ProjectFileManager files;
@@ -293,6 +295,7 @@ public final class LibraryScreen implements ShaderScreen {
 		this.navigationManager = navigationManager;
 		this.dataSource = dataSource;
 		this.host = host;
+		this.model = model;
 		holds = new ProjectHolds(model.holds());
 		links = new ProjectLinks(activity, holds,
 				new ProjectLinks.Host() {
@@ -651,7 +654,7 @@ public final class LibraryScreen implements ShaderScreen {
 						ShaderScreen.SAVED_NOTICE_MILLIS));
 		// Nothing is open until the start shows a file: no database shader
 		// stands in for it.
-		open = nothing(OpenState.Kind.STARTING);
+		open = nothing(OpenState.STARTING);
 		shaderManager.setOnShownListener(() -> {
 			steps.clear();
 			back.opened();
@@ -695,15 +698,16 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Override
-	public void start(@Nullable Bundle state, @Nullable Intent intent) {
+	public void start(@Nullable Bundle saved, @Nullable Intent intent) {
+		Bundle state = saved != null ? latest(saved) : null;
 		// The library's file would replace incoming text. A file still being
 		// read comes back with the state.
 		boolean linked = state == null && openLinked(intent);
 		boolean openedText = state == null && !linked &&
 				shaderManager.handleSendText(intent);
-		restored = state != null
-				? OpenState.decode(state.getString(OPEN))
-				: null;
+		restored = state == null
+				? null
+				: OpenState.decode(state.getString(OPEN));
 		asksImportAgain = state != null && state.getBoolean(ASKS_IMPORT);
 		if (state != null) {
 			var pass = state.getString(PASS_SHOWN);
@@ -722,9 +726,9 @@ public final class LibraryScreen implements ShaderScreen {
 		// Nothing stands where the code is until what was open is back, or the
 		// start has shown a file.
 		open = nothing(restored != null &&
-				restored.kind() == OpenState.Kind.MOVING
-				? OpenState.Kind.MOVING
-				: OpenState.Kind.STARTING);
+				(restored.isFile() || restored.showsLibrary())
+				? restored
+				: OpenState.STARTING);
 		showOpen();
 		startLibrary(show);
 		libraryAdd.resume();
@@ -736,13 +740,20 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Override
-	public void onRestoreInstanceState(@NonNull Bundle state) {
+	public void onRestoreInstanceState(@NonNull Bundle saved) {
+		Bundle state = latest(saved);
 		shaderManager.restorePendingImport(state);
 		updateDialogs = UpdatingLibrary.Dialogs.restore(activity, drawer,
 				updatingLibrary, state);
 		steps.restore(state.getBoolean(STEPS_OPEN),
 				restored != null ? restored.key() : null,
 				restored != null ? restored.path() : null);
+		if (!state.getBoolean(ShaderScreen.CODE_VISIBLE, true)) {
+			// Hidden again as what was open shows, or what the start shows.
+			eye.restore(restored != null && restored.isFile()
+					? restored.key() + "/" + restored.path()
+					: "");
+		}
 		if (restored != null && restored.isFile()) {
 			back.restore(BundleCompat.getParcelableArrayList(state,
 					PAGE_BACK, Bundle.class));
@@ -763,16 +774,14 @@ public final class LibraryScreen implements ShaderScreen {
 				restored.kind() == OpenState.Kind.NOTHING) {
 			settle();
 		}
-		// Not that far yet: the start shows what the library shows.
-		if (!state.getBoolean(ShaderScreen.CODE_VISIBLE, true)) {
-			if (open.hasText()) {
-				uiManager.toggleCodeVisibility();
-			} else {
-				eye.restore(restored != null && restored.isFile()
-						? restored.key() + "/" + restored.path()
-						: "");
-			}
-		}
+		// Else not that far yet: the start shows what the library shows.
+	}
+
+	// All of it from one screen at one time.
+	@NonNull
+	private Bundle latest(@NonNull Bundle saved) {
+		Bundle left = model.left();
+		return left != null ? left : saved;
 	}
 
 	@Override
@@ -805,11 +814,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onPostCreate() {
-		// A file that comes back keeps its title until it is shown.
-		if (open.hasText() || restored == null ||
-				restored.showsLibrary()) {
-			showOpenTitle();
-		}
+		showOpenTitle();
 	}
 
 	@Override
@@ -880,6 +885,9 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onDestroy() {
+		Bundle left = new Bundle();
+		onSaveInstanceState(left);
+		model.setLeft(left);
 		holds.end();
 		destroyed = true;
 		if (libraryPicking != null) {
@@ -976,7 +984,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private void linkMissing() {
 		if (!destroyed && open instanceof NothingOpen &&
 				libraryStart != null) {
-			open = nothing(OpenState.Kind.STARTING);
+			open = nothing(OpenState.STARTING);
 			showOpen();
 			libraryStart.showStart();
 		}
@@ -1639,7 +1647,7 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onMoving() {
 						if (waits()) {
-							open = nothing(OpenState.Kind.MOVING);
+							open = nothing(OpenState.MOVING);
 							showOpenTitle();
 						}
 					}
@@ -2364,7 +2372,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private void showNoFile() {
 		steps.clear();
 		shaderManager.deselect();
-		open = nothing(OpenState.Kind.NOTHING);
+		open = nothing(OpenState.NOTHING);
 		forgetHeldMessage();
 		showOpen();
 		settlePasses(null);
@@ -2476,8 +2484,11 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@NonNull
-	private NothingOpen nothing(@NonNull OpenState.Kind kind) {
-		return new NothingOpen(UserFilesProvider.TITLE, kind);
+	private NothingOpen nothing(@NonNull OpenState state) {
+		// A file that comes back has its title until it is shown.
+		return new NothingOpen(state.isFile()
+				? ProjectPath.parse(state.path()).value().getFileName()
+				: UserFilesProvider.TITLE, state);
 	}
 
 	private boolean waits() {
@@ -2508,7 +2519,7 @@ public final class LibraryScreen implements ShaderScreen {
 	// If the start showed nothing, the screen says that nothing is open.
 	private void settle() {
 		if (open instanceof NothingOpen) {
-			open = nothing(OpenState.Kind.NOTHING);
+			open = nothing(OpenState.NOTHING);
 		}
 		showOpen();
 	}
@@ -2516,7 +2527,7 @@ public final class LibraryScreen implements ShaderScreen {
 	// The database shader that was open is gone: what the library showed
 	// last comes in its place, or nothing.
 	private void showLibraryFile() {
-		open = nothing(OpenState.Kind.STARTING);
+		open = nothing(OpenState.STARTING);
 		showOpen();
 		libraryStart.show();
 	}
