@@ -1583,12 +1583,15 @@ public final class PassesSheet {
 		return FrameParts.of(files, costs, frameNanos(), colors);
 	}
 
-	// A tap on the part of a row is one on the row.
+	// A tap on the part of a row is one on the row, which may be out of
+	// view, also when it is the one chosen already.
 	private void showRow(int r) {
 		var rows = state.passes.rows();
 		if (r < rows.size() && rows.get(r).drawn()) {
 			var row = rows.get(r);
 			show(row.output() ? null : row.file(), true);
+			OneShotPreDrawListener.add(list, this::revealGrown);
+			list.invalidate();
 		}
 	}
 

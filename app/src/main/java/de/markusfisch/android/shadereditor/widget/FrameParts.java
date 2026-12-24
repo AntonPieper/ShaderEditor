@@ -5,8 +5,10 @@ import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
@@ -41,42 +43,42 @@ public record FrameParts(
 
 	/** Which pass has which colour: it stays while others come and go. */
 	public static final class Colors {
+		// The colour each pass had last, also one that is small now.
 		private final Map<ProjectPath, Integer> slots = new HashMap<>();
+		// Those that had one when times were known last.
+		private final Set<ProjectPath> colored = new HashSet<>();
 
 		public void clear() {
 			slots.clear();
+			colored.clear();
 		}
 
 		// The colours of files by their shares of the bar.
 		@NonNull
 		private int[] of(@NonNull List<ProjectPath> files,
 				@NonNull double[] shares) {
-			int[] result = new int[shares.length];
-			int own = 0;
+			var result = new int[shares.length];
+			boolean known = false;
+			for (int i = 0; i < shares.length; ++i) {
+				result[i] = shares[i] > 0 ? SMALL : NONE;
+				known |= shares[i] > 0;
+			}
+			if (!known) {
+				// A build tells no times for a moment.
+				return result;
+			}
+			boolean[] own = choose(files, shares);
+			colored.clear();
 			for (int i = 0; i < shares.length; ++i) {
 				Integer slot = slots.get(files.get(i));
-				boolean keeps = slot != null && shares[i] >= KEPT;
-				result[i] = keeps ? slot : shares[i] > 0 ? SMALL : NONE;
-				own += keeps ? 1 : 0;
-			}
-			// With more than there are colours the longest have one; they get
-			// them from top to bottom.
-			var added = new boolean[shares.length];
-			for (; own < COLORS; ++own) {
-				int longest = -1;
-				for (int i = 0; i < shares.length; ++i) {
-					if (result[i] == SMALL && !added[i] && shares[i] >= OWN &&
-							(longest < 0 || shares[i] > shares[longest])) {
-						longest = i;
-					}
+				if (own[i]) {
+					colored.add(files.get(i));
+					result[i] = slot != null ? slot : SMALL;
 				}
-				if (longest < 0) {
-					break;
-				}
-				added[longest] = true;
 			}
+			// The new ones get theirs from top to bottom.
 			for (int i = 0; i < shares.length; ++i) {
-				if (added[i]) {
+				if (own[i] && result[i] == SMALL) {
 					result[i] = free(result);
 					slots.put(files.get(i), result[i]);
 				}
@@ -84,7 +86,46 @@ public record FrameParts(
 			return result;
 		}
 
-		// A colour no pass had, else one of a pass that is small now.
+		// Which passes have a colour: those that had one and are not too
+		// small for it, then the longest others. With all given away, one
+		// that is clearly longer takes that of the shortest.
+		@NonNull
+		private boolean[] choose(@NonNull List<ProjectPath> files,
+				@NonNull double[] shares) {
+			var own = new boolean[shares.length];
+			int count = 0;
+			for (int i = 0; i < shares.length; ++i) {
+				own[i] = shares[i] >= KEPT && colored.contains(files.get(i));
+				count += own[i] ? 1 : 0;
+			}
+			while (true) {
+				int longest = -1;
+				int shortest = -1;
+				for (int i = 0; i < shares.length; ++i) {
+					if (own[i]) {
+						if (shortest < 0 || shares[i] < shares[shortest]) {
+							shortest = i;
+						}
+					} else if (shares[i] >= OWN &&
+							(longest < 0 || shares[i] > shares[longest])) {
+						longest = i;
+					}
+				}
+				if (longest < 0) {
+					return own;
+				}
+				if (count < COLORS) {
+					++count;
+				} else if (shares[longest] > shares[shortest] + OWN - KEPT) {
+					own[shortest] = false;
+				} else {
+					return own;
+				}
+				own[longest] = true;
+			}
+		}
+
+		// A colour no pass had, else one of a pass that has none now.
 		private int free(@NonNull int[] used) {
 			for (int slot = 0; slot < COLORS; ++slot) {
 				if (!slots.containsValue(slot)) {
@@ -95,13 +136,7 @@ public record FrameParts(
 			while (contains(used, slot)) {
 				++slot;
 			}
-			ProjectPath before = null;
-			for (var entry : slots.entrySet()) {
-				if (entry.getValue() == slot) {
-					before = entry.getKey();
-				}
-			}
-			slots.remove(before);
+			slots.values().remove(slot);
 			return slot;
 		}
 

@@ -67,6 +67,34 @@ public class FramePartsTest {
 				of(100, 1, 5, 11, 12, 13, 6, 14, 15).slots());
 	}
 
+	// Seven at about the same length do not take turns.
+	@Test
+	public void oneThatGrowsTakesTheColourOfTheShortest() {
+		assertArrayEquals(new int[]{0, 1, 2, 3, 4, 5, NONE},
+				of(100, 6, 6, 5, 6, 6, 6, 0).slots());
+		assertArrayEquals(new int[]{0, 1, 2, 3, 4, 5, SMALL},
+				of(1000, 60, 60, 50, 60, 60, 60, 69).slots());
+		assertArrayEquals(new int[]{0, 1, SMALL, 3, 4, 5, 2},
+				of(100, 3, 3, 2, 3, 3, 3, 60).slots());
+		// Two at once, and the one before has to be longer by as much.
+		assertArrayEquals(new int[]{SMALL, 1, 0, 3, 4, 5, 2},
+				of(100, 3, 6, 9, 6, 6, 6, 60).slots());
+		assertArrayEquals(new int[]{SMALL, 1, 0, 3, 4, 5, 2},
+				of(100, 7, 6, 9, 6, 6, 6, 50).slots());
+	}
+
+	// Else one that wavers about 2 % would blink.
+	@Test
+	public void aLostColourComesBackFromFourPercentOnly() {
+		assertArrayEquals(new int[]{0, 1}, of(100, 10, 5).slots());
+		assertArrayEquals(new int[]{0, SMALL}, of(100, 10, 1).slots());
+		assertArrayEquals(new int[]{0, SMALL}, of(100, 10, 3).slots());
+		assertArrayEquals(new int[]{0, 1}, of(100, 10, 4).slots());
+		// Without times for a moment nothing is lost.
+		assertArrayEquals(new int[]{NONE, NONE}, of(100, 0, 0).slots());
+		assertArrayEquals(new int[]{0, 1}, of(100, 10, 3).slots());
+	}
+
 	@Test
 	public void aTapFindsAPartNearIt() {
 		var parts = of(100, 4, 50, 3);

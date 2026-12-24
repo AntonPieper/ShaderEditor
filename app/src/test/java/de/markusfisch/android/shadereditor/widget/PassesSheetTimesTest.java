@@ -10,6 +10,7 @@ import android.app.Application;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.GradientDrawable;
+import android.provider.Settings;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -22,6 +23,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
@@ -257,6 +259,37 @@ public class PassesSheetTimesTest {
 		touch(bar(), MotionEvent.ACTION_DOWN, x);
 		touch(bar(), MotionEvent.ACTION_UP, x);
 		assertTrue(row(1).isActivated());
+	}
+
+	// Also a second time, after the list was scrolled away from it.
+	@Test
+	public void aTapOnAPartBringsItsRowIntoView() {
+		// It is there at once then.
+		Settings.Global.putFloat(RuntimeEnvironment.getApplication()
+						.getContentResolver(),
+				Settings.Global.ANIMATOR_DURATION_SCALE, 0);
+		var files = new String[20];
+		for (int i = 0; i < files.length; ++i) {
+			files[i] = "p" + i + ".frag";
+		}
+		open(files);
+		tell(new PassTimes(true, Map.of(path("p0.frag"), 9 * MS), 9 * MS));
+		layout();
+		View scroll = activity.findViewById(R.id.passes_scroll);
+		for (int tap = 0; tap < 2; ++tap) {
+			scroll.scrollTo(0, row(15).getTop());
+			assertTrue(scroll.getScrollY() > row(0).getBottom());
+			float x = bar().bar().left + 20 * density();
+			touch(bar(), MotionEvent.ACTION_DOWN, x);
+			touch(bar(), MotionEvent.ACTION_UP, x);
+			layout();
+			rows().getViewTreeObserver().dispatchOnPreDraw();
+			ShadowLooper.idleMainLooper();
+			assertTrue(row(0).isActivated());
+			// Of a row taller than the list, its end with the actions.
+			assertTrue("tap " + tap, scroll.getScrollY() <
+					row(0).getBottom());
+		}
 	}
 
 	// Another share of the same tenth moves the bar, and lays nothing out.
