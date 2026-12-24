@@ -1069,15 +1069,16 @@ final class FolderSource {
 				? listed.running()
 				: null;
 		// The text the editor has, which may not be saved yet.
-		ProjectPath names = folder != null && listed != null
+		ProjectPath namedIn = folder != null && listed != null
 				? LibraryUpdate.manifestOf(folder) : null;
-		Document named = names != null ? listed.document(names) : null;
+		Document named = namedIn != null ? listed.document(namedIn)
+				: null;
 		Text naming = named != null ? named.text() : null;
 		try {
 			listings.execute(() -> {
-				String origin = names != null ? LibraryUpdate.origin(
+				String origin = namedIn != null ? LibraryUpdate.origin(
 						naming != null ? naming.toString()
-								: listed.text(names), folder.getFileName())
+								: listed.text(namedIn), folder.getFileName())
 						: null;
 				OpenProject.Folder items = listed != null
 						? listed.list(folder)
