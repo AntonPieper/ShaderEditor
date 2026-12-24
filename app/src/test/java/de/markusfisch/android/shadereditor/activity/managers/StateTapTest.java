@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 
 import org.junit.Before;
@@ -31,6 +32,7 @@ public class StateTapTest {
 				"uniform sampler2D rain;\n" +
 				"void main() { gl_FragColor = texture2D(rain, vec2(0.0)); }\n");
 		world.write("Pond/rain.frag", StateWorld.PAST);
+		world.write("Reef/main.frag", StateWorld.PAST);
 		world.write("Pond/rain 1.state", States.file(5, "Pond/rain.frag"));
 		world.write("Sea/Sea 1.state", States.file(6, "Sea/main.frag"));
 		world.write("Sea/bad.state", new byte[]{1});
@@ -47,6 +49,23 @@ public class StateTapTest {
 		assertEquals("Sea 1 opened", world.said());
 		// Nothing of it ran before.
 		assertEquals(0, world.states().action());
+	}
+
+	// Another is opened before its shader drew.
+	@Test
+	public void onlyItsOwnShaderGetsIt() {
+		world.start("Pond/main.frag");
+		world.states().openFile(key(), ProjectPath.of("Sea/Sea 1.state"));
+		world.work();
+		assertEquals("Sea/main.frag", world.shown());
+		world.open("Reef/main.frag");
+		world.library().onFrame();
+		world.work();
+		world.open("Sea/main.frag");
+		world.library().onFrame();
+		world.work();
+		assertEquals(List.of(), world.view.from);
+		assertFalse(world.opening().isBusy());
 	}
 
 	@Test
@@ -103,16 +122,50 @@ public class StateTapTest {
 		world.work();
 		world.library().onFrame();
 		world.work();
+		world.library().onFrame();
+		world.work();
 		assertRuns("Sea/main.frag", 6);
 		assertNull(world.refusal());
+	}
+
+	// It began only over a shader with a past, whenever that was.
+	@Test
+	public void aTurnOverAShaderWithoutAPastDoesNotKeepItForLater() {
+		world.start("Pond/main.frag");
+		world.states().openFile(key(), ProjectPath.of("Sea/Sea 1.state"));
+		world.turn();
+		world.view.remembers = false;
+		world.work();
+		world.library().onFrame();
+		world.work();
+		assertEquals("Sea/main.frag", world.shown());
+		world.library().onFrame();
+		world.work();
+		assertRuns("Sea/main.frag", 6);
+	}
+
+	@Test
+	public void aSaveCutByATurnDoesNotBlockTheDrawer() {
+		world.start("Pond/main.frag");
+		world.states().save();
+		world.turn();
+		world.view.remembers = false;
+		world.open("Reef/main.frag");
+		world.library().onFrame();
+		world.view.asked.clear();
+		tap("Sea/Sea 1.state");
+		assertEquals("Sea/main.frag", world.shown());
 	}
 
 	private String key() {
 		return world.file().getProject().id();
 	}
 
+	// Its shader draws, if it is another one.
 	private void tap(String path) {
 		world.states().openFile(key(), ProjectPath.of(path));
+		world.work();
+		world.library().onFrame();
 		world.work();
 	}
 

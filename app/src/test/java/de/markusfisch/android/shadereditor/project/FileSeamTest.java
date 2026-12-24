@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
+import static java.util.Map.entry;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -69,21 +71,24 @@ public class FileSeamTest {
 
 	// The classes that may, and what each writes: never a file of a
 	// session's journal.
-	private static final Map<String, String> OTHER_STORES = Map.of(
-			"Disk$1", "the seam itself: the files of the device",
-			"DirectoryProjectFiles", "the user's files in a folder of the" +
-					" app's storage, changed as the user asks",
-			"Library", "the library folder",
-			"LibraryImport", "files the user imports into the library",
-			"WallpaperSnapshots", "the copy of a shader the wallpaper runs",
-			"StateFile", "settings and pictures beside the user's files," +
-					" each a small file replaced in one rename",
-			"MoveNote", "the note of the move of the database shaders",
-			"Following", "the note of renames that settings and pictures" +
-					" have yet to follow",
-			"Previews", "the pictures of shaders, made again from them",
-			"Sharing", "the archives handed to other apps, in the app's" +
-					" cache");
+	private static final Map<String, String> OTHER_STORES = Map.ofEntries(
+			entry("Disk$1", "the seam itself: the files of the device"),
+			entry("DirectoryProjectFiles", "the user's files in a folder of" +
+					" the app's storage, changed as the user asks"),
+			entry("Library", "the library folder"),
+			entry("LibraryImport", "files the user imports into the library"),
+			entry("WallpaperSnapshots", "the copy of a shader the wallpaper" +
+					" runs"),
+			entry("StateFile", "settings and pictures beside the user's" +
+					" files, each a small file replaced in one rename"),
+			entry("MoveNote", "the note of the move of the database shaders"),
+			entry("Following", "the note of renames that settings and" +
+					" pictures have yet to follow"),
+			entry("Previews", "the pictures of shaders, made again from them"),
+			entry("BeforeStates", "what ran before a saved state was opened," +
+					" beside the pictures"),
+			entry("Sharing", "the archives handed to other apps, in the" +
+					" app's cache"));
 
 	@Test
 	public void onlyTheSeamChangesFilesOfASession() throws Exception {

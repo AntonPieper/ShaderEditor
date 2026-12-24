@@ -39,6 +39,8 @@ public final class ShaderStateFile {
 	private static final int VERSION = 1;
 	// Larger than any device has.
 	private static final int LARGEST_SIZE = 1 << 16;
+	// More clocks or passes than any shader has.
+	private static final int MOST_PASSES = 1000;
 
 	private ShaderStateFile() {
 	}
@@ -172,13 +174,14 @@ public final class ShaderStateFile {
 				number(data), data.readLong());
 		int sample = count(data);
 		var clocks = new HashMap<ProjectPath, PassClock>();
-		for (int i = count(data); i > 0; --i) {
-			clocks.put(ProjectPath.of(data.readUTF()), PassClock.load(data));
+		for (int i = passes(data); i > 0; --i) {
+			check(clocks.put(ProjectPath.of(data.readUTF()),
+					PassClock.load(data)) == null);
 		}
 		var pasts = new ArrayList<ShaderState.Past>();
 		var files = new HashSet<ProjectPath>();
 		long bytes = 0;
-		for (int i = count(data); i > 0; --i) {
+		for (int i = passes(data); i > 0; --i) {
 			var file = ProjectPath.of(data.readUTF());
 			check(files.add(file));
 			var size = new RenderPlan.Size(data.readInt(), data.readInt());
@@ -237,6 +240,13 @@ public final class ShaderStateFile {
 			}
 		}
 		throw StateRefused.damaged();
+	}
+
+	private static int passes(@NonNull DataInputStream data)
+			throws IOException, StateRefused {
+		int count = count(data);
+		check(count <= MOST_PASSES);
+		return count;
 	}
 
 	static int count(@NonNull DataInputStream data)

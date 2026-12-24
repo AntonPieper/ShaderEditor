@@ -216,6 +216,7 @@ public final class LibraryScreen implements ShaderScreen {
 		@Override
 		public boolean set(@NonNull Control.Key key,
 				@NonNull double[] value) {
+			states.touched();
 			return files.setAdjusted(key, value);
 		}
 
@@ -446,6 +447,7 @@ public final class LibraryScreen implements ShaderScreen {
 						}
 					}
 				});
+		shaderViewManager.setRestartListener(states::touched);
 		looks = new LibraryLooks(activity, holds.projects(), shaderViewManager,
 				() -> shaderListManager.loadShadersAsync(),
 				(key, path, png) -> {

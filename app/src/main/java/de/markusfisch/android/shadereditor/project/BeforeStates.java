@@ -8,24 +8,30 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * What ran in the shaders of one folder before a saved state was opened
- * in them, one each: a file with its picture, beside the folder's pictures
- * in app data, never in the folder, which may be somebody's Git. It is put
- * aside first and takes the place of the one before only once the state has
- * started, so what is refused costs nothing. Only the queue the projects
- * work on changes it. Each may take megabytes and is no text of a user's:
- * one whose shader is deleted goes with it for good.
+ * in them, the last two of each: a file with its picture, beside the
+ * folder's pictures in app data, never in the folder, which may be
+ * somebody's Git. It is put aside first and is one of the two only once
+ * the state has started, so what is refused costs nothing. Only the queue
+ * the projects work on changes it. Each may take megabytes and is no text
+ * of a user's: one whose shader is deleted goes with it for good.
  */
 public final class BeforeStates implements PictureStore.Follower {
 	static final String FOLDER = "before";
 	// So many shaders, those opened in last.
 	private static final int MOST = 10;
+	// Of one shader, each a file named by the time it was left.
+	private static final int KEPT = 2;
 	private static final String PATH = "path";
-	private static final String STATE = "state";
 	private static final String ASIDE = "aside";
+	// Until it is whole: the app may end while it is written.
+	private static final String CUT = "aside.tmp";
 
 	private final File folder;
 	// The store they follow in, or null for the follower itself.
@@ -56,59 +62,103 @@ public final class BeforeStates implements PictureStore.Follower {
 			throw new IOException(refused != null ? refused
 					: "the app's storage cannot be written");
 		}
-		try (var out = new DataOutputStream(new FileOutputStream(
-				new File(place, ASIDE)))) {
-			out.writeInt(picture != null ? picture.length : 0);
-			if (picture != null) {
-				out.write(picture);
+		File cut = new File(place, CUT);
+		File aside = new File(place, ASIDE);
+		try {
+			try (var out = new DataOutputStream(new FileOutputStream(cut))) {
+				out.writeInt(picture != null ? picture.length : 0);
+				if (picture != null) {
+					out.write(picture);
+				}
+				source.writeTo(out);
 			}
-			source.writeTo(out);
+			// Not every storage replaces a file.
+			if (!cut.renameTo(aside) &&
+					!(aside.delete() && cut.renameTo(aside))) {
+				throw new IOException("the app's storage cannot be written");
+			}
 		} catch (IOException | RuntimeException | Error e) {
 			drop(shader);
 			throw e;
 		}
 	}
 
-	/** What was put aside, if anything, is what ran before in shader. */
-	public void take(ProjectPath shader) {
+	/**
+	 * What was put aside, if anything, is what ran before in shader. It
+	 * takes the place of the one left at opened, which runs now, or of the
+	 * oldest.
+	 *
+	 * @return when it was left, or 0
+	 */
+	public long take(ProjectPath shader, long opened) {
 		File place = stored(shader);
-		if (place == null) {
-			return;
+		File aside = place != null ? new File(place, ASIDE) : null;
+		if (aside == null || !aside.isFile()) {
+			return 0;
 		}
-		File aside = new File(place, ASIDE);
-		File state = new File(place, STATE);
-		// Not every storage replaces a file.
-		if (!aside.isFile() || !aside.renameTo(state) &&
-				!(state.delete() && aside.renameTo(state))) {
-			return;
+		List<Long> before = left(place);
+		// The clock may have been set back.
+		long now = Math.max(System.currentTimeMillis(),
+				before.isEmpty() ? 1 : before.get(0) + 1);
+		if (!aside.renameTo(state(place, now))) {
+			return 0;
+		}
+		if (before.remove(opened)) {
+			state(place, opened).delete();
+		}
+		for (int i = KEPT - 1; i < before.size(); ++i) {
+			state(place, before.get(i)).delete();
 		}
 		File[] all = folder.listFiles();
 		if (all != null && all.length > MOST) {
-			Arrays.sort(all, (a, b) -> Long.compare(
-					new File(a, STATE).lastModified(),
-					new File(b, STATE).lastModified()));
+			Arrays.sort(all, (a, b) -> Long.compare(last(a), last(b)));
 			for (int i = 0; i < all.length - MOST; ++i) {
 				delete(all[i]);
 			}
 		}
+		return now;
 	}
 
 	/** What was put aside is not needed. */
 	public void drop(ProjectPath shader) {
 		File place = stored(shader);
 		if (place != null) {
+			new File(place, CUT).delete();
 			new File(place, ASIDE).delete();
 		}
 	}
 
-	/** When what ran before was left, or 0 where there is none. */
-	public long left(ProjectPath shader) {
+	/** When what ran before was left, the last first. */
+	public List<Long> left(ProjectPath shader) {
 		File place = stored(shader);
-		return place != null ? new File(place, STATE).lastModified() : 0;
+		return place != null ? left(place) : new ArrayList<>();
 	}
 
-	public byte[] picture(ProjectPath shader) {
-		try (var in = open(shader)) {
+	private static List<Long> left(File place) {
+		List<Long> left = new ArrayList<>();
+		String[] names = place.list();
+		for (String name : names != null ? names : new String[0]) {
+			try {
+				left.add(Long.parseLong(name));
+			} catch (NumberFormatException e) {
+				// Another file of ours.
+			}
+		}
+		Collections.sort(left, Collections.reverseOrder());
+		return left;
+	}
+
+	private static long last(File place) {
+		List<Long> left = left(place);
+		return left.isEmpty() ? 0 : left.get(0);
+	}
+
+	private static File state(File place, long left) {
+		return new File(place, Long.toString(left));
+	}
+
+	public byte[] picture(ProjectPath shader, long left) {
+		try (var in = open(shader, left)) {
 			byte[] picture = pictureOf(in);
 			return picture.length > 0 ? picture : null;
 		} catch (IOException e) {
@@ -117,8 +167,9 @@ public final class BeforeStates implements PictureStore.Follower {
 	}
 
 	/** What source wrote; an EOFException where it is damaged. */
-	public DataInputStream read(ProjectPath shader) throws IOException {
-		DataInputStream in = open(shader);
+	public DataInputStream read(ProjectPath shader, long left)
+			throws IOException {
+		DataInputStream in = open(shader, left);
 		try {
 			pictureOf(in);
 			return in;
@@ -152,13 +203,13 @@ public final class BeforeStates implements PictureStore.Follower {
 		return followed;
 	}
 
-	private DataInputStream open(ProjectPath shader) throws IOException {
+	private DataInputStream open(ProjectPath shader, long left)
+			throws IOException {
 		File place = stored(shader);
 		if (place == null) {
 			throw new IOException("there is none");
 		}
-		return new DataInputStream(new FileInputStream(
-				new File(place, STATE)));
+		return new DataInputStream(new FileInputStream(state(place, left)));
 	}
 
 	private static byte[] pictureOf(DataInputStream in)

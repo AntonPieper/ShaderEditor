@@ -49,12 +49,19 @@ public final class StateActions implements FullScreen.Saving {
 
 	/** What became of Save or Open, in the words of the screen that shows it. */
 	record Answer(@StringRes int said, @Nullable String word,
-			@Nullable StateRefused refused, @StringRes int action,
-			@NonNull String key, @Nullable ProjectPath file) {
+			@Nullable String other, @Nullable StateRefused refused,
+			@StringRes int action, @NonNull String key,
+			@Nullable ProjectPath file) {
+		Answer(@StringRes int said, @Nullable String word,
+				@Nullable StateRefused refused, @StringRes int action,
+				@NonNull String key, @Nullable ProjectPath file) {
+			this(said, word, null, refused, action, key, file);
+		}
+
 		@NonNull
 		String text(@NonNull Resources resources) {
 			return refused != null ? refused.say(resources)
-					: resources.getString(said, word);
+					: resources.getString(said, word, other);
 		}
 
 		static Answer saved(@NonNull String key, @NonNull ProjectPath file) {
@@ -201,9 +208,11 @@ public final class StateActions implements FullScreen.Saving {
 		if (model.wish != null) {
 			model.wish.asked = false;
 		}
-		// A copy that is still made is shown by no other screen.
+		// A copy that is still made is shown by no other screen, which
+		// offers one again.
 		if (model.carried != null && model.carried.key == null) {
 			model.carried = null;
+			model.told = false;
 		}
 	}
 
@@ -276,13 +285,12 @@ public final class StateActions implements FullScreen.Saving {
 	/** A frame was drawn: what a turn cut short is asked for again. */
 	void drawn() {
 		look();
-		if (canSave()) {
-			opening.drawn();
-		}
+		opening.drawn();
 		Wish wish = model.wish;
-		if (wish == null || wish.asked || !canSave()) {
+		if (wish == null || wish.asked) {
 			return;
 		} else if (runs(wish)) {
+			// Even if it remembers nothing any more, as that is an answer.
 			ask(wish);
 		} else {
 			model.wish = null;
@@ -471,9 +479,7 @@ public final class StateActions implements FullScreen.Saving {
 
 	private void act(@NonNull Answer answer) {
 		if (answer.action() == R.string.undo) {
-			if (runs(open.get(), answer.key(), answer.file())) {
-				opening.open(null);
-			}
+			opening.undo();
 		} else if (answer.file() != null) {
 			rename(answer.key(), answer.file());
 		} else {
@@ -561,9 +567,15 @@ public final class StateActions implements FullScreen.Saving {
 		}
 	}
 
+	/** The person changes what runs. */
+	@Override
+	public void touched() {
+		opening.touched();
+	}
+
 	/** The plan of running of file was set: a copy goes on as it was. */
 	void ran(@NonNull ProjectFile file, @NonNull ProjectPath running) {
-		opening.ran(file.getProject().id(), running);
+		opening.ran();
 		Carried copy = model.carried;
 		if (copy == null || copy.key == null) {
 			return;
