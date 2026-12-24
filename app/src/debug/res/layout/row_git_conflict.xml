@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A file to decide: one side's or the other's, side by side where both
+	fit. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:layout_marginTop="16dp"
+	android:orientation="vertical">
+
+	<de.markusfisch.android.shadereditor.widget.ButtonRow
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content">
+
+		<TextView
+			android:id="@+id/git_file"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_gravity="start"
+			android:layout_weight="1"
+			android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+		<TextView
+			android:id="@+id/git_state"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginStart="8dp"
+			android:accessibilityLiveRegion="polite"
+			android:textAppearance="?attr/textAppearanceBodyMedium" />
+	</de.markusfisch.android.shadereditor.widget.ButtonRow>
+
+	<de.markusfisch.android.shadereditor.widget.ButtonRow
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content">
+
+		<com.google.android.material.card.MaterialCardView
+			android:id="@+id/git_phone_card"
+			style="@style/Widget.Material3.CardView.Outlined"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_margin="4dp"
+			android:layout_weight="1"
+			android:importantForAccessibility="no">
+
+			<com.google.android.material.radiobutton.MaterialRadioButton
+				android:id="@+id/git_phone"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginHorizontal="8dp"
+				android:minHeight="48dp"
+				android:paddingVertical="8dp"
+				android:saveEnabled="false" />
+		</com.google.android.material.card.MaterialCardView>
+
+		<com.google.android.material.card.MaterialCardView
+			android:id="@+id/git_there_card"
+			style="@style/Widget.Material3.CardView.Outlined"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_margin="4dp"
+			android:layout_weight="1"
+			android:importantForAccessibility="no">
+
+			<com.google.android.material.radiobutton.MaterialRadioButton
+				android:id="@+id/git_there"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginHorizontal="8dp"
+				android:minHeight="48dp"
+				android:paddingVertical="8dp"
+				android:saveEnabled="false" />
+		</com.google.android.material.card.MaterialCardView>
+	</de.markusfisch.android.shadereditor.widget.ButtonRow>
+</LinearLayout>

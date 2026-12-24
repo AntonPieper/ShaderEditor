@@ -22,7 +22,7 @@ final class ChangeTimes {
 	 * with the year only when it is not this one; null when not known.
 	 */
 	@Nullable
-	static String describe(@NonNull Context context, long changed, long now) {
+	public static String describe(@NonNull Context context, long changed, long now) {
 		if (changed <= 0) {
 			return null;
 		}

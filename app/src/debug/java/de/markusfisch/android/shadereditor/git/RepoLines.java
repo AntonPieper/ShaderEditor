@@ -32,8 +32,9 @@ final class RepoLines {
 	private record Line(String repository, String address) {
 	}
 
-	// The files changed in a repository and its commits not pushed.
-	private record Count(int files, int waiting) {
+	// The files changed in a repository and its commits not pushed, or that
+	// a merge is open.
+	private record Count(int files, int waiting, boolean merging) {
 	}
 
 	// Reads for the line under the path.
@@ -121,18 +122,34 @@ final class RepoLines {
 				: line.address();
 	}
 
+	/** Who the repository at path came from, by the name people know. */
+	String forge(String path) {
+		String address = address(path);
+		if (address == null) {
+			return git.activity.getString(R.string.git_repository);
+		}
+		try {
+			return Address.of("https://" + address).forge();
+		} catch (Address.Refused e) {
+			return address;
+		}
+	}
+
 	// What is to be done in repository goes on action, whose room is kept
-	// so that the list does not move: Commit, and where nothing is changed,
+	// so that the list does not move: Continue merge, or Commit, and where nothing is changed,
 	// Push for the commits that wait.
 	private void show(String repository, TextView action) {
 		Count count = COUNTS.get(repository);
 		int files = count != null ? count.files() : 0;
 		int waiting = count != null && files == 0 ? count.waiting() : 0;
 		String push = git.activity.getString(R.string.git_push);
-		action.setVisibility(files > 0 || waiting > 0
+		boolean merging = count != null && count.merging();
+		action.setVisibility(merging || files > 0 || waiting > 0
 				? View.VISIBLE
 				: View.INVISIBLE);
-		action.setText(files > 0
+		action.setText(merging
+				? git.activity.getString(R.string.git_continue_merge)
+				: files > 0
 				? git.activity.getResources().getQuantityString(
 						R.plurals.git_commit_files, files, files)
 				: waiting > 0 ? push : "");
@@ -141,7 +158,9 @@ final class RepoLines {
 						R.plurals.git_waiting, waiting, waiting)
 				: null);
 		action.setOnClickListener(v -> {
-			if (waiting > 0) {
+			if (merging) {
+				git.merge.start(repository);
+			} else if (waiting > 0) {
 				git.pull.push(repository);
 			} else {
 				git.commit.start(repository);
@@ -159,12 +178,14 @@ final class RepoLines {
 		git.projects.onLibrary(files -> {
 			try {
 				Changes.Look look = Changes.look(folder, Set.of());
-				return new Count(look.files().size(), look.waiting());
+				return new Count(look.files().size(), look.waiting(),
+						false);
 			} catch (Repo.Failure e) {
-				// Commit says why.
-				return new Count(0, 0);
+				// Of anything else Commit says why.
+				return new Count(0, 0,
+						e.problem == Repo.Problem.MERGE_OPEN);
 			}
-		}, problem -> new Count(0, 0), count -> {
+		}, problem -> new Count(0, 0, false), count -> {
 			boolean again = COUNTING.remove(repository);
 			boolean changed = !count.equals(COUNTS.put(repository, count));
 			DrawerGit on = DrawerGit.screen;

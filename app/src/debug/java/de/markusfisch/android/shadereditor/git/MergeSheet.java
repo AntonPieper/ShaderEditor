@@ -1,0 +1,424 @@
+package de.markusfisch.android.shadereditor.git;
+
+import android.text.format.Formatter;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.CompoundButton;
+import android.widget.TextView;
+
+import androidx.annotation.RequiresApi;
+import androidx.appcompat.app.AlertDialog;
+import androidx.core.util.Consumer;
+
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.snackbar.Snackbar;
+
+import java.io.File;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.activity.managers.ChangeTimes;
+import de.markusfisch.android.shadereditor.widget.Message;
+
+/**
+ * The sheet Merge: whose file it shall be where both sides changed it, and
+ * the commit. It keeps nothing: what is decided stands in the repository.
+ */
+@RequiresApi(26)
+final class MergeSheet {
+	private static final class Merging {
+		final String path;
+		final AtomicBoolean keeping = new AtomicBoolean();
+		// Null until it is read first.
+		Merge.Look look;
+		volatile String message = "";
+		int shown = PAGE;
+		boolean names;
+		String problem;
+		// Something is read or written: nothing can be changed.
+		boolean busy;
+		// The sheet was closed meanwhile.
+		boolean closed;
+
+		Merging(String path) {
+			this.path = path;
+		}
+	}
+
+	// In the queue of the projects.
+	private interface Work {
+		Object run(File folder) throws Repo.Failure;
+	}
+
+	// So many files are listed at first; more on demand.
+	private static final int PAGE = 20;
+	private static final int MORE = 100;
+
+	// It belongs to the process, so it goes on over a new screen.
+	private static Merging merging;
+
+	private final DrawerGit git;
+	BottomSheetDialog dialog;
+	AlertDialog asks;
+
+	MergeSheet(DrawerGit git) {
+		this.git = git;
+	}
+
+	private static MergeSheet shownBy() {
+		return DrawerGit.screen != null ? DrawerGit.screen.merge : null;
+	}
+
+	/** The screen goes. */
+	void destroy() {
+		if (asks != null) {
+			asks.dismiss();
+		}
+		if (dialog != null) {
+			dialog.dismiss();
+			dialog = null;
+		}
+		if (!git.activity.isChangingConfigurations() &&
+				git.activity.isFinishing() && merging != null) {
+			close(merging);
+		}
+	}
+
+	private static void close(Merging merge) {
+		merge.closed = true;
+		if (!merge.busy && merging == merge) {
+			merging = null;
+		}
+	}
+
+	void start(String repository) {
+		if (merging != null) {
+			return;
+		}
+		Merging merge = new Merging(repository);
+		merging = merge;
+		run(merge, null, folder -> Merge.look(folder), look -> {
+			merge.message = merge.look.message();
+			// What an ended process left was made whole.
+			lookAgain();
+		});
+	}
+
+	private static void lookAgain() {
+		if (DrawerGit.screen != null) {
+			DrawerGit.screen.lookAgain(null);
+		}
+	}
+
+	// Work in the repository; a look it gives is shown, then done.
+	private void run(Merging merge, String problem, Work work,
+			Consumer<Object> done) {
+		merge.busy = true;
+		merge.problem = problem;
+		update(merge);
+		File folder = new File(git.library, merge.path);
+		git.projects.<Object>onLibrary(files -> {
+			try {
+				return work.run(folder);
+			} catch (Repo.Failure e) {
+				return e;
+			}
+		}, CommitSheet::failure, result -> {
+			merge.busy = false;
+			if (result instanceof Repo.Failure failure) {
+				failed(merge, failure);
+				return;
+			}
+			if (result instanceof Merge.Look look) {
+				merge.look = look;
+			}
+			done.accept(result);
+			if (merge.closed && merging == merge) {
+				merging = null;
+			}
+			MergeSheet on = shownBy();
+			if (on != null) {
+				on.show();
+			}
+		});
+	}
+
+	private void failed(Merging merge, Repo.Failure failure) {
+		if (failure.problem == Repo.Problem.CHANGED && !merge.closed) {
+			run(merge, git.activity.getString(R.string.git_changed_meanwhile),
+					folder -> Merge.look(folder), look -> {
+					});
+			return;
+		}
+		String reason = git.activity.getString(R.string.git_not_merged,
+				switch (failure.problem) {
+					case NO_STORAGE -> git.activity.getString(
+							R.string.git_storage_full);
+					case NO_REPOSITORY -> git.activity.getString(
+							R.string.git_folder_gone);
+					case UNSAVED -> git.activity.getString(
+							R.string.git_has_unsaved, failure.getMessage());
+					default -> failure.getMessage();
+				});
+		MergeSheet on = shownBy();
+		if (merge.look == null || merge.closed || on == null) {
+			end(merge, reason);
+		} else {
+			merge.problem = reason;
+			on.show();
+		}
+	}
+
+	// The sheet goes, and message, unless it is null, says why.
+	private static void end(Merging merge, String message) {
+		if (merging == merge) {
+			merging = null;
+		}
+		MergeSheet on = shownBy();
+		if (on == null) {
+			return;
+		}
+		if (on.dialog != null) {
+			on.dialog.dismiss();
+			on.dialog = null;
+		}
+		if (message != null) {
+			Message.letGo();
+			Message.make(on.git.activity, message, Snackbar.LENGTH_LONG)
+					.show();
+		}
+		on.git.host.relist();
+	}
+
+	/** Show the merge that is open, where the sheet is. */
+	void show() {
+		Merging merge = merging;
+		if (merge == null || merge.look == null || merge.closed) {
+			return;
+		}
+		if (dialog == null) {
+			dialog = CommitSheet.sheet(git.activity, R.layout.sheet_git_merge,
+					R.string.git_merge);
+			dialog.setOnCancelListener(d -> {
+				dialog = null;
+				close(merge);
+			});
+			bind(merge);
+			dialog.show();
+		}
+		update(merge);
+	}
+
+	private void bind(Merging merge) {
+		File folder = new File(git.library, merge.path);
+		CommitSheet.type(dialog.findViewById(R.id.git_message), merge.message,
+				text -> {
+					merge.message = text;
+					// The newest text is written, however many came.
+					if (merge.keeping.compareAndSet(false, true)) {
+						git.projects.onLibrary(files -> {
+							merge.keeping.set(false);
+							Merge.keepMessage(folder, merge.message);
+							return null;
+						}, problem -> null, done -> {
+						});
+					}
+					update(merge);
+				});
+		dialog.findViewById(R.id.git_more).setOnClickListener(v -> {
+			merge.shown += MORE;
+			update(merge);
+		});
+		dialog.findViewById(R.id.git_merged_files).setOnClickListener(v -> {
+			merge.names = !merge.names;
+			update(merge);
+		});
+		dialog.findViewById(R.id.git_abort).setOnClickListener(v -> asks =
+				new MaterialAlertDialogBuilder(git.activity)
+						.setTitle(R.string.git_abort_ask)
+						.setMessage(R.string.git_abort_what)
+						.setNegativeButton(android.R.string.cancel, null)
+						.setPositiveButton(R.string.git_abort_merge,
+								(d, which) -> abort(merge))
+						.show());
+		dialog.findViewById(R.id.git_commit).setOnClickListener(
+				v -> commit(merge, false));
+		dialog.findViewById(R.id.git_commit_push).setOnClickListener(
+				v -> commit(merge, true));
+	}
+
+	private void abort(Merging merge) {
+		if (merge.busy) {
+			return;
+		}
+		run(merge, null, folder -> {
+			Merge.abort(folder);
+			return "";
+		}, aborted -> {
+			end(merge, git.activity.getString(R.string.git_merge_aborted));
+			lookAgain();
+		});
+	}
+
+	private void choose(Merging merge, Merge.Conflict conflict,
+			boolean there) {
+		if (merge.busy) {
+			return;
+		}
+		run(merge, null, folder -> {
+			Merge.choose(folder, conflict, there);
+			return Merge.look(folder);
+		}, look -> lookAgain());
+	}
+
+	private void commit(Merging merge, boolean push) {
+		if (merge.busy) {
+			return;
+		}
+		String message = merge.message;
+		Merge.Look seen = merge.look;
+		merge.busy = true;
+		update(merge);
+		git.unsaved(merge.path, unsaved -> run(merge, null,
+				folder -> Merge.commit(folder, seen, message, unsaved),
+				commits -> {
+					end(merge, null);
+					MergeSheet on = shownBy();
+					if (on != null) {
+						on.git.pull.merged(merge.path, (Integer) commits,
+								push);
+					}
+				}));
+	}
+
+	// What follows from what is decided.
+	private void update(Merging merge) {
+		Merge.Look look = merge.look;
+		if (dialog == null || look == null) {
+			return;
+		}
+		String there = git.lines.forge(merge.path);
+		tip(R.id.git_tip_phone, git.activity.getString(
+				R.string.git_this_phone), look.phone());
+		tip(R.id.git_tip_there, there, look.there());
+		ViewGroup list = dialog.findViewById(R.id.git_conflicts);
+		int shown = Math.min(merge.shown, look.conflicts().size());
+		// Rows stay, or TalkBack would lose its place.
+		while (list.getChildCount() > shown) {
+			list.removeViewAt(shown);
+		}
+		for (int i = 0; i < shown; ++i) {
+			if (i == list.getChildCount()) {
+				LayoutInflater.from(git.activity).inflate(
+						R.layout.row_git_conflict, list);
+			}
+			bind(merge, look.conflicts().get(i), there, list.getChildAt(i));
+		}
+		more(R.id.git_more, R.plurals.git_more_files,
+				look.conflicts().size() - shown);
+		List<String> merged = look.merged();
+		more(R.id.git_merged_files, R.plurals.git_merged_files,
+				merged.size());
+		TextView names = dialog.findViewById(R.id.git_merged_names);
+		names.setVisibility(merge.names ? View.VISIBLE : View.GONE);
+		names.setText(String.join("\n", merged.subList(0,
+				Math.min(MORE, merged.size()))) +
+				(merged.size() > MORE ? "\n…" : ""));
+		boolean decided = look.decided();
+		dialog.findViewById(R.id.git_message_box).setVisibility(decided
+				? View.VISIBLE
+				: View.GONE);
+		TextView problem = dialog.findViewById(R.id.git_merge_problem);
+		problem.setText(merge.problem);
+		problem.setVisibility(merge.problem != null
+				? View.VISIBLE
+				: View.GONE);
+		boolean ready = decided && !merge.busy && !merge.message.isBlank();
+		dialog.findViewById(R.id.git_commit).setEnabled(ready);
+		dialog.findViewById(R.id.git_commit_push).setEnabled(ready);
+		dialog.findViewById(R.id.git_abort).setEnabled(!merge.busy);
+	}
+
+	private void more(int id, int text, int count) {
+		TextView button = dialog.findViewById(id);
+		button.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
+		button.setText(git.activity.getResources().getQuantityString(text,
+				count, count));
+	}
+
+	private void tip(int id, String who, Merge.Tip tip) {
+		((TextView) dialog.findViewById(id)).setText(who + "\n" +
+				tip.title() + " · " + time(tip.time()));
+	}
+
+	private String time(long time) {
+		String said = ChangeTimes.describe(git.activity, time,
+				System.currentTimeMillis());
+		return said != null ? said : "";
+	}
+
+	private void bind(Merging merge, Merge.Conflict conflict, String host,
+			View row) {
+		((TextView) row.findViewById(R.id.git_file)).setText(conflict.path());
+		boolean open = conflict.choice() == Merge.Choice.OPEN;
+		TextView state = row.findViewById(R.id.git_state);
+		state.setText(switch (conflict.choice()) {
+			case OPEN -> R.string.git_decide;
+			case BY_HAND -> R.string.git_merged;
+			default -> R.string.git_decided;
+		});
+		state.setTextColor(git.activity.getColor(open
+				? R.color.se_warning
+				: R.color.se_shared));
+		boolean gone = conflict.phone() == null;
+		// The file that is still there stands first.
+		bind(merge, conflict, gone, host, row.findViewById(R.id.git_phone),
+				row.findViewById(R.id.git_phone_card));
+		bind(merge, conflict, !gone, host, row.findViewById(R.id.git_there),
+				row.findViewById(R.id.git_there_card));
+	}
+
+	private void bind(Merging merge, Merge.Conflict conflict, boolean there,
+			String host, CompoundButton button, MaterialCardView card) {
+		Merge.Side side = there ? conflict.there() : conflict.phone();
+		String what;
+		if (conflict.phone() != null && conflict.there() != null) {
+			what = (there ? host : git.activity.getString(
+					R.string.git_this_phone)) + "\n" +
+					Formatter.formatShortFileSize(git.activity, side.size()) +
+					", " + time(side.time());
+		} else {
+			what = git.activity.getString(side != null
+					? R.string.git_keep_it
+					: R.string.git_delete_it) + "\n" + (there
+					? git.activity.getString(side != null
+							? R.string.git_changed_at
+							: R.string.git_deleted_at, host)
+					: git.activity.getString(side != null
+							? R.string.git_changed_phone
+							: R.string.git_deleted_phone));
+		}
+		boolean chosen = conflict.choice() == (there
+				? Merge.Choice.THERE
+				: Merge.Choice.PHONE);
+		button.setText(what);
+		button.setContentDescription(conflict.path() + ", " +
+				what.replace("\n", ", "));
+		button.setChecked(chosen);
+		button.setEnabled(!merge.busy);
+		button.setOnClickListener(v -> {
+			// Shown once it is so.
+			button.setChecked(chosen);
+			choose(merge, conflict, there);
+		});
+		card.setOnClickListener(v -> button.performClick());
+		card.setStrokeColor(MaterialColors.getColor(card, chosen
+				? androidx.appcompat.R.attr.colorPrimary
+				: com.google.android.material.R.attr.colorOutline));
+	}
+}

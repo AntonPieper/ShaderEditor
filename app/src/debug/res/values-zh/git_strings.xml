@@ -92,4 +92,38 @@
 	<plurals name="git_pushed">
 		<item quantity="other">已推送：%d 个提交</item>
 	</plurals>
+	<string name="git_merge">合并</string>
+	<string name="git_merge_more">合并…</string>
+	<string name="git_continue_merge">继续合并</string>
+	<string name="git_abort_merge">中止合并</string>
+	<string name="git_abort_ask">中止合并？</string>
+	<string name="git_abort_what">此次合并涉及的文件将恢复到你最近一次提交的状态。你已做的选择会丢失。你的提交和其他改动会保留。</string>
+	<string name="git_merge_aborted">合并已中止</string>
+	<string name="git_this_phone">这部手机</string>
+	<string name="git_decide">待选择</string>
+	<string name="git_decided">已选择</string>
+	<string name="git_merged">已合并</string>
+	<string name="git_keep_it">保留</string>
+	<string name="git_delete_it">删除</string>
+	<string name="git_changed_phone">在这部手机上有改动</string>
+	<string name="git_changed_at">在 %s 上有改动</string>
+	<string name="git_deleted_phone">在这部手机上已删除</string>
+	<string name="git_deleted_at">在 %s 上已删除</string>
+	<string name="git_commit_push">提交并推送</string>
+	<string name="git_pull_push">拉取并推送</string>
+	<string name="git_merged_pushed">已合并并推送</string>
+	<string name="git_merged_offline">已合并，推送失败：无网络连接</string>
+	<string name="git_merged_not_pushed">已合并，推送失败：%s</string>
+	<string name="git_not_merged">合并失败：%s</string>
+	<string name="git_has_unsaved">%s 有未保存的文本</string>
+	<string name="git_unrelated">那里的历史与这里的没有共同的提交</string>
+	<plurals name="git_pulled_merged">
+		<item quantity="other">已拉取并合并：%d 个文件有改动</item>
+	</plurals>
+	<plurals name="git_merged_files">
+		<item quantity="other">另外 %d 个文件，由 Git 合并</item>
+	</plurals>
+	<plurals name="git_merged_waiting">
+		<item quantity="other">已合并：%d 个提交待推送</item>
+	</plurals>
 </resources>

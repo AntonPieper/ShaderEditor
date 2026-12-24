@@ -92,4 +92,38 @@
 	<plurals name="git_pushed">
 		<item quantity="other">已推送：%d 個提交</item>
 	</plurals>
+	<string name="git_merge">合併</string>
+	<string name="git_merge_more">合併…</string>
+	<string name="git_continue_merge">繼續合併</string>
+	<string name="git_abort_merge">中止合併</string>
+	<string name="git_abort_ask">中止合併？</string>
+	<string name="git_abort_what">此次合併涉及的檔案將恢復到你最近一次提交的狀態。你已做的選擇會遺失。你的提交和其他變更會保留。</string>
+	<string name="git_merge_aborted">合併已中止</string>
+	<string name="git_this_phone">這支手機</string>
+	<string name="git_decide">待選擇</string>
+	<string name="git_decided">已選擇</string>
+	<string name="git_merged">已合併</string>
+	<string name="git_keep_it">保留</string>
+	<string name="git_delete_it">刪除</string>
+	<string name="git_changed_phone">在這支手機上有變更</string>
+	<string name="git_changed_at">在 %s 上有變更</string>
+	<string name="git_deleted_phone">在這支手機上已刪除</string>
+	<string name="git_deleted_at">在 %s 上已刪除</string>
+	<string name="git_commit_push">提交並推送</string>
+	<string name="git_pull_push">提取並推送</string>
+	<string name="git_merged_pushed">已合併並推送</string>
+	<string name="git_merged_offline">已合併，推送失敗：沒有網路連線</string>
+	<string name="git_merged_not_pushed">已合併，推送失敗：%s</string>
+	<string name="git_not_merged">合併失敗：%s</string>
+	<string name="git_has_unsaved">%s 有未儲存的文字</string>
+	<string name="git_unrelated">那裡的歷史與這裡的沒有共同的提交</string>
+	<plurals name="git_pulled_merged">
+		<item quantity="other">已提取並合併：%d 個檔案有變更</item>
+	</plurals>
+	<plurals name="git_merged_files">
+		<item quantity="other">另外 %d 個檔案，由 Git 合併</item>
+	</plurals>
+	<plurals name="git_merged_waiting">
+		<item quantity="other">已合併：%d 個提交待推送</item>
+	</plurals>
 </resources>

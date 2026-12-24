@@ -97,7 +97,7 @@ public class SshTest {
 
 		publish("a.frag", "moon".getBytes());
 		Repo.fetch(sky, QUIET);
-		assertEquals(1, Repo.merge(sky).files());
+		assertEquals(1, Repo.merge(sky, Set.of()).files());
 		assertEquals("moon", Files.readString(sky.toPath().resolve("a.frag")));
 
 		// A second folder, and other ways to write the address.
@@ -352,7 +352,7 @@ public class SshTest {
 		assertEquals(1, Repo.push(here, QUIET));
 		assertEquals(0, waiting(here));
 		Repo.fetch(here, QUIET);
-		assertEquals(0, Repo.merge(here).files());
+		assertEquals(0, Repo.merge(here, Set.of()).files());
 	}
 
 	@Test

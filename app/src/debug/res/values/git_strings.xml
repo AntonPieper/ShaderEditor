@@ -99,4 +99,41 @@
 		<item quantity="one">Pushed: %d commit</item>
 		<item quantity="other">Pushed: %d commits</item>
 	</plurals>
+	<string name="git_merge">Merge</string>
+	<string name="git_merge_more">Merge…</string>
+	<string name="git_continue_merge">Continue merge</string>
+	<string name="git_abort_merge">Abort merge</string>
+	<string name="git_abort_ask">Abort merge?</string>
+	<string name="git_abort_what">The files of this merge go back to your last commit. What you resolved is lost. Your commits and your other changes stay.</string>
+	<string name="git_merge_aborted">Merge aborted</string>
+	<string name="git_this_phone">This phone</string>
+	<string name="git_decide">decide</string>
+	<string name="git_decided">decided</string>
+	<string name="git_merged">merged</string>
+	<string name="git_keep_it">Keep it</string>
+	<string name="git_delete_it">Delete it</string>
+	<string name="git_changed_phone">changed on this phone</string>
+	<string name="git_changed_at">changed at %s</string>
+	<string name="git_deleted_phone">deleted on this phone</string>
+	<string name="git_deleted_at">deleted at %s</string>
+	<string name="git_commit_push">Commit and push</string>
+	<string name="git_pull_push">Pull and push</string>
+	<string name="git_merged_pushed">Merged and pushed</string>
+	<string name="git_merged_offline">Merged, not pushed: no connection</string>
+	<string name="git_merged_not_pushed">Merged, not pushed: %s</string>
+	<string name="git_not_merged">Not merged: %s</string>
+	<string name="git_has_unsaved">%s has unsaved text</string>
+	<string name="git_unrelated">the history there has no commit in common with the one here</string>
+	<plurals name="git_pulled_merged">
+		<item quantity="one">Pulled and merged: %d file changed</item>
+		<item quantity="other">Pulled and merged: %d files changed</item>
+	</plurals>
+	<plurals name="git_merged_files">
+		<item quantity="one">%d more file, merged by Git</item>
+		<item quantity="other">%d more files, merged by Git</item>
+	</plurals>
+	<plurals name="git_merged_waiting">
+		<item quantity="one">Merged: %d commit to push</item>
+		<item quantity="other">Merged: %d commits to push</item>
+	</plurals>
 </resources>

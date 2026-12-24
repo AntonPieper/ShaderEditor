@@ -20,7 +20,6 @@ import org.eclipse.jgit.lib.PersonIdent;
 import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.RefUpdate;
 import org.eclipse.jgit.lib.Repository;
-import org.eclipse.jgit.lib.RepositoryState;
 import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevWalk;
 import org.eclipse.jgit.treewalk.EmptyTreeIterator;
@@ -169,16 +168,22 @@ final class Changes {
 
 	/** The repository in folder, where no merge is open. */
 	static Git open(File folder) throws IOException, Repo.Failure {
+		Git git = repository(folder);
+		try {
+			Merge.refuse(git.getRepository());
+			return git;
+		} catch (IOException | RuntimeException | Repo.Failure e) {
+			git.close();
+			throw e;
+		}
+	}
+
+	/** The repository in folder. */
+	static Git repository(File folder) throws IOException, Repo.Failure {
 		if (!new File(folder, Constants.DOT_GIT).isDirectory()) {
 			throw new Repo.Failure(Repo.Problem.NO_REPOSITORY, null);
 		}
-		Git git = Git.open(folder);
-		if (git.getRepository().getRepositoryState() !=
-				RepositoryState.SAFE) {
-			git.close();
-			throw new Repo.Failure(Repo.Problem.MERGE_OPEN, null);
-		}
-		return git;
+		return Git.open(folder);
 	}
 
 	private static void edit(DirCacheEditor editor, Change change) {
@@ -199,7 +204,7 @@ final class Changes {
 		}
 	}
 
-	private static void advance(Repository repository, ObjectId head,
+	static void advance(Repository repository, ObjectId head,
 			ObjectId to, PersonIdent author, String title)
 			throws IOException {
 		RefUpdate update = repository.updateRef(Constants.HEAD);
@@ -361,7 +366,7 @@ final class Changes {
 		return id;
 	}
 
-	private static void insert(FileTreeIterator disk, ObjectId id,
+	static void insert(FileTreeIterator disk, ObjectId id,
 			ObjectInserter into) throws IOException, Repo.Failure {
 		try (InputStream in = disk.openEntryStream()) {
 			if (!into.insert(Constants.OBJ_BLOB, disk.getEntryContentLength(),

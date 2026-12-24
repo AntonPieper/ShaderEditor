@@ -1,0 +1,863 @@
+package de.markusfisch.android.shadereditor.git;
+
+import androidx.annotation.RequiresApi;
+
+import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.api.ResetCommand;
+import org.eclipse.jgit.api.errors.GitAPIException;
+import org.eclipse.jgit.diff.RawText;
+import org.eclipse.jgit.dircache.DirCache;
+import org.eclipse.jgit.dircache.DirCacheBuilder;
+import org.eclipse.jgit.dircache.DirCacheCheckout;
+import org.eclipse.jgit.dircache.DirCacheEditor;
+import org.eclipse.jgit.dircache.DirCacheEntry;
+import org.eclipse.jgit.dircache.DirCacheIterator;
+import org.eclipse.jgit.lib.CommitBuilder;
+import org.eclipse.jgit.lib.Constants;
+import org.eclipse.jgit.lib.FileMode;
+import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.ObjectInserter;
+import org.eclipse.jgit.lib.ObjectReader;
+import org.eclipse.jgit.lib.PersonIdent;
+import org.eclipse.jgit.lib.Repository;
+import org.eclipse.jgit.lib.RepositoryState;
+import org.eclipse.jgit.merge.MergeFormatter;
+import org.eclipse.jgit.merge.MergeResult;
+import org.eclipse.jgit.merge.RecursiveMerger;
+import org.eclipse.jgit.revwalk.RevCommit;
+import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.revwalk.filter.RevFilter;
+import org.eclipse.jgit.treewalk.FileTreeIterator;
+import org.eclipse.jgit.treewalk.TreeWalk;
+import org.eclipse.jgit.treewalk.TreeWalk.OperationType;
+import org.eclipse.jgit.treewalk.filter.AndTreeFilter;
+import org.eclipse.jgit.treewalk.filter.PathFilter;
+import org.eclipse.jgit.treewalk.filter.PathFilterGroup;
+import org.eclipse.jgit.treewalk.filter.TreeFilter;
+
+import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+/**
+ * A merge of what was fetched into the branch, without Android. Its state is
+ * Git's alone: MERGE_HEAD, MERGE_MSG and the index. What Git merges here is
+ * the same each time it is asked, so nothing else has to be kept. For the
+ * queue of the projects.
+ * <p>
+ * While files are written, index.lock is there. With MERGE_HEAD beside it, a
+ * process ended meanwhile: {@link #look} begins the same merge again, and what
+ * was done by hand stays.
+ */
+@RequiresApi(26)
+final class Merge {
+	/** A file as one side has it. */
+	record Side(ObjectId id, FileMode mode, long size, long time) {
+	}
+
+	/** What a conflict is decided for; BY_HAND is neither side's file. */
+	enum Choice { OPEN, PHONE, THERE, BY_HAND }
+
+	/** A file both sides changed; a side that deleted it is null. */
+	record Conflict(String path, Side phone, Side there, Choice choice) {
+	}
+
+	/** The commit of one side. */
+	record Tip(String title, long time) {
+	}
+
+	/** @param merged the other files of the merge, which Git merged */
+	record Look(Tip phone, Tip there, List<Conflict> conflicts,
+			List<String> merged, String message) {
+		boolean decided() {
+			for (Conflict conflict : conflicts) {
+				if (conflict.choice() == Choice.OPEN) {
+					return false;
+				}
+			}
+			return true;
+		}
+	}
+
+	// What Git makes of two commits.
+	private record Plan(File repository, ObjectId head, ObjectId there,
+			// With all three versions of the files in conflict.
+			DirCache index,
+			// What the folder gets, and its tree.
+			DirCache folder, ObjectId tree,
+			// The files in conflict, true for those with marks.
+			Map<String, Boolean> conflicts,
+			// All files that are not as in head, the conflicts too.
+			Set<String> paths) {
+	}
+
+	// Gives its index, which has the versions of the files in conflict.
+	private static final class Merger extends RecursiveMerger {
+		Merger(Repository repository) {
+			super(repository, true);
+		}
+
+		DirCache index() {
+			return dircache;
+		}
+	}
+
+	// The last one: a look, a choice and a commit ask for the same.
+	private static Plan last;
+
+	private Merge() {
+	}
+
+	/** Whether both have commits the other has not. */
+	static boolean needed(Repository repository, ObjectId head,
+			ObjectId there) throws IOException {
+		try (RevWalk walk = new RevWalk(repository)) {
+			RevCommit from = walk.parseCommit(head);
+			RevCommit to = walk.parseCommit(there);
+			return !walk.isMergedInto(from, to) &&
+					!walk.isMergedInto(to, from);
+		}
+	}
+
+	/** Fails while a merge is open, or what else Git on a PC has begun. */
+	static void refuse(Repository repository)
+			throws IOException, Repo.Failure {
+		ObjectId there = there(repository);
+		if (there != null) {
+			ObjectId head = repository.resolve(Constants.HEAD);
+			if (!committed(repository, head, there)) {
+				throw new Repo.Failure(Repo.Problem.MERGE_OPEN, null);
+			}
+			// Its process ended right after the commit.
+			end(repository);
+		}
+		RepositoryState state = repository.getRepositoryState();
+		if (state != RepositoryState.SAFE) {
+			throw new Repo.Failure(Repo.Problem.OTHER,
+					new IOException(state.getDescription()));
+		}
+	}
+
+	// The commit being merged, or null.
+	private static ObjectId there(Repository repository) throws IOException {
+		List<ObjectId> heads = repository.readMergeHeads();
+		if (heads == null || heads.isEmpty()) {
+			return null;
+		}
+		if (heads.size() > 1) {
+			throw new IOException("a merge of several branches");
+		}
+		return heads.get(0);
+	}
+
+	private static boolean committed(Repository repository, ObjectId head,
+			ObjectId there) throws IOException {
+		try (RevWalk walk = new RevWalk(repository)) {
+			RevCommit commit = head != null ? walk.parseCommit(head) : null;
+			return commit != null && commit.getParentCount() == 2 &&
+					commit.getParent(1).equals(there);
+		}
+	}
+
+	// The merge is over, its files are as they shall be.
+	private static void end(Repository repository) {
+		// Without the first there is no merge.
+		for (String name : List.of(Constants.MERGE_HEAD, Constants.MERGE_MSG,
+				"MERGE_MODE", "AUTO_MERGE", "index.lock")) {
+			new File(repository.getDirectory(), name).delete();
+		}
+		try {
+			new Git(repository).reset()
+					.setMode(ResetCommand.ResetType.MIXED)
+					.disableRefLog(true).call();
+		} catch (GitAPIException | RuntimeException | OutOfMemoryError e) {
+			// The next pull makes the index anew.
+		}
+	}
+
+	/**
+	 * What a merge of there gives where Git can do it alone: a commit to go
+	 * forward to. Else the merge is open then, with its files in the folder,
+	 * and this is null. The index is as HEAD.
+	 *
+	 * @param unsaved paths with text that is not saved, in NFC
+	 * @param inTheWay gets the files that are in its way; nothing is
+	 *                 touched then
+	 */
+	static ObjectId begin(Repository repository, ObjectId there,
+			String message, Set<String> unsaved, List<String> inTheWay)
+			throws IOException, Repo.Failure {
+		ObjectId head = repository.resolve(Constants.HEAD);
+		Plan plan = plan(repository, head, there);
+		for (String path : plan.paths()) {
+			if (unsaved.contains(Normalizer.normalize(path,
+					Normalizer.Form.NFC))) {
+				throw new Repo.Failure(Repo.Problem.UNSAVED,
+						new IOException(path));
+			}
+		}
+		if (plan.conflicts().isEmpty()) {
+			return commit(repository, plan.tree(), head, there, message);
+		}
+		inTheWay.addAll(Repo.inTheWay(repository, head, plan.tree(),
+				new ArrayList<>()));
+		if (inTheWay.isEmpty()) {
+			lay(repository, plan, message + "\n\n# Conflicts:\n#\t" +
+					String.join("\n#\t", plan.conflicts().keySet()) + "\n");
+		}
+		return null;
+	}
+
+	// Write the merge into the folder; with message null it is open already.
+	private static void lay(Repository repository, Plan plan, String message)
+			throws IOException, Repo.Failure {
+		DirCache index = repository.lockDirCache();
+		boolean open = message == null;
+		boolean whole = false;
+		try (ObjectReader reader = repository.newObjectReader();
+				RevWalk walk = new RevWalk(repository)) {
+			DirCache head = DirCache.read(reader, walk.parseTree(plan.head()));
+			if (!open) {
+				repository.writeMergeCommitMsg(message);
+				// There whole or not at all: from here on the merge is open.
+				Path begun = new File(repository.getDirectory(),
+						Constants.MERGE_HEAD + ".lock").toPath();
+				Files.write(begun, (plan.there().name() + "\n").getBytes(
+						StandardCharsets.US_ASCII));
+				Files.move(begun, begun.resolveSibling(Constants.MERGE_HEAD),
+						StandardCopyOption.ATOMIC_MOVE);
+				open = true;
+			}
+			Map<String, DirCacheEntry> disk = disk(repository, plan.paths(),
+					null);
+			Set<String> write = new TreeSet<>();
+			for (String path : plan.paths()) {
+				// What was changed since a process ended here is somebody's.
+				if (!disk.containsKey(path) ||
+						same(disk.get(path), head.getEntry(path))) {
+					write.add(path);
+				}
+			}
+			write(repository, write, plan.folder(), plan.tree(), reader);
+			DirCacheBuilder builder = index.builder();
+			for (int i = 0; i < plan.index().getEntryCount(); ++i) {
+				DirCacheEntry entry = plan.index().getEntry(i);
+				// Knows the size and time of what is as before.
+				DirCacheEntry known = index.getEntry(entry.getPathString());
+				builder.add(entry.getStage() == 0 && known != null &&
+						!plan.paths().contains(entry.getPathString())
+						? known
+						: entry);
+			}
+			whole = builder.commit();
+			if (!whole) {
+				throw new IOException("cannot write the index");
+			}
+		} finally {
+			index.unlock();
+			if (open && !whole) {
+				// To be made whole by the next look.
+				lock(repository).createNewFile();
+			}
+		}
+	}
+
+	private static File lock(Repository repository) {
+		return new File(repository.getDirectory(), "index.lock");
+	}
+
+	/** The merge open in folder. */
+	static Look look(File folder) throws Repo.Failure {
+		try (Git git = Changes.repository(folder)) {
+			return look(git.getRepository(), true);
+		} catch (IOException | RuntimeException | OutOfMemoryError e) {
+			throw Repo.local(e);
+		}
+	}
+
+	private static Look look(Repository repository, boolean mend)
+			throws IOException, Repo.Failure {
+		Plan plan = open(repository);
+		if (mend && lock(repository).delete()) {
+			sweep(repository, plan.paths());
+			lay(repository, plan, null);
+		}
+		DirCache index = repository.readDirCache();
+		Set<String> unmerged = unmerged(index);
+		// Git on a PC follows renames and may have others.
+		Set<String> paths = new TreeSet<>(plan.conflicts().keySet());
+		paths.addAll(unmerged);
+		Map<String, DirCacheEntry> disk = disk(repository, paths, null);
+		List<Conflict> conflicts = new ArrayList<>();
+		try (RevWalk walk = new RevWalk(repository)) {
+			for (String path : paths) {
+				DirCache of = plan.conflicts().containsKey(path)
+						? plan.index()
+						: index;
+				Side phone = side(walk, of, path, DirCacheEntry.STAGE_2,
+						plan.head(), plan.there());
+				Side there = side(walk, of, path, DirCacheEntry.STAGE_3,
+						plan.there(), plan.head());
+				DirCacheEntry is = disk.get(path);
+				// Text is decided once its marks are gone; what has none
+				// when its place in the index is.
+				boolean open = unmerged.contains(path) && (is == null ||
+						!Boolean.TRUE.equals(plan.conflicts().get(path)) ||
+						marked(new File(repository.getWorkTree(), path)));
+				conflicts.add(new Conflict(path, phone, there,
+						open ? Choice.OPEN
+								: same(is, phone) ? Choice.PHONE
+								: same(is, there) ? Choice.THERE
+								: Choice.BY_HAND));
+			}
+			List<String> merged = new ArrayList<>(plan.paths());
+			merged.removeAll(paths);
+			return new Look(tip(repository, plan.head()),
+					tip(repository, plan.there()), conflicts, merged, message(repository));
+		}
+	}
+
+	// JGit writes a file beside its place first, as ._name123.tmp, which a
+	// process that ends then leaves.
+	private static void sweep(Repository repository, Set<String> paths) {
+		Set<File> folders = new HashSet<>();
+		Set<String> names = new HashSet<>();
+		for (String path : paths) {
+			File file = new File(repository.getWorkTree(), path);
+			folders.add(file.getParentFile());
+			names.add("._" + file.getName());
+		}
+		for (File folder : folders) {
+			File[] files = folder.listFiles();
+			for (File file : files != null ? files : new File[0]) {
+				String name = file.getName();
+				// A name may end with digits itself.
+				for (int end = name.endsWith(".tmp") ? name.length() - 5 : 0;
+						end > 0 && Character.isDigit(name.charAt(end));
+						--end) {
+					if (names.contains(name.substring(0, end))) {
+						file.delete();
+					}
+				}
+			}
+		}
+	}
+
+	private static Set<String> unmerged(DirCache index) {
+		Set<String> paths = new TreeSet<>();
+		for (int i = 0; i < index.getEntryCount(); ++i) {
+			if (index.getEntry(i).getStage() != 0) {
+				paths.add(index.getEntry(i).getPathString());
+			}
+		}
+		return paths;
+	}
+
+	private static Plan open(Repository repository)
+			throws IOException, Repo.Failure {
+		ObjectId there = there(repository);
+		if (there == null) {
+			refuse(repository);
+			throw new IOException("no merge is open");
+		}
+		return plan(repository, repository.resolve(Constants.HEAD), there);
+	}
+
+	private static Tip tip(Repository repository, ObjectId id)
+			throws IOException {
+		RevCommit commit = repository.parseCommit(id);
+		return new Tip(commit.getShortMessage(),
+				commit.getCommitTime() * 1000L);
+	}
+
+	private static Side side(RevWalk walk, DirCache index, String path,
+			int stage, ObjectId of, ObjectId other) throws IOException {
+		int at = index.findEntry(path);
+		for (int i = Math.max(at, 0); i < index.getEntryCount() &&
+				index.getEntry(i).getPathString().equals(path); ++i) {
+			DirCacheEntry entry = index.getEntry(i);
+			if (entry.getStage() != stage) {
+				continue;
+			}
+			if (entry.getFileMode() == FileMode.GITLINK) {
+				throw new IOException(path + " is a submodule");
+			}
+			// The last commit of this side alone that changed it.
+			walk.reset();
+			walk.setTreeFilter(AndTreeFilter.create(PathFilter.create(path),
+					TreeFilter.ANY_DIFF));
+			walk.markStart(walk.parseCommit(of));
+			walk.markUninteresting(walk.parseCommit(other));
+			RevCommit commit = walk.next();
+			walk.reset();
+			walk.setTreeFilter(TreeFilter.ALL);
+			return new Side(entry.getObjectId(), entry.getFileMode(),
+					walk.getObjectReader().getObjectSize(entry.getObjectId(),
+							Constants.OBJ_BLOB),
+					commit != null ? commit.getCommitTime() * 1000L : 0);
+		}
+		return null;
+	}
+
+	private static boolean same(DirCacheEntry file, Side side) {
+		return file == null || side == null
+				? file == null && side == null
+				: file.getObjectId().equals(side.id()) &&
+				(file.getFileMode() == FileMode.SYMLINK) ==
+						(side.mode() == FileMode.SYMLINK);
+	}
+
+	private static boolean same(DirCacheEntry file, DirCacheEntry other) {
+		return file == null || other == null
+				? file == other
+				: file.getObjectId().equals(other.getObjectId()) &&
+				(file.getFileMode() == FileMode.SYMLINK) ==
+						(other.getFileMode() == FileMode.SYMLINK);
+	}
+
+	// Whether text has a conflict as Git marks it.
+	private static boolean marked(File text) throws IOException {
+		try (BufferedReader lines = Files.newBufferedReader(text.toPath(),
+				StandardCharsets.ISO_8859_1)) {
+			for (String line; (line = lines.readLine()) != null; ) {
+				if (line.startsWith("<<<<<<< ") ||
+						line.startsWith(">>>>>>> ")) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	// The message without Git's own comments.
+	private static String message(Repository repository) throws IOException {
+		String kept = repository.readMergeCommitMsg();
+		StringBuilder message = new StringBuilder();
+		for (String line : (kept != null ? kept : "").split("\n")) {
+			if (!line.startsWith("#")) {
+				message.append(line).append('\n');
+			}
+		}
+		return message.toString().trim();
+	}
+
+	/** Keep message for the commit of the merge in folder. */
+	static void keepMessage(File folder, String message) {
+		File git = new File(folder, Constants.DOT_GIT);
+		if (!new File(git, Constants.MERGE_HEAD).exists()) {
+			return;
+		}
+		try {
+			Files.write(new File(git, Constants.MERGE_MSG).toPath(),
+					message.getBytes(StandardCharsets.UTF_8));
+		} catch (IOException e) {
+			// The sheet has it still.
+		}
+	}
+
+	/** Take the whole file of one side; it can be chosen again. */
+	static void choose(File folder, Conflict conflict, boolean there)
+			throws Repo.Failure {
+		try (Git git = Changes.repository(folder);
+				ObjectReader reader = git.getRepository().newObjectReader()) {
+			Repository repository = git.getRepository();
+			Plan plan = open(repository);
+			String path = conflict.path();
+			Side side = there ? conflict.there() : conflict.phone();
+			DirCache index = repository.lockDirCache();
+			try {
+				DirCacheEditor editor = index.editor();
+				editor.add(new DirCacheEditor.DeletePath(path));
+				DirCache chosen = DirCache.newInCore();
+				if (side != null) {
+					DirCacheEntry entry = new DirCacheEntry(path);
+					entry.setFileMode(side.mode());
+					entry.setObjectId(side.id());
+					DirCacheBuilder builder = chosen.builder();
+					builder.add(entry);
+					builder.finish();
+				}
+				write(repository, Set.of(path), chosen,
+						there ? plan.there() : plan.head(), reader);
+				editor.finish();
+				if (side != null) {
+					editor = index.editor();
+					editor.add(new DirCacheEditor.PathEdit(path) {
+						@Override
+						public void apply(DirCacheEntry entry) {
+							entry.copyMetaData(chosen.getEntry(0));
+						}
+					});
+					editor.finish();
+				}
+				index.write();
+				if (!index.commit()) {
+					throw new IOException("cannot write the index");
+				}
+			} finally {
+				index.unlock();
+			}
+		} catch (IOException | RuntimeException | OutOfMemoryError e) {
+			throw Repo.local(e);
+		}
+	}
+
+	/**
+	 * End the merge without a commit: its files are as in the last one
+	 * again, all others stay.
+	 */
+	static void abort(File folder) throws Repo.Failure {
+		try (Git git = Changes.repository(folder);
+				ObjectReader reader = git.getRepository().newObjectReader();
+				RevWalk walk = new RevWalk(reader)) {
+			Repository repository = git.getRepository();
+			Plan plan = open(repository);
+			DirCache head = DirCache.read(reader, walk.parseTree(plan.head()));
+			DirCache index = repository.lockDirCache();
+			// What Git on a PC has staged beside them is not the merge's.
+			Set<String> paths = new TreeSet<>(plan.paths());
+			paths.addAll(unmerged(index));
+			boolean over = false;
+			try {
+				write(repository, paths, head, plan.head(), reader);
+				Files.delete(new File(repository.getDirectory(),
+						Constants.MERGE_HEAD).toPath());
+				over = true;
+			} finally {
+				index.unlock();
+				if (!over) {
+					lock(repository).createNewFile();
+				}
+			}
+			end(repository);
+		} catch (IOException | RuntimeException | OutOfMemoryError e) {
+			throw Repo.local(e);
+		}
+	}
+
+	// What the commit takes: what Git merges here, and what is staged.
+	private static Set<String> paths(Plan plan, DirCache index,
+			DirCache head) {
+		Set<String> paths = new TreeSet<>(plan.paths());
+		differing(index, head, paths);
+		differing(head, index, paths);
+		return paths;
+	}
+
+	private static void differing(DirCache index, DirCache other,
+			Set<String> paths) {
+		for (int i = 0; i < index.getEntryCount(); ++i) {
+			DirCacheEntry entry = index.getEntry(i);
+			DirCacheEntry there = other.getEntry(entry.getPathString());
+			if (entry.getStage() != 0 || there == null ||
+					!there.getObjectId().equals(entry.getObjectId()) ||
+					!there.getFileMode().equals(entry.getFileMode())) {
+				paths.add(entry.getPathString());
+			}
+		}
+	}
+
+	/**
+	 * Commit the merge as its files are now; other files that are changed
+	 * stay so. Where it is not as seen any more, nothing is committed.
+	 *
+	 * @param unsaved paths with text that is not saved, in NFC
+	 * @return the commits that no remote has
+	 */
+	static int commit(File folder, Look seen, String message,
+			Set<String> unsaved) throws Repo.Failure {
+		try (Git git = Changes.repository(folder)) {
+			Repository repository = git.getRepository();
+			Plan plan = open(repository);
+			Look look = look(repository, false);
+			if (!look.decided() ||
+					!look.conflicts().equals(seen.conflicts())) {
+				throw new Repo.Failure(Repo.Problem.CHANGED, null);
+			}
+			ObjectId tree;
+			try (ObjectInserter into = repository.newObjectInserter();
+					ObjectReader reader = repository.newObjectReader();
+					RevWalk walk = new RevWalk(reader)) {
+				DirCache head = DirCache.read(reader,
+						walk.parseTree(plan.head()));
+				Set<String> paths = paths(plan, repository.readDirCache(),
+						head);
+				for (String path : paths) {
+					if (unsaved.contains(Normalizer.normalize(path,
+							Normalizer.Form.NFC))) {
+						throw new Repo.Failure(Repo.Problem.UNSAVED,
+								new IOException(path));
+					}
+				}
+				tree = tree(plan, head, paths, disk(repository, paths, into),
+						into);
+				into.flush();
+			}
+			ObjectId id = commit(repository, tree, plan.head(), plan.there(),
+					message);
+			Changes.advance(repository, plan.head(), id,
+					author(repository, plan.head()), Changes.title(message));
+			// Committed: what comes now only tidies up.
+			end(repository);
+			return Changes.waiting(repository, id);
+		} catch (IOException | RuntimeException | OutOfMemoryError e) {
+			throw Repo.local(e);
+		}
+	}
+
+	// The merge with the files at paths as disk has them.
+	private static ObjectId tree(Plan plan, DirCache head, Set<String> paths,
+			Map<String, DirCacheEntry> disk, ObjectInserter into)
+			throws IOException {
+		DirCache tree = DirCache.newInCore();
+		DirCacheBuilder builder = tree.builder();
+		for (int i = 0; i < plan.folder().getEntryCount(); ++i) {
+			DirCacheEntry entry = plan.folder().getEntry(i);
+			if (!paths.contains(entry.getPathString()) ||
+					entry.getFileMode() == FileMode.GITLINK) {
+				builder.add(entry);
+			}
+		}
+		for (DirCacheEntry file : disk.values()) {
+			String path = file.getPathString();
+			// The phone knows no executable files.
+			for (DirCacheEntry known : new DirCacheEntry[]{
+					head.getEntry(path), plan.folder().getEntry(path)}) {
+				if (known != null &&
+						known.getFileMode() == FileMode.EXECUTABLE_FILE &&
+						file.getFileMode() != FileMode.SYMLINK) {
+					file.setFileMode(known.getFileMode());
+				}
+			}
+			builder.add(file);
+		}
+		builder.finish();
+		return tree.writeTree(into);
+	}
+
+	private static ObjectId commit(Repository repository, ObjectId tree,
+			ObjectId head, ObjectId there, String message)
+			throws IOException, Repo.Failure {
+		PersonIdent author = author(repository, head);
+		CommitBuilder commit = new CommitBuilder();
+		commit.setTreeId(tree);
+		commit.setParentIds(head, there);
+		commit.setAuthor(author);
+		commit.setCommitter(author);
+		commit.setMessage(message.trim() + "\n");
+		try (ObjectInserter into = repository.newObjectInserter()) {
+			ObjectId id = into.insert(commit);
+			into.flush();
+			return id;
+		}
+	}
+
+	// Who commits here, or, where nobody was asked yet, who did last.
+	private static PersonIdent author(Repository repository, ObjectId head)
+			throws IOException, Repo.Failure {
+		Changes.Author author = Changes.author();
+		if (!author.name().isEmpty() && !author.mail().isEmpty()) {
+			return new PersonIdent(author.name(), author.mail());
+		}
+		PersonIdent before = repository.parseCommit(head).getCommitterIdent();
+		return new PersonIdent(before.getName(), before.getEmailAddress());
+	}
+
+	private static Plan plan(Repository repository, ObjectId head,
+			ObjectId there) throws IOException, Repo.Failure {
+		Plan before = last;
+		if (before != null && before.head().equals(head) &&
+				before.there().equals(there) &&
+				before.repository().equals(repository.getDirectory())) {
+			return before;
+		}
+		Merger merger = new Merger(repository);
+		try (ObjectInserter into = merger.getObjectInserter();
+				RevWalk walk = new RevWalk(repository)) {
+			walk.setRevFilter(RevFilter.MERGE_BASE);
+			walk.markStart(walk.parseCommit(head));
+			walk.markStart(walk.parseCommit(there));
+			if (walk.next() == null) {
+				throw new Repo.Failure(Repo.Problem.UNRELATED, null);
+			}
+			merger.merge(head, there);
+			DirCache index = merger.index();
+			Map<String, Boolean> conflicts = new TreeMap<>();
+			DirCache folder = DirCache.newInCore();
+			DirCacheBuilder builder = folder.builder();
+			for (int i = 0; i < index.getEntryCount(); ) {
+				DirCacheEntry entry = index.getEntry(i);
+				if (entry.getStage() == 0) {
+					builder.add(entry);
+					++i;
+					continue;
+				}
+				String path = entry.getPathString();
+				DirCacheEntry[] versions = new DirCacheEntry[4];
+				for (; i < index.getEntryCount() && index.getEntry(i)
+						.getPathString().equals(path); ++i) {
+					versions[index.getEntry(i).getStage()] =
+							index.getEntry(i);
+				}
+				builder.add(inFolder(merger, versions, there, into,
+						conflicts));
+			}
+			builder.finish();
+			ObjectId tree = folder.writeTree(into);
+			into.flush();
+			Set<String> paths = new TreeSet<>(conflicts.keySet());
+			DirCache was = DirCache.read(walk.getObjectReader(),
+					repository.parseCommit(head).getTree());
+			differing(was, folder, paths);
+			differing(folder, was, paths);
+			last = new Plan(repository.getDirectory(), head, there, index,
+					folder, tree, conflicts, paths);
+			return last;
+		}
+	}
+
+	// The file the folder gets for one in conflict, as Git leaves it: text
+	// with both versions marked, else the phone's, or the only one.
+	private static DirCacheEntry inFolder(Merger merger,
+			DirCacheEntry[] versions, ObjectId there, ObjectInserter into,
+			Map<String, Boolean> conflicts) throws IOException {
+		DirCacheEntry phone = versions[DirCacheEntry.STAGE_2];
+		DirCacheEntry other = versions[DirCacheEntry.STAGE_3];
+		DirCacheEntry one = phone != null ? phone : other;
+		String path = one.getPathString();
+		for (DirCacheEntry version : versions) {
+			if (version != null && version.getFileMode() == FileMode.GITLINK) {
+				throw new IOException(path + " is a submodule");
+			}
+		}
+		MergeResult<?> result = merger.getMergeResults().get(path);
+		// A file here and a folder there has none.
+		if (result == null && (phone == null || other == null)) {
+			throw new IOException(path +
+					" is a file on one side and a folder on the other");
+		}
+		boolean text = phone != null && other != null && result != null &&
+				!result.getSequences().isEmpty() &&
+				phone.getFileMode() != FileMode.SYMLINK &&
+				other.getFileMode() != FileMode.SYMLINK;
+		DirCacheEntry entry = new DirCacheEntry(path);
+		entry.setFileMode(one.getFileMode());
+		entry.setObjectId(one.getObjectId());
+		if (text) {
+			ByteArrayOutputStream marked = new ByteArrayOutputStream();
+			@SuppressWarnings("unchecked")
+			MergeResult<RawText> lines = (MergeResult<RawText>) result;
+			new MergeFormatter().formatMerge(marked, lines,
+					List.of("BASE", Constants.HEAD, there.name()),
+					StandardCharsets.UTF_8);
+			entry.setObjectId(into.insert(Constants.OBJ_BLOB,
+					marked.toByteArray()));
+		}
+		conflicts.put(path, text);
+		return entry;
+	}
+
+	// The files at paths that the folder has, as git add reads them; their
+	// content goes into into, unless that is null.
+	private static Map<String, DirCacheEntry> disk(Repository repository,
+			Set<String> paths, ObjectInserter into)
+			throws IOException, Repo.Failure {
+		Map<String, DirCacheEntry> files = new HashMap<>();
+		if (paths.isEmpty()) {
+			return files;
+		}
+		try (TreeWalk walk = new TreeWalk(repository)) {
+			walk.setOperationType(OperationType.CHECKIN_OP);
+			FileTreeIterator folder = new FileTreeIterator(repository);
+			walk.addTree(folder);
+			// With it the folder knows the walk, and so its attributes.
+			walk.addTree(new DirCacheIterator(repository.readDirCache()));
+			folder.setDirCacheIterator(walk, 1);
+			walk.setFilter(PathFilterGroup.createFromStrings(paths));
+			while (walk.next()) {
+				if (walk.isSubtree()) {
+					walk.enterSubtree();
+					continue;
+				}
+				String path = walk.getPathString();
+				FileMode mode = walk.getFileMode(0);
+				if (!paths.contains(path) || mode == FileMode.GITLINK ||
+						mode == FileMode.MISSING) {
+					continue;
+				}
+				DirCacheEntry entry = new DirCacheEntry(path);
+				entry.setFileMode(mode == FileMode.SYMLINK
+						? mode
+						: FileMode.REGULAR_FILE);
+				entry.setObjectId(walk.getObjectId(0));
+				if (into != null) {
+					Changes.insert(walk.getTree(0, FileTreeIterator.class),
+							entry.getObjectId(), into);
+				}
+				files.put(path, entry);
+			}
+		}
+		return files;
+	}
+
+	// Make the files at paths what to has there, whose attributes are those
+	// of tree; each is there whole or not at all.
+	private static void write(Repository repository, Set<String> paths,
+			DirCache to, ObjectId tree, ObjectReader reader)
+			throws IOException {
+		File top = repository.getWorkTree();
+		List<DirCacheEntry> files = new ArrayList<>();
+		for (String path : paths) {
+			DirCacheEntry entry = to.getEntry(path);
+			if (entry != null) {
+				files.add(entry);
+				continue;
+			}
+			File file = new File(top, path);
+			if (!file.isDirectory() || Files.isSymbolicLink(file.toPath())) {
+				Files.deleteIfExists(file.toPath());
+			}
+			// Folders go with their last file, as Git has none that are empty.
+			for (File up = file.getParentFile(); !Objects.equals(up, top) &&
+					up.delete(); ) {
+				up = up.getParentFile();
+			}
+		}
+		try (RevWalk walk = new RevWalk(reader)) {
+			for (DirCacheEntry entry : files) {
+				if (entry.getFileMode() == FileMode.GITLINK) {
+					continue;
+				}
+				String path = entry.getPathString();
+				Files.createDirectories(new File(top, path).getParentFile()
+						.toPath());
+				DirCacheCheckout.CheckoutMetadata as = null;
+				try (TreeWalk at = TreeWalk.forPath(repository, path,
+						walk.parseTree(tree))) {
+					if (at != null) {
+						as = new DirCacheCheckout.CheckoutMetadata(
+								at.getEolStreamType(
+										OperationType.CHECKOUT_OP), null);
+					}
+				}
+				DirCacheCheckout.checkoutEntry(repository, entry, reader,
+						false, as);
+			}
+		}
+	}
+}
