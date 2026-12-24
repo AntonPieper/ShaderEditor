@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -135,8 +136,6 @@ public class AddingLibraryTest {
 								? "was there " + args[0]
 						: message == R.string.library_not_undone
 								? "not undone " + args[0] + " " + args[1]
-						: message == R.string.library_line_stays
-								? "line stays " + args[0] + " " + args[1]
 						: message == R.string.to_library_done
 								? "moved " + args[0] + " to " + args[1]
 						: message == R.string.to_library_kept
@@ -430,6 +429,8 @@ public class AddingLibraryTest {
 		}
 		assertEquals("kept glow", told.get(told.size() - 1));
 		assertTrue(mine().exists());
+		// What is saved still includes it.
+		assertTrue(new File(root, "lib/glow/glow.glsl").exists());
 	}
 
 	private static void writable(File file, boolean on) {
@@ -481,6 +482,28 @@ public class AddingLibraryTest {
 		assertEquals(GLOW + "\n", document(ProjectPath.of("other.glsl"))
 				.text().toString());
 		assertFalse(mine().exists());
+	}
+
+	// A pass reads the lib/ of its own project, whoever draws it.
+	@Test
+	public void aPassOfAnotherProjectGoes() throws IOException {
+		File other = new File(root, "B/main.frag");
+		assertTrue(other.getParentFile().mkdir());
+		Files.write(other.toPath(), ("#pragma se input \"../main.frag\"\n" +
+				"uniform sampler2D se_pass;\n" + SHADER)
+				.getBytes(StandardCharsets.UTF_8));
+		Files.write(new File(root, "B/shader-project.json").toPath(),
+				"{}".getBytes(StandardCharsets.UTF_8));
+		disk.project.refresh(reread -> {
+		});
+		disk.settle();
+		assertTrue(disk.readers(main).users().contains(
+				ProjectPath.of("B/main.frag")));
+		List<String> before = disk.messages(ProjectPath.of("B/main.frag"));
+		move("glow");
+		run();
+		assertEquals("moved glow() to glow", told.get(told.size() - 1));
+		assertEquals(before, disk.messages(ProjectPath.of("B/main.frag")));
 	}
 
 	// One of its own project may read it.
@@ -545,6 +568,63 @@ public class AddingLibraryTest {
 		assertFalse(new File(root, "lib/glow").exists());
 		assertFalse(mine().getParentFile().exists());
 		assertEquals(2, told.size());
+	}
+
+	// Typed at any moment of the Undo, the functions are in the text that is
+	// kept, or nothing was deleted and Undo says that it did not happen.
+	@Test
+	public void typingWhileUndoRunsLosesNoFunction() throws IOException {
+		Set<Boolean> undone = new HashSet<>();
+		for (boolean saved : new boolean[]{false, true}) {
+			int[] steps = {0};
+			for (int at = 0; at <= steps[0]; ++at) {
+				open(Long.MAX_VALUE);
+				told.clear();
+				move("glow");
+				run();
+				if (saved) {
+					disk.project.save(true, outcomes -> {
+					});
+					disk.settle();
+				}
+				int type = at;
+				steps[0] = 0;
+				Runnable step = () -> {
+					if (steps[0]++ == type) {
+						type(document(main));
+					}
+				};
+				meanwhile = step;
+				disk.onStep(step);
+				undo.run();
+				run();
+				meanwhile = () -> {
+				};
+				disk.onStep(null);
+
+				String where = "saved " + saved + ", typed at " + at +
+						" of " + steps[0] + ": " + told;
+				boolean back = isKept(where);
+				undone.add(back);
+				assertEquals(where, !back,
+						told.contains("not undone glow main.frag"));
+				disk.restart();
+				disk.load(main);
+				assertEquals(where, back, isKept(where));
+			}
+			assertTrue("steps " + steps[0], steps[0] > 5);
+		}
+		assertEquals(Set.of(true, false), undone);
+	}
+
+	// Whether the functions are in the shader; or else all is still there.
+	private boolean isKept(String where) {
+		String text = document(main).text().toString();
+		boolean back = text.contains(GLOW);
+		assertEquals(where, !back, text.contains("#include <glow/glow.glsl>"));
+		assertTrue(where, back || mine().exists() &&
+				new File(root, "lib/glow/glow.glsl").exists());
+		return back;
 	}
 
 	@Test

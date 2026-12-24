@@ -164,30 +164,45 @@ final class AddingLibrary {
 		}
 	}
 
-	// Next, unless a shader of another project reads path: the <...> line
-	// would look in the lib/ of that one.
+	// Next, unless a shader of another project includes path: the <...> line
+	// would look in the lib/ of that one. A pass looks in that of its own.
 	private void own(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name,
 			@NonNull Made made, @NonNull Runnable next) {
 		project.readers(path, () -> true, told -> {
-			Set<ProjectPath> readers = new LinkedHashSet<>(told.users());
-			for (HostDirectives.Reference line : told.lines()) {
-				readers.add(line.file());
+			if (told.givenUp()) {
+				stay(key, project, List.of(), name, made,
+						"cannot tell which files use " + path.getFileName());
+				return;
 			}
-			ProjectPath[] other = {null};
-			host.change(key, store -> {
-				other[0] = LibraryAdding.elsewhere(store, path, readers);
-				return new ProjectStore.Done(null);
-			}, change -> {
-				if (told.givenUp() || other[0] != null) {
-					stay(key, project, List.of(), name, made, told.givenUp()
-							? "cannot tell which files use " +
-							path.getFileName()
-							: other[0] + " is in another project and uses " +
-							path.getFileName());
-				} else {
-					next.run();
+			RenameReferences.load(project, told.lines(),
+					new RenameReferences.Rename(key, project, path, path),
+					() -> {
+				Set<ProjectPath> readers = new LinkedHashSet<>();
+				for (HostDirectives.Reference line : told.lines()) {
+					Document reader = project.document(line.file());
+					// One that cannot be looked at may include it.
+					if (reader == null ||
+							line.line() > reader.text().lineCount() ||
+							INCLUDE.matcher(reader.text().line(
+									line.line() - 1)).matches()) {
+						readers.addAll(told.users());
+						readers.add(line.file());
+					}
 				}
+				ProjectPath[] other = {null};
+				host.change(key, store -> {
+					other[0] = LibraryAdding.elsewhere(store, path, readers);
+					return new ProjectStore.Done(null);
+				}, change -> {
+					if (other[0] != null) {
+						stay(key, project, List.of(), name, made, other[0] +
+								" is in another project and uses " +
+								path.getFileName());
+					} else {
+						next.run();
+					}
+				});
 			});
 		});
 	}
@@ -594,6 +609,8 @@ final class AddingLibrary {
 		takeBack(link);
 	}
 
+	// First the lines, then the files: only once the text without the lines
+	// is kept, as what is typed meanwhile may leave a line that needs them.
 	private void takeBack(@NonNull Link link) {
 		Made.done(link.made());
 		link.taking()[0] = true;
@@ -607,26 +624,64 @@ final class AddingLibrary {
 							move.from.toString());
 				}
 			}
-			String changed = link.added().takeBack(store);
+			String changed = link.added().changed(store);
 			return changed == null ? new ProjectStore.Done(null)
 					: new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 							changed);
 		}, change -> {
-			if (change instanceof ProjectStore.Refused refused) {
+			String why = change instanceof ProjectStore.Refused refused
+					? refused.reason() : null;
+			for (Map.Entry<ProjectPath, Document> changed :
+					link.changed().entrySet()) {
+				if (why == null && !changed.getValue().endsWith(link)) {
+					why = changed.getKey().toString();
+				}
+			}
+			if (why != null) {
 				link.taking()[0] = false;
-				host.tell(R.string.library_not_undone, null, link.name(),
-						refused.reason());
+				host.tell(R.string.library_not_undone, null, link.name(), why);
 				host.release(link.project());
 				return;
 			}
-			for (Map.Entry<ProjectPath, Document> changed :
-					link.changed().entrySet()) {
-				// Typed in while the files were removed: its line stays.
-				if (!changed.getValue().endsWith(link)) {
-					host.tell(R.string.library_line_stays, null, link.name(),
-							changed.getKey().toString());
+			for (Document document : link.changed().values()) {
+				document.undoLinked(link);
+			}
+			if (link.made() == null) {
+				removeCopy(link);
+				return;
+			}
+			link.project().flush(() -> {
+				if (isKept(link)) {
+					removeCopy(link);
+				} else {
+					host.tell(R.string.to_library_kept, null, link.name());
+					host.changed(link.key());
+					host.release(link.project());
 				}
-				changed.getValue().undoLinked(link);
+			});
+		});
+	}
+
+	// Whether the text that has the functions again is what a restart finds.
+	private static boolean isKept(@NonNull Link link) {
+		String line = "#include <" + link.added().includes().get(0) + ">";
+		for (Document document : link.changed().values()) {
+			if (find(document.text(), line) > -1) {
+				return false;
+			}
+		}
+		return link.project().unprotected() == null;
+	}
+
+	private void removeCopy(@NonNull Link link) {
+		String[] changed = {null};
+		host.change(link.key(), store -> {
+			changed[0] = link.added().takeBack(store);
+			return new ProjectStore.Done(null);
+		}, change -> {
+			if (changed[0] != null) {
+				host.tell(R.string.library_not_undone, null, link.name(),
+						changed[0]);
 			}
 			link.project().refresh(reread -> moveBack(link.key(),
 					link.project(), link.moves(),
@@ -641,13 +696,13 @@ final class AddingLibrary {
 		});
 	}
 
-	// The library made, once its code is kept in the shader again: until
-	// then it is nowhere else.
+	// The library made, once its code is kept where the shader is now:
+	// until then it is nowhere else.
 	private void remove(@NonNull Link link) {
 		Made made = link.made();
 		String folder = made.own.source().folder() + "/";
 		link.project().flush(() -> host.unsaved(made.key, unsaved -> {
-			boolean[] gone = {link.project().unprotected() == null};
+			boolean[] gone = {isKept(link)};
 			for (ProjectPath path : unsaved) {
 				gone[0] &= !path.toString().startsWith(folder);
 			}

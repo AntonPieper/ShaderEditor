@@ -6,7 +6,6 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -53,15 +52,6 @@ public record ToLibrary(Problem problem, List<String> names,
 			"(?m)^\\s*#\\s*include\\b");
 	private static final Pattern BLOCK = Pattern.compile(
 			"\\buniform\\s+(\\w+)\\s*\\{[^}]*\\}");
-	private static final Pattern EXTENSION = Pattern.compile(
-			"(?m)^\\s*#\\s*extension\\s+(\\w+)\\s*:\\s*(?!disable)\\w");
-	// The words that need an extension; of any other it is not known.
-	private static final Map<String, String> EXTENSIONS = Map.of(
-			"GL_OES_standard_derivatives", "dFdx|dFdy|fwidth",
-			"GL_EXT_shader_texture_lod", "\\w+(Lod|Grad)EXT",
-			"GL_EXT_frag_depth", "gl_FragDepthEXT",
-			"GL_EXT_draw_buffers", "gl_FragData",
-			"GL_OES_EGL_image_external", "samplerExternalOES");
 
 	// called: named with "()", as a function or a macro with parameters.
 	private record Item(String name, boolean function, boolean called,
@@ -158,7 +148,7 @@ public record ToLibrary(Problem problem, List<String> names,
 		}
 		String piece = text.substring(start, end);
 		// Read by itself, as an error above would hide its own.
-		return needs == null || ShaderTree.readIn(piece, tree.startVersion())
+		return needs == null || ShaderTree.readIn(piece, tree.endVersion())
 				.firstError() != null
 				? problem(Problem.UNREAD, List.of())
 				: new ToLibrary(Problem.NONE, List.of(), start, end, piece,
@@ -377,16 +367,6 @@ public record ToLibrary(Problem problem, List<String> names,
 						default -> {
 						}
 					}
-				}
-			}
-		}
-		Matcher extension = EXTENSION.matcher(code).region(0, start);
-		while (extension.find()) {
-			String words = EXTENSIONS.get(extension.group(1));
-			for (int[] range : ranges) {
-				if (words == null || Pattern.compile("\\b(" + words + ")\\b")
-						.matcher(code).region(range[0], range[1]).find()) {
-					names.add("#extension " + extension.group(1));
 				}
 			}
 		}

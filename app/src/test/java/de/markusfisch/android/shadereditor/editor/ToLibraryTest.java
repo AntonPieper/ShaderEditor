@@ -208,20 +208,27 @@ public class ToLibraryTest {
 				MAIN);
 	}
 
+	// The driver says what is missing where the library is read.
 	@Test
-	public void whatAnExtensionGivesNeedsItsLine() {
-		String line = "#extension %s : enable\n";
-		String glow = "|float glow(vec2 p) { return %s; }|\n" + MAIN;
+	public void anExtensionAboveIsLeftToTheDriver() {
+		for (String name : new String[]{"GL_OES_standard_derivatives",
+				"GL_OES_EGL_image_external_essl3", "GL_ANY_other"}) {
+			String line = "#extension " + name + " : enable\n";
+			assertEquals(line + LINE + "\n" + MAIN, left(line +
+					"|float glow(vec2 p) { return dFdx(p.x); }|\n" + MAIN));
+		}
+	}
 
-		needs(List.of("#extension GL_OES_standard_derivatives"),
-				String.format(line + glow, "GL_OES_standard_derivatives",
-						"dFdx(p.x)"));
-		// Not known what it gives.
-		needs(List.of("#extension GL_ANY_other"), String.format(line + glow,
-				"GL_ANY_other", "p.x"));
-		assertEquals(String.format(line, "GL_OES_standard_derivatives") +
-				LINE + "\n" + MAIN, left(String.format(line + glow,
-				"GL_OES_standard_derivatives", "p.x")));
+	// Read by itself in the version its file has.
+	@Test
+	public void wordsOfEs3Go() {
+		String glow = "int glow(int x) { switch (x) { case 0: return 1; " +
+				"default: return 2; } }";
+		for (String above : new String[]{"", "// c\n"}) {
+			String head = above + "#version 300 es\n";
+			assertEquals(head + LINE + "\n" + MAIN,
+					left(head + "|" + glow + "|\n" + MAIN));
+		}
 	}
 
 	@Test

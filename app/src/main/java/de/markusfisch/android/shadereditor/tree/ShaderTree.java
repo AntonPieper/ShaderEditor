@@ -1237,6 +1237,11 @@ public final class ShaderTree {
 		return pieces[0].versionBefore;
 	}
 
+	// What it is in below its #version.
+	public int endVersion() {
+		return pieces[pieces.length - 1].versionAfter;
+	}
+
 	/**
 	 * The tree of text, whose characters start to newEnd replaced this
 	 * text's start to oldEnd; what {@link #read} gives, though its pieces

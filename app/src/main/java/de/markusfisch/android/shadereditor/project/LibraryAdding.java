@@ -113,11 +113,8 @@ public final class LibraryAdding {
 			return written.containsKey(path);
 		}
 
-		/**
-		 * Removes what was written, or returns the file that was changed
-		 * since and leaves all of it.
-		 */
-		public String takeBack(ProjectStore files) {
+		/** The file of what was written that was changed since, or null. */
+		public String changed(ProjectStore files) {
 			for (Map.Entry<ProjectPath, byte[]> file : written.entrySet()) {
 				if (!(files.read(file.getKey())
 						instanceof ProjectFiles.Content content &&
@@ -125,7 +122,16 @@ public final class LibraryAdding {
 					return file.getKey().toString();
 				}
 			}
-			return copy.undo();
+			return null;
+		}
+
+		/**
+		 * Removes what was written, or returns the file that was changed
+		 * since and leaves all of it.
+		 */
+		public String takeBack(ProjectStore files) {
+			String changed = changed(files);
+			return changed != null ? changed : copy.undo();
 		}
 	}
 

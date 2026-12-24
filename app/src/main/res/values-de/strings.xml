@@ -1013,7 +1013,6 @@
 	<string name="library_added">%1$s hinzugefügt</string>
 	<string name="library_cannot_add">%1$s lässt sich nicht hinzufügen: %2$s</string>
 	<string name="library_not_undone">%1$s bleibt im Shader: %2$s wurde seither geändert</string>
-	<string name="library_line_stays">Die Dateien von %1$s sind weg, die Zeile bleibt: %2$s wurde seither geändert</string>
 	<string name="to_library">In Bibliothek…</string>
 	<string name="to_library_title">In Bibliothek</string>
 	<string name="to_library_name">Name der Bibliothek</string>
