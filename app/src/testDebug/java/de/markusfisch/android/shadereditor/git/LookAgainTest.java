@@ -23,7 +23,9 @@ import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeView;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 35)
@@ -57,6 +59,15 @@ public class LookAgainTest {
 					@Override
 					public void readAgain() {
 						readAgain = true;
+					}
+
+					@Override
+					public void edit(ProjectPath path) {
+					}
+
+					@Override
+					public CodeView code() {
+						return null;
 					}
 				});
 		projects.openLibrary(library -> {

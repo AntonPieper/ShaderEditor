@@ -225,6 +225,19 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	}
 
 	@Override
+	public boolean isMerging(ProjectPath path) {
+		for (String folder = path.getFolder(); ;
+				folder = ProjectPath.of(folder).getFolder()) {
+			File git = new File(new File(root, folder), ".git");
+			if (git.isDirectory()) {
+				return new File(git, "MERGE_HEAD").isFile();
+			} else if (folder.isEmpty()) {
+				return false;
+			}
+		}
+	}
+
+	@Override
 	public Change createFolder(ProjectPath folder) {
 		try {
 			changes();

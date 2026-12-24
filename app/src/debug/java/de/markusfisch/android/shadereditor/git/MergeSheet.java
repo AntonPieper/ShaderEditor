@@ -143,6 +143,9 @@ final class MergeSheet {
 			}
 			if (result instanceof Merge.Look look) {
 				merge.look = look;
+				if (DrawerGit.screen != null) {
+					DrawerGit.screen.deciding.looked(merge.path, look);
+				}
 			}
 			done.accept(result);
 			if (merge.closed && merging == merge) {
@@ -205,6 +208,7 @@ final class MergeSheet {
 			on.dialog.dismiss();
 			on.dialog = null;
 		}
+		on.git.deciding.look(null);
 		if (message != null) {
 			Message.letGo();
 			Message.make(on.git.activity, message, Snackbar.LENGTH_LONG)
@@ -274,10 +278,18 @@ final class MergeSheet {
 						.setPositiveButton(R.string.git_abort_merge,
 								(d, which) -> abort(merge))
 						.show());
+		dialog.findViewById(R.id.git_next).setOnClickListener(v ->
+				edit(merge, merge.look.next()));
 		dialog.findViewById(R.id.git_commit).setOnClickListener(
 				v -> commit(merge, false));
 		dialog.findViewById(R.id.git_commit_push).setOnClickListener(
 				v -> commit(merge, true));
+	}
+
+	// Its conflicts are decided in its text.
+	private void edit(Merging merge, Merge.Conflict conflict) {
+		dialog.cancel();
+		git.deciding.edit(merge.path, conflict.path());
 	}
 
 	private void abort(Merging merge) {
@@ -392,6 +404,16 @@ final class MergeSheet {
 				Math.min(MORE, merged.size()))) +
 				(merged.size() > MORE ? "\n…" : ""));
 		boolean decided = look.decided();
+		boolean next = look.next() != null;
+		dialog.findViewById(R.id.git_next).setVisibility(next
+				? View.VISIBLE
+				: View.GONE);
+		dialog.findViewById(R.id.git_commit).setVisibility(next
+				? View.GONE
+				: View.VISIBLE);
+		dialog.findViewById(R.id.git_commit_push).setVisibility(next
+				? View.GONE
+				: View.VISIBLE);
 		dialog.findViewById(R.id.git_message_box).setVisibility(decided
 				? View.VISIBLE
 				: View.GONE);
@@ -437,18 +459,33 @@ final class MergeSheet {
 		boolean gone = conflict.choice() == Merge.Choice.BY_HAND &&
 				conflict.is() == null;
 		TextView state = row.findViewById(R.id.git_state);
-		state.setText(switch (conflict.choice()) {
-			case OPEN -> R.string.git_decide;
-			case BY_HAND -> gone
-					? R.string.git_deleted
-					: sides ? R.string.git_merged : R.string.git_changed;
-			default -> R.string.git_decided;
-		});
+		// Decided in the editor, also once more; else a file is taken whole.
+		boolean edits = conflict.text() &&
+				(conflict.marks() > 0 || !open);
+		state.setText(conflict.inEditor()
+				? git.activity.getResources().getQuantityString(
+						R.plurals.git_conflicts, conflict.marks(),
+						conflict.marks())
+				: git.activity.getString(switch (conflict.choice()) {
+					case OPEN -> R.string.git_decide;
+					case BY_HAND -> gone
+							? R.string.git_deleted
+							: sides
+							? R.string.git_merged
+							: R.string.git_changed;
+					default -> R.string.git_decided;
+				}));
+		View file = row.findViewById(R.id.git_file_row);
+		file.setOnClickListener(edits ? v -> edit(merge, conflict) : null);
+		file.setClickable(edits);
+		file.setFocusable(edits);
+		state.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0,
+				edits ? R.drawable.ic_chevron_right : 0, 0);
 		state.setTextColor(git.activity.getColor(open || gone
 				? R.color.se_warning
 				: R.color.se_shared));
 		((View) row.findViewById(R.id.git_phone_card).getParent())
-				.setVisibility(sides ? View.VISIBLE : View.GONE);
+				.setVisibility(sides && !edits ? View.VISIBLE : View.GONE);
 		if (!sides) {
 			return;
 		}

@@ -18,6 +18,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
+import de.markusfisch.android.shadereditor.editor.Conflicts;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -2399,7 +2400,7 @@ public final class OpenProject {
 		}
 		persist();
 		ProjectPath entry = running;
-		Edited edited = new Edited(snapshot, journaled());
+		Edited edited = new Edited(snapshot, journaled()).running();
 		boolean temporary = !texts.isEmpty();
 		worker.execute(() -> {
 			forgetOthers(entry);
@@ -2478,7 +2479,7 @@ public final class OpenProject {
 			int column, Callback<BuiltTrees.Definition> done) {
 		int generation = this.generation;
 		ProjectPath entry = running;
-		Edited edited = new Edited(snapshot(), journaled());
+		Edited edited = new Edited(snapshot(), journaled()).running();
 		worker.execute(orElse(() -> {
 			BuiltTrees read = trees(builtins, entry, edited, generation);
 			if (!read.compiles(path)) {
@@ -2694,7 +2695,7 @@ public final class OpenProject {
 		int asked = ++offAsks;
 		int generation = this.generation;
 		ProjectPath entry = running;
-		Edited edited = new Edited(snapshot(), journaled());
+		Edited edited = new Edited(snapshot(), journaled()).running();
 		worker.execute(() -> {
 			if (asked != offAsks) {
 				return;
@@ -3192,7 +3193,7 @@ public final class OpenProject {
 		int asked = ++readings;
 		int generation = this.generation;
 		ProjectPath entry = running;
-		Edited edited = new Edited(snapshot(), journaled());
+		Edited edited = new Edited(snapshot(), journaled()).running();
 		worker.execute(orElse(() -> {
 			if (asked != readings) {
 				return;
@@ -3976,6 +3977,7 @@ public final class OpenProject {
 		// bytes written for it.
 		private final boolean exact;
 		private final ProjectStore stored;
+		private boolean runs;
 
 		private Edited(Map<ProjectPath, Text> snapshot,
 				Set<ProjectPath> journaled) {
@@ -3989,6 +3991,15 @@ public final class OpenProject {
 			this.journaled = journaled;
 			this.exact = exact;
 			this.stored = stored;
+		}
+
+		/**
+		 * Read as what runs: while a merge is open, a file with conflicts
+		 * has this side's lines alone, under the numbers they have.
+		 */
+		private Edited running() {
+			runs = true;
+			return this;
 		}
 
 		@Override
@@ -4025,6 +4036,21 @@ public final class OpenProject {
 
 		@Override
 		public Read read(ProjectPath path, long limit) {
+			Read read = readAll(path, limit);
+			if (!runs || !(read instanceof Content content) ||
+					!stored.isMerging(path)) {
+				return read;
+			}
+			Text text = textOf(content);
+			Conflicts conflicts = text != null
+					? Conflicts.of(text)
+					: Conflicts.NONE;
+			return conflicts.count() > 0
+					? content(conflicts.ours(text), limit)
+					: read;
+		}
+
+		private Read readAll(ProjectPath path, long limit) {
 			Text text = snapshot.get(path);
 			if (text == null && journaled.contains(path)) {
 				Journal.Recovered recovered = journal.read(path);
@@ -4042,6 +4068,10 @@ public final class OpenProject {
 			if (unstorable != null) {
 				return new Failed(unstorable);
 			}
+			return content(text, limit);
+		}
+
+		private Read content(Text text, long limit) {
 			byte[] bytes = TextBytes.of(text, limit);
 			if (bytes == null) {
 				return new Failed(TOO_LARGE);

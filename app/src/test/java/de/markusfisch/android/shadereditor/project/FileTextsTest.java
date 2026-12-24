@@ -63,6 +63,16 @@ public class FileTextsTest {
 		assertEquals("A\nb\nc\nd", store.text("main.frag"));
 	}
 
+	// Git would show every line of it as changed.
+	@Test
+	public void aFileOfWindowsKeepsItsLineEnds() {
+		store.put("main.frag", "a\r\nb\r\nc");
+		document = new Document(opened(MAIN, ProjectStore.UNKNOWN));
+		document.replace(0, 1, Text.of("A\nB"));
+		save(document);
+		assertEquals("A\r\nB\r\nb\r\nc", store.text("main.frag"));
+	}
+
 	@Test
 	public void refusesFileOverLimitWithoutReadingIt() {
 		store.put("main.frag", new byte[(int) Document.MAX_BYTES + 1]);

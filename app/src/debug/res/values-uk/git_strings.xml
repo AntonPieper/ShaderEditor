@@ -164,4 +164,33 @@
 		<item quantity="many">Злиття виконано: %d комітів не надіслано</item>
 		<item quantity="other">Злиття виконано: %d коміту не надіслано</item>
 	</plurals>
+	<string name="git_next_conflict">Наступний конфлікт</string>
+	<string name="git_previous_conflict">Попередній конфлікт</string>
+	<string name="git_conflict_of">Конфлікт %1$d з %2$d</string>
+	<string name="git_no_conflicts">Конфліктів більше немає</string>
+	<string name="git_mark_left">У рядку %d залишилася позначка Git</string>
+	<string name="git_go_there">Перейти</string>
+	<string name="git_save_next">Зберегти, наступний файл</string>
+	<string name="git_save_commit">Зберегти, коміт…</string>
+	<string name="git_both">Обидві</string>
+	<string name="git_keep">Залишити: %s</string>
+	<string name="git_kept">Залишено: %s</string>
+	<string name="git_band_drawn">на зображенні</string>
+	<string name="git_band_before">До обох змін</string>
+	<string name="git_end_of_conflict">Кінець конфлікту</string>
+	<string name="git_rest">Решта файлу: %s</string>
+	<string name="git_bring_back">Повернути конфлікти файлу</string>
+	<string name="git_all_files_more">Усі файли…</string>
+	<plurals name="git_conflicts">
+		<item quantity="one">%d конфлікт</item>
+		<item quantity="few">%d конфлікти</item>
+		<item quantity="many">%d конфліктів</item>
+		<item quantity="other">%d конфлікту</item>
+	</plurals>
+	<plurals name="git_more_conflicts">
+		<item quantity="one">Ще %d конфлікт</item>
+		<item quantity="few">Ще %d конфлікти</item>
+		<item quantity="many">Ще %d конфліктів</item>
+		<item quantity="other">Ще %d конфлікту</item>
+	</plurals>
 </resources>

@@ -52,6 +52,7 @@ final class DrawerGit implements GitDrawer {
 	final CloneScreen clone;
 	final CommitSheet commit;
 	final MergeSheet merge;
+	final Deciding deciding;
 	final PullMessage pull;
 	final RepoLines lines;
 
@@ -77,6 +78,7 @@ final class DrawerGit implements GitDrawer {
 		clone = new CloneScreen(this);
 		commit = new CommitSheet(this);
 		merge = new MergeSheet(this);
+		deciding = new Deciding(this);
 		pull = new PullMessage(this);
 		lines = new RepoLines(this);
 	}
@@ -126,6 +128,11 @@ final class DrawerGit implements GitDrawer {
 	}
 
 	@Override
+	public void setShown(@Nullable ProjectPath path, boolean drawn) {
+		deciding.setShown(path, drawn);
+	}
+
+	@Override
 	public void destroy() {
 		if (screen == this) {
 			screen = null;
@@ -134,6 +141,7 @@ final class DrawerGit implements GitDrawer {
 		clone.destroy();
 		commit.destroy();
 		merge.destroy();
+		deciding.setShown(null, false);
 		pull.destroy();
 	}
 

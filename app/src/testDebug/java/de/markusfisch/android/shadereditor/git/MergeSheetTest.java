@@ -47,6 +47,7 @@ import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeView;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 35)
@@ -133,6 +134,15 @@ public class MergeSheetTest {
 
 			@Override
 			public void readAgain() {
+			}
+
+			@Override
+			public void edit(ProjectPath path) {
+			}
+
+			@Override
+			public CodeView code() {
+				return null;
 			}
 		});
 	}
@@ -403,7 +413,7 @@ public class MergeSheetTest {
 						View.MeasureSpec.AT_MOST));
 		content.layout(0, 0, 720, content.getMeasuredHeight());
 		assertTrue(buttons.getBottom() <= 1000);
-		assertTrue(view(R.id.git_commit_push).getHeight() >= 96);
+		assertTrue(view(R.id.git_next).getHeight() >= 96);
 		View phone = (View) row(0).findViewById(R.id.git_phone_card);
 		View other = (View) row(0).findViewById(R.id.git_there_card);
 		assertTrue("one under another", other.getTop() >= phone.getBottom());

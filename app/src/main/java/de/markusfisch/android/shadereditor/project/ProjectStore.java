@@ -130,6 +130,11 @@ public interface ProjectStore extends ProjectFiles {
 		return write(path, out.toByteArray(), expectedRevision);
 	}
 
+	/** Whether path is in a repository of Git in which a merge is open. */
+	default boolean isMerging(ProjectPath path) {
+		return false;
+	}
+
 	// And any missing folders above it.
 	default Change createFolder(ProjectPath folder) {
 		return unsupported();

@@ -37,6 +37,8 @@ import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -52,6 +54,10 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+
+import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.SourceText;
 
 /**
  * A merge of what was fetched into the branch, without Android. Its state is
@@ -77,14 +83,20 @@ final class Merge {
 	 * where Git merged it and it is not as Git left it any more.
 	 *
 	 * @param is     what the folder has, or null where it has no such file
-	 * @param own    that is neither a side's nor what the merge wrote
-	 * @param marked it has a conflict as Git marks it
+	 * @param own   that is neither a side's nor what the merge wrote
+	 * @param marks the conflicts in it as Git marks them, also half ones
+	 * @param text  they are decided in its text, which the editor can open
 	 */
 	record Conflict(String path, Side phone, Side there, Choice choice,
-			ObjectId is, boolean own, boolean marked) {
+			ObjectId is, boolean own, int marks, boolean text) {
 		/** Whether it can be taken as it is, once the person says so. */
 		boolean keepable() {
-			return own && !marked && choice == Choice.OPEN;
+			return own && marks == 0 && choice == Choice.OPEN;
+		}
+
+		/** Whether the editor has something to decide in it. */
+		boolean inEditor() {
+			return text && marks > 0;
 		}
 	}
 
@@ -98,6 +110,16 @@ final class Merge {
 	 */
 	record Look(Tip phone, Tip there, List<Conflict> conflicts,
 			List<String> merged, String message, Changes.Author author) {
+		/** The first file to be decided in the editor, or null. */
+		Conflict next() {
+			for (Conflict conflict : conflicts) {
+				if (conflict.inEditor()) {
+					return conflict;
+				}
+			}
+			return null;
+		}
+
 		boolean decided() {
 			for (Conflict conflict : conflicts) {
 				if (conflict.choice() == Choice.OPEN) {
@@ -430,10 +452,23 @@ final class Merge {
 				Side there = side(walk, of, path, DirCacheEntry.STAGE_3,
 						plan.there(), plan.head());
 				DirCacheEntry is = disk.get(path);
-				boolean marked = unmerged.contains(path) && is != null &&
+				File file = new File(repository.getWorkTree(), path);
+				boolean lines = is != null &&
 						is.getFileMode() != FileMode.SYMLINK &&
-						!Boolean.FALSE.equals(text) &&
-						marked(new File(repository.getWorkTree(), path));
+						!Boolean.FALSE.equals(text);
+				int marks = 0;
+				boolean opens = lines &&
+						file.length() <= Document.MAX_BYTES &&
+						ProjectPath.parse(path).isSuccess();
+				if (lines && unmerged.contains(path)) {
+					try {
+						marks = marks(file, StandardCharsets.UTF_8);
+					} catch (CharacterCodingException e) {
+						marks = marks(file, StandardCharsets.ISO_8859_1);
+						opens = false;
+					}
+				}
+				boolean marked = marks > 0;
 				// Text is decided once its marks are gone; what never had
 				// any when its place in the index is.
 				boolean open = unmerged.contains(path) && (is == null ||
@@ -447,7 +482,7 @@ final class Merge {
 						id(is), is != null && !same(is, phone) &&
 								!same(is, there) &&
 								!same(is, plan.folder().getEntry(path)),
-						marked));
+						marks, opens && (marked || text != null)));
 			}
 		}
 		List<String> merged = new ArrayList<>();
@@ -464,7 +499,7 @@ final class Merge {
 				merged.add(path);
 			} else {
 				conflicts.add(new Conflict(path, null, null, Choice.BY_HAND,
-						id(is), is != null, false));
+						id(is), is != null, 0, false));
 			}
 		}
 		return new Look(tip(repository, plan.head()),
@@ -550,18 +585,40 @@ final class Merge {
 						(other.getFileMode() == FileMode.SYMLINK);
 	}
 
-	// Whether text has a conflict as Git marks it.
-	private static boolean marked(File text) throws IOException {
+	// The conflicts in text as Git marks them; half a one counts.
+	private static int marks(File text, Charset charset) throws IOException {
+		int begun = 0;
+		int ended = 0;
 		try (BufferedReader lines = Files.newBufferedReader(text.toPath(),
-				StandardCharsets.ISO_8859_1)) {
+				charset)) {
 			for (String line; (line = lines.readLine()) != null; ) {
-				if (line.startsWith("<<<<<<< ") ||
-						line.startsWith(">>>>>>> ")) {
-					return true;
+				if (line.startsWith("<<<<<<< ")) {
+					++begun;
+				} else if (line.startsWith(">>>>>>> ")) {
+					++ended;
 				}
 			}
 		}
-		return false;
+		return Math.max(begun, ended);
+	}
+
+	/** The file at path as the merge wrote it, with all its conflicts. */
+	static String laid(File folder, String path) throws Repo.Failure {
+		try (Git git = Changes.repository(folder);
+				ObjectReader reader = git.getRepository().newObjectReader()) {
+			DirCacheEntry entry = open(git.getRepository()).folder()
+					.getEntry(path);
+			String text = entry != null
+					? SourceText.decode(reader.open(entry.getObjectId())
+							.getBytes())
+					: null;
+			if (text == null) {
+				throw new IOException(path);
+			}
+			return text;
+		} catch (IOException | RuntimeException | OutOfMemoryError e) {
+			throw Repo.local(e);
+		}
 	}
 
 	// The message without Git's own comment; a line of the person's may

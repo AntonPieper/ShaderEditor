@@ -1,0 +1,498 @@
+package de.markusfisch.android.shadereditor.git;
+
+import android.app.Activity;
+import android.view.LayoutInflater;
+import android.view.Menu;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.TextView;
+
+import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
+import androidx.appcompat.widget.PopupMenu;
+import androidx.core.graphics.Insets;
+import androidx.core.util.Consumer;
+import androidx.core.view.ViewCompat;
+
+import org.eclipse.jgit.lib.Constants;
+
+import java.io.File;
+import java.text.Normalizer;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.Conflicts;
+import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
+import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.Message;
+
+/**
+ * Deciding the conflicts of the file in the editor, in its text: the bands
+ * in the code and the bar below it. What is decided is an edit like any
+ * other, and what shows follows from the text and its caret, so there is
+ * nothing to keep: undone, typed or read again, it goes on from there.
+ */
+@RequiresApi(26)
+final class Deciding {
+	// A merge that is open; url is null where it came from nowhere.
+	private record Found(String repository, @Nullable String url,
+			Merge.Look look) {
+	}
+
+	private final DrawerGit git;
+	private final Activity activity;
+	final ConflictBands bands;
+	private final Document.Listener listener = new Document.Listener() {
+		@Override
+		public void onChange(Document.Change change, Text before) {
+			conflicts = conflicts.after(change, before, document.text());
+		}
+
+		@Override
+		public void onUpdate() {
+			show();
+		}
+	};
+	// The file in the editor, or null; whether it is part of the picture.
+	@Nullable
+	private ProjectPath path;
+	private boolean drawn;
+	private CodeView code;
+	private Document document;
+	private Conflicts conflicts = Conflicts.NONE;
+	// The merge open around it as last looked at, or null.
+	@Nullable
+	private String repository;
+	@Nullable
+	private Merge.Look look;
+	// The file to show the first conflict of, once it is there.
+	@Nullable
+	private ProjectPath coming;
+	private boolean shows;
+	private View bar;
+	private List<Object> shown = List.of();
+
+	Deciding(DrawerGit git) {
+		this.git = git;
+		activity = git.activity;
+		bands = new ConflictBands(activity, () -> shows &&
+				code.getDocument() == document ? conflicts : Conflicts.NONE);
+	}
+
+	/** As {@link DrawerGit#setShown}. */
+	void setShown(@Nullable ProjectPath path, boolean drawn) {
+		CodeView code = path != null ? git.host.code() : null;
+		Document document = code != null ? code.getDocument() : null;
+		if (document == null) {
+			path = null;
+		}
+		boolean same = Objects.equals(path, this.path) &&
+				document == this.document && code == this.code;
+		if (same && drawn == this.drawn && !Objects.equals(path, coming)) {
+			return;
+		}
+		this.drawn = drawn;
+		if (!same) {
+			leave();
+			this.path = path;
+			this.code = code;
+			this.document = document;
+			look(null);
+		}
+		update();
+	}
+
+	private void leave() {
+		if (shows) {
+			shows = false;
+			document.removeListener(listener);
+			code.setBands(null);
+		}
+	}
+
+	/** Look for the merge around the file again; then gets it, or null. */
+	void look(@Nullable Consumer<Merge.Look> then) {
+		ProjectPath of = path;
+		if (of == null) {
+			return;
+		}
+		File library = git.library;
+		git.projects.<Found>onLibrary(files -> find(library, of),
+				problem -> null, found -> {
+			if (DrawerGit.screen != git || !of.equals(path)) {
+				return;
+			}
+			if (found != null && found.url() != null &&
+					git.lines.address(found.repository()) == null) {
+				RepoLines.put(found.repository(), found.url());
+			}
+			looked(found != null ? found.repository() : null,
+					found != null ? found.look() : null);
+			if (then != null) {
+				then.accept(look);
+			}
+		});
+	}
+
+	@Nullable
+	private static Found find(File library, ProjectPath path) {
+		String repository = Repo.of(library, path.getFolder());
+		if (repository == null) {
+			return null;
+		}
+		File folder = new File(library, repository);
+		File state = new File(folder, Constants.DOT_GIT);
+		// What a process left half written is made whole by the sheet.
+		if (!new File(state, Constants.MERGE_HEAD).exists() ||
+				new File(state, "index.lock").exists()) {
+			return null;
+		}
+		try {
+			return new Found(repository, Repo.remote(folder),
+					Merge.look(folder));
+		} catch (Repo.Failure e) {
+			// The sheet says why.
+			return null;
+		}
+	}
+
+	/** The merge open in repository is as look now, or over with null. */
+	void looked(@Nullable String repository, @Nullable Merge.Look look) {
+		if (look != null && (path == null ||
+				!path.toString().startsWith(repository + "/"))) {
+			// Not the one around the file.
+			return;
+		}
+		this.repository = repository;
+		this.look = look;
+		update();
+	}
+
+	// The file as the merge lists it, where its text has conflicts or had.
+	@Nullable
+	private Merge.Conflict listed() {
+		if (path == null || look == null) {
+			return null;
+		}
+		for (Merge.Conflict conflict : look.conflicts()) {
+			if (conflict.text() && Normalizer.normalize(repository + "/" +
+					conflict.path(), Normalizer.Form.NFC)
+					.equals(path.toString())) {
+				return conflict;
+			}
+		}
+		return null;
+	}
+
+	private void update() {
+		boolean show = listed() != null && makeBar();
+		if (show) {
+			String phone = activity.getString(R.string.git_this_phone);
+			bands.name(new ConflictBands.Name(drawn
+							? phone + " · " + activity.getString(
+									R.string.git_band_drawn)
+							: phone, look.phone().title()),
+					new ConflictBands.Name(git.lines.forge(repository),
+							look.there().title()));
+			if (!shows) {
+				shows = true;
+				conflicts = Conflicts.of(document.text());
+				document.addListener(listener);
+			}
+			code.setBands(bands);
+			shown = List.of();
+			show();
+			if (path.equals(coming)) {
+				coming = null;
+				if (conflicts.count() > 0) {
+					goTo(conflicts.get(0).code());
+				}
+			}
+		} else {
+			leave();
+		}
+		place();
+	}
+
+	// Directly under the code, above whatever else stands at its foot.
+	private boolean makeBar() {
+		ViewGroup main = activity.findViewById(R.id.main_layout);
+		if (bar != null || main == null) {
+			return bar != null;
+		}
+		bar = LayoutInflater.from(activity).inflate(
+				R.layout.git_deciding_bar, main, false);
+		main.addView(bar, main.indexOfChild(main.findViewById(
+				R.id.content_frame)) + 1);
+		ViewCompat.setOnApplyWindowInsetsListener(bar, (v, insets) -> {
+			Insets cutout = SystemBarMetrics.cutoutBesideBars(insets);
+			v.setPadding(cutout.left, 0, cutout.right, 0);
+			return insets;
+		});
+		ViewCompat.requestApplyInsets(bar);
+		// It goes with the code when only the picture is looked at.
+		main.getViewTreeObserver().addOnGlobalLayoutListener(this::place);
+		on(R.id.git_bar_phone, () -> keep(Conflicts.Side.OURS));
+		on(R.id.git_bar_there, () -> keep(Conflicts.Side.THEIRS));
+		on(R.id.git_bar_both, () -> keep(Conflicts.Side.BOTH));
+		on(R.id.git_bar_up, () -> step(-1));
+		on(R.id.git_bar_down, () -> step(1));
+		on(R.id.git_bar_next, this::next);
+		on(R.id.git_bar_undo, () -> {
+			code.tell(R.string.a11y_undone, document::undo);
+			code.bringCaretIntoView();
+		});
+		on(R.id.git_bar_more, this::showMenu);
+		return true;
+	}
+
+	private void on(int button, Runnable action) {
+		bar.findViewById(button).setOnClickListener(v -> {
+			if (shows) {
+				action.run();
+			}
+		});
+	}
+
+	private void place() {
+		if (bar != null) {
+			int visibility = shows && code.isShown()
+					? View.VISIBLE
+					: View.GONE;
+			if (bar.getVisibility() != visibility) {
+				bar.setVisibility(visibility);
+			}
+		}
+	}
+
+	private int caretLine() {
+		return document.text().lineOf(document.selection().head());
+	}
+
+	// What the text and its caret say.
+	private void show() {
+		int at = conflicts.at(caretLine());
+		int count = conflicts.count();
+		int left = conflicts.left();
+		boolean undo = at < 0 && document.canUndo();
+		List<Object> now = List.of(at, count, left, undo);
+		if (now.equals(shown)) {
+			return;
+		}
+		shown = now;
+		this.<TextView>view(R.id.git_bar_state).setText(at > -1
+				? activity.getString(R.string.git_conflict_of, at + 1, count)
+				: count > 0
+				? activity.getResources().getQuantityString(
+						R.plurals.git_more_conflicts, count, count)
+				: left > -1
+				? activity.getString(R.string.git_mark_left, left + 1)
+				: activity.getString(R.string.git_no_conflicts));
+		this.<TextView>view(R.id.git_bar_next).setText(count > 0
+				? R.string.git_next_conflict
+				: left > -1
+				? R.string.git_go_there
+				: another()
+				? R.string.git_save_next
+				: R.string.git_save_commit);
+		String there = git.lines.forge(repository);
+		this.<TextView>view(R.id.git_bar_there).setText(there);
+		says(R.id.git_bar_phone, activity.getString(R.string.git_this_phone));
+		says(R.id.git_bar_there, there);
+		says(R.id.git_bar_both, activity.getString(R.string.git_both));
+		visible(R.id.git_bar_undo, undo);
+		visible(R.id.git_bar_up, count > 0);
+		visible(R.id.git_bar_down, count > 0);
+		// The button pressed may go: a screen reader and keys go on with the
+		// one in its place.
+		ViewGroup buttons = view(R.id.git_bar_buttons);
+		boolean heard = false;
+		boolean focused = buttons.hasFocus();
+		for (int i = 0; i < buttons.getChildCount(); ++i) {
+			heard |= buttons.getChildAt(i).isAccessibilityFocused();
+		}
+		boolean changes = (at > -1) != (view(R.id.git_bar_next)
+				.getVisibility() == View.GONE);
+		visible(R.id.git_bar_phone, at > -1);
+		visible(R.id.git_bar_there, at > -1);
+		visible(R.id.git_bar_both, at > -1);
+		visible(R.id.git_bar_next, at < 0);
+		View first = view(at > -1 ? R.id.git_bar_phone : R.id.git_bar_next);
+		if (changes && focused) {
+			first.requestFocus();
+		}
+		if (changes && heard) {
+			// Once it has its place.
+			first.post(() -> first.performAccessibilityAction(
+					AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
+		}
+	}
+
+	private <T extends View> T view(int id) {
+		return bar.findViewById(id);
+	}
+
+	private void visible(int id, boolean visible) {
+		view(id).setVisibility(visible ? View.VISIBLE : View.GONE);
+	}
+
+	private void says(int id, String side) {
+		view(id).setContentDescription(activity.getString(R.string.git_keep,
+				side));
+	}
+
+	private boolean another() {
+		Merge.Conflict here = listed();
+		for (Merge.Conflict conflict : look.conflicts()) {
+			if (conflict != here && conflict.inEditor()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void keep(Conflicts.Side side) {
+		int at = conflicts.at(caretLine());
+		if (at > -1) {
+			keep(at, at + 1, side);
+		}
+	}
+
+	private void keep(int from, int to, Conflicts.Side side) {
+		conflicts.decide(document, from, to, side);
+		// The code above it stays where it is, unless that is out of sight.
+		code.bringCaretIntoView();
+		bar.announceForAccessibility(activity.getString(R.string.git_kept,
+				switch (side) {
+					case OURS -> activity.getString(R.string.git_this_phone);
+					case THEIRS -> git.lines.forge(repository);
+					case BOTH -> activity.getString(R.string.git_both);
+				}) + ". " +
+				this.<TextView>view(R.id.git_bar_state).getText());
+	}
+
+	// To the conflict above or below the caret, round the ends.
+	private void step(int by) {
+		int count = conflicts.count();
+		int line = caretLine();
+		int next = conflicts.next(line);
+		boolean inside = conflicts.at(line) > -1;
+		int to = by < 0 || inside ? next + by : next;
+		goTo(conflicts.get(Math.floorMod(to, count)).code());
+	}
+
+	private void goTo(int line) {
+		int at = document.text().lineStart(line);
+		code.jumping();
+		document.select(at, at);
+		code.jumped();
+	}
+
+	private void next() {
+		if (conflicts.count() > 0) {
+			step(1);
+		} else if (conflicts.left() > -1) {
+			goTo(conflicts.left());
+		} else {
+			save(look -> {
+				Merge.Conflict next = look.next();
+				if (next != null) {
+					edit(repository, next.path());
+				} else {
+					git.merge.start(repository);
+				}
+			});
+		}
+	}
+
+	/** Show the first conflict of the file at path of repository. */
+	void edit(String repository, String path) {
+		coming = ProjectPath.parse(repository + "/" + path).value();
+		git.host.edit(coming);
+	}
+
+	// Then gets the merge as it is with the text saved.
+	private void save(Consumer<Merge.Look> then) {
+		ProjectPath of = path;
+		git.withLibrary(project -> {
+			if (project == null) {
+				return;
+			}
+			project.save(of, outcome -> {
+				String problem = outcome instanceof OpenProject.Failed failed
+						? failed.reason()
+						: outcome instanceof OpenProject.Conflict changed
+						? changed.reason()
+						: null;
+				if (problem != null) {
+					Message.show(activity, activity.getString(
+							R.string.file_not_saved, of.toString(), problem));
+					return;
+				}
+				look(look -> {
+					if (look != null) {
+						then.accept(look);
+					}
+				});
+			});
+		});
+	}
+
+	private void showMenu() {
+		PopupMenu popup = new PopupMenu(activity, view(R.id.git_bar_more));
+		fill(popup.getMenu());
+		popup.show();
+	}
+
+	void fill(Menu menu) {
+		if (conflicts.count() > 0) {
+			add(menu, activity.getString(R.string.git_rest,
+							activity.getString(R.string.git_this_phone)),
+					() -> keep(0, conflicts.count(), Conflicts.Side.OURS));
+			add(menu, activity.getString(R.string.git_rest,
+							git.lines.forge(repository)),
+					() -> keep(0, conflicts.count(), Conflicts.Side.THEIRS));
+		}
+		add(menu, activity.getString(R.string.git_bring_back),
+				this::bringBack);
+		add(menu, activity.getString(R.string.git_all_files_more),
+				() -> save(look -> git.merge.start(repository)));
+	}
+
+	private static void add(Menu menu, String title, Runnable action) {
+		menu.add(title).setOnMenuItemClickListener(item -> {
+			action.run();
+			return true;
+		});
+	}
+
+	// The whole text as the merge wrote it, as one step: Undo has the rest.
+	private void bringBack() {
+		Document of = document;
+		String file = listed().path();
+		File folder = new File(git.library, repository);
+		git.projects.<String>onLibrary(files -> {
+			try {
+				return Merge.laid(folder, file);
+			} catch (Repo.Failure e) {
+				return null;
+			}
+		}, problem -> null, laid -> {
+			if (laid == null || !shows || of != document) {
+				return;
+			}
+			of.replace(0, of.text().length(),
+					Text.ofLines(Arrays.asList(laid.split("\n", -1))));
+			if (conflicts.count() > 0) {
+				goTo(conflicts.get(0).code());
+			}
+		});
+	}
+}

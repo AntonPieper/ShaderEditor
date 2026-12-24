@@ -45,6 +45,7 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeView;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 35)
@@ -101,6 +102,15 @@ public class CommitSheetTest {
 
 			@Override
 			public void readAgain() {
+			}
+
+			@Override
+			public void edit(ProjectPath path) {
+			}
+
+			@Override
+			public CodeView code() {
+				return null;
 			}
 		});
 		// As the editor holds it.

@@ -147,4 +147,29 @@
 		<item quantity="one">Merged: %d commit to push</item>
 		<item quantity="other">Merged: %d commits to push</item>
 	</plurals>
+	<string name="git_next_conflict">Next conflict</string>
+	<string name="git_previous_conflict">Previous conflict</string>
+	<string name="git_conflict_of">Conflict %1$d of %2$d</string>
+	<string name="git_no_conflicts">No conflicts left</string>
+	<string name="git_mark_left">A mark of Git is left in line %d</string>
+	<string name="git_go_there">Go there</string>
+	<string name="git_save_next">Save, next file</string>
+	<string name="git_save_commit">Save, commit…</string>
+	<string name="git_both">Both</string>
+	<string name="git_keep">Keep: %s</string>
+	<string name="git_kept">Kept: %s</string>
+	<string name="git_band_drawn">in the picture</string>
+	<string name="git_band_before">Before both changes</string>
+	<string name="git_end_of_conflict">End of conflict</string>
+	<string name="git_rest">Rest of the file: %s</string>
+	<string name="git_bring_back">Bring back the file’s conflicts</string>
+	<string name="git_all_files_more">All files…</string>
+	<plurals name="git_conflicts">
+		<item quantity="one">%d conflict</item>
+		<item quantity="other">%d conflicts</item>
+	</plurals>
+	<plurals name="git_more_conflicts">
+		<item quantity="one">%d more conflict</item>
+		<item quantity="other">%d more conflicts</item>
+	</plurals>
 </resources>

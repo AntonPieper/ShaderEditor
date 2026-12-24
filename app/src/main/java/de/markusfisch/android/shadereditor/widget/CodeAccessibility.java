@@ -169,6 +169,10 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 						? R.string.a11y_code_line_error
 						: R.string.a11y_code_line,
 				all.lineOf(selection.head()) + 1, all.lineCount());
+		String band = view.caretLineBand();
+		if (band != null) {
+			line += ", " + band;
+		}
 		AccessibilityNodeInfoCompat.wrap(info).setStateDescription(
 				landed != null && landedAt == selection.head() ? landed
 						: error != null ? line + ". " + error
@@ -674,6 +678,10 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				line + 1)
 				: view.getContext().getString(R.string.a11y_landed, line + 1,
 				content);
+		String band = view.caretLineBand();
+		if (band != null) {
+			landed = band + ". " + landed;
+		}
 		landing = true;
 		if (view.hasWindowFocus()) {
 			land();
