@@ -22,5 +22,7 @@ public enum Style {
 	COMMENT,
 	CONTROL_FLOW,
 	TYPE_QUALIFIER,
-	STRING
+	STRING,
+	// The words of a comment that is written to be read.
+	DOC
 }

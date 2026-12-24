@@ -255,7 +255,7 @@ public final class LibraryBackup {
 			// A ZIP of anything else is refused before it is unpacked.
 			String refused = zip ? Projects.refusal(resolver, uri) : null;
 			String name = refused != null
-					? Projects.name(resolver, uri) : null;
+					? Projects.displayName(resolver, uri) : null;
 			MAIN.post(() -> {
 				LibraryBackup shown = front;
 				if (refused != null) {

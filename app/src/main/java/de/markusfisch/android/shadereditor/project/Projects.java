@@ -12,6 +12,7 @@ import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.provider.OpenableColumns;
 
+import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
 
 import java.io.File;
@@ -218,7 +219,7 @@ public final class Projects {
 	public void name(Uri uri, Callback<Named> done) {
 		OPENING.execute(() -> {
 			ContentResolver resolver = context.getContentResolver();
-			String name = name(resolver, uri);
+			String name = displayName(resolver, uri);
 			boolean zip = false;
 			try (InputStream in = resolver.openInputStream(uri)) {
 				byte[] head = in != null
@@ -235,14 +236,34 @@ public final class Projects {
 		});
 	}
 
-	// As its provider says it, or null.
-	public static String name(ContentResolver resolver, Uri uri) {
-		try (Cursor cursor = resolver.query(uri, new String[]{
-				OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-			String name = cursor != null && cursor.moveToFirst()
-					? cursor.getString(0)
+	/**
+	 * What the provider of uri calls it, or null. It asks another app: never
+	 * on the main thread.
+	 */
+	@Nullable
+	public static String displayName(ContentResolver resolver, Uri uri) {
+		String name = column(resolver, uri, OpenableColumns.DISPLAY_NAME);
+		if (name == null) {
+			// Android 6 has no display name for a file of MediaStore's
+			// files, only its path, which is read for the name alone.
+			String path = column(resolver, uri, "_data");
+			name = path != null
+					? path.substring(path.lastIndexOf('/') + 1)
 					: null;
-			return name != null && !name.trim().isEmpty() ? name : null;
+		}
+		return name != null && !name.trim().isEmpty() ? name : null;
+	}
+
+	// Each is asked alone: a provider may refuse a column it lacks.
+	@Nullable
+	private static String column(ContentResolver resolver, Uri uri,
+			String column) {
+		try (Cursor cursor = resolver.query(uri, new String[]{column}, null,
+				null, null)) {
+			int at = cursor != null && cursor.moveToFirst()
+					? cursor.getColumnIndex(column)
+					: -1;
+			return at < 0 ? null : cursor.getString(at);
 		} catch (RuntimeException e) {
 			return null;
 		}
@@ -267,7 +288,7 @@ public final class Projects {
 				}
 			}
 			String problem = guarded(() -> {
-				String told = name(context.getContentResolver(), uri);
+				String told = displayName(context.getContentResolver(), uri);
 				if (told != null) {
 					main.post(() -> named.done(told));
 				}

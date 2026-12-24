@@ -90,6 +90,23 @@ public final class LineTokens {
 		++size;
 	}
 
+	// Moves the tokens to start at from, between a token of style from
+	// start on and one from to to end.
+	void enclose(int start, int from, int to, int end, Style style) {
+		add(0, 0, style);
+		for (int i = size - 1; i > 0; --i) {
+			starts[i] = starts[i - 1] + from;
+			ends[i] = ends[i - 1] + from;
+			kinds[i] = kinds[i - 1];
+		}
+		starts[0] = start;
+		ends[0] = from;
+		kinds[0] = style.ordinal();
+		if (to < end) {
+			add(to, end, style);
+		}
+	}
+
 	void set(int[] starts, int[] ends, int[] kinds, int size) {
 		this.starts = starts;
 		this.ends = ends;
