@@ -78,8 +78,8 @@ final class ExamplePictures {
 					waiting = null;
 				}
 				for (Runnable one : told) {
-				one.run();
-			}
+					one.run();
+				}
 			};
 			READING.execute(() -> {
 				Previews previews = projects.previews(key);
