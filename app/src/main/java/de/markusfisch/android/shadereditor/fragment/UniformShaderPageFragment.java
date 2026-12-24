@@ -79,8 +79,6 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 			public void onBindViewHolder(
 					@NonNull RecyclerView.ViewHolder holder, int position) {
 				ProjectPath path = path(items.get(position));
-				// What was read of it since it was listed.
-				items.set(position, item(path));
 				super.onBindViewHolder(holder, position);
 				bound.put(holder, path);
 				handler.post(() -> look());
@@ -214,12 +212,12 @@ public class UniformShaderPageFragment extends AddUniformPageFragment
 				folder.post(reader, () -> {
 					reading = false;
 					looks.put(path, look);
-					for (var row : bound.entrySet()) {
-						int at = row.getKey().getBindingAdapterPosition();
-						if (at > -1 && row.getValue().equals(path)) {
-							adapter.notifyItemChanged(at);
+					for (int i = 0; i < items.size(); ++i) {
+						if (path(items.get(i)).equals(path)) {
+							items.set(i, item(path));
 						}
 					}
+					adapter.setItems(items, false, null);
 					look();
 				});
 			});

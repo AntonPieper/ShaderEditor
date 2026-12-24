@@ -103,12 +103,122 @@ public class NavigationAdapterToldTest {
 		show(items(60, "s"));
 
 		List<Item> read = items(60, "s");
-		read.add(0, item("new", "new", null));
+		// A whole line of them: less would stand beside the first that was
+		// there, and be seen without anything done for it.
+		for (int i = 0; i < 3; ++i) {
+			read.add(0, item("new" + i, "new", null));
+		}
 		adapter.setItems(read, true, null);
 		idle();
 
 		assertEquals(0, ((GridLayoutManager) list.getLayoutManager())
 				.findFirstCompletelyVisibleItemPosition());
+	}
+
+	// As after a shader of a list by date was edited.
+	@Test
+	public void theFirstRowSeenMayMoveToTheTop() {
+		show(items(200, "s"));
+		list.scrollBy(0, 4000);
+		idle();
+		GridLayoutManager grid = (GridLayoutManager) list.getLayoutManager();
+		int first = grid.findFirstCompletelyVisibleItemPosition();
+		View stays = grid.findViewByPosition(first + 4);
+		int top = stays.getTop();
+
+		List<Item> read = items(200, "s");
+		read.add(0, read.remove(first));
+		adapter.setItems(read, true, null);
+		idle();
+
+		assertEquals(first, grid.findFirstCompletelyVisibleItemPosition());
+		assertEquals(top, stays.getTop());
+	}
+
+	// What filled the list may fill it anew, as a search does.
+	@Test
+	public void theCallersListMayChangeAfterItWasSet() {
+		List<Item> items = items(12, "s");
+		show(items);
+
+		items.clear();
+		items.add(item("s7", "s7", null));
+		adapter.setItems(items, true, null);
+		idle();
+
+		assertEquals(1, adapter.getItemCount());
+		assertEquals(1, list.getChildCount());
+	}
+
+	// One dropped as its level was left, or that failed offline.
+	@Test
+	public void aReadAsksAgainForAPictureThatIsNotThere() {
+		List<Runnable> asked = new ArrayList<>();
+		images = images(asked, null);
+		show(List.of(own("a", null)));
+		int before = asked.size();
+		int laid = layouts;
+
+		adapter.setItems(List.of(own("a", null)), true, null);
+		idle();
+
+		assertEquals(before + 1, asked.size());
+		assertEquals(List.of(), told);
+		assertEquals(laid, layouts);
+	}
+
+	// Only the first that asked is told, as ImageFaces has it.
+	@Test
+	public void aPictureAskedForBeforeARowChangedStillShows() {
+		List<Runnable> asked = new ArrayList<>();
+		Bitmap[] read = {null};
+		images = images(asked, read);
+		show(List.of(own("a", null)));
+		adapter.setItems(List.of(own("a", "another line")), true, null);
+		idle();
+
+		read[0] = Bitmap.createBitmap(60, 75, Bitmap.Config.ARGB_8888);
+		asked.get(0).run();
+
+		ImageView picture = list.getChildAt(0)
+				.findViewById(R.id.navigation_picture);
+		assertTrue(picture.getDrawable() instanceof BitmapDrawable);
+	}
+
+	private static NavigationAdapter.Images images(List<Runnable> asked,
+			Bitmap[] read) {
+		return new NavigationAdapter.Images() {
+			@Override
+			public Bitmap image(@NonNull Row row) {
+				return read != null ? read[0] : null;
+			}
+
+			@Override
+			public String size(@NonNull Row row) {
+				return null;
+			}
+
+			@Override
+			public String spoken(@NonNull Row row) {
+				return null;
+			}
+
+			@Override
+			public void want(@NonNull Row row, @NonNull Runnable ready) {
+				asked.add(ready);
+			}
+
+			@Override
+			public void unwant(@NonNull Row row) {
+			}
+		};
+	}
+
+	private static Item own(String key, String line) {
+		return new Item(null, -1, false, new Row(key, Row.Kind.SHADER,
+				new Row.Picture(Row.Picture.Icon.FILE, null, 0, true, true,
+						false, Row.Picture.Spoken.SHADER), key, line, 0, null,
+				Set.of(), Set.of()), true, false, Set.of(), Tap.ENTER, null);
 	}
 
 	// A tile's picture is as large as its place: nothing is measured anew,
@@ -163,6 +273,8 @@ public class NavigationAdapterToldTest {
 		assertEquals("untouched", name.getText().toString());
 	}
 
+	private NavigationAdapter.Images images;
+
 	private void show(List<Item> items) {
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
@@ -173,6 +285,7 @@ public class NavigationAdapterToldTest {
 						new Class<?>[]{NavigationAdapter.Listener.class},
 						(proxy, method, args) -> null));
 		adapter.setHasStableIds(true);
+		adapter.setImages(images);
 		adapter.setTiles(true);
 		adapter.setItems(items, true, null);
 		list = new RecyclerView(activity);
