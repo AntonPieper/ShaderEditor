@@ -67,6 +67,9 @@ public final class ShaderState {
 	final EngineInputs.Clock clock;
 	// The sample of the sound heard last.
 	final int sample;
+	// Whether what a camera's shader showed came from a camera. Set before
+	// the state is handed on; no file says it.
+	boolean ofCamera;
 	// Of the passes that have one.
 	@NonNull
 	final Map<ProjectPath, PassClock> clocks;
@@ -102,11 +105,13 @@ public final class ShaderState {
 
 	// With the pictures of passes without a past.
 	@NonNull
-	ShaderState with(@NonNull List<Past> pictures) {
+	ShaderState with(@NonNull List<Past> pictures, boolean ofCamera) {
 		var all = new ArrayList<>(Objects.requireNonNull(pasts));
 		all.addAll(pictures);
-		return new ShaderState(world, shader, all, clocks, clock, sample,
+		var state = new ShaderState(world, shader, all, clocks, clock, sample,
 				savedFrom);
+		state.ofCamera = ofCamera;
+		return state;
 	}
 
 	// Its files named as entry, the file that ran, sees them, so that it

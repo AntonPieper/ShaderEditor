@@ -115,6 +115,8 @@ public class StateGoesOnTest extends StateFixture {
 		}
 	}
 
+	// Another shader opened under a pause: the sheet lets Play go before
+	// its first frame, which takes both at once.
 	@Test
 	public void theShaderAfterAPausedOneStartsAtZero() {
 		show(clocked("float(frame)"), 3);

@@ -142,6 +142,11 @@ final class UniformSources {
 	}
 
 	// Whether a camera is read that gave nothing yet.
+	boolean cameraSeen() {
+		var camera = get(CameraSource.KEY);
+		return camera != null && camera.seen;
+	}
+
 	boolean cameraUnseen() {
 		var camera = get(CameraSource.KEY);
 		return camera != null && !camera.seen;

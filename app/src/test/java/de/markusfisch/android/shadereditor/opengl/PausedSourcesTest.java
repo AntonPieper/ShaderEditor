@@ -237,6 +237,57 @@ public class PausedSourcesTest {
 		assertEquals(1, cameraDraws(from));
 	}
 
+	// No camera; paused, a tuning panel opens: its build goes on.
+	@Test
+	public void stepWithoutACameraWhileTuning() {
+		answers = false;
+		run(CAMERA);
+		pause(true);
+		engine.continuePlan(prepare("main.frag",
+				CAMERA.replace("vec2(0.0)", "vec2(0.5)")), 1f, "main.frag",
+				List.of(), null);
+		engine.drawFrame();
+		int from = device.draws.size();
+		engine.step();
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+	}
+
+	// No camera; paused, Home and back.
+	@Test
+	public void stepWithoutACameraAfterHome() {
+		answers = false;
+		run(CAMERA);
+		pause(true);
+		engine.keepState();
+		engine.onContextLost();
+		start();
+		engine.drawFrame();
+		int from = device.draws.size();
+		engine.step();
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+	}
+
+	// What never came from a camera still waits for the second size.
+	@Test
+	public void aSizeInTwoStepsKeepsASimulationWithoutACamera() {
+		answers = false;
+		engine.setPlan(beside(""), 1f, "main.frag", null);
+		engine.drawFrame();
+		engine.drawFrame();
+		pause(true);
+		engine.keepState();
+		engine.onContextLost();
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 3);
+		engine.drawFrame();
+		engine.onSurfaceChanged(8, 4);
+		int reads = device.draws.size();
+		engine.drawFrame();
+		assertEquals(0, cameraDraws(reads));
+	}
+
 	// Back in the app, the screen's size arrives in two steps.
 	@Test
 	public void aSizeInTwoStepsKeepsTheCameraPicture() {
