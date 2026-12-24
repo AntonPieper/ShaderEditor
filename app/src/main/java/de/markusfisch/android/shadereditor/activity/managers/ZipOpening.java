@@ -50,7 +50,8 @@ final class ZipOpening {
 
 	private static final class Job {
 		private final Uri uri;
-		private final String name;
+		// Until its provider says it: from its address.
+		private String name;
 		private Unzip zip;
 		private boolean read;
 		// Why it cannot be unpacked anywhere.
@@ -188,7 +189,12 @@ final class ZipOpening {
 		Projects projects = this.projects;
 		job = started;
 		started.zip = projects.unzip(uri, name, activity.getString(
-				R.string.nav_untitled), problem -> {
+				R.string.nav_untitled), told -> {
+			if (job == started) {
+				started.name = told;
+				named();
+			}
+		}, problem -> {
 			if (job != started) {
 				return;
 			}
@@ -199,6 +205,12 @@ final class ZipOpening {
 			}
 			shown();
 		});
+	}
+
+	private static void named() {
+		if (front != null && front.chooser != null && job != null) {
+			front.chooser.unpack(job.name);
+		}
 	}
 
 	private void use(@NonNull Level level) {

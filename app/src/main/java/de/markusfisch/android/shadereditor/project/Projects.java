@@ -212,16 +212,8 @@ public final class Projects {
 	public void name(Uri uri, Callback<Named> done) {
 		OPENING.execute(() -> {
 			ContentResolver resolver = context.getContentResolver();
-			String name = null;
+			String name = name(resolver, uri);
 			boolean zip = false;
-			try (Cursor cursor = resolver.query(uri, new String[]{
-					OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-				name = cursor != null && cursor.moveToFirst()
-						? cursor.getString(0)
-						: null;
-			} catch (RuntimeException e) {
-				// It has none.
-			}
 			try (InputStream in = resolver.openInputStream(uri)) {
 				byte[] head = in != null
 						? DirectoryProjectFiles.head(in, 4)
@@ -237,12 +229,26 @@ public final class Projects {
 		});
 	}
 
+	// As its provider says it, or null.
+	private static String name(ContentResolver resolver, Uri uri) {
+		try (Cursor cursor = resolver.query(uri, new String[]{
+				OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+			String name = cursor != null && cursor.moveToFirst()
+					? cursor.getString(0)
+					: null;
+			return name != null && !name.trim().isEmpty() ? name : null;
+		} catch (RuntimeException e) {
+			return null;
+		}
+	}
+
 	/**
-	 * Read the ZIP at uri, called name, to {@link #unpack} it; done gets
-	 * why it cannot be, or null. {@link #discard} it in the end.
+	 * Read the ZIP at uri, called name unless its provider says another,
+	 * which named gets, to {@link #unpack} it; done gets why it cannot be,
+	 * or null. {@link #discard} it in the end.
 	 */
 	public Unzip unzip(Uri uri, String name, String untitled,
-			Callback<String> done) {
+			Callback<String> named, Callback<String> done) {
 		File folder = new File(context.getCacheDir(), "unzip");
 		String own = Process.myPid() + "-";
 		Unzip zip = new Unzip(new File(folder, own + unzips++));
@@ -255,10 +261,15 @@ public final class Projects {
 				}
 			}
 			String problem = guarded(() -> {
+				String told = name(context.getContentResolver(), uri);
+				if (told != null) {
+					main.post(() -> named.done(told));
+				}
 				try (InputStream in = context.getContentResolver()
 						.openInputStream(uri)) {
 					return in != null
-							? zip.read(in, name, untitled)
+							? zip.read(in, told != null ? told : name,
+									untitled)
 							: "the file cannot be opened";
 				} catch (IOException e) {
 					return "the file cannot be read: " + e.getMessage();

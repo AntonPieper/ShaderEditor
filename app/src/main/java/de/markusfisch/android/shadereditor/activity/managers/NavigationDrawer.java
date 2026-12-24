@@ -1289,7 +1289,7 @@ public class NavigationDrawer implements ShaderList {
 
 	/** Open the ZIP at uri, which another app shared, like a folder. */
 	void openZip(@NonNull Uri uri) {
-		projects.name(uri, named -> zips.open(uri, named.name()));
+		zips.open(uri, null);
 	}
 
 	// Where New creates; the top before the library is known.
