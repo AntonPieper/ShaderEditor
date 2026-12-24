@@ -23,6 +23,7 @@ final class PassClock implements Cloneable {
 	final int runs;
 	private long now;
 	private long due;
+	private boolean lost;
 	// Since the pass was drawn last.
 	private float waited;
 	private boolean touched;
@@ -117,9 +118,16 @@ final class PassClock implements Cloneable {
 		return clock;
 	}
 
-	// Drawn in the next frame, whatever its fps=, as its picture is gone.
+	// Drawn in the next frame, whatever its fps=, as its picture is gone, and
+	// then when it would have been.
 	void dueNow() {
-		due = now;
+		lost = true;
+	}
+
+	// Due whenever other is, which has the same fps=.
+	void keepStepWith(@NonNull PassClock other) {
+		now = other.now;
+		due = other.due;
 	}
 
 	// The next frame is the pass's first, which is always due.
@@ -134,7 +142,7 @@ final class PassClock implements Cloneable {
 	// Whether the pass is to be drawn in the frame in.
 	boolean isDue(@NonNull FrameInputs in) {
 		long delta = delta(in);
-		return !drawn || fps == 0 || Pace.isDue(due, now + delta, delta);
+		return !drawn || lost || fps == 0 || Pace.isDue(due, now + delta, delta);
 	}
 
 	private static long delta(@NonNull FrameInputs in) {
@@ -156,9 +164,10 @@ final class PassClock implements Cloneable {
 		touched |= in.touchBegan;
 		if (!draws) {
 			return;
-		} else if (fps > 0) {
+		} else if (fps > 0 && Pace.isDue(due, now, delta(in))) {
 			due = Pace.next(due, now, fps);
 		}
+		lost = false;
 		drawn = true;
 		time = in.time;
 		runtime = in.runtime;

@@ -4,6 +4,8 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -20,12 +22,15 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.hardware.CameraListener;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
+import de.markusfisch.android.shadereditor.project.Preparation;
 
 // Which of camera and microphone a paused engine keeps open.
 @RunWith(RobolectricTestRunner.class)
@@ -42,9 +47,11 @@ public class PausedSourcesTest {
 			"		micAmplitude; }");
 
 	private final List<Camera> cameras = new ArrayList<>();
+	// False for no permission, or no such camera.
+	private boolean answers = true;
 	private final Microphone microphone = new Microphone();
 	private final FakeGlDevice device = new FakeGlDevice();
-	private final ShaderEngine engine = new ShaderEngine(new Host(), device);
+	private ShaderEngine engine = new ShaderEngine(new Host(), device);
 
 	@Before
 	public void show() {
@@ -59,8 +66,11 @@ public class PausedSourcesTest {
 			pause(true);
 			assertEquals(0, open());
 		}
+		// It gave a frame, which the texture holds: a Step draws it.
+		int from = device.draws.size();
 		engine.step();
 		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
 		assertEquals(0, open());
 		pause(false);
 		assertEquals(1, open());
@@ -121,6 +131,255 @@ public class PausedSourcesTest {
 		assertArrayEquals(pixels, device.texels.get(
 				shown.units().values().iterator().next()), 0f);
 		assertEquals(0, open());
+		// The camera gave the new context nothing: a Step would be black.
+		engine.step();
+		engine.drawFrame();
+		assertEquals(0, cameraDraws(from));
+		pause(false);
+		assertEquals(1, open());
+	}
+
+	// A turn makes another engine, of another shape. The camera's picture
+	// is stretched into it, without the camera.
+	@Test
+	public void aPausedCameraPictureFitsTheTurnedScreen() {
+		run(CAMERA);
+		pause(true);
+		int output = device.draws.stream()
+				.filter(draw -> draw.framebuffer() != 0)
+				.reduce((first, last) -> last).get().target();
+		var pixels = new float[8 * 4 * 4];
+		for (int i = 0; i < pixels.length; ++i) {
+			pixels[i] = i % 2;
+		}
+		device.texels.put(output, pixels);
+		engine.keepState();
+		engine.onContextLost();
+		var drawn = engine.drawn("main.frag");
+
+		engine = new ShaderEngine(new Host(), device);
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(4, 8);
+		engine.setPaused(true);
+		int from = device.draws.size();
+		engine.setPlan(prepare("main.frag", CAMERA), 1f, "main.frag", drawn);
+		engine.drawFrame();
+
+		assertEquals(0, cameraDraws(from));
+		assertTrue(device.draws.stream().skip(from).anyMatch(draw ->
+				draw.framebuffer() != 0 && draw.units().values().stream()
+						.anyMatch(texture -> Arrays.equals(pixels,
+								device.texels.get(texture)))));
+		assertEquals(0, open());
+	}
+
+	// A saved state of another size is refused under a pause as playing:
+	// only what was kept over a turn is stretched.
+	@Test
+	public void aPausedCameraShaderRefusesAStateOfAnotherSize()
+			throws StateRefused {
+		var shader = beside("");
+		var state = pausedState(shader);
+
+		turn(shader);
+
+		assertNotNull(startFrom(state));
+	}
+
+	// It holds no camera picture, and the camera is closed.
+	@Test
+	public void aStateOpenedAfterATurnKeepsTheCameraPicture()
+			throws StateRefused {
+		var shader = beside("#pragma se pass size=2x2");
+		var state = pausedState(shader);
+		turn(shader);
+		int shown = device.draws.get(device.draws.size() - 1).units()
+				.values().iterator().next();
+		var pixels = new float[4 * 8 * 4];
+		for (int i = 0; i < pixels.length; ++i) {
+			pixels[i] = i % 2;
+		}
+		device.texels.put(shown, pixels);
+		int from = device.draws.size();
+		int reads = device.reads;
+
+		assertNull(startFrom(state));
+
+		// Only the camera's pass is read, not the simulation beside it.
+		assertEquals(reads + 1, device.reads);
+		assertEquals(0, cameraDraws(from));
+		assertArrayEquals(pixels, device.texels.get(device.draws.get(
+						device.draws.size() - 1).units().values().iterator()
+				.next()), 0f);
+		assertEquals(0, open());
+	}
+
+	// The camera plays black, and no picture was put back: Step steps.
+	@Test
+	public void aPausedShaderWithoutACameraSteps() {
+		answers = false;
+		run(CAMERA);
+		pause(true);
+		int from = device.draws.size();
+		engine.step();
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+	}
+
+	@Test
+	public void aCameraShaderEditedUnderAPauseSteps() {
+		run(CAMERA);
+		pause(true);
+		run(CAMERA + "\n");
+		int from = device.draws.size();
+		engine.step();
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+	}
+
+	// No camera; paused, a tuning panel opens: its build goes on.
+	@Test
+	public void stepWithoutACameraWhileTuning() {
+		answers = false;
+		run(CAMERA);
+		pause(true);
+		engine.continuePlan(prepare("main.frag",
+				CAMERA.replace("vec2(0.0)", "vec2(0.5)")), 1f, "main.frag",
+				List.of(), null);
+		engine.drawFrame();
+		int from = device.draws.size();
+		engine.step();
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+	}
+
+	// No camera; paused, Home and back.
+	@Test
+	public void stepWithoutACameraAfterHome() {
+		answers = false;
+		run(CAMERA);
+		pause(true);
+		engine.keepState();
+		engine.onContextLost();
+		start();
+		engine.drawFrame();
+		int from = device.draws.size();
+		engine.step();
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+	}
+
+	// What never came from a camera still waits for the second size.
+	@Test
+	public void aSizeInTwoStepsKeepsASimulationWithoutACamera() {
+		answers = false;
+		engine.setPlan(beside(""), 1f, "main.frag", null);
+		engine.drawFrame();
+		engine.drawFrame();
+		pause(true);
+		engine.keepState();
+		engine.onContextLost();
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 3);
+		engine.drawFrame();
+		engine.onSurfaceChanged(8, 4);
+		int reads = device.draws.size();
+		engine.drawFrame();
+		assertEquals(0, cameraDraws(reads));
+	}
+
+	// Back in the app, the screen's size arrives in two steps.
+	@Test
+	public void aSizeInTwoStepsKeepsTheCameraPicture() {
+		engine.setPlan(beside(""), 1f, "main.frag", null);
+		engine.drawFrame();
+		engine.drawFrame();
+		pause(true);
+		engine.keepState();
+		engine.onContextLost();
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 3);
+		engine.drawFrame();
+		engine.onSurfaceChanged(8, 4);
+		int from = device.draws.size();
+		engine.drawFrame();
+		assertEquals(0, cameraDraws(from));
+		engine.step();
+		engine.drawFrame();
+		assertEquals(0, cameraDraws(from));
+		pause(false);
+		assertEquals(1, cameraDraws(from));
+		assertEquals(1, open());
+	}
+
+	// The screen between them drew nothing.
+	@Test
+	public void twoQuickTurnsKeepThePicture() {
+		run(CAMERA);
+		pause(true);
+		engine.keepState();
+		engine.onContextLost();
+		var drawn = engine.drawn("main.frag");
+		engine = new ShaderEngine(new Host(), device);
+		engine.setPaused(true);
+		engine.setPlan(prepare("main.frag", CAMERA), 1f, "main.frag", drawn);
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(4, 8);
+		engine.keepState();
+		engine.onContextLost();
+		assertNotNull(engine.drawn("main.frag"));
+	}
+
+	// A camera beside a simulation, which alone has a past.
+	private static Preparation beside(String size) {
+		return prepare("main.frag", lines(
+						"#extension GL_OES_EGL_image_external : require",
+						"#pragma se input \"sim.frag\"",
+						"uniform sampler2D sim;",
+						"uniform samplerExternalOES cameraBack;",
+						"void main() { gl_FragColor = texture2D(cameraBack, " +
+								"vec2(0.0)) + texture2D(sim, vec2(0.0)); }"),
+				"sim.frag", lines(size, "#pragma se input self frame=previous",
+						"uniform sampler2D self;",
+						"void main() { gl_FragColor = texture2D(self, " +
+								"vec2(0.0)); }"));
+	}
+
+	private ShaderState pausedState(Preparation shader) throws StateRefused {
+		engine.setPlan(shader, 1f, "main.frag", null);
+		engine.drawFrame();
+		pause(true);
+		return Objects.requireNonNull(engine.state());
+	}
+
+	private void turn(Preparation shader) {
+		engine.keepState();
+		engine.onContextLost();
+		var drawn = engine.drawn("main.frag");
+		engine = new ShaderEngine(new Host(), device);
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(4, 8);
+		engine.setPaused(true);
+		engine.setPlan(shader, 1f, "main.frag", drawn);
+		engine.drawFrame();
+	}
+
+	@Nullable
+	private StateRefused startFrom(ShaderState state) {
+		var answered = new ArrayList<StateRefused>();
+		engine.startFrom(state, answered::add);
+		engine.drawFrame();
+		assertEquals(1, answered.size());
+		return answered.get(0);
+	}
+
+	// Draws of the shader itself, which reads the camera.
+	private long cameraDraws(int from) {
+		return device.draws.stream().skip(from).filter(draw -> {
+			var program = device.programs.get(draw.program());
+			return program != null &&
+					program.getTextureUnit("cameraBack") > -1;
+		}).count();
 	}
 
 	private void start() {
@@ -144,7 +403,7 @@ public class PausedSourcesTest {
 				.count();
 	}
 
-	private static final class Camera extends CameraListener {
+	private final class Camera extends CameraListener {
 		boolean registered;
 		boolean resting;
 
@@ -157,6 +416,12 @@ public class PausedSourcesTest {
 		public void register(@NonNull LifecycleOwner owner,
 				@NonNull Runnable requestPermission) {
 			registered = true;
+		}
+
+		@Override
+		public boolean getOrientation(@NonNull float[] matrix,
+				@NonNull float[] addent) {
+			return registered && !resting && answers;
 		}
 
 		@Override
