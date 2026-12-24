@@ -27,15 +27,6 @@
 				android:background="@color/se_level_bar"
 				android:visibility="gone" />
 
-			<!-- Find, in the toolbar's place while it is open; made only
-				where shaders are files. Outside the top bars: it stays
-				while they step aside, as what is typed into it. -->
-			<ViewStub
-				android:id="@+id/find_bar_stub"
-				android:layout_width="match_parent"
-				android:layout_height="wrap_content"
-				android:layout="@layout/find_bar" />
-
 			<!-- The toolbar and what hangs from it: they step aside
 				together while a keyboard leaves the code too little
 				room (UIManager). -->
@@ -100,15 +91,15 @@
 			<!-- The files of the shader, while the code is read -->
 			<include layout="@layout/file_row" />
 
-			<!-- What is done to the text while one types; made, as the
-				room and the sheet below, only by BarFrame. -->
+			<!-- Find, over the keyboard while it is open; made, as the
+				room and the sheet below, only where shaders are files. -->
 			<ViewStub
-				android:id="@+id/bar_tools_stub"
+				android:id="@+id/find_bar_stub"
 				android:layout_width="match_parent"
 				android:layout_height="wrap_content"
-				android:layout="@layout/bar_tools" />
+				android:layout="@layout/find_bar" />
 
-			<!-- Extra keys row at the bottom -->
+			<!-- The row at the keyboard -->
 			<include
 				layout="@layout/extra_keys"
 				android:layout_width="match_parent"
