@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -105,9 +106,10 @@ public final class LibrarySettings implements PictureStore.Follower {
 	}
 
 	// The template is a file of the library's root. One that went into a
-	// folder is not it anymore.
+	// folder is not it anymore, one set aside not while it is.
 	private static ProjectPath root(ProjectPath template) {
-		return template != null && template.toString().indexOf('/') < 0
+		return template != null && template.toString().indexOf('/') < 0 &&
+				!Asides.is(template)
 				? template
 				: null;
 	}
@@ -216,6 +218,46 @@ public final class LibrarySettings implements PictureStore.Follower {
 		return write(state);
 	}
 
+	// What is kept for from, or a file under it, for its copy at to too,
+	// in place of what a file gone from there left. Returns whether that is kept.
+	synchronized boolean copy(ProjectPath from, ProjectPath to) {
+		State state;
+		try {
+			state = read();
+		} catch (IOException e) {
+			return false;
+		}
+		boolean changed = copy(state.qualities, from, to);
+		changed |= copy(state.limits, from, to);
+		return !changed || write(state);
+	}
+
+	private static <T> boolean copy(Map<String, T> kept, ProjectPath from,
+			ProjectPath to) {
+		boolean changed = false;
+		for (Iterator<String> i = kept.keySet().iterator(); i.hasNext(); ) {
+			if (within(i.next(), to)) {
+				i.remove();
+				changed = true;
+			}
+		}
+		Map<String, T> copied = new LinkedHashMap<>();
+		for (Map.Entry<String, T> one : kept.entrySet()) {
+			String path = one.getKey();
+			if (within(path, from)) {
+				copied.put(to + path.substring(from.toString().length()),
+						one.getValue());
+			}
+		}
+		kept.putAll(copied);
+		return changed || !copied.isEmpty();
+	}
+
+	private static boolean within(String path, ProjectPath folder) {
+		return path.equals(folder.toString()) ||
+				path.startsWith(folder + "/");
+	}
+
 	// What was kept for it, or a file under it, is kept for where it is
 	// now, or forgotten. Returns whether that is kept.
 	@Override
@@ -239,17 +281,6 @@ public final class LibrarySettings implements PictureStore.Follower {
 		changed |= state.template != null &&
 				!state.template.equals(next.template);
 		return !changed || write(next);
-	}
-
-	@Override
-	public Runnable keep(ProjectPath path) {
-		float quality = quality(path);
-		int limit = frameRateLimit(path);
-		boolean template = path.equals(template());
-		return () -> {
-			adopt(Map.of(path, quality), template ? path : null);
-			setFrameRateLimit(path, limit);
-		};
 	}
 
 	// Returns whether a path moved or went.

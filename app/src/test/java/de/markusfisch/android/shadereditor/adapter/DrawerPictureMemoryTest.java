@@ -49,8 +49,10 @@ public class DrawerPictureMemoryTest {
 	@Rule
 	public final Screens screens = new Screens();
 
-	// A tile's picture, whole: 288 x 360 of 4 bytes.
-	private static final long PICTURE = 288 * 360 * 4;
+	// A tile's picture as wide as its place: a third of the drawer, 984 px,
+	// less 24 px of padding, 304 x 380 of 4 bytes, though it is stored at
+	// 576 x 720.
+	private static final long PICTURE = 304 * 380 * 4;
 
 	@Test
 	public void rowsScrolledAwayLeaveTheirPicturesToTheCache() {
@@ -96,6 +98,10 @@ public class DrawerPictureMemoryTest {
 			shown.removeIf(holder -> !holder.itemView.isAttachedToWindow());
 			long off = held(cache, made) - held(cache, shown);
 			assertTrue("held off screen: " + off, off <= 2 * PICTURE);
+			for (Bitmap bitmap : cache.snapshot().values()) {
+				assertTrue("cached: " + bitmap.getByteCount(),
+						bitmap.getByteCount() <= PICTURE);
+			}
 		}
 	}
 
@@ -140,7 +146,7 @@ public class DrawerPictureMemoryTest {
 
 	@SuppressWarnings("deprecation")
 	private static Item item(int i) {
-		Bitmap bitmap = Bitmap.createBitmap(288, 360, Bitmap.Config.ARGB_8888);
+		Bitmap bitmap = Bitmap.createBitmap(576, 720, Bitmap.Config.ARGB_8888);
 		new Canvas(bitmap).drawColor(0xff000000 | i * 7919);
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);

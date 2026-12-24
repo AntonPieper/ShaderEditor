@@ -317,6 +317,31 @@ public final class Projects {
 		});
 	}
 
+	/** unkept: the copy stands, why without its quality and frame limit. */
+	public record Beside(String problem, String unkept) {
+	}
+
+	/**
+	 * Save a copy of the file or folder at from of the project with key
+	 * beside it, at to, see {@link OpenProject.Moment#copyBeside}. In the
+	 * library it draws as large and as often as what it is a copy of.
+	 */
+	public void copyBeside(OpenProject.Moment moment, String key,
+			ProjectPath from, ProjectPath to, boolean folder,
+			Builtins builtins, Callback<Beside> done) {
+		boolean own = isLibrary(key);
+		moment.copyBeside(() -> files(key), from, to, folder,
+				numbers(moment.project(), builtins),
+				new Unzip.Unfinished(unfinishedCopy(), key), problem -> {
+					if (problem != null || !own) {
+						done.done(new Beside(problem, null));
+						return;
+					}
+					copyLooks(from, to, unkept -> done.done(
+							new Beside(null, unkept)));
+				});
+	}
+
 	// On the queue; the next step waits its turn there.
 	private void step(Unzip.Writing writing, Callback<Integer> written,
 			Callback<Unzip.Result> done) {
@@ -338,9 +363,14 @@ public final class Projects {
 		return new File(context.getNoBackupFilesDir(), "unpacking");
 	}
 
+	// A note of its own: a copy may run between two steps of a ZIP.
+	private File unfinishedCopy() {
+		return new File(context.getNoBackupFilesDir(), "copying");
+	}
+
 	/**
-	 * Remove what a process that ended left of a ZIP it unpacked. Before
-	 * this one unpacks any.
+	 * Remove what a process that ended left of a ZIP it unpacked or a
+	 * folder it copied. Before this one unpacks any.
 	 */
 	public void sweepUnzips() {
 		QUEUE.execute(() -> {
@@ -348,6 +378,7 @@ public final class Projects {
 				swept = true;
 				guarded(() -> {
 					Unzip.Unfinished.sweep(unfinished(), this::files);
+					Unzip.Unfinished.sweep(unfinishedCopy(), this::files);
 					return null;
 				}, problem -> null);
 			}
@@ -397,21 +428,6 @@ public final class Projects {
 	// none. Off the main thread.
 	public Shown lastShown() {
 		return lastShown(sessions, libraryLocator());
-	}
-
-	/**
-	 * Whether the code starts hidden: as it was left, and where nothing
-	 * was kept, only for somebody who never showed a file. Off the main
-	 * thread.
-	 */
-	public boolean codeHidden() {
-		Boolean kept = sessions.codeHidden();
-		return kept != null ? kept : lastShown() == null;
-	}
-
-	/** Keep whether the code is hidden, for the next start. */
-	public void keepCodeHidden(boolean hidden) {
-		QUEUE.execute(() -> sessions.setCodeHidden(hidden));
 	}
 
 	static Shown lastShown(ProjectSessions sessions, Locator library) {
@@ -888,12 +904,7 @@ public final class Projects {
 	// as the shader it reads.
 	public void copyLooks(ProjectPath from, ProjectPath path,
 			Callback<String> done) {
-		change(() -> {
-			Library library = library();
-			LibrarySettings settings = library.settings();
-			return library.keepLooks(path, settings.quality(from),
-					settings.frameRateLimit(from));
-		}, done);
+		change(() -> library().copyLooks(from, path), done);
 	}
 
 	// A file in the library's root, none when null.

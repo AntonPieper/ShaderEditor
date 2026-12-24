@@ -64,7 +64,7 @@ public final class TuningSession {
 		/** Undo or Redo changed the tuned number, or tuned another. */
 		void onTuned(@NonNull Tuned tuned);
 
-		/** It cannot tune the file: errors say why. It ended. */
+		/** It cannot tune the file: errors say why. It ended, as Done. */
 		void onFailed(@NonNull List<ProjectDiagnostic> errors);
 
 		/**
@@ -853,7 +853,7 @@ public final class TuningSession {
 		if (result instanceof TunedPreparation.Failed failed) {
 			// Without a uniform there is nothing left to try.
 			if (build.trying.isEmpty()) {
-				drop();
+				end(true);
 				listener.onFailed(failed.errors());
 			} else if (!known) {
 				// The first build: the text itself may not take a uniform, as

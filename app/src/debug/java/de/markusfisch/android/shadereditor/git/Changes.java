@@ -356,9 +356,11 @@ final class Changes {
 		return mode != FileMode.MISSING && mode != FileMode.TREE;
 	}
 
-	// What a save of this app cut short left behind.
+	// What a save of this app cut short left behind, and what was deleted
+	// but can still be had back.
 	private static boolean isLeftover(String name) {
-		return name.startsWith(".shadereditor-") && name.endsWith(".tmp");
+		return name.startsWith(".shadereditor-") && name.endsWith(".tmp") ||
+				name.startsWith(".shadereditor-deleted-");
 	}
 
 	/**
@@ -418,7 +420,7 @@ final class Changes {
 	}
 
 	// The commits of head that no branch of a remote has.
-	private static int waiting(Repository repository, ObjectId head)
+	static int waiting(Repository repository, ObjectId head)
 			throws IOException {
 		if (head == null || repository.getRemoteNames().isEmpty()) {
 			return 0;

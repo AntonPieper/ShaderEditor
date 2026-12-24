@@ -665,7 +665,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 				: Collections.emptyList();
 		List<String> names = FileRow.names(row);
 		Set<ProjectPath> unsaved = project != null && row.size() > 1
-				? project.unsaved()
+				? project.stuck()
 				: Collections.emptySet();
 		List<FileRow.Entry> entries = new ArrayList<>();
 		for (int i = 0; i < row.size(); ++i) {

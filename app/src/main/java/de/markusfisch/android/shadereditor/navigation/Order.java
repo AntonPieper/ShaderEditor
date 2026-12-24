@@ -30,7 +30,7 @@ public enum Order {
 	List<Reading.Entry> sortEntries(List<Reading.Entry> entries) {
 		// In one folder a row's key is its name after the same prefix.
 		return sort(entries, Reading.Entry::group,
-				entry -> Math.max(0, entry.modified()), Reading.Entry::name,
+				entry -> Math.max(0, entry.modified()), Reading.Entry::shown,
 				Reading.Entry::name);
 	}
 

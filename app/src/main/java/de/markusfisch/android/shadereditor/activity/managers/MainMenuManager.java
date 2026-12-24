@@ -9,6 +9,7 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.PopupWindow;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -49,7 +50,10 @@ public class MainMenuManager {
 
 		void onDeleteShader();
 
-		/** Whether a picture runs behind the code, to take alone. */
+		/**
+		 * Whether a picture runs behind the code, to take alone, and the
+		 * toolbar has no button for it.
+		 */
 		boolean canFullScreen();
 
 		void onFullScreen();
@@ -173,6 +177,7 @@ public class MainMenuManager {
 		setClickListener(R.id.add_uniform, navigationActions::onAddUniform);
 		setClickListener(R.id.load_sample, navigationActions::onLoadSample);
 		if (activity.getResources().getBoolean(R.bool.project_mode)) {
+			view.findViewById(R.id.save_shader).setVisibility(View.GONE);
 			// Releases still show the old screen of examples, with the
 			// book of what is official. Explore holds Community too.
 			MaterialButton explore = view.findViewById(R.id.load_sample);
@@ -259,7 +264,10 @@ public class MainMenuManager {
 		updateExtraKeysToggle(menuView.findViewById(R.id.show_extra_keys_box),
 				ShaderEditorApp.preferences.showExtraKeys());
 
-		offer(menuView, R.id.save_shader, OpenItem.Action.SAVE);
+		// Project mode saves by itself.
+		if (!activity.getResources().getBoolean(R.bool.project_mode)) {
+			offer(menuView, R.id.save_shader, OpenItem.Action.SAVE);
+		}
 		offer(menuView, R.id.duplicate_shader, OpenItem.Action.SAVE_COPY);
 		offer(menuView, R.id.delete_shader, OpenItem.Action.DELETE);
 		menuView.findViewById(R.id.full_screen).setVisibility(
@@ -306,6 +314,20 @@ public class MainMenuManager {
 		View contentView = popupWindow.getContentView();
 		contentView.measure(View.MeasureSpec.UNSPECIFIED,
 				View.MeasureSpec.UNSPECIFIED);
+		// Where an entry takes a second line, the menu takes the width the
+		// longest one wants, up to the screen's, so that no word is broken.
+		int widest = widestEntry(
+				(ViewGroup) ((ViewGroup) contentView).getChildAt(0),
+				contentView.getMeasuredWidth() > visibleFrame.width());
+		if (widest > 0) {
+			// Its own padding is its background's.
+			contentView.measure(View.MeasureSpec.makeMeasureSpec(Math.min(
+							widest + contentView.getPaddingLeft() +
+									contentView.getPaddingRight(),
+							visibleFrame.width()),
+							View.MeasureSpec.EXACTLY),
+					View.MeasureSpec.UNSPECIFIED);
+		}
 		int height = contentView.getMeasuredHeight();
 		if (height > maxHeight) {
 			height = heightToLastWholeRow(
@@ -317,6 +339,22 @@ public class MainMenuManager {
 		popupWindow.showAsDropDown(anchor,
 				anchor.getWidth() - contentView.getMeasuredWidth(),
 				-anchor.getHeight());
+	}
+
+	// The width of the longest entry on one line, or 0 where the menu fits
+	// and every entry has one line. Leaves the entries measured that way.
+	private static int widestEntry(@NonNull ViewGroup rows, boolean widen) {
+		int widest = 0;
+		for (int i = 0; i < rows.getChildCount(); ++i) {
+			if (rows.getChildAt(i) instanceof TextView entry &&
+					entry.getVisibility() == View.VISIBLE) {
+				widen |= entry.getLineCount() > 1;
+				entry.measure(View.MeasureSpec.UNSPECIFIED,
+						View.MeasureSpec.UNSPECIFIED);
+				widest = Math.max(widest, entry.getMeasuredWidth());
+			}
+		}
+		return widen ? widest : 0;
 	}
 
 	private static int heightToLastWholeRow(@NonNull ViewGroup rows,

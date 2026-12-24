@@ -68,6 +68,10 @@ public final class ControlPanel extends LinearLayout {
 	private Runnable done;
 	@Nullable
 	private View ceiling;
+	// Where it stands in the layout, while it is lifted out of it.
+	@Nullable
+	private ViewGroup home;
+	private ViewGroup.LayoutParams homeParams;
 	private LinearLayout list;
 	private Rows scroll;
 	private View footer;
@@ -105,8 +109,10 @@ public final class ControlPanel extends LinearLayout {
 				done.run();
 			}
 		});
+		// Also where Android's bars are hidden, as in Full screen: they
+		// come with an error or a stroke, and Done stays clear of them.
 		ViewCompat.setOnApplyWindowInsetsListener(this, (v, insets) -> {
-			Insets bars = insets.getInsets(
+			Insets bars = insets.getInsetsIgnoringVisibility(
 					WindowInsetsCompat.Type.navigationBars() |
 							WindowInsetsCompat.Type.displayCutout());
 			setPadding(isLandscape() ? 0 : bars.left, 0, bars.right,
@@ -118,6 +124,16 @@ public final class ControlPanel extends LinearLayout {
 	/** Never above the top of view, as the toolbar above it. */
 	public void setCeiling(@NonNull View view) {
 		ceiling = view;
+	}
+
+	/** Stand in content, with nothing above it, until it closes. */
+	public void lift(@NonNull ViewGroup content, int index,
+			@NonNull ViewGroup.LayoutParams params) {
+		home = (ViewGroup) getParent();
+		homeParams = getLayoutParams();
+		home.removeView(this);
+		content.addView(this, index, params);
+		ViewCompat.requestApplyInsets(this);
 	}
 
 	/** done: Done was tapped; Back and Escape close it, too. */
@@ -143,13 +159,19 @@ public final class ControlPanel extends LinearLayout {
 		setVisibility(GONE);
 		list.removeAllViews();
 		rows.clear();
+		if (home != null) {
+			((ViewGroup) getParent()).removeView(this);
+			home.addView(this, homeParams);
+			home = null;
+		}
 	}
 
 	@Override
 	protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
 		int height = MeasureSpec.getSize(heightMeasureSpec);
 		int top = 0;
-		for (View view = ceiling; view != null && view != getParent();
+		for (View view = home == null ? ceiling : null;
+				view != null && view != getParent().getParent();
 				view = view.getParent() instanceof View parent
 						? parent
 						: null) {

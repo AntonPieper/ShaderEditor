@@ -124,6 +124,13 @@ public class ChangesTest {
 		assertEquals("", look());
 	}
 
+	// While Undo is offered the folder lies beside it under a hidden name.
+	@Test
+	public void aFolderSetAsideIsDeletedAndNothingNew() throws Exception {
+		Files.move(file("deep"), file(".shadereditor-deleted-1"));
+		assertEquals("DELETED deep/Rain.frag\n", look());
+	}
+
 	@Test
 	public void unsavedTextIsNamedWhereItsFileCounts() throws Exception {
 		write(here, "a.log", "ignored");
