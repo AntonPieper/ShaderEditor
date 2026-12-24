@@ -699,6 +699,50 @@ public class OverviewPageTest {
 		assertEquals(0, said);
 	}
 
+	// After a start the list can be the first thing of it that is seen.
+	@Test
+	public void theListAfterAStartBeginsWithLastOpened() throws IOException {
+		start(60);
+		screen.pause().stop().destroy();
+		screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+		insets(48, 0);
+		settle();
+		list();
+		Screens.until("Last opened", () -> view(R.id.sheet_seen_head)
+				.getVisibility() == View.VISIBLE);
+		settle();
+		assertAtList("started");
+		assertEquals(state(), rest(), page().scrolled());
+		assertTrue(state(), view(R.id.sheet_seen_head).isShown());
+		assertTrue(state(), bottom(R.id.page_top) <=
+				at(R.id.sheet_seen_head)[1] + 1);
+	}
+
+	// What was opened last is read while that is scrolled away.
+	@Test
+	public void lastOpenedComesToAListThatStandsWithoutIt()
+			throws IOException {
+		start(60);
+		for (int id : new int[]{R.id.sheet_seen_head,
+				R.id.sheet_seen_scroll}) {
+			view(id).setVisibility(View.GONE);
+		}
+		settle();
+		list();
+		settle();
+		for (int id : new int[]{R.id.sheet_seen_head,
+				R.id.sheet_seen_scroll}) {
+			page().find(id).setVisibility(View.VISIBLE);
+		}
+		settle();
+		assertAtList("filled");
+		assertEquals(state(), rest(), page().scrolled());
+		assertTrue(state(), page().find(R.id.sheet_seen_head).isShown());
+		assertTrue(state(), bottom(R.id.page_top) <=
+				at(R.id.sheet_seen_head)[1] + 1);
+	}
+
 	private static boolean says(View view, String text) {
 		boolean says = view instanceof TextView words &&
 				text.contentEquals(words.getText());

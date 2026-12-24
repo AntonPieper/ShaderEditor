@@ -35,6 +35,8 @@ public final class PageRows extends KeptFocusLayout {
 	private long heldAt;
 	// It stands where the list begins, wherever that is.
 	private boolean begins;
+	// How far that was from the shader when it was measured last.
+	private int rest;
 	// A finger or a throw moves it.
 	private boolean moves;
 	// Told to be somewhere else with the next layout.
@@ -71,6 +73,19 @@ public final class PageRows extends KeptFocusLayout {
 				return throwTo(y);
 			}
 		});
+	}
+
+	/** Take how high the first row is, and the one after the last. */
+	void setTall(int first, int last) {
+		head.setTall(first);
+		end.setTall(last);
+		int now = page.rest();
+		if (now != rest) {
+			// A row that is scrolled away tells no list, nor does one that
+			// is as high as before with more of it for Last opened.
+			rest = now;
+			list.requestLayout();
+		}
 	}
 
 	boolean isPending() {
@@ -320,6 +335,10 @@ public final class PageRows extends KeptFocusLayout {
 		super.onLayoutCompleted(state);
 		if (pending) {
 			pending = false;
+			if (page.isRaised() && page.isAtList() && !moves) {
+				// Told to go to a row, or to keep one, it can be there too.
+				begins = scrolled() == page.rest();
+			}
 			if (page.is(this)) {
 				page.scrolledTo();
 			}

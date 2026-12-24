@@ -140,7 +140,15 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			shader.removeView(part);
 			seen.addView(part);
 		}
-		column = new LinearLayout(getContext());
+		column = new LinearLayout(getContext()) {
+			// The page measures it, also while it is scrolled away and in
+			// no window: who asks there would not be heard.
+			@Override
+			public void requestLayout() {
+				super.requestLayout();
+				SheetPage.this.requestLayout();
+			}
+		};
 		column.setOrientation(LinearLayout.VERTICAL);
 		column.setClipChildren(false);
 		column.addView(shader);
@@ -503,9 +511,8 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			// Lying, it is the same but for the room above.
 			begins = raised ? begins : 0;
 			for (PageRows one : sides) {
-				one.head.setTall(Math.max(0, room - begins) +
-						column.getMeasuredHeight());
-				one.end.setTall(whole - begins);
+				one.setTall(Math.max(0, room - begins) +
+						column.getMeasuredHeight(), whole - begins);
 			}
 			lists.measure(inside, exactly(whole - begins));
 			clip.set(-bars.left, 0, width, whole - begins);
