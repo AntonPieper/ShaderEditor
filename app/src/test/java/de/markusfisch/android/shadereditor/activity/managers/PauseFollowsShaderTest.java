@@ -165,6 +165,35 @@ public class PauseFollowsShaderTest {
 		assertFalse(paused());
 	}
 
+	// A run of the paused shader still under way can be given up for that
+	// of one opened since, which is then the first the screen made again
+	// hears of.
+	@Test
+	public void anotherShaderRunningFirstAfterATurnPlays() {
+		screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+		Projects projects = new Projects(screen.get());
+		until("the library", () -> projects.libraryKey() != null);
+		open("one.frag");
+		passes().toggle();
+		screen.get().findViewById(R.id.passes_pause).performClick();
+
+		CountDownLatch held = hold();
+		try {
+			screen.recreate();
+			Screens.awaitFirstFile(screen);
+			assertTrue(paused());
+			assertNull(running());
+			ReflectionHelpers.callInstanceMethod(library(), "runs",
+					ReflectionHelpers.ClassParameter.from(Object.class,
+							new Object()));
+		} finally {
+			held.countDown();
+		}
+
+		assertFalse(paused());
+	}
+
 	@Test
 	public void theShaderOpenedAfterATextPlays() {
 		theShaderAfterATextPlays(false);
