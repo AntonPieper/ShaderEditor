@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.git;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -17,8 +18,6 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.revwalk.RevCommit;
-import org.eclipse.jgit.util.FS;
-import org.eclipse.jgit.util.SystemReader;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -31,6 +30,8 @@ import org.robolectric.shadows.ShadowPausedLooper;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
@@ -64,8 +65,7 @@ public class CommitSheetTest {
 	@Before
 	public void openTheLibrary() throws Exception {
 		open();
-		FS.DETECTED.setUserHome(temporary.newFolder("home"));
-		SystemReader.setInstance(null);
+		ChangesTest.home(temporary.newFolder("home"));
 		here = new File(git.library, "sky");
 		Repo.delete(here);
 		try (Git repository = Git.init().setDirectory(here).call()) {
@@ -214,10 +214,84 @@ public class CommitSheetTest {
 		assertEquals("Waves\n", last().getFullMessage());
 	}
 
+	// The sheet is swept away right after Commit.
+	@Test
+	public void theReasonIsSaidAfterTheSheetWent() throws Exception {
+		write("Waves.frag", "waves");
+		start();
+		fill();
+		write("Waves.frag", "other waves");
+		CountDownLatch wait = hold();
+		view(R.id.git_commit).performClick();
+		cancel();
+		assertEquals("Committing…", bar());
+		wait.countDown();
+		until(() -> relisted > 0);
+		assertNull(git.commit.bar);
+		until(() -> shows("Not committed: files changed meanwhile. " +
+				"Look at the list again"));
+	}
+
+	@Test
+	public void whatIsTypedWhileItCommitsIsNoDraft() throws Exception {
+		write("Waves.frag", "waves");
+		start();
+		fill();
+		CountDownLatch wait = hold();
+		view(R.id.git_commit).performClick();
+		assertEquals("Committing…", text(R.id.git_commit));
+		for (int field : new int[]{R.id.git_message, R.id.git_name,
+				R.id.git_mail}) {
+			assertFalse(view(field).isEnabled());
+		}
+		// The keyboard may have sent it before the field closed.
+		type(R.id.git_message, "Waves.");
+		wait.countDown();
+		until(() -> git.commit.dialog == null);
+		boolean[] done = {false};
+		git.projects.onLibrary(files -> null, p -> null, x -> done[0] = true);
+		until(() -> done[0]);
+		assertEquals("", Changes.draft(here));
+	}
+
+	// Deleted by another app under unsaved text.
+	@Test
+	public void aDeletedFileWithUnsavedTextSaysDeleted() throws Exception {
+		boolean[] loaded = {false};
+		project.load(SUN, 15, problem -> loaded[0] = true);
+		until(() -> loaded[0]);
+		project.document(SUN).replace(0, 0, Text.of("// warm\n"));
+		Files.delete(new File(here, "Sun.frag").toPath());
+		write("Waves.frag", "waves");
+		start();
+		fill();
+		assertEquals("Sun.frag, deleted, not saved",
+				box(0).getContentDescription());
+		assertFalse(box(0).isChecked());
+		// Ticked by hand it stays so when the list is read again.
+		box(0).performClick();
+		write("Waves.frag", "other waves");
+		view(R.id.git_commit).performClick();
+		until(() -> view(R.id.git_commit_problem).getVisibility() ==
+				View.VISIBLE);
+		assertTrue(box(0).isChecked());
+		box(0).performClick();
+		view(R.id.git_commit).performClick();
+		until(() -> git.commit.dialog == null);
+		try (Git repository = Git.open(here)) {
+			assertNotNull(repository.getRepository()
+					.resolve("HEAD:Sun.frag"));
+			assertNotNull(repository.getRepository()
+					.resolve("HEAD:Waves.frag"));
+		}
+	}
+
 	@Test
 	public void nothingChangedOpensNoSheet() {
 		git.commit.start("sky");
+		assertEquals("Looking for changes in sky…", bar());
 		until(() -> relisted > 0);
+		assertNull(git.commit.bar);
 		assertNull(git.commit.dialog);
 		// And it can be asked again.
 		git.commit.start("sky");
@@ -275,9 +349,46 @@ public class CommitSheetTest {
 		cancel();
 	}
 
+	private void fill() {
+		type(R.id.git_message, "Waves");
+		type(R.id.git_name, "anna");
+		type(R.id.git_mail, "anna@example.org");
+	}
+
+	// The projects' queue waits until it is let go on.
+	private CountDownLatch hold() {
+		CountDownLatch wait = new CountDownLatch(1);
+		git.projects.onLibrary(files -> {
+			try {
+				wait.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+			return null;
+		}, problem -> null, done -> {
+		});
+		return wait;
+	}
+
+	// What the bar says that stands in for the sheet.
+	private String bar() {
+		return ((TextView) git.commit.bar.getView().findViewById(
+				com.google.android.material.R.id.snackbar_text)).getText()
+				.toString();
+	}
+
+	// Whether the screen under the sheet says text.
+	private boolean shows(String text) {
+		ArrayList<View> found = new ArrayList<>();
+		activity.getWindow().getDecorView().findViewsWithText(found, text,
+				View.FIND_VIEWS_WITH_TEXT);
+		return !found.isEmpty();
+	}
+
 	private void start() {
 		git.commit.start("sky");
 		until(() -> git.commit.dialog != null);
+		assertNull(git.commit.bar);
 	}
 
 	// Told by a message to the main thread.

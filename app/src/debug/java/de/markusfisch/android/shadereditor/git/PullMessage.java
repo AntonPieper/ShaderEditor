@@ -22,7 +22,7 @@ final class PullMessage {
 		boolean merging;
 		// What to tell once it ended.
 		Repo.Pulled pulled;
-		int pushed = -1;
+		Repo.Pushed pushed;
 		Repo.Failure failure;
 
 		Pulling(String path, boolean push) {
@@ -35,7 +35,7 @@ final class PullMessage {
 		}
 
 		boolean runs() {
-			return pulled == null && pushed < 0 && failure == null;
+			return pulled == null && pushed == null && failure == null;
 		}
 	}
 
@@ -89,9 +89,9 @@ final class PullMessage {
 		DrawerGit.NETWORK.execute(() -> {
 			try {
 				if (push) {
-					int commits = Repo.push(folder, progress);
+					Repo.Pushed done = Repo.push(folder, progress);
 					DrawerGit.MAIN.post(() -> {
-						pull.pushed = commits;
+						pull.pushed = done;
 						ended(pull);
 					});
 				} else {
@@ -232,14 +232,21 @@ final class PullMessage {
 								R.string.git_merge_open);
 						case BEHIND -> git.activity.getString(
 								R.string.git_behind, failure.getMessage());
+						case PARTED -> git.activity.getString(
+								R.string.git_parted, failure.getMessage());
 						default -> failure.getMessage();
 					});
 		}
-		if (pull.pushed > 0) {
-			return git.activity.getResources().getQuantityString(
-					R.plurals.git_pushed, pull.pushed, pull.pushed);
-		} else if (pull.push) {
-			return git.activity.getString(R.string.git_up_to_date);
+		if (pull.push) {
+			int commits = pull.pushed.commits();
+			return !pull.pushed.moved()
+					? git.activity.getString(R.string.git_up_to_date)
+					: commits > 0
+					? git.activity.getResources().getQuantityString(
+							R.plurals.git_pushed, commits, commits)
+					// Another branch there had them all.
+					: git.activity.getString(R.string.git_pushed_branch,
+							pull.pushed.branch());
 		}
 		List<String> changed = pull.pulled.changed();
 		if (changed.size() == 1) {

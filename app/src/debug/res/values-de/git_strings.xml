@@ -58,6 +58,8 @@
 	<string name="git_commit_more">Commit…</string>
 	<string name="git_commit">Commit</string>
 	<string name="git_commit_to">%1$s, nach %2$s</string>
+	<string name="git_looking">Sucht Änderungen in %s…</string>
+	<string name="git_committing">Commit läuft…</string>
 	<string name="git_changed">geändert</string>
 	<string name="git_new">neu</string>
 	<string name="git_deleted">gelöscht</string>
@@ -74,7 +76,7 @@
 	<string name="git_nothing_to_commit">Nichts zu committen</string>
 	<string name="git_not_committed">Kein Commit: %s</string>
 	<string name="git_folder_gone">der Ordner ist weg</string>
-	<string name="git_changed_meanwhile">Kein Commit: Dateien wurden inzwischen geändert. Sieh dir die Liste noch einmal an</string>
+	<string name="git_changed_meanwhile">Dateien wurden inzwischen geändert. Sieh dir die Liste noch einmal an</string>
 	<plurals name="git_commit_files">
 		<item quantity="one">%d Datei committen</item>
 		<item quantity="other">%d Dateien committen</item>
@@ -92,6 +94,8 @@
 	<string name="git_not_pushed_offline">Kein Push: keine Verbindung</string>
 	<string name="git_not_pushed">Kein Push: %s</string>
 	<string name="git_behind">%s hat neuere Commits</string>
+	<string name="git_parted">%s und dieses Gerät haben beide neue Commits. Deine Commits bleiben hier.</string>
+	<string name="git_pushed_branch">Push: %s übertragen</string>
 	<string name="git_key_write_push">Für den Push braucht er Schreibzugriff: Erlaube ihn dort.</string>
 	<string name="git_key_read_only">%s lässt mit diesem Schlüssel keinen Push zu</string>
 	<string name="git_key_write_again">Der Schlüssel braucht Schreibzugriff. Ist er dort ohne eingetragen, lösche ihn und füge ihn neu hinzu.</string>

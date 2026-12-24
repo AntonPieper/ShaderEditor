@@ -34,12 +34,15 @@ final class SshGitServer implements AutoCloseable {
 	volatile int breakPushAfter;
 	// The connection ends when a push is stored, before it is answered.
 	volatile boolean endAtReport;
-	// Keys may only fetch, as GitHub's deploy keys at first.
-	volatile boolean readOnly;
+	// What a push is refused with before it begins, as GitHub does; "" ends
+	// the connection.
+	volatile String refusal;
 	// Runs when a push has come, before it is stored; its answer refuses it.
 	volatile Callable<String> atPush;
 	// The connection ends when a key is offered.
 	volatile boolean endAtSignIn;
+	static final String READ_ONLY = "ERROR: The key you are authenticating " +
+			"with has been marked as read only.";
 	private final SshServer server = SshServer.setUpDefaultServer();
 
 	SshGitServer(File root, String algorithm, int port) throws Exception {
@@ -78,10 +81,11 @@ final class SshGitServer implements AutoCloseable {
 						}
 						boolean push = getCommand().startsWith(
 								"git-receive-pack");
-						if (push && readOnly) {
-							getErrorStream().write(("ERROR: The key you are " +
-									"authenticating with has been marked as " +
-									"read only.\n")
+						if (push && refusal != null) {
+							if (refusal.isEmpty()) {
+								throw new IOException("broken off");
+							}
+							getErrorStream().write((refusal + "\n")
 									.getBytes(StandardCharsets.US_ASCII));
 							getErrorStream().flush();
 							return 1;
