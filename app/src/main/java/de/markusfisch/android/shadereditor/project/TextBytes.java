@@ -22,6 +22,12 @@ final class TextBytes {
 	// Lines joined by '\n', with the bytes String.getBytes makes, so a lone
 	// surrogate becomes '?'. out is flushed, not closed.
 	static void write(Text text, OutputStream out) throws IOException {
+		write(text, "\n", out);
+	}
+
+	// The lines joined by end.
+	static void write(Text text, String end, OutputStream out)
+			throws IOException {
 		Writer writer = new OutputStreamWriter(new FilterOutputStream(out) {
 			@Override
 			public void write(byte[] b, int off, int len) throws IOException {
@@ -35,7 +41,7 @@ final class TextBytes {
 		}, StandardCharsets.UTF_8);
 		for (int i = 0, lines = text.lineCount(); i < lines; ++i) {
 			if (i > 0) {
-				writer.write('\n');
+				writer.write(end);
 			}
 			writer.write(text.line(i));
 		}

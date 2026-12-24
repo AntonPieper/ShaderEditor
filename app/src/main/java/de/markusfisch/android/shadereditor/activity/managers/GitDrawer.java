@@ -9,6 +9,8 @@ import androidx.annotation.Nullable;
 
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.widget.CodeView;
 
 /**
  * What Git adds to the drawer. Debug builds have it from Android 8 on;
@@ -25,7 +27,26 @@ public interface GitDrawer {
 
 		/** Files of the library changed: read its folders again. */
 		void readAgain();
+
+		/** Open the file at path of the library and show its text. */
+		void edit(@NonNull ProjectPath path);
+
+		/** Build what runs again: the same files are read otherwise. */
+		void buildAgain();
+
+		/** The code of the file in the editor, or null without one. */
+		@Nullable
+		CodeView code();
+
+		/** Whether something lies over the code and what is at its foot. */
+		boolean isCodeCovered();
 	}
+
+	/**
+	 * The editor shows the file at path of the library, or with null
+	 * another one or none; drawn where it is part of the picture.
+	 */
+	void setShown(@Nullable ProjectPath path, boolean drawn);
 
 	/** The last entry of the Open menu. */
 	void addClone(@NonNull Menu menu);

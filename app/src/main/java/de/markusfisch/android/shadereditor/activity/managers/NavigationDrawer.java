@@ -89,6 +89,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.MarkdownView;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
@@ -113,7 +114,7 @@ public class NavigationDrawer implements ShaderList {
 		/** Open the saved state at path of the folder key. */
 		void onOpenState(@NonNull String key, @NonNull ProjectPath path);
 
-		/** Open the file just made in a folder, to write in. */
+		/** Open a file, as one just made in a folder, to write in. */
 		void onOpenMade(@NonNull String key, @NonNull ProjectPath path);
 
 		/** Show the file at path of key; what runs stays. */
@@ -144,6 +145,12 @@ public class NavigationDrawer implements ShaderList {
 		/** Choose what to share of folder of key, null for all of it. */
 		void onShareFolder(@NonNull String key,
 				@Nullable ProjectPath folder);
+
+		/** What runs is to be built again, though no text changed. */
+		void onReadOtherwise();
+
+		/** Whether something lies over the code and what is at its foot. */
+		boolean isCodeCovered();
 
 		void onSettings();
 
@@ -733,6 +740,9 @@ public class NavigationDrawer implements ShaderList {
 				: null);
 		running = open;
 		used = Collections.emptySet();
+		if (git != null) {
+			git.setShown(null, false);
+		}
 		if (browser.listing() != null) {
 			browser.refresh();
 		}
@@ -762,6 +772,10 @@ public class NavigationDrawer implements ShaderList {
 			places.add(Item.Place.file(key, path.toString()));
 		}
 		this.used = places;
+		if (git != null) {
+			git.setShown(projects.isLibrary(key) ? shown : null,
+					shown.equals(running) || used.contains(shown));
+		}
 		if (!panel.isShown()) {
 			// A file that came after the drawer closed is where it opens;
 			// the same file leaves it where it was. The rows of the level
@@ -1001,6 +1015,31 @@ public class NavigationDrawer implements ShaderList {
 			@Override
 			public void readAgain() {
 				rereadLibrary();
+			}
+
+			@Override
+			public void edit(@NonNull ProjectPath path) {
+				String key = projects.libraryKey();
+				if (key != null) {
+					host.onOpenMade(key, path);
+					close();
+				}
+			}
+
+			@Override
+			public void buildAgain() {
+				host.onReadOtherwise();
+			}
+
+			@Nullable
+			@Override
+			public CodeView code() {
+				return activity.findViewById(R.id.code_view);
+			}
+
+			@Override
+			public boolean isCodeCovered() {
+				return host.isCodeCovered();
 			}
 		};
 	}
