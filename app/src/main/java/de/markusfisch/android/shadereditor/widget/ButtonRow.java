@@ -94,7 +94,6 @@ public final class ButtonRow extends LinearLayout {
 			}
 			child.measure(unspecified, unspecified);
 			LayoutParams params = (LayoutParams) child.getLayoutParams();
-			// A field, not a mere spacer of the same weight.
 			width += (child instanceof TextInputLayout input
 					? hintWidth(input.getEditText())
 					: child.getMeasuredWidth()) + params.leftMargin +

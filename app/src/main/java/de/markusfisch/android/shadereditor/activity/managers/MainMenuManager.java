@@ -309,12 +309,13 @@ public class MainMenuManager {
 				View.MeasureSpec.UNSPECIFIED);
 		// Where an entry takes a second line, the menu takes the width the
 		// longest one wants, up to the screen's, so that no word is broken.
-		ViewGroup rows = (ViewGroup) ((ViewGroup) contentView).getChildAt(0);
-		if (contentView.getMeasuredWidth() > visibleFrame.width() ||
-				takesTwoLines(rows)) {
+		int widest = widestEntry(
+				(ViewGroup) ((ViewGroup) contentView).getChildAt(0),
+				contentView.getMeasuredWidth() > visibleFrame.width());
+		if (widest > 0) {
 			// Its own padding is its background's.
 			contentView.measure(View.MeasureSpec.makeMeasureSpec(Math.min(
-							widestEntry(rows) + contentView.getPaddingLeft() +
+							widest + contentView.getPaddingLeft() +
 									contentView.getPaddingRight(),
 							visibleFrame.width()),
 							View.MeasureSpec.EXACTLY),
@@ -333,29 +334,20 @@ public class MainMenuManager {
 				-anchor.getHeight());
 	}
 
-	private static boolean takesTwoLines(@NonNull ViewGroup rows) {
-		for (int i = 0; i < rows.getChildCount(); ++i) {
-			if (rows.getChildAt(i) instanceof TextView entry &&
-					entry.getVisibility() == View.VISIBLE &&
-					entry.getLineCount() > 1) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	// Leaves the entries measured on one line each.
-	private static int widestEntry(@NonNull ViewGroup rows) {
+	// The width of the longest entry on one line, or 0 where the menu fits
+	// and every entry has one line. Leaves the entries measured that way.
+	private static int widestEntry(@NonNull ViewGroup rows, boolean widen) {
 		int widest = 0;
 		for (int i = 0; i < rows.getChildCount(); ++i) {
 			if (rows.getChildAt(i) instanceof TextView entry &&
 					entry.getVisibility() == View.VISIBLE) {
+				widen |= entry.getLineCount() > 1;
 				entry.measure(View.MeasureSpec.UNSPECIFIED,
 						View.MeasureSpec.UNSPECIFIED);
 				widest = Math.max(widest, entry.getMeasuredWidth());
 			}
 		}
-		return widest;
+		return widen ? widest : 0;
 	}
 
 	private static int heightToLastWholeRow(@NonNull ViewGroup rows,
