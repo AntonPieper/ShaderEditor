@@ -44,8 +44,11 @@ public final class SheetColumn extends LinearLayout {
 			foot = getChildAt(1);
 		}
 		View field = field();
-		boolean along = field != null &&
-				MeasureSpec.getMode(heightMeasureSpec) !=
+		if (field == null) {
+			// Moving the button would take the focus from it.
+			return;
+		}
+		boolean along = MeasureSpec.getMode(heightMeasureSpec) !=
 						MeasureSpec.UNSPECIFIED &&
 				field.getMeasuredHeight() + height(foot) >
 						MeasureSpec.getSize(heightMeasureSpec);
