@@ -30,10 +30,10 @@ public final class Holdings {
 	/**
 	 * What a folder holds: how many shaders, or how many files where it
 	 * is one shader or has none; the rows of the files whose pictures it
-	 * shows; and the names said of it.
+	 * shows; the names said of it; and whether it is a library.
 	 */
 	public record Held(int shaders, int files, boolean one,
-			List<Row> pictures, List<String> names) {
+			List<Row> pictures, List<String> names, boolean library) {
 	}
 
 	private final Map<String, Held> held = new HashMap<>();
@@ -82,7 +82,8 @@ public final class Holdings {
 			}
 		}
 		return new Held(main != null ? 0 : folder.entries.size(),
-				folder.files, main != null, shown, names);
+				folder.files, main != null, shown, names,
+				folder.library);
 	}
 
 	/** Takes what folders hold, by their paths. */
@@ -195,14 +196,20 @@ public final class Holdings {
 			tiles.put(row.key(), stands);
 		}
 		// Its line has its place before it is known.
+		boolean library = in != null && in.library();
 		String count = in == null
 				? ""
+				: library
+				? words.library()
 				: in.shaders() > 0
 				? words.holdsShaders(in.shaders())
 				: in.files() > 0
 				? words.holdsFiles(in.files())
 				: words.holdsNothing();
-		return new Row(row.key(), row.kind(), row.picture().with(
+		Row.Picture face = library
+				? row.picture().ofLibrary()
+				: row.picture();
+		return new Row(row.key(), row.kind(), face.with(
 				count, new Row.Inside(stands, in != null, in != null
 						? in.one()
 						: main != null, pictures)), row.name(),

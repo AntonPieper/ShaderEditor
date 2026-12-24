@@ -14,6 +14,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
+import com.google.android.material.button.MaterialButton;
+
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 
@@ -171,9 +173,11 @@ public class MainMenuManager {
 		setClickListener(R.id.add_uniform, navigationActions::onAddUniform);
 		setClickListener(R.id.load_sample, navigationActions::onLoadSample);
 		if (activity.getResources().getBoolean(R.bool.project_mode)) {
-			// Releases still show the old screen of examples.
-			((Button) view.findViewById(R.id.load_sample))
-					.setText(R.string.nav_explore);
+			// Releases still show the old screen of examples, with the
+			// book of what is official. Explore holds Community too.
+			MaterialButton explore = view.findViewById(R.id.load_sample);
+			explore.setText(R.string.nav_explore);
+			explore.setIconResource(R.drawable.ic_explore);
 		}
 		setClickListener(R.id.settings, navigationActions::onShowSettings);
 		setClickListener(R.id.faq, navigationActions::onShowFaq);

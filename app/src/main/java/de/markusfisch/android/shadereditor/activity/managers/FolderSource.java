@@ -1436,6 +1436,11 @@ final class FolderSource {
 			}
 
 			@Override
+			public String library() {
+				return context.getString(R.string.nav_new_library);
+			}
+
+			@Override
 			public String holdsNothing() {
 				return context.getString(R.string.nav_holds_nothing);
 			}

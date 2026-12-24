@@ -99,6 +99,8 @@ public final class Finding {
 	private final List<Found> found = new ArrayList<>();
 	// The folders that have a main.frag: each is one shader, shown by it.
 	private final Set<String> projects = new HashSet<>();
+	// The folders that are libraries, by root and path.
+	private final Set<String> libraries = new HashSet<>();
 	// What the README of a subject says of an entry, by root and path.
 	private final Map<String, String> says = new HashMap<>();
 	// Of the rows shown last, null for those without one.
@@ -120,6 +122,10 @@ public final class Finding {
 			found.add(entry);
 			if (entry.main()) {
 				projects.add(root.key() + entry.shown());
+			}
+			if (!item.folder() && Contents.namesLibrary(entry.path)) {
+				libraries.add(root.key() + entry.path.substring(0,
+						entry.path.lastIndexOf('/')));
 			}
 		}
 	}
@@ -434,6 +440,9 @@ public final class Finding {
 				entry.path.equals(root.wallpaper()), null);
 		row = FileMarks.outside(FileMarks.unsaved(List.of(row),
 				root.unsaved()), root.outside()).get(0);
+		Row.Picture face = entry.item.folder() && libraries.contains(key)
+				? row.picture().ofLibrary()
+				: row.picture();
 		String shown = entry.shown();
 		int slash = shown.lastIndexOf('/');
 		String said = says.get(root.key() + shown);
@@ -443,8 +452,8 @@ public final class Finding {
 				? String.format(words.in(), shown.substring(0, slash))
 				: null;
 		return new Row(key, row.kind(), why == null
-				? row.picture()
-				: row.picture().with(why, row.picture().inside()),
+				? face
+				: face.with(why, face.inside()),
 				shown.substring(slash + 1), why, row.changed(), row.enters(),
 				// An example of Explore has its menu About here too.
 				row.marks(), root.explore() &&

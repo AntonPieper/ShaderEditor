@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +20,25 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 // What a search finds in the files and folders collected from the places.
 public class FindingTest {
 	private static final String KEY = "\u0000abcd1234/";
+
+	@Test
+	public void aFoundLibraryHasThePackageAndKeepsItsPath() {
+		Finding finding = mine("lib/", "lib/glow/", "lib/glow/glow.glsl",
+				"lib/glowing/", "lib/glowing/glow.glsl");
+		Map<String, Row> found = new HashMap<>();
+		for (Listing.Section section : finding.find("glow", 10).sections()) {
+			for (Row row : section.rows()) {
+				if (row.kind() == Row.Kind.FOLDER) {
+					found.put(row.name(), row);
+				}
+			}
+		}
+		assertEquals(Row.Picture.Icon.LIBRARY,
+				found.get("glow").picture().icon());
+		assertEquals("in lib", found.get("glow").detail());
+		assertEquals(Row.Picture.Icon.FOLDER,
+				found.get("glowing").picture().icon());
+	}
 
 	@Test
 	public void aNameOrAPathIsFoundWhateverItsCase() {

@@ -91,6 +91,11 @@ public class Wording implements FolderListing.Words {
 		return count + " shaders";
 	}
 
+	public String library() {
+		return "Library";
+	}
+
+	@Override
 	public String holdsFiles(int count) {
 		return count + " files";
 	}
