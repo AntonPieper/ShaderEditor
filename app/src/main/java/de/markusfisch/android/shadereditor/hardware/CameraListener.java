@@ -29,6 +29,9 @@ public class CameraListener {
 
 	public final int facing;
 
+	@NonNull
+	private final CameraArbiter arbiter;
+
 	private final int cameraTextureId;
 	private final int deviceRotation;
 	@NonNull
@@ -47,13 +50,11 @@ public class CameraListener {
 			CameraListener.this.release();
 		}
 	};
-	private final Retry waitForPermission = new Retry(() -> {
-		if (!hasPermission()) {
-			return false;
-		}
-		ARBITER.request(client);
-		return true;
-	});
+	private final Retry waitForPermission = new Retry(this::takeIfAllowed);
+	// Main thread only, as below.
+	private boolean resting;
+	// The permission is there, and the camera has not failed to open.
+	private boolean allowed;
 
 	// Main thread only.
 	@Nullable
@@ -90,11 +91,31 @@ public class CameraListener {
 			int height,
 			int deviceRotation,
 			@NonNull Context context) {
+		this(cameraTextureId, facing, width, height, deviceRotation, context,
+				ARBITER);
+	}
+
+	// With a test's arbiter.
+	CameraListener(int cameraTextureId, int facing, int width, int height,
+			int deviceRotation, @NonNull Context context,
+			@NonNull CameraArbiter arbiter) {
+		this.arbiter = arbiter;
 		this.cameraTextureId = cameraTextureId;
 		this.facing = facing;
 		this.context = context;
 		this.frameSize = new Size(width, height);
 		this.deviceRotation = deviceRotation;
+	}
+
+	private boolean takeIfAllowed() {
+		if (!hasPermission()) {
+			return false;
+		}
+		allowed = true;
+		if (!resting) {
+			arbiter.request(client);
+		}
+		return true;
 	}
 
 	// Without the permission, it runs requestPermission on the main
@@ -115,10 +136,24 @@ public class CameraListener {
 		waitForPermission.again();
 	}
 
+	// Any thread. Resting, the camera is given back; after it, taken again
+	// if it was allowed before, so nothing is asked anew.
+	public void setResting(boolean rest) {
+		mainHandler.post(() -> {
+			resting = rest;
+			if (rest) {
+				arbiter.withdraw(client);
+			} else if (allowed) {
+				arbiter.request(client);
+			}
+		});
+	}
+
 	public void unregister() {
 		mainHandler.post(() -> {
 			waitForPermission.stop();
-			ARBITER.withdraw(client);
+			allowed = false;
+			arbiter.withdraw(client);
 			synchronized (surfaceLock) {
 				stopped = true;
 				surfaceTexture = null;
@@ -174,7 +209,8 @@ public class CameraListener {
 						: "The back camera") + " cannot be opened" +
 						(e.getMessage() != null ? ": " + e.getMessage() : "");
 			}
-			ARBITER.withdraw(client);
+			allowed = false;
+			arbiter.withdraw(client);
 			return;
 		}
 		this.preview = preview;

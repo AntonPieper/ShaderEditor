@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.res.ColorStateList;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
@@ -124,6 +125,11 @@ public class UIManager implements Frame, MainMenuManager.Away {
 	private final ActionBarDrawerToggle drawerToggle;
 	// A new icon is a new drawable and a layout: only on a change.
 	private int problemsIcon;
+
+	// Whether the text shown cannot change the picture.
+	private boolean opaqueText;
+	// Whether that ground is up.
+	private boolean unseen;
 
 	public UIManager(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editorFragment,
@@ -523,12 +529,17 @@ public class UIManager implements Frame, MainMenuManager.Away {
 			return;
 		}
 		boolean hidden = !editorFragment.isCodeVisible();
-		eye.setIconResource(R.drawable.ic_visibility);
+		// A Markdown file's button shows where it leads, not an eye: no
+		// picture is behind its text.
+		eye.setIconResource(!page
+				? R.drawable.ic_visibility
+				: hidden
+						? R.drawable.ic_code
+						: R.drawable.ic_description);
 		eye.setVisibility(page ||
 				ShaderEditorApp.preferences.doesRunInBackground()
 						? View.VISIBLE
 						: View.GONE);
-		eye.setActivated(hidden && page);
 		nameEye(eye, page
 				? hidden
 						? R.string.markdown_show_text
@@ -1137,9 +1148,34 @@ public class UIManager implements Frame, MainMenuManager.Away {
 		subtitleView.setCompoundDrawablesRelative(null, null, arrow, null);
 	}
 
+	@Override
+	public void setOpaqueText(boolean opaque) {
+		if (opaque != opaqueText) {
+			opaqueText = opaque;
+			limitPicture(false);
+		}
+	}
+
 	// Code in front of the picture limits its brightness, so that the
-	// code can be read.
+	// code can be read. Behind another text no picture shows: the whole
+	// screen, bars and all, has the ground of a Markdown page.
 	private void limitPicture(boolean fade) {
+		boolean covered = opaqueText && editorFragment.isCodeShown() &&
+				!fullScreen.isActive();
+		View screen = activity.findViewById(R.id.main_coordinator);
+		// None, not a clear one: that would be drawn over the picture.
+		screen.setBackground(covered
+				? new ColorDrawable(MaterialColors.getColor(screen,
+						com.google.android.material.R.attr
+								.colorSurfaceContainerLow))
+				: null);
+		shaderViewManager.setUnseen(covered);
+		if (covered != unseen) {
+			unseen = covered;
+			secondLine.setUnseen(covered);
+			showFrameRate();
+			showSubtitle();
+		}
 		shaderViewManager.limitPicture(editorFragment.isCodeShown() &&
 				!fullScreen.isActive()
 				? ShaderEditorApp.preferences.getPictureCeiling()
