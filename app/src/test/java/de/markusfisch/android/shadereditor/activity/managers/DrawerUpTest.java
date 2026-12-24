@@ -12,6 +12,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.drawerlayout.widget.DrawerLayout;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -19,9 +20,11 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -209,6 +212,59 @@ public class DrawerUpTest {
 		NavigationAdapter adapter = FolderBrowser.adapter(browser.list());
 		assertEquals(adapter.getSelectedPosition(), browser.list()
 				.getChildAdapterPosition(row(browser.list(), "f49")));
+	}
+
+	@Test
+	public void theListKeepsItsPlaceAfterTheOpenFileWent() {
+		var screen = screens.build(MainActivity.class).setup().visible();
+		Screens.awaitFirstFile(screen);
+		MainActivity activity = screen.get();
+		Projects projects = new Projects(activity);
+		until("the library", () -> projects.libraryKey() != null);
+		String key = projects.libraryKey();
+		int[] written = {0};
+		for (int i = 0; i < 60; ++i) {
+			write(projects, "f" + (10 + i) + ".frag", written);
+		}
+		until("the files", () -> written[0] == 60);
+		Object library = ReflectionHelpers.getField(activity, "screen");
+		NavigationDrawer drawer =
+				ReflectionHelpers.getField(library, "drawer");
+		NavigationDrawer.Host host =
+				ReflectionHelpers.getField(drawer, "host");
+		FolderBrowser browser =
+				ReflectionHelpers.getField(drawer, "browser");
+		drawer.reread(key);
+		until("the files in the list", () -> lists(browser, "f69.frag"));
+		openFile(library, host, key, "f40.frag");
+		DrawerLayout layout = activity.findViewById(R.id.drawer_layout);
+		View side = activity.findViewById(R.id.navigation_drawer);
+		layout.openDrawer(side, false);
+		settle();
+		browser.list().scrollToPosition(browser.list().getAdapter()
+				.getItemCount() - 1);
+		settle();
+		// As Delete of the open file's row does first.
+		host.onCloseOpen();
+		settle();
+		int before = first(browser);
+		layout.closeDrawer(side, false);
+		settle();
+		layout.openDrawer(side, false);
+		settle();
+		assertEquals(before, first(browser));
+	}
+
+	private static void settle() {
+		for (int i = 0; i < 20; ++i) {
+			InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+			ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS);
+		}
+	}
+
+	private static int first(FolderBrowser browser) {
+		return ((LinearLayoutManager) browser.list().getLayoutManager())
+				.findFirstVisibleItemPosition();
 	}
 
 	private static void openFile(Object library, NavigationDrawer.Host host,

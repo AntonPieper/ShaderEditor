@@ -1571,7 +1571,8 @@ public class NavigationDrawer implements ShaderList {
 			return;
 		}
 		// Both as shown: the library's root is the top.
-		if (aligned.goes(open, browser.shown(browser.level()), home())) {
+		if (aligned.goes(open, browser.shown(browser.level()),
+				browser.shown(home()))) {
 			browser.go(home());
 		}
 	}
