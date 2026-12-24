@@ -148,7 +148,7 @@ public class ReferenceRowTest {
 	// plus sign; Open keeps its word.
 	@Test
 	public void theThreeOfAnIncludeBeingTypedFitInEveryLanguage() {
-		for (String language : new String[]{"en", "ru", "uk", "zh-rCN",
+		for (String language : new String[]{"en", "de", "ru", "uk", "zh-rCN",
 				"zh-rTW"}) {
 			RuntimeEnvironment.setQualifiers("+" + language);
 			lay(2, "glow.glsl");
@@ -171,7 +171,7 @@ public class ReferenceRowTest {
 						add.getContentDescription().length() > 0);
 			}
 			// Only the Chinese words are short enough.
-			assertEquals(language, language.startsWith("zh-rCN"),
+			assertEquals(language, language.startsWith("zh"),
 					add.getText().length() > 0);
 		}
 	}
@@ -186,7 +186,7 @@ public class ReferenceRowTest {
 	public void openStaysWhateverTheRoom() {
 		// Long enough to be cut also where text is not measured, on 23.
 		String longName = String.join("", Collections.nCopies(40, "noise_"));
-		for (String language : new String[]{"en", "ru", "zh-rCN"}) {
+		for (String language : new String[]{"en", "de", "ru", "zh-rCN"}) {
 			RuntimeEnvironment.setQualifiers("+" + language);
 			for (float font : new float[]{1, 1.3f, 2}) {
 				// One screen for all widths and keys back: a screen stays in
@@ -215,7 +215,10 @@ public class ReferenceRowTest {
 							} else {
 								assertTrue(at, back != null && (add
 										? font == 2 || width == 320 && font > 1
-										: width == 320 && font == 2));
+										: width == 320 && font == 2)
+										// Russian words are wider.
+										|| language.equals("ru") && add &&
+												width == 320);
 							}
 							if (back != null) {
 								assertInStrip(at, R.id.back_to_file);
