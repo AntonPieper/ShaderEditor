@@ -144,6 +144,8 @@ public class UIManager implements PassesSheet.Line,
 
 	// See setOpaqueText.
 	private boolean opaqueText;
+	// Whether that ground is up.
+	private boolean unseen;
 
 	public UIManager(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editorFragment,
@@ -1083,6 +1085,12 @@ public class UIManager implements PassesSheet.Line,
 						.R.attr.colorSurfaceContainerLow)
 				: Color.TRANSPARENT);
 		shaderViewManager.setUnseen(covered);
+		if (covered != unseen) {
+			unseen = covered;
+			secondLine.setUnseen(covered);
+			showFrameRate();
+			showSubtitle();
+		}
 		shaderViewManager.limitPicture(editorFragment.isCodeShown() &&
 				!fullScreen.isActive()
 				? ShaderEditorApp.preferences.getPictureCeiling()

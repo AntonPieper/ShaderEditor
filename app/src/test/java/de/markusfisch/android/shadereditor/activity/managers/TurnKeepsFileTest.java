@@ -409,6 +409,24 @@ public class TurnKeepsFileTest {
 		return ui.fullScreen();
 	}
 
+	@Test
+	public void noRateIsClaimedWhileThePictureRests() throws IOException {
+		write(new File(folder, "a.md"), "# A\n");
+		UIManager ui = field(library(), "uiManager");
+		ui.setFrameRate("60 fps");
+		work();
+		SecondLine second = field(ui, "secondLine");
+		assertEquals("60 fps", String.valueOf(second.rate()));
+		open("a.md");
+		ui.setFrameRate("60 fps");
+		work();
+		assertNull(second.rate());
+		open("main.frag");
+		ui.setFrameRate("60 fps");
+		work();
+		assertEquals("60 fps", String.valueOf(second.rate()));
+	}
+
 	private void assertGround(boolean opaque) {
 		ShaderView picture = screen.get().findViewById(R.id.preview);
 		assertEquals(opaque, (boolean) ReflectionHelpers.getField(picture,

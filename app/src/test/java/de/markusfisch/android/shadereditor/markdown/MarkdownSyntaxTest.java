@@ -102,6 +102,28 @@ public class MarkdownSyntaxTest {
 		assertEquals(0, tokens.size());
 	}
 
+	@Test
+	public void plainWordsBetweenTwoOfAKindStayPlain() {
+		drawn("a **b** that *i* z", "**b**", "*i*");
+		drawn("`a` and `b`", "`a`", "`b`");
+		drawn("[a](b) or [c](d)", "[", "a", "](b)", "[", "c", "](d)");
+		// Blanks alone, or nothing, still join.
+		drawn("*a* *b*", "*a* *b*");
+		drawn("`a``b` `c`", "`a``b` `c`");
+	}
+
+	// The parts of line that the view draws in a colour.
+	private static void drawn(String line, String... parts) {
+		LineStyles styles = new LineStyles(new Document(Text.of(line)),
+				SYNTAX, LineStyles.BUDGET);
+		LineStyles.Runs runs = styles.runs(0);
+		String[] drawn = new String[runs.size()];
+		for (int i = 0; i < drawn.length; ++i) {
+			drawn[i] = line.substring(runs.start(i), runs.end(i));
+		}
+		assertEquals(Arrays.toString(parts), Arrays.toString(drawn));
+	}
+
 	private static String glsl(String line, int state) {
 		LineTokens tokens = new LineTokens();
 		de.markusfisch.android.shadereditor.syntax.GlslSyntax.INSTANCE

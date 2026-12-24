@@ -36,6 +36,7 @@ final class SecondLine {
 	private boolean chipAway;
 	@Nullable
 	private CharSequence paused;
+	private boolean unseen;
 
 	void setOwn(@Nullable CharSequence own) {
 		setOwn(own, List.of());
@@ -70,6 +71,11 @@ final class SecondLine {
 	/** Say paused where the frame rate stands; null while it runs. */
 	void setPaused(@Nullable CharSequence paused) {
 		this.paused = paused;
+	}
+
+	/** The picture is hidden and rests, so no rate is claimed. */
+	void setUnseen(boolean unseen) {
+		this.unseen = unseen;
 	}
 
 	void showNotice(@Nullable CharSequence notice, long until) {
@@ -135,6 +141,9 @@ final class SecondLine {
 	// No rate without a picture that runs.
 	@Nullable
 	CharSequence rate() {
+		if (unseen) {
+			return null;
+		}
 		return frameRate != null && paused != null ? paused : frameRate;
 	}
 }
