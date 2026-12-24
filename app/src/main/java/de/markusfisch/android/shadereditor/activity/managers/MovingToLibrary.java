@@ -2,12 +2,9 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.view.View;
-import android.widget.EditText;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -36,44 +33,12 @@ import de.markusfisch.android.shadereditor.widget.NewSheet;
  */
 final class MovingToLibrary {
 	private static final String STATE = "to_library";
-	private static final String IN = "in";
 	private static final String PATH = "path";
 	private static final String FROM = "from";
 	private static final String TO = "to";
 	private static final String FUNCTIONS = "functions";
-	private static final String NAMES = "names";
-	private static final String MAIN = "main";
-	private static final String VERTEX = "vertex";
-	private static final String NAME = "name";
-	private static final String NAME_FROM = "name_from";
-	private static final String NAME_TO = "name_to";
+	private static final String SHEET = "sheet";
 	private static final String KEYBOARD = "keyboard";
-
-	// What a read of the selected functions gives.
-	private static final class Found {
-		final ProjectFile file;
-		final String in;
-		final String mine;
-		final Document document;
-		final int revision;
-		final ArrayList<String> names = new ArrayList<>();
-		ToLibrary cut;
-		ProjectStore store;
-		@Nullable
-		LibraryAdding.Home home;
-		boolean shows;
-		@Nullable
-		String refused;
-
-		Found(ProjectFile file, String in, String mine, Document document,
-				int revision) {
-			this.file = file;
-			this.in = in;
-			this.mine = mine;
-			this.document = document;
-			this.revision = revision;
-		}
-	}
 
 	private final Activity activity;
 	private final ProjectHolds holds;
@@ -84,22 +49,19 @@ final class MovingToLibrary {
 	private BottomSheetDialog sheet;
 	// A second tap while the first is read opens no second sheet.
 	private boolean reading;
-	// What the sheet asks about, as a screen made again shows it.
+	// Run when a sheet of the screen before comes back, or will not.
+	private final Runnable changed;
+	// What the sheet asks about, and what the one before a turn did.
 	@Nullable
 	private Bundle asked;
-	// Whether the keyboard is on its way back to the sheet.
-	private boolean returning;
-	// What Move does, once the file is read: after a turn the sheet is
-	// up before that, and a name given meanwhile waits.
 	@Nullable
-	private LibrarySheet.Named move;
-	@Nullable
-	private String named;
+	private Bundle left;
 
 	MovingToLibrary(@NonNull Activity activity, @NonNull ProjectHolds holds,
 			@NonNull Supplier<String> key,
 			@NonNull Supplier<ProjectFile> shown,
-			@NonNull AddingLibrary adding) {
+			@NonNull AddingLibrary adding, @NonNull Runnable changed) {
+		this.changed = changed;
 		this.activity = activity;
 		this.holds = holds;
 		this.key = key;
@@ -114,175 +76,114 @@ final class MovingToLibrary {
 	}
 
 	void save(@NonNull Bundle state) {
-		if (sheet == null || !sheet.isShowing() || asked == null) {
-			return;
+		if (sheet != null && sheet.isShowing()) {
+			asked.putBundle(SHEET, sheet.onSaveInstanceState());
+			asked.putBoolean(KEYBOARD, SoftKeyboard.isOpen(
+					sheet.findViewById(R.id.library_new)));
+			state.putBundle(STATE, asked);
+		} else {
+			state.putBundle(STATE, left);
 		}
-		EditText field = sheet.findViewById(R.id.library_new);
-		Bundle saved = new Bundle(asked);
-		saved.putString(NAME, field.getText().toString());
-		saved.putInt(NAME_FROM, field.getSelectionStart());
-		saved.putInt(NAME_TO, field.getSelectionEnd());
-		saved.putBoolean(KEYBOARD, returning || SoftKeyboard.isOpen(field));
-		state.putBundle(STATE, saved);
 	}
 
-	// Shows the sheet as the screen before left it, at once, so that no
-	// key reaches the code; resume() then reads what it asks about.
 	void restore(@NonNull Bundle state) {
-		Bundle saved = state.getBundle(STATE);
-		if (saved == null) {
-			return;
-		}
-		String main = saved.getString(MAIN);
-		show(saved, main != null ? new LibraryAdding.Home(
-				ProjectPath.of(main), saved.getBoolean(VERTEX)) : null);
-		EditText field = sheet.findViewById(R.id.library_new);
-		field.setText(saved.getString(NAME));
-		field.setSelection(saved.getInt(NAME_FROM), saved.getInt(NAME_TO));
-		returning = saved.getBoolean(KEYBOARD);
-		NewSheet.keyboard(sheet, returning);
+		left(state.getBundle(STATE));
 	}
 
-	// A file is shown: where the sheet's functions are not in it as they
-	// were, the sheet goes, and nothing is written.
+	// Whether a sheet of the screen before is still to come back.
+	boolean returns() {
+		return left != null;
+	}
+
+	// No sheet is to come back, and none stays.
+	void drop() {
+		left(null);
+		close();
+	}
+
+	private void left(@Nullable Bundle state) {
+		left = state;
+		changed.run();
+	}
+
+	// Whether the sheet stands over the file it asks about.
+	private boolean isOver(@NonNull String path) {
+		return sheet != null && sheet.isShowing() &&
+				path.equals(asked.getString(PATH));
+	}
+
+	// A file is shown: what was asked of it before a turn is asked again,
+	// if its functions are still there; the sheet of another file goes.
 	void resume(@NonNull ProjectFile file) {
-		if (sheet == null || move != null ||
-				!sheet.isShowing() && named == null) {
+		String path = key.get() + "/" + file.getPath();
+		if (isOver(path)) {
 			return;
 		}
-		Bundle saved = asked;
-		BottomSheetDialog waiting = sheet;
-		String in = key.get();
+		close();
+		Bundle again = left;
 		Document document = file.getProject().document(file.getPath());
-		if (saved == null || in == null || !in.equals(saved.getString(IN)) ||
-				!file.getPath().toString().equals(saved.getString(PATH)) ||
-				document == null ||
-				saved.getInt(TO) > document.text().length()) {
-			close();
-			return;
+		if (again == null || document == null ||
+				!path.equals(again.getString(PATH)) ||
+				again.getInt(TO) > document.text().length() ||
+				!ask(again.getInt(FROM), again.getInt(TO), again)) {
+			left(null);
 		}
-		read(file, in, document, saved.getInt(FROM), saved.getInt(TO),
-				found -> {
-					if (sheet != waiting ||
-							!waiting.isShowing() && named == null) {
-						// Left before the file was read.
-						return;
-					}
-					if (found.refused != null ||
-							found.cut.problem() != ToLibrary.Problem.NONE ||
-							!found.cut.functions().equals(
-									saved.getStringArrayList(FUNCTIONS))) {
-						close();
-						return;
-					}
-					ready(found);
-				});
 	}
 
 	void start() {
 		ProjectFile file = shown.get();
-		String in = key.get();
 		Document document = file != null
 				? file.getProject().document(file.getPath()) : null;
-		if (document == null || in == null || reading ||
-				holds.projects().libraryKey() == null) {
-			return;
+		if (document != null) {
+			ask(document.selection().start(), document.selection().end(),
+					null);
+		}
+	}
+
+	// Return whether the file is read for a sheet.
+	private boolean ask(int from, int to, @Nullable Bundle again) {
+		ProjectFile file = shown.get();
+		String in = key.get();
+		String mine = holds.projects().libraryKey();
+		Document document = file != null
+				? file.getProject().document(file.getPath()) : null;
+		if (document == null || in == null || mine == null || reading) {
+			return false;
 		}
 		reading = true;
-		Document.Selection selection = document.selection();
-		read(file, in, document, selection.start(), selection.end(), found -> {
-			reading = false;
-			String problem = problem(found.cut);
-			if (problem != null) {
-				Message.show(activity, problem);
-			} else if (found.refused != null) {
-				fail(name(found.cut), found.refused);
-			} else if (!activity.isFinishing() && !activity.isDestroyed()) {
-				close();
-				Bundle about = new Bundle();
-				about.putString(IN, in);
-				about.putString(PATH, file.getPath().toString());
-				about.putInt(FROM, selection.start());
-				about.putInt(TO, selection.end());
-				about.putStringArrayList(FUNCTIONS,
-						new ArrayList<>(found.cut.functions()));
-				about.putStringArrayList(NAMES, found.names);
-				about.putString(NAME, name(found.cut));
-				if (found.home != null) {
-					about.putString(MAIN, found.home.main().toString());
-					about.putBoolean(VERTEX, found.home.vertex());
-				}
-				returning = false;
-				show(about, found.home);
-				ready(found);
-			}
-		});
-	}
-
-	private void show(@NonNull Bundle about,
-			@Nullable LibraryAdding.Home home) {
-		asked = about;
-		move = null;
-		named = null;
-		sheet = LibrarySheet.name(activity,
-				new Naming(about.getStringArrayList(NAMES)),
-				about.getString(NAME),
-				ProjectPath.of(about.getString(PATH)).getFileName(),
-				about.getStringArrayList(FUNCTIONS), home, name -> {
-					if (move != null) {
-						move.name(name);
-					} else {
-						named = name;
-					}
-				});
-		BottomSheetDialog dialog = sheet;
-		View field = dialog.findViewById(R.id.library_new);
-		field.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
-			if (SoftKeyboard.isOpen(field)) {
-				returning = false;
-			}
-		});
-	}
-
-	// What the functions selected from start to end make, read with what
-	// the library is written into, and what is there and in the project.
-	private void read(@NonNull ProjectFile file, @NonNull String in,
-			@NonNull Document document, int start, int end,
-			@NonNull Consumer<Found> done) {
-		String mine = holds.projects().libraryKey();
-		if (mine == null) {
-			close();
-			return;
-		}
 		String text = document.text().toString();
 		int revision = document.revision();
 		ProjectPath path = file.getPath();
 		LibraryAdding.Edited edited = AddingLibrary.edited(file.getProject());
-		Found found = new Found(file, in, mine, document, revision);
-		found.names.addAll(NewFile.LIBRARY_NAMES);
-		found.names.add("lib");
+		ToLibrary[] cut = {null};
+		ProjectStore[] store = {null};
+		LibraryAdding.Home[] home = {null};
+		boolean[] shows = {false};
+		List<String> names = new ArrayList<>(NewFile.LIBRARY_NAMES);
+		names.add("lib");
+		// What the library is written into, and what is there and in the
+		// project.
 		holds.projects().change(mine, files -> {
-			found.store = files;
-			found.cut = ToLibrary.of(text, start, end);
-			if (found.cut.problem() != ToLibrary.Problem.NONE) {
+			store[0] = files;
+			cut[0] = ToLibrary.of(text, from, to);
+			if (cut[0].problem() != ToLibrary.Problem.NONE) {
 				return new ProjectStore.Done(null);
 			}
 			if (files.list(null) instanceof ProjectStore.Entries entries) {
 				for (ProjectStore.Entry entry : entries.entries()) {
-					found.names.add(entry.name());
+					names.add(entry.name());
 				}
 			}
 			ProjectStore own = file.getProject().files();
 			String vertex = ShaderLanguage.vertexOf(path.toString());
-			found.shows = vertex != null &&
-					!own.exists(ProjectPath.of(vertex));
+			shows[0] = vertex != null && !own.exists(ProjectPath.of(vertex));
 			try {
-				found.home = LibraryAdding.home(own, path, name(found.cut));
-				if (found.home == null) {
-					found.names.addAll(LibraryAdding.names(own, path, edited));
+				home[0] = LibraryAdding.home(own, path, name(cut[0]));
+				if (home[0] == null) {
+					names.addAll(LibraryAdding.names(own, path, edited));
 				} else if (in.equals(mine)) {
 					// Its own folder is not there yet.
-					found.names.add(found.home.main().getFolder());
+					names.add(home[0].main().getFolder());
 				}
 				return new ProjectStore.Done(null);
 			} catch (LibraryAdding.Refused e) {
@@ -290,38 +191,66 @@ final class MovingToLibrary {
 						e.getMessage());
 			}
 		}, change -> {
-			if (change instanceof ProjectStore.Refused refused) {
-				found.refused = refused.reason();
-			}
-			done.accept(found);
-		});
-	}
-
-	// Move moves what was found, also the Move tapped before this.
-	private void ready(@NonNull Found found) {
-		move = name -> {
-			ProjectPath path = found.file.getPath();
-			var own = new LibraryAdding.Own(
-					new LibraryAdding.Source(found.store,
-							ProjectPath.of(name), name, null,
-							found.in.equals(found.mine), Set.of()),
-					found.cut.file(name),
-					found.shows ? found.cut.main(name) : null);
-			ProjectFile now = shown.get();
-			if (now == null || now.getProject() != found.file.getProject() ||
-					!now.getPath().equals(path) ||
-					found.document.revision() != found.revision) {
-				fail(name, path + " was changed");
+			reading = false;
+			ProjectFile current = shown.get();
+			// Not over another file than the one chosen from.
+			boolean there = current != null &&
+					current.getProject() == file.getProject() &&
+					current.getPath().equals(path);
+			if (!there || again != null &&
+					(change instanceof ProjectStore.Refused ||
+							document.revision() != revision ||
+							!cut[0].functions().equals(again
+									.getStringArrayList(FUNCTIONS)))) {
+				left(null);
 				return;
 			}
-			adding.add(found.in, now.getProject(), path, found.home,
-					own.source(), List.of(own.file()),
-					new AddingLibrary.Made(found.mine, own, found.cut,
-							found.document));
-		};
-		if (named != null) {
-			move.name(named);
-		}
+			String problem = problem(cut[0]);
+			if (problem != null) {
+				Message.show(activity, problem);
+			} else if (change instanceof ProjectStore.Refused refused) {
+				fail(name(cut[0]), refused.reason());
+			} else if (document.revision() != revision) {
+				// Typed meanwhile: what was chosen is not there to move.
+				fail(name(cut[0]), path + " was changed");
+			} else if (!activity.isFinishing() && !activity.isDestroyed()) {
+				close();
+				sheet = LibrarySheet.name(activity, new Naming(names),
+						name(cut[0]), path.getFileName(), cut[0].functions(),
+						home[0], name -> {
+							var own = new LibraryAdding.Own(
+									new LibraryAdding.Source(store[0],
+											ProjectPath.of(name), name, null,
+											in.equals(mine), Set.of()),
+									cut[0].file(name),
+									shows[0] ? cut[0].main(name) : null);
+							ProjectFile now = shown.get();
+							if (now == null || now.getProject() !=
+									file.getProject() ||
+									!now.getPath().equals(path) ||
+									document.revision() != revision) {
+								fail(name, path + " was changed");
+								return;
+							}
+							adding.add(in, now.getProject(), path, home[0],
+									own.source(), List.of(own.file()),
+									new AddingLibrary.Made(mine, own, cut[0],
+											document));
+						});
+				asked = new Bundle();
+				asked.putString(PATH, in + "/" + path);
+				asked.putInt(FROM, from);
+				asked.putInt(TO, to);
+				asked.putStringArrayList(FUNCTIONS,
+						new ArrayList<>(cut[0].functions()));
+				if (again != null) {
+					sheet.onRestoreInstanceState(again.getBundle(SHEET));
+					NewSheet.keyboard(sheet, again.getBoolean(KEYBOARD));
+				}
+				left(null);
+			}
+		});
+		return true;
 	}
 
 	// The name suggested: that of its first function.

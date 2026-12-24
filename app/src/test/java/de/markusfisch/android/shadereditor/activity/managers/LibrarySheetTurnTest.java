@@ -6,11 +6,13 @@ import static org.junit.Assert.assertTrue;
 
 import android.os.Bundle;
 import android.os.Looper;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.preference.PreferenceManager;
 
@@ -45,19 +47,26 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
-// The sheets of "To library" and "Add library" over a turn. Work of the
-// storage thread is held where a sheet must be there before it.
+// The sheets of "To library" and "Add library" over a turn, which ask again
+// once the file is shown. Work of the storage thread is held where the gap
+// before that is looked at.
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {23, 35}, shadows = LibrarySheetTurnTest.Keyboard.class)
 public class LibrarySheetTurnTest {
 	private static final int ROUNDS = 100;
 	private static final String CODE = "float soft(float x) { return x; }\n" +
 			"void main() { gl_FragColor = vec4(soft(1.0)); }\n";
+	// As long as what was selected before.
+	private static final String GONE =
+			"void main() { gl_FragColor = vec4(1.0); }\n" +
+			"// ........................................\n";
 
 	// Robolectric has none to be open.
 	@Implements(SoftKeyboard.class)
@@ -107,17 +116,43 @@ public class LibrarySheetTurnTest {
 		Keyboard.open = true;
 		for (int i = 0; i < 2; ++i) {
 			BottomSheetDialog before = sheet();
-			hold();
 			turn();
-			// There, with the keys, before anything is read.
+			work();
 			assertTrue(sheet() != before && sheet().isShowing());
 			assertShows("glow", 1, 3, true);
 		}
-		letGo();
-		work();
-		assertShows("glow", 1, 3, true);
 		move();
 		assertTrue(new File(folder, "glow/glow.glsl").exists());
+	}
+
+	// Until the sheet is back no key reaches the code, also over a second
+	// turn.
+	@Test
+	public void noKeyReachesTheCodeUntilTheSheetIsBack() {
+		ask();
+		field().setText("glow");
+		sheet().dismiss();
+		idle();
+		code().requestFocus();
+		document().select(0, 0);
+		type();
+		assertEquals("a" + CODE, document().text().toString());
+		document().undo();
+		ask();
+		field().setText("glow");
+		field().setSelection(4);
+		hold();
+		for (int i = 0; i < 2; ++i) {
+			turn();
+			assertFalse(code().isFocusable());
+			assertFalse(code().isFocused());
+			type();
+			assertEquals(CODE, document().text().toString());
+		}
+		letGo();
+		work();
+		assertShows("glow", 4, 4, false);
+		assertTrue(code().isFocused());
 	}
 
 	@Test
@@ -150,19 +185,11 @@ public class LibrarySheetTurnTest {
 		field().setText("glow");
 		field().setSelection(4);
 		Keyboard.open = true;
-		Bundle state = new Bundle();
-		screen.pause().stop().saveInstanceState(state).destroy();
-		Keyboard.open = false;
-		hold();
-		screen = screens.build(MainActivity.class).create(state).start()
-				.restoreInstanceState(state).postCreate(state).resume()
-				.visible();
-		idle();
-		// The file is not read yet; a Move tapped now waits for it.
-		assertShows("glow", 4, 4, true);
-		button().performClick();
-		letGo();
+		Bundle state = leave();
+		again(state);
 		work();
+		assertShows("glow", 4, 4, true);
+		move();
 		assertTrue(new File(folder, "glow/glow.glsl").exists());
 	}
 
@@ -170,51 +197,181 @@ public class LibrarySheetTurnTest {
 	public void itGoesWhereTheFunctionIsGoneAndNothingIsWritten()
 			throws IOException {
 		ask();
-		Bundle state = new Bundle();
-		screen.pause().stop().saveInstanceState(state).destroy();
-		String other = "void main() { gl_FragColor = vec4(1.0); }\n" +
-				"// as long as what was selected before\n";
-		write("main.frag", other);
-		screen = screens.build(MainActivity.class).create(state).start()
-				.restoreInstanceState(state).postCreate(state).resume()
-				.visible();
+		Bundle state = leave();
+		write("main.frag", GONE);
+		again(state);
 		work();
 		assertFalse(sheet().isShowing());
-		assertEquals(other, new String(Files.readAllBytes(
-				new File(folder, "main.frag").toPath()),
-				StandardCharsets.UTF_8));
+		assertTrue(code().isFocusable());
+		assertEquals(GONE, read("main.frag"));
 		assertFalse(new File(folder, "soft").exists());
+	}
+
+	// A Move tapped on a sheet that was then refused must not run once the
+	// functions are there again.
+	@Test
+	public void noMoveRunsLaterUnasked() throws IOException {
+		write("other.frag", CODE);
+		ask();
+		field().setText("glow");
+		Bundle state = leave();
+		write("main.frag", GONE);
+		hold();
+		again(state);
+		idle();
+		if (sheet().isShowing()) {
+			button().performClick();
+		}
+		letGo();
+		work();
+		open("other.frag");
+		write("main.frag", CODE);
+		open("main.frag");
+		assertEquals(CODE, read("main.frag"));
+		assertFalse(new File(folder, "glow").exists());
+	}
+
+	@Test
+	public void noSheetStandsOverAnotherFile() throws IOException {
+		write("other.frag", CODE);
+		ask();
+		open("other.frag");
+		assertFalse(sheet().isShowing());
+	}
+
+	@Test
+	public void noSheetComesUpOverAFileChosenWhileItsOwnIsRead()
+			throws IOException {
+		write("other.frag", CODE);
+		document().select(0, CODE.indexOf('\n') + 1);
+		hold();
+		start("movingToLibrary");
+		files().open(files().key(), path("other.frag"), false);
+		letGo();
+		work();
+		assertTrue(sheet() == null || !sheet().isShowing());
+	}
+
+	@Test
+	public void noSheetForFunctionsTypedOverWhileTheyAreRead() {
+		document().select(0, CODE.indexOf('\n') + 1);
+		hold();
+		start("movingToLibrary");
+		document().replace(0, 0, Text.of("// typed\n"));
+		letGo();
+		work();
+		assertTrue(sheet() == null || !sheet().isShowing());
+	}
+
+	@Test
+	public void theFolderNamedIsTheOneThereIsNow() throws IOException {
+		ask();
+		Bundle state = leave();
+		new File(folder, "main").mkdirs();
+		write("main/x.txt", "x");
+		again(state);
+		work();
+		assertEquals("main 2", ((TextView) sheet().findViewById(
+				R.id.library_folder)).getText().toString());
+	}
+
+	@Test
+	public void aNameTakenMeanwhileIsRefused() {
+		ask();
+		field().setText("glow");
+		Bundle state = leave();
+		new File(folder, "glow").mkdirs();
+		again(state);
+		work();
+		assertEquals("glow", field().getText().toString());
+		assertFalse(button().isEnabled());
+	}
+
+	@Test
+	public void addLibraryStandsOverNoOtherFile() throws IOException {
+		write("other.frag", CODE);
+		pickNoise();
+		open("other.frag");
+		assertFalse(sheet().isShowing());
 	}
 
 	@Test
 	public void addLibraryStaysWithItsChoice() {
-		ReflectionHelpers.callInstanceMethod(
-				field(library(), "libraryPicking"), "pick",
-				ClassParameter.from(String.class, files().key()),
-				ClassParameter.from(String.class, "noise"));
-		work();
+		pickNoise();
 		// Not the choice it opens with.
 		box(0).setChecked(false);
 		for (int i = 0; i < 2; ++i) {
 			BottomSheetDialog before = sheet();
 			hold();
 			turn();
+			assertFalse(code().isFocusable());
+			letGo();
+			work();
 			assertTrue(sheet() != before && sheet().isShowing());
 			assertFalse(box(0).isChecked());
 			assertFalse(button().isEnabled());
 		}
-		letGo();
-		work();
-		assertTrue(sheet().isShowing());
 		box(0).setChecked(true);
 		move();
 		assertTrue(new File(folder, "main/lib/noise/noise.glsl").exists());
 	}
 
+	private Bundle leave() {
+		Bundle state = new Bundle();
+		screen.pause().stop().saveInstanceState(state).destroy();
+		Keyboard.open = false;
+		return state;
+	}
+
+	// A screen made in a new process.
+	private void again(Bundle state) {
+		screen = screens.build(MainActivity.class).create(state).start()
+				.restoreInstanceState(state).postCreate(state).resume()
+				.visible();
+	}
+
+	private void open(String name) {
+		files().open(files().key(), path(name), false);
+		work();
+		assertEquals(path(name), files().file().getPath());
+	}
+
+	private static ProjectPath path(String name) {
+		return ProjectPath.parse(name).value();
+	}
+
+	private String read(String name) throws IOException {
+		return new String(Files.readAllBytes(new File(folder, name)
+				.toPath()), StandardCharsets.UTF_8);
+	}
+
+	private void pickNoise() {
+		ReflectionHelpers.callInstanceMethod(
+				field(library(), "libraryPicking"), "pick",
+				ClassParameter.from(String.class, files().key()),
+				ClassParameter.from(String.class, "noise"));
+		work();
+	}
+
+	private void start(String which) {
+		ReflectionHelpers.callInstanceMethod(field(library(), which),
+				"start");
+	}
+
+	private View code() {
+		return ((EditorFragment) field(screen.get(), "editorFragment"))
+				.findableCode();
+	}
+
+	private void type() {
+		screen.get().dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,
+				KeyEvent.KEYCODE_A));
+		idle();
+	}
+
 	private void ask() {
 		document().select(0, CODE.indexOf('\n') + 1);
-		ReflectionHelpers.callInstanceMethod(
-				field(library(), "movingToLibrary"), "start");
+		start("movingToLibrary");
 		work();
 		assertTrue(sheet().isShowing());
 	}

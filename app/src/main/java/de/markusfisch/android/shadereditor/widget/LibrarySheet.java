@@ -104,6 +104,8 @@ public final class LibrarySheet {
 				add.setEnabled(any && look.taken() == null);
 			});
 			boxes.add(box);
+			// Its tick comes back with the sheet after a turn.
+			box.setId(boxes.size());
 			files.addView(box, LinearLayout.LayoutParams.MATCH_PARENT,
 					LinearLayout.LayoutParams.WRAP_CONTENT);
 		}

@@ -454,6 +454,24 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		SoftKeyboard.restore(view, true);
 	}
 
+	/**
+	 * While held, the code takes no focus, so that neither a key nor the
+	 * keyboard reaches it; it has the focus again after.
+	 */
+	public void holdCode(boolean held) {
+		View view = editor.getView();
+		if (held == view.isFocusable()) {
+			view.setFocusable(!held);
+			view.setFocusableInTouchMode(!held);
+			if (held) {
+				// Before its first layout that alone leaves it the focus.
+				view.clearFocus();
+			} else {
+				focusCode();
+			}
+		}
+	}
+
 	/** Give the code the input focus, without the keyboard. */
 	public void focusCode() {
 		editor.getView().requestFocus();

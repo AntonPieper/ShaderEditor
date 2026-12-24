@@ -682,6 +682,8 @@ public final class LibraryScreen implements ShaderScreen {
 		// stands in for it.
 		open = nothing(OpenState.STARTING);
 		shaderManager.setOnShownListener(() -> {
+			movingToLibrary.drop();
+			libraryPicking.drop();
 			steps.clear();
 			back.opened();
 			host.canGoBack(!back.isEmpty());
@@ -709,9 +711,9 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 				});
 		libraryPicking = new LibraryPicking(activity, holds, drawer,
-				files::file, addingLibrary);
+				files::file, addingLibrary, this::holdCode);
 		movingToLibrary = new MovingToLibrary(activity, holds, files::key,
-				files::file, addingLibrary);
+				files::file, addingLibrary, this::holdCode);
 		shaderManager.setLibraries((at, name) -> {
 			String key = files.key();
 			if (key != null) {
@@ -813,8 +815,8 @@ public final class LibraryScreen implements ShaderScreen {
 		// Else not that far yet: the start shows what the library shows.
 		if (restored == null || !restored.isFile()) {
 			// No file comes back that a library's sheet could be about.
-			movingToLibrary.close();
-			libraryPicking.close();
+			movingToLibrary.drop();
+			libraryPicking.drop();
 		}
 	}
 
@@ -2719,6 +2721,12 @@ public final class LibraryScreen implements ShaderScreen {
 
 	// The database shader that was open is gone: what the library showed
 	// last comes in its place, or nothing.
+	// No key reaches the code while a library's sheet is due back.
+	private void holdCode() {
+		editorFragment.holdCode(movingToLibrary.returns() ||
+				libraryPicking.returns());
+	}
+
 	private void showLibraryFile() {
 		open = nothing(OpenState.STARTING);
 		showOpen();
