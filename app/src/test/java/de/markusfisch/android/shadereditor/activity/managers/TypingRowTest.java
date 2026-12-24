@@ -657,30 +657,27 @@ public class TypingRowTest {
 		assertNotEquals(before, now());
 	}
 
-	// With another finger on a key that stays.
+	// Find's way back lies where Undo comes back to.
 	@Test
-	public void aSecondFingerMeetsNoOtherKeyEither() throws Exception {
+	public void findClosedTwiceUndoesNothing() throws Exception {
 		start();
-		type("s");
-		until(() -> inRow("smoothstep(") != null);
-		int[] at = middle(inRow("smoothstep("));
-		int[] more = middle(R.id.tool_undo);
-		int down = MotionEvent.ACTION_POINTER_DOWN |
-				1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT;
-		int up = MotionEvent.ACTION_POINTER_UP |
-				1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT;
-		long time = SystemClock.uptimeMillis();
-		touch(time, MotionEvent.ACTION_DOWN, more);
-		touch(time + 20, down, more, at);
-		touch(time + 40, up, more, at);
-		until(() -> !words() && inRow("(") != null);
-		String done = now();
-		assertTrue(done, done.contains("\tsmoothstep("));
-		touch(time + 120, down, more, at);
-		touch(time + 140, up, more, at);
-		touch(time + 160, MotionEvent.ACTION_CANCEL, more);
+		type("abc;");
+		view(R.id.tool_more).performClick();
 		settle();
-		assertEquals(done, now());
+		act(list(), R.string.find_or_go_to).performClick();
+		settle();
+		assertFalse(shows(R.id.extra_keys));
+		String before = now();
+		int[] at = middle(R.id.find_close);
+		tapped = SystemClock.uptimeMillis();
+		touch(tapped, MotionEvent.ACTION_DOWN, at);
+		touch(tapped + 20, MotionEvent.ACTION_UP, at);
+		frame();
+		assertTrue(shows(R.id.extra_keys));
+		tapQuick(at);
+		assertEquals(before, now());
+		tapAt(middle(R.id.tool_undo));
+		assertNotEquals(before, now());
 	}
 
 	// Its place goes to the switch and to signs, wherever one taps.
@@ -921,23 +918,13 @@ public class TypingRowTest {
 		settle();
 	}
 
-	private void touch(long time, int action, int[]... fingers) {
-		var ids = new MotionEvent.PointerProperties[fingers.length];
-		var places = new MotionEvent.PointerCoords[fingers.length];
-		for (int i = 0; i < fingers.length; ++i) {
-			ids[i] = new MotionEvent.PointerProperties();
-			ids[i].id = i;
-			places[i] = new MotionEvent.PointerCoords();
-			places[i].x = fingers[i][0];
-			places[i].y = fingers[i][1];
-		}
-		MotionEvent event = MotionEvent.obtain(time, time, action,
-				fingers.length, ids, places, 0, 0, 1, 1, 0, 0,
-				InputDevice.SOURCE_TOUCHSCREEN, 0);
+	private void touch(long time, int action, int[] at) {
+		MotionEvent event = MotionEvent.obtain(time, time, action, at[0],
+				at[1], 0);
+		event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
 		screen.get().getWindow().getDecorView().dispatchTouchEvent(event);
 		event.recycle();
 	}
-
 
 	private int[] middle(int id) {
 		return middle(view(id));

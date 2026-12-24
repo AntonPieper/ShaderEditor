@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
 import android.graphics.Rect;
+import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
@@ -19,14 +20,17 @@ import java.util.List;
  * A row whose keys come and go with what is typed. It always shows what
  * belongs there now, so the second of two quick taps may meet another key
  * than the first: once steady, a touch is ignored that goes down within the
- * time of a double tap after the last one, where another key stood then.
- * What a letter of the keyboard changes takes no first tap away.
+ * time of a double tap after the last one, where another key stood then, or
+ * after the row was shown. What a letter of the keyboard changes takes no
+ * first tap away.
  */
 public final class KeysLayout extends FittingLinearLayout {
 	private record Key(@NonNull String what, @NonNull Rect place) {
 	}
 
-	// What stood here as the last touch it took went down, and when.
+	// What stood here as the last touch it took went down, null for a row
+	// that was not there, and when the last one, taken or not, ended.
+	@Nullable
 	private List<Key> before = List.of();
 	private long touched;
 	private boolean steady;
@@ -47,6 +51,16 @@ public final class KeysLayout extends FittingLinearLayout {
 	}
 
 	@Override
+	protected void onVisibilityChanged(@NonNull View changed,
+			int visibility) {
+		super.onVisibilityChanged(changed, visibility);
+		if (visibility == VISIBLE) {
+			before = null;
+			touched = SystemClock.uptimeMillis();
+		}
+	}
+
+	@Override
 	public boolean dispatchTouchEvent(MotionEvent event) {
 		int action = event.getActionMasked();
 		if (action == MotionEvent.ACTION_DOWN) {
@@ -55,6 +69,8 @@ public final class KeysLayout extends FittingLinearLayout {
 				isForAnother(event)) {
 			// No child takes this finger; the others go on.
 			return true;
+		} else if (action != MotionEvent.ACTION_MOVE) {
+			touched = event.getEventTime();
 		}
 		return ignores || super.dispatchTouchEvent(event);
 	}
@@ -66,15 +82,18 @@ public final class KeysLayout extends FittingLinearLayout {
 		int x = (int) event.getX(event.getActionIndex());
 		int y = (int) event.getY(event.getActionIndex());
 		List<Key> now = keys();
-		String key = at(now, x, y);
-		String was = at(before, x, y);
-		if (key != null && was != null && !was.equals(key) &&
-				event.getEventTime() - touched <
-						ViewConfiguration.getDoubleTapTimeout()) {
-			return true;
+		if (event.getEventTime() - touched <
+				ViewConfiguration.getDoubleTapTimeout()) {
+			if (before == null) {
+				return true;
+			}
+			String key = at(now, x, y);
+			String was = at(before, x, y);
+			if (key != null && was != null && !was.equals(key)) {
+				return true;
+			}
 		}
 		before = now;
-		touched = event.getEventTime();
 		return false;
 	}
 
