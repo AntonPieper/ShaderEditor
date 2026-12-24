@@ -68,13 +68,45 @@ public final class StateActions implements FullScreen.Saving {
 					: new Answer(R.string.state_not_saved, reason, null, 0,
 							key, null);
 		}
+
+		static Answer refused(@NonNull String key,
+				@NonNull StateRefused refused) {
+			return new Answer(0, null, refused, 0, key, null);
+		}
+	}
+
+	// A state asked for: of running of the folder key, for a file of its
+	// own or for a copy.
+	private static final class Wish {
+		final String key;
+		final ProjectPath running;
+		final boolean copy;
+		// What the file is called, and what it says it is from.
+		final String stem;
+		final String from;
+		// Whether the view of the screen there is was asked.
+		boolean asked;
+
+		Wish(@NonNull String key, @NonNull ProjectPath running, boolean copy,
+				@NonNull String stem, @NonNull String from) {
+			this.key = key;
+			this.running = running;
+			this.copy = copy;
+			this.stem = stem;
+			this.from = from;
+		}
 	}
 
 	/** What a turn keeps: a file is written on, and its answer told after. */
 	public static final class Model extends ViewModel {
-		// The view that is asked for a state, until it came.
+		// Never cleared: what comes while no screen is there is kept here.
+		private final Handler main = new Handler(Looper.getMainLooper());
+		// Until its state came. A view that goes before tells nothing: the
+		// next one is asked, once it draws.
 		@Nullable
-		private Object asked;
+		private Wish wish;
+		@Nullable
+		private Carried carried;
 		private boolean writing;
 		@Nullable
 		private Answer answer;
@@ -122,9 +154,6 @@ public final class StateActions implements FullScreen.Saving {
 	// Hears of a folder with a new or renamed file.
 	private final Consumer<String> changed;
 	private final Model model;
-	private final Handler main = new Handler(Looper.getMainLooper());
-	@Nullable
-	private Carried carried;
 
 	StateActions(@NonNull AppCompatActivity activity,
 			@NonNull ProjectHolds holds, @NonNull ShaderViewManager view,
@@ -140,18 +169,20 @@ public final class StateActions implements FullScreen.Saving {
 		model = new ViewModelProvider(activity).get(Model.class);
 		model.screen = this;
 		// Of the screen before this one, once this is made.
-		main.post(model::tell);
+		model.main.post(model::tell);
 		fullScreen.setSaving(this);
 	}
 
 	void destroy() {
-		main.removeCallbacksAndMessages(null);
 		if (model.screen == this) {
 			model.screen = null;
 		}
-		// Its view tells nothing anymore.
-		if (model.asked == view) {
-			model.asked = null;
+		if (model.wish != null) {
+			model.wish.asked = false;
+		}
+		// A copy that is still made is shown by no other screen.
+		if (model.carried != null && model.carried.key == null) {
+			model.carried = null;
 		}
 	}
 
@@ -166,7 +197,7 @@ public final class StateActions implements FullScreen.Saving {
 
 	@Override
 	public void save() {
-		if (!canSave() || model.asked != null || model.writing) {
+		if (!canSave() || model.wish != null || model.writing) {
 			return;
 		}
 		ProjectFile file = open.get();
@@ -181,28 +212,68 @@ public final class StateActions implements FullScreen.Saving {
 			return;
 		}
 		String name = project.name();
-		String from = holds.projects().isLibrary(key) || name == null
-				? running.toString() : name + "/" + running;
-		take((state, refused, picture) -> {
-			if (state != null) {
-				write(key, running, stem(running, name), from,
-						state.seenFrom(running), picture, null);
-			} else {
-				model.answer(refused != null
-						? new Answer(0, null, refused, 0, key, null)
-						: Answer.failed(key, "the shader has not drawn yet"));
-			}
-		});
+		ask(new Wish(key, running, false, stem(running, name),
+				holds.projects().isLibrary(key) || name == null
+						? running.toString() : name + "/" + running));
 	}
 
-	// Taken on the GL thread; taken hears on this one, unless the screen
-	// went before.
-	private void take(@NonNull ShaderViewManager.StateListener taken) {
-		model.asked = view;
-		view.takeState((state, refused, picture) -> main.post(() -> {
-			model.asked = null;
-			taken.onState(state, refused, picture);
-		}));
+	/** A frame was drawn: what a turn cut short is asked for again. */
+	void drawn() {
+		Wish wish = model.wish;
+		if (wish == null || wish.asked || !canSave()) {
+			return;
+		} else if (runs(wish)) {
+			ask(wish);
+		} else {
+			model.wish = null;
+			model.answer(notRunning(wish));
+		}
+	}
+
+	// Taken on the GL thread.
+	private void ask(@NonNull Wish wish) {
+		model.wish = wish;
+		wish.asked = true;
+		view.takeState((state, refused, picture) -> model.main.post(() ->
+				taken(wish, state, refused, picture)));
+	}
+
+	// This screen may have gone meanwhile.
+	private void taken(@NonNull Wish wish, @Nullable ShaderState state,
+			@Nullable StateRefused refused, @Nullable byte[] picture) {
+		StateActions now = model.screen;
+		if (model.wish != wish ||
+				now != this && state == null && refused == null ||
+				now == null && wish.copy) {
+			// It came already, or the next screen asks.
+			return;
+		}
+		model.wish = null;
+		if (refused != null) {
+			model.answer(Answer.refused(wish.key, refused));
+		} else if (state == null || now != null && !now.runs(wish)) {
+			// Else the state of another shader would get its name.
+			model.answer(notRunning(wish));
+		} else if (wish.copy) {
+			now.open.get().copyElsewhere();
+			model.carried = new Carried(state.seenFrom(wish.running),
+					picture);
+		} else {
+			write(wish.key, wish.running, wish.stem, wish.from,
+					state.seenFrom(wish.running), picture, null);
+		}
+	}
+
+	private boolean runs(@NonNull Wish wish) {
+		ProjectFile file = open.get();
+		return file != null && file.getProject().id().equals(wish.key) &&
+				wish.running.equals(file.getProject().running());
+	}
+
+	@NonNull
+	private static Answer notRunning(@NonNull Wish wish) {
+		return new Answer(R.string.state_not_running,
+				wish.running.getFileName(), null, 0, wish.key, null);
 	}
 
 	// state is as seen from running; instead is told where it is saved, if
@@ -391,47 +462,54 @@ public final class StateActions implements FullScreen.Saving {
 	private void copy(@NonNull String key) {
 		ProjectFile file = open.get();
 		if (file == null || !file.getProject().id().equals(key) ||
-				model.asked != null) {
+				model.wish != null) {
 			return;
 		}
 		ProjectPath running = file.getProject().running();
-		take((state, refused, picture) -> {
-			if (open.get() == file) {
-				carried = state != null && running != null
-						? new Carried(state.seenFrom(running), picture)
-						: null;
-				file.copyElsewhere();
-			}
-		});
+		if (running == null) {
+			file.copyElsewhere();
+		} else {
+			ask(new Wish(key, running, true, "", ""));
+		}
 	}
 
-	/** The copy is made and shows shown of the folder key, or, null, not. */
-	void copied(@Nullable String key, @Nullable ProjectPath shown) {
-		if (key == null) {
-			carried = null;
-		} else if (carried != null) {
-			carried.key = key;
-			carried.shown = shown;
+	/** A copy is asked for, by whomever: it takes no other's state along. */
+	void copying() {
+		model.carried = null;
+	}
+
+	/** The copy is made and shows shown of the folder key. */
+	void copied(@NonNull String key, @NonNull ProjectPath shown) {
+		if (model.carried != null) {
+			model.carried.key = key;
+			model.carried.shown = shown;
 		}
 	}
 
 	/** The plan of running of file was set: a copy goes on as it was. */
 	void ran(@NonNull ProjectFile file, @NonNull ProjectPath running) {
-		Carried copy = carried;
+		Carried copy = model.carried;
 		if (copy == null || copy.key == null) {
 			return;
 		}
-		carried = null;
 		OpenProject project = file.getProject();
 		String key = project.id();
 		if (!key.equals(copy.key) || !file.getPath().equals(copy.shown)) {
+			// It runs before its file is shown.
 			return;
 		}
+		String stem = stem(running, project.name());
 		view.startFrom(copy.state.runBy(running), refused ->
-				main.post(() -> write(key, running, stem(running,
-						project.name()), running.toString(), copy.state,
-						copy.picture, refused != null && !refused.isOvertaken()
-								? new Answer(0, null, refused, 0, key, null)
-								: null)));
+				model.main.post(() -> {
+			boolean overtaken = refused != null && refused.isOvertaken();
+			if (model.carried != copy || overtaken && model.screen != this) {
+				// The next screen starts it.
+				return;
+			}
+			model.carried = null;
+			write(key, running, stem, running.toString(), copy.state,
+					copy.picture, refused != null && !overtaken
+							? Answer.refused(key, refused) : null);
+		}));
 	}
 }

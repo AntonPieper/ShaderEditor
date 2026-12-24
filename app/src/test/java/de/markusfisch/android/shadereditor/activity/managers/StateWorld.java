@@ -1,0 +1,248 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertTrue;
+
+import android.os.Looper;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import org.junit.rules.ExternalResource;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.function.BooleanSupplier;
+
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.opengl.RunningPasses;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.opengl.ShaderState;
+import de.markusfisch.android.shadereditor.opengl.StateRefused;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
+
+// The main screen with shaders that remember, for tests of their states. No
+// shader draws here: what the view is asked for, the test answers.
+final class StateWorld extends ExternalResource {
+	// More than any chain of the app's work is long.
+	private static final int ROUNDS = 100;
+	static final String PAST = "#pragma se input self frame=previous\n" +
+			"uniform sampler2D self;\n" +
+			"void main() { gl_FragColor = texture2D(self, vec2(0.0)); }\n";
+
+	// A view whose shader has settled and remembers.
+	public static final class View extends ShaderViewManager {
+		// The constructor does not run: see fake().
+		List<StateListener> asked;
+		List<ShaderState> from;
+		List<ShaderEngine.Started> started;
+
+		private View() {
+			super(null, null, null, null);
+		}
+
+		@Override
+		public void takeState(@NonNull StateListener listener) {
+			asked.add(listener);
+		}
+
+		@Override
+		public void startFrom(@NonNull ShaderState state,
+				@NonNull ShaderEngine.Started listener) {
+			from.add(state);
+			started.add(listener);
+		}
+
+		@Override
+		public boolean showsPicture() {
+			return true;
+		}
+
+		@Override
+		public boolean hasShaderSettled() {
+			return true;
+		}
+
+		@NonNull
+		@Override
+		public RunningPasses passes() {
+			return new RunningPasses(List.of(), true);
+		}
+
+		// The frame that was waited for is drawn.
+		void gives(@Nullable ShaderState state) {
+			asked.get(asked.size() - 1).onState(state, null, null);
+		}
+
+		void refuses(@NonNull StateRefused refused) {
+			asked.get(asked.size() - 1).onState(null, refused, null);
+		}
+	}
+
+	private final Screens screens = new Screens();
+	private ActivityController<MainActivity> screen;
+	File library;
+	View view;
+
+	@Override
+	protected void before() throws IOException {
+		ReflectionHelpers.callInstanceMethod(screens, "before");
+		library = ReflectionHelpers.callInstanceMethod(new Projects(
+				RuntimeEnvironment.getApplication()).library(), "folder");
+		write("Pond/main.frag", PAST);
+		write("Sea/main.frag", PAST);
+	}
+
+	@Override
+	protected void after() {
+		ReflectionHelpers.callInstanceMethod(screens, "after");
+	}
+
+	// Shows the shader at path of the library, which runs.
+	void start(String path) {
+		screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+		fake();
+		open(path);
+	}
+
+	void turn() {
+		screen.recreate();
+		fake();
+	}
+
+	private void fake() {
+		try {
+			var unsafe = Class.forName("sun.misc.Unsafe")
+					.getDeclaredField("theUnsafe");
+			unsafe.setAccessible(true);
+			Object made = unsafe.get(null);
+			view = (View) made.getClass().getMethod("allocateInstance",
+					Class.class).invoke(made, View.class);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+		view.asked = new ArrayList<>();
+		view.from = new ArrayList<>();
+		view.started = new ArrayList<>();
+		ReflectionHelpers.setField(states(), "view", view);
+	}
+
+	// What Save a copy asks for is counted and not done: how a copy is made
+	// is another test's.
+	int[] copies() {
+		int[] copies = {0};
+		ReflectionHelpers.setField(file(), "listener",
+				Proxy.newProxyInstance(getClass().getClassLoader(),
+						new Class<?>[]{ProjectFile.Listener.class},
+						(proxy, method, args) -> {
+							if (method.getName().equals("onSaveCopy")) {
+								++copies[0];
+							}
+							return null;
+						}));
+		return copies;
+	}
+
+	MainActivity activity() {
+		return screen.get();
+	}
+
+	LibraryScreen library() {
+		return field(screen.get(), "screen");
+	}
+
+	StateActions states() {
+		return field(library(), "states");
+	}
+
+	String said() {
+		return states().answer();
+	}
+
+	ProjectFile file() {
+		return library().open() instanceof ProjectFile file ? file : null;
+	}
+
+	String shown() {
+		return file() != null ? file().getPath().toString() : null;
+	}
+
+	void open(String name) {
+		ProjectPath path = ProjectPath.of(name);
+		ProjectFileManager files = field(library(), "files");
+		files.open(files.key(), path, false);
+		until(() -> name.equals(shown()) &&
+				path.equals(file().getProject().running()));
+		work();
+	}
+
+	void write(String path, String text) throws IOException {
+		write(path, text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	void write(String path, byte[] bytes) throws IOException {
+		File file = new File(library, path);
+		file.getParentFile().mkdirs();
+		Files.write(file.toPath(), bytes);
+	}
+
+	// The names in a folder of the library that end so.
+	List<String> named(String folder, String end) {
+		List<String> names = new ArrayList<>();
+		String[] all = new File(library, folder).list();
+		for (String name : all != null ? all : new String[0]) {
+			if (name.endsWith(end)) {
+				names.add(name);
+			}
+		}
+		Collections.sort(names);
+		return names;
+	}
+
+	byte[] read(String path) throws IOException {
+		return Files.readAllBytes(new File(library, path).toPath());
+	}
+
+	void work() {
+		for (int i = 0; i < ROUNDS; ++i) {
+			round();
+		}
+	}
+
+	void until(BooleanSupplier done) {
+		for (int i = 0; i < ROUNDS && !done.getAsBoolean(); ++i) {
+			round();
+		}
+		assertTrue(done.getAsBoolean());
+	}
+
+	private static void round() {
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		try {
+			ReflectionHelpers.<ExecutorService>getStaticField(Projects.class,
+					"QUEUE").submit(() -> {
+			}).get();
+		} catch (InterruptedException | ExecutionException e) {
+			throw new AssertionError(e);
+		}
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	static <T> T field(Object of, String name) {
+		return ReflectionHelpers.getField(of, name);
+	}
+}

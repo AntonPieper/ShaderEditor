@@ -1078,6 +1078,7 @@
 	<string name="state_no_place">Neben %s kann nichts gespeichert werden</string>
 	<string name="state_phone_full">Nicht gespeichert: Das Gerät ist voll</string>
 	<string name="state_not_saved">Nicht gespeichert: %s</string>
+	<string name="state_not_running">Nicht gespeichert: %s läuft nicht</string>
 	<string name="state_none">Diese Datei enthält keinen gespeicherten Zustand eines Shaders.</string>
 	<string name="state_damaged">Dieser Zustand ist beschädigt oder unvollständig. Er kann nicht geöffnet werden.</string>
 	<string name="state_newer">Dieser Zustand wurde von einem neueren Shader Editor gespeichert. Aktualisiere die App, um ihn zu öffnen.</string>

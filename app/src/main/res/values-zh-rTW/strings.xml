@@ -1026,6 +1026,7 @@
 	<string name="state_no_place">無法在 %s 旁儲存內容</string>
 	<string name="state_phone_full">未儲存：手機儲存空間已滿</string>
 	<string name="state_not_saved">未儲存：%s</string>
+	<string name="state_not_running">未儲存：%s 沒有在執行</string>
 	<string name="state_none">此檔案中沒有已儲存的著色器狀態。</string>
 	<string name="state_damaged">此狀態已損毀或不完整，無法開啟。</string>
 	<string name="state_newer">此狀態由較新版本的 Shader Editor 儲存。請更新應用程式後再開啟。</string>

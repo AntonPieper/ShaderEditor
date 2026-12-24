@@ -406,7 +406,6 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onFailed(@NonNull String message) {
 						shares = false;
-						states.copied(null, null);
 						Message.show(activity, message);
 						// The start left the screen to what was to be added: the library's
 						// file, then.
@@ -1555,6 +1554,7 @@ public final class LibraryScreen implements ShaderScreen {
 	public void onFrame() {
 		guard.ran();
 		uiManager.fullScreen().refresh();
+		states.drawn();
 	}
 
 	@Override
@@ -2173,6 +2173,7 @@ public final class LibraryScreen implements ShaderScreen {
 			// copy.
 			@Override
 			public void onSaveCopy(@NonNull ProjectFile file) {
+				states.copying();
 				OpenProject project = file.getProject();
 				ProjectPath shown = file.getPath();
 				ProjectPath running = project.running();
