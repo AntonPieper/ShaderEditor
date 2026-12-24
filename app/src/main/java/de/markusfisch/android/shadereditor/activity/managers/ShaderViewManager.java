@@ -261,6 +261,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderView.setUnseen(unseen);
 	}
 
+	/** See {@link ShaderView#yieldTo}. */
+	void yieldTo(boolean moves) {
+		shaderView.yieldTo(moves, rate);
+	}
+
 	/** While paused, draw the next frame; every pass advances together. */
 	public void step() {
 		shaderView.step();
@@ -584,10 +589,14 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		this.drawing = drawing;
 	}
 
+	// As the engine told it last, 0 for none.
+	private volatile int rate;
+
 	private void initShaderView() {
 		shaderView.getEngine().setListener(new ShaderEngine.Listener() {
 			@Override
 			public void onFramesPerSecond(int fps) {
+				rate = fps;
 				listener.onFramesPerSecond(fps);
 				DrawingListener told = drawing;
 				if (told != null) {
@@ -597,6 +606,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 			@Override
 			public void onDrawnOnChange() {
+				rate = 0;
 				listener.onDrawnOnChange();
 				DrawingListener told = drawing;
 				if (told != null) {

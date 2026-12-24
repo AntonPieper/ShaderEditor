@@ -81,9 +81,18 @@ public final class OpenShader implements SheetContent.Subject {
 		return file.getProject().id();
 	}
 
+	// A main file is called as its folder already.
 	@Nullable
 	@Override
 	public String folder() {
+		String folder = in();
+		return folder != null && folder.equals(file().called(file().getPath()))
+				? activity.getString(R.string.sheet_files)
+				: folder;
+	}
+
+	@Nullable
+	private String in() {
 		ProjectFile file = file();
 		if (file == null || file.isSingle()) {
 			return null;
@@ -191,7 +200,7 @@ public final class OpenShader implements SheetContent.Subject {
 		}
 		if (own) {
 			acts.add(new Act(activity.getString(R.string.nav_move),
-					R.drawable.ic_file_move, folder(), false,
+					R.drawable.ic_file_move, in(), false,
 					() -> drawer.move(key(file), file.getProject(),
 							file.getPath())));
 		}

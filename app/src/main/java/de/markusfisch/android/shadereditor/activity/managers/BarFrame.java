@@ -104,6 +104,12 @@ public final class BarFrame implements Frame {
 			@Override
 			public void onPulled(float part) {
 				code.setPulled(part);
+				foot.setPulled(part);
+			}
+
+			@Override
+			public void onMoves(boolean moves) {
+				shaderViewManager.yieldTo(moves);
 			}
 
 			@Override

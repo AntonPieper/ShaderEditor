@@ -1196,6 +1196,7 @@
 	</string-array>
 	<string name="bar_fails">Помилка</string>
 	<string name="resolution">Роздільність</string>
+	<string name="sheet_files">Файли</string>
 	<string name="last_opened_all">Усі</string>
 	<string name="full_screen_foot_hint">Торкайтеся картинки. «Назад» поверне цю панель.</string>
 	<plurals name="bar_warnings">

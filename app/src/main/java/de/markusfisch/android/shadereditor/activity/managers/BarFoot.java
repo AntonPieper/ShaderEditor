@@ -199,8 +199,19 @@ final class BarFoot implements FullScreenBar {
 		sheet.setShown(alone
 				? shownAlone && !adjusting
 				: !keyboard && !finds() && !covered());
-		set(over, alone && shownAlone && !adjusting &&
-				(says() || adjust.getVisibility() == View.VISIBLE));
+		boolean belongs = alone && shownAlone && !adjusting &&
+				(says() || adjust.getVisibility() == View.VISIBLE);
+		over.setVisibility(!belongs ? View.GONE
+				: over.getAlpha() == 0 ? View.INVISIBLE : View.VISIBLE);
+	}
+
+	/** Take how far the sheet is open: what stands on the shader goes. */
+	void setPulled(float part) {
+		boolean seen = over.getAlpha() > 0;
+		over.setAlpha(1 - SheetPath.between(0, .25f, part));
+		if (seen != over.getAlpha() > 0) {
+			update();
+		}
 	}
 
 	private void set(@NonNull View view, boolean shown) {

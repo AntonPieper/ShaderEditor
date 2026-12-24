@@ -46,6 +46,9 @@ final class ShaderSheet {
 		/** It is open so far, 0 to 1. */
 		void onPulled(float part);
 
+		/** It began to move, or stands. */
+		void onMoves(boolean moves);
+
 		/** The shader above it was touched. */
 		void onShader();
 	}
@@ -167,9 +170,8 @@ final class ShaderSheet {
 	}
 
 	/**
-	 * After a turn it is open again, after the end of the process closed.
-	 * Once Android gave the views what they keep: the behaviour closes
-	 * there a sheet that was on its way, and opens one that was open.
+	 * After a turn it is open again, after the end of the process closed,
+	 * whatever the behaviour made of what Android kept of its views.
 	 */
 	void restore() {
 		if (kept.open) {
@@ -182,7 +184,7 @@ final class ShaderSheet {
 		}
 	}
 
-	/** Register Back after what the sheet lies over, which it asks first. */
+	/** After what the sheet lies over, as Back asks the last first. */
 	void registerBack() {
 		activity.getOnBackPressedDispatcher().addCallback(activity, back);
 	}
@@ -218,10 +220,8 @@ final class ShaderSheet {
 
 	void setName(@NonNull CharSequence text) {
 		barName.setName(text);
-		if (!TextUtils.equals(text, name.getText())) {
-			name.setText(text);
-			((TextView) list.findViewById(R.id.list_name)).setText(text);
-		}
+		name.setText(text);
+		((TextView) list.findViewById(R.id.list_name)).setText(text);
 	}
 
 	/** Take the second line, in its colour. */
@@ -274,13 +274,12 @@ final class ShaderSheet {
 	// the view itself, does not do: it finds the view in its place.
 	private void to(int state) {
 		boolean opens = state == BottomSheetBehavior.STATE_EXPANDED;
-		if (opens && sheet.getVisibility() != View.VISIBLE) {
-			return;
-		}
-		if (opens) {
+		if (!opens) {
+			host.onFront(false);
+		} else if (sheet.getVisibility() == View.VISIBLE) {
 			opened(true);
 		} else {
-			host.onFront(false);
+			return;
 		}
 		if (!CodeLayer.animates(sheet) && sheet.isLaidOut()) {
 			int top = opens
@@ -296,6 +295,7 @@ final class ShaderSheet {
 	private void settled(int state) {
 		moving = state == BottomSheetBehavior.STATE_DRAGGING ||
 				state == BottomSheetBehavior.STATE_SETTLING;
+		host.onMoves(moving);
 		if (state == BottomSheetBehavior.STATE_EXPANDED) {
 			lay(1);
 			opened(true);

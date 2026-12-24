@@ -1126,6 +1126,7 @@
 	</string-array>
 	<string name="bar_fails">Fehler</string>
 	<string name="resolution">Auflösung</string>
+	<string name="sheet_files">Dateien</string>
 	<string name="last_opened_all">Alle</string>
 	<string name="full_screen_foot_hint">Berühren zum Spielen. Zurück holt diese Leiste wieder.</string>
 	<plurals name="bar_warnings">

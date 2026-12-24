@@ -27,6 +27,7 @@ import com.google.android.material.shape.ShapeAppearanceModel;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.PathName;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
@@ -39,7 +40,7 @@ import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 public final class SheetContent {
 	/** What is open, as the screen that has it tells. */
 	public interface Subject {
-		/** The name of its folder, null where it has none to show. */
+		/** What leads to its folder, null where it has none to show. */
 		@Nullable
 		String folder();
 
@@ -166,7 +167,9 @@ public final class SheetContent {
 		for (Projects.Seen one : shown) {
 			View tile = inflater.inflate(R.layout.sheet_seen_tile, seen, false);
 			FileNameView name = tile.findViewById(R.id.seen_name);
-			name.setName(one.path().getFileName());
+			// The library, which has no kind, is no name of a shader.
+			name.setName(PathName.called(one.path().toString(),
+					one.kind() != null ? one.name() : null));
 			byte[] png = one.png();
 			if (png != null) {
 				((ImageView) tile.findViewById(R.id.seen_picture))

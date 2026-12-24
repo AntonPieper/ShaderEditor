@@ -1122,7 +1122,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (open instanceof ProjectFile file) {
 			ProjectPath running = file.getProject().running();
 			if (running != null && !running.equals(file.getPath())) {
-				return running.getFileName();
+				return file.called(running);
 			}
 		}
 		return null;
@@ -2469,7 +2469,11 @@ public final class LibraryScreen implements ShaderScreen {
 				shaderManager.getSelectedShaderId() > 0
 				? activity.getString(R.string.library_not_moved_line)
 				: open.getSubtitle();
-		frame.showOpen(open.getTitle(), subtitle,
+		String name = edited != null
+				? edited.called(edited.getPath())
+				: open.getTitle();
+		// Beside its own name the folder of a main file says nothing.
+		frame.showOpen(name, name.equals(subtitle) ? null : subtitle,
 				open.getShorterSubtitles(), edited != null && edited.isStuck());
 	}
 
