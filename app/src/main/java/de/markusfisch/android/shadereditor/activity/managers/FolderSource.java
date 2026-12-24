@@ -615,6 +615,9 @@ final class FolderSource {
 				project.used().isEmpty() && !project.reads(runs)
 				? runs.toString()
 				: null;
+		if (readsBelow()) {
+			holdings.setOpened(folders.opened());
+		}
 		List<Listing.Section> sections = FolderListing.sections(
 				new FolderListing.Facts(in, order, reading, pictures,
 						wallpaper, manifestLine, defaultShader, ordered != null

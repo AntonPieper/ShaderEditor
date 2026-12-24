@@ -75,6 +75,11 @@ public final class ProjectFileManager {
 		void onRenamed(@NonNull String key, @NonNull ProjectPath from,
 				@NonNull ProjectPath to, @NonNull ProjectPath shown);
 
+		/** A file that was asked for cannot be opened in its folder. */
+		default void onOpenFailed(@NonNull String key,
+				@NonNull ProjectPath path) {
+		}
+
 		// What a tap opened was decided: it shows a picture of its own, as a
 		// shader that starts or ran already, or not, as a file of what ran
 		// or a text.
@@ -420,6 +425,9 @@ public final class ProjectFileManager {
 					// as storage has it now.
 					if (tapped && problem != null) {
 						listener.onMoved(key);
+						if (ask == asked && !destroyed) {
+							listener.onOpenFailed(key, path);
+						}
 					}
 					return;
 				}
