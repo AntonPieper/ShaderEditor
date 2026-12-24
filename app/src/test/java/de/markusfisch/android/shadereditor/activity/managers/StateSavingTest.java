@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
@@ -15,6 +16,10 @@ import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -30,6 +35,10 @@ public class StateSavingTest {
 
 	@Rule
 	public final StateWorld world = new StateWorld();
+	@Rule
+	public final TemporaryFolder elsewhere = new TemporaryFolder();
+	// The key of the library.
+	private String library;
 
 	@Test
 	public void whatRunsIsSavedBesideIt() throws Exception {
@@ -226,8 +235,20 @@ public class StateSavingTest {
 	}
 
 	// As the answer for an example does.
+	// A copy is offered where nothing can be put beside what runs, which
+	// is never in the library.
 	private int[] copy() {
-		world.start("Pond/main.frag");
+		world.start("Sea/main.frag");
+		library = world.file().getProject().id();
+		File pond = new File(elsewhere.getRoot(), "Lake/Pond");
+		assertTrue(pond.mkdirs());
+		try {
+			Files.write(new File(pond, "main.frag").toPath(),
+					StateWorld.PAST.getBytes(StandardCharsets.UTF_8));
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+		world.open(world.openFolder(pond.getParentFile()), "Pond/main.frag");
 		int[] copies = world.copies();
 		ReflectionHelpers.callInstanceMethod(world.states(), "copy",
 				ClassParameter.from(String.class,
@@ -235,13 +256,14 @@ public class StateSavingTest {
 		return copies;
 	}
 
-	// Sea is the copy: it runs, then its file is shown.
+	// Sea is the copy, which was told to run before it is shown.
 	private void copied() {
-		world.file().getProject().runThisFile(ProjectPath.of("Sea/main.frag"));
+		StateWorld.<ProjectHolds>field(world.library(), "holds").look(library,
+				opened -> opened.project().runThisFile(
+						ProjectPath.of("Sea/main.frag")));
 		world.work();
-		world.states().copied(world.file().getProject().id(),
-				ProjectPath.of("Sea/main.frag"));
-		world.open("Sea/main.frag");
+		world.states().copied(library, ProjectPath.of("Sea/main.frag"));
+		world.open(library, "Sea/main.frag");
 	}
 
 	private void assertSaved() throws Exception {

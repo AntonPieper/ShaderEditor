@@ -476,7 +476,8 @@ final class StateOpening {
 	}
 
 	private interface Put {
-		// keeps is false where what runs remembers nothing.
+		// keeps is whether it is put aside; false with no reason where what
+		// runs remembers nothing.
 		void done(boolean keeps, @Nullable StateRefused why);
 	}
 
@@ -496,7 +497,9 @@ final class StateOpening {
 					return;
 				} else if (!keeps || !StateActions.runs(open.get(), key,
 						running)) {
-					put.done(false, refused);
+					// What is too large is not the one to be opened.
+					put.done(false, refused != null && refused.isTooLarge()
+							? StateRefused.notKept(false) : refused);
 					return;
 				}
 				boolean touched = kept.touched;
@@ -513,7 +516,7 @@ final class StateOpening {
 					}
 				}, why -> {
 					if (!destroyed) {
-						put.done(true, why);
+						put.done(why == null, why);
 					}
 				});
 			});

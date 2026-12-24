@@ -126,7 +126,7 @@ public class UIManager implements Frame, MainMenuManager.Away {
 	// A new icon is a new drawable and a layout: only on a change.
 	private int problemsIcon;
 
-	// See setOpaqueText.
+	// Whether the text shown cannot change the picture.
 	private boolean opaqueText;
 	// Whether that ground is up.
 	private boolean unseen;

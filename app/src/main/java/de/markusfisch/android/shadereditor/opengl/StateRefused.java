@@ -83,6 +83,10 @@ public final class StateRefused extends Exception {
 				R.string.state_too_large);
 	}
 
+	public boolean isTooLarge() {
+		return text == R.string.state_too_large;
+	}
+
 	// The state goes on nowhere, as another shader or text was set, another
 	// state asked for, or the view went: nothing to tell a person.
 	public boolean isOvertaken() {
