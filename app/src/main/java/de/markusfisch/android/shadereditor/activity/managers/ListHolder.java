@@ -29,6 +29,12 @@ interface ListHolder {
 	void close();
 
 	/**
+	 * Something else comes in front: if the list is there, it goes. One
+	 * that a turn is just bringing back stays.
+	 */
+	void giveWay();
+
+	/**
 	 * Whether the list is what one looks at, also on its way in or out:
 	 * where it stands is then not changed behind one's back.
 	 */

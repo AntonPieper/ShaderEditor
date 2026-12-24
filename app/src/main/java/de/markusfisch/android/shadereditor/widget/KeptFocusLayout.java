@@ -23,6 +23,7 @@ public class KeptFocusLayout extends GridLayoutManager {
 	/** The first row in sight, of the list's own, and where it begins. */
 	static final String FIRST = "first";
 	static final String TOP = "top";
+	static final String FIRST_ID = "first_id";
 	private static final String HEADS = "heads";
 	private static final String PLACE = "place";
 	private static final String FOCUSED = "focused";
@@ -54,6 +55,13 @@ public class KeptFocusLayout extends GridLayoutManager {
 		list.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
 		list.requestFocus();
 		list.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+	}
+
+	/** The keys come to the first row in sight, once the rows are there. */
+	public void enter() {
+		hold();
+		gone = heads;
+		requestLayout();
 	}
 
 	/**
@@ -92,6 +100,9 @@ public class KeptFocusLayout extends GridLayoutManager {
 		View first = getChildAt(0);
 		state.putInt(HEADS, heads);
 		state.putInt(FIRST, first != null ? getPosition(first) - heads : 0);
+		state.putLong(FIRST_ID, first != null
+				? list.getChildItemId(first)
+				: RecyclerView.NO_ID);
 		state.putInt(TOP, first != null
 				? getDecoratedTop(first) - getPaddingTop()
 				: 0);
@@ -118,7 +129,20 @@ public class KeptFocusLayout extends GridLayoutManager {
 	}
 
 	void putBack(@NonNull Bundle place) {
-		scrollToPositionWithOffset(place.getInt(FIRST), place.getInt(TOP));
+		int first = firstOf(place);
+		scrollToPositionWithOffset(Math.max(0, first),
+				first < 0 ? 0 : place.getInt(TOP));
+	}
+
+	/**
+	 * Return where the row of place is among the list's own, which can be
+	 * others than where that was left: by its id, else -1 for none.
+	 */
+	int firstOf(@NonNull Bundle place) {
+		int at = positionOf(place.getLong(FIRST_ID, RecyclerView.NO_ID));
+		return at != RecyclerView.NO_POSITION ? at - heads
+				: place.getInt(HEADS) == heads ? place.getInt(FIRST)
+				: -1;
 	}
 
 	@Override
@@ -145,7 +169,7 @@ public class KeptFocusLayout extends GridLayoutManager {
 		View next = restoring || gone != RecyclerView.NO_POSITION
 				? next()
 				: null;
-		if (next != null) {
+		if (next != null && getPosition(next) >= heads) {
 			// Within a layout the list scrolls to no row that gets the focus.
 			int above = getDecoratedTop(next) - getPaddingTop();
 			int below = getDecoratedBottom(next) -
@@ -208,7 +232,7 @@ public class KeptFocusLayout extends GridLayoutManager {
 		for (int i = 0; i < getChildCount() &&
 				(next == null || getPosition(next) < gone); ++i) {
 			View row = getChildAt(i);
-			next = row.hasFocusable() &&
+			next = row.hasFocusable() && getPosition(row) >= heads &&
 					(there || isViewPartiallyVisible(row, true, true))
 					? row
 					: next;

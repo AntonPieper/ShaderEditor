@@ -219,8 +219,15 @@ public final class PageRows extends KeptFocusLayout {
 	@Override
 	public Parcelable onSaveInstanceState() {
 		Bundle state = (Bundle) super.onSaveInstanceState();
-		state.putInt(FIRST, page.leftAt() - SheetPage.HEADS);
-		state.putInt(TOP, page.leftTop());
+		int at = page.leftAt();
+		int top = page.leftTop();
+		// Its beginning is that of any other list.
+		boolean begins = at == SheetPage.HEADS && top == 0;
+		state.putInt(FIRST, at - SheetPage.HEADS);
+		state.putInt(TOP, top);
+		state.putLong(FIRST_ID, begins || at >= getItemCount()
+				? RecyclerView.NO_ID
+				: list.getAdapter().getItemId(at));
 		return state;
 	}
 
@@ -235,8 +242,9 @@ public final class PageRows extends KeptFocusLayout {
 
 	@Override
 	void putBack(@NonNull Bundle place) {
-		page.restore(place.getInt(FIRST) + SheetPage.HEADS,
-				place.getInt(TOP));
+		int first = firstOf(place);
+		page.restore(Math.max(0, first) + SheetPage.HEADS,
+				first < 0 ? 0 : place.getInt(TOP));
 	}
 
 	// What stands over its lower end counts as if it were not there.

@@ -84,11 +84,16 @@ public class OverviewPageTest {
 		insets(48, 0);
 		settle();
 		if (loose > 0) {
-			open("s1.frag");
+			if (loose > 1) {
+				open("s1.frag");
+			}
 			open("s0.frag");
 			Screens.until("Last opened", () -> view(R.id.sheet_seen_head)
 					.getVisibility() == View.VISIBLE);
 		}
+		// Nothing here draws a shader, which a message says over all.
+		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+				Duration.ofSeconds(5));
 	}
 
 	private static void shader(File file) throws IOException {

@@ -11,6 +11,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.KeptFocusLayout;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 /**
@@ -65,6 +66,13 @@ final class PagePanel implements ListHolder, ShaderSheet.PageHost {
 		}
 	}
 
+	// What comes in front is the sheet, and the list in it.
+	@Override
+	public void giveWay() {
+	}
+
+	// The shader with the first of the list below it does not count: the
+	// list may be made anew there, as behind a closed drawer.
 	@Override
 	public boolean isShown() {
 		return sheet.isAtList();
@@ -102,7 +110,7 @@ final class PagePanel implements ListHolder, ShaderSheet.PageHost {
 		// the keyboard, to the code.
 		list.opening();
 		if (!rows.isInTouchMode()) {
-			rows.requestFocus();
+			((KeptFocusLayout) rows.getLayoutManager()).enter();
 		}
 		SoftKeyboard.hide(activity, rows);
 		list.arrives();

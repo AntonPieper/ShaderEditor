@@ -30,7 +30,6 @@ import androidx.core.util.Consumer;
 import androidx.core.util.Supplier;
 import androidx.core.view.MenuCompat;
 import androidx.core.view.MenuItemCompat;
-import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.color.MaterialColors;
@@ -2071,7 +2070,7 @@ public class NavigationDrawer implements ShaderList {
 		loadRecent();
 	}
 
-	// Reload on every level; in "On this phone" what removes all of it.
+	// Reload where it does something; in "On this phone" what removes all.
 	void showLevelMenu() {
 		Level level = browser.level();
 		if (others == null || !others.areIn(level) ||
@@ -2095,7 +2094,12 @@ public class NavigationDrawer implements ShaderList {
 			// Above the rest, set apart from it.
 			git.addActions(items, null, browser.level());
 		}
-		items.add(2, R.string.nav_reload, Menu.NONE, R.string.nav_reload);
+		// The app's own examples never change while it runs.
+		FolderSource folder = browser.folder();
+		if (asksSite(browser.level()) ||
+				folder != null && !folder.isExamples()) {
+			items.add(2, R.string.nav_reload, Menu.NONE, R.string.nav_reload);
+		}
 		for (CommunityShaders.Versions one : held) {
 			if (!one.changed() && !isOpenVersion(one.shader())) {
 				items.add(2, R.string.nav_remove_all, Menu.NONE,
@@ -2123,8 +2127,7 @@ public class NavigationDrawer implements ShaderList {
 	// its storage.
 	void reload() {
 		Level level = browser.level();
-		if (others != null && others.areIn(level) && !Explore.EXAMPLES.equals(
-				Explore.place(level.path()))) {
+		if (asksSite(level)) {
 			others.reload(said -> {
 				panel.setReloading(false);
 				if (said != null) {
@@ -2139,6 +2142,12 @@ public class NavigationDrawer implements ShaderList {
 		loadRecent();
 		browser.refresh();
 		panel.setReloading(false);
+	}
+
+	// Explore and Community list what the site has.
+	private boolean asksSite(@NonNull Level level) {
+		return others != null && others.areIn(level) && !Explore.EXAMPLES.equals(
+				Explore.place(level.path()));
 	}
 
 	// Only Explore has more than one order.

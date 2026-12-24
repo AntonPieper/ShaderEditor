@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.animation.ValueAnimator;
@@ -37,6 +38,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -52,6 +54,7 @@ import java.util.concurrent.ExecutorService;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic.Severity;
@@ -134,6 +137,33 @@ public class BarFrameTest {
 		assertTrue(view(R.id.passes_pause).isShown());
 		// The passes stand at the foot now, alone.
 		assertFalse(view(R.id.shader_bar).isShown());
+	}
+
+	// Made again with every key, they were most of what a key cost.
+	@Test
+	public void theRowsOfTheListStayWhileOneTypes() {
+		View row = act(R.string.nav_rename);
+		CodeView code = editor().findableCode();
+		code.getDocument().replace(0, 0, Text.of("// typed\n"));
+		settle();
+		assertSame(row, act(R.string.nav_rename));
+	}
+
+	@Test
+	public void aRowThatStaysOverAFileActsOnTheNewOne() {
+		// By the row of files, which runs neither: both offer the same.
+		switchTo("other.frag");
+		switchTo(LONG);
+		switchTo("other.frag");
+		View row = act(R.string.nav_rename);
+		switchTo(LONG);
+		openSheet();
+		view(R.id.sheet_more).performClick();
+		assertSame(row, act(R.string.nav_rename));
+		row.performClick();
+		settle();
+		assertEquals(LONG, String.valueOf(((TextView) ShadowDialog
+				.getLatestDialog().findViewById(R.id.name)).getText()));
 	}
 
 	@Test
@@ -590,6 +620,53 @@ public class BarFrameTest {
 		assertFalse(sheet().isOpen());
 	}
 
+	// Pulled in from the edge over the open sheet, which a turn restores.
+	@Test
+	@Config(qualifiers = "w640dp-h360dp-land")
+	public void aTurnKeepsTheDrawerOverTheOpenSheet() {
+		openSheet();
+		View root = screen.get().getWindow().getDecorView();
+		long down = SystemClock.uptimeMillis();
+		float y = root.getHeight() * .3f;
+		touch(root, down, MotionEvent.ACTION_DOWN, 2, y);
+		for (int i = 1; i <= 12; ++i) {
+			Shadows.shadowOf(Looper.getMainLooper())
+					.idleFor(Duration.ofMillis(16));
+			touch(root, down, MotionEvent.ACTION_MOVE, 2 + i * 22, y);
+		}
+		assertTrue(drawer().isDrawerVisible(GravityCompat.START));
+		touch(root, down, MotionEvent.ACTION_UP, 266, y);
+		// The rest of the slide needs drawn frames, which there are none
+		// of here.
+		drawer().openDrawer(GravityCompat.START, false);
+		settle();
+		assertTrue(sheet().isOpen());
+		turn();
+		assertTrue(drawer().isDrawerOpen(GravityCompat.START));
+	}
+
+	@Test
+	@Config(qualifiers = "w640dp-h360dp-land")
+	public void theScreenIsReadAfterThatTurn() {
+		openSheet();
+		drawer().openDrawer(GravityCompat.START, false);
+		settle();
+		turn();
+		assertTrue(drawer().isDrawerOpen(GravityCompat.START) ||
+				view(R.id.main_coordinator).getImportantForAccessibility() !=
+						View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+	}
+
+	@Test
+	@Config(qualifiers = "w640dp-h360dp-land")
+	public void aTurnAmidTheSlideKeepsTheDrawer() {
+		openSheet();
+		close();
+		view(R.id.bar_shaders).performClick();
+		turn();
+		assertTrue(drawer().isDrawerOpen(GravityCompat.START));
+	}
+
 	// A docked keyboard leaves the tools no room there.
 	@Test
 	@Config(qualifiers = "w640dp-h360dp-land")
@@ -621,6 +698,7 @@ public class BarFrameTest {
 		assertEquals("grain.glsl", name(R.id.bar_name));
 		openSheet();
 		assertEquals("Sand", name(R.id.sheet_folder));
+		{ View q = ((SheetPage) view(R.id.shader_sheet)).find(R.id.sheet_seen); StringBuilder o = new StringBuilder("SEEN "); for (Object p = q; p instanceof View w; p = w.getParent()) o.append(w.getClass().getSimpleName()).append(w.getId() > 0 ? ":" + w.getResources().getResourceEntryName(w.getId()) : "").append(" v").append(w.getVisibility()).append(" > "); System.out.println(o); }
 		ViewGroup seen = (ViewGroup) view(R.id.sheet_seen);
 		until("the tile", () -> seen.getChildCount() > 0);
 		settle();
@@ -892,6 +970,15 @@ public class BarFrameTest {
 		ProjectPath path = ProjectPath.parse(name).value();
 		files.open(files.key(), path, false);
 		until("the file opened", () -> path.equals(files.file().getPath()));
+		settle();
+	}
+
+	private void switchTo(String name) {
+		ProjectFileManager files = field(field(screen.get(), "screen"),
+				"files");
+		ProjectPath path = ProjectPath.parse(name).value();
+		files.switchTo(path);
+		until("the file shows", () -> path.equals(files.file().getPath()));
 		settle();
 	}
 

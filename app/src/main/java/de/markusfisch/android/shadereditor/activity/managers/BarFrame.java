@@ -98,7 +98,7 @@ public final class BarFrame implements Frame {
 			public void onFront(boolean sheet) {
 				code.setUnder(sheet);
 				if (sheet) {
-					drawerLayout.closeDrawers();
+					shaders.giveWay();
 				}
 			}
 
@@ -400,7 +400,7 @@ public final class BarFrame implements Frame {
 	@Override
 	public void closeTop() {
 		sheet.close();
-		shaders.close();
+		shaders.giveWay();
 	}
 
 	@Override
