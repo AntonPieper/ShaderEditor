@@ -1,6 +1,8 @@
 <data-extraction-rules>
 	<cloud-backup>
 		<include domain="root" path="."/>
+		<!-- What ran before a saved state was opened: megabytes each. -->
+		<exclude domain="root" path="files/library/before"/>
 	</cloud-backup>
 	<device-transfer>
 		<include domain="root" path="."/>

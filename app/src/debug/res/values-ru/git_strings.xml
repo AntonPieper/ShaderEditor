@@ -115,4 +115,54 @@
 		<item quantity="many">Отправлено %d коммитов</item>
 		<item quantity="other">Отправлено %d коммита</item>
 	</plurals>
+	<string name="git_merge">Слияние</string>
+	<string name="git_merge_more">Слияние…</string>
+	<string name="git_continue_merge">Продолжить слияние</string>
+	<string name="git_abort_merge">Прервать слияние</string>
+	<string name="git_abort_ask">Прервать слияние?</string>
+	<string name="git_abort_what">Файлы этого слияния снова станут такими, как в вашем последнем коммите. Принятые решения будут потеряны. Ваши коммиты и другие изменения останутся.</string>
+	<string name="git_merge_aborted">Слияние прервано</string>
+	<string name="git_this_phone">Этот телефон</string>
+	<string name="git_decide">выберите</string>
+	<string name="git_decided">выбрано</string>
+	<string name="git_merged">объединён</string>
+	<string name="git_keep_it">Оставить</string>
+	<string name="git_delete_it">Удалить</string>
+	<string name="git_changed_phone">изменён на этом телефоне</string>
+	<string name="git_changed_at">изменён на %s</string>
+	<string name="git_deleted_phone">удалён на этом телефоне</string>
+	<string name="git_deleted_at">удалён на %s</string>
+	<string name="git_commit_push">Коммит и Push</string>
+	<string name="git_pull_push">Pull и Push</string>
+	<string name="git_merged_pushed">Слияние выполнено и отправлено</string>
+	<string name="git_merged_offline">Слияние выполнено, Push не выполнен: нет соединения</string>
+	<string name="git_merged_not_pushed">Слияние выполнено, Push не выполнен: %s</string>
+	<string name="git_not_merged">Слияние не выполнено: %s</string>
+	<string name="git_has_unsaved">в %s есть несохранённый текст</string>
+	<string name="git_unrelated">у истории там нет общих коммитов со здешней</string>
+	<string name="git_overwrite_ask">%s отличается от обеих версий</string>
+	<string name="git_overwrite_what">То, что сейчас в файле, будет потеряно.</string>
+	<string name="git_overwrite">Перезаписать</string>
+	<string name="git_leave_it">Оставить как есть</string>
+	<string name="git_file_and_folder">%s с одной стороны файл, а с другой папка. Переименуйте своё, сделайте коммит и повторите Pull</string>
+	<string name="git_submodule">обе стороны изменили подмодуль %s. Объедините его с помощью Git на компьютере и повторите Pull</string>
+	<string name="git_in_place_of_folder">файл %s стоит там, где должна быть папка. Переименуйте его и повторите попытку</string>
+	<plurals name="git_pulled_merged">
+		<item quantity="one">Pull и слияние: изменён %d файл</item>
+		<item quantity="few">Pull и слияние: изменены %d файла</item>
+		<item quantity="many">Pull и слияние: изменено %d файлов</item>
+		<item quantity="other">Pull и слияние: изменено %d файла</item>
+	</plurals>
+	<plurals name="git_merged_files">
+		<item quantity="one">Ещё %d файл, объединён Git</item>
+		<item quantity="few">Ещё %d файла, объединены Git</item>
+		<item quantity="many">Ещё %d файлов, объединены Git</item>
+		<item quantity="other">Ещё %d файла, объединены Git</item>
+	</plurals>
+	<plurals name="git_merged_waiting">
+		<item quantity="one">Слияние выполнено: %d коммит не отправлен</item>
+		<item quantity="few">Слияние выполнено: %d коммита не отправлены</item>
+		<item quantity="many">Слияние выполнено: %d коммитов не отправлено</item>
+		<item quantity="other">Слияние выполнено: %d коммита не отправлено</item>
+	</plurals>
 </resources>

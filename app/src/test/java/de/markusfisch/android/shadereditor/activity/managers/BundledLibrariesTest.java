@@ -1,12 +1,12 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
-import android.os.Looper;
 import android.view.View;
 import android.widget.TextView;
 
@@ -15,9 +15,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
-import org.robolectric.Shadows;
 import org.robolectric.shadows.ShadowDialog;
-import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -26,7 +24,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -85,36 +82,27 @@ public class BundledLibrariesTest {
 				.files());
 	}
 
-	// Runs what the queues post until done.
-	private static void until(BooleanSupplier done) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				Shadows.shadowOf(Looper.getMainLooper());
-		for (main.idle(); !done.getAsBoolean(); main.idle()) {
-			main.poll(0);
-		}
-	}
-
 	@Test
 	public void oneIsAddedToAShaderFromItsSheet() throws IOException {
 		var screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
 		Object library = ReflectionHelpers.getField(screen.get(), "screen");
 		Projects projects = new Projects(screen.get());
-		until(() -> projects.libraryKey() != null);
+		until("the library", () -> projects.libraryKey() != null);
 		boolean[] written = {false};
 		projects.change(projects.libraryKey(), store -> {
 			store.write(ProjectPath.of("Sun/main.frag"), "void main() {}\n"
 					.getBytes(StandardCharsets.UTF_8), null);
 			return new ProjectStore.Done(null);
 		}, done -> written[0] = true);
-		until(() -> written[0]);
+		until("the files", () -> written[0]);
 		NavigationDrawer drawer =
 				ReflectionHelpers.getField(library, "drawer");
 		NavigationDrawer.Host host =
 				ReflectionHelpers.getField(drawer, "host");
 		host.onOpenFile(projects.libraryKey(),
 				ProjectPath.of("Sun/main.frag"), false, null, null);
-		until(() -> ReflectionHelpers.getField(library, "open")
+		until("Sun/main.frag open", () -> ReflectionHelpers.getField(library, "open")
 				instanceof ProjectFile file &&
 				file.getPath().toString().equals("Sun/main.frag"));
 
@@ -125,7 +113,7 @@ public class BundledLibrariesTest {
 		String refused = screen.get().getString(R.string.library_cannot_add,
 				"noise", "");
 		String[] said = {null};
-		until(() -> {
+		until("the message", () -> {
 			TextView message = screen.get().getWindow().getDecorView()
 					.findViewById(
 							com.google.android.material.R.id.snackbar_text);
@@ -143,7 +131,7 @@ public class BundledLibrariesTest {
 		File shader = new File(UserFilesProvider.getUserFilesDir(
 				screen.get()), "Sun");
 		// The copy is made before its line is written into the text.
-		until(() -> {
+		until("noise.glsl copied and open", () -> {
 			Object open = ReflectionHelpers.getField(library, "open");
 			return new File(shader, "lib/noise/noise.glsl").isFile() &&
 					((ProjectFile) open).getProject()

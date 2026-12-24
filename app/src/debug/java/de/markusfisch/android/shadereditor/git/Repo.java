@@ -27,7 +27,6 @@ import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.RefUpdate;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.RepositoryBuilder;
-import org.eclipse.jgit.lib.RepositoryState;
 import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevWalk;
@@ -85,6 +84,14 @@ public final class Repo {
 	public enum Problem {
 		NO_REPOSITORY, UNREACHABLE, BROKEN, NO_STORAGE, CANCELLED, MERGE_OPEN,
 		CHANGED,
+		// Text of a file the merge changes is not saved; its message is which.
+		UNSAVED,
+		// A path that is a file on one side and a folder on the other, a
+		// submodule both moved, and a file that stands where the merge has a
+		// folder; the message is which.
+		FILE_AND_FOLDER, SUBMODULE, IN_PLACE_OF_FOLDER,
+		// No commit is in both histories.
+		UNRELATED,
 		// The remote has commits that are not here; in PARTED this phone has
 		// some too that are not there. The message is who the remote is.
 		BEHIND, PARTED,
@@ -120,8 +127,17 @@ public final class Repo {
 		}
 	}
 
-	/** What a pull did. Nothing was touched where changed is not empty. */
-	public record Pulled(int files, List<String> changed) {
+	/**
+	 * What a pull did. Nothing was touched where changed is not empty.
+	 *
+	 * @param merged a commit was made that joins both sides
+	 * @param open   a merge is open now, with something to decide
+	 */
+	public record Pulled(int files, List<String> changed, boolean merged,
+			boolean open) {
+		Pulled(int files, List<String> changed) {
+			this(files, changed, false, false);
+		}
 	}
 
 	/**
@@ -275,25 +291,54 @@ public final class Repo {
 		// A cancelled Pull's fetch may still run: after it, never beside.
 		synchronized (FETCHING.computeIfAbsent(folder, f -> new Object())) {
 			try (Git git = Git.open(folder)) {
+				Merge.refuse(git.getRepository());
 				unlock(git.getRepository().getDirectory(), false);
-				for (TrackingRefUpdate update : git.fetch()
-						.setRemoveDeletedRefs(true)
-						.setProgressMonitor(monitor)
-						.setTimeout(TIMEOUT_SECONDS)
-						.setTransportConfigCallback(ssh).call()
-						.getTrackingRefUpdates()) {
-					switch (update.getResult()) {
-						case NEW, FAST_FORWARD, FORCED, NO_CHANGE, RENAMED -> {
+				try {
+					for (TrackingRefUpdate update : git.fetch()
+							.setRemoveDeletedRefs(true)
+							.setProgressMonitor(monitor)
+							.setTimeout(TIMEOUT_SECONDS)
+							.setTransportConfigCallback(ssh).call()
+							.getTrackingRefUpdates()) {
+						switch (update.getResult()) {
+							case NEW, FAST_FORWARD, FORCED, NO_CHANGE,
+									RENAMED -> {
+							}
+							default -> throw new Failure(Problem.OTHER,
+									new IOException("cannot write " +
+											update.getLocalName()));
 						}
-						default -> throw new Failure(Problem.OTHER,
-								new IOException("cannot write " +
-										update.getLocalName()));
 					}
+				} finally {
+					staysDeleted(folder);
 				}
 			} catch (IOException | GitAPIException | RuntimeException |
 					OutOfMemoryError e) {
 				throw failure(e, monitor, ssh);
 			}
+		}
+	}
+
+	// Where folder was deleted while it was fetched, JGit makes it anew for
+	// what the remote has. Only that goes again, and only where the
+	// repository that was opened is no more: without HEAD, and with nothing
+	// in objects.
+	private static void staysDeleted(File folder) {
+		File git = new File(folder, Constants.DOT_GIT);
+		if (new File(git, Constants.HEAD).exists()) {
+			return;
+		}
+		File objects = new File(git, Constants.OBJECTS);
+		// Neither goes while something is in it.
+		new File(objects, "pack").delete();
+		objects.delete();
+		if (!objects.exists()) {
+			for (String made : List.of(Constants.FETCH_HEAD,
+					Constants.LOGS, "refs")) {
+				delete(new File(git, made));
+			}
+			git.delete();
+			folder.delete();
 		}
 	}
 
@@ -307,6 +352,7 @@ public final class Repo {
 		synchronized (FETCHING.computeIfAbsent(folder, f -> new Object())) {
 			try (Git git = Git.open(folder)) {
 				Repository repository = git.getRepository();
+				Merge.refuse(repository);
 				String full = repository.getFullBranch();
 				if (full == null || !full.startsWith(Constants.R_HEADS)) {
 					throw new IOException("HEAD is on no branch");
@@ -479,14 +525,20 @@ public final class Repo {
 	}
 
 	/**
-	 * Fast-forward to what was fetched; where a file that it changes is
-	 * changed here, nothing is touched and the files are named. A pull that
-	 * was cut short, at whatever moment, is finished first. While a merge begun
-	 * elsewhere is open, nothing is pulled.
+	 * Bring what was fetched into the branch; where a file that it changes
+	 * is changed here, nothing is touched and the files are named. A pull that
+	 * was cut short, at whatever moment, is finished first. While a merge is
+	 * open, nothing is pulled.
+	 *
+	 * @param unsaved paths with text that is not saved, in NFC: no merge
+	 *                begins that changes one
 	 */
-	public static Pulled merge(File folder) throws Failure {
+	public static Pulled merge(File folder, Set<String> unsaved)
+			throws Failure {
 		try (Git git = Git.open(folder)) {
 			Repository repository = git.getRepository();
+			Merge.refuse(repository);
+			boolean merged = false;
 			ObjectId head = repository.resolve(Constants.HEAD);
 			ObjectId cut = pulling(repository);
 			List<String> changed = cut != null
@@ -496,7 +548,25 @@ public final class Repo {
 				Ref upstream = upstream(repository,
 						repository.resolve(Constants.HEAD));
 				if (upstream != null) {
-					changed = advance(git, upstream.getObjectId());
+					ObjectId mine = repository.resolve(Constants.HEAD);
+					ObjectId to = upstream.getObjectId();
+					if (mine != null && Merge.needed(repository, mine, to)) {
+						clean(git);
+						changed = new ArrayList<>();
+						to = Merge.begin(repository, to, "Merge branch '" +
+								repository.shortenRemoteBranchName(
+										upstream.getName()) + "' of " +
+								Address.shown(repository.getConfig().getString(
+										ConfigConstants.CONFIG_REMOTE_SECTION,
+										Constants.DEFAULT_REMOTE_NAME, "url")),
+								unsaved, changed);
+						merged = to != null;
+					}
+					if (to == null) {
+						return new Pulled(0, changed, false,
+								changed.isEmpty());
+					}
+					changed = advance(git, to);
 				} else if (head != null) {
 					throw new IOException(
 							"the branch is not on the server any more");
@@ -505,7 +575,8 @@ public final class Repo {
 			ObjectId now = repository.resolve(Constants.HEAD);
 			return new Pulled(!changed.isEmpty() || Objects.equals(head, now)
 					? 0
-					: diff(repository, head, now).size(), changed);
+					: diff(repository, head, now).size(), changed,
+					merged && changed.isEmpty(), false);
 		} catch (IOException | GitAPIException | RuntimeException |
 				OutOfMemoryError e) {
 			throw local(e);
@@ -576,20 +647,7 @@ public final class Repo {
 				}
 			}
 		}
-		// A reset would end it.
-		if (repository.getRepositoryState() != RepositoryState.SAFE) {
-			throw new Failure(Problem.MERGE_OPEN, null);
-		}
-		// The index is only Git's cache of the folder: what a pull cut short
-		// or refused, or git add on a PC left in it, is not kept.
-		try {
-			repository.readDirCache();
-		} catch (IOException e) {
-			// Damaged, or a newer Git's: made anew from HEAD.
-			Files.delete(repository.getIndexFile().toPath());
-		}
-		git.reset().setMode(ResetCommand.ResetType.MIXED).disableRefLog(true)
-				.call();
+		clean(git);
 		List<File> again = new ArrayList<>();
 		List<String> inTheWay = inTheWay(repository, head, target, again);
 		if (!inTheWay.isEmpty()) {
@@ -620,13 +678,29 @@ public final class Repo {
 		return changed;
 	}
 
+	// The index as HEAD has it.
+	private static void clean(Git git)
+			throws IOException, GitAPIException {
+		Repository repository = git.getRepository();
+		// The index is only Git's cache of the folder: what a pull cut short
+		// or refused, or git add on a PC left in it, is not kept.
+		try {
+			repository.readDirCache();
+		} catch (IOException e) {
+			// Damaged, or a newer Git's: made anew from HEAD.
+			Files.delete(repository.getIndexFile().toPath());
+		}
+		git.reset().setMode(ResetCommand.ResetType.MIXED).disableRefLog(true)
+				.call();
+	}
+
 	// The files that are neither as HEAD has them nor as target does, where
 	// the two differ: somebody's own. What is as target has it already, a
 	// pull cut short wrote, or one did here what was done there: that is
 	// staged, or Git would take it for changed. Where a folder became a file,
 	// that file goes into again, to be written anew: Git, clearing the folder
 	// away, would delete it.
-	private static List<String> inTheWay(Repository repository, ObjectId head,
+	static List<String> inTheWay(Repository repository, ObjectId head,
 			ObjectId target, List<File> again) throws IOException {
 		List<String> inTheWay = new ArrayList<>();
 		DirCache index = repository.lockDirCache();

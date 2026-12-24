@@ -115,4 +115,54 @@
 		<item quantity="many">Надіслано %d комітів</item>
 		<item quantity="other">Надіслано %d коміту</item>
 	</plurals>
+	<string name="git_merge">Злиття</string>
+	<string name="git_merge_more">Злиття…</string>
+	<string name="git_continue_merge">Продовжити злиття</string>
+	<string name="git_abort_merge">Перервати злиття</string>
+	<string name="git_abort_ask">Перервати злиття?</string>
+	<string name="git_abort_what">Файли цього злиття знову стануть такими, як у вашому останньому коміті. Ваші рішення буде втрачено. Ваші коміти й інші зміни залишаться.</string>
+	<string name="git_merge_aborted">Злиття перервано</string>
+	<string name="git_this_phone">Цей телефон</string>
+	<string name="git_decide">виберіть</string>
+	<string name="git_decided">вибрано</string>
+	<string name="git_merged">об’єднано</string>
+	<string name="git_keep_it">Залишити</string>
+	<string name="git_delete_it">Видалити</string>
+	<string name="git_changed_phone">змінено на цьому телефоні</string>
+	<string name="git_changed_at">змінено на %s</string>
+	<string name="git_deleted_phone">видалено на цьому телефоні</string>
+	<string name="git_deleted_at">видалено на %s</string>
+	<string name="git_commit_push">Коміт і Push</string>
+	<string name="git_pull_push">Pull і Push</string>
+	<string name="git_merged_pushed">Злиття виконано й надіслано</string>
+	<string name="git_merged_offline">Злиття виконано, Push не виконано: немає з’єднання</string>
+	<string name="git_merged_not_pushed">Злиття виконано, Push не виконано: %s</string>
+	<string name="git_not_merged">Злиття не виконано: %s</string>
+	<string name="git_has_unsaved">у %s є незбережений текст</string>
+	<string name="git_unrelated">історія там не має спільних комітів із тутешньою</string>
+	<string name="git_overwrite_ask">%s відрізняється від обох версій</string>
+	<string name="git_overwrite_what">Те, що зараз у файлі, буде втрачено.</string>
+	<string name="git_overwrite">Перезаписати</string>
+	<string name="git_leave_it">Залишити як є</string>
+	<string name="git_file_and_folder">%s з одного боку файл, а з іншого папка. Перейменуйте своє, зробіть коміт і повторіть Pull</string>
+	<string name="git_submodule">обидві сторони змінили підмодуль %s. Об’єднайте його за допомогою Git на комп’ютері й повторіть Pull</string>
+	<string name="git_in_place_of_folder">файл %s стоїть там, де має бути папка. Перейменуйте його й спробуйте ще раз</string>
+	<plurals name="git_pulled_merged">
+		<item quantity="one">Pull і злиття: змінено %d файл</item>
+		<item quantity="few">Pull і злиття: змінено %d файли</item>
+		<item quantity="many">Pull і злиття: змінено %d файлів</item>
+		<item quantity="other">Pull і злиття: змінено %d файлу</item>
+	</plurals>
+	<plurals name="git_merged_files">
+		<item quantity="one">Ще %d файл, об’єднано Git</item>
+		<item quantity="few">Ще %d файли, об’єднано Git</item>
+		<item quantity="many">Ще %d файлів, об’єднано Git</item>
+		<item quantity="other">Ще %d файлу, об’єднано Git</item>
+	</plurals>
+	<plurals name="git_merged_waiting">
+		<item quantity="one">Злиття виконано: %d коміт не надіслано</item>
+		<item quantity="few">Злиття виконано: %d коміти не надіслано</item>
+		<item quantity="many">Злиття виконано: %d комітів не надіслано</item>
+		<item quantity="other">Злиття виконано: %d коміту не надіслано</item>
+	</plurals>
 </resources>

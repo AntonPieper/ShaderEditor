@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -408,10 +409,6 @@ public class AlwaysSavesTest {
 		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
 				Duration.ofSeconds(6));
 		until("the save is answered", answered);
-	}
-
-	private static void until(String what, BooleanSupplier done) {
-		Screens.until(what, done);
 	}
 
 	private void open(String name) {

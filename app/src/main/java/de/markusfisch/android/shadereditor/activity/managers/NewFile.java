@@ -197,7 +197,8 @@ final class NewFile {
 					return LibraryAdding.create(files, path,
 							Resources.loadRawResource(app, R.raw.new_library),
 							Resources.loadRawResource(app,
-									R.raw.new_library_main));
+									R.raw.new_library_main).replace("%s",
+									path.getFileName()));
 				} catch (IOException e) {
 					return new ProjectStore.Refused(
 							ProjectStore.Refusal.FAILED, e.getMessage());

@@ -233,8 +233,9 @@ final class CloneScreen {
 			case OTHER -> git.activity.getString(R.string.git_not_cloned,
 					clone.reason);
 			// Said elsewhere, or not of a clone.
-			case NO_REPOSITORY, CANCELLED, MERGE_OPEN, CHANGED, BEHIND,
-					PARTED, KEY_NEW, KEY_UNKNOWN, KEY_READ_ONLY,
+			case NO_REPOSITORY, CANCELLED, MERGE_OPEN, CHANGED, UNSAVED,
+					FILE_AND_FOLDER, SUBMODULE, IN_PLACE_OF_FOLDER, UNRELATED,
+					BEHIND, PARTED, KEY_NEW, KEY_UNKNOWN, KEY_READ_ONLY,
 					HOST_UNKNOWN, HOST_CHANGED -> null;
 		};
 	}

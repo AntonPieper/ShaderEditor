@@ -58,6 +58,11 @@ public class MainMenuManager {
 
 		void onFullScreen();
 
+		/** Whether what runs remembers something. */
+		boolean canSaveState();
+
+		void onSaveState();
+
 		void onShareShader();
 
 		void onUpdateWallpaper();
@@ -170,6 +175,7 @@ public class MainMenuManager {
 		setClickListener(R.id.duplicate_shader, shaderActions::onDuplicateShader);
 		setClickListener(R.id.delete_shader, shaderActions::onDeleteShader);
 		setClickListener(R.id.full_screen, shaderActions::onFullScreen);
+		setClickListener(R.id.save_state, shaderActions::onSaveState);
 		setClickListener(R.id.share_shader, shaderActions::onShareShader);
 		setClickListener(R.id.update_wallpaper, shaderActions::onUpdateWallpaper);
 		setClickListener(R.id.run_this_file, shaderActions::onRunThisFile);
@@ -272,6 +278,8 @@ public class MainMenuManager {
 		offer(menuView, R.id.delete_shader, OpenItem.Action.DELETE);
 		menuView.findViewById(R.id.full_screen).setVisibility(
 				shaderActions.canFullScreen() ? View.VISIBLE : View.GONE);
+		menuView.findViewById(R.id.save_state).setVisibility(
+				shaderActions.canSaveState() ? View.VISIBLE : View.GONE);
 		offer(menuView, R.id.share_shader, OpenItem.Action.SHARE);
 		offer(menuView, R.id.run_this_file, OpenItem.Action.RUN_THIS_FILE);
 		String about = shaderActions.aboutName();

@@ -10,7 +10,7 @@ import java.util.Calendar;
 import java.util.TimeZone;
 
 /** How a list says when a shader was last changed. */
-final class ChangeTimes {
+public final class ChangeTimes {
 	private static final long MINUTE = 60_000L;
 	private static final long DAY = 86_400_000L;
 
@@ -22,7 +22,7 @@ final class ChangeTimes {
 	 * with the year only when it is not this one; null when not known.
 	 */
 	@Nullable
-	static String describe(@NonNull Context context, long changed, long now) {
+	public static String describe(@NonNull Context context, long changed, long now) {
 		if (changed <= 0) {
 			return null;
 		}
