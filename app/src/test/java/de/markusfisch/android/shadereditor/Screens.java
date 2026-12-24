@@ -2,8 +2,11 @@ package de.markusfisch.android.shadereditor;
 
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Build;
 import android.os.Looper;
+
+import androidx.core.content.FileProvider;
 
 import org.junit.rules.ExternalResource;
 import org.robolectric.Robolectric;
@@ -14,8 +17,11 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.activity.managers.ProjectFile;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -27,7 +33,12 @@ public final class Screens extends ExternalResource {
 	private final List<ActivityController<?>> built = new ArrayList<>();
 
 	public <T extends Activity> ActivityController<T> build(Class<T> type) {
-		ActivityController<T> screen = Robolectric.buildActivity(type);
+		return build(type, null);
+	}
+
+	public <T extends Activity> ActivityController<T> build(Class<T> type,
+			Intent intent) {
+		ActivityController<T> screen = Robolectric.buildActivity(type, intent);
 		built.add(screen);
 		return screen;
 	}
@@ -45,9 +56,33 @@ public final class Screens extends ExternalResource {
 		}
 	}
 
+	// Returns once what threads were given is done. A pool that starts a
+	// thread for a job that finds none free would run an empty job beside
+	// the work waited for: it is done when no thread is left, and each
+	// leaves as soon as it has nothing to do.
+	public static void finish(ExecutorService threads) {
+		if (threads instanceof ThreadPoolExecutor pool) {
+			pool.setKeepAliveTime(1, TimeUnit.NANOSECONDS);
+			pool.allowCoreThreadTimeOut(true);
+			while (pool.getPoolSize() > 0) {
+				Thread.yield();
+			}
+		} else {
+			try {
+				threads.submit(() -> {
+				}).get();
+			} catch (InterruptedException | ExecutionException e) {
+				throw new AssertionError(e);
+			}
+		}
+	}
+
 	@Override
 	protected void before() {
 		forgetProjects();
+		// It keeps the folders of the first test that shared a file.
+		ReflectionHelpers.<Map<?, ?>>getStaticField(FileProvider.class,
+				"sCache").clear();
 		forgetAndroid6Frame();
 	}
 
@@ -76,7 +111,7 @@ public final class Screens extends ExternalResource {
 	// What Projects keeps for the process: the storage of the test that
 	// opened the first, the screens still waiting for a project, and which
 	// one is the library, which makes its root the drawer's top.
-	private static void forgetProjects() {
+	public static void forgetProjects() {
 		for (String field : new String[]{"live", "shelf", "examplesId",
 				"examplesName", "libraryId"}) {
 			ReflectionHelpers.setStaticField(Projects.class, field, null);

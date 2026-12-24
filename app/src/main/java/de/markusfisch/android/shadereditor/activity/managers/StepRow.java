@@ -228,6 +228,20 @@ final class StepRow implements UIManager.Stepping {
 		update(true);
 	}
 
+	/** The list of the shader in the editor has other names now. */
+	void follow(@NonNull OpenedFrom list) {
+		given = list;
+		update(false);
+	}
+
+	/**
+	 * A walk of a place ended: a list read before it, of files that had
+	 * just come, is whole only now.
+	 */
+	void listedAnew() {
+		update(false);
+	}
+
 	/** Whether the shader in the editor runs, as is found out for a tap. */
 	void setRuns(boolean runs) {
 		if (open != null && this.runs != runs) {

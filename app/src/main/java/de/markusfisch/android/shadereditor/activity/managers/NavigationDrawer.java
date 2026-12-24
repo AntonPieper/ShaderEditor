@@ -150,8 +150,15 @@ public class NavigationDrawer implements ShaderList {
 		/** Try once more to open the library. */
 		void onOpenLibrary();
 
+		/** Choose what to share of folder of key, null for all of it. */
+		void onShareFolder(@NonNull String key,
+				@Nullable ProjectPath folder);
+
 		/** Something is different about the shaders of other people. */
 		void onOthersChanged();
+
+		/** What the folders of the folder opened hold was read anew. */
+		void onContents();
 
 		/**
 		 * Save a copy of the shader open, of what the editor shows, as
@@ -346,6 +353,12 @@ public class NavigationDrawer implements ShaderList {
 							@NonNull ProjectPath folder) {
 						NavigationDrawer.this.showNew(Level.folder(key,
 								folder.toString()), NewSheet.Kind.EMPTY);
+					}
+
+					@Override
+					public void share(@NonNull String key,
+							@NonNull ProjectPath folder) {
+						shareFolder(key, folder);
 					}
 
 					@Override
@@ -916,10 +929,22 @@ public class NavigationDrawer implements ShaderList {
 	public void reread(@NonNull String key) {
 		ownShader(key);
 		FolderSource folder = folder(key);
-		if (folder != null) {
-			folder.deed();
-			reread();
+		if (folder == null) {
+			return;
 		}
+		folder.deed();
+		if (!projects.isLibrary(key)) {
+			reread();
+			return;
+		}
+		// What is kept about a renamed file, such as that the wallpaper
+		// shows it, follows on the storage thread after the rename is told:
+		// read once that is done.
+		projects.onLibrary(library -> null, problem -> null, done -> {
+			if (!destroyed) {
+				reread();
+			}
+		});
 	}
 
 	/** The pictures of the examples are kept now, see ExamplePictures. */
@@ -948,6 +973,7 @@ public class NavigationDrawer implements ShaderList {
 	public void destroy() {
 		// What this screen asked for shows nowhere from now on.
 		destroyed = true;
+		folderActions.destroy();
 		if (git != null) {
 			git.destroy();
 		}
@@ -1000,6 +1026,11 @@ public class NavigationDrawer implements ShaderList {
 	@NonNull
 	private FolderBrowser.Host browserHost() {
 		return new FolderBrowser.Host() {
+			@Override
+			public void onContents() {
+				host.onContents();
+			}
+
 			@Override
 			public void onListed(@NonNull NavigationAdapter adapter,
 					@NonNull Level level, @NonNull Listing listing) {
@@ -2153,6 +2184,9 @@ public class NavigationDrawer implements ShaderList {
 				}
 				case RENAME -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_rename).setIcon(R.drawable.ic_edit);
+				case SHARE -> rowMenu.add(Menu.NONE, action.ordinal(),
+						Menu.NONE, R.string.nav_share_more)
+						.setIcon(R.drawable.ic_share);
 				case MOVE -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_move)
 						.setIcon(R.drawable.ic_file_move);
@@ -2177,6 +2211,10 @@ public class NavigationDrawer implements ShaderList {
 			Row.Action action = Row.Action.values()[menuItem.getItemId()];
 			if (action == Row.Action.REMOVE) {
 				remove(row.key(), row.name());
+			} else if (action == Row.Action.SHARE &&
+					row.actions().contains(Row.Action.REMOVE)) {
+				// A folder opened from elsewhere, told by its key.
+				shareFolder(row.key(), null);
 			} else if (action == Row.Action.INSERT) {
 				imageSheets.insert(browser.folder(), row);
 			} else {
@@ -2554,6 +2592,13 @@ public class NavigationDrawer implements ShaderList {
 
 	private void close() {
 		drawerLayout.closeDrawer(drawer);
+	}
+
+	// It opens again where it was left.
+	private void shareFolder(@NonNull String key,
+			@Nullable ProjectPath folder) {
+		close();
+		host.onShareFolder(key, folder);
 	}
 
 	// The drawer layout moves out from under the toolbar and holds the

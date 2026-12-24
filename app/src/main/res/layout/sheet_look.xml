@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Another file over the one in the editor, to read: which it is, Edit
+	and a way to close on top, its code below; see LookSheet. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	xmlns:tools="http://schemas.android.com/tools"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent"
+	android:orientation="vertical">
+
+	<LinearLayout
+		android:id="@+id/look_head"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical">
+
+		<!-- To be seen: all of the head is dragged, and a service has the
+			button that closes. -->
+		<com.google.android.material.bottomsheet.BottomSheetDragHandleView
+			android:id="@+id/look_handle"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:importantForAccessibility="no"
+			android:minHeight="0dp"
+			android:paddingTop="8dp"
+			android:paddingBottom="0dp" />
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:gravity="center_vertical"
+			android:minHeight="56dp"
+			android:orientation="horizontal"
+			android:paddingStart="@dimen/se_margin_screen"
+			android:paddingEnd="4dp">
+
+			<LinearLayout
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_weight="1"
+				android:orientation="vertical"
+				android:paddingVertical="4dp">
+
+				<de.markusfisch.android.shadereditor.widget.FileNameView
+					android:id="@+id/look_name"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:accessibilityHeading="true"
+					android:drawablePadding="@dimen/se_unsaved_gap"
+					android:maxLines="1"
+					android:textAppearance="?attr/textAppearanceTitleMedium"
+					tools:targetApi="p" />
+
+				<TextView
+					android:id="@+id/look_folder"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:ellipsize="middle"
+					android:singleLine="true"
+					android:textAppearance="?attr/textAppearanceBodySmall"
+					android:textColor="?attr/colorOnSurfaceVariant" />
+			</LinearLayout>
+
+			<Button
+				android:id="@+id/look_edit"
+				style="@style/Widget.ShaderEditor.Button.TextButton"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:minWidth="0dp"
+				android:text="@string/look_edit"
+				app:icon="@drawable/ic_edit"
+				app:iconSize="@dimen/se_mark" />
+
+			<Button
+				android:id="@+id/look_close"
+				style="@style/IconButton"
+				android:layout_width="@dimen/se_tap_target"
+				android:layout_height="@dimen/se_tap_target"
+				android:contentDescription="@string/look_close"
+				app:icon="@drawable/ic_close"
+				app:iconSize="@dimen/se_icon" />
+		</LinearLayout>
+
+		<View
+			android:layout_width="match_parent"
+			android:layout_height="@dimen/se_hairline"
+			android:background="?attr/colorOutlineVariant" />
+	</LinearLayout>
+
+	<de.markusfisch.android.shadereditor.widget.CodeView
+		android:id="@+id/look_code"
+		android:layout_width="match_parent"
+		android:layout_height="0dp"
+		android:layout_weight="1"
+		android:defaultFocusHighlightEnabled="false"
+		android:padding="@dimen/editor_padding"
+		tools:targetApi="o">
+
+		<requestFocus />
+	</de.markusfisch.android.shadereditor.widget.CodeView>
+</LinearLayout>
