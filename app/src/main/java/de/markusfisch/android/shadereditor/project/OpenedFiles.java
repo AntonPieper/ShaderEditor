@@ -7,6 +7,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -133,7 +134,24 @@ final class OpenedFiles {
 		}
 	}
 
-	Kept kept(ProjectPath file) {
+	// Of each file a deletion takes, the one to put back first in front.
+	Map<ProjectPath, Kept> kept(Journal.Move move) {
+		List<ProjectPath> all = new ArrayList<>(rows.keySet());
+		for (List<ProjectPath> row : rows.values()) {
+			all.addAll(row);
+		}
+		all.addAll(files.keySet());
+		Collections.reverse(all);
+		Map<ProjectPath, Kept> kept = new LinkedHashMap<>();
+		for (ProjectPath file : all) {
+			if (move.touches(file)) {
+				kept.put(file, kept(file));
+			}
+		}
+		return kept;
+	}
+
+	private Kept kept(ProjectPath file) {
 		Map<ProjectPath, Integer> at = new HashMap<>();
 		for (Map.Entry<ProjectPath, List<ProjectPath>> row : rows.entrySet()) {
 			int index = row.getValue().indexOf(file);

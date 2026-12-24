@@ -1,13 +1,21 @@
 package de.markusfisch.android.shadereditor.opengl;
 
-// The picture a shader leaves: WIDTH x HEIGHT (4:5), the middle of the
-// source, cut and never squeezed, whatever the source is: upright,
-// landscape, square or smaller than the picture (that one is enlarged).
-final class ThumbnailCut {
-	static final int WIDTH = 288;
-	static final int HEIGHT = 360;
+// The picture a shader leaves, 4:5: the middle of the source, cut and
+// never squeezed, whatever the source is: upright, landscape, square or
+// smaller than the picture (that one is enlarged).
+public final class ThumbnailCut {
+	// How wide the release keeps it, in its database.
+	public static final int WIDTH = 288;
+	// How wide a project's is: sharp on a tile half the screen wide at
+	// 420 dpi (540 px), and at twice WIDTH a tile of a third of the
+	// screen decodes it to what it shows.
+	public static final int SHARP_WIDTH = 576;
 
 	private ThumbnailCut() {
+	}
+
+	static int height(int width) {
+		return width * 5 / 4;
 	}
 
 	// The part of a source of width x height that the picture shows, in
@@ -17,9 +25,9 @@ final class ThumbnailCut {
 			return new float[]{0f, 0f, 1f, 1f};
 		}
 		// Compared by cross-multiplying, so that no rounding decides.
-		boolean wider = (long) width * HEIGHT > (long) height * WIDTH;
-		float w = wider ? (float) height * WIDTH / HEIGHT / width : 1f;
-		float h = wider ? 1f : (float) width * HEIGHT / WIDTH / height;
+		boolean wider = (long) width * 5 > (long) height * 4;
+		float w = wider ? (float) height * 4 / 5 / width : 1f;
+		float h = wider ? 1f : (float) width * 5 / 4 / height;
 		return new float[]{(1f - w) / 2f, (1f - h) / 2f, w, h};
 	}
 }

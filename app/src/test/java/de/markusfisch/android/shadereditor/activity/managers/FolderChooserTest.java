@@ -55,7 +55,7 @@ public class FolderChooserTest {
 		TextView title = ShadowDialog.getLatestDialog().findViewById(
 				R.id.chooser_title);
 		assertEquals(View.GONE, title.getVisibility());
-		chooser.library();
+		chooser.library(null);
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		assertTrue(title.isShown());
 		assertEquals("Add a library of mine", title.getText().toString());

@@ -183,12 +183,16 @@ public final class FolderListing {
 		Map<String, Row> named = new HashMap<>();
 		for (Row row : files(facts, words, reading.rowsNamed(facts.level(),
 				new ArrayList<>(linked)))) {
-			named.put(row.name(), row);
+			// By the name of the file, whatever a folder is called.
+			named.put(row.key().substring(row.key().lastIndexOf('/') + 1),
+					row);
 		}
 		// A folder that is one shader shows it first, whatever the order.
 		boolean one = isOneShader(facts);
-		// What the README links that is not there stays in the pages.
+		// What the README links that is not there stays in the pages, and
+		// its other languages are no files beside it.
 		Set<String> taken = new HashSet<>(named.keySet());
+		Set<String> orderers = new HashSet<>(readmes(facts, words, taken));
 		List<Row> rest = files(facts, words, reading.rows(
 				facts.level(), words.showMore(), words.shownOf(),
 				one ? Order.MAIN_FIRST : facts.order(), taken));
@@ -200,8 +204,8 @@ public final class FolderListing {
 				Row row = named.get(entry.name());
 				if (row != null) {
 					rows.add(entry.line() != null
-							? withDetail(row, entry.line())
-							: Readme.is(row.name())
+							? row.says(entry.line())
+							: orderers.contains(row.name())
 							? withDetail(row, words.readmeOrders())
 							: row);
 				}
@@ -218,7 +222,7 @@ public final class FolderListing {
 		boolean orders = !described.isEmpty() || !untitled.isEmpty();
 		if (orders) {
 			// The README says that it orders the list.
-			rest = ordering(rest, words);
+			rest = ordering(rest, orderers, words);
 		}
 		// Links before the first heading: first, when nothing stands
 		// above them; else under a heading of their own.
@@ -521,11 +525,37 @@ public final class FolderListing {
 				facts.movableFolders().contains(folder)).get(0);
 	}
 
+	// The files that are the README here. Beside one without a language
+	// its translations are taken: its row stands for them. One with
+	// unsaved text stays, as no other row would say so.
+	private static List<String> readmes(Facts facts, Words words,
+			Set<String> taken) {
+		List<String> files = new ArrayList<>();
+		for (Reading.Entry entry : facts.reading().entries()) {
+			if (!entry.folder() && Readme.is(entry.name())) {
+				files.add(entry.name());
+			}
+		}
+		List<String> readmes = Readme.of(files, words.locale());
+		if (!readmes.isEmpty() &&
+				Readme.isPlain(readmes.get(readmes.size() - 1))) {
+			String folder = facts.level().path();
+			for (String file : files) {
+				if (!Readme.isPlain(file) && !facts.unsaved().contains(
+						folder != null ? folder + "/" + file : file)) {
+					taken.add(file);
+				}
+			}
+		}
+		return readmes;
+	}
+
 	// The rows, a README among them saying that it orders the list.
-	private static List<Row> ordering(List<Row> rows, Words words) {
+	private static List<Row> ordering(List<Row> rows, Set<String> orderers,
+			Words words) {
 		List<Row> said = new ArrayList<>(rows.size());
 		for (Row row : rows) {
-			said.add(Readme.is(row.name())
+			said.add(orderers.contains(row.name())
 					? withDetail(row, words.readmeOrders())
 					: row);
 		}

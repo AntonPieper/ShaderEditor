@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.os.Looper;
@@ -26,7 +25,7 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
-// The drawer's Duplicate: the copy draws as large and as often.
+// The drawer's Save a copy: the copy draws as large and as often.
 @RunWith(RobolectricTestRunner.class)
 public class DuplicateKeepsLooksTest {
 	private static final int STEPS = 3000;
@@ -84,16 +83,18 @@ public class DuplicateKeepsLooksTest {
 		FolderActions actions =
 				ReflectionHelpers.getField(drawer, "folderActions");
 		actions.act(browser.folder(), browser.level(), row,
-				Row.Action.DUPLICATE);
+				Row.Action.SAVE_COPY);
 		File copy = new File(UserFilesProvider.getUserFilesDir(activity),
 				"fx/Glow copy.frag");
 		until("the copy", copy::isFile);
 
 		Projects.Looks[] looks = {null};
-		projects.looks(ProjectPath.of("fx/Glow copy.frag"),
-				found -> looks[0] = found);
-		until("its looks", () -> looks[0] != null);
-		assertEquals(.5f, looks[0].quality(), 0f);
-		assertEquals(9, looks[0].frameRateLimit());
+		// They are kept after the file is there, in a task of their own.
+		until("its looks", () -> {
+			projects.looks(ProjectPath.of("fx/Glow copy.frag"),
+					found -> looks[0] = found);
+			return looks[0] != null && looks[0].quality() == .5f &&
+					looks[0].frameRateLimit() == 9;
+		});
 	}
 }
