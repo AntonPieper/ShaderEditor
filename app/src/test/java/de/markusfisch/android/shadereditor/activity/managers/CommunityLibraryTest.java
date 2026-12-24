@@ -401,6 +401,8 @@ public class CommunityLibraryTest {
 		ProjectPath path = ProjectPath.of("Sun/lib/clouds/clouds.glsl");
 		missing(path).bringLibrary(path);
 		until("the sheet", () -> from() != null);
+		// It is put back, not made newer.
+		assertEquals("by mira · version 3", from().getText().toString());
 		Dialog sheet = ShadowDialog.getLatestDialog();
 		LinearLayout files = sheet.findViewById(R.id.library_files);
 		StringBuilder named = new StringBuilder();
