@@ -126,6 +126,11 @@ android {
 		getByName("main").assets.directories.add("../licenses")
 	}
 
+	packaging {
+		// Eclipse's own, in each of JGit's jars.
+		resources.excludes += listOf("/about.html", "/plugin.properties")
+	}
+
 	buildFeatures {
 		buildConfig = true
 		viewBinding = true
