@@ -182,7 +182,10 @@ public class StateTapTest {
 	@Test
 	public void theStateOfAPassRunsThatPassItself() {
 		world.start("Pond/main.frag");
-		tap("Pond/rain 1.state");
+		world.states().openFile(key(), ProjectPath.of("Pond/rain 1.state"));
+		leaves(1);
+		world.library().onFrame();
+		world.work();
 		assertRuns("Pond/rain.frag", 5);
 	}
 
@@ -232,7 +235,7 @@ public class StateTapTest {
 		world.turn();
 		world.work();
 		world.library().onFrame();
-		world.work();
+		leaves(1);
 		world.library().onFrame();
 		world.work();
 		assertRuns("Sea/main.frag", 6);
