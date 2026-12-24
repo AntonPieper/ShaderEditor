@@ -49,6 +49,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.AppTextures;
+import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Others;
@@ -2011,6 +2012,28 @@ public final class LibraryScreen implements ShaderScreen {
 				onChanged();
 				askToImportAgain();
 				placeAdded();
+			}
+
+			// The list the file was opened from goes on under the new names,
+			// and the file shown again under its own keeps it.
+			@Override
+			public void onRenamed(@NonNull String key,
+					@NonNull ProjectPath from, @NonNull ProjectPath to) {
+				if (listFrom == null || !(open instanceof ProjectFile shown)) {
+					return;
+				}
+				listFrom = listFrom.renamed(key, from.toString(),
+						to.toString());
+				drawer.setCameFrom(listFrom);
+				String path = shown.getPath().toString();
+				String now = Moves.renamed(path, from.toString(),
+						to.toString());
+				if (now.equals(path)) {
+					steps.follow(listFrom);
+				} else {
+					listAsked = listFrom;
+					listAskedFor = key + "/" + now;
+				}
 			}
 
 			// What comes next is the library's last shader, until there is a screen
