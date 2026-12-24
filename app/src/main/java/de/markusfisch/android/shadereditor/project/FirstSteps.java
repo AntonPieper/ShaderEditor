@@ -11,6 +11,7 @@ import java.io.IOException;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.resource.Resources;
 
@@ -76,20 +77,24 @@ public final class FirstSteps {
 	 * made with, and note that shader as moved. The database holds it for
 	 * a wallpaper that is set before the app was ever opened; the move
 	 * would take the sliders out of its text, as it does with every text
-	 * of the database. Asked before the move; does nothing otherwise.
+	 * of the database. Where that shader was changed meanwhile, after a
+	 * first write failed, it is the user's and moves as theirs do. Asked
+	 * before the move; does nothing otherwise.
 	 */
 	public static void install(@NonNull Context context,
 			@NonNull Projects projects, @NonNull DataSource database) {
 		Context app = context.getApplicationContext();
 		projects.onLibrary(library -> {
 			// The first read makes the database, which says that it is new.
-			long id = database.shader.getFirstShaderId();
-			if (ShaderEditorApp.preferences.isNewInstall()) {
+			database.shader.getFirstShaderId();
+			long id = ShaderEditorApp.preferences.getFirstStepsRow();
+			if (id != 0) {
 				ProjectPath path = write(app, library).path();
 				MoveNote note = library.note();
-				if (path != null && note.load() && (id == 0 ||
+				if (path != null && note.load() && (note.moved(id) != null ||
+						!isAsMade(app, database.shader.getShader(id)) ||
 						note.noteMoved(id, path.toString()))) {
-					ShaderEditorApp.preferences.setNewInstall(false);
+					ShaderEditorApp.preferences.setFirstStepsRow(0);
 				}
 			}
 			return null;
@@ -97,6 +102,16 @@ public final class FirstSteps {
 			// tells why the library cannot be written.
 		}, reason -> null, done -> {
 		});
+	}
+
+	private static boolean isAsMade(Context context,
+			DataRecords.Shader shader) {
+		try {
+			return shader != null &&
+					shader.fragmentShader().equals(text(context));
+		} catch (IOException e) {
+			return false;
+		}
 	}
 
 	private static void step(StringBuilder to, int number, String what,

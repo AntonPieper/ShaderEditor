@@ -8,11 +8,13 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Intent;
 import android.view.View;
+import android.widget.Button;
 import android.widget.TextView;
 
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -28,6 +30,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -37,6 +40,7 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
+import de.markusfisch.android.shadereditor.project.MoveNote;
 import de.markusfisch.android.shadereditor.project.Projects;
 
 @RunWith(RobolectricTestRunner.class)
@@ -54,7 +58,7 @@ public class FirstStepsScreenTest {
 	public void forget() {
 		// One database per process: each test is a new install.
 		ReflectionHelpers.setStaticField(Database.class, "instance", null);
-		ShaderEditorApp.preferences.setNewInstall(false);
+		ShaderEditorApp.preferences.setFirstStepsRow(0);
 		folder = ReflectionHelpers.callInstanceMethod(new Projects(
 				RuntimeEnvironment.getApplication()).library(), "folder");
 	}
@@ -66,7 +70,7 @@ public class FirstStepsScreenTest {
 		assertEquals(FirstSteps.text(RuntimeEnvironment.getApplication()),
 				read(NAME));
 		assertNull(said(com.google.android.material.R.id.snackbar_text));
-		assertFalse(ShaderEditorApp.preferences.isNewInstall());
+		assertEquals(0, ShaderEditorApp.preferences.getFirstStepsRow());
 	}
 
 	@Test
@@ -156,13 +160,119 @@ public class FirstStepsScreenTest {
 		assertTrue(settings.isFinishing());
 	}
 
+	@Test
+	public void aTurnKeepsTheOffer() {
+		hadTheApp(1);
+		start();
+		screen.recreate();
+		Screens.until("offered again", () -> offer() != null);
+		// Once used, it is not offered again.
+		offer().performClick();
+		await(NAME);
+		screen.recreate();
+		await(NAME);
+		assertNull(offer());
+	}
+
+	// The first write failed, and the database's shader is gone or
+	// changed before the next start: what is there then is the user's.
+	@Test
+	public void afterAFailedWriteADeletedRowsSuccessorIsNotTakenAsMoved()
+			throws IOException {
+		DataSource data = failedFirstWrite();
+		data.shader.getShaders(false).forEach(
+				shader -> data.shader.removeShader(shader.id()));
+		long own = data.shader.insertShader("void main() {}\n", "Mine", null,
+				1f);
+		install(data);
+		assertNull(note().moved(own));
+	}
+
+	@Test
+	public void afterAFailedWriteAChangedRowIsNotTakenAsMoved()
+			throws IOException {
+		DataSource data = failedFirstWrite();
+		long row = data.shader.getFirstShaderId();
+		data.shader.updateShader(row, "void main() {}\n", null, 1f);
+		install(data);
+		assertNull(note().moved(row));
+	}
+
+	@Test
+	public void afterAFailedWriteTheUnchangedRowGetsItsFile()
+			throws IOException {
+		DataSource data = failedFirstWrite();
+		install(data);
+		assertEquals(NAME, note().moved(data.shader.getFirstShaderId())
+				.toString());
+	}
+
+	// A file where the library's folder would be.
+	private DataSource failedFirstWrite() throws IOException {
+		assertTrue(folder.getParentFile().isDirectory() ||
+				folder.getParentFile().mkdirs());
+		Files.write(folder.toPath(), new byte[0]);
+		DataSource data = Database.getInstance(
+				RuntimeEnvironment.getApplication()).getDataSource();
+		install(data);
+		assertTrue(ShaderEditorApp.preferences.getFirstStepsRow() != 0);
+		assertTrue(folder.delete());
+		return data;
+	}
+
+	private static void install(DataSource data) {
+		FirstSteps.install(RuntimeEnvironment.getApplication(),
+				new Projects(RuntimeEnvironment.getApplication()), data);
+		Screens.finish(ReflectionHelpers.getStaticField(Projects.class,
+				"QUEUE"));
+		Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+	}
+
+	private static MoveNote note() {
+		return new Projects(RuntimeEnvironment.getApplication()).library()
+				.note();
+	}
+
+	private View offer() {
+		View view = screen.get().findViewById(
+				com.google.android.material.R.id.snackbar_action);
+		return view != null && view.isShown() ? view : null;
+	}
+
+	// Step 3 of the text says to tap the name for the Wallpaper button.
+	// Only the bar of feat/frame-bar has both; take the assumption out
+	// when it is merged.
+	@Test
+	public void tappingTheNameShowsTheWallpaperButton() {
+		MainActivity activity;
+		start();
+		activity = screen.get();
+		int names = activity.getResources().getIdentifier("bar_names", "id",
+				activity.getPackageName());
+		Assume.assumeTrue("the bar with the name is not there yet",
+				names != 0);
+		screen.visible();
+		// A first start shows the picture; Back brings the bar.
+		activity.getOnBackPressedDispatcher().onBackPressed();
+		Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+		activity.findViewById(names).performClick();
+		String wallpaper = activity.getString(R.string.wallpaper);
+		Screens.until("a button says " + wallpaper, () -> {
+			ArrayList<View> found = new ArrayList<>();
+			activity.getWindow().getDecorView().findViewsWithText(found,
+					wallpaper, View.FIND_VIEWS_WITH_TEXT);
+			return found.stream().anyMatch(view -> view.isShown() &&
+					view instanceof Button);
+		});
+	}
+
 	// As somebody who updates: a database with their shaders.
 	private void hadTheApp(int shaders) {
 		DataSource data = Database.getInstance(
 				RuntimeEnvironment.getApplication()).getDataSource();
 		data.shader.getShaders(false).forEach(
 				shader -> data.shader.removeShader(shader.id()));
-		ShaderEditorApp.preferences.setNewInstall(false);
+		ShaderEditorApp.preferences.setFirstStepsRow(0);
 		for (int i = 0; i < shaders; ++i) {
 			data.shader.insertShader("void main() {}\n", "Mine " + i, null,
 					1f);

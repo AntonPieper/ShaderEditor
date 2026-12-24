@@ -1200,7 +1200,7 @@
 	</string-array>
 	<string name="first_steps">Перші кроки</string>
 	<string name="first_steps_number">Торкніть число:</string>
-	<string name="first_steps_camera">Візьміть камеру:</string>
+	<string name="first_steps_camera">Увімкніть камеру:</string>
 	<string name="first_steps_name">Торкніть назву:</string>
 	<string name="first_steps_rings">Кільця</string>
 	<string name="first_steps_size">Розмір</string>

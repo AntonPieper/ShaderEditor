@@ -31,7 +31,7 @@ public class Preferences {
 	public static final String RUN = "run";
 	public static final String ONLY_WITH_RUN = "manual";
 	public static final String TEXT_SIZE = "text_size";
-	private static final String NEW_INSTALL = "new_install";
+	private static final String FIRST_STEPS_ROW = "first_steps_row";
 	public static final String FONT = "font";
 	public static final String FONT_LICENCES = "font_licences";
 	public static final String USE_LIGATURES = "use_ligatures";
@@ -539,20 +539,20 @@ public class Preferences {
 		return showLineNumbers;
 	}
 
+	// The shader a new install's database was made with, while it has no
+	// file yet; else 0.
+	public long getFirstStepsRow() {
+		return preferences.getLong(FIRST_STEPS_ROW, 0);
+	}
+
+	public void setFirstStepsRow(long id) {
+		preferences.edit().putLong(FIRST_STEPS_ROW, id).apply();
+	}
+
 	/**
 	 * Return whether a start of the library moves the shaders of the
 	 * database into files; else they are rows after its files.
 	 */
-	// The database was made by this install and its shader has no file
-	// yet.
-	public boolean isNewInstall() {
-		return preferences.getBoolean(NEW_INSTALL, false);
-	}
-
-	public void setNewInstall(boolean fresh) {
-		preferences.edit().putBoolean(NEW_INSTALL, fresh).apply();
-	}
-
 	public boolean movesDatabase() {
 		return movesDatabase(preferences);
 	}

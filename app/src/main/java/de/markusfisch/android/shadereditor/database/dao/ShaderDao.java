@@ -336,7 +336,7 @@ public class ShaderDao {
 				boolean guide = context.getResources()
 						.getBoolean(R.bool.project_mode);
 				try {
-					insertShader(db,
+					long id = insertShader(db,
 							guide ? FirstSteps.text(context)
 									: Resources.loadRawResource(context,
 											R.raw.default_shader),
@@ -347,7 +347,7 @@ public class ShaderDao {
 									: R.drawable.thumbnail_default),
 							1f);
 					if (guide) {
-						ShaderEditorApp.preferences.setNewInstall(true);
+						ShaderEditorApp.preferences.setFirstStepsRow(id);
 					}
 				} catch (IOException e) {
 					// This should not happen with packaged resources.

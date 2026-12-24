@@ -112,6 +112,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private static final String PAGE_SINGLE = "page_single";
 	private static final String PAGE_STATE = "page_state";
 	private static final String ASKS_IMPORT = "asks_shadertoy_import";
+	private static final String MOVED_MESSAGE = "moved_message";
 	private static final String PASSES_OPEN = "passes_open";
 	private static final String STEPS_OPEN = "steps_open";
 	private static final String PASS_SHOWN = "pass_shown";
@@ -168,6 +169,11 @@ public final class LibraryScreen implements ShaderScreen {
 	private String movedMessage;
 	// Whether it offers the first steps beside it.
 	private boolean movedGuide;
+	// The line that offers them, and whether the first Full screen is to
+	// show it again: till then its going says nothing.
+	@Nullable
+	private Snackbar movedBar;
+	private boolean movedAfterFullScreen;
 	// The file made to write in, until it is shown: its text shows.
 	@Nullable
 	private String writes;
@@ -742,6 +748,8 @@ public final class LibraryScreen implements ShaderScreen {
 				? null
 				: OpenState.decode(state.getString(OPEN));
 		asksImportAgain = state != null && state.getBoolean(ASKS_IMPORT);
+		movedMessage = state != null ? state.getString(MOVED_MESSAGE) : null;
+		movedGuide = movedMessage != null;
 		if (state != null) {
 			var pass = state.getString(PASS_SHOWN);
 			var parsed = pass != null ? ProjectPath.parse(pass) : null;
@@ -837,6 +845,11 @@ public final class LibraryScreen implements ShaderScreen {
 		state.putParcelableArrayList(PAGE_BACK,
 				new ArrayList<>(back.pages()));
 		state.putBoolean(ASKS_IMPORT, importQuestion != null);
+		// The only pointer to the first steps but the settings: a turn
+		// must not take it.
+		if (movedGuide) {
+			state.putString(MOVED_MESSAGE, movedMessage);
+		}
 		if (updateDialogs != null) {
 			updateDialogs.save(state);
 		}
@@ -858,6 +871,10 @@ public final class LibraryScreen implements ShaderScreen {
 	@Override
 	public void onPostCreate() {
 		showOpenTitle();
+		// Offered before the screen was made again.
+		if (movedMessage != null) {
+			showMoved();
+		}
 	}
 
 	@Override
@@ -1612,7 +1629,9 @@ public final class LibraryScreen implements ShaderScreen {
 		if (firstPicture && open instanceof ProjectFile) {
 			firstPicture = false;
 			if (frame.hasFullScreenButton()) {
+				movedAfterFullScreen = true;
 				frame.fullScreen().startFirst(() -> {
+					movedAfterFullScreen = false;
 					if (movedMessage != null) {
 						showMoved();
 					}
@@ -1814,9 +1833,19 @@ public final class LibraryScreen implements ShaderScreen {
 		if (!movedGuide) {
 			Message.show(activity, movedMessage);
 		} else if (!Message.isHeld()) {
-			Message.make(activity, movedMessage, GUIDE_MILLIS)
-					.setAction(R.string.first_steps, v -> openFirstSteps())
-					.show();
+			movedBar = Message.make(activity, movedMessage, GUIDE_MILLIS)
+					.setAction(R.string.first_steps, v -> openFirstSteps());
+			movedBar.addCallback(new Snackbar.Callback() {
+				@Override
+				public void onDismissed(Snackbar bar, int event) {
+					// Seen or used: a screen made again does not offer it.
+					if (bar == movedBar && (event == DISMISS_EVENT_ACTION ||
+							!movedAfterFullScreen)) {
+						movedMessage = null;
+					}
+				}
+			});
+			movedBar.show();
 		}
 	}
 

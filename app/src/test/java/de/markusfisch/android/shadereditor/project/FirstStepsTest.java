@@ -77,17 +77,16 @@ public class FirstStepsTest {
 				"// 1 Tap a number:\n//   Tune\n" +
 						"// 2 Use the camera:\n//   Add to shader\n" +
 						"// 3 Tap the name:\n//   Wallpaper\n\n"));
+		// Three deeds end in a colon, also one that needs two lines.
 		for (Locale language : LANGUAGES) {
-			String[] lines = FirstSteps.text(in(language)).split("\n");
-			int steps = 0;
-			for (String line : lines) {
-				if (line.matches("// [123] .*")) {
-					assertTrue(language + ": " + line,
-							line.endsWith(":") || line.endsWith("\uff1a"));
-					++steps;
+			int deeds = 0;
+			for (String line : FirstSteps.text(in(language)).split("\n")) {
+				if (line.startsWith("//") && (line.endsWith(":") ||
+						line.endsWith("\uff1a"))) {
+					++deeds;
 				}
 			}
-			assertEquals(language.toString(), 3, steps);
+			assertEquals(language.toString(), 3, deeds);
 		}
 		// A button too long for the line goes on in the next.
 		assertTrue(FirstSteps.text(in(Locale.GERMAN)).contains(
