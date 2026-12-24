@@ -52,7 +52,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:text="@string/run_code"
 			android:visibility="gone"
 			app:icon="@drawable/ic_play_arrow" />
@@ -62,7 +61,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:text="@string/adjust"
 			android:visibility="gone"
 			app:icon="@drawable/ic_tune" />
@@ -72,7 +70,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:visibility="gone"
 			app:icon="@drawable/ic_layers" />
 
@@ -82,7 +79,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:text="@string/find"
 			android:visibility="gone"
 			app:icon="@drawable/ic_search" />
@@ -92,7 +88,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:text="@string/go_to"
 			android:visibility="gone"
 			app:icon="@drawable/ic_list" />
@@ -102,7 +97,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:text="@string/add_shader"
 			app:icon="@drawable/ic_add" />
 
@@ -111,7 +105,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:text="@string/save_shader"
 			app:icon="@drawable/ic_save" />
 
@@ -120,7 +113,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:text="@string/duplicate_shader"
 			app:icon="@drawable/ic_content_copy" />
 
@@ -129,7 +121,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:gravity="center|start"
 			android:text="@string/delete_shader"
 			app:icon="@drawable/ic_delete" />
@@ -146,7 +137,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:text="@string/full_screen"
 			app:icon="@drawable/ic_fullscreen" />
 
@@ -155,7 +145,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:gravity="center|start"
 			android:text="@string/share_shader"
 			app:icon="@drawable/ic_share" />
@@ -165,7 +154,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:text="@string/update_wallpaper"
 			app:icon="@drawable/ic_wallpaper" />
 
@@ -174,7 +162,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:visibility="gone"
 			app:icon="@drawable/ic_info" />
 
@@ -183,7 +170,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:text="@string/nav_run_this_file"
 			android:visibility="gone"
 			app:icon="@drawable/ic_play_arrow" />
@@ -193,7 +179,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:text="@string/add_uniform"
 			app:icon="@drawable/ic_arrow_insert" />
 
@@ -202,7 +187,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:text="@string/load_sample"
 			app:icon="@drawable/ic_book_2" />
 
@@ -218,7 +202,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:text="@string/settings"
 			app:icon="@drawable/ic_settings" />
 
@@ -227,7 +210,6 @@
 			style="@style/MenuItem"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:minHeight="@dimen/menu_item_height"
 			android:text="@string/faq"
 			app:icon="@drawable/ic_help" />
 

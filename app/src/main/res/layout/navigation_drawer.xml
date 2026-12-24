@@ -75,7 +75,7 @@
 				android:layout_height="wrap_content"
 				android:layout_weight="1">
 
-				<de.markusfisch.android.shadereditor.widget.WholeWordsButton
+				<com.google.android.material.button.MaterialButton
 					android:id="@+id/navigation_new"
 					style="@style/Widget.ShaderEditor.Button.Icon"
 					android:layout_width="wrap_content"
@@ -85,7 +85,7 @@
 					android:text="@string/nav_new"
 					app:icon="@drawable/ic_add" />
 
-				<de.markusfisch.android.shadereditor.widget.WholeWordsButton
+				<com.google.android.material.button.MaterialButton
 					android:id="@+id/navigation_open"
 					style="@style/Widget.ShaderEditor.Button.TonalButton"
 					android:layout_width="wrap_content"

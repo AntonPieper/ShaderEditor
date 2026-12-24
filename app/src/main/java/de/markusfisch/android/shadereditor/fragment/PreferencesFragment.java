@@ -12,8 +12,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 
-import android.view.View;
-import android.widget.TextView;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
@@ -22,7 +20,6 @@ import androidx.core.content.ContextCompat;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.preference.ListPreference;
-import androidx.recyclerview.widget.RecyclerView;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceFragmentCompat;
@@ -61,7 +58,6 @@ import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
 import de.markusfisch.android.shadereditor.widget.Message;
-import de.markusfisch.android.shadereditor.widget.WholeWords;
 
 public class PreferencesFragment
 		extends PreferenceFragmentCompat
@@ -208,26 +204,6 @@ public class PreferencesFragment
 		}
 
 		setSummaries(getPreferenceScreen());
-	}
-
-	@Override
-	public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
-		super.onViewCreated(view, state);
-		getListView().addOnChildAttachStateChangeListener(
-				new RecyclerView.OnChildAttachStateChangeListener() {
-					@Override
-					public void onChildViewAttachedToWindow(@NonNull View row) {
-						TextView title = row.findViewById(android.R.id.title);
-						if (title != null) {
-							WholeWords.keep(title);
-						}
-					}
-
-					@Override
-					public void onChildViewDetachedFromWindow(
-							@NonNull View row) {
-					}
-				});
 	}
 
 	@Override

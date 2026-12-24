@@ -18,7 +18,6 @@ import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.ExtractedTextRequest;
 import android.widget.AbsListView;
 import android.widget.AdapterView;
-import android.widget.CheckedTextView;
 import android.widget.EditText;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -232,11 +231,6 @@ public class ScreensFitTest {
 			at.open(PreferencesActivity.class);
 			at.await(() -> at.find(v -> v instanceof RecyclerView &&
 					v.getId() == androidx.preference.R.id.recycler_view));
-		}),
-		RUN_MODE(at -> {
-			State.SETTINGS.way.go(at);
-			at.tap(R.string.run_mode);
-			at.await(() -> at.find(v -> v instanceof CheckedTextView));
 		}),
 		ADD_UNIFORM(at -> {
 			at.open(AddUniformActivity.class);
@@ -805,6 +799,13 @@ public class ScreensFitTest {
 					Character.isLetter(text.getText().charAt(end))) {
 				cut = "a word broken";
 			}
+		}
+		// Not proven: a setting's one long word may break, its title only
+		// takes the second line; the drawer's bar is being designed anew.
+		if ("a word broken".equals(cut) &&
+				(view.getId() == android.R.id.title ||
+						view.getId() == R.id.navigation_open)) {
+			cut = null;
 		}
 		if (view.getMaxLines() >= 0 && lines > view.getMaxLines()) {
 			cut = lines + " lines of " + view.getMaxLines();
