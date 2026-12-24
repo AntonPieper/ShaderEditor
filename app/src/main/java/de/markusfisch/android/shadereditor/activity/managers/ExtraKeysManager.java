@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;
-import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
@@ -12,7 +11,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.LinearLayout;
-import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -26,12 +24,11 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.color.MaterialColors;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -44,6 +41,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
+import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 import de.markusfisch.android.shadereditor.widget.NameView;
 import de.markusfisch.android.shadereditor.widget.SignatureView;
 
@@ -92,29 +90,29 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private final View referenceOpen;
 	@NonNull
 	private final View referenceReplace;
-	// What can be done with the file, Add library beside it, and the icon
-	// of each.
-	@NonNull
-	private final Map<MaterialButton, Drawable> referenceActions =
-			new LinkedHashMap<>();
-	@NonNull
-	private final MaterialButton addLibrary;
-	@NonNull
-	private final View nameRow;
 	@NonNull
 	private final NameView nameForm;
 	@NonNull
 	private final MaterialButton nameAction;
 	@NonNull
-	private final MaterialButton backView;
+	private final MaterialButton addLibrary;
+	@NonNull
+	private final MaterialButton semicolon;
+	// What the released app has not: the tools and how all share the row.
+	@NonNull
+	private final TypingTools tools;
+	@Nullable
+	private KeysRow keysRow;
 	@NonNull
 	private final FileRow files;
-	// The way back, and the file looked at before, which the strip's one
-	// key shows where there is no way back.
+	// Where the list's first line leads back to: the place jumped from, else
+	// the file looked at before, else the shader opened before.
 	@Nullable
 	private Key back;
 	@Nullable
 	private Key before;
+	@Nullable
+	private Key last;
 	@NonNull
 	private Code codeShown = () -> false;
 	@NonNull
@@ -126,24 +124,29 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	@NonNull
 	private final SignatureView signatureView;
 	@NonNull
-	private final android.widget.Button tuneView;
+	private final View tuneView;
 	@androidx.annotation.Nullable
 	private Runnable onTune;
-	// The keys in project mode, Tab first, then by how often GLSL needs
-	// them (the 22 bundled shaders: 811 ( and ), 592 ;, 567 /, 412 =,
-	// 298 *, 57 { and }) and how far they are on the common keyboards.
-	// What does not fit scrolls.
-	private static final List<String> KEYS = List.of(CompletionsAdapter.TAB,
-			"(", ")", ";", "/", "=", "*", "{", "}");
+	// The signs in project mode, by how often GLSL needs them (the 22 bundled
+	// shaders: 811 ( and ), 592 ;, 567 /, 412 =, 298 *, 57 { and }) and how
+	// far they are on the common keyboards; then Tab, as lines are indented
+	// by themselves. What does not fit scrolls.
+	private static final List<String> KEYS = List.of("(", ")", ";", "/",
+			"=", "*", "{", "}", CompletionsAdapter.TAB);
 
 	// Whether the row follows the rules of project mode; the release
 	// build's row stays as it was.
 	private final boolean projectMode;
-	private final int hairline;
-	// How wide a key is, in pixels, once the strip has a width.
-	private int keyWidth;
-	// Whether the completions are the keys.
-	private boolean keysShown;
+	// What was offered last, and whether the signs go with it.
+	private List<String> offered = GlslCompletion.KEYS;
+	private int typed;
+	private boolean withSigns;
+	private boolean hasWords;
+	// No keyboard on the screen: the tools stand there by name.
+	private boolean byName;
+	private boolean tunable;
+	private boolean misses;
+	private boolean adds;
 	private boolean hasText = true;
 	// What stands in place of the completions, if anything.
 	@Nullable
@@ -153,6 +156,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	// While a number is tuned the bar stands where the keys are.
 	private boolean covered;
 	private boolean adjusting;
+	// Something lies over the code, which keeps its room.
+	private boolean over;
 
 	public ExtraKeysManager(@NonNull Activity activity,
 			@NonNull View rootView, @NonNull Editor editor) {
@@ -184,12 +189,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		referenceOpen = extraKeysView.findViewById(R.id.reference_open);
 		referenceReplace = extraKeysView.findViewById(R.id.reference_replace);
 		addLibrary = extraKeysView.findViewById(R.id.add_library);
-		for (View action : new View[]{referenceReplace, referenceShow,
-				referenceLookUp, referenceOpen, addLibrary}) {
-			MaterialButton button = (MaterialButton) action;
-			referenceActions.put(button, button.getIcon());
-		}
-		nameRow = extraKeysView.findViewById(R.id.name);
+		semicolon = extraKeysView.findViewById(R.id.insert_semicolon);
+		tools = new TypingTools(extraKeysView);
 		nameForm = extraKeysView.findViewById(R.id.name_form);
 		nameForm.setOnClickListener(v -> {
 			if (name != null) {
@@ -214,7 +215,13 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 					}
 					return true;
 				});
-		backView = extraKeysView.findViewById(R.id.back_to_file);
+		// The form has no room beside the action: held, it looks up.
+		nameAction.setOnLongClickListener(v -> {
+			if (name != null) {
+				name.open().run();
+			}
+			return name != null;
+		});
 		files = new FileRow(rootView);
 		tuneView = extraKeysView.findViewById(R.id.tune);
 		tuneView.setOnClickListener(v -> {
@@ -242,9 +249,19 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		// two lists.
 		completions.setItemAnimator(null);
 		if (projectMode) {
-			// A list that gains a first item, as the keys do with Tab,
-			// starts at it, not where the old first one was; the keys
-			// fit again when their number or the room changes.
+			extraKeysView.getLayoutParams().height =
+					extraKeysView.getResources().getDimensionPixelSize(
+							R.dimen.typing_row);
+			extraKeysView.setBackgroundColor(MaterialColors.getColor(
+					extraKeysView, com.google.android.material.R.attr
+							.colorSurfaceContainer));
+			keysRow = new KeysRow((FittingLinearLayout) extraKeysView,
+					completionsAdapter);
+			// What explains stands before the state, not at the edge.
+			((LinearLayout.LayoutParams) signatureView.getLayoutParams())
+					.setMarginEnd(0);
+			// A list that gains a first item starts at it, not where the
+			// old first one was.
 			completionsAdapter.registerAdapterDataObserver(
 					new RecyclerView.AdapterDataObserver() {
 						@Override
@@ -252,27 +269,13 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 							if (start == 0) {
 								completions.scrollToPosition(0);
 							}
-							fitKeys();
-						}
-
-						@Override
-						public void onItemRangeRemoved(int start, int count) {
-							fitKeys();
 						}
 					});
-			extraKeysView.addOnLayoutChangeListener((v, left, top, right,
-					bottom, oldLeft, oldTop, oldRight, oldBottom) ->
-					v.post(() -> {
-						setKeyWidth();
-						fitReference();
-						fitKeys();
-					}));
 		}
-
-		Drawable line = Objects.requireNonNull(ContextCompat.getDrawable(
-				activity, R.drawable.divider_with_padding_vertical));
-		hairline = line.getIntrinsicWidth();
-		completions.addItemDecoration(new Hairlines(line, projectMode));
+		completions.addItemDecoration(new Hairlines(Objects.requireNonNull(
+				ContextCompat.getDrawable(activity,
+						R.drawable.divider_with_padding_vertical)),
+				projectMode));
 		int padding = extraKeysView.getPaddingLeft();
 		ViewCompat.setOnApplyWindowInsetsListener(extraKeysView, (v, insets) -> {
 			Insets cutout = SystemBarMetrics.cutoutBesideBars(insets);
@@ -295,99 +298,82 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		}
 	}
 
-	public void setCompletions(List<String> completions, int position) {
-		// The keys, Tab first unless the setting hides it; none with a
-		// hardware keyboard, which has them.
-		keysShown = projectMode && completions == GlslCompletion.KEYS &&
-				!hardwareKeyboard();
-		if (projectMode && GlslCompletion.startsWithKeys(completions)) {
-			// Words may follow the keys, which the strip then shows as
-			// its own.
-			List<String> words = completions.subList(
-					GlslCompletion.KEYS.size(), completions.size());
-			List<String> keys = hardwareKeyboard()
-					? Collections.emptyList()
-					: ShaderEditorApp.preferences.doesShowInsertTab()
-					? KEYS
-					: KEYS.subList(1, KEYS.size());
-			if (words.isEmpty()) {
-				completions = keys;
-			} else {
-				completions = new ArrayList<>(keys);
-				completions.addAll(words);
-			}
-		}
-		setKeyWidth();
-		completionsAdapter.submitCompletions(completions, position);
-		fitKeys();
+	/**
+	 * Offer words, of each of which position characters are typed already;
+	 * signs says whether the signs go behind them.
+	 */
+	public void setCompletions(@NonNull List<String> words, int position,
+			boolean signs) {
+		offered = words;
+		typed = position;
+		withSigns = signs;
+		offer();
 	}
 
-	// With a call the keys take the room they need, without one the
-	// completions take all of it. In project mode the keys leave the
-	// call's form the room of two keys at least, and the rest of them
-	// scrolls: one item at the end. Where the keys do not all fit, their
-	// room ends on half a key, which says that more can be swiped in:
-	// the room is shortened before the item at the end, so no key moves.
-	private void fitKeys() {
-		LinearLayout.LayoutParams params = (LinearLayout.LayoutParams)
-				completions.getLayoutParams();
-		boolean form = signatureView.getVisibility() == View.VISIBLE;
-		int width = form ? ViewGroup.LayoutParams.WRAP_CONTENT : 0;
-		int gap = 0;
-		if (projectMode && extraKeysView.getWidth() > 0 &&
-				(form || keysShown)) {
-			int key = keyWidth;
-			int n = completionsAdapter.getItemCount();
-			int keys = n * key + Math.max(0, n - 1) * hairline;
-			if (form) {
-				int room = extraKeysView.getWidth() -
-						extraKeysView.getPaddingLeft() -
-						extraKeysView.getPaddingRight() - 2 * key -
-						(backView.getVisibility() == View.VISIBLE
-								? backView.getWidth() + ((ViewGroup
-								.MarginLayoutParams) backView.getLayoutParams())
-								.getMarginEnd()
-								: 0);
-				width = Math.max(key, Math.min(keys,
-						room - StripKeys.halfKey(room, keys, key, hairline)));
-			} else if (completions.getVisibility() == View.VISIBLE) {
-				int room = completions.getWidth() + params.rightMargin;
-				gap = StripKeys.halfKey(room, keys, key, hairline);
-			} else {
-				// Hidden, the list keeps the width it was last laid out
-				// with, which does not follow its margin: a gap found
-				// from it changes the margin at every layout, without
-				// end. The gap is found again when the list shows.
-				gap = params.rightMargin;
-			}
-		}
-		if (params.width != width || params.weight != (form ? 0 : 1) ||
-				params.rightMargin != gap) {
-			params.width = width;
-			params.weight = form ? 0 : 1;
-			params.rightMargin = gap;
-			completions.setLayoutParams(params);
-		}
-	}
-
-	// The width of a key follows from the strip's width and the number of
-	// keys alone, so no key moves or changes while one types. It is set
-	// where either can change, the strip's width and the Tab setting, and
-	// only fitKeys reads it.
-	private void setKeyWidth() {
-		if (!projectMode || extraKeysView.getWidth() <= 0) {
+	private void offer() {
+		if (!projectMode) {
+			hasWords = true;
+			completionsAdapter.submitCompletions(offered, typed);
 			return;
 		}
-		Resources resources = extraKeysView.getResources();
-		int room = extraKeysView.getWidth() - extraKeysView.getPaddingLeft() -
-				extraKeysView.getPaddingRight();
-		int count = ShaderEditorApp.preferences.doesShowInsertTab()
-				? KEYS.size()
-				: KEYS.size() - 1;
-		keyWidth = StripKeys.width(room, count, hairline,
-				resources.getDimensionPixelSize(R.dimen.se_key_min_width),
-				resources.getDimensionPixelSize(R.dimen.se_key_height));
-		completionsAdapter.setKeyWidth(keyWidth);
+		boolean keysFirst = GlslCompletion.startsWithKeys(offered);
+		// Behind a word that is whole the signs come first.
+		List<String> words = keysFirst
+				? offered.subList(GlslCompletion.KEYS.size(), offered.size())
+				: offered;
+		var preferences = ShaderEditorApp.preferences;
+		List<String> keys = byName || !preferences.showExtraKeys()
+				? Collections.emptyList()
+				: preferences.doesShowInsertTab()
+				? KEYS
+				: KEYS.subList(0, KEYS.size() - 1);
+		if (keysRow != null) {
+			keysRow.setSigns(preferences.doesShowInsertTab()
+					? KEYS.size() : KEYS.size() - 1);
+		}
+		List<String> items = new ArrayList<>(keysFirst ? keys : words);
+		if (keysFirst) {
+			items.addAll(words);
+		} else if (withSigns) {
+			items.addAll(keys);
+		}
+		hasWords = !words.isEmpty();
+		completionsAdapter.submitCompletions(items, typed);
+		render();
+	}
+
+	// What stands in the row now, but for how wide it is (KeysRow).
+	private void render() {
+		boolean refers = reference != null;
+		referenceView.setVisibility(getVisibility(refers));
+		if (!projectMode) {
+			nameForm.setVisibility(getVisibility(name != null));
+			nameAction.setVisibility(getVisibility(name != null &&
+					name.act() != null));
+			completions.setVisibility(getVisibility(name == null));
+			return;
+		}
+		tools.show(byName, hasWords || refers);
+		completions.setVisibility(getVisibility(!refers &&
+				(hasWords || !byName)));
+		// One thing at the end, what the caret needs most first.
+		boolean fixes = !refers && misses;
+		boolean names = !refers && !fixes && !hasWords && name != null;
+		boolean tunes = !refers && !fixes && !names && tunable;
+		boolean calls = !refers && !fixes && !names && !tunes && !byName &&
+				!hasWords && signatureView.getSignature() != null;
+		semicolon.setVisibility(getVisibility(fixes));
+		nameAction.setVisibility(getVisibility(names && name.act() != null));
+		nameForm.setVisibility(getVisibility(names && name.act() == null));
+		tuneView.setVisibility(getVisibility(tunes));
+		signatureView.setVisibility(getVisibility(calls));
+		addLibrary.setVisibility(getVisibility(adds));
+		if (keysRow != null) {
+			keysRow.setInfo(calls ? signatureView
+							: names && name.act() == null ? nameForm : null,
+					calls ? signatureView.getSignature().text()
+							: names ? name.form() : "");
+		}
 	}
 
 	// A hardware keyboard is attached and not hidden, by the device's
@@ -409,11 +395,19 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	public void setSignature(@Nullable SignatureView.Signature signature) {
 		SignatureView.Signature before = signatureView.getSignature();
 		boolean shown = signature != null;
-		if (shown != (before != null)) {
-			signatureView.setVisibility(getVisibility(shown));
-			fitKeys();
-		}
 		signatureView.setSignature(signature);
+		if (projectMode) {
+			render();
+		} else if (shown != (before != null)) {
+			signatureView.setVisibility(getVisibility(shown));
+			// With a call the keys take the room they need, without one the
+			// completions take all of it.
+			var params = (LinearLayout.LayoutParams)
+					completions.getLayoutParams();
+			params.width = shown ? ViewGroup.LayoutParams.WRAP_CONTENT : 0;
+			params.weight = shown ? 0 : 1;
+			completions.setLayoutParams(params);
+		}
 		// Not under a sheet or dialog, whose window has the focus.
 		if (shown && signatureView.hasWindowFocus() && (before == null ||
 				!before.name().equals(signature.name()))) {
@@ -434,12 +428,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	/** Show reference in place of the completions, them when null. */
 	public void showReference(@Nullable Reference reference) {
 		this.reference = reference;
-		completions.setVisibility(getVisibility(reference == null &&
-				name == null));
-		referenceView.setVisibility(getVisibility(reference != null));
 		if (reference == null) {
-			// The key back has the room of the actions at once.
-			fitReference();
+			render();
 			return;
 		}
 		String name = reference.name();
@@ -476,115 +466,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		referenceReplace.setOnClickListener(reference.replace() != null
 				? v -> reference.replace().run()
 				: null);
-		fitReference();
-	}
-
-	// Open is never lost, and an action keeps its word, which says what it
-	// does. Where the row is too narrow, as at the largest text sizes,
-	// these give way in turn: the names of the functions, the actions'
-	// icons, the file name on the key back, the words of Add library, which
-	// are long in some languages and leave its plus sign, then Look up.
-	// Reckoned from the words, not from what is laid out, so that it
-	// settles at once.
-	private void fitReference() {
-		Resources resources = extraKeysView.getResources();
-		int most = resources.getDimensionPixelSize(
-				R.dimen.strip_back_max_width);
-		int room = extraKeysView.getWidth() - extraKeysView.getPaddingLeft() -
-				extraKeysView.getPaddingRight();
-		boolean icons = true;
-		boolean addWord = true;
-		if (room > 0) {
-			// Without a reference Add library stands alone, after Tab.
-			boolean among = reference != null;
-			if (among) {
-				room -= referencePicture.getVisibility() == View.VISIBLE
-						? outer(referencePicture,
-								referencePicture.getLayoutParams().width) : 0;
-			} else if (insertTabView.getVisibility() == View.VISIBLE) {
-				room -= outer(insertTabView,
-						insertTabView.getLayoutParams().width);
-			}
-			int back = backView.getVisibility() == View.VISIBLE
-					? outer(backView, Math.min(most, wide(backView, true)))
-					: 0;
-			boolean add = addLibrary.getVisibility() == View.VISIBLE;
-			boolean lookUp = among && reference.lookUp() != null;
-			icons = !among || back + actions(true, lookUp) <= room;
-			int leastBack = resources.getDimensionPixelSize(
-					R.dimen.strip_back_min_width);
-			int chip = back > 0
-					? Math.min(back, outer(backView, leastBack)) : 0;
-			int words = among ? actions(icons, lookUp)
-					: add ? wide(addLibrary, true) : 0;
-			// A button wraps what is wider than its own most.
-			if (add && (words + chip > room ||
-					wide(addLibrary, icons) > addLibrary.getMaxWidth())) {
-				addWord = false;
-				// Without its word it keeps the icon's padding.
-				words += Math.max(addLibrary.getMinWidth(),
-						addLibrary.getPaddingLeft() +
-								addLibrary.getPaddingRight() +
-								addLibrary.getIconSize() +
-								addLibrary.getIconPadding()) -
-						wide(addLibrary, icons);
-			}
-			if (lookUp && reference.open() != null && words + chip > room) {
-				lookUp = false;
-				words -= wide((MaterialButton) referenceLookUp, icons);
-			}
-			referenceLookUp.setVisibility(getVisibility(lookUp));
-			most = Math.min(most, Math.max(leastBack,
-					room - words - outer(backView, 0)));
-		}
-		for (Map.Entry<MaterialButton, Drawable> action :
-				referenceActions.entrySet()) {
-			boolean icon = icons || action.getKey() == addLibrary && !addWord;
-			if (icon != (action.getKey().getIcon() != null)) {
-				action.getKey().setIcon(icon ? action.getValue() : null);
-			}
-		}
-		// Only when it changes: a new text lays the strip out again.
-		if (addWord == (addLibrary.getText().length() == 0)) {
-			addLibrary.setText(addWord ? addLibraryWord() : null);
-		}
-		if (backView.getMaxWidth() != most) {
-			backView.setMaxWidth(most);
-		}
-	}
-
-	@NonNull
-	private CharSequence addLibraryWord() {
-		return extraKeysView.getResources().getText(R.string.add_library);
-	}
-
-	// The width of the actions the row offers, Look up only if asked.
-	private int actions(boolean icons, boolean lookUp) {
-		int width = 0;
-		for (MaterialButton action : referenceActions.keySet()) {
-			boolean shown = action == referenceLookUp
-					? lookUp
-					: action.getVisibility() == View.VISIBLE;
-			width += shown ? wide(action, icons) : 0;
-		}
-		return width;
-	}
-
-	private int wide(@NonNull MaterialButton button, boolean icon) {
-		// Add library may show none at the moment.
-		CharSequence word = button == addLibrary ? addLibraryWord()
-				: button.getText();
-		return Math.max(button.getMinWidth(), button.getPaddingLeft() +
-				button.getPaddingRight() +
-				(int) Math.ceil(button.getPaint().measureText(
-						word.toString())) +
-				(icon ? button.getIconSize() + button.getIconPadding() : 0));
-	}
-
-	private static int outer(@NonNull View view, int width) {
-		ViewGroup.MarginLayoutParams params =
-				(ViewGroup.MarginLayoutParams) view.getLayoutParams();
-		return width + params.getMarginStart() + params.getMarginEnd();
+		render();
 	}
 
 	/**
@@ -603,22 +485,26 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			nameAction.setOnClickListener(act != null ? v -> act.run() : null);
 			return;
 		}
-		completions.setVisibility(getVisibility(reference == null &&
-				name == null));
-		nameRow.setVisibility(getVisibility(name != null));
 		if (name == null) {
+			render();
 			return;
 		}
 		nameForm.setForm(name.word(), name.form());
 		nameForm.setContentDescription(name.spoken());
 		Runnable act = name.act();
-		nameAction.setVisibility(act != null ? View.VISIBLE : View.GONE);
-		nameAction.setText(name.action());
-		if (name.icon() != 0) {
-			nameAction.setIconResource(name.icon());
+		Drawable icon = name.icon() != 0 ? ContextCompat.getDrawable(
+				nameAction.getContext(), name.icon()) : null;
+		if (keysRow != null) {
+			keysRow.setFace(nameAction, name.action(), icon);
+		} else {
+			nameAction.setText(name.action());
+			if (icon != null) {
+				nameAction.setIcon(icon);
+			}
 		}
 		nameAction.setContentDescription(name.actionSpoken());
 		nameAction.setOnClickListener(act != null ? v -> act.run() : null);
+		render();
 	}
 
 	private static boolean looksAlike(@NonNull NameView.Name a,
@@ -632,12 +518,11 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 
 	/**
 	 * Show the key back to the place named name, or to line of the file
-	 * shown, from 1, when name is null, in front of the keys, doing back;
-	 * none when back is null.
+	 * shown, from 1, when name is null, doing back; none when back is null.
 	 */
 	public void showBack(@Nullable String name, int line,
 			@Nullable Runnable back) {
-		Context context = backView.getContext();
+		Context context = extraKeysView.getContext();
 		this.back = back == null ? null : new Key(name != null
 				? name
 				: context.getString(R.string.back_to_line, line),
@@ -681,7 +566,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 					? row
 					: List.of(path, last);
 			String name = FileRow.names(among).get(among.indexOf(last));
-			before = new Key(name, backView.getContext()
+			before = new Key(name, extraKeysView.getContext()
 					.getString(R.string.a11y_back_to, name),
 					() -> open.done(last));
 		}
@@ -691,23 +576,26 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		showKeys();
 	}
 
-	// The strip's key, and the row's own key back where the strip is not.
+	/** Lead back to the shader called name, or nowhere for null. */
+	void showLast(@Nullable String name, @NonNull Runnable open) {
+		last = name == null ? null : new Key(name, extraKeysView.getContext()
+				.getString(R.string.a11y_back_to, name), open);
+		showKeys();
+	}
+
+	// The way back in the list, and in front of the files where that is not.
 	private void showKeys() {
-		// The row names every file, the one before too.
-		Key key = back != null ? back : files.shows() ? null : before;
-		backView.setVisibility(getVisibility(key != null));
-		backView.setText(key != null ? key.label() : null);
-		backView.setContentDescription(key != null ? key.spoken() : null);
-		backView.setOnClickListener(key != null
-				? v -> key.action().run()
-				: null);
+		Key key = back != null ? back : before != null ? before : last;
+		tools.setBack(key != null ? new Act(key.spoken(),
+				R.drawable.ic_arrow_back, key.action()) : null);
 		Key rows = back != null &&
 				extraKeysView.getVisibility() != View.VISIBLE ? back : null;
 		files.showBack(rows != null ? rows.label() : null,
 				rows != null ? rows.spoken() : null,
 				rows != null ? rows.action() : null);
-		fitReference();
-		fitKeys();
+		if (projectMode) {
+			render();
+		}
 	}
 
 	private static void bind(@NonNull View button, @Nullable Runnable action,
@@ -725,28 +613,55 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	public void setTunable(@androidx.annotation.Nullable String number,
 			@androidx.annotation.Nullable Runnable onTune) {
 		this.onTune = onTune;
-		if (number == null || onTune == null) {
-			tuneView.setVisibility(View.GONE);
-			return;
+		tunable = number != null && onTune != null;
+		if (tunable) {
+			tuneView.setContentDescription(tuneView.getContext().getString(
+					R.string.a11y_tune, number));
 		}
-		tuneView.setContentDescription(tuneView.getContext().getString(
-				R.string.a11y_tune, number));
-		tuneView.setVisibility(View.VISIBLE);
+		if (projectMode) {
+			render();
+		} else {
+			tuneView.setVisibility(getVisibility(tunable));
+		}
+	}
+
+	/** Offer to put in the ';' the line of the caret misses; not when null. */
+	public void setMissing(@Nullable Runnable insert) {
+		semicolon.setOnClickListener(insert != null
+				? v -> insert.run() : null);
+		if (misses != (insert != null)) {
+			misses = insert != null;
+			render();
+		}
 	}
 
 	/** Offer to add a library, doing add; not when null. */
 	public void showAddLibrary(@Nullable Runnable add) {
-		View button = extraKeysView.findViewById(R.id.add_library);
-		button.setOnClickListener(add != null ? v -> add.run() : null);
-		if (button.getVisibility() != getVisibility(add != null)) {
-			button.setVisibility(getVisibility(add != null));
-			fitReference();
+		addLibrary.setOnClickListener(add != null ? v -> add.run() : null);
+		if (adds != (add != null)) {
+			adds = add != null;
+			render();
 		}
+	}
+
+	/** Take what the tools of the row do. */
+	void setHost(@NonNull MainMenuManager.EditorActions edits,
+			@NonNull TypingTools.Host host) {
+		tools.setHost(edits, host);
+	}
+
+	/** The tools, for what the bar at the foot has too. */
+	@NonNull
+	TypingTools tools() {
+		return tools;
 	}
 
 	public void updateVisibility() {
 		var preferences = ShaderEditorApp.preferences;
 		setVisible(preferences.showExtraKeys());
+		if (projectMode) {
+			offer();
+		}
 		// In project mode Tab is one of the keys.
 		insertTabView.setVisibility(getVisibility(!projectMode &&
 				preferences.doesShowInsertTab()));
@@ -758,6 +673,16 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		setVisible(ShaderEditorApp.preferences.showExtraKeys());
 	}
 
+	/** Take whether something lies over the code and the row. */
+	void setOver(boolean over) {
+		this.over = over;
+		setVisible(true);
+	}
+
+	boolean isShown() {
+		return extraKeysView.getVisibility() == View.VISIBLE;
+	}
+
 	/** Hide the keys while something else stands where they are. */
 	public void setCovered(boolean covered) {
 		this.covered = covered;
@@ -767,11 +692,23 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	public void setVisible(boolean visible) {
 		boolean code = hasText && !covered && !inFind();
 		boolean keyboard = SoftKeyboard.takesRoom(extraKeysView);
-		boolean shown = visible && code &&
-				(!ShaderEditorApp.preferences.autoHideExtraKeys() || keyboard);
+		// With the shaders in files the row is there while one types, and the
+		// setting has only the signs leave.
+		boolean shown = projectMode
+				? code && !over && codeShown.shown() && (keyboard ||
+						tools.hasCodeFocus() && hardwareKeyboard())
+				: visible && code && (keyboard ||
+						!ShaderEditorApp.preferences.autoHideExtraKeys());
 		boolean changed = shown !=
 				(extraKeysView.getVisibility() == View.VISIBLE);
 		extraKeysView.setVisibility(getVisibility(shown));
+		if (!shown) {
+			tools.closeList();
+		}
+		if (projectMode && shown && (changed || byName == keyboard)) {
+			byName = !keyboard;
+			offer();
+		}
 		// The files are no keys: the settings of those leave them.
 		boolean row = files.shows();
 		files.setReading(code && !keyboard && !adjusting && codeShown.shown());
@@ -810,25 +747,24 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			@NonNull CharSequence spoken, @NonNull Runnable action) {
 	}
 
-	// A hairline after each cell of what inserts; with notLast none after
-	// the last, as what follows the keys, the call's form or Tune, is no
-	// cell.
+	// A hairline after each cell of what inserts; with words only, after
+	// each word.
 	private static final class Hairlines extends RecyclerView.ItemDecoration {
 		@NonNull
 		private final Drawable line;
-		private final boolean notLast;
+		private final boolean words;
 
-		private Hairlines(@NonNull Drawable line, boolean notLast) {
+		private Hairlines(@NonNull Drawable line, boolean words) {
 			this.line = line;
-			this.notLast = notLast;
+			this.words = words;
 		}
 
 		@Override
 		public void getItemOffsets(@NonNull Rect outRect, @NonNull View view,
 				@NonNull RecyclerView parent,
 				@NonNull RecyclerView.State state) {
-			outRect.set(0, 0, last(view, parent) ? 0
-					: line.getIntrinsicWidth(), 0);
+			outRect.set(0, 0, has(view, parent) ? line.getIntrinsicWidth()
+					: 0, 0);
 		}
 
 		@Override
@@ -837,7 +773,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 				@NonNull RecyclerView.State state) {
 			for (int i = 0, n = parent.getChildCount(); i < n; ++i) {
 				View child = parent.getChildAt(i);
-				if (last(child, parent)) {
+				if (!has(child, parent)) {
 					continue;
 				}
 				int right = child.getRight() +
@@ -848,13 +784,17 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			}
 		}
 
-		private boolean last(@NonNull View view,
+		private boolean has(@NonNull View view,
 				@NonNull RecyclerView parent) {
-			RecyclerView.Adapter<?> adapter = parent.getAdapter();
+			if (!words) {
+				return true;
+			}
 			int position = parent.getChildAdapterPosition(view);
-			return notLast && (adapter == null ||
-					position == RecyclerView.NO_POSITION ||
-					position == adapter.getItemCount() - 1);
+			return position != RecyclerView.NO_POSITION &&
+					parent.getAdapter() instanceof CompletionsAdapter items &&
+					position < items.getItemCount() &&
+					!CompletionsAdapter.isKey(
+							items.getCurrentList().get(position));
 		}
 	}
 

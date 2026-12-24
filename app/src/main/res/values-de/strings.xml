@@ -865,6 +865,7 @@
 	<string name="nav_delete_changed">Geändert und im jetzigen Stand gelöscht, samt dem, was dort stand: %s</string>
 	<string name="conflict_others">Die gespeicherte Datei wurde geändert, und hier ist ungespeicherter Text: %s</string>
 	<string name="nav_changed_outside">geändert</string>
+	<string name="find_or_go_to">Suchen oder zu Zeile</string>
 	<string name="find">Suchen</string>
 	<string name="find_hint">Suchen</string>
 	<string name="find_close">Suche schließen</string>

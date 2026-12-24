@@ -911,6 +911,7 @@
 	<string name="nav_delete_changed">Змінені й видаляються в теперішньому вигляді, з усім, що там записано: %s</string>
 	<string name="conflict_others">Збережений файл змінено, а тут є незбережений текст: %s</string>
 	<string name="nav_changed_outside">змінено</string>
+	<string name="find_or_go_to">Знайти або до рядка</string>
 	<string name="find">Знайти</string>
 	<string name="find_hint">Знайти</string>
 	<string name="find_close">Закрити пошук</string>

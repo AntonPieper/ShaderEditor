@@ -17,6 +17,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
 
@@ -54,6 +55,8 @@ public final class BarFrame implements Frame {
 	private final BarFoot foot;
 	private final FullScreen fullScreen;
 	private final CodeSwitch codeSwitch;
+	// The same at the end of the row at the keyboard.
+	private final CodeSwitch keysSwitch;
 	private final View statusbar;
 	private final BarLine line;
 	private Actions actions;
@@ -110,12 +113,14 @@ public final class BarFrame implements Frame {
 		code = new CodeLayer(editorFragment, shaderViewManager, codeSwitch,
 				activity.findViewById(R.id.main_layout), statusbar,
 				covers -> line.setUnseen(covers));
-		foot = new BarFoot(activity, editorFragment, sheet, code,
-				this::tapState, this::tapAdjust);
+		foot = new BarFoot(activity, editorFragment, extraKeysManager, sheet,
+				code, this::tapState, this::tapAdjust);
 		fullScreen = new FullScreen(activity, editorFragment, foot,
 				this::fullScreenChanged, this::tapAdjust);
 		foot.setFullScreen(fullScreen);
 		codeSwitch.setOnClickListener(v -> tapCode());
+		keysSwitch = activity.findViewById(R.id.tool_code_switch);
+		keysSwitch.setOnClickListener(v -> tapCode());
 		sheet.bar().findViewById(R.id.bar_shaders).setOnClickListener(
 				v -> openShaders());
 		drawerLayout.setTouchThru(() -> editorFragment.isPictureBare() ||
@@ -130,16 +135,32 @@ public final class BarFrame implements Frame {
 	/** Take what the bar and the tools do, once the screen is made. */
 	public void setUp(@NonNull Actions actions,
 			@NonNull MainMenuManager.EditorActions edits,
-			@NonNull Runnable add, @NonNull SheetContent.Subject subject) {
+			@NonNull TypingTools.Host typing,
+			@NonNull SheetContent.Subject subject) {
 		this.actions = actions;
-		foot.setUp(edits, add);
+		extraKeysManager.setHost(edits, typing);
 		sheet.content().setSubject(subject);
+		sheet.content().setOnSeen(before -> extraKeysManager.showLast(
+				before != null ? nameOf(before.path()) : null,
+				() -> subject.open(before)));
 		changed();
 	}
 
 	@Override
 	public void setStoredPicture(@Nullable Bitmap picture) {
 		sheet.setPicture(picture);
+	}
+
+	// A project's shader is known by its folder.
+	@NonNull
+	private static String nameOf(@NonNull ProjectPath path) {
+		String name = path.getFileName();
+		String whole = path.toString();
+		if (name.equals("main.frag") && !whole.equals(name)) {
+			whole = whole.substring(0, whole.length() - name.length() - 1);
+			return whole.substring(whole.lastIndexOf('/') + 1);
+		}
+		return name;
 	}
 
 	@Override
@@ -158,7 +179,7 @@ public final class BarFrame implements Frame {
 
 	@Override
 	public void textChanged() {
-		foot.showTools();
+		extraKeysManager.tools().showEdits();
 	}
 
 	/** Open the drawer, over the code: in Full screen that ends first. */
@@ -215,6 +236,7 @@ public final class BarFrame implements Frame {
 
 	private void showSwitch() {
 		codeSwitch.setEnabled(fullScreen.isActive() || canFullScreen());
+		keysSwitch.setEnabled(codeSwitch.isEnabled());
 	}
 
 	@Override

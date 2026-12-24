@@ -868,6 +868,7 @@
 	<string name="nav_delete_changed">Changed and deleted as it is now, with what was written there: %s</string>
 	<string name="conflict_others">The stored file was changed, and there is unsaved text here: %s</string>
 	<string name="nav_changed_outside">changed</string>
+	<string name="find_or_go_to">Find or go to line</string>
 	<string name="find">Find</string>
 	<string name="find_hint">Find</string>
 	<string name="find_close">Close find</string>

@@ -54,7 +54,7 @@ This document captures how the app is structured today so you can change it conf
   - One `Frame` (`activity/managers/Frame.java:1`), what stands round the code: `BarFrame` where the shaders are files (the bar at the foot, `BarFoot`, which becomes `ShaderSheet`; what it offers is `OpenShader`), `UIManager` in the release (the toolbar, the drawer, the extra keys). Screens and the passes sheet know only `Frame`.
   - `MainMenuManager` (release only: popup menu with editor actions, navigation to Add Uniform, samples, settings).
   - `NavigationManager` (previews, FAQ link, share intent).
-  - `ExtraKeysManager` (soft keyboard helpers + completions strip).
+  - `ExtraKeysManager` (the row at the keyboard: words, signs, what the caret's place offers; `TypingTools` its Undo, list and end, `KeysRow` how it shares its width).
   - One `ShaderScreen` (`activity/managers/ShaderScreen.java:1`), chosen once from `@bool/project_mode`: `DatabaseScreen` (release; owns `ShaderManager` and `ShaderListManager`) or `LibraryScreen` (project mode; owns the files, the drawer, the library's start and looks). `MainActivity` talks to the world it is in only through this interface.
 - State flow: the editor notifies `ShaderManager` when text changes; `ShaderManager` updates `ShaderViewManager` and `ShaderListManager`; UI state (title/subtitle, show-errors pill) is adjusted via `UIManager`.
 

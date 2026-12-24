@@ -1,0 +1,724 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.content.res.Configuration;
+import android.graphics.Rect;
+import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.widget.PopupWindow;
+import android.widget.TextView;
+
+import androidx.preference.PreferenceManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.snackbar.Snackbar;
+
+import org.junit.After;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
+import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.adapter.CompletionsAdapter;
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.editor.LineMarks;
+import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.preference.Preferences;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.Message;
+
+// The one row at the keyboard, on the real screen: what stands in it in each
+// state, at each width, text size and language.
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = {23, 35}, qualifiers = "w411dp-h823dp-port-xhdpi",
+		shadows = TypingRowTest.Keyboard.class)
+public class TypingRowTest {
+	// Robolectric has none to be open.
+	@Implements(SoftKeyboard.class)
+	public static class Keyboard {
+		static boolean open;
+
+		@Implementation
+		protected static boolean isOpen(View view) {
+			return open;
+		}
+	}
+
+	private static final String TEXT = """
+			precision mediump float;
+			uniform vec2 resolution;
+			uniform float time;
+
+			float glow(vec2 p) {
+				return 0.02 / length(p);
+			}
+
+			void main() {
+				vec2 uv = gl_FragCoord.xy / resolution;
+			\t
+				gl_FragColor = vec4(vec3(glow(uv - 0.5)), 1.0);
+			}
+			""";
+	private static final String EXAMPLE = "First steps/GLES 3/main.frag";
+	private static final int EMPTY = TEXT.indexOf("\t\n") + 1;
+
+	@Rule
+	public final Screens screens = new Screens();
+
+	private ActivityController<MainActivity> screen;
+
+	@After
+	public void end() {
+		Keyboard.open = false;
+	}
+
+	@Test
+	public void everyStateFitsInEnglish() throws Exception {
+		everyStateFits("en");
+	}
+
+	@Test
+	public void everyStateFitsInGerman() throws Exception {
+		everyStateFits("de");
+	}
+
+	@Test
+	public void everyStateFitsInRussian() throws Exception {
+		everyStateFits("ru");
+	}
+
+	private void everyStateFits(String language) throws Exception {
+		RuntimeEnvironment.setQualifiers("+" + language);
+		start();
+		for (float font : new float[]{1, 2}) {
+			RuntimeEnvironment.setFontScale(font);
+			for (int dp : new int[]{411, 360}) {
+				RuntimeEnvironment.setQualifiers("+w" + dp + "dp");
+				turn();
+				assertEquals(Math.round(dp * screen.get().getResources()
+						.getDisplayMetrics().density),
+						view(R.id.extra_keys).getWidth());
+				String at = language + "-" + dp + "-" + font + "-";
+				type("");
+				until(() -> !words() && items().getChildCount() > 0);
+				int scroll = code().getScrollY();
+				int[] undo = place(R.id.tool_undo);
+				int key = signWidth();
+				for (State state : State.values()) {
+					state.go(this);
+					frame();
+					String what = at + state;
+					assertFits(what);
+					assertEquals(what, scroll, code().getScrollY());
+					assertEquals(what, undo[0], place(R.id.tool_undo)[0]);
+					assertEquals(what, undo[1], place(R.id.tool_undo)[1]);
+					if (shows(R.id.completions) && !words()) {
+						assertEquals(what, key, signWidth());
+					}
+					state.leave(this);
+				}
+			}
+		}
+	}
+
+	/** Each state of the row that the drawing has. */
+	enum State {
+		SIGNS {
+			@Override
+			void go(TypingRowTest at) {
+				at.type("");
+				at.until(() -> !at.words());
+				at.until(() -> at.shows(R.id.tool_code));
+			}
+		},
+		WORD {
+			@Override
+			void go(TypingRowTest at) {
+				at.type("s");
+				at.until(() -> at.words());
+				at.until(() -> "smoothstep(".equals(at.said(0)));
+			}
+		},
+		WHOLE_WORD {
+			@Override
+			void go(TypingRowTest at) {
+				at.type("vec3");
+				at.until(() -> "(".equals(at.said(0)));
+			}
+		},
+		CALL {
+			@Override
+			void go(TypingRowTest at) {
+				at.type("smoothstep(0.0, ");
+				at.until(() -> at.shows(R.id.signature));
+			}
+		},
+		FAILS {
+			@Override
+			void go(TypingRowTest at) {
+				at.type("");
+				at.fails();
+				at.until(() -> at.shows(R.id.tool_state));
+				TextView state = (TextView) at.view(R.id.tool_state);
+				assertTrue(state.getLayout().getHeight() + " in " +
+						state.getHeight(), state.getLayout().getHeight() <=
+						state.getHeight() - state.getTotalPaddingTop() -
+								state.getTotalPaddingBottom());
+				at.until(() -> !at.shows(R.id.tool_code));
+			}
+		},
+		REDO {
+			@Override
+			void go(TypingRowTest at) {
+				at.type("x");
+				at.view(R.id.tool_undo).performClick();
+				at.frame();
+				at.until(() -> at.shows(R.id.tool_redo));
+			}
+		},
+		FAILS_AND_REDO {
+			@Override
+			void go(TypingRowTest at) {
+				REDO.go(at);
+				at.fails();
+			}
+		},
+		MISSES {
+			@Override
+			void go(TypingRowTest at) {
+				at.type("float a = 1.0");
+				at.fails();
+				at.settle();
+				// As the driver says it of the line below, and where in the
+				// line the trees of a build say it goes.
+				Object editor = at.editor();
+				List<ProjectDiagnostic> errors = List.of(new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.ERROR,
+						"'gl_FragColor' : syntax error", null, 12),
+						ProjectDiagnostic.missingSemicolon(null, 11,
+								"1.0"));
+				ReflectionHelpers.callInstanceMethod(editor, "setErrors",
+						ReflectionHelpers.ClassParameter.from(List.class,
+								errors));
+				ReflectionHelpers.callInstanceMethod(editor, "markErrors");
+				ReflectionHelpers.<LineMarks>getField(editor, "marks")
+						.placeSemicolon("\tfloat a = 1.0".length());
+				at.caret(EMPTY);
+				at.until(() -> at.shows(R.id.insert_semicolon));
+			}
+		},
+		DEFINITION {
+			@Override
+			void go(TypingRowTest at) {
+				at.type("");
+				at.caret(TEXT.indexOf("glow(uv") + 2);
+				at.settle();
+				at.until(() -> at.shows(R.id.name_action));
+			}
+		},
+		NUMBER {
+			@Override
+			void go(TypingRowTest at) {
+				at.type("");
+				at.caret(TEXT.indexOf("0.5") + 1);
+				at.settle();
+				at.until(() -> at.shows(R.id.tune));
+			}
+		};
+
+		abstract void go(TypingRowTest at);
+
+		void leave(TypingRowTest at) {
+			at.listener().onNothingReported();
+			at.settle();
+		}
+	}
+
+	@Test
+	public void theThingsOfTheListOpenBelowTheRow() throws Exception {
+		start();
+		type("s");
+		view(R.id.tool_more).performClick();
+		settle();
+		PopupWindow list = list();
+		assertNotNull(list);
+		assertEquals(List.of(text(R.string.add_uniform),
+				text(R.string.find_or_go_to)), acts(list));
+		assertTrue(list.isFocusable());
+		assertEquals(PopupWindow.INPUT_METHOD_NOT_NEEDED,
+				list.getInputMethodMode());
+		act(list, R.string.find_or_go_to).performClick();
+		settle();
+		// Find stands at the foot, and no row beside it.
+		assertTrue(shows(R.id.find_bar));
+		assertFalse(shows(R.id.extra_keys));
+		assertEquals(((View) view(R.id.find_bar).getParent()).getHeight() -
+				((View) view(R.id.find_bar).getParent()).getPaddingBottom(),
+				view(R.id.find_bar).getBottom());
+		assertEquals(view(R.id.content_frame).getBottom(),
+				view(R.id.find_bar).getTop());
+		var message = Message.make(screen.get(), "Wrong", Snackbar.LENGTH_LONG);
+		assertEquals(view(R.id.find_bar), message.getAnchorView());
+	}
+
+	@Test
+	public void theListLeadsBackToTheShaderBefore() throws Exception {
+		start();
+		tapped("other.frag");
+		tapped("glow.frag");
+		String back = screen.get().getString(R.string.a11y_back_to,
+				"other.frag");
+		until(() -> ReflectionHelpers.getField(keys().tools(), "back")
+				instanceof Act act && back.contentEquals(act.title()));
+		view(R.id.tool_more).performClick();
+		settle();
+		assertEquals(back, acts(list()).get(0));
+		((ViewGroup) ((ViewGroup) list().getContentView()).getChildAt(0))
+				.getChildAt(0).performClick();
+		Screens.until("the shader before is open", () -> "other.frag".equals(
+				files().file().getPath().toString()));
+	}
+
+	@Test
+	public void theMissingSemicolonIsOneTouch() throws Exception {
+		start();
+		State.MISSES.go(this);
+		view(R.id.insert_semicolon).performClick();
+		settle();
+		assertTrue(code().getDocument().text().toString().contains(
+				"\tfloat a = 1.0;\n"));
+		until(() -> !shows(R.id.insert_semicolon));
+	}
+
+	@Test
+	public void theLitTileTakesTheCodeAndTheKeyboardAway() throws Exception {
+		start();
+		type("");
+		view(R.id.tool_code_switch).performClick();
+		keyboard(false);
+		assertFalse(shows(R.id.main_layout));
+		assertFalse(code().hasFocus());
+		// Both come back by the switch in the bar, with the caret.
+		view(R.id.bar_code).performClick();
+		keyboard(true);
+		assertTrue(shows(R.id.extra_keys));
+		assertTrue(code().hasFocus());
+		assertEquals(EMPTY, code().getDocument().selection().head());
+	}
+
+	@Test
+	public void theSettingOffTakesTheSignsAlone() throws Exception {
+		start();
+		PreferenceManager.getDefaultSharedPreferences(screen.get()).edit()
+				.putBoolean(Preferences.SHOW_EXTRA_KEYS, false).commit();
+		ShaderEditorApp.preferences.update(screen.get());
+		keys().updateVisibility();
+		type("");
+		assertTrue(shows(R.id.tool_undo) && shows(R.id.tool_more) &&
+				shows(R.id.tool_code));
+		until(() -> items().getAdapter().getItemCount() == 0);
+		type("s");
+		until(() -> words() && "smoothstep(".equals(said(0)));
+	}
+
+	@Test
+	@Config(qualifiers = "+qwerty")
+	public void atAHardwareKeyboardTheToolsStandByName() throws Exception {
+		start();
+		view(R.id.extra_keys).getResources().getConfiguration()
+				.hardKeyboardHidden =
+				Configuration.HARDKEYBOARDHIDDEN_NO;
+		keyboard(false);
+		type("");
+		assertTrue(shows(R.id.named_tools));
+		assertFalse(shows(R.id.tool_more) || shows(R.id.tool_code));
+		assertTrue(shows(R.id.tool_undo));
+		assertEquals(List.of(text(R.string.find),
+				text(R.string.add_uniform)), named());
+		// The bar stays below.
+		assertTrue(shows(R.id.shader_bar));
+		assertFits("hardware");
+		type("s");
+		until(this::words);
+		assertFalse(shows(R.id.named_tools));
+	}
+
+	// An example takes what is typed, and is saved as a copy.
+	@Test
+	public void anExampleHasTheSameRow() throws Exception {
+		start();
+		String[] examples = new String[1];
+		new Projects(screen.get()).examples("Examples",
+				key -> examples[0] = key);
+		Screens.until("the examples are there", () -> examples[0] != null);
+		files().open(examples[0], ProjectPath.of(EXAMPLE), false);
+		Screens.until("the example is shown", () -> files().file()
+				.isReadOnly());
+		code().requestFocus();
+		type("s");
+		until(this::words);
+		assertTrue(shows(R.id.tool_undo) && shows(R.id.tool_more));
+		assertTrue(view(R.id.tool_undo).isEnabled());
+		assertFits("example");
+	}
+
+	@Test
+	public void undoTwiceIsTwoTouches() throws Exception {
+		start();
+		type("");
+		String before = code().getDocument().text().toString();
+		for (String typed : new String[]{"\ta;\n", "\tb;\n"}) {
+			connection().commitText(typed, 1);
+			settle();
+			caret(EMPTY);
+		}
+		view(R.id.tool_undo).performClick();
+		view(R.id.tool_undo).performClick();
+		assertEquals(before, code().getDocument().text().toString());
+	}
+
+	@Test
+	public void aUniformIsAddedFromTheList() throws Exception {
+		start();
+		type("");
+		view(R.id.tool_more).performClick();
+		settle();
+		act(list(), R.string.add_uniform).performClick();
+		settle();
+		assertEquals(AddUniformActivity.class.getName(), Shadows.shadowOf(
+				screen.get()).getNextStartedActivityForResult().intent
+				.getComponent().getClassName());
+	}
+
+	@Test
+	public void talkBackReadsTheToolsThenTheWordsThenTheSigns()
+			throws Exception {
+		start();
+		type("");
+		type("s");
+		List<Integer> order = new ArrayList<>();
+		for (int id : new int[]{R.id.tool_undo, R.id.tool_more,
+				R.id.completions, R.id.tool_end}) {
+			order.add(((ViewGroup) view(R.id.extra_keys)).indexOfChild(
+					view(id)));
+		}
+		List<Integer> sorted = new ArrayList<>(order);
+		sorted.sort(null);
+		assertEquals(sorted, order);
+		until(this::words);
+		assertEquals("Undo", String.valueOf(
+				view(R.id.tool_undo).getContentDescription()));
+	}
+
+	// From the first letter to the last sign, by the keyboard's letters and
+	// the row alone.
+	@Test
+	public void aCallTakesSeventeenTouches() throws Exception {
+		start();
+		for (int dp : new int[]{411, 360}) {
+			RuntimeEnvironment.setQualifiers("+w" + dp + "dp");
+			turn();
+			type("");
+			int touches = 0;
+			for (String part : "s,m,!smoothstep(,0,.,0,\\,, ,1,.,0,\\,, ,x,!)"
+					.split("(?<!\\\\),")) {
+				part = part.replace("\\,", ",");
+				++touches;
+				if (part.startsWith("!")) {
+					String sign = part.substring(1);
+					until(() -> inRow(sign) != null);
+					inRow(sign).performClick();
+				} else {
+					connection().commitText(part, 1);
+				}
+				settle();
+			}
+			String now = String.valueOf(connection()
+					.getTextBeforeCursor(25, 0)).trim();
+			assertEquals("smoothstep(0.0, 1.0, x)", now);
+			assertTrue(dp + " dp: " + touches, touches <= 17);
+		}
+	}
+
+	private void assertFits(String at) {
+		ViewGroup row = (ViewGroup) view(R.id.extra_keys);
+		float density = row.getResources().getDisplayMetrics().density;
+		assertTrue(at, row.isShown());
+		assertEquals(at, Math.round(48 * density), row.getHeight());
+		int end = row.getPaddingLeft();
+		for (int i = 0; i < row.getChildCount(); ++i) {
+			View child = row.getChildAt(i);
+			if (child.getVisibility() != View.VISIBLE) {
+				continue;
+			}
+			String what = at + " " + row.getResources().getResourceEntryName(
+					child.getId());
+			assertTrue(what + " at " + child.getLeft() + " after " + end,
+					child.getLeft() >= end);
+			assertTrue(what + " is " + child.getWidth(),
+					child.getWidth() > 0);
+			end = child.getRight();
+			assertTrue(what + " to " + end + " of " + row.getWidth(),
+					end <= row.getWidth());
+			if (child instanceof TextView text && child.isClickable() &&
+					child.getId() != R.id.signature) {
+				assertTrue(what, text.getText().length() == 0 ||
+						text.getLayout().getEllipsisCount(0) == 0);
+			}
+		}
+		// What is offered can be read: the first of it is whole.
+		if (shows(R.id.completions)) {
+			View first = items().getChildAt(0);
+			assertNotNull(at, first);
+			assertTrue(at + " first " + first.getRight() + " of " +
+					items().getWidth(), first.getLeft() >= 0 &&
+					first.getRight() <= items().getWidth());
+		}
+	}
+
+	private void start() throws Exception {
+		File folder = ReflectionHelpers.callInstanceMethod(new Projects(
+				RuntimeEnvironment.getApplication()).library(), "folder");
+		folder.mkdirs();
+		for (String name : new String[]{"glow.frag", "other.frag"}) {
+			Files.write(new File(folder, name).toPath(),
+					TEXT.getBytes(StandardCharsets.UTF_8));
+		}
+		screen = screens.build(MainActivity.class).setup();
+		screen.windowFocusChanged(true);
+		Screens.awaitFirstFile(screen);
+		files().open(files().key(), ProjectPath.of("glow.frag"), false);
+		awaitText();
+		listener().onNothingReported();
+		Keyboard.open = true;
+		code().requestFocus();
+		settle();
+	}
+
+	private void turn() {
+		screen.recreate();
+		awaitText();
+		code().requestFocus();
+		settle();
+	}
+
+	// Its path is known before its text is shown, and it may be the file the
+	// screen started with, which is then shown once more.
+	private void awaitText() {
+		Screens.until("the file is shown", () -> code() != null &&
+				ReflectionHelpers.getField(files(), "coming") == null &&
+				code().getDocument().text().toString().startsWith("precision") &&
+				"glow.frag".equals(files().file().getPath().toString()));
+	}
+
+	// The text as it was, with typed in its empty line.
+	private void type(String typed) {
+		InputConnection keyboard = connection();
+		keyboard.setSelection(0, code().getDocument().text().length());
+		keyboard.commitText(TEXT, 1);
+		keyboard.setSelection(EMPTY, EMPTY);
+		if (!typed.isEmpty()) {
+			keyboard.commitText(typed, 1);
+		}
+		settle();
+	}
+
+	private void caret(int at) {
+		connection().setSelection(at, at);
+	}
+
+	private InputConnection connection() {
+		return code().onCreateInputConnection(new EditorInfo());
+	}
+
+	// One whose middle is in sight, null for none.
+	private View inRow(String sign) {
+		for (int i = 0; i < items().getChildCount(); ++i) {
+			TextView item = items().getChildAt(i).findViewById(R.id.btn);
+			View cell = items().getChildAt(i);
+			if (String.valueOf(item.getText()).equals(sign) &&
+					cell.getLeft() + cell.getWidth() / 2 <
+							items().getWidth()) {
+				return item;
+			}
+		}
+		return null;
+	}
+
+	private boolean words() {
+		CompletionsAdapter adapter = (CompletionsAdapter)
+				items().getAdapter();
+		return adapter.getItemCount() > 0 && !CompletionsAdapter.isKey(
+				adapter.getCurrentList().get(0));
+	}
+
+	private String said(int at) {
+		List<String> offered = ((CompletionsAdapter) items().getAdapter())
+				.getCurrentList();
+		return at < offered.size() ? offered.get(at) : "";
+	}
+
+	private int signWidth() {
+		return items().getChildAt(0).getWidth();
+	}
+
+	private RecyclerView items() {
+		return (RecyclerView) view(R.id.completions);
+	}
+
+	private List<String> named() {
+		List<String> names = new ArrayList<>();
+		ViewGroup row = (ViewGroup) view(R.id.named_tools_row);
+		for (int i = 0; i < row.getChildCount(); ++i) {
+			names.add(String.valueOf(((TextView) row.getChildAt(i))
+					.getText()));
+		}
+		return names;
+	}
+
+	private PopupWindow list() {
+		return ReflectionHelpers.getField(keys().tools(), "list");
+	}
+
+	private static List<String> acts(PopupWindow list) {
+		List<String> names = new ArrayList<>();
+		ViewGroup acts = (ViewGroup) ((ViewGroup) list.getContentView())
+				.getChildAt(0);
+		for (int i = 0; i < acts.getChildCount(); ++i) {
+			names.add(String.valueOf(((TextView) acts.getChildAt(i))
+					.getText()));
+		}
+		return names;
+	}
+
+	private View act(PopupWindow list, int title) {
+		return ((ViewGroup) ((ViewGroup) list.getContentView())
+				.getChildAt(0)).getChildAt(acts(list).indexOf(text(title)));
+	}
+
+	private void fails() {
+		listener().onInfoLog(List.of(new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.ERROR, "Wrong", null, 3)));
+		frame();
+	}
+
+	private void tapped(String name) {
+		NavigationDrawer drawer = ReflectionHelpers.getField(library(),
+				"drawer");
+		ProjectPath path = ProjectPath.of(name);
+		drawer.openFile(files().key(), path, null);
+		Screens.until(name + " is open", () -> path.equals(
+				files().file().getPath()));
+		settle();
+	}
+
+	// The words are compared with those before on a thread.
+	private void until(java.util.function.BooleanSupplier shown) {
+		Screens.until("the row shows it", () -> {
+			frame();
+			return shown.getAsBoolean();
+		});
+	}
+
+	private void keyboard(boolean open) {
+		Keyboard.open = open;
+		view(R.id.main_layout).requestLayout();
+		settle();
+	}
+
+	private void settle() {
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(java.time.Duration.ofMillis(500));
+		frame();
+	}
+
+	private void frame() {
+		View root = screen.get().getWindow().getDecorView();
+		var metrics = root.getResources().getDisplayMetrics();
+		for (int i = 0; i < 2; ++i) {
+			root.measure(View.MeasureSpec.makeMeasureSpec(
+							metrics.widthPixels, View.MeasureSpec.EXACTLY),
+					View.MeasureSpec.makeMeasureSpec(metrics.heightPixels,
+							View.MeasureSpec.EXACTLY));
+			root.layout(0, 0, root.getMeasuredWidth(),
+					root.getMeasuredHeight());
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+		}
+	}
+
+	private int[] place(int id) {
+		int[] at = new int[2];
+		view(id).getLocationInWindow(at);
+		return at;
+	}
+
+	private boolean shows(int id) {
+		View view = view(id);
+		return view != null && view.isShown() &&
+				view.getGlobalVisibleRect(new Rect());
+	}
+
+	protected View view(int id) {
+		return screen.get().findViewById(id);
+	}
+
+	private String text(int id) {
+		return screen.get().getString(id);
+	}
+
+	private CodeView code() {
+		EditorFragment editor = ReflectionHelpers.getField(screen.get(),
+				"editorFragment");
+		return editor.findableCode();
+	}
+
+	private Object editor() {
+		return ReflectionHelpers.getField(ReflectionHelpers.getField(
+				screen.get(), "editorFragment"), "editor");
+	}
+
+	private ExtraKeysManager keys() {
+		return ReflectionHelpers.getField(screen.get(), "extraKeysManager");
+	}
+
+	private LibraryScreen library() {
+		return ReflectionHelpers.getField(screen.get(), "screen");
+	}
+
+	private ProjectFileManager files() {
+		return ReflectionHelpers.getField(library(), "files");
+	}
+
+	private ShaderViewManager.Listener listener() {
+		return ReflectionHelpers.getField(ReflectionHelpers.getField(
+				screen.get(), "shaderViewManager"), "listener");
+	}
+}

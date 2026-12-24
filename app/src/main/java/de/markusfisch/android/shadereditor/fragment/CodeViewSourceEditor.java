@@ -70,9 +70,17 @@ final class CodeViewSourceEditor {
 
 		/**
 		 * Called with the words to offer at the caret and how many
-		 * characters of the word before the caret each repeats.
+		 * characters of the word before the caret each repeats; signs
+		 * says whether the signs of the language can follow.
 		 */
-		void onCompletions(@NonNull List<String> words, int position);
+		void onCompletions(@NonNull List<String> words, int position,
+				boolean signs);
+
+		/**
+		 * Called with what puts in the ';' the last build misses in the
+		 * line of the caret, and with null where it misses none.
+		 */
+		void onMissing(@Nullable Runnable insert);
 
 		/**
 		 * Called once when the text has become a shader from ShaderToy
@@ -816,6 +824,7 @@ final class CodeViewSourceEditor {
 			marks.placeSemicolon(semicolon.end());
 		}
 		view.marksChanged();
+		offerSemicolon();
 	}
 
 	// Where the trees of the build place what it reported: only in the
@@ -1157,13 +1166,14 @@ final class CodeViewSourceEditor {
 		if (links != null) {
 			links.offerLibrary(false);
 		}
+		offerSemicolon();
 		if (!selection.isEmpty()) {
 			signature(-1, 0);
 			point(null);
 			listener.onName(null);
 			// The keys, whose Tab indents the lines selected.
 			if (projectMode && styles.syntax() == GLSL) {
-				listener.onCompletions(GlslCompletion.KEYS, 0);
+				listener.onCompletions(GlslCompletion.KEYS, 0, true);
 			}
 			return;
 		}
@@ -1193,7 +1203,7 @@ final class CodeViewSourceEditor {
 			signature(-1, 0);
 			// Behind the name the keys wait, not the completions of
 			// before, which would show for a moment when it goes.
-			listener.onCompletions(GlslCompletion.KEYS, 0);
+			listener.onCompletions(GlslCompletion.KEYS, 0, true);
 			return;
 		}
 		// Functions with their parenthesis, unless one follows already.
@@ -1218,8 +1228,27 @@ final class CodeViewSourceEditor {
 							? GlslCompletion.withParentheses(words,
 									analysis.reading(), GlslCompletion.place(
 											caret - position, alike), scope)
-							: words, position);
+							: words, position, true);
 				});
+	}
+
+	// As the row of the error, while the caret is in its line.
+	private void offerSemicolon() {
+		if (listener == null) {
+			return;
+		}
+		Text text = document.text();
+		int caret = text.lineOf(document.selection().head());
+		int line = marks.hintFor(caret) >= 0 ? caret : -1;
+		// The row stands under the line the compiler named, which can be
+		// the one below.
+		for (int next = caret + 1; line < 0 && next < Math.min(
+				text.lineCount(), caret + 2); ++next) {
+			line = marks.hintFor(next) == caret ? next : -1;
+		}
+		int at = line;
+		listener.onMissing(at < 0 || marks.semicolonColumn() < 0 ||
+				marks.hintChanged() ? null : () -> view.applyFixOf(at, 0));
 	}
 
 	// The name the caret at column of line, which starts at lineStart,
@@ -1449,7 +1478,7 @@ final class CodeViewSourceEditor {
 		hostRevision = document.revision();
 		hostCaret = caret;
 		listener.onCompletions(offer.stripWords(),
-				offer.choices().isEmpty() ? 0 : offer.typed());
+				offer.choices().isEmpty() ? 0 : offer.typed(), false);
 		return true;
 	}
 

@@ -193,7 +193,9 @@ public class PreferencesFragment
 					Preferences.AUTO_SAVE,
 					Preferences.SAVE_ON_RUN,
 					Preferences.EXPORT_TABS,
-					Preferences.USE_TAB_FOR_INDENT}) {
+					Preferences.USE_TAB_FOR_INDENT,
+					// The row at the keyboard comes and goes with it.
+					Preferences.AUTO_HIDE_EXTRA_KEYS}) {
 				Objects.requireNonNull((Preference) findPreference(key))
 						.setVisible(false);
 			}

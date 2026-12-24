@@ -80,6 +80,10 @@ public final class SheetContent {
 	private final ViewGroup acts;
 	@Nullable
 	private Subject subject;
+	// Told the one opened before the open one, null for none.
+	@NonNull
+	private Consumer<Projects.Seen> onSeen = before -> {
+	};
 	// What the strip shows, which is not made again for the same.
 	private List<Projects.Seen> shown = List.of();
 
@@ -96,6 +100,10 @@ public final class SheetContent {
 
 	void setSubject(@NonNull Subject subject) {
 		this.subject = subject;
+	}
+
+	void setOnSeen(@NonNull Consumer<Projects.Seen> seen) {
+		onSeen = seen;
 	}
 
 	/** Ask what is offered now. */
@@ -144,6 +152,7 @@ public final class SheetContent {
 
 	// Nothing says that nothing was opened.
 	private void setSeen(@NonNull List<Projects.Seen> opened) {
+		onSeen.accept(opened.isEmpty() ? null : opened.get(0));
 		int visibility = opened.isEmpty() ? View.GONE : View.VISIBLE;
 		sheet.findViewById(R.id.sheet_seen_head).setVisibility(visibility);
 		sheet.findViewById(R.id.sheet_seen_scroll).setVisibility(visibility);

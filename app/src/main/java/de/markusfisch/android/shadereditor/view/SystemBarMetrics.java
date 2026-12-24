@@ -99,14 +99,9 @@ public class SystemBarMetrics {
 				toolbar.setPadding(cutout.left, bars.top,
 						cutout.right, toolbar.getPaddingBottom());
 			}
-			// Find, in the toolbar's place, once it was made.
-			View find = mainLayout.findViewById(R.id.find_bar);
-			if (find != null) {
-				find.setPadding(cutout.left, bars.top,
-						cutout.right, find.getPaddingBottom());
-			}
 			// They keep out of the cutout, their grounds reaching the edge.
 			for (View view : new View[]{content,
+					mainLayout.findViewById(R.id.find_bar),
 					mainLayout.findViewById(R.id.conflict_bar),
 					mainLayout.findViewById(R.id.shown_line)}) {
 				if (view != null) {
@@ -121,8 +116,6 @@ public class SystemBarMetrics {
 			// Behind the status bar while the toolbar is not there.
 			if (statusbar != null) {
 				statusbar.getLayoutParams().height = bars.top;
-				// For Find, which stands in for it.
-				statusbar.setPadding(cutout.left, bars.top, cutout.right, 0);
 				statusbar.requestLayout();
 			}
 

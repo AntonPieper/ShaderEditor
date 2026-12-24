@@ -263,11 +263,11 @@ public class BarFrameTest {
 	}
 
 	@Test
-	public void typingPutsTheToolsWhereTheBarWas() {
+	public void typingPutsTheRowOfTheKeysWhereTheBarWas() {
 		assertOneFoot(R.id.shader_bar);
 		editor().findableCode().requestFocus();
 		keyboard(true);
-		assertOneFoot(R.id.bar_tools);
+		assertOneFoot(R.id.extra_keys);
 		assertFalse(view(R.id.tool_undo).isEnabled());
 		keyboard(false);
 		assertOneFoot(R.id.shader_bar);
@@ -459,7 +459,7 @@ public class BarFrameTest {
 	}
 
 	private void assertOneFoot(int id) {
-		for (int foot : new int[]{R.id.shader_bar, R.id.bar_tools,
+		for (int foot : new int[]{R.id.shader_bar, R.id.extra_keys,
 				R.id.passes_pause}) {
 			// One that is put away waits below the window.
 			assertEquals(screen.get().getResources().getResourceEntryName(
