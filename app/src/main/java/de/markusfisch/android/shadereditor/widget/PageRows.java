@@ -292,6 +292,11 @@ public final class PageRows extends KeptFocusLayout {
 	public void onLayoutChildren(RecyclerView.Recycler recycler,
 			RecyclerView.State state) {
 		boolean stood = begins;
+		if (stood && !moves && page.isRaised() && page.isAtList() &&
+				!state.isPreLayout()) {
+			// Where that is now: else other rows are bound for nothing.
+			super.scrollToPositionWithOffset(0, -page.rest());
+		}
 		super.onLayoutChildren(recycler, state);
 		if (!page.isRaised() || moves || getChildCount() == 0 ||
 				state.isPreLayout()) {
