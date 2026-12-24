@@ -540,6 +540,22 @@ public class StateFromFileTest extends StateFixture {
 		}
 	}
 
+	@Test
+	public void aStateWakesAWorldThatSleeps() throws Exception {
+		device.samples = 0;
+		show(tiled("where=\"busy.frag\"", ""), 20);
+		var file = save();
+		int from = device.draws.size();
+		frames(3);
+		assertEquals("sleeps", 0, drawsOf("self", from));
+		start(file);
+		frame();
+		assertEquals(List.of(true, false), whole("self", from));
+		from = device.draws.size();
+		frames(20);
+		assertTrue(whole("self", from).size() < 10);
+	}
+
 	// Else what rests would be of the shader that ran before.
 	@Test
 	public void openedPausedWhatHasNoPastIsDrawnInAll() throws Exception {

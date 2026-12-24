@@ -443,7 +443,9 @@ class FakeGlDevice extends GlDevice {
 		calls.add("drawArrays " + target());
 	}
 
-	// Draws no samples, so what it says is that some were drawn.
+	// Draws no samples, so a query says what a test wants: that some were.
+	int samples = 1;
+
 	@Override
 	int createQuery() {
 		return liveName("createQuery");
@@ -460,7 +462,7 @@ class FakeGlDevice extends GlDevice {
 
 	@Override
 	int queryResult(int query) {
-		return 1;
+		return samples;
 	}
 
 	@Override

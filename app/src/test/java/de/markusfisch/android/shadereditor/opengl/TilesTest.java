@@ -620,7 +620,7 @@ public class TilesTest {
 			boolean other = i > 0 && random.nextBoolean();
 			files.addAll(List.of(world, "#version 300 es\n#pragma se pass " +
 					"size=8x8 steps=" + (1 + random.nextInt(2)) +
-					" tiles=\"mask" + i + ".frag\"\nuniform highp int " +
+					" where=\"mask" + i + ".frag\"\nuniform highp int " +
 					"frame;\n#pragma se input self frame=previous\nuniform " +
 					"highp sampler2D own;\nout highp vec4 o;\nvoid main() " +
 					"{}\n"));
