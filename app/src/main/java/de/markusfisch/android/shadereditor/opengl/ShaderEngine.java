@@ -92,6 +92,11 @@ public final class ShaderEngine {
 		// every row of passes(), in their order.
 		default void onFacts(@NonNull List<PassFacts> facts) {
 		}
+
+		// Called on the GL thread at most once a second, and for a frame
+		// drawn while paused, a new build or a pause: what the passes cost.
+		default void onTimes(@NonNull PassTimes times) {
+		}
 	}
 
 	public interface ThumbnailCallback {
@@ -336,6 +341,11 @@ public final class ShaderEngine {
 	private PassInspector inspector;
 	private long lastPictures;
 	private long lastFacts;
+	private final PassTimer timer;
+	// Whether nothing of a picture that rests asks for the next frame, only
+	// who watches its passes.
+	private volatile boolean forTimes;
+	private long lastTimes;
 	private final AtomicInteger steps = new AtomicInteger();
 	private final AtomicBoolean restartAsked = new AtomicBoolean();
 	private final AtomicBoolean againAsked = new AtomicBoolean();
@@ -386,6 +396,7 @@ public final class ShaderEngine {
 		this.host = host;
 		this.device = device;
 		renderPipeline = new ShaderRenderPipeline(device, host.thumbnailWidth());
+		timer = new PassTimer(device);
 		sources = new UniformSources(host);
 		sources.setOnChange(() -> changed(Change.TOLD));
 		sound = new EngineSound(host, inputs, SoundContext.Egl::new,
@@ -800,6 +811,7 @@ public final class ShaderEngine {
 		// Time and frame number start again with the histories.
 		if (renderSizeChanged) {
 			thumbnails.onFramesLost();
+			timer.restart();
 			if (createCurrentTargets(goesOn) && !goesOn) {
 				inputs.restart(now);
 			}
@@ -862,9 +874,8 @@ public final class ShaderEngine {
 				!renderPipeline.hasSurfaceProgram() ||
 				!build.hasTargets()) {
 			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
-			if (watching.get() == null && inspector != null) {
-				inspector.release();
-				inspector = null;
+			if (watching.get() == null) {
+				stopWatching();
 			}
 			// No picture runs, as after a build that failed: the rate
 			// of the one before is not this one's.
@@ -883,6 +894,8 @@ public final class ShaderEngine {
 		if (pauseChanged && !paused) {
 			// Play: the stopped time is in no sample.
 			rate.start();
+		} else if (pauseChanged) {
+			timer.pause();
 		}
 		if (paceChanged.getAndSet(false)) {
 			// A new limit: no sample is of the pace before.
@@ -963,8 +976,22 @@ public final class ShaderEngine {
 		sources.update(now);
 		// Watched, the pictures are read from the textures: drawing to the
 		// screen would draw the running pass a second time for them.
+		var watcher = watching.get();
+		if (watcher != told) {
+			// Also one that came before a frame saw the last one leave.
+			timer.stop();
+		}
+		boolean watched = watcher != null;
+		boolean timed = watched && draw == Playback.Draw.FRAME;
+		build.timeWith(timed ? timer : null);
+		if (timed) {
+			timer.start(build.passes().size(), now, rests && forTimes);
+		}
 		build.draw(renderPipeline, builtins, frame, shownPass, draw,
-				watching.get() != null);
+				watched);
+		if (timed) {
+			timer.finish();
+		}
 		// A source that failed after it started, such as a camera that
 		// did not open.
 		// Or samples that could not be had any more: said as the build's.
@@ -1000,11 +1027,14 @@ public final class ShaderEngine {
 			// Once more where this frame is not the whole answer: to settle,
 			// for a pass that was not due, and as mouse.w is positive only
 			// in the frame a touch began in.
-			pacer.onFrameDue(first || build.holds() ||
-					frame.touchBegan && reads.contains(Change.TOUCH)
-					? now
-					: Math.min(unseen, Change.next(reads, now, frame.time,
-							wall, speed)));
+			// And until it is known what the passes take, or that the
+			// GPU cannot tell.
+			boolean again = first || build.holds() ||
+					frame.touchBegan && reads.contains(Change.TOUCH);
+			long next = Change.next(reads, now, frame.time, wall, speed);
+			boolean waiting = timer.isWaiting();
+			forTimes = !again && (waiting || unseen < next);
+			pacer.onFrameDue(again || waiting ? now : Math.min(unseen, next));
 		}
 		// Steps asked for faster than frames come are drawn one a frame.
 		if (paused && steps.get() > 0) {
@@ -1185,6 +1215,7 @@ public final class ShaderEngine {
 	private void changed(@NonNull Change change) {
 		var pacer = this.pacer;
 		if (pacer != null && !paused && rests() && reads.contains(change)) {
+			forTimes = false;
 			pacer.onFrameDue(host.nanoTime());
 		}
 	}
@@ -1355,6 +1386,7 @@ public final class ShaderEngine {
 			return Playback.Swap.NONE;
 		}
 		thumbnails.onFramesLost();
+		timer.restart();
 		var shown = Objects.requireNonNull(shaders.currentRevision());
 		next.begin();
 		var heard = shown.shader().shader().heard();
@@ -1525,6 +1557,7 @@ public final class ShaderEngine {
 
 	// GL thread. Nothing draws any more.
 	private void endPicture() {
+		timer.restart();
 		clearConfiguration();
 		showPasses(RunningPasses.NONE);
 		tellOrientation(null);
@@ -1546,10 +1579,7 @@ public final class ShaderEngine {
 			boolean fresh) {
 		var watcher = watching.get();
 		if (watcher == null) {
-			if (inspector != null) {
-				inspector.release();
-				inspector = null;
-			}
+			stopWatching();
 			told = null;
 			return Change.NEVER;
 		}
@@ -1577,7 +1607,21 @@ public final class ShaderEngine {
 			watching.facts(watcher, inspector.facts(build.running(), now,
 					formats.glesVersion() >= 3, shown, shownLocation));
 		}
+		if (!fresh && !first && now - lastTimes < FACT_INTERVAL_NS) {
+			return timer.isAvailable()
+					? lastTimes + FACT_INTERVAL_NS : Change.NEVER;
+		}
+		lastTimes = now;
+		watching.times(watcher, build.times(timer));
 		return Change.NEVER;
+	}
+
+	private void stopWatching() {
+		if (inspector != null) {
+			inspector.release();
+			inspector = null;
+		}
+		timer.stop();
 	}
 
 	private boolean takeStep() {
@@ -1661,6 +1705,7 @@ public final class ShaderEngine {
 			inspector.discard();
 			inspector = null;
 		}
+		timer.discard();
 		told = null;
 	}
 
