@@ -1228,16 +1228,16 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 	}
 
-	// GL thread. The pasts of the frame drawn last, or null when there is
-	// none, or this device cannot read one back. Paused, the pictures of
-	// the other passes too: what they were drawn from may be gone when they
-	// are shown again, as a camera's frame is.
-	@Nullable
-	List<ShaderState.Past> capturePasts(boolean paused) {
-		if (needsFrame()) {
-			return null;
+	// GL thread. The pasts of the frame drawn last, none for a shader
+	// without; refused when this device cannot read one back. Paused, the
+	// pictures of the other passes too: what they were drawn from may be
+	// gone when they are shown again, as a camera's frame is.
+	@NonNull
+	List<ShaderState.Past> capturePasts(boolean paused)
+			throws StateRefused {
+		if (paused) {
+			keepPicture();
 		}
-		keepPicture();
 		var pasts = new ArrayList<ShaderState.Past>();
 		for (int pass : schedule.frame) {
 			boolean carried = schedule.carries(pass);
@@ -1250,58 +1250,66 @@ final class PlanRuntime implements ShaderSwap.Build {
 					clocks[pass] != null && clocks[pass].fps > 0);
 			var older = held && completed != null ? target.read(false) : null;
 			if (completed != null && (!held || older != null)) {
-				pasts.add(new ShaderState.Past(pass, fileOf(pass),
-						target.size(), target.formats(), target.read(),
-						completed, older, carried));
+				pasts.add(new ShaderState.Past(fileOf(pass), target.size(),
+						target.formats(), target.read(), completed, older,
+						carried));
 			} else if (carried) {
-				return null;
+				throw StateRefused.device();
 			}
 		}
-		return pasts.isEmpty() ? null : pasts;
+		return pasts;
 	}
 
-	// The clocks as they are, by pass.
+	// The clocks as they are.
 	@NonNull
-	PassClock[] copyClocks() {
-		var copies = new PassClock[clocks.length];
-		for (int i = 0; i < clocks.length; ++i) {
-			copies[i] = clocks[i] != null ? clocks[i].copy() : null;
+	Map<ProjectPath, PassClock> copyClocks() {
+		var copies = new HashMap<ProjectPath, PassClock>();
+		for (int pass : schedule.frame) {
+			if (clocks[pass] != null) {
+				copies.put(fileOf(pass), clocks[pass].copy());
+			}
 		}
 		return copies;
 	}
 
-	// Whether every pass with a past is one of pasts, as large and in the
+	// Null when every pass with a past is one of pasts, as large and in the
 	// same format as it was: all of them, or none goes on.
-	boolean fits(@NonNull List<ShaderState.Past> pasts) {
-		int missing = 0;
-		for (int pass : schedule.frame) {
-			missing += schedule.carries(pass) ? 1 : 0;
-		}
+	@Nullable
+	StateRefused refuses(@NonNull List<ShaderState.Past> pasts) {
+		var left = new HashMap<ProjectPath, ShaderState.Past>();
 		for (var past : pasts) {
-			if (!past.carried()) {
+			if (past.carried()) {
+				left.put(past.file(), past);
+			}
+		}
+		for (int pass : schedule.frame) {
+			if (!schedule.carries(pass)) {
 				continue;
 			}
-			if (!isOf(past) || !schedule.carries(past.pass())) {
-				return false;
+			var target = targets[pass];
+			var past = left.remove(fileOf(pass));
+			if (past == null || target == null) {
+				return StateRefused.otherShader(fileOf(pass));
 			}
-			--missing;
+			if (!isOf(past, target)) {
+				return StateRefused.otherTarget(past, target,
+						!plan.passes().get(pass).target().isFixed());
+			}
 		}
-		return missing == 0;
+		return left.isEmpty() ? null
+				: StateRefused.otherShader(left.keySet().iterator().next());
 	}
 
-	// Whether the pass of past is here, as large and in the same format.
-	private boolean isOf(@NonNull ShaderState.Past past) {
-		int pass = past.pass();
-		var target = pass < targets.length ? targets[pass] : null;
-		return target != null && past.file().equals(fileOf(pass)) &&
-				past.size().equals(target.size()) &&
+	// Whether past is as large as target and in the same format.
+	private static boolean isOf(@NonNull ShaderState.Past past,
+			@Nullable PassTarget target) {
+		return target != null && past.size().equals(target.size()) &&
 				past.formats().equals(target.formats()) &&
 				past.locations() == target.read() &&
-				past.completed().length == Integer.bitCount(target.read()) *
-						target.levels();
+				past.levels() == target.levels();
 	}
 
-	// GL thread, for a build that fits() the state and drew no frame since
+	// GL thread, for a build that takes the state and drew no frame since
 	// its reset. It starts as after a reset, then takes the pasts and the
 	// clocks; the next frame goes on from them. While paused no frame
 	// does, so the pictures of the other passes are put back too, and those
@@ -1317,13 +1325,19 @@ final class PlanRuntime implements ShaderSwap.Build {
 		update(HostDirective.MICROPHONE, builtins.microphone());
 		update(HostDirective.SOUND, own);
 		initialize(pipeline, builtins, frame);
+		var passes = new HashMap<ProjectPath, Integer>();
+		for (int pass : schedule.frame) {
+			passes.put(fileOf(pass), pass);
+		}
 		var written = new boolean[targets.length];
 		for (var past : pasts) {
-			if (!past.carried() && !(paused && isOf(past))) {
+			var pass = passes.get(past.file());
+			if (!past.carried() && !(paused && pass != null &&
+					isOf(past, targets[pass]))) {
 				continue;
 			}
-			written[past.pass()] = true;
-			var target = targets[past.pass()];
+			written[Objects.requireNonNull(pass)] = true;
+			var target = targets[pass];
 			// As a frame leaves them before swapFrame().
 			if (!target.write(past.completed(), false, formats) ||
 					!target.write(past.older() != null ? past.older()
@@ -1332,14 +1346,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 				return false;
 			}
 		}
-		for (int i = 0; i < clocks.length; ++i) {
-			var before = state.clocks[i];
-			if (clocks[i] != null && before != null &&
-					before.fps == clocks[i].fps &&
-					before.runs == clocks[i].runs) {
-				clocks[i] = before;
-				if (!schedule.carries(i)) {
-					clocks[i].dueNow();
+		for (int pass : schedule.frame) {
+			if (clocks[pass] != null) {
+				clocks[pass] = PassClock.goOn(clocks[pass].fps,
+						clocks[pass].runs, state.clocks.get(fileOf(pass)),
+						state.clock);
+				if (!schedule.carries(pass)) {
+					clocks[pass].dueNow();
 				}
 			}
 		}

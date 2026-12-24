@@ -1,0 +1,27 @@
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:orientation="vertical">
+
+	<com.google.android.material.bottomsheet.BottomSheetDragHandleView
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content" />
+
+	<TextView
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:paddingHorizontal="@dimen/se_margin_sheet"
+		android:paddingBottom="8dp"
+		android:text="@string/nav_open"
+		android:textAppearance="?attr/textAppearanceTitleLarge"
+		android:accessibilityHeading="true" />
+
+	<androidx.recyclerview.widget.RecyclerView
+		android:id="@+id/states"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:clipToPadding="false"
+		android:paddingHorizontal="@dimen/se_margin_sheet"
+		android:paddingBottom="@dimen/se_margin_sheet" />
+</LinearLayout>

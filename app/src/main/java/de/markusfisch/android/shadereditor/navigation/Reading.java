@@ -272,10 +272,11 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 		String path = level.path();
 		// A hint from the name, for the face: what the file is, is read
 		// from its bytes when it is opened or used. A file larger than
-		// the editor opens cannot be opened here.
+		// the editor opens cannot be opened here, but for a saved state,
+		// which is not opened in it.
 		Row.Kind kind = entry.folder
 				? Row.Kind.FOLDER
-				: entry.size > Face.LARGEST
+				: entry.size > Face.LARGEST && !name.endsWith(FileKind.STATE)
 				? Row.Kind.OTHER
 				: FileKind.hint(name, null) == FileKind.PICTURE
 				? Row.Kind.IMAGE
