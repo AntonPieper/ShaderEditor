@@ -40,14 +40,16 @@ public class SheetScrollView extends NestedScrollView {
 
 	// The sheet clips nothing, as the name grows out of the bar: what is
 	// scrolled away must not stand over the shader, nor under the signs,
-	// for which sideways the padding leaves room.
+	// for which sideways the padding leaves room. The ground stays whole.
 	@Override
-	public void draw(@NonNull Canvas canvas) {
+	protected void dispatchDraw(@NonNull Canvas canvas) {
+		int saved = canvas.save();
 		if (getScrollY() > 0) {
 			canvas.clipRect(getScrollX(), getScrollY() + getPaddingTop(),
 					getScrollX() + getWidth(), getScrollY() + getHeight());
 		}
-		super.draw(canvas);
+		super.dispatchDraw(canvas);
+		canvas.restoreToCount(saved);
 	}
 
 	// It fades where it goes under the upper end, not at the foot, where

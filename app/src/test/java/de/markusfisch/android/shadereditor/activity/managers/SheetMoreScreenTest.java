@@ -7,6 +7,8 @@ import static org.junit.Assert.assertTrue;
 import android.Manifest;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.os.Looper;
@@ -309,6 +311,13 @@ public class SheetMoreScreenTest {
 		View scroll = view(R.id.sheet_scroll);
 		scroll.scrollTo(0, 100);
 		List<Integer> tops = new ArrayList<>();
+		boolean[] whole = {false};
+		scroll.setBackground(new ColorDrawable(Color.RED) {
+			@Override
+			public void draw(Canvas canvas) {
+				whole[0] = tops.isEmpty();
+			}
+		});
 		scroll.draw(new Canvas(Bitmap.createBitmap(8, 8,
 				Bitmap.Config.ARGB_8888)) {
 			@Override
@@ -318,6 +327,7 @@ public class SheetMoreScreenTest {
 				return super.clipRect(left, top, right, bottom);
 			}
 		});
+		assertTrue("the ground goes on behind the signs", whole[0]);
 		int signs = view(R.id.sheet_more).getBottom();
 		assertTrue(signs > 0);
 		assertTrue(tops + " under " + signs, tops.get(0) - 100 >= signs);
