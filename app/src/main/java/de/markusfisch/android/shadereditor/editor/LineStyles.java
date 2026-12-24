@@ -34,6 +34,9 @@ public final class LineStyles {
 	private static final Style[] STYLES = Style.values();
 
 	private final LineTokens tokens = new LineTokens();
+	// The runs of the line being read: start, end and style of each.
+	private int[] runs;
+	private int size;
 	private final int[] changedLines = new int[HISTORY];
 	private final Runs[] cache = new Runs[CACHE];
 	private long cachedChars;
@@ -270,34 +273,53 @@ public final class LineStyles {
 	private Runs lex(String line, int key) {
 		LexedLine lexed = LexedLine.of(syntax, line,
 				(key & BREAK_FOLLOWS) != 0, key & 0xff, tokens);
-		int[] runs = new int[lexed.size() * 3];
-		int size = 0;
+		runs = new int[lexed.size() * 3];
+		size = 0;
+		boolean dimmed = (key & DIMMED) != 0;
 		for (int i = 0, n = lexed.size(); i < n; ++i) {
-			int start = lexed.start(i);
-			int end = lexed.end(i);
 			Style style = lexed.style(i);
-			Style named = style == Style.IDENTIFIER && !names.isEmpty()
-					? names.get(line.substring(start, end)) : null;
-			if (named != null) {
-				style = named;
-			}
-			// Blanks between two tokens of one style join their run; text
-			// between them, as in Markdown, stays plain.
-			if (size > 0 && runs[size - 1] == style.ordinal() &&
-					isBlank(line, runs[size - 2], start)) {
-				runs[size - 2] = end;
+			if (style == Style.COMMENT && !dimmed &&
+					syntax.comment(lexed, i, tokens)) {
+				for (int j = 0; j < tokens.size(); ++j) {
+					addRun(line, tokens.start(j), tokens.end(j),
+							tokens.style(j));
+				}
 			} else {
-				runs[size++] = start;
-				runs[size++] = end;
-				runs[size++] = style.ordinal();
+				addRun(line, lexed.start(i), lexed.end(i), style);
 			}
 		}
-		if ((key & DIMMED) != 0 && size > 0) {
+		if (dimmed && size > 0) {
 			runs[1] = runs[size - 2];
 			runs[2] = Style.COMMENT.ordinal();
 			size = 3;
 		}
-		return new Runs(lexed, key, Arrays.copyOf(runs, size));
+		Runs result = new Runs(lexed, key, Arrays.copyOf(runs, size));
+		runs = null;
+		return result;
+	}
+
+	private void addRun(String line, int start, int end, Style style) {
+		if (start == end) {
+			return;
+		}
+		Style named = style == Style.IDENTIFIER && !names.isEmpty()
+				? names.get(line.substring(start, end)) : null;
+		if (named != null) {
+			style = named;
+		}
+		// Blanks between two tokens of one style join their run; text
+		// between them, as in Markdown, stays plain.
+		if (size > 0 && runs[size - 1] == style.ordinal() &&
+				isBlank(line, runs[size - 2], start)) {
+			runs[size - 2] = end;
+			return;
+		}
+		if (size == runs.length) {
+			runs = Arrays.copyOf(runs, size * 2 + 6);
+		}
+		runs[size++] = start;
+		runs[size++] = end;
+		runs[size++] = style.ordinal();
 	}
 
 	private static boolean isBlank(String line, int from, int to) {

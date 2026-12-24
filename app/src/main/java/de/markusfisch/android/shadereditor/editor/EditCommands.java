@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.editor;
 
+import de.markusfisch.android.shadereditor.editor.Document.Change;
 import de.markusfisch.android.shadereditor.editor.Document.Selection;
 import de.markusfisch.android.shadereditor.syntax.Indentation;
 
@@ -142,6 +143,14 @@ public final class EditCommands {
 		Selection selection = document.selection();
 		int start = selection.start();
 		int end = selection.end();
+		Change doc = AutoIndent.docBreak(document.text(), start, end,
+				indentation);
+		if (doc != null) {
+			// Not typing, so that one undo takes back this alone.
+			document.replace(doc.start(),
+					doc.start() + doc.removed().length(), doc.inserted());
+			return;
+		}
 		document.type(start, end, Text.of("\n" + AutoIndent.indentAfterBreak(
 				document.text(), start, end, "\t", indentation)));
 	}

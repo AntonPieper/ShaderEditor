@@ -35,7 +35,7 @@ public final class GlslSyntax implements Syntax {
 			LineTokens out) {
 		String text = line.toString();
 		RawLine raw = LINES.get();
-		int next = raw.read(text, state & ~DOT);
+		int next = raw.read(text, DocComment.raw(state & ~DOT));
 		boolean dot = (state & DOT) != 0;
 		out.clear();
 		for (int i = 0, size = raw.size(); i < size; ++i) {
@@ -55,9 +55,18 @@ public final class GlslSyntax implements Syntax {
 				dot = kind == RawLine.PUNCTUATOR && text.charAt(end - 1) == '.';
 			}
 		}
-		out.goOn((next & (RawLine.BLOCK_COMMENT | RawLine.LINE_COMMENT)) != 0,
-				(next & RawLine.DIRECTIVE) != 0);
+		boolean comment = (next & (RawLine.BLOCK_COMMENT |
+				RawLine.LINE_COMMENT)) != 0;
+		out.goOn(comment, (next & RawLine.DIRECTIVE) != 0);
+		if (comment) {
+			next = DocComment.state(text, state & ~DOT, raw, next);
+		}
 		return breakFollows ? next | (dot ? DOT : 0) : TEXT_START;
+	}
+
+	@Override
+	public boolean comment(LexedLine line, int index, LineTokens out) {
+		return DocComment.colour(line, index, out);
 	}
 
 	/** The tokens of a whole text, see {@link #lex(CharSequence, int, int)}. */
