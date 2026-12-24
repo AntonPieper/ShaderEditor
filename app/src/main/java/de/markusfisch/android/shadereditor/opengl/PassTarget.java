@@ -68,6 +68,9 @@ final class PassTarget {
 	private int ranLevel;
 	private boolean again;
 	private final boolean history;
+	// Whether every frame has to end in the first texture, as the second
+	// serves the next pass.
+	private boolean lent;
 	// The builds that draw into it: the one it was made for, and the
 	// build that goes on from that one, until either is released.
 	private int owners = 1;
@@ -104,7 +107,8 @@ final class PassTarget {
 	}
 
 	// Returns null and adds why when it cannot be drawn into. Where the
-	// device cannot make mipmaps, it warns why and has none.
+	// device cannot make mipmaps, it warns why and has none. With turns, it
+	// draws into textures of those where one is free.
 	@Nullable
 	static PassTarget create(
 			@NonNull GlDevice device,
@@ -116,16 +120,30 @@ final class PassTarget {
 			int mipmaps,
 			@NonNull HostDirective.Format[] kinds,
 			@NonNull TargetFormats formats,
+			@Nullable TurnTextures turns,
 			@NonNull List<ProjectDiagnostic> errors) {
 		var pass = new PassTarget(device, size, target, count, history,
 				read, kinds);
 		int levels = pass.levels();
 		pass.mipmaps = mipmaps;
+		pass.lent = turns != null;
 		for (int i = 0; i < count; ++i) {
 			String message = null;
 			for (int slot = 0; slot < pass.locations.length; ++slot) {
 				var format = kinds[slot];
+				var kind = new TurnTextures.Kind(size, format, levels,
+						pass.mipmapped(slot));
+				// Its runs end in the first texture (start()).
+				int location = i == 0 ? pass.locations[slot] : -1;
+				var free = turns != null ? turns.take(kind, location) : null;
+				if (free != null) {
+					pass.textures[slot][i] = free;
+					continue;
+				}
 				var texture = pass.textures[slot][i] = device.createTexture2D();
+				if (turns != null) {
+					turns.add(kind, location, texture);
+				}
 				var made = levels > 1
 						? device.allocateLevels(texture, size.width(),
 								size.height(), levels,
@@ -368,6 +386,10 @@ final class PassTarget {
 	// number of runs its first begins in the other again.
 	void start(int at, int run, int runs) {
 		boolean first = at == 0 && run == 0;
+		if (first && lent && spare >= 0) {
+			current = previous = 1 - runs % 2;
+			spare = runs % 2;
+		}
 		ran = first ? -1 : current;
 		ranLevel = level;
 		again = run > 0;
