@@ -50,8 +50,13 @@ public final class RenameDialog {
 		/** Take no other input until {@link #confirm}. */
 		void await();
 
+		/** Take input again. */
+		void resume();
+
 		/** Confirm the name in the field. */
 		void confirm();
+
+		boolean showing();
 
 		@NonNull
 		String name();
@@ -131,6 +136,10 @@ public final class RenameDialog {
 					WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
 		}
 		dialog.show();
+		// Gone in the tap itself: a dialog's own buttons dismiss it a
+		// message later, after an answer that waits there.
+		dialog.getButton(DialogInterface.BUTTON_NEGATIVE)
+				.setOnClickListener(v -> dialog.dismiss());
 		nameView.requestFocus();
 		View rename = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
 		TextView told = dialog.findViewById(android.R.id.message);
@@ -180,10 +189,20 @@ public final class RenameDialog {
 			}
 
 			@Override
-			public void confirm() {
+			public void resume() {
 				nameView.setEnabled(true);
 				rename.setEnabled(true);
+			}
+
+			@Override
+			public void confirm() {
+				resume();
 				rename.performClick();
+			}
+
+			@Override
+			public boolean showing() {
+				return dialog.isShowing();
 			}
 
 			@Override

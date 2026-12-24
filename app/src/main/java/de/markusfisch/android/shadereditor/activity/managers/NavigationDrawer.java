@@ -948,6 +948,7 @@ public class NavigationDrawer implements ShaderList {
 	public void destroy() {
 		// What this screen asked for shows nowhere from now on.
 		destroyed = true;
+		folderActions.destroy();
 		if (git != null) {
 			git.destroy();
 		}

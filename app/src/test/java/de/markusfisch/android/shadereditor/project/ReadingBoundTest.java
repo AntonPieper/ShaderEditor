@@ -11,6 +11,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 // Who reads a file of a folder of 65,000 names, held in memory: what the
@@ -24,6 +25,7 @@ public class ReadingBoundTest {
 	private final Steps steps = new Steps();
 	private int reads;
 	private int heads;
+	private byte[] picture;
 
 	@Test
 	public void eachFileIsOpenedOnce() throws IOException {
@@ -40,16 +42,39 @@ public class ReadingBoundTest {
 	}
 
 	@Test
-	public void whoStopsAtTheBoundOpensNoFile() throws IOException {
+	public void whoStopsAtTheBoundOpensNoFileMore() throws IOException {
 		boolean[] wanted = {true};
 		List<OpenProject.Readers> told = new ArrayList<>();
 		open().readers(ProjectPath.of("a/f1.glsl"), () -> wanted[0],
 				() -> wanted[0] = false, told::add);
 		steps.settle();
 
-		assertEquals(0, reads);
+		assertEquals(OpenProject.LOOKED_FILES + 1, reads);
 		assertEquals(0, heads);
 		assertEquals(List.of(), told);
+	}
+
+	// 1 MiB each, under endings no language has.
+	@Test
+	public void picturesAreNeitherReadNorCounted() throws IOException {
+		picture = new byte[1 << 20];
+		byte[] png = {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10};
+		System.arraycopy(png, 0, picture, 0, png.length);
+		int[] beyond = {0};
+		OpenProject project = open();
+		project.readers(ProjectPath.of("a/f1.glsl"), () -> true,
+				() -> ++beyond[0], read -> {
+				});
+		steps.settle();
+
+		assertEquals(0, reads);
+		assertEquals(0, beyond[0]);
+
+		project.folderTexts(() -> true, read -> {
+		});
+		steps.settle();
+
+		assertEquals(0, reads);
 	}
 
 	// Main runs at once, so that beyond is heard while the worker reads.
@@ -78,7 +103,8 @@ public class ReadingBoundTest {
 				entries.add(new Entry("a", true));
 			} else {
 				for (int i = 0; i < NAMES; ++i) {
-					entries.add(new Entry("f" + i + ".glsl", false,
+					entries.add(new Entry(picture == null
+							? "f" + i + ".glsl" : "p" + i + ".png", false,
 							text.length, UNKNOWN));
 				}
 			}
@@ -87,6 +113,10 @@ public class ReadingBoundTest {
 
 		@Override
 		public Read read(ProjectPath path) {
+			if (path.toString().endsWith(".png")) {
+				++reads;
+				return new ProjectFiles.Content(picture, "r");
+			}
 			++reads;
 			return new ProjectFiles.Content(text, ProjectFiles.revision(text));
 		}
@@ -99,7 +129,8 @@ public class ReadingBoundTest {
 		@Override
 		public byte[] head(ProjectPath path, int count) {
 			++heads;
-			return text;
+			byte[] of = path.toString().endsWith(".png") ? picture : text;
+			return Arrays.copyOf(of, Math.min(count, of.length));
 		}
 
 		@Override

@@ -185,13 +185,8 @@ public class LibraryRemoveTest {
 	}
 
 	private static String message(AlertDialog question) {
-		StringBuilder said = new StringBuilder();
-		for (int id : new int[]{android.R.id.message, R.id.wallpaper,
-				R.id.used_by}) {
-			TextView line = question.findViewById(id);
-			said.append(line.getText()).append('\n');
-		}
-		return said.toString();
+		TextView message = question.findViewById(android.R.id.message);
+		return message.getText().toString();
 	}
 
 	@Test
@@ -230,7 +225,7 @@ public class LibraryRemoveTest {
 		String asked = message(asked());
 
 		assertTrue(asked, asked.contains(activity.getString(
-				R.string.delete_is_wallpaper)) &&
+				R.string.delete_is_wallpaper) + "\n\n") &&
 				asked.contains("line 1 of main.frag"));
 	}
 

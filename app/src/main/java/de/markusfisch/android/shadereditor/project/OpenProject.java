@@ -2500,25 +2500,19 @@ public final class OpenProject {
 			// Of all that is kept: many small texts take what a large one does.
 			Room room = new Room();
 			boolean full = false;
+			// Of what was read as text, for the two bounds.
+			int looked = 0;
 			long bytes = 0;
-			boolean[] told = {false};
-			// Asked at every folder and file, so it also counts them.
-			Wanted counted = () -> {
-				if (!told[0] && paths.size() > LOOKED_FILES) {
-					told[0] = true;
-					main.execute(beyond);
-				}
-				return wanted.wanted();
-			};
+			boolean told = false;
 			if (lone != null) {
 				paths.add(lone);
 			} else {
-				collect(counted, walk, null, paths, unread);
+				collect(wanted, walk, null, paths, unread);
 			}
 			int walked = paths.size();
 			Set<ProjectPath> seen = new HashSet<>(paths);
 			for (int i = 0; i < paths.size(); ++i) {
-				if (!counted.wanted()) {
+				if (!wanted.wanted()) {
 					return;
 				}
 				ProjectPath path = paths.get(i);
@@ -2538,9 +2532,10 @@ public final class OpenProject {
 				try {
 					boolean stored = !snapshot.containsKey(path) &&
 							!journaled.contains(path);
-					// A file that is only named may be a large picture; a
-					// walked one is opened once.
-					byte[] head = stored && i >= walked
+					// What no ending tells apart may be a large picture; a
+					// listed one is opened once.
+					byte[] head = stored && ShaderLanguage.listed(
+							path.getFileName()) == null
 							? walk.head(path, FileKind.HEAD) : null;
 					if (head != null && FileKind.picture(head) != null) {
 						continue;
@@ -2551,8 +2546,10 @@ public final class OpenProject {
 							continue;
 						}
 						bytes += content.bytes().length;
-						if (!told[0] && bytes > LOOKED_BYTES) {
-							told[0] = true;
+						++looked;
+						if (!told && (looked > LOOKED_FILES ||
+								bytes > LOOKED_BYTES)) {
+							told = true;
 							main.execute(beyond);
 						}
 					}

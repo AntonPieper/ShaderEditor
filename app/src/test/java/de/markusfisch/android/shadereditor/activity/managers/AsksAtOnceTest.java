@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Dialog;
 import android.content.DialogInterface;
 import android.os.Looper;
 import android.view.View;
@@ -83,23 +84,23 @@ public class AsksAtOnceTest {
 		held.countDown();
 	}
 
-	@Test
+	@Test(timeout = 60000)
 	public void aFileIsAskedAboutAtOnceAndMayBeDeletedBeforeItIsRead() {
 		drawer.delete(key, project, COMMON);
 		AlertDialog question = latest();
 		hold();
-		assertEquals(text(R.string.nav_reading_by), used(question));
+		assertEquals(text(R.string.nav_reading_by), said(question).trim());
 
 		View delete = question.getButton(DialogInterface.BUTTON_POSITIVE);
 		until(delete::isEnabled);
-		assertEquals(text(R.string.nav_reading_by), used(question));
+		assertEquals(text(R.string.nav_reading_by), said(question).trim());
 		delete.performClick();
 		held.countDown();
 
 		awaitStored("Sun/common.glsl", false);
 	}
 
-	@Test
+	@Test(timeout = 60000)
 	public void theAnswerComesInTheSameDialog() {
 		drawer.delete(key, project, COMMON);
 		AlertDialog question = latest();
@@ -107,15 +108,34 @@ public class AsksAtOnceTest {
 		held.countDown();
 
 		String used = activity(R.string.nav_read_by, "main.frag");
-		until(() -> used.equals(used(question)));
+		until(() -> used.equals(said(question)));
 		assertEquals(question, latest());
-		TextView line = question.findViewById(R.id.used_by);
+		TextView line = question.findViewById(android.R.id.message);
 		assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE,
 				line.getAccessibilityLiveRegion());
-		assertEquals(3, line.getMinLines());
 	}
 
-	@Test
+	@Test(timeout = 60000)
+	public void whereNothingUsesItThatIsSaidAndNoRoomIsLeft() {
+		write("Sun/alone.glsl", "float two;\n");
+		drawer.delete(key, project, path("Sun/alone.glsl"));
+		AlertDialog question = latest();
+		hold();
+		assertEquals(3, said(question).split("\n", -1).length);
+		held.countDown();
+
+		until(() -> "Nothing else uses it.".equals(said(question)));
+	}
+
+	@Test(timeout = 60000)
+	public void aTapBesideTheQuestionKeepsIt() {
+		drawer.delete(key, project, COMMON);
+
+		assertFalse(Shadows.shadowOf((Dialog) latest())
+				.isCancelableOnTouchOutside());
+	}
+
+	@Test(timeout = 60000)
 	public void aFolderWaitsUntilWhoUsesItIsTold() {
 		drawer.delete(key, project, path("Sun"));
 		AlertDialog question = latest();
@@ -129,24 +149,26 @@ public class AsksAtOnceTest {
 		held.countDown();
 
 		until(delete::isEnabled);
-		assertEquals("", used(question));
 	}
 
-	@Test
-	public void renameTakesTheNameAtOnceAndWaitsWithIt() {
-		List<String> names = new ArrayList<>(List.of("common.glsl"));
-		ReflectionHelpers.callInstanceMethod(actions, "rename",
-				ClassParameter.from(String.class, key),
-				ClassParameter.from(OpenProject.class, project),
-				ClassParameter.from(ProjectPath.class, COMMON),
-				ClassParameter.from(List.class, names));
-		AlertDialog asked = latest();
+	@Test(timeout = 60000)
+	public void aTurnEndsWhatWasAsked() {
+		drawer.delete(key, project, COMMON);
+		AlertDialog question = latest();
 		hold();
-		EditText name = asked.findViewById(R.id.name);
-		assertNotNull(name);
-		name.setText("base.glsl");
+		String reading = said(question);
+
+		drawer.destroy();
+		held.countDown();
+		drain();
+
+		assertEquals(reading, said(question));
+	}
+
+	@Test(timeout = 60000)
+	public void anEarlyRenameShowsTheLinesAndWaitsForASecondTap() {
+		AlertDialog asked = rename(COMMON, "base.glsl");
 		View rename = asked.getButton(DialogInterface.BUTTON_POSITIVE);
-		rename.performClick();
 		assertFalse(rename.isEnabled());
 		assertEquals(text(R.string.nav_reading_by), ((TextView)
 				asked.findViewById(android.R.id.message)).getText()
@@ -154,34 +176,162 @@ public class AsksAtOnceTest {
 
 		held.countDown();
 
+		until(rename::isEnabled);
+		drain();
+		assertNotNull(read("Sun/common.glsl"));
+		assertEquals(View.VISIBLE, asked.findViewById(R.id.also)
+				.getVisibility());
+
+		rename.performClick();
+
 		awaitStored("Sun/base.glsl", true);
-		assertNull(read("Sun/common.glsl"));
 		// The line that named it followed.
 		until(() -> project.unsaved().contains(path("Sun/main.frag")));
 		assertFalse(asked.isShowing());
 	}
 
-	@Test
-	public void moveListsTheFoldersAndWaitsAfterTheChoice() {
+	@Test(timeout = 60000)
+	public void anEarlyRenameWithNoLinesGoesOnByItself() {
+		write("Sun/alone.glsl", "float two;\n");
+		rename(path("Sun/alone.glsl"), "base.glsl");
+
+		held.countDown();
+
+		awaitStored("Sun/base.glsl", true);
+	}
+
+	@Test(timeout = 60000)
+	public void aRenameCancelledAsTheAnswerComesDoesNothing()
+			throws InterruptedException {
+		write("Sun/alone.glsl", "float two;\n");
+		CountDownLatch one = block();
+		AlertDialog asked = ask(path("Sun/alone.glsl"), "base.glsl");
+		boolean[] walked = {false};
+		projects.change(key, store -> new ProjectStore.Done(null),
+				done -> walked[0] = true);
+		CountDownLatch two = block();
+		one.countDown();
+		until(() -> walked[0]);
+		// The second half of the reading is queued behind two.
+		CountDownLatch through = new CountDownLatch(1);
+		projects.change(key, store -> {
+			through.countDown();
+			return new ProjectStore.Done(null);
+		}, done -> {
+		});
+		two.countDown();
+		through.await();
+		// The answer waits on the main thread; Cancel is tapped first.
+		asked.getButton(DialogInterface.BUTTON_NEGATIVE).performClick();
+		drain();
+
+		assertNull(read("Sun/base.glsl"));
+	}
+
+	@Test(timeout = 60000)
+	public void aFolderThatWasLeftIsNotMovedTo() {
+		FolderChooser chooser = chooser();
+		hold();
+		use(chooser).performClick();
+		chooser.browser().go(Level.folder(key, "Moon"));
+		main().idle();
+		use(chooser).performClick();
+		chooser.browser().go(Level.folder(key, null));
+		main().idle();
+
+		held.countDown();
+		drain();
+
+		assertNull(read("common.glsl"));
+		assertNull(read("Moon/common.glsl"));
+	}
+
+	@Test(timeout = 60000)
+	public void theLastChoiceIsMovedOnce() {
+		FolderChooser chooser = chooser();
+		hold();
+		use(chooser).performClick();
+		chooser.browser().go(Level.folder(key, "Moon"));
+		main().idle();
+		chooser.browser().go(Level.folder(key, null));
+		until(use(chooser)::isEnabled);
+		use(chooser).performClick();
+
+		held.countDown();
+		drain();
+
+		assertNotNull(read("common.glsl"));
+		assertNull(read("Sun/common.glsl"));
+	}
+
+	private AlertDialog ask(ProjectPath file, String to) {
+		ReflectionHelpers.callInstanceMethod(actions, "rename",
+				ClassParameter.from(String.class, key),
+				ClassParameter.from(OpenProject.class, project),
+				ClassParameter.from(ProjectPath.class, file),
+				ClassParameter.from(List.class,
+						new ArrayList<>(List.of(file.getFileName()))));
+		AlertDialog asked = latest();
+		((EditText) asked.findViewById(R.id.name)).setText(to);
+		asked.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+		return asked;
+	}
+
+	// The name confirmed while the reading is held.
+	private AlertDialog rename(ProjectPath file, String to) {
+		CountDownLatch latch = block();
+		AlertDialog asked = ask(file, to);
+		new Thread(() -> {
+			try {
+				held.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			latch.countDown();
+		}).start();
+		return asked;
+	}
+
+	private FolderChooser chooser() {
+		write("Moon/x.glsl", "float x;\n");
 		ReflectionHelpers.callInstanceMethod(actions, "move",
 				ClassParameter.from(String.class, key),
 				ClassParameter.from(OpenProject.class, project),
 				ClassParameter.from(ProjectPath.class, COMMON),
 				ClassParameter.from(Level.class, Level.folder(key, "Sun")));
 		FolderChooser chooser = ReflectionHelpers.getField(drawer, "chooser");
-		assertNotNull(chooser);
-		chooser.browser().go(Level.folder(key, null));
-		View view = ReflectionHelpers.getField(chooser, "view");
-		View use = view.findViewById(R.id.chooser_use);
+		View use = use(chooser);
+		chooser.browser().go(Level.folder(key, "Moon"));
 		until(use::isEnabled);
-		hold();
-		use.performClick();
-		assertEquals(text(R.string.nav_reading_by), ((TextView)
-				view.findViewById(R.id.chooser_refused)).getText().toString());
+		chooser.browser().go(Level.folder(key, null));
+		until(use::isEnabled);
+		return chooser;
+	}
 
-		held.countDown();
+	private static View use(FolderChooser chooser) {
+		return ReflectionHelpers.<View>getField(chooser, "view")
+				.findViewById(R.id.chooser_use);
+	}
 
-		awaitStored("common.glsl", true);
+	// What the queue and the main thread have for each other is run.
+	private void drain() {
+		for (int i = 0; i < 20; ++i) {
+			read("Sun/main.frag");
+		}
+	}
+
+	private CountDownLatch block() {
+		CountDownLatch latch = new CountDownLatch(1);
+		projects.change(key, store -> {
+			try {
+				latch.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			return new ProjectStore.Done(null);
+		}, done -> {
+		});
+		return latch;
 	}
 
 	private void hold() {
@@ -218,8 +368,9 @@ public class AsksAtOnceTest {
 		return (AlertDialog) ShadowDialog.getLatestDialog();
 	}
 
-	private static String used(AlertDialog question) {
-		return ((TextView) question.findViewById(R.id.used_by)).getText()
+	private static String said(AlertDialog question) {
+		return ((TextView) question.findViewById(android.R.id.message))
+				.getText()
 				.toString();
 	}
 
