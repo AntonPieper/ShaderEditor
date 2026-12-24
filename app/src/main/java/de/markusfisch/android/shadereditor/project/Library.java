@@ -221,10 +221,10 @@ public final class Library {
 	public ProjectPath wallpaperFile(WallpaperSnapshots.Snapshot installed,
 			long databaseId) {
 		// Where it is now, also while a rename has not been followed.
-		return installed != null
-				? installed.origin() == null ? null
-				: following().current(installed.origin())
-				: note().moved(databaseId);
+		ProjectPath file = installed == null ? note().moved(databaseId)
+				: installed.origin() == null ? null
+				: following().current(installed.origin());
+		return file != null && Asides.holds(file) ? null : file;
 	}
 
 	/**
@@ -383,6 +383,13 @@ public final class Library {
 		String problem = setQuality(path, quality);
 		return problem != null ? problem
 				: setFrameRateLimit(path, limit);
+	}
+
+	// What is kept for from, or a file under it, for its copy at to.
+	String copyLooks(ProjectPath from, ProjectPath to) {
+		String refused = enter();
+		return refused != null ? refused : settings().copy(from, to) ? null
+				: "the settings of the library cannot be written";
 	}
 
 	// png is made from its content at revision. Returns why it is not kept,

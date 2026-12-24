@@ -107,6 +107,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	// whether there is a picture to show.
 	private boolean visible = true;
 	private boolean picture = true;
+	private Runnable onPicture = () -> {
+	};
 	private ArrayAdapter<CharSequence> adapter;
 	@Nullable
 	private CharSequence frameRate;
@@ -330,10 +332,16 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		return visible && picture;
 	}
 
+	/** Take what is told when a picture comes or goes. */
+	public void setOnPictureListener(@NonNull Runnable onPicture) {
+		this.onPicture = onPicture;
+	}
+
 	private void showPicture(boolean picture) {
 		if (this.picture != picture) {
 			this.picture = picture;
 			apply();
+			onPicture.run();
 		}
 	}
 

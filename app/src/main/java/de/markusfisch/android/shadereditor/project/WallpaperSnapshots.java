@@ -169,23 +169,6 @@ public final class WallpaperSnapshots {
 						|| !move.touches(origin)
 						|| write(root, lines, move.moved(origin));
 			}
-
-			// A deletion undone: the origin is back if the same snapshot is
-			// still installed and none was set since.
-			@Override
-			public Runnable keep(ProjectPath path) {
-				String[] lines = linesOrNull(root);
-				ProjectPath origin = origin(lines);
-				boolean mine = origin != null
-						&& new Journal.Move(path, null).touches(origin);
-				return () -> {
-					String[] now = linesOrNull(root);
-					if (mine && now != null && now[0].equals(lines[0])
-							&& origin(now) == null) {
-						write(root, now, origin);
-					}
-				};
-			}
 		};
 	}
 

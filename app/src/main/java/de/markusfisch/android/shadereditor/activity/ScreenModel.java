@@ -34,6 +34,8 @@ public final class ScreenModel extends ViewModel {
 	@Nullable
 	private Bundle left;
 	@Nullable
+	private String untold;
+	@Nullable
 	private LookSheet.Place looked;
 
 	public ScreenModel(@NonNull ProjectHolds.Shared holds) {
@@ -57,6 +59,18 @@ public final class ScreenModel extends ViewModel {
 
 	public void setLeft(@NonNull Bundle left) {
 		this.left = left;
+	}
+
+	/** What went wrong while no screen was in front, once; or null. */
+	@Nullable
+	public String takeUntold() {
+		String message = untold;
+		untold = null;
+		return message;
+	}
+
+	public void setUntold(@NonNull String message) {
+		untold = message;
 	}
 
 	/** The file the screen before had over the one open, once; or null. */
