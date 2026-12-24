@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.project;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -79,6 +80,7 @@ public class BeforeStatesTest {
 		before.put(POND, out -> {
 			out.write(2);
 			out.flush();
+			assertFalse(new File(folders()[0], "aside").exists());
 			assertEquals(0, before.take(POND, 0));
 			asked[0] = true;
 		}, null);
