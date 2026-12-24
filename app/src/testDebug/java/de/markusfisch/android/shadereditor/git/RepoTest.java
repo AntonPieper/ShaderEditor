@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.Library;
@@ -360,7 +361,7 @@ public class RepoTest {
 				.setAuthor("a", "a@example.org")
 				.setCommitter("a", "a@example.org").call();
 		author.push().setForce(true).call();
-		assertProblem(Repo.Problem.PARTED, () -> pull(folder));
+		assertProblem(Repo.Problem.UNRELATED, () -> pull(folder));
 		assertEquals("a", read(folder, "a.frag"));
 	}
 
@@ -661,7 +662,7 @@ public class RepoTest {
 		write("main.frag", "void main() { }\n");
 		publish();
 		Repo.fetch(folder, QUIET);
-		assertEquals(1, Repo.merge(folder).files());
+		assertEquals(1, Repo.merge(folder, Set.of()).files());
 		disk.project.refresh(read -> {
 		});
 		disk.settle();
@@ -692,7 +693,7 @@ public class RepoTest {
 
 	private static Repo.Pulled pull(File folder) throws Repo.Failure {
 		Repo.fetch(folder, QUIET);
-		return Repo.merge(folder);
+		return Repo.merge(folder, Set.of());
 	}
 
 	private void write(String path, String text) throws IOException {

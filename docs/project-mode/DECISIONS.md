@@ -104,7 +104,7 @@ Decided by the owner on the drawings (2026-12-23):
 - The manifest remembers where a library of one's own came from, as a path, `"glow": "../glow"`. Rejected: finding the folder again every time, in every shader.
 - Adding a library in a single file makes it a project: `Sunset.frag` becomes `Sunset/main.frag`, said before, with one Undo. Rejected: not offering it there.
 - "Add uniform/texture" is called **Add to shader**.
-- **To library**, which makes a library of selected functions, comes as a later step.
+- **To library** makes a library of selected functions (UX 4). Rejected while building: taking what the functions need along unasked, since a uniform or a constant with a control means something else in a library; a small `main.frag` as New makes it, since it cannot know how to call them. The picture of the library is the shader it came from instead, where that is one file.
 
 Everything else in SPEC 8 and 8.1 was settled while writing and drawing, not by the owner; the main points:
 
