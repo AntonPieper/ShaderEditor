@@ -4594,6 +4594,41 @@ public class OpenProjectTest {
 		assertEquals(0, history.list().length);
 	}
 
+	// Text a reload replaced long ago, then a pull, the file not open.
+	@Test
+	public void forgottenAlsoWhatAReloadReplaced() throws IOException {
+		OpenProject project = open();
+		Document a = document(project, "a.glsl", "one");
+		edit(project, a, "typed");
+		assertNull(reload(project, path("a.glsl")));
+		assertEquals("one", a.text().toString());
+		flush(project);
+		// The pull writes it while nobody has it open.
+		write("a.glsl", "pulled");
+		OpenProject again = open();
+		again.forgetHistory(List.of(path("a.glsl")));
+		settle();
+		Document later = document(open(), "a.glsl");
+		assertEquals("pulled", later.text().toString());
+		boolean can = later.canUndo();
+		later.undo();
+		assertFalse("Undo leads to: " + later.text(), can);
+	}
+
+	// A step undone, so that Redo is there.
+	@Test
+	public void redoIsForgottenToo() throws IOException {
+		OpenProject project = open();
+		Document a = document(project, "a.glsl", "one");
+		edit(project, a, "two");
+		a.undo();
+		assertTrue(a.canRedo());
+		project.forgetHistory(List.of(path("a.glsl")));
+		assertFalse(a.canRedo());
+		flush(project);
+		assertFalse(document(open(), "a.glsl").canRedo());
+	}
+
 	@Test
 	public void aForgottenHistoryStaysSoAfterARestart() throws IOException {
 		for (boolean inMemory : new boolean[]{true, false}) {
