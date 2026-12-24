@@ -13,7 +13,7 @@
 	<string name="redo">Повторити</string>
 	<string name="save_shader">Зберегти шейдер</string>
 	<string name="add_shader">Новий шейдер</string>
-	<string name="duplicate_shader">Зберегти як новий шейдер</string>
+	<string name="duplicate_shader">Зберегти копію</string>
 	<string name="delete_shader">Видалити шейдер</string>
 	<string name="share_shader">Поділитися шейдером</string>
 	<string name="update_wallpaper">Оновити шпалери</string>
@@ -54,6 +54,9 @@
 	<string name="shaders">Шейдери</string>
 	<string name="run_mode">Режим запуску</string>
 	<string name="update_delay">Затримка оновлення</string>
+	<string name="run">Запуск</string>
+	<string name="run_after">Через %s с</string>
+	<string name="run_only_with_run">Лише кнопкою запуску</string>
 	<string name="text_size">Розмір тексту</string>
 	<string name="number_text_size_label">Розмір у sp</string>
 	<string name="font">Шрифт</string>
@@ -401,7 +404,6 @@
 	<string name="unsaved_changes">незбережені зміни</string>
 	<string name="nav_rename">Перейменувати</string>
 	<string name="nav_move">Перемістити…</string>
-	<string name="nav_duplicate">Дублювати</string>
 	<string name="nav_delete">Видалити</string>
 	<string name="nav_no_shaders">Шейдерів поки немає</string>
 	<string name="nav_no_shaders_text">Новий шейдер зберігається тут.</string>
@@ -463,8 +465,7 @@
 	<string name="nav_kind_other_language">шейдер іншою мовою, цей застосунок його не запускає</string>
 	<string name="nav_kind_file">файл</string>
 	<string name="nav_kind_cannot_open">тут не відкривається</string>
-	<string name="nav_insert_texture">Вставити як текстуру</string>
-	<string name="nav_insert_adds">«Вставити як текстуру» додасть у %1$s:</string>
+	<string name="nav_insert_adds">Додасть у %1$s:</string>
 	<string name="nav_insert_where">Відкрийте шейдер із цієї папки, щоб вставити це як текстуру.</string>
 	<string name="nav_insert_not_shader">%1$s не шейдер: відкрийте шейдер із цієї папки, щоб вставити зображення як текстуру.</string>
 	<string name="nav_insert_reads_already">%1$s уже читає це зображення.</string>
@@ -535,8 +536,6 @@
 	<string name="nav_cannot_create">Не вдалося створити %1$s: %2$s</string>
 	<string name="nav_cannot_change_folder">У цій папці нічого не можна створити</string>
 	<string name="nav_run_this_file">Запустити цей файл</string>
-	<string name="nav_new_file_here">Новий файл тут</string>
-	<string name="nav_cannot_duplicate">Не вдалося дублювати %1$s: %2$s</string>
 	<string name="nav_delete_folder">Усе, що в ній, теж буде видалено.</string>
 	<string name="nav_delete_no_undo">Це не можна скасувати.</string>
 	<string name="nav_used_by">%s зараз працює й використовує цей файл.</string>
@@ -615,7 +614,6 @@
 	<string name="shadertoy_import_title">Імпортувати з ShaderToy?</string>
 	<string name="shadertoy_import_message">Це шейдер із ShaderToy з проходами. Імпортувати його в окрему папку? Текст залишиться в цьому файлі; «Скасувати» прибере його.</string>
 	<string name="shadertoy_import">Імпортувати</string>
-	<string name="file_runs_behind_code">Файли папки працюють лише за кодом. Виберіть інший режим запуску в налаштуваннях.</string>
 	<string name="share_selection">Поділитися</string>
 	<string name="selection_too_large">Для цього виділено забагато тексту</string>
 	<string name="export_library">Експорт бібліотеки</string>
@@ -794,7 +792,6 @@
 	<string name="passes_size">%1$d × %2$d</string>
 	<string name="passes_unchanged">без змін %1$d с</string>
 	<string name="passes_open">Відкрити</string>
-	<string name="passes_add_input">Додати вхід</string>
 	<string name="passes_add_pass">Додати прохід</string>
 	<string name="passes_also_reads">Ще читає</string>
 	<string name="passes_also_reads_all">Показати всі %1$d</string>

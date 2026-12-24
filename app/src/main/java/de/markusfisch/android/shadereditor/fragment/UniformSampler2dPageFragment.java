@@ -230,7 +230,7 @@ public class UniformSampler2dPageFragment extends AddUniformPageFragment {
 		texturesAdapter.notifyDataSetChanged();
 	}
 
-	// The two lines, as Insert as texture adds them.
+	// The two lines, as Add to shader adds them.
 	private void insert(@NonNull ProjectPath path) {
 		FolderInputs inputs = folder;
 		if (inputs.already().contains(path)) {

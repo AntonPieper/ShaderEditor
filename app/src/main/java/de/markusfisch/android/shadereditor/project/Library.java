@@ -386,6 +386,13 @@ public final class Library {
 				: setFrameRateLimit(path, limit);
 	}
 
+	// What is kept for from, or a file under it, for its copy at to.
+	String copyLooks(ProjectPath from, ProjectPath to) {
+		String refused = enter();
+		return refused != null ? refused : settings().copy(from, to) ? null
+				: "the settings of the library cannot be written";
+	}
+
 	// png is made from its content at revision. Returns why it is not kept,
 	// or null.
 	String setPreview(ProjectPath path, String revision, byte[] png) {
