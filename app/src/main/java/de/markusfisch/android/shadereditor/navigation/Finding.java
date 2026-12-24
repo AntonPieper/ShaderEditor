@@ -11,7 +11,9 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.IntFunction;
 
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
@@ -27,17 +29,13 @@ import de.markusfisch.android.shadereditor.project.ProjectManifest;
 public final class Finding {
 	/**
 	 * What the results say, in the user's language; shownOf is like
-	 * "%1$d of %2$d", in like "in %s", copies like "Also in 9 other
-	 * shaders".
+	 * "%1$d of %2$d", in like "in %s", copies says that a library is in
+	 * so many other shaders, differ in how many of them it is different.
 	 */
 	public record Words(String mine, String examples, String community,
 			String more,
-			String shownOf, String in, Copies copies) {
-	}
-
-	/** Says that a library is in so many other shaders. */
-	public interface Copies {
-		String in(int shaders);
+			String shownOf, String in, IntFunction<String> copies,
+			IntFunction<String> differ) {
 	}
 
 	/** Reads the picture of a file, or of what a folder shows, or null. */
@@ -50,13 +48,16 @@ public final class Finding {
 	 * the rows' keys start with before the path from its root, as the
 	 * keys of {@link Item.Place#of} do; and what is known of its files,
 	 * by their paths. It is Explore's, which stands under its own
-	 * heading, or not; near says that it is the place shown, which comes
-	 * first; project that its top can be a project's folder.
+	 * heading, or not; here is the path of the folder shown, where that
+	 * is in this place, which comes first then, or null; project says that its top can be a project's folder.
 	 */
 	public record Root(String id, String key, Set<String> unsaved,
 			Set<String> outside, Set<String> passes, String wallpaper,
-			Pictures pictures, boolean explore, boolean near,
+			Pictures pictures, boolean explore, String here,
 			boolean project) {
+		boolean near() {
+			return here != null;
+		}
 	}
 
 	/**
@@ -88,6 +89,11 @@ public final class Finding {
 	// the file's name holds it, 3 the sentence does; by the best word.
 	private record Match(Found found, int tier, int depth) {
 	}
+
+	// What the keys of a line for copies, and of the row for more of them,
+	// start with; no path does.
+	private static final String LINE = "\0lib/";
+	private static final String MORE = "\0more";
 
 	private static final Comparator<Match> BY_RANK = (a, b) -> {
 		int order = Boolean.compare(b.found.root.near(), a.found.root.near());
@@ -121,6 +127,9 @@ public final class Finding {
 	// its place, and what is new comes below it.
 	private List<Found> order = List.of();
 	private String ordered = "";
+	// And of each library the copy that showed, and where its files stood.
+	private Map<String, Copy> nearest = new HashMap<>();
+	private Map<String, Integer> stood = new HashMap<>();
 
 	public Finding(Words words) {
 		this.words = words;
@@ -174,13 +183,15 @@ public final class Finding {
 	 * then a name that begins with a word, one that holds it, a folder,
 	 * a sentence; then the nearest, then by path. For the words asked
 	 * before, what stood stays where it stood and what is new comes below.
-	 * Of a library that several shaders have a copy of, the first copy
+	 * Of a library that several shaders have a copy of, the nearest copy
 	 * stands there, and one line under it for all the others.
 	 *
 	 * @param shown how many rows are made; one more offers the rest
-	 * @param open  the keys of the lines whose copies are shown
+	 * @param open  how many rows are shown under each line that is open, by
+	 *              its key; they do not count as shown
 	 */
-	public Result find(String query, int shown, Set<String> open) {
+	public Result find(String query, int shown,
+			Map<String, Integer> open) {
 		List<String> typed = words(query);
 		String exactly = query.endsWith("/")
 				? query.substring(0, query.length() - 1)
@@ -249,17 +260,28 @@ public final class Finding {
 				was.put(entry, was.size());
 			}
 		}
-		sort(mine, was);
-		sort(explore, was);
+		if (was.isEmpty()) {
+			nearest = new HashMap<>();
+			stood = new HashMap<>();
+		}
+		Map<Found, Copy> copies = new IdentityHashMap<>();
+		Map<String, Copied> copied = copied(mine, copies);
+		sort(mine, was, copies);
+		sort(explore, was, copies);
 		order = new ArrayList<>();
+		stood = new HashMap<>();
 		for (List<Match> matches : List.of(mine, explore)) {
 			for (Match match : matches) {
+				Copy copy = copies.get(match.found);
+				if (copy != null && isNearest(copy)) {
+					stood.put(copy.library + copy.rest, order.size());
+				}
 				order.add(match.found);
 			}
 		}
 		ordered = query;
 		int count = mine.size() + explore.size();
-		mine = folded(mine, open);
+		mine = folded(mine, copies, copied, open.keySet());
 		Map<String, byte[]> before = pictures;
 		pictures = new HashMap<>();
 		List<Listing.Section> sections = new ArrayList<>();
@@ -274,23 +296,41 @@ public final class Finding {
 				words.community());
 		for (int i = 0; i < places.size(); ++i) {
 			List<Row> rows = new ArrayList<>();
-			for (Match match : places.get(i).subList(0,
-					Math.min(left, places.get(i).size()))) {
+			String heading = headings.get(i);
+			List<Match> first = places.get(i).subList(0,
+					Math.min(left, places.get(i).size()));
+			for (Match match : first) {
 				rows.add(row(match.found, before));
+				Integer under = open.get(match.found.path);
+				if (under != null) {
+					// Rows in pictures too, or its shaders would leave it.
+					sections.add(new Listing.Section(heading, rows));
+					sections.add(Listing.Section.listed(null, under(
+							copied.get(match.found.path.substring(
+									LINE.length())),
+							match.found.path, under, before)));
+					heading = null;
+					rows = new ArrayList<>();
+				}
 			}
-			left -= rows.size();
+			left -= first.size();
 			if (!rows.isEmpty()) {
-				sections.add(new Listing.Section(headings.get(i), rows));
+				sections.add(new Listing.Section(heading, rows));
 			}
 		}
 		int all = mine.size() + explore.size();
 		if (all > shown) {
-			sections.get(sections.size() - 1).rows().add(Reading.more(
+			sections.get(sections.size() - 1).rows().add(Reading.more("",
 					words.more(), words.shownOf(), shown, all));
 		}
 		return new Result(query, count, sections, exact.size() == 1
 				? row(exact.get(0), before)
 				: null);
+	}
+
+	/** The line that the row with key shows more under, or null. */
+	public static String line(String key) {
+		return key.startsWith(MORE) ? key.substring(MORE.length()) : null;
 	}
 
 	/** The words of query, which are looked for each by itself. */
@@ -405,8 +445,21 @@ public final class Finding {
 				: null;
 	}
 
-	// A library in the lib/ of a project, by its name in lower case.
-	private record Copy(String project, String library) {
+	// Where an entry is in a copy of a library, which is named in lower
+	// case: in which project, and how far that is from the folder shown,
+	// less than 0 for one that is around it.
+	private record Copy(String project, String library, String rest,
+			int away) {
+	}
+
+	// What is found of a library: the copy that shows, and the others.
+	private static final class Copied {
+		private Copy nearest;
+		private boolean lined;
+		private final List<Match> others = new ArrayList<>();
+		private final Set<String> shaders = new HashSet<>();
+		// Of each project, where it has several copies.
+		private final Map<String, Set<String>> files = new HashMap<>();
 	}
 
 	// The copy that entry is, or is a file of, or null.
@@ -414,72 +467,140 @@ public final class Finding {
 		if (entry.other != null) {
 			return null;
 		}
+		Root root = entry.root;
 		String path = "/" + entry.path + (entry.item.folder() ? "/" : "");
 		for (int lib = path.indexOf("/lib/"); lib > -1;
 				lib = path.indexOf("/lib/", lib + 1)) {
 			int name = lib + "/lib/".length();
 			int end = path.indexOf('/', name);
-			String project = entry.root.key() +
-					path.substring(Math.min(1, lib), lib);
-			if (end > -1 && holders.contains(project)) {
-				return new Copy(project, path.substring(name, end)
-						.toLowerCase(Locale.ROOT));
+			String project = path.substring(Math.min(1, lib), lib);
+			if (end > -1 && holders.contains(root.key() + project)) {
+				int away = project.isEmpty() ? 0 : 1 + depth(project);
+				return new Copy(root.key() + project,
+						path.substring(name, end).toLowerCase(Locale.ROOT),
+						path.substring(end), root.here() != null &&
+						(project.isEmpty() || (root.here() + "/").startsWith(
+								project + "/")) ? -1 - away : away);
 			}
 		}
 		return null;
 	}
 
-	// What matches of the first copy of each library, and under it a line
-	// for its other copies, which follow where that is open.
-	private List<Match> folded(List<Match> matches, Set<String> open) {
-		Map<String, String> first = new HashMap<>();
-		Map<String, Integer> under = new HashMap<>();
-		Map<String, List<Match>> others = new HashMap<>();
-		Map<String, Set<String>> shaders = new HashMap<>();
-		List<Match> rows = new ArrayList<>();
+	// The libraries that matches are of, by name, each with its nearest
+	// copy: that of the project the drawer is in, else the one that stood,
+	// else the one with the shortest path, then by path.
+	private Map<String, Copied> copied(List<Match> matches,
+			Map<Found, Copy> copies) {
+		Map<String, Copied> libraries = new HashMap<>();
 		for (Match match : matches) {
 			Copy copy = copy(match.found);
 			if (copy == null) {
-				rows.add(match);
 				continue;
 			}
-			String library = copy.library();
-			String nearest = first.get(library);
-			if (nearest == null || nearest.equals(copy.project())) {
-				first.put(library, copy.project());
-				// As long as they stand together.
-				if (nearest == null || under.get(library) == rows.size()) {
-					under.put(library, rows.size() + 1);
-				}
-				rows.add(match);
-				continue;
+			copies.put(match.found, copy);
+			Copied one = libraries.get(copy.library);
+			if (one == null) {
+				one = new Copied();
+				one.nearest = nearest.getOrDefault(copy.library, copy);
+				libraries.put(copy.library, one);
 			}
-			if (!others.containsKey(library)) {
-				others.put(library, new ArrayList<>());
-				shaders.put(library, new HashSet<>());
+			boolean stood = nearest.containsKey(copy.library);
+			int order = Integer.compare(copy.away, one.nearest.away);
+			if (order == 0) {
+				order = String.CASE_INSENSITIVE_ORDER.compare(copy.project,
+						one.nearest.project);
 			}
-			others.get(library).add(match);
-			shaders.get(library).add(copy.project());
+			if (order < 0 && (!stood || copy.away < 0)) {
+				one.nearest = copy;
+			}
 		}
-		List<String> lines = new ArrayList<>(others.keySet());
-		// From the end, where nothing above moves.
-		Collections.sort(lines, (a, b) -> under.get(b) - under.get(a));
-		for (String library : lines) {
-			int at = under.get(library);
-			// No path has it for its key.
-			String key = "\0lib/" + library;
-			boolean opened = open.contains(key);
-			if (opened) {
-				rows.addAll(at, others.get(library));
+		nearest = new HashMap<>();
+		libraries.forEach((name, one) -> nearest.put(name, one.nearest));
+		return libraries;
+	}
+
+	// What matches of the nearest copy of each library, and where that
+	// ends a line for its other copies.
+	private List<Match> folded(List<Match> matches, Map<Found, Copy> copies,
+			Map<String, Copied> libraries, Set<String> open) {
+		List<Match> kept = new ArrayList<>();
+		for (Match match : matches) {
+			Copy copy = copies.get(match.found);
+			if (copy == null || isNearest(copy)) {
+				kept.add(match);
+			} else {
+				Copied one = libraries.get(copy.library);
+				one.others.add(match);
+				one.shaders.add(copy.project);
 			}
-			Row line = new Row(key, Row.Kind.MORE, Row.Picture.of(opened
-					? Row.Picture.Icon.OPENED
-					: Row.Picture.Icon.CLOSED),
-					words.copies().in(shaders.get(library).size()), null, 0,
-					null, EnumSet.noneOf(Row.Mark.class),
-					EnumSet.noneOf(Row.Action.class));
-			Root root = rows.get(at - 1).found.root;
-			rows.add(at, new Match(new Found(root, null, key, line), 0, 0));
+		}
+		list(libraries);
+		List<Match> rows = new ArrayList<>();
+		for (int i = 0; i < kept.size(); ++i) {
+			Found entry = kept.get(i).found;
+			Copy copy = copies.get(entry);
+			Copy next = i + 1 < kept.size()
+					? copies.get(kept.get(i + 1).found) : null;
+			rows.add(kept.get(i));
+			if (copy == null || next != null &&
+					next.library.equals(copy.library)) {
+				continue;
+			}
+			Copied one = libraries.get(copy.library);
+			if (!one.lined && !one.others.isEmpty()) {
+				one.lined = true;
+				rows.add(new Match(line(one, entry.root, open), 0, 0));
+			}
+		}
+		return rows;
+	}
+
+	private Found line(Copied one, Root root, Set<String> open) {
+		int differ = 0;
+		for (String shader : one.shaders) {
+			differ += Objects.equals(one.files.get(shader),
+					one.files.get(one.nearest.project)) ? 0 : 1;
+		}
+		String key = LINE + one.nearest.library;
+		return new Found(root, null, key, new Row(key, Row.Kind.MORE,
+				Row.Picture.of(open.contains(key)
+						? Row.Picture.Icon.OPENED
+						: Row.Picture.Icon.CLOSED),
+				words.copies().apply(one.shaders.size()),
+				differ > 0 ? words.differ().apply(differ) : null, 0, null,
+				EnumSet.noneOf(Row.Mark.class),
+				EnumSet.noneOf(Row.Action.class)));
+	}
+
+	// The files of each copy with their sizes, as they were listed: no
+	// file is read, so that another text of the same length does not tell.
+	private void list(Map<String, Copied> libraries) {
+		if (libraries.isEmpty()) {
+			return;
+		}
+		for (Found entry : found) {
+			Copy copy = entry.root.explore() || entry.item.folder()
+					? null : copy(entry);
+			Copied one = copy != null ? libraries.get(copy.library) : null;
+			if (one != null && !one.others.isEmpty()) {
+				one.files.computeIfAbsent(copy.project, project ->
+						new HashSet<>()).add(copy.rest + "\0" +
+						entry.item.size());
+			}
+		}
+	}
+
+	// The first of the other copies, and a row for more of them.
+	private List<Row> under(Copied one, String key, int shown,
+			Map<String, byte[]> before) {
+		List<Row> rows = new ArrayList<>();
+		int all = one.others.size();
+		for (Match match : one.others.subList(0, Math.min(shown, all))) {
+			rows.add(row(match.found, before));
+		}
+		if (all > shown) {
+			rows.add(Reading.more(MORE + key, words.more(), words.shownOf(),
+					shown, all));
 		}
 		return rows;
 	}
@@ -496,17 +617,28 @@ public final class Finding {
 	}
 
 	// Ranked; where more comes in, what was shown stays as it stood.
-	private static void sort(List<Match> matches, Map<Found, Integer> was) {
+	private void sort(List<Match> matches, Map<Found, Integer> was,
+			Map<Found, Copy> copies) {
 		Collections.sort(matches, BY_RANK);
 		if (!was.isEmpty()) {
 			Collections.sort(matches, (a, b) -> Integer.compare(
-					rank(was, a), rank(was, b)));
+					rank(was, a, copies), rank(was, b, copies)));
 		}
 	}
 
-	private static int rank(Map<Found, Integer> was, Match match) {
+	// A copy that shows from now on stands where the one before it stood.
+	private int rank(Map<Found, Integer> was, Match match,
+			Map<Found, Copy> copies) {
 		Integer at = was.get(match.found);
+		Copy copy = copies.get(match.found);
+		if (at == null && copy != null && isNearest(copy)) {
+			at = stood.get(copy.library + copy.rest);
+		}
 		return at != null ? at : Integer.MAX_VALUE;
+	}
+
+	private boolean isNearest(Copy copy) {
+		return nearest.get(copy.library).project.equals(copy.project);
 	}
 
 	// As its own folder lists it, named as it stands with the folder it

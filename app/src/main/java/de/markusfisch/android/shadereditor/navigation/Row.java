@@ -43,6 +43,12 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		MORE
 	}
 
+	/** Whether it opens and closes what stands under it. */
+	public boolean opens() {
+		return picture.icon() == Picture.Icon.OPENED ||
+				picture.icon() == Picture.Icon.CLOSED;
+	}
+
 	/** What a level lists together, in this order. */
 	public enum Group {
 		FOLDER,

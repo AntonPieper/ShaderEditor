@@ -948,7 +948,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			bindPicture(item, row.picture());
 			// Its place stays, so that the text lines up with the names.
 			// A line that opens begins where the headings do.
-			boolean opens = opens(row);
+			boolean opens = row.opens();
 			frame.setVisibility(opens
 					? View.GONE
 					: row.kind() == Row.Kind.MORE
@@ -1228,13 +1228,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			return held;
 		}
 
-		private boolean opens(@NonNull Row row) {
-			return row.kind() == Row.Kind.MORE && !row.key().isEmpty();
-		}
-
 		// What starts something else stands out, as a button does.
 		private ColorStateList color(@NonNull Item item, int color) {
-			return item.tap() == Tap.ELSEWHERE || opens(item.row())
+			return item.tap() == Tap.ELSEWHERE || item.row().opens()
 					? MaterialColors.getColorStateList(itemView.getContext(),
 							androidx.appcompat.R.attr.colorPrimary,
 							ColorStateList.valueOf(0))
@@ -1295,7 +1291,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			if (!TextUtils.isEmpty(detail)) {
 				said.add(detail);
 			}
-			String state = opens(row)
+			String state = row.opens()
 					? itemView.getContext().getString(row.picture().icon() ==
 							Row.Picture.Icon.OPENED
 							? R.string.a11y_expanded

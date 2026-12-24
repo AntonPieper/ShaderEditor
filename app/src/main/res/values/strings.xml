@@ -471,6 +471,10 @@
 		<item quantity="one">Also in %d other shader</item>
 		<item quantity="other">Also in %d other shaders</item>
 	</plurals>
+	<plurals name="nav_search_differ">
+		<item quantity="one">%d of them is different</item>
+		<item quantity="other">%d of them are different</item>
+	</plurals>
 	<plurals name="nav_search_unread">
 		<item quantity="one">%d folder could not be read</item>
 		<item quantity="other">%d folders could not be read</item>
