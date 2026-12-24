@@ -897,13 +897,18 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	}
 
 	public void setText(String text) {
+		setText(new Document(Text.of(text == null ? "" : text)));
+	}
+
+	/** Show text as a shader of the database, once prepare has made it. */
+	public void setText(@NonNull Document text) {
 		if (editor == null) {
-			pendingText = text;
+			pendingText = text.text().toString();
 			pendingDocument = null;
 			return;
 		}
 		clearError();
-		editor.setText(text == null ? "" : text);
+		editor.setText(text);
 	}
 
 	/**
@@ -931,14 +936,16 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	/**
 	 * Run shown, which shows document, once what is seen of it first is made;
-	 * at once where nothing is to be made.
+	 * at once where nothing is to be made. The text before stays until then,
+	 * and shown always runs, also after others that were asked for later.
+	 * line is where a jump goes to in it, or -1.
 	 */
 	public void prepare(@NonNull Document document, @NonNull Syntax syntax,
-			@Nullable int[] scroll, @NonNull Runnable shown) {
+			@Nullable int[] scroll, int line, @NonNull Runnable shown) {
 		if (editor == null) {
 			shown.run();
 		} else {
-			editor.prepare(document, syntax, scroll, shown);
+			editor.prepare(document, syntax, scroll, line, shown);
 		}
 	}
 

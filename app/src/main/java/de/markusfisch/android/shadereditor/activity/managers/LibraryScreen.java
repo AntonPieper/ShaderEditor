@@ -2607,13 +2607,12 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	// As when another shader is chosen: what was typed is saved first.
+	// One asked for before no longer comes.
 	private void leaveNotMoved() {
-		if (open == shaderManager) {
-			if (shaderManager.isModified()) {
-				shaderManager.saveShader();
-			}
-			shaderManager.deselect();
+		if (open == shaderManager && shaderManager.isModified()) {
+			shaderManager.saveShader();
 		}
+		shaderManager.deselect();
 	}
 
 	private void showOpenTitle() {

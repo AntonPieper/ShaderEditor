@@ -722,10 +722,11 @@ public class CodeView extends View {
 	 *
 	 * @param scroll what scroll() returned when it was left, or null for
 	 *               where its caret is
+	 * @param line   where a jump goes to in it instead, or -1
 	 */
 	public void prepare(@NonNull Document document, @NonNull Syntax syntax,
-			@Nullable int[] scroll, @NonNull Runnable shown) {
-		docs.ahead(document, syntax, scroll != null
+			@Nullable int[] scroll, int line, @NonNull Runnable shown) {
+		docs.ahead(document, syntax, line > -1 ? line : scroll != null
 				? scroll[1] / Math.max(1, scroll[2] >> 1)
 				: document.text().lineOf(document.selection().head()), shown);
 	}
@@ -1239,7 +1240,6 @@ public class CodeView extends View {
 					to[1] / appearance.lineHeight, null);
 		}
 		caretIntoViewWhenLaidOut = (to[2] & 1) != 0;
-		docs.prepare();
 	}
 
 	// x, y as if every line were as high as the others and, in one number,
@@ -1841,14 +1841,11 @@ public class CodeView extends View {
 		if (document == null) {
 			return;
 		}
-		boolean recorded = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-				canvas.isHardwareAccelerated();
 		if (docs.isWaiting()) {
-			if (recorded) {
-				drawLast(canvas);
-			}
 			return;
 		}
+		boolean recorded = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+				canvas.isHardwareAccelerated();
 		if (recorded) {
 			drawRecorded(canvas);
 		} else {
@@ -1856,20 +1853,6 @@ public class CodeView extends View {
 		}
 		drawCaret(canvas);
 		drawHandles(canvas);
-	}
-
-	// What was shown before, while the text now is made ready; nothing for
-	// the first.
-	@RequiresApi(Build.VERSION_CODES.Q)
-	private void drawLast(Canvas canvas) {
-		RenderNode node = (RenderNode) content;
-		if (node != null && node.hasDisplayList() &&
-				node.getWidth() == getWidth() &&
-				node.getHeight() == getHeight()) {
-			node.setPosition(getScrollX(), getScrollY(),
-					getScrollX() + getWidth(), getScrollY() + getHeight());
-			canvas.drawRenderNode(node);
-		}
 	}
 
 	@RequiresApi(Build.VERSION_CODES.Q)
