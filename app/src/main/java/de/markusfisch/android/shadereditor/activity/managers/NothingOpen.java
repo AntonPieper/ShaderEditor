@@ -5,9 +5,10 @@ import androidx.annotation.Nullable;
 
 /**
  * Nothing is open: where the shaders are files, before the library is
- * known, between two files, and in a library without one. Nothing is
- * typed, saved, copied, deleted, shared, run or offered. A state of its
- * own, so that no database shader has to stand in for it.
+ * known, before the file open last is back, between two files, and in a
+ * library without one. Nothing is typed, saved, copied, deleted, shared,
+ * run or offered. A state of its own, so that no database shader has to
+ * stand in for it.
  */
 public final class NothingOpen implements OpenItem {
 	@NonNull
@@ -15,16 +16,10 @@ public final class NothingOpen implements OpenItem {
 	@NonNull
 	private final OpenState state;
 
-	// title: what the toolbar says; kind: NOTHING, STARTING or MOVING.
-	public NothingOpen(@NonNull String title, @NonNull OpenState.Kind kind) {
+	// title: what the toolbar says; state: why, or the file coming back.
+	public NothingOpen(@NonNull String title, @NonNull OpenState state) {
 		this.title = title;
-		state = switch (kind) {
-			case NOTHING -> OpenState.NOTHING;
-			case STARTING -> OpenState.STARTING;
-			case MOVING -> OpenState.MOVING;
-			default -> throw new IllegalArgumentException(
-					kind + " has something open");
-		};
+		this.state = state;
 	}
 
 	// Kept when the screen is made again.
@@ -34,7 +29,7 @@ public final class NothingOpen implements OpenItem {
 	}
 
 	public boolean waits() {
-		return state.showsLibrary();
+		return state.showsLibrary() || state.isFile();
 	}
 
 	@NonNull

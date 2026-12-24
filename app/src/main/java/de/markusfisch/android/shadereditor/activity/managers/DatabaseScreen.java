@@ -100,6 +100,7 @@ public final class DatabaseScreen implements ShaderScreen {
 
 	@Override
 	public void onPostCreate() {
+		showTitle();
 	}
 
 	@Override

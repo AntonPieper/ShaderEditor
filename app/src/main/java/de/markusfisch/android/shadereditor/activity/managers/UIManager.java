@@ -527,10 +527,6 @@ public class UIManager implements PassesSheet.Line,
 	}
 
 	@NonNull
-	public CharSequence getToolbarTitle() {
-		return title;
-	}
-
 	/**
 	 * Show the title, with a dot after it while there are unsaved
 	 * changes. The dot has a slot of its own: a long name is shortened

@@ -138,13 +138,6 @@ public final class ProjectFileManager {
 				float speed, @NonNull Runnable given);
 	}
 
-
-	// For the file in the editor before the screen was made again, once it
-	// shows.
-	private record Kept(@NonNull String key, @NonNull ProjectPath path,
-			float quality) {
-	}
-
 	@NonNull
 	private final AppCompatActivity activity;
 	@NonNull
@@ -213,8 +206,6 @@ public final class ProjectFileManager {
 	private Snackbar loading;
 	@Nullable
 	private String key;
-	@Nullable
-	private Kept keptQuality;
 	// Until it is known whether it can run.
 	@Nullable
 	private ProjectPath deciding;
@@ -275,29 +266,43 @@ public final class ProjectFileManager {
 			return;
 		}
 		OpenProject project = shown.getProject();
-		Document document = null;
-		if (project.document(path) != null) {
-			// Showing may drop the file left from memory.
-			keepPlace();
-			document = project.show(path);
-		}
-		if (document == null) {
-			open(key, path, shown.isSingle(), false, null, () -> {
+		if (!showNow(key, project, path, shown.isSingle(), false, 1f)) {
+			open(key, path, shown.isSingle(), false, 1f, null, () -> {
 				project.forget(path);
 				listener.onChanged();
 			});
-			return;
+		}
+	}
+
+	// With no reading of its text; false when its document is not in memory.
+	private boolean showNow(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, boolean single, boolean tapped,
+			float quality) {
+		if (project.document(path) == null) {
+			return false;
+		}
+		// Showing may drop the file left from memory.
+		keepPlace();
+		Document document = project.show(path);
+		if (document == null) {
+			return false;
 		}
 		++asked;
 		line = 0;
 		arrived();
 		// show() lets go of the file left, which is of the same project.
 		holds.hold(project);
-		show(key, project, path, document, shown.isSingle(), false);
+		show(key, project, path, document, single, tapped, quality);
 		// Another app may have written it: read again behind the text shown,
 		// as every opening does. What is found shows as changes do.
+		ProjectFile shown = file;
+		int revision = document.revision();
 		project.load(path, ProjectStore.UNKNOWN, problem -> {
+			if (file == shown && document.revision() != revision) {
+				run(false, true);
+			}
 		});
+		return true;
 	}
 
 	// The library, whose root files are shaders, is known. A screen made
@@ -367,14 +372,14 @@ public final class ProjectFileManager {
 			boolean single, boolean tapped, @Nullable Runnable made) {
 		// A file asked for that is not the one shown before: something else
 		// is shown.
-		open(key, path, single, tapped, made,
+		open(key, path, single, tapped, 1f, made,
 				tapped ? null : listener::onGone);
 	}
 
 	// made runs once it opens and failed when it cannot, unless null.
 	private void open(@NonNull String key, @NonNull ProjectPath path,
-			boolean single, boolean tapped, @Nullable Runnable made,
-			@Nullable Runnable failed) {
+			boolean single, boolean tapped, float quality,
+			@Nullable Runnable made, @Nullable Runnable failed) {
 		int ask = ++asked;
 		line = 0;
 		arrived();
@@ -413,7 +418,7 @@ public final class ProjectFileManager {
 				if (made != null) {
 					made.run();
 				}
-				show(key, project, path, document, single, tapped);
+				show(key, project, path, document, single, tapped, quality);
 			});
 		});
 	}
@@ -454,17 +459,12 @@ public final class ProjectFileManager {
 
 	private void show(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull Document document,
-			boolean single, boolean tapped) {
+			boolean single, boolean tapped, float quality) {
 		leave();
 		this.key = key;
 		ProjectFile shown = new ProjectFile(activity, project, path, single,
 				() -> holds.projects().isLibrary(key), listener);
-		Kept kept = keptQuality;
-		keptQuality = null;
-		if (kept != null && kept.key().equals(key) &&
-				kept.path().equals(path)) {
-			shown.setQuality(kept.quality());
-		}
+		shown.setQuality(quality);
 		file = shown;
 		noteOpen();
 		heard = last(project.events(0));
@@ -858,24 +858,21 @@ public final class ProjectFileManager {
 		return saved.getPath().equals(deciding) ? state.undecided() : state;
 	}
 
-	// Open the file state names, as it was before the screen was made again.
+	// Show the file of state as it was before the screen was made again: now
+	// while the screen's model has it open, as over a turn, else it is
+	// opened again.
 	public void restore(@NonNull OpenState state) {
-		var parsed = state.isFile() && state.path() != null
-				? ProjectPath.parse(state.path())
-				: null;
-		String restored = state.key();
-		if (parsed == null || !parsed.isSuccess() || restored == null) {
-			listener.onGone();
-			return;
-		} else if (held(restored, parsed.value())) {
+		String key = state.key();
+		ProjectPath path = ProjectPath.parse(state.path()).value();
+		if (held(key, path)) {
 			return;
 		}
-		if (state.kind() == OpenState.Kind.FILE) {
-			keptQuality = new Kept(restored, parsed.value(),
-					state.quality());
+		OpenProject project = holds.held(key);
+		if (project == null || !showNow(key, project, path, state.single(),
+				state.tapped(), state.quality())) {
+			open(key, path, state.single(), state.tapped(), state.quality(),
+					null, listener::onGone);
 		}
-		open(restored, parsed.value(), state.single(), state.tapped(),
-				null);
 	}
 
 	public void destroy() {

@@ -3,10 +3,12 @@ package de.markusfisch.android.shadereditor.activity;
 import android.app.Application;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.lifecycle.viewmodel.ViewModelInitializer;
 
+import de.markusfisch.android.shadereditor.activity.managers.OpenState;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -28,6 +30,8 @@ public final class ScreenModel extends ViewModel {
 
 	@NonNull
 	private final ProjectHolds.Shared holds;
+	@Nullable
+	private OpenState opened;
 
 	public ScreenModel(@NonNull ProjectHolds.Shared holds) {
 		this.holds = holds;
@@ -36,6 +40,19 @@ public final class ScreenModel extends ViewModel {
 	@NonNull
 	public ProjectHolds.Shared holds() {
 		return holds;
+	}
+
+	/**
+	 * What the screen before had open as it went, or null for the first:
+	 * only that one reads what a process that ended has saved.
+	 */
+	@Nullable
+	public OpenState opened() {
+		return opened;
+	}
+
+	public void setOpened(@NonNull OpenState opened) {
+		this.opened = opened;
 	}
 
 	@Override

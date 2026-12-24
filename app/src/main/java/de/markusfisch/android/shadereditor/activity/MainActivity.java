@@ -55,7 +55,6 @@ import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.TuningBar;
 
 public class MainActivity extends AppCompatActivity {
-	private static final String TOOLBAR_TITLE = "toolbar_title";
 	private static final String CODE_TYPING = "code_typing";
 	private static final String KEYBOARD_OPEN = "keyboard_open";
 	private static final String CRASH_RECOVERY_COMMENT = """
@@ -328,7 +327,6 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onSaveInstanceState(@NonNull Bundle state) {
 		screen.onSaveInstanceState(state);
-		state.putCharSequence(TOOLBAR_TITLE, uiManager.getToolbarTitle());
 		if (findBar != null) {
 			findBar.save(state);
 		}
@@ -421,16 +419,7 @@ public class MainActivity extends AppCompatActivity {
 
 	@Override
 	protected void onPostCreate(Bundle state) {
-		// Activity.onPostCreate() sets the toolbar to the activity label,
-		// which would replace a title set in onCreate(), for example the
-		// name of an opened file.
-		CharSequence title = state != null
-				? state.getCharSequence(TOOLBAR_TITLE)
-				: uiManager.getToolbarTitle();
 		super.onPostCreate(state);
-		uiManager.setToolbarTitle(title, screen.open().getSubtitle(),
-				screen.open().getShorterSubtitles(),
-				screen.open().isModified());
 		screen.onPostCreate();
 		if (state != null && !keyboardOpen) {
 			SoftKeyboard.keepClosed(getWindow());

@@ -123,6 +123,18 @@ public final class ProjectHolds {
 		}
 	}
 
+	// The project of id while it is open here, also as the screen before
+	// left it, or null.
+	@Nullable
+	OpenProject held(@NonNull String id) {
+		for (OpenProject project : shared.held.keySet()) {
+			if (project.id().equals(id)) {
+				return project;
+			}
+		}
+		return null;
+	}
+
 	// Opened elsewhere, such as through the picker.
 	public void hold(@NonNull OpenProject project) {
 		Held held = shared.held.get(project);
