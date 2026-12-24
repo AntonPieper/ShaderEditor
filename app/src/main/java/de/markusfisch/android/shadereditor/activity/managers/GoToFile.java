@@ -393,7 +393,7 @@ final class GoToFile {
 				holds.release(before);
 			}
 			FolderSource.Looks looks = browser.looks(id);
-			Set<String> unsaved = FolderSource.paths(project.unsaved());
+			Set<String> unsaved = FolderSource.paths(project.stuck());
 			Set<String> outside = FolderSource.paths(
 					project.conflicts().keySet());
 			Set<String> passes = FolderListing.passes(

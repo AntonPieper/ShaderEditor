@@ -122,6 +122,8 @@ public final class ProjectFile implements OpenItem {
 	private final Library library;
 	private float quality = 1f;
 	private boolean toldReadOnly;
+	// What the last save after a pause said, not said again by the next.
+	private List<String> toldPaused = List.of();
 	private boolean drawing;
 
 	// single: the project is a single file rather than a folder; library:
@@ -216,6 +218,11 @@ public final class ProjectFile implements OpenItem {
 		return project.unsaved().contains(path);
 	}
 
+	// Unsaved, and no save by itself will change that.
+	public boolean isStuck() {
+		return project.stuck().contains(path);
+	}
+
 	@Override
 	public void onTextModified() {
 		listener.onChanged();
@@ -256,7 +263,13 @@ public final class ProjectFile implements OpenItem {
 			if (problem != null) {
 				listener.onFailed(context.getString(R.string.file_problem,
 						path.toString(), problem));
-			} else if (done != null) {
+				return;
+			}
+			if (choice == OpenProject.Choice.KEEP) {
+				// Kept is written: nothing else asks for it.
+				save(true);
+			}
+			if (done != null) {
 				done.run();
 			}
 		};
@@ -315,6 +328,21 @@ public final class ProjectFile implements OpenItem {
 	// or reloaded.
 	@Override
 	public void save(boolean explicit) {
+		save(explicit, false);
+	}
+
+	/**
+	 * Save after a pause in typing, where a write replaces the file in one
+	 * step: the library. Another app's storage is written in place, may
+	 * send each write over the network, and waits until the file is left.
+	 */
+	public void savePaused() {
+		if (library.is()) {
+			save(false, true);
+		}
+	}
+
+	private void save(boolean explicit, boolean paused) {
 		if (isReadOnly()) {
 			if (explicit && isModified()) {
 				listener.onReadOnly(this);
@@ -334,8 +362,11 @@ public final class ProjectFile implements OpenItem {
 				if (explicit) {
 					listener.onSaved(written.size());
 				}
-			} else {
+			} else if (!paused || !told.equals(toldPaused)) {
 				listener.onFailed(TextUtils.join("\n", told));
+			}
+			if (paused) {
+				toldPaused = told;
 			}
 			listener.onChanged();
 		});

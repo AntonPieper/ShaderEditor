@@ -173,6 +173,7 @@ public class MainMenuManager {
 		setClickListener(R.id.add_uniform, navigationActions::onAddUniform);
 		setClickListener(R.id.load_sample, navigationActions::onLoadSample);
 		if (activity.getResources().getBoolean(R.bool.project_mode)) {
+			view.findViewById(R.id.save_shader).setVisibility(View.GONE);
 			// Releases still show the old screen of examples, with the
 			// book of what is official. Explore holds Community too.
 			MaterialButton explore = view.findViewById(R.id.load_sample);
@@ -259,7 +260,10 @@ public class MainMenuManager {
 		updateExtraKeysToggle(menuView.findViewById(R.id.show_extra_keys_box),
 				ShaderEditorApp.preferences.showExtraKeys());
 
-		offer(menuView, R.id.save_shader, OpenItem.Action.SAVE);
+		// Project mode saves by itself.
+		if (!activity.getResources().getBoolean(R.bool.project_mode)) {
+			offer(menuView, R.id.save_shader, OpenItem.Action.SAVE);
+		}
 		offer(menuView, R.id.duplicate_shader, OpenItem.Action.SAVE_COPY);
 		offer(menuView, R.id.delete_shader, OpenItem.Action.DELETE);
 		menuView.findViewById(R.id.full_screen).setVisibility(

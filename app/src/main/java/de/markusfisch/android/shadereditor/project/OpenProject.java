@@ -263,7 +263,7 @@ public final class OpenProject {
 			long opened, int files) {
 	}
 
-	private record State(Set<ProjectPath> unsaved,
+	private record State(Set<ProjectPath> unsaved, Set<ProjectPath> stuck,
 			Map<ProjectPath, String> conflicts,
 			ProjectPath running, List<Used> used,
 			List<ProjectDiagnostic> diagnostics, String unprotected,
@@ -356,6 +356,9 @@ public final class OpenProject {
 	private Executor executor;
 	private Runnable listener;
 	private Runnable beforeReading;
+	private Runnable paused;
+	private boolean pausing;
+	private int edits;
 	private final List<Event> events = new ArrayList<>();
 	private int moves;
 	private boolean pending;
@@ -617,6 +620,33 @@ public final class OpenProject {
 	 */
 	public void setBeforeReading(Runnable beforeReading) {
 		this.beforeReading = beforeReading;
+	}
+
+	/**
+	 * Run paused on the main thread once no text changed for {@link
+	 * #FLUSH_DELAY}, at most twice as long after the last change; null
+	 * stops it.
+	 */
+	public void setPaused(Runnable paused) {
+		this.paused = paused;
+	}
+
+	// Not with the journal's timer: every build sends the text there and
+	// ends it. One waits at a time, as there.
+	private void awaitPause() {
+		if (paused == null || pausing) {
+			return;
+		}
+		pausing = true;
+		int at = edits;
+		later.post(() -> {
+			pausing = false;
+			if (at != edits) {
+				awaitPause();
+			} else if (paused != null) {
+				paused.run();
+			}
+		}, FLUSH_DELAY);
 	}
 
 	private void beforeReading() {
@@ -1030,6 +1060,22 @@ public final class OpenProject {
 	}
 
 	/**
+	 * The files whose unsaved text no save takes by itself: they cannot be
+	 * written, are in conflict, or their last save failed. Any other goes to
+	 * its file without being asked for.
+	 */
+	public Set<ProjectPath> stuck() {
+		boolean writable = storage().access() == Access.AVAILABLE;
+		Set<ProjectPath> stuck = new HashSet<>();
+		for (FileRecord record : records.values()) {
+			if (writable ? record.stuck() : record.unsaved()) {
+				stuck.add(record.path);
+			}
+		}
+		return stuck;
+	}
+
+	/**
 	 * {@link #persist}, and call done once the journal acknowledged every
 	 * text as it is now and it is durable, or {@link #unprotected} tells
 	 * why not. For when the app goes to the background.
@@ -1075,7 +1121,7 @@ public final class OpenProject {
 	/**
 	 * Save every file with unsaved text, and mark each document saved as it
 	 * was when its text was taken. A file changed elsewhere is saved only
-	 * when explicit and the user chose to keep their edits. A text no file
+	 * when the user chose to keep their edits. A text no file
 	 * can hold, as one with half of a surrogate pair, fails with the place
 	 * of the character and stays unsaved. What is done with each file is
 	 * decided when its save can start, after whatever else worked on it. A
@@ -1235,8 +1281,8 @@ public final class OpenProject {
 
 	/**
 	 * Resolve the conflict of path as the user saw it at revision seen:
-	 * reload the stored text, or keep the unsaved text so the next explicit
-	 * save overwrites that revision. Nothing happens when the file is not in
+	 * reload the stored text, or keep the unsaved text so the next save
+	 * overwrites that revision. Nothing happens when the file is not in
 	 * conflict at seen anymore, or when what storage holds in its place is
 	 * no text: a picture, or a file too large, is neither reloaded nor
 	 * written over by consent.
@@ -1261,7 +1307,6 @@ public final class OpenProject {
 			reload(path, true, seen, done);
 			return;
 		}
-		done.done(null);
 		record.consent(seen);
 		if (record.document() != null) {
 			flush(record);
@@ -1273,6 +1318,7 @@ public final class OpenProject {
 					});
 		}
 		changed();
+		done.done(null);
 	}
 
 	/**
@@ -3335,8 +3381,11 @@ public final class OpenProject {
 						// Closed since.
 					} else if (save.outcome() instanceof Saved saved) {
 						record.adoptSaved(request, saved.revision());
+						record.refused = false;
 					} else if (save.outcome() instanceof Unreadable damage) {
 						record.unread(damage.reason(), damage.damaged());
+					} else if (save.outcome() instanceof Failed) {
+						record.refused = true;
 					} else if (save.found() != null) {
 						record.observe(request, save.found().found(),
 								save.found().revision());
@@ -3386,8 +3435,6 @@ public final class OpenProject {
 			}
 		} else if (record.conflict() != null) {
 			done.done(new Conflict(record.conflict()));
-		} else if (!explicit && record.kept()) {
-			done.done(new Conflict("the file changed elsewhere"));
 		} else {
 			write(record, false, save -> done.done(save.outcome()));
 		}
@@ -3586,6 +3633,8 @@ public final class OpenProject {
 	// since the first one not flushed. A key posts no timer: one waits at a
 	// time, and posts the next when a change came meanwhile.
 	private void schedule(FileRecord record) {
+		++edits;
+		awaitPause();
 		int timer = ++record.timer;
 		if (record.limit == 0) {
 			int limit = record.limit = timer;
@@ -3767,7 +3816,7 @@ public final class OpenProject {
 		for (ProjectPath path : conflicts().keySet()) {
 			conflicts.put(path, seen(path));
 		}
-		return new State(unsaved(), conflicts, running, used,
+		return new State(unsaved(), stuck(), conflicts, running, used,
 				diagnostics, unprotected(), unkept, found, runs, unreadable,
 				moves);
 	}

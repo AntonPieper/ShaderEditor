@@ -125,7 +125,7 @@ This document captures how the app is structured today so you can change it conf
   - Update delay/debounce for shader recompiles.
   - Project mode has one setting `run` in place of the two above, and no `export_tabs` or `use_tab_for_indent` (`Preferences.readOldRun` reads the old ones).
   - Editor styling (font, tab width, ligatures, extra keys, line numbers).
-  - Auto-save, save-on-run, default shader template ID, default wallpaper shader, "show extra keys".
+  - Auto-save and save-on-run (the release only; project mode always saves, UX 5), default shader template ID, default wallpaper shader, "show extra keys".
   - Hide native IME suggestions.
   - Import/export directory preferences (only used for labeling).
 - `PreferencesFragment` (`fragment/PreferencesFragment.java:1`) renders `res/xml/preferences.xml`, requests runtime permissions for file I/O, and wires preference click listeners for import/export, database backup, etc. It also updates preference summaries (shader pickers via `ShaderListPreference`/`ShaderListPreferenceDialogFragment`) and triggers `BatteryLevelReceiver` when save-battery changes.

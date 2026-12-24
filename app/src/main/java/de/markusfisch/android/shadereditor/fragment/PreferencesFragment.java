@@ -190,6 +190,8 @@ public class PreferencesFragment
 			for (String key : new String[]{
 					Preferences.RUN_MODE,
 					Preferences.UPDATE_DELAY,
+					Preferences.AUTO_SAVE,
+					Preferences.SAVE_ON_RUN,
 					Preferences.EXPORT_TABS,
 					Preferences.USE_TAB_FOR_INDENT}) {
 				Objects.requireNonNull((Preference) findPreference(key))

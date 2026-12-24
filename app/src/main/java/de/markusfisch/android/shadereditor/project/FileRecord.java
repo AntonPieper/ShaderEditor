@@ -83,9 +83,10 @@ final class FileRecord {
 	private String base;
 	private Request op;
 	private int tickets;
-	// The user chose to keep the unsaved text over the base, so only an
-	// explicit save writes it.
+	// The user chose to keep the unsaved text over the base.
 	private boolean kept;
+	// The last save of it failed, other than for a conflict.
+	boolean refused;
 	// While UNREADABLE: why, and whether reading again finds the same.
 	private Journaled journal = Journaled.NONE;
 	private String unreadable;
@@ -213,13 +214,15 @@ final class FileRecord {
 		return failure;
 	}
 
-	boolean kept() {
-		return kept;
-	}
-
 	// Also when unsaved text could not be read.
 	boolean unsaved() {
 		return journal == Journaled.UNREADABLE || edited();
+	}
+
+	// Whether no save takes the unsaved text by itself, as far as is known.
+	boolean stuck() {
+		return unsaved() && (refused || unreadable() != null ||
+				conflict() != null || found == FileTexts.Found.UNAVAILABLE);
 	}
 
 	boolean needed() {

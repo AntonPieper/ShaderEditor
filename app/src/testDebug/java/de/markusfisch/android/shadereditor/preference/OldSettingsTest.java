@@ -93,6 +93,23 @@ public class OldSettingsTest {
 		}
 	}
 
+	// The release reads the old values again: they stay as they are.
+	@Test
+	public void itAlwaysSavesWhateverWasSet() {
+		for (boolean set : new boolean[]{false, true}) {
+			stored.edit()
+					.putBoolean(Preferences.AUTO_SAVE, set)
+					.putBoolean(Preferences.SAVE_ON_RUN, set)
+					.commit();
+			Preferences preferences = read();
+			assertTrue(preferences.autoSave() &&
+					preferences.doesSaveOnRun());
+			assertEquals(set, stored.getBoolean(Preferences.AUTO_SAVE, !set));
+			assertEquals(set,
+					stored.getBoolean(Preferences.SAVE_ON_RUN, !set));
+		}
+	}
+
 	// As at a start of the app.
 	private Preferences read() {
 		Preferences preferences = new Preferences();

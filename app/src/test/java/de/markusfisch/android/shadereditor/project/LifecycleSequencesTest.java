@@ -169,8 +169,8 @@ public class LifecycleSequencesTest {
 		/**
 		 * The same, where the user chose to keep their edits, the
 		 * process died, and the other app wrote again before anything
-		 * was saved. With AUTOSAVE, the save nobody asked for: it never
-		 * uses the consent, and no save writes over the second text.
+		 * was saved. With AUTOSAVE, the save nobody asked for: no save
+		 * writes over the second text.
 		 */
 		KEPT_THEN_CHANGED(4, 3989),
 		/**

@@ -393,9 +393,7 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onAdded(@NonNull String key,
 							@NonNull ProjectPath path) {
-						if (ShaderEditorApp.preferences.autoSave()) {
-							open.save(false);
-						}
+						open.save(false);
 						if (shares) {
 							shares = false;
 							writes = key + "/" + path;
@@ -409,9 +407,7 @@ public final class LibraryScreen implements ShaderScreen {
 							@NonNull ProjectPath path,
 							@NonNull OpenProject.Moment moment,
 							@NonNull List<ProjectPath> copied) {
-						if (ShaderEditorApp.preferences.autoSave()) {
-							open.save(false);
-						}
+						open.save(false);
 						files.showCopy(key, path, () -> {
 							// Open until its files were read again.
 							OpenProject original = moment.project();
@@ -845,9 +841,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (files.isTuning() || pausedTuning) {
 			pausedTuning = false;
 			files.endTuning(true);
-			if (ShaderEditorApp.preferences.autoSave()) {
-				open.save(false);
-			}
+			open.save(false);
 		}
 	}
 
@@ -1761,9 +1755,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (from != null) {
 			back.follow(from);
 		}
-		if (ShaderEditorApp.preferences.autoSave()) {
-			open.save(false);
-		}
+		open.save(false);
 		files.open(key, path, single);
 	}
 
@@ -1795,9 +1787,7 @@ public final class LibraryScreen implements ShaderScreen {
 		eye.follow(key + "/" + path);
 		pageState = BundleCompat.getParcelable(page, PAGE_STATE,
 				Parcelable.class);
-		if (ShaderEditorApp.preferences.autoSave()) {
-			open.save(false);
-		}
+		open.save(false);
 		files.open(key, ProjectPath.parse(path).value(),
 				page.getBoolean(PAGE_SINGLE));
 	}
@@ -1829,16 +1819,16 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public void onOpenShader(long id) {
-						if (ShaderEditorApp.preferences.autoSave()) {
-							open.save(false);
-						}
+						open.save(false);
 						shaderManager.selectShader(id);
 					}
 
-					// As Done does: the bar is not used under it.
+					// As Done does: the bar is not used under it. What the
+					// drawer lists, deletes or commits is what was typed.
 					@Override
 					public void onOpening() {
 						files.endTuning(true);
+						open.save(false);
 					}
 
 					@Override
@@ -2333,8 +2323,7 @@ public final class LibraryScreen implements ShaderScreen {
 				? activity.getString(R.string.library_not_moved_line)
 				: open.getSubtitle();
 		uiManager.setToolbarTitle(open.getTitle(), subtitle,
-				open.getShorterSubtitles(),
-				open.isModified());
+				open.getShorterSubtitles(), edited != null && edited.isStuck());
 	}
 
 	// The snackbar's action, some time after it was offered: what runs may
@@ -2605,9 +2594,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	private void runFile() {
 		host.clearErrors();
-		if (ShaderEditorApp.preferences.doesSaveOnRun()) {
-			open.save(false);
-		}
+		open.save(false);
 		runHeld();
 	}
 

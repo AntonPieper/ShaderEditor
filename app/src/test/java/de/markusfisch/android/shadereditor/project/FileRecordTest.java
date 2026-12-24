@@ -339,7 +339,6 @@ public class FileRecordTest {
 		record.recover(new Journal.Header(record.path, "r1", true, "r1"),
 				FileTexts.Found.SAME, "r1");
 		assertTrue(record.edited());
-		assertTrue(record.kept());
 		assertTrue(record.journaled());
 		assertNull(record.flush());
 
@@ -348,7 +347,6 @@ public class FileRecordTest {
 		record.end(check);
 
 		assertFalse(record.edited());
-		assertFalse(record.kept());
 		assertTrue(record.needed());
 		FileRecord.Flush remove = record.flush();
 		assertTrue(remove.removes());

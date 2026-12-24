@@ -621,7 +621,7 @@ final class FolderSource {
 								? ordered.sections()
 								: List.of(), used, running(),
 						this::runs, !file && writable.contains(path),
-						writableRead(), movable, unsaved(), outside(), gone(),
+						writableRead(), movable, stuck(), outside(), gone(),
 						failed(),
 						decoration != null ? decoration.mounts() : List.of(),
 						decoration != null ? decoration.places() : List.of(),
@@ -693,7 +693,7 @@ final class FolderSource {
 			FolderListing.Facts facts = new FolderListing.Facts(level,
 					Order.CHANGED, Reading.started(), pictures, wallpaper,
 					null, null, List.of(), List.of(), running(), this::runs,
-					false, writableRead(), movable, unsaved(), outside(),
+					false, writableRead(), movable, stuck(), outside(),
 					gone(), failed(), List.of(), List.of(), holdings);
 			for (Listing.Section section : latest.sections(
 					holdings.shown(), 0, holdings.pictures(), words,
@@ -993,10 +993,10 @@ final class FolderSource {
 		return project != null ? paths(project.failed()) : Set.of();
 	}
 
-	// The files with unsaved text, by their paths.
+	// The files whose unsaved text no save takes by itself.
 	@NonNull
-	Set<String> unsaved() {
-		return project != null ? paths(project.unsaved()) : Set.of();
+	private Set<String> stuck() {
+		return project != null ? paths(project.stuck()) : Set.of();
 	}
 
 	@NonNull

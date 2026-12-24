@@ -4077,8 +4077,7 @@ public class OpenProjectTest {
 		write("a.glsl", "theirs 2");
 		shown(restarted, "a.glsl");
 
-		// An auto-save never uses the consent, and an explicit save
-		// finds a revision nobody consented to.
+		// Any save finds a revision nobody consented to.
 		assertTrue(save(restarted, false).get(a) instanceof Conflict);
 		assertEquals("theirs 2", read("a.glsl"));
 		assertTrue(save(restarted, true).get(a) instanceof Conflict);
@@ -4086,9 +4085,7 @@ public class OpenProjectTest {
 		assertNotNull(restarted.conflict(a));
 		// Asked again, for what is there now.
 		restarted.resolve(a, OpenProject.Choice.KEEP, restarted.seen(a));
-		assertTrue(save(restarted, false).get(a) instanceof Conflict);
-		assertEquals("theirs 2", read("a.glsl"));
-		assertTrue(save(restarted, true).get(a) instanceof Saved);
+		assertTrue(save(restarted, false).get(a) instanceof Saved);
 		assertEquals("mine", read("a.glsl"));
 	}
 
@@ -4218,20 +4215,64 @@ public class OpenProjectTest {
 	}
 
 	@Test
-	public void keepsEditsUntilAnExplicitSave() throws IOException {
+	public void keptEditsAreWrittenByAnySave() throws IOException {
 		OpenProject project = editedElsewhere();
 
 		project.resolve(path("a.glsl"), OpenProject.Choice.KEEP,
 				project.seen(path("a.glsl")));
 
 		assertTrue(project.conflicts().isEmpty());
-		assertTrue(save(project, false).get(path("a.glsl")) instanceof
-				Conflict);
-		assertTrue(project.document(path("a.glsl")).isModified());
-		assertEquals("theirs", read("a.glsl"));
-		assertTrue(save(project, true).get(path("a.glsl")) instanceof Saved);
+		assertTrue(save(project, false).get(path("a.glsl")) instanceof Saved);
 		assertEquals("mine", read("a.glsl"));
 		assertTrue(project.unsaved().isEmpty());
+	}
+
+	@Test
+	public void onlyTextNoSaveTakesByItselfIsStuck() throws IOException {
+		OpenProject project = open();
+		ProjectPath a = path("a.glsl");
+		Document document = shown(project, "a.glsl", "stored");
+		document.replace(0, 0, Text.of("typed "));
+		assertEquals(Set.of(a), project.unsaved());
+		assertEquals(Set.of(), project.stuck());
+
+		// No file can hold it.
+		document.replace(0, 0, Text.of("\ud800"));
+		assertTrue(save(project, false).get(a) instanceof Failed);
+		assertEquals(Set.of(a), project.stuck());
+		document.replace(0, 1, Text.of(""));
+		assertTrue(save(project, false).get(a) instanceof Saved);
+		assertEquals(Set.of(), project.stuck());
+
+		document.replace(0, 0, Text.of("mine "));
+		write("a.glsl", "theirs");
+		refresh(project);
+		assertEquals(Set.of(a), project.stuck());
+		project.resolve(a, OpenProject.Choice.KEEP, project.seen(a));
+		assertEquals(Set.of(), project.stuck());
+	}
+
+	@Test
+	public void aPauseInTypingIsToldOnce() throws IOException {
+		OpenProject project = open();
+		Document document = shown(project, "a.glsl", "stored");
+		int[] paused = {0};
+		project.setPaused(() -> ++paused[0]);
+		document.replace(0, 0, Text.of("x"));
+		document.replace(0, 0, Text.of("y"));
+		assertEquals(0, paused[0]);
+		while (steps.later.size() > 0) {
+			steps.later.run();
+			settle();
+		}
+		assertEquals(1, paused[0]);
+		project.setPaused(null);
+		document.replace(0, 0, Text.of("z"));
+		while (steps.later.size() > 0) {
+			steps.later.run();
+			settle();
+		}
+		assertEquals(1, paused[0]);
 	}
 
 	@Test
@@ -4256,9 +4297,6 @@ public class OpenProjectTest {
 
 		assertTrue(restarted.conflicts().isEmpty());
 		assertTrue(save(restarted, false).get(path("a.glsl")) instanceof
-				Conflict);
-		assertEquals("theirs", read("a.glsl"));
-		assertTrue(save(restarted, true).get(path("a.glsl")) instanceof
 				Saved);
 		assertEquals("mine", read("a.glsl"));
 		assertTrue(kept().isEmpty());
