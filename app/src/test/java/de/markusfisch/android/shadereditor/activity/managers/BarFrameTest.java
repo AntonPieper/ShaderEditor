@@ -623,6 +623,24 @@ public class BarFrameTest {
 		}
 	}
 
+	// The keyboard asked for before comes while a finger pulls.
+	@Test
+	public void aPullTheKeyboardCutsOffGoesBack() {
+		ReflectionHelpers.setField(field(screen.get(), "shaderViewManager"),
+				"rate", 10);
+		pull(.5f, false);
+		assertTrue(yields());
+		keyboard(true);
+		assertFalse(yields());
+		assertFalse(sheet().isOpen());
+		assertEquals(1, view(R.id.main_layout).getAlpha(), 0);
+		keyboard(false);
+		assertTrue(view(R.id.shader_bar).isShown());
+		assertEquals(closedTop(), view(R.id.shader_sheet).getTop());
+		openSheet();
+		assertEquals(openTop(), view(R.id.shader_sheet).getTop());
+	}
+
 	private boolean yields() {
 		return field(view(R.id.preview), "yields");
 	}

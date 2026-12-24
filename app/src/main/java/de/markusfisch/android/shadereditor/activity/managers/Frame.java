@@ -62,6 +62,10 @@ public interface Frame extends PassesSheet.Line {
 	default void changed() {
 	}
 
+	/** What runs drew its first picture: more can be done with it now. */
+	default void drawn() {
+	}
+
 	/**
 	 * Whether the text of the file shown cannot change the picture: it
 	 * stands on an opaque ground while it is shown.
