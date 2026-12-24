@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
@@ -401,11 +402,33 @@ public class StateFromFileTest extends StateFixture {
 		assertNotNull(engine.state(bytes));
 		assertEquals(R.string.state_too_large, assertThrows(
 				StateRefused.class, () -> engine.state(bytes - 1)).text);
-		// Paused, it is two frames.
+	}
+
+	// A pause keeps more in memory: the pictures of all passes, and what
+	// they were drawn from.
+	@Test
+	public void savedUnderAPauseIsAsSavedWhileRunning() throws Exception {
+		show(sim(""), 3);
+		var pixels = write("rgba8", completed());
+		var running = engine.state();
 		engine.setPaused(true);
 		frame();
-		assertThrows(StateRefused.class, () -> engine.state(bytes));
-		assertNotNull(engine.state(bytes * 2));
+		var paused = engine.state();
+		assertEquals(1, paused.pasts().size());
+		assertEquals(running.bytes(), paused.bytes());
+		var was = running.pasts().get(0);
+		var is = paused.pasts().get(0);
+		assertEquals(was.file(), is.file());
+		assertNull(is.older());
+		assertArrayEquals(was.completed(), is.completed());
+		assertEquals(running.clocks.keySet(), paused.clocks.keySet());
+
+		var before = last("state");
+		var file = save();
+		engine.setPaused(false);
+		frames(4);
+		start(file);
+		assertGoesOn("rgba8", before, pixels);
 	}
 
 	@Test
