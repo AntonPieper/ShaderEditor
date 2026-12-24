@@ -342,13 +342,6 @@ public class NavigationDrawer implements ShaderList {
 					}
 
 					@Override
-					public void showNew(@NonNull String key,
-							@NonNull ProjectPath folder) {
-						NavigationDrawer.this.showNew(Level.folder(key,
-								folder.toString()), NewSheet.Kind.EMPTY);
-					}
-
-					@Override
 					public void changed(@NonNull String key,
 							@NonNull ProjectPath path) {
 						reread(key, path);
@@ -1007,11 +1000,7 @@ public class NavigationDrawer implements ShaderList {
 				List<Item> items = Item.of(listing, level, browser.mounts(),
 						listed(open), listed(running), used);
 				// What Go to file finds has no menu.
-				adapter.setItems(level.key() == null || isSearching()
-						? items
-						: FileActions.inserting(items,
-								host.edited(level.key())), true,
-						listing.notice());
+				adapter.setItems(items, true, listing.notice());
 				restoreReadme();
 			}
 
@@ -2139,25 +2128,20 @@ public class NavigationDrawer implements ShaderList {
 				case RUN -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_run_this_file)
 						.setIcon(R.drawable.ic_play_arrow);
-				case INSERT -> rowMenu.add(Menu.NONE, action.ordinal(),
-						Menu.NONE, R.string.nav_insert_texture)
-						.setIcon(R.drawable.ic_texture_add);
-				case NEW_HERE -> {
+				case RENAME -> {
 					rowMenu.add(Menu.NONE, action.ordinal(), Menu.NONE,
-							R.string.nav_new_file_here)
-							.setIcon(R.drawable.ic_add);
-					if (git != null && browser.folder() != null &&
+							R.string.nav_rename).setIcon(R.drawable.ic_edit);
+					if (row.kind() == Row.Kind.FOLDER && git != null &&
+							browser.folder() != null &&
 							projects.isLibrary(browser.folder().key())) {
 						git.addPull(rowMenu, row.key(), browser.level());
 					}
 				}
-				case RENAME -> rowMenu.add(Menu.NONE, action.ordinal(),
-						Menu.NONE, R.string.nav_rename).setIcon(R.drawable.ic_edit);
 				case MOVE -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_move)
 						.setIcon(R.drawable.ic_file_move);
-				case DUPLICATE -> rowMenu.add(Menu.NONE, action.ordinal(),
-						Menu.NONE, R.string.nav_duplicate)
+				case SAVE_COPY -> rowMenu.add(Menu.NONE, action.ordinal(),
+						Menu.NONE, R.string.duplicate_shader)
 						.setIcon(R.drawable.ic_content_copy);
 				case DELETE -> addDestructive(rowMenu, action.ordinal(),
 						R.string.nav_delete, R.drawable.ic_delete);
@@ -2177,8 +2161,6 @@ public class NavigationDrawer implements ShaderList {
 			Row.Action action = Row.Action.values()[menuItem.getItemId()];
 			if (action == Row.Action.REMOVE) {
 				remove(row.key(), row.name());
-			} else if (action == Row.Action.INSERT) {
-				imageSheets.insert(browser.folder(), row);
 			} else {
 				source().act(row, action);
 			}

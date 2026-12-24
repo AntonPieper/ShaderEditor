@@ -42,7 +42,6 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
-import de.markusfisch.android.shadereditor.fragment.ListedErrors;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -809,8 +808,7 @@ public final class LibraryScreen implements ShaderScreen {
 		// What was looked at is what the next start shows. A Markdown page
 		// is its file's alone, so it leaves what was kept; a process ended
 		// before this leaves what the stop before kept.
-		if (open.hasText() && !editorFragment.hasPage() &&
-				ShaderEditorApp.preferences.doesRunInBackground()) {
+		if (open.hasText() && !editorFragment.hasPage()) {
 			holds.projects().keepCodeHidden(!editorFragment.isCodeVisible());
 		}
 		passes.onStop();
@@ -845,7 +843,7 @@ public final class LibraryScreen implements ShaderScreen {
 	public void onResume() {
 		shaderListManager.loadShadersAsync();
 		shaderManager.setResumed(true);
-		guard.setDraws(ShaderEditorApp.preferences.doesRunInBackground());
+		guard.setDraws(true);
 	}
 
 	@Override
@@ -1056,11 +1054,6 @@ public final class LibraryScreen implements ShaderScreen {
 			return;
 		}
 		closeAdjust();
-		if (!ShaderEditorApp.preferences.doesRunInBackground()) {
-			// Only a picture behind the code can show the number.
-			Message.show(activity, R.string.file_runs_behind_code);
-			return;
-		}
 		TunedPlace place = files.numberAtCaret();
 		if (place == null) {
 			return;
@@ -1493,20 +1486,7 @@ public final class LibraryScreen implements ShaderScreen {
 		} else if (ShaderEditorApp.preferences.doesRunOnChange() &&
 				open.hasText()) {
 			shaderViewManager.setShader(text.toString(), open.getQuality());
-		} else if (open instanceof ProjectFile &&
-				!ShaderEditorApp.preferences.doesRunInBackground() &&
-				editorFragment.getListedState() !=
-						ListedErrors.State.UNKNOWN) {
-			forgetUnbuiltErrors();
 		}
-	}
-
-	// In this run mode no build of a folder's file follows: what the last
-	// one found is not of the text there now.
-	private void forgetUnbuiltErrors() {
-		forgetErrors();
-		host.clearErrors();
-		editorFragment.highlightErrors();
 	}
 
 	@Override
@@ -1624,9 +1604,7 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onEye(boolean hidden) {
 						// Where the screen comes back, it keeps its own.
-						if (hidden && restored == null &&
-								ShaderEditorApp.preferences
-										.doesRunInBackground()) {
+						if (hidden && restored == null) {
 							eye.restore("");
 						}
 					}
@@ -2011,11 +1989,9 @@ public final class LibraryScreen implements ShaderScreen {
 				file.setDrawing(drawing);
 				showOpen();
 				settlePasses(file);
-				// The last build's, until the next one reports; that runs where the
-				// picture runs behind the code.
+				// The last build's, until the next one reports.
 				editorFragment.keepErrors(file.getProject().diagnostics(),
-						file.getPath(),
-						ShaderEditorApp.preferences.doesRunInBackground());
+						file.getPath(), true);
 				onChanged();
 				askToImportAgain();
 				placeAdded();
@@ -2509,18 +2485,12 @@ public final class LibraryScreen implements ShaderScreen {
 				: R.string.no_file_open);
 	}
 
-	// The project of a file runs only behind the code.
 	private void runFile() {
 		host.clearErrors();
 		if (ShaderEditorApp.preferences.doesSaveOnRun()) {
 			open.save(false);
 		}
-		if (ShaderEditorApp.preferences.doesRunInBackground()) {
-			runHeld();
-		} else {
-			forgetUnbuiltErrors();
-			Message.show(activity, R.string.file_runs_behind_code);
-		}
+		runHeld();
 	}
 
 	// Writes the size of the pass at path into the text of its file, in

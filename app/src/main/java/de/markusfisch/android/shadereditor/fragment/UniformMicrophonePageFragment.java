@@ -22,7 +22,7 @@ import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
- * Add input, Microphone or Sound: Notes, the pass that turns the samples into
+ * Add to shader, Microphone or Sound: Notes, the pass that turns the samples into
  * notes with the library it needs, and Samples, the samples as they
  * are. Listed where the file edited is a shader of a folder, else why
  * not, as the page Shaders says it.

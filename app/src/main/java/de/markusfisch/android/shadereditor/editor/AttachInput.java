@@ -10,7 +10,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
  * Attaches an input to a sampler a file declares already: the
- * {@code #pragma se input} lines of the statement Add input made go
+ * {@code #pragma se input} lines of the statement Add to shader made go
  * above its declaration, whose name and type stay; a declaration of
  * several names is split, as a directive annotates one. Only a plain
  * declaration outside any #if is annotated (SPEC 3.1). Where it has an
@@ -102,7 +102,7 @@ public final class AttachInput {
 
 	/**
 	 * The sampler of the input line at line, from 0, where Replace is
-	 * offered: its declaration is one Add input reads, and no other
+	 * offered: its declaration is one Add to shader reads, and no other
 	 * input line stands above it.
 	 */
 	public static String annotated(String text, int line) {

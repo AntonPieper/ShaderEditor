@@ -1470,6 +1470,63 @@ public final class OpenProject {
 			return new ArrayList<>(paths);
 		}
 
+		/**
+		 * Copy the folder at from with everything in it to to, a path of
+		 * destination that must be free, each text as it was at this moment.
+		 * done gets null, else why not; a copy that failed is removed.
+		 */
+		public void copyFolder(ProjectStore destination, ProjectPath from,
+				ProjectPath to, Callback<String> done) {
+			Edited current = new Edited(Map.of(), journaled, true, store);
+			anyWorker.execute(() -> {
+				String problem = null;
+				ProjectStore.Change made = destination.createFolder(to);
+				if (made instanceof ProjectStore.Refused refused) {
+					problem = refused.reason();
+				} else {
+					try {
+						problem = copyInto(destination, from, to, current);
+					} catch (OutOfMemoryError e) {
+						problem = "it does not fit into memory";
+					}
+					if (problem != null && destination.delete(to)
+							instanceof ProjectStore.Refused left) {
+						problem += "; " + left.reason();
+					}
+				}
+				String result = problem;
+				anyMain.execute(() -> done.done(result));
+			});
+		}
+
+		// Return why not all of the folder from is in to, or null.
+		private String copyInto(ProjectStore destination, ProjectPath from,
+				ProjectPath to, Edited current) {
+			Folder listed = list(store, from);
+			if (listed.problem() != null) {
+				return listed.problem();
+			}
+			for (Item item : listed.items()) {
+				ProjectPath path = item.path();
+				ProjectPath target = ProjectPath.of(
+						to + "/" + path.getFileName());
+				String problem;
+				if (item.folder()) {
+					ProjectStore.Change made = destination.createFolder(target);
+					problem = made instanceof ProjectStore.Refused refused
+							? refused.reason()
+							: copyInto(destination, path, target, current);
+				} else {
+					problem = copy(path, target, null, current,
+							OwnNumbers.NONE, destination);
+				}
+				if (problem != null) {
+					return path.getFileName() + ": " + problem;
+				}
+			}
+			return null;
+		}
+
 		/** See {@link OpenProject#copyTo}. */
 		public void copyTo(ProjectStore destination,
 				Collection<ProjectPath> paths,
@@ -1488,8 +1545,8 @@ public final class OpenProject {
 				Map<ProjectPath, String> problems = new LinkedHashMap<>();
 				for (ProjectPath path : copied) {
 					try {
-						problems.put(path, copy(path, made.get(path), current,
-								numbers, destination));
+						problems.put(path, copy(path, path, made.get(path),
+								current, numbers, destination));
 					} catch (OutOfMemoryError e) {
 						problems.put(path, "it does not fit into memory");
 					}
@@ -1500,7 +1557,7 @@ public final class OpenProject {
 
 		// Return why path is not written to destination, or null. manifest:
 		// what a copy has in its place, null for any other file.
-		private String copy(ProjectPath path, byte[] manifest,
+		private String copy(ProjectPath path, ProjectPath to, byte[] manifest,
 				Edited current, OwnNumbers numbers,
 				ProjectStore destination) {
 			Text text = manifest == null ? texts.get(path) : null;
@@ -1510,9 +1567,9 @@ public final class OpenProject {
 			}
 			ProjectStore.Change change;
 			if (numbers.touches(path)) {
-				change = destination.write(path, numbers.into(path, null), null);
+				change = destination.write(to, numbers.into(path, null), null);
 			} else if (text != null) {
-				change = destination.write(path,
+				change = destination.write(to,
 						out -> TextBytes.write(text, out), null);
 			} else {
 				Read read = manifest != null ? new Content(manifest, "")
@@ -1520,7 +1577,7 @@ public final class OpenProject {
 				if (!(read instanceof Content content)) {
 					return CapturedFiles.problem(path, read);
 				}
-				change = destination.write(path, content.bytes(), null);
+				change = destination.write(to, content.bytes(), null);
 			}
 			return change instanceof ProjectStore.Refused refused
 					? refused.reason() : null;

@@ -49,7 +49,7 @@ final class ImageSheets {
 		@Nullable
 		String replaceable(@NonNull ProjectPath image);
 
-		/** Opens Add input for sampler. */
+		/** Opens Add to shader for sampler. */
 		void replace(@NonNull String sampler);
 	}
 
@@ -162,16 +162,6 @@ final class ImageSheets {
 		sheet = shown;
 		shown.show();
 		reader.large(project, path, shown);
-	}
-
-	/** Add the file of row, of source, to the file in the editor. */
-	void insert(@NonNull FolderSource source, @NonNull Row row) {
-		OpenProject project = source.project();
-		InsertTexture.Target edited = editor.edited(source.key());
-		if (project != null && edited != null) {
-			insert(project, source.key(), edited,
-					ProjectPath.parse(row.key()).value());
-		}
 	}
 
 	// Into the file shown once it is known what path reads, by the rule

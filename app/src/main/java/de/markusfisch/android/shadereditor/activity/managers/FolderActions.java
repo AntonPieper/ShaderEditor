@@ -30,7 +30,7 @@ import de.markusfisch.android.shadereditor.widget.RenameDialog;
 /**
  * Does what the menu of a row of a folder offers. Files are renamed
  * and deleted by their project, together with what it holds of them,
- * and duplicated on the queue of the projects. Call it on the main
+ * and copied on the queue of the projects. Call it on the main
  * thread.
  */
 final class FolderActions {
@@ -38,9 +38,6 @@ final class FolderActions {
 	interface Host {
 		/** Open the file at path of key, as a tap does. */
 		void open(@NonNull String key, @NonNull ProjectPath path);
-
-		/** Show the New sheet for folder of key. */
-		void showNew(@NonNull String key, @NonNull ProjectPath folder);
 
 		/** The folder that holds path changed. */
 		void changed(@NonNull String key, @NonNull ProjectPath path);
@@ -100,9 +97,14 @@ final class FolderActions {
 				project.runThisFile(path);
 				host.open(key, path);
 			}
-			case NEW_HERE -> host.showNew(key, path);
-			case DUPLICATE -> duplicate(key, project, path,
-					source.namesBeside(path));
+			case SAVE_COPY -> {
+				List<String> names = source.namesBeside(path);
+				if (row.kind() == Row.Kind.FOLDER) {
+					copyFolder(key, project, path, names);
+				} else {
+					saveCopy(key, project, path, names);
+				}
+			}
 			case RENAME -> {
 				List<String> names = source.namesBeside(path);
 				ask(project, path, told ->
@@ -117,8 +119,32 @@ final class FolderActions {
 		}
 	}
 
+	// A copy of the folder with all it holds, with the texts they have now,
+	// beside it.
+	private void copyFolder(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull List<String> names) {
+		ProjectPath copy = sibling(path, new Naming(names)
+				.unused(path.getFileName() + " copy", ""));
+		if (copy == null) {
+			return;
+		}
+		project.moment().copyFolder(projects.files(key), path, copy,
+				problem -> {
+					if (problem != null) {
+						tellNotCopied(path, problem);
+					}
+					host.changed(key, copy);
+				});
+	}
+
+	private void tellNotCopied(@NonNull ProjectPath path,
+			@NonNull String problem) {
+		host.tell(activity.getString(R.string.copy_not_saved,
+				path.getFileName() + ": " + problem));
+	}
+
 	// A copy of the text it has now, unsaved or not, beside it.
-	private void duplicate(@NonNull String key, @NonNull OpenProject project,
+	private void saveCopy(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull List<String> names) {
 		ProjectPath copy = sibling(path,
 				new Naming(names).copyOf(path.getFileName()));
@@ -145,8 +171,7 @@ final class FolderActions {
 		}, List.of(path), problems -> {
 			String problem = problems.get(path);
 			if (problem != null) {
-				host.tell(activity.getString(R.string.nav_cannot_duplicate,
-						path.getFileName(), problem));
+				tellNotCopied(path, problem);
 			}
 			host.changed(key, copy);
 		});

@@ -76,7 +76,7 @@ public class StorageRootTest {
 		assertEquals(Level.root("examples").enter(Explore.EXAMPLES),
 				block.enters());
 		assertEquals(TOP.enter("Explore"), own.enters());
-		assertEquals(Set.of(Row.Action.RENAME, Row.Action.NEW_HERE,
+		assertEquals(Set.of(Row.Action.RENAME, Row.Action.SAVE_COPY,
 				Row.Action.DELETE), own.actions());
 		assertNotEquals(block.key(), own.key());
 

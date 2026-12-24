@@ -178,7 +178,7 @@ public final class InsertTexture {
 		return offer(now, image);
 	}
 
-	/** What Add input does with the lines it chose. */
+	/** What Add to shader does with the lines it chose. */
 	public enum Bringing {
 		/** They go in as they are: they read a word and need no file. */
 		PLACE,
@@ -189,7 +189,7 @@ public final class InsertTexture {
 	}
 
 	/**
-	 * What Add input does with statement, for a file that may be read-only:
+	 * What Add to shader does with statement, for a file that may be read-only:
 	 * only Notes writes files whatever the folder holds.
 	 */
 	public static Bringing bringing(String statement, boolean readOnly) {

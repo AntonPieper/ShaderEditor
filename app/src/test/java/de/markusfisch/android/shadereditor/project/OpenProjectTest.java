@@ -707,6 +707,71 @@ public class OpenProjectTest {
 		assertNull(destination.text("big.glsl"));
 	}
 
+	// Everything in the folder, also what nothing reads, with unsaved text
+	// as it was when asked.
+	@Test
+	public void aFolderIsCopiedBesideItself() throws IOException {
+		write("swirl/main.frag", SHADER);
+		write("swirl/lib/a.glsl", "float a;\n");
+		write("swirl/notes.txt", "kept\n");
+		OpenProject project = open();
+		document(project, "swirl/lib/a.glsl");
+		edit(project, "swirl/lib/a.glsl", "float unsaved;\n");
+
+		assertNull(this.<String>await(done -> project.moment().copyFolder(
+				new DirectoryProjectFiles(root), path("swirl"),
+				path("swirl copy"), done)));
+
+		assertEquals(SHADER, stored("swirl copy/main.frag"));
+		assertEquals("float unsaved;\n", stored("swirl copy/lib/a.glsl"));
+		assertEquals("kept\n", stored("swirl copy/notes.txt"));
+		assertEquals("float a;\n", stored("swirl/lib/a.glsl"));
+	}
+
+	@Test
+	public void aFolderCopyThatFailsLeavesNothingAndTakesNoFolder()
+			throws IOException {
+		write("swirl/main.frag", SHADER);
+		write("taken/mine.txt", "mine\n");
+		OpenProject project = open();
+
+		assertNotNull(this.<String>await(done -> project.moment().copyFolder(
+				new DirectoryProjectFiles(root), path("swirl"),
+				path("taken"), done)));
+		assertEquals("mine\n", stored("taken/mine.txt"));
+		assertFalse(new File(root, "taken/main.frag").exists());
+
+		assertNotNull(this.<String>await(done -> project.moment().copyFolder(
+				noRoom(new DirectoryProjectFiles(root)), path("swirl"),
+				path("swirl copy"), done)));
+		assertFalse(new File(root, "swirl copy").exists());
+	}
+
+	// Makes and removes folders, but writes no file.
+	private static ProjectStore noRoom(ProjectStore files) {
+		return new ProjectStore() {
+			@Override
+			public Read read(ProjectPath path) {
+				return files.read(path);
+			}
+
+			@Override
+			public Change createFolder(ProjectPath folder) {
+				return files.createFolder(folder);
+			}
+
+			@Override
+			public Change delete(ProjectPath path) {
+				return files.delete(path);
+			}
+		};
+	}
+
+	private String stored(String name) throws IOException {
+		return new String(Files.readAllBytes(new File(root, name).toPath()),
+				StandardCharsets.UTF_8);
+	}
+
 	// The unsaved text of an include, also one only the journal has, and
 	// of a file gone from storage; what is typed after the tap is not in it.
 	@Test

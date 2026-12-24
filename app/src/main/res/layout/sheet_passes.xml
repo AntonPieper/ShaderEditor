@@ -195,7 +195,7 @@
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:minHeight="48dp"
-			android:text="@string/passes_add_input"
+			android:text="@string/add_uniform"
 			android:textColor="?attr/colorOnSurfaceVariant"
 			android:visibility="gone" />
 

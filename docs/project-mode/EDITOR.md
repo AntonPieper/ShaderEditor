@@ -381,13 +381,13 @@ From `ShaderEditor`, `LineNumberEditText`, `LineNumberGutter`, `IndentTabs`, `Sh
 | --- | --- |
 | Syntax colours per token, 21 styles, from resources | Kept. Colours update with each keystroke instead of one update delay after the last one (LANGUAGE.md already decided this) |
 | "Disable highlighting" setting, applied above 4,096 characters | Removed with the old editor (D8). Its reason (slow highlighting) is gone |
-| Update delay: after a pause, `onEditPaused(text)` triggers the compile | Kept, same setting, same callback. The text is handed over as a `Text` once the receiver takes one; a `String` until then |
+| Update delay: after a pause, `onEditPaused(text)` triggers the compile | Kept, same setting (in project mode the delay of **Run**), same callback. The text is handed over as a `Text` once the receiver takes one; a `String` until then |
 | `onTextModified` after each user edit; "modified" state | Kept, from the document. Also true again/false again through undo |
 | Line numbers, optional, gutter as wide as the digit count | Kept. The gutter stays in place during horizontal scrolling (D5) |
 | Horizontal scrolling, no wrap, padding around the text | Kept |
 | Font, text size, ligatures on or off | Kept |
 | Tab width setting; every tab is that many columns wide | Kept exactly (D4) |
-| Tab key inserts a tab when "tab for indent" is on, else moves focus | Kept |
+| Tab key inserts a tab when "tab for indent" is on, else moves focus | Kept; in project mode it always types a tab, and Escape, then Tab moves the focus |
 | Auto-indent on Enter: copy the line's indentation; one more tab after `{`, an operator or an open parenthesis; continue a `//` comment when the caret is inside the line | Kept, as a pure function with tests. Today it does not run when the caret is at the very end of the text; that gap is closed |
 | (new, code view) A closing `}` takes its block's indent | A `}` (`]` too in JSON; `Indentation.blocks` says which pairs a language has, none for plain text) that is the first thing typed in its line takes the indent of the line its `{` opened in, as one undo step with the brace; typed is one character from the keyboard, a hardware keyboard or the strip's key, never a paste, a completion or a file being loaded. A line whose indent is right is not touched, and a `}` with no `{` before it, or in a comment or string (the lexer says), changes nothing. The keyboard's composing text and caret stay where they were typed. The `{` is searched upwards, at most 16,384 characters (some 400 lines of code), lexing only the lines that hold a brace, so that a key costs the same in any length of text; the `}` of a longer block stays where it was typed |
 | No-break spaces replaced by spaces | Kept, where text enters the document |
