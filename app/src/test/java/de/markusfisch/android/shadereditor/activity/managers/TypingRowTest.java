@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -559,7 +560,8 @@ public class TypingRowTest {
 		assertFalse(moved || all || typed);
 	}
 
-	// Its words go with the tap: the place is theirs till the next letter.
+	// Its words go with the tap: their place is empty till the next letter,
+	// and signs behind them stay where they are.
 	@Test
 	public void aWordOrASignTappedTwiceTypesNoOther() throws Exception {
 		start();
@@ -568,31 +570,98 @@ public class TypingRowTest {
 			until(() -> inRow(item) != null);
 			int[] at = middle(inRow(item));
 			tapAt(at);
+			until(() -> !words());
 			String done = now();
 			assertTrue(done, done.contains("\t" + item));
 			tapAt(at);
 			assertEquals(done, now());
-			// The signs are there at once, behind it.
-			assertTrue(((CompletionsAdapter) items().getAdapter())
-					.getCurrentList().contains("("));
-			connection().commitText("1", 1);
-			until(() -> "(".equals(((CompletionsAdapter) items()
-					.getAdapter()).getCurrentList().get(0)));
-			assertTrue(items().getChildAt(0).findViewById(R.id.btn)
-					.isEnabled());
 		}
 		type("smoothst");
 		until(() -> inRow("(") != null && words());
 		int[] at = middle(inRow("("));
-		tapAt(at);
-		tapAt(at);
-		assertTrue(now(), now().contains("\tsmoothst(("));
+		for (int i = 0; i < 3; ++i) {
+			tapAt(at);
+		}
+		assertTrue(now(), now().contains("\tsmoothst((("));
 	}
 
-	// The build that follows takes the error away: neither its button nor the
-	// wider switch in its place moves the key.
+	// Each sign is where it always is as the words go, whatever was tapped.
 	@Test
-	public void theMissingSemicolonKeepsItsPlaceAsTheErrorGoes()
+	public void theSignsStandAtTheirStartOnceWordsGo() throws Exception {
+		start();
+		type("");
+		until(() -> !words() && inRow("(") != null);
+		int[] sign = middle(inRow("("));
+		for (String[] typed : new String[][]{{"s", "smoothstep("},
+				{"s", "sin("}, {"smoothst", "smoothstep("},
+				{"smoothst", "("}}) {
+			type(typed[0]);
+			until(() -> words() && inRow(typed[1]) != null);
+			tapAt(middle(inRow(typed[1])));
+			connection().commitText(" ", 1);
+			until(() -> !words() && inRow("(") != null);
+			assertArrayEquals(typed[1], sign, middle(inRow("(")));
+		}
+		// Scrolled by the user it stays so, until words come.
+		items().scrollBy(2 * signWidth(), 0);
+		frame();
+		int scrolled = items().computeHorizontalScrollOffset();
+		assertTrue(scrolled > 0);
+		connection().commitText(" ", 1);
+		settle();
+		assertEquals(scrolled, items().computeHorizontalScrollOffset());
+		connection().commitText("s", 1);
+		until(this::words);
+		assertEquals(0, items().computeHorizontalScrollOffset());
+		connection().commitText(" ", 1);
+		until(() -> !words() && inRow("(") != null);
+		assertArrayEquals(sign, middle(inRow("(")));
+	}
+
+	@Test
+	public void whatIsInATappedFolderIsInSight() throws Exception {
+		start();
+		files("aa.glsl", "bb.glsl", "lib2/deep.glsl");
+		type("#include \"");
+		until(() -> offers("lib2/"));
+		items().scrollToPosition(((CompletionsAdapter) items().getAdapter())
+				.getCurrentList().indexOf("lib2/"));
+		until(() -> inRow("lib2/") != null);
+		tapAt(middle(inRow("lib2/")));
+		until(() -> inRow("deep.glsl") != null);
+		assertEquals("deep.glsl", said(0));
+	}
+
+	@Test
+	public void upTwoFoldersIsTwoTaps() throws Exception {
+		start();
+		files("a/b/inner.frag");
+		tapped("a/b/inner.frag");
+		code().requestFocus();
+		type("#include \"");
+		for (int i = 0; i < 2; ++i) {
+			until(() -> inRow("../") != null && inRow("../").isEnabled());
+			tapAt(middle(inRow("../")));
+		}
+		assertTrue(now(), now().contains("#include \"../../"));
+	}
+
+	// What a tap brings about is told at once.
+	@Test
+	public void theErrorAfterRedoIsTold() throws Exception {
+		start();
+		type("x");
+		view(R.id.tool_undo).performClick();
+		until(() -> shows(R.id.tool_redo));
+		tapAt(middle(R.id.tool_redo));
+		fails();
+		assertTrue(shows(R.id.tool_state));
+	}
+
+	// The build that follows takes the error away, and the wider switch comes
+	// in the place of its button.
+	@Test
+	public void theMissingSemicolonTypesNothingMoreAsTheErrorGoes()
 			throws Exception {
 		RuntimeEnvironment.setFontScale(2);
 		start();
@@ -602,31 +671,24 @@ public class TypingRowTest {
 		listener().onNothingReported();
 		settle();
 		String done = now();
-		assertEquals(at[0], middle(R.id.insert_semicolon)[0]);
+		assertTrue(shows(R.id.tool_code));
 		tapAt(at);
 		assertEquals(done, now());
 		connection().commitText("x", 1);
 		until(() -> !shows(R.id.insert_semicolon));
-		assertTrue(shows(R.id.tool_code));
 	}
 
 	@Test
-	public void theStateTappedTwiceLeavesTheCode() throws Exception {
+	public void afterRunTheWayToThePictureIsThere() throws Exception {
 		start();
 		type("");
-		view(R.id.tool_state);
 		BarFrame frame = ReflectionHelpers.getField(screen.get(), "frame");
 		frame.setWaits(true);
 		settle();
-		int[] at = middle(R.id.tool_state);
-		tapAt(at);
+		tapAt(middle(R.id.tool_state));
 		frame.setWaits(false);
 		settle();
-		tapAt(at);
-		assertTrue(shows(R.id.main_layout) && shows(R.id.extra_keys));
-		caret(EMPTY - 2);
-		settle();
-		assertTrue(shows(R.id.tool_code));
+		assertTrue(shows(R.id.tool_code) && !shows(R.id.tool_state));
 	}
 
 	// The caret goes where the name is declared, by the tap itself.
@@ -671,7 +733,6 @@ public class TypingRowTest {
 				"Rain/rain.frag"));
 	}
 
-
 	@Test
 	public void theListGoesWithTheScreen() throws Exception {
 		start();
@@ -713,15 +774,24 @@ public class TypingRowTest {
 		return code().getDocument().text().toString();
 	}
 
-	private String backAfter(String first, String second) throws Exception {
-		start();
+	private boolean offers(String item) {
+		return ((CompletionsAdapter) items().getAdapter()).getCurrentList()
+				.contains(item);
+	}
+
+	private void files(String... names) throws Exception {
 		File folder = ReflectionHelpers.callInstanceMethod(new Projects(
 				RuntimeEnvironment.getApplication()).library(), "folder");
-		for (String name : new String[]{first, second}) {
+		for (String name : names) {
 			File file = new File(folder, name);
 			file.getParentFile().mkdirs();
 			Files.write(file.toPath(), TEXT.getBytes(StandardCharsets.UTF_8));
 		}
+	}
+
+	private String backAfter(String first, String second) throws Exception {
+		start();
+		files(first, second);
 		for (String name : new String[]{first, second}) {
 			tapped(name);
 			// What was opened is written first and read behind it.

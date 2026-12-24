@@ -43,8 +43,6 @@ final class TypingTools {
 	private final View named;
 	private final ViewGroup namedRow;
 	private final View code;
-	private final View state;
-	private boolean hasState;
 	@Nullable
 	private MainMenuManager.EditorActions edits;
 	@Nullable
@@ -70,7 +68,7 @@ final class TypingTools {
 		namedRow = row.findViewById(R.id.named_tools_row);
 		code = row.findViewById(R.id.tool_code);
 		// All of the row's height is for its text, which grows.
-		state = row.findViewById(R.id.tool_state);
+		View state = row.findViewById(R.id.tool_state);
 		state.setPadding(state.getPaddingLeft(), 0,
 				state.getPaddingRight(), 0);
 		for (View tool : new View[]{undo, more, redo}) {
@@ -114,7 +112,6 @@ final class TypingTools {
 			showNamed();
 		}
 		showEdits();
-		showEnd();
 	}
 
 	/** Show which of Undo and Redo do something now. */
@@ -128,23 +125,7 @@ final class TypingTools {
 
 	/** The way to the picture stands where no state is to be told. */
 	void setHasState(boolean hasState) {
-		this.hasState = hasState;
-		showEnd();
-	}
-
-	void setOnState(@NonNull Runnable tap) {
-		state.setOnClickListener(v -> tapped.act(v, tap));
-	}
-
-	private void showEnd() {
-		// One is wider than the other: neither comes while a key keeps its
-		// place before them.
-		boolean says = tapped.stays(end)
-				? state.getVisibility() == View.VISIBLE : hasState;
-		set(state, says);
-		set(code, !says);
-		state.setEnabled(hasState);
-		state.setAlpha(hasState ? 1 : PALE);
+		set(code, !hasState);
 	}
 
 	// The way back leads the list and ends the row, whose first places

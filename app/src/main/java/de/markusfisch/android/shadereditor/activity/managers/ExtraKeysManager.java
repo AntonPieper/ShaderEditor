@@ -109,8 +109,11 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private final TypingTools tools;
 	@NonNull
 	private final TappedKey tapped;
-	// The items up to the word tapped last, which keep their places.
-	private List<String> front = List.of();
+	// How far the words reached that went with a tap.
+	private int gone;
+	// The items the strip was scrolled for, null after a tap on a word.
+	@Nullable
+	private List<String> stoodFor;
 	@Nullable
 	private KeysRow keysRow;
 	@NonNull
@@ -246,7 +249,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		completions.setLayoutManager(new LinearLayoutManager(
 				activity, RecyclerView.HORIZONTAL, false));
 		completionsAdapter = new CompletionsAdapter((word, typed) -> {
-			type(word, () -> {
+			type(() -> {
 				if (CompletionsAdapter.TAB.equals(word)) {
 					editor.tab();
 				} else {
@@ -275,17 +278,6 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			// What explains stands before the state, not at the edge.
 			((LinearLayout.LayoutParams) signatureView.getLayoutParams())
 					.setMarginEnd(0);
-			// A list that gains a first item starts at it, not where the
-			// old first one was.
-			completionsAdapter.registerAdapterDataObserver(
-					new RecyclerView.AdapterDataObserver() {
-						@Override
-						public void onItemRangeInserted(int start, int count) {
-							if (start == 0) {
-								completions.scrollToPosition(0);
-							}
-						}
-					});
 		}
 		completions.addItemDecoration(new Hairlines(Objects.requireNonNull(
 				ContextCompat.getDrawable(activity,
@@ -314,22 +306,23 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		tools.closeList();
 	}
 
-	// Words go once one is put in, or a sign behind them: those before it
-	// stay, so that a second tap meets the same place.
-	private void type(@NonNull String item, @NonNull Runnable put) {
-		if (!projectMode) {
+	// Words go once one is put in, or a sign behind them: up to there the
+	// strip keeps an empty place, so that a second tap types no sign.
+	private void type(@NonNull Runnable put) {
+		gone = completions.getPaddingLeft();
+		if (!projectMode || !hasWords && gone == 0) {
 			put.run();
 			return;
 		}
-		List<String> items = completionsAdapter.getCurrentList();
-		int at = items.lastIndexOf(item);
-		front = List.copyOf(items.subList(0, at + 1));
-		RecyclerView.ViewHolder holder =
-				completions.findViewHolderForAdapterPosition(at);
-		if (keysRow != null) {
-			keysRow.setFront(holder != null ? holder.itemView.getRight() : 0);
+		for (int i = 0; i < completions.getChildCount(); ++i) {
+			View cell = completions.getChildAt(i);
+			int at = completions.getChildAdapterPosition(cell);
+			if (at >= 0 && !CompletionsAdapter.isKey(
+					completionsAdapter.getCurrentList().get(at))) {
+				gone = Math.min(cell.getRight(), completions.getWidth());
+			}
 		}
-		tapped.type(completions, CompletionsAdapter.words(front) > 0, put);
+		tapped.act(completions, put);
 	}
 
 	/**
@@ -351,7 +344,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private void offer() {
 		if (!projectMode) {
 			hasWords = true;
-			completionsAdapter.submitCompletions(offered, typed, 0);
+			completionsAdapter.submitCompletions(offered, typed, () -> {
+			});
 			return;
 		}
 		boolean keysFirst = GlslCompletion.startsWithKeys(offered);
@@ -365,10 +359,6 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 				: preferences.doesShowInsertTab()
 				? KEYS
 				: KEYS.subList(0, KEYS.size() - 1);
-		if (keysRow != null) {
-			keysRow.setSigns(preferences.doesShowInsertTab()
-					? KEYS.size() : KEYS.size() - 1);
-		}
 		List<String> items = new ArrayList<>(keysFirst ? keys : words);
 		if (keysFirst) {
 			items.addAll(words);
@@ -376,13 +366,23 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			items.addAll(keys);
 		}
 		hasWords = !words.isEmpty();
-		boolean stays = tapped.stays(completions);
-		if (stays) {
-			items.removeAll(front);
-			items.addAll(0, front);
+		if (keysRow != null) {
+			keysRow.setSigns(preferences.doesShowInsertTab()
+					? KEYS.size() : KEYS.size() - 1, hasWords);
 		}
-		completionsAdapter.submitCompletions(items, typed,
-				stays ? front.size() : 0);
+		boolean stays = tapped.stays(completions);
+		// Other words are there at once.
+		boolean first = !items.isEmpty() &&
+				!CompletionsAdapter.isKey(items.get(0));
+		completionsAdapter.submitCompletions(items, typed, () -> {
+			completions.setPadding(stays && !first ? gone : 0, 0, 0, 0);
+			// As words come or go the strip stands at its start, each sign
+			// where it always is; else only the user scrolls it.
+			if (stays ? first : !items.equals(stoodFor)) {
+				completions.scrollToPosition(0);
+			}
+			stoodFor = stays ? null : items;
+		});
 		render();
 	}
 
@@ -408,14 +408,15 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			button.setEnabled(reference != null);
 		}
 		// One thing at the end, what the caret needs most first.
-		boolean free = !refers && kept == null;
+		boolean still = !refers && kept == null;
+		boolean free = still && !tapped.stays(completions);
 		boolean fixes = misses && (free || kept == semicolon);
 		boolean names = !fixes && !hasWords && name != null && (free ||
 				kept == nameAction && faced != null &&
 						looksAlike(name, faced));
 		boolean tunes = !fixes && !names && tunable &&
 				(free || kept == tuneView);
-		boolean calls = free && !fixes && !names && !tunes && !byName &&
+		boolean calls = still && !fixes && !names && !tunes && !byName &&
 				!hasWords && signatureView.getSignature() != null;
 		if (names) {
 			face(name);

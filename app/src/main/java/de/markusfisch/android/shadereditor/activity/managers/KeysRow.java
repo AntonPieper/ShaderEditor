@@ -54,8 +54,7 @@ final class KeysRow implements FittingLinearLayout.Fit {
 	private final int widest;
 	private final int tools;
 	private int signs;
-	// How far the items reach that stay where they are.
-	private int front;
+	private boolean words;
 	@Nullable
 	private TextView info;
 	@NonNull
@@ -103,17 +102,13 @@ final class KeysRow implements FittingLinearLayout.Fit {
 		row.requestLayout();
 	}
 
-	/** Take how many signs the row has in all. */
-	void setSigns(int count) {
+	/** Take how many signs the row has in all, and whether words. */
+	void setSigns(int count, boolean words) {
+		this.words = words;
 		if (count != signs) {
 			signs = count;
 			row.requestLayout();
 		}
-	}
-
-	/** Take how far the items of the middle reach that a tap leaves. */
-	void setFront(int front) {
-		this.front = front;
 	}
 
 	/** Take what explains, form in info, or none for null. */
@@ -162,16 +157,16 @@ final class KeysRow implements FittingLinearLayout.Fit {
 			// Two signs and a half stay beside what explains.
 			int wanted = (int) Math.ceil(info.getPaint().measureText(form)) +
 					info.getPaddingLeft() + info.getPaddingRight();
-			int given = Math.max(0, Math.min(wanted, room - Math.max(
-					key * 5 / 2, front)));
+			int given = Math.max(0, Math.min(wanted, room -
+					Math.max(key * 5 / 2, middle.getPaddingLeft())));
 			changed |= setWidth(info, given);
 			room -= given;
 		}
 		if (!refers) {
 			adapter.setMaxWidth(Math.max(key, Math.min(widest, room)));
 			int items = adapter.getItemCount();
-			int gap = adapter.hasWords() ? 0
-					: StripKeys.halfKey(room, items * key, key);
+			int gap = words ? 0 : StripKeys.halfKey(
+					room - middle.getPaddingLeft(), items * key, key);
 			var params = (LinearLayout.LayoutParams) middle.getLayoutParams();
 			if (params.rightMargin != gap) {
 				params.rightMargin = gap;

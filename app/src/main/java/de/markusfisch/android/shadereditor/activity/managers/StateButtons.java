@@ -38,6 +38,7 @@ final class StateButtons {
 		names = bar.findViewById(R.id.bar_names);
 		inKeys = keys.findViewById(R.id.tool_state);
 		inBar.setOnClickListener(v -> tap.run());
+		inKeys.setOnClickListener(v -> tap.run());
 		bar.setFits(this::fit);
 	}
 
@@ -45,9 +46,8 @@ final class StateButtons {
 		this.state = state;
 		CharSequence says = says();
 		text = says == null ? "" : says;
-		// That at the keyboard may have to stay for a moment (TypingTools).
-		inBar.setVisibility(says != null ? View.VISIBLE : View.GONE);
 		for (MaterialButton button : new MaterialButton[]{inBar, inKeys}) {
+			button.setVisibility(says != null ? View.VISIBLE : View.GONE);
 			if (says != null) {
 				dress(button);
 				set(button, text, runs() ? R.drawable.ic_play_arrow : 0);

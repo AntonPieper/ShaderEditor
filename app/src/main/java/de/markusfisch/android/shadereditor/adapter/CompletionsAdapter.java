@@ -54,8 +54,6 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 	private int keyWidth = 0;
 	// How wide a word may be, in pixels; 0 leaves it to the layout.
 	private int maxWidth = 0;
-	// How many items were there before the last tap: their words are pale.
-	private int spent = 0;
 
 	public CompletionsAdapter(OnInsertListener onInsertListener,
 			LookUp lookUp, boolean saysInsert) {
@@ -77,9 +75,6 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 	public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
 		String item = getItem(position);
 		holder.update(item);
-		boolean live = position >= spent || isKey(item);
-		holder.btn.setEnabled(live);
-		holder.btn.setAlpha(live ? 1 : .38f);
 	}
 
 	/** Set how wide the keys are, which the words do not follow. */
@@ -96,13 +91,6 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 			maxWidth = width;
 			notifyItemRangeChanged(0, getItemCount());
 		}
-	}
-
-	/** Whether a word is among the items. */
-	public boolean hasWords() {
-		List<String> items = getCurrentList();
-		return !items.isEmpty() && !(isKey(items.get(0)) &&
-				isKey(items.get(items.size() - 1)));
 	}
 
 	// Where what is shown of item starts: a path shows its last part, the
@@ -128,25 +116,16 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 				!Character.isJavaIdentifierPart(item.charAt(0));
 	}
 
-	/** How many words are among items. */
-	public static int words(@NonNull List<String> items) {
-		int words = 0;
-		for (String item : items) {
-			words += isKey(item) ? 0 : 1;
-		}
-		return words;
-	}
-
 	/**
 	 * Show completions, of each of which position characters are typed;
-	 * the words among the first spent of them do nothing any more.
+	 * shown runs as they take the place of those before.
 	 */
 	public void submitCompletions(@NonNull List<String> completions,
-			int position, int spent) {
+			int position, @NonNull Runnable shown) {
 		submitList(completions, () -> {
-			if (this.position != position || this.spent != spent) {
+			shown.run();
+			if (this.position != position) {
 				this.position = position;
-				this.spent = spent;
 				// Same words with a longer prefix: split them again.
 				notifyItemRangeChanged(0, getItemCount());
 			}

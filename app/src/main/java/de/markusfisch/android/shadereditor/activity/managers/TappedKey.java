@@ -16,8 +16,9 @@ import de.markusfisch.android.shadereditor.editor.Document;
 /**
  * What was tapped last in the row at the keyboard. A key whose tap makes it
  * go must not leave its place to another, which a second tap would then
- * type: it stays with what stands behind it, pale and without effect, until
- * the next edit, move of the caret or tap on another key.
+ * type: it stays with what stands behind it, pale and without effect, a
+ * word as an empty place, until the next edit, move of the caret or tap on
+ * another key. The state at the end is always told.
  */
 final class TappedKey {
 	private final ViewGroup row;
@@ -41,7 +42,7 @@ final class TappedKey {
 		end = row.findViewById(R.id.tool_end);
 	}
 
-	/** Do act for a tap on key, of the row's things behind the signs. */
+	/** Do act for a tap on key, one of the row's or the signs. */
 	void act(@NonNull View key, @NonNull Runnable act) {
 		letGo();
 		View part = key;
@@ -56,19 +57,6 @@ final class TappedKey {
 		stay.add(key);
 		// What it says may change at any time, but not where the key is.
 		end.setMinimumWidth(end.getWidth());
-		run(act);
-	}
-
-	/** Do act for a tap in list; stays says whether its front does. */
-	void type(@NonNull View list, boolean stays, @NonNull Runnable act) {
-		letGo();
-		if (stays) {
-			stay.add(list);
-		}
-		run(act);
-	}
-
-	private void run(@NonNull Runnable act) {
 		acting = true;
 		act.run();
 		acting = false;
