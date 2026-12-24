@@ -762,6 +762,7 @@
 	<string name="passes_paused">пауза</string>
 	<string name="passes_on_change">при зміні</string>
 	<string name="passes_showing">Показано %1$s</string>
+	<string name="passes_back_to_output">Показати результат</string>
 	<string name="passes_show_output">Знову показати результат</string>
 	<string name="passes_error_line">помилка в рядку %1$d</string>
 	<string name="passes_warning_line">попередження в рядку %1$d</string>

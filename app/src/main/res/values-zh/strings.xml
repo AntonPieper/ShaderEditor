@@ -686,6 +686,7 @@
 	<string name="passes_paused">已暂停</string>
 	<string name="passes_on_change">变化时</string>
 	<string name="passes_showing">正在显示 %1$s</string>
+	<string name="passes_back_to_output">显示输出</string>
 	<string name="passes_show_output">重新显示输出</string>
 	<string name="passes_error_line">第 %1$d 行有错误</string>
 	<string name="passes_warning_line">第 %1$d 行有警告</string>

@@ -727,6 +727,7 @@
 	<string name="passes_paused">paused</string>
 	<string name="passes_on_change">on change</string>
 	<string name="passes_showing">Showing %1$s</string>
+	<string name="passes_back_to_output">Show output</string>
 	<string name="passes_show_output">Show the output again</string>
 	<string name="passes_error_line">error in line %1$d</string>
 	<string name="passes_warning_line">warning in line %1$d</string>
