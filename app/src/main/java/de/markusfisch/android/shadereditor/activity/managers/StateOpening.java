@@ -299,7 +299,7 @@ final class StateOpening {
 		});
 	}
 
-	// project is held until its shader is shown.
+	// project is held until the file was looked into.
 	private void show(@NonNull Wanted wanted, @NonNull OpenProject project) {
 		ProjectPath running = StateActions.runs(open.get(), wanted.key,
 				project.running()) ? project.running() : null;
@@ -319,6 +319,7 @@ final class StateOpening {
 				throw StateRefused.notFrom(wanted.name, shader(from));
 			}
 		}, why -> {
+			holds.release(project);
 			if (!destroyed && kept.wanted == wanted) {
 				if (why != null) {
 					end(wanted, why);
@@ -332,19 +333,17 @@ final class StateOpening {
 					}
 				} else {
 					wanted.running = shader[0];
-					leave(wanted, project);
-					return;
+					leave(wanted);
 				}
 			}
-			holds.release(project);
 		});
 	}
 
 	// What runs, if it remembers anything, becomes its own shader's Before;
-	// then the wanted one of project is shown, and project let go.
-	private void leave(@NonNull Wanted wanted, @NonNull OpenProject project) {
+	// then the wanted one is shown.
+	private void leave(@NonNull Wanted wanted) {
 		if (!model.screen.canSave()) {
-			run(wanted, project);
+			run(wanted);
 			return;
 		}
 		String key = open.get().getProject().id();
@@ -356,20 +355,17 @@ final class StateOpening {
 			}
 			kept.touched &= !keeps;
 			queue(key, files -> holds.projects().before(key).take(running, 0),
-					failed -> run(wanted, project));
+					failed -> run(wanted));
 		});
 	}
 
-	private void run(@NonNull Wanted wanted, @NonNull OpenProject project) {
+	private void run(@NonNull Wanted wanted) {
 		if (!destroyed && kept.wanted == wanted) {
 			wanted.shows = true;
 			// Its first frame begins with the state.
 			wanted.begun = false;
-			// A pass runs by itself, as the state was saved.
-			project.runThisFile(wanted.running);
 			host.show(wanted.key, wanted.running);
 		}
-		holds.release(project);
 	}
 
 	// Beside the file at path: the one its state was saved from, else
@@ -403,15 +399,23 @@ final class StateOpening {
 	}
 
 	/**
-	 * The file at path is shown. A tapped state whose shader did not draw yet
-	 * is given up for another one: going back to what still runs builds
-	 * nothing, so no plan and no frame would tell.
+	 * A file is shown, or null where one could not be opened. The shader of
+	 * a tapped state runs only now, as one that is damaged changes nothing.
+	 * For another file the tap is given up: going back to what still runs
+	 * builds nothing, so no plan and no frame would tell.
 	 */
-	void shown(@NonNull String key, @NonNull ProjectPath path) {
+	void shown(@Nullable ProjectFile file) {
 		Wanted wanted = kept.wanted;
-		if (wanted != null && wanted.tapped && wanted.begun != wanted.shows &&
-				!(key.equals(wanted.key) && path.equals(wanted.running))) {
+		if (wanted == null || !wanted.tapped || wanted.begun == wanted.shows) {
+			return;
+		}
+		OpenProject project = file != null ? file.getProject() : null;
+		if (project == null || !project.id().equals(wanted.key) ||
+				!file.getPath().equals(wanted.running)) {
 			kept.wanted = null;
+		} else if (!wanted.running.equals(project.running())) {
+			// A pass runs by itself, as the state was saved.
+			project.runThisFile(wanted.running);
 		}
 	}
 

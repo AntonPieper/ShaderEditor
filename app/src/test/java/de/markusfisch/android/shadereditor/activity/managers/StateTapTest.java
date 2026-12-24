@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -12,6 +13,8 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import java.io.File;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -175,6 +178,50 @@ public class StateTapTest {
 		world.work();
 		assertRuns("Sea/main.frag", 6);
 		assertEquals(List.of(4), befores("Reef/main.frag"));
+	}
+
+	// The phone was full, and has room again.
+	@Test
+	public void aRefusedTapLeavesWhatRunsTouched() throws Exception {
+		world.start("Reef/main.frag");
+		world.states().touched();
+		// Nothing can be put where a file is.
+		File folder = new File(world.activity().getFilesDir(),
+				"library/before");
+		Files.write(folder.toPath(), new byte[0]);
+		world.states().openFile(key(), ProjectPath.of("Sea/Sea 1.state"));
+		leaves(66);
+		assertEquals("Reef/main.frag", world.shown());
+		assertNotNull(world.refusal());
+		assertTrue(folder.delete());
+		world.write("Reef/Reef 1.state", States.file(1, "Reef/main.frag"));
+		for (int i = 0; i < 2; ++i) {
+			world.opening().open(ProjectPath.of("Reef/Reef 1.state"));
+			leaves(66 + i);
+			world.view.started.get(i).onStarted(null);
+			world.work();
+		}
+		assertEquals(List.of(67, 66), befores("Reef/main.frag"));
+		world.opening().open(ProjectPath.of("Reef/Reef 1.state"));
+		leaves(68);
+		world.view.started.get(2).onStarted(null);
+		world.work();
+		assertEquals(List.of(68, 66), befores("Reef/main.frag"));
+	}
+
+	@Test
+	public void aShaderThatCannotBeOpenedEndsTheTap() throws Exception {
+		world.write("Sea/main.frag", new byte[]{0, 1, (byte) 0xff, 0, 2});
+		world.start("Reef/main.frag");
+		world.states().openFile(key(), ProjectPath.of("Sea/Sea 1.state"));
+		leaves(66);
+		assertEquals("Reef/main.frag", world.shown());
+		assertEquals("Reef/main.frag",
+				world.file().getProject().running().toString());
+		assertFalse(world.opening().isBusy());
+		int asked = world.view.asked.size();
+		world.states().save();
+		assertEquals(asked + 1, world.view.asked.size());
 	}
 
 	@Test

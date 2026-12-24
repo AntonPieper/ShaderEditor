@@ -573,9 +573,9 @@ public final class StateActions implements FullScreen.Saving {
 		opening.touched();
 	}
 
-	/** The file at path of the folder key is in the editor now. */
-	void shown(@NonNull String key, @NonNull ProjectPath path) {
-		opening.shown(key, path);
+	/** file is in the editor now, or null: one could not be opened. */
+	void shown(@Nullable ProjectFile file) {
+		opening.shown(file);
 	}
 
 	/** The plan of running of file was set: a copy goes on as it was. */
