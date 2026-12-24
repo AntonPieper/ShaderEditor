@@ -18,7 +18,8 @@ public final class States {
 	public static ShaderState of(int number) {
 		return new ShaderState(null, null, List.of(new ShaderState.Past(
 				ProjectPath.of("main.frag"), new RenderPlan.Size(1, 1),
-				List.of(Format.R8), 1, new byte[][]{{(byte) number}}, null)),
+				List.of(Format.R8), 1, new byte[][]{{(byte) number}}, null,
+				true)),
 				Map.of(), new EngineInputs.Clock(0f, 1, 0, 0f, 1f, 0f, 0f, 0),
 				0, null);
 	}

@@ -227,7 +227,7 @@ public class ShaderStateFileTest {
 		var past = past(1, 1, 1, 1, Format.R8, false);
 		var out = new ShaderState.Past(ProjectPath.of("../../sim.frag"),
 				past.size(), past.formats(), past.locations(),
-				past.completed(), null);
+				past.completed(), null, true);
 		assertEquals("../../sim.frag", state(out)
 				.runBy(ProjectPath.of("Pond/main.frag")).pasts().get(0)
 				.file().toString());
