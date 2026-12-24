@@ -292,7 +292,7 @@ final class PassTimer {
 		for (int pass = 0; pass < found.length; ++pass) {
 			int draws = 0;
 			for (int i = 0; i < counted; ++i) {
-				draws += drew[i][pass] ? 1 : 0;
+				draws += drew[(frames - 1 - i) % KEPT][pass] ? 1 : 0;
 			}
 			if (draws == 0) {
 				// 0 is what did not run, not what is yet to come.

@@ -178,6 +178,34 @@ public class PassTimerTest {
 		}
 	}
 
+	// From 60 frames a second to 30, a pass of fps=30 is drawn in every
+	// frame, and its time says so soon.
+	@Test
+	public void aShareIsOfTheLastFrames() {
+		watch("main.frag", MAIN, "sim.frag",
+				lines("#pragma se pass fps=30", SIM));
+		frames(300);
+		assertEquals(1e6, cost("sim.frag"), 2e4);
+		step = 1_000_000_000L / 30;
+		frames(150);
+		assertEquals(2e6, cost("sim.frag"), 4e4);
+	}
+
+	// From 30 to 120: 5 + 10 / 4 ms of 8.3 are plausible all the time.
+	@Test
+	public void aHigherLimitDoesNotRefuseTheTimer() {
+		step = 1_000_000_000L / 30;
+		watch("main.frag", MAIN, "sim.frag",
+				lines("#pragma se pass fps=30 steps=5", SIM));
+		frames(300);
+		assertCosts(5, 10);
+		step = 1_000_000_000L / 120;
+		for (int i = 0; i < 1500; ++i) {
+			frames(1);
+			assertTrue("frame " + i, times.available());
+		}
+	}
+
 	// It is drawn when the sheet opens and never again.
 	@Test
 	public void aPassThatStandsCostsNothing() {
