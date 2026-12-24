@@ -536,7 +536,8 @@
 	<string name="nav_cannot_create">Не удалось создать %1$s: %2$s</string>
 	<string name="nav_cannot_change_folder">В этой папке ничего нельзя создать</string>
 	<string name="nav_run_this_file">Запустить этот файл</string>
-	<string name="nav_delete_folder">Всё, что в ней, тоже будет удалено. Это нельзя отменить.</string>
+	<string name="nav_delete_folder">Всё, что в ней, тоже будет удалено.</string>
+	<string name="nav_delete_no_undo">Это нельзя отменить.</string>
 	<string name="nav_used_by">%s сейчас работает и использует этот файл.</string>
 	<string name="nav_read_by">Используется в %s</string>
 	<string name="nav_read_by_more">Используется в %1$s и ещё в %2$d</string>

@@ -14,31 +14,57 @@
 		android:layout_height="wrap_content"
 		android:scrollbars="none" />
 
-	<!-- Close under the path's last line -->
-	<LinearLayout
-		android:layout_width="wrap_content"
+	<!-- The line, and what is to be done there at its end, or under it
+		where both do not fit side by side. The row, which cuts what
+		reaches out of it, is close under the path's last line. -->
+	<de.markusfisch.android.shadereditor.widget.ButtonRow
+		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:layout_marginTop="-8dp"
-		android:gravity="center_vertical"
-		android:orientation="horizontal"
-		android:paddingStart="8dp"
-		android:paddingBottom="8dp">
+		android:baselineAligned="false">
 
-		<ImageView
-			android:id="@+id/navigation_read_only"
-			android:layout_width="@dimen/navigation_state_mark"
-			android:layout_height="@dimen/navigation_state_mark"
-			android:layout_marginEnd="4dp"
-			android:importantForAccessibility="no"
-			android:src="@drawable/ic_lock"
-			app:tint="?attr/colorOnSurfaceVariant" />
-
-		<TextView
-			android:id="@+id/navigation_subtitle"
+		<LinearLayout
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
-			android:drawablePadding="4dp"
-			android:textAppearance="?attr/textAppearanceBodySmall"
-			android:textColor="?attr/colorOnSurfaceVariant" />
-	</LinearLayout>
+			android:layout_gravity="start|top"
+			android:layout_weight="1"
+			android:gravity="center_vertical"
+			android:orientation="horizontal"
+			android:paddingStart="8dp"
+			android:paddingBottom="8dp">
+
+			<ImageView
+				android:id="@+id/navigation_read_only"
+				android:layout_width="@dimen/navigation_state_mark"
+				android:layout_height="@dimen/navigation_state_mark"
+				android:layout_marginEnd="4dp"
+				android:importantForAccessibility="no"
+				android:src="@drawable/ic_lock"
+				app:tint="?attr/colorOnSurfaceVariant" />
+
+			<TextView
+				android:id="@+id/navigation_subtitle"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:drawablePadding="4dp"
+				android:textAppearance="?attr/textAppearanceBodySmall"
+				android:textColor="?attr/colorOnSurfaceVariant" />
+		</LinearLayout>
+
+		<Button
+			android:id="@+id/navigation_line_action"
+			style="@style/Widget.Material3.Button.TextButton"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_gravity="end|top"
+			android:gravity="end|top"
+			android:insetBottom="0dp"
+			android:insetTop="0dp"
+			android:minWidth="48dp"
+			android:minHeight="48dp"
+			android:paddingHorizontal="8dp"
+			android:paddingTop="0dp"
+			android:paddingBottom="8dp"
+			android:visibility="gone" />
+	</de.markusfisch.android.shadereditor.widget.ButtonRow>
 </LinearLayout>
