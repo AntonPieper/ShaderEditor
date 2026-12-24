@@ -280,9 +280,10 @@ public final class Repo {
 		}
 	}
 
-	// The locks an ended process left. Nobody else writes here, and no
-	// fetch or merge of this one runs: a merge is not cancelled, so no Pull
-	// comes after it before it ends.
+	// The locks an ended process left. No fetch or merge of this one runs: a
+	// merge is not cancelled, so no Pull comes after it before it ends. A
+	// commit may run, and lose its locks: then it is refused, or the index
+	// stays as it was until the next Pull. Neither loses anything.
 	private static void unlock(File folder, boolean refs) {
 		File[] files = folder.listFiles();
 		for (File file : files != null ? files : new File[0]) {
@@ -347,7 +348,8 @@ public final class Repo {
 		return new Failure(full(e) ? Problem.NO_STORAGE : Problem.OTHER, e);
 	}
 
-	// The commit whose files a pull was writing when it was cut short.
+	// The commit whose files a pull was writing when it was cut short. Where
+	// the branch has gone on by a commit since, that ended the pull.
 	private static ObjectId pulling(Repository repository) throws IOException {
 		File file = new File(repository.getDirectory(), PULLING);
 		if (!file.isFile()) {
@@ -355,10 +357,20 @@ public final class Repo {
 		}
 		String id = new String(Files.readAllBytes(file.toPath()),
 				StandardCharsets.US_ASCII);
-		return ObjectId.isId(id) &&
-				repository.getObjectDatabase().has(ObjectId.fromString(id))
-				? ObjectId.fromString(id)
-				: null;
+		if (!ObjectId.isId(id) ||
+				!repository.getObjectDatabase().has(ObjectId.fromString(id))) {
+			return null;
+		}
+		ObjectId target = ObjectId.fromString(id);
+		ObjectId head = repository.resolve(Constants.HEAD);
+		try (RevWalk walk = new RevWalk(repository)) {
+			if (head != null && !walk.isMergedInto(walk.parseCommit(head),
+					walk.parseCommit(target))) {
+				file.delete();
+				return null;
+			}
+		}
+		return target;
 	}
 
 	// Fast-forward to target; the files in the way, then nothing is touched.

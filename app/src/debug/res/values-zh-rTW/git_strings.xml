@@ -55,6 +55,8 @@
 	<string name="git_commit_more">提交…</string>
 	<string name="git_commit">提交</string>
 	<string name="git_commit_to">%1$s，到 %2$s</string>
+	<string name="git_looking">正在尋找 %s 中的變更…</string>
+	<string name="git_committing">正在提交…</string>
 	<string name="git_changed">已變更</string>
 	<string name="git_new">新增</string>
 	<string name="git_deleted">已刪除</string>
@@ -71,7 +73,7 @@
 	<string name="git_nothing_to_commit">沒有可提交的內容</string>
 	<string name="git_not_committed">提交失敗：%s</string>
 	<string name="git_folder_gone">資料夾已不存在</string>
-	<string name="git_changed_meanwhile">提交失敗：檔案在此期間有變更。請重新查看清單</string>
+	<string name="git_changed_meanwhile">檔案在此期間有變更。請重新查看清單</string>
 	<plurals name="git_more_files">
 		<item quantity="other">還有 %d 個檔案</item>
 	</plurals>

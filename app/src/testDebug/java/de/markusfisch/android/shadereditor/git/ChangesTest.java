@@ -24,16 +24,20 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 public class ChangesTest {
 	private static final Changes.Author ANNA =
@@ -48,10 +52,8 @@ public class ChangesTest {
 
 	@Before
 	public void cloneOne() throws Exception {
-		FS.DETECTED.setUserHome(temporary.newFolder("home"));
+		home(temporary.newFolder("home"));
 		FS.FileStoreAttributes.setBackground(true);
-		// It keeps the config of the home before.
-		SystemReader.setInstance(null);
 		there = temporary.newFolder("there");
 		here = temporary.newFolder("here");
 		author = Git.init().setDirectory(there).call();
@@ -61,6 +63,13 @@ public class ChangesTest {
 		write(there, ".gitignore", "*.log\nbuild/\n");
 		publish("first");
 		Repo.clone(there.toURI().toString(), here, QUIET);
+	}
+
+	/** Where Git's own config is, read anew: JGit keeps it by process. */
+	static void home(File home) {
+		FS.DETECTED.setUserHome(home);
+		ReflectionHelpers.<AtomicReference<?>>getField(
+				SystemReader.getInstance(), "userConfig").set(null);
 	}
 
 	@After
@@ -315,14 +324,30 @@ public class ChangesTest {
 	public void theAuthorIsOneForAllRepositories() throws Exception {
 		assertEquals(new Changes.Author("", ""), Changes.author());
 		Changes.keep(ANNA);
-		SystemReader.setInstance(null);
+		home(new File(temporary.getRoot(), "home"));
 		assertEquals(ANNA, Changes.author());
 	}
 
-	// The clone takes the files' time: Git's index has to know, or each
-	// look would read every file.
+	// Git's index has to know the files' size and time, or each look would
+	// read every file.
 	@Test
-	public void aCloneIsLookedAtWithoutReadingItsFiles() throws Exception {
+	public void nothingIsReadAgainAfterACloneOrACommit() throws Exception {
+		assertEquals(4, known());
+		write(here, "Sunset drive.frag", "warmer");
+		write(here, "Waves.frag", "waves");
+		write(here, "Old.frag", "older");
+		for (String path : List.of("Sunset drive.frag", "Waves.frag",
+				"Old.frag")) {
+			Files.setLastModifiedTime(file(path), FileTime.fromMillis(1000));
+		}
+		commit("Warmer", "Sunset drive.frag", "Waves.frag");
+		// All but what was left out.
+		assertEquals(4, known());
+		assertEquals("CHANGED Old.frag\n", look());
+	}
+
+	// The files the index knows as they are.
+	private int known() throws Exception {
 		try (Repository repository = Git.open(here).getRepository();
 				TreeWalk walk = new TreeWalk(repository)) {
 			FileTreeIterator folder = new FileTreeIterator(repository);
@@ -334,13 +359,78 @@ public class ChangesTest {
 				DirCacheIterator index = walk.getTree(1,
 						DirCacheIterator.class);
 				assertNotNull(index);
-				assertEquals(WorkingTreeIterator.MetadataDiff.EQUAL,
-						walk.getTree(0, FileTreeIterator.class)
-								.compareMetadata(index.getDirCacheEntry()));
-				++files;
+				if (walk.getTree(0, FileTreeIterator.class)
+						.compareMetadata(index.getDirCacheEntry()) ==
+						WorkingTreeIterator.MetadataDiff.EQUAL) {
+					++files;
+				}
 			}
-			assertEquals(4, files);
+			return files;
 		}
+	}
+
+	// As after "another history": the files have the same time, and a digit
+	// changed leaves the size.
+	@Test
+	public void aNewCloneUnderTheOldNameIsClean() throws Exception {
+		assertEquals("", look());
+		Repo.delete(here);
+		write(there, "Sunset drive.frag", "SUN");
+		publish("second");
+		Repo.clone(there.toURI().toString(), here, QUIET);
+		assertEquals("", look());
+	}
+
+	// The process ends between the branch's step and the marker's deletion.
+	@Test
+	public void aMarkerLeftByAnEndedCommitIsNoBar() throws Exception {
+		write(there, "Old.frag", "newer");
+		publish("second");
+		Repo.fetch(here, QUIET);
+		ObjectId target = author.getRepository().resolve(Constants.HEAD);
+		write(here, "Old.frag", "mine");
+		write(here, ".git/" + Repo.PULLING, target.name());
+		assertFalse(Repo.finish(here));
+		commit("Mine", "Old.frag");
+		ObjectId mine = head();
+		write(here, ".git/" + Repo.PULLING, target.name());
+		assertFalse(Repo.finish(here));
+		assertFalse(new File(here, ".git/" + Repo.PULLING).exists());
+		assertEquals(mine, head());
+		assertEquals("", look());
+	}
+
+	// The process ended while name and e-mail were written.
+	@Test
+	public void aLockOnTheConfigIsNoBar() throws Exception {
+		Changes.keep(ANNA);
+		write(temporary.getRoot(), "home/.gitconfig.lock", "");
+		Changes.Author ann = new Changes.Author("ann", "ann@example.org");
+		Changes.keep(ann);
+		home(new File(temporary.getRoot(), "home"));
+		assertEquals(ann, Changes.author());
+	}
+
+	@Test
+	public void namesOfAllKinds() throws Exception {
+		write(here, "-rf.frag", "a");
+		write(here, "größe ü/雨 б.frag", "b");
+		write(here, "crlf.frag", "a\r\nb\r\n");
+		Files.createSymbolicLink(file("link.frag"), Paths.get("Old.frag"));
+		commit("All", "-rf.frag", "größe ü/雨 б.frag", "crlf.frag",
+				"link.frag");
+		assertEquals("", look());
+		assertEquals("a\r\nb\r\n", content("crlf.frag"));
+	}
+
+	@Test
+	public void aDetachedHeadIsCommittedTo() throws Exception {
+		try (Git git = Git.open(here)) {
+			git.checkout().setName(head().name()).call();
+		}
+		write(here, "a.frag", "a");
+		commit("Detached", "a.frag");
+		assertEquals("", look());
 	}
 
 	@Test
@@ -359,8 +449,9 @@ public class ChangesTest {
 		}
 		Changes.Look look = Changes.look(here, Set.of());
 		assertEquals(5000, look.files().size());
-		Changes.commit(here, look.files(), "Many", ANNA);
-		assertEquals("", look());
+		// Each file is forced to the disk, which takes its time.
+		Changes.commit(here, look.files().subList(0, 500), "Many", ANNA);
+		assertEquals(4500, Changes.look(here, Set.of()).files().size());
 	}
 
 	private String look() throws Repo.Failure {

@@ -61,6 +61,8 @@
 	<string name="git_commit_more">Коміт…</string>
 	<string name="git_commit">Коміт</string>
 	<string name="git_commit_to">%1$s, до %2$s</string>
+	<string name="git_looking">Пошук змін у %s…</string>
+	<string name="git_committing">Створення коміту…</string>
 	<string name="git_changed">змінено</string>
 	<string name="git_new">новий</string>
 	<string name="git_deleted">видалено</string>
@@ -77,7 +79,7 @@
 	<string name="git_nothing_to_commit">Немає змін для коміту</string>
 	<string name="git_not_committed">Коміт не створено: %s</string>
 	<string name="git_folder_gone">папки більше немає</string>
-	<string name="git_changed_meanwhile">Коміт не створено: файли тим часом змінилися. Перегляньте список ще раз</string>
+	<string name="git_changed_meanwhile">файли тим часом змінилися. Перегляньте список ще раз</string>
 	<plurals name="git_more_files">
 		<item quantity="one">Ще %d файл</item>
 		<item quantity="few">Ще %d файли</item>

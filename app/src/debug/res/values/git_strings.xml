@@ -58,6 +58,8 @@
 	<string name="git_commit_more">Commit…</string>
 	<string name="git_commit">Commit</string>
 	<string name="git_commit_to">%1$s, to %2$s</string>
+	<string name="git_looking">Looking for changes in %s…</string>
+	<string name="git_committing">Committing…</string>
 	<string name="git_changed">changed</string>
 	<string name="git_new">new</string>
 	<string name="git_deleted">deleted</string>
@@ -74,7 +76,7 @@
 	<string name="git_nothing_to_commit">Nothing to commit</string>
 	<string name="git_not_committed">Not committed: %s</string>
 	<string name="git_folder_gone">the folder is gone</string>
-	<string name="git_changed_meanwhile">Not committed: files changed meanwhile. Look at the list again</string>
+	<string name="git_changed_meanwhile">files changed meanwhile. Look at the list again</string>
 	<plurals name="git_more_files">
 		<item quantity="one">%d more file</item>
 		<item quantity="other">%d more files</item>

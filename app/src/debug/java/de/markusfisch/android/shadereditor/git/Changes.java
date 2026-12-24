@@ -3,9 +3,8 @@ package de.markusfisch.android.shadereditor.git;
 import androidx.annotation.RequiresApi;
 
 import org.eclipse.jgit.api.Git;
-import org.eclipse.jgit.api.ResetCommand;
-import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.dircache.DirCache;
+import org.eclipse.jgit.dircache.DirCacheBuilder;
 import org.eclipse.jgit.dircache.DirCacheEditor;
 import org.eclipse.jgit.dircache.DirCacheEntry;
 import org.eclipse.jgit.dircache.DirCacheIterator;
@@ -23,6 +22,7 @@ import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.RepositoryState;
 import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.storage.file.FileBasedConfig;
 import org.eclipse.jgit.treewalk.EmptyTreeIterator;
 import org.eclipse.jgit.treewalk.FileTreeIterator;
 import org.eclipse.jgit.treewalk.NameConflictTreeWalk;
@@ -42,7 +42,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * What is changed in a repository against its last commit, and the commit
@@ -74,7 +73,7 @@ final class Changes {
 	record Author(String name, String mail) {
 	}
 
-	// What a file held when it was read last, by its size and time.
+	// What a file held when it was read, by its size and time.
 	private record Seen(long length, Instant modified, ObjectId id) {
 	}
 
@@ -82,11 +81,6 @@ final class Changes {
 	private static final String DRAFT = "COMMIT_DRAFT";
 	// The trees of the walk.
 	private static final int HEAD = 0, DISK = 1, INDEX = 2;
-	// The files changed later than this before they were read may change
-	// once more without a new time.
-	private static final int TICK_MILLIS = 2000;
-	// Big changed files are not read again for each look.
-	private static final Map<File, Seen> SEEN = new ConcurrentHashMap<>();
 
 	private Changes() {
 	}
@@ -97,8 +91,8 @@ final class Changes {
 			Repository repository = git.getRepository();
 			ObjectId head = repository.resolve(Constants.HEAD);
 			Set<String> here = new HashSet<>();
-			return new Look(files(repository, head, unsaved, here, Map.of(),
-					null), here, waiting(repository, head));
+			return new Look(files(repository, head, unsaved, here,
+					new HashMap<>(), Map.of(), null), here, waiting(repository, head));
 		} catch (IOException | RuntimeException | OutOfMemoryError e) {
 			throw Repo.local(e);
 		}
@@ -119,14 +113,24 @@ final class Changes {
 				wanted.put(change.path(), change);
 			}
 			PersonIdent author = new PersonIdent(by.name(), by.mail());
+			// On the disk before the branch names it, or an empty battery
+			// leaves a branch without its commit. Not saved, so nothing
+			// else is slower for it.
+			StoredConfig config = repository.getConfig();
+			for (String files : List.of("fsyncObjectFiles", "fsyncRefFiles")) {
+				config.setBoolean(ConfigConstants.CONFIG_CORE_SECTION, null,
+						files, true);
+			}
+			Map<String, Seen> read = new HashMap<>();
+			DirCache tree;
 			ObjectId id;
 			try (ObjectInserter into = repository.newObjectInserter();
 					RevWalk commits = new RevWalk(repository)) {
 				if (!new HashSet<>(files(repository, head, Set.of(),
-						new HashSet<>(), wanted, into)).containsAll(chosen)) {
+						new HashSet<>(), read, wanted, into)).containsAll(chosen)) {
 					throw new Repo.Failure(Repo.Problem.CHANGED, null);
 				}
-				DirCache tree = head != null
+				tree = head != null
 						? DirCache.read(commits.getObjectReader(),
 								commits.parseTree(head))
 						: DirCache.newInCore();
@@ -151,14 +155,34 @@ final class Changes {
 			new File(repository.getDirectory(), Repo.PULLING).delete();
 			new File(repository.getDirectory(), DRAFT).delete();
 			try {
-				git.reset().setMode(ResetCommand.ResetType.MIXED)
-						.disableRefLog(true).call();
-			} catch (GitAPIException | RuntimeException |
-					OutOfMemoryError e) {
+				stamp(repository, tree, read);
+			} catch (IOException | RuntimeException | OutOfMemoryError e) {
 				// The next pull makes the index anew.
 			}
 		} catch (IOException | RuntimeException | OutOfMemoryError e) {
 			throw Repo.local(e);
+		}
+	}
+
+	// Git's index is as the commit is, and knows the size and time of the
+	// files as they were read, or each look would read them again.
+	private static void stamp(Repository repository, DirCache tree,
+			Map<String, Seen> read) throws IOException {
+		DirCache index = repository.lockDirCache();
+		try {
+			DirCacheBuilder entries = index.builder();
+			for (int i = 0; i < tree.getEntryCount(); ++i) {
+				DirCacheEntry entry = tree.getEntry(i);
+				Seen seen = read.get(entry.getPathString());
+				if (seen != null && seen.id().equals(entry.getObjectId())) {
+					entry.setLength(seen.length());
+					entry.setLastModified(seen.modified());
+				}
+				entries.add(entry);
+			}
+			entries.commit();
+		} finally {
+			index.unlock();
 		}
 	}
 
@@ -224,13 +248,14 @@ final class Changes {
 		}
 	}
 
-	// The files that are not as in head. Those of wanted go into into, as
+	// The files that are not as in head; read gets what each held. Those of
+	// wanted go into into, as
 	// they are read here, so that no other content is committed than was
 	// looked at.
 	private static List<Change> files(Repository repository, ObjectId head,
 			Set<String> unsaved, Set<String> here,
-			Map<String, Change> wanted, ObjectInserter into)
-			throws IOException, Repo.Failure {
+			Map<String, Seen> read, Map<String, Change> wanted,
+			ObjectInserter into) throws IOException, Repo.Failure {
 		List<Change> files = new ArrayList<>();
 		Map<ObjectId, List<Change>> deleted = new HashMap<>();
 		try (NameConflictTreeWalk walk = new NameConflictTreeWalk(repository);
@@ -269,7 +294,9 @@ final class Changes {
 					}
 				}
 				if (isFile(is)) {
-					ObjectId id = id(walk, disk);
+					ObjectId id = walk.getObjectId(DISK);
+					read.put(path, new Seen(disk.getEntryLength(),
+							disk.getEntryLastModifiedInstant(), id));
 					if (!wasFile || (was == FileMode.SYMLINK) !=
 							(is == FileMode.SYMLINK) ||
 							!id.equals(walk.getObjectId(HEAD))) {
@@ -341,32 +368,11 @@ final class Changes {
 		}
 	}
 
-	// The content of the file at walk as Git names it.
-	private static ObjectId id(TreeWalk walk, FileTreeIterator disk) {
-		File file = disk.getEntryFile();
-		long length = disk.getEntryLength();
-		Instant modified = disk.getEntryLastModifiedInstant();
-		Seen seen = SEEN.get(file);
-		if (seen != null && seen.length() == length &&
-				seen.modified().equals(modified)) {
-			return seen.id();
-		}
-		Instant now = Instant.now();
-		ObjectId id = walk.getObjectId(DISK);
-		// Zero for what cannot be read.
-		if (modified.isBefore(now.minusMillis(TICK_MILLIS)) &&
-				!id.equals(ObjectId.zeroId())) {
-			SEEN.put(file, new Seen(length, modified, id));
-		}
-		return id;
-	}
-
 	private static void insert(FileTreeIterator disk, ObjectId id,
 			ObjectInserter into) throws IOException, Repo.Failure {
 		try (InputStream in = disk.openEntryStream()) {
 			if (!into.insert(Constants.OBJ_BLOB, disk.getEntryContentLength(),
 					in).equals(id)) {
-				SEEN.remove(disk.getEntryFile());
 				throw new Repo.Failure(Repo.Problem.CHANGED, null);
 			}
 		}
@@ -414,6 +420,11 @@ final class Changes {
 	static void keep(Author author) throws Repo.Failure {
 		try {
 			StoredConfig config = SystemReader.getInstance().getUserConfig();
+			// The lock of an ended process: only this writes there, on the
+			// queue.
+			if (config instanceof FileBasedConfig file) {
+				new File(file.getFile().getPath() + ".lock").delete();
+			}
 			config.setString(ConfigConstants.CONFIG_USER_SECTION, null,
 					ConfigConstants.CONFIG_KEY_NAME, author.name());
 			config.setString(ConfigConstants.CONFIG_USER_SECTION, null,
