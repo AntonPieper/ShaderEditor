@@ -1132,7 +1132,7 @@
 	<string name="first_steps_intro">A shader paints every pixel.</string>
 	<string name="first_steps_number">Tap a number:</string>
 	<string name="first_steps_camera">Camera:</string>
-	<string name="first_steps_more">tap the name, then ⋮,</string>
+	<string name="first_steps_more">tap the name, then ⋮</string>
 	<string name="first_steps_name">Tap the name:</string>
 	<string name="first_steps_rings">Rings</string>
 	<string name="first_steps_size">Size</string>

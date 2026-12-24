@@ -1085,7 +1085,7 @@
 	<string name="first_steps_intro">着色器绘制每个像素。</string>
 	<string name="first_steps_number">点按数字：</string>
 	<string name="first_steps_camera">相机：</string>
-	<string name="first_steps_more">点名称，再 ⋮，</string>
+	<string name="first_steps_more">点名称，再 ⋮</string>
 	<string name="first_steps_name">点按名称：</string>
 	<string name="first_steps_rings">圆环</string>
 	<string name="first_steps_size">大小</string>

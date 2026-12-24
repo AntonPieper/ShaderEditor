@@ -1209,7 +1209,7 @@
 	<string name="first_steps_intro">Шейдер рисует каждый пиксель.</string>
 	<string name="first_steps_number">Нажмите число:</string>
 	<string name="first_steps_camera">Камера:</string>
-	<string name="first_steps_more">нажмите имя, затем ⋮,</string>
+	<string name="first_steps_more">нажмите имя, затем ⋮</string>
 	<string name="first_steps_name">Нажмите имя:</string>
 	<string name="first_steps_rings">Кольца</string>
 	<string name="first_steps_size">Размер</string>

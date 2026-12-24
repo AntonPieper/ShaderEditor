@@ -78,7 +78,7 @@ public class FirstStepsTest {
 						"/// A shader paints\n/// every pixel.\n" +
 						"/// 1. Tap a number:\n///    **Tune**\n" +
 						"/// 2. Camera:\n///    tap the name,\n" +
-						"///    then \u22ee,\n///    **Add to**\n///    **shader**\n" +
+						"///    then \u22ee\n///    **Add to**\n///    **shader**\n" +
 						"/// 3. Tap the name:\n///    **Wallpaper**\n\n"));
 		// Three deeds end in a colon, also one that needs two lines.
 		for (Locale language : LANGUAGES) {

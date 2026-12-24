@@ -52,7 +52,6 @@ public final class FirstSteps {
 				context.getString(R.string.add_uniform));
 		step(comment, 3, context.getString(R.string.first_steps_name),
 				null, context.getString(R.string.wallpaper));
-		comment.append('\n');
 		return comment + Resources.loadRawResource(context,
 				R.raw.first_steps)
 				.replace("%RINGS%", context.getString(
