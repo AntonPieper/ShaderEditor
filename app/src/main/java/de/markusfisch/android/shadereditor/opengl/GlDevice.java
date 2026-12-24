@@ -59,9 +59,17 @@ class GlDevice {
 			@NonNull List<ProjectDiagnostic> infoLog) {
 	}
 
+	private int minorVersion;
+
 	// Call once for every new context of this GLES major version, before
 	// anything else.
 	void createContextResources(int glesVersion) {
+		// Of the context, which may be newer than the 3.0 asked for.
+		int[] minor = new int[1];
+		if (glesVersion >= 3) {
+			GLES20.glGetIntegerv(GLES30.GL_MINOR_VERSION, minor, 0);
+		}
+		minorVersion = minor[0];
 		int[] units = new int[1];
 		GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_IMAGE_UNITS, units, 0);
 		maxTextureUnits = units[0];
@@ -87,6 +95,11 @@ class GlDevice {
 					? createEmpty(kind)
 					: 0;
 		}
+	}
+
+	// Of the context's OpenGL ES version; 0 before 3.0.
+	int minorVersion() {
+		return minorVersion;
 	}
 
 	// So a unit nothing else binds reads zero and never a leftover

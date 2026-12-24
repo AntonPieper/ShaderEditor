@@ -234,6 +234,21 @@ public class GlslCompletionTest {
 		assertEquals(Collections.emptyList(), complete("res"));
 	}
 
+	// GLSL ES 3.10's words only in a text of it, and what only a fragment
+	// shader has in none of a vertex shader.
+	@Test
+	public void completeTheWordsOfTheTextsVersion() {
+		for (String older : new String[]{"", "#version 300 es\n"}) {
+			assertEquals(older, Collections.emptyList(),
+					completeAt(older + "bitC", (older + "bitC").length()));
+		}
+		String text = "#version 310 es\nbitC";
+		assertEquals(Arrays.asList("bitCount"),
+				completeAt(text, text.length()));
+		assertFalse(ShaderStage.VERTEX.has("gl_HelperInvocation"));
+		assertTrue(ShaderStage.FRAGMENT.has("gl_HelperInvocation"));
+	}
+
 	@Test
 	public void completeNoTypesOfDesktopGlsl() {
 		assertEquals(Collections.emptyList(), complete("samplerB"));

@@ -13,13 +13,13 @@ public final class GlslWords {
 			"define", "elif", "else", "endif", "error", "extension", "if",
 			"ifdef", "ifndef", "include", "line", "pragma", "undef",
 			"version"};
-	private static final String[] WORDS = new String[250];
+	private static final String[] WORDS = new String[270];
 	private static final Style[] STYLES = new Style[WORDS.length];
 	private static int count;
 
 	// The keywords, built-in variables, constants, types and functions of
-	// GLSL ES 1.00 and 3.00 that a shader can use; ShaderStage says which
-	// are of one stage only.
+	// GLSL ES 1.00, 3.00 and 3.10 that a shader can use; ShaderStage says
+	// which are of one stage only.
 	static {
 		add(Style.PRIMITIVE, "void", "bool", "float", "int", "uint");
 		add(Style.BOOL, "true", "false");
@@ -51,7 +51,7 @@ public final class GlslWords {
 				"gl_MaxFragmentUniformVectors", "gl_MaxDrawBuffers",
 				"gl_MinProgramTexelOffset", "gl_MaxProgramTexelOffset",
 				"gl_Position", "gl_PointSize", "gl_VertexID",
-				"gl_InstanceID");
+				"gl_InstanceID", "gl_HelperInvocation");
 		add(Style.BUILTIN_FUNCTION, "radians", "degrees", "sin", "cos",
 				"tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh",
 				"acosh", "atanh", "pow", "exp", "log", "exp2", "log2", "sqrt",
@@ -71,7 +71,12 @@ public final class GlslWords {
 				"texelFetch", "texelFetchOffset", "textureProjOffset",
 				"textureLodOffset", "textureProjLod", "textureProjLodOffset",
 				"textureGrad", "textureGradOffset", "textureProjGrad",
-				"textureProjGradOffset", "dFdx", "dFdy", "fwidth");
+				"textureProjGradOffset", "dFdx", "dFdy", "fwidth",
+				"textureGather", "textureGatherOffset", "bitfieldExtract",
+				"bitfieldInsert", "bitfieldReverse", "bitCount", "findLSB",
+				"findMSB", "uaddCarry", "usubBorrow", "umulExtended",
+				"imulExtended", "frexp", "ldexp", "packUnorm4x8",
+				"packSnorm4x8", "unpackUnorm4x8", "unpackSnorm4x8");
 	}
 
 	private GlslWords() {
