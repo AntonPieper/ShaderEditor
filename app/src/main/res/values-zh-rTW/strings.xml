@@ -352,7 +352,7 @@
 	<string name="nav_other_failed">目前無法載入 %s</string>
 	<string name="nav_pictures">圖片</string>
 	<string name="nav_list">清單</string>
-	<string name="nav_recent">最近</string>
+	<string name="nav_recent">最近開啟</string>
 	<string name="nav_all_link">全部 %d</string>
 	<string name="nav_all_link_spoken">%s 個著色器</string>
 	<string name="nav_all_shaders">所有著色器</string>
@@ -671,7 +671,6 @@
 	<string name="passes_play">執行</string>
 	<string name="passes_step">前進一個影格</string>
 	<string name="passes_restart">重新開始</string>
-	<string name="passes_quality">畫質 %1$s</string>
 	<string name="passes_chip">通道，%1$s，畫質 %2$s</string>
 	<string name="passes_chip_quality">通道，畫質 %1$s</string>
 	<string name="a11y_quality">畫質 %1$s</string>
@@ -715,7 +714,7 @@
 	<string name="passes_also_reads_all">顯示全部 %1$d 個</string>
 	<string name="passes_open_line">在第 %1$d 行開啟</string>
 	<string name="passes_quality_label">畫質</string>
-	<string name="passes_quality_spoken">畫質，%1$d × %2$d</string>
+	<string name="passes_quality_spoken">畫質，%1$s，%2$d × %3$d</string>
 	<string name="passes_gpu_label">GPU 時間</string>
 	<string name="passes_gpu_of">%1$s / %2$s ms</string>
 	<string name="passes_gpu_of_spoken">%1$s 毫秒，每個影格可用 %2$s 毫秒</string>

@@ -377,7 +377,7 @@
 	<string name="nav_other_failed">%s lässt sich gerade nicht laden</string>
 	<string name="nav_pictures">Bilder</string>
 	<string name="nav_list">Liste</string>
-	<string name="nav_recent">Zuletzt</string>
+	<string name="nav_recent">Zuletzt geöffnet</string>
 	<string name="nav_all_link">Alle %d</string>
 	<string name="nav_all_link_spoken">%s Shader</string>
 	<string name="nav_all_shaders">Alle Shader</string>
@@ -706,7 +706,6 @@
 	<string name="passes_play">Start</string>
 	<string name="passes_step">Einen Frame weiter</string>
 	<string name="passes_restart">Neustart</string>
-	<string name="passes_quality">Qualität %1$s</string>
 	<string name="passes_chip">Passes, %1$s, Qualität %2$s</string>
 	<string name="passes_chip_quality">Passes, Qualität %1$s</string>
 	<string name="a11y_quality">Qualität %1$s</string>
@@ -755,7 +754,7 @@
 	<string name="passes_also_reads_all">Alle %1$d zeigen</string>
 	<string name="passes_open_line">In Zeile %1$d öffnen</string>
 	<string name="passes_quality_label">Qualität</string>
-	<string name="passes_quality_spoken">Qualität, %1$d mal %2$d</string>
+	<string name="passes_quality_spoken">Qualität, %1$s, %2$d mal %3$d</string>
 	<string name="passes_gpu_label">GPU-Zeit</string>
 	<string name="passes_gpu_of">%1$s von %2$s ms</string>
 	<string name="passes_gpu_of_spoken">%1$s von %2$s Millisekunden</string>

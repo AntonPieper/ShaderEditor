@@ -59,7 +59,7 @@ public final class LineTokens {
 		return high >= 0 && offset < ends[high] ? high : -1;
 	}
 
-	void clear() {
+	public void clear() {
 		size = 0;
 		commentGoesOn = false;
 		directiveGoesOn = false;
@@ -77,7 +77,7 @@ public final class LineTokens {
 		}
 	}
 
-	void add(int start, int end, Style style) {
+	public void add(int start, int end, Style style) {
 		if (size == starts.length) {
 			int capacity = size * 2;
 			starts = Arrays.copyOf(starts, capacity);

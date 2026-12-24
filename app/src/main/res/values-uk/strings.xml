@@ -389,7 +389,7 @@
 	<string name="nav_other_failed">%s зараз не завантажується</string>
 	<string name="nav_pictures">Картинки</string>
 	<string name="nav_list">Список</string>
-	<string name="nav_recent">Нещодавні</string>
+	<string name="nav_recent">Нещодавно відкриті</string>
 	<string name="nav_all_link">Усі %d</string>
 	<string name="nav_all_link_spoken">Шейдери: %s</string>
 	<string name="nav_all_shaders">Усі шейдери</string>
@@ -738,7 +738,6 @@
 	<string name="passes_play">Пуск</string>
 	<string name="passes_step">Крок на один кадр</string>
 	<string name="passes_restart">Спочатку</string>
-	<string name="passes_quality">Якість %1$s</string>
 	<string name="passes_chip">Проходи, %1$s, якість %2$s</string>
 	<string name="passes_chip_quality">Проходи, якість %1$s</string>
 	<string name="a11y_quality">Якість %1$s</string>
@@ -797,7 +796,7 @@
 	<string name="passes_also_reads_all">Показати всі %1$d</string>
 	<string name="passes_open_line">Відкрити в рядку %1$d</string>
 	<string name="passes_quality_label">Якість</string>
-	<string name="passes_quality_spoken">Якість, %1$d на %2$d</string>
+	<string name="passes_quality_spoken">Якість, %1$s, %2$d на %3$d</string>
 	<string name="passes_gpu_label">Час GPU</string>
 	<string name="passes_gpu_of">%1$s із %2$s мс</string>
 	<string name="passes_gpu_of_spoken">%1$s із %2$s мілісекунди</string>

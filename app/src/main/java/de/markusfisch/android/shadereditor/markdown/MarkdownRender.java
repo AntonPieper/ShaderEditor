@@ -72,19 +72,19 @@ public final class MarkdownRender {
 	public record Page(List<Block> blocks, boolean cut) {
 	}
 
-	private static final Pattern FENCE = Pattern.compile(
+	static final Pattern FENCE = Pattern.compile(
 			"^( {0,3})(`{3,}|~{3,})[^`]*$");
-	private static final Pattern HEADING = Pattern.compile(
+	static final Pattern HEADING = Pattern.compile(
 			"^ {0,3}(#{1,6})(?:[ \\t]+(.*))?$");
-	private static final Pattern RULE = Pattern.compile(
+	static final Pattern RULE = Pattern.compile(
 			"^ {0,3}([-*_])(?:[ \\t]*\\1){2,}[ \\t]*$");
-	private static final Pattern QUOTE = Pattern.compile("^ {0,3}> ?(.*)$");
-	private static final Pattern ITEM = Pattern.compile(
+	static final Pattern QUOTE = Pattern.compile("^ {0,3}> ?(.*)$");
+	static final Pattern ITEM = Pattern.compile(
 			"^([ \\t]*)(?:[-*+]|(\\d{1,9})[.)])(?:[ \\t]+(.*))?$");
 	private static final String DESTINATION =
 			"\\(\\s*(<[^>]*>|(?:[^()\\s]++|\\([^()\\s]*\\))*)" +
 					"(?:\\s+\"[^\"]*\")?\\s*\\)";
-	private static final Pattern LINK_END = Pattern.compile(DESTINATION);
+	static final Pattern LINK_END = Pattern.compile(DESTINATION);
 	// A paragraph that is one picture, maybe in a link.
 	private static final Pattern PICTURE = Pattern.compile(
 			"(\\[)?!\\[([^\\]]*)]" + DESTINATION + "(?:](" + DESTINATION +
@@ -93,7 +93,7 @@ public final class MarkdownRender {
 			"^(?:https?://|mailto:).*", Pattern.CASE_INSENSITIVE);
 	private static final Pattern SITE = Pattern.compile(
 			"^https?://(?:[^@/]*@)?([^/:?#]+)", Pattern.CASE_INSENSITIVE);
-	private static final String PUNCTUATION =
+	static final String PUNCTUATION =
 			"!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
 
 	private MarkdownRender() {
@@ -326,7 +326,7 @@ public final class MarkdownRender {
 	}
 
 	// The index of the "]" that closes the "[" at open, or -1.
-	private static int bracket(String s, int open) {
+	static int bracket(String s, int open) {
 		int depth = 0;
 		for (int j = open; j < s.length(); ++j) {
 			char c = s.charAt(j);
@@ -343,7 +343,7 @@ public final class MarkdownRender {
 
 	// The index of the run of exactly count c that closes emphasis
 	// opened before from, outside code spans; -1 when none does.
-	private static int closer(String s, int from, char c, int count) {
+	static int closer(String s, int from, char c, int count) {
 		for (int j = from + 1; j < s.length(); ++j) {
 			char at = s.charAt(j);
 			if (at == '\\') {
@@ -373,7 +373,7 @@ public final class MarkdownRender {
 	}
 
 	// Where a run of exactly count backticks starts, from from, or -1.
-	private static int ticks(String s, int from, int count) {
+	static int ticks(String s, int from, int count) {
 		for (int j = s.indexOf('`', from); j > -1; ) {
 			int run = j;
 			while (run < s.length() && s.charAt(run) == '`') {
@@ -400,7 +400,7 @@ public final class MarkdownRender {
 				: t;
 	}
 
-	private static boolean closes(String line, String fence) {
+	static boolean closes(String line, String fence) {
 		String trimmed = line.trim();
 		return trimmed.startsWith(fence) && trimmed.replace(
 				fence.charAt(0), ' ').trim().isEmpty();

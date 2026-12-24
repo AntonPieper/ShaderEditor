@@ -30,11 +30,13 @@ final class CameraSource implements UniformSource {
 	private UniformSources sources;
 	@Nullable
 	private CameraListener listener;
+	private boolean resting;
 
 	@Override
 	public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 		this.host = host;
 		this.sources = sources;
+		resting = sources.paused();
 		if (host.cameraOwner() == null) {
 			sources.warn("The camera is not available here");
 			return;
@@ -69,6 +71,15 @@ final class CameraSource implements UniformSource {
 		}
 	}
 
+	// A resting camera is closed. Its listener stays, and with it the
+	// answer to the permission question.
+	void rest(boolean rest) {
+		resting = rest;
+		if (listener != null) {
+			listener.setResting(rest);
+		}
+	}
+
 	void reopen() {
 		close();
 		turn.reset(sources.getDeviceRotation());
@@ -92,14 +103,10 @@ final class CameraSource implements UniformSource {
 		int lensFacing = UniformTable.CAMERA_BACK.equals(binding.sampler())
 				? CameraSelector.LENS_FACING_BACK
 				: CameraSelector.LENS_FACING_FRONT;
-		var listener = new CameraListener(
-				texture.getId(),
-				lensFacing,
-				renderWidth,
-				renderHeight,
-				sources.getDeviceRotation(),
-				host.context());
+		var listener = host.camera(texture.getId(), lensFacing,
+				renderWidth, renderHeight, sources.getDeviceRotation());
 		this.listener = listener;
+		listener.setResting(resting);
 		listener.register(owner, () -> {
 			if (!host.onPermissionNeeded(Manifest.permission.CAMERA,
 					listener::permissionGranted,
