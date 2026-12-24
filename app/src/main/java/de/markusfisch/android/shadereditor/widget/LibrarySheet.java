@@ -78,12 +78,18 @@ public final class LibrarySheet {
 						"lib/" + look.there().getFileName())
 				: context.getString(R.string.library_files, home != null
 						? home.main().getFileName() : target));
+		List<String> notes = new ArrayList<>();
+		if (!look.needed().isEmpty()) {
+			notes.add(context.getString(R.string.library_needed, name) + "\n" +
+					String.join(", ", look.needed()));
+		}
+		for (LibraryAdding.Older older : look.older()) {
+			notes.add(older(context, older));
+		}
 		// A taken name says why nothing can be added.
 		set(view.findViewById(R.id.library_needed), look.taken() != null
 				? look.taken()
-				: look.needed().isEmpty() ? null
-				: context.getString(R.string.library_needed, name) + "\n" +
-				String.join(", ", look.needed()));
+				: notes.isEmpty() ? null : String.join("\n", notes));
 		LinearLayout files = view.findViewById(R.id.library_files);
 		View add = view.findViewById(R.id.library_add);
 		List<MaterialCheckBox> boxes = new ArrayList<>();
@@ -210,6 +216,13 @@ public final class LibrarySheet {
 		dialog.show();
 		field.requestFocus();
 		return dialog;
+	}
+
+	@NonNull
+	static String older(@NonNull Context context,
+			@NonNull LibraryAdding.Older older) {
+		return context.getString(R.string.library_older, older.name(),
+				older.has(), older.version());
 	}
 
 	// The folder of its own target moves into, or nothing for none.
