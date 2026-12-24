@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.DialogInterface;
 import android.graphics.Rect;
+import android.os.Looper;
 import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
@@ -26,6 +27,7 @@ import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
@@ -33,8 +35,10 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -208,6 +212,40 @@ public class DecidingTest {
 		assertEquals(code[1] + code().getHeight(), bar[1]);
 		assertEquals(view(R.id.git_bar_phone).getTop(),
 				view(R.id.git_bar_both).getTop());
+	}
+
+	// Until it is decided, and again once Undo brings it back.
+	@Test
+	public void aCommentInAConflictShowsItsSource() throws Exception {
+		String text = "/// Sun\n" + SUN + "/// Below\nfloat z;\n";
+		merge(new String[]{"Sun.frag", text, text.replace("Sun", "Cold sun"),
+				text.replace("Sun", "Warm sun")});
+		start();
+		int below = document().text().lineCount() - 3;
+		Screens.until("the one below is a page", () -> isPage(below));
+		assertFalse(isPage(1) || isPage(3));
+		press(R.id.git_bar_there);
+		// The caret is at it, and leaves it.
+		document().select(document().text().lineStart(3),
+				document().text().lineStart(3));
+		// The edit rests, is read, and the comment left closes.
+		for (int i = 0; i < 3; ++i) {
+			Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+					Duration.ofMillis(700));
+			CountDownLatch read = new CountDownLatch(1);
+			code().onAnalysisThread(read::countDown);
+			read.await();
+		}
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertTrue(isPage(0));
+		press(R.id.git_bar_undo);
+		assertFalse(isPage(1) || isPage(3));
+		assertTrue(isPage(below));
+	}
+
+	private boolean isPage(int line) {
+		return ReflectionHelpers.callInstanceMethod(code(), "hides",
+				ReflectionHelpers.ClassParameter.from(int.class, line));
 	}
 
 	@Test

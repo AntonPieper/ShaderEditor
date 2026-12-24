@@ -53,8 +53,7 @@
 			android:key="render_doc_comments"
 			android:title="@string/render_doc_comments"
 			android:summary="@string/render_doc_comments_summary"
-			android:checked="true"
-			android:defaultValue="true"/>
+			android:defaultValue="@bool/project_mode"/>
 		<ListPreference
 			app:iconSpaceReserved="false"
 			android:key="tab_width"

@@ -103,7 +103,7 @@ public class Preferences {
 	private long lastOpenedShaderId = 0;
 	private boolean autoSave = true;
 	private boolean showLineNumbers = true;
-	private boolean renderDocComments = true;
+	private boolean renderDocComments;
 	private boolean showExtraKeys = true;
 	private boolean autoHideExtraKeys = true;
 	private boolean hideNativeSuggestions = true;
@@ -220,7 +220,7 @@ public class Preferences {
 				showLineNumbers);
 		renderDocComments = preferences.getBoolean(
 				RENDER_DOC_COMMENTS,
-				renderDocComments);
+				projectMode);
 		showExtraKeys = preferences.getBoolean(
 				SHOW_EXTRA_KEYS,
 				showExtraKeys);

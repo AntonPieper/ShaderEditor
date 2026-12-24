@@ -33,6 +33,21 @@ public class DocCommentTest {
 				"ccc\n c k k\n c k d\n c\n fff d\n fffff\n cc");
 	}
 
+	// In a comment of code; in a file of Markdown it is emphasis.
+	@Test
+	public void aStarInsideAWordMultiplies() {
+		for (String code : new String[]{"2*3*4", "a*b*c", "a**b**c",
+				"(a*b)*c*d", "2.*x*3."}) {
+			colours("/// " + code, "ccc " + code.replaceAll(".", "d"));
+			assertEquals(code, DocComment.words("/// " + code));
+			assertTrue(MarkdownRender.blocks(DocComment.page("/// " + code))
+					.get(0).text().marks().isEmpty());
+		}
+		assertEquals("a b, c d",
+				DocComment.words("/// *a* **b**, *c* ***d***"));
+		assertEquals("234", MarkdownRender.inline("2*3*4", null).text());
+	}
+
 	@Test
 	public void tagsAreKeywordsAndTheirNamesStandApart() {
 		colours("/** @param uv the *place*",
@@ -270,9 +285,9 @@ public class DocCommentTest {
 	}
 
 	@Test
-	public void aPageNamesParametersBeforeATab() {
+	public void aPageMarksTheRowsOfParameters() {
 		page("/** @param uv the\tplace\n * @return x\n * @brief y */",
-				"\n`uv`\tthe place\n\n`return`\tx\n\ny\n");
+				"\n`uv`^the\tplace\n\n`return`^x\n\ny\n");
 		page("/// ```\n/// @param\ta\n/// ```", " ```\n @param\ta\n ```\n");
 	}
 
@@ -286,7 +301,7 @@ public class DocCommentTest {
 				" * ```\n * | t | u |\n */";
 		int letters = 0;
 		for (MarkdownRender.Block block : MarkdownRender.blocks(
-				DocComment.page(comment), null)) {
+				DocComment.page(comment))) {
 			String text = block.text().text();
 			int last = -1;
 			for (int i = 0; i < text.length(); ++i) {
@@ -307,7 +322,8 @@ public class DocCommentTest {
 	}
 
 	private static void page(String comment, String expected) {
-		assertEquals(expected, DocComment.page(comment).text());
+		assertEquals(expected.replace('^', DocComment.ROW),
+				DocComment.page(comment).text());
 	}
 
 	private static String documentation(String comment) {
