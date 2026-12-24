@@ -36,8 +36,11 @@ final class UniformSources {
 	// as the camera does in both.
 	private final ArrayList<AbstractListener> listening = new ArrayList<>();
 	// What rest() was told last, for what starts later.
-	private boolean stands;
-	private boolean paused;
+	boolean stands;
+	boolean paused;
+	// A camera has its first picture, on the main thread: a frame shows it.
+	Runnable onPicture = () -> {
+	};
 	private int deviceRotation;
 	private int renderWidth;
 	private int renderHeight;
@@ -134,12 +137,8 @@ final class UniformSources {
 		rest(listening, stands || paused);
 		var camera = get(CameraSource.KEY);
 		if (camera != null) {
-			camera.rest(stands || paused);
+			camera.rest();
 		}
-	}
-
-	boolean cameraRests() {
-		return stands || paused;
 	}
 
 	private static void rest(@NonNull ArrayList<AbstractListener> listeners,

@@ -381,6 +381,7 @@ public final class ShaderEngine {
 		renderPipeline = new ShaderRenderPipeline(device, host.thumbnailWidth());
 		sources = new UniformSources(host);
 		sources.setOnChange(() -> changed(Change.TOLD));
+		sources.onPicture = this::requestRender;
 		sound = new EngineSound(host, inputs, SoundContext.Egl::new,
 				this::requestRender, () -> {
 			var listener = this.listener;

@@ -123,20 +123,42 @@ public class PausedSourcesTest {
 		assertEquals(0, open());
 	}
 
+	// Such as a wallpaper set while battery saver is on.
+	@Test
+	public void aStandingStartKeepsTheCameraUntilItsFirstPictureIsDrawn() {
+		stand(true);
+		run(CAMERA);
+		assertEquals(1, open());
+		engine.drawFrame();
+		assertEquals(1, open());
+		int asked = frames;
+		cameras.get(0).arrive();
+		assertEquals(asked + 1, frames);
+		engine.drawFrame();
+		assertEquals(0, open());
+	}
+
 	// A wallpaper on battery saver draws on demand.
 	@Test
 	public void aStandingPictureClosesTheCameraAndOpensNone() {
 		run(CAMERA);
+		cameras.get(0).arrive();
+		engine.drawFrame();
 		stand(true);
 		assertEquals(0, open());
 		stand(false);
 		assertEquals(1, open());
 		stand(true);
+		// Another build, whose texture is empty.
 		run(BOTH);
+		cameras.get(cameras.size() - 1).arrive();
+		engine.drawFrame();
 		assertEquals(0, open());
 		stand(false);
 		assertEquals(1, open());
 	}
+
+	private int frames;
 
 	private void stand(boolean stands) {
 		engine.setStands(stands);
@@ -144,6 +166,7 @@ public class PausedSourcesTest {
 	}
 
 	private void start() {
+		engine.setRenderRequester(() -> ++frames);
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);
 	}
@@ -167,6 +190,23 @@ public class PausedSourcesTest {
 	private static final class Camera extends CameraListener {
 		boolean registered;
 		boolean resting;
+		private boolean pictured;
+		private Runnable onPicture;
+
+		void arrive() {
+			pictured = true;
+			onPicture.run();
+		}
+
+		@Override
+		public void setOnPicture(@NonNull Runnable onPicture) {
+			this.onPicture = onPicture;
+		}
+
+		@Override
+		public boolean update() {
+			return pictured;
+		}
 
 		Camera() {
 			super(1, CameraSelector.LENS_FACING_BACK, 8, 4, 0,
