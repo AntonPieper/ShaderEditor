@@ -499,6 +499,8 @@ What follows is the model as it was written before the code, corrected where bui
 1. The comment lines directly above it, with no empty line and nothing but comments between: `//` lines or a `/* */` block, their marks removed, joined.
 2. Else a comment behind it on the line it ends on (the usual place for uniforms).
 
+The Markdown of a doc comment (EDITOR 4.3) is read as `MarkdownRender` does: its words without their marks, a line for each block and each tag (`DocComment.words`).
+
 A comment separated by an empty line is about the file or a section. This is what the bundled examples already do: functions have their lines above, uniforms their words behind.
 
 ### 8.5 Files know each other

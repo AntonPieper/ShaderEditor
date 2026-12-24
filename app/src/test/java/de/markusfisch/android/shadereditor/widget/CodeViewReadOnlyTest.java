@@ -80,6 +80,31 @@ public class CodeViewReadOnlyTest {
 		return bitmap;
 	}
 
+	// The green of the brightest pixel, without the line numbers.
+	private int brightest(String line) {
+		content.removeAllViews();
+		Bitmap bitmap = draw(show(Document.readOnly(Text.of(line))));
+		int most = 0;
+		for (int y = 0; y < 60; ++y) {
+			for (int x = 40; x < 600; ++x) {
+				int pixel = bitmap.getPixel(x, y);
+				most = Math.max(most, (pixel >> 8 & 0xff) *
+						(pixel >>> 24) / 255);
+			}
+		}
+		return most;
+	}
+
+	// Android 6 draws no pixels in a JVM.
+	@Test
+	@Config(sdk = 35)
+	public void theWordsOfADocCommentAreBrighterThanAComment() {
+		int comment = brightest("//  HHHH");
+		assertTrue(comment > 0);
+		assertTrue(brightest("/// HHHH") > comment + 40);
+		assertEquals(comment, brightest("//// HHHH"), 8);
+	}
+
 	private static CodeView focused(CodeView view) {
 		assertTrue(view.requestFocus());
 		return view;

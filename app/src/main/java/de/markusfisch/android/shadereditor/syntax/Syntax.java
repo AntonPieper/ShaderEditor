@@ -22,10 +22,18 @@ public interface Syntax {
 	/**
 	 * Returns the state the next line starts in, 0 to 255, or TEXT_START
 	 * if no line break follows. Two states are equal exactly when the
-	 * rest of the text would be tokenized the same.
+	 * rest of the text would be tokenized and coloured the same.
 	 */
 	int lexLine(CharSequence line, boolean breakFollows, int state,
 			LineTokens out);
+
+	/**
+	 * Fills out with the colours inside of the comment that is token index
+	 * of line, a token of one colour for all else; false if it has none.
+	 */
+	default boolean comment(LexedLine line, int index, LineTokens out) {
+		return false;
+	}
 
 	// What this language knows of the text reading is of.
 	default Knowledge knowledge(Names reading) {
