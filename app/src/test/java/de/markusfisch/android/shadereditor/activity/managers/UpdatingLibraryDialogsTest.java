@@ -1,0 +1,182 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.app.Dialog;
+import android.content.res.ColorStateList;
+import android.os.Bundle;
+import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.CompoundButton;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.widget.TextViewCompat;
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
+import de.markusfisch.android.shadereditor.project.LibraryUpdate;
+import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+
+// The dialogs as the screen has them; what they compare is given.
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class, qualifiers = "w360dp-h640dp")
+public class UpdatingLibraryDialogsTest {
+	private static final ProjectPath COPY = ProjectPath.of("Sunset/lib/glow");
+
+	@Rule
+	public final Screens screens = new Screens();
+	@Rule
+	public final TemporaryFolder folder = new TemporaryFolder();
+
+	private final List<String> asked = new ArrayList<>();
+	private AppCompatActivity activity;
+	private UpdatingLibrary updating;
+	private UpdatingLibrary.Dialogs dialogs;
+	private LibraryUpdate.Compared compared;
+
+	@Before
+	public void open() throws Exception {
+		activity = screen();
+		// Nothing answers: a comparison runs until it is cancelled.
+		updating = new UpdatingLibrary(null, (key, looked) -> asked.add(key),
+				null);
+		dialogs = new UpdatingLibrary.Dialogs(activity, null, updating, "key");
+		File at = folder.newFolder();
+		var disk = new ProjectOnDisk(at, "Sunset/main.frag",
+				"#include <glow/glow.glsl>\nvoid main() { a(); b(); }\n",
+				"Sunset/shader-project.json",
+				"{\"libraries\": {\"glow\": \"../glow\"}}\n",
+				"Sunset/lib/glow/glow.glsl", "void a() {}\nvoid b() {}\n",
+				"glow/glow.glsl", "void a() {}\n");
+		File root = new File(at, "project");
+		assertTrue(new File(root, "glow/glow.glsl").setLastModified(1000));
+		OpenProject.FolderTexts[] texts = {null};
+		disk.project.folderTexts(() -> true, read -> texts[0] = read);
+		disk.settle();
+		compared = LibraryUpdate.compare(new DirectoryProjectFiles(root),
+				texts[0], COPY, null, 1).looked(texts[0], texts[0].files(),
+				UniformTable.builtins(), () -> true);
+	}
+
+	private AppCompatActivity screen() {
+		var controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		return controller.setup().get();
+	}
+
+	private static Dialog dialog() {
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		return ShadowDialog.getLatestDialog();
+	}
+
+	// The screen saves, goes, and is made again.
+	private void turn() {
+		Dialog shown = dialog();
+		Bundle state = new Bundle();
+		dialogs.save(state);
+		dialogs.close();
+		assertTrue(shown == null || !shown.isShowing());
+		activity = screen();
+		updating = new UpdatingLibrary(null, (key, looked) -> asked.add(key),
+				null);
+		dialogs = UpdatingLibrary.Dialogs.restore(activity, null, updating,
+				state);
+	}
+
+	@Test
+	public void aTurnComparesAgainAndKeepsTheChoice() {
+		dialogs.show(compared, "Sunset", (side, keep) -> {
+		});
+		CompoundButton take = dialog().findViewById(R.id.library_take);
+		assertFalse(take.isChecked());
+		take.setChecked(true);
+		((CompoundButton) dialog().findViewById(R.id.library_keep))
+				.setChecked(false);
+		turn();
+		assertEquals(List.of("key"), asked);
+		// Turned once more before that is done.
+		turn();
+		List<LibraryUpdate.Side> chosen = new ArrayList<>();
+		dialogs.show(compared, "Sunset", (side, keep) -> {
+			assertFalse(keep);
+			chosen.add(side);
+		});
+		assertTrue(((CompoundButton) dialog().findViewById(R.id.library_take))
+				.isChecked());
+		dialog().findViewById(R.id.library_apply).performClick();
+		assertEquals(List.of(compared.take()), chosen);
+		// Answered, nothing comes back.
+		turn();
+		assertNull(dialogs);
+	}
+
+	@Test
+	public void theQuestionWhereItIsComesBackAndLeavesNoWindow() {
+		dialogs.whereIs(COPY, "glow");
+		assertTrue(dialog().isShowing());
+		turn();
+		assertEquals(List.of("key"), asked);
+	}
+
+	@Test
+	public void aLongComparisonShowsAndCancelEndsIt() {
+		boolean[] ended = {false};
+		dialogs.compares(COPY, null, () -> ended[0] = true);
+		assertNull(dialog());
+		Shadows.shadowOf(Looper.getMainLooper()).idleFor(1,
+				TimeUnit.SECONDS);
+		assertTrue(dialog().isShowing());
+		dialog().cancel();
+		assertFalse(dialog().isShowing());
+		assertTrue(ended[0]);
+		turn();
+		assertNull(dialogs);
+	}
+
+	@Test
+	public void theWarningIsAmberAndTheTickIsNot() {
+		dialogs.show(compared, "Sunset", (side, keep) -> {
+		});
+		((CompoundButton) dialog().findViewById(R.id.library_take))
+				.setChecked(true);
+		ViewGroup calls = dialog().findViewById(R.id.library_calls);
+		assertEquals(2, calls.getChildCount());
+		int amber = activity.getColor(R.color.se_warning);
+		assertEquals(amber, tint(calls.getChildAt(0)));
+		assertNotEquals(amber, tint(calls.getChildAt(1)));
+		assertEquals(View.GONE, dialog().findViewById(R.id.library_cut)
+				.getVisibility());
+	}
+
+	private static int tint(View row) {
+		ColorStateList tint = TextViewCompat.getCompoundDrawableTintList(
+				(TextView) row);
+		return tint.getDefaultColor();
+	}
+}

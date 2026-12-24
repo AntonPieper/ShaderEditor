@@ -24,10 +24,14 @@ import androidx.lifecycle.LifecycleOwner;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.EngineHost;
+import de.markusfisch.android.shadereditor.opengl.ThumbnailCut;
 import de.markusfisch.android.shadereditor.service.NotificationService;
 
 final class ContextEngineHost implements EngineHost {
@@ -38,6 +42,10 @@ final class ContextEngineHost implements EngineHost {
 	// Main thread only. Whose dialog is up: when the activity is made
 	// again, its registry keeps the answer under the permission's key.
 	private static final HashSet<String> asking = new HashSet<>();
+
+	// One for all engines, so that pictures arrive as they were taken.
+	private static final ExecutorService encoder =
+			Executors.newSingleThreadExecutor();
 
 	private final Handler mainHandler = new Handler(Looper.getMainLooper());
 	@NonNull
@@ -51,6 +59,19 @@ final class ContextEngineHost implements EngineHost {
 	@Override
 	public Context context() {
 		return context;
+	}
+
+	@Override
+	public int thumbnailWidth() {
+		return context.getResources().getBoolean(R.bool.project_mode)
+				? ThumbnailCut.SHARP_WIDTH
+				: ThumbnailCut.WIDTH;
+	}
+
+	@NonNull
+	@Override
+	public Executor thumbnailEncoder() {
+		return encoder;
 	}
 
 	@Override

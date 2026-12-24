@@ -79,6 +79,7 @@ final class FolderChooser {
 	private final View view;
 	private final TextView use;
 	private boolean library;
+	private boolean adds;
 	// Whether what Use asked for is being done.
 	private boolean busy;
 	// What ends once the chooser closed or shows another level.
@@ -127,7 +128,7 @@ final class FolderChooser {
 						use.setEnabled(!busy && offer == FolderChoice.Use.OFFERED &&
 								!(library && level.path() == null && holds
 										.projects().isLibrary(level.key())));
-						if (library) {
+						if (library && adds) {
 							use.setText(context.getString(
 									R.string.library_add_named, name(level)));
 						}
@@ -148,7 +149,7 @@ final class FolderChooser {
 										? context.getString(
 												R.string.nav_another_folder)
 										: null, moving,
-								library ? context.getString(
+								library && adds ? context.getString(
 										R.string.library_stays) : null), false,
 								FolderChoice.notice(listing.notice(),
 										moving));
@@ -282,9 +283,14 @@ final class FolderChooser {
 				});
 	}
 
-	/** Choose a library: the button says which folder it adds. */
-	void library() {
-		setTitle(view.getContext().getString(R.string.library_add_mine));
+	/**
+	 * Choose a library, asked for by asked; with null, to add it: the
+	 * button says which folder.
+	 */
+	void library(@Nullable String asked) {
+		setTitle(asked != null ? asked
+				: view.getContext().getString(R.string.library_add_mine));
+		adds = asked == null;
 		library = true;
 		// Listed before it was known what for.
 		browser.refresh();
