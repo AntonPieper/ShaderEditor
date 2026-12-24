@@ -8,6 +8,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -16,6 +17,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.RandomAccessFile;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
@@ -705,6 +707,189 @@ public class OpenProjectTest {
 				problems.get(big));
 		assertNull(problems.get(path("main.frag")));
 		assertNull(destination.text("big.glsl"));
+	}
+
+	// Everything in the folder, also what nothing reads, with unsaved text
+	// as it was when asked, also of a file storage no longer has. The
+	// storage is opened on the queue: a provider's may be slow.
+	@Test
+	public void aFolderIsCopiedBesideItself() throws IOException {
+		write("swirl/main.frag", SHADER);
+		write("swirl/lib/a.glsl", "float a;\n");
+		write("swirl/lib/gone.glsl", "float g;\n");
+		write("swirl/notes.txt", "kept\n");
+		write("swirl/.git/HEAD", "ref\n");
+		OpenProject project = open();
+		document(project, "swirl/lib/a.glsl");
+		edit(project, "swirl/lib/a.glsl", "float unsaved;\n");
+		document(project, "swirl/lib/gone.glsl");
+		edit(project, "swirl/lib/gone.glsl", "float only;\n");
+		assertTrue(new File(root, "swirl/lib/gone.glsl").delete());
+
+		boolean[] opened = {false};
+		String[] told = {"nothing"};
+		project.moment().copyBeside(() -> {
+			opened[0] = true;
+			return new DirectoryProjectFiles(root);
+		}, path("swirl"), path("swirl copy"), true, noNumbers(), note(),
+				problem -> told[0] = problem);
+		assertFalse(opened[0]);
+		settle();
+
+		assertNull(told[0]);
+		assertEquals(SHADER, stored("swirl copy/main.frag"));
+		assertEquals("float unsaved;\n", stored("swirl copy/lib/a.glsl"));
+		assertEquals("float only;\n", stored("swirl copy/lib/gone.glsl"));
+		assertEquals("kept\n", stored("swirl copy/notes.txt"));
+		assertEquals("float a;\n", stored("swirl/lib/a.glsl"));
+		assertFalse(new File(root, "swirl copy/.git").exists());
+		assertEquals(Set.of("swirl", "swirl copy"), listed());
+		assertFalse(note.exists());
+	}
+
+	@Test
+	public void aFolderCopyThatFailsLeavesNothingAndTakesNoFolder()
+			throws IOException {
+		write("swirl/main.frag", SHADER);
+		write("taken/mine.txt", "mine\n");
+
+		assertNotNull(copyFolder(new DirectoryProjectFiles(root), "taken"));
+		assertEquals("mine\n", stored("taken/mine.txt"));
+		assertFalse(new File(root, "taken/main.frag").exists());
+
+		// A file too large to read: it is named.
+		try (RandomAccessFile large = new RandomAccessFile(
+				new File(root, "swirl/clip.mp4"), "rw")) {
+			large.setLength(Document.MAX_BYTES + 1);
+		}
+		String large = copyFolder(new DirectoryProjectFiles(root),
+				"swirl copy");
+		assertTrue(large, large.contains("clip.mp4"));
+		assertEquals(Set.of("swirl", "taken"), listed());
+	}
+
+	// Nothing is left out without a word: the copy is not made at all.
+	@Test
+	public void aFolderWithANameThatCannotBeCopiedIsNotCopied()
+			throws IOException {
+		write("swirl/main.frag", SHADER);
+		write("swirl/the \"best\".png", "png");
+
+		String told = copyFolder(new DirectoryProjectFiles(root),
+				"swirl copy");
+
+		assertTrue(told, told.contains("best"));
+		assertEquals(Set.of("swirl"), listed());
+	}
+
+	// The process ends after the first file.
+	@Test
+	public void aKillLeavesNoHalfFolderThatLooksWhole() throws IOException {
+		write("swirl/a.glsl", "float a;\n");
+		write("swirl/main.frag", SHADER);
+		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
+		ProjectStore.NewFolder[] made = {null};
+		byte[][] noted = {null};
+		ProjectStore dies = new ProjectStore() {
+			@Override
+			public Read read(ProjectPath path) {
+				return files.read(path);
+			}
+
+			@Override
+			public NewFolder newFolder(ProjectPath folder) {
+				NewFolder real = files.newFolder(folder);
+				made[0] = real;
+				return new NewFolder() {
+					private int written;
+
+					@Override
+					public Change begin() {
+						return real.begin();
+					}
+
+					@Override
+					public ProjectPath at() {
+						return real.at();
+					}
+
+					@Override
+					public Change write(ProjectPath inside, Source source,
+							long modified) {
+						if (++written > 1) {
+							throw new ThreadDeath();
+						}
+						return real.write(inside, source, modified);
+					}
+
+					@Override
+					public Change createFolder(ProjectPath inside) {
+						return real.createFolder(inside);
+					}
+
+					@Override
+					public Change end() {
+						return real.end();
+					}
+
+					// No code of the process runs after its end.
+					@Override
+					public Change undo() {
+						try {
+							noted[0] = Files.readAllBytes(note.toPath());
+						} catch (IOException e) {
+							noted[0] = null;
+						}
+						return new Done(null);
+					}
+				};
+			}
+		};
+
+		assertThrows(ThreadDeath.class, () -> copyFolder(dies,
+				"swirl copy"));
+		assertFalse(new File(root, "swirl copy").exists());
+
+		// And the next start removes what it left, by the note as it was.
+		if (noted[0] != null) {
+			Files.write(note.toPath(), noted[0]);
+		}
+		Unzip.Unfinished.sweep(note, key -> files);
+		assertEquals(Set.of("swirl"),
+				new HashSet<>(Arrays.asList(root.list())));
+	}
+
+	private File note;
+
+	private Unzip.Unfinished note() {
+		note = new File(temp.getRoot(), "copying");
+		return new Unzip.Unfinished(note, id);
+	}
+
+	private static OwnNumbers.Source noNumbers() {
+		return (files, entry) -> OwnNumbers.NONE;
+	}
+
+	private String copyFolder(ProjectStore destination, String to) {
+		OpenProject project = open();
+		return await(done -> project.moment().copyBeside(() -> destination,
+				path("swirl"), path(to), true, noNumbers(), note(), done));
+	}
+
+	// What a list of the root shows.
+	private Set<String> listed() {
+		Set<String> names = new HashSet<>();
+		for (String name : root.list()) {
+			if (!name.startsWith(".")) {
+				names.add(name);
+			}
+		}
+		return names;
+	}
+
+	private String stored(String name) throws IOException {
+		return new String(Files.readAllBytes(new File(root, name).toPath()),
+				StandardCharsets.UTF_8);
 	}
 
 	// The unsaved text of an include, also one only the journal has, and

@@ -153,7 +153,7 @@ final class PassFactLine {
 		return name > beside && (name <= whole || 2 * beside < whole);
 	}
 
-	// Add input: the row grown of several passes, or once at the end for
+	// Add to shader: the row grown of several passes, or once at the end for
 	// one; in a project that can be changed.
 	static boolean hasAddInput(int passes, boolean grown, boolean writable) {
 		return writable && passes > 1 && grown;
