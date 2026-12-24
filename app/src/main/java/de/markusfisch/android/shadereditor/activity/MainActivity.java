@@ -625,6 +625,8 @@ public class MainActivity extends AppCompatActivity {
 						.setAction(R.string.details,
 								v -> editorFragment.showErrors());
 				moveSnackBarUnderActionBar(snackbar.getView());
+				// Polite stays: it comes by itself, while one types.
+				Message.touchable(snackbar);
 				snackbar.show();
 				return snackbar;
 			}

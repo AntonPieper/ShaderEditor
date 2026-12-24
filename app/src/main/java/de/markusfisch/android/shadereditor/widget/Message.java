@@ -10,6 +10,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
+import androidx.core.view.ViewCompat;
 
 import com.google.android.material.snackbar.Snackbar;
 
@@ -114,15 +115,34 @@ public final class Message {
 	 * Show all of bar's text instead of Material's two lines (one on a
 	 * tablet). Only text that would fill more than half of the screen
 	 * is cut, so that the code stays to be seen and the action stays
-	 * on the screen.
+	 * on the screen. Every message of an action passes here, which also
+	 * has it {@link #touchable read when touched} and as it appears.
 	 */
 	@NonNull
 	public static Snackbar whole(@NonNull Snackbar bar) {
+		touchable(bar);
+		// Polite, as Material has it, it waits until TalkBack has read all
+		// the code, focused as the screen comes back, and any touch before
+		// that drops it.
+		ViewCompat.setAccessibilityLiveRegion(bar.getView(),
+				ViewCompat.ACCESSIBILITY_LIVE_REGION_ASSERTIVE);
 		TextView text = bar.getView().findViewById(
 				com.google.android.material.R.id.snackbar_text);
 		int half = bar.getContext().getResources()
 				.getDisplayMetrics().heightPixels / 2;
 		return bar.setTextMaxLines(Math.max(2, half / text.getLineHeight()));
+	}
+
+	/**
+	 * Have a screen reader read bar where it is touched. Material's bar
+	 * takes touches but lets the hover of a touch exploration through to
+	 * what lies under it, which then gets the focus.
+	 */
+	public static void touchable(@NonNull Snackbar bar) {
+		bar.getView().setOnHoverListener((view, event) -> {
+			view.onHoverEvent(event);
+			return true;
+		});
 	}
 
 	@NonNull
