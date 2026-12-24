@@ -22,19 +22,11 @@ public final class LibraryUpdate {
 		GOES
 	}
 
-	// Beside a folder while its files are replaced, hidden: what a kill left
-	// has the date of today, so it would pass for the later one. Its text
-	// says how far that was, see Mark.
-	private static final String UPDATING = ".updating-";
-
-	// UNDO: being put back. KEEP: the old files are being kept in the folder
-	// named, none is replaced yet. KEPT: they are all there.
-	private enum Mark {
-		PLAIN,
-		UNDO,
-		KEEP,
-		KEPT
-	}
+	// In a folder while its files are replaced, hidden: what a kill left has
+	// the date of today, so it would pass for the later one. It goes where
+	// the folder goes, and names the folder the files are from; no text is
+	// an Undo.
+	private static final String UPDATING = ".updating";
 
 	// A file that will be another or go: what it reads as, unsaved text
 	// included, and what is stored.
@@ -42,28 +34,29 @@ public final class LibraryUpdate {
 	}
 
 	/**
-	 * One of the two put into the place of the other, target. refused is why
-	 * that cannot be, else null. changed is when what is put there was
-	 * changed last, or {@link ProjectStore#UNKNOWN}. keep is the folder for
-	 * the old files, a free one unless mark, what a kill left, names it;
-	 * needed are the libraries that come along, names what the manifest has
-	 * to say of them. calls is null until they are looked at.
+	 * One of the two, from, put into the place of the other, target. refused
+	 * is why that cannot be, else null. changed is when what is put there was
+	 * changed last, or {@link ProjectStore#UNKNOWN}. keep is a free folder
+	 * for the old files, mark what a kill left in target, or null; needed are
+	 * the libraries that come along, names what the manifest has to say of
+	 * them. calls is null until they are looked at.
 	 */
-	public record Side(ProjectPath target, String refused, long changed,
-			Map<String, State> files, ProjectPath keep, Mark mark,
+	public record Side(ProjectPath target, ProjectPath from, String refused,
+			long changed, Map<String, State> files, ProjectPath keep, String mark,
 			List<String> needed, LibraryCalls.Calls calls,
 			Map<String, String> names, Map<ProjectPath, byte[]> written,
 			Map<ProjectPath, Old> old) {
 		private Side(ProjectPath target, String refused) {
-			this(target, refused, ProjectStore.UNKNOWN, Map.of(), target, null,
-					List.of(), LibraryCalls.NONE, Map.of(), Map.of(), Map.of());
+			this(target, target, refused, ProjectStore.UNKNOWN, Map.of(), target,
+					null, List.of(), LibraryCalls.NONE, Map.of(), Map.of(),
+					Map.of());
 		}
 
 		private Side looked(OpenProject.FolderTexts folder,
 				ProjectFiles files, Builtins builtins,
 				OpenProject.Wanted wanted) {
-			return new Side(target, refused, changed, this.files, keep, mark,
-					needed, !changes() ? LibraryCalls.NONE : LibraryCalls.of(
+			return new Side(target, from, refused, changed, this.files, keep,
+					mark, needed, !changes() ? LibraryCalls.NONE : LibraryCalls.of(
 							folder, files, target, old.keySet(), written,
 							builtins, wanted), names, written, old);
 		}
@@ -107,15 +100,17 @@ public final class LibraryUpdate {
 		}
 
 		/**
-		 * The side that was cut off, else the one whose files were changed
-		 * later, or null.
+		 * The side whose files were changed later, or null; after a kill only
+		 * the one that was cut off.
 		 */
 		public Side later() {
 			long a = take.changed();
 			long b = put.changed();
-			Side cut = take.mark() != null ? take : put;
-			Side later = cut.mark() != null
-					? cut.mark() == Mark.UNDO ? null : cut
+			Side cut = put.mark() == null ? take : take.mark() == null ? put
+					: null;
+			Side later = take.mark() != null || put.mark() != null
+					? cut != null && cut.from().toString().equals(cut.mark())
+							? cut : null
 					: a == ProjectStore.UNKNOWN || b == ProjectStore.UNKNOWN ||
 					a == b ? null : a > b ? take : put;
 			return later != null && later.refused() == null &&
@@ -214,7 +209,7 @@ public final class LibraryUpdate {
 	}
 
 	private static ProjectPath mark(ProjectPath folder) {
-		return beside(folder, UPDATING + folder.getFileName());
+		return below(folder, UPDATING);
 	}
 
 	private static void unmark(ProjectStore files, ProjectPath folder) {
@@ -291,7 +286,7 @@ public final class LibraryUpdate {
 					written.put(path, sent(path, file.getValue()));
 				}
 			}
-			return side(stored, its, mine.changed(), written, needed, names);
+			return side(stored, its, mine, written, needed, names);
 		} catch (LibraryAdding.Refused e) {
 			return new Side(its.at(), e.getMessage());
 		}
@@ -320,7 +315,7 @@ public final class LibraryUpdate {
 							" to it first");
 				}
 			}
-			return side(stored, mine, its.changed(), changes(mine, files),
+			return side(stored, mine, its, changes(mine, files),
 					List.of(), Map.of());
 		} catch (LibraryAdding.Refused e) {
 			return new Side(mine.at(), e.getMessage());
@@ -328,8 +323,8 @@ public final class LibraryUpdate {
 	}
 
 	private static Side side(ProjectStore stored, Folder target,
-			long changed, Map<ProjectPath, byte[]> written,
-			List<String> needed, Map<String, String> names)
+			Folder from, Map<ProjectPath, byte[]> written, List<String> needed,
+			Map<String, String> names)
 			throws LibraryAdding.Refused {
 		if (!stored.offers(target.at()).create()) {
 			throw new LibraryAdding.Refused("this folder cannot be changed");
@@ -357,29 +352,16 @@ public final class LibraryUpdate {
 				taken.add(entry.name());
 			}
 		}
-		String name = target.at().getFileName();
-		Mark mark = null;
-		String keep = null;
+		String mark = null;
 		if (stored.exists(mark(target.at()))) {
-			// Itself cut short, or not to be read, it says no more than that.
-			byte[] text = stored.read(mark(target.at()))
+			mark = stored.read(mark(target.at()))
 					instanceof ProjectFiles.Content content
-					? content.bytes() : new byte[0];
-			String[] said = String.valueOf(SourceText.decode(text))
-					.split("/", 3);
-			mark = Mark.PLAIN;
-			for (Mark one : Mark.values()) {
-				mark = said.length == 3 && one.name().equals(said[0])
-						? one : mark;
-			}
-			keep = mark == Mark.KEEP || mark == Mark.KEPT &&
-					taken.contains(said[1]) ? said[1] : null;
-			mark = mark == Mark.KEPT && keep == null ? Mark.PLAIN : mark;
+					? String.valueOf(SourceText.decode(content.bytes())) : "";
 		}
-		return new Side(target.at(), null, changed, files,
-				beside(target.at(), keep != null ? keep
-						: new Naming(taken).unused(name, "")), mark, needed, null,
-				names, written, old);
+		return new Side(target.at(), from.at(), null, from.changed(), files,
+				beside(target.at(), new Naming(taken).unused(
+						target.at().getFileName(), "")), mark, needed, null, names,
+				written, old);
 	}
 
 	// What has to be written so that target holds files; null for one that
@@ -458,16 +440,18 @@ public final class LibraryUpdate {
 
 		/**
 		 * Puts all back, or returns the file that was changed since, or
-		 * cannot be read or written, and why.
+		 * cannot be read or written, and why; then it may be asked again.
 		 */
 		public String takeBack(ProjectStore files) {
 			try {
 				for (Map.Entry<ProjectPath, byte[]> file : after.entrySet()) {
-					if (!is(files, file.getKey(), file.getValue())) {
-						return file.getKey().toString();
+					ProjectPath path = file.getKey();
+					if (!is(files, path, file.getValue()) &&
+							!is(files, path, before.get(path))) {
+						return path.toString();
 					}
 				}
-				say(files, Mark.UNDO);
+				write(files, mark(side.target()), new byte[0], side.target());
 			} catch (LibraryAdding.Refused e) {
 				return e.getMessage();
 			} catch (OutOfMemoryError e) {
@@ -479,7 +463,8 @@ public final class LibraryUpdate {
 		private String restore(ProjectStore files) {
 			String problem = null;
 			List<ProjectPath> paths = new ArrayList<>(before.keySet());
-			for (int i = paths.size(); i-- > 0; ) {
+			// The first is the mark, which stays with a mix.
+			for (int i = paths.size(); i-- > (problem == null ? 0 : 1); ) {
 				try {
 					write(files, paths.get(i), before.get(paths.get(i)),
 							side.target());
@@ -487,16 +472,6 @@ public final class LibraryUpdate {
 					problem = e.getMessage();
 				} catch (OutOfMemoryError e) {
 					problem = paths.get(i) + ": " + ProjectFiles.NO_MEMORY;
-				}
-			}
-			// What was a mix before is one again.
-			if (problem == null && side.mark() == null) {
-				unmark(files, side.target());
-			} else if (problem == null) {
-				try {
-					say(files, side.mark());
-				} catch (LibraryAdding.Refused e) {
-					return e.getMessage();
 				}
 			}
 			return problem;
@@ -509,28 +484,19 @@ public final class LibraryUpdate {
 			write(files, path, bytes, side.target());
 		}
 
-		// For a kill from here on.
-		private void say(ProjectStore files, Mark mark)
-				throws LibraryAdding.Refused {
-			write(files, mark(side.target()), (mark + "/" +
-					side.keep().getFileName() + "/").getBytes(
-							StandardCharsets.UTF_8), side.target());
-		}
-
 		private void run(ProjectStore files, boolean keep)
 				throws LibraryAdding.Refused {
-			// What is there now is a mix where the old files are kept already.
-			if (keep && side.mark() != Mark.KEPT) {
-				say(files, Mark.KEEP);
-				for (Map.Entry<ProjectPath, Old> old : side.old().entrySet()) {
-					put(files, ProjectPath.of(side.keep() + old.getKey()
-							.toString().substring(
-									side.target().toString().length())),
-							old.getValue().text());
-				}
+			ProjectPath mark = mark(side.target());
+			before.put(mark, bytes(files, mark));
+			write(files, mark, side.from().toString().getBytes(
+					StandardCharsets.UTF_8), side.target());
+			for (Map.Entry<ProjectPath, Old> old : keep
+					? side.old().entrySet()
+					: Set.<Map.Entry<ProjectPath, Old>>of()) {
+				put(files, ProjectPath.of(side.keep() + old.getKey().toString()
+						.substring(side.target().toString().length())),
+						old.getValue().text());
 			}
-			say(files, keep || side.mark() == Mark.KEPT ? Mark.KEPT
-					: Mark.PLAIN);
 			// Those that go are last, but for one whose name, or that of a
 			// folder it is in, comes again in other case, which a storage may
 			// take for the same.
@@ -544,14 +510,16 @@ public final class LibraryUpdate {
 					}
 				}
 			}
-			unmark(files, side.target());
+			// Both are the same now, whatever was cut off before.
+			put(files, mark(side.from()), null);
+			write(files, mark, null, side.target());
 		}
 	}
 
 	/**
 	 * Do what side says, all of it or nothing; keep: the old files first go
 	 * into a folder of their own. A kill between two files loses none of
-	 * them where they are kept, and comparing again goes on from there.
+	 * them where they are kept, and the next compare tells of it.
 	 */
 	public static Applied apply(ProjectStore files, Side side, boolean keep)
 			throws LibraryAdding.Refused, Half {
@@ -567,8 +535,7 @@ public final class LibraryUpdate {
 				throw changed(path);
 			}
 		}
-		if (keep && files.exists(side.keep()) && side.mark() != Mark.KEEP &&
-				side.mark() != Mark.KEPT) {
+		if (keep && files.exists(side.keep())) {
 			throw changed(side.keep());
 		}
 		Applied applied = new Applied(side);
@@ -615,7 +582,8 @@ public final class LibraryUpdate {
 	}
 
 	// Null for bytes: no file there, nor the folders that leaves empty, but
-	// for stays.
+	// for stays. They go with it: a kill leaves no empty one, which a storage
+	// may take for that of a new file in other case.
 	private static void write(ProjectStore files, ProjectPath path,
 			byte[] bytes, ProjectPath stays) throws LibraryAdding.Refused {
 		ProjectStore.Change change = null;
@@ -623,22 +591,23 @@ public final class LibraryUpdate {
 			ProjectFiles.Content is = content(files, path);
 			change = files.write(path, bytes, is != null ? is.revision()
 					: null);
-		} else if (files.exists(path)) {
-			change = files.delete(path);
+		} else {
+			ProjectPath goes = files.exists(path) ? path : null;
+			String folder = path.getFolder();
+			while (!folder.isEmpty() && !folder.equals(stays.toString()) &&
+					!folder.equals(stays.getFolder()) &&
+					files.list(ProjectPath.of(folder))
+							instanceof ProjectStore.Entries entries &&
+					entries.entries().size() == (goes != null ? 1 : 0) &&
+					files.offers(ProjectPath.of(folder)).delete()) {
+				goes = ProjectPath.of(folder);
+				folder = goes.getFolder();
+			}
+			change = goes != null ? files.delete(goes) : null;
 		}
 		if (change instanceof ProjectStore.Refused refused) {
 			throw new LibraryAdding.Refused(path + " cannot be written: " +
 					refused.reason());
-		}
-		String folder = path.getFolder();
-		while (bytes == null && !folder.isEmpty() &&
-				!folder.equals(stays.toString()) &&
-				!folder.equals(stays.getFolder()) &&
-				files.list(ProjectPath.of(folder))
-						instanceof ProjectStore.Entries entries &&
-				entries.entries().isEmpty()) {
-			files.delete(ProjectPath.of(folder));
-			folder = ProjectPath.of(folder).getFolder();
 		}
 	}
 }

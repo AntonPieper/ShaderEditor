@@ -11,6 +11,7 @@ import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -50,6 +51,7 @@ public class UpdatingLibraryTest {
 	private ProjectOnDisk disk;
 	private File root;
 	private Runnable undo;
+	private boolean full;
 	private int held;
 	private LibraryUpdate.Compared compared;
 	private LibraryUpdateSheet.Chosen chosen;
@@ -94,8 +96,7 @@ public class UpdatingLibraryTest {
 			@Override
 			public void change(String key, Projects.Change change,
 					FileTexts.Callback<ProjectStore.Change> done) {
-				queue.add(() -> done.done(change.make(
-						new DirectoryProjectFiles(root))));
+				queue.add(() -> done.done(change.make(store())));
 			}
 
 			@Override
@@ -152,6 +153,16 @@ public class UpdatingLibraryTest {
 		});
 	}
 
+	// Without room, nothing can be written.
+	private ProjectStore store() {
+		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
+		return !full ? files : (ProjectStore) Proxy.newProxyInstance(
+				getClass().getClassLoader(), new Class<?>[]{ProjectStore.class},
+				(proxy, method, arguments) -> method.getName().equals("write")
+						? new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+								"full") : method.invoke(files, arguments));
+	}
+
 	private void run() {
 		disk.settle();
 		while (!queue.isEmpty() || working > 0) {
@@ -196,6 +207,23 @@ public class UpdatingLibraryTest {
 		undo.run();
 		run();
 		assertEquals(2, told.size());
+	}
+
+	@Test
+	public void anUndoThatFailedIsOfferedAgain() throws Exception {
+		compare();
+		chosen.apply(compared.take(), false);
+		run();
+		full = true;
+		undo.run();
+		run();
+		assertTrue(told.toString(), told.get(2).startsWith("not undone "));
+		assertEquals(NEW, disk.stored(file.toString()));
+		full = false;
+		undo.run();
+		run();
+		assertEquals(OLD, disk.stored(file.toString()));
+		assertEquals(3, told.size());
 	}
 
 	@Test
@@ -288,9 +316,15 @@ public class UpdatingLibraryTest {
 		updating.compare("key", copy, asker);
 		assertTrue(updating.isBusy());
 		cancel.run();
+		// Another starts at once, and the first one does not end it.
+		updating.compare("key", copy, asker);
+		assertTrue(updating.isBusy());
+		cancel.run();
+		assertFalse(updating.isBusy());
 		run();
 		assertEquals(List.of(), told);
-		assertFalse(updating.isBusy());
+		updating.compare("key", copy, asker);
+		cancel.run();
 		compare();
 		assertEquals(List.of("show Sunset"), told);
 	}

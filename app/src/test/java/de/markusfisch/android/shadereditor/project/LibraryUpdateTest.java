@@ -197,7 +197,8 @@ public class LibraryUpdateTest {
 		String deep = "float n(vec3 p) { return p.x; }\n";
 		open(shader("vec2 a = vec2(1.0);", "float b = n(a);",
 				"float c = n(vec3(a, b));"), flat + deep, flat);
-		assertEquals(List.of("CHANGED n() {Sunset/main.frag=[5]}"),
+		assertEquals(List.of("CHANGED n() {Sunset/main.frag=[5]}",
+				"UNKNOWN n() {Sunset/main.frag=[4]}"),
 				calls(compare().take()));
 	}
 
@@ -238,13 +239,8 @@ public class LibraryUpdateTest {
 				"GONE to {Sunset/main.frag=[7]}",
 				"CHANGED E {Sunset/main.frag=[4]}",
 				"CHANGED Ray() {Sunset/main.frag=[5]}",
-				"FITS at {Sunset/main.frag=[6]}"), sorted(compare().take()));
-	}
-
-	private static List<String> sorted(LibraryUpdate.Side side) {
-		List<String> calls = calls(side);
-		calls.removeIf(call -> call.startsWith("FITS Ray"));
-		return calls;
+				"UNKNOWN Ray {Sunset/main.frag=[5]}",
+				"UNKNOWN at {Sunset/main.frag=[6]}"), calls(compare().take()));
 	}
 
 	@Test
@@ -376,7 +372,7 @@ public class LibraryUpdateTest {
 		// Nor is it taken back.
 		LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
 				compare().take(), false);
-		put("Sunset/lib/glow/glow.glsl", "float mine;\n");
+		put("Sunset/lib/glow/glow.glsl", "float later;\n");
 		before = all();
 		assertEquals("Sunset/lib/glow/glow.glsl", applied.takeBack(files()));
 		assertEquals(before, all());
@@ -551,7 +547,7 @@ public class LibraryUpdateTest {
 	}
 
 	// Whatever was written, the way that was cut off is chosen again, the
-	// old files are kept once, and nothing tells of it afterwards.
+	// old files are kept, and nothing tells of it afterwards.
 	@Test
 	public void whatWasCutOffIsFinishedTheSameWay() throws Exception {
 		for (boolean keep : new boolean[]{true, false}) {
@@ -586,10 +582,9 @@ public class LibraryUpdateTest {
 						}
 					}
 					if (keep && (n > 0 || !killed)) {
-						String kept = put ? "glow 2" : "Sunset/lib/glow 2";
-						assertEquals(old, all().get(kept + "/glow.glsl"));
-						assertFalse(all().containsKey(
-								kept.replace('2', '3') + "/"));
+						assertTrue(all().containsValue(old));
+						assertTrue(all().containsValue(put ? "float b;\n"
+								: "float a;\n"));
 					}
 				}
 			}
@@ -660,13 +655,22 @@ public class LibraryUpdateTest {
 	@Test
 	public void whatIsKnownToFitStillFits() throws Exception {
 		String fits = "FITS %s {Sunset/main.frag=[3]}";
-		assertTake(shader("float a = K;"), "#define K 1.0\n",
-				"#define K 2.5\n", String.format(fits, "K"));
+		assertTake(shader("float a = K;"), "const float K = 1.0;\n",
+				"const float K = 2.5;\n", String.format(fits, "K"));
 		assertTake(shader("int a = N;"), "const int N = 4;\n",
 				"const highp int N = 8;\n", String.format(fits, "N"));
-		assertTake(shader("float a[4]; f(a);"),
-				"float f(float a[4]) { return a[0]; }\n",
-				"float f(in float b[4]) { return b[1]; }\n",
+		// A macro beside it is not in the way.
+		assertTake("#include <glow/glow.glsl>\n#define PI 3.14\n" +
+						"void main() { float a = PI; f(\n\t1.0, mat3(a)); }\n",
+				"void f(float a, mat3 m) {}\n",
+				"void f(in float b, mat3 n) { b; }\n",
+				String.format(fits, "f()"));
+		assertTake(shader("float a = f(1.0);"),
+				"float f(float x) { return max(min(\n\tx, 1.0),\n\t2.0); }\n",
+				"float f(float x) { return x; }\n", String.format(fits, "f()"));
+		// Declared first, with its body behind.
+		assertTake(shader("float a = f(1.0);"), "float f(float x) { return x; }\n",
+				"float f(float x);\nfloat f(float x) { return 1.0; }\n",
 				String.format(fits, "f()"));
 		// Bodies are left out when shaders are read: with braces in
 		// comments, on one line and around a directive.
@@ -785,5 +789,236 @@ public class LibraryUpdateTest {
 		int[] asked = {0};
 		assertNull(compare(null, () -> ++asked[0] < 2));
 		assertEquals(2, asked[0]);
+	}
+
+	// The copy was being replaced, old files kept, when the app ended.
+	private void cutOff(int changes) throws Exception {
+		open(shader(""), "float mine1;\n", "float lib1;\n");
+		put("Sunset/lib/glow/b.glsl", "float mine2;\n");
+		put("glow/b.glsl", "float lib2;\n");
+		try {
+			LibraryUpdate.apply(dying(changes), compare().take(), true);
+			fail("not killed");
+		} catch (Killed e) {
+			assertTrue(compare().cut());
+		}
+	}
+
+	private boolean isKept(String text) throws IOException {
+		return all().containsValue(text);
+	}
+
+	@Test
+	public void whatIsWrittenAfterACutIsKeptToo() throws Exception {
+		String work = "float work;\n";
+		for (int n = 1; n < 5; ++n) {
+			cutOff(n);
+			put("Sunset/lib/glow/glow.glsl", work);
+			LibraryUpdate.apply(files(), compare().take(), true);
+			assertTrue("after " + n, isKept(work));
+			assertTrue(isKept("float mine1;\n") || n < 3);
+			assertTrue(isKept("float mine2;\n"));
+		}
+	}
+
+	@Test
+	public void aCutChoosesOnlyTheUpdateItCutOff() throws Exception {
+		// Deleted and added again, it is another copy.
+		cutOff(4);
+		files().delete(COPY);
+		put("Sunset/lib/glow/glow.glsl", "float work;\n");
+		assertFalse(compare().cut());
+		// The other way was chosen, so both were the same since.
+		cutOff(4);
+		LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
+				compare().put(), true);
+		put("Sunset/lib/glow/glow.glsl", "float work;\n");
+		assertFalse(compare().cut());
+		// Undone, the copy is a mix again.
+		put("Sunset/lib/glow/glow.glsl", all().get("glow/glow.glsl"));
+		assertNull(applied.takeBack(files()));
+		assertTrue(compare().cut());
+		assertSame(LibraryUpdate.State.CHANGES,
+				compare().take().files().values().iterator().next());
+		// With another library it says nothing of which is the right one.
+		put("light/glow.glsl", "float light;\n");
+		LibraryUpdate.Compared other = compare(ProjectPath.of("light"));
+		assertTrue(other.cut());
+		assertNull(other.later());
+	}
+
+	@Test
+	public void aFolderThatIsRenamedOrMovedIsStillKnownAsCutOff()
+			throws Exception {
+		cutOff(4);
+		ProjectPath away = ProjectPath.of("Sunset/lib/glare");
+		files().rename(COPY, away);
+		put("Sunset/lib/glow/glow.glsl", "float work;\n");
+		assertFalse(compare().cut());
+		files().delete(COPY);
+		files().rename(away, COPY);
+		LibraryUpdate.Compared compared = compare();
+		assertTrue(compared.cut());
+		assertSame(compared.take(), compared.later());
+	}
+
+	// Each change of an Undo in turn fails, once: asked again, all is back.
+	@Test
+	public void anUndoThatFailedCanBeAskedAgain() throws Exception {
+		for (String what : new String[]{"read", "write", "delete"}) {
+			boolean failed = true;
+			for (int n = 0; failed; ++n) {
+				open(shader(""), GLOW, GLOW + FOG);
+				put("Sunset/lib/glow/old.glsl", "float mine;\n");
+				put("glow/new.glsl", "float b;\n");
+				Map<String, String> before = all();
+				LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
+						compare().take(), true);
+				int[] left = {n};
+				String problem = applied.takeBack(store((name, call) ->
+						!name.equals(what) || left[0]-- != 0 ? call.run()
+								: what.equals("read")
+								? new ProjectFiles.Failed("I/O error")
+								: new ProjectStore.Refused(
+										ProjectStore.Refusal.FAILED, "I/O error")));
+				failed = left[0] < 0;
+				if (problem != null) {
+					assertNull(what + " " + n, applied.takeBack(files()));
+				}
+				// A folder that could not be deleted is empty.
+				Map<String, String> after = all();
+				after.keySet().removeIf(path -> path.endsWith("/"));
+				before.keySet().removeIf(path -> path.endsWith("/"));
+				assertEquals(what + " " + n, before, after);
+				assertTrue("ends", n < 40);
+			}
+		}
+	}
+
+	// The storage takes both names for one folder, and a kill or a write
+	// that fails may leave one without a file.
+	@Test
+	public void anEmptyFolderInOtherCaseIsNotInTheWay() throws Exception {
+		boolean ended = true;
+		for (int n = 0; ended; ++n) {
+			FakeDocuments documents = new FakeDocuments() {
+				@Override
+				public void delete(String id) throws IOException {
+					if (changes-- == 0) {
+						throw new Killed();
+					}
+					super.delete(id);
+				}
+
+				@Override
+				public void write(String id, byte[] bytes) throws IOException {
+					if (changes-- == 0) {
+						throw new IOException("full");
+					}
+					super.write(id, bytes);
+				}
+			};
+			documents.foldsCase = true;
+			documents.put("Sunset/shader-project.json", MANIFEST);
+			documents.put("Sunset/lib/glow/glow.glsl", GLOW);
+			documents.put("Sunset/lib/glow/n/O/a.glsl", "float n;\n");
+			documents.put("glow/glow.glsl", GLOW);
+			documents.put("glow/N/o/a.glsl", "float n;\n");
+			changes = n;
+			SafProjectFiles store = new SafProjectFiles(documents,
+					documents.root.id, true);
+			try {
+				LibraryUpdate.apply(store, compareIn(store).take(), false);
+				ended = false;
+			} catch (Killed | LibraryAdding.Refused e) {
+				changes = -1;
+				LibraryUpdate.apply(store, compareIn(store).take(), false);
+			}
+			assertTrue("after " + n, compareIn(store).same());
+		}
+	}
+
+	private int changes;
+
+	private static LibraryUpdate.Compared compareIn(ProjectStore store)
+			throws Exception {
+		return LibraryUpdate.compare(store, new OpenProject.FolderTexts(
+				Map.of(), Map.of(), List.of(), null, store), COPY, null, NOW);
+	}
+
+	// Of each, the first text of the library is replaced by the second.
+	@Test
+	public void onlyThePlainCaseIsSaidToFit() throws Exception {
+		String g = shader("float g = glow(vec2(1.0), 1.0);");
+		String two = "float glow2(vec2 p, float r) { return r; }\n";
+		String ray = "struct Ray { vec3 at; };\n";
+		String longer = "struct Ray { vec3 at; float t; };\n";
+		String head = "#include <glow/glow.glsl>\n";
+		String es3 = "#version 300 es\n";
+		String[][] unsure = {
+				{head + "#define G \\\n\tglow(vec2(1.0), 1.0)\n" +
+						"void main() { G; }\n", GLOW, GLOW + "// newer\n"},
+				{head + "#define M(a) a\nvoid main() { M({ ; glow(vec2(1.0), " +
+						"1.0); }) }\n", GLOW, GLOW + "// newer\n"},
+				{g, two + "#define glow glow2\n", "float glow2(vec2 p) " +
+						"{ return 1.0; }\n#define glow glow2\n"},
+				{g, two + "#define glow glow2\n", "#define glow glow2\n"},
+				{shader("float a = TINT;"),
+						"float tint() { return 1.0; }\n#define TINT tint()\n",
+						"vec3 tint() { return vec3(1.0); }\n" +
+								"#define TINT tint()\n"},
+				{shader("float a = SOFT(vec2(1.0));"),
+						"float s(vec2 p) { return 1.0; }\n#define SOFT(p) s(p)\n",
+						"float s(vec3 p) { return 1.0; }\n#define SOFT(p) s(p)\n"},
+				{head + "#define R Ray\nvoid main() { R r = R(vec3(0.0)); }\n",
+						ray, longer},
+				{head + "#define MAKE(T) T(vec3(0.0))\n" +
+						"void main() { MAKE(Ray); }\n", ray, longer},
+				{shader("Ray r = Ray", "(vec3(0.0));"), ray, longer},
+				{head + "#define APPLY(f) f(vec2(1.0), 1.0)\n" +
+						"void main() { float a = APPLY(", "glow); }\n", GLOW,
+						GLOW + "// newer\n"},
+				{g, GLOW, "float glow(vec2 p, float r);\n"},
+				{shader("float a[N]; a[3] = 1.0;"), "#define N 4\n",
+						"#define N 2\n"},
+				{shader("float a[N]; a[3] = 1.0;"), "const int N = 4;\n",
+						"const int N = 2;\n"},
+				{shader("const int M = N; float a[M];"), "const int N = 4;\n",
+						"const int N = 0;\n"},
+				{es3 + shader("S s = S(float[4](1.,1.,1.,1.));"),
+						"const int N = 4;\nstruct S { float a[N]; };\n",
+						"const int N = 2;\nstruct S { float a[N]; };\n"},
+				{es3 + shader("t[0] = 1.0;"), "float[4] t;\n",
+						"const float[4] t = float[4](1.,1.,1.,1.);\n"},
+				{shader("float a = 1.0; glow(vec2(1.0), a);"),
+						"float glow(vec2 p, out float r) { return r = 1.0; }\n",
+						"float glow(vec2 p, inout float r) { return r; }\n"},
+				{shader("vec3 a = m().at;"),
+						"struct Q { vec3 at; };\nQ m() { return Q(vec3(1.)); }\n",
+						"struct Q { vec2 at; };\nQ m() { return Q(vec2(1.)); }\n"},
+				{shader("float a = f(1.0);"),
+						"#define REAL float\nREAL f(REAL x) { return x; }\n",
+						"#define REAL vec2\nREAL f(REAL x) { return x; }\n"},
+		};
+		for (String[] one : unsure) {
+			boolean lines = one.length == 4;
+			String shader = lines ? one[0] + "\n" + one[1] : one[0];
+			open(shader, one[one.length - 2], one[one.length - 1]);
+			List<String> calls = calls(compare().take());
+			String at = shader + one[one.length - 1] + calls;
+			assertFalse(at, calls.isEmpty());
+			for (String call : calls) {
+				assertFalse(at, call.startsWith("FITS"));
+			}
+		}
+	}
+
+	// Of files that stay as they are nothing is told.
+	@Test
+	public void aShaderThatReadsNoFileThatChangesIsNotToldOf()
+			throws Exception {
+		open(shader("float a = K;"), "#define K 1.0\n", "#define K 1.0\n");
+		put("glow/new.glsl", FOG);
+		assertEquals(List.of(), calls(compare().take()));
 	}
 }

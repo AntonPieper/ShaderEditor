@@ -262,10 +262,11 @@ final class UpdatingLibrary {
 		}
 		busy = true;
 		AtomicBoolean wanted = new AtomicBoolean(true);
-		asker.compares(copy, library, () -> wanted.set(false));
+		// Another may start at once: this one ends without a word.
+		asker.compares(copy, library, () -> busy &= !wanted.getAndSet(false));
 		projects.look(key, (project, problem) -> {
 			if (project == null) {
-				busy = false;
+				busy &= !wanted.get();
 				cannot(copy, String.valueOf(problem), wanted, asker);
 				return;
 			}
@@ -288,6 +289,10 @@ final class UpdatingLibrary {
 			@NonNull OpenProject.FolderTexts texts, @NonNull ProjectPath copy,
 			@Nullable ProjectPath library, @NonNull AtomicBoolean wanted,
 			@NonNull Asker asker) {
+		if (!wanted.get()) {
+			host.release(project);
+			return;
+		}
 		LibraryUpdate.Compared[] compared = {null};
 		String[] gone = {null};
 		host.change(key, store -> {
@@ -317,7 +322,7 @@ final class UpdatingLibrary {
 					}
 					LibraryUpdate.Compared found = looked;
 					threads.main(() -> {
-						busy = false;
+						busy &= !wanted.get();
 						if (found == null) {
 							cannot(copy, why, wanted, asker);
 						} else if (wanted.get()) {
@@ -328,7 +333,7 @@ final class UpdatingLibrary {
 				});
 				return;
 			}
-			busy = false;
+			busy &= !wanted.get();
 			if (change instanceof ProjectStore.Refused refused) {
 				cannot(copy, refused.reason(), wanted, asker);
 			} else if (wanted.get() && gone[0] != null) {
@@ -522,14 +527,9 @@ final class UpdatingLibrary {
 			@NonNull OpenProject project,
 			@NonNull LibraryUpdate.Applied applied,
 			@Nullable ProjectPath manifest, @Nullable AddingLibrary.Named named) {
-		boolean[] undone = {false};
 		host.changed(key);
-		host.tell(R.string.library_updated, () -> {
-			if (!undone[0]) {
-				undone[0] = true;
-				undo(key, applied, manifest, named);
-			}
-		}, name);
+		host.tell(R.string.library_updated, undo(key, applied, manifest,
+				named), name);
 		host.release(project);
 	}
 
@@ -540,22 +540,29 @@ final class UpdatingLibrary {
 		}
 	}
 
-	// All of it, or nothing and why.
-	private void undo(@NonNull String key,
+	// All of it, or nothing and why; done once, and offered again where it
+	// fails.
+	private Runnable undo(@NonNull String key,
 			@NonNull LibraryUpdate.Applied applied,
 			@Nullable ProjectPath manifest, @Nullable AddingLibrary.Named named) {
-		projects.look(key, (project, problem) -> {
-			if (project == null) {
-				host.tell(R.string.library_not_put_back, null, problem);
+		boolean[] undone = {false};
+		return () -> {
+			if (undone[0]) {
 				return;
 			}
-			if (named == null) {
-				undo(key, project, applied, null, null);
-				return;
-			}
-			project.load(manifest, ProjectStore.UNKNOWN, unread ->
-					undo(key, project, applied, manifest, named));
-		});
+			undone[0] = true;
+			projects.look(key, (project, problem) -> {
+				if (project == null) {
+					host.tell(R.string.library_not_put_back, undo(key, applied,
+							manifest, named), problem);
+				} else if (named == null) {
+					undo(key, project, applied, null, null);
+				} else {
+					project.load(manifest, ProjectStore.UNKNOWN, unread ->
+							undo(key, project, applied, manifest, named));
+				}
+			});
+		};
 	}
 
 	private void undo(@NonNull String key, @NonNull OpenProject project,
@@ -577,7 +584,8 @@ final class UpdatingLibrary {
 			}
 		}
 		if (changed != null) {
-			host.tell(R.string.library_not_put_back, null, changed);
+			host.tell(R.string.library_not_put_back, undo(key, applied,
+					manifest, named), changed);
 			host.release(project);
 			return;
 		}
@@ -587,7 +595,8 @@ final class UpdatingLibrary {
 			return new ProjectStore.Done(null);
 		}, change -> {
 			if (left[0] != null) {
-				host.tell(R.string.library_not_put_back, null, left[0]);
+				host.tell(R.string.library_not_put_back, undo(key, applied,
+						manifest, named), left[0]);
 			} else if (names != null) {
 				write(names, named.before());
 			}

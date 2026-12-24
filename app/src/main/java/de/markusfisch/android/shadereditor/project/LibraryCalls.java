@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -39,8 +40,9 @@ public final class LibraryCalls {
 		CHANGED,
 		/** New, with the name of something of one's own, in the file to. */
 		TWICE,
-		/** Still there, but nothing says whether it can be used so. */
+		/** Still there, but not surely to be used so. */
 		UNKNOWN,
+		/** Only a plain call or value, see plain and Code. */
 		FITS
 	}
 
@@ -77,9 +79,10 @@ public final class LibraryCalls {
 			"\\s*#\\s*(if|ifdef|ifndef|elif|undef)\\b.*");
 	private static final Pattern GIVES = Pattern.compile("\\b(in)?out\\b");
 	private static final Pattern SIZE = Pattern.compile("\\[([^\\]]*)\\]");
-	// Words before a variable that do not say how it can be used.
-	private static final Pattern PRECISION = Pattern.compile(
-			"\\b(highp|mediump|lowp|precise|invariant) ");
+	private static final Pattern PLAIN = Pattern.compile(
+			"float|u?int|bool|[biu]?vec[234]|mat[234](x[234])?");
+	private static final Pattern TOKEN = Pattern.compile("\\w+|[;{}()\\[]|" +
+			"#[^\n]*+(?:(?<=\\\\)\n[^\n]*+)*+");
 
 	private final OpenProject.FolderTexts folder;
 	private final ProjectFiles files;
@@ -233,14 +236,14 @@ public final class LibraryCalls {
 			Set<ProjectPath> read = new HashSet<>();
 			reach(shader, read);
 			if (compiled.contains(shader) || !isTheirs(shader) ||
-					Collections.disjoint(read, old)) {
+					Collections.disjoint(read, old) ||
+					Collections.disjoint(read, written.keySet())) {
 				continue;
 			} else if (!wanted.wanted()) {
 				return false;
 			}
 			BuiltTrees was = trees(now, shader, builtins, null);
-			BuiltTrees then = Collections.disjoint(read, written.keySet())
-					? was : trees(after, shader, builtins, was);
+			BuiltTrees then = trees(after, shader, builtins, was);
 			for (BuiltTrees.Program program : was.programs) {
 				ProjectPath file = program.plan().file();
 				if (compiled.add(file)) {
@@ -395,14 +398,11 @@ public final class LibraryCalls {
 				names.add(one.symbol().name());
 			}
 		}
-		Map<Integer, Declared> news = then == now ? declared : declared(then);
-		if (then != now) {
-			twice(declared, news);
-		}
+		Map<Integer, Declared> news = declared(then);
+		twice(declared, news);
 		Map<BuiltTrees.Place, Use> uses = uses(now, names, declared);
-		Map<BuiltTrees.Place, Use> later = then == now ? uses
-				: uses(then, names, news);
-		Syntax.Names[] types = {null};
+		Map<BuiltTrees.Place, Use> later = uses(then, names, news);
+		Code code = new Code(now, then, declared, news);
 		for (Map.Entry<BuiltTrees.Place, Use> use : uses.entrySet()) {
 			BuiltTrees.Place place = use.getKey();
 			List<Declared> meant = new ArrayList<>();
@@ -427,8 +427,8 @@ public final class LibraryCalls {
 			Fate fate = other ? Fate.CHANGED : to != null ? Fate.MOVED
 					: missing ? Fate.GONE : at == null ||
 					at.declared.isEmpty() || at.missing && !use.getValue().missing
-					? Fate.UNKNOWN : fate(meant, at.declared, called, now,
-							use.getValue().start, types);
+					? Fate.UNKNOWN : fate(meant, at.declared, called,
+							use.getValue().start, code);
 			add(name, called, fate, to, place.file(), place.line() + 1);
 		}
 	}
@@ -541,64 +541,118 @@ public final class LibraryCalls {
 		return uses;
 	}
 
+	// What the code around a name says of its use: in the statements of
+	// calls no macro is named, in those of values, moreover, nothing that
+	// needs a number the compiler knows. bodies: the functions that have one
+	// afterwards.
+	private static final class Code {
+		final Set<String> macros = new HashSet<>();
+		final Set<String> bodies = new HashSet<>();
+		final BitSet calls = new BitSet();
+		final BitSet values = new BitSet();
+		final CompiledSource now;
+		// Read when first asked for.
+		Syntax.Names names;
+
+		Code(BuiltTrees.Program now, BuiltTrees.Program then,
+				Map<Integer, Declared> declared, Map<Integer, Declared> news) {
+			this.now = now.compiled();
+			List<Declared> all = new ArrayList<>(declared.values());
+			all.addAll(news.values());
+			for (Declared one : all) {
+				if (one.symbol().kind() == Knowledge.Kind.MACRO) {
+					macros.add(one.symbol().name());
+				}
+			}
+			for (Declared one : news.values()) {
+				if (one.symbol().kind() == Knowledge.Kind.FUNCTION &&
+						then.compiled().text().charAt(one.symbol().to() - 1) ==
+								'}') {
+					bodies.add(one.symbol().name() + types(one.symbol()));
+				}
+			}
+			BitSet directives = new BitSet();
+			int from = 0, brackets = 0, braces = 0;
+			boolean macro = false, number = false;
+			Matcher token = TOKEN.matcher(PreprocessorScan.code(
+					now.compiled().text()));
+			while (token.find()) {
+				String is = token.group();
+				int at = token.start();
+				braces += is.equals("{") ? 1 : is.equals("}") ? -1 : 0;
+				brackets += is.equals("(") ? 1 : is.equals(")") ? -1 : 0;
+				if (is.startsWith("#")) {
+					directives.set(at, token.end());
+				} else if (";{}".contains(is) && brackets <= 0 ||
+						is.equals("}") && braces <= 0) {
+					// A bracket may be open where the rest of a body was left out.
+					calls.set(from, at, !macro);
+					values.set(from, at, !macro && !number);
+					from = at;
+					brackets = 0;
+					macro = number = false;
+				}
+				macro |= macros.contains(is);
+				number |= is.equals("[") || is.equals("const") ||
+						is.equals("case");
+			}
+			calls.andNot(directives);
+			values.andNot(directives);
+		}
+	}
+
 	// The tree tells the forms of a function by how many arguments a call
 	// has. Where it may mean several, and one of them is not there as it was,
-	// the types of the arguments say whether it means that one.
+	// the types of the arguments may say that it means that one.
 	private static Fate fate(List<Declared> meant, List<Declared> now,
-			boolean called, BuiltTrees.Program program, int start,
-			Syntax.Names[] types) {
+			boolean called, int start, Code code) {
 		Fate worst = Fate.FITS;
-		List<Knowledge.Symbol> other = new ArrayList<>();
+		List<Knowledge.Symbol> changed = new ArrayList<>();
 		for (Declared was : meant) {
 			Fate best = Fate.CHANGED;
 			for (Declared one : now) {
-				Fate fate = fate(was.symbol(), one.symbol(), called);
+				Fate fate = fate(was.symbol(), one.symbol(), called, start, code);
 				best = fate.compareTo(best) > 0 ? fate : best;
 			}
 			worst = best.compareTo(worst) < 0 ? best : worst;
-			if (best != Fate.FITS) {
-				other.add(was.symbol());
+			if (best == Fate.CHANGED) {
+				changed.add(was.symbol());
 			}
 		}
 		if (meant.size() < 2 || worst != Fate.CHANGED) {
 			return worst;
 		}
-		String text = program.compiled().text();
-		if (types[0] == null) {
-			types[0] = GlslSyntax.INSTANCE.names(text, Syntax.Names.NONE,
-					program.compiled().version());
+		String text = code.now.text();
+		if (code.names == null) {
+			code.names = GlslSyntax.INSTANCE.names(text, Syntax.Names.NONE,
+					code.now.version());
 		}
 		List<String> arguments = GlslSyntax.INSTANCE.argumentTypes(start,
-				text.length(), types[0], Syntax.CURRENT, Knowledge.Scope.NONE);
-		boolean takes = false;
-		for (Declared one : meant) {
-			boolean its = one.symbol().parts().size() == arguments.size() &&
-					GlslSyntax.accepts(types(one.symbol()), arguments);
-			if (its && other.contains(one.symbol())) {
-				return arguments.contains(null) ? Fate.UNKNOWN : Fate.CHANGED;
+				text.length(), code.names, Syntax.CURRENT, Knowledge.Scope.NONE);
+		for (Knowledge.Symbol one : changed) {
+			if (one.parts().size() == arguments.size() &&
+					!arguments.contains(null) &&
+					GlslSyntax.accepts(types(one), arguments)) {
+				return Fate.CHANGED;
 			}
-			takes |= its;
 		}
-		return takes ? Fate.FITS : Fate.UNKNOWN;
+		return Fate.UNKNOWN;
 	}
 
-	// Whether is can be used as was; FITS only where that is known.
+	// Whether is can be used as was, at start.
 	private static Fate fate(Knowledge.Symbol was, Knowledge.Symbol is,
-			boolean called) {
+			boolean called, int start, Code code) {
 		if (was.kind() == Knowledge.Kind.MACRO ||
 				is.kind() == Knowledge.Kind.MACRO) {
-			boolean both = was.kind() == is.kind();
-			String text = text(is);
 			// One without parameters may stand for a function's name.
 			return was.parts().size() != is.parts().size() && !(called &&
-					text.matches(".*[A-Za-z_]\\w*") && is.parts().isEmpty())
-					? Fate.CHANGED : both && text.equals(text(was)) &&
-					!text.endsWith("…") ? Fate.FITS : Fate.UNKNOWN;
+					is.detail().matches("(?s).*\\s[A-Za-z_]\\w*\\s*") &&
+					is.parts().isEmpty()) ? Fate.CHANGED : Fate.UNKNOWN;
 		} else if (was.kind() == Knowledge.Kind.TYPE ||
 				is.kind() == Knowledge.Kind.TYPE) {
 			// Its fields are looked at where they are used.
 			return was.kind() != is.kind() || called &&
-					!forms(was).equals(forms(is)) ? Fate.CHANGED : Fate.FITS;
+					!forms(was).equals(forms(is)) ? Fate.CHANGED : Fate.UNKNOWN;
 		}
 		boolean function = was.kind() == Knowledge.Kind.FUNCTION;
 		if (function != (is.kind() == Knowledge.Kind.FUNCTION) ||
@@ -607,22 +661,26 @@ public final class LibraryCalls {
 				function && !forms(was).equals(forms(is))) {
 			return Fate.CHANGED;
 		}
-		for (String size : sizes(is)) {
-			if (!size.isEmpty() && !size.matches("\\d+")) {
-				return Fate.UNKNOWN;
-			}
-		}
-		// Of a constant one cannot write to, and others are no size.
-		return is.detail().endsWith("…") || !function &&
-				!qualifiers(was).equals(qualifiers(is))
-				? Fate.UNKNOWN : Fate.FITS;
+		return called == function && was.kind() == is.kind() &&
+				!is.detail().endsWith("…") && Collections.disjoint(code.macros,
+						Arrays.asList(is.detail().split("\\W+"))) &&
+				(function ? code.calls.get(start) && code.bodies.contains(
+						is.name() + types(is)) && plain(is.parts()) &&
+						(is.type().equals("void") || plain(List.of(is))) &&
+						qualifiers(was).equals(qualifiers(is))
+						: is.kind() == Knowledge.Kind.CONSTANT &&
+						code.values.get(start) && plain(List.of(is)))
+				? Fate.FITS : Fate.UNKNOWN;
 	}
 
-	// The text of a macro, with any number for its numbers: another one of
-	// the same form is as good.
-	private static String text(Knowledge.Symbol macro) {
-		return macro.detail().replaceFirst("^\\s*#\\s*define\\s+\\w+", "")
-				.trim().replaceAll("\\b\\d+", "0");
+	// Whether they are numbers, vectors and matrices, and no array.
+	private static boolean plain(List<Knowledge.Symbol> symbols) {
+		for (Knowledge.Symbol one : symbols) {
+			if (one.type() == null || !PLAIN.matcher(one.type()).matches()) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private static List<String> sizes(Knowledge.Symbol symbol) {
@@ -634,12 +692,14 @@ public final class LibraryCalls {
 		return sizes;
 	}
 
-	// The words before the type of a variable.
-	private static String qualifiers(Knowledge.Symbol variable) {
-		String[] words = PRECISION.matcher(variable.detail().split("[=;\\[]",
-				2)[0]).replaceAll("").trim().split("\\s+");
-		return String.join(" ", Arrays.asList(words).subList(0,
-				Math.max(0, words.length - 2)));
+	// The words before the type of each parameter.
+	private static List<String> qualifiers(Knowledge.Symbol function) {
+		List<String> qualifiers = new ArrayList<>();
+		for (Knowledge.Symbol part : function.parts()) {
+			qualifiers.add(part.detail().split("\\b" + part.type() + "\\b", 2)[0]
+					.replaceAll("\\bin\\b", "").trim());
+		}
+		return qualifiers;
 	}
 
 	private static List<String> types(Knowledge.Symbol function) {
