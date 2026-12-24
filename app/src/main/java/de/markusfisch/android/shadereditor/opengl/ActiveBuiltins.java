@@ -206,12 +206,7 @@ final class ActiveBuiltins {
 	}
 
 	void write(int program, @NonNull FrameInputs inputs) {
-		write(program, inputs, outputs.get(program));
-	}
-
-	// What the program would be given, into output.
-	void write(int program, @NonNull FrameInputs inputs,
-			@NonNull Output output) {
+		var output = outputs.get(program);
 		output.begin();
 		for (var slot : slots[program]) {
 			output.setLocation(slot.location());

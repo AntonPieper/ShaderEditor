@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.opengl;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
-import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -19,7 +18,6 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -60,38 +58,11 @@ public class TilesTest {
 		private FakeEngine engine;
 		private boolean again;
 		private int parts;
-		private int frames;
 		private int copied;
 		private String events = "";
-		// By query whether a pixel was drawn in it, and when that is said.
-		private final Map<Integer, Boolean> samples = new HashMap<>();
-		private final Map<Integer, Integer> late = new HashMap<>();
-		private int query;
-		private int slept;
-		// Whether queries say what they saw, or always that all moves.
-		private boolean says = true;
 
 		private Screen(boolean allBusy) {
 			this.allBusy = allBusy;
-		}
-
-		@Override
-		void beginQuery(int query) {
-			assertEquals("one at a time", 0, this.query);
-			this.query = query;
-			samples.put(query, false);
-			late.put(query, frames + (frames * 7 + query) % 4);
-		}
-
-		@Override
-		void endQuery() {
-			query = 0;
-		}
-
-		@Override
-		int queryResult(int query) {
-			return frames < late.get(query) ? -1
-					: !says || samples.get(query) ? 1 : 0;
 		}
 
 		private boolean busy(int value) {
@@ -233,9 +204,7 @@ public class TilesTest {
 					were.remove(file);
 				}
 			}
-			slept += engine.runtime.passes().size() - drawn.size();
 			drawn.clear();
-			++frames;
 		}
 
 		private void drawAll() {
@@ -353,9 +322,6 @@ public class TilesTest {
 					int pixel = Objects.hash(value, i, output.getKey());
 					boolean leaves = pass.discards && (pixel & 1) == 0;
 					if (tiles == null || busy(mask[tiles[i]])) {
-						if (query != 0) {
-							samples.put(query, true);
-						}
 						if (leaves) {
 							assertEquals(key + " is black where nothing is " +
 									"drawn", 0, into[i]);
@@ -603,93 +569,6 @@ public class TilesTest {
 		}
 		assertTrue(made + " made", made > 400);
 		assertTrue(copied + " copied", copied > 2000);
-	}
-
-	// Masks that a finger or a busy tile alone changes, some of a chain.
-	@NonNull
-	private static String[] calm(@NonNull Random random) {
-		var files = new ArrayList<String>();
-		int n = 1 + random.nextInt(3);
-		var main = new StringBuilder("#version 300 es\n");
-		for (int i = 0; i < n; ++i) {
-			String world = "p" + i + ".frag";
-			main.append("#pragma se input \"").append(world).append(
-					"\"\nuniform highp sampler2D s").append(i).append(";\n");
-			boolean chain = random.nextBoolean();
-			boolean other = i > 0 && random.nextBoolean();
-			files.addAll(List.of(world, "#version 300 es\n#pragma se pass " +
-					"size=8x8 steps=" + (1 + random.nextInt(2)) +
-					" tiles=\"mask" + i + ".frag\"\nuniform highp int " +
-					"frame;\n#pragma se input self frame=previous\nuniform " +
-					"highp sampler2D own;\nout highp vec4 o;\nvoid main() " +
-					"{}\n"));
-			String touch = random.nextInt(4) == 0 ? "frame"
-					: "pointerCount";
-			String reads = "#pragma se input \"" + world +
-					"\" frame=previous\nuniform highp sampler2D world;\n" +
-					(other ? "#pragma se input \"p" + (i - 1) + ".frag\"" +
-							(random.nextBoolean() ? " frame=previous" : "") +
-							"\nuniform highp sampler2D next;\n" : "");
-			files.addAll(List.of("mask" + i + ".frag", "#version 300 es\n" +
-					"#pragma se pass size=" + (random.nextBoolean() ? "1x1"
-					: "2x1") + "\nuniform highp int " + touch + ";\n" +
-					(chain ? "#pragma se input \"sum" + i + ".frag\"" +
-							(random.nextBoolean() ? " frame=previous" : "") +
-							"\nuniform highp sampler2D sum;\n" : reads) +
-					"out highp vec4 o;\nvoid main() {}\n"));
-			if (chain) {
-				files.addAll(List.of("sum" + i + ".frag", "#version 300 es" +
-						"\n#pragma se pass size=4x4\n" + reads + "out highp " +
-						"vec4 o;\nvoid main() {}\n"));
-			}
-		}
-		files.addAll(List.of("main.frag", main + "uniform highp int frame;" +
-				"\nout highp vec4 color;\nvoid main() {}\n"));
-		return files.toArray(new String[0]);
-	}
-
-	// Whatever sleeps, wakes, is watched, drawn again or built anew.
-	@Test
-	public void whatSleepsIsWhatWouldHaveBeenDrawn() {
-		var random = new Random(8);
-		int slept = 0;
-		for (int i = 0; i < 400; ++i) {
-			var files = calm(random);
-			var preparation = prepare(files);
-			String said = String.join("\n", files);
-			assertNotNull(said, preparation.plan());
-			var sleeps = screen(preparation, false, ALL);
-			var awake = screen(preparation, false, ALL);
-			awake.says = false;
-			int finger = 0;
-			for (int f = 0; f < 60; ++f) {
-				finger = random.nextInt(25) == 0 ? 1 - finger : finger;
-				int what = f == 0 ? 0 : random.nextInt(120);
-				boolean watched = random.nextInt(3) == 0;
-				for (var screen : List.of(sleeps, awake)) {
-					happens(screen, what, preparation, false);
-					screen.engine.frame.pointerCount = finger;
-					draw(screen, what == 1, watched);
-				}
-				for (var drew : awake.last.entrySet()) {
-					if (drew.getValue() != null) {
-						assertArrayEquals(drew.getKey() + " of frame " + f +
-								" after " + sleeps.events + "\n" + said,
-								drew.getValue(),
-								sleeps.last.get(drew.getKey()));
-					}
-				}
-				if (random.nextInt(4) == 0) {
-					assertEquals(said, looked(awake), looked(sleeps));
-				}
-			}
-			assertEquals("all is drawn", 0, awake.slept);
-			slept += sleeps.slept;
-			sleeps.engine.runtime.release();
-			assertTrue("queries are left", Collections.disjoint(
-					sleeps.live, sleeps.samples.keySet()));
-		}
-		assertTrue(slept + " slept", slept > 5000);
 	}
 
 	private static final String BUSY = lines("#version 300 es",
