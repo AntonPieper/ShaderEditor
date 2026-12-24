@@ -70,14 +70,40 @@ public final class Message {
 	@NonNull
 	public static Snackbar make(@NonNull View view,
 			@NonNull CharSequence text, int duration) {
-		Context context = view.getContext();
+		Activity activity = activity(view.getContext());
+		return activity != null
+				? make(activity, text, duration)
+				: whole(Snackbar.make(view, text, duration));
+	}
+
+	@Nullable
+	private static Activity activity(Context context) {
 		while (!(context instanceof Activity) &&
 				context instanceof ContextWrapper wrapper) {
 			context = wrapper.getBaseContext();
 		}
-		return context instanceof Activity activity
-				? make(activity, text, duration)
-				: whole(Snackbar.make(view, text, duration));
+		return context instanceof Activity activity ? activity : null;
+	}
+
+	// Material holds a message that waits for the one before it only
+	// weakly, as isHeld() does: without this a garbage collection in that
+	// moment drops it, and its Undo with it. The screen holds the last one
+	// until it goes.
+	private static void keep(@NonNull Snackbar bar) {
+		Activity activity = activity(bar.getContext());
+		if (activity == null) {
+			return;
+		}
+		View screen = activity.getWindow().getDecorView();
+		screen.setTag(R.id.message_kept, bar);
+		bar.addCallback(new Snackbar.Callback() {
+			@Override
+			public void onDismissed(Snackbar dismissed, int event) {
+				if (screen.getTag(R.id.message_kept) == dismissed) {
+					screen.setTag(R.id.message_kept, null);
+				}
+			}
+		});
 	}
 
 	@NonNull
@@ -121,6 +147,7 @@ public final class Message {
 	@NonNull
 	public static Snackbar whole(@NonNull Snackbar bar) {
 		touchable(bar);
+		keep(bar);
 		// Polite, as Material has it, it waits until TalkBack has read all
 		// the code, focused as the screen comes back, and any touch before
 		// that drops it.

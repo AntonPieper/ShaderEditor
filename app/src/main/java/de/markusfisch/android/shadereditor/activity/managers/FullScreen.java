@@ -99,6 +99,8 @@ public final class FullScreen {
 	};
 	private int endAction;
 	@Nullable
+	private Runnable afterFirst;
+	@Nullable
 	private CharSequence rate;
 
 	public FullScreen(@NonNull AppCompatActivity activity,
@@ -263,10 +265,14 @@ public final class FullScreen {
 	}
 
 	// Keys and a screen reader go to it, once it is laid out: a screen
-	// reader is taken only to what it asked for.
+	// reader is taken only to what it asked for. Not to a button that is
+	// gone by then, as Full screen or the bar may be: Android would.
 	@SuppressLint("AccessibilityFocus")
 	private void focus(@NonNull View button, boolean byKey) {
 		bar.post(() -> {
+			if (!button.isShown()) {
+				return;
+			}
 			// Escape, unlike Tab, leaves the window in touch mode, which
 			// refuses focus to a button. Back by touch must not end it.
 			if (byKey) {
@@ -364,6 +370,18 @@ public final class FullScreen {
 		show();
 	}
 
+	/**
+	 * As {@link #start()}, for somebody who did not ask for it: the bar
+	 * with the way out is there. Afterwards runs once it ended, unless a
+	 * turn came between.
+	 */
+	public void startFirst(@NonNull Runnable afterwards) {
+		start();
+		state.bar.enter(false);
+		showBar();
+		afterFirst = afterwards;
+	}
+
 	/** Give back what was in sight. */
 	public void end() {
 		if (!state.active) {
@@ -399,6 +417,10 @@ public final class FullScreen {
 		if (state.typing) {
 			// Once the code is laid out again.
 			screen().post(editorFragment::showKeyboard);
+		}
+		if (afterFirst != null) {
+			afterFirst.run();
+			afterFirst = null;
 		}
 	}
 

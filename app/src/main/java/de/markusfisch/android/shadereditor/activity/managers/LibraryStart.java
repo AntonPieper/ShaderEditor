@@ -60,6 +60,9 @@ public final class LibraryStart {
 		void onShow(@NonNull String key, @NonNull ProjectPath path,
 				boolean single, boolean chosen);
 
+		/** What onShow shows next is the first file this app ever shows. */
+		void onFirst();
+
 		/** The library has no file to show. */
 		void onEmpty(@NonNull String key);
 
@@ -268,6 +271,8 @@ public final class LibraryStart {
 						? null
 						: Library.startFile(project, own,
 								unsaved.contains(own));
+				boolean first = shown == null &&
+						projects.lastShown() == null;
 				handler.post(() -> {
 					if (destroyed) {
 						return;
@@ -276,6 +281,9 @@ public final class LibraryStart {
 						listener.onShow(last.id(), last.path(), last.single(),
 								true);
 					} else if (start != null) {
+						if (first) {
+							listener.onFirst();
+						}
 						// The newest comes as tapped, so that it runs.
 						listener.onShow(key, start, false,
 								start.equals(shown));
