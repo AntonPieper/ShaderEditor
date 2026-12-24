@@ -108,7 +108,7 @@ public final class ProjectHolds {
 
 	// See Projects.look. A screen that ended opens nothing more: nobody
 	// there would let it go.
-	void look(@NonNull String id,
+	public void look(@NonNull String id,
 			@NonNull FileTexts.Callback<Projects.Opened> done) {
 		if (!ended) {
 			projects().look(id, opened -> done.done(hold(opened)));
