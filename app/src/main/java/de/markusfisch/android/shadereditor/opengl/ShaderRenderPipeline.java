@@ -17,8 +17,6 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 
 final class ShaderRenderPipeline {
-	private static final int THUMBNAIL_WIDTH = ThumbnailCut.WIDTH;
-	private static final int THUMBNAIL_HEIGHT = ThumbnailCut.HEIGHT;
 	// Lossy: 300 pictures are a few megabytes. WEBP is lossy below 100
 	// and is all there is before Android 11.
 	@SuppressWarnings("deprecation")
@@ -85,8 +83,13 @@ final class ShaderRenderPipeline {
 	@Nullable
 	private Fit fit;
 
-	ShaderRenderPipeline(@NonNull GlDevice device) {
+	private final int thumbnailWidth;
+	private final int thumbnailHeight;
+
+	ShaderRenderPipeline(@NonNull GlDevice device, int thumbnailWidth) {
 		this.device = device;
+		this.thumbnailWidth = thumbnailWidth;
+		thumbnailHeight = ThumbnailCut.height(thumbnailWidth);
 		surfaces = new SurfacePrograms(device);
 	}
 
@@ -98,8 +101,8 @@ final class ShaderRenderPipeline {
 		device.applySampling(thumbnailTexture, Sampling.IMAGE);
 		device.allocateTexture2D(
 				thumbnailTexture,
-				THUMBNAIL_WIDTH,
-				THUMBNAIL_HEIGHT);
+				thumbnailWidth,
+				thumbnailHeight);
 		thumbnailFramebuffer = device.createFramebuffer();
 		var message = device.attachColor(thumbnailFramebuffer,
 				thumbnailTexture);
@@ -177,9 +180,10 @@ final class ShaderRenderPipeline {
 				framebuffer, 0f, WHOLE, null);
 	}
 
-	// Of texture, else of the frame presented last, without the limit.
+	// The pixels of texture, else of the frame presented last, without the
+	// limit, as encodeThumbnail() takes them; null when there is none.
 	@Nullable
-	byte[] captureThumbnail(@Nullable GlTexture2D texture) {
+	int[] readThumbnail(@Nullable GlTexture2D texture) {
 		var source = texture != null ? texture : presented;
 		if (thumbnailFramebuffer == null || source == null ||
 				!source.isValid()) {
@@ -188,43 +192,45 @@ final class ShaderRenderPipeline {
 
 		drawSurface(
 				source,
-				THUMBNAIL_WIDTH,
-				THUMBNAIL_HEIGHT,
+				thumbnailWidth,
+				thumbnailHeight,
 				thumbnailFramebuffer,
 				0f,
 				ThumbnailCut.of(source.getWidth(), source.getHeight()),
 				null);
 
-		final int pixels = THUMBNAIL_WIDTH * THUMBNAIL_HEIGHT;
-		final int[] rgba = new int[pixels];
-		final IntBuffer buffer = IntBuffer.wrap(rgba);
+		final int[] rgba = new int[thumbnailWidth * thumbnailHeight];
 		device.readPixels(
 				0,
 				0,
-				THUMBNAIL_WIDTH,
-				THUMBNAIL_HEIGHT,
-				buffer);
+				thumbnailWidth,
+				thumbnailHeight,
+				IntBuffer.wrap(rgba));
 		device.bindFramebuffer(null);
+		return rgba;
+	}
 
-		int[] argb = new int[pixels];
-		for (int y = 0; y < THUMBNAIL_HEIGHT; ++y) {
-			for (int x = 0; x < THUMBNAIL_WIDTH; ++x) {
-				int srcIdx = y * THUMBNAIL_WIDTH + x;
-				int destIdx = (THUMBNAIL_HEIGHT - y - 1) * THUMBNAIL_WIDTH + x;
-				int pixel = rgba[srcIdx];
-				argb[destIdx] = 0xff000000
-						| ((pixel << 16) & 0x00ff0000)
-						| (pixel & 0x0000ff00)
-						| ((pixel >> 16) & 0x000000ff);
-			}
-		}
-
+	// Any thread.
+	@Nullable
+	byte[] encodeThumbnail(@NonNull int[] rgba) {
 		Bitmap bitmap = null;
 		try (var out = new ByteArrayOutputStream()) {
+			int[] argb = new int[rgba.length];
+			for (int y = 0; y < thumbnailHeight; ++y) {
+				for (int x = 0; x < thumbnailWidth; ++x) {
+					int srcIdx = y * thumbnailWidth + x;
+					int destIdx = (thumbnailHeight - y - 1) * thumbnailWidth + x;
+					int pixel = rgba[srcIdx];
+					argb[destIdx] = 0xff000000
+							| ((pixel << 16) & 0x00ff0000)
+							| (pixel & 0x0000ff00)
+							| ((pixel >> 16) & 0x000000ff);
+				}
+			}
 			bitmap = Bitmap.createBitmap(
 					argb,
-					THUMBNAIL_WIDTH,
-					THUMBNAIL_HEIGHT,
+					thumbnailWidth,
+					thumbnailHeight,
 					Bitmap.Config.ARGB_8888);
 			bitmap.compress(WEBP, WEBP_QUALITY, out);
 			return out.toByteArray();

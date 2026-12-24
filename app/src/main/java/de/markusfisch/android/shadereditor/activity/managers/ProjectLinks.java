@@ -35,6 +35,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.FileLinks;
 import de.markusfisch.android.shadereditor.fragment.WordDocs;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
+import de.markusfisch.android.shadereditor.graphics.PictureSize;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
@@ -857,9 +858,7 @@ final class ProjectLinks implements FileLinks {
 		byte[] png = picture != null
 				? OldPlaceholder.real(context, picture.png())
 				: null;
-		return png != null
-				? BitmapFactory.decodeByteArray(png, 0, png.length)
-				: null;
+		return png != null ? PictureSize.decode(png, size) : null;
 	}
 
 	// About size pixels small. Off the main thread.

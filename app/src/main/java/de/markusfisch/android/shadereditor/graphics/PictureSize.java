@@ -7,9 +7,10 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * Decodes a stored shader picture (a PNG of 144 x 144 from before, a
- * lossy WebP of 288 x 360 now) no larger than the place that shows it
- * needs: a 40 dp row takes a quarter of the pixels of a full picture.
+ * Decodes a stored shader picture (a PNG of 144 x 144 or a lossy WebP
+ * of 288 x 360 from before, of 576 x 720 now) as wide as the place that
+ * shows it, and never larger than it is stored: what a list holds of the
+ * heap goes by its places, not by the file.
  */
 public final class PictureSize {
 	private PictureSize() {
@@ -28,7 +29,10 @@ public final class PictureSize {
 		return sample;
 	}
 
-	/** The picture in bytes, at least wanted pixels wide, or null. */
+	/**
+	 * The picture in bytes, wanted pixels wide or as it is where it is
+	 * smaller, or null.
+	 */
 	@Nullable
 	public static Bitmap decode(@NonNull byte[] bytes, int wanted) {
 		BitmapFactory.Options options = new BitmapFactory.Options();
@@ -36,6 +40,18 @@ public final class PictureSize {
 		BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
 		options.inJustDecodeBounds = false;
 		options.inSampleSize = sample(options.outWidth, wanted);
-		return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+		int sampled = options.outWidth / options.inSampleSize;
+		if (wanted > 0 && sampled > wanted) {
+			// The rest of the way, which halving cannot go.
+			options.inDensity = sampled;
+			options.inTargetDensity = wanted;
+		}
+		Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length,
+				options);
+		if (bitmap != null) {
+			// Its pixels are its size, on any screen.
+			bitmap.setDensity(Bitmap.DENSITY_NONE);
+		}
+		return bitmap;
 	}
 }
