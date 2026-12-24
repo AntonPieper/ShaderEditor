@@ -1367,6 +1367,8 @@ public final class ShaderEngine {
 			return;
 		}
 		sources.setCameraBinding(build.getCameraBinding());
+		// Before they start: under a pause the new ones open nothing.
+		sources.rest(stands, paused);
 		activeBuiltins = new ActiveBuiltins(device, build, sources);
 		wasStands = stands;
 		wasSourcesPaused = paused;

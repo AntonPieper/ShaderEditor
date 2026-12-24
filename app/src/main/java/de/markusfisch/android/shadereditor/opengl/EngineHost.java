@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.LifecycleOwner;
 
+import de.markusfisch.android.shadereditor.hardware.CameraListener;
 import de.markusfisch.android.shadereditor.hardware.Loudspeaker;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
@@ -28,6 +29,14 @@ public interface EngineHost {
 	@NonNull
 	default MicInputListener.Opener microphone() {
 		return MicInputListener.device(context());
+	}
+
+	// The camera a shader reads, unless a test says other.
+	@NonNull
+	default CameraListener camera(int textureId, int facing, int width,
+			int height, int deviceRotation) {
+		return new CameraListener(textureId, facing, width, height,
+				deviceRotation, context());
 	}
 
 	// What a shader's sound is heard through, at soundRate().
