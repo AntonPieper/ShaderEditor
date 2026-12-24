@@ -1,7 +1,6 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -101,7 +100,7 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 		return phase != Phase.STOPPED && generation == this.generation;
 	}
 
-	/** Takes the entries of the folder, folders first. */
+	/** Takes the entries of the folder, from A to Z. */
 	public Reading listed(List<Entry> entries) {
 		return listed(entries, generation);
 	}
@@ -149,17 +148,29 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 		return phase == Phase.LOST_FOLDER || phase == Phase.LOST_FILE;
 	}
 
-	/** The same, its folders called as names says, by path; in is this one. */
+	/**
+	 * The same, its folders called as names says, by path, and each where
+	 * that name sorts; in is this one.
+	 */
 	public Reading called(String in, Map<String, String> names) {
 		if (names.isEmpty()) {
 			return this;
 		}
 		List<Entry> named = new ArrayList<>(entries.size());
+		List<Entry> called = new ArrayList<>();
 		for (Entry entry : entries) {
-			named.add(entry.folder ? new Entry(entry.name, true,
-					entry.modified, entry.size, names.get(in.isEmpty()
-							? entry.name
-							: in + "/" + entry.name)) : entry);
+			String name = entry.folder ? names.get(in.isEmpty()
+					? entry.name
+					: in + "/" + entry.name) : null;
+			if (name != null) {
+				called.add(new Entry(entry.name, true, entry.modified,
+						entry.size, name));
+			} else {
+				named.add(entry);
+			}
+		}
+		for (Entry entry : called) {
+			NameOrder.insert(named, entry, Entry::shown);
 		}
 		return new Reading(phase, named, reason, shown, generation);
 	}
@@ -170,71 +181,40 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 	}
 
 	/**
-	 * The rows of the folder at level, without names that start with
-	 * a dot; past the rows shown, one more row offers the rest.
+	 * The rows of the folder at level as one list: main first, folders and
+	 * shaders together, then whatever is neither, each from A to Z as the
+	 * entries are; without names that start with a dot and those taken,
+	 * which are shown elsewhere. Past the rows shown, one more offers the
+	 * rest.
 	 *
-	 * @param more     what that row is called
-	 * @param shownOf  how it says how many of all rows are shown, like
-	 *                 "%1$d of %2$d"
-	 */
-	public List<Row> rows(Level level, String more, String shownOf) {
-		return rows(level, more, shownOf, null);
-	}
-
-	/**
-	 * The rows as {@link #rows(Level, String, String)}, in order when
-	 * it is not null: all of them are ordered before the first are
-	 * shown, so that the newest file is never behind Show more.
+	 * @param more    what that row is called
+	 * @param shownOf how it says how many of all rows are shown, like
+	 *                "%1$d of %2$d"
 	 */
 	public List<Row> rows(Level level, String more, String shownOf,
-			Order order) {
-		return rows(level, more, shownOf, order, Set.of());
-	}
-
-	/**
-	 * The rows as {@link #rows(Level, String, String, Order)} without
-	 * the entries named taken, which are shown elsewhere, as a README's
-	 * sections show them: pages count only the rest.
-	 */
-	public List<Row> rows(Level level, String more, String shownOf,
-			Order order, Set<String> taken) {
-		List<Entry> visible = new ArrayList<>();
+			String main, Set<String> taken) {
+		List<Entry> listed = new ArrayList<>();
+		List<Entry> files = new ArrayList<>();
 		for (Entry entry : visible()) {
-			if (!taken.contains(entry.name)) {
-				visible.add(entry);
+			if (taken.contains(entry.name)) {
+				continue;
+			} else if (!entry.folder && entry.name.equals(main)) {
+				listed.add(0, entry);
+			} else {
+				(entry.group() == Row.Group.FILE ? files : listed).add(entry);
 			}
 		}
-		// Ordered whole, then only the rows shown are made.
-		List<Entry> ordered = order != null
-				? order.sortEntries(visible)
-				: visible;
+		listed.addAll(files);
+		// Only the rows shown are made.
 		List<Row> rows = new ArrayList<>();
-		for (Entry entry : ordered.subList(0, Math.min(shown,
-				ordered.size()))) {
+		for (Entry entry : listed.subList(0, Math.min(shown,
+				listed.size()))) {
 			rows.add(row(level, entry));
 		}
-		if (visible.size() > shown) {
-			rows.add(more("", more, shownOf, shown, visible.size()));
+		if (listed.size() > shown) {
+			rows.add(more("", more, shownOf, shown, listed.size()));
 		}
 		return rows;
-	}
-
-	/**
-	 * How many entries of each group the folder has without those named
-	 * taken, shown or not.
-	 */
-	Map<Row.Group, Integer> counts(Set<String> taken) {
-		Map<Row.Group, Integer> counts = new EnumMap<>(Row.Group.class);
-		for (Row.Group group : Row.Group.values()) {
-			counts.put(group, 0);
-		}
-		for (Entry entry : visible()) {
-			if (!taken.contains(entry.name)) {
-				Row.Group group = entry.group();
-				counts.put(group, counts.get(group) + 1);
-			}
-		}
-		return counts;
 	}
 
 	// The row that offers the rest of size rows; see rows.

@@ -74,6 +74,7 @@ import de.markusfisch.android.shadereditor.activity.managers.Frame;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
@@ -334,10 +335,11 @@ public class ScreensFitTest {
 	private static final String LONG =
 			"a-lighthouse-in-the-storm-with-a-very-long-name-to-read.frag";
 
-	// The names of files; these may be cut.
+	// The names of files, and of a shader as the row over the code shows
+	// it; these may be cut.
 	private static final String[] NAMES = {"Sunset", "main.frag",
 			"fbm.glsl", "glow.frag", "fbm", "quarter", "First steps.frag",
-			"README.md", LONG};
+			"README.md", LONG, Naming.shown(LONG)};
 
 	private final State state;
 	private final boolean portrait;

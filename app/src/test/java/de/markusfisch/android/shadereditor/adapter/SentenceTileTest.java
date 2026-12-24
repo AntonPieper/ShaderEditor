@@ -135,7 +135,7 @@ public class SentenceTileTest {
 						Locale.forLanguageTag(reader)), names, name ->
 						bytes(new File(folder, name)));
 				for (Readme.Linked entry :
-						page.sections().get(0).entries()) {
+						page.linked()) {
 					String fault = fault(line(entry.name(),
 							face().says(entry.line())),
 							!reader.startsWith("zh"));

@@ -36,7 +36,6 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
-import de.markusfisch.android.shadereditor.navigation.Order;
 import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
@@ -80,14 +79,14 @@ final class FolderBrowser {
 		}
 
 		/**
-		 * Whether its levels are shown as chosen, in pictures or as a
-		 * list, and the order is chosen at their headings: the drawer's.
+		 * Whether its levels are shown in pictures, with what the folders
+		 * hold: the drawer's.
 		 */
-		default boolean choosesLook() {
+		default boolean showsPictures() {
 			return false;
 		}
 
-		/** The order was tapped at view. */
+		/** The order of a level of Explore was tapped at view. */
 		default void onOrder(@NonNull View view) {
 		}
 
@@ -166,6 +165,7 @@ final class FolderBrowser {
 	// open.
 	@Nullable
 	private Item tapped;
+	private int taps;
 	// The search the tapped row was found by, until it is taken.
 	@Nullable
 	private OpenedFrom foundIn;
@@ -468,6 +468,33 @@ final class FolderBrowser {
 		return outer(level).equals(Level.TOP);
 	}
 
+	// Goes into the folder of row, or runs it where it is a project that is
+	// not known to be one yet, unless another tap or level came meanwhile.
+	private void enter(@NonNull Row row) {
+		FolderSource in = folder;
+		Row.Inside inside = row.picture().inside();
+		if (in == null || inside == null || inside.known()) {
+			visit(row.enters());
+			return;
+		}
+		Level from = level;
+		int tap = taps;
+		in.findMain(row.key(), () -> {
+			if (tap != taps || !level.equals(from)) {
+				return;
+			}
+			refresh();
+			for (Row now : rows()) {
+				if (now.key().equals(row.key()) && now.main() != null) {
+					host.onTap(new Item(null, now, false, now.marks(),
+							Tap.of(Row.Kind.SHADER, false)));
+					return;
+				}
+			}
+			visit(row.enters());
+		});
+	}
+
 	/** Goes to a level somebody tapped: what it lists may be asked for. */
 	void visit(@NonNull Level to) {
 		if (others != null && others.isIn(to.key())) {
@@ -716,9 +743,23 @@ final class FolderBrowser {
 		return folder;
 	}
 
+	/**
+	 * The folder with key, open as project, for one thing done in it while
+	 * another may be shown: close it after.
+	 */
+	@NonNull
+	FolderSource beside(@NonNull String key, @NonNull OpenProject project) {
+		FolderSource beside = new FolderSource(context, holds, listings,
+				handler, key, storageRoot, null, null, looks(key), null,
+				() -> {
+		});
+		beside.adopt(project, null, false);
+		return beside;
+	}
+
 	@NonNull
 	private FolderSource make(@NonNull String key, @NonNull Level at) {
-		ContentsReader holdings = host.choosesLook()
+		ContentsReader holdings = host.showsPictures()
 				? new ContentsReader(key, host::onContents)
 				: null;
 		FolderSource made = new FolderSource(context, holds, listings,
@@ -809,10 +850,7 @@ final class FolderBrowser {
 	private Listing list(@NonNull Level level) {
 		Listing listed = level.key() == null
 				? storageRoot.list()
-				: source(level.key()).at(level).list(ShaderEditorApp
-						.preferences.sortByLastModification()
-						? Order.CHANGED
-						: Order.BY_NAME);
+				: source(level.key()).at(level).list();
 		return git != null
 				? git.decorate(level, listed, subtitle, lineAction)
 				: listed;
@@ -836,18 +874,10 @@ final class FolderBrowser {
 						? View.VISIBLE
 						: hasLine ? View.INVISIBLE : View.GONE);
 		adapter(list).setQuery(finding ? search.query() : null);
-		// What is found has an order of its own, which is not chosen.
-		boolean chosen = host.choosesLook();
-		boolean tiles = chosen && ShaderEditorApp.preferences.drawerPictures();
+		boolean tiles = host.showsPictures();
 		adapter(list).setTiles(tiles);
-		adapter(list).setOrder(chosen && listing.sortable()
-				? hasLine
-						? context.getString(OtherShaders.title(
-								others.order(level)))
-						: context.getString(ShaderEditorApp.preferences
-								.sortByLastModification()
-								? R.string.nav_order_changed
-								: R.string.nav_order_name)
+		adapter(list).setOrder(tiles && hasLine
+				? context.getString(OtherShaders.title(others.order(level)))
 				: null);
 		((GridLayoutManager) list.getLayoutManager()).setSpanCount(tiles
 				? Tiles.perLine(context.getResources().getConfiguration()
@@ -902,8 +932,10 @@ final class FolderBrowser {
 				new NavigationAdapter.Listener() {
 					@Override
 					public void onTap(@NonNull Item item) {
+						// The last tap is the one that counts.
+						++taps;
 						switch (item.tap()) {
-							case ENTER -> visit(item.row().enters());
+							case ENTER -> enter(item.row());
 							case MORE -> {
 								if (finding) {
 									search.more(item.row().key());

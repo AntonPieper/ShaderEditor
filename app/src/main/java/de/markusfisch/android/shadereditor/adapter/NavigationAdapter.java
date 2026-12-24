@@ -62,6 +62,7 @@ import de.markusfisch.android.shadereditor.navigation.PathText;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.navigation.Tiles;
+import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.HeldPictures;
 import de.markusfisch.android.shadereditor.widget.TilePlace;
@@ -916,10 +917,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		// Read as one thing in the order of a row, wherever the marks are.
 		private void bindTile(@NonNull TilePlace place, @NonNull Item item,
 				@NonNull Row row) {
-			place.setFolder(row.kind() == Row.Kind.FOLDER);
+			place.setFolder(isFolder(row));
 			place.setWide(stepping);
 			bindPicture(item, row.picture());
-			name.setName(marked(row.name(), 0));
+			// A picture is a shader without its ending, too.
+			name.setName(marked(Naming.shown(row.name()), 0));
 			name.setTextColor(color(item, R.color.navigation_row_text));
 			// A shader has nothing under its name but that it is the main
 			// one, or what a README says of it; its line is only said, or
@@ -1139,17 +1141,13 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			boolean isIcon = held.isEmpty() && png == null && bitmap == null &&
 					picture.resource() == 0;
 			markFolder(picture, row.kind() == Row.Kind.FOLDER && !isIcon,
-					!held.isEmpty());
+					!held.isEmpty() || !isFolder(row));
 			if (!held.isEmpty()) {
-				// Its place in a row has no frame around it.
-				this.picture.setBackgroundResource(place != null
-						? 0
-						: R.drawable.tile_frame);
+				this.picture.setBackgroundResource(0);
 				this.picture.setScaleType(ImageView.ScaleType.FIT_XY);
 				ImageViewCompat.setImageTintList(this.picture, null);
 				this.picture.setImageDrawable(new HeldPictures(
-						itemView.getResources(), held, picture.inside().one(),
-						place == null));
+						itemView.getResources(), held));
 				return;
 			}
 			if (picture.frame() && bitmap == null) {
@@ -1184,7 +1182,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					row.kind() == Row.Kind.FOLDER &&
 					picture.inside() != null && picture.inside().tile();
 			this.picture.setBackgroundResource(!isIcon
-					? place != null && row.kind() == Row.Kind.FOLDER
+					? place != null && isFolder(row)
 							? R.drawable.tile_picture_in_folder
 							: R.drawable.picture_placeholder
 					: place != null && (row.kind() != Row.Kind.FOLDER ||
@@ -1250,8 +1248,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				}
 				if (bitmap == null && file.picture().png() != null) {
 					Decoded decoded = new Decoded(file.picture().png(),
-							place != null && picture.inside().one() &&
-									held.isEmpty());
+							false);
 					bitmap = bitmaps.get(decoded);
 					if (bitmap == null) {
 						missing.add(decoded);
@@ -1415,6 +1412,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case UPDATE -> null;
 			};
 		}
+	}
+
+	// A folder that is one shader is shown as that.
+	private static boolean isFolder(@NonNull Row row) {
+		return row.kind() == Row.Kind.FOLDER && row.main() == null;
 	}
 
 	// How wide a tile's picture is shown: its part of the drawer, less the

@@ -1,3 +1,5 @@
+<!-- SavedStatesAgent says what goes into a backup: rules cannot leave out
+	files by their ending. These still say what is restored. -->
 <full-backup-content>
 	<include domain="root" path="."/>
 	<!-- What ran before a saved state was opened: megabytes each. -->

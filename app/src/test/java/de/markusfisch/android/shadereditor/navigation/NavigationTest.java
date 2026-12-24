@@ -33,34 +33,6 @@ public class NavigationTest {
 		assertEquals(Tap.SAY_WHY, Tap.of(Row.Kind.OTHER, false));
 	}
 
-	@Test
-	public void lastChangedComesFirst() {
-		List<Row> rows = Order.CHANGED.sort(List.of(
-				shader("a", "Old", 1), shader("b", "New", 3),
-				shader("c", "Middle", 2)));
-		assertEquals(List.of("New", "Middle", "Old"), names(rows));
-	}
-
-	@Test
-	public void byNameIgnoresCaseAndPutsFoldersFirst() {
-		List<Row> rows = Order.BY_NAME.sort(List.of(
-				shader("a", "beta", 1), shader("b", "Alpha", 2),
-				folder("c", "zeta")));
-		assertEquals(List.of("zeta", "Alpha", "beta"), names(rows));
-	}
-
-	// Two folders of one name: the key decides, whatever their times.
-	@Test
-	public void aTieOfNamesGoesByTheKey() {
-		Row mounted = folder("\u0000examples", "Examples", 0);
-		Row real = folder("Examples", "Examples", 5);
-		Row lower = folder("examples", "examples", 9);
-		assertEquals(List.of(mounted, real, lower),
-				Order.BY_NAME.sort(List.of(lower, real, mounted)));
-		assertEquals(List.of(mounted, real, lower),
-				Order.CHANGED.sort(List.of(real, mounted, lower)));
-	}
-
 	// What waits for its session leads nowhere yet, and says why.
 	@Test
 	public void aFolderThatLeadsNowhereSaysWhy() {
@@ -161,7 +133,4 @@ public class NavigationTest {
 				EnumSet.noneOf(Row.Action.class));
 	}
 
-	private static List<String> names(List<Row> rows) {
-		return rows.stream().map(Row::name).toList();
-	}
 }
