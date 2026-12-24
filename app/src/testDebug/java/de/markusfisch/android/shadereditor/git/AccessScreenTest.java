@@ -42,6 +42,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
@@ -235,9 +236,7 @@ public class AccessScreenTest {
 
 			server.refusal = null;
 			confirm().performClick();
-			String pushing = activity.getString(R.string.git_pushing, "sea");
-			until(() -> !told().isEmpty() && !told().equals(pushing));
-			assertEquals("Pushed: 1 commit", told());
+			untilTold("Pushed: 1 commit");
 		}
 	}
 
@@ -259,14 +258,14 @@ public class AccessScreenTest {
 			first.pull.push("one");
 			until(() -> message().contains("SHA256:"));
 			confirm().performClick();
-			until(() -> told().startsWith("Pushed"));
+			untilTold("Pushed");
 			first.pull.push("two");
-			until(() -> told().startsWith("Not pushed"));
+			untilTold("Not pushed");
 			assertEquals("Not pushed: 127.0.0.1 and this phone both have new " +
 					"commits. Your commits stay here.", told());
 			assertEquals("Pull and push", action().getText().toString());
 			action().performClick();
-			until(() -> told().startsWith("Not pulled"));
+			untilTold("Not pulled");
 			assertEquals("Not pulled: the history there has no commit in " +
 					"common with the one here", told());
 
@@ -282,7 +281,7 @@ public class AccessScreenTest {
 				back.update();
 			}
 			first.pull.push("one");
-			until(() -> told().startsWith("Not pushed"));
+			untilTold("Not pushed");
 			assertEquals("Not pushed: 127.0.0.1 has newer commits", told());
 			assertEquals("Pull", action().getText().toString());
 		}
@@ -310,10 +309,10 @@ public class AccessScreenTest {
 			first.pull.push("tide");
 			until(() -> message().contains("SHA256:"));
 			confirm().performClick();
-			until(() -> told().startsWith("Pushed"));
+			untilTold("Pushed");
 			assertEquals("Pushed: " + branch, told());
 			first.pull.push("tide");
-			until(() -> told().startsWith("Already"));
+			untilTold("Already");
 		}
 	}
 
@@ -326,6 +325,22 @@ public class AccessScreenTest {
 	private TextView action() {
 		return activity.findViewById(
 				com.google.android.material.R.id.snackbar_action);
+	}
+
+	// A message comes once the one before has gone, which takes time of the
+	// looper's clock: it goes on where nothing else is to be done.
+	private void untilTold(String start) {
+		ShadowPausedLooper main = (ShadowPausedLooper)
+				shadowOf(Looper.getMainLooper());
+		long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+		while (!told().startsWith(start)) {
+			assertTrue("told: " + told(), System.nanoTime() < end);
+			main.poll(20);
+			if (!main.isIdle() ||
+					!main.getNextScheduledTaskTime().isZero()) {
+				main.runOneTask();
+			}
+		}
 	}
 
 	private String told() {

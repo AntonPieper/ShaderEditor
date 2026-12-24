@@ -477,7 +477,8 @@ public class SshTest {
 			return null;
 		};
 		Repo.push(sky, QUIET);
-		assertFalse(sky.exists());
+		// Not all of it: Windows keeps the pack that is open.
+		assertFalse(new File(sky, ".git/refs").exists());
 	}
 
 	// A clone of what is served by that name, with both keys known.
