@@ -35,7 +35,7 @@ public final class LibraryAdding {
 	// A folder in lib/ while it is written; hidden, so no list shows it.
 	private static final String ADDING = ".adding-";
 	// What lies above a library's folder and goes along.
-	private static final Pattern NOTICE = Pattern.compile(
+	static final Pattern NOTICE = Pattern.compile(
 			"(?i)(licen[cs]e|notice|copying)([.-].*)?(?<!\\.(frag|glsl|vert))");
 
 	/**
