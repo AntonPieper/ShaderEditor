@@ -18,6 +18,7 @@ import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.ObjectInserter;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.treewalk.TreeWalk;
+import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.util.FS;
 import org.junit.After;
 import org.junit.Before;
@@ -259,6 +260,58 @@ public class MergeTest {
 		assertTrue(new File(here, ".git/index.lock").createNewFile());
 		Files.writeString(new File(here, ".git/MERGE_MSG").toPath(), "x");
 		assertTrue(pull().open());
+	}
+
+	// Deleted by the person at any moment of the fetch, it stays deleted.
+	@Test
+	public void aFolderDeletedWhileItIsFetchedDoesNotComeBack()
+			throws Exception {
+		int[] calls = {0};
+		int deleted = 0;
+		for (int at = 1; calls[0] >= at - 1; ++at) {
+			File gone = new File(temporary.getRoot(), "gone" + at);
+			// Without a pack: Windows deletes none that is open.
+			try (Git git = Git.init().setDirectory(gone).call()) {
+				git.remoteAdd().setName("origin").setUri(new URIish(
+						served.toURI().toString())).call();
+			}
+			int when = at;
+			boolean[] whole = {false};
+			calls[0] = 0;
+			try {
+				Repo.fetch(gone, new Repo.Progress() {
+					@Override
+					public void step(Repo.Step step, int done, int total) {
+					}
+
+					@Override
+					public boolean cancelled() {
+						if (++calls[0] == when) {
+							Repo.delete(gone);
+							whole[0] = !gone.exists();
+						}
+						return false;
+					}
+				});
+			} catch (Repo.Failure e) {
+				// There is no repository any more.
+			}
+			if (whole[0]) {
+				++deleted;
+				assertFalse("call " + at, gone.exists());
+			}
+		}
+		assertTrue(deleted > 0);
+	}
+
+	// Git calls a folder without HEAD no repository; it is the person's.
+	@Test
+	public void aDamagedRepositoryIsLeftAsItIs() throws Exception {
+		assertTrue(new File(here, ".git/HEAD").delete());
+		problem(Repo.Problem.OTHER, () -> Repo.fetch(here, QUIET));
+		assertTrue(new File(here, ".git/config").exists());
+		assertTrue(new File(here, ".git/objects").exists());
+		assertTrue(new File(here, "sun.frag").exists());
 	}
 
 	@Test

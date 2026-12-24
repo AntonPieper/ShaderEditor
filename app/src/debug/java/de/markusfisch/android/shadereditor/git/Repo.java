@@ -287,24 +287,52 @@ public final class Repo {
 			try (Git git = Git.open(folder)) {
 				Merge.refuse(git.getRepository());
 				unlock(git.getRepository().getDirectory(), false);
-				for (TrackingRefUpdate update : git.fetch()
-						.setRemoveDeletedRefs(true)
-						.setProgressMonitor(monitor)
-						.setTimeout(TIMEOUT_SECONDS)
-						.setTransportConfigCallback(ssh).call()
-						.getTrackingRefUpdates()) {
-					switch (update.getResult()) {
-						case NEW, FAST_FORWARD, FORCED, NO_CHANGE, RENAMED -> {
+				try {
+					for (TrackingRefUpdate update : git.fetch()
+							.setRemoveDeletedRefs(true)
+							.setProgressMonitor(monitor)
+							.setTimeout(TIMEOUT_SECONDS)
+							.setTransportConfigCallback(ssh).call()
+							.getTrackingRefUpdates()) {
+						switch (update.getResult()) {
+							case NEW, FAST_FORWARD, FORCED, NO_CHANGE,
+									RENAMED -> {
+							}
+							default -> throw new Failure(Problem.OTHER,
+									new IOException("cannot write " +
+											update.getLocalName()));
 						}
-						default -> throw new Failure(Problem.OTHER,
-								new IOException("cannot write " +
-										update.getLocalName()));
 					}
+				} finally {
+					staysDeleted(folder);
 				}
 			} catch (IOException | GitAPIException | RuntimeException |
 					OutOfMemoryError e) {
 				throw failure(e, monitor, ssh);
 			}
+		}
+	}
+
+	// Where folder was deleted while it was fetched, JGit makes it anew for
+	// what the remote has. Only that goes again, and only where the
+	// repository that was opened is no more: without HEAD, and with nothing
+	// in objects.
+	private static void staysDeleted(File folder) {
+		File git = new File(folder, Constants.DOT_GIT);
+		if (new File(git, Constants.HEAD).exists()) {
+			return;
+		}
+		File objects = new File(git, Constants.OBJECTS);
+		// Neither goes while something is in it.
+		new File(objects, "pack").delete();
+		objects.delete();
+		if (!objects.exists()) {
+			for (String made : List.of(Constants.FETCH_HEAD,
+					Constants.LOGS, "refs")) {
+				delete(new File(git, made));
+			}
+			git.delete();
+			folder.delete();
 		}
 	}
 
