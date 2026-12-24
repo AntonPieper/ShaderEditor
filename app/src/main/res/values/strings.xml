@@ -467,6 +467,14 @@
 	<string name="nav_search_none">Nothing found for “%1$s”</string>
 	<string name="nav_search_what">Searches your shaders and Explore: names, folders, and words such as rain, touch or sound.</string>
 	<string name="nav_search_cut">Too many files: only the nearest were searched</string>
+	<plurals name="nav_search_copies">
+		<item quantity="one">Also in %d other shader</item>
+		<item quantity="other">Also in %d other shaders</item>
+	</plurals>
+	<plurals name="nav_search_differ">
+		<item quantity="one">%d of them is different</item>
+		<item quantity="other">%d of them are different</item>
+	</plurals>
 	<plurals name="nav_search_unread">
 		<item quantity="one">%d folder could not be read</item>
 		<item quantity="other">%d folders could not be read</item>
