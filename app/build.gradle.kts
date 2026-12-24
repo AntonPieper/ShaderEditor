@@ -114,6 +114,9 @@ android {
 			it.maxHeapSize = "1g"
 			// A failure says why in the log: CI keeps no report.
 			it.testLogging {
+				// A run stopped by the job's limit ends with the test it hung in.
+				events(org.gradle.api.tasks.testing.logging.TestLogEvent.STARTED,
+					org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED)
 				exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 			}
 			it.systemProperty("app.locales", appLocales.joinToString(","))
@@ -121,6 +124,15 @@ android {
 			it.systemProperty("robolectric.offline", "true")
 			it.systemProperty("robolectric.dependency.dir",
 				layout.buildDirectory.dir("robolectric").get().asFile.path)
+			// CI runs the tests on two machines: the screens of the app on
+			// one, all else on the other. Without it, all of them run.
+			val screens = "de/markusfisch/android/shadereditor/activity/**"
+			when (val shard = providers.gradleProperty("testShard").orNull) {
+				null -> {}
+				"screens" -> it.include(screens)
+				"rest" -> it.exclude(screens)
+				else -> error("testShard is screens or rest, not $shard")
+			}
 		}
 	}
 
