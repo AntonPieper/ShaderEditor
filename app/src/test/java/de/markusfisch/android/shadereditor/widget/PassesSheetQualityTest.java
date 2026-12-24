@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.view.View;
@@ -77,6 +78,26 @@ public class PassesSheetQualityTest {
 				.getSupportFragmentManager()
 				.findFragmentByTag(PassesSheet.QUALITY_FIELD))
 				.requireDialog();
+	}
+
+	@Test
+	@Config(qualifiers = "ru-w360dp-h640dp", fontScale = 2f)
+	public void theChipOfOnesOwnIsWholeInTheLargestText() {
+		open();
+		// Text is measured as it is drawn.
+		var chip = (TextView) activity.findViewById(R.id.passes_own_quality);
+		((TextView) activity.findViewById(R.id.passes_render_size))
+				.setText("720 × 1280");
+		var line = (View) chip.getParent();
+		var metrics = activity.getResources().getDisplayMetrics();
+		line.measure(View.MeasureSpec.makeMeasureSpec(metrics.widthPixels,
+				View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0,
+				View.MeasureSpec.UNSPECIFIED));
+		line.layout(0, 0, line.getMeasuredWidth(), line.getMeasuredHeight());
+		float text = chip.getPaint().measureText(chip.getText().toString());
+		assertTrue(chip.getRight() + " in " + line.getWidth(),
+				chip.getRight() <= line.getWidth() &&
+						chip.getWidth() >= text);
 	}
 
 	@Test
