@@ -4,6 +4,7 @@ import android.app.Activity;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -422,7 +423,7 @@ final class FolderActions {
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder) {
 		ask(project, path, told -> delete(key, project, path, name, folder,
-				readers(told)));
+				readers(told), true));
 	}
 
 	@NonNull
@@ -460,15 +461,17 @@ final class FolderActions {
 							R.string.nav_read_by_unknown));
 				}
 			}
-			delete(key, project, path, path.getFileName(), true, uses);
+			// The sheet Remove was tapped in closes, so the second tap of
+			// a double tap comes down beside the question: it stays.
+			delete(key, project, path, path.getFileName(), true, uses, false);
 		});
 	}
 
 	private void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder,
-			@Nullable CharSequence uses) {
+			@Nullable CharSequence uses, boolean dismissedOutside) {
 		if (!holds.projects().isLibrary(key)) {
-			question(key, project, path, name, folder, uses);
+			question(key, project, path, name, folder, uses, dismissedOutside);
 			return;
 		}
 		// Where the files are, the home screen keeps its own copy of the
@@ -485,14 +488,14 @@ final class FolderActions {
 					question(key, project, path, name, folder, its
 							? join(activity.getString(
 									R.string.delete_is_wallpaper), uses)
-							: uses);
+							: uses, dismissedOutside);
 				});
 	}
 
 	private void question(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder,
-			@Nullable CharSequence uses) {
-		new MaterialAlertDialogBuilder(activity)
+			@Nullable CharSequence uses, boolean dismissedOutside) {
+		AlertDialog question = new MaterialAlertDialogBuilder(activity)
 				.setTitle(activity.getString(R.string.delete_shader_title,
 						name))
 				.setMessage(folder
@@ -510,6 +513,7 @@ final class FolderActions {
 						}))
 				.setNegativeButton(android.R.string.cancel, null)
 				.show();
+		question.setCanceledOnTouchOutside(dismissedOutside);
 	}
 
 	// The message alone holds the file: once it goes, so does Undo.
