@@ -15,6 +15,9 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -66,35 +69,82 @@ public class FirstStepsTest {
 			assertNotNull(preparation.plan());
 			assertTrue(text, text.contains("#pragma se control \"" +
 					context.getString(
-							de.markusfisch.android.shadereditor.R.string
-									.first_steps_rings) + "\""));
+							R.string.first_steps_rings) + "\""));
 		}
 	}
 
 	@Test
 	public void theWordsAreTheButtonsOwn() throws IOException {
-		assertTrue(FirstSteps.text(in(Locale.ENGLISH)).startsWith(
-				"/// # First steps\n" +
-						"/// A shader paints\n/// every pixel.\n" +
-						"/// 1. Tap a number:\n///    **Tune**\n" +
-						"/// 2. Camera:\n///    tap the name,\n" +
-						"///    then \u22ee\n///    **Add to**\n///    **shader**\n" +
-						"/// 3. Tap the name:\n///    **Wallpaper**\n\n"));
-		// Three deeds end in a colon, also one that needs two lines.
+		assertEquals("/// # First steps\n" +
+				"/// This code paints the picture\n" +
+				"/// behind it, dot by dot.\n" +
+				"/// 1. Tap **Code** below, then\n" +
+				"///    stroke the rings: they bend.\n" +
+				"/// 2. Tap the **5** after RINGS,\n" +
+				"///    then **Tune** and drag\n" +
+				"///    sideways: more or fewer rings.\n" +
+				"/// 3. Tap **First steps.frag** below,\n" +
+				"///    then **Wallpaper**: it becomes\n" +
+				"///    your phone's background.",
+				FirstSteps.text(in(Locale.ENGLISH)).split("\n\n")[0]);
+	}
+
+	// As source: short lines, few of them, and no bold word broken. Read
+	// as Markdown: the heading, the sentence and three items, each with
+	// what to tap in bold.
+	@Test
+	public void itReadsAsSourceAndAsMarkdown() throws IOException {
 		for (Locale language : LANGUAGES) {
-			int deeds = 0;
-			for (String line : FirstSteps.text(in(language)).split("\n")) {
-				if (line.startsWith("//") && (line.endsWith(":") ||
-						line.endsWith("\uff1a"))) {
-					++deeds;
-				}
+			Context context = in(language);
+			String[] lines = FirstSteps.text(context).split("\n\n")[0]
+					.split("\n");
+			assertTrue(language.toString(), lines.length <= 12);
+			StringBuilder markdown = new StringBuilder();
+			for (String line : lines) {
+				assertTrue(line, line.startsWith("/// "));
+				assertTrue(language + ": " + line, columns(line) <= 38);
+				assertEquals(line, 0, (line.split("\\*\\*", -1).length - 1)
+						% 2);
+				markdown.append(line.substring(4)).append('\n');
 			}
-			assertEquals(language.toString(), 3, deeds);
+			List<MarkdownRender.Block> blocks = MarkdownRender.blocks(
+					markdown.toString(),
+					ProjectPath.parse("a.md").value());
+			assertEquals(language.toString(), 5, blocks.size());
+			assertEquals(MarkdownRender.Kind.HEADING, blocks.get(0).kind());
+			assertEquals(1, blocks.get(0).level());
+			assertEquals(FirstSteps.title(context),
+					blocks.get(0).text().text());
+			assertEquals(MarkdownRender.Kind.PARAGRAPH,
+					blocks.get(1).kind());
+			List<List<String>> bold = new ArrayList<>();
+			for (int i = 2; i < 5; ++i) {
+				MarkdownRender.Block item = blocks.get(i);
+				assertEquals(MarkdownRender.Kind.ITEM, item.kind());
+				assertEquals(i - 1 + ".", item.marker());
+				List<String> words = new ArrayList<>();
+				for (MarkdownRender.Mark mark : item.text().marks()) {
+					assertEquals(MarkdownRender.Style.STRONG, mark.style());
+					words.add(item.text().text().substring(mark.start(),
+							mark.end()));
+				}
+				bold.add(words);
+			}
+			assertEquals(language.toString(), List.of(
+					List.of(context.getString(R.string.code)),
+					List.of("5", context.getString(R.string.tune_offer)),
+					List.of(FirstSteps.title(context) + ".frag",
+							context.getString(R.string.wallpaper))), bold);
 		}
-		// A button too long for the line goes on in the next, bold on
-		// each.
-		assertTrue(FirstSteps.text(in(Locale.GERMAN)).contains(
-				"///    **Zum Shader**\n///    **hinzufügen**\n"));
+	}
+
+	// Chinese characters and their punctuation take two columns.
+	private static int columns(String text) {
+		int columns = 0;
+		for (int i = 0; i < text.length(); ++i) {
+			columns += text.charAt(i) >= 0x2e80 ? 2 : 1;
+		}
+		return columns;
 	}
 
 	// Somebody's own file of that name stays as it is.

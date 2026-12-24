@@ -1144,11 +1144,10 @@
 		<item>8 Zeichen</item>
 	</string-array>
 	<string name="first_steps">Erste Schritte</string>
-	<string name="first_steps_intro">Ein Shader malt jeden Bildpunkt.</string>
-	<string name="first_steps_number">Zahl antippen:</string>
-	<string name="first_steps_camera">Kamera:</string>
-	<string name="first_steps_more">Name antippen, dann ⋮</string>
-	<string name="first_steps_name">Name antippen:</string>
+	<string name="first_steps_intro">Dieser Code malt das Bild\ndahinter, Punkt für Punkt.</string>
+	<string name="first_steps_play">Tippe unten auf %1$s,\ndein Finger verbiegt die Ringe.</string>
+	<string name="first_steps_tune">Tippe auf die %1$s bei RINGS,\ndann %2$s und zieh:\nmehr oder weniger Ringe.</string>
+	<string name="first_steps_wallpaper">Tippe unten auf\n%1$s,\ndann auf %2$s:\nSchon ist es dein Hintergrund.</string>
 	<string name="first_steps_rings">Ringe</string>
 	<string name="first_steps_size">Größe</string>
 	<string name="bar_fails">Fehler</string>

@@ -1090,11 +1090,10 @@
 		<item>8 个字符</item>
 	</string-array>
 	<string name="first_steps">入门</string>
-	<string name="first_steps_intro">着色器绘制每个像素。</string>
-	<string name="first_steps_number">点按数字：</string>
-	<string name="first_steps_camera">相机：</string>
-	<string name="first_steps_more">点名称，再 ⋮</string>
-	<string name="first_steps_name">点按名称：</string>
+	<string name="first_steps_intro">这段代码一点一点\n画出它背后的画面。</string>
+	<string name="first_steps_play">点按底部的%1$s，\n再用手指划过圆环：\n圆环会弯曲。</string>
+	<string name="first_steps_tune">点按 RINGS 后面的%1$s，\n再点%2$s，左右拖动：\n圆环变多或变少。</string>
+	<string name="first_steps_wallpaper">点按下方的%1$s，\n再点%2$s：\n它就成了手机壁纸。</string>
 	<string name="first_steps_rings">圆环</string>
 	<string name="first_steps_size">大小</string>
 	<string name="bar_fails">出错</string>

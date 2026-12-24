@@ -26,9 +26,8 @@ public final class FirstSteps {
 	public static final String ACTION =
 			"de.markusfisch.android.shadereditor.action.FIRST_STEPS";
 
-	// The most columns of a comment line: more are cut off at font size
-	// 2.0 on a 360 dp screen, see FirstStepsFitTest.
-	static final int COLUMNS = 21;
+	// Where an item of the list goes on.
+	private static final String ITEM = "///    ";
 
 	private FirstSteps() {
 	}
@@ -41,17 +40,20 @@ public final class FirstSteps {
 
 	@NonNull
 	public static String text(@NonNull Context context) throws IOException {
-		StringBuilder comment = new StringBuilder();
-		wrap(comment, "/// # ", "/// ", title(context), false);
-		wrap(comment, "/// ", "/// ",
-				context.getString(R.string.first_steps_intro), false);
-		step(comment, 1, context.getString(R.string.first_steps_number),
-				null, context.getString(R.string.tune_offer));
-		step(comment, 2, context.getString(R.string.first_steps_camera),
-				context.getString(R.string.first_steps_more),
-				context.getString(R.string.add_uniform));
-		step(comment, 3, context.getString(R.string.first_steps_name),
-				null, context.getString(R.string.wallpaper));
+		StringBuilder comment = new StringBuilder("/// # ")
+				.append(title(context)).append('\n');
+		lines(comment, "/// ", "/// ",
+				context.getString(R.string.first_steps_intro));
+		lines(comment, "/// 1. ", ITEM, context.getString(
+				R.string.first_steps_play,
+				bold(context.getString(R.string.code))));
+		lines(comment, "/// 2. ", ITEM, context.getString(
+				R.string.first_steps_tune, bold("5"),
+				bold(context.getString(R.string.tune_offer))));
+		lines(comment, "/// 3. ", ITEM, context.getString(
+				R.string.first_steps_wallpaper,
+				bold(title(context) + ".frag"),
+				bold(context.getString(R.string.wallpaper))));
 		return comment + Resources.loadRawResource(context,
 				R.raw.first_steps)
 				.replace("%RINGS%", context.getString(
@@ -118,52 +120,18 @@ public final class FirstSteps {
 		}
 	}
 
-	// An item of the list: the deed, the way there where it is not on
-	// the screen, and the button's own name in bold.
-	private static void step(StringBuilder to, int number, String what,
-			String way, String button) {
-		String next = "///    ";
-		wrap(to, "/// " + number + ". ", next, what, false);
-		if (way != null) {
-			wrap(to, next, next, way, false);
-		}
-		wrap(to, next, next, button, true);
+	private static String bold(String words) {
+		return "**" + words + "**";
 	}
 
-	// Broken between words; a word longer than a line stays whole. Bold
-	// is closed on each line, which colours it line by line. A bold word
-	// that leaves no room for the indent goes without it, which Markdown
-	// reads the same, and only its closing marks may end past the edge.
-	private static void wrap(StringBuilder to, String first, String next,
-			String words, boolean bold) {
-		String mark = bold ? "**" : "";
+	// The strings break their own lines, so that each translation reads
+	// well as source.
+	private static void lines(StringBuilder to, String first, String next,
+			String words) {
 		String start = first;
-		StringBuilder line = new StringBuilder();
-		for (String word : words.split(" ")) {
-			if (line.length() > 0 && start.length() + 2 * mark.length() +
-					columns(line + " " + word) > COLUMNS) {
-				to.append(start).append(mark).append(line).append(mark)
-						.append('\n');
-				start = next;
-				line.setLength(0);
-			}
-			if (line.length() > 0) {
-				line.append(' ');
-			} else if (bold &&
-					start.length() + mark.length() + columns(word) > COLUMNS) {
-				start = "/// ";
-			}
-			line.append(word);
+		for (String line : words.split("\n")) {
+			to.append(start).append(line).append('\n');
+			start = next;
 		}
-		to.append(start).append(mark).append(line).append(mark).append('\n');
-	}
-
-	// Chinese characters and their punctuation take two columns.
-	static int columns(String text) {
-		int columns = 0;
-		for (int i = 0; i < text.length(); ++i) {
-			columns += text.charAt(i) >= 0x2e80 ? 2 : 1;
-		}
-		return columns;
 	}
 }

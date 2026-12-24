@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.TextView;
 
@@ -43,6 +44,7 @@ import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.MoveNote;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeView;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {23, 35})
@@ -240,10 +242,9 @@ public class FirstStepsScreenTest {
 		return view != null && view.isShown() ? view : null;
 	}
 
-	// Steps 2 and 3 of the text go through the name: its sheet has the
-	// Wallpaper button, and behind the three dots Add to shader.
+	// What the three steps of the text say to touch, and what comes of it.
 	@Test
-	public void theNameLeadsToWhatTheStepsSay() {
+	public void theThreeStepsWork() {
 		// Without the feature there is no wallpaper to offer.
 		Shadows.shadowOf(RuntimeEnvironment.getApplication()
 				.getPackageManager()).setSystemFeature(
@@ -255,27 +256,65 @@ public class FirstStepsScreenTest {
 		Frame frame = ReflectionHelpers.getField(
 				ReflectionHelpers.getField(activity, "screen"), "frame");
 		frame.fullScreen().end();
-		Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+		idle();
+
+		// 1: Code, and the picture has the screen to itself.
+		ArrayList<View> word = new ArrayList<>();
+		activity.findViewById(R.id.bar_code).findViewsWithText(word,
+				activity.getString(R.string.code), View.FIND_VIEWS_WITH_TEXT);
+		assertEquals(1, word.size());
+		Screens.until("there is a picture", () -> frame.canFullScreen());
+		activity.findViewById(R.id.bar_code).performClick();
+		idle();
+		assertTrue(frame.fullScreen().isActive());
+		frame.fullScreen().end();
+		idle();
+
+		// 2: the 5 after RINGS, then Tune.
+		CodeView code = find(activity.getWindow().getDecorView());
+		int five = code.getDocument().text().toString()
+				.indexOf("RINGS = 5;") + "RINGS = ".length();
+		code.getDocument().select(five + 1, five + 1);
+		idle();
+		TextView tune = activity.findViewById(R.id.tune);
+		assertEquals(activity.getString(R.string.tune_offer),
+				tune.getText().toString());
+		assertEquals(View.VISIBLE, tune.getVisibility());
+
+		// 3: the name, then Wallpaper.
+		assertEquals("First steps.frag", ((TextView) activity.findViewById(
+				R.id.bar_name)).getText().toString());
 		activity.findViewById(R.id.bar_names).performClick();
 		String wallpaper = activity.getString(R.string.wallpaper);
-		awaitShown(activity, wallpaper, Button.class);
-		activity.findViewById(R.id.sheet_more).performClick();
-		awaitShown(activity, activity.getString(R.string.add_uniform),
-				TextView.class);
-	}
-
-	private static void awaitShown(MainActivity activity, String text,
-			Class<? extends View> kind) {
-		Screens.until(text + " is shown", () -> {
+		Screens.until(wallpaper + " is shown", () -> {
 			// The sheet slides.
 			Shadows.shadowOf(android.os.Looper.getMainLooper())
 					.idleFor(Duration.ofMillis(60));
 			ArrayList<View> found = new ArrayList<>();
 			activity.getWindow().getDecorView().findViewsWithText(found,
-					text, View.FIND_VIEWS_WITH_TEXT);
+					wallpaper, View.FIND_VIEWS_WITH_TEXT);
 			return found.stream().anyMatch(view -> view.isShown() &&
-					kind.isInstance(view));
+					view instanceof Button);
 		});
+	}
+
+	private static void idle() {
+		Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+	}
+
+	private static CodeView find(View view) {
+		if (view instanceof CodeView code) {
+			return code;
+		}
+		if (view instanceof ViewGroup group) {
+			for (int i = 0; i < group.getChildCount(); ++i) {
+				CodeView code = find(group.getChildAt(i));
+				if (code != null) {
+					return code;
+				}
+			}
+		}
+		return null;
 	}
 
 	// As somebody who updates: a database with their shaders.
