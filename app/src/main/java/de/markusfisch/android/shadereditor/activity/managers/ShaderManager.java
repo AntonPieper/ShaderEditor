@@ -14,6 +14,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.IntentCompat;
@@ -21,6 +22,8 @@ import androidx.core.util.Consumer;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
+
+import com.google.android.material.snackbar.Snackbar;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -97,6 +100,9 @@ public class ShaderManager implements OpenItem {
 	@Nullable
 	private Uri askedUri;
 	private final ActivityResultLauncher<String> askToRead;
+	// Told after why nothing came of what another app opened.
+	@Nullable
+	private Runnable nothingSharedListener;
 	private final SharedListener openInEditor = this::openShared;
 	@NonNull
 	private SharedListener sharedListener = openInEditor;
@@ -177,7 +183,7 @@ public class ShaderManager implements OpenItem {
 					if (uri != null && granted) {
 						handleSendText(new Intent(Intent.ACTION_VIEW, uri));
 					} else if (uri != null) {
-						Message.show(activity, R.string.read_access_required);
+						sayNothingShared(R.string.read_access_required);
 					}
 				});
 
@@ -311,6 +317,14 @@ public class ShaderManager implements OpenItem {
 	 */
 	public void setOnSharedListener(@NonNull SharedListener listener) {
 		sharedListener = listener;
+	}
+
+	/**
+	 * Call listener when a text another app opened or shared did not come,
+	 * after the screen said why.
+	 */
+	public void setOnNothingSharedListener(@Nullable Runnable listener) {
+		nothingSharedListener = listener;
 	}
 
 	/**
@@ -717,7 +731,17 @@ public class ShaderManager implements OpenItem {
 	}
 
 	private void showImportError() {
-		Message.show(activity, R.string.unsuitable_text);
+		sayNothingShared(R.string.unsuitable_text);
+	}
+
+	private void sayNothingShared(@StringRes int why) {
+		// Held: what the start says by itself after this, such as what
+		// its move did, does not take its place.
+		Message.hold(Message.make(activity, activity.getText(why),
+				Snackbar.LENGTH_LONG));
+		if (nothingSharedListener != null) {
+			nothingSharedListener.run();
+		}
 	}
 
 	@Nullable

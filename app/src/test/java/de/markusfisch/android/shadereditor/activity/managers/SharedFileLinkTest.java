@@ -23,6 +23,8 @@ import org.robolectric.shadows.ShadowActivity;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -63,6 +65,51 @@ public class SharedFileLinkTest {
 				said.getText().toString());
 	}
 
+	// A start that was left to the link goes on as any other.
+	@Test
+	@Config(sdk = 23)
+	public void refusedOnAColdStartTheStartGoesOn() {
+		screen = screens.build(MainActivity.class, view(uri)).setup();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+		answer(Shadows.shadowOf(screen.get()).getLastRequestedPermission(),
+				PackageManager.PERMISSION_DENIED);
+
+		assertStartedWith(R.string.read_access_required);
+	}
+
+	@Test
+	public void unreadableOnAColdStartTheStartGoesOn() {
+		Uri gone = Uri.parse("content://files/gone.glsl");
+		Shadows.shadowOf(RuntimeEnvironment.getApplication()
+				.getContentResolver()).registerInputStreamSupplier(gone,
+				() -> new InputStream() {
+					@Override
+					public int read() throws IOException {
+						throw new IOException("gone");
+					}
+				});
+
+		screen = screens.build(MainActivity.class, view(gone)).setup();
+
+		assertStartedWith(R.string.unsuitable_text);
+	}
+
+	private static Intent view(Uri uri) {
+		return new Intent(Intent.ACTION_VIEW).setDataAndType(uri,
+				"text/plain");
+	}
+
+	private void assertStartedWith(int said) {
+		Screens.awaitFirstFile(screen);
+		until("the screen says why", () -> {
+			TextView text = screen.get().findViewById(
+					com.google.android.material.R.id.snackbar_text);
+			return text != null && screen.get().getString(said)
+					.equals(text.getText().toString());
+		});
+	}
+
 	@Test
 	@Config(sdk = 35)
 	public void laterAndroidAsksForNothing() {
@@ -77,8 +124,7 @@ public class SharedFileLinkTest {
 		Shadows.shadowOf(screen.get().getContentResolver())
 				.registerInputStreamSupplier(uri, () -> new ByteArrayInputStream(
 						"void main() {}\n".getBytes()));
-		screen.newIntent(new Intent(Intent.ACTION_VIEW)
-				.setDataAndType(uri, "text/plain"));
+		screen.newIntent(view(uri));
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		return Shadows.shadowOf(screen.get()).getLastRequestedPermission();
 	}
