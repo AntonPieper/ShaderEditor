@@ -21,6 +21,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
@@ -104,6 +105,8 @@ public class ShaderEngineTest {
 		contextObjects = device.live.size();
 		engine.onSurfaceChanged(8, 4);
 	}
+
+	private Executor encoder = Runnable::run;
 
 	// At speed 0 the picture stands, and an unheard sound with it.
 	@Test
@@ -381,6 +384,24 @@ public class ShaderEngineTest {
 		engine.drawFrame();
 		engine.setPlan(prepare("main.frag", TIME), 1f, "other.frag", null);
 		assertThrows(RuntimeException.class, engine::drawFrame);
+	}
+
+	@Test
+	public void aRunningPictureIsEncodedOffTheGlThread() {
+		var encoding = new ArrayList<Runnable>();
+		encoder = encoding::add;
+		run(TIME);
+		engine.requestThumbnail(png -> {
+		});
+		// The JVM has no Bitmap: encoding in the frame would throw.
+		now += SECOND / 60;
+		engine.drawFrame();
+		assertEquals(1, encoding.size());
+		// Left, there is no picture to hold up, and it is encoded at once.
+		engine.requestThumbnail(png -> {
+		});
+		assertThrows(RuntimeException.class, engine::answerThumbnails);
+		assertEquals(1, encoding.size());
 	}
 
 	@Test
@@ -736,6 +757,12 @@ public class ShaderEngineTest {
 	}
 
 	private final class Host implements EngineHost {
+		@NonNull
+		@Override
+		public Executor thumbnailEncoder() {
+			return encoder;
+		}
+
 		@NonNull
 		@Override
 		public Context context() {
