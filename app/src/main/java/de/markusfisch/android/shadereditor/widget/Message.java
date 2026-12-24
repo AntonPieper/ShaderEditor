@@ -22,30 +22,83 @@ import de.markusfisch.android.shadereditor.R;
  * Reports the result of what the user did in a screen of the app: a
  * snackbar at the bottom, above the drawer's buttons, the extra keys
  * or the navigation bar.
- * One that is {@link #hold held} is replaced by no other until the user
- * does something: what comes by itself before that is not told.
+ * One that offers to undo or do something is {@link #hold held}: until
+ * the user does something it is replaced by no other, and what a build
+ * reports waits {@link #after} it even then.
  */
 public final class Message {
+	// Long enough to be read, and to see what it did.
+	private static final int HOLD_MILLIS = 10_000;
+
 	// Weakly, as what its action holds is to go with it.
 	private static WeakReference<Snackbar> held = new WeakReference<>(null);
+	// The user did something since.
+	private static boolean letGo;
+	// What a build reported last, while it waits for the messages before it
+	// to go, or null. Only a newer report takes its place.
+	@Nullable
+	private static Runnable waits;
+	private static final Runnable END = Message::tellWaiting;
 
 	private Message() {
 	}
 
-	/** Show bar, and no other by itself until it goes or the user acts. */
+	/**
+	 * Show bar, which has an action, for ten seconds, and no other by
+	 * itself until it goes or the user acts.
+	 */
 	public static void hold(@NonNull Snackbar bar) {
 		held = new WeakReference<>(bar);
-		bar.show();
+		letGo = false;
+		bar.setDuration(HOLD_MILLIS).show();
 	}
 
 	public static boolean isHeld() {
+		return !letGo && stands();
+	}
+
+	private static boolean stands() {
 		Snackbar bar = held.get();
 		return bar != null && bar.isShownOrQueued();
 	}
 
+	/**
+	 * Run tell, which tells what a build reported if that still holds, now
+	 * or once the held message and those that follow it are gone, also by
+	 * its action, which may build nothing. Only the last one waits.
+	 */
+	public static void after(@NonNull Runnable tell) {
+		waits = tell;
+		if (stands()) {
+			endWait();
+		} else {
+			tellWaiting();
+		}
+	}
+
+	private static void tellWaiting() {
+		Runnable tell = waits;
+		waits = null;
+		if (tell != null) {
+			tell.run();
+		}
+	}
+
+	// Before Android 10 a message with an action never goes by itself for a
+	// screen reader: what waits comes some time after the last touch.
+	private static void endWait() {
+		Snackbar bar = held.get();
+		if (waits != null && bar != null &&
+				bar.getDuration() == Snackbar.LENGTH_INDEFINITE) {
+			bar.getView().removeCallbacks(END);
+			bar.getView().postDelayed(END, HOLD_MILLIS);
+		}
+	}
+
 	/** The user did something: what follows may answer that. */
 	public static void letGo() {
-		held.clear();
+		letGo = true;
+		endWait();
 	}
 
 	/**
@@ -118,8 +171,10 @@ public final class Message {
 		bar.addCallback(new Snackbar.Callback() {
 			@Override
 			public void onDismissed(Snackbar dismissed, int event) {
+				bar.getView().removeCallbacks(END);
 				if (screen.getTag(R.id.message_kept) == dismissed) {
 					screen.setTag(R.id.message_kept, null);
+					tellWaiting();
 				}
 			}
 		});

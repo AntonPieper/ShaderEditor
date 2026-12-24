@@ -9,8 +9,11 @@ import android.Manifest;
 import android.app.Application;
 import android.os.Looper;
 
+import androidx.annotation.NonNull;
 import androidx.camera.core.CameraSelector;
+import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.LifecycleRegistry;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -36,8 +39,21 @@ public class CameraRestTest {
 	};
 	private final CameraListener listener = new CameraListener(1,
 			CameraSelector.LENS_FACING_BACK, 8, 4, 0, application, arbiter);
-	private final LifecycleOwner owner = () -> {
-		throw new UnsupportedOperationException();
+	// Gone, so that no camera is opened once CameraX answers, which it may
+	// do in any turn of the main thread.
+	private final LifecycleOwner owner = new LifecycleOwner() {
+		private final LifecycleRegistry registry = new LifecycleRegistry(this);
+
+		{
+			registry.setCurrentState(Lifecycle.State.CREATED);
+			registry.setCurrentState(Lifecycle.State.DESTROYED);
+		}
+
+		@NonNull
+		@Override
+		public Lifecycle getLifecycle() {
+			return registry;
+		}
 	};
 	private int asked;
 

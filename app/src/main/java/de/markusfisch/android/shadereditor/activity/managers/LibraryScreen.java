@@ -91,8 +91,6 @@ import de.markusfisch.android.shadereditor.widget.TuningBar;
  * the database that was not moved, or nothing.
  */
 public final class LibraryScreen implements ShaderScreen {
-	// How long the notice that a folder is read-only stays.
-	private static final int READ_ONLY_MILLIS = 10000;
 	// The message with the first steps stays long enough to be tapped.
 	private static final int GUIDE_MILLIS = 10_000;
 	// Reads which file of the library follows one that went.
@@ -1556,20 +1554,17 @@ public final class LibraryScreen implements ShaderScreen {
 		});
 	}
 
-	// Its action is the way out of a folder that cannot be written: it
-	// stays long enough to be read and reached, which a long message's
-	// 2.75 s are not.
+	// Its action is the way out of a folder that cannot be written.
 	private void tellReadOnly(@NonNull ProjectFile file) {
 		tellReadOnly(file, R.string.file_read_only);
 	}
 
 	private void tellReadOnly(@NonNull ProjectFile file, @StringRes int said) {
 		String name = file.getProject().name();
-		Message.make(activity, activity.getString(said,
+		Message.hold(Message.make(activity, activity.getString(said,
 						name != null ? name : file.getTitle()),
-				READ_ONLY_MILLIS)
-				.setAction(R.string.duplicate_shader, v -> file.saveCopy())
-				.show();
+				Snackbar.LENGTH_LONG)
+				.setAction(R.string.duplicate_shader, v -> file.saveCopy()));
 	}
 
 	// The pass of Notes and its library, from the app, beside edited.
@@ -1652,8 +1647,9 @@ public final class LibraryScreen implements ShaderScreen {
 			if (undo == null) {
 				Message.show(activity, text);
 			} else {
-				Message.make(activity, text, Snackbar.LENGTH_LONG)
-						.setAction(R.string.undo, v -> undo.run()).show();
+				Message.hold(Message.make(activity, text,
+						Snackbar.LENGTH_LONG).setAction(R.string.undo,
+						v -> undo.run()));
 			}
 		}
 	}
@@ -2432,10 +2428,12 @@ public final class LibraryScreen implements ShaderScreen {
 						// The action updates from what runs: offered only when that is
 						// the file the wallpaper was made of.
 						if (touched.ofRunning()) {
-							bar.setAction(R.string.update_wallpaper,
-									v -> updateRunningWallpaper(running));
+							Message.hold(bar.setAction(
+									R.string.update_wallpaper,
+									v -> updateRunningWallpaper(running)));
+						} else {
+							bar.show();
 						}
-						bar.show();
 						return;
 					}
 					frame.showNotice(count > 1
@@ -2872,7 +2870,11 @@ public final class LibraryScreen implements ShaderScreen {
 						file.getPath().toString().equals(restored.path()) &&
 						Objects.equals(files.key(), restored.key());
 		if (left != null && same) {
-			passes.restore(left.open(), left.pass(), left.paused());
+			// Told now, as its run may come after that of one opened since.
+			OpenProject project = file != null ? file.getProject() : null;
+			ProjectPath runs = project != null ? project.running() : null;
+			passes.restore(left.open(), left.pass(), left.paused(),
+					runs != null ? holds.picture(project, runs) : null);
 		}
 	}
 
