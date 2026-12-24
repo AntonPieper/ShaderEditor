@@ -6,18 +6,25 @@ import static org.junit.Assert.assertNull;
 
 import android.app.Application;
 import android.net.Uri;
+import android.os.Looper;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.FragmentActivity;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
+import org.robolectric.Shadows;
+import org.robolectric.shadows.ShadowToast;
 import org.robolectric.shadows.ShadowDialog;
 
 import java.io.ByteArrayInputStream;
@@ -35,6 +42,18 @@ import de.markusfisch.android.shadereditor.project.Zips;
 public class LibraryZipImportTest {
 	@Rule
 	public final TemporaryFolder temp = new TemporaryFolder();
+
+	@Before
+	public void freshLibrary() {
+		ReflectionHelpers.setStaticField(LibraryBackup.class, "projects",
+				null);
+	}
+
+	@After
+	public void answered() {
+		// Else the next test's screen is told: it is the process's.
+		ReflectionHelpers.setStaticField(LibraryBackup.class, "untold", null);
+	}
 
 	@Test
 	public void photosAreRefusedBeforeTheyAreUnpacked() throws IOException {
@@ -96,6 +115,80 @@ public class LibraryZipImportTest {
 				.findViewById(android.R.id.message);
 		assertEquals(activity.getString(R.string.library_imported, 1, 0, 0),
 				told.getText().toString());
+	}
+
+	// What came under another name stays for a dialog.
+	@Test
+	public void withoutAScreenTheNoticeIsTheFirstSentence()
+			throws IOException {
+		LibraryBackup.importFile(screen().get(),
+				Uri.fromFile(zip("one.zip", "void main() {}\n")));
+		until("the result", () -> ShadowDialog.getLatestDialog() != null);
+		ShadowDialog.getLatestDialog().dismiss();
+
+		FragmentActivity gone = screen().get();
+		LibraryBackup.importFile(gone,
+				Uri.fromFile(zip("two.zip", "void main() { }\n")));
+		gone.finish();
+		until("the notice", () -> ShadowToast.getTextOfLatestToast() != null);
+
+		assertEquals(gone.getString(R.string.library_imported, 1, 0, 0),
+				ShadowToast.getTextOfLatestToast());
+	}
+
+	// A turn of the phone during a long import makes the screen anew.
+	@Test
+	public void noDialogIsShownOnADestroyedScreen() throws IOException {
+		ActivityController<FragmentActivity> controller = screen();
+		LibraryBackup.importFile(controller.get(),
+				Uri.fromFile(zip("one.zip", "void main() {}\n")));
+		controller.pause().stop().destroy();
+		ShadowDialog.reset();
+		until("the result", () -> ShadowDialog.getLatestDialog() != null ||
+				ShadowToast.getTextOfLatestToast() != null);
+
+		assertNull(ShadowDialog.getLatestDialog());
+	}
+
+	@Test
+	public void theNextScreenShowsWhatWasNotAnswered() throws IOException {
+		ActivityController<FragmentActivity> old = screen();
+		LibraryBackup.importFile(old.get(),
+				Uri.fromFile(zip("one.zip", "void main() {}\n")));
+		until("the result", () -> ShadowDialog.getLatestDialog() != null);
+		old.pause().stop().destroy();
+		ShadowDialog.reset();
+
+		FragmentActivity next = screen().get();
+		LibraryBackup.setOnImported(next, () -> {
+		});
+		until("told again", () -> ShadowDialog.getLatestDialog() != null);
+		assertEquals(next.getString(R.string.library_imported, 1, 0, 0),
+				((TextView) ShadowDialog.getLatestDialog()
+						.findViewById(android.R.id.message))
+						.getText().toString());
+
+		// Answered, it is not told again.
+		ShadowDialog.getLatestDialog().dismiss();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		ShadowDialog.reset();
+		LibraryBackup.setOnImported(screen().get(), () -> {
+		});
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertNull(ShadowDialog.getLatestDialog());
+	}
+
+	private File zip(String name, String text) throws IOException {
+		File zip = temp.newFile(name);
+		Files.write(zip.toPath(), new Zips().add("a.frag", text).end());
+		return zip;
+	}
+
+	private static ActivityController<FragmentActivity> screen() {
+		ActivityController<FragmentActivity> controller =
+				Robolectric.buildActivity(FragmentActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		return controller.setup();
 	}
 
 	private Library.Imported take(Library library, byte[] zip)
