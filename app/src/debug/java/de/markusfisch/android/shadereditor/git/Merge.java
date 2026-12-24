@@ -3,8 +3,6 @@ package de.markusfisch.android.shadereditor.git;
 import androidx.annotation.RequiresApi;
 
 import org.eclipse.jgit.api.Git;
-import org.eclipse.jgit.api.ResetCommand;
-import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.diff.RawText;
 import org.eclipse.jgit.dircache.DirCache;
 import org.eclipse.jgit.dircache.DirCacheBuilder;
@@ -186,19 +184,54 @@ final class Merge {
 		}
 	}
 
-	// The merge is over, its files are as they shall be.
+	// The merge is over, its files are as they shall be, and HEAD is.
 	private static void end(Repository repository) {
+		lock(repository).delete();
+		try (ObjectReader reader = repository.newObjectReader();
+				RevWalk walk = new RevWalk(reader)) {
+			DirCache index = repository.lockDirCache();
+			try {
+				settle(repository, index, DirCache.read(reader, walk.parseTree(
+						repository.resolve(Constants.HEAD))));
+			} finally {
+				index.unlock();
+			}
+		} catch (IOException | RuntimeException | OutOfMemoryError e) {
+			// The next pull makes the index anew.
+			forget(repository);
+		}
+	}
+
+	// Git's index becomes head and the merge is gone. The new index is whole
+	// beside the old one before: a process that ends here leaves the merge
+	// as it was, or nothing of it.
+	private static void settle(Repository repository, DirCache index,
+			DirCache head) throws IOException {
+		DirCacheBuilder builder = index.builder();
+		for (int i = 0; i < head.getEntryCount(); ++i) {
+			DirCacheEntry entry = head.getEntry(i);
+			// Knows the size and time of what is as before.
+			DirCacheEntry known = index.getEntry(entry.getPathString());
+			builder.add(entry.getLength() == 0 && known != null &&
+					known.getStage() == 0 &&
+					known.getRawMode() == entry.getRawMode() &&
+					known.getObjectId().equals(entry.getObjectId())
+					? known
+					: entry);
+		}
+		builder.finish();
+		index.write();
+		forget(repository);
+		if (!index.commit()) {
+			throw new IOException("cannot write the index");
+		}
+	}
+
+	private static void forget(Repository repository) {
 		// Without the first there is no merge.
 		for (String name : List.of(Constants.MERGE_HEAD, Constants.MERGE_MSG,
-				"MERGE_MODE", "AUTO_MERGE", "index.lock")) {
+				"MERGE_MODE", "AUTO_MERGE")) {
 			new File(repository.getDirectory(), name).delete();
-		}
-		try {
-			new Git(repository).reset()
-					.setMode(ResetCommand.ResetType.MIXED)
-					.disableRefLog(true).call();
-		} catch (GitAPIException | RuntimeException | OutOfMemoryError e) {
-			// The next pull makes the index anew.
 		}
 	}
 
@@ -548,8 +581,7 @@ final class Merge {
 			boolean over = false;
 			try {
 				write(repository, paths, head, plan.head(), reader);
-				Files.delete(new File(repository.getDirectory(),
-						Constants.MERGE_HEAD).toPath());
+				settle(repository, index, head);
 				over = true;
 			} finally {
 				index.unlock();
@@ -557,7 +589,6 @@ final class Merge {
 					lock(repository).createNewFile();
 				}
 			}
-			end(repository);
 		} catch (IOException | RuntimeException | OutOfMemoryError e) {
 			throw Repo.local(e);
 		}
