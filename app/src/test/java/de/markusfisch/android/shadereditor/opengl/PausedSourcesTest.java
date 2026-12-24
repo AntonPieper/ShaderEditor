@@ -47,6 +47,8 @@ public class PausedSourcesTest {
 			"		micAmplitude; }");
 
 	private final List<Camera> cameras = new ArrayList<>();
+	// False for no permission, or no such camera.
+	private boolean answers = true;
 	private final Microphone microphone = new Microphone();
 	private final FakeGlDevice device = new FakeGlDevice();
 	private ShaderEngine engine = new ShaderEngine(new Host(), device);
@@ -199,14 +201,82 @@ public class PausedSourcesTest {
 		}
 		device.texels.put(shown, pixels);
 		int from = device.draws.size();
+		int reads = device.reads;
 
 		assertNull(startFrom(state));
 
+		// Only the camera's pass is read, not the simulation beside it.
+		assertEquals(reads + 1, device.reads);
 		assertEquals(0, cameraDraws(from));
 		assertArrayEquals(pixels, device.texels.get(device.draws.get(
 						device.draws.size() - 1).units().values().iterator()
 				.next()), 0f);
 		assertEquals(0, open());
+	}
+
+	// The camera plays black, and no picture was put back: Step steps.
+	@Test
+	public void aPausedShaderWithoutACameraSteps() {
+		answers = false;
+		run(CAMERA);
+		pause(true);
+		int from = device.draws.size();
+		engine.step();
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+	}
+
+	@Test
+	public void aCameraShaderEditedUnderAPauseSteps() {
+		run(CAMERA);
+		pause(true);
+		run(CAMERA + "\n");
+		int from = device.draws.size();
+		engine.step();
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+	}
+
+	// Back in the app, the screen's size arrives in two steps.
+	@Test
+	public void aSizeInTwoStepsKeepsTheCameraPicture() {
+		engine.setPlan(beside(""), 1f, "main.frag", null);
+		engine.drawFrame();
+		engine.drawFrame();
+		pause(true);
+		engine.keepState();
+		engine.onContextLost();
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 3);
+		engine.drawFrame();
+		engine.onSurfaceChanged(8, 4);
+		int from = device.draws.size();
+		engine.drawFrame();
+		assertEquals(0, cameraDraws(from));
+		engine.step();
+		engine.drawFrame();
+		assertEquals(0, cameraDraws(from));
+		pause(false);
+		assertEquals(1, cameraDraws(from));
+		assertEquals(1, open());
+	}
+
+	// The screen between them drew nothing.
+	@Test
+	public void twoQuickTurnsKeepThePicture() {
+		run(CAMERA);
+		pause(true);
+		engine.keepState();
+		engine.onContextLost();
+		var drawn = engine.drawn("main.frag");
+		engine = new ShaderEngine(new Host(), device);
+		engine.setPaused(true);
+		engine.setPlan(prepare("main.frag", CAMERA), 1f, "main.frag", drawn);
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(4, 8);
+		engine.keepState();
+		engine.onContextLost();
+		assertNotNull(engine.drawn("main.frag"));
 	}
 
 	// A camera beside a simulation, which alone has a past.
@@ -282,7 +352,7 @@ public class PausedSourcesTest {
 				.count();
 	}
 
-	private static final class Camera extends CameraListener {
+	private final class Camera extends CameraListener {
 		boolean registered;
 		boolean resting;
 
@@ -300,7 +370,7 @@ public class PausedSourcesTest {
 		@Override
 		public boolean getOrientation(@NonNull float[] matrix,
 				@NonNull float[] addent) {
-			return registered && !resting;
+			return registered && !resting && answers;
 		}
 
 		@Override

@@ -349,6 +349,11 @@ public final class ShaderEngine {
 	@Nullable
 	private ShaderState captured;
 	private boolean took;
+	// GL thread. The picture of a camera's shader was put back under a
+	// pause, or gone on with, while the camera gave nothing: drawn again it
+	// would be black. Until Play or a first frame, the state it was put back
+	// from stays for another size.
+	private boolean putBack;
 	// The state the host asked to start from.
 	private final AtomicReference<Start> start = new AtomicReference<>();
 	// The formats that formats says are drawn into, for any thread.
@@ -909,10 +914,16 @@ public final class ShaderEngine {
 			sources.rest(stands, paused);
 			sound.rest(stands, paused);
 		}
-		// Drawn again from a camera that gave nothing, it would be black:
-		// paused, the picture kept stays until Play.
-		if ((draw == Playback.Draw.STEP || draw == Playback.Draw.AGAIN) &&
-				!build.needsFrame() && sources.cameraUnseen()) {
+		if (swap == Playback.Swap.CONTINUED && paused && !build.needsFrame()) {
+			putBack |= sources.cameraUnseen();
+		}
+		if (putBack && (draw == Playback.Draw.FIRST ||
+				draw == Playback.Draw.FRAME)) {
+			putBack = false;
+			drop();
+		}
+		if (putBack && (draw == Playback.Draw.STEP ||
+				draw == Playback.Draw.AGAIN)) {
 			steps.set(0);
 			draw = Playback.Draw.PRESENT;
 		}
@@ -1013,7 +1024,7 @@ public final class ShaderEngine {
 		if (!build.needsFrame()) {
 			// A second of the picture that started anew: no size that
 			// came in two steps.
-			if (inputs.lastTime() > 1) {
+			if (!putBack && inputs.lastTime() > 1) {
 				drop();
 			}
 			return false;
@@ -1027,7 +1038,9 @@ public final class ShaderEngine {
 				!resume(state, build, revision, builtins, now)) {
 			return false;
 		}
-		drop();
+		if (!putBack) {
+			drop();
+		}
 		return true;
 	}
 
@@ -1105,6 +1118,7 @@ public final class ShaderEngine {
 			return false;
 		}
 		sound.goOnAt(state.sample);
+		putBack = paused && sources.cameraUnseen();
 		return true;
 	}
 

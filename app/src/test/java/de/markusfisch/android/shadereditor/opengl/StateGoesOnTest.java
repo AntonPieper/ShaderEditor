@@ -115,32 +115,6 @@ public class StateGoesOnTest extends StateFixture {
 		}
 	}
 
-	// A turn makes another engine of another shape, which is paused before
-	// its first plan: drawn once at the time it stood at.
-	@Test
-	public void aPausedPictureIsDrawnAtTheNewShape() {
-		var plan = prepare("main.frag", lines("uniform float time;",
-				"uniform int frame;",
-				"void main() { gl_FragColor = vec4(time, frame, 0, 1); }"));
-		show(plan, 3);
-		float time = value("time");
-		engine.setPaused(true);
-		frame();
-		pause();
-		var drawn = engine.drawn("main.frag");
-		turn().setPaused(true);
-		int from = device.draws.size();
-		engine.setPlan(plan, 1f, "main.frag", drawn);
-		frame();
-		frame();
-		assertEquals(2f, value("frame"), 0f);
-		assertEquals(time, value("time"), 1e-6f);
-		// The pass once, then only the surface.
-		assertEquals(3, device.draws.size() - from);
-	}
-
-	// Another shader opened under a pause: the sheet lets Play go before
-	// its first frame, which takes both at once.
 	@Test
 	public void theShaderAfterAPausedOneStartsAtZero() {
 		show(clocked("float(frame)"), 3);

@@ -1196,13 +1196,22 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@NonNull
 	List<ShaderState.Past> capturePasts(boolean paused)
 			throws StateRefused {
+		return capturePasts(paused, null);
+	}
+
+	// As above, with only not null of the passes without a past in it, and
+	// nothing else read.
+	@NonNull
+	private List<ShaderState.Past> capturePasts(boolean paused,
+			@Nullable Set<ProjectPath> only) throws StateRefused {
 		if (paused) {
 			keepPicture();
 		}
 		var pasts = new ArrayList<ShaderState.Past>();
 		for (int pass : schedule.frame) {
 			boolean carried = schedule.carries(pass);
-			if (!carried && !(paused && !redraws(pass))) {
+			if (!carried && !(paused && !redraws(pass)) || only != null &&
+					(carried || !only.contains(fileOf(pass)))) {
 				continue;
 			}
 			var target = targets[pass];
@@ -1232,9 +1241,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// state put in while the camera gave nothing; none that cannot be read.
 	@NonNull
 	List<ShaderState.Past> cameraPictures() {
-		var pictures = new ArrayList<ShaderState.Past>();
 		if (camera == null || needsFrame()) {
-			return pictures;
+			return new ArrayList<>();
 		}
 		var readers = new HashSet<ProjectPath>();
 		for (int pass : schedule.frame) {
@@ -1243,15 +1251,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		try {
-			for (var past : capturePasts(true)) {
-				if (!past.carried() && readers.contains(past.file())) {
-					pictures.add(past);
-				}
-			}
+			return capturePasts(true, readers);
 		} catch (StateRefused | OutOfMemoryError e) {
 			// They are drawn black until Play.
+			return new ArrayList<>();
 		}
-		return pictures;
 	}
 
 	// The clocks as they are.
