@@ -92,7 +92,7 @@
 	<string name="enable_notification_listener">Für die Uniforms notificationCount und lastNotificationTime aktiviere den Benachrichtigungszugriff in den Einstellungen.</string>
 	<string name="go_to_settings">Zu den Einstellungen</string>
 	<string name="enable_notification_listener_title">Benachrichtigungszugriff aktivieren</string>
-	<string name="hide_native_suggestions">Tastaturvorschläge ausblenden</string>
+	<string name="hide_native_suggestions">Vorschläge ausblenden</string>
 	<string name="hide_native_suggestions_summary">Ausschalten, wenn das Tippen Probleme macht</string>
 
 	<!-- Preferences -->
@@ -561,7 +561,7 @@
 	<string name="wallpaper_not_updated_runs">Nicht aktualisiert: Jetzt läuft %s</string>
 	<string name="library_not_moved_section">Nicht verschoben (%d)</string>
 	<string name="library_database_section">Datenbank (%d)</string>
-	<string name="move_database">Datenbank-Shader in Dateien verschieben</string>
+	<string name="move_database">Aus Datenbank in Dateien verschieben</string>
 	<string name="move_database_summary">Beim nächsten Start. Wenn aus, bleiben sie Einträge nach den Dateien der Bibliothek</string>
 	<string name="library_not_moved_line">Nicht verschoben</string>
 	<plurals name="nav_delete_unsaved">
@@ -873,7 +873,7 @@
 	<string name="find_next">Nächster Treffer</string>
 	<string name="find_count">%1$d/%2$s</string>
 	<string name="find_many">9999+</string>
-	<string name="match_case">Groß/Klein beachten</string>
+	<string name="match_case">Groß/Klein</string>
 	<string name="whole_word">Ganzes Wort</string>
 	<string name="replace">Ersetzen</string>
 	<string name="replace_with">Ersetzen durch</string>

@@ -197,6 +197,11 @@ public class ScreensFitTest {
 					KeyEvent.META_CTRL_ON));
 			at.await(() -> at.find(v -> v instanceof FindBar));
 		}),
+		FIND_MENU(at -> {
+			State.FIND_WITH_KEYBOARD.way.go(at);
+			at.tapId(R.id.find_menu);
+			at.await(() -> at.find(at.saying(at.string(R.string.match_case))));
+		}),
 		REPLACE(at -> {
 			State.FIND_WITH_KEYBOARD.way.go(at);
 			at.tapId(R.id.find_menu);
@@ -794,11 +799,9 @@ public class ScreensFitTest {
 				cut = "a word broken";
 			}
 		}
-		// Not proven: a setting's one long word may break, its title only
-		// takes the second line; the drawer's bar is being designed anew.
+		// Not proven: the drawer's bar is being designed anew.
 		if ("a word broken".equals(cut) &&
-				(view.getId() == android.R.id.title ||
-						view.getId() == R.id.navigation_open)) {
+				view.getId() == R.id.navigation_open) {
 			cut = null;
 		}
 		if (view.getMaxLines() >= 0 && lines > view.getMaxLines()) {
