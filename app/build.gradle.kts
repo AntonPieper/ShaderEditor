@@ -109,6 +109,9 @@ android {
 		// Layouts are inflated and measured, see FileRowLayoutTest.
 		unitTests.isIncludeAndroidResources = true
 		unitTests.all {
+			// The screens of every language stand in one JVM; Gradle's
+			// 512 MB are too few beside them.
+			it.maxHeapSize = "1g"
 			// A failure says why in the log: CI keeps no report.
 			it.testLogging {
 				exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
