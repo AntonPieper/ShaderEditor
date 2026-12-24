@@ -1575,7 +1575,8 @@ public class NavigationDrawer implements ShaderList {
 		}
 		return OpenedFrom.tapped(item, shown,
 				browser.listing().rows(explore), browser.mounts(),
-				folder.latest(), explore, folder.name());
+				folder.latest(), explore, folder.name(),
+				folder.called(shown.path()));
 	}
 
 	// As an example opens from list, once it is on the phone.

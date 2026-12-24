@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,7 +36,8 @@ import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
  * its name.
  *
  * A README.ru.md beside it says the same in another language, and names
- * the folders it links by the text of their links; see {@link #page}.
+ * the folders it links by the text of their links; see {@link #page} and
+ * {@link #called}.
  */
 public final class Readme {
 	/** An entry the README links, and the line it gives it, or null. */
@@ -48,11 +50,9 @@ public final class Readme {
 
 	/**
 	 * What a folder's README is to its reader: the file in their language,
-	 * its first paragraph, or null, its sections, and what it calls the
-	 * folder's entries, by their names.
+	 * its first paragraph, or null, and its sections.
 	 */
-	public record Page(String name, String intro, List<Section> sections,
-			Map<String, String> called) {
+	public record Page(String name, String intro, List<Section> sections) {
 	}
 
 	/** Reads the first bytes of the file named name, or null. */
@@ -130,7 +130,8 @@ public final class Readme {
 		String own = null;
 		String plain = null;
 		int best = 0;
-		for (String file : files) {
+		// Of two that fit alike the first by name.
+		for (String file : new TreeSet<>(files)) {
 			int fits = isPlain(file) ? 0 : fits(language(file), reader);
 			if (fits > best) {
 				own = file;
@@ -152,13 +153,20 @@ public final class Readme {
 	// of none, 1 of another, 0 not at all.
 	private static int fits(Locale language, Locale reader) {
 		if (language == null ||
-				!language.getLanguage().equals(reader.getLanguage()) ||
+				!code(language).equals(code(reader)) ||
 				!script(language, reader).equals(script(reader, language))) {
 			return 0;
 		}
 		return language.getCountry().equals(reader.getCountry())
 				? 3
 				: language.getCountry().isEmpty() ? 2 : 1;
+	}
+
+	// "no" is an older code of what phones call "nb".
+	private static String code(Locale language) {
+		return language.getLanguage().equals("no")
+				? "nb"
+				: language.getLanguage();
 	}
 
 	// Chinese is written in two scripts, which its regions tell; of any
@@ -175,8 +183,8 @@ public final class Readme {
 
 	/**
 	 * What files, as {@link #of} gives them, say of the entries named
-	 * names. The first says it; what it leaves out is said as the README
-	 * without a language says it, whose order counts.
+	 * names. The first says it, in its order; what it leaves out is said
+	 * as the README without a language says it, and comes after.
 	 *
 	 * @return null where none can be read
 	 */
@@ -190,57 +198,62 @@ public final class Readme {
 			}
 			String text = new String(bytes, StandardCharsets.UTF_8);
 			String intro = intro(text);
-			Map<String, String> called = new HashMap<>();
-			List<Section> sections = sections(text, names, called);
+			List<Section> sections = sections(text, names);
 			page = page == null
-					? new Page(file, intro, sections, isPlain(file)
-							? Map.of()
-							: called)
+					? new Page(file, intro, sections)
 					: new Page(page.name(), page.intro() != null
 							? page.intro()
-							: intro, translated(sections, page.sections()),
-							page.called());
+							: intro, translated(page.sections(), sections));
 		}
 		return page;
 	}
 
-	// The sections of a README with the headings and lines of its
-	// translation own, and after them what only own links.
-	private static List<Section> translated(List<Section> sections,
-			List<Section> own) {
-		Map<String, Linked> lines = new HashMap<>();
-		Map<String, String> headings = new HashMap<>();
-		for (Section section : own) {
+	// The sections of a translation, a line it lacks as plain, those of the
+	// README without a language, says it; after them what only plain links.
+	private static List<Section> translated(List<Section> own,
+			List<Section> plain) {
+		Map<String, String> lines = new HashMap<>();
+		for (Section section : plain) {
 			for (Linked entry : section.entries()) {
-				lines.put(entry.name(), entry);
-				headings.put(entry.name(), section.heading());
+				lines.put(entry.name(), entry.line());
 			}
 		}
-		List<Section> made = new ArrayList<>();
-		for (Section section : sections) {
-			String heading = null;
-			List<Linked> entries = new ArrayList<>();
-			for (Linked entry : section.entries()) {
-				Linked said = lines.remove(entry.name());
-				entries.add(said != null && said.line() != null
-						? said
-						: entry);
-				heading = heading != null
-						? heading
-						: headings.get(entry.name());
-			}
-			made.add(new Section(heading != null
-					? heading
-					: section.heading(), entries));
-		}
-		for (Section section : own) {
-			List<Linked> more = new ArrayList<>(section.entries());
-			more.retainAll(lines.values());
-			if (!more.isEmpty()) {
-				made.add(new Section(section.heading(), more));
+		Map<String, List<Linked>> made = new LinkedHashMap<>();
+		Set<String> linked = new HashSet<>();
+		for (List<Section> sections : List.of(own, plain)) {
+			for (Section section : sections) {
+				for (Linked entry : section.entries()) {
+					if (linked.add(entry.name())) {
+						List<Linked> entries = made.get(section.heading());
+						if (entries == null) {
+							entries = new ArrayList<>();
+							made.put(section.heading(), entries);
+						}
+						entries.add(entry.line() != null ? entry : new Linked(
+								entry.name(), lines.get(entry.name())));
+					}
+				}
 			}
 		}
-		return made;
+		return listed(made);
+	}
+
+	private static List<Section> listed(Map<String, List<Linked>> sections) {
+		List<Section> list = new ArrayList<>();
+		for (Map.Entry<String, List<Linked>> section : sections.entrySet()) {
+			list.add(new Section(section.getKey(), section.getValue()));
+		}
+		return list;
+	}
+
+	/**
+	 * What text, a README in a language, calls the entries of its folder
+	 * named names: the text of the link to each, by its name.
+	 */
+	public static Map<String, String> called(byte[] text, Set<String> names) {
+		Map<String, String> called = new HashMap<>();
+		sections(new String(text, StandardCharsets.UTF_8), names, called);
+		return called;
 	}
 
 	/**
@@ -257,7 +270,7 @@ public final class Readme {
 			Map<String, String> called) {
 		Map<String, List<Linked>> sections = new LinkedHashMap<>();
 		Set<String> linked = new HashSet<>();
-		String heading = "";
+		String heading = null;
 		String fence = null;
 		// The entries of the last item, when it gave no line yet.
 		List<Linked> waiting = null;
@@ -298,6 +311,7 @@ public final class Readme {
 				// "## Start here ##": closing hashes are no part of it.
 				heading = CLOSING.matcher(line.substring(3)).replaceFirst("")
 						.trim();
+				heading = heading.isEmpty() ? null : heading;
 				continue;
 			}
 			Matcher item = ITEM.matcher(line);
@@ -315,20 +329,15 @@ public final class Readme {
 			}
 			String said = rest(item.group(3));
 			entries.add(new Linked(name, said));
-			if (!item.group(1).trim().isEmpty()) {
-				called.put(name, item.group(1).trim());
+			String link = words(MarkdownRender.inline(item.group(1), null));
+			if (!link.isEmpty()) {
+				called.put(name, link);
 			}
 			if (said == null) {
 				waiting = entries;
 			}
 		}
-		List<Section> list = new ArrayList<>();
-		for (Map.Entry<String, List<Linked>> section : sections.entrySet()) {
-			list.add(new Section(section.getKey().isEmpty()
-					? null
-					: section.getKey(), section.getValue()));
-		}
-		return list;
+		return listed(sections);
 	}
 
 	/**

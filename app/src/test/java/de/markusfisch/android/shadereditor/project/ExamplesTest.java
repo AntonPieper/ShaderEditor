@@ -308,9 +308,8 @@ public class ExamplesTest {
 										entry.line().length() < 70);
 					}
 				}
-				Map<String, String> called = Readme.page(List.of(name),
-						Set.of(dir.list()), file -> bytes(new File(dir,
-								file))).called();
+				Map<String, String> called = Readme.called(bytes(
+						new File(dir, name)), Set.of(dir.list()));
 				for (Map.Entry<String, String> entry : called.entrySet()) {
 					if (!dir.equals(folder())) {
 						assertEquals(entry.getKey(), entry.getValue());

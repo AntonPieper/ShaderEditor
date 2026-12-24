@@ -265,9 +265,9 @@ public class OpenedFromTest {
 		assertNotNull(loose);
 
 		OpenedFrom recent = OpenedFrom.tapped(inRecent, ROOT,
-				listing.rows(false), List.of(), latest, false, "Lib");
+				listing.rows(false), List.of(), latest, false, "Lib", null);
 		OpenedFrom own = OpenedFrom.tapped(loose, ROOT, listing.rows(false),
-				List.of(), latest, false, "Lib");
+				List.of(), latest, false, "Lib", null);
 
 		assertEquals(OpenedFrom.Kind.RECENT, recent.kind());
 		assertEquals(List.of(entry("Probe.frag"), entry("Walk/b.frag"),

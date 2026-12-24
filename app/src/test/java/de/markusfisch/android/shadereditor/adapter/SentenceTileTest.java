@@ -173,8 +173,9 @@ public class SentenceTileTest {
 	public void onlyASentenceTakesMoreLines() {
 		open(1);
 		String many = "word ".repeat(500);
-		assertTrue(line("a", face().says(many)).getLineCount() > MOST);
-		assertTrue(line("a", face().says(many)).getHeight() < 640);
+		TextView line = line("a", face().says(many));
+		assertTrue(line.getLayout().getEllipsisCount(MOST - 1) > 0);
+		assertTrue(line.getHeight() <= (MOST + 1) * line.getLineHeight());
 		assertEquals(1, line("a", face().with("in " + many, null))
 				.getLineCount());
 	}

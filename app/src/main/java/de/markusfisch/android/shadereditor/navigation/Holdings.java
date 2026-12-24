@@ -219,12 +219,6 @@ public final class Holdings {
 				row.changed(), row.enters(), row.marks(), row.actions());
 	}
 
-	/** Whether the folder at path is a shader or a library, as far as read. */
-	public boolean isNamed(String path) {
-		Held in = held.get(path);
-		return in != null && (in.one() || in.library());
-	}
-
 	private static Row picture(Contents.Entry entry, byte[] png) {
 		Row.Kind kind = entry.image() ? Row.Kind.IMAGE : Row.Kind.TEXT;
 		return new Row(entry.path(), kind, Face.of(kind, entry.name(), png),

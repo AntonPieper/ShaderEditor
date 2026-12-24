@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -65,6 +66,22 @@ public class ReadmeLanguageTest {
 		assertEquals("README.pt.md", read("pt-AO", files).get(0));
 		assertEquals("README.de-DE.md",
 				read("de-AT", "README.md", "README.de-DE.md").get(0));
+	}
+
+	@Test
+	public void norwegianIsFoundByEitherCode() {
+		for (String[] ask : new String[][]{{"nb-NO", "README.no.md"},
+				{"no-NO", "README.nb.md"}}) {
+			assertEquals(ask[1], read(ask[0], "README.md", ask[1]).get(0));
+		}
+	}
+
+	@Test
+	public void ofTwoThatFitAlikeItIsAlwaysTheSame() {
+		assertEquals("README.de-AT.md", read("de-CH", "README.de-DE.md",
+				"README.de-AT.md").get(0));
+		assertEquals("README.de-AT.md", read("de-CH", "README.de-AT.md",
+				"README.de-DE.md").get(0));
 	}
 
 	// As Android has it: a script that somebody does not read is none of
@@ -144,8 +161,17 @@ public class ReadmeLanguageTest {
 				new Readme.Section("Земля", List.of(
 						new Readme.Linked("Sand", "Песок течёт")))),
 				page.sections());
-		assertEquals(Map.of("Ink", "Чернила", "Rain", "Дождь", "Sand",
-				"Песок"), page.called());
+	}
+
+	// A folder's name is plain text, however the link is written.
+	@Test
+	public void aFolderIsCalledByTheTextOfItsLink() {
+		assertEquals(Map.of("Ink", "Tinte und _x", "Sand", "Sand"),
+				Readme.called("""
+						- [**Tinte** und `_x`](Ink/) treibt
+						- [ _Sand_ ](Sand/)
+						- [``](Rain/) fällt
+						""".getBytes(StandardCharsets.UTF_8), NAMES));
 	}
 
 	// Nothing goes missing where a translation is behind.
@@ -169,8 +195,8 @@ public class ReadmeLanguageTest {
 		assertEquals("All of them.", page.intro());
 		assertEquals(List.of(
 				new Readme.Section("Вода", List.of(
-						new Readme.Linked("Ink", "Ink drifts"),
-						new Readme.Linked("Rain", "Идёт дождь"))),
+						new Readme.Linked("Rain", "Идёт дождь"),
+						new Readme.Linked("Ink", "Ink drifts"))),
 				new Readme.Section("Earth", List.of(
 						new Readme.Linked("Sand", "Sand runs")))),
 				page.sections());
@@ -178,7 +204,42 @@ public class ReadmeLanguageTest {
 		Readme.Page empty = page("ru", Map.of("README.md", plain,
 				"README.ru.md", ""));
 		assertEquals(Readme.sections(plain, NAMES), empty.sections());
-		assertEquals(Map.of(), empty.called());
+	}
+
+	private static List<Readme.Section> german(String plain, String german) {
+		return page("de", Map.of("README.md", plain, "README.de.md", german))
+				.sections();
+	}
+
+	private static Readme.Section section(String heading, String... names) {
+		List<Readme.Linked> entries = new ArrayList<>();
+		for (String name : names) {
+			entries.add(new Readme.Linked(name, null));
+		}
+		return new Readme.Section(heading, entries);
+	}
+
+	// Whatever headings the README.md has, those of the translation stand
+	// over what it put under them.
+	@Test
+	public void theSectionsAreThoseOfTheTranslation() {
+		assertEquals(List.of(section("Wasser", "Ink"),
+				section("Erde", "Sand")),
+				german("- [Ink](Ink)\n- [Sand](Sand)\n", "## Wasser\n" +
+						"- [Tinte](Ink)\n## Erde\n- [Sand](Sand)\n"));
+		assertEquals(List.of(section("Alles", "Ink", "Sand")),
+				german("## A\n- [Ink](Ink)\n## B\n- [Sand](Sand)\n",
+						"## Alles\n- [Tinte](Ink)\n- [Sand](Sand)\n"));
+		assertEquals(List.of(section("Wasser", "Rain"),
+				section("Erde", "Sand", "Ink")),
+				german("## Water\n- [Ink](Ink)\n- [Rain](Rain)\n" +
+						"## Earth\n- [Sand](Sand)\n", "## Wasser\n" +
+						"- [Regen](Rain)\n## Erde\n- [Sand](Sand)\n" +
+						"- [Tinte](Ink)\n"));
+		// Under one heading where both call it the same.
+		assertEquals(List.of(section("3D", "Ink", "Rain")),
+				german("## 3D\n- [Rain](Rain)\n- [Ink](Ink)\n",
+						"## 3D\n- [Tinte](Ink)\n"));
 	}
 
 	@Test
@@ -191,15 +252,6 @@ public class ReadmeLanguageTest {
 				page("de", Map.of("README.md", "## X\n- [Ink](Ink)\n",
 						"README.de.md", "## A\n- [Ink](Ink) eins\n" +
 								"## B\n- [Sand](Sand) zwei\n")).sections());
-	}
-
-	// The names of a README.md are what its author wrote, not a language.
-	@Test
-	public void thePlainOneNamesNoFolder() {
-		Readme.Page page = page("ru", Map.of("README.md",
-				"- [My ink thing](Ink/) Ink drifts\n"));
-		assertEquals(Map.of(), page.called());
-		assertEquals("README.md", page.name());
 	}
 
 	// Listed, then deleted before it was read.

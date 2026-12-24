@@ -79,8 +79,9 @@ public class FindingTest {
 	public void anExampleIsFoundByWhatItsFolderIsCalled() {
 		Finding finding = explore("Simulations/Sand/main.frag",
 				"Patterns/Julia/main.frag");
-		finding.say(root(true, false), Map.of("Simulations/", "Симуляции",
-				"Simulations/Sand", "Сыплется песок"));
+		finding.say(root(true, false), Map.of("Simulations/Sand",
+				"Сыплется песок"));
+		finding.call(root(true, false), Map.of("Simulations", "Симуляции"));
 
 		assertEquals(List.of("Sand"), names(finding, "симул"));
 		assertEquals(List.of("Sand"), names(finding, "simul"));
@@ -88,6 +89,21 @@ public class FindingTest {
 		assertEquals("Сыплется песок",
 				rows(finding, "sand").get(0).detail());
 		assertTrue(rows(finding, "sand").get(0).picture().said());
+	}
+
+	// In one's own folders by either name, and both are shown.
+	@Test
+	public void aFolderCalledSomethingElseIsFoundAndShownByBothNames() {
+		Finding finding = mine("Sketches/", "Sketches/Old/",
+				"Sketches/Old/a.frag", "Sketches/b.frag");
+		finding.call(root(false, false), Map.of("Sketches", "Skizzen"));
+
+		assertEquals(List.of("Skizzen (Sketches)", "b.frag", "Old", "a.frag"),
+				names(finding, "skizz"));
+		assertEquals(names(finding, "skizz"), names(finding, "sketch"));
+		assertTrue(rows(finding, "a.frag").get(0).detail()
+				.contains("Skizzen (Sketches)/Old"));
+		assertEquals(List.of("a.frag"), names(finding, "skizzen a.fr"));
 	}
 
 	@Test

@@ -398,9 +398,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 	}
 
-	// The most lines of what a README says of an entry: what is written to
-	// be one sentence is whole, at any font size.
-	private static final int SENTENCE = 12;
+	// The most lines of what a README says of an entry: a sentence of the
+	// examples is whole on them at any font size.
+	private static final int SENTENCE = 7;
 
 	private static final class IntroHolder extends RecyclerView.ViewHolder {
 		private final TextView text;

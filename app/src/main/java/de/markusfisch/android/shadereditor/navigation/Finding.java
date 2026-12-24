@@ -103,6 +103,8 @@ public final class Finding {
 	private final Set<String> libraries = new HashSet<>();
 	// What the README of a subject says of an entry, by root and path.
 	private final Map<String, String> says = new HashMap<>();
+	// What a folder is called other than it is named, by root and path.
+	private final Map<String, String> called = new HashMap<>();
 	// Of the rows shown last, null for those without one.
 	private Map<String, byte[]> pictures = new HashMap<>();
 	// What stood last for the query: for the same words what stands keeps
@@ -143,9 +145,15 @@ public final class Finding {
 	}
 
 	/**
-	 * Takes what is said of entries of root, by their paths, and what
-	 * folders are called, by theirs with a slash at the end.
+	 * Takes what folders of root are called, by their paths.
 	 */
+	public void call(Root root, Map<String, String> names) {
+		for (Map.Entry<String, String> name : names.entrySet()) {
+			called.put(root.key() + name.getKey(), name.getValue());
+		}
+	}
+
+	/** Takes what is said of entries of root, by their paths. */
 	public void say(Root root, Map<String, String> sentences) {
 		for (Map.Entry<String, String> sentence : sentences.entrySet()) {
 			says.put(root.key() + sentence.getKey(), sentence.getValue());
@@ -199,11 +207,7 @@ public final class Finding {
 						? entry
 						: one.main;
 				String name = folder.substring(folder.lastIndexOf('/') + 1);
-				String called = says.get(entry.root.key() + folder.substring(
-						0, folder.lastIndexOf('/') + 1));
-				String path = called != null
-						? entry.path + "/" + called
-						: entry.path;
+				String path = entry.path + called(entry.root, folder);
 				for (int i = 0; i < one.best.length; ++i) {
 					one.best[i] = Math.min(one.best[i], tier(name, path,
 							says.get(id), typed.get(i)));
@@ -366,15 +370,57 @@ public final class Finding {
 		String shown = entry.shown();
 		String name = shown.substring(shown.lastIndexOf('/') + 1);
 		String said = says.get(entry.root.key() + shown);
+		String own = called.get(entry.root.key() + shown);
+		String path = entry.path + called(entry.root, shown);
 		int tier = 3;
 		for (String word : typed) {
-			int best = tier(name, entry.path, said, word);
+			int best = tier(name, path, said, word);
+			if (own != null) {
+				best = Math.min(best, tier(own, "", null, word));
+			}
 			if (best == NONE) {
 				return null;
 			}
 			tier = Math.min(tier, best);
 		}
 		return new Match(entry, tier, depth(shown));
+	}
+
+	// What the folders of path, and it, are called, each after a slash.
+	private String called(Root root, String path) {
+		StringBuilder names = new StringBuilder();
+		for (int end = called.isEmpty() ? -1 : path.length(); end > 0;
+				end = path.lastIndexOf('/', end - 1)) {
+			String name = called.get(root.key() + path.substring(0, end));
+			if (name != null) {
+				names.append('/').append(name);
+			}
+		}
+		return names.toString();
+	}
+
+	// The names of path, those of folders called something else with both.
+	private String both(Root root, String path) {
+		StringBuilder names = new StringBuilder();
+		for (int from = 0; from <= path.length(); ) {
+			int end = path.indexOf('/', from);
+			end = end < 0 ? path.length() : end;
+			String name = called.get(root.key() + path.substring(0, end));
+			names.append(from > 0 ? "/" : "").append(both(name,
+					path.substring(from, end)));
+			from = end + 1;
+		}
+		return names.toString();
+	}
+
+	/**
+	 * The name of a folder that is called something else, or null, than
+	 * its file: what is shown, and the file's where they differ.
+	 */
+	public static String both(String called, String file) {
+		return called == null || called.equals(file)
+				? file
+				: called + " (" + file + ")";
 	}
 
 	// The folder of the example the entry of an Explore root is part of,
@@ -457,14 +503,17 @@ public final class Finding {
 		String why = said != null
 				? said
 				: slash > 0
-				? String.format(words.in(), shown.substring(0, slash))
+				? String.format(words.in(), both(root,
+						shown.substring(0, slash)))
 				: null;
 		return new Row(key, row.kind(), why == null
 				? face
 				: said != null
 				? face.says(why)
 				: face.with(why, face.inside()),
-				shown.substring(slash + 1), why, row.changed(), row.enters(),
+				both(called.get(root.key() + shown),
+						shown.substring(slash + 1)), why, row.changed(),
+				row.enters(),
 				// An example of Explore has its menu About here too.
 				row.marks(), root.explore() &&
 						Others.example(entry.path) != null

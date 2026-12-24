@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.FolderListing;
 import de.markusfisch.android.shadereditor.navigation.Holdings;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Latest;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
@@ -171,7 +172,7 @@ final class FolderSource {
 	// changed. Null for a folder read without one.
 	private record Ordered(List<OpenProject.Item> files,
 			Listing.Intro intro, List<Readme.Section> sections,
-			String key, Map<String, String> called) {
+			String key) {
 	}
 
 	// Reads what its folders hold, or null where that is not shown.
@@ -294,25 +295,29 @@ final class FolderSource {
 		return names;
 	}
 
-	/** What the README of its reader's language calls the folder, or null. */
+	/**
+	 * What the README of its reader's language calls the folder, or null:
+	 * for a shader, a library, and what is not known to be neither.
+	 */
 	@Nullable
 	String called(@Nullable String path) {
-		String folder = exploring() ? Explore.below(path) : path;
-		if (folder == null || holdings.isNamed(folder)) {
-			// The name of a shader or a library is the one in the code.
-			return null;
-		}
-		Ordered above = readmes.get(parent(folder));
-		return above == null ? null : above.called().get(
-				folder.substring(folder.lastIndexOf('/') + 1));
+		return path == null
+				? null
+				: Kept.of(key).called.get(examples
+						? Explore.below(path)
+						: path);
 	}
 
-	/** The page a tap on the README with key shows: its reader's. */
+	/**
+	 * The page a tap on the README with key shows: its reader's, but its
+	 * own where it has unsaved text.
+	 */
 	@NonNull
 	String page(@NonNull String key) {
 		Ordered ordered = readmes.get(parent(key));
 		return ordered != null && Readme.isPlain(
-				key.substring(key.lastIndexOf('/') + 1))
+				key.substring(key.lastIndexOf('/') + 1)) &&
+				!unsaved().contains(key)
 				? ordered.key()
 				: key;
 	}
@@ -322,17 +327,25 @@ final class FolderSource {
 		return path.substring(0, Math.max(0, path.lastIndexOf('/')));
 	}
 
-	/** The name of the folder of level, with its path from the root. */
+	/**
+	 * The name of the folder of level, with its path from the root but in
+	 * Explore.
+	 */
 	@NonNull
 	String title(@NonNull Level level) {
-		String called = called(level.path());
-		if (called != null && exploring()) {
-			return called;
+		List<String> names = new ArrayList<>();
+		names.add(name != null ? name : "");
+		String path = level.path() != null ? level.path() : "";
+		for (int end = path.isEmpty() ? -1 : 0; end > -1; ) {
+			int from = end > 0 ? end + 1 : 0;
+			end = path.indexOf('/', from);
+			String called = called(end < 0 ? path : path.substring(0, end));
+			names.add(called != null ? called : path.substring(from,
+					end < 0 ? path.length() : end));
 		}
-		String title = name != null ? name : "";
-		return level.path() != null
-				? PathText.join((title + "/" + level.path()).split("/"))
-				: title;
+		return examples || names.size() == 1
+				? names.get(names.size() - 1)
+				: PathText.join(names.toArray(new String[0]));
 	}
 
 	/** Where it was, to start choosing it again from, or null. */
@@ -631,15 +644,6 @@ final class FolderSource {
 			readings.put(path, reading);
 			// After this listing is shown, since reading changes it.
 			handler.post(() -> read(path));
-		}
-		// What the folders above are called is said in those over them.
-		for (String at = path; !at.isEmpty(); ) {
-			at = parent(at);
-			String above = at;
-			if (!readmes.containsKey(above) && !readings.containsKey(above)) {
-				readings.put(above, Reading.started());
-				handler.post(() -> read(above));
-			}
 		}
 		// The level as FolderListing builds it from what is known.
 		Ordered ordered = readmes.get(path);
@@ -1214,7 +1218,7 @@ final class FolderSource {
 		String key = files.get(page.name()).path().toString();
 		return new Ordered(from, page.intro() != null
 				? new Listing.Intro(page.intro(), key)
-				: null, page.sections(), key, page.called());
+				: null, page.sections(), key);
 	}
 
 	// Asked of one file: a storage moves all of a folder's or none.
