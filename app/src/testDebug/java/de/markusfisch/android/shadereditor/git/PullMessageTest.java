@@ -1,11 +1,9 @@
 package de.markusfisch.android.shadereditor.git;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
-import android.os.Looper;
 import android.view.View;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -19,12 +17,10 @@ import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
-import org.robolectric.shadows.ShadowPausedLooper;
 
 import java.io.File;
 import java.nio.file.Files;
 import java.util.concurrent.Semaphore;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -74,7 +70,7 @@ public class PullMessageTest {
 			library.project().close();
 			opened = true;
 		});
-		until(() -> opened);
+		until("the library", () -> opened);
 
 		File there = temporary.newFolder("there");
 		File here = new File(git.library, "sky");
@@ -94,23 +90,12 @@ public class PullMessageTest {
 		Snackbar going = git.pull.bar;
 		View cancel = going.getView().findViewById(
 				com.google.android.material.R.id.snackbar_action);
-		until(() -> git.pull.bar != going);
+		until("another bar", () -> git.pull.bar != going);
 		cancel.performClick();
 		cancelled.release();
-		until(() -> readAgain);
+		until("the files read again", () -> readAgain);
 		assertEquals("a there", Files.readString(
 				new File(here, "a.frag").toPath()));
-	}
-
-	// Runs what is posted to the main thread, as it comes.
-	private static void until(BooleanSupplier happened) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				shadowOf(Looper.getMainLooper());
-		while (!happened.getAsBoolean()) {
-			main.poll(20_000);
-			assertFalse("nothing comes any more", main.isIdle());
-			main.runOneTask();
-		}
 	}
 
 	private static void commit(Git author, File folder, String text)

@@ -1,19 +1,15 @@
 package de.markusfisch.android.shadereditor.project;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
-import android.os.Looper;
-
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
-import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
-import org.robolectric.shadows.ShadowPausedLooper;
 
 import android.app.Application;
 
@@ -21,7 +17,6 @@ import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 
@@ -49,15 +44,7 @@ public class CopyBesideTest {
 		field.set(null, null);
 		projects = new Projects(RuntimeEnvironment.getApplication());
 		projects.openLibrary(library -> project = library.project());
-		until(() -> project != null);
-	}
-
-	private static void until(BooleanSupplier done) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				Shadows.shadowOf(Looper.getMainLooper());
-		for (main.idle(); !done.getAsBoolean(); main.idle()) {
-			main.poll(0);
-		}
+		until("the project opened", () -> project != null);
 	}
 
 	private void change(ProjectStore.Change[] done,
@@ -65,7 +52,7 @@ public class CopyBesideTest {
 		done[0] = null;
 		projects.change(projects.libraryKey(), change,
 				made -> done[0] = made);
-		until(() -> done[0] != null);
+		until("the answer", () -> done[0] != null);
 	}
 
 	private String read(String path) {
@@ -100,13 +87,13 @@ public class CopyBesideTest {
 				problem -> kept[0] = true);
 		projects.setFrameRateLimit(ProjectPath.of(entry), 30,
 				problem -> kept[1] = true);
-		until(() -> kept[0] && kept[1]);
+		until("both kept", () -> kept[0] && kept[1]);
 
 		Projects.Beside[] told = {null};
 		projects.copyBeside(project.moment(), projects.libraryKey(),
 				ProjectPath.of(from), ProjectPath.of(to), folder,
 				UniformTable.builtins(), beside -> told[0] = beside);
-		until(() -> told[0] != null);
+		until("what is told", () -> told[0] != null);
 		assertNull(told[0].problem());
 	}
 
@@ -125,7 +112,7 @@ public class CopyBesideTest {
 		assertEquals(SHADER.replace("0.25", "0.75"), read(entry));
 		Projects.Looks[] looks = {null};
 		projects.looks(ProjectPath.of(entry), got -> looks[0] = got);
-		until(() -> looks[0] != null);
+		until("the looks", () -> looks[0] != null);
 		assertEquals(new Projects.Looks(0.5f, 30), looks[0]);
 	}
 
