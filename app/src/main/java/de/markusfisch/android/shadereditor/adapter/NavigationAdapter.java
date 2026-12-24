@@ -179,6 +179,17 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		};
 	}
 
+	/**
+	 * Keep the views of a whole screen of rows for the next time list comes
+	 * into sight: where it goes with them, making them anew is most of what
+	 * that takes.
+	 */
+	public static void keepRows(@NonNull RecyclerView list) {
+		for (int type : new int[]{ROW, TILE}) {
+			list.getRecycledViewPool().setMaxRecycledViews(type, 32);
+		}
+	}
+
 	/** Takes what reads the images rows stand for. */
 	public void setImages(@Nullable Images images) {
 		this.images = images;

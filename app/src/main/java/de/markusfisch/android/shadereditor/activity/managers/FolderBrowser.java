@@ -1100,6 +1100,7 @@ final class FolderBrowser {
 		recyclerView.addItemDecoration(new TileGaps());
 		if (page != null) {
 			page.take(recyclerView, adapter);
+			NavigationAdapter.keepRows(recyclerView);
 		} else {
 			recyclerView.setAdapter(adapter);
 		}

@@ -197,6 +197,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		list.setVerticalScrollBarEnabled(false);
 		list.setNestedScrollingEnabled(side == made);
 		list.setAdapter(new ConcatAdapter(new ConcatAdapter.Config.Builder()
+				.setIsolateViewTypes(false)
 				.setStableIdMode(ConcatAdapter.Config.StableIdMode
 						.SHARED_STABLE_IDS)
 				.build(), new PageRows.Fixed(made.head, 1), rows,

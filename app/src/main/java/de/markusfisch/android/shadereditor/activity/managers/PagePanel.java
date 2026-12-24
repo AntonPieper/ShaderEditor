@@ -100,6 +100,7 @@ final class PagePanel implements ListHolder, ShaderSheet.PageHost {
 	@Override
 	public void onShader() {
 		list.arrives();
+		list.bindAnew();
 	}
 
 	@Override
@@ -114,6 +115,8 @@ final class PagePanel implements ListHolder, ShaderSheet.PageHost {
 		}
 		SoftKeyboard.hide(activity, rows);
 		list.arrives();
+		// Before the rows are laid out, so that it is done once.
+		list.bindAnew();
 	}
 
 	@Override

@@ -202,6 +202,7 @@ final class DrawerPanel implements ListHolder {
 		SoftKeyboard.hide(activity, rows);
 		list.arrives();
 		list.showSelected();
+		list.bindAnew();
 	}
 
 	// Android gives the focus to the code whenever none is set; while the

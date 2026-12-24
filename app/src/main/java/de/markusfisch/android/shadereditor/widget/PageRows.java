@@ -392,12 +392,11 @@ public final class PageRows extends KeptFocusLayout {
 	static final class Fixed
 			extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 		private final View view;
-		private final long id;
+		private final int id;
 
-		// No row of the list has an id that small.
 		Fixed(@NonNull View view, int id) {
 			this.view = view;
-			this.id = Long.MIN_VALUE + id;
+			this.id = id;
 			setHasStableIds(true);
 		}
 
@@ -406,9 +405,16 @@ public final class PageRows extends KeptFocusLayout {
 			return 1;
 		}
 
+		// No row of the list has an id that small.
 		@Override
 		public long getItemId(int position) {
-			return id;
+			return Long.MIN_VALUE + id;
+		}
+
+		// Nor a type that large.
+		@Override
+		public int getItemViewType(int position) {
+			return Integer.MAX_VALUE - id;
 		}
 
 		@NonNull

@@ -549,15 +549,18 @@ public class NavigationDrawer implements ShaderList {
 		loadRecent();
 	}
 
-	/**
-	 * The file in the editor comes into sight, once, and faces let go when
-	 * the list went are asked for again. Not under a finger: both move or
-	 * make its rows anew.
-	 */
+	/** The file in the editor comes into sight, once. Not under a finger. */
 	void showSelected() {
 		if (aligned.scrolls()) {
 			browser.scrollToSelected();
 		}
+	}
+
+	/**
+	 * Faces let go when the list went are asked for again. Not under a
+	 * finger: it makes the rows anew.
+	 */
+	void bindAnew() {
 		RecyclerView.Adapter<?> rows = browser.list().getAdapter();
 		if (rows != null) {
 			rows.notifyDataSetChanged();
