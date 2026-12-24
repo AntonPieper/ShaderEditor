@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The hairline on top goes with the bar. Search and the menu stay at
+	the end; New and Open are before them, one under the other where
+	they do not fit side by side, so no label is cut. While a file is
+	searched for, the field is in the buttons' place. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/navigation_bar"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:background="@drawable/navigation_bar"
+	android:minHeight="@dimen/navigation_bar_height"
+	android:paddingStart="@dimen/navigation_bar_padding"
+	android:paddingEnd="4dp">
+
+	<LinearLayout
+		android:id="@+id/navigation_actions"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_gravity="center_vertical"
+		android:gravity="center_vertical"
+		android:orientation="horizontal">
+
+		<de.markusfisch.android.shadereditor.widget.FlowLayout
+			android:id="@+id/navigation_choices"
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_weight="1">
+
+			<com.google.android.material.button.MaterialButton
+				android:id="@+id/navigation_new"
+				style="@style/Widget.ShaderEditor.Button.Icon"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginEnd="4dp"
+				android:paddingEnd="16dp"
+				android:text="@string/nav_new"
+				app:icon="@drawable/ic_add" />
+
+			<com.google.android.material.button.MaterialButton
+				android:id="@+id/navigation_open"
+				style="@style/Widget.ShaderEditor.Button.TonalButton"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:contentDescription="@string/nav_open"
+				android:paddingStart="16dp"
+				android:paddingEnd="8dp"
+				android:text="@string/nav_open"
+				app:icon="@drawable/ic_arrow_drop_down"
+				app:iconGravity="end" />
+		</de.markusfisch.android.shadereditor.widget.FlowLayout>
+
+		<!-- Where nothing can be made, as in Explore, the field stands
+			in the buttons' place and opens the same search -->
+		<TextView
+			android:id="@+id/navigation_search_hint"
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_marginEnd="4dp"
+			android:layout_weight="1"
+			android:background="@drawable/navigation_search_field"
+			android:drawablePadding="12dp"
+			android:gravity="center_vertical"
+			android:minHeight="@dimen/se_tap_target"
+			android:paddingHorizontal="12dp"
+			android:text="@string/nav_search_hint"
+			android:textAppearance="?attr/textAppearanceBodyLarge"
+			android:textColor="?attr/colorOnSurfaceVariant"
+			android:visibility="gone"
+			app:drawableStartCompat="@drawable/ic_search"
+			app:drawableTint="?attr/colorOnSurface" />
+
+		<ImageButton
+			android:id="@+id/navigation_search"
+			android:layout_width="@dimen/se_tap_target"
+			android:layout_height="@dimen/se_tap_target"
+			android:background="?attr/selectableItemBackgroundBorderless"
+			android:contentDescription="@string/nav_search_hint"
+			android:src="@drawable/ic_search"
+			app:tint="?attr/colorOnSurface" />
+
+		<ImageButton
+			android:id="@+id/navigation_menu"
+			android:layout_width="@dimen/se_tap_target"
+			android:layout_height="@dimen/se_tap_target"
+			android:background="?attr/selectableItemBackgroundBorderless"
+			android:contentDescription="@string/menu_btn"
+			android:src="@drawable/ic_more_vert"
+			app:tint="?attr/colorOnSurface" />
+	</LinearLayout>
+
+	<!-- In the buttons' place while a file is searched for, right
+		above the keyboard -->
+	<LinearLayout
+		android:id="@+id/navigation_search_bar"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:layout_gravity="center_vertical"
+		android:gravity="center_vertical"
+		android:orientation="horizontal"
+		android:visibility="gone">
+
+		<ImageButton
+			android:id="@+id/navigation_search_close"
+			android:layout_width="@dimen/se_tap_target"
+			android:layout_height="@dimen/se_tap_target"
+			android:background="?attr/selectableItemBackgroundBorderless"
+			android:contentDescription="@string/nav_search_close"
+			android:src="@drawable/ic_close"
+			app:tint="?attr/colorOnSurface" />
+
+		<EditText
+			android:id="@+id/navigation_search_field"
+			android:layout_width="0dp"
+			android:layout_height="wrap_content"
+			android:layout_marginVertical="4dp"
+			android:layout_marginEnd="4dp"
+			android:layout_weight="1"
+			android:background="@drawable/navigation_search_field"
+			android:hint="@string/nav_search_hint"
+			android:imeOptions="actionGo|flagNoExtractUi"
+			android:importantForAutofill="no"
+			android:inputType="text|textNoSuggestions|textVisiblePassword"
+			android:minHeight="@dimen/se_tap_target"
+			android:paddingHorizontal="12dp"
+			android:singleLine="true"
+			android:textAppearance="?attr/textAppearanceBodyLarge"
+			android:textColor="?attr/colorOnSurface"
+			android:textColorHint="?attr/colorOnSurfaceVariant" />
+	</LinearLayout>
+</FrameLayout>

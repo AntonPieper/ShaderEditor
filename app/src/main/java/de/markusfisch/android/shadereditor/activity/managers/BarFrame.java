@@ -6,7 +6,6 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.google.android.material.snackbar.Snackbar;
@@ -49,6 +48,7 @@ public final class BarFrame implements Frame {
 	private final ExtraKeysManager extraKeysManager;
 	private final ShaderViewManager shaderViewManager;
 	private final TouchThruDrawerLayout drawerLayout;
+	private final ListHolder shaders;
 	private final ShaderSheet sheet;
 	private final CodeLayer code;
 	private final BarFoot foot;
@@ -75,7 +75,9 @@ public final class BarFrame implements Frame {
 		this.editorFragment = editorFragment;
 		this.extraKeysManager = extraKeysManager;
 		this.shaderViewManager = shaderViewManager;
+		DrawerPanel.holdScreen(activity);
 		drawerLayout = activity.findViewById(R.id.drawer_layout);
+		shaders = new DrawerPanel(activity);
 		statusbar = activity.findViewById(R.id.statusbar);
 		activity.findViewById(R.id.toolbar).setVisibility(View.GONE);
 		statusbar.setVisibility(View.VISIBLE);
@@ -97,7 +99,7 @@ public final class BarFrame implements Frame {
 			public void onFront(boolean sheet) {
 				code.setUnder(sheet);
 				if (sheet) {
-					drawerLayout.closeDrawers();
+					shaders.close();
 				}
 			}
 
@@ -182,9 +184,15 @@ public final class BarFrame implements Frame {
 		foot.showTools();
 	}
 
-	/** Open the drawer. */
+	/** Return what holds the list of all shaders. */
+	@NonNull
+	ListHolder shaders() {
+		return shaders;
+	}
+
+	/** Open the list of all shaders. */
 	public void openShaders() {
-		overCode(() -> drawerLayout.openDrawer(GravityCompat.START));
+		overCode(shaders::open);
 	}
 
 	/** Run what shows something over the code: Full screen ends first. */
@@ -379,7 +387,7 @@ public final class BarFrame implements Frame {
 	@Override
 	public void closeTop() {
 		sheet.close();
-		drawerLayout.closeDrawers();
+		shaders.close();
 	}
 
 	@Override
