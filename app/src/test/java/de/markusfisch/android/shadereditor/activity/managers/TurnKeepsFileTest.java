@@ -326,8 +326,10 @@ public class TurnKeepsFileTest {
 	}
 
 	private boolean hidesFirstLine() {
-		return ReflectionHelpers.<Boolean>callInstanceMethod(
-				screen.get().findViewById(R.id.code_view), "hides",
+		View view = screen.get().findViewById(R.id.code_view);
+		// As before each frame, which is when the pages come in.
+		view.computeScroll();
+		return ReflectionHelpers.<Boolean>callInstanceMethod(view, "hides",
 				ClassParameter.from(int.class, 0));
 	}
 
