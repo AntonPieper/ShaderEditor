@@ -432,7 +432,8 @@ public final class ShaderEngine {
 	}
 
 	// GL thread, before the context goes, as when the view pauses: takes
-	// the state of a shader with a past, for a build in the next context.
+	// the state of a shader with a past, or of any while paused, for a build
+	// in the next context.
 	public void keepState() {
 		var build = shaders.current();
 		var revision = shaders.currentRevision();

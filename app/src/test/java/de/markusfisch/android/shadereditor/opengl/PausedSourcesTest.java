@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -90,6 +91,36 @@ public class PausedSourcesTest {
 		assertEquals(0, open());
 		pause(false);
 		assertEquals(1, open());
+	}
+
+	// Leaving the app under a pause and coming back: the camera's texture
+	// is new and empty, so the picture itself is kept.
+	@Test
+	public void aPausedCameraPictureComesBackWithoutTheCamera() {
+		run(CAMERA);
+		pause(true);
+		int output = device.draws.stream()
+				.filter(draw -> draw.framebuffer() != 0)
+				.reduce((first, last) -> last).get().target();
+		var pixels = new float[8 * 4 * 4];
+		for (int i = 0; i < pixels.length; ++i) {
+			pixels[i] = i % 2;
+		}
+		device.texels.put(output, pixels);
+
+		engine.keepState();
+		engine.onContextLost();
+		start();
+		int from = device.draws.size();
+		engine.drawFrame();
+
+		// Only shown, not drawn from the empty camera.
+		assertEquals(from + 1, device.draws.size());
+		var shown = device.draws.get(from);
+		assertEquals(0, shown.framebuffer());
+		assertArrayEquals(pixels, device.texels.get(
+				shown.units().values().iterator().next()), 0f);
+		assertEquals(0, open());
 	}
 
 	private void start() {
