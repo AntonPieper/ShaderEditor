@@ -52,7 +52,7 @@ public class CommunityRemoveTest {
 		Shadows.shadowOf(RuntimeEnvironment.getApplication())
 				.grantPermissions(Manifest.permission.INTERNET);
 		screen = screens.build(MainActivity.class).setup();
-		idle();
+		Screens.awaitFirstFile(screen);
 	}
 
 	private static void idle() {
