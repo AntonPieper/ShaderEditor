@@ -993,7 +993,6 @@
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">Klassisch</string>
 	<!-- What a screen reader says of a row's place among those shown -->
-	<string name="step_position">%1$d von %2$d</string>
 	<string name="adjust">Anpassen</string>
 	<string name="adjust_changed">Anpassen · geändert</string>
 	<string name="controls_reset_all">Alles zurück</string>

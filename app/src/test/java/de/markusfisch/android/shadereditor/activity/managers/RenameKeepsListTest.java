@@ -16,7 +16,6 @@ import org.robolectric.Shadows;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 
@@ -24,6 +23,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Latest;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -61,10 +61,9 @@ public class RenameKeepsListTest {
 	// the file was written may still be what is known.
 	private static boolean walked(String key, String path) {
 		var known = Kept.of(key).known;
-		OpenedFrom.Entry entry = new OpenedFrom.Entry(key, path);
-		return known != null && new OpenedFrom(OpenedFrom.Kind.RECENT, null,
-				List.of(entry)).read(Collections.singletonMap(key, known))
-				.get(key).contains(path);
+		Latest latest = known != null ? Latest.of(known) : null;
+		return latest != null && latest.all().stream()
+				.anyMatch(shader -> shader.path().equals(path));
 	}
 
 	// The folder's list is of what is in the folder.

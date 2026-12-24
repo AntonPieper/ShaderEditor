@@ -10,7 +10,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -214,11 +213,10 @@ public final class DocsSheet {
 		dialog.dismiss();
 	}
 
-	// Each where it is not null. Where the three do not fit side by side,
-	// as at the largest text sizes, they stand one under the other.
+	// Each where it is not null.
 	public void setActions(@Nullable String goTo, @Nullable Runnable onGoTo,
 			@Nullable Runnable uses, @Nullable Runnable rename) {
-		LinearLayout row = view.findViewById(R.id.docs_actions);
+		View row = view.findViewById(R.id.docs_actions);
 		Runnable go = goTo != null ? onGoTo : null;
 		TextView button = row.findViewById(R.id.docs_go_to);
 		button.setText(goTo);
@@ -227,26 +225,6 @@ public final class DocsSheet {
 		bind(row.findViewById(R.id.docs_rename), rename);
 		row.setVisibility(go != null || uses != null ||
 				rename != null ? View.VISIBLE : View.GONE);
-		row.addOnLayoutChangeListener((v, left, top, right, bottom,
-				oldLeft, oldTop, oldRight, oldBottom) -> {
-			int wide = 0;
-			for (int i = 0; i < row.getChildCount(); ++i) {
-				View child = row.getChildAt(i);
-				if (child.getVisibility() == View.VISIBLE) {
-					child.measure(View.MeasureSpec.UNSPECIFIED,
-							View.MeasureSpec.UNSPECIFIED);
-					wide += child.getMeasuredWidth() + ((ViewGroup
-							.MarginLayoutParams) child.getLayoutParams())
-							.getMarginEnd();
-				}
-			}
-			int orientation = wide > right - left
-					? LinearLayout.VERTICAL
-					: LinearLayout.HORIZONTAL;
-			if (row.getOrientation() != orientation) {
-				row.post(() -> row.setOrientation(orientation));
-			}
-		});
 	}
 
 	private void bind(@NonNull View button, @Nullable Runnable action) {

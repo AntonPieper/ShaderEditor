@@ -81,9 +81,21 @@ public final class LibraryBackup {
 	// The one of the settings screen in front.
 	@Nullable
 	private static LibraryBackup front;
-	// The screen an import was started from outside the settings.
+	// The screen there is outside the settings.
 	@NonNull
-	private static WeakReference<Activity> asker = new WeakReference<>(null);
+	private static WeakReference<Activity> screen = new WeakReference<>(null);
+	// The dialog's words until it is answered: a screen that is turned
+	// takes its dialog with it, and the next one shows them again.
+	@Nullable
+	private static Told untold;
+	// What was last put on a screen, and on which.
+	@Nullable
+	private static Told onScreen;
+	@NonNull
+	private static WeakReference<Activity> askedOn = new WeakReference<>(null);
+
+	private record Told(@Nullable String title, @NonNull String message) {
+	}
 
 	// Told after an import, from wherever it was started: the drawer of
 	// the screen there is.
@@ -137,6 +149,7 @@ public final class LibraryBackup {
 					}
 				});
 		front = this;
+		MAIN.post(LibraryBackup::showUntold);
 	}
 
 	void destroy() {
@@ -145,9 +158,16 @@ public final class LibraryBackup {
 		}
 	}
 
-	/** Tell listener from now on that the library has imported files. */
-	public static void setOnImported(@NonNull Runnable listener) {
+	/**
+	 * Tell listener from now on that the library has imported files, and
+	 * on activity, the screen there is, what an import did, also one that
+	 * was not answered on the screen before.
+	 */
+	public static void setOnImported(@NonNull Activity activity,
+			@NonNull Runnable listener) {
 		imported = listener;
+		screen = new WeakReference<>(activity);
+		MAIN.post(LibraryBackup::showUntold);
 	}
 
 	/** No longer, unless another took its place. */
@@ -209,7 +229,7 @@ public final class LibraryBackup {
 	 */
 	public static void importFile(@NonNull Activity activity,
 			@NonNull Uri uri) {
-		asker = new WeakReference<>(activity);
+		screen = new WeakReference<>(activity);
 		read(activity.getApplicationContext(), uri, false);
 	}
 
@@ -344,10 +364,13 @@ public final class LibraryBackup {
 						more.append("\n\n").append(context.getString(
 								R.string.library_qualities_not_kept));
 					}
-					end(context, title, context.getString(
-							R.string.library_imported,
-							imported.shaders(), imported.files(),
-							imported.there()), more.toString());
+					// A dialog also with nothing more to say: a line is
+					// gone before one looks again after a long import.
+					String first = context.getString(
+							R.string.library_imported, imported.shaders(),
+							imported.files(), imported.there());
+					end(context, title, first,
+							more.length() > 0 ? more.toString() : null);
 				}));
 	}
 
@@ -396,27 +419,61 @@ public final class LibraryBackup {
 	// One plain sentence is a line at the bottom. A failure, which
 	// names its reason, and a result with more to say are a dialog:
 	// a line at the bottom is cut after its second line. Without a
-	// screen, the first sentence as a notice of the system.
+	// screen, the first sentence as a notice of the system; a dialog's
+	// words then wait for the next screen.
 	private static void tell(@NonNull Context context, @Nullable String title,
 			@NonNull String first, @Nullable String more) {
+		if (more != null && more.isEmpty()) {
+			Activity activity = present();
+			if (activity != null) {
+				Message.show(activity, first);
+				return;
+			}
+		} else {
+			untold = new Told(title, first + (more != null ? more : ""));
+			if (showUntold()) {
+				return;
+			}
+		}
+		Toast.makeText(context, first, Toast.LENGTH_LONG).show();
+	}
+
+	// The screen something can be shown on now.
+	@Nullable
+	private static Activity present() {
 		LibraryBackup shown = front;
 		Activity activity = shown != null && shown.fragment.isAdded()
-				? shown.fragment.requireActivity()
-				: asker.get();
-		if (activity != null && activity.isFinishing()) {
-			activity = null;
+				? shown.fragment.requireActivity() : null;
+		if (activity == null || activity.isFinishing() ||
+				activity.isDestroyed()) {
+			activity = screen.get();
 		}
+		return activity == null || activity.isFinishing() ||
+				activity.isDestroyed() ? null : activity;
+	}
+
+	// Whether what waits to be answered is on a screen.
+	private static boolean showUntold() {
+		Told told = untold;
+		Activity activity = told != null ? present() : null;
 		if (activity == null) {
-			Toast.makeText(context, first, Toast.LENGTH_LONG).show();
-		} else if (more != null && more.isEmpty()) {
-			Message.show(activity, first);
-		} else {
+			return false;
+		}
+		if (told != onScreen || activity != askedOn.get()) {
+			onScreen = told;
+			askedOn = new WeakReference<>(activity);
 			new MaterialAlertDialogBuilder(activity)
-					.setTitle(title)
-					.setMessage(first + (more != null ? more : ""))
+					.setTitle(told.title())
+					.setMessage(told.message())
 					.setPositiveButton(android.R.string.ok, null)
+					.setOnDismissListener(dialog -> {
+						if (untold == told) {
+							untold = null;
+						}
+					})
 					.show();
 		}
+		return true;
 	}
 
 	/** Where an export is written to, opened on the queue. */

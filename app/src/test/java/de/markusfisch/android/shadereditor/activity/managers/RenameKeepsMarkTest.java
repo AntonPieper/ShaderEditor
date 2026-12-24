@@ -88,8 +88,11 @@ public class RenameKeepsMarkTest {
 		NavigationDrawer.Host host =
 				ReflectionHelpers.getField(drawer, "host");
 		host.onOpenFile(key, ProjectPath.of("one.frag"), false, null, null);
+		// That file, not the one of the first start: its coming turns the
+		// drawer to its folder.
 		until("one.frag", () -> ReflectionHelpers.getField(library, "open")
-				instanceof ProjectFile);
+				instanceof ProjectFile file &&
+				file.getPath().toString().equals("one.frag"));
 		browser = ReflectionHelpers.getField(drawer, "browser");
 		drawer.reread(key);
 		browser.go(Level.folder(key, "fx"));
