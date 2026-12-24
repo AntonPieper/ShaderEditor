@@ -339,7 +339,6 @@ public class FileRecordTest {
 		record.recover(new Journal.Header(record.path, "r1", true, "r1"),
 				FileTexts.Found.SAME, "r1");
 		assertTrue(record.edited());
-		assertTrue(record.kept());
 		assertTrue(record.journaled());
 		assertNull(record.flush());
 
@@ -348,7 +347,6 @@ public class FileRecordTest {
 		record.end(check);
 
 		assertFalse(record.edited());
-		assertFalse(record.kept());
 		assertTrue(record.needed());
 		FileRecord.Flush remove = record.flush();
 		assertTrue(remove.removes());
@@ -366,10 +364,13 @@ public class FileRecordTest {
 
 		record.orphan();
 
-		// Not deleted elsewhere: nothing to consent to, a save makes it.
-		assertNull(record.conflict());
+		// No save makes the file again until the user keeps the text.
+		assertEquals("the file was deleted", record.conflict());
+		assertTrue(record.decides());
 		assertNull(record.base());
 		assertEquals("typed stored", record.flush().text().toString());
+		record.consent(null);
+		assertNull(record.conflict());
 	}
 
 	private void open(String text, String revision) {
