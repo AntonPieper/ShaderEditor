@@ -146,16 +146,13 @@ public class ToolbarSpaceTest {
 	}
 
 	@Test
-	public void aCompactPassChipCountsWithItsNameAndPadding() {
-		// "blur.frag" 60 wide, the compact chip 48 and 20 of padding
-		// short of its named form: 128 with the name.
-		int chip = 48 + ToolbarSpace.grows(60, 0, 120, 20);
+	public void aPassChipCountsWithItsName() {
+		// "blur.frag" 60 wide, shown as 40: the chip of 108 counts as
+		// 128. The title needs 97, Run 52: in 260 Run goes.
+		int chip = 108 + ToolbarSpace.grows(60, 40, 120);
 		assertEquals(128, chip);
-		// The title needs 97, Run 52: in 260 the pass's chip and the
-		// title leave Run no room, so Run goes; without the padding
-		// counted it would stay (260 - 108 - 52 = 100 >= 97).
 		assertEquals(1, ToolbarSpace.away(260 - chip, 97, 52));
-		// A long name counts up to most; a named chip takes no padding.
-		assertEquals(20, ToolbarSpace.grows(300, 100, 120, 0));
+		// A long name counts up to most.
+		assertEquals(20, ToolbarSpace.grows(300, 100, 120));
 	}
 }

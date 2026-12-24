@@ -1,10 +1,12 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.app.Dialog;
 import android.app.WallpaperManager;
 import android.content.ComponentName;
 import android.content.DialogInterface;
@@ -149,6 +151,11 @@ public class LibraryRemoveTest {
 					}
 
 					@Override
+					public void share(@NonNull String key,
+							@NonNull ProjectPath folder) {
+					}
+
+					@Override
 					public void changed(@NonNull String key,
 							@NonNull ProjectPath path) {
 						changed[0] = true;
@@ -172,12 +179,17 @@ public class LibraryRemoveTest {
 						told.add(message);
 					}
 				});
+		holds.onOffer(actions::sayOffered);
 	}
 
 	private AlertDialog asked() {
 		actions.remove(projects.libraryKey(), project, NOISE);
-		until(() -> ShadowDialog.getLatestDialog() != null);
-		return (AlertDialog) ShadowDialog.getLatestDialog();
+		AlertDialog question = (AlertDialog) ShadowDialog.getLatestDialog();
+		View delete = question.getButton(DialogInterface.BUTTON_POSITIVE);
+		until(delete::isEnabled);
+		// The wallpaper is asked first.
+		until(() -> message(question).contains("main.frag"));
+		return question;
 	}
 
 	private static String message(AlertDialog question) {
@@ -185,17 +197,39 @@ public class LibraryRemoveTest {
 		return message.getText().toString();
 	}
 
+	// The second tap of a double tap on Remove comes down beside it.
 	@Test
-	public void itAsksNamingWhoIncludesItAndDeletesForGood() {
+	public void aTapBesideTheQuestionLeavesItStanding() {
+		open();
+		AlertDialog question = asked();
+
+		assertFalse(Shadows.shadowOf((Dialog) question)
+				.isCancelableOnTouchOutside());
+	}
+
+	// So does Delete's, over the sheet of an image or the drawer's row.
+	@Test
+	public void aTapBesideTheDeleteQuestionLeavesItStanding() {
+		open();
+		actions.delete(projects.libraryKey(), project, NOISE, "noise", true);
+		until(() -> ShadowDialog.getLatestDialog() != null);
+
+		assertFalse(Shadows.shadowOf(ShadowDialog.getLatestDialog())
+				.isCancelableOnTouchOutside());
+	}
+
+	@Test
+	public void itAsksNamingWhoIncludesItAndDeletesItWithUndo() {
 		open();
 		AlertDialog question = asked();
 		String asked = message(question);
-		assertTrue(asked, asked.contains("cannot be undone") &&
+		assertFalse(asked, asked.contains("cannot be undone"));
+		assertTrue(asked,
 				asked.contains("line 1 of main.frag") &&
 				asked.contains("line 1 of glow.glsl"));
 		question.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
 		until(() -> changed[0]);
-		assertEquals(List.of(), told);
+		assertEquals(List.of("noise deleted"), told);
 		assertNull(read("Sun/lib/noise/noise.glsl"));
 		assertNull(read("Sun/lib/noise/.notes"));
 		assertNull(read("Sun/lib/noise/deep/more.glsl"));
@@ -221,7 +255,7 @@ public class LibraryRemoveTest {
 		String asked = message(asked());
 
 		assertTrue(asked, asked.contains(activity.getString(
-				R.string.delete_is_wallpaper)) &&
+				R.string.delete_is_wallpaper) + "\n\n") &&
 				asked.contains("line 1 of main.frag"));
 	}
 
