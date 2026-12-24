@@ -6,11 +6,14 @@ import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import android.graphics.Rect;
+import android.os.Build;
 import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -24,6 +27,7 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
+import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.io.File;
 import java.io.IOException;
@@ -219,6 +223,56 @@ public class OneFullScreenTest {
 		assertEquals(View.GONE, view(R.id.control_panel).getVisibility());
 		assertFalse(isBarShown());
 		assertFalse(view(R.id.full_screen_adjust).isFocused());
+	}
+
+	// Android's bars come with an error, and by a stroke, and on Android 6
+	// the panel need not hear of it: it keeps out of where they are also
+	// while they are hidden.
+	@Test
+	public void doneStaysClearOfAndroidsBarsThatCome() {
+		button().performClick();
+		view(R.id.full_screen_adjust).performClick();
+		fullScreen().setErrors(1);
+		work();
+		assertTrue(isBarShown());
+		assertTrue(view(R.id.control_panel).isShown());
+		// The last the panel hears, though the bars are there by now.
+		view(R.id.control_panel).dispatchApplyWindowInsets(hiddenBars(63));
+		// Laid out here: a frame would send the window's own insets, which
+		// are empty.
+		View decor = screen.get().getWindow().getDecorView();
+		decor.measure(View.MeasureSpec.makeMeasureSpec(decor.getWidth(),
+						View.MeasureSpec.EXACTLY),
+				View.MeasureSpec.makeMeasureSpec(decor.getHeight(),
+						View.MeasureSpec.EXACTLY));
+		decor.layout(0, 0, decor.getWidth(), decor.getHeight());
+		for (int id : new int[]{R.id.control_done, R.id.control_reset}) {
+			View button = view(id);
+			Rect at = new Rect(0, 0, button.getWidth(), button.getHeight());
+			((ViewGroup) decor).offsetDescendantRectToMyCoords(button, at);
+			assertFalse(at.isEmpty());
+			assertTrue(at.bottom <= decor.getHeight() - 63);
+			assertTrue(at.right <= decor.getWidth() - 63);
+		}
+	}
+
+	// A navigation bar of size, below and at the side, that is hidden.
+	private static WindowInsets hiddenBars(int size) {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+			// As Android 6 sends them: nothing taken, the stable ones kept.
+			return ReflectionHelpers.callConstructor(WindowInsets.class,
+					ClassParameter.from(Rect.class, new Rect()),
+					ClassParameter.from(Rect.class, null),
+					ClassParameter.from(Rect.class,
+							new Rect(0, 0, size, size)),
+					ClassParameter.from(boolean.class, false));
+		}
+		return new WindowInsets.Builder()
+				.setInsetsIgnoringVisibility(
+						WindowInsets.Type.navigationBars(),
+						android.graphics.Insets.of(0, 0, size, size))
+				.setVisible(WindowInsets.Type.navigationBars(), false)
+				.build();
 	}
 
 	private static void keysInUse() {
