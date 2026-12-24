@@ -319,6 +319,9 @@ public class DrawerProjectTest extends DrawerOnScreen {
 			throws IOException {
 		start();
 		water();
+		// One taps in the open drawer: a closed one goes to the folder of
+		// the file that comes, as far as it knows that.
+		openDrawer();
 		enter("Water");
 		Kept kept = Kept.of(browser.folder().key());
 		CountDownLatch walk = new CountDownLatch(1);
@@ -351,7 +354,8 @@ public class DrawerProjectTest extends DrawerOnScreen {
 			// The last tap counts.
 			shown("Glow").performClick();
 			shown("Pond").performClick();
-			listed();
+			Screens.until("it runs", () -> "Water/Pond/wide.frag".equals(
+					open()));
 		} finally {
 			walk.countDown();
 		}

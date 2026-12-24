@@ -57,6 +57,10 @@ abstract class DrawerOnScreen {
 		browser = ReflectionHelpers.getField(drawer, "browser");
 		library = UserFilesProvider.getUserFilesDir(screen);
 		now = System.currentTimeMillis();
+		openDrawer();
+	}
+
+	void openDrawer() {
 		ReflectionHelpers.<BarFrame>getField(screen, "frame").shaders()
 				.open();
 		work();

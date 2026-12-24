@@ -401,9 +401,10 @@ public class ScreensFitTest {
 		screen.windowFocusChanged(true);
 		Screens.awaitFirstFile(screen);
 		insets();
-		// The shader of the folder Sunset, chosen as anyone would.
+		// The shader of the folder Sunset, chosen as anyone would: in the
+		// page by its tile, as Last opened has only what was opened there.
 		drawer();
-		tap("main.frag");
+		tap(portrait ? "Sunset" : "main.frag");
 		await(() -> find(v -> v instanceof CodeView &&
 				text((CodeView) v).contains("WEATHER")));
 		state.way.go(this);

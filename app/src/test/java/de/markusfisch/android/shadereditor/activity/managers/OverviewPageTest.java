@@ -18,6 +18,9 @@ import android.widget.TextView;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import com.google.android.material.snackbar.Snackbar;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -84,16 +87,19 @@ public class OverviewPageTest {
 		insets(48, 0);
 		settle();
 		if (loose > 0) {
-			if (loose > 1) {
-				open("s1.frag");
-			}
 			open("s0.frag");
+		}
+		if (loose > 1) {
+			open("s1.frag");
 			Screens.until("Last opened", () -> view(R.id.sheet_seen_head)
 					.getVisibility() == View.VISIBLE);
 		}
-		// Nothing here draws a shader, which a message says over all.
-		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
-				Duration.ofSeconds(5));
+		// A message of the start lies over the page until it is read.
+		if (screen.get().getWindow().getDecorView().getTag(
+				R.id.message_kept) instanceof Snackbar bar) {
+			bar.dismiss();
+			settle();
+		}
 	}
 
 	private static void shader(File file) throws IOException {
@@ -558,6 +564,40 @@ public class OverviewPageTest {
 		assertClosed();
 	}
 
+	// Another app put it there while the page was closed.
+	@Test
+	public void whatCameMeanwhileIsListed() throws IOException {
+		start(2);
+		list();
+		view(R.id.bar_code).performClick();
+		settle();
+		shader(new File(library, "new.frag"));
+		list();
+		assertTrue(browser().rows().stream().anyMatch(row ->
+				row.name().equals("new.frag")));
+	}
+
+	// The first row the keys come to is one of the list in sight, and not
+	// the shader's buttons, which the list would follow.
+	@Test
+	public void theKeysComeToTheListWhereItStands() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		start(200);
+		listTop();
+		assertTrue(rows().hasFocus());
+		assertAtList("with keys");
+		rows().scrollBy(0, dp(1500));
+		settle();
+		int row = first();
+		view(R.id.bar_code).performClick();
+		settle();
+		assertFalse(rows().hasFocus());
+		list();
+		assertEquals(row, first());
+		assertTrue(rows().hasFocus());
+		assertFalse(view(R.id.sheet_rest).hasFocus());
+	}
+
 	// Last opened stands once, above the list.
 	@Test
 	public void lastOpenedStandsOnce() throws IOException {
@@ -585,93 +625,6 @@ public class OverviewPageTest {
 			says = says(group.getChildAt(i), text);
 		}
 		return says;
-	}
-
-	// PROBE
-	@Test
-	@Config(qualifiers = "w360dp-h740dp-xhdpi")
-	public void probe() throws IOException {
-		start(60);
-		openShader();
-		tree(page(), "");
-		System.out.println("P " + state());
-		View root = screen.get().getWindow().getDecorView();
-		long down = SystemClock.uptimeMillis();
-		touch(root, down, MotionEvent.ACTION_DOWN, dp(60), dp(600));
-		targets("P");
-		for (int i = 1; i <= 12; ++i) {
-			frames(1);
-			touch(root, down, MotionEvent.ACTION_MOVE, dp(60), dp(600 - i * 28));
-			System.out.println("P " + i + " " + state());
-		}
-		touch(root, down, MotionEvent.ACTION_UP, dp(60), dp(264));
-		for (int i = 0; i < 40; ++i) {
-			frames(1);
-			System.out.println("P up " + i + " " + state());
-		}
-	}
-
-	@Test
-	public void probeEnd() throws IOException {
-		start(0);
-		list();
-		System.out.println("Q " + state());
-		for (int i = 0; i < 3; ++i) {
-			rows().scrollBy(0, dp(400));
-			System.out.println("Q " + state());
-			Shadows.shadowOf(Looper.getMainLooper()).idle();
-			System.out.println("Q " + state());
-			tree(rows(), "");
-		}
-		targets("Q");
-		start2();
-		browser().go(Level.folder(browser().level().key(), "Many"));
-		for (int i = 0; i < 20; ++i) {
-			frames(1);
-			System.out.println("Q " + rows().getId() + " " + rows().getTranslationX() + " " + state());
-			Screens.finish(ReflectionHelpers.getField(field(field(
-					screen.get(), "screen"), "drawer"), "listings"));
-		}
-	}
-
-	private void start2() {
-		listTop();
-		View root = screen.get().getWindow().getDecorView();
-		for (int n = 0; n < 2; ++n) {
-			long down = SystemClock.uptimeMillis();
-			touch(root, down, MotionEvent.ACTION_DOWN, dp(60), dp(700));
-			targets("Q");
-			for (int i = 1; i <= 4; ++i) {
-				frames(1);
-				touch(root, down, MotionEvent.ACTION_MOVE, dp(60), dp(700 - i * 100));
-				System.out.println("Q mv" + i + state());
-			}
-			targets("Q");
-			touch(root, down, MotionEvent.ACTION_UP, dp(60), dp(300));
-			for (int i = 0; i < 30; ++i) {
-				frames(1);
-				System.out.println("Q up " + i + " " + state());
-			}
-		}
-	}
-
-	private void targets(String p) {
-		View v = screen.get().getWindow().getDecorView();
-		StringBuilder s = new StringBuilder(p + " to");
-		while (v != null) {
-			s.append(" > ").append(v.getClass().getSimpleName()).append(v.getId() > 0 ? ":" + v.getResources().getResourceEntryName(v.getId()) : "");
-			Object t = v instanceof ViewGroup ? ReflectionHelpers.getField(v, "mFirstTouchTarget") : null;
-			v = t == null ? null : ReflectionHelpers.getField(t, "child");
-		}
-		System.out.println(s);
-	}
-
-	private void tree(View v, String in) {
-		int[] at = new int[2];
-		v.getLocationInWindow(at);
-		String id = v.getId() > 0 ? v.getResources().getResourceEntryName(v.getId()) : "-";
-		System.out.println("T " + in + v.getClass().getSimpleName() + " " + id + " " + at[0] + "," + at[1] + " " + v.getWidth() + "x" + v.getHeight() + " vis " + v.getVisibility() + " a " + v.getAlpha() + (v.isClickable() ? " click" : ""));
-		if (v instanceof ViewGroup g && in.length() < 7) for (int i = 0; i < g.getChildCount(); ++i) tree(g.getChildAt(i), in + " ");
 	}
 
 	private void assertAtShader() {

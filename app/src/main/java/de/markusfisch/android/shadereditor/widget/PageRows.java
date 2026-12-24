@@ -201,8 +201,12 @@ public final class PageRows extends KeptFocusLayout {
 		super.scrollToPositionWithOffset(position, offset);
 	}
 
+	// At the shader nothing of the list is gone to: its row would leave.
 	@Override
 	public void scrollToPosition(int position) {
+		if (!page.isAtList()) {
+			return;
+		}
 		begins = false;
 		pending = true;
 		super.scrollToPosition(position);

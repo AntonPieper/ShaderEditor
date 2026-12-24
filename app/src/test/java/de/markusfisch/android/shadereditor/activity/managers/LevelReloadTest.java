@@ -15,8 +15,6 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.ListView;
 
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
-
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -72,8 +70,8 @@ public class LevelReloadTest extends DrawerOnScreen {
 		return shaders;
 	}
 
-	private SwipeRefreshLayout pull() {
-		return screen.findViewById(R.id.navigation_refresh);
+	private boolean isReloading() {
+		return screen.findViewById(R.id.page_reloading).isShown();
 	}
 
 	// The list of the menu of the level, opened.
@@ -127,7 +125,7 @@ public class LevelReloadTest extends DrawerOnScreen {
 		reload();
 		work();
 		assertEquals(List.of("a.frag", "b.frag"), shaders());
-		assertFalse(pull().isRefreshing());
+		assertFalse(isReloading());
 
 		file("Sketch/c.frag", TEXT, 1);
 		reload();
@@ -148,7 +146,7 @@ public class LevelReloadTest extends DrawerOnScreen {
 		held.countDown();
 		work();
 		assertEquals(List.of("a.frag", "b.frag"), shaders());
-		assertFalse(pull().isRefreshing());
+		assertFalse(isReloading());
 	}
 
 	@Test
@@ -189,10 +187,10 @@ public class LevelReloadTest extends DrawerOnScreen {
 
 		// The second while the first is still asking.
 		reload();
-		assertTrue(pull().isRefreshing());
+		assertTrue(isReloading());
 		reload();
 		held.countDown();
-		Screens.until("the answer", () -> !pull().isRefreshing());
+		Screens.until("the answer", () -> !isReloading());
 
 		// With a list that stands, the next says what came.
 		catalog.look(false);
@@ -200,7 +198,7 @@ public class LevelReloadTest extends DrawerOnScreen {
 				!catalog.isAsking());
 		int before = asked.get();
 		reload();
-		Screens.until("the answer", () -> !pull().isRefreshing());
+		Screens.until("the answer", () -> !isReloading());
 		assertTrue(said().contains("Nothing new"));
 		assertTrue(asked.get() > before);
 	}

@@ -698,7 +698,6 @@ public class BarFrameTest {
 		assertEquals("grain.glsl", name(R.id.bar_name));
 		openSheet();
 		assertEquals("Sand", name(R.id.sheet_folder));
-		{ View q = ((SheetPage) view(R.id.shader_sheet)).find(R.id.sheet_seen); StringBuilder o = new StringBuilder("SEEN "); for (Object p = q; p instanceof View w; p = w.getParent()) o.append(w.getClass().getSimpleName()).append(w.getId() > 0 ? ":" + w.getResources().getResourceEntryName(w.getId()) : "").append(" v").append(w.getVisibility()).append(" > "); System.out.println(o); }
 		ViewGroup seen = (ViewGroup) view(R.id.sheet_seen);
 		until("the tile", () -> seen.getChildCount() > 0);
 		settle();
