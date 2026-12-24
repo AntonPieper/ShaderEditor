@@ -87,7 +87,7 @@ record PlanSource(
 		}
 		if (tiles != null && version < 300) {
 			errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
-					"tiles= needs #version 300 es in the first line of this " +
+					"where= needs #version 300 es in the first line of this " +
 							"file", tiles.file(), tiles.line()));
 			return null;
 		}

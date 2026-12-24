@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
  * @param target  null unless valid
  * @param output  null unless valid
  * @param draw    null unless valid
- * @param path    the file the line names as a source, initial, size, tiles or sound,
+ * @param path    the file the line names as a source, initial, size, where or sound,
  *                also when other parts are invalid; null when it names
  *                none or the path itself is invalid
  */
@@ -38,8 +38,8 @@ public record HostDirective(
 		List<ProjectDiagnostic> diagnostics) {
 	public static final String MICROPHONE = "microphone";
 	public static final String SOUND = "sound";
-	static final String TILES_KEY = "tiles";
-	/** The uniform in which a pass reads what tiles= names. */
+	static final String WHERE_KEY = "where";
+	/** The uniform in which a pass reads what where= names. */
 	public static final String TILES = "se_tiles";
 	// The sources a word names.
 	/** The pass itself: what its own runs drew. */
@@ -251,7 +251,7 @@ public record HostDirective(
 			"frame", "filter", "min", "mag", "mipmap", "wrap", "output");
 	static final List<String> PASS_KEYS = List.of(
 			"scale", "size", "present", "fps", "steps", "levels", "order",
-			TILES_KEY, "orientation");
+			WHERE_KEY, "orientation");
 	static final List<String> OUTPUT_KEYS = List.of("format", "initial");
 	static final List<String> CONTROL_KEYS = List.of(
 			"min", "max", "choices");
@@ -550,11 +550,11 @@ public record HostDirective(
 				error("order= says how levels= are drawn, write both, " +
 						"for example levels=7 order=up");
 			}
-			String busy = options.get(TILES_KEY);
+			String busy = options.get(WHERE_KEY);
 			ProjectPath tiles = busy != null ? path(busy) : null;
 			name(tiles);
 			if (tiles != null && levels != null && levels > 1) {
-				error("tiles= draws parts of one picture and levels= " +
+				error("where= draws parts of one picture and levels= " +
 						"several pictures, write one of them");
 			}
 			Orientation orientation = choice(options, "orientation",

@@ -296,7 +296,7 @@ Each independently compiled shader file may contain at most one `se pass` direct
                 [fps=integer]
                 [steps=integer]
                 [levels=integer] [order=down|up]
-                [tiles=quoted-path]
+                [where=quoted-path]
                 [orientation=portrait|landscape]
 
 #pragma se output [format=r8|rg8|rgba8|r16f|rg16f|rgba16f|r32f|rg32f|rgba32f]
@@ -345,7 +345,7 @@ All outputs of the pass have all levels, `initial` is stretched into each, and t
 
 What is drawn between two files of a loop belongs to it: a pass that reads one and is read by another is an error that says to name it too, or to read one of them with `frame=previous`. A file it names that is missing is an error; one that nothing reads is not drawn, and the others take turns without it, so a file run alone still runs. A file is in one loop only; a file that names itself, or none, is told to write `steps=`; a `.vert` and a sound take no turns. A loop in which nothing reads a turn before is warned, because every turn draws the same. Held by `LoopTest`, which compares random graphs with this paragraph's rule.
 
-**Where it draws.** `tiles="busy.frag"` names a small pass whose every pixel stands for one tile of this one: the tile is drawn where red is not 0, and elsewhere the picture stays as it was, bit for bit. So a world that rests costs next to nothing (`examples/tiles`). The number of tiles is the size of the small pass, which says it as any pass does, `size="life.frag" scale=0.0625` for tiles of 16x16; a pixel belongs to the tile its middle is in, also where the sizes do not divide. Red may be a float or a whole number. The small pass is drawn before this one, as what an input reads, and its picture of the same frame counts; what this pass drew it reads with `frame=previous`.
+**Where it draws.** `where="busy.frag"` names a small pass whose every pixel stands for one tile of this one: the tile is drawn where red is not 0, and elsewhere the picture stays as it was, bit for bit. So a world that rests costs next to nothing (`examples/tiles`). The number of tiles is the size of the small pass, which says it as any pass does, `size="life.frag" scale=0.0625` for tiles of 16x16; a pixel belongs to the tile its middle is in, also where the sizes do not divide. Red may be a float or a whole number. The small pass is drawn before this one, as what an input reads, and its picture of the same frame counts; what this pass drew it reads with `frame=previous`.
 
 **What rests is the picture drawn last**, by the run before with `steps`, by the turn before in a loop, by the last draw with `fps`. In every run the same tiles are drawn, in a loop those of the turn, if the small pass is in it. A tile that is drawn starts black, `(0,0,0,1)`, so `discard` leaves black there and never what was. All tiles are drawn, whatever the small pass says, in the first draw after a reset, a new size, an edit, a tuned number and a lost context: what is there then is no picture of this shader at this size. The small pass must mark whatever would change a pixel, `time`, a finger and the neighbours its reads reach too: the engine cannot see that a tile was forgotten, and shows it as it was.
 

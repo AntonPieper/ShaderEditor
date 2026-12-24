@@ -81,7 +81,7 @@ _Avoid_: Render target when you mean the Running Shader
 Pass files that are drawn one after the other several times in a frame, said by `se loop` in one of them; each time through is a turn. One pass alone has `steps`, its runs.
 
 **Tile**:
-A part of a target that is drawn or rests as a whole, said by a pixel of the small pass that `tiles=` names, the target's **mask**.
+A part of a target that is drawn or rests as a whole, said by a pixel of the small pass that `where=` names, the target's **mask**.
 _Avoid_: Block, chunk
 
 **History**:

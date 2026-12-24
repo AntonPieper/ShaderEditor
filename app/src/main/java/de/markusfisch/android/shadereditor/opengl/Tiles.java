@@ -12,7 +12,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
-// tiles= (SPEC 5): of a pass only the tiles are drawn whose pixel in the
+// where= (SPEC 5): of a pass only the tiles are drawn whose pixel in the
 // small pass it names, the mask, is not 0 in red; the others keep the
 // picture drawn last. Its textures take turns, so a texture lacks what was
 // drawn since it was drawn into itself: this is what each of them lacks, and
