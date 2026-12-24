@@ -17,7 +17,6 @@ import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
-import androidx.core.widget.NestedScrollView;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -28,6 +27,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
+import de.markusfisch.android.shadereditor.widget.SheetScrollView;
 
 /**
  * The bar at the foot and the sheet it becomes. Material's behaviour leads
@@ -70,7 +70,7 @@ final class ShaderSheet {
 	private final View bar;
 	private final FileNameView barName;
 	private final TextView barLine;
-	private final NestedScrollView scroll;
+	private final SheetScrollView scroll;
 	private final ViewGroup rest;
 	private final View list;
 	private final View signs;
@@ -93,6 +93,11 @@ final class ShaderSheet {
 	// Nothing in it changes its size on the way: that waits for the end.
 	private boolean moving;
 	private final List<Runnable> waiting = new ArrayList<>();
+	// At rest open it reaches up to the signs, so that what is scrolled can
+	// go over the shader; on its way and closed it is as high as it looks.
+	private boolean grown;
+	// How far it was scrolled as it was closed.
+	private int scrolled;
 	private int barHeight;
 	private int below;
 
@@ -169,6 +174,10 @@ final class ShaderSheet {
 			limitHeight();
 			return insets;
 		});
+		// The bar is where the first screen begins, closed as well.
+		sheet.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+				setBarHeight(barHeight));
+		scroll.setOnLetGo(this::grow);
 		showList(kept.list, false);
 		blockWhenClosed();
 	}
@@ -183,6 +192,7 @@ final class ShaderSheet {
 			behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
 			opened(true);
 			blockWhenClosed();
+			grow();
 			host.onRest(true);
 		} else {
 			behavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
@@ -216,7 +226,7 @@ final class ShaderSheet {
 	/** Take the height of the bar, without what Android has below it. */
 	void setBarHeight(int height) {
 		barHeight = height;
-		int peek = height + below;
+		int peek = height + below + scroll.getRoom();
 		if (height > 0 && behavior.getPeekHeight() != peek) {
 			behavior.setPeekHeight(peek);
 		}
@@ -259,6 +269,8 @@ final class ShaderSheet {
 	}
 
 	void close() {
+		scroll.fling(0);
+		scrolled = scroll.getScrollY();
 		to(BottomSheetBehavior.STATE_COLLAPSED);
 	}
 
@@ -314,6 +326,8 @@ final class ShaderSheet {
 			opened(true);
 		}
 		if (!moving) {
+			scrolled = 0;
+			grow();
 			host.onRest(state == BottomSheetBehavior.STATE_EXPANDED);
 		}
 		if (!moving && !waiting.isEmpty()) {
@@ -325,7 +339,19 @@ final class ShaderSheet {
 		}
 	}
 
+	// A finger that is still there would be somewhere else in a new box.
+	private void grow() {
+		if (!moving && !scroll.isHeld() && grown != open) {
+			grown = open;
+			limitHeight();
+		}
+	}
+
 	private void lay(float part) {
+		if (scrolled > 0) {
+			// What was scrolled comes back on the way down.
+			scroll.scrollTo(0, Math.round(scrolled * part));
+		}
 		path.lay(part);
 		host.onPulled(part);
 	}
@@ -364,7 +390,7 @@ final class ShaderSheet {
 
 	private void showList(boolean shown, boolean fades) {
 		kept.list = shown;
-		int top = sheet.getTop();
+		int top = top();
 		if (shown) {
 			content.showActs();
 		}
@@ -384,10 +410,14 @@ final class ShaderSheet {
 		if (fades && !sideways) {
 			// Laid out once at its new height, and moved there.
 			OneShotPreDrawListener.add(sheet, () -> {
-				sheet.setTranslationY(top - sheet.getTop());
+				sheet.setTranslationY(top - top());
 				sheet.animate().translationY(0).setDuration(250);
 			});
 		}
+	}
+
+	private int top() {
+		return sheet.getTop() + scroll.getRoom();
 	}
 
 	// The rest leaves the shader its room, and the list the signs above it.
@@ -396,13 +426,19 @@ final class ShaderSheet {
 			return;
 		}
 		int height = activity.getResources().getDisplayMetrics().heightPixels;
+		int first = Math.round(height * .7f);
+		boolean grows = grown && !kept.list;
 		int most = kept.list
 				? height - signs.getPaddingTop() -
 						close.getLayoutParams().height
-				: Math.round(height * .7f);
+				: grows ? -1 : first;
 		if (behavior.getMaxHeight() != most) {
 			behavior.setMaxHeight(most);
 		}
+		// Before the first layout they are as high as their buttons.
+		int free = Math.max(signs.getHeight(), signs.getPaddingTop() +
+				close.getLayoutParams().height);
+		scroll.setGrown(grows ? free : -1, first);
 		scroll.setMinimumHeight(kept.list ? most : 0);
 	}
 }

@@ -2,7 +2,9 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -12,30 +14,116 @@ import androidx.core.widget.NestedScrollView;
 import de.markusfisch.android.shadereditor.R;
 
 /**
- * What the open sheet scrolls. It is as high as its first screen, up to
- * Last opened: what stands below makes it longer and never higher, so
- * that the sheet and the shader above it stay where they are.
+ * What the open sheet scrolls. Its first screen, up to Last opened, is as
+ * high as it is: what stands below makes it longer and never higher. Grown,
+ * it reaches up to the signs, with room above the first screen through
+ * which nothing is seen or touched but the shader; what is scrolled moves
+ * up through it, and its ground comes along.
  */
 public class SheetScrollView extends NestedScrollView {
+	private Drawable under;
+	private Drawable ground;
+	// What a grown one leaves free above it, less than 0 for not grown, and
+	// the most its first screen may take.
+	private int free = -1;
+	private int most;
+	private boolean held;
+	private Runnable letGo;
+
 	public SheetScrollView(@NonNull Context context,
 			@Nullable AttributeSet attrs) {
 		super(context, attrs);
 	}
 
+	/** Take what is drawn behind it, and, null for none, behind that. */
+	public void setGround(@NonNull Drawable ground, @Nullable Drawable under) {
+		this.ground = ground;
+		this.under = under;
+		invalidate();
+	}
+
+	/** Take how much of the ground is there, 0 to 255. */
+	public void setGroundAlpha(int alpha) {
+		ground.setAlpha(alpha);
+		invalidate();
+	}
+
+	/**
+	 * Reach up to free pixels below the upper end of the window, with a
+	 * first screen of at most most; free is less than 0 to end that.
+	 */
+	public void setGrown(int free, int most) {
+		if (this.free != free || this.most != most) {
+			this.free = free;
+			this.most = most;
+			requestLayout();
+		}
+	}
+
+	/** Take what runs once no finger is on it any more. */
+	public void setOnLetGo(@NonNull Runnable letGo) {
+		this.letGo = letGo;
+	}
+
+	/** Return whether a finger is on it: its box must not change then. */
+	public boolean isHeld() {
+		return held;
+	}
+
+	/** Return how much room there is above the first screen. */
+	public int getRoom() {
+		return getChildAt(0).getPaddingTop();
+	}
+
+	/** Return how much of that room what is scrolled leaves. */
+	public int getRoomLeft() {
+		return Math.max(0, getRoom() - getScrollY());
+	}
+
 	@Override
 	protected void onMeasure(int widthSpec, int heightSpec) {
 		super.onMeasure(widthSpec, heightSpec);
-		View rest = findViewById(R.id.sheet_rest);
-		if (MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY ||
-				rest.getVisibility() == GONE) {
+		boolean rests = findViewById(R.id.sheet_rest).getVisibility() != GONE;
+		if (MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY) {
 			return;
 		}
-		int first = getChildAt(0).getMeasuredHeight() + getPaddingTop() +
-				getPaddingBottom() - findViewById(R.id.sheet_more_shaders)
-						.getMeasuredHeight();
-		if (first < getMeasuredHeight()) {
-			setMeasuredDimension(getMeasuredWidth(), first);
+		View content = getChildAt(0);
+		int first = content.getMeasuredHeight() - getRoom() +
+				getPaddingTop() + getPaddingBottom() -
+				findViewById(R.id.sheet_more_shaders).getMeasuredHeight();
+		int room = 0;
+		int height = rests ? first : getMeasuredHeight();
+		if (free >= 0 && rests) {
+			int whole = MeasureSpec.getSize(heightSpec) - free;
+			height = Math.min(first, most);
+			room = Math.max(0, whole - height);
 		}
+		if (room != getRoom()) {
+			content.setPadding(0, room, 0, 0);
+			super.onMeasure(widthSpec, heightSpec);
+		}
+		height += room;
+		if (height < getMeasuredHeight()) {
+			setMeasuredDimension(getMeasuredWidth(), height);
+		}
+	}
+
+	// The ground begins where the first screen does and goes up with it. It
+	// is as high as the first screen, and what is under it goes on below.
+	@Override
+	public void draw(@NonNull Canvas canvas) {
+		int top = getScrollY() + getRoomLeft();
+		int foot = getScrollY() + getHeight();
+		if (under != null) {
+			under.setBounds(0, top, getWidth(), foot);
+			under.draw(canvas);
+		}
+		if (ground != null) {
+			ground.setBounds(0, top, getWidth(),
+					top + getHeight() - getRoom());
+			ground.draw(canvas);
+		}
+		super.draw(canvas);
 	}
 
 	// The sheet clips nothing, as the name grows out of the bar: what is
@@ -50,6 +138,34 @@ public class SheetScrollView extends NestedScrollView {
 		}
 		super.dispatchDraw(canvas);
 		canvas.restoreToCount(saved);
+	}
+
+	// Above what it shows lies the shader, which gets what is meant for it.
+	@Override
+	public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
+		int action = event.getActionMasked();
+		if (action == MotionEvent.ACTION_DOWN) {
+			if (event.getY() < getRoomLeft()) {
+				return false;
+			}
+			held = true;
+		}
+		boolean taken = super.dispatchTouchEvent(event);
+		if (action == MotionEvent.ACTION_UP ||
+				action == MotionEvent.ACTION_CANCEL) {
+			held = false;
+			if (letGo != null) {
+				letGo.run();
+			}
+		}
+		return taken;
+	}
+
+	@Override
+	protected boolean dispatchHoverEvent(@NonNull MotionEvent event) {
+		return (event.getActionMasked() == MotionEvent.ACTION_HOVER_EXIT ||
+				event.getY() >= getRoomLeft()) &&
+				super.dispatchHoverEvent(event);
 	}
 
 	// It fades where it goes under the upper end, not at the foot, where

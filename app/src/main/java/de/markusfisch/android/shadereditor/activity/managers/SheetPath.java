@@ -18,7 +18,6 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
-import androidx.core.widget.NestedScrollView;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
@@ -26,6 +25,7 @@ import com.google.android.material.color.MaterialColors;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.graphics.PictureTone;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
+import de.markusfisch.android.shadereditor.widget.SheetScrollView;
 
 /**
  * Where everything is while the sheet is open so far. The running shader
@@ -45,7 +45,7 @@ final class SheetPath {
 	private final View state;
 	private final View shaders;
 	private final View edge;
-	private final NestedScrollView scroll;
+	private final SheetScrollView scroll;
 	private final ViewGroup rest;
 	private final boolean sideways;
 	// In portrait: from the bar to the open sheet.
@@ -95,6 +95,8 @@ final class SheetPath {
 			place();
 			lay(progress);
 		});
+		scroll.setOnScrollChangeListener((View v, int x, int y, int ox,
+				int oy) -> scrolled());
 		setPicture(null);
 	}
 
@@ -146,15 +148,16 @@ final class SheetPath {
 	}
 
 	private void place() {
-		int free = ((View) sheet.getParent()).getHeight() - sheet.getHeight();
+		int free = ((View) sheet.getParent()).getHeight() -
+				sheet.getHeight() + scroll.getRoom();
 		if (sideways) {
 			shift = scroll.getWidth() / 2f;
 		} else if (!list || shift == 0) {
 			// The list reaches higher: the shader stays where it is.
 			shift = (shader.getHeight() - Math.max(0, free)) / 2f;
 		}
-		name.place(sheet);
-		line.place(sheet);
+		name.place(sheet, scroll);
+		line.place(sheet, scroll);
 	}
 
 	// The one place that says where everything is while it is open so far.
@@ -174,10 +177,20 @@ final class SheetPath {
 		}
 	}
 
+	// The upper end goes up with what is scrolled.
+	private void scrolled() {
+		if (!sideways) {
+			edge.setTranslationY(scroll.getRoomLeft());
+		}
+	}
+
 	private void layUpright(float p) {
+		// What comes from the bar stands where the first screen begins.
+		bar.setTranslationY(scroll.getRoom());
+		scrolled();
 		shader.setTranslationY(-shift * p);
 		float toned = between(.2f, .8f, p);
-		scroll.getBackground().setAlpha(Math.round(255 * toned));
+		scroll.setGroundAlpha(Math.round(255 * toned));
 		edge.getBackground().setTint(ColorUtils.blendARGB(plain, tone,
 				toned));
 		// Its upper end melts into the shader, but for the list's.
@@ -193,6 +206,7 @@ final class SheetPath {
 			}
 		}
 		View handle = sheet.findViewById(R.id.sheet_handle);
+		handle.setTranslationY(scroll.getRoom());
 		handle.setAlpha(between(.02f, .1f, p) * (1 - between(.35f, .7f, p)));
 	}
 
@@ -212,10 +226,11 @@ final class SheetPath {
 	/** Take the picture of what is open: the ground has its tone. */
 	void setPicture(@Nullable Bitmap picture) {
 		tone = PictureTone.of(picture, plain);
-		scroll.setBackground(new GradientDrawable(sideways
+		scroll.setGround(new GradientDrawable(sideways
 				? GradientDrawable.Orientation.LEFT_RIGHT
 				: GradientDrawable.Orientation.TOP_BOTTOM,
-				new int[]{tone, plain}));
+				new int[]{tone, plain}),
+				sideways ? null : new ColorDrawable(plain));
 		edge.getBackground().setTint(tone);
 		lay(progress);
 	}
@@ -242,11 +257,14 @@ final class SheetPath {
 			}
 		}
 
-		void place(@NonNull View sheet) {
+		// Where they stand while nothing is scrolled.
+		void place(@NonNull View sheet, @NonNull SheetScrollView scroll) {
 			from.setEmpty();
 			to.setEmpty();
 			((ViewGroup) sheet).offsetDescendantRectToMyCoords(small, from);
 			((ViewGroup) sheet).offsetDescendantRectToMyCoords(large, to);
+			from.offset(0, scroll.getRoom());
+			to.offset(0, scroll.getScrollY());
 		}
 
 		void lay(float p) {

@@ -56,6 +56,7 @@ import de.markusfisch.android.shadereditor.community.Shelf;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.SheetScrollView;
 
 // What the open sheet scrolls on to below Last opened. The list and the
 // pictures of Community are stored; nothing here has a server to ask.
@@ -264,13 +265,13 @@ public class SheetMoreScreenTest {
 		show("plain.frag");
 		openSheet();
 		assertEquals(List.of(), headings());
-		int height = view(R.id.shader_sheet).getHeight();
+		int room = scroll().getRoom();
 		int name = top(R.id.sheet_name);
 		close();
 		connect(true);
 		openSheet();
 		assertEquals(List.of("Explore"), headings());
-		assertEquals(height, view(R.id.shader_sheet).getHeight());
+		assertEquals(room, scroll().getRoom());
 		assertEquals(name, top(R.id.sheet_name));
 		assertTrue(view(R.id.sheet_scroll).canScrollVertically(1));
 	}
@@ -281,16 +282,117 @@ public class SheetMoreScreenTest {
 		openSheet();
 		View scroll = view(R.id.sheet_scroll);
 		scroll.scrollTo(0, 300);
-		pull(R.id.sheet_scroll, 200, true);
+		pull(R.id.sheet_large, 200, true);
 		settle();
 		assertTrue(sheet().isOpen());
 		assertTrue("at " + scroll.getScrollY(), scroll.getScrollY() < 300);
 		scroll.scrollTo(0, 0);
-		pull(R.id.sheet_scroll, 500, true);
+		pull(R.id.sheet_large, 500, true);
 		settle();
 		assertFalse(sheet().isOpen());
 		openSheet();
 		assertEquals(0, scroll.getScrollY());
+	}
+
+	@Test
+	public void aFingerThatStaysAtTheFootDoesNotOpenItAgain() {
+		launch("kit/a.frag");
+		openSheet();
+		int room = scroll().getRoom();
+		pull(R.id.sheet_large, 500, false);
+		assertFalse(sheet().isOpen());
+		assertEquals(room, scroll().getRoom());
+		var up = MotionEvent.obtain(0, 0, MotionEvent.ACTION_UP, 20, 0, 0);
+		scroll().dispatchTouchEvent(up);
+		up.recycle();
+		settle();
+		assertFalse(sheet().isOpen());
+		assertEquals(0, scroll().getRoom());
+	}
+
+	// The same place for all of the first screen, whether it may go up or
+	// not, and nothing in the way of the code once it is closed.
+	@Test
+	public void atRestItReachesUpToTheSignsAndClosedItIsAsBefore() {
+		launch("kit/a.frag");
+		view(R.id.bar_names).performClick();
+		int parent = ((View) view(R.id.shader_sheet).getParent()).getHeight();
+		settle();
+		int room = scroll().getRoom();
+		assertTrue("room " + room, room > parent / 4);
+		assertEquals(view(R.id.sheet_signs).getBottom(),
+				view(R.id.shader_sheet).getTop());
+		assertEquals(0, scroll().getScrollY());
+		close();
+		assertEquals(0, scroll().getRoom());
+		assertEquals(0, view(R.id.shader_bar).getTranslationY(), 0);
+		assertTrue(view(R.id.shader_sheet).getTop() > parent / 2);
+	}
+
+	@Test
+	public void whatIsScrolledGoesOverTheShaderAndNothingIsLaidOut() {
+		launch("kit/a.frag");
+		openSheet();
+		int room = scroll().getRoom();
+		int name = top(R.id.sheet_name);
+		float shader = view(R.id.preview).getTranslationY();
+		List<String> laidOut = new ArrayList<>();
+		view(R.id.shader_sheet).getViewTreeObserver()
+				.addOnGlobalLayoutListener(() -> laidOut.add("laid out"));
+		for (int y = 0; y <= room; y += 40) {
+			scroll().scrollTo(0, y);
+			assertFalse(view(R.id.shader_sheet).isLayoutRequested());
+			assertEquals(name - y, top(R.id.sheet_name));
+			assertEquals(room - y, view(R.id.sheet_edge).getTranslationY(),
+					0);
+		}
+		scroll().scrollTo(0, 100000);
+		assertEquals(0, view(R.id.sheet_edge).getTranslationY(), 0);
+		assertEquals(shader, view(R.id.preview).getTranslationY(), 0);
+		assertEquals(List.of(), laidOut);
+	}
+
+	@Test
+	public void aTouchAboveItIsTheShadersUntilSomethingIsThere() {
+		launch("kit/a.frag");
+		openSheet();
+		int y = scroll().getRoom() / 2;
+		assertFalse(touches(y));
+		scroll().scrollTo(0, scroll().getRoom());
+		assertTrue(touches(y));
+	}
+
+	@Test
+	public void theArrowClosesFromTheMiddleAndItOpensAtItsTop() {
+		launch("kit/a.frag");
+		openSheet();
+		int name = top(R.id.sheet_name);
+		scroll().scrollTo(0, scroll().getRoom() + 50);
+		view(R.id.sheet_close).performClick();
+		settle();
+		assertFalse(sheet().isOpen());
+		assertEquals(0, scroll().getScrollY());
+		openSheet();
+		assertEquals(name, top(R.id.sheet_name));
+		scroll().scrollTo(0, 200);
+		screen.get().getOnBackPressedDispatcher().onBackPressed();
+		settle();
+		assertFalse(sheet().isOpen());
+	}
+
+	@Test
+	public void theListComesFromTheMiddleAndTheRestIsBackAtItsTop() {
+		launch("kit/a.frag");
+		openSheet();
+		int name = top(R.id.sheet_name);
+		scroll().scrollTo(0, 300);
+		view(R.id.sheet_more).performClick();
+		settle();
+		assertEquals(0, scroll().getRoom());
+		screen.get().getOnBackPressedDispatcher().onBackPressed();
+		settle();
+		assertTrue(sheet().isOpen());
+		assertEquals(name, top(R.id.sheet_name));
 	}
 
 	@Test
@@ -312,12 +414,13 @@ public class SheetMoreScreenTest {
 		scroll.scrollTo(0, 100);
 		List<Integer> tops = new ArrayList<>();
 		boolean[] whole = {false};
-		scroll.setBackground(new ColorDrawable(Color.RED) {
+		scroll().setGround(new ColorDrawable(Color.RED) {
 			@Override
 			public void draw(Canvas canvas) {
-				whole[0] = tops.isEmpty();
+				whole[0] = tops.isEmpty() && getBounds().top == 100;
 			}
-		});
+		}, null);
+		assertEquals(0, scroll().getRoom());
 		scroll.draw(new Canvas(Bitmap.createBitmap(8, 8,
 				Bitmap.Config.ARGB_8888)) {
 			@Override
@@ -347,6 +450,21 @@ public class SheetMoreScreenTest {
 			assertTrue(text.getWidth() > 0 &&
 					text.getHeight() >= text.getLayout().getHeight());
 		}
+	}
+
+	private SheetScrollView scroll() {
+		return (SheetScrollView) view(R.id.sheet_scroll);
+	}
+
+	private boolean touches(float y) {
+		long now = SystemClock.uptimeMillis();
+		var event = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN,
+				20, y, 0);
+		boolean taken = scroll().dispatchTouchEvent(event);
+		event.setAction(MotionEvent.ACTION_CANCEL);
+		scroll().dispatchTouchEvent(event);
+		event.recycle();
+		return taken;
 	}
 
 	private void launch(String path) {

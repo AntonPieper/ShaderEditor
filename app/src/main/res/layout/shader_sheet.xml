@@ -6,7 +6,6 @@ what it offers. The running shader stands above it. -->
 	android:id="@+id/shader_sheet"
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content"
-	android:background="?attr/colorSurfaceContainer"
 	android:clipChildren="false"
 	app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior">
 

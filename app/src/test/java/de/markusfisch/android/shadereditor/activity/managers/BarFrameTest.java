@@ -59,6 +59,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.SheetScrollView;
 
 // The bar at the foot, what it becomes, and what stands there while typing.
 @RunWith(RobolectricTestRunner.class)
@@ -365,7 +366,8 @@ public class BarFrameTest {
 			}
 		});
 		openSheet();
-		int free = view(R.id.shader_sheet).getTop();
+		int free = view(R.id.shader_sheet).getTop() +
+				((SheetScrollView) view(R.id.sheet_scroll)).getRoom();
 		assertTrue("free " + free, free > height * .25f);
 		assertEquals(free / 2f, shader.getTranslationY() + height / 2f, 1);
 		assertEquals(1, shader.getScaleX(), 0);
