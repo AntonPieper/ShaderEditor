@@ -38,12 +38,9 @@ public class AutoIndentTest {
 	}
 
 	@Test
-	public void aDocCommentGoesOnAsOne() {
-		assertEquals("\t///", indentAt("x\n\t/// abc| def\n"));
-		assertEquals("//!", indentAt("x\n//! abc| def\n"));
-		assertEquals("//", indentAt("x\n//// abc| def\n"));
-		// Between its slashes, the last of which is an operator here.
-		assertEquals("//\t", indentAt("x\n//|/ abc\n"));
+	public void theEndOfABlockCommentIsNoOperator() {
+		assertEquals("\t", indentAt("x\n\t/** a */|\n"));
+		assertEquals("\t\t", indentAt("x\n\ta /|\n"));
 	}
 
 	@Test

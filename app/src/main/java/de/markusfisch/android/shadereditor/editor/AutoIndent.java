@@ -31,6 +31,62 @@ public final class AutoIndent {
 		return indent.toString();
 	}
 
+	// What a line break typed over from to to does in a doc comment, or null
+	// if there is none before from: the next line starts with the marks of
+	// this one, and a line without words loses its marks instead.
+	public static Change docBreak(Text text, int from, int to,
+			Indentation rules) {
+		int line = text.lineOf(from);
+		int start = text.lineStart(line);
+		String s = text.line(line);
+		int white = indentEnd(s);
+		int marks = white + 3;
+		String mark;
+		boolean opener = false;
+		if (rules.lineComment() == null) {
+			return null;
+		} else if (DocComment.is(s, white, s.length())) {
+			opener = s.charAt(white + 1) == '*';
+			mark = opener ? " *" : s.substring(white, marks);
+		} else if (goesOnBlock(text, line, s, white)) {
+			marks = white + 1;
+			mark = "*";
+		} else {
+			return null;
+		}
+		int caret = from - start;
+		if (caret < marks || (!mark.startsWith("/") &&
+				s.substring(0, caret).contains("*/"))) {
+			return null;
+		}
+		if (from == to && !opener && s.substring(marks).trim().isEmpty()) {
+			return new Change(start + white,
+					text.slice(start + white, start + s.length()), Text.EMPTY);
+		}
+		boolean spaced = to < text.length() &&
+				" \t".contains(text.substring(to, to + 1));
+		return new Change(from, text.slice(from, to), Text.of("\n" +
+				s.substring(0, white) + mark + (spaced ? "" : " ")));
+	}
+
+	// Whether s, a line, starts with the star of a doc comment's block, as all
+	// lines between it and the one that opens the block do.
+	private static boolean goesOnBlock(Text text, int line, String s,
+			int star) {
+		if (!s.startsWith("*", star) || (star + 1 < s.length() &&
+				s.charAt(star + 1) > ' ')) {
+			return false;
+		}
+		while (line-- > 0) {
+			String above = text.line(line).trim();
+			if (above.contains("*/") || !above.startsWith("*")) {
+				return above.startsWith("/*") && !above.contains("*/") &&
+						DocComment.is(above, 0, above.length());
+			}
+		}
+		return false;
+	}
+
 	// The change that gives the closer typed at offset at, the first thing
 	// in its line, the indent of the line its opener stands in, or null:
 	// the indent is right, the character closes nothing, or it or the
@@ -122,10 +178,7 @@ public final class AutoIndent {
 			if (comment != null && caret < s.length() &&
 					s.startsWith(comment, i) &&
 					i + comment.length() <= limit) {
-				int behind = i + comment.length();
-				// A doc comment stays one: its third character too.
-				return behind < limit && DocComment.is(s, i, s.length())
-						? behind + 1 : behind;
+				return i + comment.length();
 			}
 			if (c != ' ' && c != '\t') {
 				break;
@@ -142,7 +195,9 @@ public final class AutoIndent {
 			if (c == ' ' || c == '\t') {
 				continue;
 			}
-			if (last && rules.levelAfter().indexOf(c) > -1) {
+			// The slash that ends a comment is no operator.
+			if (last && rules.levelAfter().indexOf(c) > -1 &&
+					!s.startsWith("*/", i - 1)) {
 				++open;
 			}
 			last = false;
