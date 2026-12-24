@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.widget;
 import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import android.widget.TextView;
@@ -39,6 +41,8 @@ public final class Message {
 	@Nullable
 	private static Runnable waits;
 	private static final Runnable END = Message::tellWaiting;
+	// No view: a bar that waits for the one before has no window yet.
+	private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
 	private Message() {
 	}
@@ -51,6 +55,7 @@ public final class Message {
 		held = new WeakReference<>(bar);
 		letGo = false;
 		bar.setDuration(HOLD_MILLIS).show();
+		endWait();
 	}
 
 	public static boolean isHeld() {
@@ -67,7 +72,7 @@ public final class Message {
 	 * or once the held message and those that follow it are gone, also by
 	 * its action, which may build nothing. Only the last one waits.
 	 */
-	public static void after(@NonNull Runnable tell) {
+	public static void after(@Nullable Runnable tell) {
 		waits = tell;
 		if (stands()) {
 			endWait();
@@ -90,8 +95,8 @@ public final class Message {
 		Snackbar bar = held.get();
 		if (waits != null && bar != null &&
 				bar.getDuration() == Snackbar.LENGTH_INDEFINITE) {
-			bar.getView().removeCallbacks(END);
-			bar.getView().postDelayed(END, HOLD_MILLIS);
+			MAIN.removeCallbacks(END);
+			MAIN.postDelayed(END, HOLD_MILLIS);
 		}
 	}
 
@@ -171,8 +176,8 @@ public final class Message {
 		bar.addCallback(new Snackbar.Callback() {
 			@Override
 			public void onDismissed(Snackbar dismissed, int event) {
-				bar.getView().removeCallbacks(END);
 				if (screen.getTag(R.id.message_kept) == dismissed) {
+					MAIN.removeCallbacks(END);
 					screen.setTag(R.id.message_kept, null);
 					tellWaiting();
 				}
