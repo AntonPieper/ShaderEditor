@@ -81,4 +81,15 @@
 	<plurals name="git_more_files">
 		<item quantity="other">還有 %d 個檔案</item>
 	</plurals>
+	<string name="git_push">推送</string>
+	<string name="git_pushing">正在推送 %s…</string>
+	<string name="git_not_pushed_offline">推送失敗：沒有網路連線</string>
+	<string name="git_not_pushed">推送失敗：%s</string>
+	<string name="git_behind">%s 上有較新的提交</string>
+	<string name="git_key_write_push">推送需要寫入權限：請在那裡允許。</string>
+	<string name="git_key_read_only">%s 不允許使用此金鑰推送</string>
+	<string name="git_key_write_again">此金鑰需要寫入權限。如果那裡已有此金鑰但沒有該權限，請將其刪除後重新新增。</string>
+	<plurals name="git_pushed">
+		<item quantity="other">已推送：%d 個提交</item>
+	</plurals>
 </resources>

@@ -100,16 +100,13 @@ final class RepoLines {
 			return listing;
 		}
 		count(line.repository());
-		String waiting = show(line.repository(), action);
-		view.setContentDescription((line.address().equals(
+		show(line.repository(), action);
+		view.setContentDescription(line.address().equals(
 				git.activity.getString(R.string.git_repository))
 				? line.address()
 				: git.activity.getString(R.string.git_repository_spoken,
-						line.address())) +
-				(waiting != null ? ", " + waiting : ""));
-		return new Listing(listing.title(), waiting != null
-				? line.address() + " · " + waiting
-				: line.address(),
+						line.address()));
+		return new Listing(listing.title(), line.address(),
 				listing.readOnly(), listing.sortable(), listing.bar(),
 				listing.intro(), listing.sections(), listing.notice());
 	}
@@ -125,23 +122,31 @@ final class RepoLines {
 	}
 
 	// What is to be done in repository goes on action, whose room is kept
-	// so that the list does not move; where nothing is changed, what waits
-	// to be pushed comes back.
-	@Nullable
-	private String show(String repository, TextView action) {
+	// so that the list does not move: Commit, and where nothing is changed,
+	// Push for the commits that wait.
+	private void show(String repository, TextView action) {
 		Count count = COUNTS.get(repository);
 		int files = count != null ? count.files() : 0;
-		action.setVisibility(files > 0 ? View.VISIBLE : View.INVISIBLE);
+		int waiting = count != null && files == 0 ? count.waiting() : 0;
+		String push = git.activity.getString(R.string.git_push);
+		action.setVisibility(files > 0 || waiting > 0
+				? View.VISIBLE
+				: View.INVISIBLE);
 		action.setText(files > 0
 				? git.activity.getResources().getQuantityString(
 						R.plurals.git_commit_files, files, files)
-				: "");
-		action.setOnClickListener(v -> git.commit.start(repository));
-		int waiting = count != null && files == 0 ? count.waiting() : 0;
-		return waiting > 0
-				? git.activity.getResources().getQuantityString(
+				: waiting > 0 ? push : "");
+		action.setContentDescription(waiting > 0
+				? push + ", " + git.activity.getResources().getQuantityString(
 						R.plurals.git_waiting, waiting, waiting)
-				: null;
+				: null);
+		action.setOnClickListener(v -> {
+			if (waiting > 0) {
+				git.pull.push(repository);
+			} else {
+				git.commit.start(repository);
+			}
+		});
 	}
 
 	private void count(String repository) {

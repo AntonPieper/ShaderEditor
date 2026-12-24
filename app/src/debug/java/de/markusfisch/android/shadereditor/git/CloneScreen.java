@@ -230,9 +230,10 @@ final class CloneScreen {
 			case NO_STORAGE -> git.activity.getString(R.string.git_no_storage);
 			case OTHER -> git.activity.getString(R.string.git_not_cloned,
 					clone.reason);
-			// Said elsewhere, or of Pull and Commit alone.
-			case NO_REPOSITORY, CANCELLED, MERGE_OPEN, CHANGED, KEY_NEW,
-					KEY_UNKNOWN, HOST_UNKNOWN, HOST_CHANGED -> null;
+			// Said elsewhere, or not of a clone.
+			case NO_REPOSITORY, CANCELLED, MERGE_OPEN, CHANGED, BEHIND,
+					KEY_NEW, KEY_UNKNOWN, KEY_READ_ONLY, HOST_UNKNOWN,
+					HOST_CHANGED -> null;
 		};
 	}
 

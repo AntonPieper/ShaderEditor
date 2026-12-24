@@ -87,4 +87,16 @@
 		<item quantity="one">%d more file</item>
 		<item quantity="other">%d more files</item>
 	</plurals>
+	<string name="git_push">Push</string>
+	<string name="git_pushing">Pushing %s…</string>
+	<string name="git_not_pushed_offline">Not pushed: no connection</string>
+	<string name="git_not_pushed">Not pushed: %s</string>
+	<string name="git_behind">%s has newer commits</string>
+	<string name="git_key_write_push">To push, it needs write access: allow it there.</string>
+	<string name="git_key_read_only">%s does not let this key push</string>
+	<string name="git_key_write_again">The key needs write access. If it is there without, delete it and add it again.</string>
+	<plurals name="git_pushed">
+		<item quantity="one">Pushed: %d commit</item>
+		<item quantity="other">Pushed: %d commits</item>
+	</plurals>
 </resources>

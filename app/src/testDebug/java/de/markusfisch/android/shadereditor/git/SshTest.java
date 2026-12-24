@@ -12,6 +12,9 @@ import com.jcraft.jsch.HostKeyRepository;
 
 import org.apache.sshd.common.config.keys.KeyUtils;
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.Repository;
+import org.eclipse.jgit.lib.RepositoryBuilder;
 import org.eclipse.jgit.util.FS;
 import org.junit.After;
 import org.junit.Before;
@@ -28,6 +31,7 @@ import java.nio.file.Files;
 import java.util.Base64;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 /** A private repository: this phone's key and the host's, against sshd. */
 @RunWith(RobolectricTestRunner.class)
@@ -230,6 +234,202 @@ public class SshTest {
 		}
 		Repo.fetch(sky, QUIET);
 		assertEquals(url, Repo.remote(sky));
+	}
+
+	@Test
+	public void aCommitIsPushedOnceAndNeverByForce() throws Exception {
+		File sky = known("sky.git", "sky");
+		File second = cloned(server.url("sky.git"), "second");
+		change(sky, "b.frag", "star");
+		change(sky, "b.frag", "stars");
+		assertEquals(2, waiting(sky));
+		assertEquals(2, Repo.push(sky, QUIET));
+		assertEquals(head(sky), there("sky.git"));
+		assertEquals(0, waiting(sky));
+		assertEquals(0, Repo.push(sky, QUIET));
+
+		// The other folder of that repository does not have them.
+		change(second, "c.frag", "rain");
+		ObjectId rain = head(second);
+		assertEquals("127.0.0.1",
+				notPushed(Repo.Problem.BEHIND, second).getMessage());
+		assertEquals(head(sky), there("sky.git"));
+		assertEquals(rain, head(second));
+		assertEquals(1, waiting(second));
+
+		// Nor when it knows them.
+		Repo.fetch(second, QUIET);
+		notPushed(Repo.Problem.BEHIND, second);
+		assertEquals(head(sky), there("sky.git"));
+	}
+
+	@Test
+	public void aCloneOverHttpsIsPushedOverSshAndStillFetchedAsBefore()
+			throws Exception {
+		File sky = known("sky.git", "sky");
+		change(sky, "b.frag", "star");
+		String https = "https://github.com/Anna/Sky.git";
+		try (Git git = Git.open(sky)) {
+			git.getRepository().getConfig().setString("remote", "origin",
+					"url", https);
+			git.getRepository().getConfig().save();
+		}
+		Repo.Failure failure = notPushed(Repo.Problem.KEY_NEW, sky);
+		assertEquals("github.com/anna/sky", failure.ssh.address.repository());
+		assertEquals("https://github.com/Anna/Sky/settings/keys/new",
+				failure.ssh.address.keyPage());
+		assertEquals(https, Repo.remote(sky));
+
+		// One's own pushurl stays.
+		try (Git git = Git.open(sky)) {
+			assertEquals("git@github.com:Anna/Sky", git.getRepository()
+					.getConfig().getString("remote", "origin", "pushurl"));
+			git.getRepository().getConfig().setString("remote", "origin",
+					"pushurl", server.url("sky.git"));
+			git.getRepository().getConfig().save();
+		}
+		assertEquals(1, Repo.push(sky, QUIET));
+		assertEquals(head(sky), there("sky.git"));
+		assertEquals(0, waiting(sky));
+		assertEquals(https, Repo.remote(sky));
+	}
+
+	@Test
+	public void aKeyThatMayOnlyReadIsToldFromOneNobodyKnows()
+			throws Exception {
+		File sky = known("sky.git", "sky");
+		change(sky, "b.frag", "star");
+		server.readOnly = true;
+		notPushed(Repo.Problem.KEY_READ_ONLY, sky);
+		server.allowed.clear();
+		notPushed(Repo.Problem.KEY_UNKNOWN, sky);
+		Repo.delete(new File(served, "sky.git"));
+		server.allow(PhoneKey.of(Address.of(server.url("sky.git"))
+				.repository()));
+		notPushed(Repo.Problem.NO_REPOSITORY, sky);
+	}
+
+	@Test
+	public void aPushBrokenOffIsMadeUpForByTheNext() throws Exception {
+		File sky = known("sky.git", "sky");
+		ObjectId before = there("sky.git");
+		byte[] large = new byte[300_000];
+		new Random(1).nextBytes(large);
+		Files.write(new File(sky, "large.png").toPath(), large);
+		change(sky, "b.frag", "star");
+		server.breakPushAfter = 100_000;
+		notPushed(Repo.Problem.BROKEN, sky);
+		assertEquals(before, there("sky.git"));
+		assertEquals(1, waiting(sky));
+
+		// All of it arrives, only the answer does not.
+		server.breakPushAfter = 0;
+		server.endAtReport = true;
+		notPushed(Repo.Problem.BROKEN, sky);
+		assertEquals(head(sky), there("sky.git"));
+		assertEquals(1, waiting(sky));
+
+		// What an ended app left is no bar.
+		server.endAtReport = false;
+		Files.createFile(new File(sky,
+				".git/refs/remotes/origin/" + branch(sky) + ".lock").toPath());
+		assertEquals(0, Repo.push(sky, QUIET));
+		assertEquals(0, waiting(sky));
+
+		change(sky, "b.frag", "stars");
+		server.close();
+		notPushed(Repo.Problem.UNREACHABLE, sky);
+		assertEquals(1, waiting(sky));
+	}
+
+	@Test
+	public void theFirstPushOfAnEmptyRepositoryIsFollowed() throws Exception {
+		Git.init().setBare(true).setDirectory(new File(served, "new.git"))
+				.call().close();
+		File here = known("new.git", "new");
+		assertEquals(0, Repo.push(here, QUIET));
+		change(here, "a.frag", "sun");
+		assertEquals(1, Repo.push(here, QUIET));
+		assertEquals(0, waiting(here));
+		Repo.fetch(here, QUIET);
+		assertEquals(0, Repo.merge(here).files());
+	}
+
+	@Test
+	public void whatTheServerRefusesIsSaidInItsWords() throws Exception {
+		File sky = known("sky.git", "sky");
+		change(sky, "b.frag", "star");
+		server.atPush = () -> "protected branch";
+		assertEquals("protected branch",
+				notPushed(Repo.Problem.OTHER, sky).getMessage());
+		assertEquals(1, waiting(sky));
+	}
+
+	// It is deleted while its commit is on the way.
+	@Test
+	public void aFolderDeletedMeanwhileDoesNotComeBack() throws Exception {
+		File sky = known("sky.git", "sky");
+		change(sky, "b.frag", "star");
+		server.atPush = () -> {
+			Repo.delete(sky);
+			return null;
+		};
+		try {
+			Repo.push(sky, QUIET);
+		} catch (Repo.Failure e) {
+			// What it says does not matter.
+		}
+		assertFalse(sky.exists());
+	}
+
+	// A clone of what is served by that name, with both keys known.
+	private File known(String served, String name) throws Exception {
+		String url = server.url(served);
+		server.allow(refused(Repo.Problem.KEY_NEW, url).ssh.key);
+		refused(Repo.Problem.HOST_UNKNOWN, url).ssh.hosts.trust();
+		return cloned(url, name);
+	}
+
+	private static Repo.Failure notPushed(Repo.Problem problem, File folder) {
+		try {
+			Repo.push(folder, QUIET);
+		} catch (Repo.Failure e) {
+			assertEquals(e.getMessage(), problem, e.problem);
+			assertEquals(e.getMessage(), e.ssh != null,
+					problem.name().matches("KEY_.*|NO_REPOSITORY"));
+			return e;
+		}
+		throw new AssertionError("no failure");
+	}
+
+	private static void change(File folder, String name, String text)
+			throws Exception {
+		Files.writeString(new File(folder, name).toPath(), text);
+		Changes.commit(folder, Changes.look(folder, Set.of()).files(), text,
+				new Changes.Author("anna", "anna@example.org"));
+	}
+
+	private static int waiting(File folder) throws Exception {
+		return Changes.look(folder, Set.of()).waiting();
+	}
+
+	private static String branch(File folder) throws Exception {
+		try (Git git = Git.open(folder)) {
+			return git.getRepository().getBranch();
+		}
+	}
+
+	private static ObjectId head(File folder) throws Exception {
+		try (Git git = Git.open(folder)) {
+			return git.getRepository().resolve("HEAD");
+		}
+	}
+
+	private ObjectId there(String name) throws Exception {
+		try (Repository repository = new RepositoryBuilder().setGitDir(
+				new File(served, name)).build()) {
+			return repository.resolve("HEAD");
+		}
 	}
 
 	private Repo.Failure refused(Repo.Problem problem, String url)

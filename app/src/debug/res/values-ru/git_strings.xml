@@ -96,4 +96,18 @@
 		<item quantity="many">Ещё %d файлов</item>
 		<item quantity="other">Ещё %d файла</item>
 	</plurals>
+	<string name="git_push">Push</string>
+	<string name="git_pushing">Push: %s…</string>
+	<string name="git_not_pushed_offline">Push не выполнен: нет соединения</string>
+	<string name="git_not_pushed">Push не выполнен: %s</string>
+	<string name="git_behind">на %s есть более новые коммиты</string>
+	<string name="git_key_write_push">Для Push ему нужен доступ на запись: разрешите его там.</string>
+	<string name="git_key_read_only">%s не разрешает Push с этим ключом</string>
+	<string name="git_key_write_again">Ключу нужен доступ на запись. Если он добавлен там без него, удалите его и добавьте снова.</string>
+	<plurals name="git_pushed">
+		<item quantity="one">Отправлен %d коммит</item>
+		<item quantity="few">Отправлено %d коммита</item>
+		<item quantity="many">Отправлено %d коммитов</item>
+		<item quantity="other">Отправлено %d коммита</item>
+	</plurals>
 </resources>

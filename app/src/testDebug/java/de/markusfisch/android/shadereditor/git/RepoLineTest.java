@@ -170,11 +170,12 @@ public class RepoLineTest {
 		int before = relisted[0];
 		git.decorate(level, empty, line, action);
 		until(() -> relisted[0] > before);
-		assertEquals("github.com/anna/sea · 1 commit not pushed",
+		assertEquals("github.com/anna/sea",
 				git.decorate(level, empty, line, action).subtitle());
-		assertEquals("Repository, github.com/anna/sea, 1 commit not pushed",
-				line.getContentDescription());
-		assertEquals(View.INVISIBLE, action.getVisibility());
+		assertEquals(View.VISIBLE, action.getVisibility());
+		assertEquals("Push", action.getText().toString());
+		assertEquals("Push, 1 commit not pushed",
+				action.getContentDescription());
 
 		git.decorate(Level.TOP, empty, line, action);
 		assertEquals(View.GONE, action.getVisibility());

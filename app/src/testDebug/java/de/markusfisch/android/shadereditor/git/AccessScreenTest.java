@@ -35,14 +35,17 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
+import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -181,6 +184,80 @@ public class AccessScreenTest {
 		}
 	}
 
+	// The key comes with the first push, and says what a push needs.
+	@Test
+	public void aPushLeadsToTheKeyAndGoesOnWithIt() throws Exception {
+		try (SshGitServer server = new SshGitServer(served, "EC", 0)) {
+			File sea = new File(first.library, "sea");
+			Repo.delete(sea);
+			try (Git git = Git.init().setDirectory(sea).call()) {
+				git.getRepository().getConfig().setString("remote", "origin",
+						"url", server.url("sky.git"));
+				git.getRepository().getConfig().save();
+			}
+			Files.writeString(new File(sea, "a.frag").toPath(), "a");
+			Changes.commit(sea, Changes.look(sea, Set.of()).files(), "First",
+					new Changes.Author("anna", "anna@example.org"));
+			first.pull.push("sea");
+			until(() -> find(R.id.git_key) != null);
+			String how = this.<TextView>find(R.id.git_key_how).getText()
+					.toString();
+			assertTrue(how, how.endsWith(activity.getString(
+					R.string.git_key_write_push)));
+			assertEquals(activity.getString(R.string.git_push),
+					((TextView) confirm()).getText().toString());
+
+			// Added, but only to read.
+			PhoneKey key = PhoneKey.of(Address.of(server.url("sky.git"))
+					.repository());
+			server.allow(key);
+			server.readOnly = true;
+			confirm().performClick();
+			until(() -> message().contains("SHA256:"));
+			confirm().performClick();
+			until(() -> find(R.id.git_key) != null);
+			assertEquals(activity.getString(R.string.git_key_read_only,
+					"127.0.0.1"), this.<TextView>find(R.id.git_key_problem)
+					.getText().toString());
+
+			server.readOnly = false;
+			confirm().performClick();
+			String pushing = activity.getString(R.string.git_pushing, "sea");
+			until(() -> !told().isEmpty() && !told().equals(pushing));
+			assertEquals("Pushed: 1 commit", told());
+		}
+	}
+
+	@Test
+	public void aPushThatIsBehindOffersPull() throws Exception {
+		try (SshGitServer server = new SshGitServer(served, "EC", 0)) {
+			String url = server.url("sky.git");
+			for (String name : new String[]{"one", "two"}) {
+				File folder = new File(first.library, name);
+				Repo.delete(folder);
+				try (Git git = Git.init().setDirectory(folder).call()) {
+					git.getRepository().getConfig().setString("remote",
+							"origin", "url", url);
+					git.getRepository().getConfig().save();
+				}
+				Files.writeString(new File(folder, name).toPath(), name);
+				Changes.commit(folder, Changes.look(folder, Set.of()).files(),
+						name, new Changes.Author("anna", "anna@example.org"));
+			}
+			server.allow(PhoneKey.of(Address.of(url).repository()));
+			first.pull.push("one");
+			until(() -> message().contains("SHA256:"));
+			confirm().performClick();
+			until(() -> told().startsWith("Pushed"));
+			first.pull.push("two");
+			until(() -> told().startsWith("Not pushed"));
+			assertEquals("Not pushed: 127.0.0.1 has newer commits", told());
+			TextView pull = activity.findViewById(
+					com.google.android.material.R.id.snackbar_action);
+			assertEquals("Pull", pull.getText().toString());
+		}
+	}
+
 	private String told() {
 		TextView text = activity.findViewById(
 				com.google.android.material.R.id.snackbar_text);
@@ -246,7 +323,7 @@ public class AccessScreenTest {
 	// What a class holds is gone with the process.
 	private static void endProcess() {
 		for (Class<?> type : new Class<?>[]{CloneScreen.class,
-				AccessScreen.class}) {
+				AccessScreen.class, PullMessage.class}) {
 			for (Field field : type.getDeclaredFields()) {
 				if (!Modifier.isStatic(field.getModifiers())) {
 					continue;
@@ -264,7 +341,8 @@ public class AccessScreenTest {
 
 	private DrawerGit attach(AppCompatActivity activity, Projects projects)
 			throws Exception {
-		DrawerGit git = DrawerGit.attach(activity, projects,
+		DrawerGit git = DrawerGit.attach(activity,
+				new ProjectHolds(new ProjectHolds.Shared(projects, 0)),
 				new GitDrawer.Host() {
 					@Override
 					public void goTo(Level level) {
@@ -288,7 +366,7 @@ public class AccessScreenTest {
 	}
 
 	private <T extends View> T find(int id) {
-		return dialog().findViewById(id);
+		return dialog() != null ? dialog().findViewById(id) : null;
 	}
 
 	private static View confirm() {
