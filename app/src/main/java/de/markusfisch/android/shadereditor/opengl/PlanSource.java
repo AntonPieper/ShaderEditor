@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.CompiledSource;
+import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -39,15 +40,27 @@ record PlanSource(
 			@NonNull RenderPlan.Program program,
 			int glesVersion,
 			@NonNull List<ProjectDiagnostic> errors) {
-		return of(program, glesVersion, List.of(), errors);
+		return of(program, glesVersion, List.of(), null, errors);
 	}
 
-	// With the declaration of each of tunings the code uses.
 	@Nullable
 	static PlanSource of(
 			@NonNull RenderPlan.Program program,
 			int glesVersion,
 			@NonNull List<Tuning> tunings,
+			@NonNull List<ProjectDiagnostic> errors) {
+		return of(program, glesVersion, tunings, null, errors);
+	}
+
+	// With the declaration of each of tunings the code uses. tiles is the
+	// kind of the texture that says which of them are drawn, null for a pass
+	// without.
+	@Nullable
+	static PlanSource of(
+			@NonNull RenderPlan.Program program,
+			int glesVersion,
+			@NonNull List<Tuning> tunings,
+			@Nullable TextureKind tiles,
 			@NonNull List<ProjectDiagnostic> errors) {
 		// What the compiler reads: comments mean nothing.
 		var scan = PreprocessorScan.scan(program.lines(), null);
@@ -57,6 +70,12 @@ record PlanSource(
 					program.file(), "#version " + version + " es needs " +
 							"OpenGL ES 3.0, but this device only has OpenGL " +
 							"ES 2.0"));
+			return null;
+		}
+		if (tiles != null && version < 300) {
+			errors.add(atVersion(scan, program.head(), program.sourceMap(),
+					program.file(), "#version 300 es is needed here, as in " +
+							"every pass with tiles="));
 			return null;
 		}
 		var vertex = program.vertex();
@@ -107,7 +126,8 @@ record PlanSource(
 				program.head(), program.sourceMap(), tunings, lines);
 		String vertexText = version >= 300
 				? "#version " + version + " es\n" +
-				FullScreenQuad.VERTEX_SHADER_3
+				(tiles != null ? Tiles.vertex(tiles)
+						: FullScreenQuad.VERTEX_SHADER_3)
 				: FullScreenQuad.VERTEX_SHADER;
 		SourceMap vertexMap = null;
 		String vertexCode = "";

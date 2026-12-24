@@ -239,8 +239,16 @@ public class HostCompletionTest {
 		assertEquals(List.of("frame=", "output=", "wrap=", "mipmap="),
 				words("#pragma se input \"blur.frag\" filter=linear |"));
 		assertEquals(List.of("present=", "fps=", "steps=", "levels=",
-						"orientation="),
+						"tiles=", "orientation="),
 				words("#pragma se pass size=64x64 |"));
+		// Parts of one picture, or several pictures.
+		assertFalse(words("#pragma se pass levels=7 |").contains("tiles="));
+		assertFalse(words("#pragma se pass tiles=\"blur.frag\" |")
+				.contains("levels="));
+		assertEquals("#pragma se pass tiles=\"|",
+				choose("#pragma se pass t|", "tiles="));
+		assertEquals(words("#pragma se pass size=\"|"),
+				words("#pragma se pass tiles=\"|"));
 		// A share may be of a file's size, not of pixels.
 		assertTrue(words("#pragma se pass size=\"blur.frag\" |")
 				.contains("scale="));

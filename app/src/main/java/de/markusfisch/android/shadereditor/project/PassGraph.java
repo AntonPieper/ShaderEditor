@@ -307,6 +307,7 @@ final class PassGraph {
 		addInputs(node, node.source.inputs());
 		vertex(node);
 		addBackbuffer(node);
+		addTiles(node);
 		for (Map.Entry<Integer, HostDirective.Output> of :
 				node.source.said().entrySet()) {
 			start(node, of.getKey(), of.getValue());
@@ -416,6 +417,57 @@ final class PassGraph {
 					node.file), node, 0));
 			node.history = true;
 		}
+	}
+
+	// The pass that says which tiles of node are drawn is drawn before it, as
+	// what an input reads, and is one: its vertices read it.
+	private void addTiles(Node node) {
+		HostDirective.Target said = node.target();
+		if (said == null || said.tiles() == null) {
+			return;
+		}
+		ProjectPath file = said.tiles();
+		if (ShaderLanguage.passFile(file).equals(node.file)) {
+			error(said.file(), said.line(), file + " cannot say its own " +
+					"tiles: name a small pass that reads it with " +
+					"frame=previous");
+			return;
+		}
+		Node busy = source(file, said.file(), said.line());
+		if (busy == null) {
+			if (pictures.contains(file)) {
+				error(said.file(), said.line(), file + " is a picture; " +
+						"tiles= names a pass, whose red says where this one " +
+						"is drawn");
+			}
+			return;
+		} else if (busy.source == null) {
+			return;
+		}
+		List<PassOutputs.Output> outputs = busy.source.outputs();
+		int location = PassOutputs.above(outputs, 0);
+		if (location < 0) {
+			error(said.file(), said.line(), file + " has the outputs " +
+					PassOutputs.list(outputs) + "; tiles= names a pass with " +
+					"one");
+		} else if (node.vertex != null) {
+			error(said.file(), said.line(), "tiles= is of a pass that " +
+					"covers its target, and " +
+					node.vertexFile.getFileName() + " says what this one " +
+					"draws; remove tiles=");
+		} else if (node != entry && node.fps() > 0 &&
+				node.fps() != busy.fps()) {
+			// What it marks between two draws of node nobody would see.
+			error(said.file(), said.line(), "A pass and its tiles are " +
+					"drawn together, write fps=" + node.fps() + " in " + file +
+					" too");
+		}
+		location = Math.max(0, location);
+		node.inputs.add(new Edge(new HostDirective.Input(said.file(),
+				said.line(), HostDirective.TILES,
+				busy.source.format(location).whole ? TextureKind.WHOLE
+						: TextureKind.FLAT, file, null, null, null, null,
+				null, null), busy, location));
 	}
 
 	// Whether what edge reads was found: a pass, a picture or what the

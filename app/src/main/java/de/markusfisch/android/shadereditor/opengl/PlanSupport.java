@@ -8,6 +8,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
@@ -82,6 +83,12 @@ final class PlanSupport {
 			}
 			for (var input : pass.inputs()) {
 				var source = input.source();
+				if (HostDirective.TILES.equals(input.uniform()) &&
+						formats.glesVersion() < 3) {
+					errors.add(error("tiles= needs OpenGL ES 3.0, and this " +
+							"device only has OpenGL ES 2.0", input.file(),
+							input.line()));
+				}
 				var sound = source.kind() == Source.Kind.WORD
 						? formats.soundRefusal(source.word(), input.sampling())
 						: null;

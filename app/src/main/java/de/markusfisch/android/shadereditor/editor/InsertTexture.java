@@ -298,6 +298,10 @@ public final class InsertTexture {
 					directive.input() != null && directive.input().frame() ==
 					HostDirective.Frame.PREVIOUS)) {
 				inputs.addAll(directive.paths());
+			} else if (sameFrame && directive.target() != null &&
+					directive.target().tiles() != null) {
+				// Drawn before it as well.
+				inputs.add(directive.target().tiles());
 			}
 		}
 		return inputs;

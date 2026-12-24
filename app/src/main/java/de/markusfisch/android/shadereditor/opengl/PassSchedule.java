@@ -122,6 +122,19 @@ final class PassSchedule {
 				before[i] |= producer == i && input.frame() == Frame.CURRENT;
 			}
 		}
+		// A target with two textures lacks in one what was drawn into the
+		// other, and the mask before says where that is. From the last, as
+		// a mask may have tiles too.
+		for (int i = count - 1; i >= 0; --i) {
+			var tiles = Tiles.of(passes.get(i));
+			if (tiles != null && passes.get(i).perFrame() && (read[i] ||
+					(itself[i] || before[i]) &&
+							passes.get(i).target().steps() > 1)) {
+				int mask = producer(tiles);
+				read[mask] = true;
+				turns[mask] |= passes.get(i).takesTurnsWith(passes.get(mask));
+			}
+		}
 		// From the last initialized to the first, so a pass is known to
 		// be read on reset before its own turn: an initial shader that is
 		// drawn reads what other passes start as.
@@ -226,10 +239,10 @@ final class PassSchedule {
 				until(plan, history, drawnOnReset, readOnReset, locations));
 	}
 
-	// A past, what a reset draws or reads, what is held by fps=, and a loop,
-	// whose picture goes along with the state, are kept, and so is the
-	// running picture. What that reads stays to the end of the frame: it
-	// may be drawn once more (PlanRuntime.keepPicture).
+	// What is drawn in tiles, a past, what a reset draws or reads, what is
+	// held by fps=, and a loop, whose picture goes along with the state, are
+	// kept, and so is the running picture. What that reads stays to the end
+	// of the frame: it may be drawn once more (PlanRuntime.keepPicture).
 	@NonNull
 	private static int[][] until(@NonNull RenderPlan plan,
 			@NonNull boolean[] history, @NonNull boolean[] drawnOnReset,
@@ -239,7 +252,8 @@ final class PassSchedule {
 		for (int i = 0; i < until.length; ++i) {
 			var pass = passes.get(i);
 			if (pass.perFrame() && !history[i] && !drawnOnReset[i] &&
-					!readOnReset[i] && pass.loop() == null &&
+					!readOnReset[i] && Tiles.of(pass) == null &&
+					pass.loop() == null &&
 					pass.target().fps() == 0 && i != plan.output()) {
 				until[i] = new int[Integer.SIZE -
 						Integer.numberOfLeadingZeros(locations[i])];
