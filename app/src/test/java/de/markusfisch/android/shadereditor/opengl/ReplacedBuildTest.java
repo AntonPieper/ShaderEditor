@@ -95,7 +95,7 @@ public class ReplacedBuildTest {
 	@Test
 	public void nobodyHearsOfIt() {
 		during(2, engine::request);
-		engine.continuePlan(project("broken"), 1f, "", List.of(),
+		engine.continuePlan(project("not_compiled"), 1f, "", List.of(),
 				new Tuning.Listener() {
 					@Override
 					public void onLive() {
@@ -109,7 +109,7 @@ public class ReplacedBuildTest {
 					}
 				});
 		engine.drawFrame();
-		assertEquals(2, compiled("broken"));
+		assertEquals(2, compiled("not_compiled"));
 		assertEquals(List.of(), heard);
 		assertEquals(List.of(), told);
 		assertShows("1");
@@ -126,7 +126,7 @@ public class ReplacedBuildTest {
 			var last = device.compiled.get(device.compiled.size() - 1);
 			if (last.contains("/1/") && compiled("1") % PASSES == 3 &&
 					edits[0]-- > 0) {
-				set("broken" + edits[0]);
+				set("not_compiled" + edits[0]);
 			}
 		};
 		engine.drawFrame();
@@ -151,14 +151,14 @@ public class ReplacedBuildTest {
 	@Test
 	public void aBuildMadeAgainIsNotThrownAwayAsItIsDone() {
 		breakAndLoseTheContext();
-		during(2 * PASSES, () -> set("broken2"));
+		during(2 * PASSES, () -> set("not_compiled2"));
 		engine.drawFrame();
 		assertEquals(PASSES, compiled("1"));
 		assertShows("1");
 	}
 
 	private void breakAndLoseTheContext() {
-		set("broken");
+		set("not_compiled");
 		engine.drawFrame();
 		assertShows("1");
 		device.there.clear();
@@ -181,10 +181,10 @@ public class ReplacedBuildTest {
 
 		device.there.clear();
 		engine.onContextCreated(3);
-		during(1, () -> set("broken"));
+		during(1, () -> set("not_compiled"));
 		engine.drawFrame();
 		assertShows("1");
-		assertTrue(told.contains("broken"));
+		assertTrue(told.contains("not_compiled"));
 	}
 
 	// The wallpaper beside the editor, or another screen, has requests of

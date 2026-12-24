@@ -781,7 +781,7 @@ public class SoundMakerTest {
 		sound.setAudible(true);
 		until(5);
 		int old = device.blocks.get(0).program();
-		show("uniform vec3 gyroscope;");
+		show("uniform vec3 gyroscope;", "// Another text, so another program.");
 		int at = device.blocks.size();
 		while (device.blocks.get(device.blocks.size() - 1).program() == old) {
 			until(++at);
