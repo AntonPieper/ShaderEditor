@@ -255,9 +255,17 @@ public final class NewSheet {
 
 	private void setKeyboard(boolean open) {
 		keyboard = open;
+		keyboard(dialog, open);
+	}
+
+	/**
+	 * Say before dialog is shown whether the keyboard is open for its
+	 * focused field.
+	 */
+	static void keyboard(@NonNull BottomSheetDialog dialog, boolean open) {
 		if (dialog.getWindow() != null) {
-			// The sheet stands on the keyboard, so that where it creates
-			// and its buttons stay in view.
+			// The sheet stands on the keyboard, so that its buttons stay
+			// in view.
 			dialog.getWindow().setSoftInputMode((open
 					? WindowManager.LayoutParams
 							.SOFT_INPUT_STATE_ALWAYS_VISIBLE

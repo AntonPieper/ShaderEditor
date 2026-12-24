@@ -7,6 +7,7 @@ import android.text.Spanned;
 import android.text.style.RelativeSizeSpan;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -134,7 +135,7 @@ public final class LibrarySheet {
 				remove.run();
 			}
 		});
-		show(dialog, view, name);
+		show(dialog, view, view.findViewById(R.id.library_content), name);
 		return dialog;
 	}
 
@@ -182,8 +183,21 @@ public final class LibrarySheet {
 		});
 		field.setText(naming.unused(suggested, ""));
 		field.selectAll();
+		// The buttons stand below what scrolls, so that they are above
+		// the keyboard however much the sheet says.
+		View buttons = view.findViewById(R.id.library_buttons);
+		((ViewGroup) buttons.getParent()).removeView(buttons);
+		buttons.setPadding(0, 0, 0, context.getResources()
+				.getDimensionPixelSize(R.dimen.se_margin_screen));
+		view.findViewById(R.id.library_content).setPadding(0, 0, 0, 0);
+		LinearLayout sheet = new LinearLayout(context);
+		sheet.setOrientation(LinearLayout.VERTICAL);
+		sheet.addView(view, new LinearLayout.LayoutParams(
+				LinearLayout.LayoutParams.MATCH_PARENT,
+				LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+		sheet.addView(buttons);
 		BottomSheetDialog dialog = new BottomSheetDialog(context);
-		view.findViewById(R.id.library_cancel).setOnClickListener(v ->
+		buttons.findViewById(R.id.library_cancel).setOnClickListener(v ->
 				dialog.dismiss());
 		move.setOnClickListener(v -> {
 			// A second tap comes after the sheet was answered.
@@ -192,7 +206,9 @@ public final class LibrarySheet {
 				named.name(field.getText().toString().trim());
 			}
 		});
-		show(dialog, view, title);
+		NewSheet.keyboard(dialog, true);
+		show(dialog, sheet, buttons, title);
+		field.requestFocus();
 		return dialog;
 	}
 
@@ -219,9 +235,10 @@ public final class LibrarySheet {
 		}
 	}
 
+	// inside: what ends at the bottom of the sheet.
 	private static void show(@NonNull BottomSheetDialog dialog,
-			@NonNull View view, @NonNull String title) {
-		View inside = view.findViewById(R.id.library_content);
+			@NonNull View view, @NonNull View inside,
+			@NonNull String title) {
 		int bottom = inside.getPaddingBottom();
 		ViewCompat.setOnApplyWindowInsetsListener(inside, (v, insets) -> {
 			Insets bars = insets.getInsets(

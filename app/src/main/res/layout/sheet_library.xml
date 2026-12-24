@@ -138,6 +138,7 @@
 			android:textAppearance="?attr/textAppearanceBodyMedium" />
 
 		<de.markusfisch.android.shadereditor.widget.ButtonRow
+			android:id="@+id/library_buttons"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:layout_marginHorizontal="@dimen/se_margin_sheet"
