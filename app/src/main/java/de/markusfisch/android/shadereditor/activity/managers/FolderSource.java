@@ -236,16 +236,17 @@ final class FolderSource {
 		this.changed = changed;
 		words = words(context);
 		Recent known = folders.find(key);
-		if (known != null) {
+		if (examples) {
+			// In the language of now, where a project opened before a
+			// change of it has the old name. And no recent place may say it
+			// yet: the path must not wait.
+			name = context.getString(R.string.nav_explore);
+		} else if (known != null) {
 			name = known.name();
 			location = known.location();
 			file = known.file();
 		} else if (holds.projects().isLibrary(key)) {
 			name = UserFilesProvider.TITLE;
-		} else if (examples) {
-			// No recent place may say it yet, and no level of Community
-			// reads it: the path must not wait for either.
-			name = context.getString(R.string.nav_explore);
 		}
 	}
 
@@ -1284,7 +1285,7 @@ final class FolderSource {
 		this.problem = project != null
 				? null
 				: problem != null ? problem : "it cannot be opened";
-		if (project != null && project.name() != null) {
+		if (project != null && project.name() != null && !examples) {
 			name = project.name();
 			location = project.location();
 		}

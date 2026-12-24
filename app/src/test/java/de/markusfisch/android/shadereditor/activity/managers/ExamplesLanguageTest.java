@@ -149,7 +149,7 @@ public class ExamplesLanguageTest {
 		screen.recreate();
 		take();
 		// Not entered through its parent this time.
-		assertEquals("模擬", path().get(path().size() - 1));
+		assertEquals(List.of("ShaderEditor", "探索", "範例", "模擬"), path());
 		assertTrue(row("Simulations/Sand/main.frag").detail()
 				.startsWith("畫一畫"));
 	}

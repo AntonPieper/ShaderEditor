@@ -9,5 +9,5 @@
 - [Notifications](Notifications/) 收到通知，就会出现一个圆点（需要通知权限）
 - [Back camera](Back%20camera/) 旋转手机，画面始终是正的（相机）
 - [Mirror](Mirror/) 举起右手，它在画面里也在右边（相机）
-- [Trails](Trails/) 用手指画线，线条在身后慢慢消失
+- [Trails](Trails/) 用手指画线，线条随后慢慢消失
 - [Bloom](Bloom/) 只有点亮的灯笼会发光；触摸可再挂一盏
