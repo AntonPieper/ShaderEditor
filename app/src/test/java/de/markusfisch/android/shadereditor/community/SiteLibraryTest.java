@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.community;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -262,6 +263,31 @@ public class SiteLibraryTest {
 		assertTrue(failure.getMessage(), failure.getMessage()
 				.contains("tim/noise") && failure.getMessage()
 				.contains("ada/noise"));
+	}
+
+	@Test
+	public void moreThanFiftyAreRefused() throws Exception {
+		for (int i = 0; i < 60; ++i) {
+			publish(new SiteLibrary("mira/n" + i, 1, i == 59 ? Map.of()
+					: Map.of("n" + (i + 1), "mira/n" + (i + 1) + "@1"),
+					"n.glsl", NOISE));
+		}
+		assertEquals(Site.Failure.Why.TOO_LARGE, fails("mira/n0").why());
+		assertNull(ask("mira/n10", 0).failure());
+	}
+
+	// Each may have 16 MiB, but not all together: the second is not fetched.
+	@Test
+	public void theSizeOfAllTogetherIsLimited() throws Exception {
+		clouds(3, CLOUDS);
+		SiteLibrary noise = noise(1);
+		String text = new String(noise.files.get(noise.file),
+				StandardCharsets.UTF_8).replaceFirst("\"bytes\":[0-9]+",
+				"\"bytes\":" + (16 << 20));
+		server.on("/a.test/" + noise.file, e -> TestServer.reply(e, 200,
+				text.getBytes(StandardCharsets.UTF_8)));
+		assertEquals(Site.Failure.Why.TOO_LARGE, fails("mira/clouds").why());
+		assertFalse(asked().contains(noise.zip));
 	}
 
 	@Test
