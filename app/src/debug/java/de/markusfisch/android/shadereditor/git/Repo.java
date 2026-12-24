@@ -460,7 +460,7 @@ public final class Repo {
 			FileTreeIterator disk = new FileTreeIterator(repository);
 			walk.addTree(disk);
 			// Knows the size and time of what was read before.
-			walk.addTree(new DirCacheIterator(index));
+			walk.addTree(new DirCacheIterator(Changes.index(repository)));
 			disk.setDirCacheIterator(walk, INDEX);
 			DirCacheEditor done = index.editor();
 			while (walk.next()) {

@@ -27,6 +27,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowPausedLooper;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -64,6 +65,8 @@ public class CommitSheetTest {
 
 	@Before
 	public void openTheLibrary() throws Exception {
+		// One left by a test that failed would stop all others.
+		ReflectionHelpers.setStaticField(CommitSheet.class, "committing", null);
 		open();
 		ChangesTest.home(temporary.newFolder("home"));
 		here = new File(git.library, "sky");
