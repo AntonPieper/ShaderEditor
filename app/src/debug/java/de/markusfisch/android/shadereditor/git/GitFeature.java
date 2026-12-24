@@ -25,15 +25,17 @@ public final class GitFeature {
 				: null;
 	}
 
-	/** Whether Git has path below root in conflict still. */
-	public static boolean isUndecided(@NonNull File root,
+	/** As {@code ProjectStore.undecided}, of path below root. */
+	@Nullable
+	public static String undecided(@NonNull File root,
 			@NonNull ProjectPath path) {
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-			return false;
+			return null;
 		}
 		String repository = Repo.of(root, path.getFolder());
-		return repository != null && Merge.isUndecided(
-				new File(root, repository),
-				path.toString().substring(repository.length() + 1));
+		return repository != null
+				? Merge.undecided(new File(root, repository),
+						path.toString().substring(repository.length() + 1))
+				: null;
 	}
 }

@@ -83,6 +83,16 @@ public class DecidingTest {
 
 	// Each a name, and the text before, there and here.
 	private void merge(String[]... files) throws Exception {
+		merge(() -> {
+		}, files);
+	}
+
+	private interface Work {
+		void run() throws Exception;
+	}
+
+	// With what is done here before the commit.
+	private void merge(Work work, String[]... files) throws Exception {
 		File served = temporary.newFolder("dusk.git");
 		Git.init().setBare(true).setDirectory(served).call().close();
 		File there = temporary.newFolder("there");
@@ -100,6 +110,7 @@ public class DecidingTest {
 			write(here, file[0], file[3]);
 		}
 		publish(there, "Pulsing sun");
+		work.run();
 		Changes.commit(here, Changes.look(here, Set.of()).files(),
 				"Warmer sky", new Changes.Author("anna", "anna@example.org"));
 		git().pull.start("dusk");
@@ -231,6 +242,68 @@ public class DecidingTest {
 		assertEquals("No conflicts left", state());
 	}
 
+	// Typed in and saved before the pull, the file has a history.
+	private void mergeWhatWasTyped() throws Exception {
+		merge(() -> {
+			git().lookAgain(null);
+			ProjectPath sun = ProjectPath.of("dusk/Sun.frag");
+			git().host.edit(sun);
+			Screens.until("the file", () -> code() != null &&
+					document().text().toString().equals(
+							SUN.replace("1.", "3.")));
+			document().replace(document().text().length(),
+					document().text().length(), Text.of("// typed\n"));
+			boolean[] saved = {false};
+			git().withLibrary(project -> project.save(sun,
+					outcome -> saved[0] = true));
+			Screens.until("it is saved", () -> saved[0]);
+			assertTrue(document().canUndo());
+		}, new String[]{"Sun.frag", SUN, SUN.replace("1.", "2."),
+				SUN.replace("1.", "3.")});
+		merged = read("Sun.frag");
+		assertTrue(merged.endsWith("// typed\n"));
+	}
+
+	@Test
+	public void undoEndsAtWhatThePullWrote() throws Exception {
+		mergeWhatWasTyped();
+		start();
+		Screens.until("nothing to undo", () -> !document().canUndo());
+		document().replace(0, 0, Text.of("// more\n"));
+		press(R.id.git_bar_there);
+		while (document().canUndo()) {
+			document().undo();
+		}
+		assertEquals(merged, document().text().toString());
+		assertEquals("Conflict 1 of 2", state());
+		assertFalse(shown(R.id.git_bar_next));
+
+		// Nor from the commit back into the merge.
+		menu("Rest of the file: This phone");
+		press(R.id.git_bar_next);
+		Screens.until("the sheet", () -> git().merge.dialog != null);
+		git().merge.dialog.findViewById(R.id.git_commit).performClick();
+		Screens.until("it is committed", () -> !shown(R.id.git_bar));
+		Screens.until("nothing to undo", () -> !document().canUndo());
+		assertFalse(document().text().toString().contains("<<<"));
+	}
+
+	@Test
+	public void undoDoesNotLeadBackIntoAMergeAborted() throws Exception {
+		mergeWhatWasTyped();
+		start();
+		press(R.id.git_bar_there);
+		menu("All files…");
+		Screens.until("the sheet", () -> git().merge.dialog != null);
+		git().merge.dialog.findViewById(R.id.git_abort).performClick();
+		git().merge.asks.getButton(DialogInterface.BUTTON_POSITIVE)
+				.performClick();
+		String mine = SUN.replace("1.", "3.") + "// typed\n";
+		Screens.until("the text is back", () ->
+				document().text().toString().equals(mine));
+		Screens.until("nothing to undo", () -> !document().canUndo());
+	}
+
 	private static final String SHOWN = "a\nb\nc\n<<<<<<< yours\nx\n" +
 			"=======\ny\n>>>>>>> theirs\nvoid main() {}\n";
 
@@ -268,16 +341,26 @@ public class DecidingTest {
 		}
 	}
 
-	@Test
-	public void whatIsSettledCanBeBroughtBack() throws Exception {
-		merge();
+	private void example() throws Exception {
+		merge(new String[]{"Sun.frag", "first\n" + SHOWN, "there\n" + SHOWN,
+				"here\n" + SHOWN});
+		merged = read("Sun.frag");
 		start();
+	}
+
+	private void settle() {
 		menu("These marks belong to the text");
 		Screens.until("it is settled", () ->
 				"No conflicts left".equals(state()));
-		assertEquals(merged, built());
+	}
+
+	@Test
+	public void whatIsSettledCanBeBroughtBack() throws Exception {
+		example();
+		press(R.id.git_bar_phone);
+		settle();
 		try (Git repository = Git.open(here)) {
-			assertEquals(Set.of("notes.md"),
+			assertEquals(Set.of(),
 					repository.status().call().getConflicting());
 		}
 		menu("Bring back the file’s conflicts");
@@ -288,9 +371,56 @@ public class DecidingTest {
 		assertFalse(built().contains("<<<<<<<"));
 		assertFalse(savedBuild().contains("<<<<<<<"));
 		try (Git repository = Git.open(here)) {
-			assertEquals(Set.of("Sun.frag", "notes.md"),
+			assertEquals(Set.of("Sun.frag"),
 					repository.status().call().getConflicting());
 		}
+	}
+
+	// Undo takes back the decision, not the settling.
+	@Test
+	public void aRealConflictThatComesBackIsOpen() throws Exception {
+		example();
+		press(R.id.git_bar_phone);
+		settle();
+		press(R.id.git_bar_undo);
+		assertEquals(merged, document().text().toString());
+		assertEquals("Conflict 1 of 1", state());
+		assertNotNull(describe(1));
+		assertNull("the example stays text", describe(9));
+		assertEquals("\nhere\n\n\n\n" + SHOWN, built());
+		menu("All files…");
+		Screens.until("the sheet", () -> git().merge.dialog != null);
+		assertEquals("1 conflict", row(0, R.id.git_state));
+		assertEquals(View.GONE, git().merge.dialog.findViewById(
+				R.id.git_commit).getVisibility());
+		assertEquals("\nhere\n\n\n\n" + SHOWN, savedBuild());
+		git().merge.dialog.cancel();
+		Screens.until("it is closed", () -> git().merge.dialog == null);
+		press(R.id.git_bar_there);
+		press(R.id.git_bar_next);
+		Screens.until("the sheet", () -> git().merge.dialog != null);
+		git().merge.dialog.findViewById(R.id.git_commit).performClick();
+		Screens.until("it is committed", () -> git().merge.dialog == null);
+		assertEquals("there\n" + SHOWN, read("Sun.frag"));
+	}
+
+	@Test
+	public void realConflictsCannotBeSettled() throws Exception {
+		example();
+		assertFalse(offers("These marks belong to the text"));
+		// Nor the end of one alone.
+		document().replace(0, "<<<<<<< HEAD\n".length(), Text.of(""));
+		assertFalse(offers("These marks belong to the text"));
+		document().undo();
+		press(R.id.git_bar_phone);
+		assertTrue(offers("These marks belong to the text"));
+	}
+
+	@Test
+	public void theRestLeavesTheMarksOfTheText() throws Exception {
+		example();
+		menu("Rest of the file: This phone");
+		assertEquals("here\n" + SHOWN, document().text().toString());
 	}
 
 	@Test
@@ -326,6 +456,18 @@ public class DecidingTest {
 		press(R.id.git_bar_next);
 		Screens.until("the sheet", () -> git().merge.dialog != null);
 		assertEquals("here\ntwo\n", read("Sun.frag"));
+	}
+
+	@Test
+	public void marksDeletedByHandLeaveNoByteOrderMark() throws Exception {
+		merge(new String[]{"Sun.frag", "\uFEFFone\ntwo\n",
+				"\uFEFFthere\ntwo\n", "\uFEFFhere\ntwo\n"});
+		start();
+		assertFalse(document().text().toString().contains("\uFEFF"));
+		document().replace(0, document().text().lineStart(1), Text.of(""));
+		menu("All files…");
+		Screens.until("it is saved", () -> git().merge.dialog != null);
+		assertTrue(read("Sun.frag").startsWith("here\n=======\nthere\n"));
 	}
 
 	private void assertSaved(String base, String there, String mine)
@@ -541,6 +683,17 @@ public class DecidingTest {
 
 	private static DrawerGit git() {
 		return DrawerGit.screen;
+	}
+
+	private boolean offers(String title) {
+		Menu menu = new PopupMenu(screen.get(), code()).getMenu();
+		git().deciding.fill(menu);
+		for (int i = 0; i < menu.size(); ++i) {
+			if (title.contentEquals(menu.getItem(i).getTitle())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private void menu(String title) {

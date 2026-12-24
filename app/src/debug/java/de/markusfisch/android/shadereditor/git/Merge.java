@@ -58,7 +58,9 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
+import de.markusfisch.android.shadereditor.editor.Conflicts;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.SourceText;
 
@@ -88,7 +90,9 @@ final class Merge {
 	 *
 	 * @param is     what the folder has, or null where it has no such file
 	 * @param own   that is neither a side's nor what the merge wrote
-	 * @param marks the conflicts in it as Git marks them, also half ones
+	 * @param marks the conflicts in it as Git marks them, also half ones;
+	 *              where it is settled only those of this merge, which no
+	 *              text shows: Undo may have brought them back
 	 * @param text  they are decided in its text, which the editor can open
 	 * @param settled Git has it in conflict no more, whatever is in it
 	 */
@@ -106,8 +110,8 @@ final class Merge {
 		}
 	}
 
-	/** The commit of one side. */
-	record Tip(String title, long time) {
+	/** The commit of one side; id is what ends the other side's lines. */
+	record Tip(String id, String title, long time) {
 	}
 
 	/**
@@ -124,6 +128,23 @@ final class Merge {
 				}
 			}
 			return null;
+		}
+
+		/** All its files, by their paths in the library. */
+		Set<ProjectPath> files(String repository) {
+			List<String> paths = new ArrayList<>(merged);
+			for (Conflict conflict : conflicts) {
+				paths.add(conflict.path());
+			}
+			Set<ProjectPath> files = new HashSet<>();
+			for (String path : paths) {
+				ProjectParseResult<ProjectPath> file = ProjectPath.parse(
+						repository + "/" + path);
+				if (file.isSuccess()) {
+					files.add(file.value());
+				}
+			}
+			return files;
 		}
 
 		boolean decided() {
@@ -466,20 +487,24 @@ final class Merge {
 				boolean opens = lines &&
 						file.length() <= Document.MAX_BYTES &&
 						ProjectPath.parse(path).isSuccess();
-				if (lines && unmerged.contains(path)) {
+				if (lines) {
+					String name = unmerged.contains(path)
+							? ""
+							: plan.there().name();
 					try {
-						marks = marks(file, StandardCharsets.UTF_8);
+						marks = marks(file, StandardCharsets.UTF_8, name);
 					} catch (CharacterCodingException e) {
-						marks = marks(file, StandardCharsets.ISO_8859_1);
+						marks = marks(file, StandardCharsets.ISO_8859_1,
+								name);
 						opens = false;
 					}
 				}
 				boolean marked = marks > 0;
 				// Text is decided once its marks are gone; what never had
 				// any when its place in the index is.
-				boolean open = unmerged.contains(path) && (is == null ||
-						marked || !Boolean.TRUE.equals(text) ||
-						undecided.contains(path));
+				boolean open = marked || unmerged.contains(path) &&
+						(is == null || !Boolean.TRUE.equals(text) ||
+								undecided.contains(path));
 				conflicts.add(new Conflict(path, phone, there,
 						open ? Choice.OPEN
 								: same(is, phone) ? Choice.PHONE
@@ -541,7 +566,7 @@ final class Merge {
 	private static Tip tip(Repository repository, ObjectId id)
 			throws IOException {
 		RevCommit commit = repository.parseCommit(id);
-		return new Tip(commit.getShortMessage(),
+		return new Tip(id.name(), commit.getShortMessage(),
 				commit.getCommitTime() * 1000L);
 	}
 
@@ -602,16 +627,20 @@ final class Merge {
 						(other.getFileMode() == FileMode.SYMLINK);
 	}
 
-	// The conflicts in text as Git marks them; half a one counts.
-	private static int marks(File text, Charset charset) throws IOException {
+	// The conflicts in text as Git marks them, those of Conflicts.of(, name);
+	// half a one counts.
+	private static int marks(File text, Charset charset, String name)
+			throws IOException {
+		boolean every = name.isEmpty();
 		int begun = 0;
 		int ended = 0;
 		try (BufferedReader lines = Files.newBufferedReader(text.toPath(),
 				charset)) {
 			for (String line; (line = lines.readLine()) != null; ) {
-				if (line.startsWith("<<<<<<< ")) {
+				if (every && line.startsWith("<<<<<<< ")) {
 					++begun;
-				} else if (line.startsWith(">>>>>>> ")) {
+				} else if (every ? line.startsWith(">>>>>>> ")
+						: Conflicts.ends(line, name)) {
 					++ended;
 				}
 			}
@@ -619,20 +648,24 @@ final class Merge {
 		return Math.max(begun, ended);
 	}
 
-	// The files in conflict that index, as it was at, has.
-	private record Undecided(File index, FileSnapshot at, Set<String> paths) {
+	// The files in conflict that index, as it was at, has, and the commit
+	// being merged.
+	private record Undecided(File index, FileSnapshot at, Set<String> paths,
+			String there) {
 	}
 
 	private static volatile Undecided undecided;
 
 	/**
-	 * Whether Git has path, in NFC, of the repository at folder in conflict
-	 * still. The builds ask it of each file they read, on their thread.
+	 * As ProjectStore.undecided, of path, in NFC, of the repository at
+	 * folder: all where Git has it in conflict still, else those of this
+	 * merge. The builds ask it of each file they read, on their thread.
 	 */
-	static boolean isUndecided(File folder, String path) {
+	static String undecided(File folder, String path) {
 		File git = new File(folder, Constants.DOT_GIT);
-		if (!new File(git, Constants.MERGE_HEAD).exists()) {
-			return false;
+		File merged = new File(git, Constants.MERGE_HEAD);
+		if (!merged.exists()) {
+			return null;
 		}
 		File index = new File(git, "index");
 		Undecided known = undecided;
@@ -646,13 +679,15 @@ final class Merge {
 					paths.add(Normalizer.normalize(open,
 							Normalizer.Form.NFC));
 				}
-				known = new Undecided(index, at, paths);
+				// Git writes it before the index.
+				known = new Undecided(index, at, paths, Files.readAllLines(
+						merged.toPath()).get(0));
 				undecided = known;
 			}
-			return known.paths().contains(path);
+			return known.paths().contains(path) ? "" : known.there();
 		} catch (IOException | RuntimeException e) {
-			// Nothing says that it is.
-			return true;
+			// Nothing says that it is settled.
+			return "";
 		}
 	}
 
@@ -1092,11 +1127,20 @@ final class Merge {
 					List.of("BASE", Constants.HEAD, there.name()),
 					StandardCharsets.UTF_8);
 			entry.setObjectId(into.insert(Constants.OBJ_BLOB,
-					marked.toByteArray()));
+					withoutBom(marked.toByteArray())));
 		}
 		conflicts.put(path, text);
 		return entry;
 	}
+	// A byte order mark behind Git's first marks would begin the text once
+	// these are gone, by hand too, and no file is saved with it.
+	private static byte[] withoutBom(byte[] marked) {
+		String text = new String(marked, StandardCharsets.ISO_8859_1);
+		int end = text.startsWith("<<<<<<< ") ? text.indexOf("\n>>>>>>> ") : 0;
+		return (text.substring(0, end).replace("\n\u00EF\u00BB\u00BF", "\n") +
+				text.substring(end)).getBytes(StandardCharsets.ISO_8859_1);
+	}
+
 
 	// The files at paths that the folder has, as git add reads them; their
 	// content goes into into, unless that is null.

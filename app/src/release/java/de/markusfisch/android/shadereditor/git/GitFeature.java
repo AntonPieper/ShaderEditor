@@ -22,8 +22,9 @@ public final class GitFeature {
 		return null;
 	}
 
-	public static boolean isUndecided(@NonNull File root,
+	@Nullable
+	public static String undecided(@NonNull File root,
 			@NonNull ProjectPath path) {
-		return false;
+		return null;
 	}
 }

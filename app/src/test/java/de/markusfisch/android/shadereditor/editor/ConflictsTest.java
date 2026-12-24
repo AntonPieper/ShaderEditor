@@ -198,6 +198,22 @@ public class ConflictsTest {
 		return roles;
 	}
 
+	@Test
+	public void onlyThoseOfTheMergeCountOnceSettled() {
+		String own = "<<<<<<< HEAD\na\n=======\nb\n>>>>>>> 1a2b\n";
+		String shown = own.replace("1a2b", "theirs");
+		Conflicts some = Conflicts.of(Text.of(shown + "<<<<<<< x\n" + own +
+				"<<<<<<< x\n"), "1a2b");
+		assertEquals(1, some.count());
+		assertEquals(6, some.get(0).start());
+		assertEquals(-1, some.left());
+		// An end alone, also behind an example inside of one.
+		assertEquals(3, Conflicts.of(Text.of("a\n=======\nb\n" +
+				">>>>>>> 1a2b\n"), "1a2b").left());
+		assertEquals(8, Conflicts.of(Text.of("<<<<<<< HEAD\n" + shown +
+				"=======\nb\n>>>>>>> 1a2b\n"), "1a2b").left());
+	}
+
 	private static Conflicts of(String text) {
 		return Conflicts.of(Text.of(text));
 	}

@@ -20,6 +20,7 @@ import com.google.android.material.snackbar.Snackbar;
 
 import java.io.File;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.markusfisch.android.shadereditor.R;
@@ -101,6 +102,11 @@ final class MergeSheet {
 	}
 
 	void start(String repository) {
+		start(repository, false);
+	}
+
+	/** With begun a pull has just written the merge into the files. */
+	void start(String repository, boolean begun) {
 		if (merging != null) {
 			return;
 		}
@@ -112,14 +118,15 @@ final class MergeSheet {
 			merge.mail = merge.look.author().mail();
 			merge.asksWho = !merge.look.author().known();
 			// What an ended process left was made whole.
-			lookAgain();
+			lookAgain(begun ? merge : null);
 		});
 	}
 
-	private static void lookAgain() {
-		if (DrawerGit.screen != null) {
-			DrawerGit.screen.lookAgain(null);
-		}
+	// Where a merge began or ended, Undo would take back what Git did, and
+	// the other side with it: it ends there.
+	private void lookAgain(Merging merge) {
+		(DrawerGit.screen != null ? DrawerGit.screen : git).lookAgain(
+				merge != null ? merge.look.files(merge.path) : Set.of(), null);
 	}
 
 	// Work in the repository; a look it gives is shown, then done.
@@ -301,7 +308,7 @@ final class MergeSheet {
 			return "";
 		}, aborted -> {
 			end(merge, git.activity.getString(R.string.git_merge_aborted));
-			lookAgain();
+			lookAgain(merge);
 		});
 	}
 
@@ -315,7 +322,7 @@ final class MergeSheet {
 			return Merge.look(folder);
 		};
 		if (!conflict.own()) {
-			run(merge, null, choose, look -> lookAgain());
+			run(merge, null, choose, look -> lookAgain(null));
 			return;
 		}
 		// Somebody's work, which nothing else has.
@@ -330,7 +337,7 @@ final class MergeSheet {
 								: conflict.phone()) != null
 								? R.string.git_overwrite
 								: R.string.git_delete_it, (d, which) -> run(
-								merge, null, choose, look -> lookAgain()));
+								merge, null, choose, look -> lookAgain(null)));
 		if (conflict.keepable()) {
 			ask.setNeutralButton(R.string.git_leave_it, (d, which) -> run(
 					merge, null, folder -> {
@@ -362,6 +369,7 @@ final class MergeSheet {
 				},
 				commits -> {
 					end(merge, null);
+					lookAgain(merge);
 					MergeSheet on = shownBy();
 					if (on != null) {
 						on.git.pull.merged(merge.path, (Integer) commits,

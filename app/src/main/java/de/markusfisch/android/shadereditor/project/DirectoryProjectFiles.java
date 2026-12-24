@@ -226,8 +226,8 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	}
 
 	@Override
-	public boolean isUndecided(ProjectPath path) {
-		return GitFeature.isUndecided(root, path);
+	public String undecided(ProjectPath path) {
+		return GitFeature.undecided(root, path);
 	}
 
 	@Override

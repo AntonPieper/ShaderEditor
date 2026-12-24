@@ -160,6 +160,12 @@ final class DrawerGit implements GitDrawer {
 	// The library's project reads its files again, open ones follow as they
 	// do when changed elsewhere, then the drawer lists them.
 	void lookAgain(@Nullable Runnable then) {
+		lookAgain(Set.of(), then);
+	}
+
+	// Undo of the files at anew, paths in the library, ends at what they
+	// hold then.
+	void lookAgain(Set<ProjectPath> anew, @Nullable Runnable then) {
 		withLibrary(project -> {
 			if (project == null) {
 				return;
@@ -167,6 +173,7 @@ final class DrawerGit implements GitDrawer {
 			// Held until it has: nothing else may hold it.
 			holds.hold(project);
 			project.refresh(read -> {
+				project.forgetHistory(anew);
 				holds.release(project);
 				DrawerGit on = screen;
 				if (on != null) {

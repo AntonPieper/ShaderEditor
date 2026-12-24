@@ -130,9 +130,12 @@ public interface ProjectStore extends ProjectFiles {
 		return write(path, out.toByteArray(), expectedRevision);
 	}
 
-	/** Whether Git has path in conflict still, in a merge that is open. */
-	default boolean isUndecided(ProjectPath path) {
-		return false;
+	/**
+	 * Which conflicts in the text of path are open, in a merge that is, as
+	 * {@code Conflicts.of} takes it: "" for all, or null outside of one.
+	 */
+	default String undecided(ProjectPath path) {
+		return null;
 	}
 
 	/** Whether the file at path is one of "\r\n", as {@link LineEnds} says. */

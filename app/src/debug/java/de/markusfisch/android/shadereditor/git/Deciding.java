@@ -281,10 +281,8 @@ final class Deciding {
 		Text text = document.text();
 		if (text != read) {
 			read = text;
-			// What is settled is text, whatever it looks like.
-			conflicts = listed().settled()
-					? Conflicts.NONE
-					: Conflicts.of(text);
+			// What is settled is text, but for what Undo brings back.
+			conflicts = listed().settled() ? ofMerge() : Conflicts.of(text);
 		}
 		int at = conflicts.at(caretLine());
 		int count = conflicts.count();
@@ -346,6 +344,12 @@ final class Deciding {
 		}
 	}
 
+	// Those that this merge made. One begun by Git on a PC may name a branch:
+	// then nothing tells them from others.
+	private Conflicts ofMerge() {
+		return Conflicts.of(document.text(), look.there().id());
+	}
+
 	private <T extends View> T view(int id) {
 		return bar.findViewById(id);
 	}
@@ -375,11 +379,19 @@ final class Deciding {
 	private void keep(Conflicts.Side side) {
 		int at = conflicts.at(caretLine());
 		if (at > -1) {
-			keep(at, at + 1, side);
+			keep(conflicts, at, at + 1, side);
 		}
 	}
 
-	private void keep(int from, int to, Conflicts.Side side) {
+	// Others belong to the text, as long as there are any of this merge.
+	private void rest(Conflicts.Side side) {
+		Conflicts own = ofMerge();
+		Conflicts rest = own.count() > 0 ? own : conflicts;
+		keep(rest, 0, rest.count(), side);
+	}
+
+	private void keep(Conflicts conflicts, int from, int to,
+			Conflicts.Side side) {
 		Merge.Conflict file = listed();
 		Merge.Side last = side == Conflicts.Side.OURS
 				? file.phone()
@@ -474,12 +486,14 @@ final class Deciding {
 		if (conflicts.count() > 0) {
 			add(menu, activity.getString(R.string.git_rest,
 							activity.getString(R.string.git_this_phone)),
-					() -> keep(0, conflicts.count(), Conflicts.Side.OURS));
+					() -> rest(Conflicts.Side.OURS));
 			add(menu, activity.getString(R.string.git_rest,
 							git.lines.forge(repository)),
-					() -> keep(0, conflicts.count(), Conflicts.Side.THEIRS));
+					() -> rest(Conflicts.Side.THEIRS));
 		}
-		if (conflicts.count() > 0 || conflicts.left() > -1) {
+		Conflicts own = ofMerge();
+		if ((conflicts.count() > 0 || conflicts.left() > -1) &&
+				own.count() == 0 && own.left() < 0) {
 			add(menu, activity.getString(R.string.git_marks_are_text),
 					() -> save(look -> settle()));
 		}

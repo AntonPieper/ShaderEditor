@@ -4,18 +4,21 @@ import de.markusfisch.android.shadereditor.editor.Conflicts;
 import de.markusfisch.android.shadereditor.editor.Text;
 
 /**
- * Files as what runs is made of them: one that Git has in conflict still
- * has this side's lines alone, under the numbers they have.
+ * Files as what runs is made of them: one with conflicts that are open has
+ * this side's lines alone, under the numbers they have.
  */
 record SideThatRuns(ProjectStore files) implements ProjectFiles {
 	/** What read, the file at path of files, is for a build. */
 	static Read of(ProjectStore files, ProjectPath path, Read read) {
-		if (!(read instanceof Content) || !files.isUndecided(path)) {
+		String undecided = read instanceof Content
+				? files.undecided(path)
+				: null;
+		if (undecided == null) {
 			return read;
 		}
 		Text text = OpenProject.textOf(read);
 		Conflicts conflicts = text != null
-				? Conflicts.of(text)
+				? Conflicts.of(text, undecided)
 				: Conflicts.NONE;
 		return conflicts.count() > 0
 				? ProjectFiles.content(conflicts.ours(text))

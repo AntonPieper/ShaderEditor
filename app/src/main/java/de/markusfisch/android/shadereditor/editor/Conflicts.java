@@ -49,6 +49,15 @@ public final class Conflicts {
 	}
 
 	public static Conflicts of(Text text) {
+		return of(text, "");
+	}
+
+	/**
+	 * Only those of text that end with name, the commit being merged: no
+	 * text shows these, whatever others belong to it. All where name is "".
+	 */
+	public static Conflicts of(Text text, String name) {
+		boolean every = name.isEmpty();
 		List<Conflict> all = new ArrayList<>();
 		int left = -1;
 		int start = -1;
@@ -59,7 +68,7 @@ public final class Conflicts {
 		do {
 			switch (mark(lines.line())) {
 				case '<' -> {
-					if (start > -1) {
+					if (every && start > -1) {
 						left = left < 0 ? start : left;
 					}
 					start = n;
@@ -69,7 +78,7 @@ public final class Conflicts {
 					if (base < 0 && middle < 0) {
 						base = n;
 					} else if (start > -1) {
-						left = left < 0 ? start : left;
+						left = every && left < 0 ? start : left;
 						start = -1;
 					}
 				}
@@ -77,16 +86,20 @@ public final class Conflicts {
 					if (start > -1 && middle < 0) {
 						middle = n;
 					} else if (start > -1) {
-						left = left < 0 ? start : left;
+						left = every && left < 0 ? start : left;
 						start = -1;
 					}
 				}
 				case '>' -> {
+					if (!every && !ends(lines.line(), name)) {
+						start = -1;
+						break;
+					}
 					if (start > -1 && middle > -1) {
 						all.add(new Conflict(start, base > -1 ? base : middle,
 								middle, n));
 					} else {
-						if (start > -1) {
+						if (every && start > -1) {
 							left = left < 0 ? start : left;
 						}
 						left = left < 0 ? n : left;
@@ -98,10 +111,15 @@ public final class Conflicts {
 			}
 			++n;
 		} while (lines.next());
-		if (start > -1) {
+		if (every && start > -1) {
 			left = left < 0 ? start : left;
 		}
 		return new Conflicts(all, left);
+	}
+
+	/** Whether line ends a conflict of the merge of the commit name. */
+	public static boolean ends(String line, String name) {
+		return line.equals(">>>>>>> " + name);
 	}
 
 	/** The character of the mark that line is, as Git reads it, or 0. */

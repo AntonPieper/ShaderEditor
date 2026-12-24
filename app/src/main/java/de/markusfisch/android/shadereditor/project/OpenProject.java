@@ -1270,6 +1270,25 @@ public final class OpenProject {
 	}
 
 	/**
+	 * Undo leads no further back than to what paths hold now, also where
+	 * they are opened again. Unsaved text in conflict with storage keeps its
+	 * history: what it was typed over is not in the file any more.
+	 */
+	public void forgetHistory(Collection<ProjectPath> paths) {
+		for (ProjectPath path : paths) {
+			FileRecord record = records.get(path);
+			Document document = record != null ? record.document() : null;
+			if (document == null) {
+				texts.forgetHistory(path);
+			} else if (conflict(path) == null) {
+				document.forgetHistory();
+				record.historyAt = -1;
+				flush(record);
+			}
+		}
+	}
+
+	/**
 	 * Read path again from storage into its document, as one change that
 	 * can be undone; text typed after the call is kept instead, also when
 	 * the read waits for a save or a check. Unsaved text not in memory is

@@ -4595,6 +4595,29 @@ public class OpenProjectTest {
 	}
 
 	@Test
+	public void aForgottenHistoryStaysSoAfterARestart() throws IOException {
+		for (boolean inMemory : new boolean[]{true, false}) {
+			OpenProject project = open();
+			Document a = document(project, "a.glsl", "one");
+			edit(project, a, "two " + inMemory);
+			assertTrue(save(project, true).get(path("a.glsl"))
+					instanceof Saved);
+			flush(project);
+			if (inMemory) {
+				project.forgetHistory(List.of(path("a.glsl")));
+				assertFalse(a.canUndo());
+				assertFalse(a.isModified());
+			} else {
+				open().forgetHistory(List.of(path("a.glsl")));
+			}
+			settle();
+			Document restarted = document(open(), "a.glsl");
+			assertEquals("two " + inMemory, restarted.text().toString());
+			assertFalse(restarted.canUndo());
+		}
+	}
+
+	@Test
 	public void historyOfAnotherTextTheFileCannotTellApartIsNotTaken()
 			throws IOException {
 		OpenProject project = open();
