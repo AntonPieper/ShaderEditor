@@ -79,8 +79,6 @@ public class FileSeamTest {
 			"StateFile", "settings and pictures beside the user's files," +
 					" each a small file replaced in one rename",
 			"MoveNote", "the note of the move of the database shaders",
-			"Following", "the note of renames that settings and pictures" +
-					" have yet to follow",
 			"Previews", "the pictures of shaders, made again from them",
 			"Sharing", "the archives handed to other apps, in the app's" +
 					" cache");
