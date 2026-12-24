@@ -150,18 +150,18 @@ public class ChosenValuesTest {
 		choose("a.frag", "DROPS", 0.85);
 		choose("b.frag", "DROPS", 0.25);
 		FileTexts.Kept kept = store.kept();
-		Runnable back = kept.keep(path("a.frag"));
-		kept.follow(new Journal.Move(path("a.frag"), null));
+		Journal.Move aside = Asides.of(path("a.frag"));
+		kept.follow(aside);
 		assertTrue(mine("a.frag").isEmpty());
 		assertValue("b.frag", "DROPS", 0.25);
-		back.run();
+		kept.follow(new Journal.Move(aside.to(), aside.from()));
 		assertValue("a.frag", "DROPS", 0.85);
 
 		// The file that declares them, for every shader.
-		back = kept.keep(path(RAIN));
-		kept.follow(new Journal.Move(path(RAIN), null));
-		assertFalse(kept().exists());
-		back.run();
+		aside = Asides.of(path(RAIN));
+		kept.follow(aside);
+		assertTrue(mine("a.frag").isEmpty());
+		kept.follow(new Journal.Move(aside.to(), aside.from()));
 		assertValue("a.frag", "DROPS", 0.85);
 		assertValue("b.frag", "DROPS", 0.25);
 	}
@@ -365,7 +365,7 @@ public class ChosenValuesTest {
 		assertNotNull(keep("a.frag", Map.of()));
 		assertNotNull(ChosenValues.renamed(store, List.of(path(RAIN)),
 				"DROPS", "WET"));
-		store.kept().keep(path("a.frag")).run();
+		store.kept().follow(move("a.frag", "b.frag"));
 		assertTrue(inside.isDirectory());
 	}
 

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A file to commit: its state goes under it where both do not fit side
+	by side. -->
+<de.markusfisch.android.shadereditor.widget.ButtonRow
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content">
+
+	<com.google.android.material.checkbox.MaterialCheckBox
+		android:id="@+id/git_file"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:layout_gravity="start|center_vertical"
+		android:layout_weight="1"
+		android:minHeight="48dp"
+		android:saveEnabled="false" />
+
+	<de.markusfisch.android.shadereditor.widget.ButtonRow
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:layout_gravity="start|center_vertical"
+		android:layout_marginStart="8dp">
+
+		<!-- Said with the file. -->
+		<TextView
+			android:id="@+id/git_state"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_gravity="start|center_vertical"
+			android:importantForAccessibility="no"
+			android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+		<Button
+			android:id="@+id/git_save"
+			style="@style/Widget.Material3.Button.TextButton"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_gravity="start|center_vertical"
+			android:minWidth="48dp"
+			android:text="@string/git_save" />
+	</de.markusfisch.android.shadereditor.widget.ButtonRow>
+</de.markusfisch.android.shadereditor.widget.ButtonRow>

@@ -51,15 +51,16 @@ public class FileActionsTest {
 
 	@Test
 	public void aFolderIsCreatedIn() {
-		assertEquals(EnumSet.of(Row.Action.RENAME, Row.Action.NEW_HERE,
+		assertEquals(EnumSet.of(Row.Action.RENAME, Row.Action.SHARE,
+				Row.Action.NEW_HERE,
 				Row.Action.DELETE), FileActions.of(ROWS, null, Map.of(), true, false).get(0)
 				.actions());
 	}
 
 	@Test
-	public void aFolderThatCannotChangeOffersOnlyToRun() {
+	public void aFolderThatCannotChangeOffersOnlyToRunAndToShare() {
 		List<Row> rows = FileActions.of(ROWS, null, Map.of(), false, false);
-		assertEquals(Set.of(), rows.get(0).actions());
+		assertEquals(Set.of(Row.Action.SHARE), rows.get(0).actions());
 		assertEquals(EnumSet.of(Row.Action.RUN), rows.get(1).actions());
 	}
 
@@ -90,7 +91,8 @@ public class FileActionsTest {
 				List.of(new Listing.Section(null, rows)), null), ROOT, null,
 				null, Set.of()), new InsertTexture.Target(path("edited.frag"),
 				Text.of(""), ShaderLanguage.GLSL, true, false));
-		assertEquals(Set.of(), items.get(0).row().actions());
+		assertEquals(Set.of(Row.Action.SHARE),
+				items.get(0).row().actions());
 		assertEquals(List.of(Row.Action.RUN, Row.Action.INSERT),
 				List.copyOf(items.get(1).row().actions()));
 		assertEquals(Set.of(Row.Action.INSERT),

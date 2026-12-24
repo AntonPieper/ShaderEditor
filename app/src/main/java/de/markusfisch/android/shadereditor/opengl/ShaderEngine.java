@@ -705,6 +705,28 @@ public final class ShaderEngine {
 
 	// GL thread.
 	public void drawFrame() {
+		drawNextFrame();
+		if (endLost()) {
+			device.bindFramebuffer(null);
+			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
+			tellRate(rate.none());
+		}
+	}
+
+	// Once a pass was looked at, or no longer is: whether that left the
+	// current build no texture to draw into, which ends it.
+	private boolean endLost() {
+		var build = shaders.current();
+		var lost = build != null ? build.lost() : null;
+		if (lost == null) {
+			return false;
+		}
+		report(shaders.currentRevision(), lost);
+		endCurrentWithoutTargets();
+		return true;
+	}
+
+	private void drawNextFrame() {
 		float speed = this.speed;
 		if (speed != pacedSpeed) {
 			// A picture of the clock rests at 0 and runs at any other.
@@ -714,7 +736,7 @@ public final class ShaderEngine {
 		}
 		// Before a newer shader replaces the frame it was asked for.
 		if (shaders.requested() != framed) {
-			answerThumbnails();
+			answerRequested();
 		} else {
 			answerDueThumbnails();
 		}
@@ -793,7 +815,7 @@ public final class ShaderEngine {
 			build.present(renderPipeline, inputs.getSurfaceWidth(),
 					inputs.getSurfaceHeight(), shownPass);
 			thumbnails.onFrame(revision.number());
-			answerThumbnails();
+			answerRequested();
 			if (framed != revision.number()) {
 				// Gone on to without a draw: it settles as a drawn one.
 				framed = revision.number();
@@ -986,13 +1008,20 @@ public final class ShaderEngine {
 		var build = shaders.current();
 		if (build == null || paused || rests() || !build.hasPast() ||
 				inputs.lastFrame() >= PICTURE_FRAMES) {
-			answerThumbnails();
+			answerRequested();
 		}
 	}
 
 	// GL thread; the driver also calls it before the GL thread pauses, and
 	// gets the frame as it is then.
 	public void answerThumbnails() {
+		answerRequested();
+		if (endLost()) {
+			requestRender();
+		}
+	}
+
+	private void answerRequested() {
 		var requests = thumbnails.take();
 		if (requests.isEmpty()) {
 			return;
