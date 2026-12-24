@@ -64,6 +64,7 @@ public class AsksAtOnceTest {
 	public final TemporaryFolder temp = new TemporaryFolder();
 
 	private final CountDownLatch held = new CountDownLatch(1);
+	private final List<CountDownLatch> blocks = new ArrayList<>();
 	private ActivityController<MainActivity> controller;
 	private Projects projects;
 	private NavigationDrawer drawer;
@@ -90,6 +91,9 @@ public class AsksAtOnceTest {
 	@After
 	public void release() {
 		held.countDown();
+		// A test that failed before it let go would hold the storage, and
+		// what ends the test waits for that.
+		blocks.forEach(CountDownLatch::countDown);
 	}
 
 	@Test(timeout = 60000)
@@ -458,7 +462,8 @@ public class AsksAtOnceTest {
 				ClassParameter.from(OpenProject.class, project),
 				ClassParameter.from(ProjectPath.class, file),
 				ClassParameter.from(List.class,
-						new ArrayList<>(List.of(file.getFileName()))));
+						new ArrayList<>(List.of(file.getFileName()))),
+				ClassParameter.from(String.class, null));
 		AlertDialog asked = latest();
 		((EditText) asked.findViewById(R.id.name)).setText(to);
 		asked.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
@@ -510,6 +515,7 @@ public class AsksAtOnceTest {
 
 	private CountDownLatch block() {
 		CountDownLatch latch = new CountDownLatch(1);
+		blocks.add(latch);
 		projects.change(key, store -> {
 			try {
 				latch.await();
