@@ -577,6 +577,12 @@ class GlDevice {
 		GLES20.glDisable(GLES20.GL_BLEND);
 	}
 
+	// GLES3. The same without blending: count vertices, copies times.
+	void drawArrays(int mode, int count, int copies) {
+		GLES20.glDisableVertexAttribArray(FullScreenQuad.POSITION_LOCATION);
+		GLES30.glDrawArraysInstanced(mode, 0, count, copies);
+	}
+
 	private static int glMode(@NonNull Mode mode) {
 		return switch (mode) {
 			case POINTS -> GLES20.GL_POINTS;

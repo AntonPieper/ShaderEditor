@@ -103,4 +103,48 @@
 		<item quantity="one">Push: %d Commit übertragen</item>
 		<item quantity="other">Push: %d Commits übertragen</item>
 	</plurals>
+	<string name="git_merge">Merge</string>
+	<string name="git_merge_more">Merge…</string>
+	<string name="git_continue_merge">Merge fortsetzen</string>
+	<string name="git_abort_merge">Merge abbrechen</string>
+	<string name="git_abort_ask">Merge abbrechen?</string>
+	<string name="git_abort_what">Die Dateien dieses Merges sind danach wieder wie in deinem letzten Commit. Was du entschieden hast, geht verloren. Deine Commits und deine anderen Änderungen bleiben.</string>
+	<string name="git_merge_aborted">Merge abgebrochen</string>
+	<string name="git_this_phone">Dieses Handy</string>
+	<string name="git_decide">entscheiden</string>
+	<string name="git_decided">entschieden</string>
+	<string name="git_merged">zusammengeführt</string>
+	<string name="git_keep_it">Behalten</string>
+	<string name="git_delete_it">Löschen</string>
+	<string name="git_changed_phone">auf diesem Handy geändert</string>
+	<string name="git_changed_at">bei %s geändert</string>
+	<string name="git_deleted_phone">auf diesem Handy gelöscht</string>
+	<string name="git_deleted_at">bei %s gelöscht</string>
+	<string name="git_commit_push">Commit und Push</string>
+	<string name="git_pull_push">Pull und Push</string>
+	<string name="git_merged_pushed">Merge erstellt und gepusht</string>
+	<string name="git_merged_offline">Merge erstellt, kein Push: keine Verbindung</string>
+	<string name="git_merged_not_pushed">Merge erstellt, kein Push: %s</string>
+	<string name="git_not_merged">Kein Merge: %s</string>
+	<string name="git_has_unsaved">%s hat ungespeicherten Text</string>
+	<string name="git_unrelated">der Verlauf dort hat keinen Commit mit dem hier gemeinsam</string>
+	<string name="git_overwrite_ask">%s ist so auf keiner der beiden Seiten</string>
+	<string name="git_overwrite_what">Was jetzt darin steht, ginge verloren.</string>
+	<string name="git_overwrite">Überschreiben</string>
+	<string name="git_leave_it">So lassen</string>
+	<string name="git_file_and_folder">%s ist auf einer Seite eine Datei und auf der anderen ein Ordner. Benenne deins um, mach einen Commit und dann noch einmal Pull</string>
+	<string name="git_submodule">beide Seiten haben das Submodul %s geändert. Führe es mit Git auf einem Computer zusammen und mach dann noch einmal Pull</string>
+	<string name="git_in_place_of_folder">die Datei %s steht dort, wo ein Ordner sein muss. Benenne sie um und versuche es noch einmal</string>
+	<plurals name="git_pulled_merged">
+		<item quantity="one">Pull und Merge: %d Datei geändert</item>
+		<item quantity="other">Pull und Merge: %d Dateien geändert</item>
+	</plurals>
+	<plurals name="git_merged_files">
+		<item quantity="one">%d weitere Datei, von Git zusammengeführt</item>
+		<item quantity="other">%d weitere Dateien, von Git zusammengeführt</item>
+	</plurals>
+	<plurals name="git_merged_waiting">
+		<item quantity="one">Merge erstellt: %d Commit zu pushen</item>
+		<item quantity="other">Merge erstellt: %d Commits zu pushen</item>
+	</plurals>
 </resources>

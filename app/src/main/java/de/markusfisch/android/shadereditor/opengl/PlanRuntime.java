@@ -115,6 +115,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// its own.
 	@NonNull
 	private final int[][] until;
+	// By pass: the input that says which of its tiles are drawn, or null,
+	// and the program that keeps the others (Tiles), one for each kind.
+	@NonNull
+	private final RenderPlan.Input[] masks;
+	private final Map<List<Object>, GlProgram> copiers = new HashMap<>();
 	// Whether each has its own after all, as somebody looks at them.
 	private boolean apart;
 	// Times the passes of the frames drawn, while somebody watches them.
@@ -232,6 +237,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 			still[pass] = stands;
 		}
 		held = new boolean[passes.size()];
+		masks = new RenderPlan.Input[passes.size()];
+		for (int i = 0; i < masks.length; ++i) {
+			masks[i] = Tiles.of(plan.passes().get(i));
+		}
 		until = new int[passes.size()][];
 		for (int i = 0; i < until.length; ++i) {
 			until[i] = still[i] ? null : schedule.until(i);
@@ -241,7 +250,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		direct = !outputRead && schedule.locations(output) == 1 &&
 				plan.format(output, 0) == HostDirective.Format.RGBA8 &&
 				plan.passes().get(output).target().levels() == 1 &&
-				clocks[output] == null && !still[output];
+				clocks[output] == null && !still[output] &&
+				masks[output] == null;
 		presentSampling = sampling(
 				plan.passes().get(plan.output()).target().present());
 		checkInitial(plan, schedule, warnings);
@@ -428,8 +438,19 @@ final class PlanRuntime implements ShaderSwap.Build {
 			return;
 		}
 		stillDrawn = false;
+		drawAll();
 		for (var pass : passes) {
 			pass.applyTuning(tunings);
+		}
+	}
+
+	// What is quiet in a pass drawn in tiles was drawn by other numbers, by
+	// another build or before a reset.
+	private void drawAll() {
+		for (var target : targets) {
+			if (target != null) {
+				target.drawAll();
+			}
 		}
 	}
 
@@ -599,6 +620,25 @@ final class PlanRuntime implements ShaderSwap.Build {
 				errors.add(soundError(sound.getKey(), problem));
 			}
 		}
+		for (int i = 0; errors.isEmpty() && i < masks.length; ++i) {
+			var result = masks[i] == null || !schedule.hasTarget(i) ||
+					copiers.containsKey(kind(i)) ? null
+					: device.createProgram(Tiles.copyVertex(masks[i].texture()),
+							Tiles.copyFragment(schedule.locations(i),
+									plan.formats(i, schedule.locations(i))),
+							null);
+			if (result == null) {
+				continue;
+			} else if (result.getProgram() != null) {
+				copiers.put(kind(i), result.getProgram());
+				continue;
+			}
+			for (var problem : result.getInfoLog()) {
+				errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+						"Cannot keep the tiles: " + problem.message(),
+						masks[i].file(), masks[i].line()));
+			}
+		}
 		for (int i = 0; glesVersion >= 3 && errors.isEmpty() &&
 				i < passes.size(); ++i) {
 			var linked = passes.get(i);
@@ -616,6 +656,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 			return;
 		}
 		complete = true;
+	}
+
+	// What the tiles of pass that rest are copied with depends on this alone.
+	@NonNull
+	private List<Object> kind(int pass) {
+		return List.of(masks[pass].texture(), schedule.locations(pass),
+				List.of(plan.formats(pass, schedule.locations(pass))));
 	}
 
 	// It can never complete, so it must not replace the current build.
@@ -747,6 +794,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 				return ShaderSwap.Allocation.FAILED;
 			}
 		}
+		// What is read may have another size, and the shaders may be others.
+		drawAll();
 		if (adopted) {
 			reset = from.reset;
 			return ShaderSwap.Allocation.MADE;
@@ -766,12 +815,16 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private PassTarget target(int pass, @NonNull TurnTextures turns,
 			@NonNull List<ProjectDiagnostic> errors) {
 		turns.next(pass, until[pass]);
-		return PassTarget.create(device, plan.passes().get(pass).target(),
+		var target = PassTarget.create(device, plan.passes().get(pass).target(),
 				madeSizes[pass], schedule.textures(pass),
 				schedule.keepsHistory(pass), schedule.locations(pass),
 				madeMipmaps[pass],
 				plan.formats(pass, schedule.locations(pass)), formats,
 				takesTurns(pass) ? turns : null, errors);
+		if (target != null && masks[pass] != null) {
+			target.setTiled();
+		}
+		return target;
 	}
 
 	// The targets of the passes that can take turns; false when none can.
@@ -885,6 +938,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 			var target = from.targets[i];
 			targets[i] = target != null && (alike || !takesTurns(i) &&
 					!from.takesTurns(i)) ? target.share() : null;
+			if (targets[i] != null && masks[i] != null &&
+					targets[i].tiles() == null) {
+				targets[i].setTiled();
+			}
 			// With its picture goes when that was drawn.
 			var clock = from.clocks[i];
 			if (clock != null && clocks[i] != null &&
@@ -929,6 +986,21 @@ final class PlanRuntime implements ShaderSwap.Build {
 				return null;
 			}
 			sizes[i] = size.value();
+		}
+		for (int i = 0; i < sizes.length; ++i) {
+			var mask = Tiles.of(plan.passes().get(i));
+			var tiles = mask != null ? sizes[mask.source().pass()] : null;
+			if (tiles != null && (long) tiles.width() * tiles.height() >
+					Tiles.MAX) {
+				errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+						plan.programs().get(mask.source().pass()).file() +
+								" has " + tiles.width() + "x" +
+								tiles.height() + " pixels, and each is a tile " +
+								"here: at most " + Tiles.MAX + ", make it " +
+								"smaller with size= or scale=",
+						mask.file(), mask.line()));
+				return null;
+			}
 		}
 		return sizes;
 	}
@@ -1129,7 +1201,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 			} else if (clock != null && !(redraws && clock.hasDrawn())) {
 				clock.advance(frame);
 			}
-			targets[pass].begin();
+			if (redraws) {
+				targets[pass].again();
+			}
+			targets[pass].begin(due);
 			if (!due) {
 				// Held: who reads it gets the picture it drew last, and as
 				// its previous one the picture before that.
@@ -1356,6 +1431,16 @@ final class PlanRuntime implements ShaderSwap.Build {
 				}
 			}
 		}
+		for (int pass : schedule.frame) {
+			// What it marks while the other is held nobody would see. The
+			// running pass has no clock: the host paces it.
+			var mask = masks[pass] != null
+					? clocks[masks[pass].source().pass()] : null;
+			if (mask != null && clocks[pass] != null &&
+					clocks[pass].fps > 0) {
+				mask.keepStepWith(clocks[pass]);
+			}
+		}
 		reset = false;
 		drawn = true;
 		stillDrawn = false;
@@ -1365,7 +1450,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 		if (paused) {
 			for (int pass : schedule.frame) {
 				if (!written[pass]) {
+					// All of it, and so in the frame after.
+					targets[pass].begin(true);
 					drawPass(pass, 0, builtins, frame);
+					targets[pass].drawAll();
 				}
 			}
 			stillDrawn = true;
@@ -1487,6 +1575,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 			device.deleteTexture(texture);
 		}
 		textures.clear();
+		for (var copier : copiers.values()) {
+			device.deleteProgram(copier);
+		}
+		copiers.clear();
 		if (camera != null) {
 			device.deleteTexture(camera.texture());
 		}
@@ -1506,6 +1598,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			texture.invalidate();
 		}
 		textures.clear();
+		copiers.clear();
 		if (camera != null) {
 			camera.texture().invalidate();
 		}
@@ -1547,6 +1640,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 				targets[pass].updateHistoryMipmaps();
 			}
 		}
+		drawAll();
 		// A shader is drawn once for all that start as it.
 		var drawn = new boolean[targets.length];
 		for (int pass : schedule.reset) {
@@ -1617,7 +1711,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 			device.setViewport(0, 0, target.size().width(),
 					target.size().height());
 		}
-		clear(pass, false, screen);
+		// Null where all is drawn.
+		var mask = masks[pass] == null || initializing ||
+				targets[pass].tiles().all() ? null : Tiles.Mask.of(mask(pass));
+		if (mask == null) {
+			clear(pass, false, screen);
+		} else {
+			target.openTiles(mask, copiers.get(kind(pass)), linked.discards);
+		}
 		passFrame.scale(frame, target.width(), target.height());
 		passFrame.level = target.level();
 		passFrame.fTimeMax = linked.fTimeMax;
@@ -1630,15 +1731,26 @@ final class PlanRuntime implements ShaderSwap.Build {
 		builtins.write(pass, passFrame);
 		linked.bind(textures, camera, sounds, outputs);
 		var draw = linked.pass.draw();
-		if (draw != null) {
+		if (masks[pass] != null) {
+			Tiles.draw(device, linked.program, target.width(),
+					target.height(), mask != null ? 1 : 0,
+					mask != null ? mask.texture() : null);
+		} else if (draw != null) {
 			device.drawVertices(draw);
 		} else {
 			device.draw(quad);
 		}
 		linked.unbind();
 		if (!screen) {
-			target.updateMipmaps();
+			target.drew(mask);
 		}
+	}
+
+	// The picture that says which tiles of pass are drawn, in this turn.
+	@NonNull
+	private GlTexture2D mask(int pass) {
+		var source = masks[pass].source();
+		return targets[source.pass()].drawn(source.output());
 	}
 
 	// Its target, its history or the screen, which is bound; to (0,0,0,0)
