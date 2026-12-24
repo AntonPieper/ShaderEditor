@@ -15,6 +15,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Random;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -32,7 +34,6 @@ public final class SeedReceiver extends BroadcastReceiver {
 		projects.openLibrary(opened -> new Thread(() -> {
 			try {
 				seed(context, projects, opened.id(), loose, inside);
-				Log.i("SEED", "done: " + loose + " + " + inside);
 			} catch (IOException e) {
 				Log.e("SEED", "failed", e);
 			}
@@ -49,6 +50,7 @@ public final class SeedReceiver extends BroadcastReceiver {
 		for (int i = 0; i < pictures.length; ++i) {
 			pictures[i] = picture(i);
 		}
+		var left = new AtomicInteger(loose + inside);
 		for (int i = 0; i < loose + inside; ++i) {
 			String name = i < loose
 					? String.format("shader-%03d.frag", i)
@@ -61,22 +63,35 @@ public final class SeedReceiver extends BroadcastReceiver {
 			projects.setPreview(id, ProjectPath.parse(name).value(),
 					Previews.NOT_CAPTURED, pictures[i % pictures.length],
 					done -> {
+				if (left.decrementAndGet() == 0) {
+					Log.i("SEED", "done: " + loose + " + " + inside);
+				}
 			});
 		}
 	}
 
-	// As large as the app keeps them.
+	// As large and as packed as the app keeps them (ShaderRenderPipeline).
+	@SuppressWarnings("deprecation")
 	private static byte[] picture(int i) {
 		Bitmap bitmap = Bitmap.createBitmap(576, 720,
 				Bitmap.Config.ARGB_8888);
-		Paint paint = new Paint();
+		Canvas canvas = new Canvas(bitmap);
+		Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 		paint.setShader(new LinearGradient(0, 0, 576, 720,
 				0xff202040 + i * 0x120b05, 0xffe0a060 - i * 0x0c0410,
 				Shader.TileMode.CLAMP));
-		new Canvas(bitmap).drawRect(0, 0, 576, 720, paint);
+		canvas.drawRect(0, 0, 576, 720, paint);
+		paint.setShader(null);
+		Random random = new Random(i);
+		for (int n = 0; n < 400; ++n) {
+			paint.setColor(0x60000000 | random.nextInt(0xffffff));
+			canvas.drawCircle(random.nextInt(576), random.nextInt(720),
+					4 + random.nextInt(50), paint);
+		}
 		var out = new ByteArrayOutputStream();
-		bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+		bitmap.compress(Bitmap.CompressFormat.WEBP, 80, out);
 		bitmap.recycle();
+		Log.i("SEED", "a picture has " + out.size() + " bytes");
 		return out.toByteArray();
 	}
 }

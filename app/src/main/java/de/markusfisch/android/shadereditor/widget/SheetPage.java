@@ -39,6 +39,9 @@ public class SheetPage extends FrameLayout {
 		/** It was scrolled: only move and fade. */
 		void onScrolled();
 
+		/** No finger is on it any more. */
+		void onLetGo();
+
 		/** It is scrolled from now on, or stands. */
 		void onScrolling(boolean scrolling);
 	}
@@ -437,6 +440,9 @@ public class SheetPage extends FrameLayout {
 		if (action == MotionEvent.ACTION_UP ||
 				action == MotionEvent.ACTION_CANCEL) {
 			held = false;
+			if (listener != null) {
+				listener.onLetGo();
+			}
 		}
 		return taken;
 	}

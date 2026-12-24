@@ -207,6 +207,11 @@ final class ShaderSheet {
 			}
 
 			@Override
+			public void onLetGo() {
+				grow();
+			}
+
+			@Override
 			public void onScrolling(boolean scrolls) {
 				sheet.removeCallbacks(stands);
 				if (scrolls) {
@@ -256,7 +261,7 @@ final class ShaderSheet {
 
 	// A finger that is still there would be somewhere else in a new box.
 	private void grow() {
-		if (page != null && !moving && grown != open) {
+		if (page != null && !moving && !page.isHeld() && grown != open) {
 			grown = open;
 			if (!open) {
 				setListed(false);

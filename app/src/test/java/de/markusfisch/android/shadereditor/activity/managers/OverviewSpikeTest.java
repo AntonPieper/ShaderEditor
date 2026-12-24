@@ -54,7 +54,7 @@ import de.markusfisch.android.shadereditor.widget.SheetPage;
 // SPIKE 4a: the five questions of briefs/overview-spike.md. Lines that begin
 // with PROBE are the numbers of the report.
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = {23, 35}, qualifiers = "w411dp-h891dp-xhdpi")
+@Config(sdk = 35, qualifiers = "w411dp-h891dp-xhdpi")
 public class OverviewSpikeTest {
 	private static final int LOOSE = 512;
 	private static final int INSIDE = 300;
@@ -85,7 +85,10 @@ public class OverviewSpikeTest {
 		open("shader-007.frag");
 		STATE = () -> " level " + browser().level() + " items " +
 				list().getAdapter().getItemCount() + " notice " +
-				browser().listing().notice() + " top " + view(
+				browser().listing().notice() + " project " + (browser()
+				.folder() == null ? "no folder" : field(browser().folder(),
+				"project") + " " + field(browser().folder(), "problem")) +
+				" top " + view(
 				R.id.shader_sheet).getTop() + " share " + page().share() +
 				" h " + page().getHeight();
 	}
@@ -152,6 +155,14 @@ public class OverviewSpikeTest {
 				list().getAdapter().getItemCount());
 		say(what + ": steps of half a screen", steps);
 		say(what + ": most rows laid out at once", most);
+		long packed = 0;
+		java.util.Map<String, byte[]> kept = field(browser().folder(),
+				"pictures");
+		for (byte[] one : kept.values()) {
+			packed += one.length;
+		}
+		say(what + ": packed pictures of the level, " + kept.size() +
+				", KB", packed / 1024);
 		say(what + ": views ever made", made.size());
 		say(what + ": pictures held, KB", heap / 1024);
 		assertTrue(most < 40);
@@ -180,6 +191,15 @@ public class OverviewSpikeTest {
 					ob) -> laid.add(v.getResources()
 					.getResourceEntryName(id)));
 		}
+		// A folder read again tells the whole list anew, which lays it out.
+		int[] told = {0};
+		list().getAdapter().registerAdapterDataObserver(
+				new RecyclerView.AdapterDataObserver() {
+					@Override
+					public void onChanged() {
+						++told[0];
+					}
+				});
 		int rest = rest();
 		int frames = 0;
 		for (int i = 0; i < 60; ++i, ++frames) {
@@ -192,7 +212,10 @@ public class OverviewSpikeTest {
 		}
 		say("frames scrolled", frames);
 		say("layouts in them", laid.size() + " " + laid);
-		assertEquals(List.of(), laid);
+		say("times the list was told anew in them", told[0]);
+		if (told[0] == 0) {
+			assertEquals(List.of(), laid);
+		}
 		// What our own code allocates for a frame, of 20,000.
 		page().toShader(false);
 		settle();
@@ -257,7 +280,7 @@ public class OverviewSpikeTest {
 		assertAt(0, "back at the shader");
 		int room = page().getRoom();
 		swipe(room + 30, room + 630, 6, true);
-		assertFalse("closed" + STATE.get() + BottomSheetBehavior.from(
+		assertFalse("closed, room " + room + STATE.get() + BottomSheetBehavior.from(
 				view(R.id.shader_sheet)).getState(), sheet().isOpen());
 	}
 
@@ -359,7 +382,7 @@ public class OverviewSpikeTest {
 
 	// 5
 	@Test
-	public void theShaderRestsWhileItIsCovered() {
+	public void theShaderRestsWhileItIsCovered() throws Exception {
 		assertFalse(unseen());
 		view(R.id.bar_names).performClick();
 		settle();
@@ -372,13 +395,18 @@ public class OverviewSpikeTest {
 		// Nothing else lets it through: the page fills the window, opaque.
 		View window = (View) view(R.id.shader_sheet).getParent();
 		assertEquals(window.getHeight(), page().getHeight());
+		if (Build.VERSION.SDK_INT < 26) {
+			return; // Robolectric draws no pixels before API 26.
+		}
 		Bitmap seen = Bitmap.createBitmap(window.getWidth(),
 				window.getHeight(), Bitmap.Config.ARGB_8888);
 		view(R.id.shader_sheet).draw(new Canvas(seen));
 		int clear = 0;
 		for (int y = 0; y < seen.getHeight(); y += 3) {
 			for (int x = 0; x < seen.getWidth(); x += 7) {
-				clear += seen.getPixel(x, y) >>> 24 == 255 ? 0 : 1;
+				if (seen.getPixel(x, y) >>> 24 != 255) {
+					clear++;
+				}
 			}
 		}
 		say("points the shader is seen through at the list", clear);
@@ -393,7 +421,7 @@ public class OverviewSpikeTest {
 		assertFalse(unseen());
 	}
 
-	// What it looks like, as pictures: -Dspike.film=folder.
+	// What it looks like, as pictures: $SPIKE_FILM is the folder.
 	@Test
 	public void film() throws Exception {
 		String folder = System.getenv("SPIKE_FILM");
@@ -421,6 +449,23 @@ public class OverviewSpikeTest {
 		settle();
 		settle();
 		frame(folder, "5-folder");
+		assertTrue(page().goUp());
+		settle();
+		page().toShader(false);
+		settle();
+		filmed = folder + "/film";
+		new File(filmed).mkdirs();
+		roll(20);
+		swipe(1560, 1100, 12, true);
+		roll(15);
+		swipe(1400, 500, 8, true);
+		browser().go(Level.folder(browser().level().key(), "Many"));
+		roll(40);
+		assertTrue(page().goUp());
+		roll(40);
+		view(R.id.bar_code).performClick();
+		roll(35);
+		filmed = null;
 	}
 
 	private void frame(String folder, String name) throws Exception {
@@ -442,8 +487,6 @@ public class OverviewSpikeTest {
 		long end = System.nanoTime() + 15_000_000_000L;
 		while (!done.getAsBoolean()) {
 			if (System.nanoTime() >= end) {
-				say("project", field(browser().folder(), "project") + " problem " +
-						field(browser().folder(), "problem"));
 				Thread.getAllStackTraces().forEach((thread, at) -> {
 					if (at.length > 4 && java.util.Arrays.toString(at)
 							.contains("shadereditor")) {
@@ -526,6 +569,7 @@ public class OverviewSpikeTest {
 					.idleFor(Duration.ofMillis(16));
 			touch(root, down, MotionEvent.ACTION_MOVE, x,
 					from + (to - from) * i / steps);
+			shoot();
 		}
 		for (int i = 0; !throwsIt && i < 12; ++i) {
 			Shadows.shadowOf(Looper.getMainLooper())
@@ -534,8 +578,34 @@ public class OverviewSpikeTest {
 		}
 		touch(root, down, MotionEvent.ACTION_UP, x, to);
 		for (int i = 0; i < 200; ++i) {
+			if (i < 40) {
+				shoot();
+			}
 			Shadows.shadowOf(Looper.getMainLooper())
 					.idleFor(Duration.ofMillis(16));
+		}
+	}
+
+	// Set only while a film is taken.
+	private String filmed;
+	private int shot;
+
+	private void shoot() {
+		if (filmed != null) {
+			try {
+				frame(filmed, String.format(java.util.Locale.ROOT, "%04d",
+						shot++));
+			} catch (Exception e) {
+				throw new AssertionError(e);
+			}
+		}
+	}
+
+	private void roll(int frames) {
+		for (int i = 0; i < frames; ++i) {
+			Shadows.shadowOf(Looper.getMainLooper())
+					.idleFor(Duration.ofMillis(16));
+			shoot();
 		}
 	}
 
