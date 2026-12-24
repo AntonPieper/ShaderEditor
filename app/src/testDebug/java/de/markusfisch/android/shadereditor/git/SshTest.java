@@ -70,7 +70,8 @@ public class SshTest {
 	@Before
 	public void serve() throws Exception {
 		home = temporary.newFolder("home");
-		FS.DETECTED.setUserHome(home);
+		ChangesTest.home(home);
+		Changes.keep(new Changes.Author("anna", "anna@example.org"));
 		FS.FileStoreAttributes.setBackground(true);
 		library = temporary.newFolder("library");
 		served = temporary.newFolder("served");
