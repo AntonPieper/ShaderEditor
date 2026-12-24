@@ -72,6 +72,7 @@ public class RenderedDocsTest {
 	private Document document;
 	private LineMarks marks;
 	private CodeView view;
+	private int drawnAnew;
 
 	@Before
 	public void screen() {
@@ -87,7 +88,13 @@ public class RenderedDocsTest {
 	private void open(Document document) {
 		this.document = document;
 		content = new FrameLayout(activity);
-		view = new CodeView(activity);
+		view = new CodeView(activity) {
+			@Override
+			void drawAnew() {
+				++drawnAnew;
+				super.drawAnew();
+			}
+		};
 		content.addView(view);
 		activity.setContentView(content);
 		view.setRendersDocs(true);
@@ -304,19 +311,19 @@ public class RenderedDocsTest {
 
 	// The pages further down are taken in without another frame.
 	@Test
-	@Config(sdk = 35)
 	public void whatIsOutOfSightDrawsNothing() {
 		open(PART.repeat(100));
 		layout(600, 800);
 		frame();
 		assertTrue(isHidden(0));
-		Shadows.shadowOf(Looper.getMainLooper()).idle();
-		int[] drawn = {0};
-		content.getViewTreeObserver().addOnDrawListener(() -> ++drawn[0]);
 		assertFalse(isHidden(1302));
+		assertEquals("the first", 1, drawnAnew);
 		settle();
 		assertTrue("all are taken in", isHidden(1302));
-		assertEquals(0, drawn[0]);
+		assertEquals(1, drawnAnew);
+		caret(3);
+		assertFalse(isHidden(3));
+		assertEquals("one in sight opened", 2, drawnAnew);
 	}
 
 	@Test
