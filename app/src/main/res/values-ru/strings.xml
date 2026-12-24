@@ -339,7 +339,6 @@
 	<string name="nav_running">Запущен</string>
 	<string name="nav_all_files">Все файлы</string>
 	<string name="nav_other_files">Другие файлы</string>
-	<string name="nav_readme_orders">Задаёт порядок этого списка</string>
 	<string name="nav_read_readme">Читать README</string>
 	<string name="nav_role_first_frame">Первый кадр: %1$s</string>
 	<string name="nav_role_include">Подключается в %1$s</string>
@@ -368,7 +367,6 @@
 	<string name="nav_search_hint">Поиск</string>
 	<string name="nav_explore_all">Все</string>
 	<string name="nav_explore_wallpaper">Любой из них можно сделать живыми обоями.</string>
-	<string name="nav_order_changed">По изменению</string>
 	<string name="nav_order_name">По имени</string>
 	<string name="nav_order_liked">Популярные</string>
 	<string name="nav_order_newest">Новые</string>
@@ -388,8 +386,6 @@
 	<string name="nav_other_too_large">%s слишком велик, чтобы открыть</string>
 	<string name="nav_other_storage">%s не сохранён: память заполнена</string>
 	<string name="nav_other_failed">%s сейчас не загружается</string>
-	<string name="nav_pictures">Картинки</string>
-	<string name="nav_list">Список</string>
 	<string name="nav_recent">Недавно открытые</string>
 	<string name="nav_all_link">Все %d</string>
 	<string name="nav_all_link_spoken">Шейдеры: %s</string>
@@ -399,8 +395,6 @@
 	<string name="nav_undated">Без даты</string>
 	<string name="nav_today">Сегодня</string>
 	<string name="nav_in_folder">в %s</string>
-	<string name="nav_my_folders">Мои папки</string>
-	<string name="nav_in_no_folder">Вне папок</string>
 	<string name="nav_my_shaders">Мои шейдеры</string>
 	<string name="unsaved_changes">несохранённые изменения</string>
 	<string name="nav_rename">Переименовать</string>
@@ -442,10 +436,10 @@
 	</plurals>
 	<string name="nav_holds_nothing">Пусто</string>
 	<string name="nav_main_shader">Главный шейдер</string>
+	<string name="nav_no_main_shader">Нет главного шейдера</string>
+	<string name="nav_show_files">Показать файлы</string>
 	<string name="nav_runs">Запускает %1$s</string>
 	<string name="nav_manifest_invalid">Ошибка: %1$s</string>
-	<string name="nav_default_shader">Шейдер по умолчанию</string>
-	<string name="nav_default_shader_line">Нажмите, чтобы запустить</string>
 	<string name="nav_cannot_open_size">Здесь не открыть · %1$s</string>
 	<string name="nav_size_bytes">%1$s Б</string>
 	<string name="nav_size_kilobytes">%1$s КБ</string>
@@ -537,6 +531,7 @@
 	<string name="nav_cannot_create">Не удалось создать %1$s: %2$s</string>
 	<string name="nav_cannot_change_folder">В этой папке ничего нельзя создать</string>
 	<string name="nav_run_this_file">Запустить этот файл</string>
+	<string name="nav_new_file_here">Новый файл здесь</string>
 	<string name="nav_delete_folder">Всё, что в ней, тоже будет удалено.</string>
 	<string name="nav_delete_no_undo">Это нельзя отменить.</string>
 	<string name="nav_used_by">%s сейчас работает и использует этот файл.</string>

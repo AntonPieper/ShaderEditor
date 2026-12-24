@@ -73,8 +73,7 @@ public class FileKeyTest {
 			disk.project.show(shown);
 			disk.project.look(shown);
 		}
-		keys.showFiles(disk.project, shown, path -> {
-		});
+		keys.showFiles(disk.project, shown, FileRowLayoutTest.files());
 		row = root.findViewById(R.id.file_row);
 		Act back = ReflectionHelpers.getField(keys.tools(), "back");
 		return back == null ? null : back.title().toString();

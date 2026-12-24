@@ -31,12 +31,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.CompletionsAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
-import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
+import de.markusfisch.android.shadereditor.navigation.ProjectRow;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
@@ -552,37 +551,26 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	}
 
 	/**
-	 * Show the files opened in the shader that runs, with path of project
-	 * in the editor, or none for null; open goes to one of them.
+	 * Show the files of the shader that runs, as of lists them, with path
+	 * of project in the editor, or none for null.
 	 */
-	public void showFiles(@Nullable OpenProject project,
-			@Nullable ProjectPath path, @NonNull Callback<ProjectPath> open) {
-		List<ProjectPath> row = project != null
-				? project.row()
-				: Collections.emptyList();
-		List<String> names = FileRow.names(row);
-		Set<ProjectPath> unsaved = project != null && row.size() > 1
-				? project.stuck()
-				: Collections.emptySet();
-		List<FileRow.Entry> entries = new ArrayList<>();
-		for (int i = 0; i < row.size(); ++i) {
-			ProjectPath entry = row.get(i);
-			entries.add(new FileRow.Entry(entry, names.get(i),
-					entry.equals(path), unsaved.contains(entry)));
-		}
+	void showFiles(@Nullable OpenProject project,
+			@Nullable ProjectPath path, @NonNull RowFiles of) {
 		// The key goes where Ctrl+Tab goes, also while nothing runs.
 		ProjectPath last = project != null ? project.before(path) : null;
 		before = null;
 		if (last != null) {
+			List<ProjectPath> row = project.row();
 			List<ProjectPath> among = row.contains(last)
 					? row
 					: List.of(path, last);
-			String name = FileRow.names(among).get(among.indexOf(last));
+			String name = ProjectRow.names(among).get(among.indexOf(last));
 			before = backTo(extraKeysView.getContext()
 					.getString(R.string.a11y_back_to, name),
-					() -> open.done(last));
+					() -> of.open(last));
 		}
-		files.show(entries, open);
+		files.show(of.entries(project, path,
+				() -> showFiles(project, path, of)), of);
 		// The editor may have come to show its code since the last asked.
 		setVisible(ShaderEditorApp.preferences.showExtraKeys());
 		showKeys();

@@ -178,7 +178,7 @@ public class PreferencesFragment
 				getPreferenceScreen().removePreference(wallpaper);
 			}
 		}
-		// The drawer's menu has it there.
+		// There every list goes from A to Z.
 		Preference sort = findPreference(
 				Preferences.SORT_BY_LAST_MODIFICATION);
 		if (sort != null &&
