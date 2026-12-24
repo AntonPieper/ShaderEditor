@@ -310,6 +310,9 @@ public final class ShaderEngine {
 	private long lastPictures;
 	private long lastFacts;
 	private final PassTimer timer;
+	// Whether nothing of a picture that rests asks for the next frame, only
+	// who watches its passes.
+	private volatile boolean forTimes;
 	private long lastTimes;
 	private final AtomicInteger steps = new AtomicInteger();
 	private final AtomicBoolean restartAsked = new AtomicBoolean();
@@ -842,11 +845,16 @@ public final class ShaderEngine {
 		sources.update(now);
 		// Watched, the pictures are read from the textures: drawing to the
 		// screen would draw the running pass a second time for them.
-		boolean watched = watching.get() != null;
+		var watcher = watching.get();
+		if (watcher != told) {
+			// Also one that came before a frame saw the last one leave.
+			timer.stop();
+		}
+		boolean watched = watcher != null;
 		boolean timed = watched && draw == Playback.Draw.FRAME;
 		build.timeWith(timed ? timer : null);
 		if (timed) {
-			timer.start(build.passes().size(), now);
+			timer.start(build.passes().size(), now, rests && forTimes);
 		}
 		build.draw(renderPipeline, builtins, frame, shownPass, draw,
 				watched);
@@ -888,12 +896,14 @@ public final class ShaderEngine {
 			// Once more where this frame is not the whole answer: to settle,
 			// for a pass that was not due, and as mouse.w is positive only
 			// in the frame a touch began in.
-			// And until the GPU said what the passes took.
-			pacer.onFrameDue(first || build.holds() || timer.isWaiting() ||
-					frame.touchBegan && reads.contains(Change.TOUCH)
-					? now
-					: Math.min(unseen, Change.next(reads, now, frame.time,
-							wall, speed)));
+			// And until it is known what the passes take, or that the
+			// GPU cannot tell.
+			boolean again = first || build.holds() ||
+					frame.touchBegan && reads.contains(Change.TOUCH);
+			long next = Change.next(reads, now, frame.time, wall, speed);
+			boolean waiting = timer.isWaiting();
+			forTimes = !again && (waiting || unseen < next);
+			pacer.onFrameDue(again || waiting ? now : Math.min(unseen, next));
 		}
 		// Steps asked for faster than frames come are drawn one a frame.
 		if (paused && steps.get() > 0) {
@@ -996,6 +1006,7 @@ public final class ShaderEngine {
 	private void changed(@NonNull Change change) {
 		var pacer = this.pacer;
 		if (pacer != null && !paused && rests() && reads.contains(change)) {
+			forTimes = false;
 			pacer.onFrameDue(host.nanoTime());
 		}
 	}

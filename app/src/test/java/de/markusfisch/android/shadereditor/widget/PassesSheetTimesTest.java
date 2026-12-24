@@ -78,6 +78,19 @@ public class PassesSheetTimesTest {
 				"not drawn now"));
 	}
 
+	// It ran, and the GPU does not tell how long.
+	@Test
+	public void aPassWithoutANumberHasADash() {
+		open("sim.frag", "main.frag");
+		tell(new PassTimes(true, Map.of(path("sim.frag"), PassTimes.UNKNOWN,
+				path("main.frag"), 5 * MS), 5 * MS));
+		assertEquals("\u2013", time(0).getText().toString());
+		assertEquals(View.VISIBLE, time(0).getVisibility());
+		var spoken = row(0).getContentDescription().toString();
+		assertTrue(spoken, spoken.startsWith("sim.frag, time not known"));
+		assertEquals("5.0 of 16.7 ms", sum().getText().toString());
+	}
+
 	// Nothing moves when the first times come, nor as they change.
 	@Test
 	public void thePlaceOfATimeIsKept() {

@@ -16,12 +16,17 @@ import java.util.List;
 // and no list of GPUs: the times are believed as long as most of the last
 // ROUNDS measurements are usable, which is not disjoint, not zero for
 // every pass, and together no longer than one and a half times the frames
-// they are of. Once they are not, the timer is left alone in this context.
+// they are of. Until they are again there are no times, and after DOUBT_NS
+// the timer is left alone, until somebody watches anew.
 final class PassTimer {
 	// A pass is timed again after this many frames.
 	static final int EVERY = 10;
-	// The frames a pass's share of draws is counted over.
+	// A pass's share of draws is counted over this many frames and this
+	// long, about, at least: fps= draws a pass once a second or more often.
 	static final int FRAMES = 120;
+	static final long SPAN_NS = 1_990_000_000L;
+	// The most of them, enough for the span at 500 Hz.
+	private static final int KEPT = 1024;
 	// Fewer do not say how often a pass is drawn, nor how long a frame is.
 	static final int ENOUGH_FRAMES = 30;
 	// The draws of a pass whose median is its time.
@@ -29,6 +34,13 @@ final class PassTimer {
 	static final int ROUNDS = 10;
 	// An answer later than this many frames never comes.
 	static final int LATE = 120;
+	// The clocks of a GPU may change for a second or two.
+	static final long DOUBT_NS = 5_000_000_000L;
+
+	// Costs that are none: drawn, but the GPU counted its work elsewhere,
+	// and not known yet.
+	static final long UNKNOWN = PassTimes.UNKNOWN;
+	static final long PENDING = -2;
 
 	// The queries of one frame, a pass of a loop with one for each turn.
 	private static final class Round {
@@ -58,6 +70,10 @@ final class PassTimer {
 	private boolean refused;
 	// Whether each of the last ROUNDS measurements was usable.
 	private final ArrayDeque<Boolean> verdicts = new ArrayDeque<>();
+	// Since when most of them are not, or NEVER.
+	private static final long NEVER = Long.MIN_VALUE;
+	private long doubtedSince = NEVER;
+	private long now;
 	// Counts on over everything, so that no answer is taken for another's.
 	private long frame;
 
@@ -69,11 +85,16 @@ final class PassTimer {
 	private int[] taken = new int[0];
 	@NonNull
 	private long[] due = new long[0];
-	// By frame counted, the last FRAMES of them: which passes it drew and
+	// By frame counted, the last KEPT of them: which passes it drew and
 	// when it began.
-	private final boolean[][] drew = new boolean[FRAMES][];
-	private final long[] began = new long[FRAMES];
+	private final boolean[][] drew = new boolean[KEPT][];
+	private final long[] began = new long[KEPT];
 	private int frames;
+	// Whether the frame drew a pass that has no time yet.
+	private boolean untimed;
+	// Whether the frame came for the times of a picture that rests: to
+	// time it anew would ask for more of them, without an end.
+	private boolean owed;
 	@Nullable
 	private long[] costs;
 
@@ -81,11 +102,14 @@ final class PassTimer {
 		this.device = device;
 	}
 
-	// Before the passes of a frame of a running picture are drawn.
-	void start(int passes, long now) {
+	// Before the passes of a frame of a running picture are drawn. owed:
+	// it comes for the times alone.
+	void start(int passes, long now, boolean owed) {
 		if (!isAvailable()) {
 			return;
 		}
+		this.now = now;
+		this.owed = owed;
 		if (samples.length != passes) {
 			restart();
 			samples = new long[passes][SAMPLES];
@@ -97,7 +121,8 @@ final class PassTimer {
 		if (refused) {
 			return;
 		}
-		int at = frames++ % FRAMES;
+		untimed = false;
+		int at = frames++ % KEPT;
 		drew[at] = new boolean[passes];
 		began[at] = now;
 		counting = true;
@@ -108,14 +133,19 @@ final class PassTimer {
 		if (!counting) {
 			return;
 		}
-		drew[(frames - 1) % FRAMES][pass] = true;
-		if (frame < due[pass]) {
+		drew[(frames - 1) % KEPT][pass] = true;
+		untimed |= taken[pass] == 0;
+		if (frame < due[pass] || owed && taken[pass] > 0 && !isDoubted()) {
 			return;
 		}
 		if (round == null) {
 			// Forgets what was disjoint before; it was so for these too.
-			if (device.wasDisjoint()) {
+			if (device.wasDisjoint() && !waiting.isEmpty()) {
 				drop();
+				judge(false);
+				if (refused) {
+					return;
+				}
 			}
 			round = new Round(frame, samples.length);
 		}
@@ -151,9 +181,10 @@ final class PassTimer {
 		}
 	}
 
-	// Whether a frame has to come for answers to be read.
+	// Whether frames have to come for the times to be known, or for the
+	// timer to be refused.
 	boolean isWaiting() {
-		return !waiting.isEmpty();
+		return !refused && (!waiting.isEmpty() || untimed || isDoubted());
 	}
 
 	// The picture stands: its times stay, and the frames after it are
@@ -161,6 +192,8 @@ final class PassTimer {
 	void pause() {
 		drop();
 		frames = 0;
+		untimed = false;
+		doubtedSince = NEVER;
 	}
 
 	// Other passes, or of other sizes, are drawn from now on.
@@ -170,16 +203,23 @@ final class PassTimer {
 		costs = null;
 	}
 
-	// Nobody watches any more.
+	// Nobody watches any more, or somebody else. Who watches next asks the
+	// timer anew, also one that was refused.
 	void stop() {
-		if (samples.length == 0 && free.isEmpty() && waiting.isEmpty()) {
+		if (!asked) {
 			return;
 		}
+		release();
+		asked = refused = false;
+	}
+
+	private void release() {
 		restart();
 		for (int query : free) {
 			device.deleteQuery(query);
 		}
 		free.clear();
+		verdicts.clear();
 	}
 
 	// After the context was lost with its queries.
@@ -201,25 +241,53 @@ final class PassTimer {
 		return !refused;
 	}
 
-	// By pass, in nanoseconds a frame; null while one is not known.
+	// By pass, in nanoseconds a frame, UNKNOWN or PENDING; null while none
+	// is known.
 	@Nullable
 	long[] costs() {
-		if (frames >= ENOUGH_FRAMES || costs == null) {
+		if (frames >= ENOUGH_FRAMES ||
+				frames > 0 && (costs == null || isPending(costs))) {
 			var found = find();
-			if (found != null) {
-				costs = found;
+			for (int pass = 0; costs != null && pass < found.length; ++pass) {
+				if (found[pass] == PENDING) {
+					found[pass] = costs[pass];
+				}
+			}
+			costs = found;
+		}
+		return isDoubted() ? null : costs;
+	}
+
+	private static boolean isPending(@NonNull long[] costs) {
+		for (long cost : costs) {
+			if (cost == PENDING) {
+				return true;
 			}
 		}
-		return 2 * bad() > verdicts.size() ? null : costs;
+		return false;
+	}
+
+	// How many of the last frames a share is counted over.
+	private int counted() {
+		int counted = Math.min(frames, FRAMES);
+		while (counted < Math.min(frames, KEPT) &&
+				span(counted + 1) < SPAN_NS) {
+			++counted;
+		}
+		return counted;
+	}
+
+	// From the beginning of the first of the last count frames to that of
+	// the last.
+	private long span(int count) {
+		return count == 0 ? 0 : began[(frames - 1) % KEPT] -
+				began[(frames - count) % KEPT];
 	}
 
 	// The median of a pass's draws times the share of frames that drew it.
-	@Nullable
+	@NonNull
 	private long[] find() {
-		int counted = Math.min(frames, FRAMES);
-		if (counted == 0) {
-			return null;
-		}
+		int counted = counted();
 		var found = new long[samples.length];
 		for (int pass = 0; pass < found.length; ++pass) {
 			int draws = 0;
@@ -227,14 +295,20 @@ final class PassTimer {
 				draws += drew[i][pass] ? 1 : 0;
 			}
 			if (draws == 0) {
+				// 0 is what did not run, not what is yet to come.
+				found[pass] = counted == frames ? PENDING : 0;
 				continue;
 			} else if (taken[pass] == 0) {
-				return null;
+				found[pass] = PENDING;
+				continue;
 			}
 			var sorted = Arrays.copyOf(samples[pass],
 					Math.min(taken[pass], SAMPLES));
 			Arrays.sort(sorted);
-			found[pass] = sorted[sorted.length / 2] * draws / counted;
+			long median = sorted[sorted.length / 2];
+			// It was drawn, so it took some time, whatever is said.
+			found[pass] = median == 0 ? UNKNOWN
+					: Math.max(1, median * draws / counted);
 		}
 		return found;
 	}
@@ -289,17 +363,15 @@ final class PassTimer {
 				samples[pass][taken[pass]++ % SAMPLES] = round.sums[pass];
 			}
 		}
-		var found = frames >= ENOUGH_FRAMES ? find() : null;
-		if (found == null) {
+		if (frames < ENOUGH_FRAMES) {
 			return true;
 		}
 		sum = 0;
-		for (long nanos : found) {
-			sum += nanos;
+		for (long nanos : find()) {
+			sum += Math.max(0, nanos);
 		}
-		int counted = Math.min(frames, FRAMES);
-		long mean = (began[(frames - 1) % FRAMES] -
-				began[(frames - counted) % FRAMES]) / (counted - 1);
+		int counted = counted();
+		long mean = span(counted) / (counted - 1);
 		return sum <= mean + mean / 2;
 	}
 
@@ -308,23 +380,27 @@ final class PassTimer {
 		if (verdicts.size() > ROUNDS) {
 			verdicts.poll();
 		}
-		if (2 * bad() > ROUNDS) {
+		if (!isDoubted()) {
+			doubtedSince = NEVER;
+		} else if (doubtedSince == NEVER) {
+			doubtedSince = now;
+		} else if (now - doubtedSince >= DOUBT_NS) {
 			refuse();
 		}
 	}
 
-	private int bad() {
+	private boolean isDoubted() {
 		int bad = 0;
 		for (boolean usable : verdicts) {
 			bad += usable ? 0 : 1;
 		}
-		return bad;
+		return 2 * bad > verdicts.size();
 	}
 
 	private void refuse() {
 		refused = true;
 		counting = false;
-		stop();
+		release();
 	}
 
 	// The queries under way go unread.

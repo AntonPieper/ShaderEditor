@@ -1558,7 +1558,8 @@ public final class PassesSheet {
 
 	// What the pass costs a frame, under its size; returns how it is spoken,
 	// or null while nothing is known. No time on a first frame, nor on any
-	// row where this device cannot tell.
+	// row where this device cannot tell; a dash for a pass that was drawn
+	// and that it cannot tell of.
 	@Nullable
 	private String renderTime(@NonNull View row, @NonNull ProjectPath file,
 			boolean firstFrame) {
@@ -1573,14 +1574,17 @@ public final class PassesSheet {
 		time.setVisibility(!timed ? View.GONE
 				: cost != null ? View.VISIBLE : View.INVISIBLE);
 		long nanos = cost != null ? cost : 0;
-		String text = PassFactLine.millis(nanos);
-		time.setText(activity.getString(R.string.passes_time, text));
+		boolean unknown = nanos == PassTimes.UNKNOWN;
+		String text = unknown ? "\u2013" : PassFactLine.millis(nanos);
+		time.setText(unknown ? text
+				: activity.getString(R.string.passes_time, text));
 		row.findViewById(R.id.pass_end).setVisibility(
 				timed || size.getVisibility() != View.GONE
 						? View.VISIBLE : View.GONE);
 		time.setTextColor(activity.getColorStateList(nanos > 0
 				? R.color.pass_name : R.color.pass_line));
 		return !timed || cost == null ? null
+				: unknown ? activity.getString(R.string.passes_time_unknown)
 				: nanos == 0 ? activity.getString(R.string.passes_time_none)
 				: activity.getString(R.string.passes_time_spoken, text);
 	}

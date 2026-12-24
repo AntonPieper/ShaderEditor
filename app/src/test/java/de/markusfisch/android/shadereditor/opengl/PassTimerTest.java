@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.opengl;
 
+import static android.view.MotionEvent.ACTION_MOVE;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
@@ -48,6 +49,9 @@ public class PassTimerTest {
 		// What it makes of the time a query took.
 		double factor = 1;
 		boolean disjoint;
+		// The whole frame's work is counted in its last pass, as on a GPU
+		// that ends all passes at once.
+		boolean moved;
 		int made;
 		int begun;
 		private int running;
@@ -93,7 +97,8 @@ public class PassTimerTest {
 			}
 			long nanos = 0;
 			for (var draw : draws.subList(asked.from, asked.to)) {
-				nanos += (draw.uniforms().containsKey("time") ? 5 : 2) * MS;
+				boolean main = draw.uniforms().containsKey("time");
+				nanos += (moved ? main ? 7 : 0 : main ? 5 : 2) * MS;
 			}
 			queries.put(query, new Asked(0, 0, 0));
 			return (long) (nanos * factor);
@@ -133,6 +138,7 @@ public class PassTimerTest {
 	private PassTimes times;
 	private int tellings;
 	private long now = 5_000_000_000L;
+	private long step = FRAME;
 
 	@Before
 	public void show() {
@@ -225,18 +231,111 @@ public class PassTimerTest {
 
 	@Test
 	public void aTimerThatIsAlwaysDisjointIsNotAvailable() {
-		gpu.disjoint = true;
+		// Also where the next frame is timed before this one is answered.
+		for (int latency : new int[]{3, 12}) {
+			gpu.latency = latency;
+			gpu.disjoint = true;
+			watch("main.frag", MAIN, "sim.frag", SIM);
+			frames(200);
+			assertEquals("not yet", PassTimes.NONE, times);
+			frames(250);
+			assertRefused();
+			engine.watchPasses(null);
+			frames(1);
+		}
+	}
+
+	// As while the clocks of the GPU change.
+	@Test
+	public void aSecondOfDisjointTimesEndsNothing() {
 		watch("main.frag", MAIN, "sim.frag", SIM);
-		frames(130);
-		assertRefused();
+		frames(300);
+		gpu.disjoint = true;
+		for (int i = 0; i < 100; ++i) {
+			frames(1);
+			assertTrue(times.available());
+		}
+		gpu.disjoint = false;
+		frames(150);
+		assertCosts(5, 2);
+	}
+
+	// Also where no frame came between, and nothing is told as refused
+	// that was not asked again.
+	@Test
+	public void openedAgainItIsAskedAgain() {
+		for (boolean frame : new boolean[]{true, false}) {
+			gpu.disjoint = true;
+			watch("main.frag", MAIN, "sim.frag", SIM);
+			frames(450);
+			assertRefused();
+			gpu.disjoint = false;
+			engine.watchPasses(null);
+			if (frame) {
+				frames(1);
+			}
+			engine.watchPasses(new ShaderEngine.PassWatcher() {
+				@Override
+				public void onPictures(@NonNull List<PassPicture> pictures) {
+				}
+
+				@Override
+				public void onTimes(@NonNull PassTimes told) {
+					assertTrue(told.available());
+					times = told;
+				}
+			});
+			frames(70);
+			assertCosts(5, 2);
+			engine.watchPasses(null);
+			frames(1);
+		}
 	}
 
 	@Test
 	public void aTimerThatSaysZeroIsNotAvailable() {
 		gpu.factor = 0;
 		watch("main.frag", MAIN, "sim.frag", SIM);
-		frames(130);
+		frames(450);
 		assertRefused();
+	}
+
+	// It is neither free nor not drawn: nobody knows its time.
+	@Test
+	public void aDrawnPassToldAsZeroHasNoNumber() {
+		gpu.moved = true;
+		watch("main.frag", MAIN, "sim.frag", SIM);
+		frames(130);
+		assertEquals(new PassTimes(true, Map.of(path("main.frag"), 7 * MS,
+				path("sim.frag"), PassTimes.UNKNOWN), 7 * MS), times);
+	}
+
+	// At 144 Hz, and at once after it was opened.
+	@Test
+	public void aPassDrawnOnceASecondKeepsItsNumber() {
+		step = 1_000_000_000L / 144;
+		for (int phase = 0; phase < 144; phase += 12) {
+			engine.watchPasses(null);
+			plan("main.frag", MAIN, "sim.frag",
+					lines("#pragma se pass fps=1", SIM));
+			frames(phase);
+			engine.watchPasses(watcher);
+			int known = 0;
+			for (int i = 0; i < 1000; ++i) {
+				if (i == 700) {
+					engine.setPaused(true);
+					frames(1);
+					engine.setPaused(false);
+				}
+				frames(1);
+				if (!times.costs().isEmpty()) {
+					++known;
+					assertEquals("frame " + i + " of " + phase, 2e6 / 144,
+							cost("sim.frag"), 8e3);
+				}
+			}
+			assertTrue(phase + ": " + known, known > 700);
+		}
 	}
 
 	// 7 ms a frame are said to be 28 of the 16.7 there were.
@@ -244,7 +343,7 @@ public class PassTimerTest {
 	public void timesLongerThanTheFramesAreNotAvailable() {
 		gpu.factor = 4;
 		watch("main.frag", MAIN, "sim.frag", SIM);
-		frames(200);
+		frames(500);
 		assertRefused();
 	}
 
@@ -342,7 +441,7 @@ public class PassTimerTest {
 	public void aLostContextLeavesNoQueryBehind() {
 		gpu.disjoint = true;
 		watch("main.frag", MAIN, "sim.frag", SIM);
-		frames(130);
+		frames(450);
 		assertRefused();
 		gpu.disjoint = false;
 		frames(2);
@@ -363,6 +462,53 @@ public class PassTimerTest {
 	// Frames are asked for until the GPU answered and it was told.
 	@Test
 	public void aPictureThatRestsGetsItsTimes() {
+		for (int latency : new int[]{3, 12, 40}) {
+			gpu.latency = latency;
+			assertEquals(latency + " frames", 2 * MS, rest(20 + 2 * latency)
+					.costs().get(path("main.frag")).longValue());
+		}
+	}
+
+	// While a finger moves on it, it is timed as one that runs.
+	@Test
+	public void aPictureThatRestsIsTimedAnewWhereItChanges() {
+		rest(100);
+		int begun = gpu.begun;
+		gpu.factor = 2;
+		for (int i = 0; i < 130; ++i) {
+			engine.pointer(new Touch(i == 0 ? Touch.DOWN : ACTION_MOVE,
+					new float[]{2f, 1f, 1f}, 1));
+			frames(1);
+		}
+		assertTrue(gpu.begun - begun >= 10);
+		assertEquals(4 * MS, cost("main.frag"));
+	}
+
+	@Test
+	public void openedOnPauseItKnowsNothing() {
+		plan("main.frag", MAIN, "sim.frag", SIM);
+		engine.setPaused(true);
+		frames(1);
+		engine.watchPasses(watcher);
+		frames(5);
+		assertEquals(PassTimes.NONE, times);
+		assertEquals(0, gpu.begun);
+	}
+
+	// It is asked until it is refused, and then the picture rests.
+	@Test
+	public void aPictureThatRestsIsToldThatThereIsNoTimer() {
+		gpu.disjoint = true;
+		for (int latency : new int[]{3, 12}) {
+			gpu.latency = latency;
+			assertEquals(PassTimes.UNAVAILABLE, rest(400));
+		}
+	}
+
+	// What is told of a picture that rests within this many frames.
+	private PassTimes rest(int most) {
+		engine.watchPasses(null);
+		due.clear();
 		engine.setPacer(new ShaderEngine.Pacer() {
 			@Override
 			public void onPace(int fps, boolean rests) {
@@ -377,12 +523,12 @@ public class PassTimerTest {
 				"void main() { gl_FragColor = touch.xyxy; }"));
 		int frames = 0;
 		for (long at; (at = due.get(due.size() - 1)) != Change.NEVER; ) {
-			now = Math.max(now, at);
+			now = Math.max(now + step, at);
 			++gpu.frame;
 			engine.drawFrame();
-			assertTrue("it rests in the end", ++frames < 20);
+			assertTrue("it rests in the end", ++frames < most);
 		}
-		assertEquals(2 * MS, cost("main.frag"));
+		return times;
 	}
 
 	private int finished() {
@@ -420,7 +566,7 @@ public class PassTimerTest {
 
 	private void frames(int count) {
 		for (int i = 0; i < count; ++i) {
-			now += FRAME;
+			now += step;
 			++gpu.frame;
 			engine.drawFrame();
 		}

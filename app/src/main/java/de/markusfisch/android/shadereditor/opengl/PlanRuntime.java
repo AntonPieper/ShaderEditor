@@ -1029,8 +1029,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 		var costs = new HashMap<ProjectPath, Long>();
 		long sum = 0;
 		for (int pass : schedule.frame) {
-			costs.put(fileOf(pass), found[pass]);
-			sum += found[pass];
+			// One that stands is not drawn again.
+			long cost = still[pass] ? 0 : found[pass];
+			if (cost == PassTimer.PENDING) {
+				return PassTimes.NONE;
+			}
+			costs.put(fileOf(pass), cost);
+			sum += Math.max(0, cost);
 		}
 		return new PassTimes(true, costs, sum);
 	}
