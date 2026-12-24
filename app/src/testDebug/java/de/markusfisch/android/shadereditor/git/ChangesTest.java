@@ -65,11 +65,17 @@ public class ChangesTest {
 		Repo.clone(there.toURI().toString(), here, QUIET);
 	}
 
-	/** Where Git's own config is, read anew: JGit keeps it by process. */
+	/**
+	 * Where Git's own config is, and nothing of this computer's. Read anew:
+	 * JGit keeps both by process.
+	 */
 	static void home(File home) {
 		FS.DETECTED.setUserHome(home);
-		ReflectionHelpers.<AtomicReference<?>>getField(
-				SystemReader.getInstance(), "userConfig").set(null);
+		FS.DETECTED.setGitSystemConfig(new File(home, "none"));
+		for (String config : List.of("userConfig", "systemConfig")) {
+			ReflectionHelpers.<AtomicReference<?>>getField(
+					SystemReader.getInstance(), config).set(null);
+		}
 	}
 
 	@After
@@ -176,6 +182,25 @@ public class ChangesTest {
 				committed());
 	}
 
+	// JGit asks its index then, which has a folder there.
+	@Test
+	public void theyChangePlacesWhereLineEndingsAreConverted()
+			throws Exception {
+		write(here, ".gitattributes", "* text=auto\n");
+		write(here, "deep/er/Snow.frag", "snow\r\n");
+		commit("Attributes", ".gitattributes", "deep/er/Snow.frag");
+		delete("deep/er/Snow.frag");
+		delete("deep/er");
+		delete("deep/Rain.frag");
+		delete("deep");
+		write(here, "deep", "a file\r\n");
+		assertEquals("NEW deep\nDELETED deep/Rain.frag\n" +
+				"DELETED deep/er/Snow.frag\n", look());
+		commit("Swap", "deep", "deep/Rain.frag", "deep/er/Snow.frag");
+		assertEquals("a file\n", content("deep"));
+		assertEquals("", look());
+	}
+
 	@Test
 	public void aLargeBinaryFileIsCommittedWhole() throws Exception {
 		byte[] bytes = new byte[17 << 20];
@@ -252,12 +277,17 @@ public class ChangesTest {
 		// Reads what there is, and has no room for more.
 		assertTrue(objects.mkdir());
 		write(objects, "info/alternates", kept.getPath() + "\n");
-		assertTrue(objects.setWritable(false));
+		for (int i = 0; i < 256; ++i) {
+			write(objects, String.format("%02x", i), "in the way");
+		}
 		try {
 			assertEquals("NEW Waves.frag\n", look());
 			refused(Repo.Problem.OTHER, chosen);
 		} finally {
-			assertTrue(objects.setWritable(true));
+			for (int i = 0; i < 256; ++i) {
+				assertTrue(new File(objects, String.format("%02x", i))
+						.delete());
+			}
 		}
 		assertEquals(head, head());
 		assertEquals("NEW Waves.frag\n", look());
