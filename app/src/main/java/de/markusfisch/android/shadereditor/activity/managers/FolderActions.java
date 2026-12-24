@@ -159,7 +159,7 @@ final class FolderActions {
 				});
 	}
 
-	private void rename(@NonNull String key, @NonNull OpenProject project,
+	void rename(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull List<String> names,
 			@Nullable String shownAs) {
 		Reading asked = take(project, path);
@@ -289,7 +289,7 @@ final class FolderActions {
 
 	// The lines that name it, and its own that name others, change with
 	// it: without them it is broken.
-	private void move(@NonNull String key, @NonNull OpenProject project,
+	void move(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull Level from) {
 		// The folders of the chooser are listed on the queue the reading
 		// takes: who names the file is read once a folder is chosen.

@@ -1,0 +1,140 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.view.View;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.color.MaterialColors;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
+
+/**
+ * What the shader needs, on the button in the bar and on the one among the
+ * tools. In the bar it is a sign alone where the name would have no room.
+ */
+final class StateButtons {
+	// What the name keeps, in dp.
+	private static final int NAME = 88;
+
+	private final Context context;
+	private final MaterialButton inBar;
+	private final MaterialButton inTools;
+	private final View names;
+	@NonNull
+	private BarState state = BarState.NONE;
+	@NonNull
+	private CharSequence text = "";
+
+	StateButtons(@NonNull FittingLinearLayout bar, @NonNull View tools,
+			@NonNull Runnable tap) {
+		context = bar.getContext();
+		inBar = bar.findViewById(R.id.bar_state);
+		names = bar.findViewById(R.id.bar_names);
+		inTools = tools.findViewById(R.id.tool_state);
+		inBar.setOnClickListener(v -> tap.run());
+		inTools.setOnClickListener(v -> tap.run());
+		bar.setFits(this::fit);
+	}
+
+	void show(@NonNull BarState state) {
+		this.state = state;
+		CharSequence says = says();
+		text = says == null ? "" : says;
+		for (MaterialButton button : new MaterialButton[]{inBar, inTools}) {
+			button.setVisibility(says != null ? View.VISIBLE : View.GONE);
+			if (says != null) {
+				dress(button);
+				set(button, text, runs() ? R.drawable.ic_play_arrow : 0);
+			}
+		}
+	}
+
+	private boolean runs() {
+		return state.kind() == BarState.Kind.WAITS ||
+				state.kind() == BarState.Kind.PAUSED;
+	}
+
+	private boolean isWrong() {
+		return state.kind() == BarState.Kind.FAILS ||
+				state.kind() == BarState.Kind.WARNS;
+	}
+
+	// Decided from what the words need, not from what stands there now.
+	private boolean fit(@NonNull FittingLinearLayout bar) {
+		if (inBar.getVisibility() != View.VISIBLE || !runs() && !isWrong()) {
+			return false;
+		}
+		float density = context.getResources().getDisplayMetrics().density;
+		float needs = inBar.getPaint().measureText(text.toString()) +
+				inBar.getPaddingLeft() + inBar.getPaddingRight() +
+				(runs() ? inBar.getIconSize() + inBar.getIconPadding() : 0);
+		boolean sign = names.getMeasuredWidth() + inBar.getMeasuredWidth() -
+				needs < NAME * density;
+		return set(inBar, !sign ? text : isWrong() && state.count() > 1
+						? String.valueOf(state.count()) : "",
+				runs() ? R.drawable.ic_play_arrow
+						: sign ? R.drawable.ic_error : 0);
+	}
+
+	private static boolean set(@NonNull MaterialButton button,
+			@NonNull CharSequence text, int icon) {
+		if (text.toString().contentEquals(button.getText()) &&
+				(button.getIcon() != null) == (icon != 0)) {
+			return false;
+		}
+		button.setText(text);
+		button.setIconResource(icon);
+		return true;
+	}
+
+	@Nullable
+	private CharSequence says() {
+		return switch (state.kind()) {
+			case NONE -> null;
+			case TEXT -> context.getText(R.string.markdown_show_text);
+			case PAGE -> context.getText(R.string.markdown_show_rendered);
+			case WAITS, PAUSED -> context.getText(R.string.passes_play);
+			case FAILS -> wrong(R.plurals.full_screen_errors);
+			case WARNS -> wrong(R.plurals.bar_warnings);
+		};
+	}
+
+	@NonNull
+	private CharSequence wrong(int counted) {
+		return state.goesToLine()
+				? context.getString(R.string.go_to_line_row,
+						state.first().line())
+				: context.getResources().getQuantityString(counted,
+						state.count(), state.count());
+	}
+
+	private void dress(@NonNull MaterialButton button) {
+		// The whole error, where there is one.
+		button.setContentDescription(state.goesToLine()
+				? text + ": " + state.first().message()
+				: text);
+		boolean fails = state.kind() == BarState.Kind.FAILS;
+		int ground = fails
+				? ContextCompat.getColor(context, R.color.bar_fails_ground)
+				: MaterialColors.getColor(button, runs()
+						? com.google.android.material.R.attr
+								.colorSecondaryContainer
+						: com.google.android.material.R.attr
+								.colorSurfaceContainerHighest);
+		int words = fails
+				? ContextCompat.getColor(context, R.color.se_warning)
+				: MaterialColors.getColor(button, runs()
+						? com.google.android.material.R.attr
+								.colorOnSecondaryContainer
+						: com.google.android.material.R.attr.colorOnSurface);
+		button.setBackgroundTintList(ColorStateList.valueOf(ground));
+		button.setTextColor(words);
+		button.setIconTint(ColorStateList.valueOf(words));
+	}
+}

@@ -19,6 +19,7 @@
 	<string name="update_wallpaper">Оновити шпалери</string>
 	<string name="set_as_wallpaper">Встановити як шпалери</string>
 	<string name="faq">Часті запитання</string>
+	<string name="extra_keys">Додаткові клавіші</string>
 	<string name="show_extra_keys">Показати додаткові клавіші</string>
 	<string name="settings">Налаштування</string>
 	<string name="delete_shader_title">Видалити %1$s?</string>
@@ -783,7 +784,6 @@
 	<string name="passes_on_change">при зміні</string>
 	<string name="passes_showing">Показано %1$s</string>
 	<string name="passes_back_to_output">Показати результат</string>
-	<string name="passes_show_output">Знову показати результат</string>
 	<string name="passes_error_line">помилка в рядку %1$d</string>
 	<string name="passes_warning_line">попередження в рядку %1$d</string>
 	<string name="passes_every_pixel">усі пікселі %1$s</string>
@@ -883,6 +883,7 @@
 	<string name="tuning_before">До</string>
 	<string name="tuning_before_on">Увімк.: значення до підбору</string>
 	<string name="tuning_before_off">Вимк.</string>
+	<string name="code">Код</string>
 	<string name="show_code">Показати код</string>
 	<string name="hide_code">Приховати код</string>
 	<string name="tuning_building">Збирання</string>
@@ -1057,13 +1058,8 @@
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">Класичний</string>
-	<!-- The row of pictures behind the shader's name: its heading for a search,
-		what a screen reader says of the name, and of each picture -->
-	<string name="step_search">Пошук «%s»</string>
-	<string name="step_name_opens">%1$s, відкриває: %2$s</string>
+	<!-- What a screen reader says of a row's place among those shown -->
 	<string name="step_position">%1$d з %2$d</string>
-	<string name="step_state_open">Ряд відкрито</string>
-	<string name="step_state_closed">Ряд закрито</string>
 	<string name="adjust">Налаштувати</string>
 	<string name="adjust_changed">Налаштувати · змінено</string>
 	<string name="controls_reset_all">Скинути все</string>
@@ -1217,8 +1213,19 @@
 		<item>7 символів</item>
 		<item>8 символів</item>
 	</string-array>
+	<string name="bar_fails">Помилка</string>
+	<string name="resolution">Роздільність</string>
+	<string name="sheet_files">Файли</string>
+	<string name="last_opened_all">Усі</string>
+	<string name="full_screen_foot_hint">Торкайтеся картинки. «Назад» поверне цю панель.</string>
+	<plurals name="bar_warnings">
+		<item quantity="one">%d попередження</item>
+		<item quantity="few">%d попередження</item>
+		<item quantity="many">%d попереджень</item>
+		<item quantity="other">%d попередження</item>
+	</plurals>
 	<string name="state_save">Зберегти стан</string>
-	<string name="state_save_short">Зберегти</string>
+	<string name="state_open">Відкрити стан…</string>
 	<string name="state_saved">«%s» збережено</string>
 	<string name="state_in_example">Приклади не можна змінити</string>
 	<string name="state_no_place">Поруч із «%s» нічого не можна зберегти</string>

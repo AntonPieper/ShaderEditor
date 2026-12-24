@@ -25,47 +25,18 @@
 			android:src="@drawable/ic_fullscreen_exit"
 			app:tint="?attr/colorOnSurface" />
 
-		<!-- The buttons go below where they do not fit beside it. -->
-		<de.markusfisch.android.shadereditor.widget.FlowLayout
+		<!-- The rate, or "1 error · Show", which is then tapped. -->
+		<TextView
+			android:id="@+id/full_screen_status"
 			android:layout_width="0dp"
 			android:layout_height="wrap_content"
-			android:layout_weight="1">
-
-			<!-- The rate, "1 error · Show", which is then tapped, or what
-				became of Save. -->
-			<TextView
-				android:id="@+id/full_screen_status"
-				android:layout_width="wrap_content"
-				android:layout_height="wrap_content"
-				android:background="?attr/selectableItemBackground"
-				android:gravity="center_vertical"
-				android:minHeight="48dp"
-				android:paddingHorizontal="4dp"
-				android:textAppearance="?attr/textAppearanceBodyMedium"
-				android:textColor="@color/se_on_surface" />
-
-			<de.markusfisch.android.shadereditor.widget.FlowLayout
-				android:layout_width="wrap_content"
-				android:layout_height="wrap_content"
-				android:layout_gravity="end">
-
-				<Button
-					android:id="@+id/full_screen_open"
-					style="@style/Widget.ShaderEditor.Button.TextButton"
-					android:layout_width="wrap_content"
-					android:layout_height="wrap_content"
-					android:minHeight="48dp"
-					android:text="@string/nav_open"
-					android:visibility="gone" />
-
-				<Button
-					android:id="@+id/full_screen_action"
-					style="@style/Widget.ShaderEditor.Button.TextButton"
-					android:layout_width="wrap_content"
-					android:layout_height="wrap_content"
-					android:minHeight="48dp" />
-			</de.markusfisch.android.shadereditor.widget.FlowLayout>
-		</de.markusfisch.android.shadereditor.widget.FlowLayout>
+			android:layout_weight="1"
+			android:background="?attr/selectableItemBackground"
+			android:gravity="center_vertical"
+			android:minHeight="48dp"
+			android:paddingHorizontal="4dp"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="@color/se_on_surface" />
 
 		<!-- Only for a shader with controls, as in the toolbar. -->
 		<Button

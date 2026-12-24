@@ -101,7 +101,7 @@ public class KeysStepAsideTest {
 
 	@Test
 	@Config(qualifiers = LANDSCAPE)
-	public void theToolbarGivesWayBeforeTheKeysUnderAFileRow()
+	public void theToolsGiveWayBeforeTheKeysUnderAFileRow()
 			throws Exception {
 		start();
 		// As a folder of several files has one.
@@ -112,15 +112,17 @@ public class KeysStepAsideTest {
 		frame();
 		int height = screen.get().getResources().getDisplayMetrics()
 				.heightPixels;
-		// Room for three lines under the toolbar, if the row were not.
-		keyboard(height - screen.get().findViewById(R.id.top_bars)
-				.getHeight() - keys().getHeight() -
+		// Room for three lines over the tools, if the row were not.
+		int tools = Math.round(48 * screen.get().getResources()
+				.getDisplayMetrics().density);
+		keyboard(height - screen.get().findViewById(R.id.statusbar)
+				.getHeight() - tools - keys().getHeight() -
 				3 * code.getLineHeight() - 10);
 		// Without files the screen put the row away again.
 		row.setVisibility(View.VISIBLE);
 		frame();
 		assertEquals(View.GONE, screen.get()
-				.findViewById(R.id.top_bars).getVisibility());
+				.findViewById(R.id.bar_tools).getVisibility());
 		assertTrue(keys().getHeight() > 0);
 	}
 
@@ -210,7 +212,7 @@ public class KeysStepAsideTest {
 		Method bar = MainActivity.class.getDeclaredMethod("findBar");
 		bar.setAccessible(true);
 		((FindBar) bar.invoke(screen.get())).open(code,
-				screen.get().findViewById(R.id.toolbar));
+				screen.get().findViewById(R.id.statusbar));
 		keyboard(0);
 	}
 

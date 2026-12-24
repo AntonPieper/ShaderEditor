@@ -18,6 +18,7 @@
 	<string name="update_wallpaper">更新壁纸</string>
 	<string name="set_as_wallpaper">设置为新壁纸</string>
 	<string name="faq">常见问题</string>
+	<string name="extra_keys">扩展按键</string>
 	<string name="show_extra_keys">显示扩展按键</string>
 	<string name="settings">设置</string>
 	<string name="delete_shader_title">删除 %1$s？</string>
@@ -701,7 +702,6 @@
 	<string name="passes_on_change">变化时</string>
 	<string name="passes_showing">正在显示 %1$s</string>
 	<string name="passes_back_to_output">显示输出</string>
-	<string name="passes_show_output">重新显示输出</string>
 	<string name="passes_error_line">第 %1$d 行有错误</string>
 	<string name="passes_warning_line">第 %1$d 行有警告</string>
 	<string name="passes_every_pixel">所有像素 %1$s</string>
@@ -798,6 +798,7 @@
 	<string name="tuning_before">之前</string>
 	<string name="tuning_before_on">开：微调前的值</string>
 	<string name="tuning_before_off">关</string>
+	<string name="code">代码</string>
 	<string name="show_code">显示代码</string>
 	<string name="hide_code">隐藏代码</string>
 	<string name="tuning_building">正在编译</string>
@@ -945,13 +946,8 @@
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">经典</string>
-	<!-- The row of pictures behind the shader's name: its heading for a search,
-		what a screen reader says of the name, and of each picture -->
-	<string name="step_search">搜索“%s”</string>
-	<string name="step_name_opens">%1$s，打开：%2$s</string>
+	<!-- What a screen reader says of a row's place among those shown -->
 	<string name="step_position">第 %1$d 个，共 %2$d 个</string>
-	<string name="step_state_open">已展开</string>
-	<string name="step_state_closed">已收起</string>
 	<string name="adjust">调整</string>
 	<string name="adjust_changed">调整 · 已更改</string>
 	<string name="controls_reset_all">全部重置</string>
@@ -1093,8 +1089,16 @@
 		<item>7 个字符</item>
 		<item>8 个字符</item>
 	</string-array>
+	<string name="bar_fails">出错</string>
+	<string name="resolution">分辨率</string>
+	<string name="sheet_files">文件</string>
+	<string name="last_opened_all">全部</string>
+	<string name="full_screen_foot_hint">触摸画面即可互动。按返回键可重新显示此栏。</string>
+	<plurals name="bar_warnings">
+		<item quantity="other">%d 个警告</item>
+	</plurals>
 	<string name="state_save">保存状态</string>
-	<string name="state_save_short">保存</string>
+	<string name="state_open">打开状态…</string>
 	<string name="state_saved">已保存 %s</string>
 	<string name="state_in_example">示例无法更改</string>
 	<string name="state_no_place">无法在 %s 旁保存内容</string>

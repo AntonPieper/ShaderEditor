@@ -2,27 +2,17 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.annotation.SuppressLint;
 import android.os.Build;
-import android.os.SystemClock;
-import android.text.SpannableString;
-import android.text.Spanned;
 import android.text.TextUtils;
-import android.text.style.ForegroundColorSpan;
-import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
-import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
-import android.widget.Button;
-import android.widget.FrameLayout;
-import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
@@ -31,13 +21,14 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.core.view.insets.ColorProtection;
+import androidx.core.view.insets.Protection;
 import androidx.core.view.insets.ProtectionLayout;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 
-import com.google.android.material.color.MaterialColors;
-
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -52,10 +43,11 @@ import de.markusfisch.android.shadereditor.widget.ControlPanel;
  * drawer and sheets are in the one view that goes, and Android's bars with
  * it. The picture's view is not in that layout, and the window is laid out
  * under the bars, and into a cutout, with or without them, so its size and
- * time are not touched. A small bar at the top, with the way out, comes
+ * time are not touched. A small bar with the way out comes
  * and goes as FullScreenRules.Bar says, and Android's bars with it, on the
  * grey that Android puts behind bars that a stroke brought: it draws none
- * behind bars that an app shows. A
+ * behind bars that an app shows. The bar itself is the frame's
+ * ({@link FullScreenBar}). A
  * stroke from the screen's edge shows Android's bars over the picture for
  * a moment (developer.android.com/develop/ui/views/layout/immersive). The
  * shader gets the first such stroke whole; of a later one nothing, or a
@@ -63,34 +55,6 @@ import de.markusfisch.android.shadereditor.widget.ControlPanel;
  * of the process does not. Main thread only.
  */
 public final class FullScreen {
-	/** Saves and opens states, and has the answer the bar shows after. */
-	interface Saving {
-		/** Whether what runs remembers something. */
-		boolean canSave();
-
-		void save();
-
-		/** Whether there is a state to open in what runs. */
-		boolean canOpen();
-
-		void open();
-
-		/** Full screen begins: look whether there is one. */
-		void look();
-
-		/** A finger changes what runs. */
-		void touched();
-
-		@NonNull
-		String answer();
-
-		/** What can be done about the answer, or 0. */
-		@StringRes
-		int action();
-
-		void act();
-	}
-
 	/** What a turn keeps. */
 	public static final class State extends ViewModel {
 		boolean active;
@@ -109,19 +73,15 @@ public final class FullScreen {
 	private final AppCompatActivity activity;
 	private final EditorFragment editorFragment;
 	private final View picture;
-	private final View bar;
+	private final FullScreenBar bar;
 	private final View barsGround;
-	private final View leave;
-	private final View adjust;
-	private final TextView status;
-	private final Button open;
-	private final Button action;
-	private final View hint;
 	private final State state;
 	private final WindowInsetsControllerCompat bars;
 	private final Runnable limitPicture;
 	private final Runnable toggleAdjust;
 	private Runnable showError = () -> {
+	};
+	private Runnable onTouched = () -> {
 	};
 	// Over everything else, which cannot be open while the picture is
 	// alone but for a page to go back to: registered last, see registerBack.
@@ -132,13 +92,6 @@ public final class FullScreen {
 		}
 	};
 	private int endAction;
-	private int saveAction;
-	private int openAction;
-	// Null where no shader can be saved.
-	@Nullable
-	private Saving saving;
-	// When a button of the bar was tapped, 0 for never.
-	private long tappedAt;
 	@Nullable
 	private Runnable afterFirst;
 	@Nullable
@@ -146,28 +99,21 @@ public final class FullScreen {
 
 	public FullScreen(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editorFragment,
+			@NonNull FullScreenBar bar,
 			@NonNull Runnable limitPicture,
 			@NonNull Runnable toggleAdjust) {
 		this.activity = activity;
 		this.editorFragment = editorFragment;
+		this.bar = bar;
 		this.limitPicture = limitPicture;
 		this.toggleAdjust = toggleAdjust;
 		picture = activity.findViewById(R.id.preview);
-		bar = activity.findViewById(R.id.full_screen_bar);
 		barsGround = groundBars();
-		leave = bar.findViewById(R.id.full_screen_leave);
-		adjust = bar.findViewById(R.id.full_screen_adjust);
-		status = bar.findViewById(R.id.full_screen_status);
-		open = bar.findViewById(R.id.full_screen_open);
-		action = bar.findViewById(R.id.full_screen_action);
-		hint = bar.findViewById(R.id.full_screen_hint);
-		leave.setOnClickListener(v -> end());
-		ViewCompat.setTooltipText(leave,
-				activity.getText(R.string.full_screen_end));
-		adjust.setOnClickListener(v -> toggleAdjust.run());
-		ViewCompat.setTooltipText(adjust, activity.getText(R.string.adjust));
-		ViewCompat.setAccessibilityPaneTitle(bar,
-				activity.getText(R.string.full_screen));
+		bar.setActions(this::end, toggleAdjust, () -> {
+			end();
+			// Once the code is laid out again.
+			bar.screen().post(showError);
+		});
 		watchTouches();
 		state = new ViewModelProvider(activity).get(State.class);
 		Window window = activity.getWindow();
@@ -188,12 +134,6 @@ public final class FullScreen {
 		bars = WindowCompat.getInsetsController(window, window.getDecorView());
 		bars.setSystemBarsBehavior(WindowInsetsControllerCompat
 				.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-		// Below where Android's bars are when they are there, also while
-		// they are not, so that the bar never jumps; and outside a cutout.
-		ViewCompat.setOnApplyWindowInsetsListener(bar, (v, insets) -> {
-			place();
-			return insets;
-		});
 	}
 
 	// androidx's strips, only as far as a system bar is: none behind a
@@ -203,19 +143,21 @@ public final class FullScreen {
 		ProtectionLayout ground =
 				activity.findViewById(R.id.full_screen_bars_ground);
 		int grey = ContextCompat.getColor(activity, R.color.se_bars_ground);
-		ground.setProtections(Arrays.asList(
+		List<Protection> sides = new ArrayList<>(Arrays.asList(
 				new ColorProtection(WindowInsetsCompat.Side.TOP, grey),
 				new ColorProtection(WindowInsetsCompat.Side.LEFT, grey),
-				new ColorProtection(WindowInsetsCompat.Side.RIGHT, grey),
-				new ColorProtection(WindowInsetsCompat.Side.BOTTOM, grey)));
+				new ColorProtection(WindowInsetsCompat.Side.RIGHT, grey)));
+		if (bar.needsGroundBelow()) {
+			sides.add(new ColorProtection(WindowInsetsCompat.Side.BOTTOM,
+					grey));
+		}
+		ground.setProtections(sides);
 		return ground;
 	}
 
-	// The shader's view gets every touch whole; this only looks on. A
-	// touch on the bar ends there, without making it something to click.
+	// The shader's view gets every touch whole; this only looks on.
 	@SuppressLint("ClickableViewAccessibility")
 	private void watchTouches() {
-		bar.setOnTouchListener((v, event) -> true);
 		// What the touch there is does beside: it takes the bar away, or it
 		// may become a stroke of Android's.
 		boolean[] took = {false};
@@ -229,13 +171,13 @@ public final class FullScreen {
 			took[0] |= state.active && touchBar(event);
 			// A tap for the bar, or a stroke for Back, was not meant for the
 			// shader, though it gets them.
-			if (saving != null && action != MotionEvent.ACTION_CANCEL &&
+			if (action != MotionEvent.ACTION_CANCEL &&
 					(event.getEventTime() - event.getDownTime() >=
 							ViewConfiguration.getLongPressTimeout() ||
 							action == MotionEvent.ACTION_POINTER_DOWN ||
 							!took[0] && (!atEdge[0] ||
 									action == MotionEvent.ACTION_UP))) {
-				saving.touched();
+				onTouched.run();
 			}
 			return false;
 		});
@@ -277,45 +219,9 @@ public final class FullScreen {
 				y >= picture.getHeight() - edges.bottom;
 	}
 
-	// The root's insets: before Android 11 a view before this one may
-	// have consumed what is handed on.
-	private void place() {
-		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(bar);
-		if (insets == null) {
-			return;
-		}
-		Insets taken = insets.getInsetsIgnoringVisibility(
-				WindowInsetsCompat.Type.systemBars() |
-						WindowInsetsCompat.Type.displayCutout());
-		var params = (ViewGroup.MarginLayoutParams) bar.getLayoutParams();
-		int side = bar.getResources()
-				.getDimensionPixelSize(R.dimen.se_margin_screen);
-		int top = taken.top + bar.getResources()
-				.getDimensionPixelSize(R.dimen.se_margin_bar_top);
-		int left = side + taken.left;
-		int right = side + taken.right;
-		if (params.leftMargin != left || params.topMargin != top ||
-				params.rightMargin != right) {
-			// The side the insets are on, whichever way the layout runs.
-			params.setMargins(left, top, right, 0);
-			bar.setLayoutParams(params);
-		}
-	}
-
-	void setSaving(@NonNull Saving saving) {
-		this.saving = saving;
-	}
-
-	/** Show what became of Save, until the next touch on the picture. */
-	void answer() {
-		state.bar.answer();
-		showBar();
-	}
-
-	/** What runs changed: Save may come or go. */
-	void refresh() {
-		showStatus();
-		describePicture();
+	/** Take what hears that a finger did something in the shader. */
+	void setOnTouched(@NonNull Runnable touched) {
+		onTouched = touched;
 	}
 
 	/** Take what leads to the first error in the code. */
@@ -328,12 +234,12 @@ public final class FullScreen {
 	 * else call the bar, or leave where it is there.
 	 */
 	public void back(boolean byKey) {
-		if (!state.active) {
+		if (!state.active || bar.closeOver()) {
 			return;
 		}
 		if (state.bar.isAside()) {
 			toggleAdjust.run();
-			focus(adjust, byKey);
+			focus(bar.adjust(), byKey);
 			return;
 		}
 		if (!state.bar.call()) {
@@ -342,7 +248,7 @@ public final class FullScreen {
 		}
 		ShaderEditorApp.preferences.setFullScreenBarCalled();
 		showBar();
-		focus(leave, byKey);
+		focus(bar.leave(), byKey);
 	}
 
 	// Keys and a screen reader go to it, once it is laid out: a screen
@@ -350,7 +256,7 @@ public final class FullScreen {
 	// gone by then, as Full screen or the bar may be: Android would.
 	@SuppressLint("AccessibilityFocus")
 	private void focus(@NonNull View button, boolean byKey) {
-		bar.post(() -> {
+		picture.post(() -> {
 			if (!button.isShown()) {
 				return;
 			}
@@ -378,25 +284,16 @@ public final class FullScreen {
 		if (state.active) {
 			showBar();
 			if (!open) {
-				focus(adjust, false);
+				focus(bar.adjust(), false);
 			}
 		}
 	}
 
 	/**
-	 * Let panel stand over the picture until it closes, out of the layout
-	 * that is hidden, and below the place of the bar, which an error brings.
+	 * Let panel stand over the picture until it closes.
 	 */
 	public void lift(@NonNull ControlPanel panel) {
-		ViewGroup content = (ViewGroup) bar.getParent();
-		var params = new FrameLayout.LayoutParams(
-				ViewGroup.LayoutParams.MATCH_PARENT,
-				ViewGroup.LayoutParams.WRAP_CONTENT,
-				Gravity.BOTTOM | Gravity.END);
-		params.topMargin = ((ViewGroup.MarginLayoutParams)
-				bar.getLayoutParams()).topMargin +
-				((View) leave.getParent()).getMinimumHeight();
-		panel.lift(content, content.indexOfChild(bar), params);
+		bar.lift(panel);
 		// A screen reader hears that it is there; keys go on in it.
 		ViewCompat.setAccessibilityPaneTitle(panel,
 				activity.getText(R.string.adjust));
@@ -443,15 +340,12 @@ public final class FullScreen {
 		CodeView code = editorFragment.findableCode();
 		state.focused = code != null && code.hasFocus();
 		state.typing = state.focused && SoftKeyboard.isOpen(code);
-		View focus = screen().findFocus();
+		View focus = bar.screen().findFocus();
 		state.focus = focus != null ? focus.getId() : View.NO_ID;
-		SoftKeyboard.hide(activity, screen());
+		SoftKeyboard.hide(activity, bar.screen());
 		state.active = true;
 		state.bar.enter(ShaderEditorApp.preferences.fullScreenBarCalled());
 		show();
-		if (saving != null) {
-			saving.look();
-		}
 	}
 
 	/**
@@ -477,14 +371,10 @@ public final class FullScreen {
 		state.active = false;
 		holdOrientation();
 		back.setEnabled(false);
-		bar.setVisibility(View.GONE);
+		bar.end();
 		barsGround.setVisibility(View.INVISIBLE);
-		screen().setVisibility(View.VISIBLE);
+		bar.showScreen(true);
 		ViewCompat.removeAccessibilityAction(picture, endAction);
-		ViewCompat.removeAccessibilityAction(picture, saveAction);
-		ViewCompat.removeAccessibilityAction(picture, openAction);
-		saveAction = 0;
-		openAction = 0;
 		picture.setContentDescription(null);
 		ViewCompat.setImportantForAccessibility(picture,
 				ViewCompat.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
@@ -504,7 +394,7 @@ public final class FullScreen {
 		}
 		if (state.typing) {
 			// Once the code is laid out again.
-			screen().post(editorFragment::showKeyboard);
+			bar.screen().post(editorFragment::showKeyboard);
 		}
 		if (afterFirst != null) {
 			afterFirst.run();
@@ -541,23 +431,10 @@ public final class FullScreen {
 		}
 	}
 
-	// What holds the toolbar, code, sheets and drawer: a child of the
-	// content, and the coordinator in it or, where the drawer holds the
-	// screen (NavigationDrawer.holdScreen), the drawer layout around it,
-	// which takes touches of its own. Found when needed, as that moves it.
-	private View screen() {
-		View view = activity.findViewById(R.id.main_coordinator);
-		View content = activity.findViewById(android.R.id.content);
-		while (view.getParent() != content) {
-			view = (View) view.getParent();
-		}
-		return view;
-	}
-
 	private void show() {
 		back.setEnabled(true);
-		screen().setVisibility(View.GONE);
-		place();
+		bar.showScreen(false);
+		bar.place();
 		showBar();
 		// One item, with one action, for a screen reader.
 		describePicture();
@@ -575,12 +452,10 @@ public final class FullScreen {
 
 	// Ours and Android's come and go together.
 	private void showBar() {
-		int visibility = state.bar.isShown() ? View.VISIBLE : View.GONE;
-		bar.setVisibility(visibility);
+		bar.show(state.bar.isShown(), state.bar.hasHint());
 		// Never gone, see its layout.
 		barsGround.setVisibility(
 				state.bar.isShown() ? View.VISIBLE : View.INVISIBLE);
-		hint.setVisibility(state.bar.hasHint() ? View.VISIBLE : View.GONE);
 		showStatus();
 		showSystemBars();
 	}
@@ -603,72 +478,10 @@ public final class FullScreen {
 		}
 	}
 
-	// The rate, or the errors with what leads to them, or what became of
-	// Save. A new text only where the words changed, and none while the bar
-	// is away.
 	private void showStatus() {
-		if (!state.active || !state.bar.isShown()) {
-			return;
+		if (state.active && state.bar.isShown()) {
+			bar.say(rate, failed());
 		}
-		boolean answers = saving != null && state.bar.isAnswered();
-		String failed = answers ? null : failed();
-		CharSequence text = answers ? saving.answer() : failed == null
-				? rate != null ? rate : ""
-				: failedAndShow(failed);
-		// The rate changes all the time and is not said.
-		ViewCompat.setAccessibilityLiveRegion(status, answers
-				? ViewCompat.ACCESSIBILITY_LIVE_REGION_ASSERTIVE
-				: ViewCompat.ACCESSIBILITY_LIVE_REGION_NONE);
-		if (!TextUtils.equals(text, status.getText())) {
-			status.setText(text);
-		}
-		status.setOnClickListener(failed == null ? null : v -> {
-			end();
-			// Once the code is laid out again.
-			screen().post(showError);
-		});
-		status.setClickable(failed != null);
-		status.setFocusable(failed != null);
-		showAction(answers);
-	}
-
-	// Save, or in its place what can be done about its answer.
-	private void showAction(boolean answers) {
-		int label = answers ? saving.action()
-				: saving != null && saving.canSave()
-						? R.string.state_save_short : 0;
-		open.setVisibility(!answers && saving != null && saving.canOpen()
-				? View.VISIBLE : View.GONE);
-		open.setOnClickListener(v -> tap(saving::open));
-		action.setVisibility(label != 0 ? View.VISIBLE : View.GONE);
-		if (label == 0) {
-			return;
-		}
-		String text = activity.getString(label);
-		if (!TextUtils.equals(text, action.getText())) {
-			action.setText(text);
-		}
-		action.setOnClickListener(v -> tap(answers ? saving::act
-				: saving::save));
-	}
-
-	// The second tap of two is not one on what took the button's place.
-	private void tap(@NonNull Runnable does) {
-		long now = SystemClock.uptimeMillis();
-		if (now - tappedAt > ViewConfiguration.getDoubleTapTimeout()) {
-			tappedAt = now;
-			does.run();
-		}
-	}
-
-	private CharSequence failedAndShow(@NonNull String failed) {
-		String show = activity.getString(R.string.full_screen_show);
-		var text = new SpannableString(failed + " \u00b7 " + show);
-		text.setSpan(new ForegroundColorSpan(MaterialColors.getColor(status,
-						androidx.appcompat.R.attr.colorPrimary)),
-				text.length() - show.length(), text.length(),
-				Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-		return text;
 	}
 
 	private void describePicture() {
@@ -677,25 +490,7 @@ public final class FullScreen {
 			picture.setContentDescription(failed == null
 					? activity.getString(R.string.full_screen)
 					: activity.getString(R.string.full_screen_failed, failed));
-			saveAction = offer(saveAction, saving != null && saving.canSave(),
-					R.string.state_save_short, () -> saving.save());
-			openAction = offer(openAction, saving != null && saving.canOpen(),
-					R.string.nav_open, () -> saving.open());
 		}
-	}
-
-	// The action of the picture for TalkBack, 0 for none.
-	private int offer(int action, boolean offers, @StringRes int label,
-			@NonNull Runnable does) {
-		if (offers == (action != 0)) {
-			return action;
-		}
-		ViewCompat.removeAccessibilityAction(picture, action);
-		return !offers ? 0 : ViewCompat.addAccessibilityAction(picture,
-				activity.getString(label), (v, args) -> {
-					does.run();
-					return true;
-				});
 	}
 
 	@Nullable

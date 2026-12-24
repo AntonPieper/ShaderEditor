@@ -41,7 +41,7 @@ public class TranslationsTest {
 			"monospace", "sample_gles_300_name", "shadertoy_untitled",
 			"icon_vector", "icon_call", "icon_fold", "passes_time"),
 			"de", Set.of(
-			"app_name", "faq", "details", "shader",
+			"app_name", "code", "faq", "details", "shader",
 			"sample_electric_fade_name", "sample_game_of_life_name",
 			"nav_community", "nav_in_folder", "nav_name", "nav_new_shader",
 			"nav_update",
