@@ -32,7 +32,7 @@ With normal use, you usually should not notice much difference.
 A shader is drawn only as often as something it reads changes. One that reads
 `time` is drawn in every frame. One that reads only `daytime`, `offset`,
 `nightMode` or the touch is drawn once a second, for every step of a swipe, or
-while it is touched, and costs next to nothing in between; the toolbar then says
+while it is touched, and costs next to nothing in between; the app then says
 "on change" instead of a frame rate. `date` counts as once a second where only
 `date.x`, `date.y` and `date.z` are read, since `date.w` has the fraction of the
 second. A shader that reads its previous frame is drawn in every frame. A pass
@@ -113,6 +113,14 @@ in a frame. Each run reads what the run before drew, with
 the other passes see the last run. In a pass that runs several times, `frame`
 counts the runs, so declare it `uniform highp int frame;`, or it may wrap
 after seconds. A build draws at most 256 runs in a frame.
+
+`#pragma se pass where="busy.frag"` draws a pass only where it is needed:
+each pixel of the small pass `busy.frag` stands for one tile, which is drawn
+where its red is not 0 and keeps its picture elsewhere, so a world that rests
+costs little. `#pragma se pass size="life.frag" scale=0.0625` in `busy.frag`
+makes tiles of 16 by 16 pixels. Mark whatever may change next, a tile beside
+a moving one too, and give the small pass no lower `fps` than the large one.
+It needs `#version 300 es`.
 
 A line above a constant makes it a control, a value others can turn without
 touching your code:

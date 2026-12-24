@@ -16,7 +16,6 @@ import android.provider.Settings;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.transition.AutoTransition;
-import android.transition.Fade;
 import android.transition.TransitionManager;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -35,7 +34,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.PopupMenu;
-import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.content.ContextCompat;
 import androidx.core.util.Consumer;
@@ -72,7 +70,6 @@ import java.util.Objects;
 import java.util.TreeSet;
 
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.navigation.NameCut;
 import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.PassFacts;
 import de.markusfisch.android.shadereditor.opengl.PassPicture;
@@ -149,35 +146,19 @@ public final class PassesSheet {
 		void setAside(boolean aside, boolean animate);
 	}
 
-	/** The toolbar's second line. */
+	/** What of the sheet the frame of the screen says. */
 	public interface Line {
 		/**
-		 * Take whether a pass is shown, so that the frame rate leads the
-		 * line, how many rows the sheet has to name in the chip (0 while
+		 * Take whether a pass is shown, how many passes there are (0 while
 		 * nothing can run), and whether the picture is paused.
 		 */
-		void setPicture(boolean passShown, int passes, boolean paused);
+		default void setPicture(boolean passShown, int passes,
+				boolean paused) {
+		}
 
-		/**
-		 * Take which of chips stands in the chip's place, or null for
-		 * none; the others are not shown.
-		 */
-		void setChipSlot(@Nullable View chip, @NonNull View... chips);
-
-		/** The least room of the title, cut at its end. */
-		int titleLeast();
-
-		/**
-		 * Return the width from the title's start to where the chip of
-		 * pass may end, or 0 before it is known.
-		 */
-		int passChipRoom(@NonNull String pass);
-
-		/**
-		 * Take the pass shown, "" for none, and whether the line under
-		 * the toolbar names it, so that no chip of its own stands there.
-		 */
-		void setShown(@NonNull String pass, boolean lined);
+		/** Take whether the sheet is open, over the foot of the screen. */
+		default void setSheet(boolean open) {
+		}
 	}
 
 	/** Where the sheet goes to the code and to what is kept of it. */
@@ -503,19 +484,7 @@ public final class PassesSheet {
 	private State state = State.CLOSED;
 	// The limit typed last, 0 for none yet: the field offers it again.
 	private int typedLimit;
-	// The pass's name as its chip shows it, cut where it has to be.
-	@NonNull
-	private String shownCut = "";
-	// Whether the line under the toolbar names the pass shown, not a chip.
-	private boolean lined;
 	private final FittingLinearLayout shownLine;
-	private final View qualityChip;
-	private final Chip shownChip;
-	private final FileNameView title;
-	private final TextView subtitle;
-	// The room for the name of the pass shown in its chip, which gives
-	// way in a crowded toolbar before the title does.
-	private float nameRoom;
 	// What hears the passes, while the sheet is open or a pass is
 	// shown, and what watches their pictures, while it is open; each
 	// drops what it heard after it was replaced.
@@ -695,34 +664,7 @@ public final class PassesSheet {
 		addPass = sheet.findViewById(R.id.passes_add_pass);
 		key = sheet.findViewById(R.id.passes_key);
 		also = sheet.findViewById(R.id.passes_also);
-		// In the frame-rate chip's place while a pass is shown.
-		Toolbar toolbar = activity.findViewById(R.id.toolbar);
-		qualityChip = toolbar.findViewById(R.id.quality);
-		shownChip = (Chip) inflater.inflate(R.layout.chip_shown_pass, toolbar,
-				false);
-		var chipParams = new Toolbar.LayoutParams(
-				ViewGroup.LayoutParams.WRAP_CONTENT,
-				ViewGroup.LayoutParams.WRAP_CONTENT,
-				Gravity.END | Gravity.CENTER_VERTICAL);
-		// What fitShownChip() keeps free before it.
-		chipParams.setMarginStart(Math.round(4 *
-				activity.getResources().getDisplayMetrics().density));
-		chipParams.setMarginEnd(((ViewGroup.MarginLayoutParams)
-				qualityChip.getLayoutParams()).getMarginEnd());
-		toolbar.addView(shownChip, toolbar.indexOfChild(qualityChip) + 1,
-				chipParams);
-		title = toolbar.findViewById(R.id.toolbar_title);
-		subtitle = toolbar.findViewById(R.id.toolbar_subtitle);
-		nameRoom = 120 * activity.getResources().getDisplayMetrics().density;
-		// Of what holds the toolbar: it is laid out also while Find has
-		// taken the toolbar's place.
-		((View) toolbar.getParent()).addOnLayoutChangeListener(
-				(v, l, t, r, b, ol, ot, or, ob) -> fitShownChip());
-		shownChip.setOnClickListener(v -> toggle());
-		shownChip.setOnCloseIconClickListener(v -> show(null));
-		shownChip.setCloseIconContentDescription(activity.getText(
-				R.string.passes_show_output));
-		// Under the toolbar, where the chip has no room for the name.
+		// Over the code: which pass is shown, and the way back.
 		shownLine = activity.findViewById(R.id.shown_line);
 		shownLine.setFits(PassesSheet::fitShownLine);
 		shownLine.findViewById(R.id.shown_line_output)
@@ -828,12 +770,21 @@ public final class PassesSheet {
 		return state.shown;
 	}
 
+	public boolean isPaused() {
+		return state.paused;
+	}
+
 	/**
 	 * Show again what a rotation left, once the file it was left in is
-	 * shown: the sheet open, a pass shown from the first frame on.
+	 * shown: the sheet open, a pass shown from the first frame on, the
+	 * picture paused.
 	 */
-	public void restore(boolean open, @Nullable ProjectPath pass) {
+	public void restore(boolean open, @Nullable ProjectPath pass,
+			boolean paused) {
 		view.showPass(pass);
+		if (paused) {
+			setPaused(true);
+		}
 		if (open) {
 			// Placed again by the layout listener, as the layout is not
 			// measured yet when a screen comes back.
@@ -1198,10 +1149,18 @@ public final class PassesSheet {
 	 * than the one paused plays, or it would stand black in its first frame.
 	 */
 	public void runs(@NonNull Object shader) {
-		if (state.paused && !shader.equals(running)) {
+		// A screen made again runs the one it was paused in first.
+		if (state.paused && running != null && !shader.equals(running)) {
 			setPaused(false);
 		}
 		running = shader;
+	}
+
+	/** Let the picture go on, where it is paused. */
+	public void play() {
+		if (state.paused) {
+			setPaused(false);
+		}
 	}
 
 	private void setPaused(boolean paused) {
@@ -1289,6 +1248,7 @@ public final class PassesSheet {
 	private void render(@NonNull State was) {
 		boolean animates = animates(activity);
 		if (state.open != was.open) {
+			ui.setSheet(state.open);
 			back.setEnabled(state.open);
 			blockFocusWhenClosed();
 			editor.setAside(state.open, animates);
@@ -1353,23 +1313,6 @@ public final class PassesSheet {
 		if (errors > 0) {
 			notRunning.setText(activity.getResources().getQuantityString(
 					R.plurals.passes_not_running, errors, errors));
-		}
-		if (animates && (state.shown == null) != (was.shown == null)) {
-			// The chip fades through to the other one.
-			TransitionManager.beginDelayedTransition(
-					(ViewGroup) shownChip.getParent(),
-					new Fade().setDuration(150));
-		}
-		if (state.shown == null) {
-			lined = false;
-			// The next pass shown starts with the room for its name.
-			nameRoom = 120 * activity.getResources().getDisplayMetrics().density;
-		} else {
-			renderShownChip();
-			// The toolbar is laid out: no frame shows the wrong place.
-			if (state.shown != was.shown) {
-				fitShownChip();
-			}
 		}
 		placeShown();
 		int named = named(state);
@@ -2245,16 +2188,10 @@ public final class PassesSheet {
 		};
 	}
 
-	// The pass shown, named by its chip or, without room there, by the
-	// line under the toolbar.
+	// The pass shown is named by the line over the code.
 	private void placeShown() {
-		String name = state.shown == null ? "" : state.shown.getFileName();
-		ui.setShown(name, lined);
-		ui.setChipSlot(!state.available
-				? null
-				: state.shown == null || lined ? qualityChip : shownChip,
-				qualityChip, shownChip);
-		if (lined) {
+		if (state.shown != null) {
+			String name = state.shown.getFileName();
 			String text = activity.getString(R.string.passes_showing,
 					state.fit == null
 							? name
@@ -2267,7 +2204,9 @@ public final class PassesSheet {
 				ViewCompat.setAccessibilityPaneTitle(shownLine, text);
 			}
 		}
-		shownLine.setVisibility(lined ? View.VISIBLE : View.GONE);
+		shownLine.setVisibility(state.shown != null
+				? View.VISIBLE
+				: View.GONE);
 	}
 
 	// The button goes below the words where both do not fit one line.
@@ -2296,74 +2235,6 @@ public final class PassesSheet {
 		params.width = below ? ViewGroup.LayoutParams.MATCH_PARENT : 0;
 		params.weight = below ? 0 : 1;
 		return true;
-	}
-
-	// The name of the pass shown, cut in the middle at 120 dp; a pause
-	// mark before it while paused.
-	private void renderShownChip() {
-		String name = state.shown.getFileName();
-		var paint = shownChip.getPaint();
-		float most = nameRoom;
-		String cut = NameCut.cut(name, t -> paint.measureText(t) <= most);
-		shownChip.setText(state.fit != null
-				? activity.getString(R.string.passes_name_fit, cut)
-				: cut);
-		shownCut = cut;
-		shownChip.setContentDescription(activity.getString(
-				R.string.passes_showing, name));
-	}
-
-	// Where the toolbar is crowded, things give way in this order: the
-	// second line at its end; then the pass's name in the chip, in its
-	// middle, down to three characters and its ending; then the chip, to
-	// the line under the toolbar; only then the title, at its end. Room is
-	// kept for a rate of three digits before the second line gives way;
-	// what stands there longer, as "on change", a long name may cut into.
-	// Whether the chip goes does not hang from what changes as one types:
-	// not the rate shown, a notice or the unsaved mark. The mark does
-	// count for how much of the name the chip shows.
-	private void fitShownChip() {
-		if (state.shown == null) {
-			return;
-		}
-		String name = state.shown.getFileName();
-		int most = ui.passChipRoom(name);
-		if (most <= 0) {
-			return;
-		}
-		float dp = activity.getResources().getDisplayMetrics().density;
-		var paint = shownChip.getPaint();
-		// Measured also while the line stands in its place.
-		int any = View.MeasureSpec.makeMeasureSpec(0,
-				View.MeasureSpec.UNSPECIFIED);
-		shownChip.measure(any, any);
-		// Everything of the chip but the name: padding, sign, ✕.
-		float chrome = shownChip.getMeasuredWidth() -
-				paint.measureText(shownCut);
-		String whole = title.getName();
-		float titleNeeds = whole == null ? 0 : title.getPaint()
-				.measureText(whole) + title.getCompoundPaddingLeft() +
-				title.getCompoundPaddingRight() + 1;
-		float rateNeeds = subtitle.getPaint().measureText(
-				"000 fps \u00b7 ") + 1;
-		float room = most - Math.max(titleNeeds, rateNeeds) - chrome - 4 * dp;
-		String least = NameCut.least(name);
-		// Only the title's start kept, not even the least of the name fits.
-		boolean without = most - Math.max(ui.titleLeast(), rateNeeds) -
-				chrome - 4 * dp < paint.measureText(least);
-		room = Math.max(paint.measureText(least), Math.min(120 * dp, room));
-		if (without != lined) {
-			lined = without;
-			shownChip.post(this::placeShown);
-		}
-		if (Math.abs(room - nameRoom) > 1) {
-			nameRoom = room;
-			shownChip.post(() -> {
-				if (state.shown != null) {
-					renderShownChip();
-				}
-			});
-		}
 	}
 
 	// The picture's pixels as the screen shows them, without alpha; a copy,

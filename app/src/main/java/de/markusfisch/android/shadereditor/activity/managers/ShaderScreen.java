@@ -102,14 +102,6 @@ public interface ShaderScreen {
 	@Nullable
 	String wallpaperFrom();
 
-	// Whether what runs remembers something, and can so be saved.
-	default boolean canSaveState() {
-		return false;
-	}
-
-	default void saveState() {
-	}
-
 	void showExamples();
 
 	void run();
@@ -171,7 +163,6 @@ public interface ShaderScreen {
 	}
 
 	// A touch on the window, before the views get it.
-	default void onTouch(@NonNull android.view.MotionEvent event,
-			boolean codeShown) {
+	default void onTouch(@NonNull android.view.MotionEvent event) {
 	}
 }

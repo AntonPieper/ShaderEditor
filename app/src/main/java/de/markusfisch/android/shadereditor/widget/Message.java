@@ -196,13 +196,14 @@ public final class Message {
 		if (bar != null && bar.isShown()) {
 			return bar;
 		}
-		View keys = activity.findViewById(R.id.extra_keys);
-		if (keys != null && keys.getVisibility() == View.VISIBLE) {
-			return keys;
+		// The uppermost at the foot: the tools, the extra keys, the bar.
+		for (int id : new int[]{R.id.bar_tools, R.id.extra_keys,
+				R.id.bar_room, R.id.navbar}) {
+			View foot = activity.findViewById(id);
+			if (foot != null && foot.getVisibility() == View.VISIBLE) {
+				return foot;
+			}
 		}
-		View navbar = activity.findViewById(R.id.navbar);
-		return navbar != null && navbar.getVisibility() == View.VISIBLE
-				? navbar
-				: null;
+		return null;
 	}
 }

@@ -399,9 +399,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	 * passes sheet.
 	 */
 	public boolean canFind() {
-		// No editor yet: the activity can ask before the view is made,
-		// when the fragment may not be attached either.
-		return editor != null &&
+		// The activity can ask before the view is made, and once more after
+		// a turn took it down, when what it asked of the storage is there.
+		return editor != null && isAdded() &&
 				getResources().getBoolean(R.bool.project_mode) &&
 				!codeShown.covered();
 	}
@@ -629,6 +629,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	public boolean canRedo() {
 		return editor.canRedo();
+	}
+
+	/** Whether {@link #showErrors} has anything to show. */
+	public boolean hasProblems() {
+		return !(allErrors != null ? allErrors : editor.getErrors()).isEmpty();
 	}
 
 	public boolean hasErrors() {

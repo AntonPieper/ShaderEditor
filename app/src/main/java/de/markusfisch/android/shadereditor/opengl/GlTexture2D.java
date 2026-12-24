@@ -18,6 +18,8 @@ final class GlTexture2D implements GlTexture {
 	private int last;
 	// Whether it holds whole numbers, which only a usampler2D reads.
 	private boolean whole;
+	// Counts what was drawn into it as the output of a pass.
+	private int picture;
 	// Whether its mipmaps are made, so a mipmap filter samples it.
 	private boolean mipmaps;
 
@@ -65,6 +67,15 @@ final class GlTexture2D implements GlTexture {
 
 	void setWhole(boolean whole) {
 		this.whole = whole;
+	}
+
+	int picture() {
+		return picture;
+	}
+
+	// It holds another picture from now on.
+	void newPicture() {
+		++picture;
 	}
 
 	// The largest level GL reads of it.

@@ -4,6 +4,7 @@ import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -389,8 +390,10 @@ public class TurnKeepsFileTest {
 			assertGround(false);
 			open("a.md");
 			fullScreen().start();
+			work();
 			assertGround(false);
 			fullScreen().end();
+			work();
 			assertGround(true);
 			screen.recreate();
 			work();
@@ -400,39 +403,41 @@ public class TurnKeepsFileTest {
 	}
 
 	private FullScreen fullScreen() {
-		UIManager ui = field(library(), "frame");
-		return ui.fullScreen();
+		Frame frame = field(library(), "frame");
+		return frame.fullScreen();
 	}
 
 	@Test
 	public void noRateIsClaimedWhileThePictureRests() throws IOException {
 		write(new File(folder, "a.md"), "# A\n");
-		UIManager ui = field(library(), "frame");
+		Frame ui = field(library(), "frame");
 		ui.setFrameRate("60 fps");
 		work();
-		SecondLine second = field(ui, "secondLine");
-		assertEquals("60 fps", String.valueOf(second.rate()));
+		TextView line = screen.get().findViewById(R.id.bar_line);
+		assertEquals("60 fps", String.valueOf(line.getText()));
 		open("a.md");
 		ui.setFrameRate("60 fps");
 		work();
-		assertNull(second.rate());
+		assertNotEquals("60 fps", String.valueOf(line.getText()));
 		open("main.frag");
 		ui.setFrameRate("60 fps");
 		work();
-		assertEquals("60 fps", String.valueOf(second.rate()));
+		assertEquals("60 fps", String.valueOf(line.getText()));
 	}
 
 	private void assertGround(boolean opaque) {
 		ShaderView picture = screen.get().findViewById(R.id.preview);
 		assertEquals(opaque, (boolean) ReflectionHelpers.getField(picture,
 				"unseen"));
-		Drawable ground = screen.get().findViewById(R.id.main_coordinator)
+		Drawable ground = screen.get().findViewById(R.id.main_layout)
 				.getBackground();
 		if (opaque) {
 			assertEquals(255, ((ColorDrawable) ground).getAlpha());
 		} else {
-			// Not a clear one, which would still be drawn over the picture.
-			assertNull(ground);
+			// Not a clear one, which would still be drawn over the picture;
+			// it goes with the code it stands under.
+			assertTrue(ground == null ||
+					!screen.get().findViewById(R.id.main_layout).isShown());
 		}
 	}
 

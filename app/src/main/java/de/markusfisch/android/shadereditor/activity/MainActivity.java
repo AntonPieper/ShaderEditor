@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.activity.managers.BarFrame;
 import de.markusfisch.android.shadereditor.activity.managers.DatabaseScreen;
 import de.markusfisch.android.shadereditor.activity.managers.ErrorBanner;
 import de.markusfisch.android.shadereditor.activity.managers.ExtraKeysManager;
@@ -34,6 +35,7 @@ import de.markusfisch.android.shadereditor.activity.managers.LibraryScreen;
 import de.markusfisch.android.shadereditor.activity.managers.MainMenuManager;
 import de.markusfisch.android.shadereditor.activity.managers.NavigationManager;
 import de.markusfisch.android.shadereditor.activity.managers.OpenItem;
+import de.markusfisch.android.shadereditor.activity.managers.OpenShader;
 import de.markusfisch.android.shadereditor.activity.managers.ShaderScreen;
 import de.markusfisch.android.shadereditor.activity.managers.ShaderViewManager;
 import de.markusfisch.android.shadereditor.activity.managers.UIManager;
@@ -66,10 +68,9 @@ public class MainActivity extends AppCompatActivity {
 	private NavigationManager navigationManager;
 	// The world this screen is in: rows of the database, or files.
 	private ShaderScreen screen;
-	// Find in the toolbar's place, made the first time it opens.
+	// Find in the status bar's place and below, made the first time it opens.
 	@Nullable
 	private FindBar findBar;
-	private MainMenuManager mainMenuManager;
 
 	private final OnBackPressedCallback findBack =
 			new OnBackPressedCallback(false) {
@@ -158,16 +159,11 @@ public class MainActivity extends AppCompatActivity {
 					}
 				});
 		boolean files = getResources().getBoolean(R.bool.project_mode);
-		UIManager uiManager = new UIManager(this,
-				editorFragment,
-				extraKeysManager,
-				shaderViewManager);
-		if (files) {
-			uiManager.setTitleIsFileName(true);
-		}
-		frame = uiManager;
-		MainMenuManager.ShaderActions shaderActions =
-				createShaderActions(extraKeysManager);
+		frame = files
+				? new BarFrame(this, editorFragment, extraKeysManager,
+						shaderViewManager)
+				: new UIManager(this, editorFragment, extraKeysManager,
+						shaderViewManager);
 		// The one place that decides which world this screen is in.
 		screen = files
 				? new LibraryScreen(this, editorFragment, frame,
@@ -180,23 +176,11 @@ public class MainActivity extends AppCompatActivity {
 						shaderViewManager, navigationManager, dataSource,
 						shaderViewListener, createScreenHost());
 
-		mainMenuManager = new MainMenuManager(
-				this,
-				createEditorActions(),
-				shaderActions,
-				createNavigationActions(), uiManager);
-
-		uiManager.setupToolbar(mainMenuManager::show,
-				v -> screen.run(),
-				v -> {
-					if (uiManager.hasFullScreenButton()) {
-						shaderActions.onFullScreen();
-						return;
-					}
-					screen.toggleCode();
-					uiManager.announceCodeButton();
-				},
-				v -> editorFragment.showErrors());
+		if (frame instanceof BarFrame bar) {
+			setUp(bar, (LibraryScreen) screen);
+		} else if (frame instanceof UIManager toolbar) {
+			setUp(toolbar);
+		}
 
 		screen.start(state, getIntent());
 		// After every callback of the screen, which Back asks first
@@ -210,6 +194,7 @@ public class MainActivity extends AppCompatActivity {
 		editorFragment.setOnTextModifiedListener(() -> {
 			screen.onTextModified();
 			screen.open().onTextModified();
+			frame.textChanged();
 		});
 		editorFragment.setCodeCompletionListener(extraKeysManager::setCompletions);
 		editorFragment.setOnSignatureListener(extraKeysManager::setSignature);
@@ -235,6 +220,110 @@ public class MainActivity extends AppCompatActivity {
 				});
 	}
 
+	// Where the shaders are rows of the database.
+	private void setUp(@NonNull UIManager toolbar) {
+		MainMenuManager menu = new MainMenuManager(this,
+				createEditorActions(), createShaderActions(extraKeysManager),
+				createNavigationActions(), toolbar);
+		toolbar.setupToolbar(menu::show,
+				v -> screen.run(),
+				v -> {
+					screen.toggleCode();
+					toolbar.announceCodeButton();
+				},
+				v -> editorFragment.showErrors());
+	}
+
+	// Where they are files.
+	private void setUp(@NonNull BarFrame bar, @NonNull LibraryScreen files) {
+		MainMenuManager.ShaderActions shader =
+				createShaderActions(extraKeysManager);
+		MainMenuManager.EditorActions edits = createEditorActions();
+		bar.setUp(new BarFrame.Actions() {
+			@Override
+			public void run() {
+				files.run();
+			}
+
+			@Override
+			public void play() {
+				files.play();
+			}
+
+			@Override
+			public void goToError(@NonNull ProjectDiagnostic problem) {
+				files.showCode();
+				editorFragment.onErrorChosen(problem.file(), problem.line());
+			}
+
+			@Override
+			public void showErrors() {
+				editorFragment.showErrors();
+			}
+
+			@Override
+			public void toggleCode() {
+				files.toggleCode();
+			}
+
+			@Override
+			public void fullScreen() {
+				shader.onFullScreen();
+			}
+		}, edits, files::addUniform, files.subject(bar::openShaders,
+				new OpenShader.Actions() {
+			@Override
+			public void copy() {
+				shader.onDuplicateShader();
+			}
+
+			@Override
+			public void delete() {
+				shader.onDeleteShader();
+			}
+
+			@Override
+			public void wallpaper() {
+				shader.onUpdateWallpaper();
+			}
+
+			@Override
+			public boolean isWallpaper() {
+				return shader.isWallpaper();
+			}
+
+			@Override
+			public void find() {
+				edits.onFind();
+			}
+
+			@Override
+			public void goTo() {
+				edits.onGoTo();
+			}
+
+			@Override
+			public void add() {
+				files.addUniform();
+			}
+
+			@Override
+			public void overCode(@NonNull Runnable shows) {
+				bar.overCode(shows);
+			}
+
+			@Override
+			public boolean canFind() {
+				return edits.canFind();
+			}
+
+			@Override
+			public boolean canGoTo() {
+				return edits.canGoTo();
+			}
+		}));
+	}
+
 	// From Full screen's bar: to the line of the first error in the code.
 	private void showFirstError() {
 		screen.showCode();
@@ -243,12 +332,11 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
-	// A touch on the code closes the row of the shader's name; one on the
-	// picture is the shader's, and the touch goes on as it was.
+	// One on the picture is the shader's, and the touch goes on as it was.
 	@Override
 	public boolean dispatchTouchEvent(MotionEvent event) {
 		SoftKeyboard.userWentOn(getWindow(), event.getDownTime());
-		screen.onTouch(event, editorFragment.isCodeShown());
+		screen.onTouch(event);
 		return super.dispatchTouchEvent(event);
 	}
 
@@ -256,8 +344,8 @@ public class MainActivity extends AppCompatActivity {
 	// menu does.
 	@Override
 	public boolean onKeyShortcut(int keyCode, KeyEvent event) {
-		// Nothing of the code is in sight, and none of it is shown.
-		if (!frame.fullScreen().isActive() && event.isCtrlPressed() &&
+		// Behind the sheet, or in Full screen, it would act unseen.
+		if (frame.isCodeInFront() && event.isCtrlPressed() &&
 				!event.isAltPressed()) {
 			MainMenuManager.EditorActions actions = createEditorActions();
 			if ((keyCode == KeyEvent.KEYCODE_F ||
@@ -303,7 +391,7 @@ public class MainActivity extends AppCompatActivity {
 		boolean before = event.getKeyCode() == KeyEvent.KEYCODE_TAB &&
 				event.isCtrlPressed() &&
 				event.getAction() == KeyEvent.ACTION_DOWN &&
-				!frame.fullScreen().isActive();
+				frame.isCodeInFront();
 		// A key held down goes there once. The panel of controls closes as
 		// Done closes it.
 		return before && (event.getRepeatCount() > 0 ||
@@ -437,7 +525,7 @@ public class MainActivity extends AppCompatActivity {
 		// file is open again.
 		if (FindBar.wasOpen(state)) {
 			editorFragment.whenFindable(code -> findBar().restore(state,
-					code, findViewById(R.id.toolbar), keyboardOpen));
+					code, findViewById(R.id.statusbar), keyboardOpen));
 		} else if (state != null && state.getBoolean(CODE_TYPING)) {
 			// Android 6 does not bring it back itself.
 			editorFragment.whenFindable(CodeView::showKeyboardWhenFocused);
@@ -693,7 +781,7 @@ public class MainActivity extends AppCompatActivity {
 		if (code == null) {
 			return;
 		}
-		findBar().open(code, findViewById(R.id.toolbar));
+		findBar().open(code, findViewById(R.id.statusbar));
 	}
 
 	@NonNull
@@ -703,6 +791,17 @@ public class MainActivity extends AppCompatActivity {
 					R.id.find_bar_stub)).inflate();
 			findBar.setOnOpenChanged(() ->
 					findBack.setEnabled(findBar.isOpen()));
+			findBar.setErrors(new FindBar.Errors() {
+				@Override
+				public boolean any() {
+					return editorFragment.hasProblems();
+				}
+
+				@Override
+				public void show() {
+					editorFragment.showErrors();
+				}
+			});
 		}
 		return findBar;
 	}
@@ -745,8 +844,7 @@ public class MainActivity extends AppCompatActivity {
 
 			@Override
 			public boolean canFullScreen() {
-				return frame.canFullScreen() &&
-						!frame.hasFullScreenButton();
+				return frame.canFullScreen();
 			}
 
 			@Override
@@ -759,29 +857,8 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
-			public boolean canSaveState() {
-				return screen.canSaveState();
-			}
-
-			@Override
-			public void onSaveState() {
-				screen.saveState();
-			}
-
-			@Override
 			public void onShareShader() {
 				screen.open().share();
-			}
-
-			@Nullable
-			@Override
-			public String aboutName() {
-				return screen.aboutName();
-			}
-
-			@Override
-			public void onAbout() {
-				screen.about();
 			}
 
 			@Override
@@ -789,11 +866,6 @@ public class MainActivity extends AppCompatActivity {
 				if (screen.open().can(OpenItem.Action.WALLPAPER)) {
 					screen.updateWallpaper();
 				}
-			}
-
-			@Override
-			public void onRunThisFile() {
-				screen.open().runThisFile();
 			}
 
 			@Override
@@ -883,9 +955,7 @@ public class MainActivity extends AppCompatActivity {
 
 			@Override
 			public void projectChanged() {
-				if (mainMenuManager != null) {
-					mainMenuManager.projectChanged();
-				}
+				frame.changed();
 			}
 
 			@Override
