@@ -162,10 +162,7 @@ public class ScreensFitTest {
 		TYPING(at -> {
 			at.fails(5);
 			at.typing();
-			// In landscape the tools give way to the code.
-			if (at.portrait) {
-				at.await(() -> at.find(v -> v.getId() == R.id.bar_tools));
-			}
+			at.await(() -> at.find(v -> v.getId() == R.id.tool_undo));
 		}),
 		FULL_SCREEN(at -> {
 			// Its bar asks the window for Android's bars, of which
@@ -190,7 +187,7 @@ public class ScreensFitTest {
 		KEYS_IN_INCLUDE(at -> {
 			CodeView code = at.code();
 			// To where fbm is, in the include, and on from there within it:
-			// that is where the key back comes.
+			// that is where the way back comes.
 			State.LOOK.way.go(at);
 			at.tapId(R.id.look_edit);
 			at.await(() -> at.find(v -> v instanceof CodeView &&
@@ -198,7 +195,13 @@ public class ScreensFitTest {
 			at.settle();
 			at.definition("quarter(x) +");
 			at.typing();
-			at.await(() -> at.find(v -> v.getId() == R.id.back_to_file));
+			at.await(() -> at.find(v -> v.getId() == R.id.tool_more));
+		}),
+		LIST_OF_THE_KEYS(at -> {
+			State.KEYS_IN_INCLUDE.way.go(at);
+			at.tapId(R.id.tool_more);
+			at.await(() -> at.find(at.saying(at.string(
+					R.string.find_or_go_to))));
 		}),
 		INCLUDE_BEING_TYPED(at -> {
 			State.KEYS_IN_INCLUDE.way.go(at);
@@ -456,8 +459,10 @@ public class ScreensFitTest {
 		insets();
 	}
 
+	// The row that leads there is up while one types.
 	private void definition(String use) {
 		CodeView code = code();
+		typing();
 		int caret = text(code).indexOf(use);
 		code.onCreateInputConnection(new EditorInfo())
 				.setSelection(caret, caret);

@@ -630,6 +630,12 @@ public class DecidingTest {
 	public void theBarGoesUnderWhatLiesOverTheCode() throws Exception {
 		merge();
 		start();
+		// Else they arrive later and close what is opened below; the run
+		// takes more than one turn on the queue.
+		Object library = ReflectionHelpers.getField(screen.get(), "screen");
+		Screens.until("what runs has told its controls", () ->
+				((String) ReflectionHelpers.getField(library, "adjustName"))
+						.contains("Sun"));
 		Frame frame = ReflectionHelpers.getField(screen.get(), "frame");
 		frame.setTuning(true);
 		Screens.until("it is covered", () -> !shown(R.id.git_bar));

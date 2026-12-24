@@ -78,6 +78,13 @@ public final class OpenShader implements SheetContent.Subject {
 		return file.getProject().id();
 	}
 
+	@Nullable
+	@Override
+	public Object id() {
+		ProjectFile file = file();
+		return file != null ? List.of(key(file), file.getPath()) : null;
+	}
+
 	// A main file is called as its folder already.
 	@Nullable
 	@Override

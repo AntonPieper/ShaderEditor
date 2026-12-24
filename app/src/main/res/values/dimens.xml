@@ -17,8 +17,6 @@
 	<!-- The key back to the file a reference was opened from. -->
 	<dimen name="strip_back_height">36dp</dimen>
 	<dimen name="strip_back_max_width">160dp</dimen>
-	<!-- The arrow and enough of a name to tell it is one -->
-	<dimen name="strip_back_min_width">96dp</dimen>
 	<dimen name="extra_key_divider_padding">12dp</dimen>
 	<dimen name="error_list_divider_padding">16dp</dimen>
 	<!-- Sizes and the one radius of the project-mode UI -->
@@ -56,6 +54,11 @@
 	<dimen name="se_tap_target">48dp</dimen>
 	<!-- Keys above the keyboard, where a 48 dp row would cost a line of code -->
 	<dimen name="se_key_height">44dp</dimen>
+	<!-- The row at the keyboard where the shaders are files, and its tools -->
+	<dimen name="typing_row">48dp</dimen>
+	<dimen name="tool_width">44dp</dimen>
+	<dimen name="typing_list_gap">8dp</dimen>
+	<dimen name="typing_list_elevation">6dp</dimen>
 	<!-- The narrowest a key of the strip is: a letter key on a 360 dp phone. -->
 	<dimen name="se_key_min_width">36dp</dimen>
 	<dimen name="se_icon">24dp</dimen>

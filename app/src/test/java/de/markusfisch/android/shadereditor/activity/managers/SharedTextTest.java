@@ -3,18 +3,17 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.Bitmap;
-import android.os.Looper;
 
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
-import org.robolectric.Shadows;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -200,32 +199,10 @@ public class SharedTextTest {
 		for (File file : folder.listFiles()) {
 			Files.delete(file.toPath());
 		}
-		LibraryAdd add = new LibraryAdd(RuntimeEnvironment.getApplication(),
-				projects, Database.getInstance(
-						RuntimeEnvironment.getApplication()).getDataSource(),
-				new LibraryAdd.Listener() {
-					@Override
-					public void onAdded(String key, ProjectPath path) {
-					}
-
-					@Override
-					public void onCopied(String key, ProjectPath path,
-							de.markusfisch.android.shadereditor.project
-									.OpenProject.Moment moment,
-							java.util.List<ProjectPath> copied) {
-					}
-
-					@Override
-					public void onFailed(String message) {
-					}
-				});
 		ShaderManager.Shared shared = new ShaderManager.Shared(text, name);
-		add.addShared(shared.name(), shared.text());
-		// The queue is done with it once it does what is asked next.
-		library();
-		// It hears so: else each start in a later test waits for it.
-		Shadows.shadowOf(Looper.getMainLooper()).idle();
-		add.destroy();
+		// Until it is shown: an opening of the library still underway would
+		// reach the next test, with this one's storage.
+		assertNotNull(failed, added(shared.name(), shared.text()));
 		File[] made = folder.listFiles((dir, file) -> file.endsWith(".frag"));
 		assertEquals(1, made.length);
 		return new String(Files.readAllBytes(made[0].toPath()),

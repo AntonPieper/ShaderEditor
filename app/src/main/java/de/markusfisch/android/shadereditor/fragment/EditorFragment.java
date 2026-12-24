@@ -96,7 +96,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	/** Hears the words to offer at the caret. */
 	public interface CodeCompletionListener {
-		void onCodeCompletions(@NonNull List<String> completions, int position);
+		void onCodeCompletions(@NonNull List<String> completions, int position,
+				boolean signs);
 	}
 
 	@Nullable
@@ -109,6 +110,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	private OnSignatureListener signatureListener;
 	@Nullable
 	private OnNameListener nameListener;
+	@Nullable
+	private OnMissingListener missingListener;
 	@Nullable
 	private OnShaderToyShaderListener shaderToyShaderListener;
 	/** Hears the number the caret is on that can be tuned. */
@@ -203,9 +206,17 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 			@Override
 			public void onCompletions(@NonNull List<String> words,
-					int position) {
+					int position, boolean signs) {
 				if (codeCompletionListener != null) {
-					codeCompletionListener.onCodeCompletions(words, position);
+					codeCompletionListener.onCodeCompletions(words, position,
+							signs);
+				}
+			}
+
+			@Override
+			public void onMissing(@Nullable Runnable insert) {
+				if (missingListener != null) {
+					missingListener.onMissing(insert);
 				}
 			}
 
@@ -512,6 +523,15 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	public void setOnNameListener(@Nullable OnNameListener listener) {
 		nameListener = listener;
+	}
+
+	/** Hears of a ';' to put in, see CodeViewSourceEditor.Listener. */
+	public interface OnMissingListener {
+		void onMissing(@Nullable Runnable insert);
+	}
+
+	public void setOnMissingListener(@Nullable OnMissingListener listener) {
+		missingListener = listener;
 	}
 
 	/** Hears when the text has become a shader from ShaderToy as JSON. */
