@@ -372,6 +372,12 @@
 	<string name="nav_open_folder_more">打开文件夹…</string>
 	<string name="nav_open_file_more">打开文件…</string>
 	<string name="nav_import_zip">导入 zip…</string>
+	<string name="nav_unpack">解压 %1$s</string>
+	<string name="nav_unpack_here">解压到此处</string>
+	<string name="nav_unpacking">正在解压…</string>
+	<string name="nav_unpacking_files">正在解压… %1$d / %2$d</string>
+	<string name="nav_not_unpacked">无法解压 %1$s：%2$s</string>
+	<string name="nav_unpack_waits">%1$s 仍在解压</string>
 	<string name="nav_pop_up_menu">弹出菜单</string>
 	<string name="nav_single_file">单个文件</string>
 	<string name="nav_cannot_pick">此设备上没有可选择文件的应用</string>

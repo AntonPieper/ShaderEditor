@@ -111,11 +111,18 @@ Delete uses the provider capability and says which shaders read the file ("Used 
 
 Sharing does not require successful GLSL compilation. The ZIP lies in the app's cache, the app chosen may only read it, and the next share removes those older than a day. Turning the phone or leaving the app while a share is prepared ends it.
 
+**A ZIP opens like a folder.** It comes through **Open file**, where its first bytes tell it and not its name, or from another app's share sheet, where the chooser is shown at once, however long the other app takes to hand it over; of two shared before a folder is chosen the later one is asked about. ShaderEditor is not registered as a viewer of ZIPs, so no other app offers it for every ZIP on the device. The chooser of NAVIGATION 6.6.1 asks where to, titled "Unpack Low tide.zip", with **Unpack here**; it starts where New would create. The ZIP is unpacked into a new folder there, which the drawer then shows like any other: nothing runs until a tap, and there is no imported-project mode.
+
+- **The new folder** is named as the one folder everything in the ZIP lies in, whose content is then the folder's, else as the ZIP. A name that is taken, also in another case, gets the next free number; nothing is written over.
+- **While it unpacks** the chooser stays and says how many files are done; Cancel leaves nothing. It goes on over a turn and while the app is left.
+- **A folder that refuses it**, for want of room or because it cannot be written, is told why above the button, nothing is left in it, and another can be chosen.
+- **A ZIP that cannot be unpacked anywhere** closes the chooser and a dialog says why: what an import refuses (SPEC 12.2), and one with no shader in it, neither a file named as one nor a manifest. Names that begin with a dot are left out, as an import leaves them out.
+- **Import library** stays what it was: it merges a ZIP into the library instead of making a folder.
+
 Left for later:
 
 - A manifest that is not valid JSON goes as it is, with every path in it, and no notice says so yet (SPEC 10).
 - **Include more files** lets users explicitly add unused experiments or documentation. General whole-folder copying belongs to the native file explorer; no second project-export mode is necessary.
-- A ZIP reaches the app through Open file or as a share target; today only through Import library. Do not register ShaderEditor as a default viewer for every ZIP on the device. Opening a ZIP offers a destination using the same location picker, extracts into a new folder without overwriting unrelated files, then opens that folder normally. A portable-default override exists only in the extracted manifest; there is no imported-project mode.
 
 ## 8. Wallpaper and existing shaders
 
