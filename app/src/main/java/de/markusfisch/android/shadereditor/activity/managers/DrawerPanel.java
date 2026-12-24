@@ -149,6 +149,14 @@ final class DrawerPanel implements ListHolder {
 		drawerLayout.closeDrawer(drawer);
 	}
 
+	// Not close(): before the first layout, as after a turn, that leaves the
+	// screen hidden from a screen reader under no drawer, and it marks a
+	// closed drawer as closing until it was open once.
+	@Override
+	public void giveWay() {
+		drawerLayout.closeDrawers();
+	}
+
 	@Override
 	public boolean isShown() {
 		return drawerLayout.isDrawerVisible(drawer);
