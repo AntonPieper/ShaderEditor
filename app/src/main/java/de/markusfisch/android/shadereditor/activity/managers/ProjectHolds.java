@@ -35,6 +35,12 @@ public final class ProjectHolds {
 		// The one drawn last at the end; their projects may be closed.
 		private final List<Picture> pictures = new ArrayList<>();
 		private final long mostBytes;
+		// The deletion that can be undone, held while its message is told:
+		// a screen made again tells it anew.
+		private Offer offer;
+		// Tells it on the screen there is now.
+		private Runnable teller = () -> {
+		};
 		private boolean cleared;
 
 		// What was drawn holds its files, images too: together at most
@@ -50,6 +56,11 @@ public final class ProjectHolds {
 		 */
 		public void clear() {
 			cleared = true;
+			if (offer != null) {
+				offer.project().letGo(offer.undo());
+				--held.get(offer.project()).count;
+				offer = null;
+			}
 			for (Iterator<Map.Entry<OpenProject, Held>> it =
 					held.entrySet().iterator(); it.hasNext(); ) {
 				Map.Entry<OpenProject, Held> entry = it.next();
@@ -83,6 +94,11 @@ public final class ProjectHolds {
 		public ShaderEngine.Drawn drawn() {
 			return drawn;
 		}
+	}
+
+	/** A deletion in project, of key, that said offers to undo. */
+	record Offer(@NonNull String key, @NonNull OpenProject project,
+			@NonNull OpenProject.Undo undo, @NonNull String said) {
 	}
 
 	// What the screen keeps of a project while it is open.
@@ -125,6 +141,47 @@ public final class ProjectHolds {
 			}
 		}
 		return null;
+	}
+
+	@Nullable
+	Offer offered() {
+		return shared.offer;
+	}
+
+	// Run teller now and once there is another offer.
+	void onOffer(@NonNull Runnable teller) {
+		shared.teller = teller;
+		teller.run();
+	}
+
+	// In place of the one before, which ends.
+	void offer(@NonNull Offer offer) {
+		if (shared.cleared) {
+			// Nobody is left to undo it.
+			offer.project().letGo(offer.undo());
+			return;
+		}
+		hold(offer.project());
+		if (shared.offer != null) {
+			end(shared.offer);
+		}
+		shared.offer = offer;
+		shared.teller.run();
+	}
+
+	// Nobody undoes it anymore.
+	void end(@NonNull Offer offer) {
+		if (take(offer)) {
+			offer.project().letGo(offer.undo());
+			release(offer.project());
+		}
+	}
+
+	// Whether it still stood: who takes it to undo it releases its project.
+	boolean take(@NonNull Offer offer) {
+		boolean stood = shared.offer == offer;
+		shared.offer = stood ? null : shared.offer;
+		return stood;
 	}
 
 	// Opened elsewhere, such as through the picker.

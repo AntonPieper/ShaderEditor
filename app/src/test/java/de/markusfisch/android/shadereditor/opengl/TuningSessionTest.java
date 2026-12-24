@@ -1238,7 +1238,7 @@ public class TuningSessionTest {
 
 	// A file the running shader does not read.
 	@Test
-	public void whatCannotBeTunedFailsAndEndsWithoutABuild() {
+	public void whatCannotBeTunedFailsAndOnlyTheTextIsBuilt() {
 		files.put("main.frag", "");
 		files.put("other.glsl", "float x = 2.0;\n");
 		var other = new Document(Text.of("float x = 2.0;\n"));
@@ -1250,7 +1250,8 @@ public class TuningSessionTest {
 				"runs]"), heard);
 		assertFalse(session.isOpen());
 		session.end(true);
-		assertEquals(List.of(), runs);
+		assertEquals(1, runs.size());
+		assertEquals(List.of(), runs.get(0).tunings);
 	}
 
 	// Review 3, M1: a value typed and not taken goes to the number it
@@ -1349,6 +1350,9 @@ public class TuningSessionTest {
 		assertFalse(session.isOpen());
 		assertTrue(heard.toString(), heard.get(heard.size() - 1)
 				.startsWith("failed"));
+		assertTrue(text(), text().contains("6;"));
+		document.undo();
+		assertTrue(text(), text().contains("3;"));
 	}
 
 	// Review 3, L6: only the step changed: the same value in more

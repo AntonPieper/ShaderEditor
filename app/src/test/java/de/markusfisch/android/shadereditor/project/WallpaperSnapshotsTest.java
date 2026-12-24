@@ -485,10 +485,11 @@ public class WallpaperSnapshotsTest {
 		Library library = library();
 		WallpaperSnapshots snapshots = snapshots();
 		install(library, snapshots, "Dawn.frag");
-		Runnable undo = library.kept().keep(path("Dawn.frag"));
-		assertTrue(library.kept().follow(move("Dawn.frag", null)));
-		assertNull(snapshots.current().origin());
-		undo.run();
+		Journal.Move aside = Asides.of(path("Dawn.frag"));
+		assertTrue(library.kept().follow(aside));
+		assertNull(library.wallpaperFile(snapshots.current(), 0));
+		assertTrue(library.kept().follow(
+				new Journal.Move(aside.to(), aside.from())));
 		assertEquals(path("Dawn.frag"), snapshots.current().origin());
 		assertEquals(path("Dawn.frag"), library.wallpaperFile(
 				snapshots.current(), 0));
@@ -501,19 +502,21 @@ public class WallpaperSnapshotsTest {
 		Library library = library();
 		WallpaperSnapshots snapshots = snapshots();
 		install(library, snapshots, "Dawn.frag");
-		Runnable undo = library.kept().keep(path("Dawn.frag"));
-		assertTrue(library.kept().follow(move("Dawn.frag", null)));
+		Journal.Move aside = Asides.of(path("Dawn.frag"));
+		assertTrue(library.kept().follow(aside));
 		// Another one is installed, taken of no file of the library.
 		assertNull(snapshots.install(prepare(library, "Dawn.frag"),
 				path("Dawn.frag"), 1f, 0, null, null, OwnNumbers.NONE));
-		undo.run();
+		assertTrue(library.kept().follow(
+				new Journal.Move(aside.to(), aside.from())));
 		assertNull(snapshots.current().origin());
 		// And the same wallpaper set again from another file.
 		write(new File(library.folder(), "Dusk.frag"), MAIN);
 		assertNull(snapshots.install(prepare(library, "Dusk.frag"),
 				path("Dusk.frag"), 1f, 0, path("Dusk.frag"), null,
 				OwnNumbers.NONE));
-		undo.run();
+		assertTrue(library.kept().follow(
+				new Journal.Move(aside.to(), aside.from())));
 		assertEquals(path("Dusk.frag"), snapshots.current().origin());
 	}
 

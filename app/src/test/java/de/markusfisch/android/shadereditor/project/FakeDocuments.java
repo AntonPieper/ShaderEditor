@@ -46,6 +46,14 @@ class FakeDocuments implements DocumentResolver {
 	Exception failure;
 	/** Whether names that differ only in case are one name. */
 	boolean foldsCase;
+	/**
+	 * The next rename fails: 1 before it, 2 as its result is asked, 3 it is
+	 * done and nothing answers anymore, see failure.
+	 */
+	int failRename;
+	// It offers to rename and never does.
+	boolean neverRenames;
+	private boolean failDocument;
 	int fileFlags = FILE_FLAGS;
 	int folderFlags = FOLDER_FLAGS;
 	private int nextId;
@@ -103,6 +111,10 @@ class FakeDocuments implements DocumentResolver {
 
 	@Override
 	public Document document(String id) throws IOException {
+		if (failDocument) {
+			failDocument = false;
+			throw new IOException("cannot be asked");
+		}
 		return document(node("document", id));
 	}
 
@@ -144,6 +156,21 @@ class FakeDocuments implements DocumentResolver {
 
 	@Override
 	public String rename(String id, String name) throws IOException {
+		if (neverRenames) {
+			throw new IOException("cannot rename");
+		}
+		if (failRename > 0) {
+			int fails = failRename;
+			failRename = 0;
+			failDocument = fails == 2;
+			if (fails == 3) {
+				nodes.get(id).name = name;
+				failure = new IOException("no answer");
+			}
+			if (fails != 2) {
+				throw new IOException("cannot rename");
+			}
+		}
 		Node node = node("rename", id);
 		if (taken(node.parent, name, node)) {
 			throw new IllegalStateException("name is taken");
