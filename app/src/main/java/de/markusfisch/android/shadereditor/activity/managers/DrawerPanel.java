@@ -12,16 +12,12 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
-import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.GravityCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
-
-import com.google.android.material.button.MaterialButton;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Listing;
@@ -30,41 +26,34 @@ import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
 
-/**
- * Holds the list of all shaders in a drawer over the screen: its views, its
- * way in and out, the keys and Back while it is open. What the list shows
- * and does is {@link NavigationDrawer}'s, which knows no more of where it is
- * held than this class's methods.
- */
-final class DrawerPanel {
+/** Holds the list of all shaders in a drawer over the screen. */
+final class DrawerPanel implements ListHolder {
 	private final AppCompatActivity activity;
-	private final NavigationDrawer list;
 	private final DrawerLayout drawerLayout;
 	private final View drawer;
-	private final View menu;
 	private final SwipeRefreshLayout refresh;
-	private final MaterialButton newButton;
-	private final View choices;
-	private final View searchButton;
-	private final View searchField;
+	private NavigationDrawer list;
+	private ListBar bar;
 
 	// What a drag let go before the drawer opened gives back.
 	@Nullable
 	private View focusBeforeOpening;
 	private boolean keyboardBeforeOpening;
 
-	/** Asks list for its browser only later: that is made in view(). */
-	DrawerPanel(@NonNull AppCompatActivity activity,
-			@NonNull NavigationDrawer list) {
+	/** Take the screen, which its drawer layout holds (holdScreen). */
+	DrawerPanel(@NonNull AppCompatActivity activity) {
 		this.activity = activity;
-		this.list = list;
-		// Takes the place of the old drawer, from the top edge to the
-		// bottom edge.
-		drawerLayout = holdScreen(activity);
+		drawerLayout = activity.findViewById(R.id.drawer_layout);
 		drawer = activity.getLayoutInflater().inflate(
 				R.layout.navigation_drawer, drawerLayout, false);
 		drawer.getLayoutParams().width = getDrawerWidth(0);
 		drawerLayout.addView(drawer);
+		refresh = drawer.findViewById(R.id.navigation_refresh);
+	}
+
+	@Override
+	public void hold(@NonNull NavigationDrawer list) {
+		this.list = list;
 		ViewCompat.setOnApplyWindowInsetsListener(drawer, (v, insets) -> {
 			Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() |
 					WindowInsetsCompat.Type.displayCutout());
@@ -76,38 +65,11 @@ final class DrawerPanel {
 					: bars.bottom);
 			return insets;
 		});
-		clearSystemBars(activity);
-
-		menu = drawer.findViewById(R.id.navigation_menu);
-		menu.setOnClickListener(v -> list.showLevelMenu());
-		refresh = drawer.findViewById(R.id.navigation_refresh);
+		bar = new ListBar(drawer, list);
 		refresh.setOnRefreshListener(list::reload);
 		// The list shown is inside a frame, which never scrolls itself.
 		refresh.setOnChildScrollUpCallback((parent, child) ->
 				list.browser().list().canScrollVertically(-1));
-		newButton = drawer.findViewById(R.id.navigation_new);
-		newButton.setOnClickListener(v -> list.tapNew());
-		choices = drawer.findViewById(R.id.navigation_choices);
-		searchButton = drawer.findViewById(R.id.navigation_search);
-		searchField = drawer.findViewById(R.id.navigation_search_hint);
-		View openButton = drawer.findViewById(R.id.navigation_open);
-		openButton.setOnClickListener(list::showOpenMenu);
-		ViewCompat.setAccessibilityDelegate(openButton,
-				new AccessibilityDelegateCompat() {
-					@Override
-					public void onInitializeAccessibilityNodeInfo(
-							@NonNull View host,
-							@NonNull AccessibilityNodeInfoCompat info) {
-						super.onInitializeAccessibilityNodeInfo(host, info);
-						info.setRoleDescription(activity.getString(
-								R.string.nav_pop_up_menu));
-					}
-				});
-
-		View bar = activity.findViewById(R.id.toolbar);
-		bar.setOnClickListener(v -> open());
-		// A tap on the bar opens the drawer; for keys its button does.
-		bar.setFocusable(false);
 		OnBackPressedCallback back = new OnBackPressedCallback(false) {
 			@Override
 			public void handleOnBackPressed() {
@@ -165,59 +127,51 @@ final class DrawerPanel {
 		});
 	}
 
-	/** Holds the path and the lists, for the {@link FolderBrowser}. */
 	@NonNull
-	View view() {
+	@Override
+	public View view() {
 		return drawer;
 	}
 
-	/** What the menu of the level hangs on. */
 	@NonNull
-	View menu() {
-		return menu;
+	@Override
+	public View menu() {
+		return bar.menu();
 	}
 
-	void open() {
+	@Override
+	public void open() {
 		drawerLayout.openDrawer(drawer);
 	}
 
-	void close() {
+	@Override
+	public void close() {
 		drawerLayout.closeDrawer(drawer);
 	}
 
-	/** Whether any of the list is in sight, also on its way in or out. */
-	boolean isShown() {
+	// Not close(): before the first layout, as after a turn, that leaves the
+	// screen hidden from a screen reader under no drawer, and it marks a
+	// closed drawer as closing until it was open once.
+	@Override
+	public void giveWay() {
+		drawerLayout.closeDrawers();
+	}
+
+	@Override
+	public boolean isShown() {
 		return drawerLayout.isDrawerVisible(drawer);
 	}
 
-	/** Shows whether the level is being read again. */
-	void setReloading(boolean reloading) {
+	@Override
+	public void setReloading(boolean reloading) {
 		refresh.setRefreshing(reloading);
 	}
 
-	/** Shows around the list what listing lets one do. */
-	void show(@NonNull Listing listing) {
-		menu.setVisibility(listing.sortable() ? View.VISIBLE : View.GONE);
+	@Override
+	public void show(@NonNull Listing listing) {
 		// Said when the drawer opens; without it TalkBack says " menu".
 		drawerLayout.setDrawerTitle(GravityCompat.START, listing.title());
-		// Open stands beside the first button on every level.
-		Listing.Bar action = listing.bar();
-		// Where nothing can be made, the field stands in their place.
-		boolean field = action == Listing.Bar.SEARCH;
-		choices.setVisibility(field ? View.GONE : View.VISIBLE);
-		searchButton.setVisibility(field ? View.GONE : View.VISIBLE);
-		searchField.setVisibility(field ? View.VISIBLE : View.GONE);
-		newButton.setVisibility(action == Listing.Bar.OPEN
-				? View.GONE
-				: View.VISIBLE);
-		newButton.setText(switch (action) {
-			case NEW_SHADER -> R.string.add_shader;
-			case OPEN_FOLDER -> R.string.nav_open_folder;
-			default -> R.string.nav_new;
-		});
-		newButton.setIconResource(action == Listing.Bar.OPEN_FOLDER
-				? R.drawable.ic_folder_open
-				: R.drawable.ic_add);
+		bar.show(listing);
 	}
 
 	private void opening() {
@@ -235,6 +189,7 @@ final class DrawerPanel {
 		rows.requestFocus();
 		SoftKeyboard.hide(activity, rows);
 		list.arrives();
+		list.showSelected();
 	}
 
 	// Android gives the focus to the code whenever none is set; while the
@@ -264,9 +219,7 @@ final class DrawerPanel {
 	// The drawer layout moves out from under the toolbar and holds the
 	// whole screen but the picture behind it, so that the drawer runs
 	// behind both system bars and its scrim covers the toolbar too.
-	@NonNull
-	private static TouchThruDrawerLayout holdScreen(
-			@NonNull AppCompatActivity activity) {
+	static void holdScreen(@NonNull AppCompatActivity activity) {
 		TouchThruDrawerLayout drawerLayout = activity.findViewById(
 				R.id.drawer_layout);
 		View content = activity.findViewById(R.id.content_frame);
@@ -287,7 +240,7 @@ final class DrawerPanel {
 		// A tap beside the open drawer closes it, also while the code
 		// is hidden and touches go through to the shader.
 		drawerLayout.setKeepsTouchesWhileOpen(true);
-		return drawerLayout;
+		clearSystemBars(activity);
 	}
 
 	// Nothing translucent of the system's may lie over the drawer, so

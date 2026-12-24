@@ -6,6 +6,8 @@ import android.os.Looper;
 import android.view.View;
 import android.widget.TextView;
 
+import androidx.core.view.GravityCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.junit.Rule;
@@ -56,6 +58,13 @@ abstract class DrawerOnScreen {
 		browser = ReflectionHelpers.getField(drawer, "browser");
 		library = UserFilesProvider.getUserFilesDir(screen);
 		now = System.currentTimeMillis();
+		work();
+	}
+
+	// At once: the slide needs drawn frames, which there are none of here.
+	void openDrawer() {
+		screen.<DrawerLayout>findViewById(R.id.drawer_layout)
+				.openDrawer(GravityCompat.START, false);
 		work();
 	}
 

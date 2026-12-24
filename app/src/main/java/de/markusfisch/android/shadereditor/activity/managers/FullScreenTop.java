@@ -67,7 +67,7 @@ final class FullScreenTop implements FullScreenBar {
 
 	// What holds the toolbar, code, sheets and drawer: a child of the
 	// content, and the coordinator in it or, where the drawer holds the
-	// screen (NavigationDrawer.holdScreen), the drawer layout around it,
+	// screen (DrawerPanel.holdScreen), the drawer layout around it,
 	// which takes touches of its own. Found when needed, as that moves it.
 	@NonNull
 	@Override
