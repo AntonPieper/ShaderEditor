@@ -159,7 +159,8 @@ final class MovingToLibrary {
 				fail(name(cut[0]), path + " was changed");
 			} else if (!activity.isFinishing() && !activity.isDestroyed()) {
 				sheet.close();
-				BottomSheetDialog dialog = LibrarySheet.name(activity, new Naming(names),
+				BottomSheetDialog dialog = LibrarySheet.name(activity,
+						new Naming(names),
 						name(cut[0]), path.getFileName(), cut[0].functions(),
 						home[0], name -> {
 							var own = new LibraryAdding.Own(
