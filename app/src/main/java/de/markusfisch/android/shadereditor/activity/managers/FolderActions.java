@@ -423,7 +423,7 @@ final class FolderActions {
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder) {
 		ask(project, path, told -> delete(key, project, path, name, folder,
-				readers(told), true));
+				readers(told)));
 	}
 
 	@NonNull
@@ -461,17 +461,15 @@ final class FolderActions {
 							R.string.nav_read_by_unknown));
 				}
 			}
-			// The sheet Remove was tapped in closes, so the second tap of
-			// a double tap comes down beside the question: it stays.
-			delete(key, project, path, path.getFileName(), true, uses, false);
+			delete(key, project, path, path.getFileName(), true, uses);
 		});
 	}
 
 	private void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder,
-			@Nullable CharSequence uses, boolean dismissedOutside) {
+			@Nullable CharSequence uses) {
 		if (!holds.projects().isLibrary(key)) {
-			question(key, project, path, name, folder, uses, dismissedOutside);
+			question(key, project, path, name, folder, uses);
 			return;
 		}
 		// Where the files are, the home screen keeps its own copy of the
@@ -488,13 +486,13 @@ final class FolderActions {
 					question(key, project, path, name, folder, its
 							? join(activity.getString(
 									R.string.delete_is_wallpaper), uses)
-							: uses, dismissedOutside);
+							: uses);
 				});
 	}
 
 	private void question(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder,
-			@Nullable CharSequence uses, boolean dismissedOutside) {
+			@Nullable CharSequence uses) {
 		AlertDialog question = new MaterialAlertDialogBuilder(activity)
 				.setTitle(activity.getString(R.string.delete_shader_title,
 						name))
@@ -513,7 +511,9 @@ final class FolderActions {
 						}))
 				.setNegativeButton(android.R.string.cancel, null)
 				.show();
-		question.setCanceledOnTouchOutside(dismissedOutside);
+		// What asked for it, a sheet or a menu, closes as this opens: the
+		// second tap of a double tap comes down beside it.
+		question.setCanceledOnTouchOutside(false);
 	}
 
 	// The message alone holds the file: once it goes, so does Undo.

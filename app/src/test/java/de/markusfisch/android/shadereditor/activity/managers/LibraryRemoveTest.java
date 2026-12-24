@@ -197,6 +197,17 @@ public class LibraryRemoveTest {
 				.isCancelableOnTouchOutside());
 	}
 
+	// So does Delete's, over the sheet of an image or the drawer's row.
+	@Test
+	public void aTapBesideTheDeleteQuestionLeavesItStanding() {
+		open();
+		actions.delete(projects.libraryKey(), project, NOISE, "noise", true);
+		until(() -> ShadowDialog.getLatestDialog() != null);
+
+		assertFalse(Shadows.shadowOf(ShadowDialog.getLatestDialog())
+				.isCancelableOnTouchOutside());
+	}
+
 	@Test
 	public void itAsksNamingWhoIncludesItAndDeletesForGood() {
 		open();
