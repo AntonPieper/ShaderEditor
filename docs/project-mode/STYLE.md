@@ -295,7 +295,7 @@ Fixed colours exist because of the picture: a surface that takes the device's co
 
 ### 6.2 Translucency levels
 
-**The rule: a surface is translucent only when the picture is directly behind it and is being looked at. That is the editor and its bars, and Full screen's grey behind Android's bars, nothing else. Each is set so that its own dimmest text keeps 4.5 : 1 over a white picture.**
+**The rule: a surface is translucent only when the picture is directly behind it and is being looked at. That is the editor and its bars, and Full screen's grey behind Android's bars, nothing else. And a picture stands behind a text only where that text can change the picture: the editor of a Markdown file or of a file in a language that does not run (`ShaderLanguage.changesPicture`) stands on `colorSurfaceContainerLow`, the whole screen with it, so its bars are solid, and the picture does not run while it does. Each is set so that its own dimmest text keeps 4.5 : 1 over a white picture.**
 
 | Level | What it is | Where | Over white, computed |
 | --- | --- | --- | --- |

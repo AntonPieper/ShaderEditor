@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import android.graphics.drawable.ColorDrawable;
 import android.app.Activity;
 import android.app.Application;
 import android.os.Bundle;
@@ -38,6 +39,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.function.BooleanSupplier;
 
+import de.markusfisch.android.shadereditor.widget.ShaderView;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
@@ -352,6 +354,45 @@ public class TurnKeepsFileTest {
 		assertEquals("main.frag", file().getPath().toString());
 		assertTrue(editor().isCodeVisible());
 		assertTrue(wayBack().isEmpty());
+	}
+
+	// Behind a text that cannot change the picture there is none.
+	@Test
+	public void onlyTextThatMakesThePictureStandsOverIt()
+			throws IOException {
+		write(new File(folder, "a.md"), "# A\n");
+		write(new File(folder, "b.wgsl"), "// b\n");
+		for (int i = 0; i < 2; ++i) {
+			open("a.md");
+			assertGround(true);
+			// Its page.
+			library().toggleCode();
+			assertGround(true);
+			library().toggleCode();
+			open("b.wgsl");
+			assertGround(true);
+			// Hidden, the picture is in sight.
+			library().toggleCode();
+			assertGround(false);
+			library().toggleCode();
+			assertGround(true);
+			open("main.frag");
+			assertGround(false);
+			open("a.md");
+			screen.recreate();
+			work();
+			assertGround(true);
+			open("main.frag");
+		}
+	}
+
+	private void assertGround(boolean opaque) {
+		ShaderView picture = screen.get().findViewById(R.id.preview);
+		assertEquals(opaque, (boolean) ReflectionHelpers.getField(picture,
+				"unseen"));
+		ColorDrawable ground = (ColorDrawable) screen.get()
+				.findViewById(R.id.main_coordinator).getBackground();
+		assertEquals(opaque ? 255 : 0, ground.getAlpha());
 	}
 
 	private Back<?> wayBack() {

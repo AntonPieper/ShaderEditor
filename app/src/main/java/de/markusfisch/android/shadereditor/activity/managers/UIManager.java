@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
@@ -139,6 +140,9 @@ public class UIManager implements PassesSheet.Line,
 	private final FullScreen fullScreen;
 
 	public final ActionBarDrawerToggle drawerToggle;
+
+	// See setOpaqueText.
+	private boolean opaqueText;
 
 	public UIManager(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editorFragment,
@@ -511,7 +515,13 @@ public class UIManager implements PassesSheet.Line,
 				ShaderEditorApp.preferences.doesRunInBackground()
 						? View.VISIBLE
 						: View.GONE);
-		eye.setActivated(hidden && page);
+		// A Markdown file's button shows where it leads, not an eye: no
+		// picture is behind its text.
+		((MaterialButton) eye).setIconResource(!page
+				? R.drawable.ic_visibility
+				: hidden
+						? R.drawable.ic_code
+						: R.drawable.ic_description);
 		CharSequence name = activity.getText(page
 				? hidden
 						? R.string.markdown_show_text
@@ -1012,9 +1022,29 @@ public class UIManager implements PassesSheet.Line,
 		subtitleView.setCompoundDrawablesRelative(null, null, arrow, null);
 	}
 
+	/**
+	 * Whether the text of the file shown cannot change the picture: it
+	 * stands on an opaque ground while it is shown.
+	 */
+	public void setOpaqueText(boolean opaque) {
+		if (opaque != opaqueText) {
+			opaqueText = opaque;
+			limitPicture(false);
+		}
+	}
+
 	// Code in front of the picture limits its brightness, so that the
-	// code can be read.
+	// code can be read. Behind another text no picture shows: the whole
+	// screen, bars and all, has the ground of a Markdown page.
 	private void limitPicture(boolean fade) {
+		boolean covered = opaqueText && editorFragment.isCodeShown() &&
+				!fullScreen.isActive();
+		View screen = activity.findViewById(R.id.main_coordinator);
+		screen.setBackgroundColor(covered
+				? MaterialColors.getColor(screen, com.google.android.material
+						.R.attr.colorSurfaceContainerLow)
+				: Color.TRANSPARENT);
+		shaderViewManager.setUnseen(covered);
 		shaderViewManager.limitPicture(editorFragment.isCodeShown() &&
 				!fullScreen.isActive()
 				? ShaderEditorApp.preferences.getPictureCeiling()

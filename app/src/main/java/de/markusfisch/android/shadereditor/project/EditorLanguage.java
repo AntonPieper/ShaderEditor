@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.markdown.MarkdownSyntax;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.JsonSyntax;
 import de.markusfisch.android.shadereditor.syntax.PlainSyntax;
@@ -29,7 +30,8 @@ public final class EditorLanguage {
 			case JSON -> JsonSyntax.INSTANCE;
 			// A shading language this version does not run is never coloured as
 			// GLSL, which it is not.
-			case UNSUPPORTED, MARKDOWN -> PlainSyntax.INSTANCE;
+			case UNSUPPORTED -> PlainSyntax.INSTANCE;
+			case MARKDOWN -> MarkdownSyntax.INSTANCE;
 		};
 	}
 

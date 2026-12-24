@@ -56,6 +56,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
@@ -2392,6 +2393,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (writing) {
 			writes = null;
 		}
+		uiManager.setOpaqueText(!ShaderLanguage.of(name).changesPicture());
 		if ((eye.show(name, hidden) && !writing) != hidden) {
 			uiManager.toggleCodeVisibility();
 		}
