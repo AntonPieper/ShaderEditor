@@ -265,7 +265,7 @@ public class LibraryRemoveTest {
 					"", "main.frag", new LibraryAdding.Look(null,
 							List.of(new LibraryAdding.Include("noise.glsl",
 									List.of())), "noise.glsl", List.of(), null,
-							null, there), files -> {
+							null, there, List.of()), files -> {
 					}, () -> {
 					});
 			assertEquals(there != null ? View.VISIBLE : View.GONE,
@@ -282,7 +282,7 @@ public class LibraryRemoveTest {
 		LibraryAdding.Look look = new LibraryAdding.Look(null,
 				List.of(new LibraryAdding.Include("noise.glsl", List.of())),
 				"noise.glsl", List.of(), null, null,
-				ProjectPath.of("lib/noise"));
+				ProjectPath.of("lib/noise"), List.of());
 		for (int id : new int[]{R.id.library_remove, R.id.library_add}) {
 			int[] asked = {0};
 			BottomSheetDialog dialog = LibrarySheet.show(activity, "noise",

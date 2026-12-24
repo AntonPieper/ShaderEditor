@@ -76,7 +76,8 @@ public final class Catalog {
 			Map<Order, List<Index.Shader>> ordered,
 			Map<String, Index.Shader> byId, Map<String, Index.Shader> byWas,
 			Map<String, List<String>> reused, Set<String> kept,
-			Map<String, String> own, String report) {
+			Map<String, String> own, String report,
+			List<Index.ListedLibrary> libraries) {
 		Index.Shader find(String id) {
 			Index.Shader shader = byId.get(id);
 			return shader != null ? shader : byWas.get(id);
@@ -328,6 +329,24 @@ public final class Catalog {
 		return newest;
 	}
 
+	/** The libraries of the newest list, without what is hidden. */
+	public List<Index.ListedLibrary> libraries() {
+		List<Index.ListedLibrary> libraries = new ArrayList<>();
+		if (all != null) {
+			for (Index.ListedLibrary library : all.libraries()) {
+				Set<String> hidden = new HashSet<>(library.was());
+				hidden.add(library.id());
+				for (String id : new ArrayList<>(hidden)) {
+					hidden.add(id.substring(0, id.indexOf('/')));
+				}
+				if (!isAnyHidden(hidden)) {
+					libraries.add(library);
+				}
+			}
+		}
+		return libraries;
+	}
+
 	/** What stands is shown now: the next time it is not new. */
 	public void see() {
 		see(stands);
@@ -390,6 +409,11 @@ public final class Catalog {
 
 	public boolean isAsking() {
 		return asking;
+	}
+
+	/** Whether the site answered since the drawer was opened. */
+	public boolean isAnswered() {
+		return answered;
 	}
 
 	/** Why the site gave nothing newer when it was asked last, or null. */
@@ -744,8 +768,9 @@ public final class Catalog {
 		if (got.offline() != null && !Index.saysEntry(got.bytes())) {
 			return null;
 		}
-		List<Index.Shader> listed = Index.all(new String(got.bytes(),
-				StandardCharsets.UTF_8), site.root());
+		String text = new String(got.bytes(), StandardCharsets.UTF_8);
+		Index.Listed all = Index.all(text, site.root());
+		List<Index.Shader> listed = all.shaders();
 		Set<String> ids = new HashSet<>();
 		for (Index.Shader shader : listed) {
 			ids.add(shader.id());
@@ -786,6 +811,7 @@ public final class Catalog {
 		ordered.put(Order.NAME, name);
 		Map<String, String> own = with.own().get();
 		return new All(site, ordered, byId, byWas, reused,
-				kept(with.shelf(), own, newest), own, report);
+				kept(with.shelf(), own, newest), own, report,
+				all.libraries());
 	}
 }

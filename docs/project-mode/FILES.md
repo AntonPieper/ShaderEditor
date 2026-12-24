@@ -548,6 +548,10 @@ A shader of the Community site opens as a project of the kind `COMMUNITY`, read-
 | --- | --- |
 | The app starts; the drawer shows its first level, or a level of Examples; or the site answered since the drawer was opened | nothing |
 | Somebody goes into Explore or Community, or the drawer stands there (also at a first start and after a restart), or a link from the web is opened: once per opening of the drawer, and again as long as no answer came | `index.json`, which says whether the site moved, then `all.json`; a stored file that was current in the last 10 minutes (the site says `max-age=600`) is taken without asking, any other is asked for with its ETag, so a list that is still current costs two short answers |
+| Somebody taps **Look in Community** on the page of libraries | `index.json` and `all.json`, as they are now; the page itself reads only what is stored |
+| Somebody taps a published library, **Look for an update** in its folder, or **Add** in the error row | `library/<author>/<name>.json` and its ZIP, and the same of each library it needs; no list. For an update the ZIP only where the version is newer; `moved-ids.json` only where the site has no such library |
+
+`Site.library` puts these together (`PublishedLibrary`), and `LibraryAdding` and `LibraryUpdate` add and compare it as a library of one's own. A library's ZIP stays in the cache with the pictures, by its address and checked again when read: once added, its files are the shader's.
 
 Whether there is a connection is asked of Android (`Catalog.Connection`, the debug build's `ACCESS_NETWORK_STATE`), never of the site.
 
