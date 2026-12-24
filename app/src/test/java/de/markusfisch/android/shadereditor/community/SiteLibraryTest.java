@@ -354,8 +354,12 @@ public class SiteLibraryTest {
 		File root = folder.newFolder();
 		Files.write(new File(root, "main.frag").toPath(), new byte[0]);
 		try {
-			return LibraryAdding.add(new DirectoryProjectFiles(root),
-					ProjectPath.of("main.frag"), path -> null,
+			// The app shows what comes along, and then adds it.
+			DirectoryProjectFiles files = new DirectoryProjectFiles(root);
+			ProjectPath main = ProjectPath.of("main.frag");
+			LibraryAdding.look(files, main, path -> null,
+					answer.library().source());
+			return LibraryAdding.add(files, main, path -> null,
 					answer.library().source(), List.of()).copied();
 		} catch (LibraryAdding.Refused e) {
 			return false;
