@@ -178,6 +178,7 @@ public class LevelReloadTest extends DrawerOnScreen {
 			}
 			return answer(url);
 		});
+		openDrawer();
 		AccessibilityManager talkBack = (AccessibilityManager) screen
 				.getSystemService(Context.ACCESSIBILITY_SERVICE);
 		Shadows.shadowOf(talkBack).setEnabled(true);

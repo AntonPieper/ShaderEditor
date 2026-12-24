@@ -31,7 +31,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
 
-// The list of all shaders, open on the real screen over real files, with all the app's
+// The list of all shaders on the real screen over real files, with all the app's
 // threads had to do done.
 abstract class DrawerOnScreen {
 	// More than any chain of the app's work is long.
@@ -57,7 +57,7 @@ abstract class DrawerOnScreen {
 		browser = ReflectionHelpers.getField(drawer, "browser");
 		library = UserFilesProvider.getUserFilesDir(screen);
 		now = System.currentTimeMillis();
-		openDrawer();
+		work();
 	}
 
 	void openDrawer() {
@@ -91,6 +91,12 @@ abstract class DrawerOnScreen {
 	}
 
 	void enter(String folder) {
+		// A tap on a shader closed it: one goes into folders where it is
+		// open.
+		if (!ReflectionHelpers.<BarFrame>getField(screen, "frame").shaders()
+				.isShown()) {
+			openDrawer();
+		}
 		Level level = Level.root(new Projects(screen).libraryKey());
 		browser.go(level);
 		browser.folder().forget();
