@@ -690,7 +690,6 @@ final class FolderActions {
 		holds.offer(new ProjectHolds.Offer(key, project, undo,
 				activity.getString(message, undo.path().getFileName(),
 						reason)));
-		sayOffered();
 	}
 
 	/** Tell what can be undone, also what the screen before offered. */

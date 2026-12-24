@@ -20,6 +20,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
@@ -31,6 +32,7 @@ import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,6 +46,7 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -57,6 +60,8 @@ public class AsksAtOnceTest {
 
 	@Rule
 	public final Screens screens = new Screens();
+	@Rule
+	public final TemporaryFolder temp = new TemporaryFolder();
 
 	private final CountDownLatch held = new CountDownLatch(1);
 	private ActivityController<MainActivity> controller;
@@ -206,6 +211,86 @@ public class AsksAtOnceTest {
 
 		until(() -> aside().isEmpty());
 		assertNull(read("Sun/common.glsl"));
+	}
+
+	@Test(timeout = 60000)
+	public void aTurnWhileItIsDeletedStillOffersUndo() {
+		deleteSunWhileHeld();
+
+		controller.recreate();
+		main().idle();
+		assertNull(undo());
+		held.countDown();
+		drain();
+
+		assertNull(read("Sun/common.glsl"));
+		undo().performClick();
+		awaitStored("Sun/common.glsl", true);
+	}
+
+	@Test(timeout = 60000)
+	public void anUndoRefusedDuringATurnIsOfferedAgain() {
+		deleteSun();
+		write("Sun/theirs.glsl", "float theirs;\n");
+		hold();
+		undo().performClick();
+
+		controller.recreate();
+		main().idle();
+		held.countDown();
+		drain();
+
+		assertNotNull(undo());
+		assertEquals(1, aside().size());
+	}
+
+	@Test(timeout = 60000)
+	public void leftForGoodWhileItIsDeletedKeepsNothing() {
+		deleteSunWhileHeld();
+
+		controller.pause().stop().destroy();
+		held.countDown();
+		drain();
+
+		assertNull(read("Sun/common.glsl"));
+		assertEquals(List.of(), aside());
+	}
+
+	// Once it is removed the app may not write there anymore.
+	@Test(timeout = 60000)
+	public void aFolderTakenOffTheListKeepsNothingSetAside()
+			throws IOException {
+		File folder = temp.newFolder("linked");
+		File file = new File(folder, "old/x.glsl");
+		assertTrue(file.getParentFile().mkdir() && file.createNewFile());
+		String linked = projects.sessions().open(new ProjectSessions.Locator(
+				ProjectSessions.Kind.DIRECTORY, folder.getPath()));
+		OpenProject[] opened = {null};
+		ProjectHolds holds = ReflectionHelpers.getField(drawer, "holds");
+		holds.look(linked, it -> opened[0] = it.project());
+		until(() -> opened[0] != null);
+		drawer.delete(linked, opened[0], path("old"));
+		confirm();
+		until(() -> undo() != null);
+		assertEquals(1, folder.list().length);
+		holds.release(opened[0]);
+
+		ReflectionHelpers.callInstanceMethod(drawer, "removeNow",
+				ClassParameter.from(String.class, linked));
+		drain();
+
+		assertEquals(0, folder.list().length);
+		assertTrue(opened[0].closed());
+		assertNull(projects.sessions().locator(linked));
+	}
+
+	private void deleteSunWhileHeld() {
+		drawer.delete(key, project, path("Sun"));
+		View delete = latest().getButton(DialogInterface.BUTTON_POSITIVE);
+		until(delete::isEnabled);
+		hold();
+		delete.performClick();
+		main().idle();
 	}
 
 	private void deleteSun() {

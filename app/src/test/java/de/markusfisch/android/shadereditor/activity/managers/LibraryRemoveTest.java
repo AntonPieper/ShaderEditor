@@ -174,6 +174,7 @@ public class LibraryRemoveTest {
 						told.add(message);
 					}
 				});
+		holds.onOffer(actions::sayOffered);
 	}
 
 	private AlertDialog asked() {

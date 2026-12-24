@@ -377,6 +377,140 @@ public class AsidesTest {
 		assertEquals("a", load("lib/noise/a.glsl").text().toString());
 	}
 
+	// Only the note of it knows the hidden name: the next change may not
+	// write over that.
+	@Test
+	public void aFolderHalfSetAsideOutlivesTheNextChange()
+			throws IOException {
+		if (!linked) {
+			return;
+		}
+		Map<String, Long> before = there();
+		documents.failRename = 3;
+		assertTrue(delete("lib/noise", Map.of())
+				instanceof OpenProject.Refused);
+		// Nothing changes while storage does not answer.
+		assertTrue(delete("lib/glow", Map.of())
+				instanceof OpenProject.Refused);
+		documents.failure = null;
+
+		restore(deleted("lib/glow"));
+
+		assertEquals(before, there());
+		documents.failRename = 3;
+		assertTrue(delete("lib/noise", Map.of())
+				instanceof OpenProject.Refused);
+		documents.failure = null;
+		assertTrue(delete("lib/noise", Map.of())
+				instanceof OpenProject.Deleted);
+		Asides.forgetAll();
+		open();
+		assertNothingOf("noise");
+	}
+
+	// Undo was promised at first: it is asked again, without.
+	@Test
+	public void whereRenamingAlwaysFailsTheSecondTryDeletesForGood()
+			throws IOException {
+		if (!linked) {
+			return;
+		}
+		documents.neverRenames = true;
+		Map<String, Long> before = there();
+		assertEquals(true, undoable());
+		assertTrue(delete("lib/noise", Map.of())
+				instanceof OpenProject.Refused);
+		assertEquals(before, there());
+
+		assertEquals(false, undoable());
+		assertEquals(new OpenProject.Deleted(path("lib/noise"), null),
+				delete("lib/noise", Map.of()));
+
+		assertNothingOf("noise");
+	}
+
+	// The app's own disk was full: that says nothing about storage.
+	@Test
+	public void aFullDiskEndsNoLaterUndo() {
+		disk.full = true;
+		assertTrue(delete("lib/noise", Map.of())
+				instanceof OpenProject.Refused);
+		disk.reset();
+
+		assertEquals(true, undoable());
+		assertTrue(restore(deleted("lib/noise"))
+				instanceof OpenProject.Restored);
+	}
+
+	private Boolean undoable() {
+		Boolean[] undoable = {null};
+		project.undoable(path("lib/noise"), can -> undoable[0] = can);
+		steps.settle();
+		return undoable[0];
+	}
+
+	// The process ended with Undo noted, and storage still refuses: it is
+	// tried until it is done, also by the next change.
+	@Test
+	public void anUndoStorageRefusesAtTheNextOpeningIsNotDropped()
+			throws IOException {
+		if (!linked) {
+			return;
+		}
+		Map<String, Long> before = there();
+		OpenProject.Undo undo = deleted("lib/noise");
+		Journal journal = new Journal(new File(new File(state, project.id()),
+				"drafts"));
+		// Until the note of the way back is there.
+		for (int at = 1; journal.note() == null; ++at) {
+			disk.arm(FaultyDisk.Fault.DIE, at);
+			try {
+				restore(undo);
+			} catch (FaultyDisk.Death e) {
+				// The next start finds what it left.
+			}
+			assertTrue(disk.happened());
+			endProcess();
+		}
+		documents.neverRenames = true;
+		open();
+		assertTrue(delete("lib/glow", Map.of())
+				instanceof OpenProject.Refused);
+		documents.neverRenames = false;
+
+		restore(deleted("lib/glow"));
+		endProcess();
+		open();
+
+		assertEquals(before, there());
+	}
+
+	// Storage renamed it back and then did not answer.
+	@Test
+	public void anUndoHalfDoneIsFinishedByTheNextTap() {
+		if (!linked) {
+			return;
+		}
+		load("lib/noise/a.glsl").replace(0, 1, Text.of("typed"));
+		var asked = (OpenProject.Unsaved) delete("lib/noise", Map.of());
+		var gone = (OpenProject.Deleted) delete("lib/noise", asked.texts());
+		documents.failRename = 3;
+		assertTrue(restore(gone.undo()) instanceof OpenProject.Refused);
+		documents.failure = null;
+
+		assertTrue(restore(gone.undo()) instanceof OpenProject.Restored);
+
+		assertEquals("typed", load("lib/noise/a.glsl").text().toString());
+		assertEquals(Set.of(path("lib/noise/a.glsl")), project.unsaved());
+	}
+
+	private void endProcess() {
+		disk.reset();
+		steps.worker.clear();
+		steps.main.clear();
+		Asides.forgetAll();
+	}
+
 	@Test
 	public void aFullDiskLeavesTheFolderAsItWas() throws IOException {
 		Map<String, Long> before = there();
@@ -393,10 +527,7 @@ public class AsidesTest {
 		documents.nodes.values().forEach(node -> node.flags &=
 				~android.provider.DocumentsContract.Document
 						.FLAG_SUPPORTS_RENAME);
-		Boolean[] undoable = {null};
-		project.undoable(path("lib/noise"), can -> undoable[0] = can);
-		steps.settle();
-		assertEquals(false, undoable[0]);
+		assertEquals(false, undoable());
 
 		assertEquals(new OpenProject.Deleted(path("lib/noise"), null),
 				delete("lib/noise", Map.of()));
@@ -435,10 +566,11 @@ public class AsidesTest {
 	}
 
 	// Wherever the process ends, the folder is whole or gone, and nothing
-	// of a gone one is left.
+	// of a gone one is left. Once Undo is noted it is whole.
 	@Test
 	public void theProcessMayEndAtEveryStep() throws IOException {
 		int whole = 0;
+		int undone = 0;
 		for (int at = 1; ; ++at) {
 			Document document = load("lib/noise/a.glsl");
 			document.replace(0, document.text().length(), Text.of("typed" + at));
@@ -455,10 +587,12 @@ public class AsidesTest {
 				// The next start finds what it left.
 			}
 			boolean died = disk.happened();
-			disk.reset();
-			steps.worker.clear();
-			steps.main.clear();
-			Asides.forgetAll();
+			endProcess();
+			Journal.Note note = new Journal(new File(new File(state,
+					project.id()), "drafts")).note();
+			boolean noted = note != null && note.move().to() != null &&
+					Asides.is(note.move().from());
+			undone += noted ? 1 : 0;
 			open();
 
 			if (there().containsKey("lib/noise/a.glsl")) {
@@ -469,9 +603,11 @@ public class AsidesTest {
 						load("lib/noise/a.glsl").text().toString());
 				if (!died) {
 					assertTrue(at > 5 && whole > 1 && whole < at);
+					assertTrue("" + undone, undone > 1);
 					return;
 				}
 			} else {
+				assertTrue("at " + at, !noted);
 				assertNothingOf("noise");
 				put("lib/noise/a.glsl", "a");
 				put("lib/noise/.git/config", "[core]");

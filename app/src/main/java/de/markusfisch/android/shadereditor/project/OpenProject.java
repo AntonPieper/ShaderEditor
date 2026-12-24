@@ -1839,7 +1839,7 @@ public final class OpenProject {
 	/** Tell done whether deleting what is at path now would keep its Undo. */
 	public void undoable(ProjectPath path, Callback<Boolean> done) {
 		worker.execute(() -> {
-			boolean kept = store.offers(path).rename();
+			boolean kept = texts.undoable(path);
 			main.execute(() -> done.done(kept));
 		});
 	}

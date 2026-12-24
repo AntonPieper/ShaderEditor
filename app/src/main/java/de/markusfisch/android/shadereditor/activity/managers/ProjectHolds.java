@@ -38,6 +38,9 @@ public final class ProjectHolds {
 		// The deletion that can be undone, held while its message is told:
 		// a screen made again tells it anew.
 		private Offer offer;
+		// Tells it on the screen there is now.
+		private Runnable teller = () -> {
+		};
 		private boolean cleared;
 
 		// What was drawn holds its files, images too: together at most
@@ -145,13 +148,25 @@ public final class ProjectHolds {
 		return shared.offer;
 	}
 
+	// Run teller now and once there is another offer.
+	void onOffer(@NonNull Runnable teller) {
+		shared.teller = teller;
+		teller.run();
+	}
+
 	// In place of the one before, which ends.
 	void offer(@NonNull Offer offer) {
+		if (shared.cleared) {
+			// Nobody is left to undo it.
+			offer.project().letGo(offer.undo());
+			return;
+		}
 		hold(offer.project());
 		if (shared.offer != null) {
 			end(shared.offer);
 		}
 		shared.offer = offer;
+		shared.teller.run();
 	}
 
 	// Nobody undoes it anymore.

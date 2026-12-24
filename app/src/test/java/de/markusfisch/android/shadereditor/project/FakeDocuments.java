@@ -51,6 +51,8 @@ class FakeDocuments implements DocumentResolver {
 	 * done and nothing answers anymore, see failure.
 	 */
 	int failRename;
+	// It offers to rename and never does.
+	boolean neverRenames;
 	private boolean failDocument;
 	int fileFlags = FILE_FLAGS;
 	int folderFlags = FOLDER_FLAGS;
@@ -154,6 +156,9 @@ class FakeDocuments implements DocumentResolver {
 
 	@Override
 	public String rename(String id, String name) throws IOException {
+		if (neverRenames) {
+			throw new IOException("cannot rename");
+		}
 		if (failRename > 0) {
 			int fails = failRename;
 			failRename = 0;

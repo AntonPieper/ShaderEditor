@@ -113,6 +113,8 @@ public final class FileTexts {
 	// only.
 	private Journal.Note noted;
 	private Journal.Note unfollowed;
+	// Storage said it can rename, and did not when it was to set aside.
+	private boolean cannotSetAside;
 
 	FileTexts(ProjectStore store, Journal journal, Histories histories,
 			Executor worker, Executor main) {
@@ -262,6 +264,19 @@ public final class FileTexts {
 	}
 
 	private ProjectStore.Change move(Journal.Move move) {
+		// Only its note knows of something half set aside or put back.
+		Journal.Note half = unfollowed != null || noted != null
+				? null
+				: journal.note();
+		if (half != null && (Asides.is(half.move().from()) ||
+				Asides.is(half.move().to()))) {
+			if (move.equals(recover())) {
+				return new ProjectStore.Done(null);
+			} else if (journal.moving()) {
+				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+						"storage does not answer");
+			}
+		}
 		boolean toAside = Asides.is(move.to());
 		boolean aside = toAside || Asides.is(move.from());
 		// One move is noted at a time: not while the journals have yet to
@@ -280,6 +295,8 @@ public final class FileTexts {
 					: store.delete(move.from());
 			ProjectStore.Refusal refusal = change instanceof
 					ProjectStore.Refused refused ? refused.refusal() : null;
+			cannotSetAside |= toAside && refusal != null &&
+					Boolean.TRUE.equals(exists(move.from()));
 			if (move.to() == null
 					? refusal == ProjectStore.Refusal.ABSENT
 					: aside && refusal == ProjectStore.Refusal.PARTIAL &&
@@ -311,6 +328,11 @@ public final class FileTexts {
 		return change;
 	}
 
+	// Whether delete keeps path for Undo. Worker only.
+	boolean undoable(ProjectPath path) {
+		return !cannotSetAside && store.offers(path).rename();
+	}
+
 	/**
 	 * Delete path by setting it aside with its journals and histories, or
 	 * for good where storage cannot rename it.
@@ -318,7 +340,7 @@ public final class FileTexts {
 	void delete(ProjectPath path, Callback<Deletion> done) {
 		run(() -> {
 			Deletion deletion = null;
-			if (store.offers(path).rename()) {
+			if (undoable(path)) {
 				Journal.Move aside = Asides.of(path);
 				deletion = new Deletion(move(aside), aside.to());
 			}
@@ -425,10 +447,10 @@ public final class FileTexts {
 	/**
 	 * Finish or drop a move the process died in: when storage made it, the
 	 * journals and histories follow; when it did not, or has neither name
-	 * anymore, what is under the old name stays; while storage cannot tell,
-	 * the note stays. Returns the move finished now, a deletion where it
-	 * set something aside, else null. On the worker, before the journals
-	 * are looked at.
+	 * anymore, what is under the old name stays, but Undo is made now;
+	 * while storage cannot tell, the note stays. Returns the move finished
+	 * now, a deletion where it set something aside, else null. On the
+	 * worker, before the journals are looked at or another move is noted.
 	 */
 	Journal.Move recover() {
 		Journal.Note note = journal.note();
@@ -438,6 +460,16 @@ public final class FileTexts {
 		Journal.Move move = note.move();
 		Boolean from = exists(move.from());
 		Boolean to = move.to() != null ? exists(move.to()) : Boolean.TRUE;
+		if (Asides.is(move.from()) && Boolean.TRUE.equals(from) &&
+				Boolean.FALSE.equals(to)) {
+			// Undo was tapped: it is finished, or stays noted.
+			to = store.rename(move.from(), move.to())
+					instanceof ProjectStore.Done;
+			if (!to) {
+				return null;
+			}
+			from = false;
+		}
 		if (Boolean.FALSE.equals(from) && Boolean.TRUE.equals(to)) {
 			if (Asides.is(move.to()) && asides.find(move.to()) == null) {
 				// Half set aside, and told as not deleted: it goes back.
