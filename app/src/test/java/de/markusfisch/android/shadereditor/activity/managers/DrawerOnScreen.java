@@ -51,14 +51,18 @@ abstract class DrawerOnScreen {
 	void start() {
 		var controller = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(controller);
-		screen = controller.get();
+		on(controller.get());
+		library = UserFilesProvider.getUserFilesDir(screen);
+		now = System.currentTimeMillis();
+		work();
+	}
+
+	void on(MainActivity shown) {
+		screen = shown;
 		drawer = ReflectionHelpers.getField(
 				ReflectionHelpers.<Object>getField(screen, "screen"),
 				"drawer");
 		browser = ReflectionHelpers.getField(drawer, "browser");
-		library = UserFilesProvider.getUserFilesDir(screen);
-		now = System.currentTimeMillis();
-		work();
 	}
 
 	// At once: the slide needs drawn frames, which there are none of here.

@@ -13,6 +13,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ListView;
 
+import androidx.core.view.GravityCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -33,6 +36,7 @@ import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Kept;
@@ -380,6 +384,70 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		walk.forEach(Runnable::run);
 		work();
 		assertEquals("Water", browser.level().path());
+	}
+
+	@Test
+	public void aClosedDrawerLeavesTheProjectOnceTheFoldersAreRead()
+			throws IOException {
+		startedInAProject(() -> {
+		});
+		assertEquals("Water", browser.level().path());
+	}
+
+	@Test
+	public void anOpenDrawerStaysWhenTheFoldersAreRead() throws IOException {
+		startedInAProject(() -> screen.<DrawerLayout>findViewById(
+				R.id.drawer_layout).openDrawer(GravityCompat.START, false));
+		assertEquals("Water/Pond", browser.level().path());
+	}
+
+	// Also where the person went away and came back.
+	@Test
+	public void aDrawerThePersonMovedStaysWhenTheFoldersAreRead()
+			throws IOException {
+		startedInAProject(() -> {
+			Level pond = browser.level();
+			browser.go(pond.up());
+			browser.go(pond);
+		});
+		assertEquals("Water/Pond", browser.level().path());
+	}
+
+	// The app starts on a project's file after its process ended; before
+	// happens while no folder has been read yet.
+	private void startedInAProject(Runnable before) throws IOException {
+		start();
+		water();
+		enter("Water");
+		shown("Pond").performClick();
+		work();
+		Kept kept = Kept.of(browser.folder().key());
+		screen.finish();
+		Executor looks = ReflectionHelpers.getStaticField(FolderSource.class,
+				"LOOKS");
+		List<Runnable> held = new ArrayList<>();
+		ReflectionHelpers.setStaticField(FolderSource.class, "LOOKS",
+				(Executor) held::add);
+		try {
+			kept.known = null;
+			for (String map : List.of("held", "mains")) {
+				ReflectionHelpers.<Map<?, ?>>getField(kept.holdings, map)
+						.clear();
+			}
+			var controller = screens.build(MainActivity.class).setup();
+			Screens.awaitFirstFile(controller);
+			on(controller.get());
+			listed();
+			assertEquals("Water/Pond", browser.level().path());
+			before.run();
+			listed();
+		} finally {
+			ReflectionHelpers.setStaticField(FolderSource.class, "LOOKS",
+					looks);
+		}
+		held.forEach(Runnable::run);
+		work();
+		assertNotNull(kept.known);
 	}
 
 	private void listed() {

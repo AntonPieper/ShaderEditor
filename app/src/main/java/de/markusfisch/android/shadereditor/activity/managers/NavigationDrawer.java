@@ -234,6 +234,9 @@ public class NavigationDrawer implements ShaderList {
 	// The file the level shown was last set for: the drawer opens where it
 	// was left, until another file comes into the editor.
 	private final Aligned aligned = new Aligned();
+	// Whether the level shown was set for that file before it was known
+	// which folders are projects, and nobody has gone elsewhere since.
+	private boolean guessed;
 	// What Community knows the one in the editor by, or null when it is
 	// not somebody else's: its row and its way back are in Explore.
 	@Nullable
@@ -1058,6 +1061,16 @@ public class NavigationDrawer implements ShaderList {
 			}
 
 			@Override
+			public void onGo(@NonNull Level to) {
+				guessed = false;
+			}
+
+			@Override
+			public void onContents() {
+				settle();
+			}
+
+			@Override
 			public void onTop() {
 				loadRecent();
 			}
@@ -1438,6 +1451,23 @@ public class NavigationDrawer implements ShaderList {
 	private void goHome() {
 		browser.go(home());
 		aligned.set(open);
+		guessed = isUnread(open);
+	}
+
+	// Folders were read: where they are those round the file in the editor,
+	// a level guessed before is put right, unless it is in sight.
+	private void settle() {
+		if (!guessed || isUnread(open)) {
+			return;
+		}
+		guessed = false;
+		if (startsAtHome() && !home().equals(browser.level())) {
+			goHome();
+		}
+	}
+
+	private static boolean isUnread(@Nullable Item.Place file) {
+		return file != null && Kept.of(file.level().key()).known == null;
 	}
 
 	// Goes there only if another file came into the editor and its level
@@ -1451,7 +1481,7 @@ public class NavigationDrawer implements ShaderList {
 		// Both as shown: the library's root is the top.
 		if (aligned.goes(open, browser.shown(browser.level()),
 				browser.shown(home()))) {
-			browser.go(home());
+			goHome();
 		}
 	}
 
