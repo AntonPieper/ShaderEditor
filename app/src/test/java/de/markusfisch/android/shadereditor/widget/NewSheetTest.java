@@ -1,9 +1,11 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.app.Dialog;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -25,6 +27,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.project.Naming;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, qualifiers = "w360dp-h640dp")
@@ -57,6 +60,46 @@ public class NewSheetTest {
 			assertEquals(word, 0, kind.getLayout().getEllipsisCount(0));
 			assertEquals(View.VISIBLE, kind.getVisibility());
 		}
+	}
+
+	// What Create asks for when name is typed for a shader.
+	private String created(String name) {
+		var controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		Object[] asked = {null};
+		NewSheet sheet = new NewSheet(controller.setup().get(),
+				NewSheet.Kind.SHADER, (NewSheet.Listener) Proxy
+				.newProxyInstance(NewSheetTest.class.getClassLoader(),
+						new Class<?>[]{NewSheet.Listener.class},
+						(proxy, method, args) -> {
+							if ("onCreate".equals(method.getName())) {
+								asked[0] = args[1];
+							}
+							return null;
+						}));
+		sheet.showFolder();
+		sheet.setNames(new Naming(List.of("Taken.frag")));
+		Dialog dialog = ShadowDialog.getLatestDialog();
+		((TextView) dialog.findViewById(R.id.new_name)).setText(name);
+		View create = dialog.findViewById(R.id.new_create);
+		if (create.isEnabled()) {
+			create.performClick();
+		}
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		return (String) asked[0];
+	}
+
+	@Test
+	public void aShaderTypedWithoutAnEndingIsAFragmentShader() {
+		assertEquals("Beta.frag", created("Beta"));
+		assertEquals("v1.5.frag", created("v1.5"));
+		assertEquals("Dr. No.frag", created("Dr. No"));
+		for (String kept : new String[]{"a.glsl", "a.vert", "a.FRAG",
+				"notes.txt"}) {
+			assertEquals(kept, created(kept));
+		}
+		// Refused: the name it would get is there.
+		assertNull(created("Taken"));
 	}
 
 	@Test

@@ -173,9 +173,10 @@ final class NewFile {
 		}
 		// One at a time: Create waits until this is made or failed.
 		asking.setBusy(true);
-		// A vertex shader is part of a pass, no shader of the library.
+		// The library names its copy of the template .frag: another ending,
+		// as of a vertex shader or of code to include, is written as typed.
 		if (kind == NewSheet.Kind.SHADER && folder == null && reads == null &&
-				ShaderLanguage.passOf(name) == null &&
+				name.endsWith(ShaderLanguage.PASS) &&
 				holds.projects().isLibrary(at)) {
 			newShader(asking, in, at, name);
 			return;
