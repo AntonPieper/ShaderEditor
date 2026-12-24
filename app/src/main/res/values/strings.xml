@@ -19,6 +19,7 @@
 	<string name="update_wallpaper">Update wallpaper</string>
 	<string name="set_as_wallpaper">Set as wallpaper</string>
 	<string name="faq">FAQ</string>
+	<string name="extra_keys">Extra keys</string>
 	<string name="show_extra_keys">Show extra keys</string>
 	<string name="settings">Settings</string>
 	<string name="delete_shader_title">Delete %1$s?</string>
@@ -744,7 +745,6 @@
 	<string name="passes_on_change">on change</string>
 	<string name="passes_showing">Showing %1$s</string>
 	<string name="passes_back_to_output">Show output</string>
-	<string name="passes_show_output">Show the output again</string>
 	<string name="passes_error_line">error in line %1$d</string>
 	<string name="passes_warning_line">warning in line %1$d</string>
 	<string name="passes_every_pixel">every pixel %1$s</string>
@@ -834,6 +834,7 @@
 	<string name="tuning_before">Before</string>
 	<string name="tuning_before_on">On: the values before tuning</string>
 	<string name="tuning_before_off">Off</string>
+	<string name="code">Code</string>
 	<string name="show_code">Show code</string>
 	<string name="hide_code">Hide code</string>
 	<string name="tuning_building">Building</string>
@@ -991,13 +992,8 @@
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">Classic</string>
-	<!-- The row of pictures behind the shader's name: its heading for a search,
-		what a screen reader says of the name, and of each picture -->
-	<string name="step_search">Search “%s”</string>
-	<string name="step_name_opens">%1$s, opens %2$s</string>
+	<!-- What a screen reader says of a row's place among those shown -->
 	<string name="step_position">%1$d of %2$d</string>
-	<string name="step_state_open">Row open</string>
-	<string name="step_state_closed">Row closed</string>
 	<string name="adjust">Adjust</string>
 	<string name="adjust_changed">Adjust · changed</string>
 	<string name="controls_reset_all">Reset all</string>
@@ -1132,8 +1128,17 @@
 		<item quantity="one">%d stays: it has your changes.</item>
 		<item quantity="other">%d stay: they have your changes.</item>
 	</plurals>
+	<string name="bar_fails">Fails</string>
+	<string name="resolution">Resolution</string>
+	<string name="sheet_files">Files</string>
+	<string name="last_opened_all">All</string>
+	<string name="full_screen_foot_hint">Touch to play. Back brings this bar back.</string>
+	<plurals name="bar_warnings">
+		<item quantity="one">%d warning</item>
+		<item quantity="other">%d warnings</item>
+	</plurals>
 	<string name="state_save">Save state</string>
-	<string name="state_save_short">Save</string>
+	<string name="state_open">Open state…</string>
 	<string name="state_saved">%s saved</string>
 	<string name="state_in_example">Examples cannot be changed</string>
 	<string name="state_no_place">Nothing can be saved beside %s</string>
@@ -1160,6 +1165,8 @@
 	<string name="state_device">This device cannot copy the textures this shader remembers.</string>
 	<string name="state_other_shader">This state is from another shader, or from another version of this one: they differ in %1$s.</string>
 	<string name="state_other_target">This state does not fit: %1$s was %2$s when it was saved and is %3$s now.</string>
+	<string name="state_saved_upright">%s was saved upright. Turn the phone upright to open it.</string>
+	<string name="state_saved_sideways">%s was saved sideways. Turn the phone sideways to open it.</string>
 	<string name="state_overtaken">Something else was opened before this state.</string>
 	<string name="state_no_shader">This shader does not run, so the state cannot be opened.</string>
 	<string name="state_started_anew">This device could not restore the state. The shader started anew.</string>

@@ -89,8 +89,6 @@
 						android:textColor="?attr/colorOnSurfaceVariant"
 						android:visibility="gone" />
 
-					<!-- The row of the shader's name, over what is below -->
-					<include layout="@layout/step_row" />
 
 				</androidx.coordinatorlayout.widget.CoordinatorLayout>
 
@@ -102,11 +100,26 @@
 			<!-- The files of the shader, while the code is read -->
 			<include layout="@layout/file_row" />
 
+			<!-- What is done to the text while one types; made, as the
+				room and the sheet below, only by BarFrame. -->
+			<ViewStub
+				android:id="@+id/bar_tools_stub"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout="@layout/bar_tools" />
+
 			<!-- Extra keys row at the bottom -->
 			<include
 				layout="@layout/extra_keys"
 				android:layout_width="match_parent"
 				android:layout_height="@dimen/se_key_height" />
+
+			<!-- The room of the bar, which lies over it. -->
+			<View
+				android:id="@+id/bar_room"
+				android:layout_width="match_parent"
+				android:layout_height="0dp"
+				android:visibility="gone" />
 
 		</de.markusfisch.android.shadereditor.widget.FittingLinearLayout>
 

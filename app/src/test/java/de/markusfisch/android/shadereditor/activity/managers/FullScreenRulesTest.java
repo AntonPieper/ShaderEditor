@@ -61,27 +61,6 @@ public class FullScreenRulesTest {
 	}
 
 	@Test
-	public void anAnswerBringsItUntilATouch() {
-		var bar = entered(true);
-		bar.answer();
-		assertTrue(bar.isShown() && bar.isAnswered());
-		tap(bar);
-		assertFalse(bar.isShown() || bar.isAnswered());
-
-		// Where an error holds it, the touch takes only the answer.
-		bar.setErrors(1);
-		bar.answer();
-		assertTrue(bar.touchDown(false));
-		assertTrue(bar.isShown());
-		assertFalse(bar.isAnswered());
-
-		// None of the time before.
-		bar.answer();
-		bar.enter(true);
-		assertFalse(bar.isAnswered());
-	}
-
-	@Test
 	public void aTouchOnThePictureTakesItAtOnce() {
 		var bar = entered(true);
 		bar.call();

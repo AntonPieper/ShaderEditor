@@ -39,4 +39,8 @@
 	<color name="se_level_bar">#cc121316</color>
 	<!-- A chip over a bar: white at 14 % (STYLE 7, 11) -->
 	<color name="se_chip">#24ffffff</color>
+	<!-- The bar at the foot: what fails, and what stands over a picture. -->
+	<color name="bar_fails_ground">#4a3510</color>
+	<color name="sheet_disc">#bd1f2126</color>
+	<color name="sheet_group">#1fffffff</color>
 </resources>
