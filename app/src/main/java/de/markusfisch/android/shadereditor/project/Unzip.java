@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.project;
 
+import androidx.core.util.Supplier;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FilterInputStream;
@@ -12,7 +14,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Supplier;
 
 import de.markusfisch.android.shadereditor.project.LibraryArchive.Refused;
 import de.markusfisch.android.shadereditor.project.LibraryImport.Staged;

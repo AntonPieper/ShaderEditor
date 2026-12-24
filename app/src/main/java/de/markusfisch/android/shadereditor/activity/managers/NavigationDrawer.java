@@ -674,7 +674,7 @@ public class NavigationDrawer implements ShaderList {
 		}
 		this.first = first;
 		storageRoot.setFirst(first);
-		if (!drawerLayout.isDrawerVisible(drawer)) {
+		if (startsAtHome()) {
 			goHome();
 		} else {
 			browser.refresh();
@@ -693,8 +693,7 @@ public class NavigationDrawer implements ShaderList {
 				key.equals(browser.level().key())) {
 			browser.refresh();
 		}
-		if ((first || openOther != null) &&
-				!drawerLayout.isDrawerVisible(drawer)) {
+		if ((first || openOther != null) && startsAtHome()) {
 			goHome();
 		}
 	}
@@ -734,7 +733,7 @@ public class NavigationDrawer implements ShaderList {
 		// The screen can show a file by now.
 		newFile.resume();
 		loadRecent();
-		if (!drawerLayout.isDrawerVisible(drawer)) {
+		if (startsAtHome()) {
 			goHome();
 		}
 		if (newShaderAsked) {
@@ -1401,6 +1400,12 @@ public class NavigationDrawer implements ShaderList {
 			aligned.scrolls();
 			scrollToSelected();
 		}
+	}
+
+	// Whether the drawer is out of sight and opens at home the next time. One
+	// just told to open on an unpacked folder is not seen yet.
+	private boolean startsAtHome() {
+		return !showsUnpacked && !drawerLayout.isDrawerVisible(drawer);
 	}
 
 	// Goes to where the file in the editor is, or where it was tapped on.

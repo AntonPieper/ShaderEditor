@@ -130,6 +130,18 @@ public class ZipOpeningTest {
 		assertFalse(new File(library(), "Low tide 2").exists());
 	}
 
+	// The library says late that it has no shader yet, while the drawer is
+	// still sliding in.
+	@Test
+	public void theNewFolderStaysWhenTheLibraryIsEmpty() {
+		share(tide());
+		awaitChooser();
+		inChooser(R.id.chooser_use).performClick();
+		until(() -> "Low tide".equals(level()));
+		((NavigationDrawer) drawer()).setFirst(true);
+		assertEquals("Low tide", level());
+	}
+
 	@Test
 	public void anEndedProcessAsksAgain() {
 		share(tide());
