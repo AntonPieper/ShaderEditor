@@ -113,6 +113,11 @@ public final class BarFrame implements Frame {
 			}
 
 			@Override
+			public void onCovered(boolean covered) {
+				code.setSheetCovers(covered);
+			}
+
+			@Override
 			public void onShader() {
 				sheet.close();
 				if (!fullScreen.isActive() && canFullScreen()) {
@@ -184,6 +189,10 @@ public final class BarFrame implements Frame {
 
 	/** Open the drawer. */
 	public void openShaders() {
+		if (sheet.hasPage()) {
+			sheet.openList();
+			return;
+		}
 		overCode(() -> drawerLayout.openDrawer(GravityCompat.START));
 	}
 
@@ -199,7 +208,9 @@ public final class BarFrame implements Frame {
 	}
 
 	private void tapCode() {
-		if (fullScreen.isActive()) {
+		if (sheet.hasPage() && sheet.isOpen()) {
+			sheet.close();
+		} else if (fullScreen.isActive()) {
 			fullScreen.end();
 		} else {
 			actions.fullScreen();

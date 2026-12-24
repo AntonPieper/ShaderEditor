@@ -80,5 +80,9 @@
 				<data android:mimeType="application/javascript"/>
 			</intent-filter>
 		</activity>
+		<!-- SPIKE: fills the library, see SeedReceiver. -->
+		<receiver
+			android:name=".spike.SeedReceiver"
+			android:exported="true"/>
 	</application>
 </manifest>

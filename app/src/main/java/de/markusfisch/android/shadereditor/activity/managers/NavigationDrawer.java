@@ -109,6 +109,7 @@ import de.markusfisch.android.shadereditor.widget.MarkdownView;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.ReadmeSheet;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
 
 /**
@@ -209,6 +210,9 @@ public class NavigationDrawer implements ShaderList {
 	private final View searchButton;
 	private final View searchField;
 	private final FolderBrowser browser;
+	// SPIKE. The open sheet's page, which has the list upright, else null.
+	@Nullable
+	private final SheetPage page;
 	@Nullable
 	private final GitDrawer git;
 	private final StorageRoot storageRoot;
@@ -409,7 +413,7 @@ public class NavigationDrawer implements ShaderList {
 							@NonNull ProjectPath path) {
 						reread(key, path);
 						browser.go(Level.folder(key, path.toString()));
-						drawerLayout.openDrawer(drawer);
+						openList();
 					}
 
 					@Override
@@ -442,7 +446,7 @@ public class NavigationDrawer implements ShaderList {
 					@NonNull ProjectPath path) {
 				reread(key, path);
 				browser.go(Level.folder(key, path.toString()));
-				drawerLayout.openDrawer(drawer);
+				openList();
 				showsUnpacked = true;
 			}
 		});
@@ -490,9 +494,13 @@ public class NavigationDrawer implements ShaderList {
 								R.string.nav_pop_up_menu));
 					}
 				});
-		browser = new FolderBrowser(drawer, holds, listings, handler,
+		page = activity.findViewById(R.id.sheet_page);
+		browser = new FolderBrowser(page != null ? page : drawer, holds, listings, handler,
 				storageRoot, libraryRoot, opener(), folderActions::act,
 				browserHost());
+		if (page != null) {
+			page.setBrowser(this::opens, this::goUp);
+		}
 		others = OtherShaders.of(activity, projects, this::tell, this::offer, () -> {
 			if (browser.listing() != null) {
 				browser.refresh();
@@ -516,7 +524,7 @@ public class NavigationDrawer implements ShaderList {
 		});
 
 		View bar = activity.findViewById(R.id.toolbar);
-		bar.setOnClickListener(v -> drawerLayout.openDrawer(drawer));
+		bar.setOnClickListener(v -> openList());
 		// A tap on the bar opens the drawer; for keys its button does.
 		bar.setFocusable(false);
 		OnBackPressedCallback back = new OnBackPressedCallback(false) {
@@ -726,7 +734,7 @@ public class NavigationDrawer implements ShaderList {
 				tell(examplesFailed);
 			}
 		}
-		drawerLayout.openDrawer(drawer);
+		openList();
 	}
 
 	/**
@@ -856,7 +864,7 @@ public class NavigationDrawer implements ShaderList {
 			places.add(Item.Place.file(key, path.toString()));
 		}
 		this.used = places;
-		if (!drawerLayout.isDrawerVisible(drawer)) {
+		if (!isListed()) {
 			// A file that came after the drawer closed is where it opens;
 			// the same file leaves it where it was. The rows of the level
 			// it is at already are made when it opens.
@@ -931,7 +939,7 @@ public class NavigationDrawer implements ShaderList {
 		folder.saved(path);
 		if (Readme.is(path.getFileName())) {
 			folder.reread(Item.Place.file(key, path.toString()).level());
-		} else if (drawerLayout.isDrawerVisible(drawer)) {
+		} else if (isListed()) {
 			reread();
 		}
 	}
@@ -1070,7 +1078,7 @@ public class NavigationDrawer implements ShaderList {
 			@Override
 			public void goTo(@NonNull Level level) {
 				browser.go(level);
-				drawerLayout.openDrawer(drawer);
+				openList();
 			}
 
 			@Override
@@ -1097,7 +1105,7 @@ public class NavigationDrawer implements ShaderList {
 			public void onListed(@NonNull NavigationAdapter adapter,
 					@NonNull Level level, @NonNull Listing listing) {
 				showHeader(listing);
-				List<Item> items = Item.of(listing, level, browser.mounts(),
+				List<Item> items = Item.of(mine(listing), level, browser.mounts(),
 						listed(open), listed(running), used);
 				adapter.setItems(items, true, listing.notice());
 				restoreReadme();
@@ -1390,7 +1398,7 @@ public class NavigationDrawer implements ShaderList {
 				? Level.folder(opened.id(), part)
 				: Item.Place.file(opened.id(), part).level();
 		browser.go(to);
-		drawerLayout.openDrawer(drawer);
+		openList();
 		if (part != null && !browser.isTop()) {
 			tell(activity.getString(R.string.nav_opened_here,
 					part.substring(part.lastIndexOf('/') + 1)));
@@ -1463,7 +1471,7 @@ public class NavigationDrawer implements ShaderList {
 			return;
 		}
 		goHome();
-		if (drawerLayout.isDrawerVisible(drawer)) {
+		if (isListed()) {
 			aligned.scrolls();
 			scrollToSelected();
 		}
@@ -1472,7 +1480,7 @@ public class NavigationDrawer implements ShaderList {
 	// Whether the drawer is out of sight and opens at home the next time. One
 	// just told to open on an unpacked folder is not seen yet.
 	private boolean startsAtHome() {
-		return !showsUnpacked && !drawerLayout.isDrawerVisible(drawer);
+		return !showsUnpacked && !isListed();
 	}
 
 	// Goes to where the file in the editor is, or where it was tapped on.
@@ -1812,7 +1820,7 @@ public class NavigationDrawer implements ShaderList {
 		enterFolder(folder.key(), project.files(),
 				ProjectPath.parse(key).value(),
 				() -> folder == browser.folder() &&
-						drawerLayout.isDrawerOpen(drawer),
+						isListed(),
 				() -> {
 					openRow(folder, key);
 					// The file may be read before it opens: the opener takes it.
@@ -1827,7 +1835,7 @@ public class NavigationDrawer implements ShaderList {
 		pendingReadme = readme;
 		browser.go(Level.folder(readme.getString(README_IN),
 				slash < 0 ? null : path.substring(0, slash)));
-		drawerLayout.openDrawer(drawer);
+		openList();
 	}
 
 	/**
@@ -1848,7 +1856,7 @@ public class NavigationDrawer implements ShaderList {
 					return;
 				} else if (folder) {
 					browser.go(Level.folder(key, path.toString()));
-					drawerLayout.openDrawer(drawer);
+					openList();
 				} else {
 					otherwise.run();
 				}
@@ -2652,7 +2660,7 @@ public class NavigationDrawer implements ShaderList {
 		browser.go(folder.isEmpty()
 				? Level.root(key)
 				: Level.folder(key, folder));
-		drawerLayout.openDrawer(drawer);
+		openList();
 	}
 
 	private void addDestructive(@NonNull Menu menu, int id, int title,
@@ -2726,7 +2734,65 @@ public class NavigationDrawer implements ShaderList {
 		return browser.isSearching();
 	}
 
+	private void openList() {
+		if (page != null) {
+			page.open();
+		} else {
+			drawerLayout.openDrawer(drawer);
+		}
+	}
+
+	private boolean isListed() {
+		return page != null ? page.isAtList()
+				: drawerLayout.isDrawerVisible(drawer);
+	}
+
+	// What the drawer does as it opens.
+	private void opens() {
+		host.onOpening();
+		if (unlisted) {
+			unlisted = false;
+			browser.refresh();
+		}
+		if (browser.folder() != null) {
+			browser.folder().keep(browser.level());
+		}
+		reread();
+		browser.arrived();
+		loadRecent();
+	}
+
+	private boolean goUp() {
+		Level up = browser.isTop() ? null : browser.level().up();
+		if (up == null) {
+			return false;
+		}
+		browser.visit(up);
+		return true;
+	}
+
+	// SPIKE. Mine alone: no places, and Last opened is above.
+	@NonNull
+	private Listing mine(@NonNull Listing listing) {
+		if (page == null || !browser.isTop()) {
+			return listing;
+		}
+		List<Listing.Section> kept = new ArrayList<>();
+		for (Listing.Section section : listing.sections()) {
+			if (!section.leadsToAll() && (section.rows().isEmpty() ||
+					!Explore.isLine(section.rows().get(0)))) {
+				kept.add(section);
+			}
+		}
+		return new Listing(listing.title(), listing.subtitle(),
+				listing.readOnly(), listing.sortable(), listing.bar(),
+				listing.intro(), kept, listing.notice());
+	}
+
 	void close() {
+		if (page != null) {
+			page.close();
+		}
 		drawerLayout.closeDrawer(drawer);
 	}
 

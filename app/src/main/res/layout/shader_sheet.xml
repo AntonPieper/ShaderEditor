@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The bar at the foot and what it becomes when it is pulled up: as high as
-what it offers. The running shader stands above it. -->
+<!-- SPIKE. The bar at the foot and the page it becomes when it is pulled up:
+the open shader, and scrolled on the list of all (SheetPage). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	android:id="@+id/shader_sheet"
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content"
-	android:background="?attr/colorSurfaceContainer"
 	android:clipChildren="false"
 	app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior">
 
@@ -25,22 +24,71 @@ what it offers. The running shader stands above it. -->
 		android:layout_height="110dp"
 		android:layout_marginTop="-110dp" />
 
-	<androidx.core.widget.NestedScrollView
-		android:id="@+id/sheet_scroll"
+	<de.markusfisch.android.shadereditor.widget.SheetPage
+		android:id="@+id/sheet_page"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:clipToPadding="false">
+		android:clipChildren="false">
 
-		<LinearLayout
+		<View
+			android:id="@+id/page_plain"
+			android:layout_width="match_parent"
+			android:layout_height="0dp" />
+
+		<View
+			android:id="@+id/page_tone"
+			android:layout_width="match_parent"
+			android:layout_height="0dp" />
+
+		<androidx.core.widget.NestedScrollView
+			android:id="@+id/sheet_scroll"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:orientation="vertical">
-
-			<include layout="@layout/sheet_rest" />
+			android:clipToPadding="false"
+			android:visibility="gone">
 
 			<include layout="@layout/sheet_list" />
+		</androidx.core.widget.NestedScrollView>
+
+		<FrameLayout
+			android:id="@+id/navigation_lists"
+			android:layout_width="match_parent"
+			android:layout_height="0dp"
+			android:clipChildren="false">
+
+			<androidx.recyclerview.widget.RecyclerView
+				android:id="@+id/navigation_list"
+				android:layout_width="match_parent"
+				android:layout_height="match_parent" />
+
+			<androidx.recyclerview.widget.RecyclerView
+				android:id="@+id/navigation_list_next"
+				android:layout_width="match_parent"
+				android:layout_height="match_parent"
+				android:visibility="gone" />
+		</FrameLayout>
+
+		<include layout="@layout/sheet_rest" />
+
+		<LinearLayout
+			android:id="@+id/page_top"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:alpha="0"
+			android:gravity="bottom"
+			android:orientation="horizontal"
+			android:paddingHorizontal="4dp"
+			android:visibility="invisible">
+
+			<include layout="@layout/navigation_path" />
 		</LinearLayout>
-	</androidx.core.widget.NestedScrollView>
+
+		<View
+			android:id="@+id/page_foot"
+			android:layout_width="match_parent"
+			android:layout_height="0dp"
+			android:alpha="0" />
+	</de.markusfisch.android.shadereditor.widget.SheetPage>
 
 	<include layout="@layout/shader_bar" />
 

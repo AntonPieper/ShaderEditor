@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.navigation.PathName;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 /**
  * What the open sheet offers of the shader: the wallpaper, sharing, its
@@ -93,9 +94,15 @@ public final class SheetContent {
 		this.sheet = sheet;
 		this.signs = signs;
 		this.close = close;
-		seen = sheet.findViewById(R.id.sheet_seen);
-		acts = sheet.findViewById(R.id.list_acts);
+		seen = find(R.id.sheet_seen);
+		acts = find(R.id.list_acts);
 		setSeen(List.of());
+	}
+
+	// SPIKE. The first rows of the page can be scrolled away.
+	private <T extends View> T find(int id) {
+		SheetPage page = sheet.findViewById(R.id.sheet_page);
+		return page != null ? page.find(id) : sheet.findViewById(id);
 	}
 
 	void setSubject(@NonNull Subject subject) {
@@ -118,10 +125,10 @@ public final class SheetContent {
 		large(R.id.sheet_wallpaper, subject.wallpaper());
 		large(R.id.sheet_share, subject.share());
 		CharSequence of = subject.wallpaperOf();
-		TextView note = sheet.findViewById(R.id.sheet_wallpaper_of);
+		TextView note = find(R.id.sheet_wallpaper_of);
 		note.setText(of);
 		note.setVisibility(of != null ? View.VISIBLE : View.GONE);
-		sheet.findViewById(R.id.sheet_all).setOnClickListener(v -> {
+		find(R.id.sheet_all).setOnClickListener(v -> {
 			close.run();
 			subject.showAll();
 		});
@@ -144,7 +151,7 @@ public final class SheetContent {
 	}
 
 	private void large(int id, @Nullable Act act) {
-		MaterialButton button = sheet.findViewById(id);
+		MaterialButton button = find(id);
 		button.setVisibility(act != null ? View.VISIBLE : View.GONE);
 		if (act != null) {
 			// Short to see, and whole to hear.
@@ -156,8 +163,8 @@ public final class SheetContent {
 	// Nothing says that nothing was opened.
 	private void setSeen(@NonNull List<Projects.Seen> opened) {
 		int visibility = opened.isEmpty() ? View.GONE : View.VISIBLE;
-		sheet.findViewById(R.id.sheet_seen_head).setVisibility(visibility);
-		sheet.findViewById(R.id.sheet_seen_scroll).setVisibility(visibility);
+		find(R.id.sheet_seen_head).setVisibility(visibility);
+		find(R.id.sheet_seen_scroll).setVisibility(visibility);
 		if (same(opened, shown)) {
 			return;
 		}

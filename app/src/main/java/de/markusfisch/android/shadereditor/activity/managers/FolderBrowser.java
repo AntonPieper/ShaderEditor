@@ -14,6 +14,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.os.BundleCompat;
 import androidx.core.view.OneShotPreDrawListener;
+import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
@@ -50,6 +51,7 @@ import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.Breadcrumbs;
 import de.markusfisch.android.shadereditor.widget.KeptFocusLayout;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 /**
  * One column of levels, the path to the level shown on top: folders go
@@ -125,6 +127,9 @@ final class FolderBrowser {
 	private final View header;
 	private final View hairline;
 	private final View lists;
+	// SPIKE. What the lists are part of in the open sheet, or null.
+	@Nullable
+	private final SheetPage page;
 	// What stands under the header and moves as that grows: the lists, or
 	// the frame around them that reads them again when pulled down.
 	private final View below;
@@ -202,8 +207,12 @@ final class FolderBrowser {
 		below = lists.getParent() instanceof SwipeRefreshLayout frame
 				? frame
 				: lists;
+		page = view.findViewById(R.id.sheet_page);
 		list = initList(R.id.navigation_list);
 		nextList = initList(R.id.navigation_list_next);
+		if (page != null) {
+			page.show(list, true, false);
+		}
 		search = view.findViewById(R.id.navigation_search) != null
 				? new GoToFile(view, holds, handler, this)
 				: null;
@@ -400,7 +409,11 @@ final class FolderBrowser {
 
 	void toTop() {
 		pendingScroll = null;
-		list.scrollToPosition(0);
+		if (page != null) {
+			page.begin(list);
+		} else {
+			list.scrollToPosition(0);
+		}
 	}
 
 	/**
@@ -543,11 +556,18 @@ final class FolderBrowser {
 				grow(stood);
 			}
 		}
+		if (page != null) {
+			page.show(list, isTop(), slides);
+		}
 		if (focused) {
 			((KeptFocusLayout) list.getLayoutManager()).hold();
 		}
 		show();
-		list.scrollToPosition(0);
+		if (page != null) {
+			page.begin(list);
+		} else {
+			list.scrollToPosition(0);
+		}
 		if (!slides) {
 			return;
 		}
@@ -559,6 +579,9 @@ final class FolderBrowser {
 				.withEndAction(() -> {
 					out.setVisibility(View.GONE);
 					out.setTranslationX(0);
+					if (page != null) {
+						page.stands();
+					}
 				});
 	}
 
@@ -785,7 +808,9 @@ final class FolderBrowser {
 
 	@NonNull
 	static NavigationAdapter adapter(@NonNull RecyclerView list) {
-		return (NavigationAdapter) list.getAdapter();
+		return (NavigationAdapter) (list.getAdapter() instanceof
+				ConcatAdapter all ? all.getAdapters().get(1)
+				: list.getAdapter());
 	}
 
 	/** Where level is shown: the examples' files in their place. */
@@ -984,12 +1009,17 @@ final class FolderBrowser {
 		adapter.setHasStableIds(true);
 		recyclerView.setItemAnimator(null);
 		// A grid of one is the list.
-		GridLayoutManager layout = new KeptFocusLayout(recyclerView);
+		GridLayoutManager layout = page != null
+				? page.layout(recyclerView)
+				: new KeptFocusLayout(recyclerView);
+		int heads = page != null ? SheetPage.HEADS : 0;
 		GridLayoutManager.SpanSizeLookup spans =
 				new GridLayoutManager.SpanSizeLookup() {
 					@Override
 					public int getSpanSize(int position) {
-						return adapter.isTile(position)
+						int at = position - heads;
+						return at >= 0 && at < adapter.getItemCount() &&
+								adapter.isTile(at)
 								? 1
 								: layout.getSpanCount();
 					}
@@ -1000,7 +1030,9 @@ final class FolderBrowser {
 		layout.setSpanSizeLookup(spans);
 		recyclerView.setLayoutManager(layout);
 		recyclerView.addItemDecoration(new TileGaps());
-		recyclerView.setAdapter(adapter);
+		recyclerView.setAdapter(page != null
+				? page.around(recyclerView, adapter)
+				: adapter);
 		return recyclerView;
 	}
 

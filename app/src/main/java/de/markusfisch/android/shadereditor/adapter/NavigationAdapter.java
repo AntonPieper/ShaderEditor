@@ -63,6 +63,7 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.navigation.Tiles;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
+import de.markusfisch.android.shadereditor.widget.FixedPicture;
 import de.markusfisch.android.shadereditor.widget.HeldPictures;
 import de.markusfisch.android.shadereditor.widget.TilePlace;
 
@@ -465,7 +466,13 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		for (Map.Entry<RowHolder, List<Decoded>> waits : wanted.entrySet()) {
 			if (waits.getValue().contains(picture)) {
 				RowHolder row = waits.getKey();
-				row.bind(row.item);
+				if (row.picture instanceof FixedPicture fixed) {
+					// The words stay: set again they are laid out again.
+					fixed.change(() -> row.bindPicture(row.item,
+							row.item.row().picture()));
+				} else {
+					row.bind(row.item);
+				}
 			}
 		}
 	}
