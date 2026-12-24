@@ -756,6 +756,14 @@
 	<string name="passes_open_line">In Zeile %1$d öffnen</string>
 	<string name="passes_quality_label">Qualität</string>
 	<string name="passes_quality_spoken">Qualität, %1$s, %2$d mal %3$d</string>
+	<string name="passes_gpu_label">GPU-Zeit</string>
+	<string name="passes_gpu_of">%1$s von %2$s ms</string>
+	<string name="passes_gpu_of_spoken">%1$s von %2$s Millisekunden</string>
+	<string name="passes_gpu_unavailable">auf diesem Gerät nicht verfügbar</string>
+	<string name="passes_time">%1$s ms</string>
+	<string name="passes_time_spoken">%1$s Millisekunden pro Frame</string>
+	<string name="passes_time_none">wird gerade nicht gezeichnet</string>
+	<string name="passes_time_unknown">Zeit nicht bekannt</string>
 	<string name="passes_size_chip">Größe %1$s</string>
 	<string name="passes_size_chip_spoken">%1$s, %2$d mal %3$d</string>
 	<string name="passes_size_fixed">Feste Größe</string>

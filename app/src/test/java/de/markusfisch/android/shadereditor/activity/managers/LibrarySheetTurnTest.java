@@ -207,6 +207,22 @@ public class LibrarySheetTurnTest {
 		assertFalse(new File(folder, "soft").exists());
 	}
 
+	@Test
+	public void noSheetComesUpForAFileThatWasGoneAndIsBack()
+			throws IOException {
+		ask();
+		String key = files().key();
+		Bundle state = leave();
+		assertTrue(new File(folder, "main.frag").delete());
+		again(state);
+		work();
+		write("main.frag", CODE);
+		files().open(key, path("main.frag"), false);
+		work();
+		assertEquals(path("main.frag"), files().file().getPath());
+		assertTrue(sheet() == null || !sheet().isShowing());
+	}
+
 	// A Move tapped on a sheet that was then refused must not run once the
 	// functions are there again.
 	@Test

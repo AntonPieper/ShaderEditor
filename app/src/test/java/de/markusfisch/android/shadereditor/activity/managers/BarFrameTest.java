@@ -20,6 +20,7 @@ import android.view.inputmethod.ExtractedTextRequest;
 import android.widget.TextView;
 
 import androidx.core.view.GravityCompat;
+import androidx.core.widget.NestedScrollView;
 import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
@@ -227,6 +228,39 @@ public class BarFrameTest {
 		assertEquals(closedTop(), view(R.id.shader_sheet).getTop());
 		assertEquals(height, code.getHeight());
 		assertEquals(40, caret(code));
+	}
+
+	// What scrolled may end, and a finger go, before the sheet has gone a
+	// pixel: for the behaviour that is an open one.
+	@Test
+	public void itClosesAsAFlingEnds() {
+		openSheet();
+		NestedScrollView scroll = (NestedScrollView) view(R.id.sheet_scroll);
+		scroll.fling(1000);
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofSeconds(5));
+		sheet().close();
+		assertEquals(openTop(), view(R.id.shader_sheet).getTop());
+		scroll.computeScroll();
+		settle();
+		assertFalse(sheet().isOpen());
+		assertEquals(closedTop(), view(R.id.shader_sheet).getTop());
+	}
+
+	@Test
+	public void itClosesAsAFingerGoes() {
+		openSheet();
+		View root = screen.get().getWindow().getDecorView();
+		int[] at = new int[2];
+		view(R.id.sheet_name).getLocationInWindow(at);
+		long down = SystemClock.uptimeMillis();
+		touch(root, down, MotionEvent.ACTION_DOWN, at[0] + 5, at[1] + 5);
+		screen.get().getOnBackPressedDispatcher().onBackPressed();
+		assertEquals(openTop(), view(R.id.shader_sheet).getTop());
+		touch(root, down, MotionEvent.ACTION_UP, at[0] + 5, at[1] + 5);
+		settle();
+		assertFalse(sheet().isOpen());
+		assertEquals(closedTop(), view(R.id.shader_sheet).getTop());
 	}
 
 	@Test

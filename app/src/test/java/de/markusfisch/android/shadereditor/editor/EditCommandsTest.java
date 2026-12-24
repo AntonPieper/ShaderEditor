@@ -259,6 +259,72 @@ public class EditCommandsTest {
 	}
 
 	@Test
+	public void enterGoesOnADocComment() {
+		assertEnter("\t/// a\n\t/// |\nb", "\t/// a|\nb");
+		assertEnter("/// a\n/// |", "/// a|");
+		assertEnter("//! a\n//! |", "//! a|");
+		// An operator at its end is a word.
+		assertEnter("/// a *\n/// |", "/// a *|");
+		assertEnter("/// a\n///| b", "/// a| b");
+		assertEnter("/// a \n/// |b", "/// a |b");
+		assertEnter("/// a\n/// |d", "/// a^bc|d");
+	}
+
+	@Test
+	public void enterEndsADocCommentWithoutWords() {
+		assertEnter("/// a\n|\nb", "/// a\n/// |\nb");
+		assertEnter("\t|\nb", "\t///|\nb");
+		assertEnter("\t|", "\t/// | \t");
+	}
+
+	@Test
+	public void enterLeavesOtherCommentsAlone() {
+		assertEnter("// a\n|", "// a|");
+		assertEnter("//// a\n|", "//// a|");
+		assertEnter("a; /// b\n|", "a; /// b|");
+		assertEnter("\n|/// a", "|/// a");
+		assertEnter("/* a\n * b\n |", "/* a\n * b|");
+		// A product over two lines, below a block too.
+		assertEnter("a\n\t* b\n\t|", "a\n\t* b|");
+		assertEnter("/** a */\n* b\n|", "/** a */\n* b|");
+	}
+
+	@Test
+	public void enterGoesOnABlock() {
+		assertEnter("\t/**\n\t * |", "\t/**|");
+		assertEnter("/** a\n * |\n */", "/** a|\n */");
+		assertEnter("/**\n * a\n * |", "/**\n * a|");
+		assertEnter("/**\n *\n * a\n *| b", "/**\n *\n * a| b");
+		assertEnter("/**\n * a\n |", "/**\n * a\n * |");
+		assertEnter("/**\n * a */\n |", "/**\n * a */|");
+		assertEnter("/**\n */\n |", "/**\n */|");
+	}
+
+	@Test
+	public void oneUndoTakesBackOneEnterInADocComment() {
+		Document document = new Document(Text.EMPTY, () -> 0);
+		EditCommands commands = new EditCommands(document);
+		document.type(0, 0, Text.of("/// a"));
+		commands.enter();
+		commands.enter();
+		assertEquals("/// a\n|", stateOf(document));
+		document.undo();
+		assertEquals("/// a\n/// |", stateOf(document));
+		document.undo();
+		assertEquals("/// a|", stateOf(document));
+		document.redo();
+		assertEquals("/// a\n/// |", stateOf(document));
+	}
+
+	private static void assertEnter(String expected, String state) {
+		Document document = documentOf(state);
+		new EditCommands(document).enter();
+		assertEquals(expected, stateOf(document));
+		document.undo();
+		assertEquals(state, stateOf(document));
+	}
+
+	@Test
 	public void tabInsertsALevelAtTheCaret() {
 		Document document = documentOf("a|b");
 		EditCommands commands = new EditCommands(document);

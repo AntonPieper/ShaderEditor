@@ -75,23 +75,47 @@
 					android:visibility="gone" />
 			</LinearLayout>
 
-			<!-- The size, plain text with an arrow, a menu of the sizes; its 48 dp
-				touch target is not drawn, and it is level with the name. -->
-			<androidx.appcompat.widget.AppCompatTextView
-				android:id="@+id/pass_size"
+			<!-- The size, plain text with an arrow, a menu of the sizes, and
+				under it what the pass costs, after a mark in the colour of
+				its part of the bar. The 48 dp touch target of the size
+				is not drawn and holds the time too; the sheet raises its text
+				while there is one. -->
+			<FrameLayout
+				android:id="@+id/pass_end"
 				android:layout_width="wrap_content"
-				android:layout_height="48dp"
+				android:layout_height="wrap_content"
 				android:layout_marginStart="8dp"
 				android:layout_marginTop="-2dp"
-				android:background="?attr/selectableItemBackgroundBorderless"
-				android:drawableEnd="@drawable/ic_arrow_drop_down"
-				android:fontFeatureSettings="tnum"
-				android:gravity="center_vertical"
-				android:minWidth="48dp"
-				android:textAppearance="?attr/textAppearanceBodyMedium"
-				android:textColor="@color/pass_line"
-				android:visibility="gone"
-				app:drawableTint="@color/pass_line" />
+				android:minHeight="48dp">
+
+				<androidx.appcompat.widget.AppCompatTextView
+					android:id="@+id/pass_size"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:background="?attr/selectableItemBackgroundBorderless"
+					android:drawableEnd="@drawable/ic_arrow_drop_down_small"
+					android:fontFeatureSettings="tnum"
+					android:gravity="center_vertical"
+					android:minWidth="48dp"
+					android:minHeight="48dp"
+					android:textAppearance="?attr/textAppearanceBodyMedium"
+					android:textColor="@color/pass_line"
+					android:visibility="gone"
+					app:drawableTint="@color/pass_line" />
+
+				<TextView
+					android:id="@+id/pass_time"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:layout_gravity="bottom|end"
+					android:layout_marginBottom="4dp"
+					android:drawablePadding="6dp"
+					android:fontFeatureSettings="tnum"
+					android:importantForAccessibility="no"
+					android:maxLines="1"
+					android:textAppearance="?attr/textAppearanceBodyMedium"
+					android:visibility="gone" />
+			</FrameLayout>
 
 			<ImageView
 				android:id="@+id/pass_runs"

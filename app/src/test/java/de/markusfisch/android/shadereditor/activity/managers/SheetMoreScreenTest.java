@@ -533,6 +533,24 @@ public class SheetMoreScreenTest {
 		assertFalse(sheet().isOpen());
 	}
 
+	// The first frame may be drawn before the sheet has gone a pixel.
+	@Test
+	public void theArrowClosesWhateverTheFirstFrameFinds() {
+		launch("kit/a.frag");
+		int bar = view(R.id.shader_sheet).getTop();
+		openSheet();
+		int open = view(R.id.shader_sheet).getTop();
+		scroll().scrollTo(0, 300);
+		settle();
+		view(R.id.sheet_close).performClick();
+		assertEquals(open, view(R.id.shader_sheet).getTop());
+		scroll().computeScroll();
+		settle();
+		assertFalse(sheet().isOpen());
+		assertEquals(bar, view(R.id.shader_sheet).getTop());
+		assertEquals(0, scroll().getRoom());
+	}
+
 	@Test
 	public void theListComesFromTheMiddleAndTheRestIsBackAtItsTop() {
 		launch("kit/a.frag");

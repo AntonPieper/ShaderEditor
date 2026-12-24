@@ -56,6 +56,12 @@ public class ClosingIndentTest {
 	}
 
 	@Test
+	public void aBraceInADocCommentDoesNotPair() {
+		assertEquals("a {\n/** } `}` */\n}|",
+				typed("a {\n/** } `}` */\n\t|", "}"));
+	}
+
+	@Test
 	public void onlyTheFirstThingInTheLineCounts() {
 		assertEquals("a {\n\tb;}|", typed("a {\n\tb;|", "}"));
 	}
