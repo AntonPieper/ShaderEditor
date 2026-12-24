@@ -1,11 +1,15 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
+import android.service.chooser.ChooserAction;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
@@ -14,6 +18,7 @@ import androidx.annotation.Nullable;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.activity.LoadSampleActivity;
+import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.activity.PreferencesActivity;
 import de.markusfisch.android.shadereditor.activity.PreviewActivity;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -21,6 +26,10 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.Message;
 
 public class NavigationManager {
+	/** What the button in Android's sheet starts the main screen with. */
+	static final String SHARE_MORE = MainActivity.class.getName() +
+			".SHARE_MORE";
+
 	@NonNull
 	private final Activity activity;
 
@@ -112,26 +121,43 @@ public class NavigationManager {
 		return shader;
 	}
 
-	public void shareShader(String shader) {
+	public void shareShader(String shader, @Nullable Bundle more) {
 		share(new Intent(Intent.ACTION_SEND)
 				.setType("text/plain")
-				.putExtra(Intent.EXTRA_TEXT, withTabs(shader)));
+				.putExtra(Intent.EXTRA_TEXT, withTabs(shader)), more);
 	}
 
 	/** Let the app chosen, and no other, read the archive at uri. */
-	public void shareArchive(@NonNull Uri uri) {
+	public void shareArchive(@NonNull Uri uri, @Nullable Bundle more) {
 		Intent intent = new Intent(Intent.ACTION_SEND)
 				.setType("application/zip")
 				.putExtra(Intent.EXTRA_STREAM, uri)
 				.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 		// The grant goes by this, also through the chooser.
 		intent.setClipData(ClipData.newRawUri(null, uri));
-		share(intent);
+		share(intent, more);
 	}
 
-	private void share(@NonNull Intent intent) {
-		activity.startActivity(Intent.createChooser(intent,
-				activity.getString(R.string.share_shader)));
+	// more: what the button to choose more files, which Android has from 14
+	// on, starts the main screen with, or null for no button.
+	private void share(@NonNull Intent intent, @Nullable Bundle more) {
+		Intent chooser = Intent.createChooser(intent,
+				activity.getString(R.string.share_shader));
+		if (more != null && Build.VERSION.SDK_INT >=
+				Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+			chooser.putExtra(Intent.EXTRA_CHOOSER_CUSTOM_ACTIONS,
+					new ChooserAction[]{new ChooserAction.Builder(
+							Icon.createWithResource(activity, R.drawable.ic_add),
+							activity.getString(R.string.share_more_files),
+							PendingIntent.getActivity(activity, 0,
+									new Intent(activity, MainActivity.class)
+											.setAction(SHARE_MORE)
+											.putExtras(more),
+									PendingIntent.FLAG_UPDATE_CURRENT |
+											PendingIntent.FLAG_IMMUTABLE))
+							.build()});
+		}
+		activity.startActivity(chooser);
 	}
 
 	private void tryStartActivity(Intent intent) {

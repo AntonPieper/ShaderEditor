@@ -124,12 +124,13 @@ public class LibraryTest {
 		assertNull(library.setPreview(sky, "r", Pictures.png(8)));
 		FileTexts.Kept kept = library.kept();
 
-		Runnable back = kept.keep(sky);
-		assertTrue(kept.follow(new Journal.Move(sky, null)));
+		Journal.Move aside = Asides.of(sky);
+		Journal.Move back = new Journal.Move(aside.to(), sky);
+		assertTrue(kept.follow(aside));
 		assertEquals(1f, library.settings().quality(sky), 0f);
 		assertNull(library.settings().template());
 		assertNull(library.previews().get(sky));
-		back.run();
+		assertTrue(kept.follow(back));
 
 		assertEquals(.5f, library.settings().quality(sky), 0f);
 		assertEquals(30, library.settings().frameRateLimit(sky));
@@ -139,10 +140,9 @@ public class LibraryTest {
 		assertEquals(.25f, library.settings().quality(sea), 0f);
 
 		// A template chosen since stays.
-		back = kept.keep(sky);
-		assertTrue(kept.follow(new Journal.Move(sky, null)));
+		assertTrue(kept.follow(aside));
 		assertTrue(library.settings().setTemplate(sea));
-		back.run();
+		assertTrue(kept.follow(back));
 		assertEquals(sea, library.settings().template());
 	}
 

@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.Arrays;
 import java.util.List;
@@ -53,6 +54,10 @@ final class PassSchedule {
 	// By pass: the locations of its out variables that are read, as bits.
 	@NonNull
 	private final int[] locations;
+	// By pass and location: the last pass of a frame that reads it, as an
+	// index of the plan; null for one that keeps its picture.
+	@NonNull
+	private final int[][] until;
 
 	private PassSchedule(
 			@NonNull int[] frame,
@@ -66,7 +71,8 @@ final class PassSchedule {
 			@NonNull boolean[] turns,
 			@NonNull boolean[] looped,
 			@NonNull boolean[] alternates,
-			@NonNull int[] locations) {
+			@NonNull int[] locations,
+			@NonNull int[][] until) {
 		this.frame = frame;
 		this.reset = reset;
 		this.target = target;
@@ -79,6 +85,7 @@ final class PassSchedule {
 		this.looped = looped;
 		this.alternates = alternates;
 		this.locations = locations;
+		this.until = until;
 	}
 
 	// A plan that lists a pass before one whose current
@@ -215,7 +222,54 @@ final class PassSchedule {
 		}
 		return new PassSchedule(order(passes), reset, target, history,
 				initialized, drawnOnReset, drawing, textures, turns,
-				looped, alternates, locations);
+				looped, alternates, locations,
+				until(plan, history, drawnOnReset, readOnReset, locations));
+	}
+
+	// A past, what a reset draws or reads, what is held by fps=, and a loop,
+	// whose picture goes along with the state, are kept, and so is the
+	// running picture. What that reads stays to the end of the frame: it
+	// may be drawn once more (PlanRuntime.keepPicture).
+	@NonNull
+	private static int[][] until(@NonNull RenderPlan plan,
+			@NonNull boolean[] history, @NonNull boolean[] drawnOnReset,
+			@NonNull boolean[] readOnReset, @NonNull int[] locations) {
+		var passes = plan.passes();
+		var until = new int[passes.size()][];
+		for (int i = 0; i < until.length; ++i) {
+			var pass = passes.get(i);
+			if (pass.perFrame() && !history[i] && !drawnOnReset[i] &&
+					!readOnReset[i] && pass.loop() == null &&
+					pass.target().fps() == 0 && i != plan.output()) {
+				until[i] = new int[Integer.SIZE -
+						Integer.numberOfLeadingZeros(locations[i])];
+				Arrays.fill(until[i], i);
+			}
+		}
+		for (int i = 0; i < until.length; ++i) {
+			// A loop reads it in every turn.
+			int last = i == plan.output() ? until.length : i;
+			while (last + 1 < until.length && passes.get(i).takesTurnsWith(
+					passes.get(last + 1))) {
+				++last;
+			}
+			for (var input : passes.get(i).inputs()) {
+				int producer = producer(input);
+				if (producer > -1 && until[producer] != null) {
+					int location = input.source().output();
+					until[producer][location] = Math.max(
+							until[producer][location], last);
+				}
+			}
+		}
+		return until;
+	}
+
+	// By location, the last pass of a frame that reads the one at pass, or
+	// null where its picture is kept.
+	@Nullable
+	int[] until(int pass) {
+		return until[pass];
 	}
 
 	// Drawn as an initial shader, which reads every pass as it starts: its

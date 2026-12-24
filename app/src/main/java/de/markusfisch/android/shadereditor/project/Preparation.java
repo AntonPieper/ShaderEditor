@@ -308,8 +308,14 @@ public record Preparation(
 		ProjectParseResult<ProjectManifest> own =
 				path.equals(ProjectManifest.FILE)
 						? top : readManifest(files, path);
-		ProjectDiagnostic problem = own != null && own.isSuccess()
-				? own.value().problem() : null;
+		// The top's manifest that is not valid stops the build, and is told
+		// there; one below only goes unread, which is told as a warning.
+		ProjectDiagnostic problem = own == null ? null
+				: own.isSuccess() ? own.value().problem()
+				: path.equals(ProjectManifest.FILE) ? null
+				: new ProjectDiagnostic(ProjectDiagnostic.Severity.WARNING,
+						own.diagnostic().message(), path,
+						own.diagnostic().line());
 		return problem == null ? null : new ProjectDiagnostic(
 				problem.severity(), problem.message(), path, problem.line());
 	}
@@ -376,13 +382,7 @@ public record Preparation(
 								: Source.image(start.image()),
 						start.said().file(), start.said().line()));
 			}
-			HostDirective.Output said = node.source.said().get(0);
-			passes.add(new RenderPlan.Pass(self, inputs,
-					RenderPlan.Target.of(node.source.target(),
-							node.source.outputs().isEmpty()
-									? node.source.format(0)
-									: HostDirective.Format.RGBA8,
-							said != null ? said.line() : 0, node.file),
+			passes.add(new RenderPlan.Pass(self, inputs, target(node),
 					starts, node.history, node.perFrame,
 					node.vertex != null ? node.vertex.draw() : null,
 					node.loop));
@@ -397,6 +397,16 @@ public record Preparation(
 				: new RenderPlan(programs, passes, index.get(graph.entry),
 						reset, graph.controls, orientation(graph.entry),
 						sound);
+	}
+
+	private static RenderPlan.Target target(PassGraph.Node node) {
+		HostDirective.Output said = node.source.said().get(0);
+		return RenderPlan.Target.of(node.source.target(),
+				node.source.outputs().isEmpty()
+						? node.source.format(0)
+						: HostDirective.Format.RGBA8,
+				said != null ? said.line() : 0, node.file,
+				node.sized != null ? target(node.sized) : null);
 	}
 
 	// Only the running file's line says it.

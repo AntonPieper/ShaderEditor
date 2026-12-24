@@ -7,6 +7,7 @@ import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -15,6 +16,7 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
@@ -43,6 +45,7 @@ import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.ControlPanel;
 
 /**
  * Every point of the picture belongs to the shader: the toolbar, code,
@@ -95,6 +98,8 @@ public final class FullScreen {
 		// The code had the keyboard, or only the focus, when it went.
 		boolean typing;
 		boolean focused;
+		// What else had it, as the button that led here, by its id.
+		int focus = View.NO_ID;
 		// What the shader that runs says, also while nothing runs yet
 		// after a turn.
 		@Nullable
@@ -107,6 +112,7 @@ public final class FullScreen {
 	private final View bar;
 	private final View barsGround;
 	private final View leave;
+	private final View adjust;
 	private final TextView status;
 	private final Button open;
 	private final Button action;
@@ -114,6 +120,7 @@ public final class FullScreen {
 	private final State state;
 	private final WindowInsetsControllerCompat bars;
 	private final Runnable limitPicture;
+	private final Runnable toggleAdjust;
 	private Runnable showError = () -> {
 	};
 	// Over everything else, which cannot be open while the picture is
@@ -133,18 +140,23 @@ public final class FullScreen {
 	// When a button of the bar was tapped, 0 for never.
 	private long tappedAt;
 	@Nullable
+	private Runnable afterFirst;
+	@Nullable
 	private CharSequence rate;
 
 	public FullScreen(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editorFragment,
-			@NonNull Runnable limitPicture) {
+			@NonNull Runnable limitPicture,
+			@NonNull Runnable toggleAdjust) {
 		this.activity = activity;
 		this.editorFragment = editorFragment;
 		this.limitPicture = limitPicture;
+		this.toggleAdjust = toggleAdjust;
 		picture = activity.findViewById(R.id.preview);
 		bar = activity.findViewById(R.id.full_screen_bar);
 		barsGround = groundBars();
 		leave = bar.findViewById(R.id.full_screen_leave);
+		adjust = bar.findViewById(R.id.full_screen_adjust);
 		status = bar.findViewById(R.id.full_screen_status);
 		open = bar.findViewById(R.id.full_screen_open);
 		action = bar.findViewById(R.id.full_screen_action);
@@ -152,6 +164,8 @@ public final class FullScreen {
 		leave.setOnClickListener(v -> end());
 		ViewCompat.setTooltipText(leave,
 				activity.getText(R.string.full_screen_end));
+		adjust.setOnClickListener(v -> toggleAdjust.run());
+		ViewCompat.setTooltipText(adjust, activity.getText(R.string.adjust));
 		ViewCompat.setAccessibilityPaneTitle(bar,
 				activity.getText(R.string.full_screen));
 		watchTouches();
@@ -310,13 +324,16 @@ public final class FullScreen {
 	}
 
 	/**
-	 * Back, or Escape where {@code byKey}: call the bar, or leave where it
-	 * is there.
+	 * Back, or Escape where {@code byKey}: close the panel of controls,
+	 * else call the bar, or leave where it is there.
 	 */
-	// A screen reader is taken to the bar it asked for, only then.
-	@SuppressLint("AccessibilityFocus")
 	public void back(boolean byKey) {
 		if (!state.active) {
+			return;
+		}
+		if (state.bar.isAside()) {
+			toggleAdjust.run();
+			focus(adjust, byKey);
 			return;
 		}
 		if (!state.bar.call()) {
@@ -325,18 +342,65 @@ public final class FullScreen {
 		}
 		ShaderEditorApp.preferences.setFullScreenBarCalled();
 		showBar();
-		// Keys and a screen reader go to it, once it is laid out.
+		focus(leave, byKey);
+	}
+
+	// Keys and a screen reader go to it, once it is laid out: a screen
+	// reader is taken only to what it asked for. Not to a button that is
+	// gone by then, as Full screen or the bar may be: Android would.
+	@SuppressLint("AccessibilityFocus")
+	private void focus(@NonNull View button, boolean byKey) {
 		bar.post(() -> {
+			if (!button.isShown()) {
+				return;
+			}
 			// Escape, unlike Tab, leaves the window in touch mode, which
 			// refuses focus to a button. Back by touch must not end it.
 			if (byKey) {
-				leave.requestFocusFromTouch();
+				button.requestFocusFromTouch();
 			} else {
-				leave.requestFocus();
+				button.requestFocus();
 			}
-			leave.performAccessibilityAction(
+			button.performAccessibilityAction(
 					AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
 		});
+	}
+
+	/**
+	 * Take whether the panel of controls is open: the bar stands aside for
+	 * it, so that nothing else is over the picture.
+	 */
+	public void setAdjusting(boolean open) {
+		if (open == state.bar.isAside()) {
+			return;
+		}
+		state.bar.setAside(open);
+		if (state.active) {
+			showBar();
+			if (!open) {
+				focus(adjust, false);
+			}
+		}
+	}
+
+	/**
+	 * Let panel stand over the picture until it closes, out of the layout
+	 * that is hidden, and below the place of the bar, which an error brings.
+	 */
+	public void lift(@NonNull ControlPanel panel) {
+		ViewGroup content = (ViewGroup) bar.getParent();
+		var params = new FrameLayout.LayoutParams(
+				ViewGroup.LayoutParams.MATCH_PARENT,
+				ViewGroup.LayoutParams.WRAP_CONTENT,
+				Gravity.BOTTOM | Gravity.END);
+		params.topMargin = ((ViewGroup.MarginLayoutParams)
+				bar.getLayoutParams()).topMargin +
+				((View) leave.getParent()).getMinimumHeight();
+		panel.lift(content, content.indexOfChild(bar), params);
+		// A screen reader hears that it is there; keys go on in it.
+		ViewCompat.setAccessibilityPaneTitle(panel,
+				activity.getText(R.string.adjust));
+		panel.post(panel::requestFocus);
 	}
 
 	/**
@@ -379,6 +443,8 @@ public final class FullScreen {
 		CodeView code = editorFragment.findableCode();
 		state.focused = code != null && code.hasFocus();
 		state.typing = state.focused && SoftKeyboard.isOpen(code);
+		View focus = screen().findFocus();
+		state.focus = focus != null ? focus.getId() : View.NO_ID;
 		SoftKeyboard.hide(activity, screen());
 		state.active = true;
 		state.bar.enter(ShaderEditorApp.preferences.fullScreenBarCalled());
@@ -388,10 +454,25 @@ public final class FullScreen {
 		}
 	}
 
+	/**
+	 * As {@link #start()}, for somebody who did not ask for it: the bar
+	 * with the way out is there. Afterwards runs once it ended, unless a
+	 * turn came between.
+	 */
+	public void startFirst(@NonNull Runnable afterwards) {
+		start();
+		state.bar.enter(false);
+		showBar();
+		afterFirst = afterwards;
+	}
+
 	/** Give back what was in sight. */
 	public void end() {
 		if (!state.active) {
 			return;
+		}
+		if (state.bar.isAside()) {
+			toggleAdjust.run();
 		}
 		state.active = false;
 		holdOrientation();
@@ -415,10 +496,19 @@ public final class FullScreen {
 			// anything posted runs, and it saves whether the code had the
 			// focus.
 			editorFragment.focusCode();
+		} else if (state.focus != View.NO_ID) {
+			View focus = activity.findViewById(state.focus);
+			if (focus != null) {
+				focus.requestFocus();
+			}
 		}
 		if (state.typing) {
 			// Once the code is laid out again.
 			screen().post(editorFragment::showKeyboard);
+		}
+		if (afterFirst != null) {
+			afterFirst.run();
+			afterFirst = null;
 		}
 	}
 
