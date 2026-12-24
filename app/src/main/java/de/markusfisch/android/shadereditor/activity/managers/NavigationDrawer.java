@@ -355,7 +355,7 @@ public class NavigationDrawer implements ShaderList {
 					@Override
 					public void share(@NonNull String key,
 							@NonNull ProjectPath folder) {
-						host.onShareFolder(key, folder);
+						shareFolder(key, folder);
 					}
 
 					@Override
@@ -2193,7 +2193,7 @@ public class NavigationDrawer implements ShaderList {
 			} else if (action == Row.Action.SHARE &&
 					row.actions().contains(Row.Action.REMOVE)) {
 				// A folder opened from elsewhere, told by its key.
-				host.onShareFolder(row.key(), null);
+				shareFolder(row.key(), null);
 			} else if (action == Row.Action.INSERT) {
 				imageSheets.insert(browser.folder(), row);
 			} else {
@@ -2571,6 +2571,13 @@ public class NavigationDrawer implements ShaderList {
 
 	private void close() {
 		drawerLayout.closeDrawer(drawer);
+	}
+
+	// It opens again where it was left.
+	private void shareFolder(@NonNull String key,
+			@Nullable ProjectPath folder) {
+		close();
+		host.onShareFolder(key, folder);
 	}
 
 	// The drawer layout moves out from under the toolbar and holds the
