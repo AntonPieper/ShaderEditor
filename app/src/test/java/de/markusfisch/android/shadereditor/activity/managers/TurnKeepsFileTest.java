@@ -39,6 +39,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
@@ -122,6 +123,30 @@ public class TurnKeepsFileTest {
 				assertShows(document());
 				assertEquals(visible, editor().isCodeVisible());
 			}
+		}
+	}
+
+	@Test
+	public void aShaderThatWasNotMovedStaysWithItsHiddenCode() {
+		DataSource data = field(library(), "dataSource");
+		long id = data.shader.insertShader(CODE, "Old one", null, .5f);
+		ShaderManager shaders = field(library(), "shaderManager");
+		shaders.selectShader(id);
+		work();
+		assertSame(shaders, library().open());
+		if (editor().isCodeVisible()) {
+			library().toggleCode();
+		}
+		hold();
+		for (int i = 0; i < 2; ++i) {
+			screen.recreate();
+			shaders = field(library(), "shaderManager");
+			assertSame(shaders, library().open());
+			assertEquals(id, shaders.getSelectedShaderId());
+			assertEquals("Old one", title());
+			assertEquals(.5f, shaders.getQuality(), 0f);
+			assertEquals(CODE.trim(), editor().getText().trim());
+			assertFalse(editor().isCodeVisible());
 		}
 	}
 

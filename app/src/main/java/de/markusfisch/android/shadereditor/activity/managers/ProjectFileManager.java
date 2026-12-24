@@ -284,9 +284,6 @@ public final class ProjectFileManager {
 		// Showing may drop the file left from memory.
 		keepPlace();
 		Document document = project.show(path);
-		if (document == null) {
-			return false;
-		}
 		++asked;
 		line = 0;
 		arrived();
