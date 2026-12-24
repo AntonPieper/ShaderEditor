@@ -848,7 +848,12 @@ public final class Projects {
 			List<Seen> shown = new ArrayList<>();
 			for (Seen one : opened.subList(0,
 					Math.min(OpenTimes.MOST, opened.size()))) {
-				Previews.Picture picture = previews(one.id).get(one.path);
+				// Its folder may have left the list meanwhile.
+				PictureStore store = store(one.id);
+				if (store == null) {
+					continue;
+				}
+				Previews.Picture picture = Previews.of(store).get(one.path);
 				shown.add(new Seen(one.id, one.path, one.opened, one.order,
 						one.kind,
 						one.name, picture != null ? picture.png() : null));

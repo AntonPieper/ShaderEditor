@@ -32,6 +32,7 @@ import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
@@ -260,6 +261,84 @@ public class LastOpenedScreenTest {
 		until(() -> places.find(key) != null);
 		tap("theirs.frag");
 		assertEquals(Boolean.TRUE, single[0]);
+	}
+
+	// A folder leaves the list on the queue while READER reads.
+	@Test
+	public void aFolderRemovedWhileTheListIsReadEndsNothing()
+			throws Exception {
+		File base = RuntimeEnvironment.getApplication()
+				.getExternalFilesDir(null);
+		List<Throwable> died = Collections.synchronizedList(
+				new ArrayList<>());
+		Thread.UncaughtExceptionHandler was =
+				Thread.getDefaultUncaughtExceptionHandler();
+		Thread.setDefaultUncaughtExceptionHandler((t, e) -> died.add(e));
+		try {
+			for (int round = 0; round < 15 && died.isEmpty(); ++round) {
+				List<String> keys = new ArrayList<>();
+				for (int i = 0; i < 20; ++i) {
+					String key = elsewhere(new File(base,
+							"r" + round + "f" + i));
+					new Projects(screen.get()).noteOpened(key,
+							ProjectPath.of("theirs.frag"));
+					keys.add(key);
+				}
+				work();
+				new Projects(screen.get()).lastOpened(read -> {
+				});
+				for (String key : keys) {
+					new Projects(screen.get()).remove(key, gone -> {
+					});
+				}
+				work();
+			}
+		} finally {
+			Thread.setDefaultUncaughtExceptionHandler(was);
+		}
+		assertEquals(List.of(), died);
+	}
+
+	// Renamed in the drawer, which stays open: walk row 3.
+	@Test
+	public void aRenamedShaderKeepsItsPlaceWhileTheDrawerIsOpen()
+			throws Exception {
+		new File(folder, "a.frag").setLastModified(1000000);
+		for (String name : new String[]{"b.frag", "c.frag", "d.frag"}) {
+			write(name, CODE);
+		}
+		screen.pause().stop().destroy();
+		screen = screens.build(MainActivity.class).setup().visible();
+		Screens.awaitFirstFile(screen);
+		work();
+		tap("a.frag");
+		tap("b.frag");
+		((DrawerLayout) screen.get().findViewById(R.id.drawer_layout))
+				.openDrawer(screen.get().findViewById(
+						R.id.navigation_drawer), false);
+		work();
+		boolean[] done = {false};
+		files().file().getProject().rename(ProjectPath.of("a.frag"),
+				ProjectPath.of("renamed.frag"), moved -> done[0] = true);
+		until(() -> done[0]);
+		drawer().reread(libraryKey());
+		work();
+		List<String> now = first();
+		assertEquals("renamed.frag", now.get(1));
+	}
+
+	private List<String> first() {
+		FolderBrowser browser =
+				ReflectionHelpers.getField(drawer(), "browser");
+		List<String> names = new ArrayList<>();
+		for (var section : browser.listing().sections()) {
+			if (section.leadsToAll()) {
+				for (var row : section.rows()) {
+					names.add(row.name());
+				}
+			}
+		}
+		return names;
 	}
 
 	private String elsewhere(File dir) throws IOException {

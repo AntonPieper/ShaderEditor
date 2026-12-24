@@ -921,6 +921,8 @@ public class NavigationDrawer implements ShaderList {
 			folder.deed();
 			reread();
 		}
+		// What was renamed or deleted has its new name in Last opened.
+		loadRecent();
 	}
 
 	/** The pictures of the examples are kept now, see ExamplePictures. */
@@ -1978,6 +1980,7 @@ public class NavigationDrawer implements ShaderList {
 			folder.deed();
 			folder.reread(Item.Place.file(key, path.toString()).level());
 		}
+		loadRecent();
 	}
 
 	private boolean isScrolled() {
