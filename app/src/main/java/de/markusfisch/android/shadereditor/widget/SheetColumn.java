@@ -78,9 +78,13 @@ public final class SheetColumn extends LinearLayout {
 		NestedScrollView scroll = (NestedScrollView) getChildAt(0);
 		Rect at = new Rect(0, 0, field.getWidth(), field.getHeight());
 		content().offsetDescendantRectToMyCoords(field, at);
-		// The end, with the button, as far as the field stays in view.
-		int end = content().getHeight() - scroll.getHeight();
-		scroll.scrollTo(0, Math.max(0, Math.min(end, at.top)));
+		// With the button along, to the end, else only as far as the
+		// field needs, so that what says what this is stays; never past
+		// the field's top.
+		int to = foot.getParent() == this
+				? at.bottom - scroll.getHeight()
+				: content().getHeight() - scroll.getHeight();
+		scroll.scrollTo(0, Math.max(0, Math.min(to, at.top)));
 	}
 
 	private ViewGroup content() {

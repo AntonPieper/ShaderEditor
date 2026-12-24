@@ -354,7 +354,7 @@ public class LibAddTest {
 						"new_library.txt").toPath()), StandardCharsets.UTF_8),
 				new String(Files.readAllBytes(new File(raw,
 						"new_library_main.txt").toPath()),
-						StandardCharsets.UTF_8));
+						StandardCharsets.UTF_8).replace("%s", "glow"));
 		assertTrue(read("glow/main.frag")
 				.contains("#include \"glow.glsl\""));
 		assertEquals(List.of("glow/glow.glsl"),

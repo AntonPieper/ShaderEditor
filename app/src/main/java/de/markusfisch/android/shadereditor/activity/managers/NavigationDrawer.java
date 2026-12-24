@@ -93,6 +93,7 @@ import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
@@ -125,6 +126,9 @@ public class NavigationDrawer implements ShaderList {
 		boolean onOpenFile(@NonNull String key, @NonNull ProjectPath path,
 				boolean single, @Nullable Bundle from,
 				@Nullable OpenedFrom list);
+
+		/** Open the saved state at path of the folder key. */
+		void onOpenState(@NonNull String key, @NonNull ProjectPath path);
 
 		/** Open the file just made in a folder, to write in. */
 		void onOpenMade(@NonNull String key, @NonNull ProjectPath path);
@@ -1646,6 +1650,12 @@ public class NavigationDrawer implements ShaderList {
 			host.onOpenShader(shader);
 			close();
 			return;
+		} else if (item.row() != null && browser.folder() != null &&
+				item.row().kind() != Row.Kind.FOLDER &&
+				key.endsWith(FileKind.STATE)) {
+			host.onOpenState(browser.folder().key(),
+					ProjectPath.parse(key).value());
+			return;
 		} else if (item.row() != null && item.row().kind() == Row.Kind.TEXT &&
 				Readme.is(key.substring(key.lastIndexOf('/') + 1))) {
 			showReadme(browser.folder() != null && !isSearching()
@@ -2719,7 +2729,7 @@ public class NavigationDrawer implements ShaderList {
 		return browser.isSearching();
 	}
 
-	private void close() {
+	void close() {
 		drawerLayout.closeDrawer(drawer);
 	}
 

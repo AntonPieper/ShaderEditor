@@ -205,7 +205,7 @@ public record ProjectManifest(int projectVersion, ProjectPath entry,
 				member + text.substring(last.value.end);
 	}
 
-	private static String quoted(String text) {
+	static String quoted(String text) {
 		return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
 	}
 

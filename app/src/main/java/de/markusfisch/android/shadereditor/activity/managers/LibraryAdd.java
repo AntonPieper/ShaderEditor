@@ -59,6 +59,10 @@ public final class LibraryAdd {
 
 		/** Tell message: it was not made, or what to know of it. */
 		void onFailed(@NonNull String message);
+
+		/** No copy was made; {@link #onFailed} says why. */
+		default void onNotCopied() {
+		}
 	}
 
 	private final Context context;
@@ -174,6 +178,7 @@ public final class LibraryAdd {
 	}
 
 	void notCopied(@NonNull String problem) {
+		listener.onNotCopied();
 		tell(context.getString(R.string.copy_not_saved, problem));
 	}
 
