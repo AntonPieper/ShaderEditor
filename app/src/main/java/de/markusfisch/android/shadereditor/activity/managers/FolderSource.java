@@ -136,8 +136,9 @@ final class FolderSource {
 	}
 
 	// Where a tapped file's first bytes are read: never on the queue
-	// projects save on, nor behind the listings or the images.
-	static final Executor LOOKS = Executors.newCachedThreadPool(
+	// projects save on, nor behind the listings or the images. A test holds
+	// them back.
+	static Executor LOOKS = Executors.newCachedThreadPool(
 			job -> {
 				Thread thread = new Thread(job, "looks");
 				thread.setDaemon(true);
@@ -205,6 +206,9 @@ final class FolderSource {
 	private String problem;
 	private boolean opening;
 	private boolean closed;
+	// Counts the taps on its rows: a file read for one before the last does
+	// not open.
+	private int taps;
 	// Whether it lists the examples, assets of the app: nothing of them
 	// changes, so what was read of them stands, and reading them is not
 	// something to stop.
@@ -397,11 +401,12 @@ final class FolderSource {
 				}
 				// What it is comes from its bytes; its name only chose the
 				// icon.
+				int tap = taps;
 				Tap.of(row.kind(), false).read(in, path.value(), LOOKS,
-						handler::post, tap -> {
-					if (closed) {
+						handler::post, does -> {
+					if (closed || tap != taps) {
 						return;
-					} else if (tap == Tap.SHOW_IMAGE) {
+					} else if (does == Tap.SHOW_IMAGE) {
 						opener.image(level, row);
 					} else {
 						opener.open(path.value(), file);
@@ -420,6 +425,11 @@ final class FolderSource {
 						action);
 			}
 		};
+	}
+
+	/** A row was tapped: that is the tap that counts. */
+	void tapped() {
+		++taps;
 	}
 
 	void more(@NonNull Level level) {
