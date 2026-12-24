@@ -995,6 +995,9 @@ final class FolderBrowser {
 					public void onTap(@NonNull Item item) {
 						// The last tap is the one that counts.
 						++taps;
+						if (folder != null) {
+							folder.tapped();
+						}
 						switch (item.tap()) {
 							case ENTER -> enter(item.row());
 							case MORE -> {
