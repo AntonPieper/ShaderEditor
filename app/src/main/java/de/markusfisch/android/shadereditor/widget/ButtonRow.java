@@ -43,14 +43,26 @@ public final class ButtonRow extends LinearLayout {
 
 	/** How tall it is at width px, where it may stack. */
 	int heightAt(int width) {
+		int n = getChildCount();
+		int[] widths = new int[n];
+		int[] heights = new int[n];
+		for (int i = 0; i < n; ++i) {
+			widths[i] = getChildAt(i).getMeasuredWidth();
+			heights[i] = getChildAt(i).getMeasuredHeight();
+		}
 		boolean beside = fits(MeasureSpec.makeMeasureSpec(width,
 				MeasureSpec.EXACTLY));
 		int height = 0;
-		for (int i = 0; i < getChildCount(); ++i) {
+		for (int i = 0; i < n; ++i) {
 			View child = getChildAt(i);
 			if (child.getVisibility() != GONE) {
 				int one = child.getMeasuredHeight();
 				height = beside ? Math.max(height, one) : height + one;
+				// Asked outside a layout: the sizes stay as laid out.
+				child.measure(MeasureSpec.makeMeasureSpec(widths[i],
+								MeasureSpec.EXACTLY),
+						MeasureSpec.makeMeasureSpec(heights[i],
+								MeasureSpec.EXACTLY));
 			}
 		}
 		return Math.max(height, getSuggestedMinimumHeight()) +

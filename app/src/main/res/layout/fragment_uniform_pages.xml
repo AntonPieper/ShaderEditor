@@ -5,13 +5,12 @@
 	android:layout_height="match_parent"
 	android:orientation="vertical">
 
-	<com.google.android.material.tabs.TabLayout
+	<de.markusfisch.android.shadereditor.widget.WholeTabLayout
 		android:id="@+id/tab_layout"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:background="@drawable/background_bar"
-		app:tabMaxWidth="1000dp"
-		app:tabMode="auto" />
+		app:tabMaxWidth="1000dp" />
 
 	<androidx.viewpager2.widget.ViewPager2
 		android:id="@+id/pager"

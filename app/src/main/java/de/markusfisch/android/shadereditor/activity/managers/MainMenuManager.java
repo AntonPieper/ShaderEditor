@@ -294,10 +294,14 @@ public class MainMenuManager {
 		int maxHeight = visibleFrame.bottom - anchorLocation[1];
 
 		View contentView = popupWindow.getContentView();
-		// No wider than the screen: a longer entry takes a second line.
-		contentView.measure(View.MeasureSpec.makeMeasureSpec(
-						visibleFrame.width(), View.MeasureSpec.AT_MOST),
+		contentView.measure(View.MeasureSpec.UNSPECIFIED,
 				View.MeasureSpec.UNSPECIFIED);
+		// No wider than the screen: a longer entry takes a second line.
+		if (contentView.getMeasuredWidth() > visibleFrame.width()) {
+			contentView.measure(View.MeasureSpec.makeMeasureSpec(
+							visibleFrame.width(), View.MeasureSpec.EXACTLY),
+					View.MeasureSpec.UNSPECIFIED);
+		}
 		int height = contentView.getMeasuredHeight();
 		if (height > maxHeight) {
 			height = heightToLastWholeRow(

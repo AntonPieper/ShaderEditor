@@ -131,7 +131,8 @@ the code has too little room (UIManager). -->
 				android:id="@+id/replace_one"
 				style="@style/Widget.ShaderEditor.Button.TextButton"
 				android:layout_width="wrap_content"
-				android:layout_height="48dp"
+				android:layout_height="wrap_content"
+				android:minHeight="48dp"
 				android:layout_marginStart="8dp"
 				android:text="@string/replace" />
 
@@ -139,7 +140,8 @@ the code has too little room (UIManager). -->
 				android:id="@+id/replace_all"
 				style="@style/Widget.ShaderEditor.Button.TextButton"
 				android:layout_width="wrap_content"
-				android:layout_height="48dp"
+				android:layout_height="wrap_content"
+				android:minHeight="48dp"
 				android:contentDescription="@string/a11y_replace_all"
 				android:text="@string/replace_all_short" />
 		</LinearLayout>
