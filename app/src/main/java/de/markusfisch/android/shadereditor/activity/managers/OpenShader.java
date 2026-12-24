@@ -34,6 +34,11 @@ public final class OpenShader implements SheetContent.Subject {
 
 		void goTo();
 
+		void add();
+
+		/** Run what shows something over the code, or in it. */
+		void overCode(@NonNull Runnable shows);
+
 		boolean canFind();
 
 		boolean canGoTo();
@@ -83,9 +88,18 @@ public final class OpenShader implements SheetContent.Subject {
 		return file != null ? List.of(key(file), file.getPath()) : null;
 	}
 
+	// A main file is called as its folder already.
 	@Nullable
 	@Override
 	public String folder() {
+		String folder = in();
+		return folder != null && folder.equals(file().called(file().getPath()))
+				? activity.getString(R.string.sheet_files)
+				: folder;
+	}
+
+	@Nullable
+	private String in() {
 		ProjectFile file = file();
 		if (file == null || file.isSingle()) {
 			return null;
@@ -104,7 +118,8 @@ public final class OpenShader implements SheetContent.Subject {
 	public void showFolder() {
 		ProjectFile file = file();
 		if (file != null) {
-			drawer.showFolderOf(key(file), file.getPath());
+			actions.overCode(() ->
+					drawer.showFolderOf(key(file), file.getPath()));
 		}
 	}
 
@@ -156,6 +171,7 @@ public final class OpenShader implements SheetContent.Subject {
 	public List<List<Act>> acts() {
 		List<List<Act>> groups = new ArrayList<>();
 		add(groups, theFile());
+		add(groups, theText());
 		add(groups, thePicture());
 		if (offers(OpenItem.Action.DELETE)) {
 			add(groups, List.of(new Act(activity.getString(
@@ -191,7 +207,7 @@ public final class OpenShader implements SheetContent.Subject {
 		}
 		if (own) {
 			acts.add(new Act(activity.getString(R.string.nav_move),
-					R.drawable.ic_file_move, folder(), false,
+					R.drawable.ic_file_move, in(), false,
 					() -> drawer.move(key(file), file.getProject(),
 							file.getPath())));
 		}
@@ -200,17 +216,26 @@ public final class OpenShader implements SheetContent.Subject {
 					R.drawable.ic_play_arrow,
 					() -> screen.open().runThisFile()));
 		}
-		// No keyboard comes for what cannot be changed, and with it no row
-		// of tools.
-		if (file != null && file.isReadOnly()) {
-			if (actions.canFind()) {
-				acts.add(new Act(activity.getString(R.string.find),
-						R.drawable.ic_search, actions::find));
-			}
-			if (actions.canGoTo()) {
-				acts.add(new Act(activity.getString(R.string.go_to),
-						R.drawable.ic_list, actions::goTo));
-			}
+		return acts;
+	}
+
+	// The row of tools has them too, but only while one types, and in
+	// landscape not even then where the keyboard leaves it no room.
+	@NonNull
+	private List<Act> theText() {
+		List<Act> acts = new ArrayList<>();
+		if (actions.canFind()) {
+			acts.add(new Act(activity.getString(R.string.find),
+					R.drawable.ic_search,
+					() -> actions.overCode(actions::find)));
+		}
+		if (actions.canGoTo()) {
+			acts.add(new Act(activity.getString(R.string.go_to),
+					R.drawable.ic_list,
+					() -> actions.overCode(actions::goTo)));
+			acts.add(new Act(activity.getString(R.string.add_uniform),
+					R.drawable.ic_add,
+					() -> actions.overCode(actions::add)));
 		}
 		return acts;
 	}
@@ -221,7 +246,16 @@ public final class OpenShader implements SheetContent.Subject {
 		if (screen.open().hasText()) {
 			acts.add(new Act(activity.getString(R.string.resolution),
 					R.drawable.ic_tune, shaderViewManager.passesOrQuality(),
-					false, showPasses));
+					false, () -> actions.overCode(showPasses)));
+		}
+		StateActions states = screen.states();
+		if (states.canSave()) {
+			acts.add(new Act(activity.getString(R.string.state_save),
+					R.drawable.ic_bookmark, states::save));
+		}
+		if (states.canOpen()) {
+			acts.add(new Act(activity.getString(R.string.state_open),
+					R.drawable.ic_history, states::open));
 		}
 		String about = screen.aboutName();
 		if (about != null) {
@@ -239,6 +273,11 @@ public final class OpenShader implements SheetContent.Subject {
 				: null;
 		return shader == null || shader.licence().isEmpty() ||
 				shader.licence().equals("other") ? null : shader.licence();
+	}
+
+	@Override
+	public void opens(@NonNull Runnable changed) {
+		screen.states().look(changed);
 	}
 
 	@Override

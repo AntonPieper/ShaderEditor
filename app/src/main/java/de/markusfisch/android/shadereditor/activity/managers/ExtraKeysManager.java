@@ -18,6 +18,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
+import androidx.core.util.Supplier;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -736,8 +737,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 
 	/** Take what the tools of the row do. */
 	void setHost(@NonNull MainMenuManager.EditorActions edits,
-			@NonNull TypingTools.Host host) {
-		tools.setHost(edits, host);
+			@NonNull Runnable add, @NonNull Supplier<Boolean> focus) {
+		tools.setHost(edits, add, focus);
 	}
 
 	/** The tools, for what the bar at the foot has too. */

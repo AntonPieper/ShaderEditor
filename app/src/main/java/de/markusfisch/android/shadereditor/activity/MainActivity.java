@@ -38,7 +38,6 @@ import de.markusfisch.android.shadereditor.activity.managers.OpenItem;
 import de.markusfisch.android.shadereditor.activity.managers.OpenShader;
 import de.markusfisch.android.shadereditor.activity.managers.ShaderScreen;
 import de.markusfisch.android.shadereditor.activity.managers.ShaderViewManager;
-import de.markusfisch.android.shadereditor.activity.managers.TypingTools;
 import de.markusfisch.android.shadereditor.activity.managers.UIManager;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
@@ -248,17 +247,6 @@ public class MainActivity extends AppCompatActivity {
 		MainMenuManager.ShaderActions shader =
 				createShaderActions(extraKeysManager);
 		MainMenuManager.EditorActions edits = createEditorActions();
-		TypingTools.Host typing = new TypingTools.Host() {
-			@Override
-			public boolean hasCodeFocus() {
-				return editorFragment.hasCodeFocus();
-			}
-
-			@Override
-			public void add() {
-				files.addUniform();
-			}
-		};
 		bar.setUp(new BarFrame.Actions() {
 			@Override
 			public void run() {
@@ -290,7 +278,7 @@ public class MainActivity extends AppCompatActivity {
 			public void fullScreen() {
 				shader.onFullScreen();
 			}
-		}, edits, typing, files.subject(bar::openShaders,
+		}, edits, files::addUniform, files.subject(bar::openShaders,
 				new OpenShader.Actions() {
 			@Override
 			public void copy() {
@@ -323,6 +311,16 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
+			public void add() {
+				files.addUniform();
+			}
+
+			@Override
+			public void overCode(@NonNull Runnable shows) {
+				bar.overCode(shows);
+			}
+
+			@Override
 			public boolean canFind() {
 				return edits.canFind();
 			}
@@ -346,7 +344,7 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	public boolean dispatchTouchEvent(MotionEvent event) {
 		SoftKeyboard.userWentOn(getWindow(), event.getDownTime());
-		screen.onTouch(event, editorFragment.isCodeShown());
+		screen.onTouch(event);
 		return super.dispatchTouchEvent(event);
 	}
 
@@ -354,8 +352,8 @@ public class MainActivity extends AppCompatActivity {
 	// menu does.
 	@Override
 	public boolean onKeyShortcut(int keyCode, KeyEvent event) {
-		// Nothing of the code is in sight, and none of it is shown.
-		if (!frame.fullScreen().isActive() && event.isCtrlPressed() &&
+		// Behind the sheet, or in Full screen, it would act unseen.
+		if (frame.isCodeInFront() && event.isCtrlPressed() &&
 				!event.isAltPressed()) {
 			MainMenuManager.EditorActions actions = createEditorActions();
 			if ((keyCode == KeyEvent.KEYCODE_F ||
@@ -401,7 +399,7 @@ public class MainActivity extends AppCompatActivity {
 		boolean before = event.getKeyCode() == KeyEvent.KEYCODE_TAB &&
 				event.isCtrlPressed() &&
 				event.getAction() == KeyEvent.ACTION_DOWN &&
-				!frame.fullScreen().isActive();
+				frame.isCodeInFront();
 		// A key held down goes there once. The panel of controls closes as
 		// Done closes it.
 		return before && (event.getRepeatCount() > 0 ||

@@ -14,6 +14,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
+import androidx.core.util.Supplier;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
@@ -29,14 +30,7 @@ import de.markusfisch.android.shadereditor.R;
  * before it, Redo and the way to the picture behind it. Without a keyboard on
  * the screen the things of the list stand in the row by name.
  */
-public final class TypingTools {
-	/** What the tools do with the open file. */
-	public interface Host {
-		boolean hasCodeFocus();
-
-		void add();
-	}
-
+final class TypingTools {
 	static final float PALE = .38f;
 
 	private final View row;
@@ -54,7 +48,9 @@ public final class TypingTools {
 	@Nullable
 	private MainMenuManager.EditorActions edits;
 	@Nullable
-	private Host host;
+	private Runnable add;
+	// Whether the code has the focus.
+	private Supplier<Boolean> focus = () -> false;
 	// "Back to ..." and what it does, null for nowhere.
 	@Nullable
 	private Act back;
@@ -84,9 +80,10 @@ public final class TypingTools {
 	}
 
 	void setHost(@NonNull MainMenuManager.EditorActions edits,
-			@NonNull Host host) {
+			@NonNull Runnable add, @NonNull Supplier<Boolean> focus) {
 		this.edits = edits;
-		this.host = host;
+		this.add = add;
+		this.focus = focus;
 		undo.setOnClickListener(v -> {
 			edits.onUndo();
 			showEdits();
@@ -95,7 +92,7 @@ public final class TypingTools {
 	}
 
 	boolean hasCodeFocus() {
-		return host != null && host.hasCodeFocus();
+		return focus.get();
 	}
 
 	void setBack(@Nullable Act back) {
@@ -141,10 +138,7 @@ public final class TypingTools {
 	}
 
 	private void showEnd() {
-		// One is wider than the other: neither comes while a key keeps its
-		// place before them.
-		boolean says = tapped.stays(end)
-				? state.getVisibility() == View.VISIBLE : hasState;
+		boolean says = hasState || tapped.stays(state);
 		set(state, says);
 		set(code, !says);
 		state.setEnabled(hasState);
@@ -156,7 +150,7 @@ public final class TypingTools {
 	@NonNull
 	private List<Act> acts(boolean byName) {
 		List<Act> acts = new ArrayList<>();
-		if (edits == null || host == null) {
+		if (edits == null || add == null) {
 			return acts;
 		}
 		Context context = row.getContext();
@@ -167,7 +161,7 @@ public final class TypingTools {
 		}
 		acts.add(byName ? acts.size() : 0, new Act(
 				context.getText(R.string.add_uniform), R.drawable.ic_add,
-				host::add));
+				add));
 		if (back != null) {
 			acts.add(byName ? acts.size() : 0, back);
 		}

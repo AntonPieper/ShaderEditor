@@ -184,6 +184,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 					return insets;
 				});
 		editor.setFileLinks(fileLinks);
+		editor.setToLibrary(toLibrary);
 		editor.setListener(new CodeViewSourceEditor.Listener() {
 			@Override
 			public void onTextModified() {
@@ -409,9 +410,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	 * passes sheet.
 	 */
 	public boolean canFind() {
-		// No editor yet: the activity can ask before the view is made,
-		// when the fragment may not be attached either.
-		return editor != null &&
+		// The activity can ask before the view is made, and once more after
+		// a turn took it down, when what it asked of the storage is there.
+		return editor != null && isAdded() &&
 				getResources().getBoolean(R.bool.project_mode) &&
 				!codeShown.covered();
 	}
@@ -462,6 +463,24 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		View view = editor.getView();
 		view.requestFocus();
 		SoftKeyboard.restore(view, true);
+	}
+
+	/**
+	 * While held, the code takes no focus, so that neither a key nor the
+	 * keyboard reaches it; it has the focus again after.
+	 */
+	public void holdCode(boolean held) {
+		View view = editor.getView();
+		if (held == view.isFocusable()) {
+			view.setFocusable(!held);
+			view.setFocusableInTouchMode(!held);
+			if (held) {
+				// Before its first layout that alone leaves it the focus.
+				view.clearFocus();
+			} else {
+				focusCode();
+			}
+		}
 	}
 
 	/** Give the code the input focus, without the keyboard. */
@@ -939,12 +958,22 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
+	/** What To library does with the functions selected; null: no such entry. */
+	public void setToLibrary(@Nullable Runnable toLibrary) {
+		this.toLibrary = toLibrary;
+		if (editor != null) {
+			editor.setToLibrary(toLibrary);
+		}
+	}
+
 	public void tab() {
 		editor.tab();
 	}
 
 	@Nullable
 	private FileLinks fileLinks;
+	@Nullable
+	private Runnable toLibrary;
 
 	public void addUniform(@Nullable String statement) {
 		if (statement != null) {

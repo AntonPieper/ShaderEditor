@@ -45,4 +45,18 @@ public class ShaderViewPacingTest {
 		// A picture that rests.
 		assertEquals(ON_DEMAND, ShaderView.renderMode(false, 0, ALWAYS, true));
 	}
+
+	@Test
+	public void onlyWhatIsTooSlowYieldsToWhatMoves() {
+		assertTrue(ShaderView.isSlow(10, 0));
+		assertTrue(ShaderView.isSlow(39, 0));
+		assertFalse(ShaderView.isSlow(40, 0));
+		assertFalse(ShaderView.isSlow(60, 0));
+		// None is known, or it draws only on a change.
+		assertFalse(ShaderView.isSlow(0, 0));
+		// As few as asked for; and fewer.
+		assertFalse(ShaderView.isSlow(15, 15));
+		assertFalse(ShaderView.isSlow(29, 30));
+		assertTrue(ShaderView.isSlow(12, 30));
+	}
 }

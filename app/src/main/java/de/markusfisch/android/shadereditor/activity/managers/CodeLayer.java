@@ -23,7 +23,8 @@ import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 /**
  * The code over the running shader. It fades as a whole, with what darkens
  * the shader under it: away and back by its switch, and while the sheet is
- * pulled up. The shader's own surface stays as it is.
+ * pulled up. The shader's own surface stays as it is. It alone knows whether
+ * the code is in front ({@link #isInFront}).
  */
 final class CodeLayer {
 	private static final long AWAY = 200;
@@ -35,6 +36,11 @@ final class CodeLayer {
 	private final ViewGroup layout;
 	private final View statusbar;
 	private boolean shown = true;
+	// The sheet is in front of it.
+	private boolean under;
+	// What was last made of these two, and whether the code had the focus.
+	private boolean inFront = true;
+	private boolean focused;
 	// How much of it is there by its switch, and by the sheet.
 	private float there = 1;
 	private float left = 1;
@@ -67,16 +73,10 @@ final class CodeLayer {
 			fading.cancel();
 			fading = null;
 		}
-		// Nothing is typed into code on its way out.
-		layout.setDescendantFocusability(shown
-				? ViewGroup.FOCUS_BEFORE_DESCENDANTS
-				: ViewGroup.FOCUS_BLOCK_DESCENDANTS);
-		View focus = layout.findFocus();
 		if (shown) {
 			layout.setVisibility(View.VISIBLE);
-		} else if (focus != null) {
-			focus.clearFocus();
 		}
+		reach();
 		float to = shown ? 1 : 0;
 		if (!animates(layout) || !layout.isLaidOut()) {
 			setThere(to);
@@ -89,12 +89,57 @@ final class CodeLayer {
 		fading.start();
 	}
 
+	/** Take whether the sheet is in front of the code. */
+	void setUnder(boolean under) {
+		this.under = under;
+		reach();
+	}
+
+	/**
+	 * Whether the code, and what stands over it, is what the user works
+	 * with: neither the shader alone nor the sheet is in front.
+	 */
+	boolean isInFront() {
+		return shown && !under;
+	}
+
+	/** Whether the code has the focus, or gets it once it is in front. */
+	boolean hasFocus() {
+		return inFront ? editorFragment.hasCodeFocus() : focused;
+	}
+
+	// Only in front is it read out and reached by keys, and nothing is
+	// typed into code on its way out. The focus comes back to it.
+	private void reach() {
+		boolean front = isInFront();
+		if (front == inFront) {
+			return;
+		}
+		inFront = front;
+		View focus = layout.findFocus();
+		if (!front) {
+			focused = editorFragment.hasCodeFocus();
+		}
+		layout.setDescendantFocusability(front
+				? ViewGroup.FOCUS_BEFORE_DESCENDANTS
+				: ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+		layout.setImportantForAccessibility(front
+				? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+				: View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+		if (front && focused) {
+			editorFragment.focusCode();
+		} else if (focus != null) {
+			focus.clearFocus();
+		}
+	}
+
 	private void setThere(float there) {
 		this.there = there;
 		control.setLit(there);
 		lay();
 		if (there == 0 && !shown) {
-			layout.setVisibility(View.GONE);
+			// It keeps its size, and measures the bar also after a turn.
+			layout.setVisibility(View.INVISIBLE);
 		}
 	}
 

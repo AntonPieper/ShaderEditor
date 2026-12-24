@@ -149,8 +149,19 @@ final class BarFoot implements FullScreenBar {
 		sheet.setShown(alone
 				? shownAlone && !adjusting
 				: !keyboard && !finds() && !covered());
-		set(over, alone && shownAlone && !adjusting &&
-				(says() || adjust.getVisibility() == View.VISIBLE));
+		boolean belongs = alone && shownAlone && !adjusting &&
+				(says() || adjust.getVisibility() == View.VISIBLE);
+		over.setVisibility(!belongs ? View.GONE
+				: over.getAlpha() == 0 ? View.INVISIBLE : View.VISIBLE);
+	}
+
+	/** Take how far the sheet is open: what stands on the shader goes. */
+	void setPulled(float part) {
+		boolean seen = over.getAlpha() > 0;
+		over.setAlpha(1 - SheetPath.between(0, .25f, part));
+		if (seen != over.getAlpha() > 0) {
+			update();
+		}
 	}
 
 	private void set(@NonNull View view, boolean shown) {
@@ -247,12 +258,6 @@ final class BarFoot implements FullScreenBar {
 		return true;
 	}
 
-	@Override
-	public void setActions(@NonNull Runnable leave, @NonNull Runnable adjusts,
-			@NonNull Runnable showError) {
-		// The switch, Adjust and the state lead there already.
-	}
-
 	@NonNull
 	@Override
 	public View screen() {
@@ -277,11 +282,6 @@ final class BarFoot implements FullScreenBar {
 	}
 
 	@Override
-	public void place() {
-		// It stands where it always does.
-	}
-
-	@Override
 	public void show(boolean shown, boolean hint) {
 		shownAlone = shown;
 		hinted = hint;
@@ -292,11 +292,6 @@ final class BarFoot implements FullScreenBar {
 	public void end() {
 		shownAlone = false;
 		update();
-	}
-
-	@Override
-	public void say(@Nullable CharSequence rate, @Nullable String failed) {
-		// The bar's own second line and its state do.
 	}
 
 	@Override

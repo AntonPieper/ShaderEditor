@@ -993,8 +993,7 @@
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">Classic</string>
-	<!-- The row of pictures behind the shader's name: its heading for a search,
-		what a screen reader says of the name, and of each picture -->
+	<!-- What a screen reader says of a row's place among those shown -->
 	<string name="step_position">%1$d of %2$d</string>
 	<string name="adjust">Adjust</string>
 	<string name="adjust_changed">Adjust · changed</string>
@@ -1038,7 +1037,18 @@
 	<string name="library_added">Added %1$s</string>
 	<string name="library_cannot_add">Cannot add %1$s: %2$s</string>
 	<string name="library_not_undone">%1$s stays in the shader: %2$s was changed since</string>
-	<string name="library_line_stays">The files of %1$s are gone, its line stays: %2$s was changed since</string>
+	<string name="to_library">To library…</string>
+	<string name="to_library_title">To library</string>
+	<string name="to_library_name">Name of the library</string>
+	<string name="to_library_functions">These move out of %1$s</string>
+	<string name="to_library_copy">The shader keeps a copy of its own, in lib/%1$s</string>
+	<string name="to_library_move">Move</string>
+	<string name="to_library_done">%1$s: now in your library %2$s. The shader uses a copy of its own</string>
+	<string name="to_library_kept">The functions are back in the shader. The library %1$s stays: it was changed, or the shader could not be saved</string>
+	<string name="to_library_none">Select at least one function to move it into a library</string>
+	<string name="to_library_unread">The selection cannot be moved: it has an error, or cuts an #if block</string>
+	<string name="to_library_stays">This can only stand in the shader, leave it out of the selection: %1$s</string>
+	<string name="to_library_needs">The selection needs what would stay behind: %1$s. Select it too, or pass it as a parameter</string>
 	<string name="library_mine">A library of mine…</string>
 	<string name="library_official">Official · on this phone</string>
 	<string name="library_add_named">Add %1$s</string>
@@ -1121,10 +1131,42 @@
 	</plurals>
 	<string name="bar_fails">Fails</string>
 	<string name="resolution">Resolution</string>
+	<string name="sheet_files">Files</string>
 	<string name="last_opened_all">All</string>
 	<string name="full_screen_foot_hint">Touch to play. Back brings this bar back.</string>
 	<plurals name="bar_warnings">
 		<item quantity="one">%d warning</item>
 		<item quantity="other">%d warnings</item>
 	</plurals>
+	<string name="state_save">Save state</string>
+	<string name="state_open">Open state…</string>
+	<string name="state_saved">%s saved</string>
+	<string name="state_in_example">Examples cannot be changed</string>
+	<string name="state_no_place">Nothing can be saved beside %s</string>
+	<string name="state_phone_full">Not saved: the phone is full</string>
+	<string name="state_not_saved">Not saved: %s</string>
+	<string name="state_not_running">Not saved: %s is not running</string>
+	<string name="state_before">Before</string>
+	<string name="state_unsaved">Not saved · %s</string>
+	<string name="state_opened">%s opened</string>
+	<string name="state_saved_from">%1$s, saved from %2$s</string>
+	<string name="state_not_from_title">Not from this shader</string>
+	<string name="state_not_from">“%1$s” was saved from %2$s and cannot run here.</string>
+	<string name="state_no_fit_title">%s does not fit</string>
+	<string name="state_unreadable_title">Cannot read %s</string>
+	<string name="state_newer_title">Saved by a newer version</string>
+	<string name="state_not_opened_title">Cannot open %s</string>
+	<string name="state_not_kept">What runs could not be kept, so nothing was opened.</string>
+	<string name="state_not_kept_full">What runs could not be kept, as the phone is full. Nothing was opened.</string>
+	<string name="state_not_read">The file could not be read. It may have been moved or deleted.</string>
+	<string name="state_none">This file holds no saved state of a shader.</string>
+	<string name="state_damaged">This state is damaged or was cut short. It cannot be opened.</string>
+	<string name="state_newer">This state was saved by a newer Shader Editor. Update the app to open it.</string>
+	<string name="state_too_large">This state is too large for the memory of this device.</string>
+	<string name="state_device">This device cannot copy the textures this shader remembers.</string>
+	<string name="state_other_shader">This state is from another shader, or from another version of this one: they differ in %1$s.</string>
+	<string name="state_other_target">This state does not fit: %1$s was %2$s when it was saved and is %3$s now.</string>
+	<string name="state_overtaken">Something else was opened before this state.</string>
+	<string name="state_no_shader">This shader does not run, so the state cannot be opened.</string>
+	<string name="state_started_anew">This device could not restore the state. The shader started anew.</string>
 </resources>

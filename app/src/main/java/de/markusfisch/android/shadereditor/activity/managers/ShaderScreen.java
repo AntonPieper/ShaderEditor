@@ -163,7 +163,6 @@ public interface ShaderScreen {
 	}
 
 	// A touch on the window, before the views get it.
-	default void onTouch(@NonNull android.view.MotionEvent event,
-			boolean codeShown) {
+	default void onTouch(@NonNull android.view.MotionEvent event) {
 	}
 }

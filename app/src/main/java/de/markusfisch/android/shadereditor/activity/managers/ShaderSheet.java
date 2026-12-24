@@ -40,8 +40,14 @@ final class ShaderSheet {
 		/** It began to open, or is closed again. */
 		void onOpen(boolean open);
 
+		/** It comes in front of the code, or gives way to it. */
+		void onFront(boolean sheet);
+
 		/** It is open so far, 0 to 1. */
 		void onPulled(float part);
+
+		/** It began to move, or stands. */
+		void onMoves(boolean moves);
 
 		/** The shader above it was touched. */
 		void onShader();
@@ -69,7 +75,6 @@ final class ShaderSheet {
 	private final View close;
 	private final TextView name;
 	private final TextView line;
-	private final View code;
 	private final View over;
 	private final SheetContent content;
 	private final boolean sideways;
@@ -93,11 +98,11 @@ final class ShaderSheet {
 		this.host = host;
 		kept = new ViewModelProvider(activity).get(Kept.class);
 		ViewGroup screen = activity.findViewById(R.id.main_coordinator);
-		code = activity.findViewById(R.id.main_layout);
 		over = new View(activity);
 		over.setId(R.id.sheet_shader);
 		over.setVisibility(View.GONE);
-		int at = screen.indexOfChild(code) + 1;
+		int at = screen.indexOfChild(
+				activity.findViewById(R.id.main_layout)) + 1;
 		screen.addView(over, at, new ViewGroup.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT,
 				ViewGroup.LayoutParams.MATCH_PARENT));
@@ -160,14 +165,13 @@ final class ShaderSheet {
 			limitHeight();
 			return insets;
 		});
-		activity.getOnBackPressedDispatcher().addCallback(activity, back);
 		showList(kept.list, false);
 		blockWhenClosed();
 	}
 
 	/**
-	 * After a turn it is open again. Once Android gave the views what they
-	 * keep: the behaviour closes there a sheet that was on its way.
+	 * After a turn it is open again, after the end of the process closed,
+	 * whatever the behaviour made of what Android kept of its views.
 	 */
 	void restore() {
 		if (kept.open) {
@@ -175,7 +179,14 @@ final class ShaderSheet {
 			behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
 			opened(true);
 			blockWhenClosed();
+		} else {
+			behavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
 		}
+	}
+
+	/** After what the sheet lies over, as Back asks the last first. */
+	void registerBack() {
+		activity.getOnBackPressedDispatcher().addCallback(activity, back);
 	}
 
 	@NonNull
@@ -209,10 +220,8 @@ final class ShaderSheet {
 
 	void setName(@NonNull CharSequence text) {
 		barName.setName(text);
-		if (!TextUtils.equals(text, name.getText())) {
-			name.setText(text);
-			((TextView) list.findViewById(R.id.list_name)).setText(text);
-		}
+		name.setText(text);
+		((TextView) list.findViewById(R.id.list_name)).setText(text);
 	}
 
 	/** Take the second line, in its colour. */
@@ -265,15 +274,18 @@ final class ShaderSheet {
 	// the view itself, does not do: it finds the view in its place.
 	private void to(int state) {
 		boolean opens = state == BottomSheetBehavior.STATE_EXPANDED;
-		if (opens && sheet.getVisibility() != View.VISIBLE) {
+		if (!opens) {
+			host.onFront(false);
+		} else if (sheet.getVisibility() == View.VISIBLE) {
+			opened(true);
+		} else {
 			return;
 		}
-		if (opens) {
-			opened(true);
-		}
 		if (!CodeLayer.animates(sheet) && sheet.isLaidOut()) {
-			int top = opens ? behavior.getExpandedOffset() : ((View) sheet.getParent()).getHeight() -
-					behavior.getPeekHeight();
+			int top = opens
+					? behavior.getExpandedOffset()
+					: ((View) sheet.getParent()).getHeight() -
+							behavior.getPeekHeight();
 			ViewCompat.offsetTopAndBottom(sheet, top - sheet.getTop());
 			lay(opens ? 1 : 0);
 		}
@@ -283,6 +295,7 @@ final class ShaderSheet {
 	private void settled(int state) {
 		moving = state == BottomSheetBehavior.STATE_DRAGGING ||
 				state == BottomSheetBehavior.STATE_SETTLING;
+		host.onMoves(moving);
 		if (state == BottomSheetBehavior.STATE_EXPANDED) {
 			lay(1);
 			opened(true);
@@ -312,6 +325,7 @@ final class ShaderSheet {
 	private void opened(boolean opened) {
 		kept.open = opened;
 		back.setEnabled(opened);
+		host.onFront(opened);
 		if (open == opened) {
 			return;
 		}
@@ -320,10 +334,6 @@ final class ShaderSheet {
 			showList(false, false);
 		}
 		over.setVisibility(opened ? View.VISIBLE : View.GONE);
-		// The code under it is neither read out nor reached by keys.
-		code.setImportantForAccessibility(opened
-				? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-				: View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
 		host.onOpen(opened);
 	}
 

@@ -939,8 +939,7 @@
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">經典</string>
-	<!-- The row of pictures behind the shader's name: its heading for a search,
-		what a screen reader says of the name, and of each picture -->
+	<!-- What a screen reader says of a row's place among those shown -->
 	<string name="step_position">第 %1$d 個，共 %2$d 個</string>
 	<string name="adjust">調整</string>
 	<string name="adjust_changed">調整 · 已變更</string>
@@ -983,7 +982,18 @@
 	<string name="library_added">已加入 %1$s</string>
 	<string name="library_cannot_add">無法加入 %1$s：%2$s</string>
 	<string name="library_not_undone">%1$s 仍在著色器中：%2$s 之後被變更過</string>
-	<string name="library_line_stays">%1$s 的檔案已刪除，它的那一行保留：%2$s 之後被變更過</string>
+	<string name="to_library">移到函式庫…</string>
+	<string name="to_library_title">移到函式庫</string>
+	<string name="to_library_name">函式庫的名稱</string>
+	<string name="to_library_functions">將從 %1$s 移出</string>
+	<string name="to_library_copy">著色器保留自己的副本，位於 lib/%1$s</string>
+	<string name="to_library_move">移動</string>
+	<string name="to_library_done">%1$s：現已在你的函式庫 %2$s 中。著色器使用自己的副本</string>
+	<string name="to_library_kept">函式已回到著色器中。函式庫 %1$s 保留：它被變更過，或著色器無法儲存</string>
+	<string name="to_library_none">請至少選取一個函式，再將其移到函式庫</string>
+	<string name="to_library_unread">無法移動所選內容：其中有錯誤，或截斷了 #if 區塊</string>
+	<string name="to_library_stays">以下內容只能留在著色器中，請不要選取：%1$s</string>
+	<string name="to_library_needs">所選內容需要會留在著色器中的內容：%1$s。請一併選取，或作為參數傳入</string>
 	<string name="library_mine">我的函式庫…</string>
 	<string name="library_official">官方 · 在本機上</string>
 	<string name="library_add_named">新增%1$s</string>
@@ -1074,9 +1084,41 @@
 	</string-array>
 	<string name="bar_fails">出錯</string>
 	<string name="resolution">解析度</string>
+	<string name="sheet_files">檔案</string>
 	<string name="last_opened_all">全部</string>
 	<string name="full_screen_foot_hint">觸碰畫面即可互動。按返回鍵可重新顯示此列。</string>
 	<plurals name="bar_warnings">
 		<item quantity="other">%d 個警告</item>
 	</plurals>
+	<string name="state_save">儲存狀態</string>
+	<string name="state_open">開啟狀態…</string>
+	<string name="state_saved">已儲存 %s</string>
+	<string name="state_in_example">範例無法變更</string>
+	<string name="state_no_place">無法在 %s 旁儲存內容</string>
+	<string name="state_phone_full">未儲存：手機儲存空間已滿</string>
+	<string name="state_not_saved">未儲存：%s</string>
+	<string name="state_not_running">未儲存：%s 沒有在執行</string>
+	<string name="state_before">之前</string>
+	<string name="state_unsaved">未儲存 · %s</string>
+	<string name="state_opened">已開啟 %s</string>
+	<string name="state_saved_from">%1$s，儲存自 %2$s</string>
+	<string name="state_not_from_title">不屬於此著色器</string>
+	<string name="state_not_from">「%1$s」儲存自 %2$s，無法在此執行。</string>
+	<string name="state_no_fit_title">%s 不相符</string>
+	<string name="state_unreadable_title">無法讀取 %s</string>
+	<string name="state_newer_title">由較新的版本儲存</string>
+	<string name="state_not_opened_title">無法開啟 %s</string>
+	<string name="state_not_kept">無法保留目前執行的內容，因此沒有開啟任何狀態。</string>
+	<string name="state_not_kept_full">手機儲存空間已滿，無法保留目前執行的內容。沒有開啟任何狀態。</string>
+	<string name="state_not_read">無法讀取該檔案。它可能已被移動或刪除。</string>
+	<string name="state_none">此檔案中沒有已儲存的著色器狀態。</string>
+	<string name="state_damaged">此狀態已損毀或不完整，無法開啟。</string>
+	<string name="state_newer">此狀態由較新版本的 Shader Editor 儲存。請更新應用程式後再開啟。</string>
+	<string name="state_too_large">此狀態對本裝置的記憶體來說太大。</string>
+	<string name="state_device">本裝置無法複製此著色器所記住的紋理。</string>
+	<string name="state_other_shader">此狀態來自另一個著色器，或此著色器的另一個版本：兩者在 %1$s 上不同。</string>
+	<string name="state_other_target">此狀態不相符：%1$s 儲存時為 %2$s，現在為 %3$s。</string>
+	<string name="state_overtaken">在此狀態開啟之前，已開啟了其他內容。</string>
+	<string name="state_no_shader">此著色器無法執行，因此無法開啟該狀態。</string>
+	<string name="state_started_anew">本裝置無法還原該狀態。著色器已重新開始。</string>
 </resources>

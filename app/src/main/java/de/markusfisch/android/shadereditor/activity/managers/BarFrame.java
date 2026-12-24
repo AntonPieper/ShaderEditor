@@ -18,8 +18,6 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
-import de.markusfisch.android.shadereditor.project.ProjectManifest;
-import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
 
@@ -97,12 +95,27 @@ public final class BarFrame implements Frame {
 											? R.string.look_close
 											: R.string.hide_code));
 					sheet.atRest(BarFrame.this::readSeen);
+					sheet.content().opens(BarFrame.this::changed);
+				}
+			}
+
+			@Override
+			public void onFront(boolean sheet) {
+				code.setUnder(sheet);
+				if (sheet) {
+					drawerLayout.closeDrawers();
 				}
 			}
 
 			@Override
 			public void onPulled(float part) {
 				code.setPulled(part);
+				foot.setPulled(part);
+			}
+
+			@Override
+			public void onMoves(boolean moves) {
+				shaderViewManager.yieldTo(moves);
 			}
 
 			@Override
@@ -140,32 +153,21 @@ public final class BarFrame implements Frame {
 	/** Take what the bar and the tools do, once the screen is made. */
 	public void setUp(@NonNull Actions actions,
 			@NonNull MainMenuManager.EditorActions edits,
-			@NonNull TypingTools.Host typing,
-			@NonNull SheetContent.Subject subject) {
+			@NonNull Runnable add, @NonNull SheetContent.Subject subject) {
 		this.actions = actions;
-		extraKeysManager.setHost(edits, typing);
+		extraKeysManager.setHost(edits, add, code::hasFocus);
 		sheet.content().setSubject(subject);
 		sheet.content().setOnSeen(before -> extraKeysManager.showLast(
-				before != null ? nameOf(before.path()) : null,
+				before != null ? SheetContent.nameOf(before) : null,
 				() -> subject.open(before)));
+		// The drawer registered before.
+		sheet.registerBack();
 		changed();
 	}
 
 	@Override
 	public void setStoredPicture(@Nullable Bitmap picture) {
 		sheet.setPicture(picture);
-	}
-
-	// A project's shader is known by its folder.
-	@NonNull
-	private static String nameOf(@NonNull ProjectPath path) {
-		String name = path.getFileName();
-		String whole = path.toString();
-		if (name.equals(ProjectManifest.MAIN.toString()) && !whole.equals(name)) {
-			whole = whole.substring(0, whole.length() - name.length() - 1);
-			return whole.substring(whole.lastIndexOf('/') + 1);
-		}
-		return name;
 	}
 
 	@Override
@@ -187,10 +189,20 @@ public final class BarFrame implements Frame {
 		extraKeysManager.tools().showEdits();
 	}
 
-	/** Open the drawer, over the code: in Full screen that ends first. */
+	/** Open the drawer. */
 	public void openShaders() {
+		overCode(() -> drawerLayout.openDrawer(GravityCompat.START));
+	}
+
+	/** Run what shows something over the code: Full screen ends first. */
+	public void overCode(@NonNull Runnable shows) {
 		fullScreen.end();
-		drawerLayout.openDrawer(GravityCompat.START);
+		shows.run();
+	}
+
+	@Override
+	public boolean isCodeInFront() {
+		return code.isInFront();
 	}
 
 	private void tapCode() {
