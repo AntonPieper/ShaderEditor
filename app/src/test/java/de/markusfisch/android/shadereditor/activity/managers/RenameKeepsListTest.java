@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -12,14 +13,12 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
-import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
@@ -33,24 +32,11 @@ import de.markusfisch.android.shadereditor.project.Projects;
 // The list a shader was opened from, as the title's row, over a rename.
 @RunWith(RobolectricTestRunner.class)
 public class RenameKeepsListTest {
-	private static final int STEPS = 3000;
 
 	@Rule
 	public final Screens screens = new Screens();
 
 	private Object library;
-
-	// Ends by steps of the looper, naming what never came.
-	private static void until(String what, BooleanSupplier done) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				Shadows.shadowOf(Looper.getMainLooper());
-		main.idle();
-		for (int step = 0; !done.getAsBoolean(); ++step) {
-			assertTrue("never came: " + what, step < STEPS);
-			main.poll(10);
-			main.idle();
-		}
-	}
 
 	private String openPath() {
 		return ReflectionHelpers.getField(library, "open")

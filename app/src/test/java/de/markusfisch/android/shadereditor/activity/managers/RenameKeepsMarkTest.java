@@ -1,6 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import static org.junit.Assert.assertEquals;
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -13,7 +13,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
-import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -22,9 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
-import java.util.function.BooleanSupplier;
 
-import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.navigation.Level;
@@ -38,22 +35,9 @@ import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 // The wallpaper's mark in the drawer, over a rename and a move.
 @RunWith(RobolectricTestRunner.class)
 public class RenameKeepsMarkTest {
-	private static final int STEPS = 3000;
 
 	@Rule
 	public final Screens screens = new Screens();
-
-	// Ends by steps of the looper, naming what never came.
-	private static void until(String what, BooleanSupplier done) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				Shadows.shadowOf(Looper.getMainLooper());
-		main.idle();
-		for (int step = 0; !done.getAsBoolean(); ++step) {
-			assertTrue("never came: " + what, step < STEPS);
-			main.poll(10);
-			main.idle();
-		}
-	}
 
 	private static boolean marked(FolderBrowser browser, String name) {
 		return browser.listing() != null && browser.rows().stream()

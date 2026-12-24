@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
@@ -37,7 +38,6 @@ import java.nio.file.Files;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 import de.markusfisch.android.shadereditor.R;
@@ -142,7 +142,7 @@ public class TurnKeepsFileTest {
 		screen = screens.build(MainActivity.class).create(state).start()
 				.restoreInstanceState(state).postCreate(state).resume()
 				.visible();
-		until(() -> file() != null);
+		until("a file open", () -> file() != null);
 		work();
 		assertTrue(editor().isCodeVisible());
 	}
@@ -232,7 +232,7 @@ public class TurnKeepsFileTest {
 		assertTrue(onDisk().delete());
 		screen.recreate();
 		assertShows(document);
-		until(() -> {
+		until("the bar of the deleted file", () -> {
 			TextView bar = screen.get().findViewById(R.id.conflict_text);
 			return bar != null && gone.contentEquals(bar.getText());
 		});
@@ -249,7 +249,7 @@ public class TurnKeepsFileTest {
 		screen.recreate();
 		assertShows(document);
 		letGo();
-		until(() -> written.equals(document.text().toString()));
+		until("the text written", () -> written.equals(document.text().toString()));
 		assertFalse(file().isModified());
 	}
 
@@ -291,7 +291,7 @@ public class TurnKeepsFileTest {
 		assertEquals(.5f, ((NothingOpen) library().open()).state().quality(),
 				0f);
 		letGo();
-		until(() -> file() != null);
+		until("a file open", () -> file() != null);
 		assertEquals(path, file().getPath());
 		assertEquals(text, document().text().toString());
 		assertFalse(file().isModified());
@@ -311,12 +311,8 @@ public class TurnKeepsFileTest {
 		ProjectHolds holds = field(library(), "holds");
 		assertNull(holds.held(other));
 		files().open(other, ProjectPath.parse("theirs.frag").value(), false);
-		for (int i = 0; i < 500 && holds.held(other) == null; ++i) {
-			storage().submit(() -> {
-			}).get();
-			Shadows.shadowOf(Looper.getMainLooper()).runOneTask();
-		}
-		assertTrue(holds.held(other) != null);
+		Screens.untilJust("the other folder held",
+				() -> holds.held(other) != null);
 		assertEquals("main.frag", file().getPath().toString());
 		hold();
 		screen.recreate();
@@ -327,7 +323,7 @@ public class TurnKeepsFileTest {
 		screen.pause().stop().destroy();
 		work();
 		screen = screens.build(MainActivity.class).setup();
-		until(() -> file() != null);
+		until("a file open", () -> file() != null);
 		work();
 		assertEquals("main.frag", file().getPath().toString());
 	}
@@ -346,7 +342,7 @@ public class TurnKeepsFileTest {
 		from.putString("page_key", key);
 		from.putString("page_path", "a.md");
 		tap("b.md", from);
-		until(() -> file().getPath().toString().equals("b.md"));
+		until("b.md open", () -> file().getPath().toString().equals("b.md"));
 		work();
 		assertFalse(editor().isCodeVisible());
 		assertFalse(wayBack().isEmpty());
@@ -468,7 +464,7 @@ public class TurnKeepsFileTest {
 		Projects.Opened[] got = {null};
 		new Projects(RuntimeEnvironment.getApplication()).openDirectory(dir,
 				opened -> got[0] = opened);
-		until(() -> got[0] != null);
+		until("the project of the folder", () -> got[0] != null);
 		String id = got[0].project().id();
 		got[0].project().close();
 		work();
@@ -508,13 +504,6 @@ public class TurnKeepsFileTest {
 		for (int i = 0; i < ROUNDS; ++i) {
 			round();
 		}
-	}
-
-	private void until(BooleanSupplier done) {
-		for (int i = 0; i < ROUNDS && !done.getAsBoolean(); ++i) {
-			round();
-		}
-		assertTrue(done.getAsBoolean());
 	}
 
 	private static void round() {
@@ -571,7 +560,7 @@ public class TurnKeepsFileTest {
 	private void open(String key, String name) {
 		ProjectPath path = ProjectPath.parse(name).value();
 		files().open(key, path, false);
-		until(() -> key.equals(files().key()) &&
+		until("the file opened", () -> key.equals(files().key()) &&
 				path.equals(file().getPath()));
 	}
 
