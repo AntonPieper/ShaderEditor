@@ -196,7 +196,11 @@ final class DocPage {
 	}
 
 	boolean fits(int width, Look look) {
-		return width == this.width && look == this.look;
+		return width == this.width && look.equals(this.look);
+	}
+
+	int width() {
+		return width;
 	}
 
 	int height() {

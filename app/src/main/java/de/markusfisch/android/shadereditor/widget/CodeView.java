@@ -37,6 +37,8 @@ import android.view.PointerIcon;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.view.WindowMetrics;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
@@ -56,6 +58,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.graphics.Insets;
 import androidx.core.view.SoftwareKeyboardControllerCompat;
 import androidx.core.view.ViewConfigurationCompat;
@@ -66,6 +69,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.R;
@@ -85,6 +89,7 @@ import de.markusfisch.android.shadereditor.editor.TextInput;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.resource.Resources;
+import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 // Shows a Document: the lines on screen in the colours of its LineStyles, their
 // numbers in a gutter that stays when the text scrolls sideways, the marks of
@@ -671,10 +676,52 @@ public class CodeView extends View {
 		return docs.hiding(line) != null;
 	}
 
-	// How wide such a page is.
-	int pageWidth() {
-		return Math.round(getWidth() - insets.right - appearance.padding -
-				textLeft(document.text().lineCount()));
+	// How wide such a page of document is, also before the first size: then
+	// as the window has it, whose sides the code and what is round it leave to
+	// the system.
+	int pageWidth(Document document) {
+		int width = getWidth() - insets.left - insets.right;
+		if (getWidth() == 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+			WindowMetrics window = window();
+			android.graphics.Insets sides = window.getWindowInsets()
+					.getInsetsIgnoringVisibility(
+							WindowInsets.Type.systemBars() |
+									WindowInsets.Type.displayCutout());
+			width = window.getBounds().width() - sides.left - sides.right;
+		} else if (getWidth() == 0) {
+			width = getResources().getDisplayMetrics().widthPixels;
+		}
+		return Math.round(width - appearance.padding - getPaddingLeft() -
+				gutterWidth(document.text().lineCount()));
+	}
+
+	// Before the first size no less than it will be.
+	int shownHeight() {
+		return getHeight() > 0 ? getHeight()
+				: Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+						? window().getBounds().height()
+						: getResources().getDisplayMetrics().heightPixels;
+	}
+
+	@RequiresApi(Build.VERSION_CODES.R)
+	private WindowMetrics window() {
+		return getContext().getSystemService(WindowManager.class)
+				.getCurrentWindowMetrics();
+	}
+
+	/**
+	 * Make what stands for doc comments where document is shown first, and
+	 * then run shown, which gives it to setDocument: until then what is shown
+	 * now stays. At once where there is nothing to make.
+	 *
+	 * @param scroll what scroll() returned when it was left, or null for
+	 *               where its caret is
+	 */
+	public void prepare(@NonNull Document document, @NonNull Syntax syntax,
+			@Nullable int[] scroll, @NonNull Runnable shown) {
+		docs.ahead(document, syntax, scroll != null
+				? scroll[1] / Math.max(1, scroll[2] >> 1)
+				: document.text().lineOf(document.selection().head()), shown);
 	}
 
 	// The line of the caret if any of it is on screen, else -1.
@@ -825,12 +872,23 @@ public class CodeView extends View {
 
 	/** Look as the settings of the editor say. */
 	public void applyAppearance(@NonNull Preferences preferences) {
-		setTextSize(TypedValue.COMPLEX_UNIT_SP, preferences.getTextSize());
+		Paint paint = appearance.paint;
+		float size = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,
+				preferences.getTextSize(), getResources().getDisplayMetrics());
 		Typeface font = preferences.getFont();
-		setTypeface(font);
-		setFontFeatureSettings(font == Typeface.MONOSPACE ? null :
-				preferences.useLigatures() ? "normal" : "calt off");
-		setTabWidth(preferences.getTabWidth());
+		String features = font == Typeface.MONOSPACE ? null :
+				preferences.useLigatures() ? "normal" : "calt off";
+		int tabWidth = preferences.getTabWidth();
+		// They are applied each time the screen comes back.
+		if (size != paint.getTextSize() || font != paint.getTypeface() ||
+				!Objects.equals(features, paint.getFontFeatureSettings()) ||
+				tabWidth != appearance.tabWidth) {
+			paint.setTextSize(size);
+			paint.setTypeface(font);
+			paint.setFontFeatureSettings(features);
+			// Measures the text anew, once.
+			setTabWidth(tabWidth);
+		}
 		setRendersDocs(preferences.renderDocComments());
 	}
 
@@ -869,6 +927,12 @@ public class CodeView extends View {
 	// Runs task on the thread that analyses, which owns the analysis' tree.
 	public void onAnalysisThread(@NonNull Runnable task) {
 		work.run(task);
+	}
+
+	// On the thread that makes the pages of the first frame.
+	@VisibleForTesting
+	void soon(Runnable task) {
+		work.soon(task);
 	}
 
 	// How many characters the text begins with as the analysis's text did.
@@ -1074,6 +1138,7 @@ public class CodeView extends View {
 		}
 		if (getWidth() == 0 || getHeight() == 0) {
 			caretIntoViewWhenLaidOut = true;
+			docs.ahead(document, styles.syntax(), caretLine(), null);
 			return;
 		}
 		caretIntoViewWhenLaidOut = false;
@@ -1171,6 +1236,8 @@ public class CodeView extends View {
 		scrollTo(to[0], lines.placed(to[1]));
 		if (getWidth() == 0 || getHeight() == 0) {
 			scrollWhenLaidOut = to;
+			docs.ahead(document, styles.syntax(),
+					to[1] / appearance.lineHeight, null);
 		}
 		caretIntoViewWhenLaidOut = (to[2] & 1) != 0;
 		docs.prepare();
@@ -2081,10 +2148,14 @@ public class CodeView extends View {
 
 	// Without scrolling.
 	float textLeft(int lineCount) {
-		return gutterLeft() + (showLineNumbers
+		return gutterLeft() + gutterWidth(lineCount);
+	}
+
+	private float gutterWidth(int lineCount) {
+		return showLineNumbers
 				? CodeGeometry.gutterWidth(lineCount, appearance.digitWidth,
 						appearance.padding)
-				: 0);
+				: 0;
 	}
 
 	// A line on screen may be wider than its characters, for a tab or a

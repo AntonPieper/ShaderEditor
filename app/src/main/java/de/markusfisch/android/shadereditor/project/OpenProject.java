@@ -882,6 +882,17 @@ public final class OpenProject {
 		return record != null ? record.document() : null;
 	}
 
+	// The document of path, which is in memory, stays there until what is
+	// returned runs, as while load's callback does.
+	public Runnable keep(ProjectPath path) {
+		FileRecord record = loaded(path);
+		++record.awaited;
+		return () -> {
+			--record.awaited;
+			trim();
+		};
+	}
+
 	// Where path was left: what CodeView.scroll() returned, or null.
 	public int[] scroll(ProjectPath path) {
 		return openedFiles.scroll(path);

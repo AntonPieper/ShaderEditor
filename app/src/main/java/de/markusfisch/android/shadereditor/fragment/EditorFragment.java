@@ -255,6 +255,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			}
 		});
 		setShowLineNumbers(ShaderEditorApp.preferences.showLineNumbers());
+		// Before the text: what it shows is made for them from here on.
+		editor.applySettings(ShaderEditorApp.preferences);
 		DraftHolder holder = getDraftHolder();
 		boolean inMemory = state != null &&
 				holder.key != null &&
@@ -905,6 +907,19 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			return;
 		}
 		editor.showDocument(document, syntax, scope, scroll, shaderToy);
+	}
+
+	/**
+	 * Run shown, which shows document, once what is seen of it first is made;
+	 * at once where nothing is to be made.
+	 */
+	public void prepare(@NonNull Document document, @NonNull Syntax syntax,
+			@Nullable int[] scroll, @NonNull Runnable shown) {
+		if (editor == null) {
+			shown.run();
+		} else {
+			editor.prepare(document, syntax, scroll, shown);
+		}
 	}
 
 	/**
