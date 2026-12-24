@@ -303,6 +303,16 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
+			public void add() {
+				files.addUniform();
+			}
+
+			@Override
+			public void overCode(@NonNull Runnable shows) {
+				bar.overCode(shows);
+			}
+
+			@Override
 			public boolean canFind() {
 				return edits.canFind();
 			}
@@ -326,7 +336,7 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	public boolean dispatchTouchEvent(MotionEvent event) {
 		SoftKeyboard.userWentOn(getWindow(), event.getDownTime());
-		screen.onTouch(event, editorFragment.isCodeShown());
+		screen.onTouch(event);
 		return super.dispatchTouchEvent(event);
 	}
 
@@ -334,8 +344,8 @@ public class MainActivity extends AppCompatActivity {
 	// menu does.
 	@Override
 	public boolean onKeyShortcut(int keyCode, KeyEvent event) {
-		// Nothing of the code is in sight, and none of it is shown.
-		if (!frame.fullScreen().isActive() && event.isCtrlPressed() &&
+		// Behind the sheet, or in Full screen, it would act unseen.
+		if (frame.isCodeInFront() && event.isCtrlPressed() &&
 				!event.isAltPressed()) {
 			MainMenuManager.EditorActions actions = createEditorActions();
 			if ((keyCode == KeyEvent.KEYCODE_F ||
@@ -381,7 +391,7 @@ public class MainActivity extends AppCompatActivity {
 		boolean before = event.getKeyCode() == KeyEvent.KEYCODE_TAB &&
 				event.isCtrlPressed() &&
 				event.getAction() == KeyEvent.ACTION_DOWN &&
-				!frame.fullScreen().isActive();
+				frame.isCodeInFront();
 		// A key held down goes there once. The panel of controls closes as
 		// Done closes it.
 		return before && (event.getRepeatCount() > 0 ||

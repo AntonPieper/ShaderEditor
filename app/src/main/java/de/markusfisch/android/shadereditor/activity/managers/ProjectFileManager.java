@@ -687,13 +687,11 @@ public final class ProjectFileManager {
 		run(runner, engine, made, prepared.nothingRuns(), now.getQuality(),
 				goesOn ? picture : null, () -> {
 			got = number;
-			// The library answers later, and another build may be made then:
-			// that one is compared with this, which the engine has.
+			// The library answers later, and another build may be made
+			// meanwhile. Told all the same: one of the same files finds this
+			// one in the engine and hands nothing over.
 			if (file != null && file.getProject() == project) {
-				ran = made;
-				if (build == prepared) {
-					runs(made);
-				}
+				runs(made);
 			}
 		});
 	}

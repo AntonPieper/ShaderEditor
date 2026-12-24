@@ -1,9 +1,8 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import static org.junit.Assert.assertTrue;
+import static de.markusfisch.android.shadereditor.Screens.until;
 
 import android.content.pm.PackageManager;
-import android.os.Looper;
 import android.view.View;
 import android.widget.TextView;
 
@@ -13,11 +12,9 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
-import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.nio.charset.StandardCharsets;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -29,24 +26,11 @@ import de.markusfisch.android.shadereditor.project.Projects;
 // The open menu's wallpaper line, when what runs changes under it.
 @RunWith(RobolectricTestRunner.class)
 public class MenuWallpaperTest {
-	private static final int STEPS = 3000;
 
 	@Rule
 	public final Screens screens = new Screens();
 
 	private Object library;
-
-	// Ends by steps of the looper, naming what never came.
-	private static void until(String what, BooleanSupplier done) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				Shadows.shadowOf(Looper.getMainLooper());
-		main.idle();
-		for (int step = 0; !done.getAsBoolean(); ++step) {
-			assertTrue("never came: " + what, step < STEPS);
-			main.poll(10);
-			main.idle();
-		}
-	}
 
 	@Test
 	public void theLineSaysWhatRunsNow() {

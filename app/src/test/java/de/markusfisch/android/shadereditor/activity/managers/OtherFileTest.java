@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
@@ -23,7 +24,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
@@ -96,7 +96,7 @@ public class OtherFileTest {
 		RuntimeEnvironment.setQualifiers("+land");
 		screen.configurationChange();
 		Screens.awaitFirstFile(screen);
-		until(() -> pictures().given() > 0);
+		until("a picture given", () -> pictures().given() > 0);
 		work();
 		int given = pictures().given();
 		switchTo("main.frag");
@@ -154,7 +154,7 @@ public class OtherFileTest {
 	}
 
 	private void await(ProjectPath path) {
-		until(() -> path.equals(files().file().getPath()));
+		until("the file opened", () -> path.equals(files().file().getPath()));
 		work();
 	}
 
@@ -182,13 +182,6 @@ public class OtherFileTest {
 		for (int i = 0; i < ROUNDS; ++i) {
 			round();
 		}
-	}
-
-	private static void until(BooleanSupplier done) {
-		for (int i = 0; i < ROUNDS && !done.getAsBoolean(); ++i) {
-			round();
-		}
-		assertTrue(done.getAsBoolean());
 	}
 
 	private static void round() {

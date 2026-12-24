@@ -938,8 +938,7 @@
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">经典</string>
-	<!-- The row of pictures behind the shader's name: its heading for a search,
-		what a screen reader says of the name, and of each picture -->
+	<!-- What a screen reader says of a row's place among those shown -->
 	<string name="step_position">第 %1$d 个，共 %2$d 个</string>
 	<string name="adjust">调整</string>
 	<string name="adjust_changed">调整 · 已更改</string>

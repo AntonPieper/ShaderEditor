@@ -98,6 +98,14 @@ public final class BarFrame implements Frame {
 			}
 
 			@Override
+			public void onFront(boolean sheet) {
+				code.setUnder(sheet);
+				if (sheet) {
+					drawerLayout.closeDrawers();
+				}
+			}
+
+			@Override
 			public void onPulled(float part) {
 				code.setPulled(part);
 			}
@@ -139,6 +147,8 @@ public final class BarFrame implements Frame {
 		this.actions = actions;
 		foot.setUp(edits, add);
 		sheet.content().setSubject(subject);
+		// The drawer registered before.
+		sheet.registerBack();
 		changed();
 	}
 
@@ -166,10 +176,20 @@ public final class BarFrame implements Frame {
 		foot.showTools();
 	}
 
-	/** Open the drawer, over the code: in Full screen that ends first. */
+	/** Open the drawer. */
 	public void openShaders() {
+		overCode(() -> drawerLayout.openDrawer(GravityCompat.START));
+	}
+
+	/** Run what shows something over the code: Full screen ends first. */
+	public void overCode(@NonNull Runnable shows) {
 		fullScreen.end();
-		drawerLayout.openDrawer(GravityCompat.START);
+		shows.run();
+	}
+
+	@Override
+	public boolean isCodeInFront() {
+		return code.isInFront();
 	}
 
 	private void tapCode() {

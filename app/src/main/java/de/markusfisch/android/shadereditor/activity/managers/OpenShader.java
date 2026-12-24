@@ -34,6 +34,11 @@ public final class OpenShader implements SheetContent.Subject {
 
 		void goTo();
 
+		void add();
+
+		/** Run what shows something over the code, or in it. */
+		void overCode(@NonNull Runnable shows);
+
 		boolean canFind();
 
 		boolean canGoTo();
@@ -99,7 +104,8 @@ public final class OpenShader implements SheetContent.Subject {
 	public void showFolder() {
 		ProjectFile file = file();
 		if (file != null) {
-			drawer.showFolderOf(key(file), file.getPath());
+			actions.overCode(() ->
+					drawer.showFolderOf(key(file), file.getPath()));
 		}
 	}
 
@@ -151,6 +157,7 @@ public final class OpenShader implements SheetContent.Subject {
 	public List<List<Act>> acts() {
 		List<List<Act>> groups = new ArrayList<>();
 		add(groups, theFile());
+		add(groups, theText());
 		add(groups, thePicture());
 		if (offers(OpenItem.Action.DELETE)) {
 			add(groups, List.of(new Act(activity.getString(
@@ -195,17 +202,26 @@ public final class OpenShader implements SheetContent.Subject {
 					R.drawable.ic_play_arrow,
 					() -> screen.open().runThisFile()));
 		}
-		// No keyboard comes for what cannot be changed, and with it no row
-		// of tools.
-		if (file != null && file.isReadOnly()) {
-			if (actions.canFind()) {
-				acts.add(new Act(activity.getString(R.string.find),
-						R.drawable.ic_search, actions::find));
-			}
-			if (actions.canGoTo()) {
-				acts.add(new Act(activity.getString(R.string.go_to),
-						R.drawable.ic_list, actions::goTo));
-			}
+		return acts;
+	}
+
+	// The row of tools has them too, but only while one types, and in
+	// landscape not even then where the keyboard leaves it no room.
+	@NonNull
+	private List<Act> theText() {
+		List<Act> acts = new ArrayList<>();
+		if (actions.canFind()) {
+			acts.add(new Act(activity.getString(R.string.find),
+					R.drawable.ic_search,
+					() -> actions.overCode(actions::find)));
+		}
+		if (actions.canGoTo()) {
+			acts.add(new Act(activity.getString(R.string.go_to),
+					R.drawable.ic_list,
+					() -> actions.overCode(actions::goTo)));
+			acts.add(new Act(activity.getString(R.string.add_uniform),
+					R.drawable.ic_add,
+					() -> actions.overCode(actions::add)));
 		}
 		return acts;
 	}
@@ -216,7 +232,7 @@ public final class OpenShader implements SheetContent.Subject {
 		if (screen.open().hasText()) {
 			acts.add(new Act(activity.getString(R.string.resolution),
 					R.drawable.ic_tune, shaderViewManager.passesOrQuality(),
-					false, showPasses));
+					false, () -> actions.overCode(showPasses)));
 		}
 		String about = screen.aboutName();
 		if (about != null) {

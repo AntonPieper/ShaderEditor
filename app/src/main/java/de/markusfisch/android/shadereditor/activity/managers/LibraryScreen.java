@@ -1312,7 +1312,7 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Override
-	public void onTouch(@NonNull MotionEvent event, boolean codeShown) {
+	public void onTouch(@NonNull MotionEvent event) {
 		firstPicture = false;
 	}
 
@@ -2727,12 +2727,10 @@ public final class LibraryScreen implements ShaderScreen {
 		});
 	}
 
-	// Run is there only while there is something to run. Without the picture
-	// behind the code it runs in no other way.
+	// Run is there only while there is something to run.
 	private void showWaits() {
 		frame.setWaits(open.hasText() && (held || changedSinceRun &&
-				!ShaderEditorApp.preferences.doesRunOnChange() ||
-				!ShaderEditorApp.preferences.doesRunInBackground()));
+				!ShaderEditorApp.preferences.doesRunOnChange()));
 	}
 
 	/** Let the picture go on that was paused in the passes. */

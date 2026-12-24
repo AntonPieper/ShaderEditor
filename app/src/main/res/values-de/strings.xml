@@ -988,8 +988,7 @@
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">Klassisch</string>
-	<!-- The row of pictures behind the shader's name: its heading for a search,
-		what a screen reader says of the name, and of each picture -->
+	<!-- What a screen reader says of a row's place among those shown -->
 	<string name="step_position">%1$d von %2$d</string>
 	<string name="adjust">Anpassen</string>
 	<string name="adjust_changed">Anpassen · geändert</string>
