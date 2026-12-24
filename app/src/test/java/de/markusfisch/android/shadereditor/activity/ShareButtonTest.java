@@ -44,32 +44,18 @@ public class ShareButtonTest {
 
 	private ActivityController<MainActivity> controller;
 
-	private static ShareButtonTest last;
-	{ last = this; }
-	private static void dump(android.view.View v, StringBuilder sb) {
-		if (v instanceof TextView t && t.isShown() && t.length() > 0) sb.append("[").append(t.getText()).append("]");
-		if (v instanceof android.view.ViewGroup g) for (int i = 0; i < g.getChildCount(); ++i) dump(g.getChildAt(i), sb);
-	}
 	private static void until(BooleanSupplier done) {
 		ShadowPausedLooper main = (ShadowPausedLooper)
 				Shadows.shadowOf(Looper.getMainLooper());
-		long end = System.nanoTime() + 15_000_000_000L;
 		for (main.idle(); !done.getAsBoolean(); main.idle()) {
-			main.poll(100);
-			if (System.nanoTime() > end) {
-				Dialog d = ShadowDialog.getLatestDialog();
-				StringBuilder sb = new StringBuilder("STUCK dialog=" + d + " ");
-				dump(last.controller.get().getWindow().getDecorView(), sb);
-				if (d != null) dump(d.getWindow().getDecorView(), sb);
-				throw new AssertionError(sb);
-			}
+			main.poll(0);
 		}
 	}
 
 	private void start(Intent intent) {
 		controller = screens.build(MainActivity.class, intent);
 		controller.setup();
-		until(() -> of("open") instanceof de.markusfisch.android.shadereditor.activity.managers.ProjectFile);
+		Screens.awaitFirstFile(controller);
 	}
 
 	private Object of(String field) {
@@ -159,22 +145,13 @@ public class ShareButtonTest {
 	}
 
 	@Test
-	public void anExampleLeadsToItsFolder() throws Exception {
+	public void anExampleLeadsToItsFolder() {
 		start(null);
 		String[] key = {null};
 		projects().examples("Examples", id -> key[0] = id);
 		until(() -> key[0] != null);
-		String example = null;
-		for (String name : controller.get().getAssets().list(
-				Projects.EXAMPLES)) {
-			String[] files = controller.get().getAssets().list(
-					Projects.EXAMPLES + "/" + name);
-			if (java.util.Arrays.asList(files).contains("main.frag")) {
-				example = name;
-				break;
-			}
-		}
-		controller.newIntent(button(shared(key[0], example + "/main.frag")));
+		controller.newIntent(button(shared(key[0],
+				"First steps/Shapes/main.frag")));
 		assertTrue(row(sheet(), "main.frag").isChecked());
 	}
 
