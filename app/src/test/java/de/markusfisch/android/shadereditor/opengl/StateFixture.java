@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.opengl;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -108,6 +109,24 @@ abstract class StateFixture {
 			}
 		}
 		throw new AssertionError(sampler);
+	}
+
+	// The texture the last draw of the pass with sampler drew into.
+	int output(@NonNull String sampler) {
+		for (int i = device.draws.size() - 1; i >= 0; --i) {
+			if (unit(device.draws.get(i), sampler) > -1) {
+				return device.draws.get(i).target();
+			}
+		}
+		throw new AssertionError(sampler);
+	}
+
+	// What the surface was drawn from last.
+	@Nullable
+	float[] presented() {
+		var draw = device.draws.get(device.draws.size() - 1);
+		assertEquals(0, draw.framebuffer());
+		return device.texels.get(draw.units().values().iterator().next());
 	}
 
 	// The engine of the view a turn makes.
