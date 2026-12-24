@@ -310,6 +310,12 @@ final class EngineInputs {
 			counting = false;
 			return;
 		}
+		// Another shader's clock started meanwhile: the frame drawn last
+		// is not of it.
+		if (restarted) {
+			counting = false;
+			return;
+		}
 		rate = wanted;
 		base = lastTime + lastDelta * rate;
 		baseNow = now;

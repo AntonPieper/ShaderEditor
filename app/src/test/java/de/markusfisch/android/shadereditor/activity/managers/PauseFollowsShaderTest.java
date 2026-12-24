@@ -63,6 +63,76 @@ public class PauseFollowsShaderTest {
 		until("another shader running", () -> running() != before);
 	}
 
+	private PassesSheet passes() {
+		return ReflectionHelpers.getField(library(), "passes");
+	}
+
+	// As a turn does.
+	@Test
+	public void aPauseStaysOnTheScreenMadeAgain() {
+		screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+		Projects projects = new Projects(screen.get());
+		until("the library", () -> projects.libraryKey() != null);
+		open("one.frag");
+		passes().toggle();
+		screen.get().findViewById(R.id.passes_pause).performClick();
+
+		screen.recreate();
+		Screens.awaitFirstFile(screen);
+		until("a shader running", () -> running() != null);
+
+		assertTrue(paused());
+		assertTrue(passes().isPaused());
+		open("two.frag");
+		assertFalse(paused());
+	}
+
+	private Object openFile() {
+		return ReflectionHelpers.getField(library(), "open");
+	}
+
+	// A text runs nothing, so the pause is still of the shader before it.
+	private void theShaderAfterATextPlays(boolean turn) {
+		screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+		Projects projects = new Projects(screen.get());
+		until("the library", () -> projects.libraryKey() != null);
+		open("one.frag");
+		passes().toggle();
+		screen.get().findViewById(R.id.passes_pause).performClick();
+		boolean[] written = {false};
+		projects.change(projects.libraryKey(), store -> {
+			store.write(ProjectPath.of("notes.md"), "# Notes\n"
+					.getBytes(StandardCharsets.UTF_8), null);
+			return new ProjectStore.Done(null);
+		}, done -> written[0] = true);
+		until("the notes written", () -> written[0]);
+		Object before = openFile();
+		NavigationDrawer.Host host = ReflectionHelpers.getField(
+				(Object) ReflectionHelpers.getField(library(), "drawer"),
+				"host");
+		host.onOpenFile(projects.libraryKey(), ProjectPath.of("notes.md"),
+				false, null, null);
+		until("the notes open", () -> openFile() != before);
+		if (turn) {
+			screen.recreate();
+			Screens.awaitFirstFile(screen);
+		}
+		open("two.frag");
+		assertFalse(paused());
+	}
+
+	@Test
+	public void theShaderOpenedAfterATextPlays() {
+		theShaderAfterATextPlays(false);
+	}
+
+	@Test
+	public void theShaderOpenedAfterATextAndATurnPlays() {
+		theShaderAfterATextPlays(true);
+	}
+
 	@Test
 	public void theNextShaderOpenedPlays() {
 		screen = screens.build(MainActivity.class).setup();

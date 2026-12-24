@@ -79,6 +79,8 @@ class FakeGlDevice extends GlDevice {
 	// it more; draws change nothing of it.
 	static final int LEVEL = 1 << 20;
 	final Map<Integer, float[]> texels = new HashMap<>();
+	// Calls of readTexels().
+	int reads;
 	// The size of the texture of each framebuffer attachment.
 	private final Map<Integer, Integer> widths = new HashMap<>();
 	// Whether reading pixels back fails.
@@ -543,6 +545,7 @@ class FakeGlDevice extends GlDevice {
 	@Override
 	String readTexels(int width, int y, int rows, int layout, int type,
 			@NonNull Buffer buffer) {
+		++reads;
 		if (!readsBack) {
 			return "glReadPixels failed";
 		}
