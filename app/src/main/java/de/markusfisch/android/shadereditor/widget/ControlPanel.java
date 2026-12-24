@@ -9,6 +9,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.util.AttributeSet;
 import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -366,11 +367,9 @@ public final class ControlPanel extends LinearLayout {
 			view.setGravity(above ? Gravity.NO_GRAVITY : Gravity.CENTER_VERTICAL);
 			view.setMinimumHeight(dp(ROW));
 			view.setPaddingRelative(dp(8), 0, dp(8), 0);
-			name = new TextView(context);
+			name = (TextView) LayoutInflater.from(context).inflate(
+					R.layout.control_name, view, false);
 			name.setText(control.name());
-			name.setTextAppearance(com.google.android.material.R.style
-					.TextAppearance_Material3_BodyLarge);
-			name.setCompoundDrawablePadding(dp(6));
 			name.setOnClickListener(v -> reset());
 			if (above) {
 				view.addView(name, new LayoutParams(
