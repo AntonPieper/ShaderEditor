@@ -393,6 +393,15 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void bringLibrary(@NonNull String folder,
+							@NonNull String value) {
+						String key = files.key();
+						if (key != null) {
+							libraryPicking.bring(key, folder, value);
+						}
+					}
+
+					@Override
 					public void undo(@NonNull Document.Link link) {
 						if (link instanceof RenameReferences.Rename rename &&
 								rename.of != null) {
@@ -721,6 +730,8 @@ public final class LibraryScreen implements ShaderScreen {
 		shaderManager.setOnGoneListener(this::showLibraryFile);
 		shaderManager.setPlacing(this::addAtFile);
 		addingLibrary = new AddingLibrary(new LibraryHost());
+		CommunityLibraries.Fetcher community =
+				CommunityLibraries.of(activity, holds.projects());
 		updatingLibrary = new UpdatingLibrary(new LibraryHost(),
 				(key, looked) -> holds.look(key, opened -> looked.opened(
 						opened.project(), opened.problem())),
@@ -735,9 +746,9 @@ public final class LibraryScreen implements ShaderScreen {
 						// Not the screen's, whose tasks go with it.
 						new Handler(Looper.getMainLooper()).post(task);
 					}
-				});
+				}, community);
 		libraryPicking = new LibraryPicking(activity, holds, drawer,
-				files::file, addingLibrary, this::holdCode);
+				files::file, addingLibrary, community, this::holdCode);
 		movingToLibrary = new MovingToLibrary(activity, holds, files::key,
 				files::file, addingLibrary, this::holdCode);
 		shaderManager.setLibraries((at, name) -> {

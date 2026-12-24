@@ -1,8 +1,10 @@
 package de.markusfisch.android.shadereditor.project;
 
 import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +55,50 @@ public final class ZipProjectFiles implements ProjectStore {
 		} catch (OutOfMemoryError e) {
 			throw new Unusable("it does not fit into memory", true);
 		}
+	}
+
+	/**
+	 * The library name with those it needs, as a library of one's own has
+	 * them: its folder with a manifest that says named, and the others in
+	 * its lib/. parts are their ZIPs by the folder each gets, the library's
+	 * own among them.
+	 */
+	public static ZipProjectFiles library(String name,
+			Map<String, String> named, Map<String, ZipProjectFiles> parts) {
+		Map<ProjectPath, byte[]> files = new HashMap<>();
+		for (Map.Entry<String, ZipProjectFiles> part : parts.entrySet()) {
+			String folder = part.getKey().equals(name) ? name + "/"
+					: name + "/lib/" + part.getKey() + "/";
+			for (Map.Entry<ProjectPath, byte[]> file :
+					part.getValue().files.entrySet()) {
+				String path = file.getKey().toString();
+				String inside = path.substring(path.indexOf('/') + 1);
+				// Only the site says what it needs, and where that is.
+				if (!inside.startsWith("lib/") && !inside.equals(
+						ProjectManifest.FILE.toString())) {
+					files.put(ProjectPath.of(folder + inside),
+							file.getValue());
+				}
+			}
+		}
+		String manifest = "{}\n";
+		for (Map.Entry<String, String> one : named.entrySet()) {
+			manifest = ProjectManifest.add(manifest, one.getKey(),
+					one.getValue());
+		}
+		files.put(ProjectPath.of(name + "/" + ProjectManifest.FILE),
+				manifest.getBytes(StandardCharsets.UTF_8));
+		return new ZipProjectFiles(files);
+	}
+
+	/** Whether all its files are in the one folder name. */
+	public boolean isFolder(String name) {
+		for (ProjectPath path : files.keySet()) {
+			if (!path.toString().startsWith(name + "/")) {
+				return false;
+			}
+		}
+		return !files.isEmpty();
 	}
 
 	/** The paths of its files. */

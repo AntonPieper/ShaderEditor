@@ -1,7 +1,9 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
@@ -10,6 +12,7 @@ import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModel;
 
 import java.io.IOException;
@@ -65,8 +68,15 @@ public final class CommunityHold extends ViewModel {
 			@Nullable NavigationDrawer.Closed closed) {
 	}
 
+	/** Whether anything may be loaded: a release has no such permission. */
+	public static boolean isOffered(@NonNull Context context) {
+		return ContextCompat.checkSelfPermission(context,
+				Manifest.permission.INTERNET) ==
+				PackageManager.PERMISSION_GRANTED;
+	}
+
 	@NonNull
-	Catalog catalog(@NonNull Context app, @NonNull Projects projects) {
+	public Catalog catalog(@NonNull Context app, @NonNull Projects projects) {
 		if (catalog == null) {
 			Resources resources = app.getResources();
 			ConnectivityManager network =

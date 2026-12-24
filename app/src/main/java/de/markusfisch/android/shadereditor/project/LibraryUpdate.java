@@ -39,25 +39,27 @@ public final class LibraryUpdate {
 	 * changed last, or {@link ProjectStore#UNKNOWN}. keep is a free folder
 	 * for the old files, mark what a kill left in target, or null; needed are
 	 * the libraries that come along, names what the manifest has to say of
-	 * them. calls is null until they are looked at.
+	 * them, older those that stay in an older version. calls is null until
+	 * they are looked at.
 	 */
 	public record Side(ProjectPath target, ProjectPath from, String refused,
 			long changed, Map<String, State> files, ProjectPath keep, String mark,
-			List<String> needed, LibraryCalls.Calls calls,
-			Map<String, String> names, Map<ProjectPath, byte[]> written,
+			List<String> needed, List<LibraryAdding.Older> older,
+			LibraryCalls.Calls calls, Map<String, String> names,
+			Map<ProjectPath, byte[]> written,
 			Map<ProjectPath, Old> old) {
 		private Side(ProjectPath target, String refused) {
 			this(target, target, refused, ProjectStore.UNKNOWN, Map.of(), target,
-					null, List.of(), LibraryCalls.NONE, Map.of(), Map.of(),
-					Map.of());
+					null, List.of(), List.of(), LibraryCalls.NONE, Map.of(),
+					Map.of(), Map.of());
 		}
 
 		private Side looked(OpenProject.FolderTexts folder,
 				ProjectFiles files, Builtins builtins,
 				OpenProject.Wanted wanted) {
 			return new Side(target, from, refused, changed, this.files, keep,
-					mark, needed, !changes() ? LibraryCalls.NONE : LibraryCalls.of(
-							folder, files, target, old.keySet(), written,
+					mark, needed, older, !changes() ? LibraryCalls.NONE
+							: LibraryCalls.of(folder, files, target, old.keySet(), written,
 							builtins, wanted), names, written, old);
 		}
 
@@ -66,9 +68,14 @@ public final class LibraryUpdate {
 		}
 	}
 
-	/** take puts the library's files into the copy, put the copy's there. */
+	/**
+	 * take puts the library's files into the copy, put the copy's there. Of
+	 * a published library, published is what the manifest says of it once
+	 * it is taken, else null, was what it says now, and nothing is put.
+	 */
 	public record Compared(ProjectPath copy, ProjectPath library,
-			ProjectPath manifest, Side take, Side put) {
+			ProjectPath manifest, Side take, Side put, String was,
+			String published) {
 		public boolean same() {
 			return take.refused() == null && put.refused() == null &&
 					!take.changes() && !put.changes();
@@ -90,13 +97,14 @@ public final class LibraryUpdate {
 			Side given = taken.calls() == null ? null
 					: put.looked(folder, files, builtins, wanted);
 			return given == null || given.calls() == null ? null
-					: new Compared(copy, library, manifest, taken, given);
+					: new Compared(copy, library, manifest, taken, given, was,
+							published);
 		}
 
 		/** What the manifest has to say of the copy. */
 		public Map<String, String> origin() {
-			return Map.of(copy.getFileName(),
-					LibraryAdding.path(manifest, library));
+			return Map.of(copy.getFileName(), published != null ? published
+					: LibraryAdding.path(manifest, library));
 		}
 
 		/**
@@ -128,6 +136,24 @@ public final class LibraryUpdate {
 		}
 	}
 
+	/** What the manifest names was published: only the site knows more. */
+	public static final class Published extends Exception {
+		/** As the manifest says it: the id and the version. */
+		public final String value;
+		/** Whether an update of it, or its undo, was cut off halfway. */
+		public final boolean cut;
+
+		Published(String value, boolean cut) {
+			super(value);
+			this.value = value;
+			this.cut = cut;
+		}
+
+		public String id() {
+			return value.substring(0, value.lastIndexOf('@'));
+		}
+	}
+
 	/** Not done, and not all could be put back. */
 	public static final class Half extends Exception {
 		Half(String message) {
@@ -148,10 +174,25 @@ public final class LibraryUpdate {
 	 * a library of one's own, or null.
 	 */
 	public static String origin(String manifest, String folder) {
+		String value = named(manifest, folder);
+		return value != null && value.startsWith("../") ? value : null;
+	}
+
+	/**
+	 * What the manifest text says of a folder of lib/ that is a published
+	 * library, its id and version, or null; null for one the app brings.
+	 */
+	public static String published(String manifest, String folder) {
+		String value = named(manifest, folder);
+		return value == null || value.startsWith("../") ||
+				LibraryAdding.isBundled(value) ? null : value;
+	}
+
+	/** What the manifest text says of a folder of lib/, or null. */
+	public static String named(String manifest, String folder) {
 		ProjectManifest read = manifest != null
 				? ProjectManifest.parse(manifest).value() : null;
-		String value = read != null ? read.libraries().get(folder) : null;
-		return value != null && value.startsWith("../") ? value : null;
+		return read != null ? read.libraries().get(folder) : null;
 	}
 
 	/** The manifest that may name folder, a folder in a lib/, else null. */
@@ -167,14 +208,16 @@ public final class LibraryUpdate {
 	public static Compared compare(ProjectStore stored,
 			OpenProject.FolderTexts folder, ProjectPath copy,
 			ProjectPath library, long now)
-			throws LibraryAdding.Refused, Gone {
+			throws LibraryAdding.Refused, Gone, Published {
 		ProjectStore files = folder.files();
 		ProjectPath manifest = manifestOf(copy);
 		if (library == null) {
-			String value = files.read(manifest)
-					instanceof ProjectFiles.Content content
-					? origin(SourceText.decode(content.bytes()),
-							copy.getFileName()) : null;
+			String text = text(files, manifest);
+			String published = published(text, copy.getFileName());
+			if (published != null) {
+				throw new Published(published, stored.exists(mark(copy)));
+			}
+			String value = origin(text, copy.getFileName());
 			if (value == null) {
 				throw new LibraryAdding.Refused(manifest +
 						" names no library of yours for it");
@@ -200,12 +243,47 @@ public final class LibraryUpdate {
 		LibraryAdding.entry(name, whole.keySet());
 		Compared compared = new Compared(copy, library, manifest,
 				take(stored, files, source, manifest, whole, mine, its),
-				put(stored, source, whole, mine, its));
+				put(stored, source, whole, mine, its), null, null);
 		if (compared.same()) {
 			unmark(stored, copy);
 			unmark(stored, library);
 		}
 		return compared;
+	}
+
+	/**
+	 * Compare the copy with library, the published one it is a copy of, as
+	 * the site has it now. What is put into its place is that alone.
+	 */
+	public static Compared comparePublished(ProjectStore stored,
+			OpenProject.FolderTexts folder, ProjectPath copy,
+			LibraryAdding.Source library, long now)
+			throws LibraryAdding.Refused {
+		ProjectStore files = folder.files();
+		ProjectPath manifest = manifestOf(copy);
+		String was = published(text(files, manifest), copy.getFileName());
+		if (was == null) {
+			throw changed(manifest);
+		}
+		Map<String, byte[]> whole = LibraryAdding.files(library,
+				library.folder(), true, limit());
+		// What an update that is cut off says it was doing.
+		ProjectPath from = ProjectPath.of(library.value());
+		Compared compared = new Compared(copy, from, manifest,
+				take(stored, files, library, manifest, whole,
+						new Folder(from, whole, ProjectStore.UNKNOWN),
+						folder(stored, source(files, copy, copy.getFileName()),
+								now)),
+				new Side(copy, null), was, library.value());
+		if (compared.same()) {
+			unmark(stored, copy);
+		}
+		return compared;
+	}
+
+	private static String text(ProjectStore files, ProjectPath path) {
+		return files.read(path) instanceof ProjectFiles.Content content
+				? SourceText.decode(content.bytes()) : null;
 	}
 
 	private static ProjectPath mark(ProjectPath folder) {
@@ -268,12 +346,14 @@ public final class LibraryUpdate {
 					manifest);
 			Map<ProjectPath, byte[]> written = changes(its, whole);
 			List<String> needed = new ArrayList<>();
+			List<LibraryAdding.Older> older = new ArrayList<>();
 			Map<String, String> names = new LinkedHashMap<>();
 			List<LibraryAdding.Found> found = LibraryAdding.found(source,
 					manifest);
 			for (LibraryAdding.Found one : found.subList(1, found.size())) {
 				if (into.there(one.name()) != null) {
 					LibraryAdding.requireSame(files, one, into);
+					LibraryAdding.older(one, into, older);
 					continue;
 				}
 				needed.add(one.name());
@@ -286,7 +366,7 @@ public final class LibraryUpdate {
 					written.put(path, sent(path, file.getValue()));
 				}
 			}
-			return side(stored, its, mine, written, needed, names);
+			return side(stored, its, mine, written, needed, older, names);
 		} catch (LibraryAdding.Refused e) {
 			return new Side(its.at(), e.getMessage());
 		}
@@ -316,7 +396,7 @@ public final class LibraryUpdate {
 				}
 			}
 			return side(stored, mine, its, changes(mine, files),
-					List.of(), Map.of());
+					List.of(), List.of(), Map.of());
 		} catch (LibraryAdding.Refused e) {
 			return new Side(mine.at(), e.getMessage());
 		}
@@ -324,7 +404,7 @@ public final class LibraryUpdate {
 
 	private static Side side(ProjectStore stored, Folder target,
 			Folder from, Map<ProjectPath, byte[]> written, List<String> needed,
-			Map<String, String> names)
+			List<LibraryAdding.Older> older, Map<String, String> names)
 			throws LibraryAdding.Refused {
 		if (!stored.offers(target.at()).create()) {
 			throw new LibraryAdding.Refused("this folder cannot be changed");
@@ -360,8 +440,8 @@ public final class LibraryUpdate {
 		}
 		return new Side(target.at(), from.at(), null, from.changed(), files,
 				beside(target.at(), new Naming(taken).unused(
-						target.at().getFileName(), "")), mark, needed, null, names,
-				written, old);
+						target.at().getFileName(), "")), mark, needed, older, null,
+				names, written, old);
 	}
 
 	// What has to be written so that target holds files; null for one that
@@ -511,7 +591,9 @@ public final class LibraryUpdate {
 				}
 			}
 			// Both are the same now, whatever was cut off before.
-			put(files, mark(side.from()), null);
+			if (files.exists(mark(side.from()))) {
+				put(files, mark(side.from()), null);
+			}
 			write(files, mark, null, side.target());
 		}
 	}

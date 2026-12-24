@@ -1,0 +1,318 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static de.markusfisch.android.shadereditor.Screens.until;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.Dialog;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.Looper;
+import android.view.View;
+import android.widget.ListView;
+import android.widget.TextView;
+
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
+import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.community.Shelf;
+import de.markusfisch.android.shadereditor.community.SiteLibrary;
+import de.markusfisch.android.shadereditor.fragment.FileLinks;
+import de.markusfisch.android.shadereditor.fragment.UniformLibraryPageFragment;
+import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
+
+// The libraries of Community on the screens. The site's files are on the
+// phone and new, so that nothing here asks for them.
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = {23, 35})
+public class CommunityLibraryTest {
+	private static final String CODE =
+			"void main() { gl_FragColor = vec4(1.0); }\n";
+	private static final String CLOUDS = "// Soft clouds that drift.\n" +
+			"#include <mist/mist.glsl>\n" +
+			"float clouds(vec2 p) { return mist(p); }\n";
+	private static final String MIST = "float mist(vec2 p) { return p.x; }\n";
+
+	@Rule
+	public final Screens screens = new Screens();
+
+	private ActivityController<MainActivity> screen;
+	private File folder;
+
+	@Before
+	public void start() throws IOException {
+		Shadows.shadowOf(RuntimeEnvironment.getApplication())
+				.grantPermissions(Manifest.permission.INTERNET);
+		Projects projects = new Projects(RuntimeEnvironment.getApplication());
+		Shelf shelf = projects.shelf();
+		store(shelf, "index.json", "{\"version\":1}");
+		store(shelf, "all.json", "{\"version\":1,\"fields\":[\"id\"," +
+				"\"entry\"],\"shaders\":[],\"libraries\":[" +
+				"{\"id\":\"ada/bad\",\"line\":\"Hidden\",\"author\":\"ada\"," +
+				"\"was\":[]},{\"id\":\"mira/clouds\",\"line\":\"Soft clouds\"," +
+				"\"author\":\"mira\",\"was\":[]}]}");
+		shelf.hide("ada");
+		for (SiteLibrary library : List.of(new SiteLibrary("mira/clouds", 3,
+				Map.of("mist", "tim/mist@1"), "clouds.glsl", CLOUDS,
+				"LICENSE", "MIT\n"), new SiteLibrary("tim/mist", 1, Map.of(),
+				"mist.glsl", MIST, "LICENSE", "MIT\n"))) {
+			for (Map.Entry<String, byte[]> file : library.files.entrySet()) {
+				shelf.write(CommunityHold.HOME.resolve(file.getKey())
+						.toString(), file.getValue(), null);
+			}
+		}
+		folder = ReflectionHelpers.callInstanceMethod(projects.library(),
+				"folder");
+		write("Sun/main.frag", CODE);
+		write("Sun/shader-project.json", "{}\n");
+	}
+
+	private static void store(Shelf shelf, String file, String text)
+			throws IOException {
+		shelf.write(CommunityHold.HOME.resolve(file).toString(),
+				text.getBytes(StandardCharsets.UTF_8), null);
+	}
+
+	private void write(String file, String text) throws IOException {
+		File to = new File(folder, file);
+		to.getParentFile().mkdirs();
+		Files.write(to.toPath(), text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private String read(String file) throws IOException {
+		return new String(Files.readAllBytes(new File(folder, file).toPath()),
+				StandardCharsets.UTF_8);
+	}
+
+	private void open() {
+		screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+		show("Sun/main.frag");
+	}
+
+	private void show(String path) {
+		until("the library", () -> files().key() != null);
+		files().open(files().key(), ProjectPath.of(path), false);
+		until(path + " open", () -> files().file() != null &&
+				files().file().getPath().toString().equals(path));
+		idle();
+	}
+
+	private static void idle() {
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	private Object library() {
+		return ReflectionHelpers.getField(screen.get(), "screen");
+	}
+
+	private ProjectFileManager files() {
+		return ReflectionHelpers.getField(library(), "files");
+	}
+
+	private LibraryPicking picking() {
+		return ReflectionHelpers.getField(library(), "libraryPicking");
+	}
+
+	private String text() {
+		return files().file().getProject().document(
+				files().file().getPath()).text().toString();
+	}
+
+	// Of the sheet that shows, or null.
+	private static TextView from() {
+		Dialog dialog = ShadowDialog.getLatestDialog();
+		return dialog != null && dialog.isShowing()
+				? dialog.findViewById(R.id.library_from) : null;
+	}
+
+	// The site does not answer until the test says so.
+	private Runnable[] hold() {
+		Runnable[] answer = {null};
+		CommunityLibraries.Fetcher real = CommunityLibraries.of(screen.get(),
+				new Projects(screen.get()));
+		ReflectionHelpers.setField(picking(), "community",
+				(CommunityLibraries.Fetcher) (id, above, done) -> {
+					answer[0] = () -> real.fetch(id, above, done);
+					return () -> answer[0] = null;
+				});
+		return answer;
+	}
+
+	// The other pages have a list of the same id.
+	private static View pageOf(FragmentManager fragments) {
+		for (Fragment fragment : fragments.getFragments()) {
+			View found = fragment instanceof UniformLibraryPageFragment
+					? fragment.getView()
+					: pageOf(fragment.getChildFragmentManager());
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	@Test
+	public void thePageListsThoseOnThePhoneAndAsksNobody() {
+		ActivityController<AddUniformActivity> page = screens.build(
+				AddUniformActivity.class, new Intent()
+						.putExtra(AddUniformActivity.PROJECT, "key")
+						.putExtra(AddUniformActivity.FILE, "Sun/main.frag")
+						.putExtra(AddUniformActivity.COPIES, true)
+						.putExtra(AddUniformActivity.LIBRARIES, true)).setup();
+		ListView[] list = {null};
+		List<String> rows = new ArrayList<>();
+		until("the published ones", () -> {
+			View shown = pageOf(page.get().getSupportFragmentManager());
+			list[0] = shown != null ? shown.findViewById(R.id.uniforms) : null;
+			rows.clear();
+			for (int i = 0; list[0] != null &&
+					i < list[0].getAdapter().getCount(); ++i) {
+				View row = list[0].getAdapter().getView(i, null, list[0]);
+				TextView title = row.findViewById(R.id.name);
+				rows.add(String.valueOf((title != null ? title
+						: (TextView) row).getText()));
+			}
+			return rows.contains("clouds");
+		});
+		assertFalse(rows.toString(), rows.contains("bad"));
+		int at = rows.indexOf("clouds");
+		assertEquals(page.get().getString(R.string.library_community),
+				rows.get(at - 1));
+		assertFalse(list[0].getAdapter().isEnabled(at - 1));
+		assertEquals(page.get().getString(R.string.library_community_look),
+				rows.get(rows.size() - 1));
+		list[0].performItemClick(list[0], at, at);
+		assertEquals(Activity.RESULT_OK,
+				Shadows.shadowOf(page.get()).getResultCode());
+		assertEquals("mira/clouds", Shadows.shadowOf(page.get())
+				.getResultIntent().getStringExtra(AddUniformActivity.LIBRARY));
+	}
+
+	@Test
+	public void oneIsAddedFromItsSheetWithWhatItNeeds() throws IOException {
+		open();
+		picking().pick(files().key(), "mira/clouds");
+		until("the sheet", () -> from() != null);
+		assertEquals("by mira · version 3 · MIT licence",
+				from().getText().toString());
+		assertFalse(new File(folder, "Sun/lib").exists());
+		ShadowDialog.getLatestDialog().findViewById(R.id.library_add)
+				.performClick();
+		until("the line", () -> text().startsWith(
+				"#include <clouds/clouds.glsl>"));
+		assertEquals(CLOUDS, read("Sun/lib/clouds/clouds.glsl"));
+		assertEquals(MIST, read("Sun/lib/mist/mist.glsl"));
+	}
+
+	@Test
+	public void aTurnWhileItLoadsAsksAgain() {
+		open();
+		hold();
+		picking().pick(files().key(), "mira/clouds");
+		idle();
+		assertNull(from());
+		for (int i = 0; i < 2; ++i) {
+			Bundle state = new Bundle();
+			screen.pause().stop().saveInstanceState(state).destroy();
+			screen = screens.build(MainActivity.class).create(state).start()
+					.restoreInstanceState(state).postCreate(state).resume()
+					.visible();
+		}
+		until("the sheet", () -> from() != null);
+	}
+
+	@Test
+	public void nothingComesUpOverAnotherFile() throws IOException {
+		write("Moon/main.frag", CODE);
+		open();
+		Runnable[] answer = hold();
+		picking().pick(files().key(), "mira/clouds");
+		idle();
+		assertNotNull(answer[0]);
+		show("Moon/main.frag");
+		assertNull("the site is still asked", answer[0]);
+		// Nor when the file is shown again.
+		show("Sun/main.frag");
+		assertNull(from());
+	}
+
+	@Test
+	public void theDrawerSaysItsVersionAndOffersToLook() throws IOException {
+		write("Sun/shader-project.json",
+				"{\"libraries\": {\"clouds\": \"mira/clouds@2\"," +
+						"\"color\": \"shadereditor/color@1\"}}\n");
+		write("Sun/lib/clouds/clouds.glsl", CLOUDS);
+		write("Sun/lib/color/color.glsl", MIST);
+		open();
+		FolderBrowser browser = ReflectionHelpers.getField(
+				ReflectionHelpers.getField(library(), "drawer"), "browser");
+		browser.go(Level.folder(files().key(), "Sun/lib/clouds"));
+		until("the version", () -> browser.listing() != null &&
+				browser.listing().intro() != null);
+		assertTrue(browser.listing().intro().published());
+		assertEquals("by mira · version 2", browser.listing().intro().text());
+		// The app's own is on no site.
+		browser.go(Level.folder(files().key(), "Sun/lib/color"));
+		until("its file", () -> browser.listing() != null &&
+				browser.listing().toString().contains("color.glsl"));
+		assertNull(browser.listing().intro());
+	}
+
+	@Test
+	public void oneTheManifestNamesComesBackWithoutItsLine()
+			throws IOException {
+		String code = "#include <clouds/clouds.glsl>\n" + CODE;
+		write("Sun/main.frag", code);
+		write("Sun/shader-project.json",
+				"{\"libraries\": {\"clouds\": \"mira/clouds@2\"}}\n");
+		open();
+		FileLinks links = ReflectionHelpers.getField(library(), "links");
+		ProjectPath missing = ProjectPath.of("Sun/lib/clouds/clouds.glsl");
+		assertNull(links.missingLibrary(ProjectPath.of("Sun/fog.glsl")));
+		until("the offer", () ->
+				"clouds".equals(links.missingLibrary(missing)));
+		links.bringLibrary(missing);
+		until("the files", () ->
+				new File(folder, "Sun/lib/mist/mist.glsl").isFile() &&
+						new File(folder, "Sun/lib/clouds/clouds.glsl").isFile());
+		assertEquals(code, text());
+		until("the manifest", () -> {
+			var document = files().file().getProject().document(
+					ProjectPath.of("Sun/shader-project.json"));
+			return document != null && document.text().toString()
+					.contains("\"mira/clouds@3\"");
+		});
+	}
+}

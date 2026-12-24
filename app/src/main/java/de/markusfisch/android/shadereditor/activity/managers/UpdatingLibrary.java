@@ -11,7 +11,6 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.progressindicator.LinearProgressIndicator;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -35,11 +34,13 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.widget.LibraryUpdateSheet;
+import de.markusfisch.android.shadereditor.widget.WaitDialog;
 
 /**
  * Compare with my library: what differs and which calls would break is
  * shown first, then one of the two takes the other's place, with one Undo
- * for all of it. Main thread only.
+ * for all of it. A published library is asked for at the site first, and
+ * only a newer one takes the copy's place. Main thread only.
  */
 final class UpdatingLibrary {
 	/** The screen's questions. */
@@ -69,8 +70,6 @@ final class UpdatingLibrary {
 		private static final String LIBRARY = "updates_library";
 		private static final String KEY = "updates_key";
 		private static final String CHOICE = "updates_choice";
-		// A comparison that is done by then shows no dialog of its own.
-		private static final int SHOW_AFTER_MILLIS = 400;
 
 		private final Activity activity;
 		private final NavigationDrawer drawer;
@@ -137,21 +136,10 @@ final class UpdatingLibrary {
 			this.library = library;
 			this.cancel = cancel;
 			handler.postDelayed(() -> {
-				LinearProgressIndicator progress =
-						new LinearProgressIndicator(activity);
-				progress.setIndeterminate(true);
-				int margin = activity.getResources().getDimensionPixelSize(
-						R.dimen.se_margin_sheet);
-				progress.setPadding(margin, margin, margin, 0);
-				set(new MaterialAlertDialogBuilder(activity)
-						.setTitle(activity.getString(
-								R.string.library_comparing, copy.getFileName()))
-						.setView(progress)
-						.setNegativeButton(android.R.string.cancel,
-								(d, which) -> d.cancel())
-						.setOnCancelListener(d -> close())
-						.show());
-			}, SHOW_AFTER_MILLIS);
+				set(WaitDialog.show(activity, activity.getString(
+						R.string.library_comparing, copy.getFileName()),
+						this::close));
+			}, WaitDialog.SHOW_AFTER_MILLIS);
 		}
 
 		// Dismissed by the user, it does not come back.
@@ -223,11 +211,15 @@ final class UpdatingLibrary {
 	private final AddingLibrary.Host host;
 	private final Projects projects;
 	private final Threads threads;
+	@Nullable
+	private final CommunityLibraries.Fetcher community;
 	// A tap while one is compared or done asks for nothing more.
 	private boolean busy;
 
 	UpdatingLibrary(@NonNull AddingLibrary.Host host,
-			@NonNull Projects projects, @NonNull Threads threads) {
+			@NonNull Projects projects, @NonNull Threads threads,
+			@Nullable CommunityLibraries.Fetcher community) {
+		this.community = community;
 		this.host = host;
 		this.projects = projects;
 		this.threads = threads;
@@ -263,15 +255,70 @@ final class UpdatingLibrary {
 		busy = true;
 		AtomicBoolean wanted = new AtomicBoolean(true);
 		// Another may start at once: this one ends without a word.
-		asker.compares(copy, library, () -> busy &= !wanted.getAndSet(false));
+		Runnable[] loading = {null};
+		asker.compares(copy, library, () -> {
+			busy &= !wanted.getAndSet(false);
+			if (loading[0] != null) {
+				loading[0].run();
+			}
+		});
+		compare(key, copy, library, null, wanted, loading, asker);
+	}
+
+	// source: the published library as the site has it, else null.
+	private void compare(@NonNull String key, @NonNull ProjectPath copy,
+			@Nullable ProjectPath library,
+			@Nullable LibraryAdding.Source source,
+			@NonNull AtomicBoolean wanted, @NonNull Runnable[] loading,
+			@NonNull Asker asker) {
 		projects.look(key, (project, problem) -> {
 			if (project == null) {
 				busy &= !wanted.get();
 				cannot(copy, String.valueOf(problem), wanted, asker);
 				return;
 			}
-			project.folderTexts(() -> true, texts ->
-					compare(key, project, texts, copy, library, wanted, asker));
+			project.folderTexts(() -> true, texts -> compare(key, project,
+					texts, copy, library, source, wanted, loading, asker));
+		});
+	}
+
+	// Ask the site for what published names; no more than its version comes
+	// where that is not newer. One that was cut off is compared anyway.
+	private void load(@NonNull String key, @NonNull ProjectPath copy,
+			@NonNull LibraryUpdate.Published published,
+			@NonNull AtomicBoolean wanted, @NonNull Runnable[] loading,
+			@NonNull Asker asker) {
+		String name = copy.getFileName();
+		if (community == null) {
+			busy &= !wanted.get();
+			cannot(copy, "Community is not in this app", wanted, asker);
+			return;
+		}
+		int version = LibraryAdding.version(published.value);
+		loading[0] = community.fetch(published.id(),
+				published.cut ? 0 : version, (found, failure) -> {
+			if (!wanted.get()) {
+				return;
+			}
+			String now = found != null ? found.library().name() : null;
+			String was = published.id().substring(
+					published.id().indexOf('/') + 1);
+			if (now != null && now.equals(was) && found.source() != null &&
+					found.library().version() >= version) {
+				compare(key, copy, null, found.source(), wanted, loading,
+						asker);
+				return;
+			}
+			busy = false;
+			asker.ended();
+			if (failure != null) {
+				host.tell(CommunityLibraries.why(failure), null, name,
+						failure.getMessage());
+			} else if (!now.equals(was)) {
+				host.tell(R.string.library_renamed, null, name, now);
+			} else {
+				host.tell(R.string.library_up_to_date, null, name);
+			}
 		});
 	}
 
@@ -287,7 +334,9 @@ final class UpdatingLibrary {
 	// The files on the queue, as any change; then their calls beside it.
 	private void compare(@NonNull String key, @NonNull OpenProject project,
 			@NonNull OpenProject.FolderTexts texts, @NonNull ProjectPath copy,
-			@Nullable ProjectPath library, @NonNull AtomicBoolean wanted,
+			@Nullable ProjectPath library,
+			@Nullable LibraryAdding.Source source,
+			@NonNull AtomicBoolean wanted, @NonNull Runnable[] loading,
 			@NonNull Asker asker) {
 		if (!wanted.get()) {
 			host.release(project);
@@ -295,10 +344,20 @@ final class UpdatingLibrary {
 		}
 		LibraryUpdate.Compared[] compared = {null};
 		String[] gone = {null};
+		LibraryUpdate.Published[] published = {null};
 		host.change(key, store -> {
 			try {
-				compared[0] = LibraryUpdate.compare(store, texts, copy,
-						library, System.currentTimeMillis());
+				long now = System.currentTimeMillis();
+				compared[0] = source != null
+						? LibraryUpdate.comparePublished(store, texts, copy,
+								source, now)
+						: LibraryUpdate.compare(store, texts, copy, library,
+								now);
+				String no = compared[0].take().refused();
+				return source != null && no != null ? refused(no)
+						: new ProjectStore.Done(null);
+			} catch (LibraryUpdate.Published e) {
+				published[0] = e;
 				return new ProjectStore.Done(null);
 			} catch (LibraryUpdate.Gone e) {
 				gone[0] = e.path;
@@ -309,7 +368,13 @@ final class UpdatingLibrary {
 				return refused(ProjectFiles.NO_MEMORY);
 			}
 		}, change -> {
-			if (wanted.get() && compared[0] != null && !compared[0].same()) {
+			if (published[0] != null && wanted.get()) {
+				host.release(project);
+				load(key, copy, published[0], wanted, loading, asker);
+				return;
+			}
+			if (wanted.get() && !(change instanceof ProjectStore.Refused) &&
+					compared[0] != null && !compared[0].same()) {
 				threads.work(() -> {
 					LibraryUpdate.Compared looked = null;
 					String why = ProjectFiles.NO_MEMORY;
@@ -350,8 +415,17 @@ final class UpdatingLibrary {
 			@NonNull LibraryUpdate.Compared compared, boolean moved,
 			@NonNull Asker asker) {
 		asker.ended();
-		host.tell(R.string.library_same, null,
-				compared.copy().getFileName());
+		String name = compared.copy().getFileName();
+		if (compared.published() == null) {
+			host.tell(R.string.library_same, null, name);
+		} else if (compared.published().equals(compared.was())) {
+			host.tell(R.string.library_up_to_date, null, name);
+		} else {
+			// No file differs: only the manifest says another version.
+			host.tell(R.string.library_is_version, null, name,
+					LibraryAdding.version(compared.published()));
+			moved = true;
+		}
 		if (!moved) {
 			host.release(project);
 			return;
@@ -432,7 +506,7 @@ final class UpdatingLibrary {
 		asker.show(compared, in.isEmpty() ? project.name()
 				: in.substring(in.lastIndexOf('/') + 1), (side, keep) -> {
 			Map<String, String> names = new LinkedHashMap<>(side.names());
-			if (moved) {
+			if (moved || compared.published() != null) {
 				names.putAll(compared.origin());
 			}
 			apply(key, compared, side, names, keep);
@@ -487,8 +561,7 @@ final class UpdatingLibrary {
 				// The new files show in the editor; Undo there leads back to
 				// what was not saved.
 				reload(project, new ArrayList<>(done.unsaved().keySet()), side,
-						() -> named(key, name, project, compared.manifest(),
-								names, done));
+						() -> named(key, project, compared, names, done));
 			});
 		});
 	}
@@ -509,27 +582,31 @@ final class UpdatingLibrary {
 		project.reload(path, problem -> reload(project, paths, side, done));
 	}
 
-	private void named(@NonNull String key, @NonNull String name,
-			@NonNull OpenProject project, @NonNull ProjectPath manifest,
+	private void named(@NonNull String key, @NonNull OpenProject project,
+			@NonNull LibraryUpdate.Compared compared,
 			@NonNull Map<String, String> names,
 			@NonNull LibraryUpdate.Applied applied) {
 		if (names.isEmpty()) {
-			told(key, name, project, applied, null, null);
+			told(key, project, compared, applied, null, null);
 			return;
 		}
 		// The library runs without its line, so a manifest that cannot be
 		// read now undoes nothing.
+		ProjectPath manifest = compared.manifest();
 		AddingLibrary.name(project, manifest, names, null, (named, why) ->
-				told(key, name, project, applied, manifest, named));
+				told(key, project, compared, applied, manifest, named));
 	}
 
-	private void told(@NonNull String key, @NonNull String name,
-			@NonNull OpenProject project,
+	private void told(@NonNull String key, @NonNull OpenProject project,
+			@NonNull LibraryUpdate.Compared compared,
 			@NonNull LibraryUpdate.Applied applied,
 			@Nullable ProjectPath manifest, @Nullable AddingLibrary.Named named) {
 		host.changed(key);
-		host.tell(R.string.library_updated, undo(key, applied, manifest,
-				named), name);
+		String published = compared.published();
+		host.tell(published != null ? R.string.library_is_version
+				: R.string.library_updated, undo(key, applied, manifest,
+				named), compared.copy().getFileName(),
+				LibraryAdding.version(published));
 		host.release(project);
 	}
 

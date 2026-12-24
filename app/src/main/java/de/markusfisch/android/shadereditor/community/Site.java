@@ -3,18 +3,23 @@ package de.markusfisch.android.shadereditor.community;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UnsupportedEncodingException;
 import java.net.HttpURLConnection;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URL;
 import java.net.URLConnection;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -24,6 +29,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLException;
 
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
 
 /**
@@ -122,7 +129,7 @@ public final class Site {
 			this.newer = newer;
 		}
 
-		Failure(Why why, String message, Throwable cause) {
+		public Failure(Why why, String message, Throwable cause) {
 			this(why, 0, message, cause, false);
 		}
 
@@ -163,6 +170,11 @@ public final class Site {
 	public interface ShaderDone {
 		/** Exactly one of the two is null. */
 		void done(Fetched fetched, Failure failure);
+	}
+
+	public interface LibraryDone {
+		/** Exactly one of the two is null. */
+		void done(PublishedLibrary library, Failure failure);
 	}
 
 	public interface Done {
@@ -238,6 +250,8 @@ public final class Site {
 	private static final long ZIP_LIMIT = 16L << 20;
 	// Android's default would name the phone's model; nothing else is sent.
 	static final String USER_AGENT = "ShaderEditor";
+	// Far more than any library needs.
+	private static final int LIBRARIES = 50;
 
 	private final URI root;
 	private final Shelf shelf;
@@ -351,6 +365,27 @@ public final class Site {
 	}
 
 	/**
+	 * The library the site has under id now, also when it was renamed, with
+	 * all it needs: its own small file, its ZIP, and the same of each of
+	 * those; all of them or a failure. Only the first file where it is not
+	 * newer than above or has another name now, see {@link PublishedLibrary};
+	 * 0 for any.
+	 */
+	public Request library(String id, int above, LibraryDone done) {
+		return share("library " + above + " " + id, f -> {
+			try {
+				return libraryOf(id, above, false, f);
+			} catch (Failure e) {
+				// The stored file names a ZIP that a newer one replaced.
+				if (e.isMissing()) {
+					return libraryOf(id, above, true, f);
+				}
+				throw e;
+			}
+		}, (got, failure) -> done.done((PublishedLibrary) got, failure));
+	}
+
+	/**
 	 * Community's index.json, read; when it says the site moved, that
 	 * site's, once: what that one says of moving is not followed, so a
 	 * circle ends after one step. The front's site is the one to ask for
@@ -449,6 +484,124 @@ public final class Site {
 				" anymore", null);
 	}
 
+	private PublishedLibrary libraryOf(String id, int above, boolean ask,
+			Flight abort) throws Failure {
+		Index.Library library = published(id, ask, abort);
+		if (library == null) {
+			throw new Failure(Failure.Why.GONE, "the site has no " + id, null);
+		}
+		String name = library.name();
+		if (above > 0 && (library.version() <= above ||
+				!name.equals(id.substring(id.indexOf('/') + 1)))) {
+			return new PublishedLibrary(library, null);
+		}
+		Map<String, Index.Library> all = new LinkedHashMap<>();
+		Map<String, ZipProjectFiles> parts = new HashMap<>();
+		// The folders in lib/, of which two that differ in case are one.
+		Map<String, String> ids = new HashMap<>();
+		List<Map.Entry<String, Index.Library>> todo = new ArrayList<>();
+		todo.add(Map.entry(name, library));
+		ids.put(name.toLowerCase(Locale.ROOT), library.id());
+		long left = ZIP_LIMIT;
+		for (int i = 0; i < todo.size(); ++i) {
+			String folder = todo.get(i).getKey();
+			Index.Library one = todo.get(i).getValue();
+			left -= one.zip().bytes();
+			if (left < 0 || i == LIBRARIES) {
+				throw new Failure(Failure.Why.TOO_LARGE,
+						"the libraries are too large", null);
+			}
+			parts.put(folder, libraryZip(one, abort));
+			if (i > 0) {
+				all.put(folder, one);
+			}
+			for (Map.Entry<String, String> need : one.needs().entrySet()) {
+				String key = need.getKey().toLowerCase(Locale.ROOT);
+				String has = ids.get(key);
+				if (need.getValue().equals(has)) {
+					continue;
+				}
+				Index.Library needed = published(need.getValue(), ask, abort);
+				if (needed == null) {
+					throw new Failure(Failure.Why.UNUSABLE, "it needs " +
+							need.getValue() + ", which is not in Community",
+							null);
+				} else if (has == null) {
+					ids.put(key, needed.id());
+					todo.add(Map.entry(need.getKey(), needed));
+				} else if (!has.equals(needed.id())) {
+					throw new Failure(Failure.Why.UNUSABLE, "it needs " + has +
+							" and " + needed.id() + ", and lib/ has room for " +
+							"one " + need.getKey(), null);
+				}
+			}
+		}
+		Map<String, String> named = new LinkedHashMap<>();
+		for (Map.Entry<String, Index.Library> one : all.entrySet()) {
+			named.put(one.getKey(), one.getValue().value());
+		}
+		return new PublishedLibrary(library, new LibraryAdding.Source(
+				ZipProjectFiles.library(name, named, parts),
+				ProjectPath.of(name), name, library.value(), false, Set.of()));
+	}
+
+	// The library as its own file says it, under its new id when it was
+	// renamed; null when there is none.
+	private Index.Library published(String id, boolean ask, Flight abort)
+			throws Failure {
+		try {
+			String text = asked(libraryFile(id), ask, abort);
+			if (text == null) {
+				String moves = asked("moved-ids.json", true, abort);
+				String to = moves == null ? null
+						: Index.movedIds(moves).get(id);
+				text = to == null || to.indexOf('/') < 0 ? null
+						: asked(libraryFile(to), ask, abort);
+			}
+			return text == null ? null : Index.library(text, root);
+		} catch (Index.Unreadable e) {
+			throw Failure.unreadable(e);
+		}
+	}
+
+	private static String libraryFile(String id) {
+		try {
+			int slash = id.indexOf('/');
+			return "library/" + encoded(id.substring(0, slash)) + "/" +
+					encoded(id.substring(slash + 1)) + ".json";
+		} catch (UnsupportedEncodingException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	private static String encoded(String name)
+			throws UnsupportedEncodingException {
+		return URLEncoder.encode(name, "UTF-8").replace("+", "%20");
+	}
+
+	// Kept with the files of the site, not with the shaders that were
+	// opened: once added, the library is in the shader.
+	private ZipProjectFiles libraryZip(Index.Library library, Flight abort)
+			throws Failure {
+		Index.Zip zip = library.zip();
+		Shelf.Stored stored = shelf.read(zip.url());
+		byte[] bytes = stored != null ? stored.bytes() : null;
+		if (bytes == null || !zip.sha256().equals(sha256(bytes))) {
+			bytes = checked(zip, abort);
+			try {
+				shelf.write(zip.url(), bytes, null);
+			} catch (IOException e) {
+				// It is fetched again the next time.
+			}
+		}
+		ZipProjectFiles files = opened(bytes);
+		if (!files.isFolder(library.name())) {
+			throw new Failure(Failure.Why.UNUSABLE,
+					"the ZIP is not the folder " + library.name(), null);
+		}
+		return files;
+	}
+
 	// The entry of a shader as the site has it now, under its new id when it
 	// was renamed; null when there is none.
 	private Index.Shader current(String id, Flight abort) throws Failure {
@@ -485,9 +638,15 @@ public final class Site {
 	// A file as the site has it now, however new the stored one is; null
 	// when it has none.
 	private String asked(String relative, Flight abort) throws Failure {
+		return asked(relative, true, abort);
+	}
+
+	// ask: also when what is stored is new enough.
+	private String asked(String relative, boolean ask, Flight abort)
+			throws Failure {
 		Failure failure;
 		try {
-			Got got = fetch(file(relative), Kind.DATA, true, abort);
+			Got got = fetch(file(relative), Kind.DATA, ask, abort);
 			if (got.offline() == null) {
 				return new String(got.bytes(), StandardCharsets.UTF_8);
 			}
@@ -551,7 +710,20 @@ public final class Site {
 		byte[] kept = shelf.shader(zip.sha256());
 		if (kept != null && reads(kept)) {
 			return kept;
-		} else if (zip.bytes() > ZIP_LIMIT) {
+		}
+		byte[] bytes = checked(zip, abort);
+		opened(bytes);
+		try {
+			shelf.putShader(zip.sha256(), bytes);
+		} catch (IOException e) {
+			throw new Failure(Failure.Why.STORAGE, "storage is full", e);
+		}
+		return bytes;
+	}
+
+	// The ZIP from the site, if it is the one the site's data says.
+	private byte[] checked(Index.Zip zip, Flight abort) throws Failure {
+		if (zip.bytes() > ZIP_LIMIT) {
 			throw new Failure(Failure.Why.TOO_LARGE, "the ZIP is too large",
 					null);
 		}
@@ -571,18 +743,16 @@ public final class Site {
 				!zip.sha256().equals(sha256(d.bytes))) {
 			throw new Failure(Failure.Why.DAMAGED, "the ZIP is damaged", null);
 		}
+		return d.bytes;
+	}
+
+	private static ZipProjectFiles opened(byte[] zip) throws Failure {
 		try {
-			ZipProjectFiles.of(d.bytes);
+			return ZipProjectFiles.of(zip);
 		} catch (ZipProjectFiles.Unusable e) {
 			throw new Failure(e.tooLarge() ? Failure.Why.TOO_LARGE
 					: Failure.Why.UNUSABLE, e.getMessage(), e);
 		}
-		try {
-			shelf.putShader(zip.sha256(), d.bytes);
-		} catch (IOException e) {
-			throw new Failure(Failure.Why.STORAGE, "storage is full", e);
-		}
-		return d.bytes;
 	}
 
 	// What the storage spoiled since is fetched again.

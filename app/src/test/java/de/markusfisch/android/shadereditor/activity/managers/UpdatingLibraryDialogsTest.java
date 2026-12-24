@@ -32,12 +32,14 @@ import org.robolectric.shadows.ShadowDialog;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
@@ -65,7 +67,7 @@ public class UpdatingLibraryDialogsTest {
 		activity = screen();
 		// Nothing answers: a comparison runs until it is cancelled.
 		updating = new UpdatingLibrary(null, (key, looked) -> asked.add(key),
-				null);
+				null, null);
 		dialogs = new UpdatingLibrary.Dialogs(activity, null, updating, "key");
 		File at = folder.newFolder();
 		var disk = new ProjectOnDisk(at, "Sunset/main.frag",
@@ -104,7 +106,7 @@ public class UpdatingLibraryDialogsTest {
 		assertTrue(shown == null || !shown.isShowing());
 		activity = screen();
 		updating = new UpdatingLibrary(null, (key, looked) -> asked.add(key),
-				null);
+				null, null);
 		dialogs = UpdatingLibrary.Dialogs.restore(activity, null, updating,
 				state);
 	}
@@ -172,6 +174,39 @@ public class UpdatingLibraryDialogsTest {
 		assertNotEquals(amber, tint(calls.getChildAt(1)));
 		assertEquals(View.GONE, dialog().findViewById(R.id.library_cut)
 				.getVisibility());
+	}
+
+	// Only the copy may change, so there is nothing to choose.
+	@Test
+	public void ofAPublishedOneOnlyTheCopyTakes() {
+		LibraryUpdate.Side take = compared.take();
+		dialogs.show(new LibraryUpdate.Compared(COPY,
+				ProjectPath.of("mira/glow@3"), compared.manifest(),
+				new LibraryUpdate.Side(take.target(), take.from(), null,
+						take.changed(), take.files(), take.keep(), null,
+						take.needed(), List.of(
+								new LibraryAdding.Older("mist", 1, 2)),
+						take.calls(), take.names(), take.written(),
+						take.old()), new LibraryUpdate.Side(take.target(),
+						take.from(), null, take.changed(), Map.of(),
+						take.keep(), null, List.of(), List.of(),
+						take.calls(), Map.of(), Map.of(), Map.of()),
+				"mira/glow@2", "mira/glow@3"), "Sunset",
+				(side, keep) -> asked.add(side.target() + " " + keep));
+		Dialog sheet = dialog();
+		assertEquals("Update glow", ((TextView) sheet.findViewById(
+				R.id.library_name)).getText().toString());
+		assertEquals("by mira · version 2 → version 3",
+				((TextView) sheet.findViewById(R.id.library_from)).getText()
+						.toString());
+		assertEquals(View.GONE, sheet.findViewById(R.id.library_sides)
+				.getVisibility());
+		ViewGroup files = sheet.findViewById(R.id.library_files);
+		assertEquals("mist stays in version 1. There is a version 2",
+				((TextView) files.getChildAt(files.getChildCount() - 1))
+						.getText().toString());
+		sheet.findViewById(R.id.library_apply).performClick();
+		assertEquals(List.of("Sunset/lib/glow true"), asked);
 	}
 
 	private static int tint(View row) {

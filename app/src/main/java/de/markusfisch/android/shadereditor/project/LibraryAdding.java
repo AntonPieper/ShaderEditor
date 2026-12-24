@@ -55,6 +55,14 @@ public final class LibraryAdding {
 		}
 	}
 
+	/**
+	 * Whether value, what a manifest says of a library, is one the app
+	 * brings, which no site has.
+	 */
+	public static boolean isBundled(String value) {
+		return value.startsWith(OFFICIAL);
+	}
+
 	// A file to include, with the names of its functions.
 	public record Include(String file, List<String> functions) {
 	}
@@ -66,10 +74,16 @@ public final class LibraryAdding {
 	 * with it, and why it cannot be added where its name or one of
 	 * theirs is taken, else null; where a shader in no project moves to
 	 * take it, else null; and the folder of its name that the project has
-	 * already, else null.
+	 * already, else null; and those of the library and the libraries it
+	 * needs that are there in an older version, which stay.
 	 */
 	public record Look(String comment, List<Include> files, String entry,
-			List<String> needed, String taken, Home home, ProjectPath there) {
+			List<String> needed, String taken, Home home, ProjectPath there,
+			List<Older> older) {
+	}
+
+	/** A library in lib/ in version has, where version is what would come. */
+	public record Older(String name, int has, int version) {
 	}
 
 	// The main.frag of a new folder, and whether a vertex shader goes along.
@@ -274,12 +288,14 @@ public final class LibraryAdding {
 			}
 		}
 		List<String> needed = new ArrayList<>();
+		List<Older> older = new ArrayList<>();
 		String taken = null;
 		for (Found one : found) {
 			if (into.there(one.name()) != null &&
 					!unfinished(files, one, into)) {
 				try {
 					requireSame(files, one, into);
+					older(one, into, older);
 				} catch (Refused e) {
 					taken = e.getMessage();
 				}
@@ -295,7 +311,7 @@ public final class LibraryAdding {
 				? ProjectPath.of(into.lib() + "/" + there) : null;
 		return new Look(comment, includes, entry, needed, taken, home,
 				at != null && files.list(at) instanceof ProjectStore.Entries
-				? at : null);
+				? at : null, older);
 	}
 
 	/**
@@ -881,6 +897,28 @@ public final class LibraryAdding {
 						" was there already and stayed as it is");
 			}
 		}
+	}
+
+	// Adds library to older where the one there is an older version of it.
+	static void older(Found library, Into into, List<Older> older) {
+		String there = into.there(library.name());
+		int has = version(into.entry(there));
+		int now = version(library.value());
+		if (has > 0 && has < now) {
+			older.add(new Older(there, has, now));
+		}
+	}
+
+	/** The version a manifest says of a published library, 0 of another. */
+	public static int version(String value) {
+		int at = value == null || value.startsWith("../") ? -1
+				: value.lastIndexOf('@');
+		if (at < 0) {
+			return 0;
+		}
+		// The manifest allows any number of digits.
+		return value.length() - at > 10 ? Integer.MAX_VALUE
+				: Integer.parseInt(value.substring(at + 1));
 	}
 
 	private static String unversioned(String value) {

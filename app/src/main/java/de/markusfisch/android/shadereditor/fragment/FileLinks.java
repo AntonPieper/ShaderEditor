@@ -48,6 +48,17 @@ public interface FileLinks extends HostCompletion.Listing {
 	// an include guard; then build what runs again.
 	void create(@NonNull ProjectPath path, boolean include);
 
+	// The folder in lib/ that path, which is not there, would be in, where
+	// all of it is missing and the manifest says a source to have it from.
+	@Nullable
+	default String missingLibrary(@NonNull ProjectPath path) {
+		return null;
+	}
+
+	// Add the library path would be in, as above.
+	default void bringLibrary(@NonNull ProjectPath path) {
+	}
+
 	// While the project is open; null when it was not.
 	@Nullable
 	ProjectPath renamed(@NonNull ProjectPath path);

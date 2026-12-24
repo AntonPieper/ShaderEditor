@@ -48,6 +48,7 @@ import de.markusfisch.android.shadereditor.navigation.Rereads;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
@@ -1129,9 +1130,13 @@ final class FolderSource {
 		Text naming = named != null ? named.text() : null;
 		try {
 			listings.execute(() -> {
-				String origin = namedIn != null ? LibraryUpdate.origin(
-						naming != null ? naming.toString()
-								: listed.text(namedIn), folder.getFileName())
+				String says = namedIn == null ? null : naming != null
+						? naming.toString() : listed.text(namedIn);
+				String origin = namedIn != null ? LibraryUpdate.origin(says,
+						folder.getFileName()) : null;
+				String published = namedIn != null &&
+						CommunityHold.isOffered(context)
+						? LibraryUpdate.published(says, folder.getFileName())
 						: null;
 				OpenProject.Folder items = listed != null
 						? listed.list(folder)
@@ -1201,6 +1206,12 @@ final class FolderSource {
 						origins.put(path, new Listing.Intro(context.getString(
 								R.string.library_copied_from,
 								UpdatingLibrary.shown(folder, origin)), path,
+								true, false));
+					} else if (published != null && changes) {
+						origins.put(path, new Listing.Intro(context.getString(
+								R.string.library_by_version,
+								published.substring(0, published.indexOf('/')),
+								LibraryAdding.version(published)), path, true,
 								true));
 					} else {
 						origins.remove(path);

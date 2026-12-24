@@ -20,8 +20,9 @@ import de.markusfisch.android.shadereditor.widget.CodeView;
 
 /**
  * The fixes of the error row: for a file a line names that is not
- * there, Use the nearest name in its folder and Create it; then what
- * else offers a fix.
+ * there, Use the nearest name in its folder and Create it, or Add the
+ * library that the manifest names and lib/ lacks; then what else offers a
+ * fix.
  */
 final class FileFixes implements CodeView.RowFix {
 	/** What the fixes are of. */
@@ -59,11 +60,24 @@ final class FileFixes implements CodeView.RowFix {
 			fixes.add(use(context.getString(R.string.fix_use,
 					missing.use().text()), missing.use().text()));
 		}
-		if (missing != null && missing.creatable()) {
+		String library = library(missing);
+		if (library != null) {
+			fixes.add(CodeView.Fix.of(context.getString(
+					R.string.library_add_named, library)));
+		} else if (missing != null && missing.creatable()) {
 			fixes.add(CodeView.Fix.of(context.getString(R.string.fix_create)));
 		}
 		fixes.addAll(other.fixes(line, messages));
 		return fixes;
+	}
+
+	// The library to add in place of one file of it.
+	@Nullable
+	private String library(@Nullable HostCompletion.Missing missing) {
+		FileLinks links = host.links();
+		return missing != null && links != null &&
+				missing.kind() == HostCompletion.Kind.INCLUDE
+				? links.missingLibrary(missing.path()) : null;
 	}
 
 	// "Use name": where it does not fit, the name is cut in the middle,
@@ -90,8 +104,10 @@ final class FileFixes implements CodeView.RowFix {
 			HostCompletion.Choice use = missing.use();
 			document.replace(start + use.start(), start + use.end(),
 					Text.of(use.text()));
-		} else if (missing != null && missing.creatable() &&
-				index-- == 0) {
+		} else if (library(missing) != null && index-- == 0) {
+			links.bringLibrary(missing.path());
+		} else if (library(missing) == null && missing != null &&
+				missing.creatable() && index-- == 0) {
 			if (links != null) {
 				links.create(missing.path(),
 						missing.kind() == HostCompletion.Kind.INCLUDE);

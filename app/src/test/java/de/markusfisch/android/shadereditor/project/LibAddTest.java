@@ -504,6 +504,31 @@ public class LibAddTest {
 		assertTrue(look.needed().isEmpty());
 	}
 
+	// It stays, and is said: SPEC 8.1.
+	@Test
+	public void oneThatIsThereInAnOlderVersionIsSaid() throws Exception {
+		libraries("noise/noise.glsl", "");
+		project("main.frag", "", "shader-project.json",
+				"{\"libraries\": {\"mist\": \"tim/mist@2\"}}",
+				"lib/mist/mist.glsl", "float old;\n");
+		put(libraries, "clouds/clouds.glsl", "#include <mist/mist.glsl>\n",
+				"clouds/shader-project.json",
+				"{\"libraries\": {\"mist\": \"tim/mist@3\"}}",
+				"clouds/lib/mist/mist.glsl", "float mist;\n");
+		ProjectPath at = ProjectPath.of("clouds");
+		LibraryAdding.Source clouds = new LibraryAdding.Source(store(), at,
+				"clouds", "mira/clouds@1", false, Set.of());
+		LibraryAdding.Look look = look("main.frag", clouds);
+		assertNull(look.taken());
+		assertEquals(List.of(new LibraryAdding.Older("mist", 2, 3)),
+				look.older());
+		add("main.frag", clouds);
+		assertEquals("float old;\n", read("lib/mist/mist.glsl"));
+		put(project, "shader-project.json",
+				"{\"libraries\": {\"mist\": \"tim/mist@3\"}}");
+		assertEquals(List.of(), look("main.frag", clouds).older());
+	}
+
 	// Where no path can say where it came from: at the top of the folder
 	// opened, as here, or in another folder.
 	@Test
