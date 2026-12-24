@@ -44,37 +44,46 @@ public class LineBlocksTest {
 	}
 
 	@Test
-	public void aTouchedBlockShowsItsLines() {
+	public void anOpenBlockShowsItsLines() {
 		LineBlocks blocks = blocks(2, 4, 50, 5, 6, 90, 8, 8, 90);
-		assertFalse(blocks.touches(0, 1));
-		assertTrue(blocks.touches(4, 4));
-		blocks.touch(4, 4);
-		assertFalse(blocks.touches(2, 3));
+		blocks.open(0, true);
 		assertNull(blocks.hiding(3));
 		assertSame(blocks.get(1), blocks.hiding(5));
 		assertEquals(100, lines(blocks).top(5), 0);
-		assertTrue(blocks.touches(4, 5));
-		blocks.touch(0, 9);
+		blocks.open(1, true);
+		blocks.open(2, true);
 		assertEquals(0, blocks.total());
-		assertTrue(blocks.touches(7, 7));
-		blocks.touch(7, 7);
-		assertEquals(-10 + 50 + 70, blocks.total());
+		blocks.open(0, false);
+		assertEquals(-10, blocks.total());
 	}
 
 	@Test
-	public void aBlockWithAnErrorShowsItsLines() {
+	public void aBlockWithALineToBeSeenShowsItsLines() {
 		LineBlocks blocks = blocks(2, 4, 50, 5, 6, 90, 8, 8, 90);
-		assertFalse(blocks.fail(new int[]{0, 7, 9}));
-		assertTrue(blocks.fail(new int[]{1, 4, 8, 12}));
+		fail(blocks, 0, 7, 9);
+		assertEquals(-10 + 50 + 70, blocks.total());
+		fail(blocks, 1, 4, 8, 12);
 		assertNull(blocks.hiding(2));
 		assertNull(blocks.hiding(8));
 		assertEquals(50, blocks.total());
-		blocks.touch(3, 3);
-		assertFalse("open already", blocks.fail(new int[]{8}));
-		blocks.touch(0, 0);
+		blocks.open(0, true);
+		fail(blocks, 8);
+		assertNull("open already", blocks.hiding(2));
+		blocks.open(0, false);
 		assertSame(blocks.get(0), blocks.hiding(2));
-		assertTrue(blocks.fail(new int[0]));
+		fail(blocks);
 		assertEquals(-10 + 50 + 70, blocks.total());
+	}
+
+	private static void fail(LineBlocks blocks, int... lines) {
+		blocks.fail((from, to) -> {
+			for (int line : lines) {
+				if (line >= from && line <= to) {
+					return true;
+				}
+			}
+			return false;
+		});
 	}
 
 	@Test
@@ -82,7 +91,7 @@ public class LineBlocksTest {
 		Document document = new Document(Text.of("a\n".repeat(12)));
 		LineBlocks blocks = blocks(2, 4, 50, 5, 6, 90, 8, 8, 90);
 		LineBlocks.Block last = blocks.get(2);
-		blocks.touch(8, 8);
+		blocks.open(2, true);
 		edit(document, blocks, 0, 0, "x");
 		assertEquals(3, blocks.size());
 		// Line 1 goes on into a line of its own: nothing is touched.
@@ -97,13 +106,12 @@ public class LineBlocksTest {
 		assertEquals(1, blocks.size());
 		assertSame(last, blocks.get(0));
 		assertEquals(9, last.from());
-		assertTrue(blocks.touches(0, 0));
-		blocks.touch(0, 0);
+		assertTrue(last.isOpened());
+		blocks.open(0, false);
 		assertEquals(70, blocks.total());
 		edit(document, blocks, 0, document.text().length(), "");
 		assertEquals(0, blocks.size());
 		assertEquals(0, blocks.total());
-		assertFalse(blocks.touches(0, 0));
 	}
 
 	@Test
@@ -130,7 +138,8 @@ public class LineBlocksTest {
 		assertEquals(140, line7);
 		int half = lines.plain(40 + 50);
 		assertEquals(4 * 20, half);
-		blocks.resize(0, 300);
+		blocks = blocks(2, 5, 300, 8, 9, 60);
+		lines.setBlocks(blocks);
 		assertEquals(40 + 150, lines.placed(half));
 		assertEquals(lines.top(7), lines.placed(line7), 0);
 		assertEquals(0, lines.placed(0));
@@ -164,56 +173,30 @@ public class LineBlocksTest {
 			}
 			LineBlocks blocks = new LineBlocks(made, HEIGHT);
 			LineGeometry lines = lines(blocks);
-			int from = -1;
-			int to = -1;
 			for (int step = 0; step < 12; ++step) {
-				int count = document.text().lineCount();
-				switch (random.nextInt(4)) {
-					case 0 -> {
-						int at = random.nextInt(document.text().length() + 1);
-						edit(document, blocks, at, Math.min(at +
-										random.nextInt(9),
-								document.text().length()),
-								"\n".repeat(random.nextInt(4)));
-						count = document.text().lineCount();
-						blocks.touch(from, to);
-					}
-					case 1 -> {
-						from = random.nextInt(count);
-						to = Math.min(count - 1, from + random.nextInt(9));
-						boolean changes = false;
-						for (int i = 0; i < blocks.size(); ++i) {
-							LineBlocks.Block b = blocks.get(i);
-							changes |= b.isOpen() != (b.from() <= to &&
-									b.to() >= from);
-						}
-						assertEquals(changes, blocks.touches(from, to));
-						blocks.touch(from, to);
-					}
-					case 2 -> {
-						if (blocks.size() > 0) {
-							blocks.resize(random.nextInt(blocks.size()),
-									HEIGHT + random.nextInt(200));
-						}
-					}
-					default -> {
-						from = to = -1;
-						blocks.touch(from, to);
-					}
+				if (random.nextBoolean()) {
+					int at = random.nextInt(document.text().length() + 1);
+					edit(document, blocks, at, Math.min(at +
+									random.nextInt(9),
+							document.text().length()),
+							"\n".repeat(random.nextInt(4)));
+				} else if (blocks.size() > 0) {
+					blocks.open(random.nextInt(blocks.size()),
+							random.nextBoolean());
 				}
-				compare(blocks, lines, count, from, to);
+				compare(blocks, lines, document.text().lineCount());
 			}
 		}
 	}
 
 	private static void compare(LineBlocks blocks, LineGeometry lines,
-			int count, int from, int to) {
+			int count) {
 		float y = 0;
 		int at = 0;
 		for (int n = 0; n < count; ) {
 			LineBlocks.Block b = at < blocks.size() ? blocks.get(at) : null;
 			boolean starts = b != null && b.from() == n;
-			boolean hidden = starts && !(b.from() <= to && b.to() >= from);
+			boolean hidden = starts && !b.isOpened();
 			assertEquals(y, lines.top(n), 0);
 			float height = hidden ? b.height() : HEIGHT;
 			assertEquals(n, lines.lineAt(y, count));
@@ -229,11 +212,28 @@ public class LineBlocksTest {
 		assertEquals(y, lines.height(count), 0);
 	}
 
+	// A line before or after one, but none that joins it, leaves it.
+	@Test
+	public void aLineBesideABlockLeavesItAndOneJoinedDoesNot() {
+		Object[][] edits = {{0, 0, "\n", 2}, {0, 0, "x", 1}, {0, 0, "x\n", 2},
+				{5, 5, "\n", 2}, {5, 5, "\nx", 2}, {5, 5, "x", 1},
+				{5, 6, "", 1}, {5, 6, "\n\n", 2}, {2, 3, "", 1}};
+		for (Object[] edit : edits) {
+			Document document = new Document(Text.of("aa\nbb\ncc\ndd"));
+			LineBlocks blocks = blocks(0, 1, 50, 3, 3, 40);
+			edit(document, blocks, (int) edit[0], (int) edit[1],
+					(String) edit[2]);
+			assertEquals(edit[2] + " at " + edit[0],
+					edit[3], blocks.size());
+		}
+	}
+
 	private static void edit(Document document, LineBlocks blocks, int from,
 			int to, String text) {
 		Text before = document.text();
 		blocks.change(new Document.Change(from, before.slice(from, to),
-				Text.of(text)), before);
+				Text.of(text)), before, before.replace(from, to,
+				Text.of(text)));
 		document.replace(from, to, Text.of(text));
 	}
 
