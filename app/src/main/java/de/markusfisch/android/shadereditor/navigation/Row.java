@@ -122,6 +122,8 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		/** Icons for rows without a picture, without a tile. */
 		public enum Icon {
 			FOLDER,
+			/** A folder that is a library, also its mark on a picture. */
+			LIBRARY,
 			/** What of Community is on the phone. */
 			KEPT,
 			/** A folder the system's picker finds. */
@@ -173,6 +175,12 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		public Picture with(String under, Inside inside) {
 			return new Picture(icon, png, resource, own, frame, dim, spoken,
 					under, inside);
+		}
+
+		/** The same, of a folder that is a library. */
+		Picture ofLibrary() {
+			return new Picture(Icon.LIBRARY, png, resource, own, frame, dim,
+					spoken, under, inside);
 		}
 
 		public static Picture of(Icon icon) {

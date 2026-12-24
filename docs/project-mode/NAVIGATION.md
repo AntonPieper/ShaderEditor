@@ -814,3 +814,10 @@ D1, D2 and D3 change sentences of UX.md; UX.md is to be edited accordingly befor
 - A shader opens as the eye stands, on a first start as the picture.
 - No Run button on rows: it puts too many buttons on every row (2026-12-06). How a folder is run from outside is undecided.
 
+## Decisions of 2026-12-23: libraries
+
+- A folder `glow` that holds `glow.glsl` directly is a library. The line under its name says "Library" instead of what it holds; no file is opened for it. A folder of another name can still be added as a library, it only lacks the word (the owner's choice, "das Wort Library").
+- Every library has the package sign: in Add to shader, in New, and in the drawer as a folder's icon or, in a list row, as the mark on its pictures (other folders drawn from their files' pictures have no mark). No sign is added to a grid tile's picture. The words say who made a library.
+- Search says where things are: a found library folder has the package, and its line stays the path. A library with a main.frag is found as that shader, as every such folder is.
+- Explore has the compass in the menu. The book stands only for what is official (the Examples place); releases, which have no Explore, keep it on Examples.
+
