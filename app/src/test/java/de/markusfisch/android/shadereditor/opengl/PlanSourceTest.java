@@ -14,6 +14,7 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic.Severity;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
@@ -101,16 +102,16 @@ public class PlanSourceTest {
 				"",
 				"#version 310 es",
 				"void main() {}"));
-		assertNull(PlanSource.of(plan.programs().get(0), 2, errors));
+		assertNull(PlanSource.of(plan.programs().get(0), 100, errors));
 		assertEquals(List.of(new ProjectDiagnostic(Severity.ERROR,
-				"#version 310 es needs OpenGL ES 3.0, but this device only " +
+				"#version 310 es needs OpenGL ES 3.1, but this device only " +
 						"has OpenGL ES 2.0", path("main.frag"), 2)), errors);
-		assertNotNull(PlanSource.of(plan.programs().get(0), 3, errors));
+		assertNotNull(PlanSource.of(plan.programs().get(0), 310, errors));
 		// At the first line of a continued #version.
 		errors.clear();
 		plan = plan("main.frag", lines("#version 300 es // \\", "x",
 				"void main() {}"));
-		assertNull(PlanSource.of(plan.programs().get(0), 2, errors));
+		assertNull(PlanSource.of(plan.programs().get(0), 100, errors));
 		assertEquals(1, errors.get(0).line());
 	}
 
@@ -209,7 +210,7 @@ public class PlanSourceTest {
 				"period.glsl", lines(
 						"// the period",
 						"#define FTIME_PERIOD 1.2.3"));
-		var source = PlanSource.of(plan.programs().get(plan.output()), 2,
+		var source = PlanSource.of(plan.programs().get(plan.output()), 100,
 				errors);
 		assertEquals(List.of(), errors);
 		assertNotNull(source);
@@ -279,7 +280,7 @@ public class PlanSourceTest {
 				"#version 300 es",
 				"*/",
 				"void main() {}"));
-		var source = PlanSource.of(plan.programs().get(0), 2, errors);
+		var source = PlanSource.of(plan.programs().get(0), 100, errors);
 		assertEquals(List.of(), errors);
 		assertNotNull(source);
 		assertEquals(FullScreenQuad.VERTEX_SHADER, source.vertex());
@@ -288,7 +289,7 @@ public class PlanSourceTest {
 	private static PlanSource source(int glesVersion, RenderPlan plan) {
 		var errors = new ArrayList<ProjectDiagnostic>();
 		var source = PlanSource.of(plan.programs().get(plan.output()),
-				glesVersion, errors);
+				CompiledSource.language(glesVersion, 0), errors);
 		assertTrue(errors.toString(), errors.isEmpty());
 		return source;
 	}

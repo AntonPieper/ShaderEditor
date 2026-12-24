@@ -189,7 +189,7 @@ public class ControlValuesTest {
 		assertNotNull(prepared.diagnostics().toString(), prepared.plan());
 		RenderPlan plan = prepared.plan();
 		var errors = new ArrayList<ProjectDiagnostic>();
-		var source = PlanSource.of(plan.programs().get(0), 2,
+		var source = PlanSource.of(plan.programs().get(0), 100,
 				build.tunings(), errors);
 		assertEquals(List.of(), errors);
 		var code = List.of(source.fragment().split("\n"));
@@ -426,7 +426,7 @@ public class ControlValuesTest {
 				names.get(size).tuning().name())[0], 0f);
 		// Both stages of the include declare the one name.
 		var program = made.preparation().plan().programs().get(0);
-		var source = PlanSource.of(program, 3, made.build().tunings(),
+		var source = PlanSource.of(program, 300, made.build().tunings(),
 				new ArrayList<>());
 		String declared = "uniform highp float " +
 				names.get(both).tuning().name() + ";";
@@ -493,7 +493,7 @@ public class ControlValuesTest {
 	private static String source(RenderPlan.Program program,
 			ControlValues.Build build) {
 		var errors = new ArrayList<ProjectDiagnostic>();
-		var source = PlanSource.of(program, 2, build.tunings(), errors);
+		var source = PlanSource.of(program, 100, build.tunings(), errors);
 		assertEquals(List.of(), errors);
 		return source.fragment();
 	}

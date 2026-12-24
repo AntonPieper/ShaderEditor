@@ -594,7 +594,7 @@ public class PlanBindingsTest {
 	// What the GL thread reads of a program of text: its code.
 	private static String code(String text) {
 		var program = plan("main.frag", text).programs().get(0);
-		return PlanSource.of(program, 3, new ArrayList<>()).code();
+		return PlanSource.of(program, 300, new ArrayList<>()).code();
 	}
 
 	private static String text(RenderPlan plan) {
