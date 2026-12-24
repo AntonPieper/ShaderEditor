@@ -216,6 +216,11 @@ public final class ProjectFile implements OpenItem {
 		return project.unsaved().contains(path);
 	}
 
+	// Unsaved, and no save by itself will change that.
+	public boolean isStuck() {
+		return project.stuck().contains(path);
+	}
+
 	@Override
 	public void onTextModified() {
 		listener.onChanged();
@@ -256,7 +261,13 @@ public final class ProjectFile implements OpenItem {
 			if (problem != null) {
 				listener.onFailed(context.getString(R.string.file_problem,
 						path.toString(), problem));
-			} else if (done != null) {
+				return;
+			}
+			if (choice == OpenProject.Choice.KEEP) {
+				// Kept is written: nothing else asks for it.
+				save(true);
+			}
+			if (done != null) {
 				done.run();
 			}
 		};
@@ -309,6 +320,17 @@ public final class ProjectFile implements OpenItem {
 				action == Action.DELETE || action == Action.SHARE ||
 				action == Action.WALLPAPER ||
 				action == Action.RUN_THIS_FILE) && can(action);
+	}
+
+	/**
+	 * Save after a pause in typing, where a write replaces the file in one
+	 * step: the library. Another app's storage is written in place, may
+	 * send each write over the network, and waits until the file is left.
+	 */
+	public void savePaused() {
+		if (library.is()) {
+			save(false);
+		}
 	}
 
 	// Unsaved text of a read-only file stays journaled until it is copied

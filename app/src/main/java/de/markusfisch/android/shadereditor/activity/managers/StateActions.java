@@ -546,7 +546,7 @@ public final class StateActions implements FullScreen.Saving {
 		}
 	}
 
-	/** A copy is asked for, by whomever: it takes no other's state along. */
+	/** A copy is asked for, by whomever, or failed: no other's state goes. */
 	void copying() {
 		model.carried = null;
 	}

@@ -2,6 +2,8 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Rule;
@@ -144,6 +146,19 @@ public class StateSavingTest {
 		world.states().destroy();
 		assertFalse(StateWorld.<Boolean>field(model, "told"));
 		assertEquals(R.string.duplicate_shader, world.states().action());
+	}
+
+	// Megabytes, and the next copy is another's.
+	@Test
+	public void aFailedCopyLetsItsStateGo() {
+		copy();
+		world.view.gives(States.of(5));
+		world.work();
+		StateActions.Model model = StateWorld.field(world.states(), "model");
+		assertNotNull(StateWorld.field(model, "carried"));
+		StateWorld.<LibraryAdd>field(world.library(), "libraryAdd")
+				.notCopied("the phone is full");
+		assertNull(StateWorld.field(model, "carried"));
 	}
 
 	@Test

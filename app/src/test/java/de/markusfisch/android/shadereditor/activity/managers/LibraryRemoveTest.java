@@ -146,11 +146,6 @@ public class LibraryRemoveTest {
 					}
 
 					@Override
-					public void showNew(@NonNull String key,
-							@NonNull ProjectPath folder) {
-					}
-
-					@Override
 					public void share(@NonNull String key,
 							@NonNull ProjectPath folder) {
 					}

@@ -12,7 +12,7 @@
 	<string name="redo">重做</string>
 	<string name="save_shader">儲存著色器</string>
 	<string name="add_shader">新增著色器</string>
-	<string name="duplicate_shader">另存為新著色器</string>
+	<string name="duplicate_shader">儲存副本</string>
 	<string name="delete_shader">刪除著色器</string>
 	<string name="share_shader">分享著色器</string>
 	<string name="update_wallpaper">更新桌布</string>
@@ -51,6 +51,9 @@
 	<string name="shaders">著色器</string>
 	<string name="run_mode">執行模式</string>
 	<string name="update_delay">更新延遲</string>
+	<string name="run">執行</string>
+	<string name="run_after">%s 秒後</string>
+	<string name="run_only_with_run">僅手動執行</string>
 	<string name="text_size">字型大小</string>
 	<string name="number_text_size_label">字型大小（sp）</string>
 	<string name="font">字型</string>
@@ -364,7 +367,6 @@
 	<string name="unsaved_changes">未儲存的變更</string>
 	<string name="nav_rename">重新命名</string>
 	<string name="nav_move">移動…</string>
-	<string name="nav_duplicate">建立副本</string>
 	<string name="nav_delete">刪除</string>
 	<string name="nav_no_shaders">還沒有著色器</string>
 	<string name="nav_no_shaders_text">新著色器會儲存在這裡。</string>
@@ -420,8 +422,7 @@
 	<string name="nav_kind_other_language">其他語言的著色器，本應用程式無法執行</string>
 	<string name="nav_kind_file">檔案</string>
 	<string name="nav_kind_cannot_open">無法在此開啟</string>
-	<string name="nav_insert_texture">插入為紋理</string>
-	<string name="nav_insert_adds">「插入為紋理」會向 %1$s 加入：</string>
+	<string name="nav_insert_adds">會向 %1$s 加入：</string>
 	<string name="nav_insert_where">請開啟此資料夾中的著色器，才能將其插入為紋理。</string>
 	<string name="nav_insert_not_shader">%1$s 不是著色器：請開啟此資料夾中的著色器，才能將此圖片插入為紋理。</string>
 	<string name="nav_insert_reads_already">%1$s 已經在讀取這張圖片。</string>
@@ -483,8 +484,6 @@
 	<string name="nav_cannot_create">無法建立 %1$s：%2$s</string>
 	<string name="nav_cannot_change_folder">無法在此資料夾中建立內容</string>
 	<string name="nav_run_this_file">執行此檔案</string>
-	<string name="nav_new_file_here">在此新增檔案</string>
-	<string name="nav_cannot_duplicate">無法建立 %1$s 的副本：%2$s</string>
 	<string name="nav_delete_folder">其中的所有內容也會被刪除。</string>
 	<string name="nav_delete_no_undo">此操作無法復原。</string>
 	<string name="nav_used_by">執行中的 %s 使用此檔案。</string>
@@ -554,7 +553,6 @@
 	<string name="shadertoy_import_title">從 ShaderToy 匯入？</string>
 	<string name="shadertoy_import_message">這段文字是帶通道的 ShaderToy 著色器。要匯入為單獨的資料夾嗎？文字仍保留在此檔案中，「復原」可將其移除。</string>
 	<string name="shadertoy_import">匯入</string>
-	<string name="file_runs_behind_code">資料夾中的檔案只能在程式碼後執行。請在設定中選擇其他執行模式。</string>
 	<string name="share_selection">分享</string>
 	<string name="selection_too_large">所選文字過多，無法執行此操作</string>
 	<string name="export_library">匯出著色器庫</string>
@@ -712,7 +710,6 @@
 	<string name="passes_size">%1$d × %2$d</string>
 	<string name="passes_unchanged">%1$d 秒未變化</string>
 	<string name="passes_open">開啟</string>
-	<string name="passes_add_input">新增輸入</string>
 	<string name="passes_add_pass">新增通道</string>
 	<string name="passes_also_reads">還讀取</string>
 	<string name="passes_also_reads_all">顯示全部 %1$d 個</string>

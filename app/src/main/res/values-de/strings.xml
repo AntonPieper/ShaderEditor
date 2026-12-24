@@ -53,6 +53,9 @@
 	<string name="shaders">Shader</string>
 	<string name="run_mode">Ausführungsmodus</string>
 	<string name="update_delay">Verzögerung beim Aktualisieren</string>
+	<string name="run">Ausführen</string>
+	<string name="run_after">Nach %s s</string>
+	<string name="run_only_with_run">Nur mit „Ausführen“</string>
 	<string name="text_size">Textgröße</string>
 	<string name="number_text_size_label">Größe in sp</string>
 	<string name="font">Schriftart</string>
@@ -389,7 +392,6 @@
 	<string name="unsaved_changes">ungespeicherte Änderungen</string>
 	<string name="nav_rename">Umbenennen</string>
 	<string name="nav_move">Verschieben…</string>
-	<string name="nav_duplicate">Duplizieren</string>
 	<string name="nav_delete">Löschen</string>
 	<string name="nav_no_shaders">Noch keine Shader</string>
 	<string name="nav_no_shaders_text">Ein neuer Shader wird hier gespeichert.</string>
@@ -447,8 +449,7 @@
 	<string name="nav_kind_other_language">Shader in anderer Sprache, diese App führt ihn nicht aus</string>
 	<string name="nav_kind_file">Datei</string>
 	<string name="nav_kind_cannot_open">hier nicht zu öffnen</string>
-	<string name="nav_insert_texture">Als Textur einfügen</string>
-	<string name="nav_insert_adds">Als Textur einfügen ergänzt in %1$s:</string>
+	<string name="nav_insert_adds">Ergänzt in %1$s:</string>
 	<string name="nav_insert_where">Öffne einen Shader in diesem Ordner, um es als Textur einzufügen.</string>
 	<string name="nav_insert_not_shader">%1$s ist kein Shader: Öffne einen Shader in diesem Ordner, um dieses Bild als Textur einzufügen.</string>
 	<string name="nav_insert_reads_already">%1$s liest dieses Bild bereits.</string>
@@ -513,8 +514,6 @@
 	<string name="nav_cannot_create">%1$s lässt sich nicht erstellen: %2$s</string>
 	<string name="nav_cannot_change_folder">In diesem Ordner lässt sich nichts erstellen</string>
 	<string name="nav_run_this_file">Diese Datei ausführen</string>
-	<string name="nav_new_file_here">Neue Datei hier</string>
-	<string name="nav_cannot_duplicate">%1$s lässt sich nicht duplizieren: %2$s</string>
 	<string name="nav_delete_folder">Der ganze Inhalt wird mitgelöscht.</string>
 	<string name="nav_delete_no_undo">Das lässt sich nicht rückgängig machen.</string>
 	<string name="nav_used_by">%s läuft und verwendet diese Datei.</string>
@@ -587,7 +586,6 @@
 	<string name="shadertoy_import_title">Aus ShaderToy importieren?</string>
 	<string name="shadertoy_import_message">Dieser Text ist ein Shader von ShaderToy mit seinen Passes. Als eigenen Ordner importieren? Der Text bleibt in dieser Datei; Rückgängig nimmt ihn wieder heraus.</string>
 	<string name="shadertoy_import">Importieren</string>
-	<string name="file_runs_behind_code">Dateien eines Ordners laufen nur hinter dem Code. Wähle in den Einstellungen einen anderen Ausführungsmodus.</string>
 	<string name="share_selection">Teilen</string>
 	<string name="selection_too_large">Dafür ist zu viel Text markiert</string>
 	<string name="export_library">Bibliothek exportieren</string>
@@ -752,7 +750,6 @@
 	<string name="passes_size">%1$d × %2$d</string>
 	<string name="passes_unchanged">seit %1$d s unverändert</string>
 	<string name="passes_open">Öffnen</string>
-	<string name="passes_add_input">Neuer Eingang</string>
 	<string name="passes_add_pass">Neuer Pass</string>
 	<string name="passes_also_reads">Liest auch</string>
 	<string name="passes_also_reads_all">Alle %1$d zeigen</string>
