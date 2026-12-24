@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.git;
 
 import android.content.Context;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.LinearLayout;
 
@@ -20,10 +21,39 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 public final class DecidingBar extends LinearLayout {
 	private View line;
 	private LinearLayout buttons;
+	// Whether a finger is on the bar, up to what its tap does.
+	private boolean held;
+	private Runnable released;
 
 	public DecidingBar(@NonNull Context context,
 			@Nullable AttributeSet attrs) {
 		super(context, attrs);
+	}
+
+	/** Whether nothing of it may change what it says. */
+	boolean isHeld() {
+		return held;
+	}
+
+	/** released runs once no finger is on it, behind its tap. */
+	void setOnReleased(Runnable released) {
+		this.released = released;
+	}
+
+	@Override
+	public boolean dispatchTouchEvent(MotionEvent event) {
+		int action = event.getActionMasked();
+		held |= action == MotionEvent.ACTION_DOWN;
+		boolean taken = super.dispatchTouchEvent(event);
+		if (action == MotionEvent.ACTION_UP ||
+				action == MotionEvent.ACTION_CANCEL) {
+			// A button posts its click; this comes behind it.
+			post(() -> {
+				held = false;
+				released.run();
+			});
+		}
+		return taken;
 	}
 
 	@Override
