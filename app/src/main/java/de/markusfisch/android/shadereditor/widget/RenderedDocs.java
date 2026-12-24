@@ -615,8 +615,29 @@ final class RenderedDocs implements Document.Folds {
 		float at = line < 0 ? 0 : hiding(line) != null && !Float.isNaN(finger)
 				? finger - appearance.lineHeight / 2f
 				: view.lineTop(line) - scrollY;
+		List<Object> before = inSight();
 		change.run();
 		view.moveTo(line < 0 ? lines.placed(plain)
 				: Math.round(view.lineTop(line) - at), rests);
+		// Most often what changed is further down.
+		if (!before.equals(inSight())) {
+			view.drawAnew();
+		}
+	}
+
+	// All a frame shows of pages and of where the lines are.
+	private List<Object> inSight() {
+		int y = view.getScrollY();
+		int line = view.lineAt(y);
+		List<Object> all = new ArrayList<>(List.of(y, line,
+				view.lineTop(line)));
+		int last = view.lineAt(y + view.getHeight());
+		for (int i = blocks != null ? blocks.from(line) : 0; blocks != null &&
+				i < blocks.size() && blocks.get(i).from() <= last; ++i) {
+			Doc doc = (Doc) blocks.get(i);
+			all.add(doc.from());
+			all.add(doc.isOpen() ? doc.to() : doc.page);
+		}
+		return all;
 	}
 }

@@ -746,7 +746,6 @@ public class CodeView extends View {
 	// Lines have other heights now: to where what one looks at stays. With
 	// rests that may be beyond an end of the text, until the user scrolls.
 	void moveTo(int y, boolean rests) {
-		gutterLast = -1;
 		accessibility.pagesChanged();
 		if (rests) {
 			resting = y;
@@ -754,6 +753,11 @@ public class CodeView extends View {
 		int from = getScrollY();
 		scrollInside(getScrollX(), y);
 		flingShift += getScrollY() - from;
+	}
+
+	// Other lines or pages are in sight.
+	void drawAnew() {
+		gutterLast = -1;
 		invalidate();
 	}
 
