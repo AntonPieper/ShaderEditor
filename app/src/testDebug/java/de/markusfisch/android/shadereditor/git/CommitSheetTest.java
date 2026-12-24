@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
+import android.graphics.Rect;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -345,11 +346,47 @@ public class CommitSheetTest {
 		View commit = view(R.id.git_commit);
 		assertTrue(commit.getBottom() <= height);
 		assertTrue(commit.getHeight() >= 96);
-		View scroll = ((ViewGroup) content).getChildAt(1);
+		View scroll = ((ViewGroup) content).getChildAt(0);
 		assertTrue("no room is left", scroll.getHeight() > 200);
 		assertTrue(((ViewGroup) scroll).getChildAt(0).getHeight() >
 				scroll.getHeight());
 		cancel();
+	}
+
+	// Sideways, at the largest text, what a keyboard leaves is lower than
+	// the field and the button: the button scrolls with the rest.
+	@Test
+	@Config(qualifiers = "w640dp-h360dp-land-xhdpi")
+	public void theFieldShowsSidewaysAboveAKeyboard() throws Exception {
+		RuntimeEnvironment.setFontScale(2);
+		open();
+		write("Waves.frag", "waves");
+		start();
+		View commit = view(R.id.git_commit);
+		ViewGroup content = (ViewGroup) commit.getParent();
+		View field = view(R.id.git_message);
+		assertTrue(field.requestFocus());
+		lay(content, 1280, 170);
+		ViewGroup scroll = (ViewGroup) content.getChildAt(0);
+		Rect at = new Rect(0, 0, field.getWidth(), field.getHeight());
+		content.offsetDescendantRectToMyCoords(field, at);
+		assertTrue(field.getHeight() > 0);
+		assertTrue("the field is cut: " + at, at.top >= 0 &&
+				at.bottom <= content.getHeight());
+		assertTrue("the button does not scroll",
+				commit.getParent() == scroll.getChildAt(0));
+		// Where there is room again, it stays below.
+		lay(content, 1280, 700);
+		assertTrue(commit.getParent() == content);
+		cancel();
+	}
+
+	private static void lay(View view, int width, int height) {
+		view.measure(View.MeasureSpec.makeMeasureSpec(width,
+						View.MeasureSpec.EXACTLY),
+				View.MeasureSpec.makeMeasureSpec(height,
+						View.MeasureSpec.AT_MOST));
+		view.layout(0, 0, width, view.getMeasuredHeight());
 	}
 
 	private void fill() {
