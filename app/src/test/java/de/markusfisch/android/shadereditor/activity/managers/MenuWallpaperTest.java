@@ -73,7 +73,7 @@ public class MenuWallpaperTest {
 		part.getProject().runThisFile(ProjectPath.of("row/main.frag"));
 		until("the line of main.frag", () ->
 				line.getVisibility() == View.VISIBLE &&
-						line.getText().toString().contains("main.frag"));
+						line.getText().toString().contains("row"));
 
 		part.getProject().runThisFile(part.getPath());
 		until("no line for the open file", () ->

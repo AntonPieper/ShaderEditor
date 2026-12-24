@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.os.Looper;
@@ -298,6 +299,28 @@ public class SheetMoreScreenTest {
 		settle();
 		assertTrue(sheet().isOpen());
 		until(() -> headings().equals(List.of("More in kit", "Explore")));
+	}
+
+	@Test
+	@Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+	public void sidewaysNothingScrollsUnderTheSigns() {
+		launch("kit/a.frag");
+		openSheet();
+		View scroll = view(R.id.sheet_scroll);
+		scroll.scrollTo(0, 100);
+		List<Integer> tops = new ArrayList<>();
+		scroll.draw(new Canvas(Bitmap.createBitmap(8, 8,
+				Bitmap.Config.ARGB_8888)) {
+			@Override
+			public boolean clipRect(int left, int top, int right,
+					int bottom) {
+				tops.add(top);
+				return super.clipRect(left, top, right, bottom);
+			}
+		});
+		int signs = view(R.id.sheet_more).getBottom();
+		assertTrue(signs > 0);
+		assertTrue(tops + " under " + signs, tops.get(0) - 100 >= signs);
 	}
 
 	@Test

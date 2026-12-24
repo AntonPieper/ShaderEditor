@@ -27,6 +27,8 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.opengl.ShaderState;
+import de.markusfisch.android.shadereditor.opengl.StateRefused;
 import de.markusfisch.android.shadereditor.opengl.Tuning;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -89,6 +91,9 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	// Told what draws now; on the GL thread.
 	@Nullable
 	private volatile Consumer<RunningPasses> passesListener;
+	// Told that what runs begins anew.
+	@Nullable
+	private Runnable restarted;
 	@NonNull
 	// The listed qualities, then one's own if there is one.
 	private final List<Float> qualityValues = new ArrayList<>();
@@ -256,6 +261,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderView.setUnseen(unseen);
 	}
 
+	/** See {@link ShaderView#yieldTo}. */
+	void yieldTo(boolean moves) {
+		shaderView.yieldTo(moves, rate);
+	}
+
 	/** While paused, draw the next frame; every pass advances together. */
 	public void step() {
 		shaderView.step();
@@ -264,6 +274,13 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	/** Draw the first frames again, from time and frame 0, without a build. */
 	public void restart() {
 		shaderView.restart();
+		if (restarted != null) {
+			restarted.run();
+		}
+	}
+
+	void setRestartListener(@NonNull Runnable restarted) {
+		this.restarted = restarted;
 	}
 
 	/**
@@ -372,6 +389,37 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	public void requestThumbnail(@Nullable ProjectPath file,
 			@NonNull ShaderEngine.ThumbnailCallback callback) {
 		shaderView.getEngine().requestThumbnail(file, callback);
+	}
+
+	/** Gets the state of what draws and its picture, on any thread. */
+	public interface StateListener {
+		/** state is null where there is none, or refused says why. */
+		void onState(@Nullable ShaderState state,
+				@Nullable StateRefused refused, @Nullable byte[] picture);
+	}
+
+	/**
+	 * Take the state of what draws with its next frame, which goes on.
+	 * Nothing comes where the view goes before.
+	 */
+	public void takeState(@NonNull StateListener taken) {
+		var engine = shaderView.getEngine();
+		engine.requestThumbnail(picture -> shaderView.queueEvent(() -> {
+			ShaderState state = null;
+			StateRefused refused = null;
+			try {
+				state = engine.state();
+			} catch (StateRefused e) {
+				refused = e;
+			}
+			taken.onState(state, refused, picture);
+		}));
+	}
+
+	/** See {@link ShaderEngine#startFrom}. */
+	public void startFrom(@NonNull ShaderState state,
+			@NonNull ShaderEngine.Started started) {
+		shaderView.getEngine().startFrom(state, started);
 	}
 
 	/** Show the frame rate beside the quality, none when null. */
@@ -541,10 +589,14 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		this.drawing = drawing;
 	}
 
+	// As the engine told it last, 0 for none.
+	private volatile int rate;
+
 	private void initShaderView() {
 		shaderView.getEngine().setListener(new ShaderEngine.Listener() {
 			@Override
 			public void onFramesPerSecond(int fps) {
+				rate = fps;
 				listener.onFramesPerSecond(fps);
 				DrawingListener told = drawing;
 				if (told != null) {
@@ -554,6 +606,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 			@Override
 			public void onDrawnOnChange() {
+				rate = 0;
 				listener.onDrawnOnChange();
 				DrawingListener told = drawing;
 				if (told != null) {

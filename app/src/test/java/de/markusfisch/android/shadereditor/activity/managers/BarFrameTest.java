@@ -563,6 +563,68 @@ public class BarFrameTest {
 		assertTrue(findsIn());
 	}
 
+	// As the drawer calls it; another file of it has its own name.
+	@Test
+	public void aMainFileIsCalledAsItsFolder() throws IOException {
+		File sand = new File(ReflectionHelpers.<File>callInstanceMethod(
+				new Projects(screen.get()).library(), "folder"), "Sand");
+		sand.mkdirs();
+		write(new File(sand, "main.frag"), "void main() {}\n");
+		write(new File(sand, "grain.glsl"), "float grain;\n");
+		tapped("Sand/main.frag");
+		assertEquals("Sand", name(R.id.bar_name));
+		openSheet();
+		assertEquals("Sand", name(R.id.sheet_name));
+		assertEquals(text(R.string.sheet_files), name(R.id.sheet_folder));
+		close();
+		tapped("Sand/grain.glsl");
+		assertEquals("grain.glsl", name(R.id.bar_name));
+		openSheet();
+		assertEquals("Sand", name(R.id.sheet_folder));
+		ViewGroup seen = (ViewGroup) view(R.id.sheet_seen);
+		until("the tile", () -> seen.getChildCount() > 0);
+		settle();
+		assertEquals("Sand", String.valueOf(((TextView) seen.getChildAt(0)
+				.findViewById(R.id.seen_name)).getText()));
+	}
+
+	@Test
+	public void whatStandsOnTheBareShaderGoesAsTheSheetOpens() {
+		view(R.id.bar_code).performClick();
+		settle();
+		BarFrame frame = field(screen.get(), "frame");
+		frame.setAdjust(true, false, false);
+		if (!view(R.id.shader_bar).isShown()) {
+			fullScreen().back(false);
+		}
+		assertTrue(view(R.id.full_screen_foot_adjust).isShown());
+		openSheet();
+		assertFalse(view(R.id.full_screen_foot_adjust).isShown());
+		close();
+		assertTrue(view(R.id.full_screen_foot_adjust).isShown());
+	}
+
+	@Test
+	public void aSlowShaderStandsWhileTheSheetMoves() {
+		ShaderViewManager pictures = field(screen.get(), "shaderViewManager");
+		for (int rate : new int[]{10, 60}) {
+			ReflectionHelpers.setField(pictures, "rate", rate);
+			pull(.5f, false);
+			assertEquals(rate == 10, yields());
+			// The rate told while it stands decides nothing.
+			ReflectionHelpers.setField(pictures, "rate", 70 - rate);
+			assertEquals(rate == 10, yields());
+			openSheet();
+			assertFalse(yields());
+			close();
+			assertFalse(yields());
+		}
+	}
+
+	private boolean yields() {
+		return field(view(R.id.preview), "yields");
+	}
+
 	private boolean findsIn() {
 		View find = view(R.id.find_bar);
 		return find != null && find.isShown();

@@ -44,4 +44,15 @@ public final class PathName {
 				? file - 1
 				: path.length();
 	}
+
+	/**
+	 * What the file at path is called alone: its telling part. A main.frag
+	 * that lies in no folder is that of project, null for none that has a
+	 * name of its own, as the library.
+	 */
+	public static String called(String path, String project) {
+		String name = path.substring(start(path), end(path));
+		return project != null &&
+				path.equals(ProjectManifest.MAIN.toString()) ? project : name;
+	}
 }
