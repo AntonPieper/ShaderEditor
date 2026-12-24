@@ -23,14 +23,17 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree;
  * Adds a library to the project of a file (SPEC 8.1): its files, and
  * from its own {@code lib/} those of the libraries it needs, into
  * {@code lib/}, and their lines into the manifest. Either all of it is done
- * or nothing. On the projects' queue. One class at some 600 lines: what may
- * be copied, what is in the way and what is written are one rule, read
- * together.
+ * or nothing. A folder gets its name once it is whole, so a kill leaves no
+ * half of it, and adding again ends what the kill cut off. On the projects'
+ * queue. One class at some 800 lines: what may be copied, what is in the way
+ * and what is written are one rule, read together.
  */
 public final class LibraryAdding {
 	// The folder of the app's assets that holds its libraries.
 	public static final String BUNDLED = "libraries";
 	private static final String OFFICIAL = "shadereditor/";
+	// A folder in lib/ while it is written; hidden, so no list shows it.
+	private static final String ADDING = ".adding-";
 	// What lies above a library's folder and goes along.
 	private static final Pattern NOTICE = Pattern.compile(
 			"(?i)(licen[cs]e|notice|copying)([.-].*)?(?<!\\.(frag|glsl|vert))");
@@ -84,6 +87,16 @@ public final class LibraryAdding {
 			Map<String, String> named, Map<String, String> there) {
 		String there(String name) {
 			return there.get(name.toLowerCase(Locale.ROOT));
+		}
+
+		// What the manifest says of the folder, or null.
+		String entry(String folder) {
+			for (Map.Entry<String, String> entry : named.entrySet()) {
+				if (entry.getKey().equalsIgnoreCase(folder)) {
+					return entry.getValue();
+				}
+			}
+			return null;
 		}
 	}
 
@@ -195,7 +208,8 @@ public final class LibraryAdding {
 		List<String> needed = new ArrayList<>();
 		String taken = null;
 		for (Found one : found) {
-			if (into.there(one.name()) != null) {
+			if (into.there(one.name()) != null &&
+					!unfinished(files, one, into)) {
 				try {
 					requireSame(files, one, into);
 				} catch (Refused e) {
@@ -206,7 +220,9 @@ public final class LibraryAdding {
 			}
 		}
 		// Only the library itself, in its folder, is one to remove.
-		String there = taken == null ? into.there(library.name()) : null;
+		String there = taken == null &&
+				!unfinished(files, found.get(0), into)
+				? into.there(library.name()) : null;
 		ProjectPath at = there != null
 				? ProjectPath.of(into.lib() + "/" + there) : null;
 		return new Look(comment, includes, entry, needed, taken, home,
@@ -268,15 +284,23 @@ public final class LibraryAdding {
 		Into into = into(files, file, edited);
 		ProjectPath at = into.at();
 		Map<ProjectPath, ProjectPath> places = new LinkedHashMap<>();
+		// The folders in lib/ to write, each with whether it is new.
+		Map<String, Boolean> copies = new LinkedHashMap<>();
 		Map<ProjectPath, byte[]> written = new LinkedHashMap<>();
 		Map<String, String> entries = new LinkedHashMap<>();
 		List<String> includes = new ArrayList<>();
 		for (Found one : found(library, at)) {
 			String there = into.there(one.name());
 			String folder = there != null ? there : one.name();
-			if (there != null) {
+			boolean kept = there != null && !unfinished(files, one, into);
+			if (kept) {
 				requireSame(files, one, into);
+				// A kill came between the files and their line.
+				if (one.value() != null && into.entry(there) == null) {
+					entries.put(there, one.value());
+				}
 			} else {
+				copies.put(folder, there == null);
 				for (Map.Entry<String, byte[]> copy : one.files().entrySet()) {
 					ProjectPath path = ProjectPath.of(into.lib() + "/" +
 							folder + "/" + copy.getKey());
@@ -297,14 +321,14 @@ public final class LibraryAdding {
 				if (file.equals(path)) {
 					throw new Refused(file.getFileName() +
 							" is that library's own file");
-				} else if (there != null && !files.exists(path)) {
+				} else if (kept && !files.exists(path)) {
 					throw new Refused(path + " is not there; lib/" + folder +
 							" stayed as it is");
 				}
 				includes.add(folder + "/" + include);
 			}
 		}
-		if (written.isEmpty()) {
+		if (written.isEmpty() && entries.isEmpty()) {
 			return new Added(false, includes, at, Map.of(),
 					new Library.Copy(files, Map.of()), Map.of());
 		}
@@ -313,18 +337,13 @@ public final class LibraryAdding {
 			throw new Refused("this folder cannot be changed");
 		}
 		Library.Copy made = new Library.Copy(files, places);
-		for (Map.Entry<ProjectPath, byte[]> one : written.entrySet()) {
-			write(made, made, one.getKey(), one.getValue());
-			// A manifest below is changed by the copy.
-			if (one.getKey().getFileName().equals(
-					ProjectManifest.FILE.toString()) &&
-					files.read(one.getKey())
-							instanceof ProjectFiles.Content content) {
-				one.setValue(content.bytes());
-			}
+		for (Map.Entry<String, Boolean> one : copies.entrySet()) {
+			copy(files, made, ProjectPath.of(into.lib() + "/" + one.getKey()),
+					one.getValue(), written);
 		}
+		boolean copied = !copies.isEmpty();
 		if (into.manifest() != null) {
-			return new Added(true, includes, at, entries, made, written);
+			return new Added(copied, includes, at, entries, made, written);
 		}
 		if (!entries.isEmpty()) {
 			byte[] bytes = named("{}\n", at, entries)
@@ -335,7 +354,132 @@ public final class LibraryAdding {
 			made.wrote(at);
 			written.put(at, bytes);
 		}
-		return new Added(true, includes, at, Map.of(), made, written);
+		return new Added(copied, includes, at, Map.of(), made, written);
+	}
+
+	/**
+	 * Writes the files of written that lie in target. A new folder is
+	 * written beside its place and renamed to it, so that it is never there
+	 * in part. In a storage that cannot rename it, and where a part is there
+	 * already, the files are written in place, see {@link #unfinished}.
+	 */
+	private static void copy(ProjectStore files, Library.Copy made,
+			ProjectPath target, boolean fresh,
+			Map<ProjectPath, byte[]> written) throws Refused {
+		ProjectPath beside = ProjectPath.of(target.getFolder() + "/" + ADDING +
+				target.getFileName());
+		// What a kill left there.
+		if (files.list(beside) != null && files.delete(beside)
+				instanceof ProjectStore.Refused refused) {
+			refuse(made, beside, refused);
+		}
+		if (fresh) {
+			if (made.createFolder(beside)
+					instanceof ProjectStore.Refused refused) {
+				refuse(made, beside, refused);
+			}
+			if (!files.offers(beside).rename()) {
+				files.delete(beside);
+				fresh = false;
+			}
+		}
+		if (fresh) {
+			made.relocate(target, beside);
+		}
+		for (Map.Entry<ProjectPath, byte[]> one : written.entrySet()) {
+			if (!one.getKey().toString().startsWith(target + "/")) {
+				continue;
+			}
+			// Part of it, or the whole, from a copy that was cut off.
+			if (!fresh && files.exists(one.getKey()) && files.delete(
+					one.getKey()) instanceof ProjectStore.Refused refused) {
+				refuse(made, one.getKey(), refused);
+			}
+			write(made, made, one.getKey(), one.getValue());
+		}
+		if (fresh) {
+			if (files.rename(beside, target)
+					instanceof ProjectStore.Refused refused) {
+				refuse(made, target, refused);
+			}
+			made.relocate(beside, target);
+		}
+		for (Map.Entry<ProjectPath, byte[]> one : written.entrySet()) {
+			// A manifest below is changed by the copy.
+			if (one.getKey().toString().startsWith(target + "/") &&
+					one.getKey().getFileName().equals(
+							ProjectManifest.FILE.toString()) &&
+					files.read(one.getKey())
+							instanceof ProjectFiles.Content content) {
+				one.setValue(content.bytes());
+			}
+		}
+	}
+
+	/**
+	 * Whether the folder of library in lib/ is what a copy that was cut off
+	 * left: something of the library is missing or ends early, and nothing
+	 * there is anything else. The manifest then names no source for it, or
+	 * this very version, left from before the folder was removed. A file
+	 * that only ends early may as well be one the user cut: it counts where
+	 * it is empty, or where the manifest still waits for the line that a
+	 * whole copy gets.
+	 */
+	private static boolean unfinished(ProjectStore files, Found library,
+			Into into) {
+		String there = into.there(library.name());
+		if (there == null) {
+			return false;
+		}
+		String named = into.entry(there);
+		if (named != null && (!named.equals(library.value()) ||
+				named.startsWith("../"))) {
+			return false;
+		}
+		boolean waits = named == null && library.value() != null;
+		ProjectPath folder = ProjectPath.of(into.lib() + "/" + there);
+		if (!only(files, folder, "", library.files().keySet())) {
+			return false;
+		}
+		boolean part = false;
+		for (Map.Entry<String, byte[]> one : library.files().entrySet()) {
+			ProjectPath path = ProjectPath.of(folder + "/" + one.getKey());
+			byte[] whole = Sharing.isManifest(path.toString())
+					? Sharing.sent(one.getValue()) : one.getValue();
+			ProjectFiles.Read read = files.read(path);
+			if (read == null) {
+				part = true;
+			} else if (!(read instanceof ProjectFiles.Content content &&
+					content.bytes().length <= whole.length &&
+					(waits || content.bytes().length == 0 ||
+							content.bytes().length == whole.length) &&
+					Arrays.equals(content.bytes(), Arrays.copyOf(whole,
+							content.bytes().length)))) {
+				return false;
+			} else if (content.bytes().length < whole.length) {
+				part = true;
+			}
+		}
+		return part;
+	}
+
+	// Whether folder, which is prefix in the library, holds no file that is
+	// not one of names. Hidden ones are not looked at.
+	private static boolean only(ProjectStore files, ProjectPath folder,
+			String prefix, Set<String> names) {
+		if (!(files.list(folder) instanceof ProjectStore.Entries entries)) {
+			return false;
+		}
+		for (ProjectStore.Entry entry : entries.entries()) {
+			String path = prefix + entry.name();
+			if (!ProjectPath.isHidden(entry.name()) && (entry.folder()
+					? !only(files, ProjectPath.of(folder + "/" + entry.name()),
+					path + "/", names)
+					: !names.contains(path))) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private static Into into(ProjectStore files, ProjectPath file,
@@ -562,10 +706,15 @@ public final class LibraryAdding {
 			ProjectPath path, byte[] bytes) throws Refused {
 		if (into.write(path, bytes, null)
 				instanceof ProjectStore.Refused refused) {
-			String left = copy.undo();
-			throw new Refused(path + " cannot be written: " +
-					refused.reason() + (left != null ? "; " + left : ""));
+			refuse(copy, path, refused);
 		}
+	}
+
+	private static void refuse(Library.Copy copy, ProjectPath path,
+			ProjectStore.Refused refused) throws Refused {
+		String left = copy.undo();
+		throw new Refused(path + " cannot be written: " +
+				refused.reason() + (left != null ? "; " + left : ""));
 	}
 
 	// The folder in lib/ of the name of library is that library, of
@@ -574,16 +723,15 @@ public final class LibraryAdding {
 			Into into) throws Refused {
 		String there = into.there(library.name());
 		String value = library.value();
-		for (Map.Entry<String, String> entry : into.named().entrySet()) {
-			if (entry.getKey().equalsIgnoreCase(there)) {
-				if (value != null && unversioned(entry.getValue())
-						.equals(unversioned(value))) {
-					return;
-				}
-				throw new Refused("lib/" + there + " is " + entry.getValue() +
-						", so " + (value != null ? value
-						: "your " + library.name()) + " was not added");
+		String named = into.entry(there);
+		if (named != null) {
+			if (value != null && unversioned(named)
+					.equals(unversioned(value))) {
+				return;
 			}
+			throw new Refused("lib/" + there + " is " + named + ", so " +
+					(value != null ? value : "your " + library.name()) +
+					" was not added");
 		}
 		// The manifest names no source: the same files are the library.
 		for (Map.Entry<String, byte[]> one : library.files().entrySet()) {

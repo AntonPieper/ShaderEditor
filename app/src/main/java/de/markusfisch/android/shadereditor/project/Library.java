@@ -867,15 +867,7 @@ public final class Library {
 				String expectedRevision) {
 			ProjectPath place = places != null ? places.get(path) : path;
 			if (place != null) {
-				String at = place.toString();
-				for (int slash = at.indexOf('/'); slash > 0;
-						slash = at.indexOf('/', slash + 1)) {
-					ProjectPath folder = ProjectPath.parse(
-							at.substring(0, slash)).value();
-					if (!made.contains(folder) && files.list(folder) == null) {
-						made.add(folder);
-					}
-				}
+				making(place.toString());
 				Change change = files.write(place,
 						retargeted(path, bytes), null);
 				if (change instanceof Done) {
@@ -888,6 +880,38 @@ public final class Library {
 				kept.add(path);
 			}
 			return new Done(null);
+		}
+
+		@Override
+		public Change createFolder(ProjectPath folder) {
+			making(folder + "/");
+			return files.createFolder(folder);
+		}
+
+		// The folders of at that are not there yet.
+		private void making(String at) {
+			for (int slash = at.indexOf('/'); slash > 0;
+					slash = at.indexOf('/', slash + 1)) {
+				ProjectPath folder = ProjectPath.parse(
+						at.substring(0, slash)).value();
+				if (!made.contains(folder) && files.list(folder) == null) {
+					made.add(folder);
+				}
+			}
+		}
+
+		// What lies, or will be written, in the folder from is in to.
+		void relocate(ProjectPath from, ProjectPath to) {
+			places.replaceAll((path, place) -> in(place, from, to));
+			made.replaceAll(folder -> in(folder, from, to));
+		}
+
+		private static ProjectPath in(ProjectPath path, ProjectPath from,
+				ProjectPath to) {
+			String at = path.toString();
+			return path.equals(from) ? to : at.startsWith(from + "/")
+					? ProjectPath.of(to + at.substring(from.toString().length()))
+					: path;
 		}
 
 		// A file written beside the copy goes with it in an undo.
