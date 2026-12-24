@@ -146,6 +146,11 @@ public class LibraryRemoveTest {
 					}
 
 					@Override
+					public void share(@NonNull String key,
+							@NonNull ProjectPath folder) {
+					}
+
+					@Override
 					public void changed(@NonNull String key,
 							@NonNull ProjectPath path) {
 						changed[0] = true;
