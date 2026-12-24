@@ -189,18 +189,24 @@ final class DrawerGit implements GitDrawer {
 	}
 
 	// The library's project, which the editor may have open as well, or
-	// null where it cannot be opened. Held while work runs.
+	// null where it cannot be opened. Held while work runs, by the screen
+	// there is then: this one may be gone, and work comes all the same.
 	void withLibrary(Consumer<OpenProject> work) {
 		String key = projects.libraryKey();
 		if (key == null) {
 			work.accept(null);
 			return;
 		}
-		holds.look(key, opened -> {
-			work.accept(opened.project());
-			if (opened.project() != null) {
-				holds.release(opened.project());
+		projects.look(key, opened -> {
+			OpenProject project = opened.project();
+			if (project == null) {
+				work.accept(null);
+				return;
 			}
+			ProjectHolds by = (screen != null ? screen : this).holds;
+			by.hold(project);
+			work.accept(project);
+			by.release(project);
 		});
 	}
 }

@@ -175,21 +175,7 @@ final class PullMessage {
 		if (on == null) {
 			return;
 		}
-		// A merge that failed half way changed files too.
-		if (pull.merging) {
-			on.git.lookAgain(null);
-		}
-		Repo.Pulled pulled = pull.pulled;
-		if (pulled != null && pulled.open()) {
-			pulling = null;
-			on.show();
-			on.git.merge.start(pull.path);
-		} else if (pulled != null && pulled.changed().isEmpty() &&
-				pull.task == Task.PULL_AND_PUSH) {
-			on.start(pull.path, pulled.merged() ? Task.MERGED : Task.PUSH);
-		} else {
-			on.show();
-		}
+		on.show();
 	}
 
 	void show() {
@@ -219,8 +205,21 @@ final class PullMessage {
 			Message.hold(bar);
 			return;
 		}
-		// Told once.
+		// Told once, by the screen there is, which may have come since.
 		pulling = null;
+		// A merge that failed half way changed files too.
+		if (pull.merging) {
+			git.lookAgain(null);
+		}
+		Repo.Pulled pulled = pull.pulled;
+		if (pulled != null && pulled.open()) {
+			git.merge.start(pull.path);
+			return;
+		} else if (pulled != null && pulled.changed().isEmpty() &&
+				pull.task == Task.PULL_AND_PUSH) {
+			start(pull.path, pulled.merged() ? Task.MERGED : Task.PUSH);
+			return;
+		}
 		Snackbar told = Message.make(git.activity, outcome(pull),
 				Snackbar.LENGTH_LONG);
 		Repo.Problem problem = pull.failure != null
@@ -271,8 +270,6 @@ final class PullMessage {
 							? R.string.git_not_pushed
 							: R.string.git_not_pulled,
 					switch (failure.problem) {
-						case NO_STORAGE -> git.activity.getString(
-								R.string.git_storage_full);
 						case NO_REPOSITORY -> git.activity.getString(
 								R.string.git_none_there);
 						case MERGE_OPEN -> git.activity.getString(
@@ -281,12 +278,9 @@ final class PullMessage {
 								R.string.git_behind, failure.getMessage());
 						case PARTED -> git.activity.getString(
 								R.string.git_parted, failure.getMessage());
-						case UNSAVED -> git.activity.getString(
-								R.string.git_has_unsaved,
-								failure.getMessage());
 						case UNRELATED -> git.activity.getString(
 								R.string.git_unrelated);
-						default -> failure.getMessage();
+						default -> MergeSheet.reason(git.activity, failure);
 					});
 		}
 		if (pull.push) {

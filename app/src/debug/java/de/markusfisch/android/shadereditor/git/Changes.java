@@ -72,6 +72,9 @@ final class Changes {
 	}
 
 	record Author(String name, String mail) {
+		boolean known() {
+			return !name.isBlank() && !mail.isBlank();
+		}
 	}
 
 	// What a file held when it was read, by its size and time.

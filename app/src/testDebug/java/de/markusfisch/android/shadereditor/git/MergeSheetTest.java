@@ -31,6 +31,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowPausedLooper;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Set;
@@ -60,6 +61,8 @@ public class MergeSheetTest {
 
 	private AppCompatActivity activity;
 	private DrawerGit git;
+	private ProjectHolds holds;
+	private ProjectHolds.Shared shared;
 	private OpenProject project;
 	private File served;
 	private File there;
@@ -106,9 +109,19 @@ public class MergeSheetTest {
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		activity = controller.setup().get();
 		Projects projects = new Projects(activity);
-		ProjectHolds holds = new ProjectHolds(
-				new ProjectHolds.Shared(projects, 0));
+		shared = new ProjectHolds.Shared(projects, 0);
+		holds = new ProjectHolds(shared);
 		project = null;
+		attach();
+		// As the editor holds it.
+		projects.openLibrary(library -> {
+			holds.hold(library.project());
+			project = library.project();
+		});
+		until(() -> project != null);
+	}
+
+	private void attach() {
 		git = DrawerGit.attach(activity, holds, new GitDrawer.Host() {
 			@Override
 			public void goTo(Level level) {
@@ -122,12 +135,141 @@ public class MergeSheetTest {
 			public void readAgain() {
 			}
 		});
-		// As the editor holds it.
-		projects.openLibrary(library -> {
-			holds.hold(library.project());
-			project = library.project();
-		});
-		until(() -> project != null);
+	}
+
+	// As a screen ends that another follows, which comes then.
+	private void leave() {
+		holds.end();
+		git.destroy();
+		assertNull(DrawerGit.screen);
+	}
+
+	private void comeBack() {
+		holds = new ProjectHolds(shared);
+		attach();
+	}
+
+	@Test
+	public void turnedWhileItFetchesItGoesOn() throws Exception {
+		git.pull.start("sky");
+		leave();
+		comeBack();
+		until(() -> git.merge.dialog != null);
+		assertTrue(new File(here, ".git/MERGE_HEAD").exists());
+		git.merge.dialog.cancel();
+		until(() -> git.merge.dialog == null);
+		git.pull.start("sky");
+		said("Not pulled: a merge is open", null);
+	}
+
+	// Nobody is there from the fetch to the merge: the next screen shows it.
+	@Test
+	public void awayWhileItMergesTheSheetIsThereOnReturn() throws Exception {
+		git.pull.start("sky");
+		leave();
+		File index = new File(here, ".git/index.lock");
+		until(() -> new File(here, ".git/MERGE_HEAD").exists() &&
+				!index.exists() && shadowOf(Looper.getMainLooper()).isIdle());
+		comeBack();
+		until(() -> git.merge.dialog != null);
+		assertEquals("decide", text(row(0), R.id.git_state));
+	}
+
+	@Test
+	public void whatWasTypedMeanwhileIsAskedAbout() throws Exception {
+		git.pull.start("sky");
+		until(() -> git.merge.dialog != null);
+		// The sheet has not seen it yet.
+		write(here, "Rain.frag", "an hour of work\n");
+		button(0, R.id.git_phone).performClick();
+		until(() -> button(0, R.id.git_phone).isEnabled());
+		assertEquals("Not merged: files changed meanwhile. Look at the list " +
+				"again", text(R.id.git_merge_problem));
+		assertEquals("decide", text(row(0), R.id.git_state));
+		assertEquals("an hour of work\n", read("Rain.frag"));
+
+		button(0, R.id.git_phone).performClick();
+		assertTrue(git.merge.asks.isShowing());
+		git.merge.asks.getButton(DialogInterface.BUTTON_NEGATIVE)
+				.performClick();
+		shadowOf(Looper.getMainLooper()).idle();
+		assertEquals("an hour of work\n", read("Rain.frag"));
+		button(0, R.id.git_phone).performClick();
+		git.merge.asks.getButton(DialogInterface.BUTTON_NEUTRAL)
+				.performClick();
+		until(() -> "merged".equals(text(row(0), R.id.git_state)));
+		assertEquals("an hour of work\n", read("Rain.frag"));
+		button(0, R.id.git_phone).performClick();
+		git.merge.asks.getButton(DialogInterface.BUTTON_POSITIVE)
+				.performClick();
+		until(() -> "decided".equals(text(row(0), R.id.git_state)));
+		assertEquals("rain here\n", read("Rain.frag"));
+	}
+
+	@Test
+	public void aFileRenamedAfterTheLookIsShownBeforeTheCommit()
+			throws Exception {
+		git.pull.start("sky");
+		until(() -> git.merge.dialog != null);
+		choose(0, R.id.git_phone);
+		choose(1, R.id.git_phone);
+		assertTrue(new File(here, "Star.frag").renameTo(
+				new File(here, "Moon.frag")));
+		RevCommit mine = last(here);
+		view(R.id.git_commit).performClick();
+		until(() -> ((ViewGroup) view(R.id.git_conflicts))
+				.getChildCount() == 3 && view(R.id.git_abort).isEnabled());
+		assertEquals(mine, last(here));
+		assertEquals("Star.frag", text(row(2), R.id.git_file));
+		assertEquals("deleted", text(row(2), R.id.git_state));
+		assertFalse(button(2, R.id.git_phone).isShown());
+		assertEquals(View.VISIBLE,
+				view(R.id.git_merge_problem).getVisibility());
+		view(R.id.git_commit).performClick();
+		said("Merged: 2 commits to push", null);
+	}
+
+	@Test
+	public void whoCommitsIsAskedWhereNobodyIsKnown() throws Exception {
+		git.pull.start("sky");
+		until(() -> git.merge.dialog != null);
+		assertEquals(View.GONE, view(R.id.git_who).getVisibility());
+		git.merge.dialog.cancel();
+		until(() -> git.merge.dialog == null);
+		Changes.keep(new Changes.Author("", ""));
+		git.merge.start("sky");
+		until(() -> git.merge.dialog != null);
+		choose(0, R.id.git_phone);
+		choose(1, R.id.git_phone);
+		assertEquals(View.VISIBLE, view(R.id.git_who).getVisibility());
+		assertFalse(view(R.id.git_commit).isEnabled());
+		((TextView) view(R.id.git_name)).setText("ben");
+		assertFalse(view(R.id.git_commit).isEnabled());
+		((TextView) view(R.id.git_mail)).setText("ben@example.org");
+		view(R.id.git_commit).performClick();
+		said("Merged: 2 commits to push", null);
+		assertEquals("ben", last(here).getAuthorIdent().getName());
+		assertEquals("ben", Changes.author().name());
+	}
+
+	// Closed while it commits, only the message is left to say why not.
+	@Test
+	public void theReasonIsNeverEmpty() {
+		for (Repo.Problem problem : new Repo.Problem[]{
+				Repo.Problem.CHANGED, Repo.Problem.NO_STORAGE,
+				Repo.Problem.NO_REPOSITORY}) {
+			String reason = MergeSheet.reason(activity,
+					new Repo.Failure(problem, null));
+			assertTrue(problem.name(), reason != null && !reason.isBlank());
+		}
+		for (Repo.Problem problem : new Repo.Problem[]{
+				Repo.Problem.FILE_AND_FOLDER, Repo.Problem.SUBMODULE,
+				Repo.Problem.IN_PLACE_OF_FOLDER}) {
+			String reason = MergeSheet.reason(activity,
+					new Repo.Failure(problem, new IOException("lib")));
+			assertTrue(reason, reason.contains("lib") &&
+					reason.contains("again"));
+		}
 	}
 
 	@Test
@@ -266,7 +408,7 @@ public class MergeSheetTest {
 		View other = (View) row(0).findViewById(R.id.git_there_card);
 		assertTrue("one under another", other.getTop() >= phone.getBottom());
 		assertEquals(phone.getWidth(), other.getWidth());
-		View scroll = ((ViewGroup) content).getChildAt(1);
+		View scroll = ((ViewGroup) content).getChildAt(0);
 		assertTrue("no room is left", scroll.getHeight() > 200);
 	}
 

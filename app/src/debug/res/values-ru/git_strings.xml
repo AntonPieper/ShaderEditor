@@ -139,6 +139,13 @@
 	<string name="git_not_merged">Слияние не выполнено: %s</string>
 	<string name="git_has_unsaved">в %s есть несохранённый текст</string>
 	<string name="git_unrelated">у истории там нет общих коммитов со здешней</string>
+	<string name="git_overwrite_ask">%s отличается от обеих версий</string>
+	<string name="git_overwrite_what">То, что сейчас в файле, будет потеряно.</string>
+	<string name="git_overwrite">Перезаписать</string>
+	<string name="git_leave_it">Оставить как есть</string>
+	<string name="git_file_and_folder">%s с одной стороны файл, а с другой папка. Переименуйте своё, сделайте коммит и повторите Pull</string>
+	<string name="git_submodule">обе стороны изменили подмодуль %s. Объедините его с помощью Git на компьютере и повторите Pull</string>
+	<string name="git_in_place_of_folder">файл %s стоит там, где должна быть папка. Переименуйте его и повторите попытку</string>
 	<plurals name="git_pulled_merged">
 		<item quantity="one">Pull и слияние: изменён %d файл</item>
 		<item quantity="few">Pull и слияние: изменены %d файла</item>

@@ -86,6 +86,10 @@ public final class Repo {
 		CHANGED,
 		// Text of a file the merge changes is not saved; its message is which.
 		UNSAVED,
+		// A path that is a file on one side and a folder on the other, a
+		// submodule both moved, and a file that stands where the merge has a
+		// folder; the message is which.
+		FILE_AND_FOLDER, SUBMODULE, IN_PLACE_OF_FOLDER,
 		// No commit is in both histories.
 		UNRELATED,
 		// The remote has commits that are not here; in PARTED this phone has

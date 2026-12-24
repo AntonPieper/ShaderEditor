@@ -121,6 +121,13 @@
 	<string name="git_not_merged">合併失敗：%s</string>
 	<string name="git_has_unsaved">%s 有未儲存的文字</string>
 	<string name="git_unrelated">那裡的歷史與這裡的沒有共同的提交</string>
+	<string name="git_overwrite_ask">%s 與兩邊的版本都不同</string>
+	<string name="git_overwrite_what">檔案中現在的內容將會遺失。</string>
+	<string name="git_overwrite">覆寫</string>
+	<string name="git_leave_it">保持原樣</string>
+	<string name="git_file_and_folder">%s 在一邊是檔案，在另一邊是資料夾。請重新命名你這邊的，提交後再次提取</string>
+	<string name="git_submodule">兩邊都變更了子模組 %s。請在電腦上用 Git 合併它，然後再次提取</string>
+	<string name="git_in_place_of_folder">檔案 %s 佔用了資料夾應在的位置。請重新命名它，然後重試</string>
 	<plurals name="git_pulled_merged">
 		<item quantity="other">已提取並合併：%d 個檔案有變更</item>
 	</plurals>

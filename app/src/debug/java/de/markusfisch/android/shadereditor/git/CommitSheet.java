@@ -215,7 +215,7 @@ final class CommitSheet {
 			commit.message = read.draft();
 			commit.name = read.author().name();
 			commit.mail = read.author().mail();
-			commit.asksWho = commit.name.isBlank() || commit.mail.isBlank();
+			commit.asksWho = !read.author().known();
 		}
 		commit.rows = rows(read.look());
 		Set<String> open = new HashSet<>();

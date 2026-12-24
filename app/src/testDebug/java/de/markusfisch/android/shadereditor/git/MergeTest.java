@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.git;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -235,7 +236,6 @@ public class MergeTest {
 		put(here, "lib/calm.glsl", "calm\n");
 		assertTrue(new File(here, "new.frag").delete());
 		put(here, "both.frag", "typed\n");
-		put(here, "lib/._calm.glsl123.tmp", "half");
 
 		// The line under the path says it, and nothing forgets it.
 		problem(Repo.Problem.MERGE_OPEN, () -> Changes.look(here, Set.of()));
@@ -246,11 +246,17 @@ public class MergeTest {
 		assertFalse(new File(here, ".git/index.lock").exists());
 		assertTrue(read("sun.frag").contains("<<<<<<< HEAD"));
 		assertEquals("calm there\n", read("lib/calm.glsl"));
-		assertFalse(new File(here, "lib/._calm.glsl123.tmp").exists());
 		assertEquals("there\n", read("new.frag"));
 		assertEquals("typed\n", read("both.frag"));
-		assertEquals(Merge.Choice.BY_HAND, look.conflicts().get(0).choice());
-		assertEquals(Merge.Choice.OPEN, look.conflicts().get(4).choice());
+		for (Merge.Conflict conflict : look.conflicts()) {
+			assertEquals(conflict.path(), Merge.Choice.OPEN,
+					conflict.choice());
+		}
+		// The other side's change is not in it: that is for the person.
+		assertTrue(look.conflicts().get(0).keepable());
+		Merge.keep(here, look.conflicts().get(0));
+		assertEquals(Merge.Choice.BY_HAND, conflict("both.frag").choice());
+		assertEquals("typed\n", read("both.frag"));
 	}
 
 	// Between the index of a merge and its MERGE_HEAD nothing has begun.
@@ -353,6 +359,10 @@ public class MergeTest {
 		}
 		Merge.Look look = Merge.look(here);
 		assertEquals(Merge.Choice.BY_HAND, look.conflicts().get(4).choice());
+		// Not among what Git merged, as it is not that any more.
+		assertEquals(List.of(), look.merged());
+		assertNotNull(conflict("lib/calm.glsl").is());
+		assertNull(conflict("new.frag").is());
 		assertEquals("lib/calm.glsl", problem(Repo.Problem.UNSAVED,
 				() -> Merge.commit(here, look, "x", Set.of("lib/calm.glsl",
 						"other.frag"))).getMessage());
@@ -429,11 +439,206 @@ public class MergeTest {
 		publish();
 		put(here, "x/y.frag", "in a folder\n");
 		commit();
-		Repo.Failure failure = problem(Repo.Problem.OTHER, this::pull);
-		assertTrue(failure.getMessage(),
-				failure.getMessage().startsWith("x is a file"));
+		assertEquals("x", problem(Repo.Problem.FILE_AND_FOLDER, this::pull)
+				.getMessage());
 		nothingHasBegun();
 		assertEquals("in a folder\n", read("x/y.frag"));
+
+		// What the message says helps.
+		assertTrue(new File(here, "x").renameTo(new File(here, "z")));
+		commit();
+		assertTrue(pull().merged());
+		assertEquals("a file\n", read("x"));
+		assertEquals("in a folder\n", read("z/y.frag"));
+	}
+
+	@Test
+	public void whatWasTypedIsNotOverwrittenUnseen() throws Exception {
+		conflicts();
+		pull();
+		Merge.Conflict gone = conflict("gone there.frag");
+		Merge.Conflict sun = conflict("sun.frag");
+		assertFalse(gone.own());
+		assertFalse(sun.own());
+		put(here, "gone there.frag", "an hour of work\n");
+		put(here, "sun.frag", "both by hand\n");
+		Files.write(new File(here, "paper.png").toPath(), SUN);
+		for (Merge.Conflict seen : List.of(gone, sun)) {
+			problem(Repo.Problem.CHANGED,
+					() -> Merge.choose(here, seen, false));
+			problem(Repo.Problem.CHANGED, () -> Merge.keep(here, seen));
+		}
+		assertEquals("an hour of work\n", read("gone there.frag"));
+		assertEquals("both by hand\n", read("sun.frag"));
+
+		// Looked at again it is known as somebody's, and can stay.
+		assertTrue(conflict("sun.frag").own());
+		assertEquals(Merge.Choice.BY_HAND, conflict("sun.frag").choice());
+		for (String path : List.of("gone there.frag", "paper.png")) {
+			assertTrue(path, conflict(path).keepable());
+			Merge.keep(here, conflict(path));
+			assertEquals(path, Merge.Choice.BY_HAND, conflict(path).choice());
+			assertTrue(path, conflict(path).own());
+		}
+		choose("both.frag", false);
+		choose("gone here.frag", false);
+		Merge.commit(here, Merge.look(here), "By hand", Set.of());
+		assertEquals("an hour of work\n", read("gone there.frag"));
+		assertArrayEquals(SUN, Files.readAllBytes(
+				new File(here, "paper.png").toPath()));
+		assertTrue(status().isClean());
+	}
+
+	// With marks left it is not to be taken as it is.
+	@Test
+	public void halfResolvedTextIsSomebodysAndNotDecided() throws Exception {
+		conflicts();
+		pull();
+		put(here, "sun.frag", read("sun.frag").replace("three", "four"));
+		Merge.Conflict sun = conflict("sun.frag");
+		assertTrue(sun.own());
+		assertFalse(sun.keepable());
+		assertEquals(Merge.Choice.OPEN, sun.choice());
+	}
+
+	@Test
+	public void theCommitTakesWhatWasSeen() throws Exception {
+		conflicts();
+		pull();
+		for (String path : List.of("sun.frag", "both.frag", "gone here.frag",
+				"gone there.frag", "paper.png")) {
+			choose(path, true);
+		}
+		ObjectId mine = head(here);
+		Merge.Look seen = Merge.look(here);
+		assertTrue(new File(here, "lib/calm.glsl").renameTo(
+				new File(here, "lib/quiet.glsl")));
+		Merge.Look before = seen;
+		problem(Repo.Problem.CHANGED,
+				() -> Merge.commit(here, before, "x", Set.of()));
+		Merge.Look renamed = Merge.look(here);
+		assertEquals(List.of("new.frag"), renamed.merged());
+		assertNull(conflict("lib/calm.glsl").is());
+		put(here, "new.frag", "half a line");
+		problem(Repo.Problem.CHANGED,
+				() -> Merge.commit(here, renamed, "x", Set.of()));
+		Merge.Look changed = Merge.look(here);
+		put(here, "new.frag", "half a line more");
+		problem(Repo.Problem.CHANGED,
+				() -> Merge.commit(here, changed, "x", Set.of()));
+		assertTrue(new File(here, "sun.frag").renameTo(
+				new File(here, "moon.frag")));
+		assertEquals(Merge.Choice.BY_HAND, conflict("sun.frag").choice());
+		assertNull(conflict("sun.frag").is());
+		assertEquals(mine, head(here));
+		Merge.commit(here, Merge.look(here), "x", Set.of());
+		assertEquals("half a line more", read("new.frag"));
+		assertEquals(Set.of("lib/quiet.glsl", "moon.frag"),
+				status().getUntracked());
+		assertTrue(status().getUncommittedChanges().isEmpty());
+	}
+
+	@Test
+	public void cutThenTypedWaitsForThePerson() throws Exception {
+		conflicts();
+		File index = new File(here, ".git/index");
+		pull();
+		Merge.abort(here);
+		byte[] before = Files.readAllBytes(index.toPath());
+		pull();
+		Files.write(index.toPath(), before);
+		assertTrue(new File(here, ".git/index.lock").createNewFile());
+		put(here, "sun.frag", "one\ntwo here\nthree\nfour\n");
+		// Git could have merged this one, but had not yet.
+		put(here, "lib/calm.glsl", "calm\ntyped\n");
+		for (int looks = 0; looks < 2; ++looks) {
+			for (String path : List.of("sun.frag", "lib/calm.glsl")) {
+				assertEquals(path, Merge.Choice.OPEN,
+						conflict(path).choice());
+				assertTrue(path, conflict(path).keepable());
+			}
+		}
+		Merge.keep(here, conflict("sun.frag"));
+		choose("lib/calm.glsl", true);
+		assertEquals(Merge.Choice.BY_HAND, conflict("sun.frag").choice());
+		assertEquals("calm there\n", read("lib/calm.glsl"));
+		Merge.abort(here);
+		assertTrue(status().getUncommittedChanges().isEmpty());
+		assertFalse(new File(here, ".git/MERGE_TYPED").exists());
+	}
+
+	@Test
+	public void aFileInPlaceOfAFolderIsNamedAndTheMergeStays()
+			throws Exception {
+		conflicts();
+		pull();
+		Repo.delete(new File(here, "lib"));
+		put(here, "lib", "mine");
+		assertEquals("lib", problem(Repo.Problem.IN_PLACE_OF_FOLDER,
+				() -> Merge.abort(here)).getMessage());
+		assertFalse(new File(here, ".git/index.lock").exists());
+		assertNull(conflict("lib/calm.glsl").is());
+		assertTrue(new File(here, "lib").renameTo(new File(here, "lib2")));
+		Merge.abort(here);
+		assertEquals("calm\n", read("lib/calm.glsl"));
+		assertEquals("mine", read("lib2"));
+		assertTrue(status().getUncommittedChanges().isEmpty());
+	}
+
+	// As Git on a PC leaves a merge where it followed a rename.
+	@Test
+	public void abortFollowsARenameThatGitFollowed() throws Exception {
+		put(work, "long.frag", "1\n2\n3\n");
+		publish();
+		pull();
+		put(work, "long.frag", "1\n2\n3\nthere\n");
+		publish();
+		assertTrue(new File(here, "long.frag").renameTo(
+				new File(here, "longer.frag")));
+		put(here, "mine.frag", "mine\n");
+		commit();
+		assertTrue(pull().open());
+		assertTrue(new File(here, "long.frag").delete());
+		put(here, "longer.frag", "1\n2\n3\nthere\n");
+		put(here, "mine.frag", "changed\n");
+		try (Git git = Git.open(here)) {
+			git.rm().setCached(true).addFilepattern("long.frag").call();
+			git.add().addFilepattern("longer.frag").call();
+		}
+		assertTrue(Merge.look(here).merged().contains("longer.frag"));
+		Merge.abort(here);
+		assertEquals("1\n2\n3\n", read("longer.frag"));
+		assertEquals("changed\n", read("mine.frag"));
+		assertEquals(Set.of("mine.frag"), status().getUncommittedChanges());
+	}
+
+	@Test
+	public void aLineOfTheMessageMayBeginWithANumberSign() throws Exception {
+		conflicts();
+		pull();
+		assertFalse(Merge.look(here).message().contains("#"));
+		Merge.keepMessage(here, "Sun\n\n#12 is done");
+		assertEquals("Sun\n\n#12 is done", Merge.look(here).message());
+	}
+
+	// What needs no decision asks all the same who commits, once.
+	@Test
+	public void withoutAnAuthorTheMergeWaitsForOne() throws Exception {
+		put(work, "new.frag", "there\n");
+		publish();
+		put(here, "mine.frag", "mine\n");
+		commit();
+		Changes.keep(new Changes.Author("", ""));
+		assertTrue(pull().open());
+		Merge.Look look = Merge.look(here);
+		assertFalse(look.author().known());
+		assertTrue(look.decided());
+		assertEquals(List.of("new.frag"), look.merged());
+		Changes.keep(new Changes.Author("ben", "ben@example.org"));
+		Merge.commit(here, look, look.message(), Set.of());
+		assertEquals("ben", head(here).getAuthorIdent().getName());
+		assertEquals("ben", head(here).getCommitterIdent().getName());
+		assertTrue(status().isClean());
 	}
 
 	private interface Quiet {
@@ -483,13 +688,13 @@ public class MergeTest {
 	}
 
 	private void choose(String path, boolean there) throws Exception {
-		for (Merge.Conflict conflict : Merge.look(here).conflicts()) {
-			if (conflict.path().equals(path)) {
-				Merge.choose(here, conflict, there);
-				return;
-			}
-		}
-		fail(path + " is in no conflict");
+		Merge.choose(here, conflict(path), there);
+	}
+
+	private Merge.Conflict conflict(String path) throws Exception {
+		return Merge.look(here).conflicts().stream()
+				.filter(conflict -> conflict.path().equals(path)).findFirst()
+				.orElseThrow(() -> new AssertionError(path));
 	}
 
 	private ObjectId commit() throws Exception {
