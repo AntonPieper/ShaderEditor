@@ -14,9 +14,16 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.project.PassLine;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 // What a typed quality or size of a pass comes to.
 @RunWith(RobolectricTestRunner.class)
@@ -75,7 +82,7 @@ public class ShareRulesTest {
 
 	@Test
 	public void aPassTakesAShareUpTo1OrPixels() {
-		var rule = new ShareRules.PassSize("light.frag", 0.5f, 4096);
+		var rule = new ShareRules.PassSize("light.frag", 0.5f, 4096, null);
 		assertEquals("scale=0.4", rule.read(activity, "2/5").value());
 		// Of the picture at quality 1/2.
 		assertEquals("216 × 480", rule.read(activity, "0.4").line()
@@ -90,6 +97,22 @@ public class ShareRulesTest {
 				"5000x5", "99999999999x1", "0.0000001", "432x"}) {
 			assertNull(wrong, rule.read(activity, wrong).value());
 		}
+	}
+
+	// The dialog keeps its rule through a turn.
+	@Test
+	public void aShareOfAnotherPassSaysThePixelsOfThat() throws Exception {
+		var file = ProjectPath.parse("m.frag").value();
+		var rule = new ShareRules.PassSize("light.frag", 0.5f, 4096,
+				new RenderPlan.Target(1, 300, 200, null, 0, null, 0, 1, 1,
+						null, file, 1));
+		var bytes = new ByteArrayOutputStream();
+		new ObjectOutputStream(bytes).writeObject(rule);
+		var kept = (ShareRules.PassSize) new ObjectInputStream(
+				new ByteArrayInputStream(bytes.toByteArray())).readObject();
+		assertEquals(rule, kept);
+		assertEquals("150 × 100", kept.read(activity, "1/2").line()
+				.toString());
 	}
 
 	@Test

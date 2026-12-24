@@ -105,6 +105,41 @@ public class PassMipmapsTest {
 		assertEquals(expected, frame);
 	}
 
+	// first.frag is drawn on Restart and reads the past of a.frag, which
+	// starts as black.frag: not the levels of the picture before.
+	@Test
+	public void whatIsDrawnOnRestartReadsThemOfTheNewPast() {
+		var engine = new FakeEngine(prepare(
+				"main.frag", lines("#pragma se input \"a.frag\"",
+						"uniform sampler2D a;", "#pragma se input \"b.frag\"",
+						"uniform sampler2D b;", MAIN),
+				"a.frag", lines("#pragma se output initial=\"black.frag\"",
+						"#pragma se input self frame=previous",
+						"uniform sampler2D s;", MAIN),
+				"b.frag", lines("#pragma se output initial=\"first.frag\"",
+						"#pragma se input self frame=previous",
+						"uniform sampler2D s;", MAIN),
+				"black.frag", MAIN,
+				"first.frag", lines("#pragma se input \"a.frag\" " +
+						"frame=previous filter=linear mipmap=linear",
+						"uniform sampler2D a;", MAIN)), 3);
+		engine.resize(8, 4);
+		engine.draw(0);
+		engine.draw(1);
+		engine.runtime.restart();
+		engine.device.calls.clear();
+		engine.draw(2);
+		var drawn = engine.draws("first.frag");
+		var first = drawn.get(drawn.size() - 1);
+		int past = first.units().get(engine.unit("first.frag", "a"));
+		var before = engine.device.calls.subList(0,
+				engine.device.calls.indexOf("draw " + first.target()));
+		// Of what it starts as, drawn into it last.
+		assertTrue(before.toString(), before.lastIndexOf("mipmap " + past) >
+				before.lastIndexOf("draw " + past));
+		assertTrue(before.contains("draw " + past));
+	}
+
 	// OpenGL ES 2.0 makes no mipmaps of 6x4 without OES_texture_npot:
 	// the input reads with its base filter, and says why.
 	@Test
