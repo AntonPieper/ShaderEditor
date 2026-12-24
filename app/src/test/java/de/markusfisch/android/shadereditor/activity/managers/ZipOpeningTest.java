@@ -38,11 +38,10 @@ import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 /** A ZIP another app shares, over the screen that opens it. */
 @RunWith(RobolectricTestRunner.class)
 public class ZipOpeningTest {
-	private static final Uri URI = Uri.parse("content://mail/7/tide.zip");
-
 	@Rule
 	public final Screens screens = new Screens();
 
+	private final Uri uri = Uri.parse("content://mail/7/tide.zip");
 	private ActivityController<MainActivity> screen;
 
 	@Before
@@ -66,11 +65,11 @@ public class ZipOpeningTest {
 
 	private void share(byte[] zip) {
 		Shadows.shadowOf(RuntimeEnvironment.getApplication()
-				.getContentResolver()).registerInputStreamSupplier(URI,
+				.getContentResolver()).registerInputStreamSupplier(uri,
 				() -> new ByteArrayInputStream(zip));
 		screen.newIntent(new Intent(Intent.ACTION_SEND)
 				.setType("application/zip")
-				.putExtra(Intent.EXTRA_STREAM, URI));
+				.putExtra(Intent.EXTRA_STREAM, uri));
 	}
 
 	private static byte[] tide() {

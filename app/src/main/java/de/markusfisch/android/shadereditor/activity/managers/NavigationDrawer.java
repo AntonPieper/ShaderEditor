@@ -210,6 +210,8 @@ public class NavigationDrawer implements ShaderList {
 	private final ActivityResultLauncher<Intent> pickZip;
 	private final NewFile newFile;
 	private final ZipOpening zips;
+	// Whether the drawer opened on a folder just unpacked, until it closes.
+	private boolean showsUnpacked;
 	private final FolderActions folderActions;
 	private final ExecutorService executor = Executors.newSingleThreadExecutor();
 	// Folders are read on their own, so a slow one holds up no other
@@ -432,6 +434,7 @@ public class NavigationDrawer implements ShaderList {
 				reread(key, path);
 				browser.go(Level.folder(key, path.toString()));
 				drawerLayout.openDrawer(drawer);
+				showsUnpacked = true;
 			}
 		});
 
@@ -580,6 +583,7 @@ public class NavigationDrawer implements ShaderList {
 
 			@Override
 			public void onDrawerClosed(@NonNull View view) {
+				showsUnpacked = false;
 				back.setEnabled(false);
 				pendingReadme = null;
 				if (others != null) {
@@ -1408,6 +1412,11 @@ public class NavigationDrawer implements ShaderList {
 	// Goes there only if another file came into the editor and its level
 	// is not the one shown: that one keeps its list.
 	private void alignWithFile() {
+		if (showsUnpacked) {
+			// After a turn the file comes back later than the folder.
+			aligned.set(open);
+			return;
+		}
 		if (aligned.goes(open, browser.level(), home())) {
 			browser.go(home());
 		}
