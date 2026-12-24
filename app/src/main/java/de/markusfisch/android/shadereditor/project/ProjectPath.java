@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.Serializable;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,7 +12,7 @@ import java.util.regex.Pattern;
  * A normalized, case-sensitive path inside a project root, its segments
  * in Unicode NFC. It says where a file is, not what it is.
  */
-public final class ProjectPath {
+public final class ProjectPath implements Serializable {
 	private static final Pattern DRIVE = Pattern.compile("[A-Za-z]:");
 	private static final Pattern SCHEME = Pattern.compile(
 			"[A-Za-z][A-Za-z0-9+.-]*:");

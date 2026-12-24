@@ -35,6 +35,9 @@ final class PassGraph {
 		boolean perFrame;
 		// The loop it takes turns in, or null.
 		RenderPlan.Loop loop;
+		// The pass whose size it takes, or null; not in nodes unless it is
+		// drawn too.
+		Node sized;
 		// Whether the source, with its includes, has an entry point, as
 		// far as the pass graph tells.
 		boolean entryPoint;
@@ -152,8 +155,52 @@ final class PassGraph {
 		Set<Node> seen = new HashSet<>();
 		graph.collectControls(graph.entry, seen);
 		graph.collectControls(graph.sound, seen);
+		graph.findSizes();
 		graph.validate();
 		return graph;
+	}
+
+	// A size is said by the text of the file it names, so that alone is
+	// read of one that nothing draws, and what a file run by itself leaves
+	// out keeps its size.
+	private void findSizes() {
+		Map<ProjectPath, Node> read = new HashMap<>(byPath);
+		Map<Node, Set<Link>> sizes = new HashMap<>();
+		Deque<Node> left = new ArrayDeque<>(nodes);
+		while (!left.isEmpty()) {
+			Node node = left.remove();
+			HostDirective.Target said = node.target();
+			if (said == null || said.of() == null) {
+				continue;
+			}
+			ProjectPath file = ShaderLanguage.passFile(said.of());
+			Node of = read.get(file);
+			if (of == null) {
+				of = new Node(file);
+				read.put(file, of);
+				of.problem = problem(file, of.language);
+				if (of.problem == null) {
+					of.source = of.language.pass(files, file, limits,
+							builtins, false);
+					of.entryPoint = of.source.entryPoint();
+					if (hasError(of.source.diagnostics())) {
+						diagnostics.addAll(of.source.diagnostics());
+						of.entryPoint = true;
+					}
+					left.add(of);
+				}
+			}
+			if (of.problem != null || !of.entryPoint) {
+				error(said.file(), said.line(), of.problem != null ? of.problem
+						: file + " defines no " + of.language.entryPoint() +
+						", so it is no pass and has no size");
+				continue;
+			}
+			node.sized = of;
+			link(sizes, node, of, said.file(), said.line(), "is sized as");
+		}
+		isAcyclic(sizes, "Size cycle",
+				"write size=WIDTHxHEIGHT in one of them", false);
 	}
 
 	// The passes and the sound, a file that is both once.
@@ -957,11 +1004,10 @@ final class PassGraph {
 	}
 
 	/**
-	 * Report cycles, self-links included, or return the nodes with
-	 * every link target before its source, ties broken by path. first:
-	 * the first cycle found says it all.
+	 * Report cycles, self-links included. first: the first cycle found
+	 * says it all.
 	 */
-	private List<Node> order(Map<Node, Set<Link>> links, String cycle,
+	private boolean isAcyclic(Map<Node, Set<Link>> links, String cycle,
 			String hint, boolean first) {
 		List<Node> sorted = new ArrayList<>(nodes);
 		Collections.sort(sorted, BY_PATH);
@@ -976,8 +1022,22 @@ final class PassGraph {
 			if (first) {
 				diagnostics.subList(errors + 1, diagnostics.size()).clear();
 			}
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Report cycles, or return the nodes with every link target before
+	 * its source, ties broken by path.
+	 */
+	private List<Node> order(Map<Node, Set<Link>> links, String cycle,
+			String hint, boolean first) {
+		if (!isAcyclic(links, cycle, hint, first)) {
 			return null;
 		}
+		List<Node> sorted = new ArrayList<>(nodes);
+		Collections.sort(sorted, BY_PATH);
 		// Passes are few, so scan for the first ready one by path; a loop
 		// that was begun is finished first.
 		List<Node> order = new ArrayList<>();

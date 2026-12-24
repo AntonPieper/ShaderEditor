@@ -50,18 +50,25 @@ public record RunningPasses(@NonNull List<Row> rows) {
 	 * or, when it has none, the line where a new one goes in its file:
 	 * right after {@code #version}, else the first line. line is 1-based;
 	 * when exists is false, a new one is inserted as line, before what is
-	 * there now. scale is the pass's share of the render size, 1 for none;
-	 * width and height are its fixed size, 0 for none.
+	 * there now. scale is the pass's share of the render size, or of the
+	 * size of the pass of, 1 for none; width and height are its fixed
+	 * size, 0 for none.
 	 */
 	public record SizeLine(@NonNull ProjectPath file, int line,
-			boolean exists, double scale, int width, int height) {
+			boolean exists, double scale, int width, int height,
+			@Nullable RenderPlan.Target of) {
+		public SizeLine(@NonNull ProjectPath file, int line, boolean exists,
+				double scale, int width, int height) {
+			this(file, line, exists, scale, width, height, null);
+		}
+
 		public boolean fixed() {
 			return width > 0;
 		}
 
 		/** Whether it is not the render size. */
 		public boolean sized() {
-			return fixed() || scale != 1;
+			return fixed() || of != null || scale != 1;
 		}
 	}
 
@@ -277,7 +284,8 @@ public record RunningPasses(@NonNull List<Row> rows) {
 		var target = pass.target();
 		if (target.line() > 0) {
 			return new SizeLine(target.file(), target.line(), true,
-					target.scale(), target.width(), target.height());
+					target.scale(), target.width(), target.height(),
+					target.of());
 		}
 		int head = program.head();
 		var version = head > 0 ? program.sourceMap().locate(head) : null;

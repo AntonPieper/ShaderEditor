@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 
 /**
  * Where the size of a pass is written in the text of its file as it is
- * now, and what to write: the {@code scale=} or {@code size=} of its
+ * now, and what to write: the {@code scale=} and {@code size=} of its
  * {@code #pragma se pass} line, else a {@code scale=} for a line
  * without one, else a new line right after {@code #version}, or first.
  * Everything else stays byte for byte, comments and line ends too.
@@ -40,7 +40,8 @@ public final class PassLine {
 
 	/**
 	 * The edit that gives the pass of text the size property says,
-	 * scale= or size=, or null when its line cannot be changed
+	 * scale= or size=, a share staying one of the pass that size="file"
+	 * names, or null when its line cannot be changed
 	 * for sure: a second one, one in a condition or over several lines,
 	 * or a property that is no name=value.
 	 */
@@ -83,19 +84,39 @@ public final class PassLine {
 			return null;
 		}
 		int[] size = null;
+		int[] scale = null;
 		for (int[] token : tokens.subList(2, tokens.size())) {
 			String word = code.substring(token[0], token[1]);
 			if (word.indexOf('=') < 1) {
 				return null;
-			} else if (word.startsWith("scale=") || word.startsWith("size=")) {
+			} else if (word.startsWith("scale=")) {
+				if (scale != null) {
+					return null;
+				}
+				scale = token;
+			} else if (word.startsWith("size=")) {
 				if (size != null) {
 					return null;
 				}
 				size = token;
 			}
 		}
-		if (size != null) {
-			return new Edit(at + size[0], at + size[1], property);
+		boolean named = size != null && code.startsWith("size=\"", size[0]);
+		if (size != null && scale != null && !named) {
+			return null;
+		} else if (property.startsWith("scale=") && named && scale == null) {
+			return new Edit(at + size[1], at + size[1], " " + property);
+		} else if (property.startsWith("scale=") && scale != null) {
+			return new Edit(at + scale[0], at + scale[1], property);
+		} else if (size != null && scale != null) {
+			// Pixels stand for both; what is between them stays.
+			int[] first = size[0] < scale[0] ? size : scale;
+			int[] last = first == size ? scale : size;
+			return new Edit(at + first[0], at + last[1], property +
+					code.substring(first[1], last[0]).stripTrailing());
+		} else if (size != null || scale != null) {
+			int[] one = size != null ? size : scale;
+			return new Edit(at + one[0], at + one[1], property);
 		}
 		int after = at + tokens.get(1)[1];
 		return new Edit(after, after, " " + property);

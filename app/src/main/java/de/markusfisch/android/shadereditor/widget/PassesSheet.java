@@ -1962,7 +1962,7 @@ public final class PassesSheet {
 		String name = line.fixed()
 				? activity.getString(R.string.passes_size_fixed)
 				: activity.getString(R.string.passes_size_chip,
-				PassFactLine.scale(line.scale()));
+				PassFactLine.scale(line.scale(), line.of()));
 		view.setText(pixels != null ? pixels : name);
 		// With the pass it is of and what it is, a menu button.
 		String spoken = pixels != null
@@ -2016,7 +2016,7 @@ public final class PassesSheet {
 				InputType.TYPE_CLASS_TEXT |
 						InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
 				new ShareRules.PassSize(line.file().toString(), state.quality,
-						view.maxTextureSize()));
+						view.maxTextureSize(), line.of()));
 	}
 
 	// Write the size, or go to the line where that cannot be done.
@@ -2066,14 +2066,13 @@ public final class PassesSheet {
 			current = is ? i : current;
 			var size = scale == null
 					? new RenderPlan.Size(line.width(), line.height())
-					: new RenderPlan.Target(scale, 0, 0, null, 0, null, 0, 1, 1,
-							null, row.file(), 0).size(render, Integer.MAX_VALUE)
-					.value();
+					: RenderPlan.Target.share(scale, line.of()).size(render);
 			items.add(1, i, i, scale == null
 					? activity.getString(R.string.passes_size,
 					size.width(), size.height())
 					: activity.getString(R.string.passes_size_choice,
-					PassFactLine.scale(scale), size.width(), size.height()))
+					PassFactLine.scale(scale, line.of()), size.width(),
+					size.height()))
 					.setChecked(is);
 		}
 		items.setGroupCheckable(1, true, true);

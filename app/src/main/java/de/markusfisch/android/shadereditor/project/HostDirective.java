@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
  * @param target  null unless valid
  * @param output  null unless valid
  * @param draw    null unless valid
- * @param path    the file the line names as a source, initial or sound,
+ * @param path    the file the line names as a source, initial, size or sound,
  *                also when other parts are invalid; null when it names
  *                none or the path itself is invalid
  */
@@ -180,7 +180,8 @@ public record HostDirective(
 	}
 
 	/**
-	 * width and height are set together by size=; fps is the most often
+	 * width and height are set together by size=, or of, the pass whose
+	 * size it takes, scale a share of that; fps is the most often
 	 * it is drawn a second, steps how many times it runs when it is,
 	 * levels how many mip levels of it are drawn, in order.
 	 */
@@ -195,7 +196,14 @@ public record HostDirective(
 			Integer steps,
 			Integer levels,
 			Order order,
-			Orientation orientation) {
+			Orientation orientation,
+			ProjectPath of) {
+		public Target(ProjectPath file, int line, Double scale, Integer width,
+				Integer height, Filter present, Integer fps, Integer steps,
+				Integer levels, Order order, Orientation orientation) {
+			this(file, line, scale, width, height, present, fps, steps, levels,
+					order, orientation, null);
+		}
 	}
 
 	/**
@@ -515,13 +523,19 @@ public record HostDirective(
 				error("#pragma se pass needs at least one property, " +
 						"for example #pragma se pass scale=0.5");
 				return;
-			} else if (options.containsKey("scale") &&
-					options.containsKey("size")) {
-				error("scale and size cannot be combined, write one");
+			}
+			String written = options.get("size");
+			boolean named = written != null && written.startsWith("\"");
+			if (written != null && !named && options.containsKey("scale")) {
+				error("scale and size=WIDTHxHEIGHT cannot be combined, write " +
+						"one; scale= is a share of the screen or of a pass " +
+						"named by size=\"matter.frag\"");
 				return;
 			}
+			ProjectPath of = named ? path(written) : null;
+			name(of);
 			Double scale = scale(options.get("scale"));
-			int[] size = size(options.get("size"));
+			int[] size = named ? null : size(written);
 			Filter present = choice(options, "present", Filter.values());
 			Integer fps = whole(options, "fps", MAX_FPS, 30);
 			Integer steps = whole(options, "steps", MAX_STEPS, 8);
@@ -537,7 +551,7 @@ public record HostDirective(
 				target = new Target(at.file(), at.line(), scale,
 						size != null ? size[0] : null,
 						size != null ? size[1] : null,
-						present, fps, steps, levels, order, orientation);
+						present, fps, steps, levels, order, orientation, of);
 			}
 		}
 
@@ -874,7 +888,8 @@ public record HostDirective(
 			Matcher m = SIZE.matcher(value);
 			if (!m.matches()) {
 				error("Invalid size=" + value + ", write " +
-						"size=WIDTHxHEIGHT such as size=256x256");
+						"size=WIDTHxHEIGHT such as size=256x256, or the pass " +
+						"whose size it takes, size=\"matter.frag\"");
 				return null;
 			}
 			try {

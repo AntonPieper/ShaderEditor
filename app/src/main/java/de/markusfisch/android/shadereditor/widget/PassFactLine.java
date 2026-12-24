@@ -10,6 +10,7 @@ import java.util.Locale;
 import de.markusfisch.android.shadereditor.opengl.PassFacts;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 /**
  * What the passes sheet says of a pass, as facts, never as verdicts: a
@@ -167,6 +168,16 @@ final class PassFactLine {
 			return "1/" + Math.round(1 / scale);
 		}
 		return BigDecimal.valueOf(scale).stripTrailingZeros().toPlainString();
+	}
+
+	/** The same of the pass whose size it is a share of, null for the screen. */
+	@NonNull
+	static String scale(double scale, @Nullable RenderPlan.Target of) {
+		if (of == null) {
+			return scale(scale);
+		}
+		String name = of.file().getFileName();
+		return scale == 1 ? name : scale(scale) + " × " + name;
 	}
 
 	/** The pixels of the pass's picture, null before it is known. */

@@ -376,14 +376,7 @@ public record Preparation(
 								: Source.image(start.image()),
 						start.said().file(), start.said().line()));
 			}
-			HostDirective.Output said = node.source.said().get(0);
-			passes.add(new RenderPlan.Pass(self, inputs,
-					RenderPlan.Target.of(node.source.target(),
-							node.source.outputs().isEmpty()
-									? node.source.format(0)
-									: HostDirective.Format.RGBA8,
-							said != null ? said.line() : 0, node.file),
-					starts, node.history, node.perFrame,
+			passes.add(new RenderPlan.Pass(self, inputs, target(node), starts, node.history, node.perFrame,
 					node.vertex != null ? node.vertex.draw() : null,
 					node.loop));
 		}
@@ -397,6 +390,16 @@ public record Preparation(
 				: new RenderPlan(programs, passes, index.get(graph.entry),
 						reset, graph.controls, orientation(graph.entry),
 						sound);
+	}
+
+	private static RenderPlan.Target target(PassGraph.Node node) {
+		HostDirective.Output said = node.source.said().get(0);
+		return RenderPlan.Target.of(node.source.target(),
+				node.source.outputs().isEmpty()
+						? node.source.format(0)
+						: HostDirective.Format.RGBA8,
+				said != null ? said.line() : 0, node.file,
+				node.sized != null ? target(node.sized) : null);
 	}
 
 	// Only the running file's line says it.

@@ -8,7 +8,11 @@ import org.junit.Test;
 public class PassLineTest {
 	// The text after the edit, null where there is none.
 	private static String set(String text, double scale) {
-		var edit = PassLine.size(text, PassLine.scaleProperty(scale));
+		return set(text, PassLine.scaleProperty(scale));
+	}
+
+	private static String set(String text, String property) {
+		var edit = PassLine.size(text, property);
 		return edit == null
 				? null
 				: text.substring(0, edit.start()) + edit.text() +
@@ -31,6 +35,23 @@ public class PassLineTest {
 	public void aFixedSizeBecomesAScale() {
 		assertEquals("#pragma se pass scale=0.5 present=linear\n",
 				set("#pragma se pass size=512x512 present=linear\n", .5));
+	}
+
+	// A share stays one of the pass that is named; pixels are neither.
+	@Test
+	public void theSizeOfAnotherPassKeepsItsName() {
+		assertEquals("#pragma se pass size=\"a b.frag\" scale=0.5 fps=3\n",
+				set("#pragma se pass size=\"a b.frag\" fps=3\n", .5));
+		assertEquals("#pragma se pass scale=0.5 fps=3 size=\"m.frag\"\n",
+				set("#pragma se pass scale=1 fps=3 size=\"m.frag\"\n", .5));
+		for (String line : new String[]{"size=\"m.frag\" fps=3",
+				"scale=1 fps=3 size=\"m.frag\"",
+				"size=\"m.frag\" fps=3 scale=1"}) {
+			assertEquals("#pragma se pass size=8x9 fps=3 // n\n",
+					set("#pragma se pass " + line + " // n\n", "size=8x9"));
+		}
+		assertNull(set("#pragma se pass size=\"a.frag\" size=\"b.frag\"\n",
+				.5));
 	}
 
 	@Test
