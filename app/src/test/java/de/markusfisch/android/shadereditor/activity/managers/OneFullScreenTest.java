@@ -247,7 +247,7 @@ public class OneFullScreenTest {
 	}
 
 	private boolean menuOffersFullScreen() {
-		UIManager ui = field(screen.get(), "uiManager");
+		Frame ui = field(screen.get(), "frame");
 		return ui.canFullScreen() && !ui.hasFullScreenButton();
 	}
 
@@ -264,7 +264,7 @@ public class OneFullScreenTest {
 	}
 
 	private FullScreen fullScreen() {
-		UIManager ui = field(screen.get(), "uiManager");
+		Frame ui = field(screen.get(), "frame");
 		return ui.fullScreen();
 	}
 

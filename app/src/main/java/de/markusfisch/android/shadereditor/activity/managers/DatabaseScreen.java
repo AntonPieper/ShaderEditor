@@ -26,7 +26,7 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 public final class DatabaseScreen implements ShaderScreen {
 	private final AppCompatActivity activity;
 	private final EditorFragment editorFragment;
-	private final UIManager uiManager;
+	private final Frame frame;
 	private final ShaderViewManager shaderViewManager;
 	private final NavigationManager navigationManager;
 	private final DataSource dataSource;
@@ -39,7 +39,7 @@ public final class DatabaseScreen implements ShaderScreen {
 
 	public DatabaseScreen(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editorFragment,
-			@NonNull UIManager uiManager,
+			@NonNull Frame frame,
 			@NonNull ShaderViewManager shaderViewManager,
 			@NonNull NavigationManager navigationManager,
 			@NonNull DataSource dataSource,
@@ -47,7 +47,7 @@ public final class DatabaseScreen implements ShaderScreen {
 			@NonNull Host host) {
 		this.activity = activity;
 		this.editorFragment = editorFragment;
-		this.uiManager = uiManager;
+		this.frame = frame;
 		this.shaderViewManager = shaderViewManager;
 		this.navigationManager = navigationManager;
 		this.dataSource = dataSource;
@@ -65,7 +65,7 @@ public final class DatabaseScreen implements ShaderScreen {
 				false,
 				shaderViewListener,
 				this::showTitle,
-				() -> uiManager.showNotice(activity.getText(R.string.shader_saved),
+				() -> frame.showNotice(activity.getText(R.string.shader_saved),
 						SAVED_NOTICE_MILLIS));
 		open = shaderManager;
 	}
@@ -88,7 +88,7 @@ public final class DatabaseScreen implements ShaderScreen {
 		editorFragment.keepNoErrors(
 				ShaderEditorApp.preferences.doesRunInBackground());
 		if (!state.getBoolean(CODE_VISIBLE, true)) {
-			uiManager.toggleCodeVisibility();
+			frame.toggleCodeVisibility();
 		}
 	}
 
@@ -191,13 +191,13 @@ public final class DatabaseScreen implements ShaderScreen {
 
 	@Override
 	public void toggleCode() {
-		uiManager.toggleCodeVisibility();
+		frame.toggleCodeVisibility();
 	}
 
 	@Override
 	public void showCode() {
 		if (!editorFragment.isCodeVisible()) {
-			uiManager.toggleCodeVisibility();
+			frame.toggleCodeVisibility();
 		}
 	}
 
@@ -249,7 +249,7 @@ public final class DatabaseScreen implements ShaderScreen {
 	}
 
 	private void showTitle() {
-		uiManager.setToolbarTitle(open.getTitle(), open.getSubtitle(),
+		frame.showOpen(open.getTitle(), open.getSubtitle(),
 				open.getShorterSubtitles(), open.isModified());
 	}
 
@@ -263,7 +263,7 @@ public final class DatabaseScreen implements ShaderScreen {
 				if (ShaderEditorApp.preferences.autoSave()) {
 					open.save(false);
 				}
-				uiManager.closeDrawers();
+				frame.closeTop();
 				shaderManager.selectShader(id);
 			}
 

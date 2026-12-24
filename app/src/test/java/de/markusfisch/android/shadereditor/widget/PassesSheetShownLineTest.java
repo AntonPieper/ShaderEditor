@@ -135,7 +135,7 @@ public class PassesSheetShownLineTest {
 			assertEquals(rate, View.VISIBLE, line().getVisibility());
 		}
 		ui.showNotice("Shader saved", 1000);
-		ui.setToolbarTitle("main.frag", "Tinderbox", List.of(), true);
+		ui.showOpen("main.frag", "Tinderbox", List.of(), true);
 		idle();
 		assertEquals(View.VISIBLE, line().getVisibility());
 	}
@@ -197,7 +197,7 @@ public class PassesSheetShownLineTest {
 						fake(ExtraKeysManager.Editor.class, Map.of())),
 				views);
 		activity.getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-		ui.setToolbarTitle(title, "Tinderbox", List.of(), false);
+		ui.showOpen(title, "Tinderbox", List.of(), false);
 		ui.setFrameRate("60 fps");
 
 		var file = ProjectPath.of(pass);
