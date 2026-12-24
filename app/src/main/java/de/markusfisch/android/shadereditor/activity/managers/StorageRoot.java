@@ -105,9 +105,9 @@ final class StorageRoot {
 	private List<LastOpened> opened = List.of();
 
 	/** Takes what the person opened, the last one first. */
-	void setOpened(@NonNull List<Projects.Opened> read) {
+	void setOpened(@NonNull List<Projects.Seen> read) {
 		List<LastOpened> opened = new ArrayList<>();
-		for (Projects.Opened one : read) {
+		for (Projects.Seen one : read) {
 			ProjectSessions.Kind kind = one.kind();
 			opened.add(new LastOpened(one.id(), one.path().toString(),
 					kind == null ? null

@@ -764,16 +764,16 @@ public final class Projects {
 	}
 
 	/** A shader opened before, with its folder's name and kind. */
-	public record Opened(String id, ProjectPath path, long time, Kind kind,
+	public record Seen(String id, ProjectPath path, long time, Kind kind,
 			String name, byte[] png) {
 	}
 
 	/** The shaders opened, the one opened last first, of every folder. */
-	public void lastOpened(Callback<List<Opened>> done) {
+	public void lastOpened(Callback<List<Seen>> done) {
 		QUEUE.execute(() -> {
 			long now = System.currentTimeMillis();
 			Locator library = libraryLocator();
-			List<Opened> opened = new ArrayList<>();
+			List<Seen> opened = new ArrayList<>();
 			for (Recent session : sessions.recent()) {
 				PictureStore store = store(session.id());
 				if (store == null) {
@@ -786,16 +786,16 @@ public final class Projects {
 						new OpenTimes(store.folder()).read().entrySet()) {
 					// A time still to come counts as long ago.
 					long time = one.getValue() > now ? 0 : one.getValue();
-					opened.add(new Opened(session.id(), one.getKey(), time,
+					opened.add(new Seen(session.id(), one.getKey(), time,
 							kind, session.shownName(), null));
 				}
 			}
 			Collections.sort(opened, (a, b) -> Long.compare(b.time, a.time));
-			List<Opened> shown = new ArrayList<>();
-			for (Opened one : opened.subList(0,
+			List<Seen> shown = new ArrayList<>();
+			for (Seen one : opened.subList(0,
 					Math.min(OpenTimes.MOST, opened.size()))) {
 				Previews.Picture picture = previews(one.id).get(one.path);
-				shown.add(new Opened(one.id, one.path, one.time, one.kind,
+				shown.add(new Seen(one.id, one.path, one.time, one.kind,
 						one.name, picture != null ? picture.png() : null));
 			}
 			main.post(() -> done.done(shown));
