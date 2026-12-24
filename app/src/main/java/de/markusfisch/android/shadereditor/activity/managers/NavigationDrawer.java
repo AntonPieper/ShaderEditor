@@ -144,6 +144,9 @@ public class NavigationDrawer implements ShaderList {
 		/** The drawer begins to open over what the editor shows. */
 		void onOpening();
 
+		/** A shader of Community is fetched, as text says; null for none. */
+		void onLoading(@Nullable String text);
+
 		/** The drawer has closed: the editor is seen again. */
 		void onClosed();
 
@@ -497,6 +500,7 @@ public class NavigationDrawer implements ShaderList {
 			if (browser.listing() != null) {
 				browser.refresh();
 			}
+			host.onLoading(others().loading());
 		});
 		browser.setOthers(others);
 		storageRoot.setOthers(others);
@@ -1716,6 +1720,11 @@ public class NavigationDrawer implements ShaderList {
 				folder.called(shown.path()), storageRoot.opened());
 	}
 
+	/** Open the shader the site knows by id as a tap on it does. */
+	void openOther(@NonNull String id) {
+		openOther(id, null);
+	}
+
 	// As an example opens from list, once it is on the phone.
 	private void openOther(@NonNull String id, @Nullable OpenedFrom list) {
 		others.open(id, shown -> opened(shown, list));
@@ -2649,10 +2658,23 @@ public class NavigationDrawer implements ShaderList {
 	/** Shows the folder the file at path of key lies in. */
 	void showFolderOf(@NonNull String key, @NonNull ProjectPath path) {
 		String folder = path.getFolder();
-		browser.go(folder.isEmpty()
+		showLevel(folder.isEmpty()
 				? Level.root(key)
 				: Level.folder(key, folder));
 		drawerLayout.openDrawer(drawer);
+	}
+
+	/** Goes to level, for when the drawer is opened next. */
+	void showLevel(@NonNull Level level) {
+		browser.go(level);
+	}
+
+	/** The same for what author made, which the search finds. */
+	void showAuthor(@NonNull String author) {
+		if (examplesKey != null) {
+			browser.go(Level.root(examplesKey).enter(Explore.COMMUNITY));
+		}
+		browser.search(author);
 	}
 
 	private void addDestructive(@NonNull Menu menu, int id, int title,

@@ -1093,6 +1093,8 @@
 	<string name="resolution">分辨率</string>
 	<string name="sheet_files">文件</string>
 	<string name="last_opened_all">全部</string>
+	<string name="sheet_more_by">%s 的更多作品</string>
+	<string name="sheet_more_in">“%s”中的更多内容</string>
 	<string name="full_screen_foot_hint">触摸画面即可互动。按返回键可重新显示此栏。</string>
 	<plurals name="bar_warnings">
 		<item quantity="other">%d 个警告</item>

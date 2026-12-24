@@ -87,12 +87,8 @@ public final class Latest {
 
 	/** The folder a shader lies in, or "": that of a project is above it. */
 	static String place(Contents.Entry entry) {
-		String folder = parent(entry.path());
-		return entry.hasParts() ? parent(folder) : folder;
-	}
-
-	private static String parent(String path) {
-		return path.substring(0, Math.max(0, path.lastIndexOf('/')));
+		String folder = Contents.parent(entry.path());
+		return entry.hasParts() ? Contents.parent(folder) : folder;
 	}
 
 	/**

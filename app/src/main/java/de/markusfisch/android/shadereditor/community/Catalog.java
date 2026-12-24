@@ -405,6 +405,11 @@ public final class Catalog {
 		return offline;
 	}
 
+	/** Whether there is a connection now, whoever looked when. */
+	public boolean isConnected() {
+		return connection.isThere();
+	}
+
 	/** Whether the site gave no answer when it was last asked for one. */
 	public boolean isUnreached() {
 		return !overtaken && failure != null &&

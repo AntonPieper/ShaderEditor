@@ -20,6 +20,7 @@ import android.view.inputmethod.ExtractedTextRequest;
 import android.widget.TextView;
 
 import androidx.core.view.GravityCompat;
+import androidx.core.widget.NestedScrollView;
 import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
@@ -59,6 +60,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.SheetScrollView;
 
 // The bar at the foot, what it becomes, and what stands there while typing.
 @RunWith(RobolectricTestRunner.class)
@@ -142,7 +144,8 @@ public class BarFrameTest {
 		assertEquals("other.frag", name(R.id.bar_name));
 		openSheet();
 		assertEquals("other.frag", name(R.id.sheet_name));
-		ViewGroup seen = (ViewGroup) view(R.id.sheet_seen);
+		ViewGroup seen = (ViewGroup) view(R.id.sheet_seen).findViewById(
+				R.id.strip_tiles);
 		until("what was opened", () -> seen.getChildCount() > 0);
 		for (int i = 0; i < seen.getChildCount(); ++i) {
 			assertFalse("other.frag".equals(String.valueOf(((TextView)
@@ -225,6 +228,39 @@ public class BarFrameTest {
 		assertEquals(closedTop(), view(R.id.shader_sheet).getTop());
 		assertEquals(height, code.getHeight());
 		assertEquals(40, caret(code));
+	}
+
+	// What scrolled may end, and a finger go, before the sheet has gone a
+	// pixel: for the behaviour that is an open one.
+	@Test
+	public void itClosesAsAFlingEnds() {
+		openSheet();
+		NestedScrollView scroll = (NestedScrollView) view(R.id.sheet_scroll);
+		scroll.fling(1000);
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofSeconds(5));
+		sheet().close();
+		assertEquals(openTop(), view(R.id.shader_sheet).getTop());
+		scroll.computeScroll();
+		settle();
+		assertFalse(sheet().isOpen());
+		assertEquals(closedTop(), view(R.id.shader_sheet).getTop());
+	}
+
+	@Test
+	public void itClosesAsAFingerGoes() {
+		openSheet();
+		View root = screen.get().getWindow().getDecorView();
+		int[] at = new int[2];
+		view(R.id.sheet_name).getLocationInWindow(at);
+		long down = SystemClock.uptimeMillis();
+		touch(root, down, MotionEvent.ACTION_DOWN, at[0] + 5, at[1] + 5);
+		screen.get().getOnBackPressedDispatcher().onBackPressed();
+		assertEquals(openTop(), view(R.id.shader_sheet).getTop());
+		touch(root, down, MotionEvent.ACTION_UP, at[0] + 5, at[1] + 5);
+		settle();
+		assertFalse(sheet().isOpen());
+		assertEquals(closedTop(), view(R.id.shader_sheet).getTop());
 	}
 
 	@Test
@@ -365,7 +401,8 @@ public class BarFrameTest {
 			}
 		});
 		openSheet();
-		int free = view(R.id.shader_sheet).getTop();
+		int free = view(R.id.shader_sheet).getTop() +
+				((SheetScrollView) view(R.id.sheet_scroll)).getRoom();
 		assertTrue("free " + free, free > height * .25f);
 		assertEquals(free / 2f, shader.getTranslationY() + height / 2f, 1);
 		assertEquals(1, shader.getScaleX(), 0);
@@ -581,7 +618,8 @@ public class BarFrameTest {
 		assertEquals("grain.glsl", name(R.id.bar_name));
 		openSheet();
 		assertEquals("Sand", name(R.id.sheet_folder));
-		ViewGroup seen = (ViewGroup) view(R.id.sheet_seen);
+		ViewGroup seen = (ViewGroup) view(R.id.sheet_seen).findViewById(
+				R.id.strip_tiles);
 		until("the tile", () -> seen.getChildCount() > 0);
 		settle();
 		assertEquals("Sand", String.valueOf(((TextView) seen.getChildAt(0)

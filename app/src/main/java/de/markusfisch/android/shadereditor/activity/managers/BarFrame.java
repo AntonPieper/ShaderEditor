@@ -87,10 +87,14 @@ public final class BarFrame implements Frame {
 							.setContentDescription(activity.getText(
 									fullScreen.isActive() ? R.string.look_close
 											: R.string.hide_code));
-					sheet.atRest(() -> sheet.content().readSeen(
-							sheet::atRest));
+					sheet.content().readSeen();
 					sheet.content().opens(BarFrame.this::changed);
 				}
+			}
+
+			@Override
+			public void onRest(boolean open) {
+				sheet.content().rest(open);
 			}
 
 			@Override
@@ -253,7 +257,7 @@ public final class BarFrame implements Frame {
 		if (!now.toString().contentEquals(this.name)) {
 			this.name = now;
 			sheet.atRest(() -> sheet.setName(this.name));
-			sheet.content().readSeen(sheet::atRest);
+			sheet.content().readSeen();
 		}
 		showState();
 	}
@@ -273,6 +277,11 @@ public final class BarFrame implements Frame {
 	@Override
 	public void showNotice(@NonNull CharSequence text, long millis) {
 		line.say(text, millis);
+	}
+
+	@Override
+	public void setLoading(@Nullable CharSequence text) {
+		line.setLoading(text);
 	}
 
 	@Override

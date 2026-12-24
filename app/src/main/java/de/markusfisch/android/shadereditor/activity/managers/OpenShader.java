@@ -52,8 +52,8 @@ public final class OpenShader implements SheetContent.Subject {
 	private final Projects projects;
 	private final ShaderViewManager shaderViewManager;
 	private final Runnable showPasses;
-	private final Runnable showAll;
 	private final Actions actions;
+	private final MoreShaders more;
 
 	OpenShader(@NonNull AppCompatActivity activity,
 			@NonNull LibraryScreen screen, @NonNull NavigationDrawer drawer,
@@ -67,8 +67,8 @@ public final class OpenShader implements SheetContent.Subject {
 		this.projects = projects;
 		this.shaderViewManager = shaderViewManager;
 		this.showPasses = showPasses;
-		this.showAll = showAll;
 		this.actions = actions;
+		more = new MoreShaders(activity, projects, drawer, showAll);
 	}
 
 	@Nullable
@@ -290,12 +290,14 @@ public final class OpenShader implements SheetContent.Subject {
 	}
 
 	@Override
-	public void open(@NonNull Projects.Seen seen) {
-		drawer.openFile(seen.id(), seen.path(), null);
+	public void seen(@NonNull List<Projects.Seen> opened,
+			@NonNull Consumer<SheetMore.Section> told) {
+		more.readSeen(opened, told);
 	}
 
 	@Override
-	public void showAll() {
-		showAll.run();
+	public void more(@NonNull List<Projects.Seen> seen,
+			@NonNull Consumer<List<SheetMore.Section>> told) {
+		more.read(file(), seen, told);
 	}
 }

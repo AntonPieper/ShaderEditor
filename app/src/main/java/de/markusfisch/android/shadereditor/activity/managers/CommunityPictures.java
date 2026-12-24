@@ -10,10 +10,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.net.URI;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
@@ -28,11 +27,26 @@ import de.markusfisch.android.shadereditor.navigation.ImageDecode;
  * picture is not decoded twice. Call it on the main thread.
  */
 final class CommunityPictures {
-	// One picture may be in two rows: in a folder, and as itself.
+	// What is run when the picture is there, and whether only the phone may
+	// be asked for it.
+	private record Wish(@NonNull Runnable ready, boolean stored) {
+	}
+
+	// One picture may be in two rows, in a folder and as itself, and in the
+	// sheet: each has its own wish.
 	private static final class Wait {
-		private final List<Runnable> ready = new ArrayList<>();
-		private int wanted;
+		private final Map<Object, Wish> wishes = new LinkedHashMap<>();
 		private Site.Request request;
+		private boolean stored;
+
+		private boolean asksSite() {
+			for (Wish wish : wishes.values()) {
+				if (!wish.stored) {
+					return true;
+				}
+			}
+			return false;
+		}
 	}
 
 	// The tiles of a screen, and those beside it.
@@ -61,10 +75,11 @@ final class CommunityPictures {
 
 	/**
 	 * Load the picture at url of site, to fill a place width pixels wide;
-	 * ready is called when it is there, unless it was no longer wanted.
+	 * ready is called when it is there, unless who, who has one wish for
+	 * it, wanted it no longer. Where stored is set, only the phone is asked.
 	 */
-	void want(@NonNull Site site, @NonNull String url, int width,
-			@NonNull Runnable ready) {
+	void want(@NonNull Site site, @NonNull String url, @NonNull Object who,
+			int width, boolean stored, @NonNull Runnable ready) {
 		if (broken.contains(url)) {
 			return;
 		}
@@ -74,16 +89,28 @@ final class CommunityPictures {
 			wait = new Wait();
 			waits.put(url, wait);
 		}
-		wait.ready.add(ready);
-		++wait.wanted;
+		wait.wishes.put(who, new Wish(ready, stored));
 		if (asks) {
-			Wait mine = wait;
-			mine.request = site.on(threads).get(URI.create(url),
-					Site.Kind.PICTURE, (got, failure) -> {
-				Bitmap bitmap = got != null ? decode(got.bytes(), width) : null;
-				handler.post(() -> loaded(url, mine, got != null, bitmap));
-			});
+			ask(site, url, width, wait, stored);
 		}
+	}
+
+	private void ask(@NonNull Site site, @NonNull String url, int width,
+			@NonNull Wait wait, boolean stored) {
+		wait.stored = stored;
+		wait.request = (stored ? site.stored() : site).on(threads).get(
+				URI.create(url), Site.Kind.PICTURE, (got, failure) -> {
+			Bitmap bitmap = got != null ? decode(got.bytes(), width) : null;
+			handler.post(() -> {
+				if (got == null && waits.get(url) == wait && wait.stored &&
+						wait.asksSite()) {
+					// The phone lacks it, and one who joined asks further.
+					ask(site, url, width, wait, false);
+				} else {
+					loaded(url, wait, got != null, bitmap);
+				}
+			});
+		});
 	}
 
 	private void loaded(@NonNull String url, @NonNull Wait wait,
@@ -96,22 +123,21 @@ final class CommunityPictures {
 		if (waits.get(url) == wait) {
 			waits.remove(url);
 			if (bitmap != null) {
-				for (Runnable ready : wait.ready) {
-					ready.run();
+				for (Wish wish : wait.wishes.values()) {
+					wish.ready.run();
 				}
 			}
 		}
 	}
 
-	/** A row of the picture at url is not shown anymore. */
-	void unwant(@NonNull String url) {
+	/** Who does not show the picture at url anymore. */
+	void unwant(@NonNull String url, @NonNull Object who) {
 		Wait wait = waits.get(url);
-		if (wait != null) {
-			--wait.wanted;
+		if (wait != null && wait.wishes.remove(who) != null) {
 			// A list that is made again lets its rows go and shows them
 			// again at once: what is loading goes on then.
 			handler.post(() -> {
-				if (wait.wanted == 0 && waits.get(url) == wait) {
+				if (wait.wishes.isEmpty() && waits.get(url) == wait) {
 					waits.remove(url);
 					wait.request.cancel();
 				}

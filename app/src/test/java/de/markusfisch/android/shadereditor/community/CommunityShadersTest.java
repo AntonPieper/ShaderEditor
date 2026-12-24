@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.community;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
 import org.junit.Test;
@@ -27,6 +28,16 @@ public class CommunityShadersTest {
 				CommunityShaders.about("Low tide", "mira/Tide", "other", SITE));
 		assertEquals("Low tide\nby mira\nFrom https://a.test/ as mira/Tide\n",
 				CommunityShaders.about("Low tide", "mira/Tide", "", SITE));
+	}
+
+	@Test
+	public void whatACopySaysLeadsBackToTheShader() {
+		for (String id : List.of("mira/Tide", "mira/Low tide as is")) {
+			assertEquals(id, CommunityShaders.madeAs(CommunityShaders.about(
+					"Low tide", id, "MIT", SITE)));
+		}
+		assertNull(CommunityShaders.madeAs(""));
+		assertNull(CommunityShaders.madeAs("From here as is\nby mira\n"));
 	}
 
 	@Test

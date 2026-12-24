@@ -1032,9 +1032,12 @@ public final class Projects {
 		}
 	}
 
-	/** A shader opened before, with its folder's name and kind. */
+	/**
+	 * A shader opened before, with its folder's name and kind; made is
+	 * what Community knows it by, null for one that is not from there.
+	 */
 	public record Seen(String id, ProjectPath path, long opened,
-			long order, Kind kind, String name, byte[] png) {
+			long order, Kind kind, String name, String made, byte[] png) {
 	}
 
 	/** The shaders opened, the one opened last first, of every folder. */
@@ -1060,7 +1063,10 @@ public final class Projects {
 						opened.add(new Seen(session.id(), one.getKey(),
 								one.getValue().at(),
 								one.getValue().order(), kind,
-								session.shownName(), null));
+								session.shownName(),
+								kind == Kind.COMMUNITY
+										? session.location() : null,
+								null));
 					}
 				} catch (IOException e) {
 					// Of this folder none for now.
@@ -1079,7 +1085,7 @@ public final class Projects {
 				Previews.Picture picture = Previews.of(store).get(one.path);
 				shown.add(new Seen(one.id, one.path, one.opened, one.order,
 						one.kind,
-						one.name, picture != null ? picture.png() : null));
+						one.name, one.made, picture != null ? picture.png() : null));
 			}
 			main.post(() -> done.done(shown));
 		}));

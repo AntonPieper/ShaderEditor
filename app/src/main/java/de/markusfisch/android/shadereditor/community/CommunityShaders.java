@@ -7,6 +7,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.ChosenValues;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
@@ -33,6 +35,11 @@ import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
  */
 public final class CommunityShaders {
 	private static final int SUM = 64;
+	/** The file beside a copy that says who made it, see {@link #about}. */
+	public static final String ABOUT = "ABOUT.txt";
+	// Its last line, whose id may have spaces.
+	private static final Pattern FROM = Pattern.compile(
+			"(?m)^From \\S+ as ([^/\\n]+/[^\\n]+)$");
 
 	private final ProjectSessions sessions;
 	private final Shelf shelf;
@@ -322,6 +329,12 @@ public final class CommunityShaders {
 		}
 		return text.append("From ").append(site).append(" as ").append(id)
 				.append('\n').toString();
+	}
+
+	/** What Community knows the shader by that about was written of, or null. */
+	public static String madeAs(String about) {
+		Matcher said = FROM.matcher(about);
+		return said.find() ? said.group(1) : null;
 	}
 
 	/** The checksum of the ZIP a session of it is over. */

@@ -1977,6 +1977,11 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onLoading(@Nullable String text) {
+						frame.setLoading(text);
+					}
+
+					@Override
 					public void onClosed() {
 						files.sayLoading();
 					}

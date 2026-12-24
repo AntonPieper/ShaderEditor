@@ -1,9 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.res.ColorStateList;
-import android.graphics.BitmapFactory;
 import android.graphics.drawable.RippleDrawable;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
@@ -27,9 +25,7 @@ import com.google.android.material.shape.ShapeAppearanceModel;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.navigation.PathName;
 import de.markusfisch.android.shadereditor.project.Projects;
-import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 
 /**
@@ -70,32 +66,54 @@ public final class SheetContent {
 		/** Those opened before the open one, the last first. */
 		void lastOpened(@NonNull Consumer<List<Projects.Seen>> opened);
 
-		void open(@NonNull Projects.Seen seen);
+		/** The same as they are shown, with the way to all. */
+		void seen(@NonNull List<Projects.Seen> opened,
+				@NonNull Consumer<SheetMore.Section> told);
 
-		/** Show all shaders. */
-		void showAll();
+		/**
+		 * What goes on below those, of what is on the phone; seen is
+		 * what stands above and is left out.
+		 */
+		void more(@NonNull List<Projects.Seen> seen,
+				@NonNull Consumer<List<SheetMore.Section>> told);
 	}
 
 	private final AppCompatActivity activity;
 	private final View sheet;
 	private final View signs;
 	private final Runnable close;
-	private final ViewGroup seen;
+	// Runs what may lay the sheet out, once it rests.
+	private final Consumer<Runnable> atRest;
+	private final SheetMore seen;
+	private final View seenPlace;
+	private final SheetMore more;
 	private final ViewGroup acts;
 	@Nullable
 	private Subject subject;
 	// What the strip shows, which is not made again for the same.
 	private List<Projects.Seen> shown = List.of();
+	private boolean resting;
+	// Its answer is still to come: what goes on below it waits for that.
+	private boolean awaited;
+	private int asks;
+	// What goes on below was asked for since the sheet rests.
+	private boolean reading;
+	// Counts what was asked for below it: an older answer shows nothing.
+	private int reads;
 
 	SheetContent(@NonNull AppCompatActivity activity, @NonNull View sheet,
-			@NonNull View signs, @NonNull Runnable close) {
+			@NonNull View signs, @NonNull Runnable close,
+			@NonNull Consumer<Runnable> atRest) {
 		this.activity = activity;
 		this.sheet = sheet;
 		this.signs = signs;
 		this.close = close;
-		seen = sheet.findViewById(R.id.sheet_seen);
+		this.atRest = atRest;
+		more = new SheetMore(sheet.findViewById(R.id.sheet_more_shaders),
+				close);
+		seenPlace = sheet.findViewById(R.id.sheet_seen);
+		seen = new SheetMore((ViewGroup) seenPlace, close);
 		acts = sheet.findViewById(R.id.list_acts);
-		setSeen(List.of());
 	}
 
 	void setSubject(@NonNull Subject subject) {
@@ -121,10 +139,6 @@ public final class SheetContent {
 		TextView note = sheet.findViewById(R.id.sheet_wallpaper_of);
 		note.setText(of);
 		note.setVisibility(of != null ? View.VISIBLE : View.GONE);
-		sheet.findViewById(R.id.sheet_all).setOnClickListener(v -> {
-			close.run();
-			subject.showAll();
-		});
 		showActs();
 	}
 
@@ -135,11 +149,53 @@ public final class SheetContent {
 		}
 	}
 
-	/** Ask what was opened last; told says when it may be shown. */
-	void readSeen(@NonNull Consumer<Runnable> told) {
-		if (subject != null) {
-			subject.lastOpened(opened ->
-					told.accept(() -> setSeen(opened)));
+	/** Ask what was opened last, once it rests. */
+	void readSeen() {
+		if (subject == null) {
+			return;
+		}
+		int asked = ++asks;
+		awaited = true;
+		atRest.accept(() -> subject.lastOpened(opened -> {
+			if (asked != asks) {
+				return;
+			} else if (!same(opened, shown)) {
+				subject.seen(opened, section -> atRest.accept(() -> {
+					if (asked == asks) {
+						showSeen(opened, section);
+					}
+				}));
+				return;
+			}
+			awaited = false;
+			if (!reading) {
+				readMore();
+			}
+		}));
+	}
+
+	/** It rests: open, what goes on below is read; closed, that goes. */
+	void rest(boolean open) {
+		if (open != resting) {
+			resting = open;
+			if (!open || !awaited) {
+				readMore();
+			}
+		}
+	}
+
+	// Again whenever what stands above it is another.
+	private void readMore() {
+		int asked = ++reads;
+		reading = resting;
+		if (!resting) {
+			more.clear();
+		} else if (subject != null) {
+			subject.more(shown, sections -> atRest.accept(() -> {
+				if (asked == reads) {
+					more.show(sections);
+				}
+			}));
 		}
 	}
 
@@ -153,38 +209,14 @@ public final class SheetContent {
 		}
 	}
 
-	// Nothing says that nothing was opened.
-	private void setSeen(@NonNull List<Projects.Seen> opened) {
-		int visibility = opened.isEmpty() ? View.GONE : View.VISIBLE;
-		sheet.findViewById(R.id.sheet_seen_head).setVisibility(visibility);
-		sheet.findViewById(R.id.sheet_seen_scroll).setVisibility(visibility);
-		if (same(opened, shown)) {
-			return;
-		}
+	private void showSeen(@NonNull List<Projects.Seen> opened,
+			@NonNull SheetMore.Section section) {
+		awaited = false;
 		shown = List.copyOf(opened);
-		seen.removeAllViews();
-		LayoutInflater inflater = activity.getLayoutInflater();
-		for (Projects.Seen one : shown) {
-			View tile = inflater.inflate(R.layout.sheet_seen_tile, seen, false);
-			FileNameView name = tile.findViewById(R.id.seen_name);
-			// The library, which has no kind, is no name of a shader.
-			name.setName(PathName.called(one.path().toString(),
-					one.kind() != null ? one.name() : null));
-			byte[] png = one.png();
-			if (png != null) {
-				((ImageView) tile.findViewById(R.id.seen_picture))
-						.setImageBitmap(BitmapFactory.decodeByteArray(png, 0,
-								png.length));
-			}
-			tile.setOnClickListener(v -> {
-				close.run();
-				if (subject != null) {
-					subject.open(one);
-				}
-			});
-			asButton(tile);
-			seen.addView(tile);
-		}
+		// Nothing says that nothing was opened.
+		seenPlace.setVisibility(opened.isEmpty() ? View.GONE : View.VISIBLE);
+		seen.show(opened.isEmpty() ? List.of() : List.of(section));
+		readMore();
 	}
 
 	private static boolean same(@NonNull List<Projects.Seen> a,
@@ -281,7 +313,7 @@ public final class SheetContent {
 						.colorControlHighlight)), shape, null);
 	}
 
-	private static void asButton(@NonNull View view) {
+	static void asButton(@NonNull View view) {
 		ViewCompat.setAccessibilityDelegate(view,
 				new AccessibilityDelegateCompat() {
 			@Override

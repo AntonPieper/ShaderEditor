@@ -34,6 +34,10 @@ public interface Frame extends PassesSheet.Line {
 	/** Say text for a while where the line of what is open stands. */
 	void showNotice(@NonNull CharSequence text, long millis);
 
+	/** Say that another shader is being fetched, null once it is not. */
+	default void setLoading(@Nullable CharSequence text) {
+	}
+
 	/** Take what the newest build reported, none while that is not known. */
 	void setProblems(@NonNull List<ProjectDiagnostic> problems);
 

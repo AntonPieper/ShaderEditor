@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
@@ -305,6 +306,36 @@ final class OtherShaders implements FolderSource.Decoration,
 						? activity.getString(R.string.nav_new_count, news)
 						: null,
 				root, shown);
+	}
+
+	/** Who made the shader the site knows by id. */
+	@NonNull
+	String author(@NonNull String id) {
+		Index.Shader shader = catalog.find(id);
+		return shader != null
+				? shader.author()
+				: id.substring(0, Math.max(0, id.indexOf('/')));
+	}
+
+	/** See {@link Catalog#isConnected}. */
+	boolean isConnected() {
+		return catalog.isConnected();
+	}
+
+	/**
+	 * The first most of Community as Explore lists them, of author where
+	 * that is not null: those that open now, without what is hidden and
+	 * what is known by one of the ids in but.
+	 */
+	@NonNull
+	List<Index.Shader> newest(int most, @Nullable String author,
+			@NonNull Set<String> but) {
+		boolean connected = isConnected();
+		return catalog.newest(most, shader ->
+				(author == null || author.equals(shader.author())) &&
+						!Others.comes(shader.id(), hold.names) &&
+						Collections.disjoint(but, shader.ids()) &&
+						(connected || catalog.isKept(shader)));
 	}
 
 	/** Where the shader the site knows by id is listed below root. */
@@ -837,25 +868,27 @@ final class OtherShaders implements FolderSource.Decoration,
 	}
 
 	@Override
-	public void want(@NonNull Row row, @NonNull Runnable ready) {
-		want(row, ready, false);
+	public void want(@NonNull Row row, @NonNull Object who,
+			@NonNull Runnable ready) {
+		want(row, who, ready, false);
 	}
 
 	/** The same, but where kept is set only what is stored. */
-	void want(@NonNull Row row, @NonNull Runnable ready, boolean kept) {
+	void want(@NonNull Row row, @NonNull Object who, @NonNull Runnable ready,
+			boolean kept) {
 		String url = url(row);
 		if (url != null) {
-			hold.pictures.want(kept ? catalog.site().stored() : catalog.site(),
-					url, activity.getResources()
-					.getDisplayMetrics().widthPixels / 4, ready);
+			hold.pictures.want(catalog.site(), url, who,
+					activity.getResources().getDisplayMetrics()
+							.widthPixels / 4, kept, ready);
 		}
 	}
 
 	@Override
-	public void unwant(@NonNull Row row) {
+	public void unwant(@NonNull Row row, @NonNull Object who) {
 		String url = url(row);
 		if (url != null) {
-			hold.pictures.unwant(url);
+			hold.pictures.unwant(url, who);
 		}
 	}
 

@@ -196,6 +196,13 @@ final class GoToFile {
 						: new Notice(Notice.Kind.SEARCHING, null));
 	}
 
+	/** Opens the field with words in it, without the keyboard. */
+	void find(@NonNull String words) {
+		open();
+		field.setText(words);
+		field.setSelection(words.length());
+	}
+
 	/** What the rows found are marked with, or null. */
 	@Nullable
 	String query() {
