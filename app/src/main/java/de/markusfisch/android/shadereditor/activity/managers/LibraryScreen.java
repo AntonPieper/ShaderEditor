@@ -463,9 +463,28 @@ public final class LibraryScreen implements ShaderScreen {
 					if (drawer != null) {
 						drawer.reread(key);
 					}
-				}, path -> {
-					if (drawer != null && open instanceof ProjectFile file) {
-						drawer.delete(files.key(), file.getProject(), path);
+				}, new StateOpening.Host() {
+					@Override
+					public void show(@NonNull String key,
+							@NonNull ProjectPath path) {
+						openFile(key, path, false);
+						started();
+					}
+
+					@Override
+					public void started() {
+						if (drawer != null) {
+							drawer.close();
+						}
+					}
+
+					@Override
+					public void delete(@NonNull String key,
+							@NonNull ProjectPath path) {
+						OpenProject project = holds.held(key);
+						if (project != null && drawer != null) {
+							drawer.delete(key, project, path);
+						}
 					}
 				});
 		shaderViewManager.setRestartListener(states::touched);
@@ -1902,6 +1921,12 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onOpenState(@NonNull String key,
+							@NonNull ProjectPath path) {
+						states.openFile(key, path);
+					}
+
+					@Override
 					public void onOpenMade(@NonNull String key,
 							@NonNull ProjectPath path) {
 						writes = key + "/" + path;
@@ -2144,6 +2169,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 			@Override
 			public void onShown(@NonNull ProjectFile file) {
+				states.shown(file);
 				// Only the file that was asked for from a list has it.
 				listFrom = (files.key() + "/" + file.getPath())
 						.equals(listAskedFor) ? listAsked : null;
@@ -2309,6 +2335,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 			@Override
 			public void onFailed(@NonNull String message) {
+				states.shown(null);
 				back.cancel();
 				pageState = null;
 				if (activity.getLifecycle().getCurrentState().isAtLeast(

@@ -22,6 +22,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.ShaderState;
 import de.markusfisch.android.shadereditor.opengl.ShaderStateFile;
 import de.markusfisch.android.shadereditor.opengl.StateRefused;
+import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
@@ -42,7 +43,7 @@ import de.markusfisch.android.shadereditor.widget.RenameDialog;
  */
 public final class StateActions implements FullScreen.Saving {
 	/** The ending of a saved state. */
-	public static final String SUFFIX = ".state";
+	public static final String SUFFIX = FileKind.STATE;
 	// Of a message with something to tap (LibraryScreen.tellReadOnly).
 	private static final int ACTION_MILLIS = 10000;
 
@@ -119,7 +120,7 @@ public final class StateActions implements FullScreen.Saving {
 		private Answer answer;
 		private boolean told = true;
 		@Nullable
-		private StateActions screen;
+		StateActions screen;
 		final StateOpening.Kept opening = new StateOpening.Kept();
 
 		void answer(@NonNull Answer answer) {
@@ -180,7 +181,7 @@ public final class StateActions implements FullScreen.Saving {
 			@NonNull FullScreen fullScreen,
 			@NonNull Supplier<ProjectFile> open,
 			@NonNull Consumer<String> changed,
-			@NonNull Consumer<ProjectPath> delete) {
+			@NonNull StateOpening.Host host) {
 		this.activity = activity;
 		this.holds = holds;
 		this.view = view;
@@ -189,7 +190,7 @@ public final class StateActions implements FullScreen.Saving {
 		this.changed = changed;
 		model = new ViewModelProvider(activity).get(Model.class);
 		model.screen = this;
-		opening = new StateOpening(activity, holds, view, open, delete, model);
+		opening = new StateOpening(activity, holds, view, open, host, model);
 		// Of the screen before this one, once this is made.
 		model.main.post(model::tell);
 		fullScreen.setSaving(this);
@@ -233,6 +234,13 @@ public final class StateActions implements FullScreen.Saving {
 	public void open() {
 		if (model.wish == null) {
 			opening.choose();
+		}
+	}
+
+	/** Opens the state in the file at path of the folder key. */
+	void openFile(@NonNull String key, @NonNull ProjectPath path) {
+		if (model.wish == null) {
+			opening.openFile(key, path);
 		}
 	}
 
@@ -563,6 +571,11 @@ public final class StateActions implements FullScreen.Saving {
 	@Override
 	public void touched() {
 		opening.touched();
+	}
+
+	/** file is in the editor now, or null: one could not be opened. */
+	void shown(@Nullable ProjectFile file) {
+		opening.shown(file);
 	}
 
 	/** The plan of running of file was set: a copy goes on as it was. */
