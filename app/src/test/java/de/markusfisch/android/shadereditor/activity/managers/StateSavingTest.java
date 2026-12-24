@@ -129,6 +129,8 @@ public class StateSavingTest {
 		model.answer(new StateActions.Answer(R.string.state_in_example, null,
 				null, R.string.duplicate_shader,
 				world.file().getProject().id(), null));
+		// Until its message is on the screen.
+		world.work();
 		world.activity().findViewById(
 				com.google.android.material.R.id.snackbar_action)
 				.performClick();
