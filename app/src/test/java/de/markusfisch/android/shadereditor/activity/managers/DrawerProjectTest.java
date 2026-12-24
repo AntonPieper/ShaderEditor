@@ -1,8 +1,10 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.view.MenuItem;
@@ -204,6 +206,28 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		enter("Water");
 		assertEquals("Water/Lost/gone.frag",
 				rows().get(names().indexOf("Lost")).main());
+	}
+
+	// One file that cannot be read takes nothing from the others.
+	@Test
+	public void aProjectWithAFileThatCannotBeReadIsOnePicture()
+			throws IOException {
+		start();
+		water();
+		File closed = new File(library, "Water/Pond/waves.frag");
+		assertTrue(closed.setReadable(false));
+		assertFalse(closed.canRead());
+		enter("Water");
+		assertEquals(List.of("Glow", "Lost", "Pond", "Studies"), names());
+		shown("Pond").performClick();
+		work();
+		assertEquals("Water/Pond/wide.frag", open());
+		assertEquals(List.of("*wide.frag", "waves.frag",
+				"shader-project.json"), row());
+		RowFiles files = ReflectionHelpers.getField(drawer, "rowFiles");
+		files.open(ProjectPath.of("Water/Pond/waves.frag"));
+		work();
+		assertEquals("Water/Pond/wide.frag", open());
 	}
 
 	// What is read late changes what a tile shows, not where any stands.
