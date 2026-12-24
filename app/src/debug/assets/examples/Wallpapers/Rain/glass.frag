@@ -16,13 +16,19 @@ uniform sampler2D before;
 #include <noise/noise.glsl>
 
 uniform vec2 resolution; // size of this pass's picture in pixels
-uniform float time; // seconds since load
+// Seconds since load. Fall speed in Adjust makes them pass faster, for the
+// cars behind the glass too.
+#pragma se control "Fall speed" min=0.4 max=3.0
+uniform float time;
 uniform int frame; // how often this pass was drawn; 0 after a turn, too
 uniform int pointerCount; // fingers on the screen now, 0..10
 uniform vec3 pointers[10]; // x, y in pixels of this picture, and pressure
 
 #define RUNNING 2 // layers of running drops
 const float LANE = 0.23; // a running drop's lane, in screen widths
+// How large the running drops are, to drag in Adjust: 1.0 is as written.
+#pragma se control min=0.5 max=2.0
+const float DROP_SIZE = 1.0;
 
 // Lays a drop of radius r at c over what is there; `tail` draws out its
 // upper half.
@@ -74,7 +80,7 @@ void main(void) {
 		// The same way down for the drop and its trail: x by the height.
 		float bend = hash21(id + 2.0) * 6.28;
 		float mid = (lane.x + 0.5) * LANE + LANE * (0.07 * sin(5.0 * p.y + bend) + 0.02 * sin(19.0 * p.y - bend));
-		float r = mix(0.020, 0.036, hash21(id + 3.0)) * sqrt(smoothstep(0.0, 0.45, fract(s)));
+		float r = DROP_SIZE * mix(0.020, 0.036, hash21(id + 3.0)) * sqrt(smoothstep(0.0, 0.45, fract(s)));
 		lay(drops, vec2(x, p.y), vec2(mid, y), r, 2.0 * smoothstep(0.0, 0.25, run));
 		// Behind it the glass is clear, narrower than the drop; in the
 		// first picture, as if it had been raining for long.

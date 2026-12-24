@@ -85,6 +85,14 @@ public enum ShaderLanguage {
 	/** The ending code that is meant to be included is named with. */
 	public static final String INCLUDE = ".glsl";
 
+	/**
+	 * Whether a text in it can change the picture, which then stands
+	 * behind it; any other text stands on an opaque ground.
+	 */
+	public boolean changesPicture() {
+		return this == GLSL || this == JSON;
+	}
+
 	// The name of a language that is no shader, or null.
 	private final String noun;
 

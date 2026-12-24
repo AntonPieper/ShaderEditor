@@ -90,6 +90,11 @@ final class DrawerGit implements GitDrawer {
 		}
 		add(menu, path != null, R.string.git_commit_more,
 				R.drawable.ic_git_commit, () -> commit.start(repository));
+		// Without a remote there is nowhere to push to.
+		if (lines.address(repository) != null) {
+			add(menu, path != null, R.string.git_push, R.drawable.ic_git_push,
+					() -> pull.push(repository));
+		}
 		add(menu, path != null, R.string.git_pull, R.drawable.ic_git_pull,
 				() -> pull.start(repository));
 	}
