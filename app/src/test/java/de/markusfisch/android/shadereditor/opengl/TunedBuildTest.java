@@ -22,6 +22,7 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.editor.RoomKept;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.BuiltinNames;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.Preparation;
@@ -420,7 +421,8 @@ public class TunedBuildTest {
 		for (RenderPlan.Program program : plan.programs()) {
 			if (program.file().equals(path(file))) {
 				var errors = new ArrayList<ProjectDiagnostic>();
-				var source = PlanSource.of(program, glesVersion, tunings,
+				var source = PlanSource.of(program,
+						CompiledSource.language(glesVersion, 0), tunings,
 						errors);
 				assertEquals(List.of(), errors);
 				assertNotNull(source);

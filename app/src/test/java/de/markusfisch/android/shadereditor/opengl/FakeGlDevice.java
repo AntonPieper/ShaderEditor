@@ -53,6 +53,8 @@ class FakeGlDevice extends GlDevice {
 	// Calls by name, in order, for tests that count them.
 	final List<String> calls = new ArrayList<>();
 	final Map<Integer, GlProgram> programs = new HashMap<>();
+	// The context's minor version, as of OpenGL ES 3.1.
+	int minor;
 	int maxTextureSize = 4096;
 	int maxTextureUnits = 16;
 	int maxOutputs = 4;
@@ -101,6 +103,11 @@ class FakeGlDevice extends GlDevice {
 	@Override
 	void createContextResources(int glesVersion) {
 		calls.add("createContextResources");
+	}
+
+	@Override
+	int minorVersion() {
+		return minor;
 	}
 
 	@Override

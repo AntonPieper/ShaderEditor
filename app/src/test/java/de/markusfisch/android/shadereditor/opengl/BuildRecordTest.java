@@ -23,6 +23,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.BuildNames;
 import de.markusfisch.android.shadereditor.project.BuiltinNames;
 import de.markusfisch.android.shadereditor.project.Control;
@@ -279,7 +280,8 @@ public class BuildRecordTest {
 					program.sourceMap() + "\n" + program.head());
 			for (int gles : new int[]{2, 3}) {
 				List<ProjectDiagnostic> errors = new ArrayList<>();
-				PlanSource source = PlanSource.of(program, gles, errors);
+				PlanSource source = PlanSource.of(program,
+						CompiledSource.language(gles, 0), errors);
 				record(name, kind + "es" + gles, source == null
 						? "refused " + diagnostics(errors)
 						: source.fragment() + "\n" + source.vertex() + "\n" +
@@ -290,7 +292,7 @@ public class BuildRecordTest {
 				}
 			}
 			List<ProjectDiagnostic> errors = new ArrayList<>();
-			PlanSource tuned = PlanSource.of(program, 3, TUNINGS, errors);
+			PlanSource tuned = PlanSource.of(program, 300, TUNINGS, errors);
 			record(name, kind + "tuned", tuned == null
 					? "refused " + diagnostics(errors)
 					: tuned.fragment() + "\n" + tuned.sourceMap());
@@ -359,7 +361,7 @@ public class BuildRecordTest {
 				for (RenderPlan.Program program :
 						prepared.plan().programs()) {
 					List<ProjectDiagnostic> errors = new ArrayList<>();
-					PlanSource source = PlanSource.of(program, 3,
+					PlanSource source = PlanSource.of(program, 300,
 							build.tunings(), errors);
 					record(name, kind + " " + program.file(), source == null
 							? "refused " + diagnostics(errors)

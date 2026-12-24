@@ -95,10 +95,23 @@ public record CompiledSource(String text, SourceMap sourceMap, int version) {
 		return new String(ascii, StandardCharsets.ISO_8859_1);
 	}
 
-	// GLSL ES 3.00 and later need OpenGL ES 3.0; the engine refuses any
-	// other text before compiling it.
-	public static boolean compiles(int version, int glesVersion) {
-		return version < 300 || glesVersion >= 3;
+	// The newest GLSL ES a context of OpenGL ES major.minor compiles:
+	// 100, or from 3.0 on 300, 310 or 320.
+	public static int language(int major, int minor) {
+		return major < 3 ? 100 : 300 + 10 * Math.min(minor, 2);
+	}
+
+	// GLSL ES 3.00 and later need OpenGL ES 3.0, 3.10 and 3.20 the version
+	// of OpenGL ES beside them; the engine refuses such a text before
+	// compiling it. Any other number is the driver's to refuse.
+	public static boolean compiles(int version, int language) {
+		return version < 300 || language >= 300 &&
+				(version != 310 && version != 320 || version <= language);
+	}
+
+	// As 3.1 for 310.
+	public static String openGlEs(int version) {
+		return version / 100 + "." + version / 10 % 10;
 	}
 
 	// 100 if the lines say none.

@@ -648,7 +648,8 @@
 	<string name="docs_builtin_constant">Вбудована константа</string>
 	<string name="docs_es_both">GLSL ES 1.00 і 3.00</string>
 	<string name="docs_es_100">Лише GLSL ES 1.00</string>
-	<string name="docs_es_300">Лише GLSL ES 3.00</string>
+	<string name="docs_es_300">Починаючи з GLSL ES 3.00</string>
+	<string name="docs_es_310">Починаючи з GLSL ES 3.10</string>
 	<string name="docs_example">Приклад</string>
 	<string name="a11y_takes">%1$s приймає %2$s</string>
 	<string name="a11y_takes_nothing">%1$s нічого не приймає</string>
