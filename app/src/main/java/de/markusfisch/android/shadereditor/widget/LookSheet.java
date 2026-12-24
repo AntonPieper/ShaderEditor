@@ -125,6 +125,8 @@ public final class LookSheet {
 		int caret = text.lineStart(line) +
 				Math.min(asked.column(), text.line(line).length());
 		document.select(caret, caret);
+		// Tab leads on to the buttons, there is nothing to indent.
+		code.setTabIndents(false);
 		code.setDocument(document, new LineStyles(document, syntax,
 				LineStyles.BUDGET), null);
 		if (asked.marked() > -1) {

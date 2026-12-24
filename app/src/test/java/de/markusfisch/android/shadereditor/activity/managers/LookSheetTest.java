@@ -29,13 +29,16 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -405,6 +408,107 @@ public class LookSheetTest {
 	@Config(qualifiers = LYING)
 	public void lyingItGoesToTheSide() {
 		assertDrags(1, 0);
+	}
+
+	@Test
+	public void twoQuickTurnsKeepIt() {
+		look();
+		screen.recreate();
+		screen.recreate();
+		until(this::isShown);
+	}
+
+	@Test
+	public void tabReachesTheButtons() {
+		look();
+		frame(dialog().getWindow().getDecorView());
+		for (int action : new int[]{KeyEvent.ACTION_DOWN,
+				KeyEvent.ACTION_UP}) {
+			assertFalse(sheetCode().dispatchKeyEvent(
+					new KeyEvent(action, KeyEvent.KEYCODE_TAB)));
+		}
+	}
+
+	@Test
+	public void askedTwiceTheKeyboardStillComesBack() {
+		code().requestFocus();
+		keyboard(883);
+		int height = code().getHeight();
+		look();
+		screen.windowFocusChanged(false);
+		keyboard(0);
+		LookSheet first = sheet();
+		links().look(LIB, LINE, COLUMN, null);
+		until(() -> sheet() != first && isShown());
+		keyboard(0);
+		assertEquals(height, code().getHeight());
+		int asked = RoomBehindSheetTest.Input.asked;
+		dialog().dismiss();
+		screen.windowFocusChanged(true);
+		idle();
+		assertEquals(asked + 1, RoomBehindSheetTest.Input.asked);
+	}
+
+	@Test
+	public void anotherFileOpenedAfterEditStays() throws IOException {
+		ProjectPath other = ProjectPath.of("other.frag");
+		write(other, CODE);
+		until(other);
+		look();
+		edit();
+		files().open(files().key(), other, false);
+		for (int i = 0; i < 10; ++i) {
+			until(LIB);
+		}
+		assertEquals(other, files().file().getPath());
+	}
+
+	@Test
+	public void editAfterOpenGoesWhereTheFileWasLeft() {
+		until(LIB);
+		document(LIB).select(700, 700);
+		links().look(LIB, 0, 0, null);
+		until(this::isShown);
+		edit();
+		until(() -> LIB.equals(files().file().getPath()));
+		assertEquals(700, code().getDocument().selection().head());
+	}
+
+	@Test
+	public void editAfterOpenGoesWhereTheUserTapped() {
+		until(LIB);
+		document(LIB).select(700, 700);
+		links().look(LIB, 0, 0, null);
+		until(this::isShown);
+		sheetCode().getDocument().select(12, 12);
+		edit();
+		until(() -> LIB.equals(files().file().getPath()));
+		assertEquals(12, code().getDocument().selection().head());
+	}
+
+	@Test
+	public void closedSheetsAreForgotten() {
+		List<WeakReference<Object>> kept = new ArrayList<>();
+		for (int i = 0; i < 6; ++i) {
+			look();
+			frame(dialog().getWindow().getDecorView());
+			kept.add(new WeakReference<>(sheetCode()));
+			kept.add(new WeakReference<>(sheetCode().getDocument()));
+			dialog().dismiss();
+			idle();
+			assertClosed();
+			Shadows.shadowOf(Looper.getMainLooper())
+					.idleFor(Duration.ofSeconds(5));
+		}
+		// Robolectric keeps every dialog shown.
+		ShadowDialog.reset();
+		System.gc();
+		int alive = 0;
+		for (WeakReference<Object> one : kept) {
+			alive += one.get() != null ? 1 : 0;
+		}
+		// The last one may still be on its way out.
+		assertTrue(alive + " alive", alive <= 2);
 	}
 
 	private void assertDrags(int dx, int dy) {

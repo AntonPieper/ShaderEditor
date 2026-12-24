@@ -81,6 +81,9 @@ final class ProjectLinks implements FileLinks {
 		// column, from 0, or in it for -1.
 		void open(@NonNull ProjectPath path, int line, int column);
 
+		// Counts the files asked for, however, also one not shown yet.
+		int asked();
+
 		// The key back to the place named name, or to line of the file shown,
 		// from 1, when name is null; none when back is null.
 		void showBack(@Nullable String name, int line,
@@ -802,31 +805,44 @@ final class ProjectLinks implements FileLinks {
 
 	// A file that cannot be read is said to be so, and nothing is shown.
 	void look(@NonNull LookSheet.Place place, @Nullable String note) {
-		OpenProject open = project;
-		ProjectPath from = file;
-		int asked = ++looks;
-		load(List.of(place.path()), problem -> {
-			if (asked != looks || open != project ||
-					!Objects.equals(from, file)) {
-				return;
-			}
+		loadToShow(place.path(), problem -> {
 			Document document = document(place.path());
 			if (document != null) {
-				host.look(place, open, document, note);
+				host.look(place, project, document, note);
 			} else if (problem != null) {
 				host.failed(problem);
 			}
 		});
 	}
 
+	// done runs only if path is still the last asked for, over the same file,
+	// and no other file is on its way.
+	private void loadToShow(@NonNull ProjectPath path,
+			@NonNull FileTexts.Callback<String> done) {
+		OpenProject open = project;
+		ProjectPath from = file;
+		int asked = ++looks;
+		int files = host.asked();
+		load(List.of(path), problem -> {
+			if (asked == looks && files == host.asked() && open == project &&
+					Objects.equals(from, file)) {
+				done.done(problem);
+			}
+		});
+	}
+
 	// Edit in the sheet: opened only once it can be, so that one that went
-	// meanwhile leaves the file shown where it is.
+	// meanwhile leaves the file shown where it is. Asked for as a whole and
+	// not tapped, it opens where the user left it.
 	void edit(@NonNull LookSheet.Place place) {
-		load(List.of(place.path()), problem -> {
+		boolean whole = place.marked() < 0 && place.line() == 0 &&
+				place.column() == 0;
+		loadToShow(place.path(), problem -> {
 			if (problem != null) {
 				host.failed(problem);
 			} else {
-				open(place.path(), place.line() + 1, place.column(), null);
+				open(place.path(), whole ? 0 : place.line() + 1,
+						place.column(), null);
 			}
 		});
 	}

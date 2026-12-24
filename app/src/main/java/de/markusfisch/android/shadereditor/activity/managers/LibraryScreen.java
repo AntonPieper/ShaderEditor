@@ -337,6 +337,11 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public int asked() {
+						return files.asked();
+					}
+
+					@Override
 					public void showBack(@Nullable String name, int line,
 							@Nullable Runnable back) {
 						extraKeysManager.showBack(name, line, back);
@@ -2407,19 +2412,24 @@ public final class LibraryScreen implements ShaderScreen {
 		if (code == null) {
 			return;
 		}
-		closeLook();
 		ProjectPath path = place.path();
 		String folder = path.getFolder();
 		String name = project.name();
 		boolean keyboard = place.keyboard() || SoftKeyboard.takesRoom(code);
+		if (look != null) {
+			// Asked twice: this one takes over its keyboard and the room.
+			keyboard |= look.place().keyboard();
+			look.close();
+		}
+		boolean returns = keyboard;
 		look = new LookSheet(activity, new LookSheet.Place(path,
 				place.marked(), place.line(), place.column(), place.scroll(),
-				keyboard), document.text(), project.syntax(path),
+				returns), document.text(), project.syntax(path),
 				folder.isEmpty() && name != null ? name : folder,
 				project.unsaved().contains(path), links::edit);
 		look.setOnDismiss(() -> {
 			look = null;
-			code.post(() -> SoftKeyboard.refocus(code, keyboard));
+			code.post(() -> SoftKeyboard.refocus(code, returns));
 		});
 		SoftKeyboard.holdRoom(code);
 		look.show(note);
