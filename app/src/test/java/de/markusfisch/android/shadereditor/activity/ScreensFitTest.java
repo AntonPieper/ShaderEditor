@@ -255,6 +255,7 @@ public class ScreensFitTest {
 		ShaderEditorApp.preferences.update(app);
 		screen = screens.build(MainActivity.class).setup();
 		screen.windowFocusChanged(true);
+		Screens.awaitFirstFile(screen);
 		insets();
 		// A new user sees the picture alone; the eye shows the code.
 		tap(screen.get().getString(R.string.show_code));

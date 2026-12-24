@@ -112,7 +112,6 @@ android {
 			// A failure says why in the log: CI keeps no report.
 			it.testLogging {
 				exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
-				events("started", "failed", "standard_out")
 			}
 			it.systemProperty("app.locales", appLocales.joinToString(","))
 			it.dependsOn(robolectricJars)

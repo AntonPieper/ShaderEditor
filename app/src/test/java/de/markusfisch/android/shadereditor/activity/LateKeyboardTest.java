@@ -33,9 +33,10 @@ public class LateKeyboardTest {
 	public void itIsAskedForOnceTheWindowHasTheFocus() {
 		ActivityController<MainActivity> screen =
 				screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
 		screen.windowFocusChanged(false);
 		ShadowLooper.idleMainLooper();
-		// No shader is open here: show the code as with one.
+		// A new user sees the picture alone: show the code.
 		for (Object view = screen.get().findViewById(R.id.code_view);
 				view instanceof View shown; view = shown.getParent()) {
 			shown.setVisibility(View.VISIBLE);

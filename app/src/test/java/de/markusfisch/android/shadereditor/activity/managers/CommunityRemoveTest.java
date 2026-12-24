@@ -52,7 +52,7 @@ public class CommunityRemoveTest {
 		Shadows.shadowOf(RuntimeEnvironment.getApplication())
 				.grantPermissions(Manifest.permission.INTERNET);
 		screen = screens.build(MainActivity.class).setup();
-		idle();
+		Screens.awaitFirstFile(screen);
 	}
 
 	private static void idle() {
@@ -179,25 +179,6 @@ public class CommunityRemoveTest {
 				ClassParameter.from(List.class, List.of(tide())));
 		idle();
 		String size = Formatter.formatShortFileSize(screen.get(), 2048);
-		// TMPDIAG
-		Object manager = ReflectionHelpers.callStaticMethod(
-				ReflectionHelpers.loadClass(getClass().getClassLoader(),
-						"com.google.android.material.snackbar.SnackbarManager"),
-				"getInstance");
-		for (String field : new String[]{"currentSnackbar", "nextSnackbar"}) {
-			Object record = ReflectionHelpers.getField(manager, field);
-			Object callback = record == null ? null : ((java.lang.ref.Reference<?>)
-					ReflectionHelpers.getField(record, "callback")).get();
-			System.out.println("TMPDIAG " + field + " " + record + " " + callback);
-		}
-		find(v -> {
-			if (v instanceof TextView shown) {
-				System.out.println("TMPDIAG text " + v.isShown() + " " +
-						v.getRootView().getContext() + " " + shown.getText());
-			}
-			return false;
-		});
-		System.out.println("TMPDIAG activity " + screen.get() + " size " + size);
 		assertNotNull(text(said -> said.startsWith("1 shader removed.") &&
 				said.contains(size)));
 	}
