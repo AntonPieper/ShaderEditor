@@ -10,6 +10,10 @@ import static org.junit.Assert.fail;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.errors.GitAPIException;
+import org.eclipse.jgit.dircache.DirCacheEditor;
+import org.eclipse.jgit.dircache.DirCacheEntry;
+import org.eclipse.jgit.lib.FileMode;
+import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.util.FS;
@@ -61,9 +65,9 @@ public class RepoTest {
 
 	@Before
 	public void serve() throws Exception {
-		// Nothing of this Mac's configuration, and JGit measures the disk
+		// Nothing of this computer's configuration, and JGit measures the disk
 		// beside the test instead of holding it up.
-		FS.DETECTED.setUserHome(temporary.newFolder("home"));
+		ChangesTest.home(temporary.newFolder("home"));
 		FS.FileStoreAttributes.setBackground(true);
 		library = temporary.newFolder("library");
 		served = temporary.newFolder("served");
@@ -427,7 +431,18 @@ public class RepoTest {
 		write("a.frag", "a");
 		publish();
 		File folder = aged(cloned("sky"));
-		assertTrue(new File(work, "a.frag").setExecutable(true));
+		// Said to Git, as not every computer has executable files.
+		Repository there = author.getRepository();
+		there.getConfig().setBoolean("core", null, "filemode", false);
+		there.getConfig().save();
+		DirCacheEditor index = there.lockDirCache().editor();
+		index.add(new DirCacheEditor.PathEdit("a.frag") {
+			@Override
+			public void apply(DirCacheEntry entry) {
+				entry.setFileMode(FileMode.EXECUTABLE_FILE);
+			}
+		});
+		assertTrue(index.commit());
 		publish();
 		assertEquals(new Repo.Pulled(1, List.of()), pull(folder));
 		write("a.frag", "a later");
@@ -503,6 +518,36 @@ public class RepoTest {
 				author.getRepository().resolve("HEAD").name());
 		assertEquals(List.of(), pull(folder).changed());
 		assertEquals("a file", read(folder, "lib"));
+	}
+
+	// JGit asks its index for the line endings, which has a folder there.
+	@Test
+	public void aFileInPlaceOfAFolderIsNoBarWhereLineEndingsAreConverted()
+			throws Exception {
+		write(".gitattributes", "* text=auto\n");
+		write("lib/a.glsl", "a");
+		write("b.frag", "b");
+		publish();
+		File folder = cloned("sky");
+		assertTrue(new File(folder, "lib/a.glsl").delete());
+		assertTrue(new File(folder, "lib").delete());
+		put(folder, "lib", "mine");
+		// Not changed there: it stays, and the rest is pulled.
+		write("b.frag", "b there");
+		publish();
+		assertEquals(new Repo.Pulled(1, List.of()), pull(folder));
+		assertEquals("mine", read(folder, "lib"));
+		assertEquals("b there", read(folder, "b.frag"));
+		// Changed there in the same way, once with other words.
+		author.rm().addFilepattern("lib/a.glsl").call();
+		write("lib", "theirs");
+		publish();
+		assertEquals(List.of("lib"), pull(folder).changed());
+		assertEquals("mine", read(folder, "lib"));
+		write("lib", "mine");
+		publish();
+		assertEquals(List.of(), pull(folder).changed());
+		assertEquals("mine", read(folder, "lib"));
 	}
 
 	// The link's bytes are its target's name, so only its kind differs.

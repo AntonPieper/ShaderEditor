@@ -411,6 +411,12 @@
 	<string name="nav_open_folder_more">Открыть папку…</string>
 	<string name="nav_open_file_more">Открыть файл…</string>
 	<string name="nav_import_zip">Импортировать zip…</string>
+	<string name="nav_unpack">Распаковать %1$s</string>
+	<string name="nav_unpack_here">Распаковать сюда</string>
+	<string name="nav_unpacking">Распаковка…</string>
+	<string name="nav_unpacking_files">Распаковка… %1$d / %2$d</string>
+	<string name="nav_not_unpacked">Не удалось распаковать %1$s: %2$s</string>
+	<string name="nav_unpack_waits">%1$s ещё распаковывается</string>
 	<string name="nav_pop_up_menu">всплывающее меню</string>
 	<string name="nav_single_file">отдельный файл</string>
 	<string name="nav_cannot_pick">На устройстве нет приложения для выбора файлов</string>
@@ -480,6 +486,18 @@
 	<string name="nav_search_none">Ничего не найдено по запросу «%1$s»</string>
 	<string name="nav_search_what">Ищет среди ваших шейдеров и в «Обзоре»: названия, папки и слова, например rain, touch или sound.</string>
 	<string name="nav_search_cut">Файлов слишком много: поиск только по ближайшим</string>
+	<plurals name="nav_search_copies">
+		<item quantity="one">Ещё в %d шейдере</item>
+		<item quantity="few">Ещё в %d шейдерах</item>
+		<item quantity="many">Ещё в %d шейдерах</item>
+		<item quantity="other">Ещё в %d шейдера</item>
+	</plurals>
+	<plurals name="nav_search_differ">
+		<item quantity="one">%d из них отличается</item>
+		<item quantity="few">%d из них отличаются</item>
+		<item quantity="many">%d из них отличаются</item>
+		<item quantity="other">%d из них отличаются</item>
+	</plurals>
 	<plurals name="nav_search_unread">
 		<item quantity="one">%d папку не удалось прочитать</item>
 		<item quantity="few">%d папки не удалось прочитать</item>
@@ -523,6 +541,8 @@
 	<string name="nav_used_by">%s сейчас работает и использует этот файл.</string>
 	<string name="nav_read_by">Используется в %s</string>
 	<string name="nav_read_by_more">Используется в %1$s и ещё в %2$d</string>
+	<string name="nav_reading_by">Выясняется, какие файлы используют этот…</string>
+	<string name="nav_read_by_nothing">Больше нигде не используется.</string>
 	<string name="nav_read_by_unknown">Папка слишком большая, чтобы узнать, какие файлы используют этот</string>
 	<string name="nav_cannot_rename">Не удалось переименовать %1$s: %2$s</string>
 	<string name="nav_cannot_move">Не удалось переместить %1$s: %2$s</string>
@@ -653,6 +673,8 @@
 	<string name="docs_variable">Переменная</string>
 	<string name="a11y_definition_of">К определению %1$s</string>
 	<string name="definition">Определение</string>
+	<string name="look_edit">Изменить</string>
+	<string name="look_close">Закрыть</string>
 	<plurals name="definitions">
 		<item quantity="one">%1$d определение</item>
 		<item quantity="few">%1$d определения</item>
@@ -662,7 +684,6 @@
 	<string name="definition_guess">Где объявлен %1$s, зависит от #if, который решает только устройство</string>
 	<string name="definition_or_language">Здесь %1$s может быть и встроенным</string>
 	<string name="definition_unbuilt">%1$s не найти, пока файлы шейдера не сходятся</string>
-	<string name="definition_here">Здесь объявлен %1$s</string>
 	<string name="definition_not_compiled">%1$s здесь не компилируется</string>
 	<string name="definition_not_compiled_guess">%1$s, возможно, здесь не компилируется: это решает #if на устройстве</string>
 	<string name="definition_broken">Пока в коде ошибки, не понять, где объявлен %1$s</string>
@@ -762,6 +783,7 @@
 	<string name="passes_paused">пауза</string>
 	<string name="passes_on_change">при изменении</string>
 	<string name="passes_showing">Показан %1$s</string>
+	<string name="passes_back_to_output">Показать результат</string>
 	<string name="passes_show_output">Снова показать результат</string>
 	<string name="passes_error_line">ошибка в строке %1$d</string>
 	<string name="passes_warning_line">предупреждение в строке %1$d</string>
@@ -1003,7 +1025,14 @@
 	<string name="markdown_show_text">Показать текстом</string>
 	<string name="share_missing">Поделиться без того, чего не хватает?</string>
 	<string name="share_missing_message">Не хватает или нельзя отправить:\n\n%s</string>
+	<string name="share_unticked_message">Не отмечено, но нужно отмеченному шейдеру:\n\n%s</string>
 	<string name="share_anyway">Всё равно поделиться</string>
+	<string name="nav_share_more">Поделиться…</string>
+	<string name="share_more_files">Добавить ещё файлы</string>
+	<string name="share_named">Поделиться: %1$s</string>
+	<string name="share_needed">Нужно для %1$s</string>
+	<string name="share_not_there">Не хватает или нельзя отправить</string>
+	<string name="share_too_much">Выберите меньше: можно отправить не больше %1$s и файлов: %2$d.</string>
 	<string name="not_shared">Не отправлено: %s</string>
 	<string name="full_screen">Полный экран</string>
 	<string name="full_screen_end">Выйти из полноэкранного режима</string>

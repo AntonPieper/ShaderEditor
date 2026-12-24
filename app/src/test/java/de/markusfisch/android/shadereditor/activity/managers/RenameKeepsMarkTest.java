@@ -20,6 +20,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
@@ -27,6 +29,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -58,14 +61,20 @@ public class RenameKeepsMarkTest {
 						row.marks().contains(Row.Mark.WALLPAPER));
 	}
 
-	@Test
-	public void theMarkStaysOnRenameAndMove() throws IOException {
+	private FolderBrowser browser;
+	private NavigationDrawer drawer;
+	private OpenProject project;
+	private String key;
+
+	// The library with one.frag open, the drawer in fx, where the file of
+	// the wallpaper is.
+	private void showTheWallpapersFolder() throws IOException {
 		var screen = screens.build(MainActivity.class).setup();
 		MainActivity activity = screen.get();
 		Object library = ReflectionHelpers.getField(activity, "screen");
 		Projects projects = new Projects(activity);
 		until("the library", () -> projects.libraryKey() != null);
-		String key = projects.libraryKey();
+		key = projects.libraryKey();
 		boolean[] written = {false};
 		projects.change(key, store -> {
 			for (String path : new String[]{"fx/Glow.frag", "one.frag",
@@ -90,29 +99,64 @@ public class RenameKeepsMarkTest {
 				"setWallpaperComponent", ReflectionHelpers.ClassParameter.from(
 						ComponentName.class, new ComponentName(activity,
 								ShaderWallpaperService.class)));
-		NavigationDrawer drawer =
-				ReflectionHelpers.getField(library, "drawer");
+		drawer = ReflectionHelpers.getField(library, "drawer");
 		NavigationDrawer.Host host =
 				ReflectionHelpers.getField(drawer, "host");
 		host.onOpenFile(key, ProjectPath.of("one.frag"), false, null, null);
 		until("one.frag", () -> ReflectionHelpers.getField(library, "open")
 				instanceof ProjectFile);
-		FolderBrowser browser =
-				ReflectionHelpers.getField(drawer, "browser");
+		browser = ReflectionHelpers.getField(drawer, "browser");
 		drawer.reread(key);
 		browser.go(Level.folder(key, "fx"));
 		until("the mark", () -> marked(browser, "Glow.frag"));
 		ProjectFile open = ReflectionHelpers.getField(library, "open");
+		project = open.getProject();
+	}
 
-				open.getProject().rename(ProjectPath.of("fx/Glow.frag"),
-				ProjectPath.of("fx/Dawn.frag"), moved -> {
-				});
+	private void rename(String from, String to) {
+		project.rename(ProjectPath.of(from), ProjectPath.of(to), moved -> {
+		});
+	}
+
+	@Test
+	public void theMarkStaysOnRenameAndMove() throws IOException {
+		showTheWallpapersFolder();
+		rename("fx/Glow.frag", "fx/Dawn.frag");
 		until("the mark after the rename", () -> marked(browser, "Dawn.frag"));
 
-		open.getProject().rename(ProjectPath.of("fx/Dawn.frag"),
-				ProjectPath.of("to/Dawn.frag"), moved -> {
-				});
+		rename("fx/Dawn.frag", "to/Dawn.frag");
 		browser.go(Level.folder(key, "to"));
 		until("the mark after the move", () -> marked(browser, "Dawn.frag"));
+	}
+
+	// The wallpaper's record follows a rename on the storage thread, after
+	// the file has its new name: here it is held back until the drawer has
+	// read what it reads at once.
+	@Test
+	public void theMarkComesAlsoWhereTheRecordFollowsLate()
+			throws Exception {
+		showTheWallpapersFolder();
+		ExecutorService storage = ReflectionHelpers.getStaticField(
+				Projects.class, "QUEUE");
+		rename("fx/Glow.frag", "fx/Dawn.frag");
+		// Renamed, and main not told yet.
+		Screens.finish(storage);
+		CountDownLatch follow = new CountDownLatch(1);
+		storage.execute(() -> {
+			try {
+				follow.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+		});
+		try {
+			var main = Shadows.shadowOf(Looper.getMainLooper());
+			main.idle();
+			Screens.finish(ReflectionHelpers.getField(drawer, "listings"));
+			main.idle();
+		} finally {
+			follow.countDown();
+		}
+		until("the mark", () -> marked(browser, "Dawn.frag"));
 	}
 }

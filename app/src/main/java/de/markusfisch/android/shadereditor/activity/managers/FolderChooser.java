@@ -79,6 +79,11 @@ final class FolderChooser {
 	private final View view;
 	private final TextView use;
 	private boolean library;
+	// Whether what Use asked for is being done.
+	private boolean busy;
+	// What ends once the chooser closed or shows another level.
+	private Level asked;
+	private Runnable gone;
 	private final TextView refused;
 	private final View newFolder;
 	private final ProjectHolds holds;
@@ -119,7 +124,7 @@ final class FolderChooser {
 										folder.creates(level),
 								level, moving);
 						// The top of My shaders is no one library.
-						use.setEnabled(offer == FolderChoice.Use.OFFERED &&
+						use.setEnabled(!busy && offer == FolderChoice.Use.OFFERED &&
 								!(library && level.path() == null && holds
 										.projects().isLibrary(level.key())));
 						if (library) {
@@ -130,11 +135,13 @@ final class FolderChooser {
 								folder.creates(level)
 								? View.VISIBLE
 								: View.GONE);
-						refused.setText(R.string.nav_cannot_change_folder);
-						refused.setVisibility(
-								offer == FolderChoice.Use.REFUSED
-										? View.VISIBLE
-										: View.GONE);
+						if (!busy) {
+							refused.setText(R.string.nav_cannot_change_folder);
+							refused.setVisibility(
+									offer == FolderChoice.Use.REFUSED
+											? View.VISIBLE
+											: View.GONE);
+						}
 						adapter.setItems(FolderChoice.items(listing, level,
 								storageRoot::find, moving == null &&
 										browser.isTop()
@@ -145,6 +152,14 @@ final class FolderChooser {
 										R.string.library_stays) : null), false,
 								FolderChoice.notice(listing.notice(),
 										moving));
+					}
+
+					@Override
+					public void onGo(@NonNull Level to) {
+						if (gone != null && !to.equals(asked)) {
+							refused.setVisibility(View.GONE);
+							end();
+						}
 					}
 
 					@Override
@@ -196,6 +211,7 @@ final class FolderChooser {
 		dialog.setContentView(view);
 		dialog.setOnDismissListener(d -> {
 			browser.destroy();
+			end();
 			host.onDismissed();
 		});
 		fill(context);
@@ -268,14 +284,40 @@ final class FolderChooser {
 
 	/** Choose a library: the button says which folder it adds. */
 	void library() {
-		dialog.setTitle(R.string.library_add_mine);
-		TextView title = view.findViewById(R.id.chooser_title);
-		title.setText(R.string.library_add_mine);
-		title.setVisibility(View.VISIBLE);
-		ViewCompat.setAccessibilityHeading(title, true);
+		setTitle(view.getContext().getString(R.string.library_add_mine));
 		library = true;
 		// Listed before it was known what for.
 		browser.refresh();
+	}
+
+	/** Choose where the ZIP called name is unpacked. */
+	void unpack(@NonNull String name) {
+		setTitle(view.getContext().getString(R.string.nav_unpack, name));
+		use.setText(R.string.nav_unpack_here);
+	}
+
+	private void setTitle(@NonNull String text) {
+		dialog.setTitle(text);
+		TextView title = view.findViewById(R.id.chooser_title);
+		title.setText(text);
+		title.setVisibility(View.VISIBLE);
+		ViewCompat.setAccessibilityHeading(title, true);
+	}
+
+	/**
+	 * What Use asked for is being done, and says tells how far it is:
+	 * until {@link #refuse}, only Cancel ends it.
+	 */
+	void setBusy(@NonNull String says) {
+		// Read out once, not with every number.
+		ViewCompat.setAccessibilityLiveRegion(refused, busy
+				? ViewCompat.ACCESSIBILITY_LIVE_REGION_NONE
+				: ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
+		busy = true;
+		dialog.setCanceledOnTouchOutside(false);
+		use.setEnabled(false);
+		refused.setText(says);
+		refused.setVisibility(View.VISIBLE);
 	}
 
 	/** The name of the folder of level, as its path shows it. */
@@ -287,6 +329,10 @@ final class FolderChooser {
 
 	/** Say why the folder shown cannot be used after all. */
 	void refuse(@NonNull String why) {
+		busy = false;
+		dialog.setCanceledOnTouchOutside(true);
+		ViewCompat.setAccessibilityLiveRegion(refused,
+				ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
 		use.setEnabled(false);
 		refused.setText(why);
 		refused.setVisibility(View.VISIBLE);
@@ -299,6 +345,25 @@ final class FolderChooser {
 
 	void dismiss() {
 		dialog.dismiss();
+	}
+
+	/** Run gone once it closed or shows another level than at. */
+	void onGone(@NonNull Level at, @NonNull Runnable gone) {
+		asked = at;
+		this.gone = gone;
+	}
+
+	private void end() {
+		Runnable ending = gone;
+		gone = null;
+		if (ending != null) {
+			ending.run();
+		}
+	}
+
+	/** Whether it is open, at level. */
+	boolean shows(@NonNull Level level) {
+		return dialog.isShowing() && level.equals(browser.level());
 	}
 
 	// As high on every level, so that nothing moves from one to the next.

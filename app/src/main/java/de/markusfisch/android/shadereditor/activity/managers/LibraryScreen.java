@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -15,6 +16,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.IntentCompat;
 import androidx.core.os.BundleCompat;
 import androidx.core.util.Consumer;
 import androidx.core.view.ViewCompat;
@@ -70,6 +72,7 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.DocsSheet;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ControlPanel;
+import de.markusfisch.android.shadereditor.widget.LookSheet;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NumberDialog;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
@@ -173,6 +176,9 @@ public final class LibraryScreen implements ShaderScreen {
 	// The pages a link was followed from: a README in its sheet, as the
 	// drawer keeps it, or a page in the editor, by the keys above.
 	private final Back<Bundle> back = new Back<>();
+	// As the share target in the manifest has them.
+	private static final Set<String> ZIP_TYPES = Set.of("application/zip",
+			"application/x-zip-compressed");
 	// Where the page gone back to was read, once its file is open.
 	@Nullable
 	private Parcelable pageState;
@@ -192,6 +198,9 @@ public final class LibraryScreen implements ShaderScreen {
 	@Nullable
 	private AlertDialog importQuestion;
 	private boolean asksImportAgain;
+	// The file shown over the one in the editor, or null.
+	@Nullable
+	private LookSheet look;
 	private TuningBar tuningBar;
 	// What showed before tuning.
 	private boolean codeBeforeTuning;
@@ -314,6 +323,14 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void look(@NonNull LookSheet.Place place,
+							@NonNull OpenProject project,
+							@NonNull Document document,
+							@Nullable String note) {
+						showLook(place, project, document, note);
+					}
+
+					@Override
 					public void lookUp(@NonNull DocsSheet.Content content) {
 						editorFragment.lookUp(content);
 					}
@@ -322,6 +339,11 @@ public final class LibraryScreen implements ShaderScreen {
 					public void open(@NonNull ProjectPath path, int line,
 							int column) {
 						files.openAt(path, line, column);
+					}
+
+					@Override
+					public int asked() {
+						return files.asked();
 					}
 
 					@Override
@@ -412,8 +434,8 @@ public final class LibraryScreen implements ShaderScreen {
 						}
 					}
 				});
-		share = new LibraryShare(activity, holds.projects(),
-				navigationManager);
+		share = new LibraryShare(activity, holds, navigationManager,
+				() -> files.file());
 		looks = new LibraryLooks(activity, holds.projects(), shaderViewManager,
 				() -> shaderListManager.loadShadersAsync(),
 				(key, path, png) -> {
@@ -680,7 +702,8 @@ public final class LibraryScreen implements ShaderScreen {
 		Bundle state = saved != null ? latest(saved) : null;
 		// The library's file would replace incoming text. A file still being
 		// read comes back with the state.
-		boolean linked = state == null && openLinked(intent);
+		boolean linked = state == null && !openZip(intent) &&
+				openLinked(intent);
 		boolean openedText = state == null && !linked &&
 				shaderManager.handleSendText(intent);
 		restored = state == null
@@ -710,6 +733,9 @@ public final class LibraryScreen implements ShaderScreen {
 		showOpen();
 		startLibrary(show);
 		libraryAdd.resume();
+		if (state == null) {
+			shareMore(intent);
+		}
 		// The examples are a folder like any other, with their pictures.
 		ExamplePictures.fill(activity, holds.projects(), () -> {
 			shaderListManager.loadShadersAsync();
@@ -721,6 +747,7 @@ public final class LibraryScreen implements ShaderScreen {
 	public void onRestoreInstanceState(@NonNull Bundle saved) {
 		Bundle state = latest(saved);
 		shaderManager.restorePendingImport(state);
+		share.restore(state, true);
 		steps.restore(state.getBoolean(STEPS_OPEN),
 				restored != null ? restored.key() : null,
 				restored != null ? restored.path() : null);
@@ -779,6 +806,7 @@ public final class LibraryScreen implements ShaderScreen {
 		state.putString(PASS_SHOWN,
 				left.pass() != null ? left.pass().toString() : null);
 		shaderManager.savePendingImport(state);
+		share.save(state);
 		// With nothing open the editor's view is gone for that reason.
 		state.putBoolean(ShaderScreen.CODE_VISIBLE, open.hasText()
 				? editorFragment.isCodeVisible()
@@ -858,11 +886,14 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onDestroy() {
+		model.setLooked(look != null ? look.place() : null);
+		closeLook();
 		Bundle left = new Bundle();
 		onSaveInstanceState(left);
 		model.setLeft(left);
 		holds.end();
 		destroyed = true;
+		share.close();
 		if (libraryPicking != null) {
 			libraryPicking.close();
 		}
@@ -916,9 +947,39 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onNewIntent(@Nullable Intent intent) {
-		if (!openLinked(intent)) {
+		if (!shareMore(intent) && !openZip(intent) &&
+				!openLinked(intent)) {
 			shaderManager.handleSendText(intent);
 		}
+	}
+
+	// A ZIP another app shared. The type is all there is to go by here;
+	// what the file is, is seen when it is read.
+	private boolean openZip(@Nullable Intent intent) {
+		Uri uri = intent != null &&
+				Intent.ACTION_SEND.equals(intent.getAction()) &&
+				ZIP_TYPES.contains(intent.getType())
+				? IntentCompat.getParcelableExtra(intent,
+						Intent.EXTRA_STREAM, Uri.class)
+				: null;
+		if (uri == null) {
+			return false;
+		}
+		drawer.openZip(uri);
+		// Not once more when the screen is made again.
+		intent.setAction(null);
+		return true;
+	}
+
+	// The button in Android's sheet, tapped once.
+	private boolean shareMore(@Nullable Intent intent) {
+		if (intent == null || intent.getExtras() == null ||
+				!NavigationManager.SHARE_MORE.equals(intent.getAction())) {
+			return false;
+		}
+		intent.setAction(null);
+		share.restore(intent.getExtras(), false);
+		return true;
 	}
 
 	// A page of Community that a link or a shared text is, opened as a
@@ -1844,6 +1905,17 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onContents() {
+						steps.listedAnew();
+					}
+
+					@Override
+					public void onShareFolder(@NonNull String key,
+							@Nullable ProjectPath folder) {
+						share.choose(key, folder);
+					}
+
+					@Override
 					public void onOthersChanged() {
 						steps.othersChanged();
 					}
@@ -2018,6 +2090,10 @@ public final class LibraryScreen implements ShaderScreen {
 				file.setDrawing(drawing);
 				showOpen();
 				settlePasses(file);
+				LookSheet.Place looked = model.takeLooked();
+				if (looked != null) {
+					links.look(looked, null);
+				}
 				// The last build's, until the next one reports; that runs where the
 				// picture runs behind the code.
 				editorFragment.keepErrors(file.getProject().diagnostics(),
@@ -2371,6 +2447,7 @@ public final class LibraryScreen implements ShaderScreen {
 	// so (NAVIGATION 6.7). While the start has not shown a file yet the
 	// cover is empty: nothing is typed into nowhere, and nothing runs.
 	private void showOpen() {
+		closeLook();
 		boolean text = open.hasText();
 		if (open instanceof ProjectFile file) {
 			links.show(file.getProject(), file.getPath());
@@ -2411,6 +2488,44 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 		}
 		showOpenTitle();
+	}
+
+	private void showLook(@NonNull LookSheet.Place place,
+			@NonNull OpenProject project, @NonNull Document document,
+			@Nullable String note) {
+		CodeView code = editorFragment.findableCode();
+		if (code == null) {
+			return;
+		}
+		ProjectPath path = place.path();
+		String folder = path.getFolder();
+		String name = project.name();
+		boolean keyboard = place.keyboard() || SoftKeyboard.takesRoom(code);
+		if (look != null) {
+			// Asked twice: this one takes over its keyboard and the room.
+			keyboard |= look.place().keyboard();
+			look.close();
+		}
+		boolean returns = keyboard;
+		look = new LookSheet(activity, new LookSheet.Place(path,
+				place.marked(), place.line(), place.column(), place.scroll(),
+				returns), document.text(), project.syntax(path),
+				folder.isEmpty() && name != null ? name : folder,
+				project.unsaved().contains(path), links::edit);
+		look.setOnDismiss(() -> {
+			look = null;
+			code.post(() -> SoftKeyboard.refocus(code, returns));
+		});
+		SoftKeyboard.holdRoom(code);
+		look.show(note);
+	}
+
+	private void closeLook() {
+		if (look != null) {
+			look.close();
+			look = null;
+			SoftKeyboard.releaseRoom(activity.getWindow().getDecorView());
+		}
 	}
 
 	// The code of what is shown now, hidden or not, and what the eye

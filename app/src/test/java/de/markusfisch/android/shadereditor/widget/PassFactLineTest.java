@@ -114,6 +114,21 @@ public class PassFactLineTest {
 	}
 
 	@Test
+	public void howOftenItRunsStandsBeforeWhatItsValuesSay() {
+		var outside = facts(null, new float[]{0, 0, 0, 1},
+				new float[]{3.2f, 1, 1, 1}, false, 67, 151);
+		assertEquals("8 runs \u00b7 values 0 to 3.20",
+				PassFactLine.worth(outside, null, 1, 8, WORDS));
+		assertEquals("values 0 to 3.20",
+				PassFactLine.worth(outside, null, 1, 1, WORDS));
+		var plain = facts(null, null, null, false, 67, 151);
+		assertEquals("8 runs",
+				PassFactLine.worth(plain, null, 1, 8, WORDS));
+		assertEquals("8 runs", PassFactLine.worth(null, null, 1, 8, WORDS));
+		assertNull(PassFactLine.worth(plain, null, 1, 1, WORDS));
+	}
+
+	@Test
 	public void theBuildsErrorComesFirstThenNaN() {
 		var error = new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
 				"x", FILE, 14);

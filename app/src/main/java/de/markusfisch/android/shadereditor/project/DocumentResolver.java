@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
 
@@ -37,6 +38,14 @@ public interface DocumentResolver {
 	}
 
 	void write(String id, byte[] bytes) throws IOException;
+
+	// A resolver that cannot stream collects the bytes first.
+	default void write(String id, ProjectStore.Source source)
+			throws IOException {
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		source.writeTo(out);
+		write(id, out.toByteArray());
+	}
 
 	// The provider may store it under another name.
 	String create(String folderId, String name, boolean folder)
