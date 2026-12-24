@@ -2,11 +2,14 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 
+import android.os.Looper;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 
 import java.io.File;
 import java.io.IOException;
@@ -112,6 +115,8 @@ public class SharedTextTest {
 		add.addShared(shared.name(), shared.text());
 		// The queue is done with it once it does what is asked next.
 		library();
+		// It hears so: else each start in a later test waits for it.
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		add.destroy();
 		File[] made = folder.listFiles((dir, file) -> file.endsWith(".frag"));
 		assertEquals(1, made.length);
