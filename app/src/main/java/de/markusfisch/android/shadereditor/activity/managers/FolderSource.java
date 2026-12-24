@@ -322,7 +322,7 @@ final class FolderSource {
 		Ordered ordered = readmes.get(parent(key));
 		return ordered != null && Readme.isPlain(
 				key.substring(key.lastIndexOf('/') + 1)) &&
-				!unsaved().contains(key)
+				!(project != null && paths(project.unsaved()).contains(key))
 				? ordered.key()
 				: key;
 	}
