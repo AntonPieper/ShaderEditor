@@ -330,6 +330,11 @@ public class BarFrameTest {
 		screen.recreate();
 		settle();
 		assertApart();
+		// Where the words leave it less, the state is a sign and a number.
+		assertTrue(view(R.id.bar_name).getWidth() >= 88);
+		assertEquals(screen.get().getResources().getQuantityString(
+				R.plurals.full_screen_errors, 5, 5), String.valueOf(
+				view(R.id.bar_state).getContentDescription()));
 	}
 
 	private void assertApart() {

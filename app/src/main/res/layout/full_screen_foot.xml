@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Over the picture alone, above the bar: how to call the bar back, and
 the controls of a shader that has some. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<de.markusfisch.android.shadereditor.widget.FittingLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	android:id="@+id/full_screen_foot"
 	android:layout_width="match_parent"
@@ -41,4 +41,4 @@ the controls of a shader that has some. -->
 		app:icon="@drawable/ic_tune"
 		app:iconSize="18dp"
 		app:iconTint="?attr/colorOnSurface" />
-</LinearLayout>
+</de.markusfisch.android.shadereditor.widget.FittingLinearLayout>

@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.view.Gravity;
 import android.view.View;
@@ -8,17 +7,17 @@ import android.view.ViewGroup;
 import android.view.ViewStub;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
-import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.color.MaterialColors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
@@ -44,8 +43,7 @@ final class BarFoot implements FullScreenBar {
 	private final View over;
 	private final View hint;
 	private final MaterialButton adjust;
-	private final MaterialButton barState;
-	private final MaterialButton toolState;
+	private final StateButtons states;
 	private final CodeRoom codeRoom;
 	private FullScreen fullScreen;
 	@Nullable
@@ -69,15 +67,14 @@ final class BarFoot implements FullScreenBar {
 		tools = ((ViewStub) activity.findViewById(R.id.bar_tools_stub))
 				.inflate();
 		room = activity.findViewById(R.id.bar_room);
-		barState = sheet.bar().findViewById(R.id.bar_state);
-		toolState = tools.findViewById(R.id.tool_state);
-		barState.setOnClickListener(v -> tapState.run());
-		toolState.setOnClickListener(v -> tapState.run());
+		states = new StateButtons((FittingLinearLayout) sheet.bar(), tools,
+				tapState);
 		CoordinatorLayout screen = activity.findViewById(
 				R.id.main_coordinator);
 		over = activity.getLayoutInflater().inflate(R.layout.full_screen_foot,
 				screen, false);
 		screen.addView(over);
+		((FittingLinearLayout) over).setFits(BarFoot::fitHint);
 		hint = over.findViewById(R.id.full_screen_foot_hint);
 		adjust = over.findViewById(R.id.full_screen_foot_adjust);
 		adjust.setOnClickListener(v -> tapAdjust.run());
@@ -248,61 +245,34 @@ final class BarFoot implements FullScreenBar {
 	}
 
 	void showState(@NonNull BarState state) {
-		CharSequence text = switch (state.kind()) {
-			case NONE -> null;
-			case TEXT -> activity.getText(R.string.markdown_show_text);
-			case PAGE -> activity.getText(R.string.markdown_show_rendered);
-			case WAITS, PAUSED -> activity.getText(R.string.passes_play);
-			case FAILS -> state.goesToLine() ? line(state)
-					: activity.getResources().getQuantityString(
-							R.plurals.full_screen_errors, state.count(),
-							state.count());
-			case WARNS -> state.goesToLine() ? line(state)
-					: activity.getResources().getQuantityString(
-							R.plurals.bar_warnings, state.count(),
-							state.count());
-		};
-		for (MaterialButton button : new MaterialButton[]{barState,
-				toolState}) {
-			button.setVisibility(text != null ? View.VISIBLE : View.GONE);
-			if (text == null) {
-				continue;
-			}
-			if (!text.toString().contentEquals(button.getText())) {
-				button.setText(text);
-			}
-			// The whole error, where there is one.
-			button.setContentDescription(state.goesToLine()
-					? text + ": " + state.first().message()
-					: text);
-			boolean fails = state.kind() == BarState.Kind.FAILS;
-			boolean runs = state.kind() == BarState.Kind.WAITS ||
-					state.kind() == BarState.Kind.PAUSED;
-			int ground = fails
-					? ContextCompat.getColor(activity, R.color.bar_fails_ground)
-					: MaterialColors.getColor(button, runs
-							? com.google.android.material.R.attr
-									.colorSecondaryContainer
-							: com.google.android.material.R.attr
-									.colorSurfaceContainerHighest);
-			int words = fails
-					? ContextCompat.getColor(activity, R.color.se_warning)
-					: MaterialColors.getColor(button, runs
-							? com.google.android.material.R.attr
-									.colorOnSecondaryContainer
-							: com.google.android.material.R.attr
-									.colorOnSurface);
-			button.setBackgroundTintList(ColorStateList.valueOf(ground));
-			button.setTextColor(words);
-			button.setIconTint(ColorStateList.valueOf(words));
-			button.setIconResource(runs ? R.drawable.ic_play_arrow : 0);
-		}
+		states.show(state);
 	}
 
-	@NonNull
-	private CharSequence line(@NonNull BarState state) {
-		return activity.getString(R.string.go_to_line_row,
-				state.first().line());
+	// The words stand over the button where a word would not fit beside it.
+	private static boolean fitHint(@NonNull FittingLinearLayout foot) {
+		TextView hint = (TextView) foot.getChildAt(0);
+		View adjust = foot.getChildAt(1);
+		float widest = 0;
+		for (String word : hint.getText().toString().split(" ")) {
+			widest = Math.max(widest, hint.getPaint().measureText(word));
+		}
+		boolean over = adjust.getVisibility() == View.VISIBLE &&
+				hint.getVisibility() == View.VISIBLE &&
+				widest + hint.getPaddingLeft() + hint.getPaddingRight() >
+						foot.getMeasuredWidth() - foot.getPaddingLeft() -
+								foot.getPaddingRight() -
+								adjust.getMeasuredWidth();
+		int orientation = over ? LinearLayout.VERTICAL
+				: LinearLayout.HORIZONTAL;
+		if (foot.getOrientation() == orientation) {
+			return false;
+		}
+		foot.setOrientation(orientation);
+		foot.setGravity(over ? Gravity.END : Gravity.CENTER_VERTICAL);
+		var params = (LinearLayout.LayoutParams) hint.getLayoutParams();
+		params.width = over ? ViewGroup.LayoutParams.MATCH_PARENT : 0;
+		params.weight = over ? 0 : 1;
+		return true;
 	}
 
 	@Override

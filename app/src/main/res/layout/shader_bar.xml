@@ -2,7 +2,7 @@
 <!-- What is open, at the foot: its picture, its name and how it runs, what
 it needs, and the way to the others. The picture itself is SheetPicture's,
 which draws it under the first view here. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<de.markusfisch.android.shadereditor.widget.FittingLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	android:id="@+id/shader_bar"
 	android:layout_width="match_parent"
@@ -77,4 +77,4 @@ which draws it under the first view here. -->
 		app:iconPadding="1dp"
 		app:iconSize="22dp"
 		app:iconTint="?attr/colorOnSurface" />
-</LinearLayout>
+</de.markusfisch.android.shadereditor.widget.FittingLinearLayout>

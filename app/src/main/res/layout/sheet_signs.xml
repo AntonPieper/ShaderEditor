@@ -34,7 +34,7 @@
 			android:insetTop="6dp"
 			android:insetBottom="6dp"
 			android:minHeight="48dp"
-			android:singleLine="true"
+			android:maxLines="1"
 			android:textColor="?attr/colorOnSurface"
 			app:backgroundTint="@color/sheet_disc"
 			app:cornerRadius="18dp"

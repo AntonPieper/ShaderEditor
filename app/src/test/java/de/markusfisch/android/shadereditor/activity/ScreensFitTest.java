@@ -115,7 +115,9 @@ public class ScreensFitTest {
 		FIVE_ERRORS(at -> at.fails(5)),
 		LONG_NAME(at -> {
 			at.intoFolder();
-			at.tap(LONG);
+			// A row cuts the name; what is said of it is whole.
+			at.tap(v -> String.valueOf(v.getContentDescription())
+					.contains(LONG));
 			at.await(() -> at.find(v -> v.getId() == R.id.bar_name &&
 					LONG.contentEquals(((FileNameView) v).getName())));
 			at.fails(1);
@@ -123,7 +125,10 @@ public class ScreensFitTest {
 		TYPING(at -> {
 			at.fails(5);
 			at.typing();
-			at.await(() -> at.find(v -> v.getId() == R.id.bar_tools));
+			// In landscape the tools give way to the code.
+			if (at.portrait) {
+				at.await(() -> at.find(v -> v.getId() == R.id.bar_tools));
+			}
 		}),
 		FULL_SCREEN(at -> {
 			// Its bar asks the window for Android's bars, of which
@@ -658,12 +663,16 @@ public class ScreensFitTest {
 			Rect seen = new Rect();
 			Rect at = new Rect(0, 0, view.getWidth(), view.getHeight());
 			((ViewGroup) root).offsetDescendantRectToMyCoords(view, at);
-			if (at.isEmpty() || !room(root).contains(at) ||
+			// The picture of the sheet reaches behind Android's bars.
+			Rect room = view.getId() == R.id.sheet_picture_tap
+					? new Rect(0, 0, root.getWidth(), root.getHeight())
+					: room(root);
+			if (at.isEmpty() || !room.contains(at) ||
 					!view.getGlobalVisibleRect(seen) ||
 					seen.width() < view.getWidth() ||
 					seen.height() < view.getHeight()) {
 				faults.add("out of reach: " + name(view) + " at " + at +
-						" of " + room(root));
+						" of " + room);
 			}
 		}
 		if (view instanceof ViewGroup group) {

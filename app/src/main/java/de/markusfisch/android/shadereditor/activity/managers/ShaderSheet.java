@@ -363,6 +363,7 @@ final class ShaderSheet {
 				? View.IMPORTANT_FOR_ACCESSIBILITY_YES
 				: View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 		pictureTap.setFocusable(open);
+		pictureTap.setClickable(open);
 	}
 
 	private void showList(boolean shown) {

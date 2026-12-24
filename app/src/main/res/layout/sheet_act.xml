@@ -14,7 +14,7 @@
 		android:id="@+id/act_icon"
 		android:layout_width="24dp"
 		android:layout_height="24dp"
-		android:layout_marginEnd="16dp"
+		android:layout_marginEnd="12dp"
 		android:importantForAccessibility="no" />
 
 	<!-- The value goes under the title where they do not fit in a line. -->
