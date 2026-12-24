@@ -15,6 +15,7 @@ import org.robolectric.util.ReflectionHelpers;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.activity.managers.LibraryAdd;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectFile;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -46,6 +47,7 @@ public final class Screens extends ExternalResource {
 	@Override
 	protected void before() {
 		forgetProjects();
+		forgetShared();
 		forgetAndroid6Frame();
 	}
 
@@ -55,6 +57,7 @@ public final class Screens extends ExternalResource {
 			screen.close();
 		}
 		forgetProjects();
+		forgetShared();
 		forgetAndroid6Frame();
 	}
 
@@ -65,6 +68,18 @@ public final class Screens extends ExternalResource {
 		for (String field : new String[]{"live", "shelf", "examplesId",
 				"examplesName", "libraryId"}) {
 			ReflectionHelpers.setStaticField(Projects.class, field, null);
+		}
+	}
+
+	// A test that shares a text can end before the main thread hears that it
+	// was made. The start of the next screen would wait for that text and
+	// open no file.
+	private static void forgetShared() {
+		ReflectionHelpers.setStaticField(LibraryAdd.class, "asking", 0);
+		ReflectionHelpers.setStaticField(LibraryAdd.class, "copying", false);
+		for (String field : new String[]{"current", "lateAdded",
+				"lateNotice", "lateFailed"}) {
+			ReflectionHelpers.setStaticField(LibraryAdd.class, field, null);
 		}
 	}
 
