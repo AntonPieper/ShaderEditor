@@ -496,7 +496,7 @@ public class NavigationDrawer implements ShaderList {
 			// Once the screen is made, with its views to stand on.
 			handler.post(() -> sayLeft(others.left()));
 		}
-		git = GitFeature.of(activity, projects, gitHost());
+		git = GitFeature.of(activity, holds, gitHost());
 		browser.setGit(git);
 		newButton.setOnClickListener(v -> {
 			if (browser.listing().bar() == Listing.Bar.OPEN_FOLDER) {
