@@ -65,6 +65,10 @@ _Avoid_: Parameter, tweakable
 **Kind**, **Role**, **Language**:
 What a file is (picture, text, other) comes from its bytes; what it does (running shader, pass, texture, include) from who refers to it; what it is written in from its name.
 
+**GLSL Version**:
+The version of GLSL ES a program says in its `#version`: 1.00 without one, 3.00, 3.10 or 3.20. It asks for that much OpenGL ES of the device. Each pass has its own; the two files of a pass with a vertex shader share one.
+_Avoid_: Language level, language (which is GLSL itself, from a file's name)
+
 **Target**:
 The output texture of a Pass File, configured by `#pragma se pass`: scale or size, the mip levels it draws, and how the Running Shader is scaled to the screen.
 _Avoid_: Render target when you mean the Running Shader
