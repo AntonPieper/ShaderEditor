@@ -15,7 +15,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -78,6 +77,12 @@ final class FolderActions {
 	interface Chosen {
 		void use(@NonNull FolderChooser chooser, @NonNull Level level,
 				@NonNull String name);
+	}
+
+	/** The line of a deletion about who reads what goes. */
+	private interface Uses {
+		@Nullable
+		CharSequence of(@NonNull OpenProject.Readers readers);
 	}
 
 	private final Activity activity;
@@ -560,7 +565,7 @@ final class FolderActions {
 	// only once that was told, or that it is not known.
 	private void question(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder,
-			@NonNull Function<OpenProject.Readers, CharSequence> uses) {
+			@NonNull Uses uses) {
 		Reading asked = take(project, path);
 		View view = LayoutInflater.from(activity).inflate(
 				R.layout.dialog_delete, null);
@@ -611,7 +616,7 @@ final class FolderActions {
 						: null);
 			}
 			if (asked.told != null) {
-				say(used, uses.apply(asked.told));
+				say(used, uses.of(asked.told));
 			} else if (asked.beyond) {
 				// Read no further: the person is told it is not known.
 				asked.wanted = false;
