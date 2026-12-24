@@ -668,6 +668,9 @@ final class FolderSource {
 				project.used().isEmpty() && !project.reads(runs)
 				? runs.toString()
 				: null;
+		if (readsBelow()) {
+			holdings.setOpened(folders.opened());
+		}
 		List<Listing.Section> sections = FolderListing.sections(
 				new FolderListing.Facts(in, order, reading.called(path,
 						Kept.of(key).called), pictures,
@@ -1036,9 +1039,10 @@ final class FolderSource {
 	}
 
 	private void readBelow() {
-		Boolean follows = rereads.due(readsBelow());
-		if (follows != null) {
-			contents.read(project, () -> hold(null, follows));
+		Integer walk = rereads.due(readsBelow());
+		if (walk != null) {
+			contents.read(project,
+					() -> hold(null, rereads.follows(walk)));
 		}
 	}
 
