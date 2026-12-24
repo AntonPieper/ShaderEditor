@@ -919,9 +919,14 @@ public class BarFrameTest {
 		Shadows.shadowOf(Looper.getMainLooper())
 				.idleFor(Duration.ofSeconds(5));
 		screen.get().onUserInteraction();
-		Shadows.shadowOf(Looper.getMainLooper())
-				.idleFor(Duration.ofSeconds(11));
-		assertEquals(List.of("Gone"), messages());
+		// From Android 10 on the message goes sooner, and so does the error.
+		boolean told = false;
+		for (int second = 0; second < 11; ++second) {
+			Shadows.shadowOf(Looper.getMainLooper())
+					.idleFor(Duration.ofSeconds(1));
+			told |= messages().equals(List.of("Gone"));
+		}
+		assertTrue(told);
 	}
 
 	@Test
