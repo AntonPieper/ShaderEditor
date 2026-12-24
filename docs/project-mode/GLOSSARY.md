@@ -111,3 +111,50 @@ _Avoid_: Imported shader, shared shader
 ## Retired terms
 
 The June 2026 design used these. They do not exist in the current contract: Pass ID, Asset ID, Asset Sidecar, Global Texture, Include Root, Shared Include Root, Vendored Include File, Texture Binding. The October 2026 contract used Legacy Adapter; it was replaced by the Converter.
+
+## Words in the app's languages
+
+One word per thing in every translation. German says "du"; words of GLSL and Git that developers use in English stay as they are (Shader, Uniform, Pass, Commit, Pull).
+
+| English | de | ru | uk | zh | zh-rTW |
+|---|---|---|---|---|---|
+| shader | Shader | шейдер | шейдер | 着色器 | 著色器 |
+| uniform | Uniform | uniform | uniform | uniform | uniform |
+| pass | Pass | проход | прохід | 通道 | 通道 |
+| input (of a pass) | Eingang | вход | вхід | 输入 | 輸入 |
+| frame | Frame | кадр | кадр | 帧 | 影格 |
+| picture (what is drawn) | Bild | картинка | картинка | 画面 | 畫面 |
+| image (a file) | Bild | изображение | зображення | 图片 | 圖片 |
+| texture | Textur | текстура | текстура | 纹理 | 紋理 |
+| library | Bibliothek | библиотека | бібліотека | 库 | 函式庫 |
+| folder | Ordner | папка | папка | 文件夹 | 資料夾 |
+| file | Datei | файл | файл | 文件 | 檔案 |
+| wallpaper | Hintergrundbild | обои | шпалери | 壁纸 | 桌布 |
+| run | ausführen | запустить | запустити | 运行 | 執行 |
+| look up | Doku | справка | довідка | 查阅 | 查詢 |
+| open | öffnen | открыть | відкрити | 打开 | 開啟 |
+| save | speichern | сохранить | зберегти | 保存 | 儲存 |
+| copy | Kopie | копия | копія | 副本 | 副本 |
+| delete | löschen | удалить | видалити | 删除 | 刪除 |
+| remove | entfernen | убрать | прибрати | 移除 | 移除 |
+| add | hinzufügen | добавить | додати | 添加 | 新增 |
+| insert | einfügen | вставить | вставити | 插入 | 插入 |
+| create | erstellen | создать | створити | 创建 | 建立 |
+| undo | rückgängig | отменить | скасувати | 撤销 | 復原 |
+| redo | wiederholen | повторить | повторити | 重做 | 重做 |
+| replace | ersetzen | заменить | замінити | 替换 | 取代 |
+| settings | Einstellungen | настройки | налаштування | 设置 | 設定 |
+| preview | Vorschau | предпросмотр | перегляд | 预览 | 預覽 |
+| error | Fehler | ошибка | помилка | 错误 | 錯誤 |
+| warning | Warnung | предупреждение | попередження | 警告 | 警告 |
+| example | Beispiel | пример | приклад | 示例 | 範例 |
+| Explore | Entdecken | Обзор | Огляд | 探索 | 探索 |
+| Community | Community | Сообщество | Спільнота | 社区 | 社群 |
+| drawer | Seitenleiste | боковая панель | бічна панель | 侧边栏 | 側邊欄 |
+| line | Zeile | строка | рядок | 行 | 行 |
+| quality | Qualität | качество | якість | 画质 | 畫質 |
+| read-only | schreibgeschützt | только для чтения | лише для читання | 只读 | 唯讀 |
+| Adjust (the author's controls) | Anpassen | Настроить | Налаштувати | 调整 | 調整 |
+| Tune (a number in the code) | justieren | подобрать | підібрати | 微调 | 微調 |
+| uses (of a name) | Verwendungen | использования | використання | 使用处 | 使用處 |
+| phone, device | Gerät | телефон, устройство | телефон, пристрій | 手机、设备 | 手機、裝置 |

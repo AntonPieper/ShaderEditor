@@ -29,6 +29,11 @@ public class DrawerWordsTest {
 			"nav_image_size", "nav_size_bytes", "nav_size_kilobytes",
 			"nav_size_megabytes", "nav_size_gigabytes");
 
+	// German says these as English does.
+	private static final Set<String> SAME_GERMAN = Set.of("nav_community",
+			"nav_name", "nav_new_shader", "nav_kind_shader",
+			"nav_holds_shaders");
+
 	// What the drawer is made of: whatever these name, it shows, beside
 	// the strings named for it.
 	private static final String[] CLASSES = {"activity/managers/AboutMenu",
@@ -57,11 +62,12 @@ public class DrawerWordsTest {
 		Set<String> shown = shown();
 		Map<String, String> english = words("values", shown);
 		List<String> left = new ArrayList<>();
-		for (String language : List.of("ru", "uk", "zh", "zh-rTW")) {
+		for (String language : List.of("de", "ru", "uk", "zh", "zh-rTW")) {
 			Map<String, String> said = words("values-" + language, shown);
 			english.forEach((name, word) -> {
 				String there = said.get(name);
-				if (!SAME.contains(name) &&
+				if (!SAME.contains(name) && !(language.equals("de") &&
+						SAME_GERMAN.contains(name)) &&
 						(there == null || there.equals(word))) {
 					left.add(language + " " + name);
 				}
@@ -75,7 +81,7 @@ public class DrawerWordsTest {
 	public void theHeadingOfTheNewestIsNotTheWordForCreating()
 			throws Exception {
 		Set<String> two = Set.of("nav_new_heading", "nav_create");
-		for (String language : List.of("ru", "uk", "zh", "zh-rTW")) {
+		for (String language : List.of("de", "ru", "uk", "zh", "zh-rTW")) {
 			Map<String, String> said = words("values-" + language, two);
 			assertNotEquals(language, said.get("nav_create"),
 					said.get("nav_new_heading"));

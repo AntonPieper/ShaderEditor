@@ -22,7 +22,7 @@ public class ConflictWordsTest {
 	// changed does not say it was not the app.
 	@Test
 	public void noLanguageSaysWhoChangedAFile() {
-		for (String language : new String[]{"en", "ru", "uk", "zh-rCN",
+		for (String language : new String[]{"en", "de", "ru", "uk", "zh-rCN",
 				"zh-rTW"}) {
 			RuntimeEnvironment.setQualifiers(language);
 			Context context = RuntimeEnvironment.getApplication();
