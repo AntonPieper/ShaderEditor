@@ -40,7 +40,10 @@ final class CameraSource implements UniformSource {
 			return;
 		}
 		reopen();
-		unwatch = sources.sensors().watchScreenTurn(turn::record);
+		// The watch tells of the default display: the camera's rotation is
+		// that of the host's, which may be another.
+		unwatch = sources.sensors().watchScreenTurn(
+				ignored -> turn.record(host.screenTurn()));
 	}
 
 	@Override

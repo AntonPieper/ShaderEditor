@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.hardware.AbstractListener;
@@ -395,10 +396,12 @@ public class SensorSourcesTest {
 		assertTrue(device.watching.isEmpty());
 	}
 
-	// The surface keeps its size from one landscape to the other.
+	// The surface keeps its size from one landscape to the other. The host
+	// is on another display than the default one, which the watch tells of.
 	@Test
 	public void theCameraTakesATurnWithoutANewSurface() {
 		var device = new Device();
+		var hostTurn = new AtomicInteger(Surface.ROTATION_90);
 		var sources = new UniformSources(new EngineHost() {
 			@NonNull
 			@Override
@@ -424,12 +427,19 @@ public class SensorSourcesTest {
 					throw new UnsupportedOperationException();
 				};
 			}
+
+			@Override
+			public int screenTurn() {
+				return hostTurn.get();
+			}
 		}, device);
-		sources.setDeviceRotation(Surface.ROTATION_0);
+		sources.setDeviceRotation(Surface.ROTATION_90);
 		sources.start(CameraSource.KEY);
 		sources.update(1L);
-		device.watching.get(0).onTurn(Surface.ROTATION_270);
-		assertEquals(Surface.ROTATION_0, sources.getDeviceRotation());
+		assertEquals(Surface.ROTATION_90, sources.getDeviceRotation());
+		hostTurn.set(Surface.ROTATION_270);
+		device.watching.get(0).onTurn(Surface.ROTATION_0);
+		assertEquals(Surface.ROTATION_90, sources.getDeviceRotation());
 		sources.update(2L);
 		assertEquals(Surface.ROTATION_270, sources.getDeviceRotation());
 		sources.stop();
