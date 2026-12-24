@@ -80,6 +80,18 @@
 	<string name="git_not_committed">Коміт не створено: %s</string>
 	<string name="git_folder_gone">папки більше немає</string>
 	<string name="git_changed_meanwhile">файли тим часом змінилися. Перегляньте список ще раз</string>
+	<plurals name="git_commit_files">
+		<item quantity="one">Коміт: %d файл</item>
+		<item quantity="few">Коміт: %d файли</item>
+		<item quantity="many">Коміт: %d файлів</item>
+		<item quantity="other">Коміт: %d файлу</item>
+	</plurals>
+	<plurals name="git_waiting">
+		<item quantity="one">%d коміт не надіслано</item>
+		<item quantity="few">%d коміти не надіслано</item>
+		<item quantity="many">%d комітів не надіслано</item>
+		<item quantity="other">%d коміту не надіслано</item>
+	</plurals>
 	<plurals name="git_more_files">
 		<item quantity="one">Ще %d файл</item>
 		<item quantity="few">Ще %d файли</item>
