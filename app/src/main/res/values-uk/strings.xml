@@ -389,7 +389,7 @@
 	<string name="nav_other_failed">%s зараз не завантажується</string>
 	<string name="nav_pictures">Картинки</string>
 	<string name="nav_list">Список</string>
-	<string name="nav_recent">Нещодавні</string>
+	<string name="nav_recent">Нещодавно відкриті</string>
 	<string name="nav_all_link">Усі %d</string>
 	<string name="nav_all_link_spoken">Шейдери: %s</string>
 	<string name="nav_all_shaders">Усі шейдери</string>

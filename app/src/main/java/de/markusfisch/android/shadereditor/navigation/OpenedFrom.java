@@ -126,6 +126,17 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 			@NonNull List<Row> rows, @NonNull List<Row> mounts,
 			@Nullable Latest latest, boolean explore,
 			@NonNull String folder, @Nullable String called) {
+		return tapped(item, shown, rows, mounts, latest, explore, folder,
+				called, List.of());
+	}
+
+	/** As above, where Recent begins with what was opened. */
+	@Nullable
+	public static OpenedFrom tapped(@NonNull Item item, @NonNull Level shown,
+			@NonNull List<Row> rows, @NonNull List<Row> mounts,
+			@Nullable Latest latest, boolean explore,
+			@NonNull String folder, @Nullable String called,
+			@NonNull List<LastOpened> opened) {
 		Row row = item.row();
 		if (row == null) {
 			return null;
@@ -142,8 +153,11 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 		boolean recent = item.link() != null;
 		if (latest != null && (shown.isAll() || recent)) {
 			List<Entry> all = new ArrayList<>();
-			for (Contents.Entry entry : latest.all()) {
-				all.add(new Entry(shown.key(), entry.path()));
+			for (LastOpened one : LastOpened.order(
+					shown.isAll() ? List.of() : opened, latest.all(),
+					shown.key())) {
+				all.add(new Entry(one.from() == null ? shown.key()
+						: one.key(), one.path()));
 			}
 			return of(shown.isAll() ? Kind.ALL : Kind.RECENT, null, all, at);
 		}
