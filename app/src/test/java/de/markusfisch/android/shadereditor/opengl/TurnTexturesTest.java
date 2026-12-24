@@ -653,7 +653,8 @@ public class TurnTexturesTest {
 				for (int apart = 0; apart < 2; ++apart) {
 					var device = new Device();
 					var runtime = PlanRuntime.link(device, new PlanShader(
-							preparation, 1f, "fix"), ALL, new ArrayList<>());
+							preparation, 1f, "fix"), null, ALL,
+							() -> false, new ArrayList<>());
 					assertNotNull(name, runtime);
 					runtime.createTargets(1080, 2400, new ArrayList<>());
 					if (apart > 0) {

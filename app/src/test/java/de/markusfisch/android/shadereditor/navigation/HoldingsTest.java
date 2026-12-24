@@ -69,6 +69,43 @@ public class HoldingsTest {
 				read(items.toArray(new String[0])).of("in").entries.size());
 	}
 
+	// However much else it holds; its files are not read for it.
+	@Test
+	public void aFolderWithAFileOfItsNameIsALibrary() {
+		Contents contents = read("lib/", "lib/noise/", "lib/noise/noise.glsl 1",
+				"glow/", "glow/glow.glsl 1", "glow/main.frag 2",
+				"many/", "many/many.glsl 1", "many/a.frag 2",
+				"many/b.frag 3");
+		pictures.put("glow/main.frag", new byte[]{1});
+		hold(contents, "lib", "lib/noise", "glow", "many");
+		for (String folder : new String[]{"lib/noise", "glow", "many"}) {
+			assertEquals(folder, "Library", row(folder).picture().under());
+			assertEquals(folder, Row.Picture.Icon.LIBRARY,
+					row(folder).picture().icon());
+		}
+		assertEquals("Library", row("lib/noise").detail());
+		assertEquals("Library \u00b7 b.frag, a.frag", row("many").detail());
+		// Its picture stays; the icon is then its mark only.
+		assertEquals(List.of("glow/main.frag"), shown("glow"));
+		// What only holds libraries is none.
+		assertEquals("1 files", row("lib").picture().under());
+	}
+
+	// The name exactly, as <glow/glow.glsl> asks for it, and directly.
+	@Test
+	public void aFileOfAnotherNameMakesNoLibrary() {
+		Contents contents = read("glow/", "glow/Glow.glsl 1",
+				"glow/glow.frag 1", "glow/sub/", "glow/sub/glow.glsl 1",
+				"clouds-2/", "clouds-2/clouds.glsl 1", "x/", "x/x.glsl/",
+				"glow.glsl 1");
+		hold(contents, "glow", "glow/sub", "clouds-2", "x");
+		for (String folder : new String[]{"glow", "glow/sub", "clouds-2",
+				"x"}) {
+			assertEquals(folder, Row.Picture.Icon.FOLDER,
+					row(folder).picture().icon());
+		}
+	}
+
 	@Test
 	public void itShowsThePicturesOfTheFourChangedLast() {
 		for (int i = 1; i <= 7; ++i) {

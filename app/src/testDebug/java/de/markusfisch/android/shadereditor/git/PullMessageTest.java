@@ -30,6 +30,7 @@ import java.util.function.BooleanSupplier;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
+import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -53,7 +54,8 @@ public class PullMessageTest {
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
 		Projects projects = new Projects(activity);
-		DrawerGit git = DrawerGit.attach(activity, projects,
+		DrawerGit git = DrawerGit.attach(activity,
+				new ProjectHolds(new ProjectHolds.Shared(projects, 0)),
 				new GitDrawer.Host() {
 					@Override
 					public void goTo(Level level) {

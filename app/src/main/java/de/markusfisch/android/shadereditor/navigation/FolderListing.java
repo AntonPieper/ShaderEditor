@@ -85,6 +85,9 @@ public final class FolderListing {
 		/** "7 files", of one shader, or where there is no shader. */
 		String holdsFiles(int count);
 
+		/** The line of a folder that is a library, whatever it holds. */
+		String library();
+
 		/** Of one without a file. */
 		String holdsNothing();
 

@@ -127,8 +127,6 @@ public class ScreenModelTest {
 		holds.end();
 		holds.look("examples", opened -> {
 		});
-		holds.open("examples", opened -> {
-		});
 	}
 
 	// Also of a project that is not the one shown, which the drawer holds.
