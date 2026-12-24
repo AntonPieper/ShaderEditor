@@ -204,7 +204,8 @@ public class ScreensFitTest {
 			at.await(() -> at.find(v -> v.getId() == R.id.replace_field));
 		}),
 		RENAME(at -> {
-			at.definition("fbm(float");
+			State.LOOK.way.go(at);
+			at.tapId(R.id.look_edit);
 			at.await(() -> at.find(v -> v instanceof CodeView &&
 					text((CodeView) v).contains("float fbm(")));
 			at.settle();
