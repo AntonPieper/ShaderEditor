@@ -483,11 +483,7 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	}
 
 	void refocus(boolean keyboard) {
-		if (view.isAttachedToWindow() && view.requestFocus() && keyboard) {
-			SoftKeyboard.showAgain(view);
-		} else {
-			SoftKeyboard.releaseRoom(view);
-		}
+		SoftKeyboard.refocus(view, keyboard);
 	}
 
 	// The names of the parameters of the last function asked for, form

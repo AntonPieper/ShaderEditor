@@ -61,7 +61,7 @@ public class RoomBehindSheetTest {
 	// Robolectric has none to be open.
 	@Implements(SoftKeyboard.class)
 	public static class Keyboard {
-		static boolean open;
+		public static boolean open;
 
 		@Implementation
 		protected static boolean isOpen(View view) {
@@ -72,8 +72,8 @@ public class RoomBehindSheetTest {
 	@Implements(InputMethodManager.class)
 	public static class Input extends ShadowInputMethodManager {
 		// What it answers when the keyboard is asked for.
-		static int result;
-		static int asked;
+		public static int result;
+		public static int asked;
 
 		@Implementation
 		protected boolean showSoftInput(View view, int flags,
@@ -152,7 +152,7 @@ public class RoomBehindSheetTest {
 		frame();
 	}
 
-	private static WindowInsets insets(int keyboard) {
+	public static WindowInsets insets(int keyboard) {
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
 			// As Android 6 sends them, the keyboard in the system's. Those a
 			// builder makes there count as consumed, and no child sees them.

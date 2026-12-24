@@ -30,6 +30,9 @@ public interface ShaderScreen {
 		// Pick it if it is not picked, else say it is set.
 		void showWallpaper();
 
+		// Something of the open project changed: the menu may say it.
+		void projectChanged();
+
 		void clearErrors();
 
 		// Whether Back has a page to show again: it asks goBack.

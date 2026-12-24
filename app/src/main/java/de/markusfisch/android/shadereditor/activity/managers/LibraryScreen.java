@@ -72,6 +72,7 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.DocsSheet;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.ControlPanel;
+import de.markusfisch.android.shadereditor.widget.LookSheet;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NumberDialog;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
@@ -197,6 +198,9 @@ public final class LibraryScreen implements ShaderScreen {
 	@Nullable
 	private AlertDialog importQuestion;
 	private boolean asksImportAgain;
+	// The file shown over the one in the editor, or null.
+	@Nullable
+	private LookSheet look;
 	private TuningBar tuningBar;
 	// What showed before tuning.
 	private boolean codeBeforeTuning;
@@ -319,6 +323,14 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void look(@NonNull LookSheet.Place place,
+							@NonNull OpenProject project,
+							@NonNull Document document,
+							@Nullable String note) {
+						showLook(place, project, document, note);
+					}
+
+					@Override
 					public void lookUp(@NonNull DocsSheet.Content content) {
 						editorFragment.lookUp(content);
 					}
@@ -327,6 +339,11 @@ public final class LibraryScreen implements ShaderScreen {
 					public void open(@NonNull ProjectPath path, int line,
 							int column) {
 						files.openAt(path, line, column);
+					}
+
+					@Override
+					public int asked() {
+						return files.asked();
 					}
 
 					@Override
@@ -476,6 +493,7 @@ public final class LibraryScreen implements ShaderScreen {
 										given.run();
 										return;
 									}
+									runs(picture);
 									shaderViewManager.setSpeed(speed);
 									// What another folder showed never stays when this fails.
 									shaderViewManager.setPlan(
@@ -863,6 +881,8 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onDestroy() {
+		model.setLooked(look != null ? look.place() : null);
+		closeLook();
 		Bundle left = new Bundle();
 		onSaveInstanceState(left);
 		model.setLeft(left);
@@ -1592,6 +1612,11 @@ public final class LibraryScreen implements ShaderScreen {
 		editorFragment.clearError();
 	}
 
+	// The run's answer is made before the sheet is.
+	private void runs(@NonNull Object picture) {
+		passes.runs(picture);
+	}
+
 	// ▶ goes wherever it stands.
 	private void showNothing() {
 		// What was to run draws nothing then, nor tells that it failed.
@@ -1631,6 +1656,7 @@ public final class LibraryScreen implements ShaderScreen {
 					drawing ? project.running() : null, used,
 					project.madeAs(), project.version());
 		}
+		host.projectChanged();
 	}
 
 	// Then show the file the library showed last.
@@ -2035,6 +2061,10 @@ public final class LibraryScreen implements ShaderScreen {
 				file.setDrawing(drawing);
 				showOpen();
 				settlePasses(file);
+				LookSheet.Place looked = model.takeLooked();
+				if (looked != null) {
+					links.look(looked, null);
+				}
 				// The last build's, until the next one reports; that runs where the
 				// picture runs behind the code.
 				editorFragment.keepErrors(file.getProject().diagnostics(),
@@ -2043,6 +2073,31 @@ public final class LibraryScreen implements ShaderScreen {
 				onChanged();
 				askToImportAgain();
 				placeAdded();
+			}
+
+			// The list the file was opened from goes on under the new names,
+			// and the file shown again under its own keeps it. A folder's
+			// list that the file was moved out of is its list no more.
+			@Override
+			public void onRenamed(@NonNull String key,
+					@NonNull ProjectPath from, @NonNull ProjectPath to,
+					@NonNull ProjectPath now) {
+				if (listFrom == null || !(open instanceof ProjectFile shown)) {
+					return;
+				}
+				listFrom = listFrom.renamed(key, from.toString(),
+						to.toString());
+				if (!listFrom.entries().contains(
+						new OpenedFrom.Entry(key, now.toString()))) {
+					listFrom = null;
+				}
+				drawer.setCameFrom(listFrom);
+				if (!now.equals(shown.getPath())) {
+					listAsked = listFrom;
+					listAskedFor = key + "/" + now;
+				} else if (listFrom != null) {
+					steps.follow(listFrom);
+				}
 			}
 
 			// What comes next is the library's last shader, until there is a screen
@@ -2363,6 +2418,7 @@ public final class LibraryScreen implements ShaderScreen {
 	// so (NAVIGATION 6.7). While the start has not shown a file yet the
 	// cover is empty: nothing is typed into nowhere, and nothing runs.
 	private void showOpen() {
+		closeLook();
 		boolean text = open.hasText();
 		if (open instanceof ProjectFile file) {
 			links.show(file.getProject(), file.getPath());
@@ -2403,6 +2459,44 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 		}
 		showOpenTitle();
+	}
+
+	private void showLook(@NonNull LookSheet.Place place,
+			@NonNull OpenProject project, @NonNull Document document,
+			@Nullable String note) {
+		CodeView code = editorFragment.findableCode();
+		if (code == null) {
+			return;
+		}
+		ProjectPath path = place.path();
+		String folder = path.getFolder();
+		String name = project.name();
+		boolean keyboard = place.keyboard() || SoftKeyboard.takesRoom(code);
+		if (look != null) {
+			// Asked twice: this one takes over its keyboard and the room.
+			keyboard |= look.place().keyboard();
+			look.close();
+		}
+		boolean returns = keyboard;
+		look = new LookSheet(activity, new LookSheet.Place(path,
+				place.marked(), place.line(), place.column(), place.scroll(),
+				returns), document.text(), project.syntax(path),
+				folder.isEmpty() && name != null ? name : folder,
+				project.unsaved().contains(path), links::edit);
+		look.setOnDismiss(() -> {
+			look = null;
+			code.post(() -> SoftKeyboard.refocus(code, returns));
+		});
+		SoftKeyboard.holdRoom(code);
+		look.show(note);
+	}
+
+	private void closeLook() {
+		if (look != null) {
+			look.close();
+			look = null;
+			SoftKeyboard.releaseRoom(activity.getWindow().getDecorView());
+		}
 	}
 
 	// The code of what is shown now, hidden or not, and what the eye
