@@ -120,7 +120,7 @@ public final class StateActions implements FullScreen.Saving {
 		private Answer answer;
 		private boolean told = true;
 		@Nullable
-		private StateActions screen;
+		StateActions screen;
 		final StateOpening.Kept opening = new StateOpening.Kept();
 
 		void answer(@NonNull Answer answer) {
@@ -554,7 +554,7 @@ public final class StateActions implements FullScreen.Saving {
 		}
 	}
 
-	/** A copy is asked for, by whomever: it takes no other's state along. */
+	/** A copy is asked for, by whomever, or failed: no other's state goes. */
 	void copying() {
 		model.carried = null;
 	}
@@ -575,7 +575,11 @@ public final class StateActions implements FullScreen.Saving {
 
 	/** The plan of running of file was set: a copy goes on as it was. */
 	void ran(@NonNull ProjectFile file, @NonNull ProjectPath running) {
-		opening.ran();
+		if (opening.ran(file.getProject().id(), running) && said != null &&
+				action() == R.string.undo) {
+			// It is of the shader before.
+			said.dismiss();
+		}
 		Carried copy = model.carried;
 		if (copy == null || copy.key == null) {
 			return;

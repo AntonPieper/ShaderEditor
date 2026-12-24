@@ -21,8 +21,7 @@ public class OutsideTest {
 				Found.MISSING, null, false, true, null, true));
 		assertEquals(new Outside(Kind.GONE, null), Outside.of(
 				Found.MISSING, null, false, false, null, false));
-		// Kept over no file, or typed after the app deleted it: unsaved
-		// text of no file, which a save creates.
+		// Kept over no file: a save creates it.
 		assertNull(Outside.of(Found.MISSING, null, false, false, null,
 				true));
 	}

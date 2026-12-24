@@ -15,23 +15,26 @@ import java.util.List;
 
 /**
  * What ran in the shaders of one folder before a saved state was opened
- * in them, the last two of each: a file with its picture, beside the
- * folder's pictures in app data, never in the folder, which may be
- * somebody's Git. It is put aside first and is one of the two only once
- * the state has started, so what is refused costs nothing. Only the queue
- * the projects work on changes it. Each may take megabytes and is no text
+ * in them, of each the last two the person had touched and the last one
+ * they had not: a file with its picture, beside the folder's pictures in
+ * app data, never in the folder, which may be somebody's Git. It is put
+ * aside first and is one of them only once the state has started, so what
+ * is refused costs nothing. Only the queue the projects work on changes
+ * it. Each may take megabytes and is no text
  * of a user's: one whose shader is deleted goes with it for good.
  */
 public final class BeforeStates implements PictureStore.Follower {
 	static final String FOLDER = "before";
 	// So many shaders, those opened in last.
 	private static final int MOST = 10;
-	// Of one shader, each a file named by the time it was left.
+	// Of one shader, touched, each a file named by the time it was left.
 	private static final int KEPT = 2;
 	private static final String PATH = "path";
 	private static final String ASIDE = "aside";
 	// Until it is whole: the app may end while it is written.
 	private static final String CUT = "aside.tmp";
+	// Ends the name of one that was not touched.
+	private static final String IDLE = ".idle";
 
 	private final File folder;
 	// The store they follow in, or null for the follower itself.
@@ -52,9 +55,12 @@ public final class BeforeStates implements PictureStore.Follower {
 		return new BeforeStates(store.folder(), store);
 	}
 
-	/** Puts the state source writes, and its picture or null, aside. */
+	/**
+	 * Puts the state source writes, and its picture or null, aside; touched
+	 * is whether the person changed it.
+	 */
 	public void put(ProjectPath shader, ProjectStore.Source source,
-			byte[] picture) throws IOException {
+			byte[] picture, boolean touched) throws IOException {
 		String refused = store.enter();
 		File place = place(shader);
 		if (refused != null || !place.isDirectory() && !place.mkdirs() ||
@@ -63,7 +69,7 @@ public final class BeforeStates implements PictureStore.Follower {
 					: "the app's storage cannot be written");
 		}
 		File cut = new File(place, CUT);
-		File aside = new File(place, ASIDE);
+		File aside = new File(place, touched ? ASIDE : ASIDE + IDLE);
 		try {
 			try (var out = new DataOutputStream(new FileOutputStream(cut))) {
 				out.writeInt(picture != null ? picture.length : 0);
@@ -77,6 +83,7 @@ public final class BeforeStates implements PictureStore.Follower {
 					!(aside.delete() && cut.renameTo(aside))) {
 				throw new IOException("the app's storage cannot be written");
 			}
+			new File(place, touched ? ASIDE + IDLE : ASIDE).delete();
 		} catch (IOException | RuntimeException | Error e) {
 			drop(shader);
 			throw e;
@@ -85,29 +92,36 @@ public final class BeforeStates implements PictureStore.Follower {
 
 	/**
 	 * What was put aside, if anything, is what ran before in shader. It
-	 * takes the place of the one left at opened, which runs now, or of the
-	 * oldest.
+	 * takes the place of the oldest that was touched as it was, or not. The
+	 * one left at opened, which runs now, stays and does not count this
+	 * time: the app may end before what runs is put aside.
 	 *
 	 * @return when it was left, or 0
 	 */
 	public long take(ProjectPath shader, long opened) {
 		File place = stored(shader);
-		File aside = place != null ? new File(place, ASIDE) : null;
-		if (aside == null || !aside.isFile()) {
+		if (place == null) {
+			return 0;
+		}
+		boolean touched = new File(place, ASIDE).isFile();
+		String end = touched ? "" : IDLE;
+		File aside = new File(place, ASIDE + end);
+		if (!aside.isFile()) {
 			return 0;
 		}
 		List<Long> before = left(place);
 		// The clock may have been set back.
 		long now = Math.max(System.currentTimeMillis(),
 				before.isEmpty() ? 1 : before.get(0) + 1);
-		if (!aside.renameTo(state(place, now))) {
+		if (!aside.renameTo(new File(place, now + end))) {
 			return 0;
 		}
-		if (before.remove(opened)) {
-			state(place, opened).delete();
-		}
-		for (int i = KEPT - 1; i < before.size(); ++i) {
-			state(place, before.get(i)).delete();
+		int free = touched ? KEPT - 1 : 0;
+		for (long left : before) {
+			File state = new File(place, left + end);
+			if (left != opened && state.isFile() && --free < 0) {
+				state.delete();
+			}
 		}
 		File[] all = folder.listFiles();
 		if (all != null && all.length > MOST) {
@@ -125,6 +139,7 @@ public final class BeforeStates implements PictureStore.Follower {
 		if (place != null) {
 			new File(place, CUT).delete();
 			new File(place, ASIDE).delete();
+			new File(place, ASIDE + IDLE).delete();
 		}
 	}
 
@@ -139,7 +154,8 @@ public final class BeforeStates implements PictureStore.Follower {
 		String[] names = place.list();
 		for (String name : names != null ? names : new String[0]) {
 			try {
-				left.add(Long.parseLong(name));
+				left.add(Long.parseLong(name.endsWith(IDLE) ? name.substring(
+						0, name.length() - IDLE.length()) : name));
 			} catch (NumberFormatException e) {
 				// Another file of ours.
 			}
@@ -154,7 +170,8 @@ public final class BeforeStates implements PictureStore.Follower {
 	}
 
 	private static File state(File place, long left) {
-		return new File(place, Long.toString(left));
+		File touched = new File(place, Long.toString(left));
+		return touched.isFile() ? touched : new File(place, left + IDLE);
 	}
 
 	public byte[] picture(ProjectPath shader, long left) {

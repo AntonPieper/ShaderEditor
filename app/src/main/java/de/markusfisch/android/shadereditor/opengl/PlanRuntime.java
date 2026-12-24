@@ -1188,24 +1188,33 @@ final class PlanRuntime implements ShaderSwap.Build {
 	}
 
 	// GL thread. The pasts of the frame drawn last, none for a shader
-	// without; refused when this device cannot read one back.
+	// without; refused when this device cannot read one back. Paused, the
+	// pictures of the other passes too: what they were drawn from may be
+	// gone when they are shown again, as a camera's frame is.
 	@NonNull
 	List<ShaderState.Past> capturePasts(boolean paused)
 			throws StateRefused {
+		if (paused) {
+			keepPicture();
+		}
 		var pasts = new ArrayList<ShaderState.Past>();
 		for (int pass : schedule.frame) {
-			if (!schedule.carries(pass)) {
+			boolean carried = schedule.carries(pass);
+			if (!carried && !paused) {
 				continue;
 			}
 			var target = targets[pass];
 			var completed = target.read(true);
-			boolean held = paused || clocks[pass] != null && clocks[pass].fps > 0;
+			boolean held = carried && (paused ||
+					clocks[pass] != null && clocks[pass].fps > 0);
 			var older = held && completed != null ? target.read(false) : null;
-			if (completed == null || held && older == null) {
+			if (completed != null && (!held || older != null)) {
+				pasts.add(new ShaderState.Past(fileOf(pass), target.size(),
+						target.formats(), target.read(), completed, older,
+						carried));
+			} else if (carried) {
 				throw StateRefused.device();
 			}
-			pasts.add(new ShaderState.Past(fileOf(pass), target.size(),
-					target.formats(), target.read(), completed, older));
 		}
 		return pasts;
 	}
@@ -1228,7 +1237,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	StateRefused refuses(@NonNull List<ShaderState.Past> pasts) {
 		var left = new HashMap<ProjectPath, ShaderState.Past>();
 		for (var past : pasts) {
-			left.put(past.file(), past);
+			if (past.carried()) {
+				left.put(past.file(), past);
+			}
 		}
 		for (int pass : schedule.frame) {
 			if (!schedule.carries(pass)) {
@@ -1239,10 +1250,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			if (past == null || target == null) {
 				return StateRefused.otherShader(fileOf(pass));
 			}
-			if (!past.size().equals(target.size()) ||
-					!past.formats().equals(target.formats()) ||
-					past.locations() != target.read() ||
-					past.levels() != target.levels()) {
+			if (!isOf(past, target)) {
 				return StateRefused.otherTarget(past, target,
 						!plan.passes().get(pass).target().isFixed());
 			}
@@ -1251,12 +1259,21 @@ final class PlanRuntime implements ShaderSwap.Build {
 				: StateRefused.otherShader(left.keySet().iterator().next());
 	}
 
+	// Whether past is as large as target and in the same format.
+	private static boolean isOf(@NonNull ShaderState.Past past,
+			@Nullable PassTarget target) {
+		return target != null && past.size().equals(target.size()) &&
+				past.formats().equals(target.formats()) &&
+				past.locations() == target.read() &&
+				past.levels() == target.levels();
+	}
+
 	// GL thread, for a build that takes the state and drew no frame since
 	// its reset. It starts as after a reset, then takes the pasts and the
 	// clocks; the next frame goes on from them. While paused no frame
-	// does, so the passes without a past are drawn here, at the time of
-	// frame, to be presented. False when a past cannot be written: it
-	// starts anew then.
+	// does, so the pictures of the other passes are put back too, and those
+	// that were not taken are drawn here, at the time of frame, to be
+	// presented. False when one cannot be written: it starts anew then.
 	boolean resume(
 			@NonNull ShaderRenderPipeline pipeline,
 			@NonNull ActiveBuiltins builtins,
@@ -1267,12 +1284,19 @@ final class PlanRuntime implements ShaderSwap.Build {
 		update(HostDirective.MICROPHONE, builtins.microphone());
 		update(HostDirective.SOUND, own);
 		initialize(pipeline, builtins, frame);
-		var carried = new HashMap<ProjectPath, PassTarget>();
+		var passes = new HashMap<ProjectPath, Integer>();
 		for (int pass : schedule.frame) {
-			carried.put(fileOf(pass), targets[pass]);
+			passes.put(fileOf(pass), pass);
 		}
+		var written = new boolean[targets.length];
 		for (var past : pasts) {
-			var target = Objects.requireNonNull(carried.get(past.file()));
+			var pass = passes.get(past.file());
+			if (!past.carried() && !(paused && pass != null &&
+					isOf(past, targets[pass]))) {
+				continue;
+			}
+			written[Objects.requireNonNull(pass)] = true;
+			var target = targets[pass];
 			// As a frame leaves them before swapFrame().
 			if (!target.write(past.completed(), false, formats) ||
 					!target.write(past.older() != null ? past.older()
@@ -1299,7 +1323,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		lastBuiltins = builtins;
 		if (paused) {
 			for (int pass : schedule.frame) {
-				if (!schedule.carries(pass)) {
+				if (!written[pass]) {
 					drawPass(pass, 0, builtins, frame);
 				}
 			}

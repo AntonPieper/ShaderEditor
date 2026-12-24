@@ -39,7 +39,7 @@ public interface FileLinks extends HostCompletion.Listing {
 	void point(@Nullable HostCompletion.Named named, int line);
 
 	// Whether the file shown is a shader of a folder that can be changed,
-	// to which an input can be attached; Add input for sampler of it.
+	// to which an input can be attached; Add to shader for sampler of it.
 	boolean canAttachInput();
 
 	void attachInput(@NonNull String sampler);

@@ -464,7 +464,8 @@ public final class ShaderEngine {
 	}
 
 	// GL thread, before the context goes, as when the view pauses: takes
-	// the state of a shader with a past, for a build in the next context.
+	// the state of a shader with a past, or of any while paused, for a build
+	// in the next context.
 	public void keepState() {
 		var build = shaders.current();
 		if (build == null || build.needsFrame()) {
@@ -472,7 +473,7 @@ public final class ShaderEngine {
 		}
 		ShaderState state = null;
 		try {
-			state = state(Long.MAX_VALUE);
+			state = state(Long.MAX_VALUE, paused);
 		} catch (StateRefused e) {
 			// It starts anew.
 		}
@@ -483,6 +484,7 @@ public final class ShaderEngine {
 	// GL thread, between two frames. The state of what draws, for a file
 	// (ShaderStateFile, on another thread), which holds this frame while it
 	// is read back; null for a shader without a past or without a frame.
+	// Paused or not, it holds the same: what a playing one goes on from.
 	@Nullable
 	public ShaderState state() throws StateRefused {
 		return state(ShaderStateFile.most());
@@ -490,6 +492,12 @@ public final class ShaderEngine {
 
 	@Nullable
 	ShaderState state(long most) throws StateRefused {
+		return state(most, false);
+	}
+
+	@Nullable
+	private ShaderState state(long most, boolean paused)
+			throws StateRefused {
 		var build = shaders.current();
 		var revision = shaders.currentRevision();
 		if (build == null || revision == null || build.needsFrame()) {
@@ -1558,6 +1566,8 @@ public final class ShaderEngine {
 			return;
 		}
 		sources.setCameraBinding(build.getCameraBinding());
+		// Before they start: under a pause the new ones open nothing.
+		sources.rest(stands, paused);
 		activeBuiltins = new ActiveBuiltins(device, build, sources);
 		wasStands = stands;
 		wasSourcesPaused = paused;

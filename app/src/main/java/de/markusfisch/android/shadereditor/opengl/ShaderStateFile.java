@@ -199,7 +199,7 @@ public final class ShaderStateFile {
 			var older = data.readBoolean() ? new byte[completed.length][]
 					: null;
 			var past = new ShaderState.Past(file, size, formats, locations,
-					completed, older);
+					completed, older, true);
 			for (int slot = 0; slot < completed.length; ++slot) {
 				bytes += length(past, slot) * past.frames().size();
 			}

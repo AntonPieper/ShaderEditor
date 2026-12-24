@@ -36,10 +36,20 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 	/**
 	 * A file or folder as the listing of its folder tells it: its
 	 * name, when it was changed and how many bytes it has, 0 when not
-	 * told.
+	 * told; and what the folder is called other than that, or null.
 	 */
 	public record Entry(String name, boolean folder, long modified,
-			long size) {
+			long size, String called) {
+		/** An entry called by its name. */
+		public Entry(String name, boolean folder, long modified, long size) {
+			this(name, folder, modified, size, null);
+		}
+
+		/** The name its row shows. */
+		String shown() {
+			return called != null ? called : name;
+		}
+
 		/** An entry of which the listing told no time. */
 		public Entry(String name, boolean folder) {
 			this(name, folder, 0, 0);
@@ -137,6 +147,21 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 	/** Whether what was opened has to be chosen again. */
 	public boolean isLost() {
 		return phase == Phase.LOST_FOLDER || phase == Phase.LOST_FILE;
+	}
+
+	/** The same, its folders called as names says, by path; in is this one. */
+	public Reading called(String in, Map<String, String> names) {
+		if (names.isEmpty()) {
+			return this;
+		}
+		List<Entry> named = new ArrayList<>(entries.size());
+		for (Entry entry : entries) {
+			named.add(entry.folder ? new Entry(entry.name, true,
+					entry.modified, entry.size, names.get(in.isEmpty()
+							? entry.name
+							: in + "/" + entry.name)) : entry);
+		}
+		return new Reading(phase, named, reason, shown, generation);
 	}
 
 	/** Shows the next page of rows. */
@@ -259,7 +284,7 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 		return new Row(path != null ? path + "/" + name : name,
 				kind,
 				Face.of(kind, name, null),
-				name,
+				entry.shown(),
 				null,
 				Math.max(0, entry.modified),
 				entry.folder ? level.enter(name) : null,

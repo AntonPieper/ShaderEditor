@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.DialogInterface;
+import android.os.Looper;
 import android.view.View;
 import android.widget.TextView;
 
@@ -13,6 +14,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.snackbar.Snackbar;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -20,11 +22,13 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -172,66 +176,82 @@ public class StateSwapTest {
 	@Test
 	public void lookingThroughStatesLosesNothing() throws Exception {
 		saveThree();
+		world.states().touched();
 		swap(1, 66);
 		swap(2, 11);
-		swap(3, 12);
-		assertEquals(List.of(66), befores());
+		// It ran on for an hour, or by a tilt.
+		swap(3, 500);
+		assertEquals(List.of(500, 66), befores());
 		assertEquals("Pond 3 opened", world.said());
-		// Undo is the one before, from its file.
 		swapped(13, () -> world.states().act());
-		assertEquals(2, last());
-		assertEquals("Pond 2 opened", world.said());
-		assertEquals(List.of(66), befores());
-		// Nor is Before put aside, until it is touched.
-		swapped(12, () -> world.opening().openBefore(left(0)));
+		assertEquals(500, last());
+		assertEquals("Before opened", world.said());
+		assertEquals(List.of(13, 500, 66), befores());
+		swapped(14, () -> world.opening().openBefore(left(2)));
 		assertEquals(66, last());
-		swap(1, 67);
-		assertEquals(List.of(66), befores());
-		swapped(11, () -> world.states().act());
-		assertEquals(66, last());
-		world.states().touched();
-		swap(1, 68);
-		assertEquals(List.of(68, 66), befores());
+		assertEquals(List.of(14, 66), befores());
 	}
 
 	@Test
 	public void ofWhatWasTouchedTheLastTwoAreKept() throws Exception {
 		saveThree();
+		world.states().touched();
 		swap(1, 66);
 		world.states().touched();
 		swap(2, 11);
 		assertEquals(List.of(11, 66), befores());
-		// The older one swaps with what runs, and the other stays.
+		// The app may end while the one opened runs: it stays.
 		world.states().touched();
 		swapped(12, () -> world.opening().openBefore(left(1)));
 		assertEquals(66, last());
-		assertEquals(List.of(12, 11), befores());
+		assertEquals(List.of(12, 11, 66), befores());
 		world.states().touched();
 		swap(3, 67);
 		assertEquals(List.of(67, 12), befores());
 	}
 
 	@Test
-	public void aStateWhoseFileIsGoneIsPutAside() throws Exception {
+	public void whatHasJustBegunPushesOutNoTouchedOne() throws Exception {
 		saveThree();
+		world.states().touched();
 		swap(1, 66);
-		assertTrue(new File(world.library, SAVED.toString()).delete());
-		swap(2, 11);
-		assertEquals(List.of(11, 66), befores());
+		for (int i = 0; i < 3; ++i) {
+			world.states().touched();
+			world.open("Sea/main.frag");
+			world.open(POND.toString());
+			swap(1, 100 + i);
+		}
+		assertEquals(List.of(102, 66), befores());
 	}
 
 	@Test
-	public void aTurnIsNoTouchButAnEditIs() throws Exception {
+	public void aTurnGoesOnWithATouchedOneAndAnEditBeginsAnew()
+			throws Exception {
 		saveThree();
-		swap(1, 66);
+		world.states().touched();
 		world.turn();
 		world.work();
+		swap(1, 66);
+		world.states().touched();
+		world.states().ran(world.file(), POND);
+		world.states().ran(world.file(), POND);
 		swap(2, 11);
-		assertEquals(List.of(66), befores());
-		world.states().ran(world.file(), POND);
-		world.states().ran(world.file(), POND);
 		swap(3, 12);
 		assertEquals(List.of(12, 66), befores());
+	}
+
+	// Its Undo would do nothing there.
+	@Test
+	public void theAnswerGoesOnceAnotherShaderRuns() {
+		open(SAVED, 66);
+		started();
+		Snackbar said = StateWorld.field(world.states(), "said");
+		assertTrue(said.isShownOrQueued());
+		world.open("Sea/main.frag");
+		// The time it fades for.
+		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+				Duration.ofSeconds(1));
+		assertFalse(said.isShownOrQueued());
 	}
 
 	// Its shader was renamed or deleted, and which is not known.
@@ -301,7 +321,7 @@ public class StateSwapTest {
 	@Test
 	public void whatWasPutAsideIsBeforeAtTheNextStart() throws Exception {
 		world.kept().put(POND, out -> ShaderStateFile.write(States.of(8),
-				"", out), null);
+				"", out), null, true);
 		assertEquals(List.of(), world.kept().left(POND));
 		world.opening().look(() -> {
 		});
@@ -333,7 +353,7 @@ public class StateSwapTest {
 
 	private static File file(File folder) {
 		return folder.listFiles()[0].listFiles((place, name) ->
-				name.matches("\\d+"))[0];
+				name.matches("\\d+\\.idle"))[0];
 	}
 
 	// The swap is asked of the engine, unless it is refused.

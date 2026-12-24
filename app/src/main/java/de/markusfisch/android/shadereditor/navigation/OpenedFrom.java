@@ -118,18 +118,22 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 	 * @param rows   the rows of the level, in the order they stand
 	 * @param latest all shaders by last change, or null when not read
 	 * @param folder the name of the folder opened before
+	 * @param called what the folder of shown is called, or null for its own
+	 *               name
 	 */
 	@Nullable
 	public static OpenedFrom tapped(@NonNull Item item, @NonNull Level shown,
 			@NonNull List<Row> rows, @NonNull List<Row> mounts,
 			@Nullable Latest latest, boolean explore,
-			@NonNull String folder) {
+			@NonNull String folder, @Nullable String called) {
 		Row row = item.row();
 		if (row == null) {
 			return null;
 		}
 		Item.Place at = Item.Place.of(shown, row.key(), mounts);
-		String label = shown.path() != null && !shown.isAll()
+		String label = called != null
+				? called
+				: shown.path() != null && !shown.isAll()
 				? shown.path().substring(shown.path().lastIndexOf('/') + 1)
 				: null;
 		if (explore) {
