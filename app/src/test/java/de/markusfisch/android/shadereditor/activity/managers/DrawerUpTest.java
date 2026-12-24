@@ -4,6 +4,7 @@ import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
@@ -25,7 +26,9 @@ import java.nio.charset.StandardCharsets;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -168,6 +171,52 @@ public class DrawerUpTest {
 		until("its row", () -> lists(browser, "zz"));
 
 		assertNull("the list jumped", row(browser.list(), "zz"));
+	}
+
+	// Its list is not made again for a file nobody sees it come for.
+	@Test
+	public void theClosedDrawerKeepsItsListForAFileInIt() {
+		var screen = screens.build(MainActivity.class).setup().visible();
+		Screens.awaitFirstFile(screen);
+		MainActivity activity = screen.get();
+		Projects projects = new Projects(activity);
+		until("the library", () -> projects.libraryKey() != null);
+		String key = projects.libraryKey();
+		int[] written = {0};
+		for (int i = 0; i < 40; ++i) {
+			write(projects, "f" + (10 + i) + ".frag", written);
+		}
+		until("the files", () -> written[0] == 40);
+		Object library = ReflectionHelpers.getField(activity, "screen");
+		NavigationDrawer drawer =
+				ReflectionHelpers.getField(library, "drawer");
+		NavigationDrawer.Host host =
+				ReflectionHelpers.getField(drawer, "host");
+		FolderBrowser browser =
+				ReflectionHelpers.getField(drawer, "browser");
+		drawer.reread(key);
+		until("the files in the list", () -> lists(browser, "f49.frag"));
+		openFile(library, host, key, "f10.frag");
+		Listing listed = browser.listing();
+
+		openFile(library, host, key, "f49.frag");
+		assertSame(listed, browser.listing());
+
+		DrawerLayout layout = activity.findViewById(R.id.drawer_layout);
+		layout.openDrawer(activity.findViewById(R.id.navigation_drawer));
+		until("the open file in sight", () ->
+				row(browser.list(), "f49") != null);
+		NavigationAdapter adapter = FolderBrowser.adapter(browser.list());
+		assertEquals(adapter.getSelectedPosition(), browser.list()
+				.getChildAdapterPosition(row(browser.list(), "f49")));
+	}
+
+	private static void openFile(Object library, NavigationDrawer.Host host,
+			String key, String name) {
+		host.onOpenFile(key, ProjectPath.of(name), false, null, null);
+		until(name, () -> ReflectionHelpers.getField(library, "open")
+				instanceof ProjectFile file &&
+				file.getPath().toString().equals(name));
 	}
 
 	private static void write(Projects projects, String path, int[] written) {
