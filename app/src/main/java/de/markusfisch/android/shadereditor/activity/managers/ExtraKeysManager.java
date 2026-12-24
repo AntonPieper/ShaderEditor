@@ -231,11 +231,15 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 
 		completions.setLayoutManager(new LinearLayoutManager(
 				activity, RecyclerView.HORIZONTAL, false));
-		completionsAdapter = new CompletionsAdapter((word, typed) -> {
+		completionsAdapter = new CompletionsAdapter(word -> {
 			if (CompletionsAdapter.TAB.equals(word)) {
 				editor.tab();
-			} else {
-				editor.complete(word, typed);
+			} else if (CompletionsAdapter.isKey(word)) {
+				editor.complete(word, 0);
+			} else if (offered.contains(word)) {
+				// By the text now: the strip may still show a word of
+				// before the last letter, or one just put in.
+				editor.complete(word, Math.min(typed, word.length()));
 			}
 		}, editor, projectMode);
 		completions.setAdapter(completionsAdapter);

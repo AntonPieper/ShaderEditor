@@ -621,6 +621,49 @@ public class TypingRowTest {
 		assertTrue(now(), now().contains("}}\n"));
 	}
 
+	// The row takes in what was typed a moment later than the code: its lists
+	// are compared on a thread. So it is clicked here before it does.
+	@Test
+	public void aWordChosenBeforeTheRowTookTheLetterIsWhole()
+			throws Exception {
+		start();
+		type("s");
+		until(() -> inRow("smoothstep(") != null);
+		View word = inRow("smoothstep(");
+		connection().commitText("m", 1);
+		word.performClick();
+		assertTrue(now(), now().contains("\tsmoothstep(\n"));
+	}
+
+	@Test
+	public void aWordTheLetterRuledOutIsNotPutIn() throws Exception {
+		start();
+		type("s");
+		until(() -> inRow("sin(") != null);
+		View word = inRow("sin(");
+		connection().commitText("m", 1);
+		word.performClick();
+		assertTrue(now(), now().contains("\tsm\n"));
+	}
+
+	@Test
+	public void aWordClickedTwiceAtOnceIsPutInOnce() throws Exception {
+		start();
+		for (String[] typed : new String[][]{{"ve", "vec3", "vec3"},
+				{"s", "sin(", "sin("}, {"#inc", "include", "#include"},
+				{"#include \"ot", "other.frag", "#include \"other.frag\""}}) {
+			type(typed[0]);
+			until(() -> inRow(typed[1]) != null);
+			frame();
+			View word = inRow(typed[1]);
+			word.performClick();
+			String once = now();
+			assertTrue(once, once.contains("\t" + typed[2]));
+			word.performClick();
+			assertEquals(once, now());
+		}
+	}
+
 	// What a letter of the keyboard changed takes no tap away, however soon
 	// it comes.
 	@Test
@@ -1147,9 +1190,19 @@ public class TypingRowTest {
 		settle();
 	}
 
-	// The words are compared with those before on a thread.
+	// The words are compared with those before on a thread. What comes later
+	// comes too, as the next analysis: after a slow one it waits, on a clock
+	// that nothing else moves here.
 	private void until(java.util.function.BooleanSupplier shown) {
+		var main = Shadows.shadowOf(Looper.getMainLooper());
 		Screens.until("the row shows it", () -> {
+			frame();
+			if (shown.getAsBoolean()) {
+				return true;
+			}
+			main.idleFor(java.time.Duration.ofMillis(Math.max(0,
+					main.getLastScheduledTaskTime().toMillis() -
+							SystemClock.uptimeMillis())));
 			frame();
 			return shown.getAsBoolean();
 		});

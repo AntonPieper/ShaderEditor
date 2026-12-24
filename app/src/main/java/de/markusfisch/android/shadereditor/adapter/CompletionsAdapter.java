@@ -28,8 +28,7 @@ import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.ViewHolder> {
 	@FunctionalInterface
 	public interface OnInsertListener {
-		/** word was chosen; typed of its characters are typed already. */
-		void onChoose(@NonNull String word, int typed);
+		void onChoose(@NonNull String word);
 	}
 
 	/** Explains words; a long press on a word asks it. */
@@ -150,9 +149,7 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 			btn.setTypeface(ShaderEditorApp.preferences.getFont());
 			typedColor = MaterialColors.getColor(btn,
 					androidx.appcompat.R.attr.colorPrimary);
-			btn.setOnClickListener((v) -> {
-				onInsertListener.onChoose(item, prefixLength());
-			});
+			btn.setOnClickListener(v -> onInsertListener.onChoose(item));
 			if (saysInsert) {
 				ViewCompat.replaceAccessibilityAction(btn,
 						AccessibilityNodeInfoCompat.AccessibilityActionCompat
