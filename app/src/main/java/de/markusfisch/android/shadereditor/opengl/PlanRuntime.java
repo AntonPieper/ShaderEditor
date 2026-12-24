@@ -316,11 +316,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// GL thread. Returns null and adds why, with the preparation's
 	// diagnostics, when it cannot draw. The driver takes its time for each
 	// pass, so replaced is asked after each: then it returns null, says
-	// nothing and leaves nothing.
+	// nothing and leaves nothing. before draws in this context until this
+	// one does: the programs an edit left as they were are taken over.
 	@Nullable
 	static PlanRuntime link(
 			@NonNull GlDevice device,
 			@NonNull PlanShader shader,
+			@Nullable PlanRuntime before,
 			@NonNull TargetFormats formats,
 			@NonNull Replaced replaced,
 			@NonNull List<ProjectDiagnostic> errors) {
@@ -336,13 +338,16 @@ final class PlanRuntime implements ShaderSwap.Build {
 			return null;
 		}
 		var passes = new ArrayList<PlanPass>();
+		var untaken = new ArrayList<PlanPass>(before != null
+				? before.passes : List.of());
 		boolean linked = true;
 		boolean stopped = false;
 		for (int i = 0; i < plan.passes().size() && !stopped; ++i) {
 			PlanPass pass = null;
 			try {
 				pass = PlanPass.link(device, plan, i, formats.glesVersion(),
-						shader.textureFix(), shader.tunings(), reasons);
+						shader.textureFix(), shader.tunings(),
+						untaken, reasons);
 			} catch (OutOfMemoryError e) {
 				reasons.add(ProjectDiagnostic.error(
 						"too large to run on this device"));
@@ -383,6 +388,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 		for (var pass : passes) {
 			pass.forgetSource();
 		}
+	}
+
+	// GL thread, once it replaced the build before.
+	void begin() {
+		for (var pass : passes) {
+			pass.begin();
+		}
+		// The values set while it was built.
+		applyTuning();
 	}
 
 	// GL thread.

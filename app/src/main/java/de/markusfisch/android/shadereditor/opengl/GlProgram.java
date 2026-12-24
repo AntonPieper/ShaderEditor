@@ -16,6 +16,8 @@ final class GlProgram {
 	private Map<String, GlUniform> uniforms;
 	private List<GlUniform> samplers;
 	private int textureUnitCount;
+	// The builds that draw with it.
+	private int owners = 1;
 
 	// Gives each element of each active sampler its own texture unit,
 	// in name order.
@@ -58,6 +60,18 @@ final class GlProgram {
 
 	boolean isValid() {
 		return id != 0;
+	}
+
+	// One more build draws with it; each releases it.
+	@NonNull
+	GlProgram share() {
+		++owners;
+		return this;
+	}
+
+	// Whether that was the last build, so it can be deleted.
+	boolean release() {
+		return --owners == 0;
 	}
 
 	@NonNull
