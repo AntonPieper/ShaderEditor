@@ -32,7 +32,7 @@ public final class FakeKeyStore extends ExternalResource {
 	@Override
 	protected void before() {
 		KEYS.clear();
-		Security.addProvider(new Provider(NAME, "1", "for tests") {
+		Security.addProvider(new Provider(NAME, 1, "for tests") {
 			@Override
 			public Service getService(String type, String algorithm) {
 				boolean store = type.equals("KeyStore") &&

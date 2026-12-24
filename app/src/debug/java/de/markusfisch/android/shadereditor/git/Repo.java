@@ -575,8 +575,10 @@ public final class Repo {
 		for (Throwable cause = e; cause != null; cause = cause.getCause()) {
 			String message = String.valueOf(cause.getMessage());
 			// What JGit says for 404, 401, 403 and a page that is no
-			// repository.
+			// repository; and over ssh, signed in, where the host ends the
+			// command before JGit looks at it.
 			if (cause instanceof NoRemoteRepositoryException ||
+					message.endsWith(": connection failed") ||
 					message.contains("Authentication is required") ||
 					message.contains("not authorized") ||
 					message.contains("not permitted") ||
