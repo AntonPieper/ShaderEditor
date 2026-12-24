@@ -1003,6 +1003,7 @@
 	<string name="markdown_show_text">Показати текстом</string>
 	<string name="share_missing">Поділитися без того, чого бракує?</string>
 	<string name="share_missing_message">Бракує або не можна надіслати:\n\n%s</string>
+	<string name="share_unticked_message">Не позначено, але потрібно позначеному шейдеру:\n\n%s</string>
 	<string name="share_anyway">Усе одно поділитися</string>
 	<string name="nav_share_more">Поділитися…</string>
 	<string name="share_named">Поділитися: %1$s</string>

@@ -38,8 +38,10 @@ final class LibraryArchive {
 
 	/** It holds more bytes than the limit. */
 	static final class TooLarge extends Refused {
-		TooLarge(Limits limits) {
-			super("it holds more than " + (limits.bytes() >> 20) + " MiB");
+		TooLarge(long most) {
+			// As the list of what is shared says its own.
+			super("it holds more than " + (most == ShareList.MOST_BYTES
+					? most / 1_000_000 + " MB" : (most >> 20) + " MiB"));
 		}
 	}
 

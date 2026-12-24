@@ -947,6 +947,7 @@
 	<string name="markdown_show_text">Text zeigen</string>
 	<string name="share_missing">Ohne das Fehlende teilen?</string>
 	<string name="share_missing_message">Fehlt oder lässt sich nicht senden:\n\n%s</string>
+	<string name="share_unticked_message">Nicht angehakt, aber ein angehakter Shader liest es:\n\n%s</string>
 	<string name="share_anyway">Trotzdem teilen</string>
 	<string name="nav_share_more">Teilen…</string>
 	<string name="share_named">%1$s teilen</string>

@@ -19,7 +19,8 @@ import java.util.TreeMap;
  *               has none
  * @param needs  the lines of it, that of the shader first
  * @param others the files and folders right in the folder, by name, with
- *               what is not needed of them
+ *               what is not needed of them; each hidden one further down
+ *               has a line of its own and is not of its folder's
  */
 public record ShareList(ProjectStore files, Sharing needed, List<Line> needs,
 		List<Line> others) {
@@ -29,17 +30,31 @@ public record ShareList(ProjectStore files, Sharing needed, List<Line> needs,
 	public static final int MOST_FILES =
 			LibraryArchive.Limits.DEFAULT.entries() - 1;
 
+	private static final String OWN = ProjectPath.of(LibraryArchive.FACTS)
+			.getFolder();
+
 	/**
 	 * A line of the list.
 	 *
 	 * @param name    from the folder on
-	 * @param files   the paths it stands for, none where it is missing
+	 * @param files   the paths it stands for, an empty folder's with a slash
+	 *                at its end; none where it is missing
 	 * @param folder  whether it stands for a folder
 	 * @param bytes   of the files, or {@link ProjectStore#UNKNOWN}
 	 * @param problem why it, a manifest, is not valid, or null
 	 */
 	public record Line(String name, List<String> files, boolean folder,
 			long bytes, String problem) {
+		/** How many files, without the empty folders. */
+		public int count() {
+			int count = 0;
+			for (String file : files) {
+				if (!file.endsWith("/")) {
+					++count;
+				}
+			}
+			return count;
+		}
 	}
 
 	/**
@@ -70,8 +85,10 @@ public record ShareList(ProjectStore files, Sharing needed, List<Line> needs,
 			needed = new Sharing(entry, new TreeMap<>(), entry != null
 					? List.of(entry.toString()) : List.of());
 		}
-		if (!(walk.list(folder) instanceof ProjectStore.Entries entries)) {
-			throw new IOException("the folder cannot be listed");
+		ProjectStore.Listing listing = walk.list(folder);
+		if (!(listing instanceof ProjectStore.Entries entries)) {
+			throw new IOException(listing instanceof ProjectStore.Unlisted not
+					? not.reason() : "the folder is gone");
 		}
 		Set<String> taken = new HashSet<>(needed.files().keySet());
 		taken.addAll(needed.missing());
@@ -79,13 +96,11 @@ public record ShareList(ProjectStore files, Sharing needed, List<Line> needs,
 			int order = a.compareToIgnoreCase(b);
 			return order != 0 ? order : a.compareTo(b);
 		});
+		Collecting collecting = new Collecting(walk, in, taken, edited, others);
 		for (ProjectStore.Entry each : entries.entries()) {
-			List<String> paths = new ArrayList<>();
-			long bytes = collect(walk, in, each, taken, edited, paths);
-			if (!paths.isEmpty()) {
-				others.put(each.name(), new Line(each.name(), paths,
-						each.folder(), bytes, each.folder() ? null
-						: problem(paths.get(0), walk)));
+			// The archive has the app's own.
+			if (!(in + each.name()).equals(OWN)) {
+				collecting.line(in, each);
 			}
 		}
 		return new ShareList(files, needed, needs(needed, in),
@@ -107,36 +122,56 @@ public record ShareList(ProjectStore files, Sharing needed, List<Line> needs,
 				? null : path;
 	}
 
-	// Adds the files of entry, right in the folder in, that are not taken;
-	// returns how many bytes they have.
-	private static long collect(ProjectStore files, String in,
-			ProjectStore.Entry entry, Set<String> taken,
-			Set<ProjectPath> edited, List<String> paths) {
-		String name = in + entry.name();
-		ProjectPath path = ProjectPath.of(name);
-		if (!entry.folder()) {
-			if (taken.contains(name)) {
-				return 0;
+	// from: the folder listed, with its slash.
+	private record Collecting(ProjectStore files, String from,
+			Set<String> taken, Set<ProjectPath> edited,
+			Map<String, Line> lines) {
+		// Adds the line of entry, right in the folder in.
+		void line(String in, ProjectStore.Entry entry) {
+			List<String> paths = new ArrayList<>();
+			long bytes = collect(in, entry, ProjectPath.isHidden(entry.name()),
+					paths);
+			if (!paths.isEmpty()) {
+				String name = (in + entry.name()).substring(from.length());
+				lines.put(name, new Line(name, paths, entry.folder(), bytes,
+						entry.folder() ? null : problem(paths.get(0), files)));
 			}
-			paths.add(name);
-			return edited.contains(path) && files.read(path)
-					instanceof ProjectFiles.Content content
-					? content.bytes().length
-					: entry.size();
-		} else if (!(files.list(path) instanceof
-				ProjectStore.Entries entries)) {
-			// Fails, by its name, if it is chosen.
-			paths.add(name);
-			return ProjectStore.UNKNOWN;
-		} else {
+		}
+
+		// Adds the files of entry that are not taken; returns how many
+		// bytes they have. hidden: also the hidden ones, as they are in a
+		// folder that is.
+		private long collect(String in, ProjectStore.Entry entry,
+				boolean hidden, List<String> paths) {
+			String name = in + entry.name();
+			ProjectPath path = ProjectPath.of(name);
+			if (!entry.folder()) {
+				if (taken.contains(name)) {
+					return 0;
+				}
+				paths.add(name);
+				return edited.contains(path) && files.read(path)
+						instanceof ProjectFiles.Content content
+						? content.bytes().length
+						: entry.size();
+			}
+			if (!(files.list(path) instanceof
+					ProjectStore.Entries entries)) {
+				// Fails, by its name, if it is chosen.
+				paths.add(name);
+				return ProjectStore.UNKNOWN;
+			}
+			if (entries.entries().isEmpty()) {
+				paths.add(name + "/");
+			}
 			long sum = 0;
 			for (ProjectStore.Entry each : entries.entries()) {
-				// More are never sent.
-				if (paths.size() > MOST_FILES) {
-					break;
+				if (!hidden && ProjectPath.isHidden(each.name())) {
+					line(name + "/", each);
+				} else if (paths.size() <= MOST_FILES) {
+					// More are never sent.
+					sum = sum(sum, collect(name + "/", each, hidden, paths));
 				}
-				sum = sum(sum, collect(files, name + "/", each, taken, edited,
-						paths));
 			}
 			return sum;
 		}
@@ -199,9 +234,11 @@ public record ShareList(ProjectStore files, Sharing needed, List<Line> needs,
 
 	/**
 	 * What the shaders among more read that would not go along. On the
-	 * projects' queue, as {@link #write}.
+	 * projects' queue, as {@link #write}; both stop soon once wanted says
+	 * no.
 	 */
-	public List<String> lacks(Collection<String> more, Builtins builtins) {
+	public List<String> lacks(Collection<String> more, Builtins builtins,
+			Wanted wanted) {
 		Set<String> known = new HashSet<>(needed.files().keySet());
 		known.addAll(needed.missing());
 		known.addAll(more);
@@ -209,7 +246,8 @@ public record ShareList(ProjectStore files, Sharing needed, List<Line> needs,
 		ProjectStore walk = files.walk();
 		for (String path : more) {
 			// A path in a hidden folder may be none that a line can name.
-			if (!Naming.namesShader(path) || ("/" + path).contains("/.") ||
+			if (!wanted.still() || !Naming.namesShader(path) ||
+					("/" + path).contains("/.") ||
 					!ProjectPath.parse(path).isSuccess()) {
 				continue;
 			}
@@ -224,11 +262,16 @@ public record ShareList(ProjectStore files, Sharing needed, List<Line> needs,
 		return lacks;
 	}
 
+	/** Asked off the main thread. */
+	public interface Wanted {
+		boolean still();
+	}
+
 	/** As {@link Sharing#write}, with more of the files of others. */
 	public File write(Collection<String> more, File shared, String name,
 			String project, LibrarySettings library, float quality,
-			String app, long time) throws IOException {
-		return needed.write(files.walk(), more, shared, name, project,
+			String app, long time, Wanted wanted) throws IOException {
+		return needed.write(files.walk(), more, wanted, shared, name, project,
 				library, quality, app, time);
 	}
 }

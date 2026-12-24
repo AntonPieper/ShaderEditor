@@ -951,6 +951,7 @@
 	<string name="markdown_show_text">Show text</string>
 	<string name="share_missing">Share without what is missing?</string>
 	<string name="share_missing_message">Missing, or cannot be sent:\n\n%s</string>
+	<string name="share_unticked_message">Not ticked, but a ticked shader reads it:\n\n%s</string>
 	<string name="share_anyway">Share anyway</string>
 	<string name="nav_share_more">Share…</string>
 	<string name="share_named">Share %1$s</string>

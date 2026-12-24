@@ -66,6 +66,10 @@ final class ShareSheet {
 	private final TextView note;
 	private final TextView total;
 	private final TextView send;
+	private final Adapter adapter = new Adapter();
+	// What was ticked is being packed: nothing can change until then.
+	private boolean packing;
+	private volatile boolean showing = true;
 
 	// The sheet gives its content a parent only once it is set.
 	@SuppressLint("InflateParams")
@@ -86,7 +90,7 @@ final class ShareSheet {
 		}
 		int others = 0;
 		for (ShareList.Line line : list.others()) {
-			others += line.files().size();
+			others += line.count();
 		}
 		if (others > 0) {
 			rows.add(heading(context.getString(list.needs().isEmpty()
@@ -110,7 +114,7 @@ final class ShareSheet {
 		}
 		RecyclerView files = view.findViewById(R.id.share_list);
 		files.setLayoutManager(new LinearLayoutManager(context));
-		files.setAdapter(new Adapter());
+		files.setAdapter(adapter);
 		ViewCompat.setOnApplyWindowInsetsListener(view, (v, insets) -> {
 			v.setPadding(0, 0, 0, insets.getInsets(
 					WindowInsetsCompat.Type.navigationBars()).bottom);
@@ -119,12 +123,15 @@ final class ShareSheet {
 		dialog = new BottomSheetDialog(context);
 		send.setOnClickListener(v -> {
 			// Once, however often it is tapped.
-			send.setEnabled(false);
+			setPacking(true);
 			host.onShare(more());
 		});
 		dialog.setTitle(title);
 		dialog.setContentView(view);
-		dialog.setOnDismissListener(d -> host.onDismissed());
+		dialog.setOnDismissListener(d -> {
+			showing = false;
+			host.onDismissed();
+		});
 		dialog.getBehavior().setSkipCollapsed(true);
 		dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
 		sum();
@@ -137,8 +144,9 @@ final class ShareSheet {
 		return new ArrayList<>(ticked);
 	}
 
+	/** Until it is put away; asked from any thread. */
 	boolean isShowing() {
-		return dialog.isShowing();
+		return showing;
 	}
 
 	void dismiss() {
@@ -147,10 +155,17 @@ final class ShareSheet {
 
 	/** Go on after what was asked for did not come: problem, if not null. */
 	void again(@Nullable String problem) {
-		sum();
+		setPacking(false);
 		if (problem != null) {
 			say(context.getString(R.string.not_shared, problem));
 		}
+	}
+
+	private void setPacking(boolean packing) {
+		this.packing = packing;
+		sum();
+		// The rows stay where they are, and so does TalkBack.
+		adapter.notifyItemRangeChanged(0, rows.size(), this);
 	}
 
 	@NonNull
@@ -172,11 +187,13 @@ final class ShareSheet {
 	// What goes along now, and whether it can.
 	private void sum() {
 		int files = 0;
+		int entries = 0;
 		long bytes = 0;
 		for (Row row : rows) {
 			if (row.line() != null && (row.fixed() ||
 					ticked.contains(row.line().name()))) {
-				files += row.line().files().size();
+				files += row.line().count();
+				entries += row.line().files().size();
 				bytes = bytes < 0 || row.line().bytes() < 0
 						? ProjectStore.UNKNOWN
 						: bytes + row.line().bytes();
@@ -184,8 +201,8 @@ final class ShareSheet {
 		}
 		total.setText(amount(files, bytes));
 		boolean fits = bytes <= ShareList.MOST_BYTES &&
-				files <= ShareList.MOST_FILES;
-		send.setEnabled(files > 0 && fits);
+				entries <= ShareList.MOST_FILES;
+		send.setEnabled(files > 0 && fits && !packing);
 		say(fits ? null : context.getString(R.string.share_too_much,
 				SizeWords.of(context, ShareList.MOST_BYTES),
 				ShareList.MOST_FILES));
@@ -199,6 +216,9 @@ final class ShareSheet {
 	// A size nobody told is not said.
 	@NonNull
 	private String amount(int files, long bytes) {
+		if (files == 0) {
+			return context.getString(R.string.nav_holds_nothing);
+		}
 		String amount = context.getResources().getQuantityString(
 				R.plurals.nav_holds_files, files, files);
 		return bytes < 0 ? amount
@@ -213,7 +233,7 @@ final class ShareSheet {
 				: line.files().isEmpty()
 				? context.getString(R.string.share_not_there)
 				: line.folder()
-				? amount(line.files().size(), fixed
+				? amount(line.count(), fixed
 						? ProjectStore.UNKNOWN : line.bytes())
 				: fixed || line.bytes() < 0
 				? null
@@ -269,7 +289,6 @@ final class ShareSheet {
 				return new Holder(view);
 			}
 			MaterialCheckBox box = (MaterialCheckBox) view;
-			box.setEnabled(type == CHOICE);
 			if (type == MISSING) {
 				box.setButtonDrawable(R.drawable.ic_warning);
 				box.setButtonIconDrawable(null);
@@ -293,6 +312,7 @@ final class ShareSheet {
 			MaterialCheckBox box = (MaterialCheckBox) view;
 			// Not of the row it showed before.
 			box.setOnCheckedChangeListener(null);
+			box.setEnabled(!row.fixed() && !packing);
 			box.setChecked(row.fixed() ? !line.files().isEmpty()
 					: ticked.contains(line.name()));
 			box.setOnCheckedChangeListener((button, checked) -> {

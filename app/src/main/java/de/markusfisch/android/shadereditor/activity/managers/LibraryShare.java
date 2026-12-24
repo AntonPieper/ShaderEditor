@@ -14,6 +14,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.BuildConfig;
@@ -191,11 +192,13 @@ final class LibraryShare {
 							return;
 						}
 						String name = Naming.stem(title, "Shader");
-						send(sheet, list, more, false, (shared, files) ->
+						ShareSheet from = sheet;
+						send(from, list, more, false, (shared, files) ->
 								list.write(more, shared, name, root, library
 												? files.settings() : null, quality,
 										BuildConfig.VERSION_NAME,
-										System.currentTimeMillis()));
+										System.currentTimeMillis(),
+										from::isShowing));
 					}
 
 					@Override
@@ -222,7 +225,8 @@ final class LibraryShare {
 		projects.onLibrary(files -> {
 			try {
 				if (!agreed) {
-					lacks.addAll(list.lacks(more, UniformTable.builtins()));
+					lacks.addAll(list.lacks(more, UniformTable.builtins(),
+							from::isShowing));
 				}
 				return new Written(lacks.isEmpty()
 						? writing.write(folder, files) : null, null);
@@ -231,10 +235,16 @@ final class LibraryShare {
 			}
 		}, problem -> new Written(null, problem), written -> {
 			// Put away meanwhile, or the screen is out of sight.
-			if (!from.isShowing()) {
-				return;
-			} else if (!answers()) {
+			boolean answers = answers();
+			if (!from.isShowing() || !answers) {
 				from.again(null);
+				if (written.zip() != null) {
+					projects.onLibrary(files -> {
+						Sharing.discard(written.zip());
+						return null;
+					}, problem -> null, done -> {
+					});
+				}
 			} else if (written.zip() != null) {
 				from.dismiss();
 				share(written.zip());
@@ -242,7 +252,14 @@ final class LibraryShare {
 				from.again(written.problem());
 			} else {
 				from.again(null);
-				ask(lacks, () -> send(from, list, more, true, writing));
+				List<String> unticked = new ArrayList<>();
+				for (ShareList.Line line : list.others()) {
+					unticked.addAll(line.files());
+				}
+				unticked.retainAll(new HashSet<>(lacks));
+				lacks.removeAll(unticked);
+				ask(lacks, unticked, () ->
+						send(from, list, more, true, writing));
 			}
 		});
 	}
@@ -287,7 +304,7 @@ final class LibraryShare {
 		if (shared.missing().isEmpty()) {
 			send.run();
 		} else {
-			ask(shared.missing(), send);
+			ask(shared.missing(), List.of(), send);
 		}
 	}
 
@@ -305,11 +322,22 @@ final class LibraryShare {
 		return Naming.stem(name, "Shader");
 	}
 
-	private void ask(@NonNull List<String> missing, @NonNull Runnable send) {
+	// unticked: there, in the list, but not ticked.
+	private void ask(@NonNull List<String> missing,
+			@NonNull List<String> unticked, @NonNull Runnable send) {
+		List<String> said = new ArrayList<>();
+		if (!missing.isEmpty()) {
+			said.add(activity.getString(R.string.share_missing_message,
+					String.join("\n", missing)));
+		}
+		if (!unticked.isEmpty()) {
+			said.add(activity.getString(R.string.share_unticked_message,
+					String.join("\n", unticked)));
+		}
 		new MaterialAlertDialogBuilder(activity)
-				.setTitle(R.string.share_missing)
-				.setMessage(activity.getString(R.string.share_missing_message,
-						String.join("\n", missing)))
+				.setTitle(missing.isEmpty() ? null
+						: activity.getString(R.string.share_missing))
+				.setMessage(String.join("\n\n", said))
 				.setPositiveButton(R.string.share_anyway,
 						(d, w) -> send.run())
 				.setNegativeButton(android.R.string.cancel, null)
