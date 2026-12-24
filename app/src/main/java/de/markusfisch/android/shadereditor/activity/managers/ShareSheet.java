@@ -121,11 +121,7 @@ final class ShareSheet {
 			return insets;
 		});
 		dialog = new BottomSheetDialog(context);
-		send.setOnClickListener(v -> {
-			// Once, however often it is tapped.
-			setPacking(true);
-			host.onShare(more());
-		});
+		send.setOnClickListener(v -> host.onShare(more()));
 		dialog.setTitle(title);
 		dialog.setContentView(view);
 		dialog.setOnDismissListener(d -> {
@@ -161,7 +157,8 @@ final class ShareSheet {
 		}
 	}
 
-	private void setPacking(boolean packing) {
+	/** Whether what is ticked is being packed: nothing changes meanwhile. */
+	void setPacking(boolean packing) {
 		this.packing = packing;
 		sum();
 		// The rows stay where they are, and so does TalkBack.
