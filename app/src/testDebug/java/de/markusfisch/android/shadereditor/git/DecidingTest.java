@@ -7,6 +7,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.DialogInterface;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.os.Looper;
 import android.view.Menu;
@@ -721,6 +723,74 @@ public class DecidingTest {
 		press(R.id.git_bar_undo);
 		assertEquals(marks, document().text().toString());
 		combines(true);
+	}
+
+	// A comment above stands as a page, of another height than its lines.
+	@Test
+	public void underAPageTheWordsAreMarkedAndCombined() throws Exception {
+		String docs = "/**\n * # Glow\n * Some words.\n *\n" +
+				" * @param x the place\n * @return the light\n */\n";
+		String text = docs + GLOW;
+		String line = "float g = x * 4.0;";
+		merge(new String[]{"Sun.frag", text.replace(line, "g = x * 4.0;"),
+				text.replace(line, "g = x * beat();"),
+				text.replace(line, "g = y * 4.0;")});
+		start();
+		combines(true);
+		Screens.until("a page", () -> isPage(0));
+		assertTrue("it is of another height", lineTop(7) - lineTop(0) !=
+				7 * code().getLineHeight());
+		String marks = document().text().toString();
+		assertUnderlined();
+		press(R.id.git_bar_both);
+		assertTrue(isPage(0));
+		assertEquals(docs + "float a;\ng = y * beat();\nfloat b;\n",
+				document().text().toString());
+		press(R.id.git_bar_undo);
+		assertEquals(marks, document().text().toString());
+		assertTrue(isPage(0));
+		combines(true);
+		assertUnderlined();
+	}
+
+	// "y" from column 4 of line 9, and "beat()" from column 8 of line 11.
+	private void assertUnderlined() {
+		assertEquals("[y]", marked(9));
+		assertEquals("[beat()]", marked(11));
+		Rect y = underline(R.color.git_phone_word, 9);
+		Rect beat = underline(R.color.git_there_end, 11);
+		assertEquals(6f, beat.width() / (float) y.width(), .4f);
+		assertEquals(4f, (beat.left - y.left) / (float) y.width(), .4f);
+	}
+
+	// Where color is in the picture of the code, all at the foot of line.
+	private Rect underline(int color, int line) {
+		CodeView code = code();
+		Bitmap picture = Bitmap.createBitmap(code.getWidth(),
+				code.getHeight(), Bitmap.Config.ARGB_8888);
+		Canvas canvas = new Canvas(picture);
+		canvas.translate(-code.getScrollX(), -code.getScrollY());
+		code.draw(canvas);
+		Rect found = new Rect();
+		for (int y = 0; y < picture.getHeight(); ++y) {
+			for (int x = 0; x < picture.getWidth(); ++x) {
+				// The band of the conflict's end has the same colour.
+				if (picture.getPixel(x, y) == screen.get().getColor(color) &&
+						y < lineTop(12) - code.getScrollY()) {
+					found.union(x, y, x + 1, y + 1);
+				}
+			}
+		}
+		int foot = Math.round(lineTop(line) - code.getScrollY()) +
+				code.getLineHeight();
+		assertEquals(foot, found.bottom);
+		assertTrue(found.top > foot - code.getLineHeight() / 4);
+		return found;
+	}
+
+	private float lineTop(int line) {
+		return ReflectionHelpers.<Float>callInstanceMethod(code(), "lineTop",
+				ReflectionHelpers.ClassParameter.from(int.class, line));
 	}
 
 	@Test
