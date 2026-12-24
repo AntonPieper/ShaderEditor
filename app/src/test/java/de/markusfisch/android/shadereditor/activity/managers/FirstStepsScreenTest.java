@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
@@ -245,9 +246,12 @@ public class FirstStepsScreenTest {
 	// when it is merged.
 	@Test
 	public void tappingTheNameShowsTheWallpaperButton() {
-		MainActivity activity;
+		// Without the feature there is no wallpaper to offer.
+		Shadows.shadowOf(RuntimeEnvironment.getApplication()
+				.getPackageManager()).setSystemFeature(
+				PackageManager.FEATURE_LIVE_WALLPAPER, true);
 		start();
-		activity = screen.get();
+		MainActivity activity = screen.get();
 		int names = activity.getResources().getIdentifier("bar_names", "id",
 				activity.getPackageName());
 		Assume.assumeTrue("the bar with the name is not there yet",
