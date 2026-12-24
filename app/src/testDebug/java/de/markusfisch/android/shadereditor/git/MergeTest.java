@@ -81,8 +81,13 @@ public class MergeTest {
 	}
 
 	@After
-	public void close() {
+	public void close() throws Exception {
 		author.close();
+		// The reader of the settings outlives the test.
+		StoredConfig config = SystemReader.getInstance().getUserConfig();
+		config.unsetSection("user", null);
+		config.unsetSection("core", null);
+		config.save();
 	}
 
 	@Test

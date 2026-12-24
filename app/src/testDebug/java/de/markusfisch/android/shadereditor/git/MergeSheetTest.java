@@ -20,8 +20,10 @@ import androidx.appcompat.app.AppCompatActivity;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevCommit;
+import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.util.FS;
 import org.eclipse.jgit.util.SystemReader;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -97,6 +99,19 @@ public class MergeSheetTest {
 		write(here, "Rain.frag", "rain here\n");
 		Changes.commit(here, Changes.look(here, Set.of()).files(),
 				"Warmer sky", new Changes.Author("anna", "anna@example.org"));
+	}
+
+	@After
+	public void close() throws Exception {
+		// The merge that is shown belongs to the process.
+		if (git.merge.dialog != null) {
+			git.merge.dialog.cancel();
+		}
+		// The reader of the settings outlives the test.
+		StoredConfig config = SystemReader.getInstance().getUserConfig();
+		config.unsetSection("user", null);
+		config.unsetSection("core", null);
+		config.save();
 	}
 
 	private void open() {
@@ -267,8 +282,8 @@ public class MergeSheetTest {
 		assertTrue("no room is left", scroll.getHeight() > 200);
 	}
 
-	private String url() {
-		return new File(served.getPath()).toURI().toString();
+	private String url() throws Exception {
+		return new URIish(served.toURI().toString()).toString();
 	}
 
 	// The message shown next is text; its action, if any, is clicked.

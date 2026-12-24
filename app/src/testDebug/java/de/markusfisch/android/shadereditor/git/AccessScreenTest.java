@@ -229,7 +229,7 @@ public class AccessScreenTest {
 	}
 
 	@Test
-	public void aPushThatIsBehindOffersPull() throws Exception {
+	public void aPushThatIsBehindOffersPullAndPush() throws Exception {
 		try (SshGitServer server = new SshGitServer(served, "EC", 0)) {
 			String url = server.url("sky.git");
 			for (String name : new String[]{"one", "two"}) {
@@ -254,7 +254,7 @@ public class AccessScreenTest {
 			assertEquals("Not pushed: 127.0.0.1 has newer commits", told());
 			TextView pull = activity.findViewById(
 					com.google.android.material.R.id.snackbar_action);
-			assertEquals("Pull", pull.getText().toString());
+			assertEquals("Pull and push", pull.getText().toString());
 		}
 	}
 
