@@ -480,6 +480,32 @@ public class ShaderEngineTest {
 		assertNotEquals(0, sim(1).target());
 	}
 
+	// The large picture of the sheet, whose shader runs on: it goes
+	// through its texture, into its part of the surface.
+	@Test
+	public void aPlacedPictureIsDrawnInItsPartAndToldOnce() {
+		run(TIME);
+		String whole = device.draws.get(device.draws.size() - 1).viewport();
+		int[] told = {0};
+		engine.placePicture(new float[]{0f, .5f, .5f, .5f},
+				() -> ++told[0]);
+		assertEquals(0, told[0]);
+		engine.drawFrame();
+		engine.drawFrame();
+		assertEquals(1, told[0]);
+		assertNotEquals(0, lastOf("time").target());
+		var shown = device.draws.get(device.draws.size() - 1);
+		assertEquals(0, shown.target());
+		String[] all = whole.split("x");
+		assertEquals(Integer.parseInt(all[0]) / 2 + "x" +
+				Integer.parseInt(all[1]) / 2, shown.viewport());
+		engine.unplacePicture();
+		engine.drawFrame();
+		assertEquals(0, lastOf("time").target());
+		assertEquals(whole, lastOf("time").viewport());
+		assertEquals(1, told[0]);
+	}
+
 	// A trail: main.frag reads x.frag of the frame before, x.frag what
 	// main.frag just drew, which must then be in a texture. Unread, it
 	// draws to the screen, whatever it reads itself.

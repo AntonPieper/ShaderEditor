@@ -1,0 +1,5 @@
+<resources>
+	<dimen name="bar_height">48dp</dimen>
+	<dimen name="bar_picture">36dp</dimen>
+	<dimen name="bar_picture_tap">56dp</dimen>
+</resources>

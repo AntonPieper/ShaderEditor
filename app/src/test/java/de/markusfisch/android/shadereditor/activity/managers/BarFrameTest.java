@@ -1,0 +1,553 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.graphics.Rect;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.provider.Settings;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.ExtractedTextRequest;
+import android.widget.TextView;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.function.BooleanSupplier;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic.Severity;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.widget.CodeView;
+
+// The bar at the foot, what it becomes, and what stands there while typing.
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = {23, 35}, shadows = BarFrameTest.Keyboard.class)
+public class BarFrameTest {
+	// Robolectric has none to be open.
+	@Implements(SoftKeyboard.class)
+	public static class Keyboard {
+		static boolean open;
+
+		@Implementation
+		protected static boolean isOpen(View view) {
+			return open;
+		}
+	}
+
+	private static final int ROUNDS = 100;
+	private static final String LONG =
+			"a-lighthouse-in-the-storm-with-a-very-long-name-to-read.frag";
+
+	@Rule
+	public final Screens screens = new Screens();
+
+	private ActivityController<MainActivity> screen;
+
+	@Before
+	public void start() throws IOException {
+		File folder = ReflectionHelpers.callInstanceMethod(new Projects(
+				RuntimeEnvironment.getApplication()).library(), "folder");
+		folder.mkdirs();
+		write(new File(folder, "plain.frag"),
+				"void main() {\n" + "\t// line\n".repeat(2000) + "}\n");
+		write(new File(folder, "other.frag"), "void main() {}\n");
+		write(new File(folder, "notes.md"), "# Notes\n");
+		write(new File(folder, LONG), "void main() {}\n");
+		screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+		open("plain.frag");
+	}
+
+	@After
+	public void end() {
+		Keyboard.open = false;
+	}
+
+	@Test
+	public void theSheetOffersWhatTheFileCanDoAndNothingTwice() {
+		openSheet();
+		assertEquals(List.of(text(R.string.nav_rename),
+				text(R.string.nav_move), text(R.string.resolution),
+				text(R.string.nav_delete)), acts());
+		assertTrue(view(R.id.sheet_share).isShown());
+		close();
+		open("notes.md");
+		openSheet();
+		assertEquals(List.of(text(R.string.nav_rename),
+				text(R.string.nav_move), text(R.string.resolution),
+				text(R.string.nav_delete)), acts());
+		assertEquals(View.GONE, view(R.id.sheet_wallpaper).getVisibility());
+	}
+
+	@Test
+	public void anEntryClosesTheSheetAndDoesWhatItSays() {
+		openSheet();
+		view(R.id.sheet_more).performClick();
+		act(R.string.resolution).performClick();
+		settle();
+		assertFalse(sheet().isOpen());
+		assertTrue(view(R.id.passes_pause).isShown());
+		// The passes stand at the foot now, alone.
+		assertFalse(view(R.id.shader_bar).isShown());
+	}
+
+	@Test
+	public void theNameAndTheLastOpenedFollowTheFile() {
+		assertEquals("plain.frag", name(R.id.bar_name));
+		tapped("plain.frag");
+		tapped("other.frag");
+		assertEquals("other.frag", name(R.id.bar_name));
+		openSheet();
+		assertEquals("other.frag", name(R.id.sheet_name));
+		ViewGroup seen = (ViewGroup) view(R.id.sheet_seen);
+		until(() -> seen.getChildCount() > 0);
+		for (int i = 0; i < seen.getChildCount(); ++i) {
+			assertFalse("other.frag".equals(String.valueOf(((TextView)
+					seen.getChildAt(i).findViewById(R.id.seen_name))
+					.getText())));
+		}
+		seen.getChildAt(0).performClick();
+		until(() -> "plain.frag".equals(name(R.id.bar_name)));
+		settle();
+		assertFalse(sheet().isOpen());
+	}
+
+	@Test
+	public void backGoesOneStepAtATime() {
+		openSheet();
+		view(R.id.sheet_more).performClick();
+		assertTrue(view(R.id.sheet_list).isShown());
+		back();
+		assertFalse(view(R.id.sheet_list).isShown());
+		assertTrue(sheet().isOpen());
+		back();
+		assertFalse(sheet().isOpen());
+		assertTrue(view(R.id.bar_name).isShown());
+		assertFalse(screen.get().isFinishing());
+	}
+
+	@Test
+	public void aTurnKeepsTheSheetAndItsList() {
+		openSheet();
+		turn();
+		assertTrue(sheet().isOpen());
+		assertTrue(view(R.id.sheet_name).isShown());
+		view(R.id.sheet_more).performClick();
+		turn();
+		assertTrue(view(R.id.sheet_list).isShown());
+		assertFalse(acts().isEmpty());
+		back();
+		back();
+		assertFalse(sheet().isOpen());
+		turn();
+		assertFalse(sheet().isOpen());
+	}
+
+	// Let go of on the way it is one or the other after the turn, whole.
+	@Test
+	public void aTurnInTheMiddleOfAPullLeavesNoSheetHalfOpen() {
+		pull(.5f, false);
+		turn();
+		float at = view(R.id.shader_sheet).getTop();
+		assertEquals(sheet().isOpen() ? 0 : closedTop(), at, 1);
+		assertEquals(sheet().isOpen(), !view(R.id.bar_name).isShown());
+	}
+
+	@Test
+	public void theFingerLeadsTheSheetAndNothingIsLaidOut() {
+		View code = editor().findableCode();
+		List<String> laidOut = new ArrayList<>();
+		code.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+				laidOut.add("code"));
+		view(R.id.sheet_rest).addOnLayoutChangeListener(
+				(v, l, t, r, b, ol, ot, or, ob) -> laidOut.add("sheet"));
+		int height = code.getHeight();
+		pull(.6f, false);
+		assertEquals(List.of(), laidOut);
+		assertEquals(height, code.getHeight());
+		int top = view(R.id.shader_sheet).getTop();
+		assertTrue("at " + top, top > 0 && top < closedTop());
+	}
+
+	@Test
+	public void aPullOpensItAndTheCodeIsAsBefore() {
+		CodeView code = editor().findableCode();
+		caret(code, 40);
+		int height = code.getHeight();
+		pull(.7f, true);
+		settle();
+		assertTrue(sheet().isOpen());
+		assertEquals(0, view(R.id.shader_sheet).getTop());
+		close();
+		assertEquals(closedTop(), view(R.id.shader_sheet).getTop());
+		assertEquals(height, code.getHeight());
+		assertEquals(40, caret(code));
+	}
+
+	@Test
+	public void withoutAnimationsItIsThereAtOnce() {
+		Settings.Global.putFloat(screen.get().getContentResolver(),
+				Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+		view(R.id.bar_names).performClick();
+		assertEquals(0, view(R.id.shader_sheet).getTop());
+		assertEquals(1, view(R.id.sheet_name).getAlpha(), 0);
+		sheet().close();
+		assertEquals(closedTop(), view(R.id.shader_sheet).getTop());
+		assertEquals(1, view(R.id.shader_bar).getAlpha(), 0);
+	}
+
+	@Test
+	public void theStateSaysWhatIsWrongAndLeadsThere() {
+		assertEquals(View.GONE, view(R.id.bar_state).getVisibility());
+		fails(Severity.ERROR, 3);
+		assertEquals(screen.get().getString(R.string.go_to_line_row, 3),
+				state());
+		assertEquals(text(R.string.bar_fails), name(R.id.bar_line));
+		view(R.id.bar_state).performClick();
+		settle();
+		CodeView code = editor().findableCode();
+		assertTrue(caret(code) >= "void main() {\n\t// line\n"
+				.length());
+		fails(Severity.ERROR, 3, 4, 5, 6, 7);
+		assertEquals(screen.get().getResources().getQuantityString(
+				R.plurals.full_screen_errors, 5, 5), state());
+		fails(Severity.WARNING, 3, 4);
+		assertEquals(screen.get().getResources().getQuantityString(
+				R.plurals.bar_warnings, 2, 2), state());
+		listener().onNothingReported();
+		assertEquals(View.GONE, view(R.id.bar_state).getVisibility());
+	}
+
+	@Test
+	public void anErrorWhileTheSheetIsOpenIsSaidThereAndInTheBar() {
+		openSheet();
+		fails(Severity.ERROR, 3);
+		settle();
+		assertTrue(sheet().isOpen());
+		assertEquals(text(R.string.bar_fails), name(R.id.sheet_line));
+		close();
+		assertTrue(view(R.id.bar_state).isShown());
+	}
+
+	@Test
+	public void typingPutsTheToolsWhereTheBarWas() {
+		assertOneFoot(R.id.shader_bar);
+		editor().findableCode().requestFocus();
+		keyboard(true);
+		assertOneFoot(R.id.bar_tools);
+		assertFalse(view(R.id.tool_undo).isEnabled());
+		keyboard(false);
+		assertOneFoot(R.id.shader_bar);
+	}
+
+	@Test
+	public void theLineOfTheCaretStaysWhereItIsAsTheKeyboardComes() {
+		CodeView code = editor().findableCode();
+		caret(code, 20);
+		code.requestFocus();
+		settle();
+		int[] before = new int[2];
+		code.getLocationInWindow(before);
+		int scrolled = code.getScrollY();
+		keyboard(true);
+		int[] after = new int[2];
+		code.getLocationInWindow(after);
+		assertEquals(before[1] - scrolled, after[1] - code.getScrollY());
+	}
+
+	@Test
+	public void theSamePictureLeadsIntoFullScreenAndBack() {
+		view(R.id.bar_picture).performClick();
+		settle();
+		assertTrue(view(R.id.bar_picture).isShown());
+		assertEquals(text(R.string.full_screen_end), String.valueOf(
+				view(R.id.bar_picture).getContentDescription()));
+		// The sheet opens over Full screen, and Back closes that first.
+		openSheet();
+		back();
+		assertFalse(sheet().isOpen());
+		assertTrue(fullScreen().isActive());
+		view(R.id.bar_picture).performClick();
+		settle();
+		assertFalse(fullScreen().isActive());
+		assertTrue(view(R.id.main_layout).isShown());
+	}
+
+	@Test
+	@Config(qualifiers = "w360dp-h640dp")
+	public void nothingInTheBarLiesOnAnother() {
+		assertApart();
+	}
+
+	@Test
+	@Config(qualifiers = "w411dp-h891dp")
+	public void norOnALargerPhone() {
+		assertApart();
+	}
+
+	@Test
+	@Config(qualifiers = "w640dp-h360dp-land")
+	public void norInLandscape() {
+		assertApart();
+	}
+
+	@Test
+	@Config(qualifiers = "ru-w360dp-h640dp")
+	public void norWithTheLargestFont() {
+		RuntimeEnvironment.setFontScale(2f);
+		screen.recreate();
+		settle();
+		assertApart();
+	}
+
+	private void assertApart() {
+		open(LONG);
+		fails(Severity.ERROR, 3, 4, 5, 6, 7);
+		settle();
+		List<Rect> places = new ArrayList<>();
+		int width = view(R.id.shader_bar).getWidth();
+		for (int id : new int[]{R.id.bar_picture, R.id.bar_names,
+				R.id.bar_state, R.id.bar_shaders}) {
+			Rect at = new Rect();
+			view(id).getDrawingRect(at);
+			((ViewGroup) view(R.id.shader_bar)).offsetDescendantRectToMyCoords(
+					view(id), at);
+			assertTrue(at + " in " + width, at.left >= 0 &&
+					at.right <= width && at.width() > 0);
+			for (Rect other : places) {
+				assertFalse(at + " on " + other, Rect.intersects(at, other));
+			}
+			places.add(at);
+		}
+	}
+
+	private void assertOneFoot(int id) {
+		for (int foot : new int[]{R.id.shader_bar, R.id.bar_tools,
+				R.id.passes_pause}) {
+			// One that is put away waits below the window.
+			assertEquals(screen.get().getResources().getResourceEntryName(
+					foot), foot == id, view(foot).isShown() &&
+					view(foot).getGlobalVisibleRect(new Rect()));
+		}
+	}
+
+	private void openSheet() {
+		view(R.id.bar_names).performClick();
+		settle();
+		assertTrue(sheet().isOpen());
+	}
+
+	private void close() {
+		sheet().close();
+		settle();
+		assertFalse(sheet().isOpen());
+	}
+
+	private void back() {
+		screen.get().getOnBackPressedDispatcher().onBackPressed();
+		settle();
+	}
+
+	private void turn() {
+		screen.recreate();
+		settle();
+	}
+
+	private void keyboard(boolean open) {
+		Keyboard.open = open;
+		view(R.id.main_layout).requestLayout();
+		settle();
+	}
+
+	// A finger on the bar, up by part of the way in twelve steps.
+	private void pull(float part, boolean lets) {
+		View root = screen.get().getWindow().getDecorView();
+		int[] at = new int[2];
+		view(R.id.bar_names).getLocationInWindow(at);
+		float x = at[0] + 10;
+		float from = at[1] + 10;
+		long down = SystemClock.uptimeMillis();
+		touch(root, down, MotionEvent.ACTION_DOWN, x, from);
+		for (int i = 1; i <= 12; ++i) {
+			Shadows.shadowOf(Looper.getMainLooper())
+					.idleFor(Duration.ofMillis(16));
+			touch(root, down, MotionEvent.ACTION_MOVE, x,
+					from - closedTop() * part * i / 12);
+		}
+		if (lets) {
+			touch(root, down, MotionEvent.ACTION_UP, x,
+					from - closedTop() * part);
+		}
+	}
+
+	private static void touch(View root, long down, int action, float x,
+			float y) {
+		var event = MotionEvent.obtain(down, SystemClock.uptimeMillis(),
+				action, x, y, 0);
+		root.dispatchTouchEvent(event);
+		event.recycle();
+	}
+
+	private int closedTop() {
+		View sheet = view(R.id.shader_sheet);
+		return ((View) sheet.getParent()).getHeight() -
+				com.google.android.material.bottomsheet.BottomSheetBehavior
+						.from(sheet).getPeekHeight();
+	}
+
+	private void fails(Severity severity, int... lines) {
+		List<ProjectDiagnostic> problems = new ArrayList<>();
+		for (int line : lines) {
+			problems.add(new ProjectDiagnostic(severity, "Wrong", null, line));
+		}
+		listener().onInfoLog(problems);
+	}
+
+	private ShaderViewManager.Listener listener() {
+		return field(field(screen.get(), "shaderViewManager"), "listener");
+	}
+
+	private List<String> acts() {
+		List<String> titles = new ArrayList<>();
+		ViewGroup list = (ViewGroup) view(R.id.list_acts);
+		for (int i = 0; i < list.getChildCount(); ++i) {
+			titles.add(String.valueOf(((TextView) list.getChildAt(i)
+					.findViewById(R.id.act_title)).getText()));
+		}
+		return titles;
+	}
+
+	private View act(int title) {
+		return ((ViewGroup) view(R.id.list_acts)).getChildAt(
+				acts().indexOf(text(title)));
+	}
+
+	// As a keyboard sets and reads it.
+	private static void caret(CodeView code, int at) {
+		code.onCreateInputConnection(new EditorInfo()).setSelection(at, at);
+	}
+
+	private static int caret(CodeView code) {
+		return code.onCreateInputConnection(new EditorInfo())
+				.getExtractedText(new ExtractedTextRequest(), 0)
+				.selectionStart;
+	}
+
+	private String state() {
+		assertEquals(View.VISIBLE, view(R.id.bar_state).getVisibility());
+		return name(R.id.bar_state);
+	}
+
+	private String name(int id) {
+		return String.valueOf(((TextView) view(id)).getText());
+	}
+
+	private String text(int id) {
+		return screen.get().getString(id);
+	}
+
+	private View view(int id) {
+		return screen.get().findViewById(id);
+	}
+
+	private ShaderSheet sheet() {
+		return field(field(screen.get(), "frame"), "sheet");
+	}
+
+	private EditorFragment editor() {
+		return field(screen.get(), "editorFragment");
+	}
+
+	// As a row of the list does, which counts as opened.
+	private void tapped(String name) {
+		LibraryScreen library = field(screen.get(), "screen");
+		ProjectFileManager files = field(library, "files");
+		NavigationDrawer drawer = field(library, "drawer");
+		ProjectPath path = ProjectPath.parse(name).value();
+		drawer.openFile(files.key(), path, null);
+		until(() -> path.equals(files.file().getPath()));
+		settle();
+	}
+
+	private FullScreen fullScreen() {
+		return ReflectionHelpers.<Frame>getField(screen.get(), "frame")
+				.fullScreen();
+	}
+
+	private void open(String name) {
+		ProjectFileManager files = field(field(screen.get(), "screen"),
+				"files");
+		ProjectPath path = ProjectPath.parse(name).value();
+		files.open(files.key(), path, false);
+		until(() -> path.equals(files.file().getPath()));
+		settle();
+	}
+
+	private static <T> T field(Object of, String name) {
+		return ReflectionHelpers.getField(of, name);
+	}
+
+	// Long enough for what moves to arrive.
+	private static void settle() {
+		for (int i = 0; i < 12; ++i) {
+			round();
+			Shadows.shadowOf(Looper.getMainLooper())
+					.idleFor(Duration.ofMillis(60));
+		}
+	}
+
+	private static void until(BooleanSupplier done) {
+		for (int i = 0; i < ROUNDS && !done.getAsBoolean(); ++i) {
+			round();
+		}
+		assertTrue(done.getAsBoolean());
+	}
+
+	private static void round() {
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		try {
+			ReflectionHelpers.<ExecutorService>getStaticField(Projects.class,
+					"QUEUE").submit(() -> {
+			}).get();
+		} catch (InterruptedException | ExecutionException e) {
+			throw new AssertionError(e);
+		}
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	private static void write(File file, String text) throws IOException {
+		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+	}
+}

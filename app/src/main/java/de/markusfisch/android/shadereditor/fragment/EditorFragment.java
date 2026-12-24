@@ -612,6 +612,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		return editor.canRedo();
 	}
 
+	/** Whether {@link #showErrors} has anything to show. */
+	public boolean hasProblems() {
+		return !(allErrors != null ? allErrors : editor.getErrors()).isEmpty();
+	}
+
 	public boolean hasErrors() {
 		return ProjectDiagnostic.anyError(allErrors != null
 				? allErrors

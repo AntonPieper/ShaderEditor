@@ -354,6 +354,21 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderView.getEngine().limitPicture(ceiling, fade);
 	}
 
+	/**
+	 * Draw the picture in part of its view, {left, top, right, bottom} of
+	 * 1, cut as its thumbnail is; drawn is called once it is there.
+	 */
+	public void placePicture(@NonNull float[] part, @NonNull Runnable drawn) {
+		shaderView.getEngine().placePicture(new float[]{part[0], 1 - part[3],
+				part[2] - part[0], part[3] - part[1]},
+				() -> shaderView.post(drawn));
+	}
+
+	/** The whole picture on all of its view again. */
+	public void unplacePicture() {
+		shaderView.getEngine().unplacePicture();
+	}
+
 	/** The formats the picture's context draws into. */
 	public Set<HostDirective.Format> drawnFormats() {
 		return shaderView.getEngine().drawnFormats();
@@ -389,21 +404,6 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		}
 	}
 
-	/** Return the width of the chip that names count passes, or -1. */
-	public int passesChipWidth(int count) {
-		if (!(qualitySpinner.getSelectedView() instanceof TextView chip)) {
-			return -1;
-		}
-		var res = chip.getResources();
-		return Math.round(chip.getPaint().measureText(
-				res.getQuantityString(R.plurals.passes_chip_count, count,
-						count))) +
-				res.getDimensionPixelSize(R.dimen.quality_chip_padding_start) +
-				res.getDimensionPixelSize(R.dimen.quality_chip_icon) +
-				res.getDimensionPixelSize(R.dimen.quality_chip_icon_gap) +
-				res.getDimensionPixelSize(R.dimen.quality_chip_padding_end_names);
-	}
-
 	/** What the chip says without the rate: "4 passes", "Quality 1/2". */
 	@NonNull
 	public CharSequence chipLabel() {
@@ -415,6 +415,15 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				: res.getString(R.string.a11y_quality, selected < 0
 						? ""
 						: adapter.getItem(selected));
+	}
+
+	/** What is chosen, without the word for it: "4 passes", "1/2". */
+	@NonNull
+	public CharSequence passesOrQuality() {
+		int selected = qualitySpinner.getSelectedItemPosition();
+		return passCount > 0
+				? chipLabel()
+				: selected < 0 ? "" : adapter.getItem(selected).toString();
 	}
 
 	/**

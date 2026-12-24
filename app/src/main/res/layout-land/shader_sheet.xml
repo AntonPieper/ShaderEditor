@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bar at the foot and what it becomes when it is pulled up. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/shader_sheet"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent"
+	android:background="?attr/colorSurfaceContainer"
+	app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior">
+
+	<View
+		android:id="@+id/sheet_ground"
+		android:layout_width="match_parent"
+		android:layout_height="match_parent"
+		android:alpha="0" />
+
+	<de.markusfisch.android.shadereditor.widget.SheetPicture
+		android:id="@+id/sheet_picture"
+		android:layout_width="match_parent"
+		android:layout_height="match_parent" />
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="match_parent"
+		android:baselineAligned="false"
+		android:clipChildren="false"
+		android:orientation="horizontal">
+
+		<View
+			android:id="@+id/sheet_picture_tap"
+			android:layout_width="0dp"
+			android:layout_height="match_parent"
+			android:layout_weight="1"
+			android:contentDescription="@string/full_screen" />
+
+		<androidx.core.widget.NestedScrollView
+			android:id="@+id/sheet_scroll"
+			android:layout_width="0dp"
+			android:layout_height="match_parent"
+			android:layout_weight="1"
+			android:clipChildren="false"
+			android:clipToPadding="false">
+
+			<LinearLayout
+				android:clipChildren="false"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:orientation="vertical">
+
+				<include layout="@layout/sheet_rest" />
+
+				<include layout="@layout/sheet_list" />
+			</LinearLayout>
+		</androidx.core.widget.NestedScrollView>
+	</LinearLayout>
+
+	<include layout="@layout/sheet_signs" />
+
+	<include layout="@layout/shader_bar" />
+</FrameLayout>

@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.graphics.Bitmap;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -18,29 +20,6 @@ import de.markusfisch.android.shadereditor.widget.PassesSheet;
  * says otherwise.
  */
 public interface Frame extends PassesSheet.Line {
-	/**
-	 * The row of pictures the shader's name opens, where the shaders are
-	 * files: whether it can be opened now, what it lists, and the two
-	 * things the name and the bar do with it.
-	 */
-	interface Stepping {
-		boolean canStep();
-
-		/** What the row lists, as its heading says it. */
-		@Nullable
-		String heading();
-
-		/** Whether the row is shown. */
-		boolean isOpen();
-
-		void toggle();
-
-		void close();
-
-		/** The code came into sight or went: the ground follows it. */
-		void codeShown(boolean shown);
-	}
-
 	/**
 	 * Name what is open, with a line of its own, null for none, what is
 	 * left of that without room, longest first, and a mark while there are
@@ -64,20 +43,43 @@ public interface Frame extends PassesSheet.Line {
 	 */
 	boolean place(@NonNull Snackbar problem);
 
+	/**
+	 * Take whether what is open waits to be run: its text was changed
+	 * since, or it is held back.
+	 */
+	default void setWaits(boolean waits) {
+	}
+
+	/** The text was changed, or another one is shown. */
+	default void textChanged() {
+	}
+
+	/** What can be done with what is open is not what it was. */
+	default void changed() {
+	}
+
+	/** Take the picture kept of what runs, null for none. */
+	default void setStoredPicture(@Nullable Bitmap picture) {
+	}
+
 	/** Take what opens the controls of what runs, or closes them. */
-	void setOnAdjust(@NonNull Runnable adjusts);
+	default void setOnAdjust(@NonNull Runnable adjusts) {
+	}
 
 	/**
 	 * Take whether what runs has controls, whether their panel is open,
 	 * and whether a value differs from the author's.
 	 */
-	void setAdjust(boolean wanted, boolean open, boolean changed);
+	default void setAdjust(boolean wanted, boolean open, boolean changed) {
+	}
 
 	/** Take whether a number is tuned. */
-	void setTuning(boolean on);
+	default void setTuning(boolean on) {
+	}
 
 	/** Take the page the file shown has beside its text, null for none. */
-	void setPage(@Nullable EditorFragment.Page page);
+	default void setPage(@Nullable EditorFragment.Page page) {
+	}
 
 	/** Show the code, or what is behind it. */
 	void toggleCodeVisibility();
@@ -94,17 +96,6 @@ public interface Frame extends PassesSheet.Line {
 	/** Whether a picture runs behind the code, to take alone. */
 	boolean canFullScreen();
 
-	/** Whether the frame itself has the button for that now. */
-	boolean hasFullScreenButton();
-
 	@NonNull
 	FullScreen fullScreen();
-
-	void setStepping(@NonNull Stepping stepping);
-
-	/** The row came or went, or the shader it is for changed. */
-	void stepChanged();
-
-	/** The keyboard's focus goes to the name, as the row it came from closes. */
-	void focusName();
 }

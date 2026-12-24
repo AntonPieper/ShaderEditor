@@ -105,11 +105,9 @@ public class SystemBarMetrics {
 				find.setPadding(cutout.left, bars.top,
 						cutout.right, find.getPaddingBottom());
 			}
-			// The row of the shader's name keeps out of the cutout as the
-			// toolbar does, its ground reaching the edge.
+			// They keep out of the cutout, their grounds reaching the edge.
 			for (View view : new View[]{content,
 					mainLayout.findViewById(R.id.conflict_bar),
-					mainLayout.findViewById(R.id.step_row),
 					mainLayout.findViewById(R.id.shown_line)}) {
 				if (view != null) {
 					view.setPadding(cutout.left, 0, cutout.right, 0);
@@ -123,6 +121,8 @@ public class SystemBarMetrics {
 			// Behind the status bar while the toolbar is not there.
 			if (statusbar != null) {
 				statusbar.getLayoutParams().height = bars.top;
+				// For Find, which stands in for it.
+				statusbar.setPadding(cutout.left, bars.top, cutout.right, 0);
 				statusbar.requestLayout();
 			}
 

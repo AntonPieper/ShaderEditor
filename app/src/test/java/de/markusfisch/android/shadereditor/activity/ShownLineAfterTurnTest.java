@@ -54,7 +54,7 @@ public class ShownLineAfterTurnTest {
 		turn();
 
 		assertEquals(View.VISIBLE, visibility(R.id.find_bar));
-		assertEquals(View.GONE, visibility(R.id.toolbar));
+		assertEquals(View.GONE, visibility(R.id.statusbar));
 		assertEquals(View.VISIBLE, visibility(R.id.shown_line));
 		assertEquals("a_long_name_of_a_pass.frag",
 				passes().shownPass().toString());
@@ -75,8 +75,8 @@ public class ShownLineAfterTurnTest {
 				.start().restoreInstanceState(state).postCreate(state);
 		Screens.awaitFirstFile(screen);
 		idle();
-		assertEquals(View.GONE, visibility(R.id.toolbar));
-		assertEquals(0, screen.get().findViewById(R.id.toolbar).getWidth());
+		assertEquals(View.GONE, visibility(R.id.statusbar));
+		assertEquals(0, screen.get().findViewById(R.id.statusbar).getWidth());
 		screen.resume().visible();
 		screen.windowFocusChanged(true);
 		idle();

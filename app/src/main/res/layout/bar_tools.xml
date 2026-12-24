@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where the bar was while one types: what is done to the text, and the
+state at the end, which stays while the tools scroll. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/bar_tools"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:background="?attr/colorSurfaceContainer"
+	android:gravity="center_vertical"
+	android:orientation="horizontal"
+	android:visibility="gone">
+
+	<HorizontalScrollView
+		android:layout_width="0dp"
+		android:layout_height="wrap_content"
+		android:layout_weight="1"
+		android:scrollbars="none">
+
+		<LinearLayout
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:orientation="horizontal">
+
+			<Button
+				android:id="@+id/tool_undo"
+				style="@style/IconButton"
+				android:layout_width="48dp"
+				android:layout_height="48dp"
+				android:contentDescription="@string/undo"
+				app:icon="@drawable/ic_undo" />
+
+			<Button
+				android:id="@+id/tool_redo"
+				style="@style/IconButton"
+				android:layout_width="48dp"
+				android:layout_height="48dp"
+				android:contentDescription="@string/redo"
+				app:icon="@drawable/ic_redo" />
+
+			<Button
+				android:id="@+id/tool_find"
+				style="@style/IconButton"
+				android:layout_width="48dp"
+				android:layout_height="48dp"
+				android:contentDescription="@string/find"
+				app:icon="@drawable/ic_search" />
+
+			<Button
+				android:id="@+id/tool_go_to"
+				style="@style/IconButton"
+				android:layout_width="48dp"
+				android:layout_height="48dp"
+				android:contentDescription="@string/go_to"
+				app:icon="@drawable/ic_list" />
+
+			<Button
+				android:id="@+id/tool_add"
+				style="@style/IconButton"
+				android:layout_width="48dp"
+				android:layout_height="48dp"
+				android:contentDescription="@string/add_uniform"
+				app:icon="@drawable/ic_add" />
+		</LinearLayout>
+	</HorizontalScrollView>
+
+	<include
+		android:id="@+id/tool_state"
+		layout="@layout/bar_state" />
+</LinearLayout>

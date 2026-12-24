@@ -702,7 +702,6 @@
 	<string name="passes_on_change">变化时</string>
 	<string name="passes_showing">正在显示 %1$s</string>
 	<string name="passes_back_to_output">显示输出</string>
-	<string name="passes_show_output">重新显示输出</string>
 	<string name="passes_error_line">第 %1$d 行有错误</string>
 	<string name="passes_warning_line">第 %1$d 行有警告</string>
 	<string name="passes_every_pixel">所有像素 %1$s</string>
@@ -941,11 +940,7 @@
 	<string name="icon_classic">经典</string>
 	<!-- The row of pictures behind the shader's name: its heading for a search,
 		what a screen reader says of the name, and of each picture -->
-	<string name="step_search">搜索“%s”</string>
-	<string name="step_name_opens">%1$s，打开：%2$s</string>
 	<string name="step_position">第 %1$d 个，共 %2$d 个</string>
-	<string name="step_state_open">已展开</string>
-	<string name="step_state_closed">已收起</string>
 	<string name="adjust">调整</string>
 	<string name="adjust_changed">调整 · 已更改</string>
 	<string name="controls_reset_all">全部重置</string>
@@ -1042,4 +1037,11 @@
 		<item>7 个字符</item>
 		<item>8 个字符</item>
 	</string-array>
+	<string name="bar_fails">出错</string>
+	<string name="resolution">分辨率</string>
+	<string name="last_opened_all">全部</string>
+	<string name="full_screen_foot_hint">触摸画面即可互动。按返回键可重新显示此栏。</string>
+	<plurals name="bar_warnings">
+		<item quantity="other">%d 个警告</item>
+	</plurals>
 </resources>

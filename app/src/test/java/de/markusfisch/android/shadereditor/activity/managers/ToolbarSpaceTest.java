@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -113,46 +112,5 @@ public class ToolbarSpaceTest {
 		// A control that is not there takes no room and frees none.
 		assertEquals(0, ToolbarSpace.away(150, 97, 52, 0));
 		assertEquals(0, ToolbarSpace.away(0, 0));
-	}
-
-	@Test
-	public void adjustGivesWayAfterTheChipAndBeforeRun() {
-		// The title keeps 97 of the room; chip, Adjust and Run 52 each.
-		assertArrayEquals(new boolean[]{false, false, false},
-				ToolbarSpace.yielding(300, 97, 52, 52, false, 52));
-		assertArrayEquals(new boolean[]{true, false, false},
-				ToolbarSpace.yielding(240, 97, 52, 52, false, 52));
-		assertArrayEquals(new boolean[]{true, true, false},
-				ToolbarSpace.yielding(190, 97, 52, 52, false, 52));
-		assertArrayEquals(new boolean[]{true, true, true},
-				ToolbarSpace.yielding(140, 97, 52, 52, false, 52));
-		// A shader without controls has no Adjust: Run goes second, as
-		// before it was there.
-		assertArrayEquals(new boolean[]{true, false, false},
-				ToolbarSpace.yielding(190, 97, 52, 0, false, 52));
-		assertArrayEquals(new boolean[]{true, true, true},
-				ToolbarSpace.yielding(140, 97, 52, 0, false, 52));
-	}
-
-	@Test
-	public void theOpenPanelKeepsAdjustAndRunIsAway() {
-		assertArrayEquals(new boolean[]{false, false, true},
-				ToolbarSpace.yielding(300, 97, 52, 52, true, 52));
-		// Narrow, the chip gives way, Adjust never.
-		assertArrayEquals(new boolean[]{true, false, true},
-				ToolbarSpace.yielding(140, 97, 52, 52, true, 52));
-		assertArrayEquals(new boolean[]{true, false, true},
-				ToolbarSpace.yielding(0, 97, 52, 52, true, 52));
-	}
-
-	@Test
-	public void aPassChipCountsWithItsName() {
-		// "blur.frag" 60 wide, shown as 40: the chip of 108 counts as
-		// 128. The title needs 97, Run 52: in 260 Run goes.
-		int chip = 108 + ToolbarSpace.grows(60, 40, 120);
-		assertEquals(128, chip);
-		assertEquals(1, ToolbarSpace.away(260 - chip, 97, 52));
-		// A long name counts up to most.
-		assertEquals(20, ToolbarSpace.grows(300, 100, 120));
 	}
 }

@@ -214,6 +214,9 @@ public final class ShaderEngine {
 	private record Limit(float ceiling, boolean fade) {
 	}
 
+	private record Place(@NonNull float[] part, @NonNull Runnable drawn) {
+	}
+
 	// Diagnostics in the project files, with the fix for project files.
 	private static final Reporting AS_PREPARED = new Reporting() {
 		@NonNull
@@ -329,6 +332,11 @@ public final class ShaderEngine {
 	private int settled;
 	@NonNull
 	private volatile Limit limit = new Limit(1f, false);
+	@Nullable
+	private volatile Place place;
+	// The one whose first frame was told.
+	@Nullable
+	private Place placeTold;
 	// The limit the frames drawn last ease to, the ceiling they eased
 	// from, the one they are at, and since when.
 	@Nullable
@@ -632,6 +640,22 @@ public final class ShaderEngine {
 		requestRender();
 	}
 
+	// Any thread. Draws the picture in part of the surface, {left, bottom,
+	// width, height} of 1, cut as its thumbnail is and with black round it;
+	// drawn is called on the GL thread after the first frame there.
+	public void placePicture(@NonNull float[] part, @NonNull Runnable drawn) {
+		place = new Place(part.clone(), drawn);
+		requestRender();
+	}
+
+	// Any thread. The whole picture on all of the surface again.
+	public void unplacePicture() {
+		if (place != null) {
+			place = null;
+			requestRender();
+		}
+	}
+
 	public void setListener(@Nullable Listener listener) {
 		this.listener = listener;
 	}
@@ -785,6 +809,8 @@ public final class ShaderEngine {
 			takeStep();
 		}
 		renderPipeline.setLimit(limitAt(now));
+		var place = this.place;
+		renderPipeline.setPlace(place != null ? place.part() : null);
 		int shownPass = build.shown(shown);
 		build.showOutput(shownLocation);
 		var fit = this.fit;
@@ -793,6 +819,7 @@ public final class ShaderEngine {
 		if (draw == Playback.Draw.PRESENT) {
 			build.present(renderPipeline, inputs.getSurfaceWidth(),
 					inputs.getSurfaceHeight(), shownPass);
+			tellPlaced(place);
 			thumbnails.onFrame(revision.number());
 			encodeThumbnails(host.thumbnailEncoder());
 			if (framed != revision.number()) {
@@ -812,6 +839,7 @@ public final class ShaderEngine {
 		// screen would draw the running pass a second time for them.
 		build.draw(renderPipeline, builtins, frame, shownPass, draw,
 				watching.get() != null);
+		tellPlaced(place);
 		// A source that failed after it started, such as a camera that
 		// did not open.
 		// Or samples that could not be had any more: said as the build's.
@@ -1240,6 +1268,15 @@ public final class ShaderEngine {
 		var last = reported;
 		return last != null && last.origin() == owner &&
 				last.diagnostics().contains(diagnostic);
+	}
+
+	private void tellPlaced(@Nullable Place place) {
+		if (place != placeTold) {
+			placeTold = place;
+			if (place != null) {
+				place.drawn().run();
+			}
+		}
 	}
 
 	private float limitAt(long now) {

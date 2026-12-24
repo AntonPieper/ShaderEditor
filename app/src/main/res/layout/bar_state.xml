@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the shader needs: its errors, or to be run. -->
+<Button xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/bar_state"
+	style="@style/Widget.ShaderEditor.Button.TonalButton"
+	android:layout_width="wrap_content"
+	android:layout_height="wrap_content"
+	android:insetTop="6dp"
+	android:insetBottom="6dp"
+	android:layout_marginHorizontal="4dp"
+	android:maxLines="1"
+	android:minWidth="0dp"
+	android:minHeight="48dp"
+	android:paddingHorizontal="13dp"
+	android:visibility="gone"
+	app:cornerRadius="18dp"
+	app:iconPadding="6dp"
+	app:iconSize="18dp" />

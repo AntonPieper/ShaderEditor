@@ -745,7 +745,6 @@
 	<string name="passes_on_change">on change</string>
 	<string name="passes_showing">Showing %1$s</string>
 	<string name="passes_back_to_output">Show output</string>
-	<string name="passes_show_output">Show the output again</string>
 	<string name="passes_error_line">error in line %1$d</string>
 	<string name="passes_warning_line">warning in line %1$d</string>
 	<string name="passes_every_pixel">every pixel %1$s</string>
@@ -995,11 +994,7 @@
 	<string name="icon_classic">Classic</string>
 	<!-- The row of pictures behind the shader's name: its heading for a search,
 		what a screen reader says of the name, and of each picture -->
-	<string name="step_search">Search “%s”</string>
-	<string name="step_name_opens">%1$s, opens %2$s</string>
 	<string name="step_position">%1$d of %2$d</string>
-	<string name="step_state_open">Row open</string>
-	<string name="step_state_closed">Row closed</string>
 	<string name="adjust">Adjust</string>
 	<string name="adjust_changed">Adjust · changed</string>
 	<string name="controls_reset_all">Reset all</string>
@@ -1088,5 +1083,13 @@
 	<plurals name="nav_stay_changed">
 		<item quantity="one">%d stays: it has your changes.</item>
 		<item quantity="other">%d stay: they have your changes.</item>
+	</plurals>
+	<string name="bar_fails">Fails</string>
+	<string name="resolution">Resolution</string>
+	<string name="last_opened_all">All</string>
+	<string name="full_screen_foot_hint">Touch to play. Back brings this bar back.</string>
+	<plurals name="bar_warnings">
+		<item quantity="one">%d warning</item>
+		<item quantity="other">%d warnings</item>
 	</plurals>
 </resources>

@@ -742,7 +742,6 @@
 	<string name="passes_on_change">bei Änderung</string>
 	<string name="passes_showing">Zeigt %1$s</string>
 	<string name="passes_back_to_output">Ausgabe zeigen</string>
-	<string name="passes_show_output">Wieder die Ausgabe zeigen</string>
 	<string name="passes_error_line">Fehler in Zeile %1$d</string>
 	<string name="passes_warning_line">Warnung in Zeile %1$d</string>
 	<string name="passes_every_pixel">jedes Pixel %1$s</string>
@@ -991,11 +990,7 @@
 	<string name="icon_classic">Klassisch</string>
 	<!-- The row of pictures behind the shader's name: its heading for a search,
 		what a screen reader says of the name, and of each picture -->
-	<string name="step_search">Suche „%s“</string>
-	<string name="step_name_opens">%1$s, öffnet %2$s</string>
 	<string name="step_position">%1$d von %2$d</string>
-	<string name="step_state_open">Leiste offen</string>
-	<string name="step_state_closed">Leiste zu</string>
 	<string name="adjust">Anpassen</string>
 	<string name="adjust_changed">Anpassen · geändert</string>
 	<string name="controls_reset_all">Alles zurück</string>
@@ -1096,4 +1091,12 @@
 		<item>7 Zeichen</item>
 		<item>8 Zeichen</item>
 	</string-array>
+	<string name="bar_fails">Fehler</string>
+	<string name="resolution">Auflösung</string>
+	<string name="last_opened_all">Alle</string>
+	<string name="full_screen_foot_hint">Berühren zum Spielen. Zurück holt diese Leiste wieder.</string>
+	<plurals name="bar_warnings">
+		<item quantity="one">%d Warnung</item>
+		<item quantity="other">%d Warnungen</item>
+	</plurals>
 </resources>

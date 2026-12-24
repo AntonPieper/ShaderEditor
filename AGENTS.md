@@ -51,8 +51,8 @@ This document captures how the app is structured today so you can change it conf
   - `ShaderViewManager` (GLSurfaceView preview + quality spinner).
   - `ShaderManager` (load/save shaders, handle `ACTION_SEND`/`ACTION_VIEW` intents, duplicate/delete, persist thumbnails).
   - `ShaderListManager` (ListView + background loader for saved shaders).
-  - One `Frame` (`activity/managers/Frame.java:1`), what stands round the code: `UIManager` is the toolbar, the drawer, toggling editor visibility and the extra keys. Screens and the passes sheet know only `Frame`.
-  - `MainMenuManager` (popup menu with editor actions, navigation to Add Uniform, samples, settings).
+  - One `Frame` (`activity/managers/Frame.java:1`), what stands round the code: `BarFrame` where the shaders are files (the bar at the foot, `BarFoot`, which becomes `ShaderSheet`; what it offers is `OpenShader`), `UIManager` in the release (the toolbar, the drawer, the extra keys). Screens and the passes sheet know only `Frame`.
+  - `MainMenuManager` (release only: popup menu with editor actions, navigation to Add Uniform, samples, settings).
   - `NavigationManager` (previews, FAQ link, share intent).
   - `ExtraKeysManager` (soft keyboard helpers + completions strip).
   - One `ShaderScreen` (`activity/managers/ShaderScreen.java:1`), chosen once from `@bool/project_mode`: `DatabaseScreen` (release; owns `ShaderManager` and `ShaderListManager`) or `LibraryScreen` (project mode; owns the files, the drawer, the library's start and looks). `MainActivity` talks to the world it is in only through this interface.
