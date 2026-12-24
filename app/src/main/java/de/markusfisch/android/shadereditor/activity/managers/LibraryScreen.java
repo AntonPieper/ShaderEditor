@@ -1905,6 +1905,11 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onContents() {
+						steps.listedAnew();
+					}
+
+					@Override
 					public void onShareFolder(@NonNull String key,
 							@Nullable ProjectPath folder) {
 						share.choose(key, folder);
