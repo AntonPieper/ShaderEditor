@@ -79,6 +79,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// The turn of its loop it is drawn in, 0 in none.
 	private int turn;
 	private boolean initializing;
+	// Whether a query is round a run of the pass that is drawn.
+	private boolean asked;
 	@Nullable
 	private final CameraSource.Binding camera;
 	// The samples each word that a pass reads names.
@@ -120,6 +122,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@NonNull
 	private final RenderPlan.Input[] masks;
 	private final Map<List<Object>, GlProgram> copiers = new HashMap<>();
+	// Which of them are not drawn at all; null when none can rest so.
+	@Nullable
+	private final Sleep sleep;
 	// Whether each has its own after all, as somebody looks at them.
 	private boolean apart;
 	// Whether the device had no room to change that: it stays.
@@ -238,9 +243,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 		for (int i = 0; i < masks.length; ++i) {
 			masks[i] = Tiles.of(plan.passes().get(i));
 		}
+		sleep = Sleep.of(device, plan.passes(), passes, clocks);
 		until = new int[passes.size()][];
 		for (int i = 0; i < until.length; ++i) {
-			until[i] = still[i] ? null : schedule.until(i);
+			until[i] = still[i] || sleep != null && sleep.watches(i) ? null
+					: schedule.until(i);
 		}
 		int output = plan.output();
 		// Location 0, the one the screen is, is always among them.
@@ -444,6 +451,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// What is quiet in a pass drawn in tiles was drawn by other numbers, by
 	// another build or before a reset.
 	private void drawAll() {
+		if (sleep != null) {
+			sleep.wake();
+		}
 		for (var target : targets) {
 			if (target != null) {
 				target.drawAll();
@@ -1134,6 +1144,21 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		holds = false;
 		Arrays.fill(held, false);
+		if (sleep != null) {
+			if (again) {
+				sleep.wake();
+			}
+			sleep.begin();
+			for (int pass : schedule.frame) {
+				if (sleep.watches(pass)) {
+					passFrame.scale(frame, targets[pass].width(),
+							targets[pass].height());
+					passFrame.level = 0;
+					builtins.write(pass, passFrame, sleep.values(pass));
+				}
+			}
+			sleep.decide();
+		}
 		var order = schedule.frame;
 		for (int from = 0, to; from < order.length; from = to) {
 			// The files of a loop are side by side; any other is alone.
@@ -1172,8 +1197,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 			if (redraws) {
 				targets[pass].again();
 			}
+			// A pass that sleeps is alone here, in no loop.
+			boolean sleeps = due && sleep != null && sleep.isAsleep(pass);
+			due &= !sleeps;
 			targets[pass].begin(due);
-			if (!due) {
+			if (sleeps) {
+				targets[pass].swap();
+				held[pass] = true;
+			} else if (!due) {
 				// Held: who reads it gets the picture it drew last, and as
 				// its previous one the picture before that.
 				targets[pass].swap();
@@ -1512,6 +1543,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 			device.deleteProgram(copier);
 		}
 		copiers.clear();
+		if (sleep != null) {
+			sleep.release();
+		}
 		if (camera != null) {
 			device.deleteTexture(camera.texture());
 		}
@@ -1532,6 +1566,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		textures.clear();
 		copiers.clear();
+		if (sleep != null) {
+			sleep.discard();
+		}
 		if (camera != null) {
 			camera.texture().invalidate();
 		}
@@ -1615,6 +1652,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		int runs = initializing || still[pass] && schedule.textures(pass) == 1
 				? 1 : plan.passes().get(pass).target().steps();
 		drawing = pass;
+		asked = false;
 		this.turn = turn;
 		target.turn(turn, schedule.keepsTurn(pass),
 				schedule.alternates(pass) && !initializing);
@@ -1665,9 +1703,19 @@ final class PlanRuntime implements ShaderSwap.Build {
 		linked.bind(textures, camera, sounds, outputs);
 		var draw = linked.pass.draw();
 		if (masks[pass] != null) {
+			// All runs of a frame draw the same tiles.
+			boolean asks = mask != null && sleep != null && !asked &&
+					sleep.ask(pass);
+			asked = true;
+			if (mask == null && sleep != null) {
+				sleep.moved(pass);
+			}
 			Tiles.draw(device, linked.program, target.width(),
 					target.height(), mask != null ? 1 : 0,
 					mask != null ? mask.texture() : null);
+			if (asks) {
+				sleep.end();
+			}
 		} else if (draw != null) {
 			device.drawVertices(draw);
 		} else {
