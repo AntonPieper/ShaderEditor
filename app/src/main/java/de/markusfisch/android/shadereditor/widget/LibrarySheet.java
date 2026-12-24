@@ -2,14 +2,11 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.text.Editable;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
-import android.text.TextWatcher;
 import android.text.style.RelativeSizeSpan;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -174,27 +171,14 @@ public final class LibrarySheet {
 		TextView lib = view.findViewById(R.id.library_lib);
 		Button move = view.findViewById(R.id.library_add);
 		move.setText(R.string.to_library_move);
-		field.addTextChangedListener(new TextWatcher() {
-			@Override
-			public void beforeTextChanged(CharSequence s, int start,
-					int count, int after) {
-			}
-
-			@Override
-			public void onTextChanged(CharSequence s, int start, int before,
-					int count) {
-			}
-
-			@Override
-			public void afterTextChanged(Editable s) {
-				String name = s.toString().trim();
-				Naming.Problem problem = naming.check(name);
-				String says = NewSheet.describe(context, problem, name);
-				layout.setError(says == null || says.isEmpty() ? null : says);
-				move.setEnabled(problem == Naming.Problem.NONE);
-				copy.setText(context.getString(R.string.to_library_copy, name));
-				lib.setText("lib / " + name);
-			}
+		NewSheet.follow(field, move, () -> {
+			String name = field.getText().toString().trim();
+			Naming.Problem problem = naming.check(name);
+			String says = NewSheet.describe(context, problem, name);
+			layout.setError(says == null || says.isEmpty() ? null : says);
+			move.setEnabled(problem == Naming.Problem.NONE);
+			copy.setText(context.getString(R.string.to_library_copy, name));
+			lib.setText("lib / " + name);
 		});
 		field.setText(naming.unused(suggested, ""));
 		field.selectAll();
@@ -208,9 +192,6 @@ public final class LibrarySheet {
 				named.name(field.getText().toString().trim());
 			}
 		});
-		field.setOnEditorActionListener((v, action, event) ->
-				action == EditorInfo.IME_ACTION_DONE && move.isEnabled() &&
-						move.performClick());
 		show(dialog, view, title);
 		return dialog;
 	}

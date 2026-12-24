@@ -10,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -141,17 +142,19 @@ public final class LibraryAdding {
 	}
 
 	/**
-	 * A new library of one's own with one file, made of text a shader has.
-	 * On the queue.
+	 * A new library of one's own with one file, made of text a shader has,
+	 * and that shader as its main.frag, or null for none. On the queue.
 	 */
 	public static final class Own {
 		private final Source source;
-		private final byte[] text;
+		private final String text;
+		private final String main;
 		private boolean made;
 
-		public Own(Source source, String text) {
+		public Own(Source source, String text, String main) {
 			this.source = source;
-			this.text = text.getBytes(StandardCharsets.UTF_8);
+			this.text = text;
+			this.main = main;
 		}
 
 		public Source source() {
@@ -164,16 +167,11 @@ public final class LibraryAdding {
 		}
 
 		public void create() throws Refused {
-			ProjectStore files = source.files();
-			ProjectStore.Change change = files.createFolder(source.folder());
-			if (!(change instanceof ProjectStore.Refused)) {
-				made = true;
-				change = files.write(path(), text, null);
-			}
-			if (change instanceof ProjectStore.Refused refused) {
-				takeBack();
+			if (LibraryAdding.create(source.files(), source.folder(), text,
+					main) instanceof ProjectStore.Refused refused) {
 				throw new Refused(source.folder() + ": " + refused.reason());
 			}
+			made = true;
 		}
 
 		/** Removes it; return whether it is gone: not once it changed. */
@@ -182,12 +180,11 @@ public final class LibraryAdding {
 			if (!made) {
 				return true;
 			}
-			ProjectFiles.Read read = files.read(path());
-			if (!only(files, source.folder(), "", Set.of(file())) ||
-					read != null && !(read
-							instanceof ProjectFiles.Content content &&
-							Arrays.equals(content.bytes(), text)) ||
-					files.delete(source.folder())
+			if (!only(files, source.folder(), "", main != null
+					? Set.of(file(), ProjectManifest.MAIN.toString())
+					: Set.of(file())) || !isStill(file(), text) ||
+					main != null && !isStill(ProjectManifest.MAIN.toString(),
+							main) || files.delete(source.folder())
 							instanceof ProjectStore.Refused) {
 				return false;
 			}
@@ -195,8 +192,14 @@ public final class LibraryAdding {
 			return true;
 		}
 
-		private ProjectPath path() {
-			return ProjectPath.of(source.folder() + "/" + file());
+		// What is not there any more was not changed.
+		private boolean isStill(String file, String was) {
+			ProjectFiles.Read read = source.files().read(
+					ProjectPath.of(source.folder() + "/" + file));
+			return read == null || read
+					instanceof ProjectFiles.Content content &&
+					Arrays.equals(content.bytes(),
+							was.getBytes(StandardCharsets.UTF_8));
 		}
 	}
 
@@ -205,7 +208,7 @@ public final class LibraryAdding {
 
 	/**
 	 * A new library of one's own: folder with its file of functions and
-	 * a main.frag, main, that includes it by the folder's name for %s.
+	 * a main.frag, main, that includes it, or null for none.
 	 */
 	public static ProjectStore.Change create(ProjectStore files,
 			ProjectPath folder, String library, String main) {
@@ -216,10 +219,9 @@ public final class LibraryAdding {
 		}
 		made = files.write(ProjectPath.of(folder + "/" + name + ".glsl"),
 				library.getBytes(StandardCharsets.UTF_8), null);
-		if (!(made instanceof ProjectStore.Refused)) {
+		if (main != null && !(made instanceof ProjectStore.Refused)) {
 			made = files.write(ProjectPath.of(folder + "/" +
-					ProjectManifest.MAIN), main.replace("%s", name)
-					.getBytes(StandardCharsets.UTF_8), null);
+					ProjectManifest.MAIN), main.getBytes(StandardCharsets.UTF_8), null);
 		}
 		// Or the name would be taken at the next try.
 		if (made instanceof ProjectStore.Refused) {
@@ -542,6 +544,24 @@ public final class LibraryAdding {
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * The first of readers that is not in the project of file, or null: a
+	 * {@code <...>} line of file means another lib/ there.
+	 */
+	public static ProjectPath elsewhere(ProjectStore files, ProjectPath file,
+			Collection<ProjectPath> readers) {
+		ProjectPath at = ProjectManifest.marker(file, files.noProject(),
+				files::exists);
+		for (ProjectPath reader : readers) {
+			if (ShaderLanguage.of(reader.toString()) == ShaderLanguage.GLSL &&
+					!Objects.equals(at, ProjectManifest.marker(reader,
+							files.noProject(), files::exists))) {
+				return reader;
+			}
+		}
+		return null;
 	}
 
 	/** The names that lib/ of the project of file has. */

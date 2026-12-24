@@ -141,13 +141,8 @@ final class LibraryPicking {
 		ProjectFile now = shown.get();
 		if (now != null && now.getProject() == file.getProject() &&
 				now.getPath().equals(file.getPath())) {
-			if (home == null) {
-				adding.add(key, now.getProject(), now.getPath(), source,
-						chosen);
-			} else {
-				adding.moveAndAdd(key, now.getProject(), now.getPath(), home,
-						source, chosen);
-			}
+			adding.add(key, now.getProject(), now.getPath(), home, source,
+					chosen, null);
 		} else {
 			fail(source.name(), file.getPath() + " was closed");
 		}

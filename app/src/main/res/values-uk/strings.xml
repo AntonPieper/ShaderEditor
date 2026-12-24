@@ -1081,11 +1081,11 @@
 	<string name="to_library_copy">У шейдера лишається власна копія, у lib/%1$s</string>
 	<string name="to_library_move">Перемістити</string>
 	<string name="to_library_done">%1$s: тепер у вашій бібліотеці %2$s. Шейдер використовує власну копію</string>
-	<string name="to_library_kept">Функції знову в шейдері. Бібліотека %1$s лишається: її відтоді змінено</string>
+	<string name="to_library_kept">Функції знову в шейдері. Бібліотека %1$s лишається: її змінено, або шейдер не вдалося зберегти</string>
 	<string name="to_library_none">Виділіть принаймні одну функцію, щоб перемістити її до бібліотеки</string>
 	<string name="to_library_unread">Виділене не можна перемістити: у ньому помилка або розрізано блок #if</string>
 	<string name="to_library_stays">Це може бути лише в шейдері, не виділяйте його: %1$s</string>
-	<string name="to_library_needs">Для %1$s потрібне те, що лишилося б у шейдері: %2$s. Виділіть і це або передайте параметром</string>
+	<string name="to_library_needs">Виділеному потрібне те, що лишилося б у шейдері: %1$s. Виділіть і це або передайте параметром</string>
 	<string name="library_mine">Моя бібліотека…</string>
 	<string name="library_official">Офіційна · на цьому пристрої</string>
 	<string name="library_add_named">Додати %1$s</string>

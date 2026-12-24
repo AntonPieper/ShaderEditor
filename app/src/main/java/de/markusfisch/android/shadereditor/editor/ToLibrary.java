@@ -6,12 +6,16 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
+import de.markusfisch.android.shadereditor.project.SourceLocation;
 import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
@@ -21,10 +25,12 @@ import de.markusfisch.android.shadereditor.tree.ShaderTree;
  * a library: one piece of the text, from start to end, in whose very place
  * its #include goes, so that the compiler reads the same as before. It has
  * to stand alone there, as other shaders read it too; problem says why it
- * does not, with the names that are in the way and what needs them.
+ * does not, with the names that are in the way. shader is the text where
+ * that is a whole shader, with no other file, or null.
  */
-public record ToLibrary(Problem problem, String by, List<String> names,
-		int start, int end, String code, List<String> functions) {
+public record ToLibrary(Problem problem, List<String> names,
+		int start, int end, String code, List<String> functions,
+		String shader) {
 	public enum Problem {
 		NONE,
 		/** The selection touches no function. */
@@ -33,7 +39,7 @@ public record ToLibrary(Problem problem, String by, List<String> names,
 		UNREAD,
 		/** Names can only stand in the shader. */
 		STAYS,
-		/** by needs names, which would stay behind. */
+		/** It needs names, which would stay behind. */
 		NEEDS
 	}
 
@@ -43,15 +49,30 @@ public record ToLibrary(Problem problem, String by, List<String> names,
 	private static final Pattern OWN = Pattern.compile(
 			"(.* )?(varying|attribute|in|out)( .*)?");
 
-	private record Item(String name, boolean function, int gap, int from,
-			int to) {
+	private static final Pattern INCLUDE = Pattern.compile(
+			"(?m)^\\s*#\\s*include\\b");
+	private static final Pattern BLOCK = Pattern.compile(
+			"\\buniform\\s+(\\w+)\\s*\\{[^}]*\\}");
+	private static final Pattern EXTENSION = Pattern.compile(
+			"(?m)^\\s*#\\s*extension\\s+(\\w+)\\s*:\\s*(?!disable)\\w");
+	// The words that need an extension; of any other it is not known.
+	private static final Map<String, String> EXTENSIONS = Map.of(
+			"GL_OES_standard_derivatives", "dFdx|dFdy|fwidth",
+			"GL_EXT_shader_texture_lod", "\\w+(Lod|Grad)EXT",
+			"GL_EXT_frag_depth", "gl_FragDepthEXT",
+			"GL_EXT_draw_buffers", "gl_FragData",
+			"GL_OES_EGL_image_external", "samplerExternalOES");
+
+	// called: named with "()", as a function or a macro with parameters.
+	private record Item(String name, boolean function, boolean called,
+			int gap, int from, int to) {
 	}
 
 	/** What the selection from from to to of text is. Not on main. */
 	public static ToLibrary of(String text, int from, int to) {
 		ShaderTree tree = ShaderTree.read(text);
 		if (tree.large()) {
-			return problem(Problem.UNREAD, null, List.of());
+			return problem(Problem.UNREAD, List.of());
 		}
 		List<Item> items = new ArrayList<>();
 		Set<Integer> fields = new HashSet<>();
@@ -77,7 +98,8 @@ public record ToLibrary(Problem problem, String by, List<String> names,
 			public void written(int gap, int from, int start, int end,
 					int to) {
 				if (name != null) {
-					items.add(new Item(name, function, gap, from, to));
+					items.add(new Item(name, function, function, gap,
+							from, to));
 				}
 				name = null;
 			}
@@ -85,7 +107,8 @@ public record ToLibrary(Problem problem, String by, List<String> names,
 			@Override
 			public void defined(String name, int at, int gap, int from,
 					int to, int[] parameters) {
-				items.add(new Item(name, false, gap, from, to));
+				items.add(new Item(name, false, text.startsWith("(",
+						at + name.length()), gap, from, to));
 			}
 		});
 		while (from < to && text.charAt(from) <= ' ') {
@@ -119,17 +142,54 @@ public record ToLibrary(Problem problem, String by, List<String> names,
 			}
 		}
 		if (functions.isEmpty()) {
-			return problem(Problem.NO_FUNCTION, null, List.of());
+			return problem(Problem.NO_FUNCTION, List.of());
 		}
 		start = withComment(text, gap, start);
 		end = withLineEnd(text, end);
-		ToLibrary stays = stays(tree, text, start, end, functions);
+		String code = PreprocessorScan.code(text);
+		ToLibrary stays = stays(tree, text, code, start, end,
+				Math.min(from, start), Math.max(to, end), functions);
 		if (stays != null) {
 			return stays;
 		}
-		ToLibrary needs = needs(tree, text, start, end, items, fields);
-		return needs != null ? needs : new ToLibrary(Problem.NONE, null,
-				List.of(), start, end, text.substring(start, end), functions);
+		Set<String> needs = needs(tree, text, code, start, end, items, fields);
+		if (needs != null && !needs.isEmpty()) {
+			return problem(Problem.NEEDS, List.copyOf(needs));
+		}
+		String piece = text.substring(start, end);
+		// Read by itself, as an error above would hide its own.
+		return needs == null || ShaderTree.readIn(piece, tree.startVersion())
+				.firstError() != null
+				? problem(Problem.UNREAD, List.of())
+				: new ToLibrary(Problem.NONE, List.of(), start, end, piece,
+						functions, isWhole(tree, text) ? text : null);
+	}
+
+	/**
+	 * The main.frag that shows the library name: the shader it is made of,
+	 * which reads it there; null where that has other files.
+	 */
+	public String main(String name) {
+		return shader == null ? null : shader.substring(0, start) +
+				line(shader, start, "#include \"" + name +
+						ShaderLanguage.INCLUDE + "\"") + shader.substring(end);
+	}
+
+	// Whether text is a shader that names no other file.
+	private static boolean isWhole(ShaderTree tree, String text) {
+		ProjectPath path = ProjectPath.of("main.frag");
+		for (PreprocessorScan.Directive directive : PreprocessorScan.scan(
+				Arrays.asList(text.split("\n", -1)), path).directives()) {
+			if (directive.kind() == PreprocessorScan.Kind.INCLUDE ||
+					directive.kind() == PreprocessorScan.Kind.PRAGMA &&
+					HostDirective.isHostPragma(directive.argument()) &&
+					!HostDirective.parse(directive.argument(),
+							new SourceLocation(path, directive.line(), null))
+							.paths().isEmpty()) {
+				return false;
+			}
+		}
+		return tree.definesMain();
 	}
 
 	/**
@@ -148,24 +208,30 @@ public record ToLibrary(Problem problem, String by, List<String> names,
 				"\n\n#endif\n";
 	}
 
-	/** Puts line where the code stands; return whether it stands there. */
-	public boolean replace(Document document, String line) {
+	/**
+	 * Puts line where the code stands, at at; return where it stands then,
+	 * or -1 where the code is not there any more.
+	 */
+	public int replace(Document document, int at, String line) {
 		String text = document.text().toString();
-		int at = text.startsWith(code, start) ? start : text.indexOf(code);
-		if (at < 0) {
-			return false;
+		if (!text.startsWith(code, at)) {
+			return -1;
 		}
-		int behind = at + code.length();
-		document.replace(at, behind, Text.of(
-				(at > 0 && text.charAt(at - 1) != '\n' ? "\n" : "") + line +
-				(behind < text.length() && text.charAt(behind) != '\n'
-						? "\n" : "")));
-		return true;
+		String put = line(text, at, line);
+		return document.replace(at, at + code.length(), Text.of(put))
+				? at + put.indexOf(line) : -1;
 	}
 
-	private static ToLibrary problem(Problem problem, String by,
-			List<String> names) {
-		return new ToLibrary(problem, by, names, 0, 0, "", List.of());
+	// The include in the place of the code at at, on a line of its own.
+	private String line(String text, int at, String line) {
+		int behind = at + code.length();
+		return (at > 0 && text.charAt(at - 1) != '\n' ? "\n" : "") + line +
+				(behind < text.length() && text.charAt(behind) != '\n'
+						? "\n" : "");
+	}
+
+	private static ToLibrary problem(Problem problem, List<String> names) {
+		return new ToLibrary(problem, names, 0, 0, "", List.of(), null);
 	}
 
 	// The comment right above a declaration that starts at from is its own;
@@ -200,15 +266,14 @@ public record ToLibrary(Problem problem, String by, List<String> names,
 				? line : end;
 	}
 
-	private static ToLibrary stays(ShaderTree tree, String text, int start,
-			int end, List<String> functions) {
+	private static ToLibrary stays(ShaderTree tree, String text, String code,
+			int start, int end, int from, int to, List<String> functions) {
 		Set<String> names = new LinkedHashSet<>();
 		if (functions.contains("main()")) {
 			names.add("main()");
 		}
 		// Of a line that belongs to the declaration below it.
-		String above = PreprocessorScan.code(text.substring(0, start))
-				.stripTrailing();
+		String above = code.substring(0, start).stripTrailing();
 		above = above.substring(above.lastIndexOf('\n') + 1).trim();
 		Matcher pragma = Pattern.compile("#\\s*pragma\\b(.*)").matcher(above);
 		if (pragma.matches() &&
@@ -238,71 +303,123 @@ public record ToLibrary(Problem problem, String by, List<String> names,
 				names.add(symbol.name());
 			}
 		}
+		// One without a name for itself declares nothing but its members.
+		Matcher block = BLOCK.matcher(code);
+		while (block.find()) {
+			if (block.start() < to && block.end() > from) {
+				names.add(block.group(1));
+			}
+		}
 		return !names.isEmpty()
-				? problem(Problem.STAYS, null, List.copyOf(names))
+				? problem(Problem.STAYS, List.copyOf(names))
 				: !scan.diagnostics().isEmpty()
-				? problem(Problem.UNREAD, null, List.of()) : null;
+				? problem(Problem.UNREAD, List.of()) : null;
 	}
 
-	// What of the piece is declared outside of it, or in no text the tree
-	// has, as in an included file.
-	private static ToLibrary needs(ShaderTree tree, String text, int start,
-			int end, List<Item> items, Set<Integer> fields) {
-		String code = PreprocessorScan.code(text);
-		Set<String> words = new LinkedHashSet<>();
-		Matcher word = NAME.matcher(code).region(start, end);
-		while (word.find()) {
-			words.add(word.group());
-		}
-		String by = null;
+	// What the piece needs of what is declared outside of it, or in no text
+	// the tree has, as in an included file; and what that needs. Null where
+	// it was not read.
+	private static Set<String> needs(ShaderTree tree, String text, String code,
+			int start, int end, List<Item> items, Set<Integer> fields) {
 		Set<String> names = new LinkedHashSet<>();
-		for (String name : words) {
-			for (ShaderTree.Reference use : tree.references(name)) {
-				ShaderTree.Meaning means = use.meaning();
-				if (use.start() < start || use.start() >= end ||
-						means == null) {
-					continue;
-				}
-				boolean outside = switch (means.kind()) {
-					case DECLARED, MACRO -> (means.start() < start ||
-							means.start() >= end) &&
-							!fields.contains(means.start());
-					// A condition may ask for what is nowhere.
-					case NOT_DECLARED -> !code.substring(code.lastIndexOf(
-							'\n', use.start()) + 1, use.start()).trim()
-							.startsWith("#");
-					default -> false;
-				};
-				if (means.kind() == ShaderTree.Meaning.Kind.NOT_READ ||
-						means.kind() ==
-								ShaderTree.Meaning.Kind.DECLARED_TWICE) {
-					return problem(Problem.UNREAD, null, List.of());
-				} else if (!outside) {
-					continue;
-				}
-				String user = holder(items, use.start());
-				by = by == null ? user : by;
-				if (by.equals(user)) {
-					names.add(name + (code.substring(use.end()).stripLeading()
-							.startsWith("(") ? "()" : ""));
+		List<int[]> ranges = new ArrayList<>(List.of(new int[]{start, end}));
+		for (int i = 0; i < ranges.size(); ++i) {
+			int[] range = ranges.get(i);
+			Set<String> words = new LinkedHashSet<>();
+			Matcher word = NAME.matcher(code).region(range[0], range[1]);
+			while (word.find()) {
+				words.add(word.group());
+			}
+			for (String name : words) {
+				for (ShaderTree.Reference use : tree.references(name)) {
+					ShaderTree.Meaning means = use.meaning();
+					if (use.start() < range[0] || use.start() >= range[1] ||
+							means == null) {
+						continue;
+					}
+					switch (means.kind()) {
+						case DECLARED, MACRO -> {
+							// A field is not a name of its own, but for that
+							// of a uniform block without one.
+							if (within(ranges, means.start()) ||
+									fields.contains(means.start()) &&
+									code.substring(0, use.start())
+											.stripTrailing().endsWith(".")) {
+								continue;
+							}
+							Item item = item(items, name, means.start());
+							names.add(name + (item != null && item.called
+									? "()" : ""));
+							if (item != null) {
+								ranges.add(new int[]{item.from, item.to});
+							}
+						}
+						case NOT_DECLARED, NOT_COMPILED -> {
+							String line = code.substring(code.lastIndexOf('\n',
+									use.start()) + 1, use.start()).trim();
+							if (line.matches(
+									"#\\s*(if|ifdef|ifndef|elif)\\b.*")) {
+								if (!isKnown(tree, code, name, range)) {
+									names.add(name);
+								}
+							} else if (means.kind() == ShaderTree.Meaning.Kind
+									.NOT_DECLARED) {
+								names.add(name + (code.substring(use.end())
+										.stripLeading().startsWith("(")
+										? "()" : ""));
+							}
+						}
+						case NOT_READ, DECLARED_TWICE -> {
+							if (i == 0) {
+								return null;
+							}
+						}
+						default -> {
+						}
+					}
 				}
 			}
 		}
-		return by != null
-				? problem(Problem.NEEDS, by, List.copyOf(names)) : null;
+		Matcher extension = EXTENSION.matcher(code).region(0, start);
+		while (extension.find()) {
+			String words = EXTENSIONS.get(extension.group(1));
+			for (int[] range : ranges) {
+				if (words == null || Pattern.compile("\\b(" + words + ")\\b")
+						.matcher(code).region(range[0], range[1]).find()) {
+					names.add("#extension " + extension.group(1));
+				}
+			}
+		}
+		return names;
 	}
 
-	// The function that has the place at, else what else is declared there.
-	private static String holder(List<Item> items, int at) {
-		String holder = "";
-		for (Item item : items) {
-			if (item.from <= at && at < item.to) {
-				if (item.function) {
-					return item.name + "()";
-				}
-				holder = item.name;
+	// Whether a name of a condition that nothing here defines means the same
+	// in every shader: one of GLSL, one the piece defines itself, or one of
+	// a shader that is this text alone.
+	private static boolean isKnown(ShaderTree tree, String code, String name,
+			int[] range) {
+		return name.startsWith("GL_") || name.startsWith("__") ||
+				name.equals("defined") ||
+				tree.definesMain() && !INCLUDE.matcher(code).find() ||
+				Pattern.compile("(?m)^\\s*#\\s*define\\s+" + name + "\\b")
+						.matcher(code).region(range[0], range[1]).find();
+	}
+
+	private static boolean within(List<int[]> ranges, int at) {
+		for (int[] range : ranges) {
+			if (range[0] <= at && at < range[1]) {
+				return true;
 			}
 		}
-		return holder;
+		return false;
+	}
+
+	private static Item item(List<Item> items, String name, int at) {
+		for (Item item : items) {
+			if (item.name.equals(name) && item.from <= at && at < item.to) {
+				return item;
+			}
+		}
+		return null;
 	}
 }

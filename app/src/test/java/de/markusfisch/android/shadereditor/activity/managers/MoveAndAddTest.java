@@ -133,8 +133,8 @@ public class MoveAndAddTest {
 	private void tap(ProjectPath file) throws LibraryAdding.Refused {
 		LibraryAdding.Look look = LibraryAdding.look(store(), file,
 				manifest -> null, noise());
-		adding.moveAndAdd("key", disk.project, file, look.home(), noise(),
-				List.of(look.entry()));
+		adding.add("key", disk.project, file, look.home(), noise(),
+				List.of(look.entry()), null);
 	}
 
 	private void run() {
@@ -199,10 +199,15 @@ public class MoveAndAddTest {
 		ProjectPath one = open("One.frag", shader, "a.glsl", "float a;\n");
 		ToLibrary cut = ToLibrary.of(shader, shader.indexOf('{'),
 				shader.indexOf('}'));
-		adding.move("key", disk.project, one, LibraryAdding.home(store(), one,
-				"glow"), new AddingLibrary.Made("key", new LibraryAdding.Own(
-				new LibraryAdding.Source(store(), ProjectPath.of("glow"),
-						"glow", null, true, Set.of()), cut.file("glow")), cut));
+		LibraryAdding.Own own = new LibraryAdding.Own(new LibraryAdding.Source(
+				store(), ProjectPath.of("glow"), "glow", null, true, Set.of()),
+				cut.file("glow"), cut.main("glow"));
+		// It names another file: no shader of one file, no picture.
+		assertNull(cut.main("glow"));
+		adding.add("key", disk.project, one, LibraryAdding.home(store(), one,
+				"glow"), own.source(), List.of(own.file()),
+				new AddingLibrary.Made("key", own, cut,
+						disk.project.document(one)));
 		run();
 		assertEquals("#include \"../a.glsl\"\n#include <glow/glow.glsl>\n" +
 				SHADER, text("One/main.frag"));
@@ -319,8 +324,8 @@ public class MoveAndAddTest {
 		LibraryAdding.Look look = LibraryAdding.look(store(), one,
 				manifest -> null, noise());
 		for (int i = 0; i < 2; ++i) {
-			adding.moveAndAdd("key", disk.project, one, look.home(), noise(),
-					List.of(look.entry()));
+			adding.add("key", disk.project, one, look.home(), noise(),
+					List.of(look.entry()), null);
 		}
 		run();
 		assertEquals(List.of("moved [noise, One.frag, One]"), told);

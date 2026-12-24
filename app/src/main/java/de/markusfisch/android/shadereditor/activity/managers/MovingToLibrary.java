@@ -19,6 +19,7 @@ import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.widget.LibrarySheet;
 import de.markusfisch.android.shadereditor.widget.Message;
 
@@ -66,51 +67,39 @@ final class MovingToLibrary {
 		}
 		reading = true;
 		String text = document.text().toString();
+		int revision = document.revision();
 		Document.Selection selection = document.selection();
+		ProjectPath path = file.getPath();
+		LibraryAdding.Edited edited = AddingLibrary.edited(file.getProject());
 		ToLibrary[] cut = {null};
 		ProjectStore[] store = {null};
+		LibraryAdding.Home[] home = {null};
+		boolean[] shows = {false};
 		List<String> names = new ArrayList<>(NewFile.LIBRARY_NAMES);
 		names.add("lib");
-		// What the library is written into, and what is there.
+		// What the library is written into, and what is there and in the
+		// project.
 		holds.projects().change(mine, files -> {
 			store[0] = files;
 			cut[0] = ToLibrary.of(text, selection.start(), selection.end());
+			if (cut[0].problem() != ToLibrary.Problem.NONE) {
+				return new ProjectStore.Done(null);
+			}
 			if (files.list(null) instanceof ProjectStore.Entries entries) {
 				for (ProjectStore.Entry entry : entries.entries()) {
 					names.add(entry.name());
 				}
 			}
-			return new ProjectStore.Done(null);
-		}, done -> {
-			reading = false;
-			String problem = problem(cut[0]);
-			if (problem != null) {
-				Message.show(activity, problem);
-			} else {
-				ask(file, in, mine, store[0], cut[0], names);
-			}
-		});
-	}
-
-	private void ask(@NonNull ProjectFile file, @NonNull String in,
-			@NonNull String mine, @NonNull ProjectStore store,
-			@NonNull ToLibrary cut, @NonNull List<String> names) {
-		LibraryAdding.Edited edited = AddingLibrary.edited(file.getProject());
-		LibraryAdding.Home[] home = {null};
-		String first = cut.functions().get(0);
-		String suggested = first.substring(0, first.length() - 2);
-		holds.projects().change(in, files -> {
+			ProjectStore own = file.getProject().files();
+			String vertex = ShaderLanguage.vertexOf(path.toString());
+			shows[0] = vertex != null && !own.exists(ProjectPath.of(vertex));
 			try {
-				home[0] = LibraryAdding.home(files, file.getPath(), suggested);
+				home[0] = LibraryAdding.home(own, path, name(cut[0]));
 				if (home[0] == null) {
-					names.addAll(LibraryAdding.names(files, file.getPath(),
-							edited));
+					names.addAll(LibraryAdding.names(own, path, edited));
 				} else if (in.equals(mine)) {
 					// Its own folder is not there yet.
-					String folder = home[0].main().getFolder();
-					if (folder.indexOf('/') < 0) {
-						names.add(folder);
-					}
+					names.add(home[0].main().getFolder());
 				}
 				return new ProjectStore.Done(null);
 			} catch (LibraryAdding.Refused e) {
@@ -118,32 +107,45 @@ final class MovingToLibrary {
 						e.getMessage());
 			}
 		}, change -> {
-			if (change instanceof ProjectStore.Refused refused) {
-				fail(suggested, refused.reason());
+			reading = false;
+			String problem = problem(cut[0]);
+			if (problem != null) {
+				Message.show(activity, problem);
+			} else if (change instanceof ProjectStore.Refused refused) {
+				fail(name(cut[0]), refused.reason());
 			} else if (!activity.isFinishing() && !activity.isDestroyed()) {
 				close();
 				sheet = LibrarySheet.name(activity, new Naming(names),
-						suggested, file.getPath().getFileName(),
-						cut.functions(), home[0], name -> move(file, in,
-								home[0], new AddingLibrary.Made(mine,
-								new LibraryAdding.Own(new LibraryAdding.Source(
-										store, ProjectPath.of(name), name,
-										null, in.equals(mine), Set.of()),
-										cut.file(name)), cut)));
+						name(cut[0]), path.getFileName(), cut[0].functions(),
+						home[0], name -> {
+							var own = new LibraryAdding.Own(
+									new LibraryAdding.Source(store[0],
+											ProjectPath.of(name), name, null,
+											in.equals(mine), Set.of()),
+									cut[0].file(name),
+									shows[0] ? cut[0].main(name) : null);
+							ProjectFile now = shown.get();
+							if (now == null || now.getProject() !=
+									file.getProject() ||
+									!now.getPath().equals(path) ||
+									document.revision() != revision) {
+								fail(name, path + " was changed");
+								return;
+							}
+							adding.add(in, now.getProject(), path, home[0],
+									own.source(), List.of(own.file()),
+									new AddingLibrary.Made(mine, own, cut[0],
+											document));
+						});
 			}
 		});
 	}
 
-	private void move(@NonNull ProjectFile file, @NonNull String in,
-			@Nullable LibraryAdding.Home home,
-			@NonNull AddingLibrary.Made made) {
-		ProjectFile now = shown.get();
-		if (now != null && now.getProject() == file.getProject() &&
-				now.getPath().equals(file.getPath())) {
-			adding.move(in, now.getProject(), now.getPath(), home, made);
-		} else {
-			fail(made.own().source().name(), file.getPath() + " was closed");
-		}
+	// The name suggested: that of its first function.
+	@NonNull
+	private static String name(@NonNull ToLibrary cut) {
+		String first = cut.functions().get(0);
+		return first.substring(0, first.length() - 2);
 	}
 
 	private void fail(@NonNull String name, @NonNull String reason) {
@@ -160,8 +162,7 @@ final class MovingToLibrary {
 			case NO_FUNCTION -> activity.getString(R.string.to_library_none);
 			case UNREAD -> activity.getString(R.string.to_library_unread);
 			case STAYS -> activity.getString(R.string.to_library_stays, names);
-			case NEEDS -> activity.getString(R.string.to_library_needs,
-					cut.by(), names);
+			case NEEDS -> activity.getString(R.string.to_library_needs, names);
 		};
 	}
 }

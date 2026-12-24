@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -50,6 +51,7 @@ public class AddingLibraryTest {
 	private final ArrayDeque<Runnable> queue = new ArrayDeque<>();
 	private final List<String> told = new ArrayList<>();
 	private Runnable undo;
+	private String why;
 	private int held;
 	private boolean shown = true;
 	// The manifest goes once the copy is made.
@@ -140,18 +142,22 @@ public class AddingLibraryTest {
 						: message == R.string.to_library_kept
 								? "kept " + args[0]
 						: "cannot add " + args[0]);
+				why = message == R.string.library_cannot_add
+						? args[1].toString() : why;
 				undo = action != null ? action : undo;
 			}
 		});
 	}
 
 	private void add() {
-		adding.add("key", disk.project, main, LibraryAdding.Source.bundled(
+		adding.add("key", disk.project, main, null,
+				LibraryAdding.Source.bundled(
 				new DirectoryProjectFiles(libraries), "noise"),
-				List.of("noise.glsl"));
+				List.of("noise.glsl"), null);
 	}
 
 	private void run() {
+		disk.settle();
 		while (!queue.isEmpty()) {
 			queue.remove().run();
 			disk.settle();
@@ -387,14 +393,132 @@ public class AddingLibraryTest {
 
 	// The function of USES, typed and not saved, goes to the library name.
 	private void move(String name) {
-		Document document = document(main);
-		document.replace(0, document.text().length(), Text.of(USES));
-		int at = USES.indexOf("length");
-		ToLibrary cut = ToLibrary.of(USES, at, at + 1);
-		adding.move("key", disk.project, main, null, new AddingLibrary.Made(
-				"mine", new LibraryAdding.Own(new LibraryAdding.Source(
+		move(name, main, USES);
+	}
+
+	// Of the last "length" of text in the file at path.
+	private void move(String name, ProjectPath path, String text) {
+		Document document = document(path);
+		document.replace(0, document.text().length(), Text.of(text));
+		int at = text.lastIndexOf("length");
+		ToLibrary cut = ToLibrary.of(text, at, at + 1);
+		assertEquals(ToLibrary.Problem.NONE, cut.problem());
+		LibraryAdding.Own own = new LibraryAdding.Own(new LibraryAdding.Source(
 				new DirectoryProjectFiles(libraries), ProjectPath.of(name),
-				name, null, false, Set.of()), cut.file(name)), cut));
+				name, null, false, Set.of()), cut.file(name), cut.main(name));
+		adding.add("key", disk.project, path, null, own.source(),
+				List.of(own.file()), new AddingLibrary.Made("mine", own, cut,
+						document));
+	}
+
+	// Or the code would be nowhere once the process ends.
+	@Test
+	public void undoOfATextThatCannotBeKeptLeavesTheLibrary() {
+		move("glow");
+		run();
+		disk.project.save(true, outcomes -> {
+		});
+		disk.settle();
+		File sessions = new File(root.getParentFile(), "sessions");
+		writable(sessions, false);
+		try {
+			undo.run();
+			run();
+			assertNotNull(disk.project.unprotected());
+		} finally {
+			writable(sessions, true);
+		}
+		assertEquals("kept glow", told.get(told.size() - 1));
+		assertTrue(mine().exists());
+	}
+
+	private static void writable(File file, boolean on) {
+		if (on) {
+			file.setWritable(true);
+		}
+		File[] in = file.listFiles();
+		for (File one : in != null ? in : new File[0]) {
+			writable(one, on);
+		}
+		if (!on) {
+			file.setWritable(false);
+		}
+	}
+
+	// The same function stands in a comment above, and a line is typed at
+	// the top while the files are written.
+	@Test
+	public void theLineGoesWhereTheCodeWentMeanwhile() {
+		String text = "/* was:\n" + GLOW + "\n*/\n" + USES;
+		meanwhile = () -> {
+			meanwhile = () -> {
+			};
+			document(main).replace(0, 0, Text.of("// x\n"));
+		};
+		move("glow", main, text);
+		run();
+		assertEquals("// x\n/* was:\n" + GLOW + "\n*/\n" + USES.replace(GLOW,
+				"#include <glow/glow.glsl>"), document(main).text().toString());
+		assertEquals("moved glow() to glow", told.get(told.size() - 1));
+	}
+
+	// Its <...> line would look in the lib/ of the other one.
+	@Test
+	public void aFileAnotherProjectReadsStays() throws IOException {
+		File other = new File(root, "B/main.frag");
+		assertTrue(other.getParentFile().mkdir());
+		Files.write(other.toPath(), ("#include \"../other.glsl\"\n" + SHADER)
+				.getBytes(StandardCharsets.UTF_8));
+		disk.project.refresh(reread -> {
+		});
+		disk.load(ProjectPath.of("other.glsl"));
+		disk.settle();
+		move("glow", ProjectPath.of("other.glsl"), GLOW + "\n");
+		run();
+		assertEquals(List.of("cannot add glow"), told);
+		assertEquals("B/main.frag is in another project and uses other.glsl",
+				why);
+		assertEquals(GLOW + "\n", document(ProjectPath.of("other.glsl"))
+				.text().toString());
+		assertFalse(mine().exists());
+	}
+
+	// One of its own project may read it.
+	@Test
+	public void aFileThisProjectReadsGoes() throws IOException {
+		Files.write(new File(root, "main.frag").toPath(), ("#include " +
+				"\"other.glsl\"\n" + SHADER).getBytes(StandardCharsets.UTF_8));
+		disk.project.refresh(reread -> {
+		});
+		disk.load(ProjectPath.of("other.glsl"));
+		disk.settle();
+		move("glow", ProjectPath.of("other.glsl"), GLOW + "\n");
+		run();
+		assertEquals("moved glow() to glow", told.get(told.size() - 1));
+		// No shader, so no picture.
+		assertFalse(new File(libraries, "glow/main.frag").exists());
+	}
+
+	// The shader itself, reading the function from the library.
+	@Test
+	public void theLibraryOfAShaderOfOneFileShowsIt() throws IOException {
+		move("glow");
+		run();
+		File shows = new File(libraries, "glow/main.frag");
+		assertEquals(USES.replace(GLOW, "#include \"glow.glsl\""),
+				new String(Files.readAllBytes(shows.toPath()),
+						StandardCharsets.UTF_8));
+		SourceAssembly read = SourceAssembly.assemble(
+				new DirectoryProjectFiles(libraries),
+				ProjectPath.of("glow/main.frag"), ProjectLimits.DEFAULT);
+		assertEquals(List.of(), read.diagnostics());
+		// The copy of the shader has the functions alone.
+		assertFalse(new File(root, "lib/glow/main.frag").exists());
+
+		Files.write(shows.toPath(), SHADER.getBytes(StandardCharsets.UTF_8));
+		undo.run();
+		run();
+		assertEquals("kept glow", told.get(told.size() - 1));
 	}
 
 	private File mine() {

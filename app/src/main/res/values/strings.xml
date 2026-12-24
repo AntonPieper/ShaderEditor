@@ -1025,11 +1025,11 @@
 	<string name="to_library_copy">The shader keeps a copy of its own, in lib/%1$s</string>
 	<string name="to_library_move">Move</string>
 	<string name="to_library_done">%1$s: now in your library %2$s. The shader uses a copy of its own</string>
-	<string name="to_library_kept">The functions are back in the shader. The library %1$s stays: it was changed since</string>
+	<string name="to_library_kept">The functions are back in the shader. The library %1$s stays: it was changed, or the shader could not be saved</string>
 	<string name="to_library_none">Select at least one function to move it into a library</string>
 	<string name="to_library_unread">The selection cannot be moved: it has an error, or cuts an #if block</string>
 	<string name="to_library_stays">This can only stand in the shader, leave it out of the selection: %1$s</string>
-	<string name="to_library_needs">%1$s needs what would stay behind: %2$s. Select it too, or pass it as a parameter</string>
+	<string name="to_library_needs">The selection needs what would stay behind: %1$s. Select it too, or pass it as a parameter</string>
 	<string name="library_mine">A library of mine…</string>
 	<string name="library_official">Official · on this phone</string>
 	<string name="library_add_named">Add %1$s</string>

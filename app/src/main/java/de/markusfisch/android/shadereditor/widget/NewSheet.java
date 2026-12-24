@@ -99,31 +99,11 @@ public final class NewSheet {
 			suggest();
 		});
 		check(kind);
-		nameView.addTextChangedListener(new TextWatcher() {
-			@Override
-			public void beforeTextChanged(CharSequence s, int start,
-					int count, int after) {
+		follow(nameView, create, () -> {
+			if (!filling) {
+				suggested = false;
 			}
-
-			@Override
-			public void onTextChanged(CharSequence s, int start, int before,
-					int count) {
-			}
-
-			@Override
-			public void afterTextChanged(Editable s) {
-				if (!filling) {
-					suggested = false;
-				}
-				check();
-			}
-		});
-		nameView.setOnEditorActionListener((v, actionId, event) -> {
-			if (actionId == EditorInfo.IME_ACTION_DONE && create.isEnabled()) {
-				create.performClick();
-				return true;
-			}
-			return false;
+			check();
 		});
 		create.setOnClickListener(v -> listener.onCreate(kind(),
 				nameView.getText().toString().trim()));
@@ -240,6 +220,30 @@ public final class NewSheet {
 
 	public void dismiss() {
 		dialog.dismiss();
+	}
+
+	/** Runs changed for each change of field, whose Done taps button. */
+	static void follow(@NonNull EditText field, @NonNull View button,
+			@NonNull Runnable changed) {
+		field.addTextChangedListener(new TextWatcher() {
+			@Override
+			public void beforeTextChanged(CharSequence s, int start,
+					int count, int after) {
+			}
+
+			@Override
+			public void onTextChanged(CharSequence s, int start, int before,
+					int count) {
+			}
+
+			@Override
+			public void afterTextChanged(Editable s) {
+				changed.run();
+			}
+		});
+		field.setOnEditorActionListener((v, action, event) ->
+				action == EditorInfo.IME_ACTION_DONE && button.isEnabled() &&
+						button.performClick());
 	}
 
 	private void show() {
