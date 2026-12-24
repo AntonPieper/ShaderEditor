@@ -337,6 +337,43 @@ public class StateFromFileTest extends StateFixture {
 				said());
 	}
 
+	// Only a screen's size the other way round asks for a turn.
+	@Test
+	public void aStateSavedTheOtherWayRoundAsksForATurn() throws Exception {
+		String screen = "#pragma se pass scale=1";
+		for (var other : new Object[][]{
+				{sim(screen), 4, 8, R.string.state_saved_sideways},
+				// Not swapped exactly, as beside system bars.
+				{sim(screen), 3, 5, R.string.state_saved_sideways},
+				{sim(screen), 8, 2, 0},
+				{sim(screen), 5, 5, 0},
+				{sim(screen + "\n#pragma se output format=rgba16f"), 4, 8, 0},
+				{sim("#pragma se pass size=2x4"), 8, 4, 0}}) {
+			engine = engine();
+			show(sim(screen), 3);
+			var file = save();
+			engine.setPlan((Preparation) other[0], 1f, "main.frag", null);
+			engine.onSurfaceChanged((int) other[1], (int) other[2]);
+			frames(2);
+			told.clear();
+			start(file);
+			frames(5);
+			assertEquals(1, told.size());
+			assertEquals(other[3], told.get(0).turn());
+		}
+		engine = engine();
+		show(sim(screen), 3);
+		engine.onSurfaceChanged(4, 8);
+		frames(3);
+		var upright = save();
+		engine.onSurfaceChanged(8, 4);
+		frames(2);
+		told.clear();
+		start(upright);
+		frames(5);
+		assertEquals(R.string.state_saved_upright, told.get(0).turn());
+	}
+
 	@Test
 	public void everyStartIsAnsweredOnceAndHeldNoLonger() throws Exception {
 		show(sim(""), 3);
@@ -470,6 +507,142 @@ public class StateFromFileTest extends StateFixture {
 		engine.setPaused(false);
 		frame();
 		assertEquals(3f, last("state")[2], 0f);
+	}
+
+	// A world drawn where busy.frag says, which reads it, and main.frag,
+	// which has no past and is drawn where glow.frag says.
+	@NonNull
+	private static Preparation tiled(@NonNull String pass,
+			@NonNull String busy) {
+		String version = "#version 300 es";
+		return prepare("main.frag", lines(version,
+						"#pragma se pass where=\"glow.frag\"",
+						"#pragma se input \"sim.frag\"",
+						"uniform sampler2D sim;", "out vec4 o;",
+						"void main() { o = texture(sim, vec2(0.0)); }"),
+				"glow.frag", lines(version, "#pragma se pass size=2x2",
+						"uniform float time;", "out vec4 o;",
+						"void main() { o = vec4(time); }"),
+				"sim.frag", lines(version, "#pragma se pass size=8x4 " + pass,
+						"#pragma se input self frame=previous",
+						"uniform sampler2D self;", "uniform vec3 state;",
+						"uniform float startRandom;", "uniform float time;",
+						"uniform int frame;", "out vec4 o;",
+						"void main() { o = texture(self, vec2(0.0)); }"),
+				"busy.frag", lines(version, "#pragma se pass size=2x2 " + busy,
+						"#pragma se input \"sim.frag\" frame=previous",
+						"uniform sampler2D world;", "out vec4 o;",
+						"void main() { o = texture(world, vec2(0.0)); }"));
+	}
+
+	// Of the draws from here on, whether each of the pass with sampler drew
+	// all of it.
+	@NonNull
+	private List<Boolean> whole(@NonNull String sampler, int from) {
+		var whole = new ArrayList<Boolean>();
+		for (var draw : device.draws.subList(from, device.draws.size())) {
+			var area = draw.uniforms().get(Tiles.AREA);
+			if (unit(draw, sampler) > -1 && area != null) {
+				whole.add(area[2] == 0);
+			}
+		}
+		return whole;
+	}
+
+	// What it holds is the world alone, so where= may come and go.
+	@Test
+	public void aWorldDrawnInTilesGoesOnFromAFile() throws Exception {
+		var tiled = tiled("where=\"busy.frag\"", "");
+		var plain = tiled("", "");
+		for (var saved : List.of(tiled, plain)) {
+			for (var opened : List.of(tiled, plain)) {
+				engine = engine();
+				told.clear();
+				show(saved, 3);
+				var pixels = write("rgba8", completed());
+				var before = last("state");
+				var state = engine.state();
+				assertEquals(1, state.pasts().size());
+				var file = save();
+				engine.setPlan(opened, 1f, "main.frag", null);
+				frames(3);
+				int from = device.draws.size();
+				start(file);
+				assertGoesOn("rgba8", before, pixels);
+				frame();
+				assertEquals(opened == tiled ? List.of(true, false)
+						: List.of(), whole("self", from));
+				assertEquals(List.of(true, false), whole("sim", from));
+			}
+		}
+	}
+
+	// The host paces the running pass, which so has no clock.
+	@Test
+	public void theRunningFileIsTheMask() throws Exception {
+		show(prepare("main.frag", lines("#version 300 es",
+						"#pragma se pass size=2x2 fps=30",
+						"#pragma se input \"world.frag\" frame=previous",
+						"uniform highp sampler2D world;",
+						"out highp vec4 o;",
+						"void main() { o = texture(world, vec2(0.0)); }"),
+				"world.frag", lines("#version 300 es",
+						"#pragma se pass size=8x8 fps=30 " +
+								"where=\"main.frag\"",
+						"#pragma se input self frame=previous",
+						"uniform highp sampler2D self;",
+						"out highp vec4 o;",
+						"void main() { o = texture(self, vec2(0.0)); }")), 5);
+		var file = save();
+		int from = device.draws.size();
+		start(file);
+		frame();
+		assertEquals(List.of(true, false), whole("self", from));
+		pause();
+		from = device.draws.size();
+		resume();
+		frame();
+		assertEquals(List.of(true, false), whole("self", from));
+	}
+
+	// Else what rests would be of the shader that ran before.
+	@Test
+	public void openedPausedWhatHasNoPastIsDrawnInAll() throws Exception {
+		show(tiled("where=\"busy.frag\"", ""), 3);
+		var file = save();
+		frames(3);
+		engine.setPaused(true);
+		frame();
+		int from = device.draws.size();
+		start(file);
+		assertEquals(List.of(true), whole("sim", from));
+		assertEquals(List.of(), whole("self", from));
+		engine.setPaused(false);
+		frames(2);
+		assertEquals(List.of(true, true, false), whole("sim", from));
+		assertEquals(List.of(true, false), whole("self", from));
+	}
+
+	// Its small pass is drawn in the frames in which it is.
+	@Test
+	public void aHeldWorldKeepsStepWithItsTiles() throws Exception {
+		var tiled = tiled("fps=1 where=\"busy.frag\"", "fps=1");
+		for (var saved : List.of(tiled, tiled("fps=1", ""))) {
+			engine = engine();
+			show(saved, 6);
+			var file = save();
+			engine.setPlan(tiled, 1f, "main.frag", null);
+			frames(3);
+			start(file);
+			for (int i = 0; i < 8; ++i) {
+				int from = device.draws.size();
+				frame();
+				assertEquals("frame " + i, drawsOf("self", from),
+						drawsOf("world", from));
+				assertEquals("frame " + i, i % 4 == 1 ? 1 : 0,
+						drawsOf("self", from));
+			}
+		}
 	}
 
 	private ShaderEngine turn(int width, int height) {
