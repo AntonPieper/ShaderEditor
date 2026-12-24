@@ -59,6 +59,10 @@ import de.markusfisch.android.shadereditor.widget.KeptFocusLayout;
  */
 final class FolderBrowser {
 	interface Host {
+		/** The level shown from now on is to. */
+		default void onGo(@NonNull Level to) {
+		}
+
 		/** Show listing, what level lists now, through adapter. */
 		void onListed(@NonNull NavigationAdapter adapter,
 				@NonNull Level level, @NonNull Listing listing);
@@ -501,6 +505,7 @@ final class FolderBrowser {
 		}
 		left = leftBelow(level, to);
 		level = to;
+		host.onGo(to);
 		if (folder != null && !folder.key().equals(to.key())) {
 			// The one way a source is let go: the examples' stay.
 			closeFolder();
@@ -887,7 +892,7 @@ final class FolderBrowser {
 							case ENTER -> visit(item.row().enters());
 							case MORE -> {
 								if (finding) {
-									search.more();
+									search.more(item.row().key());
 								} else if (folder != null) {
 									folder.more(level);
 								}

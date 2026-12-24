@@ -253,7 +253,7 @@ public final class Latest {
 			sections.add(new Listing.Section(group.heading(), rows));
 		}
 		if (count < all.size() && !sections.isEmpty()) {
-			sections.get(sections.size() - 1).rows().add(Reading.more(more,
+			sections.get(sections.size() - 1).rows().add(Reading.more("", more,
 					shownOf, count, all.size()));
 		}
 		return sections;

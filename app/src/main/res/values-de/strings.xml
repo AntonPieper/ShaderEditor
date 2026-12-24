@@ -464,6 +464,14 @@
 	<string name="nav_search_none">Nichts gefunden zu „%1$s“</string>
 	<string name="nav_search_what">Durchsucht deine Shader und Entdecken: Namen, Ordner und Wörter wie rain, touch oder sound.</string>
 	<string name="nav_search_cut">Zu viele Dateien: Nur die nächstgelegenen wurden durchsucht</string>
+	<plurals name="nav_search_copies">
+		<item quantity="one">Auch in %d weiteren Shader</item>
+		<item quantity="other">Auch in %d weiteren Shadern</item>
+	</plurals>
+	<plurals name="nav_search_differ">
+		<item quantity="one">%d davon weicht ab</item>
+		<item quantity="other">%d davon weichen ab</item>
+	</plurals>
 	<plurals name="nav_search_unread">
 		<item quantity="one">%d Ordner ließ sich nicht lesen</item>
 		<item quantity="other">%d Ordner ließen sich nicht lesen</item>
@@ -505,6 +513,8 @@
 	<string name="nav_used_by">%s läuft und verwendet diese Datei.</string>
 	<string name="nav_read_by">Verwendet von %s</string>
 	<string name="nav_read_by_more">Verwendet von %1$s und %2$d weiteren</string>
+	<string name="nav_reading_by">Es wird gesucht, welche Dateien diese verwenden…</string>
+	<string name="nav_read_by_nothing">Wird sonst nirgends verwendet.</string>
 	<string name="nav_read_by_unknown">Der Ordner ist zu groß, um die Nutzer dieser Datei zu suchen</string>
 	<string name="nav_cannot_rename">%1$s lässt sich nicht umbenennen: %2$s</string>
 	<string name="nav_cannot_move">%1$s lässt sich nicht verschieben: %2$s</string>
