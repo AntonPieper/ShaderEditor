@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.animation.ValueAnimator;
@@ -37,6 +38,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -52,6 +54,7 @@ import java.util.concurrent.ExecutorService;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic.Severity;
@@ -133,6 +136,33 @@ public class BarFrameTest {
 		assertTrue(view(R.id.passes_pause).isShown());
 		// The passes stand at the foot now, alone.
 		assertFalse(view(R.id.shader_bar).isShown());
+	}
+
+	// Made again with every key, they were most of what a key cost.
+	@Test
+	public void theRowsOfTheListStayWhileOneTypes() {
+		View row = act(R.string.nav_rename);
+		CodeView code = editor().findableCode();
+		code.getDocument().replace(0, 0, Text.of("// typed\n"));
+		settle();
+		assertSame(row, act(R.string.nav_rename));
+	}
+
+	@Test
+	public void aRowThatStaysOverAFileActsOnTheNewOne() {
+		// By the row of files, which runs neither: both offer the same.
+		switchTo("other.frag");
+		switchTo(LONG);
+		switchTo("other.frag");
+		View row = act(R.string.nav_rename);
+		switchTo(LONG);
+		openSheet();
+		view(R.id.sheet_more).performClick();
+		assertSame(row, act(R.string.nav_rename));
+		row.performClick();
+		settle();
+		assertEquals(LONG, String.valueOf(((TextView) ShadowDialog
+				.getLatestDialog().findViewById(R.id.name)).getText()));
 	}
 
 	@Test
@@ -886,6 +916,15 @@ public class BarFrameTest {
 		ProjectPath path = ProjectPath.parse(name).value();
 		files.open(files.key(), path, false);
 		until("the file opened", () -> path.equals(files.file().getPath()));
+		settle();
+	}
+
+	private void switchTo(String name) {
+		ProjectFileManager files = field(field(screen.get(), "screen"),
+				"files");
+		ProjectPath path = ProjectPath.parse(name).value();
+		files.switchTo(path);
+		until("the file shows", () -> path.equals(files.file().getPath()));
 		settle();
 	}
 

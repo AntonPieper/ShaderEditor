@@ -10,19 +10,21 @@
 #ifndef LIB_SDF_GLSL
 #define LIB_SDF_GLSL
 
-// A circle of radius r around the origin.
+/// The signed distance from `p` to a circle of radius `r` around 0,0,
+/// negative inside.
 float sdCircle(vec2 p, float r) {
 	return length(p) - r;
 }
 
-// A box from -b to b, with corners rounded by r.
+/// The signed distance from `p` to a box from `-b` to `b` with corners
+/// rounded by `r`, negative inside.
 float sdRoundBox(vec2 p, vec2 b, float r) {
 	vec2 d = abs(p) - b + r;
 	return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
 }
 
-// The union of two shapes, melted together where they are closer
-// than k.
+/// The union of the shapes at distances `a` and `b`, melted together where
+/// the two differ by less than `k`, which is above 0.
 float smoothUnion(float a, float b, float k) {
 	float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
 	return mix(b, a, h) - k * h * (1.0 - h);

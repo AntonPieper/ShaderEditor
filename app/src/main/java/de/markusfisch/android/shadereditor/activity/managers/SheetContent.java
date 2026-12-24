@@ -24,6 +24,7 @@ import com.google.android.material.color.MaterialColors;
 import com.google.android.material.shape.MaterialShapeDrawable;
 import com.google.android.material.shape.ShapeAppearanceModel;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
@@ -94,6 +95,9 @@ public final class SheetContent {
 	};
 	// What the strip shows, which is not made again for the same.
 	private List<Projects.Seen> shown = List.of();
+	// What the rows of the list offer now. They are made again only for a
+	// list that looks different, as it is asked for with every key typed.
+	private List<List<Act>> offered = List.of();
 
 	SheetContent(@NonNull AppCompatActivity activity, @NonNull View sheet,
 			@NonNull View signs, @NonNull Runnable close) {
@@ -221,25 +225,39 @@ public final class SheetContent {
 		return same;
 	}
 
-	/** Make the list anew, from what can be done now. */
+	/** Show what can be done now. */
 	void showActs() {
-		acts.removeAllViews();
-		if (subject == null) {
+		List<List<Act>> before = offered;
+		offered = subject != null ? subject.acts() : List.of();
+		signs.findViewById(R.id.sheet_more).setEnabled(!offered.isEmpty());
+		if (looks(offered).equals(looks(before))) {
 			return;
 		}
-		boolean first = true;
-		for (List<Act> group : subject.acts()) {
-			for (int i = 0; i < group.size(); ++i) {
-				addAct(group.get(i), i == 0, i == group.size() - 1,
-						i > 0 ? 2 : first ? 0 : 10);
-				first = false;
+		acts.removeAllViews();
+		for (int group = 0; group < offered.size(); ++group) {
+			for (int i = 0; i < offered.get(group).size(); ++i) {
+				addAct(group, i);
 			}
 		}
-		signs.findViewById(R.id.sheet_more).setEnabled(!first);
 	}
 
-	private void addAct(@NonNull Act act, boolean top, boolean bottom,
-			int gap) {
+	private static List<List<Act>> looks(@NonNull List<List<Act>> groups) {
+		List<List<Act>> looks = new ArrayList<>();
+		for (List<Act> group : groups) {
+			List<Act> look = new ArrayList<>();
+			for (Act act : group) {
+				look.add(act.look());
+			}
+			looks.add(look);
+		}
+		return looks;
+	}
+
+	private void addAct(int group, int index) {
+		Act act = offered.get(group).get(index);
+		boolean top = index == 0;
+		boolean bottom = index == offered.get(group).size() - 1;
+		int gap = !top ? 2 : group > 0 ? 10 : 0;
 		View row = activity.getLayoutInflater().inflate(R.layout.sheet_act,
 				acts, false);
 		int color = act.danger()
@@ -259,8 +277,9 @@ public final class SheetContent {
 				.setFits(SheetContent::fitWords);
 		row.setBackground(ground(top, bottom));
 		row.setOnClickListener(v -> {
+			Act now = offered.get(group).get(index);
 			close.run();
-			act.run().run();
+			now.run().run();
 		});
 		asButton(row);
 		float density = activity.getResources().getDisplayMetrics().density;

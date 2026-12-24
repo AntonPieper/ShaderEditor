@@ -7,16 +7,17 @@
 #ifndef LIB_NOISE_GLSL
 #define LIB_NOISE_GLSL
 
-// A number in 0..1 that looks random for each p; float arithmetic only,
-// so it works in GLSL ES 1.00. It repeats every 10000 along each axis.
+/// A number in 0..1 that looks random for each `p`; float arithmetic only,
+/// so it works in GLSL ES 1.00. At whole numbers it repeats every 10000 along
+/// each axis.
 float hash21(vec2 p) {
 	vec3 q = fract(vec3(p.x, p.y, p.x) * 0.1031);
 	q += q.x * (q.y + 33.33) + q.y * (q.z + 33.33) + q.z * (q.x + 33.33);
 	return fract((q.x + q.y) * q.z);
 }
 
-// Smooth noise in 0..1: random values at whole numbers, blended in
-// between.
+/// Smooth noise in 0..1: random values at whole numbers, blended in
+/// between.
 float valueNoise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
@@ -26,8 +27,8 @@ float valueNoise(vec2 p) {
 		u.y);
 }
 
-// Four octaves of value noise, each twice as fine and half as strong:
-// clouds, in 0..1.
+/// Four octaves of value noise, each twice as fine and half as strong:
+/// clouds, in 0..1.
 float fbm(vec2 p) {
 	float sum = 0.0;
 	float amplitude = 0.5;
