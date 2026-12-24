@@ -730,6 +730,28 @@ public final class ShaderEngine {
 
 	// GL thread.
 	public void drawFrame() {
+		drawNextFrame();
+		if (endLost()) {
+			device.bindFramebuffer(null);
+			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
+			tellRate(rate.none());
+		}
+	}
+
+	// Once a pass was looked at, or no longer is: whether that left the
+	// current build no texture to draw into, which ends it.
+	private boolean endLost() {
+		var build = shaders.current();
+		var lost = build != null ? build.lost() : null;
+		if (lost == null) {
+			return false;
+		}
+		report(shaders.currentRevision(), lost);
+		endCurrentWithoutTargets();
+		return true;
+	}
+
+	private void drawNextFrame() {
 		float speed = this.speed;
 		if (speed != pacedSpeed) {
 			// A picture of the clock rests at 0 and runs at any other.
@@ -1024,6 +1046,9 @@ public final class ShaderEngine {
 	// it is encoded right here, before the screen goes on.
 	public void answerThumbnails() {
 		encodeThumbnails(Runnable::run);
+		if (endLost()) {
+			requestRender();
+		}
 	}
 
 	// GL thread. Reads what is asked for and leaves the rest to encoder.
