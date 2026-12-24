@@ -39,7 +39,7 @@ final class ShaderRenderPipeline {
 			precision mediump sampler2D;
 			#endif
 			
-			// Where the picture starts, in pixels.
+			// Where the picture starts, in pixels; the pipeline leaves it 0.
 			uniform vec2 origin;
 			uniform vec2 resolution;
 			uniform float limit;
@@ -66,7 +66,6 @@ final class ShaderRenderPipeline {
 			}
 			""";
 
-	private final float[] drawOrigin = new float[2];
 	private final float[] drawResolution = new float[2];
 	@NonNull
 	private final GlDevice device;
@@ -83,9 +82,6 @@ final class ShaderRenderPipeline {
 	// A fit for what present() draws, or null.
 	@Nullable
 	private Fit fit;
-	// The part of the surface present() draws in, or null for all of it.
-	@Nullable
-	private float[] place;
 
 	private final int thumbnailWidth;
 	private final int thumbnailHeight;
@@ -154,24 +150,8 @@ final class ShaderRenderPipeline {
 			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
 			return;
 		}
-		if (place != null) {
-			int width = Math.round(place[2] * surfaceWidth);
-			int height = Math.round(place[3] * surfaceHeight);
-			drawSurface(texture, Math.round(place[0] * surfaceWidth),
-					Math.round(place[1] * surfaceHeight), width, height, null,
-					limit, ThumbnailCut.of(texture.getWidth(),
-							texture.getHeight(), width, height), fit);
-			return;
-		}
-		drawSurface(texture, 0, 0, surfaceWidth, surfaceHeight, null, limit,
-				WHOLE, fit);
-	}
-
-	// The part of the surface, {left, bottom, width, height} of 1, where
-	// present() draws the cut of a thumbnail from now on, with black round
-	// it; null for the whole picture on all of it.
-	void setPlace(@Nullable float[] place) {
-		this.place = place;
+		drawSurface(texture, surfaceWidth, surfaceHeight, null, limit, WHOLE,
+				fit);
 	}
 
 	// The fit for what present() draws from now on, or none.
@@ -180,9 +160,9 @@ final class ShaderRenderPipeline {
 	}
 
 	// Whether present() would show the running pass as it was drawn: no
-	// limit, no fit and no place of its own.
+	// limit and no fit.
 	boolean showsAsDrawn() {
-		return limit <= 0f && fit == null && place == null;
+		return limit <= 0f && fit == null;
 	}
 
 	// The running pass drew into the surface itself; picture is its
@@ -202,8 +182,8 @@ final class ShaderRenderPipeline {
 			device.stretchWhole(texture, framebuffer);
 			return;
 		}
-		drawSurface(texture, 0, 0, framebuffer.getWidth(),
-				framebuffer.getHeight(), framebuffer, 0f, WHOLE, null);
+		drawSurface(texture, framebuffer.getWidth(), framebuffer.getHeight(),
+				framebuffer, 0f, WHOLE, null);
 	}
 
 	// The pixels of texture, else of the frame presented last, without the
@@ -218,8 +198,6 @@ final class ShaderRenderPipeline {
 
 		drawSurface(
 				source,
-				0,
-				0,
 				thumbnailWidth,
 				thumbnailHeight,
 				thumbnailFramebuffer,
@@ -273,8 +251,6 @@ final class ShaderRenderPipeline {
 
 	private void drawSurface(
 			@Nullable GlTexture2D sourceTexture,
-			int left,
-			int bottom,
 			int drawWidth,
 			int drawHeight,
 			@Nullable GlFramebuffer targetFramebuffer,
@@ -288,13 +264,10 @@ final class ShaderRenderPipeline {
 		}
 
 		device.bindFramebuffer(targetFramebuffer);
-		device.setViewport(left, bottom, drawWidth, drawHeight);
-		device.useProgram(surface.program());
-		drawOrigin[0] = left;
-		drawOrigin[1] = bottom;
-		device.uniform2fv(surface.origin(), 1, drawOrigin);
+		device.setViewport(0, 0, drawWidth, drawHeight);
 		drawResolution[0] = drawWidth;
 		drawResolution[1] = drawHeight;
+		device.useProgram(surface.program());
 		device.uniform2fv(surface.resolution(), 1, drawResolution);
 		device.uniform1f(surface.limit(), limit);
 		device.uniform4fv(surface.cut(), 1, cut);

@@ -46,6 +46,7 @@ import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.Message;
 
 // The picture in the bar: Full screen and back; the page of a Markdown file;
@@ -82,16 +83,16 @@ public class OneFullScreenTest {
 
 	@Test
 	public void theButtonOfAShaderIsFullScreenWithOneTap() {
-		assertButton(R.string.full_screen);
+		assertButton(true);
 		assertTrue(editor().isCodeVisible());
 		button().performClick();
 		assertTrue(fullScreen().isActive());
 		// The same place brings the code back.
-		assertButton(R.string.full_screen_end);
+		assertButton(false);
 		button().performClick();
 		assertFalse(fullScreen().isActive());
 		assertTrue(editor().isCodeVisible());
-		assertButton(R.string.full_screen);
+		assertButton(true);
 	}
 
 	@Test
@@ -109,7 +110,7 @@ public class OneFullScreenTest {
 		assertFalse(editor().isCodeVisible());
 		open("plain.frag");
 		assertEquals(View.GONE, state.getVisibility());
-		assertButton(R.string.full_screen);
+		assertButton(true);
 		assertTrue(editor().isCodeVisible());
 	}
 
@@ -119,7 +120,7 @@ public class OneFullScreenTest {
 		pictures.showNothing();
 		assertFalse(button().isEnabled());
 		pictures.setShader("void main() {}", 1f);
-		assertButton(R.string.full_screen);
+		assertButton(true);
 	}
 
 	@Test
@@ -237,10 +238,11 @@ public class OneFullScreenTest {
 	@Test
 	public void doneStaysClearOfAndroidsBarsThatCome() {
 		button().performClick();
-		view(R.id.full_screen_adjust).performClick();
+		view(R.id.full_screen_foot_adjust).performClick();
 		fullScreen().setErrors(1);
 		work();
-		assertTrue(isBarShown());
+		assertEquals(View.VISIBLE,
+				view(R.id.full_screen_bars_ground).getVisibility());
 		assertTrue(view(R.id.control_panel).isShown());
 		// The last the panel hears, though the bars are there by now.
 		view(R.id.control_panel).dispatchApplyWindowInsets(hiddenBars(63));
@@ -297,14 +299,13 @@ public class OneFullScreenTest {
 		assertTrue(isBarShown());
 		fullScreen().end();
 		assertTrue(editor().isCodeVisible());
-		assertButton(R.string.full_screen);
+		assertButton(true);
 	}
 
-	private void assertButton(int name) {
+	private void assertButton(boolean code) {
 		assertTrue(button().isShown());
 		assertTrue(button().isEnabled());
-		assertEquals(screen.get().getString(name),
-				String.valueOf(button().getContentDescription()));
+		assertEquals(code, ((CodeSwitch) button()).isChecked());
 	}
 
 	private boolean offersAdjust() {
@@ -317,7 +318,7 @@ public class OneFullScreenTest {
 	}
 
 	private View button() {
-		return view(R.id.bar_picture);
+		return view(R.id.bar_code);
 	}
 
 	private View view(int id) {

@@ -12,8 +12,8 @@ import com.google.android.material.color.MaterialColors;
 import de.markusfisch.android.shadereditor.R;
 
 /**
- * The line under the name, one thing at a time: a message, what keeps the
- * shader from running, the rate, and only without any of these what is said
+ * The line under the name, one thing at a time: a message, that what is
+ * typed cannot be saved, what keeps the shader from running, the rate, and only without any of these what is said
  * of the file itself.
  */
 final class BarLine {
@@ -27,6 +27,7 @@ final class BarLine {
 	@Nullable
 	private CharSequence notice;
 	private long noticeUntil;
+	private boolean stuck;
 	private boolean fails;
 	private boolean paused;
 
@@ -36,8 +37,10 @@ final class BarLine {
 		this.view = view;
 	}
 
-	void setOwn(@Nullable CharSequence own) {
+	/** Take what is said of the file, and whether it cannot be saved. */
+	void setOwn(@Nullable CharSequence own, boolean stuck) {
 		this.own = own;
+		this.stuck = stuck;
 	}
 
 	void setRate(@Nullable String rate) {
@@ -67,10 +70,11 @@ final class BarLine {
 	private void show() {
 		boolean says = SystemClock.uptimeMillis() < noticeUntil;
 		CharSequence line = says ? notice
+				: stuck ? view.getContext().getText(R.string.unsaved_changes)
 				: fails ? view.getContext().getText(R.string.bar_fails)
 				: paused ? view.getContext().getText(R.string.passes_paused)
 				: rate != null ? rate : own;
-		sheet.setLine(line, fails && !says
+		sheet.setLine(line, (fails || stuck) && !says
 				? ContextCompat.getColor(view.getContext(), R.color.se_warning)
 				: MaterialColors.getColor(view, com.google.android.material
 						.R.attr.colorOnSurfaceVariant));

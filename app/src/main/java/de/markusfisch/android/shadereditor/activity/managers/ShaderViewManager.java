@@ -354,21 +354,6 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderView.getEngine().limitPicture(ceiling, fade);
 	}
 
-	/**
-	 * Draw the picture in part of its view, {left, top, right, bottom} of
-	 * 1, cut as its thumbnail is; drawn is called once it is there.
-	 */
-	public void placePicture(@NonNull float[] part, @NonNull Runnable drawn) {
-		shaderView.getEngine().placePicture(new float[]{part[0], 1 - part[3],
-				part[2] - part[0], part[3] - part[1]},
-				() -> shaderView.post(drawn));
-	}
-
-	/** The whole picture on all of its view again. */
-	public void unplacePicture() {
-		shaderView.getEngine().unplacePicture();
-	}
-
 	/** The formats the picture's context draws into. */
 	public Set<HostDirective.Format> drawnFormats() {
 		return shaderView.getEngine().drawnFormats();

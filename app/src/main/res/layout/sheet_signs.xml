@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Over the picture and the list: close, the folder, more. -->
+<!-- Over the shader above the open sheet: close, the folder, more. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	android:id="@+id/sheet_signs"
@@ -7,7 +7,8 @@
 	android:layout_height="wrap_content"
 	android:gravity="center_vertical"
 	android:orientation="horizontal"
-	android:padding="4dp">
+	android:padding="4dp"
+	android:visibility="invisible">
 
 	<ImageButton
 		android:id="@+id/sheet_close"

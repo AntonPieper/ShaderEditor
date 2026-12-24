@@ -48,21 +48,6 @@ public class ThumbnailCutTest {
 		assertCut(10, 10, 0.1f, 0f, 0.8f, 1f);
 	}
 
-	// As a view that fills its place with the stored picture: the middle
-	// of the same cut, in the shape of the place.
-	@Test
-	public void aPlaceOfAnotherShapeShowsTheMiddleOfTheCut() {
-		float[] all = ThumbnailCut.of(1080, 2400);
-		assertArrayEquals(all, ThumbnailCut.of(1080, 2400, 400, 500), D);
-		assertArrayEquals(all, ThumbnailCut.of(1080, 2400, 0, 0), D);
-		float[] wide = ThumbnailCut.of(1080, 2400, 1000, 500);
-		assertArrayEquals(new float[]{0f, (1f - 540f / 2400f) / 2f, 1f,
-				540f / 2400f}, wide, 1e-4f);
-		float[] high = ThumbnailCut.of(1080, 2400, 200, 500);
-		assertArrayEquals(new float[]{.25f, all[1], .5f, all[3]}, high,
-				1e-4f);
-	}
-
 	@Test
 	public void aSourceWithoutSizeIsShownWhole() {
 		assertArrayEquals(new float[]{0f, 0f, 1f, 1f},

@@ -830,6 +830,7 @@
 	<string name="tuning_before">Vorher</string>
 	<string name="tuning_before_on">An: die Werte vor dem Justieren</string>
 	<string name="tuning_before_off">Aus</string>
+	<string name="code">Code</string>
 	<string name="show_code">Code zeigen</string>
 	<string name="hide_code">Code ausblenden</string>
 	<string name="tuning_building">Wird gebaut</string>

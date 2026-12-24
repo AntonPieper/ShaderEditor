@@ -17,6 +17,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
 
 /**
@@ -49,10 +50,10 @@ public final class BarFrame implements Frame {
 	private final ShaderViewManager shaderViewManager;
 	private final TouchThruDrawerLayout drawerLayout;
 	private final ShaderSheet sheet;
-	private final PictureBehind behind;
+	private final CodeLayer code;
 	private final BarFoot foot;
 	private final FullScreen fullScreen;
-	private final View pictureButton;
+	private final CodeSwitch codeSwitch;
 	private final View statusbar;
 	private final BarLine line;
 	private Actions actions;
@@ -82,40 +83,45 @@ public final class BarFrame implements Frame {
 			@Override
 			public void onOpen(boolean open) {
 				if (open) {
+					activity.findViewById(R.id.sheet_shader)
+							.setContentDescription(activity.getText(
+									fullScreen.isActive()
+											? R.string.look_close
+											: R.string.hide_code));
 					sheet.atRest(BarFrame.this::readSeen);
 				}
 			}
 
 			@Override
-			public void onStands(boolean stands) {
-				behind.setStands(stands);
+			public void onPulled(float part) {
+				code.setPulled(part);
 			}
 
 			@Override
-			public void onPicture() {
+			public void onShader() {
 				sheet.close();
-				if (!fullScreen.isActive()) {
-					tapPicture();
+				if (!fullScreen.isActive() && canFullScreen()) {
+					actions.fullScreen();
 				}
 			}
 		});
-		behind = new PictureBehind(editorFragment, shaderViewManager, sheet,
-				statusbar);
+		codeSwitch = sheet.bar().findViewById(R.id.bar_code);
+		code = new CodeLayer(editorFragment, shaderViewManager, codeSwitch,
+				activity.findViewById(R.id.main_layout), statusbar);
 		line = new BarLine(sheet, statusbar);
-		foot = new BarFoot(activity, editorFragment, sheet,
+		foot = new BarFoot(activity, editorFragment, sheet, code,
 				this::tapState, this::tapAdjust);
 		fullScreen = new FullScreen(activity, editorFragment, foot,
 				this::fullScreenChanged, this::tapAdjust);
 		foot.setFullScreen(fullScreen);
-		pictureButton = sheet.bar().findViewById(R.id.bar_picture);
-		pictureButton.setOnClickListener(v -> tapPicture());
+		codeSwitch.setOnClickListener(v -> tapCode());
 		sheet.bar().findViewById(R.id.bar_shaders).setOnClickListener(
 				v -> openShaders());
 		drawerLayout.setTouchThru(() -> editorFragment.isPictureBare() ||
 				fullScreen.isActive());
-		shaderViewManager.setOnPictureListener(this::showPicture);
+		shaderViewManager.setOnPictureListener(this::showSwitch);
 		editorFragment.setOnCodeShownListener(shown -> {
-			behind.limit(!shown && sheet.animates());
+			code.limit(!shown && CodeLayer.animates(drawerLayout));
 			foot.update();
 		});
 	}
@@ -155,21 +161,12 @@ public final class BarFrame implements Frame {
 		drawerLayout.openDrawer(GravityCompat.START);
 	}
 
-	private void tapPicture() {
+	private void tapCode() {
 		if (fullScreen.isActive()) {
 			fullScreen.end();
-		} else if (failsUndrawn()) {
-			tapState();
 		} else {
-			if (state.kind() == BarState.Kind.WAITS && !line.hasRate()) {
-				actions.run();
-			}
 			actions.fullScreen();
 		}
-	}
-
-	private boolean failsUndrawn() {
-		return state.kind() == BarState.Kind.FAILS && !line.hasRate();
 	}
 
 	private void tapState() {
@@ -203,31 +200,15 @@ public final class BarFrame implements Frame {
 				? !editorFragment.isCodeVisible()
 				: null;
 		state = BarState.of(page, waits, paused, problems);
-		foot.showState(state);
+		foot.showState(state, !line.hasRate() &&
+				(state.kind() == BarState.Kind.FAILS ||
+						state.kind() == BarState.Kind.WAITS));
 		line.setState(state.kind() == BarState.Kind.FAILS, paused);
-		showPicture();
+		showSwitch();
 	}
 
-	// What the picture is tapped for, as its sign says.
-	private void showPicture() {
-		boolean alone = fullScreen.isActive();
-		boolean can = canFullScreen();
-		int sign = R.drawable.ic_fullscreen;
-		int named = R.string.full_screen;
-		if (alone) {
-			sign = R.drawable.ic_code;
-			named = R.string.full_screen_end;
-		} else if (failsUndrawn()) {
-			sign = R.drawable.ic_error;
-			named = R.string.show_errors;
-		} else if (state.kind() == BarState.Kind.WAITS && !line.hasRate()) {
-			sign = R.drawable.ic_play_arrow;
-			named = R.string.run_code;
-		}
-		sheet.picture().setSign(sign, alone);
-		pictureButton.setContentDescription(activity.getText(named));
-		pictureButton.setEnabled(can || alone || failsUndrawn() ||
-				state.kind() == BarState.Kind.WAITS);
+	private void showSwitch() {
+		codeSwitch.setEnabled(fullScreen.isActive() || canFullScreen());
 	}
 
 	@Override
@@ -235,7 +216,7 @@ public final class BarFrame implements Frame {
 			@Nullable CharSequence own, @NonNull List<String> shorter,
 			boolean unsaved) {
 		CharSequence now = name != null ? name : "";
-		line.setOwn(own);
+		line.setOwn(own, unsaved);
 		if (!now.toString().contentEquals(this.name)) {
 			this.name = now;
 			sheet.atRest(() -> sheet.setName(this.name));
@@ -250,7 +231,7 @@ public final class BarFrame implements Frame {
 			boolean ran = line.hasRate();
 			line.setRate(frameRate);
 			if (ran != (frameRate != null)) {
-				showPicture();
+				showState();
 			}
 			fullScreen.setRate(frameRate);
 		});
@@ -346,7 +327,7 @@ public final class BarFrame implements Frame {
 		extraKeysManager.updateVisibility();
 		editorFragment.setShowLineNumbers(
 				ShaderEditorApp.preferences.showLineNumbers());
-		behind.limit(false);
+		code.limit(false);
 		showState();
 		changed();
 	}
@@ -377,11 +358,10 @@ public final class BarFrame implements Frame {
 
 	// The drawer lies over the code, not over the picture alone.
 	private void fullScreenChanged() {
-		behind.setAlone(fullScreen.isActive());
 		drawerLayout.setDrawerLockMode(fullScreen.isActive()
 				? DrawerLayout.LOCK_MODE_LOCKED_CLOSED
 				: DrawerLayout.LOCK_MODE_UNLOCKED);
 		foot.update();
-		showPicture();
+		showSwitch();
 	}
 }

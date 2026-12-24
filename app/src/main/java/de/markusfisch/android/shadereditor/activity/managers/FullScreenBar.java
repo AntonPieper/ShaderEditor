@@ -21,6 +21,9 @@ interface FullScreenBar {
 	@NonNull
 	View screen();
 
+	/** Show what goes while the picture is alone, or let it go. */
+	void showScreen(boolean shown);
+
 	@NonNull
 	View leave();
 

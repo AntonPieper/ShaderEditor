@@ -171,7 +171,7 @@ public class ScreensFitTest {
 			// Robolectric knows none: there are none, then.
 			at.bars = 0;
 			at.insets();
-			at.tapId(R.id.bar_picture);
+			at.tapId(R.id.bar_code);
 			at.await(() -> at.find(
 					v -> v.getId() == R.id.full_screen_foot_hint));
 			at.await(() -> at.find(
@@ -758,8 +758,8 @@ public class ScreensFitTest {
 			Rect seen = new Rect();
 			Rect at = new Rect(0, 0, view.getWidth(), view.getHeight());
 			((ViewGroup) root).offsetDescendantRectToMyCoords(view, at);
-			// The picture of the sheet reaches behind Android's bars.
-			Rect room = view.getId() == R.id.sheet_picture_tap
+			// The shader above the sheet reaches behind Android's bars.
+			Rect room = view.getId() == R.id.sheet_shader
 					? new Rect(0, 0, root.getWidth(), root.getHeight())
 					: room(root);
 			if (at.isEmpty() || !room.contains(at) ||

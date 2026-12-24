@@ -84,7 +84,7 @@ public class FirstStartTest {
 	}
 
 	private boolean isBarShown() {
-		return screen.get().findViewById(R.id.bar_picture).isShown();
+		return screen.get().findViewById(R.id.bar_code).isShown();
 	}
 
 	private FullScreen fullScreen() {

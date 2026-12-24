@@ -343,7 +343,7 @@ public final class FullScreen {
 		back.setEnabled(false);
 		bar.end();
 		barsGround.setVisibility(View.INVISIBLE);
-		bar.screen().setVisibility(View.VISIBLE);
+		bar.showScreen(true);
 		ViewCompat.removeAccessibilityAction(picture, endAction);
 		picture.setContentDescription(null);
 		ViewCompat.setImportantForAccessibility(picture,
@@ -403,7 +403,7 @@ public final class FullScreen {
 
 	private void show() {
 		back.setEnabled(true);
-		bar.screen().setVisibility(View.GONE);
+		bar.showScreen(false);
 		bar.place();
 		showBar();
 		// One item, with one action, for a screen reader.

@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.res.Configuration;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -22,6 +23,7 @@ import com.google.android.material.button.MaterialButton;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.ControlPanel;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 
@@ -45,6 +47,7 @@ final class BarFoot implements FullScreenBar {
 	private final MaterialButton adjust;
 	private final StateButtons states;
 	private final CodeRoom codeRoom;
+	private final CodeLayer codeLayer;
 	private FullScreen fullScreen;
 	@Nullable
 	private MainMenuManager.EditorActions edits;
@@ -53,15 +56,17 @@ final class BarFoot implements FullScreenBar {
 	private boolean passes;
 	private boolean shownAlone;
 	private boolean hinted;
+	private boolean undrawn;
 	// Too little room for the code: what hangs over it and the tools go.
 	private boolean aside;
 
 	BarFoot(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editorFragment, @NonNull ShaderSheet sheet,
-			@NonNull Runnable tapState, @NonNull Runnable tapAdjust) {
+			@NonNull CodeLayer codeLayer, @NonNull Runnable tapState, @NonNull Runnable tapAdjust) {
 		this.activity = activity;
 		this.editorFragment = editorFragment;
 		this.sheet = sheet;
+		this.codeLayer = codeLayer;
 		layout = activity.findViewById(R.id.main_layout);
 		topBars = activity.findViewById(R.id.top_bars);
 		tools = ((ViewStub) activity.findViewById(R.id.bar_tools_stub))
@@ -75,6 +80,9 @@ final class BarFoot implements FullScreenBar {
 				screen, false);
 		screen.addView(over);
 		((FittingLinearLayout) over).setFits(BarFoot::fitHint);
+		((TextView) sheet.bar().findViewById(R.id.bar_shaders)).setTextSize(
+				TypedValue.COMPLEX_UNIT_PX,
+				CodeSwitch.wordSize(activity.getResources()));
 		hint = over.findViewById(R.id.full_screen_foot_hint);
 		adjust = over.findViewById(R.id.full_screen_foot_adjust);
 		adjust.setOnClickListener(v -> tapAdjust.run());
@@ -191,7 +199,7 @@ final class BarFoot implements FullScreenBar {
 				? shownAlone && !adjusting
 				: !keyboard && !finds() && !covered());
 		set(over, alone && shownAlone && !adjusting &&
-				(hinted || adjust.getVisibility() == View.VISIBLE));
+				(says() || adjust.getVisibility() == View.VISIBLE));
 	}
 
 	private void set(@NonNull View view, boolean shown) {
@@ -241,11 +249,26 @@ final class BarFoot implements FullScreenBar {
 						layout.getMeasuredWidth(), View.MeasureSpec.EXACTLY),
 				View.MeasureSpec.makeMeasureSpec(0,
 						View.MeasureSpec.UNSPECIFIED));
-		return bar.getMeasuredHeight();
+		return bar.getMeasuredHeight() - bar.getPaddingBottom();
 	}
 
-	void showState(@NonNull BarState state) {
+	/** Take what is needed, and whether there is no picture for that yet. */
+	void showState(@NonNull BarState state, boolean undrawn) {
 		states.show(state);
+		if (undrawn != this.undrawn) {
+			this.undrawn = undrawn;
+			showHint();
+		}
+	}
+
+	// Nothing to touch where nothing was drawn.
+	private boolean says() {
+		return hinted && !undrawn;
+	}
+
+	private void showHint() {
+		hint.setVisibility(says() ? View.VISIBLE : View.INVISIBLE);
+		update();
 	}
 
 	// The words stand over the button where a word would not fit beside it.
@@ -278,7 +301,7 @@ final class BarFoot implements FullScreenBar {
 	@Override
 	public void setActions(@NonNull Runnable leave, @NonNull Runnable adjusts,
 			@NonNull Runnable showError) {
-		// The picture, Adjust and the state lead there already.
+		// The switch, Adjust and the state lead there already.
 	}
 
 	@NonNull
@@ -287,10 +310,15 @@ final class BarFoot implements FullScreenBar {
 		return layout;
 	}
 
+	@Override
+	public void showScreen(boolean shown) {
+		codeLayer.show(shown);
+	}
+
 	@NonNull
 	@Override
 	public View leave() {
-		return sheet.bar().findViewById(R.id.bar_picture);
+		return sheet.bar().findViewById(R.id.bar_code);
 	}
 
 	@NonNull
@@ -308,8 +336,7 @@ final class BarFoot implements FullScreenBar {
 	public void show(boolean shown, boolean hint) {
 		shownAlone = shown;
 		hinted = hint;
-		this.hint.setVisibility(hint ? View.VISIBLE : View.INVISIBLE);
-		update();
+		showHint();
 	}
 
 	@Override

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What is open, at the foot: its picture, its name and how it runs, what
-it needs, and the way to the others. The picture itself is SheetPicture's,
-which draws it under the first view here. -->
+<!-- What is open, at the foot: whether its code is shown, its name and how
+it runs, what it needs, and the way to the others. The name grows out of its
+place as the sheet opens (SheetPath). -->
 <de.markusfisch.android.shadereditor.widget.FittingLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	android:id="@+id/shader_bar"
@@ -9,28 +9,28 @@ which draws it under the first view here. -->
 	android:layout_height="wrap_content"
 	android:baselineAligned="false"
 	android:clickable="true"
+	android:clipChildren="false"
 	android:focusable="false"
 	android:gravity="center_vertical"
 	android:orientation="horizontal">
 
-	<View
-		android:id="@+id/bar_picture"
-		android:layout_width="@dimen/bar_picture_tap"
-		android:layout_height="@dimen/bar_height"
-		android:layout_marginStart="6dp"
-		android:background="?attr/selectableItemBackgroundBorderless"
-		android:clickable="true"
-		android:contentDescription="@string/full_screen"
-		android:focusable="true" />
+	<de.markusfisch.android.shadereditor.widget.CodeSwitch
+		android:id="@+id/bar_code"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:layout_marginStart="10dp"
+		android:minWidth="64dp"
+		android:minHeight="@dimen/code_switch_height" />
 
 	<LinearLayout
 		android:id="@+id/bar_names"
 		android:layout_width="0dp"
 		android:layout_height="wrap_content"
-		android:layout_marginStart="2dp"
+		android:layout_marginStart="@dimen/bar_name_gap"
 		android:layout_weight="1"
 		android:background="?attr/selectableItemBackground"
 		android:clickable="true"
+		android:clipChildren="false"
 		android:focusable="true"
 		android:gravity="center_vertical"
 		android:minHeight="@dimen/bar_height"

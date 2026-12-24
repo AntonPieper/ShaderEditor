@@ -80,6 +80,11 @@ final class FullScreenTop implements FullScreenBar {
 		return view;
 	}
 
+	@Override
+	public void showScreen(boolean shown) {
+		screen().setVisibility(shown ? View.VISIBLE : View.GONE);
+	}
+
 	@NonNull
 	@Override
 	public View leave() {

@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.animation.ValueAnimator;
 import android.graphics.Rect;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -49,6 +50,7 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic.Severity;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
 // The bar at the foot, what it becomes, and what stands there while typing.
@@ -181,7 +183,7 @@ public class BarFrameTest {
 		pull(.5f, false);
 		turn();
 		float at = view(R.id.shader_sheet).getTop();
-		assertEquals(sheet().isOpen() ? 0 : closedTop(), at, 1);
+		assertEquals(sheet().isOpen() ? openTop() : closedTop(), at, 1);
 		assertEquals(sheet().isOpen(), !view(R.id.bar_name).isShown());
 	}
 
@@ -198,7 +200,7 @@ public class BarFrameTest {
 		assertEquals(List.of(), laidOut);
 		assertEquals(height, code.getHeight());
 		int top = view(R.id.shader_sheet).getTop();
-		assertTrue("at " + top, top > 0 && top < closedTop());
+		assertTrue("at " + top, top > openTop() && top < closedTop());
 	}
 
 	@Test
@@ -209,7 +211,7 @@ public class BarFrameTest {
 		pull(.7f, true);
 		settle();
 		assertTrue(sheet().isOpen());
-		assertEquals(0, view(R.id.shader_sheet).getTop());
+		assertEquals(openTop(), view(R.id.shader_sheet).getTop());
 		close();
 		assertEquals(closedTop(), view(R.id.shader_sheet).getTop());
 		assertEquals(height, code.getHeight());
@@ -218,10 +220,9 @@ public class BarFrameTest {
 
 	@Test
 	public void withoutAnimationsItIsThereAtOnce() {
-		Settings.Global.putFloat(screen.get().getContentResolver(),
-				Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+		still();
 		view(R.id.bar_names).performClick();
-		assertEquals(0, view(R.id.shader_sheet).getTop());
+		assertEquals(openTop(), view(R.id.shader_sheet).getTop());
 		assertEquals(1, view(R.id.sheet_name).getAlpha(), 0);
 		sheet().close();
 		assertEquals(closedTop(), view(R.id.shader_sheet).getTop());
@@ -288,21 +289,121 @@ public class BarFrameTest {
 	}
 
 	@Test
-	public void theSamePictureLeadsIntoFullScreenAndBack() {
-		view(R.id.bar_picture).performClick();
+	public void oneSwitchTakesTheCodeAwayAndBringsItBack() {
+		CodeSwitch code = screen.get().findViewById(R.id.bar_code);
+		View layout = view(R.id.main_layout);
+		assertTrue(code.isChecked());
+		code.performClick();
+		assertFalse(code.isChecked());
+		// It fades over the shader, which goes on.
+		// Robolectric runs an animation to its end at once.
+		ValueAnimator fading = field(field(field(screen.get(), "frame"),
+				"code"), "fading");
+		assertEquals(200, fading.getDuration());
+		fading.setCurrentFraction(.5f);
+		assertEquals(.5f, layout.getAlpha(), .01f);
 		settle();
-		assertTrue(view(R.id.bar_picture).isShown());
-		assertEquals(text(R.string.full_screen_end), String.valueOf(
-				view(R.id.bar_picture).getContentDescription()));
+		assertFalse(layout.isShown());
+		assertTrue(code.isShown());
 		// The sheet opens over Full screen, and Back closes that first.
 		openSheet();
 		back();
 		assertFalse(sheet().isOpen());
 		assertTrue(fullScreen().isActive());
-		view(R.id.bar_picture).performClick();
+		code.performClick();
+		assertTrue(layout.isShown());
 		settle();
+		assertTrue(code.isChecked());
 		assertFalse(fullScreen().isActive());
+		assertEquals(1, layout.getAlpha(), 0);
+	}
+
+	@Test
+	public void withoutAnimationsTheCodeIsGoneAtOnce() {
+		still();
+		view(R.id.bar_code).performClick();
+		assertFalse(view(R.id.main_layout).isShown());
+		view(R.id.bar_code).performClick();
 		assertTrue(view(R.id.main_layout).isShown());
+		assertEquals(1, view(R.id.main_layout).getAlpha(), 0);
+	}
+
+	@Test
+	public void aTouchOnTheShaderLeavesItWithoutCode() {
+		openSheet();
+		assertEquals(0, view(R.id.main_layout).getAlpha(), 0);
+		view(R.id.sheet_shader).performClick();
+		settle();
+		assertFalse(sheet().isOpen());
+		assertTrue(fullScreen().isActive());
+		openSheet();
+		view(R.id.sheet_shader).performClick();
+		settle();
+		// Without code already: it only closes.
+		assertFalse(sheet().isOpen());
+		assertTrue(fullScreen().isActive());
+	}
+
+	// The running shader itself is the large picture.
+	@Test
+	public void theShaderStandsInTheMiddleOfWhatIsFreeAndKeepsItsSize() {
+		View shader = view(R.id.preview);
+		int width = shader.getWidth();
+		int height = shader.getHeight();
+		List<String> laidOut = new ArrayList<>();
+		shader.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+			if (r - l != or - ol || b - t != ob - ot) {
+				laidOut.add("resized");
+			}
+		});
+		openSheet();
+		int free = view(R.id.shader_sheet).getTop();
+		assertTrue("free " + free, free > height * .25f);
+		assertEquals(free / 2f, shader.getTranslationY() + height / 2f, 1);
+		assertEquals(1, shader.getScaleX(), 0);
+		close();
+		assertEquals(0, shader.getTranslationY(), 0);
+		assertEquals(List.of(), laidOut);
+		assertEquals(width, shader.getWidth());
+	}
+
+	@Test
+	@Config(qualifiers = "w640dp-h360dp-land")
+	public void inLandscapeAPanelPushesTheShaderAside() {
+		openSheet();
+		View shader = view(R.id.preview);
+		assertEquals(-shader.getWidth() / 4f, shader.getTranslationX(), 1);
+		assertEquals(0, shader.getTranslationY(), 0);
+		View panel = view(R.id.sheet_panel);
+		assertEquals(0, panel.getTranslationX(), 0);
+		assertEquals(0, panel.getTranslationY(), 0);
+		close();
+		assertEquals(0, shader.getTranslationX(), 0);
+		assertEquals(0, view(R.id.shader_bar).getTranslationY(), 0);
+		assertFalse(panel.isShown());
+	}
+
+	@Test
+	public void thereIsNothingToTouchWhereNothingWasDrawn() {
+		fails(Severity.ERROR, 3);
+		view(R.id.bar_code).performClick();
+		settle();
+		assertFalse(view(R.id.full_screen_foot_hint).isShown());
+		view(R.id.bar_code).performClick();
+		listener().onNothingReported();
+		settle();
+	}
+
+	@Test
+	public void whatCannotBeSavedIsSaidInTheBar() {
+		Frame frame = field(screen.get(), "frame");
+		frame.showOpen("plain.frag", null, List.of(), true);
+		frame.setFrameRate("60 fps");
+		settle();
+		assertEquals(text(R.string.unsaved_changes), name(R.id.bar_line));
+		frame.showOpen("plain.frag", null, List.of(), false);
+		settle();
+		assertEquals("60 fps", name(R.id.bar_line));
 	}
 
 	@Test
@@ -343,7 +444,7 @@ public class BarFrameTest {
 		settle();
 		List<Rect> places = new ArrayList<>();
 		int width = view(R.id.shader_bar).getWidth();
-		for (int id : new int[]{R.id.bar_picture, R.id.bar_names,
+		for (int id : new int[]{R.id.bar_code, R.id.bar_names,
 				R.id.bar_state, R.id.bar_shaders}) {
 			Rect at = new Rect();
 			view(id).getDrawingRect(at);
@@ -366,6 +467,16 @@ public class BarFrameTest {
 					foot), foot == id, view(foot).isShown() &&
 					view(foot).getGlobalVisibleRect(new Rect()));
 		}
+	}
+
+	private void still() {
+		Settings.Global.putFloat(screen.get().getContentResolver(),
+				Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+	}
+
+	private int openTop() {
+		View sheet = view(R.id.shader_sheet);
+		return ((View) sheet.getParent()).getHeight() - sheet.getHeight();
 	}
 
 	private void openSheet() {
@@ -409,11 +520,11 @@ public class BarFrameTest {
 			Shadows.shadowOf(Looper.getMainLooper())
 					.idleFor(Duration.ofMillis(16));
 			touch(root, down, MotionEvent.ACTION_MOVE, x,
-					from - closedTop() * part * i / 12);
+					from - (closedTop() - openTop()) * part * i / 12);
 		}
 		if (lets) {
 			touch(root, down, MotionEvent.ACTION_UP, x,
-					from - closedTop() * part);
+					from - (closedTop() - openTop()) * part);
 		}
 	}
 

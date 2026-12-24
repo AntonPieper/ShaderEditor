@@ -874,6 +874,7 @@
 	<string name="tuning_before">До</string>
 	<string name="tuning_before_on">Вкл.: значения до подбора</string>
 	<string name="tuning_before_off">Выкл.</string>
+	<string name="code">Код</string>
 	<string name="show_code">Показать код</string>
 	<string name="hide_code">Скрыть код</string>
 	<string name="tuning_building">Сборка</string>

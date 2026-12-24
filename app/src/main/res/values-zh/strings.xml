@@ -789,6 +789,7 @@
 	<string name="tuning_before">之前</string>
 	<string name="tuning_before_on">开：微调前的值</string>
 	<string name="tuning_before_off">关</string>
+	<string name="code">代码</string>
 	<string name="show_code">显示代码</string>
 	<string name="hide_code">隐藏代码</string>
 	<string name="tuning_building">正在编译</string>

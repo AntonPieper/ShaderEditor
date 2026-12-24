@@ -1,7 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.res.ColorStateList;
-import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.drawable.RippleDrawable;
 import android.view.LayoutInflater;
@@ -75,6 +74,7 @@ public final class SheetContent {
 
 	private final AppCompatActivity activity;
 	private final View sheet;
+	private final View signs;
 	private final Runnable close;
 	private final ViewGroup seen;
 	private final ViewGroup acts;
@@ -84,9 +84,10 @@ public final class SheetContent {
 	private List<Projects.Seen> shown = List.of();
 
 	SheetContent(@NonNull AppCompatActivity activity, @NonNull View sheet,
-			@NonNull Runnable close) {
+			@NonNull View signs, @NonNull Runnable close) {
 		this.activity = activity;
 		this.sheet = sheet;
+		this.signs = signs;
 		this.close = close;
 		seen = sheet.findViewById(R.id.sheet_seen);
 		acts = sheet.findViewById(R.id.list_acts);
@@ -97,18 +98,13 @@ public final class SheetContent {
 		this.subject = subject;
 	}
 
-	void setPicture(@Nullable Bitmap picture) {
-		((ImageView) sheet.findViewById(R.id.list_picture))
-				.setImageBitmap(picture);
-	}
-
 	/** Ask what is offered now. */
 	void refresh() {
 		if (subject == null) {
 			return;
 		}
 		String folder = subject.folder();
-		MaterialButton chip = sheet.findViewById(R.id.sheet_folder);
+		MaterialButton chip = signs.findViewById(R.id.sheet_folder);
 		chip.setText(folder);
 		chip.setVisibility(folder != null ? View.VISIBLE : View.GONE);
 		chip.setOnClickListener(v -> {
@@ -203,7 +199,7 @@ public final class SheetContent {
 				first = false;
 			}
 		}
-		sheet.findViewById(R.id.sheet_more).setEnabled(!first);
+		signs.findViewById(R.id.sheet_more).setEnabled(!first);
 	}
 
 	private void addAct(@NonNull Act act, boolean top, boolean bottom,

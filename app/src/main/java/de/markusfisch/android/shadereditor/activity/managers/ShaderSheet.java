@@ -2,7 +2,6 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
-import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -28,7 +28,6 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
-import de.markusfisch.android.shadereditor.widget.SheetPicture;
 
 /**
  * The bar at the foot and the sheet it becomes. Material's behaviour leads
@@ -41,14 +40,11 @@ final class ShaderSheet {
 		/** It began to open, or is closed again. */
 		void onOpen(boolean open);
 
-		/**
-		 * It stands open, or no longer: the picture has its large place
-		 * only then. Again when that place is another one.
-		 */
-		void onStands(boolean stands);
+		/** It is open so far, 0 to 1. */
+		void onPulled(float part);
 
-		/** What the large picture is tapped for. */
-		void onPicture();
+		/** The shader above it was touched. */
+		void onShader();
 	}
 
 	/** What a turn keeps. */
@@ -65,17 +61,16 @@ final class ShaderSheet {
 	private final View bar;
 	private final FileNameView barName;
 	private final TextView barLine;
-	private final SheetPicture picture;
-	private final View pictureTap;
 	private final NestedScrollView scroll;
 	private final ViewGroup rest;
 	private final View list;
+	private final View signs;
 	private final View more;
 	private final View close;
 	private final TextView name;
 	private final TextView line;
 	private final View code;
-	private final View scrim;
+	private final View over;
 	private final SheetContent content;
 	private final boolean sideways;
 	private final OnBackPressedCallback back = new OnBackPressedCallback(false) {
@@ -89,7 +84,6 @@ final class ShaderSheet {
 	private boolean open;
 	// Nothing in it changes its size on the way: that waits for the end.
 	private boolean moving;
-	private boolean stands;
 	private final List<Runnable> waiting = new ArrayList<>();
 	private int barHeight;
 	private int below;
@@ -100,41 +94,37 @@ final class ShaderSheet {
 		kept = new ViewModelProvider(activity).get(Kept.class);
 		ViewGroup screen = activity.findViewById(R.id.main_coordinator);
 		code = activity.findViewById(R.id.main_layout);
-		scrim = new View(activity);
-		scrim.setBackgroundColor(0xff000000);
-		scrim.setAlpha(0);
-		scrim.setVisibility(View.INVISIBLE);
+		over = new View(activity);
+		over.setId(R.id.sheet_shader);
+		over.setVisibility(View.GONE);
 		int at = screen.indexOfChild(code) + 1;
-		screen.addView(scrim, at, new ViewGroup.LayoutParams(
+		screen.addView(over, at, new ViewGroup.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT,
 				ViewGroup.LayoutParams.MATCH_PARENT));
 		sheet = activity.getLayoutInflater().inflate(R.layout.shader_sheet,
 				screen, false);
 		// Last: over the strip behind the navigation bar.
 		screen.addView(sheet);
+		signs = activity.getLayoutInflater().inflate(R.layout.sheet_signs,
+				screen, false);
+		screen.addView(signs);
+		// The upper end of the sheet reaches over it.
+		screen.setClipChildren(false);
 		bar = sheet.findViewById(R.id.shader_bar);
 		barName = bar.findViewById(R.id.bar_name);
 		barLine = bar.findViewById(R.id.bar_line);
-		picture = sheet.findViewById(R.id.sheet_picture);
-		pictureTap = sheet.findViewById(R.id.sheet_picture_tap);
 		scroll = sheet.findViewById(R.id.sheet_scroll);
 		rest = sheet.findViewById(R.id.sheet_rest);
 		list = sheet.findViewById(R.id.sheet_list);
-		View signs = sheet.findViewById(R.id.sheet_signs);
 		close = signs.findViewById(R.id.sheet_close);
 		more = signs.findViewById(R.id.sheet_more);
 		name = rest.findViewById(R.id.sheet_name);
 		line = rest.findViewById(R.id.sheet_line);
 		sideways = activity.getResources().getConfiguration().orientation ==
 				Configuration.ORIENTATION_LANDSCAPE;
-		path = new SheetPath(sheet, scrim, sideways);
-		picture.setOnPlaced(() -> {
-			path.tint();
-			if (stands) {
-				host.onStands(true);
-			}
-		});
-		content = new SheetContent(activity, sheet, this::close);
+		path = new SheetPath(sheet, over, signs,
+				activity.findViewById(R.id.preview), sideways);
+		content = new SheetContent(activity, sheet, signs, this::close);
 
 		behavior = BottomSheetBehavior.from(sheet);
 		behavior.setHideable(false);
@@ -148,7 +138,7 @@ final class ShaderSheet {
 
 			@Override
 			public void onSlide(@NonNull View view, float offset) {
-				path.lay(Math.max(0, Math.min(1, offset)));
+				lay(Math.max(0, Math.min(1, offset)));
 			}
 		});
 		bar.findViewById(R.id.bar_names).setOnClickListener(v -> open());
@@ -159,7 +149,7 @@ final class ShaderSheet {
 		close.setOnClickListener(v -> back());
 		more.setOnClickListener(v -> showList(true));
 		ViewCompat.setTooltipText(more, more.getContentDescription());
-		pictureTap.setOnClickListener(v -> host.onPicture());
+		over.setOnClickListener(v -> host.onShader());
 		ViewCompat.setOnApplyWindowInsetsListener(sheet, (v, insets) -> {
 			Insets bars = insets.getInsetsIgnoringVisibility(
 					WindowInsetsCompat.Type.systemBars() |
@@ -167,6 +157,7 @@ final class ShaderSheet {
 			below = bars.bottom;
 			setBarHeight(barHeight);
 			path.pad(bars);
+			limitHeight();
 			return insets;
 		});
 		activity.getOnBackPressedDispatcher().addCallback(activity, back);
@@ -180,8 +171,7 @@ final class ShaderSheet {
 	 */
 	void restore() {
 		if (kept.open) {
-			path.lay(1);
-			stands = true;
+			lay(1);
 			behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
 			opened(true);
 			blockWhenClosed();
@@ -191,11 +181,6 @@ final class ShaderSheet {
 	@NonNull
 	View bar() {
 		return bar;
-	}
-
-	@NonNull
-	SheetPicture picture() {
-		return picture;
 	}
 
 	@NonNull
@@ -219,6 +204,7 @@ final class ShaderSheet {
 		if (height > 0 && behavior.getPeekHeight() != peek) {
 			behavior.setPeekHeight(peek);
 		}
+		path.setWay(((View) sheet.getParent()).getHeight() - peek);
 	}
 
 	void setName(@NonNull CharSequence text) {
@@ -242,9 +228,7 @@ final class ShaderSheet {
 
 	/** Take the stored picture of what is open, null for none. */
 	void setPicture(@Nullable Bitmap bitmap) {
-		picture.setPicture(bitmap);
-		content.setPicture(bitmap);
-		path.tint();
+		path.setPicture(bitmap);
 	}
 
 	/** Run change, which may lay the sheet out, once it is at rest. */
@@ -286,14 +270,12 @@ final class ShaderSheet {
 		}
 		if (opens) {
 			opened(true);
-		} else {
-			stand(false);
 		}
-		if (!animates() && sheet.isLaidOut()) {
-			int top = opens ? 0 : ((View) sheet.getParent()).getHeight() -
+		if (!CodeLayer.animates(sheet) && sheet.isLaidOut()) {
+			int top = opens ? behavior.getExpandedOffset() : ((View) sheet.getParent()).getHeight() -
 					behavior.getPeekHeight();
 			ViewCompat.offsetTopAndBottom(sheet, top - sheet.getTop());
-			path.lay(opens ? 1 : 0);
+			lay(opens ? 1 : 0);
 		}
 		behavior.setState(state);
 	}
@@ -301,14 +283,13 @@ final class ShaderSheet {
 	private void settled(int state) {
 		moving = state == BottomSheetBehavior.STATE_DRAGGING ||
 				state == BottomSheetBehavior.STATE_SETTLING;
-		stand(state == BottomSheetBehavior.STATE_EXPANDED);
 		if (state == BottomSheetBehavior.STATE_EXPANDED) {
-			path.lay(1);
+			lay(1);
 			opened(true);
 			blockWhenClosed();
 			close.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED);
 		} else if (state == BottomSheetBehavior.STATE_COLLAPSED) {
-			path.lay(0);
+			lay(0);
 			opened(false);
 			blockWhenClosed();
 		} else if (state == BottomSheetBehavior.STATE_DRAGGING) {
@@ -323,11 +304,9 @@ final class ShaderSheet {
 		}
 	}
 
-	private void stand(boolean now) {
-		if (now != stands) {
-			stands = now;
-			host.onStands(now);
-		}
+	private void lay(float part) {
+		path.lay(part);
+		host.onPulled(part);
 	}
 
 	private void opened(boolean opened) {
@@ -340,7 +319,7 @@ final class ShaderSheet {
 		if (!opened) {
 			showList(false, false);
 		}
-		scrim.setVisibility(opened ? View.VISIBLE : View.INVISIBLE);
+		over.setVisibility(opened ? View.VISIBLE : View.GONE);
 		// The code under it is neither read out nor reached by keys.
 		code.setImportantForAccessibility(opened
 				? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -359,28 +338,20 @@ final class ShaderSheet {
 				: ViewGroup.FOCUS_BLOCK_DESCENDANTS;
 		scroll.setImportantForAccessibility(read);
 		scroll.setDescendantFocusability(focus);
-		pictureTap.setImportantForAccessibility(open
-				? View.IMPORTANT_FOR_ACCESSIBILITY_YES
-				: View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-		pictureTap.setFocusable(open);
-		pictureTap.setClickable(open);
 	}
 
 	private void showList(boolean shown) {
-		showList(shown, animates());
+		showList(shown, CodeLayer.animates(sheet));
 	}
 
 	private void showList(boolean shown, boolean fades) {
 		kept.list = shown;
+		int top = sheet.getTop();
 		if (shown) {
 			content.showActs();
 		}
 		// The rest goes, so that the page is as long as what it shows.
 		rest.setVisibility(shown ? View.GONE : View.VISIBLE);
-		if (!sideways) {
-			pictureTap.setVisibility(shown ? View.GONE : View.VISIBLE);
-			picture.setVisibility(shown ? View.INVISIBLE : View.VISIBLE);
-		}
 		list.setVisibility(shown ? View.VISIBLE : View.GONE);
 		more.setVisibility(shown ? View.INVISIBLE : View.VISIBLE);
 		scroll.scrollTo(0, 0);
@@ -391,10 +362,29 @@ final class ShaderSheet {
 			comes.animate().alpha(1).setDuration(200);
 		}
 		path.setList(shown);
+		limitHeight();
+		if (fades && !sideways) {
+			// Laid out once at its new height, and moved there.
+			OneShotPreDrawListener.add(sheet, () -> {
+				sheet.setTranslationY(top - sheet.getTop());
+				sheet.animate().translationY(0).setDuration(250);
+			});
+		}
 	}
 
-	boolean animates() {
-		return Settings.Global.getFloat(activity.getContentResolver(),
-				Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f;
+	// The rest leaves the shader its room, and the list the signs above it.
+	private void limitHeight() {
+		if (sideways) {
+			return;
+		}
+		int height = activity.getResources().getDisplayMetrics().heightPixels;
+		int most = kept.list
+				? height - signs.getPaddingTop() -
+						close.getLayoutParams().height
+				: Math.round(height * .7f);
+		if (behavior.getMaxHeight() != most) {
+			behavior.setMaxHeight(most);
+		}
+		scroll.setMinimumHeight(kept.list ? most : 0);
 	}
 }

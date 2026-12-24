@@ -30,19 +30,4 @@ public final class ThumbnailCut {
 		float h = wider ? 1f : (float) width * 5 / 4 / height;
 		return new float[]{(1f - w) / 2f, (1f - h) / 2f, w, h};
 	}
-
-	// The middle of that picture where it fills a place of placeWidth x
-	// placeHeight, as a view draws the stored one there.
-	static float[] of(int width, int height, int placeWidth,
-			int placeHeight) {
-		float[] cut = of(width, height);
-		if (placeWidth <= 0 || placeHeight <= 0) {
-			return cut;
-		}
-		// How much wider the place is than the picture, for its height.
-		float wider = (float) placeWidth * 5 / (placeHeight * 4f);
-		float w = wider < 1f ? cut[2] * wider : cut[2];
-		float h = wider > 1f ? cut[3] / wider : cut[3];
-		return new float[]{(1f - w) / 2f, (1f - h) / 2f, w, h};
-	}
 }
