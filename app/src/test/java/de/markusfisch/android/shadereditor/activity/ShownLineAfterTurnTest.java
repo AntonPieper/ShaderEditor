@@ -18,6 +18,7 @@ import org.robolectric.util.ReflectionHelpers;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.managers.ShaderViewManager;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
 
@@ -37,6 +38,7 @@ public class ShownLineAfterTurnTest {
 		screen = screens.build(MainActivity.class).setup();
 		screen.windowFocusChanged(true);
 		Screens.awaitFirstFile(screen);
+		awaitPicture();
 		KeysStepAsideTest.shownCode(screen.get());
 		idle();
 		PassesSheet passes = ReflectionHelpers.getField(
@@ -79,7 +81,17 @@ public class ShownLineAfterTurnTest {
 		assertEquals(0, screen.get().findViewById(R.id.statusbar).getWidth());
 		screen.resume().visible();
 		screen.windowFocusChanged(true);
+		awaitPicture();
 		idle();
+	}
+
+	// The plan of the file is set after the file is open, once the storage
+	// answered. Until then there is no Full screen button, and the chip has
+	// room for the name: no line.
+	private void awaitPicture() {
+		ShaderViewManager picture = ReflectionHelpers.getField(screen.get(),
+				"shaderViewManager");
+		Screens.until("the picture is set", picture::showsPicture);
 	}
 
 	private int visibility(int id) {
