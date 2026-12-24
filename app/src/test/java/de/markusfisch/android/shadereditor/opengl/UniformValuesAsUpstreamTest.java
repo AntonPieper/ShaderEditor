@@ -110,7 +110,7 @@ public class UniformValuesAsUpstreamTest {
 		}) {
 			var errors = new ArrayList<ProjectDiagnostic>();
 			var plan = TestProjects.plan("main.frag", text);
-			var source = PlanSource.of(plan.programs().get(plan.output()), 2,
+			var source = PlanSource.of(plan.programs().get(plan.output()), 100,
 					errors);
 			assertTrue(text + errors, errors.isEmpty());
 			assertEquals(text, Upstream.parseFTime(text), source.fTimeMax(),

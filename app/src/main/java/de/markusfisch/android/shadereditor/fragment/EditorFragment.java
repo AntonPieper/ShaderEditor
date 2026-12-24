@@ -647,9 +647,9 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	/** See CodeViewSourceEditor.setBuilt. */
 	public void setBuilt(@Nullable List<Integer> off, @Nullable Text text,
-			int glesVersion, @Nullable BuiltTrees.Located located) {
+			int language, @Nullable BuiltTrees.Located located) {
 		if (editor != null) {
-			editor.setBuilt(off, text, glesVersion, located);
+			editor.setBuilt(off, text, language, located);
 		}
 	}
 

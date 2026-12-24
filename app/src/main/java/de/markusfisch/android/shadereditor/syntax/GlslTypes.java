@@ -28,7 +28,9 @@ final class GlslTypes {
 				"abs", "sign", "floor", "trunc", "round", "roundEven", "ceil",
 				"fract", "mod", "modf", "min", "max", "clamp", "mix",
 				"normalize", "faceforward", "reflect", "refract", "dFdx",
-				"dFdy", "fwidth", "matrixCompMult", "inverse");
+				"dFdy", "fwidth", "matrixCompMult", "inverse", "bitfieldExtract",
+				"bitfieldInsert", "bitfieldReverse", "uaddCarry",
+				"usubBorrow", "frexp", "ldexp");
 		rule('x', "transpose");
 		rule('o', "outerProduct");
 		rule('l', "step", "smoothstep");
@@ -42,8 +44,12 @@ final class GlslTypes {
 		rule('b', "lessThan", "lessThanEqual", "greaterThan",
 				"greaterThanEqual", "equal", "notEqual", "not", "isnan",
 				"isinf");
-		rule('u', "packSnorm2x16", "packUnorm2x16", "packHalf2x16");
+		rule('u', "packSnorm2x16", "packUnorm2x16", "packHalf2x16",
+				"packSnorm4x8", "packUnorm4x8");
 		rule('2', "unpackSnorm2x16", "unpackUnorm2x16", "unpackHalf2x16");
+		rule('4', "unpackSnorm4x8", "unpackUnorm4x8");
+		rule('g', "textureGather", "textureGatherOffset");
+		rule('i', "bitCount", "findLSB", "findMSB");
 		rule('s', "textureSize");
 	}
 
@@ -296,6 +302,16 @@ final class GlslTypes {
 				return "uint";
 			case '2':
 				return "vec2";
+			case '4':
+				return "vec4";
+			case 'g':
+				// Four texels' values, also of a shadow sampler.
+				return first == null || !first.contains("sampler") ? null
+						: first.startsWith("isampler") ? "ivec4"
+						: first.startsWith("usampler") ? "uvec4" : "vec4";
+			case 'i':
+				return components(first) == 0 ? null
+						: vector('i', components(first));
 			default:
 				return first == null ? null : first.contains("3D") ||
 						first.contains("Array") ? "ivec3" : "ivec2";
