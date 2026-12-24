@@ -109,6 +109,11 @@ android {
 		// Layouts are inflated and measured, see FileRowLayoutTest.
 		unitTests.isIncludeAndroidResources = true
 		unitTests.all {
+			// A failure says why in the log: CI keeps no report.
+			it.testLogging {
+				exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+				events("started", "failed")
+			}
 			it.systemProperty("app.locales", appLocales.joinToString(","))
 			it.dependsOn(robolectricJars)
 			it.systemProperty("robolectric.offline", "true")
