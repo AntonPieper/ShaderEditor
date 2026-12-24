@@ -335,6 +335,13 @@ inactive 4
 off 0 0 0
 on 24 1
 end
+case raw/first_steps.glsl#0 60433ede587cc9f7
+clean
+active 0-3,7-20,22-24,26-36,38-39
+inactive 5
+off 0 0 0
+on 35 1
+end
 case raw/new_shader.glsl#0 4a6ad421ac385937
 clean
 active 0-2,6-14
