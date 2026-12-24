@@ -871,7 +871,7 @@
 	<string name="a11y_find_match">Treffer %1$d von %2$s, Zeile %3$d</string>
 	<string name="a11y_find_none">Keine Treffer</string>
 	<string name="a11y_find_matches">Treffer: %1$s</string>
-	<string name="uses">Verwendungen</string>
+	<string name="uses">Nutzung</string>
 	<string name="uses_count">%1$s in %2$s</string>
 	<string name="uses_searching">Sucht…</string>
 	<plurals name="uses_places">
@@ -973,7 +973,7 @@
 	<string name="step_state_closed">Leiste zu</string>
 	<string name="adjust">Anpassen</string>
 	<string name="adjust_changed">Anpassen · geändert</string>
-	<string name="controls_reset_all">Alle zurücksetzen</string>
+	<string name="controls_reset_all">Alles zurück</string>
 	<string name="controls_undo_reset">Doch nicht zurücksetzen</string>
 	<string name="controls_reset">%1$s zurücksetzen</string>
 	<string name="controls_author">Wert des Autors %1$s</string>

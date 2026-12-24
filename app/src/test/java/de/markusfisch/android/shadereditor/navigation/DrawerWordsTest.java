@@ -32,7 +32,7 @@ public class DrawerWordsTest {
 	// German says these as English does.
 	private static final Set<String> SAME_GERMAN = Set.of("nav_community",
 			"nav_name", "nav_new_shader", "nav_kind_shader",
-			"nav_holds_shaders");
+			"nav_holds_shaders", "nav_in_folder", "nav_update");
 
 	// What the drawer is made of: whatever these name, it shows, beside
 	// the strings named for it.

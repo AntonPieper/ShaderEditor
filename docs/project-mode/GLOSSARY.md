@@ -156,5 +156,5 @@ One word per thing in every translation. German says "du"; words of GLSL and Git
 | read-only | schreibgeschützt | только для чтения | лише для читання | 只读 | 唯讀 |
 | Adjust (the author's controls) | Anpassen | Настроить | Налаштувати | 调整 | 調整 |
 | Tune (a number in the code) | justieren | подобрать | підібрати | 微调 | 微調 |
-| uses (of a name) | Verwendungen | использования | використання | 使用处 | 使用處 |
+| uses (of a name) | Verwendungen (button: Nutzung) | использования | використання | 使用处 | 使用處 |
 | phone, device | Gerät | телефон, устройство | телефон, пристрій | 手机、设备 | 手機、裝置 |
