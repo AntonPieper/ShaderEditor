@@ -411,6 +411,19 @@ public class PreparationTest {
 	}
 
 	@Test
+	public void aBrokenManifestBelowTheRootIsSaid() {
+		Preparation preparation = Preparation.prepare(new MemoryProjectFiles()
+						.put("sub/main.frag", MAIN)
+						.put("sub/shader-project.json", "nonsense"),
+				path("sub/main.frag"), ProjectLimits.DEFAULT, BuiltinNames.ALL);
+		assertNotNull(preparation.plan());
+		assertEquals(1, preparation.diagnostics().size());
+		ProjectDiagnostic said = preparation.diagnostics().get(0);
+		assertEquals(ProjectDiagnostic.Severity.WARNING, said.severity());
+		assertEquals(path("sub/shader-project.json"), said.file());
+	}
+
+	@Test
 	public void cycleKeepsEveryDependency() {
 		Preparation preparation = prepare(new MemoryProjectFiles()
 				.put("main.frag", lines(
