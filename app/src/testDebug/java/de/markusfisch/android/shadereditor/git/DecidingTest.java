@@ -630,6 +630,8 @@ public class DecidingTest {
 	public void theBarGoesUnderWhatLiesOverTheCode() throws Exception {
 		merge();
 		start();
+		// Else they arrive later and close what is opened below.
+		queueDone();
 		Frame frame = ReflectionHelpers.getField(screen.get(), "frame");
 		frame.setTuning(true);
 		Screens.until("it is covered", () -> !shown(R.id.git_bar));
@@ -639,6 +641,15 @@ public class DecidingTest {
 		Screens.until("it is covered", () -> !shown(R.id.git_bar));
 		frame.setAdjust(false, false, false);
 		Screens.until("it is back", () -> shown(R.id.git_bar));
+	}
+
+	// Of what was asked of the queue so far, such as the run of the file
+	// shown, which tells the screen its controls.
+	private void queueDone() {
+		boolean[] done = {false};
+		git().projects.onLibrary(library -> null, problem -> null,
+				ignored -> done[0] = true);
+		Screens.until("what runs has told its controls", () -> done[0]);
 	}
 
 	private void layout() {
