@@ -293,8 +293,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	}
 
 	@Override
-	public int glesVersion() {
-		return shaderView.getEngine().glesVersion();
+	public int language() {
+		return shaderView.getEngine().language();
 	}
 
 	@Override

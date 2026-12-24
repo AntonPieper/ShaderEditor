@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.PreprocessorScan;
@@ -32,47 +33,66 @@ record PlanSource(
 	private static final float DEFAULT_FTIME_MAX = 3f;
 	// The macro whose number is the period of ftime.
 	static final String FTIME_PERIOD = "FTIME_PERIOD";
+	// Words GLSL ES 3.10 keeps for these.
+	private static final Pattern UNOFFERED = Pattern.compile(
+			"\\b([iu]?image(2D|3D|Cube|2DArray)|atomic_uint|buffer|" +
+					"local_size_[xyz])\\b");
 
 	// Returns null and adds why when this context cannot compile it.
 	@Nullable
 	static PlanSource of(
 			@NonNull RenderPlan.Program program,
-			int glesVersion,
+			int language,
 			@NonNull List<ProjectDiagnostic> errors) {
-		return of(program, glesVersion, List.of(), errors);
+		return of(program, language, List.of(), errors);
 	}
 
 	// With the declaration of each of tunings the code uses.
 	@Nullable
 	static PlanSource of(
 			@NonNull RenderPlan.Program program,
-			int glesVersion,
+			int language,
 			@NonNull List<Tuning> tunings,
 			@NonNull List<ProjectDiagnostic> errors) {
 		// What the compiler reads: comments mean nothing.
 		var scan = PreprocessorScan.scan(program.lines(), null);
 		int version = CompiledSource.version(scan);
-		if (!CompiledSource.compiles(version, glesVersion)) {
-			errors.add(atVersion(scan, program.head(), program.sourceMap(),
-					program.file(), "#version " + version + " es needs " +
-							"OpenGL ES 3.0, but this device only has OpenGL " +
-							"ES 2.0"));
-			return null;
-		}
 		var vertex = program.vertex();
 		var vertexScan = vertex != null
 				? PreprocessorScan.scan(vertex.lines(), null)
 				: null;
 		int vertexVersion = vertexScan != null
-				? CompiledSource.version(vertexScan) : 300;
-		if (vertex != null && (version < 300 || vertexVersion < 300)) {
-			boolean fragment = version < 300;
+				? CompiledSource.version(vertexScan) : version;
+		if (!CompiledSource.compiles(version, language)) {
+			errors.add(atVersion(scan, program.head(), program.sourceMap(),
+					program.file(), needs(version, language)));
+			return null;
+		} else if (!CompiledSource.compiles(vertexVersion, language)) {
+			errors.add(atVersion(vertexScan, vertex.head(), vertex.sourceMap(),
+					vertex.file(), needs(vertexVersion, language)));
+			return null;
+		}
+		// GL links only shaders of one version, and the engine's vertex
+		// shader of 3.00 and later takes the fragment's.
+		int shared = Math.max(Math.max(version, vertexVersion), 300);
+		if (vertex != null && (version != shared || vertexVersion != shared)) {
+			boolean fragment = version != shared;
 			errors.add(atVersion(fragment ? scan : vertexScan, fragment
 					? program.head() : vertex.head(), fragment
 					? program.sourceMap() : vertex.sourceMap(), fragment
-					? program.file() : vertex.file(), "#version 300 es is " +
-					"needed here, as in both files of a pass with a vertex " +
-					"shader"));
+					? program.file() : vertex.file(), "#version " + shared +
+					" es is needed here, as in both files of a pass with a " +
+					"vertex shader"));
+			return null;
+		}
+		ProjectDiagnostic unoffered = unoffered(scan, version,
+				program.sourceMap(), program.file());
+		if (unoffered == null && vertex != null) {
+			unoffered = unoffered(vertexScan, vertexVersion,
+					vertex.sourceMap(), vertex.file());
+		}
+		if (unoffered != null) {
+			errors.add(unoffered);
 			return null;
 		}
 		// The first #define of the period whose value is digits and dots,
@@ -151,6 +171,55 @@ record PlanSource(
 		}
 		return CompiledSource.of(source, scan, head, sourceMap, after,
 				declaration, lines);
+	}
+
+	@NonNull
+	private static String needs(int version, int language) {
+		return "#version " + version + " es needs OpenGL ES " +
+				CompiledSource.openGlEs(version) + ", but this device only " +
+				"has OpenGL ES " + (language < 300 ? "2.0"
+				: CompiledSource.openGlEs(language));
+	}
+
+	// GLSL ES 3.10 also has compute shaders, images and storage buffers,
+	// which the app binds nothing to: the first line of code that asks for
+	// one, or null. Not inside a conditional block, which may be left out.
+	@Nullable
+	private static ProjectDiagnostic unoffered(@NonNull PreprocessorScan scan,
+			int version, @NonNull SourceMap sourceMap,
+			@NonNull ProjectPath file) {
+		if (version < 310) {
+			return null;
+		}
+		var directives = scan.directives();
+		var code = scan.code();
+		int next = 0;
+		int depth = 0;
+		for (int i = 0; i < code.size(); ++i) {
+			boolean directive = false;
+			while (next < directives.size() &&
+					directives.get(next).line() <= i + 1) {
+				var at = directives.get(next++);
+				switch (at.kind()) {
+					case IF, IFDEF, IFNDEF -> ++depth;
+					case ENDIF -> --depth;
+					default -> {
+					}
+				}
+				directive |= at.line() == i + 1;
+			}
+			if (depth <= 0 && !directive &&
+					UNOFFERED.matcher(code.get(i)).find()) {
+				SourceLocation at = sourceMap.locate(i + 1);
+				return new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.ERROR,
+						"The app has no compute shaders, images or storage " +
+								"buffers",
+						at != null ? at.file() : file,
+						at != null ? at.line() : 0);
+			}
+		}
+		return null;
 	}
 
 	// An error at the first line of the #version, which head is the last

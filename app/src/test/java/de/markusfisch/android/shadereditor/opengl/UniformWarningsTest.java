@@ -231,7 +231,7 @@ public class UniformWarningsTest {
 	// name in the code of the program compiled from text, or 0.
 	private static int declared(@NonNull String text, @NonNull String name) {
 		var program = TestProjects.plan("main.frag", text).programs().get(0);
-		var source = PlanSource.of(program, 2, new ArrayList<>());
+		var source = PlanSource.of(program, 100, new ArrayList<>());
 		int line = UniformWarnings.declarationLine(source.code(), name);
 		return line > 0 ? source.sourceMap().locate(line).line() : 0;
 	}
