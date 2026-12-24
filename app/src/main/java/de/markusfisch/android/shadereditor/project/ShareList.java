@@ -75,9 +75,10 @@ public record ShareList(ProjectStore files, Sharing needed, List<Line> needs,
 		}
 		Set<String> taken = new HashSet<>(needed.files().keySet());
 		taken.addAll(needed.missing());
-		Map<String, Line> others = new TreeMap<>(
-				String.CASE_INSENSITIVE_ORDER.thenComparing(
-						(a, b) -> a.compareTo(b)));
+		Map<String, Line> others = new TreeMap<>((a, b) -> {
+			int order = a.compareToIgnoreCase(b);
+			return order != 0 ? order : a.compareTo(b);
+		});
 		for (ProjectStore.Entry each : entries.entries()) {
 			List<String> paths = new ArrayList<>();
 			long bytes = collect(walk, in, each, taken, edited, paths);
