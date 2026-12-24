@@ -141,6 +141,14 @@
 			app:icon="@drawable/ic_fullscreen" />
 
 		<Button
+			android:id="@+id/save_state"
+			style="@style/MenuItem"
+			android:layout_width="match_parent"
+			android:layout_height="@dimen/menu_item_height"
+			android:text="@string/state_save"
+			app:icon="@drawable/ic_bookmark" />
+
+		<Button
 			android:id="@+id/share_shader"
 			style="@style/MenuItem"
 			android:layout_width="match_parent"

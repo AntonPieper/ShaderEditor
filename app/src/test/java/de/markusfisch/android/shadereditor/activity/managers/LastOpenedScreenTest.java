@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -48,7 +49,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.function.BooleanSupplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -144,11 +144,9 @@ public class LastOpenedScreenTest {
 	@Test
 	public void anExampleAndACommunityShaderOpenAgainFromLastOpened()
 			throws Exception {
+		until("the examples' key", () -> ReflectionHelpers.getField(drawer(),
+				"examplesKey") != null);
 		String examples = ReflectionHelpers.getField(drawer(), "examplesKey");
-		for (int i = 0; examples == null && i < ROUNDS; ++i) {
-			round();
-			examples = ReflectionHelpers.getField(drawer(), "examplesKey");
-		}
 		String sample = Samples.ALL.get(0).path();
 		asTapped(examples, ProjectPath.of(sample));
 		Projects.Shown tide = community();
@@ -238,7 +236,7 @@ public class LastOpenedScreenTest {
 		}
 		assertNull(got[0]);
 		held.countDown();
-		until(() -> got[0] != null);
+		until("last opened read", () -> got[0] != null);
 	}
 
 	@Test
@@ -268,7 +266,7 @@ public class LastOpenedScreenTest {
 		// The places, which say what is a single file, are read besides.
 		StorageRoot places =
 				ReflectionHelpers.getField(drawer(), "storageRoot");
-		until(() -> places.find(key) != null);
+		until("the place found", () -> places.find(key) != null);
 		tap("theirs.frag");
 		assertEquals(Boolean.TRUE, single[0]);
 	}
@@ -330,7 +328,7 @@ public class LastOpenedScreenTest {
 		boolean[] done = {false};
 		files().file().getProject().rename(ProjectPath.of("a.frag"),
 				ProjectPath.of("renamed.frag"), moved -> done[0] = true);
-		until(() -> done[0]);
+		until("the rename", () -> done[0]);
 		drawer().reread(libraryKey());
 		work();
 		List<String> now = first();
@@ -344,12 +342,12 @@ public class LastOpenedScreenTest {
 			throws IOException {
 		threeInTheDrawer();
 		act("b.frag", Row.Action.RENAME);
-		until(() -> dialog() != null);
+		until("the dialog", () -> dialog() != null);
 		((EditText) find(dialog().getWindow().getDecorView(),
 				EditText.class)).setText("renamed.frag");
 		((AlertDialog) dialog()).getButton(AlertDialog.BUTTON_POSITIVE)
 				.performClick();
-		until(() -> new File(folder, "renamed.frag").exists());
+		until("renamed.frag on disk", () -> new File(folder, "renamed.frag").exists());
 		listed();
 		assertEquals(List.of("main.frag", "renamed.frag", "a.frag"),
 				first());
@@ -361,17 +359,17 @@ public class LastOpenedScreenTest {
 			throws IOException {
 		threeInTheDrawer();
 		act("b.frag", Row.Action.DELETE);
-		until(() -> dialog() != null);
+		until("the dialog", () -> dialog() != null);
 		((AlertDialog) dialog()).getButton(AlertDialog.BUTTON_POSITIVE)
 				.performClick();
-		until(() -> !new File(folder, "b.frag").exists() && undo() != null);
+		until("b.frag gone and Undo", () -> !new File(folder, "b.frag").exists() && undo() != null);
 		listed();
 		// One never opened takes the place that is free.
 		assertEquals(List.of("main.frag", "a.frag"), first().subList(0, 2));
 		assertFalse(first().contains("b.frag"));
 
 		undo().performClick();
-		until(() -> new File(folder, "b.frag").exists());
+		until("b.frag back", () -> new File(folder, "b.frag").exists());
 		listed();
 		assertEquals(List.of("main.frag", "b.frag", "a.frag"), first());
 	}
@@ -381,12 +379,12 @@ public class LastOpenedScreenTest {
 	public void aRenamedFolderShowsAtOnceWithAllInIt() throws IOException {
 		folderInTheDrawer();
 		act("kit", Row.Action.RENAME);
-		until(() -> dialog() != null);
+		until("the dialog", () -> dialog() != null);
 		((EditText) find(dialog().getWindow().getDecorView(),
 				EditText.class)).setText("box");
 		((AlertDialog) dialog()).getButton(AlertDialog.BUTTON_POSITIVE)
 				.performClick();
-		until(() -> new File(folder, "box/one.frag").exists());
+		until("box/one.frag on disk", () -> new File(folder, "box/one.frag").exists());
 		listed();
 		assertEquals(List.of("a.frag", "box/one.frag", "box/sub/main.frag"),
 				keys());
@@ -398,12 +396,12 @@ public class LastOpenedScreenTest {
 	public void aDeletedFolderLeavesTheListUntilUndo() throws IOException {
 		folderInTheDrawer();
 		act("kit", Row.Action.DELETE);
-		until(() -> dialog() != null &&
+		until("the dialog with OK enabled", () -> dialog() != null &&
 				((AlertDialog) dialog()).getButton(
 						AlertDialog.BUTTON_POSITIVE).isEnabled());
 		((AlertDialog) dialog()).getButton(AlertDialog.BUTTON_POSITIVE)
 				.performClick();
-		until(() -> !new File(folder, "kit").exists() && undo() != null);
+		until("kit gone and Undo", () -> !new File(folder, "kit").exists() && undo() != null);
 		listed();
 		// Set aside, its files are still there, and not listed.
 		assertEquals(List.of("a.frag"), opened());
@@ -412,7 +410,7 @@ public class LastOpenedScreenTest {
 		assertFalse(keys().contains("kit/sub/main.frag"));
 
 		undo().performClick();
-		until(() -> new File(folder, "kit/one.frag").exists());
+		until("kit back", () -> new File(folder, "kit/one.frag").exists());
 		listed();
 		assertEquals(List.of("a.frag", "kit/one.frag", "kit/sub/main.frag"),
 				keys());
@@ -588,7 +586,7 @@ public class LastOpenedScreenTest {
 		Projects.Opened[] got = {null};
 		new Projects(RuntimeEnvironment.getApplication()).openDirectory(dir,
 				opened -> got[0] = opened);
-		until(() -> got[0] != null);
+		until("the project of the folder", () -> got[0] != null);
 		String key = got[0].project().id();
 		got[0].project().close();
 		return key;
@@ -603,7 +601,7 @@ public class LastOpenedScreenTest {
 		NavigationDrawer.Host host =
 				ReflectionHelpers.getField(drawer(), "host");
 		host.onOpenFile(key, path, false, null, null);
-		until(() -> key.equals(files().key()) &&
+		until("the file opened", () -> key.equals(files().key()) &&
 				path.equals(files().file().getPath()));
 		work();
 	}
@@ -623,7 +621,7 @@ public class LastOpenedScreenTest {
 		new Projects(screen.get()).community(
 				new Site.Fetched(shader, bytes.toByteArray()),
 				(kept, failure) -> shown[0] = kept);
-		until(() -> shown[0] != null);
+		until("the shader kept", () -> shown[0] != null);
 		return shown[0];
 	}
 
@@ -641,7 +639,7 @@ public class LastOpenedScreenTest {
 		work();
 		List<?>[] got = {null};
 		new Projects(screen.get()).lastOpened(read -> got[0] = read);
-		until(() -> got[0] != null);
+		until("last opened read", () -> got[0] != null);
 		List<String> paths = new ArrayList<>();
 		for (Object one : got[0]) {
 			paths.add(((Projects.Seen) one).path().toString());
@@ -655,14 +653,14 @@ public class LastOpenedScreenTest {
 		NavigationDrawer drawer = drawer();
 		FolderBrowser browser = ReflectionHelpers.getField(drawer, "browser");
 		Projects projects = new Projects(screen.get());
-		until(() -> projects.libraryKey() != null);
+		until("the library", () -> projects.libraryKey() != null);
 		Level root = Level.root(projects.libraryKey());
 		((DrawerLayout) screen.get().findViewById(R.id.drawer_layout))
 				.openDrawer(screen.get().findViewById(
 						R.id.navigation_drawer), false);
 		browser.go(root);
 		Item[] found = {null};
-		until(() -> {
+		until("the row in the drawer", () -> {
 			found[0] = Item.of(browser.listing(), root, null, null, Set.of())
 					.stream().filter(item -> item.row() != null &&
 							item.row().name().equals(name))
@@ -689,7 +687,7 @@ public class LastOpenedScreenTest {
 	private void open(String name) {
 		ProjectPath path = ProjectPath.of(name);
 		files().open(files().key(), path, false);
-		until(() -> path.equals(files().file().getPath()));
+		until("the file opened", () -> path.equals(files().file().getPath()));
 		work();
 	}
 
@@ -702,13 +700,6 @@ public class LastOpenedScreenTest {
 		for (int i = 0; i < ROUNDS; ++i) {
 			round();
 		}
-	}
-
-	private static void until(BooleanSupplier done) {
-		for (int i = 0; i < 30 * ROUNDS && !done.getAsBoolean(); ++i) {
-			round();
-		}
-		assertTrue(done.getAsBoolean());
 	}
 
 	// The app's other threads are waited for by the looper's poll.

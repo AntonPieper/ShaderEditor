@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.annotation.SuppressLint;
 import android.os.Build;
+import android.os.SystemClock;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -9,16 +10,19 @@ import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
@@ -59,6 +63,34 @@ import de.markusfisch.android.shadereditor.widget.ControlPanel;
  * of the process does not. Main thread only.
  */
 public final class FullScreen {
+	/** Saves and opens states, and has the answer the bar shows after. */
+	interface Saving {
+		/** Whether what runs remembers something. */
+		boolean canSave();
+
+		void save();
+
+		/** Whether there is a state to open in what runs. */
+		boolean canOpen();
+
+		void open();
+
+		/** Full screen begins: look whether there is one. */
+		void look();
+
+		/** A finger changes what runs. */
+		void touched();
+
+		@NonNull
+		String answer();
+
+		/** What can be done about the answer, or 0. */
+		@StringRes
+		int action();
+
+		void act();
+	}
+
 	/** What a turn keeps. */
 	public static final class State extends ViewModel {
 		boolean active;
@@ -82,6 +114,8 @@ public final class FullScreen {
 	private final View leave;
 	private final View adjust;
 	private final TextView status;
+	private final Button open;
+	private final Button action;
 	private final View hint;
 	private final State state;
 	private final WindowInsetsControllerCompat bars;
@@ -98,6 +132,13 @@ public final class FullScreen {
 		}
 	};
 	private int endAction;
+	private int saveAction;
+	private int openAction;
+	// Null where no shader can be saved.
+	@Nullable
+	private Saving saving;
+	// When a button of the bar was tapped, 0 for never.
+	private long tappedAt;
 	@Nullable
 	private Runnable afterFirst;
 	@Nullable
@@ -117,6 +158,8 @@ public final class FullScreen {
 		leave = bar.findViewById(R.id.full_screen_leave);
 		adjust = bar.findViewById(R.id.full_screen_adjust);
 		status = bar.findViewById(R.id.full_screen_status);
+		open = bar.findViewById(R.id.full_screen_open);
+		action = bar.findViewById(R.id.full_screen_action);
 		hint = bar.findViewById(R.id.full_screen_hint);
 		leave.setOnClickListener(v -> end());
 		ViewCompat.setTooltipText(leave,
@@ -173,28 +216,50 @@ public final class FullScreen {
 	@SuppressLint("ClickableViewAccessibility")
 	private void watchTouches() {
 		bar.setOnTouchListener((v, event) -> true);
+		// What the touch there is does beside: it takes the bar away, or it
+		// may become a stroke of Android's.
+		boolean[] took = {false};
+		boolean[] atEdge = {false};
 		picture.setOnTouchListener((v, event) -> {
-			if (!state.active) {
-				return false;
-			}
 			int action = event.getActionMasked();
-			boolean changed = false;
 			if (action == MotionEvent.ACTION_DOWN) {
-				changed = state.bar.touchDown(isAtEdge(event));
-			} else if (action == MotionEvent.ACTION_POINTER_DOWN &&
-					!isAtEdge(event)) {
-				// Also while a first finger rests at an edge.
-				changed = state.bar.touchDown(false);
-			} else if (action == MotionEvent.ACTION_UP) {
-				changed = state.bar.touchUp();
+				took[0] = false;
+				atEdge[0] = isAtEdge(event);
 			}
-			// Only for a change: Android's bars that a first stroke
-			// showed stay for the second, which is then Back.
-			if (changed) {
-				showBar();
+			took[0] |= state.active && touchBar(event);
+			// A tap for the bar, or a stroke for Back, was not meant for the
+			// shader, though it gets them.
+			if (saving != null && action != MotionEvent.ACTION_CANCEL &&
+					(event.getEventTime() - event.getDownTime() >=
+							ViewConfiguration.getLongPressTimeout() ||
+							action == MotionEvent.ACTION_POINTER_DOWN ||
+							!took[0] && (!atEdge[0] ||
+									action == MotionEvent.ACTION_UP))) {
+				saving.touched();
 			}
 			return false;
 		});
+	}
+
+	// Returns whether that changed the bar.
+	private boolean touchBar(@NonNull MotionEvent event) {
+		int action = event.getActionMasked();
+		boolean changed = false;
+		if (action == MotionEvent.ACTION_DOWN) {
+			changed = state.bar.touchDown(isAtEdge(event));
+		} else if (action == MotionEvent.ACTION_POINTER_DOWN &&
+				!isAtEdge(event)) {
+			// Also while a first finger rests at an edge.
+			changed = state.bar.touchDown(false);
+		} else if (action == MotionEvent.ACTION_UP) {
+			changed = state.bar.touchUp();
+		}
+		// Only for a change: Android's bars that a first stroke showed
+		// stay for the second, which is then Back.
+		if (changed) {
+			showBar();
+		}
+		return changed;
 	}
 
 	private boolean isAtEdge(@NonNull MotionEvent event) {
@@ -235,6 +300,22 @@ public final class FullScreen {
 			params.setMargins(left, top, right, 0);
 			bar.setLayoutParams(params);
 		}
+	}
+
+	void setSaving(@NonNull Saving saving) {
+		this.saving = saving;
+	}
+
+	/** Show what became of Save, until the next touch on the picture. */
+	void answer() {
+		state.bar.answer();
+		showBar();
+	}
+
+	/** What runs changed: Save may come or go. */
+	void refresh() {
+		showStatus();
+		describePicture();
 	}
 
 	/** Take what leads to the first error in the code. */
@@ -368,6 +449,9 @@ public final class FullScreen {
 		state.active = true;
 		state.bar.enter(ShaderEditorApp.preferences.fullScreenBarCalled());
 		show();
+		if (saving != null) {
+			saving.look();
+		}
 	}
 
 	/**
@@ -397,6 +481,10 @@ public final class FullScreen {
 		barsGround.setVisibility(View.INVISIBLE);
 		screen().setVisibility(View.VISIBLE);
 		ViewCompat.removeAccessibilityAction(picture, endAction);
+		ViewCompat.removeAccessibilityAction(picture, saveAction);
+		ViewCompat.removeAccessibilityAction(picture, openAction);
+		saveAction = 0;
+		openAction = 0;
 		picture.setContentDescription(null);
 		ViewCompat.setImportantForAccessibility(picture,
 				ViewCompat.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
@@ -515,16 +603,22 @@ public final class FullScreen {
 		}
 	}
 
-	// The rate, or the errors with what leads to them. A new text only
-	// where the words changed, and none while the bar is away.
+	// The rate, or the errors with what leads to them, or what became of
+	// Save. A new text only where the words changed, and none while the bar
+	// is away.
 	private void showStatus() {
 		if (!state.active || !state.bar.isShown()) {
 			return;
 		}
-		String failed = failed();
-		CharSequence text = failed == null
+		boolean answers = saving != null && state.bar.isAnswered();
+		String failed = answers ? null : failed();
+		CharSequence text = answers ? saving.answer() : failed == null
 				? rate != null ? rate : ""
 				: failedAndShow(failed);
+		// The rate changes all the time and is not said.
+		ViewCompat.setAccessibilityLiveRegion(status, answers
+				? ViewCompat.ACCESSIBILITY_LIVE_REGION_ASSERTIVE
+				: ViewCompat.ACCESSIBILITY_LIVE_REGION_NONE);
 		if (!TextUtils.equals(text, status.getText())) {
 			status.setText(text);
 		}
@@ -535,6 +629,36 @@ public final class FullScreen {
 		});
 		status.setClickable(failed != null);
 		status.setFocusable(failed != null);
+		showAction(answers);
+	}
+
+	// Save, or in its place what can be done about its answer.
+	private void showAction(boolean answers) {
+		int label = answers ? saving.action()
+				: saving != null && saving.canSave()
+						? R.string.state_save_short : 0;
+		open.setVisibility(!answers && saving != null && saving.canOpen()
+				? View.VISIBLE : View.GONE);
+		open.setOnClickListener(v -> tap(saving::open));
+		action.setVisibility(label != 0 ? View.VISIBLE : View.GONE);
+		if (label == 0) {
+			return;
+		}
+		String text = activity.getString(label);
+		if (!TextUtils.equals(text, action.getText())) {
+			action.setText(text);
+		}
+		action.setOnClickListener(v -> tap(answers ? saving::act
+				: saving::save));
+	}
+
+	// The second tap of two is not one on what took the button's place.
+	private void tap(@NonNull Runnable does) {
+		long now = SystemClock.uptimeMillis();
+		if (now - tappedAt > ViewConfiguration.getDoubleTapTimeout()) {
+			tappedAt = now;
+			does.run();
+		}
 	}
 
 	private CharSequence failedAndShow(@NonNull String failed) {
@@ -553,7 +677,25 @@ public final class FullScreen {
 			picture.setContentDescription(failed == null
 					? activity.getString(R.string.full_screen)
 					: activity.getString(R.string.full_screen_failed, failed));
+			saveAction = offer(saveAction, saving != null && saving.canSave(),
+					R.string.state_save_short, () -> saving.save());
+			openAction = offer(openAction, saving != null && saving.canOpen(),
+					R.string.nav_open, () -> saving.open());
 		}
+	}
+
+	// The action of the picture for TalkBack, 0 for none.
+	private int offer(int action, boolean offers, @StringRes int label,
+			@NonNull Runnable does) {
+		if (offers == (action != 0)) {
+			return action;
+		}
+		ViewCompat.removeAccessibilityAction(picture, action);
+		return !offers ? 0 : ViewCompat.addAccessibilityAction(picture,
+				activity.getString(label), (v, args) -> {
+					does.run();
+					return true;
+				});
 	}
 
 	@Nullable
