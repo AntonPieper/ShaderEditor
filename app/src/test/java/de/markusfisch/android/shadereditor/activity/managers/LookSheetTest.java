@@ -494,7 +494,11 @@ public class LookSheetTest {
 			frame(dialog().getWindow().getDecorView());
 			kept.add(new WeakReference<>(sheetCode()));
 			kept.add(new WeakReference<>(sheetCode().getDocument()));
+			ExecutorService thread = field(field(sheetCode(), "work"),
+					"thread");
 			dialog().dismiss();
+			// What is still to be analysed holds the code until it is done.
+			Screens.finish(thread);
 			idle();
 			assertClosed();
 			Shadows.shadowOf(Looper.getMainLooper())
