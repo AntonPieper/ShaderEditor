@@ -200,9 +200,11 @@ public final class StateActions implements FullScreen.Saving {
 		if (model.wish != null) {
 			model.wish.asked = false;
 		}
-		// A copy that is still made is shown by no other screen.
+		// A copy that is still made is shown by no other screen, which
+		// offers one again.
 		if (model.carried != null && model.carried.key == null) {
 			model.carried = null;
+			model.told = false;
 		}
 	}
 
@@ -272,9 +274,10 @@ public final class StateActions implements FullScreen.Saving {
 			opening.drawn();
 		}
 		Wish wish = model.wish;
-		if (wish == null || wish.asked || !canSave()) {
+		if (wish == null || wish.asked) {
 			return;
 		} else if (runs(wish)) {
+			// Even if it remembers nothing any more, as that is an answer.
 			ask(wish);
 		} else {
 			model.wish = null;

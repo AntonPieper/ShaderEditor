@@ -50,6 +50,7 @@ final class StateWorld extends ExternalResource {
 	public static final class View extends ShaderViewManager {
 		// The constructor does not run: see fake().
 		List<StateListener> asked;
+		boolean remembers;
 		List<ShaderState> from;
 		List<ShaderEngine.Started> started;
 
@@ -82,7 +83,7 @@ final class StateWorld extends ExternalResource {
 		@NonNull
 		@Override
 		public RunningPasses passes() {
-			return new RunningPasses(List.of(), true);
+			return new RunningPasses(List.of(), remembers);
 		}
 
 		// The frame that was waited for is drawn.
@@ -139,6 +140,7 @@ final class StateWorld extends ExternalResource {
 			throw new AssertionError(e);
 		}
 		view.asked = new ArrayList<>();
+		view.remembers = true;
 		view.from = new ArrayList<>();
 		view.started = new ArrayList<>();
 		ReflectionHelpers.setField(states(), "view", view);

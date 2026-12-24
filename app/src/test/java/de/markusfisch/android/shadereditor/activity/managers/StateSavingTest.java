@@ -2,6 +2,8 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 
+import android.widget.TextView;
+
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -12,6 +14,7 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.States;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
@@ -85,6 +88,58 @@ public class StateSavingTest {
 		world.view.gives(States.of(6));
 		world.work();
 		assertEquals(List.of("Sea 1.state"), world.named("Sea", STATE));
+	}
+
+	// Whatever runs then, or it would be saved when none thinks of it.
+	@Test
+	public void aSaveCutByATurnEndsOverAShaderWithoutAPast()
+			throws Exception {
+		world.write("Flat/main.frag", "void main() {}\n");
+		world.start("Pond/main.frag");
+		world.states().save();
+		world.turn();
+		world.view.remembers = false;
+		world.open("Flat/main.frag");
+		world.library().onFrame();
+		assertEquals("Not saved: main.frag is not running", world.said());
+		world.view.remembers = true;
+		world.open("Pond/main.frag");
+		world.library().onFrame();
+		assertEquals(0, world.view.asked.size());
+	}
+
+	@Test
+	public void aSaveCutByATurnEndsWhereItsShaderForgot() {
+		world.start("Pond/main.frag");
+		world.states().save();
+		world.turn();
+		world.view.remembers = false;
+		world.library().onFrame();
+		world.view.gives(null);
+		world.work();
+		assertEquals("Not saved: main.frag is not running", world.said());
+	}
+
+	// The copy is there, but no screen shows it with the state.
+	@Test
+	public void aTurnWhileACopyIsMadeOffersItAgain() {
+		world.start("Pond/main.frag");
+		world.copies();
+		StateActions.Model model = StateWorld.field(world.states(), "model");
+		model.answer(new StateActions.Answer(R.string.state_in_example, null,
+				null, R.string.duplicate_shader,
+				world.file().getProject().id(), null));
+		world.activity().findViewById(
+				com.google.android.material.R.id.snackbar_action)
+				.performClick();
+		world.view.gives(States.of(5));
+		world.work();
+		world.turn();
+		world.work();
+		TextView offer = world.activity().findViewById(
+				com.google.android.material.R.id.snackbar_action);
+		assertEquals(world.activity().getString(R.string.duplicate_shader),
+				offer.getText().toString());
 	}
 
 	@Test
