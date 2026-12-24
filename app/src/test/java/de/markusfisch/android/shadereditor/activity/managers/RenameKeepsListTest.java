@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
@@ -61,6 +62,18 @@ public class RenameKeepsListTest {
 				: null;
 	}
 
+	// Ends what may still ask for a walk and then the walks asked for.
+	private static void finishWalks(NavigationDrawer drawer) {
+		var main = Shadows.shadowOf(Looper.getMainLooper());
+		Screens.finish(ReflectionHelpers.getStaticField(Projects.class,
+				"QUEUE"));
+		main.idle();
+		Screens.finish(ReflectionHelpers.getField(drawer, "listings"));
+		main.idle();
+		Screens.finish((ExecutorService) FolderSource.LOOKS);
+		main.idle();
+	}
+
 	// Whether the last walk of the library has read path: one from before
 	// the file was written may still be what is known.
 	private static boolean walked(String key, String path) {
@@ -84,8 +97,10 @@ public class RenameKeepsListTest {
 				ReflectionHelpers.getField(library, "drawer");
 		NavigationDrawer.Host host =
 				ReflectionHelpers.getField(drawer, "host");
-		drawer.reread(key);
 		until("the first walk", () -> Kept.of(key).known != null);
+		// No walk is under way as the files are written, and writing them
+		// past the app asks for none: the last walk has not seen them.
+		finishWalks(drawer);
 		File folder = new File((File) ReflectionHelpers.callInstanceMethod(
 				projects.library(), "folder"), "c");
 		assertTrue(folder.mkdirs());
