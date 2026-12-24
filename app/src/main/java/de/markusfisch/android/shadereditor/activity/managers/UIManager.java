@@ -7,6 +7,7 @@ import android.graphics.drawable.LayerDrawable;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.TextUtils;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -21,6 +22,7 @@ import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.appcompat.widget.Toolbar;
+import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.GravityCompat;
 import androidx.core.view.ViewCompat;
@@ -29,6 +31,7 @@ import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
+import com.google.android.material.snackbar.Snackbar;
 
 import java.util.Arrays;
 import java.util.ArrayList;
@@ -39,40 +42,17 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.opengl.PictureLimit;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FindBar;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
-import de.markusfisch.android.shadereditor.widget.PassesSheet;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
 
-public class UIManager implements PassesSheet.Line,
-		MainMenuManager.Away {
+/** The frame of the toolbar, with the drawer that opens from it. */
+public class UIManager implements Frame, MainMenuManager.Away {
 	private static final int STEP_ARROW_DP = 16;
 	private static final int STEP_ARROW_GAP_DP = 2;
-
-	/**
-	 * The row of pictures the shader's name opens, where the shaders are
-	 * files: whether it can be opened now, what it lists, and the two
-	 * things the name and the bar do with it.
-	 */
-	interface Stepping {
-		boolean canStep();
-
-		/** What the row lists, as its heading says it. */
-		@Nullable
-		String heading();
-
-		/** Whether the row is shown. */
-		boolean isOpen();
-
-		void toggle();
-
-		void close();
-
-		/** The code came into sight or went: the ground follows it. */
-		void codeShown(boolean shown);
-	}
 
 	private final AppCompatActivity activity;
 	private final EditorFragment editorFragment;
@@ -134,14 +114,16 @@ public class UIManager implements PassesSheet.Line,
 	// The toolbar's title without the unsaved mark.
 	@NonNull
 	private CharSequence title = "";
-	// What setToolbarTitle showed last: the same again, as on every
+	// What showOpen showed last: the same again, as on every
 	// key, changes nothing.
 	@Nullable
 	private List<Object> shownTitle;
 	private final SecondLine secondLine = new SecondLine();
 	private final FullScreen fullScreen;
 
-	public final ActionBarDrawerToggle drawerToggle;
+	private final ActionBarDrawerToggle drawerToggle;
+	// A new icon is a new drawable and a layout: only on a change.
+	private int problemsIcon;
 
 	public UIManager(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editorFragment,
@@ -256,39 +238,46 @@ public class UIManager implements PassesSheet.Line,
 				drawerLayout.isDrawerOpen(GravityCompat.START)));
 	}
 
-	/** Whether Full screen is offered: a picture runs behind the code. */
+	@Override
 	public boolean canFullScreen() {
 		return FullScreenRules.offered(shaderViewManager.showsPicture(),
 				editorFragment.isCovered());
 	}
 
-	/**
-	 * Whether the button beside the menu leads to Full screen. It is the
-	 * eye for the page of a Markdown file, for the code while a number is
-	 * tuned, and where the shaders are rows of the database.
-	 */
+	// It is the eye for the page of a Markdown file, for the code while a
+	// number is tuned, and where the shaders are rows of the database.
+	@Override
 	public boolean hasFullScreenButton() {
 		return titleIsFileName && !tuning && !editorFragment.hasPage() &&
 				canFullScreen();
 	}
 
+	@NonNull
+	@Override
 	public FullScreen fullScreen() {
 		return fullScreen;
 	}
 
-	void setStepping(@NonNull Stepping stepping) {
+	@Override
+	public void setStepping(@NonNull Stepping stepping) {
 		this.stepping = stepping;
 	}
 
-	/** The row of pictures closes: the eye, the drawer, Full screen. */
-	public void closeSteps() {
+	@Override
+	public void closeTop() {
+		closeSteps();
+		drawerLayout.closeDrawers();
+	}
+
+	// The row of pictures closes: the drawer, tuning, a pass shown.
+	private void closeSteps() {
 		if (stepping != null) {
 			stepping.close();
 		}
 	}
 
-	/** The row came or went, or the shader it is for changed. */
-	void stepChanged() {
+	@Override
+	public void stepChanged() {
 		showTitleSpeech();
 		showSubtitle();
 	}
@@ -301,15 +290,16 @@ public class UIManager implements PassesSheet.Line,
 		}
 	}
 
-	/** The keyboard's focus goes to the name, as the row it came from closes. */
-	void focusName() {
+	@Override
+	public void focusName() {
 		if (titleColumn.isFocusable()) {
 			titleColumn.requestFocus();
 		}
 	}
 
-	/** The tuning bar is up or gone: the row is not for it. */
-	void setTuning(boolean on) {
+	// The row is not for a number that is tuned.
+	@Override
+	public void setTuning(boolean on) {
 		tuning = on;
 		showEye();
 		showYielding();
@@ -360,7 +350,8 @@ public class UIManager implements PassesSheet.Line,
 		showErrors.setOnClickListener(showErrorClickListener);
 	}
 
-	public void updateUiToPreferences() {
+	@Override
+	public void toPreferences() {
 		boolean runInBackground =
 				ShaderEditorApp.preferences.doesRunInBackground();
 		shaderViewManager.setVisibility(runInBackground);
@@ -384,8 +375,7 @@ public class UIManager implements PassesSheet.Line,
 		activity.invalidateOptionsMenu();
 	}
 
-	/** Whether the toolbar and what hangs from it stepped aside. */
-	public boolean areTopBarsAside() {
+	private boolean areTopBarsAside() {
 		return topBars.getVisibility() != View.VISIBLE;
 	}
 
@@ -493,6 +483,7 @@ public class UIManager implements PassesSheet.Line,
 		return topBars.getMeasuredHeight();
 	}
 
+	@Override
 	public void toggleCodeVisibility() {
 		boolean isVisible = editorFragment.toggleCode();
 		extraKeysManager.setVisible(!isVisible &&
@@ -511,10 +502,7 @@ public class UIManager implements PassesSheet.Line,
 		}
 	}
 
-	/**
-	 * Take the page the code button switches to for the file shown, or
-	 * null where it has none.
-	 */
+	@Override
 	public void setPage(@Nullable EditorFragment.Page page) {
 		editorFragment.setPage(page);
 		extraKeysManager.setCovered(false);
@@ -558,12 +546,10 @@ public class UIManager implements PassesSheet.Line,
 		ViewCompat.setTooltipText(eye, activity.getText(name));
 	}
 
-	/**
-	 * Show the title, with a dot after it while there are unsaved
-	 * changes. The dot has a slot of its own: a long name is shortened
-	 * before it, and the name's start never moves.
-	 */
-	public void setToolbarTitle(@Nullable CharSequence title,
+	// The dot has a slot of its own: a long name is shortened before it,
+	// and the name's start never moves.
+	@Override
+	public void showOpen(@Nullable CharSequence title,
 			@Nullable CharSequence subtitle,
 			@NonNull List<String> shorterSubtitles, boolean unsaved) {
 		if (title == null) {
@@ -656,7 +642,7 @@ public class UIManager implements PassesSheet.Line,
 		showTitleSpeech();
 	}
 
-	/** Show text in the second line for a while instead of what is there. */
+	@Override
 	public void showNotice(@NonNull CharSequence text, long millis) {
 		secondLine.showNotice(text, SystemClock.uptimeMillis() + millis);
 		toolbar.removeCallbacks(showSubtitle);
@@ -664,14 +650,44 @@ public class UIManager implements PassesSheet.Line,
 		showSubtitle();
 	}
 
-	public void closeDrawers() {
-		drawerLayout.closeDrawers();
+	@Override
+	public void onPostCreate() {
+		drawerToggle.syncState();
 	}
 
-	/**
-	 * Set the frame rate, none when null; it may be called from any
-	 * thread.
-	 */
+	@Override
+	public void setProblems(@NonNull List<ProjectDiagnostic> problems) {
+		MaterialButton showErrors = toolbar.findViewById(R.id.show_errors);
+		showErrors.setVisibility(problems.isEmpty()
+				? View.GONE
+				: View.VISIBLE);
+		int icon = ProjectDiagnostic.anyError(problems)
+				? R.drawable.ic_error
+				: R.drawable.ic_warning;
+		if (!problems.isEmpty() && icon != problemsIcon) {
+			problemsIcon = icon;
+			showErrors.setIconResource(icon);
+		}
+	}
+
+	// Under the toolbar, whose buttons lead to the error. Not over the few
+	// lines of code left while it steps aside: the code marks the error, and
+	// the error button is back with the toolbar.
+	@Override
+	public boolean place(@NonNull Snackbar problem) {
+		if (areTopBarsAside()) {
+			return false;
+		}
+		if (problem.getView().getLayoutParams() instanceof
+				CoordinatorLayout.LayoutParams params) {
+			params.gravity = Gravity.TOP;
+			params.topMargin = topBars.getBottom();
+			problem.getView().setLayoutParams(params);
+		}
+		return true;
+	}
+
+	@Override
 	public void setFrameRate(@Nullable String frameRate) {
 		toolbar.post(() -> {
 			secondLine.setFrameRate(frameRate);
@@ -761,10 +777,15 @@ public class UIManager implements PassesSheet.Line,
 		toolbar.findViewById(R.id.adjust).performClick();
 	}
 
-	/**
-	 * Show Adjust for a shader with controls (wanted), filled while open,
-	 * with a dot while changed.
-	 */
+	@Override
+	public void setOnAdjust(@NonNull Runnable adjusts) {
+		View adjust = toolbar.findViewById(R.id.adjust);
+		ViewCompat.setTooltipText(adjust, activity.getText(R.string.adjust));
+		adjust.setOnClickListener(v -> adjusts.run());
+	}
+
+	// Filled while open, with a dot while changed.
+	@Override
 	public void setAdjust(boolean wanted, boolean open, boolean changed) {
 		if (wanted == adjustWanted && open == adjustOpen &&
 				changed == adjustChanged) {
