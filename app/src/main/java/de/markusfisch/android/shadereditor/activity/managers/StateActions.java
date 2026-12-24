@@ -567,7 +567,11 @@ public final class StateActions implements FullScreen.Saving {
 
 	/** The plan of running of file was set: a copy goes on as it was. */
 	void ran(@NonNull ProjectFile file, @NonNull ProjectPath running) {
-		opening.ran();
+		if (opening.ran(file.getProject().id(), running) && said != null &&
+				action() == R.string.undo) {
+			// It is of the shader before.
+			said.dismiss();
+		}
 		Carried copy = model.carried;
 		if (copy == null || copy.key == null) {
 			return;

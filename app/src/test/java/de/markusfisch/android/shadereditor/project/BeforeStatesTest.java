@@ -14,6 +14,7 @@ import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 // What ran before in a shader stays beside its pictures, under its name.
@@ -63,12 +64,50 @@ public class BeforeStatesTest {
 		}
 		assertEquals(List.of(left[2], left[1]), before.left(POND));
 		assertEquals(1, read(POND, left[1]));
-		// The one that runs now goes, and not the oldest.
+		// The one that runs now stays until another is taken.
 		put(POND, 3, null);
-		left[3] = before.take(POND, left[2]);
-		assertEquals(List.of(left[3], left[1]), before.left(POND));
-		assertEquals(3, read(POND));
+		left[3] = before.take(POND, left[1]);
+		assertEquals(List.of(left[3], left[2], left[1]), before.left(POND));
+		assertEquals(1, read(POND, left[1]));
+		put(POND, 4, null);
+		long last = before.take(POND, 0);
+		assertEquals(List.of(last, left[3]), before.left(POND));
 		assertEquals(3, folders()[0].list().length);
+	}
+
+	@Test
+	public void whatWasNotTouchedTakesNoPlaceOfWhatWas() throws IOException {
+		for (int i = 0; i < 2; ++i) {
+			put(POND, i, null);
+			before.take(POND, 0);
+		}
+		long idle = 0;
+		for (int i = 2; i < 5; ++i) {
+			before.put(POND, one(i), new byte[]{7}, false);
+			idle = before.take(POND, 0);
+		}
+		assertEquals(List.of(4, 1, 0), numbers());
+		assertArrayEquals(new byte[]{7}, before.picture(POND, idle));
+		put(POND, 5, null);
+		before.take(POND, idle);
+		assertEquals(List.of(5, 4, 1), numbers());
+	}
+
+	// The app ended with one aside, and another way of it comes after.
+	@Test
+	public void onlyWhatWasPutAsideLastIsTaken() throws IOException {
+		put(POND, 1, null);
+		before.put(POND, one(2), null, false);
+		before.take(POND, 0);
+		assertEquals(List.of(2), numbers());
+		before.put(POND, one(3), null, false);
+		put(POND, 4, null);
+		before.take(POND, 0);
+		assertEquals(0, before.take(POND, 0));
+		assertEquals(List.of(4, 2), numbers());
+		before.put(POND, one(5), null, false);
+		before.drop(POND);
+		assertEquals(0, before.take(POND, 0));
 	}
 
 	// The app ended in put(), which leaves what drop() clears.
@@ -83,7 +122,7 @@ public class BeforeStatesTest {
 			assertFalse(new File(folders()[0], "aside").exists());
 			assertEquals(0, before.take(POND, 0));
 			asked[0] = true;
-		}, null);
+		}, null, true);
 		assertTrue(asked[0]);
 		assertEquals(1, before.left(POND).size());
 		before.drop(POND);
@@ -137,7 +176,7 @@ public class BeforeStatesTest {
 		assertThrows(IOException.class, () -> before.put(POND, out -> {
 			out.write(2);
 			throw new IOException("write failed: ENOSPC");
-		}, null));
+		}, null, true));
 		before.take(POND, 0);
 		assertEquals(1, read(POND));
 	}
@@ -148,7 +187,19 @@ public class BeforeStatesTest {
 
 	private void put(ProjectPath shader, int number, byte[] picture)
 			throws IOException {
-		before.put(shader, out -> out.write(number), picture);
+		before.put(shader, one(number), picture, true);
+	}
+
+	private static ProjectStore.Source one(int number) {
+		return out -> out.write(number);
+	}
+
+	private List<Integer> numbers() throws IOException {
+		List<Integer> numbers = new ArrayList<>();
+		for (long left : before.left(POND)) {
+			numbers.add(read(POND, left));
+		}
+		return numbers;
 	}
 
 	private long last(ProjectPath shader) {

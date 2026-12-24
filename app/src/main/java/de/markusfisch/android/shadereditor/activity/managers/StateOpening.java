@@ -34,10 +34,10 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
 /**
  * Opens a saved state from a sheet of those beside the shader that runs.
  * What ran before is kept as "Before", the first of the sheet, and Undo
- * opens it; what is refused leaves what runs as it is. A state that was
- * opened and not touched since lies where it was opened from: it is not
- * put aside, so looking through one's worlds loses none. A turn in the
- * middle has the next screen begin again. Main thread only.
+ * opens it; what is refused leaves what runs as it is. What the person
+ * did not touch may have run on by itself, so it is kept too, but in a
+ * place of its own: looking through one's worlds loses none they changed.
+ * A turn in the middle has the next screen begin again. Main thread only.
  */
 final class StateOpening {
 	// Bytes of a state that tell which shader it is from.
@@ -82,12 +82,14 @@ final class StateOpening {
 	static final class Kept {
 		@Nullable
 		private Wanted wanted;
-		// What was opened last, while it was not touched.
-		@Nullable
-		private Wanted untouched;
-		// What ran before that.
+		// What ran before the one opened last, in the same shader.
 		@Nullable
 		private Wanted undo;
+		// The shader whose plan was set last, and whether the person changed
+		// what runs since it began.
+		@Nullable
+		private String shader;
+		private boolean touched;
 		// Until it was read.
 		@Nullable
 		private Refusal refusal;
@@ -251,20 +253,27 @@ final class StateOpening {
 		}
 	}
 
-	/** What runs was changed by the person, and lies nowhere now. */
+	/** What runs was changed by the person. */
 	void touched() {
-		kept.untouched = null;
+		kept.touched = true;
 	}
 
 	/**
-	 * A plan was set: another shader, or an edit. The first one of a screen
+	 * A plan was set, and what runs begins. Only the first one of a screen
 	 * goes on with what ran before a turn.
+	 *
+	 * @return whether it is of another shader than the one before
 	 */
-	void ran() {
-		if (ran) {
-			touched();
+	boolean ran(@NonNull String key, @NonNull ProjectPath running) {
+		String shader = key + "/" + running;
+		boolean another = !shader.equals(kept.shader);
+		if (another) {
+			kept.shader = shader;
+			kept.undo = null;
 		}
+		kept.touched &= !another && !ran;
 		ran = true;
+		return another;
 	}
 
 	/** A frame was drawn: what a turn cut short begins again. */
@@ -283,56 +292,74 @@ final class StateOpening {
 		return StateActions.runs(open.get(), wanted.key, wanted.running);
 	}
 
-	// What runs is put into storage before the other is read: a small
-	// phone has no room for both.
 	private void start(@NonNull Wanted wanted) {
 		if (isBusy() || !runs(wanted)) {
 			return;
 		}
 		kept.wanted = wanted;
 		wanted.begun = true;
-		OpenProject open = this.open.get().getProject();
-		String own = StateActions.from(holds.projects(), open,
-				wanted.running);
+		putAside(wanted.key, wanted.running, (keeps, why) -> {
+			if (why != null || !runs(wanted)) {
+				drop(wanted);
+				end(wanted, why);
+			} else {
+				read(wanted, keeps);
+			}
+		});
+	}
+
+	private interface Put {
+		// keeps is false where what runs remembers nothing.
+		void done(boolean keeps, @Nullable StateRefused why);
+	}
+
+	// Puts what runs, running of the folder key, into storage before
+	// another is read: a small phone has no room for both. Where this screen
+	// goes meanwhile, the next one does it again.
+	private void putAside(@NonNull String key, @NonNull ProjectPath running,
+			@NonNull Put put) {
+		String own = StateActions.from(holds.projects(),
+				open.get().getProject(), running);
 		view.takeState((state, refused, picture) -> {
+			// Let go once it is stored.
 			ShaderState[] was = {state};
+			boolean keeps = state != null;
 			model.main.post(() -> {
 				if (destroyed) {
 					return;
-				} else if (refused != null || !runs(wanted)) {
-					end(wanted, refused);
+				} else if (!keeps || !StateActions.runs(open.get(), key,
+						running)) {
+					put.done(false, refused);
 					return;
 				}
-				read(wanted, was, own, picture, project(this.open.get()));
+				boolean touched = kept.touched;
+				queue(key, files -> {
+					ShaderState seen = was[0].seenFrom(running);
+					was[0] = null;
+					try {
+						holds.projects().before(key).put(running, out ->
+								ShaderStateFile.write(seen, own, out), picture,
+								touched);
+					} catch (IOException e) {
+						throw StateRefused.notKept(StateActions.isFull(
+								e.getMessage()));
+					}
+				}, why -> {
+					if (!destroyed) {
+						put.done(true, why);
+					}
+				});
 			});
 		});
 	}
 
-	// was is let go once it is stored.
-	private void read(@NonNull Wanted wanted, @NonNull ShaderState[] was,
-			@NonNull String own, @Nullable byte[] picture,
-			@Nullable String project) {
-		Wanted untouched = kept.untouched;
-		boolean[] keeps = {false};
+	private void read(@NonNull Wanted wanted, boolean keeps) {
+		String project = project(open.get());
 		ShaderState[] next = {null};
 		String[] other = {null};
 		queue(wanted.key, files -> {
-			BeforeStates before = holds.projects().before(wanted.key);
-			keeps[0] = was[0] != null && (untouched == null ||
-					!isThere(files, before, untouched));
-			if (keeps[0]) {
-				ShaderState seen = was[0].seenFrom(wanted.running);
-				try {
-					before.put(wanted.running, out ->
-							ShaderStateFile.write(seen, own, out), picture);
-				} catch (IOException e) {
-					throw StateRefused.notKept(StateActions.isFull(
-							e.getMessage()));
-				}
-			}
-			was[0] = null;
 			next[0] = wanted.file != null ? read(files, wanted.file)
-					: read(before, wanted);
+					: read(holds.projects().before(wanted.key), wanted);
 			String from = next[0].savedFrom();
 			if (wanted.file != null) {
 				if (isOther(files, from, wanted.running, project)) {
@@ -342,7 +369,6 @@ final class StateOpening {
 			}
 		}, why -> {
 			if (destroyed) {
-				// The next screen puts aside what runs then.
 				return;
 			} else if (why != null || !runs(wanted)) {
 				drop(wanted);
@@ -350,7 +376,7 @@ final class StateOpening {
 				return;
 			}
 			view.startFrom(next[0].runBy(wanted.running), refused ->
-					model.main.post(() -> started(wanted, refused, keeps[0],
+					model.main.post(() -> started(wanted, refused, keeps,
 							other[0])));
 		});
 	}
@@ -371,8 +397,7 @@ final class StateOpening {
 		kept.wanted = null;
 		// Else the shader began anew.
 		boolean runs = refused == null;
-		Wanted ran = keeps ? null : kept.untouched;
-		kept.untouched = runs ? wanted : null;
+		kept.touched = false;
 		long[] left = {0};
 		queue(wanted.key, files -> {
 			if (keeps) {
@@ -380,7 +405,7 @@ final class StateOpening {
 						wanted.running, runs ? wanted.before : 0);
 			}
 		}, why -> {
-			kept.undo = left[0] == 0 ? ran : new Wanted(wanted.key,
+			kept.undo = left[0] == 0 ? null : new Wanted(wanted.key,
 					wanted.running, activity.getString(R.string.state_before),
 					null, left[0]);
 			model.answer(new StateActions.Answer(other != null
@@ -556,13 +581,6 @@ final class StateOpening {
 		return isThere(files, folder.isEmpty() ? name : folder + "/" + name,
 				running) || isThere(files, project != null
 				? from.substring(from.indexOf('/') + 1) : from, running);
-	}
-
-	// Whether what was opened can be opened again.
-	private static boolean isThere(@NonNull ProjectStore files,
-			@NonNull BeforeStates before, @NonNull Wanted opened) {
-		return opened.file != null ? files.exists(opened.file)
-				: before.left(opened.running).contains(opened.before);
 	}
 
 	/**
