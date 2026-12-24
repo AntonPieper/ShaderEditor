@@ -1056,6 +1056,17 @@ public class OpenProjectTest {
 				scope(project, "trail.vert").stage());
 	}
 
+	// With no X.frag beside it and its own main(), X.vert can be run; it
+	// stays written as a vertex shader.
+	@Test
+	public void aVertexShaderWithoutAPassStaysOne() throws IOException {
+		write("lone.vert", "void main() { gl_Position = vec4(0.0); }\n");
+		OpenProject project = open();
+		project.runThisFile(path("lone.vert"));
+		build(project);
+		assertEquals(ShaderStage.VERTEX, scope(project, "lone.vert").stage());
+	}
+
 	// The macros of the file that includes, as its document has them
 	// unsaved, decide what the included file declares at once.
 	@Test
