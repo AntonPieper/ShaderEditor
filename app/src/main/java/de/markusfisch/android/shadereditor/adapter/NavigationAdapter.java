@@ -173,6 +173,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	@Nullable
 	private Object of;
 	private boolean anew = true;
+	// Whether a place is put back once the rows set next are there.
+	private boolean placeComes;
 	@Nullable
 	private RecyclerView list;
 
@@ -279,6 +281,15 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		return getItemViewType(position) == TILE;
 	}
 
+	/**
+	 * Takes whether the list is put back where it was once the rows set
+	 * next are there: until then they set no place of their own, as a
+	 * scroll on its way drops the one put back.
+	 */
+	public void setPlaceComes(boolean comes) {
+		placeComes = comes;
+	}
+
 	/** Takes what the order is called where it can be chosen, or null. */
 	public void setOrder(@Nullable String order) {
 		anew |= !Objects.equals(order, this.order);
@@ -351,8 +362,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			return;
 		}
 		// Where the list is laid out and no other place is on its way.
-		boolean placed = moved && list != null && !list.isLayoutRequested() &&
-				list.getChildCount() > 0;
+		boolean placed = moved && !placeComes && list != null &&
+				!list.isLayoutRequested() && list.getChildCount() > 0;
 		// Whether the top is what is seen: rows that come there are too.
 		boolean top = placed && !list.canScrollVertically(-1);
 		int[] stays = placed && !top ? staying(wasIds) : null;
@@ -711,7 +722,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				Row row = pictures.get(i);
 				if (!large && row.picture().own() && images != null &&
 						images.image(row) == null) {
-					show(shown[i], row, bound);
+					show(i, row);
 				}
 			}
 		}
@@ -752,7 +763,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				boolean there = !large && i < pictures.size();
 				shown[i].setVisibility(there ? View.VISIBLE : View.GONE);
 				if (there) {
-					show(shown[i], pictures.get(i), item);
+					show(i, pictures.get(i));
 				}
 			}
 			// Over results it is a heading and leads nowhere.
@@ -777,8 +788,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 
 		// One that does not come with the app stands once it is loaded.
-		private void show(@NonNull ImageView view, @NonNull Row row,
-				@NonNull Item item) {
+		private void show(int slot, @NonNull Row row) {
+			ImageView view = shown[slot];
 			Bitmap loaded = row.picture().own() && images != null
 					? images.image(row)
 					: null;
@@ -788,11 +799,13 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			}
 			view.setImageResource(row.picture().resource());
 			if (row.picture().own() && images != null) {
-				// Bound again meanwhile, it may be the same place: only the
-				// first that asked is told.
+				// Bound again meanwhile, the slot may show another: only
+				// the first that asked is told.
 				images.want(row, () -> {
-					if (bound.row().key().equals(item.row().key())) {
-						show(view, row, bound);
+					List<Row> now = bound.row().picture().inside().shown();
+					if (slot < now.size() &&
+							now.get(slot).key().equals(row.key())) {
+						show(slot, row);
 					}
 				});
 			}

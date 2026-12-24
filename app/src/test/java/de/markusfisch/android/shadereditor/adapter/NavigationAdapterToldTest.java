@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.adapter;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -30,7 +31,9 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -183,6 +186,64 @@ public class NavigationAdapterToldTest {
 		ImageView picture = list.getChildAt(0)
 				.findViewById(R.id.navigation_picture);
 		assertTrue(picture.getDrawable() instanceof BitmapDrawable);
+	}
+
+	// A place of Explore shows another picture since one was asked for.
+	@Test
+	public void aPlaceShowsNoPictureItLeft() {
+		Map<String, Runnable> asked = new HashMap<>();
+		Map<String, Bitmap> read = new HashMap<>();
+		images = new NavigationAdapter.Images() {
+			@Override
+			public Bitmap image(@NonNull Row row) {
+				return read.get(row.key());
+			}
+
+			@Override
+			public String size(@NonNull Row row) {
+				return null;
+			}
+
+			@Override
+			public String spoken(@NonNull Row row) {
+				return null;
+			}
+
+			@Override
+			public void want(@NonNull Row row, @NonNull Runnable ready) {
+				asked.putIfAbsent(row.key(), ready);
+			}
+
+			@Override
+			public void unwant(@NonNull Row row) {
+			}
+		};
+		show(List.of(place("a")));
+		adapter.setItems(List.of(place("c")), true, null);
+		idle();
+
+		// The one it left comes last.
+		for (String key : new String[]{"c", "a"}) {
+			read.put(key,
+					Bitmap.createBitmap(9, 9, Bitmap.Config.ARGB_8888));
+			asked.get(key).run();
+		}
+
+		ImageView picture = list.getChildAt(0)
+				.findViewById(R.id.place_picture_0);
+		assertSame(read.get("c"),
+				((BitmapDrawable) picture.getDrawable()).getBitmap());
+	}
+
+	// A place of Explore that shows the picture of the shader key.
+	private static Item place(String key) {
+		return new Item(null, -1, false, new Row("\u0000explore/Community",
+				Row.Kind.FOLDER, new Row.Picture(Row.Picture.Icon.COMMUNITY,
+						null, 0, false, false, false, Row.Picture.Spoken.NONE,
+						null, new Row.Inside(false, true, null,
+						List.of(own(key, null).row()))),
+				"Community", "d", 0, null, Set.of(), Set.of()), false, false,
+				Set.of(), Tap.ENTER, null);
 	}
 
 	private static NavigationAdapter.Images images(List<Runnable> asked,

@@ -876,6 +876,7 @@ final class FolderBrowser {
 						: hasLine ? View.INVISIBLE : View.GONE);
 		adapter(list).setOf(Arrays.asList(folder, level));
 		adapter(list).setQuery(finding ? search.query() : null);
+		adapter(list).setPlaceComes(pendingScroll != null);
 		boolean tiles = host.showsPictures();
 		adapter(list).setTiles(tiles);
 		adapter(list).setOrder(tiles && hasLine
