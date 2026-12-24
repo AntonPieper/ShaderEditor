@@ -35,6 +35,12 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 // it owns its GL objects, its targets among them, and is built again
 // from the plan in a new context.
 final class PlanRuntime implements ShaderSwap.Build {
+	// Whether a newer request replaced the build being made. Not
+	// BooleanSupplier, which Android 6 does not have.
+	interface Replaced {
+		boolean now();
+	}
+
 	private final float quality;
 	@NonNull
 	private final List<Tuning> tunings;
@@ -308,12 +314,17 @@ final class PlanRuntime implements ShaderSwap.Build {
 	}
 
 	// GL thread. Returns null and adds why, with the preparation's
-	// diagnostics, when it cannot draw.
+	// diagnostics, when it cannot draw. The driver takes its time for each
+	// pass, so replaced is asked after each: then it returns null, says
+	// nothing and leaves nothing. before draws in this context until this
+	// one does: the programs an edit left as they were are taken over.
 	@Nullable
 	static PlanRuntime link(
 			@NonNull GlDevice device,
 			@NonNull PlanShader shader,
+			@Nullable PlanRuntime before,
 			@NonNull TargetFormats formats,
+			@NonNull Replaced replaced,
 			@NonNull List<ProjectDiagnostic> errors) {
 		var preparation = shader.preparation();
 		var plan = preparation.plan();
@@ -327,12 +338,16 @@ final class PlanRuntime implements ShaderSwap.Build {
 			return null;
 		}
 		var passes = new ArrayList<PlanPass>();
+		var untaken = new ArrayList<PlanPass>(before != null
+				? before.passes : List.of());
 		boolean linked = true;
-		for (int i = 0; i < plan.passes().size(); ++i) {
+		boolean stopped = false;
+		for (int i = 0; i < plan.passes().size() && !stopped; ++i) {
 			PlanPass pass = null;
 			try {
 				pass = PlanPass.link(device, plan, i, formats.glesVersion(),
-						shader.textureFix(), shader.tunings(), reasons);
+						shader.textureFix(), shader.tunings(),
+						untaken, reasons);
 			} catch (OutOfMemoryError e) {
 				reasons.add(ProjectDiagnostic.error(
 						"too large to run on this device"));
@@ -344,25 +359,25 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			linked &= pass != null && wrong == null;
 			passes.add(pass);
+			stopped = replaced.now();
 		}
-		if (!linked) {
+		if (stopped || !linked) {
 			for (var pass : passes) {
 				if (pass != null) {
 					pass.release();
 				}
 			}
-			errors.addAll(reasons);
+			if (!stopped) {
+				errors.addAll(reasons);
+			}
 			return null;
 		}
 		var backbuffer = new boolean[passes.size()];
 		for (int i = 0; i < backbuffer.length; ++i) {
 			backbuffer[i] = passes.get(i).bindings.readsBackbuffer();
 		}
-		var runtime = new PlanRuntime(device, shader, plan.linked(backbuffer),
+		return new PlanRuntime(device, shader, plan.linked(backbuffer),
 				passes, formats);
-		// Its first frame shows the numbers as the text has them.
-		runtime.applyTuning();
-		return runtime;
 	}
 
 	// Once every error and warning that needs a source line is told.
@@ -370,6 +385,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 		for (var pass : passes) {
 			pass.forgetSource();
 		}
+	}
+
+	// GL thread, once it replaced the build before and draws no frame yet.
+	void begin() {
+		for (var pass : passes) {
+			pass.begin();
+		}
+		// Its first frame shows the numbers as they are now.
+		applyTuning();
 	}
 
 	// GL thread.
@@ -1137,6 +1161,16 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		swapFrame();
 		return true;
+	}
+
+	// Whether a picture goes on from the one before, as a simulation's.
+	boolean hasPast() {
+		for (int pass : schedule.frame) {
+			if (schedule.carries(pass)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Whether present() has nothing to show: no frame was drawn since

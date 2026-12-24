@@ -464,6 +464,14 @@
 	<string name="nav_search_none">Nichts gefunden zu „%1$s“</string>
 	<string name="nav_search_what">Durchsucht deine Shader und Entdecken: Namen, Ordner und Wörter wie rain, touch oder sound.</string>
 	<string name="nav_search_cut">Zu viele Dateien: Nur die nächstgelegenen wurden durchsucht</string>
+	<plurals name="nav_search_copies">
+		<item quantity="one">Auch in %d weiteren Shader</item>
+		<item quantity="other">Auch in %d weiteren Shadern</item>
+	</plurals>
+	<plurals name="nav_search_differ">
+		<item quantity="one">%d davon weicht ab</item>
+		<item quantity="other">%d davon weichen ab</item>
+	</plurals>
 	<plurals name="nav_search_unread">
 		<item quantity="one">%d Ordner ließ sich nicht lesen</item>
 		<item quantity="other">%d Ordner ließen sich nicht lesen</item>
@@ -505,6 +513,8 @@
 	<string name="nav_used_by">%s läuft und verwendet diese Datei.</string>
 	<string name="nav_read_by">Verwendet von %s</string>
 	<string name="nav_read_by_more">Verwendet von %1$s und %2$d weiteren</string>
+	<string name="nav_reading_by">Es wird gesucht, welche Dateien diese verwenden…</string>
+	<string name="nav_read_by_nothing">Wird sonst nirgends verwendet.</string>
 	<string name="nav_read_by_unknown">Der Ordner ist zu groß, um die Nutzer dieser Datei zu suchen</string>
 	<string name="nav_cannot_rename">%1$s lässt sich nicht umbenennen: %2$s</string>
 	<string name="nav_cannot_move">%1$s lässt sich nicht verschieben: %2$s</string>
@@ -629,6 +639,8 @@
 	<string name="docs_variable">Variable</string>
 	<string name="a11y_definition_of">Zur Definition von %1$s</string>
 	<string name="definition">Definition</string>
+	<string name="look_edit">Bearbeiten</string>
+	<string name="look_close">Schließen</string>
 	<plurals name="definitions">
 		<item quantity="one">%1$d Definition</item>
 		<item quantity="other">%1$d Definitionen</item>
@@ -636,7 +648,6 @@
 	<string name="definition_guess">Wo %1$s deklariert ist, hängt von einem #if ab, das erst das Gerät entscheidet</string>
 	<string name="definition_or_language">%1$s kann hier auch eingebaut sein</string>
 	<string name="definition_unbuilt">%1$s ist erst auffindbar, wenn die Dateien des Shaders zusammenpassen</string>
-	<string name="definition_here">Hier ist %1$s deklariert</string>
 	<string name="definition_not_compiled">%1$s wird hier nicht kompiliert</string>
 	<string name="definition_not_compiled_guess">%1$s wird hier vielleicht nicht kompiliert: ein #if, das erst das Gerät entscheidet</string>
 	<string name="definition_broken">Bei Fehlern im Code ist unklar, wo %1$s deklariert ist</string>
@@ -724,6 +735,7 @@
 	<string name="passes_paused">pausiert</string>
 	<string name="passes_on_change">bei Änderung</string>
 	<string name="passes_showing">Zeigt %1$s</string>
+	<string name="passes_back_to_output">Ausgabe zeigen</string>
 	<string name="passes_show_output">Wieder die Ausgabe zeigen</string>
 	<string name="passes_error_line">Fehler in Zeile %1$d</string>
 	<string name="passes_warning_line">Warnung in Zeile %1$d</string>
@@ -947,7 +959,14 @@
 	<string name="markdown_show_text">Text zeigen</string>
 	<string name="share_missing">Ohne das Fehlende teilen?</string>
 	<string name="share_missing_message">Fehlt oder lässt sich nicht senden:\n\n%s</string>
+	<string name="share_unticked_message">Nicht angehakt, aber ein angehakter Shader liest es:\n\n%s</string>
 	<string name="share_anyway">Trotzdem teilen</string>
+	<string name="nav_share_more">Teilen…</string>
+	<string name="share_more_files">Weitere Dateien mitgeben</string>
+	<string name="share_named">%1$s teilen</string>
+	<string name="share_needed">Benötigt von %1$s</string>
+	<string name="share_not_there">Fehlt oder lässt sich nicht senden</string>
+	<string name="share_too_much">Wähle weniger aus: höchstens %1$s und %2$d Dateien lassen sich senden.</string>
 	<string name="not_shared">Nicht geteilt: %s</string>
 	<string name="full_screen">Vollbild</string>
 	<string name="full_screen_end">Vollbild beenden</string>

@@ -55,6 +55,7 @@ import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.widget.DocsSheet;
 import de.markusfisch.android.shadereditor.widget.GoToSheet;
+import de.markusfisch.android.shadereditor.widget.LookSheet;
 
 /**
  * The files around the file of a folder in the editor. A folder is
@@ -80,10 +81,17 @@ final class ProjectLinks implements FileLinks {
 		// column, from 0, or in it for -1.
 		void open(@NonNull ProjectPath path, int line, int column);
 
+		// Counts the files asked for, however, also one not shown yet.
+		int asked();
+
 		// The key back to the place named name, or to line of the file shown,
 		// from 1, when name is null; none when back is null.
 		void showBack(@Nullable String name, int line,
 				@Nullable Runnable back);
+
+		// Show document, of the file at place, over the file shown.
+		void look(@NonNull LookSheet.Place place, @NonNull OpenProject project,
+				@NonNull Document document, @Nullable String note);
 
 		// Say what an include file holds, in the sheet of Look up.
 		void lookUp(@NonNull DocsSheet.Content content);
@@ -182,6 +190,8 @@ final class ProjectLinks implements FileLinks {
 	});
 	// Counts the forgettings; a listing made before one is void.
 	private int generation;
+	// Counts what was asked to be shown over the file: the last one is.
+	private int looks;
 
 	ProjectLinks(@NonNull Context context, @NonNull ProjectHolds holds,
 			@NonNull Host host) {
@@ -467,7 +477,7 @@ final class ProjectLinks implements FileLinks {
 						? () -> show.show(path)
 						: null,
 				holds != null ? () -> host.lookUp(holds) : null,
-				image ? null : () -> open(path, 0),
+				image ? null : () -> look(path, 0, 0, null),
 				replacing != null ? () -> attachInput(replacing, !image)
 						: null);
 	}
@@ -780,6 +790,61 @@ final class ProjectLinks implements FileLinks {
 		}
 		host.open(path, line, column);
 		showWay();
+	}
+
+	@Override
+	public void look(@NonNull ProjectPath path, int line, int column,
+			@Nullable String note) {
+		if (path.equals(file)) {
+			open(path, line);
+		} else {
+			look(new LookSheet.Place(path, line - 1, Math.max(0, line - 1),
+					column, null, false), note);
+		}
+	}
+
+	// A file that cannot be read is said to be so, and nothing is shown.
+	void look(@NonNull LookSheet.Place place, @Nullable String note) {
+		loadToShow(place.path(), problem -> {
+			Document document = document(place.path());
+			if (document != null) {
+				host.look(place, project, document, note);
+			} else if (problem != null) {
+				host.failed(problem);
+			}
+		});
+	}
+
+	// done runs only if path is still the last asked for, over the same file,
+	// and no other file is on its way.
+	private void loadToShow(@NonNull ProjectPath path,
+			@NonNull FileTexts.Callback<String> done) {
+		OpenProject open = project;
+		ProjectPath from = file;
+		int asked = ++looks;
+		int files = host.asked();
+		load(List.of(path), problem -> {
+			if (asked == looks && files == host.asked() && open == project &&
+					Objects.equals(from, file)) {
+				done.done(problem);
+			}
+		});
+	}
+
+	// Edit in the sheet: opened only once it can be, so that one that went
+	// meanwhile leaves the file shown where it is. Asked for as a whole and
+	// not tapped, it opens where the user left it.
+	void edit(@NonNull LookSheet.Place place) {
+		boolean whole = place.marked() < 0 && place.line() == 0 &&
+				place.column() == 0;
+		loadToShow(place.path(), problem -> {
+			if (problem != null) {
+				host.failed(problem);
+			} else {
+				open(place.path(), whole ? 0 : place.line() + 1,
+						place.column(), null);
+			}
+		});
 	}
 
 	// As it ran last. Off the main thread.

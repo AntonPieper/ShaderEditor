@@ -52,11 +52,12 @@ final class FakeEngine {
 		pipeline = new ShaderRenderPipeline(device);
 		pipeline.createContextResources();
 		runtime = PlanRuntime.link(device,
-				new PlanShader(preparation, 1f, "fix", tunings, null), formats,
-				diagnostics);
+				new PlanShader(preparation, 1f, "fix", tunings, null), null, formats,
+				() -> false, diagnostics);
 		if (runtime != null) {
 			runtime.loadTextures(null);
 			runtime.upload(diagnostics);
+			runtime.begin();
 			builtins = new ActiveBuiltins(device, runtime,
 					new UniformSources(host));
 		}
