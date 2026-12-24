@@ -15,6 +15,7 @@ import android.view.View;
 import android.widget.CheckBox;
 import android.widget.TextView;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -342,5 +343,32 @@ public class ShareSheetTest {
 		// The list can be changed again.
 		assertTrue(row(sheet, "part.glsl").isEnabled());
 		assertTrue(sheet.findViewById(R.id.share_send).isEnabled());
+	}
+
+	@Test
+	public void nothingChangesWhileItIsPackedAfterShareAnyway() {
+		open();
+		write("Ink/main.frag", "");
+		write("Ink/b.txt", "1");
+		write("Ink/part.glsl", "");
+		write("Ink/old.frag", "#include \"part.glsl\"\nvoid main() {}\n");
+		share.choose(projects.libraryKey(), INK);
+		BottomSheetDialog sheet = sheet();
+		row(sheet, "old.frag").performClick();
+		View send = sheet.findViewById(R.id.share_send);
+		send.performClick();
+		until(() -> ShadowDialog.getLatestDialog() != sheet);
+		CountDownLatch packing = new CountDownLatch(1);
+		holdQueue(packing);
+		try {
+			((AlertDialog) ShadowDialog.getLatestDialog()).getButton(
+					AlertDialog.BUTTON_POSITIVE).performClick();
+			until(() -> true);
+			assertFalse(send.isEnabled());
+			assertFalse(row(sheet, "b.txt").isEnabled());
+		} finally {
+			packing.countDown();
+		}
+		sent();
 	}
 }

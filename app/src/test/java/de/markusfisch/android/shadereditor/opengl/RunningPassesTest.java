@@ -186,7 +186,7 @@ public class RunningPassesTest {
 		// Linked only: Ink's sensors do not start on the JVM.
 		var errors = new ArrayList<ProjectDiagnostic>();
 		var runtime = PlanRuntime.link(new FakeGlDevice(),
-				new PlanShader(preparation, 1f, "fix"),
+				new PlanShader(preparation, 1f, "fix"), null,
 				TargetFormats.of(3, ""), () -> false, errors);
 		assertTrue(errors.toString(), runtime != null);
 		return runtime.running();

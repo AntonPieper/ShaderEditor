@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.activity.managers.ProjectFile;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -51,6 +53,27 @@ public final class Screens extends ExternalResource {
 				ReflectionHelpers.getField(screen.get(), "screen"), "open")
 				instanceof ProjectFile); main.idle()) {
 			main.poll(0);
+		}
+	}
+
+	// Returns once what threads were given is done. A pool that starts a
+	// thread for a job that finds none free would run an empty job beside
+	// the work waited for: it is done when no thread is left, and each
+	// leaves as soon as it has nothing to do.
+	public static void finish(ExecutorService threads) {
+		if (threads instanceof ThreadPoolExecutor pool) {
+			pool.setKeepAliveTime(1, TimeUnit.NANOSECONDS);
+			pool.allowCoreThreadTimeOut(true);
+			while (pool.getPoolSize() > 0) {
+				Thread.yield();
+			}
+		} else {
+			try {
+				threads.submit(() -> {
+				}).get();
+			} catch (InterruptedException | ExecutionException e) {
+				throw new AssertionError(e);
+			}
 		}
 	}
 

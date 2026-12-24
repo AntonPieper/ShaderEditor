@@ -242,6 +242,7 @@ final class LibraryShare {
 	private void send(@NonNull ShareSheet from, @NonNull ShareList list,
 			@NonNull List<String> more, @NonNull Bundle again, boolean agreed,
 			@NonNull Writing writing) {
+		from.setPacking(true);
 		File folder = new File(activity.getCacheDir(), FOLDER);
 		List<String> lacks = new ArrayList<>();
 		projects.onLibrary(files -> {
