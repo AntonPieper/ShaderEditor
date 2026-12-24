@@ -106,6 +106,10 @@ public class CommitSheetTest {
 			}
 
 			@Override
+			public void buildAgain() {
+			}
+
+			@Override
 			public CodeView code() {
 				return null;
 			}

@@ -31,6 +31,9 @@ public interface GitDrawer {
 		/** Open the file at path of the library and show its text. */
 		void edit(@NonNull ProjectPath path);
 
+		/** Build what runs again: the same files are read otherwise. */
+		void buildAgain();
+
 		/** The code of the file in the editor, or null without one. */
 		@Nullable
 		CodeView code();

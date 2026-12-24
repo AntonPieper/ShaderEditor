@@ -31,6 +31,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Map;
 import java.util.Set;
@@ -40,6 +41,8 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
@@ -58,36 +61,48 @@ public class DecidingTest {
 
 	private ActivityController<MainActivity> screen;
 	private File here;
-	private File served;
 	private String merged;
 
 	@Before
-	public void merge() throws Exception {
+	public void open() throws Exception {
 		ChangesTest.home(temporary.newFolder("home"));
 		Changes.keep(new Changes.Author("anna", "anna@example.org"));
 		screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
-		served = temporary.newFolder("dusk.git");
+	}
+
+	// Two files, one of them of Windows.
+	private void merge() throws Exception {
+		merge(new String[]{"Sun.frag", SUN, SUN.replace("1.", "2."),
+				SUN.replace("1.", "3.")}, new String[]{"notes.md",
+				"one\r\ntwo\r\nthree\r\n", "one\r\ntwo there\r\nthree\r\n",
+				"one\r\ntwo here\r\nthree\r\n"});
+		merged = read("Sun.frag");
+	}
+
+	// Each a name, and the text before, there and here.
+	private void merge(String[]... files) throws Exception {
+		File served = temporary.newFolder("dusk.git");
 		Git.init().setBare(true).setDirectory(served).call().close();
 		File there = temporary.newFolder("there");
 		here = new File(git().library, "dusk");
 		Git.cloneRepository().setURI(served.toURI().toString())
 				.setDirectory(there).call().close();
-		write(there, "Sun.frag", SUN);
-		write(there, "notes.md", "one\r\ntwo\r\nthree\r\n");
+		for (String[] file : files) {
+			write(there, file[0], file[1]);
+		}
 		publish(there, "First");
 		Git.cloneRepository().setURI(served.toURI().toString())
 				.setDirectory(here).call().close();
-		write(there, "Sun.frag", SUN.replace("1.", "2."));
-		write(there, "notes.md", "one\r\ntwo there\r\nthree\r\n");
+		for (String[] file : files) {
+			write(there, file[0], file[2]);
+			write(here, file[0], file[3]);
+		}
 		publish(there, "Pulsing sun");
-		write(here, "Sun.frag", SUN.replace("1.", "3."));
-		write(here, "notes.md", "one\r\ntwo here\r\nthree\r\n");
 		Changes.commit(here, Changes.look(here, Set.of()).files(),
 				"Warmer sky", new Changes.Author("anna", "anna@example.org"));
 		git().pull.start("dusk");
 		Screens.until("the merge asks", () -> git().merge.dialog != null);
-		merged = read("Sun.frag");
 		// Its name is what the bands and the buttons say.
 		try (Git repository = Git.open(here)) {
 			var config = repository.getRepository().getConfig();
@@ -115,6 +130,7 @@ public class DecidingTest {
 
 	@Test
 	public void fromTheSheetThroughEachFileToTheCommit() throws Exception {
+		merge();
 		assertEquals("2 conflicts", row(0, R.id.git_state));
 		assertEquals("1 conflict", row(1, R.id.git_state));
 		View dialog = git().merge.dialog.findViewById(R.id.git_commit);
@@ -160,7 +176,8 @@ public class DecidingTest {
 	}
 
 	@Test
-	public void undoBringsMarksAndBandsBack() {
+	public void undoBringsMarksAndBandsBack() throws Exception {
+		merge();
 		start();
 		press(R.id.git_bar_there);
 		press(R.id.git_bar_undo);
@@ -182,7 +199,8 @@ public class DecidingTest {
 	}
 
 	@Test
-	public void fromTheSheetToTheFileThatIsOpen() {
+	public void fromTheSheetToTheFileThatIsOpen() throws Exception {
+		merge();
 		start();
 		press(R.id.git_bar_down);
 		menu("All files…");
@@ -196,7 +214,8 @@ public class DecidingTest {
 	}
 
 	@Test
-	public void theRestAtOnceAndTheConflictsBack() {
+	public void theRestAtOnceAndTheConflictsBack() throws Exception {
+		merge();
 		start();
 		press(R.id.git_bar_phone);
 		menu("Rest of the file: This phone");
@@ -211,8 +230,134 @@ public class DecidingTest {
 		assertEquals("No conflicts left", state());
 	}
 
+	private static final String SHOWN = "a\nb\nc\n<<<<<<< yours\nx\n" +
+			"=======\ny\n>>>>>>> theirs\nd\n";
+
+	// A text about Git beside a real conflict: its marks are no mistake.
+	@Test
+	public void marksThatBelongToTheTextAreSettled() throws Exception {
+		merge(new String[]{"Sun.frag", "first\n" + SHOWN, "there\n" + SHOWN,
+				"here\n" + SHOWN});
+		start();
+		assertEquals("\nhere\n\n\n\na\nb\nc\n\nx\n\n\n\nd\n", built());
+		press(R.id.git_bar_phone);
+		menu("These marks belong to the text");
+		Screens.until("it is settled", () ->
+				"No conflicts left".equals(state()));
+		assertEquals("here\n" + SHOWN, document().text().toString());
+		assertNull(describe(4));
+		assertEquals("here\n" + SHOWN, built());
+		assertEquals("here\n" + SHOWN, savedBuild());
+
+		// Git alone keeps it: another screen, and one more edit.
+		screen.recreate();
+		Screens.until("the bar is back", () -> shown(R.id.git_bar));
+		assertEquals("No conflicts left", state());
+		document().replace(0, 0, Text.of("// "));
+		press(R.id.git_bar_next);
+		Screens.until("the sheet", () -> git().merge.dialog != null);
+		git().merge.dialog.findViewById(R.id.git_commit).performClick();
+		Screens.until("it is committed", () -> git().merge.dialog == null);
+		assertEquals("// here\n" + SHOWN, read("Sun.frag"));
+		try (Git repository = Git.open(here)) {
+			assertTrue(repository.status().call().isClean());
+			assertEquals(2, repository.log().call().iterator().next()
+					.getParentCount());
+		}
+	}
+
+	@Test
+	public void whatIsSettledCanBeBroughtBack() throws Exception {
+		merge();
+		start();
+		menu("These marks belong to the text");
+		Screens.until("it is settled", () ->
+				"No conflicts left".equals(state()));
+		assertEquals(merged, built());
+		try (Git repository = Git.open(here)) {
+			assertEquals(Set.of("notes.md"),
+					repository.status().call().getConflicting());
+		}
+		menu("Bring back the file’s conflicts");
+		Screens.until("they are back", () ->
+				"Conflict 1 of 2".equals(state()));
+		assertEquals(merged, document().text().toString());
+		assertNotNull(describe(1));
+		assertFalse(built().contains("<<<<<<<"));
+		assertFalse(savedBuild().contains("<<<<<<<"));
+		try (Git repository = Git.open(here)) {
+			assertEquals(Set.of("Sun.frag", "notes.md"),
+					repository.status().call().getConflicting());
+		}
+	}
+
+	@Test
+	public void aSmallFileOfWindowsKeepsItsEnds() throws Exception {
+		assertSaved("one\r\ntwo\r\n", "one\r\ntwo there\r\n",
+				"one\r\ntwo here\r\n");
+	}
+
+	@Test
+	public void thisSideKeepsItsLineFeeds() throws Exception {
+		assertSaved("a\r\nb\r\nc\r\n", "a\r\nb\r\nc\r\nd\r\ne\r\n" +
+				"f\r\ng\r\nh\r\n", "a\nb\nc2\n");
+	}
+
+	@Test
+	public void theOtherSideHasLineFeeds() throws Exception {
+		assertSaved("a\r\nb\r\nc\r\n", "a\nb\nc\nd\ne\nf\n",
+				"a\r\nb\r\nc2\r\n");
+	}
+
+	@Test
+	public void noLineBreakIsAddedAtTheEnd() throws Exception {
+		assertSaved("one\ntwo", "one\ntwo there", "one\ntwo here");
+	}
+
+	// As a save of the file drops the mark today, conflict or not.
+	@Test
+	public void aByteOrderMarkInConflictIsSaved() throws Exception {
+		merge(new String[]{"Sun.frag", "\uFEFFone\ntwo\n",
+				"\uFEFFthere\ntwo\n", "\uFEFFhere\ntwo\n"});
+		start();
+		press(R.id.git_bar_phone);
+		press(R.id.git_bar_next);
+		Screens.until("the sheet", () -> git().merge.dialog != null);
+		assertEquals("here\ntwo\n", read("Sun.frag"));
+	}
+
+	private void assertSaved(String base, String there, String mine)
+			throws Exception {
+		merge(new String[]{"Sun.frag", base, there, mine});
+		start();
+		press(R.id.git_bar_phone);
+		press(R.id.git_bar_next);
+		Screens.until("the sheet", () -> git().merge.dialog != null);
+		assertEquals(mine, read("Sun.frag"));
+	}
+
+	// What the picture is made of, from the text and as it is saved.
+	private String built() {
+		String[] built = {null};
+		git().withLibrary(project -> project.prepare(UniformTable.builtins(),
+				build -> built[0] = text(build.preparation())));
+		Screens.until("it is built", () -> built[0] != null);
+		return built[0];
+	}
+
+	private String savedBuild() {
+		return text(git().projects.library().prepareSaved(
+				ProjectPath.of("dusk/Sun.frag"), UniformTable.builtins()));
+	}
+
+	private static String text(Preparation preparation) {
+		return new String(preparation.files().get(ProjectPath.of(
+				"dusk/Sun.frag")).bytes(), StandardCharsets.UTF_8);
+	}
+
 	@Test
 	public void aHalfDeletedMarkIsSaidAndHoldsTheCommit() throws Exception {
+		merge();
 		start();
 		press(R.id.git_bar_phone);
 		String text = document().text().toString();
@@ -233,7 +378,8 @@ public class DecidingTest {
 
 	// Turned, and opened again by hand: all is in the file.
 	@Test
-	public void aNewScreenGoesOnWhereTheTextIs() {
+	public void aNewScreenGoesOnWhereTheTextIs() throws Exception {
+		merge();
 		start();
 		press(R.id.git_bar_there);
 		screen.recreate();
@@ -244,7 +390,8 @@ public class DecidingTest {
 	}
 
 	@Test
-	public void abortedTheBarGoes() {
+	public void abortedTheBarGoes() throws Exception {
+		merge();
 		start();
 		git().merge.start("dusk");
 		Screens.until("the sheet", () -> git().merge.dialog != null);
@@ -257,7 +404,8 @@ public class DecidingTest {
 	}
 
 	@Test
-	public void eachDecisionIsSpoken() {
+	public void eachDecisionIsSpoken() throws Exception {
+		merge();
 		start();
 		assertEquals("Keep: This phone", said(R.id.git_bar_phone));
 		assertEquals("Keep: GitHub", said(R.id.git_bar_there));
@@ -270,7 +418,8 @@ public class DecidingTest {
 	}
 
 	@Test
-	public void atLargeTextEveryButtonIsWholeAndInReach() {
+	public void atLargeTextEveryButtonIsWholeAndInReach() throws Exception {
+		merge();
 		RuntimeEnvironment.setFontScale(2);
 		screen.recreate();
 		Screens.until("the sheet is back", () -> git() != null &&
@@ -285,7 +434,8 @@ public class DecidingTest {
 
 	@Test
 	@Config(qualifiers = "w640dp-h360dp-land-xhdpi")
-	public void sidewaysOneRowAndNothingOverAKeyboard() {
+	public void sidewaysOneRowAndNothingOverAKeyboard() throws Exception {
+		merge();
 		start();
 		assertEquals(view(R.id.git_bar_line).getTop() +
 						view(R.id.git_bar_line).getHeight() / 2f,
@@ -299,7 +449,8 @@ public class DecidingTest {
 	}
 
 	@Test
-	public void overAKeyboardOneLineIsLeft() {
+	public void overAKeyboardOneLineIsLeft() throws Exception {
+		merge();
 		start();
 		int whole = view(R.id.git_bar).getHeight();
 		keyboard(true);

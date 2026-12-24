@@ -2025,6 +2025,12 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onReadOtherwise() {
+						// As after an edit.
+						onEditPaused("");
+					}
+
+					@Override
 					public void onContents() {
 						steps.listedAnew();
 					}

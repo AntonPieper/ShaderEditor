@@ -25,17 +25,6 @@ final class TextBytes {
 		write(text, "\n", out);
 	}
 
-	/** Whether most lines of bytes end at "\r\n". */
-	static boolean endsWithCr(byte[] bytes) {
-		int more = 0;
-		for (int i = 0; i < bytes.length; ++i) {
-			if (bytes[i] == '\n') {
-				more += i > 0 && bytes[i - 1] == '\r' ? 1 : -1;
-			}
-		}
-		return more > 0;
-	}
-
 	// The lines joined by end.
 	static void write(Text text, String end, OutputStream out)
 			throws IOException {

@@ -51,11 +51,6 @@ final class Deciding {
 	final ConflictBands bands;
 	private final Document.Listener listener = new Document.Listener() {
 		@Override
-		public void onChange(Document.Change change, Text before) {
-			conflicts = conflicts.after(change, before, document.text());
-		}
-
-		@Override
 		public void onUpdate() {
 			show();
 		}
@@ -66,7 +61,9 @@ final class Deciding {
 	private boolean drawn;
 	private CodeView code;
 	private Document document;
+	// Those of read, the text last looked at.
 	private Conflicts conflicts = Conflicts.NONE;
+	private Text read;
 	// The merge open around it as last looked at, or null.
 	@Nullable
 	private String repository;
@@ -203,10 +200,10 @@ final class Deciding {
 							look.there().title()));
 			if (!shows) {
 				shows = true;
-				conflicts = Conflicts.of(document.text());
 				document.addListener(listener);
 			}
 			code.setBands(bands);
+			read = null;
 			shown = List.of();
 			show();
 			if (path.equals(coming)) {
@@ -278,6 +275,14 @@ final class Deciding {
 
 	// What the text and its caret say.
 	private void show() {
+		Text text = document.text();
+		if (text != read) {
+			read = text;
+			// What is settled is text, whatever it looks like.
+			conflicts = listed().settled()
+					? Conflicts.NONE
+					: Conflicts.of(text);
+		}
 		int at = conflicts.at(caretLine());
 		int count = conflicts.count();
 		int left = conflicts.left();
@@ -369,7 +374,12 @@ final class Deciding {
 	}
 
 	private void keep(int from, int to, Conflicts.Side side) {
-		conflicts.decide(document, from, to, side);
+		Merge.Conflict file = listed();
+		Merge.Side last = side == Conflicts.Side.OURS
+				? file.phone()
+				: file.there();
+		conflicts.decide(document, from, to, side,
+				last != null && last.cut());
 		// The code above it stays where it is, unless that is out of sight.
 		code.bringCaretIntoView();
 		bar.announceForAccessibility(activity.getString(R.string.git_kept,
@@ -419,10 +429,6 @@ final class Deciding {
 	void edit(String repository, String path) {
 		coming = ProjectPath.parse(repository + "/" + path).value();
 		git.host.edit(coming);
-		if (Objects.equals(coming, path)) {
-			// It was there already.
-			update();
-		}
 	}
 
 	// Then gets the merge as it is with the text saved.
@@ -467,6 +473,10 @@ final class Deciding {
 							git.lines.forge(repository)),
 					() -> keep(0, conflicts.count(), Conflicts.Side.THEIRS));
 		}
+		if (conflicts.count() > 0 || conflicts.left() > -1) {
+			add(menu, activity.getString(R.string.git_marks_are_text),
+					() -> save(look -> settle()));
+		}
 		add(menu, activity.getString(R.string.git_bring_back),
 				this::bringBack);
 		add(menu, activity.getString(R.string.git_all_files_more),
@@ -480,26 +490,54 @@ final class Deciding {
 		});
 	}
 
+	// What is left belongs to the text: Git takes the file as it is saved.
+	private void settle() {
+		Merge.Conflict file = listed();
+		if (file != null) {
+			change(folder -> {
+				Merge.keep(folder, file);
+				return null;
+			});
+		}
+	}
+
 	// The whole text as the merge wrote it, as one step: Undo has the rest.
 	private void bringBack() {
-		Document of = document;
 		String file = listed().path();
+		change(folder -> Merge.reopen(folder, file));
+	}
+
+	private interface Work {
+		String run(File folder) throws Repo.Failure;
+	}
+
+	// Change what Git has of the file shown; a text it gives is the file's.
+	private void change(Work work) {
+		Document of = document;
 		File folder = new File(git.library, repository);
-		git.projects.<String>onLibrary(files -> {
+		git.projects.<Object>onLibrary(files -> {
 			try {
-				return Merge.laid(folder, file);
+				return work.run(folder);
 			} catch (Repo.Failure e) {
-				return null;
+				return e;
 			}
-		}, problem -> null, laid -> {
-			if (laid == null || !shows || of != document) {
+		}, CommitSheet::failure, result -> {
+			if (DrawerGit.screen != git || !shows || of != document) {
 				return;
+			} else if (result instanceof Repo.Failure failure) {
+				Message.show(activity, MergeSheet.reason(activity, failure));
+				return;
+			} else if (result instanceof String laid) {
+				of.replace(0, of.text().length(),
+						Text.ofLines(Arrays.asList(laid.split("\n", -1))));
 			}
-			of.replace(0, of.text().length(),
-					Text.ofLines(Arrays.asList(laid.split("\n", -1))));
-			if (conflicts.count() > 0) {
-				goTo(conflicts.get(0).code());
-			}
+			// The same text is built otherwise now.
+			git.lookAgain(git.host::buildAgain);
+			look(look -> {
+				if (result != null && shows && conflicts.count() > 0) {
+					goTo(conflicts.get(0).code());
+				}
+			});
 		});
 	}
 }

@@ -193,4 +193,5 @@
 		<item quantity="many">Ще %d конфліктів</item>
 		<item quantity="other">Ще %d конфлікту</item>
 	</plurals>
+	<string name="git_marks_are_text">Ці позначки — частина тексту</string>
 </resources>

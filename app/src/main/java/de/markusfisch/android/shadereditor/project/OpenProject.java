@@ -18,7 +18,6 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
-import de.markusfisch.android.shadereditor.editor.Conflicts;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -2849,7 +2848,7 @@ public final class OpenProject {
 	}
 
 	// Null where it is no text.
-	private static Text textOf(ProjectFiles.Read read) {
+	static Text textOf(ProjectFiles.Read read) {
 		if (!(read instanceof Content content)) {
 			return null;
 		} else if (content.text() != null) {
@@ -3993,10 +3992,7 @@ public final class OpenProject {
 			this.stored = stored;
 		}
 
-		/**
-		 * Read as what runs: while a merge is open, a file with conflicts
-		 * has this side's lines alone, under the numbers they have.
-		 */
+		// Read as what runs, see SideThatRuns.
 		private Edited running() {
 			runs = true;
 			return this;
@@ -4037,17 +4033,7 @@ public final class OpenProject {
 		@Override
 		public Read read(ProjectPath path, long limit) {
 			Read read = readAll(path, limit);
-			if (!runs || !(read instanceof Content content) ||
-					!stored.isMerging(path)) {
-				return read;
-			}
-			Text text = textOf(content);
-			Conflicts conflicts = text != null
-					? Conflicts.of(text)
-					: Conflicts.NONE;
-			return conflicts.count() > 0
-					? content(conflicts.ours(text), limit)
-					: read;
+			return runs ? SideThatRuns.of(stored, path, read) : read;
 		}
 
 		private Read readAll(ProjectPath path, long limit) {
@@ -4087,7 +4073,10 @@ public final class OpenProject {
 
 		@Override
 		public ProjectStore walk() {
-			return new Edited(snapshot, journaled, exact, stored.walk());
+			Edited walk = new Edited(snapshot, journaled, exact,
+					stored.walk());
+			walk.runs = runs;
+			return walk;
 		}
 	}
 }

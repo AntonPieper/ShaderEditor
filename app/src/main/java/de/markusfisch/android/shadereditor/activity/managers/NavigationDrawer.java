@@ -165,6 +165,9 @@ public class NavigationDrawer implements ShaderList {
 		/** Something is different about the shaders of other people. */
 		void onOthersChanged();
 
+		/** What runs is to be built again, though no text changed. */
+		void onReadOtherwise();
+
 		/** What the folders of the folder opened hold was read anew. */
 		void onContents();
 
@@ -1079,6 +1082,11 @@ public class NavigationDrawer implements ShaderList {
 					host.onOpenMade(key, path);
 					close();
 				}
+			}
+
+			@Override
+			public void buildAgain() {
+				host.onReadOtherwise();
 			}
 
 			@Nullable

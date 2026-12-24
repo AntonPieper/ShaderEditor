@@ -10,11 +10,13 @@ import org.eclipse.jgit.dircache.DirCacheCheckout;
 import org.eclipse.jgit.dircache.DirCacheEditor;
 import org.eclipse.jgit.dircache.DirCacheEntry;
 import org.eclipse.jgit.dircache.DirCacheIterator;
+import org.eclipse.jgit.internal.storage.file.FileSnapshot;
 import org.eclipse.jgit.lib.CommitBuilder;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.FileMode;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.ObjectInserter;
+import org.eclipse.jgit.lib.ObjectLoader;
 import org.eclipse.jgit.lib.ObjectReader;
 import org.eclipse.jgit.lib.PersonIdent;
 import org.eclipse.jgit.lib.Repository;
@@ -26,12 +28,13 @@ import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevWalk;
 import org.eclipse.jgit.revwalk.filter.RevFilter;
 import org.eclipse.jgit.treewalk.FileTreeIterator;
-import org.eclipse.jgit.treewalk.TreeWalk;
 import org.eclipse.jgit.treewalk.TreeWalk.OperationType;
+import org.eclipse.jgit.treewalk.TreeWalk;
 import org.eclipse.jgit.treewalk.filter.AndTreeFilter;
 import org.eclipse.jgit.treewalk.filter.PathFilter;
 import org.eclipse.jgit.treewalk.filter.PathFilterGroup;
 import org.eclipse.jgit.treewalk.filter.TreeFilter;
+import org.eclipse.jgit.util.FS;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
@@ -71,8 +74,9 @@ import de.markusfisch.android.shadereditor.project.SourceText;
  */
 @RequiresApi(26)
 final class Merge {
-	/** A file as one side has it. */
-	record Side(ObjectId id, FileMode mode, long size, long time) {
+	/** A file as one side has it; cut without a line break at its end. */
+	record Side(ObjectId id, FileMode mode, long size, long time,
+			boolean cut) {
 	}
 
 	/** What a conflict is decided for; BY_HAND is neither side's file. */
@@ -86,9 +90,11 @@ final class Merge {
 	 * @param own   that is neither a side's nor what the merge wrote
 	 * @param marks the conflicts in it as Git marks them, also half ones
 	 * @param text  they are decided in its text, which the editor can open
+	 * @param settled Git has it in conflict no more, whatever is in it
 	 */
 	record Conflict(String path, Side phone, Side there, Choice choice,
-			ObjectId is, boolean own, int marks, boolean text) {
+			ObjectId is, boolean own, int marks, boolean text,
+			boolean settled) {
 		/** Whether it can be taken as it is, once the person says so. */
 		boolean keepable() {
 			return own && marks == 0 && choice == Choice.OPEN;
@@ -448,9 +454,9 @@ final class Merge {
 				Boolean text = plan.conflicts().get(path);
 				DirCache of = text != null ? plan.index() : index;
 				Side phone = side(walk, of, path, DirCacheEntry.STAGE_2,
-						plan.head(), plan.there());
+						plan.head(), plan.there(), text);
 				Side there = side(walk, of, path, DirCacheEntry.STAGE_3,
-						plan.there(), plan.head());
+						plan.there(), plan.head(), text);
 				DirCacheEntry is = disk.get(path);
 				File file = new File(repository.getWorkTree(), path);
 				boolean lines = is != null &&
@@ -482,7 +488,8 @@ final class Merge {
 						id(is), is != null && !same(is, phone) &&
 								!same(is, there) &&
 								!same(is, plan.folder().getEntry(path)),
-						marks, opens && (marked || text != null)));
+						marks, opens && (marked || text != null),
+						!unmerged.contains(path)));
 			}
 		}
 		List<String> merged = new ArrayList<>();
@@ -499,7 +506,7 @@ final class Merge {
 				merged.add(path);
 			} else {
 				conflicts.add(new Conflict(path, null, null, Choice.BY_HAND,
-						id(is), is != null, 0, false));
+						id(is), is != null, 0, false, true));
 			}
 		}
 		return new Look(tip(repository, plan.head()),
@@ -539,7 +546,7 @@ final class Merge {
 	}
 
 	private static Side side(RevWalk walk, DirCache index, String path,
-			int stage, ObjectId of, ObjectId other)
+			int stage, ObjectId of, ObjectId other, Boolean text)
 			throws IOException, Repo.Failure {
 		int at = index.findEntry(path);
 		for (int i = Math.max(at, 0); i < index.getEntryCount() &&
@@ -561,12 +568,22 @@ final class Merge {
 			RevCommit commit = walk.next();
 			walk.reset();
 			walk.setTreeFilter(TreeFilter.ALL);
+			ObjectLoader file = walk.getObjectReader().open(
+					entry.getObjectId(), Constants.OBJ_BLOB);
 			return new Side(entry.getObjectId(), entry.getFileMode(),
-					walk.getObjectReader().getObjectSize(entry.getObjectId(),
-							Constants.OBJ_BLOB),
-					commit != null ? commit.getCommitTime() * 1000L : 0);
+					file.getSize(),
+					commit != null ? commit.getCommitTime() * 1000L : 0,
+					Boolean.TRUE.equals(text) && cut(file));
 		}
 		return null;
+	}
+
+	private static boolean cut(ObjectLoader file) throws IOException {
+		if (file.getSize() == 0 || file.getSize() > Document.MAX_BYTES) {
+			return false;
+		}
+		byte[] bytes = file.getCachedBytes();
+		return bytes[bytes.length - 1] != '\n';
 	}
 
 	private static boolean same(DirCacheEntry file, Side side) {
@@ -602,18 +619,79 @@ final class Merge {
 		return Math.max(begun, ended);
 	}
 
-	/** The file at path as the merge wrote it, with all its conflicts. */
-	static String laid(File folder, String path) throws Repo.Failure {
+	// The files in conflict that index, as it was at, has.
+	private record Undecided(File index, FileSnapshot at, Set<String> paths) {
+	}
+
+	private static volatile Undecided undecided;
+
+	/**
+	 * Whether Git has path, in NFC, of the repository at folder in conflict
+	 * still. The builds ask it of each file they read, on their thread.
+	 */
+	static boolean isUndecided(File folder, String path) {
+		File git = new File(folder, Constants.DOT_GIT);
+		if (!new File(git, Constants.MERGE_HEAD).exists()) {
+			return false;
+		}
+		File index = new File(git, "index");
+		Undecided known = undecided;
+		try {
+			if (known == null || !known.index().equals(index) ||
+					known.at().isModified(index)) {
+				FileSnapshot at = FileSnapshot.save(index);
+				Set<String> paths = new HashSet<>();
+				for (String open : unmerged(DirCache.read(index,
+						FS.DETECTED))) {
+					paths.add(Normalizer.normalize(open,
+							Normalizer.Form.NFC));
+				}
+				known = new Undecided(index, at, paths);
+				undecided = known;
+			}
+			return known.paths().contains(path);
+		} catch (IOException | RuntimeException e) {
+			// Nothing says that it is.
+			return true;
+		}
+	}
+
+	/**
+	 * The file at path as the merge wrote it, with all its conflicts, which
+	 * Git has again where the file was settled.
+	 */
+	static String reopen(File folder, String path) throws Repo.Failure {
 		try (Git git = Changes.repository(folder);
 				ObjectReader reader = git.getRepository().newObjectReader()) {
-			DirCacheEntry entry = open(git.getRepository()).folder()
-					.getEntry(path);
+			Repository repository = git.getRepository();
+			Plan plan = open(repository);
+			DirCacheEntry entry = plan.folder().getEntry(path);
 			String text = entry != null
 					? SourceText.decode(reader.open(entry.getObjectId())
 							.getBytes())
 					: null;
 			if (text == null) {
 				throw new IOException(path);
+			}
+			if (!unmerged(repository.readDirCache()).contains(path)) {
+				DirCache index = repository.lockDirCache();
+				try {
+					DirCacheBuilder builder = index.builder();
+					for (DirCache from : List.of(index, plan.index())) {
+						for (int i = 0; i < from.getEntryCount(); ++i) {
+							DirCacheEntry of = from.getEntry(i);
+							if (of.getPathString().equals(path) ==
+									(from != index)) {
+								builder.add(of);
+							}
+						}
+					}
+					if (!builder.commit()) {
+						throw new IOException("cannot write the index");
+					}
+				} finally {
+					index.unlock();
+				}
 			}
 			return text;
 		} catch (IOException | RuntimeException | OutOfMemoryError e) {
@@ -655,7 +733,7 @@ final class Merge {
 		take(folder, conflict, there ? Choice.THERE : Choice.PHONE);
 	}
 
-	/** Take the file as it is, as git add does. */
+	/** Take the file as it is, marks and all, as git add does. */
 	static void keep(File folder, Conflict conflict) throws Repo.Failure {
 		take(folder, conflict, Choice.BY_HAND);
 	}

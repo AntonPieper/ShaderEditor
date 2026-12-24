@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -780,8 +781,13 @@ public final class FileTexts {
 		}
 		Text bytes = written;
 		// As the file has them, or Git would show every line as changed.
-		String end = base != null && store.read(path) instanceof Content is &&
-				TextBytes.endsWithCr(is.bytes()) ? "\r\n" : "\n";
+		String end;
+		try {
+			end = base != null && store.endsWithCr(path) ? "\r\n" : "\n";
+		} catch (IOException e) {
+			return new Save(state, new OpenProject.Failed(e.getMessage()),
+					null);
+		}
 		ProjectStore.Change change = store.write(path,
 				out -> TextBytes.write(bytes, end, out), base);
 		if (change instanceof ProjectStore.Done done) {

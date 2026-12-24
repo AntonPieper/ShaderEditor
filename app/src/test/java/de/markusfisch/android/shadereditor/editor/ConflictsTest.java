@@ -96,7 +96,8 @@ public class ConflictsTest {
 	public void oneDecisionIsOneStep() {
 		String text = ONE + "m\n" + ONE + "n\n" + ONE;
 		Document document = new Document(Text.of(text));
-		Conflicts.of(document.text()).decide(document, 0, 3, Side.THEIRS);
+		Conflicts.of(document.text()).decide(document, 0, 3, Side.THEIRS,
+				false);
 		assertEquals("theirs\nm\ntheirs\nn\ntheirs\n",
 				document.text().toString());
 		assertEquals(0, document.selection().head());
@@ -115,71 +116,42 @@ public class ConflictsTest {
 				of(text).ours(Text.of(text)).toString());
 	}
 
-	// What an edit leaves is what reading the whole text would find.
+	// Git's mark stands before it, and no file can hold a text it begins.
 	@Test
-	public void afterAnyEditItIsAsReadAnew() {
-		String[] pieces = {"<<<<<<< HEAD\n", "||||||| b\n", "=======\n",
-				">>>>>>> x\n", "\n", "a", "b\nc\n", "<", "=", ">>>>>>> ", ""};
-		for (int seed = 0; seed < 300; ++seed) {
-			Random random = new Random(seed);
-			Document document = new Document(Text.of(ONE + "a\n" + BASE +
-					"b\n" + ONE + "c\n"));
-			Conflicts[] now = {Conflicts.of(document.text())};
-			document.addListener(new Document.Listener() {
-				@Override
-				public void onChange(Document.Change change, Text before) {
-					now[0] = now[0].after(change, before, document.text());
-				}
-
-				@Override
-				public void onUpdate() {
-				}
-			});
-			for (int i = 0; i < 40; ++i) {
-				int length = document.text().length();
-				int from = random.nextInt(length + 1);
-				int to = Math.min(length, from + (random.nextInt(3) == 0
-						? random.nextInt(30)
-						: random.nextInt(2)));
-				if (random.nextInt(6) == 0) {
-					document.undo();
-				} else if (random.nextInt(8) == 0 && now[0].count() > 0) {
-					now[0].decide(document, 0, 1 + random.nextInt(
-									now[0].count()),
-							Side.values()[random.nextInt(3)]);
-				} else {
-					document.replace(from, to, Text.of(
-							pieces[random.nextInt(pieces.length)]));
-				}
-				assertSame(seed, i, Conflicts.of(document.text()), now[0],
-						document.text().lineCount());
-			}
-		}
+	public void aByteOrderMarkGoesWithTheMarks() {
+		String text = ONE.replace("ours", "\uFEFFours").replace("theirs",
+				"\uFEFFtheirs");
+		assertEquals("ours\n", decided(text, 0, 1, Side.OURS));
+		assertEquals("theirs\n", decided(text, 0, 1, Side.THEIRS));
+		assertEquals("ours\ntheirs\n", decided(text, 0, 1, Side.BOTH));
 	}
 
 	// Files that both sides changed at random, decided as Git itself does.
 	@Test
 	public void everyDecisionIsWhatGitMakesOfIt() throws Exception {
 		int conflicts = 0;
-		for (int seed = 0; seed < 25; ++seed) {
+		for (int seed = 0; seed < 60; ++seed) {
 			Random random = new Random(seed);
 			List<String> lines = new ArrayList<>();
 			for (int i = 0; i < 40; ++i) {
 				lines.add("line " + i);
 			}
-			File base = file(lines);
-			File ours = file(changed(lines, random));
-			File theirs = file(changed(lines, random));
+			// Some without a line break at their end.
+			boolean here = random.nextBoolean();
+			boolean there = random.nextBoolean();
+			File base = file(lines, random.nextBoolean());
+			File ours = file(changed(lines, random), here);
+			File theirs = file(changed(lines, random), there);
 			String marked = git(ours, base, theirs, "-p");
 			int count = of(marked).count();
 			conflicts += count;
 			if (count > 0) {
 				assertEquals(git(ours, base, theirs, "--ours"),
-						decided(marked, 0, count, Side.OURS));
+						decided(marked, 0, count, Side.OURS, here));
 				assertEquals(git(ours, base, theirs, "--theirs"),
-						decided(marked, 0, count, Side.THEIRS));
+						decided(marked, 0, count, Side.THEIRS, there));
 				assertEquals(git(ours, base, theirs, "--union"),
-						decided(marked, 0, count, Side.BOTH));
+						decided(marked, 0, count, Side.BOTH, there));
 			}
 		}
 		assertTrue("" + conflicts, conflicts > 25);
@@ -202,9 +174,10 @@ public class ConflictsTest {
 		return changed;
 	}
 
-	private File file(List<String> lines) throws Exception {
+	private File file(List<String> lines, boolean cut) throws Exception {
 		File file = temporary.newFile();
-		Files.writeString(file.toPath(), String.join("\n", lines) + "\n");
+		Files.writeString(file.toPath(), String.join("\n", lines) +
+				(cut ? "" : "\n"));
 		return file;
 	}
 
@@ -215,22 +188,6 @@ public class ConflictsTest {
 				.redirectError(ProcessBuilder.Redirect.INHERIT).start();
 		return new String(git.getInputStream().readAllBytes(),
 				StandardCharsets.UTF_8);
-	}
-
-	private static void assertSame(int seed, int step, Conflicts expected,
-			Conflicts now, int lines) {
-		String at = "seed " + seed + ", step " + step;
-		assertEquals(at, all(expected), all(now));
-		assertEquals(at, expected.left(), now.left());
-		assertEquals(at, roles(expected, 0, lines), roles(now, 0, lines));
-	}
-
-	private static List<Conflict> all(Conflicts conflicts) {
-		List<Conflict> all = new ArrayList<>();
-		for (int i = 0; i < conflicts.count(); ++i) {
-			all.add(conflicts.get(i));
-		}
-		return all;
 	}
 
 	private static List<Role> roles(Conflicts conflicts, int from, int to) {
@@ -246,8 +203,13 @@ public class ConflictsTest {
 	}
 
 	private static String decided(String text, int from, int to, Side side) {
+		return decided(text, from, to, side, false);
+	}
+
+	private static String decided(String text, int from, int to, Side side,
+			boolean cut) {
 		Document document = new Document(Text.of(text));
-		Conflicts.of(document.text()).decide(document, from, to, side);
+		Conflicts.of(document.text()).decide(document, from, to, side, cut);
 		return document.text().toString();
 	}
 }

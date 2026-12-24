@@ -449,6 +449,10 @@ public class AccessScreenTest {
 					}
 
 					@Override
+					public void buildAgain() {
+					}
+
+					@Override
 					public CodeView code() {
 						return null;
 					}

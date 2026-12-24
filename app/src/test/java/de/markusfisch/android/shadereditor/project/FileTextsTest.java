@@ -11,6 +11,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
@@ -71,6 +72,45 @@ public class FileTextsTest {
 		document.replace(0, 1, Text.of("A\nB"));
 		save(document);
 		assertEquals("A\r\nB\r\nb\r\nc", store.text("main.frag"));
+	}
+
+	// Whatever ends Git's marks and the other side have.
+	@Test
+	public void aConflictIsSavedWithTheEndsOfThisSide() {
+		String marks = "<<<<<<< HEAD\nhere\r\n=======\nthere\n%s" +
+				">>>>>>> 1a2b\n";
+		store.put("main.frag", "one\r\n" + marks.formatted("x\n".repeat(9)));
+		document = new Document(opened(MAIN, ProjectStore.UNKNOWN));
+		document.replace(0, document.text().length(), Text.of("one\nhere\n"));
+		save(document);
+		assertEquals("one\r\nhere\r\n", store.text("main.frag"));
+
+		store.put("main.frag", "one\n" + marks.replace("\r", "").formatted(
+				"x\r\n".repeat(9)));
+		document = new Document(opened(MAIN, ProjectStore.UNKNOWN));
+		document.replace(0, document.text().length(), Text.of("one\nx\n"));
+		save(document);
+		assertEquals("one\nx\n", store.text("main.frag"));
+	}
+
+	// As a text that only shows one, or half of one, has no other side.
+	@Test
+	public void behindAMarkWithoutItsEndLinesCountAgain() throws IOException {
+		LineEnds ends = new LineEnds();
+		ends.write("<<<<<<< a\n=======\nb\r\nc\r\n".getBytes());
+		assertTrue(ends.withCr());
+	}
+
+	@Test
+	public void whatCannotBeReadIsNotSavedWithOtherEnds() {
+		store.put("main.frag", "a\r\nb");
+		document = new Document(opened(MAIN, ProjectStore.UNKNOWN));
+		document.replace(0, 1, Text.of("A"));
+		store.unreadable = "no room";
+		save(document);
+		assertEquals("no room", ((OpenProject.Failed) saves.get(0).outcome())
+				.reason());
+		assertEquals("a\r\nb", store.text("main.frag"));
 	}
 
 	@Test

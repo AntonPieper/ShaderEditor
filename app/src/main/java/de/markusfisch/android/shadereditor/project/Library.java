@@ -140,8 +140,8 @@ public final class Library {
 	// As it is saved, for what shows it outside the editor. Off the main
 	// thread.
 	public Preparation prepareSaved(ProjectPath path, Builtins builtins) {
-		return Preparation.prepare(DirectoryProjectFiles.own(folder()),
-				path, ProjectLimits.DEFAULT, builtins);
+		return Preparation.prepare(new SideThatRuns(
+						DirectoryProjectFiles.own(folder())), path, ProjectLimits.DEFAULT, builtins);
 	}
 
 	/**

@@ -35,28 +35,22 @@ public final class Conflicts {
 					? start + 1
 					: end > middle + 1 ? middle + 1 : start;
 		}
-
-		private Conflict down(int lines) {
-			return new Conflict(start + lines, base + lines, middle + lines,
-					end + lines);
-		}
 	}
 
-	public static final Conflicts NONE = new Conflicts(List.of(), List.of());
+	public static final Conflicts NONE = new Conflicts(List.of(), -1);
 
 	// In the order of the text.
 	private final List<Conflict> all;
-	// The lines that begin or end a conflict which is not whole.
-	private final List<Integer> left;
+	private final int left;
 
-	private Conflicts(List<Conflict> all, List<Integer> left) {
+	private Conflicts(List<Conflict> all, int left) {
 		this.all = all;
 		this.left = left;
 	}
 
 	public static Conflicts of(Text text) {
 		List<Conflict> all = new ArrayList<>();
-		List<Integer> left = new ArrayList<>();
+		int left = -1;
 		int start = -1;
 		int base = -1;
 		int middle = -1;
@@ -66,7 +60,7 @@ public final class Conflicts {
 			switch (mark(lines.line())) {
 				case '<' -> {
 					if (start > -1) {
-						left.add(start);
+						left = left < 0 ? start : left;
 					}
 					start = n;
 					base = middle = -1;
@@ -75,7 +69,7 @@ public final class Conflicts {
 					if (base < 0 && middle < 0) {
 						base = n;
 					} else if (start > -1) {
-						left.add(start);
+						left = left < 0 ? start : left;
 						start = -1;
 					}
 				}
@@ -83,7 +77,7 @@ public final class Conflicts {
 					if (start > -1 && middle < 0) {
 						middle = n;
 					} else if (start > -1) {
-						left.add(start);
+						left = left < 0 ? start : left;
 						start = -1;
 					}
 				}
@@ -93,9 +87,9 @@ public final class Conflicts {
 								middle, n));
 					} else {
 						if (start > -1) {
-							left.add(start);
+							left = left < 0 ? start : left;
 						}
-						left.add(n);
+						left = left < 0 ? n : left;
 					}
 					start = -1;
 				}
@@ -105,15 +99,13 @@ public final class Conflicts {
 			++n;
 		} while (lines.next());
 		if (start > -1) {
-			left.add(start);
+			left = left < 0 ? start : left;
 		}
-		return all.isEmpty() && left.isEmpty()
-				? NONE
-				: new Conflicts(all, left);
+		return new Conflicts(all, left);
 	}
 
-	// The character of the mark that line is, as Git reads it, or 0.
-	private static char mark(String line) {
+	/** The character of the mark that line is, as Git reads it, or 0. */
+	public static char mark(String line) {
 		if (line.length() < 7) {
 			return 0;
 		}
@@ -134,50 +126,6 @@ public final class Conflicts {
 						: 0;
 	}
 
-	/**
-	 * Those of after, which change made of before, whose they are. The text
-	 * is read again only where a mark was touched.
-	 */
-	public Conflicts after(Document.Change change, Text before, Text after) {
-		int first = before.lineOf(change.start());
-		if (marked(before, first, before.lineOf(change.start() +
-				change.removed().length())) || marked(after, first,
-				after.lineOf(change.start() + change.inserted().length()))) {
-			return of(after);
-		}
-		int lines = after.lineCount() - before.lineCount();
-		if (lines == 0 || this == NONE) {
-			return this;
-		}
-		// Those below move, and one around the change grows.
-		List<Conflict> moved = new ArrayList<>(all.size());
-		for (Conflict c : all) {
-			moved.add(c.start() > first
-					? c.down(lines)
-					: new Conflict(c.start(),
-							c.base() > first ? c.base() + lines : c.base(),
-							c.middle() > first
-									? c.middle() + lines
-									: c.middle(),
-							c.end() > first ? c.end() + lines : c.end()));
-		}
-		List<Integer> movedLeft = new ArrayList<>(left.size());
-		for (int line : left) {
-			movedLeft.add(line > first ? line + lines : line);
-		}
-		return new Conflicts(moved, movedLeft);
-	}
-
-	private static boolean marked(Text text, int from, int to) {
-		Text.Cursor lines = text.cursor(from);
-		for (int n = from; n <= to; ++n, lines.next()) {
-			if (mark(lines.line()) != 0) {
-				return true;
-			}
-		}
-		return false;
-	}
-
 	public int count() {
 		return all.size();
 	}
@@ -188,7 +136,7 @@ public final class Conflicts {
 
 	/** The first line that begins or ends one that is not whole, or -1. */
 	public int left() {
-		return left.isEmpty() ? -1 : left.get(0);
+		return left;
 	}
 
 	/** The one line is in, or -1. */
@@ -230,14 +178,16 @@ public final class Conflicts {
 	/**
 	 * Put the lines of side in place of each conflict from from to to,
 	 * exclusive, of document, whose these are, as one step of its history.
-	 * The caret goes where the first one was.
+	 * The caret goes where the first one was. A conflict that ends the text
+	 * ends it without a line break where that side is cut.
 	 */
-	public void decide(Document document, int from, int to, Side side) {
+	public void decide(Document document, int from, int to, Side side,
+			boolean cut) {
 		document.beginBatch();
 		try {
 			// From the last on, so that the places of the others stand.
 			for (int i = to; i-- > from; ) {
-				decide(document, all.get(i), side);
+				decide(document, all.get(i), side, cut);
 			}
 			int at = document.text().lineStart(Math.min(all.get(from).start(),
 					document.text().lineCount() - 1));
@@ -247,14 +197,17 @@ public final class Conflicts {
 		}
 	}
 
-	private static void decide(Document document, Conflict c, Side side) {
+	private static void decide(Document document, Conflict c, Side side,
+			boolean cut) {
 		Text text = document.text();
 		Text ours = lines(text, c.start() + 1, c.base());
 		Text theirs = lines(text, c.middle() + 1, c.end());
 		Text kept = side == Side.OURS ? ours
 				: side == Side.THEIRS ? theirs
 				: ours.replace(ours.length(), ours.length(), theirs);
-		boolean last = c.end() == text.lineCount() - 1;
+		int below = text.lineCount() - 1 - c.end();
+		boolean last = below == 0 || cut && below == 1 &&
+				text.line(c.end() + 1).isEmpty();
 		if (last && kept.length() > 0) {
 			// No line break behind the last mark: none behind the code.
 			kept = kept.slice(0, kept.length() - 1);
@@ -265,8 +218,13 @@ public final class Conflicts {
 	}
 
 	// With the line break of the last one; there is always a line behind.
+	// Git's mark stands before the byte order mark of a file. That would
+	// begin the text now, which no file can hold.
 	private static Text lines(Text text, int from, int to) {
-		return text.slice(text.lineStart(from), text.lineStart(to));
+		int start = text.lineStart(from);
+		return text.slice(from < to && text.line(from).startsWith("\uFEFF")
+				? start + 1
+				: start, text.lineStart(to));
 	}
 
 	/**

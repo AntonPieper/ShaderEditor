@@ -7360,29 +7360,6 @@ public class OpenProjectTest {
 		return names;
 	}
 
-	// While a merge is open, and only then: elsewhere the marks are the
-	// mistake they are.
-	@Test
-	public void ofAConflictThisSideRunsUnderItsLineNumbers()
-			throws IOException {
-		String marked = "<<<<<<< HEAD\nfloat a = 1.;\n=======\n" +
-				"float a = 2.;\n>>>>>>> 1a2b\nvoid main() {}\n";
-		write("main.frag", marked);
-		OpenProject project = open();
-		assertEquals(marked, built(prepare(project), "main.frag"));
-
-		write(".git/MERGE_HEAD", "1a2b\n");
-		assertEquals("\nfloat a = 1.;\n\n\n\nvoid main() {}\n",
-				built(prepare(project), "main.frag"));
-		// Also of what is typed and not saved.
-		Document main = document(project, "main.frag");
-		edit(project, main, marked.replace("1.", "3."));
-		assertEquals("\nfloat a = 3.;\n\n\n\nvoid main() {}\n",
-				built(prepare(project), "main.frag"));
-		edit(project, main, marked.replace("=======\n", ""));
-		assertTrue(built(prepare(project), "main.frag").contains("<<<<<<<"));
-	}
-
 	private Preparation prepare(OpenProject project) {
 		return build(project).preparation();
 	}

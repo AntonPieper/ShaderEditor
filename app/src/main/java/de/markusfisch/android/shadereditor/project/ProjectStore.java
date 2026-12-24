@@ -130,9 +130,21 @@ public interface ProjectStore extends ProjectFiles {
 		return write(path, out.toByteArray(), expectedRevision);
 	}
 
-	/** Whether path is in a repository of Git in which a merge is open. */
-	default boolean isMerging(ProjectPath path) {
+	/** Whether Git has path in conflict still, in a merge that is open. */
+	default boolean isUndecided(ProjectPath path) {
 		return false;
+	}
+
+	/** Whether the file at path is one of "\r\n", as {@link LineEnds} says. */
+	default boolean endsWithCr(ProjectPath path) throws IOException {
+		LineEnds ends = new LineEnds();
+		Read read = read(path);
+		if (read instanceof Failed failed) {
+			throw new IOException(failed.reason());
+		} else if (read instanceof Content content) {
+			ends.write(content.bytes());
+		}
+		return ends.withCr();
 	}
 
 	// And any missing folders above it.

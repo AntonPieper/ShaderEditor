@@ -62,6 +62,10 @@ public class LookAgainTest {
 					}
 
 					@Override
+					public void buildAgain() {
+					}
+
+					@Override
 					public CodeView code() {
 						return null;
 					}

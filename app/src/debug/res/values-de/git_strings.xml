@@ -172,4 +172,5 @@
 		<item quantity="one">Noch %d Konflikt</item>
 		<item quantity="other">Noch %d Konflikte</item>
 	</plurals>
+	<string name="git_marks_are_text">Diese Markierungen gehören zum Text</string>
 </resources>

@@ -72,6 +72,10 @@ public class PullMessageTest {
 					}
 
 					@Override
+					public void buildAgain() {
+					}
+
+					@Override
 					public CodeView code() {
 						return null;
 					}

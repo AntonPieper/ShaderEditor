@@ -160,4 +160,5 @@
 	<plurals name="git_more_conflicts">
 		<item quantity="other">还有 %d 处冲突</item>
 	</plurals>
+	<string name="git_marks_are_text">这些标记属于正文</string>
 </resources>
