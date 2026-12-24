@@ -202,9 +202,14 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 			String folder = moved != null ? moved : "";
 			// A shader with parts lies in the folder above its own, and is
 			// also tapped inside its own.
-			now.removeIf(entry -> key.equals(entry.key) &&
-					!folder.equals(entry.folder()) &&
-					!folder.equals(entry.parent()));
+			for (Iterator<Entry> i = now.iterator(); i.hasNext(); ) {
+				Entry entry = i.next();
+				if (key.equals(entry.key) &&
+						!folder.equals(entry.folder()) &&
+						!folder.equals(entry.parent())) {
+					i.remove();
+				}
+			}
 		}
 		return new OpenedFrom(kind, renamed
 				? line(moved.substring(moved.lastIndexOf('/') + 1))
