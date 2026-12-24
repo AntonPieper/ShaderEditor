@@ -102,6 +102,21 @@ public class ScreensFitTest {
 			at.tap(R.string.adjust);
 			at.await(() -> at.find(at.saying("Lighthouse")));
 		}),
+		FULL_SCREEN(at -> {
+			// Its bar asks the window for Android's bars, of which
+			// Robolectric knows none: there are none, then.
+			at.bars = 0;
+			at.insets();
+			at.tap(R.string.full_screen);
+			at.await(() -> at.find(v -> v.getId() == R.id.full_screen_hint));
+			at.await(() -> at.find(
+					v -> v.getId() == R.id.full_screen_adjust));
+		}),
+		FULL_SCREEN_ADJUST(at -> {
+			State.FULL_SCREEN.way.go(at);
+			at.tapId(R.id.full_screen_adjust);
+			at.await(() -> at.find(at.saying("Lighthouse")));
+		}),
 		LOOK(at -> {
 			at.definition("fbm(float");
 			at.await(() -> at.find(v -> v.getId() == R.id.look_edit));
@@ -209,6 +224,7 @@ public class ScreensFitTest {
 
 	private final State state;
 	private final boolean portrait;
+	private int bars = 24;
 	private ActivityController<MainActivity> screen;
 
 	public ScreensFitTest(State state, String size, float font,
@@ -261,8 +277,6 @@ public class ScreensFitTest {
 		screen.windowFocusChanged(true);
 		Screens.awaitFirstFile(screen);
 		insets();
-		// A new user sees the picture alone; the eye shows the code.
-		tap(screen.get().getString(R.string.show_code));
 		// The shader of the folder Sunset, chosen as anyone would.
 		drawer();
 		tap("main.frag");
@@ -551,8 +565,8 @@ public class ScreensFitTest {
 	private void insets() {
 		idle();
 		View decor = screen.get().getWindow().getDecorView();
-		Insets status = Insets.of(0, 24, 0, 0);
-		Insets navigation = Insets.of(0, 0, 0, 24);
+		Insets status = Insets.of(0, bars, 0, 0);
+		Insets navigation = Insets.of(0, 0, 0, bars);
 		decor.dispatchApplyWindowInsets(new WindowInsets.Builder()
 				.setInsets(WindowInsets.Type.statusBars(), status)
 				.setInsetsIgnoringVisibility(WindowInsets.Type.statusBars(),
@@ -572,8 +586,8 @@ public class ScreensFitTest {
 	private Rect room(View root) {
 		Rect room = new Rect(0, 0, root.getWidth(), root.getHeight());
 		if (root == screen.get().getWindow().getDecorView()) {
-			room.top += 24;
-			room.bottom -= Math.max(24, Keyboard.height);
+			room.top += bars;
+			room.bottom -= Math.max(bars, Keyboard.height);
 		}
 		return room;
 	}

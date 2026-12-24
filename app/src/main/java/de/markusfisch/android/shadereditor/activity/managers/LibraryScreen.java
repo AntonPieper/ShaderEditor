@@ -144,10 +144,16 @@ public final class LibraryScreen implements ShaderScreen {
 	private List<LibraryMove.Failed> notMoved = List.of();
 	// Whether this screen's start moved the database into the library.
 	private boolean moves;
-	// Also while the screen made again has nothing open yet: the code is
-	// hidden again once its file is shown.
+	// Also while the screen made again has nothing open yet: the page
+	// shows again once its file is shown.
 	private final Eye eye = new Eye();
-	// The file made to write in, until it is shown: its code shows.
+	// The very first start waits for its shader to draw, to show it in Full
+	// screen; whatever the user does first is not interrupted.
+	private boolean firstPicture;
+	// What the move told in this start, to be read after that.
+	@Nullable
+	private String movedMessage;
+	// The file made to write in, until it is shown: its text shows.
 	@Nullable
 	private String writes;
 	// Text another app shared is being made a file.
@@ -746,7 +752,7 @@ public final class LibraryScreen implements ShaderScreen {
 				restored != null ? restored.key() : null,
 				restored != null ? restored.path() : null);
 		if (!state.getBoolean(ShaderScreen.CODE_VISIBLE, true)) {
-			// Hidden again as what was open shows, or what the start shows.
+			// The page again, once its file is shown.
 			eye.restore(restored != null && restored.isFile()
 					? restored.key() + "/" + restored.path()
 					: "");
@@ -829,13 +835,6 @@ public final class LibraryScreen implements ShaderScreen {
 	public void onStop() {
 		leaveTuning();
 		closeAdjust();
-		// What was looked at is what the next start shows. A Markdown page
-		// is its file's alone, so it leaves what was kept; a process ended
-		// before this leaves what the stop before kept.
-		if (open.hasText() && !editorFragment.hasPage() &&
-				ShaderEditorApp.preferences.doesRunInBackground()) {
-			holds.projects().keepCodeHidden(!editorFragment.isCodeVisible());
-		}
 		passes.onStop();
 		files.onStop();
 	}
@@ -1248,6 +1247,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onTextModified() {
+		firstPicture = false;
 		// Changed by something else than the session.
 		if (files.isTuning()) {
 			files.endTuning(true);
@@ -1284,37 +1284,29 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onTouch(@NonNull MotionEvent event, boolean codeShown) {
+		firstPicture = false;
 		steps.onTouch(event, codeShown);
 	}
 
 	@Override
 	public void toggleCode() {
-		// The row and the eye are two ways of looking; the eye ends it.
+		// The row and the page are two ways of looking; the eye ends it.
 		steps.close();
 		// Tuning goes on under the code.
 		if (files.isTuning()) {
 			showTuningCode(tuningCode == null);
 			return;
 		}
-		// The code is behind the sheet, so this shows it; of a Markdown
-		// file what was there before, the text or the page.
+		// Behind the sheet is what was there before, the text or the page.
 		if (passes.isOpen()) {
-			if (editorFragment.hasPage()) {
-				passes.close();
-			} else {
-				showCode();
-			}
-			return;
-		}
-		if (open.hasText()) {
-			uiManager.toggleCodeVisibility();
+			passes.close();
 		} else {
-			sayNothingIsOpen();
+			uiManager.toggleCodeVisibility();
 		}
 	}
 
 	// The file is null for the one shown. Its line is in the code, so that
-	// shows, also when the eye hid it.
+	// shows, also when a page or the panel of controls hid it.
 	private void goToError(@Nullable ProjectPath file, int line) {
 		showCode();
 		if (file != null) {
@@ -1567,11 +1559,23 @@ public final class LibraryScreen implements ShaderScreen {
 	@Override
 	public void onFrame() {
 		guard.ran();
+		if (firstPicture && open instanceof ProjectFile) {
+			firstPicture = false;
+			if (uiManager.hasFullScreenButton()) {
+				uiManager.fullScreen().startFirst(() -> {
+					if (movedMessage != null) {
+						Message.show(activity, movedMessage);
+					}
+				});
+			}
+		}
 	}
 
 	@Override
 	public void onFailed() {
 		guard.none();
+		// Its code shows, with the error.
+		firstPicture = false;
 	}
 
 	@Override
@@ -1665,16 +1669,6 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
-					public void onEye(boolean hidden) {
-						// Where the screen comes back, it keeps its own.
-						if (hidden && restored == null &&
-								ShaderEditorApp.preferences
-										.doesRunInBackground()) {
-							eye.restore("");
-						}
-					}
-
-					@Override
 					public void onLibrary(@NonNull String key) {
 						drawer.setLibrary(key);
 						looks.onLibrary();
@@ -1700,6 +1694,11 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onFirst() {
+						firstPicture = true;
+					}
+
+					@Override
 					public void onEmpty(@NonNull String key) {
 						drawer.setFirst(true);
 						settle();
@@ -1716,6 +1715,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public void onMoved(@NonNull String message) {
+						movedMessage = message;
 						Message.show(activity, message);
 					}
 
@@ -1769,6 +1769,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private void openFile(@NonNull String key, @NonNull ProjectPath path,
 			boolean single, @Nullable Bundle from,
 			@Nullable OpenedFrom list) {
+		firstPicture = false;
 		listAsked = list;
 		listAskedFor = key + "/" + path;
 		back.cancel();
@@ -1962,18 +1963,28 @@ public final class LibraryScreen implements ShaderScreen {
 	// The panel of what runs: its build has the controls as uniforms while
 	// it is open, and keeps what is chosen beside the shader.
 	private void openAdjust() {
-		files.endTuning(true);
-		steps.close();
-		passes.close();
-		// Over the code it shows the picture, as tuning does.
-		codeBeforeAdjusting = editorFragment.isCodeVisible();
-		if (codeBeforeAdjusting) {
-			uiManager.toggleCodeVisibility();
+		if (!uiManager.fullScreen().isActive()) {
+			files.endTuning(true);
+			steps.close();
+			passes.close();
+			// Over the code it shows the picture, as tuning does. In Full
+			// screen all of that is away already, and comes back as it was.
+			codeBeforeAdjusting = editorFragment.isCodeVisible();
+			if (codeBeforeAdjusting) {
+				uiManager.toggleCodeVisibility();
+			}
 		}
 		adjusting.open();
-		controlPanel.open(adjusting, this::closeAdjust);
+		showPanel();
 		backAdjusts.setEnabled(true);
 		uiManager.setAdjust(true, true, adjusting.anyChanged());
+	}
+
+	private void showPanel() {
+		if (uiManager.fullScreen().isActive()) {
+			uiManager.fullScreen().lift(controlPanel);
+		}
+		controlPanel.open(adjusting, this::closeAdjust);
 	}
 
 	@Override
@@ -1984,8 +1995,9 @@ public final class LibraryScreen implements ShaderScreen {
 		boolean changed = adjusting.close();
 		hideAdjust();
 		uiManager.setAdjust(true, false, adjusting.anyChanged());
-		// Once ever it says what stays.
-		if (changed && ShaderEditorApp.preferences.firstKeptControls()) {
+		// Once ever it says what stays, where a message can be seen.
+		if (changed && !uiManager.fullScreen().isActive() &&
+				ShaderEditorApp.preferences.firstKeptControls()) {
 			Message.show(activity, activity.getString(R.string.controls_kept,
 					adjustName));
 		}
@@ -2025,7 +2037,7 @@ public final class LibraryScreen implements ShaderScreen {
 			hideAdjust();
 		} else if (open && adjusting != before) {
 			controlPanel.close();
-			controlPanel.open(adjusting, this::closeAdjust);
+			showPanel();
 		}
 		uiManager.setAdjust(!controls.isEmpty(), adjusting.isOpen(),
 				adjusting.anyChanged());
@@ -2137,8 +2149,8 @@ public final class LibraryScreen implements ShaderScreen {
 				opened();
 			}
 
-			// A file with no picture of its own shows its text, and the next
-			// shader opens with its code, as after a page's text.
+			// A file with no picture of its own shows its text, also while
+			// the controls of what runs are adjusted.
 			@Override
 			public void onTapDecided(@NonNull ProjectFile file,
 					boolean runs) {
@@ -2503,8 +2515,8 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 	}
 
-	// The code of what is shown now, hidden or not, and what the eye
-	// shows in its place.
+	// The text of what is shown now, or the page the eye shows in its
+	// place.
 	private void showEye() {
 		ProjectFile file = open instanceof ProjectFile shown ? shown : null;
 		String key = files.key();
