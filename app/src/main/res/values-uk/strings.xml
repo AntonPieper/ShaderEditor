@@ -528,6 +528,8 @@
 	<string name="nav_used_by">%s зараз працює й використовує цей файл.</string>
 	<string name="nav_read_by">Використовується в %s</string>
 	<string name="nav_read_by_more">Використовується в %1$s та ще в %2$d</string>
+	<string name="nav_reading_by">З’ясовується, які файли використовують цей…</string>
+	<string name="nav_read_by_nothing">Більше ніде не використовується.</string>
 	<string name="nav_read_by_unknown">Папка завелика, щоб дізнатися, які файли використовують цей</string>
 	<string name="nav_cannot_rename">Не вдалося перейменувати %1$s: %2$s</string>
 	<string name="nav_cannot_move">Не вдалося перемістити %1$s: %2$s</string>
@@ -767,6 +769,7 @@
 	<string name="passes_paused">пауза</string>
 	<string name="passes_on_change">при зміні</string>
 	<string name="passes_showing">Показано %1$s</string>
+	<string name="passes_back_to_output">Показати результат</string>
 	<string name="passes_show_output">Знову показати результат</string>
 	<string name="passes_error_line">помилка в рядку %1$d</string>
 	<string name="passes_warning_line">попередження в рядку %1$d</string>

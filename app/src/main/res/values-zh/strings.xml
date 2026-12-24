@@ -482,6 +482,8 @@
 	<string name="nav_used_by">正在运行的 %s 使用此文件。</string>
 	<string name="nav_read_by">被 %s 使用</string>
 	<string name="nav_read_by_more">被 %1$s 及另外 %2$d 个使用</string>
+	<string name="nav_reading_by">正在查找哪些文件使用此文件…</string>
+	<string name="nav_read_by_nothing">没有其他地方使用它。</string>
 	<string name="nav_read_by_unknown">文件夹太大，无法查找哪些文件使用了此文件</string>
 	<string name="nav_cannot_rename">无法重命名 %1$s：%2$s</string>
 	<string name="nav_cannot_move">无法移动 %1$s：%2$s</string>
@@ -691,6 +693,7 @@
 	<string name="passes_paused">已暂停</string>
 	<string name="passes_on_change">变化时</string>
 	<string name="passes_showing">正在显示 %1$s</string>
+	<string name="passes_back_to_output">显示输出</string>
 	<string name="passes_show_output">重新显示输出</string>
 	<string name="passes_error_line">第 %1$d 行有错误</string>
 	<string name="passes_warning_line">第 %1$d 行有警告</string>

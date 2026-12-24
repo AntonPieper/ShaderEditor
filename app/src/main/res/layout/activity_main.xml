@@ -47,6 +47,9 @@
 
 				<include layout="@layout/toolbar_main" />
 
+				<!-- The pass shown, where the toolbar cannot name it. -->
+				<include layout="@layout/shown_line" />
+
 				<!-- What changed outside the app, for the file in the
 					editor; made only where shaders are files. -->
 				<ViewStub

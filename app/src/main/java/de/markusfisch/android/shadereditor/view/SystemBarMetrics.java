@@ -109,7 +109,8 @@ public class SystemBarMetrics {
 			// toolbar does, its ground reaching the edge.
 			for (View view : new View[]{content,
 					mainLayout.findViewById(R.id.conflict_bar),
-					mainLayout.findViewById(R.id.step_row)}) {
+					mainLayout.findViewById(R.id.step_row),
+					mainLayout.findViewById(R.id.shown_line)}) {
 				if (view != null) {
 					view.setPadding(cutout.left, 0, cutout.right, 0);
 				}

@@ -513,6 +513,8 @@
 	<string name="nav_used_by">%s, which runs, uses this file.</string>
 	<string name="nav_read_by">Used by %s</string>
 	<string name="nav_read_by_more">Used by %1$s and %2$d more</string>
+	<string name="nav_reading_by">Looking up which files use this one…</string>
+	<string name="nav_read_by_nothing">Nothing else uses it.</string>
 	<string name="nav_read_by_unknown">The folder is too large to look up which files use this one</string>
 	<string name="nav_cannot_rename">%1$s cannot be renamed: %2$s</string>
 	<string name="nav_cannot_move">%1$s cannot be moved: %2$s</string>
@@ -732,6 +734,7 @@
 	<string name="passes_paused">paused</string>
 	<string name="passes_on_change">on change</string>
 	<string name="passes_showing">Showing %1$s</string>
+	<string name="passes_back_to_output">Show output</string>
 	<string name="passes_show_output">Show the output again</string>
 	<string name="passes_error_line">error in line %1$d</string>
 	<string name="passes_warning_line">warning in line %1$d</string>
