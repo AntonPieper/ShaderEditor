@@ -1,8 +1,11 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.IntentCompat;
 import androidx.core.util.Consumer;
 import androidx.lifecycle.DefaultLifecycleObserver;
@@ -56,6 +60,7 @@ public class ShaderManager implements OpenItem {
 	private static final String QUALITY = "quality";
 	private static final String MODIFIED = "modified";
 	private static final String PENDING_SHADER_URI = "pending_shader_uri";
+	private static final String ASKED_URI = "asked_shader_uri";
 	private static final long NO_SHADER = 0;
 
 	private final AppCompatActivity activity;
@@ -88,6 +93,10 @@ public class ShaderManager implements OpenItem {
 	private Uri pendingShaderUri;
 	@Nullable
 	private Runnable pendingImportResult;
+	// A file of another app, read once the person let us read storage.
+	@Nullable
+	private Uri askedUri;
+	private final ActivityResultLauncher<String> askToRead;
 	private final SharedListener openInEditor = this::openShared;
 	@NonNull
 	private SharedListener sharedListener = openInEditor;
@@ -160,6 +169,17 @@ public class ShaderManager implements OpenItem {
 				}
 			}
 		});
+
+		askToRead = activity.registerForActivityResult(
+				new ActivityResultContracts.RequestPermission(), granted -> {
+					Uri uri = askedUri;
+					askedUri = null;
+					if (uri != null && granted) {
+						handleSendText(new Intent(Intent.ACTION_VIEW, uri));
+					} else if (uri != null) {
+						Message.show(activity, R.string.read_access_required);
+					}
+				});
 
 		addUniformLauncher = activity.registerForActivityResult(
 				new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -400,6 +420,7 @@ public class ShaderManager implements OpenItem {
 	// A file that is still being read is read again after a recreate.
 	public void savePendingImport(@NonNull Bundle outState) {
 		outState.putParcelable(PENDING_SHADER_URI, pendingShaderUri);
+		outState.putParcelable(ASKED_URI, askedUri);
 	}
 
 	// The editor restores its text itself, keeping the undo history.
@@ -424,6 +445,8 @@ public class ShaderManager implements OpenItem {
 		if (uri != null) {
 			handleSendText(new Intent(Intent.ACTION_VIEW, uri));
 		}
+		// Asked already: only the answer is waited for.
+		askedUri = state.getParcelable(ASKED_URI);
 	}
 
 	/**
@@ -574,6 +597,17 @@ public class ShaderManager implements OpenItem {
 		}
 
 		cancelShaderImport();
+		// Up to Android 9 a file:// link is read only with a permission.
+		if (uri != null && "file".equals(uri.getScheme()) &&
+				Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+				ContextCompat.checkSelfPermission(activity,
+						Manifest.permission.READ_EXTERNAL_STORAGE) !=
+						PackageManager.PERMISSION_GRANTED) {
+			askedUri = uri;
+			intent.setAction(null);
+			askToRead.launch(Manifest.permission.READ_EXTERNAL_STORAGE);
+			return true;
+		}
 		if (uri != null) {
 			pendingShaderUri = uri;
 			long request = importRequest;
