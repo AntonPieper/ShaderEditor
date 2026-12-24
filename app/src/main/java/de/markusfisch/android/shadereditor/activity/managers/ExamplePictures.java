@@ -10,6 +10,7 @@ import androidx.annotation.NonNull;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,23 +45,44 @@ final class ExamplePictures {
 	// The session filled in this process, so that a rotation reads none of
 	// the pictures back. On main.
 	private static String filled;
+	// Who is told once its pictures are kept, or null when none are on
+	// their way. On main.
+	private static List<Runnable> waiting;
 
 	private ExamplePictures() {
 	}
 
-	/** Fill the store; kept is called on the main thread after. */
+	/**
+	 * Fill the store. kept is called on the main thread once the pictures
+	 * are there, also for a screen made again while they are on their way:
+	 * what was read of the examples before then has none.
+	 */
 	static void fill(@NonNull Context context, @NonNull Projects projects,
 			@NonNull Runnable kept) {
 		Context app = context.getApplicationContext();
 		Handler main = new Handler(Looper.getMainLooper());
 		projects.examples(app.getString(R.string.nav_explore), key -> {
-			if (key == null || key.equals(filled)) {
+			if (key == null) {
+				return;
+			} else if (key.equals(filled)) {
+				if (waiting != null) {
+					waiting.add(kept);
+				}
 				return;
 			}
 			filled = key;
+			List<Runnable> told = new ArrayList<>(List.of(kept));
+			waiting = told;
+			Runnable done = () -> {
+				if (waiting == told) {
+					waiting = null;
+				}
+				told.forEach(Runnable::run);
+			};
 			READING.execute(() -> {
 				Previews previews = projects.previews(key);
 				if (previews == null) {
+					main.post(done);
 					return;
 				}
 				Map<String, Integer> shared = new LinkedHashMap<>();
@@ -72,6 +94,7 @@ final class ExamplePictures {
 					paths = AssetProjectFiles.of(app.getAssets(),
 							Projects.EXAMPLES).files();
 				} catch (IOException e) {
+					main.post(done);
 					return;
 				}
 				Map<ProjectPath, byte[]> missing = new LinkedHashMap<>();
@@ -102,6 +125,9 @@ final class ExamplePictures {
 				}
 				// Once the last is kept, the drawer reads them.
 				int[] left = {missing.size()};
+				if (missing.isEmpty()) {
+					main.post(done);
+				}
 				for (Map.Entry<ProjectPath, byte[]> picture :
 						missing.entrySet()) {
 					// Marked as bundled: a capture of the example as it
@@ -110,7 +136,7 @@ final class ExamplePictures {
 							Previews.NOT_CAPTURED, picture.getValue(),
 							problem -> {
 								if (--left[0] == 0) {
-									main.post(kept);
+									main.post(done);
 								}
 							});
 				}

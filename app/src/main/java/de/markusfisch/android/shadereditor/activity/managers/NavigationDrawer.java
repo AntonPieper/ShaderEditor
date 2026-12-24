@@ -922,6 +922,13 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
+	/** The pictures of the examples are kept now, see ExamplePictures. */
+	void examplesPictured() {
+		if (!destroyed) {
+			browser.examplesPictured();
+		}
+	}
+
 	// The level shown is read again in place: a rename does not throw the
 	// list back to its top.
 	private void reread() {

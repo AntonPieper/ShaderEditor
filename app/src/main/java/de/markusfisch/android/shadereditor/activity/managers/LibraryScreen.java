@@ -706,8 +706,10 @@ public final class LibraryScreen implements ShaderScreen {
 		startLibrary(show);
 		libraryAdd.resume();
 		// The examples are a folder like any other, with their pictures.
-		ExamplePictures.fill(activity, holds.projects(),
-				shaderListManager::loadShadersAsync);
+		ExamplePictures.fill(activity, holds.projects(), () -> {
+			shaderListManager.loadShadersAsync();
+			drawer.examplesPictured();
+		});
 	}
 
 	@Override
