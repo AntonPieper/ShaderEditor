@@ -1120,6 +1120,25 @@ public final class OpenProject {
 		afterWorker(finished);
 	}
 
+	/**
+	 * Save the unsaved text of path alone, as an explicit {@link
+	 * #save(boolean, Callback)} does; done gets null where it has none.
+	 */
+	public void save(ProjectPath path, Callback<Outcome> done) {
+		beforeReading();
+		persist();
+		FileRecord record = records.get(path);
+		if (record == null || !record.unsaved()) {
+			done.done(null);
+			return;
+		}
+		record.whenIdle(() -> save(record, true, false, outcome -> {
+			trim();
+			changed();
+			done.done(outcome);
+		}));
+	}
+
 	// Only the files the user has not decided about yet.
 	public Map<ProjectPath, String> conflicts() {
 		Map<ProjectPath, String> conflicts = new HashMap<>();
