@@ -106,9 +106,10 @@ public final class BarFrame implements Frame {
 			}
 		});
 		codeSwitch = sheet.bar().findViewById(R.id.bar_code);
-		code = new CodeLayer(editorFragment, shaderViewManager, codeSwitch,
-				activity.findViewById(R.id.main_layout), statusbar);
 		line = new BarLine(sheet, statusbar);
+		code = new CodeLayer(editorFragment, shaderViewManager, codeSwitch,
+				activity.findViewById(R.id.main_layout), statusbar,
+				covers -> line.setUnseen(covers));
 		foot = new BarFoot(activity, editorFragment, sheet, code,
 				this::tapState, this::tapAdjust);
 		fullScreen = new FullScreen(activity, editorFragment, foot,
@@ -139,6 +140,11 @@ public final class BarFrame implements Frame {
 	@Override
 	public void setStoredPicture(@Nullable Bitmap picture) {
 		sheet.setPicture(picture);
+	}
+
+	@Override
+	public void setOpaqueText(boolean opaque) {
+		code.setOpaque(opaque);
 	}
 
 	@Override

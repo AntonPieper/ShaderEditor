@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.animation.ValueAnimator;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
@@ -9,6 +10,9 @@ import android.view.animation.AccelerateDecelerateInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.core.util.Consumer;
+
+import com.google.android.material.color.MaterialColors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
@@ -35,16 +39,21 @@ final class CodeLayer {
 	private float there = 1;
 	private float left = 1;
 	private ValueAnimator fading;
+	// Its text cannot change the picture, so none is seen behind it.
+	private boolean opaque;
+	private boolean covers;
+	private final Consumer<Boolean> onCovers;
 
 	CodeLayer(@NonNull EditorFragment editorFragment,
 			@NonNull ShaderViewManager shaderViewManager,
 			@NonNull CodeSwitch control, @NonNull ViewGroup layout,
-			@NonNull View statusbar) {
+			@NonNull View statusbar, @NonNull Consumer<Boolean> onCovers) {
 		this.editorFragment = editorFragment;
 		this.shaderViewManager = shaderViewManager;
 		this.control = control;
 		this.layout = layout;
 		this.statusbar = statusbar;
+		this.onCovers = onCovers;
 	}
 
 	/** Show the code, or leave the shader alone. */
@@ -98,6 +107,34 @@ final class CodeLayer {
 		}
 	}
 
+	/** Take whether no picture stands behind the text of the file shown. */
+	void setOpaque(boolean opaque) {
+		if (opaque != this.opaque) {
+			this.opaque = opaque;
+			limit(false);
+		}
+	}
+
+	// The ground of a Markdown page, bars and all; it fades with the text.
+	// The shader rests only while nothing of it is in sight.
+	private void cover(float part) {
+		boolean ground = opaque && editorFragment.isCodeShown();
+		// None, not a clear one: that would be drawn over the shader.
+		if (ground != (layout.getBackground() != null)) {
+			layout.setBackground(ground
+					? new ColorDrawable(MaterialColors.getColor(layout,
+							com.google.android.material.R.attr
+									.colorSurfaceContainerLow))
+					: null);
+		}
+		boolean covers = ground && shown && part == 1;
+		if (covers != this.covers) {
+			this.covers = covers;
+			shaderViewManager.setUnseen(covers);
+			onCovers.accept(covers);
+		}
+	}
+
 	private void lay() {
 		layout.setAlpha(there * left);
 		limit(false);
@@ -110,6 +147,7 @@ final class CodeLayer {
 	void limit(boolean fade) {
 		boolean code = editorFragment.isCodeShown();
 		float part = code ? there * left : 0;
+		cover(part);
 		int ceiling = ShaderEditorApp.preferences.getPictureCeiling();
 		shaderViewManager.limitPicture(Math.round(PictureLimit.NONE +
 				(ceiling - PictureLimit.NONE) * part), fade);

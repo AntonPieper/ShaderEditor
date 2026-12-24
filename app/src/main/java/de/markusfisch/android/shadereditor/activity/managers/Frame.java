@@ -58,6 +58,13 @@ public interface Frame extends PassesSheet.Line {
 	default void changed() {
 	}
 
+	/**
+	 * Whether the text of the file shown cannot change the picture: it
+	 * stands on an opaque ground while it is shown.
+	 */
+	default void setOpaqueText(boolean opaque) {
+	}
+
 	/** Take the picture kept of what runs, null for none. */
 	default void setStoredPicture(@Nullable Bitmap picture) {
 	}

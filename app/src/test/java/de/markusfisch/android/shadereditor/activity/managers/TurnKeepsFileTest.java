@@ -3,10 +3,13 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.app.Activity;
 import android.app.Application;
 import android.os.Bundle;
@@ -36,6 +39,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.function.BooleanSupplier;
 
+import de.markusfisch.android.shadereditor.widget.ShaderView;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
@@ -364,6 +368,80 @@ public class TurnKeepsFileTest {
 		assertEquals("main.frag", file().getPath().toString());
 		assertTrue(editor().isCodeVisible());
 		assertTrue(wayBack().isEmpty());
+	}
+
+	// Behind a text that cannot change the picture there is none.
+	@Test
+	public void onlyTextThatMakesThePictureStandsOverIt()
+			throws IOException {
+		write(new File(folder, "a.md"), "# A\n");
+		write(new File(folder, "b.wgsl"), "// b\n");
+		for (int i = 0; i < 2; ++i) {
+			open("a.md");
+			assertGround(true);
+			// Its page.
+			library().toggleCode();
+			assertGround(true);
+			library().toggleCode();
+			open("b.wgsl");
+			assertGround(true);
+			// Hidden, as under the controls, the picture is in sight.
+			library().toggleCode();
+			assertGround(false);
+			library().toggleCode();
+			assertGround(true);
+			open("main.frag");
+			assertGround(false);
+			open("a.md");
+			fullScreen().start();
+			work();
+			assertGround(false);
+			fullScreen().end();
+			assertGround(true);
+			screen.recreate();
+			work();
+			assertGround(true);
+			open("main.frag");
+		}
+	}
+
+	private FullScreen fullScreen() {
+		Frame frame = field(library(), "frame");
+		return frame.fullScreen();
+	}
+
+	@Test
+	public void noRateIsClaimedWhileThePictureRests() throws IOException {
+		write(new File(folder, "a.md"), "# A\n");
+		Frame ui = field(library(), "frame");
+		ui.setFrameRate("60 fps");
+		work();
+		TextView line = screen.get().findViewById(R.id.bar_line);
+		assertEquals("60 fps", String.valueOf(line.getText()));
+		open("a.md");
+		ui.setFrameRate("60 fps");
+		work();
+		assertNotEquals("60 fps", String.valueOf(line.getText()));
+		open("main.frag");
+		ui.setFrameRate("60 fps");
+		work();
+		assertEquals("60 fps", String.valueOf(line.getText()));
+	}
+
+	private void assertGround(boolean opaque) {
+		ShaderView picture = screen.get().findViewById(R.id.preview);
+		assertEquals(opaque, (boolean) ReflectionHelpers.getField(picture,
+				"unseen"));
+		Drawable ground = screen.get().findViewById(R.id.main_layout)
+				.getBackground();
+		if (opaque) {
+			assertEquals(255, ((ColorDrawable) ground).getAlpha());
+		} else {
+			// Not a clear one, which would still be drawn over the picture;
+			// it goes with the code it stands under.
+			assertTrue(ground == null ||
+					!screen.get().findViewById(R.id.main_layout).isShown());
+		}
 	}
 
 	private Back<?> wayBack() {

@@ -27,6 +27,7 @@ final class BarLine {
 	@Nullable
 	private CharSequence notice;
 	private long noticeUntil;
+	private boolean unseen;
 	private boolean stuck;
 	private boolean fails;
 	private boolean paused;
@@ -45,6 +46,12 @@ final class BarLine {
 
 	void setRate(@Nullable String rate) {
 		this.rate = rate;
+		show();
+	}
+
+	/** The picture is hidden and rests, so no rate is claimed. */
+	void setUnseen(boolean unseen) {
+		this.unseen = unseen;
 		show();
 	}
 
@@ -73,7 +80,7 @@ final class BarLine {
 				: stuck ? view.getContext().getText(R.string.unsaved_changes)
 				: fails ? view.getContext().getText(R.string.bar_fails)
 				: paused ? view.getContext().getText(R.string.passes_paused)
-				: rate != null ? rate : own;
+				: rate != null && !unseen ? rate : own;
 		sheet.setLine(line, (fails || stuck) && !says
 				? ContextCompat.getColor(view.getContext(), R.color.se_warning)
 				: MaterialColors.getColor(view, com.google.android.material
