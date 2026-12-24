@@ -70,6 +70,7 @@ public class RenameKeepsMarkTest {
 	// the wallpaper is.
 	private void showTheWallpapersFolder() throws IOException {
 		var screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
 		MainActivity activity = screen.get();
 		Object library = ReflectionHelpers.getField(activity, "screen");
 		Projects projects = new Projects(activity);
