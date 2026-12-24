@@ -168,10 +168,16 @@ public final class PassesSheet {
 		int titleLeast();
 
 		/**
-		 * Take the pass shown, with bare that its chip has no room
-		 * for its name, and the padding the chip takes back with it.
+		 * Return the width from the title's start to where the chip of
+		 * pass may end, or 0 before it is known.
 		 */
-		void setShown(@NonNull String pass, boolean bare, float padding);
+		int passChipRoom(@NonNull String pass);
+
+		/**
+		 * Take the pass shown, "" for none, and whether the line under
+		 * the toolbar names it, so that no chip of its own stands there.
+		 */
+		void setShown(@NonNull String pass, boolean lined);
 	}
 
 	/** Where the sheet goes to the code and to what is kept of it. */
@@ -498,13 +504,12 @@ public final class PassesSheet {
 	private State state = State.CLOSED;
 	// The limit typed last, 0 for none yet: the field offers it again.
 	private int typedLimit;
-	// The pass's name as its chip shows it, "" for its sign and ✕ alone.
+	// The pass's name as its chip shows it, cut where it has to be.
 	@NonNull
 	private String shownCut = "";
-	// The shown chip's paddings with a name: text start, text end, chip
-	// start; and without: chip start, so that sign and ✕ stand centred.
-	private final float[] textPadding;
-	private final float bareStart;
+	// Whether the line under the toolbar names the pass shown, not a chip.
+	private boolean lined;
+	private final FittingLinearLayout shownLine;
 	private final View qualityChip;
 	private final Chip shownChip;
 	private final FileNameView title;
@@ -725,25 +730,19 @@ public final class PassesSheet {
 		title = toolbar.findViewById(R.id.toolbar_title);
 		subtitle = toolbar.findViewById(R.id.toolbar_subtitle);
 		nameRoom = 120 * activity.getResources().getDisplayMetrics().density;
-		toolbar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
-				fitShownChip());
-		textPadding = new float[]{shownChip.getTextStartPadding(),
-				shownChip.getTextEndPadding(),
-				shownChip.getChipStartPadding()};
-		bareStart = Math.max(0, shownChip.getChipEndPadding() +
-				shownChip.getCloseIconEndPadding() -
-				shownChip.getIconStartPadding());
-		// Sign and ✕ alone are all ✕: the whole chip shows the output.
-		shownChip.setOnClickListener(v -> {
-			if (shownCut.isEmpty()) {
-				show(null);
-			} else {
-				toggle();
-			}
-		});
+		// Of what holds the toolbar: it is laid out also while Find has
+		// taken the toolbar's place.
+		((View) toolbar.getParent()).addOnLayoutChangeListener(
+				(v, l, t, r, b, ol, ot, or, ob) -> fitShownChip());
+		shownChip.setOnClickListener(v -> toggle());
 		shownChip.setOnCloseIconClickListener(v -> show(null));
 		shownChip.setCloseIconContentDescription(activity.getText(
 				R.string.passes_show_output));
+		// Under the toolbar, where the chip has no room for the name.
+		shownLine = activity.findViewById(R.id.shown_line);
+		shownLine.setFits(PassesSheet::fitShownLine);
+		shownLine.findViewById(R.id.shown_line_output)
+				.setOnClickListener(v -> show(null));
 		view.setChipOpener(this::toggle);
 		render(state);
 		renderRows();
@@ -1376,17 +1375,18 @@ public final class PassesSheet {
 					(ViewGroup) shownChip.getParent(),
 					new Fade().setDuration(150));
 		}
-		ui.setChipSlot(!state.available
-				? null
-				: state.shown == null ? qualityChip : shownChip,
-				qualityChip, shownChip);
 		if (state.shown == null) {
-			ui.setShown("", false, 0);
+			lined = false;
 			// The next pass shown starts with the room for its name.
 			nameRoom = 120 * activity.getResources().getDisplayMetrics().density;
 		} else {
 			renderShownChip();
+			// The toolbar is laid out: no frame shows the wrong place.
+			if (state.shown != was.shown) {
+				fitShownChip();
+			}
 		}
+		placeShown();
 		int named = named(state);
 		if (state.shown != was.shown || state.paused != was.paused ||
 				named != named(was)) {
@@ -1880,12 +1880,8 @@ public final class PassesSheet {
 			} else if (row.kind() == RunningPasses.Kind.FIRST_FRAME) {
 				more = activity.getString(R.string.passes_first_frame);
 			} else {
-				more = facts != null ? PassFactLine.second(facts, words) : null;
-				// What the pass does, where nothing is worth more.
-				if (more == null) {
-					more = PassFactLine.does(row.draw(), row.pointSize(),
-							row.steps(), words);
-				}
+				more = PassFactLine.worth(facts, row.draw(), row.pointSize(),
+						row.steps(), words);
 			}
 			// Of a pass with several pictures, the line says which the facts
 			// are of, by its name.
@@ -1975,7 +1971,7 @@ public final class PassesSheet {
 		String name = line.fixed()
 				? activity.getString(R.string.passes_size_fixed)
 				: activity.getString(R.string.passes_size_chip,
-				PassFactLine.scale(line.scale()));
+				PassFactLine.scale(line.scale(), line.of()));
 		view.setText(pixels != null ? pixels : name);
 		// With the pass it is of and what it is, a menu button.
 		String spoken = pixels != null
@@ -2029,7 +2025,7 @@ public final class PassesSheet {
 				InputType.TYPE_CLASS_TEXT |
 						InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
 				new ShareRules.PassSize(line.file().toString(), state.quality,
-						view.maxTextureSize()));
+						view.maxTextureSize(), line.of()));
 	}
 
 	// Write the size, or go to the line where that cannot be done.
@@ -2079,14 +2075,13 @@ public final class PassesSheet {
 			current = is ? i : current;
 			var size = scale == null
 					? new RenderPlan.Size(line.width(), line.height())
-					: new RenderPlan.Target(scale, 0, 0, null, 0, null, 0, 1, 1,
-							null, row.file(), 0).size(render, Integer.MAX_VALUE)
-					.value();
+					: RenderPlan.Target.share(scale, line.of()).size(render);
 			items.add(1, i, i, scale == null
 					? activity.getString(R.string.passes_size,
 					size.width(), size.height())
 					: activity.getString(R.string.passes_size_choice,
-					PassFactLine.scale(scale), size.width(), size.height()))
+					PassFactLine.scale(scale, line.of()), size.width(),
+					size.height()))
 					.setChecked(is);
 		}
 		items.setGroupCheckable(1, true, true);
@@ -2254,84 +2249,117 @@ public final class PassesSheet {
 		};
 	}
 
+	// The pass shown, named by its chip or, without room there, by the
+	// line under the toolbar.
+	private void placeShown() {
+		String name = state.shown == null ? "" : state.shown.getFileName();
+		ui.setShown(name, lined);
+		ui.setChipSlot(!state.available
+				? null
+				: state.shown == null || lined ? qualityChip : shownChip,
+				qualityChip, shownChip);
+		if (lined) {
+			String text = activity.getString(R.string.passes_showing,
+					state.fit == null
+							? name
+							: activity.getString(R.string.passes_name_fit,
+									name));
+			FileNameView line = shownLine.findViewById(R.id.shown_line_text);
+			if (!text.equals(line.getName())) {
+				line.setName(text);
+				// Told when it comes, and when it names another.
+				ViewCompat.setAccessibilityPaneTitle(shownLine, text);
+			}
+		}
+		shownLine.setVisibility(lined ? View.VISIBLE : View.GONE);
+	}
+
+	// The button goes below the words where both do not fit one line.
+	private static boolean fitShownLine(@NonNull FittingLinearLayout line) {
+		FileNameView text = line.findViewById(R.id.shown_line_text);
+		String whole = text.getName();
+		if (whole == null) {
+			return false;
+		}
+		View button = line.findViewById(R.id.shown_line_output);
+		var params = (LinearLayout.LayoutParams) text.getLayoutParams();
+		float needs = text.getPaint().measureText(whole) +
+				text.getCompoundPaddingLeft() +
+				text.getCompoundPaddingRight() + 1 + params.leftMargin +
+				params.rightMargin;
+		var end = (LinearLayout.LayoutParams) button.getLayoutParams();
+		boolean below = needs > line.getMeasuredWidth() -
+				line.getPaddingLeft() - line.getPaddingRight() -
+				button.getMeasuredWidth() - end.leftMargin - end.rightMargin;
+		if (below == (line.getOrientation() == LinearLayout.VERTICAL)) {
+			return false;
+		}
+		line.setOrientation(below
+				? LinearLayout.VERTICAL
+				: LinearLayout.HORIZONTAL);
+		params.width = below ? ViewGroup.LayoutParams.MATCH_PARENT : 0;
+		params.weight = below ? 0 : 1;
+		return true;
+	}
+
 	// The name of the pass shown, cut in the middle at 120 dp; a pause
 	// mark before it while paused.
 	private void renderShownChip() {
 		String name = state.shown.getFileName();
 		var paint = shownChip.getPaint();
 		float most = nameRoom;
-		// Without room for the name the chip is its sign and ✕, and the
-		// bar's second line names the pass where it has the room.
-		String cut = most <= 0
-				? ""
-				: NameCut.cut(name, t -> paint.measureText(t) <= most);
-		shownChip.setText(most > 0 && state.fit != null
+		String cut = NameCut.cut(name, t -> paint.measureText(t) <= most);
+		shownChip.setText(state.fit != null
 				? activity.getString(R.string.passes_name_fit, cut)
 				: cut);
 		shownCut = cut;
-		// Sign and ✕ alone stand in the middle of a compact chip.
-		boolean bare = most <= 0;
-		shownChip.setTextStartPadding(bare ? 0 : textPadding[0]);
-		shownChip.setTextEndPadding(bare ? 0 : textPadding[1]);
-		shownChip.setChipStartPadding(bare ? bareStart : textPadding[2]);
-		ui.setShown(name, bare, bare ? paddingBack() : 0);
 		shownChip.setContentDescription(activity.getString(
 				R.string.passes_showing, name));
-		// Compact, the whole chip shows the output again, and says so.
-		if (bare) {
-			ViewCompat.replaceAccessibilityAction(shownChip,
-					AccessibilityNodeInfoCompat.AccessibilityActionCompat
-							.ACTION_CLICK,
-					activity.getString(R.string.passes_show_output), null);
-		} else {
-			ViewCompat.removeAccessibilityAction(shownChip,
-					AccessibilityNodeInfoCompat.ACTION_CLICK);
-		}
-	}
-
-	// The padding the compact chip takes back with a name.
-	private float paddingBack() {
-		return textPadding[0] + textPadding[1] + textPadding[2] - bareStart;
 	}
 
 	// Where the toolbar is crowded, things give way in this order: the
-	// second line at its end, but never into the frame rate before it;
-	// then the pass's name in the chip, in its middle, down to three
-	// characters and its ending; only then the title, at its end.
+	// second line at its end; then the pass's name in the chip, in its
+	// middle, down to three characters and its ending; then the chip, to
+	// the line under the toolbar; only then the title, at its end. Room is
+	// kept for a rate of three digits before the second line gives way;
+	// what stands there longer, as "on change", a long name may cut into.
+	// Whether the chip goes does not hang from what changes as one types:
+	// not the rate shown, a notice or the unsaved mark. The mark does
+	// count for how much of the name the chip shows.
 	private void fitShownChip() {
-		if (state.shown == null || shownChip.getVisibility() != View.VISIBLE ||
-				shownChip.getWidth() == 0) {
+		if (state.shown == null) {
+			return;
+		}
+		String name = state.shown.getFileName();
+		int most = ui.passChipRoom(name);
+		if (most <= 0) {
 			return;
 		}
 		float dp = activity.getResources().getDisplayMetrics().density;
 		var paint = shownChip.getPaint();
-		String name = state.shown.getFileName();
+		// Measured also while the line stands in its place.
+		int any = View.MeasureSpec.makeMeasureSpec(0,
+				View.MeasureSpec.UNSPECIFIED);
+		shownChip.measure(any, any);
 		// Everything of the chip but the name: padding, sign, ✕.
-		float chrome = shownChip.getWidth() - paint.measureText(shownCut);
-		if (shownCut.isEmpty()) {
-			// As it is with a name, so that the compact chip does not
-			// flip back.
-			chrome += paddingBack();
-		}
+		float chrome = shownChip.getMeasuredWidth() -
+				paint.measureText(shownCut);
 		String whole = title.getName();
 		float titleNeeds = whole == null ? 0 : title.getPaint()
 				.measureText(whole) + title.getCompoundPaddingLeft() +
 				title.getCompoundPaddingRight() + 1;
-		CharSequence line = subtitle.getText();
-		int dot = line == null ? -1 : line.toString().indexOf(" \u00b7 ");
-		float rateNeeds = dot < 0 ? 0 : subtitle.getPaint().measureText(
-				line.toString().substring(0, dot + 2)) + 1;
-		View column = (View) title.getParent();
-		float room = shownChip.getRight() - column.getLeft() -
-				Math.max(titleNeeds, rateNeeds) - chrome - 4 * dp;
+		float rateNeeds = subtitle.getPaint().measureText(
+				"000 fps \u00b7 ") + 1;
+		float room = most - Math.max(titleNeeds, rateNeeds) - chrome - 4 * dp;
 		String least = NameCut.least(name);
-		// Only the title's start kept, not even the least of the name fits:
-		// the chip is its ✕ alone.
-		boolean bare = shownChip.getRight() - column.getLeft() -
-				Math.max(ui.titleLeast(), rateNeeds) - chrome - 4 * dp <
-				paint.measureText(least);
-		room = bare ? 0 : Math.max(paint.measureText(least),
-				Math.min(120 * dp, room));
+		// Only the title's start kept, not even the least of the name fits.
+		boolean without = most - Math.max(ui.titleLeast(), rateNeeds) -
+				chrome - 4 * dp < paint.measureText(least);
+		room = Math.max(paint.measureText(least), Math.min(120 * dp, room));
+		if (without != lined) {
+			lined = without;
+			shownChip.post(this::placeShown);
+		}
 		if (Math.abs(room - nameRoom) > 1) {
 			nameRoom = room;
 			shownChip.post(() -> {

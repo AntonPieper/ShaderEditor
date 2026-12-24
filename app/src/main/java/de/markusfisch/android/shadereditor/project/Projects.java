@@ -1,16 +1,21 @@
 package de.markusfisch.android.shadereditor.project;
 
 import android.app.ActivityManager;
+import android.content.ContentResolver;
 import android.content.Context;
+import android.database.Cursor;
 import android.net.Uri;
 
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
+import android.provider.OpenableColumns;
 
 import androidx.core.util.Consumer;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -75,13 +80,20 @@ public final class Projects {
 	// The one queue every project of the process works on storage on.
 	private static final Executor QUEUE =
 			Executors.newSingleThreadExecutor();
+	// Reads what was chosen to be opened: a provider that does not answer
+	// holds up nothing else.
+	private static final Executor OPENING = Executors.newCachedThreadPool();
 	private static LiveProjects live;
 	private static Shelf shelf;
 	// Listed once a process under that name, until removed. On the queue.
 	private static String examplesId;
 	private static String examplesName;
+	// Whether what the process before left was removed. On the queue.
+	private static boolean swept;
 	// Once an opening of it told. Written on main.
 	private static volatile String libraryId;
+	// How many ZIPs this process read. On main.
+	private static int unzips;
 
 	// The file at path of the project with the session id; single: of a
 	// project of that one file.
@@ -188,6 +200,156 @@ public final class Projects {
 				SafProjects.keepGrant(context.getContentResolver(), uri,
 						resultFlags);
 				openNew(document, done);
+			}
+		});
+	}
+
+	/** The name of a ZIP as its provider says it, or null; zip: it is one. */
+	public record Named(String name, boolean zip) {
+	}
+
+	/** Tell uri by its first bytes, whatever its name. */
+	public void name(Uri uri, Callback<Named> done) {
+		OPENING.execute(() -> {
+			ContentResolver resolver = context.getContentResolver();
+			String name = name(resolver, uri);
+			boolean zip = false;
+			try (InputStream in = resolver.openInputStream(uri)) {
+				byte[] head = in != null
+						? DirectoryProjectFiles.head(in, 4)
+						: new byte[0];
+				zip = head.length == 4 && head[0] == 'P' &&
+						head[1] == 'K' && (head[2] == 3 && head[3] == 4 ||
+						head[2] == 5 && head[3] == 6);
+			} catch (IOException | RuntimeException e) {
+				// Who opens it is told why.
+			}
+			Named named = new Named(name, zip);
+			main.post(() -> done.done(named));
+		});
+	}
+
+	// As its provider says it, or null.
+	private static String name(ContentResolver resolver, Uri uri) {
+		try (Cursor cursor = resolver.query(uri, new String[]{
+				OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+			String name = cursor != null && cursor.moveToFirst()
+					? cursor.getString(0)
+					: null;
+			return name != null && !name.trim().isEmpty() ? name : null;
+		} catch (RuntimeException e) {
+			return null;
+		}
+	}
+
+	/**
+	 * Read the ZIP at uri, called name unless its provider says another,
+	 * which named gets, to {@link #unpack} it; done gets why it cannot be,
+	 * or null. {@link #discard} it in the end.
+	 */
+	public Unzip unzip(Uri uri, String name, String untitled,
+			Callback<String> named, Callback<String> done) {
+		File folder = new File(context.getCacheDir(), "unzip");
+		String own = Process.myPid() + "-";
+		Unzip zip = new Unzip(new File(folder, own + unzips++));
+		OPENING.execute(() -> {
+			File[] there = folder.listFiles();
+			for (File file : there != null ? there : new File[0]) {
+				if (!file.getName().startsWith(own)) {
+					// Of a process that ended.
+					Library.remove(file);
+				}
+			}
+			String problem = guarded(() -> {
+				String told = name(context.getContentResolver(), uri);
+				if (told != null) {
+					main.post(() -> named.done(told));
+				}
+				try (InputStream in = context.getContentResolver()
+						.openInputStream(uri)) {
+					return in != null
+							? zip.read(in, told != null ? told : name,
+									untitled)
+							: "the file cannot be opened";
+				} catch (IOException e) {
+					return "the file cannot be read: " + e.getMessage();
+				}
+			}, reason -> reason);
+			main.post(() -> done.done(problem));
+		});
+		return zip;
+	}
+
+	public void discard(Unzip zip) {
+		zip.cancel();
+		OPENING.execute(zip::discard);
+	}
+
+	/**
+	 * Write zip, once it was read, into a new folder of in, the root when
+	 * null, of the folder opened before with id. Each file is a storage
+	 * operation of its own, so nothing waits for all of them; written gets
+	 * how many there are.
+	 *
+	 * @param reserved names the new folder may not have
+	 */
+	public void unpack(Unzip zip, String id, ProjectPath in,
+			Collection<String> reserved, Callback<Integer> written,
+			Callback<Unzip.Result> done) {
+		boolean own = isLibrary(id);
+		QUEUE.execute(() -> {
+			Library library = own ? library() : null;
+			List<String> taken = new ArrayList<>(reserved);
+			// Unsaved text of a folder that is gone would be text of the
+			// new one.
+			String above = in != null ? in + "/" : "";
+			for (ProjectPath path : sessions.unsaved(id)) {
+				if (path.toString().startsWith(above)) {
+					taken.add(path.toString().substring(above.length())
+							.split("/")[0]);
+				}
+			}
+			step(zip.into(files(id), in, taken,
+					own ? library::enter : () -> null,
+					own ? qualities -> library.settings().adopt(qualities,
+							null) : null,
+					new Unzip.Unfinished(unfinished(), id)), written, done);
+		});
+	}
+
+	// On the queue; the next step waits its turn there.
+	private void step(Unzip.Writing writing, Callback<Integer> written,
+			Callback<Unzip.Result> done) {
+		Unzip.Result result = writing.step();
+		int count = writing.written();
+		main.post(() -> {
+			if (result != null) {
+				done.done(result);
+			} else {
+				written.done(count);
+			}
+		});
+		if (result == null) {
+			QUEUE.execute(() -> step(writing, written, done));
+		}
+	}
+
+	private File unfinished() {
+		return new File(context.getNoBackupFilesDir(), "unpacking");
+	}
+
+	/**
+	 * Remove what a process that ended left of a ZIP it unpacked. Before
+	 * this one unpacks any.
+	 */
+	public void sweepUnzips() {
+		QUEUE.execute(() -> {
+			if (!swept) {
+				swept = true;
+				guarded(() -> {
+					Unzip.Unfinished.sweep(unfinished(), this::files);
+					return null;
+				}, problem -> null);
 			}
 		});
 	}

@@ -92,7 +92,7 @@
 	<string name="enable_notification_listener">Für die Uniforms notificationCount und lastNotificationTime aktiviere den Benachrichtigungszugriff in den Einstellungen.</string>
 	<string name="go_to_settings">Zu den Einstellungen</string>
 	<string name="enable_notification_listener_title">Benachrichtigungszugriff aktivieren</string>
-	<string name="hide_native_suggestions">Tastaturvorschläge ausblenden</string>
+	<string name="hide_native_suggestions">Vorschläge ausblenden</string>
 	<string name="hide_native_suggestions_summary">Ausschalten, wenn das Tippen Probleme macht</string>
 
 	<!-- Preferences -->
@@ -399,6 +399,12 @@
 	<string name="nav_open_folder_more">Ordner öffnen…</string>
 	<string name="nav_open_file_more">Datei öffnen…</string>
 	<string name="nav_import_zip">Zip importieren…</string>
+	<string name="nav_unpack">%1$s entpacken</string>
+	<string name="nav_unpack_here">Hier entpacken</string>
+	<string name="nav_unpacking">Wird entpackt…</string>
+	<string name="nav_unpacking_files">Wird entpackt… %1$d / %2$d</string>
+	<string name="nav_not_unpacked">%1$s wurde nicht entpackt: %2$s</string>
+	<string name="nav_unpack_waits">%1$s wird noch entpackt</string>
 	<string name="nav_pop_up_menu">Kontextmenü</string>
 	<string name="nav_single_file">einzelne Datei</string>
 	<string name="nav_cannot_pick">Keine App auf diesem Gerät kann Dateien auswählen</string>
@@ -464,6 +470,14 @@
 	<string name="nav_search_none">Nichts gefunden zu „%1$s“</string>
 	<string name="nav_search_what">Durchsucht deine Shader und Entdecken: Namen, Ordner und Wörter wie rain, touch oder sound.</string>
 	<string name="nav_search_cut">Zu viele Dateien: Nur die nächstgelegenen wurden durchsucht</string>
+	<plurals name="nav_search_copies">
+		<item quantity="one">Auch in %d weiteren Shader</item>
+		<item quantity="other">Auch in %d weiteren Shadern</item>
+	</plurals>
+	<plurals name="nav_search_differ">
+		<item quantity="one">%d davon weicht ab</item>
+		<item quantity="other">%d davon weichen ab</item>
+	</plurals>
 	<plurals name="nav_search_unread">
 		<item quantity="one">%d Ordner ließ sich nicht lesen</item>
 		<item quantity="other">%d Ordner ließen sich nicht lesen</item>
@@ -501,10 +515,13 @@
 	<string name="nav_run_this_file">Diese Datei ausführen</string>
 	<string name="nav_new_file_here">Neue Datei hier</string>
 	<string name="nav_cannot_duplicate">%1$s lässt sich nicht duplizieren: %2$s</string>
-	<string name="nav_delete_folder">Der ganze Inhalt wird mitgelöscht. Das lässt sich nicht rückgängig machen.</string>
+	<string name="nav_delete_folder">Der ganze Inhalt wird mitgelöscht.</string>
+	<string name="nav_delete_no_undo">Das lässt sich nicht rückgängig machen.</string>
 	<string name="nav_used_by">%s läuft und verwendet diese Datei.</string>
 	<string name="nav_read_by">Verwendet von %s</string>
 	<string name="nav_read_by_more">Verwendet von %1$s und %2$d weiteren</string>
+	<string name="nav_reading_by">Es wird gesucht, welche Dateien diese verwenden…</string>
+	<string name="nav_read_by_nothing">Wird sonst nirgends verwendet.</string>
 	<string name="nav_read_by_unknown">Der Ordner ist zu groß, um die Nutzer dieser Datei zu suchen</string>
 	<string name="nav_cannot_rename">%1$s lässt sich nicht umbenennen: %2$s</string>
 	<string name="nav_cannot_move">%1$s lässt sich nicht verschieben: %2$s</string>
@@ -545,7 +562,7 @@
 	<string name="wallpaper_not_updated_runs">Nicht aktualisiert: Jetzt läuft %s</string>
 	<string name="library_not_moved_section">Nicht verschoben (%d)</string>
 	<string name="library_database_section">Datenbank (%d)</string>
-	<string name="move_database">Datenbank-Shader in Dateien verschieben</string>
+	<string name="move_database">Aus Datenbank in Dateien verschieben</string>
 	<string name="move_database_summary">Beim nächsten Start. Wenn aus, bleiben sie Einträge nach den Dateien der Bibliothek</string>
 	<string name="library_not_moved_line">Nicht verschoben</string>
 	<plurals name="nav_delete_unsaved">
@@ -725,6 +742,7 @@
 	<string name="passes_paused">pausiert</string>
 	<string name="passes_on_change">bei Änderung</string>
 	<string name="passes_showing">Zeigt %1$s</string>
+	<string name="passes_back_to_output">Ausgabe zeigen</string>
 	<string name="passes_show_output">Wieder die Ausgabe zeigen</string>
 	<string name="passes_error_line">Fehler in Zeile %1$d</string>
 	<string name="passes_warning_line">Warnung in Zeile %1$d</string>
@@ -856,7 +874,7 @@
 	<string name="find_next">Nächster Treffer</string>
 	<string name="find_count">%1$d/%2$s</string>
 	<string name="find_many">9999+</string>
-	<string name="match_case">Groß/Klein beachten</string>
+	<string name="match_case">Groß/Klein</string>
 	<string name="whole_word">Ganzes Wort</string>
 	<string name="replace">Ersetzen</string>
 	<string name="replace_with">Ersetzen durch</string>
@@ -948,7 +966,14 @@
 	<string name="markdown_show_text">Text zeigen</string>
 	<string name="share_missing">Ohne das Fehlende teilen?</string>
 	<string name="share_missing_message">Fehlt oder lässt sich nicht senden:\n\n%s</string>
+	<string name="share_unticked_message">Nicht angehakt, aber ein angehakter Shader liest es:\n\n%s</string>
 	<string name="share_anyway">Trotzdem teilen</string>
+	<string name="nav_share_more">Teilen…</string>
+	<string name="share_more_files">Weitere Dateien mitgeben</string>
+	<string name="share_named">%1$s teilen</string>
+	<string name="share_needed">Benötigt von %1$s</string>
+	<string name="share_not_there">Fehlt oder lässt sich nicht senden</string>
+	<string name="share_too_much">Wähle weniger aus: höchstens %1$s und %2$d Dateien lassen sich senden.</string>
 	<string name="not_shared">Nicht geteilt: %s</string>
 	<string name="full_screen">Vollbild</string>
 	<string name="full_screen_end">Vollbild beenden</string>
@@ -1030,6 +1055,40 @@
 	<string name="library_remove">Entfernen</string>
 	<string name="library_included">Eingebunden von %1$s</string>
 	<string name="library_stays">Der kleine Shader zum Ausprobieren. Bleibt hier</string>
+	<string name="library_copied_from">Kopie meiner Bibliothek %1$s</string>
+	<string name="library_compare">Mit meiner Bibliothek vergleichen</string>
+	<string name="library_same">%1$s ist gleich wie in meiner Bibliothek</string>
+	<string name="library_differs">%1$s ist nicht gleich</string>
+	<string name="library_put">%2$s aus %1$s in meine Bibliothek übernehmen</string>
+	<string name="library_take">%1$s aus meiner Bibliothek in %2$s übernehmen</string>
+	<string name="library_put_now">In die Bibliothek übernehmen</string>
+	<string name="library_take_now">In %1$s übernehmen</string>
+	<string name="library_changed">Geändert: %1$s</string>
+	<string name="library_changed_unknown">Unbekannt, wann es geändert wurde</string>
+	<string name="library_nothing_to_do">Dort ist nichts zu ändern</string>
+	<string name="library_calls">Was deine Dateien nutzen</string>
+	<string name="library_call_gone">%1$s gibt es nicht mehr</string>
+	<string name="library_call_moved">%1$s ist jetzt in %2$s</string>
+	<string name="library_call_changed">%1$s nimmt oder liefert etwas anderes</string>
+	<string name="library_call_fits">noch da, wird gleich benutzt</string>
+	<string name="library_unread">Nicht prüfbar: %1$s</string>
+	<string name="library_changes_in">Was sich in %1$s ändert</string>
+	<string name="library_file_changes">ändert sich</string>
+	<string name="library_file_new">neu</string>
+	<string name="library_file_goes">fällt weg</string>
+	<string name="library_keep">Die alten Dateien auch behalten</string>
+	<string name="library_keep_in">als %1$s</string>
+	<string name="library_where">Wo ist %1$s jetzt?</string>
+	<string name="library_moved_away">Es wurde aus %1$s kopiert. Diesen Ordner gibt es nicht mehr.\n\nDie Kopie von %2$s bleibt und funktioniert.</string>
+	<string name="library_choose_folder">Ordner wählen</string>
+	<string name="library_cannot_compare">%1$s lässt sich nicht vergleichen: %2$s</string>
+	<string name="library_not_updated">%1$s bleibt, wie es war: %2$s</string>
+	<string name="library_updated">%1$s aktualisiert</string>
+	<string name="library_not_put_back">Nicht rückgängig, seither geändert: %1$s</string>
+	<string name="library_cut_off">Ein Update oder sein Rückgängigmachen brach mittendrin ab: Manche Dateien sind alt, manche neu.</string>
+	<string name="library_call_twice">%1$s hast du auch, und in %2$s ist es neu</string>
+	<string name="library_comparing">%1$s wird verglichen…</string>
+	<string name="library_half">%1$s wurde nur zum Teil geändert: %2$s</string>
 	<string name="nav_update">Update</string>
 	<string name="nav_updated">%1$s wurde aktualisiert</string>
 	<string name="nav_previous_version">Vorige Version</string>

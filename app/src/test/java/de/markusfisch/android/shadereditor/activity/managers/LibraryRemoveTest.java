@@ -151,6 +151,11 @@ public class LibraryRemoveTest {
 					}
 
 					@Override
+					public void share(@NonNull String key,
+							@NonNull ProjectPath folder) {
+					}
+
+					@Override
 					public void changed(@NonNull String key,
 							@NonNull ProjectPath path) {
 						changed[0] = true;
@@ -174,12 +179,17 @@ public class LibraryRemoveTest {
 						told.add(message);
 					}
 				});
+		holds.onOffer(actions::sayOffered);
 	}
 
 	private AlertDialog asked() {
 		actions.remove(projects.libraryKey(), project, NOISE);
-		until(() -> ShadowDialog.getLatestDialog() != null);
-		return (AlertDialog) ShadowDialog.getLatestDialog();
+		AlertDialog question = (AlertDialog) ShadowDialog.getLatestDialog();
+		View delete = question.getButton(DialogInterface.BUTTON_POSITIVE);
+		until(delete::isEnabled);
+		// The wallpaper is asked first.
+		until(() -> message(question).contains("main.frag"));
+		return question;
 	}
 
 	private static String message(AlertDialog question) {
@@ -209,16 +219,17 @@ public class LibraryRemoveTest {
 	}
 
 	@Test
-	public void itAsksNamingWhoIncludesItAndDeletesForGood() {
+	public void itAsksNamingWhoIncludesItAndDeletesItWithUndo() {
 		open();
 		AlertDialog question = asked();
 		String asked = message(question);
-		assertTrue(asked, asked.contains("cannot be undone") &&
+		assertFalse(asked, asked.contains("cannot be undone"));
+		assertTrue(asked,
 				asked.contains("line 1 of main.frag") &&
 				asked.contains("line 1 of glow.glsl"));
 		question.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
 		until(() -> changed[0]);
-		assertEquals(List.of(), told);
+		assertEquals(List.of("noise deleted"), told);
 		assertNull(read("Sun/lib/noise/noise.glsl"));
 		assertNull(read("Sun/lib/noise/.notes"));
 		assertNull(read("Sun/lib/noise/deep/more.glsl"));
@@ -244,7 +255,7 @@ public class LibraryRemoveTest {
 		String asked = message(asked());
 
 		assertTrue(asked, asked.contains(activity.getString(
-				R.string.delete_is_wallpaper)) &&
+				R.string.delete_is_wallpaper) + "\n\n") &&
 				asked.contains("line 1 of main.frag"));
 	}
 

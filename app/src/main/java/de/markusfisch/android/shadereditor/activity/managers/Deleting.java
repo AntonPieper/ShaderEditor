@@ -43,11 +43,13 @@ final class Deleting {
 		// The editor lets its project go with the file, before it answers.
 		holds.hold(project);
 		project.delete(path, discard, moved -> {
-			holds.release(project);
 			if (!(moved instanceof OpenProject.Unsaved unsaved)) {
+				// Before the project may close: done may let its Undo go.
 				done.done(moved);
+				holds.release(project);
 				return;
 			}
+			holds.release(project);
 			List<String> names = new ArrayList<>();
 			for (ProjectPath file : unsaved.texts().keySet()) {
 				names.add(file.toString());
