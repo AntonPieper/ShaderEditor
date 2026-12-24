@@ -6,6 +6,7 @@ import android.os.Looper;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -46,6 +47,7 @@ final class DrawerGit implements GitDrawer {
 	final File library;
 	final AccessScreen access;
 	final CloneScreen clone;
+	final CommitSheet commit;
 	final PullMessage pull;
 	final RepoLines lines;
 
@@ -69,6 +71,7 @@ final class DrawerGit implements GitDrawer {
 		library = UserFilesProvider.getUserFilesDir(activity);
 		access = new AccessScreen(this);
 		clone = new CloneScreen(this);
+		commit = new CommitSheet(this);
 		pull = new PullMessage(this);
 		lines = new RepoLines(this);
 	}
@@ -79,20 +82,28 @@ final class DrawerGit implements GitDrawer {
 	}
 
 	@Override
-	public void addPull(@NonNull Menu menu, @Nullable String path,
+	public void addActions(@NonNull Menu menu, @Nullable String path,
 			@NonNull Level level) {
 		String repository = lines.repository(path, level);
 		if (repository == null) {
 			return;
 		}
-		// Above a choice, a group of its own.
-		MenuItem item = menu.add(path != null ? Menu.NONE : 2,
-				R.string.git_pull, Menu.NONE, R.string.git_pull);
-		if (path != null) {
-			item.setIcon(R.drawable.ic_git_pull);
+		add(menu, path != null, R.string.git_commit_more,
+				R.drawable.ic_git_commit, () -> commit.start(repository));
+		add(menu, path != null, R.string.git_pull, R.drawable.ic_git_pull,
+				() -> pull.start(repository));
+	}
+
+	// Above a choice, in a group of its own, and there without a picture.
+	private static void add(Menu menu, boolean ofRow, int title, int icon,
+			Runnable action) {
+		MenuItem item = menu.add(ofRow ? Menu.NONE : 2, title, Menu.NONE,
+				title);
+		if (ofRow) {
+			item.setIcon(icon);
 		}
 		item.setOnMenuItemClickListener(chosen -> {
-			pull.start(repository);
+			action.run();
 			return true;
 		});
 	}
@@ -100,8 +111,8 @@ final class DrawerGit implements GitDrawer {
 	@NonNull
 	@Override
 	public Listing decorate(@NonNull Level level, @NonNull Listing listing,
-			@NonNull View line) {
-		return lines.decorate(level, listing, line);
+			@NonNull View line, @NonNull TextView action) {
+		return lines.decorate(level, listing, line, action);
 	}
 
 	@Override
@@ -111,6 +122,7 @@ final class DrawerGit implements GitDrawer {
 		}
 		access.destroy();
 		clone.destroy();
+		commit.destroy();
 		pull.destroy();
 	}
 
@@ -120,6 +132,7 @@ final class DrawerGit implements GitDrawer {
 				!activity.isDestroyed()) {
 			access.show();
 			clone.showClone();
+			commit.show();
 			pull.show();
 		}
 	}
