@@ -33,6 +33,8 @@ import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.activity.MainActivity;
@@ -340,6 +342,61 @@ public class AlwaysSavesTest {
 		until("it is saved", () -> !file().isModified());
 		assertTrue(read("main.frag").startsWith(
 				"const float a = 1.5;\nconst float b = 2.5;\n"));
+	}
+
+	@Test
+	public void aFailedTuningOfAFileIsSavedAsDone() {
+		failsTuning("main.frag", "nowhere.glsl", "2.5", "2.5");
+	}
+
+	// The file it reads fails, and what stands in the field is no number.
+	@Test
+	public void aFailedTuningInAProjectIsSavedAsDone() throws IOException {
+		write("Water/part.glsl", "#include \"nowhere.glsl\"\n");
+		open("Water/w.frag");
+		failsTuning("Water/w.frag", "part.glsl", "-", "2.0");
+	}
+
+	private void failsTuning(String name, String include, String typed,
+			String second) {
+		String before = "#include \"" + include + "\"\nconst float a = ";
+		type(before + "1.0;\nconst float b = 2.0;\n");
+		pause(() -> !file().isModified());
+		String saved = read(name);
+
+		CountDownLatch builds = new CountDownLatch(1);
+		ReflectionHelpers.<Executor>getField(file().getProject(),
+				"anyWorker").execute(() -> {
+			try {
+				builds.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		});
+		TuningSession session = tune(1, 17);
+		session.set("1.5");
+		assertNotNull(session.move(document().text().offsetOf(2, 17)));
+		TextView field = screen.get().findViewById(R.id.tuning_value);
+		field.setText(typed);
+		// The pause goes by while it is tuned: nothing else would save.
+		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+				Duration.ofSeconds(6));
+		assertTrue(files().isTuning() && file().isModified());
+
+		builds.countDown();
+		until("it failed", () -> !files().isTuning());
+		assertEquals(before + "1.5;\nconst float b = " + second + ";\n" +
+				CODE, document().text().toString());
+		until("it is saved", () -> !file().isModified());
+		assertEquals(document().text().toString(), read(name));
+
+		// A step for each number that was written.
+		for (int step = second.equals("2.0") ? 1 : 2; step-- > 0; ) {
+			assertFalse(document().text().toString().equals(saved));
+			document().undo();
+		}
+		pause(() -> !file().isModified());
+		assertEquals(saved, read(name));
 	}
 
 	private void type(String text) {

@@ -948,12 +948,18 @@ public final class ProjectFileManager {
 			return;
 		}
 		session.end(keep);
+		tuningEnded(session, List.of());
+	}
+
+	/** The session ended, by itself where errors say why. */
+	void tuningEnded(@NonNull TuningSession session,
+			@NonNull List<ProjectDiagnostic> errors) {
 		ProjectFile shown = file;
 		tunedDocument = shown != null
 				? shown.getProject().document(shown.getPath())
 				: null;
 		tunedStates = session.states();
-		listener.onTuningEnded(List.of());
+		listener.onTuningEnded(errors);
 		if (shown != null) {
 			shown.savePaused();
 		}
