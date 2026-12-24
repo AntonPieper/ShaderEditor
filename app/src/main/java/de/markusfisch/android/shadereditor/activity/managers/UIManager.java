@@ -1148,10 +1148,7 @@ public class UIManager implements Frame, MainMenuManager.Away {
 		subtitleView.setCompoundDrawablesRelative(null, null, arrow, null);
 	}
 
-	/**
-	 * Whether the text of the file shown cannot change the picture: it
-	 * stands on an opaque ground while it is shown.
-	 */
+	@Override
 	public void setOpaqueText(boolean opaque) {
 		if (opaque != opaqueText) {
 			opaqueText = opaque;
