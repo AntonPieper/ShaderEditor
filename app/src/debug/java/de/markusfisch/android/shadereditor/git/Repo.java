@@ -24,13 +24,17 @@ import org.eclipse.jgit.lib.FileMode;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.ProgressMonitor;
 import org.eclipse.jgit.lib.Ref;
+import org.eclipse.jgit.lib.RefUpdate;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.lib.RepositoryBuilder;
 import org.eclipse.jgit.lib.RepositoryState;
 import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.transport.PushResult;
+import org.eclipse.jgit.transport.RefSpec;
 import org.eclipse.jgit.transport.RemoteConfig;
+import org.eclipse.jgit.transport.RemoteRefUpdate;
 import org.eclipse.jgit.transport.TrackingRefUpdate;
 import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.treewalk.EmptyTreeIterator;
@@ -69,10 +73,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import javax.net.ssl.SSLException;
 
 /**
- * Clone and pull over JGit, without Android. Network calls block; what
+ * Clone, pull and push over JGit, without Android. Network calls block; what
  * changes a folder somebody sees ({@link #place}, {@link #merge}) is for
- * the queue of the projects. Clone and pull stand in one class on purpose:
- * they share failures and progress, and two would only be longer.
+ * the queue of the projects. They stand in one class on purpose: they share
+ * failures and progress, and several would only be longer.
  */
 @RequiresApi(26)
 public final class Repo {
@@ -81,9 +85,13 @@ public final class Repo {
 	public enum Problem {
 		NO_REPOSITORY, UNREACHABLE, BROKEN, NO_STORAGE, CANCELLED, MERGE_OPEN,
 		CHANGED,
-		// These four, and NO_REPOSITORY over ssh, come with the ssh that is
+		// The remote has commits that are not here; in PARTED this phone has
+		// some too that are not there. The message is who the remote is.
+		BEHIND, PARTED,
+		// These five, and NO_REPOSITORY over ssh, come with the ssh that is
 		// asked about.
-		KEY_NEW, KEY_UNKNOWN, HOST_UNKNOWN, HOST_CHANGED,
+		KEY_NEW, KEY_UNKNOWN, KEY_READ_ONLY, HOST_UNKNOWN,
+		HOST_CHANGED,
 		OTHER
 	}
 
@@ -114,13 +122,20 @@ public final class Repo {
 	public record Pulled(int files, List<String> changed) {
 	}
 
+	/**
+	 * What a push did: whether branch moved there, and how many commits went
+	 * that no other branch had.
+	 */
+	public record Pushed(boolean moved, int commits, String branch) {
+	}
+
 	/** Where clones are made, hidden, until they are whole. */
 	static final String STAGING = ".cloning";
 	// In a repository's folder, the commit a pull has yet to reach.
 	static final String PULLING = "PULLING";
 	// The trees of a pull's walk.
 	private static final int HEAD = 0, TARGET = 1, DISK = 2, INDEX = 3;
-	// By a repository's folder, held while it is fetched into.
+	// By a repository's folder, held while it is fetched into or pushed.
 	private static final Map<File, Object> FETCHING = new ConcurrentHashMap<>();
 
 	private static final int TIMEOUT_SECONDS = 30;
@@ -280,6 +295,172 @@ public final class Repo {
 		}
 	}
 
+	/**
+	 * Push the branch of the repository at folder to its remote, never by
+	 * force.
+	 */
+	public static Pushed push(File folder, Progress progress) throws Failure {
+		Monitor monitor = new Monitor(progress);
+		Ssh ssh = null;
+		synchronized (FETCHING.computeIfAbsent(folder, f -> new Object())) {
+			try (Git git = Git.open(folder)) {
+				Repository repository = git.getRepository();
+				String full = repository.getFullBranch();
+				if (full == null || !full.startsWith(Constants.R_HEADS)) {
+					throw new IOException("HEAD is on no branch");
+				}
+				String branch = repository.getBranch();
+				ObjectId head = repository.resolve(Constants.HEAD);
+				if (head == null) {
+					return new Pushed(false, 0, branch);
+				}
+				unlock(repository.getDirectory(), false);
+				String url = pushAddress(repository);
+				ssh = Ssh.of(url);
+				String merges = repository.getConfig().getString(
+						ConfigConstants.CONFIG_BRANCH_SECTION, branch,
+						ConfigConstants.CONFIG_KEY_MERGE);
+				String to = merges != null ? merges : full;
+				int commits = Changes.waiting(repository, head);
+				boolean moved = false;
+				// To the address, not to the remote by its name: then JGit
+				// would note itself what is there now, and make the folders
+				// for it anew where this one was deleted meanwhile.
+				for (PushResult result : git.push().setRemote(url)
+						.setRefSpecs(new RefSpec(head.name() + ":" + to))
+						.setProgressMonitor(monitor)
+						.setTimeout(TIMEOUT_SECONDS)
+						.setTransportConfigCallback(ssh).call()) {
+					for (RemoteRefUpdate update : result.getRemoteUpdates()) {
+						switch (update.getStatus()) {
+							case OK -> moved = true;
+							case UP_TO_DATE -> {
+							}
+							case REJECTED_NONFASTFORWARD -> throw new Failure(
+									hasOwn(repository, head)
+											? Problem.PARTED
+											: Problem.BEHIND,
+									new IOException(there(repository)));
+							default -> throw new Failure(Problem.OTHER,
+									new IOException(update.getMessage() != null
+											? update.getMessage()
+											: update.getStatus().name()));
+						}
+					}
+				}
+				if (new File(repository.getDirectory(), Constants.HEAD)
+						.isFile()) {
+					note(repository, to, head);
+					if (merges == null) {
+						// The first push of a repository cloned empty.
+						track(repository, branch);
+					}
+				}
+				return new Pushed(moved, moved ? commits : 0, branch);
+			} catch (IOException | GitAPIException | URISyntaxException |
+					RuntimeException | OutOfMemoryError e) {
+				Failure failure = failure(e, monitor, ssh);
+				throw failure.problem == Problem.NO_REPOSITORY && ssh != null
+						? refused(failure, monitor, ssh)
+						: failure;
+			}
+		}
+	}
+
+	// Why the host took no push. To JGit every refusal is a repository that is
+	// not there, and so is a connection lost at that moment.
+	private static Failure refused(Failure failure, Monitor monitor,
+			Ssh ssh) {
+		try {
+			String words = ssh.refusal(TIMEOUT_SECONDS);
+			// GitHub's, of a deploy key without write access.
+			if (words.contains("marked as read only")) {
+				return new Failure(Problem.KEY_READ_ONLY, failure, ssh);
+			}
+			Git.lsRemoteRepository().setRemote(ssh.address.url())
+					.setTimeout(TIMEOUT_SECONDS)
+					.setTransportConfigCallback(ssh).call();
+			return words.isEmpty()
+					? new Failure(Problem.BROKEN, failure)
+					: new Failure(Problem.OTHER, new IOException(words));
+		} catch (IOException | GitAPIException | RuntimeException e) {
+			Failure now = failure(e, monitor, ssh);
+			return now.problem == Problem.NO_REPOSITORY ? failure : now;
+		}
+	}
+
+	// Whether this phone has commits its remote had not when it was last
+	// asked.
+	private static boolean hasOwn(Repository repository, ObjectId head)
+			throws IOException {
+		Ref upstream = upstream(repository, head);
+		if (upstream == null) {
+			return true;
+		}
+		try (RevWalk walk = new RevWalk(repository)) {
+			return !walk.isMergedInto(walk.parseCommit(head),
+					walk.parseCommit(upstream.getObjectId()));
+		}
+	}
+
+	// The host of the remote, by the name people know it by.
+	private static String there(Repository repository) {
+		String url = remote(repository.getWorkTree());
+		try {
+			return url != null
+					? Address.of(url).forge()
+					: Constants.DEFAULT_REMOTE_NAME;
+		} catch (Address.Refused e) {
+			return Constants.DEFAULT_REMOTE_NAME;
+		}
+	}
+
+	// The remote's branch is at id now. Where that cannot be written, the
+	// next fetch or push does it.
+	private static void note(Repository repository, String branch,
+			ObjectId id) throws IOException, URISyntaxException {
+		for (RefSpec spec : new RemoteConfig(repository.getConfig(),
+				Constants.DEFAULT_REMOTE_NAME).getFetchRefSpecs()) {
+			if (spec.matchSource(branch) && spec.getDestination() != null) {
+				RefUpdate update = repository.updateRef(
+						spec.expandFromSource(branch).getDestination());
+				update.setNewObjectId(id);
+				update.setForceUpdate(true);
+				update.setRefLogMessage("push", false);
+				update.update();
+			}
+		}
+	}
+
+	// Where the repository is pushed to. Only a key signs in, so what is
+	// cloned over https gets Git's own pushurl over ssh beside its url, from
+	// which it is fetched as before.
+	private static String pushAddress(Repository repository)
+			throws IOException, URISyntaxException {
+		StoredConfig config = repository.getConfig();
+		RemoteConfig remote = new RemoteConfig(config,
+				Constants.DEFAULT_REMOTE_NAME);
+		List<URIish> there = !remote.getPushURIs().isEmpty()
+				? remote.getPushURIs()
+				: remote.getURIs();
+		if (there.isEmpty()) {
+			throw new IOException("no remote");
+		}
+		String url = there.get(0).toString();
+		try {
+			Address address = Address.of(url);
+			if (!address.ssh()) {
+				url = address.overSsh().url();
+				config.setString(ConfigConstants.CONFIG_REMOTE_SECTION,
+						Constants.DEFAULT_REMOTE_NAME, "pushurl", url);
+				config.save();
+			}
+		} catch (Address.Refused e) {
+			// As it is, then: JGit says what is wrong with it.
+		}
+		return url;
+	}
+
 	// The locks an ended process left. No fetch or merge of this one runs: a
 	// merge is not cancelled, so no Pull comes after it before it ends. A
 	// commit may run, and lose its locks: then it is refused, or the index
@@ -388,8 +569,8 @@ public final class Repo {
 					return List.of();
 				}
 				if (!walk.isMergedInto(from, to)) {
-					throw new IOException(
-							"the history there is another one now");
+					throw new Failure(Problem.PARTED,
+							new IOException(there(repository)));
 				}
 			}
 		}
@@ -528,7 +709,11 @@ public final class Repo {
 			throws IOException {
 		String tracked = new BranchConfig(repository.getConfig(),
 				repository.getBranch()).getTrackingBranch();
-		Ref ref = tracked != null ? repository.exactRef(tracked) : null;
+		// Without one named, as in a clone of an empty repository, the one of
+		// its name.
+		Ref ref = repository.exactRef(tracked != null ? tracked
+				: Constants.R_REMOTES + Constants.DEFAULT_REMOTE_NAME + "/" +
+						repository.getBranch());
 		if (ref == null && head == null) {
 			List<Ref> there = repository.getRefDatabase().getRefsByPrefix(
 					Constants.R_REMOTES + Constants.DEFAULT_REMOTE_NAME + "/");
@@ -552,6 +737,11 @@ public final class Repo {
 	private static void follow(Repository repository, String branch)
 			throws IOException {
 		repository.updateRef(Constants.HEAD).link(Constants.R_HEADS + branch);
+		track(repository, branch);
+	}
+
+	private static void track(Repository repository, String branch)
+			throws IOException {
 		StoredConfig config = repository.getConfig();
 		config.setString(ConfigConstants.CONFIG_BRANCH_SECTION, branch,
 				ConfigConstants.CONFIG_KEY_REMOTE,
@@ -615,12 +805,15 @@ public final class Repo {
 			if (cause instanceof OutOfMemoryError ||
 					cause instanceof InvalidPathException ||
 					cause instanceof CorruptObjectException ||
-					cause instanceof DirCacheNameConflictException) {
+					cause instanceof DirCacheNameConflictException ||
+					// Nor what the server could not store.
+					String.valueOf(cause.getMessage())
+							.contains("on the remote end")) {
 				return new Failure(Problem.OTHER, e);
 			}
 		}
-		// The server answered and sent objects: it broke on the way.
-		if (monitor.receiving) {
+		// Objects came or went: it broke on the way.
+		if (monitor.transferring) {
 			return new Failure(Problem.BROKEN, e);
 		}
 		for (Throwable cause = e; cause != null; cause = cause.getCause()) {
@@ -694,7 +887,7 @@ public final class Repo {
 	// JGit's tasks by their titles, as git says them.
 	private static final class Monitor implements ProgressMonitor {
 		private final Progress progress;
-		private boolean receiving;
+		private boolean transferring;
 		private Step step;
 		private int done;
 		private int total;
@@ -714,9 +907,8 @@ public final class Repo {
 					: title.startsWith("Checking out") ? Step.CHECKING_OUT
 					: null;
 			// Checking out, all of it has come.
-			receiving = step == Step.CHECKING_OUT
-					? false
-					: receiving || step != null;
+			transferring = step != Step.CHECKING_OUT && (transferring ||
+					step != null || title.startsWith("Writing"));
 			done = 0;
 			total = totalWork;
 			tell();

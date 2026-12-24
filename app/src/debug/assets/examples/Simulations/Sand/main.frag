@@ -6,7 +6,7 @@ precision mediump float;
 
 // Sand that falls, piles up and runs to the side the phone is tilted to.
 // Draw with a finger to pour more. fall.frag moves the grains, four
-// steps a frame; this file draws them. Change the five colours first.
+// steps a frame; this file draws them. Change the colours, or Adjust.
 #pragma se input "fall.frag"
 uniform sampler2D grains;
 
@@ -14,6 +14,7 @@ uniform sampler2D grains;
 
 uniform vec2 resolution; // size of the screen in pixels
 
+#pragma se control "Background"
 const vec3 AIR = vec3(0.93, 0.89, 0.82);
 
 vec3 colour(float i) {

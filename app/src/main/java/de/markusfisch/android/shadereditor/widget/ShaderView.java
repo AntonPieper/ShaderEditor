@@ -79,6 +79,8 @@ public class ShaderView extends GLSurfaceView {
 	private int contextVersion = 2;
 	private int requestedRenderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY;
 	private boolean paused;
+	// Nothing of the picture is in sight, so it stands as if paused.
+	private boolean unseen;
 	// Frames a second, 0 for as fast as the screen: what the user chose,
 	// and what the file that runs says.
 	private int frameRateLimit;
@@ -223,7 +225,7 @@ public class ShaderView extends GLSurfaceView {
 	}
 
 	private boolean isPlaying() {
-		return !paused && resumed && attached;
+		return !stopped() && resumed && attached;
 	}
 
 	/**
@@ -328,7 +330,21 @@ public class ShaderView extends GLSurfaceView {
 	public void setPaused(boolean paused) {
 		this.paused = paused;
 		applyRenderMode();
-		engine.setPaused(paused);
+		engine.setPaused(stopped());
+	}
+
+	// Whether something opaque hides the whole picture: it does not run
+	// then, and goes on from there once seen, also if paused stayed.
+	public void setUnseen(boolean unseen) {
+		if (this.unseen != unseen) {
+			this.unseen = unseen;
+			applyRenderMode();
+			engine.setPaused(stopped());
+		}
+	}
+
+	private boolean stopped() {
+		return paused || unseen;
 	}
 
 	// While paused: see ShaderEngine.step().
@@ -350,14 +366,14 @@ public class ShaderView extends GLSurfaceView {
 
 	private void applyRenderMode() {
 		int limit = limit(frameRateLimit, fileLimit);
-		super.setRenderMode(renderMode(paused, limit, requestedRenderMode,
+		super.setRenderMode(renderMode(stopped(), limit, requestedRenderMode,
 				rests));
 		if (rests && isPlaying()) {
 			return;
 		}
 		// Play and a return draw a frame, which says when the next is due.
 		main.removeCallbacks(frameDue);
-		boolean pace = !rests && paces(paused, limit, requestedRenderMode,
+		boolean pace = !rests && paces(stopped(), limit, requestedRenderMode,
 				resumed, attached);
 		if (!pace) {
 			stopPacing();

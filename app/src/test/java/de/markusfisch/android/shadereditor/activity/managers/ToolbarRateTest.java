@@ -57,7 +57,7 @@ public class ToolbarRateTest {
 		activity.getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 		View chip = activity.findViewById(R.id.quality);
 		ui.setChipSlot(chip, chip);
-		ui.setToolbarTitle("main.frag", folder, shorter, false);
+		ui.showOpen("main.frag", folder, shorter, false);
 		activity.findViewById(R.id.show_errors).setVisibility(View.VISIBLE);
 		ui.setPicture(passShown, passes, false);
 		ui.setFrameRate("60 fps");

@@ -420,7 +420,7 @@ final class Changes {
 	}
 
 	// The commits of head that no branch of a remote has.
-	private static int waiting(Repository repository, ObjectId head)
+	static int waiting(Repository repository, ObjectId head)
 			throws IOException {
 		if (head == null || repository.getRemoteNames().isEmpty()) {
 			return 0;
