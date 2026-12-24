@@ -39,6 +39,10 @@ import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 public final class SheetContent {
 	/** What is open, as the screen that has it tells. */
 	public interface Subject {
+		/** Which it is: equal for the same alone; null for none. */
+		@Nullable
+		Object id();
+
 		/** The name of its folder, null where it has none to show. */
 		@Nullable
 		String folder();
@@ -104,6 +108,11 @@ public final class SheetContent {
 
 	void setOnSeen(@NonNull Consumer<Projects.Seen> seen) {
 		onSeen = seen;
+	}
+
+	@Nullable
+	Object id() {
+		return subject != null ? subject.id() : null;
 	}
 
 	/** Ask what is offered now. */

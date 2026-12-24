@@ -13,7 +13,9 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.button.MaterialButton;
 
@@ -35,7 +37,10 @@ public final class TypingTools {
 		void add();
 	}
 
+	static final float PALE = .38f;
+
 	private final View row;
+	private final TappedKey tapped;
 	private final View undo;
 	private final View more;
 	private final View divider;
@@ -44,6 +49,8 @@ public final class TypingTools {
 	private final View named;
 	private final ViewGroup namedRow;
 	private final View code;
+	private final View state;
+	private boolean hasState;
 	@Nullable
 	private MainMenuManager.EditorActions edits;
 	@Nullable
@@ -55,8 +62,9 @@ public final class TypingTools {
 	@Nullable
 	private PopupWindow list;
 
-	TypingTools(@NonNull View row) {
+	TypingTools(@NonNull View row, @NonNull TappedKey tapped) {
 		this.row = row;
+		this.tapped = tapped;
 		undo = row.findViewById(R.id.tool_undo);
 		more = row.findViewById(R.id.tool_more);
 		divider = row.findViewById(R.id.tool_divider);
@@ -66,7 +74,7 @@ public final class TypingTools {
 		namedRow = row.findViewById(R.id.named_tools_row);
 		code = row.findViewById(R.id.tool_code);
 		// All of the row's height is for its text, which grows.
-		View state = row.findViewById(R.id.tool_state);
+		state = row.findViewById(R.id.tool_state);
 		state.setPadding(state.getPaddingLeft(), 0,
 				state.getPaddingRight(), 0);
 		for (View tool : new View[]{undo, more, redo}) {
@@ -83,10 +91,7 @@ public final class TypingTools {
 			edits.onUndo();
 			showEdits();
 		});
-		redo.setOnClickListener(v -> {
-			edits.onRedo();
-			showEdits();
-		});
+		redo.setOnClickListener(v -> tapped.act(v, edits::onRedo));
 	}
 
 	boolean hasCodeFocus() {
@@ -112,6 +117,7 @@ public final class TypingTools {
 			showNamed();
 		}
 		showEdits();
+		showEnd();
 	}
 
 	/** Show which of Undo and Redo do something now. */
@@ -119,13 +125,30 @@ public final class TypingTools {
 		if (edits != null) {
 			undo.setEnabled(edits.canUndo());
 			set(redo, more.getVisibility() == View.VISIBLE &&
-					edits.canRedo());
+					(edits.canRedo() || tapped.stays(redo)));
+			redo.setEnabled(edits.canRedo());
 		}
 	}
 
 	/** The way to the picture stands where no state is to be told. */
 	void setHasState(boolean hasState) {
-		set(code, !hasState);
+		this.hasState = hasState;
+		showEnd();
+	}
+
+	void setOnState(@NonNull Runnable tap) {
+		state.setOnClickListener(v -> tapped.act(v, tap));
+	}
+
+	private void showEnd() {
+		// One is wider than the other: neither comes while a key keeps its
+		// place before them.
+		boolean says = tapped.stays(end)
+				? state.getVisibility() == View.VISIBLE : hasState;
+		set(state, says);
+		set(code, !says);
+		state.setEnabled(hasState);
+		state.setAlpha(hasState ? 1 : PALE);
 	}
 
 	// The way back leads the list and ends the row, whose first places
@@ -176,7 +199,10 @@ public final class TypingTools {
 	}
 
 	// Under the row, over the keyboard, which it covers and does not close:
-	// what is typed into stays in sight.
+	// what is typed into stays in sight. Android's own drop-downs go above
+	// the row there, over the code, as they are placed in what the keyboard
+	// leaves free (PopupWindow.findDropDownPosition). Above it stands only
+	// where the keyboard takes nothing of the window.
 	private void showList() {
 		closeList();
 		Context context = row.getContext();
@@ -201,7 +227,6 @@ public final class TypingTools {
 		View window = row.getRootView();
 		int gap = row.getResources().getDimensionPixelSize(
 				R.dimen.typing_list_gap);
-		int top = at[1] + row.getHeight() + gap;
 		int left = at[0] + row.getPaddingLeft() + gap;
 		PopupWindow popup = new PopupWindow(scroll, 0, 0, true);
 		popup.setBackgroundDrawable(ContextCompat.getDrawable(context,
@@ -215,12 +240,21 @@ public final class TypingTools {
 				View.MeasureSpec.UNSPECIFIED);
 		// The background's own padding, above and below.
 		int padding = 2 * gap;
+		int wanted = scroll.getMeasuredHeight() + padding;
+		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(row);
+		Insets bars = insets != null ? insets.getInsets(
+				WindowInsetsCompat.Type.systemBars()) : Insets.NONE;
+		int below = window.getHeight() - bars.bottom - at[1] -
+				row.getHeight() - 2 * gap;
+		int above = at[1] - bars.top - 2 * gap;
+		boolean up = below < wanted && above > below;
+		int height = Math.min(wanted, up ? above : below);
 		popup.setWidth(scroll.getMeasuredWidth());
-		popup.setHeight(Math.min(scroll.getMeasuredHeight() + padding,
-				window.getHeight() - top - gap));
+		popup.setHeight(height);
 		popup.setOnDismissListener(() -> list = null);
 		list = popup;
-		popup.showAtLocation(row, Gravity.TOP | Gravity.LEFT, left, top);
+		popup.showAtLocation(row, Gravity.TOP | Gravity.LEFT, left,
+				up ? at[1] - gap - height : at[1] + row.getHeight() + gap);
 	}
 
 	void closeList() {

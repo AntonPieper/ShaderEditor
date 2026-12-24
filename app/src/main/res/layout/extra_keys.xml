@@ -230,6 +230,7 @@
 		lit as in the bar and set apart from the signs one types. -->
 	<LinearLayout
 		android:id="@+id/tool_end"
+		android:gravity="end"
 		android:layout_width="wrap_content"
 		android:layout_height="match_parent"
 		android:layout_marginEnd="-4dp"

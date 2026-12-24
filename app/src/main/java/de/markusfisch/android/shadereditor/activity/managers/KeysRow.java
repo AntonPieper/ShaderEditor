@@ -54,6 +54,8 @@ final class KeysRow implements FittingLinearLayout.Fit {
 	private final int widest;
 	private final int tools;
 	private int signs;
+	// How far the items reach that stay where they are.
+	private int front;
 	@Nullable
 	private TextView info;
 	@NonNull
@@ -109,8 +111,16 @@ final class KeysRow implements FittingLinearLayout.Fit {
 		}
 	}
 
+	/** Take how far the items of the middle reach that a tap leaves. */
+	void setFront(int front) {
+		this.front = front;
+	}
+
 	/** Take what explains, form in info, or none for null. */
 	void setInfo(@Nullable TextView info, @NonNull String form) {
+		if (info == this.info && form.equals(this.form)) {
+			return;
+		}
 		this.info = info;
 		this.form = form;
 		row.requestLayout();
@@ -152,7 +162,8 @@ final class KeysRow implements FittingLinearLayout.Fit {
 			// Two signs and a half stay beside what explains.
 			int wanted = (int) Math.ceil(info.getPaint().measureText(form)) +
 					info.getPaddingLeft() + info.getPaddingRight();
-			int given = Math.max(0, Math.min(wanted, room - key * 5 / 2));
+			int given = Math.max(0, Math.min(wanted, room - Math.max(
+					key * 5 / 2, front)));
 			changed |= setWidth(info, given);
 			room -= given;
 		}

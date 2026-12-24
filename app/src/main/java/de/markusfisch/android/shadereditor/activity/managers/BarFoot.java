@@ -69,6 +69,7 @@ final class BarFoot implements FullScreenBar {
 		room = activity.findViewById(R.id.bar_room);
 		states = new StateButtons((FittingLinearLayout) sheet.bar(),
 				activity.findViewById(R.id.extra_keys), tapState);
+		keys.tools().setOnState(tapState);
 		CoordinatorLayout screen = activity.findViewById(
 				R.id.main_coordinator);
 		over = activity.getLayoutInflater().inflate(R.layout.full_screen_foot,
@@ -201,8 +202,8 @@ final class BarFoot implements FullScreenBar {
 
 	/** Take what is needed, and whether there is no picture for that yet. */
 	void showState(@NonNull BarState state, boolean undrawn) {
-		keys.tools().setHasState(state.kind() != BarState.Kind.NONE);
 		states.show(state);
+		keys.tools().setHasState(state.kind() != BarState.Kind.NONE);
 		if (undrawn != this.undrawn) {
 			this.undrawn = undrawn;
 			showHint();

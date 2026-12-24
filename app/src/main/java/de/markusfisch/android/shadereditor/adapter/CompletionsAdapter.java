@@ -54,6 +54,8 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 	private int keyWidth = 0;
 	// How wide a word may be, in pixels; 0 leaves it to the layout.
 	private int maxWidth = 0;
+	// How many items were there before the last tap: their words are pale.
+	private int spent = 0;
 
 	public CompletionsAdapter(OnInsertListener onInsertListener,
 			LookUp lookUp, boolean saysInsert) {
@@ -75,6 +77,9 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 	public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
 		String item = getItem(position);
 		holder.update(item);
+		boolean live = position >= spent || isKey(item);
+		holder.btn.setEnabled(live);
+		holder.btn.setAlpha(live ? 1 : .38f);
 	}
 
 	/** Set how wide the keys are, which the words do not follow. */
@@ -123,10 +128,25 @@ public class CompletionsAdapter extends ListAdapter<String, CompletionsAdapter.V
 				!Character.isJavaIdentifierPart(item.charAt(0));
 	}
 
-	public void submitCompletions(@NonNull List<String> completions, int position) {
+	/** How many words are among items. */
+	public static int words(@NonNull List<String> items) {
+		int words = 0;
+		for (String item : items) {
+			words += isKey(item) ? 0 : 1;
+		}
+		return words;
+	}
+
+	/**
+	 * Show completions, of each of which position characters are typed;
+	 * the words among the first spent of them do nothing any more.
+	 */
+	public void submitCompletions(@NonNull List<String> completions,
+			int position, int spent) {
 		submitList(completions, () -> {
-			if (this.position != position) {
+			if (this.position != position || this.spent != spent) {
 				this.position = position;
+				this.spent = spent;
 				// Same words with a longer prefix: split them again.
 				notifyItemRangeChanged(0, getItemCount());
 			}

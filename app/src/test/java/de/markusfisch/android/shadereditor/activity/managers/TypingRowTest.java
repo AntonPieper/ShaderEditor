@@ -315,6 +315,8 @@ public class TypingRowTest {
 		settle();
 		assertTrue(code().getDocument().text().toString().contains(
 				"\tfloat a = 1.0;\n"));
+		assertFalse(view(R.id.insert_semicolon).isEnabled());
+		connection().commitText("x", 1);
 		until(() -> !shows(R.id.insert_semicolon));
 	}
 
@@ -466,6 +468,245 @@ public class TypingRowTest {
 			assertEquals("smoothstep(0.0, 1.0, x)", now);
 			assertTrue(dp + " dp: " + touches, touches <= 17);
 		}
+	}
+
+	// Redo tapped once more than there are steps.
+	@Test
+	public void redoTappedOnceTooOftenTypesNothing() throws Exception {
+		start();
+		type("x");
+		view(R.id.tool_undo).performClick();
+		settle();
+		until(() -> shows(R.id.tool_redo));
+		int[] redo = middle(R.id.tool_redo);
+		tapAt(redo);
+		String done = now();
+		assertFalse(view(R.id.tool_redo).isEnabled());
+		tapAt(redo);
+		assertEquals(done, now());
+	}
+
+	@Test
+	public void redoOfASignTappedOnceTooOftenTypesNothing() throws Exception {
+		start();
+		type("");
+		connection().commitText("(", 1);
+		settle();
+		view(R.id.tool_undo).performClick();
+		settle();
+		until(() -> shows(R.id.tool_redo));
+		int[] redo = middle(R.id.tool_redo);
+		tapAt(redo);
+		String done = now();
+		tapAt(redo);
+		assertEquals(done, now());
+	}
+
+	@Test
+	public void theMissingSemicolonTappedTwiceTypesNothingElse() throws Exception {
+		start();
+		State.MISSES.go(this);
+		int[] at = middle(R.id.insert_semicolon);
+		tapAt(at);
+		String done = now();
+		assertTrue(done.contains("1.0;\n"));
+		tapAt(at);
+		assertEquals(done, now());
+	}
+
+	// The caret moves between blanks, or a blank is typed there: nothing in
+	// the row changes.
+	@Test
+	public void aCaretThatChangesNothingAsksForNoLayout() throws Exception {
+		start();
+		type("a;        b;");
+		caret(EMPTY + 4);
+		settle();
+		caret(EMPTY + 5);
+		settle();
+		assertFalse(view(R.id.extra_keys).isLayoutRequested());
+		caret(EMPTY + 6);
+		boolean moved = view(R.id.extra_keys).isLayoutRequested();
+		boolean all = view(R.id.main_layout).isLayoutRequested();
+		settle();
+		connection().commitText(" ", 1);
+		boolean typed = view(R.id.extra_keys).isLayoutRequested();
+		assertFalse(moved || all || typed);
+	}
+
+	// Its words go with the tap: the place is theirs till the next letter.
+	@Test
+	public void aWordOrASignTappedTwiceTypesNoOther() throws Exception {
+		start();
+		for (String item : new String[]{"smoothstep(", "sin("}) {
+			type("s");
+			until(() -> inRow(item) != null);
+			int[] at = middle(inRow(item));
+			tapAt(at);
+			String done = now();
+			assertTrue(done, done.contains("\t" + item));
+			tapAt(at);
+			assertEquals(done, now());
+			// The signs are there at once, behind it.
+			assertTrue(((CompletionsAdapter) items().getAdapter())
+					.getCurrentList().contains("("));
+			connection().commitText("1", 1);
+			settle(); System.out.println("DBG "+item+((CompletionsAdapter) items().getAdapter()).getCurrentList()+now());
+			until(() -> "(".equals(said(0)));
+			assertTrue(items().getChildAt(0).findViewById(R.id.btn)
+					.isEnabled());
+		}
+		type("mi");
+		until(() -> inRow("(") != null && words());
+		int[] at = middle(inRow("("));
+		tapAt(at);
+		tapAt(at);
+		assertTrue(now(), now().contains("\tmi(("));
+	}
+
+	// The build that follows takes the error away: neither its button nor the
+	// wider switch in its place moves the key.
+	@Test
+	public void theMissingSemicolonKeepsItsPlaceAsTheErrorGoes()
+			throws Exception {
+		RuntimeEnvironment.setFontScale(2);
+		start();
+		State.MISSES.go(this);
+		int[] at = middle(R.id.insert_semicolon);
+		tapAt(at);
+		listener().onNothingReported();
+		settle();
+		String done = now();
+		assertEquals(at[0], middle(R.id.insert_semicolon)[0]);
+		tapAt(at);
+		assertEquals(done, now());
+		connection().commitText("x", 1);
+		until(() -> !shows(R.id.insert_semicolon));
+		assertTrue(shows(R.id.tool_code));
+	}
+
+	@Test
+	public void theStateTappedTwiceLeavesTheCode() throws Exception {
+		start();
+		type("");
+		view(R.id.tool_state);
+		BarFrame frame = ReflectionHelpers.getField(screen.get(), "frame");
+		frame.setWaits(true);
+		settle();
+		int[] at = middle(R.id.tool_state);
+		tapAt(at);
+		frame.setWaits(false);
+		settle();
+		tapAt(at);
+		assertTrue(shows(R.id.main_layout) && shows(R.id.extra_keys));
+		caret(EMPTY - 2);
+		settle();
+		assertTrue(shows(R.id.tool_code));
+	}
+
+	// The caret goes where the name is declared, by the tap itself.
+	@Test
+	public void definitionTappedTwiceTypesNothing() throws Exception {
+		start();
+		State.DEFINITION.go(this);
+		int[] at = middle(R.id.name_action);
+		String done = now();
+		tapAt(at);
+		tapAt(at);
+		assertEquals(done, now());
+		assertEquals(TEXT.indexOf("glow("),
+				code().getDocument().selection().start());
+	}
+
+	// The keyboard takes nothing of the window: floating, or the other half
+	// of a split screen has it.
+	@Test
+	public void theListHasRoomOverAFloatingKeyboard() throws Exception {
+		start();
+		type("s");
+		view(R.id.tool_more).performClick();
+		settle();
+		float dp = screen.get().getResources().getDisplayMetrics().density;
+		assertTrue(list().getHeight() / dp >= 96);
+		View window = screen.get().getWindow().getDecorView();
+		var at = (android.view.WindowManager.LayoutParams) list()
+				.getContentView().getRootView().getLayoutParams();
+		assertTrue(at.y >= 0 && at.y + at.height <= window.getHeight());
+	}
+
+	@Test
+	public void theListLeadsBackToAProjectOfTheSameFileName() throws Exception {
+		assertEquals("Back to Halo", backAfter("Halo/main.frag",
+				"Rain/main.frag"));
+	}
+
+	@Test
+	public void theListLeadsBackToAProjectOfAnotherFileName() throws Exception {
+		assertEquals("Back to halo.frag", backAfter("Halo/halo.frag",
+				"Rain/rain.frag"));
+	}
+
+
+	@Test
+	public void theListGoesWithTheScreen() throws Exception {
+		start();
+		type("s");
+		view(R.id.tool_more).performClick();
+		settle();
+		PopupWindow list = list();
+		turn();
+		assertFalse(list.isShowing());
+	}
+
+	private void tapAt(int[] at) {
+		View root = screen.get().getWindow().getDecorView();
+		long now = android.os.SystemClock.uptimeMillis();
+		for (int action : new int[]{0, 1}) {
+			var event = android.view.MotionEvent.obtain(now, now + 20 * action,
+					action, at[0], at[1], 0);
+			root.dispatchTouchEvent(event);
+			event.recycle();
+			Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+					java.time.Duration.ofMillis(20));
+		}
+		settle();
+	}
+
+	private int[] middle(int id) {
+		return middle(view(id));
+	}
+
+	private static int[] middle(View view) {
+		int[] at = new int[2];
+		view.getLocationInWindow(at);
+		at[0] += view.getWidth() / 2;
+		at[1] += view.getHeight() / 2;
+		return at;
+	}
+
+	private String now() {
+		return code().getDocument().text().toString();
+	}
+
+	private String backAfter(String first, String second) throws Exception {
+		start();
+		File folder = ReflectionHelpers.callInstanceMethod(new Projects(
+				RuntimeEnvironment.getApplication()).library(), "folder");
+		for (String name : new String[]{first, second}) {
+			File file = new File(folder, name);
+			file.getParentFile().mkdirs();
+			Files.write(file.toPath(), TEXT.getBytes(StandardCharsets.UTF_8));
+		}
+		for (String name : new String[]{first, second}) {
+			tapped(name);
+			// What was opened is written first and read behind it.
+			boolean[] read = new boolean[1];
+			new Projects(screen.get()).lastOpened(all -> read[0] = true);
+			Screens.until("what was opened is read", () -> read[0]);
+			settle();
+		}
+		Act back = ReflectionHelpers.getField(keys().tools(), "back");
+		return back == null ? null : String.valueOf(back.title());
 	}
 
 	private void assertFits(String at) {

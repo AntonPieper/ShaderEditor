@@ -12,11 +12,13 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.List;
+import java.util.Objects;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
@@ -64,6 +66,9 @@ public final class BarFrame implements Frame {
 	};
 	@NonNull
 	private CharSequence name = "";
+	// Two projects may have files of one name.
+	@Nullable
+	private Object shown;
 	private boolean waits;
 	private boolean paused;
 	private List<ProjectDiagnostic> problems = List.of();
@@ -156,7 +161,7 @@ public final class BarFrame implements Frame {
 	private static String nameOf(@NonNull ProjectPath path) {
 		String name = path.getFileName();
 		String whole = path.toString();
-		if (name.equals("main.frag") && !whole.equals(name)) {
+		if (name.equals(ProjectManifest.MAIN.toString()) && !whole.equals(name)) {
 			whole = whole.substring(0, whole.length() - name.length() - 1);
 			return whole.substring(whole.lastIndexOf('/') + 1);
 		}
@@ -248,6 +253,10 @@ public final class BarFrame implements Frame {
 		if (!now.toString().contentEquals(this.name)) {
 			this.name = now;
 			sheet.atRest(() -> sheet.setName(this.name));
+		}
+		Object id = sheet.content().id();
+		if (!Objects.equals(id, shown)) {
+			shown = id;
 			readSeen();
 		}
 		showState();
