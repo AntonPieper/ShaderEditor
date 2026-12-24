@@ -377,6 +377,37 @@ public class TypingRowTest {
 	}
 
 	@Test
+	public void aMessageLeavesTheTuningBarFree() throws Exception {
+		messageAboveTuning();
+	}
+
+	@Test
+	@Config(qualifiers = "w823dp-h411dp-land-xhdpi")
+	public void aMessageLeavesTheTuningBarFreeInLandscape() throws Exception {
+		messageAboveTuning();
+	}
+
+	private void messageAboveTuning() throws Exception {
+		start();
+		State.NUMBER.go(this);
+		view(R.id.tune).performClick();
+		settle();
+		assertTrue(shows(R.id.tuning_bar));
+		Message.letGo();
+		Snackbar message = Message.make(screen.get(), "Moved",
+				Snackbar.LENGTH_INDEFINITE).setAction("Undo", v -> {
+				});
+		message.show();
+		until(() -> message.isShown() && message.getView().getHeight() > 0);
+		settle();
+		int[] at = new int[2];
+		message.getView().getLocationOnScreen(at);
+		assertTrue(at[1] >= 0 && at[1] + message.getView().getHeight() <=
+				place(R.id.tuning_bar)[1]);
+		message.dismiss();
+	}
+
+	@Test
 	@Config(qualifiers = "+qwerty")
 	public void atAHardwareKeyboardTheToolsStandByName() throws Exception {
 		start();
