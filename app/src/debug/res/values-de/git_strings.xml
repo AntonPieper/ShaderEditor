@@ -176,4 +176,8 @@
 		<item quantity="other">Noch %d Konflikte</item>
 	</plurals>
 	<string name="git_marks_are_text">Diese Markierungen gehören zum Text</string>
+	<string name="git_community_new">Neuer Community-Eintrag auf GitHub</string>
+	<string name="git_community_mine">Mein Community-Eintrag auf GitHub</string>
+	<string name="git_community_never_pushed">Noch ist nichts gepusht, andere sehen also nichts.</string>
+	<string name="git_community_not_pushed">Nicht alles ist gepusht, andere sehen also den alten Stand.</string>
 </resources>

@@ -13,6 +13,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
@@ -377,6 +378,23 @@ public final class Catalog {
 	/** Whether there is any shader of the site to show. */
 	public boolean isKnown() {
 		return all != null && !all.byId().isEmpty();
+	}
+
+	/**
+	 * Whether the list has a shader from the repository at address, or from
+	 * a folder of it.
+	 */
+	public boolean lists(String address) {
+		if (all != null) {
+			String wanted = address.toLowerCase(Locale.ROOT) + "/";
+			for (Index.Shader shader : all.byId().values()) {
+				if (shader.talk() != null && (shader.talk()
+						.toLowerCase(Locale.ROOT) + "/").startsWith(wanted)) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/**
