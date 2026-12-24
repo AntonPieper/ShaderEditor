@@ -72,7 +72,7 @@ public final class LibraryCalls {
 	private final Map<String, Call> found = new LinkedHashMap<>();
 	private final Set<String> unread = new TreeSet<>();
 	// Read when first asked for: a file of the new ones by what it declares.
-	private Map<String, String> places;
+	private Map<String, ProjectPath> places;
 
 	private LibraryCalls(OpenProject.FolderTexts folder, Set<ProjectPath> old,
 			Map<ProjectPath, byte[]> written) {
@@ -253,9 +253,12 @@ public final class LibraryCalls {
 			Use at = later.get(place);
 			boolean missing = at != null && at.missing &&
 					at.declared.isEmpty();
-			String to = missing ? placeOf(name) : null;
-			Fate fate = to != null ? Fate.MOVED : missing ? Fate.GONE
-					: at == null || at.declared.isEmpty() ||
+			ProjectPath in = missing ? placeOf(name) : null;
+			// Where it was, but as something that cannot be used so.
+			boolean other = in != null && in.equals(meant.get(0).file());
+			String to = in != null && !other ? in.getFileName() : null;
+			Fate fate = other ? Fate.CHANGED : to != null ? Fate.MOVED
+					: missing ? Fate.GONE : at == null || at.declared.isEmpty() ||
 					fits(meant, at.declared, called, now,
 							use.getValue().start, types)
 					? Fate.FITS : Fate.CHANGED;
@@ -411,7 +414,7 @@ public final class LibraryCalls {
 	}
 
 	// The new file that declares name, or null.
-	private String placeOf(String name) {
+	private ProjectPath placeOf(String name) {
 		if (places == null) {
 			places = new HashMap<>();
 			for (Map.Entry<ProjectPath, byte[]> file : written.entrySet()) {
@@ -424,7 +427,7 @@ public final class LibraryCalls {
 				}
 				for (Knowledge.Symbol symbol : GlslKnowledge.outline(
 						ShaderTree.read(text), text, new int[0])) {
-					places.put(symbol.name(), file.getKey().getFileName());
+					places.put(symbol.name(), file.getKey());
 				}
 			}
 		}
