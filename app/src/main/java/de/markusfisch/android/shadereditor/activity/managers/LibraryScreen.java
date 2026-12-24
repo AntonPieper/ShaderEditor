@@ -437,8 +437,8 @@ public final class LibraryScreen implements ShaderScreen {
 						}
 					}
 				});
-		share = new LibraryShare(activity, holds.projects(),
-				navigationManager);
+		share = new LibraryShare(activity, holds, navigationManager,
+				() -> files.file());
 		looks = new LibraryLooks(activity, holds.projects(), shaderViewManager,
 				() -> shaderListManager.loadShadersAsync(),
 				(key, path, png) -> {
@@ -750,6 +750,9 @@ public final class LibraryScreen implements ShaderScreen {
 		showOpen();
 		startLibrary(show);
 		libraryAdd.resume();
+		if (state == null) {
+			shareMore(intent);
+		}
 		// The examples are a folder like any other, with their pictures.
 		ExamplePictures.fill(activity, holds.projects(), () -> {
 			shaderListManager.loadShadersAsync();
@@ -763,6 +766,7 @@ public final class LibraryScreen implements ShaderScreen {
 		shaderManager.restorePendingImport(state);
 		updateDialogs = UpdatingLibrary.Dialogs.restore(activity, drawer,
 				updatingLibrary, state);
+		share.restore(state, true);
 		steps.restore(state.getBoolean(STEPS_OPEN),
 				restored != null ? restored.key() : null,
 				restored != null ? restored.path() : null);
@@ -824,6 +828,7 @@ public final class LibraryScreen implements ShaderScreen {
 		state.putString(PASS_SHOWN,
 				left.pass() != null ? left.pass().toString() : null);
 		shaderManager.savePendingImport(state);
+		share.save(state);
 		// With nothing open the editor's view is gone for that reason.
 		state.putBoolean(ShaderScreen.CODE_VISIBLE, open.hasText()
 				? editorFragment.isCodeVisible()
@@ -910,6 +915,7 @@ public final class LibraryScreen implements ShaderScreen {
 		model.setLeft(left);
 		holds.end();
 		destroyed = true;
+		share.close();
 		if (libraryPicking != null) {
 			libraryPicking.close();
 		}
@@ -966,9 +972,20 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onNewIntent(@Nullable Intent intent) {
-		if (!openLinked(intent)) {
+		if (!shareMore(intent) && !openLinked(intent)) {
 			shaderManager.handleSendText(intent);
 		}
+	}
+
+	// The button in Android's sheet, tapped once.
+	private boolean shareMore(@Nullable Intent intent) {
+		if (intent == null || intent.getExtras() == null ||
+				!NavigationManager.SHARE_MORE.equals(intent.getAction())) {
+			return false;
+		}
+		intent.setAction(null);
+		share.restore(intent.getExtras(), false);
+		return true;
 	}
 
 	// A page of Community that a link or a shared text is, opened as a
@@ -1903,6 +1920,12 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onOpenLibrary() {
 						libraryStart.openAgain();
+					}
+
+					@Override
+					public void onShareFolder(@NonNull String key,
+							@Nullable ProjectPath folder) {
+						share.choose(key, folder);
 					}
 
 					@Override

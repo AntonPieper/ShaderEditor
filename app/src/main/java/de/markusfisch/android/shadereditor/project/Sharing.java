@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
@@ -29,6 +30,7 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		List<String> missing) {
 	// A mail app may read what it was given only when the mail is sent.
 	private static final long KEPT_MILLIS = 24 * 60 * 60 * 1000L;
+	private static final String PUT_AWAY = "it was put away";
 
 	/**
 	 * Of running, null for none, when it is or reads shown, else of shown
@@ -301,6 +303,16 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 	public File write(File shared, String name, String project,
 			LibrarySettings library, float quality, String app, long time)
 			throws IOException {
+		return write(null, List.of(), () -> true, shared, name, project,
+				library, quality, app, time);
+	}
+
+	// With the files at the paths of more, hidden ones too, each read from
+	// store when it is written, so that memory holds one of them.
+	File write(ProjectStore store, Collection<String> more,
+			ShareList.Wanted wanted, File shared, String name, String project,
+			LibrarySettings library, float quality, String app, long time)
+			throws IOException {
 		for (File old : list(shared)) {
 			if (time - old.lastModified() > KEPT_MILLIS) {
 				remove(old);
@@ -312,18 +324,29 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		folder.mkdirs();
 		try (OutputStream out = new FileOutputStream(zip)) {
 			LibraryArchive.Names names = new LibraryArchive.Names();
+			List<String> all = new ArrayList<>(files.keySet());
+			all.addAll(more);
 			// In a ZIP every project lies in a folder; the library's top is
 			// no project.
-			String in = library == null && (files.containsKey(
-					ProjectManifest.MAIN.toString()) || files.containsKey(
+			String in = library == null && (all.contains(
+					ProjectManifest.MAIN.toString()) || all.contains(
 					ProjectManifest.FILE.toString()))
 					? (project != null ? Naming.stem(project, name) : name) + "/"
 					: "";
 			Map<String, byte[]> zipped = new TreeMap<>();
-			for (String file : files.keySet()) {
+			for (String file : all) {
+				if (file.endsWith("/")) {
+					names.folder(file);
+					zipped.put(in + file, null);
+					continue;
+				}
 				ProjectPath path = names.file(file);
 				if (path == null) {
-					throw new LibraryArchive.Refused(file + " is hidden");
+					if (files.containsKey(file)) {
+						throw new LibraryArchive.Refused(file + " is hidden");
+					}
+					zipped.put(in + file, null);
+					continue;
 				}
 				float kept = library != null ? library.quality(path)
 						: path.equals(entry) ? quality : 1f;
@@ -334,17 +357,34 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			}
 			LibraryExport.zip(new ArrayList<>(zipped.keySet()),
 					new LibraryArchive.Facts(null, qualities), app, time,
-					LibraryArchive.Limits.DEFAULT, new LibraryExport.Source() {
+					more.isEmpty() ? LibraryArchive.Limits.DEFAULT.bytes()
+							: ShareList.MOST_BYTES,
+					new LibraryExport.Source() {
 						@Override
 						public long modified(String path) {
 							return time;
 						}
 
 						@Override
-						public InputStream open(String path) {
-							return new ByteArrayInputStream(zipped.get(path));
+						public InputStream open(String path)
+								throws LibraryArchive.Refused {
+							if (!wanted.still()) {
+								throw new LibraryArchive.Refused(PUT_AWAY);
+							}
+							byte[] bytes = zipped.get(path);
+							return new ByteArrayInputStream(bytes != null ? bytes
+									: read(store, path.substring(in.length()))) {
+								@Override
+								public int read(byte[] buffer, int at, int most) {
+									return wanted.still()
+											? super.read(buffer, at, most) : -1;
+								}
+							};
 						}
 					}, out);
+			if (!wanted.still()) {
+				throw new LibraryArchive.Refused(PUT_AWAY);
+			}
 			return zip;
 		} catch (LibraryArchive.Refused e) {
 			remove(folder);
@@ -354,6 +394,21 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			throw new IOException("the file cannot be written" +
 					(e.getMessage() != null ? ": " + e.getMessage() : ""), e);
 		}
+	}
+
+	private static byte[] read(ProjectStore store, String path)
+			throws LibraryArchive.Refused {
+		ProjectPath file = ProjectPath.of(path);
+		ProjectFiles.Read read = store.read(file, ShareList.MOST_BYTES);
+		if (read instanceof ProjectFiles.Content content) {
+			return isManifest(path) ? sent(content.bytes()) : content.bytes();
+		}
+		throw new LibraryArchive.Refused(CapturedFiles.problem(file, read));
+	}
+
+	/** Remove what {@link #write} returned; nobody gets it. */
+	public static void discard(File zip) {
+		remove(zip.getParentFile());
 	}
 
 	// A folder of one file.
