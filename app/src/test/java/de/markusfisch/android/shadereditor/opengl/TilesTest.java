@@ -616,6 +616,10 @@ public class TilesTest {
 		assertTrue(said("main.frag", tiled, "main.vert",
 				"#version 300 es\n#pragma se draw points 3\nvoid main() {}\n",
 				"busy.frag", BUSY).contains("remove tiles="));
+		assertTrue(said("main.frag", world("size=8x8",
+				"#pragma se input \"busy.frag\"",
+				"uniform highp sampler2D se_tiles;"), "busy.frag", BUSY)
+				.contains("give it another name"));
 		// In a circle neither can be drawn first.
 		assertFalse(said("main.frag", tiled, "busy.frag", BUSY.replace(
 				"uniform", "#pragma se input \"main.frag\"\nuniform highp " +

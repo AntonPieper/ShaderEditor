@@ -360,6 +360,11 @@ final class PassGraph {
 
 	private void addInputs(Node node, List<HostDirective.Input> inputs) {
 		for (HostDirective.Input input : inputs) {
+			if (input.uniform().equals(HostDirective.TILES)) {
+				error(input.file(), input.line(), input.uniform() + " is " +
+						"what tiles= is read by, give it another name");
+				continue;
+			}
 			// Each is resolved and told on its own.
 			Node producer = input.isSelf() ? node : source(input.source(),
 					input.file(), input.line());
