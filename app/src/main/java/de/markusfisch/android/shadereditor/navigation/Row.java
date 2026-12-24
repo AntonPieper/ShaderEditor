@@ -79,6 +79,8 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		/** Makes it a texture of the file in the editor. */
 		INSERT,
 		RENAME,
+		/** Lists what of the folder can be shared. */
+		SHARE,
 		/** Moves the file to another folder of its project. */
 		MOVE,
 		DUPLICATE,

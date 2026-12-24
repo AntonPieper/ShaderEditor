@@ -1,0 +1,308 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.RelativeSizeSpan;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.widget.TextViewCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.checkbox.MaterialCheckBox;
+import com.google.android.material.color.MaterialColors;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.ShareList;
+
+/**
+ * Chooses what of a folder is shared: what its shader needs is ticked
+ * and stays so, and any other file can be ticked too. It stays until it
+ * is dismissed, so that it can say why nothing was sent.
+ */
+final class ShareSheet {
+	interface Host {
+		/** Share what is needed and the files at the paths of more. */
+		void onShare(@NonNull List<String> more);
+
+		void onDismissed();
+	}
+
+	// A line, or a title where line is null; fixed: not to be chosen.
+	private record Row(@Nullable CharSequence title,
+			@Nullable ShareList.Line line, boolean fixed) {
+	}
+
+	private static final int TITLE = 0;
+	private static final int HEADING = 1;
+	private static final int CHOICE = 2;
+	private static final int FIXED = 3;
+	private static final int MISSING = 4;
+
+	private final Context context;
+	private final BottomSheetDialog dialog;
+	private final ShareList list;
+	private final List<Row> rows = new ArrayList<>();
+	private final Set<String> ticked = new HashSet<>();
+	private final TextView note;
+	private final TextView total;
+	private final TextView send;
+
+	// The sheet gives its content a parent only once it is set.
+	@SuppressLint("InflateParams")
+	ShareSheet(@NonNull Context context, @NonNull String name,
+			@NonNull ShareList list, @NonNull Collection<String> ticked,
+			@NonNull Host host) {
+		this.context = context;
+		this.list = list;
+		String title = context.getString(R.string.share_named, name);
+		rows.add(new Row(title, null, true));
+		if (!list.needs().isEmpty()) {
+			rows.add(heading(context.getString(R.string.share_needed,
+					list.needed().entry().getFileName()),
+					list.needed().files().size()));
+			for (ShareList.Line line : list.needs()) {
+				rows.add(new Row(null, line, true));
+			}
+		}
+		int others = 0;
+		for (ShareList.Line line : list.others()) {
+			others += line.files().size();
+		}
+		if (others > 0) {
+			rows.add(heading(context.getString(list.needs().isEmpty()
+					? R.string.nav_all_files
+					: R.string.nav_other_files), others));
+		}
+		for (ShareList.Line line : list.others()) {
+			rows.add(new Row(null, line, false));
+			// One may have gone since it was ticked.
+			if (ticked.contains(line.name())) {
+				this.ticked.add(line.name());
+			}
+		}
+		View view = LayoutInflater.from(context).inflate(
+				R.layout.sheet_share, null);
+		note = view.findViewById(R.id.share_note);
+		total = view.findViewById(R.id.share_total);
+		send = view.findViewById(R.id.share_send);
+		if (!list.needed().missing().isEmpty()) {
+			send.setText(R.string.share_anyway);
+		}
+		RecyclerView files = view.findViewById(R.id.share_list);
+		files.setLayoutManager(new LinearLayoutManager(context));
+		files.setAdapter(new Adapter());
+		ViewCompat.setOnApplyWindowInsetsListener(view, (v, insets) -> {
+			v.setPadding(0, 0, 0, insets.getInsets(
+					WindowInsetsCompat.Type.navigationBars()).bottom);
+			return insets;
+		});
+		dialog = new BottomSheetDialog(context);
+		send.setOnClickListener(v -> {
+			// Once, however often it is tapped.
+			send.setEnabled(false);
+			host.onShare(more());
+		});
+		dialog.setTitle(title);
+		dialog.setContentView(view);
+		dialog.setOnDismissListener(d -> host.onDismissed());
+		dialog.getBehavior().setSkipCollapsed(true);
+		dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+		sum();
+		dialog.show();
+	}
+
+	/** The names of the lines ticked. */
+	@NonNull
+	ArrayList<String> ticked() {
+		return new ArrayList<>(ticked);
+	}
+
+	boolean isShowing() {
+		return dialog.isShowing();
+	}
+
+	void dismiss() {
+		dialog.dismiss();
+	}
+
+	/** Go on after what was asked for did not come: problem, if not null. */
+	void again(@Nullable String problem) {
+		sum();
+		if (problem != null) {
+			say(context.getString(R.string.not_shared, problem));
+		}
+	}
+
+	@NonNull
+	private static Row heading(@NonNull String text, int files) {
+		return new Row(text + "  " + files, null, false);
+	}
+
+	@NonNull
+	private List<String> more() {
+		List<String> more = new ArrayList<>();
+		for (ShareList.Line line : list.others()) {
+			if (ticked.contains(line.name())) {
+				more.addAll(line.files());
+			}
+		}
+		return more;
+	}
+
+	// What goes along now, and whether it can.
+	private void sum() {
+		int files = 0;
+		long bytes = 0;
+		for (Row row : rows) {
+			if (row.line() != null && (row.fixed() ||
+					ticked.contains(row.line().name()))) {
+				files += row.line().files().size();
+				bytes = bytes < 0 || row.line().bytes() < 0
+						? ProjectStore.UNKNOWN
+						: bytes + row.line().bytes();
+			}
+		}
+		total.setText(amount(files, bytes));
+		boolean fits = bytes <= ShareList.MOST_BYTES &&
+				files <= ShareList.MOST_FILES;
+		send.setEnabled(files > 0 && fits);
+		say(fits ? null : context.getString(R.string.share_too_much,
+				SizeWords.of(context, ShareList.MOST_BYTES),
+				ShareList.MOST_FILES));
+	}
+
+	private void say(@Nullable String text) {
+		note.setText(text);
+		note.setVisibility(text != null ? View.VISIBLE : View.GONE);
+	}
+
+	// A size nobody told is not said.
+	@NonNull
+	private String amount(int files, long bytes) {
+		String amount = context.getResources().getQuantityString(
+				R.plurals.nav_holds_files, files, files);
+		return bytes < 0 ? amount
+				: amount + ", " + SizeWords.of(context, bytes);
+	}
+
+	@NonNull
+	private CharSequence text(@NonNull ShareList.Line line, boolean fixed) {
+		String under = line.problem() != null
+				? context.getString(R.string.nav_manifest_invalid,
+						line.problem())
+				: line.files().isEmpty()
+				? context.getString(R.string.share_not_there)
+				: line.folder()
+				? amount(line.files().size(), fixed
+						? ProjectStore.UNKNOWN : line.bytes())
+				: fixed || line.bytes() < 0
+				? null
+				: SizeWords.of(context, line.bytes());
+		SpannableStringBuilder text = new SpannableStringBuilder(line.name());
+		if (under != null) {
+			int from = text.append('\n').length();
+			text.append(under);
+			text.setSpan(new RelativeSizeSpan(.85f), from, text.length(),
+					Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+		}
+		return text;
+	}
+
+	private static final class Holder extends RecyclerView.ViewHolder {
+		private Holder(View view) {
+			super(view);
+		}
+	}
+
+	private final class Adapter extends RecyclerView.Adapter<Holder> {
+		@Override
+		public int getItemCount() {
+			return rows.size();
+		}
+
+		@Override
+		public int getItemViewType(int position) {
+			Row row = rows.get(position);
+			return row.line() == null
+					? row.fixed() ? TITLE : HEADING
+					: !row.fixed() ? CHOICE
+					: row.line().files().isEmpty() ? MISSING : FIXED;
+		}
+
+		@NonNull
+		@Override
+		public Holder onCreateViewHolder(@NonNull ViewGroup parent,
+				int type) {
+			boolean title = type == TITLE || type == HEADING;
+			TextView view = (TextView) LayoutInflater.from(context).inflate(
+					title ? R.layout.row_go_to_heading : R.layout.row_share,
+					parent, false);
+			if (title) {
+				ViewCompat.setAccessibilityHeading(view, true);
+				if (type == TITLE) {
+					view.setPadding(view.getPaddingLeft(), 0,
+							view.getPaddingRight(), 0);
+					TextViewCompat.setTextAppearance(view,
+							com.google.android.material.R.style
+									.TextAppearance_Material3_TitleLarge);
+				}
+				return new Holder(view);
+			}
+			MaterialCheckBox box = (MaterialCheckBox) view;
+			box.setEnabled(type == CHOICE);
+			if (type == MISSING) {
+				box.setButtonDrawable(R.drawable.ic_warning);
+				box.setButtonIconDrawable(null);
+				box.setButtonTintList(ColorStateList.valueOf(
+						MaterialColors.getColor(box, androidx.appcompat.R
+								.attr.colorError)));
+			}
+			return new Holder(box);
+		}
+
+		@Override
+		public void onBindViewHolder(@NonNull Holder holder, int position) {
+			Row row = rows.get(position);
+			TextView view = (TextView) holder.itemView;
+			ShareList.Line line = row.line();
+			if (line == null) {
+				view.setText(row.title());
+				return;
+			}
+			view.setText(text(line, row.fixed()));
+			MaterialCheckBox box = (MaterialCheckBox) view;
+			// Not of the row it showed before.
+			box.setOnCheckedChangeListener(null);
+			box.setChecked(row.fixed() ? !line.files().isEmpty()
+					: ticked.contains(line.name()));
+			box.setOnCheckedChangeListener((button, checked) -> {
+				if (checked) {
+					ticked.add(line.name());
+				} else {
+					ticked.remove(line.name());
+				}
+				sum();
+			});
+		}
+	}
+}

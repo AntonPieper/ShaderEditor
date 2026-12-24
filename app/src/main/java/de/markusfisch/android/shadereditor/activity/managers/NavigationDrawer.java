@@ -150,6 +150,10 @@ public class NavigationDrawer implements ShaderList {
 		/** Try once more to open the library. */
 		void onOpenLibrary();
 
+		/** Choose what to share of folder of key, null for all of it. */
+		void onShareFolder(@NonNull String key,
+				@Nullable ProjectPath folder);
+
 		/** Something is different about the shaders of other people. */
 		void onOthersChanged();
 
@@ -346,6 +350,12 @@ public class NavigationDrawer implements ShaderList {
 							@NonNull ProjectPath folder) {
 						NavigationDrawer.this.showNew(Level.folder(key,
 								folder.toString()), NewSheet.Kind.EMPTY);
+					}
+
+					@Override
+					public void share(@NonNull String key,
+							@NonNull ProjectPath folder) {
+						host.onShareFolder(key, folder);
 					}
 
 					@Override
@@ -2153,6 +2163,9 @@ public class NavigationDrawer implements ShaderList {
 				}
 				case RENAME -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_rename).setIcon(R.drawable.ic_edit);
+				case SHARE -> rowMenu.add(Menu.NONE, action.ordinal(),
+						Menu.NONE, R.string.nav_share_more)
+						.setIcon(R.drawable.ic_share);
 				case MOVE -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_move)
 						.setIcon(R.drawable.ic_file_move);
@@ -2177,6 +2190,10 @@ public class NavigationDrawer implements ShaderList {
 			Row.Action action = Row.Action.values()[menuItem.getItemId()];
 			if (action == Row.Action.REMOVE) {
 				remove(row.key(), row.name());
+			} else if (action == Row.Action.SHARE &&
+					row.actions().contains(Row.Action.REMOVE)) {
+				// A folder opened from elsewhere, told by its key.
+				host.onShareFolder(row.key(), null);
 			} else if (action == Row.Action.INSERT) {
 				imageSheets.insert(browser.folder(), row);
 			} else {
