@@ -45,6 +45,8 @@ public final class Holdings {
 	private Latest later;
 	private Map<String, byte[]> shots = new HashMap<>();
 	private int shown = Latest.PAGE;
+	// What the person opened, the last one first.
+	private List<LastOpened> opened = List.of();
 	// The folders of those shaders where files can be changed, and moved.
 	private final Set<String> writes = new HashSet<>();
 	private final Set<String> moves = new HashSet<>();
@@ -121,6 +123,15 @@ public final class Holdings {
 	/** Whether they can be moved. */
 	boolean moves(String path) {
 		return moves.contains(path);
+	}
+
+	/** Takes what the person opened, the last one first. */
+	public void setOpened(List<LastOpened> opened) {
+		this.opened = opened;
+	}
+
+	public List<LastOpened> opened() {
+		return opened;
 	}
 
 	/** The level of all shaders was left: it begins at its first page. */

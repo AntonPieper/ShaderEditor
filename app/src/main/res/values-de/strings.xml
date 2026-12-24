@@ -377,7 +377,7 @@
 	<string name="nav_other_failed">%s lässt sich gerade nicht laden</string>
 	<string name="nav_pictures">Bilder</string>
 	<string name="nav_list">Liste</string>
-	<string name="nav_recent">Zuletzt</string>
+	<string name="nav_recent">Zuletzt geöffnet</string>
 	<string name="nav_all_link">Alle %d</string>
 	<string name="nav_all_link_spoken">%s Shader</string>
 	<string name="nav_all_shaders">Alle Shader</string>

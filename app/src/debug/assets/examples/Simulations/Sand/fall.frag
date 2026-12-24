@@ -27,8 +27,12 @@ uniform sampler2D grains;
 #include <noise/noise.glsl>
 
 const float FRICTION = 0.3; // how much steeper than 0 a tilt must be to move sand: its tangent
-const float POUR = 0.035; // radius of a finger's sand, of the screen's short side
-const float FLOW = 0.04; // the share of the empty cells there that get a grain each frame
+// Radius of a finger's sand, of the screen's short side.
+#pragma se control "Finger size" min=0.015 max=0.12
+const float POUR = 0.035;
+// The share of the empty cells there that get a grain each frame.
+#pragma se control "Pour speed" min=0.005 max=0.2
+const float FLOW = 0.04;
 const float BAND = 20.0; // seconds in which the poured sand goes through all its colours
 
 // `grains`, declared above, is the sand one step before.

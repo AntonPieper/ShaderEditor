@@ -50,6 +50,7 @@ public class MenuWallpaperTest {
 	@Test
 	public void theLineSaysWhatRunsNow() {
 		var screen = screens.build(MainActivity.class).setup().visible();
+		Screens.awaitFirstFile(screen);
 		MainActivity activity = screen.get();
 		library = ReflectionHelpers.getField(activity, "screen");
 		Projects projects = new Projects(activity);

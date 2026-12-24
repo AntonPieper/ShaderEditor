@@ -209,6 +209,7 @@ public final class Library {
 				new ChosenValues(state()),
 				Previews.follower(state()),
 				BeforeStates.follower(state()),
+				new OpenTimes(state()),
 				WallpaperSnapshots.follower(
 						new File(appFiles, "wallpaper"))));
 	}
