@@ -7,6 +7,7 @@ import android.app.Application;
 import android.graphics.Rect;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.EditText;
 
@@ -18,6 +19,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
@@ -60,6 +62,30 @@ public class LibrarySheetTest {
 						.SOFT_INPUT_STATE_ALWAYS_VISIBLE |
 						WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
 				dialog.getWindow().getAttributes().softInputMode);
+	}
+
+	// Sideways, at the largest text, what a keyboard leaves is lower than
+	// the field and the buttons: they scroll with the rest.
+	@Test
+	@Config(qualifiers = "w640dp-h360dp-land-xhdpi")
+	public void theNameShowsSidewaysAboveAKeyboard() {
+		RuntimeEnvironment.setFontScale(2);
+		BottomSheetDialog dialog = ask();
+		View field = (View) dialog.findViewById(R.id.library_new_layout);
+		View sheet = dialog.findViewById(
+				com.google.android.material.R.id.design_bottom_sheet);
+		View content = ((ViewGroup) sheet).getChildAt(0);
+		int height = 170;
+		content.measure(View.MeasureSpec.makeMeasureSpec(1280,
+						View.MeasureSpec.EXACTLY),
+				View.MeasureSpec.makeMeasureSpec(height,
+						View.MeasureSpec.AT_MOST));
+		content.layout(0, 0, 1280, content.getMeasuredHeight());
+		Rect at = new Rect(0, 0, field.getWidth(), field.getHeight());
+		((ViewGroup) content).offsetDescendantRectToMyCoords(field, at);
+		assertTrue(field.getHeight() > 0);
+		assertTrue("the field is cut: " + at, at.top >= 0 &&
+				at.bottom <= content.getHeight());
 	}
 
 	// A screen as low as what a keyboard leaves of a phone's.

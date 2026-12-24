@@ -184,14 +184,14 @@ public final class LibrarySheet {
 		field.setText(naming.unused(suggested, ""));
 		field.selectAll();
 		// The buttons stand below what scrolls, so that they are above
-		// the keyboard however much the sheet says.
+		// the keyboard however much the sheet says, as far as that
+		// leaves the field its room.
 		View buttons = view.findViewById(R.id.library_buttons);
 		((ViewGroup) buttons.getParent()).removeView(buttons);
 		buttons.setPadding(0, 0, 0, context.getResources()
 				.getDimensionPixelSize(R.dimen.se_margin_screen));
 		view.findViewById(R.id.library_content).setPadding(0, 0, 0, 0);
-		LinearLayout sheet = new LinearLayout(context);
-		sheet.setOrientation(LinearLayout.VERTICAL);
+		SheetColumn sheet = new SheetColumn(context);
 		sheet.addView(view, new LinearLayout.LayoutParams(
 				LinearLayout.LayoutParams.MATCH_PARENT,
 				LinearLayout.LayoutParams.WRAP_CONTENT, 1));
