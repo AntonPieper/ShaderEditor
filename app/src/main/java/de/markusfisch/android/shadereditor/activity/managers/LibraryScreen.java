@@ -1192,7 +1192,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 			@Override
 			public void onFailed(@NonNull List<ProjectDiagnostic> errors) {
-				tuningEnded(errors);
+				files.tuningEnded(tuning, errors);
 			}
 		};
 	}
