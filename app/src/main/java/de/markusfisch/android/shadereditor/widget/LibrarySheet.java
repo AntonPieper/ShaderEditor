@@ -2,15 +2,21 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.text.Editable;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
+import android.text.TextWatcher;
 import android.text.style.RelativeSizeSpan;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -18,12 +24,14 @@ import androidx.core.view.WindowInsetsCompat;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.checkbox.MaterialCheckBox;
+import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 
 /**
@@ -33,6 +41,10 @@ import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 public final class LibrarySheet {
 	public interface Chosen {
 		void add(@NonNull List<String> files);
+	}
+
+	public interface Named {
+		void name(@NonNull String name);
 	}
 
 	private LibrarySheet() {
@@ -53,22 +65,8 @@ public final class LibrarySheet {
 		((TextView) view.findViewById(R.id.library_from)).setText(from);
 		set(view.findViewById(R.id.library_comment), look.comment());
 		LibraryAdding.Home home = look.home();
-		view.findViewById(R.id.library_move).setVisibility(home != null
-				? View.VISIBLE : View.GONE);
+		moves(view, home, target);
 		if (home != null) {
-			String folder = home.main().getFolder();
-			((TextView) view.findViewById(R.id.library_move_heading)).setText(
-					context.getString(R.string.library_moves, target));
-			((TextView) view.findViewById(R.id.library_folder)).setText(
-					folder.substring(folder.lastIndexOf('/') + 1));
-			SpannableStringBuilder main = new SpannableStringBuilder();
-			moved(context, main, home.main().getFileName(), target);
-			if (home.vertex()) {
-				moved(context, main.append('\n'), ShaderLanguage.vertexOf(
-						home.main().getFileName()),
-						ShaderLanguage.vertexOf(target));
-			}
-			((TextView) view.findViewById(R.id.library_main)).setText(main);
 			StringBuilder libraries = new StringBuilder("lib / " + name);
 			for (String needed : look.needed()) {
 				libraries.append("\nlib / ").append(needed);
@@ -139,6 +137,109 @@ public final class LibrarySheet {
 				remove.run();
 			}
 		});
+		show(dialog, view, name);
+		return dialog;
+	}
+
+	/**
+	 * Asks for the name of the library that functions of target go into.
+	 *
+	 * @param naming the names it cannot have
+	 * @param home   where target moves for it, or null
+	 */
+	@SuppressLint("InflateParams")
+	@NonNull
+	public static BottomSheetDialog name(@NonNull Context context,
+			@NonNull Naming naming, @NonNull String suggested,
+			@NonNull String target, @NonNull List<String> functions,
+			@Nullable LibraryAdding.Home home, @NonNull Named named) {
+		View view = LayoutInflater.from(context).inflate(
+				R.layout.sheet_library, null);
+		String title = context.getString(R.string.to_library_title);
+		((TextView) view.findViewById(R.id.library_name)).setText(title);
+		view.findViewById(R.id.library_from).setVisibility(View.GONE);
+		view.findViewById(R.id.library_comment).setVisibility(View.GONE);
+		moves(view, home, target);
+		((TextView) view.findViewById(R.id.library_files_heading)).setText(
+				context.getString(R.string.to_library_functions, target));
+		TextView list = new TextView(context);
+		list.setTextAppearance(com.google.android.material.R.style
+				.TextAppearance_Material3_BodyLarge);
+		list.setText(String.join("\n", functions));
+		((LinearLayout) view.findViewById(R.id.library_files)).addView(list);
+		TextInputLayout layout = view.findViewById(R.id.library_new_layout);
+		layout.setVisibility(View.VISIBLE);
+		EditText field = view.findViewById(R.id.library_new);
+		TextView copy = view.findViewById(R.id.library_needed);
+		TextView lib = view.findViewById(R.id.library_lib);
+		Button move = view.findViewById(R.id.library_add);
+		move.setText(R.string.to_library_move);
+		field.addTextChangedListener(new TextWatcher() {
+			@Override
+			public void beforeTextChanged(CharSequence s, int start,
+					int count, int after) {
+			}
+
+			@Override
+			public void onTextChanged(CharSequence s, int start, int before,
+					int count) {
+			}
+
+			@Override
+			public void afterTextChanged(Editable s) {
+				String name = s.toString().trim();
+				Naming.Problem problem = naming.check(name);
+				String says = NewSheet.describe(context, problem, name);
+				layout.setError(says == null || says.isEmpty() ? null : says);
+				move.setEnabled(problem == Naming.Problem.NONE);
+				copy.setText(context.getString(R.string.to_library_copy, name));
+				lib.setText("lib / " + name);
+			}
+		});
+		field.setText(naming.unused(suggested, ""));
+		field.selectAll();
+		BottomSheetDialog dialog = new BottomSheetDialog(context);
+		view.findViewById(R.id.library_cancel).setOnClickListener(v ->
+				dialog.dismiss());
+		move.setOnClickListener(v -> {
+			// A second tap comes after the sheet was answered.
+			if (dialog.isShowing()) {
+				dialog.dismiss();
+				named.name(field.getText().toString().trim());
+			}
+		});
+		field.setOnEditorActionListener((v, action, event) ->
+				action == EditorInfo.IME_ACTION_DONE && move.isEnabled() &&
+						move.performClick());
+		show(dialog, view, title);
+		return dialog;
+	}
+
+	// The folder of its own target moves into, or nothing for none.
+	private static void moves(@NonNull View view,
+			@Nullable LibraryAdding.Home home, @NonNull String target) {
+		Context context = view.getContext();
+		view.findViewById(R.id.library_move).setVisibility(home != null
+				? View.VISIBLE : View.GONE);
+		if (home != null) {
+			String folder = home.main().getFolder();
+			((TextView) view.findViewById(R.id.library_move_heading)).setText(
+					context.getString(R.string.library_moves, target));
+			((TextView) view.findViewById(R.id.library_folder)).setText(
+					folder.substring(folder.lastIndexOf('/') + 1));
+			SpannableStringBuilder main = new SpannableStringBuilder();
+			moved(context, main, home.main().getFileName(), target);
+			if (home.vertex()) {
+				moved(context, main.append('\n'), ShaderLanguage.vertexOf(
+						home.main().getFileName()),
+						ShaderLanguage.vertexOf(target));
+			}
+			((TextView) view.findViewById(R.id.library_main)).setText(main);
+		}
+	}
+
+	private static void show(@NonNull BottomSheetDialog dialog,
+			@NonNull View view, @NonNull String title) {
 		View inside = view.findViewById(R.id.library_content);
 		int bottom = inside.getPaddingBottom();
 		ViewCompat.setOnApplyWindowInsetsListener(inside, (v, insets) -> {
@@ -148,12 +249,11 @@ public final class LibrarySheet {
 					v.getPaddingRight(), bottom + bars.bottom);
 			return insets;
 		});
-		dialog.setTitle(name);
+		dialog.setTitle(title);
 		dialog.setContentView(view);
 		dialog.getBehavior().setSkipCollapsed(true);
 		dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
 		dialog.show();
-		return dialog;
 	}
 
 	// A file under its new name, and below in smaller print its old one.

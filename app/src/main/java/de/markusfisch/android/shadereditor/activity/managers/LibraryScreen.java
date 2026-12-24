@@ -135,6 +135,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private LibraryAdd libraryAdd;
 	private AddingLibrary addingLibrary;
 	private LibraryPicking libraryPicking;
+	private MovingToLibrary movingToLibrary;
 	private final LibraryShare share;
 	// From the frame-rate chip.
 	private final PassesSheet passes;
@@ -658,6 +659,8 @@ public final class LibraryScreen implements ShaderScreen {
 		addingLibrary = new AddingLibrary(new LibraryHost());
 		libraryPicking = new LibraryPicking(activity, holds, drawer,
 				files::file, addingLibrary);
+		movingToLibrary = new MovingToLibrary(activity, holds, files::key,
+				files::file, addingLibrary);
 		shaderManager.setLibraries((at, name) -> {
 			String key = files.key();
 			if (key != null) {
@@ -856,6 +859,7 @@ public final class LibraryScreen implements ShaderScreen {
 		destroyed = true;
 		if (libraryPicking != null) {
 			libraryPicking.close();
+			movingToLibrary.close();
 		}
 		if (importQuestion != null) {
 			// The screen made again asks; no window is left behind.
@@ -1424,6 +1428,18 @@ public final class LibraryScreen implements ShaderScreen {
 		public void caret(int line, int column) {
 			editorFragment.navigateTo(line, column);
 			editorFragment.showKeyboard();
+		}
+
+		@Override
+		public void unsaved(@NonNull String key,
+				@NonNull FileTexts.Callback<Set<ProjectPath>> done) {
+			holds.look(key, opened -> {
+				OpenProject project = opened.project();
+				done.done(project != null ? project.unsaved() : Set.of());
+				if (project != null) {
+					holds.release(project);
+				}
+			});
 		}
 
 		@Override
@@ -2335,9 +2351,11 @@ public final class LibraryScreen implements ShaderScreen {
 		if (open instanceof ProjectFile file) {
 			links.show(file.getProject(), file.getPath());
 			editorFragment.setFileLinks(links);
+			editorFragment.setToLibrary(movingToLibrary::start);
 		} else {
 			links.hide();
 			editorFragment.setFileLinks(null);
+			editorFragment.setToLibrary(null);
 		}
 		TextView cover = activity.findViewById(R.id.no_file);
 		cover.setText(waits()

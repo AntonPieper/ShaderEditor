@@ -140,6 +140,66 @@ public final class LibraryAdding {
 		}
 	}
 
+	/**
+	 * A new library of one's own with one file, made of text a shader has.
+	 * On the queue.
+	 */
+	public static final class Own {
+		private final Source source;
+		private final byte[] text;
+		private boolean made;
+
+		public Own(Source source, String text) {
+			this.source = source;
+			this.text = text.getBytes(StandardCharsets.UTF_8);
+		}
+
+		public Source source() {
+			return source;
+		}
+
+		/** Its file, by its path in the library. */
+		public String file() {
+			return source.name() + ShaderLanguage.INCLUDE;
+		}
+
+		public void create() throws Refused {
+			ProjectStore files = source.files();
+			ProjectStore.Change change = files.createFolder(source.folder());
+			if (!(change instanceof ProjectStore.Refused)) {
+				made = true;
+				change = files.write(path(), text, null);
+			}
+			if (change instanceof ProjectStore.Refused refused) {
+				takeBack();
+				throw new Refused(source.folder() + ": " + refused.reason());
+			}
+		}
+
+		/** Removes it; return whether it is gone: not once it changed. */
+		public boolean takeBack() {
+			ProjectStore files = source.files();
+			if (!made) {
+				return true;
+			}
+			ProjectFiles.Read read = files.read(path());
+			if (!only(files, source.folder(), "", Set.of(file())) ||
+					read != null && !(read
+							instanceof ProjectFiles.Content content &&
+							Arrays.equals(content.bytes(), text)) ||
+					files.delete(source.folder())
+							instanceof ProjectStore.Refused) {
+				return false;
+			}
+			made = false;
+			return true;
+		}
+
+		private ProjectPath path() {
+			return ProjectPath.of(source.folder() + "/" + file());
+		}
+	}
+
 	private LibraryAdding() {
 	}
 
@@ -230,9 +290,11 @@ public final class LibraryAdding {
 				? at : null);
 	}
 
-	// Where file moves to take library; null where it is in a project, or
-	// is no shader at all.
-	private static Home home(ProjectStore files, ProjectPath file,
+	/**
+	 * Where file moves to take library; null where it is in a project, or
+	 * is no shader at all.
+	 */
+	public static Home home(ProjectStore files, ProjectPath file,
 			String library) throws Refused {
 		if (ShaderLanguage.of(file.toString()) != ShaderLanguage.GLSL ||
 				ProjectManifest.marker(file, files.noProject(),
@@ -480,6 +542,12 @@ public final class LibraryAdding {
 			}
 		}
 		return true;
+	}
+
+	/** The names that lib/ of the project of file has. */
+	public static Collection<String> names(ProjectStore files,
+			ProjectPath file, Edited edited) throws Refused {
+		return into(files, file, edited).there().values();
 	}
 
 	private static Into into(ProjectStore files, ProjectPath file,

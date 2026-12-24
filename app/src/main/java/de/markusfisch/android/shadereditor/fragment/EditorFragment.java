@@ -181,6 +181,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 					return insets;
 				});
 		editor.setFileLinks(fileLinks);
+		editor.setToLibrary(toLibrary);
 		editor.setListener(new CodeViewSourceEditor.Listener() {
 			@Override
 			public void onTextModified() {
@@ -914,12 +915,22 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
+	/** What To library does with the functions selected; null: no such entry. */
+	public void setToLibrary(@Nullable Runnable toLibrary) {
+		this.toLibrary = toLibrary;
+		if (editor != null) {
+			editor.setToLibrary(toLibrary);
+		}
+	}
+
 	public void tab() {
 		editor.tab();
 	}
 
 	@Nullable
 	private FileLinks fileLinks;
+	@Nullable
+	private Runnable toLibrary;
 
 	public void addUniform(@Nullable String statement) {
 		if (statement != null) {

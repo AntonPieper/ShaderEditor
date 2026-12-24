@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -16,6 +17,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AddUniform;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.editor.ToLibrary;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
@@ -57,6 +59,10 @@ final class AddingLibrary {
 		// At line, from 1, and column, from 0, with the keyboard.
 		void caret(int line, int column);
 
+		// The files of the folder key that have unsaved text.
+		void unsaved(@NonNull String key,
+				@NonNull FileTexts.Callback<Set<ProjectPath>> done);
+
 		// The files of the folder key changed: build and list them again.
 		void changed(@NonNull String key);
 
@@ -65,13 +71,18 @@ final class AddingLibrary {
 				@NonNull Object... args);
 	}
 
+	/** A library of one's own in the folder key, made of cut. */
+	record Made(@NonNull String key, @NonNull LibraryAdding.Own own,
+			@NonNull ToLibrary cut) {
+	}
+
 	/** What was added, held by the documents that Undo may be asked in. */
 	record Link(@NonNull String key, @NonNull OpenProject project,
 			@NonNull LibraryAdding.Added added, @NonNull ProjectPath file,
 			@NonNull String name,
 			@NonNull List<RenameReferences.Rename> moves,
 			@NonNull Map<ProjectPath, Document> changed,
-			@NonNull boolean[] taking)
+			@NonNull boolean[] taking, @Nullable Made made)
 			implements Document.Link {
 	}
 
@@ -91,7 +102,22 @@ final class AddingLibrary {
 	void add(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull LibraryAdding.Source source,
 			@NonNull List<String> chosen) {
-		add(key, project, path, source, chosen, List.of());
+		add(key, project, path, source, chosen, List.of(), null);
+	}
+
+	// Make the library made, add it as above, where path moves to home if
+	// there is one, and have its line where its code stands.
+	void move(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @Nullable LibraryAdding.Home home,
+			@NonNull Made made) {
+		List<String> chosen = List.of(made.own().file());
+		if (home != null) {
+			moveAndAdd(key, project, path, home, made.own().source(), chosen,
+					made);
+		} else {
+			add(key, project, path, made.own().source(), chosen, List.of(),
+					made);
+		}
 	}
 
 	// Move path, which is in no project, to home, then add source to it.
@@ -99,6 +125,13 @@ final class AddingLibrary {
 			@NonNull ProjectPath path, @NonNull LibraryAdding.Home home,
 			@NonNull LibraryAdding.Source source,
 			@NonNull List<String> chosen) {
+		moveAndAdd(key, project, path, home, source, chosen, null);
+	}
+
+	private void moveAndAdd(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull LibraryAdding.Home home,
+			@NonNull LibraryAdding.Source source,
+			@NonNull List<String> chosen, @Nullable Made made) {
 		if (moving) {
 			return;
 		}
@@ -107,7 +140,7 @@ final class AddingLibrary {
 		List<RenameReferences.Rename> moves = new ArrayList<>();
 		String name = source.name();
 		Runnable add = () -> {
-			add(key, project, home.main(), source, chosen, moves);
+			add(key, project, home.main(), source, chosen, moves, made);
 			host.release(project);
 		};
 		move(key, project, path, home.main(), name, moves, !home.vertex()
@@ -222,17 +255,24 @@ final class AddingLibrary {
 	private void add(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull LibraryAdding.Source source,
 			@NonNull List<String> chosen,
-			@NonNull List<RenameReferences.Rename> moves) {
+			@NonNull List<RenameReferences.Rename> moves,
+			@Nullable Made made) {
 		LibraryAdding.Edited edited = edited(project);
 		String name = source.name();
 		LibraryAdding.Added[] added = {null};
 		host.hold(project);
 		host.change(key, store -> {
 			try {
+				if (made != null) {
+					made.own().create();
+				}
 				added[0] = LibraryAdding.add(store, path, edited, source,
 						chosen);
 				return new ProjectStore.Done(null);
 			} catch (LibraryAdding.Refused e) {
+				if (made != null) {
+					made.own().takeBack();
+				}
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 						e.getMessage());
 			}
@@ -248,7 +288,7 @@ final class AddingLibrary {
 				return;
 			}
 			Link link = new Link(key, project, added[0], path, name, moves,
-					new HashMap<>(), new boolean[1]);
+					new HashMap<>(), new boolean[1], made);
 			for (RenameReferences.Rename move : moves) {
 				move.of = link;
 			}
@@ -322,6 +362,10 @@ final class AddingLibrary {
 				host.release(project);
 				return;
 			}
+			if (link.made() != null) {
+				replace(link, document, name);
+				return;
+			}
 			// The lines that are not there yet, as one step. The first goes
 			// where an include is being typed at the caret, which it
 			// takes away when the file has it already.
@@ -346,12 +390,7 @@ final class AddingLibrary {
 				link.changed().put(link.file(), document);
 			}
 			document.endBatch();
-			// Before the closing bracket, where the names and Open show.
-			int at = find(document.text(), line);
-			int row = document.text().lineOf(at);
-			host.caret(row + 1,
-					at + line.length() - 1 - document.text().lineStart(row));
-			host.changed(link.key());
+			show(link, document, line);
 			if (!link.moves().isEmpty()) {
 				RenameReferences.Rename move = link.moves().get(0);
 				String folder = move.to.getFolder();
@@ -367,6 +406,41 @@ final class AddingLibrary {
 			}
 			host.release(project);
 		});
+	}
+
+	// The caret before the closing bracket, where the names and Open show.
+	private void show(@NonNull Link link, @NonNull Document document,
+			@NonNull String line) {
+		int at = find(document.text(), line);
+		int row = document.text().lineOf(at);
+		host.caret(row + 1,
+				at + line.length() - 1 - document.text().lineStart(row));
+		host.changed(link.key());
+	}
+
+	// The line where the code of the library made stands.
+	private void replace(@NonNull Link link, @NonNull Document document,
+			@NonNull String name) {
+		Made made = link.made();
+		String line = "#include <" + link.added().includes().get(0) + ">";
+		document.beginBatch();
+		boolean stood = made.cut().replace(document, line);
+		if (stood) {
+			document.link(link);
+			link.changed().put(link.file(), document);
+		}
+		document.endBatch();
+		if (stood) {
+			show(link, document, line);
+			host.changed(made.key());
+			host.tell(R.string.to_library_done, () -> undo(link),
+					String.join(", ", made.cut().functions()), name);
+		} else {
+			host.tell(R.string.library_cannot_add, null, name,
+					link.file() + " was changed");
+			takeBack(link);
+		}
+		host.release(link.project());
 	}
 
 	// Where a line of text starts with include, or -1. Line by line: a
@@ -510,8 +584,35 @@ final class AddingLibrary {
 					link.project(), link.moves(),
 					link.moves().size() - 1, () -> {
 						host.changed(link.key());
-						host.release(link.project());
+						if (link.made() != null) {
+							remove(link);
+						} else {
+							host.release(link.project());
+						}
 					}));
 		});
+	}
+
+	// The library made, once its code is kept in the shader again: until
+	// then it is nowhere else.
+	private void remove(@NonNull Link link) {
+		Made made = link.made();
+		String folder = made.own().source().folder() + "/";
+		link.project().flush(() -> host.unsaved(made.key(), unsaved -> {
+			boolean[] gone = {true};
+			for (ProjectPath path : unsaved) {
+				gone[0] &= !path.toString().startsWith(folder);
+			}
+			host.change(made.key(), store -> {
+				gone[0] = gone[0] && made.own().takeBack();
+				return new ProjectStore.Done(null);
+			}, change -> {
+				if (!gone[0]) {
+					host.tell(R.string.to_library_kept, null, link.name());
+				}
+				host.changed(made.key());
+				host.release(link.project());
+			});
+		}));
 	}
 }

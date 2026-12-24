@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -17,18 +18,22 @@ import java.nio.file.Files;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.editor.ToLibrary;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectLimits;
 import de.markusfisch.android.shadereditor.project.ProjectOnDisk;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.SourceAssembly;
 
 public class AddingLibraryTest {
 	private static final String SHADER = "void main() {}\n";
@@ -52,6 +57,7 @@ public class AddingLibraryTest {
 	// What happens while the files are copied.
 	private Runnable meanwhile = () -> {
 	};
+	private Set<ProjectPath> unsaved = Set.of();
 	private AddingLibrary adding;
 
 	@Before
@@ -111,6 +117,12 @@ public class AddingLibraryTest {
 			}
 
 			@Override
+			public void unsaved(String key,
+					FileTexts.Callback<Set<ProjectPath>> done) {
+				done.done(unsaved);
+			}
+
+			@Override
 			public void changed(String key) {
 			}
 
@@ -123,6 +135,10 @@ public class AddingLibraryTest {
 								? "not undone " + args[0] + " " + args[1]
 						: message == R.string.library_line_stays
 								? "line stays " + args[0] + " " + args[1]
+						: message == R.string.to_library_done
+								? "moved " + args[0] + " to " + args[1]
+						: message == R.string.to_library_kept
+								? "kept " + args[0]
 						: "cannot add " + args[0]);
 				undo = action != null ? action : undo;
 			}
@@ -362,5 +378,140 @@ public class AddingLibraryTest {
 		assertEquals(-1, AddingLibrary.find(Text.of("// " + line), line));
 		assertEquals(5, AddingLibrary.find(Text.of("x;\n  " + line), line));
 		assertEquals(-1, AddingLibrary.find(Text.EMPTY, line));
+	}
+
+	private static final String GLOW = "// Light.\n" +
+			"float glow(vec2 p) {\n\treturn 1.0 / length(p);\n}";
+	private static final String USES = "precision highp float;\n\n" + GLOW +
+			"\n\nvoid main() {\n\tgl_FragColor = vec4(glow(gl_FragCoord.xy));\n}\n";
+
+	// The function of USES, typed and not saved, goes to the library name.
+	private void move(String name) {
+		Document document = document(main);
+		document.replace(0, document.text().length(), Text.of(USES));
+		int at = USES.indexOf("length");
+		ToLibrary cut = ToLibrary.of(USES, at, at + 1);
+		adding.move("key", disk.project, main, null, new AddingLibrary.Made(
+				"mine", new LibraryAdding.Own(new LibraryAdding.Source(
+				new DirectoryProjectFiles(libraries), ProjectPath.of(name),
+				name, null, false, Set.of()), cut.file(name)), cut));
+	}
+
+	private File mine() {
+		return new File(libraries, "glow/glow.glsl");
+	}
+
+	@Test
+	public void functionsGoToALibraryAndOneUndoBringsBothSidesBack()
+			throws IOException {
+		move("glow");
+		run();
+		assertEquals(List.of("caret 3:24", "moved glow() to glow"), told);
+		assertEquals(USES.replace(GLOW, "#include <glow/glow.glsl>"),
+				document(main).text().toString());
+		byte[] library = Files.readAllBytes(mine().toPath());
+		assertArrayEquals(library, Files.readAllBytes(
+				new File(root, "lib/glow/glow.glsl").toPath()));
+		assertTrue(new String(library, StandardCharsets.UTF_8)
+				.contains(GLOW));
+
+		undo.run();
+		run();
+		assertEquals(USES, document(main).text().toString());
+		assertFalse(new File(root, "lib/glow").exists());
+		assertFalse(mine().getParentFile().exists());
+		assertEquals(2, told.size());
+	}
+
+	@Test
+	public void aLibraryChangedSinceStaysAndSaysSo() throws IOException {
+		move("glow");
+		run();
+		Files.write(mine().toPath(), "float other;\n".getBytes(
+				StandardCharsets.UTF_8));
+		undo.run();
+		run();
+		assertEquals("kept glow", told.get(told.size() - 1));
+		assertEquals(USES, document(main).text().toString());
+		assertTrue(mine().exists());
+	}
+
+	@Test
+	public void aLibraryWithUnsavedTextStaysAndSaysSo() {
+		move("glow");
+		run();
+		unsaved = Set.of(ProjectPath.of("glow/glow.glsl"));
+		undo.run();
+		run();
+		assertEquals("kept glow", told.get(told.size() - 1));
+		assertTrue(mine().exists());
+	}
+
+	@Test
+	public void aLibraryThatIsThereIsNotTouched() {
+		move("noise");
+		run();
+		assertEquals(List.of("cannot add noise"), told);
+		assertEquals(USES, document(main).text().toString());
+		assertEquals(List.of("noise.glsl"), List.of(
+				new File(libraries, "noise").list()));
+		assertFalse(copied());
+	}
+
+	@Test
+	public void whatFailsHalfwayLeavesNothing() throws IOException {
+		File taken = new File(root, "lib/glow/x.glsl");
+		assertTrue(taken.getParentFile().mkdirs());
+		Files.write(taken.toPath(), new byte[]{'x'});
+		move("glow");
+		run();
+		assertEquals(List.of("cannot add glow"), told);
+		assertEquals(USES, document(main).text().toString());
+		assertFalse(mine().getParentFile().exists());
+
+		assertTrue(taken.delete() && taken.getParentFile().delete());
+		// The function is typed in while the files are written.
+		meanwhile = () -> {
+			meanwhile = () -> {
+			};
+			int at = document(main).text().toString().indexOf("1.0 /");
+			document(main).replace(at, at + 1, Text.of("2"));
+		};
+		move("glow");
+		run();
+		assertEquals("cannot add glow", told.get(1));
+		assertEquals(USES.replace("1.0 /", "2.0 /"),
+				document(main).text().toString());
+		assertFalse(mine().getParentFile().exists());
+		assertFalse(new File(root, "lib/glow").exists());
+		assertEquals("{}", document(manifest) == null ? "{}"
+				: document(manifest).text().toString());
+	}
+
+	// What the compiler reads is what it read, but for the guard.
+	@Test
+	public void theShaderDrawsTheSame() {
+		move("glow");
+		List<String> typed = new ArrayList<>(List.of(USES.split("\n")));
+		typed.removeIf(String::isBlank);
+		run();
+		disk.project.save(true, outcomes -> {
+		});
+		disk.settle();
+		assertEquals(typed, assembled());
+	}
+
+	private List<String> assembled() {
+		SourceAssembly read = SourceAssembly.assemble(
+				new DirectoryProjectFiles(root), main, ProjectLimits.DEFAULT);
+		assertEquals(List.of(), read.diagnostics());
+		List<String> lines = new ArrayList<>();
+		for (String line : read.lines()) {
+			if (!line.isBlank() && !line.contains("LIB_GLOW_GLSL") &&
+					!line.startsWith("#endif") && !line.startsWith("#line")) {
+				lines.add(line);
+			}
+		}
+		return lines;
 	}
 }

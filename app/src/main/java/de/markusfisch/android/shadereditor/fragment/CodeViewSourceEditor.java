@@ -614,6 +614,13 @@ final class CodeViewSourceEditor {
 		view.bringCaretIntoView();
 	}
 
+	/** Move the functions selected into a library, or not when null. */
+	public void setToLibrary(@Nullable Runnable toLibrary) {
+		this.toLibrary = toLibrary;
+		view.setToLibrary(styles != null && styles.syntax() == GLSL
+				? toLibrary : null);
+	}
+
 	/** Complete the lines that name files from links, or not when null. */
 	public void setFileLinks(@Nullable FileLinks links) {
 		if (this.links != null) {
@@ -981,6 +988,7 @@ final class CodeViewSourceEditor {
 		styles = new LineStyles(document, syntax, LineStyles.BUDGET);
 		// GLSL's words, in GLSL only.
 		view.setLookUp(syntax == GLSL ? docs : null);
+		view.setToLibrary(syntax == GLSL ? toLibrary : null);
 		view.setNames(syntax == GLSL ? names : null);
 		view.setLineLink(syntax == GLSL ? lineLink : null);
 		marks = new LineMarks(document);
@@ -1452,6 +1460,8 @@ final class CodeViewSourceEditor {
 		return true;
 	}
 
+	@Nullable
+	private Runnable toLibrary;
 	private final CodeView.LineLink lineLink = new CodeView.LineLink() {
 		@Nullable
 		@Override
