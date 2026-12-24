@@ -43,6 +43,7 @@ import java.util.function.BooleanSupplier;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
+import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -264,7 +265,8 @@ public class AccessScreenTest {
 
 	private DrawerGit attach(AppCompatActivity activity, Projects projects)
 			throws Exception {
-		DrawerGit git = DrawerGit.attach(activity, projects,
+		DrawerGit git = DrawerGit.attach(activity,
+				new ProjectHolds(new ProjectHolds.Shared(projects, 0)),
 				new GitDrawer.Host() {
 					@Override
 					public void goTo(Level level) {
