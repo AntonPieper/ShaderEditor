@@ -194,6 +194,11 @@ public final class BarFrame implements Frame {
 	}
 
 	@Override
+	public boolean isCodeCovered() {
+		return foot.covered();
+	}
+
+	@Override
 	public boolean isCodeInFront() {
 		return code.isInFront();
 	}

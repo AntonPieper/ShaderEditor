@@ -164,6 +164,9 @@ public class NavigationDrawer implements ShaderList {
 		/** What runs is to be built again, though no text changed. */
 		void onReadOtherwise();
 
+		/** Whether something lies over the code and what is at its foot. */
+		boolean isCodeCovered();
+
 		void onSettings();
 
 		/**
@@ -1116,6 +1119,11 @@ public class NavigationDrawer implements ShaderList {
 			@Override
 			public CodeView code() {
 				return activity.findViewById(R.id.code_view);
+			}
+
+			@Override
+			public boolean isCodeCovered() {
+				return host.isCodeCovered();
 			}
 		};
 	}

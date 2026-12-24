@@ -39,6 +39,7 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.activity.managers.Frame;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
@@ -231,7 +232,7 @@ public class DecidingTest {
 	}
 
 	private static final String SHOWN = "a\nb\nc\n<<<<<<< yours\nx\n" +
-			"=======\ny\n>>>>>>> theirs\nd\n";
+			"=======\ny\n>>>>>>> theirs\nvoid main() {}\n";
 
 	// A text about Git beside a real conflict: its marks are no mistake.
 	@Test
@@ -239,7 +240,8 @@ public class DecidingTest {
 		merge(new String[]{"Sun.frag", "first\n" + SHOWN, "there\n" + SHOWN,
 				"here\n" + SHOWN});
 		start();
-		assertEquals("\nhere\n\n\n\na\nb\nc\n\nx\n\n\n\nd\n", built());
+		assertEquals("\nhere\n\n\n\na\nb\nc\n\nx\n\n\n\n" +
+				"void main() {}\n", built());
 		press(R.id.git_bar_phone);
 		menu("These marks belong to the text");
 		Screens.until("it is settled", () ->
@@ -339,6 +341,11 @@ public class DecidingTest {
 	// What the picture is made of, from the text and as it is saved.
 	private String built() {
 		String[] built = {null};
+		ProjectPath[] runs = {null};
+		Screens.until("it is what runs", () -> {
+			git().withLibrary(project -> runs[0] = project.running());
+			return ProjectPath.of("dusk/Sun.frag").equals(runs[0]);
+		});
 		git().withLibrary(project -> project.prepare(UniformTable.builtins(),
 				build -> built[0] = text(build.preparation())));
 		Screens.until("it is built", () -> built[0] != null);
@@ -458,6 +465,38 @@ public class DecidingTest {
 				view(R.id.git_bar).getHeight());
 		assertTrue(view(R.id.git_bar).getHeight() < whole);
 		keyboard(false);
+	}
+
+	@Test
+	public void whileTypingTheToolsHaveTheOneUndo() throws Exception {
+		merge();
+		start();
+		press(R.id.git_bar_there);
+		assertTrue(shown(R.id.git_bar_undo));
+		keyboard(true);
+		Screens.until("the tools", () -> shown(R.id.tool_undo));
+		Screens.until("one is left", () -> !shown(R.id.git_bar_undo));
+		keyboard(false);
+		Screens.until("it is back", () -> shown(R.id.git_bar_undo));
+		keyboard(true);
+		Screens.until("the tools", () -> shown(R.id.tool_undo));
+		press(R.id.tool_undo);
+		assertEquals(merged, document().text().toString());
+	}
+
+	@Test
+	public void theBarGoesUnderWhatLiesOverTheCode() throws Exception {
+		merge();
+		start();
+		Frame frame = ReflectionHelpers.getField(screen.get(), "frame");
+		frame.setTuning(true);
+		Screens.until("it is covered", () -> !shown(R.id.git_bar));
+		frame.setTuning(false);
+		Screens.until("it is back", () -> shown(R.id.git_bar));
+		frame.setAdjust(true, true, false);
+		Screens.until("it is covered", () -> !shown(R.id.git_bar));
+		frame.setAdjust(false, false, false);
+		Screens.until("it is back", () -> shown(R.id.git_bar));
 	}
 
 	private void layout() {

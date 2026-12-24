@@ -73,6 +73,8 @@ final class Deciding {
 	@Nullable
 	private ProjectPath coming;
 	private boolean shows;
+	// Whether something can be undone where no conflict is.
+	private boolean undoes;
 	private View bar;
 	private List<Object> shown = List.of();
 
@@ -234,7 +236,8 @@ final class Deciding {
 			return insets;
 		});
 		ViewCompat.requestApplyInsets(bar);
-		// It goes with the code when only the picture is looked at.
+		// It goes with the code when only the picture is looked at, and
+		// while something lies over it.
 		main.getViewTreeObserver().addOnGlobalLayoutListener(this::place);
 		on(R.id.git_bar_phone, () -> keep(Conflicts.Side.OURS));
 		on(R.id.git_bar_there, () -> keep(Conflicts.Side.THEIRS));
@@ -260,12 +263,12 @@ final class Deciding {
 
 	private void place() {
 		if (bar != null) {
-			int visibility = shows && code.isShown()
-					? View.VISIBLE
-					: View.GONE;
-			if (bar.getVisibility() != visibility) {
-				bar.setVisibility(visibility);
-			}
+			visible(R.id.git_bar, shows && code.isShown() &&
+					!git.host.isCodeCovered());
+			// The tools over a keyboard have one of their own.
+			View undo = activity.findViewById(R.id.tool_undo);
+			visible(R.id.git_bar_undo, undoes &&
+					(undo == null || !undo.isShown()));
 		}
 	}
 
@@ -286,8 +289,8 @@ final class Deciding {
 		int at = conflicts.at(caretLine());
 		int count = conflicts.count();
 		int left = conflicts.left();
-		boolean undo = at < 0 && document.canUndo();
-		List<Object> now = List.of(at, count, left, undo);
+		undoes = at < 0 && document.canUndo();
+		List<Object> now = List.of(at, count, left, undoes);
 		if (now.equals(shown)) {
 			return;
 		}
@@ -315,7 +318,7 @@ final class Deciding {
 		says(R.id.git_bar_phone, activity.getString(R.string.git_this_phone));
 		says(R.id.git_bar_there, there);
 		says(R.id.git_bar_both, activity.getString(R.string.git_both));
-		visible(R.id.git_bar_undo, undo);
+		place();
 		visible(R.id.git_bar_up, count > 0);
 		visible(R.id.git_bar_down, count > 0);
 		// The button pressed may go: a screen reader and keys go on with the
@@ -348,7 +351,10 @@ final class Deciding {
 	}
 
 	private void visible(int id, boolean visible) {
-		view(id).setVisibility(visible ? View.VISIBLE : View.GONE);
+		int visibility = visible ? View.VISIBLE : View.GONE;
+		if (view(id).getVisibility() != visibility) {
+			view(id).setVisibility(visibility);
+		}
 	}
 
 	private void says(int id, String side) {

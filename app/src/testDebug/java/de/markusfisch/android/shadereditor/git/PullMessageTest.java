@@ -72,6 +72,11 @@ public class PullMessageTest {
 					}
 
 					@Override
+					public boolean isCodeCovered() {
+						return false;
+					}
+
+					@Override
 					public void buildAgain() {
 					}
 

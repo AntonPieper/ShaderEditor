@@ -103,10 +103,16 @@ public class FileTextsTest {
 
 	@Test
 	public void whatCannotBeReadIsNotSavedWithOtherEnds() {
+		store = new MemoryProjectFiles() {
+			@Override
+			public boolean endsWithCr(ProjectPath path) throws IOException {
+				throw new IOException("no room");
+			}
+		};
+		store.writable = true;
 		store.put("main.frag", "a\r\nb");
 		document = new Document(opened(MAIN, ProjectStore.UNKNOWN));
 		document.replace(0, 1, Text.of("A"));
-		store.unreadable = "no room";
 		save(document);
 		assertEquals("no room", ((OpenProject.Failed) saves.get(0).outcome())
 				.reason());

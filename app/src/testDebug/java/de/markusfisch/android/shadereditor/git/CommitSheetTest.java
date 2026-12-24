@@ -106,6 +106,11 @@ public class CommitSheetTest {
 			}
 
 			@Override
+			public boolean isCodeCovered() {
+				return false;
+			}
+
+			@Override
 			public void buildAgain() {
 			}
 

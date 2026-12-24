@@ -143,6 +143,11 @@ public class RepoLineTest {
 					}
 
 					@Override
+					public boolean isCodeCovered() {
+						return false;
+					}
+
+					@Override
 					public void buildAgain() {
 					}
 

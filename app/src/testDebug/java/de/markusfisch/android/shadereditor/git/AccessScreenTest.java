@@ -449,6 +449,11 @@ public class AccessScreenTest {
 					}
 
 					@Override
+					public boolean isCodeCovered() {
+						return false;
+					}
+
+					@Override
 					public void buildAgain() {
 					}
 

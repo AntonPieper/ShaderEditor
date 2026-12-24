@@ -62,6 +62,11 @@ public class LookAgainTest {
 					}
 
 					@Override
+					public boolean isCodeCovered() {
+						return false;
+					}
+
+					@Override
 					public void buildAgain() {
 					}
 

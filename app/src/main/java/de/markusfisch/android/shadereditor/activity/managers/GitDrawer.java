@@ -37,6 +37,9 @@ public interface GitDrawer {
 		/** The code of the file in the editor, or null without one. */
 		@Nullable
 		CodeView code();
+
+		/** Whether something lies over the code and what is at its foot. */
+		boolean isCodeCovered();
 	}
 
 	/**

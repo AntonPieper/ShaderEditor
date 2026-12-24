@@ -141,6 +141,11 @@ public class MergeSheetTest {
 			}
 
 			@Override
+			public boolean isCodeCovered() {
+				return false;
+			}
+
+			@Override
 			public void buildAgain() {
 			}
 
