@@ -55,6 +55,16 @@ public class PassLineTest {
 	}
 
 	@Test
+	public void aCommentBetweenSizeAndScaleStays() {
+		assertEquals("#pragma se pass size=8x9 /* the world */\n",
+				set("#pragma se pass size=\"m.frag\" /* the world */ " +
+						"scale=0.5\n", "size=8x9"));
+		assertEquals("#pragma se pass size=8x9\t/* ä */\tfps=3 // n\n",
+				set("#pragma se pass scale=0.5\t/* ä */\tfps=3\t" +
+						"size=\"m.frag\" // n\n", "size=8x9"));
+	}
+
+	@Test
 	public void keepsHowOftenItIsDrawn() {
 		assertEquals("#pragma se pass scale=0.5 fps=20\n",
 				set("#pragma se pass scale=0.25 fps=20\n", .5));

@@ -376,7 +376,8 @@ public record Preparation(
 								: Source.image(start.image()),
 						start.said().file(), start.said().line()));
 			}
-			passes.add(new RenderPlan.Pass(self, inputs, target(node), starts, node.history, node.perFrame,
+			passes.add(new RenderPlan.Pass(self, inputs, target(node),
+					starts, node.history, node.perFrame,
 					node.vertex != null ? node.vertex.draw() : null,
 					node.loop));
 		}

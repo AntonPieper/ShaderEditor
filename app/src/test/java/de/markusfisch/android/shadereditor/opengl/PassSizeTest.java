@@ -87,6 +87,59 @@ public class PassSizeTest {
 	}
 
 	@Test
+	public void anErrorElsewhereInTheNamedFileStopsNothing() {
+		for (String wrong : new String[]{
+				"#pragma se input \"a.frag\" filter=wrong\nuniform sampler2D a;",
+				"#pragma se input \"pass size=1.frag\" filter=wrong\n" +
+						"uniform sampler2D a;",
+				"#include \"gone.glsl\"", "#pragma se output format=wrong",
+				"#pragma se output format=wrong // size=8x8",
+				"#pragma se output format=" + "a ".repeat(20000)}) {
+			var plan = plan("main.frag", pass("#pragma se pass size=\"m.frag\""),
+					"m.frag", pass("#pragma se pass size=64x32\n" + wrong));
+			assertEquals(wrong, new Size(64, 32), size(plan, "main.frag"));
+		}
+		// Of a file that is drawn too it does.
+		assertEquals(1, errors("main.frag",
+				pass("#pragma se pass size=\"m.frag\"", "m.frag"), "m.frag",
+				pass("#pragma se output format=wrong")).size());
+	}
+
+	// Where that line cannot be read, its size is not known.
+	@Test
+	public void anErrorInTheSizeLineOfTheNamedFileStopsTheBuild() {
+		for (String line : new String[]{"#pragma se pass size=0x3",
+				"#pragma se pass size=8x8 present=wrong",
+				"#pragma se pass size=8x8 /* w */ fps=3",
+				"#pragma se pas size=8x8", "#pragma se target size=8x8",
+				"#ifdef A\n#pragma se pass size=8x8\n#endif",
+				"#pragma se pass size=8x8\n#pragma se pass fps=3"}) {
+			var errors = errors("main.frag",
+					pass("#pragma se pass size=\"m.frag\""), "m.frag",
+					pass(line + "\n#pragma se output format=wrong"));
+			assertEquals(errors.toString(), 1, errors.size());
+			assertTrue(errors.get(0), errors.get(0).startsWith("m.frag:"));
+		}
+	}
+
+	// A size larger than a texture on the way to a small one, and a chain.
+	@Test
+	public void onlyTheSizeItEndsWithHasToFit() {
+		assertEquals(new Size(1, 1), size(plan("main.frag",
+				pass("#pragma se pass size=\"m.frag\" scale=0.000001"),
+				"m.frag", pass("#pragma se pass size=99999x3")), "main.frag"));
+		var files = new ArrayList<String>(List.of("main.frag",
+				pass("#pragma se pass size=\"p0.frag\"")));
+		for (int i = 0; i < 200; ++i) {
+			files.addAll(List.of("p" + i + ".frag", pass("#pragma se pass " +
+					"size=" + (i == 199 ? "8x8" : "\"p" + (i + 1) +
+					".frag\""))));
+		}
+		assertEquals(new Size(8, 8), size(plan(files.toArray(new String[0])),
+				"main.frag"));
+	}
+
+	@Test
 	public void theEngineMakesTheTargetsSo() {
 		var engine = new FakeEngine(prepare(
 				"main.frag", pass("", "quarter.frag"),

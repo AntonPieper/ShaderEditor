@@ -26,8 +26,18 @@ public final class PassLine {
 
 	private static final Pattern PRAGMA = Pattern.compile(
 			"^\\s*#\\s*pragma\\s+");
+	// Also one that is misspelled: size= and scale= are of no other line.
+	private static final Pattern SIZE = Pattern.compile(
+			"#\\s*pragma\\s+(se\\s+(pass|target)\\b|.*\\s(size|scale)=)");
+	private static final Pattern QUOTED = Pattern.compile(
+			"\"[^\"]*\"|//.*|/\\*.*?\\*/");
 
 	private PassLine() {
+	}
+
+	/** Whether line, one of a host directive, says the size of a pass. */
+	static boolean saysSize(@NonNull String line) {
+		return SIZE.matcher(QUOTED.matcher(line).replaceAll("")).find();
 	}
 
 	/** The property that makes a pass scale its project's size. */
@@ -70,13 +80,15 @@ public final class PassLine {
 			return null;
 		}
 		int line = pass.line() - 1;
-		return changed(scan.code().get(line), offset(lines, line),
-				property);
+		return changed(lines[line], scan.code().get(line),
+				offset(lines, line), property);
 	}
 
-	// The change of the line code, which starts at offset at.
+	// The change of the line raw, which starts at offset at; code is it
+	// with blanks for its comments.
 	@Nullable
-	private static Edit changed(@NonNull String code, int at,
+	private static Edit changed(@NonNull String raw, @NonNull String code,
+			int at,
 			@NonNull String property) {
 		Matcher head = PRAGMA.matcher(code);
 		var tokens = head.find() ? tokens(code, head.end()) : null;
@@ -113,7 +125,7 @@ public final class PassLine {
 			int[] first = size[0] < scale[0] ? size : scale;
 			int[] last = first == size ? scale : size;
 			return new Edit(at + first[0], at + last[1], property +
-					code.substring(first[1], last[0]).stripTrailing());
+					raw.substring(first[1], last[0]).stripTrailing());
 		} else if (size != null || scale != null) {
 			int[] one = size != null ? size : scale;
 			return new Edit(at + one[0], at + one[1], property);

@@ -161,8 +161,8 @@ final class PassGraph {
 	}
 
 	// A size is said by the text of the file it names, so that alone is
-	// read of one that nothing draws, and what a file run by itself leaves
-	// out keeps its size.
+	// read of one that nothing draws: only an error in that line counts,
+	// and what a file run by itself leaves out keeps its size.
 	private void findSizes() {
 		Map<ProjectPath, Node> read = new HashMap<>(byPath);
 		Map<Node, Set<Link>> sizes = new HashMap<>();
@@ -183,9 +183,15 @@ final class PassGraph {
 					of.source = of.language.pass(files, file, limits,
 							builtins, false);
 					of.entryPoint = of.source.entryPoint();
-					if (hasError(of.source.diagnostics())) {
-						diagnostics.addAll(of.source.diagnostics());
-						of.entryPoint = true;
+					for (ProjectDiagnostic problem : of.source.diagnostics()) {
+						if (problem.severity() ==
+								ProjectDiagnostic.Severity.ERROR) {
+							// It may be why no entry point is found.
+							of.entryPoint = true;
+							if (isOfSize(problem)) {
+								diagnostics.add(problem);
+							}
+						}
 					}
 					left.add(of);
 				}
@@ -201,6 +207,15 @@ final class PassGraph {
 		}
 		isAcyclic(sizes, "Size cycle",
 				"write size=WIDTHxHEIGHT in one of them", false);
+	}
+
+	private boolean isOfSize(ProjectDiagnostic problem) {
+		String text = files.read(problem.file()) instanceof
+				ProjectFiles.Content content
+				? SourceText.decode(content.bytes()) : null;
+		String[] lines = text != null ? text.split("\n", -1) : new String[0];
+		return problem.line() > 0 && problem.line() <= lines.length &&
+				PassLine.saysSize(lines[problem.line() - 1]);
 	}
 
 	// The passes and the sound, a file that is both once.
