@@ -61,24 +61,12 @@ public class Wording implements FolderListing.Words {
 		return "MMM d";
 	}
 
-	public String myFolders() {
-		return "My folders";
-	}
-
-	public String inNoFolder() {
-		return "Not in a folder";
-	}
-
 	public String myShaders() {
 		return "My shaders";
 	}
 
 	public String folders() {
 		return "Folders";
-	}
-
-	public String shaders() {
-		return "Shaders";
 	}
 
 	@Override
@@ -120,6 +108,11 @@ public class Wording implements FolderListing.Words {
 		return "Orders this list";
 	}
 
+	@Override
+	public String noMainShader() {
+		return "No main shader";
+	}
+
 	public String showMore() {
 		return "Show more";
 	}
@@ -134,14 +127,6 @@ public class Wording implements FolderListing.Words {
 
 	public String runs(String entry) {
 		return "Runs " + entry;
-	}
-
-	public String defaultShader() {
-		return "Default shader";
-	}
-
-	public String defaultShaderLine() {
-		return "Tap to run it";
 	}
 
 	public String notInFolder() {

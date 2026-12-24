@@ -50,7 +50,9 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeView;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 35)
@@ -440,6 +442,24 @@ public class AccessScreenTest {
 
 					@Override
 					public void readAgain() {
+					}
+
+					@Override
+					public void edit(ProjectPath path) {
+					}
+
+					@Override
+					public boolean isCodeCovered() {
+						return false;
+					}
+
+					@Override
+					public void buildAgain() {
+					}
+
+					@Override
+					public CodeView code() {
+						return null;
 					}
 				});
 		FS.DETECTED.setUserHome(temporary.getRoot());

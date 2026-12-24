@@ -1,0 +1,84 @@
+package de.markusfisch.android.shadereditor.git;
+
+import android.content.Context;
+import android.util.AttributeSet;
+import android.view.View;
+import android.widget.LinearLayout;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+
+/**
+ * The room of the bar that decides: one row where all of it fits, else
+ * its line above its buttons, and these one under another where they do
+ * not fit side by side. Over a keyboard the line alone is left, and
+ * sideways nothing.
+ */
+public final class DecidingBar extends LinearLayout {
+	private View line;
+	private LinearLayout buttons;
+
+	public DecidingBar(@NonNull Context context,
+			@Nullable AttributeSet attrs) {
+		super(context, attrs);
+	}
+
+	@Override
+	protected void onFinishInflate() {
+		super.onFinishInflate();
+		line = findViewById(R.id.git_bar_line);
+		buttons = findViewById(R.id.git_bar_buttons);
+	}
+
+	@Override
+	protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+		boolean types = SoftKeyboard.takesRoom(this);
+		var screen = getResources().getConfiguration();
+		if (types && screen.screenWidthDp > screen.screenHeightDp) {
+			setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), 0);
+			return;
+		}
+		buttons.setVisibility(types ? GONE : VISIBLE);
+		int room = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() -
+				getPaddingRight();
+		int sum = buttons.getPaddingLeft() + buttons.getPaddingRight();
+		for (int i = 0; i < buttons.getChildCount(); ++i) {
+			View button = buttons.getChildAt(i);
+			if (button.getVisibility() != GONE) {
+				sum += wanted(button);
+			}
+		}
+		boolean oneRow = !types && wanted(line) + sum <= room;
+		boolean beside = sum <= room;
+		setOrientation(oneRow ? HORIZONTAL : VERTICAL);
+		size(line, oneRow ? 0 : LayoutParams.MATCH_PARENT, oneRow ? 1 : 0);
+		size(buttons, oneRow
+				? LayoutParams.WRAP_CONTENT
+				: LayoutParams.MATCH_PARENT, 0);
+		buttons.setOrientation(beside ? HORIZONTAL : VERTICAL);
+		// Side by side they share the room that is left.
+		for (int i = 0; i < buttons.getChildCount(); ++i) {
+			size(buttons.getChildAt(i), beside
+					? LayoutParams.WRAP_CONTENT
+					: LayoutParams.MATCH_PARENT, beside && !oneRow ? 1 : 0);
+		}
+		super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+	}
+
+	private static int wanted(View view) {
+		int any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+		view.measure(any, any);
+		LayoutParams params = (LayoutParams) view.getLayoutParams();
+		return view.getMeasuredWidth() + params.leftMargin +
+				params.rightMargin;
+	}
+
+	private static void size(View view, int width, float weight) {
+		LayoutParams params = (LayoutParams) view.getLayoutParams();
+		params.width = width;
+		params.weight = weight;
+	}
+}
