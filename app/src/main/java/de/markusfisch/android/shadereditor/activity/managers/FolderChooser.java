@@ -80,6 +80,9 @@ final class FolderChooser {
 	private final TextView use;
 	private boolean library;
 	private boolean adds;
+	// What ends once the chooser closed or shows another level.
+	private Level asked;
+	private Runnable gone;
 	private final TextView refused;
 	private final View newFolder;
 	private final ProjectHolds holds;
@@ -149,6 +152,14 @@ final class FolderChooser {
 					}
 
 					@Override
+					public void onGo(@NonNull Level to) {
+						if (gone != null && !to.equals(asked)) {
+							refused.setVisibility(View.GONE);
+							end();
+						}
+					}
+
+					@Override
 					public void onTop() {
 						host.onTop();
 					}
@@ -197,6 +208,7 @@ final class FolderChooser {
 		dialog.setContentView(view);
 		dialog.setOnDismissListener(d -> {
 			browser.destroy();
+			end();
 			host.onDismissed();
 		});
 		fill(context);
@@ -306,6 +318,25 @@ final class FolderChooser {
 
 	void dismiss() {
 		dialog.dismiss();
+	}
+
+	/** Run gone once it closed or shows another level than at. */
+	void onGone(@NonNull Level at, @NonNull Runnable gone) {
+		asked = at;
+		this.gone = gone;
+	}
+
+	private void end() {
+		Runnable ending = gone;
+		gone = null;
+		if (ending != null) {
+			ending.run();
+		}
+	}
+
+	/** Whether it is open, at level. */
+	boolean shows(@NonNull Level level) {
+		return dialog.isShowing() && level.equals(browser.level());
 	}
 
 	// As high on every level, so that nothing moves from one to the next.

@@ -523,6 +523,8 @@
 	<string name="nav_used_by">%s зараз працює й використовує цей файл.</string>
 	<string name="nav_read_by">Використовується в %s</string>
 	<string name="nav_read_by_more">Використовується в %1$s та ще в %2$d</string>
+	<string name="nav_reading_by">З’ясовується, які файли використовують цей…</string>
+	<string name="nav_read_by_nothing">Більше ніде не використовується.</string>
 	<string name="nav_read_by_unknown">Папка завелика, щоб дізнатися, які файли використовують цей</string>
 	<string name="nav_cannot_rename">Не вдалося перейменувати %1$s: %2$s</string>
 	<string name="nav_cannot_move">Не вдалося перемістити %1$s: %2$s</string>
@@ -653,6 +655,8 @@
 	<string name="docs_variable">Змінна</string>
 	<string name="a11y_definition_of">До визначення %1$s</string>
 	<string name="definition">Визначення</string>
+	<string name="look_edit">Змінити</string>
+	<string name="look_close">Закрити</string>
 	<plurals name="definitions">
 		<item quantity="one">%1$d визначення</item>
 		<item quantity="few">%1$d визначення</item>
@@ -662,7 +666,6 @@
 	<string name="definition_guess">Де оголошено %1$s, залежить від #if, який вирішує лише пристрій</string>
 	<string name="definition_or_language">Тут %1$s може бути й вбудованим</string>
 	<string name="definition_unbuilt">%1$s не знайти, доки файли шейдера не складаються</string>
-	<string name="definition_here">Тут оголошено %1$s</string>
 	<string name="definition_not_compiled">%1$s тут не компілюється</string>
 	<string name="definition_not_compiled_guess">%1$s, можливо, тут не компілюється: це вирішує #if на пристрої</string>
 	<string name="definition_broken">Поки в коді помилки, не зрозуміти, де оголошено %1$s</string>
@@ -762,6 +765,7 @@
 	<string name="passes_paused">пауза</string>
 	<string name="passes_on_change">при зміні</string>
 	<string name="passes_showing">Показано %1$s</string>
+	<string name="passes_back_to_output">Показати результат</string>
 	<string name="passes_show_output">Знову показати результат</string>
 	<string name="passes_error_line">помилка в рядку %1$d</string>
 	<string name="passes_warning_line">попередження в рядку %1$d</string>

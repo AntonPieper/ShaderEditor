@@ -70,6 +70,11 @@ public final class ProjectFileManager {
 	public interface Listener extends ProjectFile.Listener {
 		void onShown(@NonNull ProjectFile file);
 
+		// A file or folder of the folder opened before with key has a new
+		// name, before the file in the editor is shown under it, at shown.
+		void onRenamed(@NonNull String key, @NonNull ProjectPath from,
+				@NonNull ProjectPath to, @NonNull ProjectPath shown);
+
 		// What a tap opened was decided: it shows a picture of its own, as a
 		// shader that starts or ran already, or not, as a file of what ran
 		// or a text.
@@ -340,6 +345,11 @@ public final class ProjectFileManager {
 	public void showCopy(@NonNull String key, @NonNull ProjectPath path,
 			@NonNull Runnable made) {
 		open(key, path, false, false, made);
+	}
+
+	/** Counts the files asked for, also one that is not shown yet. */
+	int asked() {
+		return asked;
 	}
 
 	/**
@@ -1243,6 +1253,8 @@ public final class ProjectFileManager {
 				renamed = true;
 				path = Moves.renamed(path, rename.from().toString(),
 						rename.to().toString());
+				listener.onRenamed(key, rename.from(), rename.to(),
+						ProjectPath.parse(path).value());
 			} else if (event.change() instanceof
 					OpenProject.Deleted deleted) {
 				gone |= Moves.within(path, deleted.path().toString());

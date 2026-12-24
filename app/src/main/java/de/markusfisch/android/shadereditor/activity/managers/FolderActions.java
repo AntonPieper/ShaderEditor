@@ -1,9 +1,14 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.app.Activity;
+import android.content.DialogInterface;
+import android.text.TextUtils;
+import android.view.View;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -73,6 +78,12 @@ final class FolderActions {
 				@NonNull String name);
 	}
 
+	/** The line of a deletion about who reads what goes. */
+	private interface Uses {
+		@Nullable
+		CharSequence of(@NonNull OpenProject.Readers readers);
+	}
+
 	private final Activity activity;
 	private final ProjectHolds holds;
 	private final Projects projects;
@@ -103,13 +114,9 @@ final class FolderActions {
 			case NEW_HERE -> host.showNew(key, path);
 			case DUPLICATE -> duplicate(key, project, path,
 					source.namesBeside(path));
-			case RENAME -> {
-				List<String> names = source.namesBeside(path);
-				ask(project, path, told ->
-						rename(key, project, path, names, told));
-			}
-			case MOVE -> ask(project, path, told ->
-					move(key, project, path, level, told));
+			case RENAME -> rename(key, project, path,
+					source.namesBeside(path));
+			case MOVE -> move(key, project, path, level);
 			case DELETE -> delete(key, project, path, row.name(),
 					row.kind() == Row.Kind.FOLDER);
 			default -> {
@@ -147,41 +154,60 @@ final class FolderActions {
 			if (problem != null) {
 				host.tell(activity.getString(R.string.nav_cannot_duplicate,
 						path.getFileName(), problem));
+				host.changed(key, copy);
+			} else if (!projects.isLibrary(key)) {
+				host.changed(key, copy);
+			} else {
+				// The library keeps them by path: the copy draws as large
+				// and as often as its original.
+				projects.copyLooks(path, copy, unkept -> {
+					if (unkept != null) {
+						host.tell(activity.getString(R.string.library_not_kept,
+								unkept));
+					}
+					host.changed(key, copy);
+				});
 			}
-			host.changed(key, copy);
 		});
 	}
 
 	private void rename(@NonNull String key, @NonNull OpenProject project,
-			@NonNull ProjectPath path, @NonNull List<String> names,
-			@NonNull OpenProject.Readers told) {
-		List<HostDirectives.Reference> named = told.all();
+			@NonNull ProjectPath path, @NonNull List<String> names) {
+		Reading asked = take(project, path);
 		// Its own name, also where a row names it by its path.
 		String old = path.getFileName();
 		names.remove(old);
 		Naming naming = new Naming(names);
 		RenameDialog.Shown[] shown = {null};
 		// The lines of every file of the folder that name it change with it.
-		CharSequence also = RenameReferences.sentence(activity, named);
-		CharSequence own = RenameReferences.sentence(activity, told.lines());
+		CharSequence[] also = {null, null};
+		// Whether the name was confirmed before the lines were known.
+		boolean[] waiting = {false};
 		shown[0] = RenameDialog.show(activity, R.string.nav_rename,
 				R.string.nav_rename, old, name -> {
 					ProjectPath to = sibling(path, name);
 					// Not yet there when the dialog opens, with the old name.
 					if (shown[0] != null && to != null) {
-						shown[0].tells(RenameReferences.Rename.follows(path, to)
-								? also : own);
+						shown[0].tells(also[
+								RenameReferences.Rename.follows(path, to)
+										? 0 : 1]);
 					}
 					return NewSheet.describe(activity, naming.check(name), name);
 				},
-				told.givenUp() ? readers(told)
-						: also == null ? uses(project, path) : null,
-				also, name -> {
+				activity.getString(R.string.nav_reading_by),
+				null, name -> {
 					ProjectPath to = sibling(path, name);
 					if (to == null || name.equals(old)) {
 						shown[0].dismiss();
 						return;
 					}
+					OpenProject.Readers told = asked.told;
+					if (told == null) {
+						waiting[0] = true;
+						shown[0].await();
+						return;
+					}
+					List<HostDirectives.Reference> named = told.all();
 					boolean follow = shown[0].also();
 					// What the project holds there, the open file too,
 					// follows; the editor learns it from the project.
@@ -220,6 +246,41 @@ final class FolderActions {
 					RenameReferences.load(project, follow ? named : List.of(),
 							rename, () -> rename.run(done));
 				});
+		if (asked.told == null) {
+			shown[0].holdRoom();
+		}
+		shown[0].onDismiss(asked::end);
+		asked.whenTold(() -> {
+			// Cancel closes the dialog before it is heard of here.
+			if (!shown[0].showing()) {
+				return;
+			}
+			OpenProject.Readers told = asked.told;
+			also[0] = RenameReferences.sentence(activity, told.all());
+			also[1] = RenameReferences.sentence(activity, told.lines());
+			shown[0].say(aboveName(project, path, told));
+			ProjectPath to = sibling(path, shown[0].name());
+			CharSequence lines = also[to != null &&
+					!RenameReferences.Rename.follows(path, to) ? 1 : 0];
+			shown[0].tells(lines);
+			if (!waiting[0]) {
+				return;
+			}
+			// What was not shown when it was confirmed is confirmed again.
+			if (lines != null || told.givenUp()) {
+				shown[0].resume();
+			} else {
+				shown[0].confirm();
+			}
+		});
+	}
+
+	// What the rename dialog says above the name.
+	@Nullable
+	private CharSequence aboveName(@NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull OpenProject.Readers told) {
+		return told.givenUp() ? readers(told)
+				: told.all().isEmpty() ? uses(project, path) : null;
 	}
 
 	private void tellEntry(@Nullable ProjectPath file) {
@@ -232,44 +293,67 @@ final class FolderActions {
 	// The lines that name it, and its own that name others, change with
 	// it: without them it is broken.
 	private void move(@NonNull String key, @NonNull OpenProject project,
-			@NonNull ProjectPath path, @NonNull Level from,
+			@NonNull ProjectPath path, @NonNull Level from) {
+		// The folders of the chooser are listed on the queue the reading
+		// takes: who names the file is read once a folder is chosen.
+		menuClosed();
+		last(null);
+		String file = path.getFileName();
+		host.chooseFolder(from, file, (chooser, level, name) -> {
+			Reading asked = new Reading(project, path);
+			last(asked);
+			chooser.onGone(level, asked::end);
+			if (asked.told == null) {
+				chooser.refuse(activity.getString(R.string.nav_reading_by));
+			}
+			asked.whenTold(() -> {
+				// Not when the user left, or went on to another folder.
+				if (chooser.shows(level)) {
+					move(key, project, path, level, name, chooser,
+							asked.told);
+				}
+			});
+		});
+	}
+
+	private void move(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull Level level,
+			@NonNull String name, @NonNull FolderChooser chooser,
 			@NonNull OpenProject.Readers told) {
 		List<HostDirectives.Reference> named = told.all();
 		String file = path.getFileName();
-		host.chooseFolder(from, file, (chooser, level, name) -> {
-			ProjectPath to = ProjectPath.parse(level.path() != null
-					? level.path() + "/" + file
-					: file).value();
-			ProjectPath running = project.running();
-			// Until Undo is gone, which needs the documents changed.
-			holds.hold(project);
-			var rename = new RenameReferences.Rename(key, project, path, to,
-					told.beside());
-			FileTexts.Callback<OpenProject.Moved> done = moved -> {
-				if (moved instanceof OpenProject.Renamed) {
-					RenameReferences.change(project, named, rename.from,
-							rename.to, rename,
-							() -> rename.otherLibraries(other ->
-							host.tell(moved(file, name, told, other),
-									() -> undo(rename),
-									() -> holds.release(project))));
-					follow(project, running, rename.from, rename.to);
-					host.changed(key, to);
-				} else {
-					holds.release(project);
-				}
-				if (moved instanceof OpenProject.Refused refused &&
-						refused.refusal() == ProjectStore.Refusal.EXISTS) {
-					chooser.refuse(activity.getString(
-							R.string.nav_name_taken, taken(refused, file)));
-					return;
-				}
-				chooser.dismiss();
-				answered(key, path, moved, R.string.nav_cannot_move);
-			};
-			RenameReferences.load(project, named, rename, () ->
-					rename.run(done));
-		});
+		ProjectPath to = ProjectPath.parse(level.path() != null
+				? level.path() + "/" + file
+				: file).value();
+		ProjectPath running = project.running();
+		// Until Undo is gone, which needs the documents changed.
+		holds.hold(project);
+		var rename = new RenameReferences.Rename(key, project, path, to,
+				told.beside());
+		FileTexts.Callback<OpenProject.Moved> done = moved -> {
+			if (moved instanceof OpenProject.Renamed) {
+				RenameReferences.change(project, named, rename.from,
+						rename.to, rename,
+						() -> rename.otherLibraries(other ->
+						host.tell(moved(file, name, told, other),
+								() -> undo(rename),
+								() -> holds.release(project))));
+				follow(project, running, rename.from, rename.to);
+				host.changed(key, to);
+			} else {
+				holds.release(project);
+			}
+			if (moved instanceof OpenProject.Refused refused &&
+					refused.refusal() == ProjectStore.Refusal.EXISTS) {
+				chooser.refuse(activity.getString(
+						R.string.nav_name_taken, taken(refused, file)));
+				return;
+			}
+			chooser.dismiss();
+			answered(key, path, moved, R.string.nav_cannot_move);
+		};
+		RenameReferences.load(project, named, rename, () ->
+				rename.run(done));
 	}
 
 	@NonNull
@@ -357,25 +441,100 @@ final class FolderActions {
 		host.changed(key, path);
 	}
 
-	// Who reads what Delete, Rename or Move would take: read while the row's
-	// menu is open, and told with the dialog once it is known, or at once.
+	// What the row's menu asks: who reads what Delete, Rename or Move
+	// would take, whether Undo could bring it back, and whether the
+	// wallpaper is in it. Asked while the menu is open; each answer is
+	// shown once it is there.
 	private final class Reading {
 		// Asked off the main thread.
 		volatile boolean wanted = true;
+		// Nothing more is done with an answer.
+		private boolean ended;
 		OpenProject.Readers told;
-		Runnable then;
+		// More than is looked through before a deletion goes ahead.
+		boolean beyond;
+		boolean undoable;
+		// Only asked while the app is the wallpaper.
+		final boolean wallpapers =
+				ShaderWallpaperService.isActive(activity);
+		boolean wallpaperKnown;
+		ProjectPath wallpaper;
+		private Runnable then = () -> {
+		};
 
 		Reading(OpenProject project, ProjectPath path) {
-			project.readers(path, () -> wanted, told -> {
+			// Before the reading, on the one queue.
+			if (wallpapers) {
+				holds.projects().onLibrary(library ->
+								library.wallpaperFile(holds.projects()
+												.wallpaper().current(),
+										ShaderEditorApp.preferences
+												.getWallpaperShader()),
+						problem -> null, file -> {
+							wallpaper = file;
+							wallpaperKnown = true;
+							news();
+						});
+			}
+			project.undoable(path, kept -> {
+				undoable = kept;
+				news();
+			});
+			project.readers(path, () -> wanted, () -> {
+				beyond = true;
+				news();
+			}, told -> {
 				this.told = told;
-				if (then != null) {
-					then.run();
+				news();
+			});
+		}
+
+		private void news() {
+			if (!ended && !activity.isFinishing() && !activity.isDestroyed()) {
+				then.run();
+			}
+		}
+
+		void end() {
+			ended = true;
+			wanted = false;
+		}
+
+		// Run shown now and after each answer.
+		void follow(Runnable shown) {
+			then = shown;
+			news();
+		}
+
+		// Run action once, when the readers are known.
+		void whenTold(Runnable action) {
+			follow(() -> {
+				if (told != null) {
+					then = () -> {
+					};
+					action.run();
 				}
 			});
 		}
 	}
 
+	// The menu's, and the one of what was chosen last.
 	private Reading reading;
+	private Reading chosen;
+
+	// Only what was asked last is acted on.
+	private void last(@Nullable Reading next) {
+		if (chosen != null) {
+			chosen.end();
+		}
+		chosen = next;
+	}
+
+	/** End what is being read, as the screen goes. */
+	void destroy() {
+		menuClosed();
+		last(null);
+	}
 
 	/** The menu of the row of path opened: one of them may be chosen. */
 	void menuOpened(@NonNull OpenProject project, @NonNull ProjectPath path) {
@@ -385,32 +544,25 @@ final class FolderActions {
 	/** The menu closed; an action chosen in it took the reading before. */
 	void menuClosed() {
 		if (reading != null) {
-			reading.wanted = false;
+			reading.end();
 			reading = null;
 		}
 	}
 
-	// What the chosen action needs of the reading, once it is known.
-	private void ask(@NonNull OpenProject project, @NonNull ProjectPath path,
-			@NonNull FileTexts.Callback<OpenProject.Readers> then) {
-		Reading asked = reading != null ? reading
-				: new Reading(project, path);
+	// What the menu read for the chosen action, or a new reading.
+	@NonNull
+	private Reading take(@NonNull OpenProject project,
+			@NonNull ProjectPath path) {
+		Reading asked = reading != null ? reading : new Reading(project, path);
 		reading = null;
-		asked.then = () -> {
-			if (!activity.isFinishing() && !activity.isDestroyed()) {
-				then.done(asked.told);
-			}
-		};
-		if (asked.told != null) {
-			asked.then.run();
-		}
+		last(asked);
+		return asked;
 	}
 
 	/** Ask whether to delete the file or folder at path, shown as name. */
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder) {
-		ask(project, path, told -> delete(key, project, path, name, folder,
-				readers(told)));
+		question(key, project, path, name, folder, this::readers);
 	}
 
 	@NonNull
@@ -431,61 +583,42 @@ final class FolderActions {
 					path.getFileName(), "the folder was closed"));
 			return;
 		}
-		ask(project, path, told -> {
+		question(key, project, path, path.getFileName(), true, told -> {
 			List<HostDirectives.Reference> lines = new ArrayList<>();
 			for (HostDirectives.Reference line : told.lines()) {
 				if (!Moves.within(line.file().toString(), path.toString())) {
 					lines.add(line);
 				}
 			}
-			CharSequence uses = readers(told);
-			if (!lines.isEmpty()) {
-				uses = activity.getString(R.string.library_included,
-						RenameReferences.lines(activity, lines));
-				// There may be more lines than those read.
-				if (told.givenUp()) {
-					uses = join(uses.toString(), activity.getString(
-							R.string.nav_read_by_unknown));
-				}
+			if (lines.isEmpty()) {
+				return readers(told);
 			}
-			delete(key, project, path, path.getFileName(), true, uses);
+			String included = activity.getString(R.string.library_included,
+					RenameReferences.lines(activity, lines));
+			// There may be more lines than those read.
+			return told.givenUp()
+					? join(included, activity.getString(
+							R.string.nav_read_by_unknown))
+					: included;
 		});
 	}
 
-	private void delete(@NonNull String key, @NonNull OpenProject project,
-			@NonNull ProjectPath path, @NonNull String name, boolean folder,
-			@Nullable CharSequence uses) {
-		if (!holds.projects().isLibrary(key)) {
-			question(key, project, path, name, folder, uses);
-			return;
-		}
-		// Where the files are, the home screen keeps its own copy of the
-		// wallpaper: the question says so when this is it.
-		holds.projects().onLibrary(library ->
-						library.wallpaperFile(holds.projects().wallpaper()
-								.current(), ShaderEditorApp.preferences
-								.getWallpaperShader()),
-				problem -> null, wallpaper -> {
-					boolean its = wallpaper != null && (wallpaper.equals(path) ||
-							folder && wallpaper.toString()
-									.startsWith(path + "/")) &&
-							ShaderWallpaperService.isActive(activity);
-					question(key, project, path, name, folder, its
-							? join(activity.getString(
-									R.string.delete_is_wallpaper), uses)
-							: uses);
-				});
-	}
-
+	// Asks at once. Who uses it and the wallpaper are told in the same
+	// dialog as they are known. What Undo cannot bring back is deleted
+	// only once that was told, or that it is not known.
 	private void question(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder,
-			@Nullable CharSequence uses) {
-		new MaterialAlertDialogBuilder(activity)
+			@NonNull Uses uses) {
+		Reading asked = take(project, path);
+		boolean library = holds.projects().isLibrary(key);
+		String start = folder
+				? activity.getString(R.string.nav_delete_folder)
+				: null;
+		AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
 				.setTitle(activity.getString(R.string.delete_shader_title,
 						name))
-				.setMessage(folder
-						? join(activity.getString(R.string.nav_delete_folder), uses)
-						: uses)
+				// Replaced once the dialog is there.
+				.setMessage(activity.getString(R.string.nav_reading_by))
 				.setPositiveButton(R.string.nav_delete, (d, which) ->
 						Deleting.delete(activity, holds, project, path, moved -> {
 							if (moved instanceof OpenProject.Deleted deleted &&
@@ -497,7 +630,51 @@ final class FolderActions {
 									R.string.nav_cannot_delete);
 						}))
 				.setNegativeButton(android.R.string.cancel, null)
-				.show();
+				.create();
+		// What asked for it, a sheet or a menu, closes as this opens: the
+		// second tap of a double tap comes down beside it.
+		dialog.setCanceledOnTouchOutside(false);
+		dialog.setOnDismissListener(d -> asked.end());
+		dialog.show();
+		View delete = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+		TextView message = dialog.findViewById(android.R.id.message);
+		boolean early = asked.told == null;
+		asked.follow(() -> {
+			CharSequence used = null;
+			if (asked.told != null) {
+				used = uses.of(asked.told);
+				if (used == null) {
+					used = activity.getString(R.string.nav_read_by_nothing);
+				}
+			} else if (asked.beyond) {
+				// Read no further: the person is told it is not known.
+				asked.wanted = false;
+				used = activity.getString(R.string.nav_read_by_unknown);
+			}
+			ProjectPath its = asked.wallpaper;
+			boolean in = library && its != null && (its.equals(path) ||
+					folder && its.toString().startsWith(path + "/"));
+			// Room for three lines while it is read.
+			CharSequence told = used != null ? used
+					: activity.getString(R.string.nav_reading_by) + "\n\n";
+			if (in) {
+				told = join(activity.getString(
+						R.string.delete_is_wallpaper), told);
+			}
+			if (start != null) {
+				told = join(start, told);
+			}
+			if (message != null && !TextUtils.equals(message.getText(),
+					told)) {
+				dialog.setMessage(told);
+			}
+			delete.setEnabled(asked.undoable || used != null);
+		});
+		if (early && message != null) {
+			// What comes now is said once.
+			message.setAccessibilityLiveRegion(
+					View.ACCESSIBILITY_LIVE_REGION_POLITE);
+		}
 	}
 
 	// The message alone holds the file: once it goes, so does Undo.

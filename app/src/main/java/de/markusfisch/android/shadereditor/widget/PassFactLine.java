@@ -66,6 +66,22 @@ final class PassFactLine {
 				: drawn != null ? drawn : runs;
 	}
 
+	/**
+	 * The second line of a pass without a problem, null when there is
+	 * none: what second() says, after how often the pass runs, else what
+	 * it does.
+	 */
+	@Nullable
+	static String worth(@Nullable PassFacts facts,
+			@Nullable HostDirective.Draw draw, int pointSize, int steps,
+			@NonNull Words words) {
+		String second = facts != null ? second(facts, words) : null;
+		if (second == null) {
+			return does(draw, pointSize, steps, words);
+		}
+		return steps > 1 ? words.runs(steps) + " \u00b7 " + second : second;
+	}
+
 	// What GL makes of the vertices, copies times; points with the size
 	// they may have.
 	@NonNull
