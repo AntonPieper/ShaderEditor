@@ -30,7 +30,9 @@ import org.eclipse.jgit.lib.RepositoryState;
 import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.transport.RemoteConfig;
 import org.eclipse.jgit.transport.TrackingRefUpdate;
+import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.treewalk.EmptyTreeIterator;
 import org.eclipse.jgit.treewalk.FileTreeIterator;
 import org.eclipse.jgit.treewalk.NameConflictTreeWalk;
@@ -44,6 +46,7 @@ import java.net.ConnectException;
 import java.net.NoRouteToHostException;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
+import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
@@ -77,7 +80,11 @@ public final class Repo {
 
 	public enum Problem {
 		NO_REPOSITORY, UNREACHABLE, BROKEN, NO_STORAGE, CANCELLED, MERGE_OPEN,
-		CHANGED, OTHER
+		CHANGED,
+		// These four, and NO_REPOSITORY over ssh, come with the ssh that is
+		// asked about.
+		KEY_NEW, KEY_UNKNOWN, HOST_UNKNOWN, HOST_CHANGED,
+		OTHER
 	}
 
 	/** Told what runs, from the thread it runs on; asked whether to stop. */
@@ -89,10 +96,17 @@ public final class Repo {
 
 	public static final class Failure extends Exception {
 		public final Problem problem;
+		// Not null where the key or the host is the problem.
+		final Ssh ssh;
 
 		Failure(Problem problem, Throwable cause) {
+			this(problem, cause, null);
+		}
+
+		Failure(Problem problem, Throwable cause, Ssh ssh) {
 			super(reason(cause), cause);
 			this.problem = problem;
+			this.ssh = ssh;
 		}
 	}
 
@@ -210,8 +224,10 @@ public final class Repo {
 			throws Failure {
 		Monitor monitor = new Monitor(progress);
 		progress.step(Step.CONNECTING, 0, 0);
+		Ssh ssh = Ssh.of(url);
 		try (Git git = Git.cloneRepository().setURI(url).setDirectory(into)
 				.setProgressMonitor(monitor).setTimeout(TIMEOUT_SECONDS)
+				.setTransportConfigCallback(ssh)
 				.call()) {
 			// The checkout does not stop by itself.
 			if (progress.cancelled()) {
@@ -231,13 +247,14 @@ public final class Repo {
 		} catch (IOException | GitAPIException | RuntimeException |
 				OutOfMemoryError e) {
 			// Out of memory: an object larger than this device can hold.
-			throw failure(e, monitor);
+			throw failure(e, monitor, ssh);
 		}
 	}
 
 	/** Fetch what the remote of the repository at folder has. */
 	public static void fetch(File folder, Progress progress) throws Failure {
 		Monitor monitor = new Monitor(progress);
+		Ssh ssh = Ssh.of(remote(folder));
 		// A cancelled Pull's fetch may still run: after it, never beside.
 		synchronized (FETCHING.computeIfAbsent(folder, f -> new Object())) {
 			try (Git git = Git.open(folder)) {
@@ -245,7 +262,8 @@ public final class Repo {
 				for (TrackingRefUpdate update : git.fetch()
 						.setRemoveDeletedRefs(true)
 						.setProgressMonitor(monitor)
-						.setTimeout(TIMEOUT_SECONDS).call()
+						.setTimeout(TIMEOUT_SECONDS)
+						.setTransportConfigCallback(ssh).call()
 						.getTrackingRefUpdates()) {
 					switch (update.getResult()) {
 						case NEW, FAST_FORWARD, FORCED, NO_CHANGE, RENAMED -> {
@@ -257,14 +275,15 @@ public final class Repo {
 				}
 			} catch (IOException | GitAPIException | RuntimeException |
 					OutOfMemoryError e) {
-				throw failure(e, monitor);
+				throw failure(e, monitor, ssh);
 			}
 		}
 	}
 
-	// The locks an ended process left. Nobody else writes here, and no
-	// fetch or merge of this one runs: a merge is not cancelled, so no Pull
-	// comes after it before it ends.
+	// The locks an ended process left. No fetch or merge of this one runs: a
+	// merge is not cancelled, so no Pull comes after it before it ends. A
+	// commit may run, and lose its locks: then it is refused, or the index
+	// stays as it was until the next Pull. Neither loses anything.
 	private static void unlock(File folder, boolean refs) {
 		File[] files = folder.listFiles();
 		for (File file : files != null ? files : new File[0]) {
@@ -329,7 +348,8 @@ public final class Repo {
 		return new Failure(full(e) ? Problem.NO_STORAGE : Problem.OTHER, e);
 	}
 
-	// The commit whose files a pull was writing when it was cut short.
+	// The commit whose files a pull was writing when it was cut short. Where
+	// the branch has gone on by a commit since, that ended the pull.
 	private static ObjectId pulling(Repository repository) throws IOException {
 		File file = new File(repository.getDirectory(), PULLING);
 		if (!file.isFile()) {
@@ -337,10 +357,20 @@ public final class Repo {
 		}
 		String id = new String(Files.readAllBytes(file.toPath()),
 				StandardCharsets.US_ASCII);
-		return ObjectId.isId(id) &&
-				repository.getObjectDatabase().has(ObjectId.fromString(id))
-				? ObjectId.fromString(id)
-				: null;
+		if (!ObjectId.isId(id) ||
+				!repository.getObjectDatabase().has(ObjectId.fromString(id))) {
+			return null;
+		}
+		ObjectId target = ObjectId.fromString(id);
+		ObjectId head = repository.resolve(Constants.HEAD);
+		try (RevWalk walk = new RevWalk(repository)) {
+			if (head != null && !walk.isMergedInto(walk.parseCommit(head),
+					walk.parseCommit(target))) {
+				file.delete();
+				return null;
+			}
+		}
+		return target;
 	}
 
 	// Fast-forward to target; the files in the way, then nothing is touched.
@@ -555,23 +585,27 @@ public final class Repo {
 		return null;
 	}
 
-	/** Where the repository at folder came from, or null. */
+	/** Where the repository at folder is fetched from, or null. */
 	public static String remote(File folder) {
 		try (Repository repository = new RepositoryBuilder()
 				.setGitDir(new File(folder, Constants.DOT_GIT))
 				.setMustExist(true).build()) {
-			return repository.getConfig().getString(
-					ConfigConstants.CONFIG_REMOTE_SECTION,
-					Constants.DEFAULT_REMOTE_NAME,
-					ConfigConstants.CONFIG_KEY_URL);
-		} catch (IOException | RuntimeException e) {
+			// As JGit reads it, which takes the first of several.
+			List<URIish> there = new RemoteConfig(repository.getConfig(),
+					Constants.DEFAULT_REMOTE_NAME).getURIs();
+			return there.isEmpty() ? null : there.get(0).toString();
+		} catch (IOException | URISyntaxException | RuntimeException e) {
 			return null;
 		}
 	}
 
-	private static Failure failure(Throwable e, Monitor monitor) {
+	private static Failure failure(Throwable e, Monitor monitor, Ssh ssh) {
 		if (monitor.progress.cancelled()) {
 			return new Failure(Problem.CANCELLED, e);
+		}
+		Problem access = ssh != null ? ssh.problem(e) : null;
+		if (access != null) {
+			return new Failure(access, e, access == Problem.BROKEN ? null : ssh);
 		}
 		if (full(e)) {
 			return new Failure(Problem.NO_STORAGE, e);
@@ -601,15 +635,18 @@ public final class Repo {
 		for (Throwable cause = e; cause != null; cause = cause.getCause()) {
 			String message = String.valueOf(cause.getMessage());
 			// What JGit says for 404, 401, 403 and a page that is no
-			// repository.
+			// repository; and over ssh, signed in, where the host ends the
+			// command before JGit looks at it.
 			if (cause instanceof NoRemoteRepositoryException ||
+					message.endsWith(": connection failed") ||
 					message.contains("Authentication is required") ||
 					message.contains("not authorized") ||
 					message.contains("not permitted") ||
 					message.contains("invalid advertisement") ||
 					message.contains("Content-Type") ||
 					message.contains("expected ")) {
-				return new Failure(Problem.NO_REPOSITORY, e);
+				// Over ssh the key may be another repository's there.
+				return new Failure(Problem.NO_REPOSITORY, e, ssh);
 			}
 			// The connection ended before any object came.
 			if (cause instanceof SocketException ||

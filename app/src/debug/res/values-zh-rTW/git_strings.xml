@@ -12,13 +12,29 @@
 	<string name="git_resolving">處理差異：%1$d/%2$d</string>
 	<string name="git_checking_out">簽出檔案：%1$d/%2$d</string>
 	<string name="git_not_an_address">這不是存放區的網址</string>
-	<string name="git_not_https">請輸入以 https:// 開頭的網址</string>
+	<string name="git_not_https">請輸入以 https:// 或 git@ 開頭的網址</string>
 	<string name="git_no_repository">%s 在此網址上沒有公開存放區</string>
 	<string name="git_no_connection">沒有網路連線</string>
 	<string name="git_unreachable">無法連線到 %s</string>
 	<string name="git_broken">連線中斷。未保留任何內容</string>
 	<string name="git_no_storage">儲存空間不足。未保留任何內容</string>
 	<string name="git_not_cloned">複製失敗：%s</string>
+	<string name="git_no_repository_key">%s 在此網址上沒有此金鑰可用的存放區</string>
+	<string name="git_use_key">使用金鑰</string>
+	<string name="git_key_title">%s 的金鑰</string>
+	<string name="git_key_add">請在 %s 上將此金鑰新增為該存放區的部署金鑰。它無法開啟其他存放區。</string>
+	<string name="git_key_write">如需推送，請在那裡允許寫入權限。</string>
+	<string name="git_key_write_now">如果之後要推送，請現在就勾選寫入權限：之後 GitHub 無法變更。</string>
+	<string name="git_key_spoken">本機用於存放區 %s 的金鑰</string>
+	<string name="git_key_unknown">%s 不認得此金鑰</string>
+	<string name="git_key_copy">複製金鑰</string>
+	<string name="git_key_copied">已複製</string>
+	<string name="git_key_open">開啟 %s 上的頁面</string>
+	<string name="git_host_unknown">首次連線到 %s</string>
+	<string name="git_host_compare">請將其 %3$s 金鑰的指紋與 %1$s 公布的指紋比較：\n\n%2$s\n\n如果不同，就是另一部電腦在回應。</string>
+	<string name="git_host_same">兩者相同</string>
+	<string name="git_host_changed">%s 顯示了另一個金鑰</string>
+	<string name="git_host_stop">本機所知的 %1$s 金鑰與此金鑰不同：\n\n%2$s\n\n可能是另一部電腦在回應，因此連線已停止。請詢問 %1$s 的管理者。</string>
 	<string name="git_repository">Git 存放區</string>
 	<string name="git_repository_spoken">存放區，%s</string>
 	<string name="git_pull">提取</string>
@@ -27,6 +43,7 @@
 	<string name="git_not_pulled_offline">提取失敗：沒有網路連線</string>
 	<string name="git_not_pulled">提取失敗：%s</string>
 	<string name="git_storage_full">儲存空間不足</string>
+	<string name="git_none_there">其網址上已沒有可讀取的存放區</string>
 	<string name="git_merge_open">有尚未完成的合併</string>
 	<string name="git_changed_here">提取失敗：%s 在本機也有變更</string>
 	<plurals name="git_pulled">
@@ -38,6 +55,8 @@
 	<string name="git_commit_more">提交…</string>
 	<string name="git_commit">提交</string>
 	<string name="git_commit_to">%1$s，到 %2$s</string>
+	<string name="git_looking">正在尋找 %s 中的變更…</string>
+	<string name="git_committing">正在提交…</string>
 	<string name="git_changed">已變更</string>
 	<string name="git_new">新增</string>
 	<string name="git_deleted">已刪除</string>
@@ -54,7 +73,7 @@
 	<string name="git_nothing_to_commit">沒有可提交的內容</string>
 	<string name="git_not_committed">提交失敗：%s</string>
 	<string name="git_folder_gone">資料夾已不存在</string>
-	<string name="git_changed_meanwhile">提交失敗：檔案在此期間有變更。請重新查看清單</string>
+	<string name="git_changed_meanwhile">檔案在此期間有變更。請重新查看清單</string>
 	<plurals name="git_commit_files">
 		<item quantity="other">提交 %d 個檔案</item>
 	</plurals>
