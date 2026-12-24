@@ -8,6 +8,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.app.Activity;
 import android.app.Application;
 import android.os.Bundle;
@@ -431,9 +432,14 @@ public class TurnKeepsFileTest {
 		ShaderView picture = screen.get().findViewById(R.id.preview);
 		assertEquals(opaque, (boolean) ReflectionHelpers.getField(picture,
 				"unseen"));
-		ColorDrawable ground = (ColorDrawable) screen.get()
-				.findViewById(R.id.main_coordinator).getBackground();
-		assertEquals(opaque ? 255 : 0, ground.getAlpha());
+		Drawable ground = screen.get().findViewById(R.id.main_coordinator)
+				.getBackground();
+		if (opaque) {
+			assertEquals(255, ((ColorDrawable) ground).getAlpha());
+		} else {
+			// Not a clear one, which would still be drawn over the picture.
+			assertNull(ground);
+		}
 	}
 
 	private Back<?> wayBack() {

@@ -112,6 +112,17 @@ public class MarkdownSyntaxTest {
 		drawn("`a``b` `c`", "`a``b` `c`");
 	}
 
+	// The bound on what a crafted line costs a key.
+	@Test
+	public void onlyALineOfUpTo1024CharactersIsSearched() {
+		String code = "`a`" + " ".repeat(1021);
+		LineTokens tokens = new LineTokens();
+		SYNTAX.lexLine(code, false, 0, tokens);
+		assertEquals(1, tokens.size());
+		SYNTAX.lexLine(code + " ", false, 0, tokens);
+		assertEquals(0, tokens.size());
+	}
+
 	// The parts of line that the view draws in a colour.
 	private static void drawn(String line, String... parts) {
 		LineStyles styles = new LineStyles(new Document(Text.of(line)),

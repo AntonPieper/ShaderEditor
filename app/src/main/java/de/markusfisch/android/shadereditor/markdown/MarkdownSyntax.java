@@ -24,8 +24,8 @@ public final class MarkdownSyntax implements Syntax {
 	public static final MarkdownSyntax INSTANCE = new MarkdownSyntax();
 
 	// A longer line keeps the colour of its block, and nothing in it: the
-	// search for closing marks takes the square of the length.
-	static final int LONG = 4096;
+	// search for closing marks takes more than the square of the length.
+	static final int LONG = 1024;
 	// A state of this bit is a ``` fence of GLSL, with GlslSyntax's state
 	// below it. Others are 1 + its character + 2 * (its length - 3).
 	private static final int GLSL = 0x80;

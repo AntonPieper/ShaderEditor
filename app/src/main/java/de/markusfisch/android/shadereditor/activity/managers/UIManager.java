@@ -1,7 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.res.ColorStateList;
-import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
@@ -1080,10 +1080,12 @@ public class UIManager implements PassesSheet.Line,
 		boolean covered = opaqueText && editorFragment.isCodeShown() &&
 				!fullScreen.isActive();
 		View screen = activity.findViewById(R.id.main_coordinator);
-		screen.setBackgroundColor(covered
-				? MaterialColors.getColor(screen, com.google.android.material
-						.R.attr.colorSurfaceContainerLow)
-				: Color.TRANSPARENT);
+		// None, not a clear one: that would be drawn over the picture.
+		screen.setBackground(covered
+				? new ColorDrawable(MaterialColors.getColor(screen,
+						com.google.android.material.R.attr
+								.colorSurfaceContainerLow))
+				: null);
 		shaderViewManager.setUnseen(covered);
 		if (covered != unseen) {
 			unseen = covered;
