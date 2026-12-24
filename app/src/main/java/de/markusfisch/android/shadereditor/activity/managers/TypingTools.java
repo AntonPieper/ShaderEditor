@@ -121,8 +121,7 @@ final class TypingTools {
 	void showEdits() {
 		if (edits != null) {
 			undo.setEnabled(edits.canUndo());
-			set(redo, more.getVisibility() == View.VISIBLE &&
-					(edits.canRedo() || tapped.stays(redo)));
+			set(redo, edits.canRedo() || tapped.stays(redo));
 			redo.setEnabled(edits.canRedo());
 		}
 	}
@@ -138,7 +137,10 @@ final class TypingTools {
 	}
 
 	private void showEnd() {
-		boolean says = hasState || tapped.stays(state);
+		// One is wider than the other: neither comes while a key keeps its
+		// place before them.
+		boolean says = tapped.stays(end)
+				? state.getVisibility() == View.VISIBLE : hasState;
 		set(state, says);
 		set(code, !says);
 		state.setEnabled(hasState);

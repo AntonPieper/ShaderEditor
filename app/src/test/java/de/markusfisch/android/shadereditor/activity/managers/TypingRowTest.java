@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -373,6 +374,30 @@ public class TypingRowTest {
 		assertFalse(shows(R.id.named_tools));
 	}
 
+	// On its side the screen has the least room, with either keyboard.
+	@Test
+	@Config(qualifiers = "w823dp-h411dp-land-xhdpi-qwerty")
+	public void undoAndRedoHaveTheirPlaceInLandscape() throws Exception {
+		start();
+		for (boolean onScreen : new boolean[]{true, false}) {
+			view(R.id.extra_keys).getResources().getConfiguration()
+					.hardKeyboardHidden = onScreen
+					? Configuration.HARDKEYBOARDHIDDEN_YES
+					: Configuration.HARDKEYBOARDHIDDEN_NO;
+			keyboard(onScreen);
+			type("x");
+			String typed = now();
+			view(R.id.tool_undo).performClick();
+			settle();
+			until(() -> shows(R.id.tool_redo));
+			assertFits("landscape");
+			assertNotEquals(typed, now());
+			view(R.id.tool_redo).performClick();
+			settle();
+			assertEquals(typed, now());
+		}
+	}
+
 	// An example takes what is typed, and is saved as a copy.
 	@Test
 	public void anExampleHasTheSameRow() throws Exception {
@@ -551,17 +576,17 @@ public class TypingRowTest {
 			assertTrue(((CompletionsAdapter) items().getAdapter())
 					.getCurrentList().contains("("));
 			connection().commitText("1", 1);
-			settle(); System.out.println("DBG "+item+((CompletionsAdapter) items().getAdapter()).getCurrentList()+now());
-			until(() -> "(".equals(said(0)));
+			until(() -> "(".equals(((CompletionsAdapter) items()
+					.getAdapter()).getCurrentList().get(0)));
 			assertTrue(items().getChildAt(0).findViewById(R.id.btn)
 					.isEnabled());
 		}
-		type("mi");
+		type("smoothst");
 		until(() -> inRow("(") != null && words());
 		int[] at = middle(inRow("("));
 		tapAt(at);
 		tapAt(at);
-		assertTrue(now(), now().contains("\tmi(("));
+		assertTrue(now(), now().contains("\tsmoothst(("));
 	}
 
 	// The build that follows takes the error away: neither its button nor the
