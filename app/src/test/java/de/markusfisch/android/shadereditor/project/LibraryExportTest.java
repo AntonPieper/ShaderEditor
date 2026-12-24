@@ -156,7 +156,7 @@ public class LibraryExportTest {
 	private static void zip(java.io.InputStream in, OutputStream out)
 			throws Exception {
 		LibraryExport.zip(List.of("a.png"), LibraryArchive.Facts.NONE, "1",
-				TIME, Limits.DEFAULT, new LibraryExport.Source() {
+				TIME, Limits.DEFAULT.bytes(), new LibraryExport.Source() {
 					@Override
 					public long modified(String path) {
 						return TIME;

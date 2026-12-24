@@ -374,6 +374,12 @@
 	<string name="nav_open_folder_more">打开文件夹…</string>
 	<string name="nav_open_file_more">打开文件…</string>
 	<string name="nav_import_zip">导入 zip…</string>
+	<string name="nav_unpack">解压 %1$s</string>
+	<string name="nav_unpack_here">解压到此处</string>
+	<string name="nav_unpacking">正在解压…</string>
+	<string name="nav_unpacking_files">正在解压… %1$d / %2$d</string>
+	<string name="nav_not_unpacked">无法解压 %1$s：%2$s</string>
+	<string name="nav_unpack_waits">%1$s 仍在解压</string>
 	<string name="nav_pop_up_menu">弹出菜单</string>
 	<string name="nav_single_file">单个文件</string>
 	<string name="nav_cannot_pick">此设备上没有可选择文件的应用</string>
@@ -910,7 +916,14 @@
 	<string name="markdown_show_text">显示文本</string>
 	<string name="share_missing">不带缺失的内容分享吗？</string>
 	<string name="share_missing_message">缺失或无法发送：\n\n%s</string>
+	<string name="share_unticked_message">未勾选，但已勾选的着色器会读取：\n\n%s</string>
 	<string name="share_anyway">仍要分享</string>
+	<string name="nav_share_more">分享…</string>
+	<string name="share_more_files">添加更多文件</string>
+	<string name="share_named">分享 %1$s</string>
+	<string name="share_needed">%1$s 需要的文件</string>
+	<string name="share_not_there">缺失或无法发送</string>
+	<string name="share_too_much">请少选一些：最多可发送 %1$s 和 %2$d 个文件。</string>
 	<string name="not_shared">未分享：%s</string>
 	<string name="full_screen">全屏</string>
 	<string name="full_screen_end">退出全屏</string>

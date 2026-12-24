@@ -28,11 +28,14 @@ final class ContentsReader {
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	// What was read stays with the place, past this screen.
 	private final Kept kept;
+	// Told when what is known changed.
+	private final Runnable changed;
 	// Which walk is the last one asked for; those before it end.
 	private volatile int asked;
 
-	ContentsReader(@NonNull String key) {
+	ContentsReader(@NonNull String key, @NonNull Runnable changed) {
 		kept = Kept.of(key);
+		this.changed = changed;
 	}
 
 	/** What the folders of the place hold, said by the drawer. */
@@ -75,6 +78,7 @@ final class ContentsReader {
 					Contents.forgetSaves(kept.touched, began);
 					kept.tooMuch = read == null;
 					done.run();
+					changed.run();
 				}
 			});
 		});
@@ -98,6 +102,7 @@ final class ContentsReader {
 				if (kept.items == had) {
 					kept.known = read;
 					done.run();
+					changed.run();
 				}
 			});
 		});
