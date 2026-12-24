@@ -80,6 +80,16 @@
 		android:visibility="gone" />
 
 	<ImageView
+		android:id="@+id/navigation_no_main"
+		android:layout_width="@dimen/navigation_state_mark"
+		android:layout_height="@dimen/navigation_state_mark"
+		android:layout_marginStart="@dimen/navigation_mark_spacing"
+		android:importantForAccessibility="no"
+		android:src="@drawable/ic_warning"
+		android:visibility="gone"
+		app:tint="@color/se_warning" />
+
+	<ImageView
 		android:id="@+id/navigation_outside"
 		android:layout_width="@dimen/navigation_state_mark"
 		android:layout_height="@dimen/navigation_state_mark"
@@ -138,4 +148,17 @@
 		android:src="@drawable/ic_chevron_right"
 		android:visibility="gone"
 		app:tint="@color/navigation_row_mark" />
+
+	<!-- Its sign stands where the arrow of a folder does -->
+	<ImageButton
+		android:id="@+id/navigation_files"
+		android:layout_width="@dimen/se_tap_target"
+		android:layout_height="@dimen/se_tap_target"
+		android:layout_marginVertical="-8dp"
+		android:layout_marginEnd="-12dp"
+		android:background="?attr/selectableItemBackgroundBorderless"
+		android:scaleType="center"
+		android:src="@drawable/ic_folder"
+		android:visibility="gone"
+		app:tint="@color/navigation_row_text" />
 </LinearLayout>

@@ -6,12 +6,10 @@ import static org.junit.Assert.assertTrue;
 
 import android.os.Looper;
 import android.view.View;
-import android.widget.TextView;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -22,116 +20,20 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 
-import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.Screens;
-import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
-import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.Projects;
-import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
 // The one order of a folder, on the real screen with real files.
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {23, 35}, qualifiers = "en-rUS-w360dp-h640dp")
-public class DrawerOrderTest {
-	// More than any chain of the app's work is long.
-	private static final int ROUNDS = 20;
-	private static final long DAY = 86_400_000L;
-
-	@Rule
-	public final Screens screens = new Screens();
-
-	private MainActivity screen;
-	private NavigationDrawer drawer;
-	private FolderBrowser browser;
-	private File library;
-	private long now;
-
-	private void start() {
-		var controller = screens.build(MainActivity.class).setup();
-		Screens.awaitFirstFile(controller);
-		screen = controller.get();
-		drawer = ReflectionHelpers.getField(
-				ReflectionHelpers.<Object>getField(screen, "screen"),
-				"drawer");
-		browser = ReflectionHelpers.getField(drawer, "browser");
-		library = UserFilesProvider.getUserFilesDir(screen);
-		now = System.currentTimeMillis();
-		ShaderEditorApp.preferences.setSortByLastModification(true);
-		work();
-	}
-
-	// What the app's threads have to do is done, and on screen.
-	private void work() {
-		List<ExecutorService> threads = List.of(
-				ReflectionHelpers.getStaticField(Projects.class, "QUEUE"),
-				ReflectionHelpers.getStaticField(FolderSource.class, "LOOKS"),
-				ReflectionHelpers.getField(drawer, "listings"));
-		for (int round = 0; round < ROUNDS; ++round) {
-			Shadows.shadowOf(Looper.getMainLooper()).idle();
-			for (ExecutorService thread : threads) {
-				try {
-					thread.submit(() -> {
-					}).get();
-				} catch (InterruptedException | ExecutionException e) {
-					throw new AssertionError(e);
-				}
-			}
-		}
-		Shadows.shadowOf(Looper.getMainLooper()).idle();
-	}
-
-	private void file(String path, String text, int daysAgo)
-			throws IOException {
-		File file = new File(library, path);
-		assertTrue(file.getParentFile().isDirectory() ||
-				file.getParentFile().mkdirs());
-		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
-		assertTrue(file.setLastModified(now - daysAgo * DAY));
-	}
-
-	private void enter(String folder) {
-		Level level = Level.root(new Projects(screen).libraryKey());
-		browser.go(level);
-		browser.folder().forget();
-		work();
-		browser.go(level.enter(folder));
-		work();
-	}
-
-	private List<Row> rows() {
-		return browser.rows();
-	}
-
-	private List<String> names() {
-		List<String> names = new ArrayList<>();
-		for (Row row : rows()) {
-			names.add(row.name());
-		}
-		return names;
-	}
-
-	private TextView order() {
-		return screen.findViewById(R.id.navigation_drawer)
-				.findViewById(R.id.navigation_sort);
-	}
-
-	private String line() {
-		TextView line = screen.findViewById(R.id.navigation_drawer)
-				.findViewById(R.id.navigation_subtitle);
-		return line.getText().toString();
-	}
-
+public class DrawerOrderTest extends DrawerOnScreen {
 	private void water() throws IOException {
 		file("Water/Drizzle.frag", "", 1);
 		file("Water/Pond/main.frag", "", 30);

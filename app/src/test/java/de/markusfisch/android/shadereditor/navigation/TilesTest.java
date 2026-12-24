@@ -152,20 +152,13 @@ public class TilesTest {
 		}
 	}
 
-	// The drawing's folder of 83 dp inside its frame: a quarter each, or
-	// one large with squares of 25 dp beside it, all inside the frame.
+	// A quarter each, all inside the frame.
 	@Test
 	public void thePicturesOfAFolder() {
-		assertArrayEquals(new int[]{0, 0, 39, 39},
-				Tiles.place(0, 1, false, 83, 4));
-		assertArrayEquals(new int[]{43, 43, 39, 39},
-				Tiles.place(3, 4, false, 83, 4));
-		assertArrayEquals(new int[]{0, 0, 83, 83},
-				Tiles.place(0, 1, true, 83, 4));
-		assertArrayEquals(new int[]{0, 0, 54, 83},
-				Tiles.place(0, 2, true, 83, 4));
-		assertArrayEquals(new int[]{58, 58, 25, 25},
-				Tiles.place(3, 4, true, 83, 4));
+		assertArrayEquals(new int[]{0, 0, 39, 50},
+				Tiles.place(0, 83, 105, 4));
+		assertArrayEquals(new int[]{43, 54, 39, 50},
+				Tiles.place(3, 83, 105, 4));
 	}
 
 	// In a folder that is one shader, whatever was read of its folders.
@@ -236,10 +229,20 @@ public class TilesTest {
 		return new Listing("", null, false, true, Listing.Bar.NEW,
 				FolderListing.sections(new FolderListing.Facts(FOLDER, order,
 						Reading.started().listed(entries), pictures, null,
-						null, null, List.of(), List.of(), null,
-						(key, name) -> null, true, Set.of(""), Set.of(),
+						null, main(FOLDER, entries), List.of(), List.of(),
+						null, (key, name) -> null, true, Set.of(""), Set.of(),
 						Set.of(), Set.of(), Set.of(), Set.of(), List.of(),
 						List.of(), null), WORDS), null);
+	}
+
+	// The main shader of a level without a manifest.
+	static String main(Level level, List<Reading.Entry> entries) {
+		return entries.stream().anyMatch(entry -> !entry.folder() &&
+				entry.name().equals("main.frag"))
+				? level.path() == null || level.path().isEmpty()
+						? "main.frag"
+						: level.path() + "/main.frag"
+				: null;
 	}
 
 	private static Reading.Entry file(String name, long changed) {

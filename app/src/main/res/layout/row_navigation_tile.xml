@@ -71,6 +71,16 @@
 			android:visibility="gone" />
 
 		<ImageView
+			android:id="@+id/navigation_no_main"
+			android:layout_width="@dimen/navigation_state_mark"
+			android:layout_height="@dimen/navigation_state_mark"
+			android:layout_marginStart="4dp"
+			android:importantForAccessibility="no"
+			android:src="@drawable/ic_warning"
+			android:visibility="gone"
+			app:tint="@color/se_warning" />
+
+		<ImageView
 			android:id="@+id/navigation_outside"
 			android:layout_width="@dimen/navigation_state_mark"
 			android:layout_height="@dimen/navigation_state_mark"
@@ -120,4 +130,21 @@
 			android:visibility="gone"
 			app:tint="?attr/colorPrimary" />
 	</LinearLayout>
+
+	<!-- Drawn in the picture's corner, and larger to the finger -->
+	<ImageButton
+		android:id="@+id/navigation_files"
+		android:layout_width="@dimen/se_tap_target"
+		android:layout_height="@dimen/se_tap_target"
+		android:layout_alignEnd="@id/navigation_tile"
+		android:layout_alignBottom="@id/navigation_tile"
+		android:background="@drawable/tile_files"
+		android:paddingStart="20dp"
+		android:paddingTop="20dp"
+		android:paddingEnd="8dp"
+		android:paddingBottom="8dp"
+		android:scaleType="fitCenter"
+		android:src="@drawable/ic_folder"
+		android:visibility="gone"
+		app:tint="?attr/colorOnSecondaryContainer" />
 </RelativeLayout>

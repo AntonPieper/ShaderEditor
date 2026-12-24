@@ -428,6 +428,8 @@
 	</plurals>
 	<string name="nav_holds_nothing">Пусто</string>
 	<string name="nav_main_shader">Главный шейдер</string>
+	<string name="nav_no_main_shader">Нет главного шейдера</string>
+	<string name="nav_show_files">Показать файлы: %1$s</string>
 	<string name="nav_runs">Запускает %1$s</string>
 	<string name="nav_manifest_invalid">Ошибка: %1$s</string>
 	<string name="nav_cannot_open_size">Здесь не открыть · %1$s</string>

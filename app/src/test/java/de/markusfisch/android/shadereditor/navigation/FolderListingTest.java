@@ -336,7 +336,7 @@ public class FolderListingTest {
 		}
 		return FolderListing.sections(new FolderListing.Facts(ROOT,
 				Order.BY_NAME, Reading.started().listed(entries), Map.of(),
-				null, null, null, Readme.sections(readme, names), used, null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), Wording.AT_ZERO);
+				null, null, TilesTest.main(ROOT, entries), Readme.sections(readme, names), used, null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), Wording.AT_ZERO);
 	}
 
 	// Unsaved text whose file is gone, also with its folder, is listed
@@ -389,7 +389,8 @@ public class FolderListingTest {
 	private static FolderListing.Facts facts(Level level, Reading reading,
 			Set<String> unsaved, Set<String> outside, Set<String> gone) {
 		return new FolderListing.Facts(level, Order.BY_NAME, reading,
-				Map.of(), null, null, null, List.of(), List.of(), null,
+				Map.of(), null, null, TilesTest.main(level, reading.entries()),
+				List.of(), List.of(), null,
 				(key, name) -> null, true, Set.of(""), Set.of(), unsaved, outside, gone, Set.of(), List.of(), List.of(), null);
 	}
 

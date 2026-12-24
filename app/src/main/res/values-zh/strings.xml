@@ -385,6 +385,8 @@
 	</plurals>
 	<string name="nav_holds_nothing">空</string>
 	<string name="nav_main_shader">主着色器</string>
+	<string name="nav_no_main_shader">没有主着色器</string>
+	<string name="nav_show_files">显示%1$s的文件</string>
 	<string name="nav_runs">运行 %1$s</string>
 	<string name="nav_manifest_invalid">无效：%1$s</string>
 	<string name="nav_cannot_open_size">无法在此打开 · %1$s</string>

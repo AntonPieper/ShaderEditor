@@ -88,6 +88,11 @@ public class Wording implements FolderListing.Words {
 		return "Main shader";
 	}
 
+	@Override
+	public String noMainShader() {
+		return "No main shader";
+	}
+
 	public String showMore() {
 		return "Show more";
 	}

@@ -1497,7 +1497,7 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	private void tap(@NonNull Item item) {
-		String key = item.row() != null ? item.row().key() : null;
+		String key = item.row() != null ? item.row().file() : null;
 		long shader = LibraryRoot.shader(key);
 		if (others != null) {
 			// The last tap is the one that counts.

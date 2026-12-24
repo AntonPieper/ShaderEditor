@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -11,6 +12,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -131,7 +133,8 @@ public class HoldingsTest {
 		assertEquals("Library", row("lib/noise").detail());
 		assertEquals("Library \u00b7 b.frag, a.frag", row("many").detail());
 		// Its picture stays; the icon is then its mark only.
-		assertEquals(List.of("glow/main.frag"), shown("glow"));
+		assertSame(pictures.get("glow/main.frag"),
+				row("glow").picture().png());
 		// What only holds libraries is none.
 		assertEquals("1 files", row("lib").picture().under());
 	}
@@ -168,19 +171,62 @@ public class HoldingsTest {
 		assertEquals(5, asked.size());
 	}
 
+	// A folder with a main shader is drawn as that: its picture alone, or
+	// the empty frame of one that never ran.
 	@Test
-	public void oneShaderShowsItselfThenPassesThenImages() {
+	public void aProjectHasTheFaceOfItsMainShader() {
+		String[] files = {"Walk/", "Walk/a.png 9", "Walk/b.frag 1",
+				"Walk/main.frag 1"};
+		hold(read(files), "Walk");
+		Row row = row("Walk");
+		assertEquals("Walk/main.frag", row.main());
+		assertEquals("Walk/main.frag", row.file());
+		assertEquals("Walk", row.key());
+		assertTrue(row.picture().frame());
+		assertEquals(Row.Picture.Spoken.SHADER_NOT_RUN,
+				row.picture().spoken());
+		assertEquals(List.of(), row.picture().inside().shown());
 		pictures.put("Walk/main.frag", new byte[]{1});
-		pictures.put("Walk/b.frag", new byte[]{1});
-		hold(read("Walk/", "Walk/a.png 9", "Walk/b.frag 1", "Walk/c.frag 1",
-				"Walk/main.frag 1", "Walk/z.jpg 1", "Walk/zz.png 1",
-				"Walk/common.glsl 1"), "Walk");
-		assertEquals(List.of("Walk/main.frag", "Walk/b.frag", "Walk/a.png",
-				"Walk/z.jpg"), shown("Walk"));
-		assertEquals("7 files \u00b7 b.frag, a.png, z.jpg",
-				row("Walk").detail());
-		assertEquals(Row.Kind.IMAGE,
-				row("Walk").picture().inside().shown().get(2).kind());
+		pictures.put("Walk/b.frag", new byte[]{2});
+		hold(read(files), "Walk");
+		assertSame(pictures.get("Walk/main.frag"), row("Walk").picture().png());
+		assertEquals(List.of(), row("Walk").picture().inside().shown());
+		assertEquals("3 files \u00b7 b.frag, a.png", row("Walk").detail());
+	}
+
+	// What a valid manifest names goes before main.frag; where that is not
+	// there, nothing does.
+	@Test
+	public void theManifestSaysWhichIsTheMainShader() {
+		Contents contents = new Contents("", items("P/",
+				"P/shader-project.json 1", "P/wide.frag 2", "P/main.frag 3",
+				"D/", "D/shader-project.json 1", "D/in/",
+				"D/in/blur.frag 7", "D/in/main.frag 2", "D/x.frag 9",
+				"Gone/", "Gone/shader-project.json 1", "Gone/main.frag 5",
+				"Gone/a.frag 4", "Bad/", "Bad/shader-project.json 1",
+				"Bad/a.frag 6", "glow/", "glow/glow.glsl 1",
+				"glow/shader-project.json 1"),
+				Map.of("P", path("P/wide.frag"), "D", path("D/in/blur.frag"),
+						"Gone", path("Gone/wide.frag")));
+		hold(contents, "P", "D", "Gone", "Bad", "glow");
+		assertEquals("P/wide.frag", row("P").main());
+		assertEquals("D/in/blur.frag", row("D").main());
+		for (String folder : new String[]{"Gone", "Bad"}) {
+			assertNull(row(folder).main());
+			assertEquals("No main shader", row(folder).detail().split(
+					" \u00b7 ")[0]);
+			assertEquals(Set.of(Row.Mark.NO_MAIN), row(folder).marks());
+		}
+		// A library needs none.
+		assertEquals("Library", row("glow").detail());
+		assertEquals(Set.of(), row("glow").marks());
+		// One each, by its folder's name and newest part; the others are
+		// loose shaders.
+		assertEquals(List.of("D 9", "Bad/a.frag 6", "Gone/main.frag 5",
+				"Gone/a.frag 4", "P 3"), contents.of("").entries.stream()
+				.map(entry -> (entry.hasParts() ? entry.name()
+						: entry.path()) + " " + entry.changed()).toList());
+		assertEquals("in/blur.frag", contents.of("D").main.part());
 	}
 
 	// Whatever is in it, known or not.
@@ -201,16 +247,16 @@ public class HoldingsTest {
 		assertEquals("1 files", row("lib").detail());
 	}
 
-	// Its main.frag's picture is known with the level that lists it.
+	// Its main.frag's picture is known with the level that lists it, not
+	// yet what is its main shader: until then it is a folder.
 	@Test
-	public void aProjectShowsItsPictureBeforeItIsRead() {
+	public void aFolderNotReadIsNoProject() {
 		byte[] png = {1};
 		Row row = holdings.row(folder("Walk"), png,
 				Wording.AT_ZERO);
-		assertSame(png, row.picture().inside().shown().get(0).picture().png());
-		assertEquals("Walk/main.frag",
-				row.picture().inside().shown().get(0).key());
-		assertEquals(true, row.picture().inside().one());
+		assertSame(png, row.picture().png());
+		assertNull(row.main());
+		assertFalse(row.picture().inside().known());
 		assertEquals("", row.detail());
 	}
 
@@ -280,6 +326,10 @@ public class HoldingsTest {
 					folder ? -1 : Long.parseLong(file[1])));
 		}
 		return read;
+	}
+
+	private static ProjectPath path(String path) {
+		return ProjectPath.parse(path).value();
 	}
 
 	private static Contents read(String... items) {

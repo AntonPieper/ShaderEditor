@@ -65,6 +65,9 @@ public final class FolderListing {
 
 		/** The line of the shader a folder runs. */
 		String mainShader();
+
+		/** The line of a project without one. */
+		String noMainShader();
 	}
 
 	/** Whether a file of the folder can run, as far as it is known. */
@@ -75,8 +78,8 @@ public final class FolderListing {
 	/**
 	 * What is known of a level: its reading, the pictures by path, the
 	 * file the wallpaper shows, the manifest's line (what it runs or
-	 * why not), the shader the manifest names, by its path, or null
-	 * where that is main.frag if it is there, the README's sections, the
+	 * why not), the level's main shader, by its path, or null where it
+	 * has none, the README's sections, the
 	 * files the running shader's last build read, whose passes show as
 	 * passes, the file that runs, whether the folder can be changed, the paths of the folders read that can be
 	 * changed ("" for the root) and of those whose files can be moved,
@@ -89,7 +92,7 @@ public final class FolderListing {
 	 */
 	public record Facts(Level level, Order order, Reading reading,
 			Map<String, byte[]> pictures, String wallpaper,
-			String manifestLine, String entry,
+			String manifestLine, String main,
 			List<Readme.Section> readme,
 			List<OpenProject.Used> used, String running,
 			Runs runs, boolean writable, Set<String> writableFolders,
@@ -206,19 +209,7 @@ public final class FolderListing {
 	// The shader the folder runs, by its path from the root, or null. Not
 	// on the first level, where a main.frag is one shader of many.
 	private static String main(Facts facts) {
-		if (!facts.mounts().isEmpty()) {
-			return null;
-		} else if (facts.entry() != null) {
-			return facts.entry();
-		}
-		for (Reading.Entry entry : facts.reading().entries()) {
-			if (!entry.folder() && Order.isMain(entry.name())) {
-				String level = facts.level().path();
-				return level == null ? entry.name()
-						: level + "/" + entry.name();
-			}
-		}
-		return null;
+		return facts.mounts().isEmpty() ? facts.main() : null;
 	}
 
 	private static boolean isMain(Row row, String main) {
@@ -247,7 +238,7 @@ public final class FolderListing {
 	// every folder has.
 	private static Row inFrame(Row row) {
 		return new Row(row.key(), row.kind(), row.picture().with(
-				row.detail(), new Row.Inside(true, true, false, List.of())),
+				row.detail(), new Row.Inside(true, true, null, List.of())),
 				row.name(), row.detail(), row.changed(), row.enters(),
 				row.marks(), row.actions());
 	}
@@ -303,8 +294,8 @@ public final class FolderListing {
 					facts.movableFolders().contains(folder) ||
 							holdings != null && holdings.moves(folder)).get(0);
 			Set<Row.Action> actions = offered.actions();
-			if (slash > 0 && Order.isMain(file)) {
-				// Of its folder's actions only Run: Rename would be of main.frag.
+			if (row.kind() == Row.Kind.SHADER) {
+				// Of its folder's actions only Run: Rename would be of the file.
 				actions = EnumSet.noneOf(Row.Action.class);
 				if (offered.actions().contains(Row.Action.RUN)) {
 					actions.add(Row.Action.RUN);
@@ -363,7 +354,7 @@ public final class FolderListing {
 					: row.kind() == Row.Kind.OTHER
 					? words.cannotOpen(size != null ? size : 0)
 					: facts.manifestLine() != null &&
-					row.key().equals(ProjectManifest.FILE.toString())
+					row.name().equals(ProjectManifest.FILE.toString())
 					? facts.manifestLine()
 					: words.changed(row.changed());
 			row = dressed(row, picture, passes.contains(row.key()),
@@ -380,7 +371,8 @@ public final class FolderListing {
 	}
 
 	// A folder says the day it was changed where that orders the list, else
-	// what it holds; a library that it is one.
+	// what it holds; a library that it is one, and a project without its
+	// main shader that.
 	private static Row folder(Facts facts, Words words, Row row,
 			byte[] picture) {
 		Row folder = facts.holdings() != null
@@ -390,10 +382,15 @@ public final class FolderListing {
 				facts.holdings() == null
 				? words.changed(row.changed())
 				: null;
-		return day != null &&
-				folder.picture().icon() != Row.Picture.Icon.LIBRARY
-				? withDetail(folder, day)
-				: folder;
+		if (day != null && !folder.marks().contains(Row.Mark.NO_MAIN) &&
+				folder.picture().icon() != Row.Picture.Icon.LIBRARY) {
+			folder = withDetail(folder, day);
+		}
+		if (folder.main() != null &&
+				folder.main().equals(facts.wallpaper())) {
+			folder.marks().add(Row.Mark.WALLPAPER);
+		}
+		return folder;
 	}
 
 	// The row, with the line the README gives it.

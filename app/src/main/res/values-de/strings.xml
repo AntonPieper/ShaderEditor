@@ -412,6 +412,8 @@
 	</plurals>
 	<string name="nav_holds_nothing">Leer</string>
 	<string name="nav_main_shader">Haupt-Shader</string>
+	<string name="nav_no_main_shader">Kein Haupt-Shader</string>
+	<string name="nav_show_files">Dateien von %1$s anzeigen</string>
 	<string name="nav_runs">Führt %1$s aus</string>
 	<string name="nav_manifest_invalid">Ungültig: %1$s</string>
 	<string name="nav_cannot_open_size">Hier nicht zu öffnen · %1$s</string>

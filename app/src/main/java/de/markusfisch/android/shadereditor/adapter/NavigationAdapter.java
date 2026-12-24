@@ -21,6 +21,7 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.RelativeLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -80,7 +81,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		default void onOrder(@NonNull View view) {
 		}
 
-		/** A tap on Explore or one of its subjects: go into level. */
+		/**
+		 * A tap on Explore or one of its subjects, or on the button of a
+		 * folder that is one shader: go into level.
+		 */
 		default void onEnter(@NonNull Level level) {
 		}
 
@@ -852,8 +856,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private final View readOnly;
 		private final View running;
 		private final View kept;
+		private final View noMain;
 		@Nullable
 		private final View enters;
+		// Leads into a folder that is one shader, as a tap runs that.
+		private final ImageView files;
 		private Item item;
 
 		private RowHolder(@NonNull View view) {
@@ -875,7 +882,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			readOnly = view.findViewById(R.id.navigation_read_only_mark);
 			running = view.findViewById(R.id.navigation_running);
 			kept = view.findViewById(R.id.navigation_kept);
+			noMain = view.findViewById(R.id.navigation_no_main);
 			enters = view.findViewById(R.id.navigation_enters);
+			files = view.findViewById(R.id.navigation_files);
+			files.setOnClickListener(v ->
+					listener.onEnter(item.row().enters()));
 			view.setOnClickListener(v -> listener.onTap(item));
 			view.setOnLongClickListener(v -> {
 				listener.onLongPress(item, v);
@@ -907,13 +918,21 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			readOnly.setVisibility(visibleIf(item, Row.Mark.READ_ONLY));
 			running.setVisibility(visibleIf(item, Row.Mark.RUNNING));
 			kept.setVisibility(visibleIf(item, Row.Mark.KEPT));
+			noMain.setVisibility(visibleIf(item, Row.Mark.NO_MAIN));
+			boolean leads = row.main() != null && row.enters() != null &&
+					item.tap() != Tap.ENTER && !stepping;
+			files.setVisibility(leads ? View.VISIBLE : View.GONE);
+			files.setContentDescription(leads
+					? itemView.getContext().getString(R.string.nav_show_files,
+							row.name())
+					: null);
 		}
 
 		// The whole name under the picture, and a folder's line under it.
 		// Read as one thing in the order of a row, wherever the marks are.
 		private void bindTile(@NonNull TilePlace place, @NonNull Item item,
 				@NonNull Row row) {
-			place.setFolder(row.kind() == Row.Kind.FOLDER);
+			place.setFolder(isFolder(row));
 			place.setWide(stepping);
 			bindPicture(item, row.picture());
 			name.setName(marked(row.name(), 0));
@@ -940,6 +959,15 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			marks.setVisibility(item.marks().isEmpty()
 					? View.GONE
 					: View.VISIBLE);
+			// The lower corner is the button's, where there is one.
+			RelativeLayout.LayoutParams corner =
+					(RelativeLayout.LayoutParams) marks.getLayoutParams();
+			corner.removeRule(RelativeLayout.ALIGN_TOP);
+			corner.removeRule(RelativeLayout.ALIGN_BOTTOM);
+			corner.addRule(row.main() != null
+					? RelativeLayout.ALIGN_TOP
+					: RelativeLayout.ALIGN_BOTTOM, R.id.navigation_tile);
+			marks.setLayoutParams(corner);
 			speak(item, row, row.detail());
 		}
 
@@ -1007,7 +1035,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			detail.setText(said);
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
 			stress(item);
-			enters.setVisibility(row.enters() != null
+			enters.setVisibility(row.enters() != null && isFolder(row)
 					? View.VISIBLE
 					: View.GONE);
 			speak(item, row, line);
@@ -1116,7 +1144,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			boolean isIcon = held.isEmpty() && png == null && bitmap == null &&
 					picture.resource() == 0;
 			markFolder(picture, row.kind() == Row.Kind.FOLDER && !isIcon,
-					!held.isEmpty());
+					!held.isEmpty() || !isFolder(row));
 			if (!held.isEmpty()) {
 				// Its place in a row has no frame around it.
 				this.picture.setBackgroundResource(place != null
@@ -1125,7 +1153,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				this.picture.setScaleType(ImageView.ScaleType.FIT_XY);
 				ImageViewCompat.setImageTintList(this.picture, null);
 				this.picture.setImageDrawable(new HeldPictures(
-						itemView.getResources(), held, picture.inside().one(),
+						itemView.getResources(), held,
 						place == null));
 				return;
 			}
@@ -1153,7 +1181,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case KEPT -> R.drawable.ic_on_phone;
 			};
 			this.picture.setBackgroundResource(!isIcon
-					? place != null && row.kind() == Row.Kind.FOLDER
+					? place != null && isFolder(row)
 							? R.drawable.tile_picture_in_folder
 							: R.drawable.picture_placeholder
 					: place != null && row.kind() != Row.Kind.FOLDER
@@ -1217,8 +1245,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				}
 				if (bitmap == null && file.picture().png() != null) {
 					Decoded decoded = new Decoded(file.picture().png(),
-							place != null && picture.inside().one() &&
-									held.isEmpty());
+							false);
 					bitmap = bitmaps.get(decoded);
 					if (bitmap == null) {
 						missing.add(decoded);
@@ -1349,9 +1376,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case READ_ONLY -> readOnly;
 				case RUNNING -> running;
 				case KEPT -> kept;
-				case UPDATE -> null;
+				case UPDATE, NO_MAIN -> null;
 			};
 		}
+	}
+
+	// A folder that is one shader is shown as that.
+	private static boolean isFolder(@NonNull Row row) {
+		return row.kind() == Row.Kind.FOLDER && row.main() == null;
 	}
 
 	private static int visibleIf(@NonNull Item item, @NonNull Row.Mark mark) {

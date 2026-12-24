@@ -196,7 +196,7 @@ public final class Others {
 			}
 		}
 		return row(folder, folder.picture().with(folder.picture().under(),
-				new Row.Inside(inside.tile(), inside.known(), inside.one(),
+				new Row.Inside(inside.tile(), inside.known(), inside.main(),
 						shown)), detail);
 	}
 
@@ -209,7 +209,7 @@ public final class Others {
 		return new Row(Explore.COMMUNITY + "/" + subject, Row.Kind.FOLDER,
 				new Row.Picture(Row.Picture.Icon.FOLDER, null, 0, false,
 						false, false, Row.Picture.Spoken.FOLDER, null,
-						new Row.Inside(true, true, false, List.of())),
+						new Row.Inside(true, true, null, List.of())),
 				subject, detail, 0, place.enter(subject),
 				EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));
