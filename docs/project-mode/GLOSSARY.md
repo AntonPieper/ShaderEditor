@@ -131,7 +131,7 @@ One word per thing in every translation. German says "du"; words of GLSL and Git
 | file | Datei | файл | файл | 文件 | 檔案 |
 | wallpaper | Hintergrundbild | обои | шпалери | 壁纸 | 桌布 |
 | run | ausführen | запустить | запустити | 运行 | 執行 |
-| look up | Doku | справка | довідка | 查阅 | 查詢 |
+| look up | Doku | справка (button: Инфо) | довідка (button: Інфо) | 查阅 | 查詢 |
 | open | öffnen | открыть | відкрити | 打开 | 開啟 |
 | save | speichern | сохранить | зберегти | 保存 | 儲存 |
 | copy | Kopie | копия | копія | 副本 | 副本 |
@@ -156,5 +156,5 @@ One word per thing in every translation. German says "du"; words of GLSL and Git
 | read-only | schreibgeschützt | только для чтения | лише для читання | 只读 | 唯讀 |
 | Adjust (the author's controls) | Anpassen | Настроить | Налаштувати | 调整 | 調整 |
 | Tune (a number in the code) | justieren | подобрать | підібрати | 微调 | 微調 |
-| uses (of a name) | Verwendungen (button: Nutzung) | использования | використання | 使用处 | 使用處 |
+| uses (of a name) | Verwendungen (button: Nutzung) | использования (button: Ссылки) | використання (button: Посилання) | 使用处 | 使用處 |
 | phone, device | Gerät | телефон, устройство | телефон, пристрій | 手机、设备 | 手機、裝置 |
