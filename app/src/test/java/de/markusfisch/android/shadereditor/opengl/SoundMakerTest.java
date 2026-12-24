@@ -290,11 +290,22 @@ public class SoundMakerTest {
 	}
 
 	// The blocks up to this one are drawn, a loudspeaker block for each.
-	private void until(int blocks) {
-		while (device.blocks.size() < blocks) {
+	// Returns how many the loudspeaker was let take.
+	private int until(int blocks) {
+		int taken = 0;
+		for (; device.blocks.size() < blocks; ++taken) {
 			host.take.release();
 			device.read.acquireUninterruptibly();
 		}
+		return taken;
+	}
+
+	// Two blocks are made before they are due, and no more. Counted once
+	// the writer stands in the write after those it was let finish: before
+	// that it may hold a block that it has not written yet.
+	private void assertTwoAhead(int taken) {
+		host.began.acquireUninterruptibly(taken + 1);
+		assertTrue(device.blocks.size() <= host.written.size() + 2);
 	}
 
 	@Test
@@ -335,15 +346,15 @@ public class SoundMakerTest {
 		show("uniform float time, timeDelta; uniform vec2 resolution;",
 				"uniform vec2 touch;");
 		sound.setAudible(true);
-		until(3);
+		int taken = until(3);
 		for (int i = 0; i < 3; ++i) {
 			var uniforms = device.blocks.get(i).uniforms();
 			assertEquals(i * BLOCK, device.sample(i));
 			assertEquals(256f, uniforms.get("resolution")[0], 0);
 			assertEquals(1f, uniforms.get("resolution")[1], 0);
 		}
-		// Two are made before they are due, and no more: it reads a touch.
-		assertTrue(device.blocks.size() <= host.written.size() + 2);
+		// It reads a touch.
+		assertTwoAhead(taken);
 	}
 
 	@Test
@@ -380,8 +391,7 @@ public class SoundMakerTest {
 	public void theBlockBeforeIsReadAndNotMadeAhead() {
 		show("uniform sampler2D backbuffer;");
 		sound.setAudible(true);
-		until(4);
-		assertTrue(device.blocks.size() <= host.written.size() + 2);
+		assertTwoAhead(until(4));
 		int unit = device.programs.get(device.blocks.get(0).program())
 				.getTextureUnit("backbuffer");
 		for (int i = 1; i < 4; ++i) {
