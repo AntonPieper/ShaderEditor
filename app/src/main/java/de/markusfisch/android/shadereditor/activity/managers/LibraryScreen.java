@@ -1714,7 +1714,7 @@ public final class LibraryScreen implements ShaderScreen {
 						showOpenTitle();
 						// Only then: a run starts the shader anew, which a turn must not.
 						if (looks.missed(key, files.key())) {
-							files.run();
+							files.runAnew();
 						}
 					}
 
@@ -2737,7 +2737,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private void runHeld() {
 		guard.release();
 		forgetHeldMessage();
-		files.run();
+		files.runAnew();
 	}
 
 	// The message is about the file that runs behind the code shown.
