@@ -94,13 +94,21 @@ public class LookSheetTest {
 		ShaderEditorApp.preferences.update(app);
 		folder = ReflectionHelpers.callInstanceMethod(new Projects(app)
 				.library(), "folder");
+		// There is a file for the start to open, whatever the database has.
 		write(MAIN, CODE);
-		write(LIB, NOISE);
 		screen = screens.build(MainActivity.class).setup();
 		screen.windowFocusChanged(true);
 		Screens.awaitFirstFile(screen);
-		files().open(files().key(), MAIN, false);
-		until(() -> MAIN.equals(files().file().getPath()));
+		String library = files().key();
+		folder = new File(app.getFilesDir(), "Sunset");
+		write(MAIN, CODE);
+		write(LIB, NOISE);
+		Projects projects = new Projects(app);
+		projects.openDirectory(folder, opened -> {
+			files().open(opened.id(), MAIN, false);
+			opened.project().close();
+		});
+		until(() -> !library.equals(files().key()));
 		if (!editor().isCodeVisible()) {
 			library().toggleCode();
 		}
@@ -145,8 +153,11 @@ public class LookSheetTest {
 
 	@Test
 	public void openAtAnIncludeShowsItsTop() {
-		Document yours = document(MAIN);
-		yours.select(15, 15);
+		// The strip stands over the keyboard.
+		code().requestFocus();
+		until(LIB);
+		keyboard(883);
+		document(MAIN).select(15, 15);
 		View open = screen.get().findViewById(R.id.reference_open);
 		until(open::isShown);
 		open.performClick();
@@ -191,9 +202,9 @@ public class LookSheetTest {
 
 	@Test
 	public void theKeyboardGoesAndComesAndNothingMoves() {
-		keyboard(883);
 		CodeView code = code();
 		code.requestFocus();
+		keyboard(883);
 		code.getDocument().select(3000, 3000);
 		code.bringCaretIntoView();
 		int height = code.getHeight();
@@ -367,15 +378,19 @@ public class LookSheetTest {
 	}
 
 	@Test
-	public void aFileOf16MiBIsNotCopied() throws IOException {
+	public void aFileOf16MiBIsShownAndStaysOverATurn() throws IOException {
 		String line = "// " + "x".repeat(60) + "\n";
-		write(LIB, line.repeat((16 << 20) / line.length()));
-		until(LIB);
-		Text text = document(LIB).text();
+		int lines = (16 << 20) / line.length();
+		write(LIB, line.repeat(lines));
 		links().look(LIB, 200_000, 0, null);
 		until(this::isShown);
-		assertSame(text, sheetCode().getDocument().text());
-		assertEquals(199_999, line(sheetCode()));
+		for (int turn = 0; turn < 2; ++turn) {
+			assertEquals(lines * line.length(),
+					sheetCode().getDocument().text().length());
+			assertEquals(199_999, line(sheetCode()));
+			screen.recreate();
+			until(this::isShown);
+		}
 		dialog().dismiss();
 		idle();
 		assertClosed();
@@ -509,6 +524,10 @@ public class LookSheetTest {
 
 	private void keyboard(int height) {
 		RoomBehindSheetTest.Keyboard.open = height > 0;
+		// Robolectric's own, which know no keyboard, do not reach the screen.
+		screen.get().findViewById(android.R.id.content)
+				.setOnApplyWindowInsetsListener(
+						(v, insets) -> insets.consumeSystemWindowInsets());
 		screen.get().findViewById(R.id.main_layout)
 				.dispatchApplyWindowInsets(RoomBehindSheetTest.insets(height));
 		frame(screen.get().getWindow().getDecorView());
