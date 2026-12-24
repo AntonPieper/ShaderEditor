@@ -237,6 +237,16 @@ final class FolderBrowser {
 		return folder;
 	}
 
+	// The examples' source may have read before their pictures were there.
+	void examplesPictured() {
+		if (kept != null) {
+			kept.pictured();
+		}
+		if (folder != null && folder != kept && folder.isExamples()) {
+			folder.pictured();
+		}
+	}
+
 	@NonNull
 	RecyclerView list() {
 		return list;

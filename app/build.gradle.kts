@@ -19,30 +19,42 @@ val robolectricJars = tasks.register<Sync>("robolectricJars") {
 	into(layout.buildDirectory.dir("robolectric"))
 }
 
-// The files of an asset folder, listed once by the build: the app cannot list
-// its assets cheaply, see AssetProjectFiles.
+// The asset folders the app lists, see AssetProjectFiles.
+val listedAssets = listOf("examples", "libraries")
+
+// Writes <folder>.index for each of them: their files, listed once by the
+// build, as the app cannot list its assets cheaply. One that a variant does
+// not have gets an empty list, so that the app takes a missing one as a fault.
 abstract class AssetIndex : DefaultTask() {
-	@get:InputDirectory
+	@get:Input
+	abstract val folders: ListProperty<String>
+
+	// The assets folders of the variant's source sets.
+	@get:InputFiles
 	@get:PathSensitive(PathSensitivity.RELATIVE)
-	abstract val folder: DirectoryProperty
+	abstract val sources: ConfigurableFileCollection
 
 	@get:OutputDirectory
 	abstract val assets: DirectoryProperty
 
 	@TaskAction
 	fun write() {
-		val root = folder.get().asFile
-		assets.file("${root.name}.index").get().asFile.writeText(
-			root.walk().filter { it.isFile && !it.name.startsWith(".") }
-				.map { it.toRelativeString(root) }.sorted().joinToString("\n"))
+		folders.get().forEach { name ->
+			val files = sources.files.map { it.resolve(name) }.flatMap { folder ->
+				folder.walk().filter { it.isFile && !it.name.startsWith(".") }
+					.map { it.toRelativeString(folder) }.toList()
+			}
+			assets.file("$name.index").get().asFile
+				.writeText(files.distinct().sorted().joinToString("\n"))
+		}
 	}
 }
 
-// Debug builds alone have the examples.
 androidComponents {
-	onVariants(selector().withBuildType("debug")) { variant ->
-		val index = tasks.register<AssetIndex>("examplesIndex") {
-			folder = layout.projectDirectory.dir("src/debug/assets/examples")
+	onVariants { variant ->
+		val index = tasks.register<AssetIndex>("${variant.name}AssetIndex") {
+			folders = listedAssets
+			sources.from("src/main/assets", "src/${variant.buildType}/assets")
 		}
 		variant.sources.assets?.addGeneratedSourceDirectory(index, AssetIndex::assets)
 	}
