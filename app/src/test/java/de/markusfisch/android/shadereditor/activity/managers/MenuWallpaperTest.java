@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.os.Looper;
@@ -58,12 +57,13 @@ public class MenuWallpaperTest {
 		String key = projects.libraryKey();
 		boolean[] written = {false};
 		projects.change(key, store -> {
-			for (String path : new String[]{"row/main.frag",
-					"row/part.glsl"}) {
-				store.write(ProjectPath.parse(path).value(),
-						"void main() {}\n".getBytes(StandardCharsets.UTF_8),
-						null);
-			}
+			// An include file, without main(): a tap on a file that has one
+			// makes it the running file, once its text is read.
+			store.write(ProjectPath.parse("row/main.frag").value(),
+					"void main() {}\n".getBytes(StandardCharsets.UTF_8),
+					null);
+			store.write(ProjectPath.parse("row/part.glsl").value(),
+					"float part;\n".getBytes(StandardCharsets.UTF_8), null);
 			return new ProjectStore.Done(null);
 		}, done -> written[0] = true);
 		until("the files", () -> written[0]);
@@ -71,29 +71,27 @@ public class MenuWallpaperTest {
 				ReflectionHelpers.getField(library, "drawer");
 		NavigationDrawer.Host host =
 				ReflectionHelpers.getField(drawer, "host");
-		for (String name : new String[]{"main.frag", "part.glsl"}) {
-			host.onOpenFile(key, ProjectPath.of("row/" + name), false, null,
-					null);
-			until(name, () ->
-					ReflectionHelpers.getField(library, "open")
-							instanceof ProjectFile file &&
-							file.getPath().toString().endsWith(name));
-		}
+		host.onOpenFile(key, ProjectPath.of("row/part.glsl"), false, null,
+				null);
+		until("row/part.glsl", () ->
+				ReflectionHelpers.getField(library, "open")
+						instanceof ProjectFile file &&
+						"row/part.glsl".equals(file.getPath().toString()));
+		ProjectFile part = ReflectionHelpers.getField(library, "open");
 		MainMenuManager menu =
 				ReflectionHelpers.getField(activity, "mainMenuManager");
 		menu.show(activity.findViewById(R.id.menu_btn));
 		PopupWindow popup = ReflectionHelpers.getField(menu, "popupWindow");
 		View content = popup.getContentView();
 		Button line = content.findViewById(R.id.update_wallpaper);
-		String before = line.getText().toString();
-		assertTrue(before, before.contains("main.frag"));
 
-		((ProjectFile) ReflectionHelpers.getField(library, "open"))
-				.getProject().runThisFile(((ProjectFile) ReflectionHelpers
-						.<Object>getField(library, "open")).getPath());
-		until("the new line", () -> !before.equals(line.getText().toString()));
+		part.getProject().runThisFile(ProjectPath.of("row/main.frag"));
+		until("the line of main.frag", () ->
+				line.getText().toString().contains("main.frag"));
 
-		assertEquals(activity.getString(R.string.set_as_wallpaper),
-				line.getText().toString());
+		part.getProject().runThisFile(part.getPath());
+		String own = activity.getString(R.string.set_as_wallpaper);
+		until("the line of the open file", () ->
+				own.equals(line.getText().toString()));
 	}
 }
