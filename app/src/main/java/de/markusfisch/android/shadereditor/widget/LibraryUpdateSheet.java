@@ -78,10 +78,14 @@ public final class LibraryUpdateSheet {
 			// The copy is what may change: there is nothing to choose.
 			TextView from = view.findViewById(R.id.library_from);
 			from.setVisibility(View.VISIBLE);
-			from.setText(context.getString(R.string.library_versions,
-					published.substring(0, published.indexOf('/')),
-					LibraryAdding.version(compared.was()),
-					LibraryAdding.version(published)));
+			String author = published.substring(0, published.indexOf('/'));
+			// The same version again puts back what is missing.
+			from.setText(published.equals(compared.was())
+					? context.getString(R.string.library_by_version, author,
+							LibraryAdding.version(published))
+					: context.getString(R.string.library_versions, author,
+							LibraryAdding.version(compared.was()),
+							LibraryAdding.version(published)));
 			view.findViewById(R.id.library_sides).setVisibility(View.GONE);
 			choose(compared.take());
 		} else {
