@@ -311,22 +311,14 @@ public final class Library {
 		remove(staging);
 		DirectoryProjectFiles files = files();
 		File folder = folder();
-		LibraryArchive.Limits most = LibraryArchive.Limits.DEFAULT;
-		long room = folder.getUsableSpace() / 2;
 		try {
-			LibraryImport.Archive archive = LibraryImport.read(in, staging,
-					new LibraryArchive.Limits(most.entries(),
-							Math.min(most.bytes(), room)));
+			LibraryImport.Archive archive = LibraryImport.read(in, staging);
 			LibraryMerge.Result merged = LibraryMerge.place(files, archive,
 					settings(), (path, time) -> new File(folder,
 							path.toString()).setLastModified(time));
 			return new Imported(merged.shaders(), merged.files(),
 					merged.there(), merged.renamed(), merged.kept(),
 					archive.hidden(), merged.unkept(), merged.problem());
-		} catch (LibraryArchive.TooLarge e) {
-			return Imported.refused(e.getMessage() + (room < most.bytes()
-					? ", and this phone has no room for more"
-					: ""));
 		} catch (LibraryArchive.Refused e) {
 			return Imported.refused(e.getMessage());
 		} finally {
@@ -334,7 +326,8 @@ public final class Library {
 		}
 	}
 
-	private static void remove(File file) {
+	// With everything in it.
+	static void remove(File file) {
 		File[] inside = file.listFiles();
 		for (File child : inside != null ? inside : new File[0]) {
 			remove(child);

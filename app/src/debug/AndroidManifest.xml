@@ -27,6 +27,14 @@
 				<data android:mimeType="application/json"/>
 				<data android:mimeType="text/json"/>
 			</intent-filter>
+			<!-- A ZIP opens like a folder. Only shared: as a viewer the
+				app would be asked for every ZIP on the device. -->
+			<intent-filter>
+				<action android:name="android.intent.action.SEND"/>
+				<category android:name="android.intent.category.DEFAULT"/>
+				<data android:mimeType="application/zip"/>
+				<data android:mimeType="application/x-zip-compressed"/>
+			</intent-filter>
 			<!-- The page of a shader of Community, which its own page
 				opens here with an intent: address that names this
 				package (BROWSABLE is what Chrome asks of such an
