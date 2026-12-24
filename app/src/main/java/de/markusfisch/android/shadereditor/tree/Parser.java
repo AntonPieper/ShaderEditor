@@ -921,7 +921,7 @@ final class Parser {
 				}
 				int from = p;
 				assignment();
-				constant(++count == constant, from);
+				constant((constant & 1 << ++count) != 0, from);
 			} while (accept(Words.COMMA));
 		}
 		expect(Words.RIGHT_PAREN);
@@ -958,10 +958,10 @@ final class Parser {
 		} else if (!name(p)) {
 			miss(Nodes.MISSING);
 		} else if (at(1, Words.LEFT_PAREN)) {
-			int offset = version >= 300 ? Words.offset(s) : 0;
+			int constants = version >= 300 ? Words.offset(s) : 0;
 			value = names.add(Names.CALL, p++, 0);
 			// After the arguments, which may move the steps to a larger array.
-			int count = arguments(offset);
+			int count = arguments(constants);
 			names.b[value] = count;
 			node(Nodes.CALL, from);
 		} else if (at(1, Words.LEFT_BRACKET) &&

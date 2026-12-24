@@ -589,6 +589,7 @@
 	<string name="docs_es_both">GLSL ES 1.00 和 3.00</string>
 	<string name="docs_es_100">僅 GLSL ES 1.00</string>
 	<string name="docs_es_300">僅 GLSL ES 3.00</string>
+	<string name="docs_es_310">GLSL ES 3.10 起</string>
 	<string name="docs_example">範例</string>
 	<string name="a11y_takes">%1$s 接受 %2$s</string>
 	<string name="a11y_takes_nothing">%1$s 不接受引數</string>

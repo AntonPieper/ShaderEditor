@@ -359,7 +359,9 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		Context context = view.getContext();
 		String kind = context.getString(R.string.docs_kind_versions,
 				context.getString(kindName(entry.kind())),
-				context.getString(entry.es100()
+				context.getString(entry.es310()
+						? R.string.docs_es_310
+						: entry.es100()
 						? entry.es300()
 						? R.string.docs_es_both
 						: R.string.docs_es_100

@@ -224,7 +224,8 @@ public class GlslCompletionTest {
 						"gl_FragDepth"),
 				complete("gl_Frag"));
 		assertEquals(Arrays.asList("texelFetch", "texelFetchOffset", "texture",
-						"texture2D", "texture2DProj", "textureCube", "textureGrad",
+						"texture2D", "texture2DProj", "textureCube", "textureGather",
+						"textureGatherOffset", "textureGrad",
 						"textureGradOffset", "textureLod", "textureLodOffset",
 						"textureOffset", "textureProj", "textureProjGrad",
 						"textureProjGradOffset", "textureProjLod", "textureProjLodOffset",

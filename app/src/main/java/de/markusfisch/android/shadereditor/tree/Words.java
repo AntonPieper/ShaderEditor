@@ -127,10 +127,14 @@ final class Words {
 				"usampler2DArray";
 		String keywords = "precision struct if else for while do return " +
 				"break continue discard true false";
-		// Those whose third argument is the offset, whose fourth, whose fifth.
-		String[] offsets = {"textureOffset textureProjOffset",
+		// Those whose third argument GLSL needs as a constant, as an offset
+		// or textureGather's component, whose fourth, whose fifth.
+		String[] offsets = {"textureOffset textureProjOffset textureGather " +
+				"textureGatherOffset",
 				"texelFetchOffset textureLodOffset textureProjLodOffset",
 				"textureGradOffset textureProjGradOffset"};
+		// The component behind the offset.
+		String component = "textureGatherOffset";
 		String all = types + types300 + " " + keywords + " switch case " +
 				String.join(" ", offsets) + " " +
 				"default const in out inout uniform attribute varying " +
@@ -167,9 +171,10 @@ final class Words {
 		OFFSET = new byte[ALL.size()];
 		for (int i = 0; i < offsets.length; ++i) {
 			for (String function : offsets[i].split(" ")) {
-				OFFSET[symbol(function)] = (byte) (i + 3);
+				OFFSET[symbol(function)] |= (byte) (1 << i + 3);
 			}
 		}
+		OFFSET[symbol(component)] |= 1 << 4;
 	}
 
 	private Words() {
@@ -191,7 +196,7 @@ final class Words {
 				? PRECEDENCE[symbol] : 0;
 	}
 
-	/** Which argument of a texture function is its offset, from 1; else 0. */
+	/** The arguments of a texture function GLSL needs as constants, as bits. */
 	static int offset(int symbol) {
 		return symbol >= 0 && symbol < OFFSET.length ? OFFSET[symbol] : 0;
 	}

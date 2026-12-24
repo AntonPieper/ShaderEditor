@@ -94,11 +94,16 @@ public class ConstantPlacesTest {
 				"textureGradOffset(s, vec2(0.0), vec2(0.0), vec2(0.0), " +
 						"ivec2(@1))",
 				"textureProjGradOffset(s, vec3(1.0), vec2(0.0), vec2(0.0), " +
-						"ivec2(@1))"}) {
+						"ivec2(@1))",
+				// GLSL ES 3.10: the component too.
+				"textureGather(s, vec2(0.0), @2)",
+				"textureGatherOffset(s, vec2(0.0), ivec2(@1))",
+				"textureGatherOffset(s, vec2(0.0), ivec2(1), @2)"}) {
 			assertEquals(constant, Place.CONSTANT, es300(String.format(call,
 					constant)));
 		}
 		for (String free : new String[]{
+				"textureGather(s, vec2(@0.5), 2)",
 				"textureOffset(s, vec2(@0.5), ivec2(1))",
 				"textureOffset(s, vec2(0.0), ivec2(1), @0.5)",
 				"textureLodOffset(s, vec2(0.0), @0.5, ivec2(1))",

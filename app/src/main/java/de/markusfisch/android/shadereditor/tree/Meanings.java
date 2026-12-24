@@ -377,8 +377,8 @@ final class Meanings {
 		return null;
 	}
 
-	// The functions of GLSL ES 1.00 and 3.00 that a fragment shader can
-	// call.
+	// The functions of GLSL ES 1.00, 3.00 and 3.10 that a fragment shader
+	// can call.
 	static final Set<String> FUNCTIONS = new HashSet<>(Arrays.asList((
 			"radians degrees sin cos tan asin acos atan sinh cosh tanh " +
 			"asinh acosh atanh pow exp log exp2 log2 sqrt inversesqrt abs " +
@@ -394,7 +394,11 @@ final class Meanings {
 			"textureLod textureOffset texelFetch texelFetchOffset " +
 			"textureProjOffset textureLodOffset textureProjLod " +
 			"textureProjLodOffset textureGrad textureGradOffset " +
-			"textureProjGrad textureProjGradOffset dFdx dFdy fwidth"
+			"textureProjGrad textureProjGradOffset dFdx dFdy fwidth " +
+			"textureGather textureGatherOffset bitfieldExtract " +
+			"bitfieldInsert bitfieldReverse bitCount findLSB findMSB " +
+			"uaddCarry usubBorrow umulExtended imulExtended frexp ldexp " +
+			"packUnorm4x8 packSnorm4x8 unpackUnorm4x8 unpackSnorm4x8"
 	).split(" ")));
 
 	private static boolean isBuiltin(String name) {
