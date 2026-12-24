@@ -171,4 +171,5 @@ One word per thing in every translation. German says "du"; words of GLSL and Git
 | Tune (a number in the code) | justieren | подобрать | підібрати | 微调 | 微調 |
 | uses (of a name) | Verwendungen (button: Nutzung) | использования (button: Ссылки) | використання (button: Посилання) | 使用处 | 使用處 |
 | merge (Git) | Merge | слияние | злиття | 合并 | 合併 |
+| conflict (Git) | Konflikt | конфликт | конфлікт | 冲突 | 衝突 |
 | phone, device | Gerät | телефон, устройство | телефон, пристрій | 手机、设备 | 手機、裝置 |

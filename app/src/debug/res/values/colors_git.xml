@@ -1,0 +1,10 @@
+<resources>
+	<!-- The sides of a conflict in the code, never without their names. -->
+	<color name="git_phone_band">#4b3b86</color>
+	<color name="git_phone_lines">#c7382968</color>
+	<color name="git_on_phone_band">#efeaff</color>
+	<color name="git_there_band">#0d5a51</color>
+	<color name="git_there_lines">#c709423c</color>
+	<color name="git_there_end">#74d3bd</color>
+	<color name="git_on_there_band">#dcf7f0</color>
+</resources>

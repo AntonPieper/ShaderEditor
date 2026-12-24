@@ -2086,6 +2086,17 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onReadOtherwise() {
+						// As after an edit.
+						onEditPaused("");
+					}
+
+					@Override
+					public boolean isCodeCovered() {
+						return frame.isCodeCovered();
+					}
+
+					@Override
 					public void onShareFolder(@NonNull String key,
 							@Nullable ProjectPath folder) {
 						share.choose(key, folder);
