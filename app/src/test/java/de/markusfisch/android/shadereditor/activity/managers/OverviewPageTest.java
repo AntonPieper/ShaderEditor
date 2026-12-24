@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Looper;
+import android.os.Parcelable;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.MotionEvent;
@@ -267,6 +268,11 @@ public class OverviewPageTest {
 		ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
 		browser().go(Level.folder(browser().level().key(), "Many"));
 		Screens.until("slides", () -> top != rows());
+		// Under the finger, and still on its way.
+		while (rows().getTranslationX() >= dp(60)) {
+			Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+					Duration.ofMillis(16));
+		}
 		assertTrue(rows().getTranslationX() > 0);
 		swipe(dp(300), dp(700), 6, true);
 		assertAtList("amid the slide");
@@ -283,6 +289,21 @@ public class OverviewPageTest {
 		back();
 		assertClosed();
 		assertFalse(screen.get().isFinishing());
+	}
+
+	// Held where the list begins, and let go with some speed left.
+	@Test
+	public void aPullOutOfTheListEndsAndTheNextLeadsToTheShader()
+			throws IOException {
+		start(60);
+		listTop();
+		rows().scrollBy(0, dp(80));
+		settle();
+		swipe(dp(300), dp(700), 6, true);
+		assertAtList("held");
+		assertEquals(RecyclerView.SCROLL_STATE_IDLE, rows().getScrollState());
+		swipe(dp(300), dp(700), 12, true);
+		assertAtShader();
 	}
 
 	@Test
@@ -596,6 +617,33 @@ public class OverviewPageTest {
 		assertEquals(row, first());
 		assertTrue(rows().hasFocus());
 		assertFalse(view(R.id.sheet_rest).hasFocus());
+	}
+
+	// A folder read, or the open file found, on the way to the shader.
+	@Test
+	public void whatIsReadOnTheWayToTheShaderDoesNotKeepTheList()
+			throws IOException {
+		start(200);
+		list();
+		rows().scrollBy(0, dp(1500));
+		settle();
+		Parcelable place = rows().getLayoutManager().onSaveInstanceState();
+		ShadowChoreographer.setPaused(true);
+		ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
+		view(R.id.bar_names).performClick();
+		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+				Duration.ofMillis(48));
+		assertTrue(page().isAtList());
+		browser().scrollToSelected();
+		settle();
+		assertAtShader();
+		list();
+		view(R.id.bar_names).performClick();
+		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+				Duration.ofMillis(48));
+		rows().getLayoutManager().onRestoreInstanceState(place);
+		settle();
+		assertAtShader();
 	}
 
 	// Last opened stands once, above the list.

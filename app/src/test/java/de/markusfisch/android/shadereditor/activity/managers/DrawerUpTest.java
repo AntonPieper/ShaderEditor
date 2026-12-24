@@ -34,6 +34,7 @@ import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 // Up by the path: the list stands on the folder that was left.
 @RunWith(RobolectricTestRunner.class)
@@ -206,8 +207,9 @@ public class DrawerUpTest {
 		until("the open file in sight", () ->
 				row(browser.list(), "f49") != null);
 		NavigationAdapter adapter = FolderBrowser.adapter(browser.list());
-		assertEquals(adapter.getSelectedPosition(), browser.list()
-				.getChildAdapterPosition(row(browser.list(), "f49")));
+		assertEquals(SheetPage.HEADS + adapter.getSelectedPosition(),
+				browser.list()
+						.getChildAdapterPosition(row(browser.list(), "f49")));
 	}
 
 	@Test

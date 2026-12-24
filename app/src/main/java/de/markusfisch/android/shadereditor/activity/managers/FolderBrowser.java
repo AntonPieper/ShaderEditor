@@ -414,7 +414,7 @@ final class FolderBrowser {
 	void scrollToSelected() {
 		NavigationAdapter adapter = adapter(list);
 		int position = adapter.getSelectedPosition();
-		if (position < 0 || page != null && !page.isAtList()) {
+		if (position < 0 || page != null && !page.takesRows()) {
 			return;
 		}
 		int heads = page != null ? SheetPage.HEADS : 0;

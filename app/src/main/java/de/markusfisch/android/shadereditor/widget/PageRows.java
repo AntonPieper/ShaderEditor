@@ -143,7 +143,10 @@ public final class PageRows extends KeptFocusLayout {
 		}
 		if (speed > 0) {
 			go(rest - at);
-		} else if (!within) {
+		} else if (within) {
+			// Else it would count as pulled until somebody scrolls it.
+			list.stopScroll();
+		} else {
 			go(-at);
 		}
 		return true;
@@ -204,12 +207,19 @@ public final class PageRows extends KeptFocusLayout {
 	// At the shader nothing of the list is gone to: its row would leave.
 	@Override
 	public void scrollToPosition(int position) {
-		if (!page.isAtList()) {
+		if (!page.takesRows()) {
 			return;
 		}
 		begins = false;
 		pending = true;
 		super.scrollToPosition(position);
+	}
+
+	@Override
+	public void follow(@NonNull View row) {
+		if (page.takesRows()) {
+			super.follow(row);
+		}
 	}
 
 	@Override
@@ -237,7 +247,7 @@ public final class PageRows extends KeptFocusLayout {
 
 	@Override
 	public void onRestoreInstanceState(Parcelable state) {
-		if (page.isAtList()) {
+		if (page.takesRows()) {
 			super.onRestoreInstanceState(state);
 		} else if (state instanceof Bundle place) {
 			putBack(place);

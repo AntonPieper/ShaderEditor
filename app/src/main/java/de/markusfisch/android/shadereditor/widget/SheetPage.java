@@ -242,6 +242,14 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		return atList;
 	}
 
+	/**
+	 * Whether the list can be scrolled to a row: not while a tap leads
+	 * from it to the shader, or what is read just then would keep it here.
+	 */
+	public boolean takesRows() {
+		return atList && !keeps;
+	}
+
 	/** Whether a pull or a throw that begins now may not leave the list. */
 	boolean keepsList() {
 		return slides || scrolled() > rest();
@@ -289,7 +297,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		quiet();
 		side.list.stopScroll();
 		if (smooth && raised) {
-			keeps = true;
+			keeps = atList;
 			side.scrollToShader();
 			return;
 		}
@@ -299,6 +307,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 
 	/** Go to the list: at once to where it was left, or to its beginning. */
 	public void toList(boolean smooth) {
+		keeps = false;
 		quiet();
 		side.list.stopScroll();
 		if (smooth && raised) {
@@ -333,7 +342,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	void restore(int at, int top) {
 		leftAt = at;
 		leftTop = top;
-		if (atList) {
+		if (takesRows()) {
 			side.put(at, top);
 		}
 	}
