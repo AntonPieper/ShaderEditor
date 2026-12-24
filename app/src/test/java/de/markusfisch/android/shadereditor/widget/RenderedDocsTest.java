@@ -302,6 +302,23 @@ public class RenderedDocsTest {
 		assertTrue(isHidden(1));
 	}
 
+	// The pages further down are taken in without another frame.
+	@Test
+	@Config(sdk = 35)
+	public void whatIsOutOfSightDrawsNothing() {
+		open(PART.repeat(100));
+		layout(600, 800);
+		frame();
+		assertTrue(isHidden(0));
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		int[] drawn = {0};
+		content.getViewTreeObserver().addOnDrawListener(() -> ++drawn[0]);
+		assertFalse(isHidden(1302));
+		settle();
+		assertTrue("all are taken in", isHidden(1302));
+		assertEquals(0, drawn[0]);
+	}
+
 	@Test
 	public void aTextWithoutAnyIsReadyAtOnce() {
 		show(INTRO + PART);
