@@ -21,6 +21,11 @@ final class CameraSource implements UniformSource {
 	final float[] orientation = new float[4];
 	final float[] addent = new float[2];
 	boolean open;
+	// A turn from one landscape to the other does not change the surface,
+	// so only the display tells of it.
+	private final DeviceRotation turn = new DeviceRotation();
+	private Runnable unwatch = () -> {
+	};
 	private EngineHost host;
 	private UniformSources sources;
 	@Nullable
@@ -32,17 +37,28 @@ final class CameraSource implements UniformSource {
 		this.sources = sources;
 		if (host.cameraOwner() == null) {
 			sources.warn("The camera is not available here");
+			return;
 		}
 		reopen();
+		// The watch tells of the default display: the camera's rotation is
+		// that of the host's, which may be another.
+		unwatch = sources.sensors().watchScreenTurn(
+				ignored -> turn.record(host.screenTurn()));
 	}
 
 	@Override
 	public void stop() {
+		unwatch.run();
 		close();
 	}
 
 	@Override
 	public void update(long now) {
+		int rotation = turn.take();
+		if (rotation >= 0) {
+			sources.setDeviceRotation(rotation);
+			reopen();
+		}
 		if (listener != null) {
 			listener.update();
 			open = listener.getOrientation(orientation, addent);
@@ -55,6 +71,7 @@ final class CameraSource implements UniformSource {
 
 	void reopen() {
 		close();
+		turn.reset(sources.getDeviceRotation());
 
 		var binding = sources.getCameraBinding();
 		int renderWidth = sources.getRenderWidth();
