@@ -255,12 +255,16 @@ final class RenderedDocs {
 					lineHeight);
 			handler.post(() -> {
 				// A newer text is read when it rests.
-				if (on && connected && of == document &&
-						revision == of.revision() &&
-						lineHeight == appearance.lineHeight) {
-					looked = true;
-					take(found, framed ? caretLine() : -1, framed);
+				if (!on || !connected || of != document ||
+						revision != of.revision()) {
+					return;
+				} else if (lineHeight != appearance.lineHeight) {
+					// The heights are of another size of the text.
+					readLater(0);
+					return;
 				}
+				looked = true;
+				take(found, framed ? caretLine() : -1, framed);
 			});
 		});
 	}

@@ -3103,9 +3103,10 @@ public class CodeView extends View {
 	private boolean onText(float x, float y) {
 		Text text = document.text();
 		int n = lineAt(y + getScrollY());
-		return docs.hiding(n) != null || y + getScrollY() < lineTop(n) + appearance.lineHeight &&
-				x + getScrollX() - textLeft(text.lineCount()) <
-						layoutOf(n).width();
+		return docs.hiding(n) != null ||
+				y + getScrollY() < lineTop(n) + appearance.lineHeight &&
+						x + getScrollX() - textLeft(text.lineCount()) <
+								layoutOf(n).width();
 	}
 
 	private int offsetAt(float x, float y) {

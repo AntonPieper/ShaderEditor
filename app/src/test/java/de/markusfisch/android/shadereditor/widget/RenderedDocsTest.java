@@ -9,6 +9,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -419,6 +420,18 @@ public class RenderedDocsTest {
 		assertTrue(isHidden(0));
 		tap(150, y(5) / 2);
 		assertFalse(isHidden(0));
+	}
+
+	// The settings of the look come while the text is read.
+	@Test
+	public void anotherSizeOfTheTextFindsAllToo() {
+		open(PART.repeat(60));
+		layout(600, 800);
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		view.setTextSize(TypedValue.COMPLEX_UNIT_PX, 41);
+		frame();
+		settle();
+		assertTrue(isHidden(14 * 50));
 	}
 
 	@Test
