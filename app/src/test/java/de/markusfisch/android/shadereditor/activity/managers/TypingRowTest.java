@@ -643,6 +643,10 @@ public class TypingRowTest {
 	@Test
 	public void runTappedTwiceRunsOnceAndLeavesTheCode() throws Exception {
 		start();
+		PreferenceManager.getDefaultSharedPreferences(screen.get()).edit()
+				.putString(Preferences.RUN, Preferences.ONLY_WITH_RUN)
+				.commit();
+		ShaderEditorApp.preferences.update(screen.get());
 		BarFrame frame = ReflectionHelpers.getField(screen.get(), "frame");
 		BarFrame.Actions actions = ReflectionHelpers.getField(frame,
 				"actions");
@@ -655,9 +659,8 @@ public class TypingRowTest {
 					return method.invoke(actions, args);
 				}));
 		for (int part = 1; part < 8; ++part) {
-			type("");
-			frame.setWaits(true);
-			settle();
+			type(";");
+			until(() -> shows(R.id.tool_state));
 			int[] at = place(R.id.tool_state);
 			at[0] += view(R.id.tool_state).getWidth() * part / 8;
 			at[1] += view(R.id.tool_state).getHeight() / 2;
@@ -808,10 +811,11 @@ public class TypingRowTest {
 		int[] at = middle(R.id.name_action);
 		String done = now();
 		tapAt(at);
+		// Looked for on a thread.
+		until(() -> TEXT.indexOf("glow(") ==
+				code().getDocument().selection().start());
 		tapQuick(at);
 		assertEquals(done, now());
-		assertEquals(TEXT.indexOf("glow("),
-				code().getDocument().selection().start());
 	}
 
 	// The keyboard takes nothing of the window: floating, or the other half
