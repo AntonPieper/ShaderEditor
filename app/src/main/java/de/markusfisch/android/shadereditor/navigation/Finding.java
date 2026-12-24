@@ -142,7 +142,10 @@ public final class Finding {
 		}
 	}
 
-	/** Takes what is said of entries of root, by their paths. */
+	/**
+	 * Takes what is said of entries of root, by their paths, and what
+	 * folders are called, by theirs with a slash at the end.
+	 */
 	public void say(Root root, Map<String, String> sentences) {
 		for (Map.Entry<String, String> sentence : sentences.entrySet()) {
 			says.put(root.key() + sentence.getKey(), sentence.getValue());
@@ -196,8 +199,13 @@ public final class Finding {
 						? entry
 						: one.main;
 				String name = folder.substring(folder.lastIndexOf('/') + 1);
+				String called = says.get(entry.root.key() + folder.substring(
+						0, folder.lastIndexOf('/') + 1));
+				String path = called != null
+						? entry.path + "/" + called
+						: entry.path;
 				for (int i = 0; i < one.best.length; ++i) {
-					one.best[i] = Math.min(one.best[i], tier(name, entry.path,
+					one.best[i] = Math.min(one.best[i], tier(name, path,
 							says.get(id), typed.get(i)));
 				}
 				continue;
@@ -453,6 +461,8 @@ public final class Finding {
 				: null;
 		return new Row(key, row.kind(), why == null
 				? face
+				: said != null
+				? face.says(why)
 				: face.with(why, face.inside()),
 				shown.substring(slash + 1), why, row.changed(), row.enters(),
 				// An example of Explore has its menu About here too.

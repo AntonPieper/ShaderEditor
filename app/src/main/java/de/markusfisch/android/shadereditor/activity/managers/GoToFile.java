@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -451,21 +452,29 @@ final class GoToFile {
 	}
 
 	// What the README of each subject of Explore says of its examples, by
-	// their paths: the line after the link to one.
+	// their paths: the line after the link to one; and what the subject is
+	// called, by its path with a slash.
 	@NonNull
 	private static Map<String, String> sentences(
 			@NonNull OpenProject project, @NonNull Set<String> names) {
 		Map<String, String> said = new HashMap<>();
+		List<String> readmes = Readme.of(names, Locale.getDefault());
+		Readme.Page root = Readme.page(readmes, names, name ->
+				project.files().head(ProjectPath.parse(name).value(),
+						Readme.HEAD));
 		for (String subject : Explore.SUBJECTS) {
-			byte[] head = project.files().head(ProjectPath.parse(
-					subject + "/README.md").value(), Readme.HEAD);
-			if (head == null) {
+			Readme.Page page = Readme.page(readmes, names, name ->
+					project.files().head(ProjectPath.parse(
+							subject + "/" + name).value(), Readme.HEAD));
+			if (page == null) {
 				continue;
 			}
-			for (Readme.Section section : Readme.sections(new String(head,
-					StandardCharsets.UTF_8), names)) {
+			if (root != null && root.called().containsKey(subject)) {
+				said.put(subject + "/", root.called().get(subject));
+			}
+			for (Readme.Section section : page.sections()) {
 				for (Readme.Linked linked : section.entries()) {
-					if (linked.line() != null && !linked.line().isEmpty()) {
+					if (linked.line() != null) {
 						said.put(subject + "/" + linked.name(), linked.line());
 					}
 				}

@@ -167,9 +167,11 @@ final class FolderSource {
 	// root was read.
 	private boolean readOnly;
 	// How each folder's README orders it and what it says first, by the
-	// folder's path, with the time the README was changed when it was read.
-	private record Ordered(long modified, Listing.Intro intro,
-			List<Readme.Section> sections) {
+	// folder's path, with the files it was read from and when each was
+	// changed. Null for a folder read without one.
+	private record Ordered(List<OpenProject.Item> files,
+			Listing.Intro intro, List<Readme.Section> sections,
+			String key, Map<String, String> called) {
 	}
 
 	// Reads what its folders hold, or null where that is not shown.
@@ -291,9 +293,41 @@ final class FolderSource {
 		return names;
 	}
 
+	/** What the README of its reader's language calls the folder, or null. */
+	@Nullable
+	String called(@Nullable String path) {
+		String folder = exploring() ? Explore.below(path) : path;
+		if (folder == null || holdings.isNamed(folder)) {
+			// The name of a shader or a library is the one in the code.
+			return null;
+		}
+		Ordered above = readmes.get(parent(folder));
+		return above == null ? null : above.called().get(
+				folder.substring(folder.lastIndexOf('/') + 1));
+	}
+
+	/** The page a tap on the README with key shows: its reader's. */
+	@NonNull
+	String page(@NonNull String key) {
+		Ordered ordered = readmes.get(parent(key));
+		return ordered != null && Readme.isPlain(
+				key.substring(key.lastIndexOf('/') + 1))
+				? ordered.key()
+				: key;
+	}
+
+	@NonNull
+	private static String parent(@NonNull String path) {
+		return path.substring(0, Math.max(0, path.lastIndexOf('/')));
+	}
+
 	/** The name of the folder of level, with its path from the root. */
 	@NonNull
 	String title(@NonNull Level level) {
+		String called = called(level.path());
+		if (called != null && exploring()) {
+			return called;
+		}
 		String title = name != null ? name : "";
 		return level.path() != null
 				? PathText.join((title + "/" + level.path()).split("/"))
@@ -326,7 +360,8 @@ final class FolderSource {
 		return new Source() {
 			@Override
 			public Listing list(Order order) {
-				return FolderSource.this.list(level, order);
+				return FolderSource.this.list(level, order)
+						.called(FolderSource.this::called);
 			}
 
 			@Override
@@ -580,7 +615,7 @@ final class FolderSource {
 		} else if (examples &&
 				Explore.COMMUNITY.equals(Explore.place(level.path()))) {
 			// Nothing of it is a folder here.
-			Listing none = new Listing("", null, false, false,
+			Listing none = new Listing(title(level), null, false, false,
 					Listing.Bar.SEARCH, List.of(), null);
 			return decoration != null
 					? decoration.decorate(level, none)
@@ -595,6 +630,15 @@ final class FolderSource {
 			readings.put(path, reading);
 			// After this listing is shown, since reading changes it.
 			handler.post(() -> read(path));
+		}
+		// What the folders above are called is said in those over them.
+		for (String at = path; !at.isEmpty(); ) {
+			at = parent(at);
+			String above = at;
+			if (!readmes.containsKey(above) && !readings.containsKey(above)) {
+				readings.put(above, Reading.started());
+				handler.post(() -> read(above));
+			}
 		}
 		// The level as FolderListing builds it from what is known.
 		Ordered ordered = readmes.get(path);
@@ -1090,35 +1134,31 @@ final class FolderSource {
 						? listed.manifest()
 						: null;
 				// The README, read again only when it was changed.
-				Ordered ordered = null;
+				Map<String, OpenProject.Item> files = new HashMap<>();
+				Set<String> names = new HashSet<>();
 				for (OpenProject.Item item : items.items()) {
 					String name = item.path().getFileName();
-					if (item.folder() || !Readme.is(name)) {
-						continue;
+					names.add(name);
+					if (!item.folder() && Readme.is(name)) {
+						files.put(name, item);
 					}
-					if (was != null && was.modified() == item.modified() &&
-							item.modified() != 0) {
-						ordered = was;
-						break;
-					}
-					byte[] head = listed != null
-							? listed.files().head(item.path(), Readme.HEAD)
-							: null;
-					if (head != null) {
-						Set<String> names = new HashSet<>();
-						for (OpenProject.Item entry : items.items()) {
-							names.add(entry.path().getFileName());
-						}
-						String text = new String(head, StandardCharsets.UTF_8);
-						String intro = Readme.intro(text);
-						ordered = new Ordered(item.modified(), intro != null
-								? new Listing.Intro(intro,
-										item.path().toString())
-								: null, Readme.sections(text, names));
-					}
-					break;
 				}
-				Ordered readme = ordered;
+				List<OpenProject.Item> from = new ArrayList<>();
+				boolean timed = true;
+				List<String> readmeNames = Readme.of(files.keySet(),
+						words.locale());
+				for (String name : readmeNames) {
+					from.add(files.get(name));
+					timed &= files.get(name).modified() != 0;
+				}
+				Readme.Page page = null;
+				boolean same = was != null && timed && was.files().equals(from);
+				if (!same && listed != null) {
+					page = Readme.page(readmeNames, names, name ->
+							listed.files().head(files.get(name).path(),
+									Readme.HEAD));
+				}
+				Ordered readme = same ? was : ordered(from, page, files);
 				handler.post(() -> {
 					Reading now = readings.get(path);
 					if (now == null || !now.awaits(generation)) {
@@ -1131,11 +1171,7 @@ final class FolderSource {
 					forgetPictures(path);
 					pictures.putAll(read);
 					holdings.put(held);
-					if (readme != null) {
-						readmes.put(path, readme);
-					} else {
-						readmes.remove(path);
-					}
+					readmes.put(path, readme);
 					if (folder == null) {
 						manifest = said;
 					}
@@ -1165,6 +1201,19 @@ final class FolderSource {
 		} catch (RejectedExecutionException e) {
 			// Closed.
 		}
+	}
+
+	@Nullable
+	private static Ordered ordered(@NonNull List<OpenProject.Item> from,
+			@Nullable Readme.Page page,
+			@NonNull Map<String, OpenProject.Item> files) {
+		if (page == null) {
+			return null;
+		}
+		String key = files.get(page.name()).path().toString();
+		return new Ordered(from, page.intro() != null
+				? new Listing.Intro(page.intro(), key)
+				: null, page.sections(), key, page.called());
 	}
 
 	// Asked of one file: a storage moves all of a folder's or none.

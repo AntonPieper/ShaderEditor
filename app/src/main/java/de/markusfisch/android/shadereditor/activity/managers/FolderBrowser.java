@@ -575,6 +575,14 @@ final class FolderBrowser {
 						? null
 						: name(key),
 				context.getString(R.string.nav_all_shaders));
+		for (int i = 0; folder != null && folder.key().equals(key) &&
+				i < crumbs.size(); ++i) {
+			Level at = crumbs.get(i).level();
+			String called = folder.called(at.path());
+			if (called != null) {
+				crumbs.set(i, new Crumb(called, at));
+			}
+		}
 		if (others != null && others.isIn(key)) {
 			for (int i = 0; i < crumbs.size(); ++i) {
 				Crumb crumb = crumbs.get(i);

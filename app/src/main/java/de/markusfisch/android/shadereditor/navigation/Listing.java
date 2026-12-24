@@ -91,6 +91,28 @@ public record Listing(String title, String subtitle, boolean readOnly,
 				sections, notice);
 	}
 
+	/** What the folder with key is called, or null for its own name. */
+	public interface Names {
+		String of(String key);
+	}
+
+	/** The same, its folders called as names says. */
+	public Listing called(Names names) {
+		List<Section> named = new ArrayList<>();
+		for (Section section : sections) {
+			List<Row> rows = new ArrayList<>();
+			for (Row row : section.rows) {
+				String name = row.kind() == Row.Kind.FOLDER
+						? names.of(row.key())
+						: null;
+				rows.add(name != null ? row.called(name) : row);
+			}
+			named.add(new Section(section.heading, section.count,
+					section.ordered, section.listed, rows, section.link));
+		}
+		return with(named, notice);
+	}
+
 	/**
 	 * The rows of the sections, in the order they stand; without those
 	 * of Recent, which list again what the folders below list as well.

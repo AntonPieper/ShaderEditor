@@ -398,6 +398,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 	}
 
+	// The most lines of what a README says of an entry: what is written to
+	// be one sentence is whole, at any font size.
+	private static final int SENTENCE = 12;
+
 	private static final class IntroHolder extends RecyclerView.ViewHolder {
 		private final TextView text;
 		private final View read;
@@ -897,13 +901,17 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			name.setName(marked(row.name(), 0));
 			name.setTextColor(color(item, R.color.navigation_row_text));
 			// A shader has nothing under its name but that it is the main
-			// one; its line is only said, or what a search found it by.
+			// one, or what a README says of it; its line is only said, or
+			// what a search found it by.
 			String line = row.picture().under() != null
 					? row.picture().under()
 					: row.kind() == Row.Kind.FOLDER ? row.detail() : null;
 			detail.setEllipsize(row.placeAt() > 0
 					? TextUtils.TruncateAt.START
 					: TextUtils.TruncateAt.END);
+			detail.setMaxLines(row.picture().said() && !stepping
+					? SENTENCE
+					: 1);
 			detail.setText(marked(line, row.placeAt()));
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
 			stress(item);
@@ -979,7 +987,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			detail.setEllipsize(row.placeAt() > 0
 					? TextUtils.TruncateAt.START
 					: TextUtils.TruncateAt.END);
-			detail.setMaxLines(row.placeAt() > 0 || face.inside() != null
+			detail.setMaxLines(face.said()
+					? SENTENCE
+					: row.placeAt() > 0 || face.inside() != null
 					? 1
 					: said instanceof Spannable ? Integer.MAX_VALUE : 2);
 			detail.setText(said);

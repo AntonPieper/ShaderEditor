@@ -110,7 +110,11 @@ final class FolderActions {
 			}
 			case MOVE -> ask(project, path, told ->
 					move(key, project, path, level, told));
-			case DELETE -> delete(key, project, path, row.name(),
+			case DELETE -> delete(key, project, path,
+					// A folder can be called something else than it is named.
+					row.kind() == Row.Kind.FOLDER
+							? path.getFileName()
+							: row.name(),
 					row.kind() == Row.Kind.FOLDER);
 			default -> {
 			}

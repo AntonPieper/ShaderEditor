@@ -951,7 +951,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		}
 		return new Listing(subject.isEmpty()
 				? activity.getString(R.string.nav_examples)
-				: subject, activity.getString(R.string.nav_examples_line),
+				: listing.title(), activity.getString(R.string.nav_examples_line),
 				listing.readOnly(), listing.sortable(), listing.bar(),
 				listing.intro(), sections, listing.notice());
 	}
@@ -1046,7 +1046,8 @@ final class OtherShaders implements FolderSource.Decoration,
 		String line = line();
 		return new Listing(root
 				? activity.getString(R.string.nav_community)
-				: onPhone ? activity.getString(R.string.nav_kept) : below,
+				: onPhone ? activity.getString(R.string.nav_kept)
+				: listing.title(),
 				line != null
 						? line
 						: activity.getString(communityLine(onPhone,

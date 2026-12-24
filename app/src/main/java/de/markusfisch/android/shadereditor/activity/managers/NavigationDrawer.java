@@ -1516,7 +1516,9 @@ public class NavigationDrawer implements ShaderList {
 			return;
 		} else if (item.row() != null && item.row().kind() == Row.Kind.TEXT &&
 				Readme.is(key.substring(key.lastIndexOf('/') + 1))) {
-			showReadme(key, null);
+			showReadme(browser.folder() != null && !isSearching()
+					? browser.folder().page(key)
+					: key, null);
 			return;
 		}
 		switch (item.tap()) {
@@ -1717,6 +1719,15 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	private void openRow(@NonNull FolderSource folder, @NonNull String key) {
+		String shown = readme.key();
+		if (Readme.is(key.substring(key.lastIndexOf('/') + 1)) &&
+				key.lastIndexOf('/') == shown.lastIndexOf('/') &&
+				key.regionMatches(0, shown, 0, key.lastIndexOf('/') + 1)) {
+			// Another language of the page: the very one, whatever the
+			// reader's is.
+			showReadme(key, null);
+			return;
+		}
 		for (Item item : Item.of(browser.listing(), browser.level(), open,
 				running, used)) {
 			if (item.row() != null && item.row().key().equals(key) &&

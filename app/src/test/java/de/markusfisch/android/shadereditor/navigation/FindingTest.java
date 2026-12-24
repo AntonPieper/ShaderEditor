@@ -74,6 +74,22 @@ public class FindingTest {
 		assertEquals(List.of(), names(finding, "rain boat"));
 	}
 
+	// By its own name, by what its folder is called and by that folder's name.
+	@Test
+	public void anExampleIsFoundByWhatItsFolderIsCalled() {
+		Finding finding = explore("Simulations/Sand/main.frag",
+				"Patterns/Julia/main.frag");
+		finding.say(root(true, false), Map.of("Simulations/", "Симуляции",
+				"Simulations/Sand", "Сыплется песок"));
+
+		assertEquals(List.of("Sand"), names(finding, "симул"));
+		assertEquals(List.of("Sand"), names(finding, "simul"));
+		assertEquals(List.of("Sand"), names(finding, "sand песок"));
+		assertEquals("Сыплется песок",
+				rows(finding, "sand").get(0).detail());
+		assertTrue(rows(finding, "sand").get(0).picture().said());
+	}
+
 	@Test
 	public void lettersWithAccentsAndCyrillicIgnoreCase() {
 		Finding finding = mine("Café.frag", "Дождь.frag", "Ärger/x.frag");
