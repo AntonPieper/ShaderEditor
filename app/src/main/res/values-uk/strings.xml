@@ -722,7 +722,7 @@
 	<string name="passes_chip">Проходи, %1$s, якість %2$s</string>
 	<string name="passes_chip_quality">Проходи, якість %1$s</string>
 	<string name="a11y_quality">Якість %1$s</string>
-	<string name="passes_chip_rate">Кадрів за секунду: %1$d</string>
+	<string name="passes_chip_rate">кадрів за секунду: %1$d</string>
 	<string name="passes_chip_named">%1$s, %2$s</string>
 	<plurals name="passes_chip_count">
 		<item quantity="one">%d прохід</item>
@@ -872,7 +872,7 @@
 	<string name="a11y_redone">Повторено: %1$s</string>
 	<string name="a11y_deleted">Видалено: %1$s</string>
 	<string name="a11y_replaced">%1$s замість %2$s</string>
-	<string name="a11y_lines">Рядків: %1$d</string>
+	<string name="a11y_lines">рядків: %1$d</string>
 	<string name="a11y_list_and">%1$s і %2$s</string>
 	<string name="conflict_changed">Збережений файл %s змінено; тут є незбережений текст</string>
 	<string name="conflict_deleted">%s видалено, а тут є незбережений текст</string>

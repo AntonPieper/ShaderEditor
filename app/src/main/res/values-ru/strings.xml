@@ -722,7 +722,7 @@
 	<string name="passes_chip">Проходы, %1$s, качество %2$s</string>
 	<string name="passes_chip_quality">Проходы, качество %1$s</string>
 	<string name="a11y_quality">Качество %1$s</string>
-	<string name="passes_chip_rate">Кадров в секунду: %1$d</string>
+	<string name="passes_chip_rate">кадров в секунду: %1$d</string>
 	<string name="passes_chip_named">%1$s, %2$s</string>
 	<plurals name="passes_chip_count">
 		<item quantity="one">%d проход</item>
@@ -872,7 +872,7 @@
 	<string name="a11y_redone">Повторено: %1$s</string>
 	<string name="a11y_deleted">Удалено: %1$s</string>
 	<string name="a11y_replaced">%1$s вместо %2$s</string>
-	<string name="a11y_lines">Строк: %1$d</string>
+	<string name="a11y_lines">строк: %1$d</string>
 	<string name="a11y_list_and">%1$s и %2$s</string>
 	<string name="conflict_changed">Сохранённый файл %s изменён; здесь есть несохранённый текст</string>
 	<string name="conflict_deleted">%s удалён, а здесь есть несохранённый текст</string>
