@@ -31,6 +31,9 @@ import de.markusfisch.android.shadereditor.project.DocumentResolver.Document;
  * thread.
  */
 public final class SafProjectFiles implements ProjectStore {
+	// A file in a new folder until everything is in it.
+	private static final String UNPACKING = ".shadereditor-unpacking";
+
 	static final String LOST_FOLDER =
 			"ShaderEditor lost access to this folder, choose it again";
 
@@ -260,13 +263,18 @@ public final class SafProjectFiles implements ProjectStore {
 
 	/**
 	 * It is there from the start, as not every provider can rename. Its
-	 * documents are made by their ids, without listing a folder again.
+	 * documents are made by their ids, without listing a folder again. A
+	 * hidden file in it says that it is not whole yet.
 	 */
 	@Override
 	public NewFolder newFolder(ProjectPath folder) {
 		return new NewFolder() {
 			// By its path in the new one, "" for that itself.
 			private final Map<String, Document> folders = new HashMap<>();
+			// Null where the provider takes no such name: then the folder
+			// stays when the process ends, as nothing tells it from the
+			// user's.
+			private String mark;
 
 			@Override
 			public Change begin() {
@@ -283,7 +291,13 @@ public final class SafProjectFiles implements ProjectStore {
 						throw new StoreProblem(Refusal.ABSENT,
 								"the folder it goes into is gone");
 					}
-					folders.put("", create(in, segments[last], true));
+					Document made = create(in, segments[last], true);
+					folders.put("", made);
+					try {
+						mark = create(made, UNPACKING, false).id();
+					} catch (IOException | RuntimeException e) {
+						// It is unpacked all the same.
+					}
 					return new Done(null);
 				} catch (IOException | RuntimeException e) {
 					return refused(e);
@@ -332,6 +346,10 @@ public final class SafProjectFiles implements ProjectStore {
 
 			@Override
 			public Change end() {
+				if (mark != null) {
+					// One that stays is hidden, and the folder whole.
+					deleteQuietly(mark);
+				}
 				forgetListings();
 				return new Done(null);
 			}
@@ -348,6 +366,24 @@ public final class SafProjectFiles implements ProjectStore {
 				}
 			}
 		};
+	}
+
+	@Override
+	public Change deleteUnfinished(ProjectPath at) {
+		try {
+			Document folder = find(changeableRoot(), StoreProblem.segments(at));
+			if (folder == null || !folder.folder() ||
+					child(folder, UNPACKING) == null) {
+				// Gone, or somebody else's.
+				return new Done(null);
+			}
+			resolver.delete(folder.id());
+			return new Done(null);
+		} catch (IOException | RuntimeException e) {
+			return refused(e);
+		} finally {
+			forgetListings();
+		}
 	}
 
 	@Override
@@ -705,7 +741,7 @@ public final class SafProjectFiles implements ProjectStore {
 		}
 	}
 
-	// The change is refused either way.
+	// What it was for stands either way.
 	private boolean deleteQuietly(String id) {
 		try {
 			resolver.delete(id);

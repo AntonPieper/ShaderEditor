@@ -167,6 +167,14 @@ public interface ProjectStore extends ProjectFiles {
 		return null;
 	}
 
+	/**
+	 * Remove what a process that ended left at {@link NewFolder#at}, and
+	 * nothing else that is there by now.
+	 */
+	default Change deleteUnfinished(ProjectPath at) {
+		return delete(at);
+	}
+
 	// To a path that is not taken.
 	default Change rename(ProjectPath from, ProjectPath to) {
 		return unsupported();

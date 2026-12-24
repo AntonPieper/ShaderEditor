@@ -17,6 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import de.markusfisch.android.shadereditor.editor.Room;
 
@@ -34,8 +35,10 @@ import de.markusfisch.android.shadereditor.editor.Room;
 public final class DirectoryProjectFiles implements ProjectStore {
 	private static final String TEMP_PREFIX = ".shadereditor-";
 	private static final String TEMP_SUFFIX = ".tmp";
-	// Where a new folder is filled before it appears.
-	private static final String UNPACKING = ".shadereditor-unpacking";
+	// Where a new folder is filled before it appears, each in one of its own:
+	// one that was cancelled may still have to remove its.
+	private static final String UNPACKING = ".shadereditor-unpacking-";
+	private static final AtomicInteger UNPACKED = new AtomicInteger();
 	// The names of the temporary files being written now. Every writer is
 	// in this process, as the folders are in the app's own storage, so any
 	// other such file is left by a write cut short.
@@ -243,7 +246,8 @@ public final class DirectoryProjectFiles implements ProjectStore {
 	 */
 	@Override
 	public NewFolder newFolder(ProjectPath folder) {
-		ProjectPath at = ProjectPath.of(UNPACKING);
+		ProjectPath at = ProjectPath.of(UNPACKING +
+				UNPACKED.getAndIncrement());
 		return new NewFolder() {
 			private File work;
 
@@ -255,12 +259,18 @@ public final class DirectoryProjectFiles implements ProjectStore {
 						throw new StoreProblem(Refusal.EXISTS,
 								folder + " exists");
 					}
-					// Left by a process that ended.
-					if (find(at) != null &&
-							delete(at) instanceof Refused refused) {
-						return refused;
+					// Left by a process that ended, or cancelled: only one
+					// is filled at a time.
+					String[] names = root().list();
+					for (String name : names != null ? names
+							: new String[0]) {
+						if (name.startsWith(UNPACKING) && delete(
+								ProjectPath.of(name)) instanceof
+								Refused refused) {
+							return refused;
+						}
 					}
-					work = new File(root(), UNPACKING);
+					work = new File(root(), at.toString());
 					if (!work.mkdir()) {
 						throw new StoreProblem(Refusal.FAILED,
 								"cannot create the folder " + folder);
@@ -282,10 +292,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 				try {
 					File file = new File(work, inside.toString());
 					makeFolder(file.getParentFile());
-					try (OutputStream out = new BufferedOutputStream(
-							new FileOutputStream(file))) {
-						source.writeTo(out);
-					}
+					Disk.REAL.write(file, source, false);
 					if (modified >= 0) {
 						//noinspection ResultOfMethodCallIgnored
 						file.setLastModified(modified);
@@ -320,7 +327,8 @@ public final class DirectoryProjectFiles implements ProjectStore {
 
 			@Override
 			public Change undo() {
-				return delete(at);
+				// The next one may have removed it.
+				return work.exists() ? delete(at) : new Done(null);
 			}
 		};
 	}

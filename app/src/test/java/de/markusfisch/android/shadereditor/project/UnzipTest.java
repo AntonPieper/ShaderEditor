@@ -14,10 +14,13 @@ import org.junit.rules.TemporaryFolder;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -280,6 +283,134 @@ public class UnzipTest {
 				throw new AssertionError();
 			});
 		}
+	}
+
+	// The process ended, and before the next one the user removed the half
+	// folder and put one of their own there.
+	@Test
+	public void aFolderTheUserMadeMeanwhileStays() {
+		Unzip.Writing writing = into(unzip(tide(), "x.zip"), granted, null);
+		assertNull(writing.step());
+		assertNull(writing.step());
+		granted.delete(ProjectPath.of("Low tide"));
+		documents.put("Low tide/mine.frag", "mine");
+
+		Unzip.Unfinished.sweep(note, key -> granted);
+		assertEquals(with(Map.of(), "Low tide", null,
+				"Low tide/mine.frag", "mine"), all(granted));
+		assertFalse(note.exists());
+	}
+
+	// What marks the half folder is hidden, and goes with the last step;
+	// a storage that keeps it or takes no such name unpacks all the same.
+	@Test
+	public void whatMarksTheHalfFolderIsNeverSeen() {
+		for (String refuses : new String[]{"", "delete", "create"}) {
+			FakeDocuments storage = new FakeDocuments() {
+				@Override
+				public void delete(String id) throws IOException {
+					if (refuses.equals("delete") &&
+							nodes.get(id).name.startsWith(".")) {
+						throw new IOException("busy");
+					}
+					super.delete(id);
+				}
+
+				@Override
+				public String create(String in, String name, boolean folder)
+						throws IOException {
+					if (refuses.equals("create") && name.startsWith(".")) {
+						throw new IOException("no such name");
+					}
+					return super.create(in, name, folder);
+				}
+			};
+			ProjectStore store = new SafProjectFiles(storage,
+					storage.root.id, true);
+			Unzip.Writing writing = into(unzip(tide(), "x.zip"), store, null);
+			assertNull(writing.step());
+			List<FakeDocuments.Node> marks = storage.children(
+					storage.folder("Low tide"));
+			assertEquals(refuses.equals("create") ? 0 : 1, marks.size());
+			for (FakeDocuments.Node mark : marks) {
+				// The drawer's rule.
+				assertTrue(ProjectPath.isHidden(mark.name));
+			}
+
+			assertEquals(new Unzip.Result(ProjectPath.of("Low tide"), null,
+					false), run(writing));
+			Map<String, byte[]> shared = new TreeMap<>();
+			Sharing.add(store, null, shared, new ArrayList<>(), 99, null);
+			assertEquals(Set.of("Low tide/main.frag", "Low tide/lib/a.glsl"),
+					shared.keySet());
+			assertEquals(refuses.equals("delete"), !storage.children(
+					storage.folder("Low tide")).stream().filter(node ->
+					node.name.startsWith(".")).toList().isEmpty());
+			assertFalse(note.exists());
+		}
+	}
+
+	// Cancelled while a step ran, so the next one begins before the
+	// cancelled one has cleaned up.
+	@Test
+	public void aCancelledOneLeavesTheNextAlone() {
+		for (ProjectStore store : new ProjectStore[]{own, granted}) {
+			Unzip first = unzip(tide(), "x.zip");
+			Unzip.Writing cancelled = into(first, store, null);
+			assertNull(cancelled.step());
+			assertNull(cancelled.step());
+			first.cancel();
+			Unzip second = new Unzip(new File(temp.getRoot(), "second"));
+			assertNull(second.read(new ByteArrayInputStream(new Zips()
+					.add("Ebb/main.frag", "main").add("Ebb/b.frag", "b")
+					.end()), "y.zip", "Untitled"));
+			Unzip.Writing next = into(second, store, null);
+			assertNull(next.step());
+			assertNull(next.step());
+
+			assertEquals(new Unzip.Result(null, null, false),
+					cancelled.step());
+			boolean noted = note.exists();
+			assertEquals("Ebb", run(next).folder().toString());
+			assertEquals(with(Map.of(), "Ebb", null, "Ebb/main.frag", "main",
+					"Ebb/b.frag", "b"), all(store));
+			assertTrue("nothing named the half folder", noted);
+			assertFalse(note.exists());
+			first.discard();
+			second.discard();
+		}
+	}
+
+	@Test
+	public void cancelledWithinAFileItStopsThere() {
+		Unzip[] unzip = {null};
+		int[] written = {0};
+		FakeDocuments slow = new FakeDocuments() {
+			@Override
+			public void write(String id, ProjectStore.Source source)
+					throws IOException {
+				source.writeTo(new OutputStream() {
+					@Override
+					public void write(int b) {
+						++written[0];
+					}
+
+					@Override
+					public void write(byte[] bytes, int offset, int count) {
+						written[0] += count;
+						unzip[0].cancel();
+					}
+				});
+			}
+		};
+		unzip[0] = unzip(new Zips().add("sea/main.frag",
+				"/".repeat(1 << 20)).end(), "x.zip");
+		Unzip.Writing writing = into(unzip[0], new SafProjectFiles(slow,
+				slow.root.id, true), null);
+		assertNull(writing.step());
+		assertEquals(new Unzip.Result(null, null, false), writing.step());
+		assertTrue("wrote " + written[0], written[0] < 1 << 16);
+		assertEquals(List.of(), slow.children(slow.root));
 	}
 
 	// In one folder: nothing may look through it again for each file.

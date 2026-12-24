@@ -3,12 +3,14 @@ package de.markusfisch.android.shadereditor.project;
 import androidx.core.util.Supplier;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FilterInputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -109,6 +111,19 @@ public final class Unzip {
 		Library.remove(staging);
 	}
 
+	private OutputStream untilCancelled(OutputStream out) {
+		return new FilterOutputStream(out) {
+			@Override
+			public void write(byte[] bytes, int offset, int count)
+					throws IOException {
+				if (cancelled) {
+					throw new IOException("cancelled");
+				}
+				out.write(bytes, offset, count);
+			}
+		};
+	}
+
 	private static boolean holdsShader(LibraryImport.Archive archive) {
 		for (Staged staged : archive.files()) {
 			String name = staged.path().getFileName();
@@ -194,22 +209,16 @@ public final class Unzip {
 					return null;
 				} else if (next < archive.files().size()) {
 					Staged staged = archive.files().get(next);
-					check(made.write(inside(staged.path()), out -> {
-						try (InputStream bytes = new FileInputStream(
-								staged.file())) {
-							byte[] buffer = new byte[8192];
-							for (int n; (n = bytes.read(buffer)) > -1; ) {
-								out.write(buffer, 0, n);
-							}
-						}
-					}, staged.modified()), staged.path() +
+					check(made.write(inside(staged.path()), out ->
+									staged.writeTo(untilCancelled(out)),
+							staged.modified()), staged.path() +
 							" cannot be written: ");
 					++next;
 					return null;
 				}
 				return end();
 			} catch (Refused e) {
-				return failed(e.getMessage());
+				return failed(cancelled ? null : e.getMessage());
 			} catch (RuntimeException | OutOfMemoryError e) {
 				return failed(e instanceof OutOfMemoryError
 						? Projects.NO_MEMORY
@@ -297,6 +306,8 @@ public final class Unzip {
 	static final class Unfinished {
 		private final File file;
 		private final String key;
+		// What this one wrote into it.
+		private byte[] own;
 
 		/** @param key the session of the folder it is unpacked into */
 		Unfinished(File file, String key) {
@@ -305,12 +316,19 @@ public final class Unzip {
 		}
 
 		boolean note(ProjectPath at) {
-			return StateFile.replace(file, (key + "\n" + at).getBytes(
-					StandardCharsets.UTF_8));
+			own = (key + "\n" + at).getBytes(StandardCharsets.UTF_8);
+			return StateFile.replace(file, own);
 		}
 
+		// Only its own: the next one may have begun.
 		void forget() {
-			StateFile.remove(file);
+			try {
+				if (Arrays.equals(StateFile.read(file), own)) {
+					StateFile.remove(file);
+				}
+			} catch (IOException e) {
+				// The next process sees what it names.
+			}
 		}
 
 		interface Stores {
@@ -331,7 +349,7 @@ public final class Unzip {
 			String[] left = new String(note, StandardCharsets.UTF_8)
 					.split("\n", 2);
 			if (left.length == 2) {
-				stores.of(left[0]).delete(ProjectPath.of(left[1]));
+				stores.of(left[0]).deleteUnfinished(ProjectPath.of(left[1]));
 			}
 			// Once: later it may be somebody's folder.
 			StateFile.remove(file);
