@@ -43,6 +43,15 @@ public final class Naming {
 						ShaderLanguage.INCLUDE);
 	}
 
+	// As a picture or the row of files calls it: a shader is told by where
+	// it stands, any other file by its ending.
+	public static String shown(String name) {
+		int stem = name.length() - ".frag".length();
+		return stem > 0 && name.regionMatches(true, stem, ".frag", 0, 5)
+				? name.substring(0, stem)
+				: name;
+	}
+
 	// names: those in the folder now.
 	public Naming(Iterable<String> names) {
 		for (String name : names) {

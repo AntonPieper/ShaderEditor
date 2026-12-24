@@ -1,32 +1,33 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.Context;
-import android.graphics.Rect;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
+import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
- * The files opened in the shader that runs, as a row at the bottom while
- * the code is read: the shader first and fixed, the others scrolling,
- * the one in the editor marked. With one file there is no row.
+ * The files of the shader that runs, as a row that scrolls at the bottom
+ * while the code is read: the shader first, the one in the editor marked,
+ * and "+" for a new one at the end, see {@link RowFiles}. With one file
+ * and nothing to add there is no row.
  */
 final class FileRow {
+	/** name is with its ending, and with folders where two are the same. */
 	record Entry(@NonNull ProjectPath path, @NonNull String name,
 			boolean selected, boolean unsaved) {
 	}
@@ -36,38 +37,26 @@ final class FileRow {
 	@NonNull
 	private final Button back;
 	@NonNull
-	private final ViewGroup first;
-	@NonNull
-	private final LinearLayout others;
-	@NonNull
-	private final View divider;
+	private final RecyclerView list;
+	private final Files adapter = new Files();
 	@NonNull
 	private List<Entry> entries = List.of();
 	@Nullable
-	private Callback<ProjectPath> open;
+	private RowFiles files;
+	private boolean adds;
 	// Whether the code is read, with nothing else in its place.
 	private boolean reading;
 
 	FileRow(@NonNull View root) {
 		row = root.findViewById(R.id.file_row);
 		back = row.findViewById(R.id.file_row_back);
-		first = row.findViewById(R.id.file_row_first);
-		others = row.findViewById(R.id.file_row_others);
-		divider = row.findViewById(R.id.file_row_divider);
-		ViewCompat.setAccessibilityDelegate(row,
-				new AccessibilityDelegateCompat() {
-					@Override
-					public void onInitializeAccessibilityNodeInfo(
-							@NonNull View host,
-							@NonNull AccessibilityNodeInfoCompat info) {
-						super.onInitializeAccessibilityNodeInfo(host, info);
-						info.setCollectionInfo(AccessibilityNodeInfoCompat
-								.CollectionInfoCompat.obtain(1, entries.size(),
-										false, AccessibilityNodeInfoCompat
-												.CollectionInfoCompat
-												.SELECTION_MODE_SINGLE));
-					}
-				});
+		list = row.findViewById(R.id.file_row_files);
+		list.setLayoutManager(new LinearLayoutManager(row.getContext(),
+				RecyclerView.HORIZONTAL, false));
+		// What changes is drawn again in its place, where the focus of a
+		// screen reader stays.
+		list.setItemAnimator(null);
+		list.setAdapter(adapter);
 	}
 
 	// Beside a cutout, as the strip.
@@ -77,7 +66,7 @@ final class FileRow {
 
 	void setReading(boolean reading) {
 		this.reading = reading;
-		row.setVisibility(reading && entries.size() > 1
+		row.setVisibility(reading && entries.size() + (adds ? 1 : 0) > 1
 				? View.VISIBLE
 				: View.GONE);
 	}
@@ -87,18 +76,39 @@ final class FileRow {
 	}
 
 	// In the order of the row, the shader first.
-	void show(@NonNull List<Entry> entries,
-			@NonNull Callback<ProjectPath> open) {
-		this.open = open;
-		if (!entries.equals(this.entries)) {
-			this.entries = entries;
-			fill(first, 0, Math.min(1, entries.size()));
-			fill(others, 1, entries.size());
-			divider.setVisibility(entries.size() > 1
-					? View.VISIBLE
-					: View.GONE);
+	void show(@NonNull List<Entry> entries, @NonNull RowFiles files) {
+		List<Entry> was = this.entries;
+		boolean same = adds == files.adds() && was.size() == entries.size();
+		this.files = files;
+		this.entries = entries;
+		adds = files.adds();
+		for (int i = 0; same && i < was.size(); ++i) {
+			same = was.get(i).path().equals(entries.get(i).path());
+		}
+		int selected = selected(entries);
+		if (!same) {
+			adapter.notifyDataSetChanged();
+		} else {
+			for (int i = 0; i < was.size(); ++i) {
+				if (!was.get(i).equals(entries.get(i))) {
+					adapter.notifyItemChanged(i);
+				}
+			}
+		}
+		if (selected > -1 && (!same || selected != selected(was))) {
+			// Also one that scrolled out of the row.
+			list.scrollToPosition(selected);
 		}
 		setReading(reading);
+	}
+
+	private static int selected(@NonNull List<Entry> entries) {
+		for (int i = 0; i < entries.size(); ++i) {
+			if (entries.get(i).selected()) {
+				return i;
+			}
+		}
+		return -1;
 	}
 
 	// The key back to a line or to Uses, in front; none when text is null.
@@ -110,84 +120,78 @@ final class FileRow {
 		back.setOnClickListener(action != null ? v -> action.run() : null);
 	}
 
-	// The names of the files, with as much of the folders above as tells
-	// two of one name apart.
-	@NonNull
-	static List<String> names(@NonNull List<ProjectPath> paths) {
-		List<String> names = new ArrayList<>();
-		for (ProjectPath path : paths) {
-			String[] segments = path.toString().split("/");
-			String name = segments[segments.length - 1];
-			for (int i = segments.length - 2;
-					i >= 0 && shared(paths, path, name); --i) {
-				name = segments[i] + "/" + name;
-			}
-			names.add(name);
-		}
-		return names;
-	}
-
-	private static boolean shared(@NonNull List<ProjectPath> paths,
-			@NonNull ProjectPath path, @NonNull String name) {
-		for (ProjectPath other : paths) {
-			if (!other.equals(path) && (other.toString().equals(name) ||
-					other.toString().endsWith("/" + name))) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	private void fill(@NonNull ViewGroup group, int from, int to) {
-		Context context = group.getContext();
-		LayoutInflater inflater = LayoutInflater.from(context);
-		// Kept and filled again, so that a screen reader's focus stays.
-		while (group.getChildCount() > Math.max(0, to - from)) {
-			group.removeViewAt(group.getChildCount() - 1);
-		}
-		while (group.getChildCount() < to - from) {
-			View item = inflater.inflate(R.layout.file_row_item, group, false);
-			group.addView(item);
-		}
-		for (int i = from; i < to; ++i) {
-			bind((Button) group.getChildAt(i - from), i);
+	private static final class Holder extends RecyclerView.ViewHolder {
+		private Holder(@NonNull View item) {
+			super(item);
 		}
 	}
 
-	private void bind(@NonNull Button item, int position) {
-		Entry entry = entries.get(position);
-		Context context = item.getContext();
-		item.setText(entry.unsaved()
-				? entry.name() + " " +
-				context.getString(R.string.nav_unsaved_mark)
-				: entry.name());
-		item.setContentDescription(entry.unsaved()
-				? entry.name() + ", " +
-				context.getString(R.string.unsaved_changes)
-				: entry.name());
-		boolean shown = item.isSelected();
-		item.setSelected(entry.selected());
-		item.setOnClickListener(v -> {
-			if (open != null) {
-				open.done(entry.path());
+	private final class Files extends RecyclerView.Adapter<Holder> {
+		@Override
+		public int getItemCount() {
+			return entries.size() + (adds ? 1 : 0);
+		}
+
+		@Override
+		public int getItemViewType(int position) {
+			return position < entries.size()
+					? R.layout.file_row_item
+					: R.layout.file_row_add;
+		}
+
+		@NonNull
+		@Override
+		public Holder onCreateViewHolder(@NonNull ViewGroup parent,
+				int layout) {
+			Holder holder = new Holder(LayoutInflater.from(
+					parent.getContext()).inflate(layout, parent, false));
+			holder.itemView.setOnClickListener(v -> {
+				int at = holder.getBindingAdapterPosition();
+				if (files == null || at < 0) {
+					return;
+				} else if (at < entries.size()) {
+					files.open(entries.get(at).path());
+				} else {
+					files.add();
+				}
+			});
+			ViewCompat.setAccessibilityDelegate(holder.itemView,
+					new AccessibilityDelegateCompat() {
+						@Override
+						public void onInitializeAccessibilityNodeInfo(
+								@NonNull View host,
+								@NonNull AccessibilityNodeInfoCompat info) {
+							super.onInitializeAccessibilityNodeInfo(host,
+									info);
+							info.setCollectionItemInfo(
+									AccessibilityNodeInfoCompat
+											.CollectionItemInfoCompat.obtain(
+											0, 1, holder
+													.getBindingAdapterPosition(),
+											1, false, host.isSelected()));
+						}
+					});
+			return holder;
+		}
+
+		@Override
+		public void onBindViewHolder(@NonNull Holder holder, int position) {
+			if (position == entries.size()) {
+				return;
 			}
-		});
-		ViewCompat.setAccessibilityDelegate(item,
-				new AccessibilityDelegateCompat() {
-					@Override
-					public void onInitializeAccessibilityNodeInfo(
-							@NonNull View host,
-							@NonNull AccessibilityNodeInfoCompat info) {
-						super.onInitializeAccessibilityNodeInfo(host, info);
-						info.setCollectionItemInfo(AccessibilityNodeInfoCompat
-								.CollectionItemInfoCompat.obtain(0, 1,
-										position, 1, false, entry.selected()));
-					}
-				});
-		if (entry.selected() && !shown) {
-			// Also one that scrolled out of the row.
-			item.post(() -> item.requestRectangleOnScreen(new Rect(0, 0,
-					item.getWidth(), item.getHeight()), true));
+			Entry entry = entries.get(position);
+			Button item = (Button) holder.itemView;
+			Context context = item.getContext();
+			String name = Naming.shown(entry.name());
+			item.setText(entry.unsaved()
+					? name + " " + context.getString(
+							R.string.nav_unsaved_mark)
+					: name);
+			item.setContentDescription(entry.unsaved()
+					? entry.name() + ", " +
+							context.getString(R.string.unsaved_changes)
+					: entry.name());
+			item.setSelected(entry.selected());
 		}
 	}
 }

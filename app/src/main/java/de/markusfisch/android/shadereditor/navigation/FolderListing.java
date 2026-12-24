@@ -93,6 +93,9 @@ public final class FolderListing {
 
 		/** The line of the main.frag of a folder that is one shader. */
 		String mainShader();
+
+		/** The line of a project without one. */
+		String noMainShader();
 	}
 
 	/** Whether a file of the folder can run, as far as it is known. */
@@ -329,8 +332,8 @@ public final class FolderListing {
 					facts.movableFolders().contains(folder) ||
 							holdings != null && holdings.moves(folder)).get(0);
 			Set<Row.Action> actions = offered.actions();
-			if (slash > 0 && Order.isMain(file)) {
-				// Of its folder's actions only Run: Rename would be of main.frag.
+			if (row.kind() == Row.Kind.SHADER) {
+				// Of its folder's actions only Run: Rename would be of the file.
 				actions = EnumSet.noneOf(Row.Action.class);
 				if (offered.actions().contains(Row.Action.RUN)) {
 					actions.add(Row.Action.RUN);
@@ -462,7 +465,7 @@ public final class FolderListing {
 			byte[] picture = facts.pictures().get(row.key());
 			if (row.kind() == Row.Kind.FOLDER) {
 				dressed.add(facts.holdings() != null
-						? facts.holdings().row(row, picture, one, words)
+						? facts.holdings().row(row, picture, words)
 						: dressed(row, picture, false, false,
 								words.changed(row.changed())));
 				continue;
@@ -478,7 +481,7 @@ public final class FolderListing {
 					: row.kind() == Row.Kind.OTHER
 					? words.cannotOpen(size != null ? size : 0)
 					: facts.manifestLine() != null &&
-					row.key().equals(ProjectManifest.FILE.toString())
+					row.name().equals(ProjectManifest.FILE.toString())
 					? facts.manifestLine()
 					: words.changed(row.changed());
 			row = dressed(row, picture, passes.contains(row.key()),

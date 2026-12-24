@@ -847,6 +847,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private final View readOnly;
 		private final View running;
 		private final View kept;
+		private final View noMain;
 		@Nullable
 		private final ImageView enters;
 		private Item item;
@@ -870,6 +871,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			readOnly = view.findViewById(R.id.navigation_read_only_mark);
 			running = view.findViewById(R.id.navigation_running);
 			kept = view.findViewById(R.id.navigation_kept);
+			noMain = view.findViewById(R.id.navigation_no_main);
 			enters = view.findViewById(R.id.navigation_enters);
 			view.setOnClickListener(v -> listener.onTap(item));
 			view.setOnLongClickListener(v -> {
@@ -902,13 +904,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			readOnly.setVisibility(visibleIf(item, Row.Mark.READ_ONLY));
 			running.setVisibility(visibleIf(item, Row.Mark.RUNNING));
 			kept.setVisibility(visibleIf(item, Row.Mark.KEPT));
+			noMain.setVisibility(visibleIf(item, Row.Mark.NO_MAIN));
 		}
 
 		// The whole name under the picture, and a folder's line under it.
 		// Read as one thing in the order of a row, wherever the marks are.
 		private void bindTile(@NonNull TilePlace place, @NonNull Item item,
 				@NonNull Row row) {
-			place.setFolder(row.kind() == Row.Kind.FOLDER);
+			place.setFolder(isFolder(row));
 			place.setWide(stepping);
 			bindPicture(item, row.picture());
 			name.setName(marked(row.name(), 0));
@@ -1120,7 +1123,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			boolean isIcon = held.isEmpty() && png == null && bitmap == null &&
 					picture.resource() == 0;
 			markFolder(picture, row.kind() == Row.Kind.FOLDER && !isIcon,
-					!held.isEmpty());
+					!held.isEmpty() || !isFolder(row));
 			if (!held.isEmpty()) {
 				// Its place in a row has no frame around it.
 				this.picture.setBackgroundResource(place != null
@@ -1129,7 +1132,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				this.picture.setScaleType(ImageView.ScaleType.FIT_XY);
 				ImageViewCompat.setImageTintList(this.picture, null);
 				this.picture.setImageDrawable(new HeldPictures(
-						itemView.getResources(), held, picture.inside().one(),
+						itemView.getResources(), held,
 						place == null));
 				return;
 			}
@@ -1165,7 +1168,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					row.kind() == Row.Kind.FOLDER &&
 					picture.inside() != null && picture.inside().tile();
 			this.picture.setBackgroundResource(!isIcon
-					? place != null && row.kind() == Row.Kind.FOLDER
+					? place != null && isFolder(row)
 							? R.drawable.tile_picture_in_folder
 							: R.drawable.picture_placeholder
 					: place != null && (row.kind() != Row.Kind.FOLDER ||
@@ -1231,8 +1234,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				}
 				if (bitmap == null && file.picture().png() != null) {
 					Decoded decoded = new Decoded(file.picture().png(),
-							place != null && picture.inside().one() &&
-									held.isEmpty());
+							false);
 					bitmap = bitmaps.get(decoded);
 					if (bitmap == null) {
 						missing.add(decoded);
@@ -1393,9 +1395,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				case READ_ONLY -> readOnly;
 				case RUNNING -> running;
 				case KEPT -> kept;
-				case UPDATE -> null;
+				case UPDATE, NO_MAIN -> null;
 			};
 		}
+	}
+
+	// A folder that is one shader is shown as that.
+	private static boolean isFolder(@NonNull Row row) {
+		return row.kind() == Row.Kind.FOLDER && row.main() == null;
 	}
 
 	private static int visibleIf(@NonNull Item item, @NonNull Row.Mark mark) {

@@ -433,6 +433,8 @@
 	</plurals>
 	<string name="nav_holds_nothing">Порожньо</string>
 	<string name="nav_main_shader">Головний шейдер</string>
+	<string name="nav_no_main_shader">Немає головного шейдера</string>
+	<string name="nav_show_files">Показати файли</string>
 	<string name="nav_runs">Запускає %1$s</string>
 	<string name="nav_manifest_invalid">Помилка: %1$s</string>
 	<string name="nav_default_shader">Типовий шейдер</string>

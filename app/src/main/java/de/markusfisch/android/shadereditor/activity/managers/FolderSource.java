@@ -158,9 +158,9 @@ final class FolderSource {
 	// The pictures of the files read, by path, and the wallpaper's file.
 	private final Map<String, byte[]> pictures = new HashMap<>();
 	private String wallpaper;
-	// What the manifest at the root says, or null without one.
-	@Nullable
-	private OpenProject.Manifest manifest;
+	// What the manifests of the folders say, by the folder's path.
+	private final Map<String, OpenProject.Manifest> manifests =
+			new HashMap<>();
 	// How far each folder is read, by its path; the root is "".
 	private final Map<String, Reading> readings = new HashMap<>();
 	// Whether nothing of it can be changed, as the examples', once its
@@ -332,7 +332,7 @@ final class FolderSource {
 			@Override
 			public boolean open(Row row, boolean run) {
 				// Whether it runs is decided once its text is known.
-				var path = ProjectPath.parse(row.key());
+				var path = ProjectPath.parse(row.file());
 				OpenProject in = project;
 				if (!path.isSuccess()) {
 					return false;
@@ -600,11 +600,13 @@ final class FolderSource {
 		Ordered ordered = readmes.get(path);
 		ProjectPath runs = project != null ? project.defaultShader() : null;
 		List<OpenProject.Used> used = used(project);
-		// What the root's manifest says: what it runs, or why not.
+		// What the manifest says: what it runs, or why not.
+		OpenProject.Manifest manifest = manifests.get(path);
 		String manifestLine = manifest == null
 				? null
 				: manifest.entry() != null
-				? words.runs(manifest.entry().toString())
+				? words.runs(manifest.entry().toString().substring(
+						path.isEmpty() ? 0 : path.length() + 1))
 				: context.getString(R.string.nav_manifest_invalid,
 						manifest.problem());
 		// What runs by the rule of SPEC 1 before it was built here: the
@@ -964,7 +966,7 @@ final class FolderSource {
 			at = at.substring(0, at.lastIndexOf('/'));
 			above.add(at);
 		}
-		contents.touch(path.toString(), System.currentTimeMillis(),
+		contents.touch(project, path.toString(), System.currentTimeMillis(),
 				() -> hold(above, false));
 	}
 
@@ -1060,11 +1062,6 @@ final class FolderSource {
 		ProjectPath folder = path.isEmpty()
 				? null
 				: ProjectPath.parse(path).value();
-		// The root offers what runs as its default shader until it has a
-		// picture, also from a folder below: that picture is read too.
-		ProjectPath runs = folder == null && listed != null
-				? listed.running()
-				: null;
 		try {
 			listings.execute(() -> {
 				OpenProject.Folder items = listed != null
@@ -1078,7 +1075,20 @@ final class FolderSource {
 				boolean fixed = folder == null && listed != null &&
 						reachable && !listed.offers(null).any();
 				Looks looks = this.looks.listed();
-				Map<String, byte[]> read = pictures(looks, items.items(), runs);
+				OpenProject.Manifest said = listed != null && has(items,
+						ProjectManifest.FILE.toString())
+						? listed.manifest(path)
+						: null;
+				// The folder shows it first, also from a folder below: that
+				// picture is read too.
+				ProjectPath main = listed != null
+						? ProjectManifest.mainShader(path, said != null
+								? said.entry()
+								: null, at -> at.getFolder().equals(path)
+								? has(items, at.getFileName())
+								: listed.files().exists(at))
+						: null;
+				Map<String, byte[]> read = pictures(looks, items.items(), main);
 				keep(read, had);
 				List<String> folders = new ArrayList<>();
 				for (OpenProject.Item item : items.items()) {
@@ -1089,9 +1099,6 @@ final class FolderSource {
 				Map<String, Holdings.Held> held = held(known, listed, looks,
 						folders, hadBelow);
 				ProjectPath wallpaperFile = looks.wallpaper();
-				OpenProject.Manifest said = folder == null && listed != null
-						? listed.manifest()
-						: null;
 				// The README, read again only when it was changed.
 				Ordered ordered = null;
 				for (OpenProject.Item item : items.items()) {
@@ -1139,9 +1146,7 @@ final class FolderSource {
 					} else {
 						readmes.remove(path);
 					}
-					if (folder == null) {
-						manifest = said;
-					}
+					manifests.put(path, said);
 					wallpaper = wallpaperFile != null
 							? wallpaperFile.toString()
 							: null;
@@ -1168,6 +1173,16 @@ final class FolderSource {
 		} catch (RejectedExecutionException e) {
 			// Closed.
 		}
+	}
+
+	private static boolean has(@NonNull OpenProject.Folder folder,
+			@NonNull String name) {
+		for (OpenProject.Item item : folder.items()) {
+			if (!item.folder() && item.path().getFileName().equals(name)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Asked of one file: a storage moves all of a folder's or none.
@@ -1368,6 +1383,11 @@ final class FolderSource {
 			public String cannotOpen(long bytes) {
 				return context.getString(R.string.nav_cannot_open_size,
 						SizeWords.of(context, bytes));
+			}
+
+			@Override
+			public String noMainShader() {
+				return context.getString(R.string.nav_no_main_shader);
 			}
 
 			@Override

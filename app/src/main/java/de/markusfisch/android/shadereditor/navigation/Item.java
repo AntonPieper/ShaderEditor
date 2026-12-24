@@ -135,7 +135,7 @@ public record Item(String heading, int count, boolean ordered, Row row,
 				// A row of a folder opened before is its file, wherever
 				// it is listed: in its folder or not in this folder.
 				Place place = row.kind() != Row.Kind.MORE
-						? Place.of(level, row.key(), mounts)
+						? Place.of(level, row.file(), mounts)
 						: new Place(level, row.key());
 				boolean runs = place.equals(running);
 				Set<Row.Mark> marks = row.marks().isEmpty()
@@ -154,7 +154,10 @@ public record Item(String heading, int count, boolean ordered, Row row,
 								: row.kind() == Row.Kind.SHADER &&
 								row.key().isEmpty()
 								? Tap.NOTHING
-								: Tap.of(row.kind(),
+								: Tap.of(row.main() != null
+										// One shader, for all it holds.
+										? Row.Kind.SHADER
+										: row.kind(),
 										runs || used.contains(place)),
 						section.link()));
 			}

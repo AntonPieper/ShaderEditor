@@ -6300,7 +6300,7 @@ public class OpenProjectTest {
 		OpenProject project = open();
 
 		RoomKept.none(() -> assertNotNull(
-				project.manifest().problem()));
+				project.manifest("").problem()));
 	}
 
 	@Test

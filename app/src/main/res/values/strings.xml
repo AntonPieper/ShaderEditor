@@ -419,6 +419,8 @@
 	</plurals>
 	<string name="nav_holds_nothing">Empty</string>
 	<string name="nav_main_shader">Main shader</string>
+	<string name="nav_no_main_shader">No main shader</string>
+	<string name="nav_show_files">Show files</string>
 	<string name="nav_runs">Runs %1$s</string>
 	<string name="nav_manifest_invalid">Not valid: %1$s</string>
 	<string name="nav_default_shader">Default shader</string>

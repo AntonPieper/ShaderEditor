@@ -78,11 +78,15 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		/** One of Community that is on the phone. */
 		KEPT,
 		/** Its line says that there is an update; no icon of its own. */
-		UPDATE
+		UPDATE,
+		/** A project without its main shader, as its line says. */
+		NO_MAIN
 	}
 
 	/** Entries of a row's menu. */
 	public enum Action {
+		/** Goes into the folder of a project, whose tile runs it. */
+		SHOW_FILES,
 		/** Runs the file from now on. */
 		RUN,
 		/** Makes it a texture of the file in the editor. */
@@ -104,12 +108,22 @@ public record Row(String key, Kind kind, Picture picture, String name,
 
 	/**
 	 * What a folder shows of what it holds: whether it stands as a tile
-	 * among tiles, whether it was read, whether it is one shader, the
-	 * first of shown, with its parts, and the files whose pictures are
-	 * shown.
+	 * among tiles, whether it was read, the path of the main shader where
+	 * it is one shader, which has that one's face, else null, and the
+	 * files whose pictures are shown.
 	 */
-	public record Inside(boolean tile, boolean known, boolean one,
+	public record Inside(boolean tile, boolean known, String main,
 			List<Row> shown) {
+	}
+
+	/** The main shader of a folder that is one shader, or null. */
+	public String main() {
+		return picture.inside() != null ? picture.inside().main() : null;
+	}
+
+	/** The file a tap opens: that shader, else what the row is of. */
+	public String file() {
+		return main() != null ? main() : key;
 	}
 
 	/**

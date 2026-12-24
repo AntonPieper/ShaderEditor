@@ -728,19 +728,25 @@ public final class OpenProject {
 				ProjectFiles.NO_MEMORY);
 	}
 
-	// Null where there is none. Off the main thread.
-	public Manifest manifest() {
+	/**
+	 * The manifest in folder, "" for the root, with its entry as a path
+	 * from the root; null where there is none. Off the main thread.
+	 */
+	public Manifest manifest(String folder) {
 		if (lone != null) {
 			return null;
 		}
-		Read read = store.read(ProjectManifest.FILE, Document.MAX_BYTES);
+		ProjectPath path = folder.isEmpty() ? ProjectManifest.FILE
+				: ProjectPath.of(folder + "/" + ProjectManifest.FILE);
+		Read read = store.read(path, Document.MAX_BYTES);
 		return ProjectFiles.isNoMemory(read) ? Manifest.NO_MEMORY
 				: read instanceof Content content
-				? Room.orElse(() -> manifest(content), Manifest.NO_MEMORY)
+				? Room.orElse(() -> manifest(folder, content),
+						Manifest.NO_MEMORY)
 				: null;
 	}
 
-	private static Manifest manifest(Content content) {
+	private static Manifest manifest(String folder, Content content) {
 		String text = SourceText.decode(content.bytes());
 		if (text == null) {
 			return new Manifest(null, "it is not text");
@@ -748,7 +754,9 @@ public final class OpenProject {
 		ProjectParseResult<ProjectManifest> manifest =
 				ProjectManifest.parse(text);
 		return manifest.isSuccess()
-				? new Manifest(manifest.value().entry(), null)
+				? new Manifest(folder.isEmpty() ? manifest.value().entry()
+						: ProjectPath.of(folder + "/" +
+								manifest.value().entry()), null)
 				: new Manifest(null, manifest.diagnostic().message());
 	}
 
@@ -2801,6 +2809,14 @@ public final class OpenProject {
 		ProjectPath marker = ProjectManifest.marker(file, files.noProject(),
 				path -> !path.equals(without) && files.exists(path));
 		return marker != null ? marker.getFolder() : null;
+	}
+
+	/**
+	 * The project folder file is in (SPEC 1), "" for the root, or null
+	 * where it is in none. Off the main thread.
+	 */
+	public String projectFolder(ProjectPath file) {
+		return lone != null ? null : libraries(store, file, null);
 	}
 
 	// Why the root is no project folder, or null.

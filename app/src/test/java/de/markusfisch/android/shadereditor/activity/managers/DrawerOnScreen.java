@@ -1,0 +1,131 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertTrue;
+
+import android.os.Looper;
+import android.view.View;
+import android.widget.TextView;
+
+import androidx.recyclerview.widget.RecyclerView;
+
+import org.junit.Rule;
+import org.robolectric.Shadows;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
+import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
+
+// The drawer of the real screen over real files, with all the app's
+// threads had to do done.
+abstract class DrawerOnScreen {
+	// More than any chain of the app's work is long.
+	private static final int ROUNDS = 20;
+	private static final long DAY = 86_400_000L;
+
+	@Rule
+	public final Screens screens = new Screens();
+
+	MainActivity screen;
+	NavigationDrawer drawer;
+	FolderBrowser browser;
+	File library;
+	private long now;
+
+	void start() {
+		var controller = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(controller);
+		screen = controller.get();
+		drawer = ReflectionHelpers.getField(
+				ReflectionHelpers.<Object>getField(screen, "screen"),
+				"drawer");
+		browser = ReflectionHelpers.getField(drawer, "browser");
+		library = UserFilesProvider.getUserFilesDir(screen);
+		now = System.currentTimeMillis();
+		work();
+	}
+
+	// What the app's threads have to do is done, and on screen.
+	void work() {
+		List<ExecutorService> threads = List.of(
+				ReflectionHelpers.getStaticField(Projects.class, "QUEUE"),
+				ReflectionHelpers.getStaticField(FolderSource.class, "LOOKS"),
+				ReflectionHelpers.getField(drawer, "listings"));
+		for (int round = 0; round < ROUNDS; ++round) {
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			for (ExecutorService thread : threads) {
+				Screens.finish(thread);
+			}
+		}
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	void file(String path, String text, int daysAgo)
+			throws IOException {
+		File file = new File(library, path);
+		assertTrue(file.getParentFile().isDirectory() ||
+				file.getParentFile().mkdirs());
+		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+		assertTrue(file.setLastModified(now - daysAgo * DAY));
+	}
+
+	void enter(String folder) {
+		Level level = Level.root(new Projects(screen).libraryKey());
+		browser.go(level);
+		browser.folder().forget();
+		work();
+		browser.go(level.enter(folder));
+		work();
+	}
+
+	List<Row> rows() {
+		return browser.rows();
+	}
+
+	List<String> names() {
+		List<String> names = new ArrayList<>();
+		for (Row row : rows()) {
+			names.add(row.name());
+		}
+		return names;
+	}
+
+	String line() {
+		TextView line = screen.findViewById(R.id.navigation_drawer)
+				.findViewById(R.id.navigation_subtitle);
+		return line.getText().toString();
+	}
+
+	// The list in view shows the row named name.
+	View shown(String name) {
+		RecyclerView list = ReflectionHelpers.getField(browser, "list");
+		NavigationAdapter adapter = FolderBrowser.adapter(list);
+		for (int i = 0; i < adapter.getItemCount(); ++i) {
+			list.scrollToPosition(i);
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			RecyclerView.ViewHolder holder =
+					list.findViewHolderForAdapterPosition(i);
+			TextView said = holder != null
+					? holder.itemView.findViewById(R.id.navigation_name)
+					: null;
+			if (said != null && String.valueOf(said.getText())
+					.replace("\n", "").equals(name)) {
+				return holder.itemView;
+			}
+		}
+		throw new AssertionError(name + " is not among " + names());
+	}
+}

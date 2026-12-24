@@ -120,6 +120,11 @@ public class Wording implements FolderListing.Words {
 		return "Orders this list";
 	}
 
+	@Override
+	public String noMainShader() {
+		return "No main shader";
+	}
+
 	public String showMore() {
 		return "Show more";
 	}

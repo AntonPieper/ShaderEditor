@@ -7,12 +7,15 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Holdings;
 import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
@@ -23,7 +26,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 final class ContentsReader {
 	// Past this many files and folders it gives up, as Go to file does:
 	// more do not fit into the smallest heap.
-	private static final int MOST = 50_000;
+	static final int MOST = 50_000;
 
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	// What was read stays with the place, past this screen.
@@ -68,7 +71,8 @@ final class ContentsReader {
 				return;
 			}
 			Contents read = items.size() <= MOST
-					? Contents.told("", items, kept.touched)
+					? Contents.told("", items, named(project, items,
+							kept.named), kept.touched)
 					: null;
 			handler.post(() -> {
 				if (walk == asked) {
@@ -87,17 +91,21 @@ final class ContentsReader {
 	/**
 	 * The file at path was saved here at time: what is known changes at
 	 * once, from the last walk, without a new one (a pass over what it
-	 * listed, nothing of storage is read); done is called then. Nothing
-	 * is known before a walk ended: the walk to come sees the file.
+	 * listed; of storage only a manifest that was saved is read); done is
+	 * called then. Nothing is known before a walk ended: the walk to come
+	 * sees the file.
 	 */
-	void touch(@NonNull String path, long time, @NonNull Runnable done) {
+	void touch(@NonNull OpenProject project, @NonNull String path, long time,
+			@NonNull Runnable done) {
 		kept.touched.put(path, time);
+		kept.named.remove(path);
 		List<OpenProject.Item> had = kept.items;
 		if (had == null) {
 			return;
 		}
 		FolderSource.LOOKS.execute(() -> {
-			Contents read = Contents.told("", had, kept.touched);
+			Contents read = Contents.told("", had, named(project, had,
+					kept.named), kept.touched);
 			handler.post(() -> {
 				if (kept.items == had) {
 					kept.known = read;
@@ -129,6 +137,36 @@ final class ContentsReader {
 			items.addAll(made.items());
 			return items.size() <= MOST;
 		});
-		return new Contents(path, items).of(path);
+		return new Contents(path, items, named(project, items,
+				new HashMap<>())).of(path);
+	}
+
+	// The shaders the manifests among items name, by their folders. Only
+	// a manifest that is not in read as it is now is opened.
+	@NonNull
+	private static Map<String, ProjectPath> named(@NonNull OpenProject project,
+			@NonNull List<OpenProject.Item> items,
+			@NonNull Map<String, Kept.Named> read) {
+		Map<String, ProjectPath> entries = new HashMap<>();
+		for (OpenProject.Item item : items) {
+			String path = item.path().toString();
+			String folder = item.path().getFolder();
+			if (item.folder() || folder.isEmpty() || !item.path().getFileName()
+					.equals(ProjectManifest.FILE.toString())) {
+				continue;
+			}
+			Kept.Named named = read.get(path);
+			if (named == null || !named.file().equals(item)) {
+				OpenProject.Manifest manifest = project.manifest(folder);
+				named = new Kept.Named(item, manifest != null
+						? manifest.entry()
+						: null);
+				read.put(path, named);
+			}
+			if (named.entry() != null) {
+				entries.put(folder, named.entry());
+			}
+		}
+		return entries;
 	}
 }

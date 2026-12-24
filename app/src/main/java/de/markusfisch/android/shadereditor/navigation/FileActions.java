@@ -21,7 +21,8 @@ public final class FileActions {
 	 * The rows with their menus: a shader file that is not the one
 	 * that runs can be run; a file can be renamed, moved, duplicated and
 	 * deleted, a folder renamed, deleted and created in, but only where
-	 * the folder they are in can be changed. Any folder can be shared.
+	 * the folder they are in can be changed. Any folder can be shared,
+	 * and one that is one shader shows its files here, as a tap runs it.
 	 *
 	 * @param running  the path of the file that runs, as the rows' keys
 	 *                 are, or null
@@ -39,6 +40,9 @@ public final class FileActions {
 			Set<Row.Action> actions = EnumSet.noneOf(Row.Action.class);
 			switch (row.kind()) {
 				case FOLDER -> {
+					if (row.main() != null) {
+						actions.add(Row.Action.SHOW_FILES);
+					}
 					actions.add(Row.Action.SHARE);
 					if (writable) {
 						actions.add(Row.Action.RENAME);

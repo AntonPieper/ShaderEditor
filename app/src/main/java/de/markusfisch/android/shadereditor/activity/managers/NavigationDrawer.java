@@ -77,12 +77,14 @@ import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.navigation.Aligned;
+import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.FileActions;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.LastOpened;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
@@ -216,6 +218,7 @@ public class NavigationDrawer implements ShaderList {
 	private final ActivityResultLauncher<Intent> pickLocation;
 	private final ActivityResultLauncher<Intent> pickZip;
 	private final NewFile newFile;
+	private final RowFiles rowFiles;
 	private final FolderActions folderActions;
 	private final ExecutorService executor = Executors.newSingleThreadExecutor();
 	// Folders are read on their own, so a slow one holds up no other
@@ -420,6 +423,21 @@ public class NavigationDrawer implements ShaderList {
 						}
 					}
 				});
+
+		rowFiles = new RowFiles(new RowFiles.Host() {
+			@Override
+			public void showImage(@NonNull ProjectPath path) {
+				NavigationDrawer.this.showImage(path);
+			}
+
+			@Override
+			public void add(@NonNull String path) {
+				if (open != null) {
+					showNew(Level.folder(open.level().key(), path),
+							NewSheet.Kind.SHADER);
+				}
+			}
+		});
 
 		// Takes the place of the old drawer, from the top edge to the
 		// bottom edge.
@@ -742,6 +760,7 @@ public class NavigationDrawer implements ShaderList {
 	public void loadShadersAsync() {
 		libraryRoot.readPictures();
 		loadRecent();
+		rowFiles.reread();
 		if (browser.folder() != null) {
 			// Every resume, also after a turn: the level shown keeps its
 			// rows until it is read again, or the list is thrown back.
@@ -928,6 +947,7 @@ public class NavigationDrawer implements ShaderList {
 	 * files of it were renamed or deleted.
 	 */
 	public void reread(@NonNull String key) {
+		rowFiles.reread();
 		ownShader(key);
 		FolderSource folder = folder(key);
 		if (folder != null) {
@@ -980,6 +1000,7 @@ public class NavigationDrawer implements ShaderList {
 	public void destroy() {
 		// What this screen asked for shows nowhere from now on.
 		destroyed = true;
+		rowFiles.destroy();
 		folderActions.destroy();
 		if (git != null) {
 			git.destroy();
@@ -1176,10 +1197,15 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	/**
-	 * Show the image at path in the folder open in its sheet, as a tap
-	 * on its row does, also while the drawer is closed.
+	 * Show the image at path in the folder of the file in the editor in
+	 * its sheet, as a tap on its row does, also while the drawer is closed.
 	 */
 	public void showImage(@NonNull ProjectPath path) {
+		if (open != null && open.level().key() != null &&
+				folder(open.level().key()) == null) {
+			// The drawer was left in another.
+			browser.go(open.level());
+		}
 		FolderSource folder = browser.folder();
 		if (folder != null) {
 			String key = path.toString();
@@ -1419,11 +1445,22 @@ public class NavigationDrawer implements ShaderList {
 					? browser.shown(back)
 					: openOther != null && others != null && explore != null
 					? others.levelOf(explore, openOther)
-					: browser.shown(open.level());
+					: browser.shown(outsideProject(open.level()));
 		}
 		return Explore.start(first, examplesKey, libraryKey != null
 				? Level.root(libraryKey)
 				: Level.TOP);
+	}
+
+	// A project is one picture: its files are in the row over the code.
+	@NonNull
+	private static Level outsideProject(@NonNull Level level) {
+		Contents known = level.path() != null
+				? Kept.of(level.key()).known
+				: null;
+		return known != null
+				? Level.folder(level.key(), known.listing(level.path()))
+				: level;
 	}
 
 	// Where place is listed: a shader of somebody else by what the site
@@ -1534,6 +1571,13 @@ public class NavigationDrawer implements ShaderList {
 				place != null && place.file(), null, list);
 	}
 
+	/** What the row over the code lists and does. */
+	@NonNull
+	RowFiles rowFiles(@NonNull RowFiles.Opener opener) {
+		rowFiles.setOpener(opener);
+		return rowFiles;
+	}
+
 	/** The shaders of other people, or null where none are. */
 	@Nullable
 	OtherShaders others() {
@@ -1547,7 +1591,7 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	private void tap(@NonNull Item item) {
-		String key = item.row() != null ? item.row().key() : null;
+		String key = item.row() != null ? item.row().file() : null;
 		long shader = LibraryRoot.shader(key);
 		if (others != null) {
 			// The last tap is the one that counts.
@@ -2010,6 +2054,7 @@ public class NavigationDrawer implements ShaderList {
 
 	// The folder that holds what was created is read again.
 	private void reread(@NonNull String key, @NonNull ProjectPath path) {
+		rowFiles.reread();
 		FolderSource folder = folder(key);
 		if (folder != null) {
 			folder.deed();
@@ -2197,6 +2242,9 @@ public class NavigationDrawer implements ShaderList {
 		MenuCompat.setGroupDividerEnabled(rowMenu, true);
 		for (Row.Action action : row.actions()) {
 			switch (action) {
+				case SHOW_FILES -> rowMenu.add(Menu.NONE, action.ordinal(),
+						Menu.NONE, R.string.nav_show_files)
+						.setIcon(R.drawable.ic_folder);
 				case RUN -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_run_this_file)
 						.setIcon(R.drawable.ic_play_arrow);
@@ -2239,7 +2287,9 @@ public class NavigationDrawer implements ShaderList {
 		}
 		popup.setOnMenuItemClickListener(menuItem -> {
 			Row.Action action = Row.Action.values()[menuItem.getItemId()];
-			if (action == Row.Action.REMOVE) {
+			if (action == Row.Action.SHOW_FILES) {
+				browser.go(row.enters());
+			} else if (action == Row.Action.REMOVE) {
 				remove(row.key(), row.name());
 			} else if (action == Row.Action.SHARE &&
 					row.actions().contains(Row.Action.REMOVE)) {

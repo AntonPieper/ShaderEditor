@@ -390,6 +390,8 @@
 	</plurals>
 	<string name="nav_holds_nothing">空</string>
 	<string name="nav_main_shader">主着色器</string>
+	<string name="nav_no_main_shader">没有主着色器</string>
+	<string name="nav_show_files">显示文件</string>
 	<string name="nav_runs">运行 %1$s</string>
 	<string name="nav_manifest_invalid">无效：%1$s</string>
 	<string name="nav_default_shader">默认着色器</string>

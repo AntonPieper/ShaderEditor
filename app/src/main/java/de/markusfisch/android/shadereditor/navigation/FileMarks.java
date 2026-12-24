@@ -43,12 +43,14 @@ public final class FileMarks {
 	public static List<Row> failed(List<Row> rows, Set<String> failed) {
 		List<Row> marked = new ArrayList<>(rows.size());
 		for (Row row : rows) {
-			boolean says = row.picture().frame() && failed.contains(row.key());
+			boolean says = row.picture().frame() && failed.contains(row.file());
 			marked.add(says
 					? new Row(row.key(), row.kind(),
 							new Row.Picture(Row.Picture.Icon.WARNING, null, 0,
 									false, false, false,
-									Row.Picture.Spoken.SHADER_FAILED),
+									Row.Picture.Spoken.SHADER_FAILED,
+									row.picture().under(),
+									row.picture().inside()),
 							row.name(), row.detail(), row.changed(),
 							row.enters(), row.marks(), row.actions())
 					: row);
