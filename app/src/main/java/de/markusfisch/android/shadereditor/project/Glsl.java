@@ -2,6 +2,8 @@ package de.markusfisch.android.shadereditor.project;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
@@ -43,11 +45,13 @@ final class Glsl {
 		PreprocessorScan scan = PreprocessorScan.scan(directives.lines(),
 				null);
 		List<String> code = scan.code();
-		List<PassOutputs.Output> outputs = vertex ? List.of()
-				: PassOutputs.scan(code, scan.depths());
+		List<PassOutputs.Output> all = vertex ? List.of()
+				: PassOutputs.all(code, scan.depths());
+		List<PassOutputs.Output> outputs = PassOutputs.distinct(all);
 		List<ProjectDiagnostic> diagnostics = new ArrayList<>(
 				directives.diagnostics());
-		for (PassOutputs.Problem problem : PassOutputs.problems(outputs)) {
+		for (PassOutputs.Problem problem :
+				PassOutputs.problems(outputs)) {
 			SourceLocation at = directives.sourceMap().locate(problem.line());
 			if (at != null && !at.isGenerated()) {
 				diagnostics.add(new ProjectDiagnostic(
@@ -70,6 +74,32 @@ final class Glsl {
 				}
 			}
 		}
+		Map<Integer, HostDirective.Output> said = new TreeMap<>();
+		for (HostDirectives.OutputLine line : directives.outputs()) {
+			HostDirective.Output output = line.said();
+			// An included file speaks of its own outputs only, and so
+			// does a branch.
+			boolean branch = line.above() > 0 &&
+					scan.depths().get(line.above() - 1) > 0;
+			int location = output.file().equals(file) && !branch ||
+					PassOutputs.declares(all, line.above())
+					? PassOutputs.above(all, line.above()) : -1;
+			HostDirective.Output first = said.get(location);
+			String problem = problem(outputs, output, location,
+					branch && first != null && first.says(output) ? null
+							: first, vertex);
+			if (problem != null) {
+				diagnostics.add(new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.ERROR, problem,
+						output.file(), output.line()));
+			} else {
+				said.put(location, output);
+			}
+		}
+		for (Map.Entry<Integer, HostDirective.Output> of : said.entrySet()) {
+			outputs = PassOutputs.inFormat(outputs, of.getKey(),
+					of.getValue().format());
+		}
 		boolean main = false;
 		for (String line : code) {
 			if (MAIN.matcher(line).find()) {
@@ -80,11 +110,37 @@ final class Glsl {
 		return new PassSource(directives.lines(), code,
 				directives.sourceMap(), assembly.versionLine(),
 				directives.inputs(), directives.controls(), directives.target(),
-				directives.sound(),
+				said, directives.sound(),
 				directives.references(), diagnostics,
 				assembly.unread(), main,
 				main ? 0 : mainImageLine(code, directives.sourceMap(), file),
-				outputs, directives.draw());
+				outputs, directives.loop(), directives.draw());
+	}
+
+	// Why output is not what the line says of location, or null; first is
+	// the line that said something of it already.
+	private static String problem(List<PassOutputs.Output> outputs,
+			HostDirective.Output output, int location,
+			HostDirective.Output first, boolean vertex) {
+		if (vertex) {
+			return "An output of a pass is written in its fragment shader, " +
+					"move this line there";
+		} else if (location < 0 && outputs.isEmpty()) {
+			return "This pass has no out variable: write #pragma se " +
+					"output in the shader itself, outside #if, #ifdef or " +
+					"#ifndef";
+		} else if (location < 0) {
+			return "This pass has the outputs " + PassOutputs.list(outputs) +
+					": write #pragma se output right above the one it is of";
+		} else if (first != null) {
+			return "Only one #pragma se output for each output, merge it " +
+					"into the one on line " + first.line();
+		}
+		HostDirective.Format own = PassOutputs.format(outputs, location,
+				null);
+		return own != null && output.format() != null
+				? "The type of a whole number is its format, remove format="
+				: null;
 	}
 
 	// Where file itself defines mainImage, not an include of it.
@@ -106,6 +162,8 @@ final class Glsl {
 	}
 
 	static String declaration(TextureKind kind, String name) {
-		return "uniform " + HostDirectives.keyword(kind) + " " + name;
+		// GLSL gives only sampler2D and samplerCube a precision by itself.
+		return "uniform " + (kind == TextureKind.WHOLE ? "highp " : "") +
+				HostDirectives.keyword(kind) + " " + name;
 	}
 }

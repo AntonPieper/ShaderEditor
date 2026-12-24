@@ -30,7 +30,7 @@ The work is a list of small pull requests in four tracks: **E** cleans up the re
 
 ## Decisions already made
 
-The user model is: **a project is a folder; an entry shader produces the picture; includes share code; inputs read images or shader outputs; backbuffer reads that pass's previous frame.**
+The user model is: **a project is a folder; an entry shader produces the picture; includes share code; inputs read images or shader outputs; `self` reads what the pass itself drew before.**
 
 ```glsl
 #pragma se input "assets/noise.png" filter=nearest wrap=repeat
@@ -44,14 +44,14 @@ uniform sampler2D noise;
 - Save edits in place. No managed/linked/imported modes, mandatory manifest, or automatic whole-folder copy.
 - Share and Save a copy collect the selected shader and its dependencies; unrelated folder contents require explicit inclusion.
 - Resources selected from the library are copied into the project; already-local files are reused.
-- `se target` configures a pass file's output: size, format, initial content, how the running shader is scaled to the screen (nearest by default), and how often it is drawn at most.
+- `se pass` says how a pass file is drawn: its size, how the running shader is scaled to the screen (nearest by default), and how often it is drawn at most.
 - Programs, input bindings, and pass instances are separate internal concepts. File authoring creates one default instance per shader path; this is not a restriction on the runtime data model.
 - Native v1 includes basic multipass and previous-frame reads, and the format specifies them from the start. Implementation reaches a complete single-pass workflow first (Gate A after M14) and adds multipass in M15.
 - One rule selects the running shader: the remembered Run this file choice, else the manifest entry, else `main.frag`.
 - What a file is comes from its bytes (a picture by its signature, text by being UTF-8), what it does from how it is referenced, and only its language from its name. A folder needs no manifest.
 - Three seams carry the implementation: `ProjectFiles`, `prepare`, and `PlanRuntime` (ARCHITECTURE 2).
 - The engine has one dialect. Existing DB shaders are converted to project files in memory from the start, migrated to one library folder later, and the database code is then removed. A small pure converter is the only code that knows the old conventions; nothing carries a legacy flag.
-- Every old setting has an exact project form: separate min/mag filters, mipmaps, per-axis wrap, cubemaps (a six-face strip), and initial backbuffer content (`se target initial`, from an image or any shader).
+- Every old setting has an exact project form: separate min/mag filters, mipmaps, per-axis wrap, cubemaps (a six-face strip), and initial backbuffer content (`se output initial`, from an image or any shader).
 - A new shader is a file in the open folder, by default the library folder, so shaders share textures and included code.
 - A uniform that nothing provides is a warning and the shader still runs. This is not configurable.
 - The rendering engine is cleaned up first, in its own track: one table declares every builtin uniform, a program reflects its uniforms once at link, and the driver swaps plans without recreating the GL context (ENGINE.md).

@@ -26,10 +26,6 @@ final class PassSchedule {
 	// Whose history a reset initializes, in this order.
 	@NonNull
 	final int[] reset;
-	// By entry of reset: whether its initial shader is drawn there, the
-	// first time a reset needs it.
-	@NonNull
-	private final boolean[] draws;
 	// By pass.
 	@NonNull
 	private final boolean[] target;
@@ -45,6 +41,15 @@ final class PassSchedule {
 	// By pass: how many textures each output of its target has.
 	@NonNull
 	private final int[] textures;
+	// By pass: whether its turn before is read in its loop, and so must
+	// stay while it draws the next.
+	@NonNull
+	private final boolean[] turns;
+	@NonNull
+	private final boolean[] looped;
+	// By pass: whether its runs of a turn read one another.
+	@NonNull
+	private final boolean[] alternates;
 	// By pass: the locations of its out variables that are read, as bits.
 	@NonNull
 	private final int[] locations;
@@ -52,32 +57,34 @@ final class PassSchedule {
 	private PassSchedule(
 			@NonNull int[] frame,
 			@NonNull int[] reset,
-			@NonNull boolean[] draws,
 			@NonNull boolean[] target,
 			@NonNull boolean[] history,
 			@NonNull boolean[] initialized,
 			@NonNull boolean[] drawnOnReset,
 			@NonNull boolean[] drawing,
 			@NonNull int[] textures,
+			@NonNull boolean[] turns,
+			@NonNull boolean[] looped,
+			@NonNull boolean[] alternates,
 			@NonNull int[] locations) {
 		this.frame = frame;
 		this.reset = reset;
-		this.draws = draws;
 		this.target = target;
 		this.history = history;
 		this.initialized = initialized;
 		this.drawnOnReset = drawnOnReset;
 		this.drawing = drawing;
 		this.textures = textures;
+		this.turns = turns;
+		this.looped = looped;
+		this.alternates = alternates;
 		this.locations = locations;
 	}
 
-	// backbuffer tells for every pass whether its program reads its
-	// previous frame through an unannotated backbuffer, which only
-	// linking knows. A plan that lists a pass before one whose current
+	// A plan that lists a pass before one whose current
 	// frame it reads, as a cycle would need, is a mistake of its maker.
 	@NonNull
-	static PassSchedule of(@NonNull RenderPlan plan, @NonNull boolean[] backbuffer) {
+	static PassSchedule of(@NonNull RenderPlan plan) {
 		var passes = plan.passes();
 		int count = passes.size();
 		// Whose previous frame a pass drawn every frame reads.
@@ -87,18 +94,23 @@ final class PassSchedule {
 		var itself = new boolean[count];
 		// Whether it reads what its run just before drew, without frame=.
 		var before = new boolean[count];
+		// Whether its loop reads its turn before, and one drawn after it.
+		var turns = new boolean[count];
+		var later = new boolean[count];
 		for (int i = 0; i < count; ++i) {
 			var pass = passes.get(i);
 			if (!pass.perFrame()) {
 				continue;
 			}
-			read[i] |= backbuffer[i];
-			itself[i] |= backbuffer[i];
 			for (var input : pass.inputs()) {
 				int producer = producer(input);
 				if (producer > -1 && input.frame() == Frame.PREVIOUS) {
 					read[producer] = true;
 					itself[i] |= producer == i;
+					if (pass.takesTurnsWith(passes.get(producer))) {
+						turns[producer] = true;
+						later[producer] |= i > producer;
+					}
 				}
 				before[i] |= producer == i && input.frame() == Frame.CURRENT;
 			}
@@ -111,18 +123,19 @@ final class PassSchedule {
 		var readOnReset = new boolean[count];
 		var resets = plan.reset();
 		int initializedCount = 0;
-		for (int r = resets.size() - 1; r >= 0; --r) {
-			int pass = resets.get(r);
+		for (int i = resets.size() - 1; i >= 0; --i) {
+			int pass = resets.get(i);
 			initialized[pass] = read[pass] || readOnReset[pass];
 			if (!initialized[pass]) {
 				continue;
 			}
 			++initializedCount;
-			var initial = passes.get(pass).initial();
-			if (initial.kind() == Source.Kind.PASS) {
-				int shader = initial.pass();
+			for (var start : passes.get(pass).starts()) {
+				if (start.source().kind() != Source.Kind.PASS) {
+					continue;
+				}
+				int shader = start.source().pass();
 				drawnOnReset[shader] = true;
-				readOnReset[shader] |= backbuffer[shader];
 				for (var input : passes.get(shader).inputs()) {
 					int producer = producer(input);
 					if (producer > -1 && (producer != shader ||
@@ -133,33 +146,25 @@ final class PassSchedule {
 			}
 		}
 		var reset = new int[initializedCount];
-		var draws = new boolean[initializedCount];
-		var drawn = new boolean[count];
-		for (int i = 0, r = 0; i < resets.size(); ++i) {
-			int pass = resets.get(i);
-			if (!initialized[pass]) {
-				continue;
+		int r = 0;
+		for (int pass : resets) {
+			if (initialized[pass]) {
+				reset[r++] = pass;
 			}
-			var initial = passes.get(pass).initial();
-			if (initial.kind() == Source.Kind.PASS && !drawn[initial.pass()]) {
-				drawn[initial.pass()] = true;
-				draws[r] = true;
-			}
-			reset[r++] = pass;
 		}
 		var target = new boolean[count];
 		var history = new boolean[count];
 		var textures = new int[count];
+		var alternates = new boolean[count];
+		var looped = new boolean[count];
 		var drawing = new boolean[count];
 		var locations = new int[count];
 		for (int i = 0; i < count; ++i) {
 			drawing[i] = passes.get(i).perFrame() || drawnOnReset[i];
-			// Only what is read gets a texture: the running picture, an
-			// initial one, one that starts as one and a backbuffer are
-			// location 0, and so is what a pass with one out variable, or
-			// none, writes.
-			locations[i] |= backbuffer[i] || passes.get(i).initial() != null ||
-					plan.programs().get(passes.get(i).program()).outputs()
+			// Only what is read or starts as something gets a texture: the
+			// running picture is location 0, and so is what a pass with one
+			// out variable, or none, writes.
+			locations[i] |= plan.programs().get(passes.get(i).program()).outputs()
 							.size() < 2 ? 1 : 0;
 			for (var input : passes.get(i).inputs()) {
 				if (producer(input) > -1) {
@@ -167,9 +172,12 @@ final class PassSchedule {
 							.output();
 				}
 			}
-			var initial = passes.get(i).initial();
-			if (initial != null && initial.kind() == Source.Kind.PASS) {
-				locations[initial.pass()] |= 1;
+			for (var start : passes.get(i).starts()) {
+				locations[i] |= 1 << start.location();
+				if (start.source().kind() == Source.Kind.PASS) {
+					locations[start.source().pass()] |=
+							1 << start.source().output();
+				}
 			}
 			// One of points read on reset reads as it starts, (0,0,0,0),
 			// and not as no texture.
@@ -180,10 +188,20 @@ final class PassSchedule {
 			// while another reads that.
 			history[i] = read[i] || (drawnOnReset[i] && readOnReset[i]);
 			// Runs that read one another take turns in two textures, and
-			// the frame before is not lost to them.
+			// the frame before is not lost to them. Nor is the turn before,
+			// whose texture serves the runs once the first has read it,
+			// unless a later pass of the loop still reads it, or that run
+			// a level of it beside the level just drawn: which levels are
+			// read is the texture's, not the reader's.
+			alternates[i] = (itself[i] || before[i]) &&
+					passes.get(i).target().steps() > 1;
+			looped[i] = passes.get(i).loop() != null &&
+					passes.get(i).perFrame();
 			textures[i] = (history[i] ? 2 : 1) +
-					((itself[i] || before[i]) &&
-							passes.get(i).target().steps() > 1 ? 1 : 0);
+					(alternates[i] || turns[i] ? 1 : 0) +
+					(alternates[i] && (later[i] || turns[i] && itself[i] &&
+							before[i] && passes.get(i).target()
+							.levels() > 1) ? 1 : 0);
 		}
 		locations[plan.output()] |= 1;
 		// The running file with several out variables keeps each of them:
@@ -195,13 +213,9 @@ final class PassSchedule {
 				locations[plan.output()] |= 1 << output.location();
 			}
 		}
-		return new PassSchedule(order(passes), reset, draws, target, history,
-				initialized, drawnOnReset, drawing, textures, locations);
-	}
-
-	// A later entry with the same shader stretches what that one drew.
-	boolean drawsInitial(int i) {
-		return draws[i];
+		return new PassSchedule(order(passes), reset, target, history,
+				initialized, drawnOnReset, drawing, textures, turns,
+				looped, alternates, locations);
 	}
 
 	// Drawn as an initial shader, which reads every pass as it starts: its
@@ -228,6 +242,20 @@ final class PassSchedule {
 	// How many textures the target of the pass has.
 	int textures(int pass) {
 		return textures[pass];
+	}
+
+	// Whether its picture goes along with the state: a past, or one that a
+	// loop drew, whose turns before the last are gone.
+	boolean carries(int pass) {
+		return history[pass] || looped[pass];
+	}
+
+	boolean keepsTurn(int pass) {
+		return turns[pass];
+	}
+
+	boolean alternates(int pass) {
+		return alternates[pass];
 	}
 
 	// The locations of the out variables of the pass that are read, as bits.

@@ -160,7 +160,9 @@ public class SpeedClockTest {
 			in.timeDelta = .25f;
 			int draws = 0;
 			for (int i = 0; i < 8; ++i) {
-				draws += clock.advance(in) ? 1 : 0;
+				boolean due = clock.isDue(in);
+				clock.advance(in);
+				draws += due ? 1 : 0;
 			}
 			assertEquals(4, draws);
 			var out = new FrameInputs();

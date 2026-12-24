@@ -5,16 +5,14 @@ import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.content.Context;
-import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 
-import androidx.fragment.app.Fragment;
+import androidx.appcompat.app.AppCompatActivity;
 
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.android.controller.ActivityController;
 import org.robolectric.shadows.ShadowInputMethodManager;
 import org.robolectric.shadows.ShadowLooper;
 
@@ -29,39 +27,30 @@ public class LateKeyboardTest {
 	@Rule
 	public final Screens screens = new Screens();
 
+	// The editor alone, and nothing that opens files: what a screen finds
+	// out about its files meanwhile takes the keyboard away.
 	@Test
 	public void itIsAskedForOnceTheWindowHasTheFocus() {
-		ActivityController<MainActivity> screen =
-				screens.build(MainActivity.class).setup();
-		Screens.awaitFirstFile(screen);
+		var screen = screens.build(AppCompatActivity.class);
+		AppCompatActivity activity = screen.get();
+		activity.setTheme(R.style.Theme_ShaderEditor);
+		screen.setup();
+		var editor = new EditorFragment();
+		activity.getSupportFragmentManager().beginTransaction()
+				.replace(android.R.id.content, editor).commitNow();
 		screen.windowFocusChanged(false);
 		ShadowLooper.idleMainLooper();
-		// A new user sees the picture alone: show the code.
-		for (Object view = screen.get().findViewById(R.id.code_view);
-				view instanceof View shown; view = shown.getParent()) {
-			shown.setVisibility(View.VISIBLE);
-		}
 		InputMethodManager imm = (InputMethodManager)
-				screen.get().getSystemService(Context.INPUT_METHOD_SERVICE);
+				activity.getSystemService(Context.INPUT_METHOD_SERVICE);
 		imm.hideSoftInputFromWindow(null, 0);
 		ShadowInputMethodManager keyboard = shadowOf(imm);
 
-		editor(screen.get()).showKeyboard();
+		editor.showKeyboard();
 		ShadowLooper.idleMainLooper();
 		assertFalse(keyboard.isSoftInputVisible());
 
 		screen.windowFocusChanged(true);
 		ShadowLooper.idleMainLooper();
 		assertTrue(keyboard.isSoftInputVisible());
-	}
-
-	private static EditorFragment editor(MainActivity activity) {
-		for (Fragment fragment :
-				activity.getSupportFragmentManager().getFragments()) {
-			if (fragment instanceof EditorFragment editor) {
-				return editor;
-			}
-		}
-		throw new AssertionError("no editor");
 	}
 }

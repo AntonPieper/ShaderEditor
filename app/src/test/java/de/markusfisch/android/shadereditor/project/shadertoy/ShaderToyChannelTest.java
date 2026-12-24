@@ -14,7 +14,7 @@ public class ShaderToyChannelTest {
 	public void aBufferIsAnInput() {
 		ShaderToyChannel now = ShaderToyChannel.buffer(0,
 				input("buffer", "", "nearest", "clamp", true),
-				"bufferA.frag", "Buffer A", false);
+				"\"bufferA.frag\"", "Buffer A", false);
 		assertEquals("// iChannel0: Buffer A, as drawn in this frame.\n" +
 				"#pragma se input \"bufferA.frag\"\n" +
 				"uniform sampler2D iChannel0;\n", now.lines());
@@ -22,7 +22,7 @@ public class ShaderToyChannelTest {
 		assertEquals("sampler2D", now.sampler());
 		ShaderToyChannel before = ShaderToyChannel.buffer(3,
 				input("buffer", "", "linear", "repeat", true),
-				"bufferB.frag", "Buffer B", true);
+				"\"bufferB.frag\"", "Buffer B", true);
 		assertEquals("// iChannel3: Buffer B, as it was the frame " +
 				"before.\n" +
 				"#pragma se input \"bufferB.frag\" frame=previous " +
@@ -32,7 +32,7 @@ public class ShaderToyChannelTest {
 		// ways to wrap: what is not clamp repeats.
 		ShaderToyChannel mipmap = ShaderToyChannel.buffer(1,
 				input("buffer", "", "mipmap", "mirror", true),
-				"bufferA.frag", "Buffer A", false);
+				"\"bufferA.frag\"", "Buffer A", false);
 		assertEquals("// iChannel1: Buffer A, as drawn in this frame.\n" +
 				"#pragma se input \"bufferA.frag\" filter=linear " +
 				"mipmap=linear wrap=repeat\n" +

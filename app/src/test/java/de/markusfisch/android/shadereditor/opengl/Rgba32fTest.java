@@ -31,7 +31,7 @@ public class Rgba32fTest {
 	@Test
 	public void aPassInRgba32fDrawsIntoATextureOf32BitFloats() {
 		var engine = new FakeEngine(prepare("main.frag", lines(
-				"#pragma se target format=rgba32f", MAIN)), 3);
+				"#pragma se output format=rgba32f", MAIN)), 3);
 		assertNotNull(engine.runtime);
 		engine.resize(8, 4);
 		engine.draw(0);
@@ -45,7 +45,7 @@ public class Rgba32fTest {
 		var formats = TargetFormats.of(2, "GL_OES_texture_half_float " +
 				"GL_EXT_color_buffer_half_float");
 		var engine = new FakeEngine(new FakeGlDevice(), prepare(
-				"main.frag", lines("#pragma se target format=rgba32f", MAIN)),
+				"main.frag", lines("#pragma se output format=rgba32f", MAIN)),
 				formats);
 		assertNull(engine.runtime);
 		assertEquals(List.of(new ProjectDiagnostic(

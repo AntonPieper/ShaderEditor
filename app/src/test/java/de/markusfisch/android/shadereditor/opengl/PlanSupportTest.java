@@ -31,7 +31,7 @@ public class PlanSupportTest {
 						"#pragma se input filter=linear",
 						"uniform samplerExternalOES cameraBack;",
 						"uniform sampler2D backbuffer;",
-						"#pragma se target scale=1 format=rgba8 present=nearest",
+						"#pragma se pass scale=1 present=nearest\n#pragma se output format=rgba8",
 						MAIN),
 				"a.png", PNG);
 		assertTrue(PlanSupport.refusals(plan, ALL).isEmpty());
@@ -57,7 +57,7 @@ public class PlanSupportTest {
 		assertTrue(refusals(ALL, plan("main.frag", lines(
 				"#pragma se input filter=linear",
 				"uniform sampler2D backbuffer;",
-				"#pragma se input \"main.frag\" frame=previous",
+				"#pragma se input self frame=previous",
 				"uniform sampler2D self;",
 				MAIN))).isEmpty());
 	}
@@ -65,17 +65,17 @@ public class PlanSupportTest {
 	@Test
 	public void acceptsTargetsOfAnySizeAndPresent() {
 		assertTrue(refusals(ALL, plan("main.frag", lines(
-				"#pragma se target scale=0.5 present=linear",
+				"#pragma se pass scale=0.5 present=linear",
 				MAIN))).isEmpty());
 		assertTrue(refusals(ALL, plan("main.frag", lines(
 				MAIN,
-				"#pragma se target size=64x64"))).isEmpty());
+				"#pragma se pass size=64x64"))).isEmpty());
 	}
 
 	@Test
 	public void refusesRgba16fWhereTheDeviceCannotDrawIntoIt() {
 		var plan = plan("main.frag", lines(
-				"#pragma se target scale=0.5 format=rgba16f",
+				"#pragma se output format=rgba16f",
 				MAIN));
 		assertTrue(refusals(ALL, plan).isEmpty());
 		assertEquals(List.of(error(TargetFormats.of(3, "")
@@ -92,13 +92,13 @@ public class PlanSupportTest {
 						"uniform sampler2D crisp;",
 						"#pragma se input \"a.frag\" mag=linear",
 						"uniform sampler2D smooth;",
-						"#pragma se input \"main.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D self;",
-						"#pragma se target format=rgba16f present=linear " +
+						"#pragma se pass present=linear\n#pragma se output format=rgba16f " +
 								"initial=\"a.frag\"",
 						MAIN),
 				"a.frag", lines(
-						"#pragma se target format=rgba16f",
+						"#pragma se output format=rgba16f",
 						MAIN));
 		var unfiltered = TargetFormats.of(2, "GL_OES_texture_half_float " +
 				"GL_EXT_color_buffer_half_float");
@@ -108,10 +108,10 @@ public class PlanSupportTest {
 		assertEquals(List.of(
 						error("smooth reads " + a + " with a linear filter" +
 								linear + "read it with filter=nearest", 3),
-						error("initial stretches " + a + " linearly" + linear +
-								"start from a pass in format=rgba8", 7),
+						error("initial= stretches " + a + " linearly" + linear +
+								"start from a pass in format=rgba8", 8),
 						error("present=linear scales main.frag, a target in " +
-								"format=rgba16f," + linear + "use " +
+								"format=rgba16f" + linear + "use " +
 								"present=nearest", 7)),
 				refusals(unfiltered, plan));
 		assertTrue(refusals(TargetFormats.of(2, "GL_OES_texture_half_float " +
@@ -130,39 +130,39 @@ public class PlanSupportTest {
 						"uniform sampler2D crisp;",
 						"#pragma se input \"a.frag\" mag=linear",
 						"uniform sampler2D smooth;",
-						"#pragma se input \"main.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D self;",
-						"#pragma se target format=rgba32f present=linear " +
+						"#pragma se pass present=linear\n#pragma se output format=rgba32f " +
 								"initial=\"a.frag\"",
 						MAIN),
 				"a.frag", lines(
-						"#pragma se target format=rgba32f",
+						"#pragma se output format=rgba32f",
 						MAIN));
 		var a = "a.frag, a target in format=rgba32f,";
 		var float32 = ", which a 32-bit float target does not allow, ";
 		assertEquals(List.of(
 						error("smooth reads " + a + " with a linear filter" +
 								float32 + "read it with filter=nearest", 3),
-						error("initial stretches " + a + " linearly" +
+						error("initial= stretches " + a + " linearly" +
 								float32 + "start from a pass in " +
-								"format=rgba8", 7),
+								"format=rgba8", 8),
 						error("present=linear scales main.frag, a target in " +
-								"format=rgba32f," + float32 + "use " +
+								"format=rgba32f" + float32 + "use " +
 								"present=nearest", 7)),
 				refusals(ALL, plan));
 		// Where it cannot be drawn into: that, and not the filters.
 		assertEquals(2, refusals(TargetFormats.of(3, ""), plan).size());
 		assertTrue(refusals(ALL, plan("main.frag", lines(
-				"#pragma se input \"main.frag\" frame=previous",
+				"#pragma se input self frame=previous",
 				"uniform sampler2D self;",
-				"#pragma se target format=rgba32f",
+				"#pragma se output format=rgba32f",
 				MAIN))).isEmpty());
 	}
 
 	@Test
 	public void acceptsAnInitialImage() {
 		assertTrue(refusals(ALL, plan("main.frag", lines(
-						"#pragma se target initial=\"seed.png\"",
+						"#pragma se output initial=\"seed.png\"",
 						"uniform sampler2D backbuffer;",
 						MAIN),
 				"seed.png", PNG)).isEmpty());
@@ -171,18 +171,18 @@ public class PlanSupportTest {
 	@Test
 	public void acceptsAnInitialShaderThatReadsAnImage() {
 		assertTrue(refusals(ALL, plan("main.frag", lines(
-						"#pragma se target initial=\"seed.glsl\"",
+						"#pragma se output initial=\"seed.glsl\"",
 						"uniform sampler2D backbuffer;",
 						MAIN),
 				"seed.glsl", lines(
 						"#pragma se input \"a.png\"",
 						"uniform sampler2D a;",
-						"#pragma se target scale=0.5",
+						"#pragma se pass scale=0.5",
 						MAIN),
 				"a.png", PNG)).isEmpty());
 		// Ordered by path, the initial shader may come first.
 		assertTrue(refusals(ALL, plan("main.frag", lines(
-						"#pragma se target initial=\"a.glsl\"",
+						"#pragma se output initial=\"a.glsl\"",
 						"uniform sampler2D backbuffer;",
 						MAIN),
 				"a.glsl", MAIN)).isEmpty());
@@ -195,13 +195,13 @@ public class PlanSupportTest {
 						"uniform sampler2D state;",
 						MAIN),
 				"state.frag", lines(
-						"#pragma se target initial=\"seed.frag\"",
+						"#pragma se output initial=\"seed.frag\"",
 						"uniform sampler2D backbuffer;",
 						MAIN),
 				"seed.frag", lines(
 						"#pragma se input \"b.frag\"",
 						"uniform sampler2D b;",
-						"#pragma se target initial=\"seed.png\"",
+						"#pragma se output initial=\"seed.png\"",
 						MAIN),
 				"b.frag", MAIN,
 				"seed.png", PNG)).isEmpty());
@@ -243,6 +243,6 @@ public class PlanSupportTest {
 				"GL_EXT_color_buffer_half_float"), 4);
 		assertEquals(errors.toString(), 1, errors.size());
 		assertEquals(4, errors.get(0).line());
-		assertEquals(1, PassSchedule.of(plan, new boolean[1]).locations(0));
+		assertEquals(1, PassSchedule.of(plan).locations(0));
 	}
 }

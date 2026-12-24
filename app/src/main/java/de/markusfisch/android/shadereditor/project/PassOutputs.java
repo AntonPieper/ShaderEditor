@@ -8,6 +8,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.editor.Room;
+import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 
 /**
  * The out variables of a pass, as its compiled text declares them: the
@@ -23,17 +24,19 @@ public final class PassOutputs {
 	 * location is -1 where no layout says it and there are several, or
 	 * where fault says why the number is not one; a single output, or one
 	 * in a condition, without a layout is at 0, as it always was. line,
-	 * from 1, is of the text scanned.
+	 * from 1, is of the text scanned. format is what its type gives, or its
+	 * line, null where nothing says it.
 	 */
 	public record Output(String name, int location, String type,
-			boolean array, boolean conditional, int line, String fault) {
+			boolean array, boolean conditional, int line, String fault,
+			Format format) {
 	}
 
-	/** An error of a file with several outputs, at line of its text. */
+	/** An error of a file's outputs, at line of its text. */
 	record Problem(int line, String message) {
 	}
 
-	private static final Pattern DECLARATION = Pattern.compile(
+	static final Pattern DECLARATION = Pattern.compile(
 			"(?:\\blayout\\s*\\(([^)]*)\\)\\s*)?\\bout\\s+" +
 					"(?:(?:highp|mediump|lowp)\\s+)?([A-Za-z_]\\w*)" +
 					"(\\s*\\[[^\\]]*\\])?\\s+([^;{}()]*);");
@@ -86,6 +89,11 @@ public final class PassOutputs {
 
 	// depths: how many conditional blocks surround each line.
 	static List<Output> scan(List<String> code, List<Integer> depths) {
+		return distinct(all(code, depths));
+	}
+
+	// As scan, and what several branches declare alike once for each.
+	static List<Output> all(List<String> code, List<Integer> depths) {
 		int size = 0;
 		for (String line : code) {
 			size += line.length() + 1;
@@ -131,16 +139,16 @@ public final class PassOutputs {
 					found.add(new Output(name, location, match.group(2),
 							match.group(3) != null ||
 									declarator.contains("["),
-							conditional, line, fault));
+							conditional, line, fault,
+							whole(match.group(2))));
 				}
 			}
 		}
 		return resolved(found);
 	}
 
-	// What reads as one output each: a name at a location written twice
-	// is one; one without a layout is at 0 where nothing asks for more:
-	// in a condition, or the only one of the file that is not.
+	// One without a layout is at 0 where nothing asks for more: in a
+	// condition, or the only one of the file that is not.
 	private static List<Output> resolved(List<Output> found) {
 		Set<String> own = new HashSet<>();
 		for (Output o : found) {
@@ -149,22 +157,127 @@ public final class PassOutputs {
 			}
 		}
 		List<Output> outputs = new ArrayList<>();
-		Set<String> seen = new HashSet<>();
 		for (Output o : found) {
-			Output at = o.location() < 0 && o.fault() == null &&
+			outputs.add(o.location() < 0 && o.fault() == null &&
 					(o.conditional() || own.size() < 2)
 					? new Output(o.name(), 0, o.type(), o.array(),
-					o.conditional(), o.line(), null) : o;
-			if (seen.add(at.name() + "@" + at.location())) {
-				outputs.add(at);
+					o.conditional(), o.line(), null, o.format()) : o);
+		}
+		return outputs;
+	}
+
+	// A name at a location written twice is one output.
+	static List<Output> distinct(List<Output> all) {
+		List<Output> outputs = new ArrayList<>();
+		Set<String> seen = new HashSet<>();
+		for (Output o : all) {
+			if (seen.add(o.name() + "@" + o.location() + o.format())) {
+				outputs.add(o);
 			}
 		}
 		return outputs;
 	}
 
 	/**
-	 * Why the engine cannot draw them, for a file with several outputs
-	 * of its own; what stands in a condition is left to the driver.
+	 * The location of the one of drawn that an output of this name starts
+	 * as: of several the one of the same name; -1 when there is none.
+	 */
+	static int start(List<Output> drawn, String name) {
+		int from = above(drawn, 0);
+		for (Output o : drawn) {
+			from = drawn.size() > 1 && o.name().equals(name)
+					? Math.max(0, o.location()) : from;
+		}
+		return from;
+	}
+
+	// Whole numbers without a sign need no word: the type says how many a
+	// pixel has. Null for any other type.
+	private static Format whole(String type) {
+		return switch (type) {
+			case "uint" -> Format.R32UI;
+			case "uvec2" -> Format.RG32UI;
+			case "uvec4" -> Format.RGBA32UI;
+			default -> null;
+		};
+	}
+
+	/** The format at location, unsaid where no text says one. */
+	static Format format(List<Output> outputs, int location, Format unsaid) {
+		for (Output o : outputs) {
+			if (o.location() == location) {
+				return o.format() != null ? o.format() : unsaid;
+			}
+		}
+		return unsaid;
+	}
+
+	/** Their names, as a message lists them. */
+	static String list(List<Output> outputs) {
+		StringBuilder names = new StringBuilder();
+		for (Output o : outputs) {
+			names.append(names.length() > 0 ? ", " : "").append(o.name());
+		}
+		return names.toString();
+	}
+
+	/**
+	 * The location of the output that a line above line is of: a pass of
+	 * one has it wherever the line stands, also where it is no variable
+	 * but gl_FragColor. -1 when it is of none.
+	 */
+	static int above(List<Output> outputs, int line) {
+		boolean one = true;
+		for (Output o : outputs) {
+			if (o.line() == line) {
+				return Math.max(0, o.location());
+			}
+			one &= o.location() == outputs.get(0).location() &&
+					(o.location() >= 0 || outputs.size() == 1);
+		}
+		return !one ? -1 : outputs.isEmpty() ? 0
+				: Math.max(0, outputs.get(0).location());
+	}
+
+	/**
+	 * The line of the output at location, which a se output line of it is
+	 * written above; 0 where that may stand anywhere.
+	 */
+	public static int lineOf(PreprocessorScan scan, int location) {
+		List<Output> outputs = scan(scan.code(), scan.depths());
+		for (Output o : outputs) {
+			if (above(outputs, 0) < 0 && o.location() == location) {
+				return o.line();
+			}
+		}
+		return 0;
+	}
+
+	/** Whether line declares one of them. */
+	static boolean declares(List<Output> outputs, int line) {
+		for (Output o : outputs) {
+			if (o.line() == line) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The outputs with format for what location holds of floats. */
+	static List<Output> inFormat(List<Output> outputs, int location,
+			Format format) {
+		List<Output> all = new ArrayList<>();
+		for (Output o : outputs) {
+			all.add(o.location() != location || o.format() != null ? o
+					: new Output(o.name(), location, o.type(), o.array(),
+					o.conditional(), o.line(), o.fault(), format));
+		}
+		return all;
+	}
+
+	/**
+	 * Why the engine cannot draw them; what stands in a condition is left
+	 * to the driver, except that one location has one format.
 	 */
 	static List<Problem> problems(List<Output> outputs) {
 		List<Problem> problems = new ArrayList<>();
@@ -173,6 +286,17 @@ public final class PassOutputs {
 			if (!o.conditional()) {
 				own.add(o);
 			}
+			Output first = first(outputs, o.location());
+			if (o.location() >= 0 && o.format() != first.format()) {
+				problems.add(new Problem(o.line(), o.name() + " is " +
+						o.type() + " here and " + first.name() + " is " +
+						first.type() + " at the same location: write the " +
+						"same type in every branch"));
+			}
+		}
+		if (own.size() == 1 && noFormat(own.get(0)) != null) {
+			problems.add(new Problem(own.get(0).line(),
+					noFormat(own.get(0))));
 		}
 		if (own.size() < 2) {
 			return problems;
@@ -189,7 +313,9 @@ public final class PassOutputs {
 			} else if (o.location() < 0) {
 				message = o.name() + " has no location: with several " +
 						"outputs each needs layout(location = n)";
-			} else if (!o.type().equals("vec4")) {
+			} else if (noFormat(o) != null) {
+				message = noFormat(o);
+			} else if (o.format() == null && !o.type().equals("vec4")) {
 				message = o.name() + " is a " + o.type() + ": an output " +
 						"is drawn into a texture of four numbers, write " +
 						"out vec4 " + o.name() + ";";
@@ -206,5 +332,29 @@ public final class PassOutputs {
 			}
 		}
 		return problems;
+	}
+
+	private static Output first(List<Output> outputs, int location) {
+		for (Output o : outputs) {
+			if (o.location() == location) {
+				return o;
+			}
+		}
+		throw new IllegalArgumentException();
+	}
+
+	// Whole numbers that no target holds: what GL draws then is undefined,
+	// and it says so to nobody. Null for what a target holds.
+	private static String noFormat(Output o) {
+		String write = switch (o.type()) {
+			case "int" -> "uint";
+			case "ivec2" -> "uvec2";
+			case "ivec3", "ivec4", "uvec3" -> "uvec4";
+			default -> null;
+		};
+		return write == null ? null : o.name() + (o.type().equals("uvec3")
+				? " is a uvec3: whole numbers are held as one, two or four"
+				: " is an " + o.type() + ": whole numbers are held without " +
+				"a sign") + ", write out " + write + " " + o.name() + ";";
 	}
 }

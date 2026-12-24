@@ -557,7 +557,8 @@ public class LibAddTest {
 		for (String line : new String[]{"#include \"../other.glsl\"",
 				"#include \"../../../up.glsl\"", "#include <../color.glsl>",
 				"#include \"main.frag\"",
-				"#pragma se input \"../p.png\"\nuniform sampler2D p;"}) {
+				"#pragma se input \"../p.png\"\nuniform sampler2D p;",
+				"#pragma se loop 2 \"bad.glsl\" \"../b.frag\""}) {
 			project("main.frag", "", "bad/bad.glsl",
 					"float a;\n" + line + "\n", "bad/main.frag", "");
 			String why = why("main.frag", own("bad"));

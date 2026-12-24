@@ -9,7 +9,7 @@ precision mediump float;
 // 2. glass.frag the water and the mist on the glass, at 1/2;
 // 3. this file  looks through 2 at 1. Wipe the mist with a finger.
 // Change first: RUNNING in glass.frag, LAMPS in city.frag.
-#pragma se target fps=30
+#pragma se pass fps=30
 #pragma se input "city.frag" filter=linear
 uniform sampler2D city;
 #pragma se input "glass.frag" filter=linear

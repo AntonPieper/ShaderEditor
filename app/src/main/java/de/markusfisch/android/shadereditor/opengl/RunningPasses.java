@@ -46,7 +46,7 @@ public record RunningPasses(@NonNull List<Row> rows) {
 	}
 
 	/**
-	 * Where a pass's size is written: its {@code #pragma se target} line,
+	 * Where a pass's size is written: its {@code #pragma se pass} line,
 	 * or, when it has none, the line where a new one goes in its file:
 	 * right after {@code #version}, else the first line. line is 1-based;
 	 * when exists is false, a new one is inserted as line, before what is
@@ -178,13 +178,11 @@ public record RunningPasses(@NonNull List<Row> rows) {
 		return graph;
 	}
 
-	// The rows of a linked plan: schedule says what draws, backbuffer
-	// which passes read their own last frame without an input.
+	// The rows of a linked plan: schedule says what draws.
 	@NonNull
 	static RunningPasses of(
 			@NonNull RenderPlan plan,
 			@NonNull PassSchedule schedule,
-			@NonNull boolean[] backbuffer,
 			@NonNull List<ProjectDiagnostic> warnings,
 			int pointSize) {
 		var passes = plan.passes();
@@ -193,13 +191,6 @@ public record RunningPasses(@NonNull List<Row> rows) {
 		var rowOf = new int[count];
 		for (int r = 0; r < order.size(); ++r) {
 			rowOf[order.get(r)] = r;
-		}
-		var drawnOnce = new boolean[count];
-		for (int i = 0; i < schedule.reset.length; ++i) {
-			if (schedule.drawsInitial(i)) {
-				var initial = passes.get(schedule.reset[i]).initial();
-				drawnOnce[initial.pass()] = true;
-			}
 		}
 		var rows = new ArrayList<Row>();
 		for (int index : order) {
@@ -227,17 +218,19 @@ public record RunningPasses(@NonNull List<Row> rows) {
 					pictures.add(source.image());
 				}
 			}
-			if (backbuffer[index]) {
-				reads.add(new Read(rowOf[index], ReadKind.LAST_FRAME));
-			}
-			var initial = pass.initial();
 			ProjectPath startsFrom = null;
-			if (initial != null && schedule.isInitialized(index)) {
-				if (initial.kind() == Source.Kind.PASS) {
-					reads.add(new Read(rowOf[initial.pass()],
-							ReadKind.FIRST_FRAME));
-				} else if (initial.kind() == Source.Kind.IMAGE) {
-					startsFrom = initial.image();
+			for (var start : pass.starts()) {
+				var source = start.source();
+				if (!schedule.isInitialized(index)) {
+					break;
+				} else if (source.kind() == Source.Kind.PASS) {
+					var read = new Read(rowOf[source.pass()],
+							ReadKind.FIRST_FRAME);
+					if (!reads.contains(read)) {
+						reads.add(read);
+					}
+				} else if (startsFrom == null) {
+					startsFrom = source.image();
 				}
 			}
 			var problems = new ArrayList<ProjectDiagnostic>();
@@ -249,10 +242,10 @@ public record RunningPasses(@NonNull List<Row> rows) {
 			rows.add(new Row(file,
 					pass.perFrame() ? Kind.PASS : Kind.FIRST_FRAME,
 					index == plan.output(),
-					pass.perFrame() || drawnOnce[index],
+					schedule.draws(index),
 					reads, pictures, words, startsFrom, problems,
 					sizeLine(plan.programs().get(pass.program()), pass),
-					pass.target().fps(), pass.target().steps(),
+					pass.target().fps(), pass.runs(),
 					written(plan.programs().get(pass.program()),
 							schedule.locations(index)),
 					pass.draw(), pointSize));
@@ -305,10 +298,10 @@ public record RunningPasses(@NonNull List<Row> rows) {
 		var placed = new boolean[count];
 		for (int pass : schedule.frame) {
 			// A first-frame shader goes above the first pass it seeds.
-			var initial = passes.get(pass).initial();
-			if (initial != null && initial.kind() == Source.Kind.PASS) {
-				int seed = initial.pass();
-				if (!passes.get(seed).perFrame() && !placed[seed]) {
+			for (var start : passes.get(pass).starts()) {
+				int seed = start.source().pass();
+				if (start.source().kind() == Source.Kind.PASS &&
+						!passes.get(seed).perFrame() && !placed[seed]) {
 					placed[seed] = true;
 					order.add(seed);
 				}

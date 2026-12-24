@@ -6,7 +6,7 @@ precision mediump float;
 
 // Step 2: keep what is bright, at a sixteenth of the width and height:
 // 1/256 of the pixels to blur. The glow is soft, so nothing is lost.
-#pragma se target scale=0.0625
+#pragma se pass scale=0.0625
 // filter=linear makes each read below the mean of 2 x 2 pixels.
 #pragma se input "scene.frag" filter=linear
 uniform sampler2D scene;

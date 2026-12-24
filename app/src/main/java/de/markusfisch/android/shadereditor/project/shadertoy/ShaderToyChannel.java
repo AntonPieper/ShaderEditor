@@ -16,15 +16,15 @@ import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Inp
  */
 record ShaderToyChannel(int number, String sampler, String lines,
 		String warning) {
-	/** A channel that reads the buffer in file. */
-	static ShaderToyChannel buffer(int number, Input input, String file,
+	/** A channel that reads a buffer, as source names it in the line. */
+	static ShaderToyChannel buffer(int number, Input input, String source,
 			String label, boolean previous) {
 		String name = "iChannel" + number;
 		return new ShaderToyChannel(number, "sampler2D",
 				"// " + name + ": " + label + (previous
 						? ", as it was the frame before.\n"
 						: ", as drawn in this frame.\n") +
-						"#pragma se input \"" + file + "\"" +
+						"#pragma se input " + source +
 						(previous ? " frame=previous" : "") +
 						(smooth(input) ? " filter=linear" : "") +
 						(input.filter().equals("mipmap")

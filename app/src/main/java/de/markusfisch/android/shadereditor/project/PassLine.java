@@ -14,12 +14,12 @@ import java.util.regex.Pattern;
 /**
  * Where the size of a pass is written in the text of its file as it is
  * now, and what to write: the {@code scale=} or {@code size=} of its
- * {@code #pragma se target} line, else a {@code scale=} for a line
+ * {@code #pragma se pass} line, else a {@code scale=} for a line
  * without one, else a new line right after {@code #version}, or first.
  * Everything else stays byte for byte, comments and line ends too.
  * Nothing is changed where the text cannot be read for sure.
  */
-public final class TargetLine {
+public final class PassLine {
 	/** Replace the characters from start to end of the text by text. */
 	public record Edit(int start, int end, @NonNull String text) {
 	}
@@ -27,7 +27,7 @@ public final class TargetLine {
 	private static final Pattern PRAGMA = Pattern.compile(
 			"^\\s*#\\s*pragma\\s+");
 
-	private TargetLine() {
+	private PassLine() {
 	}
 
 	/** The property that makes a pass scale its project's size. */
@@ -40,7 +40,7 @@ public final class TargetLine {
 
 	/**
 	 * The edit that gives the pass of text the size property says,
-	 * scale= or size=, or null when its target line cannot be changed
+	 * scale= or size=, or null when its line cannot be changed
 	 * for sure: a second one, one in a condition or over several lines,
 	 * or a property that is no name=value.
 	 */
@@ -48,32 +48,32 @@ public final class TargetLine {
 	public static Edit size(@NonNull String text, @NonNull String property) {
 		String[] lines = text.split("\n", -1);
 		var scan = PreprocessorScan.scan(Arrays.asList(lines), null);
-		PreprocessorScan.Directive target = null;
+		PreprocessorScan.Directive pass = null;
 		PreprocessorScan.Directive version = null;
 		for (var directive : scan.directives()) {
 			if (directive.kind() == PreprocessorScan.Kind.VERSION &&
 					version == null) {
 				version = directive;
 			} else if (directive.kind() == PreprocessorScan.Kind.PRAGMA &&
-					isTarget(directive.argument())) {
-				if (target != null) {
+					isPass(directive.argument())) {
+				if (pass != null) {
 					return null;
 				}
-				target = directive;
+				pass = directive;
 			}
 		}
-		if (target == null) {
+		if (pass == null) {
 			return added(text, lines, version != null ? version.end() : 0,
-					"#pragma se target " + property);
-		} else if (target.depth() != 0 || target.end() != target.line()) {
+					"#pragma se pass " + property);
+		} else if (pass.depth() != 0 || pass.end() != pass.line()) {
 			return null;
 		}
-		int line = target.line() - 1;
+		int line = pass.line() - 1;
 		return changed(scan.code().get(line), offset(lines, line),
 				property);
 	}
 
-	// The change of the target line code, which starts at offset at.
+	// The change of the line code, which starts at offset at.
 	@Nullable
 	private static Edit changed(@NonNull String code, int at,
 			@NonNull String property) {
@@ -147,9 +147,9 @@ public final class TargetLine {
 		return at;
 	}
 
-	private static boolean isTarget(@NonNull String argument) {
+	private static boolean isPass(@NonNull String argument) {
 		String[] words = argument.split("\\s+", 3);
 		return words.length > 1 && words[0].equals("se") &&
-				words[1].equals("target");
+				words[1].equals("pass");
 	}
 }

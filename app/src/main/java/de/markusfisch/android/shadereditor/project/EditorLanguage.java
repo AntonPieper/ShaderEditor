@@ -109,8 +109,11 @@ public final class EditorLanguage {
 						: null;
 			} else if (directive.kind() == PreprocessorScan.Kind.PRAGMA &&
 					HostDirective.isHostPragma(argument)) {
-				path = HostDirective.parse(argument, new SourceLocation(file,
-						directive.line(), null)).path();
+				for (ProjectPath each : HostDirective.parse(argument,
+						new SourceLocation(file, directive.line(), null))
+						.paths()) {
+					named.add(new Named(each, directive.line(), false));
+				}
 			}
 			if (path != null) {
 				named.add(new Named(path, directive.line(), library));

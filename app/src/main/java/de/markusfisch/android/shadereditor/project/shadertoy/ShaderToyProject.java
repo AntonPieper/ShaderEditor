@@ -11,6 +11,7 @@ import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Input;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Kind;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyShader.Pass;
@@ -223,7 +224,7 @@ public final class ShaderToyProject {
 					"precision mediump float;\n\n" +
 					"// What a buffer holds before the first frame: " +
 					"nothing, as on ShaderToy.\n" +
-					"#pragma se target size=1x1\n\n" +
+					"#pragma se pass size=1x1\n\n" +
 					"out vec4 color;\n\n" +
 					"void main() {\n\tcolor = vec4(0.0);\n}\n");
 		}
@@ -325,13 +326,6 @@ public final class ShaderToyProject {
 			sb.append(", imported from ShaderToy.\n// README.md says " +
 					"what the import did.\n");
 		}
-		if (drawn.order() < Integer.MAX_VALUE) {
-			boolean read = historyRead(drawn);
-			empties |= read;
-			sb.append("#pragma se target format=rgba16f")
-					.append(read ? " initial=\"" + EMPTY + "\"" : "")
-					.append('\n');
-		}
 		for (ShaderToyChannel channel : channels) {
 			// A pasted tab's channels are only declared, side by side.
 			sb.append(pasted ? "" : "\n").append(channel.lines());
@@ -340,7 +334,15 @@ public final class ShaderToyProject {
 			}
 		}
 		sb.append('\n').append(ShaderToyHeader.inputs(all, channels));
-		sb.append("\nout vec4 shaderToyColor;\n\n" +
+		sb.append('\n');
+		if (drawn.order() < Integer.MAX_VALUE) {
+			boolean read = historyRead(drawn);
+			empties |= read;
+			sb.append("#pragma se output format=rgba16f")
+					.append(read ? " initial=\"" + EMPTY + "\"" : "")
+					.append('\n');
+		}
+		sb.append("out vec4 shaderToyColor;\n\n" +
 				"void mainImage(out vec4 c, in vec2 f);\n\n" +
 				"void main() {\n" +
 				"\tshaderToyInputs();\n" +
@@ -396,7 +398,7 @@ public final class ShaderToyProject {
 					? find(input)
 					: null;
 			channels.add(buffer != null
-					? ShaderToyChannel.buffer(n, input, buffer.file(),
+					? ShaderToyChannel.buffer(n, input, source(drawn, buffer),
 							buffer.label(), previous(drawn, buffer))
 					: input != null
 					? ShaderToyChannel.missing(n, input)
@@ -442,11 +444,17 @@ public final class ShaderToyProject {
 		return buffer.order() >= reader.order();
 	}
 
+	// As an input line of reader names buffer.
+	private static String source(Drawn reader, Drawn buffer) {
+		return buffer == reader ? HostDirective.SELF
+				: "\"" + buffer.file() + "\"";
+	}
+
 	// The input lines a channel of drawn may get, one per buffer.
 	private List<String> choices(Drawn drawn) {
 		List<String> choices = new ArrayList<>();
 		for (Drawn buffer : buffers) {
-			choices.add("#pragma se input \"" + buffer.file() + "\"" +
+			choices.add("#pragma se input " + source(drawn, buffer) +
 					(previous(drawn, buffer) ? " frame=previous" : ""));
 		}
 		return choices;

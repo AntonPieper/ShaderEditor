@@ -536,10 +536,11 @@ public final class LibraryAdding {
 							!inside(copy, target.value()));
 				} else if (directive.kind() == PreprocessorScan.Kind.PRAGMA &&
 						HostDirective.isHostPragma(argument)) {
-					ProjectPath target = HostDirective.parse(argument,
+					for (ProjectPath target : HostDirective.parse(argument,
 							new SourceLocation(path, directive.line(), null))
-							.path();
-					outside = target != null && !inside(copy, target);
+							.paths()) {
+						outside |= !inside(copy, target);
+					}
 				}
 				if (outside) {
 					throw new Refused(name + "/" + file.getKey() +

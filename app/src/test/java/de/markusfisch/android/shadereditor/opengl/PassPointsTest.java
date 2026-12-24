@@ -225,9 +225,9 @@ public class PassPointsTest {
 				"main.frag", lines(
 						"#version 300 es",
 						"precision highp float;",
-						"#pragma se input \"main.frag\" frame=previous",
+						"#pragma se input self frame=previous",
 						"uniform sampler2D self;",
-						"#pragma se target initial=\"seed.frag\"",
+						"#pragma se output initial=\"seed.frag\"",
 						"out vec4 colour;",
 						"void main() { colour = texelFetch(self, " +
 								"ivec2(gl_FragCoord.xy), 0); }"),

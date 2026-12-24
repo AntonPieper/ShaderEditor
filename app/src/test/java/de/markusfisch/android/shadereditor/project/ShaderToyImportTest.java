@@ -61,7 +61,7 @@ public class ShaderToyImportTest {
 				"main.frag reads [bufferA.frag CURRENT]"),
 				describe(trail));
 		RenderPlan.Pass buffer = trail.passes().get(0);
-		assertEquals(Format.RGBA16F, buffer.target().format());
+		assertEquals(Format.RGBA16F, trail.format(0, 0));
 		assertEquals(Filter.LINEAR,
 				buffer.inputs().get(0).sampling().min());
 	}
@@ -139,7 +139,9 @@ public class ShaderToyImportTest {
 		Map<String, String> files = new LinkedHashMap<>(converted.files());
 		files.replaceAll((path, text) -> text.replace(
 				"// #pragma se input \"bufferA.frag\"",
-				"#pragma se input \"bufferA.frag\""));
+				"#pragma se input \"bufferA.frag\"")
+				.replace("// #pragma se input self",
+						"#pragma se input self"));
 		preparation = prepare(files);
 		assertEquals(List.of(), preparation.diagnostics());
 		assertEquals(List.of(
@@ -192,9 +194,9 @@ public class ShaderToyImportTest {
 			if (pass.history()) {
 				sb.append(" with history");
 			}
-			if (pass.initial() != null) {
+			for (RenderPlan.Start start : pass.starts()) {
 				sb.append(" from ").append(file(plan,
-						plan.passes().get(pass.initial().pass())));
+						plan.passes().get(start.source().pass())));
 			}
 			List<String> inputs = new ArrayList<>();
 			for (RenderPlan.Input input : pass.inputs()) {
@@ -223,7 +225,7 @@ public class ShaderToyImportTest {
 			}
 			shape.add((pass.perFrame() ? "drawn " : "start ") +
 					(pass.history() ? "history " : "") +
-					(pass.initial() != null ? "started " : "") + inputs);
+					(!pass.starts().isEmpty() ? "started " : "") + inputs);
 		}
 		Collections.sort(shape);
 		return shape;

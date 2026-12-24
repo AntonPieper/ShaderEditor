@@ -7,7 +7,7 @@ precision mediump float;
 // Step 3: blur the bright parts to the left and right.
 #include "blur.glsl"
 
-#pragma se target scale=0.0625
+#pragma se pass scale=0.0625
 #pragma se input "bright.frag" filter=linear
 uniform sampler2D bright;
 

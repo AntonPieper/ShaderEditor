@@ -47,7 +47,7 @@ A folder whose code Shader Projects include, each from its copy in `lib/<name>/`
 _Avoid_: Dependency, module, shared folder
 
 **Host Directive**:
-A `#pragma se ...` line. ShaderEditor consumes it and the GLSL compiler never sees it. Version 1 has three: `se input`, `se target` and `se control`.
+A `#pragma se ...` line. ShaderEditor consumes it and the GLSL compiler never sees it. Version 1 has seven, SPEC 3 lists them.
 _Avoid_: Comment directive, bind pragma
 
 **Input**:
@@ -66,11 +66,14 @@ _Avoid_: Parameter, tweakable
 What a file is (picture, text, other) comes from its bytes; what it does (running shader, pass, texture, include) from who refers to it; what it is written in from its name.
 
 **Target**:
-The output texture of a Pass File, configured by `#pragma se target`: scale or size, format, initial content, the mip levels it draws, and how the Running Shader is scaled to the screen.
+The output texture of a Pass File, configured by `#pragma se pass`: scale or size, the mip levels it draws, and how the Running Shader is scaled to the screen.
 _Avoid_: Render target when you mean the Running Shader
 
+**Loop**, **Turn**:
+Pass files that are drawn one after the other several times in a frame, said by `se loop` in one of them; each time through is a turn. One pass alone has `steps`, its runs.
+
 **History**:
-A pass's output from the previous completed frame, read through `backbuffer` or `frame=previous`.
+A pass's picture before, that of the last run, turn or frame (SPEC 5), read with `frame=previous`: another pass's by its file, its own as `self`, or as `backbuffer`.
 _Avoid_: Feedback buffer
 
 **Initial Content**:

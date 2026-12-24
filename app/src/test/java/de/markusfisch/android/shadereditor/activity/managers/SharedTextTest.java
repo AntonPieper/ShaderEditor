@@ -30,7 +30,7 @@ public class SharedTextTest {
 	private static final String TODAY = "precision mediump float;\n" +
 			CONTROL +
 			"#pragma se sound\n" +
-			"#pragma se target \"trail.frag\" scale=0.5\n" +
+			"#pragma se pass \"trail.frag\" scale=0.5\n" +
 			"#pragma se input frame=previous\n" +
 			"uniform sampler2D trail; // Größe\n" +
 			MAIN;

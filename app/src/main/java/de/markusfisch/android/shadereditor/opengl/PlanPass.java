@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
+import android.opengl.GLES30;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -220,6 +222,26 @@ final class PlanPass {
 				steps + " in each frame, and without highp it may be 16 " +
 				"bits and wrap after " + 32767 / (60 * steps) + " seconds; " +
 				"declare it uniform highp int frame;");
+	}
+
+	// What GL reads in a backbuffer that is not of the kind of numbers the
+	// pass draws is undefined, and it says so to nobody. Null when it is.
+	@Nullable
+	ProjectDiagnostic wrongBackbuffer(boolean whole) {
+		for (var binding : bindings.passes) {
+			var sampler = binding.sampler();
+			if (UniformTable.BACKBUFFER.equals(sampler.name()) &&
+					(whole ? sampler.type() != GLES30.GL_UNSIGNED_INT_SAMPLER_2D
+					: sampler.type() == GLES30.GL_UNSIGNED_INT_SAMPLER_2D ||
+					sampler.type() == GLES30.GL_INT_SAMPLER_2D)) {
+				return error(sampler.name(), whole
+						? "This pass draws whole numbers, write: uniform " +
+						"highp usampler2D backbuffer;"
+						: "This pass draws no whole numbers, write: " +
+						"uniform sampler2D backbuffer;");
+			}
+		}
+		return null;
 	}
 
 	// An error at the declaration of the uniform name that is compiled,

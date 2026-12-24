@@ -212,7 +212,7 @@ Nothing outside a temporary preparation ever holds a uniform's name: documents, 
 | `Mesh`, `Geometry`, `VertexAttribute` | One full-screen quad |
 | `RendererProgramManager`, the pass drawing of `ShaderRenderPipeline` | `PlanRuntime`; `ShaderRenderPipeline` now only presents the result and captures the thumbnail |
 | `TextureParameters` as UI model, codec, and GL state | An immutable sampler-settings value (min, mag, mipmap, wrap per axis), `RenderPlan.Sampling`, applied by `GlSampling`; the `///` codec is in the converter (`LegacySamplerSettings`) |
-| `BackBufferParameters` and its preset tiling | `se target initial` and a generated seed shader |
+| `BackBufferParameters` and its preset tiling | `se pass initial` and a generated seed shader |
 | Reload by context teardown, `wait(1000)` thumbnail | Plan swap on the GL thread, callback |
 
 ## 4. Improvements users see

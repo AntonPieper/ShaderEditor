@@ -45,8 +45,8 @@ public class HostCompletionTest {
 
 	@Test
 	public void offersShadersThenPicturesThenFoldersInAnInputPath() {
-		assertEquals(List.of("Blur.frag", "bright.frag", "ink.frag",
-						"seed.frag", "noise.png", "textures/", "../"),
+		assertEquals(List.of("Blur.frag", "bright.frag", "seed.frag",
+						"noise.png", "textures/", "../"),
 				words("#pragma se input \"|"));
 	}
 
@@ -121,6 +121,25 @@ public class HostCompletionTest {
 	}
 
 	@Test
+	public void aLoopNamesTheOtherShaders() {
+		assertEquals("#pragma se loop 8 \"|", choose("#pragma se loop |", "8"));
+		assertEquals(List.of("Blur.frag", "bright.frag", "seed.frag",
+						"textures/", "../"),
+				words("#pragma se loop 8 \"blur.frag\" \"|"));
+		assertEquals(List.of("Blur.frag"), words(
+				"#pragma se loop 8 \"blu|\" \"seed.frag\""));
+		assertEquals(List.of(), words("#pragma se loop 8 |"));
+		// A file moved is named anew wherever the line names it.
+		assertEquals("#pragma se loop 8 \"a.frag\" \"song.frag\" // seed",
+				retargeted("#pragma se loop 8 \"a.frag\" \"seed.frag\" // seed",
+						INK, path("fx/seed.frag"), path("fx/song.frag")));
+		// Both at once, as when their folder is renamed.
+		assertEquals("#pragma se loop 8 \"gx/a.frag\" \"gx/b.frag\"",
+				retargeted("#pragma se loop 8 \"fx/a.frag\" \"fx/b.frag\"",
+						path("main.frag"), path("fx"), path("gx")));
+	}
+
+	@Test
 	public void ownsTheStripOnlyWhereItCompletes() {
 		String input = "#pragma se input \"blur.frag\" filter=linear";
 		// In the path, among the options, at the command.
@@ -147,28 +166,28 @@ public class HostCompletionTest {
 	}
 
 	@Test
-	public void choosingTheFileItselfReadsItsLastFrame() {
-		assertEquals("#pragma se input \"ink.frag\" frame=previous|",
-				choose("#pragma se input \"i|", "ink.frag"));
-		assertEquals("#pragma se input \"ink.frag\"| frame=current",
-				choose("#pragma se input \"i|\" frame=current", "ink.frag"));
+	public void aPassReadsItselfAsSelf() {
+		assertEquals("self frame=previous",
+				words("#pragma se input |").get(0));
+		assertEquals("#pragma se input self frame=previous|",
+				choose("#pragma se input s|", "self frame=previous"));
+		assertEquals(List.of("current", "previous"),
+				words("#pragma se input self frame=|"));
+		assertTrue(words("#pragma se input self |").containsAll(
+				List.of("frame=", "output=", "mipmap=")));
 	}
 
 	// Its pass is what a vertex shader is part of.
 	@Test
-	public void choosingThePassOfAVertexShaderReadsItsLastFrame() {
+	public void theFileItselfIsNotOfferedByItsName() {
 		String line = "#pragma se input \"";
 		for (String file : new String[]{"fx/ink.vert", "fx/seed.vert"}) {
-			var texts = new ArrayList<String>();
-			for (var choice : HostCompletion.offer(line, line.length(),
+			var words = HostCompletion.offer(line, line.length(),
 					path(file), HostCompletionTest::list, RGBA8_ONLY,
-					ShaderStage.VERTEX).choices()) {
-				if (choice.text().contains("frame=")) {
-					texts.add(choice.text());
-				}
-			}
-			assertEquals(List.of(file.substring(3).replace(".vert",
-					".frag\" frame=previous")), texts);
+					ShaderStage.VERTEX).words();
+			assertFalse(words.contains(file.substring(3).replace(".vert",
+					".frag")));
+			assertTrue(words.contains("Blur.frag"));
 		}
 	}
 
@@ -197,7 +216,7 @@ public class HostCompletionTest {
 	@Test
 	public void offersShadersAndPicturesForAFirstFrame() {
 		assertEquals(List.of("seed.frag"),
-				words("#pragma se target scale=0.5 initial=\"s|"));
+				words("#pragma se output initial=\"s|"));
 	}
 
 	@Test
@@ -209,13 +228,13 @@ public class HostCompletionTest {
 				words("#pragma se input \"noise.png\" |"));
 		assertEquals(List.of("frame=", "output=", "wrap=", "mipmap="),
 				words("#pragma se input \"blur.frag\" filter=linear |"));
-		assertEquals(List.of("format=", "initial=", "present=", "fps=", "steps=",
-						"levels=", "orientation="),
-				words("#pragma se target size=64x64 |"));
+		assertEquals(List.of("present=", "fps=", "steps=", "levels=",
+						"orientation="),
+				words("#pragma se pass size=64x64 |"));
 		// order says how levels are drawn.
-		assertTrue(words("#pragma se target levels=7 |").contains("order="));
-		assertEquals("#pragma se target initial=\"|",
-				choose("#pragma se target i|", "initial="));
+		assertTrue(words("#pragma se pass levels=7 |").contains("order="));
+		assertEquals("#pragma se output initial=\"|",
+				choose("#pragma se output i|", "initial="));
 		// A name in quotes does not start an option; min and max exclude
 		// choices, which exclude them.
 		assertEquals(List.of("min=", "max=", "choices="),
@@ -262,18 +281,18 @@ public class HostCompletionTest {
 		assertEquals(List.of("clamp", "repeat", "mirror"),
 				words("#pragma se input \"a.png\" wrap=repeat,|"));
 		assertEquals(List.of("1", "0.5", "0.25", "0.125", "0.0625", "0.03125"),
-				words("#pragma se target scale=|"));
+				words("#pragma se pass scale=|"));
 		assertEquals(List.of("0.5", "0.25", "0.125", "0.0625", "0.03125"),
-				words("#pragma se target scale=0.|"));
+				words("#pragma se pass scale=0.|"));
 		assertEquals(List.of("60", "30", "20", "15", "5", "1"),
-				words("#pragma se target fps=|"));
+				words("#pragma se pass fps=|"));
 		assertEquals(List.of("32", "16", "8", "4", "2"),
-				words("#pragma se target steps=|"));
-		assertEquals(List.of("10"), words("#pragma se target levels=1|"));
+				words("#pragma se pass steps=|"));
+		assertEquals(List.of("10"), words("#pragma se pass levels=1|"));
 		assertEquals(List.of("down", "up"),
-				words("#pragma se target levels=7 order=|"));
+				words("#pragma se pass levels=7 order=|"));
 		assertEquals(List.of("portrait", "landscape"),
-				words("#pragma se target orientation=|"));
+				words("#pragma se pass orientation=|"));
 		assertEquals("#pragma se input \"a.png\" filter=linear| wrap=clamp",
 				choose("#pragma se input \"a.png\" filter=l| wrap=clamp",
 						"linear"));
@@ -282,45 +301,46 @@ public class HostCompletionTest {
 	@Test
 	public void offersHalfFloatOnlyWhereTheDeviceDrawsIt() {
 		assertEquals(List.of("rgba8"),
-				words("#pragma se target format=|"));
+				words("#pragma se output format=|"));
 		assertEquals(List.of("rgba8", "rgba16f"),
-				HostCompletion.offer("#pragma se target format=", 25, INK,
+				HostCompletion.offer("#pragma se output format=", 25, INK,
 						HostCompletionTest::list,
 						EnumSet.of(Format.RGBA8, Format.RGBA16F), FRAGMENT).words());
 		// 32-bit floats are drawn where the extension for them is.
 		assertEquals(List.of("rgba8", "rgba32f"),
-				HostCompletion.offer("#pragma se target format=", 25, INK,
+				HostCompletion.offer("#pragma se output format=", 25, INK,
 						HostCompletionTest::list,
 						EnumSet.of(Format.RGBA8, Format.RGBA32F), FRAGMENT).words());
 	}
 
 	@Test
-	public void offersTheNineFormatsInGlsOrderLeavingOutWhatTheDeviceCannot() {
+	public void offersTheFormatsInGlsOrderLeavingOutWhatTheDeviceCannot() {
 		assertEquals(List.of("r8", "rg8", "rgba8", "r16f", "rg16f",
 						"rgba16f", "r32f", "rg32f", "rgba32f"),
-				HostCompletion.offer("#pragma se target format=", 25, INK,
+				HostCompletion.offer("#pragma se output format=", 25, INK,
 						HostCompletionTest::list,
-						EnumSet.allOf(Format.class), FRAGMENT).words());
+						EnumSet.range(Format.R8, Format.RGBA32F), FRAGMENT).words());
 		assertEquals(List.of("r8", "rg8", "rgba8"),
-				HostCompletion.offer("#pragma se target format=", 25, INK,
+				HostCompletion.offer("#pragma se output format=", 25, INK,
 						HostCompletionTest::list,
 						EnumSet.of(Format.R8, Format.RG8, Format.RGBA8), FRAGMENT)
 						.words());
 		assertEquals(List.of("rg8", "rgba8", "rg16f", "rgba16f", "rg32f",
 						"rgba32f"),
-				HostCompletion.offer("#pragma se target format=rg", 27, INK,
+				HostCompletion.offer("#pragma se output format=rg", 27, INK,
 						HostCompletionTest::list,
-						EnumSet.allOf(Format.class), FRAGMENT).words());
+						EnumSet.range(Format.R8, Format.RGBA32F), FRAGMENT).words());
 	}
 
 	@Test
 	public void offersTheCommands() {
-		assertEquals(List.of("input", "target", "control", "sound"),
+		assertEquals(List.of("input", "pass", "output", "loop",
+						"control", "sound"),
 				words("#pragma se |"));
 		assertEquals("#pragma se control |",
 				choose("#pragma se c|", "control"));
-		assertEquals("#pragma se target |",
-				choose("#pragma se t|", "target"));
+		assertEquals("#pragma se pass |",
+				choose("#pragma se p|", "pass"));
 	}
 
 	@Test
@@ -343,8 +363,8 @@ public class HostCompletionTest {
 	public void offersEveryOptionThatTheDirectiveReads() {
 		assertEquals(new HashSet<>(HostDirective.INPUT_KEYS),
 				new HashSet<>(HostCompletion.INPUT_OPTIONS));
-		assertEquals(new HashSet<>(HostDirective.TARGET_KEYS),
-				new HashSet<>(HostCompletion.TARGET_OPTIONS));
+		assertEquals(new HashSet<>(HostDirective.PASS_KEYS),
+				new HashSet<>(HostCompletion.PASS_OPTIONS));
 		assertEquals(new HashSet<>(HostDirective.CONTROL_KEYS),
 				new HashSet<>(HostCompletion.CONTROL_OPTIONS));
 	}
@@ -483,8 +503,12 @@ public class HostCompletionTest {
 		assertMoved("#pragma se input \"../../lib/tile.png\" wrap=repeat // n",
 				"#pragma se input \"../lib/tile.png\" wrap=repeat // n",
 				"gl/sub/ink.frag");
-		assertMoved("#pragma se target scale=0.5 initial=\"../fx/seed.frag\"",
-				"#pragma se target scale=0.5 initial=\"seed.frag\"",
+		assertMoved("#pragma se output initial=\"../fx/seed.frag\"",
+				"#pragma se output initial=\"seed.frag\"",
+				"lib/ink.frag");
+		// A line not updated yet is updated where the file is then.
+		assertMoved("#pragma se target initial=\"../fx/seed.frag\" fps=9",
+				"#pragma se target initial=\"seed.frag\" fps=9",
 				"lib/ink.frag");
 		// Whether the file is there is not asked.
 		assertMoved("#include \"fx/gone.glsl\"", "#include \"gone.glsl\"",

@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -17,7 +18,8 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 // read, which change roles at swap(). A pass that runs several times in a
 // frame and reads its own last run has a third: the runs take turns in
 // two, and the previous frame stays what it was, for the passes that read
-// it and to draw the frame again. When an input reads it with a mipmap
+// it and to draw the frame again. In a loop the turn before is kept in the
+// same way for as long as somebody reads it (turn()). When an input reads it with a mipmap
 // filter, its textures have mipmaps, made again after every draw. A pass
 // that writes several out variables has such textures for each one that
 // is read, drawn into together, the one at a location in the attachment
@@ -43,8 +45,10 @@ final class PassTarget {
 	@NonNull
 	private final GlFramebuffer[][] framebuffers;
 	private final boolean up;
+	// By slot.
 	@NonNull
-	private final HostDirective.Format format;
+	private final HostDirective.Format[] formats;
+	private final boolean whole;
 	// The out variables with mipmaps, as bits; only what is read with
 	// them costs a call.
 	private int mipmaps;
@@ -53,6 +57,10 @@ final class PassTarget {
 	// texture the runs of a frame take turns with, -1 where they do not.
 	private int previous;
 	private int spare;
+	// The turn it was drawn in last in this frame, -1 before the first, and
+	// the texture of the turn before that, or of the frame before.
+	private int turn = -1;
+	private int before;
 	// What start() was told: the level drawn into, and the texture and
 	// level of the run just before, -1 for none in this frame.
 	private int level;
@@ -70,10 +78,16 @@ final class PassTarget {
 			@NonNull RenderPlan.Target target,
 			int count,
 			boolean history,
-			int read) {
+			int read,
+			@NonNull HostDirective.Format[] formats) {
 		this.device = device;
 		this.size = size;
-		this.format = target.format();
+		this.formats = formats;
+		boolean whole = false;
+		for (var format : formats) {
+			whole |= format.whole;
+		}
+		this.whole = whole;
 		this.history = history;
 		this.read = read;
 		up = target.order() == HostDirective.Order.UP;
@@ -100,16 +114,17 @@ final class PassTarget {
 			boolean history,
 			int read,
 			int mipmaps,
+			@NonNull HostDirective.Format[] kinds,
 			@NonNull TargetFormats formats,
 			@NonNull List<ProjectDiagnostic> errors) {
-		var format = target.format();
 		var pass = new PassTarget(device, size, target, count, history,
-				read);
+				read, kinds);
 		int levels = pass.levels();
 		pass.mipmaps = mipmaps;
 		for (int i = 0; i < count; ++i) {
 			String message = null;
 			for (int slot = 0; slot < pass.locations.length; ++slot) {
+				var format = kinds[slot];
 				var texture = pass.textures[slot][i] = device.createTexture2D();
 				var made = levels > 1
 						? device.allocateLevels(texture, size.width(),
@@ -119,6 +134,7 @@ final class PassTarget {
 								size.height(), formats.internalFormat(format),
 								formats.layout(format), formats.type(format));
 				message = message != null ? message : made;
+				texture.setWhole(format.whole);
 				device.applySampling(texture, Sampling.PASS);
 			}
 			int status = GLES20.GL_FRAMEBUFFER_COMPLETE;
@@ -143,7 +159,7 @@ final class PassTarget {
 				errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
 						"Cannot draw into a target of " + size.width() + "x" +
 								size.height() + " in format=" +
-								TargetFormats.name(format) + ", " +
+								names(kinds) + ", " +
 								(message != null
 										? message
 										: "framebuffer incomplete: 0x" +
@@ -166,7 +182,7 @@ final class PassTarget {
 						ProjectDiagnostic.Severity.WARNING,
 						"Cannot make mipmaps of a target of " + size.width() +
 								"x" + size.height() + " in format=" +
-								TargetFormats.name(format) + ", " + message +
+								names(kinds) + ", " + message +
 								"; it is read with its base filter",
 						target.file(), target.line()));
 			}
@@ -185,16 +201,32 @@ final class PassTarget {
 	}
 
 	@NonNull
-	HostDirective.Format format() {
-		return format;
+	HostDirective.Format format(int location) {
+		return formats[slot(location)];
+	}
+
+	// By out variable read.
+	@NonNull
+	List<HostDirective.Format> formats() {
+		return List.of(formats);
+	}
+
+	@NonNull
+	private static String names(@NonNull HostDirective.Format[] formats) {
+		var names = new LinkedHashSet<String>();
+		for (var format : formats) {
+			names.add(TargetFormats.name(format));
+		}
+		return String.join(", ", names);
 	}
 
 	// A pass whose out variables read are not the same is made again with
 	// all of them, so that they never belong to different runs.
 	boolean fits(@NonNull RenderPlan.Target target,
 			@NonNull RenderPlan.Size size, int count, boolean history,
-			int read, int mipmaps) {
-		return this.size.equals(size) && format == target.format() &&
+			int read, int mipmaps,
+			@NonNull HostDirective.Format[] formats) {
+		return this.size.equals(size) && Arrays.equals(this.formats, formats) &&
 				levels() == target.levels(size) &&
 				up == (target.order() == HostDirective.Order.UP) &&
 				framebuffers.length == count && this.history == history &&
@@ -232,7 +264,7 @@ final class PassTarget {
 	// the pass goes on from them at this size, in each output and level.
 	void goOnFrom(@NonNull PassTarget from,
 			@NonNull ShaderRenderPipeline pipeline,
-			@NonNull Sampling sampling) {
+			@NonNull Sampling sampling, @NonNull TargetFormats context) {
 		for (int slot = 0; slot < textures.length; ++slot) {
 			int before = from.has(locations[slot])
 					? from.slot(locations[slot]) : -1;
@@ -241,7 +273,9 @@ final class PassTarget {
 				for (int l = 0; l < levels(); ++l) {
 					int read = Math.min(l, from.levels() - 1);
 					device.readLevels(0, picture, read, read);
-					device.applySampling(picture, sampling);
+					device.applySampling(picture,
+							context.filters(formats[slot]) ? sampling
+									: Sampling.PASS);
 					stretchInto(pipeline, picture, slot, i, l);
 				}
 				if (mipmapped(slot)) {
@@ -274,11 +308,6 @@ final class PassTarget {
 
 	// What the pass draws into, and until swap() the frame it drew.
 	@NonNull
-	GlTexture2D drawn() {
-		return drawn(0);
-	}
-
-	@NonNull
 	GlTexture2D drawn(int location) {
 		return textures[slot(location)][current];
 	}
@@ -298,7 +327,42 @@ final class PassTarget {
 		return framebuffers[0].length;
 	}
 
-	// Before each run of a frame: at counts the levels as they are drawn,
+	// Before the first turn of a frame.
+	void begin() {
+		turn = -1;
+	}
+
+	// Before each turn of a frame, the only one of a pass in no loop. keeps:
+	// the turn before is read in its loop; alternates: its runs read one
+	// another. A free texture is one that holds neither the frame nor the
+	// turn before; without a second one the runs take turns with that of
+	// the turn before, which the first run alone reads.
+	void turn(int turn, boolean keeps, boolean alternates) {
+		this.turn = turn;
+		before = turn > 0 ? current : previous;
+		current = keeps && turn > 0 ? free(-1) : current;
+		int other = alternates ? free(current) : -1;
+		spare = alternates && other < 0 ? before : other;
+	}
+
+	private int free(int but) {
+		for (int i = 0; i < framebuffers.length; ++i) {
+			if (i != previous && i != before && i != but) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	// What the pass drew in the turn before turn, in the first turn in the
+	// frame before.
+	@NonNull
+	GlTexture2D before(int location, int turn) {
+		return textures[slot(location)][this.turn == turn ? before
+				: turn > 0 ? current : previous];
+	}
+
+	// Before each run of a turn: at counts the levels as they are drawn,
 	// run the runs of each. Runs that read one another take turns in two
 	// textures, so that every level ends in the same one: with an even
 	// number of runs its first begins in the other again.
@@ -338,9 +402,9 @@ final class PassTarget {
 	}
 
 	// What the pass itself reads between start() and finish(), one level:
-	// for the current frame what the run before drew, null before the
-	// first; else the level it draws, of its run before or, in the first,
-	// of the frame before.
+	// for the current frame what the run before drew, null before the first
+	// of a turn; else the level it draws, of its run before or, in the
+	// first, of the turn or the frame before.
 	@Nullable
 	GlTexture2D own(int unit, int location,
 			@NonNull HostDirective.Frame frame) {
@@ -349,7 +413,7 @@ final class PassTarget {
 		if (!previousFrame && ran < 0) {
 			return null;
 		}
-		var texture = textures[slot(location)][previousFrame ? previous : ran];
+		var texture = textures[slot(location)][previousFrame ? before : ran];
 		int read = previousFrame ? level : ranLevel;
 		device.readLevels(unit, texture, read, read);
 		return texture;
@@ -373,7 +437,8 @@ final class PassTarget {
 		var texels = new byte[locations.length * levels][];
 		for (int i = 0; i < texels.length; ++i) {
 			texels[i] = ShaderState.read(device, textures[i / levels]
-					[completed ? previous : current], i % levels, format);
+					[completed ? previous : current], i % levels,
+					formats[i / levels]);
 			if (texels[i] == null) {
 				return null;
 			}
@@ -383,13 +448,14 @@ final class PassTarget {
 
 	// Puts what read() gave back, mipmaps made again. False when it cannot.
 	boolean write(@NonNull byte[][] texels, boolean completed,
-			@NonNull TargetFormats formats) {
+			@NonNull TargetFormats context) {
 		int levels = levels();
 		for (int i = 0; i < texels.length; ++i) {
+			var format = formats[i / levels];
 			if (!ShaderState.write(device, textures[i / levels]
 							[completed ? previous : current], i % levels,
-					texels[i], format, formats.layout(format),
-					formats.type(format))) {
+					texels[i], format, context.layout(format),
+					context.type(format))) {
 				return false;
 			}
 		}
@@ -473,6 +539,16 @@ final class PassTarget {
 		device.bindFramebuffer(framebuffer);
 		device.setViewport(0, 0, framebuffer.getWidth(),
 				framebuffer.getHeight());
-		device.clear(GLES20.GL_COLOR_BUFFER_BIT);
+		if (!whole) {
+			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
+			return;
+		}
+		for (int slot = 0; slot < locations.length; ++slot) {
+			if (formats[slot].whole) {
+				device.clearWhole(locations[slot]);
+			} else {
+				device.clearColor(locations[slot]);
+			}
+		}
 	}
 }

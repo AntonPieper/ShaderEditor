@@ -5,7 +5,7 @@ precision mediump float;
 #endif
 
 // The folds, with no colour yet: r light, g dye, b sheen, all 0..1.
-#pragma se target scale=0.125 fps=10
+#pragma se pass scale=0.125 fps=10
 
 uniform vec2 resolution; // size of this pass's picture in pixels
 uniform float time; // seconds since load

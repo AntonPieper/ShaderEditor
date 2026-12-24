@@ -82,6 +82,8 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 
 	private static final Pattern SENTENCE_END = Pattern.compile(
 			"[.!?](?=\\s+\\p{Lu}|\\s*$)|\u3002");
+	// Of frame= in the lines that read a pass.
+	private static final String PREVIOUS = "previous";
 	private static final String ASSET = "glsl-docs.txt";
 	// A name in single quotes, as compilers quote the undeclared one.
 	private static final Pattern QUOTED = Pattern.compile(
@@ -224,6 +226,7 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		return UNIFORMS.containsKey(word) ||
 				HostDirective.MICROPHONE.equals(word) ||
 				HostDirective.SOUND.equals(word) ||
+				PREVIOUS.equals(word) ||
 				GlslWords.style(word, 0, word.length()) != Style.IDENTIFIER ||
 				!declared(word).isEmpty();
 	}
@@ -269,6 +272,10 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 					"#pragma se sound \"Song.frag\"\n" +
 							"#pragma se input sound\n" +
 							"uniform highp sampler2D samples;");
+		} else if (PREVIOUS.equals(word) && host.field(word) == null) {
+			showSource(word, R.string.docs_previous_kind,
+					R.string.docs_previous, "#pragma se input self " +
+							"frame=previous\nuniform sampler2D before;");
 		} else if (listsUses(word)) {
 			// Declared nowhere the editor knows: its Uses and Rename.
 			show(new DocsSheet.Content(word, view.getContext().getString(

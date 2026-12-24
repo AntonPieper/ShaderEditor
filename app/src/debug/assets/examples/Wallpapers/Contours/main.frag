@@ -8,7 +8,7 @@ precision mediump float;
 // cliff as on a plain: the distance to a line is the height left to climb
 // divided by how steep it is. Change first: STEP, ZOOM, SPEED.
 // It moves a third of a pixel a picture, so ten a second look smooth.
-#pragma se target fps=10
+#pragma se pass fps=10
 
 #include <noise/noise.glsl>
 
