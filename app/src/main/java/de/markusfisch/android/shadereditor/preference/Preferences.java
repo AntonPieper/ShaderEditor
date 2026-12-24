@@ -23,6 +23,7 @@ public class Preferences {
 	public static final String SAVE_BATTERY = "save_battery";
 	public static final String SORT_BY_LAST_MODIFICATION = "sort_by_last_modification";
 	static final String DRAWER_PICTURES = "drawer_pictures";
+	static final String DRAWER_BY_CHANGE = "drawer_by_change";
 	static final String EXPLORE_ORDER = "explore_order";
 	public static final String RUN_MODE = "run_mode";
 	public static final String UPDATE_DELAY = "update_delay";
@@ -349,6 +350,15 @@ public class Preferences {
 		preferences.edit().putBoolean(DRAWER_PICTURES, pictures).apply();
 	}
 
+	/** Whether the drawer lists what was changed last first, not by name. */
+	public boolean drawerByChange() {
+		return preferences.getBoolean(DRAWER_BY_CHANGE, false);
+	}
+
+	public void setDrawerByChange(boolean byChange) {
+		preferences.edit().putBoolean(DRAWER_BY_CHANGE, byChange).apply();
+	}
+
 	/** The order chosen in Explore, or null where none was. */
 	@Nullable
 	public Catalog.Order exploreOrder() {
@@ -362,11 +372,6 @@ public class Preferences {
 
 	public boolean sortByLastModification() {
 		return sortByLastModification;
-	}
-
-	public void setSortByLastModification(boolean sort) {
-		sortByLastModification = sort;
-		preferences.edit().putBoolean(SORT_BY_LAST_MODIFICATION, sort).apply();
 	}
 
 	public boolean doesRunOnChange() {

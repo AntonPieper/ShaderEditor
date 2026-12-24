@@ -2161,8 +2161,8 @@ public class NavigationDrawer implements ShaderList {
 		}
 		showChoice(anchor, R.string.nav_order_changed,
 				R.string.nav_order_name,
-				ShaderEditorApp.preferences.sortByLastModification(),
-				ShaderEditorApp.preferences::setSortByLastModification);
+				ShaderEditorApp.preferences.drawerByChange(),
+				ShaderEditorApp.preferences::setDrawerByChange);
 	}
 
 	// One of two, the first or not, for the whole drawer.

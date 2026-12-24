@@ -26,6 +26,7 @@ import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
@@ -122,7 +123,7 @@ abstract class DrawerOnScreen {
 					? holder.itemView.findViewById(R.id.navigation_name)
 					: null;
 			if (said != null && String.valueOf(said.getText())
-					.replace("\n", "").equals(name)) {
+					.replace("\n", "").equals(Naming.shown(name))) {
 				return holder.itemView;
 			}
 		}

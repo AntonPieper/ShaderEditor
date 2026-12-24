@@ -11,6 +11,7 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
+import de.markusfisch.android.shadereditor.navigation.Order;
 import de.markusfisch.android.shadereditor.navigation.Reading;
 
 public class NavigationAdapterTest {
@@ -56,7 +57,8 @@ public class NavigationAdapterTest {
 		Reading reading = Reading.started().listed(entries).again();
 		Listing listing = new Listing("many", null, false, true,
 				Listing.Bar.NEW, List.of(new Listing.Section(null,
-						reading.rows(LEVEL, "Show more", "%1$d of %2$d"))),
+						reading.rows(LEVEL, "Show more", "%1$d of %2$d",
+						Order.BY_NAME, null, Set.of()))),
 				reading.notice());
 		return Item.of(listing, LEVEL, null, null, Set.of());
 	}

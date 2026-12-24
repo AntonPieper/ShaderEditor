@@ -358,8 +358,6 @@
 	<string name="nav_undated">無日期</string>
 	<string name="nav_today">今天</string>
 	<string name="nav_in_folder">在 %s</string>
-	<string name="nav_my_folders">我的資料夾</string>
-	<string name="nav_in_no_folder">不在資料夾中</string>
 	<string name="nav_my_shaders">我的著色器</string>
 	<string name="unsaved_changes">未儲存的變更</string>
 	<string name="nav_rename">重新命名</string>
@@ -394,8 +392,6 @@
 	<string name="nav_show_files">顯示檔案</string>
 	<string name="nav_runs">執行 %1$s</string>
 	<string name="nav_manifest_invalid">無效：%1$s</string>
-	<string name="nav_default_shader">預設著色器</string>
-	<string name="nav_default_shader_line">輕觸執行</string>
 	<string name="nav_cannot_open_size">無法在此開啟 · %1$s</string>
 	<string name="nav_size_bytes">%1$s B</string>
 	<string name="nav_size_kilobytes">%1$s kB</string>

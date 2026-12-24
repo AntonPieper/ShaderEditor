@@ -20,6 +20,7 @@ import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
+import de.markusfisch.android.shadereditor.navigation.NameOrder;
 import de.markusfisch.android.shadereditor.navigation.Order;
 import de.markusfisch.android.shadereditor.navigation.Reading;
 import de.markusfisch.android.shadereditor.navigation.Readme;
@@ -52,10 +53,13 @@ public class StorageRootTest {
 
 		for (Order order : Order.values()) {
 			List<Row> rows = rest(order, entries);
-			assertEquals(withBlock("aurora", "zebra", "wave.frag", "Sketches",
-					"scratch.frag"), names(rows));
+			assertEquals(order == Order.BY_NAME
+					? withBlock("aurora", "scratch.frag", "Sketches",
+							"wave.frag", "zebra")
+					: withBlock("aurora", "Sketches", "wave.frag", "zebra",
+							"scratch.frag"), names(rows));
 			// Their place is their line, and they can be removed.
-			int at = BLOCK.size() + 3;
+			int at = names(rows).indexOf("Sketches");
 			assertEquals("Local storage", rows.get(at).detail());
 			assertEquals(Set.of(Row.Action.SHARE, Row.Action.REMOVE),
 					rows.get(at).actions());
@@ -93,7 +97,7 @@ public class StorageRootTest {
 				Reading.started().failed("no space"))) {
 			List<Listing.Section> sections = FolderListing.sections(
 					facts(TOP, Order.BY_NAME, reading, ""), Wording.AT_ZERO);
-			assertEquals(withBlock("wave.frag", "Sketches"),
+			assertEquals(withBlock("Sketches", "wave.frag"),
 					names(rows(sections)));
 		}
 	}
@@ -112,38 +116,28 @@ public class StorageRootTest {
 		}
 	}
 
-	// The first level names its groups for what is the user's, and counts
-	// what was opened from elsewhere among the folders. The examples stay
-	// a row above them.
+	// Below what stands above it the list has one heading, where its order
+	// is chosen, which counts every shader once they are read.
 	@Test
-	public void theFirstLevelNamesItsGroups() {
+	public void theFirstLevelHasOneList() {
 		List<Reading.Entry> entries = List.of(
-				new Reading.Entry("aurora", true, 5),
 				new Reading.Entry("a.frag", false, 2),
+				new Reading.Entry("aurora", true, 5),
 				new Reading.Entry("main.frag", false, 1));
 		List<Listing.Section> sections = FolderListing.sections(facts(TOP,
-				Order.CHANGED, Reading.started().listed(entries), ""), Wording.AT_ZERO);
-		assertEquals("Explore", sections.get(0).heading());
-		assertTrue(sections.get(0).listed());
-		assertEquals("My folders", sections.get(1).heading());
-		assertEquals(3, sections.get(1).count());
-		assertFalse(sections.get(1).ordered());
-		assertEquals("Not in a folder", sections.get(2).heading());
-		assertEquals(2, sections.get(2).count());
-		// A main.frag there is one shader of many.
-		assertTrue(sections.get(2).ordered());
-		assertEquals(List.of("a.frag", "main.frag"),
-				names(sections.get(2).rows()));
-
-		sections = FolderListing.sections(new FolderListing.Facts(TOP,
-				Order.CHANGED, Reading.started().listed(entries.subList(1, 3)),
-				Map.of(), null, null, null, List.of(), List.of(), null,
-				(key, name) -> null, true, Set.of(""), Set.of(), Set.of(),
-				Set.of(), Set.of(), Set.of(), BLOCK, List.of(),
-				null),
+				Order.BY_NAME, Reading.started().listed(entries), ""),
 				Wording.AT_ZERO);
 		assertEquals(2, sections.size());
+		assertEquals("Explore", sections.get(0).heading());
+		assertTrue(sections.get(0).listed());
 		assertEquals("My shaders", sections.get(1).heading());
+		assertEquals(-1, sections.get(1).count());
+		assertTrue(sections.get(1).ordered());
+		// A main.frag there is one shader of many.
+		assertEquals(List.of("a.frag", "aurora", "main.frag", "Sketches",
+				"wave.frag"), names(sections.get(1).rows()));
+		assertFalse("Main shader".equals(
+				sections.get(1).rows().get(2).detail()));
 	}
 
 	// A README that orders every file of the root hides no other folder.
@@ -155,7 +149,7 @@ public class StorageRootTest {
 				"## Mine\n- [All](fx/) What I keep\n"), Wording.AT_ZERO);
 		assertEquals(withBlock(), names(sections.get(0).rows()));
 		assertEquals("Mine", sections.get(1).heading());
-		assertEquals(List.of("wave.frag", "Sketches"),
+		assertEquals(List.of("Sketches", "wave.frag"),
 				names(sections.get(2).rows()));
 	}
 
@@ -215,7 +209,8 @@ public class StorageRootTest {
 
 	private static List<Row> rest(Order order, List<Reading.Entry> entries) {
 		List<Listing.Section> sections = FolderListing.sections(facts(TOP,
-				order, Reading.started().listed(entries), ""), Wording.AT_ZERO);
+				order, Reading.started().listed(NameOrder.sort(entries,
+						Reading.Entry::name)), ""), Wording.AT_ZERO);
 		return rows(sections);
 	}
 
@@ -234,7 +229,8 @@ public class StorageRootTest {
 			names.add(entry.name());
 		}
 		return new FolderListing.Facts(level, order, reading, Map.of(), null,
-				null, null, Readme.sections(readme, names), List.of(), null,
+				null, level.path() == null ? "main.frag" : null, Readme.sections(readme, names), List.of(),
+				null,
 				(key, name) -> null, true, Set.of(""), Set.of(), Set.of(),
 				Set.of(), Set.of(), Set.of(), BLOCK, PLACES, null);
 	}

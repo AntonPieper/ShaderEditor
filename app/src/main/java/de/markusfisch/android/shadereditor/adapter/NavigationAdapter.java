@@ -61,6 +61,7 @@ import de.markusfisch.android.shadereditor.navigation.PathText;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.navigation.Tiles;
+import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.HeldPictures;
 import de.markusfisch.android.shadereditor.widget.TilePlace;
@@ -914,7 +915,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			place.setFolder(isFolder(row));
 			place.setWide(stepping);
 			bindPicture(item, row.picture());
-			name.setName(marked(row.name(), 0));
+			// A picture is a shader without its ending, too.
+			name.setName(marked(Naming.shown(row.name()), 0));
 			name.setTextColor(color(item, R.color.navigation_row_text));
 			// A shader has nothing under its name but that it is the main
 			// one; its line is only said, or what a search found it by.

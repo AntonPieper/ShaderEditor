@@ -6,7 +6,7 @@ Keep the existing Android editor and preview styling. This is a workflow simplif
 
 ## 1. One filesystem workflow
 
-The main actions are **New**, **Open folder**, **Save**, and **Run**. The drawer is one column: the library, which is the app's own storage (the read-only **Examples** first, then the user's folders, what was opened from elsewhere, and the files), then a folder, then its files. A tap goes in, a part of the path at the top goes out; there is no tree. A path/location subtitle is enough where needed; do not introduce managed, linked, imported, virtual, or isolated project modes in the UI.
+The main actions are **New**, **Open folder**, **Save**, and **Run**. The drawer is one column: the library, which is the app's own storage (the read-only **Examples** first, then the user's folders, shaders and what was opened from elsewhere, from A to Z), then a folder. A shader and a folder that is one shader are one picture each: a tap runs it, and its files stand in the row over the code. A tap on any other folder goes in, a part of the path at the top goes out; there is no tree. A path/location subtitle is enough where needed; do not introduce managed, linked, imported, virtual, or isolated project modes in the UI.
 
 ShaderEditor publishes a `DocumentsProvider` root named **ShaderEditor** containing user-created folders, GLSL, assets, and other user documents. Other editors and Android's Files UI can open and edit those same files. Provider access does not expose the DB, preferences, draft journals, caches, or installed wallpaper snapshots.
 
@@ -33,7 +33,7 @@ Export library in Settings says that uninstalling the app deletes its shaders, t
 
 ## 3. Open and decide what runs
 
-Open folder uses `ACTION_OPEN_DOCUMENT_TREE`. It shows the folder in the drawer, listed lazily. Entering a folder, from the picker or from the drawer, starts nothing: looking is free. The shader that the one rule in SPEC 1 picks (the file last run in that folder, else a valid manifest entry, else `main.frag`) is the first row, and a tap opens and runs it. If none applies, the folder says **Nothing here runs yet. Tap a shader to open and run it.** Do not recursively scan/compile every GLSL file to guess an entry.
+Open folder uses `ACTION_OPEN_DOCUMENT_TREE`. It shows the folder in the drawer, listed lazily. Entering a folder, from the picker or from the drawer, starts nothing: looking is free. The shader that the one rule in SPEC 1 picks (a valid manifest entry, else `main.frag`) is the first of the list, and a tap opens and runs it. If none applies, the folder says **Nothing here runs yet. Tap a shader to open and run it.** Do not recursively scan/compile every GLSL file to guess an entry.
 
 **Open file** remains available through the system picker and incoming Android open/share intents. It opens the document directly as a one-file project, which is enough for a standalone shader. When the shader references another file, the diagnostic says **Open this shader's folder to load its other files**, with one **Open folder** action. That folder then opens like any other; the same document is selected in it when the provider can identify it, and otherwise the user picks it from the file list. Unsaved edits to the document carry over. There is no conversion/import wizard for this permission boundary, and no attempt to prove which granted folder a lone document belongs to.
 

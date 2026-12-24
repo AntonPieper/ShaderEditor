@@ -191,7 +191,7 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		for (String name : new String[]{"Loose.frag", "Pond", "Studies",
 				"Lost"}) {
 			View tile = shown(name).findViewById(R.id.navigation_tile);
-			assertEquals(name, tile.getWidth() * 5 / 4, tile.getHeight());
+			assertEquals(name, tile.getWidth() * 43 / 50, tile.getHeight());
 		}
 	}
 

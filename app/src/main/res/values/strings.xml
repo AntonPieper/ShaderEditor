@@ -384,8 +384,6 @@
 	<string name="nav_undated">No date</string>
 	<string name="nav_today">Today</string>
 	<string name="nav_in_folder">in %s</string>
-	<string name="nav_my_folders">My folders</string>
-	<string name="nav_in_no_folder">Not in a folder</string>
 	<string name="nav_my_shaders">My shaders</string>
 	<string name="unsaved_changes">unsaved changes</string>
 	<string name="nav_rename">Rename</string>
@@ -423,8 +421,6 @@
 	<string name="nav_show_files">Show files</string>
 	<string name="nav_runs">Runs %1$s</string>
 	<string name="nav_manifest_invalid">Not valid: %1$s</string>
-	<string name="nav_default_shader">Default shader</string>
-	<string name="nav_default_shader_line">Tap to run it</string>
 	<string name="nav_cannot_open_size">Cannot be opened here · %1$s</string>
 	<string name="nav_size_bytes">%1$s B</string>
 	<string name="nav_size_kilobytes">%1$s kB</string>

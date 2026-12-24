@@ -24,7 +24,8 @@ public class FileActionsTest {
 			List.of(new Reading.Entry("lib", true),
 					new Reading.Entry("main.frag", false),
 					new Reading.Entry("noise.png", false)), null,
-			Reading.PAGE).rows(ROOT, "more", "%1$d of %2$d");
+			Reading.PAGE).rows(ROOT, "more", "%1$d of %2$d",
+						Order.BY_NAME, null, Set.of());
 
 	@Test
 	public void aShaderFileThatDoesNotRunCanBeRun() {
@@ -107,7 +108,8 @@ public class FileActionsTest {
 			entries.add(new Reading.Entry(name, false));
 		}
 		List<Row> rows = new Reading(Reading.Phase.LISTED, entries, null,
-				Reading.PAGE).rows(ROOT, "more", "%1$d of %2$d");
+				Reading.PAGE).rows(ROOT, "more", "%1$d of %2$d",
+						Order.BY_NAME, null, Set.of());
 		List<String> names = new ArrayList<>();
 		for (Item item : FileActions.inserting(Item.of(new Listing("", null,
 				false, true, Listing.Bar.NEW, null,
@@ -139,7 +141,8 @@ public class FileActionsTest {
 						new Reading.Entry("main.frag", false),
 						new Reading.Entry("noise.png", false),
 						new Reading.Entry("shader-project.json", false)),
-				null, Reading.PAGE).rows(ROOT, "more", "%1$d of %2$d");
+				null, Reading.PAGE).rows(ROOT, "more", "%1$d of %2$d",
+						Order.BY_NAME, null, Set.of());
 		List<String> moved = new ArrayList<>();
 		for (Row row : FileActions.of(rows, null, Map.of(), true, true)) {
 			if (row.actions().contains(Row.Action.MOVE)) {

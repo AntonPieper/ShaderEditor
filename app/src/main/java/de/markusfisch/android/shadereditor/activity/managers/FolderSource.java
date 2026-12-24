@@ -36,6 +36,7 @@ import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
+import de.markusfisch.android.shadereditor.navigation.NameOrder;
 import de.markusfisch.android.shadereditor.navigation.Order;
 import de.markusfisch.android.shadereditor.navigation.PathText;
 import de.markusfisch.android.shadereditor.navigation.Reading;
@@ -158,6 +159,8 @@ final class FolderSource {
 	// The pictures of the files read, by path, and the wallpaper's file.
 	private final Map<String, byte[]> pictures = new HashMap<>();
 	private String wallpaper;
+	// The shader each folder is, if it is one, by the folder's path.
+	private final Map<String, String> mains = new HashMap<>();
 	// What the manifests of the folders say, by the folder's path.
 	private final Map<String, OpenProject.Manifest> manifests =
 			new HashMap<>();
@@ -598,7 +601,6 @@ final class FolderSource {
 		}
 		// The level as FolderListing builds it from what is known.
 		Ordered ordered = readmes.get(path);
-		ProjectPath runs = project != null ? project.defaultShader() : null;
 		List<OpenProject.Used> used = used(project);
 		// What the manifest says: what it runs, or why not.
 		OpenProject.Manifest manifest = manifests.get(path);
@@ -609,20 +611,12 @@ final class FolderSource {
 						path.isEmpty() ? 0 : path.length() + 1))
 				: context.getString(R.string.nav_manifest_invalid,
 						manifest.problem());
-		// What runs by the rule of SPEC 1 before it was built here: the
-		// root offers it as its default shader. A file that was tapped
-		// is none: its rows would come and go, and the list with them.
-		String defaultShader = opener != null && path.isEmpty() &&
-				runs != null &&
-				project.used().isEmpty() && !project.reads(runs)
-				? runs.toString()
-				: null;
 		if (readsBelow()) {
 			holdings.setOpened(folders.opened());
 		}
 		List<Listing.Section> sections = FolderListing.sections(
 				new FolderListing.Facts(in, order, reading, pictures,
-						wallpaper, manifestLine, defaultShader, ordered != null
+						wallpaper, manifestLine, mains.get(path), ordered != null
 								? ordered.sections()
 								: List.of(), used, running(),
 						this::runs, !file && writable.contains(path),
@@ -1065,7 +1059,7 @@ final class FolderSource {
 		try {
 			listings.execute(() -> {
 				OpenProject.Folder items = listed != null
-						? listed.list(folder)
+						? byName(listed.list(folder))
 						: new OpenProject.Folder(List.of(), closedFor);
 				Access access = items.problem() != null ? access() : null;
 				boolean changes = listed != null && reachable &&
@@ -1147,6 +1141,7 @@ final class FolderSource {
 						readmes.remove(path);
 					}
 					manifests.put(path, said);
+					mains.put(path, main != null ? main.toString() : null);
 					wallpaper = wallpaperFile != null
 							? wallpaperFile.toString()
 							: null;
@@ -1264,6 +1259,13 @@ final class FolderSource {
 		// the walk: the project is open now, so it begins.
 		readBelow();
 		changed.run();
+	}
+
+	@NonNull
+	private static OpenProject.Folder byName(
+			@NonNull OpenProject.Folder folder) {
+		return new OpenProject.Folder(NameOrder.sort(folder.items(),
+				item -> item.path().getFileName()), folder.problem());
 	}
 
 	private void listed(@NonNull String path,
@@ -1396,16 +1398,6 @@ final class FolderSource {
 			}
 
 			@Override
-			public String defaultShader() {
-				return context.getString(R.string.nav_default_shader);
-			}
-
-			@Override
-			public String defaultShaderLine() {
-				return context.getString(R.string.nav_default_shader_line);
-			}
-
-			@Override
 			public String changed(long time) {
 				return ChangeTimes.describe(context, time,
 						System.currentTimeMillis());
@@ -1417,16 +1409,6 @@ final class FolderSource {
 			}
 
 			@Override
-			public String myFolders() {
-				return context.getString(R.string.nav_my_folders);
-			}
-
-			@Override
-			public String inNoFolder() {
-				return context.getString(R.string.nav_in_no_folder);
-			}
-
-			@Override
 			public String myShaders() {
 				return context.getString(R.string.nav_my_shaders);
 			}
@@ -1434,11 +1416,6 @@ final class FolderSource {
 			@Override
 			public String folders() {
 				return context.getString(R.string.nav_search_folders);
-			}
-
-			@Override
-			public String shaders() {
-				return context.getString(R.string.shaders);
 			}
 
 			@Override

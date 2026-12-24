@@ -423,7 +423,7 @@ final class StepRow implements UIManager.Stepping {
 	private OpenedFrom folderOf(@NonNull OpenedFrom.Entry now) {
 		return Steps.ofFolder(now.key(), Kept.of(now.key()).known, now,
 				activity.getString(R.string.app_name),
-				!ShaderEditorApp.preferences.sortByLastModification());
+				!ShaderEditorApp.preferences.drawerByChange());
 	}
 
 	private void show() {

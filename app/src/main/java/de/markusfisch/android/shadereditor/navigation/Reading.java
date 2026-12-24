@@ -1,7 +1,6 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -91,7 +90,7 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 		return phase != Phase.STOPPED && generation == this.generation;
 	}
 
-	/** Takes the entries of the folder, folders first. */
+	/** Takes the entries of the folder, from A to Z. */
 	public Reading listed(List<Entry> entries) {
 		return listed(entries, generation);
 	}
@@ -145,34 +144,17 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 	}
 
 	/**
-	 * The rows of the folder at level, without names that start with
-	 * a dot; past the rows shown, one more row offers the rest.
+	 * The rows of the folder at level in order, main first: without names
+	 * that start with a dot and those taken, which are shown elsewhere, as
+	 * a README's sections show them. All are ordered before the first are
+	 * shown; past those, one more row offers the rest.
 	 *
-	 * @param more     what that row is called
-	 * @param shownOf  how it says how many of all rows are shown, like
-	 *                 "%1$d of %2$d"
-	 */
-	public List<Row> rows(Level level, String more, String shownOf) {
-		return rows(level, more, shownOf, null);
-	}
-
-	/**
-	 * The rows as {@link #rows(Level, String, String)}, in order when
-	 * it is not null: all of them are ordered before the first are
-	 * shown, so that the newest file is never behind Show more.
+	 * @param more    what that row is called
+	 * @param shownOf how it says how many of all rows are shown, like
+	 *                "%1$d of %2$d"
 	 */
 	public List<Row> rows(Level level, String more, String shownOf,
-			Order order) {
-		return rows(level, more, shownOf, order, Set.of());
-	}
-
-	/**
-	 * The rows as {@link #rows(Level, String, String, Order)} without
-	 * the entries named taken, which are shown elsewhere, as a README's
-	 * sections show them: pages count only the rest.
-	 */
-	public List<Row> rows(Level level, String more, String shownOf,
-			Order order, Set<String> taken) {
+			Order order, String main, Set<String> taken) {
 		List<Entry> visible = new ArrayList<>();
 		for (Entry entry : visible()) {
 			if (!taken.contains(entry.name)) {
@@ -180,36 +162,15 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 			}
 		}
 		// Ordered whole, then only the rows shown are made.
-		List<Entry> ordered = order != null
-				? order.sortEntries(visible)
-				: visible;
 		List<Row> rows = new ArrayList<>();
-		for (Entry entry : ordered.subList(0, Math.min(shown,
-				ordered.size()))) {
+		for (Entry entry : order.sort(visible, main).subList(0,
+				Math.min(shown, visible.size()))) {
 			rows.add(row(level, entry));
 		}
 		if (visible.size() > shown) {
 			rows.add(more("", more, shownOf, shown, visible.size()));
 		}
 		return rows;
-	}
-
-	/**
-	 * How many entries of each group the folder has without those named
-	 * taken, shown or not.
-	 */
-	Map<Row.Group, Integer> counts(Set<String> taken) {
-		Map<Row.Group, Integer> counts = new EnumMap<>(Row.Group.class);
-		for (Row.Group group : Row.Group.values()) {
-			counts.put(group, 0);
-		}
-		for (Entry entry : visible()) {
-			if (!taken.contains(entry.name)) {
-				Row.Group group = entry.group();
-				counts.put(group, counts.get(group) + 1);
-			}
-		}
-		return counts;
 	}
 
 	// The row that offers the rest of size rows; see rows.

@@ -800,7 +800,7 @@ final class FolderBrowser {
 		Listing listed = level.key() == null
 				? storageRoot.list()
 				: source(level.key()).at(level).list(ShaderEditorApp
-						.preferences.sortByLastModification()
+						.preferences.drawerByChange()
 						? Order.CHANGED
 						: Order.BY_NAME);
 		return git != null
@@ -835,7 +835,7 @@ final class FolderBrowser {
 						? context.getString(OtherShaders.title(
 								others.order(level)))
 						: context.getString(ShaderEditorApp.preferences
-								.sortByLastModification()
+								.drawerByChange()
 								? R.string.nav_order_changed
 								: R.string.nav_order_name)
 				: null);

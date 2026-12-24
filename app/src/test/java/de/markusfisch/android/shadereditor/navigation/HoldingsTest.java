@@ -55,9 +55,9 @@ public class HoldingsTest {
 		assertEquals(2, contents.of("Night/Walk/old").files);
 	}
 
-	// Only a name tells a shader, as the heading of its level does.
+	// Only a name tells a shader, as in the list of its level.
 	@Test
-	public void theNumberIsTheOneOfTheHeading() {
+	public void theNumberIsTheOneOfTheList() {
 		String[] names = {"a.frag", "B.FRAG", "c.glsl", "d.fs", "e.wgsl",
 				"f.png", "README.md"};
 		List<String> items = new ArrayList<>(List.of("in/"));
@@ -66,8 +66,11 @@ public class HoldingsTest {
 			items.add("in/" + name + " 1");
 			entries.add(new Reading.Entry(name, false, 1));
 		}
-		assertEquals((int) Reading.started().listed(entries).counts(Set.of())
-						.get(Row.Group.SHADER),
+		int shaders = 0;
+		for (Reading.Entry entry : entries) {
+			shaders += entry.group() == Row.Group.SHADER ? 1 : 0;
+		}
+		assertEquals(shaders,
 				read(items.toArray(new String[0])).of("in").entries.size());
 	}
 

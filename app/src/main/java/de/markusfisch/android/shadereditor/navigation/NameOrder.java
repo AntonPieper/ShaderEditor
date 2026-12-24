@@ -49,6 +49,13 @@ public final class NameOrder {
 		return sorted;
 	}
 
+	/** Whether a stands before b, as less than 0, or after it. */
+	static int compare(String a, String b) {
+		int order = Collator.getInstance().compare(padded(Naming.shown(a)),
+				padded(Naming.shown(b)));
+		return order != 0 ? order : a.compareTo(b);
+	}
+
 	// With zeros before each number, so that all are as long.
 	private static String padded(String name) {
 		StringBuilder padded = new StringBuilder();
