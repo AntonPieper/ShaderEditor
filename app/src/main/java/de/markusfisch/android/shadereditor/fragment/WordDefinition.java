@@ -6,8 +6,6 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.snackbar.Snackbar;
 
@@ -28,6 +26,7 @@ import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.tree.OneText;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.UsesSheet;
 
@@ -203,9 +202,7 @@ final class WordDefinition {
 			groups.get(groups.size() - 1).places().add(new WordPlaces.Place(
 					in, 0, place.line(), place.start(), place.code(), false));
 		}
-		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(view);
-		boolean keyboard = insets != null &&
-				insets.isVisible(WindowInsetsCompat.Type.ime());
+		boolean keyboard = SoftKeyboard.isOpen(view);
 		Context context = view.getContext();
 		sheet = new UsesSheet(context,
 				ShaderEditorApp.preferences.getFont(), place -> host.jump(

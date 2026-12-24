@@ -167,6 +167,17 @@ public class SystemBarMetrics {
 						WindowInsetsCompat.Type.ime()).bottom;
 	}
 
+	/**
+	 * Return what the navigation bar takes at the bottom of a sheet: nothing
+	 * where a keyboard covers it, as one that floats does not.
+	 */
+	public static int navigationInset(@NonNull WindowInsetsCompat insets) {
+		return insets.getInsets(WindowInsetsCompat.Type.ime()).bottom > 0
+				? 0
+				: insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+						.bottom;
+	}
+
 	private static boolean resizes(@NonNull View view) {
 		ViewGroup.LayoutParams params = view.getRootView().getLayoutParams();
 		return params instanceof WindowManager.LayoutParams window &&

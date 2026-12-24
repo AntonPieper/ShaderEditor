@@ -16,7 +16,6 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -30,6 +29,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
+import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 
 /**
  * What adding a library brings, asked before it is added: the files to
@@ -254,12 +254,9 @@ public final class LibrarySheet {
 			@NonNull String title) {
 		int bottom = inside.getPaddingBottom();
 		ViewCompat.setOnApplyWindowInsetsListener(inside, (v, insets) -> {
-			// An open keyboard covers the navigation bar.
-			int bar = insets.isVisible(WindowInsetsCompat.Type.ime()) ? 0
-					: insets.getInsets(WindowInsetsCompat.Type
-							.navigationBars()).bottom;
 			v.setPadding(v.getPaddingLeft(), v.getPaddingTop(),
-					v.getPaddingRight(), bottom + bar);
+					v.getPaddingRight(),
+					bottom + SystemBarMetrics.navigationInset(insets));
 			return insets;
 		});
 		dialog.setTitle(title);

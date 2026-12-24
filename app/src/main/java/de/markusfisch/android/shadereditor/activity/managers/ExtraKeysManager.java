@@ -2,7 +2,6 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.app.Activity;
 import android.content.Context;
-import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
@@ -389,16 +388,6 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		}
 	}
 
-	// A hardware keyboard is attached and not hidden, by the device's
-	// configuration; a cover or a dock may report one too.
-	private boolean hardwareKeyboard() {
-		Configuration config = extraKeysView.getResources()
-				.getConfiguration();
-		return config.keyboard == Configuration.KEYBOARD_QWERTY &&
-				config.hardKeyboardHidden ==
-						Configuration.HARDKEYBOARDHIDDEN_NO;
-	}
-
 	/**
 	 * Show the call being written behind the keys, which keep their
 	 * places while it fills the rest of the strip, or none for null.
@@ -698,7 +687,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		// setting has only the signs leave.
 		boolean shown = projectMode
 				? code && !over && codeShown.shown() && (keyboard ||
-						tools.hasCodeFocus() && hardwareKeyboard())
+						tools.hasCodeFocus() &&
+								SoftKeyboard.hasHardware(extraKeysView))
 				: visible && code && (keyboard ||
 						!ShaderEditorApp.preferences.autoHideExtraKeys());
 		boolean changed = shown !=
