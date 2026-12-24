@@ -345,11 +345,10 @@ public class OneFullScreenTest {
 		}
 	}
 
+	// By time, not by rounds: a shader's text is prepared on a thread of
+	// its own, which a round does not wait for.
 	private static void until(BooleanSupplier done) {
-		for (int i = 0; i < ROUNDS && !done.getAsBoolean(); ++i) {
-			round();
-		}
-		assertTrue(done.getAsBoolean());
+		Screens.until("the screen follows", done);
 	}
 
 	private static void round() {
