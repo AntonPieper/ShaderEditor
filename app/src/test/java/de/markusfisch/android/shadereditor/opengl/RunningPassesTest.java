@@ -187,7 +187,7 @@ public class RunningPassesTest {
 		var errors = new ArrayList<ProjectDiagnostic>();
 		var runtime = PlanRuntime.link(new FakeGlDevice(),
 				new PlanShader(preparation, 1f, "fix"),
-				TargetFormats.of(3, ""), errors);
+				TargetFormats.of(3, ""), () -> false, errors);
 		assertTrue(errors.toString(), runtime != null);
 		return runtime.running();
 	}

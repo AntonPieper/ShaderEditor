@@ -1,0 +1,52 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.SourceMap;
+
+// Says which programs were compiled, and which are there, by their names.
+final class ProgramCounter extends FakeGlDevice {
+	// The fragment shaders compiled, in order, those refused too.
+	final List<String> compiled = new ArrayList<>();
+	final Map<Integer, String> there = new HashMap<>();
+	// Run once a program is compiled, before the engine goes on.
+	@NonNull
+	Runnable meanwhile = () -> {
+	};
+
+	@NonNull
+	@Override
+	GlProgramBuildResult createProgram(
+			@NonNull String vertexSource,
+			@Nullable SourceMap vertexSourceMap,
+			@NonNull String fragmentSource,
+			@Nullable SourceMap fragmentSourceMap) {
+		// As a compiler refuses it.
+		var result = fragmentSource.contains("broken")
+				? GlProgramBuildResult.failure(List.of(
+						ProjectDiagnostic.error("broken")))
+				: super.createProgram(vertexSource, vertexSourceMap,
+						fragmentSource, fragmentSourceMap);
+		compiled.add(fragmentSource);
+		if (result.getProgram() != null) {
+			there.put(result.getProgram().getId(), fragmentSource);
+		}
+		meanwhile.run();
+		return result;
+	}
+
+	@Override
+	void deleteProgram(@Nullable GlProgram program) {
+		if (program != null) {
+			there.remove(program.getId());
+		}
+		super.deleteProgram(program);
+	}
+}

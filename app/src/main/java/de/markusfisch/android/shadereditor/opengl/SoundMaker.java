@@ -231,7 +231,8 @@ final class SoundMaker {
 			return;
 		}
 		var errors = new ArrayList<ProjectDiagnostic>();
-		next = PlanRuntime.link(device, offer.shader, formats, errors);
+		next = PlanRuntime.link(device, offer.shader, formats,
+				() -> false, errors);
 		if (next == null) {
 			tell(errors);
 			return;

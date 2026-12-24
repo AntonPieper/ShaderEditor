@@ -53,7 +53,7 @@ final class FakeEngine {
 		pipeline.createContextResources();
 		runtime = PlanRuntime.link(device,
 				new PlanShader(preparation, 1f, "fix", tunings, null), formats,
-				diagnostics);
+				() -> false, diagnostics);
 		if (runtime != null) {
 			runtime.loadTextures(null);
 			runtime.upload(diagnostics);

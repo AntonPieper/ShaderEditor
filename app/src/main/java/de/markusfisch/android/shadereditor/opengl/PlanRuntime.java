@@ -35,6 +35,12 @@ import de.markusfisch.android.shadereditor.project.RenderPlan.Sampling;
 // it owns its GL objects, its targets among them, and is built again
 // from the plan in a new context.
 final class PlanRuntime implements ShaderSwap.Build {
+	// Whether a newer request replaced the build being made. Not
+	// BooleanSupplier, which Android 6 does not have.
+	interface Replaced {
+		boolean now();
+	}
+
 	private final float quality;
 	@NonNull
 	private final List<Tuning> tunings;
@@ -308,12 +314,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 	}
 
 	// GL thread. Returns null and adds why, with the preparation's
-	// diagnostics, when it cannot draw.
+	// diagnostics, when it cannot draw. The driver takes its time for each
+	// pass, so replaced is asked after each: then it returns null, says
+	// nothing and leaves nothing.
 	@Nullable
 	static PlanRuntime link(
 			@NonNull GlDevice device,
 			@NonNull PlanShader shader,
 			@NonNull TargetFormats formats,
+			@NonNull Replaced replaced,
 			@NonNull List<ProjectDiagnostic> errors) {
 		var preparation = shader.preparation();
 		var plan = preparation.plan();
@@ -328,7 +337,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		var passes = new ArrayList<PlanPass>();
 		boolean linked = true;
-		for (int i = 0; i < plan.passes().size(); ++i) {
+		boolean stopped = false;
+		for (int i = 0; i < plan.passes().size() && !stopped; ++i) {
 			PlanPass pass = null;
 			try {
 				pass = PlanPass.link(device, plan, i, formats.glesVersion(),
@@ -344,14 +354,17 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			linked &= pass != null && wrong == null;
 			passes.add(pass);
+			stopped = replaced.now();
 		}
-		if (!linked) {
+		if (stopped || !linked) {
 			for (var pass : passes) {
 				if (pass != null) {
 					pass.release();
 				}
 			}
-			errors.addAll(reasons);
+			if (!stopped) {
+				errors.addAll(reasons);
+			}
 			return null;
 		}
 		var backbuffer = new boolean[passes.size()];

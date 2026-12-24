@@ -193,6 +193,15 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 		return revision;
 	}
 
+	// GL thread, while it builds. Whether it need not be finished: it is
+	// superseded, or it is what drew last and a newer one can be built now,
+	// after which take() returns it again if that fails. It stays so until
+	// the next take().
+	synchronized boolean isReplaced(@NonNull Revision<S> revision) {
+		return superseded(revision) || (pending != null &&
+				pending.number() > revision.number());
+	}
+
 	// GL thread. This revision did not build. When it is the newest
 	// request and of another picture than the one drawn, or built again
 	// after the context was lost, that one goes too and nothing draws
