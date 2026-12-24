@@ -19,6 +19,7 @@
 	<string name="update_wallpaper">Обновить обои</string>
 	<string name="set_as_wallpaper">Установить как обои</string>
 	<string name="faq">ЧаВо</string>
+	<string name="extra_keys">Доп. клавиши</string>
 	<string name="show_extra_keys">Дополнительные клавиши</string>
 	<string name="settings">Настройки</string>
 	<string name="delete_shader_title">Удалить %1$s?</string>

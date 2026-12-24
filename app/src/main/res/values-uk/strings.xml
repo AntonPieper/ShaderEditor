@@ -19,6 +19,7 @@
 	<string name="update_wallpaper">Оновити шпалери</string>
 	<string name="set_as_wallpaper">Встановити як шпалери</string>
 	<string name="faq">Часті запитання</string>
+	<string name="extra_keys">Додаткові клавіші</string>
 	<string name="show_extra_keys">Показати додаткові клавіші</string>
 	<string name="settings">Налаштування</string>
 	<string name="delete_shader_title">Видалити %1$s?</string>

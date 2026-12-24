@@ -18,6 +18,7 @@
 	<string name="update_wallpaper">更新桌布</string>
 	<string name="set_as_wallpaper">設定為桌布</string>
 	<string name="faq">常見問題 (FAQ)</string>
+	<string name="extra_keys">擴展按鍵</string>
 	<string name="show_extra_keys">顯示擴展按鍵</string>
 	<string name="settings">設定</string>
 	<string name="delete_shader_title">刪除 %1$s？</string>

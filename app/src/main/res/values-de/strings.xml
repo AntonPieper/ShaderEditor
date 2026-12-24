@@ -19,6 +19,7 @@
 	<string name="update_wallpaper">Hintergrund ändern</string>
 	<string name="set_as_wallpaper">Als Hintergrundbild</string>
 	<string name="faq">FAQ</string>
+	<string name="extra_keys">Zusatztasten</string>
 	<string name="show_extra_keys">Zusatztasten zeigen</string>
 	<string name="settings">Einstellungen</string>
 	<string name="delete_shader_title">%1$s löschen?</string>

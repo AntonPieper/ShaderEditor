@@ -193,7 +193,7 @@ Feasibility I checked in the code: the presentation step exists for every frame 
 - **What stays adjustable:** one setting, "Picture behind code", with three values (`sheet-reading-2-levels.png`): **Bright** (ceiling `#4D`: in the worst case comments 2.5, invalid characters 3.4, keywords 3.9, control-flow words 4.4 and line numbers 2.6, all below their target; for people who prefer the picture), **Balanced** (`#33`, default), **Dim** (`#1A`: comments 5.2, every other code colour 8.1 or more). A list of three, like the other settings, not a slider: each value has a known guarantee.
 - **Full screen** shows the picture untouched; the eye of a Markdown file shows the rendered page, and the limit stays.
 - **How it fits the rest:** it is the first of the two translucency levels of 6.2, and both follow one rule: fix the brightest thing that can be behind a surface's text, so that the surface's dimmest text keeps 4.5 : 1. For code the limit does it in the engine; for the bars a view colour does it.
-- **It changes on one occasion only:** the code goes from over the picture, in Full screen or while a number is tuned or controls are adjusted. Nothing else moves it: not the shader, not typing, not the drawer.
+- **It changes on one occasion only:** the code goes from over the picture, in Full screen, while the sheet is pulled up, or while a number is tuned or controls are adjusted; it goes as far as the code has faded. Nothing else moves it: not the shader, not typing, not the drawer.
 - **Line marks and selection darken, never lighten.** A light tint over the ceiling would eat the margin that comments have. The marks in 6.9 are dark tints: comments keep 4.2 on an error line and 3.8 on a warning line; on a selection text has 9.8, keywords 4.6, comments 2.9 (all computed for the worst case).
 
 ### 5.4 The syntax palette
@@ -403,6 +403,7 @@ Every changed string changes in all five languages (AGENTS 15); a rule about Eng
 ### 6.9 System bars and insets
 
 - Edge to edge on every screen, with the current API (`EdgeToEdge.enable`), not the deprecated flags in `SystemBarMetrics`.
+- **`Code` in the bar** is a tile of 52 × 32 dp (48 × 28 in landscape) with 10 dp corners over its word in 11 sp, which grows by at most 1.3, as does Shaders', so that the name keeps its room. Lit it is `colorPrimaryContainer`; hollow it has a 1.5 dp `colorOutline` and no fill, as the fill alone differs too little from the bar.
 - The code reaches up to the status bar, whose area keeps no level of its own over dimmed code; without code before the picture it gets `se_bars_ground`. Status bar icons are always light.
 - The gesture bar has no background of its own. With three-button navigation, or under the extra keys, the strip is the bar level.
 - On screens without a picture the bars are `colorSurface` with a hairline under the toolbar.

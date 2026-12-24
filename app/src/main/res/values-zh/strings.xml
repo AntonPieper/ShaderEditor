@@ -18,6 +18,7 @@
 	<string name="update_wallpaper">更新壁纸</string>
 	<string name="set_as_wallpaper">设置为新壁纸</string>
 	<string name="faq">常见问题</string>
+	<string name="extra_keys">扩展按键</string>
 	<string name="show_extra_keys">显示扩展按键</string>
 	<string name="settings">设置</string>
 	<string name="delete_shader_title">删除 %1$s？</string>

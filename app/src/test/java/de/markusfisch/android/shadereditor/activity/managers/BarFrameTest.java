@@ -295,7 +295,6 @@ public class BarFrameTest {
 		assertTrue(code.isChecked());
 		code.performClick();
 		assertFalse(code.isChecked());
-		// It fades over the shader, which goes on.
 		// Robolectric runs an animation to its end at once.
 		ValueAnimator fading = field(field(field(screen.get(), "frame"),
 				"code"), "fading");

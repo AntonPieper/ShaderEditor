@@ -4,6 +4,7 @@ import android.animation.ValueAnimator;
 import android.graphics.Color;
 import android.provider.Settings;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.animation.AccelerateDecelerateInterpolator;
 
 import androidx.annotation.NonNull;
@@ -27,7 +28,7 @@ final class CodeLayer {
 	private final EditorFragment editorFragment;
 	private final ShaderViewManager shaderViewManager;
 	private final CodeSwitch control;
-	private final View layout;
+	private final ViewGroup layout;
 	private final View statusbar;
 	private boolean shown = true;
 	// How much of it is there by its switch, and by the sheet.
@@ -37,7 +38,7 @@ final class CodeLayer {
 
 	CodeLayer(@NonNull EditorFragment editorFragment,
 			@NonNull ShaderViewManager shaderViewManager,
-			@NonNull CodeSwitch control, @NonNull View layout,
+			@NonNull CodeSwitch control, @NonNull ViewGroup layout,
 			@NonNull View statusbar) {
 		this.editorFragment = editorFragment;
 		this.shaderViewManager = shaderViewManager;
@@ -57,8 +58,15 @@ final class CodeLayer {
 			fading.cancel();
 			fading = null;
 		}
+		// Nothing is typed into code on its way out.
+		layout.setDescendantFocusability(shown
+				? ViewGroup.FOCUS_BEFORE_DESCENDANTS
+				: ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+		View focus = layout.findFocus();
 		if (shown) {
 			layout.setVisibility(View.VISIBLE);
+		} else if (focus != null) {
+			focus.clearFocus();
 		}
 		float to = shown ? 1 : 0;
 		if (!animates(layout) || !layout.isLaidOut()) {
@@ -76,7 +84,7 @@ final class CodeLayer {
 		this.there = there;
 		control.setLit(there);
 		lay();
-		if (there == 0) {
+		if (there == 0 && !shown) {
 			layout.setVisibility(View.GONE);
 		}
 	}

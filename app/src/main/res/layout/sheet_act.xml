@@ -25,7 +25,7 @@
 		android:layout_weight="1"
 		android:orientation="horizontal">
 
-		<TextView
+		<de.markusfisch.android.shadereditor.widget.WholeWordsTextView
 			android:id="@+id/act_title"
 			android:layout_width="0dp"
 			android:layout_height="wrap_content"

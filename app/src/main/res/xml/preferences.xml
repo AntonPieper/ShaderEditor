@@ -65,7 +65,7 @@
 		<androidx.preference.SwitchPreferenceCompat
 			app:iconSpaceReserved="false"
 			android:key="show_extra_keys"
-			android:title="@string/show_extra_keys"
+			android:title="@string/extra_keys"
 			android:defaultValue="true"
 			app:isPreferenceVisible="@bool/project_mode"/>
 		<androidx.preference.SwitchPreferenceCompat
