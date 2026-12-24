@@ -746,6 +746,7 @@ public final class LibraryScreen implements ShaderScreen {
 				libraryPicking.pick(key, name);
 			}
 		});
+		shaderManager.setOnNothingSharedListener(this::nothingCame);
 		// Text another app shares or opens becomes a file of the library.
 		shaderManager.setOnSharedListener(shared -> {
 			shares = true;
@@ -895,7 +896,7 @@ public final class LibraryScreen implements ShaderScreen {
 	public void onStart() {
 		// A screen made again goes on with the link the one before waited
 		// for, after what it restored was shown.
-		drawer.openLinked(null, this::linkMissing);
+		drawer.openLinked(null, this::nothingCame);
 		passes.onStart();
 		// The editor's view exists by now.
 		if (!open.hasText()) {
@@ -1076,7 +1077,7 @@ public final class LibraryScreen implements ShaderScreen {
 				intent.setAction(null);
 			}
 			return false;
-		} else if (!drawer.openLinked(id, this::linkMissing)) {
+		} else if (!drawer.openLinked(id, this::nothingCame)) {
 			return false;
 		}
 		// What was taken is not taken again when the screen is made again.
@@ -1084,8 +1085,9 @@ public final class LibraryScreen implements ShaderScreen {
 		return true;
 	}
 
-	// Nothing is open where the library would have shown its file.
-	private void linkMissing() {
+	// What the start left the screen to, a link or a text of another app,
+	// did not come: show what it would have shown without it.
+	private void nothingCame() {
 		if (!destroyed && open instanceof NothingOpen &&
 				libraryStart != null) {
 			open = nothing(OpenState.STARTING);
