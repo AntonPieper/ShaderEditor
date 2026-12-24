@@ -1,0 +1,261 @@
+package de.markusfisch.android.shadereditor.opengl;
+
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.camera.core.CameraSelector;
+import androidx.lifecycle.LifecycleOwner;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+
+import de.markusfisch.android.shadereditor.hardware.CameraListener;
+import de.markusfisch.android.shadereditor.hardware.MicInputListener;
+
+// Which of camera and microphone a paused engine keeps open.
+@RunWith(RobolectricTestRunner.class)
+public class PausedSourcesTest {
+	private static final String CAMERA = lines(
+			"#extension GL_OES_EGL_image_external : require",
+			"uniform samplerExternalOES cameraBack;",
+			"void main() { gl_FragColor = texture2D(cameraBack, vec2(0.0)); }");
+	private static final String BOTH = lines(
+			"#extension GL_OES_EGL_image_external : require",
+			"uniform samplerExternalOES cameraBack;",
+			"uniform float micAmplitude;",
+			"void main() { gl_FragColor = texture2D(cameraBack, vec2(0.0)) *",
+			"		micAmplitude; }");
+
+	private final List<Camera> cameras = new ArrayList<>();
+	private final Microphone microphone = new Microphone();
+	private final FakeGlDevice device = new FakeGlDevice();
+	private final ShaderEngine engine = new ShaderEngine(new Host(), device);
+
+	@Before
+	public void show() {
+		start();
+	}
+
+	@Test
+	public void aPauseClosesTheCameraAndPlayOpensItAgain() {
+		run(CAMERA);
+		assertEquals(1, open());
+		for (int i = 0; i < 2; ++i) {
+			pause(true);
+			assertEquals(0, open());
+		}
+		engine.step();
+		engine.drawFrame();
+		assertEquals(0, open());
+		pause(false);
+		assertEquals(1, open());
+		// The same one, so nothing is asked anew.
+		assertEquals(1, cameras.size());
+	}
+
+	@Test
+	public void aShaderThatStartsUnderAPauseOpensNothingUntilPlay()
+			throws InterruptedException {
+		run(lines("void main() { gl_FragColor = vec4(1.0); }"));
+		pause(true);
+		run(BOTH);
+		assertEquals(0, open());
+		pause(false);
+		assertEquals(1, open());
+		microphone.awaitRead();
+		assertEquals(1, microphone.opened);
+	}
+
+	@Test
+	public void aContextLostUnderAPauseOpensNothingUntilPlay() {
+		run(CAMERA);
+		pause(true);
+		engine.onContextLost();
+		start();
+		engine.drawFrame();
+		assertEquals(0, open());
+		pause(false);
+		assertEquals(1, open());
+	}
+
+	// Leaving the app under a pause and coming back: the camera's texture
+	// is new and empty, so the picture itself is kept.
+	@Test
+	public void aPausedCameraPictureComesBackWithoutTheCamera() {
+		run(CAMERA);
+		pause(true);
+		int output = device.draws.stream()
+				.filter(draw -> draw.framebuffer() != 0)
+				.reduce((first, last) -> last).get().target();
+		var pixels = new float[8 * 4 * 4];
+		for (int i = 0; i < pixels.length; ++i) {
+			pixels[i] = i % 2;
+		}
+		device.texels.put(output, pixels);
+
+		engine.keepState();
+		engine.onContextLost();
+		start();
+		int from = device.draws.size();
+		engine.drawFrame();
+
+		// Only shown, not drawn from the empty camera.
+		assertEquals(from + 1, device.draws.size());
+		var shown = device.draws.get(from);
+		assertEquals(0, shown.framebuffer());
+		assertArrayEquals(pixels, device.texels.get(
+				shown.units().values().iterator().next()), 0f);
+		assertEquals(0, open());
+	}
+
+	private void start() {
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 4);
+	}
+
+	private void run(String text) {
+		engine.setPlan(prepare("main.frag", text), 1f, "main.frag", null);
+		engine.drawFrame();
+	}
+
+	private void pause(boolean paused) {
+		engine.setPaused(paused);
+		engine.drawFrame();
+	}
+
+	private long open() {
+		return cameras.stream()
+				.filter(camera -> camera.registered && !camera.resting)
+				.count();
+	}
+
+	private static final class Camera extends CameraListener {
+		boolean registered;
+		boolean resting;
+
+		Camera() {
+			super(1, CameraSelector.LENS_FACING_BACK, 8, 4, 0,
+					RuntimeEnvironment.getApplication());
+		}
+
+		@Override
+		public void register(@NonNull LifecycleOwner owner,
+				@NonNull Runnable requestPermission) {
+			registered = true;
+		}
+
+		@Override
+		public void setResting(boolean rest) {
+			resting = rest;
+		}
+
+		@Override
+		public void unregister() {
+			registered = false;
+		}
+	}
+
+	private static final class Microphone implements MicInputListener.Opener,
+			MicInputListener.Recorder {
+		private final Semaphore reading = new Semaphore(0);
+		volatile int opened;
+
+		void awaitRead() throws InterruptedException {
+			assertTrue(reading.tryAcquire(10, TimeUnit.SECONDS));
+		}
+
+		@Override
+		public boolean allowed() {
+			return true;
+		}
+
+		@Nullable
+		@Override
+		public MicInputListener.Recorder open() {
+			++opened;
+			return this;
+		}
+
+		@Override
+		public int rate() {
+			return 48000;
+		}
+
+		@Override
+		public int window() {
+			return 1792;
+		}
+
+		// A device that has nothing more to say.
+		@Override
+		public int read(@NonNull short[] block, int count) {
+			reading.release();
+			return -1;
+		}
+
+		@Override
+		public void stop() {
+		}
+	}
+
+	private final class Host implements EngineHost {
+		@NonNull
+		@Override
+		public Context context() {
+			return RuntimeEnvironment.getApplication();
+		}
+
+		@NonNull
+		@Override
+		public CameraListener camera(int textureId, int facing, int width,
+				int height, int deviceRotation) {
+			var camera = new Camera();
+			cameras.add(camera);
+			return camera;
+		}
+
+		@NonNull
+		@Override
+		public MicInputListener.Opener microphone() {
+			return microphone;
+		}
+
+		@Override
+		public boolean onPermissionNeeded(@NonNull String permission,
+				@NonNull Runnable granted, @NonNull Runnable denied) {
+			return false;
+		}
+
+		@Override
+		public boolean onNotificationAccessNeeded() {
+			return false;
+		}
+
+		@Override
+		public LifecycleOwner cameraOwner() {
+			return () -> {
+				throw new UnsupportedOperationException();
+			};
+		}
+
+		@Override
+		public int soundRate() {
+			return 48000;
+		}
+	}
+}

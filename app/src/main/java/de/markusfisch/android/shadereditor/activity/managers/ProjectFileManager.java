@@ -198,6 +198,10 @@ public final class ProjectFileManager {
 	private OpenProject.Build build;
 	@Nullable
 	private OpenProject built;
+	// The last build handed over, and the last the engine got: the library
+	// answers only the newest.
+	private int handed;
+	private int got;
 	@Nullable
 	private ProjectPath builtEntry;
 	// Of what runs, as built; null while nothing does.
@@ -307,7 +311,7 @@ public final class ProjectFileManager {
 		int revision = document.revision();
 		project.load(path, ProjectStore.UNKNOWN, problem -> {
 			if (file == shown && document.revision() != revision) {
-				run(false, true);
+				run();
 			}
 		});
 		return true;
@@ -477,7 +481,12 @@ public final class ProjectFileManager {
 	private void show(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull Document document,
 			boolean single, boolean tapped, float quality) {
-		leave();
+		boolean stays = file != null && file.getProject() == project;
+		if (stays) {
+			// Chosen for what runs, which stays.
+			quality = file.getQuality();
+		}
+		leave(stays);
 		this.key = key;
 		ProjectFile shown = new ProjectFile(activity, project, path, single,
 				() -> holds.projects().isLibrary(key), listener);
@@ -515,10 +524,9 @@ public final class ProjectFileManager {
 		if (look()) {
 			listener.onChanged();
 		}
-		if (project != built ||
-				!Objects.equals(project.running(), builtEntry)) {
-			run();
-		}
+		// Also for a file of the same project: an edit may still wait, and
+		// the editor has to be told the lines.
+		run();
 	}
 
 	// Of the file in the editor, while its document is in memory.
@@ -556,19 +564,26 @@ public final class ProjectFileManager {
 		}
 	}
 
-	// From the text the documents have now.
+	// From the text the documents have now. A picture that nothing was
+	// changed for is left as it is.
 	public void run() {
-		run(false, false);
+		run(false);
+	}
+
+	// Also if nothing changed, the picture starts anew: the user asks for
+	// it, or a look of its start is wanted.
+	public void runAnew() {
+		ran = null;
+		run(false);
 	}
 
 	// Between states the last tuning session made, the build goes on from
 	// the picture, as the session's builds did.
 	public void runEdit() {
-		run(true, false);
+		run(true);
 	}
 
-	// returns: the app is in front again.
-	private void run(boolean edit, boolean returns) {
+	private void run(boolean edit) {
 		ProjectFile shown = file;
 		if (shown == null) {
 			return;
@@ -603,7 +618,7 @@ public final class ProjectFileManager {
 				// Another file of the project may show meanwhile.
 				if (build == prepared && file != null &&
 						file.getProject() == project) {
-					run(prepared, made, goesOn, returns);
+					run(prepared, made, goesOn);
 				}
 			});
 		});
@@ -641,7 +656,7 @@ public final class ProjectFileManager {
 	}
 
 	private void run(@NonNull OpenProject.Build prepared,
-			@NonNull Chosen made, boolean goesOn, boolean returns) {
+			@NonNull Chosen made, boolean goesOn) {
 		ProjectFile now = file;
 		OpenProject project = now.getProject();
 		// Delivered only for the texts as they are now.
@@ -649,18 +664,29 @@ public final class ProjectFileManager {
 		int language = language();
 		BuiltLines lines = prepared.lines();
 		Preparation preparation = made.preparation();
+		// What the engine was given last is of these files: going to another
+		// file and back, or typing in one that is no part of the picture,
+		// changes nothing, neither time nor passes nor a pause.
+		boolean stands = !goesOn && got == handed && preparation != null &&
+				ran != null && Objects.equals(ran.entry(), made.entry()) &&
+				unchanged(ran, made) &&
+				// Errors are listed by the report of a build.
+				project.errors() == 0;
+		Preparation given = stands ? ran.preparation() : preparation;
 		// Only for what this build reported.
 		BuiltTrees.Located located = lines == null ? null : error ->
-				engine.reported(preparation, error)
+				engine.reported(given, error)
 						? lines.located(at, error.line(), language,
 						error.isMissingSemicolon()) : null;
 		editor.setBuilt(lines != null ? lines.off(at, language) : null,
 				prepared.texts().get(at), language, located);
+		if (stands) {
+			return;
+		}
+		int number = ++handed;
 		run(runner, engine, made, prepared.nothingRuns(), now.getQuality(),
-				// What did not change goes on where it was; not a file that never
-				// drew, as one held after a crash.
-				goesOn || returns && picture != null && unchanged(ran, made) &&
-						engine.drawn(picture) != null ? picture : null, () -> {
+				goesOn ? picture : null, () -> {
+			got = number;
 			// The library answers later, and another build may be made then:
 			// that one is compared with this, which the engine has.
 			if (file != null && file.getProject() == project) {
@@ -785,6 +811,12 @@ public final class ProjectFileManager {
 
 	// As another item is shown there.
 	public void leave() {
+		leave(false);
+	}
+
+	// stays: another file of the same project comes, and what was built of
+	// it is kept.
+	private void leave(boolean stays) {
 		ProjectFile left = file;
 		if (left == null) {
 			return;
@@ -796,11 +828,13 @@ public final class ProjectFileManager {
 		file = null;
 		deciding = null;
 		stale = false;
-		setPicture(null);
-		build = null;
-		built = null;
-		builtEntry = null;
-		ran = null;
+		if (!stays) {
+			setPicture(null);
+			build = null;
+			built = null;
+			builtEntry = null;
+			ran = null;
+		}
 		++adjustAsked;
 		OpenProject project = left.getProject();
 		project.setListener(null, null);
@@ -853,7 +887,7 @@ public final class ProjectFileManager {
 			}
 			// Also what could not be saved when the app was left.
 			checked.save(false);
-			run(false, true);
+			run();
 			listener.onChanged();
 		});
 	}
