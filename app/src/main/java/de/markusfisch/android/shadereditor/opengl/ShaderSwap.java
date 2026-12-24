@@ -414,7 +414,9 @@ final class ShaderSwap<S, B extends ShaderSwap.Build> {
 		}
 	}
 
-	private synchronized boolean isSuperseded(@NonNull Revision<S> revision) {
+	// Any thread. Whether it will never draw, so its build can stop. What
+	// drew last and is made again is finished, though a newer one waits.
+	synchronized boolean isSuperseded(@NonNull Revision<S> revision) {
 		return superseded(revision);
 	}
 
