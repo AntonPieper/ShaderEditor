@@ -274,7 +274,60 @@ public class ExamplesTest {
 		}
 		// The block on the first level names the same, in the same order.
 		assertEquals(Explore.SUBJECTS, listed);
-		assertEquals(7, top.size());
+		top.removeIf(Readme::is);
+		assertEquals(6, top.size());
+	}
+
+	// Every language of the app says a line of every folder and example,
+	// with the links of the README beside it. A folder has the name its
+	// readers call it by, an example its own.
+	@Test
+	public void everyLanguageSaysWhatEnglishSays() throws IOException {
+		List<File> folders = new ArrayList<>(subjects());
+		folders.add(folder());
+		for (File dir : folders) {
+			List<String> english = links(dir, "README.md");
+			for (String language : System.getProperty("app.locales")
+					.split(",")) {
+				String name = "README." + language.replace("-r", "-") + ".md";
+				if (language.equals("en")) {
+					continue;
+				}
+				assertEquals(dir + " " + name, english, links(dir, name));
+				for (Readme.Linked entry : Readme.linked(text(
+						new File(dir, name)), Set.of(dir.list()))) {
+					assertTrue(name + " " + entry.name(),
+							entry.line() != null &&
+									entry.line().length() < 70);
+				}
+				Map<String, String> called = Readme.called(bytes(
+						new File(dir, name)), Set.of(dir.list()));
+				for (Map.Entry<String, String> entry : called.entrySet()) {
+					if (!dir.equals(folder())) {
+						assertEquals(entry.getKey(), entry.getValue());
+					}
+				}
+			}
+		}
+	}
+
+	private static byte[] bytes(File file) {
+		try {
+			return java.nio.file.Files.readAllBytes(file.toPath());
+		} catch (IOException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	private static List<String> links(File dir, String readme)
+			throws IOException {
+		List<String> links = new ArrayList<>();
+		Matcher m = Pattern.compile("(?m)^- \\[[^\\]]*]\\(([^)]*)\\)")
+				.matcher(text(new File(dir, readme)));
+		while (m.find()) {
+			links.add(m.group(1));
+		}
+		return links;
 	}
 
 	@Test

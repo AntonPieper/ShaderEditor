@@ -9,6 +9,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class ReadingTest {
@@ -79,6 +80,21 @@ public class ReadingTest {
 						new Reading.Entry("z", true))
 						.rows(ROOT, "Show more", "%1$d of %2$d",
 								"main.frag", Set.of())));
+	}
+
+	// Sorted by what is read, and still the folder it is.
+	@Test
+	public void aFolderCalledSomethingElseStandsWhereThatNameSorts() {
+		Level in = Level.folder("k", "Mine");
+		List<Row> rows = Reading.started().listed(List.of(
+				new Reading.Entry("Animals", true),
+				new Reading.Entry("Birds", true),
+				new Reading.Entry("Cats", true)))
+				.called("Mine", Map.of("Mine/Animals", "Tiere", "Birds", "x"))
+				.rows(in, "more", "%d %d", null, Set.of());
+		assertEquals(List.of("Birds", "Cats", "Tiere"), names(rows));
+		assertEquals("Mine/Animals", rows.get(2).key());
+		assertEquals("Mine/Animals", rows.get(2).enters().path());
 	}
 
 	private static List<String> names(List<Row> rows) {

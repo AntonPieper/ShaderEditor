@@ -166,7 +166,7 @@
 				android:minWidth="0dp"
 				android:paddingTop="0dp"
 				android:paddingBottom="0dp"
-				android:text="@string/passes_add_input"
+				android:text="@string/add_uniform"
 				android:textColor="?attr/colorOnSecondaryContainer"
 				android:visibility="gone" />
 

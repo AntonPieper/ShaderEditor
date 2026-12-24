@@ -2,11 +2,17 @@ package de.markusfisch.android.shadereditor.navigation;
 
 import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -24,10 +30,26 @@ import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
  * counts once, where it is first linked. A fenced code block is text, up
  * to a fence of its character at least as long as the one that opened it.
  * The examples are listed in the order of theirs; no other folder is.
+ *
+ * A README.ru.md beside it says the same in another language, and names
+ * the folders it links by the text of their links; see {@link #page} and
+ * {@link #called}.
  */
 public final class Readme {
 	/** An entry the README links, and the line it gives it, or null. */
 	public record Linked(String name, String line) {
+	}
+
+	/**
+	 * What a folder's README is to its reader: the file in their language,
+	 * its first paragraph, or null, and what it links.
+	 */
+	public record Page(String name, String intro, List<Linked> linked) {
+	}
+
+	/** Reads the first bytes of the file named name, or null. */
+	public interface Files {
+		byte[] head(String name);
 	}
 
 	/** How much of a README is read, in bytes. */
@@ -55,12 +77,156 @@ public final class Readme {
 	// The most of a paragraph that can show in three lines.
 	private static final int INTRO = 500;
 
+	// A README in a language: "README.ru.md", "README.zh-TW.md",
+	// "README.sr-Latn.md".
+	private static final Pattern TRANSLATED = Pattern.compile(
+			"(?i)readme\\.([a-z]{2})(?:[-_]([a-z]{4}))?" +
+					"(?:[-_]([a-z]{2}|\\d{3}))?\\.md");
+
+	private static final Set<String> LANGUAGES = new HashSet<>(
+			Arrays.asList(Locale.getISOLanguages()));
+
 	private Readme() {
 	}
 
-	/** Return whether name is a README's. */
+	/** Return whether name is a README's, in whatever language. */
 	public static boolean is(String name) {
+		return isPlain(name) || language(name) != null;
+	}
+
+	/** Return whether name is that of the README without a language. */
+	public static boolean isPlain(String name) {
 		return name != null && name.toLowerCase(Locale.ROOT).equals(NAME);
+	}
+
+	// The language in name, or null: README.old.md is any other file.
+	private static Locale language(String name) {
+		Matcher part = TRANSLATED.matcher(name != null ? name : "");
+		return part.matches() && LANGUAGES.contains(
+				part.group(1).toLowerCase(Locale.ROOT))
+				? new Locale.Builder().setLanguage(part.group(1))
+						.setScript(part.group(2)).setRegion(part.group(3))
+						.build()
+				: null;
+	}
+
+	/**
+	 * Those of files, the names in a folder, that are its README for
+	 * reader: the one in their language, that of their region first, then
+	 * the one without a language, which says what the first does not.
+	 */
+	public static List<String> of(Collection<String> files, Locale reader) {
+		String own = null;
+		String plain = null;
+		int best = 0;
+		// Of two that fit alike the first by name.
+		for (String file : new TreeSet<>(files)) {
+			int fits = isPlain(file) ? 0 : fits(language(file), reader);
+			if (fits > best) {
+				own = file;
+				best = fits;
+			} else if (plain == null && isPlain(file)) {
+				plain = file;
+			}
+		}
+		List<String> read = new ArrayList<>();
+		for (String file : new String[]{own, plain}) {
+			if (file != null) {
+				read.add(file);
+			}
+		}
+		return read;
+	}
+
+	// How well reader reads text in language: 3 it is of their region, 2
+	// of none, 1 of another, 0 not at all.
+	private static int fits(Locale language, Locale reader) {
+		if (language == null ||
+				!code(language).equals(code(reader)) ||
+				!script(language, reader).equals(script(reader, language))) {
+			return 0;
+		}
+		return language.getCountry().equals(reader.getCountry())
+				? 3
+				: language.getCountry().isEmpty() ? 2 : 1;
+	}
+
+	// "no" is an older code of what phones call "nb".
+	private static String code(Locale language) {
+		return language.getLanguage().equals("no")
+				? "nb"
+				: language.getLanguage();
+	}
+
+	// Chinese is written in two scripts, which its regions tell; of any
+	// other language it is that of the other where it is not said.
+	private static String script(Locale of, Locale other) {
+		return !of.getScript().isEmpty()
+				? of.getScript()
+				: !of.getLanguage().equals("zh")
+				? other.getScript()
+				: Set.of("TW", "HK", "MO").contains(of.getCountry())
+				? "Hant"
+				: "Hans";
+	}
+
+	/**
+	 * What files, as {@link #of} gives them, say of the entries named
+	 * names. The first says it, in its order; what it leaves out is said
+	 * as the README without a language says it, and comes after.
+	 *
+	 * @return null where none can be read
+	 */
+	public static Page page(List<String> files, Set<String> names,
+			Files in) {
+		Page page = null;
+		for (String file : files) {
+			byte[] bytes = in.head(file);
+			if (bytes == null) {
+				continue;
+			}
+			String text = new String(bytes, StandardCharsets.UTF_8);
+			String intro = intro(text);
+			List<Linked> linked = linked(text, names);
+			page = page == null
+					? new Page(file, intro, linked)
+					: new Page(page.name(), page.intro() != null
+							? page.intro()
+							: intro, translated(page.linked(), linked));
+		}
+		return page;
+	}
+
+	// What a translation links, a line it lacks as plain, that of the
+	// README without a language, says it; after it what only plain links.
+	static List<Linked> translated(List<Linked> own, List<Linked> plain) {
+		Map<String, String> lines = new HashMap<>();
+		for (Linked entry : plain) {
+			lines.put(entry.name(), entry.line());
+		}
+		List<Linked> all = new ArrayList<>();
+		for (Linked entry : own) {
+			String line = lines.remove(entry.name());
+			all.add(entry.line() != null
+					? entry
+					: new Linked(entry.name(), line));
+		}
+		for (Linked entry : plain) {
+			if (lines.containsKey(entry.name())) {
+				all.add(entry);
+			}
+		}
+		return all;
+	}
+
+	/**
+	 * What text, a README in a language, calls the entries of its folder
+	 * named names: the text of the link to each, by its name.
+	 */
+	public static Map<String, String> called(byte[] text, Set<String> names) {
+		Map<String, String> called = new HashMap<>();
+		linked(new String(text, StandardCharsets.UTF_8), names, called);
+		return called;
 	}
 
 	/**
@@ -68,6 +234,12 @@ public final class Readme {
 	 * the folder named names.
 	 */
 	public static List<Linked> linked(String text, Set<String> names) {
+		return linked(text, names, new HashMap<>());
+	}
+
+	// Puts the text of the link to an entry into called.
+	private static List<Linked> linked(String text, Set<String> names,
+			Map<String, String> called) {
 		List<Linked> entries = new ArrayList<>();
 		Set<String> linked = new HashSet<>();
 		String fence = null;
@@ -115,6 +287,10 @@ public final class Readme {
 			}
 			String said = rest(item.group(3));
 			entries.add(new Linked(name, said));
+			String link = words(MarkdownRender.inline(item.group(1), null));
+			if (!link.isEmpty()) {
+				called.put(name, link);
+			}
 			waiting = said == null;
 		}
 		return entries;

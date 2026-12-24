@@ -11,6 +11,7 @@ import org.junit.Test;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -25,6 +26,8 @@ public class TilesTest {
 					(proxy, method, args) ->
 							method.getName().equals("shownOf")
 									? "%1$d of %2$d"
+									: method.getName().equals("locale")
+									? Locale.US
 									: method.getName());
 
 	// Folders and shaders are one list from A to Z, then the rest; a folder

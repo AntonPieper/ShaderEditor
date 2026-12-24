@@ -164,7 +164,7 @@ public final class Explore {
 	/**
 	 * The sections of the root of Explore or of one subject as the
 	 * folders list them, with each example one shader called by its
-	 * folder, saying example under its name. The root gets its subjects
+	 * folder and saying its README's sentence. The root gets its subjects
 	 * under folders and, after them, all: every example once, by name.
 	 *
 	 * @param all      the shaders read below the root, or null while
@@ -222,7 +222,10 @@ public final class Explore {
 				? folder.main()
 				: folder.key() + "/" + ProjectManifest.MAIN;
 		byte[] png = pictures.get(main);
-		return Latest.row(new Contents.Entry(main, false, 0, folder.key()),
+		Row row = Latest.row(new Contents.Entry(main, false, 0, folder.key()),
 				png != null ? png : folder.picture().png(), null);
+		return folder.picture().said()
+				? row.says(folder.detail())
+				: row;
 	}
 }

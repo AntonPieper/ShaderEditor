@@ -95,7 +95,7 @@ public class LastOpenedTest {
 				EnumSet.noneOf(Row.Action.class)), false, false,
 				EnumSet.noneOf(Row.Mark.class), Tap.OPEN, "All 2");
 		OpenedFrom from = OpenedFrom.tapped(item, ROOT, List.of(), List.of(),
-				latest, false, "", List.of(new LastOpened("library1",
+				latest, false, "", null, List.of(new LastOpened("library1",
 						"old.frag", null, null, null, 0)));
 		assertEquals(List.of(new OpenedFrom.Entry("library1", "old.frag"),
 						new OpenedFrom.Entry("library1", "Water/new.frag")),

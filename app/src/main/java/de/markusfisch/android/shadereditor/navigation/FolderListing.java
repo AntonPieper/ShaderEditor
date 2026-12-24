@@ -150,15 +150,19 @@ public final class FolderListing {
 		Map<String, Row> named = new HashMap<>();
 		for (Row row : files(facts, words, facts.reading().rowsNamed(
 				facts.level(), linked))) {
-			named.put(row.name(), row);
+			// By the name of the file, whatever a folder is called.
+			named.put(row.key().substring(row.key().lastIndexOf('/') + 1),
+					row);
 		}
-		List<Row> rest = rest(facts, words, named.keySet());
+		Set<String> taken = new HashSet<>(named.keySet());
+		takeTranslations(facts, words, taken);
+		List<Row> rest = rest(facts, words, taken);
 		List<Row> first = new ArrayList<>();
 		for (Readme.Linked entry : facts.readme()) {
 			Row row = named.get(entry.name());
 			if (row != null) {
 				first.add(entry.line() != null
-						? withDetail(row, entry.line())
+						? row.says(entry.line())
 						: row);
 			}
 		}
@@ -328,6 +332,30 @@ public final class FolderListing {
 		return marked(dressed, facts);
 	}
 
+	// The README's other languages are no files beside it: its row stands
+	// for them. One with unsaved text stays, as no other row would say so.
+	private static void takeTranslations(Facts facts, Words words,
+			Set<String> taken) {
+		List<String> files = new ArrayList<>();
+		for (Reading.Entry entry : facts.reading().entries()) {
+			if (!entry.folder() && Readme.is(entry.name())) {
+				files.add(entry.name());
+			}
+		}
+		List<String> readmes = Readme.of(files, words.locale());
+		if (readmes.isEmpty() ||
+				!Readme.isPlain(readmes.get(readmes.size() - 1))) {
+			return;
+		}
+		String folder = facts.level().path();
+		for (String file : files) {
+			if (!Readme.isPlain(file) && !facts.unsaved().contains(
+					folder != null ? folder + "/" + file : file)) {
+				taken.add(file);
+			}
+		}
+	}
+
 	// The rows of files of the folder with their faces, lines, marks and
 	// menus.
 	private static List<Row> files(Facts facts, Words words,
@@ -348,8 +376,8 @@ public final class FolderListing {
 			if (row.kind() == Row.Kind.FOLDER) {
 				dressed.add(facts.holdings() != null
 						? facts.holdings().row(row, picture, words)
-						: framed(dressed(row, picture, false, false,
-								words.changed(row.changed()))));
+						: dressed(row, picture, false, false,
+								words.changed(row.changed())));
 				continue;
 			}
 			OpenProject.Runs known = facts.runs().of(row.key(), row.name());
@@ -372,11 +400,18 @@ public final class FolderListing {
 					? withDetail(row, words.mainShader())
 					: row);
 		}
-		return marked(FileActions.of(dressed, facts.running(),
+		List<Row> offered = FileActions.of(dressed, facts.running(),
 				runs, facts.writable(), facts.movableFolders().contains(
 						facts.level().path() != null
 								? facts.level().path()
-								: "")), facts);
+								: ""));
+		for (int i = 0; facts.holdings() == null && i < offered.size(); ++i) {
+			// Only now: its menu depends on that nothing of it is read.
+			if (offered.get(i).kind() == Row.Kind.FOLDER) {
+				offered.set(i, framed(offered.get(i)));
+			}
+		}
+		return marked(offered, facts);
 	}
 
 	private static List<Row> marked(List<Row> rows, Facts facts) {

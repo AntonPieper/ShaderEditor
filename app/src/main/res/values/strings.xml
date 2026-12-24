@@ -54,6 +54,9 @@
 	<string name="shaders">Shaders</string>
 	<string name="run_mode">Run mode</string>
 	<string name="update_delay">Update delay</string>
+	<string name="run">Run</string>
+	<string name="run_after">After %s s</string>
+	<string name="run_only_with_run">Only with Run</string>
 	<string name="text_size">Text size</string>
 	<string name="number_text_size_label">Size in sp</string>
 	<string name="font">Font</string>
@@ -265,11 +268,11 @@
 	<string name="sample_mirror_name">Mirror</string>
 	<string name="sample_mirror_rationale">Raise your right hand; it is on the right (camera)</string>
 	<string name="sample_notifications_name">Notifications</string>
-	<string name="sample_notifications_rationale">Get a notification; a dot appears (notifications)</string>
+	<string name="sample_notifications_rationale">Get a message; a dot appears (needs access)</string>
 	<string name="sample_shapes_name">Shapes</string>
 	<string name="sample_shapes_rationale">Touch the screen; the orbit moves to your finger</string>
 	<string name="sample_sound_name">Sound</string>
-	<string name="sample_sound_rationale">Make a sound; the ring swells (microphone)</string>
+	<string name="sample_sound_rationale">Make a sound; the ring swells (mic)</string>
 	<string name="sample_swirl_name">Swirl</string>
 	<string name="sample_swirl_rationale">Drag across the image; it twists where you began</string>
 	<string name="sample_texture_name">Texture</string>
@@ -384,7 +387,6 @@
 	<string name="unsaved_changes">unsaved changes</string>
 	<string name="nav_rename">Rename</string>
 	<string name="nav_move">Move…</string>
-	<string name="nav_duplicate">Duplicate</string>
 	<string name="nav_delete">Delete</string>
 	<string name="nav_no_shaders">No shaders yet</string>
 	<string name="nav_no_shaders_text">A new shader is saved here.</string>
@@ -443,8 +445,7 @@
 	<string name="nav_kind_other_language">shader in another language, not run by this app</string>
 	<string name="nav_kind_file">file</string>
 	<string name="nav_kind_cannot_open">cannot be opened here</string>
-	<string name="nav_insert_texture">Insert as texture</string>
-	<string name="nav_insert_adds">Insert as texture adds to %1$s:</string>
+	<string name="nav_insert_adds">Adds to %1$s:</string>
 	<string name="nav_insert_where">Open a shader of this folder to insert it as a texture.</string>
 	<string name="nav_insert_not_shader">%1$s is no shader: open a shader of this folder to insert this image as a texture.</string>
 	<string name="nav_insert_reads_already">%1$s reads this picture already.</string>
@@ -511,7 +512,6 @@
 	<string name="nav_cannot_change_folder">Nothing can be created in this folder</string>
 	<string name="nav_run_this_file">Run this file</string>
 	<string name="nav_new_file_here">New file here</string>
-	<string name="nav_cannot_duplicate">%1$s cannot be duplicated: %2$s</string>
 	<string name="nav_delete_folder">Everything in it is deleted too.</string>
 	<string name="nav_delete_no_undo">This cannot be undone.</string>
 	<string name="nav_used_by">%s, which runs, uses this file.</string>
@@ -584,7 +584,6 @@
 	<string name="shadertoy_import_title">Import from ShaderToy?</string>
 	<string name="shadertoy_import_message">This text is a shader from ShaderToy with its passes. Import it as a folder of its own? The text stays in this file; Undo takes it out again.</string>
 	<string name="shadertoy_import">Import</string>
-	<string name="file_runs_behind_code">Files of a folder run only behind the code. Choose another run mode in Settings.</string>
 	<string name="share_selection">Share</string>
 	<string name="selection_too_large">Too much text is selected for this</string>
 	<string name="export_library">Export library</string>
@@ -749,7 +748,6 @@
 	<string name="passes_size">%1$d × %2$d</string>
 	<string name="passes_unchanged">unchanged for %1$d s</string>
 	<string name="passes_open">Open</string>
-	<string name="passes_add_input">Add input</string>
 	<string name="passes_add_pass">Add pass</string>
 	<string name="passes_also_reads">Also reads</string>
 	<string name="passes_also_reads_all">Show all %1$d</string>

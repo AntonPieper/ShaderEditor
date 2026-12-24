@@ -54,24 +54,36 @@ public final class NameOrder {
 	 * of a level, unless that is past the page they show.
 	 */
 	static void insert(List<Row> rows, Row row) {
-		int from = 0;
-		int to = 0;
-		while (to < rows.size() && rows.get(to).group() != Row.Group.FILE) {
-			++to;
+		int end = 0;
+		while (end < rows.size() && rows.get(end).group() != Row.Group.FILE) {
+			++end;
 		}
-		int end = to;
+		int at = place(rows, end, row.name(), Row::name);
+		if (at < end || end == rows.size() ||
+				rows.get(end).kind() != Row.Kind.MORE) {
+			rows.add(at, row);
+		}
+	}
+
+	/** Puts one where it stands among sorted. */
+	static <T> void insert(List<T> sorted, T one, Of<T> of) {
+		sorted.add(place(sorted, sorted.size(), of.name(one), of), one);
+	}
+
+	// Where name goes among those before end.
+	private static <T> int place(List<T> sorted, int end, String name,
+			Of<T> of) {
+		int from = 0;
+		int to = end;
 		while (from < to) {
 			int middle = (from + to) / 2;
-			if (compare(rows.get(middle).name(), row.name()) > 0) {
+			if (compare(of.name(sorted.get(middle)), name) > 0) {
 				to = middle;
 			} else {
 				from = middle + 1;
 			}
 		}
-		if (from < end || end == rows.size() ||
-				rows.get(end).kind() != Row.Kind.MORE) {
-			rows.add(from, row);
-		}
+		return from;
 	}
 
 	private static int compare(String a, String b) {

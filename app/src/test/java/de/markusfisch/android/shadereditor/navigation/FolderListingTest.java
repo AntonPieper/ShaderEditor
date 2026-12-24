@@ -277,6 +277,43 @@ public class FolderListingTest {
 				null, null, null, Readme.linked(readme, names), used, null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), Wording.AT_ZERO);
 	}
 
+	// The row of README.md stands for its translations; alone they are
+	// files, and one with unsaved text says so.
+	@Test
+	public void translationsStandBehindTheReadme() {
+		String text = "- [B](b.frag) Tilt it";
+		assertEquals(List.of("b.frag", "README.md"), listed(list(entries(
+				"b.frag", "README.md", "README.ru.md", "README.zh-TW.md"),
+				text, List.of())));
+		assertEquals(List.of("b.frag", "README.old.md", "README.ru.md"),
+				listed(list(entries("b.frag", "README.ru.md",
+						"README.old.md"), text, List.of())));
+		List<Listing.Section> sections = FolderListing.sections(facts(
+				ROOT.enter("a"), Reading.started().listed(entries(
+						"README.md", "README.de.md", "README.ru.md")),
+				Set.of("a/README.ru.md"), Set.of(), Set.of()),
+				Wording.AT_ZERO);
+		assertEquals(List.of("README.md", "README.ru.md"), listed(sections));
+	}
+
+	// What a README says of a shader stands under it, as under a folder.
+	@Test
+	public void aSentenceStandsUnderAShaderToo() {
+		Row row = list(entries("b.frag", "README.md"),
+				"- [B](b.frag) Tilt it", List.of()).get(0).rows().get(0);
+		assertEquals("b.frag", row.name());
+		assertEquals("Tilt it", row.picture().under());
+		assertTrue(row.picture().said());
+	}
+
+	private static List<String> listed(List<Listing.Section> sections) {
+		List<String> names = new ArrayList<>();
+		for (Listing.Section section : sections) {
+			names.addAll(names(section));
+		}
+		return names;
+	}
+
 	// Unsaved text whose file is gone, also with its folder, is listed
 	// at the root, marked, whatever the root's listing holds; a folder
 	// holding a file in conflict is marked.

@@ -74,6 +74,11 @@ public final class Contents {
 		boolean lacksMain() {
 			return manifest && main == null && !library;
 		}
+
+		/** Whether it is one shader or a library, whose name code says. */
+		public boolean isNamed() {
+			return main != null || library;
+		}
 	}
 
 	private final Map<String, Folder> folders = new HashMap<>();

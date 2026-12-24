@@ -195,9 +195,12 @@ public final class Others {
 				shown.add(row);
 			}
 		}
-		return row(folder, folder.picture().with(folder.picture().under(),
+		Row.Picture face = folder.picture().with(folder.picture().under(),
 				new Row.Inside(inside.tile(), inside.known(), inside.main(),
-						shown)), detail);
+						shown));
+		return row(folder, folder.picture().said()
+				? face.says(face.under())
+				: face, detail);
 	}
 
 	/**

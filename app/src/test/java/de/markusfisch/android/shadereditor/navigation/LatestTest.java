@@ -345,7 +345,7 @@ public class LatestTest {
 				"A/b/x.frag", Set.of("A/b/x.frag")), List.of(deep, project,
 				loose));
 		assertEquals(Set.of(Row.Action.RUN, Row.Action.RENAME,
-				Row.Action.MOVE, Row.Action.DUPLICATE, Row.Action.DELETE),
+				Row.Action.MOVE, Row.Action.SAVE_COPY, Row.Action.DELETE),
 				dressed.get(0).actions());
 		assertEquals(Set.of(Row.Mark.WALLPAPER, Row.Mark.UNSAVED),
 				dressed.get(0).marks());
@@ -355,7 +355,7 @@ public class LatestTest {
 		assertEquals(Set.of(Row.Action.RUN), dressed.get(1).actions());
 		// The root was read and can be changed, its files not moved.
 		assertEquals(Set.of(Row.Action.RUN, Row.Action.RENAME,
-				Row.Action.DUPLICATE, Row.Action.DELETE),
+				Row.Action.SAVE_COPY, Row.Action.DELETE),
 				dressed.get(2).actions());
 		assertEquals(ROOT.enter("A").enter("b"),
 				Item.Place.file("abcd1234", "A/b/x.frag").level());

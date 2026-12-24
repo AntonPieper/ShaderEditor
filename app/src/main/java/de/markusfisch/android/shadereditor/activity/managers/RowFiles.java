@@ -102,7 +102,7 @@ final class RowFiles {
 			name(all);
 		}
 		Set<ProjectPath> unsaved = row.size() > 1
-				? project.unsaved()
+				? project.stuck()
 				: Collections.emptySet();
 		List<FileRow.Entry> entries = new ArrayList<>(row.size());
 		for (int i = 0; i < row.size(); ++i) {
