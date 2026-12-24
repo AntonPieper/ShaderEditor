@@ -22,7 +22,6 @@ public class Preferences {
 	public static final String WALLPAPER_SHADER = "shader";
 	public static final String SAVE_BATTERY = "save_battery";
 	public static final String SORT_BY_LAST_MODIFICATION = "sort_by_last_modification";
-	static final String DRAWER_PICTURES = "drawer_pictures";
 	static final String EXPLORE_ORDER = "explore_order";
 	public static final String RUN_MODE = "run_mode";
 	public static final String UPDATE_DELAY = "update_delay";
@@ -369,24 +368,6 @@ public class Preferences {
 		return saveBattery;
 	}
 
-	/** Whether the drawer shows pictures, as it does at first, or a list. */
-	public boolean drawerPictures() {
-		return drawerPictures(preferences);
-	}
-
-	static boolean drawerPictures(SharedPreferences preferences) {
-		return preferences.getBoolean(DRAWER_PICTURES, true);
-	}
-
-	public void setDrawerPictures(boolean pictures) {
-		setDrawerPictures(preferences, pictures);
-	}
-
-	static void setDrawerPictures(SharedPreferences preferences,
-			boolean pictures) {
-		preferences.edit().putBoolean(DRAWER_PICTURES, pictures).apply();
-	}
-
 	/** The order chosen in Explore, or null where none was. */
 	@Nullable
 	public Catalog.Order exploreOrder() {
@@ -400,11 +381,6 @@ public class Preferences {
 
 	public boolean sortByLastModification() {
 		return sortByLastModification;
-	}
-
-	public void setSortByLastModification(boolean sort) {
-		sortByLastModification = sort;
-		preferences.edit().putBoolean(SORT_BY_LAST_MODIFICATION, sort).apply();
 	}
 
 	public boolean doesRunOnChange() {

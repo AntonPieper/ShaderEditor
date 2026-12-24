@@ -23,6 +23,7 @@ import de.markusfisch.android.shadereditor.adapter.ShaderAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataRecords;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
+import de.markusfisch.android.shadereditor.navigation.NameOrder;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.Library;
@@ -201,8 +202,8 @@ final class LibraryChoice {
 				: library.settings().template();
 	}
 
-	// The files of the root, last changed first; for the wallpaper the
-	// files of every folder that run, by their paths. The choice of none
+	// The files of the root; for the wallpaper the files of every folder
+	// that run, by their paths; each from A to Z. The choice of none
 	// first where none can be chosen. Off the main thread.
 	@NonNull
 	private static Choice read(@NonNull Context context,
@@ -218,9 +219,9 @@ final class LibraryChoice {
 		}
 		int at = wallpaper ? -1 : 0;
 		Previews previews = library.previews();
-		for (Library.RootFile file : wallpaper
+		for (Library.RootFile file : NameOrder.sort(wallpaper
 				? library.runnableFiles()
-				: library.rootFiles()) {
+				: library.rootFiles(), Library.RootFile::name)) {
 			ProjectPath path = ProjectPath.parse(file.name()).value();
 			if (path == null) {
 				continue;

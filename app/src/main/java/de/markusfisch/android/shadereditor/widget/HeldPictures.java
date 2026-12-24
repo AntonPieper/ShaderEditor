@@ -29,22 +29,16 @@ public final class HeldPictures extends Drawable {
 	private final List<Bitmap> pictures;
 	private final BitmapShader[] shaders;
 	private final RectF[] places;
-	private final boolean one;
-	private final int inset;
 	private final int gap;
 	private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG |
 			Paint.FILTER_BITMAP_FLAG);
 
 	/**
 	 * @param pictures null for one not decoded yet
-	 * @param one      whether the first is the one shader the folder is
-	 * @param row      whether it is drawn in the small place of a row,
-	 *                 which has no frame of its own
 	 */
 	public HeldPictures(@NonNull Resources resources,
-			@NonNull List<Bitmap> pictures, boolean one, boolean row) {
+			@NonNull List<Bitmap> pictures) {
 		this.pictures = pictures;
-		this.one = one;
 		shaders = new BitmapShader[pictures.size()];
 		places = new RectF[shaders.length];
 		for (int i = 0; i < shaders.length; ++i) {
@@ -53,26 +47,21 @@ public final class HeldPictures extends Drawable {
 						Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
 			}
 		}
-		inset = row
-				? resources.getDimensionPixelSize(R.dimen.held_inset_row)
-				: 0;
-		gap = resources.getDimensionPixelSize(row
-				? R.dimen.held_gap_row
-				: R.dimen.tile_gap);
+		gap = resources.getDimensionPixelSize(R.dimen.tile_gap);
 	}
 
 	// Cut from the middle of each picture.
 	@Override
 	protected void onBoundsChange(@NonNull Rect bounds) {
-		int size = Math.min(bounds.width(), bounds.height()) - 2 * inset;
 		Matrix matrix = new Matrix();
 		for (int i = 0; i < shaders.length; ++i) {
 			if (shaders[i] == null) {
 				continue;
 			}
-			int[] at = Tiles.place(i, shaders.length, one, size, gap);
-			float left = bounds.left + inset + at[0];
-			float top = bounds.top + inset + at[1];
+			int[] at = Tiles.place(i, bounds.width(),
+					bounds.height(), gap);
+			float left = bounds.left + at[0];
+			float top = bounds.top + at[1];
 			places[i] = new RectF(left, top, left + at[2], top + at[3]);
 			int width = pictures.get(i).getWidth();
 			int height = pictures.get(i).getHeight();

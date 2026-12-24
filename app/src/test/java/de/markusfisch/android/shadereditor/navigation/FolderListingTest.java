@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -23,85 +24,38 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 public class FolderListingTest {
 	private static final Level ROOT = Level.root("abcd1234");
 
-	// Without a README: what it is, with how many there are.
+	// Without a README: one list, which needs no heading.
 	@Test
 	public void aFolderAsItIs() {
 		List<Listing.Section> sections = list(entries("b.frag", "a.frag"),
 				"", List.of());
 		assertEquals(1, sections.size());
-		assertEquals("Shaders", sections.get(0).heading());
-		assertEquals(2, sections.get(0).count());
+		assertNull(sections.get(0).heading());
+		assertFalse(sections.get(0).ordered());
 		assertEquals(List.of("a.frag", "b.frag"), names(sections.get(0)));
 	}
 
+	// What the examples' README links stands first, in its order and with
+	// its lines; the rest follows, in pages of its own.
 	@Test
-	public void theReadmeGivesHeadingsOrderAndLines() {
-		List<Listing.Section> sections = list(entries("a.frag", "b.frag",
-				"c.frag", "README.md"), """
-				## Start
-				- [B](b.frag) The second
-				- [A](a.frag)
-				""", List.of());
-		assertEquals("Start", sections.get(0).heading());
-		assertEquals(List.of("b.frag", "a.frag"), names(sections.get(0)));
-		assertEquals("The second", sections.get(0).rows().get(0).detail());
-		assertEquals("Shaders", sections.get(1).heading());
-		assertEquals(List.of("c.frag"), names(sections.get(1)));
-		assertNull(sections.get(2).heading());
-		assertEquals("Orders this list",
-				sections.get(2).rows().get(0).detail());
-	}
-
-	// A README that links itself appears once, where it links itself.
-	@Test
-	public void aReadmeThatLinksItselfAppearsOnce() {
-		List<Listing.Section> sections = list(entries("a.frag",
-				"README.md"), """
-				## Notes
-				- [About](README.md)
-				- [A](a.frag)
-				""", List.of());
-		assertEquals(1, sections.size());
-		assertEquals(List.of("README.md", "a.frag"), names(sections.get(0)));
-		assertEquals("Orders this list",
-				sections.get(0).rows().get(0).detail());
-	}
-
-	// Links before the first heading stand first while nothing stands
-	// above them, without a heading.
-	@Test
-	public void linksBeforeTheFirstHeadingStandFirst() {
-		List<Listing.Section> sections = list(entries("a.frag", "b.frag",
-				"c.frag"), """
-				- [C](c.frag) First of all
-				## Then
-				- [A](a.frag)
-				""", List.of());
-		assertNull(sections.get(0).heading());
-		assertEquals(List.of("c.frag"), names(sections.get(0)));
-		assertEquals("Then", sections.get(1).heading());
-		assertEquals(List.of("b.frag"), names(sections.get(2)));
-	}
-
-	// In a folder of more than a page, a linked file past the first
-	// page is in its section, and pages count only the rest.
-	@Test
-	public void linkedFilesStayInTheirSectionAcrossPages() {
-		List<String> names = new ArrayList<>();
+	public void whatTheReadmeLinksIsFirst() {
+		List<String> names = new ArrayList<>(List.of("README.md"));
 		for (int i = 0; i < 450; ++i) {
 			names.add(String.format("f%03d.frag", i));
 		}
 		List<Listing.Section> sections = list(entries(names.toArray(
 				new String[0])), """
-				## Late
-				- [Last](f449.frag)
+				- [Last](f449.frag) The last
+				- [Other](f003.frag)
 				""", List.of());
-		assertEquals(List.of("f449.frag"), names(sections.get(0)));
+		assertEquals(java.util.Arrays.asList(null, "Other files"),
+				headings(sections));
+		assertEquals(List.of("f449.frag", "f003.frag"),
+				names(sections.get(0)));
+		assertEquals("The last", sections.get(0).rows().get(0).detail());
 		List<Row> rest = sections.get(1).rows();
 		assertEquals(Reading.PAGE + 1, rest.size());
-		Row more = rest.get(rest.size() - 1);
-		assertEquals(Row.Kind.MORE, more.kind());
-		assertEquals("200 of 449", more.detail());
+		assertEquals("200 of 449", rest.get(Reading.PAGE).detail());
 	}
 
 	// A link to a file that is not there, and a second link to one that
@@ -110,52 +64,55 @@ public class FolderListingTest {
 	public void missingAndDuplicateLinksChangeNothing() {
 		List<Listing.Section> sections = list(entries("a.frag", "b.frag"),
 				"""
-				## Gone
 				- [X](gone.frag)
-				## Here
 				- [A](a.frag) first
 				- [A again](a.frag) second
 				""", List.of());
 		assertEquals(2, sections.size());
-		assertEquals("Here", sections.get(0).heading());
 		assertEquals(List.of("a.frag"), names(sections.get(0)));
 		assertEquals("first", sections.get(0).rows().get(0).detail());
 		assertEquals(List.of("b.frag"), names(sections.get(1)));
-		assertTrue(list(entries("a.frag"), "## Only\n- [X](x.frag)\n",
+		assertTrue(list(entries("a.frag"), "- [X](x.frag)\n",
 				List.of()).size() == 1);
 	}
 
-	// A folder where nothing ran yet offers what would run first; an
-	// invalid manifest says why.
+	// A folder that is one shader has it first; a manifest that cannot be
+	// read says why.
 	@Test
-	public void theDefaultShaderStandsFirstWhereNothingRanYet() {
-		List<Listing.Section> sections = FolderListing.sections(
-				new FolderListing.Facts(ROOT, Order.BY_NAME,
-						Reading.started().listed(entries("blur.frag",
-								"main.frag", "shader-project.json")),
-						Map.of(), null, "Not valid: entry is missing",
-						"main.frag", List.of(), List.of(), "main.frag",
-						(key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null),
-				Wording.AT_ZERO);
-		assertEquals("Default shader", sections.get(0).heading());
-		assertEquals("main.frag", sections.get(0).rows().get(0).name());
-		assertEquals("Tap to run it", sections.get(0).rows().get(0).detail());
-		// Under a heading, the rest has its own.
-		assertEquals("Shaders", sections.get(1).heading());
-		assertEquals(List.of("main.frag", "blur.frag"),
-				names(sections.get(1)));
+	public void theMainShaderIsFirst() {
+		List<Listing.Section> sections = sections(ROOT, entries("blur.frag",
+				"main.frag", "shader-project.json"), "main.frag",
+				"Not valid: entry is missing");
+		assertEquals(1, sections.size());
+		assertNull(sections.get(0).heading());
+		assertEquals(List.of("main.frag", "blur.frag",
+				"shader-project.json"), names(sections.get(0)));
+		assertEquals("Main shader", sections.get(0).rows().get(0).detail());
 		assertEquals("Not valid: entry is missing",
-				sections.get(2).rows().get(0).detail());
-		// Once it was built here it has a picture, and stands in its
-		// place only: the folder as it is, without a heading.
-		assertNull(FolderListing.sections(
-				new FolderListing.Facts(ROOT, Order.BY_NAME,
-						Reading.started().listed(entries("blur.frag",
-								"main.frag")),
-						Map.of("main.frag", new byte[]{1}), null, null,
-						"main.frag", List.of(), List.of(), "main.frag",
-						(key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null),
-				Wording.AT_ZERO).get(0).heading());
+				sections.get(0).rows().get(2).detail());
+	}
+
+	// Without a main shader it is a folder as any other.
+	@Test
+	public void aProjectWithoutMainListsItsFiles() {
+		assertEquals(List.of("blur.frag", "shader-project.json"),
+				names(sections(ROOT, entries("blur.frag",
+						"shader-project.json"), null, null).get(0)));
+	}
+
+	// Russian after Latin, a number by its value, big letters as small.
+	@Test
+	public void namesGoFromAToZ() {
+		assertEquals(List.of("aurora 2.frag", "Aurora 10.frag", "Zebra.frag",
+				"\u0410\u0432\u0440\u043e\u0440\u0430.frag",
+				"\u0412\u043e\u043b\u043d\u0430 2.frag",
+				"\u0412\u043e\u043b\u043d\u0430 10.frag"),
+				names(sections(ROOT, entries(
+						"\u0412\u043e\u043b\u043d\u0430 10.frag",
+						"Zebra.frag", "Aurora 10.frag",
+						"\u0410\u0432\u0440\u043e\u0440\u0430.frag",
+						"\u0412\u043e\u043b\u043d\u0430 2.frag",
+						"aurora 2.frag"), null, null).get(0)));
 	}
 
 	// A link with nothing after it takes the next line that is text as
@@ -165,7 +122,6 @@ public class FolderListingTest {
 	public void aLineBelowTheLinkIsItsLine() {
 		List<Listing.Section> sections = list(entries("a.frag", "b.frag",
 				"c.frag", "d.frag", "e.frag"), """
-				## Start
 				- [A](a.frag)
 				  Below its link
 				- [B](b.frag)
@@ -234,7 +190,6 @@ public class FolderListingTest {
 			}
 		}
 		assertEquals(1, sections.size());
-		assertNull(sections.get(0).heading());
 		Row other = sections.get(0).rows().get(2);
 		assertEquals("other.frag", other.name());
 		assertEquals(Row.Picture.Spoken.SHADER_NOT_RUN,
@@ -318,9 +273,8 @@ public class FolderListingTest {
 		for (Reading.Entry entry : entries) {
 			names.add(entry.name());
 		}
-		return FolderListing.sections(new FolderListing.Facts(ROOT,
-				Order.BY_NAME, Reading.started().listed(entries), Map.of(),
-				null, null, null, Readme.sections(readme, names), used, null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), Wording.AT_ZERO);
+		return FolderListing.sections(new FolderListing.Facts(ROOT, Reading.started().listed(sorted(entries)), Map.of(),
+				null, null, null, Readme.linked(readme, names), used, null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), Wording.AT_ZERO);
 	}
 
 	// The row of README.md stands for its translations; alone they are
@@ -340,7 +294,6 @@ public class FolderListingTest {
 				Set.of("a/README.ru.md"), Set.of(), Set.of()),
 				Wording.AT_ZERO);
 		assertEquals(List.of("README.md", "README.ru.md"), listed(sections));
-		assertEquals(2, sections.get(0).count());
 	}
 
 	// What a README says of a shader stands under it, as under a folder.
@@ -371,8 +324,8 @@ public class FolderListingTest {
 		Set<String> outside = Set.of("gone.glsl", "lib/noise.glsl");
 		Set<String> gone = Set.of("gone.glsl", "notes/scratch.glsl");
 		List<Reading.Entry> listed = List.of(
-				new Reading.Entry("main.frag", false, 1),
-				new Reading.Entry("lib", true, 1));
+				new Reading.Entry("lib", true, 1),
+				new Reading.Entry("main.frag", false, 1));
 
 		List<Listing.Section> sections = FolderListing.sections(
 				facts(ROOT, Reading.started().listed(listed), unsaved,
@@ -385,8 +338,8 @@ public class FolderListingTest {
 		assertEquals(Set.of(Row.Mark.UNSAVED, Row.Mark.CHANGED_OUTSIDE),
 				rows.get(0).marks());
 		assertEquals(Set.of(Row.Mark.UNSAVED), rows.get(1).marks());
-		assertEquals(List.of("lib"), names(sections.get(1)));
-		assertEquals(List.of("main.frag"), names(sections.get(2)));
+		assertEquals("All files", sections.get(1).heading());
+		assertEquals(List.of("lib", "main.frag"), names(sections.get(1)));
 		assertEquals(Set.of(Row.Mark.UNSAVED, Row.Mark.CHANGED_OUTSIDE),
 				sections.get(1).rows().get(0).marks());
 		// Also where the root cannot be listed.
@@ -411,7 +364,7 @@ public class FolderListingTest {
 
 	private static FolderListing.Facts facts(Level level, Reading reading,
 			Set<String> unsaved, Set<String> outside, Set<String> gone) {
-		return new FolderListing.Facts(level, Order.BY_NAME, reading,
+		return new FolderListing.Facts(level, reading,
 				Map.of(), null, null, null, List.of(), List.of(), null,
 				(key, name) -> null, true, Set.of(""), Set.of(), unsaved, outside, gone, Set.of(), List.of(), List.of(), null);
 	}
@@ -428,39 +381,33 @@ public class FolderListingTest {
 		return ProjectPath.parse(path).value();
 	}
 
-	// README links before its first heading follow the Default shader
-	// under a heading of their own, never inside its section (from a
-	// review's probe).
+	// A manifest's entry in a folder below is the main shader too, named by
+	// its path from the folder shown.
 	@Test
-	public void untitledReadmeLinksMustNotAppearUnderDefaultShader() {
-		List<Listing.Section> sections = FolderListing.sections(
-				new FolderListing.Facts(ROOT, Order.BY_NAME,
-						Reading.started().listed(entries("main.frag",
-								"b.frag")), Map.of(), null, null, "main.frag",
-						Readme.sections("- [B](b.frag)", Set.of("b.frag")),
-						List.of(), null, (key, name) -> null, true,
-						Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), Wording.AT_ZERO);
-		assertEquals("Default shader", sections.get(0).heading());
-		assertEquals(List.of("main.frag"), names(sections.get(0)));
-		assertEquals("Other files", sections.get(1).heading());
-		assertEquals("b.frag", sections.get(1).rows().get(0).name());
+	public void aNestedEntryIsAlsoTheMainShader() {
+		for (Level level : List.of(ROOT, ROOT.enter("fx"))) {
+			String at = level == ROOT ? "" : "fx/";
+			List<Row> rows = sections(level, List.of(
+					new Reading.Entry("passes", true)),
+					at + "passes/main.frag", null).get(0).rows();
+			assertEquals(at + "passes/main.frag", rows.get(0).key());
+			assertEquals("passes/main.frag", rows.get(0).name());
+			assertEquals("Main shader", rows.get(0).detail());
+			assertEquals("passes", rows.get(1).name());
+		}
 	}
 
-	// A manifest's entry in a folder below is the default shader too,
-	// named by its path from the root (from a review's probe).
-	@Test
-	public void aNestedManifestEntryIsAlsoADefaultShader() {
-		List<Listing.Section> sections = FolderListing.sections(
-				new FolderListing.Facts(ROOT, Order.BY_NAME,
-						Reading.started().listed(List.of(
-								new Reading.Entry("passes", true))),
-						Map.of(), null, null, "passes/main.frag", List.of(),
-						List.of(), null, (key, name) -> null, true,
-						Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), Wording.AT_ZERO);
-		assertEquals("Default shader", sections.get(0).heading());
-		Row row = sections.get(0).rows().get(0);
-		assertEquals("passes/main.frag", row.key());
-		assertEquals("passes/main.frag", row.name());
-		assertEquals("Tap to run it", row.detail());
+	private static List<Listing.Section> sections(Level level,
+			List<Reading.Entry> entries, String main, String manifest) {
+		return FolderListing.sections(new FolderListing.Facts(level, Reading.started().listed(sorted(entries)),
+				Map.of(), null, manifest, main, List.of(), List.of(), null,
+				(key, name) -> null, true, Set.of(""), Set.of(), Set.of(),
+				Set.of(), Set.of(), Set.of(), List.of(), List.of(), null),
+				Wording.AT_ZERO);
+	}
+
+	// As a folder's entries are taken.
+	private static List<Reading.Entry> sorted(List<Reading.Entry> entries) {
+		return NameOrder.sort(entries, Reading.Entry::name);
 	}
 }
