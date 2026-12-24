@@ -15,6 +15,7 @@ import androidx.annotation.Nullable;
 import androidx.core.os.BundleCompat;
 import androidx.core.view.OneShotPreDrawListener;
 import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
@@ -397,6 +398,31 @@ final class FolderBrowser {
 				key != null ? Level.root(key) : null,
 				EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));
+	}
+
+	/**
+	 * Scroll as far as needed to show the selected row, with its heading
+	 * when both fit, and not at all when the row is in view: pinned a third
+	 * down, a short list lost the heading above it off the top.
+	 */
+	void scrollToSelected() {
+		NavigationAdapter adapter = adapter(list);
+		int position = adapter.getSelectedPosition();
+		if (position < 0) {
+			return;
+		}
+		LinearLayoutManager layout =
+				(LinearLayoutManager) list.getLayoutManager();
+		int first = layout.findFirstCompletelyVisibleItemPosition();
+		int last = layout.findLastCompletelyVisibleItemPosition();
+		int heading = adapter.getHeadingPosition(position);
+		if (first != RecyclerView.NO_POSITION && position < first &&
+				position - heading <= last - first) {
+			layout.scrollToPositionWithOffset(heading, 0);
+		} else if (position < first || position > last) {
+			// Aligned to the nearer edge, as much as it takes.
+			layout.scrollToPosition(position);
+		}
 	}
 
 	void toTop() {

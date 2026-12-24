@@ -241,6 +241,16 @@ public final class FileTexts {
 		run(() -> histories.remove(path));
 	}
 
+	// Its history, and the texts reloads replaced that undo would lead to.
+	void forgetAll(ProjectPath path) {
+		run(() -> {
+			histories.remove(path);
+			for (Journal.Replaced replaced : journal.replaced(path)) {
+				journal.forget(path, replaced.number());
+			}
+		});
+	}
+
 	// Only if it still cannot be read.
 	void dismiss(ProjectPath path, Callback<Boolean> done) {
 		run(() -> {

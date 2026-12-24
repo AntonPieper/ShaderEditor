@@ -159,14 +159,18 @@ public class MainActivity extends AppCompatActivity {
 					}
 				});
 		boolean files = getResources().getBoolean(R.bool.project_mode);
-		frame = files
+		BarFrame bar = files
 				? new BarFrame(this, editorFragment, extraKeysManager,
 						shaderViewManager)
+				: null;
+		UIManager toolbar = files
+				? null
 				: new UIManager(this, editorFragment, extraKeysManager,
 						shaderViewManager);
+		frame = files ? bar : toolbar;
 		// The one place that decides which world this screen is in.
 		screen = files
-				? new LibraryScreen(this, editorFragment, frame,
+				? new LibraryScreen(this, editorFragment, bar,
 						shaderViewManager, extraKeysManager,
 						navigationManager, dataSource,
 						new ViewModelProvider(this, ScreenModel.FACTORY)
@@ -176,9 +180,9 @@ public class MainActivity extends AppCompatActivity {
 						shaderViewManager, navigationManager, dataSource,
 						shaderViewListener, createScreenHost());
 
-		if (frame instanceof BarFrame bar) {
+		if (files) {
 			setUp(bar, (LibraryScreen) screen);
-		} else if (frame instanceof UIManager toolbar) {
+		} else {
 			setUp(toolbar);
 		}
 

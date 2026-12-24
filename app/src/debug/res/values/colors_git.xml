@@ -7,4 +7,7 @@
 	<color name="git_there_lines">#c709423c</color>
 	<color name="git_there_end">#74d3bd</color>
 	<color name="git_on_there_band">#dcf7f0</color>
+	<!-- Behind and under the words a side changed. -->
+	<color name="git_word">#61000000</color>
+	<color name="git_phone_word">#b9a5ff</color>
 </resources>
