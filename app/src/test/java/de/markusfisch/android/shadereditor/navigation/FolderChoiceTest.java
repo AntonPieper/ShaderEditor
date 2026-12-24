@@ -253,7 +253,7 @@ public class FolderChoiceTest {
 		List<Row> rows = new ArrayList<>();
 		for (Row row : Reading.started().listed(entries).rows(level, "More",
 				"%1$d of %2$d",
-				Order.BY_NAME, null, Set.of())) {
+				null, Set.of())) {
 			rows.add(new Row(row.key(), row.kind(), row.picture(), row.name(),
 					null, 1, row.enters(), row.marks(),
 					EnumSet.of(Row.Action.RENAME)));

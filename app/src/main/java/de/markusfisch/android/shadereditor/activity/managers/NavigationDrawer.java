@@ -491,7 +491,7 @@ public class NavigationDrawer implements ShaderList {
 		clearSystemBars(activity);
 
 		menu = drawer.findViewById(R.id.navigation_menu);
-		menu.setOnClickListener(v -> showLookMenu());
+		menu.setOnClickListener(v -> showLevelMenu());
 		refresh = drawer.findViewById(R.id.navigation_refresh);
 		refresh.setOnRefreshListener(this::reload);
 		// The list shown is inside a frame, which never scrolls itself.
@@ -1116,7 +1116,7 @@ public class NavigationDrawer implements ShaderList {
 			}
 
 			@Override
-			public boolean choosesLook() {
+			public boolean showsPictures() {
 				return true;
 			}
 
@@ -2156,37 +2156,30 @@ public class NavigationDrawer implements ShaderList {
 		return browser.list().canScrollVertically(-1);
 	}
 
-	// Pictures or a list, and apart from that Reload, on every level; in
-	// "On this phone" what removes all of it.
-	private void showLookMenu() {
+	// Reload on every level; in "On this phone" what removes all of it.
+	private void showLevelMenu() {
 		Level level = browser.level();
 		if (others == null || !others.areIn(level) ||
 				!Explore.KEPT.equals(Explore.below(level.path()))) {
-			showLookMenu(List.of());
+			showLevelMenu(List.of());
 			return;
 		}
 		others.onPhone(held -> {
 			if (!destroyed) {
-				showLookMenu(held);
+				showLevelMenu(held);
 			}
 		});
 	}
 
-	private void showLookMenu(@NonNull List<CommunityShaders.Versions> held) {
+	private void showLevelMenu(@NonNull List<CommunityShaders.Versions> held) {
 		PopupMenu popup = new PopupMenu(drawer.getContext(), menu,
 				Gravity.END);
 		Menu items = popup.getMenu();
 		MenuCompat.setGroupDividerEnabled(items, true);
 		if (git != null) {
-			// Above the choice, set apart from it.
+			// Above the rest, set apart from it.
 			git.addPull(items, null, browser.level());
 		}
-		boolean pictures = ShaderEditorApp.preferences.drawerPictures();
-		items.add(1, R.string.nav_pictures, Menu.NONE, R.string.nav_pictures)
-				.setChecked(pictures);
-		items.add(1, R.string.nav_list, Menu.NONE, R.string.nav_list)
-				.setChecked(!pictures);
-		items.setGroupCheckable(1, true, true);
 		items.add(2, R.string.nav_reload, Menu.NONE, R.string.nav_reload);
 		for (CommunityShaders.Versions one : held) {
 			if (!one.changed() && !isOpenVersion(one.shader())) {
@@ -2198,13 +2191,9 @@ public class NavigationDrawer implements ShaderList {
 		popup.setOnMenuItemClickListener(item -> {
 			if (item.getItemId() == R.string.nav_remove_all) {
 				removeAll(held);
-			} else if (item.getItemId() == R.string.nav_reload) {
+			} else {
 				refresh.setRefreshing(true);
 				reload();
-			} else {
-				ShaderEditorApp.preferences.setDrawerPictures(
-						item.getItemId() == R.string.nav_pictures);
-				browser.refresh();
 			}
 			return true;
 		});
@@ -2233,32 +2222,19 @@ public class NavigationDrawer implements ShaderList {
 		refresh.setRefreshing(false);
 	}
 
+	// Only Explore has more than one order.
 	private void showOrderMenu(@NonNull View anchor) {
-		if (others != null && others.areIn(browser.level())) {
-			List<Catalog.Order> orders = others.orders();
-			int[] titles = new int[orders.size()];
-			for (int i = 0; i < titles.length; ++i) {
-				titles[i] = OtherShaders.title(orders.get(i));
-			}
-			showChoice(anchor, titles, orders.indexOf(others.order(browser.level())),
-					chosen -> {
-						ShaderEditorApp.preferences.setExploreOrder(
-								orders.get(chosen));
-						others.look(true);
-					});
-			return;
+		List<Catalog.Order> orders = others.orders();
+		int[] titles = new int[orders.size()];
+		for (int i = 0; i < titles.length; ++i) {
+			titles[i] = OtherShaders.title(orders.get(i));
 		}
-		showChoice(anchor, R.string.nav_order_changed,
-				R.string.nav_order_name,
-				ShaderEditorApp.preferences.drawerByChange(),
-				ShaderEditorApp.preferences::setDrawerByChange);
-	}
-
-	// One of two, the first or not, for the whole drawer.
-	private void showChoice(@NonNull View anchor, int first, int second,
-			boolean isFirst, @NonNull Consumer<Boolean> chosen) {
-		showChoice(anchor, new int[]{first, second}, isFirst ? 0 : 1,
-				index -> chosen.accept(index == 0));
+		showChoice(anchor, titles, orders.indexOf(others.order(browser.level())),
+				chosen -> {
+					ShaderEditorApp.preferences.setExploreOrder(
+							orders.get(chosen));
+					others.look(true);
+				});
 	}
 
 	// One of titles, by its index.

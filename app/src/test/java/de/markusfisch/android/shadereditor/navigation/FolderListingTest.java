@@ -35,73 +35,27 @@ public class FolderListingTest {
 		assertEquals(List.of("a.frag", "b.frag"), names(sections.get(0)));
 	}
 
+	// What the examples' README links stands first, in its order and with
+	// its lines; the rest follows, in pages of its own.
 	@Test
-	public void theReadmeGivesHeadingsOrderAndLines() {
-		List<Listing.Section> sections = list(entries("a.frag", "b.frag",
-				"c.frag", "README.md"), """
-				## Start
-				- [B](b.frag) The second
-				- [A](a.frag)
-				""", List.of());
-		assertEquals("Start", sections.get(0).heading());
-		assertEquals(List.of("b.frag", "a.frag"), names(sections.get(0)));
-		assertEquals("The second", sections.get(0).rows().get(0).detail());
-		assertEquals("Other files", sections.get(1).heading());
-		assertEquals(List.of("c.frag", "README.md"), names(sections.get(1)));
-		assertEquals("Orders this list",
-				sections.get(1).rows().get(1).detail());
-	}
-
-	// A README that links itself appears once, where it links itself.
-	@Test
-	public void aReadmeThatLinksItselfAppearsOnce() {
-		List<Listing.Section> sections = list(entries("a.frag",
-				"README.md"), """
-				## Notes
-				- [About](README.md)
-				- [A](a.frag)
-				""", List.of());
-		assertEquals(1, sections.size());
-		assertEquals(List.of("README.md", "a.frag"), names(sections.get(0)));
-		assertEquals("Orders this list",
-				sections.get(0).rows().get(0).detail());
-	}
-
-	// Links before the first heading stand first while nothing stands
-	// above them, without a heading.
-	@Test
-	public void linksBeforeTheFirstHeadingStandFirst() {
-		List<Listing.Section> sections = list(entries("a.frag", "b.frag",
-				"c.frag"), """
-				- [C](c.frag) First of all
-				## Then
-				- [A](a.frag)
-				""", List.of());
-		assertNull(sections.get(0).heading());
-		assertEquals(List.of("c.frag"), names(sections.get(0)));
-		assertEquals("Then", sections.get(1).heading());
-		assertEquals(List.of("b.frag"), names(sections.get(2)));
-	}
-
-	// In a folder of more than a page, a linked file past the first
-	// page is in its section, and pages count only the rest.
-	@Test
-	public void linkedFilesStayInTheirSectionAcrossPages() {
-		List<String> names = new ArrayList<>();
+	public void whatTheReadmeLinksIsFirst() {
+		List<String> names = new ArrayList<>(List.of("README.md"));
 		for (int i = 0; i < 450; ++i) {
 			names.add(String.format("f%03d.frag", i));
 		}
 		List<Listing.Section> sections = list(entries(names.toArray(
 				new String[0])), """
-				## Late
-				- [Last](f449.frag)
+				- [Last](f449.frag) The last
+				- [Other](f003.frag)
 				""", List.of());
-		assertEquals(List.of("f449.frag"), names(sections.get(0)));
+		assertEquals(java.util.Arrays.asList(null, "Other files"),
+				headings(sections));
+		assertEquals(List.of("f449.frag", "f003.frag"),
+				names(sections.get(0)));
+		assertEquals("The last", sections.get(0).rows().get(0).detail());
 		List<Row> rest = sections.get(1).rows();
 		assertEquals(Reading.PAGE + 1, rest.size());
-		Row more = rest.get(rest.size() - 1);
-		assertEquals(Row.Kind.MORE, more.kind());
-		assertEquals("200 of 449", more.detail());
+		assertEquals("200 of 449", rest.get(Reading.PAGE).detail());
 	}
 
 	// A link to a file that is not there, and a second link to one that
@@ -110,18 +64,15 @@ public class FolderListingTest {
 	public void missingAndDuplicateLinksChangeNothing() {
 		List<Listing.Section> sections = list(entries("a.frag", "b.frag"),
 				"""
-				## Gone
 				- [X](gone.frag)
-				## Here
 				- [A](a.frag) first
 				- [A again](a.frag) second
 				""", List.of());
 		assertEquals(2, sections.size());
-		assertEquals("Here", sections.get(0).heading());
 		assertEquals(List.of("a.frag"), names(sections.get(0)));
 		assertEquals("first", sections.get(0).rows().get(0).detail());
 		assertEquals(List.of("b.frag"), names(sections.get(1)));
-		assertTrue(list(entries("a.frag"), "## Only\n- [X](x.frag)\n",
+		assertTrue(list(entries("a.frag"), "- [X](x.frag)\n",
 				List.of()).size() == 1);
 	}
 
@@ -171,7 +122,6 @@ public class FolderListingTest {
 	public void aLineBelowTheLinkIsItsLine() {
 		List<Listing.Section> sections = list(entries("a.frag", "b.frag",
 				"c.frag", "d.frag", "e.frag"), """
-				## Start
 				- [A](a.frag)
 				  Below its link
 				- [B](b.frag)
@@ -323,9 +273,8 @@ public class FolderListingTest {
 		for (Reading.Entry entry : entries) {
 			names.add(entry.name());
 		}
-		return FolderListing.sections(new FolderListing.Facts(ROOT,
-				Order.BY_NAME, Reading.started().listed(sorted(entries)), Map.of(),
-				null, null, null, Readme.sections(readme, names), used, null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), Wording.AT_ZERO);
+		return FolderListing.sections(new FolderListing.Facts(ROOT, Reading.started().listed(sorted(entries)), Map.of(),
+				null, null, null, Readme.linked(readme, names), used, null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), Wording.AT_ZERO);
 	}
 
 	// Unsaved text whose file is gone, also with its folder, is listed
@@ -378,7 +327,7 @@ public class FolderListingTest {
 
 	private static FolderListing.Facts facts(Level level, Reading reading,
 			Set<String> unsaved, Set<String> outside, Set<String> gone) {
-		return new FolderListing.Facts(level, Order.BY_NAME, reading,
+		return new FolderListing.Facts(level, reading,
 				Map.of(), null, null, null, List.of(), List.of(), null,
 				(key, name) -> null, true, Set.of(""), Set.of(), unsaved, outside, gone, Set.of(), List.of(), List.of(), null);
 	}
@@ -413,8 +362,7 @@ public class FolderListingTest {
 
 	private static List<Listing.Section> sections(Level level,
 			List<Reading.Entry> entries, String main, String manifest) {
-		return FolderListing.sections(new FolderListing.Facts(level,
-				Order.BY_NAME, Reading.started().listed(sorted(entries)),
+		return FolderListing.sections(new FolderListing.Facts(level, Reading.started().listed(sorted(entries)),
 				Map.of(), null, manifest, main, List.of(), List.of(), null,
 				(key, name) -> null, true, Set.of(""), Set.of(), Set.of(),
 				Set.of(), Set.of(), Set.of(), List.of(), List.of(), null),

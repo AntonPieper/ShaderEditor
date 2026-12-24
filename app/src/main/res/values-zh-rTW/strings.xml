@@ -301,7 +301,6 @@
 	<string name="nav_running">執行中</string>
 	<string name="nav_all_files">所有檔案</string>
 	<string name="nav_other_files">其他檔案</string>
-	<string name="nav_readme_orders">決定此清單的順序</string>
 	<string name="nav_read_readme">閱讀 README</string>
 	<string name="nav_role_first_frame">%1$s 的第一個影格</string>
 	<string name="nav_role_include">被 %1$s 引用</string>
@@ -327,7 +326,6 @@
 	<string name="nav_search_hint">搜尋</string>
 	<string name="nav_explore_all">全部</string>
 	<string name="nav_explore_wallpaper">其中任何一個都可以作為你的動態桌布。</string>
-	<string name="nav_order_changed">最近修改</string>
 	<string name="nav_order_name">依名稱</string>
 	<string name="nav_order_liked">最受喜愛</string>
 	<string name="nav_order_newest">最新</string>
@@ -347,8 +345,6 @@
 	<string name="nav_other_too_large">%s 太大，無法開啟</string>
 	<string name="nav_other_storage">無法保存 %s：儲存空間已滿</string>
 	<string name="nav_other_failed">目前無法載入 %s</string>
-	<string name="nav_pictures">圖片</string>
-	<string name="nav_list">清單</string>
 	<string name="nav_recent">最近開啟</string>
 	<string name="nav_all_link">全部 %d</string>
 	<string name="nav_all_link_spoken">%s 個著色器</string>

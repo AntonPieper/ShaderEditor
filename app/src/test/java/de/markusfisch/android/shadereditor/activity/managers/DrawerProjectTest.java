@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
 import android.app.Application;
@@ -106,26 +107,50 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		water();
 		file("Water/Pond/deep/noise.glsl", "", 3);
 		file("Water/Pond/README.md", "# Pond", 3);
-		for (boolean pictures : new boolean[]{true, false}) {
-			ShaderEditorApp.preferences.setDrawerPictures(pictures);
-			enter("Water");
-			assertEquals(List.of("Glow", "Lost", "Pond", "Studies"),
-					names());
-			shown("Pond").performClick();
-			work();
-			assertEquals("Water/Pond/wide.frag", open());
-			assertEquals(List.of("*wide.frag", "waves.frag", "noise.glsl",
-					"README.md", "shader-project.json"), row());
-			enter("Water");
-			shown("Glow").performClick();
-			work();
-			assertEquals("Water/Glow/main.frag", open());
-			assertEquals(List.of("*main.frag"), row());
-			enter("Water");
-			shown("Studies").performClick();
-			work();
-			assertEquals("Water/Studies", browser.level().path());
-		}
+		enter("Water");
+		assertEquals(List.of("Glow", "Lost", "Pond", "Studies"),
+				names());
+		shown("Pond").performClick();
+		work();
+		assertEquals("Water/Pond/wide.frag", open());
+		assertEquals(List.of("*wide.frag", "waves.frag", "noise.glsl",
+				"README.md", "shader-project.json"), row());
+		enter("Water");
+		shown("Glow").performClick();
+		work();
+		assertEquals("Water/Glow/main.frag", open());
+		assertEquals(List.of("*main.frag"), row());
+		enter("Water");
+		shown("Studies").performClick();
+		work();
+		assertEquals("Water/Studies", browser.level().path());
+	}
+
+	// What a README links orders no folder of mine, but it says its first
+	// words over the list, and a look or an order chosen before is gone.
+	@Test
+	public void mineIsAlwaysPicturesFromAToZ() throws IOException {
+		start();
+		ShaderEditorApp.preferences.getSharedPreferences().edit()
+				.putBoolean("drawer_pictures", false).commit();
+		file("Air/Wind 10.frag", TEXT, 1);
+		file("Air/Wind 2.frag", TEXT, 5);
+		file("Air/Storm/main.frag", TEXT, 9);
+		file("Air/README.md", """
+				What moves.
+
+				## Best
+				- [Two](Wind%202.frag) The best
+				""", 2);
+		enter("Air");
+		assertEquals(List.of("Storm", "Wind 2.frag", "Wind 10.frag",
+				"README.md"), names());
+		assertEquals(1, browser.listing().sections().size());
+		assertNull(browser.listing().sections().get(0).heading());
+		assertEquals("What moves.", browser.listing().intro().text());
+		assertNotNull(shown("Wind 2.frag").findViewById(
+				R.id.navigation_tile));
+		shown("README.md");
 	}
 
 	// To rename one, or to delete it.

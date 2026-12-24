@@ -325,7 +325,6 @@
 	<string name="nav_running">Läuft</string>
 	<string name="nav_all_files">Alle Dateien</string>
 	<string name="nav_other_files">Andere Dateien</string>
-	<string name="nav_readme_orders">Ordnet diese Liste</string>
 	<string name="nav_read_readme">README lesen</string>
 	<string name="nav_role_first_frame">Erster Frame von %1$s</string>
 	<string name="nav_role_include">Eingebunden von %1$s</string>
@@ -352,7 +351,6 @@
 	<string name="nav_search_hint">Suchen</string>
 	<string name="nav_explore_all">Alle</string>
 	<string name="nav_explore_wallpaper">Jeder davon kann dein Live-Hintergrund sein.</string>
-	<string name="nav_order_changed">Zuletzt geändert</string>
 	<string name="nav_order_name">Nach Name</string>
 	<string name="nav_order_liked">Beliebteste</string>
 	<string name="nav_order_newest">Neueste</string>
@@ -372,8 +370,6 @@
 	<string name="nav_other_too_large">%s ist zum Öffnen zu groß</string>
 	<string name="nav_other_storage">%s ließ sich nicht behalten: Der Speicher ist voll</string>
 	<string name="nav_other_failed">%s lässt sich gerade nicht laden</string>
-	<string name="nav_pictures">Bilder</string>
-	<string name="nav_list">Liste</string>
 	<string name="nav_recent">Zuletzt geöffnet</string>
 	<string name="nav_all_link">Alle %d</string>
 	<string name="nav_all_link_spoken">%s Shader</string>

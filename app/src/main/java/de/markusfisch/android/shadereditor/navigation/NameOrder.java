@@ -49,8 +49,32 @@ public final class NameOrder {
 		return sorted;
 	}
 
-	/** Whether a stands before b, as less than 0, or after it. */
-	static int compare(String a, String b) {
+	/**
+	 * Puts row, a folder from elsewhere, where it stands among rows, those
+	 * of a level, unless that is past the page they show.
+	 */
+	static void insert(List<Row> rows, Row row) {
+		int from = 0;
+		int to = 0;
+		while (to < rows.size() && rows.get(to).group() != Row.Group.FILE) {
+			++to;
+		}
+		int end = to;
+		while (from < to) {
+			int middle = (from + to) / 2;
+			if (compare(rows.get(middle).name(), row.name()) > 0) {
+				to = middle;
+			} else {
+				from = middle + 1;
+			}
+		}
+		if (from < end || end == rows.size() ||
+				rows.get(end).kind() != Row.Kind.MORE) {
+			rows.add(from, row);
+		}
+	}
+
+	private static int compare(String a, String b) {
 		int order = Collator.getInstance().compare(padded(Naming.shown(a)),
 				padded(Naming.shown(b)));
 		return order != 0 ? order : a.compareTo(b);

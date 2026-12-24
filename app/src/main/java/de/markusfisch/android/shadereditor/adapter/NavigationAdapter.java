@@ -1127,15 +1127,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			markFolder(picture, row.kind() == Row.Kind.FOLDER && !isIcon,
 					!held.isEmpty() || !isFolder(row));
 			if (!held.isEmpty()) {
-				// Its place in a row has no frame around it.
-				this.picture.setBackgroundResource(place != null
-						? 0
-						: R.drawable.tile_frame);
+				this.picture.setBackgroundResource(0);
 				this.picture.setScaleType(ImageView.ScaleType.FIT_XY);
 				ImageViewCompat.setImageTintList(this.picture, null);
 				this.picture.setImageDrawable(new HeldPictures(
-						itemView.getResources(), held,
-						place == null));
+						itemView.getResources(), held));
 				return;
 			}
 			if (picture.frame() && bitmap == null) {

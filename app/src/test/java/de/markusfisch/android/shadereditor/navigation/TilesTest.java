@@ -37,16 +37,12 @@ public class TilesTest {
 				file("noise.glsl", 3));
 		assertEquals(List.of("<A.frag>", "<b>", "<c>", "<new.frag>",
 				"<Old.frag>", "noise.glsl", "notes.md"),
-				shown(entries, Order.BY_NAME, null, true));
-		// By change the folders keep their place.
-		assertEquals(List.of("A.frag", "b", "c", "new.frag", "Old.frag",
-				"notes.md", "noise.glsl"),
-				shown(entries, Order.CHANGED, null, false));
+				shown(entries, null, true));
 	}
 
 	@Test
 	public void anEmptyLevelListsNothing() {
-		assertEquals(List.of(), shown(List.of(), Order.BY_NAME, null,
+		assertEquals(List.of(), shown(List.of(), null,
 				true));
 	}
 
@@ -57,7 +53,7 @@ public class TilesTest {
 		for (int i = 512; i > 0; --i) {
 			entries.add(file("Aurora " + i + ".frag", i));
 		}
-		List<String> shown = shown(entries, Order.BY_NAME, null, true);
+		List<String> shown = shown(entries, null, true);
 		assertEquals(Reading.PAGE + 1, shown.size());
 		assertEquals(List.of("<Aurora 1.frag>", "<Aurora 2.frag>",
 				"<Aurora 3.frag>"), shown.subList(0, 3));
@@ -75,11 +71,8 @@ public class TilesTest {
 		}
 		entries.add(file("main.frag", 1));
 		entries.add(file("zoom.frag", 1));
-		for (Order order : Order.values()) {
-			for (String main : List.of("main.frag", "zoom.frag")) {
-				assertEquals("<" + main + ">", shown(entries, order, main,
-						true).get(0));
-			}
+		for (String main : List.of("main.frag", "zoom.frag")) {
+			assertEquals("<" + main + ">", shown(entries, main, true).get(0));
 		}
 	}
 
@@ -104,11 +97,10 @@ public class TilesTest {
 
 	@Test
 	public void mainIsCalledTheMainShader() {
-		Row main = items(List.of(file("main.frag", 1), file("a.frag", 1)),
-				Order.CHANGED, "main.frag").get(0).row();
+		Row main = items(List.of(file("main.frag", 1), file("a.frag", 1)), "main.frag").get(0).row();
 		assertEquals("mainShader", main.detail());
 		assertEquals("mainShader", main.picture().under());
-		assertNull(items(List.of(file("main.frag", 1)), Order.CHANGED,
+		assertNull(items(List.of(file("main.frag", 1)),
 				null).get(0).row().picture().under());
 	}
 
@@ -133,7 +125,7 @@ public class TilesTest {
 	// The menu of a tile can insert it: it stays one.
 	@Test
 	public void aLineForAnotherRowStaysWhatItIs() {
-		Item item = items(List.of(file("a.frag", 1)), Order.CHANGED,
+		Item item = items(List.of(file("a.frag", 1)),
 				null).get(0);
 		assertTrue(item.tile());
 		assertTrue(item.with(item.row()).tile());
@@ -143,8 +135,8 @@ public class TilesTest {
 	}
 
 	private static List<String> shown(List<Reading.Entry> entries,
-			Order order, String main, boolean tiles) {
-		List<Item> items = items(entries, order, main);
+			String main, boolean tiles) {
+		List<Item> items = items(entries, main);
 		List<String> shown = new ArrayList<>();
 		for (Item item : tiles ? Tiles.arrange(items) : items) {
 			shown.add(item.row() == null
@@ -157,10 +149,9 @@ public class TilesTest {
 		return shown;
 	}
 
-	private static List<Item> items(List<Reading.Entry> entries, Order order,
-			String main) {
+	private static List<Item> items(List<Reading.Entry> entries, String main) {
 		return Item.of(new Listing("", null, false, true, Listing.Bar.NEW,
-				FolderListing.sections(new FolderListing.Facts(FOLDER, order,
+				FolderListing.sections(new FolderListing.Facts(FOLDER,
 						Reading.started().listed(NameOrder.sort(entries,
 								Reading.Entry::name)), Map.of(), null,
 						null, main, List.of(), List.of(),

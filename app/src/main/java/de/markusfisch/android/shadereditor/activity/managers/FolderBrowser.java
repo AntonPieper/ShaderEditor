@@ -36,7 +36,6 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
-import de.markusfisch.android.shadereditor.navigation.Order;
 import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
@@ -80,14 +79,14 @@ final class FolderBrowser {
 		}
 
 		/**
-		 * Whether its levels are shown as chosen, in pictures or as a
-		 * list, and the order is chosen at their headings: the drawer's.
+		 * Whether its levels are shown in pictures, with what the folders
+		 * hold: the drawer's.
 		 */
-		default boolean choosesLook() {
+		default boolean showsPictures() {
 			return false;
 		}
 
-		/** The order was tapped at view. */
+		/** The order of a level of Explore was tapped at view. */
 		default void onOrder(@NonNull View view) {
 		}
 
@@ -708,7 +707,7 @@ final class FolderBrowser {
 
 	@NonNull
 	private FolderSource make(@NonNull String key, @NonNull Level at) {
-		ContentsReader holdings = host.choosesLook()
+		ContentsReader holdings = host.showsPictures()
 				? new ContentsReader(key, host::onContents)
 				: null;
 		FolderSource made = new FolderSource(context, holds, listings,
@@ -799,10 +798,7 @@ final class FolderBrowser {
 	private Listing list(@NonNull Level level) {
 		Listing listed = level.key() == null
 				? storageRoot.list()
-				: source(level.key()).at(level).list(ShaderEditorApp
-						.preferences.drawerByChange()
-						? Order.CHANGED
-						: Order.BY_NAME);
+				: source(level.key()).at(level).list();
 		return git != null
 				? git.decorate(level, listed, subtitle)
 				: listed;
@@ -826,18 +822,10 @@ final class FolderBrowser {
 						? View.VISIBLE
 						: hasLine ? View.INVISIBLE : View.GONE);
 		adapter(list).setQuery(finding ? search.query() : null);
-		// What is found has an order of its own, which is not chosen.
-		boolean chosen = host.choosesLook();
-		boolean tiles = chosen && ShaderEditorApp.preferences.drawerPictures();
+		boolean tiles = host.showsPictures();
 		adapter(list).setTiles(tiles);
-		adapter(list).setOrder(chosen && listing.sortable()
-				? hasLine
-						? context.getString(OtherShaders.title(
-								others.order(level)))
-						: context.getString(ShaderEditorApp.preferences
-								.drawerByChange()
-								? R.string.nav_order_changed
-								: R.string.nav_order_name)
+		adapter(list).setOrder(tiles && hasLine
+				? context.getString(OtherShaders.title(others.order(level)))
 				: null);
 		((GridLayoutManager) list.getLayoutManager()).setSpanCount(tiles
 				? Tiles.perLine(context.getResources().getConfiguration()

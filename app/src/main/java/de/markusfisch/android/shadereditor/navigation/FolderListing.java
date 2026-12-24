@@ -5,7 +5,6 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,8 +16,8 @@ import de.markusfisch.android.shadereditor.project.ProjectManifest;
 
 /**
  * The sections a level of a folder opened before lists, from what is
- * known of it, with nothing read and nothing kept: the sections the
- * folder's README gives it, then the rest in pages, as one list: the main
+ * known of it, with nothing read and nothing kept: what the examples'
+ * README links, then the rest in pages, as one list: the main
  * shader, folders and shaders together, and whatever is neither. Each row
  * has its face, line, marks and menu.
  */
@@ -34,8 +33,6 @@ public final class FolderListing {
 		String allFiles();
 
 		String otherFiles();
-
-		String readmeOrders();
 
 		String showMore();
 
@@ -91,7 +88,7 @@ public final class FolderListing {
 	 * What is known of a level: its reading, the pictures by path, the
 	 * file the wallpaper shows, the manifest's line (what it runs or
 	 * why not), the path of the shader the folder is by the rule of SPEC 1,
-	 * or null, the README's sections, the files the running shader's last build read, whose
+	 * or null, what the README of the examples links, the files the running shader's last build read, whose
 	 * passes show as passes, the file that runs, whether the
 	 * folder can be changed, the paths of the folders read that can be
 	 * changed ("" for the root) and of those whose files can be moved,
@@ -102,10 +99,10 @@ public final class FolderListing {
 	 * and what its folders hold, or null where nothing is read of a
 	 * folder before it is entered.
 	 */
-	public record Facts(Level level, Order order, Reading reading,
+	public record Facts(Level level, Reading reading,
 			Map<String, byte[]> pictures, String wallpaper,
 			String manifestLine, String main,
-			List<Readme.Section> readme,
+			List<Readme.Linked> readme,
 			List<OpenProject.Used> used, String running,
 			Runs runs, boolean writable, Set<String> writableFolders,
 			Set<String> movableFolders,
@@ -145,58 +142,29 @@ public final class FolderListing {
 			sections.add(Listing.Section.listed(words.notInFolder(),
 					marked(rows, facts)));
 		}
-		// The entries the README takes leave the pages to the rest.
-		Set<String> linked = new LinkedHashSet<>();
-		for (Readme.Section section : facts.readme()) {
-			for (Readme.Linked entry : section.entries()) {
-				linked.add(entry.name());
-			}
+		// What the README links and is there leaves the pages to the rest.
+		List<String> linked = new ArrayList<>();
+		for (Readme.Linked entry : facts.readme()) {
+			linked.add(entry.name());
 		}
 		Map<String, Row> named = new HashMap<>();
 		for (Row row : files(facts, words, facts.reading().rowsNamed(
-				facts.level(),
-				new ArrayList<>(linked)))) {
+				facts.level(), linked))) {
 			named.put(row.name(), row);
 		}
-		// What the README links that is not there stays in the pages.
 		List<Row> rest = rest(facts, words, named.keySet());
-		List<Row> untitled = new ArrayList<>();
-		List<Listing.Section> described = new ArrayList<>();
-		for (Readme.Section section : facts.readme()) {
-			List<Row> rows = new ArrayList<>();
-			for (Readme.Linked entry : section.entries()) {
-				Row row = named.get(entry.name());
-				if (row != null) {
-					rows.add(entry.line() != null
-							? withDetail(row, entry.line())
-							: Readme.is(row.name())
-							? withDetail(row, words.readmeOrders())
-							: row);
-				}
-			}
-			if (rows.isEmpty()) {
-				continue;
-			} else if (section.heading() != null) {
-				described.add(new Listing.Section(section.heading(),
-						rows.size(), false, false, rows));
-			} else {
-				untitled.addAll(rows);
+		List<Row> first = new ArrayList<>();
+		for (Readme.Linked entry : facts.readme()) {
+			Row row = named.get(entry.name());
+			if (row != null) {
+				first.add(entry.line() != null
+						? withDetail(row, entry.line())
+						: row);
 			}
 		}
-		boolean orders = !described.isEmpty() || !untitled.isEmpty();
-		if (orders) {
-			// The README says that it orders the list.
-			rest = ordering(rest, words);
+		if (!first.isEmpty()) {
+			sections.add(new Listing.Section(null, first));
 		}
-		// Links before the first heading: first, when nothing stands
-		// above them; else under a heading of their own.
-		if (!untitled.isEmpty()) {
-			sections.add(sections.isEmpty()
-					? new Listing.Section(null, untitled)
-					: new Listing.Section(words.otherFiles(), untitled.size(),
-							false, false, untitled));
-		}
-		sections.addAll(described);
 		Listing.Section recent = recent(facts, words);
 		if (recent != null) {
 			sections.add(0, recent);
@@ -207,15 +175,14 @@ public final class FolderListing {
 					facts.mounts()));
 		}
 		if (!rest.isEmpty()) {
-			// A list alone needs no heading; below others it has one, and
-			// there the order is chosen.
-			boolean first = !facts.mounts().isEmpty();
+			// A list alone needs no heading.
+			boolean mine = !facts.mounts().isEmpty();
 			sections.add(new Listing.Section(sections.isEmpty()
 					? null
-					: orders ? words.otherFiles()
-					: first ? words.myShaders() : words.allFiles(),
-					first && !orders ? shaders(facts.holdings()) : -1,
-					!sections.isEmpty() && rest.size() > 1, false, rest));
+					: !first.isEmpty() ? words.otherFiles()
+					: mine ? words.myShaders() : words.allFiles(),
+					mine ? shaders(facts.holdings()) : -1, false, false,
+					rest));
 		}
 		return sections;
 	}
@@ -240,9 +207,9 @@ public final class FolderListing {
 				: null;
 		List<Row> rows = files(facts, words, facts.reading().rows(
 				facts.level(), words.showMore(), words.shownOf(),
-				facts.order(), main, taken));
+				main, taken));
 		for (Row place : facts.places()) {
-			facts.order().insert(rows, framed(place));
+			NameOrder.insert(rows, framed(place));
 		}
 		if (main != null && main.indexOf('/') >= 0) {
 			// As a manifest's "passes/main.frag", named by its path.
@@ -470,22 +437,11 @@ public final class FolderListing {
 				facts.movableFolders().contains(folder)).get(0);
 	}
 
-	// The rows, a README among them saying that it orders the list.
-	private static List<Row> ordering(List<Row> rows, Words words) {
-		List<Row> said = new ArrayList<>(rows.size());
-		for (Row row : rows) {
-			said.add(Readme.is(row.name())
-					? withDetail(row, words.readmeOrders())
-					: row);
-		}
-		return said;
-	}
-
 	// A tile says it under its name, if it says anything there.
 	private static Row withDetail(Row row, String detail) {
 		Row.Picture face = row.picture();
 		return new Row(row.key(), row.kind(), face.under() != null ||
-				Order.isMain(row.name())
+				Contents.isMain(row.name())
 				? face.with(detail, face.inside())
 				: face, row.name(), detail, row.changed(), row.enters(),
 				row.marks(), row.actions());

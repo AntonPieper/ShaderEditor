@@ -55,7 +55,7 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 		@NonNull
 		public String name() {
 			int slash = path.lastIndexOf('/');
-			String shown = Order.isMain(path.substring(slash + 1)) &&
+			String shown = Contents.isMain(path) &&
 					slash > 0 ? path.substring(0, slash) : path;
 			return shown.substring(shown.lastIndexOf('/') + 1);
 		}
@@ -71,7 +71,7 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 		public String folder() {
 			int slash = path.lastIndexOf('/');
 			String in = path.substring(0, Math.max(0, slash));
-			return Order.isMain(path.substring(slash + 1))
+			return Contents.isMain(path)
 					? in.substring(0, Math.max(0, in.lastIndexOf('/')))
 					: in;
 		}

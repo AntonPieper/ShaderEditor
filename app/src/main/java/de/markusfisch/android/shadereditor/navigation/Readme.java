@@ -4,10 +4,8 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -15,28 +13,21 @@ import java.util.regex.Pattern;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 
 /**
- * How a folder's README.md orders its listing, any folder at any
- * depth: each line starting with "## " begins a section named by the
- * rest of the line, and each list item that begins with a link to an
- * entry directly in the folder puts that entry into the section, in
- * that order, with the text after the link as its row's line; where
- * nothing follows the link, the next line that is not empty gives the
- * line when it is text: no heading, no list item, no link.
- * Everything else is ignored: links to the web, to deeper paths or to
- * files that are not there, images, text, other headings. Nothing in
- * a README is ever an error, and it never changes what a tap does. An
- * entry linked twice counts once, where it is first linked. A fenced
- * code block is text, up to a fence of its character at least as long
- * as the one that opened it, and a heading's closing hashes are not
- * its name.
+ * What the app reads of a folder's README.md: the first words it says,
+ * and what it links. Each list item that begins with a link to an entry
+ * directly in the folder names that entry, with the text after the link
+ * as its line; where nothing follows the link, the next line that is not
+ * empty gives the line when it is text: no heading, no list item, no
+ * link. Everything else is ignored: links to the web, to deeper paths or
+ * to files that are not there, images, text. Nothing in a README is ever
+ * an error, and it never changes what a tap does. An entry linked twice
+ * counts once, where it is first linked. A fenced code block is text, up
+ * to a fence of its character at least as long as the one that opened it.
+ * The examples are listed in the order of theirs; no other folder is.
  */
 public final class Readme {
 	/** An entry the README links, and the line it gives it, or null. */
 	public record Linked(String name, String line) {
-	}
-
-	/** A section of the README: its heading and the entries under it. */
-	public record Section(String heading, List<Linked> entries) {
 	}
 
 	/** How much of a README is read, in bytes. */
@@ -52,9 +43,6 @@ public final class Readme {
 	// Any list item, with a link or not.
 	private static final Pattern ANY_ITEM = Pattern.compile(
 			"^\\s*(?:[-*+]|\\d+[.)])(?:\\s.*)?$");
-
-	// Closing hashes of a heading, after a blank.
-	private static final Pattern CLOSING = Pattern.compile("\\s+#+\\s*$");
 
 	// A picture, in a line of badges or alone.
 	private static final Pattern PICTURE = Pattern.compile(
@@ -76,35 +64,32 @@ public final class Readme {
 	}
 
 	/**
-	 * The sections of text, a folder's README, for the entries of the
-	 * folder named names; only sections that link an entry. A README
-	 * that links nothing gives none.
+	 * What text, a folder's README, links, in its order, of the entries of
+	 * the folder named names.
 	 */
-	public static List<Section> sections(String text, Set<String> names) {
-		Map<String, List<Linked>> sections = new LinkedHashMap<>();
+	public static List<Linked> linked(String text, Set<String> names) {
+		List<Linked> entries = new ArrayList<>();
 		Set<String> linked = new HashSet<>();
-		String heading = "";
 		String fence = null;
-		// The entries of the last item, when it gave no line yet.
-		List<Linked> waiting = null;
+		// Whether the last item gave no line yet.
+		boolean waiting = false;
 		for (String line : text.split("\r?\n")) {
 			// A fenced code block is text, whatever it shows.
 			String trimmed = line.trim();
-			if (waiting != null && !trimmed.isEmpty()) {
+			if (waiting && !trimmed.isEmpty()) {
 				// "- [Ink](Ink/)" with its line below it.
 				if (!trimmed.startsWith("#") && !trimmed.startsWith("[") &&
 						!trimmed.startsWith("![") &&
 						!trimmed.startsWith("```") &&
 						!trimmed.startsWith("~~~") &&
 						!ANY_ITEM.matcher(line).matches()) {
-					int last = waiting.size() - 1;
-					String said = rest(trimmed);
-					waiting.set(last, new Linked(waiting.get(last).name(),
-							said));
-					waiting = null;
+					int last = entries.size() - 1;
+					entries.set(last, new Linked(entries.get(last).name(),
+							rest(trimmed)));
+					waiting = false;
 					continue;
 				}
-				waiting = null;
+				waiting = false;
 			}
 			if (fence != null) {
 				// Only a fence of the same character, at least as long
@@ -120,12 +105,6 @@ public final class Readme {
 				fence = fence(trimmed);
 				continue;
 			}
-			if (line.startsWith("## ")) {
-				// "## Start here ##": closing hashes are no part of it.
-				heading = CLOSING.matcher(line.substring(3)).replaceFirst("")
-						.trim();
-				continue;
-			}
 			Matcher item = ITEM.matcher(line);
 			if (!item.matches()) {
 				continue;
@@ -134,24 +113,11 @@ public final class Readme {
 			if (name == null || !linked.add(name)) {
 				continue;
 			}
-			List<Linked> entries = sections.get(heading);
-			if (entries == null) {
-				entries = new ArrayList<>();
-				sections.put(heading, entries);
-			}
 			String said = rest(item.group(3));
 			entries.add(new Linked(name, said));
-			if (said == null) {
-				waiting = entries;
-			}
+			waiting = said == null;
 		}
-		List<Section> list = new ArrayList<>();
-		for (Map.Entry<String, List<Linked>> section : sections.entrySet()) {
-			list.add(new Section(section.getKey().isEmpty()
-					? null
-					: section.getKey(), section.getValue()));
-		}
-		return list;
+		return entries;
 	}
 
 	/**

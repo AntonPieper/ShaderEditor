@@ -34,7 +34,7 @@ public class ReadingTest {
 				new Reading.Entry("main.frag", false),
 				new Reading.Entry("Paper.PNG", false))
 				.rows(ROOT.enter("sub"), "Show more", "%1$d of %2$d",
-						Order.BY_NAME, null, Set.of());
+						null, Set.of());
 		assertEquals(ROOT.enter("sub").enter("lib"), rows.get(0).enters());
 		assertEquals(Tap.ENTER, Tap.of(rows.get(0).kind(), false));
 		assertEquals("sub/main.frag", rows.get(1).key());
@@ -47,7 +47,7 @@ public class ReadingTest {
 		List<Row> rows = listed(new Reading.Entry(".git", true),
 				new Reading.Entry("main.frag", false))
 				.rows(ROOT, "Show more", "%1$d of %2$d",
-						Order.BY_NAME, null, Set.of());
+						null, Set.of());
 		assertEquals(1, rows.size());
 		assertEquals("main.frag", rows.get(0).name());
 	}
@@ -60,47 +60,25 @@ public class ReadingTest {
 		}
 		Reading reading = Reading.started().listed(entries);
 		List<Row> rows = reading.rows(ROOT, "Show more", "%1$d of %2$d",
-						Order.BY_NAME, null, Set.of());
+						null, Set.of());
 		assertEquals(201, rows.size());
 		Row more = rows.get(200);
 		assertEquals(Tap.MORE, Tap.of(more.kind(), false));
 		assertEquals("200 of 300", more.detail());
 		assertEquals(300, reading.more().rows(ROOT, "Show more", "%1$d of %2$d",
-						Order.BY_NAME, null, Set.of()).size());
+						null, Set.of()).size());
 	}
 
-	// The newest of 300 files is listed in the directory's order last;
-	// sorted by change, it is the first row, not behind Show more.
+	// The main shader first, then folders and shaders, then the rest.
 	@Test
-	public void aSortedLevelIsSortedWholeBeforeItIsPaged() {
-		List<Reading.Entry> entries = new ArrayList<>();
-		for (int i = 0; i < 300; ++i) {
-			entries.add(new Reading.Entry("f" + i + ".frag", false, i));
-		}
-		entries.add(new Reading.Entry("textures", true, 0));
-		Reading reading = Reading.started().listed(entries);
-		List<Row> rows = reading.rows(ROOT, "Show more", "%1$d of %2$d",
-						Order.CHANGED, null, Set.of());
-		assertEquals(201, rows.size());
-		assertEquals("textures", rows.get(0).name());
-		assertEquals("f299.frag", rows.get(1).name());
-		assertEquals("f101.frag", rows.get(199).name());
-		assertEquals("200 of 301", rows.get(200).detail());
-		assertEquals("f0.frag", reading.more().rows(ROOT, "Show more", "%1$d of %2$d",
-						Order.CHANGED, null, Set.of()).get(300).name());
-	}
-
-	// What the folder has first stays first, whatever the order.
-	@Test
-	public void theMainShaderIsFirstInEveryOrder() {
-		for (Order order : Order.values()) {
-			assertEquals(List.of("main.frag", "a.frag", "z"), names(listed(
-					new Reading.Entry("a.frag", false, 9),
-					new Reading.Entry("main.frag", false, 1),
-					new Reading.Entry("z", order == Order.BY_NAME, 1))
-					.rows(ROOT, "Show more", "%1$d of %2$d", order,
-							"main.frag", Set.of())));
-		}
+	public void theMainShaderIsFirstAndFilesAreLast() {
+		assertEquals(List.of("main.frag", "a.frag", "z", "b.glsl"),
+				names(listed(new Reading.Entry("a.frag", false),
+						new Reading.Entry("b.glsl", false),
+						new Reading.Entry("main.frag", false),
+						new Reading.Entry("z", true))
+						.rows(ROOT, "Show more", "%1$d of %2$d",
+								"main.frag", Set.of())));
 	}
 
 	private static List<String> names(List<Row> rows) {
@@ -123,7 +101,7 @@ public class ReadingTest {
 		Reading read = Reading.started().listed(entries).more();
 		Reading again = read.again();
 		assertEquals(250, again.rows(ROOT, "Show more", "%1$d of %2$d",
-						Order.BY_NAME, null, Set.of()).size());
+						null, Set.of()).size());
 		assertEquals(Notice.Kind.READING, again.notice().kind());
 		List<Reading.Entry> renamed = new ArrayList<>(entries);
 		renamed.remove(0);
@@ -131,9 +109,9 @@ public class ReadingTest {
 		Reading relisted = again.listed(renamed);
 		assertNull(relisted.notice());
 		assertEquals(250, relisted.rows(ROOT, "Show more", "%1$d of %2$d",
-						Order.BY_NAME, null, Set.of()).size());
+						null, Set.of()).size());
 		assertEquals("renamed.frag", relisted.rows(ROOT, "Show more", "%1$d of %2$d",
-						Order.BY_NAME, null, Set.of()).get(249).name());
+						null, Set.of()).get(249).name());
 		// A read that fails says so, as a first read does.
 		assertEquals(Notice.Kind.FAILED, read.again().failed("gone")
 				.notice().kind());
@@ -215,7 +193,7 @@ public class ReadingTest {
 				new Reading.Entry("notes", false),
 				new Reading.Entry("lib.glsl", false))
 				.rows(ROOT, "Show more", "%1$d of %2$d",
-						Order.BY_NAME, null, Set.of());
+						null, Set.of());
 
 		// By name alone: a shader named photo.JPG would show as a
 		// picture here and still open as text.
@@ -238,7 +216,7 @@ public class ReadingTest {
 				new Reading.Entry("huge.png", false, 0, Face.LARGEST + 1),
 				new Reading.Entry("main.frag", false, 0, Face.LARGEST))
 				.rows(ROOT, "Show more", "%1$d of %2$d",
-						Order.BY_NAME, null, Set.of());
+						null, Set.of());
 		assertEquals(Row.Kind.OTHER, rows.get(1).kind());
 		assertEquals(Row.Kind.OTHER, rows.get(2).kind());
 		assertEquals(Row.Kind.TEXT, rows.get(0).kind());

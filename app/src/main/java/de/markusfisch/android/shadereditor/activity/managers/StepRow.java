@@ -26,7 +26,6 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
-import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Kept;
@@ -423,7 +422,7 @@ final class StepRow implements UIManager.Stepping {
 	private OpenedFrom folderOf(@NonNull OpenedFrom.Entry now) {
 		return Steps.ofFolder(now.key(), Kept.of(now.key()).known, now,
 				activity.getString(R.string.app_name),
-				!ShaderEditorApp.preferences.drawerByChange());
+				true);
 	}
 
 	private void show() {

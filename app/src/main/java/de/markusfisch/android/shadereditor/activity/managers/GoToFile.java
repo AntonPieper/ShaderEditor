@@ -499,12 +499,10 @@ final class GoToFile {
 			if (head == null) {
 				continue;
 			}
-			for (Readme.Section section : Readme.sections(new String(head,
+			for (Readme.Linked linked : Readme.linked(new String(head,
 					StandardCharsets.UTF_8), names)) {
-				for (Readme.Linked linked : section.entries()) {
-					if (linked.line() != null && !linked.line().isEmpty()) {
-						said.put(subject + "/" + linked.name(), linked.line());
-					}
+				if (linked.line() != null && !linked.line().isEmpty()) {
+					said.put(subject + "/" + linked.name(), linked.line());
 				}
 			}
 		}

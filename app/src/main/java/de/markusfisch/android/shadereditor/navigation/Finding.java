@@ -80,7 +80,7 @@ public final class Finding {
 			Row other) {
 		boolean main() {
 			return other == null && !item.folder() && path.indexOf('/') > 0 &&
-					Order.isMain(path.substring(path.lastIndexOf('/') + 1));
+					Contents.isMain(path);
 		}
 
 		// As it stands: a folder's main.frag is the folder, as a shader.
@@ -151,7 +151,7 @@ public final class Finding {
 			String name = item.path().getFileName();
 			String in = item.path().getFolder();
 			if (!item.folder() && (root.project() || !in.isEmpty()) &&
-					(Order.isMain(name) ||
+					(Contents.isMain(name) ||
 							name.equals(ProjectManifest.FILE.toString()))) {
 				holders.add(root.key() + in);
 			}

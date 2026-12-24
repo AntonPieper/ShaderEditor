@@ -301,7 +301,6 @@
 	<string name="nav_running">运行中</string>
 	<string name="nav_all_files">所有文件</string>
 	<string name="nav_other_files">其他文件</string>
-	<string name="nav_readme_orders">决定此列表的顺序</string>
 	<string name="nav_read_readme">阅读 README</string>
 	<string name="nav_role_first_frame">%1$s 的第一帧</string>
 	<string name="nav_role_include">被 %1$s 引用</string>
@@ -327,7 +326,6 @@
 	<string name="nav_search_hint">搜索</string>
 	<string name="nav_explore_all">全部</string>
 	<string name="nav_explore_wallpaper">其中任何一个都可以作为你的动态壁纸。</string>
-	<string name="nav_order_changed">最近修改</string>
 	<string name="nav_order_name">按名称</string>
 	<string name="nav_order_liked">最受喜欢</string>
 	<string name="nav_order_newest">最新</string>
@@ -347,8 +345,6 @@
 	<string name="nav_other_too_large">%s 太大，无法打开</string>
 	<string name="nav_other_storage">无法保存 %s：存储空间已满</string>
 	<string name="nav_other_failed">目前无法加载 %s</string>
-	<string name="nav_pictures">图片</string>
-	<string name="nav_list">列表</string>
 	<string name="nav_recent">最近打开</string>
 	<string name="nav_all_link">全部 %d</string>
 	<string name="nav_all_link_spoken">%s 个着色器</string>

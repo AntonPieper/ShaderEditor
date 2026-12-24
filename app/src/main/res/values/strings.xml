@@ -326,7 +326,6 @@
 	<string name="nav_running">Running</string>
 	<string name="nav_all_files">All files</string>
 	<string name="nav_other_files">Other files</string>
-	<string name="nav_readme_orders">Orders this list</string>
 	<string name="nav_read_readme">Read the README</string>
 	<string name="nav_role_first_frame">First frame of %1$s</string>
 	<string name="nav_role_include">Included by %1$s</string>
@@ -353,7 +352,6 @@
 	<string name="nav_search_hint">Search</string>
 	<string name="nav_explore_all">All</string>
 	<string name="nav_explore_wallpaper">Any of them can be your live wallpaper.</string>
-	<string name="nav_order_changed">Last changed</string>
 	<string name="nav_order_name">By name</string>
 	<string name="nav_order_liked">Most liked</string>
 	<string name="nav_order_newest">Newest</string>
@@ -373,8 +371,6 @@
 	<string name="nav_other_too_large">%s is too large to open</string>
 	<string name="nav_other_storage">%s could not be kept: the storage is full</string>
 	<string name="nav_other_failed">%s cannot be loaded right now</string>
-	<string name="nav_pictures">Pictures</string>
-	<string name="nav_list">List</string>
 	<string name="nav_recent">Last opened</string>
 	<string name="nav_all_link">All %d</string>
 	<string name="nav_all_link_spoken">%s shaders</string>

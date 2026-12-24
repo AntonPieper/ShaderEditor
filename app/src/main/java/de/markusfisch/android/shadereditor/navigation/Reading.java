@@ -144,31 +144,38 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 	}
 
 	/**
-	 * The rows of the folder at level in order, main first: without names
-	 * that start with a dot and those taken, which are shown elsewhere, as
-	 * a README's sections show them. All are ordered before the first are
-	 * shown; past those, one more row offers the rest.
+	 * The rows of the folder at level as one list: main first, folders and
+	 * shaders together, then whatever is neither, each from A to Z as the
+	 * entries are; without names that start with a dot and those taken,
+	 * which are shown elsewhere. Past the rows shown, one more offers the
+	 * rest.
 	 *
 	 * @param more    what that row is called
 	 * @param shownOf how it says how many of all rows are shown, like
 	 *                "%1$d of %2$d"
 	 */
 	public List<Row> rows(Level level, String more, String shownOf,
-			Order order, String main, Set<String> taken) {
-		List<Entry> visible = new ArrayList<>();
+			String main, Set<String> taken) {
+		List<Entry> listed = new ArrayList<>();
+		List<Entry> files = new ArrayList<>();
 		for (Entry entry : visible()) {
-			if (!taken.contains(entry.name)) {
-				visible.add(entry);
+			if (taken.contains(entry.name)) {
+				continue;
+			} else if (!entry.folder && entry.name.equals(main)) {
+				listed.add(0, entry);
+			} else {
+				(entry.group() == Row.Group.FILE ? files : listed).add(entry);
 			}
 		}
-		// Ordered whole, then only the rows shown are made.
+		listed.addAll(files);
+		// Only the rows shown are made.
 		List<Row> rows = new ArrayList<>();
-		for (Entry entry : order.sort(visible, main).subList(0,
-				Math.min(shown, visible.size()))) {
+		for (Entry entry : listed.subList(0, Math.min(shown,
+				listed.size()))) {
 			rows.add(row(level, entry));
 		}
-		if (visible.size() > shown) {
-			rows.add(more("", more, shownOf, shown, visible.size()));
+		if (listed.size() > shown) {
+			rows.add(more("", more, shownOf, shown, listed.size()));
 		}
 		return rows;
 	}

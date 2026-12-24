@@ -37,7 +37,6 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.NameOrder;
-import de.markusfisch.android.shadereditor.navigation.Order;
 import de.markusfisch.android.shadereditor.navigation.PathText;
 import de.markusfisch.android.shadereditor.navigation.Reading;
 import de.markusfisch.android.shadereditor.navigation.Readme;
@@ -172,7 +171,7 @@ final class FolderSource {
 	// How each folder's README orders it and what it says first, by the
 	// folder's path, with the time the README was changed when it was read.
 	private record Ordered(long modified, Listing.Intro intro,
-			List<Readme.Section> sections) {
+			List<Readme.Linked> linked) {
 	}
 
 	// Reads what its folders hold, or null where that is not shown.
@@ -328,8 +327,8 @@ final class FolderSource {
 	Source at(@NonNull Level level) {
 		return new Source() {
 			@Override
-			public Listing list(Order order) {
-				return FolderSource.this.list(level, order);
+			public Listing list() {
+				return FolderSource.this.list(level);
 			}
 
 			@Override
@@ -577,7 +576,7 @@ final class FolderSource {
 	}
 
 	@NonNull
-	private Listing list(@NonNull Level level, @NonNull Order order) {
+	private Listing list(@NonNull Level level) {
 		if (level.isAll()) {
 			return listAll(level);
 		} else if (examples &&
@@ -615,9 +614,9 @@ final class FolderSource {
 			holdings.setOpened(folders.opened());
 		}
 		List<Listing.Section> sections = FolderListing.sections(
-				new FolderListing.Facts(in, order, reading, pictures,
+				new FolderListing.Facts(in, reading, pictures,
 						wallpaper, manifestLine, mains.get(path), ordered != null
-								? ordered.sections()
+								? ordered.linked()
 								: List.of(), used, running(),
 						this::runs, !file && writable.contains(path),
 						writableRead(), movable, unsaved(), outside(), gone(),
@@ -690,7 +689,7 @@ final class FolderSource {
 		List<Listing.Section> sections = new ArrayList<>();
 		if (latest != null) {
 			FolderListing.Facts facts = new FolderListing.Facts(level,
-					Order.CHANGED, Reading.started(), pictures, wallpaper,
+					Reading.started(), pictures, wallpaper,
 					null, null, List.of(), List.of(), running(), this::runs,
 					false, writableRead(), movable, unsaved(), outside(),
 					gone(), failed(), List.of(), List.of(), holdings);
@@ -1118,7 +1117,9 @@ final class FolderSource {
 						ordered = new Ordered(item.modified(), intro != null
 								? new Listing.Intro(intro,
 										item.path().toString())
-								: null, Readme.sections(text, names));
+								: null, examples
+										? Readme.linked(text, names)
+										: List.of());
 					}
 					break;
 				}
@@ -1364,11 +1365,6 @@ final class FolderSource {
 			@Override
 			public String otherFiles() {
 				return context.getString(R.string.nav_other_files);
-			}
-
-			@Override
-			public String readmeOrders() {
-				return context.getString(R.string.nav_readme_orders);
 			}
 
 			@Override

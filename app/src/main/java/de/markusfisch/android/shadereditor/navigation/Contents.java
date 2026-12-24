@@ -251,8 +251,9 @@ public final class Contents {
 						ShaderLanguage.INCLUDE);
 	}
 
-	private static boolean isMain(String path) {
-		return Order.isMain(path.substring(path.lastIndexOf('/') + 1));
+	static boolean isMain(String path) {
+		return path.substring(path.lastIndexOf('/') + 1).equals(
+				ProjectManifest.MAIN.toString());
 	}
 
 	private static String parent(String path) {
