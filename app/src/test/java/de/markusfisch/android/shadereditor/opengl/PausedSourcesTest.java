@@ -123,6 +123,26 @@ public class PausedSourcesTest {
 		assertEquals(0, open());
 	}
 
+	// A wallpaper on battery saver draws on demand.
+	@Test
+	public void aStandingPictureClosesTheCameraAndOpensNone() {
+		run(CAMERA);
+		stand(true);
+		assertEquals(0, open());
+		stand(false);
+		assertEquals(1, open());
+		stand(true);
+		run(BOTH);
+		assertEquals(0, open());
+		stand(false);
+		assertEquals(1, open());
+	}
+
+	private void stand(boolean stands) {
+		engine.setStands(stands);
+		engine.drawFrame();
+	}
+
 	private void start() {
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);

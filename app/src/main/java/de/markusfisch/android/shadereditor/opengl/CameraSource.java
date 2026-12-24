@@ -36,7 +36,7 @@ final class CameraSource implements UniformSource {
 	public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 		this.host = host;
 		this.sources = sources;
-		resting = sources.paused();
+		resting = sources.cameraRests();
 		if (host.cameraOwner() == null) {
 			sources.warn("The camera is not available here");
 			return;
