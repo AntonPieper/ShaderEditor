@@ -8,8 +8,11 @@ import androidx.annotation.Nullable;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -50,6 +53,8 @@ public final class ShaderState {
 	// Pixels read or written at once, so a large picture needs no copy of
 	// four floats a pixel beside it.
 	private static final int STRIP = 1 << 16;
+	// The file that ran, as seenFrom() names it.
+	private static final ProjectPath ITSELF = ProjectPath.of(".");
 
 	// Null from a file, as what drew it.
 	@Nullable
@@ -91,6 +96,48 @@ public final class ShaderState {
 	@Nullable
 	public String savedFrom() {
 		return savedFrom;
+	}
+
+	// Its files named as entry, the file that ran, sees them, so that it
+	// fits also once the shader has another name, folder or copy.
+	@NonNull
+	public ShaderState seenFrom(@NonNull ProjectPath entry) {
+		return named(file -> file.equals(entry)
+				? ITSELF
+				: ProjectPath.of(entry.relative(file)));
+	}
+
+	// One of seenFrom() for the shader whose running file is entry.
+	@NonNull
+	public ShaderState runBy(@NonNull ProjectPath entry) {
+		return named(file -> {
+			if (file.equals(ITSELF)) {
+				return entry;
+			}
+			var there = ProjectPath.resolve(entry, file.toString());
+			// Outside of the folder: no pass has it, which refuses it.
+			return there.isSuccess() ? there.value() : file;
+		});
+	}
+
+	private interface Naming {
+		@NonNull
+		ProjectPath name(@NonNull ProjectPath file);
+	}
+
+	@NonNull
+	private ShaderState named(@NonNull Naming naming) {
+		var named = new ArrayList<Past>();
+		for (var past : Objects.requireNonNull(pasts)) {
+			named.add(new Past(naming.name(past.file), past.size,
+					past.formats, past.locations, past.completed, past.older));
+		}
+		var paced = new HashMap<ProjectPath, PassClock>();
+		for (var entry : clocks.entrySet()) {
+			paced.put(naming.name(entry.getKey()), entry.getValue());
+		}
+		return new ShaderState(null, null, named, paced, clock, sample,
+				savedFrom);
 	}
 
 	// Null once it was taken back.

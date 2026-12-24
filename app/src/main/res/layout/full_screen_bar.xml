@@ -25,18 +25,33 @@
 			android:src="@drawable/ic_fullscreen_exit"
 			app:tint="?attr/colorOnSurface" />
 
-		<!-- The rate, or "1 error · Show", which is then tapped. -->
-		<TextView
-			android:id="@+id/full_screen_status"
+		<!-- The button goes below where the two do not fit side by side. -->
+		<de.markusfisch.android.shadereditor.widget.FlowLayout
 			android:layout_width="0dp"
 			android:layout_height="wrap_content"
-			android:layout_weight="1"
-			android:background="?attr/selectableItemBackground"
-			android:gravity="center_vertical"
-			android:minHeight="48dp"
-			android:paddingHorizontal="4dp"
-			android:textAppearance="?attr/textAppearanceBodyMedium"
-			android:textColor="@color/se_on_surface" />
+			android:layout_weight="1">
+
+			<!-- The rate, "1 error · Show", which is then tapped, or what
+				became of Save. -->
+			<TextView
+				android:id="@+id/full_screen_status"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:background="?attr/selectableItemBackground"
+				android:gravity="center_vertical"
+				android:minHeight="48dp"
+				android:paddingHorizontal="4dp"
+				android:textAppearance="?attr/textAppearanceBodyMedium"
+				android:textColor="@color/se_on_surface" />
+
+			<Button
+				android:id="@+id/full_screen_action"
+				style="@style/Widget.ShaderEditor.Button.TextButton"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_gravity="end"
+				android:minHeight="48dp" />
+		</de.markusfisch.android.shadereditor.widget.FlowLayout>
 	</LinearLayout>
 
 	<LinearLayout

@@ -136,6 +136,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private AddingLibrary addingLibrary;
 	private LibraryPicking libraryPicking;
 	private final LibraryShare share;
+	private final StateActions states;
 	// From the frame-rate chip.
 	private final PassesSheet passes;
 	private List<LibraryMove.Failed> notMoved = List.of();
@@ -388,6 +389,7 @@ public final class LibraryScreen implements ShaderScreen {
 						if (ShaderEditorApp.preferences.autoSave()) {
 							open.save(false);
 						}
+						states.copied(key, path);
 						files.showCopy(key, path, () -> {
 							// Open until its files were read again.
 							OpenProject original = moment.project();
@@ -401,6 +403,7 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onFailed(@NonNull String message) {
 						shares = false;
+						states.copied(null, null);
 						Message.show(activity, message);
 						// The start left the screen to what was to be added: the library's
 						// file, then.
@@ -411,6 +414,13 @@ public final class LibraryScreen implements ShaderScreen {
 				});
 		share = new LibraryShare(activity, holds.projects(),
 				navigationManager);
+		states = new StateActions(activity, holds, shaderViewManager,
+				uiManager.fullScreen(), () -> open instanceof ProjectFile file
+						? file : null, key -> {
+					if (drawer != null) {
+						drawer.reread(key);
+					}
+				});
 		looks = new LibraryLooks(activity, holds.projects(), shaderViewManager,
 				() -> shaderListManager.loadShadersAsync(),
 				(key, path, png) -> {
@@ -473,6 +483,9 @@ public final class LibraryScreen implements ShaderScreen {
 									shaderViewManager.setPlan(
 											preparation, kept, picture,
 											picture.drawn());
+									if (file != null && running != null) {
+										states.ran(file, running);
+									}
 									// A sheet that came back opened before they were set.
 									passesViewChanged();
 									looks.ran(key, running, project, built);
@@ -875,6 +888,7 @@ public final class LibraryScreen implements ShaderScreen {
 			libraryStart.destroy();
 		}
 		libraryAdd.destroy();
+		states.destroy();
 		looks.destroy();
 		passes.destroy();
 		steps.destroy();
@@ -1015,6 +1029,16 @@ public final class LibraryScreen implements ShaderScreen {
 				? looks.isWallpaper(files.key(),
 						file.getProject().running())
 				: open.isWallpaper();
+	}
+
+	@Override
+	public boolean canSaveState() {
+		return states.canSave();
+	}
+
+	@Override
+	public void saveState() {
+		states.save();
 	}
 
 	@Override
@@ -1522,11 +1546,13 @@ public final class LibraryScreen implements ShaderScreen {
 	@Override
 	public void onFrame() {
 		guard.ran();
+		uiManager.fullScreen().refresh();
 	}
 
 	@Override
 	public void onFailed() {
 		guard.none();
+		uiManager.fullScreen().refresh();
 	}
 
 	@Override

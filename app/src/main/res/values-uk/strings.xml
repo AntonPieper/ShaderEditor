@@ -1126,6 +1126,13 @@
 		<item quantity="many">%d лишаються: у них ваші зміни.</item>
 		<item quantity="other">%d лишаються: у них ваші зміни.</item>
 	</plurals>
+	<string name="state_save">Зберегти стан</string>
+	<string name="state_save_short">Зберегти</string>
+	<string name="state_saved">«%s» збережено</string>
+	<string name="state_in_example">Приклади не можна змінити</string>
+	<string name="state_no_place">Поруч із «%s» нічого не можна зберегти</string>
+	<string name="state_phone_full">Не збережено: на телефоні немає місця</string>
+	<string name="state_not_saved">Не збережено: %s</string>
 	<string name="state_none">У цьому файлі немає збереженого стану шейдера.</string>
 	<string name="state_damaged">Цей стан пошкоджено або обрізано. Його не можна відкрити.</string>
 	<string name="state_newer">Цей стан збережено новішою версією Shader Editor. Оновіть застосунок, щоб відкрити його.</string>

@@ -1009,6 +1009,13 @@
 	<plurals name="nav_stay_changed">
 		<item quantity="other">%d 个保留：其中有你的改动。</item>
 	</plurals>
+	<string name="state_save">保存状态</string>
+	<string name="state_save_short">保存</string>
+	<string name="state_saved">已保存 %s</string>
+	<string name="state_in_example">示例无法更改</string>
+	<string name="state_no_place">无法在 %s 旁保存内容</string>
+	<string name="state_phone_full">未保存：手机存储空间已满</string>
+	<string name="state_not_saved">未保存：%s</string>
 	<string name="state_none">此文件中没有已保存的着色器状态。</string>
 	<string name="state_damaged">此状态已损坏或不完整，无法打开。</string>
 	<string name="state_newer">此状态由更新版本的 Shader Editor 保存。请更新应用后再打开。</string>

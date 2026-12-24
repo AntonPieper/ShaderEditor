@@ -1121,6 +1121,13 @@
 		<item quantity="many">%d остаются: в них ваши изменения.</item>
 		<item quantity="other">%d остаются: в них ваши изменения.</item>
 	</plurals>
+	<string name="state_save">Сохранить состояние</string>
+	<string name="state_save_short">Сохранить</string>
+	<string name="state_saved">«%s» сохранено</string>
+	<string name="state_in_example">Примеры нельзя изменить</string>
+	<string name="state_no_place">Рядом с «%s» ничего нельзя сохранить</string>
+	<string name="state_phone_full">Не сохранено: на телефоне нет места</string>
+	<string name="state_not_saved">Не сохранено: %s</string>
 	<string name="state_none">В этом файле нет сохранённого состояния шейдера.</string>
 	<string name="state_damaged">Это состояние повреждено или обрезано. Его нельзя открыть.</string>
 	<string name="state_newer">Это состояние сохранено более новой версией Shader Editor. Обновите приложение, чтобы открыть его.</string>
