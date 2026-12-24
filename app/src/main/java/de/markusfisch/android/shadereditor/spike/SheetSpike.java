@@ -91,6 +91,7 @@ public final class SheetSpike {
 	private final AppCompatActivity activity;
 	private final ShaderViewManager shaders;
 	private final EditorFragment editor;
+	private final Runnable showCode;
 	private final ShaderView surface;
 	private final ViewGroup mainLayout;
 	private final CoordinatorLayout parent;
@@ -119,6 +120,7 @@ public final class SheetSpike {
 	private int bottom;
 	private float p;
 	private boolean moving;
+	private long began;
 	// The state the sheet rests in, or rested in last.
 	private boolean open;
 	private int layouts;
@@ -137,7 +139,9 @@ public final class SheetSpike {
 			};
 
 	public SheetSpike(AppCompatActivity activity, ShaderViewManager shaders,
-			UIManager ui, EditorFragment editor, Consumer<String> opener) {
+			UIManager ui, EditorFragment editor, Consumer<String> opener,
+			Runnable showCode) {
+		this.showCode = showCode;
 		this.activity = activity;
 		this.shaders = shaders;
 		this.editor = editor;
@@ -153,7 +157,7 @@ public final class SheetSpike {
 
 		scrim = new View(activity);
 		scrim.setBackgroundColor(Color.BLACK);
-		scrim.setVisibility(View.GONE);
+		scrim.setVisibility(View.INVISIBLE);
 		parent.addView(scrim, new CoordinatorLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT,
 				ViewGroup.LayoutParams.MATCH_PARENT));
@@ -167,6 +171,22 @@ public final class SheetSpike {
 		float r = 20 * dp;
 		ground.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
 		sheet.setBackground(ground);
+		// Above a Snackbar (6 dp), which lay on the bar and took the pull:
+		// for the drag, ViewDragHelper goes by the order of the children.
+		sheet.setElevation(8 * dp);
+		parent.setOnHierarchyChangeListener(
+				new ViewGroup.OnHierarchyChangeListener() {
+			@Override
+			public void onChildViewAdded(View in, View child) {
+				if (child != sheet && sheet.getParent() == parent) {
+					sheet.bringToFront();
+				}
+			}
+
+			@Override
+			public void onChildViewRemoved(View in, View child) {
+			}
+		});
 
 		var clear = new Paint();
 		clear.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
@@ -200,11 +220,28 @@ public final class SheetSpike {
 			sheet.addView(view);
 		}
 		hole.setVisibility(View.INVISIBLE);
-		mirrorView.setVisibility(View.GONE);
+		mirrorView.setVisibility(View.INVISIBLE);
 
 		name = new TextView(activity);
 		name.setTextSize(16);
 		name.setSingleLine(true);
+		// As it changes, not as a pull begins: that would lay out in it.
+		TextView title = activity.findViewById(R.id.toolbar_title);
+		name.setText(title.getText());
+		title.addTextChangedListener(new android.text.TextWatcher() {
+			@Override
+			public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+			}
+
+			@Override
+			public void onTextChanged(CharSequence s, int a, int b, int c) {
+			}
+
+			@Override
+			public void afterTextChanged(android.text.Editable text) {
+				name.setText(text.toString());
+			}
+		});
 		name.setPivotX(0);
 		name.setPivotY(0);
 		sheet.addView(name, new FrameLayout.LayoutParams(
@@ -347,14 +384,21 @@ public final class SheetSpike {
 		});
 	}
 
+	// Which command the lines answer.
+	private static String id = "0";
+	private static String opened = "";
+
 	static void log(String line) {
-		Log.i("SPIKE", line);
+		Log.i("SPIKE", id + " " + line);
 	}
 
 	// picture, pace, shrink, step: as above. open: a file of the library.
 	// run: rounds of the five gestures, written as label. show: open, shut.
 	// go: on from step.
 	private void onCommand(Intent intent, Consumer<String> opener) {
+		if (intent.hasExtra("id")) {
+			id = intent.getStringExtra("id");
+		}
 		String word = intent.getStringExtra("picture");
 		if (word != null) {
 			picture = Picture.valueOf(word.toUpperCase(java.util.Locale.ROOT));
@@ -367,9 +411,11 @@ public final class SheetSpike {
 		step = intent.getBooleanExtra("step", false);
 		word = intent.getStringExtra("open");
 		if (word != null) {
+			int before = shaders.given();
+			boolean same = word.equals(opened);
+			opened = word;
 			opener.accept(word);
-			// Of the shader set next: once it has drawn a while.
-			afterGl(60, () -> capture(6, () -> log("opened")));
+			drawn(before, same);
 		}
 		word = intent.getStringExtra("show");
 		if (word != null) {
@@ -389,6 +435,18 @@ public final class SheetSpike {
 		log("ok " + picture + " " + pace + " shrink " + shrink +
 				" animations " + (android.os.Build.VERSION.SDK_INT < 26 ||
 				ValueAnimator.areAnimatorsEnabled()));
+	}
+
+	// Once what was opened draws, and has for a while.
+	private void drawn(int before, boolean same) {
+		if (shaders.hasShaderSettled() && (same || shaders.given() != before)) {
+			// A shader in a folder opens as its picture alone.
+			showCode.run();
+			afterGl(30, () -> capture(6, () -> log("opened, code " +
+					(editor.isCodeShown() ? "shown" : "HIDDEN"))));
+		} else {
+			afterFrames(1, () -> drawn(before, same));
+		}
 	}
 
 	boolean rests() {
@@ -475,7 +533,7 @@ public final class SheetSpike {
 		fade(buttons, 1 - p / .2f);
 		fade(rest, (p - .4f) / .6f);
 		rest.setTranslationY((1 - p) * px(48));
-		scrim.setVisibility(p > 0 ? View.VISIBLE : View.GONE);
+		scrim.setVisibility(p > 0 ? View.VISIBLE : View.INVISIBLE);
 		scrim.setAlpha(.7f * p);
 		if (picture == Picture.HOLE || picture == Picture.MIRROR) {
 			// Bright as the sheet opens, dim behind the code when shut.
@@ -511,8 +569,7 @@ public final class SheetSpike {
 		// A change to live that still waits is of the pull before.
 		afterGl(0, null);
 		go = null;
-		TextView title = activity.findViewById(R.id.toolbar_title);
-		name.setText(title.getText());
+		began = System.nanoTime();
 		switch (pace) {
 			case PAUSE -> shaders.setPaused(true);
 			case HALF -> surface.setFrameRateLimit(30);
@@ -541,6 +598,8 @@ public final class SheetSpike {
 	}
 
 	private void rested(boolean opened) {
+		log("rested " + (opened ? "open" : "shut") + " after " +
+				(System.nanoTime() - began) / 1000000L + " ms");
 		moving = false;
 		open = opened;
 		back.setEnabled(opened);
@@ -550,7 +609,7 @@ public final class SheetSpike {
 		place(opened ? 1 : 0);
 		if (!opened) {
 			hole.setVisibility(View.INVISIBLE);
-			mirrorView.setVisibility(View.GONE);
+			mirrorView.setVisibility(View.INVISIBLE);
 			still.setVisibility(View.VISIBLE);
 			still.setAlpha(1f);
 			shaders.limitPicture(ceiling(), false);

@@ -203,7 +203,7 @@ public class MainActivity extends AppCompatActivity {
 		if (BuildConfig.DEBUG && screen instanceof LibraryScreen library) {
 			new de.markusfisch.android.shadereditor.spike.SheetSpike(this,
 					shaderViewManager, uiManager, editorFragment,
-					library::spikeOpen);
+					library::spikeOpen, library::showCode);
 		}
 
 		editorFragment.setOnEditPausedListener(text ->
