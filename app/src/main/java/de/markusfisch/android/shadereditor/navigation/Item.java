@@ -80,6 +80,10 @@ public record Item(String heading, int count, boolean ordered, Row row,
 		 * shader of somebody else is in a place of its own.
 		 */
 		public static Place of(Level level, String key, List<Row> mounts) {
+			Place seen = LastOpened.place(key);
+			if (seen != null) {
+				return seen;
+			}
 			String other = Others.id(key);
 			if (other != null) {
 				return Others.place(other);
