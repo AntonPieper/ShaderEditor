@@ -203,9 +203,13 @@ final class ShaderSheet {
 		return open;
 	}
 
-	/** Take whether the bar is there; closed it goes with what is on it. */
+	/** Take whether the bar is there; hidden on its way it goes back. */
 	void setShown(boolean shown) {
+		boolean cut = !shown && moving && sheet.getVisibility() == View.VISIBLE;
 		sheet.setVisibility(shown ? View.VISIBLE : View.INVISIBLE);
+		if (cut) {
+			close();
+		}
 	}
 
 	/** Take the height of the bar, without what Android has below it. */
@@ -308,12 +312,8 @@ final class ShaderSheet {
 		} else if (state == BottomSheetBehavior.STATE_DRAGGING) {
 			opened(true);
 		}
-		if (!moving && !waiting.isEmpty()) {
-			List<Runnable> changes = new ArrayList<>(waiting);
-			waiting.clear();
-			for (Runnable change : changes) {
-				change.run();
-			}
+		while (!moving && !waiting.isEmpty()) {
+			waiting.remove(0).run();
 		}
 	}
 
