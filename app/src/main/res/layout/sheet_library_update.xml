@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A copy of a library is not as the library is: which of the two takes the
+	other's place, the calls that touches, and the files it changes. -->
+<androidx.core.widget.NestedScrollView
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content">
+
+	<LinearLayout
+		android:id="@+id/library_content"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical"
+		android:paddingBottom="@dimen/se_margin_screen">
+
+		<com.google.android.material.bottomsheet.BottomSheetDragHandleView
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content" />
+
+		<TextView
+			android:id="@+id/library_name"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:accessibilityHeading="true"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+		<TextView
+			android:id="@+id/library_cut"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:layout_marginTop="8dp"
+			android:drawablePadding="@dimen/se_margin_screen"
+			android:text="@string/library_cut_off"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			app:drawableStartCompat="@drawable/ic_warning"
+			app:drawableTint="@color/se_warning" />
+
+		<RadioGroup
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:layout_marginTop="8dp">
+
+			<com.google.android.material.radiobutton.MaterialRadioButton
+				android:id="@+id/library_put"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:minHeight="56dp" />
+
+			<com.google.android.material.radiobutton.MaterialRadioButton
+				android:id="@+id/library_take"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:minHeight="56dp" />
+		</RadioGroup>
+
+		<LinearLayout
+			android:id="@+id/library_what"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:orientation="vertical">
+
+			<TextView
+				android:id="@+id/library_calls_heading"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:accessibilityHeading="true"
+				android:layout_marginTop="@dimen/se_margin_screen"
+				android:text="@string/library_calls"
+				android:textAppearance="?attr/textAppearanceTitleSmall"
+				android:textColor="?attr/colorPrimary" />
+
+			<LinearLayout
+				android:id="@+id/library_calls"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:orientation="vertical" />
+
+			<TextView
+				android:id="@+id/library_files_heading"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:accessibilityHeading="true"
+				android:layout_marginTop="@dimen/se_margin_screen"
+				android:textAppearance="?attr/textAppearanceTitleSmall"
+				android:textColor="?attr/colorPrimary" />
+
+			<LinearLayout
+				android:id="@+id/library_files"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:orientation="vertical" />
+
+			<View
+				android:layout_width="match_parent"
+				android:layout_height="@dimen/se_hairline"
+				android:layout_marginVertical="8dp"
+				android:background="?attr/colorOutlineVariant" />
+
+			<com.google.android.material.checkbox.MaterialCheckBox
+				android:id="@+id/library_keep"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:checked="true"
+				android:minHeight="56dp" />
+		</LinearLayout>
+
+		<de.markusfisch.android.shadereditor.widget.ButtonRow
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:layout_marginTop="@dimen/se_margin_screen"
+			android:gravity="end">
+
+			<Button
+				android:id="@+id/library_cancel"
+				android:minWidth="64dp"
+				style="@style/Widget.Material3.Button.TextButton"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:text="@android:string/cancel" />
+
+			<Button
+				android:id="@+id/library_apply"
+				style="@style/Widget.Material3.Button"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginStart="8dp" />
+		</de.markusfisch.android.shadereditor.widget.ButtonRow>
+	</LinearLayout>
+</androidx.core.widget.NestedScrollView>
