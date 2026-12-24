@@ -916,10 +916,22 @@ public class NavigationDrawer implements ShaderList {
 	public void reread(@NonNull String key) {
 		ownShader(key);
 		FolderSource folder = folder(key);
-		if (folder != null) {
-			folder.deed();
-			reread();
+		if (folder == null) {
+			return;
 		}
+		folder.deed();
+		if (!projects.isLibrary(key)) {
+			reread();
+			return;
+		}
+		// What is kept about a renamed file, such as that the wallpaper
+		// shows it, follows on the storage thread after the rename is told:
+		// read once that is done.
+		projects.onLibrary(library -> null, problem -> null, done -> {
+			if (!destroyed) {
+				reread();
+			}
+		});
 	}
 
 	/** The pictures of the examples are kept now, see ExamplePictures. */
