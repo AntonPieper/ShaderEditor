@@ -41,6 +41,10 @@ import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
 public final class SheetContent {
 	/** What is open, as the screen that has it tells. */
 	public interface Subject {
+		/** Which it is: equal for the same alone; null for none. */
+		@Nullable
+		Object id();
+
 		/** What leads to its folder, null where it has none to show. */
 		@Nullable
 		String folder();
@@ -85,6 +89,10 @@ public final class SheetContent {
 	private final ViewGroup acts;
 	@Nullable
 	private Subject subject;
+	// Told the one opened before the open one, null for none.
+	@NonNull
+	private Consumer<Projects.Seen> onSeen = before -> {
+	};
 	// What the strip shows, which is not made again for the same.
 	private List<Projects.Seen> shown = List.of();
 	// What the rows of the list offer now. They are made again only for a
@@ -104,6 +112,15 @@ public final class SheetContent {
 
 	void setSubject(@NonNull Subject subject) {
 		this.subject = subject;
+	}
+
+	void setOnSeen(@NonNull Consumer<Projects.Seen> seen) {
+		onSeen = seen;
+	}
+
+	@Nullable
+	Object id() {
+		return subject != null ? subject.id() : null;
 	}
 
 	/** Ask what is offered now. */
@@ -159,6 +176,7 @@ public final class SheetContent {
 
 	// Nothing says that nothing was opened.
 	private void setSeen(@NonNull List<Projects.Seen> opened) {
+		onSeen.accept(opened.isEmpty() ? null : opened.get(0));
 		int visibility = opened.isEmpty() ? View.GONE : View.VISIBLE;
 		sheet.findViewById(R.id.sheet_seen_head).setVisibility(visibility);
 		sheet.findViewById(R.id.sheet_seen_scroll).setVisibility(visibility);
@@ -172,8 +190,7 @@ public final class SheetContent {
 			View tile = inflater.inflate(R.layout.sheet_seen_tile, seen, false);
 			FileNameView name = tile.findViewById(R.id.seen_name);
 			// The library, which has no kind, is no name of a shader.
-			name.setName(PathName.called(one.path().toString(),
-					one.kind() != null ? one.name() : null));
+			name.setName(nameOf(one));
 			byte[] png = one.png();
 			if (png != null) {
 				((ImageView) tile.findViewById(R.id.seen_picture))
@@ -189,6 +206,12 @@ public final class SheetContent {
 			asButton(tile);
 			seen.addView(tile);
 		}
+	}
+
+	/** What the sheet calls it. */
+	@NonNull
+	static String nameOf(@NonNull Projects.Seen seen) {
+		return PathName.called(seen.path().toString(), seen.kind() != null ? seen.name() : null);
 	}
 
 	private static boolean same(@NonNull List<Projects.Seen> a,

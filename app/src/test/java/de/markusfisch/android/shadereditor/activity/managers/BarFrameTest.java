@@ -336,11 +336,11 @@ public class BarFrameTest {
 	}
 
 	@Test
-	public void typingPutsTheToolsWhereTheBarWas() {
+	public void typingPutsTheRowOfTheKeysWhereTheBarWas() {
 		assertOneFoot(R.id.shader_bar);
 		editor().findableCode().requestFocus();
 		keyboard(true);
-		assertOneFoot(R.id.bar_tools);
+		assertOneFoot(R.id.extra_keys);
 		assertFalse(view(R.id.tool_undo).isEnabled());
 		keyboard(false);
 		assertOneFoot(R.id.shader_bar);
@@ -614,6 +614,50 @@ public class BarFrameTest {
 		assertFalse(sheet().isOpen());
 	}
 
+	// Pulled in from the edge over the open sheet, which a turn restores.
+	@Test
+	public void aTurnKeepsTheDrawerOverTheOpenSheet() {
+		openSheet();
+		View root = screen.get().getWindow().getDecorView();
+		long down = SystemClock.uptimeMillis();
+		float y = root.getHeight() * .3f;
+		touch(root, down, MotionEvent.ACTION_DOWN, 2, y);
+		for (int i = 1; i <= 12; ++i) {
+			Shadows.shadowOf(Looper.getMainLooper())
+					.idleFor(Duration.ofMillis(16));
+			touch(root, down, MotionEvent.ACTION_MOVE, 2 + i * 22, y);
+		}
+		assertTrue(drawer().isDrawerVisible(GravityCompat.START));
+		touch(root, down, MotionEvent.ACTION_UP, 266, y);
+		// The rest of the slide needs drawn frames, which there are none
+		// of here.
+		drawer().openDrawer(GravityCompat.START, false);
+		settle();
+		assertTrue(sheet().isOpen());
+		turn();
+		assertTrue(drawer().isDrawerOpen(GravityCompat.START));
+	}
+
+	@Test
+	public void theScreenIsReadAfterThatTurn() {
+		openSheet();
+		drawer().openDrawer(GravityCompat.START, false);
+		settle();
+		turn();
+		assertTrue(drawer().isDrawerOpen(GravityCompat.START) ||
+				view(R.id.main_coordinator).getImportantForAccessibility() !=
+						View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+	}
+
+	@Test
+	public void aTurnAmidTheSlideKeepsTheDrawer() {
+		openSheet();
+		close();
+		view(R.id.bar_shaders).performClick();
+		turn();
+		assertTrue(drawer().isDrawerOpen(GravityCompat.START));
+	}
+
 	// A docked keyboard leaves the tools no room there.
 	@Test
 	@Config(qualifiers = "w640dp-h360dp-land")
@@ -748,7 +792,7 @@ public class BarFrameTest {
 	}
 
 	private void assertOneFoot(int id) {
-		for (int foot : new int[]{R.id.shader_bar, R.id.bar_tools,
+		for (int foot : new int[]{R.id.shader_bar, R.id.extra_keys,
 				R.id.passes_pause}) {
 			// One that is put away waits below the window.
 			assertEquals(screen.get().getResources().getResourceEntryName(
