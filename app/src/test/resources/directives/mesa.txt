@@ -300,12 +300,12 @@ inactive 4
 off 0 0 0
 on 100 1
 end
-case examples/Wallpapers/Rain/main.frag#1 770f93bb77719f5d
+case examples/Wallpapers/Rain/main.frag#1 61c7f7fb0dd1765a
 clean
-active 0-2,6-39,42-56,58-146
+active 0-2,6-39,42-56,58-147
 inactive 4
 off 0 0 0
-on 142 1
+on 143 1
 end
 case examples/Wallpapers/Rain/main.frag#2 78c1f37174895b91
 clean

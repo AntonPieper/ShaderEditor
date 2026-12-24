@@ -51,7 +51,7 @@ public class CompletionOracleTest {
 			"member examples/Wallpapers/Contours/main.frag#0:main.frag#0:130@yz",
 			"member examples/Wallpapers/Contours/main.frag#0:main.frag#0:133@yz",
 			"member examples/Wallpapers/Ink/main.frag#0:main.frag#0:142@bgr",
-			"member examples/Wallpapers/Rain/main.frag#1:main.frag#1:140@yx",
+			"member examples/Wallpapers/Rain/main.frag#1:main.frag#1:141@yx",
 			"member examples/Wallpapers/Rain/main.frag#2:main.frag#2:74@rg",
 			"member examples/Wallpapers/Silk/main.frag#0:main.frag#0:30@yx",
 			"member examples/Wallpapers/Silk/main.frag#0:main.frag#0:31@yx",

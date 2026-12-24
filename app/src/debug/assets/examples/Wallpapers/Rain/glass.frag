@@ -16,18 +16,19 @@ uniform sampler2D before;
 #include <noise/noise.glsl>
 
 uniform vec2 resolution; // size of this pass's picture in pixels
-uniform float time; // seconds since load
+// Seconds since load. Fall speed in Adjust makes them pass faster, for the
+// cars behind the glass too.
+#pragma se control "Fall speed" min=0.4 max=3.0
+uniform float time;
 uniform int frame; // how often this pass was drawn; 0 after a turn, too
 uniform int pointerCount; // fingers on the screen now, 0..10
 uniform vec3 pointers[10]; // x, y in pixels of this picture, and pressure
 
 #define RUNNING 2 // layers of running drops
 const float LANE = 0.23; // a running drop's lane, in screen widths
-// The running drops, to drag in Adjust: 1.0 is as written.
+// How large the running drops are, to drag in Adjust: 1.0 is as written.
 #pragma se control min=0.5 max=2.0
 const float DROP_SIZE = 1.0;
-#pragma se control min=0.4 max=3.0
-const float FALL_SPEED = 1.0;
 
 // Lays a drop of radius r at c over what is there; `tail` draws out its
 // upper half.
@@ -68,7 +69,7 @@ void main(void) {
 		// rounds an hour, so that nothing jumps when the hour wraps.
 		float x = p.x + 0.5 * LANE * float(i);
 		vec2 lane = vec2(floor(x / LANE), 50.0 + float(i));
-		float rounds = floor(FALL_SPEED * mix(130.0, 260.0, hash21(lane)));
+		float rounds = floor(mix(130.0, 260.0, hash21(lane)));
 		float s = mod(time, 3600.0) / 3600.0 * rounds + hash21(lane + 4.0);
 		vec2 id = lane + vec2(0.0, 7.0 * mod(floor(s), rounds));
 		float run = max(fract(s) - 0.5, 0.0) * 2.0;
