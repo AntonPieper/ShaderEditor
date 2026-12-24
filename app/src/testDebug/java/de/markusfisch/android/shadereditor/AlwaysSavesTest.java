@@ -324,6 +324,24 @@ public class AlwaysSavesTest {
 		tunes(true);
 	}
 
+	// The main thread runs nothing between the tap and the numbers.
+	@Test
+	public void anOpeningThatLandsWhileTuningSavesItsNumbers() {
+		type("const float a = 1.0;\nconst float b = 2.0;\n");
+		pause(() -> !file().isModified());
+		ask("main.frag");
+		TuningSession session = tune(0, 17);
+		session.set("1.5");
+		assertNotNull(session.move(document().text().offsetOf(1, 17)));
+		session.set("2.5");
+		assertTrue(files().isTuning() && file().isModified());
+
+		until("it landed", () -> !files().isTuning());
+		until("it is saved", () -> !file().isModified());
+		assertTrue(read("main.frag").startsWith(
+				"const float a = 1.5;\nconst float b = 2.5;\n"));
+	}
+
 	private void type(String text) {
 		document().replace(0, 0, Text.of(text));
 	}
@@ -340,6 +358,13 @@ public class AlwaysSavesTest {
 	}
 
 	private void open(String name) {
+		ask(name);
+		// Also of the file already open: what is on its way ends a tuning.
+		until(name, () -> field(files(), "coming") == null &&
+				ProjectPath.of(name).equals(file().getPath()));
+	}
+
+	private void ask(String name) {
 		ProjectFileManager files = files();
 		ProjectPath path = ProjectPath.of(name);
 		ReflectionHelpers.callInstanceMethod(field(screen.get(), "screen"),
@@ -348,7 +373,6 @@ public class AlwaysSavesTest {
 						files.key()),
 				ReflectionHelpers.ClassParameter.from(ProjectPath.class, path),
 				ReflectionHelpers.ClassParameter.from(boolean.class, false));
-		until(name, () -> path.equals(file().getPath()));
 	}
 
 	private ProjectFileManager files() {
