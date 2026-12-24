@@ -762,7 +762,7 @@ What happens to the file in the editor when another app changes it: a synced fol
 
 Of two that hold at once, the first row in this order is shown: the journal that could not be read, what cannot be read anymore, then the rest. No other state of a file's storage is left without a row. Text that Reload from file replaced has no row: after a process death the file is as stored, or as typed since, and Undo leads back to the text (FILES R12b).
 
-A number being tuned (the tuning bar) is text that is being changed: before any button of this bar acts, and before a save, the session ends (the save after a pause in typing waits for it instead) as Done ends it and the number is written, as one Undo step, through the document like typing. So it is part of what Reload replaces and Undo brings back, and of what Save writes; no session outlives a text it was begun on.
+A number being tuned (the tuning bar) is text that is being changed: before any button of this bar acts, and before a save, the session ends as Done ends it and the number is written, as one Undo step, through the document like typing. Only the save after a pause in typing does not end it: it is left out while tuning. So it is part of what Reload replaces and Undo brings back, and of what Save writes; no session outlives a text it was begun on.
 
 What each button does, and what it does to the journal and to Undo:
 
