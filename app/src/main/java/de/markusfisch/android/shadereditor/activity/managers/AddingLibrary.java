@@ -457,6 +457,15 @@ final class AddingLibrary {
 				replace(link, link.made(), document, name);
 				return;
 			}
+			if (link.added().includes().isEmpty()) {
+				// It was missing: the lines are there.
+				host.changed(link.key());
+				host.tell(link.added().copied() ? R.string.library_added
+						: R.string.library_was_there, link.added().copied()
+						? () -> undo(link) : null, name);
+				host.release(project);
+				return;
+			}
 			// The lines that are not there yet, as one step. The first goes
 			// where an include is being typed at the caret, which it
 			// takes away when the file has it already.

@@ -27,6 +27,15 @@
 			android:textAppearance="?attr/textAppearanceTitleLarge" />
 
 		<TextView
+			android:id="@+id/library_from"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurfaceVariant"
+			android:visibility="gone" />
+
+		<TextView
 			android:id="@+id/library_cut"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
@@ -39,6 +48,7 @@
 			app:drawableTint="@color/se_warning" />
 
 		<RadioGroup
+			android:id="@+id/library_sides"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:layout_marginHorizontal="@dimen/se_margin_sheet"

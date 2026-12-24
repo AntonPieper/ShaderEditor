@@ -48,6 +48,25 @@ public final class Message {
 		held.clear();
 	}
 
+	/**
+	 * Take bar away. One that waits for the one before to go is not
+	 * dismissed until it has come: Material has it come all the same, and
+	 * may have forgotten it by then, so that nothing takes it down. It does
+	 * not come where another one is shown meanwhile.
+	 */
+	public static void dismiss(@NonNull Snackbar bar) {
+		if (!bar.isShownOrQueued() || bar.isShown()) {
+			bar.dismiss();
+			return;
+		}
+		bar.addCallback(new Snackbar.Callback() {
+			@Override
+			public void onShown(Snackbar shown) {
+				shown.dismiss();
+			}
+		});
+	}
+
 	public static void show(@NonNull Activity activity, @StringRes int text) {
 		show(activity, activity.getText(text));
 	}
