@@ -180,13 +180,13 @@ public class StateSwapTest {
 		swap(1, 66);
 		swap(2, 11);
 		// It ran on for an hour, or by a tilt.
-		swap(3, 500);
-		assertEquals(List.of(500, 66), befores());
+		swap(3, 50);
+		assertEquals(List.of(50, 66), befores());
 		assertEquals("Pond 3 opened", world.said());
 		swapped(13, () -> world.states().act());
-		assertEquals(500, last());
+		assertEquals(50, last());
 		assertEquals("Before opened", world.said());
-		assertEquals(List.of(13, 500, 66), befores());
+		assertEquals(List.of(13, 50, 66), befores());
 		swapped(14, () -> world.opening().openBefore(left(2)));
 		assertEquals(66, last());
 		assertEquals(List.of(14, 66), befores());
