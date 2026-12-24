@@ -127,6 +127,19 @@ public class LastOpenedScreenTest {
 		assertEquals(List.of("a.frag"), opened());
 	}
 
+	// The next is opened as a rule before it is known whether the one before
+	// runs; it counts either way.
+	@Test
+	public void aShaderLeftAtOnceCountsAndATextDoesNot() {
+		for (String name : new String[]{"notes.frag", "a.frag"}) {
+			drawer().openFile(files().key(), ProjectPath.of(name), null);
+			Screens.untilJust(name + " is shown", () -> name.equals(
+					files().file().getPath().toString()));
+		}
+		tap("main.frag");
+		assertEquals(List.of("main.frag", "a.frag"), opened());
+	}
+
 	// Nor does what was asked for then count when the app opens it later.
 	@Test
 	public void aFileThatDoesNotRunDoesNotCountThenOrLater() {
@@ -247,7 +260,7 @@ public class LastOpenedScreenTest {
 		String key = sessions.open(new ProjectSessions.Locator(
 				ProjectSessions.Kind.DOCUMENT, "content://docs/theirs"));
 		sessions.remember(key, "theirs.frag", "", 1);
-		projects.noteOpened(key, ProjectPath.of("theirs.frag"));
+		projects.noteOpened(key, ProjectPath.of("theirs.frag"), null);
 		work();
 		drawer().loadShadersAsync();
 		NavigationDrawer.Host host =
@@ -289,7 +302,7 @@ public class LastOpenedScreenTest {
 					String key = elsewhere(new File(base,
 							"r" + round + "f" + i));
 					new Projects(screen.get()).noteOpened(key,
-							ProjectPath.of("theirs.frag"));
+							ProjectPath.of("theirs.frag"), null);
 					keys.add(key);
 				}
 				work();
@@ -429,7 +442,7 @@ public class LastOpenedScreenTest {
 				ProjectSessions.Kind.DOCUMENT, "content://docs/theirs"));
 		sessions.remember(key, "theirs.glsl", "", 1);
 		new Projects(screen.get()).noteOpened(key,
-				ProjectPath.of("theirs.glsl"));
+				ProjectPath.of("theirs.glsl"), null);
 		drawer().loadRecent();
 		listed();
 		assertEquals("theirs.glsl", seen().get(0));

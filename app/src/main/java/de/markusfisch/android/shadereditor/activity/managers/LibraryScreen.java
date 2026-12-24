@@ -188,9 +188,12 @@ public final class LibraryScreen implements ShaderScreen {
 	private String writes;
 	// Text another app shared is being made a file.
 	private boolean shares;
-	// The file the person asked for, by key and path, until it is noted.
+	// The file the person asked for, by key and path, until it is shown.
 	@Nullable
 	private String opening;
+	// That file once it is shown, until it is known whether it runs.
+	@Nullable
+	private String opened;
 	// Keeps a file the app ended on from running by itself, and the message
 	// that says so while it shows.
 	private RunGuard guard;
@@ -2302,9 +2305,9 @@ public final class LibraryScreen implements ShaderScreen {
 				listAsked = null;
 				listAskedFor = null;
 				// Another file came first: what was asked for no longer does.
-				if (!(files.key() + "/" + file.getPath()).equals(opening)) {
-					opening = null;
-				}
+				opened = (files.key() + "/" + file.getPath()).equals(opening)
+						? opening : null;
+				opening = null;
 				drawer.setCameFrom(listFrom);
 				leaveNotMoved();
 				open = file;
@@ -2392,17 +2395,26 @@ public final class LibraryScreen implements ShaderScreen {
 			public void onTapDecided(@NonNull ProjectFile file,
 					boolean runs) {
 				// The person asked for it and it runs: that is an opening.
-				if ((files.key() + "/" + file.getPath()).equals(opening)) {
-					if (runs) {
-						holds.projects().noteOpened(files.key(),
-								file.getPath());
-						drawer.loadRecent();
-					}
-					opening = null;
+				if (opened != null && runs) {
+					holds.projects().noteOpened(files.key(), file.getPath(),
+							null);
+					drawer.loadRecent();
 				}
+				opened = null;
 				if (!runs && open == file && !editorFragment.hasPage() &&
 						!editorFragment.isCodeVisible()) {
 					frame.toggleCodeVisibility();
+				}
+			}
+
+			// Before the next one asks for the way back to it.
+			@Override
+			public void onTapLeft(@NonNull ProjectFile file,
+					@NonNull Text text) {
+				if (opened != null) {
+					holds.projects().noteOpened(files.key(), file.getPath(),
+							text);
+					drawer.loadRecent();
 				}
 			}
 

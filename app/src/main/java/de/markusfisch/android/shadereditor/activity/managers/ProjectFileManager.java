@@ -87,6 +87,10 @@ public final class ProjectFileManager {
 		default void onTapDecided(@NonNull ProjectFile file, boolean runs) {
 		}
 
+		// What a tap opened is left before that was decided; its text tells.
+		default void onTapLeft(@NonNull ProjectFile file, @NonNull Text text) {
+		}
+
 		// A file was opened, rather than followed to a new name.
 		void onOpened();
 
@@ -823,6 +827,11 @@ public final class ProjectFileManager {
 		tunedDocument = null;
 		tunedStates = null;
 		keepPlace();
+		Document undecided = deciding != null
+				? left.getProject().document(deciding) : null;
+		if (undecided != null) {
+			listener.onTapLeft(left, undecided.text());
+		}
 		file = null;
 		deciding = null;
 		stale = false;

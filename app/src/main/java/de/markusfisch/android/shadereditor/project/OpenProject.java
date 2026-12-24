@@ -3339,7 +3339,7 @@ public final class OpenProject {
 
 	// Of a text this device has not the memory to look through, a build
 	// tells more.
-	private static Runs runs(ProjectPath path, Text text) {
+	static Runs runs(ProjectPath path, Text text) {
 		try {
 			return EditorLanguage.runnable(ShaderLanguage.of(
 					path.toString()), text) ? Runs.YES : Runs.NO;

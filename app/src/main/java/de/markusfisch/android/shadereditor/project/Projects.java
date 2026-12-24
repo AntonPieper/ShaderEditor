@@ -36,6 +36,7 @@ import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.Shelf;
 import de.markusfisch.android.shadereditor.community.Site;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Kind;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
@@ -976,10 +977,17 @@ public final class Projects {
 				done);
 	}
 
-	/** The person opened the shader at path of the folder id now. */
-	public void noteOpened(String id, ProjectPath path) {
+	/**
+	 * The person opened the shader at path of the folder id now; it is one
+	 * if text, unless null, can run.
+	 */
+	public void noteOpened(String id, ProjectPath path, Text text) {
 		long now = System.currentTimeMillis();
 		changeStore(id, store -> {
+			if (text != null && OpenProject.runs(path, text) !=
+					OpenProject.Runs.YES) {
+				return null;
+			}
 			// The number of the last opening, of all folders.
 			File last = new File(context.getFilesDir(), "opening");
 			try {
