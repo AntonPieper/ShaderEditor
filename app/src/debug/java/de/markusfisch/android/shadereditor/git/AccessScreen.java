@@ -1,0 +1,168 @@
+package de.markusfisch.android.shadereditor.git;
+
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.widget.Button;
+import android.widget.TextView;
+
+import androidx.annotation.RequiresApi;
+import androidx.annotation.StringRes;
+import androidx.appcompat.app.AlertDialog;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.Queue;
+import java.util.function.Consumer;
+
+import de.markusfisch.android.shadereditor.R;
+
+/**
+ * What stands between this phone and a repository over ssh: its key, which
+ * somebody has to add there, or the host's, which somebody has to know.
+ */
+@RequiresApi(26)
+final class AccessScreen {
+	// go names what then does, once nothing stands between any more.
+	private record Asked(Repo.Failure failure, @StringRes int go,
+			Consumer<DrawerGit> then) {
+	}
+
+	// One after the other. Belongs to the process, as what failed does.
+	private static final Queue<Asked> ASKED = new ArrayDeque<>();
+
+	private final DrawerGit git;
+	private AlertDialog dialog;
+
+	AccessScreen(DrawerGit git) {
+		this.git = git;
+	}
+
+	static void ask(Repo.Failure failure, @StringRes int go,
+			Consumer<DrawerGit> then) {
+		ASKED.add(new Asked(failure, go, then));
+		if (DrawerGit.screen != null) {
+			DrawerGit.screen.show();
+		}
+	}
+
+	static boolean asks() {
+		return !ASKED.isEmpty();
+	}
+
+	/** The screen goes; where that ends it, nobody is asked any more. */
+	void destroy() {
+		if (git.activity.isFinishing()) {
+			ASKED.clear();
+		}
+		if (dialog != null) {
+			dialog.dismiss();
+			dialog = null;
+		}
+	}
+
+	void show() {
+		if (dialog != null) {
+			dialog.dismiss();
+			dialog = null;
+		}
+		Asked ask = ASKED.peek();
+		if (ask == null) {
+			return;
+		}
+		Ssh ssh = ask.failure.ssh;
+		String forge = ssh.address.forge();
+		MaterialAlertDialogBuilder builder =
+				new MaterialAlertDialogBuilder(git.activity)
+						.setNegativeButton(android.R.string.cancel,
+								(d, which) -> answer(null))
+						.setOnCancelListener(d -> answer(null));
+		switch (ask.failure.problem) {
+			case HOST_UNKNOWN -> builder
+					.setTitle(git.activity.getString(
+							R.string.git_host_unknown, forge))
+					.setMessage(git.activity.getString(
+							R.string.git_host_compare, forge,
+							ssh.hosts.fingerprint(), ssh.hosts.kind()))
+					.setPositiveButton(R.string.git_host_same, (d, which) -> {
+						try {
+							ssh.hosts.trust();
+						} catch (IOException e) {
+							// Not kept, so it is asked again.
+						}
+						answer(ask.then);
+					});
+			case HOST_CHANGED -> builder
+					.setTitle(git.activity.getString(
+							R.string.git_host_changed, forge))
+					.setMessage(git.activity.getString(
+							R.string.git_host_stop, forge,
+							ssh.hosts.fingerprint()));
+			default -> builder
+					.setTitle(git.activity.getString(R.string.git_key_title,
+							ssh.address.folder()))
+					.setView(keyPage(ssh, forge, ask.failure.problem))
+					.setPositiveButton(ask.go,
+							(d, which) -> answer(ask.then));
+		}
+		dialog = builder.show();
+	}
+
+	private void answer(Consumer<DrawerGit> then) {
+		ASKED.poll();
+		if (then != null) {
+			then.accept(git);
+		}
+		if (then == null || asks()) {
+			// What waited behind the question.
+			git.show();
+		}
+	}
+
+	private View keyPage(Ssh ssh, String forge, Repo.Problem at) {
+		View view = LayoutInflater.from(git.activity).inflate(
+				R.layout.dialog_git_key, null);
+		TextView problem = view.findViewById(R.id.git_key_problem);
+		problem.setText(git.activity.getString(
+				at == Repo.Problem.NO_REPOSITORY
+						? R.string.git_no_repository_key
+						: R.string.git_key_unknown, forge));
+		problem.setVisibility(at != Repo.Problem.KEY_NEW
+				? View.VISIBLE : View.GONE);
+		TextView how = view.findViewById(R.id.git_key_how);
+		how.setText(git.activity.getString(R.string.git_key_add, forge) +
+				" " + git.activity.getString(ssh.address.gitHub()
+				? R.string.git_key_write_now : R.string.git_key_write));
+		TextView key = view.findViewById(R.id.git_key);
+		key.setText(ssh.key.line());
+		// Nobody wants to hear all of it.
+		key.setContentDescription(git.activity.getString(
+				R.string.git_key_spoken, ssh.address.folder()));
+		Button copy = view.findViewById(R.id.git_key_copy);
+		copy.setOnClickListener(v -> {
+			ClipboardManager clipboard = (ClipboardManager) git.activity
+					.getSystemService(Context.CLIPBOARD_SERVICE);
+			clipboard.setPrimaryClip(ClipData.newPlainText(
+					ssh.address.folder(), ssh.key.line()));
+			copy.setText(R.string.git_key_copied);
+		});
+		Button open = view.findViewById(R.id.git_key_open);
+		open.setText(git.activity.getString(R.string.git_key_open, forge));
+		open.setOnClickListener(v -> {
+			try {
+				git.activity.startActivity(new Intent(Intent.ACTION_VIEW,
+						Uri.parse(ssh.address.keyPage())));
+			} catch (ActivityNotFoundException e) {
+				open.setText(R.string.about_no_browser);
+			}
+		});
+		return view;
+	}
+}

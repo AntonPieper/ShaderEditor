@@ -1,0 +1,51 @@
+<androidx.core.widget.NestedScrollView
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content">
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical"
+		android:paddingHorizontal="@dimen/se_margin_sheet"
+		android:paddingTop="16dp">
+
+		<TextView
+			android:id="@+id/git_key_problem"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginBottom="8dp"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorError" />
+
+		<TextView
+			android:id="@+id/git_key_how"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurfaceVariant" />
+
+		<TextView
+			android:id="@+id/git_key"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginVertical="12dp"
+			android:textAppearance="?attr/textAppearanceBodySmall"
+			android:textColor="?attr/colorOnSurface"
+			android:textIsSelectable="true"
+			android:typeface="monospace" />
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/git_key_copy"
+			style="@style/Widget.Material3.Button.TonalButton"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:text="@string/git_key_copy" />
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/git_key_open"
+			style="@style/Widget.Material3.Button.TonalButton"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content" />
+	</LinearLayout>
+</androidx.core.widget.NestedScrollView>
