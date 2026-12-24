@@ -34,14 +34,21 @@ public class CrashMarksTest {
 	@Before
 	public void setUp() {
 		ShadowProcess.setPid(99);
+		mark(1000);
+	}
+
+	// A marker set by the build installed at the given time.
+	private void mark(long installed) {
+		updated(installed);
 		preferences.init(context);
+		preferences.setPendingCrashShaderId(0);
+		preferences.setPendingCrashFile("");
 		preferences.setPendingCrashShaderId(7);
 		preferences.setPendingCrashFile("lib\nA.frag");
 		marked = preferences.getPendingCrashSince();
 		PreferenceManager.getDefaultSharedPreferences(context).edit()
 				.putInt(Preferences.PENDING_CRASH_PID, DIED)
 				.commit();
-		updated(marked - 1000);
 	}
 
 	@Test
@@ -89,7 +96,7 @@ public class CrashMarksTest {
 	@Test
 	public void anUpdateIsNone() {
 		ended(ApplicationExitInfo.REASON_USER_REQUESTED, 60_000);
-		updated(marked + 60_000);
+		updated(2000);
 		judge();
 		dropped("updated");
 	}
@@ -97,7 +104,7 @@ public class CrashMarksTest {
 	@Test
 	public void anUpdateAfterACrashKeepsTheCrash() {
 		ended(ApplicationExitInfo.REASON_CRASH_NATIVE, 100);
-		updated(marked + 60_000);
+		updated(2000);
 		judge();
 		kept("crashed, then updated");
 	}
@@ -114,6 +121,7 @@ public class CrashMarksTest {
 		PreferenceManager.getDefaultSharedPreferences(context).edit()
 				.remove(Preferences.PENDING_CRASH_PID)
 				.remove(Preferences.PENDING_CRASH_SINCE)
+				.remove(Preferences.PENDING_CRASH_BUILD)
 				.commit();
 		ended(ApplicationExitInfo.REASON_USER_REQUESTED, 100);
 		judge();
@@ -132,9 +140,28 @@ public class CrashMarksTest {
 	public void beforeAndroid11OnlyAnUpdateIsToldApart() {
 		judge();
 		kept("not updated");
-		updated(marked + 1000);
+		updated(2000);
 		judge();
 		dropped("updated");
+	}
+
+	// Android 6: the app was installed while the clock was ahead, which
+	// was then set right; the shader crashes it at every start.
+	@Test
+	@Config(sdk = 23)
+	public void aCrashAfterTheClockWasSetBackIsKept() {
+		mark(System.currentTimeMillis() + 86_400_000);
+		judge();
+		kept("clock set back");
+	}
+
+	// No record of the death (lost with a reboot), but an older one of a
+	// process that had the same pid.
+	@Test
+	public void anOlderRecordOfTheSamePidSaysNothing() {
+		ended(ApplicationExitInfo.REASON_USER_REQUESTED, -86_400_000);
+		judge();
+		kept("stale record");
 	}
 
 	private void ended(int reason, long after) {

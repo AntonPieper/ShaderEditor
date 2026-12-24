@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.app;
 import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
 import android.content.Context;
-import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Process;
 
@@ -32,8 +31,12 @@ final class CrashMarks {
 			return;
 		}
 		int pid = preferences.getPendingCrashPid();
+		// Not told apart by the clock, which may have been set back. A
+		// marker of an earlier build notes no build, so is of another.
+		boolean updated = Preferences.updatedAt(context) !=
+				preferences.getPendingCrashBuild();
 		if (pid != Process.myPid() && !endedByShader(context, pid,
-				preferences.getPendingCrashSince())) {
+				preferences.getPendingCrashSince(), updated)) {
 			preferences.setPendingCrashShaderId(0);
 			preferences.setPendingCrashFile("");
 		}
@@ -41,16 +44,18 @@ final class CrashMarks {
 
 	// pid and since are 0 for a marker of an earlier build.
 	private static boolean endedByShader(Context context, int pid,
-			long since) {
+			long since, boolean updated) {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 			ApplicationExitInfo exit = exitOf(context, pid);
-			if (exit != null) {
-				return isShaders(context, exit, since);
+			// One from before the marker is of an earlier process with the
+			// same pid, as after a reboot.
+			if (exit != null && exit.getTimestamp() >= since) {
+				return isShaders(exit, since, updated);
 			}
 		}
 		// Nothing says why it ended: only an update is told apart. A crash
 		// right before one is caught at the next.
-		return !updatedSince(context, since);
+		return !updated;
 	}
 
 	@RequiresApi(Build.VERSION_CODES.R)
@@ -68,8 +73,8 @@ final class CrashMarks {
 	}
 
 	@RequiresApi(Build.VERSION_CODES.R)
-	private static boolean isShaders(Context context, ApplicationExitInfo exit,
-			long since) {
+	private static boolean isShaders(ApplicationExitInfo exit, long since,
+			boolean updated) {
 		return switch (exit.getReason()) {
 			// Its program, the driver's too; a driver that hangs the app; a
 			// kill by signal, as of the kernel out of memory; the memory or
@@ -88,17 +93,8 @@ final class CrashMarks {
 			// Android 14: the shader's only when it held up the app.
 			case ApplicationExitInfo.REASON_USER_REQUESTED ->
 					since > 0 && exit.getTimestamp() - since >= STUCK_MS &&
-							!updatedSince(context, since);
+							!updated;
 			default -> false;
 		};
-	}
-
-	private static boolean updatedSince(Context context, long since) {
-		try {
-			return context.getPackageManager().getPackageInfo(
-					context.getPackageName(), 0).lastUpdateTime > since;
-		} catch (PackageManager.NameNotFoundException e) {
-			return false;
-		}
 	}
 }

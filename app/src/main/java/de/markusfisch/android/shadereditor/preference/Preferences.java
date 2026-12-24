@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.preference;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.os.Process;
 
@@ -59,6 +60,7 @@ public class Preferences {
 	// When the last of the two was set, and by which process.
 	public static final String PENDING_CRASH_SINCE = "pending_crash_since";
 	public static final String PENDING_CRASH_PID = "pending_crash_pid";
+	public static final String PENDING_CRASH_BUILD = "pending_crash_build";
 	public static final String HELD_FILE = "held_file";
 	public static final String OUT_OF_MEMORY_FILE = "out_of_memory_file";
 	private static final String CONTROLS_KEPT = "controls_kept";
@@ -72,6 +74,8 @@ public class Preferences {
 	private static final int RUN_MANUALLY_EXTRA = 3;
 	private static final int RUN_MANUALLY_EXTRA_NEW = 4;
 	private static final Map<String, Integer> fontNameToResId = new HashMap<>();
+	// When the running build was installed, noted with a crash marker.
+	private long updatedAt;
 
 	static {
 		fontNameToResId.put("fira_code", R.font.fira_code);
@@ -116,6 +120,7 @@ public class Preferences {
 	private String outOfMemoryFile = "";
 
 	public void init(Context context) {
+		updatedAt = updatedAt(context);
 		PreferenceManager.setDefaultValues(
 				context,
 				R.xml.preferences,
@@ -284,12 +289,13 @@ public class Preferences {
 	}
 
 	@NonNull
-	private static SharedPreferences.Editor mark(
+	private SharedPreferences.Editor mark(
 			@NonNull SharedPreferences.Editor editor, boolean set) {
 		return set
 				? editor.putLong(PENDING_CRASH_SINCE,
 						System.currentTimeMillis())
 						.putInt(PENDING_CRASH_PID, Process.myPid())
+						.putLong(PENDING_CRASH_BUILD, updatedAt)
 				: editor;
 	}
 
@@ -301,6 +307,24 @@ public class Preferences {
 	/** The process that set it, 0 for one of an earlier build. */
 	public int getPendingCrashPid() {
 		return preferences.getInt(PENDING_CRASH_PID, 0);
+	}
+
+	/** The {@link #updatedAt} of the build that set it, else 0. */
+	public long getPendingCrashBuild() {
+		return preferences.getLong(PENDING_CRASH_BUILD, 0);
+	}
+
+	/**
+	 * When the app was last installed or updated, 0 if not told. Only to
+	 * be compared for being the same: the clock may have been wrong.
+	 */
+	public static long updatedAt(@NonNull Context context) {
+		try {
+			return context.getPackageManager().getPackageInfo(
+					context.getPackageName(), 0).lastUpdateTime;
+		} catch (PackageManager.NameNotFoundException e) {
+			return 0;
+		}
 	}
 
 	/** Return the file that does not run by itself, as the app ended on it. */
