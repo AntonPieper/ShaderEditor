@@ -58,6 +58,14 @@
 	<string name="git_not_committed">Not committed: %s</string>
 	<string name="git_folder_gone">the folder is gone</string>
 	<string name="git_changed_meanwhile">Not committed: files changed meanwhile. Look at the list again</string>
+	<plurals name="git_commit_files">
+		<item quantity="one">Commit %d file</item>
+		<item quantity="other">Commit %d files</item>
+	</plurals>
+	<plurals name="git_waiting">
+		<item quantity="one">%d commit not pushed</item>
+		<item quantity="other">%d commits not pushed</item>
+	</plurals>
 	<plurals name="git_more_files">
 		<item quantity="one">%d more file</item>
 		<item quantity="other">%d more files</item>

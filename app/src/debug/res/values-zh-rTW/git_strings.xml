@@ -55,6 +55,12 @@
 	<string name="git_not_committed">提交失敗：%s</string>
 	<string name="git_folder_gone">資料夾已不存在</string>
 	<string name="git_changed_meanwhile">提交失敗：檔案在此期間有變更。請重新查看清單</string>
+	<plurals name="git_commit_files">
+		<item quantity="other">提交 %d 個檔案</item>
+	</plurals>
+	<plurals name="git_waiting">
+		<item quantity="other">%d 個提交未推送</item>
+	</plurals>
 	<plurals name="git_more_files">
 		<item quantity="other">還有 %d 個檔案</item>
 	</plurals>

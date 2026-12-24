@@ -6,6 +6,7 @@ import android.os.Looper;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -108,8 +109,8 @@ final class DrawerGit implements GitDrawer {
 	@NonNull
 	@Override
 	public Listing decorate(@NonNull Level level, @NonNull Listing listing,
-			@NonNull View line) {
-		return lines.decorate(level, listing, line);
+			@NonNull View line, @NonNull TextView action) {
+		return lines.decorate(level, listing, line, action);
 	}
 
 	@Override

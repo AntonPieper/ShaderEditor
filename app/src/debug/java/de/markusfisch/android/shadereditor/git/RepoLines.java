@@ -10,6 +10,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -31,11 +32,19 @@ final class RepoLines {
 	private record Line(String repository, String address) {
 	}
 
+	// The files changed in a repository and its commits not pushed.
+	private record Count(int files, int waiting) {
+	}
+
 	// Reads for the line under the path.
 	private static final Executor READER = Executors.newSingleThreadExecutor();
 	// By a folder's path in the library, as last read.
 	private static final Map<String, Line> KNOWN = new HashMap<>();
 	private static final Set<String> READING = new HashSet<>();
+	// By a repository's path, as last counted.
+	private static final Map<String, Count> COUNTS = new HashMap<>();
+	// The repositories being counted; true when asked for once more.
+	private static final Map<String, Boolean> COUNTING = new HashMap<>();
 
 	private final DrawerGit git;
 	// The folder of the library that shows, or null.
@@ -65,8 +74,9 @@ final class RepoLines {
 
 	@NonNull
 	Listing decorate(@NonNull Level level, @NonNull Listing listing,
-			@NonNull View view) {
+			@NonNull View view, @NonNull TextView action) {
 		view.setContentDescription(null);
+		action.setVisibility(View.GONE);
 		shown = libraryPath(level);
 		String key = git.projects.libraryKey();
 		if (key == null || !key.equals(level.key())) {
@@ -89,12 +99,17 @@ final class RepoLines {
 		if (line == null || line.repository() == null) {
 			return listing;
 		}
-		view.setContentDescription(line.address().equals(
+		count(line.repository());
+		String waiting = show(line.repository(), action);
+		view.setContentDescription((line.address().equals(
 				git.activity.getString(R.string.git_repository))
 				? line.address()
 				: git.activity.getString(R.string.git_repository_spoken,
-						line.address()));
-		return new Listing(listing.title(), line.address(),
+						line.address())) +
+				(waiting != null ? ", " + waiting : ""));
+		return new Listing(listing.title(), waiting != null
+				? line.address() + " · " + waiting
+				: line.address(),
 				listing.readOnly(), listing.sortable(), listing.bar(),
 				listing.intro(), listing.sections(), listing.notice());
 	}
@@ -107,6 +122,60 @@ final class RepoLines {
 				.equals(line.address())
 				? null
 				: line.address();
+	}
+
+	// What is to be done in repository goes on action, whose room is kept
+	// so that the list does not move; where nothing is changed, what waits
+	// to be pushed comes back.
+	@Nullable
+	private String show(String repository, TextView action) {
+		Count count = COUNTS.get(repository);
+		int files = count != null ? count.files() : 0;
+		action.setVisibility(files > 0 ? View.VISIBLE : View.INVISIBLE);
+		action.setText(files > 0
+				? git.activity.getResources().getQuantityString(
+						R.plurals.git_commit_files, files, files)
+				: "");
+		action.setOnClickListener(v -> git.commit.start(repository));
+		int waiting = count != null && files == 0 ? count.waiting() : 0;
+		return waiting > 0
+				? git.activity.getResources().getQuantityString(
+						R.plurals.git_waiting, waiting, waiting)
+				: null;
+	}
+
+	private void count(String repository) {
+		if (COUNTING.containsKey(repository)) {
+			COUNTING.put(repository, true);
+			return;
+		}
+		COUNTING.put(repository, false);
+		File folder = new File(git.library, repository);
+		git.projects.onLibrary(files -> {
+			try {
+				Changes.Look look = Changes.look(folder, Set.of());
+				return new Count(look.files().size(), look.waiting());
+			} catch (Repo.Failure e) {
+				// Commit says why.
+				return new Count(0, 0);
+			}
+		}, problem -> new Count(0, 0), count -> {
+			boolean again = COUNTING.remove(repository);
+			boolean changed = !count.equals(COUNTS.put(repository, count));
+			DrawerGit on = DrawerGit.screen;
+			if (on == null) {
+				return;
+			}
+			Line line = KNOWN.get(on.lines.shown);
+			if (line == null || !repository.equals(line.repository())) {
+				return;
+			}
+			if (changed) {
+				on.host.relist();
+			} else if (again) {
+				on.lines.count(repository);
+			}
+		});
 	}
 
 	@Nullable

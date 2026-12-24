@@ -58,6 +58,14 @@
 	<string name="git_not_committed">Kein Commit: %s</string>
 	<string name="git_folder_gone">der Ordner ist weg</string>
 	<string name="git_changed_meanwhile">Kein Commit: Dateien wurden inzwischen geändert. Sieh dir die Liste noch einmal an</string>
+	<plurals name="git_commit_files">
+		<item quantity="one">%d Datei committen</item>
+		<item quantity="other">%d Dateien committen</item>
+	</plurals>
+	<plurals name="git_waiting">
+		<item quantity="one">%d Commit nicht gepusht</item>
+		<item quantity="other">%d Commits nicht gepusht</item>
+	</plurals>
 	<plurals name="git_more_files">
 		<item quantity="one">%d weitere Datei</item>
 		<item quantity="other">%d weitere Dateien</item>
