@@ -1261,8 +1261,10 @@ final class CodeViewSourceEditor {
 		}
 		int i = start < end ? line.indexAt(start) : -1;
 		Style style = i < 0 ? null : line.style(i);
-		if ((style != Style.IDENTIFIER && style != Style.TYPE &&
-				style != Style.BUILTIN_FUNCTION) ||
+		// Only GLSL has names: Markdown colours a link's words like one.
+		if (styles.syntax() != GLSL ||
+				(style != Style.IDENTIFIER && style != Style.TYPE &&
+						style != Style.BUILTIN_FUNCTION) ||
 				(line.inDirective(i) && !text.trim().startsWith("#define")) ||
 				NameFilter.noName(view.getAnalysis().knowledge(),
 						document.text(), lineStart + start)) {

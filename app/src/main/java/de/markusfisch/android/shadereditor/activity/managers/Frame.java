@@ -79,6 +79,12 @@ public interface Frame extends PassesSheet.Line {
 	/** Take the page the file shown has beside its text, null for none. */
 	void setPage(@Nullable EditorFragment.Page page);
 
+	/**
+	 * Take whether the text of the file shown cannot change the picture: it
+	 * stands on an opaque ground while it is shown.
+	 */
+	void setOpaqueText(boolean opaque);
+
 	/** Show the code, or what is behind it. */
 	void toggleCodeVisibility();
 

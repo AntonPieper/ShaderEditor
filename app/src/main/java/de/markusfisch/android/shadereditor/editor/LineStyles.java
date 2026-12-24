@@ -281,8 +281,10 @@ public final class LineStyles {
 			if (named != null) {
 				style = named;
 			}
-			// What lies between two tokens of one style joins their run.
-			if (size > 0 && runs[size - 1] == style.ordinal()) {
+			// Blanks between two tokens of one style join their run; text
+			// between them, as in Markdown, stays plain.
+			if (size > 0 && runs[size - 1] == style.ordinal() &&
+					isBlank(line, runs[size - 2], start)) {
 				runs[size - 2] = end;
 			} else {
 				runs[size++] = start;
@@ -296,6 +298,13 @@ public final class LineStyles {
 			size = 3;
 		}
 		return new Runs(lexed, key, Arrays.copyOf(runs, size));
+	}
+
+	private static boolean isBlank(String line, int from, int to) {
+		while (from < to && line.charAt(from) <= ' ') {
+			++from;
+		}
+		return from >= to;
 	}
 
 	private int get(int line) {
@@ -338,7 +347,7 @@ public final class LineStyles {
 		}
 	}
 
-	// What lies between two runs is white space.
+	// What lies between two runs has no colour of its own.
 	public static final class Runs {
 		private final LexedLine line;
 		private final int key;

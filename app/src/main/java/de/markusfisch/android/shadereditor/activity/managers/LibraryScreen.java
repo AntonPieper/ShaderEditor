@@ -58,6 +58,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
@@ -1743,7 +1744,7 @@ public final class LibraryScreen implements ShaderScreen {
 						showOpenTitle();
 						// Only then: a run starts the shader anew, which a turn must not.
 						if (looks.missed(key, files.key())) {
-							files.run();
+							files.runAnew();
 						}
 					}
 
@@ -2630,6 +2631,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (writing) {
 			writes = null;
 		}
+		frame.setOpaqueText(!ShaderLanguage.of(name).changesPicture());
 		if ((eye.show(name, hidden) && !writing) != hidden) {
 			frame.toggleCodeVisibility();
 		}
@@ -2799,7 +2801,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private void runHeld() {
 		guard.release();
 		forgetHeldMessage();
-		files.run();
+		files.runAnew();
 	}
 
 	// The message is about the file that runs behind the code shown.
