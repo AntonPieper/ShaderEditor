@@ -9,6 +9,7 @@ import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 
 /**
  * What every folder of a place holds, from one reading of all of it: how
@@ -40,12 +41,14 @@ public final class Contents {
 	 * What a folder holds: how many files, those below it too; its
 	 * main.frag, if it is one shader, else null; and its shaders, the one
 	 * changed last first, or beside main its parts: passes, then images,
-	 * by name.
+	 * by name. It is a library where it holds a file of its own name,
+	 * glow/glow.glsl, as {@code <glow/glow.glsl>} includes it.
 	 */
 	public static final class Folder {
 		final List<Entry> entries = new ArrayList<>();
 		int files;
 		Entry main;
+		boolean library;
 	}
 
 	private final Map<String, Folder> folders = new HashMap<>();
@@ -144,6 +147,9 @@ public final class Contents {
 		Entry entry = new Entry(path, image, Math.max(0, project != null
 				? project
 				: file.modified()));
+		if (namesLibrary(path)) {
+			folders.get(parent(path)).library = true;
+		}
 		String at = path;
 		do {
 			at = parent(at);
@@ -163,6 +169,14 @@ public final class Contents {
 				shader = false;
 			}
 		} while (!at.equals(in));
+	}
+
+	/** Whether the file at path makes the folder it is in a library. */
+	static boolean namesLibrary(String path) {
+		String holder = parent(path);
+		return !holder.isEmpty() && path.substring(holder.length() + 1)
+				.equals(holder.substring(holder.lastIndexOf('/') + 1) +
+						ShaderLanguage.INCLUDE);
 	}
 
 	private static boolean isMain(String path) {
