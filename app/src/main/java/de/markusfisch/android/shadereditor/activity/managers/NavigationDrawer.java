@@ -510,6 +510,7 @@ public class NavigationDrawer implements ShaderList {
 			// Once the screen is made, with its views to stand on.
 			handler.post(() -> sayLeft(others.left()));
 		}
+		handler.post(() -> holds.onOffer(folderActions::sayOffered));
 		git = GitFeature.of(activity, holds, gitHost());
 		browser.setGit(git);
 		newButton.setOnClickListener(v -> {
@@ -1422,6 +1423,11 @@ public class NavigationDrawer implements ShaderList {
 		// Nothing of it may stay open, or its session would stay too.
 		if (key.equals(browser.level().key())) {
 			browser.go(Level.TOP);
+		}
+		// What Undo could bring back goes while the app may still write there.
+		ProjectHolds.Offer offer = holds.offered();
+		if (offer != null && key.equals(offer.key())) {
+			holds.end(offer);
 		}
 		projects.remove(key, removed -> {
 			storageRoot.setLost(key, false);

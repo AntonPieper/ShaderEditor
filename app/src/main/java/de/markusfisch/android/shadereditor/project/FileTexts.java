@@ -81,6 +81,7 @@ public final class FileTexts {
 	private final ProjectStore store;
 	private final Journal journal;
 	private final Histories histories;
+	private final Asides asides;
 	private final Executor worker;
 	private final Executor main;
 
@@ -93,16 +94,16 @@ public final class FileTexts {
 	interface Kept {
 		// Whether nothing is left behind under the old path.
 		boolean follow(Journal.Move move);
-
-		// What keeps the same for path again, once its deletion is undone.
-		default Runnable keep(ProjectPath path) {
-			return () -> {
-			};
-		}
 	}
 
-	// A file as it was before its deletion, in memory alone.
-	record Stored(byte[] bytes, byte[] history, Runnable kept) {
+	// aside: what it was set aside as, or null where there is no Undo.
+	record Deletion(ProjectStore.Change change, ProjectPath aside) {
+	}
+
+	// path: elsewhere than it was when the folder around it was renamed
+	// since; journals: those there are now.
+	record PutBack(ProjectStore.Change change, ProjectPath path,
+			Journals journals) {
 	}
 
 	// Set before anything is asked of this; null for none.
@@ -112,12 +113,15 @@ public final class FileTexts {
 	// only.
 	private Journal.Note noted;
 	private Journal.Note unfollowed;
+	// Storage said it can rename, and did not when it was to set aside.
+	private boolean cannotSetAside;
 
 	FileTexts(ProjectStore store, Journal journal, Histories histories,
 			Executor worker, Executor main) {
 		this.store = store;
 		this.journal = journal;
 		this.histories = histories;
+		asides = journal.asides();
 		this.worker = worker;
 		this.main = main;
 	}
@@ -249,82 +253,147 @@ public final class FileTexts {
 	 * that it is under way, then change storage. A deletion takes the
 	 * journals and histories at and under the path with it at once. After a
 	 * rename they stay until {@link #follow}, so what main writes before it
-	 * knows still lands with them.
+	 * knows still lands with them; to or from a name of {@link Asides} they
+	 * follow at once, as main holds nothing there.
 	 */
 	void move(Journal.Move move, Callback<ProjectStore.Change> done) {
 		run(() -> {
-			ProjectStore.Change change;
-			// One move is noted at a time: not while the journals have yet to
-			// follow the one before, nor while the files it is for cannot be read.
-			Journal.Note note = unfollowed != null || noted != null
-					? null
-					: journal.noted(move);
-			if (note == null || !journal.setNote(note)) {
-				change = new ProjectStore.Refused(
-						ProjectStore.Refusal.FAILED,
-						"the journal cannot be written");
-			} else {
-				change = move.to() != null
-						? store.rename(move.from(), move.to())
-						: store.delete(move.from());
-				if (move.to() == null && change instanceof
-						ProjectStore.Refused refused && refused.refusal() ==
-						ProjectStore.Refusal.ABSENT) {
-					// Gone already: what is left to delete is the project's part.
-					change = new ProjectStore.Done(null);
-				}
-				if (change instanceof ProjectStore.Done) {
-					if (move.to() != null) {
-						noted = note;
-					} else {
-						unfollowed = follow(note);
-					}
-				} else if (move.to() == null ||
-						((ProjectStore.Refused) change).refusal() !=
-								ProjectStore.Refusal.PARTIAL) {
-					// Nothing happened, or part of a deletion, which nothing follows;
-					// half a rename is looked at when the project opens again.
-					journal.setNote(null);
-				}
+			ProjectStore.Change change = move(move);
+			main.execute(() -> done.done(change));
+		});
+	}
+
+	private ProjectStore.Change move(Journal.Move move) {
+		// Only its note knows of something half set aside or put back.
+		Journal.Note half = unfollowed != null || noted != null
+				? null
+				: journal.note();
+		if (half != null && (Asides.is(half.move().from()) ||
+				Asides.is(half.move().to()))) {
+			if (move.equals(recover())) {
+				return new ProjectStore.Done(null);
+			} else if (journal.moving()) {
+				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+						"storage does not answer");
 			}
-			ProjectStore.Change made = change;
+		}
+		boolean toAside = Asides.is(move.to());
+		boolean aside = toAside || Asides.is(move.from());
+		// One move is noted at a time: not while the journals have yet to
+		// follow the one before, nor while the files it is for cannot be read.
+		Journal.Note note = unfollowed != null || noted != null
+				? null
+				: journal.noted(move);
+		ProjectStore.Change change;
+		if (note == null || toAside && !asides.add(move) ||
+				!journal.setNote(note)) {
+			change = new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+					"the journal cannot be written");
+		} else {
+			change = move.to() != null
+					? store.rename(move.from(), move.to())
+					: store.delete(move.from());
+			ProjectStore.Refusal refusal = change instanceof
+					ProjectStore.Refused refused ? refused.refusal() : null;
+			cannotSetAside |= toAside && refusal != null &&
+					Boolean.TRUE.equals(exists(move.from()));
+			if (move.to() == null
+					? refusal == ProjectStore.Refusal.ABSENT
+					: aside && refusal == ProjectStore.Refusal.PARTIAL &&
+							Boolean.FALSE.equals(exists(move.from())) &&
+							Boolean.TRUE.equals(exists(move.to()))) {
+				// Gone already: what is left to delete is the project's part. Or it
+				// has the name, whatever failed after that.
+				change = new ProjectStore.Done(null);
+			}
+			if (change instanceof ProjectStore.Done) {
+				if (move.to() == null || aside) {
+					unfollowed = follow(note);
+				} else {
+					noted = note;
+					// Not only once main knows: Undo may be asked before.
+					asides.follow(move);
+				}
+			} else if (move.to() == null ||
+					refusal != ProjectStore.Refusal.PARTIAL) {
+				// Nothing happened, or part of a deletion, which nothing follows;
+				// half a rename is looked at when the project opens again.
+				journal.setNote(null);
+			}
+		}
+		if (toAside && change instanceof ProjectStore.Refused) {
+			// What is not aside is not deleted by the next opening.
+			asides.follow(new Journal.Move(move.to(), null));
+		}
+		return change;
+	}
+
+	// Whether delete keeps path for Undo. Worker only.
+	boolean undoable(ProjectPath path) {
+		return !cannotSetAside && store.offers(path).rename();
+	}
+
+	/**
+	 * Delete path by setting it aside with its journals and histories, or
+	 * for good where storage cannot rename it.
+	 */
+	void delete(ProjectPath path, Callback<Deletion> done) {
+		run(() -> {
+			Deletion deletion = null;
+			if (undoable(path)) {
+				Journal.Move aside = Asides.of(path);
+				deletion = new Deletion(move(aside), aside.to());
+			}
+			// Gone already, the project's part of it is left to delete.
+			if (deletion == null || deletion.change() instanceof
+					ProjectStore.Refused refused && refused.refusal() ==
+					ProjectStore.Refusal.ABSENT) {
+				deletion = new Deletion(move(new Journal.Move(path, null)),
+						null);
+			}
+			Deletion made = deletion;
 			main.execute(() -> done.done(made));
 		});
 	}
 
-	// Null when it cannot be read, which holds up no deletion; history: it
-	// is of the stored text.
-	void keep(ProjectPath path, boolean history, Callback<Stored> done) {
+	// known: the files main has records of, see journals.
+	void putBack(ProjectPath aside, Set<ProjectPath> known,
+			Callback<PutBack> done) {
 		run(() -> {
-			Stored stored = null;
-			try {
-				if (store.read(path, Document.MAX_BYTES) instanceof
-						Content content) {
-					stored = new Stored(content.bytes(),
-							history ? histories.keep(path) : null,
-							kept != null ? kept.keep(path) : () -> {
-							});
-				}
-			} catch (OutOfMemoryError e) {
-				// It is deleted all the same.
-			}
-			Stored read = stored;
-			main.execute(() -> done.done(read));
+			Journal.Move was = asides.find(aside);
+			PutBack back = was == null
+					? new PutBack(new ProjectStore.Refused(
+							ProjectStore.Refusal.ABSENT, "it is gone"),
+							null, null)
+					: new PutBack(move(new Journal.Move(was.to(), was.from())),
+							was.from(), journals(known));
+			main.execute(() -> done.done(back));
 		});
 	}
 
-	// The file first, so nothing is kept of one that is not there.
-	void putBack(ProjectPath path, Stored stored,
-			Callback<ProjectStore.Change> done) {
+	// Undo is not asked for anymore: storage deletes it.
+	void letGo(ProjectPath aside) {
 		run(() -> {
-			ProjectStore.Change change = store.write(path, stored.bytes(),
-					null);
-			if (change instanceof ProjectStore.Done) {
-				histories.putBack(path, stored.history());
-				stored.kept().run();
-			}
-			main.execute(() -> done.done(change));
+			Asides.letGo(aside);
+			deleteAsides();
 		});
+	}
+
+	// Also what a process that ended left. One that cannot be deleted now
+	// stays for the next time.
+	private void deleteAsides() {
+		for (Journal.Move left : asides.left()) {
+			if (!journal.moving()) {
+				move(new Journal.Move(left.to(), null));
+			}
+		}
+	}
+
+	// As the project opens, behind that: it may take long.
+	void deleteLeft() {
+		if (!asides.left().isEmpty()) {
+			run(this::deleteAsides);
+		}
 	}
 
 	// Once main knows of the rename.
@@ -340,6 +409,8 @@ public final class FileTexts {
 			}
 			Journal.Note note = now != null ? now : before;
 			unfollowed = note != null ? follow(note) : null;
+			// What was let go meanwhile had to wait for this.
+			deleteAsides();
 		});
 	}
 
@@ -376,9 +447,10 @@ public final class FileTexts {
 	/**
 	 * Finish or drop a move the process died in: when storage made it, the
 	 * journals and histories follow; when it did not, or has neither name
-	 * anymore, what is under the old name stays; while storage cannot tell,
-	 * the note stays. Returns the move finished now, else null. On the
-	 * worker, before the journals are looked at.
+	 * anymore, what is under the old name stays, but Undo is made now;
+	 * while storage cannot tell, the note stays. Returns the move finished
+	 * now, a deletion where it set something aside, else null. On the
+	 * worker, before the journals are looked at or another move is noted.
 	 */
 	Journal.Move recover() {
 		Journal.Note note = journal.note();
@@ -388,11 +460,31 @@ public final class FileTexts {
 		Journal.Move move = note.move();
 		Boolean from = exists(move.from());
 		Boolean to = move.to() != null ? exists(move.to()) : Boolean.TRUE;
+		if (Asides.is(move.from()) && Boolean.TRUE.equals(from) &&
+				Boolean.FALSE.equals(to)) {
+			// Undo was tapped: it is finished, or stays noted.
+			to = store.rename(move.from(), move.to())
+					instanceof ProjectStore.Done;
+			if (!to) {
+				return null;
+			}
+			from = false;
+		}
 		if (Boolean.FALSE.equals(from) && Boolean.TRUE.equals(to)) {
+			if (Asides.is(move.to()) && asides.find(move.to()) == null) {
+				// Half set aside, and told as not deleted: it goes back.
+				if (store.rename(move.to(), move.from())
+						instanceof ProjectStore.Done) {
+					journal.setNote(null);
+				}
+				return null;
+			}
 			// Once more where a file could not be read or written just then; else
 			// it stays noted for the next opening.
 			Journal.Note left = follow(note);
-			return left == null || follow(left) == null ? move : null;
+			return left != null && follow(left) != null ? null
+					: Asides.is(move.to())
+							? new Journal.Move(move.from(), null) : move;
 		} else if (Boolean.TRUE.equals(from) ||
 				Boolean.FALSE.equals(from) && Boolean.FALSE.equals(to)) {
 			journal.setNote(null);
@@ -424,7 +516,17 @@ public final class FileTexts {
 		}
 		Journal.Note left = journal.follow(note);
 		histories.follow(note.move());
+		if (left.files().isEmpty() && Asides.is(note.move().from())) {
+			// Text typed since the deletion has the name: what was to come back
+			// under it is an earlier state of that text.
+			Journal.Note rest = journal.noted(
+					new Journal.Move(note.move().from(), null));
+			if (rest != null) {
+				journal.follow(rest);
+			}
+		}
 		boolean followed = left.files().isEmpty() &&
+				asides.follow(note.move()) &&
 				(kept == null || kept.follow(note.move()));
 		if (followed && journal.setNote(null)) {
 			return null;
@@ -489,7 +591,7 @@ public final class FileTexts {
 		for (ProjectPath path : kept.paths()) {
 			if (!moving && (noted == null ||
 					!noted.move().touches(path)) &&
-					!known.contains(path) &&
+					!known.contains(path) && !Asides.holds(path) &&
 					!scan.headers().containsKey(path) &&
 					check(path, null, null, false).found() ==
 							Found.MISSING && journal.promote(path)) {

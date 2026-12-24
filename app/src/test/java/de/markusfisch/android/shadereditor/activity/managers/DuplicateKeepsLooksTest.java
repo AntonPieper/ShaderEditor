@@ -1,6 +1,5 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import android.os.Looper;
@@ -90,10 +89,12 @@ public class DuplicateKeepsLooksTest {
 		until("the copy", copy::isFile);
 
 		Projects.Looks[] looks = {null};
-		projects.looks(ProjectPath.of("fx/Glow copy.frag"),
-				found -> looks[0] = found);
-		until("its looks", () -> looks[0] != null);
-		assertEquals(.5f, looks[0].quality(), 0f);
-		assertEquals(9, looks[0].frameRateLimit());
+		// They are kept after the file is there, in a task of their own.
+		until("its looks", () -> {
+			projects.looks(ProjectPath.of("fx/Glow copy.frag"),
+					found -> looks[0] = found);
+			return looks[0] != null && looks[0].quality() == .5f &&
+					looks[0].frameRateLimit() == 9;
+		});
 	}
 }
