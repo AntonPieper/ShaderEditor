@@ -49,6 +49,11 @@ public class RowFilesTest {
 		}
 
 		@Override
+		public void openState(@NonNull ProjectPath path) {
+			did.add("state " + path);
+		}
+
+		@Override
 		public void add(@NonNull String path) {
 			did.add("add " + path);
 		}
@@ -130,7 +135,7 @@ public class RowFilesTest {
 			settle();
 		}
 		assertEquals(List.of("add Pond", "open Pond/README.md",
-				"image Pond/leaf.png", "open Pond/Halo.state"), did);
+				"image Pond/leaf.png", "state Pond/Halo.state"), did);
 	}
 
 	// A shader alone in a folder of many keeps the row it had.

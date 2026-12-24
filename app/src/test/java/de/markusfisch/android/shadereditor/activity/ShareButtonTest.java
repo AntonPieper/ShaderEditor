@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -7,7 +8,6 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Dialog;
 import android.content.Intent;
-import android.os.Looper;
 import android.service.chooser.ChooserAction;
 import android.widget.CheckBox;
 import android.widget.TextView;
@@ -22,14 +22,12 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
-import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -45,14 +43,6 @@ public class ShareButtonTest {
 	public final Screens screens = new Screens();
 
 	private ActivityController<MainActivity> controller;
-
-	private static void until(BooleanSupplier done) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				Shadows.shadowOf(Looper.getMainLooper());
-		for (main.idle(); !done.getAsBoolean(); main.idle()) {
-			main.poll(0);
-		}
-	}
 
 	private void start(Intent intent) {
 		controller = screens.build(MainActivity.class, intent);
@@ -74,7 +64,7 @@ public class ShareButtonTest {
 		projects().change(projects().libraryKey(), store -> store.write(
 				ProjectPath.of(path), "\n".getBytes(StandardCharsets.UTF_8),
 				null), change -> done[0] = true);
-		until(() -> done[0]);
+		until("the files", () -> done[0]);
 	}
 
 	// What Android's sheet is started with.
@@ -87,7 +77,7 @@ public class ShareButtonTest {
 
 	private Intent chooser() {
 		Intent[] chooser = {null};
-		until(() -> (chooser[0] = Shadows.shadowOf(controller.get())
+		until("the chooser", () -> (chooser[0] = Shadows.shadowOf(controller.get())
 				.getNextStartedActivity()) != null);
 		return chooser[0];
 	}
@@ -102,7 +92,7 @@ public class ShareButtonTest {
 	}
 
 	private static Dialog sheet() {
-		until(() -> ShadowDialog.getLatestDialog() != null &&
+		until("the dialog with its button", () -> ShadowDialog.getLatestDialog() != null &&
 				ShadowDialog.getLatestDialog().isShowing() &&
 				ShadowDialog.getLatestDialog().findViewById(
 						R.id.share_list) != null);
@@ -151,7 +141,7 @@ public class ShareButtonTest {
 		start(null);
 		String[] key = {null};
 		projects().examples("Examples", id -> key[0] = id);
-		until(() -> key[0] != null);
+		until("the key", () -> key[0] != null);
 		controller.newIntent(button(shared(key[0],
 				"First steps/Shapes/main.frag")));
 		assertTrue(row(sheet(), "main.frag").isChecked());

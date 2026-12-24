@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -40,9 +41,7 @@ import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -69,7 +68,6 @@ import de.markusfisch.android.shadereditor.widget.LookSheet;
 public class LookSheetTest {
 	static final String UPRIGHT = "w411dp-h923dp-port-420dpi";
 	private static final String LYING = "w923dp-h411dp-land-420dpi";
-	private static final int ROUNDS = 100;
 	private static final ProjectPath MAIN = ProjectPath.of("main.frag");
 	private static final ProjectPath LIB =
 			ProjectPath.of("lib/noise/noise.glsl");
@@ -111,7 +109,7 @@ public class LookSheetTest {
 			files().open(opened.id(), MAIN, false);
 			opened.project().close();
 		});
-		until(() -> !library.equals(files().key()));
+		until("another project than the library", () -> !library.equals(files().key()));
 		if (!editor().isCodeVisible()) {
 			library().toggleCode();
 		}
@@ -158,13 +156,13 @@ public class LookSheetTest {
 	public void openAtAnIncludeShowsItsTop() {
 		// The strip stands over the keyboard.
 		code().requestFocus();
-		until(LIB);
+		loaded(LIB);
 		keyboard(883);
 		document(MAIN).select(15, 15);
 		View open = screen.get().findViewById(R.id.reference_open);
-		until(open::isShown);
+		until("the sheet shown", open::isShown);
 		open.performClick();
-		until(this::isShown);
+		until("the sheet shown", this::isShown);
 		assertEquals(0, sheetCode().getScrollY());
 		assertEquals(0, line(sheetCode()));
 		int[] marked = ReflectionHelpers.getField(sheetCode(),
@@ -258,12 +256,12 @@ public class LookSheetTest {
 	public void editOpensItAtTheLineWithTheWayBack() {
 		look();
 		edit();
-		until(() -> LIB.equals(files().file().getPath()));
+		until("lib open", () -> LIB.equals(files().file().getPath()));
 		assertClosed();
 		assertEquals(LINE - 1, line(code()));
 		assertFalse(code().getDocument().isReadOnly());
 		assertTrue(library().toFileBefore());
-		until(() -> MAIN.equals(files().file().getPath()));
+		until("main open", () -> MAIN.equals(files().file().getPath()));
 	}
 
 	@Test
@@ -271,13 +269,13 @@ public class LookSheetTest {
 		look();
 		sheetCode().getDocument().select(12, 12);
 		edit();
-		until(() -> LIB.equals(files().file().getPath()));
+		until("lib open", () -> LIB.equals(files().file().getPath()));
 		assertEquals(12, document(LIB).selection().head());
 	}
 
 	@Test
 	public void unsavedTextIsShownWithTheMark() {
-		until(LIB);
+		loaded(LIB);
 		document(LIB).replace(0, 0, Text.of("// typed\n"));
 		look();
 		assertEquals("// typed\n" + NOISE,
@@ -289,7 +287,7 @@ public class LookSheetTest {
 	public void aFileThatIsNotThereIsSaid() {
 		ProjectPath gone = ProjectPath.of("lib/gone.glsl");
 		links().look(gone, 1, 0, null);
-		until(() -> says("lib/gone.glsl"));
+		until("that lib/gone.glsl is named", () -> says("lib/gone.glsl"));
 		assertNull(sheet());
 		assertEquals(MAIN, files().file().getPath());
 	}
@@ -301,7 +299,7 @@ public class LookSheetTest {
 		assertTrue(new File(folder, LIB.toString()).delete());
 		assertEquals(NOISE, sheetCode().getDocument().text().toString());
 		edit();
-		until(() -> says("noise.glsl"));
+		until("that noise.glsl is named", () -> says("noise.glsl"));
 		assertClosed();
 		assertEquals(MAIN, files().file().getPath());
 		assertSame(yours, code().getDocument());
@@ -314,7 +312,7 @@ public class LookSheetTest {
 		write(other, CODE);
 		links().look(LIB, LINE, COLUMN, null);
 		files().open(files().key(), other, false);
-		until(() -> other.equals(files().file().getPath()));
+		until("the other file open", () -> other.equals(files().file().getPath()));
 		idle();
 		assertNull(sheet());
 	}
@@ -330,7 +328,7 @@ public class LookSheetTest {
 			RuntimeEnvironment.setQualifiers("+" + way);
 			screen.recreate();
 			assertFalse(before.isShowing());
-			until(this::isShown);
+			until("the sheet shown", this::isShown);
 			frame(dialog().getWindow().getDecorView());
 			assertEquals(900, sheetCode().getScrollY());
 			assertEquals(12, sheetCode().getDocument().selection().head());
@@ -354,7 +352,7 @@ public class LookSheetTest {
 		screen.windowFocusChanged(false);
 		keyboard(0);
 		screen.recreate();
-		until(this::isShown);
+		until("the sheet shown", this::isShown);
 		assertFalse(SoftKeyboard.takesRoom(code()));
 		int asked = RoomBehindSheetTest.Input.asked;
 		dialog().dismiss();
@@ -386,13 +384,13 @@ public class LookSheetTest {
 		int lines = (16 << 20) / line.length();
 		write(LIB, line.repeat(lines));
 		links().look(LIB, 200_000, 0, null);
-		until(this::isShown);
+		until("the sheet shown", this::isShown);
 		for (int turn = 0; turn < 2; ++turn) {
 			assertEquals(lines * line.length(),
 					sheetCode().getDocument().text().length());
 			assertEquals(199_999, line(sheetCode()));
 			screen.recreate();
-			until(this::isShown);
+			until("the sheet shown", this::isShown);
 		}
 		dialog().dismiss();
 		idle();
@@ -415,7 +413,7 @@ public class LookSheetTest {
 		look();
 		screen.recreate();
 		screen.recreate();
-		until(this::isShown);
+		until("the sheet shown", this::isShown);
 	}
 
 	@Test
@@ -439,7 +437,7 @@ public class LookSheetTest {
 		keyboard(0);
 		LookSheet first = sheet();
 		links().look(LIB, LINE, COLUMN, null);
-		until(() -> sheet() != first && isShown());
+		until("another sheet shown", () -> sheet() != first && isShown());
 		keyboard(0);
 		assertEquals(height, code().getHeight());
 		int asked = RoomBehindSheetTest.Input.asked;
@@ -453,36 +451,36 @@ public class LookSheetTest {
 	public void anotherFileOpenedAfterEditStays() throws IOException {
 		ProjectPath other = ProjectPath.of("other.frag");
 		write(other, CODE);
-		until(other);
+		loaded(other);
 		look();
 		edit();
 		files().open(files().key(), other, false);
 		for (int i = 0; i < 10; ++i) {
-			until(LIB);
+			loaded(LIB);
 		}
 		assertEquals(other, files().file().getPath());
 	}
 
 	@Test
 	public void editAfterOpenGoesWhereTheFileWasLeft() {
-		until(LIB);
+		loaded(LIB);
 		document(LIB).select(700, 700);
 		links().look(LIB, 0, 0, null);
-		until(this::isShown);
+		until("the sheet shown", this::isShown);
 		edit();
-		until(() -> LIB.equals(files().file().getPath()));
+		until("lib open", () -> LIB.equals(files().file().getPath()));
 		assertEquals(700, code().getDocument().selection().head());
 	}
 
 	@Test
 	public void editAfterOpenGoesWhereTheUserTapped() {
-		until(LIB);
+		loaded(LIB);
 		document(LIB).select(700, 700);
 		links().look(LIB, 0, 0, null);
-		until(this::isShown);
+		until("the sheet shown", this::isShown);
 		sheetCode().getDocument().select(12, 12);
 		edit();
-		until(() -> LIB.equals(files().file().getPath()));
+		until("lib open", () -> LIB.equals(files().file().getPath()));
 		assertEquals(12, code().getDocument().selection().head());
 	}
 
@@ -560,7 +558,7 @@ public class LookSheetTest {
 
 	private void look() {
 		links().look(LIB, LINE, COLUMN, null);
-		until(this::isShown);
+		until("the sheet shown", this::isShown);
 	}
 
 	private void edit() {
@@ -610,31 +608,10 @@ public class LookSheetTest {
 	}
 
 	// Until path is in memory.
-	private void until(ProjectPath path) {
+	private void loaded(ProjectPath path) {
 		boolean[] done = {false};
 		links().load(List.of(path), problem -> done[0] = true);
-		until(() -> done[0]);
-	}
-
-	// Looked for after each round of the app's work, for more rounds than any
-	// chain of it is long.
-	private void until(BooleanSupplier done) {
-		for (int i = 0; i < ROUNDS && !done.getAsBoolean(); ++i) {
-			Shadows.shadowOf(Looper.getMainLooper())
-					.idleFor(Duration.ofMillis(100));
-			for (ExecutorService thread : List.<ExecutorService>of(
-					ReflectionHelpers.getStaticField(Projects.class, "QUEUE"),
-					field(links(), "listings"))) {
-				try {
-					thread.submit(() -> {
-					}).get();
-				} catch (InterruptedException | ExecutionException e) {
-					throw new AssertionError(e);
-				}
-			}
-			idle();
-		}
-		assertTrue(done.getAsBoolean());
+		until("the files loaded", () -> done[0]);
 	}
 
 	private static void idle() {

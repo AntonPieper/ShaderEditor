@@ -69,12 +69,20 @@ _Avoid_: Parameter, tweakable
 **Kind**, **Role**, **Language**:
 What a file is (picture, text, other) comes from its bytes; what it does (running shader, pass, texture, include) from who refers to it; what it is written in from its name.
 
+**GLSL Version**:
+The version of GLSL ES a program says in its `#version`: 1.00 without one, 3.00, 3.10 or 3.20. It asks for that much OpenGL ES of the device. Each pass has its own; the two files of a pass with a vertex shader share one.
+_Avoid_: Language level, language (which is GLSL itself, from a file's name)
+
 **Target**:
 The output texture of a Pass File, configured by `#pragma se pass`: scale or size, the mip levels it draws, and how the Running Shader is scaled to the screen.
 _Avoid_: Render target when you mean the Running Shader
 
 **Loop**, **Turn**:
 Pass files that are drawn one after the other several times in a frame, said by `se loop` in one of them; each time through is a turn. One pass alone has `steps`, its runs.
+
+**Tile**:
+A part of a target that is drawn or rests as a whole, said by a pixel of the small pass that `where=` names, the target's **mask**.
+_Avoid_: Block, chunk
 
 **History**:
 A pass's picture before, that of the last run, turn or frame (SPEC 5), read with `frame=previous`: another pass's by its file, its own as `self`, or as `backbuffer`.
@@ -118,7 +126,7 @@ The June 2026 design used these. They do not exist in the current contract: Pass
 
 ## Words in the app's languages
 
-One word per thing in every translation. German says "du"; words of GLSL and Git that developers use in English stay as they are (Shader, Uniform, Pass, Commit, Pull, Push).
+One word per thing in every translation. German says "du"; words of GLSL and Git that developers use in English stay as they are (Shader, Uniform, Pass, Commit, Pull, Push, Merge).
 
 | English | de | ru | uk | zh | zh-rTW |
 |---|---|---|---|---|---|
@@ -161,4 +169,5 @@ One word per thing in every translation. German says "du"; words of GLSL and Git
 | Adjust (the author's controls) | Anpassen | Настроить | Налаштувати | 调整 | 調整 |
 | Tune (a number in the code) | justieren | подобрать | підібрати | 微调 | 微調 |
 | uses (of a name) | Verwendungen (button: Nutzung) | использования (button: Ссылки) | використання (button: Посилання) | 使用处 | 使用處 |
+| merge (Git) | Merge | слияние | злиття | 合并 | 合併 |
 | phone, device | Gerät | телефон, устройство | телефон, пристрій | 手机、设备 | 手機、裝置 |

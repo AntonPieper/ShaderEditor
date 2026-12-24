@@ -1,52 +1,22 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
-import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
-import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import android.content.Context;
-
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.lifecycle.LifecycleOwner;
 
 import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import de.markusfisch.android.shadereditor.hardware.FakeSensors;
-import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.project.Preparation;
 
 // A shader's state goes on over a lost context that its view paused for.
 // The calls of a host that pauses and resumes are pause() and resume().
-public class StateGoesOnTest {
-	private static final long SECOND = 1000000000L;
-	// One number a channel that 8 bits, half floats and floats all hold
-	// apart; a float target holds more.
-	private static final float[] BYTES = {0f, 1f / 255, 128f / 255, 1f};
-	private static final float[] HALVES = {-65504f, 0x1p-24f, 1.5f,
-			Float.NEGATIVE_INFINITY};
-	private static final float[] FLOATS = {Float.MIN_VALUE, -0f, 1.1f,
-			Float.intBitsToFloat(0x7fc12345)};
-
-	private final FakeGlDevice device = new FakeGlDevice();
-	private long now = 5 * SECOND;
-	private ShaderEngine engine;
-	private int glesVersion = 3;
-
-	public StateGoesOnTest() {
-		device.extensions = "GL_OES_texture_half_float " +
-				"GL_EXT_color_buffer_half_float GL_EXT_color_buffer_float";
-		engine = engine();
-	}
-
+public class StateGoesOnTest extends StateFixture {
 	@Test
 	public void theClockAndThePixelsGoOnInEveryFormat() {
 		for (String format : new String[]{"rgba8", "r8", "rg8", "rgba16f",
@@ -143,6 +113,44 @@ public class StateGoesOnTest {
 			assertEquals(number + 1, value("frame"), 0f);
 			engine.setPaused(false);
 		}
+	}
+
+	// Another shader opened under a pause: the sheet lets Play go before
+	// its first frame, which takes both at once.
+	@Test
+	public void theShaderAfterAPausedOneStartsAtZero() {
+		show(clocked("float(frame)"), 3);
+		engine.setPaused(true);
+		frame();
+		engine.setPlan(clocked("float(frame) + 1.0"), 1f, "other.frag", null);
+		engine.setPaused(false);
+		frame();
+		assertEquals(0f, value("frame"), 0f);
+		assertEquals(0f, value("time"), 0f);
+	}
+
+	// Drawn again with the clock put back it is the same: nothing is kept.
+	@Test
+	public void aPausedPictureOfTheClockAloneIsDrawnAgain() {
+		var plan = prepare("main.frag", lines("uniform float time;",
+				"void main() { gl_FragColor = vec4(time); }"));
+		show(plan, 3);
+		float time = value("time");
+		engine.setPaused(true);
+		frame();
+		pause();
+		int from = device.draws.size();
+		resume();
+		assertEquals(2, device.draws.size() - from);
+		assertEquals(time, value("time"), 1e-6f);
+	}
+
+	@NonNull
+	private Preparation clocked(@NonNull String blue) {
+		return prepare("main.frag", lines("uniform float time;",
+				"uniform int frame;",
+				"void main() { gl_FragColor = vec4(time, 0, " + blue +
+						", 1); }"));
 	}
 
 	@Test
@@ -482,13 +490,12 @@ public class StateGoesOnTest {
 										"texture2D(m, vec2(0.0))")), 3);
 		engine.setPaused(true);
 		frame();
-		var picture = write("rgba8", output("shown"));
+		var picture = write("rgba8", readBy("shown"));
 		pause();
 		int from = device.draws.size();
 		resume();
 		assertEquals(0, drawsOf("before", from));
-		assertEquals(0, drawsOf("shown", from));
-		assertTexels("shown", picture, presented());
+		assertTexels("shown", picture, device.texels.get(readBy("shown")));
 	}
 
 	// The host sets the broken text again as it comes back.
@@ -816,231 +823,5 @@ public class StateGoesOnTest {
 			assertEquals((short) half,
 					ShaderState.half(Float.floatToRawIntBits(value)));
 		}
-	}
-
-	// What a panel does as it opens or closes, and a host that comes back.
-	private void control(@NonNull String head) {
-		engine.continuePlan(sim(head), 1f, "main.frag", List.of(), null);
-	}
-
-	// sim.frag reads its own last frame and says its frame, main.frag
-	// shows it.
-	@NonNull
-	private Preparation sim(@NonNull String head) {
-		return prepare("main.frag", lines("#pragma se input \"sim.frag\"",
-						"uniform sampler2D sim;", "uniform int frame;",
-						"void main() { gl_FragColor = texture2D(sim, vec2(0.0))" +
-								" * float(frame); }"),
-				"sim.frag", past(head));
-	}
-
-	@NonNull
-	private static String past(@NonNull String head) {
-		return lines(head, "#pragma se input self frame=previous",
-				"uniform sampler2D self;",
-				"uniform vec3 state;",
-				"uniform float startRandom;",
-				"uniform float time;",
-				"uniform int frame;",
-				"void main() { gl_FragColor = texture2D(self, vec2(0.0))" +
-						" + vec4(startRandom + time + float(frame)); }");
-	}
-
-	// startRandom, time and frame of the last draw of a pass with a past.
-	@NonNull
-	private float[] last(@NonNull String ignored) {
-		var draw = device.draws.get(lastPast(1));
-		return new float[]{draw.uniforms().get("startRandom")[0],
-				draw.uniforms().get("time")[0],
-				draw.uniforms().get("frame")[0]};
-	}
-
-	private int lastPast(int fromEnd) {
-		for (int i = device.draws.size() - 1; i >= 0; --i) {
-			if (unit(device.draws.get(i), "self") > -1 && --fromEnd == 0) {
-				return i;
-			}
-		}
-		throw new AssertionError("no draw of a pass with a past");
-	}
-
-	private int drawsOf(@NonNull String sampler, int from) {
-		int count = 0;
-		for (var draw : device.draws.subList(from, device.draws.size())) {
-			count += unit(draw, sampler) > -1 ? 1 : 0;
-		}
-		return count;
-	}
-
-	private int unit(@NonNull FakeGlDevice.Draw draw, @NonNull String sampler) {
-		var program = device.programs.get(draw.program());
-		return program == null ? -1 : program.getTextureUnit(sampler);
-	}
-
-	// The texture the last draw read through sampler.
-	private int readBy(@NonNull String sampler) {
-		for (int i = device.draws.size() - 1; i >= 0; --i) {
-			int unit = unit(device.draws.get(i), sampler);
-			if (unit > -1) {
-				return device.draws.get(i).units().get(unit);
-			}
-		}
-		throw new AssertionError(sampler);
-	}
-
-	// The texture the last draw of the pass with sampler drew into.
-	private int output(@NonNull String sampler) {
-		for (int i = device.draws.size() - 1; i >= 0; --i) {
-			if (unit(device.draws.get(i), sampler) > -1) {
-				return device.draws.get(i).target();
-			}
-		}
-		throw new AssertionError(sampler);
-	}
-
-	// What the surface was drawn from last.
-	@Nullable
-	private float[] presented() {
-		var draw = device.draws.get(device.draws.size() - 1);
-		assertEquals(0, draw.framebuffer());
-		return device.texels.get(draw.units().values().iterator().next());
-	}
-
-	// The engine of the view a turn makes.
-	@NonNull
-	private ShaderEngine turn() {
-		engine = engine();
-		engine.onContextCreated(glesVersion);
-		engine.onSurfaceChanged(4, 8);
-		return engine;
-	}
-
-	private void frames(int count) {
-		for (int i = 0; i < count; ++i) {
-			frame();
-		}
-	}
-
-	// The texture the last draw of the pass read as its previous frame.
-	private int readBySim() {
-		var draw = device.draws.get(lastPast(1));
-		return draw.units().get(unit(draw, "self"));
-	}
-
-	// The texture it drew last.
-	private int completed() {
-		return device.draws.get(lastPast(1)).target();
-	}
-
-	private float value(@NonNull String uniform) {
-		for (int i = device.draws.size() - 1; i >= 0; --i) {
-			var value = device.draws.get(i).uniforms().get(uniform);
-			if (value != null) {
-				return value[0];
-			}
-		}
-		throw new AssertionError(uniform);
-	}
-
-	// Puts numbers the format holds into all of the texture.
-	@NonNull
-	private float[] write(@NonNull String format, int texture) {
-		float[] numbers = format.contains("32") ? FLOATS
-				: format.endsWith("16f") ? HALVES : BYTES;
-		int channels = format.startsWith("rgba") ? 4
-				: format.startsWith("rg") ? 2 : 1;
-		var pixels = new float[8 * 4 * 4];
-		for (int i = 0; i < pixels.length; ++i) {
-			int c = i % 4;
-			pixels[i] = c < channels ? numbers[(i / 4 + c) % 4]
-					: c == 3 ? 1 : 0;
-		}
-		device.texels.put(texture, pixels);
-		return pixels;
-	}
-
-	private static void assertTexels(@NonNull String format,
-			@NonNull float[] expected, @Nullable float[] actual) {
-		assertTrue(format, actual != null);
-		var a = new int[expected.length];
-		var b = new int[actual.length];
-		for (int i = 0; i < a.length; ++i) {
-			a[i] = Float.floatToRawIntBits(expected[i]);
-			b[i] = Float.floatToRawIntBits(actual[i]);
-		}
-		assertArrayEquals(format, a, b);
-	}
-
-	private void show(@NonNull Preparation preparation, int frames) {
-		engine.onContextCreated(glesVersion);
-		engine.onSurfaceChanged(8, 4);
-		engine.setPlan(preparation, 1f, "main.frag", null);
-		for (int i = 0; i < frames; ++i) {
-			frame();
-		}
-		assertNotEquals(0, device.draws.size());
-	}
-
-	// A quarter of a second after the frame before.
-	private void frame() {
-		engine.drawFrame();
-		now += SECOND / 4;
-	}
-
-	private void pause() {
-		engine.keepState();
-		engine.onContextLost();
-		now += 60 * SECOND;
-	}
-
-	private void resume() {
-		engine.onContextCreated(glesVersion);
-		engine.onSurfaceChanged(8, 4);
-		frame();
-	}
-
-	@NonNull
-	private ShaderEngine engine() {
-		var sensors = new FakeSensors();
-		return new ShaderEngine(new EngineHost() {
-			@NonNull
-			@Override
-			public Context context() {
-				throw new UnsupportedOperationException();
-			}
-
-			@Override
-			public boolean onPermissionNeeded(@NonNull String permission,
-					@NonNull Runnable granted, @NonNull Runnable denied) {
-				return false;
-			}
-
-			@Override
-			public boolean onNotificationAccessNeeded() {
-				return false;
-			}
-
-			@Override
-			public LifecycleOwner cameraOwner() {
-				return null;
-			}
-
-			@Override
-			public long nanoTime() {
-				return now;
-			}
-
-			@NonNull
-			@Override
-			public WallClock wallClock() {
-				return () -> 0;
-			}
-
-			@NonNull
-			@Override
-			public SensorRegistry sensors() {
-				return sensors;
-			}
-		}, device);
 	}
 }

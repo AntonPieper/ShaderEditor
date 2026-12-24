@@ -75,7 +75,6 @@
 	<dimen name="quality_chip_padding_start">10dp</dimen>
 	<dimen name="quality_chip_padding_end">4dp</dimen>
 	<!-- The chip that names the passes: icon, gap, and an end without an arrow -->
-	<dimen name="quality_chip_icon">18dp</dimen>
 	<dimen name="quality_chip_icon_gap">6dp</dimen>
 	<dimen name="quality_chip_padding_end_names">12dp</dimen>
 	<dimen name="se_corner">8dp</dimen>
@@ -95,9 +94,7 @@
 	<!-- The selected row is inset by this, its content by twice this -->
 	<dimen name="navigation_row_inset">8dp</dimen>
 	<dimen name="navigation_state_mark">16dp</dimen>
-	<!-- The row under the shader's name: a tile's width and its picture's
-		height, flatter in landscape, where the row keeps what it can -->
-	<dimen name="step_tile">88dp</dimen>
+	<!-- A wide tile's picture: its height, flatter in landscape -->
 	<dimen name="step_picture">64dp</dimen>
 	<dimen name="step_picture_landscape">44dp</dimen>
 	<dimen name="navigation_folder_mark_padding">2dp</dimen>
@@ -108,4 +105,12 @@
 	<!-- Between two tiles, and around the picture in a folder's frame -->
 	<dimen name="tile_gap">4dp</dimen>
 	<dimen name="tile_frame">4dp</dimen>
+	<!-- The bar at the foot, and what shows and hides the code in it. -->
+	<dimen name="bar_height">64dp</dimen>
+	<dimen name="code_tile_width">52dp</dimen>
+	<dimen name="code_tile_height">32dp</dimen>
+	<dimen name="code_switch_height">56dp</dimen>
+	<dimen name="bar_name_gap">6dp</dimen>
+	<!-- Less beside the picture in landscape, for long words. -->
+	<dimen name="sheet_list_side">16dp</dimen>
 </resources>

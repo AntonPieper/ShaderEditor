@@ -111,6 +111,9 @@ final class Words {
 	static final int FALSE = word("false");
 	private static final byte[] CLASS_100;
 	private static final byte[] CLASS_300;
+	private static final byte[] CLASS_310;
+	private static final int GATHER = word("textureGather");
+	private static final int GATHER_OFFSET = word("textureGatherOffset");
 	private static final boolean[] ASSIGNS;
 	private static final byte[] PRECEDENCE;
 	private static final byte[] OFFSET;
@@ -127,17 +130,29 @@ final class Words {
 				"usampler2DArray";
 		String keywords = "precision struct if else for while do return " +
 				"break continue discard true false";
-		// Those whose third argument is the offset, whose fourth, whose fifth.
-		String[] offsets = {"textureOffset textureProjOffset",
+		// Those whose third argument GLSL needs as a constant, as an offset
+		// or textureGather's component, whose fourth, whose fifth.
+		String[] offsets = {"textureOffset textureProjOffset textureGather " +
+				"textureGatherOffset",
 				"texelFetchOffset textureLodOffset textureProjLodOffset",
 				"textureGradOffset textureProjGradOffset"};
+		// The component behind the offset.
+		String component = "textureGatherOffset";
 		String all = types + types300 + " " + keywords + " switch case " +
 				String.join(" ", offsets) + " " +
 				"default const in out inout uniform attribute varying " +
 				"invariant highp mediump lowp centroid flat smooth layout " +
 				"|| ^^ && | ^ & == != < > <= >= << >> + - * / % " +
 				"= += -= *= /= %= <<= >>= &= |= ^=";
-		for (String word : all.split(" ")) {
+		// What a 3.10 text may declare besides: how memory is used, and images.
+		String memory = "readonly writeonly coherent volatile restrict buffer";
+		StringBuilder images = new StringBuilder("atomic_uint");
+		for (String kind : new String[]{"", "i", "u"}) {
+			for (String shape : new String[]{"2D", "3D", "Cube", "2DArray"}) {
+				images.append(' ').append(kind).append("image").append(shape);
+			}
+		}
+		for (String word : (all + " " + memory + " " + images).split(" ")) {
 			symbol(word);
 		}
 		CLASS_100 = new byte[ALL.size()];
@@ -152,6 +167,10 @@ final class Words {
 				"invariant highp mediump lowp layout", QUALIFIER);
 		mark(CLASS_300, "uniform in out centroid flat smooth layout", TOP);
 		mark(CLASS_300, keywords + " switch case default", KEYWORD);
+		CLASS_310 = CLASS_300.clone();
+		mark(CLASS_310, memory, QUALIFIER);
+		mark(CLASS_310, memory, TOP);
+		mark(CLASS_310, images.toString(), TYPE);
 		ASSIGNS = new boolean[ALL.size()];
 		for (String operator : "= += -= *= /= %= <<= >>= &= |= ^=".split(" ")) {
 			ASSIGNS[symbol(operator)] = true;
@@ -167,9 +186,10 @@ final class Words {
 		OFFSET = new byte[ALL.size()];
 		for (int i = 0; i < offsets.length; ++i) {
 			for (String function : offsets[i].split(" ")) {
-				OFFSET[symbol(function)] = (byte) (i + 3);
+				OFFSET[symbol(function)] |= (byte) (1 << i + 3);
 			}
 		}
+		OFFSET[symbol(component)] |= 1 << 4;
 	}
 
 	private Words() {
@@ -177,7 +197,8 @@ final class Words {
 
 	/** The classes of a symbol in a version of the language; 0 for a name. */
 	static int cls(int symbol, int version) {
-		byte[] classes = version >= 300 ? CLASS_300 : CLASS_100;
+		byte[] classes = version >= 310 ? CLASS_310
+				: version >= 300 ? CLASS_300 : CLASS_100;
 		return symbol < classes.length ? classes[symbol] : 0;
 	}
 
@@ -191,9 +212,12 @@ final class Words {
 				? PRECEDENCE[symbol] : 0;
 	}
 
-	/** Which argument of a texture function is its offset, from 1; else 0. */
-	static int offset(int symbol) {
-		return symbol >= 0 && symbol < OFFSET.length ? OFFSET[symbol] : 0;
+	/** The arguments of a texture function GLSL needs as constants, as bits. */
+	static int offset(int symbol, int version) {
+		// The gathers are 3.10's: an older text may name its own so.
+		return version >= (symbol == GATHER || symbol == GATHER_OFFSET
+				? 310 : 300) && symbol >= 0 && symbol < OFFSET.length
+				? OFFSET[symbol] : 0;
 	}
 
 	private static void mark(byte[] classes, String words, byte cls) {

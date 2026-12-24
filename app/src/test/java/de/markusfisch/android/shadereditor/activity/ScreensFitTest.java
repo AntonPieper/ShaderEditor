@@ -69,12 +69,15 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.activity.managers.NavigationDrawer;
+import de.markusfisch.android.shadereditor.activity.managers.ShaderViewManager;
 import de.markusfisch.android.shadereditor.activity.managers.Frame;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.preference.Preferences;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FindBar;
 
 // Every screen in a real state: the app's own words are whole, every control
@@ -134,23 +137,49 @@ public class ScreensFitTest {
 	}
 
 	private enum State {
-		ADJUST_CHOICE(at -> {
-			at.tap(R.string.adjust);
-			at.await(() -> at.find(at.saying("Lighthouse")));
+		SHEET(at -> {
+			at.tapId(R.id.bar_names);
+			at.await(() -> at.find(v -> v.getId() == R.id.sheet_more));
+		}),
+		SHEET_LIST(at -> {
+			State.SHEET.way.go(at);
+			at.tapId(R.id.sheet_more);
+			at.await(() -> at.find(at.saying(at.string(
+					R.string.nav_rename))));
+		}),
+		ONE_ERROR(at -> at.fails(1)),
+		FIVE_ERRORS(at -> at.fails(5)),
+		LONG_NAME(at -> {
+			at.intoFolder();
+			// A row cuts the name; what is said of it is whole.
+			at.tap(v -> String.valueOf(v.getContentDescription())
+					.contains(LONG));
+			at.await(() -> at.find(v -> v.getId() == R.id.bar_name &&
+					LONG.contentEquals(((FileNameView) v).getName())));
+			at.fails(1);
+		}),
+		TYPING(at -> {
+			at.fails(5);
+			at.typing();
+			// In landscape the tools give way to the code.
+			if (at.portrait) {
+				at.await(() -> at.find(v -> v.getId() == R.id.bar_tools));
+			}
 		}),
 		FULL_SCREEN(at -> {
 			// Its bar asks the window for Android's bars, of which
 			// Robolectric knows none: there are none, then.
 			at.bars = 0;
 			at.insets();
-			at.tap(R.string.full_screen);
-			at.await(() -> at.find(v -> v.getId() == R.id.full_screen_hint));
+			at.tapId(R.id.bar_code);
 			at.await(() -> at.find(
-					v -> v.getId() == R.id.full_screen_adjust));
+					v -> v.getId() == R.id.full_screen_foot_hint));
+			at.await(() -> at.find(
+					v -> v.getId() == R.id.full_screen_foot_adjust));
 		}),
 		FULL_SCREEN_ADJUST(at -> {
 			State.FULL_SCREEN.way.go(at);
-			at.tapId(R.id.full_screen_adjust);
+			at.tapId(R.id.full_screen_foot_adjust);
 			at.await(() -> at.find(at.saying("Lighthouse")));
 		}),
 		LOOK(at -> {
@@ -249,10 +278,6 @@ public class ScreensFitTest {
 					"frame")).setFrameRate(
 					at.string(R.string.passes_on_change));
 		}),
-		MENU(at -> {
-			at.tap(R.string.menu_btn);
-			at.await(() -> at.find(v -> v.getId() == R.id.settings));
-		}),
 		SETTINGS(at -> {
 			at.open(PreferencesActivity.class);
 			at.await(() -> at.find(v -> v instanceof RecyclerView &&
@@ -306,9 +331,13 @@ public class ScreensFitTest {
 		return cases;
 	}
 
+	private static final String LONG =
+			"a-lighthouse-in-the-storm-with-a-very-long-name-to-read.frag";
+
 	// The names of files; these may be cut.
 	private static final String[] NAMES = {"Sunset", "main.frag",
-			"fbm.glsl", "glow.frag", "fbm", "quarter", "Default.frag", "README.md"};
+			"fbm.glsl", "glow.frag", "fbm", "quarter", "Default.frag",
+			"README.md", LONG};
 
 	private final State state;
 	private final boolean portrait;
@@ -360,6 +389,7 @@ public class ScreensFitTest {
 					gl_FragColor = vec4(gl_FragCoord.xy / resolution, 0., 1.);
 				}
 				""");
+		write(LONG, "void main() {}\n");
 		// Robolectric reports no keyboard to the keys, so they stay without.
 		Application app = RuntimeEnvironment.getApplication();
 		PreferenceManager.getDefaultSharedPreferences(app).edit()
@@ -399,6 +429,20 @@ public class ScreensFitTest {
 				true, 2048, true, Map.of());
 	}
 
+	// As the picture tells it of what does not compile.
+	private void fails(int count) {
+		List<ProjectDiagnostic> errors = new ArrayList<>();
+		for (int i = 0; i < count; ++i) {
+			errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+					"'glov' : undeclared identifier", null, 5 + i));
+		}
+		ShaderViewManager pictures = ReflectionHelpers.getField(screen.get(),
+				"shaderViewManager");
+		ReflectionHelpers.<ShaderViewManager.Listener>getField(pictures,
+				"listener").onInfoLog(errors);
+		settle();
+	}
+
 	private String string(int id) {
 		return screen.get().getString(id);
 	}
@@ -418,12 +462,12 @@ public class ScreensFitTest {
 		tapId(R.id.name_action);
 	}
 
-	// The drawer, in the folder of the three files.
+	// The drawer, in the folder of the four files.
 	private void intoFolder() {
 		drawer();
 		tapView(await(() -> listed(v -> {
 			String said = String.valueOf(v.getContentDescription());
-			return said.contains("Sunset") && said.contains("3");
+			return said.contains("Sunset") && said.contains("4");
 		})));
 	}
 
@@ -434,7 +478,7 @@ public class ScreensFitTest {
 	}
 
 	private void drawer() {
-		tap(screen.get().getString(R.string.drawer_open));
+		tapId(R.id.bar_shaders);
 	}
 
 	private CodeView code() {
@@ -714,12 +758,16 @@ public class ScreensFitTest {
 			Rect seen = new Rect();
 			Rect at = new Rect(0, 0, view.getWidth(), view.getHeight());
 			((ViewGroup) root).offsetDescendantRectToMyCoords(view, at);
-			if (at.isEmpty() || !room(root).contains(at) ||
+			// The shader above the sheet reaches behind Android's bars.
+			Rect room = view.getId() == R.id.sheet_shader
+					? new Rect(0, 0, root.getWidth(), root.getHeight())
+					: room(root);
+			if (at.isEmpty() || !room.contains(at) ||
 					!view.getGlobalVisibleRect(seen) ||
 					seen.width() < view.getWidth() ||
 					seen.height() < view.getHeight()) {
 				faults.add("out of reach: " + name(view) + " at " + at +
-						" of " + room(root));
+						" of " + room);
 			}
 		}
 		if (view instanceof ViewGroup group) {

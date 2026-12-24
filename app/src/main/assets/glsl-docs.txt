@@ -1,9 +1,9 @@
-# The words of GLSL ES 1.00 and 3.00 a shader can use, in
+# The words of GLSL ES 1.00, 3.00 and 3.10 a shader can use, in
 # ShaderEditor's own words, from the facts of the two specifications.
 #
 # One block per word, blocks apart by an empty line:
 #   <word> <kind> <versions>  kind: function, type, qualifier, keyword,
-#                             variable or constant; versions: 100, 300
+#                             variable or constant; versions: 100, 300, 310
 #   form <declaration>        each form, as many as there are
 #   detail <sentence>         about the forms: what their letters stand
 #                             for, which forms are left out
@@ -941,3 +941,99 @@ detail T is float, vec2, vec3 or vec4.
 text abs(dFdx(p)) + abs(dFdy(p)): how much p changes over one pixel; good for edges one pixel wide.
 note In 1.00 only with #extension GL_OES_standard_derivatives : enable.
 example float edge = smoothstep(-fwidth(d), fwidth(d), d);
+
+# New in GLSL ES 3.10.
+gl_HelperInvocation variable 310
+detail bool, read only.
+text true in a pixel outside what is drawn, computed only for the derivatives of its neighbours.
+
+textureGather function 310
+form vec4 textureGather(sampler2D s, vec2 P)
+form vec4 textureGather(sampler2D s, vec2 P, int comp)
+detail Also isampler and usampler with ivec4 and uvec4, samplerCube and arrays; shadow samplers take refz.
+text One component, comp 0 to 3, of the four texels linear filtering would blend at P.
+note comp must be a constant.
+example uvec4 around = textureGather(world, uv, 2);
+
+textureGatherOffset function 310
+form vec4 textureGatherOffset(sampler2D s, vec2 P, ivec2 offset)
+form vec4 textureGatherOffset(sampler2D s, vec2 P, ivec2 offset, int comp)
+text textureGather, moved by offset texels.
+note offset and comp must be constants.
+
+bitfieldExtract function 310
+form T bitfieldExtract(T value, int offset, int bits)
+detail T is int, uint or a vector of one of them.
+text bits bits of value from bit offset on; an int keeps its sign.
+example uint kind = bitfieldExtract(cell, 8, 4);
+
+bitfieldInsert function 310
+form T bitfieldInsert(T base, T insert, int offset, int bits)
+detail T is int, uint or a vector of one of them.
+text base with bits bits from bit offset on taken from the low ones of insert.
+
+bitfieldReverse function 310
+form T bitfieldReverse(T value)
+detail T is int, uint or a vector of one of them.
+text value with its 32 bits in reverse order.
+
+bitCount function 310
+form I bitCount(T value)
+detail T is int, uint or a vector; I is int or ivec of the same size.
+text How many bits of value are 1.
+
+findLSB function 310
+form I findLSB(T value)
+detail T is int, uint or a vector; I is int or ivec of the same size.
+text The number of the lowest bit that is 1, or -1 if value is 0.
+
+findMSB function 310
+form I findMSB(T value)
+detail T is int, uint or a vector; I is int or ivec of the same size.
+text The number of the highest bit that is 1, of a negative int the highest 0; else -1.
+
+uaddCarry function 310
+form T uaddCarry(T x, T y, T carry)
+detail T is uint or uvec; carry is an out parameter.
+text x + y, with carry 1 where it did not fit in 32 bits.
+
+usubBorrow function 310
+form T usubBorrow(T x, T y, T borrow)
+detail T is uint or uvec; borrow is an out parameter.
+text x - y, with borrow 1 where y is larger than x.
+
+umulExtended function 310
+form void umulExtended(U x, U y, U msb, U lsb)
+detail U is uint or uvec; msb and lsb are out parameters.
+text The 64 bits of x * y, the upper half in msb and the lower in lsb.
+
+imulExtended function 310
+form void imulExtended(I x, I y, I msb, I lsb)
+detail I is int or ivec; msb and lsb are out parameters.
+text umulExtended for numbers with a sign.
+
+frexp function 310
+form T frexp(T x, I exp)
+detail T is float or vec; exp, an out parameter, is int or ivec of the same size.
+text x as a number from 0.5 to 1 times 2 to the power of exp.
+
+ldexp function 310
+form T ldexp(T x, I exp)
+detail T is float or vec; I is int or ivec of the same size.
+text x times 2 to the power of exp.
+
+packUnorm4x8 function 310
+form uint packUnorm4x8(vec4 v)
+text Four values from 0 to 1, each turned into 8 bits and packed into one uint.
+
+unpackUnorm4x8 function 310
+form vec4 unpackUnorm4x8(uint p)
+text The four values from 0 to 1 that packUnorm4x8 packed.
+
+packSnorm4x8 function 310
+form uint packSnorm4x8(vec4 v)
+text Four values from -1 to 1, each turned into 8 bits and packed into one uint.
+
+unpackSnorm4x8 function 310
+form vec4 unpackSnorm4x8(uint p)
+text The four values from -1 to 1 that packSnorm4x8 packed.

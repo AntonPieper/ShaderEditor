@@ -1,0 +1,400 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import android.graphics.Bitmap;
+import android.view.View;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.GravityCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
+
+import com.google.android.material.snackbar.Snackbar;
+
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.widget.CodeSwitch;
+import de.markusfisch.android.shadereditor.widget.TouchThruDrawerLayout;
+
+/**
+ * The frame where the shaders are files: the code up to the status bar, and
+ * at the foot one bar that names what is open and becomes the sheet with
+ * all that can be done with it. {@link BarFoot} says what stands at the foot
+ * when.
+ */
+public final class BarFrame implements Frame {
+	/** What the bar and the tools lead to, but for what the sheet lists. */
+	public interface Actions {
+		void run();
+
+		/** Let the picture go on that was paused. */
+		void play();
+
+		void goToError(@NonNull ProjectDiagnostic problem);
+
+		void showErrors();
+
+		/** The page of a Markdown file, or its text. */
+		void toggleCode();
+
+		void fullScreen();
+	}
+
+	private final AppCompatActivity activity;
+	private final EditorFragment editorFragment;
+	private final ExtraKeysManager extraKeysManager;
+	private final ShaderViewManager shaderViewManager;
+	private final TouchThruDrawerLayout drawerLayout;
+	private final ShaderSheet sheet;
+	private final CodeLayer code;
+	private final BarFoot foot;
+	private final FullScreen fullScreen;
+	private final CodeSwitch codeSwitch;
+	private final View statusbar;
+	private final BarLine line;
+	private Actions actions;
+	private Runnable toggleAdjust = () -> {
+	};
+	@NonNull
+	private CharSequence name = "";
+	private boolean waits;
+	private boolean paused;
+	private List<ProjectDiagnostic> problems = List.of();
+	@NonNull
+	private BarState state = BarState.NONE;
+
+	public BarFrame(@NonNull AppCompatActivity activity,
+			@NonNull EditorFragment editorFragment,
+			@NonNull ExtraKeysManager extraKeysManager,
+			@NonNull ShaderViewManager shaderViewManager) {
+		this.activity = activity;
+		this.editorFragment = editorFragment;
+		this.extraKeysManager = extraKeysManager;
+		this.shaderViewManager = shaderViewManager;
+		drawerLayout = activity.findViewById(R.id.drawer_layout);
+		statusbar = activity.findViewById(R.id.statusbar);
+		activity.findViewById(R.id.toolbar).setVisibility(View.GONE);
+		statusbar.setVisibility(View.VISIBLE);
+		sheet = new ShaderSheet(activity, new ShaderSheet.Host() {
+			@Override
+			public void onOpen(boolean open) {
+				if (open) {
+					activity.findViewById(R.id.sheet_shader)
+							.setContentDescription(activity.getText(
+									fullScreen.isActive() ? R.string.look_close
+											: R.string.hide_code));
+					sheet.atRest(() -> sheet.content().readSeen(
+							sheet::atRest));
+					sheet.content().opens(BarFrame.this::changed);
+				}
+			}
+
+			@Override
+			public void onFront(boolean sheet) {
+				code.setUnder(sheet);
+				if (sheet) {
+					drawerLayout.closeDrawers();
+				}
+			}
+
+			@Override
+			public void onPulled(float part) {
+				code.setPulled(part);
+				foot.setPulled(part);
+			}
+
+			@Override
+			public void onMoves(boolean moves) {
+				shaderViewManager.yieldTo(moves);
+			}
+
+			@Override
+			public void onShader() {
+				sheet.close();
+				if (!fullScreen.isActive() && canFullScreen()) {
+					actions.fullScreen();
+				}
+			}
+		});
+		codeSwitch = sheet.bar().findViewById(R.id.bar_code);
+		line = new BarLine(sheet, statusbar);
+		code = new CodeLayer(editorFragment, shaderViewManager, codeSwitch,
+				activity.findViewById(R.id.main_layout), statusbar,
+				covers -> line.setUnseen(covers));
+		foot = new BarFoot(activity, editorFragment, sheet, code,
+				this::tapState, () -> toggleAdjust.run());
+		fullScreen = new FullScreen(activity, editorFragment, foot,
+				this::fullScreenChanged, () -> toggleAdjust.run());
+		foot.setFullScreen(fullScreen);
+		codeSwitch.setOnClickListener(v -> tapCode());
+		sheet.bar().findViewById(R.id.bar_shaders).setOnClickListener(
+				v -> openShaders());
+		drawerLayout.setTouchThru(() -> editorFragment.isPictureBare() ||
+				fullScreen.isActive());
+		shaderViewManager.setOnPictureListener(this::showSwitch);
+		editorFragment.setOnCodeShownListener(shown -> {
+			code.limit(!shown && CodeLayer.animates(drawerLayout));
+			foot.update();
+		});
+	}
+
+	/** Take what the bar and the tools do, once the screen is made. */
+	public void setUp(@NonNull Actions actions,
+			@NonNull MainMenuManager.EditorActions edits,
+			@NonNull Runnable add, @NonNull SheetContent.Subject subject) {
+		this.actions = actions;
+		foot.setUp(edits, add);
+		sheet.content().setSubject(subject);
+		// The drawer registered before.
+		sheet.registerBack();
+		changed();
+	}
+
+	@Override
+	public void setStoredPicture(@Nullable Bitmap picture) {
+		sheet.setPicture(picture);
+	}
+
+	@Override
+	public void setOpaqueText(boolean opaque) {
+		code.setOpaque(opaque);
+	}
+
+	@Override
+	public void changed() {
+		sheet.atRest(() -> sheet.content().refresh());
+	}
+
+	@Override
+	public void drawn() {
+		if (sheet.isOpen()) {
+			sheet.content().opens(this::changed);
+			changed();
+		}
+	}
+
+	@Override
+	public void textChanged() {
+		foot.showTools();
+	}
+
+	/** Open the drawer. */
+	public void openShaders() {
+		overCode(() -> drawerLayout.openDrawer(GravityCompat.START));
+	}
+
+	/** Run what shows something over the code: Full screen ends first. */
+	public void overCode(@NonNull Runnable shows) {
+		fullScreen.end();
+		shows.run();
+	}
+
+	@Override
+	public boolean isCodeInFront() {
+		return code.isInFront();
+	}
+
+	private void tapCode() {
+		if (fullScreen.isActive()) {
+			fullScreen.end();
+		} else {
+			actions.fullScreen();
+		}
+	}
+
+	private void tapState() {
+		BarState now = state;
+		if (fullScreen.isActive() && (now.kind() == BarState.Kind.FAILS ||
+				now.kind() == BarState.Kind.WARNS)) {
+			fullScreen.end();
+		}
+		switch (now.kind()) {
+			case WAITS -> actions.run();
+			case PAUSED -> actions.play();
+			case TEXT, PAGE -> actions.toggleCode();
+			case FAILS, WARNS -> {
+				if (now.goesToLine()) {
+					actions.goToError(now.first());
+				} else {
+					actions.showErrors();
+				}
+			}
+			default -> {
+			}
+		}
+	}
+
+	private void showState() {
+		Boolean page = editorFragment.hasPage()
+				? !editorFragment.isCodeVisible()
+				: null;
+		state = BarState.of(page, waits, paused, problems);
+		foot.showState(state, !line.hasRate() &&
+				(state.kind() == BarState.Kind.FAILS ||
+						state.kind() == BarState.Kind.WAITS));
+		line.setState(state.kind() == BarState.Kind.FAILS, paused);
+		showSwitch();
+	}
+
+	private void showSwitch() {
+		codeSwitch.setEnabled(fullScreen.isActive() || canFullScreen());
+	}
+
+	@Override
+	public void showOpen(@Nullable CharSequence name,
+			@Nullable CharSequence own, @NonNull List<String> shorter,
+			boolean unsaved) {
+		CharSequence now = name != null ? name : "";
+		line.setOwn(own, unsaved);
+		if (!now.toString().contentEquals(this.name)) {
+			this.name = now;
+			sheet.atRest(() -> sheet.setName(this.name));
+			sheet.content().readSeen(sheet::atRest);
+		}
+		showState();
+	}
+
+	@Override
+	public void setFrameRate(@Nullable String frameRate) {
+		statusbar.post(() -> {
+			boolean ran = line.hasRate();
+			line.setRate(frameRate);
+			if (ran != (frameRate != null)) {
+				showState();
+			}
+			fullScreen.setRate(frameRate);
+		});
+	}
+
+	@Override
+	public void showNotice(@NonNull CharSequence text, long millis) {
+		line.say(text, millis);
+	}
+
+	@Override
+	public void setProblems(@NonNull List<ProjectDiagnostic> problems) {
+		this.problems = problems;
+		showState();
+	}
+
+	@Override
+	public void setWaits(boolean waits) {
+		if (waits != this.waits) {
+			this.waits = waits;
+			showState();
+		}
+	}
+
+	// The state says it already where the tools or the open sheet are.
+	@Override
+	public boolean place(@NonNull Snackbar problem) {
+		if (sheet.isOpen() || !foot.hasBar()) {
+			return false;
+		}
+		problem.setAnchorView(R.id.bar_room);
+		return true;
+	}
+
+	@Override
+	public void setOnAdjust(@NonNull Runnable adjusts) {
+		toggleAdjust = adjusts;
+	}
+
+	@Override
+	public void setAdjust(boolean wanted, boolean open, boolean changed) {
+		extraKeysManager.setAdjusting(open);
+		foot.setAdjust(wanted, open, changed);
+		fullScreen.setAdjusting(open);
+	}
+
+	@Override
+	public void setTuning(boolean on) {
+		foot.setTuning(on);
+	}
+
+	@Override
+	public void setPicture(boolean passShown, int passes, boolean paused) {
+		this.paused = paused;
+		shaderViewManager.setPasses(passes > 1 ? passes : 0, true);
+		showState();
+		changed();
+	}
+
+	@Override
+	public void setSheet(boolean open) {
+		foot.setPasses(open);
+	}
+
+	@Override
+	public void setPage(@Nullable EditorFragment.Page page) {
+		editorFragment.setPage(page);
+		extraKeysManager.setCovered(page != null &&
+				!editorFragment.isCodeVisible());
+		showState();
+	}
+
+	@Override
+	public void toggleCodeVisibility() {
+		boolean isVisible = editorFragment.toggleCode();
+		extraKeysManager.setVisible(!isVisible &&
+				ShaderEditorApp.preferences.showExtraKeys());
+		if (editorFragment.hasPage()) {
+			extraKeysManager.setCovered(isVisible);
+		}
+		showState();
+	}
+
+	@Override
+	public void toPreferences() {
+		boolean runInBackground =
+				ShaderEditorApp.preferences.doesRunInBackground();
+		shaderViewManager.setVisibility(runInBackground);
+		if (!runInBackground && !editorFragment.isCodeVisible() &&
+				!editorFragment.hasPage()) {
+			toggleCodeVisibility();
+		}
+		extraKeysManager.updateVisibility();
+		editorFragment.setShowLineNumbers(
+				ShaderEditorApp.preferences.showLineNumbers());
+		code.limit(false);
+		showState();
+		changed();
+	}
+
+	@Override
+	public void onPostCreate() {
+		sheet.restore();
+		foot.update();
+	}
+
+	@Override
+	public void closeTop() {
+		sheet.close();
+		drawerLayout.closeDrawers();
+	}
+
+	@Override
+	public boolean canFullScreen() {
+		return FullScreenRules.offered(shaderViewManager.showsPicture(),
+				editorFragment.isCovered());
+	}
+
+	@NonNull
+	@Override
+	public FullScreen fullScreen() {
+		return fullScreen;
+	}
+
+	// The drawer lies over the code, not over the picture alone.
+	private void fullScreenChanged() {
+		drawerLayout.setDrawerLockMode(fullScreen.isActive()
+				? DrawerLayout.LOCK_MODE_LOCKED_CLOSED
+				: DrawerLayout.LOCK_MODE_UNLOCKED);
+		foot.update();
+		showSwitch();
+	}
+}

@@ -124,9 +124,6 @@ public class FullScreenBarsGroundTest {
 			if (side == Gravity.TOP) {
 				assertEquals(new Rect(bars.left, 0, width - bars.right,
 						bars.top), at);
-			} else if (side == Gravity.BOTTOM) {
-				assertEquals(new Rect(0, height - bars.bottom, width,
-						height), at);
 			} else if (side == Gravity.LEFT) {
 				assertEquals(new Rect(0, 0, bars.left, height), at);
 			} else {
@@ -134,7 +131,8 @@ public class FullScreenBarsGroundTest {
 						at);
 			}
 		}
-		assertEquals(2, strips);
+		// Below, the bar of the app reaches to the edge itself.
+		assertEquals(bars.bottom > 0 ? 1 : 2, strips);
 	}
 
 	private static void idle() {

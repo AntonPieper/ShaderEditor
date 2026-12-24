@@ -2693,12 +2693,12 @@ public final class OpenProject {
 
 	/**
 	 * Tell done the 0-based lines of path that what runs does not compile on
-	 * OpenGL ES glesVersion, read from the texts as a build reads them, none
-	 * where it cannot tell. It reads on the worker into the trees the scope
+	 * a context of this language (CompiledSource.language), read from the
+	 * texts as a build reads them, none where it cannot tell. It reads on the worker into the trees the scope
 	 * and Go to definition read; a later ask ends this one before it reads.
 	 */
 	public void offLines(Builtins builtins, ProjectPath path,
-			int glesVersion, Callback<List<Integer>> done) {
+			int language, Callback<List<Integer>> done) {
 		int asked = ++offAsks;
 		int generation = this.generation;
 		ProjectPath entry = running;
@@ -2711,7 +2711,7 @@ public final class OpenProject {
 					Preparation.prepare(edited, entry, ProjectLimits.DEFAULT,
 							builtins), edited, entry, builtins, generation);
 			List<Integer> off = read != null
-					? read.off(path, glesVersion) : List.of();
+					? read.off(path, language) : List.of();
 			main.execute(() -> done.done(off));
 		});
 	}
@@ -3185,8 +3185,8 @@ public final class OpenProject {
 			}
 
 			@Override
-			public boolean off(int glesVersion, Knowledge.Lines heard) {
-				offLines(builtins, path(), glesVersion, heard::heard);
+			public boolean off(int language, Knowledge.Lines heard) {
+				offLines(builtins, path(), language, heard::heard);
 				return true;
 			}
 

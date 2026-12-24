@@ -359,7 +359,9 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 		Context context = view.getContext();
 		String kind = context.getString(R.string.docs_kind_versions,
 				context.getString(kindName(entry.kind())),
-				context.getString(entry.es100()
+				context.getString(entry.es310()
+						? R.string.docs_es_310
+						: entry.es100()
 						? entry.es300()
 						? R.string.docs_es_both
 						: R.string.docs_es_100
@@ -546,7 +548,9 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	@Nullable
 	private List<Form> forms(@NonNull String name) {
 		List<Form> found = new ArrayList<>();
-		if (GlslWords.style(name, 0, name.length()) == Style.IDENTIFIER) {
+		// A file may name its own function as a later version names one.
+		if (GlslWords.style(name, 0, name.length()) == Style.IDENTIFIER ||
+				!declared(name).isEmpty()) {
 			for (Knowledge.Symbol form : declared(name)) {
 				List<String> names = names(form);
 				List<String> types = new ArrayList<>();

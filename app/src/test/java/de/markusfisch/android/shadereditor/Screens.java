@@ -92,6 +92,24 @@ public final class Screens extends ExternalResource {
 		}
 	}
 
+	/**
+	 * As {@link #until}, but one message at a time: the test goes on before
+	 * what follows the one that brought it has run.
+	 */
+	public static void untilJust(String what, BooleanSupplier done) {
+		ShadowPausedLooper main = (ShadowPausedLooper)
+				Shadows.shadowOf(Looper.getMainLooper());
+		long end = System.nanoTime() + TimeUnit.MINUTES.toNanos(2);
+		while (!done.getAsBoolean()) {
+			long left = TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime());
+			if (left <= 0) {
+				throw new AssertionError("not after two minutes: " + what);
+			}
+			main.poll(left);
+			main.runOneTask();
+		}
+	}
+
 	// Returns once what threads were given is done. A pool that starts a
 	// thread for a job that finds none free would run an empty job beside
 	// the work waited for: it is done when no thread is left, and each

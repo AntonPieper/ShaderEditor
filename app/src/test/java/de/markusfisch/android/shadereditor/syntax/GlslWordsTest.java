@@ -43,29 +43,32 @@ public class GlslWordsTest {
 		WORDS.put(Style.TYPE,
 				"gl_DepthRangeParameters");
 		WORDS.put(Style.BUILTIN_FUNCTION,
-				"abs acos acosh all any asin asinh atan atanh ceil clamp cos cosh " +
+				"abs acos acosh all any asin asinh atan atanh bitCount " +
+				"bitfieldExtract bitfieldInsert bitfieldReverse ceil clamp cos cosh " +
 				"cross dFdx dFdy degrees determinant distance dot equal exp exp2 " +
-				"faceforward floatBitsToInt floatBitsToUint floor fract fwidth " +
-				"gl_DepthRange gl_FragColor gl_FragCoord gl_FragData gl_FragDepth " +
-				"gl_FrontFacing gl_InstanceID gl_MaxCombinedTextureImageUnits " +
-				"gl_MaxDrawBuffers " +
+				"faceforward findLSB findMSB floatBitsToInt floatBitsToUint floor " +
+				"fract frexp fwidth gl_DepthRange gl_FragColor gl_FragCoord " +
+				"gl_FragData gl_FragDepth gl_FrontFacing gl_HelperInvocation " +
+				"gl_InstanceID gl_MaxCombinedTextureImageUnits gl_MaxDrawBuffers " +
 				"gl_MaxFragmentInputVectors gl_MaxFragmentUniformVectors " +
 				"gl_MaxProgramTexelOffset gl_MaxTextureImageUnits " +
 				"gl_MaxVaryingVectors gl_MaxVertexAttribs gl_MaxVertexOutputVectors " +
 				"gl_MaxVertexTextureImageUnits gl_MaxVertexUniformVectors " +
 				"gl_MinProgramTexelOffset gl_PointCoord gl_PointSize gl_Position " +
-				"gl_VertexID greaterThan " +
-				"greaterThanEqual intBitsToFloat inverse inversesqrt isinf isnan " +
-				"length lessThan lessThanEqual log log2 matrixCompMult max min mix " +
-				"mod modf normalize not notEqual outerProduct packHalf2x16 " +
-				"packSnorm2x16 packUnorm2x16 pow radians reflect refract round " +
-				"roundEven sign sin sinh smoothstep sqrt step tan tanh texelFetch " +
-				"texelFetchOffset texture texture2D texture2DProj textureCube " +
+				"gl_VertexID greaterThan greaterThanEqual imulExtended " +
+				"intBitsToFloat inverse inversesqrt isinf isnan ldexp length " +
+				"lessThan lessThanEqual log log2 matrixCompMult max min mix mod " +
+				"modf normalize not notEqual outerProduct packHalf2x16 " +
+				"packSnorm2x16 packSnorm4x8 packUnorm2x16 packUnorm4x8 pow radians " +
+				"reflect refract round roundEven sign sin sinh smoothstep sqrt step " +
+				"tan tanh texelFetch texelFetchOffset texture texture2D " +
+				"texture2DProj textureCube textureGather textureGatherOffset " +
 				"textureGrad textureGradOffset textureLod textureLodOffset " +
 				"textureOffset textureProj textureProjGrad textureProjGradOffset " +
 				"textureProjLod textureProjLodOffset textureProjOffset textureSize " +
-				"transpose trunc uintBitsToFloat unpackHalf2x16 unpackSnorm2x16 " +
-				"unpackUnorm2x16");
+				"transpose trunc uaddCarry uintBitsToFloat umulExtended " +
+				"unpackHalf2x16 unpackSnorm2x16 unpackSnorm4x8 unpackUnorm2x16 " +
+				"unpackUnorm4x8 usubBorrow");
 		WORDS.put(Style.BOOL,
 				"false true");
 		WORDS.put(Style.PRECISION,
@@ -86,7 +89,7 @@ public class GlslWordsTest {
 					(a, b) -> a + " " + b);
 		}
 		assertEquals(WORDS, actual);
-		assertEquals(192, allWords().size());
+		assertEquals(211, allWords().size());
 	}
 
 	@Test
@@ -163,12 +166,12 @@ public class GlslWordsTest {
 
 	@Test
 	public void noWordsOfDesktopGlsl() {
-		// Neither in GLSL ES 1.00 nor in 3.00: misspelt, desktop only, from
+		// In none of GLSL ES 1.00, 3.00 and 3.10: misspelt, desktop only, from
 		// a later version, or of a stage ShaderEditor has no files for.
 		for (String word : new String[]{"samplerbuffer", "samplerBuffer",
 				"uimage1DArray", "image2D", "atomic_uint", "double", "dvec2",
 				"dmat4", "restrict", "precise", "subroutine", "noise",
-				"textureGather", "fma", "gl_TessCoord", "gl_PrimitiveID"}) {
+				"textureGatherOffsets", "fma", "gl_TessCoord", "gl_PrimitiveID"}) {
 			assertEquals(word, Style.IDENTIFIER, style(word));
 		}
 	}

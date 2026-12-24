@@ -59,9 +59,17 @@ class GlDevice {
 			@NonNull List<ProjectDiagnostic> infoLog) {
 	}
 
+	private int minorVersion;
+
 	// Call once for every new context of this GLES major version, before
 	// anything else.
 	void createContextResources(int glesVersion) {
+		// Of the context, which may be newer than the 3.0 asked for.
+		int[] minor = new int[1];
+		if (glesVersion >= 3) {
+			GLES20.glGetIntegerv(GLES30.GL_MINOR_VERSION, minor, 0);
+		}
+		minorVersion = minor[0];
 		int[] units = new int[1];
 		GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_IMAGE_UNITS, units, 0);
 		maxTextureUnits = units[0];
@@ -87,6 +95,11 @@ class GlDevice {
 					? createEmpty(kind)
 					: 0;
 		}
+	}
+
+	// Of the context's OpenGL ES version; 0 before 3.0.
+	int minorVersion() {
+		return minorVersion;
 	}
 
 	// So a unit nothing else binds reads zero and never a leftover
@@ -511,6 +524,12 @@ class GlDevice {
 		GLES30.glDrawArraysInstanced(glMode(draw.mode()), 0,
 				draw.vertices(), draw.copies());
 		GLES20.glDisable(GLES20.GL_BLEND);
+	}
+
+	// GLES3. The same without blending: count vertices, copies times.
+	void drawArrays(int mode, int count, int copies) {
+		GLES20.glDisableVertexAttribArray(FullScreenQuad.POSITION_LOCATION);
+		GLES30.glDrawArraysInstanced(mode, 0, count, copies);
 	}
 
 	private static int glMode(@NonNull Mode mode) {

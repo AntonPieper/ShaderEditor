@@ -171,7 +171,7 @@ public class TurnTexturesTest {
 
 	// Any graph on ES 2.0 or 3.0; whole and levels only on the second.
 	@NonNull
-	private static String[] graph(@NonNull Random random, boolean es3) {
+	static String[] graph(@NonNull Random random, boolean es3) {
 		int n = 3 + random.nextInt(8);
 		int loop = random.nextInt(3) == 0 ? random.nextInt(n - 1) : -1;
 		var outputs = new int[n];
