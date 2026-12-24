@@ -85,7 +85,7 @@
 		<Button
 			android:id="@+id/git_bar_phone"
 			style="@style/Widget.Material3.Button.Icon"
-			android:layout_width="0dp"
+			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:layout_marginHorizontal="4dp"
 			android:paddingHorizontal="12dp"
@@ -100,7 +100,7 @@
 		<Button
 			android:id="@+id/git_bar_there"
 			style="@style/Widget.Material3.Button.Icon"
-			android:layout_width="0dp"
+			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:layout_marginHorizontal="4dp"
 			android:paddingHorizontal="12dp"
@@ -114,7 +114,7 @@
 		<Button
 			android:id="@+id/git_bar_both"
 			style="@style/Widget.Material3.Button.OutlinedButton"
-			android:layout_width="0dp"
+			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:layout_marginHorizontal="4dp"
 			android:paddingHorizontal="12dp"
@@ -124,7 +124,7 @@
 		<Button
 			android:id="@+id/git_bar_next"
 			style="@style/Widget.Material3.Button"
-			android:layout_width="0dp"
+			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:layout_marginHorizontal="4dp"
 			android:paddingHorizontal="12dp"
