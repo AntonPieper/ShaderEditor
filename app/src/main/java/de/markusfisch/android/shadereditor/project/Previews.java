@@ -201,16 +201,6 @@ public final class Previews implements PictureStore.Follower {
 		return followed;
 	}
 
-	@Override
-	public Runnable keep(ProjectPath path) {
-		Picture picture = get(path);
-		return () -> {
-			if (picture != null) {
-				put(path, picture.revision(), picture.png());
-			}
-		};
-	}
-
 	// The path a picture file names; null when nothing here wrote it.
 	private static ProjectPath path(byte[] bytes) throws IOException {
 		try (DataInputStream in = new DataInputStream(

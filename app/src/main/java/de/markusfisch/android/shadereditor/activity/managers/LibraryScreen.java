@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Scanner;
 import java.util.Set;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -92,6 +93,10 @@ public final class LibraryScreen implements ShaderScreen {
 	// Reads which file of the library follows one that went.
 	private final ExecutorService newest =
 			Executors.newSingleThreadExecutor();
+	// Looks at the calls of a library that is compared with its copy. Not
+	// ended with the screen: what it holds is let go once it is done.
+	private static final Executor COMPARING =
+			Executors.newSingleThreadExecutor();
 	@NonNull
 	private final ProjectLinks links;
 	private final Handler handler = new Handler(Looper.getMainLooper());
@@ -144,6 +149,9 @@ public final class LibraryScreen implements ShaderScreen {
 	private LibraryAdd libraryAdd;
 	private AddingLibrary addingLibrary;
 	private LibraryPicking libraryPicking;
+	private UpdatingLibrary updatingLibrary;
+	@Nullable
+	private UpdatingLibrary.Dialogs updateDialogs;
 	private final LibraryShare share;
 	// From the frame-rate chip.
 	private final PassesSheet passes;
@@ -668,6 +676,21 @@ public final class LibraryScreen implements ShaderScreen {
 		shaderManager.setOnGoneListener(this::showLibraryFile);
 		shaderManager.setPlacing(this::addAtFile);
 		addingLibrary = new AddingLibrary(new LibraryHost());
+		updatingLibrary = new UpdatingLibrary(new LibraryHost(),
+				(key, looked) -> holds.look(key, opened -> looked.opened(
+						opened.project(), opened.problem())),
+				new UpdatingLibrary.Threads() {
+					@Override
+					public void work(@NonNull Runnable task) {
+						COMPARING.execute(task);
+					}
+
+					@Override
+					public void main(@NonNull Runnable task) {
+						// Not the screen's, whose tasks go with it.
+						new Handler(Looper.getMainLooper()).post(task);
+					}
+				});
 		libraryPicking = new LibraryPicking(activity, holds, drawer,
 				files::file, addingLibrary);
 		shaderManager.setLibraries((at, name) -> {
@@ -733,6 +756,8 @@ public final class LibraryScreen implements ShaderScreen {
 	public void onRestoreInstanceState(@NonNull Bundle saved) {
 		Bundle state = latest(saved);
 		shaderManager.restorePendingImport(state);
+		updateDialogs = UpdatingLibrary.Dialogs.restore(activity, drawer,
+				updatingLibrary, state);
 		share.restore(state, true);
 		if (!state.getBoolean(ShaderScreen.CODE_VISIBLE, true)) {
 			// The page again, once its file is shown.
@@ -780,6 +805,9 @@ public final class LibraryScreen implements ShaderScreen {
 		state.putParcelableArrayList(PAGE_BACK,
 				new ArrayList<>(back.pages()));
 		state.putBoolean(ASKS_IMPORT, importQuestion != null);
+		if (updateDialogs != null) {
+			updateDialogs.save(state);
+		}
 		// What still waits for its file is kept as it is.
 		var left = passesLeft != null
 				? passesLeft
@@ -872,6 +900,9 @@ public final class LibraryScreen implements ShaderScreen {
 		share.close();
 		if (libraryPicking != null) {
 			libraryPicking.close();
+		}
+		if (updateDialogs != null) {
+			updateDialogs.close();
 		}
 		if (importQuestion != null) {
 			// The screen made again asks; no window is left behind.
@@ -1844,6 +1875,18 @@ public final class LibraryScreen implements ShaderScreen {
 					public void onShowFile(@NonNull String key,
 							@NonNull ProjectPath path) {
 						files.show(key, path, false);
+					}
+
+					@Override
+					public void onCompareLibrary(@NonNull String key,
+							@NonNull String path) {
+						if (updatingLibrary.isBusy()) {
+							return;
+						}
+						updateDialogs = new UpdatingLibrary.Dialogs(activity,
+								drawer, updatingLibrary, key);
+						updatingLibrary.compare(key,
+								ProjectPath.parse(path).value(), updateDialogs);
 					}
 
 					@Override

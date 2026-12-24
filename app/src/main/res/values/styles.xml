@@ -112,12 +112,29 @@
 		<item name="android:layout_alignParentRight">true</item>
 	</style>
 
+	<!-- A title takes a second line rather than be cut -->
 	<style name="PreferenceTheme" parent="PreferenceThemeOverlay">
 		<item name="switchPreferenceCompatStyle">@style/SwitchPreferenceTheme</item>
+		<item name="preferenceStyle">@style/SettingTheme</item>
+		<item name="dialogPreferenceStyle">@style/DialogSettingTheme</item>
+		<item name="preferenceCategoryStyle">@style/SettingCategoryTheme</item>
+	</style>
+
+	<style name="SettingTheme" parent="Preference.Material">
+		<item name="singleLineTitle">false</item>
+	</style>
+
+	<style name="DialogSettingTheme" parent="Preference.DialogPreference.Material">
+		<item name="singleLineTitle">false</item>
+	</style>
+
+	<style name="SettingCategoryTheme" parent="Preference.Category.Material">
+		<item name="singleLineTitle">false</item>
 	</style>
 
 	<style name="SwitchPreferenceTheme" parent="Preference.SwitchPreferenceCompat.Material">
 		<item name="widgetLayout">@layout/preference_material_switch</item>
+		<item name="singleLineTitle">false</item>
 	</style>
 
 	<style name="ButtonTheme" parent="Widget.Material3.Button">

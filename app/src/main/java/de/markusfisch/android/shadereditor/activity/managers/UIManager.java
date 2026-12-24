@@ -420,11 +420,19 @@ public class UIManager implements Frame, MainMenuManager.Away {
 	// as soon as there is the room.
 	private void fitName() {
 		int room = controlsStart() - titleColumn.getLeft();
+		int need = nameRoom(true);
+		// Nor is a word of the second line cut, as "on change", where it
+		// stands there.
+		CharSequence rate = secondLine.rate();
+		if (rate != null && secondLine.besideQuality() == null) {
+			need = Math.max(need, (int) Math.ceil(subtitleView.getPaint()
+					.measureText(rate.toString())));
+		}
 		int chip = widthOf(quality);
 		int runs = runWanted
 				? widthOf(toolbar.findViewById(R.id.run_code))
 				: 0;
-		int away = ToolbarSpace.away(room, nameRoom(true), chip, runs);
+		int away = ToolbarSpace.away(room, need, chip, runs);
 		boolean chipGoes = away > 0;
 		boolean runGoes = away > 1;
 		// Where the middle cut would lose the start, cut at the end.

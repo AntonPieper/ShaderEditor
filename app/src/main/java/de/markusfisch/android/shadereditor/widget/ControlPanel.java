@@ -109,8 +109,10 @@ public final class ControlPanel extends LinearLayout {
 				done.run();
 			}
 		});
+		// Also where Android's bars are hidden, as in Full screen: they
+		// come with an error or a stroke, and Done stays clear of them.
 		ViewCompat.setOnApplyWindowInsetsListener(this, (v, insets) -> {
-			Insets bars = insets.getInsets(
+			Insets bars = insets.getInsetsIgnoringVisibility(
 					WindowInsetsCompat.Type.navigationBars() |
 							WindowInsetsCompat.Type.displayCutout());
 			setPadding(isLandscape() ? 0 : bars.left, 0, bars.right,
