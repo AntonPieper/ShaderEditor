@@ -13,7 +13,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.IntFunction;
 
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
@@ -34,8 +33,13 @@ public final class Finding {
 	 */
 	public record Words(String mine, String examples, String community,
 			String more,
-			String shownOf, String in, IntFunction<String> copies,
-			IntFunction<String> differ) {
+			String shownOf, String in, Counted copies,
+			Counted differ) {
+	}
+
+	/** Says count of something. */
+	public interface Counted {
+		String say(int count);
 	}
 
 	/** Reads the picture of a file, or of what a folder shows, or null. */
@@ -498,24 +502,26 @@ public final class Finding {
 				continue;
 			}
 			copies.put(match.found, copy);
+			Copy stood = nearest.get(copy.library);
 			Copied one = libraries.get(copy.library);
 			if (one == null) {
 				one = new Copied();
-				one.nearest = nearest.getOrDefault(copy.library, copy);
+				one.nearest = stood != null ? stood : copy;
 				libraries.put(copy.library, one);
 			}
-			boolean stood = nearest.containsKey(copy.library);
 			int order = Integer.compare(copy.away, one.nearest.away);
 			if (order == 0) {
 				order = String.CASE_INSENSITIVE_ORDER.compare(copy.project,
 						one.nearest.project);
 			}
-			if (order < 0 && (!stood || copy.away < 0)) {
+			if (order < 0 && (stood == null || copy.away < 0)) {
 				one.nearest = copy;
 			}
 		}
 		nearest = new HashMap<>();
-		libraries.forEach((name, one) -> nearest.put(name, one.nearest));
+		for (Copied one : libraries.values()) {
+			nearest.put(one.nearest.library, one.nearest);
+		}
 		return libraries;
 	}
 
@@ -566,8 +572,8 @@ public final class Finding {
 				Row.Picture.of(open.contains(key)
 						? Row.Picture.Icon.OPENED
 						: Row.Picture.Icon.CLOSED),
-				words.copies().apply(one.shaders.size()),
-				differ > 0 ? words.differ().apply(differ) : null, 0, null,
+				words.copies().say(one.shaders.size()),
+				differ > 0 ? words.differ().say(differ) : null, 0, null,
 				EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class)));
 	}
@@ -583,9 +589,12 @@ public final class Finding {
 					? null : copy(entry);
 			Copied one = copy != null ? libraries.get(copy.library) : null;
 			if (one != null && !one.others.isEmpty()) {
-				one.files.computeIfAbsent(copy.project, project ->
-						new HashSet<>()).add(copy.rest + "\0" +
-						entry.item.size());
+				Set<String> files = one.files.get(copy.project);
+				if (files == null) {
+					files = new HashSet<>();
+					one.files.put(copy.project, files);
+				}
+				files.add(copy.rest + "\0" + entry.item.size());
 			}
 		}
 	}

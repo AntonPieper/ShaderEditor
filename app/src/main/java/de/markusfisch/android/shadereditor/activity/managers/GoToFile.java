@@ -240,8 +240,9 @@ final class GoToFile {
 			// Another set: the one before is read off this thread.
 			opened = new HashMap<>(opened);
 			String line = Finding.line(key);
-			if (line != null) {
-				opened.merge(line, COPIES, Integer::sum);
+			Integer rows = line != null ? opened.get(line) : null;
+			if (rows != null) {
+				opened.put(line, rows + COPIES);
 			} else if (opened.remove(key) == null) {
 				opened.put(key, COPIES);
 			}
