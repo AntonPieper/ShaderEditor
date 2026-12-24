@@ -5,7 +5,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-import android.os.Handler;
 import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.View;
@@ -28,7 +27,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.activity.MainActivity;
@@ -83,7 +81,7 @@ public class AlwaysSavesTest {
 		assertFalse(file().isStuck());
 		assertEquals(CODE, read("main.frag"));
 
-		pause();
+		pause(() -> !file().isModified());
 
 		assertEquals(TYPED + CODE, read("main.frag"));
 		// Also once another file was open, with what was typed there.
@@ -94,7 +92,7 @@ public class AlwaysSavesTest {
 				read("other.frag")));
 		document().undo();
 		assertEquals(CODE, document().text().toString());
-		pause();
+		pause(() -> !file().isModified());
 		assertEquals(CODE, read("main.frag"));
 	}
 
@@ -122,9 +120,8 @@ public class AlwaysSavesTest {
 	public void keepMyEditsWrites() throws IOException {
 		write("main.frag", "// theirs\n");
 		type(TYPED);
-		pause();
+		pause(() -> file().isStuck());
 		assertEquals("// theirs\n", read("main.frag"));
-		assertTrue(file().isStuck());
 		ProjectFile.Outside outside = file().outside();
 		assertNotNull(outside);
 
@@ -139,14 +136,13 @@ public class AlwaysSavesTest {
 	public void aSaveThatFailsIsMarkedAndTriedAgain() {
 		// No file can hold half a surrogate pair.
 		type("\ud800");
-		pause();
+		pause(() -> ReflectionHelpers.<List<String>>getField(file(),
+				"toldPaused").size() == 1);
 		assertTrue(file().isStuck());
 		assertEquals(CODE, read("main.frag"));
-		List<String> told = field(file(), "toldPaused");
-		assertEquals(1, told.size());
 
 		document().replace(0, 1, Text.of(TYPED));
-		pause();
+		pause(() -> !file().isModified());
 		assertFalse(file().isStuck());
 		assertEquals(TYPED + CODE, read("main.frag"));
 	}
@@ -179,18 +175,10 @@ public class AlwaysSavesTest {
 	}
 
 	// The clock is the looper's: no time passes.
-	private void pause() {
+	private void pause(BooleanSupplier answered) {
 		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
 				Duration.ofSeconds(6));
-		ProjectFile file = file();
-		boolean[] done = {false};
-		ReflectionHelpers.<Executor>getStaticField(
-				Projects.class, "QUEUE").execute(() ->
-				new Handler(Looper.getMainLooper()).post(() ->
-						done[0] = true));
-		until("storage is done", () -> done[0]);
-		until("the file is settled", () ->
-				file.getProject().settled(file.getPath()));
+		until("the save is answered", answered);
 	}
 
 	private static void until(String what, BooleanSupplier done) {
