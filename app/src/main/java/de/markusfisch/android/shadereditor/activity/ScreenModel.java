@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity;
 
 import android.app.Application;
+import android.os.Bundle;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -8,7 +9,6 @@ import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.lifecycle.viewmodel.ViewModelInitializer;
 
-import de.markusfisch.android.shadereditor.activity.managers.OpenState;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.LookSheet;
@@ -32,7 +32,7 @@ public final class ScreenModel extends ViewModel {
 	@NonNull
 	private final ProjectHolds.Shared holds;
 	@Nullable
-	private OpenState opened;
+	private Bundle left;
 	@Nullable
 	private LookSheet.Place looked;
 
@@ -46,16 +46,17 @@ public final class ScreenModel extends ViewModel {
 	}
 
 	/**
-	 * What the screen before had open as it went, or null for the first:
-	 * only that one reads what a process that ended has saved.
+	 * The state of the screen before as it went, or null for the first:
+	 * only that one reads what Android saved, which is older when a file
+	 * came while the screen was stopped.
 	 */
 	@Nullable
-	public OpenState opened() {
-		return opened;
+	public Bundle left() {
+		return left;
 	}
 
-	public void setOpened(@NonNull OpenState opened) {
-		this.opened = opened;
+	public void setLeft(@NonNull Bundle left) {
+		this.left = left;
 	}
 
 	/** The file the screen before had over the one open, once; or null. */

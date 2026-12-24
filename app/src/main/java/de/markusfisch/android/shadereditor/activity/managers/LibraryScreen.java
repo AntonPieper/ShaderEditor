@@ -687,7 +687,8 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Override
-	public void start(@Nullable Bundle state, @Nullable Intent intent) {
+	public void start(@Nullable Bundle saved, @Nullable Intent intent) {
+		Bundle state = saved != null ? latest(saved) : null;
 		// The library's file would replace incoming text. A file still being
 		// read comes back with the state.
 		boolean linked = state == null && openLinked(intent);
@@ -695,8 +696,6 @@ public final class LibraryScreen implements ShaderScreen {
 				shaderManager.handleSendText(intent);
 		restored = state == null
 				? null
-				: model.opened() != null
-				? model.opened()
 				: OpenState.decode(state.getString(OPEN));
 		asksImportAgain = state != null && state.getBoolean(ASKS_IMPORT);
 		if (state != null) {
@@ -730,7 +729,8 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Override
-	public void onRestoreInstanceState(@NonNull Bundle state) {
+	public void onRestoreInstanceState(@NonNull Bundle saved) {
+		Bundle state = latest(saved);
 		shaderManager.restorePendingImport(state);
 		steps.restore(state.getBoolean(STEPS_OPEN),
 				restored != null ? restored.key() : null,
@@ -762,6 +762,13 @@ public final class LibraryScreen implements ShaderScreen {
 			settle();
 		}
 		// Else not that far yet: the start shows what the library shows.
+	}
+
+	// All of it from one screen at one time.
+	@NonNull
+	private Bundle latest(@NonNull Bundle saved) {
+		Bundle left = model.left();
+		return left != null ? left : saved;
 	}
 
 	@Override
@@ -862,9 +869,11 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onDestroy() {
-		model.setOpened(openState());
 		model.setLooked(look != null ? look.place() : null);
 		closeLook();
+		Bundle left = new Bundle();
+		onSaveInstanceState(left);
+		model.setLeft(left);
 		holds.end();
 		destroyed = true;
 		if (libraryPicking != null) {

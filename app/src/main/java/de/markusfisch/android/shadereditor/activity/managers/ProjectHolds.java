@@ -115,14 +115,6 @@ public final class ProjectHolds {
 		}
 	}
 
-	// See Projects.open, and look.
-	void open(@NonNull String id,
-			@NonNull FileTexts.Callback<Projects.Opened> done) {
-		if (!ended) {
-			projects().open(id, opened -> done.done(hold(opened)));
-		}
-	}
-
 	// The project of id while it is open here, also as the screen before
 	// left it, or null.
 	@Nullable
