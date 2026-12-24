@@ -376,6 +376,49 @@ public class LastOpenedScreenTest {
 		assertEquals(List.of("main.frag", "b.frag", "a.frag"), first());
 	}
 
+	@Test
+	@Config(sdk = {23, 35})
+	public void aRenamedFolderShowsAtOnceWithAllInIt() throws IOException {
+		folderInTheDrawer();
+		act("kit", Row.Action.RENAME);
+		until(() -> dialog() != null);
+		((EditText) find(dialog().getWindow().getDecorView(),
+				EditText.class)).setText("box");
+		((AlertDialog) dialog()).getButton(AlertDialog.BUTTON_POSITIVE)
+				.performClick();
+		until(() -> new File(folder, "box/one.frag").exists());
+		listed();
+		assertEquals(List.of("a.frag", "box/one.frag", "box/sub/main.frag"),
+				keys());
+		assertEquals(keys(), opened());
+	}
+
+	@Test
+	@Config(sdk = {23, 35})
+	public void aDeletedFolderLeavesTheListUntilUndo() throws IOException {
+		folderInTheDrawer();
+		act("kit", Row.Action.DELETE);
+		until(() -> dialog() != null &&
+				((AlertDialog) dialog()).getButton(
+						AlertDialog.BUTTON_POSITIVE).isEnabled());
+		((AlertDialog) dialog()).getButton(AlertDialog.BUTTON_POSITIVE)
+				.performClick();
+		until(() -> !new File(folder, "kit").exists() && undo() != null);
+		listed();
+		// Set aside, its files are still there, and not listed.
+		assertEquals(List.of("a.frag"), opened());
+		assertEquals("a.frag", keys().get(0));
+		assertFalse(keys().contains("kit/one.frag"));
+		assertFalse(keys().contains("kit/sub/main.frag"));
+
+		undo().performClick();
+		until(() -> new File(folder, "kit/one.frag").exists());
+		listed();
+		assertEquals(List.of("a.frag", "kit/one.frag", "kit/sub/main.frag"),
+				keys());
+		assertEquals(keys(), opened());
+	}
+
 	// Pictures put tiles before rows: whatever was opened is a tile, though
 	// its name is not that of a shader, as .glsl names an include.
 	@Test
@@ -429,6 +472,29 @@ public class LastOpenedScreenTest {
 		return ReflectionHelpers.getStaticField(Projects.class, "READER");
 	}
 
+	// Last opened has a.frag and both files of the folder kit.
+	private void folderInTheDrawer() throws IOException {
+		new File(folder, "kit/sub").mkdirs();
+		write("kit/sub/main.frag", CODE);
+		write("kit/one.frag", CODE);
+		screen.pause().stop().destroy();
+		screen = screens.build(MainActivity.class).setup().visible();
+		Screens.awaitFirstFile(screen);
+		work();
+		asTapped(libraryKey(), ProjectPath.of("kit/sub/main.frag"));
+		asTapped(libraryKey(), ProjectPath.of("kit/one.frag"));
+		asTapped(libraryKey(), ProjectPath.of("a.frag"));
+		((DrawerLayout) screen.get().findViewById(R.id.drawer_layout))
+				.openDrawer(screen.get().findViewById(
+						R.id.navigation_drawer), false);
+		FolderBrowser browser =
+				ReflectionHelpers.getField(drawer(), "browser");
+		browser.go(Level.root(libraryKey()));
+		listed();
+		assertEquals(List.of("a.frag", "kit/one.frag", "kit/sub/main.frag"),
+				keys());
+	}
+
 	// The first names under Last opened as the pictures show them.
 	private List<String> seen() {
 		FolderBrowser browser =
@@ -444,13 +510,14 @@ public class LastOpenedScreenTest {
 		return names;
 	}
 
-	// As the menu of the row of Last opened does.
+	// As the menu of the row does: a folder's, else that of Last opened.
 	private void act(String name, Row.Action action) {
 		FolderBrowser browser =
 				ReflectionHelpers.getField(drawer(), "browser");
 		for (var section : browser.listing().sections()) {
 			for (Row row : section.rows()) {
-				if (section.leadsToAll() && row.name().equals(name)) {
+				if ((section.leadsToAll() || row.kind() == Row.Kind.FOLDER) &&
+						row.name().equals(name)) {
 					browser.folder().at(Level.root(libraryKey()))
 							.act(row, action);
 					return;
@@ -484,6 +551,20 @@ public class LastOpenedScreenTest {
 				com.google.android.material.R.id.snackbar_action);
 		return action != null && action.getVisibility() == View.VISIBLE
 				? action : null;
+	}
+
+	private List<String> keys() {
+		FolderBrowser browser =
+				ReflectionHelpers.getField(drawer(), "browser");
+		List<String> keys = new ArrayList<>();
+		for (var section : browser.listing().sections()) {
+			if (section.leadsToAll()) {
+				for (var row : section.rows()) {
+					keys.add(row.key());
+				}
+			}
+		}
+		return keys;
 	}
 
 	private List<String> first() {
