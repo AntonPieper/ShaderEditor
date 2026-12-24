@@ -49,7 +49,8 @@ public class TranslationsTest {
 			"docs_variable", "definition", "a11y_reference_pass",
 			"passes_pause", "microphone_samples", "uses_count",
 			"uses_in_function", "git_repository_spoken", "git_pull", "git_push",
-			"git_commit", "git_commit_more", "git_name"),
+			"git_commit", "git_commit_more", "git_name", "git_merge",
+			"git_merge_more"),
 			"ru", Set.of("docs_uniform", "git_pull", "git_push"),
 			"uk", Set.of("docs_uniform", "git_pull", "git_push"));
 

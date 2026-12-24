@@ -76,45 +76,7 @@
 						android:saveEnabled="false" />
 				</com.google.android.material.textfield.TextInputLayout>
 
-				<LinearLayout
-					android:id="@+id/git_who"
-					android:layout_width="match_parent"
-					android:layout_height="wrap_content"
-					android:layout_marginTop="8dp"
-					android:orientation="vertical">
-
-					<com.google.android.material.textfield.TextInputLayout
-						style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-						android:layout_width="match_parent"
-						android:layout_height="wrap_content"
-						android:hint="@string/git_name">
-
-						<com.google.android.material.textfield.TextInputEditText
-							android:id="@+id/git_name"
-							android:layout_width="match_parent"
-							android:layout_height="wrap_content"
-							android:importantForAutofill="no"
-							android:inputType="textPersonName"
-							android:saveEnabled="false" />
-					</com.google.android.material.textfield.TextInputLayout>
-
-					<com.google.android.material.textfield.TextInputLayout
-						style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-						android:layout_width="match_parent"
-						android:layout_height="wrap_content"
-						android:layout_marginTop="8dp"
-						android:hint="@string/git_mail"
-						app:helperText="@string/git_who_sees">
-
-						<com.google.android.material.textfield.TextInputEditText
-							android:id="@+id/git_mail"
-							android:layout_width="match_parent"
-							android:layout_height="wrap_content"
-							android:importantForAutofill="no"
-							android:inputType="textEmailAddress"
-							android:saveEnabled="false" />
-					</com.google.android.material.textfield.TextInputLayout>
-				</LinearLayout>
+				<include layout="@layout/fields_git_who" />
 
 				<LinearLayout
 					android:id="@+id/git_author_row"
