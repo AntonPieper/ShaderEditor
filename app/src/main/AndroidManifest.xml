@@ -41,6 +41,8 @@
 		android:largeHeap="true"
 		android:name=".app.ShaderEditorApp"
 		android:allowBackup="true"
+		android:backupAgent=".service.SavedStatesAgent"
+		android:fullBackupOnly="true"
 		android:fullBackupContent="@xml/backup_rules"
 		android:dataExtractionRules="@xml/extraction_rules"
 		android:supportsRtl="false"

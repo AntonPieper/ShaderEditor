@@ -644,6 +644,8 @@ public final class WordDocs implements CodeView.LookUp, CodeView.RowFix {
 	// that neither "0..1" nor "e.g. this" ends one.
 	@NonNull
 	static String sentence(@NonNull String text) {
+		// A doc comment has a line for each block of its Markdown.
+		text = text.split("\n", 2)[0];
 		Matcher end = SENTENCE_END.matcher(text);
 		return end.find() ? text.substring(0, end.end()) : text;
 	}

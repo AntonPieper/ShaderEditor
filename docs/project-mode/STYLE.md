@@ -208,6 +208,7 @@ Today: twelve values, of which keyword, sampler, built-in and qualifier are four
 | `code_number` | `#A5D66F` | 80 | 7.5 | Numbers, `true`, `false`, strings | `syntax_number_literal`, `_bool_literal`, `_string` |
 | `code_flow` | `#FFA657` | 76 | 6.5 | `if`, `for`, `return`, `discard` … | `syntax_control_flow` |
 | `code_comment` | `#888D94` | 58 | 3.8 | Comments: the grey of the line numbers, one step under the code, so that they can be skipped | `syntax_comment` |
+| `code_doc` | `#DDE1E8` | 89 | 9.6 | The words of a doc comment, to be read: just under the code (EDITOR 4.3) | `syntax_doc` |
 | `code_directive` | `#C8CCD2` | 82 | 7.8 | `#version`, `#define`, `#pragma` … | `syntax_directive` |
 | `code_invalid` | `#FF7B8A` | 67 | 5.1 | Characters GLSL does not allow | `syntax_invalid` |
 | `code_line_number` | `#8A8F96` | 59 | 3.9 | Line numbers | `editor_line_numbers` |

@@ -5,6 +5,7 @@ import java.text.Normalizer;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * What a new name of a file or folder may be. Names are compared
@@ -31,6 +32,9 @@ public final class Naming {
 	// bytes, and an ending and a number come behind it.
 	private static final int LONGEST_BYTES = 200;
 
+	private static final Pattern ENDING = Pattern.compile(
+			".*\\.[^. ]*\\p{L}[^. ]*");
+
 	private final Set<String> taken = new HashSet<>();
 	// As they are spelled.
 	private final Set<String> names = new HashSet<>();
@@ -41,6 +45,15 @@ public final class Naming {
 		return ShaderLanguage.listed(name) == ShaderLanguage.GLSL &&
 				!name.toLowerCase(Locale.ROOT).endsWith(
 						ShaderLanguage.INCLUDE);
+	}
+
+	// As a picture or the row of files calls it: a shader is told by where
+	// it stands, any other file by its ending.
+	public static String shown(String name) {
+		int stem = name.length() - ".frag".length();
+		return stem > 0 && name.regionMatches(true, stem, ".frag", 0, 5)
+				? name.substring(0, stem)
+				: name;
 	}
 
 	// names: those in the folder now.
@@ -134,6 +147,17 @@ public final class Naming {
 					stem.length(), -1)).trim();
 		}
 		return stem.isEmpty() ? fallback : stem;
+	}
+
+	/**
+	 * The name of a new shader typed as name: without an ending it gets
+	 * {@link ShaderLanguage#PASS}, which the drawer lists as a shader. An
+	 * ending has a letter and no space, as "v1.5" or "Dr. No" have none.
+	 */
+	public static String shader(String name) {
+		return name.isEmpty() || ENDING.matcher(name).matches()
+				? name
+				: name + ShaderLanguage.PASS;
 	}
 
 	public void take(String name) {

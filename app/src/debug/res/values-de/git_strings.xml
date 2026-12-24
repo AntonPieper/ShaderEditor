@@ -17,6 +17,7 @@
 	<string name="git_no_repository">%s zeigt unter dieser Adresse kein öffentliches Repository</string>
 	<string name="git_no_connection">Keine Verbindung</string>
 	<string name="git_unreachable">%s ist nicht erreichbar</string>
+	<string name="git_host_ed25519">%s bietet nur einen Ed25519-Hostschlüssel an, den diese App nicht prüfen kann</string>
 	<string name="git_broken">Die Verbindung brach ab. Nichts wurde behalten</string>
 	<string name="git_no_storage">Nicht genug Speicher. Nichts wurde behalten</string>
 	<string name="git_not_cloned">Nicht geklont: %s</string>
@@ -147,4 +148,30 @@
 		<item quantity="one">Merge erstellt: %d Commit zu pushen</item>
 		<item quantity="other">Merge erstellt: %d Commits zu pushen</item>
 	</plurals>
+	<string name="git_next_conflict">Nächster Konflikt</string>
+	<string name="git_previous_conflict">Vorheriger Konflikt</string>
+	<string name="git_conflict_of">Konflikt %1$d von %2$d</string>
+	<string name="git_no_conflicts">Keine Konflikte mehr</string>
+	<string name="git_mark_left">In Zeile %d steht noch eine Markierung von Git</string>
+	<string name="git_go_there">Dorthin</string>
+	<string name="git_save_next">Speichern, nächste Datei</string>
+	<string name="git_save_commit">Speichern, Commit…</string>
+	<string name="git_both">Beide</string>
+	<string name="git_keep">Behalten: %s</string>
+	<string name="git_kept">Behalten wurde: %s</string>
+	<string name="git_band_drawn">im Bild</string>
+	<string name="git_band_before">Vor beiden Änderungen</string>
+	<string name="git_end_of_conflict">Ende des Konflikts</string>
+	<string name="git_rest">Rest der Datei: %s</string>
+	<string name="git_bring_back">Konflikte der Datei zurückholen</string>
+	<string name="git_all_files_more">Alle Dateien…</string>
+	<plurals name="git_conflicts">
+		<item quantity="one">%d Konflikt</item>
+		<item quantity="other">%d Konflikte</item>
+	</plurals>
+	<plurals name="git_more_conflicts">
+		<item quantity="one">Noch %d Konflikt</item>
+		<item quantity="other">Noch %d Konflikte</item>
+	</plurals>
+	<string name="git_marks_are_text">Diese Markierungen gehören zum Text</string>
 </resources>

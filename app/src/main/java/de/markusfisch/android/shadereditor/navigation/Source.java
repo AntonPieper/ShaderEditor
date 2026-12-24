@@ -10,7 +10,7 @@ public interface Source {
 	 * must not wait for storage; a source that learns more asks the
 	 * drawer to list it again.
 	 */
-	Listing list(Order order);
+	Listing list();
 
 	/**
 	 * Opens the row's file in the editor and, when asked, runs it.

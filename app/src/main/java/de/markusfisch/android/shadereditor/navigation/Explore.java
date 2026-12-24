@@ -133,7 +133,7 @@ public final class Explore {
 						: KEPT.equals(place) ? Row.Picture.Icon.KEPT
 						: Row.Picture.Icon.COMMUNITY,
 				null, 0, false, false, false, Row.Picture.Spoken.FOLDER,
-				trailing, new Row.Inside(false, true, false, pictures)),
+				trailing, new Row.Inside(false, true, null, pictures)),
 				name, detail, 0, root != null ? root.enter(place) : null,
 				EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));
@@ -218,13 +218,12 @@ public final class Explore {
 	}
 
 	private static Row example(Row folder, Map<String, byte[]> pictures) {
-		String main = folder.key() + "/" + ProjectManifest.MAIN;
+		String main = folder.main() != null
+				? folder.main()
+				: folder.key() + "/" + ProjectManifest.MAIN;
 		byte[] png = pictures.get(main);
-		Row.Inside inside = folder.picture().inside();
-		if (png == null && inside != null && !inside.shown().isEmpty()) {
-			png = inside.shown().get(0).picture().png();
-		}
-		Row row = Latest.row(new Contents.Entry(main, false, 0), png, null);
+		Row row = Latest.row(new Contents.Entry(main, false, 0, folder.key()),
+				png != null ? png : folder.picture().png(), null);
 		return folder.picture().said()
 				? row.says(folder.detail())
 				: row;

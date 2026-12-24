@@ -38,6 +38,12 @@ public class AutoIndentTest {
 	}
 
 	@Test
+	public void theEndOfABlockCommentIsNoOperator() {
+		assertEquals("\t", indentAt("x\n\t/** a */|\n"));
+		assertEquals("\t\t", indentAt("x\n\ta /|\n"));
+	}
+
+	@Test
 	public void aClosingBraceKeepsTheIndentation() {
 		assertEquals("\t\t", indentAt("x\n\t\t}|\n"));
 	}

@@ -85,6 +85,11 @@ public final class LibraryBackup {
 	@NonNull
 	private static WeakReference<Activity> asker = new WeakReference<>(null);
 
+	// Told after an import, from wherever it was started: the drawer of
+	// the screen there is.
+	@Nullable
+	private static Runnable imported;
+
 	private final Fragment fragment;
 	// Of the app.
 	private final Context context;
@@ -137,6 +142,18 @@ public final class LibraryBackup {
 	void destroy() {
 		if (front == this) {
 			front = null;
+		}
+	}
+
+	/** Tell listener from now on that the library has imported files. */
+	public static void setOnImported(@NonNull Runnable listener) {
+		imported = listener;
+	}
+
+	/** No longer, unless another took its place. */
+	public static void removeOnImported(@NonNull Runnable listener) {
+		if (imported == listener) {
+			imported = null;
 		}
 	}
 
@@ -252,9 +269,19 @@ public final class LibraryBackup {
 			boolean sqlite = count == SQLITE.length &&
 					Arrays.equals(head, SQLITE);
 			String unread = problem;
+			// A ZIP of anything else is refused before it is unpacked.
+			String refused = zip ? Projects.refusal(resolver, uri) : null;
+			String name = refused != null
+					? Projects.displayName(resolver, uri) : null;
 			MAIN.post(() -> {
 				LibraryBackup shown = front;
-				if (zip) {
+				if (refused != null) {
+					tell(context, context.getString(R.string.import_library),
+							context.getString(R.string.nav_not_unpacked,
+									name != null ? name
+											: uri.getLastPathSegment(),
+									refused), null);
+				} else if (zip) {
 					take(context, uri);
 				} else if (sqlite && !settings) {
 					tell(context, context.getString(R.string.import_library),
@@ -287,6 +314,9 @@ public final class LibraryBackup {
 								R.string.library_not_imported,
 								imported.problem()), null);
 						return;
+					}
+					if (LibraryBackup.imported != null) {
+						LibraryBackup.imported.run();
 					}
 					StringBuilder more = new StringBuilder();
 					if (!imported.renamed().isEmpty()) {

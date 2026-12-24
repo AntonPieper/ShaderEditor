@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.animation.ValueAnimator;
@@ -20,6 +21,7 @@ import android.view.inputmethod.ExtractedTextRequest;
 import android.widget.TextView;
 
 import androidx.core.view.GravityCompat;
+import androidx.core.widget.NestedScrollView;
 import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
@@ -37,6 +39,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -52,6 +55,7 @@ import java.util.concurrent.ExecutorService;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic.Severity;
@@ -134,6 +138,33 @@ public class BarFrameTest {
 		assertTrue(view(R.id.passes_pause).isShown());
 		// The passes stand at the foot now, alone.
 		assertFalse(view(R.id.shader_bar).isShown());
+	}
+
+	// Made again with every key, they were most of what a key cost.
+	@Test
+	public void theRowsOfTheListStayWhileOneTypes() {
+		View row = act(R.string.nav_rename);
+		CodeView code = editor().findableCode();
+		code.getDocument().replace(0, 0, Text.of("// typed\n"));
+		settle();
+		assertSame(row, act(R.string.nav_rename));
+	}
+
+	@Test
+	public void aRowThatStaysOverAFileActsOnTheNewOne() {
+		// By the row of files, which runs neither: both offer the same.
+		switchTo("other.frag");
+		switchTo(LONG);
+		switchTo("other.frag");
+		View row = act(R.string.nav_rename);
+		switchTo(LONG);
+		openSheet();
+		view(R.id.sheet_more).performClick();
+		assertSame(row, act(R.string.nav_rename));
+		row.performClick();
+		settle();
+		assertEquals(LONG, String.valueOf(((TextView) ShadowDialog
+				.getLatestDialog().findViewById(R.id.name)).getText()));
 	}
 
 	@Test
@@ -227,6 +258,39 @@ public class BarFrameTest {
 		assertEquals(closedTop(), view(R.id.shader_sheet).getTop());
 		assertEquals(height, code.getHeight());
 		assertEquals(40, caret(code));
+	}
+
+	// What scrolled may end, and a finger go, before the sheet has gone a
+	// pixel: for the behaviour that is an open one.
+	@Test
+	public void itClosesAsAFlingEnds() {
+		openSheet();
+		NestedScrollView scroll = (NestedScrollView) view(R.id.sheet_scroll);
+		scroll.fling(1000);
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofSeconds(5));
+		sheet().close();
+		assertEquals(openTop(), view(R.id.shader_sheet).getTop());
+		scroll.computeScroll();
+		settle();
+		assertFalse(sheet().isOpen());
+		assertEquals(closedTop(), view(R.id.shader_sheet).getTop());
+	}
+
+	@Test
+	public void itClosesAsAFingerGoes() {
+		openSheet();
+		View root = screen.get().getWindow().getDecorView();
+		int[] at = new int[2];
+		view(R.id.sheet_name).getLocationInWindow(at);
+		long down = SystemClock.uptimeMillis();
+		touch(root, down, MotionEvent.ACTION_DOWN, at[0] + 5, at[1] + 5);
+		screen.get().getOnBackPressedDispatcher().onBackPressed();
+		assertEquals(openTop(), view(R.id.shader_sheet).getTop());
+		touch(root, down, MotionEvent.ACTION_UP, at[0] + 5, at[1] + 5);
+		settle();
+		assertFalse(sheet().isOpen());
+		assertEquals(closedTop(), view(R.id.shader_sheet).getTop());
 	}
 
 	@Test
@@ -921,6 +985,15 @@ public class BarFrameTest {
 		ProjectPath path = ProjectPath.parse(name).value();
 		files.open(files.key(), path, false);
 		until("the file opened", () -> path.equals(files.file().getPath()));
+		settle();
+	}
+
+	private void switchTo(String name) {
+		ProjectFileManager files = field(field(screen.get(), "screen"),
+				"files");
+		ProjectPath path = ProjectPath.parse(name).value();
+		files.switchTo(path);
+		until("the file shows", () -> path.equals(files.file().getPath()));
 		settle();
 	}
 

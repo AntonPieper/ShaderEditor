@@ -16,6 +16,7 @@
 	<string name="git_no_repository">%s не показывает по этому адресу открытого репозитория</string>
 	<string name="git_no_connection">Нет соединения</string>
 	<string name="git_unreachable">%s недоступен</string>
+	<string name="git_host_ed25519">%s предлагает только ключ хоста Ed25519, который это приложение не может проверить</string>
 	<string name="git_broken">Соединение прервалось. Ничего не сохранено</string>
 	<string name="git_no_storage">Не хватает места. Ничего не сохранено</string>
 	<string name="git_not_cloned">Не клонировано: %s</string>
@@ -164,4 +165,34 @@
 		<item quantity="many">Слияние выполнено: %d коммитов не отправлено</item>
 		<item quantity="other">Слияние выполнено: %d коммита не отправлено</item>
 	</plurals>
+	<string name="git_next_conflict">Следующий конфликт</string>
+	<string name="git_previous_conflict">Предыдущий конфликт</string>
+	<string name="git_conflict_of">Конфликт %1$d из %2$d</string>
+	<string name="git_no_conflicts">Конфликтов больше нет</string>
+	<string name="git_mark_left">В строке %d осталась метка Git</string>
+	<string name="git_go_there">Перейти</string>
+	<string name="git_save_next">Сохранить, следующий файл</string>
+	<string name="git_save_commit">Сохранить, коммит…</string>
+	<string name="git_both">Обе</string>
+	<string name="git_keep">Оставить: %s</string>
+	<string name="git_kept">Оставлено: %s</string>
+	<string name="git_band_drawn">на картинке</string>
+	<string name="git_band_before">До обоих изменений</string>
+	<string name="git_end_of_conflict">Конец конфликта</string>
+	<string name="git_rest">Остаток файла: %s</string>
+	<string name="git_bring_back">Вернуть конфликты файла</string>
+	<string name="git_all_files_more">Все файлы…</string>
+	<plurals name="git_conflicts">
+		<item quantity="one">%d конфликт</item>
+		<item quantity="few">%d конфликта</item>
+		<item quantity="many">%d конфликтов</item>
+		<item quantity="other">%d конфликта</item>
+	</plurals>
+	<plurals name="git_more_conflicts">
+		<item quantity="one">Ещё %d конфликт</item>
+		<item quantity="few">Ещё %d конфликта</item>
+		<item quantity="many">Ещё %d конфликтов</item>
+		<item quantity="other">Ещё %d конфликта</item>
+	</plurals>
+	<string name="git_marks_are_text">Эти метки — часть текста</string>
 </resources>

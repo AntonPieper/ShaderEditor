@@ -76,8 +76,7 @@ public class FileKeyTest {
 			disk.project.show(shown);
 			disk.project.look(shown);
 		}
-		keys.showFiles(disk.project, shown, path -> {
-		});
+		keys.showFiles(disk.project, shown, FileRowLayoutTest.files());
 		return root.findViewById(R.id.back_to_file);
 	}
 

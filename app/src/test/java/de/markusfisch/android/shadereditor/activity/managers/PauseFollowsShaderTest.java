@@ -118,6 +118,9 @@ public class PauseFollowsShaderTest {
 		if (turn) {
 			screen.recreate();
 			Screens.awaitFirstFile(screen);
+			// The shader before the notes comes first; open() would take
+			// it for the one it opens.
+			until("the paused shader running", () -> running() != null);
 		}
 		open("two.frag");
 		assertFalse(paused());

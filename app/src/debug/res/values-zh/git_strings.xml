@@ -16,6 +16,7 @@
 	<string name="git_no_repository">%s 在此地址上没有公开仓库</string>
 	<string name="git_no_connection">无网络连接</string>
 	<string name="git_unreachable">无法访问 %s</string>
+	<string name="git_host_ed25519">%s 只提供 Ed25519 主机密钥，此应用无法验证</string>
 	<string name="git_broken">连接中断。未保留任何内容</string>
 	<string name="git_no_storage">存储空间不足。未保留任何内容</string>
 	<string name="git_not_cloned">克隆失败：%s</string>
@@ -137,4 +138,28 @@
 	<plurals name="git_merged_waiting">
 		<item quantity="other">已合并：%d 个提交待推送</item>
 	</plurals>
+	<string name="git_next_conflict">下一处冲突</string>
+	<string name="git_previous_conflict">上一处冲突</string>
+	<string name="git_conflict_of">冲突 %1$d / %2$d</string>
+	<string name="git_no_conflicts">没有冲突了</string>
+	<string name="git_mark_left">第 %d 行还留有 Git 的标记</string>
+	<string name="git_go_there">转到该行</string>
+	<string name="git_save_next">保存，下一个文件</string>
+	<string name="git_save_commit">保存，提交…</string>
+	<string name="git_both">两者</string>
+	<string name="git_keep">保留：%s</string>
+	<string name="git_kept">已保留：%s</string>
+	<string name="git_band_drawn">画面所用</string>
+	<string name="git_band_before">双方更改之前</string>
+	<string name="git_end_of_conflict">冲突结束</string>
+	<string name="git_rest">文件其余部分：%s</string>
+	<string name="git_bring_back">恢复此文件的冲突</string>
+	<string name="git_all_files_more">所有文件…</string>
+	<plurals name="git_conflicts">
+		<item quantity="other">%d 处冲突</item>
+	</plurals>
+	<plurals name="git_more_conflicts">
+		<item quantity="other">还有 %d 处冲突</item>
+	</plurals>
+	<string name="git_marks_are_text">这些标记属于正文</string>
 </resources>

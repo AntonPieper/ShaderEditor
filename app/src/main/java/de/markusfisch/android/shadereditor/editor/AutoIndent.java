@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.editor;
 
 import de.markusfisch.android.shadereditor.editor.Document.Change;
+import de.markusfisch.android.shadereditor.syntax.DocComment;
 import de.markusfisch.android.shadereditor.syntax.Indentation;
 import de.markusfisch.android.shadereditor.syntax.Style;
 
@@ -28,6 +29,62 @@ public final class AutoIndent {
 			indent.append(level);
 		}
 		return indent.toString();
+	}
+
+	// What a line break typed over from to to does in a doc comment, or null
+	// if there is none before from: the next line starts with the marks of
+	// this one, and a line without words loses its marks instead.
+	public static Change docBreak(Text text, int from, int to,
+			Indentation rules) {
+		int line = text.lineOf(from);
+		int start = text.lineStart(line);
+		String s = text.line(line);
+		int white = indentEnd(s);
+		int marks = white + 3;
+		String mark;
+		boolean opener = false;
+		if (rules.lineComment() == null) {
+			return null;
+		} else if (DocComment.is(s, white, s.length())) {
+			opener = s.charAt(white + 1) == '*';
+			mark = opener ? " *" : s.substring(white, marks);
+		} else if (goesOnBlock(text, line, s, white)) {
+			marks = white + 1;
+			mark = "*";
+		} else {
+			return null;
+		}
+		int caret = from - start;
+		if (caret < marks || (!mark.startsWith("/") &&
+				s.substring(0, caret).contains("*/"))) {
+			return null;
+		}
+		if (from == to && !opener && s.substring(marks).trim().isEmpty()) {
+			return new Change(start + white,
+					text.slice(start + white, start + s.length()), Text.EMPTY);
+		}
+		boolean spaced = to < text.length() &&
+				" \t".contains(text.substring(to, to + 1));
+		return new Change(from, text.slice(from, to), Text.of("\n" +
+				s.substring(0, white) + mark + (spaced ? "" : " ")));
+	}
+
+	// Whether s, a line, starts with the star of a doc comment's block, as all
+	// lines between it and the one that opens the block do.
+	private static boolean goesOnBlock(Text text, int line, String s,
+			int star) {
+		if (!s.startsWith("*", star) || (star + 1 < s.length() &&
+				s.charAt(star + 1) > ' ')) {
+			return false;
+		}
+		while (line-- > 0) {
+			String above = text.line(line).trim();
+			if (above.contains("*/") || !above.startsWith("*")) {
+				return above.startsWith("/*") && !above.contains("*/") &&
+						DocComment.is(above, 0, above.length());
+			}
+		}
+		return false;
 	}
 
 	// The change that gives the closer typed at offset at, the first thing
@@ -97,6 +154,11 @@ public final class AutoIndent {
 	// Whether the character at i, in no run before run, is in a comment or
 	// a string.
 	private static boolean quoted(LineStyles.Runs runs, int run, int i) {
+		// The runs of a doc comment have the colours of its words.
+		int token = runs.line().indexAt(i);
+		if (token > -1 && runs.line().style(token) == Style.COMMENT) {
+			return true;
+		}
 		for (int j = run; j < runs.size() && runs.start(j) <= i; ++j) {
 			if (i < runs.end(j)) {
 				Style style = runs.style(j);
@@ -133,7 +195,9 @@ public final class AutoIndent {
 			if (c == ' ' || c == '\t') {
 				continue;
 			}
-			if (last && rules.levelAfter().indexOf(c) > -1) {
+			// The slash that ends a comment is no operator.
+			if (last && rules.levelAfter().indexOf(c) > -1 &&
+					!s.startsWith("*/", i - 1)) {
 				++open;
 			}
 			last = false;
