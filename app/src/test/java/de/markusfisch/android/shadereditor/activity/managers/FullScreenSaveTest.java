@@ -171,7 +171,7 @@ public class FullScreenSaveTest {
 	// The screen's own, which a turn makes anew, with the shader's state
 	// as this test says it.
 	private void take() {
-		UIManager ui = ReflectionHelpers.getField(screen.get(), "uiManager");
+		UIManager ui = ReflectionHelpers.getField(screen.get(), "frame");
 		fullScreen = ui.fullScreen();
 		fullScreen.setSaving(saving);
 		fullScreen.refresh();

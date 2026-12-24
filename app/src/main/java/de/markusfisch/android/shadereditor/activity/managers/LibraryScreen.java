@@ -457,7 +457,7 @@ public final class LibraryScreen implements ShaderScreen {
 		share = new LibraryShare(activity, holds, navigationManager,
 				() -> files.file());
 		states = new StateActions(activity, holds, shaderViewManager,
-				uiManager.fullScreen(), () -> open instanceof ProjectFile file
+				frame.fullScreen(), () -> open instanceof ProjectFile file
 						? file : null, key -> {
 					if (drawer != null) {
 						drawer.reread(key);
@@ -1634,7 +1634,7 @@ public final class LibraryScreen implements ShaderScreen {
 				});
 			}
 		}
-		uiManager.fullScreen().refresh();
+		frame.fullScreen().refresh();
 		states.drawn();
 	}
 
@@ -1643,7 +1643,7 @@ public final class LibraryScreen implements ShaderScreen {
 		guard.none();
 		// Its code shows, with the error.
 		firstPicture = false;
-		uiManager.fullScreen().refresh();
+		frame.fullScreen().refresh();
 	}
 
 	@Override
