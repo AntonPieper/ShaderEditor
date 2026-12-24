@@ -1,0 +1,388 @@
+package de.markusfisch.android.shadereditor.widget;
+
+import android.content.Context;
+import android.os.Bundle;
+import android.os.Parcelable;
+import android.os.SystemClock;
+import android.provider.Settings;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
+/**
+ * The rows of one list of the {@link SheetPage}: the open shader, the list's
+ * own, and an empty one that lets a short list be scrolled to its beginning.
+ * It stands at the shader or in the list, never between: from within the
+ * list a pull or a throw ends where the list begins, and only the next one
+ * goes on to the shader.
+ */
+public final class PageRows extends KeptFocusLayout {
+	// So much of the way between the shader and the list goes on.
+	private static final float GOES_ON = .15f;
+
+	final RecyclerView list;
+	final Slot head;
+	final Slot end;
+	private final SheetPage page;
+	// What scrolls now does not leave the list.
+	private boolean within;
+	// When that held it last.
+	private long heldAt;
+	// It stands where the list begins, wherever that is.
+	private boolean begins;
+	// A finger or a throw moves it.
+	private boolean moves;
+	// Told to be somewhere else with the next layout.
+	private boolean pending;
+
+	public PageRows(@NonNull RecyclerView list, @NonNull SheetPage page) {
+		super(list, SheetPage.HEADS);
+		this.list = list;
+		this.page = page;
+		head = new Slot(list.getContext());
+		end = new Slot(list.getContext());
+		list.addOnScrollListener(new RecyclerView.OnScrollListener() {
+			@Override
+			public void onScrolled(@NonNull RecyclerView view, int dx,
+					int dy) {
+				if (page.is(PageRows.this)) {
+					page.scrolledTo();
+				}
+			}
+
+			@Override
+			public void onScrollStateChanged(@NonNull RecyclerView view,
+					int state) {
+				if (page.is(PageRows.this)) {
+					changed(state);
+				}
+			}
+		});
+		list.setOnFlingListener(new RecyclerView.OnFlingListener() {
+			@Override
+			public boolean onFling(int x, int y) {
+				return throwTo(y);
+			}
+		});
+	}
+
+	boolean isPending() {
+		return pending || getChildCount() == 0;
+	}
+
+	// By the row seen first: the page's own, which can be recycled where
+	// the list begins, or the list's first.
+	int scrolled() {
+		View row = list.getChildCount() > 0 ? list.getChildAt(0) : null;
+		int at = row != null ? getPosition(row) : 0;
+		return row == null ? 0
+				: at == 0 ? -row.getTop()
+				: at == 1 ? head.tall - getDecoratedTop(row)
+				: Integer.MAX_VALUE;
+	}
+
+	private void changed(int state) {
+		boolean stands = state == RecyclerView.SCROLL_STATE_IDLE;
+		if (state == RecyclerView.SCROLL_STATE_DRAGGING) {
+			// Thrown again and again it stops at the beginning as well.
+			within = page.keepsList() ||
+					SystemClock.uptimeMillis() - heldAt <
+							ViewConfiguration.getDoubleTapTimeout();
+		}
+		moves = !stands;
+		int at = scrolled();
+		int rest = page.rest();
+		if (stands && page.isRaised() && at > 0 && at < rest) {
+			// Let go on the way: on, unless it was hardly pulled.
+			boolean on = page.isAtList()
+					? rest - at < rest * GOES_ON
+					: at > rest * GOES_ON;
+			within = false;
+			go(on ? rest - at : -at);
+			return;
+		}
+		if (stands) {
+			within = false;
+			begins = at == rest;
+			if (page.isRaised()) {
+				page.standsAt(at >= rest);
+			}
+		}
+		page.scrolling(!stands);
+	}
+
+	private void go(int by) {
+		if (animates()) {
+			list.smoothScrollBy(0, by);
+		} else {
+			list.scrollBy(0, by);
+			changed(RecyclerView.SCROLL_STATE_IDLE);
+		}
+	}
+
+	private boolean animates() {
+		return Settings.Global.getFloat(list.getContext()
+						.getContentResolver(),
+				Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f;
+	}
+
+	// Between the shader and the list it ends at one of them.
+	private boolean throwTo(int speed) {
+		int at = scrolled();
+		int rest = page.rest();
+		if (!page.isRaised() || at > rest || at == rest && speed > 0 ||
+				at == 0 && speed < 0) {
+			return false;
+		}
+		if (speed > 0) {
+			go(rest - at);
+		} else if (!within) {
+			go(-at);
+		}
+		return true;
+	}
+
+	void scrollToShader() {
+		within = false;
+		if (scrolled() > page.rest()) {
+			// Not through all of it.
+			scrollToPositionWithOffset(0, -page.rest());
+			list.post(() -> go(-Math.min(page.rest(), scrolled())));
+		} else {
+			go(-scrolled());
+		}
+	}
+
+	void scrollToBeginning() {
+		within = false;
+		if (scrolled() > page.rest()) {
+			begin();
+			page.scrolledTo();
+		} else {
+			go(page.rest() - scrolled());
+		}
+	}
+
+	/** Put it where a level begins: the list, or the shader. */
+	void begin() {
+		scrollToPositionWithOffset(0, page.isAtList() ? -page.rest() : 0);
+		begins = true;
+	}
+
+	/** Put it at a place of the list. */
+	void put(int at, int top) {
+		if (at == SheetPage.HEADS && top == 0) {
+			begin();
+		} else {
+			scrollToPositionWithOffset(at, top);
+		}
+	}
+
+	/** The place, for put(): a row, and where it begins. */
+	int placeAt() {
+		return begins ? SheetPage.HEADS : getPosition(list.getChildAt(0));
+	}
+
+	int placeTop() {
+		return begins ? 0 : getDecoratedTop(list.getChildAt(0));
+	}
+
+	@Override
+	public void scrollToPositionWithOffset(int position, int offset) {
+		begins = false;
+		pending = true;
+		super.scrollToPositionWithOffset(position, offset);
+	}
+
+	@Override
+	public void scrollToPosition(int position) {
+		begins = false;
+		pending = true;
+		super.scrollToPosition(position);
+	}
+
+	@Override
+	public void goTo(long id) {
+		begins = false;
+		super.goTo(id);
+	}
+
+	// The place of the list, wherever the page stands.
+	@NonNull
+	@Override
+	public Parcelable onSaveInstanceState() {
+		Bundle state = (Bundle) super.onSaveInstanceState();
+		state.putInt(FIRST, page.leftAt() - SheetPage.HEADS);
+		state.putInt(TOP, page.leftTop());
+		return state;
+	}
+
+	@Override
+	public void onRestoreInstanceState(Parcelable state) {
+		if (page.isAtList()) {
+			super.onRestoreInstanceState(state);
+		} else if (state instanceof Bundle place) {
+			putBack(place);
+		}
+	}
+
+	@Override
+	void putBack(@NonNull Bundle place) {
+		page.restore(place.getInt(FIRST) + SheetPage.HEADS,
+				place.getInt(TOP));
+	}
+
+	// What stands over its lower end counts as if it were not there.
+	@Override
+	public int getPaddingBottom() {
+		return page == null || !page.isRaised() ? 0 : page.covered();
+	}
+
+	@Override
+	public int scrollVerticallyBy(int dy, RecyclerView.Recycler recycler,
+			RecyclerView.State state) {
+		begins = false;
+		int by = super.scrollVerticallyBy(dy, recycler, state);
+		int over = over(dy);
+		return over == 0 ? by
+				: by + super.scrollVerticallyBy(over, recycler, state);
+	}
+
+	// A list that stands is where it stood, whatever changed its height.
+	@Override
+	public void onLayoutChildren(RecyclerView.Recycler recycler,
+			RecyclerView.State state) {
+		boolean stood = begins;
+		super.onLayoutChildren(recycler, state);
+		if (!page.isRaised() || moves || getChildCount() == 0 ||
+				state.isPreLayout()) {
+			return;
+		}
+		int at = scrolled();
+		boolean far = at == Integer.MAX_VALUE;
+		int by = far ? page.isAtList() ? over(1) : 0
+				: !page.isAtList() ? -at
+				: stood || at < page.rest() ? page.rest() - at
+				: over(1);
+		if (by != 0) {
+			super.scrollVerticallyBy(by, recycler, state);
+		}
+	}
+
+	@Override
+	public void onLayoutCompleted(RecyclerView.State state) {
+		super.onLayoutCompleted(state);
+		if (pending) {
+			pending = false;
+			if (page.is(this)) {
+				page.scrolledTo();
+			}
+		}
+	}
+
+	// How far it is past an end it has besides those of its rows.
+	private int over(int dy) {
+		if (!page.isRaised()) {
+			return 0;
+		}
+		int past = scrolled() - page.rest();
+		if (dy < 0) {
+			if (within && past <= 0) {
+				if (list.getScrollState() ==
+						RecyclerView.SCROLL_STATE_SETTLING) {
+					heldAt = SystemClock.uptimeMillis();
+				}
+				return -past;
+			}
+			return 0;
+		}
+		if (end.getParent() != list || past <= 0) {
+			return 0;
+		}
+		int empty = getHeight() - getPaddingBottom() - getDecoratedTop(end);
+		return empty <= 0 ? 0 : -Math.min(empty, past);
+	}
+
+	/** A row as high as it is told, what it holds at its lower end. */
+	static final class Slot extends FrameLayout {
+		private int tall;
+
+		Slot(@NonNull Context context) {
+			super(context);
+			setClipChildren(false);
+			setLayoutParams(new RecyclerView.LayoutParams(
+					ViewGroup.LayoutParams.MATCH_PARENT,
+					ViewGroup.LayoutParams.WRAP_CONTENT));
+		}
+
+		int getTall() {
+			return tall;
+		}
+
+		void setTall(int tall) {
+			if (this.tall != tall) {
+				this.tall = tall;
+				requestLayout();
+			}
+		}
+
+		void take(@NonNull View view) {
+			if (view.getParent() != this) {
+				if (view.getParent() != null) {
+					((ViewGroup) view.getParent()).removeView(view);
+				}
+				addView(view, new LayoutParams(LayoutParams.MATCH_PARENT,
+						LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+			}
+		}
+
+		@Override
+		protected void onMeasure(int widthSpec, int heightSpec) {
+			super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(0,
+					MeasureSpec.UNSPECIFIED));
+			setMeasuredDimension(MeasureSpec.getSize(widthSpec), tall);
+		}
+	}
+
+	/** One row that is always the same view. */
+	static final class Fixed
+			extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+		private final View view;
+		private final long id;
+
+		// No row of the list has an id that small.
+		Fixed(@NonNull View view, int id) {
+			this.view = view;
+			this.id = Long.MIN_VALUE + id;
+			setHasStableIds(true);
+		}
+
+		@Override
+		public int getItemCount() {
+			return 1;
+		}
+
+		@Override
+		public long getItemId(int position) {
+			return id;
+		}
+
+		@NonNull
+		@Override
+		public RecyclerView.ViewHolder onCreateViewHolder(
+				@NonNull ViewGroup parent, int type) {
+			return new RecyclerView.ViewHolder(view) {
+			};
+		}
+
+		@Override
+		public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder,
+				int position) {
+		}
+	}
+}

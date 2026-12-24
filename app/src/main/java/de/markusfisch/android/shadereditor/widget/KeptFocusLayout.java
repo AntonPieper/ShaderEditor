@@ -20,11 +20,17 @@ import androidx.recyclerview.widget.RecyclerView;
  * the focus here is wholly in sight.
  */
 public class KeptFocusLayout extends GridLayoutManager {
+	/** The first row in sight, of the list's own, and where it begins. */
+	static final String FIRST = "first";
+	static final String TOP = "top";
+	private static final String HEADS = "heads";
 	private static final String PLACE = "place";
 	private static final String FOCUSED = "focused";
 	private static final String FOCUSED_AT = "focused_at";
 
 	private final RecyclerView list;
+	// Rows that stand before the list's own.
+	private final int heads;
 	// Where the row was that went with the focus, until the rows stand.
 	private int gone = RecyclerView.NO_POSITION;
 	// The row that had the focus in the place put back, until the list has
@@ -34,8 +40,13 @@ public class KeptFocusLayout extends GridLayoutManager {
 	private boolean restoring;
 
 	public KeptFocusLayout(@NonNull RecyclerView list) {
+		this(list, 0);
+	}
+
+	KeptFocusLayout(@NonNull RecyclerView list, int heads) {
 		super(list.getContext(), 1);
 		this.list = list;
+		this.heads = heads;
 	}
 
 	/** The list takes the focus, whatever rows it has until its layout. */
@@ -78,6 +89,12 @@ public class KeptFocusLayout extends GridLayoutManager {
 		boolean has = wanted == RecyclerView.NO_ID && row != null;
 		state.putLong(FOCUSED, has ? list.getChildItemId(row) : wanted);
 		state.putInt(FOCUSED_AT, has ? getPosition(row) : gone);
+		View first = getChildAt(0);
+		state.putInt(HEADS, heads);
+		state.putInt(FIRST, first != null ? getPosition(first) - heads : 0);
+		state.putInt(TOP, first != null
+				? getDecoratedTop(first) - getPaddingTop()
+				: 0);
 		return state;
 	}
 
@@ -91,8 +108,17 @@ public class KeptFocusLayout extends GridLayoutManager {
 		wanted = saved.getLong(FOCUSED);
 		gone = saved.getInt(FOCUSED_AT);
 		restoring = true;
+		if (heads > 0 || saved.getInt(HEADS) != heads) {
+			// From where other rows stand before them, as after a turn.
+			putBack(saved);
+			return;
+		}
 		super.onRestoreInstanceState(BundleCompat.getParcelable(saved, PLACE,
 				Parcelable.class));
+	}
+
+	void putBack(@NonNull Bundle place) {
+		scrollToPositionWithOffset(place.getInt(FIRST), place.getInt(TOP));
 	}
 
 	@Override

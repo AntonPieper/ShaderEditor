@@ -39,4 +39,9 @@ interface ListHolder {
 
 	/** Shows around the list what listing lets one do. */
 	void show(@NonNull Listing listing);
+
+	/** Whether Last opened stands there already, above the list. */
+	default boolean hasRecent() {
+		return false;
+	}
 }

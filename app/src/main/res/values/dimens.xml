@@ -107,6 +107,9 @@
 	<dimen name="tile_frame">4dp</dimen>
 	<!-- The bar at the foot, and what shows and hides the code in it. -->
 	<dimen name="bar_height">64dp</dimen>
+	<!-- The heading of the list under the shader, which says that more is
+		there. -->
+	<dimen name="sheet_page_peek">44dp</dimen>
 	<dimen name="code_tile_width">52dp</dimen>
 	<dimen name="code_tile_height">32dp</dimen>
 	<dimen name="code_switch_height">56dp</dimen>

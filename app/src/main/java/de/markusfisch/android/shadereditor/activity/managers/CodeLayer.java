@@ -48,6 +48,8 @@ final class CodeLayer {
 	// Its text cannot change the picture, so none is seen behind it.
 	private boolean opaque;
 	private boolean covers;
+	// The list in the sheet hides the whole shader.
+	private boolean sheetCovers;
 	private final Consumer<Boolean> onCovers;
 
 	CodeLayer(@NonNull EditorFragment editorFragment,
@@ -175,9 +177,21 @@ final class CodeLayer {
 		boolean covers = ground && shown && part == 1;
 		if (covers != this.covers) {
 			this.covers = covers;
-			shaderViewManager.setUnseen(covers);
-			onCovers.accept(covers);
+			tellCovered();
 		}
+	}
+
+	/** Take whether the sheet hides the whole shader, which rests then. */
+	void setSheetCovers(boolean covers) {
+		if (covers != sheetCovers) {
+			sheetCovers = covers;
+			tellCovered();
+		}
+	}
+
+	private void tellCovered() {
+		shaderViewManager.setUnseen(covers || sheetCovers);
+		onCovers.accept(covers || sheetCovers);
 	}
 
 	private void lay() {

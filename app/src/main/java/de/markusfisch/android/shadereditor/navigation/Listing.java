@@ -97,6 +97,17 @@ public record Listing(String title, String subtitle, boolean readOnly,
 				sections, notice);
 	}
 
+	/** The same level without Recent, where that stands elsewhere. */
+	public Listing withoutRecent() {
+		List<Section> others = new ArrayList<>();
+		for (Section section : sections) {
+			if (!section.leadsToAll()) {
+				others.add(section);
+			}
+		}
+		return with(others, notice);
+	}
+
 	/**
 	 * The rows of the sections, in the order they stand; without those
 	 * of Recent, which list again what the folders below list as well.

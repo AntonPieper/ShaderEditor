@@ -27,7 +27,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 /**
  * The bar at the foot and the sheet it becomes. Material's behaviour leads
@@ -49,14 +51,37 @@ final class ShaderSheet {
 		/** It began to move, or stands. */
 		void onMoves(boolean moves);
 
+		/** It hides the whole shader, or no longer. */
+		void onCovered(boolean covered);
+
 		/** The shader above it was touched. */
 		void onShader();
+	}
+
+	/** Has the list of all shaders in the page the sheet is upright. */
+	interface PageHost {
+		/** It is open at the shader, under which the list begins. */
+		void onShader();
+
+		/** It goes to the list, or stands there; told once an opening. */
+		void onList();
+
+		/** The list is laid out and about to be seen, by no finger. */
+		void onListShown();
+
+		/** It is closed. */
+		void onClosed();
+
+		/** Back in the list: end the search, or go up; whether it did. */
+		boolean back();
 	}
 
 	/** What a turn keeps. */
 	public static final class Kept extends ViewModel {
 		boolean open;
 		boolean list;
+		// The list of all shaders is in front, here or in the drawer.
+		boolean all;
 	}
 
 	private final AppCompatActivity activity;
@@ -92,6 +117,19 @@ final class ShaderSheet {
 	private final List<Runnable> waiting = new ArrayList<>();
 	private int barHeight;
 	private int below;
+	private Insets edges = Insets.NONE;
+	// What the sheet is upright, null sideways.
+	@Nullable
+	private final SheetPage page;
+	@Nullable
+	private PageHost pageHost;
+	// Whether the foot of the screen is the bar's.
+	private boolean shown = true;
+	// The page has the window, as from when it stands open.
+	private boolean raised;
+	private boolean scrolling;
+	// The page told its host of the list since it opened.
+	private boolean listed;
 
 	ShaderSheet(@NonNull AppCompatActivity activity, @NonNull Host host) {
 		this.activity = activity;
@@ -119,7 +157,9 @@ final class ShaderSheet {
 		barName = bar.findViewById(R.id.bar_name);
 		barLine = bar.findViewById(R.id.bar_line);
 		scroll = sheet.findViewById(R.id.sheet_scroll);
-		rest = sheet.findViewById(R.id.sheet_rest);
+		page = sheet instanceof SheetPage upright ? upright : null;
+		rest = page != null ? page.find(R.id.sheet_rest)
+				: sheet.findViewById(R.id.sheet_rest);
 		list = sheet.findViewById(R.id.sheet_list);
 		close = signs.findViewById(R.id.sheet_close);
 		more = signs.findViewById(R.id.sheet_more);
@@ -146,7 +186,14 @@ final class ShaderSheet {
 				lay(Math.max(0, Math.min(1, offset)));
 			}
 		});
-		bar.findViewById(R.id.bar_names).setOnClickListener(v -> open());
+		bar.findViewById(R.id.bar_names).setOnClickListener(v -> {
+			if (page != null && open) {
+				page.toShader(CodeLayer.animates(sheet));
+				stood();
+			} else {
+				open();
+			}
+		});
 		ViewCompat.replaceAccessibilityAction(
 				bar.findViewById(R.id.bar_names), AccessibilityNodeInfoCompat
 						.AccessibilityActionCompat.ACTION_CLICK,
@@ -162,11 +209,131 @@ final class ShaderSheet {
 			below = bars.bottom;
 			setBarHeight(barHeight);
 			path.pad(bars);
+			if (page != null) {
+				edges = bars;
+				page.setBars(bars, barHeight);
+				page.setKeyboard(SystemBarMetrics.bottomInset(v, insets));
+			}
 			limitHeight();
 			return insets;
 		});
+		if (page != null) {
+			setUpPage();
+		}
 		showList(kept.list, false);
 		blockWhenClosed();
+	}
+
+	private void setUpPage() {
+		page.setListener(new SheetPage.Listener() {
+			@Override
+			public void onScrolled() {
+				path.scrolled();
+				host.onCovered(path.covers());
+			}
+
+			@Override
+			public void onStands() {
+				path.stands();
+				stood();
+			}
+
+			@Override
+			public void onScrolling(boolean scrolls) {
+				scrolling = scrolls;
+				tellMoves();
+			}
+
+			@Override
+			public void onLetGo() {
+				size();
+			}
+		});
+		sheet.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+			// The room may be another.
+			setBarHeight(barHeight);
+			host.onCovered(path.covers());
+		});
+	}
+
+	/** Take who has the list of all shaders in the page. */
+	void setPageHost(@NonNull PageHost pageHost) {
+		this.pageHost = pageHost;
+	}
+
+	/** The page there is upright, or null. */
+	@Nullable
+	SheetPage page() {
+		return page;
+	}
+
+	/** Whether the list of all shaders is what the open sheet shows. */
+	boolean isAtList() {
+		return page != null && open && page.isAtList();
+	}
+
+	/** Open the page at the list, where that was left; open, go there. */
+	void openList() {
+		if (kept.list) {
+			showList(false, false);
+		}
+		if (open && moving && isAtList()) {
+			to(BottomSheetBehavior.STATE_EXPANDED);
+			return;
+		}
+		if (open) {
+			page.toList(CodeLayer.animates(sheet) && !moving);
+			stood();
+			return;
+		}
+		page.toList(false);
+		opened(true);
+		raised = true;
+		limitHeight();
+		stood();
+		// Once it is as high as it will be.
+		OneShotPreDrawListener.add(sheet, () -> {
+			if (isAtList()) {
+				pageHost.onListShown();
+				to(BottomSheetBehavior.STATE_EXPANDED);
+			}
+		});
+	}
+
+	// The page is at the shader, or in the list: what follows from that.
+	private void stood() {
+		kept.all = isAtList();
+		setBarHeight(barHeight);
+		// In the list no pull but the list's own closes it.
+		behavior.setDraggable(!isAtList());
+		host.onCovered(path.covers());
+		if (kept.all) {
+			blockWhenClosed();
+			if (!listed) {
+				listed = true;
+				pageHost.onList();
+			}
+		}
+	}
+
+	// As high as the window only while it stands open: closed it would lie
+	// over the code. A finger still on it would be elsewhere in a new box.
+	private void size() {
+		if (page == null || moving || page.isHeld()) {
+			return;
+		}
+		if (!open && page.isAtList()) {
+			page.toShader(false);
+		}
+		if (raised != open) {
+			raised = open;
+			limitHeight();
+		}
+		setBarHeight(barHeight);
+	}
+
+	private void tellMoves() {
+		host.onMoves(moving || scrolling);
 	}
 
 	/**
@@ -174,11 +341,22 @@ final class ShaderSheet {
 	 * whatever the behaviour made of what Android kept of its views.
 	 */
 	void restore() {
-		if (kept.open) {
+		// Sideways the drawer has the list.
+		if (kept.open && (page != null || !kept.all)) {
+			if (kept.all) {
+				page.toList(false);
+			}
 			lay(1);
 			behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
 			opened(true);
 			blockWhenClosed();
+			if (page != null) {
+				size();
+				stood();
+				if (!kept.all) {
+					pageHost.onShader();
+				}
+			}
 		} else {
 			behavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
 		}
@@ -205,6 +383,14 @@ final class ShaderSheet {
 
 	/** Take whether the bar is there; hidden on its way it goes back. */
 	void setShown(boolean shown) {
+		this.shown = shown;
+		showFoot();
+	}
+
+	// The list stays: its field brings a keyboard, and it opens over what
+	// stands in the bar's place.
+	private void showFoot() {
+		boolean shown = this.shown || isAtList();
 		boolean cut = !shown && moving && sheet.getVisibility() == View.VISIBLE;
 		sheet.setVisibility(shown ? View.VISIBLE : View.INVISIBLE);
 		if (cut) {
@@ -216,6 +402,11 @@ final class ShaderSheet {
 	void setBarHeight(int height) {
 		barHeight = height;
 		int peek = height + below;
+		if (page != null) {
+			page.setBars(edges, height);
+			// Down to the bar goes its name, and with the list all of it.
+			peek += raised && !page.isAtList() ? page.getRoom() : 0;
+		}
 		if (height > 0 && behavior.getPeekHeight() != peek) {
 			behavior.setPeekHeight(peek);
 		}
@@ -254,6 +445,9 @@ final class ShaderSheet {
 	}
 
 	void open() {
+		if (page != null) {
+			page.quiet();
+		}
 		to(BottomSheetBehavior.STATE_EXPANDED);
 	}
 
@@ -262,6 +456,23 @@ final class ShaderSheet {
 		// would make it open for the behaviour, which moves it all the same.
 		scroll.stopNestedScroll(ViewCompat.TYPE_TOUCH);
 		scroll.stopNestedScroll(ViewCompat.TYPE_NON_TOUCH);
+		if (page != null && open) {
+			page.quiet();
+			page.stopScroll();
+			if (page.share() > 0 && page.share() < 1) {
+				// Between the two it goes as from the shader.
+				page.toShader(false);
+			}
+			stood();
+			host.onCovered(false);
+			if (behavior.getState() ==
+					BottomSheetBehavior.STATE_COLLAPSED) {
+				// Told to open, and not begun to.
+				host.onFront(false);
+				settled(BottomSheetBehavior.STATE_COLLAPSED);
+				return;
+			}
+		}
 		to(BottomSheetBehavior.STATE_COLLAPSED);
 	}
 
@@ -272,7 +483,7 @@ final class ShaderSheet {
 		}
 		if (kept.list) {
 			showList(false);
-		} else {
+		} else if (!isAtList() || !pageHost.back()) {
 			close();
 		}
 		return true;
@@ -303,18 +514,27 @@ final class ShaderSheet {
 	private void settled(int state) {
 		moving = state == BottomSheetBehavior.STATE_DRAGGING ||
 				state == BottomSheetBehavior.STATE_SETTLING;
-		host.onMoves(moving);
+		tellMoves();
 		if (state == BottomSheetBehavior.STATE_EXPANDED) {
 			lay(1);
 			opened(true);
 			blockWhenClosed();
-			close.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED);
+			if (!isAtList()) {
+				close.sendAccessibilityEvent(
+						AccessibilityEvent.TYPE_VIEW_FOCUSED);
+			}
 		} else if (state == BottomSheetBehavior.STATE_COLLAPSED) {
 			lay(0);
 			opened(false);
 			blockWhenClosed();
 		} else if (state == BottomSheetBehavior.STATE_DRAGGING) {
 			opened(true);
+		}
+		if (page != null && !moving) {
+			size();
+			if (open && !listed && !kept.list) {
+				pageHost.onShader();
+			}
 		}
 		while (!moving && !waiting.isEmpty()) {
 			waiting.remove(0).run();
@@ -324,6 +544,7 @@ final class ShaderSheet {
 	private void lay(float part) {
 		path.lay(part);
 		host.onPulled(part);
+		host.onCovered(path.covers());
 	}
 
 	private void opened(boolean opened) {
@@ -339,6 +560,16 @@ final class ShaderSheet {
 		}
 		over.setVisibility(opened ? View.VISIBLE : View.GONE);
 		host.onOpen(opened);
+		if (page != null && !opened) {
+			boolean told = listed;
+			listed = false;
+			page.toShader(false);
+			stood();
+			if (told) {
+				pageHost.onClosed();
+			}
+		}
+		showFoot();
 	}
 
 	// What lies under the bar is there for the behaviour, which looks for
@@ -350,8 +581,13 @@ final class ShaderSheet {
 		int focus = open
 				? ViewGroup.FOCUS_AFTER_DESCENDANTS
 				: ViewGroup.FOCUS_BLOCK_DESCENDANTS;
-		scroll.setImportantForAccessibility(read);
-		scroll.setDescendantFocusability(focus);
+		for (int id : page != null
+				? new int[]{R.id.sheet_scroll, R.id.navigation_lists}
+				: new int[]{R.id.sheet_scroll}) {
+			ViewGroup all = sheet.findViewById(id);
+			all.setImportantForAccessibility(read);
+			all.setDescendantFocusability(focus);
+		}
 	}
 
 	private void showList(boolean shown) {
@@ -360,12 +596,16 @@ final class ShaderSheet {
 
 	private void showList(boolean shown, boolean fades) {
 		kept.list = shown;
-		int top = sheet.getTop();
+		int top = top();
 		if (shown) {
 			content.showActs();
 		}
 		// The rest goes, so that the page is as long as what it shows.
-		rest.setVisibility(shown ? View.GONE : View.VISIBLE);
+		if (page != null) {
+			page.setActs(shown);
+		} else {
+			rest.setVisibility(shown ? View.GONE : View.VISIBLE);
+		}
 		list.setVisibility(shown ? View.VISIBLE : View.GONE);
 		more.setVisibility(shown ? View.INVISIBLE : View.VISIBLE);
 		scroll.scrollTo(0, 0);
@@ -380,10 +620,15 @@ final class ShaderSheet {
 		if (fades && !sideways) {
 			// Laid out once at its new height, and moved there.
 			OneShotPreDrawListener.add(sheet, () -> {
-				sheet.setTranslationY(top - sheet.getTop());
+				sheet.setTranslationY(top - top());
 				sheet.animate().translationY(0).setDuration(250);
 			});
 		}
+	}
+
+	// Where what it shows begins, under the room for the shader.
+	private int top() {
+		return sheet.getTop() + (page != null ? page.getRoom() : 0);
 	}
 
 	// The rest leaves the shader its room, and the list the signs above it.
@@ -392,10 +637,12 @@ final class ShaderSheet {
 			return;
 		}
 		int height = activity.getResources().getDisplayMetrics().heightPixels;
+		int first = Math.round(height * .7f);
 		int most = kept.list
 				? height - signs.getPaddingTop() -
 						close.getLayoutParams().height
-				: Math.round(height * .7f);
+				: raised ? -1 : first;
+		page.setRaised(raised && !kept.list, first);
 		if (behavior.getMaxHeight() != most) {
 			behavior.setMaxHeight(most);
 		}

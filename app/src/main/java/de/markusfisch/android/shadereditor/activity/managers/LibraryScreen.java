@@ -2949,10 +2949,10 @@ public final class LibraryScreen implements ShaderScreen {
 
 	/** What the sheet of the bar shows of what is open. */
 	@NonNull
-	public SheetContent.Subject subject(@NonNull Runnable showAll,
+	public SheetContent.Subject subject(
 			@NonNull OpenShader.Actions actions) {
 		return new OpenShader(activity, this, drawer, holds.projects(),
-				shaderViewManager, passes::toggle, showAll, actions);
+				shaderViewManager, passes::toggle, actions);
 	}
 
 	// The picture is of what runs, and of what is shown where nothing does.
