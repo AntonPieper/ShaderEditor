@@ -1121,4 +1121,14 @@
 		<item quantity="one">%d stays: it has your changes.</item>
 		<item quantity="other">%d stay: they have your changes.</item>
 	</plurals>
+	<string name="state_none">This file holds no saved state of a shader.</string>
+	<string name="state_damaged">This state is damaged or was cut short. It cannot be opened.</string>
+	<string name="state_newer">This state was saved by a newer Shader Editor. Update the app to open it.</string>
+	<string name="state_too_large">This state is too large for the memory of this device.</string>
+	<string name="state_device">This device cannot copy the textures this shader remembers.</string>
+	<string name="state_other_shader">This state is from another shader, or from another version of this one: they differ in %1$s.</string>
+	<string name="state_other_target">This state does not fit: %1$s was %2$s when it was saved and is %3$s now.</string>
+	<string name="state_overtaken">Something else was opened before this state.</string>
+	<string name="state_no_shader">This shader does not run, so the state cannot be opened.</string>
+	<string name="state_started_anew">This device could not restore the state. The shader started anew.</string>
 </resources>

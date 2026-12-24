@@ -1128,4 +1128,14 @@
 		<item>7 Zeichen</item>
 		<item>8 Zeichen</item>
 	</string-array>
+	<string name="state_none">Diese Datei enthält keinen gespeicherten Zustand eines Shaders.</string>
+	<string name="state_damaged">Dieser Zustand ist beschädigt oder unvollständig. Er kann nicht geöffnet werden.</string>
+	<string name="state_newer">Dieser Zustand wurde von einem neueren Shader Editor gespeichert. Aktualisiere die App, um ihn zu öffnen.</string>
+	<string name="state_too_large">Dieser Zustand ist zu groß für den Speicher dieses Geräts.</string>
+	<string name="state_device">Dieses Gerät kann die Texturen, die sich dieser Shader merkt, nicht kopieren.</string>
+	<string name="state_other_shader">Dieser Zustand ist von einem anderen Shader oder von einer anderen Version dieses Shaders: Sie unterscheiden sich in %1$s.</string>
+	<string name="state_other_target">Dieser Zustand passt nicht: %1$s war beim Speichern %2$s und ist jetzt %3$s.</string>
+	<string name="state_overtaken">Vor diesem Zustand wurde etwas anderes geöffnet.</string>
+	<string name="state_no_shader">Dieser Shader läuft nicht, deshalb kann der Zustand nicht geöffnet werden.</string>
+	<string name="state_started_anew">Dieses Gerät konnte den Zustand nicht wiederherstellen. Der Shader hat neu begonnen.</string>
 </resources>

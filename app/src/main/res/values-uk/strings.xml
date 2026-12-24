@@ -1198,4 +1198,14 @@
 		<item>7 символів</item>
 		<item>8 символів</item>
 	</string-array>
+	<string name="state_none">У цьому файлі немає збереженого стану шейдера.</string>
+	<string name="state_damaged">Цей стан пошкоджено або обрізано. Його не можна відкрити.</string>
+	<string name="state_newer">Цей стан збережено новішою версією Shader Editor. Оновіть застосунок, щоб відкрити його.</string>
+	<string name="state_too_large">Цей стан завеликий для пам’яті цього пристрою.</string>
+	<string name="state_device">Цей пристрій не може скопіювати текстури, які пам’ятає цей шейдер.</string>
+	<string name="state_other_shader">Цей стан від іншого шейдера або від іншої версії цього: вони різняться в %1$s.</string>
+	<string name="state_other_target">Цей стан не підходить: %1$s під час збереження — %2$s, а зараз — %3$s.</string>
+	<string name="state_overtaken">Перш ніж цей стан, було відкрито щось інше.</string>
+	<string name="state_no_shader">Цей шейдер не запускається, тому стан не можна відкрити.</string>
+	<string name="state_started_anew">Цей пристрій не зміг відновити стан. Шейдер почався заново.</string>
 </resources>
