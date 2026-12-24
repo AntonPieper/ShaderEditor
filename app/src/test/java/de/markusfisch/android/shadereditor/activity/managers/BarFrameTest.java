@@ -1030,9 +1030,6 @@ public class BarFrameTest {
 	// Full screen has no bar for it.
 	@Test
 	public void aWarningWithoutABarIsToldByALaterReport() {
-		// The start may offer First steps, which the warning would wait for.
-		held("a").dismiss();
-		settle();
 		view(R.id.bar_code).performClick();
 		settle();
 		report(Severity.WARNING, "Careful");

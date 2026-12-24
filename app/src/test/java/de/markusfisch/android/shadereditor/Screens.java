@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.activity.managers.LibraryAdd;
 import de.markusfisch.android.shadereditor.activity.managers.NothingOpen;
 import de.markusfisch.android.shadereditor.activity.managers.OpenItem;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectFile;
+import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.project.Projects;
 
 // The screens of a test, ended with it. All tests of an Android version run
@@ -168,6 +169,9 @@ public final class Screens extends ExternalResource {
 	protected void before() {
 		forgetProjects();
 		forgetAdded();
+		// Else the database of the test before stays, whose shader makes
+		// the screen one of somebody who updates, with a held message.
+		ReflectionHelpers.setStaticField(Database.class, "instance", null);
 		// It keeps the folders of the first test that shared a file.
 		ReflectionHelpers.<Map<?, ?>>getStaticField(FileProvider.class,
 				"sCache").clear();
