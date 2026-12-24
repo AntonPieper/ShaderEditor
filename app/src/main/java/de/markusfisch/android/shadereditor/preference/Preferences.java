@@ -26,6 +26,10 @@ public class Preferences {
 	static final String EXPLORE_ORDER = "explore_order";
 	public static final String RUN_MODE = "run_mode";
 	public static final String UPDATE_DELAY = "update_delay";
+	// Project mode's one setting for both of the above: the delay after
+	// typing in milliseconds, or ONLY_WITH_RUN.
+	public static final String RUN = "run";
+	public static final String ONLY_WITH_RUN = "manual";
 	public static final String TEXT_SIZE = "text_size";
 	public static final String FONT = "font";
 	public static final String FONT_LICENCES = "font_licences";
@@ -118,7 +122,30 @@ public class Preferences {
 
 		defaultFont = context.getString(R.string.default_font_value);
 
+		if (context.getResources().getBoolean(R.bool.project_mode)) {
+			readOldRun(preferences);
+		}
+
 		update(context);
+	}
+
+	/**
+	 * Write the Run of project mode, where there is none yet, from the run
+	 * mode and the update delay: every mode but the first ran only with Run
+	 * or in an activity of its own, which no file does. The settings screen
+	 * has no default for it, so that it is written only here.
+	 */
+	static void readOldRun(@NonNull SharedPreferences stored) {
+		if (stored.contains(RUN)) {
+			return;
+		}
+		boolean byItself = String.valueOf(RUN_AUTO)
+				.equals(stored.getString(RUN_MODE, String.valueOf(RUN_AUTO)));
+		stored.edit()
+				.putString(RUN, byItself
+						? stored.getString(UPDATE_DELAY, "1000")
+						: ONLY_WITH_RUN)
+				.apply();
 	}
 
 	public SharedPreferences getSharedPreferences() {
@@ -135,12 +162,20 @@ public class Preferences {
 		sortByLastModification = preferences.getBoolean(
 				SORT_BY_LAST_MODIFICATION,
 				sortByLastModification);
-		runMode = parseInt(
-				preferences.getString(RUN_MODE, null),
-				runMode);
-		updateDelay = parseInt(
-				preferences.getString(UPDATE_DELAY, null),
-				updateDelay);
+		boolean projectMode = context.getResources()
+				.getBoolean(R.bool.project_mode);
+		if (projectMode) {
+			String run = preferences.getString(RUN, null);
+			runMode = ONLY_WITH_RUN.equals(run) ? RUN_MANUALLY : RUN_AUTO;
+			updateDelay = parseInt(run, 1000);
+		} else {
+			runMode = parseInt(
+					preferences.getString(RUN_MODE, null),
+					runMode);
+			updateDelay = parseInt(
+					preferences.getString(UPDATE_DELAY, null),
+					updateDelay);
+		}
 		textSize = parseInt(
 				preferences.getString(TEXT_SIZE, null),
 				textSize);
@@ -157,19 +192,22 @@ public class Preferences {
 		tabWidth = parseInt(
 				preferences.getString(TAB_WIDTH, null),
 				tabWidth);
-		exportTabs = preferences.getBoolean(
+		// Settings of the release alone: project mode shares a text as it
+		// is, and its Tab key types a tab (Escape, then Tab leaves).
+		exportTabs = projectMode || preferences.getBoolean(
 				EXPORT_TABS,
 				exportTabs);
 		showInsertTab = preferences.getBoolean(
 				SHOW_INSERT_TAB,
 				showInsertTab);
-		useTabForIndent = preferences.getBoolean(
+		useTabForIndent = projectMode || preferences.getBoolean(
 				USE_TAB_FOR_INDENT,
 				useTabForIndent);
-		saveOnRun = preferences.getBoolean(
+		// Project mode always saves by itself.
+		saveOnRun = projectMode || preferences.getBoolean(
 				SAVE_ON_RUN,
 				saveOnRun);
-		autoSave = preferences.getBoolean(
+		autoSave = projectMode || preferences.getBoolean(
 				AUTO_SAVE,
 				autoSave);
 		defaultNewShaderId = parseLong(
