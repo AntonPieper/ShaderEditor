@@ -31,18 +31,23 @@ public record FileRole(Kind kind, List<ProjectPath> of) {
 	/**
 	 * The stage file is written for, by its role, null when it has none
 	 * in the last build: a vertex shader, a pass or what runs; an include
-	 * either; a file of no role by its name, as a pass would read it.
+	 * either; a file of no role by its name, as a pass would read it, and
+	 * so a X.vert that runs without a X.frag.
 	 */
 	public static ShaderStage stage(FileRole role, ProjectPath file) {
-		if (role != null && role.kind != Kind.TEXTURE) {
+		String name = file.toString().toLowerCase(Locale.ROOT);
+		boolean vertex = name.endsWith(ShaderLanguage.VERTEX);
+		// X.vert with no X.frag beside it runs by itself; it is still
+		// written as a vertex shader.
+		if (role != null && role.kind != Kind.TEXTURE &&
+				!(vertex && role.kind == Kind.RUNS)) {
 			return switch (role.kind) {
 				case VERTEX -> ShaderStage.VERTEX;
 				case INCLUDE -> ShaderStage.BOTH;
 				default -> ShaderStage.FRAGMENT;
 			};
 		}
-		String name = file.toString().toLowerCase(Locale.ROOT);
-		return name.endsWith(ShaderLanguage.VERTEX) ? ShaderStage.VERTEX
+		return vertex ? ShaderStage.VERTEX
 				: name.endsWith(ShaderLanguage.INCLUDE) ? ShaderStage.BOTH
 				: ShaderStage.FRAGMENT;
 	}
