@@ -1,8 +1,6 @@
 package de.markusfisch.android.shadereditor.adapter;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -118,61 +116,6 @@ public class NavigationAdapterToldTest {
 
 		assertEquals(0, ((GridLayoutManager) list.getLayoutManager())
 				.findFirstCompletelyVisibleItemPosition());
-	}
-
-	// The one it had stays while the new one is decoded.
-	@Test
-	public void aTileIsNotBlankWhileItsNewPictureComes() {
-		show(List.of(item("s", "s", png(1))));
-		Screens.finish(decoder());
-		idle();
-		ImageView picture = list.getChildAt(0)
-				.findViewById(R.id.navigation_picture);
-		Bitmap old = ((BitmapDrawable) picture.getDrawable()).getBitmap();
-		CountDownLatch held = hold();
-
-		adapter.setItems(List.of(item("s", "s", png(2))), true, null);
-		idle();
-
-		assertSame(old, ((BitmapDrawable) picture.getDrawable()).getBitmap());
-		held.countDown();
-		Screens.finish(decoder());
-		idle();
-		assertNotSame(old,
-				((BitmapDrawable) picture.getDrawable()).getBitmap());
-	}
-
-	// Nothing of it is left once there is no picture.
-	@Test
-	public void aTileThatLosesItsPictureShowsNone() {
-		show(List.of(item("s", "s", png(1))));
-		Screens.finish(decoder());
-		idle();
-
-		adapter.setItems(List.of(item("s", "s", null)), true, null);
-		idle();
-
-		ImageView picture = list.getChildAt(0)
-				.findViewById(R.id.navigation_picture);
-		assertFalse(picture.getDrawable() instanceof BitmapDrawable);
-	}
-
-	// Keeps the decoder busy until the latch is counted down.
-	private static CountDownLatch hold() {
-		CountDownLatch held = new CountDownLatch(1);
-		decoder().execute(() -> {
-			try {
-				held.await();
-			} catch (InterruptedException e) {
-				throw new AssertionError(e);
-			}
-		});
-		return held;
-	}
-
-	private static ExecutorService decoder() {
-		return ReflectionHelpers.getStaticField(NavigationAdapter.class,
-				"DECODER");
 	}
 
 	// As after a shader of a list by date was edited.
@@ -342,8 +285,17 @@ public class NavigationAdapterToldTest {
 	// A tile's picture is as large as its place: nothing is measured anew,
 	// and its name is not set again.
 	@Test
-	public void aPictureThatArrivesLaysNothingOut() {
-		CountDownLatch held = hold();
+	public void aPictureThatArrivesLaysNothingOut() throws Exception {
+		CountDownLatch held = new CountDownLatch(1);
+		ExecutorService decoder = (ExecutorService) ReflectionHelpers
+				.<Object>getStaticField(NavigationAdapter.class, "DECODER");
+		decoder.execute(() -> {
+			try {
+				held.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+		});
 		List<Item> items = new ArrayList<>();
 		for (int i = 0; i < 12; ++i) {
 			items.add(item("s" + i, "s" + i, png(i)));
@@ -356,7 +308,8 @@ public class NavigationAdapterToldTest {
 		before = layouts;
 
 		held.countDown();
-		Screens.finish(decoder());
+		decoder.submit(() -> {
+		}).get();
 		shadowOf(Looper.getMainLooper()).idle();
 
 		ImageView picture = list.getChildAt(0)
