@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.git;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
@@ -17,6 +18,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.transport.URIish;
 import org.junit.Rule;
 import org.junit.Test;
@@ -120,7 +122,8 @@ public class RepoLineTest {
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
 		Projects projects = new Projects(activity);
-		int[] relisted = {0};
+		Runnable[] lists = {() -> {
+		}};
 		DrawerGit git = DrawerGit.attach(activity,
 				new ProjectHolds(new ProjectHolds.Shared(projects, 0)),
 				new GitDrawer.Host() {
@@ -130,7 +133,7 @@ public class RepoLineTest {
 
 					@Override
 					public void relist() {
-						++relisted[0];
+						lists[0].run();
 					}
 
 					@Override
@@ -169,6 +172,8 @@ public class RepoLineTest {
 		Level level = Level.folder(projects.libraryKey(), name);
 		Listing empty = new Listing(name, null, false, false,
 				Listing.Bar.NEW, null, List.of(), null);
+		// As the drawer does when it is told to list again.
+		lists[0] = () -> git.decorate(level, empty, line, action);
 		git.decorate(level, empty, line, action);
 		assertEquals("its room is kept", View.INVISIBLE,
 				action.getVisibility());
@@ -184,7 +189,8 @@ public class RepoLineTest {
 			return null;
 		}, problem -> null, done -> {
 		});
-		until(() -> relisted[0] > 0);
+		// Listing again alone says nothing: a push that ends asks for it too.
+		until(() -> "Commit 1 file".contentEquals(action.getText()));
 		wait.countDown();
 		assertEquals(address,
 				git.decorate(level, empty, line, action).subtitle());
@@ -196,9 +202,8 @@ public class RepoLineTest {
 				topOf(action, drawer) + action.getPaddingTop());
 
 		Files.writeString(new File(here, "a.frag").toPath(), "a");
-		int before = relisted[0];
 		git.decorate(level, empty, line, action);
-		until(() -> relisted[0] > before);
+		until(() -> "Push".contentEquals(action.getText()));
 		assertEquals(address,
 				git.decorate(level, empty, line, action).subtitle());
 		assertEquals("Repository, " + address, line.getContentDescription());
@@ -210,8 +215,17 @@ public class RepoLineTest {
 		assertTrue(action.isImportantForAccessibility());
 		assertEquals("Push, 1 commit not pushed",
 				action.getContentDescription());
+		// To where nothing is, not to the host; and it ends here, not in
+		// the next test.
+		try (Git repository = Git.open(here)) {
+			StoredConfig config = repository.getRepository().getConfig();
+			config.setString("remote", "origin", "url",
+					new File(temporary.getRoot(), "gone").getPath());
+			config.save();
+		}
 		action.performClick();
-		until(() -> git.pull.bar != null);
+		assertNotNull(git.pull.bar);
+		until(() -> git.pull.bar == null);
 
 		git.decorate(Level.TOP, empty, line, action);
 		assertEquals(View.GONE, action.getVisibility());
