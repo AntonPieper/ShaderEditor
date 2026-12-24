@@ -71,9 +71,9 @@ public final class ProjectFileManager {
 		void onShown(@NonNull ProjectFile file);
 
 		// A file or folder of the folder opened before with key has a new
-		// name, before the file in the editor is shown under it.
+		// name, before the file in the editor is shown under it, at shown.
 		void onRenamed(@NonNull String key, @NonNull ProjectPath from,
-				@NonNull ProjectPath to);
+				@NonNull ProjectPath to, @NonNull ProjectPath shown);
 
 		// What a tap opened was decided: it shows a picture of its own, as a
 		// shader that starts or ran already, or not, as a file of what ran
@@ -1252,7 +1252,8 @@ public final class ProjectFileManager {
 				renamed = true;
 				path = Moves.renamed(path, rename.from().toString(),
 						rename.to().toString());
-				listener.onRenamed(key, rename.from(), rename.to());
+				listener.onRenamed(key, rename.from(), rename.to(),
+						ProjectPath.parse(path).value());
 			} else if (event.change() instanceof
 					OpenProject.Deleted deleted) {
 				gone |= Moves.within(path, deleted.path().toString());

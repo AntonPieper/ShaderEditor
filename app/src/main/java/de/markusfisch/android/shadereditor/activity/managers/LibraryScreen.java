@@ -49,7 +49,6 @@ import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.AppTextures;
-import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Others;
@@ -2015,24 +2014,27 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 
 			// The list the file was opened from goes on under the new names,
-			// and the file shown again under its own keeps it.
+			// and the file shown again under its own keeps it. A folder's
+			// list that the file was moved out of is its list no more.
 			@Override
 			public void onRenamed(@NonNull String key,
-					@NonNull ProjectPath from, @NonNull ProjectPath to) {
+					@NonNull ProjectPath from, @NonNull ProjectPath to,
+					@NonNull ProjectPath now) {
 				if (listFrom == null || !(open instanceof ProjectFile shown)) {
 					return;
 				}
 				listFrom = listFrom.renamed(key, from.toString(),
 						to.toString());
+				if (!listFrom.entries().contains(
+						new OpenedFrom.Entry(key, now.toString()))) {
+					listFrom = null;
+				}
 				drawer.setCameFrom(listFrom);
-				String path = shown.getPath().toString();
-				String now = Moves.renamed(path, from.toString(),
-						to.toString());
-				if (now.equals(path)) {
-					steps.follow(listFrom);
-				} else {
+				if (!now.equals(shown.getPath())) {
 					listAsked = listFrom;
 					listAskedFor = key + "/" + now;
+				} else if (listFrom != null) {
+					steps.follow(listFrom);
 				}
 			}
 
