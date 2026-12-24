@@ -1133,6 +1133,14 @@
 	<string name="state_no_place">Поруч із «%s» нічого не можна зберегти</string>
 	<string name="state_phone_full">Не збережено: на телефоні немає місця</string>
 	<string name="state_not_saved">Не збережено: %s</string>
+	<string name="state_before">До цього</string>
+	<string name="state_opened">%s відкрито</string>
+	<string name="state_not_from_title">Не від цього шейдера</string>
+	<string name="state_not_from">«%1$s» збережено з %2$s, і тут воно не може працювати.</string>
+	<string name="state_no_fit_title">%s не підходить</string>
+	<string name="state_unreadable_title">Не вдається прочитати %s</string>
+	<string name="state_newer_title">Збережено новішою версією</string>
+	<string name="state_not_opened_title">Не вдається відкрити %s</string>
 	<string name="state_none">У цьому файлі немає збереженого стану шейдера.</string>
 	<string name="state_damaged">Цей стан пошкоджено або обрізано. Його не можна відкрити.</string>
 	<string name="state_newer">Цей стан збережено новішою версією Shader Editor. Оновіть застосунок, щоб відкрити його.</string>

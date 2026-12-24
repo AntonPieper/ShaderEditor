@@ -420,7 +420,10 @@ public final class LibraryScreen implements ShaderScreen {
 					if (drawer != null) {
 						drawer.reread(key);
 					}
-				});
+				}, (key, path) -> {
+					openFile(key, path, false);
+					drawer.close();
+				}, () -> drawer.close());
 		looks = new LibraryLooks(activity, holds.projects(), shaderViewManager,
 				() -> shaderListManager.loadShadersAsync(),
 				(key, path, png) -> {
@@ -1547,6 +1550,7 @@ public final class LibraryScreen implements ShaderScreen {
 	public void onFrame() {
 		guard.ran();
 		uiManager.fullScreen().refresh();
+		states.look();
 	}
 
 	@Override
@@ -1802,6 +1806,12 @@ public final class LibraryScreen implements ShaderScreen {
 							@Nullable Bundle from, @Nullable OpenedFrom list) {
 						openFile(key, path, single, from, list);
 						return true;
+					}
+
+					@Override
+					public void onOpenState(@NonNull String key,
+							@NonNull ProjectPath path) {
+						states.openFile(key, path);
 					}
 
 					@Override

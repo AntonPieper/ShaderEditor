@@ -60,12 +60,20 @@ import de.markusfisch.android.shadereditor.widget.CodeView;
  * of the process does not. Main thread only.
  */
 public final class FullScreen {
-	/** Saves what runs, and has the answer the bar shows after. */
+	/** Saves and opens states, and has the answer the bar shows after. */
 	interface Saving {
 		/** Whether what runs remembers something. */
 		boolean canSave();
 
 		void save();
+
+		/** Whether there is a state to open in what runs. */
+		boolean canOpen();
+
+		void open();
+
+		/** Full screen begins: look whether there is one. */
+		void look();
 
 		@NonNull
 		String answer();
@@ -97,6 +105,7 @@ public final class FullScreen {
 	private final View barsGround;
 	private final View leave;
 	private final TextView status;
+	private final Button open;
 	private final Button action;
 	private final View hint;
 	private final State state;
@@ -114,11 +123,12 @@ public final class FullScreen {
 	};
 	private int endAction;
 	private int saveAction;
+	private int openAction;
 	// Null where no shader can be saved.
 	@Nullable
 	private Saving saving;
-	// When Save was tapped, 0 for never.
-	private long savedAt;
+	// When a button of the bar was tapped, 0 for never.
+	private long tappedAt;
 	@Nullable
 	private CharSequence rate;
 
@@ -133,6 +143,7 @@ public final class FullScreen {
 		barsGround = groundBars();
 		leave = bar.findViewById(R.id.full_screen_leave);
 		status = bar.findViewById(R.id.full_screen_status);
+		open = bar.findViewById(R.id.full_screen_open);
 		action = bar.findViewById(R.id.full_screen_action);
 		hint = bar.findViewById(R.id.full_screen_hint);
 		leave.setOnClickListener(v -> end());
@@ -347,6 +358,9 @@ public final class FullScreen {
 		state.active = true;
 		state.bar.enter(ShaderEditorApp.preferences.fullScreenBarCalled());
 		show();
+		if (saving != null) {
+			saving.look();
+		}
 	}
 
 	/** Give back what was in sight. */
@@ -362,7 +376,9 @@ public final class FullScreen {
 		screen().setVisibility(View.VISIBLE);
 		ViewCompat.removeAccessibilityAction(picture, endAction);
 		ViewCompat.removeAccessibilityAction(picture, saveAction);
+		ViewCompat.removeAccessibilityAction(picture, openAction);
 		saveAction = 0;
+		openAction = 0;
 		picture.setContentDescription(null);
 		ViewCompat.setImportantForAccessibility(picture,
 				ViewCompat.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
@@ -506,6 +522,9 @@ public final class FullScreen {
 		int label = answers ? saving.action()
 				: saving != null && saving.canSave()
 						? R.string.state_save_short : 0;
+		open.setVisibility(!answers && saving != null && saving.canOpen()
+				? View.VISIBLE : View.GONE);
+		open.setOnClickListener(v -> tap(saving::open));
 		action.setVisibility(label != 0 ? View.VISIBLE : View.GONE);
 		if (label == 0) {
 			return;
@@ -514,16 +533,17 @@ public final class FullScreen {
 		if (!TextUtils.equals(text, action.getText())) {
 			action.setText(text);
 		}
-		action.setOnClickListener(v -> {
-			long now = SystemClock.uptimeMillis();
-			if (!answers) {
-				savedAt = now;
-				saving.save();
-			} else if (now - savedAt > ViewConfiguration.getDoubleTapTimeout()) {
-				// The second tap on Save is not one on what replaced it.
-				saving.act();
-			}
-		});
+		action.setOnClickListener(v -> tap(answers ? saving::act
+				: saving::save));
+	}
+
+	// The second tap of two is not one on what took the button's place.
+	private void tap(@NonNull Runnable does) {
+		long now = SystemClock.uptimeMillis();
+		if (now - tappedAt > ViewConfiguration.getDoubleTapTimeout()) {
+			tappedAt = now;
+			does.run();
+		}
 	}
 
 	private CharSequence failedAndShow(@NonNull String failed) {
@@ -542,17 +562,25 @@ public final class FullScreen {
 			picture.setContentDescription(failed == null
 					? activity.getString(R.string.full_screen)
 					: activity.getString(R.string.full_screen_failed, failed));
-			boolean saves = saving != null && saving.canSave();
-			if (saves != (saveAction != 0)) {
-				ViewCompat.removeAccessibilityAction(picture, saveAction);
-				saveAction = !saves ? 0 : ViewCompat.addAccessibilityAction(
-						picture, activity.getString(R.string.state_save_short),
-						(v, args) -> {
-							saving.save();
-							return true;
-						});
-			}
+			saveAction = offer(saveAction, saving != null && saving.canSave(),
+					R.string.state_save_short, () -> saving.save());
+			openAction = offer(openAction, saving != null && saving.canOpen(),
+					R.string.nav_open, () -> saving.open());
 		}
+	}
+
+	// The action of the picture for TalkBack, 0 for none.
+	private int offer(int action, boolean offers, @StringRes int label,
+			@NonNull Runnable does) {
+		if (offers == (action != 0)) {
+			return action;
+		}
+		ViewCompat.removeAccessibilityAction(picture, action);
+		return !offers ? 0 : ViewCompat.addAccessibilityAction(picture,
+				activity.getString(label), (v, args) -> {
+					does.run();
+					return true;
+				});
 	}
 
 	@Nullable

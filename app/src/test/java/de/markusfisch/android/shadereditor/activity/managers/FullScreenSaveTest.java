@@ -44,6 +44,9 @@ public class FullScreenSaveTest {
 		boolean remembers = true;
 		int saved;
 		int acted;
+		boolean found;
+		int chosen;
+		int looked;
 
 		@Override
 		public boolean canSave() {
@@ -53,6 +56,21 @@ public class FullScreenSaveTest {
 		@Override
 		public void save() {
 			++saved;
+		}
+
+		@Override
+		public boolean canOpen() {
+			return found;
+		}
+
+		@Override
+		public void open() {
+			++chosen;
+		}
+
+		@Override
+		public void look() {
+			++looked;
 		}
 
 		@NonNull
@@ -85,6 +103,23 @@ public class FullScreenSaveTest {
 		saving.remembers = false;
 		fullScreen.refresh();
 		assertEquals(View.GONE, action().getVisibility());
+	}
+
+	@Test
+	public void openStandsBesideSaveOnceThereIsOne() {
+		start();
+		assertEquals(1, saving.looked);
+		TextView open = screen.get().findViewById(R.id.full_screen_open);
+		assertEquals(View.GONE, open.getVisibility());
+		saving.found = true;
+		fullScreen.refresh();
+		assertEquals(View.VISIBLE, open.getVisibility());
+		assertEquals("Save", action().getText().toString());
+		open.performClick();
+		assertEquals(1, saving.chosen);
+		// The answer has the bar to itself.
+		fullScreen.answer();
+		assertEquals(View.GONE, open.getVisibility());
 	}
 
 	@Test
@@ -140,15 +175,21 @@ public class FullScreenSaveTest {
 	private void assertWholeIn(String language) {
 		RuntimeEnvironment.setFontScale(2f);
 		RuntimeEnvironment.setQualifiers("+" + language);
+		saving.found = true;
 		start();
 		assertWhole(language);
+		assertWhole(language, screen.get().findViewById(
+				R.id.full_screen_open));
 		fullScreen.answer();
 		idle();
 		assertWhole(language);
 	}
 
 	private void assertWhole(String language) {
-		TextView action = action();
+		assertWhole(language, action());
+	}
+
+	private static void assertWhole(String language, TextView action) {
 		Rect seen = new Rect();
 		assertTrue(language, action.getGlobalVisibleRect(seen));
 		assertEquals(language, action.getWidth(), seen.width());

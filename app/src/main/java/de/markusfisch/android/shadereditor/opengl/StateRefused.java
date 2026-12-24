@@ -15,6 +15,11 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 /** Why a shader's state is not saved, or not gone on from. */
 public final class StateRefused extends Exception {
+	/** What a person can do about it. */
+	public enum Why {
+		OTHER_SHADER, OTHER_SIZE, UNREADABLE, NEWER, ELSE
+	}
+
 	@StringRes
 	final int text;
 	private final Object[] args;
@@ -37,6 +42,21 @@ public final class StateRefused extends Exception {
 	@NonNull
 	public String say(@NonNull Resources resources) {
 		return resources.getString(text, args);
+	}
+
+	@NonNull
+	public Why why() {
+		return text == R.string.state_other_shader ? Why.OTHER_SHADER
+				: text == R.string.state_other_target ? Why.OTHER_SIZE
+				: text == R.string.state_none ||
+						text == R.string.state_damaged ? Why.UNREADABLE
+				: text == R.string.state_newer ? Why.NEWER
+				: Why.ELSE;
+	}
+
+	// What ran is gone: the shader started anew.
+	public boolean isLost() {
+		return text == R.string.state_started_anew;
 	}
 
 	@NonNull
