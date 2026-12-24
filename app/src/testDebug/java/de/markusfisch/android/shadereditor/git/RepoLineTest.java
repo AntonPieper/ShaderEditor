@@ -27,6 +27,7 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
+import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -48,7 +49,8 @@ public class RepoLineTest {
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		AppCompatActivity activity = controller.setup().get();
 		Projects projects = new Projects(activity);
-		DrawerGit git = DrawerGit.attach(activity, projects, null);
+		DrawerGit git = DrawerGit.attach(activity,
+				new ProjectHolds(new ProjectHolds.Shared(projects, 0)), null);
 		projects.openLibrary(library -> {
 			library.project().close();
 			opened = true;

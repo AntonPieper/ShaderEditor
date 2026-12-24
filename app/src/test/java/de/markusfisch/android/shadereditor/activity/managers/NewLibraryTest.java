@@ -106,7 +106,7 @@ public class NewLibraryTest {
 		assertEquals("glow/glow.glsl", opened.toString());
 		// As the editor opens it next.
 		OpenProject[] editor = {null};
-		holds.open(projects.libraryKey(), it -> editor[0] = it.project());
+		holds.look(projects.libraryKey(), it -> editor[0] = it.project());
 		until(() -> editor[0] != null);
 		assertEquals("glow/main.frag", editor[0].running().toString());
 	}
