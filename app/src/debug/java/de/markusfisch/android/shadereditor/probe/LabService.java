@@ -70,7 +70,7 @@ public class LabService extends Service {
 			throws JSONException {
 		List<Named> steps = new ArrayList<>();
 		Runnable beat = () -> service.send(BEAT, at[0]);
-		addCases(steps, cases, "cold", false, "alive", "bits", "empty",
+		addCases(steps, cases, "cold", false, "forms", "alive", "bits", "empty",
 				"particles", "meet");
 		steps.add(new Named("engine builds", r ->
 				new LabEngine(service, report, beat, nonce, projects).builds()));
