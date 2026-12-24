@@ -34,25 +34,32 @@ public class SharedNameTest {
 
 	@Test
 	public void itIsTheNameItsProviderGives() {
-		assertMade("tide.glsl", "tide.frag");
+		assertMade(new Object[]{"tide.glsl", null}, "tide.frag");
+	}
+
+	// MediaStore on Android 6: a display name of null, the path alone.
+	@Test
+	public void withoutOneItIsTheNameOfItsPath() {
+		assertMade(new Object[]{null, "/storage/emulated/0/Download/ebb.glsl"},
+				"ebb.frag");
 	}
 
 	@Test
-	public void withoutOneItIsTheEndOfTheAddress() {
+	public void withoutEitherItIsTheEndOfTheAddress() {
 		assertMade(null, "1563.frag");
 	}
 
-	private void assertMade(String name, String file) {
+	private void assertMade(Object[] row, String file) {
 		ActivityController<MainActivity> screen =
 				screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
 		// The screen's own, which a cursor is set for.
 		ShadowContentResolver resolver = Shadows.shadowOf(
 				screen.get().getContentResolver());
-		if (name != null) {
+		if (row != null) {
 			RoboCursor told = new RoboCursor();
-			told.setColumnNames(List.of(OpenableColumns.DISPLAY_NAME));
-			told.setResults(new Object[][]{{name}});
+			told.setColumnNames(List.of(OpenableColumns.DISPLAY_NAME, "_data"));
+			told.setResults(new Object[][]{row});
 			resolver.setCursor(uri, told);
 		}
 		resolver.registerInputStreamSupplier(uri, () ->
