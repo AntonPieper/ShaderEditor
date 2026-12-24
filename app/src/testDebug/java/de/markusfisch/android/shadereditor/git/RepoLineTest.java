@@ -18,7 +18,6 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.transport.URIish;
-import org.eclipse.jgit.util.FS;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -138,7 +137,7 @@ public class RepoLineTest {
 					public void readAgain() {
 					}
 				});
-		FS.DETECTED.setUserHome(temporary.newFolder("home"));
+		ChangesTest.home(temporary.newFolder("home"));
 		opened = false;
 		projects.openLibrary(library -> {
 			library.project().close();

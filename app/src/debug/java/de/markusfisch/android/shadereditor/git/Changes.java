@@ -34,6 +34,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.text.Normalizer;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -359,13 +361,50 @@ final class Changes {
 		return name.startsWith(".shadereditor-") && name.endsWith(".tmp");
 	}
 
-	private static DirCache index(Repository repository) {
+	/**
+	 * Git's index of repository, for a walk over its folder: without what
+	 * it has below a file. That is deleted, and JGit 5.13 fails over it
+	 * where Git converts line endings.
+	 */
+	static DirCache index(Repository repository) {
+		DirCache index;
 		try {
-			return repository.readDirCache();
+			index = repository.readDirCache();
 		} catch (IOException e) {
 			// Damaged, or a newer Git's: only everything is read.
 			return DirCache.newInCore();
 		}
+		DirCacheBuilder kept = index.builder();
+		// By a folder's path, whether nothing in its place is a file.
+		Map<String, Boolean> folders = new HashMap<>();
+		for (int i = 0; i < index.getEntryCount(); ++i) {
+			DirCacheEntry entry = index.getEntry(i);
+			if (isFree(repository.getWorkTree(), entry.getPathString(),
+					folders)) {
+				kept.add(entry);
+			}
+		}
+		kept.finish();
+		return index;
+	}
+
+	// Whether no file stands where path needs a folder.
+	private static boolean isFree(File root, String path,
+			Map<String, Boolean> folders) {
+		int end = path.lastIndexOf('/');
+		if (end < 0) {
+			return true;
+		}
+		String folder = path.substring(0, end);
+		Boolean free = folders.get(folder);
+		if (free == null) {
+			Path there = new File(root, folder).toPath();
+			free = isFree(root, folder, folders) &&
+					(Files.isDirectory(there, LinkOption.NOFOLLOW_LINKS) ||
+							Files.notExists(there, LinkOption.NOFOLLOW_LINKS));
+			folders.put(folder, free);
+		}
+		return free;
 	}
 
 	private static void insert(FileTreeIterator disk, ObjectId id,
