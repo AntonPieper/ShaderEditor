@@ -25,7 +25,7 @@ the controls of a shader that has some. -->
 		android:textAppearance="?attr/textAppearanceBodyMedium"
 		android:textColor="@color/se_on_surface" />
 
-	<Button
+	<com.google.android.material.button.MaterialButton
 		android:id="@+id/full_screen_foot_adjust"
 		style="@style/Widget.ShaderEditor.Button.TonalButton"
 		android:layout_width="wrap_content"

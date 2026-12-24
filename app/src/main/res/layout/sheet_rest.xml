@@ -36,7 +36,7 @@
 		android:layout_marginTop="10dp"
 		android:orientation="horizontal">
 
-		<Button
+		<com.google.android.material.button.MaterialButton
 			android:id="@+id/sheet_share"
 			style="@style/Widget.ShaderEditor.Button.TonalButton"
 			android:layout_width="0dp"
@@ -54,7 +54,7 @@
 			app:iconGravity="textStart"
 			app:iconTint="?attr/colorOnSurface" />
 
-		<Button
+		<com.google.android.material.button.MaterialButton
 			android:id="@+id/sheet_wallpaper"
 			style="@style/Widget.ShaderEditor.Button.TonalButton"
 			android:layout_width="0dp"
