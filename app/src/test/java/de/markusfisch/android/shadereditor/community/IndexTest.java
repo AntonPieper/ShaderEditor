@@ -286,7 +286,8 @@ public class IndexTest {
 	// As the site's own build made it of the shaders of December 2026.
 	@Test
 	public void theWholeListIsReadFromOneFile() throws Exception {
-		List<Index.Shader> all = Index.all(Resources.text("all.json"), SITE);
+		List<Index.Shader> all = Index.all(Resources.text("all.json"), SITE)
+				.shaders();
 		assertEquals(44, all.size());
 		Index.Shader meter = all.get(2);
 		assertEquals("AntonPieper/Colour meter", meter.id());
@@ -313,7 +314,7 @@ public class IndexTest {
 				"[\"a/A\",\"A\",\"a\"],[\"a/A\",\"A\",\"a\"," +
 				"\"https://elsewhere.test/a.zip\",9,\"" + SHA + "\"]," +
 				"[\"a/A\",\"A\",\"a\",\"zips/a.zip\",9,\"" + SHA +
-				"\",1,2,3]]}", SITE);
+				"\",1,2,3]]}", SITE).shaders();
 		assertEquals(1, all.size());
 		assertEquals("", all.get(0).subject());
 		assertThrows(Index.Unreadable.class, () -> Index.all(

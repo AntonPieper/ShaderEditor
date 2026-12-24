@@ -45,6 +45,8 @@ import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.PassOutputs;
 import de.markusfisch.android.shadereditor.project.Previews;
@@ -103,6 +105,13 @@ final class ProjectLinks implements FileLinks {
 
 		void failed(@NonNull String message);
 
+		/** Add the library folder of lib/, of which the manifest says value. */
+		void bringLibrary(@NonNull String folder, @NonNull String value);
+
+		// Files of folder, a published library, are missing: what is there is
+		// compared before anything takes its place.
+		void compareLibrary(@NonNull ProjectPath folder);
+
 		// See FileLinks.undo.
 		void undo(@NonNull Document.Link link);
 
@@ -132,6 +141,8 @@ final class ProjectLinks implements FileLinks {
 	private final Set<String> listing = new HashSet<>();
 	// Since the caret last entered a path.
 	private final Set<String> fresh = new HashSet<>();
+	// The manifests that were asked for, to say where libraries are from.
+	private final Set<ProjectPath> manifests = new HashSet<>();
 	private final LruCache<ProjectPath, Bitmap> pictures =
 			new LruCache<>(KEPT);
 	private final Set<ProjectPath> unpictured = new HashSet<>();
@@ -261,6 +272,7 @@ final class ProjectLinks implements FileLinks {
 		listed.clear();
 		listing.clear();
 		fresh.clear();
+		manifests.clear();
 		passNames.forget();
 		pictures.evictAll();
 		unpictured.clear();
@@ -309,6 +321,71 @@ final class ProjectLinks implements FileLinks {
 					? AttachInput.type(document.text().toString(), sampler)
 					: null, shaders);
 		}
+	}
+
+	@Nullable
+	@Override
+	public String missingLibrary(@NonNull ProjectPath path) {
+		ProjectPath folder = libraryOf(path);
+		return folder != null && source(folder) != null
+				? folder.getFileName() : null;
+	}
+
+	@Override
+	public void bringLibrary(@NonNull ProjectPath path) {
+		ProjectPath folder = libraryOf(path);
+		String source = folder != null ? source(folder) : null;
+		if (source == null) {
+			return;
+		}
+		List<HostCompletion.Entry> there = list(folder);
+		if (LibraryAdding.isBundled(source) || there.isEmpty()) {
+			host.bringLibrary(folder.getFileName(), source);
+		} else {
+			host.compareLibrary(folder);
+		}
+	}
+
+	// The folder in a lib/ that path is in, or null.
+	@Nullable
+	private static ProjectPath libraryOf(@NonNull ProjectPath path) {
+		for (String folder = path.getFolder(); !folder.isEmpty();
+				folder = ProjectPath.of(folder).getFolder()) {
+			if (LibraryUpdate.manifestOf(ProjectPath.of(folder)) != null) {
+				return ProjectPath.of(folder);
+			}
+		}
+		return null;
+	}
+
+	// Where the library folder, of which a file is missing, can be had from;
+	// null also until its place and the manifest are read.
+	@Nullable
+	private String source(@NonNull ProjectPath folder) {
+		OpenProject open = project;
+		if (open == null || open.isSingleFile() || list(folder) == null ||
+				open.storage().access() == OpenProject.Access.READ_ONLY) {
+			return null;
+		}
+		ProjectPath manifest = LibraryUpdate.manifestOf(folder);
+		Document document = open.document(manifest);
+		if (document == null) {
+			if (manifests.add(manifest)) {
+				int asked = generation;
+				open.load(manifest, ProjectStore.UNKNOWN, problem -> {
+					if (asked == generation && problem == null &&
+							changed != null) {
+						changed.run();
+					}
+				});
+			}
+			return null;
+		}
+		String value = LibraryUpdate.named(document.text().toString(),
+				folder.getFileName());
+		return value == null || value.startsWith("../") ||
+				!LibraryAdding.isBundled(value) &&
+						!CommunityHold.isOffered(context) ? null : value;
 	}
 
 	// The first sampler of the file shown that reads image; null where

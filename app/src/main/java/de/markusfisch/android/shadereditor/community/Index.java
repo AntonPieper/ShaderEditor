@@ -7,8 +7,11 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.Json;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
  * Reads the files of a Community site (FORMAT.md of the site's
@@ -29,6 +32,11 @@ public final class Index {
 	static final int ID = 200;
 	// The path in its ZIP of the file that runs.
 	private static final int ENTRY = 1024;
+	// As a manifest says a published library, without its version.
+	private static final Pattern LIBRARY = Pattern.compile(
+			"[^/@\\s]+/[^/@\\s]+");
+	private static final Pattern NEEDED = Pattern.compile(
+			"(" + LIBRARY + ")@[1-9][0-9]{0,8}");
 
 	/** A file that is not usable, and whether only a newer app reads it. */
 	public static final class Unreadable extends Exception {
@@ -81,6 +89,26 @@ public final class Index {
 		}
 	}
 
+	/**
+	 * library/&lt;author&gt;/&lt;name&gt;.json; needs: the id of each library it
+	 * needs, by the folder it has in lib/.
+	 */
+	public record Library(String id, String name, String author,
+			String licence, int version, Zip zip, Map<String, String> needs) {
+		/** What a manifest says of it. */
+		public String value() {
+			return id + "@" + version;
+		}
+	}
+
+	/** A library in all.json; was holds the old ids that lead to it. */
+	public record ListedLibrary(String id, String line, String author,
+			List<String> was) {
+		public String name() {
+			return id.substring(id.indexOf('/') + 1);
+		}
+	}
+
 	public record Pick(String heading, List<Shader> shaders) {
 	}
 
@@ -98,11 +126,17 @@ public final class Index {
 			List<Shader> shaders) {
 	}
 
+	/** all.json: its shaders, newest first, and its libraries, by name. */
+	public record Listed(List<Shader> shaders,
+			List<ListedLibrary> libraries) {
+	}
+
 	/**
-	 * all.json: every shader, newest first, as rows whose columns its
-	 * "fields" name; the three of a ZIP stand in the row itself.
+	 * all.json: the shaders are rows whose columns its "fields" name; the
+	 * three of a ZIP stand in the row itself. One of before there were
+	 * libraries has none.
 	 */
-	public static List<Shader> all(String text, URI site)
+	public static Listed all(String text, URI site)
 			throws Unreadable {
 		Map<?, ?> root = versioned(text);
 		List<?> fields = list(root.get("fields"));
@@ -120,7 +154,68 @@ public final class Index {
 			entry.put("zip", entry);
 			entries.add(entry);
 		}
-		return shaders(entries, site);
+		return new Listed(shaders(entries, site),
+				libraries(root.get("libraries")));
+	}
+
+	private static List<ListedLibrary> libraries(Object given) {
+		List<ListedLibrary> libraries = new ArrayList<>();
+		for (Object o : list(given)) {
+			String id = o instanceof Map<?, ?> entry
+					? libraryId(text(entry.get("id"))) : null;
+			if (id != null) {
+				Map<?, ?> entry = (Map<?, ?>) o;
+				libraries.add(new ListedLibrary(id,
+						clean(text(entry.get("line")), LINE),
+						clean(text(entry.get("author")), NAME),
+						was(entry)));
+			}
+		}
+		return libraries;
+	}
+
+	/** The library of its own file. */
+	static Library library(String text, URI site) throws Unreadable {
+		Object o = versioned(text).get("library");
+		Map<?, ?> entry = o instanceof Map<?, ?> given ? given : Map.of();
+		String id = libraryId(text(entry.get("id")));
+		Zip zip = zip(entry, site);
+		int version = count(entry.get("version"));
+		if (id == null || zip == null || version < 1) {
+			throw new Unreadable("the file says no library", false);
+		}
+		Map<String, String> needs = new LinkedHashMap<>();
+		if (entry.get("libraries") instanceof Map<?, ?> given) {
+			for (Map.Entry<?, ?> need : given.entrySet()) {
+				Matcher from = NEEDED.matcher(
+						String.valueOf(text(need.getValue())));
+				String key = (String) need.getKey();
+				// Left out, it would be missing in the shader.
+				if (!from.matches() || libraryId(from.group(1)) == null ||
+						!isName(key)) {
+					throw new Unreadable("the library needs \"" +
+							clean(key, NAME) + "\" from nowhere", false);
+				}
+				needs.put(key, from.group(1));
+			}
+		}
+		return new Library(id, id.substring(id.indexOf('/') + 1),
+				clean(text(entry.get("author")), NAME),
+				clean(text(entry.get("licence")), NAME), version, zip, needs);
+	}
+
+	// An id whose two parts can be names of folders, or null.
+	private static String libraryId(String id) {
+		return id != null && id.length() <= ID &&
+				LIBRARY.matcher(id).matches() && clean(id, ID).equals(id) &&
+				isName(id.substring(0, id.indexOf('/'))) &&
+				isName(id.substring(id.indexOf('/') + 1)) ? id : null;
+	}
+
+	private static boolean isName(String name) {
+		var path = ProjectPath.parse(name);
+		return path.isSuccess() && path.value().toString().equals(name) &&
+				name.indexOf('/') < 0 && !ProjectPath.isHidden(name);
 	}
 
 	/** A row of search.json; what the file leaves out is "" or null. */
@@ -321,16 +416,9 @@ public final class Index {
 		String id = clean(text(e.get("id")), ID);
 		String name = clean(text(e.get("name")), NAME);
 		String author = clean(text(e.get("author")), NAME);
+		Zip zip = zip(e, site);
 		if (id.isEmpty() || name.isEmpty() || author.isEmpty() ||
-				!(e.get("zip") instanceof Map<?, ?> z)) {
-			return null;
-		}
-		URI url = Address.inside(site, address(z.get("url")));
-		Object bytes = z.get("bytes");
-		String sha = address(z.get("sha256"));
-		if (url == null || !(bytes instanceof Double b) || b < 1 ||
-				b > 1L << 40 || b != Math.rint(b) ||
-				sha == null || !sha.matches("[0-9a-f]{64}")) {
+				zip == null) {
 			return null;
 		}
 		List<String> groups = new ArrayList<>();
@@ -340,6 +428,36 @@ public final class Index {
 				groups.add(group);
 			}
 		}
+		URI talk = Address.outside(address(e.get("talk")));
+		return new Shader(id, name, clean(text(e.get("line")), LINE),
+				author, clean(text(e.get("licence")), NAME),
+				inside(site, address(e.get("licenceText"))),
+				List.copyOf(groups), inside(site, address(e.get("picture"))),
+				inside(site, address(e.get("square"))),
+				zip,
+				count(e.get("likes")), count(e.get("comments")),
+				talk == null ? null : talk.toString(),
+				clean(text(e.get("changed")), NAME),
+				clean(text(e.get("subject")), NAME),
+				clean(text(e.get("folder")), NAME),
+				clean(text(e.get("since")), NAME), was(e),
+				clean(text(e.get("entry")), ENTRY));
+	}
+
+	private static Zip zip(Map<?, ?> e, URI site) {
+		if (!(e.get("zip") instanceof Map<?, ?> z)) {
+			return null;
+		}
+		URI url = Address.inside(site, address(z.get("url")));
+		Object bytes = z.get("bytes");
+		String sha = address(z.get("sha256"));
+		return url == null || !(bytes instanceof Double b) || b < 1 ||
+				b > 1L << 40 || b != Math.rint(b) ||
+				sha == null || !sha.matches("[0-9a-f]{64}") ? null
+				: new Zip(url.toString(), b.longValue(), sha);
+	}
+
+	private static List<String> was(Map<?, ?> e) {
 		List<String> was = new ArrayList<>();
 		for (Object w : list(e.get("was"))) {
 			String old = clean(text(w), ID);
@@ -347,20 +465,7 @@ public final class Index {
 				was.add(old);
 			}
 		}
-		URI talk = Address.outside(address(e.get("talk")));
-		return new Shader(id, name, clean(text(e.get("line")), LINE),
-				author, clean(text(e.get("licence")), NAME),
-				inside(site, address(e.get("licenceText"))),
-				List.copyOf(groups), inside(site, address(e.get("picture"))),
-				inside(site, address(e.get("square"))),
-				new Zip(url.toString(), b.longValue(), sha),
-				count(e.get("likes")), count(e.get("comments")),
-				talk == null ? null : talk.toString(),
-				clean(text(e.get("changed")), NAME),
-				clean(text(e.get("subject")), NAME),
-				clean(text(e.get("folder")), NAME),
-				clean(text(e.get("since")), NAME), List.copyOf(was),
-				clean(text(e.get("entry")), ENTRY));
+		return List.copyOf(was);
 	}
 
 	private static String inside(URI site, String relative) {

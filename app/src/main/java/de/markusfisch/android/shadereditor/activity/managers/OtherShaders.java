@@ -1,7 +1,5 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import android.Manifest;
-import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.Looper;
@@ -10,7 +8,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
 import androidx.core.util.Consumer;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -82,9 +79,7 @@ final class OtherShaders implements FolderSource.Decoration,
 	static OtherShaders of(@NonNull AppCompatActivity activity,
 			@NonNull Projects projects, @NonNull Consumer<String> tell,
 			@NonNull Offer offer, @NonNull Runnable changed) {
-		return ContextCompat.checkSelfPermission(activity,
-				Manifest.permission.INTERNET) ==
-				PackageManager.PERMISSION_GRANTED
+		return CommunityHold.isOffered(activity)
 				? new OtherShaders(activity, projects, tell, offer, changed)
 				: null;
 	}
