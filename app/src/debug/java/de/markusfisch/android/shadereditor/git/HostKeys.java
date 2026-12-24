@@ -28,10 +28,13 @@ import java.util.Locale;
 @RequiresApi(26)
 final class HostKeys implements HostKeyRepository {
 	// From https://api.github.com/meta, 2026-12-24.
-	private static final String GITHUB = "github.com ecdsa-sha2-nistp256 " +
+	private static final String GITHUB = " ecdsa-sha2-nistp256 " +
 			"AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENj" +
 			"QEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV" +
 			"0U2w0WZ2YB/++Tpockg=";
+	// GitHub's docs name the same keys for its port 443, not for www.
+	private static final List<String> OWN =
+			List.of("github.com" + GITHUB, "[ssh.github.com]:443" + GITHUB);
 
 	private final File file;
 	// The line of the host that was refused last.
@@ -42,8 +45,7 @@ final class HostKeys implements HostKeyRepository {
 	}
 
 	private List<String> lines() throws IOException {
-		List<String> lines = new ArrayList<>();
-		lines.add(GITHUB);
+		List<String> lines = new ArrayList<>(OWN);
 		if (file.isFile()) {
 			lines.addAll(Files.readAllLines(file.toPath()));
 		}
@@ -86,7 +88,7 @@ final class HostKeys implements HostKeyRepository {
 	void trust() throws IOException {
 		synchronized (HostKeys.class) {
 			List<String> lines = lines();
-			lines.remove(0);
+			lines.removeAll(OWN);
 			lines.add(met);
 			file.getParentFile().mkdirs();
 			Path whole = new File(file.getPath() + ".new").toPath();
@@ -105,6 +107,15 @@ final class HostKeys implements HostKeyRepository {
 		} catch (NoSuchAlgorithmException e) {
 			throw new IllegalStateException(e);
 		}
+	}
+
+	/** The kind of the key that was refused: a host may have one of each. */
+	String kind() {
+		return switch (met.split(" ")[1]) {
+			case "ssh-ed25519" -> "ED25519";
+			case "ssh-rsa" -> "RSA";
+			default -> "ECDSA";
+		};
 	}
 
 	// Asked for the kind of key to prefer: the one that is known.

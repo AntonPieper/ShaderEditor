@@ -6,6 +6,7 @@ import com.jcraft.jsch.JSch;
 import com.jcraft.jsch.JSchChangedHostKeyException;
 import com.jcraft.jsch.JSchException;
 import com.jcraft.jsch.JSchUnknownHostKeyException;
+import com.jcraft.jsch.Logger;
 import com.jcraft.jsch.Session;
 
 import org.eclipse.jgit.api.TransportConfigCallback;
@@ -26,6 +27,8 @@ final class Ssh extends JschConfigSessionFactory
 	final Address address;
 	final PhoneKey key;
 	final HostKeys hosts;
+	// The connection broke while signing in.
+	private volatile boolean lost;
 
 	private Ssh(Address address, PhoneKey key) {
 		this.address = address;
@@ -60,7 +63,7 @@ final class Ssh extends JschConfigSessionFactory
 	}
 
 	/** What the key or the host is at fault for in e, or null. */
-	static Repo.Problem problem(Throwable e) {
+	Repo.Problem problem(Throwable e) {
 		for (Throwable cause = e; cause != null; cause = cause.getCause()) {
 			if (cause instanceof JSchUnknownHostKeyException) {
 				return Repo.Problem.HOST_UNKNOWN;
@@ -69,7 +72,7 @@ final class Ssh extends JschConfigSessionFactory
 			} else if (cause instanceof JSchException &&
 					String.valueOf(cause.getMessage())
 							.startsWith("Auth fail")) {
-				return Repo.Problem.KEY_UNKNOWN;
+				return lost ? Repo.Problem.BROKEN : Repo.Problem.KEY_UNKNOWN;
 			}
 		}
 		return null;
@@ -85,6 +88,23 @@ final class Ssh extends JschConfigSessionFactory
 	@Override
 	protected JSch createDefaultJSch(FS fs) throws JSchException {
 		JSch jsch = new JSch();
+		// The one place that tells a connection lost while signing in from
+		// a key that is refused: both end in "Auth fail".
+		jsch.setInstanceLogger(new Logger() {
+			@Override
+			public boolean isEnabled(int level) {
+				return level == WARN;
+			}
+
+			@Override
+			public void log(int level, String message) {
+			}
+
+			@Override
+			public void log(int level, String message, Throwable cause) {
+				lost |= cause instanceof IOException;
+			}
+		});
 		jsch.setHostKeyRepository(hosts);
 		jsch.addIdentity(key, null);
 		return jsch;

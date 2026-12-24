@@ -26,6 +26,7 @@ import java.io.File;
 import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.util.Base64;
+import java.util.List;
 import java.util.Random;
 
 /** A private repository: this phone's key and the host's, against sshd. */
@@ -96,7 +97,7 @@ public class SshTest {
 		assertEquals("moon", Files.readString(sky.toPath().resolve("a.frag")));
 
 		// A second folder, and other ways to write the address.
-		cloned(url.replace("git@", "anna@"), "again");
+		cloned(url + "/", "again");
 		cloned(url.replace("git@", ""), "third");
 		assertEquals(1, FakeKeyStore.KEYS.size());
 	}
@@ -133,7 +134,7 @@ public class SshTest {
 		for (String algorithm : new String[]{"EC", "RSA"}) {
 			server.close();
 			server = new SshGitServer(served, algorithm, port);
-			server.allow(PhoneKey.of("127.0.0.1:" + port + "/sky"));
+			server.allow(PhoneKey.of(Address.of(url).repository()));
 			refused(Repo.Problem.HOST_CHANGED, url);
 			try {
 				Repo.fetch(sky, QUIET);
@@ -155,6 +156,13 @@ public class SshTest {
 		assertEquals(HostKeyRepository.CHANGED,
 				hosts.check("github.com", other));
 		assertEquals(HostKeyRepository.OK, hosts.check("GitHub.com", github));
+		// Its keys are published for this address too, not for www.
+		assertEquals(HostKeyRepository.OK,
+				hosts.check("[ssh.github.com]:443", github));
+		assertEquals(HostKeyRepository.CHANGED,
+				hosts.check("[ssh.github.com]:443", other));
+		assertEquals(HostKeyRepository.NOT_INCLUDED,
+				hosts.check("www.github.com", github));
 		assertEquals(HostKeyRepository.NOT_INCLUDED,
 				hosts.check("git.example.org", other));
 		hosts.trust();
@@ -196,6 +204,34 @@ public class SshTest {
 		refused(Repo.Problem.UNREACHABLE, gone);
 	}
 
+	@Test
+	public void aConnectionLostWhileSigningInIsNoMatterOfTheKey()
+			throws Exception {
+		String url = server.url("sky.git");
+		server.allow(refused(Repo.Problem.KEY_NEW, url).ssh.key);
+		refused(Repo.Problem.HOST_UNKNOWN, url).ssh.hosts.trust();
+		server.endAtSignIn = true;
+		refused(Repo.Problem.BROKEN, url);
+		server.endAtSignIn = false;
+		cloned(url, "sky");
+	}
+
+	// JGit fetches from the first.
+	@Test
+	public void ofTwoAddressesTheFirstNamesTheKey() throws Exception {
+		String url = server.url("sky.git");
+		server.allow(refused(Repo.Problem.KEY_NEW, url).ssh.key);
+		refused(Repo.Problem.HOST_UNKNOWN, url).ssh.hosts.trust();
+		File sky = cloned(url, "sky");
+		try (Git git = Git.open(sky)) {
+			git.getRepository().getConfig().setStringList("remote", "origin",
+					"url", List.of(url, server.url("other.git")));
+			git.getRepository().getConfig().save();
+		}
+		Repo.fetch(sky, QUIET);
+		assertEquals(url, Repo.remote(sky));
+	}
+
 	private Repo.Failure refused(Repo.Problem problem, String url)
 			throws Exception {
 		File into = Repo.stage(library);
@@ -206,7 +242,7 @@ public class SshTest {
 		} catch (Repo.Failure e) {
 			assertEquals(e.getMessage(), problem, e.problem);
 			assertEquals(e.getMessage(), e.ssh != null,
-					problem.name().matches("(KEY|HOST)_.*"));
+					problem.name().matches("(KEY|HOST)_.*|NO_REPOSITORY"));
 			return e;
 		} finally {
 			Repo.discard(into);

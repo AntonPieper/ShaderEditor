@@ -186,6 +186,8 @@ final class PullMessage {
 					switch (failure.problem) {
 						case NO_STORAGE -> git.activity.getString(
 								R.string.git_storage_full);
+						case NO_REPOSITORY -> git.activity.getString(
+								R.string.git_none_there);
 						case MERGE_OPEN -> git.activity.getString(
 								R.string.git_merge_open);
 						default -> failure.getMessage();

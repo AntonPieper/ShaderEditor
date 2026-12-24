@@ -18,6 +18,8 @@ import androidx.appcompat.app.AlertDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.Queue;
 import java.util.function.Consumer;
 
 import de.markusfisch.android.shadereditor.R;
@@ -33,8 +35,8 @@ final class AccessScreen {
 			Consumer<DrawerGit> then) {
 	}
 
-	// Belongs to the process, as what failed does.
-	private static Asked asked;
+	// One after the other. Belongs to the process, as what failed does.
+	private static final Queue<Asked> ASKED = new ArrayDeque<>();
 
 	private final DrawerGit git;
 	private AlertDialog dialog;
@@ -45,20 +47,20 @@ final class AccessScreen {
 
 	static void ask(Repo.Failure failure, @StringRes int go,
 			Consumer<DrawerGit> then) {
-		asked = new Asked(failure, go, then);
+		ASKED.add(new Asked(failure, go, then));
 		if (DrawerGit.screen != null) {
 			DrawerGit.screen.show();
 		}
 	}
 
 	static boolean asks() {
-		return asked != null;
+		return !ASKED.isEmpty();
 	}
 
 	/** The screen goes; where that ends it, nobody is asked any more. */
 	void destroy() {
 		if (git.activity.isFinishing()) {
-			asked = null;
+			ASKED.clear();
 		}
 		if (dialog != null) {
 			dialog.dismiss();
@@ -71,7 +73,7 @@ final class AccessScreen {
 			dialog.dismiss();
 			dialog = null;
 		}
-		Asked ask = asked;
+		Asked ask = ASKED.peek();
 		if (ask == null) {
 			return;
 		}
@@ -88,7 +90,7 @@ final class AccessScreen {
 							R.string.git_host_unknown, forge))
 					.setMessage(git.activity.getString(
 							R.string.git_host_compare, forge,
-							ssh.hosts.fingerprint()))
+							ssh.hosts.fingerprint(), ssh.hosts.kind()))
 					.setPositiveButton(R.string.git_host_same, (d, which) -> {
 						try {
 							ssh.hosts.trust();
@@ -106,8 +108,7 @@ final class AccessScreen {
 			default -> builder
 					.setTitle(git.activity.getString(R.string.git_key_title,
 							ssh.address.folder()))
-					.setView(keyPage(ssh, forge,
-							ask.failure.problem == Repo.Problem.KEY_UNKNOWN))
+					.setView(keyPage(ssh, forge, ask.failure.problem))
 					.setPositiveButton(ask.go,
 							(d, which) -> answer(ask.then));
 		}
@@ -115,28 +116,35 @@ final class AccessScreen {
 	}
 
 	private void answer(Consumer<DrawerGit> then) {
-		asked = null;
+		ASKED.poll();
 		if (then != null) {
 			then.accept(git);
-		} else {
+		}
+		if (then == null || asks()) {
 			// What waited behind the question.
 			git.show();
 		}
 	}
 
-	private View keyPage(Ssh ssh, String forge, boolean refused) {
+	private View keyPage(Ssh ssh, String forge, Repo.Problem at) {
 		View view = LayoutInflater.from(git.activity).inflate(
 				R.layout.dialog_git_key, null);
 		TextView problem = view.findViewById(R.id.git_key_problem);
-		problem.setText(git.activity.getString(R.string.git_key_unknown,
-				forge));
-		problem.setVisibility(refused ? View.VISIBLE : View.GONE);
+		problem.setText(git.activity.getString(
+				at == Repo.Problem.NO_REPOSITORY
+						? R.string.git_no_repository_key
+						: R.string.git_key_unknown, forge));
+		problem.setVisibility(at != Repo.Problem.KEY_NEW
+				? View.VISIBLE : View.GONE);
 		TextView how = view.findViewById(R.id.git_key_how);
-		how.setText(git.activity.getString(R.string.git_key_add, forge));
+		how.setText(git.activity.getString(R.string.git_key_add, forge) +
+				"\n\n" + git.activity.getString(ssh.address.gitHub()
+				? R.string.git_key_write_now : R.string.git_key_write));
 		TextView key = view.findViewById(R.id.git_key);
 		key.setText(ssh.key.line());
 		// Nobody wants to hear all of it.
-		key.setContentDescription(ssh.key.getAlgName());
+		key.setContentDescription(git.activity.getString(
+				R.string.git_key_spoken, ssh.address.folder()));
 		Button copy = view.findViewById(R.id.git_key_copy);
 		copy.setOnClickListener(v -> {
 			ClipboardManager clipboard = (ClipboardManager) git.activity

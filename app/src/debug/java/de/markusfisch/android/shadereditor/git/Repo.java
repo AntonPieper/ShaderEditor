@@ -30,7 +30,9 @@ import org.eclipse.jgit.lib.RepositoryState;
 import org.eclipse.jgit.lib.StoredConfig;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.transport.RemoteConfig;
 import org.eclipse.jgit.transport.TrackingRefUpdate;
+import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.treewalk.EmptyTreeIterator;
 import org.eclipse.jgit.treewalk.FileTreeIterator;
 import org.eclipse.jgit.treewalk.NameConflictTreeWalk;
@@ -44,6 +46,7 @@ import java.net.ConnectException;
 import java.net.NoRouteToHostException;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
+import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
@@ -76,7 +79,8 @@ public final class Repo {
 
 	public enum Problem {
 		NO_REPOSITORY, UNREACHABLE, BROKEN, NO_STORAGE, CANCELLED, MERGE_OPEN,
-		// These four come with the ssh that is asked about.
+		// These four, and NO_REPOSITORY over ssh, come with the ssh that is
+		// asked about.
 		KEY_NEW, KEY_UNKNOWN, HOST_UNKNOWN, HOST_CHANGED,
 		OTHER
 	}
@@ -525,16 +529,16 @@ public final class Repo {
 		return null;
 	}
 
-	/** Where the repository at folder came from, or null. */
+	/** Where the repository at folder is fetched from, or null. */
 	public static String remote(File folder) {
 		try (Repository repository = new RepositoryBuilder()
 				.setGitDir(new File(folder, Constants.DOT_GIT))
 				.setMustExist(true).build()) {
-			return repository.getConfig().getString(
-					ConfigConstants.CONFIG_REMOTE_SECTION,
-					Constants.DEFAULT_REMOTE_NAME,
-					ConfigConstants.CONFIG_KEY_URL);
-		} catch (IOException | RuntimeException e) {
+			// As JGit reads it, which takes the first of several.
+			List<URIish> there = new RemoteConfig(repository.getConfig(),
+					Constants.DEFAULT_REMOTE_NAME).getURIs();
+			return there.isEmpty() ? null : there.get(0).toString();
+		} catch (IOException | URISyntaxException | RuntimeException e) {
 			return null;
 		}
 	}
@@ -543,9 +547,9 @@ public final class Repo {
 		if (monitor.progress.cancelled()) {
 			return new Failure(Problem.CANCELLED, e);
 		}
-		Problem access = Ssh.problem(e);
+		Problem access = ssh != null ? ssh.problem(e) : null;
 		if (access != null) {
-			return new Failure(access, e, ssh);
+			return new Failure(access, e, access == Problem.BROKEN ? null : ssh);
 		}
 		if (full(e)) {
 			return new Failure(Problem.NO_STORAGE, e);
@@ -585,7 +589,8 @@ public final class Repo {
 					message.contains("invalid advertisement") ||
 					message.contains("Content-Type") ||
 					message.contains("expected ")) {
-				return new Failure(Problem.NO_REPOSITORY, e);
+				// Over ssh the key may be another repository's there.
+				return new Failure(Problem.NO_REPOSITORY, e, ssh);
 			}
 			// The connection ended before any object came.
 			if (cause instanceof SocketException ||

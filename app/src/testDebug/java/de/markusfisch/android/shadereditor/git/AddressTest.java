@@ -18,7 +18,7 @@ public class AddressTest {
 		}
 		assertEquals("https://github.com/anna/sky",
 				Address.of("github.com/anna/sky/").url());
-		assertEquals("https://bücher.example/a/Небо",
+		assertEquals("https://xn--bcher-kva.example/a/Небо",
 				Address.of("bücher.example/a/Небо").url());
 		assertEquals("github.com/anna/sky",
 				Address.shown("https://anna@github.com/anna/sky.git"));
@@ -34,25 +34,51 @@ public class AddressTest {
 	@Test
 	public void namesARepositoryTheSameHoweverItIsWritten() throws Exception {
 		for (String typed : new String[]{"git@github.com:anna/sky.git",
-				"git@GitHub.com:/anna/sky/", "org-1@github.com:anna/sky",
+				"git@GitHub.com:/Anna/Sky/", "org-1@github.com:anna/sky",
+				"ssh://git@ssh.github.com:443/anna/Sky.git",
+				"git@www.github.com:anna/sky", "https://github.com/anna/sky",
 				"ssh://git@github.com/anna/sky.git",
 				"SSH://github.com:22/anna/sky"}) {
 			Address address = Address.of(typed);
-			assertTrue(typed, address.ssh());
+			assertEquals(typed, !typed.startsWith("https"), address.ssh());
 			assertEquals(typed, "github.com/anna/sky", address.repository());
-			assertEquals(typed, "sky", address.folder());
+			assertEquals(typed, "GitHub", address.forge());
+			assertEquals(typed, "sky", address.folder().toLowerCase());
 			assertEquals(typed,
 					"https://github.com/anna/sky/settings/keys/new",
-					address.keyPage());
+					address.keyPage().toLowerCase());
 		}
 		assertEquals("ssh://git@github.com/anna/sky",
 				Address.of("ssh://github.com/anna/sky").url());
 		Address other = Address.of("ssh://anna@git.example.org:2222/~/a/sky");
-		assertEquals("git.example.org:2222/~/a/sky", other.repository());
+		assertEquals("anna@git.example.org:2222/~/a/sky", other.repository());
+		// Elsewhere a user and the case may name another repository.
+		assertEquals("bob@git.example.org/Sky",
+				Address.of("bob@git.example.org:Sky").repository());
+		assertEquals("Sky", Address.of("git@github.com:a/Sky").folder());
 		assertEquals("ssh://anna@git.example.org:2222/~/a/sky", other.url());
 		assertEquals("https://git.example.org/~/a/sky", other.keyPage());
 		assertEquals("git@github.com:anna/sky", Address.of(
-				"https://anna@github.com:443/anna/sky.git").overSsh().url());
+				"https://anna@www.github.com:443/anna/sky.git").overSsh()
+				.url());
+	}
+
+	// The second letter is Cyrillic.
+	@Test
+	public void aNameThatOnlyLooksLikeAnotherIsShownAsWhatItIs()
+			throws Exception {
+		for (String typed : new String[]{"g\u0456thub.com/anna/sky",
+				"git@g\u0456thub.com:anna/sky",
+				"ssh://git@g\u0456thub.com:22/anna/sky"}) {
+			Address address = Address.of(typed);
+			assertEquals("xn--gthub-n2e.com", address.host());
+			assertEquals("xn--gthub-n2e.com", address.forge());
+			assertTrue(address.url(),
+					address.url().contains("xn--gthub-n2e.com"));
+			assertTrue(Address.shown(typed), Address.shown(
+					typed.startsWith("g\u0456") ? "https://" + typed : typed)
+					.startsWith("xn--gthub-n2e.com"));
+		}
 	}
 
 	@Test

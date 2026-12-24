@@ -25,6 +25,8 @@ final class SshGitServer implements AutoCloseable {
 	final KeyPair key;
 	// The connection ends after this many bytes of an answer; never when 0.
 	volatile int breakAfter;
+	// The connection ends when a key is offered.
+	volatile boolean endAtSignIn;
 	private final SshServer server = SshServer.setUpDefaultServer();
 
 	SshGitServer(File root, String algorithm, int port) throws Exception {
@@ -34,8 +36,13 @@ final class SshGitServer implements AutoCloseable {
 		server.setHost("127.0.0.1");
 		server.setPort(port);
 		server.setKeyPairProvider(KeyPairProvider.wrap(key));
-		server.setPublickeyAuthenticator((user, offered, session) ->
-				allowed.contains(PublicKeyEntry.toString(offered)));
+		server.setPublickeyAuthenticator((user, offered, session) -> {
+			if (endAtSignIn) {
+				session.close(true);
+			}
+			return !endAtSignIn &&
+					allowed.contains(PublicKeyEntry.toString(offered));
+		});
 		server.setCommandFactory((channel, command) ->
 				new AbstractCommandSupport(command, null) {
 					@Override

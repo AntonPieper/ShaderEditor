@@ -1,23 +1,31 @@
 package de.markusfisch.android.shadereditor.git;
 
+import java.net.IDN;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
  * An address of a repository as typed: github.com/a/b, https://…, or for a
  * key git@github.com:a/b and ssh://…. What repository names is the same for
- * every way to write an address over ssh, whatever its user.
+ * every way to write an address over ssh, so that it has one key; it names
+ * the user too, whose folder a path may start in, but not at GitHub, where
+ * all are git and the case does not count.
  */
-public record Address(String url, String host, String repository,
-		boolean ssh) {
+public record Address(String url, String host, String path,
+		String repository, boolean ssh) {
 	public enum Problem { NOT_AN_ADDRESS, OTHER_SCHEME }
 
 	// user@host:path, as ssh takes it.
 	private static final Pattern SCP = Pattern.compile("[^/:]+@[^/:]+:.*");
 	private static final Pattern HOST =
-			Pattern.compile("[\\p{L}\\p{N}-]+(\\.[\\p{L}\\p{N}-]+)+");
+			Pattern.compile("[a-z0-9-]+(\\.[a-z0-9-]+)+");
+	private static final String GITHUB = "github.com";
+	// ssh. is for networks that let only port 443 through.
+	private static final Set<String> GITHUBS =
+			Set.of(GITHUB, "www." + GITHUB, "ssh." + GITHUB);
 
 	public static final class Refused extends Exception {
 		public final Problem problem;
@@ -55,42 +63,70 @@ public record Address(String url, String host, String repository,
 			throw new Refused(Problem.NOT_AN_ADDRESS);
 		}
 		int at = authority.lastIndexOf('@');
+		String user = at < 0 ? null : authority.substring(0, at);
 		// Not getHost(), which is null for a name in another script.
-		String place = authority.substring(at + 1).toLowerCase(Locale.ROOT);
-		String host = place.replaceFirst(":\\d+$", "");
+		String place = authority.substring(at + 1);
+		int colon = place.lastIndexOf(':');
+		String port = colon < 0 ? "" : place.substring(colon);
+		String host = ascii(place.substring(0, place.length() -
+				port.length()));
 		// Over ssh the key signs in, never a password.
-		if (!HOST.matcher(host).matches() || folderOf(path).isEmpty() ||
-				ssh && at >= 0 && authority.substring(0, at).contains(":")) {
+		if (!HOST.matcher(host).matches() || !port.matches("(:\\d+)?") ||
+				folderOf(path).isEmpty() ||
+				ssh && user != null && user.contains(":")) {
 			throw new Refused(Problem.NOT_AN_ADDRESS);
 		}
-		return new Address(scp ? text
-				: scheme + "://" + (ssh && at < 0 ? "git@" : "") + text, host,
-				(ssh ? place.replaceFirst(":22$", "") : place) + bare(path),
-				ssh);
+		if (ssh && user == null) {
+			user = "git";
+		}
+		path = bare(path);
+		return new Address((scp ? "" : scheme + "://") +
+				(user != null ? user + "@" : "") + host +
+				(scp ? text.substring(text.indexOf(':'))
+						: port + text.substring(authority.length())),
+				host, path, GITHUBS.contains(host)
+				? GITHUB + path.toLowerCase(Locale.ROOT)
+				: (ssh ? user + "@" + host + port.replaceFirst("^:22$", "")
+						: "git@" + host) + path, ssh);
+	}
+
+	// In letters that look like no others: a name in another script as the
+	// network has it, xn--….
+	private static String ascii(String host) {
+		try {
+			return IDN.toASCII(host).toLowerCase(Locale.ROOT);
+		} catch (IllegalArgumentException e) {
+			return host;
+		}
 	}
 
 	/** The same repository of the same host, over ssh. */
 	Address overSsh() throws Refused {
-		return ssh ? this : of("git@" + host + ":" + path().substring(1));
+		return ssh ? this : of("git@" + known() + ":" + path.substring(1));
+	}
+
+	// The host by the one name it is known by.
+	private String known() {
+		return GITHUBS.contains(host) ? GITHUB : host;
+	}
+
+	boolean gitHub() {
+		return known().equals(GITHUB);
 	}
 
 	/** The host by the name people know it by. */
 	String forge() {
-		return host.equals("github.com") ? "GitHub" : host;
+		return gitHub() ? "GitHub" : host;
 	}
 
 	/** Where a key is added: that page at GitHub, elsewhere the repository's. */
 	String keyPage() {
-		return "https://" + host + path() +
-				(host.equals("github.com") ? "/settings/keys/new" : "");
+		return "https://" + known() + path +
+				(gitHub() ? "/settings/keys/new" : "");
 	}
 
 	String folder() {
-		return folderOf(repository);
-	}
-
-	private String path() {
-		return repository.substring(repository.indexOf('/'));
+		return folderOf(path);
 	}
 
 	/** The folder git clone would make for what is typed so far. */
@@ -127,7 +163,11 @@ public record Address(String url, String host, String repository,
 		}
 		// Without the name and password it may hold.
 		int slash = text.indexOf('/');
-		return text.substring(1 + text.lastIndexOf('@',
-				slash < 0 ? text.length() : slash));
+		String place = text.substring(0, slash < 0 ? text.length() : slash);
+		int at = place.lastIndexOf('@');
+		int colon = place.indexOf(':', at + 1);
+		String host = place.substring(at + 1, colon < 0 ? place.length()
+				: colon);
+		return ascii(host) + text.substring(at + 1 + host.length());
 	}
 }

@@ -22,13 +22,16 @@
 	<string name="git_no_repository_key">На %s по этому адресу нет репозитория для этого ключа</string>
 	<string name="git_use_key">Использовать ключ</string>
 	<string name="git_key_title">Ключ для %s</string>
-	<string name="git_key_add">Добавьте этот ключ в репозиторий на %s как ключ развёртывания (deploy key). Другие репозитории он не открывает. Чтобы выполнять и Push, разрешите ему там запись.</string>
+	<string name="git_key_add">Добавьте этот ключ в репозиторий на %s как ключ развёртывания (deploy key). Другие репозитории он не открывает.</string>
+	<string name="git_key_write">Чтобы выполнять и Push, разрешите ему там запись.</string>
+	<string name="git_key_write_now">Если позже понадобится Push, отметьте доступ на запись сейчас: потом GitHub не сможет его изменить.</string>
+	<string name="git_key_spoken">Ключ этого телефона для репозитория %s</string>
 	<string name="git_key_unknown">%s не знает этот ключ</string>
 	<string name="git_key_copy">Копировать ключ</string>
 	<string name="git_key_copied">Скопировано</string>
 	<string name="git_key_open">Открыть страницу на %s</string>
 	<string name="git_host_unknown">Первое подключение к %s</string>
-	<string name="git_host_compare">Сравните этот отпечаток с тем, который публикует %1$s:\n\n%2$s\n\nЕсли они различаются, отвечает другой компьютер.</string>
+	<string name="git_host_compare">Сравните отпечаток его ключа %3$s с тем, который публикует %1$s:\n\n%2$s\n\nЕсли они различаются, отвечает другой компьютер.</string>
 	<string name="git_host_same">Они совпадают</string>
 	<string name="git_host_changed">%s показывает другой ключ</string>
 	<string name="git_host_stop">Этот телефон знает %1$s по другому ключу, не по этому:\n\n%2$s\n\nВозможно, отвечает другой компьютер, поэтому соединение остановлено. Спросите того, кто управляет %1$s.</string>
@@ -40,6 +43,7 @@
 	<string name="git_not_pulled_offline">Pull не выполнен: нет соединения</string>
 	<string name="git_not_pulled">Pull не выполнен: %s</string>
 	<string name="git_storage_full">не хватает места</string>
+	<string name="git_none_there">по его адресу больше нет доступного репозитория</string>
 	<string name="git_merge_open">слияние не завершено</string>
 	<string name="git_changed_here">Pull не выполнен: %s изменён и здесь</string>
 	<plurals name="git_pulled">
