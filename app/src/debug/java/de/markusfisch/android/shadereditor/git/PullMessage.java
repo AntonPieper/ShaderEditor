@@ -116,6 +116,14 @@ final class PullMessage {
 		}
 		pull.pulled = done;
 		pull.failure = failure;
+		if (failure != null && failure.ssh != null) {
+			pulling = null;
+			AccessScreen.ask(failure, R.string.git_pull, git -> {
+				git.pull.start(pull.path);
+				git.clone.showClone();
+			});
+			return;
+		}
 		PullMessage on = shownBy();
 		if (on == null) {
 			return;
@@ -178,6 +186,8 @@ final class PullMessage {
 					switch (failure.problem) {
 						case NO_STORAGE -> git.activity.getString(
 								R.string.git_storage_full);
+						case NO_REPOSITORY -> git.activity.getString(
+								R.string.git_none_there);
 						case MERGE_OPEN -> git.activity.getString(
 								R.string.git_merge_open);
 						default -> failure.getMessage();

@@ -10,6 +10,7 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
+import androidx.core.util.Consumer;
 
 import org.eclipse.jgit.util.FS;
 
@@ -19,8 +20,10 @@ import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
+import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
@@ -37,29 +40,34 @@ final class DrawerGit implements GitDrawer {
 	static DrawerGit screen;
 
 	final Activity activity;
+	final ProjectHolds holds;
 	final Projects projects;
 	final Host host;
 	final File library;
+	final AccessScreen access;
 	final CloneScreen clone;
 	final PullMessage pull;
 	final RepoLines lines;
 
-	static DrawerGit attach(Activity activity, Projects projects, Host host) {
+	static DrawerGit attach(Activity activity, ProjectHolds holds,
+			Host host) {
 		// Where JGit keeps what it measured of the disk, which it does
 		// beside the first clone.
 		FS.DETECTED.setUserHome(new File(activity.getFilesDir(), "git"));
 		FS.FileStoreAttributes.setBackground(true);
-		DrawerGit git = new DrawerGit(activity, projects, host);
+		DrawerGit git = new DrawerGit(activity, holds, host);
 		screen = git;
 		MAIN.post(git::show);
 		return git;
 	}
 
-	private DrawerGit(Activity activity, Projects projects, Host host) {
+	private DrawerGit(Activity activity, ProjectHolds holds, Host host) {
 		this.activity = activity;
-		this.projects = projects;
+		this.holds = holds;
+		projects = holds.projects();
 		this.host = host;
 		library = UserFilesProvider.getUserFilesDir(activity);
+		access = new AccessScreen(this);
 		clone = new CloneScreen(this);
 		pull = new PullMessage(this);
 		lines = new RepoLines(this);
@@ -101,14 +109,16 @@ final class DrawerGit implements GitDrawer {
 		if (screen == this) {
 			screen = null;
 		}
+		access.destroy();
 		clone.destroy();
 		pull.destroy();
 	}
 
 	// What the screen shows of what runs.
-	private void show() {
+	void show() {
 		if (screen == this && !activity.isFinishing() &&
 				!activity.isDestroyed()) {
+			access.show();
 			clone.showClone();
 			pull.show();
 		}
@@ -117,16 +127,14 @@ final class DrawerGit implements GitDrawer {
 	// The library's project reads its files again, open ones follow as they
 	// do when changed elsewhere, then the drawer lists them.
 	void lookAgain(@Nullable Runnable then) {
-		String key = projects.libraryKey();
-		if (key == null) {
-			return;
-		}
-		projects.look(key, opened -> {
-			if (opened.project() == null) {
+		withLibrary(project -> {
+			if (project == null) {
 				return;
 			}
-			opened.project().refresh(read -> {
-				opened.project().close();
+			// Held until it has: nothing else may hold it.
+			holds.hold(project);
+			project.refresh(read -> {
+				holds.release(project);
 				DrawerGit on = screen;
 				if (on != null) {
 					on.host.readAgain();
@@ -135,6 +143,22 @@ final class DrawerGit implements GitDrawer {
 					}
 				}
 			});
+		});
+	}
+
+	// The library's project, which the editor may have open as well, or
+	// null where it cannot be opened. Held while work runs.
+	void withLibrary(Consumer<OpenProject> work) {
+		String key = projects.libraryKey();
+		if (key == null) {
+			work.accept(null);
+			return;
+		}
+		holds.look(key, opened -> {
+			work.accept(opened.project());
+			if (opened.project() != null) {
+				holds.release(opened.project());
+			}
 		});
 	}
 }

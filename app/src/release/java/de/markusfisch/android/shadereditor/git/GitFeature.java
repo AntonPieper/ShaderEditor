@@ -6,7 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import de.markusfisch.android.shadereditor.activity.managers.GitDrawer;
-import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 
 /** The store build has no Git, and no network to use it with. */
 public final class GitFeature {
@@ -15,7 +15,7 @@ public final class GitFeature {
 
 	@Nullable
 	public static GitDrawer of(@NonNull Activity activity,
-			@NonNull Projects projects, @NonNull GitDrawer.Host host) {
+			@NonNull ProjectHolds holds, @NonNull GitDrawer.Host host) {
 		return null;
 	}
 }
