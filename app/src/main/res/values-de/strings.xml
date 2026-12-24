@@ -1132,4 +1132,35 @@
 		<item quantity="one">%d Warnung</item>
 		<item quantity="other">%d Warnungen</item>
 	</plurals>
+	<string name="state_save">Zustand speichern</string>
+	<string name="state_open">Zustand öffnen…</string>
+	<string name="state_saved">%s gespeichert</string>
+	<string name="state_in_example">Beispiele können nicht geändert werden</string>
+	<string name="state_no_place">Neben %s kann nichts gespeichert werden</string>
+	<string name="state_phone_full">Nicht gespeichert: Das Gerät ist voll</string>
+	<string name="state_not_saved">Nicht gespeichert: %s</string>
+	<string name="state_not_running">Nicht gespeichert: %s läuft nicht</string>
+	<string name="state_before">Vorher</string>
+	<string name="state_unsaved">Nicht gespeichert · %s</string>
+	<string name="state_opened">%s geöffnet</string>
+	<string name="state_saved_from">%1$s, gespeichert aus %2$s</string>
+	<string name="state_not_from_title">Nicht von diesem Shader</string>
+	<string name="state_not_from">„%1$s“ wurde aus %2$s gespeichert und kann hier nicht laufen.</string>
+	<string name="state_no_fit_title">%s passt nicht</string>
+	<string name="state_unreadable_title">%s kann nicht gelesen werden</string>
+	<string name="state_newer_title">Von einer neueren Version gespeichert</string>
+	<string name="state_not_opened_title">%s kann nicht geöffnet werden</string>
+	<string name="state_not_kept">Was gerade läuft, konnte nicht aufgehoben werden. Es wurde nichts geöffnet.</string>
+	<string name="state_not_kept_full">Was gerade läuft, konnte nicht aufgehoben werden, weil das Gerät voll ist. Es wurde nichts geöffnet.</string>
+	<string name="state_not_read">Die Datei konnte nicht gelesen werden. Vielleicht wurde sie verschoben oder gelöscht.</string>
+	<string name="state_none">Diese Datei enthält keinen gespeicherten Zustand eines Shaders.</string>
+	<string name="state_damaged">Dieser Zustand ist beschädigt oder unvollständig. Er kann nicht geöffnet werden.</string>
+	<string name="state_newer">Dieser Zustand wurde von einem neueren Shader Editor gespeichert. Aktualisiere die App, um ihn zu öffnen.</string>
+	<string name="state_too_large">Dieser Zustand ist zu groß für den Speicher dieses Geräts.</string>
+	<string name="state_device">Dieses Gerät kann die Texturen, die sich dieser Shader merkt, nicht kopieren.</string>
+	<string name="state_other_shader">Dieser Zustand ist von einem anderen Shader oder von einer anderen Version dieses Shaders: Sie unterscheiden sich in %1$s.</string>
+	<string name="state_other_target">Dieser Zustand passt nicht: %1$s war beim Speichern %2$s und ist jetzt %3$s.</string>
+	<string name="state_overtaken">Vor diesem Zustand wurde etwas anderes geöffnet.</string>
+	<string name="state_no_shader">Dieser Shader läuft nicht, deshalb kann der Zustand nicht geöffnet werden.</string>
+	<string name="state_started_anew">Dieses Gerät konnte den Zustand nicht wiederherstellen. Der Shader hat neu begonnen.</string>
 </resources>

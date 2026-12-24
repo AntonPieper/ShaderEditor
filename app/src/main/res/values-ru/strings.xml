@@ -1204,4 +1204,35 @@
 		<item quantity="many">%d предупреждений</item>
 		<item quantity="other">%d предупреждения</item>
 	</plurals>
+	<string name="state_save">Сохранить состояние</string>
+	<string name="state_open">Открыть состояние…</string>
+	<string name="state_saved">«%s» сохранено</string>
+	<string name="state_in_example">Примеры нельзя изменить</string>
+	<string name="state_no_place">Рядом с «%s» ничего нельзя сохранить</string>
+	<string name="state_phone_full">Не сохранено: на телефоне нет места</string>
+	<string name="state_not_saved">Не сохранено: %s</string>
+	<string name="state_not_running">Не сохранено: %s не запущен</string>
+	<string name="state_before">До этого</string>
+	<string name="state_unsaved">Не сохранено · %s</string>
+	<string name="state_opened">%s открыто</string>
+	<string name="state_saved_from">%1$s, сохранено из %2$s</string>
+	<string name="state_not_from_title">Не от этого шейдера</string>
+	<string name="state_not_from">«%1$s» сохранено из %2$s и не может работать здесь.</string>
+	<string name="state_no_fit_title">%s не подходит</string>
+	<string name="state_unreadable_title">Не удаётся прочитать %s</string>
+	<string name="state_newer_title">Сохранено более новой версией</string>
+	<string name="state_not_opened_title">Не удаётся открыть %s</string>
+	<string name="state_not_kept">Не удалось сохранить то, что работает сейчас, поэтому ничего не открыто.</string>
+	<string name="state_not_kept_full">Не удалось сохранить то, что работает сейчас: на телефоне нет места. Ничего не открыто.</string>
+	<string name="state_not_read">Не удалось прочитать файл. Возможно, он перемещён или удалён.</string>
+	<string name="state_none">В этом файле нет сохранённого состояния шейдера.</string>
+	<string name="state_damaged">Это состояние повреждено или обрезано. Его нельзя открыть.</string>
+	<string name="state_newer">Это состояние сохранено более новой версией Shader Editor. Обновите приложение, чтобы открыть его.</string>
+	<string name="state_too_large">Это состояние слишком велико для памяти этого устройства.</string>
+	<string name="state_device">Это устройство не может скопировать текстуры, которые помнит этот шейдер.</string>
+	<string name="state_other_shader">Это состояние от другого шейдера или от другой версии этого: они различаются в %1$s.</string>
+	<string name="state_other_target">Это состояние не подходит: %1$s при сохранении — %2$s, а сейчас — %3$s.</string>
+	<string name="state_overtaken">Прежде этого состояния было открыто что-то другое.</string>
+	<string name="state_no_shader">Этот шейдер не запускается, поэтому состояние нельзя открыть.</string>
+	<string name="state_started_anew">Это устройство не смогло восстановить состояние. Шейдер начался заново.</string>
 </resources>

@@ -89,6 +89,7 @@ public final class BarFrame implements Frame {
 											? R.string.look_close
 											: R.string.hide_code));
 					sheet.atRest(BarFrame.this::readSeen);
+					sheet.content().opens(BarFrame.this::changed);
 				}
 			}
 

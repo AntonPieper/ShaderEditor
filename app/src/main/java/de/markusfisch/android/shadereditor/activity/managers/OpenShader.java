@@ -232,6 +232,15 @@ public final class OpenShader implements SheetContent.Subject {
 					R.drawable.ic_tune, shaderViewManager.passesOrQuality(),
 					false, () -> actions.overCode(showPasses)));
 		}
+		StateActions states = screen.states();
+		if (states.canSave()) {
+			acts.add(new Act(activity.getString(R.string.state_save),
+					R.drawable.ic_bookmark, states::save));
+		}
+		if (states.canOpen()) {
+			acts.add(new Act(activity.getString(R.string.state_open),
+					R.drawable.ic_history, states::open));
+		}
 		String about = screen.aboutName();
 		if (about != null) {
 			acts.add(new Act(activity.getString(R.string.about_shader, about),
@@ -248,6 +257,11 @@ public final class OpenShader implements SheetContent.Subject {
 				: null;
 		return shader == null || shader.licence().isEmpty() ||
 				shader.licence().equals("other") ? null : shader.licence();
+	}
+
+	@Override
+	public void opens(@NonNull Runnable changed) {
+		screen.states().look(changed);
 	}
 
 	@Override

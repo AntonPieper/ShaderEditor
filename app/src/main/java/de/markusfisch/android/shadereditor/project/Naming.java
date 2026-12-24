@@ -150,6 +150,15 @@ public final class Naming {
 		return name;
 	}
 
+	// The first of "stem 1.ext", "stem 2.ext" and so on that is not taken.
+	public String numbered(String stem, String extension) {
+		int n = 1;
+		while (taken.contains(fold(stem + " " + n + extension))) {
+			++n;
+		}
+		return stem + " " + n + extension;
+	}
+
 	// "name copy.ext", or the first of "name copy 2.ext" and on that is not
 	// taken.
 	public String copyOf(String name) {

@@ -63,6 +63,9 @@ public final class SheetContent {
 		@NonNull
 		List<List<Act>> acts();
 
+		/** The sheet opens; changed runs once more is known to offer. */
+		void opens(@NonNull Runnable changed);
+
 		/** Those opened before the open one, the last first. */
 		void lastOpened(@NonNull Consumer<List<Projects.Seen>> opened);
 
@@ -122,6 +125,13 @@ public final class SheetContent {
 			subject.showAll();
 		});
 		showActs();
+	}
+
+	/** The sheet opens; changed runs once there is more to refresh. */
+	void opens(@NonNull Runnable changed) {
+		if (subject != null) {
+			subject.opens(changed);
+		}
 	}
 
 	/** Ask what was opened last; told says when it may be shown. */

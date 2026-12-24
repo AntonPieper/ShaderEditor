@@ -1077,4 +1077,35 @@
 	<plurals name="bar_warnings">
 		<item quantity="other">%d 個警告</item>
 	</plurals>
+	<string name="state_save">儲存狀態</string>
+	<string name="state_open">開啟狀態…</string>
+	<string name="state_saved">已儲存 %s</string>
+	<string name="state_in_example">範例無法變更</string>
+	<string name="state_no_place">無法在 %s 旁儲存內容</string>
+	<string name="state_phone_full">未儲存：手機儲存空間已滿</string>
+	<string name="state_not_saved">未儲存：%s</string>
+	<string name="state_not_running">未儲存：%s 沒有在執行</string>
+	<string name="state_before">之前</string>
+	<string name="state_unsaved">未儲存 · %s</string>
+	<string name="state_opened">已開啟 %s</string>
+	<string name="state_saved_from">%1$s，儲存自 %2$s</string>
+	<string name="state_not_from_title">不屬於此著色器</string>
+	<string name="state_not_from">「%1$s」儲存自 %2$s，無法在此執行。</string>
+	<string name="state_no_fit_title">%s 不相符</string>
+	<string name="state_unreadable_title">無法讀取 %s</string>
+	<string name="state_newer_title">由較新的版本儲存</string>
+	<string name="state_not_opened_title">無法開啟 %s</string>
+	<string name="state_not_kept">無法保留目前執行的內容，因此沒有開啟任何狀態。</string>
+	<string name="state_not_kept_full">手機儲存空間已滿，無法保留目前執行的內容。沒有開啟任何狀態。</string>
+	<string name="state_not_read">無法讀取該檔案。它可能已被移動或刪除。</string>
+	<string name="state_none">此檔案中沒有已儲存的著色器狀態。</string>
+	<string name="state_damaged">此狀態已損毀或不完整，無法開啟。</string>
+	<string name="state_newer">此狀態由較新版本的 Shader Editor 儲存。請更新應用程式後再開啟。</string>
+	<string name="state_too_large">此狀態對本裝置的記憶體來說太大。</string>
+	<string name="state_device">本裝置無法複製此著色器所記住的紋理。</string>
+	<string name="state_other_shader">此狀態來自另一個著色器，或此著色器的另一個版本：兩者在 %1$s 上不同。</string>
+	<string name="state_other_target">此狀態不相符：%1$s 儲存時為 %2$s，現在為 %3$s。</string>
+	<string name="state_overtaken">在此狀態開啟之前，已開啟了其他內容。</string>
+	<string name="state_no_shader">此著色器無法執行，因此無法開啟該狀態。</string>
+	<string name="state_started_anew">本裝置無法還原該狀態。著色器已重新開始。</string>
 </resources>
