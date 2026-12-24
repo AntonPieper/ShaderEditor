@@ -14,6 +14,7 @@ import org.eclipse.jgit.merge.MergeResult;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -24,6 +25,9 @@ import java.util.List;
  * takes a while.
  */
 final class Words {
+	// Of the three blocks together; above it nothing is said.
+	static final int LIMIT = 15_000;
+
 	/** The lines of a conflict's two sides. */
 	record Sides(List<String> ours, List<String> theirs) {
 	}
@@ -63,12 +67,15 @@ final class Words {
 				}
 			};
 
-	// The lines of the three files; base is null where there was none.
+	private record Conflict(List<String> ours, List<String> theirs,
+			List<String> base) {
+	}
+
+	// The lines of the three files; base has none where there was no file.
 	private final List<String> base;
 	private final List<String> ours;
 	private final List<String> theirs;
-	private final EditList oursEdits;
-	private final EditList theirsEdits;
+	private final List<Conflict> conflicts;
 	// Whether the file of both ends without a line break.
 	final boolean cut;
 
@@ -77,8 +84,7 @@ final class Words {
 		this.base = lines(base != null ? base : "");
 		this.ours = lines(ours);
 		this.theirs = lines(theirs);
-		oursEdits = diff(this.base, this.ours);
-		theirsEdits = diff(this.base, this.theirs);
+		conflicts = conflicts();
 		boolean was = cut(base != null ? base : "");
 		cut = cut(ours) != was ? cut(ours) : cut(theirs);
 	}
@@ -110,49 +116,68 @@ final class Words {
 		Items from = new Items(words(before));
 		Items left = new Items(words(sides.ours()));
 		Items right = new Items(words(sides.theirs()));
-		return new Reckoned(combine(from, left, right),
-				changed(from, left, sides.ours().size()),
-				changed(from, right, sides.theirs().size()));
+		// Where words repeat, the time grows with the square of their number.
+		if (from.size() + left.size() + right.size() > LIMIT) {
+			return Reckoned.NONE;
+		}
+		EditList ours = new HistogramDiff().diff(SAME, from, left);
+		EditList theirs = new HistogramDiff().diff(SAME, from, right);
+		return new Reckoned(mixes(from, ours, theirs)
+				? null
+				: combine(from, left, right),
+				changed(ours, left, from, sides.ours().size()),
+				changed(theirs, right, from, sides.theirs().size()));
 	}
 
-	// The lines of base that the sides stand for, or null where they are not
-	// found or could be one of several. A side that is not as its file has
-	// it, typed in or with no line, leaves it to the other one.
+
+	// The lines of base that the sides stand for: those of the conflict of
+	// the files that has them. A side that is in no lines of its file was
+	// typed in and leaves it to the other one; one typed to what stands there
+	// does not. null where there is none, or they could be one of several.
 	@Nullable
 	private List<String> before(List<String> left, List<String> right) {
-		List<int[]> a = places(ours, oursEdits, left);
-		List<int[]> b = places(theirs, theirsEdits, right);
+		boolean typedLeft = Collections.indexOfSubList(ours, left) < 0;
+		boolean typedRight = Collections.indexOfSubList(theirs, right) < 0;
+		if (typedLeft && typedRight) {
+			return null;
+		}
 		List<String> found = null;
-		for (int[] one : a.isEmpty() ? b : a) {
-			for (int[] other : a.isEmpty() || b.isEmpty()
-					? List.of(one)
-					: b) {
-				if (one[0] > other[1] || other[0] > one[1]) {
-					continue;
-				}
-				List<String> lines = base.subList(
-						Math.min(one[0], other[0]),
-						Math.max(one[1], other[1]));
-				if (found != null && !found.equals(lines)) {
+		for (Conflict conflict : conflicts) {
+			if ((typedLeft || conflict.ours().equals(left)) &&
+					(typedRight || conflict.theirs().equals(right))) {
+				if (found != null && !found.equals(conflict.base())) {
 					return null;
 				}
-				found = lines;
+				found = conflict.base();
 			}
 		}
 		return found;
 	}
 
-	// Where side stands in file, each as the lines of base there.
-	private static List<int[]> places(List<String> file, EditList edits,
-			List<String> side) {
-		List<int[]> places = new ArrayList<>();
-		for (int i = 0, n = side.size(); n > 0 && i + n <= file.size(); ++i) {
-			if (file.subList(i, i + n).equals(side)) {
-				places.add(new int[]{inBase(edits, i, false),
-						inBase(edits, i + n, true)});
+	// Those of the three files, as Git marks them; what it reckons the lines
+	// before them does not tell, so these are read off the changes.
+	private List<Conflict> conflicts() {
+		List<Conflict> conflicts = new ArrayList<>();
+		EditList one = diff(base, ours);
+		EditList other = diff(base, theirs);
+		MergeChunk first = null;
+		for (MergeChunk chunk : new MergeAlgorithm().merge(SAME,
+				new Items(base), new Items(ours), new Items(theirs))) {
+			switch (chunk.getConflictState()) {
+				case FIRST_CONFLICTING_RANGE -> first = chunk;
+				case NEXT_CONFLICTING_RANGE -> conflicts.add(new Conflict(
+						ours.subList(first.getBegin(), first.getEnd()),
+						theirs.subList(chunk.getBegin(), chunk.getEnd()),
+						base.subList(
+								Math.min(inBase(one, first.getBegin(), false),
+										inBase(other, chunk.getBegin(), false)),
+								Math.max(inBase(one, first.getEnd(), true),
+										inBase(other, chunk.getEnd(), true)))));
+				default -> {
+				}
 			}
 		}
-		return places;
+		return conflicts;
 	}
 
 	// The line of base at line of a side; an edit that reaches it is taken
@@ -182,12 +207,12 @@ final class Words {
 				boolean number = Character.isDigit(c) || c == '.' &&
 						end < line.length() &&
 						Character.isDigit(line.charAt(end));
-				if (number || Character.isUnicodeIdentifierStart(c) ||
-						c == '_') {
+				if (number) {
+					end = number(line, i);
+				} else if (Character.isUnicodeIdentifierStart(c) || c == '_') {
 					while (end < line.length() &&
-							(Character.isUnicodeIdentifierPart(
-									line.charAt(end)) ||
-									number && line.charAt(end) == '.')) {
+							Character.isUnicodeIdentifierPart(
+									line.charAt(end))) {
 						++end;
 					}
 				} else if (c == ' ' || c == '\t') {
@@ -201,6 +226,74 @@ final class Words {
 			words.add("\n");
 		}
 		return words;
+	}
+
+	// Behind the number that begins at start: its digits and point, its
+	// exponent with the sign, and its suffix.
+	private static int number(String line, int start) {
+		boolean hex = line.regionMatches(true, start, "0x", 0, 2);
+		int end = start + 1;
+		for (; end < line.length(); ++end) {
+			char c = line.charAt(end);
+			boolean sign = !hex && (c == '+' || c == '-') &&
+					(line.charAt(end - 1) == 'e' ||
+							line.charAt(end - 1) == 'E');
+			if (!sign && c != '.' && !Character.isLetterOrDigit(c)) {
+				break;
+			}
+		}
+		return end;
+	}
+
+	// Whether one side keeps no name and no number of a line that the other
+	// changes: the other's operator would end up in what it wrote instead.
+	private static boolean mixes(Items base, EditList ours, EditList theirs) {
+		boolean[] one = replaced(ours, base);
+		boolean[] other = replaced(theirs, base);
+		boolean names = false;
+		boolean keptOne = false;
+		boolean keptOther = false;
+		boolean changedOne = false;
+		boolean changedOther = false;
+		for (int i = 0; i < base.size(); ++i) {
+			String word = base.items.get(i);
+			changedOne |= one[i];
+			changedOther |= other[i];
+			if (word.equals("\n")) {
+				if (names && (!keptOne && changedOther ||
+						!keptOther && changedOne)) {
+					return true;
+				}
+				names = keptOne = keptOther = changedOne = changedOther = false;
+			} else if (name(word)) {
+				names = true;
+				keptOne |= !one[i];
+				keptOther |= !other[i];
+			}
+		}
+		return false;
+	}
+
+	// The words of base that edits take away, or add something before or
+	// between; whole lines added are of no line.
+	private static boolean[] replaced(EditList edits, Items base) {
+		boolean[] replaced = new boolean[base.size()];
+		for (Edit edit : edits) {
+			int at = edit.getBeginA();
+			Arrays.fill(replaced, at, edit.getEndA(), true);
+			if (edit.getLengthA() == 0 && at < base.size() &&
+					(at > 0 && !base.items.get(at - 1).equals("\n") ||
+							!base.items.get(at).equals("\n"))) {
+				replaced[at] = true;
+			}
+		}
+		return replaced;
+	}
+
+	private static boolean name(String word) {
+		int c = word.codePointAt(0);
+		return c == '_' || Character.isLetterOrDigit(c) ||
+				c == '.' && word.length() > 1;
 	}
 
 	@Nullable
@@ -226,9 +319,10 @@ final class Words {
 
 	// The words of side that are not of base, by line; none where no word
 	// of it is, as all of it is new then.
-	private static int[][] changed(Items base, Items side, int lines) {
+	private static int[][] changed(EditList edits, Items side, Items base,
+			int lines) {
 		boolean[] changed = new boolean[side.size()];
-		for (Edit edit : new HistogramDiff().diff(SAME, base, side)) {
+		for (Edit edit : edits) {
 			Arrays.fill(changed, edit.getBeginB(), edit.getEndB(), true);
 		}
 		boolean kept = false;

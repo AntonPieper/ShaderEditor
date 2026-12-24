@@ -88,6 +88,9 @@ final class Deciding {
 	@Nullable
 	private Words words;
 	private List<Object> wordsOf = List.of();
+	// Those of the file shown, or null: what reckons for another stops.
+	@Nullable
+	private volatile List<Object> wanted;
 	private final Map<Words.Sides, Words.Reckoned> known = new HashMap<>();
 	private boolean reckons;
 	// Of each conflict of read: its lines, and what is known of them.
@@ -132,6 +135,7 @@ final class Deciding {
 	private void leave() {
 		if (shows) {
 			shows = false;
+			wanted = null;
 			document.removeListener(listener);
 			code.setBands(null);
 		}
@@ -235,6 +239,7 @@ final class Deciding {
 				words = null;
 				known.clear();
 			}
+			wanted = wordsOf;
 			read = null;
 			shown = List.of();
 			show();
@@ -418,14 +423,14 @@ final class Deciding {
 	// What is known of the conflicts, and the rest asked for, off the main
 	// thread; what comes back is shown, and asks for what was typed since.
 	private void reckon() {
-		List<Words.Sides> wanted = new ArrayList<>();
+		List<Words.Sides> missing = new ArrayList<>();
 		for (int i = 0; i < reckoned.length; ++i) {
-			reckoned[i] = known.get(sides.get(i));
+			reckoned[i] = behindBom(i, known.get(sides.get(i)));
 			if (reckoned[i] == null) {
-				wanted.add(sides.get(i));
+				missing.add(sides.get(i));
 			}
 		}
-		if (wanted.isEmpty() || reckons) {
+		if (missing.isEmpty() || reckons) {
 			return;
 		}
 		reckons = true;
@@ -441,12 +446,15 @@ final class Deciding {
 				if (found == null) {
 					found = Merge.words(folder, file);
 				}
-				for (Words.Sides block : wanted) {
+				for (Words.Sides block : missing) {
+					if (!of.equals(wanted)) {
+						break;
+					}
 					results.put(block, found.reckon(block));
 				}
 			} catch (Repo.Failure | RuntimeException | OutOfMemoryError e) {
 				// Then nothing is said of them, and Both stays.
-				for (Words.Sides block : wanted) {
+				for (Words.Sides block : missing) {
 					results.put(block, Words.Reckoned.NONE);
 				}
 			}
@@ -470,6 +478,32 @@ final class Deciding {
 			show();
 			code.invalidate();
 		}
+	}
+
+	// A side is reckoned without the byte order mark that the text has before
+	// its first line, where the file had one.
+	@Nullable
+	private Words.Reckoned behindBom(int at, @Nullable Words.Reckoned of) {
+		if (of == null) {
+			return null;
+		}
+		Conflicts.Conflict c = conflicts.get(at);
+		return new Words.Reckoned(of.combined(),
+				behindBom(c.start() + 1, of.ours()),
+				behindBom(c.middle() + 1, of.theirs()));
+	}
+
+	private int[][] behindBom(int first, int[][] side) {
+		if (side.length == 0 || side[0] == null ||
+				!document.text().line(first).startsWith("\uFEFF")) {
+			return side;
+		}
+		int[][] moved = side.clone();
+		moved[0] = new int[side[0].length];
+		for (int i = 0; i < moved[0].length; ++i) {
+			moved[0][i] = side[0][i] + 1;
+		}
+		return moved;
 	}
 
 	// The words a side changed in line of the text shown, or null.
