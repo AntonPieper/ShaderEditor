@@ -105,9 +105,10 @@ public final class LibrarySettings implements PictureStore.Follower {
 	}
 
 	// The template is a file of the library's root. One that went into a
-	// folder is not it anymore.
+	// folder is not it anymore, one set aside not while it is.
 	private static ProjectPath root(ProjectPath template) {
-		return template != null && template.toString().indexOf('/') < 0
+		return template != null && template.toString().indexOf('/') < 0 &&
+				!Asides.is(template)
 				? template
 				: null;
 	}
@@ -239,17 +240,6 @@ public final class LibrarySettings implements PictureStore.Follower {
 		changed |= state.template != null &&
 				!state.template.equals(next.template);
 		return !changed || write(next);
-	}
-
-	@Override
-	public Runnable keep(ProjectPath path) {
-		float quality = quality(path);
-		int limit = frameRateLimit(path);
-		boolean template = path.equals(template());
-		return () -> {
-			adopt(Map.of(path, quality), template ? path : null);
-			setFrameRateLimit(path, limit);
-		};
 	}
 
 	// Returns whether a path moved or went.

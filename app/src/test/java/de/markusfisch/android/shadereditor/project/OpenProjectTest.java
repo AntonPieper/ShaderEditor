@@ -5121,7 +5121,7 @@ public class OpenProjectTest {
 
 		OpenProject.Undo undo = deleted(project, a);
 		assertFalse(new File(root, "a.glsl").exists());
-		assertTrue(undo.shown());
+		assertEquals(a, undo.shown());
 		assertEquals(new OpenProject.Restored(a),
 				restored(project, undo));
 

@@ -193,9 +193,12 @@ public final class SafProjectFiles implements ProjectStore {
 		List<Entry> entries = new ArrayList<>();
 		for (Document child : listChildren(key(segments, segments.length),
 				dir)) {
-			entries.add(new Entry(StoreProblem.nfc(child.name()), child.folder(),
-					child.folder() ? UNKNOWN : child.size(),
-					child.modified()));
+			if (!Asides.is(child.name())) {
+				entries.add(new Entry(StoreProblem.nfc(child.name()),
+						child.folder(),
+						child.folder() ? UNKNOWN : child.size(),
+						child.modified()));
+			}
 		}
 		return new Entries(entries);
 	}

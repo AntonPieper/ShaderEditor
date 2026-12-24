@@ -150,7 +150,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 			List<Entry> entries = new ArrayList<>();
 			for (String name : names(dir)) {
 				File file = new File(dir, name);
-				if (!isLink(file)) {
+				if (!Asides.is(name) && !isLink(file)) {
 					boolean isFolder = file.isDirectory();
 					long modified = file.lastModified();
 					entries.add(new Entry(StoreProblem.nfc(name), isFolder,

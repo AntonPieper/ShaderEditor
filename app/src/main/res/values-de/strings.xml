@@ -501,7 +501,8 @@
 	<string name="nav_run_this_file">Diese Datei ausführen</string>
 	<string name="nav_new_file_here">Neue Datei hier</string>
 	<string name="nav_cannot_duplicate">%1$s lässt sich nicht duplizieren: %2$s</string>
-	<string name="nav_delete_folder">Der ganze Inhalt wird mitgelöscht. Das lässt sich nicht rückgängig machen.</string>
+	<string name="nav_delete_folder">Der ganze Inhalt wird mitgelöscht.</string>
+	<string name="nav_delete_no_undo">Das lässt sich nicht rückgängig machen.</string>
 	<string name="nav_used_by">%s läuft und verwendet diese Datei.</string>
 	<string name="nav_read_by">Verwendet von %s</string>
 	<string name="nav_read_by_more">Verwendet von %1$s und %2$d weiteren</string>

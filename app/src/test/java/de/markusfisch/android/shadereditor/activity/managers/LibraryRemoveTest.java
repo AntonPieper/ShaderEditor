@@ -180,9 +180,9 @@ public class LibraryRemoveTest {
 		actions.remove(projects.libraryKey(), project, NOISE);
 		AlertDialog question = (AlertDialog) ShadowDialog.getLatestDialog();
 		View delete = question.getButton(DialogInterface.BUTTON_POSITIVE);
-		// A folder waits for what the question tells; the wallpaper is
-		// asked first.
 		until(delete::isEnabled);
+		// The wallpaper is asked first.
+		until(() -> message(question).contains("main.frag"));
 		return question;
 	}
 
@@ -213,16 +213,17 @@ public class LibraryRemoveTest {
 	}
 
 	@Test
-	public void itAsksNamingWhoIncludesItAndDeletesForGood() {
+	public void itAsksNamingWhoIncludesItAndDeletesItWithUndo() {
 		open();
 		AlertDialog question = asked();
 		String asked = message(question);
-		assertTrue(asked, asked.contains("cannot be undone") &&
+		assertFalse(asked, asked.contains("cannot be undone"));
+		assertTrue(asked,
 				asked.contains("line 1 of main.frag") &&
 				asked.contains("line 1 of glow.glsl"));
 		question.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
 		until(() -> changed[0]);
-		assertEquals(List.of(), told);
+		assertEquals(List.of("noise deleted"), told);
 		assertNull(read("Sun/lib/noise/noise.glsl"));
 		assertNull(read("Sun/lib/noise/.notes"));
 		assertNull(read("Sun/lib/noise/deep/more.glsl"));

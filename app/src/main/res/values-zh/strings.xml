@@ -473,7 +473,8 @@
 	<string name="nav_run_this_file">运行此文件</string>
 	<string name="nav_new_file_here">在此新建文件</string>
 	<string name="nav_cannot_duplicate">无法创建 %1$s 的副本：%2$s</string>
-	<string name="nav_delete_folder">其中的所有内容也会被删除。此操作无法撤销。</string>
+	<string name="nav_delete_folder">其中的所有内容也会被删除。</string>
+	<string name="nav_delete_no_undo">此操作无法撤销。</string>
 	<string name="nav_used_by">正在运行的 %s 使用此文件。</string>
 	<string name="nav_read_by">被 %s 使用</string>
 	<string name="nav_read_by_more">被 %1$s 及另外 %2$d 个使用</string>

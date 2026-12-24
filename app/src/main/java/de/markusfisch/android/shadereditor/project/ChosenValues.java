@@ -252,19 +252,6 @@ public final class ChosenValues implements PictureStore.Follower {
 		});
 	}
 
-	@Override
-	public Runnable keep(ProjectPath path) {
-		Map<Place, Value> kept = new LinkedHashMap<>();
-		try {
-			kept.putAll(read());
-			remove(kept, place -> !place.shader().equals(path) &&
-					!place.file().equals(path));
-		} catch (IOException e) {
-			// Nothing comes back of what cannot be read.
-		}
-		return () -> change(state -> state.putAll(kept));
-	}
-
 	private interface Which {
 		boolean is(Place place);
 	}

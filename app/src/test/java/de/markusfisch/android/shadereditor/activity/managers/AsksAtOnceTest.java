@@ -24,11 +24,13 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
+import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -57,6 +59,7 @@ public class AsksAtOnceTest {
 	public final Screens screens = new Screens();
 
 	private final CountDownLatch held = new CountDownLatch(1);
+	private ActivityController<MainActivity> controller;
 	private Projects projects;
 	private NavigationDrawer drawer;
 	private FolderActions actions;
@@ -65,7 +68,7 @@ public class AsksAtOnceTest {
 
 	@Before
 	public void open() {
-		var controller = screens.build(MainActivity.class).setup();
+		controller = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(controller);
 		Object screen = ReflectionHelpers.getField(controller.get(), "screen");
 		drawer = ReflectionHelpers.getField(screen, "drawer");
@@ -136,19 +139,119 @@ public class AsksAtOnceTest {
 	}
 
 	@Test(timeout = 60000)
-	public void aFolderWaitsUntilWhoUsesItIsTold() {
+	public void aFolderMayBeDeletedBeforeWhoUsesItIsTold() {
 		drawer.delete(key, project, path("Sun"));
 		AlertDialog question = latest();
 		hold();
 		View delete = question.getButton(DialogInterface.BUTTON_POSITIVE);
-		main().idle();
-		assertFalse(delete.isEnabled());
-		assertTrue(question.getButton(DialogInterface.BUTTON_NEGATIVE)
-				.isEnabled());
-
-		held.countDown();
-
 		until(delete::isEnabled);
+		held.countDown();
+		assertFalse(said(question).contains("cannot be undone"));
+	}
+
+	// Its folder cannot be written: nothing in it can be renamed.
+	@Test(timeout = 60000)
+	public void whatHasNoUndoWaitsUntilWhoUsesItIsTold() {
+		write("Sun/in/deep.glsl", "float deep;\n");
+		File sun = new File(root(), "Sun");
+		assertTrue(sun.setWritable(false));
+		try {
+			drawer.delete(key, project, path("Sun/in"));
+			AlertDialog question = latest();
+			hold();
+			View delete = question.getButton(DialogInterface.BUTTON_POSITIVE);
+			until(() -> said(question).contains("cannot be undone"));
+			assertFalse(delete.isEnabled());
+
+			held.countDown();
+
+			until(delete::isEnabled);
+		} finally {
+			assertTrue(sun.setWritable(true));
+		}
+	}
+
+	@Test(timeout = 60000)
+	public void undoOfAFolderOutlivesATurn() {
+		deleteSun();
+
+		controller.recreate();
+		until(() -> undo() != null);
+		undo().performClick();
+
+		awaitStored("Sun/common.glsl", true);
+		assertEquals(List.of(), aside());
+	}
+
+	@Test(timeout = 60000)
+	public void aSecondDeletionEndsTheUndoOfTheFirst() {
+		write("Moon/x.glsl", "float x;\n");
+		deleteSun();
+		drawer.delete(key, project, path("Moon"));
+		confirm();
+		until(() -> read("Moon/x.glsl") == null);
+
+		until(() -> undo() != null && aside().size() == 1);
+		undo().performClick();
+
+		awaitStored("Moon/x.glsl", true);
+		assertNull(read("Sun/common.glsl"));
+	}
+
+	@Test(timeout = 60000)
+	public void theScreenLeftForGoodEndsTheUndo() {
+		deleteSun();
+
+		controller.pause().stop().destroy();
+
+		until(() -> aside().isEmpty());
+		assertNull(read("Sun/common.glsl"));
+	}
+
+	private void deleteSun() {
+		drawer.delete(key, project, path("Sun"));
+		confirm();
+		until(() -> undo() != null);
+		assertNull(read("Sun/common.glsl"));
+		assertEquals(1, aside().size());
+	}
+
+	private void confirm() {
+		View delete = latest().getButton(DialogInterface.BUTTON_POSITIVE);
+		until(delete::isEnabled);
+		delete.performClick();
+	}
+
+	// The button of the message shown, or null.
+	@Nullable
+	private View undo() {
+		for (View root : ReflectionHelpers.<List<View>>getField(
+				ReflectionHelpers.callStaticMethod(ReflectionHelpers.loadClass(
+						getClass().getClassLoader(),
+						"android.view.WindowManagerGlobal"), "getInstance"),
+				"mViews")) {
+			View action = root.findViewById(
+					com.google.android.material.R.id.snackbar_action);
+			if (action != null && action.isShown()) {
+				return action;
+			}
+		}
+		return null;
+	}
+
+	private File root() {
+		return new File(ReflectionHelpers.<File>callInstanceMethod(
+				projects.library(), "folder").getPath());
+	}
+
+	private List<String> aside() {
+		List<String> aside = new ArrayList<>();
+		for (String name : root().list()) {
+			if (name.startsWith(".shadereditor-deleted-")) {
+				aside.add(name);
+			}
+		}
+		return aside;
 	}
 
 	@Test(timeout = 60000)

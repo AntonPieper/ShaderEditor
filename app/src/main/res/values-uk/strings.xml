@@ -519,7 +519,8 @@
 	<string name="nav_run_this_file">Запустити цей файл</string>
 	<string name="nav_new_file_here">Новий файл тут</string>
 	<string name="nav_cannot_duplicate">Не вдалося дублювати %1$s: %2$s</string>
-	<string name="nav_delete_folder">Усе, що в ній, теж буде видалено. Це не можна скасувати.</string>
+	<string name="nav_delete_folder">Усе, що в ній, теж буде видалено.</string>
+	<string name="nav_delete_no_undo">Це не можна скасувати.</string>
 	<string name="nav_used_by">%s зараз працює й використовує цей файл.</string>
 	<string name="nav_read_by">Використовується в %s</string>
 	<string name="nav_read_by_more">Використовується в %1$s та ще в %2$d</string>
