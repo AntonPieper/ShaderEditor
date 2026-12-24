@@ -35,11 +35,15 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.widget.ImageViewCompat;
 import androidx.core.widget.TextViewCompat;
+import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.ListUpdateCallback;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.color.MaterialColors;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -64,6 +68,7 @@ import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.navigation.Tiles;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
+import de.markusfisch.android.shadereditor.widget.FixedPicture;
 import de.markusfisch.android.shadereditor.widget.HeldPictures;
 import de.markusfisch.android.shadereditor.widget.TilePlace;
 
@@ -123,6 +128,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private static final int TILE = 5;
 	private static final int PLACE = 6;
 
+	// The line that says there is nothing.
+	private static final Object NOTHING = new Object();
+	// What of a line that stays is new: its pictures alone, more than
+	// that, or a notice that what was awaited has ended.
+	private static final Object PICTURES = new Object();
+	private static final Object WORDS = new Object();
+	private static final Object ENDED = new Object();
+
 	// Where pictures are decoded, one after the other.
 	private static final Executor DECODER = Executors.newSingleThreadExecutor(
 			job -> {
@@ -151,6 +164,13 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private int noticeAt;
 	@Nullable
 	private String query;
+	// What the rows are of, and whether those set next are told anew, as
+	// they are of something else or drawn in another way.
+	@Nullable
+	private Object of;
+	private boolean anew = true;
+	@Nullable
+	private RecyclerView list;
 
 	public NavigationAdapter(@NonNull LruCache<Decoded, Bitmap> bitmaps,
 			@NonNull Listener listener) {
@@ -182,6 +202,17 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	/** Takes what reads the images rows stand for. */
 	public void setImages(@Nullable Images images) {
 		this.images = images;
+	}
+
+	@Override
+	public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
+		list = recyclerView;
+	}
+
+	@Override
+	public void onDetachedFromRecyclerView(
+			@NonNull RecyclerView recyclerView) {
+		list = null;
 	}
 
 	@Override
@@ -217,8 +248,18 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	public void setTiles(boolean tiles) {
 		if (this.tiles != tiles) {
 			this.tiles = tiles;
-			// Set anew, though they may be the same.
-			items = List.of();
+			anew = true;
+		}
+	}
+
+	/**
+	 * Takes what the items set next are of: those of the same are told only
+	 * where they differ, others all anew.
+	 */
+	public void setOf(@NonNull Object of) {
+		if (!of.equals(this.of)) {
+			this.of = of;
+			anew = true;
 		}
 	}
 
@@ -229,15 +270,21 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 	/** Takes what the order is called where it can be chosen, or null. */
 	public void setOrder(@Nullable String order) {
+		anew |= !Objects.equals(order, this.order);
 		this.order = order;
 	}
 
 	/** Takes what the words of the rows set next were found by, or null. */
 	public void setQuery(@Nullable String query) {
+		anew |= !Objects.equals(query, this.query);
 		this.query = query;
 	}
 
 	/**
+	 * Lines that are there already are kept, with their views, and told only
+	 * where they differ: so the list stays where it is scrolled to, and the
+	 * focus of keys and of a screen reader on its line.
+	 *
 	 * @param empty  whether to say that there is nothing, when there is
 	 *               nothing to show and no notice
 	 * @param notice what stands under the rows shown, or null
@@ -247,22 +294,107 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		if (tiles) {
 			items = Tiles.arrange(items);
 		}
-		// Only the notice is another: its row stays where it is, and so
-		// does a screen reader's focus on it.
-		boolean stays = this.notice != null && notice != null &&
-				!notice.equals(this.notice) && items.equals(this.items);
-		boolean ended = stays && (this.notice.kind() == Notice.Kind.READING ||
-				notice.kind() == Notice.Kind.SEARCH_STOPPED);
+		List<Object> was = lines();
+		long[] wasIds = ids;
+		boolean awaited = this.notice != null && notice != null &&
+				(this.notice.kind() == Notice.Kind.READING ||
+						notice.kind() == Notice.Kind.SEARCH_STOPPED);
 		this.items = items;
 		this.notice = notice;
 		noticeAt = noticeAt(items);
 		this.empty = empty && items.isEmpty() && notice == null;
 		ids = ids();
-		if (stays) {
-			// A payload keeps the view.
-			notifyItemChanged(noticeAt, ended);
-		} else {
+		if (anew) {
+			anew = false;
 			notifyDataSetChanged();
+		} else {
+			tell(wasIds, was, awaited);
+		}
+	}
+
+	// What stands in each line.
+	@NonNull
+	private List<Object> lines() {
+		List<Object> lines = new ArrayList<>(getItemCount());
+		for (int i = 0; i < getItemCount(); ++i) {
+			lines.add(empty
+					? NOTHING
+					: notice != null && i == noticeAt ? notice : item(i));
+		}
+		return lines;
+	}
+
+	private void tell(@NonNull long[] wasIds, @NonNull List<Object> was,
+			boolean awaited) {
+		List<Object> now = lines();
+		boolean moved = !Arrays.equals(wasIds, ids);
+		if (!moved && was.equals(now)) {
+			return;
+		}
+		// Whether the top is what is seen: rows that come there are too.
+		boolean top = moved && list != null && !list.isLayoutRequested() &&
+				list.getChildCount() > 0 && !list.canScrollVertically(-1);
+		DiffUtil.calculateDiff(new DiffUtil.Callback() {
+			@Override
+			public int getOldListSize() {
+				return wasIds.length;
+			}
+
+			@Override
+			public int getNewListSize() {
+				return ids.length;
+			}
+
+			@Override
+			public boolean areItemsTheSame(int from, int to) {
+				return wasIds[from] == ids[to];
+			}
+
+			@Override
+			public boolean areContentsTheSame(int from, int to) {
+				return was.get(from).equals(now.get(to));
+			}
+
+			@Override
+			public Object getChangePayload(int from, int to) {
+				if (now.get(to) instanceof Notice) {
+					return awaited ? ENDED : WORDS;
+				}
+				return getItemViewType(to) == TILE &&
+						was.get(from) instanceof Item before &&
+						now.get(to) instanceof Item after &&
+						before.unpictured().equals(after.unpictured())
+						? PICTURES
+						: WORDS;
+			}
+		}).dispatchUpdatesTo(new ListUpdateCallback() {
+			@Override
+			public void onInserted(int position, int count) {
+				notifyItemRangeInserted(position, count);
+			}
+
+			@Override
+			public void onRemoved(int position, int count) {
+				notifyItemRangeRemoved(position, count);
+			}
+
+			@Override
+			public void onMoved(int from, int to) {
+				notifyItemMoved(from, to);
+			}
+
+			@Override
+			public void onChanged(int position, int count, Object payload) {
+				// With a payload a line keeps its view.
+				notifyItemRangeChanged(position, count, payload);
+			}
+		});
+		if (moved && list != null) {
+			// Where a tile stands in its line may be another now.
+			list.invalidateItemDecorations();
+			if (top) {
+				list.scrollToPosition(0);
+			}
 		}
 	}
 
@@ -391,8 +523,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	@Override
 	public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder,
 			int position, @NonNull List<Object> payloads) {
+		if (holder instanceof RowHolder row && !payloads.isEmpty() &&
+				payloads.size() == Collections.frequency(payloads, PICTURES)) {
+			row.item = item(position);
+			row.arrived();
+			return;
+		}
 		onBindViewHolder(holder, position);
-		if (payloads.contains(true) &&
+		if (payloads.contains(ENDED) &&
 				holder instanceof NoticeHolder noticeHolder) {
 			// Once the list has the row back: while it is bound it has no
 			// parent, and what it says then reaches nobody.
@@ -410,13 +548,13 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		} else if (holder instanceof RowHolder rowHolder) {
 			rowHolder.bind(item(position));
 		} else if (holder instanceof HeadingHolder headingHolder) {
-			headingHolder.bind(items.get(position));
+			headingHolder.bind(item(position));
 		} else if (holder instanceof IntroHolder introHolder) {
-			introHolder.text.setText(items.get(position).heading());
-			introHolder.read.setText(item(position).tap() == Tap.COMPARE
+			Item intro = item(position);
+			introHolder.text.setText(intro.heading());
+			introHolder.read.setText(intro.tap() == Tap.COMPARE
 					? R.string.library_compare : R.string.nav_read_readme);
-			introHolder.read.setOnClickListener(v ->
-					listener.onTap(items.get(position)));
+			introHolder.read.setOnClickListener(v -> listener.onTap(intro));
 		}
 	}
 
@@ -466,7 +604,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		for (Map.Entry<RowHolder, List<Decoded>> waits : wanted.entrySet()) {
 			if (waits.getValue().contains(picture)) {
 				RowHolder row = waits.getKey();
-				row.bind(row.item);
+				row.arrived();
 			}
 		}
 	}
@@ -913,6 +1051,19 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			kept.setVisibility(visibleIf(item, Row.Mark.KEPT));
 		}
 
+		// A picture of it came. A tile takes that alone: words set again are
+		// laid out again, and so is the list around them. A row may say
+		// more with its picture, and is bound anew.
+		private void arrived() {
+			if (place == null) {
+				bind(item);
+				return;
+			}
+			((FixedPicture) picture).change(() ->
+					bindPicture(item, item.row().picture()));
+			speak(item, item.row(), item.row().detail());
+		}
+
 		// The whole name under the picture, and a folder's line under it.
 		// Read as one thing in the order of a row, wherever the marks are.
 		private void bindTile(@NonNull TilePlace place, @NonNull Item item,
@@ -1119,7 +1270,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				if (bitmap == null) {
 					images.want(row, () -> {
 						if (this.item == item) {
-							bind(item);
+							arrived();
 						}
 					});
 				} else {
@@ -1237,7 +1388,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						images != null) {
 					images.want(file, () -> {
 						if (this.item == item) {
-							bind(item);
+							arrived();
 						}
 					});
 				}
