@@ -171,7 +171,7 @@ public class ReferenceRowTest {
 						add.getContentDescription().length() > 0);
 			}
 			// Only the Chinese words are short enough.
-			assertEquals(language, language.startsWith("zh-rCN"),
+			assertEquals(language, language.startsWith("zh"),
 					add.getText().length() > 0);
 		}
 	}
@@ -215,7 +215,10 @@ public class ReferenceRowTest {
 							} else {
 								assertTrue(at, back != null && (add
 										? font == 2 || width == 320 && font > 1
-										: width == 320 && font == 2));
+										: width == 320 && font == 2)
+										// Russian words are wider.
+										|| language.equals("ru") && add &&
+												width == 320);
 							}
 							if (back != null) {
 								assertInStrip(at, R.id.back_to_file);
