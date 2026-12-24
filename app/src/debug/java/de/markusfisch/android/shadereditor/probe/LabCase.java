@@ -358,7 +358,10 @@ class LabCase implements AutoCloseable {
 			case "RG16F" -> GLES30.GL_RG16F;
 			case "R32UI" -> GLES30.GL_R32UI;
 			case "R8UI" -> GLES30.GL_R8UI;
+			case "RGBA8UI" -> GLES30.GL_RGBA8UI;
 			case "RG32UI" -> GLES30.GL_RG32UI;
+			case "R32F" -> GLES30.GL_R32F;
+			case "RG32F" -> GLES30.GL_RG32F;
 			case "RGBA8" -> GLES30.GL_RGBA8;
 			default -> throw new IllegalStateException("format " + f);
 		};
@@ -366,12 +369,13 @@ class LabCase implements AutoCloseable {
 
 	private static int layout(String f) {
 		return switch (f) {
-			case "RGBA32UI", "RGBA16UI" -> GLES30.GL_RGBA_INTEGER;
+			case "RGBA32UI", "RGBA16UI", "RGBA8UI" -> GLES30.GL_RGBA_INTEGER;
 			case "RGBA32I" -> GLES30.GL_RGBA_INTEGER;
 			case "R32UI" -> GLES30.GL_RED_INTEGER;
 			case "R8UI" -> GLES30.GL_RED_INTEGER;
 			case "RG32UI" -> GLES30.GL_RG_INTEGER;
-			case "RG16F" -> GLES30.GL_RG;
+			case "RG16F", "RG32F" -> GLES30.GL_RG;
+			case "R32F" -> GLES30.GL_RED;
 			default -> GLES20.GL_RGBA;
 		};
 	}
@@ -381,15 +385,15 @@ class LabCase implements AutoCloseable {
 			case "RGBA32UI", "R32UI", "RG32UI" -> GLES20.GL_UNSIGNED_INT;
 			case "RGBA32I" -> GLES20.GL_INT;
 			case "RGBA16UI" -> GLES20.GL_UNSIGNED_SHORT;
-			case "RGBA8", "R8UI" -> GLES20.GL_UNSIGNED_BYTE;
+			case "RGBA8", "R8UI", "RGBA8UI" -> GLES20.GL_UNSIGNED_BYTE;
 			default -> GLES20.GL_FLOAT;
 		};
 	}
 
 	private static int bytes(String f) {
 		return switch (f) {
-			case "R32UI", "RGBA8" -> 4;
-			case "RG32UI", "RG16F", "RGBA16UI" -> 8;
+			case "R32UI", "R32F", "RGBA8", "RGBA8UI" -> 4;
+			case "RG32UI", "RG32F", "RG16F", "RGBA16UI" -> 8;
 			case "R8UI" -> 1;
 			default -> 16;
 		};
