@@ -7,6 +7,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
+import android.app.Application;
 import android.os.Bundle;
 import android.os.Looper;
 import android.view.View;
@@ -25,6 +27,7 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
+import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.io.File;
 import java.io.IOException;
@@ -43,6 +46,7 @@ import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
+import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -277,6 +281,109 @@ public class TurnKeepsFileTest {
 		assertTrue(file().isModified());
 	}
 
+	// The folder of a tap that a turn cut was open already, its file not.
+	@Test
+	public void aTapCutByATurnLeavesTheOpenFileToTheNextStart()
+			throws Exception {
+		String library = files().key();
+		String other = otherFolder();
+		open(other, "theirs.frag");
+		// A start passes over a folder of the app's own with no unsaved text.
+		document().replace(0, 0, Text.of("// typed\n"));
+		open(library, "main.frag");
+		work();
+		ProjectHolds holds = field(library(), "holds");
+		assertNull(holds.held(other));
+		files().open(other, ProjectPath.parse("theirs.frag").value(), false);
+		for (int i = 0; i < 500 && holds.held(other) == null; ++i) {
+			storage().submit(() -> {
+			}).get();
+			Shadows.shadowOf(Looper.getMainLooper()).runOneTask();
+		}
+		assertTrue(holds.held(other) != null);
+		assertEquals("main.frag", file().getPath().toString());
+		hold();
+		screen.recreate();
+		letGo();
+		work();
+		assertEquals(library, files().key());
+		assertEquals("main.frag", file().getPath().toString());
+		screen.pause().stop().destroy();
+		work();
+		screen = screens.build(MainActivity.class).setup();
+		until(() -> file() != null);
+		work();
+		assertEquals("main.frag", file().getPath().toString());
+	}
+
+	// Android saves a screen as it stops, and not again when it is turned
+	// while stopped: what came meanwhile is newer than what it saved.
+	@Test
+	@Config(sdk = 35)
+	public void aFileThatCameAfterTheStopHasNothingOfTheOneBefore()
+			throws IOException {
+		write(new File(folder, "a.md"), "# A\n");
+		write(new File(folder, "b.md"), "# B\n");
+		String key = files().key();
+		open("a.md");
+		Bundle from = new Bundle();
+		from.putString("page_key", key);
+		from.putString("page_path", "a.md");
+		tap("b.md", from);
+		until(() -> file().getPath().toString().equals("b.md"));
+		work();
+		assertFalse(editor().isCodeVisible());
+		assertFalse(wayBack().isEmpty());
+		hold();
+		tap("main.frag", null);
+		Bundle saved = new Bundle();
+		screen.pause().stop().saveInstanceState(saved);
+		letGo();
+		work();
+		assertEquals("main.frag", file().getPath().toString());
+		assertTrue(editor().isCodeVisible());
+		// As recreate(), but with the older state.
+		var app = RuntimeEnvironment.getApplication();
+		var older = new OlderState(saved);
+		app.registerActivityLifecycleCallbacks(older);
+		screen.recreate();
+		app.unregisterActivityLifecycleCallbacks(older);
+		work();
+		assertEquals("main.frag", file().getPath().toString());
+		assertTrue(editor().isCodeVisible());
+		assertTrue(wayBack().isEmpty());
+	}
+
+	private Back<?> wayBack() {
+		return field(library(), "back");
+	}
+
+	// As a link of the page from does, or the drawer without one.
+	private void tap(String name, Bundle from) {
+		ReflectionHelpers.callInstanceMethod(library(), "openFile",
+				ClassParameter.from(String.class, files().key()),
+				ClassParameter.from(ProjectPath.class,
+						ProjectPath.parse(name).value()),
+				ClassParameter.from(boolean.class, false),
+				ClassParameter.from(Bundle.class, from),
+				ClassParameter.from(OpenedFrom.class, null));
+	}
+
+	private String otherFolder() throws IOException {
+		File dir = new File(RuntimeEnvironment.getApplication()
+				.getExternalFilesDir(null), "elsewhere");
+		dir.mkdirs();
+		write(new File(dir, "theirs.frag"), CODE);
+		Projects.Opened[] got = {null};
+		new Projects(RuntimeEnvironment.getApplication()).openDirectory(dir,
+				opened -> got[0] = opened);
+		until(() -> got[0] != null);
+		String id = got[0].project().id();
+		got[0].project().close();
+		work();
+		return id;
+	}
+
 	private void assertShows(Document document) {
 		assertSame(file(), library().open());
 		assertSame(document, document());
@@ -374,9 +481,14 @@ public class TurnKeepsFileTest {
 	}
 
 	private void open(String name) {
+		open(files().key(), name);
+	}
+
+	private void open(String key, String name) {
 		ProjectPath path = ProjectPath.parse(name).value();
-		files().open(files().key(), path, false);
-		until(() -> path.equals(file().getPath()));
+		files().open(key, path, false);
+		until(() -> key.equals(files().key()) &&
+				path.equals(file().getPath()));
 	}
 
 	private File onDisk() {
@@ -390,5 +502,43 @@ public class TurnKeepsFileTest {
 
 	private static void write(File file, String text) throws IOException {
 		Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private record OlderState(Bundle saved)
+			implements Application.ActivityLifecycleCallbacks {
+		@Override
+		public void onActivityPostSaveInstanceState(Activity activity,
+				Bundle state) {
+			state.clear();
+			state.putAll(saved);
+		}
+
+		@Override
+		public void onActivityCreated(Activity activity, Bundle state) {
+		}
+
+		@Override
+		public void onActivityStarted(Activity activity) {
+		}
+
+		@Override
+		public void onActivityResumed(Activity activity) {
+		}
+
+		@Override
+		public void onActivityPaused(Activity activity) {
+		}
+
+		@Override
+		public void onActivityStopped(Activity activity) {
+		}
+
+		@Override
+		public void onActivitySaveInstanceState(Activity activity, Bundle state) {
+		}
+
+		@Override
+		public void onActivityDestroyed(Activity activity) {
+		}
 	}
 }

@@ -386,7 +386,8 @@ public final class ProjectFileManager {
 			// what takes the memory until this one is shown.
 			memory.open(key, path.toString(), Integer.MAX_VALUE);
 		}
-		holds.open(key, opened -> {
+		// Counts as the folder open last once its file shows.
+		holds.look(key, opened -> {
 			OpenProject project = opened.project();
 			if (project == null) {
 				failed(ask, path, opened.problem(), failed);
@@ -463,6 +464,7 @@ public final class ProjectFileManager {
 				() -> holds.projects().isLibrary(key), listener);
 		shown.setQuality(quality);
 		file = shown;
+		project.remember();
 		noteOpen();
 		heard = last(project.events(0));
 		project.setListener(ContextCompat.getMainExecutor(activity),
