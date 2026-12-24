@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import de.markusfisch.android.shadereditor.editor.Room;
+import de.markusfisch.android.shadereditor.git.GitFeature;
 
 
 /**
@@ -222,6 +223,26 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		} catch (IOException e) {
 			return refused(e);
 		}
+	}
+
+	@Override
+	public String undecided(ProjectPath path) {
+		return GitFeature.undecided(root, path);
+	}
+
+	@Override
+	public boolean endsWithCr(ProjectPath path) throws IOException {
+		LineEnds ends = new LineEnds();
+		File file = find(path);
+		if (file != null) {
+			try (InputStream in = new FileInputStream(file)) {
+				byte[] buffer = new byte[8192];
+				for (int n; (n = in.read(buffer)) > -1; ) {
+					ends.write(buffer, 0, n);
+				}
+			}
+		}
+		return ends.withCr();
 	}
 
 	@Override

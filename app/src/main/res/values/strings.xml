@@ -1132,6 +1132,13 @@
 		<item quantity="one">%d stays: it has your changes.</item>
 		<item quantity="other">%d stay: they have your changes.</item>
 	</plurals>
+	<string name="first_steps">First steps</string>
+	<string name="first_steps_intro">This code paints the picture\nbehind it, dot by dot.</string>
+	<string name="first_steps_play">Tap %1$s below, then\nstroke the rings: they bend.</string>
+	<string name="first_steps_tune">Tap the %1$s after RINGS,\nthen %2$s and drag\nsideways: more or fewer rings.</string>
+	<string name="first_steps_wallpaper">Tap %1$s below,\nthen %2$s and confirm:\nit is your phone\'s background.</string>
+	<string name="first_steps_rings">Rings</string>
+	<string name="first_steps_size">Size</string>
 	<string name="bar_fails">Fails</string>
 	<string name="resolution">Resolution</string>
 	<string name="sheet_files">Files</string>

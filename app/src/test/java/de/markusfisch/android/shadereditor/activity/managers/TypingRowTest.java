@@ -142,7 +142,8 @@ public class TypingRowTest {
 				int key = signWidth();
 				for (State state : State.values()) {
 					state.go(this);
-					frame();
+					// The strip has them a thread later.
+					until(() -> words() == (state == State.WORD));
 					String what = at + state;
 					assertFits(what);
 					assertEquals(what, scroll, code().getScrollY());
@@ -240,7 +241,8 @@ public class TypingRowTest {
 				ReflectionHelpers.<LineMarks>getField(editor, "marks")
 						.placeSemicolon("\tfloat a = 1.0".length());
 				at.caret(EMPTY);
-				at.until(() -> at.shows(R.id.insert_semicolon));
+				at.until(() -> at.shows(R.id.insert_semicolon) &&
+						!at.words());
 			}
 		},
 		DEFINITION {
@@ -249,7 +251,8 @@ public class TypingRowTest {
 				at.type("");
 				at.caret(TEXT.indexOf("glow(uv") + 2);
 				at.settle();
-				at.until(() -> at.shows(R.id.name_action));
+				at.until(() -> at.shows(R.id.name_action) &&
+						!at.words());
 			}
 		},
 		NUMBER {
@@ -258,7 +261,8 @@ public class TypingRowTest {
 				at.type("");
 				at.caret(TEXT.indexOf("0.5") + 1);
 				at.settle();
-				at.until(() -> at.shows(R.id.tune));
+				at.until(() -> at.shows(R.id.tune) &&
+						!at.words());
 			}
 		};
 

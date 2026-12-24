@@ -53,6 +53,8 @@ final class BarFoot implements FullScreenBar {
 	private boolean shownAlone;
 	private boolean hinted;
 	private boolean undrawn;
+	// As the last layout had it.
+	private boolean covered;
 
 	BarFoot(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editorFragment,
@@ -129,8 +131,8 @@ final class BarFoot implements FullScreenBar {
 		return room.getVisibility() == View.VISIBLE && !covered();
 	}
 
-	// By something that lies over the code and the place of the bar.
-	private boolean covered() {
+	/** By something that lies over the code and the place of the bar. */
+	boolean covered() {
 		return tuning || adjusting || passes;
 	}
 
@@ -141,6 +143,11 @@ final class BarFoot implements FullScreenBar {
 
 	/** Show at the foot what belongs there now. */
 	void update() {
+		if (covered != covered()) {
+			// Hiding the bar is no layout, by which others at the foot go.
+			covered = covered();
+			layout.requestLayout();
+		}
 		boolean alone = fullScreen != null && fullScreen.isActive();
 		boolean keyboard = SoftKeyboard.takesRoom(layout);
 		keys.setOver(covered());

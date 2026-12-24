@@ -1209,6 +1209,13 @@
 		<item>7 символів</item>
 		<item>8 символів</item>
 	</string-array>
+	<string name="first_steps">Перші кроки</string>
+	<string name="first_steps_intro">Цей код малює картинку під ним,\nточка за точкою.</string>
+	<string name="first_steps_play">Торкніть %1$s унизу: палець\nгнутиме кільця.</string>
+	<string name="first_steps_tune">Торкніться %1$s після RINGS,\nпотім %2$s і тягніть\nвбік: кілець більше чи менше.</string>
+	<string name="first_steps_wallpaper">Торкніться внизу\n%1$s,\nпотім %2$s і\nпідтвердіть: це ваші шпалери.</string>
+	<string name="first_steps_rings">Кільця</string>
+	<string name="first_steps_size">Розмір</string>
 	<string name="bar_fails">Помилка</string>
 	<string name="resolution">Роздільність</string>
 	<string name="sheet_files">Файли</string>
