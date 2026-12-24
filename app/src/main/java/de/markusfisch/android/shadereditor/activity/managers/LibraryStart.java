@@ -44,9 +44,6 @@ public final class LibraryStart {
 		/** The move found shaders to move; say so until it is done. */
 		void onMoving();
 
-		/** The code starts hidden, or not: see {@link Projects#codeHidden}. */
-		void onEye(boolean hidden);
-
 		/** The library is open, as the session key. */
 		void onLibrary(@NonNull String key);
 
@@ -263,7 +260,6 @@ public final class LibraryStart {
 		Set<ProjectPath> unsaved = project.unsaved();
 		try {
 			listing.execute(() -> {
-				boolean hidden = projects.codeHidden();
 				Projects.Shown last = library ? null : projects.lastShown();
 				boolean other = last != null && !key.equals(last.id());
 				ProjectPath own = last != null && !other ? last.path() : shown;
@@ -276,7 +272,6 @@ public final class LibraryStart {
 					if (destroyed) {
 						return;
 					}
-					listener.onEye(hidden);
 					if (other) {
 						listener.onShow(last.id(), last.path(), last.single(),
 								true);

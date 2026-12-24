@@ -49,7 +49,10 @@ public class MainMenuManager {
 
 		void onDeleteShader();
 
-		/** Whether a picture runs behind the code, to take alone. */
+		/**
+		 * Whether a picture runs behind the code, to take alone, and the
+		 * toolbar has no button for it.
+		 */
 		boolean canFullScreen();
 
 		void onFullScreen();
