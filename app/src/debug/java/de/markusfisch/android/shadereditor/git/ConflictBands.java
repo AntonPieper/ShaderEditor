@@ -66,6 +66,14 @@ final class ConflictBands implements CodeView.Bands {
 	}
 
 	@Override
+	public int next(int line) {
+		Conflicts now = conflicts.get();
+		int next = now.next(line);
+		return next == now.count() ? -1
+				: Math.max(line, now.get(next).start());
+	}
+
+	@Override
 	public void draw(@NonNull Canvas canvas, int line, boolean band,
 			float left, float top, float right, float height) {
 		Conflicts.Role role = conflicts.get().role(line);

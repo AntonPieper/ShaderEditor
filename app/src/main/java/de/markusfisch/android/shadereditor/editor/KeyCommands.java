@@ -212,16 +212,7 @@ public final class KeyCommands {
 			start = 0;
 			end = document.text().length();
 		}
-		document.beginBatch();
-		try {
-			if (!document.replace(start, end, text)) {
-				return false;
-			}
-			document.select(start + text.length(), start + text.length());
-		} finally {
-			document.endBatch();
-		}
-		return true;
+		return document.replace(start, end, text);
 	}
 
 	// Whether the document is still exactly the template and text defines

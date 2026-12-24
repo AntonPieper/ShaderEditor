@@ -100,12 +100,13 @@ public final class MarkdownSyntax implements Syntax {
 			return 1 + (fence.charAt(0) == '~' ? 1 : 0) +
 					2 * (Math.min(LONGEST_FENCE, fence.length()) - 3);
 		} else if (MarkdownRender.HEADING.matcher(t).matches()) {
-			inline(s, from, HEADING, true, out);
+			inline(s, from, HEADING, true, base == Style.DOC, out);
 		} else if (n <= LONG && MarkdownRender.RULE.matcher(t).matches()) {
 			add(out, from, n, MARK);
 		} else if ((m = MarkdownRender.QUOTE.matcher(t)).matches()) {
 			add(out, from, from + m.start(1), QUOTE);
-			inline(s, from + m.start(1), QUOTE, false, out);
+			inline(s, from + m.start(1), QUOTE, false,
+					base == Style.DOC, out);
 		} else if ((m = MarkdownRender.ITEM.matcher(t)).matches()) {
 			int marker = from + m.end(1);
 			int end = marker;
@@ -113,9 +114,9 @@ public final class MarkdownSyntax implements Syntax {
 				++end;
 			}
 			add(out, marker, end, MARK);
-			inline(s, end, base, false, out);
+			inline(s, end, base, false, base == Style.DOC, out);
 		} else {
-			inline(s, from, base, false, out);
+			inline(s, from, base, false, base == Style.DOC, out);
 		}
 		return TEXT_START;
 	}
@@ -123,23 +124,23 @@ public final class MarkdownSyntax implements Syntax {
 	/** Adds the colours of the words of s from from on, no block. */
 	public static void words(String s, int from, Style base,
 			LineTokens out) {
-		inline(s, from, base, false, out);
+		inline(s, from, base, false, base == Style.DOC, out);
 	}
 
 	// The inline Markdown of s from from on. base colours what has no
 	// colour of its own, null for none; fixed keeps it for emphasis too.
 	private static void inline(String s, int from, Style base, boolean fixed,
-			LineTokens out) {
+			boolean comment, LineTokens out) {
 		if (s.length() > LONG) {
 			add(out, from, s.length(), base);
 		} else {
-			scan(s.substring(from), from, base, fixed, out);
+			scan(s.substring(from), from, base, fixed, comment, out);
 		}
 	}
 
 	// As MarkdownRender.inline reads s, which starts at offset of the line.
 	private static void scan(String s, int offset, Style base, boolean fixed,
-			LineTokens out) {
+			boolean comment, LineTokens out) {
 		int n = s.length();
 		// Where base is coloured up to.
 		int done = 0;
@@ -174,19 +175,21 @@ public final class MarkdownSyntax implements Syntax {
 				add(out, offset + i, offset + label,
 						linked ? ADDRESS : base);
 				scan(s.substring(label, close), offset + label,
-						linked ? LINK : base, linked || fixed, out);
+						linked ? LINK : base, linked || fixed, comment, out);
 				add(out, offset + close, offset + m.end(),
 						linked ? ADDRESS : base);
 				done = i = m.end();
 			} else if ((c == '*' || c == '_') && run < n &&
 					!Character.isWhitespace(s.charAt(run)) &&
-					(c == '*' || i == 0 ||
+					(c == '*' && !comment || i == 0 ||
 							!Character.isLetterOrDigit(s.charAt(i - 1))) &&
-					(close = MarkdownRender.closer(s, run, c, run - i)) > -1) {
+					(close = MarkdownRender.closer(s, run, c, run - i,
+							comment)) > -1) {
 				Style style = fixed ? base : STRESS;
 				add(out, offset + done, offset + i, base);
 				add(out, offset + i, offset + run, style);
-				scan(s.substring(run, close), offset + run, style, fixed, out);
+				scan(s.substring(run, close), offset + run, style, fixed,
+						comment, out);
 				int end = close + run - i;
 				add(out, offset + close, offset + end, style);
 				done = i = end;

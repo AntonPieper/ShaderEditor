@@ -9,10 +9,13 @@ import java.util.Arrays;
 public final class Traced {
 	private final String text;
 	private final int[] at;
+	// Where it goes on, also for one of no characters.
+	private final int end;
 
-	private Traced(String text, int[] at) {
+	private Traced(String text, int[] at, int end) {
 		this.text = text;
 		this.at = at;
+		this.end = end;
 	}
 
 	/** A source itself. */
@@ -21,7 +24,7 @@ public final class Traced {
 		for (int i = 0; i < at.length; ++i) {
 			at[i] = i;
 		}
-		return new Traced(source, at);
+		return new Traced(source, at, at.length);
 	}
 
 	public String text() {
@@ -30,7 +33,7 @@ public final class Traced {
 
 	/** Where character i was; behind the last for the end. */
 	public int at(int i) {
-		return i < at.length ? at[i] : i > 0 ? at[at.length - 1] + 1 : 0;
+		return i < at.length ? at[i] : end;
 	}
 
 	public int length() {
@@ -39,7 +42,8 @@ public final class Traced {
 
 	public Traced sub(int from, int to) {
 		return new Traced(text.substring(from, to),
-				Arrays.copyOfRange(at, from, to));
+				Arrays.copyOfRange(at, from, to),
+				to > from ? at[to - 1] + 1 : at(from));
 	}
 
 	/** As String.trim. */
@@ -100,7 +104,8 @@ public final class Traced {
 
 		public Traced build() {
 			return new Traced(text.toString(),
-					Arrays.copyOf(at, text.length()));
+					Arrays.copyOf(at, text.length()),
+					text.length() > 0 ? at[text.length() - 1] + 1 : 0);
 		}
 	}
 }

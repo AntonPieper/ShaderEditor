@@ -283,6 +283,7 @@ final class Deciding {
 			read = text;
 			// What is settled is text, but for what Undo brings back.
 			conflicts = listed().settled() ? ofMerge() : Conflicts.of(text);
+			code.bandsChanged();
 		}
 		int at = conflicts.at(caretLine());
 		int count = conflicts.count();

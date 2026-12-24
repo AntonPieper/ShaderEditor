@@ -34,6 +34,9 @@ public final class DocComment {
 			"^[@\\\\](?:brief|(return)s?|param(?:\\[[a-z, ]*])?" +
 					"(?:\\s+(\\w+))?)(?!\\w)");
 
+	/** Behind the name of a row of a table: no character of a comment. */
+	public static final char ROW = '\u001f';
+
 	private DocComment() {
 	}
 
@@ -128,8 +131,7 @@ public final class DocComment {
 		Traced markdown = markdown(comment.substring(0,
 				Math.min(LONGEST, comment.length())), "", ": ", "\u2192 ");
 		StringBuilder words = new StringBuilder();
-		for (MarkdownRender.Block block : MarkdownRender.blocks(
-				markdown, null)) {
+		for (MarkdownRender.Block block : MarkdownRender.blocks(markdown)) {
 			String text = block.text().text();
 			if (!text.isEmpty()) {
 				words.append(words.length() > 0 ? "\n" : "")
@@ -144,11 +146,10 @@ public final class DocComment {
 
 	/**
 	 * The Markdown of a doc comment for a page: a paragraph for each tag,
-	 * a tab behind the name of a parameter and "return", and none else in
-	 * a line of words.
+	 * with ROW behind the name of a parameter and "return".
 	 */
 	static Traced page(String comment) {
-		return markdown(comment, "`", "`\t", "`return`\t");
+		return markdown(comment, "`", "`" + ROW, "`return`" + ROW);
 	}
 
 	// Without its marks; a parameter's name between before and behind, and
@@ -171,7 +172,7 @@ public final class DocComment {
 			boolean ticks = trimmed.text().startsWith("```");
 			Matcher tag = TAG.matcher(trimmed.text());
 			if (fence || ticks || !tag.lookingAt()) {
-				untab(markdown, line, fence);
+				markdown.append(line);
 			} else {
 				int at = trimmed.at(0);
 				markdown.append("\n", at);
@@ -182,28 +183,13 @@ public final class DocComment {
 				} else if (tag.group(1) != null) {
 					markdown.append(returns, at);
 				}
-				untab(markdown, trimmed.sub(tag.end(),
-						trimmed.length()).trim(), false);
+				markdown.append(trimmed.sub(tag.end(),
+						trimmed.length()).trim());
 			}
 			fence ^= ticks;
 			markdown.append("\n", end);
 		}
 		return markdown.build();
-	}
-
-	// Appends line, unless code with a blank for each tab in its words.
-	private static void untab(Traced.Builder out, Traced line, boolean code) {
-		String text = line.text();
-		int from = 0;
-		int words = 0;
-		while (words < text.length() && text.charAt(words) <= ' ') {
-			++words;
-		}
-		for (int tab; !code && (tab = text.indexOf('\t',
-				Math.max(from, words))) > -1; from = tab + 1) {
-			out.append(line, from, tab).append(" ", line.at(tab));
-		}
-		out.append(line, from, line.length());
 	}
 
 	/**
@@ -235,7 +221,9 @@ public final class DocComment {
 			boolean alone = tokens.size() == 0 ? inside
 					: tokens.size() == 1 && tokens.style(0) == Style.COMMENT;
 			if (!inside) {
-				open = alone && is(s, tokens.start(0), tokens.end(0)) ? n : -1;
+				// Also a plain comment may go on, with marks in it.
+				open = alone && (before & BLOCK) == 0 &&
+						is(s, tokens.start(0), tokens.end(0)) ? n : -1;
 			}
 			if (open < 0 || goesOn) {
 				continue;
@@ -261,6 +249,20 @@ public final class DocComment {
 			}
 		}
 		return kept;
+	}
+
+	/** Whether find may find one: a look at each line, no reading. */
+	static boolean maybe(Text text, int from, int to) {
+		Text.Cursor line = text.cursor(from);
+		for (int n = from; n < to && n < text.lineCount(); ++n, line.next()) {
+			String s = line.line();
+			for (int i = s.indexOf('/'); i > -1; i = s.indexOf('/', i + 1)) {
+				if (is(s, i, s.length())) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	private static boolean hasWords(Text text, int from, int to) {

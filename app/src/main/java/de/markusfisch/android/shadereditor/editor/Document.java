@@ -45,6 +45,21 @@ public final class Document {
 		Change after(Text text, int at);
 	}
 
+	// Lines that something else shows in the place of, which a caret that
+	// moves goes over.
+	public interface Folds {
+		// line, or if it is hidden the next one shown further down or up:
+		// -1 or the count of lines where there is none.
+		int shown(int line, boolean down);
+
+		// Something is selected where it is to be seen, not by a move.
+		void selected();
+
+		// Shows what hides any of the lines from from to to; false if
+		// nothing does.
+		boolean open(int from, int to);
+	}
+
 	public interface Listener {
 		// Also inside a batch; before is the text the change was made to. It
 		// must not edit the document.
@@ -111,9 +126,7 @@ public final class Document {
 	// The revision that first made the text; undo and redo return to it.
 	private int state;
 	private int saved;
-	// This one until something selects or edits.
-	private static final Selection START = new Selection(0, 0);
-	private Selection selection = START;
+	private Selection selection = new Selection(0, 0);
 	private int batches;
 	private boolean updated;
 	// Becomes a step of the history when the batch ends.
@@ -123,6 +136,7 @@ public final class Document {
 	// The step that typing may continue.
 	private Step typing;
 	private TypedRule rule;
+	private Folds folds;
 	// Whether the selection moved since the last change of this batch.
 	private boolean moved;
 	private int historyChars;
@@ -239,9 +253,7 @@ public final class Document {
 		revision = Math.max(revision, history.revision());
 		saved = state == saved ? history.state() : -1;
 		state = history.state();
-		if (!selected.equals(selection)) {
-			selection = selected;
-		}
+		selection = selected;
 		typing = null;
 		return true;
 	}
@@ -307,13 +319,26 @@ public final class Document {
 		return typing != null;
 	}
 
-	// Whether the caret is where a text opens and nobody was in it yet.
-	public boolean isUntouched() {
-		return selection == START && undo.isEmpty() && redo.isEmpty();
+	// To be seen there, also in lines that are hidden: see move for a caret
+	// that is only on its way.
+	public void select(int anchor, int head) {
+		beginBatch();
+		try {
+			set(anchor, head);
+			showSelected();
+		} finally {
+			endBatch();
+		}
+	}
+
+	private void showSelected() {
+		if (folds != null) {
+			folds.selected();
+		}
 	}
 
 	// Another place ends a run of typing.
-	public void select(int anchor, int head) {
+	private void set(int anchor, int head) {
 		int length = text.length();
 		if (anchor < 0 || anchor > length || head < 0 || head > length) {
 			throw new IndexOutOfBoundsException("Selection " + anchor +
@@ -329,6 +354,82 @@ public final class Document {
 		}
 	}
 
+	// Null for none.
+	public void setFolds(Folds folds) {
+		this.folds = folds;
+	}
+
+	// As a key or a drag moves the caret or the head of a selection, forward
+	// or back: over lines that are hidden, to the side it moves to, which may
+	// be an end of the text. A selection takes such lines whole.
+	public void move(int anchor, int head, boolean forward) {
+		if (folds != null) {
+			boolean caret = anchor == head;
+			head = shown(head, forward);
+			anchor = caret ? head : whole(anchor, anchor > head);
+		}
+		set(anchor, head);
+	}
+
+	private int shown(int offset, boolean forward) {
+		int line = text.lineOf(offset);
+		int to = offset == 0 || offset == text.length() ? line
+				: folds.shown(line, forward);
+		return to == line ? offset
+				: to < 0 ? 0
+				: to >= text.lineCount() ? text.length()
+				: forward ? text.lineStart(to) : lineEnd(to);
+	}
+
+	// The end of a selection at offset, its later one or not, around hidden
+	// lines it is in.
+	private int whole(int offset, boolean later) {
+		int line = text.lineOf(offset);
+		int to = folds.shown(line, later);
+		return to == line ? offset
+				: later ? to < text.lineCount() ? text.lineStart(to) - 1
+						: text.length()
+				: to < 0 ? 0 : lineEnd(to) + 1;
+	}
+
+	private int lineEnd(int line) {
+		return text.lineStart(line) + text.line(line).length();
+	}
+
+	// The line count lines further down from the caret's, which goes over
+	// hidden ones; may be beyond an end of the text.
+	int lineAfter(int line, int count) {
+		int to = line + count;
+		return folds != null && to >= 0 && to < text.lineCount()
+				? folds.shown(to, count > 0) : to;
+	}
+
+	// Whether erasing from from to to would take what is hidden, unseen: it
+	// is shown instead.
+	public boolean hides(int from, int to) {
+		return folds != null && from < to &&
+				folds.open(text.lineOf(from), text.lineOf(to));
+	}
+
+	// Before text comes in at a caret that stands outside of hidden lines the
+	// text starts or ends with: gives it a line of its own there, and returns
+	// whether it had to.
+	public boolean makeRoom(Text text) {
+		int at = selection.head();
+		int line = this.text.lineOf(at);
+		if (folds == null || !selection.isEmpty() || text.length() == 0 ||
+				folds.shown(line, true) == line) {
+			return false;
+		}
+		beginBatch();
+		boolean made = edit(at, at, Text.of("\n"), 1, true);
+		if (at == 0) {
+			set(0, 0);
+		}
+		endBatch();
+		return made;
+	}
+
 	// Replacing a range by the text it holds only moves the selection. Returns
 	// false, and tells the listeners why, when the text would grow past
 	// MAX_BYTES; false too when the document is read-only.
@@ -338,7 +439,20 @@ public final class Document {
 
 	// bytes is what bytes(Text) counts, so the text need not be counted.
 	public boolean replace(int from, int to, Text text, long bytes) {
-		return edit(from, to, text, bytes, false);
+		return put(from, to, text, bytes, false);
+	}
+
+	private boolean put(int from, int to, Text text, long bytes,
+			boolean typed) {
+		beginBatch();
+		try {
+			if (from == to && from == selection.head() && makeRoom(text)) {
+				from = to = selection.head();
+			}
+			return edit(from, to, text, bytes, typed);
+		} finally {
+			endBatch();
+		}
 	}
 
 	// A typed change joins the last step if that was typed less than a second
@@ -346,10 +460,13 @@ public final class Document {
 	// character, in a step of its own with it.
 	public boolean type(int from, int to, Text text) {
 		if (rule == null || text.length() != 1) {
-			return edit(from, to, text, bytes(text), true);
+			return put(from, to, text, bytes(text), true);
 		}
 		beginBatch();
 		try {
+			if (from == to && from == selection.head() && makeRoom(text)) {
+				from = to = selection.head();
+			}
 			if (!edit(from, to, text, bytes(text), true)) {
 				return false;
 			}
@@ -464,6 +581,7 @@ public final class Document {
 		bytes -= step.grown;
 		selection = step.selectionBefore;
 		state = step.stateBefore;
+		showSelected();
 		endBatch();
 	}
 
@@ -482,6 +600,7 @@ public final class Document {
 		bytes += step.grown;
 		selection = step.selectionAfter;
 		state = step.stateAfter;
+		showSelected();
 		endBatch();
 	}
 
@@ -521,7 +640,7 @@ public final class Document {
 		}
 		Change change = new Change(from, this.text.slice(from, to), text);
 		if (same(change.removed(), text)) {
-			select(change.map(selection.anchor()),
+			set(change.map(selection.anchor()),
 					change.map(selection.head()));
 			return true;
 		}

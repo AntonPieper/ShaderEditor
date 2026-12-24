@@ -47,6 +47,11 @@ public interface Syntax {
 		return Collections.emptyList();
 	}
 
+	/** Whether those lines may have one; costs a look at each. */
+	default boolean mayHaveDocs(Text text, int from, int to) {
+		return false;
+	}
+
 	/**
 	 * The Markdown such a comment shows, where a line of words with a tab
 	 * is a row of a table: what is before the tab names the rest.

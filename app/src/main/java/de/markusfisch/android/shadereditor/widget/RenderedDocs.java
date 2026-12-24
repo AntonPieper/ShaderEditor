@@ -2,11 +2,13 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -15,31 +17,36 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 // The doc comments of the document a CodeView shows that stand rendered in the
-// place of their lines. A comment shows its source exactly while the selection
-// touches it or an error is in it; nothing else is kept of that. A caret where
-// the text opened touches nothing.
+// place of their lines. One opens, to show its source, when something is
+// selected in it (Document.select): a tap, a match, a place gone to, Undo; and
+// when it is being written. A caret that only moves (Document.move) goes over
+// it. One that is open closes once the selection has left it and nothing moves
+// any more. A caret at an end of the text, where one opens, opens none: typing
+// there opens a line before or after it.
 //
-// The comments near the first lines shown are found before the first frame, all
-// of them in the background then and when an edit has rested. Pages are laid
-// out in the background a screen ahead; only where a frame jumps to a page that
-// is not there yet does it lay it out itself. What changes a height keeps the
-// caret's line where it is on screen, else what is at the top.
-final class RenderedDocs {
-	// An edit rests this long before a comment it made is rendered.
+// Comments are found and their pages laid out in the background, never in a
+// frame: first those around the lines shown, for which the first frame waits,
+// then all. What changes a height keeps the caret's line where it is on screen,
+// else what is at the top.
+final class RenderedDocs implements Document.Folds {
+	// An edit rests this long before a comment it made is found.
 	private static final long REST = 300;
+	// The selection rests this long before the comment it left closes: longer
+	// than a held key waits before it repeats.
+	private static final long LEFT = 600;
 	// The lines above the first shown that are read for a comment that
 	// starts there, before all of the text is read.
 	private static final int ABOVE = 200;
-	// Pages further away than this many screens are dropped.
-	private static final int KEPT_SCREENS = 6;
+	// The comments behind these show their source, as each page takes memory:
+	// far more than files have.
+	private static final int MOST = 1000;
 
 	private static final class Doc extends LineBlocks.Block {
-		@Nullable
-		private DocPage page;
-		private boolean asked;
+		private final DocPage page;
 
-		Doc(int from, int to, int height) {
-			super(from, to, height);
+		Doc(int from, int to, DocPage page) {
+			super(from, to, page.height());
+			this.page = page;
 		}
 	}
 
@@ -49,20 +56,29 @@ final class RenderedDocs {
 	private final DocumentWork work;
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final Runnable read = this::read;
+	private final Runnable close = this::close;
 	private boolean on;
 	private boolean connected;
 	private Document document;
 	private Syntax syntax;
 	@Nullable
 	private LineMarks marks;
-	// Whether comments were looked for, near the first lines shown or in
-	// all of the text, and whether a frame showed what was found.
+	// Whether the comments around the lines shown were asked for, the frame
+	// waits for them, the caret is what it is to show, and all of the text
+	// was read.
 	private boolean looked;
-	private boolean framed;
+	private boolean waiting;
+	private boolean atCaret;
+	private boolean complete;
+	// Whether read is posted, and when it is to run.
+	private boolean posted;
+	private long due;
+	// Whether one may be open that the selection left.
+	private boolean open;
 	// Null while there is none.
 	@Nullable
 	private LineBlocks blocks;
-	// What the pages are made for.
+	// What the pages asked for last are made for.
 	private int width;
 	private DocPage.Look look;
 	// Where the finger is that selects, else NaN.
@@ -81,13 +97,11 @@ final class RenderedDocs {
 			return;
 		}
 		this.on = on;
-		looked = false;
-		if (on) {
-			readLater(0);
-			view.invalidate();
-		} else if (blocks != null) {
+		forget();
+		if (blocks != null) {
 			keeping(() -> set(null));
 		}
+		view.invalidate();
 	}
 
 	void setDocument(Document document, Syntax syntax,
@@ -95,23 +109,41 @@ final class RenderedDocs {
 		this.document = document;
 		this.syntax = syntax;
 		this.marks = marks;
-		looked = framed = false;
+		forget();
+		atCaret = false;
 		set(null);
+	}
+
+	private void forget() {
+		looked = waiting = complete = false;
 	}
 
 	void connect() {
 		connected = true;
-		readLater(0);
+		document.setFolds(this);
+		if (looked && !waiting) {
+			readLater(0);
+		}
 	}
 
 	void disconnect() {
+		if (connected) {
+			document.setFolds(null);
+		}
 		connected = false;
 		handler.removeCallbacks(read);
+		posted = false;
+		handler.removeCallbacks(close);
 	}
 
 	private void set(@Nullable LineBlocks blocks) {
 		this.blocks = blocks;
 		lines.setBlocks(blocks);
+	}
+
+	// Whether the frame is to show the text before still.
+	boolean isWaiting() {
+		return waiting;
 	}
 
 	// The page in the place of line, or null where its source shows.
@@ -120,14 +152,14 @@ final class RenderedDocs {
 		return blocks != null ? blocks.hiding(line) : null;
 	}
 
-	@Nullable
+	@NonNull
 	static DocPage page(@NonNull LineBlocks.Block block) {
 		return ((Doc) block).page;
 	}
 
 	// A height may change while it is shown.
 	boolean isEmpty() {
-		return blocks == null;
+		return blocks == null || blocks.size() == 0;
 	}
 
 	// The selection made next, until NaN, is at y of the view: its line
@@ -136,203 +168,344 @@ final class RenderedDocs {
 		finger = y;
 	}
 
+	@Override
+	public int shown(int line, boolean down) {
+		for (LineBlocks.Block doc; (doc = hiding(line)) != null; ) {
+			line = down ? doc.to() + 1 : doc.from() - 1;
+		}
+		return line;
+	}
+
+	@Override
+	public boolean open(int from, int to) {
+		boolean hidden = hides(from, to);
+		if (hidden) {
+			open = true;
+			keeping(() -> {
+				for (int i = blocks.from(from); i < blocks.size() &&
+						blocks.get(i).from() <= to; ++i) {
+					blocks.open(i, true);
+				}
+			});
+		}
+		return hidden;
+	}
+
+	// Whether any of the lines from from to to is hidden.
+	private boolean hides(int from, int to) {
+		boolean hidden = false;
+		for (int i = blocks != null ? blocks.from(from) : 0; blocks != null &&
+				i < blocks.size() && blocks.get(i).from() <= to; ++i) {
+			hidden |= !blocks.get(i).isOpen();
+		}
+		return hidden;
+	}
+
+	@Override
+	public void selected() {
+		openSelected(false);
+	}
+
+	// Opens those an end of the selection is in, for a match also one that is
+	// all of it. A caret at an end of the text is outside of what is there.
+	void openSelected(boolean whole) {
+		Text text = document.text();
+		Document.Selection selection = document.selection();
+		if (blocks == null || selection.isEmpty() && (selection.head() == 0 ||
+				selection.head() == text.length())) {
+			return;
+		}
+		for (int end : new int[]{selection.start(), selection.end()}) {
+			int line = text.lineOf(end);
+			LineBlocks.Block doc = hiding(line);
+			if (doc != null && (whole || !selects(doc))) {
+				open(line, line);
+			}
+		}
+	}
+
+	// Whether all of doc is selected, and marked as a whole.
+	boolean selects(LineBlocks.Block doc) {
+		Text text = document.text();
+		Document.Selection selection = document.selection();
+		return !selection.isEmpty() &&
+				selection.start() <= text.lineStart(doc.from()) &&
+				selection.end() >= text.lineStart(doc.to()) +
+						text.line(doc.to()).length();
+	}
+
+	private boolean isSelectedIn(LineBlocks.Block doc) {
+		Text text = document.text();
+		int start = text.lineOf(document.selection().start());
+		int end = text.lineOf(document.selection().end());
+		return start >= doc.from() && start <= doc.to() ||
+				end >= doc.from() && end <= doc.to();
+	}
+
+	private void closeLater() {
+		if (connected && open) {
+			handler.removeCallbacks(close);
+			handler.postDelayed(close, LEFT);
+		}
+	}
+
+	private void close() {
+		if (blocks == null) {
+			return;
+		} else if (view.isHeld()) {
+			closeLater();
+			return;
+		}
+		List<Integer> left = new ArrayList<>();
+		open = false;
+		for (int i = 0; i < blocks.size(); ++i) {
+			if (blocks.get(i).isOpened()) {
+				if (isSelectedIn(blocks.get(i))) {
+					open = true;
+				} else {
+					left.add(i);
+				}
+			}
+		}
+		if (!left.isEmpty()) {
+			keeping(() -> {
+				for (int i : left) {
+					blocks.open(i, false);
+				}
+			});
+		}
+	}
+
 	void changed(Document.Change change, Text before) {
 		if (blocks == null) {
 			return;
 		}
-		int line = before.lineOf(change.start());
-		int last = line + change.removed().lineCount() - 1;
-		boolean shows = false;
-		for (int i = blocks.from(line); i < blocks.size() &&
-				blocks.get(i).from() <= last; ++i) {
-			shows |= !blocks.get(i).isOpen();
+		Text after = document.text();
+		Runnable move = () -> blocks.change(change, before, after);
+		if (blocks.uncovers(change, before, after)) {
+			int line = before.lineOf(change.start());
+			float y = view.lineTop(line) - view.getScrollY();
+			keeping(move, y >= 0 && y < view.getHeight() ? line : -1, true);
+		} else {
+			move.run();
 		}
-		if (!shows) {
-			blocks.change(change, before);
-			return;
-		}
-		// Lines that were hidden show from now on.
-		int scrollY = view.getScrollY();
-		float at = view.lineTop(line) - scrollY;
-		int plain = lines.plain(scrollY);
-		blocks.change(change, before);
-		view.moveTo(at >= 0 && at < view.getHeight()
-				? Math.round(view.lineTop(line) - at)
-				: lines.placed(plain), true);
 	}
 
 	void updated(boolean edited) {
-		if (edited) {
+		if (edited && complete) {
 			readLater(REST);
 		}
-		if (blocks == null) {
-			return;
-		}
-		int[] touched = touched();
-		if (blocks.touches(touched[0], touched[1])) {
-			keeping(() -> blocks.touch(touched[0], touched[1]));
-		}
+		closeLater();
 	}
 
 	void marksChanged() {
-		if (blocks != null && marks != null) {
-			keeping(() -> blocks.fail(marks.errorLines()));
+		if (blocks != null) {
+			keeping(this::fail);
 		}
 	}
 
-	private int[] touched() {
-		if (document.isUntouched()) {
-			return new int[]{-1, -1};
-		}
-		Text text = document.text();
-		Document.Selection selection = document.selection();
-		return new int[]{text.lineOf(selection.start()),
-				text.lineOf(selection.end())};
+	// A comment with an error, or with any line of an open conflict, shows
+	// its source.
+	private void fail() {
+		int[] errors = marks != null ? marks.errorLines() : new int[0];
+		blocks.fail((from, to) -> {
+			int i = Arrays.binarySearch(errors, from);
+			i = i < 0 ? -i - 1 : i;
+			return i < errors.length && errors[i] <= to ||
+					view.isInBands(from, to);
+		});
 	}
 
-	// Before each frame. A scroll of the user never waits for a page: one
-	// that is not there yet is blank until it is.
-	void prepare(boolean scrolling) {
-		if (on && view.getHeight() > 0) {
-			// The first frame shows the place the text was left at.
-			settle(framed ? caretLine() : -1, scrolling);
-			if (blocks != null) {
-				layAhead();
-			}
-		}
-	}
-
-	// The view went to the caret, which stays where it is while the heights
-	// around it become known.
+	// The view went to the caret: its line stays where it is while the first
+	// pages come.
 	void arrived() {
-		if (on && view.getHeight() > 0) {
-			settle(caretLine(), false);
-		}
+		atCaret = true;
+		prepare();
 	}
 
-	private void settle(int line, boolean scrolling) {
-		framed = true;
-		int pageWidth = view.pageWidth();
-		DocPage.Look now = DocPage.Look.of(appearance);
-		if (pageWidth != width || !now.equals(look)) {
-			width = pageWidth;
-			look = now;
-			for (int i = 0; blocks != null && i < blocks.size(); ++i) {
-				doc(i).page = null;
-				doc(i).asked = false;
+	// Before each frame, and once the view knows its place in a text.
+	void prepare() {
+		if (!on || document == null || view.getHeight() <= 0 ||
+				view.pageWidth() <= 0) {
+			return;
+		}
+		if (view.pageWidth() != width || look == null || !look.isOf(appearance)) {
+			width = view.pageWidth();
+			look = DocPage.Look.of(appearance);
+			if (complete) {
+				readLater(0);
 			}
-			scrolling = false;
 		}
 		if (!looked) {
 			looked = true;
-			int first = view.lineAt(view.getScrollY());
-			// Twice the screen: a page may be lower than its lines.
-			int last = view.lineAt(view.getScrollY() + 2 * view.getHeight());
-			take(find(syntax, document.text(), Math.max(0, first - ABOVE),
-					last + 1, columns(), appearance.lineHeight), line, false);
-		} else if (!scrolling && missing(view.getScrollY()) > -1) {
-			keeping(() -> {
-			}, line, false);
+			look();
 		}
 	}
 
-	private void readLater(long delay) {
-		handler.removeCallbacks(read);
-		if (on && connected) {
-			handler.postDelayed(read, delay);
+	private void look() {
+		int first = view.lineAt(view.getScrollY());
+		int screen = view.getHeight() / appearance.lineHeight + 1;
+		int from = Math.max(0, first - screen);
+		int to = first + 2 * screen;
+		if (!syntax.mayHaveDocs(document.text(), Math.max(0, first - ABOVE),
+				to)) {
+			readLater(0);
+			return;
 		}
-	}
-
-	private void read() {
-		Document of = document;
-		Syntax syntax = this.syntax;
-		Text text = of.text();
-		int revision = of.revision();
-		int columns = columns();
-		int lineHeight = appearance.lineHeight;
-		work.run(() -> {
-			List<Doc> found = find(syntax, text, 0, text.lineCount(), columns,
-					lineHeight);
+		waiting = true;
+		Lay lay = new Lay(Math.max(0, first - ABOVE), from, to);
+		work.soon(() -> {
+			List<Doc> laid = lay.run(List.of());
 			handler.post(() -> {
-				// A newer text is read when it rests.
-				if (!on || !connected || of != document ||
-						revision != of.revision()) {
-					return;
-				} else if (lineHeight != appearance.lineHeight) {
-					// The heights are of another size of the text.
+				if (!lay.isCurrent()) {
+					// Of a text, a size or a setting that is gone.
+					if (lay.of == document && waiting) {
+						forget();
+					}
+				} else if (waiting) {
+					waiting = false;
+					take(laid, atCaret ? view.caretLineInSight() : -1, false);
 					readLater(0);
-					return;
 				}
-				looked = true;
-				take(found, framed ? caretLine() : -1, framed);
+				view.invalidate();
 			});
 		});
 	}
 
-	private int columns() {
-		return Math.max(1, (int) (view.pageWidth() / appearance.charWidth));
-	}
-
-	// With heights guessed from the length of the lines.
-	private static List<Doc> find(Syntax syntax, Text text, int from, int to,
-			int columns, int lineHeight) {
-		List<Doc> docs = new ArrayList<>();
-		for (int[] found : syntax.docs(text, from, to)) {
-			int rows = 0;
-			for (int n = found[0]; n <= found[1]; ++n) {
-				int length = text.line(n).trim().length() - 3;
-				rows += length > 0 ? (length - 1) / columns + 1 : 0;
-			}
-			docs.add(new Doc(found[0], found[1],
-					Math.max(1, rows) * lineHeight * 5 / 4));
+	// Typing only puts off what waits already.
+	private void readLater(long delay) {
+		due = SystemClock.uptimeMillis() + delay;
+		if (on && connected && (delay == 0 || !posted)) {
+			handler.removeCallbacks(read);
+			posted = handler.postDelayed(read, delay);
 		}
-		return docs;
 	}
 
-	// Those that are as they were stay, with their pages.
-	private void take(List<Doc> found, int line, boolean rests) {
-		LineBlocks before = blocks;
-		boolean same = found.size() == (before != null ? before.size() : 0);
-		for (int i = 0; before != null && i < found.size(); ++i) {
-			Doc doc = found.get(i);
-			int k = before.from(doc.from());
-			if (k < before.size() && before.get(k).from() == doc.from() &&
-					before.get(k).to() == doc.to()) {
-				found.set(i, (Doc) before.get(k));
-			} else {
-				same = false;
+	private void read() {
+		posted = false;
+		long left = due - SystemClock.uptimeMillis();
+		if (!on) {
+			return;
+		} else if (left > 0) {
+			posted = handler.postDelayed(read, left);
+			return;
+		}
+		Lay lay = new Lay(0, 0, document.text().lineCount());
+		List<Doc> there = new ArrayList<>();
+		for (int i = 0; blocks != null && i < blocks.size(); ++i) {
+			Doc doc = (Doc) blocks.get(i);
+			there.add(new Doc(doc.from(), doc.to(), doc.page));
+		}
+		work.run(() -> {
+			List<Doc> laid = lay.run(there);
+			handler.post(() -> {
+				// A newer text or size is read in its turn.
+				if (lay.isCurrent()) {
+					take(laid, view.caretLineInSight(), true);
+					complete = true;
+				} else if (lay.of == document && !complete) {
+					readLater(0);
+				}
+			});
+		});
+	}
+
+	// Laying out pages of a text, on any thread.
+	private final class Lay {
+		private final Document of = document;
+		private final Syntax syntax = RenderedDocs.this.syntax;
+		private final Text text = document.text();
+		private final int revision = document.revision();
+		private final int width = RenderedDocs.this.width;
+		private final DocPage.Look look = RenderedDocs.this.look;
+		// The lines that are read, and the first a comment may end in.
+		private final int start;
+		private final int from;
+		private final int to;
+
+		Lay(int start, int from, int to) {
+			this.start = start;
+			this.from = from;
+			this.to = to;
+		}
+
+		// Those there that did not change keep their page.
+		List<Doc> run(List<Doc> there) {
+			List<Doc> laid = new ArrayList<>();
+			int k = 0;
+			for (int[] doc : syntax.docs(text, start, to)) {
+				if (laid.size() == MOST) {
+					break;
+				} else if (doc[1] < from) {
+					continue;
+				}
+				while (k < there.size() && there.get(k).from() < doc[0]) {
+					++k;
+				}
+				Doc same = k < there.size() ? there.get(k) : null;
+				DocPage page = same != null && same.from() == doc[0] &&
+						same.to() == doc[1] && same.page.fits(width, look)
+						? same.page
+						: new DocPage(syntax.docPage(text.substring(
+								text.lineStart(doc[0]), text.lineStart(doc[1]) +
+										text.line(doc[1]).length())),
+								width, look);
+				// One that says nothing, but maybe a tag, stays source.
+				if (!page.isEmpty()) {
+					laid.add(new Doc(doc[0], doc[1], page));
+				}
 			}
+			return laid;
+		}
+
+		boolean isCurrent() {
+			return on && of == document && revision == of.revision() &&
+					width == RenderedDocs.this.width &&
+					look == RenderedDocs.this.look;
+		}
+	}
+
+	// One that is new in a text read before was just written: it closes as
+	// any other.
+	private void take(List<Doc> docs, int line, boolean rests) {
+		LineBlocks before = blocks;
+		int was = before != null ? before.size() : 0;
+		boolean same = docs.size() == was;
+		boolean[] opened = new boolean[docs.size()];
+		for (int i = 0; i < opened.length; ++i) {
+			Doc doc = docs.get(i);
+			int k = was > 0 ? before.from(doc.from()) : 0;
+			Doc there = k < was && before.get(k).from() == doc.from() &&
+					before.get(k).to() == doc.to() ? (Doc) before.get(k) : null;
+			same &= there != null && there.page == doc.page;
+			opened[i] = there != null ? there.isOpened() : complete;
 		}
 		if (same) {
 			return;
 		}
-		Runnable change = () -> {
-			set(found.isEmpty() ? null
-					: new LineBlocks(found, appearance.lineHeight));
-			if (blocks != null) {
-				int[] touched = touched();
-				blocks.touch(touched[0], touched[1]);
-				if (marks != null) {
-					blocks.fail(marks.errorLines());
+		keeping(() -> {
+			set(docs.isEmpty() ? null
+					: new LineBlocks(docs, appearance.lineHeight));
+			for (int i = 0; i < opened.length; ++i) {
+				if (opened[i]) {
+					open = true;
+					blocks.open(i, true);
 				}
 			}
-		};
-		keeping(change, line, rests);
-	}
-
-	// The line of the caret if it is in sight and somebody put it there,
-	// else -1.
-	private int caretLine() {
-		return document.isUntouched() ? -1 : view.caretLineInSight();
+			if (blocks != null) {
+				fail();
+			}
+			openSelected(false);
+		}, line, rests);
+		closeLater();
 	}
 
 	private void keeping(Runnable change) {
-		keeping(change, caretLine(), true);
+		keeping(change, view.caretLineInSight(), true);
 	}
 
-	// Runs change, lays out what is in view then, and keeps line where it is
-	// on screen, else what is at the top. With rests the view may stay
-	// beyond an end of the text for that.
+	// Runs change and keeps line where it is on screen, else what is at the
+	// top. With rests the view may stay beyond an end of the text for that.
 	private void keeping(Runnable change, int line, boolean rests) {
 		int scrollY = view.getScrollY();
 		int plain = lines.plain(scrollY);
@@ -340,120 +513,7 @@ final class RenderedDocs {
 				? finger - appearance.lineHeight / 2f
 				: view.lineTop(line) - scrollY;
 		change.run();
-		int y;
-		int missing;
-		do {
-			y = line < 0 ? lines.placed(plain)
-					: Math.round(view.lineTop(line) - at);
-			missing = missing(rests ? y : view.inside(y));
-			if (missing > -1) {
-				Doc doc = doc(missing);
-				lay(missing, new DocPage(syntax.docPage(source(
-						document.text(), doc.from(), doc.to())), width, look));
-			}
-		} while (missing > -1);
-		view.moveTo(y, rests);
-	}
-
-	private Doc doc(int index) {
-		return (Doc) blocks.get(index);
-	}
-
-	private void lay(int index, DocPage page) {
-		doc(index).page = page;
-		blocks.resize(index, page.height());
-	}
-
-	private static String source(Text text, int from, int to) {
-		return text.substring(text.lineStart(from),
-				text.lineStart(to) + text.line(to).length());
-	}
-
-	// The first rendered comment in view at scrollY without its page, or -1.
-	private int missing(int scrollY) {
-		if (blocks == null || look == null || width <= 0) {
-			return -1;
-		}
-		int last = view.lineAt(scrollY + view.getHeight());
-		for (int i = blocks.from(view.lineAt(scrollY)); i < blocks.size() &&
-				blocks.get(i).from() <= last; ++i) {
-			if (!doc(i).isOpen() && doc(i).page == null) {
-				return i;
-			}
-		}
-		return -1;
-	}
-
-	// Has the pages made that are at most a screen away, also of open
-	// comments, which render when the caret leaves.
-	private void layAhead() {
-		if (width <= 0) {
-			return;
-		}
-		int height = view.getHeight();
-		int scrollY = view.getScrollY();
-		List<Doc> docs = null;
-		int last = view.lineAt(scrollY + 2 * height);
-		int i = blocks.from(view.lineAt(scrollY - height));
-		for (; i < blocks.size() && blocks.get(i).from() <= last; ++i) {
-			Doc doc = doc(i);
-			if (doc.page == null && !doc.asked) {
-				docs = docs == null ? new ArrayList<>() : docs;
-				doc.asked = true;
-				docs.add(doc);
-			}
-		}
-		if (docs == null) {
-			return;
-		}
-		drop(scrollY - KEPT_SCREENS * height, scrollY + KEPT_SCREENS * height);
-		int[] at = new int[docs.size() * 2];
-		for (i = 0; i < docs.size(); ++i) {
-			at[2 * i] = docs.get(i).from();
-			at[2 * i + 1] = docs.get(i).to();
-		}
-		List<Doc> asked = docs;
-		Text text = document.text();
-		Syntax syntax = this.syntax;
-		int width = this.width;
-		DocPage.Look look = this.look;
-		work.run(() -> {
-			DocPage[] pages = new DocPage[asked.size()];
-			for (int k = 0; k < pages.length; ++k) {
-				pages[k] = new DocPage(syntax.docPage(source(text, at[2 * k],
-						at[2 * k + 1])), width, look);
-			}
-			handler.post(() -> {
-				if (blocks != null && width == this.width &&
-						look.equals(this.look)) {
-					keeping(() -> laid(asked, pages), caretLine(), false);
-					view.invalidate();
-				}
-			});
-		});
-	}
-
-	// Those that are still there: an edit takes the ones it touches away.
-	private void laid(List<Doc> docs, DocPage[] pages) {
-		for (int k = 0; k < pages.length; ++k) {
-			Doc doc = docs.get(k);
-			int i = blocks.from(doc.from());
-			if (i < blocks.size() && blocks.get(i) == doc &&
-					doc.page == null) {
-				lay(i, pages[k]);
-			}
-		}
-	}
-
-	// Drops the pages above from and below to; their heights stay.
-	private void drop(int from, int to) {
-		int first = blocks.from(view.lineAt(from));
-		int last = view.lineAt(to);
-		for (int i = 0; i < blocks.size(); ++i) {
-			if (i < first || blocks.get(i).from() > last) {
-				doc(i).page = null;
-				doc(i).asked = false;
-			}
-		}
+		view.moveTo(line < 0 ? lines.placed(plain)
+				: Math.round(view.lineTop(line) - at), rests);
 	}
 }

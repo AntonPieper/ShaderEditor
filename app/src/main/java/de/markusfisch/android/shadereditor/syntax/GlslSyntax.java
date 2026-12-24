@@ -77,6 +77,11 @@ public final class GlslSyntax implements Syntax {
 	}
 
 	@Override
+	public boolean mayHaveDocs(Text text, int from, int to) {
+		return DocComment.maybe(text, from, to);
+	}
+
+	@Override
 	public Traced docPage(String comment) {
 		return DocComment.page(comment);
 	}

@@ -1,20 +1,27 @@
 package de.markusfisch.android.shadereditor.widget;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.RenderNode;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.TypedValue;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
+import android.widget.Magnifier;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -25,14 +32,21 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.editor.Conflicts;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.KeyboardSession;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -99,6 +113,18 @@ public class RenderedDocsTest {
 
 	// As the window draws one, with what computeScroll does before it.
 	private void frame() {
+		draw();
+		// The first waits for its pages, on a thread of their own.
+		while (view.docs().isWaiting()) {
+			Thread.yield();
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			if (!view.docs().isWaiting()) {
+				draw();
+			}
+		}
+	}
+
+	private void draw() {
 		content.draw(new Canvas(Bitmap.createBitmap(600, 800,
 				Bitmap.Config.ARGB_8888)));
 	}
@@ -181,18 +207,328 @@ public class RenderedDocsTest {
 				view.lineTop(0), 0);
 	}
 
+	// No page is laid out in a frame, and no source shows that then folds.
 	@Test
-	public void aCommentIsOpenWhileTheSelectionTouchesIt() {
-		show(INTRO + PART);
+	public void theFirstFrameWaitsForItsPagesAndNoOtherDoes() {
+		open(INTRO + PART);
+		layout(600, 800);
+		draw();
+		assertTrue(view.docs().isWaiting());
+		frame();
+		assertTrue(isHidden(0));
+		open("float a;\n".repeat(300) + PART);
+		layout(600, 800);
+		draw();
+		assertFalse("none near", view.docs().isWaiting());
+	}
+
+	@Test
+	public void aPlaceInOneOpensItUntilTheSelectionLeftAndRests() {
+		show(INTRO + PART.repeat(3));
 		caret(3);
 		assertFalse(isHidden(3));
 		assertTrue(isHidden(6));
-		document.select(start(2), start(7));
-		assertFalse(isHidden(0));
-		assertFalse(isHidden(6));
 		caret(12);
+		assertFalse(isHidden(0));
+		rest(500);
+		caret(13);
+		rest(500);
+		assertFalse("the caret moved meanwhile", isHidden(0));
+		view.scrollTo(0, (int) view.lineTop(9));
+		float y = y(13);
+		rest(200);
 		assertTrue(isHidden(0));
-		assertTrue(isHidden(6));
+		assertEquals(y, y(13), 1);
+		// Coming back does not open it.
+		for (int i = 0; i < 4; ++i) {
+			key(KeyEvent.KEYCODE_DPAD_UP);
+		}
+		assertEquals(0, document.selection().head());
+		assertTrue(isHidden(0));
+	}
+
+	@Test
+	public void noneClosesUnderAFinger() {
+		show(INTRO + PART.repeat(3));
+		caret(3);
+		touch(MotionEvent.ACTION_DOWN, 200, y(16));
+		caret(13);
+		rest(700);
+		assertFalse(isHidden(0));
+		touch(MotionEvent.ACTION_CANCEL, 200, y(16));
+		rest(700);
+		assertTrue(isHidden(0));
+	}
+
+	private void rest(long millis) {
+		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+				Duration.ofMillis(millis));
+	}
+
+	// Where each line shown is in the text, not on screen.
+	private float[] places() {
+		float[] places = new float[document.text().lineCount()];
+		for (int i = 0; i < places.length; ++i) {
+			places[i] = view.lineTop(i);
+		}
+		return places;
+	}
+
+	private interface Step {
+		void go(int step);
+	}
+
+	// Goes down through all comments of 20 parts and up again: nothing
+	// moves but by scrolling, and no place of the caret is hidden.
+	private void moveThrough(Step down, Step up) {
+		caret(8);
+		view.bringCaretIntoView();
+		rest(700);
+		float[] places = places();
+		for (Step way : List.of(down, up)) {
+			int from = way == down ? 8 : 14 * 20 - 3;
+			int step = 0;
+			while (way == down ? caretLine() < 14 * 20 - 3
+					: caretLine() > 8) {
+				int line = caretLine();
+				way.go(step);
+				assertFalse(isHidden(caretLine()));
+				assertTrue(line + " to " + caretLine(), way == down
+						? caretLine() >= line : caretLine() <= line);
+				if (step % 7 == 0) {
+					view.scrollBy(0, way == down ? 30 : -30);
+				}
+				if (step % 40 == 0) {
+					frame();
+					rest(700);
+				}
+				assertArrayEquals(places, places(), 0);
+				assertTrue(from + " " + caretLine(), ++step < 9000);
+			}
+		}
+	}
+
+	@Test
+	public void keysGoOverPagesAndMoveNothing() {
+		show(PART.repeat(21));
+		moveThrough(i -> key(KeyEvent.KEYCODE_DPAD_DOWN),
+				i -> key(KeyEvent.KEYCODE_DPAD_UP));
+		moveThrough(i -> key(KeyEvent.KEYCODE_DPAD_RIGHT),
+				i -> key(KeyEvent.KEYCODE_DPAD_LEFT));
+	}
+
+	@Test
+	public void upAndDownKeepTheirColumnOverAPage() {
+		show(PART.repeat(3));
+		document.select(start(13) + 5, start(13) + 5);
+		key(KeyEvent.KEYCODE_DPAD_DOWN);
+		assertEquals(start(20) + 5, document.selection().head());
+		key(KeyEvent.KEYCODE_DPAD_UP);
+		assertEquals(start(13) + 5, document.selection().head());
+		key(KeyEvent.KEYCODE_MOVE_END);
+		key(KeyEvent.KEYCODE_DPAD_RIGHT);
+		assertEquals(start(20), document.selection().head());
+		key(KeyEvent.KEYCODE_DPAD_LEFT);
+		assertEquals(start(14) - 1, document.selection().head());
+	}
+
+	private int told;
+	private int tellings;
+
+	private InputConnection keyboard() {
+		view.setKeyboardSession(new KeyboardSession() {
+			@Override
+			public void updateSelection(int connection, int selStart,
+					int selEnd, int composingStart, int composingEnd) {
+				told = selEnd;
+				++tellings;
+			}
+		});
+		told = document.selection().head();
+		return view.onCreateInputConnection(new EditorInfo());
+	}
+
+	@Test
+	public void aKeyboardMovesOverPagesAndHearsWhereItIs() {
+		show(PART.repeat(21));
+		InputConnection keyboard = keyboard();
+		moveThrough(i -> {
+			keyboard.setSelection(told + 1, told + 1);
+			assertEquals(document.selection().head(), told);
+		}, i -> {
+			keyboard.setSelection(told - 1, told - 1);
+			assertEquals(document.selection().head(), told);
+		});
+	}
+
+	// Three calls on their way before it hears of the first.
+	@Test
+	public void aKeyboardAheadOfWhatItHearsGoesNotBack() {
+		show(PART.repeat(3));
+		caret(13);
+		InputConnection keyboard = keyboard();
+		int at = start(14) - 1;
+		for (int i = 0; i < 4; ++i) {
+			keyboard.setSelection(at + i, at + i);
+		}
+		assertEquals(start(20), document.selection().head());
+		keyboard.setSelection(start(20) - 1, start(20) - 1);
+		assertEquals(at, document.selection().head());
+		// At the end of the text it stays, and hears so.
+		document.replace(start(20) - 1, document.text().length(), Text.EMPTY);
+		settle();
+		rest(700);
+		caret(13);
+		rest(700);
+		assertTrue(isHidden(14));
+		int before = tellings;
+		keyboard.setSelection(start(14) + 2, start(14) + 2);
+		int end = document.text().length();
+		assertEquals(end, document.selection().head());
+		keyboard.setSelection(start(14) + 2, start(14) + 2);
+		assertEquals(end, told);
+		assertEquals(before + 2, tellings);
+		assertTrue(isHidden(14));
+	}
+
+	// A swipe on the space bar that counts from where it began.
+	@Test
+	public void aSwipeStaysAtThePagesEdgeUntilItIsPast() {
+		show(PART.repeat(3));
+		caret(13);
+		InputConnection keyboard = keyboard();
+		int at = start(14) - 1;
+		for (int to = at + 1; to < start(20) + 4; ++to) {
+			keyboard.setSelection(to, to);
+			assertEquals(Math.max(to, start(20)), told);
+		}
+		for (int to = start(20) + 2; to > at - 4; --to) {
+			keyboard.setSelection(to, to);
+			assertEquals(to < start(20) ? Math.min(to, at) : to, told);
+		}
+		assertTrue(isHidden(14));
+	}
+
+	@Test
+	public void erasingAtAPagesEdgeOpensItAndTakesNothing() {
+		show(PART.repeat(3));
+		String text = document.text().toString();
+		for (int way = 0; way < 6; ++way) {
+			boolean below = way % 2 == 0;
+			int at = below ? start(20) : start(14) - 1;
+			document.select(at, at);
+			rest(700);
+			view.scrollTo(0, (int) view.lineTop(12));
+			InputConnection keyboard = keyboard();
+			assertTrue(isHidden(14));
+			int before = tellings;
+			float y = y(caretLine());
+			switch (way) {
+				case 0 -> key(KeyEvent.KEYCODE_DEL);
+				case 1 -> key(KeyEvent.KEYCODE_FORWARD_DEL);
+				case 2 -> keyboard.deleteSurroundingText(1, 0);
+				case 3 -> keyboard.deleteSurroundingText(0, 1);
+				case 4 -> ((CodeInputConnection) keyboard).deleteSurroundingTextInCodePoints(3, 0);
+				default -> ((CodeInputConnection) keyboard)
+						.deleteSurroundingTextInCodePoints(0, 3);
+			}
+			assertEquals(text, document.text().toString());
+			assertFalse(isHidden(14));
+			assertEquals(at, document.selection().head());
+			assertEquals(y, y(caretLine()), 1);
+			assertEquals(way < 2 ? 0 : 1, tellings - before);
+		}
+		// Now that it can be seen it goes.
+		key(KeyEvent.KEYCODE_FORWARD_DEL);
+		assertEquals(text.length() - 1, document.text().length());
+	}
+
+	@Test
+	public void aSelectionTakesAPageWholeAndOpensNone() {
+		show(PART.repeat(3));
+		caret(13);
+		view.dispatchKeyEvent(new KeyEvent(0, 0, KeyEvent.ACTION_DOWN,
+				KeyEvent.KEYCODE_DPAD_DOWN, 0, KeyEvent.META_SHIFT_ON));
+		assertEquals(start(20), document.selection().head());
+		assertTrue(isHidden(14));
+		assertTrue(view.docs().selects(view.docs().hiding(14)));
+		assertFalse(view.docs().selects(view.docs().hiding(0)));
+		view.contextMenuAction(android.R.id.selectAll);
+		assertTrue(view.docs().selects(view.docs().hiding(0)));
+		assertEquals(document.text().length(), document.selection().end() -
+				document.selection().start());
+		rest(700);
+		assertTrue(isHidden(0) && isHidden(14) && isHidden(28));
+		// With both ends in pages, as a keyboard may ask for.
+		caret(13);
+		keyboard().setSelection(start(2), start(16));
+		assertEquals(0, document.selection().start());
+		assertEquals(start(20), document.selection().end());
+		// At the start of the text its outer edge is all there is.
+		keyboard().setSelection(start(2), start(2));
+		assertTrue(isHidden(0));
+		assertEquals(0, document.selection().end());
+	}
+
+	private interface Typing {
+		void type(InputConnection keyboard);
+	}
+
+	// What is typed at the outer edge of a page a text starts or ends with
+	// gets a line of its own; the page stays, and one Undo takes it back.
+	@Test
+	public void typingBeforeOrAfterAllOpensALineThere() {
+		String text = "/// All\n/// of it";
+		show(text);
+		List<Typing> ways = List.of(
+				keyboard -> key(KeyEvent.KEYCODE_A),
+				keyboard -> keyboard.commitText("a", 1),
+				keyboard -> {
+					keyboard.setComposingText("b", 1);
+					keyboard.setComposingText("a", 1);
+					keyboard.finishComposingText();
+				},
+				keyboard -> view.paste("a"),
+				keyboard -> keyboard.commitText("a\nb", 1),
+				keyboard -> key(KeyEvent.KEYCODE_ENTER));
+		String[] typed = {"a", "a", "a", "a", "a\nb", ""};
+		for (int way = 0; way < typed.length; ++way) {
+			for (boolean above : new boolean[]{true, false}) {
+				key(above ? KeyEvent.KEYCODE_DPAD_UP
+						: KeyEvent.KEYCODE_DPAD_DOWN);
+				assertEquals(above ? 0 : text.length(),
+						document.selection().head());
+				frame();
+				InputConnection keyboard = keyboard();
+				ways.get(way).type(keyboard);
+				String is = way + (above ? " above" : " below");
+				assertEquals(is, above ? typed[way] + "\n" + text
+						: text + "\n" + typed[way],
+						document.text().toString());
+				int caret = (above ? 0 : text.length() + 1) +
+						typed[way].length();
+				assertEquals(is, caret, document.selection().head());
+				assertEquals(is, caret, told);
+				settle();
+				int line = above ? document.text().lineCount() - 2 : 0;
+				assertTrue(is, isHidden(line));
+				document.undo();
+				assertEquals(is, text, document.text().toString());
+				settle();
+				assertTrue(is, isHidden(0));
+			}
+		}
+	}
+
+	@Test
+	public void aTextOfOneCommentKeepsItsCaret() {
+		show("/// All\n/// of it");
+		key(KeyEvent.KEYCODE_DPAD_DOWN);
+		key(KeyEvent.KEYCODE_FORWARD_DEL);
+		assertTrue(isHidden(0));
+		key(KeyEvent.KEYCODE_DEL);
+		assertEquals("/// All\n/// of it", document.text().toString());
+		assertFalse("erasing shows it", isHidden(0));
 	}
 
 	@Test
@@ -207,8 +543,8 @@ public class RenderedDocsTest {
 						1);
 			}
 			frame();
-			settle();
 			caret(13);
+			settle();
 			view.scrollTo(0, 0);
 			frame();
 		}
@@ -232,24 +568,6 @@ public class RenderedDocsTest {
 	}
 
 	@Test
-	public void theCaretWalksThroughLineByLine() {
-		show(PART.repeat(12));
-		caret(14 * 6 + 10);
-		view.bringCaretIntoView();
-		frame();
-		for (int i = 0; i < 24; ++i) {
-			float before = y(caretLine());
-			int line = caretLine();
-			key(i < 12 ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN);
-			frame();
-			assertEquals(line + (i < 12 ? -1 : 1), caretLine());
-			assertFalse(isHidden(caretLine()));
-			assertEquals((i < 12 ? -1 : 1) * view.getLineHeight(),
-					y(caretLine()) - before, 1);
-		}
-	}
-
-	@Test
 	public void aNewCommentIsRenderedOnceTheCaretLeftAndTheEditRested() {
 		show("float a;\n".repeat(20));
 		document.replace(start(3), start(3), Text.of("/// Words\n"));
@@ -258,6 +576,7 @@ public class RenderedDocsTest {
 		assertFalse(isHidden(3));
 		caret(8);
 		float y = y(8);
+		settle();
 		assertTrue(isHidden(3));
 		assertEquals(y, y(8), 0);
 		document.replace(start(5), start(5), Text.of("/// More\n"));
@@ -300,6 +619,53 @@ public class RenderedDocsTest {
 		marks.set(document.revision(), List.of());
 		view.marksChanged();
 		assertTrue(isHidden(6));
+	}
+
+	// Its marks and both of its sides, wherever a comment touches them.
+	@Test
+	public void aCommentInAnOpenConflictShowsItsSource() {
+		show("/// One\nfloat a;\n<<<<<<< HEAD\n/// Two\nfloat b;\n" +
+				"=======\n/// Three\nfloat c;\n>>>>>>> there\n/// Four\n" +
+				PART);
+		assertTrue(isHidden(3) && isHidden(6));
+		view.setBands(new CodeView.Bands() {
+			@Override
+			public boolean covers(int line) {
+				return false;
+			}
+
+			@Override
+			public int next(int line) {
+				Conflicts now = Conflicts.of(document.text());
+				int next = now.next(line);
+				return next == now.count() ? -1
+						: Math.max(line, now.get(next).start());
+			}
+
+			@Override
+			public void draw(Canvas canvas, int line, boolean band,
+					float left, float top, float right, float height) {
+			}
+
+			@Override
+			public String describe(int line) {
+				return null;
+			}
+		});
+		assertFalse(isHidden(3) || isHidden(6));
+		assertTrue(isHidden(0) && isHidden(9) && isHidden(10));
+		// With an error elsewhere, and after what is read again.
+		marks.set(document.revision(), List.of(new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.ERROR, "no", null, 12, "")));
+		view.marksChanged();
+		int end = document.text().length();
+		document.replace(end, end, Text.of("float d;\n"));
+		settle();
+		assertFalse(isHidden(3) || isHidden(6) || isHidden(10));
+		assertTrue(isHidden(0) && isHidden(9));
+		view.setBands(null);
+		assertTrue(isHidden(3) && isHidden(6));
+		assertFalse(isHidden(10));
 	}
 
 	@Test
@@ -383,11 +749,10 @@ public class RenderedDocsTest {
 						ViewConfiguration.getTapTimeout() + 1));
 	}
 
-	// A selection dragged over a page and back: what is under the finger is
-	// what it selects up to. The shadow of the magnifier later has no surface.
+	// A selection dragged over a page and back. The shadow of the magnifier later has no surface.
 	@Test
 	@Config(sdk = 23)
-	public void aDragOverCommentsKeepsTheLineUnderTheFinger() {
+	public void aDragOverPagesOpensNoneAndMovesNothing() {
 		show(PART.repeat(12));
 		view.scrollTo(0, (int) view.lineTop(14 * 5 + 8));
 		frame();
@@ -396,19 +761,24 @@ public class RenderedDocsTest {
 		press(200, y(line) + 5);
 		assertEquals(line, caretLine());
 		float from = y(line);
-		int opened = 0;
+		int over = 0;
+		float[] places = places();
 		for (int step = 0; step < 60; ++step) {
 			float y = from + 8 * (step < 30 ? step : 60 - step);
 			boolean page = isHidden(view.lineAt(y + view.getScrollY()));
 			touch(MotionEvent.ACTION_MOVE, 200, y);
-			opened += page ? 1 : 0;
-			assertTrue(y >= y(caretLine()) - 1 &&
-					y <= y(caretLine()) + view.getLineHeight() + 1);
+			over += page ? 1 : 0;
+			if (page) {
+				assertTrue(isHidden(view.lineAt(y + view.getScrollY())));
+			} else {
+				assertTrue(y >= y(caretLine()) - 1 &&
+						y <= y(caretLine()) + view.getLineHeight() + 1);
+			}
+			assertArrayEquals(places, places(), 0);
 			frame();
 		}
-		assertTrue(opened > 0);
-		// Each page came to have its line under the finger.
-		assertEquals(line, caretLine(), 1);
+		assertTrue(over > 0);
+		assertEquals(line, caretLine());
 		touch(MotionEvent.ACTION_UP, 200, from);
 	}
 
@@ -444,5 +814,162 @@ public class RenderedDocsTest {
 		view.setRendersDocs(true);
 		frame();
 		assertTrue(isHidden(0));
+	}
+
+	// The real one needs a surface, which a test has none of.
+	@Implements(Magnifier.class)
+	public static class NoMagnifier {
+		@Implementation
+		public void show(float x, float y, float toX, float toY) {
+		}
+
+		@Implementation
+		public void dismiss() {
+		}
+	}
+
+	private String selected() {
+		return document.text().substring(document.selection().start(),
+				document.selection().end());
+	}
+
+	// Of the first line of a page that shows word, its middle.
+	private float[] at(int line, String word) {
+		int want = document.text().toString().indexOf(word, start(line));
+		for (float y = y(line) + 2; y < 780; y += 4) {
+			for (float x = 0; x < 590; ++x) {
+				if (view.offsetAt(x, y) == want + word.length() / 2) {
+					return new float[]{x, y};
+				}
+			}
+		}
+		throw new AssertionError(word);
+	}
+
+	private static final String WORDS = "/// Some **bold** and `far` " +
+			"[linked](https://a.b) *words* to select one of\n";
+
+	// Text has no widths on Android 6 here.
+	@Test
+	@Config(sdk = 35)
+	public void aDoubleTapOnAPageSelectsTheWordItShows() {
+		show(WORDS + PART);
+		for (String word : new String[]{"bold", "linked", "select"}) {
+			float[] at = at(0, word);
+			tap(at[0], at[1]);
+			rest(60);
+			tap(at[0], at[1]);
+			assertEquals(word, selected());
+			caret(12);
+			rest(700);
+			assertTrue(isHidden(0));
+		}
+	}
+
+	@Test
+	@Config(sdk = 35, shadows = NoMagnifier.class)
+	public void aLongPressOnAPageStaysOnItsWordUntilTheFingerMoves() {
+		show(WORDS + PART);
+		float[] at = at(0, "select");
+		press(at[0], at[1]);
+		assertEquals("select", selected());
+		touch(MotionEvent.ACTION_MOVE, at[0] + 1, at[1] + 1);
+		assertEquals("select", selected());
+		touch(MotionEvent.ACTION_MOVE, at[0] + 90, at[1]);
+		assertTrue(selected(), selected().startsWith("select one"));
+		touch(MotionEvent.ACTION_UP, at[0] + 90, at[1]);
+	}
+
+	@Test
+	@Config(sdk = 35)
+	public void aClickOnAPageStaysOnItsPlaceUntilTheMouseMoves() {
+		show(WORDS + PART);
+		float[] at = at(0, "select");
+		mouse(MotionEvent.ACTION_DOWN, at[0], at[1]);
+		int caret = document.selection().head();
+		assertEquals("ect one", document.text().substring(caret, caret + 7));
+		mouse(MotionEvent.ACTION_MOVE, at[0] + 1, at[1]);
+		assertTrue(selected(), selected().length() < 2);
+		mouse(MotionEvent.ACTION_UP, at[0] + 1, at[1]);
+	}
+
+	private void mouse(int action, float x, float y) {
+		long now = SystemClock.uptimeMillis();
+		MotionEvent event = MotionEvent.obtain(now, now, action, x, y, 0);
+		event.setSource(InputDevice.SOURCE_MOUSE);
+		view.dispatchTouchEvent(event);
+		event.recycle();
+	}
+
+	// They are recorded once for many frames.
+	@Test
+	@Config(sdk = 35)
+	public void lineNumbersAreDrawnAnewWhenAPageMoves() {
+		show(INTRO + "float z;\nfloat y;\n" + PART +
+				"float x;\n".repeat(400));
+		caret(5);
+		char[] digits = ReflectionHelpers.getField(view, "digits");
+		record();
+		Arrays.fill(digits, '?');
+		record();
+		assertEquals('?', digits[digits.length - 1]);
+		document.replace(start(5), start(5), Text.of("\n"));
+		record();
+		assertTrue(isHidden(8));
+		assertTrue('?' != digits[digits.length - 1]);
+	}
+
+	private void record() {
+		RenderNode node = new RenderNode("test");
+		node.setPosition(0, 0, 600, 800);
+		view.computeScroll();
+		view.draw(node.beginRecording());
+		node.endRecording();
+	}
+
+	@Test
+	public void selectingAllAndLeavingLaysOutNothing() {
+		show(PART.repeat(40));
+		DocPage page = RenderedDocs.page(view.docs().hiding(14 * 30));
+		float[] places = places();
+		view.contextMenuAction(android.R.id.selectAll);
+		frame();
+		caret(13);
+		frame();
+		assertArrayEquals(places, places(), 0);
+		assertSame(page, RenderedDocs.page(view.docs().hiding(14 * 30)));
+	}
+
+	@Test
+	public void aTapPastTheEndOfCodeStaysInItsLine() {
+		show("/**\n * Some words.\n *\n * ```\n * one();\n *\n *\n" +
+				" * two();\n * ```\n */\n" + PART);
+		List<Integer> tapped = new ArrayList<>();
+		for (float y = 1; y < y(10); y += 3) {
+			int line = document.text().lineOf(view.offsetAt(590, y));
+			if (tapped.isEmpty() || tapped.get(tapped.size() - 1) != line) {
+				tapped.add(line);
+			}
+		}
+		assertEquals(List.of(1, 4, 5, 6, 7), tapped);
+	}
+
+	@Test
+	public void anEditFromElsewhereOpensNoCommentAtTheStart() {
+		show(INTRO + PART);
+		int end = document.text().length();
+		document.replace(end, end, Text.of("float b;\n"));
+		document.select(0, 0);
+		settle();
+		assertTrue(isHidden(0));
+	}
+
+	@Test
+	public void aCommentThatSaysNothingStaysSource() {
+		show("/// @brief\nfloat a;\n/// ![](https://a.b/c.png)\nfloat b;\n" +
+				"/*\n/// Not one\n*/\nfloat c;\n" +
+				"/// " + "* ".repeat(1900) + "\nfloat d;\n/// One\n");
+		assertFalse(isHidden(0) || isHidden(2) || isHidden(5) || isHidden(8));
+		assertTrue(isHidden(10));
 	}
 }
