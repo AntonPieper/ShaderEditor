@@ -44,6 +44,10 @@ public class FullScreenSaveTest {
 		boolean remembers = true;
 		int saved;
 		int acted;
+		boolean found;
+		int chosen;
+		int looked;
+		int touched;
 
 		@Override
 		public boolean canSave() {
@@ -53,6 +57,26 @@ public class FullScreenSaveTest {
 		@Override
 		public void save() {
 			++saved;
+		}
+
+		@Override
+		public boolean canOpen() {
+			return found;
+		}
+
+		@Override
+		public void open() {
+			++chosen;
+		}
+
+		@Override
+		public void look() {
+			++looked;
+		}
+
+		@Override
+		public void touched() {
+			++touched;
 		}
 
 		@NonNull
@@ -85,6 +109,23 @@ public class FullScreenSaveTest {
 		saving.remembers = false;
 		fullScreen.refresh();
 		assertEquals(View.GONE, action().getVisibility());
+	}
+
+	@Test
+	public void openStandsBesideSaveOnceThereIsOne() {
+		start();
+		assertEquals(1, saving.looked);
+		TextView open = screen.get().findViewById(R.id.full_screen_open);
+		assertEquals(View.GONE, open.getVisibility());
+		saving.found = true;
+		fullScreen.refresh();
+		assertEquals(View.VISIBLE, open.getVisibility());
+		assertEquals("Save", action().getText().toString());
+		open.performClick();
+		assertEquals(1, saving.chosen);
+		// The answer has the bar to itself.
+		fullScreen.answer();
+		assertEquals(View.GONE, open.getVisibility());
 	}
 
 	@Test
@@ -140,15 +181,21 @@ public class FullScreenSaveTest {
 	private void assertWholeIn(String language) {
 		RuntimeEnvironment.setFontScale(2f);
 		RuntimeEnvironment.setQualifiers("+" + language);
+		saving.found = true;
 		start();
 		assertWhole(language);
+		assertWhole(language, screen.get().findViewById(
+				R.id.full_screen_open));
 		fullScreen.answer();
 		idle();
 		assertWhole(language);
 	}
 
 	private void assertWhole(String language) {
-		TextView action = action();
+		assertWhole(language, action());
+	}
+
+	private static void assertWhole(String language, TextView action) {
 		Rect seen = new Rect();
 		assertTrue(language, action.getGlobalVisibleRect(seen));
 		assertEquals(language, action.getWidth(), seen.width());
@@ -178,16 +225,39 @@ public class FullScreenSaveTest {
 		idle();
 	}
 
-	private void touchPicture() {
-		View picture = screen.get().findViewById(R.id.preview);
-		for (int action : new int[]{MotionEvent.ACTION_DOWN,
-				MotionEvent.ACTION_UP}) {
-			var event = MotionEvent.obtain(0, 0, action,
-					picture.getWidth() / 2f, picture.getHeight() / 2f, 0);
-			picture.dispatchTouchEvent(event);
-			event.recycle();
-		}
+	// The tap that takes the answer away is for the bar, or looking through
+	// saved states would put each of them aside.
+	@Test
+	public void aTapThatTakesTheBarAwayDoesNotCountAsATouch() {
+		start();
+		fullScreen.answer();
 		idle();
+		touchPicture();
+		assertEquals(0, saving.touched);
+		touchPicture();
+		assertTrue(saving.touched > 0);
+		fullScreen.answer();
+		idle();
+		saving.touched = 0;
+		// A stroke that goes on is meant for the shader.
+		touch(MotionEvent.ACTION_DOWN, 0);
+		assertEquals(0, saving.touched);
+		touch(MotionEvent.ACTION_MOVE, 1000);
+		assertTrue(saving.touched > 0);
+	}
+
+	private void touchPicture() {
+		touch(MotionEvent.ACTION_DOWN, 0);
+		touch(MotionEvent.ACTION_UP, 0);
+		idle();
+	}
+
+	private void touch(int action, long time) {
+		View picture = screen.get().findViewById(R.id.preview);
+		var event = MotionEvent.obtain(0, time, action,
+				picture.getWidth() / 2f, picture.getHeight() / 2f, 0);
+		picture.dispatchTouchEvent(event);
+		event.recycle();
 	}
 
 	private ViewGroup bar() {

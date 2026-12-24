@@ -3,9 +3,11 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static org.junit.Assert.assertTrue;
 
 import android.os.Looper;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 
 import org.junit.rules.ExternalResource;
 import org.robolectric.RuntimeEnvironment;
@@ -31,6 +33,7 @@ import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.ShaderState;
 import de.markusfisch.android.shadereditor.opengl.StateRefused;
+import de.markusfisch.android.shadereditor.project.BeforeStates;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -141,6 +144,7 @@ final class StateWorld extends ExternalResource {
 		view.from = new ArrayList<>();
 		view.started = new ArrayList<>();
 		ReflectionHelpers.setField(states(), "view", view);
+		ReflectionHelpers.setField(opening(), "view", view);
 	}
 
 	// What Save a copy asks for is counted and not done: how a copy is made
@@ -169,6 +173,24 @@ final class StateWorld extends ExternalResource {
 
 	StateActions states() {
 		return field(library(), "states");
+	}
+
+	StateOpening opening() {
+		return field(states(), "opening");
+	}
+
+	// The states of the shader that runs, the one opened in last and all.
+	BeforeStates kept() {
+		return new Projects(screen.get()).before(
+				file().getProject().id());
+	}
+
+	// What the dialog over the screen says, or null.
+	String refusal() {
+		AlertDialog says = field(opening(), "says");
+		return says != null && says.isShowing()
+				? says.<TextView>findViewById(android.R.id.message).getText()
+						.toString() : null;
 	}
 
 	String said() {

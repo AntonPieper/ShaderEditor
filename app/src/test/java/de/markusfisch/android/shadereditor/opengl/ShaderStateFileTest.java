@@ -85,6 +85,17 @@ public class ShaderStateFileTest {
 		assertEquals(4, in.frame);
 	}
 
+	// A list reads no more of each.
+	@Test
+	public void itsBeginningTellsWhereItIsFrom() throws Exception {
+		var file = file(past(256, 256, 1, 1, Format.RGBA8, false));
+		assertEquals(FROM, ShaderStateFile.savedFrom(
+				Arrays.copyOf(file, 4096)));
+		assertNull(ShaderStateFile.savedFrom(Arrays.copyOf(file, HEAD)));
+		assertNull(ShaderStateFile.savedFrom("#version 100".getBytes()));
+		assertNull(ShaderStateFile.savedFrom(new byte[0]));
+	}
+
 	@Test
 	public void aFileCutAnywhereIsRefused() throws Exception {
 		var whole = file(past(4, 2, 1, 1, Format.RGBA8, true));
