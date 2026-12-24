@@ -113,7 +113,9 @@ public class TurnKeepsFileTest {
 	}
 
 	@Test
-	public void theCodeStaysHiddenOrShown() {
+	public void aPageStaysAPageAndATextAText() throws IOException {
+		write(new File(folder, "a.md"), "# A\n");
+		open("a.md");
 		hold();
 		for (int i = 0; i < 2; ++i) {
 			library().toggleCode();
@@ -126,17 +128,29 @@ public class TurnKeepsFileTest {
 		}
 	}
 
+	// As a version left it whose eye hid the code of a shader.
 	@Test
-	public void aShaderThatWasNotMovedStaysWithItsHiddenCode() {
+	@Config(sdk = 35)
+	public void aStateWithTheCodeHiddenOpensWithTheCode() {
+		Bundle state = new Bundle();
+		screen.pause().stop().saveInstanceState(state).destroy();
+		state.putBoolean(ShaderScreen.CODE_VISIBLE, false);
+		screen = screens.build(MainActivity.class).create(state).start()
+				.restoreInstanceState(state).postCreate(state).resume()
+				.visible();
+		until(() -> file() != null);
+		work();
+		assertTrue(editor().isCodeVisible());
+	}
+
+	@Test
+	public void aShaderThatWasNotMovedStays() {
 		DataSource data = field(library(), "dataSource");
 		long id = data.shader.insertShader(CODE, "Old one", null, .5f);
 		ShaderManager shaders = field(library(), "shaderManager");
 		shaders.selectShader(id);
 		work();
 		assertSame(shaders, library().open());
-		if (editor().isCodeVisible()) {
-			library().toggleCode();
-		}
 		hold();
 		for (int i = 0; i < 2; ++i) {
 			screen.recreate();
@@ -146,7 +160,7 @@ public class TurnKeepsFileTest {
 			assertEquals("Old one", title());
 			assertEquals(.5f, shaders.getQuality(), 0f);
 			assertEquals(CODE.trim(), editor().getText().trim());
-			assertFalse(editor().isCodeVisible());
+			assertTrue(editor().isCodeVisible());
 		}
 	}
 
