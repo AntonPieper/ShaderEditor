@@ -19,6 +19,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class LibAddTest {
@@ -502,6 +503,74 @@ public class LibAddTest {
 		look = look("Sunset/main.frag", own("a"));
 		assertNull(look.taken());
 		assertTrue(look.needed().isEmpty());
+	}
+
+	// It stays, and is said: SPEC 8.1.
+	@Test
+	public void oneThatIsThereInAnOlderVersionIsSaid() throws Exception {
+		libraries("noise/noise.glsl", "");
+		project("main.frag", "", "shader-project.json",
+				"{\"libraries\": {\"mist\": \"tim/mist@2\"}}",
+				"lib/mist/mist.glsl", "float old;\n");
+		put(libraries, "clouds/clouds.glsl", "#include <mist/mist.glsl>\n",
+				"clouds/shader-project.json",
+				"{\"libraries\": {\"mist\": \"tim/mist@3\"}}",
+				"clouds/lib/mist/mist.glsl", "float mist;\n");
+		ProjectPath at = ProjectPath.of("clouds");
+		LibraryAdding.Source clouds = new LibraryAdding.Source(store(), at,
+				"clouds", "mira/clouds@1", false, Set.of());
+		LibraryAdding.Look look = look("main.frag", clouds);
+		assertNull(look.taken());
+		assertEquals(List.of(new LibraryAdding.Older("mist", 2, 3)),
+				look.older());
+		add("main.frag", clouds);
+		assertEquals("float old;\n", read("lib/mist/mist.glsl"));
+		put(project, "shader-project.json",
+				"{\"libraries\": {\"mist\": \"tim/mist@3\"}}");
+		assertEquals(List.of(), look("main.frag", clouds).older());
+	}
+
+	// Its files were deleted one by one, and the folders stayed.
+	@Test
+	public void anEmptyFolderIsFilledWhateverTheManifestSaysOfIt()
+			throws Exception {
+		libraries("clouds/clouds.glsl", "#include <mist/mist.glsl>\n",
+				"clouds/shader-project.json",
+				"{\"libraries\": {\"mist\": \"tim/mist@3\"}}",
+				"clouds/lib/mist/mist.glsl", "float mist;\n");
+		LibraryAdding.Source clouds = new LibraryAdding.Source(store(),
+				ProjectPath.of("clouds"), "clouds", "mira/clouds@3", false,
+				Set.of());
+		project("main.frag", "", "shader-project.json",
+				"{\"libraries\": {\"clouds\": \"mira/clouds@1\"," +
+						"\"mist\": \"tim/mist@1\"}}");
+		assertTrue(new File(project, "lib/clouds/more").mkdirs());
+		assertTrue(new File(project, "lib/mist").mkdirs());
+		LibraryAdding.Look look = look("main.frag", clouds);
+		assertNull(look.there());
+		assertEquals(List.of("mist"), look.needed());
+		LibraryAdding.Added added = add("main.frag", clouds);
+		assertTrue(added.copied());
+		assertEquals("float mist;\n", read("lib/mist/mist.glsl"));
+		assertEquals(Map.of("clouds", "mira/clouds@3", "mist", "tim/mist@3"),
+				added.names());
+		assertNull(added.takeBack(files()));
+		assertFalse(new File(project, "lib/clouds/clouds.glsl").exists());
+	}
+
+	// It may be a whole older version: only the sheet of an update may put
+	// other files there, which names them.
+	@Test
+	public void aPartOfAnotherVersionStaysAsItIs() throws Exception {
+		libraries("clouds/clouds.glsl", "float c;\n", "clouds/more.glsl",
+				"float m;\n");
+		project("main.frag", "", "lib/clouds/clouds.glsl", "float c;\n",
+				"shader-project.json",
+				"{\"libraries\": {\"clouds\": \"mira/clouds@1\"}}");
+		assertFalse(add("main.frag", new LibraryAdding.Source(store(),
+				ProjectPath.of("clouds"), "clouds", "mira/clouds@3", false,
+				Set.of())).copied());
+		assertFalse(new File(project, "lib/clouds/more.glsl").exists());
 	}
 
 	// Where no path can say where it came from: at the top of the folder
