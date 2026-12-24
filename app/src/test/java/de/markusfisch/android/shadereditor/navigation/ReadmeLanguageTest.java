@@ -170,7 +170,7 @@ public class ReadmeLanguageTest {
 				Readme.called("""
 						- [**Tinte** und `_x`](Ink/) treibt
 						- [ _Sand_ ](Sand/)
-						- [``](Rain/) fällt
+						- [ ](Rain/) fällt
 						""".getBytes(StandardCharsets.UTF_8), NAMES));
 	}
 

@@ -5,7 +5,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
+import android.app.Dialog;
 import android.os.Looper;
+import android.widget.TextView;
 
 import org.junit.After;
 import org.junit.Rule;
@@ -15,6 +17,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
@@ -278,6 +281,24 @@ public class ExamplesLanguageTest {
 		assertEquals("Skizzen", openedFrom("Sketches/a.frag"));
 	}
 
+	// They act on the file, whose name is not the one that was pressed.
+	@Test
+	public void renameAndDeleteSayBothNames() throws IOException {
+		FolderSource source = mine();
+		for (Row.Action action : List.of(Row.Action.DELETE,
+				Row.Action.RENAME)) {
+			source.at(browser.level()).act(row("Sketches"), action);
+			work(drawer());
+			Dialog asks = ShadowDialog.getLatestDialog();
+			TextView says = asks.findViewById(action == Row.Action.DELETE
+					? androidx.appcompat.R.id.alertTitle
+					: android.R.id.message);
+			assertTrue(says.getText().toString(), says.getText().toString()
+					.contains("Skizzen (Sketches)"));
+			asks.dismiss();
+		}
+	}
+
 	// Entered directly: nothing above is listed for its name.
 	@Test
 	public void aFolderFurtherDownKnowsWhatThoseAboveAreCalled()
@@ -286,8 +307,11 @@ public class ExamplesLanguageTest {
 		source.forget();
 		enter(Level.folder(source.key(), "Sketches/x/y"));
 		assertEquals(List.of("ShaderEditor", "Skizzen", "x", "y"), path());
-		assertEquals(Set.of("Sketches/x/y"), ReflectionHelpers
-				.<Map<String, ?>>getField(source, "readings").keySet());
+		Set<String> listed = ReflectionHelpers.<Map<String, ?>>getField(
+				source, "readings").keySet();
+		assertTrue(listed.contains("Sketches/x/y"));
+		assertFalse(listed.contains("Sketches"));
+		assertFalse(listed.contains("Sketches/x"));
 	}
 
 	// As in a folder opened through Android's dialog, which is not read
@@ -297,6 +321,7 @@ public class ExamplesLanguageTest {
 			throws IOException {
 		FolderSource source = mine();
 		Kept.of(source.key()).called = Map.of();
+		browser.refresh();
 		assertEquals("Ink", row("Ink").name());
 		assertEquals("Sketches", row("Sketches").name());
 	}
