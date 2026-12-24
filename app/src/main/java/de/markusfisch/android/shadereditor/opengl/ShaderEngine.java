@@ -725,8 +725,7 @@ public final class ShaderEngine {
 				builtins == null ||
 				!renderPipeline.hasSurfaceProgram() ||
 				!build.hasTargets()) {
-			device.clear(GLES20.GL_COLOR_BUFFER_BIT |
-					GLES20.GL_DEPTH_BUFFER_BIT);
+			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
 			if (watching.get() == null && inspector != null) {
 				inspector.release();
 				inspector = null;

@@ -141,11 +141,11 @@ public class NavigationDrawer implements ShaderList {
 		void onClosed();
 
 		/**
-		 * Shows no file in place of the one open; what opens that one
-		 * again, or null where no file of a folder is open.
+		 * Shows no file in place of the one open; returns that one, or
+		 * null where no file of a folder is open.
 		 */
 		@Nullable
-		Runnable onCloseOpen();
+		Closed onCloseOpen();
 
 		/** Try once more to open the library. */
 		void onOpenLibrary();
@@ -165,6 +165,10 @@ public class NavigationDrawer implements ShaderList {
 		 */
 		void onWhole(@NonNull AboutMenu.Entry entry,
 				@NonNull Projects.Whole whole);
+	}
+
+	/** A file that was closed: the one at path of key. */
+	public record Closed(@NonNull String key, @NonNull ProjectPath path) {
 	}
 
 	private static final int UNDO_MILLIS = 10000;
@@ -457,6 +461,10 @@ public class NavigationDrawer implements ShaderList {
 		});
 		browser.setOthers(others);
 		storageRoot.setOthers(others);
+		if (others != null && others.left() != null) {
+			// Once the screen is made, with its views to stand on.
+			handler.post(() -> sayLeft(others.left()));
+		}
 		git = GitFeature.of(activity, projects, gitHost());
 		browser.setGit(git);
 		newButton.setOnClickListener(v -> {
@@ -890,6 +898,12 @@ public class NavigationDrawer implements ShaderList {
 		folderActions.delete(key, project, path, path.getFileName(), false);
 	}
 
+	/** Ask whether to remove the library folder at path. */
+	void remove(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path) {
+		folderActions.remove(key, project, path);
+	}
+
 	/** Undo was asked of a step of link, an action of the drawer's. */
 	public void undo(@NonNull Document.Link link) {
 		folderActions.undo(link);
@@ -905,6 +919,13 @@ public class NavigationDrawer implements ShaderList {
 		if (folder != null) {
 			folder.deed();
 			reread();
+		}
+	}
+
+	/** The pictures of the examples are kept now, see ExamplePictures. */
+	void examplesPictured() {
+		if (!destroyed) {
+			browser.examplesPictured();
 		}
 	}
 
@@ -1941,7 +1962,7 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	// Pictures or a list, and apart from that Reload, on every level; in
-	// "On this phone" what removes all of it, with what that frees.
+	// "On this phone" what removes all of it.
 	private void showLookMenu() {
 		Level level = browser.level();
 		if (others == null || !others.areIn(level) ||
@@ -1972,16 +1993,12 @@ public class NavigationDrawer implements ShaderList {
 				.setChecked(!pictures);
 		items.setGroupCheckable(1, true, true);
 		items.add(2, R.string.nav_reload, Menu.NONE, R.string.nav_reload);
-		long frees = 0;
 		for (CommunityShaders.Versions one : held) {
 			if (!one.changed() && !isOpenVersion(one.shader())) {
-				frees += one.bytes();
+				items.add(2, R.string.nav_remove_all, Menu.NONE,
+						R.string.nav_remove_all);
+				break;
 			}
-		}
-		if (frees > 0) {
-			items.add(2, R.string.nav_remove_all, Menu.NONE,
-					activity.getString(R.string.nav_remove_all,
-							Formatter.formatShortFileSize(activity, frees)));
 		}
 		popup.setOnMenuItemClickListener(item -> {
 			if (item.getItemId() == R.string.nav_remove_all) {
@@ -2352,11 +2369,11 @@ public class NavigationDrawer implements ShaderList {
 
 	// The open one closes, as a deleted file does, and Undo opens it.
 	private void removeShader(@NonNull CommunityShaders.Versions held) {
-		Runnable reopen = isOpenVersion(held.shader())
+		Closed closed = isOpenVersion(held.shader())
 				? host.onCloseOpen()
 				: null;
 		leaveOut(List.of(held), activity.getString(R.string.nav_removed_phone,
-				held.shader().name()), reopen);
+				held.shader().name()), closed);
 	}
 
 	// Those with something of one's own and the open one stay.
@@ -2364,6 +2381,7 @@ public class NavigationDrawer implements ShaderList {
 		List<CommunityShaders.Versions> going = new ArrayList<>();
 		List<String> changed = new ArrayList<>();
 		String open = null;
+		long frees = 0;
 		for (CommunityShaders.Versions one : held) {
 			if (one.changed()) {
 				changed.add(one.shader().name());
@@ -2371,11 +2389,14 @@ public class NavigationDrawer implements ShaderList {
 				open = one.shader().name();
 			} else {
 				going.add(one);
+				frees += one.bytes();
 			}
 		}
 		StringBuilder said = new StringBuilder(activity.getResources()
 				.getQuantityString(R.plurals.nav_removed_shaders, going.size(),
 						going.size()));
+		said.append(' ').append(activity.getString(R.string.nav_frees,
+				Formatter.formatShortFileSize(activity, frees)));
 		if (changed.size() == 1) {
 			said.append(' ').append(activity.getString(
 					R.string.nav_stays_changed, changed.get(0)));
@@ -2392,17 +2413,35 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	// Listed as gone at once; the files go with the message, unless Undo,
-	// which also runs back.
+	// which also opens closed again.
 	private void leaveOut(@NonNull List<CommunityShaders.Versions> going,
-			@NonNull String said, @Nullable Runnable back) {
+			@NonNull String said, @Nullable Closed closed) {
 		others.leaveOut(going);
 		leftOut();
-		tell(said, () -> {
-			others.keep(going);
-			if (back != null) {
-				back.run();
+		var left = new CommunityHold.Left(going, said, closed);
+		others.left(left);
+		sayLeft(left);
+	}
+
+	private void sayLeft(@NonNull CommunityHold.Left left) {
+		tell(left.said(), () -> {
+			others.keep(left.going());
+			Closed closed = left.closed();
+			if (closed != null) {
+				host.onOpenFile(closed.key(), closed.path(), false, null,
+						null);
 			}
-		}, () -> others.remove(going));
+		}, () -> {
+			// A message that goes with its screen decides nothing.
+			if (destroyed) {
+				return;
+			}
+			// A later removal's message may stand by now.
+			if (others.left() == left) {
+				others.left(null);
+			}
+			others.remove(left.going());
+		});
 	}
 
 	private boolean isOpenVersion(@NonNull Index.Shader shader) {

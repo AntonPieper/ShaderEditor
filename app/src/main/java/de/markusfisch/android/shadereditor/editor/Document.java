@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.editor;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Iterator;
 import java.util.List;
 
 // One file being edited: its text, its selection and their undo history.
@@ -382,9 +383,19 @@ public final class Document {
 	}
 
 	public boolean endsWith(Link link) {
+		return endsWith(List.of(link));
+	}
+
+	// Whether the last steps are of links, the last step of the first one.
+	public boolean endsWith(List<? extends Link> links) {
 		endStep();
-		Step step = undo.peekLast();
-		return step != null && step.link == link;
+		Iterator<Step> steps = undo.descendingIterator();
+		for (Link link : links) {
+			if (!steps.hasNext() || steps.next().link != link) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	// Redo cannot make it again, since it would not make the rest of link.

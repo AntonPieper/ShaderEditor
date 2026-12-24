@@ -336,20 +336,6 @@ public class PassGraphTest {
 				messages(graph));
 	}
 
-	@Test
-	public void rejectsMorePassesThanTheLimit() {
-		ProjectLimits limits = new ProjectLimits(16, 1000, 100, 64, 2, 100);
-		PassGraph graph = PassGraph.discover(new CapturedFiles(
-						new MemoryProjectFiles()
-								.put("main.frag", lines(input("a.glsl", "a"),
-										MAIN))
-								.put("a.glsl", lines(input("b.glsl", "b"), MAIN))
-								.put("b.glsl", MAIN), limits),
-				path("main.frag"), limits, BuiltinNames.ALL);
-		assertEquals(List.of("ERROR a.glsl:1 Project has more than the " +
-				"limit of 2 passes"), messages(graph));
-	}
-
 	// A build draws at most 256 runs a frame; the pass that goes over
 	// it is told, at its own line, with the number.
 	@Test

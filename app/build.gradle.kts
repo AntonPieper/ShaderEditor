@@ -19,6 +19,47 @@ val robolectricJars = tasks.register<Sync>("robolectricJars") {
 	into(layout.buildDirectory.dir("robolectric"))
 }
 
+// The asset folders the app lists, see AssetProjectFiles.
+val listedAssets = listOf("examples", "libraries")
+
+// Writes <folder>.index for each of them: their files, listed once by the
+// build, as the app cannot list its assets cheaply. One that a variant does
+// not have gets an empty list, so that the app takes a missing one as a fault.
+abstract class AssetIndex : DefaultTask() {
+	@get:Input
+	abstract val folders: ListProperty<String>
+
+	// The assets folders of the variant's source sets.
+	@get:InputFiles
+	@get:PathSensitive(PathSensitivity.RELATIVE)
+	abstract val sources: ConfigurableFileCollection
+
+	@get:OutputDirectory
+	abstract val assets: DirectoryProperty
+
+	@TaskAction
+	fun write() {
+		folders.get().forEach { name ->
+			val files = sources.files.map { it.resolve(name) }.flatMap { folder ->
+				folder.walk().filter { it.isFile && !it.name.startsWith(".") }
+					.map { it.toRelativeString(folder) }.toList()
+			}
+			assets.file("$name.index").get().asFile
+				.writeText(files.distinct().sorted().joinToString("\n"))
+		}
+	}
+}
+
+androidComponents {
+	onVariants { variant ->
+		val index = tasks.register<AssetIndex>("${variant.name}AssetIndex") {
+			folders = listedAssets
+			sources.from("src/main/assets", "src/${variant.buildType}/assets")
+		}
+		variant.sources.assets?.addGeneratedSourceDirectory(index, AssetIndex::assets)
+	}
+}
+
 android {
 	namespace = "de.markusfisch.android.shadereditor"
 
@@ -68,6 +109,10 @@ android {
 		// Layouts are inflated and measured, see FileRowLayoutTest.
 		unitTests.isIncludeAndroidResources = true
 		unitTests.all {
+			// A failure says why in the log: CI keeps no report.
+			it.testLogging {
+				exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+			}
 			it.systemProperty("app.locales", appLocales.joinToString(","))
 			it.dependsOn(robolectricJars)
 			it.systemProperty("robolectric.offline", "true")

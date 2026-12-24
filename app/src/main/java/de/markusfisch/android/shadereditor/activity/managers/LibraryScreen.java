@@ -343,6 +343,10 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Override
 					public void undo(@NonNull Document.Link link) {
+						if (link instanceof RenameReferences.Rename rename &&
+								rename.of != null) {
+							link = rename.of;
+						}
 						if (link instanceof AddingLibrary.Link added) {
 							addingLibrary.undo(added);
 						} else if (drawer != null) {
@@ -702,8 +706,10 @@ public final class LibraryScreen implements ShaderScreen {
 		startLibrary(show);
 		libraryAdd.resume();
 		// The examples are a folder like any other, with their pictures.
-		ExamplePictures.fill(activity, holds.projects(),
-				shaderListManager::loadShadersAsync);
+		ExamplePictures.fill(activity, holds.projects(), () -> {
+			shaderListManager.loadShadersAsync();
+			drawer.examplesPictured();
+		});
 	}
 
 	@Override
@@ -1806,7 +1812,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 					@Nullable
 					@Override
-					public Runnable onCloseOpen() {
+					public NavigationDrawer.Closed onCloseOpen() {
 						if (!(open instanceof ProjectFile file)) {
 							return null;
 						}
@@ -1814,7 +1820,7 @@ public final class LibraryScreen implements ShaderScreen {
 						ProjectPath path = file.getPath();
 						files.leave();
 						showNoFile();
-						return () -> openFile(key, path, false);
+						return new NavigationDrawer.Closed(key, path);
 					}
 
 					@Override

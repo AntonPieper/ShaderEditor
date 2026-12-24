@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
@@ -328,7 +329,7 @@ final class FolderActions {
 
 	// What ran by the rule, as main.frag, keeps running under its new
 	// name.
-	private static void follow(@NonNull OpenProject project,
+	static void follow(@NonNull OpenProject project,
 			@Nullable ProjectPath running, @NonNull ProjectPath from,
 			@NonNull ProjectPath to) {
 		if (running == null ||
@@ -408,34 +409,8 @@ final class FolderActions {
 	/** Ask whether to delete the file or folder at path, shown as name. */
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder) {
-		ask(project, path, told -> {
-			CharSequence uses = readers(told);
-			if (!holds.projects().isLibrary(key)) {
-				delete(key, project, path, name, folder, uses);
-				return;
-			}
-			// Where the files are, the home screen keeps its own copy of the
-			// wallpaper: the question says so when this is it.
-			holds.projects().onLibrary(library ->
-							library.wallpaperFile(holds.projects().wallpaper()
-									.current(), ShaderEditorApp.preferences
-									.getWallpaperShader()),
-					problem -> null, wallpaper -> {
-						boolean its = wallpaper != null && (wallpaper.equals(path) ||
-								folder && wallpaper.toString()
-										.startsWith(path + "/")) &&
-								ShaderWallpaperService.isActive(activity);
-						delete(key, project, path, name, folder, its
-								? join(activity.getString(
-										R.string.delete_is_wallpaper), uses != null
-										? uses
-										: folder
-										? activity.getString(
-										R.string.nav_delete_folder)
-										: null)
-								: uses);
-					});
-		});
+		ask(project, path, told -> delete(key, project, path, name, folder,
+				readers(told)));
 	}
 
 	@NonNull
@@ -444,17 +419,73 @@ final class FolderActions {
 		return then != null ? first + "\n\n" + then : first;
 	}
 
+	/**
+	 * Delete for the folder path of a library, where the question names the
+	 * lines that include it.
+	 */
+	void remove(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path) {
+		// The library was read meanwhile; a closed project answers nothing.
+		if (project.closed()) {
+			host.tell(activity.getString(R.string.nav_cannot_delete,
+					path.getFileName(), "the folder was closed"));
+			return;
+		}
+		ask(project, path, told -> {
+			List<HostDirectives.Reference> lines = new ArrayList<>();
+			for (HostDirectives.Reference line : told.lines()) {
+				if (!Moves.within(line.file().toString(), path.toString())) {
+					lines.add(line);
+				}
+			}
+			CharSequence uses = readers(told);
+			if (!lines.isEmpty()) {
+				uses = activity.getString(R.string.library_included,
+						RenameReferences.lines(activity, lines));
+				// There may be more lines than those read.
+				if (told.givenUp()) {
+					uses = join(uses.toString(), activity.getString(
+							R.string.nav_read_by_unknown));
+				}
+			}
+			delete(key, project, path, path.getFileName(), true, uses);
+		});
+	}
+
 	private void delete(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull String name, boolean folder,
+			@Nullable CharSequence uses) {
+		if (!holds.projects().isLibrary(key)) {
+			question(key, project, path, name, folder, uses);
+			return;
+		}
+		// Where the files are, the home screen keeps its own copy of the
+		// wallpaper: the question says so when this is it.
+		holds.projects().onLibrary(library ->
+						library.wallpaperFile(holds.projects().wallpaper()
+								.current(), ShaderEditorApp.preferences
+								.getWallpaperShader()),
+				problem -> null, wallpaper -> {
+					boolean its = wallpaper != null && (wallpaper.equals(path) ||
+							folder && wallpaper.toString()
+									.startsWith(path + "/")) &&
+							ShaderWallpaperService.isActive(activity);
+					question(key, project, path, name, folder, its
+							? join(activity.getString(
+									R.string.delete_is_wallpaper), uses)
+							: uses);
+				});
+	}
+
+	private void question(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder,
 			@Nullable CharSequence uses) {
 		new MaterialAlertDialogBuilder(activity)
 				.setTitle(activity.getString(R.string.delete_shader_title,
 						name))
-				.setMessage(uses != null
-						? uses
-						: folder
-						? activity.getString(R.string.nav_delete_folder)
-						: null)
+				.setMessage(folder
+						? join(activity.getString(R.string.nav_delete_folder), uses)
+						: uses)
 				.setPositiveButton(R.string.nav_delete, (d, which) ->
 						Deleting.delete(activity, holds, project, path, moved -> {
 							if (moved instanceof OpenProject.Deleted deleted &&

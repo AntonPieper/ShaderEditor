@@ -264,9 +264,14 @@ public final class SourceAssembly {
 				error(here, below.diagnostic().message()
 						.replace("the project folder", "lib/"));
 			} else if (marker() == null) {
-				error(here, written + " is looked for in lib/ of the project " +
-						"folder. " + (files.noProject() != null
-						? files.noProject() : ProjectManifest.NONE));
+				// A file opened alone says which folder to open.
+				String alone = files.noProject();
+				error(here, alone != null &&
+						!alone.equals(ProjectManifest.NONE)
+						? written + " is looked for in lib/ of the project " +
+						"folder. " + alone
+						: "This shader has no folder of its own yet: Add " +
+						"library makes one where the storage can move files");
 			} else {
 				return ProjectManifest.library(marker, below.value());
 			}

@@ -514,7 +514,7 @@
 	<string name="nav_run_this_file">Запустить этот файл</string>
 	<string name="nav_new_file_here">Новый файл здесь</string>
 	<string name="nav_cannot_duplicate">Не удалось дублировать %1$s: %2$s</string>
-	<string name="nav_delete_folder">Всё содержимое тоже будет удалено.</string>
+	<string name="nav_delete_folder">Всё, что в ней, тоже будет удалено. Это нельзя отменить.</string>
 	<string name="nav_used_by">%s сейчас работает и использует этот файл.</string>
 	<string name="nav_read_by">Используется в %s</string>
 	<string name="nav_read_by_more">Используется в %1$s и ещё в %2$d</string>
@@ -1059,7 +1059,8 @@
 	<string name="libraries">Библиотеки</string>
 	<string name="library_added">Добавлено: %1$s</string>
 	<string name="library_cannot_add">Не удалось добавить %1$s: %2$s</string>
-	<string name="library_not_undone">Не отменено: %1$s изменён</string>
+	<string name="library_not_undone">%1$s остаётся в шейдере: %2$s с тех пор изменён</string>
+	<string name="library_line_stays">Файлы %1$s удалены, строка остаётся: %2$s с тех пор изменён</string>
 	<string name="library_mine">Моя библиотека…</string>
 	<string name="library_official">Официальная · на этом устройстве</string>
 	<string name="library_add_named">Добавить %1$s</string>
@@ -1067,6 +1068,13 @@
 	<string name="library_needed">Добавятся вместе с ней: %1$s без них не работает</string>
 	<string name="library_add_mine">Добавить мою библиотеку</string>
 	<string name="library_was_there">%1$s уже был и остался как есть</string>
+	<string name="library_moves">%1$s переезжает в собственную папку</string>
+	<string name="library_until_now">раньше %1$s</string>
+	<string name="library_move_add">Переместить и добавить</string>
+	<string name="library_added_moved">Добавлено: %1$s. %2$s теперь main.frag в папке %3$s</string>
+	<string name="library_already">Уже в этом шейдере, в %1$s</string>
+	<string name="library_remove">Удалить</string>
+	<string name="library_included">Подключается: %1$s</string>
 	<string name="library_stays">Маленький шейдер, чтобы её попробовать. Остаётся здесь</string>
 	<string name="nav_update">Обновление</string>
 	<string name="nav_updated">%1$s: обновлено</string>
@@ -1086,10 +1094,11 @@
 	</plurals>
 	<string name="about_remove">Удалить с этого устройства</string>
 	<string name="about_remove_size">%1$s · загрузится снова при открытии</string>
-	<string name="nav_remove_all">Удалить все · %1$s</string>
+	<string name="nav_remove_all">Удалить все</string>
+	<string name="nav_frees">Освободится %1$s.</string>
 	<string name="nav_removed_phone">%1$s: удалено с этого устройства</string>
-	<string name="nav_remove_phone_title">Удалить «%1$s» с этого устройства?</string>
-	<string name="nav_remove_phone_changes">Ваши изменения в нём тоже будут удалены.</string>
+	<string name="nav_remove_phone_title">Удалить «%1$s»?</string>
+	<string name="nav_remove_phone_changes">Шейдер удаляется с этого устройства вместе с тем, что вы в нём изменили.</string>
 	<string name="nav_stays_changed">«%1$s» остаётся: в нём ваши изменения.</string>
 	<string name="nav_stays_open">«%1$s» остаётся: он открыт.</string>
 	<plurals name="nav_removed_shaders">

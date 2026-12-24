@@ -1,0 +1,706 @@
+package de.markusfisch.android.shadereditor.activity;
+
+import static org.junit.Assert.assertEquals;
+
+import android.app.Application;
+import android.graphics.Insets;
+import android.graphics.Rect;
+import android.os.Looper;
+import android.text.Layout;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.ExtractedTextRequest;
+import android.widget.AbsListView;
+import android.widget.AdapterView;
+import android.widget.EditText;
+import android.widget.HorizontalScrollView;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import androidx.coordinatorlayout.widget.CoordinatorLayout;
+import androidx.core.view.ScrollingView;
+import androidx.preference.PreferenceManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+
+import org.junit.After;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.ParameterizedRobolectricTestRunner;
+import org.robolectric.ParameterizedRobolectricTestRunner.Parameters;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
+import org.robolectric.Shadows;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.community.Index;
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
+import de.markusfisch.android.shadereditor.activity.managers.NavigationDrawer;
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.preference.Preferences;
+import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.FindBar;
+
+// Every screen in a real state: the app's own words are whole, every control
+// is in the window or in something that scrolls, and the code keeps a line.
+// A new state is one entry of State: a name and how a user gets there
+// (tap, open, keyboard); it is then checked at every size, font and language.
+@RunWith(ParameterizedRobolectricTestRunner.class)
+@Config(sdk = 35, shadows = ScreensFitTest.Keyboard.class)
+public class ScreensFitTest {
+	@Rule
+	public final Screens screens = new Screens();
+
+	// Robolectric has none to be open.
+	@Implements(SoftKeyboard.class)
+	public static class Keyboard {
+		static int height;
+
+		@Implementation
+		protected static boolean isOpen(View view) {
+			return height > 0;
+		}
+	}
+
+	private interface Way {
+		void go(ScreensFitTest at);
+	}
+
+	private enum State {
+		ADJUST_CHOICE(at -> {
+			at.tap(R.string.adjust);
+			at.await(() -> at.find(at.saying("Lighthouse")));
+		}),
+		KEYS_IN_INCLUDE(at -> {
+			CodeView code = at.code();
+			// To where fbm is, in the include, and on from there within it:
+			// that is where the key back comes.
+			at.definition("fbm(float");
+			at.await(() -> at.find(v -> v instanceof CodeView &&
+					text((CodeView) v).contains("float fbm(")));
+			at.settle();
+			at.definition("quarter(x) +");
+			at.typing();
+			at.await(() -> at.find(v -> v.getId() == R.id.back_to_file));
+		}),
+		INCLUDE_BEING_TYPED(at -> {
+			State.KEYS_IN_INCLUDE.way.go(at);
+			InputConnection keyboard = at.code()
+					.onCreateInputConnection(new EditorInfo());
+			keyboard.setSelection(0, 0);
+			keyboard.commitText("\n", 1);
+			keyboard.setSelection(0, 0);
+			keyboard.commitText("#include <", 1);
+			at.settle();
+			at.await(() -> at.find(v -> v.getId() == R.id.add_library));
+		}),
+		REMOVE_QUESTION(at -> {
+			// As "Remove from this phone" asks for one that was changed;
+			// none comes without the site.
+			NavigationDrawer drawer = ReflectionHelpers.getField(
+					ReflectionHelpers.<Object>getField(at.screen.get(),
+							"screen"), "drawer");
+			ReflectionHelpers.callInstanceMethod(drawer, "remove",
+					ReflectionHelpers.ClassParameter.from(
+							CommunityShaders.Versions.class, changed()));
+			at.await(() -> at.find(v -> v.getId() == android.R.id.button1));
+		}),
+		UNDO_MESSAGE(at -> {
+			// A shader of its own, in the library's top folder.
+			at.drawer();
+			at.tap(v -> String.valueOf(v.getContentDescription())
+					.startsWith("ShaderEditor, "));
+			// A tile cuts the name; what is said of it is whole.
+			at.longTap(v -> String.valueOf(v.getContentDescription())
+					.contains("Default.frag"));
+			// Chosen in the menu, then confirmed.
+			at.tap(R.string.nav_delete);
+			at.tap(R.string.nav_delete);
+			at.await(() -> at.find(at.saying(at.string(R.string.undo))));
+		}),
+		FIND_WITH_KEYBOARD(at -> {
+			at.typing();
+			at.screen.get().dispatchKeyShortcutEvent(new KeyEvent(0, 0,
+					KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_F, 0,
+					KeyEvent.META_CTRL_ON));
+			at.await(() -> at.find(v -> v instanceof FindBar));
+		}),
+		TWO_FILES(at -> {
+			at.intoFolder();
+			at.tap("fbm.glsl");
+			at.await(() -> at.find(v -> v instanceof CodeView &&
+					text((CodeView) v).contains("float fbm(")));
+		}),
+		EXPLORE(at -> {
+			at.drawer();
+			// Into the examples, where the pictures and their names are.
+			at.tap(R.string.nav_examples);
+			// The level is whole once all their shaders stand in it, which
+			// takes the count of what is below.
+			at.await(() -> at.find(v -> v instanceof RecyclerView &&
+					((RecyclerView) v).getAdapter().getItemCount() > 40));
+		});
+
+		private final Way way;
+
+		State(Way way) {
+			this.way = way;
+		}
+	}
+
+	private static final int ROUNDS = 20;
+	private static final String[] SIZES = {"w360dp-h640dp-port",
+			"w640dp-h360dp-land"};
+
+	@Parameters(name = "{0} {1} x{2} {3}")
+	public static List<Object[]> cases() {
+		List<Object[]> cases = new ArrayList<>();
+		for (State state : State.values()) {
+			for (String size : SIZES) {
+				for (float font : new float[]{1, 2}) {
+					for (String language : new String[]{"en", "ru"}) {
+						cases.add(new Object[]{state, size, font, language});
+					}
+				}
+			}
+		}
+		return cases;
+	}
+
+	// The names of files; these may be cut.
+	private static final String[] NAMES = {"Sunset", "main.frag",
+			"fbm.glsl", "glow.frag", "fbm", "quarter", "Default.frag", "README.md"};
+
+	private final State state;
+	private final boolean portrait;
+	private ActivityController<MainActivity> screen;
+
+	public ScreensFitTest(State state, String size, float font,
+			String language) {
+		this.state = state;
+		portrait = size.endsWith("port");
+		RuntimeEnvironment.setQualifiers(language + "-" + size + "-mdpi");
+		RuntimeEnvironment.setFontScale(font);
+	}
+
+	@After
+	public void end() {
+		Keyboard.height = 0;
+	}
+
+	@Test
+	public void everythingFits() throws IOException {
+		write("main.frag", """
+				#include "fbm.glsl"
+				#pragma se input "glow.frag"
+				uniform sampler2D glow;
+				#pragma se control choices="Lighthouse, Thunderstorm, Harbour, Sunrise"
+				const int WEATHER = 0;
+				uniform vec2 resolution;
+				void main() {
+					gl_FragColor = texture2D(glow, gl_FragCoord.xy /
+							resolution) * fbm(float(WEATHER));
+				}
+				""");
+		write("fbm.glsl", """
+				float quarter(float x) {
+					return x * 0.25;
+				}
+				float fbm(float x) {
+					return quarter(x) + 0.5;
+				}
+				""");
+		write("glow.frag", """
+				uniform vec2 resolution;
+				void main() {
+					gl_FragColor = vec4(gl_FragCoord.xy / resolution, 0., 1.);
+				}
+				""");
+		// Robolectric reports no keyboard to the keys, so they stay without.
+		Application app = RuntimeEnvironment.getApplication();
+		PreferenceManager.getDefaultSharedPreferences(app).edit()
+				.putBoolean(Preferences.AUTO_HIDE_EXTRA_KEYS, false).commit();
+		ShaderEditorApp.preferences.update(app);
+		screen = screens.build(MainActivity.class).setup();
+		screen.windowFocusChanged(true);
+		Screens.awaitFirstFile(screen);
+		insets();
+		// A new user sees the picture alone; the eye shows the code.
+		tap(screen.get().getString(R.string.show_code));
+		// The shader of the folder Sunset, chosen as anyone would.
+		drawer();
+		tap("main.frag");
+		await(() -> find(v -> v instanceof CodeView &&
+				text((CodeView) v).contains("WEATHER")));
+		state.way.go(this);
+		settle();
+		insets();
+		List<String> faults = new ArrayList<>();
+		for (View root : windows()) {
+			check(root, root, false, faults);
+		}
+		assertEquals("", String.join("\n", faults));
+	}
+
+	private static void write(String name, String text) throws IOException {
+		File folder = new File(UserFilesProvider.getUserFilesDir(
+				RuntimeEnvironment.getApplication()), "Sunset");
+		folder.mkdirs();
+		Files.write(new File(folder, name).toPath(),
+				text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private static CommunityShaders.Versions changed() {
+		Index.Shader shader = new Index.Shader("mira/Tide", "Tinderbox", "",
+				"mira", "MIT", null, List.of(), null, null, new Index.Zip(
+				"https://a.test/z.zip", 1, "0".repeat(64)), 0, 0, null, "",
+				"", "Tide", "", List.of(), "Tide/main.frag");
+		return new CommunityShaders.Versions(shader, false, null, false,
+				true, 2048, true, Map.of());
+	}
+
+	private String string(int id) {
+		return screen.get().getString(id);
+	}
+
+	private void typing() {
+		code().requestFocus();
+		Keyboard.height = portrait ? 280 : 180;
+		insets();
+	}
+
+	private void definition(String use) {
+		CodeView code = code();
+		int caret = text(code).indexOf(use);
+		code.onCreateInputConnection(new EditorInfo())
+				.setSelection(caret, caret);
+		settle();
+		tapId(R.id.name_action);
+	}
+
+	// The drawer, in the folder of the three files.
+	private void intoFolder() {
+		drawer();
+		tapView(await(() -> listed(v -> {
+			String said = String.valueOf(v.getContentDescription());
+			return said.contains("Sunset") && said.contains("3");
+		})));
+	}
+
+	// As the keyboard reads it.
+	private static String text(CodeView code) {
+		return String.valueOf(code.onCreateInputConnection(new EditorInfo())
+				.getExtractedText(new ExtractedTextRequest(), 0).text);
+	}
+
+	private void drawer() {
+		tap(screen.get().getString(R.string.drawer_open));
+	}
+
+	private CodeView code() {
+		return (CodeView) find(v -> v instanceof CodeView);
+	}
+
+	private Predicate<View> saying(String text) {
+		return v -> v instanceof TextView && !(v instanceof EditText) &&
+				text.contentEquals(((TextView) v).getText()) ||
+				text.contentEquals(String.valueOf(v.getContentDescription()));
+	}
+
+	private void tap(int id) {
+		tap(string(id));
+	}
+
+	private void tap(Predicate<View> wanted) {
+		tapView(await(() -> listed(wanted)));
+	}
+
+	private void tap(String text) {
+		tapView(await(() -> listed(saying(text))));
+	}
+
+	// What is not in sight of a list or a menu is scrolled to, as a finger
+	// does: down by half its height, and from its end back to its top.
+	private View listed(Predicate<View> wanted) {
+		View found = find(wanted);
+		View list = find(v -> (v instanceof RecyclerView ||
+				v instanceof AbsListView) &&
+				(v.canScrollVertically(1) || v.canScrollVertically(-1)) &&
+				v.getGlobalVisibleRect(new Rect()));
+		if (found == null && list instanceof RecyclerView rows) {
+			if (rows.canScrollVertically(1)) {
+				rows.scrollBy(0, rows.getHeight() / 2);
+			} else {
+				rows.scrollToPosition(0);
+			}
+		} else if (found == null && list instanceof AbsListView menu) {
+			if (menu.canScrollVertically(1)) {
+				menu.scrollListBy(menu.getHeight() / 2);
+			} else {
+				menu.setSelection(0);
+			}
+		}
+		return found;
+	}
+
+	private void longTap(String text) {
+		longTap(saying(text));
+	}
+
+	private void longTap(Predicate<View> wanted) {
+		View view = await(() -> listed(wanted));
+		while (!view.isLongClickable()) {
+			view = (View) view.getParent();
+		}
+		view.performLongClick();
+		settle();
+	}
+
+	private void tapId(int id) {
+		tapView(await(() -> find(v -> v.getId() == id)));
+	}
+
+	private void tapView(View view) {
+		View target = view;
+		while (!target.isClickable() && target.getParent() instanceof View &&
+				!(target.getParent() instanceof AdapterView)) {
+			target = (View) target.getParent();
+		}
+		if (target.getParent() instanceof AdapterView<?> list) {
+			list.performItemClick(target, list.getPositionForView(target), 0);
+		} else {
+			target.performClick();
+		}
+		settle();
+	}
+
+	// Looked for after each round of the app's work, for as many rounds as no
+	// chain of it is long; then it is never there.
+	private <T> T await(Supplier<T> look) {
+		for (int round = 0; round < ROUNDS; ++round) {
+			idle();
+			T found = look.get();
+			if (found != null) {
+				return found;
+			}
+			work();
+		}
+		throw new AssertionError("never there: " + dump());
+	}
+
+	// Until what the app's threads had to do is done and on the screen.
+	private void settle() {
+		for (int round = 0; round < 2; ++round) {
+			work();
+			idle();
+		}
+	}
+
+	// What waits on each of the app's threads, done when this returns.
+	private void work() {
+		for (ExecutorService threads : threads()) {
+			if (!threads.isShutdown()) {
+				try {
+					threads.submit(() -> {
+					}).get();
+				} catch (InterruptedException | ExecutionException e) {
+					throw new AssertionError(e);
+				}
+			}
+		}
+	}
+
+	// Every executor the app's objects hold, found so that no list of them
+	// goes out of date.
+	private List<ExecutorService> threads() {
+		List<ExecutorService> found = new ArrayList<>();
+		Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+		Deque<Object> next = new ArrayDeque<>(windows());
+		next.add(screen.get());
+		while (!next.isEmpty()) {
+			Object object = next.pop();
+			if (!seen.add(object)) {
+				continue;
+			} else if (object instanceof ExecutorService threads) {
+				found.add(threads);
+			} else if (object instanceof ViewGroup group) {
+				for (int i = 0; i < group.getChildCount(); ++i) {
+					next.add(group.getChildAt(i));
+				}
+			}
+			for (Class<?> type = object.getClass(); type != null;
+					type = type.getSuperclass()) {
+				if (!type.getName().startsWith("de.markusfisch")) {
+					continue;
+				}
+				for (Field field : type.getDeclaredFields()) {
+					if (!field.getType().isPrimitive()) {
+						Object value = value(field, object);
+						if (value != null) {
+							next.add(value);
+						}
+					}
+				}
+			}
+		}
+		return found;
+	}
+
+	private static Object value(Field field, Object object) {
+		try {
+			field.setAccessible(true);
+			return field.get(object);
+		} catch (IllegalAccessException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	private String dump() {
+		StringBuilder shown = new StringBuilder();
+		find(v -> {
+			if (v instanceof TextView text && text.length() > 0) {
+				shown.append('[').append(text.getText()).append(']');
+			}
+			if (v.getContentDescription() != null) {
+				shown.append('{').append(v.getContentDescription())
+						.append('}');
+			}
+			return false;
+		});
+		return shown.toString();
+	}
+
+	// Half a second of the screen's own time, for what moves to arrive; the
+	// drawer moves only as it is drawn, which nothing here does.
+	private void idle() {
+		for (int frame = 0; frame < 2; ++frame) {
+			Shadows.shadowOf(Looper.getMainLooper())
+					.idleFor(Duration.ofMillis(300));
+			screen.get().findViewById(R.id.drawer_layout).computeScroll();
+		}
+	}
+
+	private static List<View> windows() {
+		Object global = ReflectionHelpers.callStaticMethod(
+				ReflectionHelpers.loadClass(
+						ScreensFitTest.class.getClassLoader(),
+						"android.view.WindowManagerGlobal"), "getInstance");
+		return new ArrayList<>(ReflectionHelpers.getField(global, "mViews"));
+	}
+
+	// The shown view that matches, in the newest window first.
+	private View find(Predicate<View> matches) {
+		List<View> roots = windows();
+		for (int i = roots.size() - 1; i >= 0; --i) {
+			View found = find(roots.get(i), matches);
+			if (found != null) {
+				return found;
+			}
+		}
+		return null;
+	}
+
+	private static View find(View view, Predicate<View> matches) {
+		if (view.getVisibility() != View.VISIBLE) {
+			return null;
+		} else if (matches.test(view)) {
+			return view;
+		} else if (view instanceof ViewGroup group) {
+			for (int i = 0; i < group.getChildCount(); ++i) {
+				View found = find(group.getChildAt(i), matches);
+				if (found != null) {
+					return found;
+				}
+			}
+		}
+		return null;
+	}
+
+	// A phone's bars, and the keyboard where the state has one.
+	private void insets() {
+		idle();
+		View decor = screen.get().getWindow().getDecorView();
+		Insets status = Insets.of(0, 24, 0, 0);
+		Insets navigation = Insets.of(0, 0, 0, 24);
+		decor.dispatchApplyWindowInsets(new WindowInsets.Builder()
+				.setInsets(WindowInsets.Type.statusBars(), status)
+				.setInsetsIgnoringVisibility(WindowInsets.Type.statusBars(),
+						status)
+				.setInsets(WindowInsets.Type.navigationBars(), navigation)
+				.setInsetsIgnoringVisibility(
+						WindowInsets.Type.navigationBars(), navigation)
+				.setInsets(WindowInsets.Type.ime(),
+						Insets.of(0, 0, 0, Keyboard.height))
+				.setVisible(WindowInsets.Type.ime(), Keyboard.height > 0)
+				.build());
+		decor.getViewTreeObserver().dispatchOnGlobalLayout();
+		idle();
+	}
+
+	// The room of a window the bars and the keyboard leave free.
+	private Rect room(View root) {
+		Rect room = new Rect(0, 0, root.getWidth(), root.getHeight());
+		if (root == screen.get().getWindow().getDecorView()) {
+			room.top += 24;
+			room.bottom -= Math.max(24, Keyboard.height);
+		}
+		return room;
+	}
+
+	private void check(View root, View view, boolean scrolls,
+			List<String> faults) {
+		if (view.getVisibility() != View.VISIBLE || view.getAlpha() == 0 ||
+				isAway(view)) {
+			return;
+		}
+		if (view instanceof CodeView code) {
+			Rect seen = new Rect();
+			if (!code.getGlobalVisibleRect(seen) ||
+					seen.height() < code.getLineHeight()) {
+				faults.add("the code has " + seen.height() + " px, a line " +
+						code.getLineHeight());
+			}
+			return;
+		}
+		if (view instanceof TextView text && !(view instanceof EditText)) {
+			checkWords(text, faults);
+		}
+		// A control, not a bar that only takes the touches beside its own.
+		if (view.isClickable() && !scrolls && !hasControls(view)) {
+			Rect seen = new Rect();
+			Rect at = new Rect(0, 0, view.getWidth(), view.getHeight());
+			((ViewGroup) root).offsetDescendantRectToMyCoords(view, at);
+			if (at.isEmpty() || !room(root).contains(at) ||
+					!view.getGlobalVisibleRect(seen) ||
+					seen.width() < view.getWidth() ||
+					seen.height() < view.getHeight()) {
+				faults.add("out of reach: " + name(view) + " at " + at +
+						" of " + room(root));
+			}
+		}
+		if (view instanceof ViewGroup group) {
+			scrolls |= view instanceof ScrollingView ||
+					view instanceof ScrollView ||
+					view instanceof HorizontalScrollView ||
+					view instanceof AbsListView;
+			for (int i = 0; i < group.getChildCount(); ++i) {
+				check(root, group.getChildAt(i), scrolls, faults);
+			}
+		}
+	}
+
+	// A sheet that is put away waits below the window.
+	private static boolean isAway(View view) {
+		return view.getLayoutParams() instanceof
+				CoordinatorLayout.LayoutParams params &&
+				params.getBehavior() instanceof BottomSheetBehavior<?> sheet &&
+				sheet.getState() == BottomSheetBehavior.STATE_HIDDEN;
+	}
+
+	private static boolean hasControls(View view) {
+		if (view instanceof ViewGroup group) {
+			for (int i = 0; i < group.getChildCount(); ++i) {
+				View child = group.getChildAt(i);
+				if (child.getVisibility() == View.VISIBLE &&
+						(child.isClickable() || hasControls(child))) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	// The line of a tile that is said to be a folder.
+	private static boolean isFolderLine(View view) {
+		return view.getId() == R.id.navigation_detail &&
+				String.valueOf(((View) view.getParent())
+						.getContentDescription()).startsWith(view
+						.getResources().getString(R.string.nav_kind_folder) +
+						", ");
+	}
+
+	private static void checkWords(TextView view, List<String> faults) {
+		String words = view.getText().toString();
+		Layout text = view.getLayout();
+		// What a README says, first or of a folder, is the text of a file,
+		// as the code is.
+		if (view.getId() == R.id.navigation_intro || isFolderLine(view) ||
+				words.isEmpty() ||
+				text == null || view.getWidth() == 0 && view.getHeight() == 0) {
+			return;
+		}
+		for (String name : NAMES) {
+			if (words.contains(name)) {
+				return;
+			}
+		}
+		String cut = null;
+		int lines = text.getLineCount();
+		int room = view.getWidth() - view.getCompoundPaddingLeft() -
+				view.getCompoundPaddingRight();
+		for (int i = 0; i < lines; ++i) {
+			int end = text.getLineEnd(i);
+			if (text.getEllipsisCount(i) > 0) {
+				cut = "ellipsis";
+			// Without the space a line was wrapped at, which is not drawn.
+			} else if (text.getLineMax(i) > room + 1) {
+				cut = "wider than its " + room + " px";
+			} else if (end > 0 && end < text.getText().length() &&
+					Character.isLetter(text.getText().charAt(end - 1)) &&
+					Character.isLetter(text.getText().charAt(end))) {
+				cut = "a word broken";
+			}
+		}
+		if (view.getMaxLines() >= 0 && lines > view.getMaxLines()) {
+			cut = lines + " lines of " + view.getMaxLines();
+		} else if (view.getHeight() < text.getHeight() &&
+				view.getMovementMethod() == null) {
+			cut = "higher than its " + view.getHeight() + " px";
+		}
+		if (cut != null) {
+			faults.add("cut (" + cut + "): \"" + words + "\" in " +
+					name(view.getParent() instanceof View row ? row : view));
+		}
+	}
+
+	private static String name(View view) {
+		if (view instanceof TextView text && text.length() > 0) {
+			return "\"" + text.getText() + "\"";
+		}
+		String id = view.getId() == View.NO_ID ? ""
+				: view.getResources().getResourceEntryName(view.getId());
+		return view.getClass().getSimpleName() + " " + id;
+	}
+}

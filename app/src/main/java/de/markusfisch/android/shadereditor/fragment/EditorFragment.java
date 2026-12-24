@@ -458,6 +458,15 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		editor.getView().requestFocus();
 	}
 
+	/**
+	 * Return whether the code has the input focus, or gets it back once its
+	 * file is open again.
+	 */
+	public boolean hasCodeFocus() {
+		return editor != null && (editor.getView().isFocused() ||
+				refocusCode && !codeShown.hidden());
+	}
+
 	/** Make edit, a change of the text that starts no run of its own. */
 	public void withoutRun(@NonNull Runnable edit) {
 		editor.withoutRun(edit);

@@ -5,11 +5,17 @@ import static android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HI
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
+import android.content.Context;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.inputmethod.InputMethodManager;
 
+import androidx.annotation.NonNull;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.Before;
@@ -22,8 +28,10 @@ import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.shadows.ShadowSystemClock;
 
 import java.lang.reflect.Field;
+import java.time.Duration;
 
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.managers.UIManager;
@@ -122,10 +130,33 @@ public class KeyboardAfterTurnTest {
 	public void theUserGoingOnEndsTheWaitForIt() {
 		keyboard(true);
 		turn();
-		screen.get().dispatchTouchEvent(MotionEvent.obtain(0, 0,
+		later();
+		long now = SystemClock.uptimeMillis();
+		screen.get().dispatchTouchEvent(MotionEvent.obtain(now, now,
 				MotionEvent.ACTION_DOWN, 0, 0, 0));
 		turn();
 		assertFalse(comesBack());
+	}
+
+	@Test
+	public void aKeyPressedSinceEndsTheWaitForIt() {
+		keyboard(true);
+		turn();
+		later();
+		key(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.ACTION_DOWN,
+				SystemClock.uptimeMillis());
+		turn();
+		assertFalse(comesBack());
+	}
+
+	// Only the clock: nothing posted runs.
+	private static void later() {
+		ShadowSystemClock.advanceBy(Duration.ofMillis(10));
+	}
+
+	private void key(int code, int action, long downTime) {
+		screen.get().dispatchKeyEvent(new KeyEvent(downTime,
+				SystemClock.uptimeMillis(), action, code, 0));
 	}
 
 	// As with a hardware keyboard.
@@ -139,20 +170,57 @@ public class KeyboardAfterTurnTest {
 	}
 
 	// Full screen of a shader that says which way up it is turns the screen
-	// there, and Back turns it back before anything posted runs.
+	// there, and Back turns it back: before anything posted runs, or after
+	// Android has handed on the release of Back, which went by the keyboard's
+	// app first.
 	@Test
 	public void fullScreenThatTurnsGivesTheCodeItsKeyboardBack()
 			throws Exception {
-		assertTrue(typesAfterFullScreen(true));
+		assertTrue(typesAfterFullScreen(true, () -> {
+		}));
+	}
+
+	@Test
+	public void theReleaseOfTheBackThatEndedItIsNotTheUserGoingOn()
+			throws Exception {
+		long pressed = SystemClock.uptimeMillis();
+		later();
+		assertTrue(typesAfterFullScreen(true, () -> {
+			later();
+			key(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_UP, pressed);
+		}));
+	}
+
+	@Test
+	public void norIsThePressOfItThatTheKeyboardsAppHeldUp()
+			throws Exception {
+		long pressed = SystemClock.uptimeMillis();
+		later();
+		assertTrue(typesAfterFullScreen(true, () -> {
+			later();
+			key(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_DOWN, pressed);
+		}));
+	}
+
+	// No file is open here, so its cover may stay for both turns.
+	@Test
+	public void backBeforeTheFileIsOpenAgainKeepsItToo() throws Exception {
+		covered = true;
+		assertTrue(typesAfterFullScreen(true, () -> {
+		}));
 	}
 
 	@Test
 	public void fullScreenThatTurnsLeavesAClosedOneClosed()
 			throws Exception {
-		assertFalse(typesAfterFullScreen(false));
+		assertFalse(typesAfterFullScreen(false, () -> {
+		}));
 	}
 
-	private boolean typesAfterFullScreen(boolean open) throws Exception {
+	private boolean covered;
+
+	private boolean typesAfterFullScreen(boolean open,
+			@NonNull Runnable beforeTheTurn) throws Exception {
 		KeysStepAsideTest.shownCode(screen.get()).requestFocus();
 		keyboard(open);
 		Field field = MainActivity.class.getDeclaredField("uiManager");
@@ -164,12 +232,20 @@ public class KeyboardAfterTurnTest {
 		assertTrue(((UIManager) field.get(screen.get()))
 				.fullScreen().isActive());
 
-		assertFalse(KeysStepAsideTest.shownCode(screen.get()).isFocused());
+		if (!covered) {
+			assertFalse(KeysStepAsideTest.shownCode(screen.get())
+					.isFocused());
+		}
 		screen.get().getOnBackPressedDispatcher().onBackPressed();
+		beforeTheTurn.run();
+		InputMethodManager imm = (InputMethodManager)
+				screen.get().getSystemService(Context.INPUT_METHOD_SERVICE);
+		imm.hideSoftInputFromWindow(null, 0);
 		screen.recreate();
+		// Its file is open again.
 		assertTrue(KeysStepAsideTest.shownCode(screen.get()).isFocused());
-		Bundle state = new Bundle();
-		screen.saveInstanceState(state);
-		return state.getBoolean("code_typing");
+		screen.windowFocusChanged(true);
+		ShadowLooper.idleMainLooper();
+		return shadowOf(imm).isSoftInputVisible();
 	}
 }

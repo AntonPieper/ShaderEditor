@@ -494,22 +494,32 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 				extraKeysView.getPaddingRight();
 		boolean icons = true;
 		boolean addWord = true;
-		if (reference != null && room > 0) {
-			room -= referencePicture.getVisibility() == View.VISIBLE
-					? outer(referencePicture,
-							referencePicture.getLayoutParams().width) : 0;
+		if (room > 0) {
+			// Without a reference Add library stands alone, after Tab.
+			boolean among = reference != null;
+			if (among) {
+				room -= referencePicture.getVisibility() == View.VISIBLE
+						? outer(referencePicture,
+								referencePicture.getLayoutParams().width) : 0;
+			} else if (insertTabView.getVisibility() == View.VISIBLE) {
+				room -= outer(insertTabView,
+						insertTabView.getLayoutParams().width);
+			}
 			int back = backView.getVisibility() == View.VISIBLE
 					? outer(backView, Math.min(most, wide(backView, true)))
 					: 0;
-			boolean lookUp = reference.lookUp() != null;
-			icons = back + actions(true, lookUp) <= room;
+			boolean add = addLibrary.getVisibility() == View.VISIBLE;
+			boolean lookUp = among && reference.lookUp() != null;
+			icons = !among || back + actions(true, lookUp) <= room;
 			int leastBack = resources.getDimensionPixelSize(
 					R.dimen.strip_back_min_width);
 			int chip = back > 0
 					? Math.min(back, outer(backView, leastBack)) : 0;
-			int words = actions(icons, lookUp);
-			if (addLibrary.getVisibility() == View.VISIBLE &&
-					words + chip > room) {
+			int words = among ? actions(icons, lookUp)
+					: add ? wide(addLibrary, true) : 0;
+			// A button wraps what is wider than its own most.
+			if (add && (words + chip > room ||
+					wide(addLibrary, icons) > addLibrary.getMaxWidth())) {
 				addWord = false;
 				// Without its word it keeps the icon's padding.
 				words += Math.max(addLibrary.getMinWidth(),

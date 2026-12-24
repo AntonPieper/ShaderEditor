@@ -473,7 +473,7 @@
 	<string name="nav_run_this_file">執行此檔案</string>
 	<string name="nav_new_file_here">在此新增檔案</string>
 	<string name="nav_cannot_duplicate">無法建立 %1$s 的副本：%2$s</string>
-	<string name="nav_delete_folder">其中的所有內容也會一併刪除。</string>
+	<string name="nav_delete_folder">其中的所有內容也會被刪除。此操作無法復原。</string>
 	<string name="nav_used_by">執行中的 %s 使用此檔案。</string>
 	<string name="nav_read_by">被 %s 使用</string>
 	<string name="nav_read_by_more">被 %1$s 及另外 %2$d 個使用</string>
@@ -956,7 +956,8 @@
 	<string name="libraries">函式庫</string>
 	<string name="library_added">已加入 %1$s</string>
 	<string name="library_cannot_add">無法加入 %1$s：%2$s</string>
-	<string name="library_not_undone">未復原：%1$s 已變更</string>
+	<string name="library_not_undone">%1$s 仍在著色器中：%2$s 之後被變更過</string>
+	<string name="library_line_stays">%1$s 的檔案已刪除，它的那一行保留：%2$s 之後被變更過</string>
 	<string name="library_mine">我的函式庫…</string>
 	<string name="library_official">官方 · 在本機上</string>
 	<string name="library_add_named">新增%1$s</string>
@@ -964,6 +965,13 @@
 	<string name="library_needed">因 %1$s 需要而一併加入</string>
 	<string name="library_add_mine">新增我的函式庫</string>
 	<string name="library_was_there">%1$s 已經存在，維持原樣</string>
+	<string name="library_moves">%1$s 將移入專屬資料夾</string>
+	<string name="library_until_now">原為 %1$s</string>
+	<string name="library_move_add">移動並加入</string>
+	<string name="library_added_moved">已加入 %1$s。%2$s 現在是資料夾 %3$s 中的 main.frag</string>
+	<string name="library_already">已在此著色器中：%1$s</string>
+	<string name="library_remove">移除</string>
+	<string name="library_included">引用處：%1$s</string>
 	<string name="library_stays">用來試用它的小著色器。留在這裡</string>
 	<string name="nav_update">有更新</string>
 	<string name="nav_updated">「%1$s」已更新</string>
@@ -980,10 +988,11 @@
 	</plurals>
 	<string name="about_remove">從此裝置移除</string>
 	<string name="about_remove_size">%1$s · 開啟時會重新下載</string>
-	<string name="nav_remove_all">全部移除 · %1$s</string>
+	<string name="nav_remove_all">全部移除</string>
+	<string name="nav_frees">將釋放 %1$s。</string>
 	<string name="nav_removed_phone">已從此裝置移除「%1$s」</string>
-	<string name="nav_remove_phone_title">要從此裝置移除「%1$s」嗎？</string>
-	<string name="nav_remove_phone_changes">你對它所做的變更也會一併刪除。</string>
+	<string name="nav_remove_phone_title">要移除「%1$s」嗎？</string>
+	<string name="nav_remove_phone_changes">它將從此裝置移除，你在其中的修改也會一併刪除。</string>
 	<string name="nav_stays_changed">「%1$s」保留：其中有你的變更。</string>
 	<string name="nav_stays_open">「%1$s」保留：它正在開啟中。</string>
 	<plurals name="nav_removed_shaders">

@@ -473,7 +473,7 @@
 	<string name="nav_run_this_file">运行此文件</string>
 	<string name="nav_new_file_here">在此新建文件</string>
 	<string name="nav_cannot_duplicate">无法创建 %1$s 的副本：%2$s</string>
-	<string name="nav_delete_folder">其中的所有内容也会被删除。</string>
+	<string name="nav_delete_folder">其中的所有内容也会被删除。此操作无法撤销。</string>
 	<string name="nav_used_by">正在运行的 %s 使用此文件。</string>
 	<string name="nav_read_by">被 %s 使用</string>
 	<string name="nav_read_by_more">被 %1$s 及另外 %2$d 个使用</string>
@@ -956,7 +956,8 @@
 	<string name="libraries">库</string>
 	<string name="library_added">已添加 %1$s</string>
 	<string name="library_cannot_add">无法添加 %1$s：%2$s</string>
-	<string name="library_not_undone">未撤销：%1$s 已更改</string>
+	<string name="library_not_undone">%1$s 仍在着色器中：%2$s 之后被更改过</string>
+	<string name="library_line_stays">%1$s 的文件已删除，它的那一行保留：%2$s 之后被更改过</string>
 	<string name="library_mine">我的库…</string>
 	<string name="library_official">官方 · 在本机上</string>
 	<string name="library_add_named">添加%1$s</string>
@@ -964,6 +965,13 @@
 	<string name="library_needed">因 %1$s 需要而一并添加</string>
 	<string name="library_add_mine">添加我的库</string>
 	<string name="library_was_there">%1$s 已经存在，保持原样</string>
+	<string name="library_moves">%1$s 将移入单独的文件夹</string>
+	<string name="library_until_now">原为 %1$s</string>
+	<string name="library_move_add">移动并添加</string>
+	<string name="library_added_moved">已添加 %1$s。%2$s 现在是文件夹 %3$s 中的 main.frag</string>
+	<string name="library_already">已在此着色器中：%1$s</string>
+	<string name="library_remove">移除</string>
+	<string name="library_included">引用处：%1$s</string>
 	<string name="library_stays">用来试用它的小着色器。留在这里</string>
 	<string name="nav_update">有更新</string>
 	<string name="nav_updated">“%1$s”已更新</string>
@@ -980,10 +988,11 @@
 	</plurals>
 	<string name="about_remove">从本机删除</string>
 	<string name="about_remove_size">%1$s · 打开时会重新下载</string>
-	<string name="nav_remove_all">全部删除 · %1$s</string>
+	<string name="nav_remove_all">全部删除</string>
+	<string name="nav_frees">将释放 %1$s。</string>
 	<string name="nav_removed_phone">已从本机删除“%1$s”</string>
-	<string name="nav_remove_phone_title">从本机删除“%1$s”？</string>
-	<string name="nav_remove_phone_changes">你对它做的改动也会一并删除。</string>
+	<string name="nav_remove_phone_title">删除“%1$s”？</string>
+	<string name="nav_remove_phone_changes">它将从此设备删除，你对它的修改也一并删除。</string>
 	<string name="nav_stays_changed">“%1$s”保留：其中有你的改动。</string>
 	<string name="nav_stays_open">“%1$s”保留：它正打开着。</string>
 	<plurals name="nav_removed_shaders">

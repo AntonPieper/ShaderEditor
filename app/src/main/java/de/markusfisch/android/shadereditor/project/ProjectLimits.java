@@ -13,7 +13,6 @@ import de.markusfisch.android.shadereditor.editor.Document;
  * @param includeExpansions {@code #include} lines expanded for one
  *                          assembled source, also when they add no text
  * @param filesRead         distinct files read for one build
- * @param passes            pass files of one build
  * @param imagePixels       decoded pixels of one image
  */
 public record ProjectLimits(
@@ -21,9 +20,8 @@ public record ProjectLimits(
 		int sourceBytes,
 		int includeExpansions,
 		int filesRead,
-		int passes,
 		int imagePixels) {
 	// What the editor holds, a build takes.
 	public static final ProjectLimits DEFAULT = new ProjectLimits(
-			16, (int) Document.MAX_BYTES, 20000, 64, 16, 4096 * 4096);
+			16, (int) Document.MAX_BYTES, 20000, 256, 4096 * 4096);
 }

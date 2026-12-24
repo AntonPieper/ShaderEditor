@@ -384,6 +384,15 @@ final class OtherShaders implements FolderSource.Decoration,
 		}
 	}
 
+	@Nullable
+	CommunityHold.Left left() {
+		return hold.left;
+	}
+
+	void left(@Nullable CommunityHold.Left left) {
+		hold.left = left;
+	}
+
 	// A link that is waited for is not given up: the next screen goes on.
 	void destroy() {
 		// Nothing is listed anymore.
@@ -392,8 +401,12 @@ final class OtherShaders implements FolderSource.Decoration,
 		opening.cancel();
 		link.leave();
 		catalog.setListener(null);
-		// A message that went with the screen deletes nothing.
-		catalog.stayAll();
+		// A message that went with the screen deletes nothing. After a turn
+		// the next screen says it again.
+		if (hold.left == null || !activity.isChangingConfigurations()) {
+			hold.left = null;
+			catalog.stayAll();
+		}
 	}
 
 	/** The orders to choose from: likes are none until somebody liked one. */

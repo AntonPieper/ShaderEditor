@@ -402,6 +402,21 @@ final class FolderSource {
 	}
 
 	/**
+	 * Reads again what was read, as pictures were kept for its files
+	 * since; a read on its way, which may have missed them, is replaced.
+	 */
+	void pictured() {
+		if (closed) {
+			return;
+		}
+		for (String path : new ArrayList<>(readings.keySet())) {
+			put(path, readings.get(path).again());
+			handler.post(() -> read(path));
+		}
+		hold();
+	}
+
+	/**
 	 * Takes what its rows show besides names when it is known only
 	 * after the source was made, as the library's wallpaper is after a
 	 * start: what was read is read again.

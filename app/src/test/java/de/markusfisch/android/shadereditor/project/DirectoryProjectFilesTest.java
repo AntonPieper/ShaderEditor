@@ -371,6 +371,40 @@ public class DirectoryProjectFilesTest {
 	}
 
 	@Test
+	public void aRefusedRenameLeavesNoFolderMadeForIt() throws IOException {
+		put("locked/a.glsl", "a");
+		assertTrue(new File(root, "there").mkdir());
+		File locked = new File(root, "locked");
+		assertTrue(locked.setWritable(false));
+		try {
+			assertRefused(Refusal.FAILED, files.rename(path("locked/a.glsl"),
+					path("there/new/deep/a.glsl")));
+		} finally {
+			assertTrue(locked.setWritable(true));
+		}
+		assertEquals("a", read("locked/a.glsl"));
+		assertEquals(Set.of("locked", "there"), onDisk(""));
+		assertEquals(Set.of(), onDisk("there"));
+	}
+
+	@Test
+	public void aFolderDeletedHalfWaySaysSo() throws IOException {
+		put("lib/deep/a.glsl", "a");
+		File lib = new File(root, "lib");
+		assertTrue(lib.setWritable(false));
+		try {
+			assertEquals(new Refused(Refusal.PARTIAL,
+							"part of it is gone, cannot delete deep"),
+					files.delete(path("lib")));
+			assertEquals(new Refused(Refusal.FAILED, "cannot delete deep"),
+					files.delete(path("lib")));
+		} finally {
+			assertTrue(lib.setWritable(true));
+		}
+		assertEquals(Set.of("deep"), onDisk("lib"));
+	}
+
+	@Test
 	public void namesDifferingInCaseAreDifferentPaths() throws IOException {
 		put("Main.frag", "upper");
 		assertNull(files.read(path("main.frag")));

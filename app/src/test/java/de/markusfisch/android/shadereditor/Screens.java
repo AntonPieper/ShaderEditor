@@ -3,15 +3,19 @@ package de.markusfisch.android.shadereditor;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.os.Build;
+import android.os.Looper;
 
 import org.junit.rules.ExternalResource;
 import org.robolectric.Robolectric;
+import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.activity.managers.ProjectFile;
 import de.markusfisch.android.shadereditor.project.Projects;
 
 // The screens of a test, ended with it. All tests of an Android version run
@@ -24,6 +28,19 @@ public final class Screens extends ExternalResource {
 		ActivityController<T> screen = Robolectric.buildActivity(type);
 		built.add(screen);
 		return screen;
+	}
+
+	// The first start moves the database's shader to a file on a thread,
+	// then opens that file, which takes the focus and may say a message: a
+	// test that acts before this has all of it arrive in its middle.
+	public static void awaitFirstFile(ActivityController<?> screen) {
+		ShadowPausedLooper main = (ShadowPausedLooper)
+				Shadows.shadowOf(Looper.getMainLooper());
+		for (main.idle(); !(ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "open")
+				instanceof ProjectFile); main.idle()) {
+			main.poll(0);
+		}
 	}
 
 	@Override
