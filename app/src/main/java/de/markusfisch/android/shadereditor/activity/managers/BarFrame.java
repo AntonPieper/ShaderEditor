@@ -91,10 +91,10 @@ public final class BarFrame implements Frame {
 				if (open) {
 					activity.findViewById(R.id.sheet_shader)
 							.setContentDescription(activity.getText(
-									fullScreen.isActive()
-											? R.string.look_close
+									fullScreen.isActive() ? R.string.look_close
 											: R.string.hide_code));
-					sheet.atRest(BarFrame.this::readSeen);
+					sheet.atRest(() -> sheet.content().readSeen(
+							sheet::atRest));
 					sheet.content().opens(BarFrame.this::changed);
 				}
 			}
@@ -132,9 +132,9 @@ public final class BarFrame implements Frame {
 				activity.findViewById(R.id.main_layout), statusbar,
 				covers -> line.setUnseen(covers));
 		foot = new BarFoot(activity, editorFragment, extraKeysManager, sheet,
-				code, this::tapState, this::tapAdjust);
+				code, this::tapState, () -> toggleAdjust.run());
 		fullScreen = new FullScreen(activity, editorFragment, foot,
-				this::fullScreenChanged, this::tapAdjust);
+				this::fullScreenChanged, () -> toggleAdjust.run());
 		foot.setFullScreen(fullScreen);
 		codeSwitch.setOnClickListener(v -> tapCode());
 		keysSwitch = activity.findViewById(R.id.tool_code_switch);
@@ -180,8 +180,12 @@ public final class BarFrame implements Frame {
 		sheet.atRest(() -> sheet.content().refresh());
 	}
 
-	private void readSeen() {
-		sheet.content().readSeen(sheet::atRest);
+	@Override
+	public void drawn() {
+		if (sheet.isOpen()) {
+			sheet.content().opens(this::changed);
+			changed();
+		}
 	}
 
 	@Override
@@ -235,10 +239,6 @@ public final class BarFrame implements Frame {
 		}
 	}
 
-	private void tapAdjust() {
-		toggleAdjust.run();
-	}
-
 	private void showState() {
 		Boolean page = editorFragment.hasPage()
 				? !editorFragment.isCodeVisible()
@@ -269,7 +269,7 @@ public final class BarFrame implements Frame {
 		Object id = sheet.content().id();
 		if (!Objects.equals(id, shown)) {
 			shown = id;
-			readSeen();
+			sheet.content().readSeen(sheet::atRest);
 		}
 		showState();
 	}

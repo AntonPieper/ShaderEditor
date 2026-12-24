@@ -1664,6 +1664,7 @@ public final class LibraryScreen implements ShaderScreen {
 			}
 		}
 		states.drawn();
+		frame.drawn();
 	}
 
 	@Override

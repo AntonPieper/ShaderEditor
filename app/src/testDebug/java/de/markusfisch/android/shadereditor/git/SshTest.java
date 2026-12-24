@@ -70,7 +70,8 @@ public class SshTest {
 	@Before
 	public void serve() throws Exception {
 		home = temporary.newFolder("home");
-		FS.DETECTED.setUserHome(home);
+		ChangesTest.home(home);
+		Changes.keep(new Changes.Author("anna", "anna@example.org"));
 		FS.FileStoreAttributes.setBackground(true);
 		library = temporary.newFolder("library");
 		served = temporary.newFolder("served");
@@ -104,7 +105,7 @@ public class SshTest {
 
 		publish("a.frag", "moon".getBytes());
 		Repo.fetch(sky, QUIET);
-		assertEquals(1, Repo.merge(sky).files());
+		assertEquals(1, Repo.merge(sky, Set.of()).files());
 		assertEquals("moon", Files.readString(sky.toPath().resolve("a.frag")));
 
 		// A second folder, and other ways to write the address.
@@ -268,18 +269,14 @@ public class SshTest {
 		assertEquals(rain, head(second));
 		assertEquals(1, waiting(second));
 
-		// Nor when it knows them.
+		// Nor when it knows them, until a merge has both.
 		Repo.fetch(second, QUIET);
 		notPushed(Repo.Problem.PARTED, second);
 		assertEquals(head(sky), there("sky.git"));
-		try {
-			Repo.merge(second);
-			fail("no failure");
-		} catch (Repo.Failure e) {
-			assertEquals(Repo.Problem.PARTED, e.problem);
-			assertEquals("127.0.0.1", e.getMessage());
-		}
 		assertEquals(rain, head(second));
+		assertTrue(Repo.merge(second, Set.of()).merged());
+		assertEquals(2, Repo.push(second, QUIET).commits());
+		assertEquals(head(second), there("sky.git"));
 	}
 
 	@Test
@@ -447,17 +444,17 @@ public class SshTest {
 		assertEquals(1, Repo.push(here, QUIET).commits());
 		assertEquals(0, waiting(here));
 		Repo.fetch(here, QUIET);
-		assertEquals(0, Repo.merge(here).files());
+		assertEquals(0, Repo.merge(here, Set.of()).files());
 
 		// Both began one.
 		change(late, "a.frag", "moon");
 		notPushed(Repo.Problem.PARTED, late);
 		Repo.fetch(late, QUIET);
 		try {
-			Repo.merge(late);
+			Repo.merge(late, Set.of());
 			fail("no failure");
 		} catch (Repo.Failure e) {
-			assertEquals(Repo.Problem.PARTED, e.problem);
+			assertEquals(Repo.Problem.UNRELATED, e.problem);
 		}
 	}
 

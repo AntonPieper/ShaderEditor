@@ -32,8 +32,9 @@ final class RepoLines {
 	private record Line(String repository, String address) {
 	}
 
-	// The files changed in a repository and its commits not pushed.
-	private record Count(int files, int waiting) {
+	// The files changed in a repository and its commits not pushed, or that
+	// a merge is open.
+	private record Count(int files, int waiting, boolean merging) {
 	}
 
 	// Counts so many wide are reckoned with for the room of what is to be
@@ -129,20 +130,37 @@ final class RepoLines {
 				: line.address();
 	}
 
-	// What is to be done in repository goes on action: Commit, and where
-	// nothing is changed, Push for the commits that wait. Its room is kept
-	// from the start and is as wide for every count, so that what comes moves
-	// neither the action under the address nor the list.
+	/** Who the repository at path came from, by the name people know. */
+	String forge(String path) {
+		String address = address(path);
+		if (address == null) {
+			return git.activity.getString(R.string.git_repository);
+		}
+		try {
+			return Address.of("https://" + address).forge();
+		} catch (Address.Refused e) {
+			return address;
+		}
+	}
+
+	// What is to be done in repository goes on action: Continue merge, or
+	// Commit, and where nothing is changed, Push for the commits that wait.
+	// Its room is kept from the start and is as wide for every count, so that
+	// what comes moves neither the action under the address nor the list.
 	private void show(String repository, TextView action) {
 		Count count = COUNTS.get(repository);
 		int files = count != null ? count.files() : 0;
 		int waiting = count != null && files == 0 ? count.waiting() : 0;
 		String push = git.activity.getString(R.string.git_push);
-		String text = files > 0
+		boolean merging = count != null && count.merging();
+		String more = git.activity.getString(R.string.git_continue_merge);
+		String text = merging
+				? more
+				: files > 0
 				? words(R.plurals.git_commit_files, files)
 				: waiting > 0 ? push : "";
 		float room = 0;
-		for (String wide : new String[]{text, push,
+		for (String wide : new String[]{text, push, more,
 				words(R.plurals.git_commit_files, WIDEST)}) {
 			room = Math.max(room, action.getPaint().measureText(wide));
 		}
@@ -154,7 +172,9 @@ final class RepoLines {
 				: null);
 		action.setVisibility(text.isEmpty() ? View.INVISIBLE : View.VISIBLE);
 		action.setOnClickListener(v -> {
-			if (waiting > 0) {
+			if (merging) {
+				git.merge.start(repository);
+			} else if (waiting > 0) {
 				git.pull.push(repository);
 			} else {
 				git.commit.start(repository);
@@ -178,10 +198,12 @@ final class RepoLines {
 			Count count;
 			try {
 				Changes.Look look = Changes.look(folder, Set.of());
-				count = new Count(look.files().size(), look.waiting());
+				count = new Count(look.files().size(), look.waiting(),
+						false);
 			} catch (Repo.Failure e) {
-				// Commit says why.
-				count = new Count(0, 0);
+				// Of anything else Commit says why.
+				count = new Count(0, 0,
+						e.problem == Repo.Problem.MERGE_OPEN);
 			}
 			Count counted = count;
 			DrawerGit.MAIN.post(() -> counted(repository, counted));

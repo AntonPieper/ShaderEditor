@@ -50,11 +50,43 @@ public class StateRowsTest {
 		assertFalse(list().contains(text(R.string.state_save)));
 	}
 
+	@Test
+	public void aTurnKeepsTheRowsOfTheOpenList() {
+		world.start("Sea/main.frag");
+		tap(R.string.state_save);
+		world.view.gives(States.of(5));
+		world.work();
+		assertTrue(list().contains(text(R.string.state_open)));
+		world.turn();
+		world.work();
+		world.library().onFrame();
+		world.work();
+		assertTrue(titles().contains(text(R.string.state_save)));
+		assertTrue(titles().contains(text(R.string.state_open)));
+	}
+
+	@Test
+	public void theOpenListGetsTheRowOnceTheShaderSettles() {
+		world.start("Sea/main.frag");
+		world.view.remembers = false;
+		assertFalse(list().contains(text(R.string.state_save)));
+		world.view.remembers = true;
+		StateWorld.<ShaderViewManager.Listener>field(StateWorld.field(
+				world.activity(), "shaderViewManager"), "listener")
+				.onShaderSettled(true);
+		world.work();
+		assertTrue(titles().contains(text(R.string.state_save)));
+	}
+
 	// Of the sheet, opened.
 	private List<String> list() {
 		world.activity().findViewById(R.id.bar_names).performClick();
 		world.work();
 		world.activity().findViewById(R.id.sheet_more).performClick();
+		return titles();
+	}
+
+	private List<String> titles() {
 		List<String> titles = new ArrayList<>();
 		for (int i = 0; i < rows().getChildCount(); ++i) {
 			titles.add(rows().getChildAt(i).<TextView>findViewById(
