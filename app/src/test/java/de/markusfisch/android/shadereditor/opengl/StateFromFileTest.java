@@ -26,12 +26,18 @@ import org.robolectric.annotation.Implements;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.Semaphore;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.BuiltinNames;
 import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.ProjectFiles;
+import de.markusfisch.android.shadereditor.project.ProjectLimits;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 // An engine goes on from a state in a file. What such a file holds:
 // ShaderStateFileTest; over a pause: StateGoesOnTest.
@@ -530,6 +536,56 @@ public class StateFromFileTest extends StateFixture {
 		}
 		told.clear();
 		return said;
+	}
+
+	// A folder renamed, moved or copied, and the running file renamed.
+	@Test
+	public void aStateGoesWithItsFolderWhateverThatIsCalled()
+			throws Exception {
+		for (String sim : new String[]{"sim.frag", "deep/sim.frag",
+				"../common/sim.frag"}) {
+			engine = engine();
+			show(sim, "All/Pond/main.frag");
+			frames(3);
+			var before = last("state");
+			var out = new ByteArrayOutputStream();
+			ShaderStateFile.write(engine.state().seenFrom(
+					TestProjects.path("All/Pond/main.frag")), "Pond", out);
+			for (String entry : new String[]{"All/Pond/main.frag",
+					"Other/Lake/lake.frag"}) {
+				show(sim, entry);
+				var state = ShaderStateFile.read(new ByteArrayInputStream(
+						out.toByteArray()));
+				engine.startFrom(state.runBy(TestProjects.path(entry)),
+						told::add);
+				frame();
+				assertEquals(sim + " by " + entry, List.of("goes on"),
+						said());
+				assertEquals(before[2] + 1, last("state")[2], 0f);
+			}
+		}
+	}
+
+	// entry shows sim, beside it, and has a past itself.
+	private void show(@NonNull String sim, @NonNull String entry) {
+		var files = new HashMap<ProjectPath, ProjectFiles.Content>();
+		var path = TestProjects.path(entry);
+		files.put(path, content(past("#pragma se input \"" + sim +
+				"\"\nuniform sampler2D sim;")));
+		files.put(ProjectPath.resolve(path, sim).value(), content(past("")));
+		var preparation = Preparation.prepare(files::get, path,
+				ProjectLimits.DEFAULT, BuiltinNames.ALL);
+		assertNotNull(preparation.diagnostics().toString(),
+				preparation.plan());
+		engine.onContextCreated(glesVersion);
+		engine.onSurfaceChanged(4, 8);
+		engine.setPlan(preparation, 1f, entry, null);
+	}
+
+	@NonNull
+	private static ProjectFiles.Content content(@NonNull String text) {
+		return new ProjectFiles.Content(
+				text.getBytes(StandardCharsets.UTF_8), "r");
 	}
 
 	@NonNull

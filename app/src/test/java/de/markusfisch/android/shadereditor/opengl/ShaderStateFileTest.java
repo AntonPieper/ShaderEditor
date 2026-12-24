@@ -221,6 +221,18 @@ public class ShaderStateFileTest {
 				5, List.of(Format.RGBA8, Format.R32UI), 1));
 	}
 
+	// A file somebody made: outside of the folder is no pass of the shader.
+	@Test
+	public void aNameThatLeavesTheFolderStaysOneNoPassHas() {
+		var past = past(1, 1, 1, 1, Format.R8, false);
+		var out = new ShaderState.Past(ProjectPath.of("../../sim.frag"),
+				past.size(), past.formats(), past.locations(),
+				past.completed(), null, true);
+		assertEquals("../../sim.frag", state(out)
+				.runBy(ProjectPath.of("Pond/main.frag")).pasts().get(0)
+				.file().toString());
+	}
+
 	// A small file may say it holds millions.
 	@Test
 	public void moreThanAThousandClocksOrPassesAreRefused() throws Exception {
