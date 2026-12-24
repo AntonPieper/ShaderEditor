@@ -310,7 +310,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	// strip keeps an empty place, so that a second tap types no sign.
 	private void type(@NonNull Runnable put) {
 		gone = completions.getPaddingLeft();
-		if (!projectMode || !hasWords && gone == 0) {
+		if (!projectMode || !hasWords && !tapped.stays(completions)) {
 			put.run();
 			return;
 		}

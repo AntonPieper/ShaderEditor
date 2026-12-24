@@ -744,6 +744,8 @@ public class TypingRowTest {
 		assertFalse(list.isShowing());
 	}
 
+	// No clock runs between the two: an animation would run to its end there
+	// and make the tap a long press.
 	private void tapAt(int[] at) {
 		View root = screen.get().getWindow().getDecorView();
 		long now = android.os.SystemClock.uptimeMillis();
@@ -752,8 +754,6 @@ public class TypingRowTest {
 					action, at[0], at[1], 0);
 			root.dispatchTouchEvent(event);
 			event.recycle();
-			Shadows.shadowOf(Looper.getMainLooper()).idleFor(
-					java.time.Duration.ofMillis(20));
 		}
 		settle();
 	}
@@ -854,9 +854,8 @@ public class TypingRowTest {
 		files().open(files().key(), ProjectPath.of("glow.frag"), false);
 		awaitText();
 		listener().onNothingReported();
-		Keyboard.open = true;
 		code().requestFocus();
-		settle();
+		keyboard(true);
 	}
 
 	private void turn() {
