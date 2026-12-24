@@ -132,7 +132,8 @@ public final class ShaderState {
 		var named = new ArrayList<Past>();
 		for (var past : Objects.requireNonNull(pasts)) {
 			named.add(new Past(naming.name(past.file), past.size,
-					past.formats, past.locations, past.completed, past.older));
+					past.formats, past.locations, past.completed, past.older,
+					past.carried));
 		}
 		var paced = new HashMap<ProjectPath, PassClock>();
 		for (var entry : clocks.entrySet()) {
