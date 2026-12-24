@@ -332,7 +332,8 @@ final class StateOpening {
 				? from.substring(from.lastIndexOf('/') + 1) : "";
 		ProjectParseResult<ProjectPath> there = ProjectPath.parse(
 				folder.isEmpty() ? name : folder + "/" + name);
-		return there.isSuccess() && files.exists(there.value())
+		return !name.isEmpty() && there.isSuccess() &&
+				files.exists(there.value())
 				? there.value()
 				: running != null && running.getFolder().equals(folder)
 						? running : null;
