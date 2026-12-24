@@ -11,6 +11,7 @@ import android.os.Looper;
 import android.os.Process;
 import android.provider.OpenableColumns;
 
+import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
 
 import java.io.File;
@@ -212,7 +213,7 @@ public final class Projects {
 	public void name(Uri uri, Callback<Named> done) {
 		OPENING.execute(() -> {
 			ContentResolver resolver = context.getContentResolver();
-			String name = name(resolver, uri);
+			String name = displayName(resolver, uri);
 			boolean zip = false;
 			try (InputStream in = resolver.openInputStream(uri)) {
 				byte[] head = in != null
@@ -229,8 +230,12 @@ public final class Projects {
 		});
 	}
 
-	// As its provider says it, or null.
-	private static String name(ContentResolver resolver, Uri uri) {
+	/**
+	 * What the provider of uri calls it, or null. It asks another app: never
+	 * on the main thread.
+	 */
+	@Nullable
+	public static String displayName(ContentResolver resolver, Uri uri) {
 		try (Cursor cursor = resolver.query(uri, new String[]{
 				OpenableColumns.DISPLAY_NAME}, null, null, null)) {
 			String name = cursor != null && cursor.moveToFirst()
@@ -261,7 +266,7 @@ public final class Projects {
 				}
 			}
 			String problem = guarded(() -> {
-				String told = name(context.getContentResolver(), uri);
+				String told = displayName(context.getContentResolver(), uri);
 				if (told != null) {
 					main.post(() -> named.done(told));
 				}

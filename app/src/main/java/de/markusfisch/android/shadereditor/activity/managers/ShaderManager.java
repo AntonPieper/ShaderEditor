@@ -36,6 +36,7 @@ import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.io.ShaderSourceReader;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.Message;
 
 // A database shader open in the editor, or text that becomes one when
@@ -581,11 +582,16 @@ public class ShaderManager implements OpenItem {
 			executor.execute(() -> {
 				try {
 					String source = readShaderSource(sourceUri);
+					// A content address often ends in a number only.
+					String told = Projects.displayName(
+							activity.getContentResolver(), sourceUri);
+					String name = told != null
+							? told
+							: getDisplayName(sourceUri);
 					handler.post(() -> deliverImportResult(request, () -> {
 						pendingShaderUri = null;
 						if (source != null) {
-							sharedListener.onShared(new Shared(source,
-									getDisplayName(sourceUri)));
+							sharedListener.onShared(new Shared(source, name));
 						} else {
 							showImportError();
 						}
@@ -830,8 +836,8 @@ public class ShaderManager implements OpenItem {
 		return title;
 	}
 
-	// The name of the shared file, without what comes before its last
-	// slash or colon.
+	// The last part of the address of a shared file, without what comes
+	// before its last slash or colon.
 	@NonNull
 	private static String getDisplayName(@Nullable Uri uri) {
 		String name = uri != null ? uri.getLastPathSegment() : null;
