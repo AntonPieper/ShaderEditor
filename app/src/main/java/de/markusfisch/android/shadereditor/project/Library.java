@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -494,6 +495,50 @@ public final class Library {
 					: "the quality or the picture of " + path +
 							" could not be kept";
 		});
+	}
+
+	// The file a link opened before made of this text, or null: one in the
+	// root, named as add would name it, that holds just this.
+	public Created same(String title, String untitled, String text) {
+		return same(title, untitled, ShaderLanguage.PASS,
+				Map.of("", text), "");
+	}
+
+	// As same, of the folder addFolder made of texts.
+	public Created sameFolder(String title, String untitled,
+			Map<String, String> texts, String entry) {
+		return same(title, untitled, "", texts, "/" + entry);
+	}
+
+	private Created same(String title, String untitled, String extension,
+			Map<String, String> texts, String entry) {
+		if (enter() != null ||
+				!(files().list(null) instanceof ProjectStore.Entries entries)) {
+			return null;
+		}
+		ProjectStore files = files();
+		Pattern named = Pattern.compile(
+				Pattern.quote(Naming.stem(title, untitled)) + "( \\d+)?" +
+						Pattern.quote(extension),
+				Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+		for (ProjectStore.Entry listed : entries.entries()) {
+			if (!named.matcher(listed.name()).matches()) {
+				continue;
+			}
+			boolean holds = true;
+			for (Map.Entry<String, String> text : texts.entrySet()) {
+				ProjectParseResult<ProjectPath> path = ProjectPath.parse(
+						text.getKey().isEmpty() ? listed.name()
+								: listed.name() + "/" + text.getKey());
+				holds = holds && path.isSuccess() && holds(files, path.value(),
+						text.getValue().getBytes(StandardCharsets.UTF_8));
+			}
+			if (holds) {
+				return new Created(ProjectPath.parse(listed.name() + entry)
+						.value(), null);
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -1044,11 +1089,16 @@ public final class Library {
 		} else if (!exists(refused)) {
 			return path + " cannot be written: " + refused.reason();
 		}
-		return files.read(path) instanceof ProjectFiles.Content content &&
-				Arrays.equals(content.bytes(), bytes)
+		return holds(files, path, bytes)
 				? null
 				: path + " is another file than the one this shader " +
 						"reads; rename it and try again";
+	}
+
+	private static boolean holds(ProjectFiles files, ProjectPath path,
+			byte[] bytes) {
+		return files.read(path) instanceof ProjectFiles.Content content &&
+				Arrays.equals(content.bytes(), bytes);
 	}
 
 	private static boolean exists(ProjectStore.Refused refused) {
