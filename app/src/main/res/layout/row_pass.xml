@@ -76,7 +76,8 @@
 			</LinearLayout>
 
 			<!-- The size, plain text with an arrow, a menu of the sizes, and
-				under it what the pass costs. The 48 dp touch target of the size
+				under it what the pass costs, after a mark in the colour of
+				its part of the bar. The 48 dp touch target of the size
 				is not drawn and holds the time too; the sheet raises its text
 				while there is one. -->
 			<FrameLayout
@@ -108,6 +109,7 @@
 					android:layout_height="wrap_content"
 					android:layout_gravity="bottom|end"
 					android:layout_marginBottom="4dp"
+					android:drawablePadding="6dp"
 					android:fontFeatureSettings="tnum"
 					android:importantForAccessibility="no"
 					android:maxLines="1"

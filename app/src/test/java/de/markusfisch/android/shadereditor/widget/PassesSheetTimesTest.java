@@ -2,9 +2,15 @@ package de.markusfisch.android.shadereditor.widget;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.GradientDrawable;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -192,6 +198,110 @@ public class PassesSheetTimesTest {
 			assertEquals(1f, time(i).getAlpha(), 0f);
 		}
 		assertTrue(pale > 0);
+	}
+
+	// 4, 0 and 8 of 16.7 ms: two parts from the left, in the colours of the
+	// marks, as wide as the line of the quality; 12 dp in the place of the
+	// line that was there.
+	@Test
+	@Config(sdk = 35)
+	public void theBarHasAPartForEachPass() {
+		open("a.frag", "b.frag", "c.frag");
+		tell(new PassTimes(true, Map.of(path("a.frag"), 4 * MS,
+				path("b.frag"), 0L, path("c.frag"), 8 * MS), 12 * MS));
+		layout();
+		assertNull(mark(1));
+		assertNotEquals(mark(0), mark(2));
+		assertEquals(mark(0).intValue(), pixel(2 / 16.667f));
+		assertEquals(mark(2).intValue(), pixel(5 / 16.667f));
+		assertEquals(mark(2).intValue(), pixel(11.8f / 16.667f));
+		int free = pixel(12.2f / 16.667f);
+		assertNotEquals(mark(2).intValue(), free);
+		assertEquals(free, pixel(.99f));
+		View line = (View) sum().getParent();
+		assertEquals(line.getPaddingLeft(), bar().bar().left, 0);
+		assertEquals(line.getWidth() - line.getPaddingRight(),
+				bar().bar().right, 0);
+		assertEquals(line.getBottom() + 17 * density(), bar().getBottom(), 1);
+	}
+
+	@Test
+	public void aPhoneThatCannotTellHasNoMarks() {
+		open("sim.frag", "main.frag");
+		tell(new PassTimes(true, Map.of(path("sim.frag"), 9 * MS,
+				path("main.frag"), PassTimes.UNKNOWN), 9 * MS));
+		assertNotNull(time(0).getCompoundDrawablesRelative()[0]);
+		assertNull(time(1).getCompoundDrawablesRelative()[0]);
+		tell(PassTimes.UNAVAILABLE);
+		assertNull(time(0).getCompoundDrawablesRelative()[0]);
+	}
+
+	// Also on the text above it, 12 dp are too few for a finger. A drag
+	// is not a tap.
+	@Test
+	public void aTapOnAPartChoosesItsRow() {
+		open("sim.frag", "main.frag");
+		tell(new PassTimes(true, Map.of(path("sim.frag"), 9 * MS,
+				path("main.frag"), 5 * MS), 14 * MS));
+		layout();
+		assertTrue(row(1).isActivated());
+		var text = (View) sum().getParent();
+		float x = bar().bar().left + 20 * density();
+		touch(text, MotionEvent.ACTION_DOWN, x);
+		touch(text, MotionEvent.ACTION_UP, x + 60 * density());
+		assertTrue(row(1).isActivated());
+		touch(text, MotionEvent.ACTION_DOWN, x);
+		touch(text, MotionEvent.ACTION_UP, x);
+		assertTrue(row(0).isActivated());
+		x = bar().bar().left + .7f * bar().bar().width();
+		touch(bar(), MotionEvent.ACTION_DOWN, x);
+		touch(bar(), MotionEvent.ACTION_UP, x);
+		assertTrue(row(1).isActivated());
+	}
+
+	// Another share of the same tenth moves the bar, and lays nothing out.
+	@Test
+	public void newTimesOnlyDrawAgain() {
+		open("sim.frag", "main.frag");
+		tell(new PassTimes(true, Map.of(path("sim.frag"), 9_410_000L,
+				path("main.frag"), 5_010_000L), 14_420_000));
+		layout();
+		int[] layouts = {0};
+		rows().getViewTreeObserver().addOnGlobalLayoutListener(
+				() -> ++layouts[0]);
+		tell(new PassTimes(true, Map.of(path("sim.frag"), 9_430_000L,
+				path("main.frag"), 5_000_000L), 14_430_000));
+		assertEquals(0, layouts[0]);
+		tell(new PassTimes(true, Map.of(path("sim.frag"), 12 * MS,
+				path("main.frag"), 5 * MS), 17 * MS));
+		assertNotEquals(0, layouts[0]);
+	}
+
+	private FrameBar bar() {
+		return activity.findViewById(R.id.passes_bar);
+	}
+
+	// The colour of the mark of a row, null for none.
+	private Integer mark(int row) {
+		var mark = (GradientDrawable) time(row)
+				.getCompoundDrawablesRelative()[0];
+		return mark != null ? mark.getColor().getDefaultColor() : null;
+	}
+
+	// The colour of the bar at a share of its width.
+	private int pixel(float share) {
+		var picture = Bitmap.createBitmap(bar().getWidth(),
+				bar().getHeight(), Bitmap.Config.ARGB_8888);
+		bar().draw(new Canvas(picture));
+		return picture.getPixel(Math.round(bar().bar().left +
+				share * bar().bar().width()), (int) bar().bar().centerY());
+	}
+
+	private static void touch(View view, int action, float x) {
+		var event = MotionEvent.obtain(0, 0, action, x, 5, 0);
+		view.dispatchTouchEvent(event);
+		event.recycle();
+		ShadowLooper.idleMainLooper();
 	}
 
 	private static ProjectPath path(String file) {

@@ -39,4 +39,17 @@
 	<color name="se_level_bar">#cc121316</color>
 	<!-- A chip over a bar: white at 14 % (STYLE 7, 11) -->
 	<color name="se_chip">#24ffffff</color>
+	<!-- The passes in the bar of a frame, in the order they are given.
+		Any two stand side by side somewhere, so they differ in lightness
+		too: at least 11 of 100 in OKLab for red-green blindness. None is
+		the blue of what is chosen, the red of an error or the yellow of a
+		warning. -->
+	<array name="pass_colors">
+		<item>#e6a826</item>
+		<item>#a777f0</item>
+		<item>#46a89b</item>
+		<item>#df5a1a</item>
+		<item>#98f093</item>
+		<item>#f8c8f4</item>
+	</array>
 </resources>

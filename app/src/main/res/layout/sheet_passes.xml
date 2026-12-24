@@ -153,14 +153,17 @@
 			android:textColor="?attr/colorOnSurface" />
 	</de.markusfisch.android.shadereditor.widget.FlowLayout>
 
-	<!-- The passes, then what the shader also reads: not shown for a
-		shader of one pass that reads nothing else. -->
-	<View
-		android:id="@+id/passes_divider"
+	<!-- What each pass takes of a frame, in the place of the line between
+		the time of all and the rows, which it is where no time is known:
+		12 dp from 4 dp below the text. Then the passes and what the shader
+		also reads: not shown for a shader of one pass that reads nothing
+		else. The rows say the same, so it is not spoken. -->
+	<de.markusfisch.android.shadereditor.widget.FrameBar
+		android:id="@+id/passes_bar"
 		android:layout_width="match_parent"
-		android:layout_height="@dimen/se_hairline"
-		android:layout_marginVertical="8dp"
-		android:background="?attr/colorOutlineVariant" />
+		android:layout_height="21dp"
+		android:layout_marginTop="-4dp"
+		android:importantForAccessibility="no" />
 
 	<androidx.core.widget.NestedScrollView
 		android:id="@+id/passes_scroll"
