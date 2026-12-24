@@ -68,6 +68,13 @@ public final class SheetContent {
 
 		void open(@NonNull Projects.Seen seen);
 
+		/**
+		 * What goes on below those, of what is on the phone; seen is
+		 * what stands above and is left out.
+		 */
+		void more(@NonNull List<Projects.Seen> seen,
+				@NonNull Consumer<List<SheetMore.Section>> told);
+
 		/** Show all shaders. */
 		void showAll();
 	}
@@ -76,19 +83,29 @@ public final class SheetContent {
 	private final View sheet;
 	private final View signs;
 	private final Runnable close;
+	// Runs what may lay the sheet out, once it rests.
+	private final Consumer<Runnable> atRest;
+	private final SheetMore more;
 	private final ViewGroup seen;
 	private final ViewGroup acts;
 	@Nullable
 	private Subject subject;
 	// What the strip shows, which is not made again for the same.
 	private List<Projects.Seen> shown = List.of();
+	private boolean resting;
+	// Counts what was asked for below it: an older answer shows nothing.
+	private int reads;
 
 	SheetContent(@NonNull AppCompatActivity activity, @NonNull View sheet,
-			@NonNull View signs, @NonNull Runnable close) {
+			@NonNull View signs, @NonNull Runnable close,
+			@NonNull Consumer<Runnable> atRest) {
 		this.activity = activity;
 		this.sheet = sheet;
 		this.signs = signs;
 		this.close = close;
+		this.atRest = atRest;
+		more = new SheetMore(sheet.findViewById(R.id.sheet_more_shaders),
+				close);
 		seen = sheet.findViewById(R.id.sheet_seen);
 		acts = sheet.findViewById(R.id.list_acts);
 		setSeen(List.of());
@@ -124,11 +141,33 @@ public final class SheetContent {
 		showActs();
 	}
 
-	/** Ask what was opened last; told says when it may be shown. */
-	void readSeen(@NonNull Consumer<Runnable> told) {
+	/** Ask what was opened last. */
+	void readSeen() {
 		if (subject != null) {
 			subject.lastOpened(opened ->
-					told.accept(() -> setSeen(opened)));
+					atRest.accept(() -> setSeen(opened)));
+		}
+	}
+
+	/** It rests: open, what goes on below is read; closed, that goes. */
+	void rest(boolean open) {
+		if (open != resting) {
+			resting = open;
+			readMore();
+		}
+	}
+
+	// Again whenever what stands above it is another.
+	private void readMore() {
+		int asked = ++reads;
+		if (!resting) {
+			more.clear();
+		} else if (subject != null) {
+			subject.more(shown, sections -> atRest.accept(() -> {
+				if (asked == reads) {
+					more.show(sections);
+				}
+			}));
 		}
 	}
 
@@ -172,6 +211,7 @@ public final class SheetContent {
 			asButton(tile);
 			seen.addView(tile);
 		}
+		readMore();
 	}
 
 	private static boolean same(@NonNull List<Projects.Seen> a,
@@ -268,7 +308,7 @@ public final class SheetContent {
 						.colorControlHighlight)), shape, null);
 	}
 
-	private static void asButton(@NonNull View view) {
+	static void asButton(@NonNull View view) {
 		ViewCompat.setAccessibilityDelegate(view,
 				new AccessibilityDelegateCompat() {
 			@Override

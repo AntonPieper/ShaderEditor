@@ -26,7 +26,7 @@ public final class Contents {
 	 */
 	public record Entry(String path, boolean image, long changed) {
 		/** Its name; a shader with parts is called as its folder is. */
-		String name() {
+		public String name() {
 			String shown = hasParts() ? parent(path) : path;
 			return shown.substring(shown.lastIndexOf('/') + 1);
 		}
@@ -137,6 +137,34 @@ public final class Contents {
 	/** What the folder at path holds, or null where it was not read. */
 	public Folder of(String path) {
 		return folders.get(path);
+	}
+
+	/** Whether the folder at path is one shader, by its main.frag. */
+	public boolean isShader(String path) {
+		Folder folder = folders.get(path);
+		return folder != null && folder.main != null;
+	}
+
+	/**
+	 * The shaders of the folder at path itself, not of those in it but for
+	 * one that is a shader: as the drawer lists them, by name or the one
+	 * changed last first.
+	 */
+	public List<Entry> shadersIn(String path, boolean byName) {
+		List<Entry> shaders = new ArrayList<>();
+		Folder folder = folders.get(path);
+		if (folder != null) {
+			for (Entry entry : folder.entries) {
+				if (Latest.place(entry).equals(path)) {
+					shaders.add(entry);
+				}
+			}
+		}
+		if (byName) {
+			Collections.sort(shaders, (a, b) ->
+					String.CASE_INSENSITIVE_ORDER.compare(a.name(), b.name()));
+		}
+		return shaders;
 	}
 
 	// Counts the file in every folder it is below.

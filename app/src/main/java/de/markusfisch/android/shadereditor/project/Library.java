@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.legacy.LegacyShaderConverter;
@@ -725,7 +726,7 @@ public final class Library {
 			for (String one : top != null ? top : new String[0]) {
 				taken.add(LibraryArchive.Names.fold(one));
 			}
-			String note = "ABOUT.txt";
+			String note = CommunityShaders.ABOUT;
 			for (int n = 2; taken.contains(LibraryArchive.Names.fold(note));
 					++n) {
 				note = "ABOUT " + n + ".txt";

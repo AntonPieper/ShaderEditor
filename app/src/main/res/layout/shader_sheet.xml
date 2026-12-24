@@ -25,11 +25,13 @@ what it offers. The running shader stands above it. -->
 		android:layout_height="110dp"
 		android:layout_marginTop="-110dp" />
 
-	<androidx.core.widget.NestedScrollView
+	<de.markusfisch.android.shadereditor.widget.SheetScrollView
 		android:id="@+id/sheet_scroll"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:clipToPadding="false">
+		android:clipToPadding="false"
+		android:fadingEdgeLength="24dp"
+		android:requiresFadingEdge="vertical">
 
 		<LinearLayout
 			android:layout_width="match_parent"
@@ -40,7 +42,7 @@ what it offers. The running shader stands above it. -->
 
 			<include layout="@layout/sheet_list" />
 		</LinearLayout>
-	</androidx.core.widget.NestedScrollView>
+	</de.markusfisch.android.shadereditor.widget.SheetScrollView>
 
 	<include layout="@layout/shader_bar" />
 

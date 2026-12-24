@@ -344,6 +344,14 @@ final class FolderBrowser {
 		return search != null && search.isOpen();
 	}
 
+	/** Searches for words, as if they were typed. */
+	void search(@NonNull String words) {
+		if (search != null) {
+			search.find(words);
+			refresh();
+		}
+	}
+
 	/** Searches once more, as what may be listed changed. */
 	void searchAgain() {
 		if (isSearching()) {

@@ -1198,6 +1198,8 @@
 	<string name="bar_fails">Помилка</string>
 	<string name="resolution">Роздільність</string>
 	<string name="last_opened_all">Усі</string>
+	<string name="sheet_more_by">Ще від %s</string>
+	<string name="sheet_more_in">Ще в «%s»</string>
 	<string name="full_screen_foot_hint">Торкайтеся картинки. «Назад» поверне цю панель.</string>
 	<plurals name="bar_warnings">
 		<item quantity="one">%d попередження</item>

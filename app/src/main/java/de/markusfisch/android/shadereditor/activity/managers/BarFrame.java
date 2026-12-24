@@ -93,6 +93,11 @@ public final class BarFrame implements Frame {
 			}
 
 			@Override
+			public void onRest(boolean open) {
+				sheet.content().rest(open);
+			}
+
+			@Override
 			public void onPulled(float part) {
 				code.setPulled(part);
 			}
@@ -153,7 +158,7 @@ public final class BarFrame implements Frame {
 	}
 
 	private void readSeen() {
-		sheet.content().readSeen(sheet::atRest);
+		sheet.content().readSeen();
 	}
 
 	@Override
@@ -246,6 +251,11 @@ public final class BarFrame implements Frame {
 	@Override
 	public void showNotice(@NonNull CharSequence text, long millis) {
 		line.say(text, millis);
+	}
+
+	@Override
+	public void setLoading(@Nullable CharSequence text) {
+		line.setLoading(text);
 	}
 
 	@Override

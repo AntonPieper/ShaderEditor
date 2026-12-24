@@ -1198,6 +1198,8 @@
 	<string name="bar_fails">Ошибка</string>
 	<string name="resolution">Разрешение</string>
 	<string name="last_opened_all">Все</string>
+	<string name="sheet_more_by">Ещё от %s</string>
+	<string name="sheet_more_in">Ещё в «%s»</string>
 	<string name="full_screen_foot_hint">Касайтесь картинки. «Назад» вернёт эту панель.</string>
 	<plurals name="bar_warnings">
 		<item quantity="one">%d предупреждение</item>

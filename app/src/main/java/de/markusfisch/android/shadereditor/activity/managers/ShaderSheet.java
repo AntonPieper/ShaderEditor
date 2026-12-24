@@ -40,6 +40,9 @@ final class ShaderSheet {
 		/** It began to open, or is closed again. */
 		void onOpen(boolean open);
 
+		/** It rests, open or closed: from now on it may be laid out. */
+		void onRest(boolean open);
+
 		/** It is open so far, 0 to 1. */
 		void onPulled(float part);
 
@@ -124,7 +127,8 @@ final class ShaderSheet {
 				Configuration.ORIENTATION_LANDSCAPE;
 		path = new SheetPath(sheet, over, signs,
 				activity.findViewById(R.id.preview), sideways);
-		content = new SheetContent(activity, sheet, signs, this::close);
+		content = new SheetContent(activity, sheet, signs, this::close,
+				this::atRest);
 
 		behavior = BottomSheetBehavior.from(sheet);
 		behavior.setHideable(false);
@@ -175,6 +179,7 @@ final class ShaderSheet {
 			behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
 			opened(true);
 			blockWhenClosed();
+			host.onRest(true);
 		}
 	}
 
@@ -294,6 +299,9 @@ final class ShaderSheet {
 			blockWhenClosed();
 		} else if (state == BottomSheetBehavior.STATE_DRAGGING) {
 			opened(true);
+		}
+		if (!moving) {
+			host.onRest(state == BottomSheetBehavior.STATE_EXPANDED);
 		}
 		if (!moving && !waiting.isEmpty()) {
 			List<Runnable> changes = new ArrayList<>(waiting);

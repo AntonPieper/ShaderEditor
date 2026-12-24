@@ -128,4 +128,11 @@
 			android:layout_height="wrap_content"
 			android:orientation="horizontal" />
 	</HorizontalScrollView>
+
+	<!-- Below the first screen, there once the sheet rests open. -->
+	<LinearLayout
+		android:id="@+id/sheet_more_shaders"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical" />
 </LinearLayout>
