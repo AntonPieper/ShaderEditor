@@ -28,6 +28,8 @@ import androidx.preference.PreferenceGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.IOException;
+import java.text.NumberFormat;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -183,6 +185,19 @@ public class PreferencesFragment
 				getResources().getBoolean(R.bool.project_mode)) {
 			sort.setVisible(false);
 		}
+		if (getResources().getBoolean(R.bool.project_mode)) {
+			listRun(Objects.requireNonNull(findPreference(Preferences.RUN)));
+			for (String key : new String[]{
+					Preferences.RUN_MODE,
+					Preferences.UPDATE_DELAY,
+					Preferences.AUTO_SAVE,
+					Preferences.SAVE_ON_RUN,
+					Preferences.EXPORT_TABS,
+					Preferences.USE_TAB_FOR_INDENT}) {
+				Objects.requireNonNull((Preference) findPreference(key))
+						.setVisible(false);
+			}
+		}
 		Preference moveDatabase = findPreference(Preferences.MOVE_DATABASE);
 		if (moveDatabase != null &&
 				!getResources().getBoolean(R.bool.project_mode)) {
@@ -193,6 +208,23 @@ public class PreferencesFragment
 		wireHidden();
 		wireImportExport();
 		setDatabaseOperationInProgress(databaseOperationInProgress);
+	}
+
+	// The delays of the release's update delay, and only with Run.
+	private void listRun(@NonNull ListPreference run) {
+		String[] delays = getResources().getStringArray(
+				R.array.update_delay_values);
+		String[] names = new String[delays.length + 1];
+		String[] values = Arrays.copyOf(delays, names.length);
+		NumberFormat number = NumberFormat.getInstance();
+		for (int i = 0; i < delays.length; ++i) {
+			names[i] = getString(R.string.run_after,
+					number.format(Integer.parseInt(delays[i]) / 1000.0));
+		}
+		names[delays.length] = getString(R.string.run_only_with_run);
+		values[delays.length] = Preferences.ONLY_WITH_RUN;
+		run.setEntries(names);
+		run.setEntryValues(values);
 	}
 
 	@Override

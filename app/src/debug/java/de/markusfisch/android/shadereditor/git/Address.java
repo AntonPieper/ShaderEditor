@@ -121,8 +121,13 @@ public record Address(String url, String host, String path,
 
 	/** Where a key is added: that page at GitHub, elsewhere the repository's. */
 	String keyPage() {
+		return keysPage() + (gitHub() ? "/new" : "");
+	}
+
+	/** Where the keys that are there are listed and removed. */
+	String keysPage() {
 		return "https://" + known() + path +
-				(gitHub() ? "/settings/keys/new" : "");
+				(gitHub() ? "/settings/keys" : "");
 	}
 
 	String folder() {
