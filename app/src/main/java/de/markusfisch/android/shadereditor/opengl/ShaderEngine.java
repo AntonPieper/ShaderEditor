@@ -1087,8 +1087,7 @@ public final class ShaderEngine {
 		}
 		thumbnails.onFramesLost();
 		var shown = Objects.requireNonNull(shaders.currentRevision());
-		// The values set while it was built.
-		next.applyTuning();
+		next.begin();
 		var heard = shown.shader().shader().heard();
 		if (heard != null) {
 			heard.onLive();
@@ -1161,7 +1160,8 @@ public final class ShaderEngine {
 			drawn = formats.drawn();
 		}
 		var build = PlanRuntime.link(device, revision.shader().shader(),
-				formats, () -> shaders.isSuperseded(revision), errors);
+				shaders.current(), formats,
+				() -> shaders.isSuperseded(revision), errors);
 		if (build == null) {
 			if (shaders.isSuperseded(revision)) {
 				// Like one replaced while its images load: nobody hears.

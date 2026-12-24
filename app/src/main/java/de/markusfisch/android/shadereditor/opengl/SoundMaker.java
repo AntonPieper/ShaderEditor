@@ -231,8 +231,8 @@ final class SoundMaker {
 			return;
 		}
 		var errors = new ArrayList<ProjectDiagnostic>();
-		next = PlanRuntime.link(device, offer.shader, formats,
-				() -> false, errors);
+		next = PlanRuntime.link(device, offer.shader, current,
+				formats, () -> false, errors);
 		if (next == null) {
 			tell(errors);
 			return;
@@ -282,7 +282,7 @@ final class SoundMaker {
 		if (builtins != null) {
 			startSources();
 		}
-		current.applyTuning();
+		current.begin();
 		readsTouch = current.changes().contains(Change.TOUCH);
 		tell(sources.withWarnings(built));
 		rest();
