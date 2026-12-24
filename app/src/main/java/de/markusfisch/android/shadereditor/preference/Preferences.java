@@ -30,6 +30,7 @@ public class Preferences {
 	public static final String RUN = "run";
 	public static final String ONLY_WITH_RUN = "manual";
 	public static final String TEXT_SIZE = "text_size";
+	private static final String FIRST_STEPS_ROW = "first_steps_row";
 	public static final String FONT = "font";
 	public static final String FONT_LICENCES = "font_licences";
 	public static final String USE_LIGATURES = "use_ligatures";
@@ -512,6 +513,16 @@ public class Preferences {
 
 	public boolean showLineNumbers() {
 		return showLineNumbers;
+	}
+
+	// The shader a new install's database was made with, while it has no
+	// file yet; else 0.
+	public long getFirstStepsRow() {
+		return preferences.getLong(FIRST_STEPS_ROW, 0);
+	}
+
+	public void setFirstStepsRow(long id) {
+		preferences.edit().putLong(FIRST_STEPS_ROW, id).apply();
 	}
 
 	/**
