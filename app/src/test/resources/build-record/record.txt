@@ -69,6 +69,8 @@ examples/Wallpapers/Rain/glass.frag 4dbe9ec43f1f9075
 examples/Wallpapers/Rain/lib/noise/noise.glsl 4dbe9ec43f1f9075
 examples/Wallpapers/Silk/folds.frag 4dbe9ec43f1f9075
 examples/Wallpapers/Silk/lib/noise/noise.glsl 4dbe9ec43f1f9075
+raw/first_steps.glsl@project dac7ea3899414c9e
+raw/first_steps.glsl@database 84e9005f7d9eb696
 raw/new_shader.glsl@project 8e272909379c0825
 raw/new_shader.glsl@database 2a89896cebc212d6
 raw/sample_battery.glsl@project aeacb37193fa139f

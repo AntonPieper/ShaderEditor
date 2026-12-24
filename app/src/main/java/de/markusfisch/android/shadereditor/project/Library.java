@@ -503,6 +503,35 @@ public final class Library {
 	}
 
 	/**
+	 * Text as the file title.frag of the root, with picture. A file of
+	 * that name that is there stays as it is, and its path is returned.
+	 */
+	Created keep(String title, String text, byte[] picture) {
+		String barrier = enter();
+		if (barrier != null) {
+			return new Created(null, barrier);
+		}
+		String name = Naming.stem(title, "shader") + ShaderLanguage.PASS;
+		ProjectParseResult<ProjectPath> path = ProjectPath.parse(name);
+		if (!path.isSuccess()) {
+			return new Created(null, name + " is not a file name");
+		}
+		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+		ProjectStore.Change change = files().write(path.value(), bytes,
+				null);
+		if (change instanceof ProjectStore.Done) {
+			return new Created(path.value(), dress(path.value(),
+					(Template) null, bytes, picture));
+		}
+		ProjectStore.Refused refused = (ProjectStore.Refused) change;
+		return refused.refusal() == ProjectStore.Refusal.EXISTS ||
+				refused.refusal() == ProjectStore.Refusal.CONFLICT
+				? new Created(path.value(), null)
+				: new Created(null, name + " cannot be written: " +
+						refused.reason());
+	}
+
+	/**
 	 * A folder of texts, by their paths in it: a shader of several files
 	 * made elsewhere, such as one imported from ShaderToy. Named as by
 	 * {@link #create}, so nothing is written over. A folder that cannot be

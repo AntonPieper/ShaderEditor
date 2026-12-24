@@ -1166,4 +1166,10 @@
 		<item>7 символів</item>
 		<item>8 символів</item>
 	</string-array>
+	<string name="first_steps">Перші кроки</string>
+	<string name="first_steps_number">Торкніть число</string>
+	<string name="first_steps_camera">камера, мікрофон</string>
+	<string name="first_steps_name">Торкніться назви</string>
+	<string name="first_steps_rings">Кільця</string>
+	<string name="first_steps_size">Розмір</string>
 </resources>

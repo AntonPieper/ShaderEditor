@@ -27,6 +27,7 @@ public class Preferences {
 	public static final String RUN_MODE = "run_mode";
 	public static final String UPDATE_DELAY = "update_delay";
 	public static final String TEXT_SIZE = "text_size";
+	private static final String NEW_INSTALL = "new_install";
 	public static final String FONT = "font";
 	public static final String FONT_LICENCES = "font_licences";
 	public static final String USE_LIGATURES = "use_ligatures";
@@ -504,6 +505,16 @@ public class Preferences {
 	 * Return whether a start of the library moves the shaders of the
 	 * database into files; else they are rows after its files.
 	 */
+	// The database was made by this install and its shader has no file
+	// yet.
+	public boolean isNewInstall() {
+		return preferences.getBoolean(NEW_INSTALL, false);
+	}
+
+	public void setNewInstall(boolean fresh) {
+		preferences.edit().putBoolean(NEW_INSTALL, fresh).apply();
+	}
+
 	public boolean movesDatabase() {
 		return movesDatabase(preferences);
 	}
