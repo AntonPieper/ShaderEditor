@@ -97,6 +97,11 @@ public final class AutoIndent {
 	// Whether the character at i, in no run before run, is in a comment or
 	// a string.
 	private static boolean quoted(LineStyles.Runs runs, int run, int i) {
+		// The runs of a doc comment have the colours of its words.
+		int token = runs.line().indexAt(i);
+		if (token > -1 && runs.line().style(token) == Style.COMMENT) {
+			return true;
+		}
 		for (int j = run; j < runs.size() && runs.start(j) <= i; ++j) {
 			if (i < runs.end(j)) {
 				Style style = runs.style(j);

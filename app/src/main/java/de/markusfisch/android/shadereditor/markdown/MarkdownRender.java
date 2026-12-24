@@ -400,7 +400,13 @@ public final class MarkdownRender {
 				: t;
 	}
 
-	static boolean closes(String line, String fence) {
+	/** Whether line opens a fence. */
+	public static boolean opens(String line) {
+		return FENCE.matcher(line).matches();
+	}
+
+	/** Whether line closes the fence that fence opened. */
+	public static boolean closes(String line, String fence) {
 		String trimmed = line.trim();
 		return trimmed.startsWith(fence) && trimmed.replace(
 				fence.charAt(0), ' ').trim().isEmpty();
