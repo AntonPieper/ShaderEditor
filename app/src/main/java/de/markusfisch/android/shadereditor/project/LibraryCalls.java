@@ -348,6 +348,7 @@ public final class LibraryCalls {
 						one.symbol().kind() == Knowledge.Kind.FUNCTION &&
 						Objects.equals(one.symbol().type(),
 								was.symbol().type()) &&
+						givesAs(one.symbol(), was.symbol()) &&
 						takes(one.symbol(), arguments);
 			}
 			if (!same) {
@@ -390,10 +391,23 @@ public final class LibraryCalls {
 	private static List<String> parts(Knowledge.Symbol symbol) {
 		List<String> parts = new ArrayList<>();
 		for (Knowledge.Symbol part : symbol.parts()) {
-			parts.add(part.type() + (part.kind() == Knowledge.Kind.PARAMETER &&
-					GIVES.matcher(part.detail()).find() ? " out" : ""));
+			parts.add(part.type() + (gives(part) ? " out" : ""));
 		}
 		return parts;
+	}
+
+	private static boolean gives(Knowledge.Symbol part) {
+		return part.kind() == Knowledge.Kind.PARAMETER &&
+				GIVES.matcher(part.detail()).find();
+	}
+
+	// Whether the same parameters of both are out.
+	private static boolean givesAs(Knowledge.Symbol a, Knowledge.Symbol b) {
+		boolean same = a.parts().size() == b.parts().size();
+		for (int i = 0; same && i < a.parts().size(); ++i) {
+			same = gives(a.parts().get(i)) == gives(b.parts().get(i));
+		}
+		return same;
 	}
 
 	// The new file that declares name, or null.
