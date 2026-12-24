@@ -1491,8 +1491,10 @@ public class NavigationDrawer implements ShaderList {
 				return;
 			}
 		}
+		// A single document stays one: no Delete is offered for it.
+		Recent place = storageRoot.find(entry.key());
 		host.onOpenFile(entry.key(), ProjectPath.parse(entry.path()).value(),
-				false, null, list);
+				place != null && place.file(), null, list);
 	}
 
 	/** The shaders of other people, or null where none are. */

@@ -120,7 +120,7 @@ final class StorageRoot {
 					kind == ProjectSessions.Kind.COMMUNITY ||
 							kind == ProjectSessions.Kind.DOCUMENT
 							? one.name() : null,
-					one.png()));
+					one.png(), one.opened()));
 		}
 		this.opened = opened;
 	}

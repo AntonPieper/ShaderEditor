@@ -11,6 +11,7 @@ import androidx.core.util.Consumer;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -75,6 +76,8 @@ public final class Projects {
 	private static final long COMMUNITY_CACHE = 20L << 20;
 	// The one queue every project of the process works on storage on.
 	private static final Executor QUEUE =
+			Executors.newSingleThreadExecutor();
+	private static final Executor READER =
 			Executors.newSingleThreadExecutor();
 	private static LiveProjects live;
 	private static Shelf shelf;
@@ -757,30 +760,68 @@ public final class Projects {
 	/** The person opened the shader at path of the folder id now. */
 	public void noteOpened(String id, ProjectPath path) {
 		long now = System.currentTimeMillis();
-		changeStore(id, store -> store.enter() == null &&
-				new OpenTimes(store.folder()).note(path, now)
-				? null : "not kept", done -> {
+		changeStore(id, store -> {
+			// The number of the last opening, of all folders.
+			File last = new File(context.getFilesDir(), "opening");
+			try {
+				byte[] bytes = StateFile.read(last);
+				long order = bytes != null && bytes.length == 8
+						? Math.max(now, ByteBuffer.wrap(bytes).getLong() + 1)
+						: now;
+				return StateFile.replace(last, ByteBuffer.allocate(8)
+						.putLong(order).array()) && store.enter() == null &&
+						new OpenTimes(store.folder()).note(path,
+								new OpenTimes.Time(now, order))
+						? null : "not kept";
+			} catch (IOException e) {
+				return "not kept";
+			}
+		}, done -> {
 		});
 	}
 
-	/** The shader at path of the folder id is no longer one of those. */
+	/** Forgets the opening only if its folder, being there, lacks the file. */
 	public void forgetOpened(String id, ProjectPath path) {
-		changeStore(id, store -> store.enter() == null &&
+		changeStore(id, store -> isGone(files(id), path) &&
+				store.enter() == null &&
 				new OpenTimes(store.folder()).follow(
 						new Journal.Move(path, null))
-				? null : "not kept", done -> {
+				? null : "not forgotten", done -> {
 		});
+	}
+
+	// A folder that is away or may not be read says nothing.
+	private static boolean isGone(ProjectStore files, ProjectPath path) {
+		files.forgetListings();
+		String name = path.toString();
+		while (true) {
+			int slash = name.lastIndexOf('/');
+			ProjectStore.Listing listing = files.list(slash < 0 ? null
+					: ProjectPath.of(name.substring(0, slash)));
+			if (listing instanceof ProjectStore.Entries entries) {
+				for (ProjectStore.Entry entry : entries.entries()) {
+					if (entry.name().equals(name.substring(slash + 1))) {
+						return false;
+					}
+				}
+				return true;
+			} else if (listing != null || slash < 0) {
+				return false;
+			}
+			// No folder there: the one above says whether it is gone.
+			name = name.substring(0, slash);
+		}
 	}
 
 	/** A shader opened before, with its folder's name and kind. */
-	public record Seen(String id, ProjectPath path, long time, Kind kind,
-			String name, byte[] png) {
+	public record Seen(String id, ProjectPath path, long opened,
+			long order, Kind kind, String name, byte[] png) {
 	}
 
 	/** The shaders opened, the one opened last first, of every folder. */
 	public void lastOpened(Callback<List<Seen>> done) {
-		QUEUE.execute(() -> {
-			long now = System.currentTimeMillis();
+		// After what was asked before, but no build waits for the reading.
+		QUEUE.execute(() -> READER.execute(() -> {
 			Locator library = libraryLocator();
 			List<Seen> opened = new ArrayList<>();
 			for (Recent session : sessions.recent()) {
@@ -788,27 +829,32 @@ public final class Projects {
 				if (store == null) {
 					continue;
 				}
-				store.follow();
 				Kind kind = session.locator().equals(library)
 						? null : session.locator().kind();
-				for (Map.Entry<ProjectPath, Long> one :
-						new OpenTimes(store.folder()).read().entrySet()) {
-					// A time still to come counts as long ago.
-					long time = one.getValue() > now ? 0 : one.getValue();
-					opened.add(new Seen(session.id(), one.getKey(), time,
-							kind, session.shownName(), null));
+				try {
+					for (Map.Entry<ProjectPath, OpenTimes.Time> one :
+							new OpenTimes(store.folder()).read().entrySet()) {
+						opened.add(new Seen(session.id(), one.getKey(),
+								one.getValue().at(),
+								one.getValue().order(), kind,
+								session.shownName(), null));
+					}
+				} catch (IOException e) {
+					// Of this folder none for now.
 				}
 			}
-			Collections.sort(opened, (a, b) -> Long.compare(b.time, a.time));
+			Collections.sort(opened, (a, b) ->
+					Long.compare(b.order, a.order));
 			List<Seen> shown = new ArrayList<>();
 			for (Seen one : opened.subList(0,
 					Math.min(OpenTimes.MOST, opened.size()))) {
 				Previews.Picture picture = previews(one.id).get(one.path);
-				shown.add(new Seen(one.id, one.path, one.time, one.kind,
+				shown.add(new Seen(one.id, one.path, one.opened, one.order,
+						one.kind,
 						one.name, picture != null ? picture.png() : null));
 			}
 			main.post(() -> done.done(shown));
-		});
+		}));
 	}
 
 	/** Makes something of what is chosen, on the queue. */

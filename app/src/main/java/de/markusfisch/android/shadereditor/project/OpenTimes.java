@@ -6,7 +6,6 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -20,26 +19,30 @@ final class OpenTimes implements PictureStore.Follower {
 	// More than the drawer shows, so that some may go and others stand.
 	static final int MOST = 20;
 
+	// at: by the clock. order: rises with each opening, whatever the clock.
+	record Time(long at, long order) {
+	}
+
 	private final File file;
 
 	OpenTimes(File folder) {
 		file = new File(folder, FILE);
 	}
 
-	/** The times kept; none when there are none or they cannot be read. */
-	Map<ProjectPath, Long> read() {
-		Map<ProjectPath, Long> times = new LinkedHashMap<>();
-		try {
-			byte[] bytes = StateFile.read(file);
-			if (bytes == null) {
-				return times;
-			}
-			DataInputStream in = new DataInputStream(
-					new ByteArrayInputStream(bytes));
+	// Of a cut file what stands before the cut. Throws when the file cannot
+	// be read, so that nothing is written over it.
+	Map<ProjectPath, Time> read() throws IOException {
+		Map<ProjectPath, Time> times = new LinkedHashMap<>();
+		byte[] bytes = StateFile.read(file);
+		if (bytes == null) {
+			return times;
+		}
+		try (DataInputStream in = new DataInputStream(
+				new ByteArrayInputStream(bytes))) {
 			while (in.available() > 0) {
 				ProjectParseResult<ProjectPath> path =
 						ProjectPath.parse(in.readUTF());
-				long time = in.readLong();
+				Time time = new Time(in.readLong(), in.readLong());
 				if (path.isSuccess()) {
 					times.put(path.value(), time);
 				}
@@ -50,20 +53,19 @@ final class OpenTimes implements PictureStore.Follower {
 		return times;
 	}
 
-	/** Keeps that path was opened at time; false when it is not kept. */
-	boolean note(ProjectPath path, long time) {
-		Map<ProjectPath, Long> times = read();
-		// The clock was set back: what says later was opened before this.
-		for (Map.Entry<ProjectPath, Long> one : times.entrySet()) {
-			if (one.getValue() >= time) {
-				one.setValue(time - 1);
-			}
+	/** Keeps that path was opened; false when it is not kept. */
+	boolean note(ProjectPath path, Time time) {
+		Map<ProjectPath, Time> times;
+		try {
+			times = read();
+		} catch (IOException e) {
+			return false;
 		}
 		times.put(path, time);
 		while (times.size() > MOST) {
-			ProjectPath oldest = null;
+			ProjectPath oldest = path;
 			for (ProjectPath one : times.keySet()) {
-				if (oldest == null || times.get(one) < times.get(oldest)) {
+				if (times.get(one).order < times.get(oldest).order) {
 					oldest = one;
 				}
 			}
@@ -74,9 +76,14 @@ final class OpenTimes implements PictureStore.Follower {
 
 	@Override
 	public boolean follow(Journal.Move move) {
-		Map<ProjectPath, Long> times = read();
-		Map<ProjectPath, Long> followed = new LinkedHashMap<>();
-		for (Map.Entry<ProjectPath, Long> one : times.entrySet()) {
+		Map<ProjectPath, Time> times;
+		try {
+			times = read();
+		} catch (IOException e) {
+			return false;
+		}
+		Map<ProjectPath, Time> followed = new LinkedHashMap<>();
+		for (Map.Entry<ProjectPath, Time> one : times.entrySet()) {
 			ProjectPath now = move.moved(one.getKey());
 			if (now != null) {
 				followed.put(now, one.getValue());
@@ -89,28 +96,34 @@ final class OpenTimes implements PictureStore.Follower {
 	@Override
 	public Runnable keep(ProjectPath path) {
 		Journal.Move gone = new Journal.Move(path, null);
-		Map<ProjectPath, Long> kept = read();
-		for (Iterator<ProjectPath> it = kept.keySet().iterator();
-				it.hasNext(); ) {
-			if (!gone.touches(it.next())) {
-				it.remove();
+		Map<ProjectPath, Time> kept = new LinkedHashMap<>();
+		try {
+			for (Map.Entry<ProjectPath, Time> one : read().entrySet()) {
+				if (gone.touches(one.getKey())) {
+					kept.put(one.getKey(), one.getValue());
+				}
 			}
+		} catch (IOException e) {
+			// Nothing to put back.
 		}
 		return () -> {
-			if (!kept.isEmpty()) {
-				Map<ProjectPath, Long> times = read();
+			try {
+				Map<ProjectPath, Time> times = read();
 				times.putAll(kept);
 				write(times);
+			} catch (IOException e) {
+				// Not written over.
 			}
 		};
 	}
 
-	private boolean write(Map<ProjectPath, Long> times) {
+	private boolean write(Map<ProjectPath, Time> times) {
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
 		try (DataOutputStream out = new DataOutputStream(bytes)) {
-			for (Map.Entry<ProjectPath, Long> one : times.entrySet()) {
+			for (Map.Entry<ProjectPath, Time> one : times.entrySet()) {
 				out.writeUTF(one.getKey().toString());
-				out.writeLong(one.getValue());
+				out.writeLong(one.getValue().at);
+				out.writeLong(one.getValue().order);
 			}
 		} catch (IOException e) {
 			return false;

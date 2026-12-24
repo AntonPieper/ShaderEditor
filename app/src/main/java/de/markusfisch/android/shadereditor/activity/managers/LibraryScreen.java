@@ -2199,7 +2199,6 @@ public final class LibraryScreen implements ShaderScreen {
 				Message.show(activity, message);
 			}
 
-			// Gone, as far as can be told: it leaves Last opened.
 			@Override
 			public void onOpenFailed(@NonNull String key,
 					@NonNull ProjectPath path) {

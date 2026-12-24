@@ -54,9 +54,9 @@ public class LastOpenedTest {
 	public void theOpenedStandFirstThenTheRestByChange() {
 		Listing.Section section = section(List.of(
 						new LastOpened("library1", "old.frag", null, null,
-								null),
+								null, 0),
 						new LastOpened("examples", "cloth/wave.frag",
-								"Examples", null, null)),
+								"Examples", null, null, 0)),
 				entry("Water/new.frag", 30), entry("mid.frag", 20),
 				entry("old.frag", 10));
 		assertEquals(List.of("old.frag", "wave.frag", "new.frag"),
@@ -72,7 +72,7 @@ public class LastOpenedTest {
 	public void oneOfMineThatIsGoneIsLeftOut() {
 		assertEquals(List.of("new.frag"), names(section(List.of(
 						new LastOpened("library1", "gone.frag", null, null,
-								null)),
+								null, 0)),
 				entry("Water/new.frag", 30))));
 	}
 
@@ -81,7 +81,7 @@ public class LastOpenedTest {
 		assertNull(section(List.of(), entry("a.frag", 1)));
 		assertEquals(List.of("a.frag"), names(section(List.of(
 						new LastOpened("library1", "a.frag", null, null,
-								null)),
+								null, 0)),
 				entry("a.frag", 1))));
 	}
 
@@ -96,7 +96,7 @@ public class LastOpenedTest {
 				EnumSet.noneOf(Row.Mark.class), Tap.OPEN, "All 2");
 		OpenedFrom from = OpenedFrom.tapped(item, ROOT, List.of(), List.of(),
 				latest, false, "", List.of(new LastOpened("library1",
-						"old.frag", null, null, null)));
+						"old.frag", null, null, null, 0)));
 		assertEquals(List.of(new OpenedFrom.Entry("library1", "old.frag"),
 						new OpenedFrom.Entry("library1", "Water/new.frag")),
 				from.entries());

@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
@@ -24,6 +25,8 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Proxy;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
@@ -31,6 +34,8 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.function.BooleanSupplier;
@@ -50,6 +55,7 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.Projects;
 
 // What counts as opened, by the screen itself.
@@ -158,15 +164,8 @@ public class LastOpenedScreenTest {
 			throws IOException {
 		File dir = new File(RuntimeEnvironment.getApplication()
 				.getExternalFilesDir(null), "elsewhere");
-		dir.mkdirs();
+		String key = elsewhere(dir);
 		File theirs = new File(dir, "theirs.frag");
-		Files.write(theirs.toPath(), CODE.getBytes(StandardCharsets.UTF_8));
-		Projects.Opened[] got = {null};
-		new Projects(RuntimeEnvironment.getApplication()).openDirectory(dir,
-				opened -> got[0] = opened);
-		until(() -> got[0] != null);
-		String key = got[0].project().id();
-		got[0].project().close();
 		asTapped(key, ProjectPath.of("theirs.frag"));
 		asTapped(new Projects(screen.get()).libraryKey(),
 				ProjectPath.of("a.frag"));
@@ -177,6 +176,107 @@ public class LastOpenedScreenTest {
 		// Nothing else came in its place.
 		assertEquals("a.frag", files().file().getPath().toString());
 		assertEquals(List.of("a.frag"), opened());
+	}
+
+	@Test
+	public void aFolderAwayForAMomentKeepsItsPlace() throws IOException {
+		File base = RuntimeEnvironment.getApplication()
+				.getExternalFilesDir(null);
+		File dir = new File(base, "elsewhere");
+		String key = elsewhere(dir);
+		asTapped(key, ProjectPath.of("theirs.frag"));
+		asTapped(libraryKey(), ProjectPath.of("a.frag"));
+		File away = new File(base, "away");
+		assertTrue(dir.renameTo(away));
+		tap("theirs.frag");
+		assertTrue(away.renameTo(dir));
+		assertEquals(List.of("a.frag", "theirs.frag"), opened());
+	}
+
+	@Test
+	public void aClockSetBackKeepsTheOrderOfOpening() throws IOException {
+		File last = new File(RuntimeEnvironment.getApplication()
+				.getFilesDir(), "opening");
+		// The opening before was at a time that is now to come.
+		Files.write(last.toPath(), ByteBuffer.allocate(8)
+				.putLong(Long.MAX_VALUE / 2).array());
+		String key = elsewhere(new File(RuntimeEnvironment.getApplication()
+				.getExternalFilesDir(null), "elsewhere"));
+		asTapped(key, ProjectPath.of("theirs.frag"));
+		asTapped(libraryKey(), ProjectPath.of("a.frag"));
+		asTapped(libraryKey(), ProjectPath.of("main.frag"));
+		assertEquals(List.of("main.frag", "a.frag", "theirs.frag"), opened());
+	}
+
+	// What a build runs on does not wait for the reading of all folders.
+	@Test
+	public void theListIsNotReadOnTheThreadTheBuildsRunOn() throws Exception {
+		CountDownLatch held = new CountDownLatch(1);
+		ReflectionHelpers.<Executor>getStaticField(Projects.class, "READER")
+				.execute(() -> {
+					try {
+						held.await();
+					} catch (InterruptedException e) {
+						throw new AssertionError(e);
+					}
+				});
+		List<?>[] got = {null};
+		new Projects(screen.get()).lastOpened(read -> got[0] = read);
+		for (int i = 0; i < ROUNDS; ++i) {
+			round();
+		}
+		assertNull(got[0]);
+		held.countDown();
+		until(() -> got[0] != null);
+	}
+
+	@Test
+	public void aSingleFileOpensFromTheListAsOne() {
+		Projects projects = new Projects(screen.get());
+		ProjectSessions sessions =
+				ReflectionHelpers.getField(projects, "sessions");
+		String key = sessions.open(new ProjectSessions.Locator(
+				ProjectSessions.Kind.DOCUMENT, "content://docs/theirs"));
+		sessions.remember(key, "theirs.frag", "", 1);
+		projects.noteOpened(key, ProjectPath.of("theirs.frag"));
+		work();
+		drawer().loadShadersAsync();
+		NavigationDrawer.Host host =
+				ReflectionHelpers.getField(drawer(), "host");
+		Boolean[] single = {null};
+		ReflectionHelpers.setField(drawer(), "host", Proxy.newProxyInstance(
+				host.getClass().getClassLoader(),
+				new Class<?>[]{NavigationDrawer.Host.class},
+				(proxy, method, args) -> {
+					if (method.getName().equals("onOpenFile")) {
+						single[0] = (Boolean) args[2];
+						return true;
+					}
+					return method.invoke(host, args);
+				}));
+		// The places, which say what is a single file, are read besides.
+		StorageRoot places =
+				ReflectionHelpers.getField(drawer(), "storageRoot");
+		until(() -> places.find(key) != null);
+		tap("theirs.frag");
+		assertEquals(Boolean.TRUE, single[0]);
+	}
+
+	private String elsewhere(File dir) throws IOException {
+		dir.mkdirs();
+		Files.write(new File(dir, "theirs.frag").toPath(),
+				CODE.getBytes(StandardCharsets.UTF_8));
+		Projects.Opened[] got = {null};
+		new Projects(RuntimeEnvironment.getApplication()).openDirectory(dir,
+				opened -> got[0] = opened);
+		until(() -> got[0] != null);
+		String key = got[0].project().id();
+		got[0].project().close();
+		return key;
+	}
+
+	private String libraryKey() {
+		return new Projects(screen.get()).libraryKey();
 	}
 
 	// As the drawer does for a row of a folder it is not showing.

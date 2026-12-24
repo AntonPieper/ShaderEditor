@@ -11,10 +11,12 @@ import java.util.Map;
 /**
  * A shader the person opened: the folder opened before it lies in, by
  * its key, and its path. from says where that is and name what it is
- * called, both null for the person's own library.
+ * called, both null for the person's own library; opened when that was,
+ * in milliseconds since the epoch, 0 for one that never was.
  */
 public record LastOpened(@NonNull String key, @NonNull String path,
-		@Nullable String from, @Nullable String name, @Nullable byte[] png) {
+		@Nullable String from, @Nullable String name, @Nullable byte[] png,
+		long opened) {
 	// Before the key of a row that stands for a file of another folder.
 	private static final String SEEN = "\u0000seen ";
 
@@ -58,7 +60,7 @@ public record LastOpened(@NonNull String key, @NonNull String path,
 		for (Contents.Entry entry : latest) {
 			if (mine.containsKey(entry.path())) {
 				order.add(new LastOpened(library, entry.path(), null, null,
-						null));
+						null, 0));
 			}
 		}
 		return order;
