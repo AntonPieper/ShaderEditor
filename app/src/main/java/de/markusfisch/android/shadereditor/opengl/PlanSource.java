@@ -46,15 +46,26 @@ record PlanSource(
 			@NonNull RenderPlan.Program program,
 			int language,
 			@NonNull List<ProjectDiagnostic> errors) {
-		return of(program, language, List.of(), errors);
+		return of(program, language, List.of(), null, errors);
 	}
 
-	// With the declaration of each of tunings the code uses.
 	@Nullable
 	static PlanSource of(
 			@NonNull RenderPlan.Program program,
 			int language,
 			@NonNull List<Tuning> tunings,
+			@NonNull List<ProjectDiagnostic> errors) {
+		return of(program, language, tunings, null, errors);
+	}
+
+	// With the declaration of each of tunings the code uses. tiles is the
+	// input that says which of them are drawn, null for a pass without.
+	@Nullable
+	static PlanSource of(
+			@NonNull RenderPlan.Program program,
+			int language,
+			@NonNull List<Tuning> tunings,
+			@Nullable RenderPlan.Input tiles,
 			@NonNull List<ProjectDiagnostic> errors) {
 		// What the compiler reads: comments mean nothing.
 		var scan = PreprocessorScan.scan(program.lines(), null);
@@ -72,6 +83,12 @@ record PlanSource(
 		} else if (!CompiledSource.compiles(vertexVersion, language)) {
 			errors.add(atVersion(vertexScan, vertex.head(), vertex.sourceMap(),
 					vertex.file(), needs(vertexVersion, language)));
+			return null;
+		}
+		if (tiles != null && version < 300) {
+			errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+					"where= needs #version 300 es in the first line of this " +
+							"file", tiles.file(), tiles.line()));
 			return null;
 		}
 		// GL links only shaders of one version, and the engine's vertex
@@ -129,7 +146,8 @@ record PlanSource(
 				program.head(), program.sourceMap(), tunings, lines);
 		String vertexText = version >= 300
 				? "#version " + version + " es\n" +
-				FullScreenQuad.VERTEX_SHADER_3
+				(tiles != null ? Tiles.vertex(tiles.texture())
+						: FullScreenQuad.VERTEX_SHADER_3)
 				: FullScreenQuad.VERTEX_SHADER;
 		SourceMap vertexMap = null;
 		String vertexCode = "";

@@ -398,6 +398,8 @@ public class CodeView extends View {
 	private boolean connected;
 	private LookUp lookUp;
 	@Nullable
+	private Runnable toLibrary;
+	@Nullable
 	private Names names;
 	private LineLink lineLink;
 	private RowFix rowFix;
@@ -785,6 +787,12 @@ public class CodeView extends View {
 	// For a selected word that lookUp has; none for null, the default.
 	public void setLookUp(@Nullable LookUp lookUp) {
 		this.lookUp = lookUp;
+	}
+
+	// For a selection that has more than a line's part of a function; none
+	// for null, the default.
+	public void setToLibrary(@Nullable Runnable toLibrary) {
+		this.toLibrary = toLibrary;
 	}
 
 	// For the name at the caret; none for null, the default.
@@ -1969,6 +1977,8 @@ public class CodeView extends View {
 	boolean contextMenuAction(int id) {
 		if (id == R.id.look_up) {
 			return lookUpSelection();
+		} else if (id == R.id.to_library) {
+			return toLibrary();
 		} else if (id == android.R.id.shareText) {
 			share();
 			return true;
@@ -2000,6 +2010,8 @@ public class CodeView extends View {
 	boolean toolbarAction(int id) {
 		if (id == R.id.look_up) {
 			return lookUpSelection();
+		} else if (id == R.id.to_library) {
+			return toLibrary();
 		}
 		KeyCommands.Command command = KeyCommands.contextMenuCommand(id);
 		boolean done;
@@ -2156,14 +2168,16 @@ public class CodeView extends View {
 		}
 	}
 
-	// Ids of android.R.id or look_up.
+	// Ids of android.R.id, look_up or to_library.
 	int[] offered() {
 		Document.Selection selection = document.selection();
 		ClipboardManager manager = clipboardManager();
 		int[] ids = TextActions.offered(selection.start(), selection.end(),
 				document.text().length(),
 				manager != null && manager.hasPrimaryClip(), isReadOnly());
-		if (selectedWord() == null) {
+		int own = selectedWord() != null ? R.id.look_up
+				: offersToLibrary() ? R.id.to_library : 0;
+		if (own == 0) {
 			return ids;
 		}
 		// After paste, before what goes to the overflow first.
@@ -2172,11 +2186,39 @@ public class CodeView extends View {
 				ids[at] != android.R.id.selectAll) {
 			++at;
 		}
-		int[] withLookUp = new int[ids.length + 1];
-		System.arraycopy(ids, 0, withLookUp, 0, at);
-		withLookUp[at] = R.id.look_up;
-		System.arraycopy(ids, at, withLookUp, at + 1, ids.length - at);
-		return withLookUp;
+		int[] with = new int[ids.length + 1];
+		System.arraycopy(ids, 0, with, 0, at);
+		with[at] = own;
+		System.arraycopy(ids, at, with, at + 1, ids.length - at);
+		return with;
+	}
+
+	// Whether a function may be selected: its body begins there.
+	boolean offersToLibrary() {
+		if (toLibrary == null || document == null || isReadOnly()) {
+			return false;
+		}
+		Text text = document.text();
+		int start = document.selection().start();
+		int end = document.selection().end();
+		for (int i = text.lineOf(start), last = text.lineOf(end); i <= last;
+				++i) {
+			int at = text.lineStart(i);
+			int brace = text.line(i).indexOf('{', Math.max(0, start - at));
+			if (brace > -1 && at + brace < end) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// Returns whether it could.
+	boolean toLibrary() {
+		boolean offers = offersToLibrary();
+		if (offers) {
+			toLibrary.run();
+		}
+		return offers;
 	}
 
 	// Returns the selection if it is one word that can be looked up,

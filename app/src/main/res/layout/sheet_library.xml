@@ -35,6 +35,26 @@
 			android:textAppearance="?attr/textAppearanceBodyMedium"
 			android:textColor="?attr/colorOnSurfaceVariant" />
 
+		<!-- The name of a library that is made. -->
+		<com.google.android.material.textfield.TextInputLayout
+			android:id="@+id/library_new_layout"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/se_margin_sheet"
+			android:layout_marginTop="@dimen/se_margin_screen"
+			android:hint="@string/to_library_name"
+			android:visibility="gone">
+
+			<com.google.android.material.textfield.TextInputEditText
+				android:id="@+id/library_new"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:imeOptions="actionDone|flagNoExtractUi"
+				android:importantForAutofill="no"
+				android:inputType="text"
+				android:maxLines="1" />
+		</com.google.android.material.textfield.TextInputLayout>
+
 		<TextView
 			android:id="@+id/library_comment"
 			android:layout_width="match_parent"
@@ -118,6 +138,7 @@
 			android:textAppearance="?attr/textAppearanceBodyMedium" />
 
 		<de.markusfisch.android.shadereditor.widget.ButtonRow
+			android:id="@+id/library_buttons"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:layout_marginHorizontal="@dimen/se_margin_sheet"

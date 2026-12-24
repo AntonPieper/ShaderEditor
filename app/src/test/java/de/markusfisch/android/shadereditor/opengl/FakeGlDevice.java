@@ -100,7 +100,7 @@ class FakeGlDevice extends GlDevice {
 	private int nextName = 1;
 	private int program;
 	@Nullable
-	private GlFramebuffer framebuffer;
+	GlFramebuffer framebuffer;
 
 	@Override
 	void createContextResources(int glesVersion) {
@@ -288,7 +288,7 @@ class FakeGlDevice extends GlDevice {
 	// one setting of the texture, whatever unit it is on.
 	private final Map<Integer, String> read = new HashMap<>();
 	// The level of its texture each framebuffer has.
-	private final Map<Integer, Integer> levels = new HashMap<>();
+	final Map<Integer, Integer> levels = new HashMap<>();
 
 	@Override
 	void readLevels(int unit, @NonNull GlTexture2D texture, int first,
@@ -432,6 +432,17 @@ class FakeGlDevice extends GlDevice {
 	void drawVertices(@NonNull HostDirective.Draw draw) {
 		record(draw);
 		calls.add("drawVertices " + target());
+	}
+
+	// drawn says what it was told, of the engine's own vertices.
+	@Override
+	void drawArrays(int mode, int count, int copies) {
+		record(new HostDirective.Draw(null, 0, switch (mode) {
+			case GLES20.GL_POINTS -> HostDirective.Mode.POINTS;
+			case GLES20.GL_TRIANGLES -> HostDirective.Mode.TRIANGLES;
+			default -> HostDirective.Mode.TRIANGLE_STRIP;
+		}, count, copies, null));
+		calls.add("drawArrays " + target());
 	}
 
 	private Map<String, float[]> record(@Nullable HostDirective.Draw drawn) {
@@ -635,10 +646,10 @@ class FakeGlDevice extends GlDevice {
 					null));
 		}
 		var uniforms = new ArrayList<GlUniform>();
-		// A pass's own vertex shader declares uniforms too, once a name.
+		// A vertex shader declares uniforms too, once a name.
 		var names = new java.util.HashSet<String>();
 		var matcher = UNIFORM.matcher(defined(COMMENT.matcher(fragmentSource +
-				(vertexSourceMap != null ? "\n" + vertexSource : ""))
+				"\n" + vertexSource)
 				.replaceAll(" ")));
 		int location = 0;
 		while (matcher.find()) {
