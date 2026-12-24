@@ -8,6 +8,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -16,6 +17,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import java.io.RandomAccessFile;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
@@ -705,6 +707,189 @@ public class OpenProjectTest {
 				problems.get(big));
 		assertNull(problems.get(path("main.frag")));
 		assertNull(destination.text("big.glsl"));
+	}
+
+	// Everything in the folder, also what nothing reads, with unsaved text
+	// as it was when asked, also of a file storage no longer has. The
+	// storage is opened on the queue: a provider's may be slow.
+	@Test
+	public void aFolderIsCopiedBesideItself() throws IOException {
+		write("swirl/main.frag", SHADER);
+		write("swirl/lib/a.glsl", "float a;\n");
+		write("swirl/lib/gone.glsl", "float g;\n");
+		write("swirl/notes.txt", "kept\n");
+		write("swirl/.git/HEAD", "ref\n");
+		OpenProject project = open();
+		document(project, "swirl/lib/a.glsl");
+		edit(project, "swirl/lib/a.glsl", "float unsaved;\n");
+		document(project, "swirl/lib/gone.glsl");
+		edit(project, "swirl/lib/gone.glsl", "float only;\n");
+		assertTrue(new File(root, "swirl/lib/gone.glsl").delete());
+
+		boolean[] opened = {false};
+		String[] told = {"nothing"};
+		project.moment().copyBeside(() -> {
+			opened[0] = true;
+			return new DirectoryProjectFiles(root);
+		}, path("swirl"), path("swirl copy"), true, noNumbers(), note(),
+				problem -> told[0] = problem);
+		assertFalse(opened[0]);
+		settle();
+
+		assertNull(told[0]);
+		assertEquals(SHADER, stored("swirl copy/main.frag"));
+		assertEquals("float unsaved;\n", stored("swirl copy/lib/a.glsl"));
+		assertEquals("float only;\n", stored("swirl copy/lib/gone.glsl"));
+		assertEquals("kept\n", stored("swirl copy/notes.txt"));
+		assertEquals("float a;\n", stored("swirl/lib/a.glsl"));
+		assertFalse(new File(root, "swirl copy/.git").exists());
+		assertEquals(Set.of("swirl", "swirl copy"), listed());
+		assertFalse(note.exists());
+	}
+
+	@Test
+	public void aFolderCopyThatFailsLeavesNothingAndTakesNoFolder()
+			throws IOException {
+		write("swirl/main.frag", SHADER);
+		write("taken/mine.txt", "mine\n");
+
+		assertNotNull(copyFolder(new DirectoryProjectFiles(root), "taken"));
+		assertEquals("mine\n", stored("taken/mine.txt"));
+		assertFalse(new File(root, "taken/main.frag").exists());
+
+		// A file too large to read: it is named.
+		try (RandomAccessFile large = new RandomAccessFile(
+				new File(root, "swirl/clip.mp4"), "rw")) {
+			large.setLength(Document.MAX_BYTES + 1);
+		}
+		String large = copyFolder(new DirectoryProjectFiles(root),
+				"swirl copy");
+		assertTrue(large, large.contains("clip.mp4"));
+		assertEquals(Set.of("swirl", "taken"), listed());
+	}
+
+	// Nothing is left out without a word: the copy is not made at all.
+	@Test
+	public void aFolderWithANameThatCannotBeCopiedIsNotCopied()
+			throws IOException {
+		write("swirl/main.frag", SHADER);
+		write("swirl/the \"best\".png", "png");
+
+		String told = copyFolder(new DirectoryProjectFiles(root),
+				"swirl copy");
+
+		assertTrue(told, told.contains("best"));
+		assertEquals(Set.of("swirl"), listed());
+	}
+
+	// The process ends after the first file.
+	@Test
+	public void aKillLeavesNoHalfFolderThatLooksWhole() throws IOException {
+		write("swirl/a.glsl", "float a;\n");
+		write("swirl/main.frag", SHADER);
+		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
+		ProjectStore.NewFolder[] made = {null};
+		byte[][] noted = {null};
+		ProjectStore dies = new ProjectStore() {
+			@Override
+			public Read read(ProjectPath path) {
+				return files.read(path);
+			}
+
+			@Override
+			public NewFolder newFolder(ProjectPath folder) {
+				NewFolder real = files.newFolder(folder);
+				made[0] = real;
+				return new NewFolder() {
+					private int written;
+
+					@Override
+					public Change begin() {
+						return real.begin();
+					}
+
+					@Override
+					public ProjectPath at() {
+						return real.at();
+					}
+
+					@Override
+					public Change write(ProjectPath inside, Source source,
+							long modified) {
+						if (++written > 1) {
+							throw new ThreadDeath();
+						}
+						return real.write(inside, source, modified);
+					}
+
+					@Override
+					public Change createFolder(ProjectPath inside) {
+						return real.createFolder(inside);
+					}
+
+					@Override
+					public Change end() {
+						return real.end();
+					}
+
+					// No code of the process runs after its end.
+					@Override
+					public Change undo() {
+						try {
+							noted[0] = Files.readAllBytes(note.toPath());
+						} catch (IOException e) {
+							noted[0] = null;
+						}
+						return new Done(null);
+					}
+				};
+			}
+		};
+
+		assertThrows(ThreadDeath.class, () -> copyFolder(dies,
+				"swirl copy"));
+		assertFalse(new File(root, "swirl copy").exists());
+
+		// And the next start removes what it left, by the note as it was.
+		if (noted[0] != null) {
+			Files.write(note.toPath(), noted[0]);
+		}
+		Unzip.Unfinished.sweep(note, key -> files);
+		assertEquals(Set.of("swirl"),
+				new HashSet<>(Arrays.asList(root.list())));
+	}
+
+	private File note;
+
+	private Unzip.Unfinished note() {
+		note = new File(temp.getRoot(), "copying");
+		return new Unzip.Unfinished(note, id);
+	}
+
+	private static OwnNumbers.Source noNumbers() {
+		return (files, entry) -> OwnNumbers.NONE;
+	}
+
+	private String copyFolder(ProjectStore destination, String to) {
+		OpenProject project = open();
+		return await(done -> project.moment().copyBeside(() -> destination,
+				path("swirl"), path(to), true, noNumbers(), note(), done));
+	}
+
+	// What a list of the root shows.
+	private Set<String> listed() {
+		Set<String> names = new HashSet<>();
+		for (String name : root.list()) {
+			if (!name.startsWith(".")) {
+				names.add(name);
+			}
+		}
+		return names;
+	}
+
+	private String stored(String name) throws IOException {
+		return new String(Files.readAllBytes(new File(root, name).toPath()),
+				StandardCharsets.UTF_8);
 	}
 
 	// The unsaved text of an include, also one only the journal has, and
@@ -3892,8 +4077,7 @@ public class OpenProjectTest {
 		write("a.glsl", "theirs 2");
 		shown(restarted, "a.glsl");
 
-		// An auto-save never uses the consent, and an explicit save
-		// finds a revision nobody consented to.
+		// Any save finds a revision nobody consented to.
 		assertTrue(save(restarted, false).get(a) instanceof Conflict);
 		assertEquals("theirs 2", read("a.glsl"));
 		assertTrue(save(restarted, true).get(a) instanceof Conflict);
@@ -3901,9 +4085,7 @@ public class OpenProjectTest {
 		assertNotNull(restarted.conflict(a));
 		// Asked again, for what is there now.
 		restarted.resolve(a, OpenProject.Choice.KEEP, restarted.seen(a));
-		assertTrue(save(restarted, false).get(a) instanceof Conflict);
-		assertEquals("theirs 2", read("a.glsl"));
-		assertTrue(save(restarted, true).get(a) instanceof Saved);
+		assertTrue(save(restarted, false).get(a) instanceof Saved);
 		assertEquals("mine", read("a.glsl"));
 	}
 
@@ -4033,20 +4215,64 @@ public class OpenProjectTest {
 	}
 
 	@Test
-	public void keepsEditsUntilAnExplicitSave() throws IOException {
+	public void keptEditsAreWrittenByAnySave() throws IOException {
 		OpenProject project = editedElsewhere();
 
 		project.resolve(path("a.glsl"), OpenProject.Choice.KEEP,
 				project.seen(path("a.glsl")));
 
 		assertTrue(project.conflicts().isEmpty());
-		assertTrue(save(project, false).get(path("a.glsl")) instanceof
-				Conflict);
-		assertTrue(project.document(path("a.glsl")).isModified());
-		assertEquals("theirs", read("a.glsl"));
-		assertTrue(save(project, true).get(path("a.glsl")) instanceof Saved);
+		assertTrue(save(project, false).get(path("a.glsl")) instanceof Saved);
 		assertEquals("mine", read("a.glsl"));
 		assertTrue(project.unsaved().isEmpty());
+	}
+
+	@Test
+	public void onlyTextNoSaveTakesByItselfIsStuck() throws IOException {
+		OpenProject project = open();
+		ProjectPath a = path("a.glsl");
+		Document document = shown(project, "a.glsl", "stored");
+		document.replace(0, 0, Text.of("typed "));
+		assertEquals(Set.of(a), project.unsaved());
+		assertEquals(Set.of(), project.stuck());
+
+		// No file can hold it.
+		document.replace(0, 0, Text.of("\ud800"));
+		assertTrue(save(project, false).get(a) instanceof Failed);
+		assertEquals(Set.of(a), project.stuck());
+		document.replace(0, 1, Text.of(""));
+		assertTrue(save(project, false).get(a) instanceof Saved);
+		assertEquals(Set.of(), project.stuck());
+
+		document.replace(0, 0, Text.of("mine "));
+		write("a.glsl", "theirs");
+		refresh(project);
+		assertEquals(Set.of(a), project.stuck());
+		project.resolve(a, OpenProject.Choice.KEEP, project.seen(a));
+		assertEquals(Set.of(), project.stuck());
+	}
+
+	@Test
+	public void aPauseInTypingIsToldOnce() throws IOException {
+		OpenProject project = open();
+		Document document = shown(project, "a.glsl", "stored");
+		int[] paused = {0};
+		project.setPaused(() -> ++paused[0]);
+		document.replace(0, 0, Text.of("x"));
+		document.replace(0, 0, Text.of("y"));
+		assertEquals(0, paused[0]);
+		while (steps.later.size() > 0) {
+			steps.later.run();
+			settle();
+		}
+		assertEquals(1, paused[0]);
+		project.setPaused(null);
+		document.replace(0, 0, Text.of("z"));
+		while (steps.later.size() > 0) {
+			steps.later.run();
+			settle();
+		}
+		assertEquals(1, paused[0]);
 	}
 
 	@Test
@@ -4071,9 +4297,6 @@ public class OpenProjectTest {
 
 		assertTrue(restarted.conflicts().isEmpty());
 		assertTrue(save(restarted, false).get(path("a.glsl")) instanceof
-				Conflict);
-		assertEquals("theirs", read("a.glsl"));
-		assertTrue(save(restarted, true).get(path("a.glsl")) instanceof
 				Saved);
 		assertEquals("mine", read("a.glsl"));
 		assertTrue(kept().isEmpty());
@@ -5190,6 +5413,74 @@ public class OpenProjectTest {
 		assertTrue(save(project, true).get(a) instanceof Conflict);
 		assertEquals("stored", read("a.glsl"));
 		assertEquals("typed", text(project, "a.glsl"));
+	}
+
+	@Test
+	public void textTypedWhileItsFileIsDeletedMakesNoFileUntilItIsKept()
+			throws IOException {
+		OpenProject project = open();
+		ProjectPath a = path("a.glsl");
+		Document document = shown(project, "a.glsl", "stored");
+		OpenProject.Moved[] moved = {null};
+		project.delete(a, Map.of(), done -> moved[0] = done);
+		edit(project, document, "typed");
+		settle();
+
+		save(project, false);
+		// Also not by a save asked for another file.
+		save(project, true);
+		assertFalse(new File(root, "a.glsl").exists());
+		assertEquals(Set.of(a), project.stuck());
+		flush(project);
+		assertEquals("typed", journaled("a.glsl"));
+
+		// Nor after a restart.
+		OpenProject next = open();
+		save(next, false);
+		assertFalse(new File(root, "a.glsl").exists());
+		assertEquals(Set.of(a), next.stuck());
+
+		restored(next, ((OpenProject.Deleted) moved[0]).undo());
+		assertEquals("stored", read("a.glsl"));
+		assertEquals("typed", text(next, "a.glsl"));
+
+		assertTrue(new File(root, "a.glsl").delete());
+		refresh(next);
+		next.resolve(a, OpenProject.Choice.KEEP, next.seen(a));
+		assertTrue(save(next, false).get(a) instanceof Saved);
+		assertEquals("typed", read("a.glsl"));
+	}
+
+	@Test
+	public void keepOverAFileChangedAgainWritesNothing() throws IOException {
+		OpenProject project = editedElsewhere();
+		ProjectPath a = path("a.glsl");
+		String seen = project.seen(a);
+		write("a.glsl", "theirs 2");
+		project.resolve(a, OpenProject.Choice.KEEP, seen);
+		assertTrue(save(project, true).get(a) instanceof Conflict);
+		assertEquals("theirs 2", read("a.glsl"));
+		assertEquals(Set.of(a), project.stuck());
+	}
+
+	@Test
+	public void aFailureGoesWithItsTextAndIsToldOnce() throws IOException {
+		OpenProject project = open();
+		ProjectPath a = path("a.glsl");
+		Document document = shown(project, "a.glsl", "stored");
+		document.replace(0, 0, Text.of("\ud800"));
+		assertTrue(save(project, false).get(a) instanceof Failed);
+		assertEquals(Map.of(), save(project, false));
+		assertTrue(save(project, true).get(a) instanceof Failed);
+		assertEquals(Map.of(), save(project, false));
+		assertEquals(Set.of(a), project.stuck());
+
+		document.undo();
+		assertEquals(Set.of(), project.stuck());
+		document.replace(0, 0, Text.of("fine "));
+		assertEquals(Set.of(), project.stuck());
+		document.replace(0, 0, Text.of("\ud800"));
+		assertTrue(save(project, false).get(a) instanceof Failed);
 	}
 
 	@Test

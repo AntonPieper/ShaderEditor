@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
@@ -263,7 +264,7 @@ public final class OpenProject {
 			long opened, int files) {
 	}
 
-	private record State(Set<ProjectPath> unsaved,
+	private record State(Set<ProjectPath> unsaved, Set<ProjectPath> stuck,
 			Map<ProjectPath, String> conflicts,
 			ProjectPath running, List<Used> used,
 			List<ProjectDiagnostic> diagnostics, String unprotected,
@@ -356,6 +357,9 @@ public final class OpenProject {
 	private Executor executor;
 	private Runnable listener;
 	private Runnable beforeReading;
+	private Runnable paused;
+	private boolean pausing;
+	private int edits;
 	private final List<Event> events = new ArrayList<>();
 	private int moves;
 	private boolean pending;
@@ -620,6 +624,33 @@ public final class OpenProject {
 		this.beforeReading = beforeReading;
 	}
 
+	/**
+	 * Run paused on the main thread once no text changed for {@link
+	 * #FLUSH_DELAY}, at most twice as long after the last change; null
+	 * stops it.
+	 */
+	public void setPaused(Runnable paused) {
+		this.paused = paused;
+	}
+
+	// Not with the journal's timer: every build sends the text there and
+	// ends it. One waits at a time, as there.
+	private void awaitPause() {
+		if (paused == null || pausing) {
+			return;
+		}
+		pausing = true;
+		int at = edits;
+		later.post(() -> {
+			pausing = false;
+			if (at != edits) {
+				awaitPause();
+			} else if (paused != null) {
+				paused.run();
+			}
+		}, FLUSH_DELAY);
+	}
+
 	private void beforeReading() {
 		if (beforeReading != null) {
 			beforeReading.run();
@@ -723,6 +754,12 @@ public final class OpenProject {
 	// Changes go through the project.
 	public ProjectStore files() {
 		return store;
+	}
+
+	// The stored text of a small file, or null. Off the main thread.
+	public String text(ProjectPath path) {
+		return store.read(path, Document.MAX_BYTES) instanceof Content content
+				? SourceText.decode(content.bytes()) : null;
 	}
 
 	public record Manifest(ProjectPath entry, String problem) {
@@ -1031,6 +1068,22 @@ public final class OpenProject {
 	}
 
 	/**
+	 * The files whose unsaved text no save takes by itself: they cannot be
+	 * written, are in conflict, or their last save failed. Any other goes to
+	 * its file without being asked for.
+	 */
+	public Set<ProjectPath> stuck() {
+		boolean writable = storage().access() == Access.AVAILABLE;
+		Set<ProjectPath> stuck = new HashSet<>();
+		for (FileRecord record : records.values()) {
+			if (writable ? record.stuck() : record.unsaved()) {
+				stuck.add(record.path);
+			}
+		}
+		return stuck;
+	}
+
+	/**
 	 * {@link #persist}, and call done once the journal acknowledged every
 	 * text as it is now and it is durable, or {@link #unprotected} tells
 	 * why not. For when the app goes to the background.
@@ -1076,7 +1129,7 @@ public final class OpenProject {
 	/**
 	 * Save every file with unsaved text, and mark each document saved as it
 	 * was when its text was taken. A file changed elsewhere is saved only
-	 * when explicit and the user chose to keep their edits. A text no file
+	 * when the user chose to keep their edits. A text no file
 	 * can hold, as one with half of a surrogate pair, fails with the place
 	 * of the character and stays unsaved. What is done with each file is
 	 * decided when its save can start, after whatever else worked on it. A
@@ -1084,7 +1137,8 @@ public final class OpenProject {
 	 * explicit, the file shown is looked at first; gone, it is written again
 	 * ({@link Created}); changed, its document takes the stored text
 	 * ({@link Reread}); unreadable, that fails. Other files without unsaved
-	 * text are left as storage has them: no save brings one back.
+	 * text are left as storage has them: no save brings one back. When not
+	 * explicit, why a file could not be saved is told once.
 	 */
 	public void save(boolean explicit, Callback<Map<ProjectPath, Outcome>> done) {
 		beforeReading();
@@ -1105,7 +1159,11 @@ public final class OpenProject {
 			// another operation, which may have found the file changed, or behind
 			// an undo.
 			record.whenIdle(() -> save(record, explicit, false, outcome -> {
-				if (outcome != null) {
+				boolean news = record.refuse(outcome instanceof Failed failed
+						? failed.reason()
+						: outcome instanceof Unreadable unread
+								? unread.reason() : null);
+				if (outcome != null && (explicit || news)) {
 					outcomes.put(path, outcome);
 				}
 				finished.run();
@@ -1255,8 +1313,8 @@ public final class OpenProject {
 
 	/**
 	 * Resolve the conflict of path as the user saw it at revision seen:
-	 * reload the stored text, or keep the unsaved text so the next explicit
-	 * save overwrites that revision. Nothing happens when the file is not in
+	 * reload the stored text, or keep the unsaved text so the next save
+	 * overwrites that revision. Nothing happens when the file is not in
 	 * conflict at seen anymore, or when what storage holds in its place is
 	 * no text: a picture, or a file too large, is neither reloaded nor
 	 * written over by consent.
@@ -1281,7 +1339,6 @@ public final class OpenProject {
 			reload(path, true, seen, done);
 			return;
 		}
-		done.done(null);
 		record.consent(seen);
 		if (record.document() != null) {
 			flush(record);
@@ -1293,6 +1350,7 @@ public final class OpenProject {
 					});
 		}
 		changed();
+		done.done(null);
 	}
 
 	/**
@@ -1491,6 +1549,156 @@ public final class OpenProject {
 			return new ArrayList<>(paths);
 		}
 
+		/**
+		 * Copy the file or folder at from to to beside it, in the store
+		 * opening makes on the queue: its texts as they were at this moment,
+		 * with the numbers source chose for it, or a folder's main.frag. A
+		 * folder appears whole or not at all, see
+		 * {@link ProjectStore#newFolder}; note names it until then. done
+		 * gets null, else why nothing was copied.
+		 */
+		void copyBeside(Callable<ProjectStore> opening, ProjectPath from,
+				ProjectPath to, boolean folder, OwnNumbers.Source source,
+				Unzip.Unfinished note, Callback<String> done) {
+			Edited current = new Edited(Map.of(), journaled, true,
+					store.walk());
+			Set<ProjectPath> unsaved = unsaved();
+			anyWorker.execute(() -> {
+				String problem;
+				try {
+					ProjectStore destination = opening.call();
+					OwnNumbers numbers = numbers(source, folder
+							? ProjectPath.of(from + "/" + ProjectManifest.MAIN)
+							: from);
+					problem = folder
+							? copyFolder(destination, from, to, unsaved,
+									current, numbers, note)
+							: copy(from, to, null, current, numbers,
+									destination);
+				} catch (OutOfMemoryError e) {
+					problem = "it does not fit into memory";
+				} catch (Exception e) {
+					problem = e.getMessage();
+				}
+				String result = problem;
+				anyMain.execute(() -> done.done(result));
+			});
+		}
+
+		private String copyFolder(ProjectStore destination, ProjectPath from,
+				ProjectPath to, Set<ProjectPath> unsaved, Edited current,
+				OwnNumbers numbers, Unzip.Unfinished note) {
+			// All of it is known first: nothing is made of what cannot be
+			// copied whole.
+			Set<ProjectPath> files = new LinkedHashSet<>();
+			List<ProjectPath> folders = new ArrayList<>();
+			String problem = find(store.walk(), from, files, folders);
+			if (problem != null) {
+				return problem;
+			}
+			// Also the unsaved text of a file storage no longer has.
+			for (ProjectPath path : unsaved) {
+				if (path.toString().startsWith(from + "/")) {
+					files.add(path);
+				}
+			}
+			ProjectStore.NewFolder made = destination.newFolder(to);
+			if (made == null) {
+				return "nothing can be created in this folder";
+			}
+			ProjectStore.Change change = made.begin();
+			if (change instanceof ProjectStore.Refused refused) {
+				return refused.reason();
+			}
+			boolean whole = false;
+			try {
+				problem = note.note(made.at())
+						? fill(made, from, files, folders, current, numbers)
+						: "there is no room to copy it";
+				whole = problem == null;
+			} finally {
+				if (!whole && made.undo()
+						instanceof ProjectStore.Refused left) {
+					problem += "; " + left.reason();
+				}
+				note.forget();
+			}
+			return problem;
+		}
+
+		// Return why not everything in the folder is listed, or null.
+		private String find(ProjectStore read, ProjectPath folder,
+				Set<ProjectPath> files, List<ProjectPath> folders) {
+			ProjectStore.Listing listing = read.list(folder);
+			if (!(listing instanceof ProjectStore.Entries entries)) {
+				return folder.getFileName() + " cannot be listed";
+			}
+			for (ProjectStore.Entry entry : entries.entries()) {
+				ProjectParseResult<ProjectPath> path = ProjectPath.parse(
+						folder + "/" + entry.name());
+				if (!path.isSuccess() || !entry.name().equals(
+						path.value().getFileName())) {
+					// Of a clone: the copy is a folder of its own.
+					if (entry.name().equals(".git")) {
+						continue;
+					}
+					return entry.name() + ": its name cannot be copied";
+				}
+				if (entry.folder()) {
+					folders.add(path.value());
+					String problem = find(read, path.value(), files, folders);
+					if (problem != null) {
+						return problem;
+					}
+				} else {
+					files.add(path.value());
+				}
+			}
+			return null;
+		}
+
+		// Return why not all of it is in made and that has its name, or null.
+		private String fill(ProjectStore.NewFolder made, ProjectPath from,
+				Set<ProjectPath> files, List<ProjectPath> folders,
+				Edited current, OwnNumbers numbers) {
+			ProjectStore into = new ProjectStore() {
+				@Override
+				public Read read(ProjectPath path) {
+					return null;
+				}
+
+				@Override
+				public Change write(ProjectPath path, Source source,
+						String expected) {
+					return made.write(path, source, UNKNOWN);
+				}
+
+				@Override
+				public Change write(ProjectPath path, byte[] bytes,
+						String expected) {
+					return made.write(path, out -> out.write(bytes), UNKNOWN);
+				}
+			};
+			int start = from.toString().length() + 1;
+			for (ProjectPath path : files) {
+				String problem = copy(path, ProjectPath.of(
+						path.toString().substring(start)), null, current,
+						numbers, into);
+				if (problem != null) {
+					return path.getFileName() + ": " + problem;
+				}
+			}
+			for (ProjectPath folder : folders) {
+				if (made.createFolder(ProjectPath.of(folder.toString()
+						.substring(start))) instanceof
+						ProjectStore.Refused refused) {
+					return folder.getFileName() + ": " + refused.reason();
+				}
+			}
+			return made.end() instanceof ProjectStore.Refused refused
+					? refused.reason() : null;
+		}
+
 		/** See {@link OpenProject#copyTo}. */
 		public void copyTo(ProjectStore destination,
 				Collection<ProjectPath> paths,
@@ -1509,8 +1717,8 @@ public final class OpenProject {
 				Map<ProjectPath, String> problems = new LinkedHashMap<>();
 				for (ProjectPath path : copied) {
 					try {
-						problems.put(path, copy(path, made.get(path), current,
-								numbers, destination));
+						problems.put(path, copy(path, path, made.get(path),
+								current, numbers, destination));
 					} catch (OutOfMemoryError e) {
 						problems.put(path, "it does not fit into memory");
 					}
@@ -1521,7 +1729,7 @@ public final class OpenProject {
 
 		// Return why path is not written to destination, or null. manifest:
 		// what a copy has in its place, null for any other file.
-		private String copy(ProjectPath path, byte[] manifest,
+		private String copy(ProjectPath path, ProjectPath to, byte[] manifest,
 				Edited current, OwnNumbers numbers,
 				ProjectStore destination) {
 			Text text = manifest == null ? texts.get(path) : null;
@@ -1531,9 +1739,9 @@ public final class OpenProject {
 			}
 			ProjectStore.Change change;
 			if (numbers.touches(path)) {
-				change = destination.write(path, numbers.into(path, null), null);
+				change = destination.write(to, numbers.into(path, null), null);
 			} else if (text != null) {
-				change = destination.write(path,
+				change = destination.write(to,
 						out -> TextBytes.write(text, out), null);
 			} else {
 				Read read = manifest != null ? new Content(manifest, "")
@@ -1541,7 +1749,7 @@ public final class OpenProject {
 				if (!(read instanceof Content content)) {
 					return CapturedFiles.problem(path, read);
 				}
-				change = destination.write(path, content.bytes(), null);
+				change = destination.write(to, content.bytes(), null);
 			}
 			return change instanceof ProjectStore.Refused refused
 					? refused.reason() : null;
@@ -2304,25 +2512,9 @@ public final class OpenProject {
 			Map<ProjectPath, Text> texts, List<BuiltTrees.Place> places,
 			int anchor, Callback<BuiltTrees.Uses> done) {
 		ProjectPath entry = running;
-		ProjectFiles files = new ProjectFiles() {
-			@Override
-			public Read read(ProjectPath path) {
-				Text text = texts.get(path);
-				return text == null ? folder.files().read(path)
-						: new Content(TextBytes.of(text, Integer.MAX_VALUE),
-								"uses", text);
-			}
-
-			@Override
-			public String noProject() {
-				return folder.files().noProject();
-			}
-
-			@Override
-			public boolean exists(ProjectPath path) {
-				return texts.containsKey(path) || folder.files().exists(path);
-			}
-		};
+		ProjectFiles files = new FilesOver(texts.keySet(), Set.of(), path ->
+				new Content(TextBytes.of(texts.get(path), Integer.MAX_VALUE),
+						"uses", texts.get(path)), folder.files());
 		worker.execute(orElse(() -> {
 			RenderPlan plan = entry == null || folder.texts().isEmpty()
 					? null : Preparation.prepare(files, entry,
@@ -2384,7 +2576,7 @@ public final class OpenProject {
 	}
 
 	// Whether from, or a file it names, directly or not, is one of to.
-	private static boolean reaches(Map<ProjectPath, List<ProjectPath>> names,
+	static boolean reaches(Map<ProjectPath, List<ProjectPath>> names,
 			ProjectPath from, Set<ProjectPath> to) {
 		List<ProjectPath> reached = new ArrayList<>(List.of(from));
 		for (int i = 0; i < reached.size(); ++i) {
@@ -2526,7 +2718,7 @@ public final class OpenProject {
 	// the memory for, or null.
 	public record FolderTexts(Map<ProjectPath, Text> texts,
 			Map<ProjectPath, List<ProjectPath>> names, List<String> unread,
-			ProjectPath tooLarge, ProjectFiles files) {
+			ProjectPath tooLarge, ProjectStore files) {
 	}
 
 	/**
@@ -3277,6 +3469,7 @@ public final class OpenProject {
 					}
 					// Clean again, it is dropped first; not while its listeners are called.
 					if (!document.isModified()) {
+						record.refuse(null);
 						main.execute(OpenProject.this::trim);
 					}
 				}
@@ -3358,8 +3551,6 @@ public final class OpenProject {
 			}
 		} else if (record.conflict() != null) {
 			done.done(new Conflict(record.conflict()));
-		} else if (!explicit && record.kept()) {
-			done.done(new Conflict("the file changed elsewhere"));
 		} else {
 			write(record, false, save -> done.done(save.outcome()));
 		}
@@ -3558,6 +3749,8 @@ public final class OpenProject {
 	// since the first one not flushed. A key posts no timer: one waits at a
 	// time, and posts the next when a change came meanwhile.
 	private void schedule(FileRecord record) {
+		++edits;
+		awaitPause();
 		int timer = ++record.timer;
 		if (record.limit == 0) {
 			int limit = record.limit = timer;
@@ -3739,7 +3932,7 @@ public final class OpenProject {
 		for (ProjectPath path : conflicts().keySet()) {
 			conflicts.put(path, seen(path));
 		}
-		return new State(unsaved(), conflicts, running, used,
+		return new State(unsaved(), stuck(), conflicts, running, used,
 				diagnostics, unprotected(), unkept, found, runs, unreadable,
 				moves);
 	}

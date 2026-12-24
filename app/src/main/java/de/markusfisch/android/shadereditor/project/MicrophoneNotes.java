@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets;
 import de.markusfisch.android.shadereditor.project.AppTextures.Brought;
 
 /**
- * Add input, Microphone or Sound, Notes: the pass that turns the samples
+ * Add to shader, Microphone or Sound, Notes: the pass that turns the samples
  * into notes, {@value #PASS} or {@value #SOUND_PASS}, and the library it
  * includes, {@value #LIBRARY}, are written beside the file edited, as
  * {@link AppTextures} writes a copy. A file there with the same text is

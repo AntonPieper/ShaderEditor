@@ -55,8 +55,8 @@ public class ThumbnailCutTest {
 	}
 
 	@Test
-	public void thePictureIs288By360() {
-		assertEquals(288, ThumbnailCut.WIDTH);
-		assertEquals(360, ThumbnailCut.HEIGHT);
+	public void bothPicturesAreFourByFive() {
+		assertEquals(360, ThumbnailCut.height(ThumbnailCut.WIDTH));
+		assertEquals(720, ThumbnailCut.height(ThumbnailCut.SHARP_WIDTH));
 	}
 }

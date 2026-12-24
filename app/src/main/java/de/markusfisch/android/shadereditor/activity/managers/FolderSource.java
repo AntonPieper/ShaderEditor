@@ -27,6 +27,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.FolderListing;
@@ -46,6 +48,7 @@ import de.markusfisch.android.shadereditor.navigation.Rereads;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Source;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -167,6 +170,8 @@ final class FolderSource {
 	// Whether nothing of it can be changed, as the examples', once its
 	// root was read.
 	private boolean readOnly;
+	// Where the libraries in a lib/ were copied from, by their folder.
+	private final Map<String, Listing.Intro> origins = new HashMap<>();
 	// How each folder's README orders it and what it says first, by the
 	// folder's path, with the files it was read from and when each was
 	// changed. Null for a folder read without one.
@@ -670,7 +675,7 @@ final class FolderSource {
 								? ordered.sections()
 								: List.of(), used, running(),
 						this::runs, !file && writable.contains(path),
-						writableRead(), movable, unsaved(), outside(), gone(),
+						writableRead(), movable, stuck(), outside(), gone(),
 						failed(),
 						decoration != null ? decoration.mounts() : List.of(),
 						decoration != null ? decoration.places() : List.of(),
@@ -709,8 +714,9 @@ final class FolderSource {
 				exploring()
 						? Listing.Bar.SEARCH
 						: Listing.Bar.of(file, reading.isLost(), readOnly),
-				// Not in landscape, so that a file shows at once there.
-				ordered == null || context.getResources()
+				origins.containsKey(path) ? origins.get(path)
+						// Not in landscape, so that a file shows at once there.
+						: ordered == null || context.getResources()
 						.getConfiguration().orientation ==
 						Configuration.ORIENTATION_LANDSCAPE
 						? null
@@ -742,7 +748,7 @@ final class FolderSource {
 			FolderListing.Facts facts = new FolderListing.Facts(level,
 					Order.CHANGED, Reading.started(), pictures, wallpaper,
 					null, null, List.of(), List.of(), running(), this::runs,
-					false, writableRead(), movable, unsaved(), outside(),
+					false, writableRead(), movable, stuck(), outside(),
 					gone(), failed(), List.of(), List.of(), holdings);
 			for (Listing.Section section : latest.sections(
 					holdings.shown(), 0, holdings.pictures(), words,
@@ -1042,10 +1048,10 @@ final class FolderSource {
 		return project != null ? paths(project.failed()) : Set.of();
 	}
 
-	// The files with unsaved text, by their paths.
+	// The files whose unsaved text no save takes by itself.
 	@NonNull
-	Set<String> unsaved() {
-		return project != null ? paths(project.unsaved()) : Set.of();
+	private Set<String> stuck() {
+		return project != null ? paths(project.stuck()) : Set.of();
 	}
 
 	@NonNull
@@ -1111,8 +1117,18 @@ final class FolderSource {
 		ProjectPath runs = folder == null && listed != null
 				? listed.running()
 				: null;
+		// The text the editor has, which may not be saved yet.
+		ProjectPath namedIn = folder != null && listed != null
+				? LibraryUpdate.manifestOf(folder) : null;
+		Document named = namedIn != null ? listed.document(namedIn)
+				: null;
+		Text naming = named != null ? named.text() : null;
 		try {
 			listings.execute(() -> {
+				String origin = namedIn != null ? LibraryUpdate.origin(
+						naming != null ? naming.toString()
+								: listed.text(namedIn), folder.getFileName())
+						: null;
 				OpenProject.Folder items = listed != null
 						? listed.list(folder)
 						: new OpenProject.Folder(List.of(), closedFor);
@@ -1177,6 +1193,14 @@ final class FolderSource {
 					pictures.putAll(read);
 					holdings.put(held);
 					readmes.put(path, readme);
+					if (origin != null) {
+						origins.put(path, new Listing.Intro(context.getString(
+								R.string.library_copied_from,
+								UpdatingLibrary.shown(folder, origin)), path,
+								true));
+					} else {
+						origins.remove(path);
+					}
 					if (folder == null) {
 						manifest = said;
 					}

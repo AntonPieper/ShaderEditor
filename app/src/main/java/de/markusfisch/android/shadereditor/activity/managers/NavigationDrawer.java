@@ -131,6 +131,9 @@ public class NavigationDrawer implements ShaderList {
 		/** Show the file at path of key; what runs stays. */
 		void onShowFile(@NonNull String key, @NonNull ProjectPath path);
 
+		/** Compare the folder at path of key, a copy, with its library. */
+		void onCompareLibrary(@NonNull String key, @NonNull String path);
+
 		/** Open the shader of the database with id, which was not moved. */
 		void onOpenShader(long id);
 
@@ -350,13 +353,6 @@ public class NavigationDrawer implements ShaderList {
 						if (host.onOpenFile(key, path, false, null, null)) {
 							close();
 						}
-					}
-
-					@Override
-					public void showNew(@NonNull String key,
-							@NonNull ProjectPath folder) {
-						NavigationDrawer.this.showNew(Level.folder(key,
-								folder.toString()), NewSheet.Kind.EMPTY);
 					}
 
 					@Override
@@ -1074,12 +1070,7 @@ public class NavigationDrawer implements ShaderList {
 				showHeader(listing);
 				List<Item> items = Item.of(listing, level, browser.mounts(),
 						listed(open), listed(running), used);
-				// What Go to file finds has no menu.
-				adapter.setItems(level.key() == null || isSearching()
-						? items
-						: FileActions.inserting(items,
-								host.edited(level.key())), true,
-						listing.notice());
+				adapter.setItems(items, true, listing.notice());
 				restoreReadme();
 			}
 
@@ -1634,6 +1625,8 @@ public class NavigationDrawer implements ShaderList {
 			return;
 		}
 		switch (item.tap()) {
+			case COMPARE -> host.onCompareLibrary(browser.level().key(),
+					browser.listing().intro().key());
 			case READ_README -> showReadme(
 					browser.listing().intro().key(), null);
 			case OPEN, OPEN_AND_RUN, SHOW_IMAGE -> {
@@ -1955,13 +1948,19 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	void chooseLibrary(@NonNull LibraryChosen chosen) {
+		chooseLibrary(null, chosen);
+	}
+
+	/** title: what the folder is asked for, null to add it to a shader. */
+	void chooseLibrary(@Nullable String title,
+			@NonNull LibraryChosen chosen) {
 		choose(Level.folder(projects.libraryKey(), null), null, null, null,
 				level -> {
 					String name = chooser.name(level);
 					chooser.dismiss();
 					chosen.accept(level, name);
 				});
-		chooser.library();
+		chooser.library(title);
 	}
 
 	// Another folder to create in, from the drawer's own list.
@@ -2277,28 +2276,23 @@ public class NavigationDrawer implements ShaderList {
 				case RUN -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_run_this_file)
 						.setIcon(R.drawable.ic_play_arrow);
-				case INSERT -> rowMenu.add(Menu.NONE, action.ordinal(),
-						Menu.NONE, R.string.nav_insert_texture)
-						.setIcon(R.drawable.ic_texture_add);
-				case NEW_HERE -> {
+				case RENAME -> {
 					rowMenu.add(Menu.NONE, action.ordinal(), Menu.NONE,
-							R.string.nav_new_file_here)
-							.setIcon(R.drawable.ic_add);
-					if (git != null && browser.folder() != null &&
+							R.string.nav_rename).setIcon(R.drawable.ic_edit);
+					if (row.kind() == Row.Kind.FOLDER && git != null &&
+							browser.folder() != null &&
 							projects.isLibrary(browser.folder().key())) {
 						git.addActions(rowMenu, row.key(), browser.level());
 					}
 				}
-				case RENAME -> rowMenu.add(Menu.NONE, action.ordinal(),
-						Menu.NONE, R.string.nav_rename).setIcon(R.drawable.ic_edit);
 				case SHARE -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_share_more)
 						.setIcon(R.drawable.ic_share);
 				case MOVE -> rowMenu.add(Menu.NONE, action.ordinal(),
 						Menu.NONE, R.string.nav_move)
 						.setIcon(R.drawable.ic_file_move);
-				case DUPLICATE -> rowMenu.add(Menu.NONE, action.ordinal(),
-						Menu.NONE, R.string.nav_duplicate)
+				case SAVE_COPY -> rowMenu.add(Menu.NONE, action.ordinal(),
+						Menu.NONE, R.string.duplicate_shader)
 						.setIcon(R.drawable.ic_content_copy);
 				case DELETE -> addDestructive(rowMenu, action.ordinal(),
 						R.string.nav_delete, R.drawable.ic_delete);
@@ -2322,8 +2316,6 @@ public class NavigationDrawer implements ShaderList {
 					row.actions().contains(Row.Action.REMOVE)) {
 				// A folder opened from elsewhere, told by its key.
 				shareFolder(row.key(), null);
-			} else if (action == Row.Action.INSERT) {
-				imageSheets.insert(browser.folder(), row);
 			} else {
 				source().act(row, action);
 			}

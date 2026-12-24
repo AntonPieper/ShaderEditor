@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A call or a file, and what becomes of it. -->
+<TextView
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	style="@style/LibraryTreeRow"
+	android:minHeight="48dp" />

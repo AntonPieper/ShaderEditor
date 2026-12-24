@@ -97,16 +97,13 @@ public record Row(String key, Kind kind, Picture picture, String name,
 	public enum Action {
 		/** Runs the file from now on. */
 		RUN,
-		/** Makes it a texture of the file in the editor. */
-		INSERT,
 		RENAME,
 		/** Lists what of the folder can be shared. */
 		SHARE,
 		/** Moves the file to another folder of its project. */
 		MOVE,
-		DUPLICATE,
-		/** Creates something in the folder. */
-		NEW_HERE,
+		/** Puts a copy beside it. */
+		SAVE_COPY,
 		DELETE,
 		/** Removes it from the top; its files stay. */
 		REMOVE,

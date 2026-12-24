@@ -264,7 +264,7 @@ public class FolderChoiceTest {
 		return new Row(name, Row.Kind.FOLDER,
 				Face.of(Row.Kind.FOLDER, name, null), name, null, 0,
 				session != null ? Level.root(session) : null, Set.of(marks),
-				Set.of(Row.Action.NEW_HERE));
+				Set.of(Row.Action.RENAME));
 	}
 
 	private static Listing listing(boolean readOnly, Notice notice,

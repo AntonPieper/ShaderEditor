@@ -14,8 +14,6 @@ import android.os.Looper;
 import android.view.View;
 import android.widget.TextView;
 
-import androidx.preference.PreferenceManager;
-
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -41,13 +39,11 @@ import java.util.function.BooleanSupplier;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
-import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
-import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.FindBar;
@@ -71,7 +67,6 @@ public class TurnKeepsFileTest {
 
 	@Before
 	public void start() throws IOException {
-		autoSave(false);
 		// There is a file for the start to open, whatever the database has.
 		folder = ReflectionHelpers.callInstanceMethod(new Projects(
 				RuntimeEnvironment.getApplication()).library(), "folder");
@@ -86,11 +81,11 @@ public class TurnKeepsFileTest {
 	@After
 	public void end() {
 		letGo();
-		autoSave(true);
 	}
 
 	@Test
-	public void theFileIsThereWithWhatWasTypedAndItsQuality() {
+	public void theFileIsThereWithWhatWasTypedAndItsQuality()
+			throws IOException {
 		Document document = document();
 		document.replace(0, 0, Text.of("// typed\n"));
 		file().setQuality(.5f);
@@ -110,12 +105,17 @@ public class TurnKeepsFileTest {
 		letGo();
 		work();
 		assertShows(document);
-		document.undo();
+		// The turn saved it, and Undo leads back over that.
 		assertFalse(file().isModified());
+		assertEquals("// typed\n" + CODE, read(onDisk()));
+		document.undo();
+		assertEquals(CODE, document.text().toString());
 	}
 
 	@Test
-	public void theCodeStaysHiddenOrShown() {
+	public void aPageStaysAPageAndATextAText() throws IOException {
+		write(new File(folder, "a.md"), "# A\n");
+		open("a.md");
 		hold();
 		for (int i = 0; i < 2; ++i) {
 			library().toggleCode();
@@ -128,17 +128,29 @@ public class TurnKeepsFileTest {
 		}
 	}
 
+	// As a version left it whose eye hid the code of a shader.
 	@Test
-	public void aShaderThatWasNotMovedStaysWithItsHiddenCode() {
+	@Config(sdk = 35)
+	public void aStateWithTheCodeHiddenOpensWithTheCode() {
+		Bundle state = new Bundle();
+		screen.pause().stop().saveInstanceState(state).destroy();
+		state.putBoolean(ShaderScreen.CODE_VISIBLE, false);
+		screen = screens.build(MainActivity.class).create(state).start()
+				.restoreInstanceState(state).postCreate(state).resume()
+				.visible();
+		until(() -> file() != null);
+		work();
+		assertTrue(editor().isCodeVisible());
+	}
+
+	@Test
+	public void aShaderThatWasNotMovedStays() {
 		DataSource data = field(library(), "dataSource");
 		long id = data.shader.insertShader(CODE, "Old one", null, .5f);
 		ShaderManager shaders = field(library(), "shaderManager");
 		shaders.selectShader(id);
 		work();
 		assertSame(shaders, library().open());
-		if (editor().isCodeVisible()) {
-			library().toggleCode();
-		}
 		hold();
 		for (int i = 0; i < 2; ++i) {
 			screen.recreate();
@@ -148,7 +160,7 @@ public class TurnKeepsFileTest {
 			assertEquals("Old one", title());
 			assertEquals(.5f, shaders.getQuality(), 0f);
 			assertEquals(CODE.trim(), editor().getText().trim());
-			assertFalse(editor().isCodeVisible());
+			assertTrue(editor().isCodeVisible());
 		}
 	}
 
@@ -278,7 +290,7 @@ public class TurnKeepsFileTest {
 		until(() -> file() != null);
 		assertEquals(path, file().getPath());
 		assertEquals(text, document().text().toString());
-		assertTrue(file().isModified());
+		assertFalse(file().isModified());
 	}
 
 	// The folder of a tap that a turn cut was open already, its file not.
@@ -439,13 +451,6 @@ public class TurnKeepsFileTest {
 
 	private static ExecutorService storage() {
 		return ReflectionHelpers.getStaticField(Projects.class, "QUEUE");
-	}
-
-	private static void autoSave(boolean on) {
-		var app = RuntimeEnvironment.getApplication();
-		PreferenceManager.getDefaultSharedPreferences(app).edit()
-				.putBoolean(Preferences.AUTO_SAVE, on).commit();
-		ShaderEditorApp.preferences.update(app);
 	}
 
 	private static <T> T field(Object of, String name) {

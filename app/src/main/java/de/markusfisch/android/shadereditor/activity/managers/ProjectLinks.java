@@ -35,6 +35,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.FileLinks;
 import de.markusfisch.android.shadereditor.fragment.WordDocs;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
+import de.markusfisch.android.shadereditor.graphics.PictureSize;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
@@ -105,7 +106,7 @@ final class ProjectLinks implements FileLinks {
 		// See FileLinks.undo.
 		void undo(@NonNull Document.Link link);
 
-		// Open Add input for sampler of file, in the folder shown, on the
+		// Open Add to shader for sampler of file, in the folder shown, on the
 		// page Shaders when shaders.
 		void attachInput(@NonNull ProjectPath file, @NonNull String sampler,
 				@Nullable String samplerType, boolean shaders);
@@ -298,7 +299,7 @@ final class ProjectLinks implements FileLinks {
 		attachInput(sampler, false);
 	}
 
-	// Add input for sampler, on the page of what it reads now.
+	// Add to shader for sampler, on the page of what it reads now.
 	private void attachInput(@NonNull String sampler, boolean shaders) {
 		Document document = project != null && file != null
 				? project.document(file)
@@ -857,9 +858,7 @@ final class ProjectLinks implements FileLinks {
 		byte[] png = picture != null
 				? OldPlaceholder.real(context, picture.png())
 				: null;
-		return png != null
-				? BitmapFactory.decodeByteArray(png, 0, png.length)
-				: null;
+		return png != null ? PictureSize.decode(png, size) : null;
 	}
 
 	// About size pixels small. Off the main thread.

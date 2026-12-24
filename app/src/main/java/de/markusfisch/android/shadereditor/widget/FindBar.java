@@ -95,7 +95,7 @@ public class FindBar extends LinearLayout {
 	// Shows the menu once the keyboard made room for it, or null.
 	@Nullable
 	private ViewTreeObserver.OnGlobalLayoutListener menuWaits;
-	private View replaceRow;
+	private ButtonRow replaceRow;
 	// Aligns the replace row with the field when it is under it.
 	private int replaceIndent;
 	private TextView count;
@@ -255,7 +255,8 @@ public class FindBar extends LinearLayout {
 		return getPaddingTop() + getPaddingBottom() +
 				row.getMeasuredHeight() + (replaceRow.getVisibility() == GONE
 				? 0
-				: replaceRow.getMeasuredHeight());
+				: replaceRow.heightAt(getMeasuredWidth(), replaceIndent +
+						replaceRow.getPaddingEnd()));
 	}
 
 	// Beside, the replace row takes half the width and no indent; under,
@@ -265,6 +266,8 @@ public class FindBar extends LinearLayout {
 			return false;
 		}
 		setOrientation(oneRow ? HORIZONTAL : VERTICAL);
+		// Beside is for a window too low for one more line.
+		replaceRow.setStacks(!oneRow);
 		for (View child : new View[]{row, replaceRow}) {
 			LayoutParams params = (LayoutParams) child.getLayoutParams();
 			params.width = oneRow ? 0 : LayoutParams.MATCH_PARENT;
