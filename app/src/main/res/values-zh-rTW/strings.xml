@@ -718,6 +718,13 @@
 	<string name="passes_open_line">在第 %1$d 行開啟</string>
 	<string name="passes_quality_label">畫質</string>
 	<string name="passes_quality_spoken">畫質，%1$d × %2$d</string>
+	<string name="passes_gpu_label">GPU 時間</string>
+	<string name="passes_gpu_of">%1$s / %2$s ms</string>
+	<string name="passes_gpu_of_spoken">%1$s 毫秒，共 %2$s 毫秒</string>
+	<string name="passes_gpu_unavailable">此手機不支援</string>
+	<string name="passes_time">%1$s ms</string>
+	<string name="passes_time_spoken">每個影格 %1$s 毫秒</string>
+	<string name="passes_time_none">目前未繪製</string>
 	<string name="passes_size_chip">尺寸 %1$s</string>
 	<string name="passes_size_chip_spoken">%1$s，%2$d × %3$d</string>
 	<string name="passes_size_fixed">固定尺寸</string>

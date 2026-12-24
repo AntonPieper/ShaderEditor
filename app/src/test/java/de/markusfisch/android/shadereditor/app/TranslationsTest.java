@@ -39,7 +39,7 @@ public class TranslationsTest {
 			"nav_image_info", "nav_size_bytes",
 			"nav_size_kilobytes", "nav_size_megabytes", "nav_size_gigabytes",
 			"monospace", "sample_gles_300_name", "shadertoy_untitled",
-			"icon_vector", "icon_call", "icon_fold"),
+			"icon_vector", "icon_call", "icon_fold", "passes_time"),
 			"de", Set.of(
 			"app_name", "faq", "details", "shader",
 			"sample_electric_fade_name", "sample_game_of_life_name",

@@ -152,6 +152,7 @@ One word per thing in every translation. German says "du"; words of GLSL and Git
 | Community | Community | Сообщество | Спільнота | 社区 | 社群 |
 | drawer | Seitenleiste | боковая панель | бічна панель | 侧边栏 | 側邊欄 |
 | line | Zeile | строка | рядок | 行 | 行 |
+| GPU time (what the passes cost) | GPU-Zeit | время GPU | час GPU | GPU 时间 | GPU 時間 |
 | quality | Qualität | качество | якість | 画质 | 畫質 |
 | read-only | schreibgeschützt | только для чтения | лише для читання | 只读 | 唯讀 |
 | Adjust (the author's controls) | Anpassen | Настроить | Налаштувати | 调整 | 調整 |

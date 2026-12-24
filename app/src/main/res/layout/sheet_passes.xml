@@ -130,6 +130,31 @@
 		android:minHeight="48dp"
 		android:visibility="gone" />
 
+	<!-- What all passes cost the GPU, of the time there is for a frame. -->
+	<de.markusfisch.android.shadereditor.widget.FlowLayout
+		android:id="@+id/passes_gpu"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:paddingHorizontal="@dimen/se_margin_screen"
+		android:paddingVertical="4dp">
+
+		<TextView
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_marginEnd="8dp"
+			android:text="@string/passes_gpu_label"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurfaceVariant" />
+
+		<TextView
+			android:id="@+id/passes_gpu_time"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:fontFeatureSettings="tnum"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurface" />
+	</de.markusfisch.android.shadereditor.widget.FlowLayout>
+
 	<!-- The passes, then what the shader also reads: not shown for a
 		shader of one pass that reads nothing else. -->
 	<View
