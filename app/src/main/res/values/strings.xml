@@ -1167,6 +1167,8 @@
 	<string name="state_device">This device cannot copy the textures this shader remembers.</string>
 	<string name="state_other_shader">This state is from another shader, or from another version of this one: they differ in %1$s.</string>
 	<string name="state_other_target">This state does not fit: %1$s was %2$s when it was saved and is %3$s now.</string>
+	<string name="state_saved_upright">%s was saved upright. Turn the phone upright to open it.</string>
+	<string name="state_saved_sideways">%s was saved sideways. Turn the phone sideways to open it.</string>
 	<string name="state_overtaken">Something else was opened before this state.</string>
 	<string name="state_no_shader">This shader does not run, so the state cannot be opened.</string>
 	<string name="state_started_anew">This device could not restore the state. The shader started anew.</string>
