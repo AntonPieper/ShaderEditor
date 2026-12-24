@@ -1036,16 +1036,17 @@ public class CodeView extends View {
 		int[] to = {Math.round(scroll[0] * scale),
 				Math.round(scroll[1] * scale),
 				scroll[2] & 1 | appearance.lineHeight << 1};
-		scrollTo(to[0], to[1]);
+		scrollTo(to[0], lines.placed(to[1]));
 		if (getWidth() == 0 || getHeight() == 0) {
 			scrollWhenLaidOut = to;
 		}
 		caretIntoViewWhenLaidOut = (to[2] & 1) != 0;
 	}
 
-	// x, y and, in one number, whether the caret's line is in sight there
-	// (bit 0) and the height of a line x and y were measured with (the
-	// rest), also while a scroll waits for the first size.
+	// x, y as if every line were as high as the others and, in one number,
+	// whether the caret's line is in sight there (bit 0) and the height of
+	// a line x and y were measured with (the rest), also while a scroll
+	// waits for the first size.
 	@NonNull
 	public int[] scroll() {
 		if (scrollWhenLaidOut != null) {
@@ -1054,7 +1055,7 @@ public class CodeView extends View {
 		boolean seen = caretIntoViewWhenLaidOut || document != null &&
 				inSight(document.text().lineOf(document.selection().head()),
 						getHeight());
-		return new int[]{getScrollX(), getScrollY(),
+		return new int[]{getScrollX(), lines.plain(getScrollY()),
 				(seen ? 1 : 0) | appearance.lineHeight << 1};
 	}
 
@@ -1077,7 +1078,8 @@ public class CodeView extends View {
 		}
 		placeRow();
 		if (scrollWhenLaidOut != null && w > 0 && h > 0) {
-			scrollInside(scrollWhenLaidOut[0], scrollWhenLaidOut[1]);
+			scrollInside(scrollWhenLaidOut[0],
+					lines.placed(scrollWhenLaidOut[1]));
 			scrollWhenLaidOut = null;
 		} else if (h < oldh && !isFocused() && !found.isEmpty()) {
 			// The keyboard came up for Find's field after the jump: the
