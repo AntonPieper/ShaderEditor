@@ -24,12 +24,12 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -312,27 +312,33 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		}
 	}
 
-	// As after the process ended: the names are there without a look into
-	// any folder, and the walk of all has not ended.
 	@Test
 	public void aProjectRunsAtATapBeforeTheFoldersAreRead()
 			throws IOException {
+		lastOfTwoTaps(false);
+	}
+
+	// The files tapped are read side by side: the first may end last.
+	@Test
+	public void theLastTapCountsAlsoWhenTheFirstIsReadLater()
+			throws IOException {
+		lastOfTwoTaps(true);
+	}
+
+	// As after the process ended: the names are there without a look into
+	// any folder, and neither the walk of all nor a file tapped is read.
+	private void lastOfTwoTaps(boolean backwards) throws IOException {
 		start();
 		water();
-		// One taps in the open drawer: a closed one goes to the folder of
-		// the file that comes, as far as it knows that.
 		openDrawer();
 		enter("Water");
 		Kept kept = Kept.of(browser.folder().key());
-		CountDownLatch walk = new CountDownLatch(1);
-		ReflectionHelpers.<ExecutorService>getStaticField(FolderSource.class,
-				"LOOKS").execute(() -> {
-			try {
-				walk.await();
-			} catch (InterruptedException e) {
-				Thread.currentThread().interrupt();
-			}
-		});
+		Executor looks = ReflectionHelpers.getStaticField(FolderSource.class,
+				"LOOKS");
+		List<Runnable> held = new ArrayList<>();
+		List<Runnable> walk;
+		ReflectionHelpers.setStaticField(FolderSource.class, "LOOKS",
+				(Executor) held::add);
 		try {
 			kept.known = null;
 			ReflectionHelpers.<Map<?, ?>>getField(kept.holdings, "held")
@@ -351,16 +357,28 @@ public class DrawerProjectTest extends DrawerOnScreen {
 			assertEquals("Water/Studies", browser.level().path());
 			browser.go(browser.level().up());
 			listed();
+			walk = List.copyOf(held);
+			held.clear();
 			// The last tap counts.
 			shown("Glow").performClick();
+			listed();
 			shown("Pond").performClick();
-			Screens.until("it runs", () -> "Water/Pond/wide.frag".equals(
-					open()));
+			listed();
 		} finally {
-			walk.countDown();
+			ReflectionHelpers.setStaticField(FolderSource.class, "LOOKS",
+					looks);
 		}
+		if (backwards) {
+			Collections.reverse(held);
+		}
+		held.forEach(Runnable::run);
 		work();
 		assertEquals("Water/Pond/wide.frag", open());
+		// Closed, it goes to where the file in the editor is listed.
+		drawer.gone();
+		assertEquals("Water", browser.level().path());
+		walk.forEach(Runnable::run);
+		work();
 		assertEquals("Water", browser.level().path());
 	}
 
