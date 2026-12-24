@@ -30,8 +30,10 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowPausedLooper;
 
+import java.io.File;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
@@ -262,5 +264,82 @@ public class ShareSheetTest {
 		assertTrue(at[1] + send.getHeight() <= activity.getResources()
 				.getDisplayMetrics().heightPixels);
 		assertNotNull(sheet.findViewById(R.id.share_list));
+	}
+
+	@Test
+	public void nothingChangesWhileItIsPacked() {
+		open();
+		write("Ink/main.frag", "");
+		write("Ink/a.txt", "1");
+		write("Ink/b.txt", "1");
+		share.choose(projects.libraryKey(), INK);
+		BottomSheetDialog sheet = sheet();
+		row(sheet, "a.txt").performClick();
+		// The library is asked to pack only after this.
+		CountDownLatch packing = new CountDownLatch(1);
+		holdQueue(packing);
+		View send = sheet.findViewById(R.id.share_send);
+		send.performClick();
+		assertFalse(send.isEnabled());
+		assertFalse(row(sheet, "a.txt").isEnabled());
+		row(sheet, "b.txt").performClick();
+		assertFalse(((CheckBox) row(sheet, "b.txt")).isChecked());
+		assertFalse(send.isEnabled());
+		packing.countDown();
+		sent();
+	}
+
+	@Test
+	public void puttingTheListAwayWhilePackingLeavesNoArchive() {
+		open();
+		write("Ink/main.frag", "");
+		write("Ink/a.txt", "1");
+		share.choose(projects.libraryKey(), INK);
+		BottomSheetDialog sheet = sheet();
+		row(sheet, "a.txt").performClick();
+		CountDownLatch packing = new CountDownLatch(1);
+		holdQueue(packing);
+		sheet.findViewById(R.id.share_send).performClick();
+		sheet.dismiss();
+		until(() -> true);
+		packing.countDown();
+		boolean[] done = {false};
+		projects.onLibrary(files -> true, problem -> false,
+				it -> done[0] = true);
+		until(() -> done[0]);
+		assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
+		String[] left = new File(activity.getCacheDir(), "share").list();
+		assertEquals(0, left != null ? left.length : 0);
+	}
+
+	private void holdQueue(CountDownLatch until) {
+		projects.onLibrary(files -> {
+			try {
+				until.await();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			return true;
+		}, problem -> false, it -> {
+		});
+	}
+
+	@Test
+	public void aFileThatIsThereButNotTickedIsNotCalledMissing() {
+		open();
+		write("Ink/main.frag", "");
+		write("Ink/part.glsl", "");
+		write("Ink/old.frag", "#include \"part.glsl\"\nvoid main() {}\n");
+		share.choose(projects.libraryKey(), INK);
+		BottomSheetDialog sheet = sheet();
+		row(sheet, "old.frag").performClick();
+		sheet.findViewById(R.id.share_send).performClick();
+		until(() -> ShadowDialog.getLatestDialog() != sheet);
+		assertEquals(activity.getString(R.string.share_unticked_message,
+				"Ink/part.glsl"), ((TextView) ShadowDialog.getLatestDialog()
+				.findViewById(android.R.id.message)).getText().toString());
+		// The list can be changed again.
+		assertTrue(row(sheet, "part.glsl").isEnabled());
+		assertTrue(sheet.findViewById(R.id.share_send).isEnabled());
 	}
 }

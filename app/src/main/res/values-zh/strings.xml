@@ -900,6 +900,7 @@
 	<string name="markdown_show_text">显示文本</string>
 	<string name="share_missing">不带缺失的内容分享吗？</string>
 	<string name="share_missing_message">缺失或无法发送：\n\n%s</string>
+	<string name="share_unticked_message">未勾选，但已勾选的着色器会读取：\n\n%s</string>
 	<string name="share_anyway">仍要分享</string>
 	<string name="nav_share_more">分享…</string>
 	<string name="share_more_files">添加更多文件</string>
