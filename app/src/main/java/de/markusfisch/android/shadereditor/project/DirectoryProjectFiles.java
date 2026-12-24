@@ -17,6 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import de.markusfisch.android.shadereditor.editor.Room;
 
@@ -34,6 +35,10 @@ import de.markusfisch.android.shadereditor.editor.Room;
 public final class DirectoryProjectFiles implements ProjectStore {
 	private static final String TEMP_PREFIX = ".shadereditor-";
 	private static final String TEMP_SUFFIX = ".tmp";
+	// Where a new folder is filled before it appears, each in one of its own:
+	// one that was cancelled may still have to remove its.
+	private static final String UNPACKING = ".shadereditor-unpacking-";
+	private static final AtomicInteger UNPACKED = new AtomicInteger();
 	// The names of the temporary files being written now. Every writer is
 	// in this process, as the folders are in the app's own storage, so any
 	// other such file is left by a write cut short.
@@ -232,6 +237,100 @@ public final class DirectoryProjectFiles implements ProjectStore {
 		} catch (IOException e) {
 			return refused(e);
 		}
+	}
+
+	/**
+	 * It is filled under a hidden name in the root and appears whole, in one
+	 * rename. Its files are not forced to the disk one by one, which takes
+	 * most of a minute for some thousand.
+	 */
+	@Override
+	public NewFolder newFolder(ProjectPath folder) {
+		ProjectPath at = ProjectPath.of(UNPACKING +
+				UNPACKED.getAndIncrement());
+		return new NewFolder() {
+			private File work;
+
+			@Override
+			public Change begin() {
+				try {
+					changes();
+					if (find(folder) != null) {
+						throw new StoreProblem(Refusal.EXISTS,
+								folder + " exists");
+					}
+					// Left by a process that ended, or cancelled: only one
+					// is filled at a time.
+					String[] names = root().list();
+					for (String name : names != null ? names
+							: new String[0]) {
+						if (name.startsWith(UNPACKING) && delete(
+								ProjectPath.of(name)) instanceof
+								Refused refused) {
+							return refused;
+						}
+					}
+					work = new File(root(), at.toString());
+					if (!work.mkdir()) {
+						throw new StoreProblem(Refusal.FAILED,
+								"cannot create the folder " + folder);
+					}
+					return new Done(null);
+				} catch (IOException e) {
+					return refused(e);
+				}
+			}
+
+			@Override
+			public ProjectPath at() {
+				return at;
+			}
+
+			@Override
+			public Change write(ProjectPath inside, Source source,
+					long modified) {
+				try {
+					File file = new File(work, inside.toString());
+					makeFolder(file.getParentFile());
+					Disk.REAL.write(file, source, false);
+					if (modified >= 0) {
+						//noinspection ResultOfMethodCallIgnored
+						file.setLastModified(modified);
+					}
+					return new Done(null);
+				} catch (IOException e) {
+					return refused(e);
+				}
+			}
+
+			@Override
+			public Change createFolder(ProjectPath inside) {
+				try {
+					makeFolder(new File(work, inside.toString()));
+					return new Done(null);
+				} catch (IOException e) {
+					return refused(e);
+				}
+			}
+
+			private void makeFolder(File made) throws IOException {
+				if (!made.isDirectory() && !made.mkdirs()) {
+					throw new StoreProblem(Refusal.FAILED,
+							"cannot create the folder " + made.getName());
+				}
+			}
+
+			@Override
+			public Change end() {
+				return rename(at, folder);
+			}
+
+			@Override
+			public Change undo() {
+				// The next one may have removed it.
+				return work.exists() ? delete(at) : new Done(null);
+			}
+		};
 	}
 
 	@Override

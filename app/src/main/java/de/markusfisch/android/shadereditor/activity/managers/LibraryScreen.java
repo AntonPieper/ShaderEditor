@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -15,6 +16,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.IntentCompat;
 import androidx.core.os.BundleCompat;
 import androidx.core.util.Consumer;
 import androidx.core.view.ViewCompat;
@@ -177,6 +179,9 @@ public final class LibraryScreen implements ShaderScreen {
 	// The pages a link was followed from: a README in its sheet, as the
 	// drawer keeps it, or a page in the editor, by the keys above.
 	private final Back<Bundle> back = new Back<>();
+	// As the share target in the manifest has them.
+	private static final Set<String> ZIP_TYPES = Set.of("application/zip",
+			"application/x-zip-compressed");
 	// Where the page gone back to was read, once its file is open.
 	@Nullable
 	private Parcelable pageState;
@@ -701,7 +706,8 @@ public final class LibraryScreen implements ShaderScreen {
 		Bundle state = saved != null ? latest(saved) : null;
 		// The library's file would replace incoming text. A file still being
 		// read comes back with the state.
-		boolean linked = state == null && openLinked(intent);
+		boolean linked = state == null && !openZip(intent) &&
+				openLinked(intent);
 		boolean openedText = state == null && !linked &&
 				shaderManager.handleSendText(intent);
 		restored = state == null
@@ -945,9 +951,28 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onNewIntent(@Nullable Intent intent) {
-		if (!shareMore(intent) && !openLinked(intent)) {
+		if (!shareMore(intent) && !openZip(intent) &&
+				!openLinked(intent)) {
 			shaderManager.handleSendText(intent);
 		}
+	}
+
+	// A ZIP another app shared. The type is all there is to go by here;
+	// what the file is, is seen when it is read.
+	private boolean openZip(@Nullable Intent intent) {
+		Uri uri = intent != null &&
+				Intent.ACTION_SEND.equals(intent.getAction()) &&
+				ZIP_TYPES.contains(intent.getType())
+				? IntentCompat.getParcelableExtra(intent,
+						Intent.EXTRA_STREAM, Uri.class)
+				: null;
+		if (uri == null) {
+			return false;
+		}
+		drawer.openZip(uri);
+		// Not once more when the screen is made again.
+		intent.setAction(null);
+		return true;
 	}
 
 	// The button in Android's sheet, tapped once.
@@ -1882,6 +1907,11 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onOpenLibrary() {
 						libraryStart.openAgain();
+					}
+
+					@Override
+					public void onContents() {
+						steps.listedAnew();
 					}
 
 					@Override
