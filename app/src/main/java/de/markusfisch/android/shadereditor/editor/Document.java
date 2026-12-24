@@ -111,7 +111,9 @@ public final class Document {
 	// The revision that first made the text; undo and redo return to it.
 	private int state;
 	private int saved;
-	private Selection selection = new Selection(0, 0);
+	// This one until something selects or edits.
+	private static final Selection START = new Selection(0, 0);
+	private Selection selection = START;
 	private int batches;
 	private boolean updated;
 	// Becomes a step of the history when the batch ends.
@@ -237,7 +239,9 @@ public final class Document {
 		revision = Math.max(revision, history.revision());
 		saved = state == saved ? history.state() : -1;
 		state = history.state();
-		selection = selected;
+		if (!selected.equals(selection)) {
+			selection = selected;
+		}
 		typing = null;
 		return true;
 	}
@@ -285,6 +289,11 @@ public final class Document {
 	// Not after another edit, undo, redo or a selection elsewhere.
 	public boolean isTyping() {
 		return typing != null;
+	}
+
+	// Whether the caret is where a text opens and nobody was in it yet.
+	public boolean isUntouched() {
+		return selection == START && undo.isEmpty() && redo.isEmpty();
 	}
 
 	// Another place ends a run of typing.

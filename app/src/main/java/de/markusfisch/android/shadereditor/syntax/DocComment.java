@@ -1,10 +1,14 @@
 package de.markusfisch.android.shadereditor.syntax;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.markdown.MarkdownSyntax;
+import de.markusfisch.android.shadereditor.markdown.Traced;
 import de.markusfisch.android.shadereditor.tree.RawLine;
 
 /**
@@ -121,23 +125,11 @@ public final class DocComment {
 	 * for each tag. Of a long one, those of its first characters.
 	 */
 	public static String words(String comment) {
-		comment = comment.substring(0, Math.min(LONGEST, comment.length()));
-		StringBuilder markdown = new StringBuilder();
-		for (String line : comment.split("\r\n|\r|\n")) {
-			line = MARKS.matcher(line.trim()).replaceFirst("");
-			line = END.matcher(line).replaceFirst("");
-			String s = line.trim();
-			Matcher tag = TAG.matcher(s);
-			if (tag.lookingAt()) {
-				line = "\n" + (tag.group(2) != null ? tag.group(2) + ": "
-						: tag.group(1) != null ? "\u2192 " : "") +
-						s.substring(tag.end()).trim();
-			}
-			markdown.append(line).append('\n');
-		}
+		Traced markdown = markdown(comment.substring(0,
+				Math.min(LONGEST, comment.length())), "", ": ", "\u2192 ");
 		StringBuilder words = new StringBuilder();
 		for (MarkdownRender.Block block : MarkdownRender.blocks(
-				markdown.toString(), null)) {
+				markdown, null)) {
 			String text = block.text().text();
 			if (!text.isEmpty()) {
 				words.append(words.length() > 0 ? "\n" : "")
@@ -150,8 +142,147 @@ public final class DocComment {
 		return words.toString();
 	}
 
+	/**
+	 * The Markdown of a doc comment for a page: a paragraph for each tag,
+	 * a tab behind the name of a parameter and "return", and none else in
+	 * a line of words.
+	 */
+	static Traced page(String comment) {
+		return markdown(comment, "`", "`\t", "`return`\t");
+	}
+
+	// Without its marks; a parameter's name between before and behind, and
+	// returns in the place of that tag.
+	private static Traced markdown(String comment, String before,
+			String behind, String returns) {
+		Traced from = Traced.of(comment);
+		Traced.Builder markdown = new Traced.Builder();
+		boolean fence = false;
+		for (int start = 0, end; start <= comment.length(); start = end + 1) {
+			end = comment.indexOf('\n', start);
+			end = end < 0 ? comment.length() : end;
+			Traced line = from.sub(start, end).trim();
+			Matcher mark = MARKS.matcher(line.text());
+			int words = mark.find() ? mark.end() : 0;
+			mark = END.matcher(line.text()).region(words, line.length());
+			line = line.sub(words, mark.find() ? mark.start()
+					: line.length());
+			Traced trimmed = line.trim();
+			boolean ticks = trimmed.text().startsWith("```");
+			Matcher tag = TAG.matcher(trimmed.text());
+			if (fence || ticks || !tag.lookingAt()) {
+				untab(markdown, line, fence);
+			} else {
+				int at = trimmed.at(0);
+				markdown.append("\n", at);
+				if (tag.group(2) != null) {
+					markdown.append(before, at)
+							.append(trimmed, tag.start(2), tag.end(2))
+							.append(behind, trimmed.at(tag.end(2) - 1));
+				} else if (tag.group(1) != null) {
+					markdown.append(returns, at);
+				}
+				untab(markdown, trimmed.sub(tag.end(),
+						trimmed.length()).trim(), false);
+			}
+			fence ^= ticks;
+			markdown.append("\n", end);
+		}
+		return markdown.build();
+	}
+
+	// Appends line, unless code with a blank for each tab in its words.
+	private static void untab(Traced.Builder out, Traced line, boolean code) {
+		String text = line.text();
+		int from = 0;
+		int words = 0;
+		while (words < text.length() && text.charAt(words) <= ' ') {
+			++words;
+		}
+		for (int tab; !code && (tab = text.indexOf('\t',
+				Math.max(from, words))) > -1; from = tab + 1) {
+			out.append(line, from, tab).append(" ", line.at(tab));
+		}
+		out.append(line, from, line.length());
+	}
+
+	/**
+	 * The first and last line of each doc comment that starts in the lines
+	 * from from to to and can stand rendered: one with its lines for
+	 * itself, an end and words, and not too long. Lines of three slashes
+	 * one below the other are one. No comment may be open at from.
+	 */
+	static List<int[]> find(Text text, int from, int to) {
+		List<int[]> found = new ArrayList<>();
+		LineTokens tokens = new LineTokens();
+		int state = Syntax.TEXT_START;
+		int count = text.lineCount();
+		// Where the comment that goes on started, and the last run of
+		// slashes, which may go on.
+		int open = -1;
+		int[] slashes = null;
+		Text.Cursor line = text.cursor(from);
+		// One that goes on below to is read too, unless it is too long.
+		for (int n = from; n < count && (n < to || n < to + LONGEST &&
+				(open >= 0 || slashes != null && slashes[1] == n - 1));
+				++n, line.next()) {
+			String s = line.line();
+			int before = state & ~GlslSyntax.DOT;
+			boolean inside = isDoc(before);
+			state = GlslSyntax.INSTANCE.lexLine(s, n < count - 1, state,
+					tokens);
+			boolean goesOn = isDoc(state & ~GlslSyntax.DOT);
+			boolean alone = tokens.size() == 0 ? inside
+					: tokens.size() == 1 && tokens.style(0) == Style.COMMENT;
+			if (!inside) {
+				open = alone && is(s, tokens.start(0), tokens.end(0)) ? n : -1;
+			}
+			if (open < 0 || goesOn) {
+				continue;
+			}
+			int first = open;
+			open = -1;
+			boolean block = isBlock(before) || !inside &&
+					s.charAt(tokens.start(0) + 1) == '*';
+			if (!alone || block && !s.trim().endsWith("*/")) {
+				continue;
+			} else if (block) {
+				found.add(new int[]{first, n});
+			} else if (slashes != null && slashes[1] == first - 1) {
+				slashes[1] = n;
+			} else {
+				found.add(slashes = new int[]{first, n});
+			}
+		}
+		List<int[]> kept = new ArrayList<>(found.size());
+		for (int[] f : found) {
+			if (hasWords(text, f[0], f[1])) {
+				kept.add(f);
+			}
+		}
+		return kept;
+	}
+
+	private static boolean hasWords(Text text, int from, int to) {
+		int length = text.lineStart(to) + text.line(to).length() -
+				text.lineStart(from);
+		for (int n = from; length <= LONGEST && n <= to; ++n) {
+			String s = text.line(n);
+			for (int i = 0; i < s.length(); ++i) {
+				if (Character.isLetterOrDigit(s.charAt(i))) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private static boolean isBlock(int state) {
+		return (state & BLOCK) == BLOCK;
+	}
+
 	private static boolean isDoc(int state) {
-		return (state & BLOCK) == BLOCK || state == LINE;
+		return isBlock(state) || state == LINE;
 	}
 
 	// Whether token index, at start, goes on the comment of state.

@@ -53,7 +53,11 @@ public final class MarkdownRender {
 	public record Mark(int start, int end, Style style, Target target) {
 	}
 
-	public record Text(String text, List<Mark> marks) {
+	/** Text to show, its styles, and where in the Markdown it was. */
+	public record Text(String text, List<Mark> marks, Traced from) {
+		private Text(Traced from, List<Mark> marks) {
+			this(from.text(), marks, from);
+		}
 	}
 
 	/**
@@ -127,14 +131,20 @@ public final class MarkdownRender {
 
 	/** The blocks of markdown; file null takes no link for a file. */
 	public static List<Block> blocks(String markdown, ProjectPath file) {
-		String[] lines = markdown.split("\r?\n", -1);
+		return blocks(Traced.of(markdown), file);
+	}
+
+	/** Blocks whose texts tell where in markdown's own source they were. */
+	public static List<Block> blocks(Traced markdown, ProjectPath file) {
+		List<Traced> lines = lines(markdown);
 		List<Block> blocks = new ArrayList<>();
-		List<String> paragraph = new ArrayList<>();
+		List<Traced> paragraph = new ArrayList<>();
 		// The last number of an ordered list at each depth; 0 for none.
 		int[] numbers = new int[2];
 		int listIndent = -1;
-		for (int i = 0; i < lines.length; ++i) {
-			String line = lines[i];
+		for (int i = 0; i < lines.size(); ++i) {
+			Traced from = lines.get(i);
+			String line = from.text();
 			Matcher m;
 			boolean item = false;
 			if (line.trim().isEmpty()) {
@@ -142,32 +152,35 @@ public final class MarkdownRender {
 				continue;
 			} else if ((m = FENCE.matcher(line)).matches()) {
 				String fence = m.group(2);
-				List<String> code = new ArrayList<>();
-				for (++i; i < lines.length && !closes(lines[i], fence); ++i) {
-					code.add(unindent(lines[i], m.group(1).length()));
+				List<Traced> code = new ArrayList<>();
+				for (++i; i < lines.size() &&
+						!closes(lines.get(i).text(), fence); ++i) {
+					code.add(unindent(lines.get(i), m.group(1).length()));
 				}
 				for (int at = 0; at == 0 || at < code.size(); at += CODE_ROWS) {
 					int end = Math.min(code.size(), at + CODE_ROWS);
-					StringBuilder sb = new StringBuilder();
+					Traced.Builder sb = new Traced.Builder();
 					for (int k = at; k < end; ++k) {
-						sb.append(k > at ? "\n" : "").append(code.get(k));
+						sb.append(k > at ? "\n" : "", code.get(k).at(0))
+								.append(code.get(k));
 					}
 					add(blocks, paragraph, file, Kind.CODE,
 							(at > 0 ? 1 : 0) | (end < code.size() ? 2 : 0),
-							new Text(sb.toString(), new ArrayList<>()));
+							new Text(sb.build(), new ArrayList<>()));
 				}
 			} else if ((m = HEADING.matcher(line)).matches()) {
 				add(blocks, paragraph, file, Kind.HEADING,
-						Math.min(3, m.group(1).length()), inline(heading(
-								m.group(2) == null ? "" : m.group(2)), file));
+						Math.min(3, m.group(1).length()),
+						inline(heading(group(from, m, 2)), file));
 			} else if (RULE.matcher(line).matches()) {
-				add(blocks, paragraph, file, Kind.RULE, 0, inline("", file));
+				add(blocks, paragraph, file, Kind.RULE, 0,
+						inline(from.sub(0, 0), file));
 			} else if ((m = QUOTE.matcher(line)).matches()) {
-				List<String> quoted = new ArrayList<>();
-				quoted.add(m.group(1));
-				while (i + 1 < lines.length &&
-						(m = QUOTE.matcher(lines[i + 1])).matches()) {
-					quoted.add(m.group(1));
+				List<Traced> quoted = new ArrayList<>();
+				quoted.add(group(from, m, 1));
+				while (i + 1 < lines.size() && (m = QUOTE.matcher(
+						lines.get(i + 1).text())).matches()) {
+					quoted.add(group(lines.get(i + 1), m, 1));
 					++i;
 				}
 				add(blocks, paragraph, file, Kind.QUOTE, 0,
@@ -187,18 +200,19 @@ public final class MarkdownRender {
 						: numbers[depth] > 0
 						? numbers[depth] + 1
 						: Integer.parseInt(m.group(2));
-				List<String> text = new ArrayList<>();
-				text.add(m.group(3) == null ? "" : m.group(3));
+				List<Traced> text = new ArrayList<>();
+				text.add(group(from, m, 3));
 				// Lines that go on the item without a marker of their own.
-				while (i + 1 < lines.length && goesOn(lines[i + 1])) {
-					text.add(lines[++i]);
+				while (i + 1 < lines.size() &&
+						goesOn(lines.get(i + 1).text())) {
+					text.add(lines.get(++i));
 				}
 				flush(blocks, paragraph, file);
 				blocks.add(new Block(Kind.ITEM, depth, numbers[depth] > 0
 						? numbers[depth] + "."
 						: "", inline(join(text), file), null, null));
 			} else {
-				paragraph.add(line);
+				paragraph.add(from);
 			}
 			if (!item) {
 				listIndent = -1;
@@ -207,6 +221,23 @@ public final class MarkdownRender {
 		}
 		flush(blocks, paragraph, file);
 		return blocks;
+	}
+
+	private static List<Traced> lines(Traced markdown) {
+		String text = markdown.text();
+		List<Traced> lines = new ArrayList<>();
+		for (int start = 0, end; start <= text.length(); start = end + 1) {
+			end = text.indexOf('\n', start);
+			end = end < 0 ? text.length() : end;
+			lines.add(markdown.sub(start, end > start && end < text.length() &&
+					text.charAt(end - 1) == '\r' ? end - 1 : end));
+		}
+		return lines;
+	}
+
+	// Empty for a group that took no part in the match.
+	private static Traced group(Traced s, Matcher m, int group) {
+		return s.sub(Math.max(0, m.start(group)), Math.max(0, m.end(group)));
 	}
 
 	/**
@@ -239,7 +270,12 @@ public final class MarkdownRender {
 
 	/** The inline Markdown of s as text with its styles. */
 	public static Text inline(String s, ProjectPath file) {
-		StringBuilder sb = new StringBuilder();
+		return inline(Traced.of(s), file);
+	}
+
+	private static Text inline(Traced from, ProjectPath file) {
+		String s = from.text();
+		Traced.Builder sb = new Traced.Builder();
 		List<Mark> marks = new ArrayList<>();
 		int n = s.length();
 		for (int i = 0; i < n; ) {
@@ -253,14 +289,14 @@ public final class MarkdownRender {
 			Matcher m;
 			if (c == '\\' && i + 1 < n &&
 					PUNCTUATION.indexOf(s.charAt(i + 1)) > -1) {
-				sb.append(s.charAt(i + 1));
+				sb.append(from, i + 1, i + 2);
 				i += 2;
 			} else if (c == '`' && (close = ticks(s, run, run - i)) > -1) {
-				String code = s.substring(run, close);
-				add(sb, marks, new Text(code.length() > 2 &&
-						code.startsWith(" ") && code.endsWith(" ")
-						? code.substring(1, code.length() - 1)
-						: code, new ArrayList<>()), Style.CODE, null);
+				boolean blanks = close - run > 2 && s.charAt(run) == ' ' &&
+						s.charAt(close - 1) == ' ';
+				add(sb, marks, new Text(from.sub(blanks ? run + 1 : run,
+						blanks ? close - 1 : close), new ArrayList<>()),
+						Style.CODE, null);
 				i = close + run - i;
 			} else if ((c == '[' || c == '!' && i + 1 < n &&
 					s.charAt(i + 1) == '[') &&
@@ -269,12 +305,13 @@ public final class MarkdownRender {
 							.lookingAt()) {
 				// A picture in a line of text is its alt text, or its
 				// file's name, linked.
-				Text label = inline(s.substring(c == '!' ? i + 2 : i + 1,
+				Text label = inline(from.sub(c == '!' ? i + 2 : i + 1,
 						close), file);
 				String to = m.group(1);
 				if (c == '!' && label.text().isEmpty()) {
-					label = new Text(to.substring(to.lastIndexOf('/',
-							to.length() - 2) + 1), new ArrayList<>());
+					label = new Text(from.sub(m.start(1) + to.lastIndexOf('/',
+							to.length() - 2) + 1, m.end(1)),
+							new ArrayList<>());
 				}
 				Target target = target(to, file);
 				add(sb, marks, label, target != null ? Style.LINK : null,
@@ -282,11 +319,13 @@ public final class MarkdownRender {
 				if (target != null && target.web()) {
 					Matcher site = SITE.matcher(target.path());
 					if (site.find() && !label.text().contains(site.group(1))) {
-						sb.append(" (");
-						add(sb, marks, new Text(site.group(1).toLowerCase(
-								Locale.ROOT), new ArrayList<>()), Style.SITE,
-								null);
-						sb.append(')');
+						int at = from.at(m.start(1));
+						sb.append(" (", at);
+						int start = sb.length();
+						sb.append(site.group(1).toLowerCase(Locale.ROOT), at);
+						marks.add(new Mark(start, sb.length(), Style.SITE,
+								null));
+						sb.append(")", at);
 					}
 				}
 				i = m.end();
@@ -296,7 +335,7 @@ public final class MarkdownRender {
 							!Character.isLetterOrDigit(s.charAt(i - 1))) &&
 					(close = closer(s, run, c, run - i)) > -1) {
 				int start = sb.length();
-				add(sb, marks, inline(s.substring(run, close), file),
+				add(sb, marks, inline(from.sub(run, close), file),
 						run - i == 1 ? Style.EMPHASIS : Style.STRONG, null);
 				if (run - i == 3) {
 					marks.add(new Mark(start, sb.length(), Style.EMPHASIS,
@@ -304,18 +343,19 @@ public final class MarkdownRender {
 				}
 				i = close + run - i;
 			} else {
-				sb.append(s, i, c == '*' || c == '_' || c == '`' ? run : i + 1);
-				i = c == '*' || c == '_' || c == '`' ? run : i + 1;
+				int end = c == '*' || c == '_' || c == '`' ? run : i + 1;
+				sb.append(from, i, end);
+				i = end;
 			}
 		}
-		return new Text(sb.toString(), marks);
+		return new Text(sb.build(), marks);
 	}
 
 	// Appends text to sb with its marks, and over it all style, if any.
-	private static void add(StringBuilder sb, List<Mark> marks, Text text,
+	private static void add(Traced.Builder sb, List<Mark> marks, Text text,
 			Style style, Target target) {
 		int start = sb.length();
-		sb.append(text.text());
+		sb.append(text.from());
 		for (Mark mark : text.marks()) {
 			marks.add(new Mark(start + mark.start(), start + mark.end(),
 					mark.style(), mark.target()));
@@ -388,16 +428,17 @@ public final class MarkdownRender {
 	}
 
 	// A heading's name without its closing hashes.
-	private static String heading(String name) {
-		String t = name.trim();
+	private static Traced heading(Traced name) {
+		Traced trimmed = name.trim();
+		String t = trimmed.text();
 		int end = t.length();
 		while (end > 0 && t.charAt(end - 1) == '#') {
 			--end;
 		}
-		return end == 0 ? "" : end < t.length() &&
+		return end == 0 || end < t.length() &&
 				Character.isWhitespace(t.charAt(end - 1))
-				? t.substring(0, end).trim()
-				: t;
+				? trimmed.sub(0, end).trim()
+				: trimmed;
 	}
 
 	static boolean closes(String line, String fence) {
@@ -415,7 +456,7 @@ public final class MarkdownRender {
 				!FENCE.matcher(line).matches();
 	}
 
-	private static void add(List<Block> blocks, List<String> paragraph,
+	private static void add(List<Block> blocks, List<Traced> paragraph,
 			ProjectPath file, Kind kind, int level, Text text) {
 		flush(blocks, paragraph, file);
 		blocks.add(new Block(kind, level, "", text, null, null));
@@ -423,20 +464,20 @@ public final class MarkdownRender {
 
 	// The lines of a paragraph as a picture, when it is nothing else, or
 	// as text.
-	private static void flush(List<Block> blocks, List<String> lines,
+	private static void flush(List<Block> blocks, List<Traced> lines,
 			ProjectPath file) {
 		if (lines.isEmpty()) {
 			return;
 		}
-		String text = join(lines);
+		Traced text = join(lines);
 		lines.clear();
-		Matcher m = PICTURE.matcher(text);
+		Matcher m = PICTURE.matcher(text.text());
 		Target source = m.matches() && (m.group(1) == null) ==
 				(m.group(4) == null) ? target(m.group(3), file) : null;
 		if (source != null) {
-			String alt = inline(m.group(2), file).text();
-			blocks.add(new Block(Kind.PICTURE, 0, "",
-					new Text(alt, new ArrayList<>()), source,
+			blocks.add(new Block(Kind.PICTURE, 0, "", new Text(
+					inline(group(text, m, 2), file).from(),
+					new ArrayList<>()), source,
 					m.group(4) != null ? target(m.group(5), file) : null));
 		} else {
 			blocks.add(new Block(Kind.PARAGRAPH, 0, "", inline(text, file),
@@ -446,28 +487,28 @@ public final class MarkdownRender {
 
 	// Lines joined as Markdown does, by a blank, but a line of a table or
 	// of HTML keeps its line break.
-	private static String join(List<String> lines) {
-		StringBuilder sb = new StringBuilder();
+	private static Traced join(List<Traced> lines) {
+		Traced.Builder sb = new Traced.Builder();
 		boolean own = false;
-		for (String line : lines) {
-			String trimmed = line.trim();
-			boolean ownLine = trimmed.startsWith("|") ||
-					trimmed.startsWith("<");
-			boolean broken = sb.length() == 0 ||
-					sb.charAt(sb.length() - 1) == '\n';
-			sb.append(trimmed.isEmpty() || !broken && (own || ownLine)
+		for (Traced line : lines) {
+			Traced trimmed = line.trim();
+			String text = trimmed.text();
+			boolean ownLine = text.startsWith("|") || text.startsWith("<");
+			boolean broken = sb.isLineStart();
+			sb.append(text.isEmpty() || !broken && (own || ownLine)
 					? "\n"
-					: broken ? "" : " ").append(trimmed);
+					: broken ? "" : " ", line.at(0)).append(trimmed);
 			own = ownLine;
 		}
-		return sb.toString().trim();
+		return sb.build().trim();
 	}
 
-	private static String unindent(String line, int indent) {
+	private static Traced unindent(Traced line, int indent) {
 		int i = 0;
-		while (i < indent && i < line.length() && line.charAt(i) == ' ') {
+		while (i < indent && i < line.length() &&
+				line.text().charAt(i) == ' ') {
 			++i;
 		}
-		return line.substring(i);
+		return line.sub(i, line.length());
 	}
 }

@@ -1,0 +1,179 @@
+package de.markusfisch.android.shadereditor.widget;
+
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.text.Layout;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.StaticLayout;
+import android.text.TextPaint;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.LeadingMarginSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
+import android.text.style.TabStopSpan;
+import android.text.style.TypefaceSpan;
+
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
+import de.markusfisch.android.shadereditor.markdown.Traced;
+import de.markusfisch.android.shadereditor.syntax.Style;
+
+// A doc comment laid out to be read, as wide as the view, with a bar at its
+// left. Made on any thread, then drawn on one.
+final class DocPage {
+	// The sizes of the code it was made for; a colour never changes.
+	record Look(CodeAppearance colors, float textSize, float charWidth,
+			int lineHeight) {
+		static Look of(CodeAppearance a) {
+			return new Look(a, a.paint.getTextSize(), a.charWidth,
+					a.lineHeight);
+		}
+
+		private int color(Style style) {
+			return colors.styleColors[style.ordinal()];
+		}
+	}
+
+	// Its words are not monospaced and look smaller than code.
+	private static final float SIZE = 1.1f;
+
+	private final Look look;
+	private final SpannableStringBuilder text = new SpannableStringBuilder();
+	// Where in the comment each piece of text was.
+	private final Traced.Builder from = new Traced.Builder();
+	private final Traced source;
+	private final Layout layout;
+	private final Paint bar = new Paint();
+	private final float inset;
+	private final int above;
+
+	DocPage(Traced markdown, int width, Look look) {
+		this.look = look;
+		TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+		paint.setTextSize(look.textSize * SIZE);
+		paint.setColor(look.color(Style.DOC));
+		bar.setColor(look.colors.cardOutlineColor);
+		inset = look.charWidth * 1.5f;
+		above = look.lineHeight / 4;
+		List<MarkdownRender.Block> blocks = MarkdownRender.blocks(markdown,
+				null);
+		int names = 0;
+		for (MarkdownRender.Block block : blocks) {
+			names = Math.max(names, name(block));
+		}
+		int column = Math.round(Math.min((names + 2) * look.charWidth,
+				width / 3f));
+		MarkdownRender.Block last = null;
+		for (MarkdownRender.Block block : blocks) {
+			if (last != null) {
+				append("\n", block);
+				// Air, but between the rows of a table or items of a list.
+				boolean row = name(block) > 0;
+				if (row != name(last) > 0 || block.kind() != last.kind() ||
+						!row && block.kind() ==
+								MarkdownRender.Kind.PARAGRAPH) {
+					append("\n", block);
+					span(new RelativeSizeSpan(.35f), text.length() - 1);
+				}
+			}
+			append(block, column);
+			last = block;
+		}
+		source = from.build();
+		layout = new StaticLayout(text, paint,
+				Math.max(1, (int) (width - inset)),
+				Layout.Alignment.ALIGN_NORMAL, 1.1f, 0, false);
+	}
+
+	private void append(String s, MarkdownRender.Block block) {
+		text.append(s);
+		from.append(s, block.text().from().at(0));
+	}
+
+	private void append(MarkdownRender.Block block, int column) {
+		int start = text.length();
+		if (block.kind() == MarkdownRender.Kind.ITEM) {
+			String marker = block.marker().isEmpty() ? "\u2022"
+					: block.marker();
+			append(marker + "\t", block);
+			indent(start, Math.round(block.level() * 2 * look.charWidth),
+					Math.round(look.charWidth * (marker.length() + 1.5f)));
+		}
+		int words = text.length();
+		text.append(block.text().text());
+		from.append(block.text().from());
+		if (block.kind() == MarkdownRender.Kind.HEADING) {
+			span(new StyleSpan(Typeface.BOLD), start);
+			span(new RelativeSizeSpan(1.5f - .15f * block.level()), start);
+			span(new ForegroundColorSpan(look.colors.textColor), start);
+		} else if (block.kind() == MarkdownRender.Kind.CODE) {
+			code(start, text.length());
+		} else if (name(block) > 0) {
+			indent(start, 0, column);
+		}
+		for (MarkdownRender.Mark mark : block.text().marks()) {
+			int from = words + mark.start();
+			int to = words + mark.end();
+			switch (mark.style()) {
+				case EMPHASIS -> span(new StyleSpan(Typeface.ITALIC), from, to);
+				case STRONG -> {
+					span(new StyleSpan(Typeface.BOLD), from, to);
+					color(look.colors.textColor, from, to);
+				}
+				case CODE -> code(from, to);
+				case LINK -> color(look.color(Style.BUILTIN_FUNCTION),
+						from, to);
+				case SITE -> color(look.color(Style.COMMENT), from, to);
+			}
+		}
+	}
+
+	private void indent(int start, int first, int hang) {
+		span(new LeadingMarginSpan.Standard(first, first + hang), start);
+		span(new TabStopSpan.Standard(first + hang), start);
+	}
+
+	private void code(int start, int end) {
+		span(new TypefaceSpan("monospace"), start, end);
+		span(new RelativeSizeSpan(1 / SIZE), start, end);
+		color(look.color(Style.STRING), start, end);
+	}
+
+	private void color(int color, int start, int end) {
+		span(new ForegroundColorSpan(color), start, end);
+	}
+
+	private void span(Object span, int start) {
+		span(span, start, text.length());
+	}
+
+	private void span(Object span, int start, int end) {
+		text.setSpan(span, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+	}
+
+	// How long the name of a row of a table is, 0 for any other block.
+	private static int name(MarkdownRender.Block block) {
+		return block.kind() == MarkdownRender.Kind.PARAGRAPH
+				? Math.max(0, block.text().text().indexOf('\t')) : 0;
+	}
+
+	int height() {
+		return layout.getHeight() + 2 * above;
+	}
+
+	void draw(Canvas canvas) {
+		canvas.drawRect(0, above, inset / 5, height() - above, bar);
+		canvas.translate(inset, above);
+		layout.draw(canvas);
+		canvas.translate(-inset, -above);
+	}
+
+	// Where in the comment the character nearest to x and y was.
+	int sourceAt(float x, float y) {
+		int line = layout.getLineForVertical(Math.round(y) - above);
+		return source.at(layout.getOffsetForHorizontal(line, x - inset));
+	}
+}
