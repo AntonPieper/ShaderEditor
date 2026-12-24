@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -751,6 +752,54 @@ public final class Projects {
 			byte[] png, Callback<String> done) {
 		changeStore(id, store -> Previews.put(store, path, revision, png),
 				done);
+	}
+
+	/** The person opened the shader at path of the folder id now. */
+	public void noteOpened(String id, ProjectPath path) {
+		long now = System.currentTimeMillis();
+		changeStore(id, store -> store.enter() == null &&
+				new OpenTimes(store.folder()).note(path, now)
+				? null : "not kept", done -> {
+		});
+	}
+
+	/** A shader opened before, with its folder's name and kind. */
+	public record Opened(String id, ProjectPath path, long time, Kind kind,
+			String name, byte[] png) {
+	}
+
+	/** The shaders opened, the one opened last first, of every folder. */
+	public void lastOpened(Callback<List<Opened>> done) {
+		QUEUE.execute(() -> {
+			long now = System.currentTimeMillis();
+			Locator library = libraryLocator();
+			List<Opened> opened = new ArrayList<>();
+			for (Recent session : sessions.recent()) {
+				PictureStore store = store(session.id());
+				if (store == null) {
+					continue;
+				}
+				store.follow();
+				Kind kind = session.locator().equals(library)
+						? null : session.locator().kind();
+				for (Map.Entry<ProjectPath, Long> one :
+						new OpenTimes(store.folder()).read().entrySet()) {
+					// A time still to come counts as long ago.
+					long time = one.getValue() > now ? 0 : one.getValue();
+					opened.add(new Opened(session.id(), one.getKey(), time,
+							kind, session.shownName(), null));
+				}
+			}
+			Collections.sort(opened, (a, b) -> Long.compare(b.time, a.time));
+			List<Opened> shown = new ArrayList<>();
+			for (Opened one : opened.subList(0,
+					Math.min(OpenTimes.MOST, opened.size()))) {
+				Previews.Picture picture = previews(one.id).get(one.path);
+				shown.add(new Opened(one.id, one.path, one.time, one.kind,
+						one.name, picture != null ? picture.png() : null));
+			}
+			main.post(() -> done.done(shown));
+		});
 	}
 
 	/** Makes something of what is chosen, on the queue. */

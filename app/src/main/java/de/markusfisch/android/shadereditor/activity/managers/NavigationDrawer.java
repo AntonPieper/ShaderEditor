@@ -82,6 +82,7 @@ import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.FileActions;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Item;
+import de.markusfisch.android.shadereditor.navigation.LastOpened;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
@@ -1090,6 +1091,14 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	private void loadRecent() {
+		projects.lastOpened(opened -> {
+			if (isActivityAlive()) {
+				storageRoot.setOpened(opened);
+				if (browser.isTop()) {
+					browser.refresh();
+				}
+			}
+		});
 		Map<String, byte[]> had = storageRoot.pictures();
 		try {
 			executor.execute(() -> {
@@ -1503,7 +1512,17 @@ public class NavigationDrawer implements ShaderList {
 			// The last tap is the one that counts.
 			others.cancel();
 		}
-		if (others != null && Others.id(key) != null) {
+		Item.Place seen = LastOpened.place(key);
+		if (seen != null) {
+			OpenedFrom list = listOf(item, browser.level());
+			OpenedFrom.Entry entry = new OpenedFrom.Entry(seen.level().key(),
+					seen.key());
+			openShader(entry, list != null ? list
+					: new OpenedFrom(OpenedFrom.Kind.RECENT, null,
+					List.of(entry)));
+			close();
+			return;
+		} else if (others != null && Others.id(key) != null) {
 			OpenedFrom list = listOf(item, browser.level());
 			openOther(Others.id(key), list != null && list.kind() !=
 					OpenedFrom.Kind.SEARCH
@@ -1573,7 +1592,7 @@ public class NavigationDrawer implements ShaderList {
 		}
 		return OpenedFrom.tapped(item, shown,
 				browser.listing().rows(explore), browser.mounts(),
-				folder.latest(), explore, folder.name());
+				folder.latest(), explore, folder.name(), storageRoot.opened());
 	}
 
 	// As an example opens from list, once it is on the phone.

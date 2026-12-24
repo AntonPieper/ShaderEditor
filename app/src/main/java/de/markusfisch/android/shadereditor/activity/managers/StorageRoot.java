@@ -14,12 +14,14 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.Samples;
 import de.markusfisch.android.shadereditor.navigation.Explore;
+import de.markusfisch.android.shadereditor.navigation.LastOpened;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.Recent;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
+import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
 /**
@@ -98,6 +100,35 @@ final class StorageRoot {
 	String hint() {
 		return first ? context.getString(R.string.nav_explore_wallpaper)
 				: null;
+	}
+
+	private List<LastOpened> opened = List.of();
+
+	/** Takes what the person opened, the last one first. */
+	void setOpened(@NonNull List<Projects.Opened> read) {
+		List<LastOpened> opened = new ArrayList<>();
+		for (Projects.Opened one : read) {
+			ProjectSessions.Kind kind = one.kind();
+			opened.add(new LastOpened(one.id(), one.path().toString(),
+					kind == null ? null
+							: kind == ProjectSessions.Kind.EXAMPLES
+							? context.getString(R.string.nav_examples)
+							: kind == ProjectSessions.Kind.COMMUNITY
+							? context.getString(R.string.nav_community)
+							: kind == ProjectSessions.Kind.DOCUMENT
+							? context.getString(R.string.nav_single_file)
+							: one.name(),
+					kind == ProjectSessions.Kind.COMMUNITY ||
+							kind == ProjectSessions.Kind.DOCUMENT
+							? one.name() : null,
+					one.png()));
+		}
+		this.opened = opened;
+	}
+
+	@NonNull
+	List<LastOpened> opened() {
+		return opened;
 	}
 
 	/** Takes what was opened from elsewhere. */

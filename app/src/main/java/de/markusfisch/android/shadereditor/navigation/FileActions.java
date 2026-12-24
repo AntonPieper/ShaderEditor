@@ -93,7 +93,8 @@ public final class FileActions {
 		List<Item> offered = new ArrayList<>(items.size());
 		for (Item item : items) {
 			Row row = item.row();
-			if (row != null && (row.kind() == Row.Kind.IMAGE ||
+			if (row != null && LastOpened.place(row.key()) == null &&
+					(row.kind() == Row.Kind.IMAGE ||
 					Tap.of(row.kind(), true) == Tap.OPEN &&
 							Naming.namesShader(row.key())) &&
 					!taken.contains(ProjectPath.parse(row.key()).value())) {

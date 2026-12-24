@@ -151,6 +151,9 @@ public final class LibraryScreen implements ShaderScreen {
 	private String writes;
 	// Text another app shared is being made a file.
 	private boolean shares;
+	// The file the person asked for, by key and path, until it is noted.
+	@Nullable
+	private String opening;
 	// Keeps a file the app ended on from running by itself, and the message
 	// that says so while it shows.
 	private RunGuard guard;
@@ -378,6 +381,7 @@ public final class LibraryScreen implements ShaderScreen {
 						if (shares) {
 							shares = false;
 							writes = key + "/" + path;
+							opening = writes;
 						}
 						files.open(key, path, false);
 						shaderListManager.loadShadersAsync();
@@ -1728,6 +1732,7 @@ public final class LibraryScreen implements ShaderScreen {
 			@Nullable OpenedFrom list) {
 		listAsked = list;
 		listAskedFor = key + "/" + path;
+		opening = listAskedFor;
 		back.cancel();
 		eye.follow(from != null ? key + "/" + path : null);
 		if (from != null) {
@@ -2060,6 +2065,12 @@ public final class LibraryScreen implements ShaderScreen {
 			public void onTapDecided(@NonNull ProjectFile file,
 					boolean runs) {
 				steps.setRuns(runs);
+				// The person asked for it and it runs: that is an opening.
+				if (runs && (files.key() + "/" + file.getPath())
+						.equals(opening)) {
+					holds.projects().noteOpened(files.key(), file.getPath());
+					opening = null;
+				}
 				if (!runs && open == file && !editorFragment.hasPage() &&
 						!editorFragment.isCodeVisible()) {
 					uiManager.toggleCodeVisibility();

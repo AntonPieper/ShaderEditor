@@ -19,6 +19,7 @@ import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.navigation.Face;
+import de.markusfisch.android.shadereditor.navigation.LastOpened;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
@@ -158,7 +159,8 @@ final class LibraryRoot implements FolderSource.Decoration {
 		}
 		for (Listing.Section section : listing.sections()) {
 			for (Row row : section.rows()) {
-				if (row.kind() != Row.Kind.FOLDER) {
+				if (row.kind() != Row.Kind.FOLDER &&
+						LastOpened.place(row.key()) == null) {
 					return listing;
 				}
 			}

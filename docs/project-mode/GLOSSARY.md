@@ -10,6 +10,10 @@ The Project Mode contract is [SPEC.md](SPEC.md). This glossary follows it; where
 A folder used as a bounded file tree: shader files, images, and an optional manifest. A file belongs to the nearest folder upwards that holds a Shader Project Manifest or a `main.frag`, the Project Folder.
 _Avoid_: Sketch, folder shader, workspace
 
+**Last opened**:
+The shaders the person opened, newest first; a shader is opened when it runs because the person opened it.
+_Avoid_: Recent, history
+
 **Root**:
 The top folder the app may read: its own storage or a folder Android granted. It bounds every path and is no word for the user.
 _Avoid_: Project root, opened folder

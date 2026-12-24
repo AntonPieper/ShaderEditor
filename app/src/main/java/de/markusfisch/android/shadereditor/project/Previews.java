@@ -84,7 +84,8 @@ public final class Previews implements PictureStore.Follower {
 		return folder != null
 				? new PictureStore(folder, null,
 						List.of(follower(folder),
-								new ChosenValues(folder)))
+								new ChosenValues(folder),
+								new OpenTimes(folder)))
 				: null;
 	}
 
