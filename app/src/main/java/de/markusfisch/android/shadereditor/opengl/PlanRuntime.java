@@ -1422,11 +1422,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		for (int pass : schedule.frame) {
-			// What it marks while the other is held nobody would see.
-			if (masks[pass] != null && clocks[pass] != null &&
+			// What it marks while the other is held nobody would see. The
+			// running pass has no clock: the host paces it.
+			var mask = masks[pass] != null
+					? clocks[masks[pass].source().pass()] : null;
+			if (mask != null && clocks[pass] != null &&
 					clocks[pass].fps > 0) {
-				clocks[masks[pass].source().pass()].keepStepWith(
-						clocks[pass]);
+				mask.keepStepWith(clocks[pass]);
 			}
 		}
 		reset = false;

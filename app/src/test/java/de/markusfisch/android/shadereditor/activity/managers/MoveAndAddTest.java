@@ -18,10 +18,12 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.editor.ToLibrary;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
@@ -47,6 +49,7 @@ public class MoveAndAddTest {
 	private Runnable undo;
 	private int held;
 	private boolean shown = true;
+	private Set<ProjectPath> unsaved = Set.of();
 	private AddingLibrary adding;
 
 	@Before
@@ -97,6 +100,12 @@ public class MoveAndAddTest {
 			}
 
 			@Override
+			public void unsaved(String key,
+					FileTexts.Callback<Set<ProjectPath>> done) {
+				done.done(unsaved);
+			}
+
+			@Override
 			public void changed(String key) {
 			}
 
@@ -124,8 +133,8 @@ public class MoveAndAddTest {
 	private void tap(ProjectPath file) throws LibraryAdding.Refused {
 		LibraryAdding.Look look = LibraryAdding.look(store(), file,
 				manifest -> null, noise());
-		adding.moveAndAdd("key", disk.project, file, look.home(), noise(),
-				List.of(look.entry()));
+		adding.add("key", disk.project, file, look.home(), noise(),
+				List.of(look.entry()), null);
 	}
 
 	private void run() {
@@ -180,6 +189,54 @@ public class MoveAndAddTest {
 		assertEquals(SHADER, text("One.frag"));
 		assertEquals(SHADER, disk.stored("One.frag"));
 		assertFalse(there("One"));
+	}
+
+	// Beside it in the same storage: the manifest says where it is.
+	@Test
+	public void functionsGoToALibraryBesideTheShader() throws Exception {
+		String glow = "float glow(vec2 p) { return p.x; }";
+		String shader = "#include \"a.glsl\"\n" + glow + "\n" + SHADER;
+		ProjectPath one = open("One.frag", shader, "a.glsl", "float a;\n");
+		ToLibrary cut = ToLibrary.of(shader, shader.indexOf('{'),
+				shader.indexOf('}'));
+		LibraryAdding.Own own = new LibraryAdding.Own(new LibraryAdding.Source(
+				store(), ProjectPath.of("glow"), "glow", null, true, Set.of()),
+				cut.file("glow"), cut.main("glow"));
+		// It names another file: no shader of one file, no picture.
+		assertNull(cut.main("glow"));
+		adding.add("key", disk.project, one, LibraryAdding.home(store(), one,
+				"glow"), own.source(), List.of(own.file()),
+				new AddingLibrary.Made("key", own, cut,
+						disk.project.document(one)));
+		run();
+		assertEquals("#include \"../a.glsl\"\n#include <glow/glow.glsl>\n" +
+				SHADER, text("One/main.frag"));
+		assertTrue(there("glow/glow.glsl"));
+		assertTrue(there("One/lib/glow/glow.glsl"));
+		assertTrue(disk.stored("One/shader-project.json"),
+				disk.stored("One/shader-project.json")
+						.contains("\"glow\": \"../glow\""));
+
+		undo();
+		assertEquals(shader, text("One.frag"));
+		assertEquals(List.of("One.frag", "a.glsl"),
+				Arrays.asList(names("")));
+	}
+
+	@Test
+	public void alreadyAloneInItsFolderNothingMoves() throws Exception {
+		tap(open("Sunset/Sunset.frag", SHADER, "Sunset/Sunset.vert",
+				"void main() {}\n"));
+		run();
+		assertEquals(ADDED + SHADER, text("Sunset/Sunset.frag"));
+		assertEquals(List.of("Sunset.frag", "Sunset.vert", "lib",
+				"shader-project.json"), Arrays.asList(names("Sunset")));
+		assertTrue(disk.stored("Sunset/shader-project.json")
+				.contains("\"entry\": \"Sunset.frag\""));
+		undo();
+		assertEquals(SHADER, text("Sunset/Sunset.frag"));
+		assertEquals(List.of("Sunset.frag", "Sunset.vert"),
+				Arrays.asList(names("Sunset")));
 	}
 
 	@Test
@@ -283,8 +340,8 @@ public class MoveAndAddTest {
 		LibraryAdding.Look look = LibraryAdding.look(store(), one,
 				manifest -> null, noise());
 		for (int i = 0; i < 2; ++i) {
-			adding.moveAndAdd("key", disk.project, one, look.home(), noise(),
-					List.of(look.entry()));
+			adding.add("key", disk.project, one, look.home(), noise(),
+					List.of(look.entry()), null);
 		}
 		run();
 		assertEquals(List.of("moved [noise, One.frag, One]"), told);

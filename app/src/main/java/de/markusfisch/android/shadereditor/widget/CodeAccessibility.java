@@ -128,6 +128,10 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 					.getContext().getString(R.string.a11y_look_up,
 							word != null ? word : name)));
 		}
+		if (view.offersToLibrary()) {
+			info.addAction(new AccessibilityAction(R.id.to_library, host
+					.getContext().getString(R.string.to_library)));
+		}
 		// The name at the caret, without a selection: what its strip
 		// and the keys offer.
 		if (name != null) {
@@ -414,6 +418,8 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			}
 			names.lookUp();
 			return true;
+		} else if (action == R.id.to_library) {
+			return view.toLibrary();
 		} else if (action == R.id.name_definition ||
 				action == R.id.name_uses || action == R.id.name_rename) {
 			CodeView.Names names = view.names();
