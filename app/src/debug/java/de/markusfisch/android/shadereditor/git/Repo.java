@@ -53,6 +53,7 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -76,7 +77,7 @@ public final class Repo {
 
 	public enum Problem {
 		NO_REPOSITORY, UNREACHABLE, BROKEN, NO_STORAGE, CANCELLED, MERGE_OPEN,
-		OTHER
+		CHANGED, OTHER
 	}
 
 	/** Told what runs, from the thread it runs on; asked whether to stop. */
@@ -102,7 +103,7 @@ public final class Repo {
 	/** Where clones are made, hidden, until they are whole. */
 	static final String STAGING = ".cloning";
 	// In a repository's folder, the commit a pull has yet to reach.
-	private static final String PULLING = "PULLING";
+	static final String PULLING = "PULLING";
 	// The trees of a pull's walk.
 	private static final int HEAD = 0, TARGET = 1, DISK = 2, INDEX = 3;
 	// By a repository's folder, held while it is fetched into.
@@ -135,7 +136,7 @@ public final class Repo {
 			CLONING.add(into);
 			return into;
 		} catch (IOException e) {
-			throw new Failure(full(e) ? Problem.NO_STORAGE : Problem.OTHER, e);
+			throw local(e);
 		}
 	}
 
@@ -168,6 +169,28 @@ public final class Repo {
 				return FileVisitResult.CONTINUE;
 			}
 		});
+	}
+
+	// Git's index learns the time the files have now, or each look for
+	// changes would read all of them.
+	private static void restamp(Repository repository) throws IOException {
+		DirCache index = repository.lockDirCache();
+		try {
+			for (int i = 0; i < index.getEntryCount(); ++i) {
+				DirCacheEntry entry = index.getEntry(i);
+				File file = new File(repository.getWorkTree(),
+						entry.getPathString());
+				if ((entry.getRawMode() & FileMode.TYPE_MASK) ==
+						FileMode.TYPE_FILE) {
+					entry.setLastModified(Instant.EPOCH);
+					entry.setLength(file.length());
+				}
+			}
+			index.write();
+			index.commit();
+		} finally {
+			index.unlock();
+		}
 	}
 
 	/** Give what was staged its name; false when the name is taken. */
@@ -204,6 +227,7 @@ public final class Repo {
 					ConfigConstants.CONFIG_KEY_FILEMODE, false);
 			config.save();
 			undate(into.toPath());
+			restamp(git.getRepository());
 		} catch (IOException | GitAPIException | RuntimeException |
 				OutOfMemoryError e) {
 			// Out of memory: an object larger than this device can hold.
@@ -282,8 +306,27 @@ public final class Repo {
 					: diff(repository, head, now).size(), changed);
 		} catch (IOException | GitAPIException | RuntimeException |
 				OutOfMemoryError e) {
-			throw new Failure(full(e) ? Problem.NO_STORAGE : Problem.OTHER, e);
+			throw local(e);
 		}
+	}
+
+	/**
+	 * Finish a pull that was cut short, whose files would look changed
+	 * here; whether files were written. One's own in its way stay.
+	 */
+	static boolean finish(File folder) throws Failure {
+		try (Git git = Changes.open(folder)) {
+			ObjectId cut = pulling(git.getRepository());
+			return cut != null && advance(git, cut).isEmpty();
+		} catch (IOException | GitAPIException | RuntimeException |
+				OutOfMemoryError e) {
+			throw local(e);
+		}
+	}
+
+	/** Why something without the network failed. */
+	static Failure local(Throwable e) {
+		return new Failure(full(e) ? Problem.NO_STORAGE : Problem.OTHER, e);
 	}
 
 	// The commit whose files a pull was writing when it was cut short.

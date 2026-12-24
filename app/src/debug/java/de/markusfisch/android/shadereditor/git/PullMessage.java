@@ -159,6 +159,9 @@ final class PullMessage {
 				Snackbar.LENGTH_LONG);
 		if (pull.failure != null && offline(pull.failure.problem)) {
 			told.setAction(R.string.nav_try_again, v -> start(pull.path));
+		} else if (pull.failure == null && !pull.pulled.changed().isEmpty()) {
+			told.setAction(R.string.git_commit_more,
+					v -> git.commit.start(pull.path));
 		}
 		told.show();
 	}

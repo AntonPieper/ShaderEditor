@@ -38,4 +38,28 @@
 		<item quantity="one">Kein Pull: %1$s und %2$d weitere wurden auch hier geändert</item>
 		<item quantity="other">Kein Pull: %1$s und %2$d weitere wurden auch hier geändert</item>
 	</plurals>
+	<string name="git_commit_more">Commit…</string>
+	<string name="git_commit">Commit</string>
+	<string name="git_commit_to">%1$s, nach %2$s</string>
+	<string name="git_changed">geändert</string>
+	<string name="git_new">neu</string>
+	<string name="git_deleted">gelöscht</string>
+	<string name="git_renamed">umbenannt</string>
+	<string name="git_unsaved">nicht gespeichert</string>
+	<string name="git_save">Speichern</string>
+	<string name="git_all_files">Alle Dateien (%d)</string>
+	<string name="git_message">Commit-Nachricht</string>
+	<string name="git_name">Name</string>
+	<string name="git_mail">E-Mail</string>
+	<string name="git_who_sees">Alle, die das Repository sehen, sehen Name und E-Mail. GitHub hat für dich eine No-Reply-Adresse, in seinen Einstellungen unter Emails</string>
+	<string name="git_author">Autor: %s</string>
+	<string name="git_committed">Commit erstellt: %s</string>
+	<string name="git_nothing_to_commit">Nichts zu committen</string>
+	<string name="git_not_committed">Kein Commit: %s</string>
+	<string name="git_folder_gone">der Ordner ist weg</string>
+	<string name="git_changed_meanwhile">Kein Commit: Dateien wurden inzwischen geändert. Sieh dir die Liste noch einmal an</string>
+	<plurals name="git_more_files">
+		<item quantity="one">%d weitere Datei</item>
+		<item quantity="other">%d weitere Dateien</item>
+	</plurals>
 </resources>

@@ -1,0 +1,450 @@
+package de.markusfisch.android.shadereditor.git;
+
+import androidx.annotation.RequiresApi;
+
+import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.api.ResetCommand;
+import org.eclipse.jgit.api.errors.GitAPIException;
+import org.eclipse.jgit.dircache.DirCache;
+import org.eclipse.jgit.dircache.DirCacheEditor;
+import org.eclipse.jgit.dircache.DirCacheEntry;
+import org.eclipse.jgit.dircache.DirCacheIterator;
+import org.eclipse.jgit.errors.ConfigInvalidException;
+import org.eclipse.jgit.lib.CommitBuilder;
+import org.eclipse.jgit.lib.ConfigConstants;
+import org.eclipse.jgit.lib.Constants;
+import org.eclipse.jgit.lib.FileMode;
+import org.eclipse.jgit.lib.ObjectId;
+import org.eclipse.jgit.lib.ObjectInserter;
+import org.eclipse.jgit.lib.PersonIdent;
+import org.eclipse.jgit.lib.Ref;
+import org.eclipse.jgit.lib.RefUpdate;
+import org.eclipse.jgit.lib.Repository;
+import org.eclipse.jgit.lib.RepositoryState;
+import org.eclipse.jgit.lib.StoredConfig;
+import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.treewalk.EmptyTreeIterator;
+import org.eclipse.jgit.treewalk.FileTreeIterator;
+import org.eclipse.jgit.treewalk.NameConflictTreeWalk;
+import org.eclipse.jgit.treewalk.TreeWalk;
+import org.eclipse.jgit.util.SystemReader;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.text.Normalizer;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * What is changed in a repository against its last commit, and the commit
+ * of it, without Android. Judged by the files alone, as a pull does: Git's
+ * index is only a cache. For the queue of the projects.
+ */
+@RequiresApi(26)
+final class Changes {
+	enum Kind { CHANGED, NEW, DELETED, RENAMED }
+
+	/**
+	 * A file of the repository that is not as committed.
+	 *
+	 * @param from its path before, where it was renamed, or null
+	 * @param id   what the folder has at path, or null where it is deleted
+	 */
+	record Change(String path, String from, Kind kind, ObjectId id,
+			FileMode mode) {
+	}
+
+	/**
+	 * @param unsaved those asked for that the folder has or had, in NFC;
+	 *                an ignored one is not among them
+	 * @param waiting the commits its remote does not have
+	 */
+	record Look(List<Change> files, Set<String> unsaved, int waiting) {
+	}
+
+	record Author(String name, String mail) {
+	}
+
+	// What a file held when it was read last, by its size and time.
+	private record Seen(long length, Instant modified, ObjectId id) {
+	}
+
+	// In a repository's folder, the message of the next commit.
+	private static final String DRAFT = "COMMIT_DRAFT";
+	// The trees of the walk.
+	private static final int HEAD = 0, DISK = 1, INDEX = 2;
+	// The files changed later than this before they were read may change
+	// once more without a new time.
+	private static final int TICK_MILLIS = 2000;
+	// Big changed files are not read again for each look.
+	private static final Map<File, Seen> SEEN = new ConcurrentHashMap<>();
+
+	private Changes() {
+	}
+
+	/** The changes in folder; unsaved are paths in it, in NFC. */
+	static Look look(File folder, Set<String> unsaved) throws Repo.Failure {
+		try (Git git = open(folder)) {
+			Repository repository = git.getRepository();
+			ObjectId head = repository.resolve(Constants.HEAD);
+			Set<String> here = new HashSet<>();
+			return new Look(files(repository, head, unsaved, here, Map.of(),
+					null), here, waiting(repository, head));
+		} catch (IOException | RuntimeException | OutOfMemoryError e) {
+			throw Repo.local(e);
+		}
+	}
+
+	/**
+	 * Commit chosen, of a {@link #look}, and nothing else. What is not as
+	 * it was then any more is not committed: nothing is. The commit counts
+	 * once the branch names it, which is one step and the last.
+	 */
+	static void commit(File folder, List<Change> chosen, String message,
+			Author by) throws Repo.Failure {
+		try (Git git = open(folder)) {
+			Repository repository = git.getRepository();
+			ObjectId head = repository.resolve(Constants.HEAD);
+			Map<String, Change> wanted = new HashMap<>();
+			for (Change change : chosen) {
+				wanted.put(change.path(), change);
+			}
+			PersonIdent author = new PersonIdent(by.name(), by.mail());
+			ObjectId id;
+			try (ObjectInserter into = repository.newObjectInserter();
+					RevWalk commits = new RevWalk(repository)) {
+				if (!new HashSet<>(files(repository, head, Set.of(),
+						new HashSet<>(), wanted, into)).containsAll(chosen)) {
+					throw new Repo.Failure(Repo.Problem.CHANGED, null);
+				}
+				DirCache tree = head != null
+						? DirCache.read(commits.getObjectReader(),
+								commits.parseTree(head))
+						: DirCache.newInCore();
+				DirCacheEditor editor = tree.editor();
+				for (Change change : chosen) {
+					edit(editor, change);
+				}
+				editor.finish();
+				CommitBuilder commit = new CommitBuilder();
+				commit.setTreeId(tree.writeTree(into));
+				if (head != null) {
+					commit.setParentId(head);
+				}
+				commit.setAuthor(author);
+				commit.setCommitter(author);
+				commit.setMessage(message.strip() + "\n");
+				id = into.insert(commit);
+				into.flush();
+			}
+			advance(repository, head, id, author, title(message));
+			// Committed: what comes now only tidies up.
+			new File(repository.getDirectory(), Repo.PULLING).delete();
+			new File(repository.getDirectory(), DRAFT).delete();
+			try {
+				git.reset().setMode(ResetCommand.ResetType.MIXED)
+						.disableRefLog(true).call();
+			} catch (GitAPIException | RuntimeException |
+					OutOfMemoryError e) {
+				// The next pull makes the index anew.
+			}
+		} catch (IOException | RuntimeException | OutOfMemoryError e) {
+			throw Repo.local(e);
+		}
+	}
+
+	/** The first line of message. */
+	static String title(String message) {
+		return message.strip().split("\\R", 2)[0];
+	}
+
+	/** The repository in folder, where no merge is open. */
+	static Git open(File folder) throws IOException, Repo.Failure {
+		if (!new File(folder, Constants.DOT_GIT).isDirectory()) {
+			throw new Repo.Failure(Repo.Problem.NO_REPOSITORY, null);
+		}
+		Git git = Git.open(folder);
+		if (git.getRepository().getRepositoryState() !=
+				RepositoryState.SAFE) {
+			git.close();
+			throw new Repo.Failure(Repo.Problem.MERGE_OPEN, null);
+		}
+		return git;
+	}
+
+	private static void edit(DirCacheEditor editor, Change change) {
+		String gone = change.kind() == Kind.DELETED
+				? change.path()
+				: change.from();
+		if (gone != null) {
+			editor.add(new DirCacheEditor.DeletePath(gone));
+		}
+		if (change.id() != null) {
+			editor.add(new DirCacheEditor.PathEdit(change.path()) {
+				@Override
+				public void apply(DirCacheEntry entry) {
+					entry.setFileMode(change.mode());
+					entry.setObjectId(change.id());
+				}
+			});
+		}
+	}
+
+	private static void advance(Repository repository, ObjectId head,
+			ObjectId to, PersonIdent author, String title)
+			throws IOException {
+		RefUpdate update = repository.updateRef(Constants.HEAD);
+		// Locks an ended process left: only a pull's merge and a commit
+		// write these, both on the queue this runs on.
+		for (String name : List.of(Constants.HEAD,
+				update.getRef().getLeaf().getName())) {
+			new File(repository.getDirectory(), name + ".lock").delete();
+		}
+		new File(repository.getDirectory(), "index.lock").delete();
+		update.setNewObjectId(to);
+		update.setExpectedOldObjectId(head != null
+				? head
+				: ObjectId.zeroId());
+		update.setRefLogIdent(author);
+		update.setRefLogMessage("commit: " + title, false);
+		RefUpdate.Result result = update.update();
+		if (result != RefUpdate.Result.NEW &&
+				result != RefUpdate.Result.FAST_FORWARD) {
+			throw new IOException("cannot write " + update.getName() + ": " +
+					result);
+		}
+	}
+
+	// The files that are not as in head. Those of wanted go into into, as
+	// they are read here, so that no other content is committed than was
+	// looked at.
+	private static List<Change> files(Repository repository, ObjectId head,
+			Set<String> unsaved, Set<String> here,
+			Map<String, Change> wanted, ObjectInserter into)
+			throws IOException, Repo.Failure {
+		List<Change> files = new ArrayList<>();
+		Map<ObjectId, List<Change>> deleted = new HashMap<>();
+		try (NameConflictTreeWalk walk = new NameConflictTreeWalk(repository);
+				RevWalk commits = new RevWalk(repository)) {
+			// As git add reads them, so that line endings are no change.
+			walk.setOperationType(TreeWalk.OperationType.CHECKIN_OP);
+			if (head != null) {
+				walk.addTree(commits.parseTree(head));
+			} else {
+				walk.addTree(new EmptyTreeIterator());
+			}
+			FileTreeIterator folder = new FileTreeIterator(repository);
+			walk.addTree(folder);
+			walk.addTree(new DirCacheIterator(index(repository)));
+			folder.setDirCacheIterator(walk, INDEX);
+			while (walk.next()) {
+				FileMode was = walk.getFileMode(HEAD);
+				FileMode is = walk.getFileMode(DISK);
+				FileTreeIterator disk = walk.getTree(DISK,
+						FileTreeIterator.class);
+				// Another repository in this one is its own matter, and what
+				// is ignored nobody's, unless it is committed already.
+				if (was == FileMode.GITLINK || is == FileMode.GITLINK ||
+						was == FileMode.MISSING && disk != null &&
+								(disk.isEntryIgnored() ||
+										isLeftover(walk.getNameString()))) {
+					continue;
+				}
+				String path = walk.getPathString();
+				boolean wasFile = isFile(was);
+				if (wasFile || isFile(is)) {
+					String name = Normalizer.normalize(path,
+							Normalizer.Form.NFC);
+					if (unsaved.contains(name)) {
+						here.add(name);
+					}
+				}
+				if (isFile(is)) {
+					ObjectId id = id(walk, disk);
+					if (!wasFile || (was == FileMode.SYMLINK) !=
+							(is == FileMode.SYMLINK) ||
+							!id.equals(walk.getObjectId(HEAD))) {
+						files.add(new Change(path, null,
+								wasFile ? Kind.CHANGED : Kind.NEW, id,
+								// The phone knows no executable files.
+								is == FileMode.SYMLINK ? is
+										: was == FileMode.EXECUTABLE_FILE ? was
+										: FileMode.REGULAR_FILE));
+						Change change = wanted.get(path);
+						if (change != null && id.equals(change.id())) {
+							insert(disk, id, into);
+						}
+					}
+				} else if (wasFile) {
+					Change change = new Change(path, null, Kind.DELETED, null,
+							was);
+					files.add(change);
+					deleted.computeIfAbsent(walk.getObjectId(HEAD),
+							of -> new ArrayList<>()).add(change);
+				}
+				if (walk.isSubtree()) {
+					walk.enterSubtree();
+				}
+			}
+		}
+		return renamed(files, deleted);
+	}
+
+	// A file deleted and a new one with the same content are one renamed.
+	private static List<Change> renamed(List<Change> files,
+			Map<ObjectId, List<Change>> deleted) {
+		Set<Change> gone = new HashSet<>();
+		List<Change> found = new ArrayList<>();
+		for (Change file : files) {
+			List<Change> same = file.kind() == Kind.NEW
+					? deleted.get(file.id())
+					: null;
+			if (same != null && !same.isEmpty()) {
+				Change old = same.remove(0);
+				gone.add(old);
+				found.add(new Change(file.path(), old.path(), Kind.RENAMED,
+						file.id(), file.mode() == FileMode.SYMLINK
+								? file.mode()
+								: old.mode()));
+			} else {
+				found.add(file);
+			}
+		}
+		found.removeAll(gone);
+		return found;
+	}
+
+	private static boolean isFile(FileMode mode) {
+		return mode != FileMode.MISSING && mode != FileMode.TREE;
+	}
+
+	// What a save of this app cut short left behind.
+	private static boolean isLeftover(String name) {
+		return name.startsWith(".shadereditor-") && name.endsWith(".tmp");
+	}
+
+	private static DirCache index(Repository repository) {
+		try {
+			return repository.readDirCache();
+		} catch (IOException e) {
+			// Damaged, or a newer Git's: only everything is read.
+			return DirCache.newInCore();
+		}
+	}
+
+	// The content of the file at walk as Git names it.
+	private static ObjectId id(TreeWalk walk, FileTreeIterator disk) {
+		File file = disk.getEntryFile();
+		long length = disk.getEntryLength();
+		Instant modified = disk.getEntryLastModifiedInstant();
+		Seen seen = SEEN.get(file);
+		if (seen != null && seen.length() == length &&
+				seen.modified().equals(modified)) {
+			return seen.id();
+		}
+		Instant now = Instant.now();
+		ObjectId id = walk.getObjectId(DISK);
+		// Zero for what cannot be read.
+		if (modified.isBefore(now.minusMillis(TICK_MILLIS)) &&
+				!id.equals(ObjectId.zeroId())) {
+			SEEN.put(file, new Seen(length, modified, id));
+		}
+		return id;
+	}
+
+	private static void insert(FileTreeIterator disk, ObjectId id,
+			ObjectInserter into) throws IOException, Repo.Failure {
+		try (InputStream in = disk.openEntryStream()) {
+			if (!into.insert(Constants.OBJ_BLOB, disk.getEntryContentLength(),
+					in).equals(id)) {
+				SEEN.remove(disk.getEntryFile());
+				throw new Repo.Failure(Repo.Problem.CHANGED, null);
+			}
+		}
+	}
+
+	// The commits of head that no branch of a remote has.
+	private static int waiting(Repository repository, ObjectId head)
+			throws IOException {
+		if (head == null || repository.getRemoteNames().isEmpty()) {
+			return 0;
+		}
+		try (RevWalk walk = new RevWalk(repository)) {
+			walk.markStart(walk.parseCommit(head));
+			for (Ref ref : repository.getRefDatabase().getRefsByPrefix(
+					Constants.R_REMOTES)) {
+				if (ref.getObjectId() != null) {
+					walk.markUninteresting(walk.parseCommit(
+							ref.getObjectId()));
+				}
+			}
+			int count = 0;
+			while (walk.next() != null) {
+				++count;
+			}
+			return count;
+		}
+	}
+
+	/** Who commits, as Git's own config of this app says; "" if unknown. */
+	static Author author() throws Repo.Failure {
+		try {
+			StoredConfig config = SystemReader.getInstance().getUserConfig();
+			String name = config.getString(ConfigConstants
+					.CONFIG_USER_SECTION, null, ConfigConstants.CONFIG_KEY_NAME);
+			String mail = config.getString(ConfigConstants
+					.CONFIG_USER_SECTION, null, ConfigConstants.CONFIG_KEY_EMAIL);
+			return new Author(name != null ? name : "",
+					mail != null ? mail : "");
+		} catch (IOException | ConfigInvalidException e) {
+			throw Repo.local(e);
+		}
+	}
+
+	/** Keep who commits, for every repository. */
+	static void keep(Author author) throws Repo.Failure {
+		try {
+			StoredConfig config = SystemReader.getInstance().getUserConfig();
+			config.setString(ConfigConstants.CONFIG_USER_SECTION, null,
+					ConfigConstants.CONFIG_KEY_NAME, author.name());
+			config.setString(ConfigConstants.CONFIG_USER_SECTION, null,
+					ConfigConstants.CONFIG_KEY_EMAIL, author.mail());
+			config.save();
+		} catch (IOException | ConfigInvalidException e) {
+			throw Repo.local(e);
+		}
+	}
+
+	/** The message begun for the next commit in folder. */
+	static String draft(File folder) {
+		try {
+			return new String(Files.readAllBytes(draftOf(folder).toPath()),
+					StandardCharsets.UTF_8);
+		} catch (IOException e) {
+			return "";
+		}
+	}
+
+	/** Keep message until it is committed; it moves with its folder. */
+	static void keepDraft(File folder, String message) {
+		try {
+			Files.write(draftOf(folder).toPath(),
+					message.getBytes(StandardCharsets.UTF_8));
+		} catch (IOException e) {
+			// The sheet has it still; the folder may be gone.
+		}
+	}
+
+	private static File draftOf(File folder) {
+		return new File(new File(folder, Constants.DOT_GIT), DRAFT);
+	}
+}

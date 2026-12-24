@@ -35,4 +35,27 @@
 	<plurals name="git_changed_here_more">
 		<item quantity="other">拉取失败：%1$s 和另外 %2$d 个文件在本机也有改动</item>
 	</plurals>
+	<string name="git_commit_more">提交…</string>
+	<string name="git_commit">提交</string>
+	<string name="git_commit_to">%1$s，到 %2$s</string>
+	<string name="git_changed">已修改</string>
+	<string name="git_new">新增</string>
+	<string name="git_deleted">已删除</string>
+	<string name="git_renamed">已重命名</string>
+	<string name="git_unsaved">未保存</string>
+	<string name="git_save">保存</string>
+	<string name="git_all_files">所有文件（%d）</string>
+	<string name="git_message">提交说明</string>
+	<string name="git_name">姓名</string>
+	<string name="git_mail">电子邮箱</string>
+	<string name="git_who_sees">能看到此仓库的人都能看到姓名和邮箱。GitHub 为你提供 no-reply 地址，见其设置中的 Emails</string>
+	<string name="git_author">作者：%s</string>
+	<string name="git_committed">已提交：%s</string>
+	<string name="git_nothing_to_commit">没有可提交的内容</string>
+	<string name="git_not_committed">提交失败：%s</string>
+	<string name="git_folder_gone">文件夹已不存在</string>
+	<string name="git_changed_meanwhile">提交失败：文件在此期间有改动。请重新查看列表</string>
+	<plurals name="git_more_files">
+		<item quantity="other">还有 %d 个文件</item>
+	</plurals>
 </resources>

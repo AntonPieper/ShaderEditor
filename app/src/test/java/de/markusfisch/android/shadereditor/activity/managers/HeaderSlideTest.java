@@ -144,7 +144,7 @@ public class HeaderSlideTest {
 			}
 
 			@Override
-			public void addPull(@NonNull Menu menu, String path,
+			public void addActions(@NonNull Menu menu, String path,
 					@NonNull Level level) {
 			}
 

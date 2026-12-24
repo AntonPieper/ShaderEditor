@@ -38,4 +38,28 @@
 		<item quantity="one">Not pulled: %1$s and %2$d more are changed here too</item>
 		<item quantity="other">Not pulled: %1$s and %2$d more are changed here too</item>
 	</plurals>
+	<string name="git_commit_more">Commit…</string>
+	<string name="git_commit">Commit</string>
+	<string name="git_commit_to">%1$s, to %2$s</string>
+	<string name="git_changed">changed</string>
+	<string name="git_new">new</string>
+	<string name="git_deleted">deleted</string>
+	<string name="git_renamed">renamed</string>
+	<string name="git_unsaved">not saved</string>
+	<string name="git_save">Save</string>
+	<string name="git_all_files">All files (%d)</string>
+	<string name="git_message">Commit message</string>
+	<string name="git_name">Name</string>
+	<string name="git_mail">E-mail</string>
+	<string name="git_who_sees">Everybody who sees the repository sees name and e-mail. GitHub has a no-reply address for you, in its settings under Emails</string>
+	<string name="git_author">Author: %s</string>
+	<string name="git_committed">Committed: %s</string>
+	<string name="git_nothing_to_commit">Nothing to commit</string>
+	<string name="git_not_committed">Not committed: %s</string>
+	<string name="git_folder_gone">the folder is gone</string>
+	<string name="git_changed_meanwhile">Not committed: files changed meanwhile. Look at the list again</string>
+	<plurals name="git_more_files">
+		<item quantity="one">%d more file</item>
+		<item quantity="other">%d more files</item>
+	</plurals>
 </resources>
