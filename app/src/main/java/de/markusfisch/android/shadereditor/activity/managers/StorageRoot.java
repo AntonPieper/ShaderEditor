@@ -34,6 +34,7 @@ final class StorageRoot {
 	// What was found to be lost when it was gone into.
 	private final Set<String> lost = new HashSet<>();
 	private List<ProjectSessions.Recent> places = List.of();
+	private List<LastOpened> opened = List.of();
 	// The picture of what runs in each place, by its session.
 	private Map<String, byte[]> pictures = Map.of();
 	@Nullable
@@ -101,8 +102,6 @@ final class StorageRoot {
 		return first ? context.getString(R.string.nav_explore_wallpaper)
 				: null;
 	}
-
-	private List<LastOpened> opened = List.of();
 
 	/** Takes what the person opened, the last one first. */
 	void setOpened(@NonNull List<Projects.Seen> read) {
