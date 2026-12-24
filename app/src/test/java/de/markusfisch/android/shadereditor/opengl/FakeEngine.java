@@ -49,7 +49,7 @@ final class FakeEngine {
 			@NonNull List<Tuning> tunings,
 			@NonNull EngineHost host) {
 		this.device = device;
-		pipeline = new ShaderRenderPipeline(device);
+		pipeline = new ShaderRenderPipeline(device, ThumbnailCut.WIDTH);
 		pipeline.createContextResources();
 		runtime = PlanRuntime.link(device,
 				new PlanShader(preparation, 1f, "fix", tunings, null), null, formats,

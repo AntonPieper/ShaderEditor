@@ -385,29 +385,58 @@ final class AddingLibrary {
 	// that reads now.
 	private void name(@NonNull Link link, @NonNull String name) {
 		ProjectPath manifest = link.added().manifest();
-		link.project().load(manifest, ProjectStore.UNKNOWN, problem -> {
-			Document document = link.project().document(manifest);
-			String why = String.valueOf(problem);
-			if (document != null) {
-				String there = document.text().toString();
-				try {
-					String text = LibraryAdding.named(there, manifest,
-							link.added().names());
-					document.beginBatch();
-					document.replace(0, there.length(), Text.of(text));
-					document.link(link);
-					document.endBatch();
-					link.changed().put(manifest, document);
-					include(link, name);
-					return;
-				} catch (LibraryAdding.Refused e) {
-					why = e.getMessage();
-				}
+		name(link.project(), manifest, link.added().names(), link,
+				(named, why) -> {
+					if (named != null) {
+						link.changed().put(manifest, named.document());
+						include(link, name);
+						return;
+					}
+					// Without its line the library would stay half added.
+					host.tell(R.string.library_cannot_add, null, name, why);
+					takeBack(link);
+					host.release(link.project());
+				});
+	}
+
+	// The text of a manifest before and after its lines came.
+	record Named(@NonNull Document document, @NonNull String before,
+			@NonNull String after) {
+	}
+
+	interface NamedThen {
+		void done(@Nullable Named named, @NonNull String why);
+	}
+
+	// The manifest names entries, in its document as that reads now, with
+	// link if not null; or why it cannot.
+	static void name(@NonNull OpenProject project,
+			@NonNull ProjectPath manifest,
+			@NonNull Map<String, String> entries, @Nullable Document.Link link,
+			@NonNull NamedThen then) {
+		project.load(manifest, ProjectStore.UNKNOWN, problem -> {
+			Document document = project.document(manifest);
+			if (document == null) {
+				then.done(null, String.valueOf(problem));
+				return;
 			}
-			// Without its line the library would stay half added.
-			host.tell(R.string.library_cannot_add, null, name, why);
-			takeBack(link);
-			host.release(link.project());
+			String there = document.text().toString();
+			String text;
+			try {
+				text = LibraryAdding.named(there, manifest, entries);
+			} catch (LibraryAdding.Refused e) {
+				then.done(null, e.getMessage());
+				return;
+			}
+			if (link != null || !text.equals(there)) {
+				document.beginBatch();
+				document.replace(0, there.length(), Text.of(text));
+				if (link != null) {
+					document.link(link);
+				}
+				document.endBatch();
+			}
+			then.done(new Named(document, there, text), "");
 		});
 	}
 

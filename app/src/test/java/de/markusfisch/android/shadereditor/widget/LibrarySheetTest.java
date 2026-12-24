@@ -12,6 +12,9 @@ import android.view.WindowManager;
 import android.widget.EditText;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
@@ -86,6 +89,41 @@ public class LibrarySheetTest {
 		assertTrue(field.getHeight() > 0);
 		assertTrue("the field is cut: " + at, at.top >= 0 &&
 				at.bottom <= content.getHeight());
+	}
+
+	// The sheet fits its title and name above the buttons: nothing scrolls
+	// them away.
+	@Test
+	@Config(qualifiers = "+de-h360dp")
+	public void theTitleStaysInSight() {
+		BottomSheetDialog dialog = ask();
+		View title = dialog.findViewById(R.id.library_name);
+		Rect seen = new Rect();
+		assertTrue(title.getGlobalVisibleRect(seen));
+		assertEquals(title.getHeight(), seen.height());
+	}
+
+	// The keyboard covers the navigation bar: no room is left for that.
+	@Test
+	@Config(sdk = 35)
+	public void noRoomForTheNavigationBarAboveAKeyboard() {
+		BottomSheetDialog dialog = ask();
+		View buttons = dialog.findViewById(R.id.library_buttons);
+		int without = buttons.getPaddingBottom();
+		for (boolean keyboard : new boolean[]{false, true}) {
+			ViewCompat.dispatchApplyWindowInsets(buttons,
+					new WindowInsetsCompat.Builder()
+							.setInsets(WindowInsetsCompat.Type.ime(),
+									Insets.of(0, 0, 0, keyboard ? 300 : 0))
+							.setVisible(WindowInsetsCompat.Type.ime(),
+									keyboard)
+							.setInsets(WindowInsetsCompat.Type
+											.navigationBars(),
+									Insets.of(0, 0, 0, 48))
+							.build());
+			assertEquals(keyboard ? without : without + 48,
+					buttons.getPaddingBottom());
+		}
 	}
 
 	// A screen as low as what a keyboard leaves of a phone's.

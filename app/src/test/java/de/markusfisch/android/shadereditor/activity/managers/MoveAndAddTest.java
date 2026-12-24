@@ -224,6 +224,22 @@ public class MoveAndAddTest {
 	}
 
 	@Test
+	public void alreadyAloneInItsFolderNothingMoves() throws Exception {
+		tap(open("Sunset/Sunset.frag", SHADER, "Sunset/Sunset.vert",
+				"void main() {}\n"));
+		run();
+		assertEquals(ADDED + SHADER, text("Sunset/Sunset.frag"));
+		assertEquals(List.of("Sunset.frag", "Sunset.vert", "lib",
+				"shader-project.json"), Arrays.asList(names("Sunset")));
+		assertTrue(disk.stored("Sunset/shader-project.json")
+				.contains("\"entry\": \"Sunset.frag\""));
+		undo();
+		assertEquals(SHADER, text("Sunset/Sunset.frag"));
+		assertEquals(List.of("Sunset.frag", "Sunset.vert"),
+				Arrays.asList(names("Sunset")));
+	}
+
+	@Test
 	public void aTakenNameGetsTheNextOneInAnyCase() throws Exception {
 		tap(open("one.frag", SHADER, "One/other.txt", "x", "one 2", "x"));
 		run();

@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -343,7 +344,7 @@ public final class ShaderEngine {
 	ShaderEngine(@NonNull EngineHost host, @NonNull GlDevice device) {
 		this.host = host;
 		this.device = device;
-		renderPipeline = new ShaderRenderPipeline(device);
+		renderPipeline = new ShaderRenderPipeline(device, host.thumbnailWidth());
 		sources = new UniformSources(host);
 		sources.setOnChange(() -> changed(Change.TOLD));
 		sound = new EngineSound(host, inputs, SoundContext.Egl::new,
@@ -705,6 +706,28 @@ public final class ShaderEngine {
 
 	// GL thread.
 	public void drawFrame() {
+		drawNextFrame();
+		if (endLost()) {
+			device.bindFramebuffer(null);
+			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
+			tellRate(rate.none());
+		}
+	}
+
+	// Once a pass was looked at, or no longer is: whether that left the
+	// current build no texture to draw into, which ends it.
+	private boolean endLost() {
+		var build = shaders.current();
+		var lost = build != null ? build.lost() : null;
+		if (lost == null) {
+			return false;
+		}
+		report(shaders.currentRevision(), lost);
+		endCurrentWithoutTargets();
+		return true;
+	}
+
+	private void drawNextFrame() {
 		float speed = this.speed;
 		if (speed != pacedSpeed) {
 			// A picture of the clock rests at 0 and runs at any other.
@@ -714,7 +737,7 @@ public final class ShaderEngine {
 		}
 		// Before a newer shader replaces the frame it was asked for.
 		if (shaders.requested() != framed) {
-			answerThumbnails();
+			encodeThumbnails(host.thumbnailEncoder());
 		} else {
 			answerDueThumbnails();
 		}
@@ -793,7 +816,7 @@ public final class ShaderEngine {
 			build.present(renderPipeline, inputs.getSurfaceWidth(),
 					inputs.getSurfaceHeight(), shownPass);
 			thumbnails.onFrame(revision.number());
-			answerThumbnails();
+			encodeThumbnails(host.thumbnailEncoder());
 			if (framed != revision.number()) {
 				// Gone on to without a draw: it settles as a drawn one.
 				framed = revision.number();
@@ -986,13 +1009,22 @@ public final class ShaderEngine {
 		var build = shaders.current();
 		if (build == null || paused || rests() || !build.hasPast() ||
 				inputs.lastFrame() >= PICTURE_FRAMES) {
-			answerThumbnails();
+			encodeThumbnails(host.thumbnailEncoder());
 		}
 	}
 
-	// GL thread; the driver also calls it before the GL thread pauses, and
-	// gets the frame as it is then.
+	// GL thread; the driver calls it before the GL thread pauses, and gets
+	// the frame as it is then. No picture runs on that could stutter, so
+	// it is encoded right here, before the screen goes on.
 	public void answerThumbnails() {
+		encodeThumbnails(Runnable::run);
+		if (endLost()) {
+			requestRender();
+		}
+	}
+
+	// GL thread. Reads what is asked for and leaves the rest to encoder.
+	private void encodeThumbnails(@NonNull Executor encoder) {
 		var requests = thumbnails.take();
 		if (requests.isEmpty()) {
 			return;
@@ -1001,20 +1033,30 @@ public final class ShaderEngine {
 		if (build != null) {
 			build.keepPicture();
 		}
-		byte[] output = null;
+		var running = new ArrayList<Thumbnail>();
 		for (var request : requests) {
 			if (request.file() == null) {
-				if (output == null) {
-					output = renderPipeline.captureThumbnail(null);
-				}
-				request.callback().onThumbnail(output);
+				running.add(request);
 				continue;
 			}
 			var pass = build != null ? build.lastOf(request.file()) : null;
-			request.callback().onThumbnail(pass != null
-					? renderPipeline.captureThumbnail(pass)
-					: null);
+			encode(encoder, pass != null
+					? renderPipeline.readThumbnail(pass)
+					: null, List.of(request));
 		}
+		if (!running.isEmpty()) {
+			encode(encoder, renderPipeline.readThumbnail(null), running);
+		}
+	}
+
+	private void encode(@NonNull Executor encoder, @Nullable int[] pixels,
+			@NonNull List<Thumbnail> requests) {
+		if (pixels == null) {
+			answerThumbnails(requests, null);
+			return;
+		}
+		encoder.execute(() -> answerThumbnails(requests,
+				renderPipeline.encodeThumbnail(pixels)));
 	}
 
 	private static void answerThumbnails(

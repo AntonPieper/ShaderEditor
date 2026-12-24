@@ -15,7 +15,6 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
@@ -109,9 +108,7 @@ public final class LibrarySheet {
 					LinearLayout.LayoutParams.WRAP_CONTENT);
 		}
 		add.setEnabled(look.taken() == null);
-		BottomSheetDialog dialog = new BottomSheetDialog(context);
-		view.findViewById(R.id.library_cancel).setOnClickListener(v ->
-				dialog.dismiss());
+		BottomSheetDialog dialog = dialog(context, view, name);
 		add.setOnClickListener(v -> {
 			// A second tap comes after the sheet was answered.
 			if (!dialog.isShowing()) {
@@ -135,7 +132,7 @@ public final class LibrarySheet {
 				remove.run();
 			}
 		});
-		show(dialog, view, view.findViewById(R.id.library_content), name);
+		dialog.show();
 		return dialog;
 	}
 
@@ -207,7 +204,8 @@ public final class LibrarySheet {
 			}
 		});
 		NewSheet.keyboard(dialog, true);
-		show(dialog, sheet, buttons, title);
+		stand(dialog, sheet, buttons, title);
+		dialog.show();
 		field.requestFocus();
 		return dialog;
 	}
@@ -225,44 +223,59 @@ public final class LibrarySheet {
 			((TextView) view.findViewById(R.id.library_folder)).setText(
 					folder.substring(folder.lastIndexOf('/') + 1));
 			SpannableStringBuilder main = new SpannableStringBuilder();
-			moved(context, main, home.main().getFileName(), target);
+			lines(main, home.main().getFileName(), context.getString(
+					R.string.library_until_now, target));
 			if (home.vertex()) {
-				moved(context, main.append('\n'), ShaderLanguage.vertexOf(
-						home.main().getFileName()),
-						ShaderLanguage.vertexOf(target));
+				lines(main.append('\n'), ShaderLanguage.vertexOf(
+						home.main().getFileName()), context.getString(
+						R.string.library_until_now,
+						ShaderLanguage.vertexOf(target)));
 			}
 			((TextView) view.findViewById(R.id.library_main)).setText(main);
 		}
 	}
 
+	// The dialog of a sheet with a library_content and a library_cancel.
+	@NonNull
+	static BottomSheetDialog dialog(@NonNull Context context,
+			@NonNull View view, @NonNull String title) {
+		BottomSheetDialog dialog = new BottomSheetDialog(context);
+		view.findViewById(R.id.library_cancel).setOnClickListener(v ->
+				dialog.dismiss());
+		stand(dialog, view, view.findViewById(R.id.library_content), title);
+		return dialog;
+	}
+
 	// inside: what ends at the bottom of the sheet.
-	private static void show(@NonNull BottomSheetDialog dialog,
+	private static void stand(@NonNull BottomSheetDialog dialog,
 			@NonNull View view, @NonNull View inside,
 			@NonNull String title) {
 		int bottom = inside.getPaddingBottom();
 		ViewCompat.setOnApplyWindowInsetsListener(inside, (v, insets) -> {
-			Insets bars = insets.getInsets(
-					WindowInsetsCompat.Type.navigationBars());
+			// An open keyboard covers the navigation bar.
+			int bar = insets.isVisible(WindowInsetsCompat.Type.ime()) ? 0
+					: insets.getInsets(WindowInsetsCompat.Type
+							.navigationBars()).bottom;
 			v.setPadding(v.getPaddingLeft(), v.getPaddingTop(),
-					v.getPaddingRight(), bottom + bars.bottom);
+					v.getPaddingRight(), bottom + bar);
 			return insets;
 		});
 		dialog.setTitle(title);
 		dialog.setContentView(view);
 		dialog.getBehavior().setSkipCollapsed(true);
 		dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
-		dialog.show();
 	}
 
-	// A file under its new name, and below in smaller print its old one.
-	private static void moved(@NonNull Context context,
-			@NonNull SpannableStringBuilder text, @NonNull String name,
-			@NonNull String was) {
-		text.append(name).append('\n');
+	// Adds a line to text, and what is said of it below in smaller print.
+	@NonNull
+	static SpannableStringBuilder lines(@NonNull SpannableStringBuilder text,
+			@NonNull String line, @NonNull String below) {
+		text.append(line).append('\n');
 		int from = text.length();
-		text.append(context.getString(R.string.library_until_now, was));
+		text.append(below);
 		text.setSpan(new RelativeSizeSpan(.85f), from, text.length(),
 				Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+		return text;
 	}
 
 	private static void set(@NonNull View view, CharSequence text) {

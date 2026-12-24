@@ -219,14 +219,7 @@ final class LibraryMerge {
 	}
 
 	private void write(ProjectPath path, Staged staged) throws Refused {
-		check(files.write(path, out -> {
-			try (InputStream in = new FileInputStream(staged.file())) {
-				byte[] buffer = new byte[8192];
-				for (int n; (n = in.read(buffer)) > -1; ) {
-					out.write(buffer, 0, n);
-				}
-			}
-		}, null), staged.path());
+		check(files.write(path, staged::writeTo, null), staged.path());
 		if (staged.modified() >= 0) {
 			stamp.modified(path, staged.modified());
 		}

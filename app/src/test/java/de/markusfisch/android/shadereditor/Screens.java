@@ -22,6 +22,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.activity.managers.ProjectFile;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -43,16 +44,51 @@ public final class Screens extends ExternalResource {
 		return screen;
 	}
 
+	// Text as large as the font scale says, as up to Android 13: from 14 on
+	// large text grows less, which would hide what a phone before cuts.
+	// Before the font scale is set; hand the answer back after the test.
+	public static float growTextLinearly() {
+		float curves = ReflectionHelpers.getStaticField(curvesFactory(),
+				CURVES_FROM);
+		ReflectionHelpers.setStaticField(curvesFactory(), CURVES_FROM,
+				Float.MAX_VALUE);
+		return curves;
+	}
+
+	public static void growTextAsBefore(Object curves) {
+		ReflectionHelpers.setStaticField(curvesFactory(), CURVES_FROM, curves);
+	}
+
+	private static final String CURVES_FROM = "sMinScaleBeforeCurvesApplied";
+
+	private static Class<?> curvesFactory() {
+		return ReflectionHelpers.loadClass(Screens.class.getClassLoader(),
+				"android.content.res.FontScaleConverterFactory");
+	}
+
 	// The first start moves the database's shader to a file on a thread,
 	// then opens that file, which takes the focus and may say a message: a
 	// test that acts before this has all of it arrive in its middle.
 	public static void awaitFirstFile(ActivityController<?> screen) {
+		until("the first file is open", () -> ReflectionHelpers.getField(
+				ReflectionHelpers.getField(screen.get(), "screen"), "open")
+				instanceof ProjectFile);
+	}
+
+	/**
+	 * Run what is posted to the main thread until done. The end is only for
+	 * a fault, which would otherwise hang the run: nothing takes so long.
+	 */
+	public static void until(String what, BooleanSupplier done) {
 		ShadowPausedLooper main = (ShadowPausedLooper)
 				Shadows.shadowOf(Looper.getMainLooper());
-		for (main.idle(); !(ReflectionHelpers.getField(
-				ReflectionHelpers.getField(screen.get(), "screen"), "open")
-				instanceof ProjectFile); main.idle()) {
-			main.poll(0);
+		long end = System.nanoTime() + TimeUnit.MINUTES.toNanos(2);
+		for (main.idle(); !done.getAsBoolean(); main.idle()) {
+			long left = TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime());
+			if (left <= 0) {
+				throw new AssertionError("not after two minutes: " + what);
+			}
+			main.poll(left);
 		}
 	}
 

@@ -78,13 +78,13 @@ public final class LibraryAdding {
 
 	// A library to copy, with what the project's manifest says of where
 	// it came from, or null.
-	private record Found(String name, String value,
+	record Found(String name, String value,
 			Map<String, byte[]> files) {
 	}
 
 	// The project of a file: its manifest, the text of that or null, what
 	// it names, and the folders in lib/ by their names in lower case.
-	private record Into(ProjectPath at, String lib, String manifest,
+	record Into(ProjectPath at, String lib, String manifest,
 			Map<String, String> named, Map<String, String> there) {
 		String there(String name) {
 			return there.get(name.toLowerCase(Locale.ROOT));
@@ -300,7 +300,8 @@ public final class LibraryAdding {
 
 	/**
 	 * Where file moves to take library; null where it is in a project, or
-	 * is no shader at all.
+	 * alone in a folder, which becomes its project, or is no shader at
+	 * all.
 	 */
 	public static Home home(ProjectStore files, ProjectPath file,
 			String library) throws Refused {
@@ -323,6 +324,9 @@ public final class LibraryAdding {
 			throw new Refused("add " + library +
 					" to the shader that uses this file");
 		}
+		if (alone(files, file)) {
+			return null;
+		}
 		String parent = file.getFolder();
 		ProjectPath at = parent.isEmpty() ? null : ProjectPath.of(parent);
 		if (!files.offers(at).create() || !(files.list(at)
@@ -344,6 +348,26 @@ public final class LibraryAdding {
 						ShaderLanguage.vertexOf(file.toString()))));
 	}
 
+	// Whether file has a folder to itself, with its vertex shader, which a
+	// manifest naming it can make its project: nothing has to move.
+	private static boolean alone(ProjectStore files, ProjectPath file) {
+		String folder = file.getFolder();
+		String name = file.getFileName();
+		if (folder.isEmpty() || !name.endsWith(ShaderLanguage.PASS) ||
+				!files.offers(ProjectPath.of(folder)).create() ||
+				!(files.list(ProjectPath.of(folder))
+						instanceof ProjectStore.Entries entries)) {
+			return false;
+		}
+		String vertex = ShaderLanguage.vertexOf(name);
+		for (ProjectStore.Entry entry : entries.entries()) {
+			if (!entry.name().equals(name) && !entry.name().equals(vertex)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/**
 	 * Add library to the project of file, with an include of each of the
 	 * chosen files of it.
@@ -353,6 +377,9 @@ public final class LibraryAdding {
 			throws Refused {
 		Into into = into(files, file, edited);
 		ProjectPath at = into.at();
+		// A file alone in its folder: the manifest written names it.
+		boolean marked = ProjectManifest.marker(file, files.noProject(),
+				files::exists) != null;
 		Map<ProjectPath, ProjectPath> places = new LinkedHashMap<>();
 		// The folders in lib/ to write, each with whether it is new.
 		Map<String, Boolean> copies = new LinkedHashMap<>();
@@ -415,8 +442,10 @@ public final class LibraryAdding {
 		if (into.manifest() != null) {
 			return new Added(copied, includes, at, entries, made, written);
 		}
-		if (!entries.isEmpty()) {
-			byte[] bytes = named("{}\n", at, entries)
+		if (!marked || !entries.isEmpty()) {
+			byte[] bytes = named(marked ? "{}\n" : "{\"entry\": " +
+					ProjectManifest.quoted(file.getFileName()) + "}\n",
+					at, entries)
 					.getBytes(StandardCharsets.UTF_8);
 			// Not through the copy, which takes own paths out.
 			write(files, made, at, bytes);
@@ -576,6 +605,11 @@ public final class LibraryAdding {
 		return into(files, file, edited).there().values();
 	}
 
+	// The project whose manifest is at, as files has the text of that.
+	static Into into(ProjectStore files, ProjectPath at) throws Refused {
+		return into(files, path -> null, at);
+	}
+
 	private static Into into(ProjectStore files, ProjectPath file,
 			Edited edited) throws Refused {
 		if (ShaderLanguage.of(file.toString()) != ShaderLanguage.GLSL) {
@@ -583,11 +617,18 @@ public final class LibraryAdding {
 		}
 		ProjectPath marker = ProjectManifest.marker(file, files.noProject(),
 				files::exists);
+		if (marker == null && alone(files, file)) {
+			marker = file;
+		}
 		if (marker == null) {
 			throw new Refused(files.noProject() != null
 					? files.noProject() : ProjectManifest.NONE);
 		}
-		ProjectPath at = ProjectManifest.beside(marker);
+		return into(files, edited, ProjectManifest.beside(marker));
+	}
+
+	private static Into into(ProjectStore files, Edited edited,
+			ProjectPath at) throws Refused {
 		String lib = prefix(at.getFolder()) + "lib";
 		String manifest = edited.text(at);
 		if (manifest == null) {
@@ -626,7 +667,7 @@ public final class LibraryAdding {
 	// The library and those it needs, itself first, each with what is
 	// copied of it: what its manifest names and what its files include.
 	// Those lie in its lib/, all side by side.
-	private static List<Found> found(Source library, ProjectPath at)
+	static List<Found> found(Source library, ProjectPath at)
 			throws Refused {
 		String name = library.name();
 		if (ProjectManifest.folderName(name) == null) {
@@ -675,7 +716,7 @@ public final class LibraryAdding {
 
 	// The path to folder as the manifest at says it, or null where it
 	// does not begin with "../".
-	private static String path(ProjectPath manifest, ProjectPath folder) {
+	static String path(ProjectPath manifest, ProjectPath folder) {
 		if (folder == null) {
 			return null;
 		}
@@ -736,7 +777,7 @@ public final class LibraryAdding {
 
 	// Every file a copied file names is copied too, or is of a library
 	// that comes along; those join wanted.
-	private static Map<String, byte[]> check(String name,
+	static Map<String, byte[]> check(String name,
 			Map<String, byte[]> copy, List<String> wanted) throws Refused {
 		for (Map.Entry<String, byte[]> file : copy.entrySet()) {
 			String text = ShaderLanguage.of(file.getKey())
@@ -814,7 +855,7 @@ public final class LibraryAdding {
 
 	// The folder in lib/ of the name of library is that library, of
 	// whatever version.
-	private static void requireSame(ProjectStore files, Found library,
+	static void requireSame(ProjectStore files, Found library,
 			Into into) throws Refused {
 		String there = into.there(library.name());
 		String value = library.value();
@@ -850,7 +891,7 @@ public final class LibraryAdding {
 
 	// The file an include line is written for: name.glsl, else the first
 	// of the folder's .glsl files.
-	private static String entry(String name, Collection<String> files)
+	static String entry(String name, Collection<String> files)
 			throws Refused {
 		String first = null;
 		for (String file : files) {
@@ -870,7 +911,7 @@ public final class LibraryAdding {
 	// What is copied of folder, by its path there: all but hidden files
 	// and the manifest, main.frag and lib/ at its top, and, with notices,
 	// the licence and notices from above.
-	private static Map<String, byte[]> files(Source library,
+	static Map<String, byte[]> files(Source library,
 			ProjectPath folder, boolean notices, long[] left) throws Refused {
 		ProjectStore walk = library.files().walk();
 		if (!(walk.list(folder) instanceof ProjectStore.Entries)) {
