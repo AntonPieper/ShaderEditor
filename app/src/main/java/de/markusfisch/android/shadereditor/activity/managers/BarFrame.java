@@ -190,7 +190,7 @@ public final class BarFrame implements Frame {
 
 	@Override
 	public void textChanged() {
-		extraKeysManager.tools().showEdits();
+		extraKeysManager.tools().textChanged();
 	}
 
 	/** Open the drawer. */
@@ -269,6 +269,7 @@ public final class BarFrame implements Frame {
 		Object id = sheet.content().id();
 		if (!Objects.equals(id, shown)) {
 			shown = id;
+			extraKeysManager.tools().textChanged();
 			sheet.content().readSeen(sheet::atRest);
 		}
 		showState();

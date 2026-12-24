@@ -42,7 +42,6 @@ import de.markusfisch.android.shadereditor.activity.managers.UIManager;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.database.Database;
-import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -147,12 +146,6 @@ public class MainActivity extends AppCompatActivity {
 					@Override
 					public void tab() {
 						editorFragment.tab();
-					}
-
-					@Override
-					public Document document() {
-						CodeView code = editorFragment.findableCode();
-						return code != null ? code.getDocument() : null;
 					}
 
 					@Override

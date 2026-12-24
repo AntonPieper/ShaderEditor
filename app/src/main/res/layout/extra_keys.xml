@@ -2,7 +2,7 @@
 	are files: Undo and the list, what is typed next, one thing the place of
 	the caret offers, Redo, and what the shader needs or the way to its picture
 	(KeysRow says what gives way). The released app has the words alone. -->
-<de.markusfisch.android.shadereditor.widget.FittingLinearLayout
+<de.markusfisch.android.shadereditor.widget.KeysLayout
 	xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	android:id="@+id/extra_keys"
@@ -230,7 +230,6 @@
 		lit as in the bar and set apart from the signs one types. -->
 	<LinearLayout
 		android:id="@+id/tool_end"
-		android:gravity="end"
 		android:layout_width="wrap_content"
 		android:layout_height="match_parent"
 		android:layout_marginEnd="-4dp"
@@ -259,4 +258,4 @@
 				android:layout_height="match_parent" />
 		</LinearLayout>
 	</LinearLayout>
-</de.markusfisch.android.shadereditor.widget.FittingLinearLayout>
+</de.markusfisch.android.shadereditor.widget.KeysLayout>

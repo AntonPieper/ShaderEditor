@@ -36,14 +36,13 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.CompletionsAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
-import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
-import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
+import de.markusfisch.android.shadereditor.widget.KeysLayout;
 import de.markusfisch.android.shadereditor.widget.NameView;
 import de.markusfisch.android.shadereditor.widget.SignatureView;
 
@@ -59,10 +58,6 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 
 		/** Do what the Tab key does. */
 		void tab();
-
-		/** The text the caret is in, null for none. */
-		@Nullable
-		Document document();
 	}
 
 	/**
@@ -107,13 +102,8 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	// What the released app has not: the tools and how all share the row.
 	@NonNull
 	private final TypingTools tools;
-	@NonNull
-	private final TappedKey tapped;
-	// How far the words reached that went with a tap.
-	private int gone;
-	// The items the strip was scrolled for, null after a tap on a word.
-	@Nullable
-	private List<String> stoodFor;
+	// The items the strip was scrolled for.
+	private List<String> stoodFor = List.of();
 	@Nullable
 	private KeysRow keysRow;
 	@NonNull
@@ -167,9 +157,6 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private Reference reference;
 	@Nullable
 	private NameView.Name name;
-	// The one its button shows.
-	@Nullable
-	private NameView.Name faced;
 	// While a number is tuned the bar stands where the keys are.
 	private boolean covered;
 	private boolean adjusting;
@@ -207,9 +194,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		referenceReplace = extraKeysView.findViewById(R.id.reference_replace);
 		addLibrary = extraKeysView.findViewById(R.id.add_library);
 		semicolon = extraKeysView.findViewById(R.id.insert_semicolon);
-		tapped = new TappedKey((ViewGroup) extraKeysView, editor::document,
-				this::offer);
-		tools = new TypingTools(extraKeysView, tapped);
+		tools = new TypingTools(extraKeysView);
 		nameForm = extraKeysView.findViewById(R.id.name_form);
 		nameForm.setOnClickListener(v -> {
 			if (name != null) {
@@ -249,13 +234,11 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		completions.setLayoutManager(new LinearLayoutManager(
 				activity, RecyclerView.HORIZONTAL, false));
 		completionsAdapter = new CompletionsAdapter((word, typed) -> {
-			type(() -> {
-				if (CompletionsAdapter.TAB.equals(word)) {
-					editor.tab();
-				} else {
-					editor.complete(word, typed);
-				}
-			});
+			if (CompletionsAdapter.TAB.equals(word)) {
+				editor.tab();
+			} else {
+				editor.complete(word, typed);
+			}
 		}, editor, projectMode);
 		completions.setAdapter(completionsAdapter);
 		// A new list's rows are bound before the old ones leave, and
@@ -273,8 +256,19 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			extraKeysView.setBackgroundColor(MaterialColors.getColor(
 					extraKeysView, com.google.android.material.R.attr
 							.colorSurfaceContainer));
-			keysRow = new KeysRow((FittingLinearLayout) extraKeysView,
-					completionsAdapter);
+			KeysLayout row = (KeysLayout) extraKeysView;
+			keysRow = new KeysRow(row, completionsAdapter);
+			row.setSteady();
+			completions.addOnScrollListener(
+					new RecyclerView.OnScrollListener() {
+						@Override
+						public void onScrolled(@NonNull RecyclerView view,
+								int dx, int dy) {
+							if (dx != 0) {
+								row.onKeysScrolled();
+							}
+						}
+					});
 			// What explains stands before the state, not at the edge.
 			((LinearLayout.LayoutParams) signatureView.getLayoutParams())
 					.setMarginEnd(0);
@@ -304,25 +298,6 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			observer.removeOnGlobalFocusChangeListener(this);
 		}
 		tools.closeList();
-	}
-
-	// Words go once one is put in, or a sign behind them: up to there the
-	// strip keeps an empty place, so that a second tap types no sign.
-	private void type(@NonNull Runnable put) {
-		gone = completions.getPaddingLeft();
-		if (!projectMode || !hasWords && !tapped.stays(completions)) {
-			put.run();
-			return;
-		}
-		for (int i = 0; i < completions.getChildCount(); ++i) {
-			View cell = completions.getChildAt(i);
-			int at = completions.getChildAdapterPosition(cell);
-			if (at >= 0 && !CompletionsAdapter.isKey(
-					completionsAdapter.getCurrentList().get(at))) {
-				gone = Math.min(cell.getRight(), completions.getWidth());
-			}
-		}
-		tapped.act(completions, put);
 	}
 
 	/**
@@ -370,26 +345,20 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			keysRow.setSigns(preferences.doesShowInsertTab()
 					? KEYS.size() : KEYS.size() - 1, hasWords);
 		}
-		boolean stays = tapped.stays(completions);
-		// Other words are there at once.
-		boolean first = !items.isEmpty() &&
-				!CompletionsAdapter.isKey(items.get(0));
 		completionsAdapter.submitCompletions(items, typed, () -> {
-			completions.setPadding(stays && !first ? gone : 0, 0, 0, 0);
 			// As words come or go the strip stands at its start, each sign
 			// where it always is; else only the user scrolls it.
-			if (stays ? first : !items.equals(stoodFor)) {
+			if (!items.equals(stoodFor)) {
 				completions.scrollToPosition(0);
 			}
-			stoodFor = stays ? null : items;
+			stoodFor = items;
 		});
 		render();
 	}
 
 	// What stands in the row now, but for how wide it is (KeysRow).
 	private void render() {
-		View kept = kept();
-		boolean refers = reference != null || kept == referenceView;
+		boolean refers = reference != null;
 		referenceView.setVisibility(getVisibility(refers));
 		if (!projectMode) {
 			nameForm.setVisibility(getVisibility(name != null));
@@ -398,60 +367,27 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			completions.setVisibility(getVisibility(name == null));
 			return;
 		}
-		boolean words = hasWords || tapped.stays(completions);
-		tools.show(byName, words || refers);
+		tools.show(byName, hasWords || refers);
 		completions.setVisibility(getVisibility(!refers &&
-				(words || !byName)));
-		stand(referenceView, reference != null, kept);
-		for (View button : new View[]{referenceShow, referenceLookUp,
-				referenceOpen, referenceReplace}) {
-			button.setEnabled(reference != null);
-		}
+				(hasWords || !byName)));
 		// One thing at the end, what the caret needs most first.
-		boolean still = !refers && kept == null;
-		boolean free = still && !tapped.stays(completions);
-		boolean fixes = misses && (free || kept == semicolon);
-		boolean names = !fixes && !hasWords && name != null && (free ||
-				kept == nameAction && faced != null &&
-						looksAlike(name, faced));
-		boolean tunes = !fixes && !names && tunable &&
-				(free || kept == tuneView);
-		boolean calls = still && !fixes && !names && !tunes && !byName &&
+		boolean fixes = !refers && misses;
+		boolean names = !refers && !fixes && !hasWords && name != null;
+		boolean tunes = !refers && !fixes && !names && tunable;
+		boolean calls = !refers && !fixes && !names && !tunes && !byName &&
 				!hasWords && signatureView.getSignature() != null;
-		if (names) {
-			face(name);
-		}
-		stand(semicolon, fixes, kept);
-		stand(nameAction, names && name.act() != null, kept);
+		semicolon.setVisibility(getVisibility(fixes));
+		nameAction.setVisibility(getVisibility(names && name.act() != null));
 		nameForm.setVisibility(getVisibility(names && name.act() == null));
-		stand(tuneView, tunes, kept);
+		tuneView.setVisibility(getVisibility(tunes));
 		signatureView.setVisibility(getVisibility(calls));
-		stand(addLibrary, adds, kept);
+		addLibrary.setVisibility(getVisibility(adds));
 		if (keysRow != null) {
 			keysRow.setInfo(calls ? signatureView
 							: names && name.act() == null ? nameForm : null,
 					calls ? signatureView.getSignature().text()
 							: names ? name.form() : "");
 		}
-	}
-
-	// The one thing that was tapped and keeps its place.
-	@Nullable
-	private View kept() {
-		for (View thing : new View[]{referenceView, nameAction, semicolon,
-				tuneView, addLibrary}) {
-			if (tapped.stays(thing)) {
-				return thing;
-			}
-		}
-		return null;
-	}
-
-	private static void stand(@NonNull View thing, boolean live,
-			@Nullable View kept) {
-		thing.setVisibility(getVisibility(live || thing == kept));
-		thing.setEnabled(live);
-		thing.setAlpha(live ? 1 : TypingTools.PALE);
 	}
 
 	// A hardware keyboard is attached and not hidden, by the device's
@@ -553,32 +489,19 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	public void showName(@Nullable NameView.Name name) {
 		NameView.Name was = this.name;
 		this.name = name;
-		// Every edit and move of the caret comes here.
-		if (projectMode && tapped.follow()) {
-			offer();
-		}
 		if (name == null && was == null) {
 			return;
 		} else if (name != null && was != null && looksAlike(name, was)) {
 			// The same item made again: nothing is drawn again.
-			Runnable act = name.act();
-			onTap(nameAction, act);
+			onTap(nameAction, name.act());
 			return;
 		}
-		if (!projectMode && name != null) {
-			face(name);
-		}
-		render();
-	}
-
-	private void face(@NonNull NameView.Name name) {
-		if (name == faced) {
+		if (name == null) {
+			render();
 			return;
 		}
-		faced = name;
 		nameForm.setForm(name.word(), name.form());
 		nameForm.setContentDescription(name.spoken());
-		Runnable act = name.act();
 		Drawable icon = name.icon() != 0 ? ContextCompat.getDrawable(
 				nameAction.getContext(), name.icon()) : null;
 		if (keysRow != null) {
@@ -590,13 +513,12 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			}
 		}
 		nameAction.setContentDescription(name.actionSpoken());
-		onTap(nameAction, act);
+		onTap(nameAction, name.act());
+		render();
 	}
 
-	private void onTap(@NonNull View button, @Nullable Runnable act) {
-		button.setOnClickListener(act == null ? null : projectMode
-				? v -> tapped.act(v, act)
-				: v -> act.run());
+	private static void onTap(@NonNull View button, @Nullable Runnable act) {
+		button.setOnClickListener(act != null ? v -> act.run() : null);
 	}
 
 	private static boolean looksAlike(@NonNull NameView.Name a,
@@ -691,7 +613,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		}
 	}
 
-	private void bind(@NonNull View button, @Nullable Runnable action,
+	private static void bind(@NonNull View button, @Nullable Runnable action,
 			int spoken, @NonNull String name) {
 		button.setVisibility(getVisibility(action != null));
 		onTap(button, action);

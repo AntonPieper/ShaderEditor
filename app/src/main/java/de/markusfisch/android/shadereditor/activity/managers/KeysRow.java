@@ -157,16 +157,15 @@ final class KeysRow implements FittingLinearLayout.Fit {
 			// Two signs and a half stay beside what explains.
 			int wanted = (int) Math.ceil(info.getPaint().measureText(form)) +
 					info.getPaddingLeft() + info.getPaddingRight();
-			int given = Math.max(0, Math.min(wanted, room -
-					Math.max(key * 5 / 2, middle.getPaddingLeft())));
+			int given = Math.max(0, Math.min(wanted, room - key * 5 / 2));
 			changed |= setWidth(info, given);
 			room -= given;
 		}
 		if (!refers) {
 			adapter.setMaxWidth(Math.max(key, Math.min(widest, room)));
 			int items = adapter.getItemCount();
-			int gap = words ? 0 : StripKeys.halfKey(
-					room - middle.getPaddingLeft(), items * key, key);
+			int gap = words ? 0
+					: StripKeys.halfKey(room, items * key, key);
 			var params = (LinearLayout.LayoutParams) middle.getLayoutParams();
 			if (params.rightMargin != gap) {
 				params.rightMargin = gap;

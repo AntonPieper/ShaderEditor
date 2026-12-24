@@ -10,7 +10,11 @@ import static org.junit.Assert.assertTrue;
 import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -36,6 +40,7 @@ import org.robolectric.annotation.Implements;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -96,6 +101,7 @@ public class TypingRowTest {
 	public final Screens screens = new Screens();
 
 	private ActivityController<MainActivity> screen;
+	private long tapped;
 
 	@After
 	public void end() {
@@ -317,8 +323,6 @@ public class TypingRowTest {
 		settle();
 		assertTrue(code().getDocument().text().toString().contains(
 				"\tfloat a = 1.0;\n"));
-		assertFalse(view(R.id.insert_semicolon).isEnabled());
-		connection().commitText("x", 1);
 		until(() -> !shows(R.id.insert_semicolon));
 	}
 
@@ -373,6 +377,8 @@ public class TypingRowTest {
 		type("s");
 		until(this::words);
 		assertFalse(shows(R.id.named_tools));
+		tapAt(middle(inRow("smoothstep(")));
+		until(() -> shows(R.id.named_tools));
 	}
 
 	// On its side the screen has the least room, with either keyboard.
@@ -536,7 +542,7 @@ public class TypingRowTest {
 		tapAt(at);
 		String done = now();
 		assertTrue(done.contains("1.0;\n"));
-		tapAt(at);
+		tapQuick(at);
 		assertEquals(done, now());
 	}
 
@@ -560,29 +566,145 @@ public class TypingRowTest {
 		assertFalse(moved || all || typed);
 	}
 
-	// Its words go with the tap: their place is empty till the next letter,
-	// and signs behind them stay where they are.
+	// What belongs behind a word is there at once; a quick second tap was
+	// for the word, a slow one is for what stands there.
 	@Test
-	public void aWordOrASignTappedTwiceTypesNoOther() throws Exception {
+	public void aWordTappedTwiceTypesNoOther() throws Exception {
 		start();
-		for (String item : new String[]{"smoothstep(", "sin("}) {
-			type("s");
-			until(() -> inRow(item) != null);
-			int[] at = middle(inRow(item));
+		for (String[] typed : new String[][]{{"s", "smoothstep("},
+				{"s", "sin("}, {"t", "time"}, {"ve", "vec2"}}) {
+			type(typed[0]);
+			until(() -> inRow(typed[1]) != null);
+			int[] at = middle(inRow(typed[1]));
 			tapAt(at);
-			until(() -> !words());
+			until(() -> !words() && inRow("(") != null);
 			String done = now();
-			assertTrue(done, done.contains("\t" + item));
-			tapAt(at);
+			assertTrue(done, done.contains("\t" + typed[1]));
+			assertEquals(typed[1].endsWith("("), shows(R.id.signature));
+			tapQuick(at);
 			assertEquals(done, now());
+			if (!shows(R.id.signature)) {
+				tapAt(at);
+				assertNotEquals(done, now());
+			}
 		}
-		type("smoothst");
-		until(() -> inRow("(") != null && words());
-		int[] at = middle(inRow("("));
-		for (int i = 0; i < 3; ++i) {
+	}
+
+	@Test
+	public void quickTapsOnSignsAreAllTaken() throws Exception {
+		start();
+		type("");
+		until(() -> !words() && inRow("(") != null);
+		String[] signs = {"(", ")", ";"};
+		int[][] at = new int[signs.length][];
+		StringBuilder typed = new StringBuilder("\t");
+		for (int i = 0; i < signs.length; ++i) {
+			at[i] = middle(inRow(signs[i]));
+		}
+		tapAt(at[0]);
+		typed.append(signs[0]);
+		for (int i = 1; i < 9; ++i) {
+			tapQuick(at[i % 3]);
+			typed.append(signs[i % 3]);
+		}
+		assertTrue(now(), now().contains(typed + "\n"));
+		// Also where the user scrolled them to.
+		type("");
+		items().scrollBy(3 * signWidth(), 0);
+		until(() -> inRow("}") != null);
+		int[] scrolled = middle(inRow("}"));
+		tapAt(scrolled);
+		tapQuick(scrolled);
+		assertTrue(now(), now().contains("}}\n"));
+	}
+
+	// With another finger on a key that stays.
+	@Test
+	public void aSecondFingerMeetsNoOtherKeyEither() throws Exception {
+		start();
+		type("s");
+		until(() -> inRow("smoothstep(") != null);
+		int[] at = middle(inRow("smoothstep("));
+		tapAt(at);
+		until(() -> !words() && inRow("(") != null);
+		String done = now();
+		int[] more = middle(R.id.tool_divider);
+		touch(tapped + 80, MotionEvent.ACTION_DOWN, more);
+		touch(tapped + 100, MotionEvent.ACTION_POINTER_DOWN | 1 <<
+				MotionEvent.ACTION_POINTER_INDEX_SHIFT, more, at);
+		touch(tapped + 120, MotionEvent.ACTION_POINTER_UP | 1 <<
+				MotionEvent.ACTION_POINTER_INDEX_SHIFT, more, at);
+		touch(tapped + 140, MotionEvent.ACTION_UP, more);
+		settle();
+		assertEquals(done, now());
+	}
+
+	// Its place goes to the switch and to signs, wherever one taps.
+	@Test
+	public void runTappedTwiceRunsOnceAndLeavesTheCode() throws Exception {
+		start();
+		BarFrame frame = ReflectionHelpers.getField(screen.get(), "frame");
+		BarFrame.Actions actions = ReflectionHelpers.getField(frame,
+				"actions");
+		int[] runs = new int[1];
+		ReflectionHelpers.setField(frame, "actions", Proxy.newProxyInstance(
+				getClass().getClassLoader(),
+				new Class<?>[]{BarFrame.Actions.class},
+				(proxy, method, args) -> {
+					runs[0] += method.getName().equals("run") ? 1 : 0;
+					return method.invoke(actions, args);
+				}));
+		for (int part = 1; part < 8; ++part) {
+			type("");
+			frame.setWaits(true);
+			settle();
+			int[] at = place(R.id.tool_state);
+			at[0] += view(R.id.tool_state).getWidth() * part / 8;
+			at[1] += view(R.id.tool_state).getHeight() / 2;
+			String before = now();
+			runs[0] = 0;
 			tapAt(at);
+			assertTrue(shows(R.id.tool_code) && !shows(R.id.tool_state));
+			tapQuick(at);
+			assertEquals(1, runs[0]);
+			assertEquals(before, now());
+			assertTrue(shows(R.id.main_layout) && shows(R.id.extra_keys));
 		}
-		assertTrue(now(), now().contains("\tsmoothst((("));
+	}
+
+	@Test
+	public void afterAWordTheNextFileHasItsOwnRow() throws Exception {
+		start();
+		type("t");
+		until(() -> inRow("time") != null);
+		tapAt(middle(inRow("time")));
+		tapped("other.frag");
+		until(() -> !words() && inRow("(") != null);
+		assertEquals(0, items().computeHorizontalScrollOffset());
+	}
+
+	// Dictation and a word of the keyboard's own strip come as these.
+	@Test
+	public void whatAKeyboardPutsInAfterAWordLeavesTheRowAtItsStart()
+			throws Exception {
+		start();
+		for (int way = 0; way < 3; ++way) {
+			type("s");
+			until(() -> inRow("smoothstep(") != null);
+			tapAt(middle(inRow("smoothstep(")));
+			InputConnection keyboard = connection();
+			if (way == 0) {
+				keyboard.setComposingText("1", 1);
+				keyboard.setComposingText("1.0 ", 1);
+				keyboard.finishComposingText();
+			} else if (way == 1) {
+				keyboard.commitText("1.0 ", 1);
+			} else {
+				keyboard.setSelection(EMPTY - 2, EMPTY - 2);
+			}
+			until(() -> inRow("(") != null);
+			assertEquals(0, items().computeHorizontalScrollOffset());
+		}
 	}
 
 	// Each sign is where it always is as the words go, whatever was tapped.
@@ -672,23 +794,10 @@ public class TypingRowTest {
 		settle();
 		String done = now();
 		assertTrue(shows(R.id.tool_code));
-		tapAt(at);
+		tapQuick(at);
 		assertEquals(done, now());
 		connection().commitText("x", 1);
 		until(() -> !shows(R.id.insert_semicolon));
-	}
-
-	@Test
-	public void afterRunTheWayToThePictureIsThere() throws Exception {
-		start();
-		type("");
-		BarFrame frame = ReflectionHelpers.getField(screen.get(), "frame");
-		frame.setWaits(true);
-		settle();
-		tapAt(middle(R.id.tool_state));
-		frame.setWaits(false);
-		settle();
-		assertTrue(shows(R.id.tool_code) && !shows(R.id.tool_state));
 	}
 
 	// The caret goes where the name is declared, by the tap itself.
@@ -699,7 +808,7 @@ public class TypingRowTest {
 		int[] at = middle(R.id.name_action);
 		String done = now();
 		tapAt(at);
-		tapAt(at);
+		tapQuick(at);
 		assertEquals(done, now());
 		assertEquals(TEXT.indexOf("glow("),
 				code().getDocument().selection().start());
@@ -744,19 +853,56 @@ public class TypingRowTest {
 		assertFalse(list.isShowing());
 	}
 
-	// No clock runs between the two: an animation would run to its end there
-	// and make the tap a long press.
+	// A tap on what stands there for longer than a double tap takes.
 	private void tapAt(int[] at) {
-		View root = screen.get().getWindow().getDecorView();
-		long now = android.os.SystemClock.uptimeMillis();
-		for (int action : new int[]{0, 1}) {
-			var event = android.view.MotionEvent.obtain(now, now + 20 * action,
-					action, at[0], at[1], 0);
-			root.dispatchTouchEvent(event);
-			event.recycle();
+		int stands = ViewConfiguration.getDoubleTapTimeout();
+		for (frame(); SystemClock.uptimeMillis() - changed() < stands;
+				frame()) {
+			Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+					java.time.Duration.ofMillis(stands));
 		}
+		tap(SystemClock.uptimeMillis(), at);
+	}
+
+	// When a key of the row last changed.
+	private long changed() {
+		List<?> before = ReflectionHelpers.getField(view(R.id.extra_keys),
+				"before");
+		return ReflectionHelpers.getField(before.get(before.size() - 1),
+				"until");
+	}
+
+	// One 100 ms after the last, however far the clock went since.
+	private void tapQuick(int[] at) {
+		tap(tapped + 100, at);
+	}
+
+	// No clock runs between down and up: an animation would run to its end
+	// there and make the tap a long press.
+	private void tap(long time, int[] at) {
+		tapped = time;
+		touch(time, MotionEvent.ACTION_DOWN, at);
+		touch(time + 20, MotionEvent.ACTION_UP, at);
 		settle();
 	}
+
+	private void touch(long time, int action, int[]... fingers) {
+		var ids = new MotionEvent.PointerProperties[fingers.length];
+		var places = new MotionEvent.PointerCoords[fingers.length];
+		for (int i = 0; i < fingers.length; ++i) {
+			ids[i] = new MotionEvent.PointerProperties();
+			ids[i].id = i;
+			places[i] = new MotionEvent.PointerCoords();
+			places[i].x = fingers[i][0];
+			places[i].y = fingers[i][1];
+		}
+		MotionEvent event = MotionEvent.obtain(time, time, action,
+				fingers.length, ids, places, 0, 0, 1, 1, 0, 0,
+				InputDevice.SOURCE_TOUCHSCREEN, 0);
+		screen.get().getWindow().getDecorView().dispatchTouchEvent(event);
+		event.recycle();
+	}
+
 
 	private int[] middle(int id) {
 		return middle(view(id));

@@ -31,15 +31,14 @@ import de.markusfisch.android.shadereditor.R;
  * the screen the things of the list stand in the row by name.
  */
 final class TypingTools {
-	static final float PALE = .38f;
-
 	private final View row;
-	private final TappedKey tapped;
 	private final View undo;
 	private final View more;
 	private final View divider;
 	private final View redo;
 	private final View end;
+	// The last tap on Redo was its last for now: it stays, greyed.
+	private boolean redone;
 	private final View named;
 	private final ViewGroup namedRow;
 	private final View code;
@@ -56,9 +55,8 @@ final class TypingTools {
 	@Nullable
 	private PopupWindow list;
 
-	TypingTools(@NonNull View row, @NonNull TappedKey tapped) {
+	TypingTools(@NonNull View row) {
 		this.row = row;
-		this.tapped = tapped;
 		undo = row.findViewById(R.id.tool_undo);
 		more = row.findViewById(R.id.tool_more);
 		divider = row.findViewById(R.id.tool_divider);
@@ -86,7 +84,11 @@ final class TypingTools {
 			edits.onUndo();
 			showEdits();
 		});
-		redo.setOnClickListener(v -> tapped.act(v, edits::onRedo));
+		redo.setOnClickListener(v -> {
+			edits.onRedo();
+			redone = true;
+			showEdits();
+		});
 	}
 
 	boolean hasCodeFocus() {
@@ -114,11 +116,17 @@ final class TypingTools {
 		showEdits();
 	}
 
+	/** Take that the text is another, by an edit or of another file. */
+	void textChanged() {
+		redone = false;
+		showEdits();
+	}
+
 	/** Show which of Undo and Redo do something now. */
 	void showEdits() {
 		if (edits != null) {
 			undo.setEnabled(edits.canUndo());
-			set(redo, edits.canRedo() || tapped.stays(redo));
+			set(redo, edits.canRedo() || redone);
 			redo.setEnabled(edits.canRedo());
 		}
 	}
