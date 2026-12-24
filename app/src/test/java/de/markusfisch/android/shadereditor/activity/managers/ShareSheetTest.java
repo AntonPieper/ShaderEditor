@@ -186,7 +186,7 @@ public class ShareSheetTest {
 		write("Ink/main.frag", "");
 		write("Ink/notes.txt", "12345");
 		OpenProject[] project = {null};
-		holds.open(projects.libraryKey(), it -> project[0] = it.project());
+		holds.look(projects.libraryKey(), it -> project[0] = it.project());
 		until(() -> project[0] != null);
 		ProjectPath notes = ProjectPath.of("Ink/notes.txt");
 		boolean[] loaded = {false};
