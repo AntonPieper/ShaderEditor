@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Scanner;
 import java.util.Set;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -85,6 +86,10 @@ public final class LibraryScreen implements ShaderScreen {
 	private static final int READ_ONLY_MILLIS = 10000;
 	// Reads which file of the library follows one that went.
 	private final ExecutorService newest =
+			Executors.newSingleThreadExecutor();
+	// Looks at the calls of a library that is compared with its copy. Not
+	// ended with the screen: what it holds is let go once it is done.
+	private static final Executor COMPARING =
 			Executors.newSingleThreadExecutor();
 	@NonNull
 	private final ProjectLinks links;
@@ -661,7 +666,19 @@ public final class LibraryScreen implements ShaderScreen {
 		addingLibrary = new AddingLibrary(new LibraryHost());
 		updatingLibrary = new UpdatingLibrary(new LibraryHost(),
 				(key, looked) -> holds.look(key, opened -> looked.opened(
-						opened.project(), opened.problem())));
+						opened.project(), opened.problem())),
+				new UpdatingLibrary.Threads() {
+					@Override
+					public void work(@NonNull Runnable task) {
+						COMPARING.execute(task);
+					}
+
+					@Override
+					public void main(@NonNull Runnable task) {
+						// Not the screen's, whose tasks go with it.
+						new Handler(Looper.getMainLooper()).post(task);
+					}
+				});
 		libraryPicking = new LibraryPicking(activity, holds, drawer,
 				files::file, addingLibrary);
 		shaderManager.setLibraries((at, name) -> {
@@ -721,6 +738,8 @@ public final class LibraryScreen implements ShaderScreen {
 	@Override
 	public void onRestoreInstanceState(@NonNull Bundle state) {
 		shaderManager.restorePendingImport(state);
+		updateDialogs = UpdatingLibrary.Dialogs.restore(activity, drawer,
+				updatingLibrary, state);
 		steps.restore(state.getBoolean(STEPS_OPEN),
 				restored != null ? restored.key() : null,
 				restored != null ? restored.path() : null);
@@ -767,6 +786,9 @@ public final class LibraryScreen implements ShaderScreen {
 		state.putParcelableArrayList(PAGE_BACK,
 				new ArrayList<>(back.pages()));
 		state.putBoolean(ASKS_IMPORT, importQuestion != null);
+		if (updateDialogs != null) {
+			updateDialogs.save(state);
+		}
 		// What still waits for its file is kept as it is.
 		var left = passesLeft != null
 				? passesLeft
@@ -1803,6 +1825,9 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onCompareLibrary(@NonNull String key,
 							@NonNull String path) {
+						if (updatingLibrary.isBusy()) {
+							return;
+						}
 						updateDialogs = new UpdatingLibrary.Dialogs(activity,
 								drawer, updatingLibrary, key);
 						updatingLibrary.compare(key,

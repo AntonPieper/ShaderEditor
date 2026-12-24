@@ -2234,25 +2234,9 @@ public final class OpenProject {
 			Map<ProjectPath, Text> texts, List<BuiltTrees.Place> places,
 			int anchor, Callback<BuiltTrees.Uses> done) {
 		ProjectPath entry = running;
-		ProjectFiles files = new ProjectFiles() {
-			@Override
-			public Read read(ProjectPath path) {
-				Text text = texts.get(path);
-				return text == null ? folder.files().read(path)
-						: new Content(TextBytes.of(text, Integer.MAX_VALUE),
-								"uses", text);
-			}
-
-			@Override
-			public String noProject() {
-				return folder.files().noProject();
-			}
-
-			@Override
-			public boolean exists(ProjectPath path) {
-				return texts.containsKey(path) || folder.files().exists(path);
-			}
-		};
+		ProjectFiles files = new FilesOver(texts.keySet(), Set.of(), path ->
+				new Content(TextBytes.of(texts.get(path), Integer.MAX_VALUE),
+						"uses", texts.get(path)), folder.files());
 		worker.execute(orElse(() -> {
 			RenderPlan plan = entry == null || folder.texts().isEmpty()
 					? null : Preparation.prepare(files, entry,

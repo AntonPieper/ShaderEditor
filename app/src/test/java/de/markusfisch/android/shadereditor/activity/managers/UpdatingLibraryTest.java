@@ -11,9 +11,9 @@ import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.LinkedBlockingQueue;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -41,7 +41,11 @@ public class UpdatingLibraryTest {
 	private final ProjectPath file = ProjectPath.of("Sunset/lib/glow/glow.glsl");
 	private final ProjectPath manifest = ProjectPath.of(
 			"Sunset/shader-project.json");
-	private final ArrayDeque<Runnable> queue = new ArrayDeque<>();
+	// What the main thread and the queue do, in turn.
+	private final LinkedBlockingQueue<Runnable> queue =
+			new LinkedBlockingQueue<>();
+	private int working;
+	private Runnable cancel;
 	private final List<String> told = new ArrayList<>();
 	private ProjectOnDisk disk;
 	private File root;
@@ -53,8 +57,13 @@ public class UpdatingLibraryTest {
 
 	private final UpdatingLibrary.Asker asker = new UpdatingLibrary.Asker() {
 		@Override
-		public boolean alive() {
-			return true;
+		public void compares(ProjectPath of, ProjectPath library,
+				Runnable end) {
+			cancel = end;
+		}
+
+		@Override
+		public void ended() {
 		}
 
 		@Override
@@ -118,6 +127,7 @@ public class UpdatingLibraryTest {
 						: message == R.string.library_same ? "same "
 						: message == R.string.library_not_put_back
 								? "not undone "
+						: message == R.string.library_half ? "half "
 						: message == R.string.library_not_updated
 								? "not updated " : "cannot compare ") + args[0]);
 				undo = action != null ? action : undo;
@@ -125,16 +135,35 @@ public class UpdatingLibraryTest {
 		}, (key, looked) -> {
 			++held;
 			looked.opened(disk.project, null);
+		}, new UpdatingLibrary.Threads() {
+			@Override
+			public void work(Runnable task) {
+				++working;
+				new Thread(() -> {
+					task.run();
+					queue.add(() -> --working);
+				}).start();
+			}
+
+			@Override
+			public void main(Runnable task) {
+				queue.add(task);
+			}
 		});
 	}
 
 	private void run() {
 		disk.settle();
-		while (!queue.isEmpty()) {
-			queue.remove().run();
+		while (!queue.isEmpty() || working > 0) {
+			try {
+				queue.take().run();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
 			disk.settle();
 		}
 		assertEquals("holds left", 0, held);
+		assertFalse(updating.isBusy());
 	}
 
 	private void compare() {
@@ -225,11 +254,45 @@ public class UpdatingLibraryTest {
 		run();
 		assertEquals(List.of("where Sunset/lib/glow glow",
 				"cannot compare glow", "show Sunset"), told);
+		// Not while nothing is chosen: the folder may be a wrong one.
+		assertEquals(MANIFEST, load(manifest).text().toString());
+		chosen.apply(compared.put(), false);
+		run();
 		assertEquals(MANIFEST.replace("../glow", "../light"),
-				disk.project.document(manifest).text().toString());
+				load(manifest).text().toString());
+		undo.run();
+		run();
+		assertEquals(MANIFEST, load(manifest).text().toString());
+		chosen.apply(compared.take(), false);
+		run();
 		// From its text, saved or not.
 		compare();
-		assertEquals("show Sunset", told.get(told.size() - 1));
+		assertEquals("same glow", told.get(told.size() - 1));
+	}
+
+	@Test
+	public void aMovedLibraryThatIsTheSameIsNamedAtOnce() throws Exception {
+		disk.write("glow/glow.glsl", OLD);
+		assertTrue(new File(root, "glow").renameTo(new File(root, "light")));
+		updating.compare("key", copy, "key", "light", asker);
+		run();
+		assertEquals(List.of("same glow"), told);
+		assertEquals(MANIFEST.replace("../glow", "../light"),
+				load(manifest).text().toString());
+	}
+
+	// What others ask of the queue is done while calls are looked at, and
+	// Cancel ends that without a word.
+	@Test
+	public void cancelEndsItAndTheQueueIsFree() {
+		updating.compare("key", copy, asker);
+		assertTrue(updating.isBusy());
+		cancel.run();
+		run();
+		assertEquals(List.of(), told);
+		assertFalse(updating.isBusy());
+		compare();
+		assertEquals(List.of("show Sunset"), told);
 	}
 
 	@Test

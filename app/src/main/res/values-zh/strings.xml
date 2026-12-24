@@ -1010,6 +1010,10 @@
 	<string name="library_not_updated">%1$s 保持原样：%2$s</string>
 	<string name="library_updated">已更新 %1$s</string>
 	<string name="library_not_put_back">未撤消，之后已更改：%1$s</string>
+	<string name="library_cut_off">更新或撤消中途中断，部分文件是旧的，部分是新的。</string>
+	<string name="library_call_twice">你已有 %1$s，而它在 %2$s 中是新增的</string>
+	<string name="library_comparing">正在比较 %1$s…</string>
+	<string name="library_half">%1$s 只更改了一部分：%2$s</string>
 	<string name="nav_update">有更新</string>
 	<string name="nav_updated">“%1$s”已更新</string>
 	<string name="nav_previous_version">上一版本</string>

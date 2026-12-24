@@ -1119,6 +1119,10 @@
 	<string name="library_not_updated">%1$s остаётся как есть: %2$s</string>
 	<string name="library_updated">%1$s: обновлено</string>
 	<string name="library_not_put_back">Не отменено, с тех пор изменено: %1$s</string>
+	<string name="library_cut_off">Обновление или его отмена прервались на полпути: часть файлов старая, часть новая.</string>
+	<string name="library_call_twice">%1$s есть и у вас, а в %2$s это имя новое</string>
+	<string name="library_comparing">Сравнение: %1$s…</string>
+	<string name="library_half">%1$s: изменено частично: %2$s</string>
 	<string name="nav_update">Обновление</string>
 	<string name="nav_updated">%1$s: обновлено</string>
 	<string name="nav_previous_version">Прошлая версия</string>

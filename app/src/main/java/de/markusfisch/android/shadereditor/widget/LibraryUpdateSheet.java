@@ -3,10 +3,8 @@ package de.markusfisch.android.shadereditor.widget;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.text.SpannableStringBuilder;
-import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.format.DateUtils;
-import android.text.style.RelativeSizeSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -15,11 +13,9 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
+import androidx.core.content.ContextCompat;
+import androidx.core.widget.TextViewCompat;
 
-import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.checkbox.MaterialCheckBox;
 
@@ -82,14 +78,17 @@ public final class LibraryUpdateSheet {
 		choice(take, compared.take(), context.getString(R.string.library_take,
 				name, project));
 		LibraryUpdate.Side later = compared.later();
+		choose(null);
+		// Also when the sheet comes back with what was checked.
+		put.setOnCheckedChangeListener((button, checked) ->
+				choose(checked ? compared.put() : side));
+		take.setOnCheckedChangeListener((button, checked) ->
+				choose(checked ? compared.take() : side));
 		put.setChecked(later == compared.put());
 		take.setChecked(later == compared.take());
-		put.setOnClickListener(v -> choose(compared.put()));
-		take.setOnClickListener(v -> choose(compared.take()));
-		choose(later);
-		BottomSheetDialog dialog = new BottomSheetDialog(context);
-		view.findViewById(R.id.library_cancel).setOnClickListener(v ->
-				dialog.dismiss());
+		view.findViewById(R.id.library_cut).setVisibility(compared.cut()
+				? View.VISIBLE : View.GONE);
+		BottomSheetDialog dialog = LibrarySheet.dialog(context, view, title);
 		view.findViewById(R.id.library_apply).setOnClickListener(v -> {
 			// A second tap comes after the sheet was answered.
 			if (dialog.isShowing() && side != null) {
@@ -98,19 +97,6 @@ public final class LibraryUpdateSheet {
 						R.id.library_keep)).isChecked());
 			}
 		});
-		View inside = view.findViewById(R.id.library_content);
-		int bottom = inside.getPaddingBottom();
-		ViewCompat.setOnApplyWindowInsetsListener(inside, (v, insets) -> {
-			Insets bars = insets.getInsets(
-					WindowInsetsCompat.Type.navigationBars());
-			v.setPadding(v.getPaddingLeft(), v.getPaddingTop(),
-					v.getPaddingRight(), bottom + bars.bottom);
-			return insets;
-		});
-		dialog.setTitle(title);
-		dialog.setContentView(view);
-		dialog.getBehavior().setSkipCollapsed(true);
-		dialog.getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
 		dialog.show();
 		return dialog;
 	}
@@ -154,6 +140,10 @@ public final class LibraryUpdateSheet {
 						name, call.to());
 				case CHANGED -> context.getString(
 						R.string.library_call_changed, name);
+				case TWICE -> context.getString(R.string.library_call_twice,
+						name, call.to());
+				case UNKNOWN -> context.getString(R.string.library_unread,
+						name);
 				case FITS -> name;
 			};
 			boolean fits = call.fate() == LibraryCalls.Fate.FITS;
@@ -209,7 +199,7 @@ public final class LibraryUpdateSheet {
 	}
 
 	@NonNull
-	private static String shown(@NonNull ProjectPath path) {
+	public static String shown(@NonNull ProjectPath path) {
 		return path.toString().replace("/", " / ");
 	}
 
@@ -219,17 +209,17 @@ public final class LibraryUpdateSheet {
 				R.layout.row_library_update, rows, false);
 		row.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
 		row.setText(text);
+		if (icon == R.drawable.ic_warning) {
+			TextViewCompat.setCompoundDrawableTintList(row,
+					ContextCompat.getColorStateList(context,
+							R.color.se_warning));
+		}
 		rows.addView(row);
 	}
 
-	// A line, and what is said of it below in smaller print.
 	@NonNull
 	private static CharSequence lines(@NonNull String text,
 			@NonNull String below) {
-		SpannableStringBuilder lines = new SpannableStringBuilder(text);
-		lines.append('\n').append(below);
-		lines.setSpan(new RelativeSizeSpan(.85f), text.length() + 1,
-				lines.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-		return lines;
+		return LibrarySheet.lines(new SpannableStringBuilder(), text, below);
 	}
 }

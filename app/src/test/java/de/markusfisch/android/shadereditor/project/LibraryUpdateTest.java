@@ -72,11 +72,16 @@ public class LibraryUpdateTest {
 
 	private LibraryUpdate.Compared compare(ProjectPath library)
 			throws Exception {
+		return compare(library, () -> true);
+	}
+
+	private LibraryUpdate.Compared compare(ProjectPath library,
+			OpenProject.Wanted wanted) throws Exception {
 		OpenProject.FolderTexts[] texts = {null};
 		disk.project.folderTexts(() -> true, read -> texts[0] = read);
 		disk.settle();
-		return LibraryUpdate.compare(files(), texts[0], BuiltinNames.ALL,
-				COPY, library, NOW);
+		return LibraryUpdate.compare(files(), texts[0], COPY, library, NOW)
+				.looked(texts[0], texts[0].files(), BuiltinNames.ALL, wanted);
 	}
 
 	private LibraryUpdate.Compared compare() throws Exception {
@@ -177,9 +182,6 @@ public class LibraryUpdateTest {
 				"float glow(in vec2 at, float size) { return size; }\n",
 				"float glow(highp vec2 p, float r);\n" + GLOW,
 				"float glow(vec3 p, float r) { return r; }\n" + GLOW,
-				"#define glow(p, r) (r / length(p))\n",
-				"float mist(vec2 p, float r) { return r; }\n" +
-						"#define glow mist\n",
 		};
 		for (String one : news) {
 			open(shader("float g = glow(vec2(1.0), 1.0);"), GLOW, one);
@@ -399,8 +401,8 @@ public class LibraryUpdateTest {
 				assertEquals(before, all());
 			}
 		}
-		// Two kept, one changed, one new, one gone.
-		assertEquals(6, changes);
+		// The mark twice, two kept, one changed, one new, one gone.
+		assertEquals(8, changes);
 	}
 
 	private ProjectStore failing(int[] left) {
@@ -489,5 +491,299 @@ public class LibraryUpdateTest {
 		LibraryUpdate.apply(files(), compare().take(), true);
 		assertArrayEquals(bytes, Files.readAllBytes(
 				new File(root, "Sunset/lib/glow/ramp.png").toPath()));
+	}
+
+	// Each read of the storage in turn fails, once: nothing is lost, and
+	// what Undo cannot put back it says.
+	@Test
+	public void aReadThatFailsLosesNoFile() throws Exception {
+		boolean failed = true;
+		for (int n = 0; failed; ++n) {
+			open(shader(""), GLOW, GLOW + FOG);
+			put("Sunset/lib/glow/old.glsl", "float mine;\n");
+			Map<String, String> before = all();
+			LibraryUpdate.Side take = compare().take();
+			int[] left = {n};
+			ProjectStore store = store((name, call) ->
+					name.equals("read") && left[0]-- == 0
+							? new ProjectFiles.Failed("I/O error") : call.run());
+			try {
+				assertNull(LibraryUpdate.apply(store, take, false)
+						.takeBack(files()));
+				failed = left[0] < 0;
+			} catch (LibraryAdding.Refused e) {
+				assertTrue(e.getMessage(), e.getMessage().contains("I/O error"));
+			}
+			assertEquals("read " + n, before, all());
+			assertTrue("ends", n < 40);
+		}
+	}
+
+	private interface Call {
+		Object run() throws Exception;
+	}
+
+	private interface Instead {
+		Object of(String name, Call call) throws Exception;
+	}
+
+	private ProjectStore store(Instead instead) {
+		DirectoryProjectFiles files = files();
+		return (ProjectStore) java.lang.reflect.Proxy.newProxyInstance(
+				getClass().getClassLoader(), new Class<?>[]{ProjectStore.class},
+				(proxy, method, arguments) -> instead.of(method.getName(),
+						() -> method.invoke(files, arguments)));
+	}
+
+	private static final class Killed extends Error {
+	}
+
+	// A store that ends the app at the change after left more of them.
+	private ProjectStore dying(int left) {
+		int[] changes = {left};
+		return store((name, call) -> {
+			if ((name.equals("write") || name.equals("delete")) &&
+					changes[0]-- <= 0) {
+				throw new Killed();
+			}
+			return call.run();
+		});
+	}
+
+	// Whatever was written, the way that was cut off is chosen again, the
+	// old files are kept once, and nothing tells of it afterwards.
+	@Test
+	public void whatWasCutOffIsFinishedTheSameWay() throws Exception {
+		for (boolean keep : new boolean[]{true, false}) {
+			for (boolean put : new boolean[]{false, true}) {
+				boolean killed = true;
+				for (int n = 0; killed; ++n) {
+					open(shader(""), GLOW + "// one\n", GLOW + FOG);
+					put("Sunset/lib/glow/a.glsl", "float a;\n");
+					put("glow/a.glsl", "float b;\n");
+					date("Sunset/lib/glow/a.glsl", put ? 1000 : 2_000_000);
+					date("Sunset/lib/glow/glow.glsl", put ? 1000 : 2_000_000);
+					String old = put ? GLOW + FOG : GLOW + "// one\n";
+					LibraryUpdate.Compared compared = compare();
+					assertFalse(compared.cut());
+					try {
+						LibraryUpdate.apply(dying(n), put ? compared.put()
+								: compared.take(), keep);
+						killed = false;
+					} catch (Killed e) {
+						compared = compare();
+						if (n > 0) {
+							String at = "keep " + keep + " put " + put + " " + n;
+							assertEquals(at, !compared.same(), compared.cut());
+							if (!compared.same()) {
+								LibraryUpdate.Side side = put ? compared.put()
+										: compared.take();
+								assertSame(at, side, compared.later());
+								LibraryUpdate.apply(files(), side, keep);
+							}
+							assertTrue(at, compare().same());
+							assertFalse(at, compare().cut());
+						}
+					}
+					if (keep && (n > 0 || !killed)) {
+						String kept = put ? "glow 2" : "Sunset/lib/glow 2";
+						assertEquals(old, all().get(kept + "/glow.glsl"));
+						assertFalse(all().containsKey(
+								kept.replace('2', '3') + "/"));
+					}
+				}
+			}
+		}
+	}
+
+	// Half taken back, neither way is the right one.
+	@Test
+	public void anUndoThatWasCutOffChoosesNone() throws Exception {
+		open(shader(""), GLOW, GLOW + FOG);
+		put("glow/a.glsl", "float b;\n");
+		LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
+				compare().take(), false);
+		try {
+			applied.takeBack(dying(2));
+			fail("not killed");
+		} catch (Killed e) {
+			assertTrue(compare().cut());
+			assertNull(compare().later());
+		}
+	}
+
+	private void assertTake(String shader, String was, String is,
+			String... told) throws Exception {
+		open(shader, was, is);
+		assertEquals(is, List.of(told), calls(compare().take()));
+	}
+
+	@Test
+	public void whatIsNotKnownToFitIsNotSaidToFit() throws Exception {
+		String unknown = "UNKNOWN %s {Sunset/main.frag=[3]}";
+		assertTake("#include <glow/glow.glsl>\n#define G(p) glow(p, 1.0)\n" +
+				"void main() { G(vec2(1.0)); }\n", GLOW,
+				"float glow(vec2 p) { return 1.0; }\n",
+				"CHANGED glow() {Sunset/main.frag=[2]}");
+		assertTake(shader("float a = K(2.0);"), "#define K(x) x\n",
+				"#define K 1.0\n", "CHANGED K() {Sunset/main.frag=[3]}");
+		assertTake(shader("float a = K;"), "#define K 1.0\n",
+				"#define K(x) x\n", "CHANGED K {Sunset/main.frag=[3]}");
+		assertTake(shader("float a = K(2.0);"), "#define K(x) x\n",
+				"#define K(x) vec2(x)\n", String.format(unknown, "K()"));
+		assertTake(shader("float a = K;"), "#define K 1.0\n",
+				"#define K vec2(1.0)\n", String.format(unknown, "K"));
+		for (String is : new String[]{"const float k = 1.0;\n",
+				"uniform float k;\n"}) {
+			assertTake(shader("k = 2.0;"), "float k = 1.0;\n", is,
+					String.format(unknown, "k"));
+		}
+		assertTake(shader("float a[N];"), "const int N = 4;\n",
+				"int N = 4;\n", String.format(unknown, "N"));
+		assertTake(shader("float a = t[3];"), "float t[4];\n",
+				"float t[2];\n", "CHANGED t {Sunset/main.frag=[3]}");
+		assertTake(shader("float a[4]; f(a);"),
+				"float f(float a[4]) { return a[0]; }\n",
+				"float f(float a[8]) { return a[0]; }\n",
+				"CHANGED f() {Sunset/main.frag=[3]}");
+		String call = shader("float g = glow(vec2(1.0), 1.0);");
+		assertTake(call, GLOW, "#define glow(p, r) (r / length(p))\n",
+				String.format(unknown, "glow()"));
+		assertTake(call, GLOW, "float mist(vec2 p, float r) { return r; }\n" +
+				"#define glow mist\n", String.format(unknown, "glow()"));
+		// By name: what it stands for may be another number now.
+		assertTake(shader("float a = t[3];"),
+				"#define N 4\nfloat t[N];\n", "#define N 2\nfloat t[N];\n",
+				String.format(unknown, "t"));
+	}
+
+	@Test
+	public void whatIsKnownToFitStillFits() throws Exception {
+		String fits = "FITS %s {Sunset/main.frag=[3]}";
+		assertTake(shader("float a = K;"), "#define K 1.0\n",
+				"#define K 2.5\n", String.format(fits, "K"));
+		assertTake(shader("int a = N;"), "const int N = 4;\n",
+				"const highp int N = 8;\n", String.format(fits, "N"));
+		assertTake(shader("float a[4]; f(a);"),
+				"float f(float a[4]) { return a[0]; }\n",
+				"float f(in float b[4]) { return b[1]; }\n",
+				String.format(fits, "f()"));
+		// Bodies are left out when shaders are read: with braces in
+		// comments, on one line and around a directive.
+		assertTake(shader("float a = h(1.0) + g(1.0);"),
+				"float h(float x) { // {\n\tif (x > 1.0) {\n\t\treturn 1.0;" +
+						"\n\t}\n\treturn x;\n}\n",
+				"float h(float x)\n{\n/* } */\n#define TWO 2.0\n" +
+						"\treturn TWO;\n}\n" +
+						"float g(float x) { return x; }\n",
+				"FITS h() {Sunset/main.frag=[3]}");
+	}
+
+	@Test
+	public void aNewNameThatIsOnesOwnIsTold() throws Exception {
+		String mine = "#include <glow/glow.glsl>\n" +
+				"float mine(float x) { return x; }\nvoid main() { mine(1.0); }\n";
+		String twice = "TWICE mine() glow.glsl {Sunset/main.frag=[2]}";
+		assertTake(mine, GLOW, GLOW + "float mine(float y) { return y; }\n",
+				twice);
+		assertTake(mine, GLOW, GLOW + "#define mine(x) 2.0\n", twice);
+		assertTake("#include <glow/glow.glsl>\nconst float PI = 3.0;\n" +
+				"void main() { float a = PI; }\n", GLOW,
+				"#define PI 3.14\n" + GLOW,
+				"TWICE PI glow.glsl {Sunset/main.frag=[2]}");
+		// Another form, a name in a function, and one asked for first.
+		assertTake(mine, GLOW, GLOW + "float mine(vec2 y) { return y.x; }\n");
+		assertTake("#include <glow/glow.glsl>\n" +
+				"void main() { float mine = 1.0; }\n", GLOW,
+				GLOW + "float mine;\n");
+		assertTake("#include <glow/glow.glsl>\n#ifndef PI\n" +
+				"#define PI 3.0\n#endif\nvoid main() { float a = PI; }\n",
+				GLOW, "#define PI 3.14\n" + GLOW);
+	}
+
+	// No shader includes them, so nothing says what their names mean.
+	@Test
+	public void aFileNobodyIncludesCouldNotBeChecked() throws Exception {
+		open(shader(""), GLOW, GLOW + FOG);
+		put("Sunset/helper.glsl", "float h() { return glow(vec2(1.0), 1.0); }\n");
+		put("Sunset/other.glsl", "// glow\nfloat other;\n");
+		put("helper.glsl", "float h() { return glow(vec2(1.0), 1.0); }\n");
+		put("far.glsl", "#include \"Sunset/lib/glow/glow.glsl\"\n");
+		put("Sunset/used.glsl", "float u() { return glow(vec2(1.0), 1.0); }\n");
+		put("Sunset/main.frag", "#include <glow/glow.glsl>\n" +
+				"#include \"used.glsl\"\nvoid main() { u(); }\n");
+		LibraryUpdate.Side take = compare().take();
+		assertEquals(List.of("Sunset/helper.glsl", "far.glsl"),
+				take.calls().unread());
+		assertEquals(List.of("FITS glow() {Sunset/used.glsl=[1]}"),
+				calls(take));
+	}
+
+	// Where the storage takes both names for one folder, too.
+	@Test
+	public void aFolderInOtherCaseIsReplaced() throws Exception {
+		open(shader(""), GLOW, GLOW);
+		put("Sunset/lib/glow/Noise/a.glsl", "float n;\n");
+		put("Sunset/lib/glow/Noise/gone.glsl", "float gone;\n");
+		put("glow/noise/a.glsl", "float n;\n");
+		Map<String, String> before = all();
+		LibraryUpdate.Applied applied = LibraryUpdate.apply(files(),
+				compare().take(), false);
+		assertTrue(compare().same());
+		assertTrue(all().containsKey("Sunset/lib/glow/noise/a.glsl"));
+		assertNull(applied.takeBack(files()));
+		assertEquals(before, all());
+	}
+
+	@Test
+	public void whatCannotBePutBackIsNotSaidToBeAsItWas() throws Exception {
+		open(shader(""), GLOW, GLOW + FOG);
+		put("glow/a.glsl", "float b;\n");
+		LibraryUpdate.Side take = compare().take();
+		int[] changes = {2};
+		ProjectStore full = store((name, call) ->
+				(name.equals("write") || name.equals("delete")) &&
+						changes[0]-- <= 0
+						? new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
+								"full") : call.run());
+		try {
+			LibraryUpdate.apply(full, take, false);
+			fail("done");
+		} catch (LibraryUpdate.Half e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("full"));
+		}
+		assertTrue(compare().cut());
+	}
+
+	@Test
+	public void withoutMemoryAllIsPutBack() throws Exception {
+		open(shader(""), GLOW, GLOW + FOG);
+		put("glow/a.glsl", "float b;\n");
+		Map<String, String> before = all();
+		LibraryUpdate.Side take = compare().take();
+		int[] writes = {2};
+		try {
+			LibraryUpdate.apply(store((name, call) -> {
+				if (name.equals("write") && writes[0]-- == 0) {
+					throw new OutOfMemoryError();
+				}
+				return call.run();
+			}), take, false);
+			fail("done");
+		} catch (LibraryAdding.Refused e) {
+			assertTrue(e.getMessage(), e.getMessage().contains(
+					ProjectFiles.NO_MEMORY));
+		}
+		assertEquals(before, all());
+	}
+
+	// Nothing more is read, and nothing told, once it is not wanted.
+	@Test
+	public void lookingEndsBetweenTwoShaders() throws Exception {
+		open(shader("glow(vec2(1.0), 1.0);"), GLOW, GLOW + FOG);
+		put("Sunset/two.frag", shader("glow(vec2(1.0), 1.0);"));
+		int[] asked = {0};
+		assertNull(compare(null, () -> ++asked[0] < 2));
+		assertEquals(2, asked[0]);
 	}
 }
