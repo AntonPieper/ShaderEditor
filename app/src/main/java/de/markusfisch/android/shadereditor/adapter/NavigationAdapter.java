@@ -1153,7 +1153,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? place != null && row.kind() == Row.Kind.FOLDER
 							? R.drawable.tile_picture_in_folder
 							: R.drawable.picture_placeholder
-					: place != null
+					: place != null && row.kind() != Row.Kind.FOLDER
 							? R.drawable.picture_empty_frame
 							: 0);
 			this.picture.setScaleType(isIcon

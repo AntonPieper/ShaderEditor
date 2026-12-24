@@ -104,10 +104,10 @@ public class ReadingTest {
 			assertEquals(names, names(Reading.started().listed(other)
 					.rows(ROOT, "Show more", "%1$d of %2$d", order)));
 		}
-		assertEquals(List.of("big", "images", "many", "A.frag", "b.frag"),
+		assertEquals(List.of("big", "many", "A.frag", "b.frag", "images"),
 				names(Reading.started().listed(one).rows(ROOT, "Show more",
 						"%1$d of %2$d", Order.CHANGED)));
-		assertEquals(List.of("big", "images", "many", "A.frag", "b.frag"),
+		assertEquals(List.of("A.frag", "b.frag", "big", "images", "many"),
 				names(Reading.started().listed(one).rows(ROOT, "Show more",
 						"%1$d of %2$d", Order.BY_NAME)));
 	}

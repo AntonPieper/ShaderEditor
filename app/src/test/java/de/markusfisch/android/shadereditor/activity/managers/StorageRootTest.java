@@ -132,8 +132,8 @@ public class StorageRootTest {
 		assertTrue(sections.get(0).listed());
 		assertEquals(Listing.Section.LINE, sections.get(1).heading());
 		assertTrue(sections.get(1).ordered());
-		assertEquals(List.of("a.frag", "aurora", "wave.frag", "Sketches",
-				"main.frag", "notes.md"), names(sections.get(1).rows()));
+		assertEquals(List.of("a.frag", "aurora", "wave.frag", "main.frag",
+				"Sketches", "notes.md"), names(sections.get(1).rows()));
 	}
 
 	// Past the page shown, one waits there as any folder does.

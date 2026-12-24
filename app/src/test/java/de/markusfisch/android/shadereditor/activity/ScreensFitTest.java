@@ -315,7 +315,8 @@ public class ScreensFitTest {
 		drawer();
 		tapView(await(() -> listed(v -> {
 			String said = String.valueOf(v.getContentDescription());
-			return said.contains("Sunset") && said.contains("3");
+			return said.contains("Sunset") &&
+					said.contains(string(R.string.nav_today));
 		})));
 	}
 
