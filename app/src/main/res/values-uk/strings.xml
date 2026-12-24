@@ -1244,6 +1244,8 @@
 	<string name="state_device">Цей пристрій не може скопіювати текстури, які пам’ятає цей шейдер.</string>
 	<string name="state_other_shader">Цей стан від іншого шейдера або від іншої версії цього: вони різняться в %1$s.</string>
 	<string name="state_other_target">Цей стан не підходить: %1$s під час збереження — %2$s, а зараз — %3$s.</string>
+	<string name="state_saved_upright">%s: збережено, коли телефон був у вертикальному положенні. Поверніть його вертикально, щоб відкрити.</string>
+	<string name="state_saved_sideways">%s: збережено, коли телефон був у горизонтальному положенні. Поверніть його горизонтально, щоб відкрити.</string>
 	<string name="state_overtaken">Перш ніж цей стан, було відкрито щось інше.</string>
 	<string name="state_no_shader">Цей шейдер не запускається, тому стан не можна відкрити.</string>
 	<string name="state_started_anew">Цей пристрій не зміг відновити стан. Шейдер почався заново.</string>

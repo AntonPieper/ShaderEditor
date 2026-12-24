@@ -22,6 +22,10 @@ public final class StateRefused extends Exception {
 	private final Object[] args;
 	// Whether the size that comes next may take it.
 	boolean bySize;
+	// Where only the picture is the other way round: what says so, with the
+	// name of the state. Else 0.
+	@StringRes
+	private int turn;
 
 	private StateRefused(@StringRes int title, @StringRes int text,
 			Object... args) {
@@ -47,6 +51,11 @@ public final class StateRefused extends Exception {
 	@StringRes
 	public int title() {
 		return title;
+	}
+
+	@StringRes
+	public int turn() {
+		return turn;
 	}
 
 	// The file is of no use to anybody.
@@ -158,6 +167,15 @@ public final class StateRefused extends Exception {
 						was.levels()),
 				target(is.size(), is.read(), is.formats(), is.levels()));
 		refused.bySize = follows && !was.size().equals(is.size());
+		int then = was.size().width() - was.size().height();
+		int now = is.size().width() - is.size().height();
+		if (follows && Integer.signum(then) * Integer.signum(now) < 0 &&
+				was.formats().equals(is.formats()) &&
+				was.locations() == is.read() &&
+				was.levels() == is.levels()) {
+			refused.turn = then < 0 ? R.string.state_saved_upright
+					: R.string.state_saved_sideways;
+		}
 		return refused;
 	}
 
