@@ -10,14 +10,15 @@
 #ifndef LIB_DIGITS_GLSL
 #define LIB_DIGITS_GLSL
 
-// The distance to the line from a to b.
+/// The distance from `p` to the line from `a` to `b`, two different points.
 float sdLine(vec2 p, vec2 a, vec2 b) {
 	vec2 d = b - a;
 	return distance(p, a + d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0));
 }
 
-// The distance to a part of a circle: half an opening of `open` degrees
-// to each side of the direction `mid`, 0 to the right, 90 up.
+/// The distance from `p` to an arc of a circle of radius `r` around 0,0.
+/// @param mid the direction of the arc's middle in degrees: 0 right, 90 up
+/// @param open degrees to each side of `mid`; from 180 on the circle is whole
 float sdArc(vec2 p, float r, float mid, float open) {
 	vec2 m = vec2(cos(radians(mid)), sin(radians(mid)));
 	vec2 e = vec2(cos(radians(open)), sin(radians(open)));
@@ -26,7 +27,9 @@ float sdArc(vec2 p, float r, float mid, float open) {
 		? distance(q, r * e) : abs(length(q) - r);
 }
 
-// Glyphs 0..9, then A..F as 10..15, 16 is '#', 17 is '-'.
+/// The distance from `p` to the strokes of one glyph, 1 high and at most 0.6
+/// wide, its centre at 0,0.
+/// @param glyph 0..9, 10..15 for A..F, 16 for `#`, 17 for `-`
 float sdGlyph(vec2 p, float glyph) {
 	int g = int(glyph + 0.5);
 	if (g == 9) { p = -p; g = 6; } // a 6 on its head
@@ -75,7 +78,7 @@ float sdGlyph(vec2 p, float glyph) {
 	return g == 14 ? min(d, sdLine(p, vec2(-0.26, -0.5), vec2(0.26, -0.5))) : d;
 }
 
-// How many digits stand before the point: 1 for 0.5, 3 for 120.
+/// How many digits stand before the point, 1 to 6: 1 for 0.5, 3 for 120.
 float wholeDigits(float value) {
 	float n = 1.0;
 	for (int i = 0; i < 5; ++i) {
@@ -84,8 +87,9 @@ float wholeDigits(float value) {
 	return n;
 }
 
-// The distance to a number with `decimals` digits after the point, the
-// middle of its digits at 0,0. Up to six digits in all are exact.
+/// The distance from `p` to `value`, rounded to `decimals` digits after the
+/// point, the middle of its digits at 0,0; a minus sign stands left of them.
+/// Up to six digits in all are exact.
 float sdNumber(vec2 p, float value, int decimals) {
 	float after = float(decimals);
 	float unit = floor(pow(10.0, after) + 0.5);
