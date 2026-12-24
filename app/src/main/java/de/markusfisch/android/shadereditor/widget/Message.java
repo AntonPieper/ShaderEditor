@@ -22,30 +22,62 @@ import de.markusfisch.android.shadereditor.R;
  * Reports the result of what the user did in a screen of the app: a
  * snackbar at the bottom, above the drawer's buttons, the extra keys
  * or the navigation bar.
- * One that is {@link #hold held} is replaced by no other until the user
- * does something: what comes by itself before that is not told.
+ * One that offers to undo or do something is {@link #hold held}: until
+ * the user does something it is replaced by no other, and what a build
+ * reports waits {@link #after} it even then.
  */
 public final class Message {
+	// Long enough to be read, and to see what it did.
+	private static final int HOLD_MILLIS = 10_000;
+
 	// Weakly, as what its action holds is to go with it.
 	private static WeakReference<Snackbar> held = new WeakReference<>(null);
+	// The user did something since.
+	private static boolean letGo;
+	// What waits for the messages before it to go, or null.
+	@Nullable
+	private static Runnable waits;
 
 	private Message() {
 	}
 
-	/** Show bar, and no other by itself until it goes or the user acts. */
+	/**
+	 * Show bar, which has an action, for ten seconds, and no other by
+	 * itself until it goes or the user acts.
+	 */
 	public static void hold(@NonNull Snackbar bar) {
 		held = new WeakReference<>(bar);
-		bar.show();
+		letGo = false;
+		bar.setDuration(HOLD_MILLIS).show();
 	}
 
 	public static boolean isHeld() {
+		return !letGo && stands();
+	}
+
+	private static boolean stands() {
 		Snackbar bar = held.get();
 		return bar != null && bar.isShownOrQueued();
 	}
 
+	/**
+	 * Run tell, which tells what a build reported if that still holds, now
+	 * or once the held message and those that follow it are gone; only the
+	 * last one waits. It is dropped when an action is taken: what that
+	 * changes is built and reported anew.
+	 */
+	public static void after(@NonNull Runnable tell) {
+		if (stands()) {
+			waits = tell;
+		} else {
+			waits = null;
+			tell.run();
+		}
+	}
+
 	/** The user did something: what follows may answer that. */
 	public static void letGo() {
-		held.clear();
+		letGo = true;
 	}
 
 	public static void show(@NonNull Activity activity, @StringRes int text) {
@@ -99,8 +131,16 @@ public final class Message {
 		bar.addCallback(new Snackbar.Callback() {
 			@Override
 			public void onDismissed(Snackbar dismissed, int event) {
+				Runnable tell = waits;
+				if (event == DISMISS_EVENT_ACTION) {
+					waits = null;
+				}
 				if (screen.getTag(R.id.message_kept) == dismissed) {
 					screen.setTag(R.id.message_kept, null);
+					waits = null;
+					if (tell != null && event != DISMISS_EVENT_ACTION) {
+						tell.run();
+					}
 				}
 			}
 		});

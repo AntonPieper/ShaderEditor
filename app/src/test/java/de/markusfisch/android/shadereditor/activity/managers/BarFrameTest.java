@@ -23,6 +23,7 @@ import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.snackbar.Snackbar;
 
 import org.junit.After;
 import org.junit.Before;
@@ -59,6 +60,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.Message;
 
 // The bar at the foot, what it becomes, and what stands there while typing.
 @RunWith(RobolectricTestRunner.class)
@@ -765,6 +767,73 @@ public class BarFrameTest {
 		return ((View) sheet.getParent()).getHeight() -
 				BottomSheetBehavior
 						.from(sheet).getPeekHeight();
+	}
+
+	// The error's own bar would take Undo away just when it is needed.
+	@Test
+	public void anErrorWaitsForTheMessageWithUndo() {
+		Snackbar undo = held("clouds is version 2 now");
+		failsElsewhere("Gone");
+		screen.get().onUserInteraction();
+		failsElsewhere("Gone too");
+		assertTrue(undo.isShown());
+		assertEquals(List.of("clouds is version 2 now"), messages());
+		undo.dismiss();
+		settle();
+		assertEquals(List.of("Gone too"), messages());
+	}
+
+	@Test
+	public void anErrorThatIsCuredMeanwhileIsNotTold() {
+		Snackbar undo = held("clouds is version 2 now");
+		failsElsewhere("Gone");
+		listener().onInfoLog(List.of());
+		undo.dismiss();
+		settle();
+		assertEquals(List.of(), messages());
+	}
+
+	// What Undo does builds again, and that build reports.
+	@Test
+	public void anErrorThatUndoCuresIsNotTold() {
+		Snackbar undo = held("clouds is version 2 now");
+		failsElsewhere("Gone");
+		undo.getView().findViewById(com.google.android.material.R.id
+				.snackbar_action).performClick();
+		settle();
+		assertEquals(List.of(), messages());
+	}
+
+	private Snackbar held(String text) {
+		Snackbar bar = Message.make(screen.get(), text, Snackbar.LENGTH_LONG)
+				.setAction(R.string.undo, v -> {
+				});
+		Message.hold(bar);
+		settle();
+		return bar;
+	}
+
+	// Of no line, so that the code cannot tell it.
+	private void failsElsewhere(String message) {
+		listener().onInfoLog(List.of(new ProjectDiagnostic(Severity.ERROR,
+				message, null, 0)));
+		settle();
+	}
+
+	private List<String> messages() {
+		List<String> texts = new ArrayList<>();
+		collect(screen.get().getWindow().getDecorView(), texts);
+		return texts;
+	}
+
+	private static void collect(View view, List<String> texts) {
+		if (view.getId() == com.google.android.material.R.id.snackbar_text) {
+			texts.add(String.valueOf(((TextView) view).getText()));
+		} else if (view instanceof ViewGroup group) {
+			for (int i = 0; i < group.getChildCount(); ++i) {
+				collect(group.getChildAt(i), texts);
+			}
+		}
 	}
 
 	private void fails(Severity severity, int... lines) {

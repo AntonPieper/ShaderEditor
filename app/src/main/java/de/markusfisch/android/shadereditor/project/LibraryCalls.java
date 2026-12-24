@@ -139,6 +139,14 @@ public final class LibraryCalls {
 		return new Calls(sorted, new ArrayList<>(calls.unread));
 	}
 
+	// By its name. One that is listed as nothing, as LICENSE, is code only
+	// where another file includes it, or it includes one: its words are
+	// no names else.
+	private static boolean isCode(String path) {
+		return ShaderLanguage.listed(path) == ShaderLanguage.GLSL ||
+				ShaderLanguage.passOf(path) != null;
+	}
+
 	private boolean isTheirs(ProjectPath file) {
 		return !old.contains(file) && !written.containsKey(file);
 	}
@@ -343,7 +351,8 @@ public final class LibraryCalls {
 		Set<String> names = new HashSet<>();
 		for (ProjectPath file : old) {
 			Text text = folder.texts().get(file);
-			names.addAll(text != null ? outline(text.toString())
+			names.addAll(text != null && (isCode(file.toString()) ||
+					included.contains(file)) ? outline(text.toString())
 					: List.of());
 		}
 		ProjectPath manifest = LibraryUpdate.manifestOf(target);
@@ -358,7 +367,8 @@ public final class LibraryCalls {
 			}
 			reach(file, read);
 			boolean uses = !Collections.disjoint(read, old);
-			for (String line : uses || !(project.equals("/") ||
+			for (String line : uses || !isCode(file.toString()) ||
+					!(project.equals("/") ||
 					file.toString().startsWith(project)) ? List.<String>of()
 					: PreprocessorScan.scan(Arrays.asList(text.getValue()
 							.toString().split("\n", -1)), null).code()) {

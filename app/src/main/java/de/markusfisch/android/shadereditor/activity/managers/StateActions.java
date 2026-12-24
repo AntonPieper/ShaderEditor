@@ -43,8 +43,6 @@ import de.markusfisch.android.shadereditor.widget.RenameDialog;
 public final class StateActions {
 	/** The ending of a saved state. */
 	public static final String SUFFIX = FileKind.STATE;
-	// Of a message with something to tap (LibraryScreen.tellReadOnly).
-	private static final int ACTION_MILLIS = 10000;
 
 	/** What became of Save or Open, in the words of the screen that shows it. */
 	record Answer(@StringRes int said, @Nullable String word,
@@ -431,13 +429,13 @@ public final class StateActions {
 
 	private void tell(@NonNull Answer answer) {
 		Snackbar bar = Message.make(activity,
-				answer.text(activity.getResources()), answer.action() != 0
-						? ACTION_MILLIS : Snackbar.LENGTH_LONG);
-		if (answer.action() != 0) {
-			bar.setAction(answer.action(), v -> act(answer));
-		}
+				answer.text(activity.getResources()), Snackbar.LENGTH_LONG);
 		said = bar;
-		bar.show();
+		if (answer.action() != 0) {
+			Message.hold(bar.setAction(answer.action(), v -> act(answer)));
+		} else {
+			bar.show();
+		}
 	}
 
 	@NonNull

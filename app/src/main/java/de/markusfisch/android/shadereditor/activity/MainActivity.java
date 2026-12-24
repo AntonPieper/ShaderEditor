@@ -621,14 +621,8 @@ public class MainActivity extends AppCompatActivity {
 								!editorFragment.showsErrorMessage(lastError) &&
 								!(screen.isTuning() &&
 										lastError.equals(before))) {
-							Snackbar bar = showError(lastError.toString());
-							errorBanner.show(lastError, bar == null
-									? null
-									: () -> {
-										bar.getView()
-												.setVisibility(View.GONE);
-										bar.dismiss();
-									});
+							ProjectDiagnostic error = lastError;
+							Message.after(() -> tellError(error));
 						}
 					} else {
 						errorBanner.reported(null);
@@ -648,13 +642,7 @@ public class MainActivity extends AppCompatActivity {
 										editorFragment::showsErrorMessage);
 						shownWarnings = infoLog;
 						if (tell != null) {
-							if (warningBar != null) {
-								warningBar.dismiss();
-							}
-							barWarning = tell;
-							warningBar = showError(getString(
-									R.string.warning_message,
-									tell.toString()));
+							Message.after(() -> tellWarning(tell));
 						}
 					}
 				});
@@ -680,10 +668,36 @@ public class MainActivity extends AppCompatActivity {
 				screen.onShaderLoading(source);
 			}
 
+			// Unless it was cured, or marked, while it waited.
+			private void tellError(@NonNull ProjectDiagnostic error) {
+				if (!error.equals(lastError) ||
+						editorFragment.showsErrorMessage(error)) {
+					return;
+				}
+				Snackbar bar = showError(error.toString());
+				errorBanner.show(error, bar == null ? null : () -> {
+					bar.getView().setVisibility(View.GONE);
+					bar.dismiss();
+				});
+			}
+
+			private void tellWarning(@NonNull ProjectDiagnostic warning) {
+				if (!shownWarnings.contains(warning) ||
+						editorFragment.showsErrorMessage(warning)) {
+					return;
+				}
+				if (warningBar != null) {
+					warningBar.dismiss();
+				}
+				barWarning = warning;
+				warningBar = showError(getString(R.string.warning_message,
+						warning.toString()));
+			}
+
 			@Nullable
 			private Snackbar showError(String error) {
 				// Not over the picture alone, which no touch is taken from.
-				if (Message.isHeld() || frame.fullScreen().isActive()) {
+				if (isDestroyed() || frame.fullScreen().isActive()) {
 					return null;
 				}
 				Snackbar snackbar = Snackbar.make(mainCoordinator,

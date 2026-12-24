@@ -1619,8 +1619,9 @@ public final class LibraryScreen implements ShaderScreen {
 			if (undo == null) {
 				Message.show(activity, text);
 			} else {
-				Message.make(activity, text, Snackbar.LENGTH_LONG)
-						.setAction(R.string.undo, v -> undo.run()).show();
+				Message.hold(Message.make(activity, text,
+						Snackbar.LENGTH_LONG).setAction(R.string.undo,
+						v -> undo.run()));
 			}
 		}
 	}

@@ -723,6 +723,22 @@ public class LibraryUpdateTest {
 				calls(take));
 	}
 
+	// A licence is prose: it declares nothing, and nothing calls from it.
+	@Test
+	public void aLicenceIsNoCodeToBeChecked() throws Exception {
+		String licence = "Permission is hereby granted, free of charge;\n" +
+				"float warranty;\nthe software and glow;\n";
+		open(shader("glow(p, 1.0)"), GLOW, GLOW + FOG);
+		put("Sunset/lib/glow/LICENSE", licence);
+		put("glow/LICENSE", licence);
+		put("Sunset/lib/mist/LICENSE", licence);
+		put("Sunset/helper.glsl", "float warranty() { return 1.0; }\n");
+		put("Sunset/lib/mist/mist.vert", "void m() { glow(vec2(1.0), 1.0); }\n");
+		put("Sunset/old", "#include <glow/glow.glsl>\n");
+		assertEquals(List.of("Sunset/lib/mist/mist.vert", "Sunset/old"),
+				compare().take().calls().unread());
+	}
+
 	// Where the storage takes both names for one folder, too.
 	@Test
 	public void aFolderInOtherCaseIsReplaced() throws Exception {
