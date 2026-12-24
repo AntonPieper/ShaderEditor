@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.git;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
 import android.app.Application;
@@ -196,6 +197,14 @@ public class CommunityEntryTest {
 		until("the message", () -> ShadowToast.getTextOfLatestToast() != null);
 		assertEquals(screen.get().getString(R.string.about_no_browser),
 				ShadowToast.getTextOfLatestToast());
+	}
+
+	// An author may list the address GitHub's Code button copies.
+	@Test
+	public void aListedAddressEndingInGitIsTheRepository() throws Exception {
+		list("https://github.com/anna/dotgit.git");
+		repository("dotgit", "https://github.com/anna/dotgit", true);
+		assertNotNull(menu("dotgit").findItem(R.string.git_community_mine));
 	}
 
 	// The stored list has one shader of each of these repositories.

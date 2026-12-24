@@ -388,8 +388,14 @@ public final class Catalog {
 		if (all != null) {
 			String wanted = address.toLowerCase(Locale.ROOT) + "/";
 			for (Index.Shader shader : all.byId().values()) {
-				if (shader.talk() != null && (shader.talk()
-						.toLowerCase(Locale.ROOT) + "/").startsWith(wanted)) {
+				if (shader.talk() == null) {
+					continue;
+				}
+				// As the author wrote it, which git clone takes too.
+				String listed = shader.talk().toLowerCase(Locale.ROOT)
+						.replaceFirst("[?#].*", "")
+						.replaceFirst("\\.git(?=/|$)", "");
+				if ((listed + "/").startsWith(wanted)) {
 					return true;
 				}
 			}
