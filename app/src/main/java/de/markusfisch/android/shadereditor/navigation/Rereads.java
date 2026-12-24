@@ -8,11 +8,13 @@ package de.markusfisch.android.shadereditor.navigation;
  */
 public final class Rereads {
 	private boolean stale = true;
-	private boolean follow;
+	// The deeds, and how many of them what is shown has seen.
+	private int deeds;
+	private int shown;
 
-	/** The user did something: the next reading shows at once. */
+	/** The user did something: what is read next shows at once. */
 	public void deed() {
-		follow = true;
+		++deeds;
 	}
 
 	/** Files may have come, gone or changed. */
@@ -22,15 +24,24 @@ public final class Rereads {
 
 	/**
 	 * Takes the walk that is due, if any: null where nothing is stale or
-	 * nothing can be read yet (it stays due), else whether it follows.
+	 * nothing can be read yet (it stays due), else its mark for
+	 * {@link #follows}.
 	 */
-	public Boolean due(boolean canRead) {
+	public Integer due(boolean canRead) {
 		if (!stale || !canRead) {
 			return null;
 		}
 		stale = false;
-		boolean follows = follow;
-		follow = false;
+		return deeds;
+	}
+
+	/**
+	 * Whether the walk with mark, which has ended, shows at once. A walk
+	 * that a newer one replaced never ends: the newer one follows then.
+	 */
+	public boolean follows(int mark) {
+		boolean follows = mark > shown;
+		shown = Math.max(shown, mark);
 		return follows;
 	}
 }

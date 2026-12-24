@@ -54,6 +54,7 @@ public class MenuWallpaperTest {
 				.getPackageManager()).setSystemFeature(
 				PackageManager.FEATURE_LIVE_WALLPAPER, true);
 		var screen = screens.build(MainActivity.class).setup().visible();
+		Screens.awaitFirstFile(screen);
 		MainActivity activity = screen.get();
 		library = ReflectionHelpers.getField(activity, "screen");
 		Projects projects = new Projects(activity);

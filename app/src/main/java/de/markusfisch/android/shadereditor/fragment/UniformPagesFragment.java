@@ -25,12 +25,8 @@ public class UniformPagesFragment extends Fragment {
 			Bundle state) {
 		Activity activity = getActivity();
 		if (activity != null) {
-			// Reset title if we're coming back from another fragment,
-			// to what the button that opened the screen says.
-			activity.setTitle(activity.getIntent().hasExtra(
-					AddUniformActivity.INPUT_FOR)
-					? R.string.passes_add_input
-					: R.string.add_uniform);
+			// Reset title if we're coming back from another fragment.
+			activity.setTitle(R.string.add_uniform);
 		}
 
 		View view = inflater.inflate(

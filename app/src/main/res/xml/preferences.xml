@@ -99,6 +99,11 @@
 	<PreferenceCategory app:iconSpaceReserved="false" android:title="@string/running">
 		<ListPreference
 			app:iconSpaceReserved="false"
+			android:key="run"
+			android:title="@string/run"
+			app:isPreferenceVisible="@bool/project_mode"/>
+		<ListPreference
+			app:iconSpaceReserved="false"
 			android:key="run_mode"
 			android:title="@string/run_mode"
 			android:entries="@array/run_mode_names"

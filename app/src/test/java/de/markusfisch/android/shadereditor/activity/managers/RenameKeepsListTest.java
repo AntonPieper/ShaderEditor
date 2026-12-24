@@ -85,6 +85,7 @@ public class RenameKeepsListTest {
 	@Test
 	public void theListOfAFolderEndsWhereItsOpenShaderIsMovedOut() {
 		var screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
 		library = ReflectionHelpers.getField(screen.get(), "screen");
 		Projects projects = new Projects(screen.get());
 		until("the library", () -> projects.libraryKey() != null);
@@ -127,6 +128,7 @@ public class RenameKeepsListTest {
 	@Test
 	public void recentStaysWhenTheFolderOfTheOpenShaderIsRenamed() {
 		var screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
 		library = ReflectionHelpers.getField(screen.get(), "screen");
 		Projects projects = new Projects(screen.get());
 		until("the library", () -> projects.libraryKey() != null);

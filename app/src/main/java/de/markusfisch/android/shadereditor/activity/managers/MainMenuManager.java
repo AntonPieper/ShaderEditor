@@ -216,7 +216,10 @@ public class MainMenuManager {
 		updateExtraKeysToggle(menuView.findViewById(R.id.show_extra_keys_box),
 				ShaderEditorApp.preferences.showExtraKeys());
 
-		offer(menuView, R.id.save_shader, OpenItem.Action.SAVE);
+		// Project mode saves by itself.
+		if (!activity.getResources().getBoolean(R.bool.project_mode)) {
+			offer(menuView, R.id.save_shader, OpenItem.Action.SAVE);
+		}
 		offer(menuView, R.id.duplicate_shader, OpenItem.Action.SAVE_COPY);
 		offer(menuView, R.id.delete_shader, OpenItem.Action.DELETE);
 		menuView.findViewById(R.id.full_screen).setVisibility(

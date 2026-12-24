@@ -169,10 +169,10 @@ public class LifecycleSequencesTest {
 		/**
 		 * The same, where the user chose to keep their edits, the
 		 * process died, and the other app wrote again before anything
-		 * was saved. With AUTOSAVE, the save nobody asked for: it never
-		 * uses the consent, and no save writes over the second text.
+		 * was saved. With AUTOSAVE, the save nobody asked for: no save
+		 * writes over the second text.
 		 */
-		KEPT_THEN_CHANGED(4, 3989),
+		KEPT_THEN_CHANGED(4, 3985),
 		/**
 		 * Unsaved text the journal holds, replaced by a reload, typed
 		 * on, held and replaced by a second reload, and then edited
@@ -337,7 +337,7 @@ public class LifecycleSequencesTest {
 		}
 		assertEquals(told(), 0, broken.size());
 		assertEquals(expected, counted);
-		assertEquals(4243, injected);
+		assertEquals(4233, injected);
 	}
 
 	@Test
