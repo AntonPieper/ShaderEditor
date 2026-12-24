@@ -105,6 +105,10 @@ public final class PassOutputs {
 			text.append(line).append('\n');
 		}
 		List<Output> found = new ArrayList<>();
+		// Most texts have none, and the pattern tries every word.
+		if (text.indexOf("out") < 0) {
+			return found;
+		}
 		Matcher match = DECLARATION.matcher(text);
 		int line = 1, at = 0;
 		while (match.find()) {

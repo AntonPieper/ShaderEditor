@@ -421,7 +421,8 @@ public final class LibraryLooks {
 
 	// The preview answers after its next complete frame, with the picture
 	// of the pass of file, or the final one for null. It is kept from the
-	// GL thread: a turn ends this before the main thread does anything else.
+	// thread that answers: left, as by a turn, that is the GL thread, before
+	// the main thread does anything else.
 	private void capture(@NonNull String key, @NonNull ProjectPath path,
 			@Nullable ProjectPath file, @Nullable String revision) {
 		view.requestThumbnail(file, png -> {
