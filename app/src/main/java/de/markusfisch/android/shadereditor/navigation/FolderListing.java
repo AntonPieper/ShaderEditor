@@ -75,8 +75,8 @@ public final class FolderListing {
 	/**
 	 * What is known of a level: its reading, the pictures by path, the
 	 * file the wallpaper shows, the manifest's line (what it runs or
-	 * why not), the shader the manifest names, by its path, or null
-	 * where that is main.frag if it is there, the README's sections, the
+	 * why not), the level's main shader, by its path, or null where it
+	 * has none, what the README links, the
 	 * files the running shader's last build read, whose passes show as
 	 * passes, the file that runs, whether the folder can be changed, the paths of the folders read that can be
 	 * changed ("" for the root) and of those whose files can be moved,
@@ -89,8 +89,8 @@ public final class FolderListing {
 	 */
 	public record Facts(Level level, Order order, Reading reading,
 			Map<String, byte[]> pictures, String wallpaper,
-			String manifestLine, String entry,
-			List<Readme.Section> readme,
+			String manifestLine, String main,
+			Readme.Links readme,
 			List<OpenProject.Used> used, String running,
 			Runs runs, boolean writable, Set<String> writableFolders,
 			Set<String> movableFolders,
@@ -131,25 +131,20 @@ public final class FolderListing {
 		// Only a heading gives a place: what stands under one leaves the
 		// list to the rest.
 		Set<String> linked = new LinkedHashSet<>();
-		for (Readme.Section section : facts.readme()) {
-			if (section.heading() != null) {
-				for (Readme.Linked entry : section.entries()) {
-					linked.add(entry.name());
-				}
+		for (Readme.Section section : facts.readme().sections()) {
+			for (Readme.Linked entry : section.entries()) {
+				linked.add(entry.name());
 			}
 		}
-		Reading reading = timed(facts);
 		Map<String, Row> named = new HashMap<>();
-		for (Row row : files(facts, words, reading.rowsNamed(facts.level(),
-				new ArrayList<>(linked)))) {
+		for (Row row : files(facts, words, facts.reading().rowsNamed(
+				facts.level(), new ArrayList<>(linked)))) {
 			named.put(row.name(), row);
 		}
-		for (Readme.Section section : facts.readme()) {
+		for (Readme.Section section : facts.readme().sections()) {
 			List<Row> rows = new ArrayList<>();
 			for (Readme.Linked entry : section.entries()) {
-				Row row = section.heading() != null
-						? named.get(entry.name())
-						: null;
+				Row row = named.get(entry.name());
 				if (row != null) {
 					rows.add(row);
 				}
@@ -159,7 +154,7 @@ public final class FolderListing {
 						rows.size(), false, false, rows));
 			}
 		}
-		List<Row> rest = rest(facts, words, reading, named.keySet());
+		List<Row> rest = rest(facts, words, named.keySet());
 		Listing.Section recent = recent(facts, words);
 		if (recent != null) {
 			sections.add(0, recent);
@@ -181,17 +176,17 @@ public final class FolderListing {
 
 	// The one list: the main shader, then the rest without those taken,
 	// what was opened from elsewhere among the folders.
-	private static List<Row> rest(Facts facts, Words words, Reading reading,
+	private static List<Row> rest(Facts facts, Words words,
 			Set<String> taken) {
 		String main = main(facts);
 		int slash = main != null ? main.lastIndexOf('/') : -1;
 		String level = facts.level().path();
 		boolean below = main != null && !main.substring(0, Math.max(0, slash))
 				.equals(level != null ? level : "");
-		List<Row> rows = files(facts, words, reading.rows(facts.level(),
+		List<Row> rows = files(facts, words, facts.reading().rows(facts.level(),
 				words.showMore(), words.shownOf(), facts.order(),
 				main == null || below ? null : main.substring(slash + 1),
-				taken));
+				taken, facts.places().size()));
 		for (Row place : facts.places()) {
 			facts.order().insert(rows, inFrame(place), main);
 		}
@@ -206,41 +201,11 @@ public final class FolderListing {
 	// The shader the folder runs, by its path from the root, or null. Not
 	// on the first level, where a main.frag is one shader of many.
 	private static String main(Facts facts) {
-		if (!facts.mounts().isEmpty()) {
-			return null;
-		} else if (facts.entry() != null) {
-			return facts.entry();
-		}
-		for (Reading.Entry entry : facts.reading().entries()) {
-			if (!entry.folder() && Order.isMain(entry.name())) {
-				String level = facts.level().path();
-				return level == null ? entry.name()
-						: level + "/" + entry.name();
-			}
-		}
-		return null;
+		return facts.mounts().isEmpty() ? facts.main() : null;
 	}
 
 	private static boolean isMain(Row row, String main) {
 		return row.key().equals(main);
-	}
-
-	// The reading with each folder as new as the newest file in it.
-	private static Reading timed(Facts facts) {
-		if (facts.holdings() == null) {
-			return facts.reading();
-		}
-		String level = facts.level().path();
-		Map<String, Long> times = new HashMap<>();
-		for (Reading.Entry entry : facts.reading().entries()) {
-			if (entry.folder()) {
-				times.put(entry.name(), facts.holdings().changed(
-						level == null ? entry.name()
-								: level + "/" + entry.name(),
-						entry.modified()));
-			}
-		}
-		return facts.reading().with(times);
 	}
 
 	// A folder of which nothing is read before it is entered, in the frame
@@ -332,14 +297,7 @@ public final class FolderListing {
 		}
 		Set<String> passes = passes(facts.used());
 		String main = main(facts);
-		Map<String, String> lines = new HashMap<>();
-		for (Readme.Section section : facts.readme()) {
-			for (Readme.Linked entry : section.entries()) {
-				if (entry.line() != null) {
-					lines.put(entry.name(), entry.line());
-				}
-			}
-		}
+		Map<String, String> lines = facts.readme().lines();
 		List<Row> dressed = new ArrayList<>(rows.size());
 		Map<String, OpenProject.Runs> runs = new HashMap<>();
 		for (Row row : rows) {
@@ -379,8 +337,9 @@ public final class FolderListing {
 								: "")), facts);
 	}
 
-	// A folder says the day it was changed where that orders the list, else
-	// what it holds; a library that it is one.
+	// A folder says what it holds, and before that the day it was changed
+	// where that orders the list. Its tile has room for one of the two:
+	// the day, or that it is a library.
 	private static Row folder(Facts facts, Words words, Row row,
 			byte[] picture) {
 		Row folder = facts.holdings() != null
@@ -390,10 +349,15 @@ public final class FolderListing {
 				facts.holdings() == null
 				? words.changed(row.changed())
 				: null;
-		return day != null &&
-				folder.picture().icon() != Row.Picture.Icon.LIBRARY
-				? withDetail(folder, day)
-				: folder;
+		if (day == null) {
+			return folder;
+		}
+		String holds = folder.detail();
+		Row said = withDetail(folder, holds == null || holds.isEmpty()
+				? day
+				: day + " \u00b7 " + holds);
+		return withUnder(said, folder.picture().icon() ==
+				Row.Picture.Icon.LIBRARY ? folder.picture().under() : day);
 	}
 
 	// The row, with the line the README gives it.
@@ -461,10 +425,15 @@ public final class FolderListing {
 
 	// A tile says it under its name, too.
 	private static Row withDetail(Row row, String detail) {
-		Row.Picture face = row.picture();
-		return new Row(row.key(), row.kind(), row.group() != Row.Group.FILE
-				? face.with(detail, face.inside())
-				: face, row.name(), detail, row.changed(), row.enters(),
-				row.marks(), row.actions());
+		row = new Row(row.key(), row.kind(), row.picture(), row.name(),
+				detail, row.changed(), row.enters(), row.marks(),
+				row.actions());
+		return row.group() != Row.Group.FILE ? withUnder(row, detail) : row;
+	}
+
+	private static Row withUnder(Row row, String under) {
+		return new Row(row.key(), row.kind(), row.picture().with(under,
+				row.picture().inside()), row.name(), row.detail(),
+				row.changed(), row.enters(), row.marks(), row.actions());
 	}
 }

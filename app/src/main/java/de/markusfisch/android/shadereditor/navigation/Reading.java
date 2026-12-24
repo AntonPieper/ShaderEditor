@@ -162,17 +162,18 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 	 */
 	public List<Row> rows(Level level, String more, String shownOf,
 			Order order) {
-		return rows(level, more, shownOf, order, null, Set.of());
+		return rows(level, more, shownOf, order, null, Set.of(), 0);
 	}
 
 	/**
 	 * The rows as {@link #rows(Level, String, String, Order)} without
 	 * the entries named taken, which are shown elsewhere, as a README's
 	 * sections show them: pages count only the rest. The shader named
-	 * main stands first.
+	 * main stands first. As many as extra come to these rows, and are
+	 * counted among those shown.
 	 */
 	List<Row> rows(Level level, String more, String shownOf,
-			Order order, String main, Set<String> taken) {
+			Order order, String main, Set<String> taken, int extra) {
 		List<Entry> visible = new ArrayList<>();
 		for (Entry entry : visible()) {
 			if (!taken.contains(entry.name)) {
@@ -189,19 +190,20 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 			rows.add(row(level, entry));
 		}
 		if (visible.size() > shown) {
-			rows.add(more(more, shownOf, shown, visible.size()));
+			rows.add(more(more, shownOf, shown + extra,
+					visible.size() + extra));
 		}
 		return rows;
 	}
 
-	/** The same, but each folder changed when times says, if it does. */
+	/** The same, but each entry changed when times says, if it does. */
 	Reading with(Map<String, Long> times) {
 		List<Entry> told = new ArrayList<>(entries.size());
 		for (Entry entry : entries) {
-			Long time = entry.folder ? times.get(entry.name) : null;
+			Long time = times.get(entry.name);
 			told.add(time == null
 					? entry
-					: new Entry(entry.name, true, time, entry.size));
+					: new Entry(entry.name, entry.folder, time, entry.size));
 		}
 		return new Reading(phase, told, reason, shown, generation);
 	}

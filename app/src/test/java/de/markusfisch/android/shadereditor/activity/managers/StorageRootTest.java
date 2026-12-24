@@ -1,7 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -55,7 +54,9 @@ public class StorageRootTest {
 				withBlock("scratch.frag", "aurora", "wave.frag", "zebra",
 						"Sketches"), Order.BY_NAME,
 				withBlock("aurora", "scratch.frag", "Sketches", "wave.frag",
-						"zebra"));
+						"zebra"), Order.FOLDERS,
+				withBlock("aurora", "Sketches", "wave.frag", "zebra",
+						"scratch.frag"));
 		for (Order order : Order.values()) {
 			List<Row> rows = rest(order, entries);
 			assertEquals(orders.get(order), names(rows));
@@ -136,9 +137,10 @@ public class StorageRootTest {
 				"Sketches", "notes.md"), names(sections.get(1).rows()));
 	}
 
-	// Past the page shown, one waits there as any folder does.
+	// Past the page shown, one stands at its end, and where it belongs
+	// once that is shown.
 	@Test
-	public void onePastThePageComesWithShowMore() {
+	public void onePastThePageIsNotBehindShowMore() {
 		List<Reading.Entry> entries = new ArrayList<>();
 		for (int i = 0; i < Reading.PAGE + 5; ++i) {
 			entries.add(new Reading.Entry("a" + i, true, 1));
@@ -146,10 +148,13 @@ public class StorageRootTest {
 		Reading reading = Reading.started().listed(entries);
 		List<Row> rows = rows(FolderListing.sections(facts(TOP,
 				Order.BY_NAME, reading, ""), Wording.AT_ZERO));
-		assertFalse(names(rows).contains("Sketches"));
-		assertTrue(names(rows(FolderListing.sections(facts(TOP,
-				Order.BY_NAME, reading.more(), ""), Wording.AT_ZERO)))
-				.contains("Sketches"));
+		int end = BLOCK.size() + Reading.PAGE;
+		assertEquals(List.of("Sketches", "wave.frag"),
+				names(rows.subList(end, end + 2)));
+		rows = rows(FolderListing.sections(facts(TOP,
+				Order.BY_NAME, reading.more(), ""), Wording.AT_ZERO));
+		assertEquals(List.of("Sketches", "wave.frag"),
+				names(rows.subList(end + 5, rows.size())));
 	}
 
 	// A README that orders every file of the root hides no other folder.
@@ -240,7 +245,7 @@ public class StorageRootTest {
 			names.add(entry.name());
 		}
 		return new FolderListing.Facts(level, order, reading, Map.of(), null,
-				null, null, Readme.sections(readme, names), List.of(), null,
+				null, null, Readme.links(readme, names), List.of(), null,
 				(key, name) -> null, true, Set.of(""), Set.of(), Set.of(),
 				Set.of(), Set.of(), Set.of(), level.path() == null ? BLOCK : List.of(), PLACES, null);
 	}

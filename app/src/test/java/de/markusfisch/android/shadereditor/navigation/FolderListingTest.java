@@ -57,7 +57,8 @@ public class FolderListingTest {
 		}
 	}
 
-	// By last change a folder says the day; by name, what it holds.
+	// What it holds is in its line in any order, after the day where that
+	// orders the list; its tile has room for the day alone.
 	@Test
 	public void aFolderSaysWhatItsOrderDoesNot() {
 		Holdings holdings = new Holdings();
@@ -69,14 +70,17 @@ public class FolderListingTest {
 			Row row = FolderListing.sections(new FolderListing.Facts(ROOT,
 					order, Reading.started().listed(List.of(
 							new Reading.Entry("F", true, 1))), Map.of(),
-					null, null, null, List.of(), List.of(), null,
+					null, null, null, Readme.Links.NONE, List.of(), null,
 					(key, name) -> null, true, Set.of(""), Set.of(),
 					Set.of(), Set.of(), Set.of(), Set.of(), List.of(),
 					List.of(), holdings), Wording.AT_ZERO).get(0).rows()
 					.get(0);
 			assertEquals(order == Order.CHANGED ? "date" : "1 shaders",
 					row.picture().under());
-			assertEquals(5, row.changed());
+			assertEquals(order == Order.CHANGED
+					? "date \u00b7 1 shaders \u00b7 a.frag"
+					: "1 shaders \u00b7 a.frag", row.detail());
+			assertEquals(1, row.changed());
 		}
 	}
 
@@ -171,6 +175,21 @@ public class FolderListingTest {
 
 	// What the manifest names is the main shader, main.frag then one of
 	// the others; an invalid manifest says why.
+	// The manifest names a file that is not there: main.frag does not run,
+	// and is one like the others.
+	@Test
+	public void aMainFragThatDoesNotRunIsNoMainShader() {
+		List<Row> rows = FolderListing.sections(new FolderListing.Facts(
+				ROOT, Order.BY_NAME, Reading.started().listed(entries(
+				"a.frag", "main.frag", "shader-project.json")), Map.of(),
+				null, "Runs gone.frag", null, Readme.Links.NONE, List.of(),
+				null, (key, name) -> null, true, Set.of(""), Set.of(),
+				Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(),
+				null), Wording.AT_ZERO).get(0).rows();
+		assertEquals("a.frag", rows.get(0).name());
+		assertEquals("date", rows.get(1).detail());
+	}
+
 	@Test
 	public void theShaderOfTheManifestStandsFirst() {
 		List<Listing.Section> sections = FolderListing.sections(
@@ -178,7 +197,7 @@ public class FolderListingTest {
 						Reading.started().listed(entries("blur.frag",
 								"main.frag", "shader-project.json", "z.frag")),
 						Map.of(), null, "Runs z.frag",
-						"z.frag", List.of(), List.of(), "main.frag",
+						"z.frag", Readme.Links.NONE, List.of(), "main.frag",
 						(key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null),
 				Wording.AT_ZERO);
 		assertEquals(1, sections.size());
@@ -336,7 +355,7 @@ public class FolderListingTest {
 		}
 		return FolderListing.sections(new FolderListing.Facts(ROOT,
 				Order.BY_NAME, Reading.started().listed(entries), Map.of(),
-				null, null, null, Readme.sections(readme, names), used, null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), Wording.AT_ZERO);
+				null, null, TilesTest.main(ROOT, entries), Readme.links(readme, names), used, null, (key, name) -> null, true, Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), Wording.AT_ZERO);
 	}
 
 	// Unsaved text whose file is gone, also with its folder, is listed
@@ -389,7 +408,8 @@ public class FolderListingTest {
 	private static FolderListing.Facts facts(Level level, Reading reading,
 			Set<String> unsaved, Set<String> outside, Set<String> gone) {
 		return new FolderListing.Facts(level, Order.BY_NAME, reading,
-				Map.of(), null, null, null, List.of(), List.of(), null,
+				Map.of(), null, null, TilesTest.main(level, reading.entries()),
+				Readme.Links.NONE, List.of(), null,
 				(key, name) -> null, true, Set.of(""), Set.of(), unsaved, outside, gone, Set.of(), List.of(), List.of(), null);
 	}
 
@@ -413,7 +433,7 @@ public class FolderListingTest {
 				new FolderListing.Facts(ROOT, Order.BY_NAME,
 						Reading.started().listed(List.of(
 								new Reading.Entry("passes", true))),
-						Map.of(), null, null, "passes/main.frag", List.of(),
+						Map.of(), null, null, "passes/main.frag", Readme.Links.NONE,
 						List.of(), null, (key, name) -> null, true,
 						Set.of(""), Set.of(), Set.of(), Set.of(), Set.of(), Set.of(), List.of(), List.of(), null), Wording.AT_ZERO);
 		assertEquals(1, sections.size());

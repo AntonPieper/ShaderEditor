@@ -244,15 +244,15 @@ public class ExamplesTest {
 		Map<String, Set<String>> linked = new HashMap<>();
 		for (File subject : subjects()) {
 			Set<String> names = new HashSet<>();
-			for (Readme.Section section : Readme.sections(text(new File(
-					subject, "README.md")), new HashSet<>(Arrays.asList(
-					subject.list())))) {
-				assertEquals(null, section.heading());
-				for (Readme.Linked entry : section.entries()) {
-					assertTrue(subject + "/" + entry.name(),
-							entry.line() != null && entry.line().length() < 70);
-					names.add(entry.name());
-				}
+			Readme.Links links = Readme.links(text(new File(subject,
+					"README.md")), new HashSet<>(Arrays.asList(
+					subject.list())));
+			assertEquals(List.of(), links.sections());
+			for (Map.Entry<String, String> entry : links.lines().entrySet()) {
+				assertTrue(subject + "/" + entry.getKey(),
+						entry.getValue() != null &&
+								entry.getValue().length() < 70);
+				names.add(entry.getKey());
 			}
 			linked.put(subject.getName(), names);
 		}
@@ -269,15 +269,11 @@ public class ExamplesTest {
 	public void theRootReadmeListsTheSixFolders()
 			throws IOException {
 		Set<String> top = new HashSet<>(Arrays.asList(folder().list()));
-		List<Readme.Section> sections = Readme.sections(
+		Readme.Links links = Readme.links(
 				text(new File(folder(), "README.md")), top);
-		assertEquals(1, sections.size());
-		assertEquals(null, sections.get(0).heading());
-		List<String> listed = new ArrayList<>();
-		for (Readme.Linked entry : sections.get(0).entries()) {
-			assertTrue(entry.name(), entry.line() != null);
-			listed.add(entry.name());
-		}
+		assertEquals(List.of(), links.sections());
+		assertFalse(links.lines().containsValue(null));
+		List<String> listed = new ArrayList<>(links.lines().keySet());
 		// The block on the first level names the same, in the same order.
 		assertEquals(Explore.SUBJECTS, listed);
 		assertEquals(7, top.size());

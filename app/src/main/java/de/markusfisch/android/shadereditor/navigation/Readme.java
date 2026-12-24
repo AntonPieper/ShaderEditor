@@ -36,11 +36,16 @@ public final class Readme {
 	public record Linked(String name, String line) {
 	}
 
-	/**
-	 * A section of the README: its heading and the entries under it. The
-	 * one without a heading only gives lines, no place.
-	 */
+	/** A section of the README: its heading and the entries under it. */
 	public record Section(String heading, List<Linked> entries) {
+	}
+
+	/**
+	 * What a README links: every entry, in its order, with the line it
+	 * gives it, or null; and the sections, which give a place.
+	 */
+	public record Links(Map<String, String> lines, List<Section> sections) {
+		public static final Links NONE = new Links(Map.of(), List.of());
 	}
 
 	/** How much of a README is read, in bytes. */
@@ -80,11 +85,11 @@ public final class Readme {
 	}
 
 	/**
-	 * The sections of text, a folder's README, for the entries of the
-	 * folder named names; only sections that link an entry. A README
-	 * that links nothing gives none.
+	 * What text, a folder's README, links of the entries of the folder
+	 * named names; only sections that link one. The line under a heading
+	 * goes before that of a link before any.
 	 */
-	public static List<Section> sections(String text, Set<String> names) {
+	public static Links links(String text, Set<String> names) {
 		Map<String, List<Linked>> sections = new LinkedHashMap<>();
 		Set<String> linked = new HashSet<>();
 		String heading = "";
@@ -153,13 +158,19 @@ public final class Readme {
 				waiting = entries;
 			}
 		}
+		Map<String, String> lines = new LinkedHashMap<>();
 		List<Section> list = new ArrayList<>();
 		for (Map.Entry<String, List<Linked>> section : sections.entrySet()) {
-			list.add(new Section(section.getKey().isEmpty()
-					? null
-					: section.getKey(), section.getValue()));
+			for (Linked entry : section.getValue()) {
+				if (entry.line() != null || !lines.containsKey(entry.name())) {
+					lines.put(entry.name(), entry.line());
+				}
+			}
+			if (!section.getKey().isEmpty()) {
+				list.add(new Section(section.getKey(), section.getValue()));
+			}
 		}
-		return list;
+		return new Links(lines, list);
 	}
 
 	/**

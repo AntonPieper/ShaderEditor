@@ -365,7 +365,7 @@ public class LatestTest {
 			String special, Set<String> unsaved) {
 		return new FolderListing.Facts(ROOT, Order.CHANGED,
 				Reading.started(), Map.of(), special, null, null,
-				List.of(), List.of(), null, (key, name) -> null, true,
+				Readme.Links.NONE, List.of(), null, (key, name) -> null, true,
 				Set.of(""), Set.of(), unsaved, Set.of(), Set.of(),
 				unsaved, List.of(), List.of(), holdings);
 	}
@@ -379,7 +379,7 @@ public class LatestTest {
 		for (Listing.Section section : FolderListing.sections(
 				new FolderListing.Facts(ROOT, Order.CHANGED,
 						Reading.started().listed(entries), Map.of(), null,
-						null, null, List.of(), List.of(), null,
+						null, null, Readme.Links.NONE, List.of(), null,
 						(key, name) -> null, true, Set.of(""), Set.of(),
 						Set.of(), Set.of(), Set.of(), Set.of(), mounts,
 						List.of(), holdings),

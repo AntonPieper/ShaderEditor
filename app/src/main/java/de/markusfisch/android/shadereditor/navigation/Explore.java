@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.navigation;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -169,12 +171,14 @@ public final class Explore {
 	 * gets its subjects, in their order, under folders and, after them,
 	 * all: every example once, by name.
 	 *
+	 * @param linked   the names the README of the level links: its examples
+	 *                 stand in this order, before those it does not link
 	 * @param all      the shaders read below the root, or null while
 	 *                 they are not
 	 * @param pictures kept pictures, by path of file
 	 */
 	public static List<Listing.Section> level(List<Listing.Section> sections,
-			boolean root, List<Contents.Entry> all,
+			Collection<String> linked, boolean root, List<Contents.Entry> all,
 			Map<String, byte[]> pictures, String folders, String every) {
 		Map<String, Row> subjects = new HashMap<>();
 		List<Row> examples = new ArrayList<>();
@@ -197,6 +201,9 @@ public final class Explore {
 			}
 		}
 		if (!examples.isEmpty()) {
+			List<String> order = new ArrayList<>(linked);
+			Collections.sort(examples, (a, b) -> Integer.compare(
+					at(order, a.name()), at(order, b.name())));
 			made.add(0, new Listing.Section(null, examples));
 		}
 		if (!root) {
@@ -226,6 +233,11 @@ public final class Explore {
 		made.add(Math.min(1, made.size()), new Listing.Section(every, -1, false,
 				false, rows));
 		return made;
+	}
+
+	private static int at(List<String> order, String name) {
+		int at = order.indexOf(name);
+		return at < 0 ? order.size() : at;
 	}
 
 	// A folder two levels down, in a subject: all of them are examples.

@@ -16,7 +16,8 @@
 
 	<!-- Close under the path's last line: how much is here, and at the
 		end the order it is listed in, on a line of its own where both do
-		not fit. What is tapped of it reaches up beside the path. -->
+		not fit. As high without the order, so that the list stays where it
+		is. What is tapped of it reaches up beside the path. -->
 	<de.markusfisch.android.shadereditor.widget.FlowLayout
 		android:id="@+id/navigation_line"
 		android:layout_width="match_parent"
@@ -29,7 +30,7 @@
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
 			android:gravity="center_vertical"
-			android:minHeight="40dp"
+			android:minHeight="@dimen/se_tap_target"
 			android:orientation="horizontal">
 
 			<ImageView

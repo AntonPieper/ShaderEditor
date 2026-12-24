@@ -161,10 +161,9 @@ final class FolderSource {
 	// What the manifest at the root says, or null without one.
 	@Nullable
 	private OpenProject.Manifest manifest;
-	// The shader it says the root runs, whatever file was tapped, if that
-	// is there.
-	@Nullable
-	private String entry;
+	// The main shader of each folder that has one, whatever file was
+	// tapped, by the folder's path.
+	private final Map<String, String> mains = new HashMap<>();
 	// How far each folder is read, by its path; the root is "".
 	private final Map<String, Reading> readings = new HashMap<>();
 	// Whether nothing of it can be changed, as the examples', once its
@@ -173,7 +172,7 @@ final class FolderSource {
 	// How each folder's README orders it and what it says first, by the
 	// folder's path, with the time the README was changed when it was read.
 	private record Ordered(long modified, Listing.Intro intro,
-			List<Readme.Section> sections) {
+			Readme.Links links) {
 	}
 
 	// Reads what its folders hold, or null where that is not shown.
@@ -610,12 +609,14 @@ final class FolderSource {
 				? words.runs(manifest.entry().toString())
 				: context.getString(R.string.nav_manifest_invalid,
 						manifest.problem());
-		String entry = path.isEmpty() ? this.entry : null;
+		Readme.Links links = ordered != null
+				? ordered.links()
+				: Readme.Links.NONE;
 		List<Listing.Section> sections = FolderListing.sections(
-				new FolderListing.Facts(in, order, reading, pictures,
-						wallpaper, manifestLine, entry, ordered != null
-								? ordered.sections()
-								: List.of(), used, running(),
+				new FolderListing.Facts(in, order,
+						holdings.stand(in.path(), reading), pictures,
+						wallpaper, manifestLine, mains.get(path), links, used,
+						running(),
 						this::runs, !file && writable.contains(path),
 						writableRead(), movable, unsaved(), outside(), gone(),
 						failed(),
@@ -630,7 +631,8 @@ final class FolderSource {
 			Latest read = readsBelow() ? holdings.latest() : null;
 			Map<String, byte[]> shots = new HashMap<>(holdings.pictures());
 			shots.putAll(pictures);
-			sections = Explore.level(sections, path.isEmpty(),
+			sections = Explore.level(sections,
+					links.lines().keySet(), path.isEmpty(),
 					read != null ? read.all() : null, shots,
 					context.getString(R.string.nav_search_folders),
 					context.getString(R.string.nav_explore_all));
@@ -686,7 +688,8 @@ final class FolderSource {
 				? known.count(path, words)
 				: readsBelow() && !contents.isTooMuch()
 				? null
-				: Contents.count(readings.get(path), words);
+				: Contents.count(readings.get(path), path.isEmpty() &&
+						holds.projects().isLibrary(key), words);
 	}
 
 	// Every shader of mine by the day it was changed, as far as it is
@@ -704,7 +707,8 @@ final class FolderSource {
 		if (latest != null) {
 			FolderListing.Facts facts = new FolderListing.Facts(level,
 					Order.CHANGED, Reading.started(), pictures, wallpaper,
-					null, null, List.of(), List.of(), running(), this::runs,
+					null, null, Readme.Links.NONE, List.of(), running(),
+					this::runs,
 					false, writableRead(), movable, unsaved(), outside(),
 					gone(), failed(), List.of(), List.of(), holdings);
 			for (Listing.Section section : latest.sections(
@@ -1085,11 +1089,14 @@ final class FolderSource {
 				OpenProject.Manifest said = folder == null && listed != null
 						? listed.manifest()
 						: null;
-				// The root shows it first, also from a folder below: that
+				// The folder shows it first, also from a folder below: that
 				// picture is read too.
-				ProjectPath runs = said != null && said.entry() != null &&
-						listed.files().exists(said.entry())
-						? said.entry()
+				ProjectPath runs = listed != null
+						? ProjectManifest.mainShader(path, said != null
+								? said.entry()
+								: null, at -> at.getFolder().equals(path)
+								? has(items, at.getFileName())
+								: listed.files().exists(at))
 						: null;
 				Map<String, byte[]> read = pictures(looks, items.items(), runs);
 				keep(read, had);
@@ -1127,7 +1134,7 @@ final class FolderSource {
 						ordered = new Ordered(item.modified(), intro != null
 								? new Listing.Intro(intro,
 										item.path().toString())
-								: null, Readme.sections(text, names));
+								: null, Readme.links(text, names));
 					}
 					break;
 				}
@@ -1151,8 +1158,8 @@ final class FolderSource {
 					}
 					if (folder == null) {
 						manifest = said;
-						entry = runs != null ? runs.toString() : null;
 					}
+					mains.put(path, runs != null ? runs.toString() : null);
 					wallpaper = wallpaperFile != null
 							? wallpaperFile.toString()
 							: null;
@@ -1179,6 +1186,16 @@ final class FolderSource {
 		} catch (RejectedExecutionException e) {
 			// Closed.
 		}
+	}
+
+	private static boolean has(@NonNull OpenProject.Folder folder,
+			@NonNull String name) {
+		for (OpenProject.Item item : folder.items()) {
+			if (!item.folder() && item.path().getFileName().equals(name)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Asked of one file: a storage moves all of a folder's or none.

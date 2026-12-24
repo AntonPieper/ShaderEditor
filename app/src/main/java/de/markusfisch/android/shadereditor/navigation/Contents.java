@@ -151,19 +151,27 @@ public final class Contents {
 	}
 
 	/**
-	 * The same of a folder of which only its own listing is read: null
+	 * The same of a folder of which only its own listing is read, first
+	 * for the first level, where a main.frag is one shader of many: null
 	 * where it has folders, as nobody knows what these hold.
 	 */
-	public static String count(Reading reading, FolderListing.Words words) {
+	public static String count(Reading reading, boolean first,
+			FolderListing.Words words) {
+		// Counted as it is from the level above.
+		String in = first ? "" : "in/";
 		List<OpenProject.Item> items = new ArrayList<>();
+		if (!first) {
+			items.add(new OpenProject.Item(ProjectPath.of("in"), true, 0, 0));
+		}
 		for (Reading.Entry entry : reading.visible()) {
 			if (entry.folder()) {
 				return null;
 			}
-			items.add(new OpenProject.Item(ProjectPath.parse(entry.name())
-					.value(), false, entry.size(), entry.modified()));
+			items.add(new OpenProject.Item(ProjectPath.parse(
+					in + entry.name()).value(), false, entry.size(),
+					entry.modified()));
 		}
-		return new Contents("", items).count("", words);
+		return new Contents("", items).count(first ? "" : "in", words);
 	}
 
 	// Counts the file in every folder it is below.

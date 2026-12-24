@@ -37,7 +37,7 @@ public final class Holdings {
 	}
 
 	private final Map<String, Held> held = new HashMap<>();
-	// When each folder was changed, as it stands.
+	// When each folder and file listed was changed, as it stands.
 	private final Map<String, Long> times = new HashMap<>();
 	// My shaders by when they were changed: the reading that stands, and
 	// the last one, which stands from the next settle. And the pictures
@@ -174,7 +174,8 @@ public final class Holdings {
 
 	/**
 	 * When the folder at path was changed: as the newest file in it, or
-	 * when the folder itself was where that is not known.
+	 * when the folder itself was where that is not known. A file stands
+	 * by its own time.
 	 */
 	long changed(String path, long itself) {
 		Long stands = times.get(path);
@@ -184,6 +185,19 @@ public final class Holdings {
 			times.put(path, stands);
 		}
 		return stands;
+	}
+
+	/**
+	 * The reading of the folder at path with what is in it as new as it
+	 * stands: what is read or saved later moves nothing in view.
+	 */
+	public Reading stand(String path, Reading reading) {
+		Map<String, Long> stands = new HashMap<>();
+		for (Reading.Entry entry : reading.entries()) {
+			stands.put(entry.name(), changed(path == null ? entry.name()
+					: path + "/" + entry.name(), entry.modified()));
+		}
+		return reading.with(stands);
 	}
 
 	/**

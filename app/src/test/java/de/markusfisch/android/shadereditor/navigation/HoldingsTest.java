@@ -84,7 +84,44 @@ public class HoldingsTest {
 
 	private static String counted(Reading.Entry... entries) {
 		return Contents.count(Reading.started().listed(List.of(entries)),
-				Wording.AT_ZERO);
+				false, Wording.AT_ZERO);
+	}
+
+	// Chosen through the system's picker, a folder that is one shader says
+	// what it says in the library; the first level never is one.
+	@Test
+	public void aFolderReadAloneCountsAsItsTileDoes() {
+		hold(read("Walk/", "Walk/main.frag 1", "Walk/a.frag 1",
+				"Walk/b.frag 1"), "Walk");
+		Reading.Entry[] entries = {new Reading.Entry("main.frag", false),
+				new Reading.Entry("a.frag", false),
+				new Reading.Entry("b.frag", false)};
+		assertEquals("3 files", counted(entries));
+		assertEquals(row("Walk").picture().under(), counted(entries));
+		assertEquals("3 shaders", Contents.count(Reading.started().listed(
+				List.of(entries)), true, Wording.AT_ZERO));
+	}
+
+	// Folder or file, read or not: what is in view stands.
+	@Test
+	public void whatWasListedKeepsItsTimeUntilItComesIntoViewAnew() {
+		Reading before = Reading.started().listed(List.of(
+				new Reading.Entry("a.frag", false, 5, 7),
+				new Reading.Entry("F", true, 6)));
+		Reading after = Reading.started().listed(List.of(
+				new Reading.Entry("a.frag", false, 9, 8),
+				new Reading.Entry("F", true, 9),
+				new Reading.Entry("new.frag", false, 10)));
+		for (String in : new String[]{null, "in"}) {
+			assertEquals(before.entries(), holdings.stand(in, before)
+					.entries());
+			assertEquals(List.of(new Reading.Entry("a.frag", false, 5, 8),
+					new Reading.Entry("F", true, 6),
+					new Reading.Entry("new.frag", false, 10)),
+					holdings.stand(in, after).entries());
+		}
+		holdings.settle();
+		assertEquals(after.entries(), holdings.stand(null, after).entries());
 	}
 
 	// As new as the newest file in it, however deep and whatever it is.

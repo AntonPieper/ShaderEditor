@@ -19,7 +19,7 @@ public class ReadmeTest {
 	// The examples' README: headings, order and lines.
 	@Test
 	public void headingsOrderAndLines() {
-		List<Readme.Section> sections = Readme.sections("""
+		List<Readme.Section> sections = sections("""
 				# Examples
 
 				Each example maps one group of inputs to a picture.
@@ -53,7 +53,7 @@ public class ReadmeTest {
 	// nothing, and nothing is an error.
 	@Test
 	public void ignoresWhatIsNotAnEntryHere() {
-		List<Readme.Section> sections = Readme.sections("""
+		List<Readme.Section> sections = sections("""
 				## Links
 				- [Site](https://example.com) the web
 				- [Deep](lib/sdf.glsl) too deep
@@ -65,14 +65,15 @@ public class ReadmeTest {
 				""", NAMES);
 		assertEquals(List.of(new Readme.Section("Links", List.of(
 				new Readme.Linked("Loop.frag", null)))), sections);
-		assertTrue(Readme.sections("# Title\n\nNo links.\n", NAMES).isEmpty());
-		assertTrue(Readme.sections("", NAMES).isEmpty());
+		assertTrue(sections("# Title\n\nNo links.\n", NAMES).isEmpty());
+		assertTrue(sections("", NAMES).isEmpty());
 	}
 
 	// Other list marks, encoded names, a dash or colon before the line.
 	@Test
 	public void readsTheWaysALinkIsWritten() {
-		List<Readme.Linked> entries = Readme.sections("""
+		List<Readme.Linked> entries = sections("""
+				## Marks
 				* [Grüße](Gr%C3%BC%C3%9Fe.frag) — greetings
 				1. [A b](<a b.frag>): spaced
 				2) [Ink](./Ink/ "the ink") - ink
@@ -88,7 +89,7 @@ public class ReadmeTest {
 	// top links has its line and no place, so a heading can still give one.
 	@Test
 	public void onlyTheFirstHeadingGivesAPlace() {
-		List<Readme.Section> sections = Readme.sections("""
+		List<Readme.Section> sections = sections("""
 				- [Loop](Loop.frag) first
 				- [Loop](Loop.frag) once more
 				## Here
@@ -98,12 +99,27 @@ public class ReadmeTest {
 				- [Shapes](Shapes.frag)
 				""", NAMES);
 		assertEquals(List.of(
-				new Readme.Section(null, List.of(
-						new Readme.Linked("Loop.frag", "first"))),
 				new Readme.Section("Here", List.of(
 						new Readme.Linked("Loop.frag", "second"))),
 				new Readme.Section("Again", List.of(
 						new Readme.Linked("Shapes.frag", null)))), sections);
+	}
+
+	// Each in the order it is linked in first; the words under a heading go
+	// before those on top.
+	@Test
+	public void theLinesOfWhatIsLinked() {
+		Readme.Links links = Readme.links("""
+				- [Loop](Loop.frag) on top
+				- [Shapes](Shapes.frag) alone
+				- [Ink](Ink/)
+				## Here
+				- [Loop](Loop.frag) here
+				- [Shapes](Shapes.frag)
+				""", NAMES);
+		assertEquals("{Loop.frag=here, Shapes.frag=alone, Ink=null}",
+				links.lines().toString());
+		assertEquals(Readme.Links.NONE, Readme.links("Words.", NAMES));
 	}
 
 	@Test
@@ -117,7 +133,7 @@ public class ReadmeTest {
 	// to write such a README does not reorder its own folder.
 	@Test
 	public void aCodeBlockIsNoList() {
-		assertEquals(List.of(), Readme.sections("""
+		assertEquals(List.of(), sections("""
 				# How to order a folder
 
 				Write a README like this:
@@ -127,22 +143,22 @@ public class ReadmeTest {
 				- [Loop](Loop.frag) Rotate to restart
 				```
 				""", NAMES));
-		assertEquals("Shapes.frag", Readme.sections("""
+		assertEquals(Set.of("Shapes.frag"), Readme.links("""
 				~~~
 				- [Loop](Loop.frag)
 				~~~
 				- [Shapes](Shapes.frag)
-				""", NAMES).get(0).entries().get(0).name());
+				""", NAMES).lines().keySet());
 	}
 
 	// "## Start here ##" is the heading "Start here".
 	@Test
 	public void closingHashesAreNoPartOfTheHeading() {
-		assertEquals("Start here", Readme.sections("""
+		assertEquals("Start here", sections("""
 				## Start here ##
 				- [Shapes](Shapes.frag) Touch
 				""", NAMES).get(0).heading());
-		assertEquals("C# notes", Readme.sections("""
+		assertEquals("C# notes", sections("""
 				## C# notes
 				- [Shapes](Shapes.frag) Touch
 				""", NAMES).get(0).heading());
@@ -153,9 +169,9 @@ public class ReadmeTest {
 	// orders nothing by what that block shows (from a review's probe).
 	@Test
 	public void aLongFenceMustNotEndAtAShorterFence() {
-		assertTrue(Readme.sections("````markdown\n```\n## Fake\n" +
+		assertTrue(sections("````markdown\n```\n## Fake\n" +
 				"- [A](a.frag)\n```\n````\n", Set.of("a.frag")).isEmpty());
-		assertEquals(1, Readme.sections("~~~~\n~~~\n~~~~\n## Real\n" +
+		assertEquals(1, sections("~~~~\n~~~\n~~~~\n## Real\n" +
 				"- [A](a.frag)\n", Set.of("a.frag")).size());
 	}
 
@@ -263,5 +279,10 @@ public class ReadmeTest {
 	private static String head(String text) {
 		return new String(Arrays.copyOf(text.getBytes(StandardCharsets.UTF_8),
 				Readme.HEAD), StandardCharsets.UTF_8);
+	}
+
+	private static List<Readme.Section> sections(String text,
+			Set<String> names) {
+		return Readme.links(text, names).sections();
 	}
 }

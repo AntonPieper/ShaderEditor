@@ -236,10 +236,20 @@ public class TilesTest {
 		return new Listing("", null, false, true, Listing.Bar.NEW,
 				FolderListing.sections(new FolderListing.Facts(FOLDER, order,
 						Reading.started().listed(entries), pictures, null,
-						null, null, List.of(), List.of(), null,
-						(key, name) -> null, true, Set.of(""), Set.of(),
+						null, main(FOLDER, entries), Readme.Links.NONE,
+						List.of(), null, (key, name) -> null, true, Set.of(""), Set.of(),
 						Set.of(), Set.of(), Set.of(), Set.of(), List.of(),
 						List.of(), null), WORDS), null);
+	}
+
+	// The main shader of a level without a manifest.
+	static String main(Level level, List<Reading.Entry> entries) {
+		return entries.stream().anyMatch(entry -> !entry.folder() &&
+				entry.name().equals("main.frag"))
+				? level.path() == null || level.path().isEmpty()
+						? "main.frag"
+						: level.path() + "/main.frag"
+				: null;
 	}
 
 	private static Reading.Entry file(String name, long changed) {

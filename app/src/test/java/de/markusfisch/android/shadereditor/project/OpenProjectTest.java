@@ -594,6 +594,36 @@ public class OpenProjectTest {
 		assertNull(project.defaultShader());
 	}
 
+	// The drawer calls none main that would not run: what a manifest names
+	// and is not there is not replaced by main.frag, an invalid one is.
+	@Test
+	public void theMainShaderIsTheOneThatRuns() throws IOException {
+		for (String manifest : new String[]{null, "{}", "no json",
+				"{\"entry\": \"b.frag\"}", "{\"entry\": \"gone.frag\"}"}) {
+			for (boolean main : new boolean[]{false, true}) {
+				write("b.frag", SHADER);
+				Files.deleteIfExists(new File(root, "main.frag").toPath());
+				if (main) {
+					write("main.frag", SHADER);
+				}
+				if (manifest != null) {
+					write("shader-project.json", manifest);
+				}
+				OpenProject project = open();
+				OpenProject.Manifest said = project.manifest();
+				ProjectPath runs = project.running();
+				assertEquals(manifest + " " + main,
+						runs != null && new File(root, runs.toString())
+								.exists() ? runs : null,
+						ProjectManifest.mainShader("", said != null
+								? said.entry()
+								: null, at -> new File(root, at.toString())
+								.exists()));
+				project.close();
+			}
+		}
+	}
+
 	@Test
 	public void runsTheManifestEntryOverMainU10() throws IOException {
 		write("main.frag", SHADER);

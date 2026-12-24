@@ -752,8 +752,9 @@ final class FolderBrowser {
 	private Listing list(@NonNull Level level) {
 		Listing listed = level.key() == null
 				? storageRoot.list()
-				: source(level.key()).at(level).list(ShaderEditorApp
-						.preferences.sortByLastModification()
+				: source(level.key()).at(level).list(!host.choosesLook()
+						? Order.FOLDERS
+						: ShaderEditorApp.preferences.sortByLastModification()
 						? Order.CHANGED
 						: Order.BY_NAME);
 		return git != null
