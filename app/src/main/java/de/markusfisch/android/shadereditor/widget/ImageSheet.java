@@ -28,7 +28,7 @@ import de.markusfisch.android.shadereditor.R;
 /**
  * An image of a folder in a sheet: its name, where it is and what uses
  * it, the picture fitted on a checkerboard, its size, and what can be
- * done with it. Insert as texture shows the lines it adds before it is
+ * done with it. Add to shader shows the lines it adds before it is
  * tapped, and where it cannot be offered one sentence says why.
  */
 public final class ImageSheet {
@@ -51,7 +51,7 @@ public final class ImageSheet {
 	 * @param replaces whether Replace stands in place of Insert as
 	 *                 texture, and lines says what it changes: the file
 	 *                 reads the image
-	 * @param into     the file Insert as texture adds to, or null when
+	 * @param into     the file Add to shader adds to, or null when
 	 *                 it cannot be offered
 	 * @param lines    the lines it adds, or why it cannot be offered
 	 * @param noChanges why the image cannot be renamed or deleted

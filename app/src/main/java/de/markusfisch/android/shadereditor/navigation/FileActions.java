@@ -6,11 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import de.markusfisch.android.shadereditor.editor.InsertTexture;
-import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
-import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /** What the menus of the rows of a folder offer. */
 public final class FileActions {
@@ -19,9 +16,11 @@ public final class FileActions {
 
 	/**
 	 * The rows with their menus: a shader file that is not the one
-	 * that runs can be run; a file can be renamed, moved, duplicated and
-	 * deleted, a folder renamed, deleted and created in, but only where
-	 * the folder they are in can be changed. Any folder can be shared.
+	 * that runs can be run; a file can be renamed, moved, copied and
+	 * deleted, a folder renamed and deleted, and copied where it is one
+	 * shader, or where what it holds is not read, as through a provider
+	 * of the system; all of that only where the folder they are in can
+	 * be changed. Any folder can be shared.
 	 *
 	 * @param running  the path of the file that runs, as the rows' keys
 	 *                 are, or null
@@ -42,7 +41,10 @@ public final class FileActions {
 					actions.add(Row.Action.SHARE);
 					if (writable) {
 						actions.add(Row.Action.RENAME);
-						actions.add(Row.Action.NEW_HERE);
+						Row.Inside inside = row.picture().inside();
+						if (inside == null || inside.one()) {
+							actions.add(Row.Action.SAVE_COPY);
+						}
 						actions.add(Row.Action.DELETE);
 					}
 				}
@@ -62,7 +64,7 @@ public final class FileActions {
 								ProjectManifest.FILE.toString())) {
 							actions.add(Row.Action.MOVE);
 						}
-						actions.add(Row.Action.DUPLICATE);
+						actions.add(Row.Action.SAVE_COPY);
 						actions.add(Row.Action.DELETE);
 					}
 				}
@@ -72,39 +74,6 @@ public final class FileActions {
 			offered.add(new Row(row.key(), row.kind(), row.picture(),
 					row.name(), row.detail(), row.changed(), row.enters(),
 					row.marks(), actions));
-		}
-		return offered;
-	}
-
-	/**
-	 * The items of a level of the folder of edited, the file in the
-	 * editor, with Insert as texture in the menu of each picture and
-	 * each shader edited can read and does not read yet.
-	 *
-	 * @param edited null when it is of another folder: then no item has it
-	 */
-	public static List<Item> inserting(List<Item> items,
-			InsertTexture.Target edited) {
-		if (edited == null || !edited.isShader()) {
-			return items;
-		}
-		Set<ProjectPath> taken = InsertTexture.inputs(edited.text(),
-				edited.path());
-		taken.add(edited.path());
-		List<Item> offered = new ArrayList<>(items.size());
-		for (Item item : items) {
-			Row row = item.row();
-			if (row != null && (row.kind() == Row.Kind.IMAGE ||
-					Tap.of(row.kind(), true) == Tap.OPEN &&
-							Naming.namesShader(row.key())) &&
-					!taken.contains(ProjectPath.parse(row.key()).value())) {
-				Set<Row.Action> actions = EnumSet.of(Row.Action.INSERT);
-				actions.addAll(row.actions());
-				item = item.with(new Row(row.key(), row.kind(),
-						row.picture(), row.name(), row.detail(),
-						row.changed(), row.enters(), row.marks(), actions));
-			}
-			offered.add(item);
 		}
 		return offered;
 	}
