@@ -17,7 +17,8 @@ public enum ShaderStage {
 			"gl_PointSize", "gl_VertexID", "gl_InstanceID");
 	private static final Set<String> FRAGMENT_ONLY = Set.of("gl_FragCoord",
 			"gl_FrontFacing", "gl_FragColor", "gl_FragData", "gl_FragDepth",
-			"gl_PointCoord", "discard", "dFdx", "dFdy", "fwidth");
+			"gl_PointCoord", "gl_HelperInvocation", "discard", "dFdx", "dFdy",
+			"fwidth");
 
 	/** Whether a word of the language is the language's in this stage. */
 	public boolean has(String word) {

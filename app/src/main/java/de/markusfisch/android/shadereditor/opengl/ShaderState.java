@@ -14,15 +14,16 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
-// What a shader with a past needs to go on once its context is gone: the
-// pixels of the passes whose previous frame is read, and the clocks. It
-// goes back into a build of the same world (ShaderEngine.Offer), and only
+// What a shader needs to go on once its context is gone: the pixels of the
+// passes whose previous frame is read, or of all while it is paused, and
+// the clocks. It goes back into a build of the same world (ShaderEngine.Offer), and only
 // when every such pass has the size it had. Taken back once: spend().
 final class ShaderState {
 	// The pixels of a pass, by out variable read and level: the frame
 	// completed last, and for a pass with fps=, which may be held, the one
 	// before.
-	// Every texel as the format holds it, rows from the bottom.
+	// Every texel as the format holds it, rows from the bottom. carried:
+	// the frames after go on from it; else only its picture is kept.
 	record Past(
 			int pass,
 			@NonNull ProjectPath file,
@@ -30,7 +31,8 @@ final class ShaderState {
 			@NonNull List<Format> formats,
 			int locations,
 			@NonNull byte[][] completed,
-			@Nullable byte[][] older) {
+			@Nullable byte[][] older,
+			boolean carried) {
 	}
 
 	// GL_HALF_FLOAT_OES and GL_HALF_FLOAT have these bytes a number.

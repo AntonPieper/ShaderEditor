@@ -195,7 +195,7 @@ public class StageLinkTest {
 		// Not even where a log was read as of the fragment shader.
 		var plan = TestProjects.plan("main.frag", FRAGMENT, "main.vert",
 				VERTEX);
-		var source = PlanSource.of(plan.programs().get(0), 3,
+		var source = PlanSource.of(plan.programs().get(0), 300,
 				new ArrayList<>());
 		assertEquals(List.of(
 						"ERROR main.frag:4 'colour' : type mismatch",

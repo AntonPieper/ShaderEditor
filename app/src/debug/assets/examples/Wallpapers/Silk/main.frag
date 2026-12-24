@@ -5,7 +5,7 @@ precision mediump float;
 #endif
 
 // Silk in slow motion. The folds are soft, so folds.frag works them out at an
-// eighth of the size; this file colours them. Change PALETTE first: 1, 2 or 3.
+// eighth of the size; this file colours them. Change the palette in Adjust.
 // Ten pictures a second are enough for something this slow.
 #pragma se pass fps=10
 #pragma se input "folds.frag" filter=linear
@@ -13,18 +13,19 @@ uniform sampler2D folds;
 
 #include <noise/noise.glsl>
 
-#define PALETTE 1
+// Dusk: plum, rust, apricot. Sea: ink, teal, foam. Graphite, with a thread
+// of gold. They count from 0.
+#pragma se control choices="Dusk, Sea, Graphite"
+const int PALETTE = 0;
 
-// 1: dusk, plum, rust, apricot. 2: sea, ink, teal, foam. 3: graphite, with a
-// thread of gold.
-const vec3 DEEP = PALETTE == 1 ? vec3(0.07, 0.03, 0.10) :
-	PALETTE == 2 ? vec3(0.01, 0.04, 0.09) : vec3(0.025, 0.028, 0.035);
-const vec3 COOL = PALETTE == 1 ? vec3(0.30, 0.10, 0.30) :
-	PALETTE == 2 ? vec3(0.03, 0.18, 0.34) : vec3(0.11, 0.12, 0.145);
-const vec3 WARM = PALETTE == 1 ? vec3(0.80, 0.30, 0.20) :
-	PALETTE == 2 ? vec3(0.06, 0.45, 0.48) : vec3(0.26, 0.25, 0.25);
-const vec3 SHEEN = PALETTE == 1 ? vec3(1.00, 0.70, 0.48) :
-	PALETTE == 2 ? vec3(0.66, 0.92, 0.84) : vec3(0.90, 0.74, 0.50);
+const vec3 DEEP = PALETTE == 0 ? vec3(0.07, 0.03, 0.10) :
+	PALETTE == 1 ? vec3(0.01, 0.04, 0.09) : vec3(0.025, 0.028, 0.035);
+const vec3 COOL = PALETTE == 0 ? vec3(0.30, 0.10, 0.30) :
+	PALETTE == 1 ? vec3(0.03, 0.18, 0.34) : vec3(0.11, 0.12, 0.145);
+const vec3 WARM = PALETTE == 0 ? vec3(0.80, 0.30, 0.20) :
+	PALETTE == 1 ? vec3(0.06, 0.45, 0.48) : vec3(0.26, 0.25, 0.25);
+const vec3 SHEEN = PALETTE == 0 ? vec3(1.00, 0.70, 0.48) :
+	PALETTE == 1 ? vec3(0.66, 0.92, 0.84) : vec3(0.90, 0.74, 0.50);
 
 uniform vec2 resolution; // size of the surface in pixels
 

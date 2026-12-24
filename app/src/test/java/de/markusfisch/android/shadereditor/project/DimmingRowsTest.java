@@ -106,7 +106,7 @@ public class DimmingRowsTest {
 		// A build of the text now says the same: it changes nothing.
 		String now = document.text().toString();
 		assertEquals(lines(BuiltTrees.of(plan(files(MAIN, now)), null)
-				.off(MAIN, 3)), grey());
+				.off(MAIN, 300)), grey());
 	}
 
 	// Template.frag: the template's precision switch, which only the
@@ -182,12 +182,12 @@ public class DimmingRowsTest {
 		String switches = probe("example-switches.frag");
 		String template = probe("example-template.frag");
 		assertEquals(List.of(17), BuiltTrees.of(plan(files(MAIN, template)),
-				null).off(MAIN, 3));
+				null).off(MAIN, 300));
 		assertEquals(List.of(14, 33, 36, 37, 50), BuiltTrees.of(
-				plan(files(MAIN, switches)), null).off(MAIN, 3));
+				plan(files(MAIN, switches)), null).off(MAIN, 300));
 		assertEquals(BuiltTrees.of(plan(files(MAIN, switches)), null)
-				.off(MAIN, 3), BuiltTrees.of(plan(files(MAIN, switches)), null)
-				.off(MAIN, 3));
+				.off(MAIN, 300), BuiltTrees.of(plan(files(MAIN, switches)), null)
+				.off(MAIN, 300));
 	}
 
 	// Row 15: on OpenGL ES 2.0, which refuses #version 300 es, nothing of
@@ -206,8 +206,8 @@ public class DimmingRowsTest {
 		passes.put("Pass.frag", probe("example-pass.frag"));
 		BuiltTrees built = BuiltTrees.of(plan(passes, path("Main.frag")),
 				null);
-		assertEquals(List.of(), built.off(path("Main.frag"), 2));
-		assertEquals(List.of(), built.off(path("Pass.frag"), 2));
+		assertEquals(List.of(), built.off(path("Main.frag"), 100));
+		assertEquals(List.of(), built.off(path("Pass.frag"), 100));
 	}
 
 	// Random edits, each answered as the editor answers it: no line is
@@ -268,7 +268,7 @@ public class DimmingRowsTest {
 					continue;
 				}
 				List<Integer> wrong = dimmedLines();
-				for (int n : BuiltTrees.of(fresh.plan(), null).off(MAIN, 3)) {
+				for (int n : BuiltTrees.of(fresh.plan(), null).off(MAIN, 300)) {
 					wrong.remove(Integer.valueOf(n + 1));
 				}
 				assertEquals("seed " + seed + " step " + step + "\n" +
@@ -290,7 +290,7 @@ public class DimmingRowsTest {
 		document = new Document(Text.of(text));
 		dimmed = new DimmedLines(document, () -> asked = true);
 		assertTrue(dimmed.set(document.text(), BuiltTrees.of(
-				preparation.plan(), null).off(path, gles)));
+				preparation.plan(), null).off(path, CompiledSource.language(gles, 0))));
 		this.files = files;
 		this.entry = entry;
 		this.path = path;

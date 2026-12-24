@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -139,7 +140,8 @@ final class PlanPass {
 			@NonNull List<ProjectDiagnostic> errors) {
 		var pass = plan.passes().get(index);
 		var compiled = plan.programs().get(pass.program());
-		var source = PlanSource.of(compiled, glesVersion, tunings, errors);
+		var source = PlanSource.of(compiled, CompiledSource.language(
+				glesVersion, device.minorVersion()), tunings, errors);
 		if (source == null) {
 			return null;
 		}

@@ -37,6 +37,14 @@ public class NewVertexTest {
 		assertNotNull(built.plan().passes().get(0).draw());
 	}
 
+	@Test
+	public void theStarterIsInTheVersionOfA310Pass() {
+		MemoryProjectFiles files = new MemoryProjectFiles()
+				.put("main.frag", PASS.replace("300 es", "310 es"));
+		assertEquals("#version 310 es", NewVertex.or(path("main.vert"),
+				files, null).split("\n")[0]);
+	}
+
 	// A uniform links only with the precision the pass has it with, as
 	// resolution is mediump here: the starter shares no name with it.
 	@Test
