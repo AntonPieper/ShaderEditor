@@ -15,14 +15,15 @@ import java.util.TreeMap;
  * goes along, and the other files, each there to be chosen. Hidden ones
  * are among them. Read as the texts were when it was made.
  *
+ * @param folder its path, "" for the root
  * @param needed what the shader takes; its entry is null where the folder
  *               has none
  * @param needs  the lines of it, that of the shader first
  * @param others the files and folders right in the folder, by name, with
  *               what is not needed of them
  */
-public record ShareList(ProjectStore files, Sharing needed, List<Line> needs,
-		List<Line> others) {
+public record ShareList(ProjectStore files, String folder, Sharing needed,
+		List<Line> needs, List<Line> others) {
 	/** The most bytes that are sent with chosen files: a mail takes less. */
 	public static final long MOST_BYTES = 100_000_000;
 	/** The most files; the archive keeps its own beside them. */
@@ -45,7 +46,8 @@ public record ShareList(ProjectStore files, Sharing needed, List<Line> needs,
 	/**
 	 * Of folder, null for the root of files.
 	 *
-	 * @param entry   the shader, or null for the one the folder is of
+	 * @param entry   the shader, whose project's folder is listed then, else
+	 *                the one it is in; or null for the one folder is of
 	 * @param running what runs, or null: the shader of a folder it is in
 	 *                that is no project
 	 * @param edited  the files whose text is not the one stored
@@ -54,6 +56,12 @@ public record ShareList(ProjectStore files, Sharing needed, List<Line> needs,
 			ProjectPath entry, ProjectPath running, Set<ProjectPath> edited,
 			OwnNumbers.Source numbers, Builtins builtins) throws IOException {
 		ProjectStore walk = files.walk();
+		if (entry != null) {
+			ProjectPath marker = ProjectManifest.marker(entry,
+					walk.noProject(), walk::exists);
+			String of = (marker != null ? marker : entry).getFolder();
+			folder = of.isEmpty() ? null : ProjectPath.of(of);
+		}
 		String in = folder != null ? folder + "/" : "";
 		if (entry == null) {
 			entry = entry(walk, in);
@@ -88,7 +96,8 @@ public record ShareList(ProjectStore files, Sharing needed, List<Line> needs,
 						: problem(paths.get(0), walk)));
 			}
 		}
-		return new ShareList(files, needed, needs(needed, in),
+		return new ShareList(files, folder != null ? folder.toString() : "",
+				needed, needs(needed, in),
 				List.copyOf(others.values()));
 	}
 

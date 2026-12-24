@@ -1005,6 +1005,7 @@
 	<string name="share_missing_message">Не хватает или нельзя отправить:\n\n%s</string>
 	<string name="share_anyway">Всё равно поделиться</string>
 	<string name="nav_share_more">Поделиться…</string>
+	<string name="share_more_files">Добавить ещё файлы</string>
 	<string name="share_named">Поделиться: %1$s</string>
 	<string name="share_needed">Нужно для %1$s</string>
 	<string name="share_not_there">Не хватает или нельзя отправить</string>

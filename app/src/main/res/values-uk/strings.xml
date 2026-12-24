@@ -1005,6 +1005,7 @@
 	<string name="share_missing_message">Бракує або не можна надіслати:\n\n%s</string>
 	<string name="share_anyway">Усе одно поділитися</string>
 	<string name="nav_share_more">Поділитися…</string>
+	<string name="share_more_files">Додати ще файли</string>
 	<string name="share_named">Поділитися: %1$s</string>
 	<string name="share_needed">Потрібно для %1$s</string>
 	<string name="share_not_there">Бракує або не можна надіслати</string>

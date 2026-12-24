@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor;
 
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Build;
 import android.os.Looper;
 
@@ -25,7 +26,12 @@ public final class Screens extends ExternalResource {
 	private final List<ActivityController<?>> built = new ArrayList<>();
 
 	public <T extends Activity> ActivityController<T> build(Class<T> type) {
-		ActivityController<T> screen = Robolectric.buildActivity(type);
+		return build(type, null);
+	}
+
+	public <T extends Activity> ActivityController<T> build(Class<T> type,
+			Intent intent) {
+		ActivityController<T> screen = Robolectric.buildActivity(type, intent);
 		built.add(screen);
 		return screen;
 	}
@@ -61,7 +67,7 @@ public final class Screens extends ExternalResource {
 	// What Projects keeps for the process: the storage of the test that
 	// opened the first, the screens still waiting for a project, and which
 	// one is the library, which makes its root the drawer's top.
-	private static void forgetProjects() {
+	public static void forgetProjects() {
 		for (String field : new String[]{"live", "shelf", "examplesId",
 				"examplesName", "libraryId"}) {
 			ReflectionHelpers.setStaticField(Projects.class, field, null);

@@ -953,6 +953,7 @@
 	<string name="share_missing_message">Missing, or cannot be sent:\n\n%s</string>
 	<string name="share_anyway">Share anyway</string>
 	<string name="nav_share_more">Share…</string>
+	<string name="share_more_files">Include more files</string>
 	<string name="share_named">Share %1$s</string>
 	<string name="share_needed">Needed by %1$s</string>
 	<string name="share_not_there">Missing, or cannot be sent</string>
