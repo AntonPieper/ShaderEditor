@@ -401,6 +401,12 @@
 	<string name="nav_open_folder_more">Open folder…</string>
 	<string name="nav_open_file_more">Open file…</string>
 	<string name="nav_import_zip">Import a zip…</string>
+	<string name="nav_unpack">Unpack %1$s</string>
+	<string name="nav_unpack_here">Unpack here</string>
+	<string name="nav_unpacking">Unpacking…</string>
+	<string name="nav_unpacking_files">Unpacking… %1$d / %2$d</string>
+	<string name="nav_not_unpacked">%1$s was not unpacked: %2$s</string>
+	<string name="nav_unpack_waits">%1$s is still being unpacked</string>
 	<string name="nav_pop_up_menu">pop-up menu</string>
 	<string name="nav_single_file">single file</string>
 	<string name="nav_cannot_pick">No app on this device can choose files</string>
@@ -512,7 +518,8 @@
 	<string name="nav_run_this_file">Run this file</string>
 	<string name="nav_new_file_here">New file here</string>
 	<string name="nav_cannot_duplicate">%1$s cannot be duplicated: %2$s</string>
-	<string name="nav_delete_folder">Everything in it is deleted too. This cannot be undone.</string>
+	<string name="nav_delete_folder">Everything in it is deleted too.</string>
+	<string name="nav_delete_no_undo">This cannot be undone.</string>
 	<string name="nav_used_by">%s, which runs, uses this file.</string>
 	<string name="nav_read_by">Used by %s</string>
 	<string name="nav_read_by_more">Used by %1$s and %2$d more</string>

@@ -187,6 +187,7 @@ public class NavigationDrawer implements ShaderList {
 	private static final String NEW_IN = "new_in";
 	private static final String NEW_READS = "new_reads";
 	private static final String CHOOSER = "chooser";
+	private static final String ZIP = "zip";
 	private static final String README = "readme";
 	private static final String ALIGNED_IN = "aligned_in";
 	private static final String ALIGNED = "aligned";
@@ -215,6 +216,9 @@ public class NavigationDrawer implements ShaderList {
 	private final ActivityResultLauncher<Intent> pickLocation;
 	private final ActivityResultLauncher<Intent> pickZip;
 	private final NewFile newFile;
+	private final ZipOpening zips;
+	// Whether the drawer opened on a folder just unpacked, until it closes.
+	private boolean showsUnpacked;
 	private final FolderActions folderActions;
 	private final ExecutorService executor = Executors.newSingleThreadExecutor();
 	// Folders are read on their own, so a slow one holds up no other
@@ -420,6 +424,33 @@ public class NavigationDrawer implements ShaderList {
 					}
 				});
 
+		zips = new ZipOpening(activity, projects, new ZipOpening.Host() {
+			@NonNull
+			@Override
+			public FolderChooser choose(@Nullable Bundle state,
+					@NonNull Consumer<Level> chosen,
+					@NonNull Runnable dismissed) {
+				if (sheet != null) {
+					sheet.dismiss();
+				}
+				if (chooser != null) {
+					chooser.dismiss();
+				}
+				NavigationDrawer.this.choose(unpackIn(), null, null, state,
+						chosen, dismissed);
+				return chooser;
+			}
+
+			@Override
+			public void onUnpacked(@NonNull String key,
+					@NonNull ProjectPath path) {
+				reread(key, path);
+				browser.go(Level.folder(key, path.toString()));
+				drawerLayout.openDrawer(drawer);
+				showsUnpacked = true;
+			}
+		});
+
 		// Takes the place of the old drawer, from the top edge to the
 		// bottom edge.
 		drawerLayout = holdScreen(activity);
@@ -478,6 +509,7 @@ public class NavigationDrawer implements ShaderList {
 			// Once the screen is made, with its views to stand on.
 			handler.post(() -> sayLeft(others.left()));
 		}
+		handler.post(() -> holds.onOffer(folderActions::sayOffered));
 		git = GitFeature.of(activity, holds, gitHost());
 		browser.setGit(git);
 		newButton.setOnClickListener(v -> {
@@ -565,6 +597,7 @@ public class NavigationDrawer implements ShaderList {
 
 			@Override
 			public void onDrawerClosed(@NonNull View view) {
+				showsUnpacked = false;
 				back.setEnabled(false);
 				pendingReadme = null;
 				if (others != null) {
@@ -623,6 +656,7 @@ public class NavigationDrawer implements ShaderList {
 					}
 					saveNew(bundle);
 					saveReadme(bundle);
+					bundle.putBundle(ZIP, zips.save());
 					return bundle;
 				});
 		// The level is listed at once: a drawer left open over a
@@ -640,6 +674,7 @@ public class NavigationDrawer implements ShaderList {
 		if (state != null && state.getBundle(NEW) != null) {
 			restoreNew(state);
 		}
+		zips.restore(state != null ? state.getBundle(ZIP) : null);
 	}
 
 	/**
@@ -653,7 +688,7 @@ public class NavigationDrawer implements ShaderList {
 		}
 		this.first = first;
 		storageRoot.setFirst(first);
-		if (!drawerLayout.isDrawerVisible(drawer)) {
+		if (startsAtHome()) {
 			goHome();
 		} else {
 			browser.refresh();
@@ -672,8 +707,7 @@ public class NavigationDrawer implements ShaderList {
 				key.equals(browser.level().key())) {
 			browser.refresh();
 		}
-		if ((first || openOther != null) &&
-				!drawerLayout.isDrawerVisible(drawer)) {
+		if ((first || openOther != null) && startsAtHome()) {
 			goHome();
 		}
 	}
@@ -713,12 +747,14 @@ public class NavigationDrawer implements ShaderList {
 		// The screen can show a file by now.
 		newFile.resume();
 		loadRecent();
-		if (!drawerLayout.isDrawerVisible(drawer)) {
+		if (startsAtHome()) {
 			goHome();
 		}
 		if (newShaderAsked) {
 			showNewShader();
 		}
+		// Last: the folder it shows stays the one shown.
+		zips.setReady();
 	}
 
 	/**
@@ -991,6 +1027,7 @@ public class NavigationDrawer implements ShaderList {
 			others.destroy();
 		}
 		newFile.destroy();
+		zips.destroy();
 		browser.destroy();
 		executor.shutdownNow();
 		listings.shutdownNow();
@@ -1263,15 +1300,41 @@ public class NavigationDrawer implements ShaderList {
 		if (result.getResultCode() != Activity.RESULT_OK || uri == null) {
 			return;
 		}
-		// A folder chosen again opens anew, not as it was lost.
-		browser.closeFolder();
 		if (folder) {
+			// A folder chosen again opens anew, not as it was lost.
+			browser.closeFolder();
 			projects.openTree(uri, data.getFlags(),
 					opened -> onOpened(opened, true));
-		} else {
+			return;
+		}
+		projects.name(uri, named -> {
+			if (named.zip()) {
+				zips.open(uri, named.name());
+				return;
+			} else if (!destroyed) {
+				browser.closeFolder();
+			}
 			projects.openDocument(uri, data.getFlags(),
 					opened -> onOpened(opened, false));
+		});
+	}
+
+	/** Open the ZIP at uri, which another app shared, like a folder. */
+	void openZip(@NonNull Uri uri) {
+		zips.open(uri, null);
+	}
+
+	// Where New creates; the top before the library is known.
+	@NonNull
+	private Level unpackIn() {
+		Level shown = browser.level();
+		if (shown.isAll()) {
+			shown = shown.up();
 		}
+		return shown.key() != null && browser.listing() != null &&
+				!browser.listing().readOnly()
+				? shown
+				: libraryKey != null ? Level.root(libraryKey) : Level.TOP;
 	}
 
 	// The drawer opens on what was picked, a folder or the folder of a
@@ -1344,6 +1407,11 @@ public class NavigationDrawer implements ShaderList {
 		if (key.equals(browser.level().key())) {
 			browser.go(Level.TOP);
 		}
+		// What Undo could bring back goes while the app may still write there.
+		ProjectHolds.Offer offer = holds.offered();
+		if (offer != null && key.equals(offer.key())) {
+			holds.end(offer);
+		}
 		projects.remove(key, removed -> {
 			storageRoot.setLost(key, false);
 			loadRecent();
@@ -1371,6 +1439,12 @@ public class NavigationDrawer implements ShaderList {
 		}
 	}
 
+	// Whether the drawer is out of sight and opens at home the next time. One
+	// just told to open on an unpacked folder is not seen yet.
+	private boolean startsAtHome() {
+		return !showsUnpacked && !drawerLayout.isDrawerVisible(drawer);
+	}
+
 	// Goes to where the file in the editor is, or where it was tapped on.
 	private void goHome() {
 		browser.go(home());
@@ -1380,6 +1454,11 @@ public class NavigationDrawer implements ShaderList {
 	// Goes there only if another file came into the editor and its level
 	// is not the one shown: that one keeps its list.
 	private void alignWithFile() {
+		if (showsUnpacked) {
+			// After a turn the file comes back later than the folder.
+			aligned.set(open);
+			return;
+		}
 		if (aligned.goes(open, browser.level(), home())) {
 			browser.go(home());
 		}
@@ -1452,6 +1531,8 @@ public class NavigationDrawer implements ShaderList {
 	/** The library could not be opened, as message says: the top does. */
 	public void setLibraryFailed(@NonNull String message) {
 		setWaiting(new Notice(Notice.Kind.FAILED, message));
+		// A ZIP can go into another folder.
+		zips.setReady();
 	}
 
 	private void openLibrary() {
@@ -1882,7 +1963,15 @@ public class NavigationDrawer implements ShaderList {
 	private void choose(@NonNull Level at, @Nullable Level moving,
 			@Nullable String moved, @Nullable Bundle state,
 			@NonNull Consumer<Level> chosen) {
-		chooser = new FolderChooser(activity, holds, listings, handler,
+		choose(at, moving, moved, state, chosen, () -> {
+		});
+	}
+
+	private void choose(@NonNull Level at, @Nullable Level moving,
+			@Nullable String moved, @Nullable Bundle state,
+			@NonNull Consumer<Level> chosen, @NonNull Runnable dismissed) {
+		FolderChooser[] made = {null};
+		made[0] = new FolderChooser(activity, holds, listings, handler,
 				storageRoot, libraryRoot, at, moving, moved, state,
 				new FolderChooser.Host() {
 					@Override
@@ -1913,9 +2002,14 @@ public class NavigationDrawer implements ShaderList {
 
 					@Override
 					public void onDismissed() {
-						chooser = null;
+						// Told late: another may be open by now.
+						if (chooser == made[0]) {
+							chooser = null;
+						}
+						dismissed.run();
 					}
 				});
+		chooser = made[0];
 	}
 
 	@NonNull
@@ -1956,7 +2050,8 @@ public class NavigationDrawer implements ShaderList {
 			if (project != null) {
 				holds.hold(project);
 			}
-			if (sheet != null && isActivityAlive() && opened.id() != null) {
+			if (sheet != null && !zips.isChoosing() && isActivityAlive() &&
+					opened.id() != null) {
 				// A folder of the library is where it is.
 				createIn(Level.folder(opened.id(), opened.part()));
 				storageRoot.setLost(opened.id(), false);
@@ -1965,7 +2060,7 @@ public class NavigationDrawer implements ShaderList {
 				}
 			} else if (chooser != null && isActivityAlive() &&
 					opened.id() != null) {
-				// Chosen for a library: go into it there.
+				// Chosen for a library or a ZIP: go into it there.
 				storageRoot.setLost(opened.id(), false);
 				chooser.browser().go(Level.folder(opened.id(),
 						opened.part()));
@@ -2015,7 +2110,7 @@ public class NavigationDrawer implements ShaderList {
 		MenuCompat.setGroupDividerEnabled(items, true);
 		if (git != null) {
 			// Above the choice, set apart from it.
-			git.addPull(items, null, browser.level());
+			git.addActions(items, null, browser.level());
 		}
 		boolean pictures = ShaderEditorApp.preferences.drawerPictures();
 		items.add(1, R.string.nav_pictures, Menu.NONE, R.string.nav_pictures)
@@ -2179,7 +2274,7 @@ public class NavigationDrawer implements ShaderList {
 							.setIcon(R.drawable.ic_add);
 					if (git != null && browser.folder() != null &&
 							projects.isLibrary(browser.folder().key())) {
-						git.addPull(rowMenu, row.key(), browser.level());
+						git.addActions(rowMenu, row.key(), browser.level());
 					}
 				}
 				case RENAME -> rowMenu.add(Menu.NONE, action.ordinal(),

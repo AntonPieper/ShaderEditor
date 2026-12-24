@@ -411,6 +411,12 @@
 	<string name="nav_open_folder_more">Відкрити папку…</string>
 	<string name="nav_open_file_more">Відкрити файл…</string>
 	<string name="nav_import_zip">Імпортувати zip…</string>
+	<string name="nav_unpack">Розпакувати %1$s</string>
+	<string name="nav_unpack_here">Розпакувати сюди</string>
+	<string name="nav_unpacking">Розпакування…</string>
+	<string name="nav_unpacking_files">Розпакування… %1$d / %2$d</string>
+	<string name="nav_not_unpacked">Не вдалося розпакувати %1$s: %2$s</string>
+	<string name="nav_unpack_waits">%1$s ще розпаковується</string>
 	<string name="nav_pop_up_menu">спливне меню</string>
 	<string name="nav_single_file">окремий файл</string>
 	<string name="nav_cannot_pick">На пристрої немає застосунку для вибору файлів</string>
@@ -531,7 +537,8 @@
 	<string name="nav_run_this_file">Запустити цей файл</string>
 	<string name="nav_new_file_here">Новий файл тут</string>
 	<string name="nav_cannot_duplicate">Не вдалося дублювати %1$s: %2$s</string>
-	<string name="nav_delete_folder">Усе, що в ній, теж буде видалено. Це не можна скасувати.</string>
+	<string name="nav_delete_folder">Усе, що в ній, теж буде видалено.</string>
+	<string name="nav_delete_no_undo">Це не можна скасувати.</string>
 	<string name="nav_used_by">%s зараз працює й використовує цей файл.</string>
 	<string name="nav_read_by">Використовується в %s</string>
 	<string name="nav_read_by_more">Використовується в %1$s та ще в %2$d</string>

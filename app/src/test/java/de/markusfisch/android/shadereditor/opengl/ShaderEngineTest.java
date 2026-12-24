@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
@@ -60,7 +61,16 @@ public class ShaderEngineTest {
 	// What the engine asked of the sensors, and when frames are due.
 	private final FakeSensors sensors = new FakeSensors(Sensor.TYPE_GRAVITY);
 	private final List<Long> due = new ArrayList<>();
-	private final FakeGlDevice device = new FakeGlDevice();
+	private final FakeGlDevice device = new FakeGlDevice() {
+		@Override
+		String allocateTexture2D(@NonNull GlTexture2D texture, int width,
+				int height, int internalFormat, int layout, int type) {
+			failAt = full ? "allocateTexture2D" : failAt;
+			return super.allocateTexture2D(texture, width, height,
+					internalFormat, layout, type);
+		}
+	};
+	private boolean full;
 	private final ShaderEngine engine = new ShaderEngine(new Host(), device);
 	private final List<ProjectDiagnostic> told = new ArrayList<>();
 	private int contextObjects;
@@ -190,6 +200,37 @@ public class ShaderEngineTest {
 		engine.setStands(false);
 		engine.drawFrame();
 		assertEquals(List.of("on", "off", "on"), sensors.events);
+	}
+
+	// a and b take turns in textures; shown, b needs its own, and neither
+	// those nor the ones before are to be had.
+	@Test
+	public void aShaderThatLosesItsTexturesEndsWithTheError() {
+		for (boolean paused : new boolean[]{false, true}) {
+			engine.showPass(null);
+			engine.setPaused(false);
+			engine.setPlan(prepare("main.frag", lines(
+					"#pragma se input \"a.frag\"", "uniform sampler2D s;",
+					"void main() {}"), "a.frag", lines(
+					"#pragma se input \"b.frag\"", "uniform sampler2D s;",
+					"void main() {}"), "b.frag", TIME), 1f, "main.frag", null);
+			engine.drawFrame();
+			engine.setPaused(paused);
+			engine.drawFrame();
+			assertEquals(List.of(), told);
+			full = true;
+			engine.showPass(path("b.frag"));
+			engine.drawFrame();
+			full = false;
+			device.failAt = null;
+			assertEquals(1, told.size());
+			assertTrue(told.get(0).toString(), told.get(0).severity() ==
+					ProjectDiagnostic.Severity.ERROR);
+			assertEquals(contextObjects, device.live.size());
+			engine.drawFrame();
+			assertEquals(1, told.size());
+			told.clear();
+		}
 	}
 
 	@Test

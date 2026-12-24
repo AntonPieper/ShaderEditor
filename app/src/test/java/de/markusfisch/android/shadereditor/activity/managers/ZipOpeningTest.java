@@ -1,0 +1,247 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import static de.markusfisch.android.shadereditor.Screens.until;
+
+import android.app.Dialog;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Looper;
+import android.provider.OpenableColumns;
+import android.view.View;
+import android.widget.TextView;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.fakes.RoboCursor;
+import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.util.ReflectionHelpers;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.InputStream;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.function.Supplier;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.project.Zips;
+import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
+
+/** A ZIP another app shares, over the screen that opens it. */
+@RunWith(RobolectricTestRunner.class)
+public class ZipOpeningTest {
+	@Rule
+	public final Screens screens = new Screens();
+
+	private final Uri uri = Uri.parse("content://mail/7/tide.zip");
+	private ActivityController<MainActivity> screen;
+
+	@Before
+	public void start() {
+		screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+	}
+
+	@After
+	public void forget() {
+		ReflectionHelpers.setStaticField(ZipOpening.class, "job", null);
+	}
+
+	private void share(byte[] zip) {
+		share(uri, () -> new ByteArrayInputStream(zip));
+	}
+
+	private void share(Uri uri, Supplier<InputStream> zip) {
+		Shadows.shadowOf(RuntimeEnvironment.getApplication()
+				.getContentResolver()).registerInputStreamSupplier(uri, zip);
+		screen.newIntent(new Intent(Intent.ACTION_SEND)
+				.setType("application/zip")
+				.putExtra(Intent.EXTRA_STREAM, uri));
+	}
+
+	private static byte[] tide() {
+		return new Zips().add("Low tide/main.frag", "void main() {}").end();
+	}
+
+	private static File library() {
+		return UserFilesProvider.getUserFilesDir(
+				RuntimeEnvironment.getApplication());
+	}
+
+	private static <T extends View> T inChooser(int id) {
+		Dialog dialog = ShadowDialog.getLatestDialog();
+		return dialog != null && dialog.isShowing()
+				? dialog.findViewById(id)
+				: null;
+	}
+
+	private static void awaitChooser() {
+		until("the chooser offers a folder",
+				() -> inChooser(R.id.chooser_use) != null &&
+						inChooser(R.id.chooser_use).isEnabled());
+	}
+
+	private void awaitFolder() {
+		until("the drawer shows the new folder",
+				() -> "Low tide".equals(level()));
+	}
+
+	private static String title() {
+		TextView title = inChooser(R.id.chooser_title);
+		return title != null ? title.getText().toString() : null;
+	}
+
+	private Object drawer() {
+		return ReflectionHelpers.getField(ReflectionHelpers.getField(
+				screen.get(), "screen"), "drawer");
+	}
+
+	private String level() {
+		FolderBrowser browser = ReflectionHelpers.getField(drawer(),
+				"browser");
+		return browser.level().path();
+	}
+
+	@Test
+	public void itAsksWhereAndShowsTheNewFolder() {
+		share(tide());
+		awaitChooser();
+		TextView title = inChooser(R.id.chooser_title);
+		assertEquals("Unpack tide.zip", title.getText().toString());
+		inChooser(R.id.chooser_use).performClick();
+		awaitFolder();
+		assertTrue(new File(library(), "Low tide/main.frag").isFile());
+		until("the chooser is gone",
+				() -> inChooser(R.id.chooser_use) == null);
+	}
+
+	@Test
+	public void aTurnKeepsTheQuestionAndTheAnswer() {
+		share(tide());
+		awaitChooser();
+		screen.recreate();
+		awaitChooser();
+		// Turned before a file of it is written.
+		inChooser(R.id.chooser_use).performClick();
+		screen.recreate();
+		awaitFolder();
+		assertTrue(new File(library(), "Low tide/main.frag").isFile());
+		assertFalse(new File(library(), "Low tide 2").exists());
+	}
+
+	// The library says late that it has no shader yet, while the drawer is
+	// still sliding in.
+	@Test
+	public void theNewFolderStaysWhenTheLibraryIsEmpty() {
+		share(tide());
+		awaitChooser();
+		inChooser(R.id.chooser_use).performClick();
+		awaitFolder();
+		((NavigationDrawer) drawer()).setFirst(true);
+		assertEquals("Low tide", level());
+	}
+
+	@Test
+	public void anEndedProcessAsksAgain() {
+		share(tide());
+		awaitChooser();
+		// What a new process knows is what was saved.
+		screen.pause().stop();
+		android.os.Bundle state = new android.os.Bundle();
+		screen.saveInstanceState(state);
+		screen.destroy();
+		ReflectionHelpers.setStaticField(ZipOpening.class, "job", null);
+		screen = screens.build(MainActivity.class).setup(state);
+		awaitChooser();
+		inChooser(R.id.chooser_use).performClick();
+		awaitFolder();
+	}
+
+	// It is shown at once where to, whatever the other app takes to answer,
+	// and the ZIP shared last is the one asked about.
+	@Test
+	public void aSlowZipIsAskedAboutAtOnceAndNotInPlaceOfTheNext() {
+		CountDownLatch late = new CountDownLatch(1);
+		CountDownLatch read = new CountDownLatch(1);
+		share(Uri.parse("content://cloud/1/slow.zip"), () -> {
+			try {
+				late.await();
+			} catch (InterruptedException e) {
+				throw new IllegalStateException(e);
+			}
+			read.countDown();
+			return new ByteArrayInputStream(new Zips()
+					.add("Slow/main.frag", "void main() {}").end());
+		});
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		try {
+			assertEquals("Unpack slow.zip", title());
+
+			share(tide());
+			awaitChooser();
+			assertEquals("Unpack tide.zip", title());
+		} finally {
+			late.countDown();
+		}
+		until("the slow one answers", () -> read.getCount() == 0);
+		assertEquals("Unpack tide.zip", title());
+		inChooser(R.id.chooser_use).performClick();
+		awaitFolder();
+		assertFalse(new File(library(), "Slow").exists());
+	}
+
+	// The provider's name comes later than the chooser.
+	@Test
+	public void theTitleIsTheNameTheOtherAppGives() {
+		RoboCursor name = new RoboCursor();
+		name.setColumnNames(List.of(OpenableColumns.DISPLAY_NAME));
+		name.setResults(new Object[][]{{"Ebb.zip"}});
+		Shadows.shadowOf(RuntimeEnvironment.getApplication()
+				.getContentResolver()).setCursor(uri, name);
+		share(new Zips().add("main.frag", "void main() {}").end());
+		until("the chooser says the name",
+				() -> "Unpack Ebb.zip".equals(title()));
+		awaitChooser();
+		inChooser(R.id.chooser_use).performClick();
+		until("the folder is named after it", () -> "Ebb".equals(level()));
+	}
+
+	@Test
+	public void cancelledItLeavesNothing() {
+		share(tide());
+		awaitChooser();
+		inChooser(R.id.chooser_cancel).performClick();
+		until("the ZIP is forgotten", () -> ReflectionHelpers.getStaticField(
+				ZipOpening.class, "job") == null);
+		assertFalse(new File(library(), "Low tide").exists());
+	}
+
+	@Test
+	public void whatCannotBeUnpackedSaysWhy() {
+		share(new Zips().add("holiday.jpg", "sea").end());
+		until("a dialog says why", () -> {
+			Dialog dialog = ShadowDialog.getLatestDialog();
+			return dialog != null && dialog.isShowing() &&
+					dialog.findViewById(android.R.id.message) != null;
+		});
+		TextView message = ShadowDialog.getLatestDialog().findViewById(
+				android.R.id.message);
+		assertNotNull(message);
+		assertEquals("tide.zip was not unpacked: there is no shader in it",
+				message.getText().toString());
+	}
+}

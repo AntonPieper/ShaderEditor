@@ -374,6 +374,12 @@
 	<string name="nav_open_folder_more">打开文件夹…</string>
 	<string name="nav_open_file_more">打开文件…</string>
 	<string name="nav_import_zip">导入 zip…</string>
+	<string name="nav_unpack">解压 %1$s</string>
+	<string name="nav_unpack_here">解压到此处</string>
+	<string name="nav_unpacking">正在解压…</string>
+	<string name="nav_unpacking_files">正在解压… %1$d / %2$d</string>
+	<string name="nav_not_unpacked">无法解压 %1$s：%2$s</string>
+	<string name="nav_unpack_waits">%1$s 仍在解压</string>
 	<string name="nav_pop_up_menu">弹出菜单</string>
 	<string name="nav_single_file">单个文件</string>
 	<string name="nav_cannot_pick">此设备上没有可选择文件的应用</string>
@@ -479,7 +485,8 @@
 	<string name="nav_run_this_file">运行此文件</string>
 	<string name="nav_new_file_here">在此新建文件</string>
 	<string name="nav_cannot_duplicate">无法创建 %1$s 的副本：%2$s</string>
-	<string name="nav_delete_folder">其中的所有内容也会被删除。此操作无法撤销。</string>
+	<string name="nav_delete_folder">其中的所有内容也会被删除。</string>
+	<string name="nav_delete_no_undo">此操作无法撤销。</string>
 	<string name="nav_used_by">正在运行的 %s 使用此文件。</string>
 	<string name="nav_read_by">被 %s 使用</string>
 	<string name="nav_read_by_more">被 %1$s 及另外 %2$d 个使用</string>

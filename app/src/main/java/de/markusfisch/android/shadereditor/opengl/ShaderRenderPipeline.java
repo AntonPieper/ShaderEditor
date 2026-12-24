@@ -137,13 +137,19 @@ final class ShaderRenderPipeline {
 
 	// Sampled as texture is set up, limited by setLimit(), mapped by
 	// setFit(). picture is what a thumbnail is of: the running pass, never
-	// fitted, also while another one is shown.
+	// fitted, also while another one is shown. Without texture the surface
+	// is empty, as where nothing runs.
 	void present(
 			@Nullable GlTexture2D texture,
 			@Nullable GlTexture2D picture,
 			int surfaceWidth,
 			int surfaceHeight) {
 		presented = picture;
+		if (texture == null) {
+			device.bindFramebuffer(null);
+			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
+			return;
+		}
 		drawSurface(texture, surfaceWidth, surfaceHeight, null, limit, WHOLE,
 				fit);
 	}

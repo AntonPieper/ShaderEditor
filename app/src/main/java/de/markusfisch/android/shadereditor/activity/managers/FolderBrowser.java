@@ -120,6 +120,7 @@ final class FolderBrowser {
 	private final Breadcrumbs path;
 	private final View readOnly;
 	private final TextView subtitle;
+	private final TextView lineAction;
 	// Null where the path has no header of its own, as in the chooser.
 	private final View header;
 	private final View hairline;
@@ -196,6 +197,7 @@ final class FolderBrowser {
 		path = view.findViewById(R.id.navigation_path);
 		readOnly = view.findViewById(R.id.navigation_read_only);
 		subtitle = view.findViewById(R.id.navigation_subtitle);
+		lineAction = view.findViewById(R.id.navigation_line_action);
 		lists = view.findViewById(R.id.navigation_lists);
 		below = lists.getParent() instanceof SwipeRefreshLayout frame
 				? frame
@@ -804,7 +806,7 @@ final class FolderBrowser {
 						? Order.CHANGED
 						: Order.BY_NAME);
 		return git != null
-				? git.decorate(level, listed, subtitle)
+				? git.decorate(level, listed, subtitle, lineAction)
 				: listed;
 	}
 
