@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.DashPathEffect;
@@ -31,7 +32,8 @@ import de.markusfisch.android.shadereditor.R;
  * on a picture that reads its own last frame. Each row holds its
  * picture as the view {@code R.id.pass_picture}; the rail is drawn from
  * where those are, so a row that grows moves nothing it does not have
- * to.
+ * to. Under the text of each row lies its step of {@link FrameSteps}, in
+ * room that is empty without it: the rows together draw the frame.
  */
 public class PassList extends LinearLayout {
 	private final float dp;
@@ -45,6 +47,11 @@ public class PassList extends LinearLayout {
 	private final Rect bounds = new Rect();
 	@Nullable
 	private PassRail.Layout layout;
+	private final Paint step = new Paint(Paint.ANTI_ALIAS_FLAG);
+	private final ColorStateList stepColors;
+	@Nullable
+	private FrameSteps steps;
+	private float stepsStart;
 
 	public PassList(@NonNull Context context, @Nullable AttributeSet attrs) {
 		super(context, attrs);
@@ -68,12 +75,42 @@ public class PassList extends LinearLayout {
 				.mutate();
 		history.setTint(MaterialColors.getColor(this,
 				com.google.android.material.R.attr.colorOnSurface));
+		stepColors = AppCompatResources.getColorStateList(context,
+				R.color.pass_name);
 	}
 
 	/** Draw the rail of layout beside the rows; none for null. */
 	public void setRail(@Nullable PassRail.Layout layout) {
 		this.layout = layout;
 		invalidate();
+	}
+
+	/**
+	 * Draw a step under each row that has one, on a scale from start, in
+	 * pixels, to the margin of the screen; none for null. Nothing is laid
+	 * out again.
+	 */
+	public void setSteps(@Nullable FrameSteps steps, float start) {
+		this.steps = steps;
+		stepsStart = start;
+		invalidate();
+	}
+
+	/** Where the scale of the steps ends in view, as wide as the sheet. */
+	static float stepsEnd(@NonNull View view) {
+		return view.getWidth() - view.getResources().getDimension(
+				R.dimen.se_margin_screen);
+	}
+
+	/** A line 3 dp thick, and never shorter than that. */
+	static void drawStep(@NonNull Canvas canvas, @NonNull Paint paint,
+			float dp, float left, float width, float start, float end,
+			float middle) {
+		float least = 3 * dp;
+		float from = Math.min(start * width, width - least);
+		float to = Math.max(end * width, from + least);
+		canvas.drawRoundRect(left + from, middle - least / 2, left + to,
+				middle + least / 2, least / 2, least / 2, paint);
 	}
 
 	/**
@@ -88,6 +125,7 @@ public class PassList extends LinearLayout {
 	@Override
 	protected void dispatchDraw(@NonNull Canvas canvas) {
 		super.dispatchDraw(canvas);
+		drawSteps(canvas);
 		var layout = this.layout;
 		if (layout == null) {
 			return;
@@ -136,6 +174,32 @@ public class PassList extends LinearLayout {
 				default -> {
 				}
 			}
+		}
+	}
+
+	// Under the name and the time, also in a row that grew below them, in
+	// the colour of the name there.
+	private void drawSteps(@NonNull Canvas canvas) {
+		if (steps == null) {
+			return;
+		}
+		float width = stepsEnd(this) - stepsStart;
+		for (int i = 0; i < getChildCount(); ++i) {
+			if (!steps.has(i)) {
+				continue;
+			}
+			View row = getChildAt(i);
+			View text = row.findViewById(R.id.pass_end);
+			View header = row.findViewById(R.id.pass_header);
+			if (text.getParent() == header) {
+				text = header;
+			}
+			bounds.set(0, 0, text.getWidth(), text.getHeight());
+			offsetDescendantRectToMyCoords(text, bounds);
+			step.setColor(stepColors.getColorForState(row.getDrawableState(),
+					stepColors.getDefaultColor()));
+			drawStep(canvas, step, dp, stepsStart, width, steps.start(i),
+					steps.end(i), bounds.bottom + 2.5f * dp);
 		}
 	}
 

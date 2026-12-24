@@ -2,9 +2,13 @@ package de.markusfisch.android.shadereditor.widget;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -192,6 +196,105 @@ public class PassesSheetTimesTest {
 			assertEquals(1f, time(i).getAlpha(), 0f);
 		}
 		assertTrue(pale > 0);
+	}
+
+	// 4, 0 and 8 of 16.7 ms: each step begins where the one before
+	// it ends, under the names, and the line above ends with the last.
+	@Test
+	@Config(sdk = 35)
+	public void theRowsAreStepsThroughTheFrame() {
+		open("a.frag", "b.frag", "c.frag");
+		tell(new PassTimes(true, Map.of(path("a.frag"), 4 * MS,
+				path("b.frag"), 0L, path("c.frag"), 8 * MS), 12 * MS));
+		layout();
+		var picture = picture();
+		float left = left(row(0).findViewById(R.id.pass_column));
+		float width = picture.getWidth() - 16 * density() - left;
+		assertStep(left, left + width * 4 / 16.667f, step(picture, 0));
+		assertNull(step(picture, 1));
+		assertStep(left + width * 4 / 16.667f, left + width * 12 / 16.667f,
+				step(picture, 2));
+		View divider = activity.findViewById(R.id.passes_divider);
+		assertStep(left, left + width * 12 / 16.667f, line(picture,
+				top(divider) + divider.getHeight() / 2, 0));
+	}
+
+	@Test
+	@Config(sdk = 35)
+	public void noStepWhereNoTimeIsKnown() {
+		open("sim.frag", "main.frag");
+		tell(new PassTimes(true, Map.of(path("sim.frag"), PassTimes.UNKNOWN,
+				path("main.frag"), 5 * MS), 5 * MS));
+		layout();
+		assertNull(step(picture(), 0));
+		assertNotNull(step(picture(), 1));
+		tell(PassTimes.UNAVAILABLE);
+		layout();
+		assertNull(step(picture(), 1));
+	}
+
+	// A new share of the same tenth is a new line, and no new layout.
+	@Test
+	public void newTimesOnlyDrawAgain() {
+		open("sim.frag", "main.frag");
+		tell(new PassTimes(true, Map.of(path("sim.frag"), 9_410_000L,
+				path("main.frag"), 5_010_000L), 14_420_000));
+		int[] layouts = {0};
+		rows().getViewTreeObserver().addOnGlobalLayoutListener(
+				() -> ++layouts[0]);
+		tell(new PassTimes(true, Map.of(path("sim.frag"), 9_430_000L,
+				path("main.frag"), 5_000_000L), 14_430_000));
+		assertEquals(0, layouts[0]);
+		tell(new PassTimes(true, Map.of(path("sim.frag"), 12 * MS,
+				path("main.frag"), 5 * MS), 17 * MS));
+		assertNotEquals(0, layouts[0]);
+	}
+
+	private static void assertStep(float left, float right, float[] step) {
+		assertNotNull(step);
+		assertEquals(left, step[0], 2);
+		assertEquals(right, step[1], 2);
+	}
+
+	private Bitmap picture() {
+		var root = activity.getWindow().getDecorView();
+		var picture = Bitmap.createBitmap(root.getWidth(), root.getHeight(),
+				Bitmap.Config.ARGB_8888);
+		root.draw(new Canvas(picture));
+		return picture;
+	}
+
+	private static int left(View view) {
+		int[] at = new int[2];
+		view.getLocationInWindow(at);
+		return at[0];
+	}
+
+	private static int top(View view) {
+		int[] at = new int[2];
+		view.getLocationInWindow(at);
+		return at[1];
+	}
+
+	// Where the step under a row is, null for none.
+	private float[] step(Bitmap picture, int row) {
+		View header = row(row).findViewById(R.id.pass_header);
+		return line(picture, Math.round(top(header) + header.getHeight() +
+				2.5f * density()), row);
+	}
+
+	// The first and last pixel of the names' colour at y, from the names on.
+	private float[] line(Bitmap picture, int y, int row) {
+		int color = ((TextView) row(row).findViewById(R.id.pass_name))
+				.getCurrentTextColor();
+		float[] line = null;
+		for (int x = left(row(0).findViewById(R.id.pass_column));
+				x < picture.getWidth(); ++x) {
+			if (picture.getPixel(x, y) == color) {
+				line = new float[]{line != null ? line[0] : x, x + 1};
+			}
+		}
+		return line;
 	}
 
 	private static ProjectPath path(String file) {
