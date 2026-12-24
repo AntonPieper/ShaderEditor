@@ -21,6 +21,9 @@ final class CameraSource implements UniformSource {
 	final float[] orientation = new float[4];
 	final float[] addent = new float[2];
 	boolean open;
+	// Whether it gave its orientation since it started: before that, its
+	// texture is empty.
+	boolean seen;
 	// A turn from one landscape to the other does not change the surface,
 	// so only the display tells of it.
 	private final DeviceRotation turn = new DeviceRotation();
@@ -64,6 +67,7 @@ final class CameraSource implements UniformSource {
 		if (listener != null) {
 			listener.update();
 			open = listener.getOrientation(orientation, addent);
+			seen |= open;
 			String failure = listener.takeFailure();
 			if (failure != null) {
 				sources.warn(failure);
