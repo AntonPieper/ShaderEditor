@@ -1599,6 +1599,7 @@ public final class LibraryScreen implements ShaderScreen {
 					drawing ? project.running() : null, used,
 					project.madeAs(), project.version());
 		}
+		host.projectChanged();
 	}
 
 	// Then show the file the library showed last.
