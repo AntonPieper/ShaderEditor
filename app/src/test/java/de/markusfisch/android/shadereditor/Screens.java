@@ -14,8 +14,9 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
 
-import de.markusfisch.android.shadereditor.activity.managers.LibraryAdd;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectFile;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -47,7 +48,6 @@ public final class Screens extends ExternalResource {
 	@Override
 	protected void before() {
 		forgetProjects();
-		forgetShared();
 		forgetAndroid6Frame();
 	}
 
@@ -56,9 +56,21 @@ public final class Screens extends ExternalResource {
 		for (ActivityController<?> screen : built) {
 			screen.close();
 		}
+		storageIsDone();
 		forgetProjects();
-		forgetShared();
 		forgetAndroid6Frame();
+	}
+
+	// What still waits for the storage would open a project of this test
+	// after it is forgotten, and the next test would ask that for its own.
+	private static void storageIsDone() {
+		try {
+			ReflectionHelpers.<ExecutorService>getStaticField(Projects.class,
+					"QUEUE").submit(() -> {
+			}).get();
+		} catch (InterruptedException | ExecutionException e) {
+			throw new AssertionError(e);
+		}
 	}
 
 	// What Projects keeps for the process: the storage of the test that
@@ -68,18 +80,6 @@ public final class Screens extends ExternalResource {
 		for (String field : new String[]{"live", "shelf", "examplesId",
 				"examplesName", "libraryId"}) {
 			ReflectionHelpers.setStaticField(Projects.class, field, null);
-		}
-	}
-
-	// A test that shares a text can end before the main thread hears that it
-	// was made. The start of the next screen would wait for that text and
-	// open no file.
-	private static void forgetShared() {
-		ReflectionHelpers.setStaticField(LibraryAdd.class, "asking", 0);
-		ReflectionHelpers.setStaticField(LibraryAdd.class, "copying", false);
-		for (String field : new String[]{"current", "lateAdded",
-				"lateNotice", "lateFailed"}) {
-			ReflectionHelpers.setStaticField(LibraryAdd.class, field, null);
 		}
 	}
 
