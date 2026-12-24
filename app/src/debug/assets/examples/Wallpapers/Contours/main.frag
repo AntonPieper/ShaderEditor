@@ -6,7 +6,7 @@ precision mediump float;
 
 // A hiking map of a land that creeps by. Every line is equally thin, on a
 // cliff as on a plain: the distance to a line is the height left to climb
-// divided by how steep it is. Change first: STEP, ZOOM, SPEED.
+// divided by how steep it is. Change first: the sliders in Adjust.
 // It moves a third of a pixel a picture, so ten a second look smooth.
 #pragma se pass fps=10
 
@@ -20,9 +20,15 @@ const vec3 LOW = vec3(0.30, 0.31, 0.22); // lines in the valleys
 const vec3 HIGH = vec3(0.86, 0.62, 0.38); // lines on the summits
 const vec3 WATER = vec3(0.022, 0.065, 0.095);
 const vec3 SHORE = vec3(0.27, 0.55, 0.66);
-const float ZOOM = 1.35; // hills across the shorter side
-const float STEP = 0.034; // height between two lines; the land is 0..1 high
-const float LAKE = 0.37; // everything below this height is water
+// Hills across the shorter side.
+#pragma se control "Hills" min=0.8 max=3.0
+const float ZOOM = 1.35;
+// Height between two lines; the land is 0..1 high.
+#pragma se control "Line spacing" min=0.02 max=0.1
+const float STEP = 0.034;
+// Everything below this height is water.
+#pragma se control "Water level" min=0.2 max=0.5
+const float LAKE = 0.37;
 const float THIN = 0.0010; // half a line, as a share of the shorter side
 const float SPEED = 0.005; // hills a second
 const float WRAP = 64.0; // the land repeats after so many hills

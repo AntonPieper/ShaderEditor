@@ -8,9 +8,14 @@ precision mediump float;
 #pragma se pass scale=0.125 fps=10
 
 uniform vec2 resolution; // size of this pass's picture in pixels
-uniform float time; // seconds since load
+// Seconds since load; Adjust can make them pass faster.
+#pragma se control min=0.25 max=5.0
+uniform float time;
 
 const float PERIOD = 1800.0; // seconds until everything repeats
+// How close the folds lie.
+#pragma se control min=0.5 max=1.5
+const float FOLDS = 1.0;
 
 // An angle that turns `n` times, a whole number, in PERIOD. `time` grows for
 // days, and sin() of a large number is coarse on a phone.
@@ -23,7 +28,7 @@ float turn(float n) {
 float across(vec2 p) {
 	p += 0.28 * sin(1.6 * p.yx + vec2(turn(9.0), 2.0 - turn(7.0)));
 	p += 0.10 * sin(3.4 * p.yx + vec2(4.0 - turn(12.0), turn(15.0)));
-	return 1.15 * p.x + 0.95 * p.y + 3.0 * fract(time / PERIOD);
+	return FOLDS * (1.15 * p.x + 0.95 * p.y) + 3.0 * fract(time / PERIOD);
 }
 
 void main(void) {

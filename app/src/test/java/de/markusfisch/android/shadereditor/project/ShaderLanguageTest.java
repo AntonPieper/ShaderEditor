@@ -16,6 +16,15 @@ import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
 
 public class ShaderLanguageTest {
 	@Test
+	public void onlyAShaderAndItsJsonChangeThePicture() {
+		for (ShaderLanguage language : ShaderLanguage.values()) {
+			assertEquals(language == ShaderLanguage.GLSL ||
+					language == ShaderLanguage.JSON,
+					language.changesPicture());
+		}
+	}
+
+	@Test
 	public void everyTextFileIsGlslUnlessTheTableSaysOtherwise() {
 		for (String name : new String[]{"main.frag", "lib/sdf.glsl",
 				"a.fs", "b.FSH", "notes.txt", "README", "noise.png",
