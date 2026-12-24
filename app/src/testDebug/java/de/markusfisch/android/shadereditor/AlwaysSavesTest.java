@@ -10,7 +10,6 @@ import static org.junit.Assert.assertTrue;
 import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.View;
-import android.widget.PopupWindow;
 import android.widget.TextView;
 
 import androidx.drawerlayout.widget.DrawerLayout;
@@ -39,7 +38,6 @@ import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.activity.MainActivity;
-import de.markusfisch.android.shadereditor.activity.managers.MainMenuManager;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectFile;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectFileManager;
 import de.markusfisch.android.shadereditor.activity.managers.ShaderScreen;
@@ -84,15 +82,6 @@ public class AlwaysSavesTest {
 		screen = screens.build(MainActivity.class).setup().visible();
 		Screens.awaitFirstFile(screen);
 		open("main.frag");
-	}
-
-	@Test
-	public void theMenuHasNoSave() {
-		MainMenuManager menu = field(screen.get(), "mainMenuManager");
-		menu.show(screen.get().findViewById(R.id.menu_btn));
-		PopupWindow popup = field(menu, "popupWindow");
-		assertEquals(View.GONE, popup.getContentView()
-				.findViewById(R.id.save_shader).getVisibility());
 	}
 
 	@Test

@@ -157,6 +157,10 @@ final class StateOpening {
 	}
 
 	void destroy() {
+		if (kept.refusal != null && kept.refusal.refused().turn() != 0) {
+			// The screen after this one has turned, as it asks.
+			kept.refusal = null;
+		}
 		destroyed = true;
 		if (kept.wanted != null) {
 			kept.wanted.begun = false;
@@ -565,6 +569,8 @@ final class StateOpening {
 			return;
 		} else if (refused != null && !refused.isLost()) {
 			drop(wanted);
+			// The turn it asks for brings the tapped Undo back.
+			model.again |= refused.turn() != 0 && wanted == kept.undo;
 			end(wanted, refused);
 			return;
 		}
@@ -590,7 +596,6 @@ final class StateOpening {
 					wanted.name, other, refused,
 					kept.undo != null ? R.string.undo : 0, wanted.key,
 					wanted.running));
-			model.look();
 		});
 	}
 
@@ -625,7 +630,9 @@ final class StateOpening {
 		StateRefused refused = refusal.refused();
 		var dialog = new MaterialAlertDialogBuilder(activity)
 				.setTitle(activity.getString(refused.title(), refusal.name()))
-				.setMessage(refused.say(activity.getResources()))
+				.setMessage(refused.turn() != 0
+						? activity.getString(refused.turn(), refusal.name())
+						: refused.say(activity.getResources()))
 				.setPositiveButton(android.R.string.ok, null)
 				.setOnDismissListener(d -> kept.refusal = null);
 		if (refused.isUnreadable() && refusal.file() != null) {

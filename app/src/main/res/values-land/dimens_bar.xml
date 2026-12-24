@@ -1,0 +1,8 @@
+<resources>
+	<dimen name="bar_height">48dp</dimen>
+	<dimen name="code_tile_width">48dp</dimen>
+	<dimen name="code_tile_height">28dp</dimen>
+	<dimen name="code_switch_height">48dp</dimen>
+	<dimen name="bar_name_gap">4dp</dimen>
+	<dimen name="sheet_list_side">8dp</dimen>
+</resources>

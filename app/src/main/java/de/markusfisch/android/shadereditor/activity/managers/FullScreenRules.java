@@ -38,10 +38,9 @@ public final class FullScreenRules {
 
 	/**
 	 * Whether the bar over the picture is there. It stands at the start
-	 * until it was once called, comes when Back calls it, with the answer
-	 * to Save and while an error holds it, and goes with a touch on the
-	 * picture. No time. It stands aside for the panel of controls, and is
-	 * back after it.
+	 * until it was once called, comes when Back calls it and while an
+	 * error holds it, and goes with a touch on the picture. No time. It
+	 * stands aside for the panel of controls, and is back after it.
 	 */
 	static final class Bar {
 		private boolean raised;
@@ -50,8 +49,6 @@ public final class FullScreenRules {
 		// A touch at an edge, which Android may still take for itself.
 		private boolean atEdge;
 		private int errors;
-		// It says what became of Save.
-		private boolean answered;
 		private boolean aside;
 
 		/** Start anew, learned once the bar was called. */
@@ -59,7 +56,6 @@ public final class FullScreenRules {
 			raised = !learned;
 			hint = !learned;
 			atEdge = false;
-			answered = false;
 			aside = false;
 		}
 
@@ -96,22 +92,11 @@ public final class FullScreenRules {
 
 		private boolean touched() {
 			boolean shown = isShown();
-			boolean more = hint || answered;
+			boolean hinted = hint;
 			atEdge = false;
 			raised = false;
 			hint = false;
-			answered = false;
-			return shown != isShown() || more;
-		}
-
-		/** Bring it to say what became of Save. */
-		void answer() {
-			raised = true;
-			answered = true;
-		}
-
-		boolean isAnswered() {
-			return answered;
+			return shown != isShown() || hinted;
 		}
 
 		void setAside(boolean aside) {

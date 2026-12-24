@@ -349,6 +349,13 @@ public final class ShaderEngine {
 	@Nullable
 	private ShaderState captured;
 	private boolean took;
+	// GL thread. A state was put back under a pause while the camera gave
+	// nothing: until a new frame, it stays for another size. putBack: and
+	// its picture came from a camera, so drawn again it would be black.
+	private boolean waits;
+	private boolean putBack;
+	// A source replaced since the last new frame had answered.
+	private boolean cameraGave;
 	// The state the host asked to start from.
 	private final AtomicReference<Start> start = new AtomicReference<>();
 	// The formats that formats says are drawn into, for any thread.
@@ -508,12 +515,14 @@ public final class ShaderEngine {
 		try {
 			var pasts = build.capturePasts(paused);
 			var offer = revision.shader();
-			if (pasts.isEmpty()) {
+			// Paused, also the clock of a picture that is drawn again.
+			if (pasts.isEmpty() && !paused) {
 				return null;
 			}
 			var state = new ShaderState(offer.world(),
 					offer.shader().unheard(), pasts, build.copyClocks(),
 					inputs.keep(), sound.position(), null);
+			state.ofCamera = ofCamera();
 			if (state.bytes() > most) {
 				throw StateRefused.tooLarge();
 			}
@@ -908,6 +917,23 @@ public final class ShaderEngine {
 			sources.rest(stands, paused);
 			sound.rest(stands, paused);
 		}
+		if (swap == Playback.Swap.CONTINUED && paused && !build.needsFrame()) {
+			putBack |= cameraGave && sources.cameraUnseen();
+		}
+		if (draw == Playback.Draw.FIRST || draw == Playback.Draw.FRAME ||
+				draw == Playback.Draw.STEP && !putBack) {
+			cameraGave = false;
+			putBack = false;
+			if (waits) {
+				waits = false;
+				drop();
+			}
+		}
+		if (putBack && (draw == Playback.Draw.STEP ||
+				draw == Playback.Draw.AGAIN)) {
+			steps.set(0);
+			draw = Playback.Draw.PRESENT;
+		}
 		if (draw == Playback.Draw.STEP) {
 			takeStep();
 		}
@@ -1005,7 +1031,7 @@ public final class ShaderEngine {
 		if (!build.needsFrame()) {
 			// A second of the picture that started anew: no size that
 			// came in two steps.
-			if (inputs.lastTime() > 1) {
+			if (!waits && inputs.lastTime() > 1) {
 				drop();
 			}
 			return false;
@@ -1015,11 +1041,13 @@ public final class ShaderEngine {
 			return false;
 		}
 		var pasts = state.pasts();
-		if (pasts == null || build.refuses(pasts) != null ||
+		if (pasts == null || build.refuses(pasts, paused) != null ||
 				!resume(state, build, revision, builtins, now)) {
 			return false;
 		}
-		drop();
+		if (!waits) {
+			drop();
+		}
 		return true;
 	}
 
@@ -1054,8 +1082,9 @@ public final class ShaderEngine {
 			// The one set last is still being built.
 			return false;
 		}
+		// A saved state is never stretched: false also under a pause.
 		var refused = build.refuses(
-				Objects.requireNonNull(start.state.pasts()));
+				Objects.requireNonNull(start.state.pasts()), false);
 		if (refused != null) {
 			if (start.until == 0 && build.needsFrame()) {
 				start.until = now + SIZE_NS;
@@ -1068,9 +1097,14 @@ public final class ShaderEngine {
 			return false;
 		}
 		drop();
+		// The state holds no camera picture: paused after a turn, the passes
+		// that read it keep what they show.
+		var state = paused && sources.cameraUnseen()
+				? start.state.with(build.cameraPictures(), ofCamera())
+				: start.state;
 		build.restart();
 		thumbnails.onFramesLost();
-		boolean goesOn = resume(start.state, build, revision, builtins, now);
+		boolean goesOn = resume(state, build, revision, builtins, now);
 		answer(start, goesOn ? null : StateRefused.startedAnew());
 		return goesOn;
 	}
@@ -1091,7 +1125,14 @@ public final class ShaderEngine {
 			return false;
 		}
 		sound.goOnAt(state.sample);
+		waits = paused && sources.cameraUnseen();
+		putBack = waits && state.ofCamera;
 		return true;
+	}
+
+	// Whether what a camera's shader shows came from a camera.
+	private boolean ofCamera() {
+		return putBack || cameraGave || sources.cameraSeen();
 	}
 
 	// After the host released the context, when its view was detached
@@ -1329,6 +1370,7 @@ public final class ShaderEngine {
 		}
 		sources.setRenderSize(inputs.getRenderWidth(), inputs.getRenderHeight());
 		fTimeMax = next.fTimeMax();
+		cameraGave |= sources.cameraSeen();
 		runSources(next);
 		showPasses(next.running());
 		tellOrientation(next.orientation());

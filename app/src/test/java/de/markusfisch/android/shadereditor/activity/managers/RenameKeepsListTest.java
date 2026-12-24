@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -14,15 +15,11 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.util.ReflectionHelpers;
 
-import java.io.File;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 
-import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.navigation.Kept;
@@ -70,45 +67,6 @@ public class RenameKeepsListTest {
 				.get(key).contains(path);
 	}
 
-	// A file the last walk has not seen, as one just written by another
-	// app: the list it was opened from is whole once a walk has.
-	@Test
-	public void theListIsWholeOnceAWalkHasSeenItsFiles() throws IOException {
-		var screen = screens.build(MainActivity.class).setup();
-		Screens.awaitFirstFile(screen);
-		library = ReflectionHelpers.getField(screen.get(), "screen");
-		Projects projects = new Projects(screen.get());
-		until("the library", () -> projects.libraryKey() != null);
-		String key = projects.libraryKey();
-		NavigationDrawer drawer =
-				ReflectionHelpers.getField(library, "drawer");
-		NavigationDrawer.Host host =
-				ReflectionHelpers.getField(drawer, "host");
-		until("the first walk", () -> Kept.of(key).known != null);
-		// No walk is under way as the files are written, and writing them
-		// past the app asks for none: the last walk has not seen them.
-		finishWalks(drawer);
-		File folder = new File((File) ReflectionHelpers.callInstanceMethod(
-				projects.library(), "folder"), "c");
-		assertTrue(folder.mkdirs());
-		for (String name : new String[]{"x.frag", "y.frag"}) {
-			Files.write(new File(folder, name).toPath(),
-					"void main() {}\n".getBytes(StandardCharsets.UTF_8));
-		}
-		host.onOpenFile(key, ProjectPath.of("c/x.frag"), false, null,
-				new OpenedFrom(OpenedFrom.Kind.FOLDER, "c", List.of(
-						new OpenedFrom.Entry(key, "c/x.frag"),
-						new OpenedFrom.Entry(key, "c/y.frag")))
-						.at(Level.folder(key, "c")));
-		until("c/x.frag", () -> "c/x.frag".equals(openPath()));
-		StepRow steps = ReflectionHelpers.getField(library, "steps");
-		assertNull(steps.heading());
-
-		drawer.reread(key);
-
-		until("the list's name", () -> "c".equals(steps.heading()));
-	}
-
 	// The folder's list is of what is in the folder.
 	@Test
 	public void theListOfAFolderEndsWhereItsOpenShaderIsMovedOut() {
@@ -141,8 +99,7 @@ public class RenameKeepsListTest {
 						new OpenedFrom.Entry(key, "a/y.frag")))
 						.at(Level.folder(key, "a")));
 		until("a/x.frag", () -> "a/x.frag".equals(openPath()));
-		StepRow steps = ReflectionHelpers.getField(library, "steps");
-		assertEquals("a", steps.heading());
+		assertNotNull(ReflectionHelpers.getField(library, "listFrom"));
 
 		boolean[] renamed = {false};
 		((ProjectFile) ReflectionHelpers.getField(library, "open"))
@@ -183,10 +140,6 @@ public class RenameKeepsListTest {
 						new OpenedFrom.Entry(key, "row/main.frag"),
 						new OpenedFrom.Entry(key, "one.frag"))));
 		until("row/main.frag", () -> "row/main.frag".equals(openPath()));
-		StepRow steps = ReflectionHelpers.getField(library, "steps");
-		assertEquals(screen.get().getString(R.string.nav_recent),
-				steps.heading());
-
 		boolean[] renamed = {false};
 		((ProjectFile) ReflectionHelpers.getField(library, "open"))
 				.getProject().rename(ProjectPath.of("row"),
@@ -194,7 +147,7 @@ public class RenameKeepsListTest {
 		until("the new name", () -> renamed[0] &&
 				"lake/main.frag".equals(openPath()));
 
-		assertEquals(screen.get().getString(R.string.nav_recent),
-				steps.heading());
+		OpenedFrom from = ReflectionHelpers.getField(library, "listFrom");
+		assertEquals(OpenedFrom.Kind.RECENT, from.kind());
 	}
 }

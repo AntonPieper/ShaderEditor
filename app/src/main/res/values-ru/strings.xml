@@ -19,6 +19,7 @@
 	<string name="update_wallpaper">Обновить обои</string>
 	<string name="set_as_wallpaper">Установить как обои</string>
 	<string name="faq">ЧаВо</string>
+	<string name="extra_keys">Доп. клавиши</string>
 	<string name="show_extra_keys">Дополнительные клавиши</string>
 	<string name="settings">Настройки</string>
 	<string name="delete_shader_title">Удалить %1$s?</string>
@@ -783,7 +784,6 @@
 	<string name="passes_on_change">при изменении</string>
 	<string name="passes_showing">Показан %1$s</string>
 	<string name="passes_back_to_output">Показать результат</string>
-	<string name="passes_show_output">Снова показать результат</string>
 	<string name="passes_error_line">ошибка в строке %1$d</string>
 	<string name="passes_warning_line">предупреждение в строке %1$d</string>
 	<string name="passes_every_pixel">все пиксели %1$s</string>
@@ -875,6 +875,7 @@
 	<string name="tuning_before">До</string>
 	<string name="tuning_before_on">Вкл.: значения до подбора</string>
 	<string name="tuning_before_off">Выкл.</string>
+	<string name="code">Код</string>
 	<string name="show_code">Показать код</string>
 	<string name="hide_code">Скрыть код</string>
 	<string name="tuning_building">Сборка</string>
@@ -1049,13 +1050,8 @@
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">Классический</string>
-	<!-- The row of pictures behind the shader's name: its heading for a search,
-		what a screen reader says of the name, and of each picture -->
-	<string name="step_search">Поиск «%s»</string>
-	<string name="step_name_opens">%1$s, открывает: %2$s</string>
+	<!-- What a screen reader says of a row's place among those shown -->
 	<string name="step_position">%1$d из %2$d</string>
-	<string name="step_state_open">Ряд открыт</string>
-	<string name="step_state_closed">Ряд закрыт</string>
 	<string name="adjust">Настроить</string>
 	<string name="adjust_changed">Настроить · изменено</string>
 	<string name="controls_reset_all">Сброс</string>
@@ -1209,8 +1205,19 @@
 		<item>7 символов</item>
 		<item>8 символов</item>
 	</string-array>
+	<string name="bar_fails">Ошибка</string>
+	<string name="resolution">Разрешение</string>
+	<string name="sheet_files">Файлы</string>
+	<string name="last_opened_all">Все</string>
+	<string name="full_screen_foot_hint">Касайтесь картинки. «Назад» вернёт эту панель.</string>
+	<plurals name="bar_warnings">
+		<item quantity="one">%d предупреждение</item>
+		<item quantity="few">%d предупреждения</item>
+		<item quantity="many">%d предупреждений</item>
+		<item quantity="other">%d предупреждения</item>
+	</plurals>
 	<string name="state_save">Сохранить состояние</string>
-	<string name="state_save_short">Сохранить</string>
+	<string name="state_open">Открыть состояние…</string>
 	<string name="state_saved">«%s» сохранено</string>
 	<string name="state_in_example">Примеры нельзя изменить</string>
 	<string name="state_no_place">Рядом с «%s» ничего нельзя сохранить</string>
@@ -1237,6 +1244,8 @@
 	<string name="state_device">Это устройство не может скопировать текстуры, которые помнит этот шейдер.</string>
 	<string name="state_other_shader">Это состояние от другого шейдера или от другой версии этого: они различаются в %1$s.</string>
 	<string name="state_other_target">Это состояние не подходит: %1$s при сохранении — %2$s, а сейчас — %3$s.</string>
+	<string name="state_saved_upright">%s: сохранено, когда телефон был в вертикальном положении. Поверните его вертикально, чтобы открыть.</string>
+	<string name="state_saved_sideways">%s: сохранено, когда телефон был в горизонтальном положении. Поверните его горизонтально, чтобы открыть.</string>
 	<string name="state_overtaken">Прежде этого состояния было открыто что-то другое.</string>
 	<string name="state_no_shader">Этот шейдер не запускается, поэтому состояние нельзя открыть.</string>
 	<string name="state_started_anew">Это устройство не смогло восстановить состояние. Шейдер начался заново.</string>

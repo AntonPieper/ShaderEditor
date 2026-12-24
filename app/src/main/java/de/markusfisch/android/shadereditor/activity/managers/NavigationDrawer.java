@@ -102,7 +102,6 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
-import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.CodeView;
@@ -162,11 +161,7 @@ public class NavigationDrawer implements ShaderList {
 		void onShareFolder(@NonNull String key,
 				@Nullable ProjectPath folder);
 
-		/** Something is different about the shaders of other people. */
-		void onOthersChanged();
-
-		/** What the folders of the folder opened hold was read anew. */
-		void onContents();
+		void onSettings();
 
 		/**
 		 * Save a copy of the shader open, of what the editor shows, as
@@ -502,7 +497,6 @@ public class NavigationDrawer implements ShaderList {
 			if (browser.listing() != null) {
 				browser.refresh();
 			}
-			host.onOthersChanged();
 		});
 		browser.setOthers(others);
 		storageRoot.setOthers(others);
@@ -948,6 +942,35 @@ public class NavigationDrawer implements ShaderList {
 		folderActions.delete(key, project, path, path.getFileName(), false);
 	}
 
+	/** Ask for another name of the file at path, as its row does. */
+	void rename(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path) {
+		FolderSource folder = folder(key);
+		folderActions.rename(key, project, path, folder != null
+				? folder.namesBeside(path)
+				: new ArrayList<>(), null);
+	}
+
+	/** Ask where to move the file at path to, as its row does. */
+	void move(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path) {
+		String folder = path.getFolder();
+		folderActions.move(key, project, path, folder.isEmpty()
+				? Level.root(key)
+				: Level.folder(key, folder));
+	}
+
+	/** Open the file at path of key, opened before, as its tile in list. */
+	void openFile(@NonNull String key, @NonNull ProjectPath path,
+			@Nullable OpenedFrom list) {
+		if (others != null) {
+			// The last tap is the one that counts.
+			others.cancel();
+		}
+		Recent place = storageRoot.find(key);
+		host.onOpenFile(key, path, place != null && place.file(), null, list);
+	}
+
 	/** Ask whether to remove the library folder at path. */
 	void remove(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path) {
@@ -1070,11 +1093,6 @@ public class NavigationDrawer implements ShaderList {
 	@NonNull
 	private FolderBrowser.Host browserHost() {
 		return new FolderBrowser.Host() {
-			@Override
-			public void onContents() {
-				host.onContents();
-			}
-
 			@Override
 			public void onListed(@NonNull NavigationAdapter adapter,
 					@NonNull Level level, @NonNull Listing listing) {
@@ -1590,36 +1608,10 @@ public class NavigationDrawer implements ShaderList {
 		return browser.source(level.key()).at(level);
 	}
 
-	/**
-	 * Open the shader of the folder with entry's key as a tap on its tile
-	 * does, from list; the row under the bar uses it: there is no other way.
-	 */
-	void openShader(@NonNull OpenedFrom.Entry entry,
-			@NonNull OpenedFrom list) {
-		if (others != null) {
-			// The last tap is the one that counts.
-			others.cancel();
-			if (entry.key().equals(Others.PLACE)) {
-				openOther(entry.path(), list);
-				return;
-			}
-		}
-		// A single document stays one: no Delete is offered for it.
-		Recent place = storageRoot.find(entry.key());
-		host.onOpenFile(entry.key(), ProjectPath.parse(entry.path()).value(),
-				place != null && place.file(), null, list);
-	}
-
 	/** The shaders of other people, or null where none are. */
 	@Nullable
 	OtherShaders others() {
 		return others;
-	}
-
-	/** What the rows of the folder with key show besides their names. */
-	@NonNull
-	FolderSource.Looks looks(@NonNull String key) {
-		return browser.looks(key);
 	}
 
 	private void tap(@NonNull Item item) {
@@ -1634,7 +1626,8 @@ public class NavigationDrawer implements ShaderList {
 			OpenedFrom list = listOf(item, browser.level());
 			OpenedFrom.Entry entry = new OpenedFrom.Entry(seen.level().key(),
 					seen.key());
-			openShader(entry, list != null ? list
+			openFile(entry.key(), ProjectPath.parse(entry.path()).value(),
+					list != null ? list
 					: new OpenedFrom(OpenedFrom.Kind.RECENT, null,
 					List.of(entry)));
 			close();
@@ -2177,8 +2170,12 @@ public class NavigationDrawer implements ShaderList {
 				break;
 			}
 		}
+		items.add(3, R.string.settings, Menu.NONE, R.string.settings);
 		popup.setOnMenuItemClickListener(item -> {
-			if (item.getItemId() == R.string.nav_remove_all) {
+			if (item.getItemId() == R.string.settings) {
+				close();
+				host.onSettings();
+			} else if (item.getItemId() == R.string.nav_remove_all) {
 				removeAll(held);
 			} else if (item.getItemId() == R.string.nav_reload) {
 				refresh.setRefreshing(true);

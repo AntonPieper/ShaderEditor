@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Over the picture alone, above the bar: how to call the bar back, and
+the controls of a shader that has some. -->
+<de.markusfisch.android.shadereditor.widget.FittingLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/full_screen_foot"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:layout_gravity="bottom"
+	android:gravity="center_vertical"
+	android:minHeight="56dp"
+	android:orientation="horizontal"
+	android:paddingHorizontal="12dp"
+	android:visibility="gone">
+
+	<TextView
+		android:id="@+id/full_screen_foot_hint"
+		android:layout_width="0dp"
+		android:layout_height="wrap_content"
+		android:layout_weight="1"
+		android:paddingHorizontal="4dp"
+		android:shadowColor="#c000"
+		android:shadowRadius="8"
+		android:text="@string/full_screen_foot_hint"
+		android:textAppearance="?attr/textAppearanceBodyMedium"
+		android:textColor="@color/se_on_surface" />
+
+	<com.google.android.material.button.MaterialButton
+		android:id="@+id/full_screen_foot_adjust"
+		style="@style/Widget.ShaderEditor.Button.TonalButton"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:insetTop="6dp"
+		android:insetBottom="6dp"
+		android:minHeight="48dp"
+		android:text="@string/adjust"
+		android:textColor="?attr/colorOnSurface"
+		android:visibility="gone"
+		app:backgroundTint="@color/sheet_disc"
+		app:cornerRadius="18dp"
+		app:icon="@drawable/ic_tune"
+		app:iconSize="18dp"
+		app:iconTint="?attr/colorOnSurface" />
+</de.markusfisch.android.shadereditor.widget.FittingLinearLayout>

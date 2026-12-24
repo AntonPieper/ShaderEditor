@@ -18,6 +18,7 @@
 	<string name="update_wallpaper">更新桌布</string>
 	<string name="set_as_wallpaper">設定為桌布</string>
 	<string name="faq">常見問題 (FAQ)</string>
+	<string name="extra_keys">擴展按鍵</string>
 	<string name="show_extra_keys">顯示擴展按鍵</string>
 	<string name="settings">設定</string>
 	<string name="delete_shader_title">刪除 %1$s？</string>
@@ -701,7 +702,6 @@
 	<string name="passes_on_change">變更時</string>
 	<string name="passes_showing">正在顯示 %1$s</string>
 	<string name="passes_back_to_output">顯示輸出</string>
-	<string name="passes_show_output">重新顯示輸出</string>
 	<string name="passes_error_line">第 %1$d 行有錯誤</string>
 	<string name="passes_warning_line">第 %1$d 行有警告</string>
 	<string name="passes_every_pixel">所有像素 %1$s</string>
@@ -790,6 +790,7 @@
 	<string name="tuning_before">之前</string>
 	<string name="tuning_before_on">開：微調前的值</string>
 	<string name="tuning_before_off">關</string>
+	<string name="code">程式碼</string>
 	<string name="show_code">顯示程式碼</string>
 	<string name="hide_code">隱藏程式碼</string>
 	<string name="tuning_building">正在編譯</string>
@@ -937,13 +938,8 @@
 	<string name="icon_call">Call</string>
 	<string name="icon_fold">Fold</string>
 	<string name="icon_classic">經典</string>
-	<!-- The row of pictures behind the shader's name: its heading for a search,
-		what a screen reader says of the name, and of each picture -->
-	<string name="step_search">搜尋「%s」</string>
-	<string name="step_name_opens">%1$s，開啟：%2$s</string>
+	<!-- What a screen reader says of a row's place among those shown -->
 	<string name="step_position">第 %1$d 個，共 %2$d 個</string>
-	<string name="step_state_open">已展開</string>
-	<string name="step_state_closed">已收合</string>
 	<string name="adjust">調整</string>
 	<string name="adjust_changed">調整 · 已變更</string>
 	<string name="controls_reset_all">全部重設</string>
@@ -1085,8 +1081,16 @@
 		<item>7 個字元</item>
 		<item>8 個字元</item>
 	</string-array>
+	<string name="bar_fails">出錯</string>
+	<string name="resolution">解析度</string>
+	<string name="sheet_files">檔案</string>
+	<string name="last_opened_all">全部</string>
+	<string name="full_screen_foot_hint">觸碰畫面即可互動。按返回鍵可重新顯示此列。</string>
+	<plurals name="bar_warnings">
+		<item quantity="other">%d 個警告</item>
+	</plurals>
 	<string name="state_save">儲存狀態</string>
-	<string name="state_save_short">儲存</string>
+	<string name="state_open">開啟狀態…</string>
 	<string name="state_saved">已儲存 %s</string>
 	<string name="state_in_example">範例無法變更</string>
 	<string name="state_no_place">無法在 %s 旁儲存內容</string>
@@ -1113,6 +1117,8 @@
 	<string name="state_device">本裝置無法複製此著色器所記住的紋理。</string>
 	<string name="state_other_shader">此狀態來自另一個著色器，或此著色器的另一個版本：兩者在 %1$s 上不同。</string>
 	<string name="state_other_target">此狀態不相符：%1$s 儲存時為 %2$s，現在為 %3$s。</string>
+	<string name="state_saved_upright">%s 是直向時儲存的。將手機轉為直向即可開啟。</string>
+	<string name="state_saved_sideways">%s 是橫向時儲存的。將手機轉為橫向即可開啟。</string>
 	<string name="state_overtaken">在此狀態開啟之前，已開啟了其他內容。</string>
 	<string name="state_no_shader">此著色器無法執行，因此無法開啟該狀態。</string>
 	<string name="state_started_anew">本裝置無法還原該狀態。著色器已重新開始。</string>

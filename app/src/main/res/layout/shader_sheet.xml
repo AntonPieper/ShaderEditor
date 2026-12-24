@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bar at the foot and what it becomes when it is pulled up: as high as
+what it offers. The running shader stands above it. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/shader_sheet"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:background="?attr/colorSurfaceContainer"
+	android:clipChildren="false"
+	app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior">
+
+	<!-- Under its lower end, which leaves the window's as the list makes
+		way for the rest. -->
+	<View
+		android:layout_width="match_parent"
+		android:layout_height="1000dp"
+		android:layout_gravity="bottom"
+		android:layout_marginBottom="-1000dp"
+		android:background="?attr/colorSurfaceContainer" />
+
+	<View
+		android:id="@+id/sheet_edge"
+		android:layout_width="match_parent"
+		android:layout_height="110dp"
+		android:layout_marginTop="-110dp" />
+
+	<androidx.core.widget.NestedScrollView
+		android:id="@+id/sheet_scroll"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:clipToPadding="false">
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:orientation="vertical">
+
+			<include layout="@layout/sheet_rest" />
+
+			<include layout="@layout/sheet_list" />
+		</LinearLayout>
+	</androidx.core.widget.NestedScrollView>
+
+	<include layout="@layout/shader_bar" />
+
+	<View
+		android:id="@+id/sheet_handle"
+		android:layout_width="32dp"
+		android:layout_height="4dp"
+		android:layout_gravity="center_horizontal"
+		android:layout_marginTop="4dp"
+		android:alpha="0"
+		android:background="@drawable/sheet_handle" />
+</FrameLayout>
