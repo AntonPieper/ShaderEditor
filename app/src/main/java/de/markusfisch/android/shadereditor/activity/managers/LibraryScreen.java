@@ -2169,6 +2169,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 			@Override
 			public void onShown(@NonNull ProjectFile file) {
+				states.shown(file.getProject().id(), file.getPath());
 				// Only the file that was asked for from a list has it.
 				listFrom = (files.key() + "/" + file.getPath())
 						.equals(listAskedFor) ? listAsked : null;

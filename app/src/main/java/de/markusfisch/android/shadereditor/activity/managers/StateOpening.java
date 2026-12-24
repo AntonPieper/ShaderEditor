@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 
 /**
  * Opens a saved state: from a sheet of those beside the shader that runs,
@@ -324,6 +325,11 @@ final class StateOpening {
 				} else if (shader[0].equals(running)) {
 					kept.wanted = null;
 					open(wanted.file);
+					if (!ShaderLanguage.of(open.get().getPath().getFileName())
+							.changesPicture()) {
+						// No picture is behind such a text.
+						host.show(wanted.key, running);
+					}
 				} else {
 					wanted.running = shader[0];
 					leave(wanted, project);
@@ -397,20 +403,27 @@ final class StateOpening {
 	}
 
 	/**
+	 * The file at path is shown. A tapped state whose shader did not draw yet
+	 * is given up for another one: going back to what still runs builds
+	 * nothing, so no plan and no frame would tell.
+	 */
+	void shown(@NonNull String key, @NonNull ProjectPath path) {
+		Wanted wanted = kept.wanted;
+		if (wanted != null && wanted.tapped && wanted.begun != wanted.shows &&
+				!(key.equals(wanted.key) && path.equals(wanted.running))) {
+			kept.wanted = null;
+		}
+	}
+
+	/**
 	 * A plan was set, and what runs begins. Only the first one of a screen
-	 * goes on with what ran before a turn. A state tapped for a shader is
-	 * let go where another one is run before that drew.
+	 * goes on with what ran before a turn.
 	 *
 	 * @return whether it is of another shader than the one before
 	 */
 	boolean ran(@NonNull String key, @NonNull ProjectPath running) {
 		String shader = key + "/" + running;
 		boolean another = !shader.equals(kept.shader);
-		Wanted wanted = kept.wanted;
-		if (wanted != null && wanted.tapped && (another || wanted.shows) &&
-				!(key.equals(wanted.key) && running.equals(wanted.running))) {
-			kept.wanted = null;
-		}
 		if (another) {
 			kept.shader = shader;
 			kept.undo = null;

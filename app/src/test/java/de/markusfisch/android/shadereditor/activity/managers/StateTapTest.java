@@ -92,6 +92,35 @@ public class StateTapTest {
 		assertEquals("Reef/main.frag", world.shown());
 	}
 
+	// The picture goes on where it was, so nothing begins anew.
+	@Test
+	public void aLookAtAPageLeavesWhatRunsTouched() throws Exception {
+		world.write("Sea/README.md", "Sea");
+		world.start("Sea/main.frag");
+		world.states().touched();
+		StateWorld.<ProjectFileManager>field(world.library(), "files").open(
+				key(), ProjectPath.of("Sea/README.md"), false);
+		world.until(() -> "Sea/README.md".equals(world.shown()));
+		world.work();
+		world.open("Sea/main.frag");
+		StateActions.Model model = StateWorld.field(world.states(), "model");
+		assertEquals(true, StateWorld.field(model.opening, "touched"));
+	}
+
+	// Behind the text of a page no picture shows.
+	@Test
+	public void aTapWhileAPageIsReadShowsItsShader() throws Exception {
+		world.write("Sea/README.md", "Sea");
+		world.start("Sea/main.frag");
+		StateWorld.<ProjectFileManager>field(world.library(), "files").open(
+				key(), ProjectPath.of("Sea/README.md"), false);
+		world.until(() -> "Sea/README.md".equals(world.shown()));
+		world.work();
+		world.states().openFile(key(), ProjectPath.of("Sea/Sea 1.state"));
+		leaves(3);
+		assertRuns("Sea/main.frag", 6);
+	}
+
 	@Test
 	public void whatRanInTheOtherShaderIsItsBefore() throws Exception {
 		world.start("Reef/main.frag");
