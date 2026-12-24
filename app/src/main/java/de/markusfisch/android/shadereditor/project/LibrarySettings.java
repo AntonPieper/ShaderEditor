@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.project;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -216,8 +217,8 @@ public final class LibrarySettings implements PictureStore.Follower {
 		return write(state);
 	}
 
-	// What is kept for from, or a file under it, for its copy at to too.
-	// Returns whether that is kept.
+	// What is kept for from, or a file under it, for its copy at to too,
+	// in place of what a file gone from there left. Returns whether that is kept.
 	synchronized boolean copy(ProjectPath from, ProjectPath to) {
 		State state;
 		try {
@@ -232,17 +233,28 @@ public final class LibrarySettings implements PictureStore.Follower {
 
 	private static <T> boolean copy(Map<String, T> kept, ProjectPath from,
 			ProjectPath to) {
+		boolean changed = false;
+		for (Iterator<String> i = kept.keySet().iterator(); i.hasNext(); ) {
+			if (within(i.next(), to)) {
+				i.remove();
+				changed = true;
+			}
+		}
 		Map<String, T> copied = new LinkedHashMap<>();
 		for (Map.Entry<String, T> one : kept.entrySet()) {
 			String path = one.getKey();
-			if (path.equals(from.toString()) ||
-					path.startsWith(from + "/")) {
+			if (within(path, from)) {
 				copied.put(to + path.substring(from.toString().length()),
 						one.getValue());
 			}
 		}
 		kept.putAll(copied);
-		return !copied.isEmpty();
+		return changed || !copied.isEmpty();
+	}
+
+	private static boolean within(String path, ProjectPath folder) {
+		return path.equals(folder.toString()) ||
+				path.startsWith(folder + "/");
 	}
 
 	// What was kept for it, or a file under it, is kept for where it is

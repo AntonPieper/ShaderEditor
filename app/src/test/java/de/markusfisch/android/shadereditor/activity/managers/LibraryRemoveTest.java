@@ -1,10 +1,12 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
+import android.app.Dialog;
 import android.app.WallpaperManager;
 import android.content.ComponentName;
 import android.content.DialogInterface;
@@ -178,6 +180,27 @@ public class LibraryRemoveTest {
 	private static String message(AlertDialog question) {
 		TextView message = question.findViewById(android.R.id.message);
 		return message.getText().toString();
+	}
+
+	// The second tap of a double tap on Remove comes down beside it.
+	@Test
+	public void aTapBesideTheQuestionLeavesItStanding() {
+		open();
+		AlertDialog question = asked();
+
+		assertFalse(Shadows.shadowOf((Dialog) question)
+				.isCancelableOnTouchOutside());
+	}
+
+	// So does Delete's, over the sheet of an image or the drawer's row.
+	@Test
+	public void aTapBesideTheDeleteQuestionLeavesItStanding() {
+		open();
+		actions.delete(projects.libraryKey(), project, NOISE, "noise", true);
+		until(() -> ShadowDialog.getLatestDialog() != null);
+
+		assertFalse(Shadows.shadowOf(ShadowDialog.getLatestDialog())
+				.isCancelableOnTouchOutside());
 	}
 
 	@Test

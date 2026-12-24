@@ -789,6 +789,7 @@ public class OpenProjectTest {
 		write("swirl/main.frag", SHADER);
 		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
 		ProjectStore.NewFolder[] made = {null};
+		byte[][] noted = {null};
 		ProjectStore dies = new ProjectStore() {
 			@Override
 			public Read read(ProjectPath path) {
@@ -834,6 +835,11 @@ public class OpenProjectTest {
 					// No code of the process runs after its end.
 					@Override
 					public Change undo() {
+						try {
+							noted[0] = Files.readAllBytes(note.toPath());
+						} catch (IOException e) {
+							noted[0] = null;
+						}
 						return new Done(null);
 					}
 				};
@@ -843,6 +849,14 @@ public class OpenProjectTest {
 		assertThrows(ThreadDeath.class, () -> copyFolder(dies,
 				"swirl copy"));
 		assertFalse(new File(root, "swirl copy").exists());
+
+		// And the next start removes what it left, by the note as it was.
+		if (noted[0] != null) {
+			Files.write(note.toPath(), noted[0]);
+		}
+		Unzip.Unfinished.sweep(note, key -> files);
+		assertEquals(Set.of("swirl"),
+				new HashSet<>(Arrays.asList(root.list())));
 	}
 
 	private File note;

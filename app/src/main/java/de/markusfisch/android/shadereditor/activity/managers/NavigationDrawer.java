@@ -1035,7 +1035,6 @@ public class NavigationDrawer implements ShaderList {
 				showHeader(listing);
 				List<Item> items = Item.of(listing, level, browser.mounts(),
 						listed(open), listed(running), used);
-				// What Go to file finds has no menu.
 				adapter.setItems(items, true, listing.notice());
 				restoreReadme();
 			}

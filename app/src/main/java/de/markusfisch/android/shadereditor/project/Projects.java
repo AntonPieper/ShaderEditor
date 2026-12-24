@@ -317,8 +317,8 @@ public final class Projects {
 		});
 	}
 
-	/** looksLost: the copy stands, without its quality and frame limit. */
-	public record Beside(String problem, boolean looksLost) {
+	/** unkept: the copy stands, why without its quality and frame limit. */
+	public record Beside(String problem, String unkept) {
 	}
 
 	/**
@@ -334,12 +334,11 @@ public final class Projects {
 				numbers(moment.project(), builtins),
 				new Unzip.Unfinished(unfinishedCopy(), key), problem -> {
 					if (problem != null || !own) {
-						done.done(new Beside(problem, false));
+						done.done(new Beside(problem, null));
 						return;
 					}
-					change(() -> library().settings().copy(from, to)
-							? null : "not kept", unkept -> done.done(
-							new Beside(null, unkept != null)));
+					copyLooks(from, to, unkept -> done.done(
+							new Beside(null, unkept)));
 				});
 	}
 
@@ -920,12 +919,7 @@ public final class Projects {
 	// as the shader it reads.
 	public void copyLooks(ProjectPath from, ProjectPath path,
 			Callback<String> done) {
-		change(() -> {
-			Library library = library();
-			LibrarySettings settings = library.settings();
-			return library.keepLooks(path, settings.quality(from),
-					settings.frameRateLimit(from));
-		}, done);
+		change(() -> library().copyLooks(from, path), done);
 	}
 
 	// A file in the library's root, none when null.

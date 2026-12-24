@@ -21,7 +21,7 @@ import de.markusfisch.android.shadereditor.widget.Message;
  * The sheet of an image of a folder: what it looks like, whether the
  * shader that runs now uses it (only that one: which other shaders
  * read it is not known without reading them all), and what can be
- * done with it. Insert as texture is offered only where
+ * done with it. Add to shader is offered only where
  * {@link InsertTexture#offer} says so, and Rename and Delete where its
  * folder can be changed; else one sentence says why. Call it on the
  * main thread.

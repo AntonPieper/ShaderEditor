@@ -34,7 +34,7 @@ public final class InsertTexture {
 	}
 
 	/**
-	 * The file in the editor, as Insert as texture asks: its path from
+	 * The file in the editor, as Add to shader asks: its path from
 	 * the root, its text, its language, whether its text defines what
 	 * it starts at as its project knows (null while that is not
 	 * known), and whether the running shader includes it. Whether its
@@ -119,7 +119,7 @@ public final class InsertTexture {
 			"texture2DLod", "textureCube", "textureLod", "textureSize",
 			"texelFetch", "main");
 
-	/** Whether Insert as texture is offered, and else why not. */
+	/** Whether Add to shader is offered, and else why not. */
 	public enum Offer {
 		/** The two lines can be added to the file in the editor. */
 		OFFERED,

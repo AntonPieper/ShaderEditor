@@ -4,6 +4,7 @@ import android.app.Activity;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -131,9 +132,9 @@ final class FolderActions {
 					if (copied.problem() != null) {
 						host.tell(activity.getString(R.string.copy_not_saved,
 								path.getFileName() + ": " + copied.problem()));
-					} else if (copied.looksLost()) {
+					} else if (copied.unkept() != null) {
 						host.tell(activity.getString(R.string.library_not_kept,
-								activity.getString(R.string.passes_quality_label)));
+								copied.unkept()));
 					}
 					host.changed(key, copy);
 				});
@@ -467,7 +468,7 @@ final class FolderActions {
 	private void question(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder,
 			@Nullable CharSequence uses) {
-		new MaterialAlertDialogBuilder(activity)
+		AlertDialog question = new MaterialAlertDialogBuilder(activity)
 				.setTitle(activity.getString(R.string.delete_shader_title,
 						name))
 				.setMessage(folder
@@ -485,6 +486,9 @@ final class FolderActions {
 						}))
 				.setNegativeButton(android.R.string.cancel, null)
 				.show();
+		// What asked for it, a sheet or a menu, closes as this opens: the
+		// second tap of a double tap comes down beside it.
+		question.setCanceledOnTouchOutside(false);
 	}
 
 	// The message alone holds the file: once it goes, so does Undo.
