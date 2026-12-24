@@ -11,13 +11,14 @@
 #ifndef LIB_PACK_GLSL
 #define LIB_PACK_GLSL
 
-// 0..1 into two channels.
+/// `v`, clamped to 0..1, in two channels: the first coarse, the second what
+/// it leaves over.
 vec2 pack(float v) {
 	float x = clamp(v, 0.0, 1.0) * 255.0;
 	return vec2(floor(x) / 255.0, fract(x));
 }
 
-// And back.
+/// The number that `pack` has put into the two channels `c`.
 float unpack(vec2 c) {
 	return c.x + c.y / 255.0;
 }

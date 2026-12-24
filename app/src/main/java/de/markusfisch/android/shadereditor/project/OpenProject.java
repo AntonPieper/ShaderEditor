@@ -1278,6 +1278,25 @@ public final class OpenProject {
 	}
 
 	/**
+	 * Undo leads no further back than to what paths hold now, also where
+	 * they are opened again. Unsaved text in conflict with storage keeps its
+	 * history: what it was typed over is not in the file any more.
+	 */
+	public void forgetHistory(Collection<ProjectPath> paths) {
+		for (ProjectPath path : paths) {
+			FileRecord record = records.get(path);
+			Document document = record != null ? record.document() : null;
+			if (document == null) {
+				texts.forgetHistory(path);
+			} else if (conflict(path) == null) {
+				document.forgetHistory();
+				record.historyAt = -1;
+				flush(record);
+			}
+		}
+	}
+
+	/**
 	 * Read path again from storage into its document, as one change that
 	 * can be undone; text typed after the call is kept instead, also when
 	 * the read waits for a save or a check. Unsaved text not in memory is
@@ -2407,7 +2426,7 @@ public final class OpenProject {
 		}
 		persist();
 		ProjectPath entry = running;
-		Edited edited = new Edited(snapshot, journaled());
+		Edited edited = new Edited(snapshot, journaled()).running();
 		boolean temporary = !texts.isEmpty();
 		worker.execute(() -> {
 			forgetOthers(entry);
@@ -2486,7 +2505,7 @@ public final class OpenProject {
 			int column, Callback<BuiltTrees.Definition> done) {
 		int generation = this.generation;
 		ProjectPath entry = running;
-		Edited edited = new Edited(snapshot(), journaled());
+		Edited edited = new Edited(snapshot(), journaled()).running();
 		worker.execute(orElse(() -> {
 			BuiltTrees read = trees(builtins, entry, edited, generation);
 			if (!read.compiles(path)) {
@@ -2702,7 +2721,7 @@ public final class OpenProject {
 		int asked = ++offAsks;
 		int generation = this.generation;
 		ProjectPath entry = running;
-		Edited edited = new Edited(snapshot(), journaled());
+		Edited edited = new Edited(snapshot(), journaled()).running();
 		worker.execute(() -> {
 			if (asked != offAsks) {
 				return;
@@ -2856,7 +2875,7 @@ public final class OpenProject {
 	}
 
 	// Null where it is no text.
-	private static Text textOf(ProjectFiles.Read read) {
+	static Text textOf(ProjectFiles.Read read) {
 		if (!(read instanceof Content content)) {
 			return null;
 		} else if (content.text() != null) {
@@ -3208,7 +3227,7 @@ public final class OpenProject {
 		int asked = ++readings;
 		int generation = this.generation;
 		ProjectPath entry = running;
-		Edited edited = new Edited(snapshot(), journaled());
+		Edited edited = new Edited(snapshot(), journaled()).running();
 		worker.execute(orElse(() -> {
 			if (asked != readings) {
 				return;
@@ -3992,6 +4011,7 @@ public final class OpenProject {
 		// bytes written for it.
 		private final boolean exact;
 		private final ProjectStore stored;
+		private boolean runs;
 
 		private Edited(Map<ProjectPath, Text> snapshot,
 				Set<ProjectPath> journaled) {
@@ -4005,6 +4025,12 @@ public final class OpenProject {
 			this.journaled = journaled;
 			this.exact = exact;
 			this.stored = stored;
+		}
+
+		// Read as what runs, see SideThatRuns.
+		private Edited running() {
+			runs = true;
+			return this;
 		}
 
 		@Override
@@ -4041,6 +4067,11 @@ public final class OpenProject {
 
 		@Override
 		public Read read(ProjectPath path, long limit) {
+			Read read = readAll(path, limit);
+			return runs ? SideThatRuns.of(stored, path, read) : read;
+		}
+
+		private Read readAll(ProjectPath path, long limit) {
 			Text text = snapshot.get(path);
 			if (text == null && journaled.contains(path)) {
 				Journal.Recovered recovered = journal.read(path);
@@ -4058,6 +4089,10 @@ public final class OpenProject {
 			if (unstorable != null) {
 				return new Failed(unstorable);
 			}
+			return content(text, limit);
+		}
+
+		private Read content(Text text, long limit) {
 			byte[] bytes = TextBytes.of(text, limit);
 			if (bytes == null) {
 				return new Failed(TOO_LARGE);
@@ -4073,7 +4108,10 @@ public final class OpenProject {
 
 		@Override
 		public ProjectStore walk() {
-			return new Edited(snapshot, journaled, exact, stored.walk());
+			Edited walk = new Edited(snapshot, journaled, exact,
+					stored.walk());
+			walk.runs = runs;
+			return walk;
 		}
 	}
 }

@@ -130,6 +130,26 @@ public interface ProjectStore extends ProjectFiles {
 		return write(path, out.toByteArray(), expectedRevision);
 	}
 
+	/**
+	 * Which conflicts in the text of path are open, in a merge that is, as
+	 * {@code Conflicts.of} takes it: "" for all, or null outside of one.
+	 */
+	default String undecided(ProjectPath path) {
+		return null;
+	}
+
+	/** Whether the file at path is one of "\r\n", as {@link LineEnds} says. */
+	default boolean endsWithCr(ProjectPath path) throws IOException {
+		LineEnds ends = new LineEnds();
+		Read read = read(path);
+		if (read instanceof Failed failed) {
+			throw new IOException(failed.reason());
+		} else if (read instanceof Content content) {
+			ends.write(content.bytes());
+		}
+		return ends.withCr();
+	}
+
 	// And any missing folders above it.
 	default Change createFolder(ProjectPath folder) {
 		return unsupported();
