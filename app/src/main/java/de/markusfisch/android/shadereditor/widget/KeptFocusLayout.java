@@ -58,6 +58,17 @@ public class KeptFocusLayout extends GridLayoutManager {
 		}
 	}
 
+	/**
+	 * The row with id comes into sight, and keys that are in the list
+	 * stand on it.
+	 */
+	public void goTo(long id) {
+		wanted = id;
+		gone = RecyclerView.NO_POSITION;
+		restoring = true;
+		requestLayout();
+	}
+
 	@NonNull
 	@Override
 	public Parcelable onSaveInstanceState() {

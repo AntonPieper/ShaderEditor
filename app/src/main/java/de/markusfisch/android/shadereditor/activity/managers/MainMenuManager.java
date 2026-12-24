@@ -9,6 +9,7 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.PopupWindow;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -49,7 +50,10 @@ public class MainMenuManager {
 
 		void onDeleteShader();
 
-		/** Whether a picture runs behind the code, to take alone. */
+		/**
+		 * Whether a picture runs behind the code, to take alone, and the
+		 * toolbar has no button for it.
+		 */
 		boolean canFullScreen();
 
 		void onFullScreen();
@@ -207,6 +211,32 @@ public class MainMenuManager {
 		redo.setEnabled(editorActions.canRedo());
 	}
 
+	/** What runs changed: the open menu says it, as after its Undo. */
+	public void projectChanged() {
+		if (popupWindow.isShowing()) {
+			updateWallpaper(popupWindow.getContentView());
+		}
+	}
+
+	private void updateWallpaper(@NonNull View menuView) {
+		String from = shaderActions.wallpaperFrom();
+		boolean update = shaderActions.isWallpaper();
+		((Button) menuView.findViewById(R.id.update_wallpaper)).setText(
+				from == null
+						? activity.getString(update
+								? R.string.update_wallpaper
+								: R.string.set_as_wallpaper)
+						: activity.getString(update
+								? R.string.update_wallpaper_from
+								: R.string.set_file_as_wallpaper, from));
+		offer(menuView, R.id.update_wallpaper, OpenItem.Action.WALLPAPER);
+		if (!activity.getPackageManager().hasSystemFeature(
+				PackageManager.FEATURE_LIVE_WALLPAPER)) {
+			menuView.findViewById(R.id.update_wallpaper).setVisibility(
+					View.GONE);
+		}
+	}
+
 	private void prepareMenu() {
 		View menuView = popupWindow.getContentView();
 		// It opens at the top, not where it was scrolled to last.
@@ -229,17 +259,7 @@ public class MainMenuManager {
 		menuView.findViewById(R.id.go_to).setVisibility(
 				editorActions.canGoTo() ? View.VISIBLE : View.GONE);
 
-		String from = shaderActions.wallpaperFrom();
-		boolean update = shaderActions.isWallpaper();
-		((Button) menuView.findViewById(R.id.update_wallpaper)).setText(
-				from == null
-						? activity.getString(update
-								? R.string.update_wallpaper
-								: R.string.set_as_wallpaper)
-						: activity.getString(update
-								? R.string.update_wallpaper_from
-								: R.string.set_file_as_wallpaper, from));
-
+		updateWallpaper(menuView);
 		updateExtraKeysToggle(menuView.findViewById(R.id.show_extra_keys_box),
 				ShaderEditorApp.preferences.showExtraKeys());
 
@@ -249,12 +269,6 @@ public class MainMenuManager {
 		menuView.findViewById(R.id.full_screen).setVisibility(
 				shaderActions.canFullScreen() ? View.VISIBLE : View.GONE);
 		offer(menuView, R.id.share_shader, OpenItem.Action.SHARE);
-		offer(menuView, R.id.update_wallpaper, OpenItem.Action.WALLPAPER);
-		if (!activity.getPackageManager().hasSystemFeature(
-				PackageManager.FEATURE_LIVE_WALLPAPER)) {
-			menuView.findViewById(R.id.update_wallpaper).setVisibility(
-					View.GONE);
-		}
 		offer(menuView, R.id.run_this_file, OpenItem.Action.RUN_THIS_FILE);
 		String about = shaderActions.aboutName();
 		Button aboutButton = menuView.findViewById(R.id.about);
@@ -296,6 +310,20 @@ public class MainMenuManager {
 		View contentView = popupWindow.getContentView();
 		contentView.measure(View.MeasureSpec.UNSPECIFIED,
 				View.MeasureSpec.UNSPECIFIED);
+		// Where an entry takes a second line, the menu takes the width the
+		// longest one wants, up to the screen's, so that no word is broken.
+		int widest = widestEntry(
+				(ViewGroup) ((ViewGroup) contentView).getChildAt(0),
+				contentView.getMeasuredWidth() > visibleFrame.width());
+		if (widest > 0) {
+			// Its own padding is its background's.
+			contentView.measure(View.MeasureSpec.makeMeasureSpec(Math.min(
+							widest + contentView.getPaddingLeft() +
+									contentView.getPaddingRight(),
+							visibleFrame.width()),
+							View.MeasureSpec.EXACTLY),
+					View.MeasureSpec.UNSPECIFIED);
+		}
 		int height = contentView.getMeasuredHeight();
 		if (height > maxHeight) {
 			height = heightToLastWholeRow(
@@ -307,6 +335,22 @@ public class MainMenuManager {
 		popupWindow.showAsDropDown(anchor,
 				anchor.getWidth() - contentView.getMeasuredWidth(),
 				-anchor.getHeight());
+	}
+
+	// The width of the longest entry on one line, or 0 where the menu fits
+	// and every entry has one line. Leaves the entries measured that way.
+	private static int widestEntry(@NonNull ViewGroup rows, boolean widen) {
+		int widest = 0;
+		for (int i = 0; i < rows.getChildCount(); ++i) {
+			if (rows.getChildAt(i) instanceof TextView entry &&
+					entry.getVisibility() == View.VISIBLE) {
+				widen |= entry.getLineCount() > 1;
+				entry.measure(View.MeasureSpec.UNSPECIFIED,
+						View.MeasureSpec.UNSPECIFIED);
+				widest = Math.max(widest, entry.getMeasuredWidth());
+			}
+		}
+		return widen ? widest : 0;
 	}
 
 	private static int heightToLastWholeRow(@NonNull ViewGroup rows,

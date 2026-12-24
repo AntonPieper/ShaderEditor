@@ -63,6 +63,7 @@
 		<item name="materialAlertDialogTheme">@style/ThemeOverlay.ShaderEditor.MaterialAlertDialog</item>
 		<item name="alertDialogTheme">@style/ThemeOverlay.ShaderEditor.Dialog.Alert</item>
 		<item name="bottomSheetDialogTheme">@style/ThemeOverlay.ShaderEditor.BottomSheetDialog</item>
+		<item name="sideSheetDialogTheme">@style/ThemeOverlay.ShaderEditor.SideSheetDialog</item>
 	</style>
 
 	<!-- Only from Android 12, where the device has colours -->
@@ -111,12 +112,29 @@
 		<item name="android:layout_alignParentRight">true</item>
 	</style>
 
+	<!-- A title takes a second line rather than be cut -->
 	<style name="PreferenceTheme" parent="PreferenceThemeOverlay">
 		<item name="switchPreferenceCompatStyle">@style/SwitchPreferenceTheme</item>
+		<item name="preferenceStyle">@style/SettingTheme</item>
+		<item name="dialogPreferenceStyle">@style/DialogSettingTheme</item>
+		<item name="preferenceCategoryStyle">@style/SettingCategoryTheme</item>
+	</style>
+
+	<style name="SettingTheme" parent="Preference.Material">
+		<item name="singleLineTitle">false</item>
+	</style>
+
+	<style name="DialogSettingTheme" parent="Preference.DialogPreference.Material">
+		<item name="singleLineTitle">false</item>
+	</style>
+
+	<style name="SettingCategoryTheme" parent="Preference.Category.Material">
+		<item name="singleLineTitle">false</item>
 	</style>
 
 	<style name="SwitchPreferenceTheme" parent="Preference.SwitchPreferenceCompat.Material">
 		<item name="widgetLayout">@layout/preference_material_switch</item>
+		<item name="singleLineTitle">false</item>
 	</style>
 
 	<style name="ButtonTheme" parent="Widget.Material3.Button">
@@ -303,6 +321,18 @@
 	<!-- A sheet dims what is behind it as much as a dialog does -->
 	<style name="ThemeOverlay.ShaderEditor.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
 		<item name="android:backgroundDimAmount">@dimen/se_dialog_dim</item>
+	</style>
+	<style name="ThemeOverlay.ShaderEditor.SideSheetDialog" parent="ThemeOverlay.Material3.SideSheetDialog">
+		<item name="android:backgroundDimAmount">@dimen/se_dialog_dim</item>
+		<item name="sideSheetModalStyle">@style/Widget.ShaderEditor.SideSheet</item>
+	</style>
+	<!-- As the passes sheet in landscape: one corner, the upper inner one -->
+	<style name="Widget.ShaderEditor.SideSheet" parent="Widget.Material3.SideSheet.Modal">
+		<item name="shapeAppearance">@style/ShapeAppearance.ShaderEditor.SideSheet</item>
+	</style>
+	<style name="ShapeAppearance.ShaderEditor.SideSheet" parent="">
+		<item name="cornerFamily">rounded</item>
+		<item name="cornerSizeTopLeft">@dimen/se_corner_container</item>
 	</style>
 	<!-- A quality in the passes sheet: 48 x 32, the one radius, no check
 	mark, which a 48 dp chip has no room for; the fill says which. -->

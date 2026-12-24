@@ -60,7 +60,7 @@ final class LibraryExport {
 		}
 		Collections.sort(export.paths);
 		return new Written(zip(export.paths, export.facts(settings), app,
-				time, limits, new Source() {
+				time, limits.bytes(), new Source() {
 					@Override
 					public long modified(String path) throws Refused {
 						return export.file(path).lastModified();
@@ -83,15 +83,16 @@ final class LibraryExport {
 
 	/**
 	 * Write paths, sorted and checked, a folder with its last slash, to
-	 * out, which is not closed. Return how many files were written.
+	 * out, which is not closed: at most most bytes of them. Return how many
+	 * files were written.
 	 */
 	static int zip(List<String> paths, Facts facts, String app, long time,
-			Limits limits, Source files, OutputStream out)
+			long most, Source files, OutputStream out)
 			throws Refused, IOException {
 		ZipOutputStream zip = new ZipOutputStream(out);
 		put(zip, LibraryArchive.FACTS, time);
 		zip.write(LibraryArchive.text(app, time, facts));
-		long left = limits.bytes();
+		long left = most;
 		byte[] buffer = new byte[8192];
 		int written = 0;
 		for (String path : paths) {
@@ -104,7 +105,7 @@ final class LibraryExport {
 			try (InputStream in = open(files, path)) {
 				for (int n; (n = read(in, buffer, path)) > -1; ) {
 					if ((left -= n) < 0) {
-						throw new LibraryArchive.TooLarge(limits);
+						throw new LibraryArchive.TooLarge(most);
 					}
 					zip.write(buffer, 0, n);
 				}

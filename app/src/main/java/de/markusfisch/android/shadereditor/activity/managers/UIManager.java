@@ -16,6 +16,7 @@ import android.widget.TextView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.content.res.AppCompatResources;
@@ -111,11 +112,13 @@ public class UIManager implements PassesSheet.Line,
 	// The pass shown full size, as its chip names it.
 	@NonNull
 	private String shownPass = "";
-	// Whether its chip is compact, and the padding it takes back with
-	// the name.
-	private boolean shownBare;
-	private float shownPadding;
-	// How many passes the chip names, 0 when it names none.
+	// Whether the line under the toolbar names it, not a chip.
+	private boolean shownLined;
+	// For which toolbar, pass and title the error button had taken room.
+	@Nullable
+	private String errorRoomKept;
+	// How many rows the sheet has, and how many of them the chip names.
+	private int passes;
 	private int passesNamed;
 	private final TouchThruDrawerLayout drawerLayout;
 	private final Runnable showSubtitle = this::showSubtitle;
@@ -182,7 +185,13 @@ public class UIManager implements PassesSheet.Line,
 		statusbar = activity.findViewById(R.id.statusbar);
 		extraKeys = activity.findViewById(R.id.extra_keys);
 		fullScreen = new FullScreen(activity, editorFragment,
-				() -> limitPicture(false));
+				() -> limitPicture(false), this::tapAdjust);
+		shaderViewManager.setOnPictureListener(() -> {
+			// Only Full screen's button is there for a picture alone.
+			if (titleIsFileName) {
+				showEye();
+			}
+		});
 		// Whether the top bars step aside is decided where the room is
 		// measured, from what is there then: the keyboard opening or
 		// closing, Find closing, the conflict bar, the code shown.
@@ -253,6 +262,16 @@ public class UIManager implements PassesSheet.Line,
 				editorFragment.isCovered());
 	}
 
+	/**
+	 * Whether the button beside the menu leads to Full screen. It is the
+	 * eye for the page of a Markdown file, for the code while a number is
+	 * tuned, and where the shaders are rows of the database.
+	 */
+	public boolean hasFullScreenButton() {
+		return titleIsFileName && !tuning && !editorFragment.hasPage() &&
+				canFullScreen();
+	}
+
 	public FullScreen fullScreen() {
 		return fullScreen;
 	}
@@ -292,6 +311,8 @@ public class UIManager implements PassesSheet.Line,
 	/** The tuning bar is up or gone: the row is not for it. */
 	void setTuning(boolean on) {
 		tuning = on;
+		showEye();
+		showYielding();
 		awayFromName();
 	}
 
@@ -492,7 +513,7 @@ public class UIManager implements PassesSheet.Line,
 
 	/**
 	 * Take the page the code button switches to for the file shown, or
-	 * null where it shows the picture.
+	 * null where it has none.
 	 */
 	public void setPage(@Nullable EditorFragment.Page page) {
 		editorFragment.setPage(page);
@@ -500,30 +521,41 @@ public class UIManager implements PassesSheet.Line,
 		showEye();
 	}
 
-	// The code button as the file shown has it, named for what it does: the
+	// The button as the file shown has it, named for what it does: the
 	// one place that sets the name, from whether the code is visible. A page
 	// needs no picture behind the code and leaves no code for the keys.
 	private void showEye() {
-		boolean hidden = !editorFragment.isCodeVisible();
 		boolean page = editorFragment.hasPage();
-		View eye = toolbar.findViewById(R.id.toggle_code);
+		MaterialButton eye = toolbar.findViewById(R.id.toggle_code);
+		if (titleIsFileName && !page && !tuning) {
+			eye.setVisibility(canFullScreen() ? View.VISIBLE : View.GONE);
+			eye.setActivated(false);
+			eye.setIconResource(R.drawable.ic_fullscreen);
+			nameEye(eye, R.string.full_screen);
+			return;
+		}
+		boolean hidden = !editorFragment.isCodeVisible();
+		eye.setIconResource(R.drawable.ic_visibility);
 		eye.setVisibility(page ||
 				ShaderEditorApp.preferences.doesRunInBackground()
 						? View.VISIBLE
 						: View.GONE);
 		eye.setActivated(hidden && page);
-		CharSequence name = activity.getText(page
+		nameEye(eye, page
 				? hidden
 						? R.string.markdown_show_text
 						: R.string.markdown_show_rendered
 				: hidden
 						? R.string.show_code
 						: R.string.hide_code);
-		eye.setContentDescription(name);
-		ViewCompat.setTooltipText(eye, name);
 		if (page) {
 			extraKeysManager.setCovered(hidden);
 		}
+	}
+
+	private void nameEye(@NonNull View eye, @StringRes int name) {
+		eye.setContentDescription(activity.getText(name));
+		ViewCompat.setTooltipText(eye, activity.getText(name));
 	}
 
 	/**
@@ -665,14 +697,24 @@ public class UIManager implements PassesSheet.Line,
 			awayFromName();
 		}
 		secondLine.setRateFirst(passShown);
-		passesNamed = !passShown && passes > 1 ? passes : 0;
-		// Beside a pass's chip the title gives way last, at its end.
-		titleView.setCutsAtEnd(passShown || nameShort);
+		this.passes = passes;
+		namePasses();
 		secondLine.setPaused(paused
 				? activity.getString(R.string.passes_paused)
 				: null);
 		showFrameRate();
 		showSubtitle();
+	}
+
+	// The chip names the passes unless it names a pass shown.
+	private void namePasses() {
+		passesNamed = !hasPassChip() && passes > 1 ? passes : 0;
+		// Beside a pass's chip the title gives way last, at its end.
+		titleView.setCutsAtEnd(hasPassChip() || nameShort);
+	}
+
+	private boolean hasPassChip() {
+		return passShown && !shownLined;
 	}
 
 	@Override
@@ -693,12 +735,9 @@ public class UIManager implements PassesSheet.Line,
 	@Nullable
 	@Override
 	public CharSequence awayChip() {
-		// A pass's chip never gives way, but compact it leaves its name
-		// to the line, and to the menu where the line has no room.
+		// A pass's chip never gives way to the menu.
 		return slot == quality && slotAway
 				? shaderViewManager.chipLabel()
-				: passShown && shownBare
-				? activity.getString(R.string.passes_showing, shownPass)
 				: null;
 	}
 
@@ -735,7 +774,16 @@ public class UIManager implements PassesSheet.Line,
 		adjustOpen = open;
 		extraKeysManager.setAdjusting(open);
 		adjustChanged = changed;
-		MaterialButton adjust = toolbar.findViewById(R.id.adjust);
+		showAdjust(toolbar.findViewById(R.id.adjust), open, changed);
+		showAdjust(activity.findViewById(R.id.full_screen_adjust), open,
+				changed);
+		fullScreen.setAdjusting(open);
+		toolbar.requestLayout();
+		showYielding();
+	}
+
+	private void showAdjust(@NonNull MaterialButton adjust, boolean open,
+			boolean changed) {
 		adjust.setActivated(open);
 		Drawable icon = Objects.requireNonNull(AppCompatResources.getDrawable(
 				activity, R.drawable.ic_tune)).mutate();
@@ -763,8 +811,6 @@ public class UIManager implements PassesSheet.Line,
 		adjust.setContentDescription(activity.getString(changed
 				? R.string.adjust_changed
 				: R.string.adjust));
-		toolbar.requestLayout();
-		showYielding();
 	}
 
 	@Override
@@ -787,6 +833,8 @@ public class UIManager implements PassesSheet.Line,
 				adjustWanted && (adjustOpen || !adjustAway)
 						? View.VISIBLE
 						: View.GONE);
+		activity.findViewById(R.id.full_screen_adjust).setVisibility(
+				adjustWanted && !tuning ? View.VISIBLE : View.GONE);
 	}
 
 	// From the room measured: the controls the menu can stand for give
@@ -794,17 +842,16 @@ public class UIManager implements PassesSheet.Line,
 	// as soon as there is the room.
 	private void fitName() {
 		View run = toolbar.findViewById(R.id.run_code);
-		int end = toolbar.getWidth() - toolbar.getPaddingRight() -
-				toolbar.getCurrentContentInsetRight();
-		for (int id : new int[]{R.id.show_errors, R.id.toggle_code,
-				R.id.menu_btn}) {
-			View control = toolbar.findViewById(id);
-			if (control.getVisibility() == View.VISIBLE) {
-				end -= widthOf(control);
-			}
-		}
-		int room = end - titleColumn.getLeft();
+		int room = controlsStart() - titleColumn.getLeft();
 		int need = titleLeast();
+		// Nor is a word of the second line cut, as "on change", where it
+		// stands there. A chip of passes shares the room by its own rule.
+		CharSequence rate = secondLine.rate();
+		if (rate != null && !passShown && passesNamed == 0 &&
+				secondLine.besideQuality() == null) {
+			need = Math.max(need, (int) Math.ceil(subtitleView.getPaint()
+					.measureText(rate.toString())));
+		}
 		int chip = slot == null ? 0 : widthOf(slot);
 		int runs = runWanted ? widthOf(run) : 0;
 		int adjusts = adjustWanted
@@ -813,14 +860,13 @@ public class UIManager implements PassesSheet.Line,
 		boolean chipGoes = false;
 		boolean adjustGoes;
 		boolean runGoes;
-		if (passShown && slot instanceof TextView pass) {
+		if (hasPassChip() && slot instanceof TextView pass) {
 			// A pass's chip stays, the way back to the output: Run gives
 			// way to it with its whole name, which then gives way in it.
 			var paint = pass.getPaint();
 			chip += ToolbarSpace.grows(paint.measureText(shownPass),
 					paint.measureText(pass.getText().toString()), 120 *
-							toolbar.getResources().getDisplayMetrics().density,
-					shownPadding);
+							toolbar.getResources().getDisplayMetrics().density);
 			boolean[] away = ToolbarSpace.yielding(room - chip, need, 0,
 					adjusts, adjustOpen, runs);
 			adjustGoes = away[1];
@@ -835,7 +881,7 @@ public class UIManager implements PassesSheet.Line,
 		// Where the middle cut would lose the start, cut at the end.
 		boolean shortNow = room - (chipGoes ? 0 : chip) -
 				(adjustGoes ? 0 : adjusts) -
-				(runGoes ? 0 : runs) < nameRoom(passShown);
+				(runGoes ? 0 : runs) < nameRoom(hasPassChip());
 		if (chipGoes != slotAway || runGoes != runAway ||
 				adjustGoes != adjustAway || shortNow != nameShort) {
 			slotAway = chipGoes;
@@ -843,7 +889,7 @@ public class UIManager implements PassesSheet.Line,
 			adjustAway = adjustGoes;
 			nameShort = shortNow;
 			toolbar.post(() -> {
-				titleView.setCutsAtEnd(passShown || nameShort);
+				titleView.setCutsAtEnd(hasPassChip() || nameShort);
 				showYielding();
 				// Back, the chip is short until the rate has the room.
 				frameRateFits &= !slotAway;
@@ -852,6 +898,20 @@ public class UIManager implements PassesSheet.Line,
 				showSubtitle();
 			});
 		}
+	}
+
+	// Where the controls that never give way begin, those there are.
+	private int controlsStart() {
+		int start = toolbar.getWidth() - toolbar.getPaddingRight() -
+				toolbar.getCurrentContentInsetRight();
+		for (int id : new int[]{R.id.show_errors, R.id.toggle_code,
+				R.id.menu_btn}) {
+			View control = toolbar.findViewById(id);
+			if (control.getVisibility() == View.VISIBLE) {
+				start -= widthOf(control);
+			}
+		}
+		return start;
 	}
 
 	// The width a control takes with its margins, also while it is gone:
@@ -874,10 +934,52 @@ public class UIManager implements PassesSheet.Line,
 	}
 
 	@Override
-	public void setShown(@NonNull String pass, boolean bare, float padding) {
+	public int passChipRoom(@NonNull String pass) {
+		// While Find stands in its place no layout reaches the toolbar, and
+		// after a turn none ever did: lay it out, unseen, as wide as it is
+		// where it stands.
+		if (toolbar.getVisibility() == View.GONE) {
+			int width = topBars.getWidth();
+			toolbar.measure(View.MeasureSpec.makeMeasureSpec(width,
+							View.MeasureSpec.EXACTLY),
+					View.MeasureSpec.makeMeasureSpec(0,
+							View.MeasureSpec.UNSPECIFIED));
+			toolbar.layout(0, 0, width, toolbar.getMeasuredHeight());
+		}
+		if (toolbar.getWidth() == 0) {
+			return 0;
+		}
+		int end = controlsStart() - ((ViewGroup.MarginLayoutParams)
+				quality.getLayoutParams()).getMarginEnd();
+		if (adjustOpen) {
+			end -= widthOf(toolbar.findViewById(R.id.adjust));
+		}
+		// The error button comes and goes as one types: once it took
+		// room, that stays taken for this pass at this width.
+		View errors = toolbar.findViewById(R.id.show_errors);
+		String key = toolbar.getWidth() + "\n" + pass + "\n" + title;
+		if (errors.getVisibility() == View.VISIBLE) {
+			errorRoomKept = key;
+		}
+		if (errors.getVisibility() != View.VISIBLE &&
+				key.equals(errorRoomKept)) {
+			end -= widthOf(errors);
+		}
+		return end - titleColumn.getLeft();
+	}
+
+	@Override
+	public void setShown(@NonNull String pass, boolean lined) {
 		shownPass = pass;
-		shownBare = bare;
-		shownPadding = padding;
+		if (pass.isEmpty()) {
+			errorRoomKept = null;
+		}
+		if (shownLined != lined) {
+			shownLined = lined;
+			namePasses();
+			showFrameRate();
+			showSubtitle();
+		}
 	}
 
 	// The title's room for its start, cut at its end or in the middle.
@@ -895,7 +997,9 @@ public class UIManager implements PassesSheet.Line,
 	// keeps its room; otherwise it is not shown until there is room.
 	private void showFrameRate() {
 		secondLine.setPassesNamed(passesNamed > 0);
-		shaderViewManager.setPasses(passesNamed, frameRateFits);
+		// Beside the line it is short: the second line needs the room.
+		shaderViewManager.setPasses(passesNamed,
+				frameRateFits && !shownLined);
 		// A chip that names the passes only speaks the rate.
 		shaderViewManager.setFrameRate(passesNamed > 0
 				? secondLine.rate()

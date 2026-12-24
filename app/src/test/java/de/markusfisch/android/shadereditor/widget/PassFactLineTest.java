@@ -14,6 +14,7 @@ import de.markusfisch.android.shadereditor.opengl.PassFacts;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 public class PassFactLineTest {
 	private static final ProjectPath FILE =
@@ -113,6 +114,21 @@ public class PassFactLineTest {
 	}
 
 	@Test
+	public void howOftenItRunsStandsBeforeWhatItsValuesSay() {
+		var outside = facts(null, new float[]{0, 0, 0, 1},
+				new float[]{3.2f, 1, 1, 1}, false, 67, 151);
+		assertEquals("8 runs \u00b7 values 0 to 3.20",
+				PassFactLine.worth(outside, null, 1, 8, WORDS));
+		assertEquals("values 0 to 3.20",
+				PassFactLine.worth(outside, null, 1, 1, WORDS));
+		var plain = facts(null, null, null, false, 67, 151);
+		assertEquals("8 runs",
+				PassFactLine.worth(plain, null, 1, 8, WORDS));
+		assertEquals("8 runs", PassFactLine.worth(null, null, 1, 8, WORDS));
+		assertNull(PassFactLine.worth(plain, null, 1, 1, WORDS));
+	}
+
+	@Test
 	public void theBuildsErrorComesFirstThenNaN() {
 		var error = new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
 				"x", FILE, 14);
@@ -163,6 +179,10 @@ public class PassFactLineTest {
 		assertEquals("1/16", PassFactLine.scale(.0625));
 		assertEquals("1/32", PassFactLine.scale(.03125));
 		assertEquals("0.015625", PassFactLine.scale(.015625));
+		var matter = new RenderPlan.Target(1, 8, 8, null, 0, null, 0, 1, 1,
+				null, ProjectPath.parse("sim/matter.frag").value(), 1);
+		assertEquals("matter.frag", PassFactLine.scale(1, matter));
+		assertEquals("1/4 × matter.frag", PassFactLine.scale(.25, matter));
 	}
 
 	@Test

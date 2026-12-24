@@ -11,6 +11,7 @@ import androidx.lifecycle.viewmodel.ViewModelInitializer;
 
 import de.markusfisch.android.shadereditor.activity.managers.ProjectHolds;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.LookSheet;
 
 /**
  * What of the main screen lives until the screen is left for good: a
@@ -32,6 +33,8 @@ public final class ScreenModel extends ViewModel {
 	private final ProjectHolds.Shared holds;
 	@Nullable
 	private Bundle left;
+	@Nullable
+	private LookSheet.Place looked;
 
 	public ScreenModel(@NonNull ProjectHolds.Shared holds) {
 		this.holds = holds;
@@ -54,6 +57,18 @@ public final class ScreenModel extends ViewModel {
 
 	public void setLeft(@NonNull Bundle left) {
 		this.left = left;
+	}
+
+	/** The file the screen before had over the one open, once; or null. */
+	@Nullable
+	public LookSheet.Place takeLooked() {
+		LookSheet.Place place = looked;
+		looked = null;
+		return place;
+	}
+
+	public void setLooked(@Nullable LookSheet.Place looked) {
+		this.looked = looked;
 	}
 
 	@Override

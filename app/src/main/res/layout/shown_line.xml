@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Under the toolbar, while a pass is shown and the toolbar has no room
+to name it: which one, and the way back to the output. The padding at
+the sides is the camera cutout's (SystemBarMetrics). -->
+<de.markusfisch.android.shadereditor.widget.FittingLinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/shown_line"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:background="?attr/colorSecondaryContainer"
+	android:orientation="horizontal"
+	android:visibility="gone">
+
+	<de.markusfisch.android.shadereditor.widget.FileNameView
+		android:id="@+id/shown_line_text"
+		android:layout_width="0dp"
+		android:layout_height="wrap_content"
+		android:layout_marginStart="@dimen/se_margin_screen"
+		android:layout_weight="1"
+		android:drawablePadding="12dp"
+		android:gravity="center_vertical"
+		android:maxLines="1"
+		android:minHeight="48dp"
+		android:textAppearance="?attr/textAppearanceBodyLarge"
+		android:textColor="?attr/colorOnSecondaryContainer"
+		app:drawableStartCompat="@drawable/ic_layers"
+		app:drawableTint="?attr/colorOnSecondaryContainer" />
+
+	<Button
+		android:id="@+id/shown_line_output"
+		style="@style/Widget.ShaderEditor.Button.TextButton"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:layout_gravity="end|center_vertical"
+		android:layout_marginEnd="4dp"
+		android:minHeight="48dp"
+		android:text="@string/passes_back_to_output"
+		android:textColor="?attr/colorOnSecondaryContainer" />
+</de.markusfisch.android.shadereditor.widget.FittingLinearLayout>

@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
+import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
@@ -20,6 +21,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.hardware.FakeSensors;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
@@ -31,6 +33,11 @@ public class ShaderEngineTest {
 	private static final String TIME = lines(
 			"uniform float time;",
 			"void main() { gl_FragColor = vec4(time); }");
+	private static final String TRAIL = lines(
+			"uniform sampler2D backbuffer;",
+			"uniform float time;",
+			"void main() { gl_FragColor = texture2D(backbuffer, vec2(0.0)) " +
+					"+ vec4(time); }");
 	private static final String TOUCH = lines(
 			"uniform vec2 touch;",
 			"void main() { gl_FragColor = touch.xyxy; }");
@@ -54,7 +61,16 @@ public class ShaderEngineTest {
 	// What the engine asked of the sensors, and when frames are due.
 	private final FakeSensors sensors = new FakeSensors(Sensor.TYPE_GRAVITY);
 	private final List<Long> due = new ArrayList<>();
-	private final FakeGlDevice device = new FakeGlDevice();
+	private final FakeGlDevice device = new FakeGlDevice() {
+		@Override
+		String allocateTexture2D(@NonNull GlTexture2D texture, int width,
+				int height, int internalFormat, int layout, int type) {
+			failAt = full ? "allocateTexture2D" : failAt;
+			return super.allocateTexture2D(texture, width, height,
+					internalFormat, layout, type);
+		}
+	};
+	private boolean full;
 	private final ShaderEngine engine = new ShaderEngine(new Host(), device);
 	private final List<ProjectDiagnostic> told = new ArrayList<>();
 	private int contextObjects;
@@ -89,6 +105,8 @@ public class ShaderEngineTest {
 		contextObjects = device.live.size();
 		engine.onSurfaceChanged(8, 4);
 	}
+
+	private Executor encoder = Runnable::run;
 
 	// At speed 0 the picture stands, and an unheard sound with it.
 	@Test
@@ -182,6 +200,37 @@ public class ShaderEngineTest {
 		engine.setStands(false);
 		engine.drawFrame();
 		assertEquals(List.of("on", "off", "on"), sensors.events);
+	}
+
+	// a and b take turns in textures; shown, b needs its own, and neither
+	// those nor the ones before are to be had.
+	@Test
+	public void aShaderThatLosesItsTexturesEndsWithTheError() {
+		for (boolean paused : new boolean[]{false, true}) {
+			engine.showPass(null);
+			engine.setPaused(false);
+			engine.setPlan(prepare("main.frag", lines(
+					"#pragma se input \"a.frag\"", "uniform sampler2D s;",
+					"void main() {}"), "a.frag", lines(
+					"#pragma se input \"b.frag\"", "uniform sampler2D s;",
+					"void main() {}"), "b.frag", TIME), 1f, "main.frag", null);
+			engine.drawFrame();
+			engine.setPaused(paused);
+			engine.drawFrame();
+			assertEquals(List.of(), told);
+			full = true;
+			engine.showPass(path("b.frag"));
+			engine.drawFrame();
+			full = false;
+			device.failAt = null;
+			assertEquals(1, told.size());
+			assertTrue(told.get(0).toString(), told.get(0).severity() ==
+					ProjectDiagnostic.Severity.ERROR);
+			assertEquals(contextObjects, device.live.size());
+			engine.drawFrame();
+			assertEquals(1, told.size());
+			told.clear();
+		}
 	}
 
 	@Test
@@ -303,6 +352,56 @@ public class ShaderEngineTest {
 		// Bitmap to encode it with: the draws before that are what count.
 		assertThrows(RuntimeException.class, engine::answerThumbnails);
 		assertKept(seen, before);
+	}
+
+	// A simulation's first frame is often black: its picture is taken once
+	// it has run. The JVM has no Bitmap, so taking one throws.
+	@Test
+	public void aSimulationsThumbnailIsTakenOnceItHasRun() {
+		run(TRAIL);
+		engine.requestThumbnail(png -> {
+		});
+		int frames = 0;
+		try {
+			for (; frames < 100; ++frames) {
+				now += SECOND / 60;
+				engine.drawFrame();
+			}
+		} catch (RuntimeException e) {
+			// run() drew frame 0: the 60th frame after it is frame 60.
+			assertEquals(59, frames);
+			return;
+		}
+		throw new AssertionError("no thumbnail");
+	}
+
+	@Test
+	public void aSimulationLeftEarlyStillGetsItsThumbnail() {
+		run(TRAIL);
+		engine.requestThumbnail(png -> {
+		});
+		now += SECOND / 60;
+		engine.drawFrame();
+		engine.setPlan(prepare("main.frag", TIME), 1f, "other.frag", null);
+		assertThrows(RuntimeException.class, engine::drawFrame);
+	}
+
+	@Test
+	public void aRunningPictureIsEncodedOffTheGlThread() {
+		var encoding = new ArrayList<Runnable>();
+		encoder = encoding::add;
+		run(TIME);
+		engine.requestThumbnail(png -> {
+		});
+		// The JVM has no Bitmap: encoding in the frame would throw.
+		now += SECOND / 60;
+		engine.drawFrame();
+		assertEquals(1, encoding.size());
+		// Left, there is no picture to hold up, and it is encoded at once.
+		engine.requestThumbnail(png -> {
+		});
+		assertThrows(RuntimeException.class, engine::answerThumbnails);
+		assertEquals(1, encoding.size());
 	}
 
 	@Test
@@ -658,6 +757,12 @@ public class ShaderEngineTest {
 	}
 
 	private final class Host implements EngineHost {
+		@NonNull
+		@Override
+		public Executor thumbnailEncoder() {
+			return encoder;
+		}
+
 		@NonNull
 		@Override
 		public Context context() {
