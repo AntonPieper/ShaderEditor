@@ -706,16 +706,24 @@ public final class ShaderEngine {
 	// GL thread.
 	public void drawFrame() {
 		drawNextFrame();
-		var build = shaders.current();
-		var lost = build != null ? build.lost() : null;
-		if (lost != null) {
-			// Once a pass was looked at, or no longer is.
-			report(shaders.currentRevision(), lost);
-			endCurrentWithoutTargets();
+		if (endLost()) {
 			device.bindFramebuffer(null);
 			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
 			tellRate(rate.none());
 		}
+	}
+
+	// Once a pass was looked at, or no longer is: whether that left the
+	// current build no texture to draw into, which ends it.
+	private boolean endLost() {
+		var build = shaders.current();
+		var lost = build != null ? build.lost() : null;
+		if (lost == null) {
+			return false;
+		}
+		report(shaders.currentRevision(), lost);
+		endCurrentWithoutTargets();
+		return true;
 	}
 
 	private void drawNextFrame() {
@@ -727,7 +735,7 @@ public final class ShaderEngine {
 			pace(reads, pacedFps);
 		}
 		// Before a newer shader replaces the frame it was asked for.
-		answerThumbnails();
+		answerRequested();
 		var swap = swapInNewestShader();
 		answerThumbnails(thumbnails.drop(drawable), null);
 		settle();
@@ -803,7 +811,7 @@ public final class ShaderEngine {
 			build.present(renderPipeline, inputs.getSurfaceWidth(),
 					inputs.getSurfaceHeight(), shownPass);
 			thumbnails.onFrame(revision.number());
-			answerThumbnails();
+			answerRequested();
 			if (framed != revision.number()) {
 				// Gone on to without a draw: it settles as a drawn one.
 				framed = revision.number();
@@ -834,7 +842,7 @@ public final class ShaderEngine {
 			report(revision, diagnostics());
 		}
 		thumbnails.onFrame(revision.number());
-		answerThumbnails();
+		answerRequested();
 		boolean first = framed != revision.number();
 		if (first) {
 			framed = revision.number();
@@ -989,6 +997,13 @@ public final class ShaderEngine {
 
 	// GL thread; the driver also calls it before the GL thread pauses.
 	public void answerThumbnails() {
+		answerRequested();
+		if (endLost()) {
+			requestRender();
+		}
+	}
+
+	private void answerRequested() {
 		var requests = thumbnails.take();
 		if (requests.isEmpty()) {
 			return;
