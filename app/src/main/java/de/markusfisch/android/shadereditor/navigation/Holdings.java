@@ -149,6 +149,14 @@ public final class Holdings {
 		return latest;
 	}
 
+	/**
+	 * How many shaders are mine, by the last reading: a number moves
+	 * nothing, and the list beside it has them already. Zero until read.
+	 */
+	int count() {
+		return later != null ? later.all().size() : 0;
+	}
+
 	/** What pictures are to be read for: what stands, else what is read. */
 	public Latest wanted(Latest read) {
 		return latest != null ? latest : read;

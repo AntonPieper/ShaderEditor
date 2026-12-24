@@ -194,9 +194,8 @@ public final class FolderListing {
 	// How many shaders the folders and the level hold in all, or -1 while
 	// that is not read, or where there is none.
 	private static int shaders(Holdings holdings) {
-		Latest latest = holdings != null ? holdings.latest() : null;
-		return latest != null && !latest.all().isEmpty()
-				? latest.all().size()
+		return holdings != null && holdings.count() > 0
+				? holdings.count()
 				: -1;
 	}
 
@@ -283,7 +282,7 @@ public final class FolderListing {
 				: new Listing.Section(words.recent(), -1, false, false, rows,
 				latest.all().isEmpty()
 						? null
-						: words.allLink(latest.all().size()));
+						: words.allLink(holdings.count()));
 	}
 
 	/**
