@@ -12,7 +12,7 @@
 	<string name="redo">重做</string>
 	<string name="save_shader">保存</string>
 	<string name="add_shader">新建</string>
-	<string name="duplicate_shader">另存为</string>
+	<string name="duplicate_shader">保存副本</string>
 	<string name="delete_shader">删除</string>
 	<string name="share_shader">分享</string>
 	<string name="update_wallpaper">更新壁纸</string>

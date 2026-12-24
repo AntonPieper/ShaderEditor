@@ -317,6 +317,32 @@ public final class Projects {
 		});
 	}
 
+	/** looksLost: the copy stands, without its quality and frame limit. */
+	public record Beside(String problem, boolean looksLost) {
+	}
+
+	/**
+	 * Save a copy of the file or folder at from of the project with key
+	 * beside it, at to, see {@link OpenProject.Moment#copyBeside}. In the
+	 * library it draws as large and as often as what it is a copy of.
+	 */
+	public void copyBeside(OpenProject.Moment moment, String key,
+			ProjectPath from, ProjectPath to, boolean folder,
+			Builtins builtins, Callback<Beside> done) {
+		boolean own = isLibrary(key);
+		moment.copyBeside(() -> files(key), from, to, folder,
+				numbers(moment.project(), builtins),
+				new Unzip.Unfinished(unfinishedCopy(), key), problem -> {
+					if (problem != null || !own) {
+						done.done(new Beside(problem, false));
+						return;
+					}
+					change(() -> library().settings().copy(from, to)
+							? null : "not kept", unkept -> done.done(
+							new Beside(null, unkept != null)));
+				});
+	}
+
 	// On the queue; the next step waits its turn there.
 	private void step(Unzip.Writing writing, Callback<Integer> written,
 			Callback<Unzip.Result> done) {
@@ -338,9 +364,14 @@ public final class Projects {
 		return new File(context.getNoBackupFilesDir(), "unpacking");
 	}
 
+	// A note of its own: a copy may run between two steps of a ZIP.
+	private File unfinishedCopy() {
+		return new File(context.getNoBackupFilesDir(), "copying");
+	}
+
 	/**
-	 * Remove what a process that ended left of a ZIP it unpacked. Before
-	 * this one unpacks any.
+	 * Remove what a process that ended left of a ZIP it unpacked or a
+	 * folder it copied. Before this one unpacks any.
 	 */
 	public void sweepUnzips() {
 		QUEUE.execute(() -> {
@@ -348,6 +379,7 @@ public final class Projects {
 				swept = true;
 				guarded(() -> {
 					Unzip.Unfinished.sweep(unfinished(), this::files);
+					Unzip.Unfinished.sweep(unfinishedCopy(), this::files);
 					return null;
 				}, problem -> null);
 			}

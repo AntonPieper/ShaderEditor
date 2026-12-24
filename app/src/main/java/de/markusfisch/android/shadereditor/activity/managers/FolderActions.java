@@ -16,6 +16,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.Naming;
@@ -97,14 +98,8 @@ final class FolderActions {
 				project.runThisFile(path);
 				host.open(key, path);
 			}
-			case SAVE_COPY -> {
-				List<String> names = source.namesBeside(path);
-				if (row.kind() == Row.Kind.FOLDER) {
-					copyFolder(key, project, path, names);
-				} else {
-					saveCopy(key, project, path, names);
-				}
-			}
+			case SAVE_COPY -> saveCopy(key, project, path,
+					source.namesBeside(path), row.kind() == Row.Kind.FOLDER);
 			case RENAME -> {
 				List<String> names = source.namesBeside(path);
 				ask(project, path, told ->
@@ -119,62 +114,29 @@ final class FolderActions {
 		}
 	}
 
-	// A copy of the folder with all it holds, with the texts they have now,
-	// beside it.
-	private void copyFolder(@NonNull String key, @NonNull OpenProject project,
-			@NonNull ProjectPath path, @NonNull List<String> names) {
-		ProjectPath copy = sibling(path, new Naming(names)
-				.unused(path.getFileName() + " copy", ""));
+	// A copy beside it with the texts it has now, unsaved or not; of a
+	// folder with all it holds.
+	private void saveCopy(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull List<String> names,
+			boolean folder) {
+		Naming naming = new Naming(names);
+		ProjectPath copy = sibling(path, folder
+				? naming.unused(path.getFileName() + " copy", "")
+				: naming.copyOf(path.getFileName()));
 		if (copy == null) {
 			return;
 		}
-		project.moment().copyFolder(projects.files(key), path, copy,
-				problem -> {
-					if (problem != null) {
-						tellNotCopied(path, problem);
+		projects.copyBeside(project.moment(), key, path, copy, folder,
+				UniformTable.builtins(), copied -> {
+					if (copied.problem() != null) {
+						host.tell(activity.getString(R.string.copy_not_saved,
+								path.getFileName() + ": " + copied.problem()));
+					} else if (copied.looksLost()) {
+						host.tell(activity.getString(R.string.library_not_kept,
+								activity.getString(R.string.passes_quality_label)));
 					}
 					host.changed(key, copy);
 				});
-	}
-
-	private void tellNotCopied(@NonNull ProjectPath path,
-			@NonNull String problem) {
-		host.tell(activity.getString(R.string.copy_not_saved,
-				path.getFileName() + ": " + problem));
-	}
-
-	// A copy of the text it has now, unsaved or not, beside it.
-	private void saveCopy(@NonNull String key, @NonNull OpenProject project,
-			@NonNull ProjectPath path, @NonNull List<String> names) {
-		ProjectPath copy = sibling(path,
-				new Naming(names).copyOf(path.getFileName()));
-		if (copy == null) {
-			return;
-		}
-		project.copyTo(new ProjectStore() {
-			@Override
-			public Read read(ProjectPath read) {
-				return null;
-			}
-
-			@Override
-			public Change write(ProjectPath written, Source source,
-					String expected) {
-				return projects.files(key).write(copy, source, null);
-			}
-
-			@Override
-			public Change write(ProjectPath written, byte[] bytes,
-					String expected) {
-				return projects.files(key).write(copy, bytes, null);
-			}
-		}, List.of(path), problems -> {
-			String problem = problems.get(path);
-			if (problem != null) {
-				tellNotCopied(path, problem);
-			}
-			host.changed(key, copy);
-		});
 	}
 
 	private void rename(@NonNull String key, @NonNull OpenProject project,

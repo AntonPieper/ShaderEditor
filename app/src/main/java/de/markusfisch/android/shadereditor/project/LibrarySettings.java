@@ -216,6 +216,35 @@ public final class LibrarySettings implements PictureStore.Follower {
 		return write(state);
 	}
 
+	// What is kept for from, or a file under it, for its copy at to too.
+	// Returns whether that is kept.
+	synchronized boolean copy(ProjectPath from, ProjectPath to) {
+		State state;
+		try {
+			state = read();
+		} catch (IOException e) {
+			return false;
+		}
+		boolean changed = copy(state.qualities, from, to);
+		changed |= copy(state.limits, from, to);
+		return !changed || write(state);
+	}
+
+	private static <T> boolean copy(Map<String, T> kept, ProjectPath from,
+			ProjectPath to) {
+		Map<String, T> copied = new LinkedHashMap<>();
+		for (Map.Entry<String, T> one : kept.entrySet()) {
+			String path = one.getKey();
+			if (path.equals(from.toString()) ||
+					path.startsWith(from + "/")) {
+				copied.put(to + path.substring(from.toString().length()),
+						one.getValue());
+			}
+		}
+		kept.putAll(copied);
+		return !copied.isEmpty();
+	}
+
 	// What was kept for it, or a file under it, is kept for where it is
 	// now, or forgotten. Returns whether that is kept.
 	@Override

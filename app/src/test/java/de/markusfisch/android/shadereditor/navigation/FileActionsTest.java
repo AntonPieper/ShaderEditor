@@ -8,6 +8,7 @@ import org.junit.Test;
 
 import de.markusfisch.android.shadereditor.project.OpenProject;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -73,5 +74,26 @@ public class FileActionsTest {
 		List<Row> rows = FileActions.of(ROWS, null, Map.of(), false, false);
 		assertEquals(Set.of(), rows.get(0).actions());
 		assertEquals(EnumSet.of(Row.Action.RUN), rows.get(1).actions());
+	}
+
+	// Not a folder, nor the manifest, which is one only at the root.
+	@Test
+	public void aFileIsMovedWhereTheStorageMoves() {
+		List<Row> rows = new Reading(Reading.Phase.LISTED,
+				List.of(new Reading.Entry("lib", true),
+						new Reading.Entry("main.frag", false),
+						new Reading.Entry("noise.png", false),
+						new Reading.Entry("shader-project.json", false)),
+				null, Reading.PAGE).rows(ROOT, "more", "%1$d of %2$d");
+		List<String> moved = new ArrayList<>();
+		for (Row row : FileActions.of(rows, null, Map.of(), true, true)) {
+			if (row.actions().contains(Row.Action.MOVE)) {
+				moved.add(row.name());
+			}
+		}
+		assertEquals(List.of("main.frag", "noise.png"), moved);
+		for (Row row : FileActions.of(rows, null, Map.of(), false, true)) {
+			assertFalse(row.actions().contains(Row.Action.MOVE));
+		}
 	}
 }
