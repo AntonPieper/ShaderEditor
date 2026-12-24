@@ -8,7 +8,6 @@ import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.opengl.GLSurfaceView;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -64,9 +63,9 @@ public class ShaderWallpaperService extends WallpaperService {
 				.getName().equals(info.getServiceName());
 	}
 
-	public static void setRenderMode(int renderMode) {
+	public static void setStands(boolean stands) {
 		for (ShaderWallpaperEngine engine : engines) {
-			engine.setRenderMode(renderMode);
+			engine.setStands(stands);
 		}
 	}
 
@@ -215,9 +214,9 @@ public class ShaderWallpaperService extends WallpaperService {
 			setTouchEventsEnabled(true);
 		}
 
-		private void setRenderMode(int renderMode) {
+		private void setStands(boolean stands) {
 			if (view != null) {
-				view.setRenderMode(renderMode);
+				view.setStands(stands);
 			}
 		}
 
@@ -317,10 +316,8 @@ public class ShaderWallpaperService extends WallpaperService {
 
 		private class ShaderWallpaperView extends ShaderView {
 			public ShaderWallpaperView() {
-				super(new WallpaperContext(),
-						ShaderEditorApp.preferences.isLowPowerMode()
-								? GLSurfaceView.RENDERMODE_WHEN_DIRTY
-								: GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+				super(new WallpaperContext());
+				setStands(ShaderEditorApp.preferences.isLowPowerMode());
 			}
 
 			@Override

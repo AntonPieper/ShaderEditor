@@ -323,6 +323,8 @@ public final class ShaderEngine {
 	// GL thread only.
 	private final FrameRateReport rate = new FrameRateReport();
 	private boolean wasPaused;
+	// The time given out last, of the clock frames are timed by.
+	private long clock;
 	// The request drawn last in this context, and the one told settled.
 	private int framed;
 	private int settled;
@@ -673,7 +675,7 @@ public final class ShaderEngine {
 		// It draws again: what was taken before is of an older frame.
 		took = false;
 		captured = null;
-		long now = host.nanoTime();
+		long now = now();
 		rate.setRefreshRate(host.refreshRate());
 		var build = shaders.current();
 		boolean goesOn = goesOnOverResize && build != null &&
@@ -703,8 +705,21 @@ public final class ShaderEngine {
 		rate.start();
 	}
 
-	// GL thread.
+	// GL thread. A frame drawn on demand.
 	public void drawFrame() {
+		drawFrame(0);
+	}
+
+	// GL thread. The clock on demand, never earlier than before.
+	private long now() {
+		clock = Math.max(clock, host.nanoTime());
+		return clock;
+	}
+
+	// GL thread. startedAt is when the display started the frame this one is
+	// drawn for, of EngineHost.nanoTime(): time goes on as evenly as the
+	// display. 0 for a frame drawn on demand; one that is over counts as such.
+	public void drawFrame(long startedAt) {
 		float speed = this.speed;
 		if (speed != pacedSpeed) {
 			// A picture of the clock rests at 0 and runs at any other.
@@ -736,7 +751,9 @@ public final class ShaderEngine {
 			return;
 		}
 
-		long now = host.nanoTime();
+		// After a new shader started its clock: never before that.
+		long now = startedAt > clock ? startedAt : now();
+		clock = now;
 		// Before the sources update: see Change.next().
 		long wall = host.wallClock().millis();
 		boolean rests = rests();
@@ -1093,7 +1110,7 @@ public final class ShaderEngine {
 		if (heard != null) {
 			heard.onLive();
 		}
-		long now = host.nanoTime();
+		long now = now();
 		if (!continues) {
 			inputs.showRuntime(
 					shown.shader().origin(),

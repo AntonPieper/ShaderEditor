@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.receiver;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.opengl.GLSurfaceView;
 import android.os.BatteryManager;
 import android.os.Build;
 
@@ -47,8 +46,7 @@ public class BatteryLevelReceiver extends BroadcastReceiver {
 	}
 
 	public static void updateRenderMode() {
-		ShaderWallpaperService.setRenderMode(ShaderEditorApp.preferences.isLowPowerMode()
-				? GLSurfaceView.RENDERMODE_WHEN_DIRTY
-				: GLSurfaceView.RENDERMODE_CONTINUOUSLY);
+		ShaderWallpaperService.setStands(
+				ShaderEditorApp.preferences.isLowPowerMode());
 	}
 }
