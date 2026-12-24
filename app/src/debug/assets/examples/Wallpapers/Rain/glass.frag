@@ -23,6 +23,11 @@ uniform vec3 pointers[10]; // x, y in pixels of this picture, and pressure
 
 #define RUNNING 2 // layers of running drops
 const float LANE = 0.23; // a running drop's lane, in screen widths
+// The running drops, to drag in Adjust: 1.0 is as written.
+#pragma se control min=0.5 max=2.0
+const float DROP_SIZE = 1.0;
+#pragma se control min=0.4 max=3.0
+const float FALL_SPEED = 1.0;
 
 // Lays a drop of radius r at c over what is there; `tail` draws out its
 // upper half.
@@ -63,7 +68,7 @@ void main(void) {
 		// rounds an hour, so that nothing jumps when the hour wraps.
 		float x = p.x + 0.5 * LANE * float(i);
 		vec2 lane = vec2(floor(x / LANE), 50.0 + float(i));
-		float rounds = floor(mix(130.0, 260.0, hash21(lane)));
+		float rounds = floor(FALL_SPEED * mix(130.0, 260.0, hash21(lane)));
 		float s = mod(time, 3600.0) / 3600.0 * rounds + hash21(lane + 4.0);
 		vec2 id = lane + vec2(0.0, 7.0 * mod(floor(s), rounds));
 		float run = max(fract(s) - 0.5, 0.0) * 2.0;
@@ -74,7 +79,7 @@ void main(void) {
 		// The same way down for the drop and its trail: x by the height.
 		float bend = hash21(id + 2.0) * 6.28;
 		float mid = (lane.x + 0.5) * LANE + LANE * (0.07 * sin(5.0 * p.y + bend) + 0.02 * sin(19.0 * p.y - bend));
-		float r = mix(0.020, 0.036, hash21(id + 3.0)) * sqrt(smoothstep(0.0, 0.45, fract(s)));
+		float r = DROP_SIZE * mix(0.020, 0.036, hash21(id + 3.0)) * sqrt(smoothstep(0.0, 0.45, fract(s)));
 		lay(drops, vec2(x, p.y), vec2(mid, y), r, 2.0 * smoothstep(0.0, 0.25, run));
 		// Behind it the glass is clear, narrower than the drop; in the
 		// first picture, as if it had been raining for long.

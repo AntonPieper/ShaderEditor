@@ -130,6 +130,8 @@ Living wallpaper, row 25: `Rain` (a misted window over blurred city lights; a le
 
 Quiet wallpapers, rows 31 to 33, each saving in its own way: `Night city` (every window has its own evening from `daytime`; three rows of houses shift with `offset`, drawn front to back and stopping at the first house that hides the rest), `Silk` (soft folds from a pass at 1/8 size, three palettes by one number) and `Contours` (height lines equally thin on any slope, from the analytic gradient of the noise). Against Horizon at 60 pictures a second, measured on a Mac's GPU, they cost 0.03 (Silk) to 0.83 (Night city).
 
+`Rain`, `Silk`, `Ink`, `Contours` and `Sand` have controls (SPEC 3.3), so a newcomer meets Adjust: up to three each, on what is seen at once, in ranges where the picture stays good and the work bounded. Left alone, each draws what the constants alone drew.
+
 Tools and techniques the set lacked, beyond the table: `Plot` (the graph of the function at the top of the file) under First steps, `Still life` (ray marching) under 3D and `Julia` under Patterns. They bring `digits.glsl` to the library, numbers as distances to strokes; their passes of one to three pixels (`size=`) keep a mean, an angle or a place from frame to frame in `pack.glsl`.
 
 Where the other twelve live: `AntonPieper/pocket-shaders`. They were made to be looked at, or are a tool of their own. The app keeps what teaches one thing, and six wallpapers for the first day without a network.
