@@ -713,7 +713,11 @@ public final class ShaderEngine {
 			pace(reads, pacedFps);
 		}
 		// Before a newer shader replaces the frame it was asked for.
-		answerThumbnails();
+		if (shaders.requested() != framed) {
+			answerThumbnails();
+		} else {
+			answerDueThumbnails();
+		}
 		var swap = swapInNewestShader();
 		answerThumbnails(thumbnails.drop(drawable), null);
 		settle();
@@ -820,7 +824,7 @@ public final class ShaderEngine {
 			report(revision, diagnostics());
 		}
 		thumbnails.onFrame(revision.number());
-		answerThumbnails();
+		answerDueThumbnails();
 		boolean first = framed != revision.number();
 		if (first) {
 			framed = revision.number();
@@ -973,7 +977,21 @@ public final class ShaderEngine {
 		}
 	}
 
-	// GL thread; the driver also calls it before the GL thread pauses.
+	// A picture that goes on from the one before, such as a simulation's,
+	// is often empty at first: while it runs, its thumbnail waits for this
+	// many frames, or until the picture is left.
+	private static final int PICTURE_FRAMES = 60;
+
+	private void answerDueThumbnails() {
+		var build = shaders.current();
+		if (build == null || paused || rests() || !build.hasPast() ||
+				inputs.lastFrame() >= PICTURE_FRAMES) {
+			answerThumbnails();
+		}
+	}
+
+	// GL thread; the driver also calls it before the GL thread pauses, and
+	// gets the frame as it is then.
 	public void answerThumbnails() {
 		var requests = thumbnails.take();
 		if (requests.isEmpty()) {
@@ -1087,8 +1105,7 @@ public final class ShaderEngine {
 		}
 		thumbnails.onFramesLost();
 		var shown = Objects.requireNonNull(shaders.currentRevision());
-		// The values set while it was built.
-		next.applyTuning();
+		next.begin();
 		var heard = shown.shader().shader().heard();
 		if (heard != null) {
 			heard.onLive();
@@ -1161,7 +1178,8 @@ public final class ShaderEngine {
 			drawn = formats.drawn();
 		}
 		var build = PlanRuntime.link(device, revision.shader().shader(),
-				formats, () -> shaders.isSuperseded(revision), errors);
+				shaders.current(), formats,
+				() -> shaders.isSuperseded(revision), errors);
 		if (build == null) {
 			if (shaders.isSuperseded(revision)) {
 				// Like one replaced while its images load: nobody hears.

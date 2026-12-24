@@ -472,6 +472,8 @@ public final class PassesSheet {
 	private final OnBackPressedCallback back;
 	private final MaterialButton pause;
 	private final View step;
+	// What runs, for a pause to be of it alone.
+	private Object running;
 	private final View restart;
 	private final TextView frame;
 	private final Chip[] qualities;
@@ -1205,6 +1207,17 @@ public final class PassesSheet {
 				}
 			});
 		}
+	}
+
+	/**
+	 * Take what runs from now on, told apart by equals(): another shader
+	 * than the one paused plays, or it would stand black in its first frame.
+	 */
+	public void runs(@NonNull Object shader) {
+		if (state.paused && !shader.equals(running)) {
+			setPaused(false);
+		}
+		running = shader;
 	}
 
 	private void setPaused(boolean paused) {

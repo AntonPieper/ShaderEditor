@@ -471,6 +471,7 @@ public final class LibraryScreen implements ShaderScreen {
 										given.run();
 										return;
 									}
+									runs(picture);
 									shaderViewManager.setSpeed(speed);
 									// What another folder showed never stays when this fails.
 									shaderViewManager.setPlan(
@@ -1568,6 +1569,11 @@ public final class LibraryScreen implements ShaderScreen {
 		editorFragment.clearError();
 	}
 
+	// The run's answer is made before the sheet is.
+	private void runs(@NonNull Object picture) {
+		passes.runs(picture);
+	}
+
 	// ▶ goes wherever it stands.
 	private void showNothing() {
 		// What was to run draws nothing then, nor tells that it failed.
@@ -1607,6 +1613,7 @@ public final class LibraryScreen implements ShaderScreen {
 					drawing ? project.running() : null, used,
 					project.madeAs(), project.version());
 		}
+		host.projectChanged();
 	}
 
 	// Then show the file the library showed last.
@@ -2019,6 +2026,31 @@ public final class LibraryScreen implements ShaderScreen {
 				onChanged();
 				askToImportAgain();
 				placeAdded();
+			}
+
+			// The list the file was opened from goes on under the new names,
+			// and the file shown again under its own keeps it. A folder's
+			// list that the file was moved out of is its list no more.
+			@Override
+			public void onRenamed(@NonNull String key,
+					@NonNull ProjectPath from, @NonNull ProjectPath to,
+					@NonNull ProjectPath now) {
+				if (listFrom == null || !(open instanceof ProjectFile shown)) {
+					return;
+				}
+				listFrom = listFrom.renamed(key, from.toString(),
+						to.toString());
+				if (!listFrom.entries().contains(
+						new OpenedFrom.Entry(key, now.toString()))) {
+					listFrom = null;
+				}
+				drawer.setCameFrom(listFrom);
+				if (!now.equals(shown.getPath())) {
+					listAsked = listFrom;
+					listAskedFor = key + "/" + now;
+				} else if (listFrom != null) {
+					steps.follow(listFrom);
+				}
 			}
 
 			// What comes next is the library's last shader, until there is a screen

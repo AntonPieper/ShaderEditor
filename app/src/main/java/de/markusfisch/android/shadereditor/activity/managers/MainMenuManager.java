@@ -207,6 +207,32 @@ public class MainMenuManager {
 		redo.setEnabled(editorActions.canRedo());
 	}
 
+	/** What runs changed: the open menu says it, as after its Undo. */
+	public void projectChanged() {
+		if (popupWindow.isShowing()) {
+			updateWallpaper(popupWindow.getContentView());
+		}
+	}
+
+	private void updateWallpaper(@NonNull View menuView) {
+		String from = shaderActions.wallpaperFrom();
+		boolean update = shaderActions.isWallpaper();
+		((Button) menuView.findViewById(R.id.update_wallpaper)).setText(
+				from == null
+						? activity.getString(update
+								? R.string.update_wallpaper
+								: R.string.set_as_wallpaper)
+						: activity.getString(update
+								? R.string.update_wallpaper_from
+								: R.string.set_file_as_wallpaper, from));
+		offer(menuView, R.id.update_wallpaper, OpenItem.Action.WALLPAPER);
+		if (!activity.getPackageManager().hasSystemFeature(
+				PackageManager.FEATURE_LIVE_WALLPAPER)) {
+			menuView.findViewById(R.id.update_wallpaper).setVisibility(
+					View.GONE);
+		}
+	}
+
 	private void prepareMenu() {
 		View menuView = popupWindow.getContentView();
 		// It opens at the top, not where it was scrolled to last.
@@ -229,17 +255,7 @@ public class MainMenuManager {
 		menuView.findViewById(R.id.go_to).setVisibility(
 				editorActions.canGoTo() ? View.VISIBLE : View.GONE);
 
-		String from = shaderActions.wallpaperFrom();
-		boolean update = shaderActions.isWallpaper();
-		((Button) menuView.findViewById(R.id.update_wallpaper)).setText(
-				from == null
-						? activity.getString(update
-								? R.string.update_wallpaper
-								: R.string.set_as_wallpaper)
-						: activity.getString(update
-								? R.string.update_wallpaper_from
-								: R.string.set_file_as_wallpaper, from));
-
+		updateWallpaper(menuView);
 		updateExtraKeysToggle(menuView.findViewById(R.id.show_extra_keys_box),
 				ShaderEditorApp.preferences.showExtraKeys());
 
@@ -249,12 +265,6 @@ public class MainMenuManager {
 		menuView.findViewById(R.id.full_screen).setVisibility(
 				shaderActions.canFullScreen() ? View.VISIBLE : View.GONE);
 		offer(menuView, R.id.share_shader, OpenItem.Action.SHARE);
-		offer(menuView, R.id.update_wallpaper, OpenItem.Action.WALLPAPER);
-		if (!activity.getPackageManager().hasSystemFeature(
-				PackageManager.FEATURE_LIVE_WALLPAPER)) {
-			menuView.findViewById(R.id.update_wallpaper).setVisibility(
-					View.GONE);
-		}
 		offer(menuView, R.id.run_this_file, OpenItem.Action.RUN_THIS_FILE);
 		String about = shaderActions.aboutName();
 		Button aboutButton = menuView.findViewById(R.id.about);
