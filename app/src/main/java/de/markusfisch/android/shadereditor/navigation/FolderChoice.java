@@ -55,6 +55,7 @@ public final class FolderChoice {
 		for (Item item : Item.of(listing, level, null, null, Set.of())) {
 			// Nothing can be moved into Explore, nor made there.
 			if (item.tap() == Tap.READ_README ||
+					item.tap() == Tap.COMPARE ||
 					item.row() != null && Explore.isLine(item.row())) {
 				continue;
 			}
