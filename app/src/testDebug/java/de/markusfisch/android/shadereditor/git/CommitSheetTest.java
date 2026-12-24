@@ -66,6 +66,8 @@ public class CommitSheetTest {
 		open();
 		FS.DETECTED.setUserHome(temporary.newFolder("home"));
 		SystemReader.setInstance(null);
+		// The reader keeps the settings of the first test of the process.
+		Changes.keep(new Changes.Author("", ""));
 		here = new File(git.library, "sky");
 		Repo.delete(here);
 		try (Git repository = Git.init().setDirectory(here).call()) {

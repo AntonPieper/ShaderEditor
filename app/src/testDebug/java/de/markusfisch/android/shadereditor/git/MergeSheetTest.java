@@ -106,6 +106,7 @@ public class MergeSheetTest {
 		// The merge that is shown belongs to the process.
 		if (git.merge.dialog != null) {
 			git.merge.dialog.cancel();
+			until(() -> git.merge.dialog == null);
 		}
 		// The reader of the settings outlives the test.
 		StoredConfig config = SystemReader.getInstance().getUserConfig();
