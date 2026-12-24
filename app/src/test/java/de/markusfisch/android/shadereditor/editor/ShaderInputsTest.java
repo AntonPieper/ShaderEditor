@@ -94,6 +94,14 @@ public class ShaderInputsTest {
 		assertTrue(inputs.reads(path("both.frag"), MAIN));
 	}
 
+	// The pass that says its tiles is drawn before it, as an input is.
+	@Test
+	public void theTilesOfAPassAreReadToo() {
+		stored.put(path("life.frag"), "#pragma se pass size=8x8 " +
+				"tiles=\"main.frag\"\nvoid main() {}");
+		assertTrue(inputs.reads(path("life.frag"), MAIN));
+	}
+
 	// X.vert and X.frag are one pass: what one of them reads, both do.
 	@Test
 	public void aVertexShaderIsItsPass() {
