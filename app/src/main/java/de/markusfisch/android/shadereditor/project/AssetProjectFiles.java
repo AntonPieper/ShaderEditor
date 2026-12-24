@@ -33,20 +33,19 @@ public final class AssetProjectFiles implements ProjectStore {
 	}
 
 	/**
-	 * The paths below root of all its files, none when the app has no such
-	 * folder. The build writes them to root.index: assets tell a folder from
-	 * a file only by listing it, and each listing reads through every entry
-	 * of the app and of Android.
+	 * The paths below root of all its files, none when this build of the app
+	 * has no such folder. The build writes them to root.index: assets tell a
+	 * folder from a file only by listing it, and each listing reads through
+	 * every entry of the app and of Android. Throws when the build wrote no
+	 * list for root, see listedAssets in build.gradle.kts.
 	 */
 	public List<String> files() throws IOException {
 		List<String> read = files;
 		if (read == null) {
 			try (InputStream in = assets.open(root + ".index")) {
-				read = List.of(new String(DirectoryProjectFiles.readBytes(in,
-						-1, Long.MAX_VALUE), StandardCharsets.UTF_8)
-						.split("\n"));
-			} catch (FileNotFoundException e) {
-				read = List.of();
+				String all = new String(DirectoryProjectFiles.readBytes(in,
+						-1, Long.MAX_VALUE), StandardCharsets.UTF_8);
+				read = all.isEmpty() ? List.of() : List.of(all.split("\n"));
 			}
 			files = read;
 		}
