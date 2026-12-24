@@ -25,7 +25,7 @@ public class LastOpenedTest {
 				0, ROOT, EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));
 		for (Listing.Section section : FolderListing.sections(
-				new FolderListing.Facts(ROOT, Order.BY_NAME,
+				new FolderListing.Facts(ROOT,
 						Reading.started().listed(List.of()), Map.of(), null,
 						null, null, List.of(), List.of(), null,
 						(key, name) -> null, true, Set.of(""), Set.of(),

@@ -67,6 +67,7 @@ public class FileMarksTest {
 	}
 
 	private static List<Row> rows(Reading reading, Level level) {
-		return reading.rows(level, "more", "%1$d of %2$d");
+		return reading.rows(level, "more", "%1$d of %2$d",
+						null, Set.of());
 	}
 }

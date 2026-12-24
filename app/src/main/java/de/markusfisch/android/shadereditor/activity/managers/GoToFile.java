@@ -441,6 +441,9 @@ final class GoToFile {
 			// thread's. It counts, as what a walk reads does.
 			List<OpenProject.Item> kept = Kept.of(id).items;
 			Map<String, String> known = Kept.of(id).called;
+			Map<String, Kept.Named> named = Kept.of(id).named;
+			// The drawer does not read through a provider of the system.
+			boolean reads = !(project.files() instanceof SafProjectFiles);
 			if (kept != null) {
 				walk.read.addAndGet(kept.size());
 			}
@@ -452,12 +455,18 @@ final class GoToFile {
 						here, project.noProject() == null);
 				List<OpenProject.Item> items = new ArrayList<>();
 				if (kept != null) {
-					handler.post(() -> take(walk, root, kept, null));
+					Map<String, ProjectPath> entries =
+							ContentsReader.named(project, kept, named);
+					handler.post(() -> take(walk, root, kept, entries, null));
 					items.addAll(kept);
 				} else {
 					project.walk(null, folder -> {
+						Map<String, ProjectPath> entries = reads
+								? ContentsReader.named(project,
+										folder.items(), named)
+								: Map.of();
 						handler.post(() -> take(walk, root, folder.items(),
-								folder.problem()));
+								entries, folder.problem()));
 						items.addAll(folder.items());
 						return walk.read.addAndGet(folder.items().size()) <=
 								MOST && !walk.stopped;
@@ -467,11 +476,11 @@ final class GoToFile {
 				// provider of the system.
 				Map<String, String> called = kept != null
 						? known
-						: project.files() instanceof SafProjectFiles ||
-						items.size() > MOST
+						: !reads || items.size() > MOST
 						? Map.of()
 						: ContentsReader.called(project, items,
-								new Contents("", items));
+								new Contents("", items, ContentsReader.named(
+										project, items, named)));
 				Map<String, String> said = explore
 						? sentences(project, items)
 						: Map.of();
@@ -516,11 +525,9 @@ final class GoToFile {
 			if (page == null) {
 				continue;
 			}
-			for (Readme.Section section : page.sections()) {
-				for (Readme.Linked linked : section.entries()) {
-					if (linked.line() != null) {
-						said.put(subject + "/" + linked.name(), linked.line());
-					}
+			for (Readme.Linked linked : page.linked()) {
+				if (linked.line() != null) {
+					said.put(subject + "/" + linked.name(), linked.line());
 				}
 			}
 		}
@@ -528,10 +535,12 @@ final class GoToFile {
 	}
 
 	private void take(@NonNull Walk walk, @NonNull Finding.Root root,
-			@NonNull List<OpenProject.Item> items, @Nullable String problem) {
+			@NonNull List<OpenProject.Item> items,
+			@NonNull Map<String, ProjectPath> entries,
+			@Nullable String problem) {
 		if (!walk.stopped) {
 			walk.unread += problem != null ? 1 : 0;
-			walk.found.add(() -> walk.finding.add(root, items));
+			walk.found.add(() -> walk.finding.add(root, items, entries));
 			ask();
 		}
 	}

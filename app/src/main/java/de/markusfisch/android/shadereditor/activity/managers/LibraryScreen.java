@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -66,6 +67,7 @@ import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.PassLine;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
@@ -91,6 +93,8 @@ import de.markusfisch.android.shadereditor.widget.TuningBar;
 public final class LibraryScreen implements ShaderScreen {
 	// How long the notice that a folder is read-only stays.
 	private static final int READ_ONLY_MILLIS = 10000;
+	// The message with the first steps stays long enough to be tapped.
+	private static final int GUIDE_MILLIS = 10_000;
 	// Reads which file of the library follows one that went.
 	private final ExecutorService newest =
 			Executors.newSingleThreadExecutor();
@@ -113,6 +117,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private static final String PAGE_SINGLE = "page_single";
 	private static final String PAGE_STATE = "page_state";
 	private static final String ASKS_IMPORT = "asks_shadertoy_import";
+	private static final String MOVED_MESSAGE = "moved_message";
 	private static final String PASSES_OPEN = "passes_open";
 	private static final String PASS_SHOWN = "pass_shown";
 	private static final String PICTURE_PAUSED = "picture_paused";
@@ -171,6 +176,13 @@ public final class LibraryScreen implements ShaderScreen {
 	// What the move told in this start, to be read after that.
 	@Nullable
 	private String movedMessage;
+	// Whether it offers the first steps beside it.
+	private boolean movedGuide;
+	// The line that offers them, and whether the first Full screen is to
+	// show it again: till then its going says nothing.
+	@Nullable
+	private Snackbar movedBar;
+	private boolean movedAfterFullScreen;
 	// The file made to write in, until it is shown: its text shows.
 	@Nullable
 	private String writes;
@@ -761,12 +773,15 @@ public final class LibraryScreen implements ShaderScreen {
 		// read comes back with the state.
 		boolean linked = state == null && !openZip(intent) &&
 				openLinked(intent);
+		boolean guide = state == null && asksFirstSteps(intent);
 		boolean openedText = state == null && !linked &&
 				shaderManager.handleSendText(intent);
 		restored = state == null
 				? null
 				: OpenState.decode(state.getString(OPEN));
 		asksImportAgain = state != null && state.getBoolean(ASKS_IMPORT);
+		movedMessage = state != null ? state.getString(MOVED_MESSAGE) : null;
+		movedGuide = movedMessage != null;
 		if (state != null) {
 			var pass = state.getString(PASS_SHOWN);
 			var parsed = pass != null ? ProjectPath.parse(pass) : null;
@@ -781,7 +796,8 @@ public final class LibraryScreen implements ShaderScreen {
 		// that; one that had not come that far shows what the library shows, as
 		// a cold start does, unless shared text comes instead, or a shader the
 		// screen before asked for.
-		boolean show = !openedText && !linked && !libraryAdd.awaits() &&
+		boolean show = !openedText && !linked && !guide &&
+				!libraryAdd.awaits() &&
 				(restored == null || restored.showsLibrary());
 		// Nothing stands where the code is until what was open is back, or the
 		// start has shown a file.
@@ -791,6 +807,10 @@ public final class LibraryScreen implements ShaderScreen {
 				: OpenState.STARTING);
 		showOpen();
 		startLibrary(show);
+		// After the move, which was asked before.
+		if (guide) {
+			openFirstSteps();
+		}
 		libraryAdd.resume();
 		if (state == null) {
 			shareMore(intent);
@@ -863,6 +883,11 @@ public final class LibraryScreen implements ShaderScreen {
 		state.putParcelableArrayList(PAGE_BACK,
 				new ArrayList<>(back.pages()));
 		state.putBoolean(ASKS_IMPORT, importQuestion != null);
+		// The only pointer to the first steps but the settings: a turn
+		// must not take it.
+		if (movedGuide) {
+			state.putString(MOVED_MESSAGE, movedMessage);
+		}
 		if (updateDialogs != null) {
 			updateDialogs.save(state);
 		}
@@ -890,6 +915,10 @@ public final class LibraryScreen implements ShaderScreen {
 	@Override
 	public void onPostCreate() {
 		showOpenTitle();
+		// Offered before the screen was made again.
+		if (movedMessage != null) {
+			showMoved();
+		}
 	}
 
 	@Override
@@ -1021,7 +1050,9 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onNewIntent(@Nullable Intent intent) {
-		if (!shareMore(intent) && !openZip(intent) &&
+		if (asksFirstSteps(intent)) {
+			openFirstSteps();
+		} else if (!shareMore(intent) && !openZip(intent) &&
 				!openLinked(intent)) {
 			shaderManager.handleSendText(intent);
 		}
@@ -1664,9 +1695,11 @@ public final class LibraryScreen implements ShaderScreen {
 			firstPicture = false;
 			if (frame.canFullScreen() && !editorFragment.hasPage() &&
 					!files.isTuning()) {
+				movedAfterFullScreen = true;
 				frame.fullScreen().startFirst(() -> {
+					movedAfterFullScreen = false;
 					if (movedMessage != null) {
-						Message.show(activity, movedMessage);
+						showMoved();
 					}
 				});
 			}
@@ -1818,9 +1851,11 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
-					public void onMoved(@NonNull String message) {
+					public void onMoved(@NonNull String message,
+							boolean guide) {
 						movedMessage = message;
-						Message.show(activity, message);
+						movedGuide = guide;
+						showMoved();
 					}
 
 					@Override
@@ -1860,6 +1895,57 @@ public final class LibraryScreen implements ShaderScreen {
 		if (text != null && ShaderToyJson.recognizes(text)) {
 			askToImport(text);
 		}
+	}
+
+	private void showMoved() {
+		if (!movedGuide) {
+			Message.show(activity, movedMessage);
+		} else if (!Message.isHeld()) {
+			movedBar = Message.make(activity, movedMessage, GUIDE_MILLIS)
+					.setAction(R.string.first_steps, v -> openFirstSteps());
+			movedBar.addCallback(new Snackbar.Callback() {
+				@Override
+				public void onDismissed(Snackbar bar, int event) {
+					// Seen or used: a screen made again does not offer it.
+					if (bar == movedBar && (event == DISMISS_EVENT_ACTION ||
+							!movedAfterFullScreen)) {
+						movedMessage = null;
+					}
+				}
+			});
+			movedBar.show();
+		}
+	}
+
+	// Written anew where it is gone, and never over what is there.
+	private void openFirstSteps() {
+		Context app = activity.getApplicationContext();
+		holds.projects().onLibrary(
+				library -> FirstSteps.write(app, library),
+				reason -> new Library.Created(null, reason),
+				written -> holds.projects().openLibrary(opened -> {
+					if (destroyed) {
+						return;
+					} else if (written.path() == null ||
+							opened.id() == null) {
+						Message.show(activity, activity.getString(
+								R.string.library_not_added,
+								written.problem() != null
+										? written.problem()
+										: opened.problem()));
+					} else {
+						openFile(opened.id(), written.path(), false);
+					}
+				}));
+	}
+
+	private static boolean asksFirstSteps(@Nullable Intent intent) {
+		if (intent == null || !FirstSteps.ACTION.equals(intent.getAction())) {
+			return false;
+		}
+		// Not once more when the screen is made again.
+		intent.setAction(null);
+		return true;
 	}
 
 	// As a tap on its row does.
@@ -2499,7 +2585,8 @@ public final class LibraryScreen implements ShaderScreen {
 		ProjectFile edited = open instanceof ProjectFile shown ? shown : null;
 		extraKeysManager.showFiles(
 				edited != null ? edited.getProject() : null,
-				edited != null ? edited.getPath() : null, files::switchTo);
+				edited != null ? edited.getPath() : null,
+				drawer.rowFiles(files::switchTo));
 		if (!open.hasText()) {
 			frame.showOpen(open.getTitle(),
 					open instanceof NothingOpen none &&

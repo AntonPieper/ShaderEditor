@@ -154,13 +154,9 @@ public class ReadmeLanguageTest {
 						"""));
 		assertEquals("README.ru.md", page.name());
 		assertEquals("Все они.", page.intro());
-		assertEquals(List.of(
-				new Readme.Section("Вода", List.of(
-						new Readme.Linked("Ink", "Чернила плывут"),
-						new Readme.Linked("Rain", "Идёт дождь"))),
-				new Readme.Section("Земля", List.of(
-						new Readme.Linked("Sand", "Песок течёт")))),
-				page.sections());
+		assertEquals(List.of(new Readme.Linked("Ink", "Чернила плывут"),
+				new Readme.Linked("Rain", "Идёт дождь"),
+				new Readme.Linked("Sand", "Песок течёт")), page.linked());
 	}
 
 	// A folder's name is plain text, however the link is written.
@@ -193,84 +189,44 @@ public class ReadmeLanguageTest {
 						- [Ink](Ink/)
 						"""));
 		assertEquals("All of them.", page.intro());
-		assertEquals(List.of(
-				new Readme.Section("Вода", List.of(
-						new Readme.Linked("Rain", "Идёт дождь"),
-						new Readme.Linked("Ink", "Ink drifts"))),
-				new Readme.Section("Earth", List.of(
-						new Readme.Linked("Sand", "Sand runs")))),
-				page.sections());
+		assertEquals(List.of(new Readme.Linked("Rain", "Идёт дождь"),
+				new Readme.Linked("Ink", "Ink drifts"),
+				new Readme.Linked("Sand", "Sand runs")), page.linked());
 		// An empty one leaves all as it was.
 		Readme.Page empty = page("ru", Map.of("README.md", plain,
 				"README.ru.md", ""));
-		assertEquals(Readme.sections(plain, NAMES), empty.sections());
+		assertEquals(Readme.linked(plain, NAMES), empty.linked());
 	}
 
-	private static List<Readme.Section> german(String plain, String german) {
-		return page("de", Map.of("README.md", plain, "README.de.md", german))
-				.sections();
-	}
-
-	private static Readme.Section section(String heading, String... names) {
-		List<Readme.Linked> entries = new ArrayList<>();
-		for (String name : names) {
-			entries.add(new Readme.Linked(name, null));
+	private static List<String> german(String plain, String german) {
+		List<String> names = new ArrayList<>();
+		for (Readme.Linked entry : page("de", Map.of("README.md", plain,
+				"README.de.md", german)).linked()) {
+			names.add(entry.name());
 		}
-		return new Readme.Section(heading, entries);
+		return names;
 	}
 
-	// Whatever headings the README.md has, those of the translation stand
-	// over what it put under them.
+	// Whatever order the README.md has, that of the translation counts.
 	@Test
-	public void theSectionsAreThoseOfTheTranslation() {
-		assertEquals(List.of(section("Wasser", "Ink"),
-				section("Erde", "Sand")),
-				german("- [Ink](Ink)\n- [Sand](Sand)\n", "## Wasser\n" +
-						"- [Tinte](Ink)\n## Erde\n- [Sand](Sand)\n"));
-		assertEquals(List.of(section("Alles", "Ink", "Sand")),
-				german("## A\n- [Ink](Ink)\n## B\n- [Sand](Sand)\n",
-						"## Alles\n- [Tinte](Ink)\n- [Sand](Sand)\n"));
-		assertEquals(List.of(section("Wasser", "Rain"),
-				section("Erde", "Sand", "Ink")),
+	public void theOrderIsThatOfTheTranslation() {
+		assertEquals(List.of("Rain", "Sand", "Ink"),
 				german("## Water\n- [Ink](Ink)\n- [Rain](Rain)\n" +
 						"## Earth\n- [Sand](Sand)\n", "## Wasser\n" +
 						"- [Regen](Rain)\n## Erde\n- [Sand](Sand)\n" +
 						"- [Tinte](Ink)\n"));
-		// Under one heading where both call it the same.
-		assertEquals(List.of(section("3D", "Ink", "Rain")),
-				german("## 3D\n- [Rain](Rain)\n- [Ink](Ink)\n",
-						"## 3D\n- [Tinte](Ink)\n"));
-	}
-
-	// One shader before the first heading and under one, with a line at each.
-	@Test
-	public void anEntryThatStandsTwiceHasTheLineOfEachPlace() {
-		var ink = new Readme.Linked("Ink", null);
-		var first = new Readme.Section(null, List.of(
-				new Readme.Linked("Ink", "Start here")));
-		var second = new Readme.Section("Water", List.of(
-				new Readme.Linked("Ink", "Ink drifts")));
-		assertEquals(List.of(first, new Readme.Section("Wasser",
-				second.entries())), Readme.translated(List.of(
-						new Readme.Section(null, List.of(ink)),
-						new Readme.Section("Wasser", List.of(ink))),
-				List.of(first, second)));
-		// The only line there is stands at both.
-		assertEquals(List.of(new Readme.Section(null, second.entries())),
-				Readme.translated(List.of(new Readme.Section(null,
-						List.of(ink))), List.of(second)));
+		assertEquals(List.of("Ink", "Rain"),
+				german("- [Rain](Rain)\n- [Ink](Ink)\n",
+						"- [Tinte](Ink)\n"));
 	}
 
 	@Test
 	public void whatOnlyTheTranslationLinksIsThereToo() {
-		assertEquals(List.of(
-				new Readme.Section("A", List.of(
-						new Readme.Linked("Ink", "eins"))),
-				new Readme.Section("B", List.of(
-						new Readme.Linked("Sand", "zwei")))),
-				page("de", Map.of("README.md", "## X\n- [Ink](Ink)\n",
-						"README.de.md", "## A\n- [Ink](Ink) eins\n" +
-								"## B\n- [Sand](Sand) zwei\n")).sections());
+		assertEquals(List.of(new Readme.Linked("Ink", "eins"),
+				new Readme.Linked("Sand", "zwei")),
+				page("de", Map.of("README.md", "- [Ink](Ink)\n",
+						"README.de.md", "- [Ink](Ink) eins\n" +
+								"- [Sand](Sand) zwei\n")).linked());
 	}
 
 	// Listed, then deleted before it was read.

@@ -95,6 +95,8 @@ case examples/Wallpapers/Silk/main.frag#1 46d433748b18afdc 8ed38d21e74bdfe1 agre
 rename agrees
 case raw/default_shader.glsl#0 687e5ac042456316 9f84c2ddfe98a38b agrees
 rename agrees
+case raw/first_steps.glsl#0 60433ede587cc9f7 0ed0957bd7e24bb0 agrees
+rename agrees
 case raw/new_shader.glsl#0 4a6ad421ac385937 7f3e90091478e0ca agrees
 rename agrees
 case raw/sample_battery.glsl#0 3d24f00da7fb520a d135be12f95374dc agrees

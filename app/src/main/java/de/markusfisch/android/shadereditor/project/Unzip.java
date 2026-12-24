@@ -32,7 +32,7 @@ import de.markusfisch.android.shadereditor.project.LibraryImport.Staged;
  * the work.
  */
 public final class Unzip {
-	private static final String NO_SHADER = "there is no shader in it";
+	static final String NO_SHADER = "there is no shader in it";
 
 	/**
 	 * What became of it: the new folder, or null with the problem, or
@@ -144,7 +144,9 @@ public final class Unzip {
 				byte[] name = new byte[list.getShort(at + 28) & 0xffff];
 				list.position(at + 46);
 				list.get(name);
-				if (isShader(new String(name, StandardCharsets.UTF_8))) {
+				String path = new String(name, StandardCharsets.UTF_8);
+				// A library's export may hold no shader, it has this.
+				if (isShader(path) || path.equals(LibraryArchive.FACTS)) {
 					return null;
 				}
 				at += 46 + name.length + (list.getShort(at + 30) & 0xffff) +
@@ -167,6 +169,12 @@ public final class Unzip {
 		}
 		bytes.flip();
 		return bytes;
+	}
+
+	// Whether it is of the app's: an export of a library, or with a shader.
+	static boolean isOurs(LibraryImport.Archive archive) {
+		return archive.facts() != LibraryArchive.Facts.NONE ||
+				holdsShader(archive);
 	}
 
 	// A path of an entry: a shader, or what makes a project of its folder.
