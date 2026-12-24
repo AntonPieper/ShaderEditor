@@ -38,6 +38,8 @@ public class ShaderEditorApp extends Application {
 		}
 
 		preferences.init(this);
+		// Before anything reads the markers.
+		CrashMarks.judge(this, preferences);
 		// Initialize the singleton instance for the application lifecycle.
 		// Other components will get this instance via Database.getInstance().
 		Database.getInstance(this);
