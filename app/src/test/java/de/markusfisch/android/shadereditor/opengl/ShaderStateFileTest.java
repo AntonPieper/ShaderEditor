@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 
 import androidx.annotation.NonNull;
+import androidx.core.util.Consumer;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -22,7 +23,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -217,6 +221,53 @@ public class ShaderStateFileTest {
 				5, List.of(Format.RGBA8, Format.R32UI), 1));
 	}
 
+	// A small file may say it holds millions.
+	@Test
+	public void moreThanAThousandClocksOrPassesAreRefused() throws Exception {
+		var one = state(past(1, 1, 1, 1, Format.R8, false));
+		var clock = one.clocks.get(ProjectPath.of("sim.frag"));
+		var clocks = new HashMap<ProjectPath, PassClock>();
+		var pasts = new ArrayList<ShaderState.Past>();
+		for (int i = 0; i < 1000; ++i) {
+			var file = ProjectPath.of("pass" + i + ".frag");
+			clocks.put(file, clock);
+			var past = one.pasts().get(0);
+			pasts.add(new ShaderState.Past(file, past.size(), past.formats(),
+					past.locations(), past.completed(), null));
+		}
+		var back = read(bytes(new ShaderState(null, null, pasts, clocks,
+				one.clock, 0, null)));
+		assertEquals(1000, back.clocks.size());
+		assertEquals(1000, back.pasts().size());
+
+		var more = ProjectPath.of("more.frag");
+		clocks.put(more, clock);
+		assertRefused(R.string.state_damaged, bytes(new ShaderState(null,
+				null, one.pasts(), clocks, one.clock, 0, null)));
+		var past = one.pasts().get(0);
+		pasts.add(new ShaderState.Past(more, past.size(), past.formats(),
+				past.locations(), past.completed(), null));
+		assertRefused(R.string.state_damaged, bytes(new ShaderState(null,
+				null, pasts, one.clocks, one.clock, 0, null)));
+	}
+
+	@Test
+	public void aClockNamedTwiceIsRefused() throws Exception {
+		var one = state(past(1, 1, 1, 1, Format.R8, false));
+		var clock = one.clocks.get(ProjectPath.of("sim.frag"));
+		var two = bytes(new ShaderState(null, null, one.pasts(),
+				Map.of(ProjectPath.of("one.frag"), clock,
+						ProjectPath.of("two.frag"), clock), one.clock, 0,
+				null));
+		read(two);
+		assertRefused(R.string.state_damaged, changed(two, data -> {
+			int at = new String(data, StandardCharsets.ISO_8859_1)
+					.indexOf("two.frag");
+			System.arraycopy("one.frag".getBytes(StandardCharsets.US_ASCII),
+					0, data, at, 8);
+		}));
+	}
+
 	private static void assertRefused(int text, @NonNull byte[] file) {
 		var refused = assertThrows(StateRefused.class, () -> read(file));
 		assertEquals(text, refused.text);
@@ -231,14 +282,23 @@ public class ShaderStateFileTest {
 	@NonNull
 	private static byte[] resized(@NonNull byte[] file, int width, int height)
 			throws IOException {
+		return changed(file, data -> {
+			// Behind the name said last, of the past.
+			int at = new String(data, StandardCharsets.ISO_8859_1)
+					.lastIndexOf("sim.frag") + 8;
+			ByteBuffer.wrap(data).putInt(at, width).putInt(at + 4, height);
+		});
+	}
+
+	@NonNull
+	private static byte[] changed(@NonNull byte[] file,
+			@NonNull Consumer<byte[]> change) throws IOException {
 		byte[] data;
 		try (var in = new InflaterInputStream(new ByteArrayInputStream(file,
 				HEAD, file.length - HEAD))) {
 			data = in.readAllBytes();
 		}
-		// Behind the name said last, of the past.
-		int at = new String(data, "ISO-8859-1").lastIndexOf("sim.frag") + 8;
-		ByteBuffer.wrap(data).putInt(at, width).putInt(at + 4, height);
+		change.accept(data);
 		var out = new ByteArrayOutputStream();
 		out.write(file, 0, HEAD);
 		try (var packed = new DeflaterOutputStream(out)) {
