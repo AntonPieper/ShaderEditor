@@ -475,6 +475,12 @@
 	<string name="nav_search_none">Ничего не найдено по запросу «%1$s»</string>
 	<string name="nav_search_what">Ищет среди ваших шейдеров и в «Обзоре»: названия, папки и слова, например rain, touch или sound.</string>
 	<string name="nav_search_cut">Файлов слишком много: поиск только по ближайшим</string>
+	<plurals name="nav_search_copies">
+		<item quantity="one">Ещё в %d шейдере</item>
+		<item quantity="few">Ещё в %d шейдерах</item>
+		<item quantity="many">Ещё в %d шейдерах</item>
+		<item quantity="other">Ещё в %d шейдера</item>
+	</plurals>
 	<plurals name="nav_search_unread">
 		<item quantity="one">%d папку не удалось прочитать</item>
 		<item quantity="few">%d папки не удалось прочитать</item>

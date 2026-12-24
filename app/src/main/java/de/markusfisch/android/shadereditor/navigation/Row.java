@@ -36,7 +36,10 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		IMAGE,
 		/** A file the editor cannot open. */
 		OTHER,
-		/** Shows more rows of the level. */
+		/**
+		 * Shows more rows of the level, or, with a key, opens and closes
+		 * what stands under it.
+		 */
 		MORE
 	}
 
@@ -144,7 +147,10 @@ public record Row(String key, Kind kind, Picture picture, String name,
 			/** The place of the examples. */
 			EXAMPLES,
 			/** And that of what other people made. */
-			COMMUNITY
+			COMMUNITY,
+			/** A line that what stands under it is shown by, or not. */
+			OPENED,
+			CLOSED
 		}
 
 		/** What a row is, as TalkBack says it. */

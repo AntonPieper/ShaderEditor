@@ -834,7 +834,7 @@ final class FolderBrowser {
 							case ENTER -> visit(item.row().enters());
 							case MORE -> {
 								if (finding) {
-									search.more();
+									search.more(item.row().key());
 								} else if (folder != null) {
 									folder.more(level);
 								}

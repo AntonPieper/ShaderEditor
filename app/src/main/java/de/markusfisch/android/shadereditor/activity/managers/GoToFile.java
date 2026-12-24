@@ -50,6 +50,7 @@ final class GoToFile {
 	private static final String QUERY = "query";
 	private static final String SHOWN = "shown";
 	private static final String KEYBOARD = "keyboard";
+	private static final String OPENED = "opened";
 	// After so many files and folders, each some 200 bytes kept, no other
 	// folder is read: 90,000 were more than a heap of 48 MB holds.
 	private static final int MOST = 50_000;
@@ -91,6 +92,8 @@ final class GoToFile {
 
 	private String query = "";
 	private int shown = Reading.PAGE;
+	// The lines whose copies of a library are shown.
+	private Set<String> opened = Set.of();
 	@Nullable
 	private Walk walk;
 	// To query, or to the one before it until that is answered.
@@ -223,8 +226,17 @@ final class GoToFile {
 		}
 	}
 
-	void more() {
-		shown += Reading.PAGE;
+	/** Shows more, or opens or closes the line key, where it has one. */
+	void more(@NonNull String key) {
+		if (key.isEmpty()) {
+			shown += Reading.PAGE;
+		} else {
+			// Another set: the one before is read off this thread.
+			opened = new HashSet<>(opened);
+			if (!opened.add(key)) {
+				opened.remove(key);
+			}
+		}
 		ask();
 	}
 
@@ -276,6 +288,7 @@ final class GoToFile {
 		if (isOpen()) {
 			state.putString(QUERY, field.getText().toString());
 			state.putInt(SHOWN, shown);
+			state.putStringArrayList(OPENED, new ArrayList<>(opened));
 			state.putBoolean(KEYBOARD,
 					SoftKeyboard.isOpenOrReturning(field));
 		}
@@ -290,6 +303,7 @@ final class GoToFile {
 		field.setText(typed);
 		field.setSelection(typed.length());
 		shown = state.getInt(SHOWN);
+		opened = new HashSet<>(state.getStringArrayList(OPENED));
 		SoftKeyboard.restore(field, state.getBoolean(KEYBOARD));
 	}
 
@@ -307,6 +321,7 @@ final class GoToFile {
 		}
 		query = typed;
 		shown = Reading.PAGE;
+		opened = Set.of();
 		entered = false;
 		if (typed.isEmpty()) {
 			result = null;
@@ -346,7 +361,9 @@ final class GoToFile {
 				context.getString(R.string.nav_community),
 				context.getString(R.string.nav_show_more),
 				context.getString(R.string.nav_shown_of),
-				context.getString(R.string.nav_in_folder))));
+				context.getString(R.string.nav_in_folder),
+				shaders -> context.getResources().getQuantityString(
+						R.plurals.nav_search_copies, shaders, shaders))));
 		mount();
 	}
 
@@ -409,7 +426,7 @@ final class GoToFile {
 				Finding.Root root = new Finding.Root(id, key, unsaved, outside,
 						passes, wallpaper != null ? wallpaper.toString() : null,
 						item -> FolderSource.picture(looks, item), explore,
-						near);
+						near, project.noProject() == null);
 				Set<String> names = new HashSet<>();
 				if (kept != null) {
 					handler.post(() -> take(walk, root, kept, null));
@@ -492,16 +509,18 @@ final class GoToFile {
 		walk.asking = true;
 		String asked = query;
 		int most = shown;
+		Set<String> open = opened;
 		List<Runnable> found = walk.found;
 		walk.found = new ArrayList<>();
 		FolderSource.LOOKS.execute(() -> {
 			for (Runnable add : found) {
 				add.run();
 			}
-			Finding.Result answer = walk.finding.find(asked, most);
+			Finding.Result answer = walk.finding.find(asked, most, open);
 			handler.post(() -> {
 				walk.asking = false;
-				boolean newest = asked.equals(query) && most == shown;
+				boolean newest = asked.equals(query) && most == shown &&
+						open.equals(opened);
 				if (walk == this.walk && newest) {
 					answered(answer);
 				}
