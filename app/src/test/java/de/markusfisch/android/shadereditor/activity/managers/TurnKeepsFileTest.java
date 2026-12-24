@@ -404,14 +404,14 @@ public class TurnKeepsFileTest {
 	}
 
 	private FullScreen fullScreen() {
-		UIManager ui = field(library(), "uiManager");
+		UIManager ui = field(library(), "frame");
 		return ui.fullScreen();
 	}
 
 	@Test
 	public void noRateIsClaimedWhileThePictureRests() throws IOException {
 		write(new File(folder, "a.md"), "# A\n");
-		UIManager ui = field(library(), "uiManager");
+		UIManager ui = field(library(), "frame");
 		ui.setFrameRate("60 fps");
 		work();
 		SecondLine second = field(ui, "secondLine");
