@@ -320,7 +320,9 @@ final class GoToFile {
 	@SuppressWarnings("unchecked")
 	@NonNull
 	private static Map<String, Integer> opened(@NonNull Bundle state) {
-		return (Map<String, Integer>) state.getSerializable(OPENED);
+		var opened = (Map<String, Integer>) state.getSerializable(OPENED);
+		// What the app saved before an update has none.
+		return opened != null ? opened : Map.of();
 	}
 
 	private void open() {
