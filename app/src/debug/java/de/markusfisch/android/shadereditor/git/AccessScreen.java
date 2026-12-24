@@ -138,7 +138,7 @@ final class AccessScreen {
 				? View.VISIBLE : View.GONE);
 		TextView how = view.findViewById(R.id.git_key_how);
 		how.setText(git.activity.getString(R.string.git_key_add, forge) +
-				"\n\n" + git.activity.getString(ssh.address.gitHub()
+				" " + git.activity.getString(ssh.address.gitHub()
 				? R.string.git_key_write_now : R.string.git_key_write));
 		TextView key = view.findViewById(R.id.git_key);
 		key.setText(ssh.key.line());
