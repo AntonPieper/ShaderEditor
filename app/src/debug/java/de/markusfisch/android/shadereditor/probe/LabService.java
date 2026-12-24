@@ -80,8 +80,8 @@ public class LabService extends Service {
 		addCases(steps, cases, slow, "forms");
 		steps.add(new Named("engine builds", r ->
 				new LabEngine(service, report, beat, nonce, projects).builds()));
-		addCases(steps, cases, slow, "chain", "split", "meet64", "built",
-				"apart", "mask", "home", "force", "compute", "alive", "bits",
+		addCases(steps, cases, slow, "mask", "chain", "frame", "split",
+				"meet64", "built", "apart", "home", "force", "compute", "alive", "bits",
 				"empty", "particles", "meet", "passes");
 		if (load > 0 && !slow) {
 			int[] draws = {0};

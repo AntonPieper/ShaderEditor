@@ -32,7 +32,7 @@ final class LabTick extends LabCase {
 
 	private record Pass(int program, Buffer to, List<Input> in,
 			JSONArray uniforms, int mode, int count, int instances,
-			boolean clear, int[] groups) {
+			boolean clear, int[] groups, int[] scissor, boolean once) {
 	}
 
 	private final Map<String, Integer> textures = new HashMap<>();
@@ -67,7 +67,12 @@ final class LabTick extends LabCase {
 		}
 		JSONArray all = spec.getJSONArray("passes");
 		for (int i = 0; i < all.length(); ++i) {
-			passes.add(pass(assets, all.getJSONObject(i)));
+			Pass p = pass(assets, all.getJSONObject(i));
+			passes.add(p);
+			// What fills the targets before the first draw.
+			if (p.once) {
+				run(p);
+			}
 		}
 		Buffer read = buffers.get(spec.getString("read"));
 		framebuffers[0] = read.framebuffer;
@@ -157,13 +162,17 @@ final class LabTick extends LabCase {
 			}
 		}
 		JSONArray g = p.optJSONArray("groups");
+		JSONArray s = p.optJSONArray("scissor");
 		return new Pass(program, buffers.get(p.getString("to")), in,
 				p.optJSONArray("uniforms"),
 				p.optString("mode").equals("points")
 						? GLES20.GL_POINTS : GLES20.GL_TRIANGLES,
 				p.optInt("count", 3), p.optInt("instances", 1),
 				p.optBoolean("clear"),
-				g == null ? null : new int[]{g.getInt(0), g.getInt(1)});
+				g == null ? null : new int[]{g.getInt(0), g.getInt(1)},
+				s == null ? null : new int[]{s.getInt(0), s.getInt(1),
+						s.getInt(2), s.getInt(3)},
+				p.optBoolean("once"));
 	}
 
 	@Override
@@ -171,7 +180,9 @@ final class LabTick extends LabCase {
 		GLES20.glDisable(GLES20.GL_BLEND);
 		for (int r = 0; r < repeat; ++r) {
 			for (Pass p : passes) {
-				run(p);
+				if (!p.once) {
+					run(p);
+				}
 			}
 		}
 	}
@@ -209,11 +220,17 @@ final class LabTick extends LabCase {
 		if (p.clear) {
 			clear(to.out);
 		}
+		if (p.scissor != null) {
+			GLES20.glEnable(GLES20.GL_SCISSOR_TEST);
+			GLES20.glScissor(p.scissor[0], p.scissor[1], p.scissor[2],
+					p.scissor[3]);
+		}
 		if (p.instances > 1) {
 			GLES30.glDrawArraysInstanced(p.mode, 0, p.count, p.instances);
 		} else {
 			GLES20.glDrawArrays(p.mode, 0, p.count);
 		}
+		GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
 	}
 
 	@Override
