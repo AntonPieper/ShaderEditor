@@ -158,6 +158,16 @@ public class StateSwapTest {
 	}
 
 	@Test
+	public void whatRunsIsSaidToBeTooLargeAndNotTheOther() {
+		world.opening().open(SAVED);
+		world.view.refuses(States.tooLarge());
+		world.work();
+		assertEquals("What runs could not be kept, so nothing was opened.",
+				world.refusal());
+		assertEquals(List.of(), world.view.from);
+	}
+
+	@Test
 	public void theStateOfAnotherShaderIsRefusedByName() throws Exception {
 		world.write("Pond/Pond 2.state", States.file(5, "Sea/main.frag"));
 		open(ProjectPath.of("Pond/Pond 2.state"), 66);
