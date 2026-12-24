@@ -242,7 +242,7 @@
 	<string name="samples_section_techniques">Techniken</string>
 	<string name="samples_section_wallpapers">Hintergrundbilder</string>
 	<string name="sample_battery_name">Akku</string>
-	<string name="sample_battery_rationale">Lade das Gerät; der Stand steigt in Pulsen</string>
+	<string name="sample_battery_rationale">Schließ das Ladekabel an; der Stand steigt in Pulsen</string>
 	<string name="sample_camera_back_name">Rückkamera</string>
 	<string name="sample_camera_back_rationale">Dreh das Gerät; das Bild bleibt aufrecht (Kamera)</string>
 	<string name="sample_clock_name">Uhr</string>
@@ -533,7 +533,7 @@
 	<string name="library_not_added">Der Shader ließ sich nicht erstellen: %s</string>
 	<string name="library_not_opened">Die Shader ließen sich nicht öffnen: %s</string>
 	<string name="file_not_run_after_crash">Shader Editor wurde beim Starten von %s beendet. Es startet nicht von selbst neu.</string>
-	<string name="file_not_opened_after_memory">Shader Editor wurde mit %s wegen Speichermangels beendet. Es öffnet sich nicht von selbst wieder.</string>
+	<string name="file_not_opened_after_memory">Shader Editor wurde wegen Speichermangels beendet, während %s offen war. Es öffnet sich nicht von selbst wieder.</string>
 	<string name="cannot_install_wallpaper">Hintergrundbild nicht festgelegt: %s</string>
 	<string name="nothing_runs_here">hier läuft nichts</string>
 	<string name="wallpaper_shader_has_errors">der Shader hat Fehler</string>
@@ -614,7 +614,7 @@
 	<string name="docs_microphone_kind">Quelle eines Eingangs</string>
 	<string name="docs_microphone">Die neuesten 2048 Samples des Mikrofons in einer Zeile, die neuesten rechts, von -1 bis 1, in Rot und Grün gleich. Aufgenommen wird nur, wenn ein Pass es liest.</string>
 	<string name="docs_sound_kind">Ton eines Shaders</string>
-	<string name="docs_sound">Der Shader, der den Ton dieses Shaders erzeugt. Jeder seiner Pixel ist ein Sample von -1 bis 1, Rot links und Grün rechts: int n = soundSample + int(gl_FragCoord.x). Stumm, bis du ihn einschaltest. Als Eingang: die zuletzt gehörten 2048 Samples, die neuesten rechts, hörbar oder stumm.</string>
+	<string name="docs_sound">Der Shader, der den Ton dieses Shaders erzeugt. Jedes seiner Pixel ist ein Sample von -1 bis 1, Rot links und Grün rechts: int n = soundSample + int(gl_FragCoord.x). Stumm, bis du ihn einschaltest. Als Eingang: die zuletzt gehörten 2048 Samples, die neuesten rechts, hörbar oder stumm.</string>
 	<string name="docs_previous_kind">Welches Bild ein Eingang liest</string>
 	<string name="docs_previous">Das Bild davor, in der kleinsten Wiederholung, die der Leser und die genannte Datei teilen: bei der eigenen Datei der Lauf, bei einer Datei ihrer Schleife der Durchgang, sonst der Frame.</string>
 	<string name="a11y_rename_name">%1$s umbenennen</string>
@@ -832,7 +832,7 @@
 	<string name="a11y_replaced">%1$s ersetzt %2$s</string>
 	<string name="a11y_lines">%1$d Zeilen</string>
 	<string name="a11y_list_and">%1$s und %2$s</string>
-	<string name="conflict_changed">Die gespeicherte %s wurde geändert; hier ist ungespeicherter Text</string>
+	<string name="conflict_changed">Die gespeicherte Datei %s wurde geändert; hier ist ungespeicherter Text</string>
 	<string name="conflict_deleted">%s wurde gelöscht und hat hier ungespeicherten Text</string>
 	<string name="conflict_gone">%s wurde gelöscht</string>
 	<string name="conflict_unreadable">ShaderEditor kann %s nicht mehr lesen</string>
@@ -1049,9 +1049,9 @@
 	<string name="nav_frees">Gibt %1$s frei.</string>
 	<string name="nav_removed_phone">%1$s von diesem Gerät entfernt</string>
 	<string name="nav_remove_phone_title">%1$s entfernen?</string>
-	<string name="nav_remove_phone_changes">Es wird von diesem Gerät entfernt, samt deinen Änderungen.</string>
-	<string name="nav_stays_changed">%1$s bleibt: Es hat deine Änderungen.</string>
-	<string name="nav_stays_open">%1$s bleibt: Es ist geöffnet.</string>
+	<string name="nav_remove_phone_changes">Der Shader wird von diesem Gerät entfernt, samt deinen Änderungen.</string>
+	<string name="nav_stays_changed">%1$s bleibt: mit deinen Änderungen.</string>
+	<string name="nav_stays_open">%1$s bleibt: gerade geöffnet.</string>
 	<plurals name="nav_removed_shaders">
 		<item quantity="one">%d Shader entfernt.</item>
 		<item quantity="other">%d Shader entfernt.</item>
