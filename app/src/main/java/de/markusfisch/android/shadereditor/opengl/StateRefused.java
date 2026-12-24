@@ -7,7 +7,6 @@ import androidx.annotation.StringRes;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.stream.Collectors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
@@ -21,10 +20,15 @@ public final class StateRefused extends Exception {
 	private final Object[] args;
 
 	private StateRefused(@StringRes int text, Object... args) {
-		// Asked for in frames: without a stack.
-		super(null, null, false, false);
 		this.text = text;
 		this.args = args;
+	}
+
+	// Made in frames, and not a fault: without a stack.
+	@NonNull
+	@Override
+	public synchronized Throwable fillInStackTrace() {
+		return this;
 	}
 
 	// In words for a person.
@@ -72,8 +76,11 @@ public final class StateRefused extends Exception {
 	}
 
 	private static String target(RenderPlan.Size size, List<Format> formats) {
-		return size.width() + " × " + size.height() + " " + formats.stream()
-				.map(format -> format.name().toLowerCase(Locale.ROOT))
-				.collect(Collectors.joining(", "));
+		var text = new StringBuilder(size.width() + " × " + size.height());
+		for (int i = 0; i < formats.size(); ++i) {
+			text.append(i > 0 ? ", " : " ").append(
+					formats.get(i).name().toLowerCase(Locale.ROOT));
+		}
+		return text.toString();
 	}
 }
