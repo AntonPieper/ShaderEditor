@@ -39,6 +39,12 @@ final class StateFile {
 
 	// In one rename; returns whether it holds them.
 	static boolean replace(File file, byte[] bytes) {
+		return replace(file, bytes, true);
+	}
+
+	// Unforced, a crash of the device can leave the file empty, cut short
+	// or gone: for what is only kept until it is made again.
+	static boolean replace(File file, byte[] bytes, boolean forced) {
 		File folder = file.getParentFile();
 		if (folder == null || (!folder.isDirectory() && !folder.mkdirs())) {
 			return false;
@@ -46,7 +52,9 @@ final class StateFile {
 		File temp = new File(folder, file.getName() + ".tmp");
 		try (FileOutputStream out = new FileOutputStream(temp)) {
 			out.write(bytes);
-			out.getFD().sync();
+			if (forced) {
+				out.getFD().sync();
+			}
 		} catch (IOException e) {
 			temp.delete();
 			return false;

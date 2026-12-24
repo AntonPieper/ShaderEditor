@@ -3097,7 +3097,8 @@ public final class OpenProject {
 		}, () -> main.execute(() -> done.done(false))));
 	}
 
-	// The root for null; the folders that could not be listed go to unlisted.
+	// The root for null; the folders that could not be listed go to unlisted,
+	// with a / behind them.
 	static void collect(Wanted wanted, ProjectStore store,
 			ProjectPath folder, List<ProjectPath> paths,
 			List<String> unlisted) {
@@ -3106,7 +3107,7 @@ public final class OpenProject {
 		}
 		Folder listed = list(store, folder);
 		if (listed.problem() != null) {
-			unlisted.add(folder != null ? folder.toString() : "/");
+			unlisted.add(folder != null ? folder + "/" : "/");
 		}
 		for (Item item : listed.items()) {
 			if (ProjectPath.isHidden(item.path().getFileName())) {
