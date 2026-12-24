@@ -44,10 +44,12 @@ public class TurnTexturesTest {
 				GLES30.GL_R32F, 4, GLES30.GL_R8, 1, GLES30.GL_RG8, 2,
 				GLES30.GL_RGBA32UI, 16);
 		private final Map<Integer, Long> bytes = new HashMap<>();
+		private boolean full;
 
 		@Override
 		String allocateTexture2D(@NonNull GlTexture2D texture, int width,
 				int height, int internalFormat, int layout, int type) {
+			failAt = full ? "allocateTexture2D" : failAt;
 			bytes.put(texture.getId(), (long) width * height *
 					BYTES.get(internalFormat));
 			return super.allocateTexture2D(texture, width, height,
@@ -475,6 +477,109 @@ public class TurnTexturesTest {
 		assertEquals(target(engine, "d.frag"), target(engine, "b.frag"));
 		engine.runtime.release();
 		assertEquals(0, ((Device) engine.device).held());
+	}
+
+	// The sheet closes, and one of the textures they take turns in is not
+	// to be had: each draws on into its own, and it is not tried again.
+	@Test
+	public void closingTheSheetWithoutRoomKeepsTheRunningPicture() {
+		var device = new Device();
+		var engine = engine(CHAIN, false, device);
+		engine.resize(8, 8);
+		draw(engine, true);
+		long held = device.held();
+		device.fail("allocateTexture2D", 1);
+		for (int i = 0; i < 2; ++i) {
+			device.draws.clear();
+			draw(engine, false);
+			assertEquals(held, device.held());
+			assertEquals(5, device.draws.size());
+			assertNotNull(engine.runtime.lastOf(path("d.frag")));
+		}
+		assertEquals(List.of(), engine.runtime.takeLate());
+	}
+
+	// Full size it is as empty as its row, not the running picture.
+	@Test
+	public void aPassShownWithoutRoomIsEmpty() {
+		var engine = engine(CHAIN, false, new Device());
+		engine.resize(8, 8);
+		int d = engine.runtime.shown(path("d.frag"));
+		draw(engine, false);
+		engine.device.fail("allocateTexture2D", 1);
+		for (int i = 0; i < 2; ++i) {
+			engine.device.calls.clear();
+			engine.device.draws.clear();
+			if (i == 0) {
+				engine.runtime.draw(engine.pipeline, engine.builtins(),
+						engine.frame, d, Playback.Draw.FRAME, false);
+			} else {
+				engine.runtime.present(engine.pipeline, 8, 8, d);
+			}
+			assertTrue(engine.device.draws.stream().noneMatch(
+					draw -> draw.target() == 0));
+			assertEquals("clear 0", engine.device.calls.get(
+					engine.device.calls.size() - 1));
+		}
+		// The running one is there.
+		engine.device.draws.clear();
+		engine.runtime.present(engine.pipeline, 8, 8,
+				engine.runtime.shown(null));
+		assertEquals(1, engine.device.draws.size());
+	}
+
+	// d keeps its own texture, as its past is read: its picture is there,
+	// and a, b and c need none for it.
+	@Test
+	public void aPictureOfAPassWithItsOwnTexturesNeedsNoMore() {
+		var engine = engine(prepare("main.frag", pass("a.frag"),
+				"a.frag", pass("b.frag"), "b.frag", pass("c.frag"),
+				"c.frag", pass("d.frag"), "d.frag", lines(
+						"uniform highp float time;",
+						"#pragma se input self frame=previous",
+						"uniform sampler2D s;", "void main() {}")), false,
+				new Device());
+		engine.resize(8, 8);
+		draw(engine, false);
+		var device = (Device) engine.device;
+		long held = device.held();
+		var live = new HashSet<>(device.live);
+		int d = engine.runtime.shown(path("d.frag"));
+		assertNotNull(engine.runtime.lastOf(path("d.frag")));
+		engine.runtime.present(engine.pipeline, 8, 8, d);
+		engine.runtime.draw(engine.pipeline, engine.builtins(), engine.frame,
+				d, Playback.Draw.FRAME, false);
+		assertEquals(live, device.live);
+		assertEquals(held, device.held());
+		draw(engine, true);
+		assertTrue(device.held() > held);
+	}
+
+	// main reads the frame before of p, so it draws first. In a frame that
+	// holds p by its fps=, that is what p drew last, also when the frame is
+	// drawn again for its texture.
+	@Test
+	public void aFrameDrawnAgainReadsAHeldPassAsItDid() {
+		var engine = engine(prepare("main.frag", lines(
+				"#pragma se input \"p.frag\" frame=previous",
+				"uniform sampler2D s;", "void main() {}"),
+				"p.frag", lines("#pragma se pass fps=30",
+						"uniform highp float time;", "void main() {}")), false,
+				new Device());
+		engine.resize(8, 8);
+		engine.frame.timeDelta = 1f / 60f;
+		int held = 0;
+		for (int i = 0; i < 6; ++i) {
+			engine.device.draws.clear();
+			draw(engine, false);
+			held += engine.draws("p.frag").isEmpty() ? 1 : 0;
+			engine.runtime.keepPicture();
+			var main = engine.draws("main.frag");
+			assertEquals(2, main.size());
+			assertEquals("frame " + i, main.get(0).units(),
+					main.get(1).units());
+		}
+		assertTrue(held > 0);
 	}
 
 	// A build that goes on, as while a number is tuned, takes them all; one

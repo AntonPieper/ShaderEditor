@@ -111,9 +111,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private final int[][] until;
 	// Whether each has its own after all, as somebody looks at them.
 	private boolean apart;
-	// Whether the device had no room for that.
+	// Whether the device had no room to change that: it stays.
 	private boolean crowded;
-	// What the frame drawn last was drawn with, for keepPictures().
+	// Why it can no longer draw, else null.
+	@Nullable
+	private List<ProjectDiagnostic> lost;
+	// What the frame drawn last was drawn with, for redraw().
 	@Nullable
 	private FrameInputs lastFrame;
 	@Nullable
@@ -143,12 +146,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// reads its texture as a pass, of this frame or the previous one, the
 	// screen holds all it writes, and it is drawn anew in every frame.
 	private final boolean direct;
-	// What the running pass drew its last frame with, while that frame is
-	// only on the screen; else null. See keepPicture().
-	@Nullable
-	private FrameInputs screenFrame;
-	@Nullable
-	private ActiveBuiltins screenBuiltins;
+	// Whether the frame drawn last is only on the screen. See keepPicture().
+	private boolean onScreen;
 	private boolean complete;
 	private boolean failed;
 
@@ -691,9 +690,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 		madeSizes = sizes;
 		madeMipmaps = mipmaps;
 		crowded = false;
-		screenFrame = null;
-		// What takes turns is drawn anew before it is read.
-		releaseTurns();
+		onScreen = false;
+		if (!apart) {
+			// Drawn anew before it is read.
+			releaseTurns();
+		}
 		apart = from != null ? from.apart : apart;
 		boolean adopted = from != null && adopt(from, sizes, mipmaps);
 		var turns = new TurnTextures();
@@ -746,76 +747,76 @@ final class PlanRuntime implements ShaderSwap.Build {
 				takesTurns(pass) ? turns : null, errors);
 	}
 
-	private void releaseTurns() {
+	// The targets of the passes that can take turns; false when none can.
+	private boolean releaseTurns() {
+		boolean any = false;
 		for (int i = 0; i < targets.length; ++i) {
-			if (targets[i] != null && takesTurns(i)) {
+			if (targets[i] != null && until[i] != null) {
 				targets[i].release();
 				targets[i] = null;
+				any = true;
 			}
 		}
+		return any;
 	}
 
 	// Gives the passes that take turns textures of their own, or takes
 	// them back; true when what they drew has to be drawn again. Without
-	// room for that they go on in turns, and show no picture.
+	// room for that they go on as they were: in turns they show no
+	// picture. Without room for either, it is lost().
 	boolean arrange(boolean apart) {
-		if (this.apart == apart || apart && crowded || madeSizes == null) {
+		if (this.apart == apart || crowded || madeSizes == null ||
+				!releaseTurns()) {
 			return false;
 		}
-		boolean any = false;
-		for (int pass : schedule.frame) {
-			if (until[pass] != null) {
-				any = true;
-				targets[pass].release();
-				targets[pass] = null;
-			}
-		}
-		this.apart = apart;
-		if (!any || makeTurns()) {
-			return any;
+		var errors = new ArrayList<ProjectDiagnostic>();
+		if (makeTurns(apart, errors)) {
+			return true;
 		}
 		crowded = true;
-		this.apart = false;
-		if (!apart || !makeTurns()) {
+		errors.clear();
+		if (!makeTurns(!apart, errors)) {
 			releaseTargets();
+			lost = errors;
 		}
 		return false;
 	}
 
-	private boolean makeTurns() {
+	private boolean makeTurns(boolean apart,
+			@NonNull List<ProjectDiagnostic> errors) {
+		this.apart = apart;
 		var turns = new TurnTextures();
-		// Told as the targets were made first.
-		var told = new ArrayList<ProjectDiagnostic>();
 		for (int pass : schedule.frame) {
 			if (until[pass] != null &&
-					(targets[pass] = target(pass, turns, told)) == null) {
-				for (int i = 0; i < pass; ++i) {
-					if (until[i] != null && targets[i] != null) {
-						targets[i].release();
-						targets[i] = null;
-					}
-				}
+					(targets[pass] = target(pass, turns, errors)) == null) {
+				releaseTurns();
 				return false;
 			}
 		}
 		return true;
 	}
 
-	// GL thread, before the picture of any pass is read. What took turns in
-	// the frame drawn last is drawn again, as keepPicture() does.
+	// GL thread. Why no texture is left to draw into, else null.
+	@Nullable
+	List<ProjectDiagnostic> lost() {
+		return lost;
+	}
+
+	// GL thread, before the picture of a pass that takes turns is read. What
+	// took turns in the frame drawn last is drawn again, as keepPicture()
+	// does.
 	private void keepPictures() {
 		keepPicture();
-		if (lastFrame == null || needsFrame() || !arrange(true)) {
-			return;
+		if (lastFrame != null && !needsFrame() && arrange(true)) {
+			redraw(true);
 		}
-		redraw(Objects.requireNonNull(lastBuiltins), lastFrame, true);
 	}
 
 	// Draws the passes that take turns, or the running one, as in the frame
-	// drawn last, between the same swaps: one that was held changed only when it was its turn
-	// (drawTurns), so who came before it read its newest picture.
-	private void redraw(@NonNull ActiveBuiltins builtins,
-			@NonNull FrameInputs frame, boolean turns) {
+	// drawn last, between the same swaps: one that was held changed only
+	// when it was its turn (drawTurns), so who came before it read its
+	// newest picture.
+	private void redraw(boolean turns) {
 		for (int pass : schedule.frame) {
 			if (!held[pass] && targets[pass] != null) {
 				targets[pass].swap();
@@ -825,12 +826,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 			if (held[pass]) {
 				targets[pass].swap();
 			} else if (turns ? until[pass] != null : pass == plan.output()) {
-				drawPass(pass, 0, builtins, frame);
+				drawPass(pass, 0, Objects.requireNonNull(lastBuiltins),
+						Objects.requireNonNull(lastFrame));
 			}
 		}
 		swapFrame();
 	}
-
 
 	// Shares all targets of from or none, but for those that take turns
 	// otherwise than there.
@@ -942,7 +943,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			int shown,
 			@NonNull Playback.Draw how,
 			boolean watched) {
-		boolean looked = watched || shown != plan.output();
+		boolean looked = watched || until[shown] != null;
 		if (looked || how == Playback.Draw.FRAME) {
 			arrange(looked);
 		}
@@ -952,15 +953,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		lastFrame = frame;
 		lastBuiltins = builtins;
-		boolean screen = how == Playback.Draw.FRAME && !watched && direct &&
+		onScreen = how == Playback.Draw.FRAME && !watched && direct &&
 				pipeline.showsAsDrawn() && shown == plan.output() &&
 				output.size().width() == frame.surfaceWidth &&
 				output.size().height() == frame.surfaceHeight;
-		screenFrame = screen ? frame : null;
-		screenBuiltins = screen ? builtins : null;
 		drawPasses(pipeline, builtins, frame, how == Playback.Draw.AGAIN);
 		var picture = output.drawn(0);
-		if (screen) {
+		if (onScreen) {
 			pipeline.shown(picture);
 			drawn = true;
 			stillDrawn = true;
@@ -970,11 +969,13 @@ final class PlanRuntime implements ShaderSwap.Build {
 		device.applySampling(picture, presentSampling);
 		var texture = picture;
 		if ((shown != plan.output() || shownLocation != 0) &&
-				targets[shown] != null && !takesTurns(shown)) {
+				targets[shown] != null) {
 			// With its own pixels, as a pass reads another.
-			texture = targets[shown].drawn(
+			texture = takesTurns(shown) ? null : targets[shown].drawn(
 					targets[shown].orFirst(shownLocation));
-			device.applySampling(texture, Sampling.PASS);
+			if (texture != null) {
+				device.applySampling(texture, Sampling.PASS);
+			}
 		}
 		pipeline.present(texture, picture, frame.surfaceWidth,
 				frame.surfaceHeight);
@@ -987,12 +988,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// that went to the screen is drawn again, into the texture: with the
 	// same inputs, between the same swaps, so it is the frame seen.
 	void keepPicture() {
-		var frame = screenFrame;
-		if (frame == null) {
+		if (!onScreen) {
 			return;
 		}
-		screenFrame = null;
-		redraw(Objects.requireNonNull(screenBuiltins), frame, false);
+		onScreen = false;
+		redraw(false);
 		// As present() samples it: a thumbnail shrinks it so.
 		device.applySampling(targets[plan.output()].completed(0),
 				presentSampling);
@@ -1123,10 +1123,11 @@ final class PlanRuntime implements ShaderSwap.Build {
 			int surfaceWidth,
 			int surfaceHeight,
 			int shown) {
-		if (shown != plan.output()) {
+		if (until[shown] != null) {
 			keepPictures();
+		} else {
+			keepPicture();
 		}
-		keepPicture();
 		var picture = last(plan.output());
 		if (picture == null) {
 			return;
@@ -1134,11 +1135,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		device.applySampling(picture, presentSampling);
 		var texture = picture;
 		if (shown != plan.output() || shownLocation != 0) {
-			var last = targets[shown] != null
-					? last(shown, targets[shown].orFirst(shownLocation))
-					: null;
-			if (last != null) {
-				texture = last;
+			texture = last(shown, targets[shown].orFirst(shownLocation));
+			if (texture != null) {
 				device.applySampling(texture, Sampling.PASS);
 			}
 		}
@@ -1328,7 +1326,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 	@Nullable
 	GlTexture2D lastOf(@NonNull ProjectPath file) {
 		int pass = shown(file);
-		if (pass != plan.output()) {
+		if (until[pass] != null) {
 			keepPictures();
 		}
 		var texture = pass != plan.output() ? last(pass) : null;
@@ -1508,7 +1506,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			int run) {
 		var target = targets[pass];
 		var linked = passes.get(pass);
-		boolean screen = screenFrame != null && pass == plan.output() &&
+		boolean screen = onScreen && pass == plan.output() &&
 				!initializing;
 		if (screen) {
 			device.bindFramebuffer(null);
