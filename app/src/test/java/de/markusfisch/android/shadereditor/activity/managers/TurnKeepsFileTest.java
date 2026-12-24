@@ -397,6 +397,7 @@ public class TurnKeepsFileTest {
 			work();
 			assertGround(false);
 			fullScreen().end();
+			work();
 			assertGround(true);
 			screen.recreate();
 			work();
