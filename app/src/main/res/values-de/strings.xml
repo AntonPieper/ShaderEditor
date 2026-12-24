@@ -401,6 +401,12 @@
 	<string name="nav_open_folder_more">Ordner öffnen…</string>
 	<string name="nav_open_file_more">Datei öffnen…</string>
 	<string name="nav_import_zip">Zip importieren…</string>
+	<string name="nav_unpack">%1$s entpacken</string>
+	<string name="nav_unpack_here">Hier entpacken</string>
+	<string name="nav_unpacking">Wird entpackt…</string>
+	<string name="nav_unpacking_files">Wird entpackt… %1$d / %2$d</string>
+	<string name="nav_not_unpacked">%1$s wurde nicht entpackt: %2$s</string>
+	<string name="nav_unpack_waits">%1$s wird noch entpackt</string>
 	<string name="nav_pop_up_menu">Kontextmenü</string>
 	<string name="nav_single_file">einzelne Datei</string>
 	<string name="nav_cannot_pick">Keine App auf diesem Gerät kann Dateien auswählen</string>

@@ -413,6 +413,12 @@
 	<string name="nav_open_folder_more">Открыть папку…</string>
 	<string name="nav_open_file_more">Открыть файл…</string>
 	<string name="nav_import_zip">Импортировать zip…</string>
+	<string name="nav_unpack">Распаковать %1$s</string>
+	<string name="nav_unpack_here">Распаковать сюда</string>
+	<string name="nav_unpacking">Распаковка…</string>
+	<string name="nav_unpacking_files">Распаковка… %1$d / %2$d</string>
+	<string name="nav_not_unpacked">Не удалось распаковать %1$s: %2$s</string>
+	<string name="nav_unpack_waits">%1$s ещё распаковывается</string>
 	<string name="nav_pop_up_menu">всплывающее меню</string>
 	<string name="nav_single_file">отдельный файл</string>
 	<string name="nav_cannot_pick">На устройстве нет приложения для выбора файлов</string>

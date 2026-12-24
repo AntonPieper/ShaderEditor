@@ -71,6 +71,11 @@ final class LibraryArchive {
 	private static final float MOST_QUALITY = 2f;
 	// The longest name the storage of a phone holds, in bytes.
 	private static final int LONGEST = 255;
+	// And the longest path, which Linux ends there.
+	private static final int LONGEST_PATH = 4096;
+	// How many characters all folders of an archive may have, each with those
+	// above it: deep names a small archive repeats would fill the memory.
+	private static final int MOST_FOLDERS = 8 << 20;
 	private static final Naming NAMING = new Naming(List.of());
 
 	private LibraryArchive() {
@@ -144,6 +149,8 @@ final class LibraryArchive {
 		private final Map<String, String> folders = new HashMap<>();
 		private final Set<String> filled = new HashSet<>();
 		private final List<ProjectPath> listed = new ArrayList<>();
+		// How many characters the folders have.
+		private long held;
 
 		/**
 		 * Take name as a file of the archive. Return its path, or null
@@ -193,6 +200,10 @@ final class LibraryArchive {
 		// The path name is, with the folders above it taken; null for
 		// a hidden name, which still fills the folders above it.
 		private ProjectPath path(String name) throws Refused {
+			if (name.length() > LONGEST_PATH || name.getBytes(
+					StandardCharsets.UTF_8).length > LONGEST_PATH) {
+				throw new Refused(show(name) + " is longer than a path may be");
+			}
 			String[] parts = name.split("/", -1);
 			boolean hidden = false;
 			for (String part : parts) {
@@ -243,6 +254,9 @@ final class LibraryArchive {
 				throw new Refused(show(taken) + " and " + show(folder) +
 						" differ only by case, which a phone cannot keep " +
 						"apart");
+			}
+			if (taken == null && (held += folder.length()) > MOST_FOLDERS) {
+				throw new Refused("the names of its folders are too long");
 			}
 			folders.put(key, folder);
 			return key;

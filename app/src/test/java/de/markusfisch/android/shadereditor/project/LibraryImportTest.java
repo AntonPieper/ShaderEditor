@@ -89,6 +89,30 @@ public class LibraryImportTest {
 				"long").end()).endsWith(" is longer than a name may be"));
 	}
 
+	@Test
+	public void refusesAPathLongerThanAPhoneHolds() {
+		String deep = "a/".repeat(2045) + "b.frag";
+		assertEquals(4096, deep.length());
+		assertEquals("it is not refused", refusalOrNone(new Zips()
+				.add(deep, "b").end()));
+		assertTrue(refusal(new Zips().add("a" + deep, "b").end())
+				.endsWith(" is longer than a path may be"));
+		assertTrue(refusal(new Zips().add("\u00e4/".repeat(1366), "").end())
+				.endsWith(" is longer than a path may be"));
+	}
+
+	// Each folder above a file is a name to keep: a small archive must not
+	// fill the memory with them.
+	@Test
+	public void refusesFoldersWithoutEnd() {
+		Zips zips = new Zips();
+		for (int i = 0; i < 9; ++i) {
+			zips.add(i + "/a".repeat(2045), "b");
+		}
+		assertEquals("the names of its folders are too long", refusal(
+				zips.end()));
+	}
+
 	// A dot name is no file of a library: skipped, counted, never
 	// staged, and what a Mac adds to an archive makes no folder.
 	@Test
@@ -240,6 +264,17 @@ public class LibraryImportTest {
 					temp.newFolder(), Limits.DEFAULT);
 		} catch (Refused | IOException e) {
 			throw new AssertionError(e.getMessage(), e);
+		}
+	}
+
+	private String refusalOrNone(byte[] archive) {
+		File staging = new File(temp.getRoot(), "taken");
+		try {
+			LibraryImport.read(new ByteArrayInputStream(archive), staging,
+					Limits.DEFAULT);
+			return "it is not refused";
+		} catch (LibraryArchive.Refused e) {
+			return e.getMessage();
 		}
 	}
 
