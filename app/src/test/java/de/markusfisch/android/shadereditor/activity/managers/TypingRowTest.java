@@ -348,16 +348,32 @@ public class TypingRowTest {
 	@Test
 	public void theSettingOffTakesTheSignsAlone() throws Exception {
 		start();
-		PreferenceManager.getDefaultSharedPreferences(screen.get()).edit()
-				.putBoolean(Preferences.SHOW_EXTRA_KEYS, false).commit();
-		ShaderEditorApp.preferences.update(screen.get());
-		keys().updateVisibility();
+		signsOff();
 		type("");
 		assertTrue(shows(R.id.tool_undo) && shows(R.id.tool_more) &&
 				shows(R.id.tool_code));
 		until(() -> items().getAdapter().getItemCount() == 0);
 		type("s");
 		until(() -> words() && "smoothstep(".equals(said(0)));
+	}
+
+	@Test
+	@Config(qualifiers = "+qwerty")
+	public void theSettingOffLeavesTune() throws Exception {
+		start();
+		signsOff();
+		for (boolean onScreen : new boolean[]{true, false}) {
+			view(R.id.extra_keys).getResources().getConfiguration()
+					.hardKeyboardHidden = onScreen
+					? Configuration.HARDKEYBOARDHIDDEN_YES
+					: Configuration.HARDKEYBOARDHIDDEN_NO;
+			keyboard(onScreen);
+			State.NUMBER.go(this);
+			tapAt(middle(R.id.tune));
+			assertTrue(shows(R.id.tuning_bar));
+			view(R.id.tuning_done).performClick();
+			settle();
+		}
 	}
 
 	@Test
@@ -1206,6 +1222,13 @@ public class TypingRowTest {
 			frame();
 			return shown.getAsBoolean();
 		});
+	}
+
+	private void signsOff() {
+		PreferenceManager.getDefaultSharedPreferences(screen.get()).edit()
+				.putBoolean(Preferences.SHOW_EXTRA_KEYS, false).commit();
+		ShaderEditorApp.preferences.update(screen.get());
+		keys().updateVisibility();
 	}
 
 	private void keyboard(boolean open) {
