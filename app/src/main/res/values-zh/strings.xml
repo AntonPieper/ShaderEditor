@@ -1075,9 +1075,9 @@
 		<item>8 个字符</item>
 	</string-array>
 	<string name="first_steps">入门</string>
-	<string name="first_steps_number">点按数字</string>
-	<string name="first_steps_camera">相机、麦克风</string>
-	<string name="first_steps_name">点按名称</string>
+	<string name="first_steps_number">点按数字：</string>
+	<string name="first_steps_camera">使用相机：</string>
+	<string name="first_steps_name">点按名称：</string>
 	<string name="first_steps_rings">圆环</string>
 	<string name="first_steps_size">大小</string>
 </resources>

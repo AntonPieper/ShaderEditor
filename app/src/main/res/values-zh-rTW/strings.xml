@@ -1075,9 +1075,9 @@
 		<item>8 個字元</item>
 	</string-array>
 	<string name="first_steps">入門</string>
-	<string name="first_steps_number">輕觸數字</string>
-	<string name="first_steps_camera">相機、麥克風</string>
-	<string name="first_steps_name">輕觸名稱</string>
+	<string name="first_steps_number">輕觸數字：</string>
+	<string name="first_steps_camera">使用相機：</string>
+	<string name="first_steps_name">輕觸名稱：</string>
 	<string name="first_steps_rings">圓環</string>
 	<string name="first_steps_size">大小</string>
 </resources>

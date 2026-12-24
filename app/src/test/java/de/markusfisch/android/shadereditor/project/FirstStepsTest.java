@@ -74,9 +74,21 @@ public class FirstStepsTest {
 	@Test
 	public void theWordsAreTheButtonsOwn() throws IOException {
 		assertTrue(FirstSteps.text(in(Locale.ENGLISH)).startsWith(
-				"// 1 Tap a number\n//   Tune\n" +
-						"// 2 camera, mic\n//   Add to shader\n" +
-						"// 3 Tap the name\n//   Wallpaper\n\n"));
+				"// 1 Tap a number:\n//   Tune\n" +
+						"// 2 Use the camera:\n//   Add to shader\n" +
+						"// 3 Tap the name:\n//   Wallpaper\n\n"));
+		for (Locale language : LANGUAGES) {
+			String[] lines = FirstSteps.text(in(language)).split("\n");
+			int steps = 0;
+			for (String line : lines) {
+				if (line.matches("// [123] .*")) {
+					assertTrue(language + ": " + line,
+							line.endsWith(":") || line.endsWith("\uff1a"));
+					++steps;
+				}
+			}
+			assertEquals(language.toString(), 3, steps);
+		}
 		// A button too long for the line goes on in the next.
 		assertTrue(FirstSteps.text(in(Locale.GERMAN)).contains(
 				"//   Zum Shader\n//   hinzufügen\n"));

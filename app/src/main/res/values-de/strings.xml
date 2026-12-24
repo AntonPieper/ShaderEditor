@@ -1129,9 +1129,9 @@
 		<item>8 Zeichen</item>
 	</string-array>
 	<string name="first_steps">Erste Schritte</string>
-	<string name="first_steps_number">Zahl antippen</string>
-	<string name="first_steps_camera">Kamera, Mikro</string>
-	<string name="first_steps_name">Namen antippen</string>
+	<string name="first_steps_number">Zahl antippen:</string>
+	<string name="first_steps_camera">Kamera nutzen:</string>
+	<string name="first_steps_name">Namen antippen:</string>
 	<string name="first_steps_rings">Ringe</string>
 	<string name="first_steps_size">Größe</string>
 </resources>

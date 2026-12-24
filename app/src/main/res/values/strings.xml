@@ -1122,9 +1122,9 @@
 		<item quantity="other">%d stay: they have your changes.</item>
 	</plurals>
 	<string name="first_steps">First steps</string>
-	<string name="first_steps_number">Tap a number</string>
-	<string name="first_steps_camera">camera, mic</string>
-	<string name="first_steps_name">Tap the name</string>
+	<string name="first_steps_number">Tap a number:</string>
+	<string name="first_steps_camera">Use the camera:</string>
+	<string name="first_steps_name">Tap the name:</string>
 	<string name="first_steps_rings">Rings</string>
 	<string name="first_steps_size">Size</string>
 </resources>

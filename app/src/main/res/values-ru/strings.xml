@@ -1199,9 +1199,9 @@
 		<item>8 символов</item>
 	</string-array>
 	<string name="first_steps">Первые шаги</string>
-	<string name="first_steps_number">Нажмите число</string>
-	<string name="first_steps_camera">камера, микрофон</string>
-	<string name="first_steps_name">Нажмите на имя</string>
+	<string name="first_steps_number">Нажмите число:</string>
+	<string name="first_steps_camera">Включите камеру:</string>
+	<string name="first_steps_name">Нажмите на имя:</string>
 	<string name="first_steps_rings">Кольца</string>
 	<string name="first_steps_size">Размер</string>
 </resources>
