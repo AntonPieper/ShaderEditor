@@ -36,6 +36,12 @@ class GlDevice {
 			GL11ExtensionPack.GL_TEXTURE_CUBE_MAP_POSITIVE_Z,
 			GL11ExtensionPack.GL_TEXTURE_CUBE_MAP_POSITIVE_X};
 
+	// Of GL_EXT_disjoint_timer_query, whose functions are those of the
+	// queries of OpenGL ES 3.
+	private static final String TIMER = "GL_EXT_disjoint_timer_query";
+	private static final int TIME_ELAPSED = 0x88BF;
+	private static final int GPU_DISJOINT = 0x8FBB;
+
 	private static final String NO_NAME = "GL gave the object no name";
 	// The side of the target that tries a format.
 	private static final int PROBE_SIZE = 4;
@@ -172,6 +178,51 @@ class GlDevice {
 	// Blocks until the GPU has run every command given so far.
 	void finish() {
 		GLES20.glFinish();
+	}
+
+	// Whether the context names a timer; its answers may still be nonsense.
+	boolean hasTimer() {
+		return (" " + extensions() + " ").contains(" " + TIMER + " ");
+	}
+
+	// 0 when it could not be made.
+	int createQuery() {
+		int[] query = new int[1];
+		GLES30.glGenQueries(1, query, 0);
+		return query[0];
+	}
+
+	void deleteQuery(int query) {
+		GLES30.glDeleteQueries(1, new int[]{query}, 0);
+	}
+
+	// What is drawn until endTimer() is timed; one at a time.
+	void beginTimer(int query) {
+		GLES30.glBeginQuery(TIME_ELAPSED, query);
+	}
+
+	void endTimer() {
+		GLES30.glEndQuery(TIME_ELAPSED);
+	}
+
+	// In nanoseconds, or -1 while the GPU has not answered. Never waits.
+	long takeTime(int query) {
+		int[] result = new int[1];
+		GLES30.glGetQueryObjectuiv(query, GLES30.GL_QUERY_RESULT_AVAILABLE,
+				result, 0);
+		if (result[0] == 0) {
+			return -1;
+		}
+		GLES30.glGetQueryObjectuiv(query, GLES30.GL_QUERY_RESULT, result, 0);
+		return result[0] & 0xffffffffL;
+	}
+
+	// Whether something, such as another clock of the GPU, made the times
+	// worthless since this was asked last.
+	boolean wasDisjoint() {
+		int[] disjoint = new int[1];
+		GLES20.glGetIntegerv(GPU_DISJOINT, disjoint, 0);
+		return disjoint[0] != 0;
 	}
 
 	void setViewport(int x, int y, int width, int height) {

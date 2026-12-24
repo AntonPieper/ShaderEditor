@@ -117,6 +117,9 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private final int[][] until;
 	// Whether each has its own after all, as somebody looks at them.
 	private boolean apart;
+	// Times the passes of the frames drawn, while somebody watches them.
+	@Nullable
+	private PassTimer timer;
 	// Whether the device had no room to change that: it stays.
 	private boolean crowded;
 	// Why it can no longer draw, else null.
@@ -1008,6 +1011,30 @@ final class PlanRuntime implements ShaderSwap.Build {
 		swapFrame();
 	}
 
+	// GL thread. The next frames are timed by timer, by none with null.
+	void timeWith(@Nullable PassTimer timer) {
+		this.timer = timer;
+	}
+
+	// GL thread. What timer found, of the passes drawn in the frames.
+	@NonNull
+	PassTimes times(@NonNull PassTimer timer) {
+		if (!timer.isAvailable()) {
+			return PassTimes.UNAVAILABLE;
+		}
+		var found = timer.costs();
+		if (found == null) {
+			return PassTimes.NONE;
+		}
+		var costs = new HashMap<ProjectPath, Long>();
+		long sum = 0;
+		for (int pass : schedule.frame) {
+			costs.put(fileOf(pass), found[pass]);
+			sum += found[pass];
+		}
+		return new PassTimes(true, costs, sum);
+	}
+
 	// GL thread, before the texture of the running pass is read. A frame
 	// that went to the screen is drawn again, into the texture: with the
 	// same inputs, between the same swaps, so it is the frame seen.
@@ -1107,8 +1134,17 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		for (int turn = 0; due && turn < turns; ++turn) {
 			for (int pass : members) {
-				if (!stands(pass, again)) {
-					drawPass(pass, turn, builtins, frame);
+				if (stands(pass, again)) {
+					continue;
+				}
+				// One that stands is drawn this once: no frame pays for it.
+				var timer = still[pass] ? null : this.timer;
+				if (timer != null) {
+					timer.begin(pass);
+				}
+				drawPass(pass, turn, builtins, frame);
+				if (timer != null) {
+					timer.end();
 				}
 			}
 		}
