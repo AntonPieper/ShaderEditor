@@ -2,7 +2,6 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
 import android.graphics.Rect;
-import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
@@ -18,24 +17,18 @@ import java.util.List;
 
 /**
  * A row whose keys come and go with what is typed. It always shows what
- * belongs there now, so a quick second tap may meet another key than the
- * first: once steady, a touch is ignored that goes down within the time of
- * a double tap after another key stood in its place. Keys that did not
- * change take every touch, however quick.
+ * belongs there now, so the second of two quick taps may meet another key
+ * than the first: once steady, a touch is ignored that goes down within the
+ * time of a double tap after the last one, where another key stood then.
+ * What a letter of the keyboard changes takes no first tap away.
  */
 public final class KeysLayout extends FittingLinearLayout {
 	private record Key(@NonNull String what, @NonNull Rect place) {
 	}
 
-	private record Before(@NonNull List<Key> keys, long until) {
-	}
-
-	// More changes than come in that time. By number, as a touch may have
-	// waited for a busy app: its own time is asked.
-	private static final int KEPT = 16;
-
-	private final List<Before> before = new ArrayList<>();
-	private List<Key> now = List.of();
+	// What stood here as the last touch it took went down, and when.
+	private List<Key> before = List.of();
+	private long touched;
 	private boolean steady;
 	private boolean ignores;
 
@@ -43,30 +36,14 @@ public final class KeysLayout extends FittingLinearLayout {
 		super(context, attrs);
 	}
 
-	/** Ignore touches that were meant for another key. */
+	/** Ignore a second tap that was meant for another key. */
 	public void setSteady() {
 		steady = true;
 	}
 
-	/** Take where the keys are after the user scrolled them. */
+	/** The last touch scrolled the keys, so the next is no second tap. */
 	public void onKeysScrolled() {
-		now = keys();
-	}
-
-	@Override
-	protected void onLayout(boolean changed, int l, int t, int r, int b) {
-		super.onLayout(changed, l, t, r, b);
-		if (!steady) {
-			return;
-		}
-		List<Key> keys = keys();
-		if (!keys.equals(now)) {
-			if (before.size() == KEPT) {
-				before.remove(0);
-			}
-			before.add(new Before(now, SystemClock.uptimeMillis()));
-			now = keys;
-		}
+		before = List.of();
 	}
 
 	@Override
@@ -83,17 +60,21 @@ public final class KeysLayout extends FittingLinearLayout {
 	}
 
 	private boolean isForAnother(@NonNull MotionEvent event) {
+		if (!steady) {
+			return false;
+		}
 		int x = (int) event.getX(event.getActionIndex());
 		int y = (int) event.getY(event.getActionIndex());
+		List<Key> now = keys();
 		String key = at(now, x, y);
-		for (Before one : before) {
-			String was = at(one.keys, x, y);
-			if (key != null && was != null && !was.equals(key) &&
-					event.getEventTime() - one.until <
-							ViewConfiguration.getDoubleTapTimeout()) {
-				return true;
-			}
+		String was = at(before, x, y);
+		if (key != null && was != null && !was.equals(key) &&
+				event.getEventTime() - touched <
+						ViewConfiguration.getDoubleTapTimeout()) {
+			return true;
 		}
+		before = now;
+		touched = event.getEventTime();
 		return false;
 	}
 

@@ -14,7 +14,6 @@ import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -622,6 +621,42 @@ public class TypingRowTest {
 		assertTrue(now(), now().contains("}}\n"));
 	}
 
+	// What a letter of the keyboard changed takes no tap away, however soon
+	// it comes.
+	@Test
+	public void aSignRightAfterALetterIsTaken() throws Exception {
+		start();
+		for (String[] typed : new String[][]{{"si", "n", "("},
+				{"ab", "s", "("}, {"tim", "e", ";"}, {"s", "m", "("},
+				{"smoothste", "x", ")"}}) {
+			type(typed[0]);
+			until(this::words);
+			List<?> before = offered();
+			connection().commitText(typed[1], 1);
+			long letter = SystemClock.uptimeMillis();
+			until(() -> !offered().equals(before) &&
+					inRow(typed[2]) != null);
+			frame();
+			tap(letter + 50, middle(inRow(typed[2])));
+			assertTrue(now(), now().contains("\t" + String.join("", typed) +
+					"\n"));
+		}
+	}
+
+	// Two swipes in turn: the second is no tap meant for another key.
+	@Test
+	public void aTouchAfterAScrolledRowIsTaken() throws Exception {
+		start();
+		type("");
+		until(() -> !words() && inRow("(") != null);
+		int[] at = middle(inRow("("));
+		tapAt(at);
+		items().scrollBy(3 * signWidth(), 0);
+		String before = now();
+		tapQuick(at);
+		assertNotEquals(before, now());
+	}
+
 	// With another finger on a key that stays.
 	@Test
 	public void aSecondFingerMeetsNoOtherKeyEither() throws Exception {
@@ -629,16 +664,21 @@ public class TypingRowTest {
 		type("s");
 		until(() -> inRow("smoothstep(") != null);
 		int[] at = middle(inRow("smoothstep("));
-		tapAt(at);
+		int[] more = middle(R.id.tool_undo);
+		int down = MotionEvent.ACTION_POINTER_DOWN |
+				1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT;
+		int up = MotionEvent.ACTION_POINTER_UP |
+				1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT;
+		long time = SystemClock.uptimeMillis();
+		touch(time, MotionEvent.ACTION_DOWN, more);
+		touch(time + 20, down, more, at);
+		touch(time + 40, up, more, at);
 		until(() -> !words() && inRow("(") != null);
 		String done = now();
-		int[] more = middle(R.id.tool_divider);
-		touch(tapped + 80, MotionEvent.ACTION_DOWN, more);
-		touch(tapped + 100, MotionEvent.ACTION_POINTER_DOWN | 1 <<
-				MotionEvent.ACTION_POINTER_INDEX_SHIFT, more, at);
-		touch(tapped + 120, MotionEvent.ACTION_POINTER_UP | 1 <<
-				MotionEvent.ACTION_POINTER_INDEX_SHIFT, more, at);
-		touch(tapped + 140, MotionEvent.ACTION_UP, more);
+		assertTrue(done, done.contains("\tsmoothstep("));
+		touch(time + 120, down, more, at);
+		touch(time + 140, up, more, at);
+		touch(time + 160, MotionEvent.ACTION_CANCEL, more);
 		settle();
 		assertEquals(done, now());
 	}
@@ -861,23 +901,10 @@ public class TypingRowTest {
 		assertFalse(list.isShowing());
 	}
 
-	// A tap on what stands there for longer than a double tap takes.
+	// The clock went on by more than a double tap takes since the last.
 	private void tapAt(int[] at) {
-		int stands = ViewConfiguration.getDoubleTapTimeout();
-		for (frame(); SystemClock.uptimeMillis() - changed() < stands;
-				frame()) {
-			Shadows.shadowOf(Looper.getMainLooper()).idleFor(
-					java.time.Duration.ofMillis(stands));
-		}
+		frame();
 		tap(SystemClock.uptimeMillis(), at);
-	}
-
-	// When a key of the row last changed.
-	private long changed() {
-		List<?> before = ReflectionHelpers.getField(view(R.id.extra_keys),
-				"before");
-		return ReflectionHelpers.getField(before.get(before.size() - 1),
-				"until");
 	}
 
 	// One 100 ms after the last, however far the clock went since.
@@ -1060,6 +1087,10 @@ public class TypingRowTest {
 			}
 		}
 		return null;
+	}
+
+	private List<?> offered() {
+		return ((CompletionsAdapter) items().getAdapter()).getCurrentList();
 	}
 
 	private boolean words() {
