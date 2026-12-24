@@ -764,6 +764,16 @@ public class RenderedDocsTest {
 			public String describe(int line) {
 				return null;
 			}
+
+			@Override
+			public int[] words(int line) {
+				return null;
+			}
+
+			@Override
+			public void drawWord(Canvas canvas, int line, float left,
+					float right, float height) {
+			}
 		});
 		assertFalse(isHidden(3) || isHidden(6));
 		assertTrue(isHidden(0) && isHidden(9) && isHidden(10));
