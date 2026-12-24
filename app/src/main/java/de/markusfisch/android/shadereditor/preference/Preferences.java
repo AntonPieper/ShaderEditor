@@ -203,10 +203,11 @@ public class Preferences {
 		useTabForIndent = projectMode || preferences.getBoolean(
 				USE_TAB_FOR_INDENT,
 				useTabForIndent);
-		saveOnRun = preferences.getBoolean(
+		// Project mode always saves by itself.
+		saveOnRun = projectMode || preferences.getBoolean(
 				SAVE_ON_RUN,
 				saveOnRun);
-		autoSave = preferences.getBoolean(
+		autoSave = projectMode || preferences.getBoolean(
 				AUTO_SAVE,
 				autoSave);
 		defaultNewShaderId = parseLong(

@@ -480,6 +480,12 @@ public final class ProjectFileManager {
 		project.setListener(ContextCompat.getMainExecutor(activity),
 				this::changed);
 		project.setBeforeReading(() -> endTuning(true));
+		project.setPaused(() -> {
+			// A save would end the tuning, whose end saves.
+			if (!isTuning()) {
+				shown.savePaused();
+			}
+		});
 		editor.showDocument(document, project.syntax(path),
 				project.scope(path, UniformTable.builtins()),
 				project.scroll(path),
@@ -788,6 +794,7 @@ public final class ProjectFileManager {
 		OpenProject project = left.getProject();
 		project.setListener(null, null);
 		project.setBeforeReading(null);
+		project.setPaused(null);
 		holds.release(project);
 		noteOpen();
 		showOutside();
@@ -833,6 +840,8 @@ public final class ProjectFileManager {
 			if (unprotected != null) {
 				listener.onFailed(unprotected);
 			}
+			// Also what could not be saved when the app was left.
+			checked.save(false);
 			run(false, true);
 			listener.onChanged();
 		});
@@ -937,6 +946,9 @@ public final class ProjectFileManager {
 				: null;
 		tunedStates = session.states();
 		listener.onTuningEnded(List.of());
+		if (shown != null) {
+			shown.savePaused();
+		}
 	}
 
 	private final class TuningHost implements TuningSession.Host {

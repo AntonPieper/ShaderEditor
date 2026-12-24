@@ -6,7 +6,7 @@ Keep the existing Android editor and preview styling. This is a workflow simplif
 
 ## 1. One filesystem workflow
 
-The main actions are **New**, **Open folder**, **Save**, and **Run**. The drawer is one column: the library, which is the app's own storage (the read-only **Examples** first, then the user's folders, what was opened from elsewhere, and the files), then a folder, then its files. A tap goes in, a part of the path at the top goes out; there is no tree. A path/location subtitle is enough where needed; do not introduce managed, linked, imported, virtual, or isolated project modes in the UI.
+The main actions are **New**, **Open folder**, and **Run**; what is typed is saved by itself (5). The drawer is one column: the library, which is the app's own storage (the read-only **Examples** first, then the user's folders, what was opened from elsewhere, and the files), then a folder, then its files. A tap goes in, a part of the path at the top goes out; there is no tree. A path/location subtitle is enough where needed; do not introduce managed, linked, imported, virtual, or isolated project modes in the UI.
 
 ShaderEditor publishes a `DocumentsProvider` root named **ShaderEditor** containing user-created folders, GLSL, assets, and other user documents. Other editors and Android's Files UI can open and edit those same files. Provider access does not expose the DB, preferences, draft journals, caches, or installed wallpaper snapshots.
 
@@ -78,15 +78,20 @@ Output inspection shows a texture from the existing frame/graph and never runs a
 
 ## 5. Saving and outside edits without storage modes
 
-**Save** means save changed files to their current locations, consistently across ShaderEditor's provider and other providers. Keep existing auto-save/save-on-run preferences; give new native folders the same configured behavior instead of another location-specific policy. Do not introduce a separate save mode just because the provider authority changes.
+**The app always saves by itself** (Anton, 2026-12-24: "Ja, immer"). There is no Save in the menu and no setting for it; what the release stored for Auto save and Save on run is not read and not changed. Changed files go to where they are:
 
-Use a small unsaved dot and concise failure feedback. Do not expose snapshot IDs, store types, or revision machinery. Retain recoverable drafts internally. Switching files must preserve drafts; opening a folder must not copy its entire contents into a hidden workspace.
+- when the app or the file is left, on Run, and when the drawer opens, in every folder;
+- in the app's own storage also after a pause in typing, 2 to 4 seconds after the last key. A write there replaces the file in one step, off the main thread. A folder of another app does not get this: its files are written in place, so a write cut short leaves half a file, and each may go over a network.
 
-Refresh visible files/dependencies on return from an external editor or explicit Refresh. Reload clean files automatically. Ask only when both the user and external storage changed the same edited file. Explain the conflict with **Reload from file** and **Keep my edits**, with **Save a copy** available for preserving both. Keeping edits is not an automatic overwrite until the user's next explicit save/confirmed save action. Preserve recoverable drafts through any choice; no automatic merge engine.
+Ctrl+S still saves at once. Undo leads back over every save. In project mode "Save" on its own is the word for the state of a running shader.
+
+Text that no save takes by itself has a small dot: in a folder that cannot be changed, in conflict, out of reach, or after a write that failed. Other text has none, since there is nothing to do. A failed write says why once, when the app is in front, and is tried again by every later save. Text typed while its file was being deleted never brings the file back by itself: it stays, with the dot and the bar of a deleted file, until **Keep my edits**. Give concise failure feedback. Do not expose snapshot IDs, store types, or revision machinery. Retain recoverable drafts internally. Switching files must preserve drafts; opening a folder must not copy its entire contents into a hidden workspace.
+
+Refresh visible files/dependencies on return from an external editor or explicit Refresh. Reload clean files automatically. Ask only when both the user and external storage changed the same edited file. Explain the conflict with **Reload from file** and **Keep my edits**, with **Save a copy** available for preserving both. **Keep my edits** writes them at once over what the bar showed: no Save follows that could be asked for. Preserve recoverable drafts through any choice; no automatic merge engine.
 
 For read-only/unavailable storage, keep editing locally and offer **Save a copy** or **Choose folder again** as appropriate. Save a copy uses the same creation/destination picker flow. It copies the selected running shader and its dependencies to a new folder; it does not silently duplicate the entire opened directory. After successful copying, switch to the copy and show its location. If there is no running shader, save the selected document; extra files require explicit selection.
 
-Handle failed writes honestly: retain unsaved files and report them, with Retry. Do not claim multi-file atomic save for all providers. The implementation may keep a draft journal and in-memory build snapshot, but those mechanisms are not a user-visible project lifecycle.
+Handle failed writes honestly: retain unsaved files, report them, and try again by itself. Do not claim multi-file atomic save for all providers. The implementation may keep a draft journal and in-memory build snapshot, but those mechanisms are not a user-visible project lifecycle.
 
 ## 6. Errors, files, and preview
 
