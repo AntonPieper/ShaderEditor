@@ -214,7 +214,7 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 			rows.add(row(level, entry));
 		}
 		if (visible.size() > shown) {
-			rows.add(more(more, shownOf, shown, visible.size()));
+			rows.add(more("", more, shownOf, shown, visible.size()));
 		}
 		return rows;
 	}
@@ -238,8 +238,9 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 	}
 
 	// The row that offers the rest of size rows; see rows.
-	static Row more(String more, String shownOf, int shown, int size) {
-		return new Row("", Row.Kind.MORE, Face.of(Row.Kind.MORE, more, null),
+	static Row more(String key, String more, String shownOf, int shown,
+			int size) {
+		return new Row(key, Row.Kind.MORE, Face.of(Row.Kind.MORE, more, null),
 				more, String.format(Locale.getDefault(), shownOf, shown,
 						size), 0, null, EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));

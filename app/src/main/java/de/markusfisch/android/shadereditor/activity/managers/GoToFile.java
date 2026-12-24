@@ -27,6 +27,7 @@ import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.FolderListing;
 import de.markusfisch.android.shadereditor.navigation.Kept;
+import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
 import de.markusfisch.android.shadereditor.navigation.Readme;
@@ -52,9 +53,13 @@ final class GoToFile {
 	private static final String QUERY = "query";
 	private static final String SHOWN = "shown";
 	private static final String KEYBOARD = "keyboard";
+	private static final String OPENED = "opened";
 	// After so many files and folders, each some 200 bytes kept, no other
 	// folder is read: 90,000 were more than a heap of 48 MB holds.
 	private static final int MOST = 50_000;
+	// So many rows of a library's other copies are shown at once, and so
+	// many more each time, so that what stands below stays near.
+	private static final int COPIES = 20;
 
 	// One reading of the folders, and the projects it holds open.
 	private static final class Walk {
@@ -93,6 +98,8 @@ final class GoToFile {
 
 	private String query = "";
 	private int shown = Reading.PAGE;
+	// How many rows are shown under each line of copies that is open.
+	private Map<String, Integer> opened = Map.of();
 	@Nullable
 	private Walk walk;
 	// To query, or to the one before it until that is answered.
@@ -214,19 +221,34 @@ final class GoToFile {
 		}
 		walk.waiting = 0;
 		for (Row mount : browser.places()) {
+			Level level = browser.level();
 			if (mount.enters() == null) {
 				++walk.waiting;
 			} else if (!searches(mount)) {
 				walk.mounts.add(mount);
 				read(walk, mount.enters().key(), mount.key() + "/",
-						Explore.isLine(mount), mount.enters().key().equals(
-								browser.level().key()));
+						Explore.isLine(mount), !mount.enters().key().equals(
+								level.key()) ? null
+								: level.path() != null ? level.path() : "");
 			}
 		}
 	}
 
-	void more() {
-		shown += Reading.PAGE;
+	/** Shows more, of a line of copies too, or opens or closes that. */
+	void more(@NonNull String key) {
+		if (key.isEmpty()) {
+			shown += Reading.PAGE;
+		} else {
+			// Another set: the one before is read off this thread.
+			opened = new HashMap<>(opened);
+			String line = Finding.line(key);
+			Integer rows = line != null ? opened.get(line) : null;
+			if (rows != null) {
+				opened.put(line, rows + COPIES);
+			} else if (opened.remove(key) == null) {
+				opened.put(key, COPIES);
+			}
+		}
 		ask();
 	}
 
@@ -278,6 +300,7 @@ final class GoToFile {
 		if (isOpen()) {
 			state.putString(QUERY, field.getText().toString());
 			state.putInt(SHOWN, shown);
+			state.putSerializable(OPENED, new HashMap<>(opened));
 			state.putBoolean(KEYBOARD,
 					SoftKeyboard.isOpenOrReturning(field));
 		}
@@ -292,7 +315,16 @@ final class GoToFile {
 		field.setText(typed);
 		field.setSelection(typed.length());
 		shown = state.getInt(SHOWN);
+		opened = opened(state);
 		SoftKeyboard.restore(field, state.getBoolean(KEYBOARD));
+	}
+
+	@SuppressWarnings("unchecked")
+	@NonNull
+	private static Map<String, Integer> opened(@NonNull Bundle state) {
+		var opened = (Map<String, Integer>) state.getSerializable(OPENED);
+		// What the app saved before an update has none.
+		return opened != null ? opened : Map.of();
 	}
 
 	private void open() {
@@ -309,6 +341,7 @@ final class GoToFile {
 		}
 		query = typed;
 		shown = Reading.PAGE;
+		opened = Map.of();
 		entered = false;
 		if (typed.isEmpty()) {
 			result = null;
@@ -348,7 +381,11 @@ final class GoToFile {
 				context.getString(R.string.nav_community),
 				context.getString(R.string.nav_show_more),
 				context.getString(R.string.nav_shown_of),
-				context.getString(R.string.nav_in_folder))));
+				context.getString(R.string.nav_in_folder),
+				shaders -> context.getResources().getQuantityString(
+						R.plurals.nav_search_copies, shaders, shaders),
+				shaders -> context.getResources().getQuantityString(
+						R.plurals.nav_search_differ, shaders, shaders))));
 		mount();
 	}
 
@@ -375,7 +412,7 @@ final class GoToFile {
 	// of its rows start with key: what the drawer read of it already, else
 	// by one walk.
 	private void read(@NonNull Walk walk, @NonNull String id,
-			@NonNull String key, boolean explore, boolean near) {
+			@NonNull String key, boolean explore, @Nullable String here) {
 		++walk.reading;
 		holds.look(id, opened -> {
 			OpenProject project = opened.project();
@@ -412,7 +449,7 @@ final class GoToFile {
 				Finding.Root root = new Finding.Root(id, key, unsaved, outside,
 						passes, wallpaper != null ? wallpaper.toString() : null,
 						item -> FolderSource.picture(looks, item), explore,
-						near);
+						here, project.noProject() == null);
 				List<OpenProject.Item> items = new ArrayList<>();
 				if (kept != null) {
 					handler.post(() -> take(walk, root, kept, null));
@@ -508,16 +545,18 @@ final class GoToFile {
 		walk.asking = true;
 		String asked = query;
 		int most = shown;
+		Map<String, Integer> open = opened;
 		List<Runnable> found = walk.found;
 		walk.found = new ArrayList<>();
 		FolderSource.LOOKS.execute(() -> {
 			for (Runnable add : found) {
 				add.run();
 			}
-			Finding.Result answer = walk.finding.find(asked, most);
+			Finding.Result answer = walk.finding.find(asked, most, open);
 			handler.post(() -> {
 				walk.asking = false;
-				boolean newest = asked.equals(query) && most == shown;
+				boolean newest = asked.equals(query) && most == shown &&
+						open.equals(opened);
 				if (walk == this.walk && newest) {
 					answered(answer);
 				}
