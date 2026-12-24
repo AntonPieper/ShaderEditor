@@ -478,7 +478,7 @@ public final class LibraryAdd {
 					files.conversion(), kept.shader(), kept.loss(), files,
 					picture);
 			Library.Created there = linked && converted.text() != null
-					? library.same(title, untitled, converted.text())
+					? library.same(title, untitled, converted)
 					: null;
 			return there != null
 					? there

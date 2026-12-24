@@ -1,8 +1,12 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
+import android.graphics.Bitmap;
 import android.os.Looper;
 
 import org.junit.Before;
@@ -123,6 +127,32 @@ public class SharedTextTest {
 		assertEquals(1, library().list().length);
 	}
 
+	@Test
+	public void aLinkOpenedAgainSeesToItsTexturesAsTheFirstTime()
+			throws Exception {
+		empty();
+		Database.getInstance(RuntimeEnvironment.getApplication())
+				.getDataSource().texture.insertTexture("grain",
+						Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888));
+		String text = "uniform sampler2D grain;\n" + MAIN;
+		ProjectPath first = added("Grain.glsl", text);
+		File[] textures = new File(library(), "textures").listFiles();
+		assertEquals(1, textures.length);
+		byte[] bytes = Files.readAllBytes(textures[0].toPath());
+
+		Files.delete(textures[0].toPath());
+		assertEquals(first, added("Grain.glsl", text));
+		assertArrayEquals(bytes, Files.readAllBytes(textures[0].toPath()));
+
+		Files.write(textures[0].toPath(), new byte[]{1});
+		assertNull(added("Grain.glsl", text));
+		assertTrue(failed, failed.contains("is another file than"));
+		assertArrayEquals(new byte[]{1},
+				Files.readAllBytes(textures[0].toPath()));
+	}
+
+	private String failed;
+
 	private void empty() throws Exception {
 		ShaderEditorApp.preferences.init(RuntimeEnvironment.getApplication());
 		for (File file : library().listFiles()) {
@@ -134,6 +164,7 @@ public class SharedTextTest {
 	private ProjectPath added(String name, String text)
 			throws InterruptedException {
 		ProjectPath[] shown = {null};
+		failed = null;
 		LibraryAdd add = new LibraryAdd(RuntimeEnvironment.getApplication(),
 				projects, Database.getInstance(
 						RuntimeEnvironment.getApplication()).getDataSource(),
@@ -152,11 +183,12 @@ public class SharedTextTest {
 
 					@Override
 					public void onFailed(String message) {
-						throw new AssertionError(message);
+						failed = message;
 					}
 				});
 		add.addShared(name, text);
-		Screens.until("the shader", () -> shown[0] != null);
+		Screens.until("the shader",
+				() -> shown[0] != null || failed != null);
 		add.destroy();
 		return shown[0];
 	}

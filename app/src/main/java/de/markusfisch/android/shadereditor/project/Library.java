@@ -505,6 +505,17 @@ public final class Library {
 				Map.of("", text), "");
 	}
 
+	// As same, and its textures are seen to as add does.
+	public Created same(String title, String untitled,
+			LibraryMove.Converted converted) {
+		Created there = same(title, untitled, converted.text());
+		if (there == null) {
+			return null;
+		}
+		String problem = dependencies(files(), converted);
+		return problem == null ? there : new Created(null, problem);
+	}
+
 	// As same, of the folder addFolder made of texts.
 	public Created sameFolder(String title, String untitled,
 			Map<String, String> texts, String entry) {
