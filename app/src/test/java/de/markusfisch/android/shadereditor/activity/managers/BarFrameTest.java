@@ -1,20 +1,28 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.animation.ValueAnimator;
 import android.graphics.Rect;
+import android.os.Bundle;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.ExtractedTextRequest;
 import android.widget.TextView;
+
+import androidx.core.view.GravityCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
+
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
 
 import org.junit.After;
 import org.junit.Before;
@@ -39,7 +47,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -68,7 +75,6 @@ public class BarFrameTest {
 		}
 	}
 
-	private static final int ROUNDS = 100;
 	private static final String LONG =
 			"a-lighthouse-in-the-storm-with-a-very-long-name-to-read.frag";
 
@@ -101,15 +107,18 @@ public class BarFrameTest {
 	public void theSheetOffersWhatTheFileCanDoAndNothingTwice() {
 		openSheet();
 		assertEquals(List.of(text(R.string.nav_rename),
-				text(R.string.nav_move), text(R.string.resolution),
-				text(R.string.nav_delete)), acts());
+				text(R.string.nav_move), text(R.string.find),
+				text(R.string.go_to), text(R.string.add_uniform),
+				text(R.string.resolution), text(R.string.nav_delete)),
+				acts());
 		assertTrue(view(R.id.sheet_share).isShown());
 		close();
 		open("notes.md");
 		openSheet();
 		assertEquals(List.of(text(R.string.nav_rename),
-				text(R.string.nav_move), text(R.string.resolution),
-				text(R.string.nav_delete)), acts());
+				text(R.string.nav_move), text(R.string.find),
+				text(R.string.resolution), text(R.string.nav_delete)),
+				acts());
 		assertEquals(View.GONE, view(R.id.sheet_wallpaper).getVisibility());
 	}
 
@@ -134,14 +143,14 @@ public class BarFrameTest {
 		openSheet();
 		assertEquals("other.frag", name(R.id.sheet_name));
 		ViewGroup seen = (ViewGroup) view(R.id.sheet_seen);
-		until(() -> seen.getChildCount() > 0);
+		until("what was opened", () -> seen.getChildCount() > 0);
 		for (int i = 0; i < seen.getChildCount(); ++i) {
 			assertFalse("other.frag".equals(String.valueOf(((TextView)
 					seen.getChildAt(i).findViewById(R.id.seen_name))
 					.getText())));
 		}
 		seen.getChildAt(0).performClick();
-		until(() -> "plain.frag".equals(name(R.id.bar_name)));
+		until("plain.frag", () -> "plain.frag".equals(name(R.id.bar_name)));
 		settle();
 		assertFalse(sheet().isOpen());
 	}
@@ -437,6 +446,142 @@ public class BarFrameTest {
 				view(R.id.bar_state).getContentDescription()));
 	}
 
+	// With a keyboard of its own the code had the focus as the sheet opened.
+	@Test
+	public void noKeyReachesTheCodeUnderTheSheet() {
+		CodeView code = editor().findableCode();
+		caret(code, 5);
+		code.requestFocus();
+		settle();
+		openSheet();
+		String before = editor().getText();
+		press(KeyEvent.KEYCODE_X, 0);
+		press(KeyEvent.KEYCODE_F, KeyEvent.META_CTRL_ON);
+		assertEquals(before, editor().getText());
+		assertFalse(findsIn());
+		close();
+		assertTrue(code.isFocused());
+		press(KeyEvent.KEYCODE_X, 0);
+		assertFalse(before.equals(editor().getText()));
+	}
+
+	// The sheet closing over the shader alone does not give the code back.
+	@Test
+	public void norInFullScreenOnceTheSheetIsClosed() {
+		CodeView code = editor().findableCode();
+		caret(code, 5);
+		code.requestFocus();
+		settle();
+		view(R.id.bar_code).performClick();
+		settle();
+		openSheet();
+		close();
+		String before = editor().getText();
+		press(KeyEvent.KEYCODE_X, 0);
+		assertEquals(before, editor().getText());
+		view(R.id.bar_code).performClick();
+		settle();
+		assertTrue(code.isFocused());
+	}
+
+	@Test
+	public void aTurnInFullScreenKeepsTheBar() {
+		int top = view(R.id.shader_sheet).getTop();
+		int room = view(R.id.bar_room).getHeight();
+		view(R.id.bar_code).performClick();
+		settle();
+		turn();
+		assertTrue(fullScreen().isActive());
+		assertEquals(top, view(R.id.shader_sheet).getTop());
+		assertEquals(room, view(R.id.bar_room).getHeight());
+	}
+
+	// The views keep what the sheet was, its view model goes.
+	@Test
+	public void afterTheEndOfTheProcessTheSheetIsClosed() {
+		openSheet();
+		Bundle state = new Bundle();
+		screen.pause().stop().saveInstanceState(state).destroy();
+		screen = screens.build(MainActivity.class);
+		screen.setup(state);
+		Screens.awaitFirstFile(screen);
+		settle();
+		assertFalse(sheet().isOpen());
+		assertEquals(closedTop(), view(R.id.shader_sheet).getTop());
+	}
+
+	@Test
+	public void whatOpensOverTheCodeFromFullScreenIsSeen() {
+		view(R.id.bar_code).performClick();
+		settle();
+		openSheet();
+		view(R.id.sheet_folder).performClick();
+		settle();
+		assertTrue(view(R.id.main_layout).isShown());
+		drawer().closeDrawer(GravityCompat.START, false);
+		settle();
+		for (int title : new int[]{R.string.resolution, R.string.find}) {
+			view(R.id.bar_code).performClick();
+			settle();
+			assertTrue(fullScreen().isActive());
+			openSheet();
+			view(R.id.sheet_more).performClick();
+			act(title).performClick();
+			settle();
+			assertFalse(fullScreen().isActive());
+			if (title == R.string.find) {
+				assertTrue(findsIn());
+				assertTrue(view(R.id.find_bar).hasFocus());
+			} else {
+				assertOneFoot(R.id.passes_pause);
+				back();
+			}
+		}
+	}
+
+	@Test
+	public void backClosesTheSheetAndNotTheDrawerUnderIt() {
+		// The slide needs drawn frames, which there are none of here.
+		drawer().openDrawer(GravityCompat.START, false);
+		settle();
+		assertTrue(drawer().isDrawerOpen(GravityCompat.START));
+		openSheet();
+		back();
+		assertFalse(sheet().isOpen());
+	}
+
+	// A docked keyboard leaves the tools no room there.
+	@Test
+	@Config(qualifiers = "w640dp-h360dp-land")
+	public void inLandscapeTheListHasWhatTheToolsHave() {
+		openSheet();
+		assertTrue(acts().containsAll(List.of(text(R.string.find),
+				text(R.string.go_to), text(R.string.add_uniform))));
+		view(R.id.sheet_more).performClick();
+		act(R.string.find).performClick();
+		settle();
+		assertTrue(findsIn());
+	}
+
+	private boolean findsIn() {
+		View find = view(R.id.find_bar);
+		return find != null && find.isShown();
+	}
+
+	private DrawerLayout drawer() {
+		return screen.get().findViewById(R.id.drawer_layout);
+	}
+
+	private void press(int key, int meta) {
+		long now = SystemClock.uptimeMillis();
+		for (int action : new int[]{KeyEvent.ACTION_DOWN,
+				KeyEvent.ACTION_UP}) {
+			screen.get().dispatchKeyEvent(new KeyEvent(now, now, action, key,
+					0, meta));
+		}
+		settle();
+	}
+
 	private void assertApart() {
 		open(LONG);
 		fails(Severity.ERROR, 3, 4, 5, 6, 7);
@@ -538,7 +683,7 @@ public class BarFrameTest {
 	private int closedTop() {
 		View sheet = view(R.id.shader_sheet);
 		return ((View) sheet.getParent()).getHeight() -
-				com.google.android.material.bottomsheet.BottomSheetBehavior
+				BottomSheetBehavior
 						.from(sheet).getPeekHeight();
 	}
 
@@ -612,7 +757,7 @@ public class BarFrameTest {
 		NavigationDrawer drawer = field(library, "drawer");
 		ProjectPath path = ProjectPath.parse(name).value();
 		drawer.openFile(files.key(), path, null);
-		until(() -> path.equals(files.file().getPath()));
+		until("the file opened", () -> path.equals(files.file().getPath()));
 		settle();
 	}
 
@@ -626,7 +771,7 @@ public class BarFrameTest {
 				"files");
 		ProjectPath path = ProjectPath.parse(name).value();
 		files.open(files.key(), path, false);
-		until(() -> path.equals(files.file().getPath()));
+		until("the file opened", () -> path.equals(files.file().getPath()));
 		settle();
 	}
 
@@ -641,13 +786,6 @@ public class BarFrameTest {
 			Shadows.shadowOf(Looper.getMainLooper())
 					.idleFor(Duration.ofMillis(60));
 		}
-	}
-
-	private static void until(BooleanSupplier done) {
-		for (int i = 0; i < ROUNDS && !done.getAsBoolean(); ++i) {
-			round();
-		}
-		assertTrue(done.getAsBoolean());
 	}
 
 	private static void round() {

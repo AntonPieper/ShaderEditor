@@ -105,4 +105,9 @@ public interface Frame extends PassesSheet.Line {
 
 	@NonNull
 	FullScreen fullScreen();
+
+	/** Whether the code is in sight and gets the keys. */
+	default boolean isCodeInFront() {
+		return !fullScreen().isActive();
+	}
 }

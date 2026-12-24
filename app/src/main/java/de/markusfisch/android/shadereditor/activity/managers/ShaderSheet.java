@@ -40,6 +40,9 @@ final class ShaderSheet {
 		/** It began to open, or is closed again. */
 		void onOpen(boolean open);
 
+		/** It comes in front of the code, or gives way to it. */
+		void onFront(boolean sheet);
+
 		/** It is open so far, 0 to 1. */
 		void onPulled(float part);
 
@@ -69,7 +72,6 @@ final class ShaderSheet {
 	private final View close;
 	private final TextView name;
 	private final TextView line;
-	private final View code;
 	private final View over;
 	private final SheetContent content;
 	private final boolean sideways;
@@ -93,11 +95,11 @@ final class ShaderSheet {
 		this.host = host;
 		kept = new ViewModelProvider(activity).get(Kept.class);
 		ViewGroup screen = activity.findViewById(R.id.main_coordinator);
-		code = activity.findViewById(R.id.main_layout);
 		over = new View(activity);
 		over.setId(R.id.sheet_shader);
 		over.setVisibility(View.GONE);
-		int at = screen.indexOfChild(code) + 1;
+		int at = screen.indexOfChild(
+				activity.findViewById(R.id.main_layout)) + 1;
 		screen.addView(over, at, new ViewGroup.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT,
 				ViewGroup.LayoutParams.MATCH_PARENT));
@@ -160,14 +162,14 @@ final class ShaderSheet {
 			limitHeight();
 			return insets;
 		});
-		activity.getOnBackPressedDispatcher().addCallback(activity, back);
 		showList(kept.list, false);
 		blockWhenClosed();
 	}
 
 	/**
-	 * After a turn it is open again. Once Android gave the views what they
-	 * keep: the behaviour closes there a sheet that was on its way.
+	 * After a turn it is open again, after the end of the process closed.
+	 * Once Android gave the views what they keep: the behaviour closes
+	 * there a sheet that was on its way, and opens one that was open.
 	 */
 	void restore() {
 		if (kept.open) {
@@ -175,7 +177,14 @@ final class ShaderSheet {
 			behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
 			opened(true);
 			blockWhenClosed();
+		} else {
+			behavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
 		}
+	}
+
+	/** Register Back after what the sheet lies over, which it asks first. */
+	void registerBack() {
+		activity.getOnBackPressedDispatcher().addCallback(activity, back);
 	}
 
 	@NonNull
@@ -270,10 +279,14 @@ final class ShaderSheet {
 		}
 		if (opens) {
 			opened(true);
+		} else {
+			host.onFront(false);
 		}
 		if (!CodeLayer.animates(sheet) && sheet.isLaidOut()) {
-			int top = opens ? behavior.getExpandedOffset() : ((View) sheet.getParent()).getHeight() -
-					behavior.getPeekHeight();
+			int top = opens
+					? behavior.getExpandedOffset()
+					: ((View) sheet.getParent()).getHeight() -
+							behavior.getPeekHeight();
 			ViewCompat.offsetTopAndBottom(sheet, top - sheet.getTop());
 			lay(opens ? 1 : 0);
 		}
@@ -312,6 +325,7 @@ final class ShaderSheet {
 	private void opened(boolean opened) {
 		kept.open = opened;
 		back.setEnabled(opened);
+		host.onFront(opened);
 		if (open == opened) {
 			return;
 		}
@@ -320,10 +334,6 @@ final class ShaderSheet {
 			showList(false, false);
 		}
 		over.setVisibility(opened ? View.VISIBLE : View.GONE);
-		// The code under it is neither read out nor reached by keys.
-		code.setImportantForAccessibility(opened
-				? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-				: View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
 		host.onOpen(opened);
 	}
 

@@ -14,8 +14,10 @@ import de.markusfisch.android.shadereditor.widget.ControlPanel;
  */
 interface FullScreenBar {
 	/** What leads out, to the controls, and to the first error. */
-	void setActions(@NonNull Runnable leave, @NonNull Runnable adjust,
-			@NonNull Runnable showError);
+	default void setActions(@NonNull Runnable leave, @NonNull Runnable adjust,
+			@NonNull Runnable showError) {
+		// The frame's own bar leads there already.
+	}
 
 	/** What goes while the picture is alone; found anew, as it moves. */
 	@NonNull
@@ -31,7 +33,9 @@ interface FullScreenBar {
 	View adjust();
 
 	/** Stand clear of Android's bars and a cutout. */
-	void place();
+	default void place() {
+		// The frame's own does always.
+	}
 
 	/** Be there or not, with the words on how to call it or without. */
 	void show(boolean shown, boolean hint);
@@ -40,7 +44,9 @@ interface FullScreenBar {
 	void end();
 
 	/** Say the rate, or what failed where that is not null. */
-	void say(@Nullable CharSequence rate, @Nullable String failed);
+	default void say(@Nullable CharSequence rate, @Nullable String failed) {
+		// The frame's own line and state do.
+	}
 
 	/** Close what the bar opened over the picture; whether there was any. */
 	boolean closeOver();

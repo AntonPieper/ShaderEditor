@@ -62,7 +62,8 @@ final class BarFoot implements FullScreenBar {
 
 	BarFoot(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editorFragment, @NonNull ShaderSheet sheet,
-			@NonNull CodeLayer codeLayer, @NonNull Runnable tapState, @NonNull Runnable tapAdjust) {
+			@NonNull CodeLayer codeLayer, @NonNull Runnable tapState,
+			@NonNull Runnable tapAdjust) {
 		this.activity = activity;
 		this.editorFragment = editorFragment;
 		this.sheet = sheet;
@@ -192,7 +193,7 @@ final class BarFoot implements FullScreenBar {
 		boolean keyboard = SoftKeyboard.takesRoom(layout);
 		boolean code = editorFragment.isCodeShown() && !covered() && !finds();
 		boolean typing = code && (keyboard ||
-				hardwareKeys() && editorFragment.hasCodeFocus());
+				hardwareKeys() && codeLayer.hasFocus());
 		set(tools, typing && !aside);
 		set(room, !keyboard && !finds());
 		sheet.setShown(alone
@@ -298,12 +299,6 @@ final class BarFoot implements FullScreenBar {
 		return true;
 	}
 
-	@Override
-	public void setActions(@NonNull Runnable leave, @NonNull Runnable adjusts,
-			@NonNull Runnable showError) {
-		// The switch, Adjust and the state lead there already.
-	}
-
 	@NonNull
 	@Override
 	public View screen() {
@@ -328,11 +323,6 @@ final class BarFoot implements FullScreenBar {
 	}
 
 	@Override
-	public void place() {
-		// It stands where it always does.
-	}
-
-	@Override
 	public void show(boolean shown, boolean hint) {
 		shownAlone = shown;
 		hinted = hint;
@@ -343,11 +333,6 @@ final class BarFoot implements FullScreenBar {
 	public void end() {
 		shownAlone = false;
 		update();
-	}
-
-	@Override
-	public void say(@Nullable CharSequence rate, @Nullable String failed) {
-		// The bar's own second line and its state do.
 	}
 
 	@Override
