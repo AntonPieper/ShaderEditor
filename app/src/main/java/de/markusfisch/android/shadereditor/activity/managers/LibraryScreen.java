@@ -468,6 +468,7 @@ public final class LibraryScreen implements ShaderScreen {
 										given.run();
 										return;
 									}
+									runs(picture);
 									shaderViewManager.setSpeed(speed);
 									// What another folder showed never stays when this fails.
 									shaderViewManager.setPlan(
@@ -1558,6 +1559,11 @@ public final class LibraryScreen implements ShaderScreen {
 			files.onDiagnostics(List.of());
 		}
 		editorFragment.clearError();
+	}
+
+	// The run's answer is made before the sheet is.
+	private void runs(@NonNull Object picture) {
+		passes.runs(picture);
 	}
 
 	// ▶ goes wherever it stands.
