@@ -6,6 +6,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.LifecycleOwner;
 
+import java.util.concurrent.Executor;
+
 import de.markusfisch.android.shadereditor.hardware.CameraListener;
 import de.markusfisch.android.shadereditor.hardware.Loudspeaker;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
@@ -55,6 +57,17 @@ public interface EngineHost {
 
 	@Nullable
 	LifecycleOwner cameraOwner();
+
+	// How wide the picture a shader leaves is, see ThumbnailCut.
+	default int thumbnailWidth() {
+		return ThumbnailCut.WIDTH;
+	}
+
+	// Encodes the pictures taken of a running shader, off the GL thread.
+	@NonNull
+	default Executor thumbnailEncoder() {
+		return Runnable::run;
+	}
 
 	// How the screen is turned, a Surface.ROTATION_*.
 	default int screenTurn() {

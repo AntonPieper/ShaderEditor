@@ -577,7 +577,15 @@ public final class ShaderTree {
 	 * says, in one pass; places not compiled too (LANGUAGE.md 9.7).
 	 */
 	public List<Reference> references(String word) {
-		int symbol = symbols.of(word, 0, word.length());
+		return references(Set.of(word));
+	}
+
+	/** Every place one of words is written, still in one pass for all. */
+	public List<Reference> references(Set<String> words) {
+		BitSet wanted = new BitSet();
+		for (String word : words) {
+			wanted.set(symbols.of(word, 0, word.length()));
+		}
 		List<Reference> found = new ArrayList<>();
 		BitSet[] told = new BitSet[pieces.length];
 		for (int k = 0; k < pieces.length; ++k) {
@@ -586,7 +594,7 @@ public final class ShaderTree {
 		for (int k = 0; k < pieces.length; ++k) {
 			Piece piece = pieces[k];
 			for (int i = 0; i < piece.tokens.size; ++i) {
-				if (piece.tokens.symbol[i] != symbol) {
+				if (!wanted.get(piece.tokens.symbol[i])) {
 					continue;
 				}
 				int at = piece.tokens.via[i] >= 0 ? piece.tokens.via[i]
@@ -603,8 +611,9 @@ public final class ShaderTree {
 				int[] written = piece.uses[i + 1] >= 0
 						? new int[]{k, piece.uses[i + 1], 0}
 						: text(pieces, -1 - piece.uses[i + 1], piece.uses[i + 2], k, at);
-				if (written == null ||
-						pieces[written[0]].raw.symbol[written[1]] != symbol) {
+				int symbol = written == null ? 0
+						: pieces[written[0]].raw.symbol[written[1]];
+				if (written == null || !wanted.get(symbol)) {
 					continue;
 				}
 				boolean used = (as & Preprocessor.GUESS) != 0 || written[2] != 0;
@@ -624,7 +633,7 @@ public final class ShaderTree {
 				directive = !raw.is(r, RawTokens.LINE_START) ? directive
 						: raw.symbol[r] == Words.HASH && r + 1 < raw.size
 						? raw.symbol[r + 1] : -1;
-				if (raw.symbol[r] != symbol || !isName(raw, r) || told[k].get(r)) {
+				if (!wanted.get(raw.symbol[r]) || !isName(raw, r) || told[k].get(r)) {
 					continue;
 				}
 				// A #define or #undef line's name, or the text of a

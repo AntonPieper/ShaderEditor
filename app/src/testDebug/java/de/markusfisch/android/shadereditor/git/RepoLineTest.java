@@ -6,23 +6,33 @@ import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
+import android.graphics.Rect;
 import android.os.Looper;
 import android.text.Layout;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.transport.URIish;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowPausedLooper;
 
+import java.io.File;
+import java.nio.file.Files;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -37,6 +47,9 @@ import de.markusfisch.android.shadereditor.project.Projects;
 public class RepoLineTest {
 	@Rule
 	public final Screens screens = new Screens();
+
+	@Rule
+	public final TemporaryFolder temporary = new TemporaryFolder();
 
 	private boolean opened;
 
@@ -55,13 +68,7 @@ public class RepoLineTest {
 			library.project().close();
 			opened = true;
 		});
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				shadowOf(Looper.getMainLooper());
-		while (!opened) {
-			main.poll(20_000);
-			assertFalse("nothing comes any more", main.isIdle());
-			main.runOneTask();
-		}
+		until(() -> opened);
 		View drawer = LayoutInflater.from(activity)
 				.inflate(R.layout.navigation_drawer, null);
 		TextView line = drawer.findViewById(R.id.navigation_subtitle);
@@ -69,7 +76,8 @@ public class RepoLineTest {
 		RepoLines.put("sky", "https://github.com/AntonPieper/pocket-shaders");
 		Listing listing = git.decorate(Level.folder(projects.libraryKey(),
 				"sky"), new Listing("sky", null, false, false,
-				Listing.Bar.NEW, null, List.of(), null), line);
+				Listing.Bar.NEW, null, List.of(), null), line,
+				drawer.findViewById(R.id.navigation_line_action));
 		line.setText(listing.subtitle());
 		int width = Math.round(280 * activity.getResources()
 				.getDisplayMetrics().density);
@@ -87,5 +95,154 @@ public class RepoLineTest {
 		}
 		assertEquals(line.getText().length(), shown.getLineEnd(last));
 		assertTrue(line.getText().toString().endsWith("pocket-shaders"));
+	}
+
+	// What is to be done stands beside the address, or under it where there
+	// is no room, and what comes does not move the list.
+	@Test
+	@Config(qualifiers = "w360dp-h640dp-xhdpi")
+	public void theLineSaysWhatIsToBeDone() throws Exception {
+		theLineSaysWhatIsToBeDone("github.com/anna/sea", true);
+	}
+
+	@Test
+	@Config(qualifiers = "w360dp-h640dp-xhdpi")
+	public void underALongAddressItsRoomIsKeptToo() throws Exception {
+		theLineSaysWhatIsToBeDone("github.com/AntonPieper/pocket-shaders",
+				false);
+	}
+
+	private void theLineSaysWhatIsToBeDone(String address, boolean beside)
+			throws Exception {
+		// What was counted is kept by the process, so each has its own.
+		String name = address.substring(address.lastIndexOf('/') + 1);
+		var controller = screens.build(AppCompatActivity.class);
+		controller.get().setTheme(R.style.Theme_ShaderEditor);
+		AppCompatActivity activity = controller.setup().get();
+		Projects projects = new Projects(activity);
+		int[] relisted = {0};
+		DrawerGit git = DrawerGit.attach(activity,
+				new ProjectHolds(new ProjectHolds.Shared(projects, 0)),
+				new GitDrawer.Host() {
+					@Override
+					public void goTo(Level level) {
+					}
+
+					@Override
+					public void relist() {
+						++relisted[0];
+					}
+
+					@Override
+					public void readAgain() {
+					}
+				});
+		ChangesTest.home(temporary.newFolder("home"));
+		opened = false;
+		projects.openLibrary(library -> {
+			library.project().close();
+			opened = true;
+		});
+		until(() -> opened);
+		File here = new File(git.library, name);
+		Repo.delete(here);
+		String url = "https://" + address;
+		try (Git repository = Git.init().setDirectory(here).call()) {
+			repository.remoteAdd().setName("origin")
+					.setUri(new URIish(url)).call();
+		}
+		Files.writeString(new File(here, "a.frag").toPath(), "a");
+		Files.writeString(new File(here, "b.frag").toPath(), "b");
+		Changes.commit(here, Changes.look(here, Set.of()).files(), "First",
+				new Changes.Author("anna", "anna@example.org"));
+		Files.writeString(new File(here, "a.frag").toPath(), "other");
+
+		View drawer = LayoutInflater.from(activity)
+				.inflate(R.layout.navigation_drawer, null);
+		TextView line = drawer.findViewById(R.id.navigation_subtitle);
+		TextView action = drawer.findViewById(R.id.navigation_line_action);
+		// As in the library, which can be written.
+		drawer.findViewById(R.id.navigation_read_only)
+				.setVisibility(View.GONE);
+		line.setText(address);
+		RepoLines.put(name, url);
+		Level level = Level.folder(projects.libraryKey(), name);
+		Listing empty = new Listing(name, null, false, false,
+				Listing.Bar.NEW, null, List.of(), null);
+		git.decorate(level, empty, line, action);
+		assertEquals("its room is kept", View.INVISIBLE,
+				action.getVisibility());
+		int room = roomOf(action, drawer, activity);
+		// It does not wait for the projects.
+		CountDownLatch wait = new CountDownLatch(1);
+		projects.onLibrary(files -> {
+			try {
+				wait.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+			return null;
+		}, problem -> null, done -> {
+		});
+		until(() -> relisted[0] > 0);
+		wait.countDown();
+		assertEquals(address,
+				git.decorate(level, empty, line, action).subtitle());
+		assertEquals(View.VISIBLE, action.getVisibility());
+		assertEquals("Commit 1 file", action.getText().toString());
+
+		assertEquals("the list moves", room, roomOf(action, drawer, activity));
+		assertEquals(beside, bottomOf(line, drawer, activity) >
+				topOf(action, drawer) + action.getPaddingTop());
+
+		Files.writeString(new File(here, "a.frag").toPath(), "a");
+		int before = relisted[0];
+		git.decorate(level, empty, line, action);
+		until(() -> relisted[0] > before);
+		assertEquals(address,
+				git.decorate(level, empty, line, action).subtitle());
+		assertEquals("Repository, " + address + ", 1 commit not pushed",
+				line.getContentDescription());
+		assertEquals("1 commit not pushed", action.getText().toString());
+		assertFalse(action.isClickable());
+		assertEquals("the list moves", room, roomOf(action, drawer, activity));
+
+		git.decorate(Level.TOP, empty, line, action);
+		assertEquals(View.GONE, action.getVisibility());
+	}
+
+	private static int bottomOf(View view, View drawer,
+			AppCompatActivity activity) {
+		int width = activity.getResources().getDimensionPixelSize(
+				R.dimen.se_drawer_max_width);
+		drawer.measure(View.MeasureSpec.makeMeasureSpec(width,
+						View.MeasureSpec.EXACTLY),
+				View.MeasureSpec.makeMeasureSpec(width * 2,
+						View.MeasureSpec.EXACTLY));
+		drawer.layout(0, 0, width, width * 2);
+		return topOf(view, drawer) + view.getHeight();
+	}
+
+	// How high the address and what is to be done are together.
+	private static int roomOf(View action, View drawer,
+			AppCompatActivity activity) {
+		View both = (View) action.getParent();
+		return bottomOf(both, drawer, activity) - topOf(both, drawer);
+	}
+
+	private static int topOf(View view, View drawer) {
+		Rect at = new Rect();
+		((ViewGroup) drawer).offsetDescendantRectToMyCoords(view, at);
+		return at.top;
+	}
+
+	private static void until(BooleanSupplier happened) {
+		ShadowPausedLooper main = (ShadowPausedLooper)
+				shadowOf(Looper.getMainLooper());
+		while (!happened.getAsBoolean()) {
+			main.poll(20_000);
+			assertFalse("nothing comes any more", main.isIdle());
+			main.runOneTask();
+		}
 	}
 }

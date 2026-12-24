@@ -47,6 +47,9 @@ final class FolderActions {
 		/** Show the New sheet for folder of key. */
 		void showNew(@NonNull String key, @NonNull ProjectPath folder);
 
+		/** Choose what to share of folder of key. */
+		void share(@NonNull String key, @NonNull ProjectPath folder);
+
 		/** The folder that holds path changed. */
 		void changed(@NonNull String key, @NonNull ProjectPath path);
 
@@ -112,6 +115,7 @@ final class FolderActions {
 				host.open(key, path);
 			}
 			case NEW_HERE -> host.showNew(key, path);
+			case SHARE -> host.share(key, path);
 			case DUPLICATE -> duplicate(key, project, path,
 					source.namesBeside(path));
 			case RENAME -> rename(key, project, path,
@@ -453,7 +457,8 @@ final class FolderActions {
 		OpenProject.Readers told;
 		// More than is looked through before a deletion goes ahead.
 		boolean beyond;
-		boolean undoable;
+		// Null until it is known.
+		Boolean undoable;
 		// Only asked while the app is the wallpaper.
 		final boolean wallpapers =
 				ShaderWallpaperService.isActive(activity);
@@ -521,6 +526,7 @@ final class FolderActions {
 	// The menu's, and the one of what was chosen last.
 	private Reading reading;
 	private Reading chosen;
+	private boolean destroyed;
 
 	// Only what was asked last is acted on.
 	private void last(@Nullable Reading next) {
@@ -532,6 +538,7 @@ final class FolderActions {
 
 	/** End what is being read, as the screen goes. */
 	void destroy() {
+		destroyed = true;
 		menuClosed();
 		last(null);
 	}
@@ -605,15 +612,12 @@ final class FolderActions {
 
 	// Asks at once. Who uses it and the wallpaper are told in the same
 	// dialog as they are known. What Undo cannot bring back is deleted
-	// only once that was told, or that it is not known.
+	// only once all that was told, or that who uses it is not known.
 	private void question(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull String name, boolean folder,
 			@NonNull Uses uses) {
 		Reading asked = take(project, path);
 		boolean library = holds.projects().isLibrary(key);
-		String start = folder
-				? activity.getString(R.string.nav_delete_folder)
-				: null;
 		AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
 				.setTitle(activity.getString(R.string.delete_shader_title,
 						name))
@@ -624,7 +628,7 @@ final class FolderActions {
 							if (moved instanceof OpenProject.Deleted deleted &&
 									deleted.undo() != null) {
 								offer(R.string.nav_deleted, null, key,
-										deleted.undo());
+										project, deleted.undo());
 							}
 							answered(key, path, moved,
 									R.string.nav_cannot_delete);
@@ -661,14 +665,20 @@ final class FolderActions {
 				told = join(activity.getString(
 						R.string.delete_is_wallpaper), told);
 			}
-			if (start != null) {
-				told = join(start, told);
+			if (Boolean.FALSE.equals(asked.undoable)) {
+				told = join(activity.getString(
+						R.string.nav_delete_no_undo), told);
+			}
+			if (folder) {
+				told = join(activity.getString(
+						R.string.nav_delete_folder), told);
 			}
 			if (message != null && !TextUtils.equals(message.getText(),
 					told)) {
 				dialog.setMessage(told);
 			}
-			delete.setEnabled(asked.undoable || used != null);
+			delete.setEnabled(asked.undoable != null &&
+					(asked.undoable || used != null));
 		});
 		if (early && message != null) {
 			// What comes now is said once.
@@ -677,32 +687,48 @@ final class FolderActions {
 		}
 	}
 
-	// The message alone holds the file: once it goes, so does Undo.
+	// Once the message goes, so does Undo.
 	private void offer(int message, @Nullable String reason,
-			@NonNull String key, @NonNull OpenProject.Undo undo) {
-		host.tell(activity.getString(message, undo.path().getFileName(),
-				reason), () -> putBack(key, undo), null);
+			@NonNull String key, @NonNull OpenProject project,
+			@NonNull OpenProject.Undo undo) {
+		holds.offer(new ProjectHolds.Offer(key, project, undo,
+				activity.getString(message, undo.path().getFileName(),
+						reason)));
 	}
 
-	// The project may have been closed since, with the file it showed.
-	private void putBack(@NonNull String key,
-			@NonNull OpenProject.Undo undo) {
-		holds.look(key, opened -> {
-			OpenProject project = opened.project();
-			if (project == null) {
-				offer(R.string.nav_not_put_back, opened.problem(), key, undo);
-				return;
+	/** Tell what can be undone, also what the screen before offered. */
+	void sayOffered() {
+		ProjectHolds.Offer offer = holds.offered();
+		if (offer == null || destroyed) {
+			return;
+		}
+		host.tell(offer.said(), () -> {
+			if (holds.take(offer)) {
+				putBack(offer);
 			}
-			project.restore(undo, moved -> {
-				if (moved instanceof OpenProject.Refused refused) {
-					offer(R.string.nav_not_put_back, refused.reason(), key,
-							undo);
-				} else if (undo.shown()) {
-					host.show(key, undo.path());
+		}, () -> {
+			// A message that goes with its screen ends nothing.
+			if (!destroyed) {
+				holds.end(offer);
+			}
+		});
+	}
+
+	private void putBack(@NonNull ProjectHolds.Offer offer) {
+		OpenProject.Undo undo = offer.undo();
+		offer.project().restore(undo, moved -> {
+			ProjectPath at = undo.path();
+			if (moved instanceof OpenProject.Refused refused) {
+				offer(R.string.nav_not_put_back, refused.reason(),
+						offer.key(), offer.project(), undo);
+			} else {
+				at = ((OpenProject.Restored) moved).path();
+				if (undo.shown() != null && at.equals(undo.path())) {
+					host.show(offer.key(), undo.shown());
 				}
-				host.changed(key, undo.path());
-				holds.release(project);
-			});
+			}
+			host.changed(offer.key(), at);
+			holds.release(offer.project());
 		});
 	}
 

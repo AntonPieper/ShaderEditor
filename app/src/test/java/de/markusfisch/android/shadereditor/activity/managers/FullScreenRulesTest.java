@@ -142,6 +142,27 @@ public class FullScreenRulesTest {
 		assertTrue(bar.isShown());
 	}
 
+	@Test
+	public void itStandsAsideForTheControlsAndIsBackAfterThem() {
+		var bar = entered(false);
+		bar.setAside(true);
+		assertFalse(bar.isShown());
+		assertFalse(bar.hasHint());
+		// An error comes all the same.
+		bar.setErrors(1);
+		assertTrue(bar.isShown());
+		bar.setErrors(0);
+		bar.setAside(false);
+		assertTrue(bar.isShown());
+		assertTrue(bar.hasHint());
+
+		// Not after a touch on the picture, as ever.
+		bar.setAside(true);
+		tap(bar);
+		bar.setAside(false);
+		assertFalse(bar.isShown());
+	}
+
 	private static FullScreenRules.Bar entered(boolean learned) {
 		var bar = new FullScreenRules.Bar();
 		bar.enter(learned);
