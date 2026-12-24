@@ -114,7 +114,7 @@ the other passes see the last run. In a pass that runs several times, `frame`
 counts the runs, so declare it `uniform highp int frame;`, or it may wrap
 after seconds. A build draws at most 256 runs in a frame.
 
-`#pragma se pass tiles="busy.frag"` draws a pass only where it is needed:
+`#pragma se pass where="busy.frag"` draws a pass only where it is needed:
 each pixel of the small pass `busy.frag` stands for one tile, which is drawn
 where its red is not 0 and keeps its picture elsewhere, so a world that rests
 costs little. `#pragma se pass size="life.frag" scale=0.0625` in `busy.frag`

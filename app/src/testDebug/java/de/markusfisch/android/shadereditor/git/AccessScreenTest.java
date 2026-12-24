@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.git;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -43,7 +44,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -97,7 +97,7 @@ public class AccessScreenTest {
 			library.project().close();
 			opened = true;
 		});
-		until(() -> opened);
+		until("the library", () -> opened);
 	}
 
 	@After
@@ -115,7 +115,7 @@ public class AccessScreenTest {
 			assertEquals(View.GONE, dialog().getButton(
 					AlertDialog.BUTTON_NEUTRAL).getVisibility());
 			confirm().performClick();
-			until(() -> find(R.id.git_key) != null);
+			until("the key asked for", () -> find(R.id.git_key) != null);
 			assertEquals(View.GONE,
 					find(R.id.git_key_problem).getVisibility());
 
@@ -123,7 +123,7 @@ public class AccessScreenTest {
 			first.destroy();
 			assertFalse(dialog().isShowing());
 			DrawerGit git = attach(activity, projects);
-			until(() -> dialog().isShowing());
+			until("the dialog shown again", () -> dialog().isShowing());
 			PhoneKey key = PhoneKey.of(Address.of(url).repository());
 			find(R.id.git_key_copy).performClick();
 			assertEquals(key.line(), activity.getSystemService(
@@ -135,21 +135,21 @@ public class AccessScreenTest {
 
 			// Back to what was typed, then on without having added the key.
 			dialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
-			until(() -> find(R.id.git_address) != null &&
+			until("the address with OK enabled", () -> find(R.id.git_address) != null &&
 					confirm().isEnabled());
 			assertEquals(url, this.<TextView>find(R.id.git_address)
 					.getText().toString());
 			confirm().performClick();
-			until(() -> message().contains("SHA256:"));
+			until("the host's key shown", () -> message().contains("SHA256:"));
 			assertTrue(message(), message().contains("ECDSA"));
 			confirm().performClick();
-			until(() -> find(R.id.git_key) != null);
+			until("the key asked for", () -> find(R.id.git_key) != null);
 			assertEquals(View.VISIBLE,
 					find(R.id.git_key_problem).getVisibility());
 
 			server.allow(key);
 			confirm().performClick();
-			until(() -> shown != null);
+			until("the clone shown", () -> shown != null);
 			assertEquals("sky", shown.path());
 			assertTrue(new File(git.library, "sky/.git").isDirectory());
 			assertFalse(dialog().isShowing());
@@ -164,9 +164,9 @@ public class AccessScreenTest {
 			server.allow(PhoneKey.of(Address.of(url).repository()));
 			type(url);
 			confirm().performClick();
-			until(() -> message().contains("SHA256:"));
+			until("the host's key shown", () -> message().contains("SHA256:"));
 			confirm().performClick();
-			until(() -> find(R.id.git_key) != null || find(R.id.git_address)
+			until("the key or the address asked for", () -> find(R.id.git_key) != null || find(R.id.git_address)
 					!= null);
 			assertEquals(activity.getString(R.string.git_no_repository_key,
 					"127.0.0.1"), this.<TextView>find(R.id.git_key_problem)
@@ -192,7 +192,7 @@ public class AccessScreenTest {
 					new File(served, "gone.git")));
 			first.pull.start("sky");
 			String pulling = activity.getString(R.string.git_pulling, "sky");
-			until(() -> !told().isEmpty() && !told().equals(pulling));
+			until("the failure told", () -> !told().isEmpty() && !told().equals(pulling));
 			// Not what JGit says, which is English and names the address.
 			assertFalse(told(), told().contains("127.0.0.1"));
 		}
@@ -213,7 +213,7 @@ public class AccessScreenTest {
 			Changes.commit(sea, Changes.look(sea, Set.of()).files(), "First",
 					new Changes.Author("anna", "anna@example.org"));
 			first.pull.push("sea");
-			until(() -> find(R.id.git_key) != null);
+			until("the key asked for", () -> find(R.id.git_key) != null);
 			String how = this.<TextView>find(R.id.git_key_how).getText()
 					.toString();
 			assertTrue(how, how.endsWith(activity.getString(
@@ -227,9 +227,9 @@ public class AccessScreenTest {
 			server.allow(key);
 			server.refusal = SshGitServer.READ_ONLY;
 			confirm().performClick();
-			until(() -> message().contains("SHA256:"));
+			until("the host's key shown", () -> message().contains("SHA256:"));
 			confirm().performClick();
-			until(() -> find(R.id.git_key) != null);
+			until("the key asked for", () -> find(R.id.git_key) != null);
 			assertEquals(activity.getString(R.string.git_key_read_only,
 					"127.0.0.1"), this.<TextView>find(R.id.git_key_problem)
 					.getText().toString());
@@ -257,7 +257,7 @@ public class AccessScreenTest {
 			}
 			server.allow(PhoneKey.of(Address.of(url).repository()));
 			first.pull.push("one");
-			until(() -> message().contains("SHA256:"));
+			until("the host's key shown", () -> message().contains("SHA256:"));
 			confirm().performClick();
 			untilTold("Pushed");
 			String both = "127.0.0.1 and this phone both have new commits. " +
@@ -308,7 +308,7 @@ public class AccessScreenTest {
 			}
 			server.allow(PhoneKey.of(Address.of(url).repository()));
 			first.pull.push("tide");
-			until(() -> message().contains("SHA256:"));
+			until("the host's key shown", () -> message().contains("SHA256:"));
 			confirm().performClick();
 			untilTold("Pushed");
 			assertEquals("Pushed: " + branch, told());
@@ -357,7 +357,7 @@ public class AccessScreenTest {
 		type(url);
 		this.<TextView>find(R.id.git_folder).setText("mine");
 		confirm().performClick();
-		until(() -> find(R.id.git_key) != null);
+		until("the key asked for", () -> find(R.id.git_key) != null);
 		Bundle state = new Bundle();
 		controller.saveInstanceState(state);
 		first.destroy();
@@ -365,7 +365,7 @@ public class AccessScreenTest {
 
 		screen(state);
 		attach(activity, projects);
-		until(() -> dialog().isShowing());
+		until("the dialog shown", () -> dialog().isShowing());
 		assertEquals(url, this.<TextView>find(R.id.git_address).getText()
 				.toString());
 		assertEquals("mine", this.<TextView>find(R.id.git_folder).getText()
@@ -384,11 +384,11 @@ public class AccessScreenTest {
 			}
 		}
 		confirm().performClick();
-		until(() -> went.size() == 1);
+		until("the first went", () -> went.size() == 1);
 		confirm().performClick();
-		until(() -> went.size() == 2);
+		until("the second went", () -> went.size() == 2);
 		assertEquals(List.of("one", "two"), went);
-		until(() -> !dialog().isShowing());
+		until("the dialog closed", () -> !dialog().isShowing());
 	}
 
 	private void type(String url) {
@@ -396,7 +396,7 @@ public class AccessScreenTest {
 		first.addClone(menu);
 		menu.performIdentifierAction(R.string.git_clone_more, 0);
 		this.<TextView>find(R.id.git_address).setText(url);
-		until(() -> confirm().isEnabled());
+		until("OK enabled", () -> confirm().isEnabled());
 	}
 
 	private void screen(Bundle state) {
@@ -462,16 +462,5 @@ public class AccessScreenTest {
 	private String message() {
 		TextView message = find(android.R.id.message);
 		return message != null ? message.getText().toString() : "";
-	}
-
-	// Runs what is posted to the main thread, as it comes.
-	private static void until(BooleanSupplier happened) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				shadowOf(Looper.getMainLooper());
-		while (!happened.getAsBoolean()) {
-			main.poll(20_000);
-			assertFalse("nothing comes any more", main.isIdle());
-			main.runOneTask();
-		}
 	}
 }

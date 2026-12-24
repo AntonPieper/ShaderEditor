@@ -759,6 +759,16 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
+			public boolean canSaveState() {
+				return screen.canSaveState();
+			}
+
+			@Override
+			public void onSaveState() {
+				screen.saveState();
+			}
+
+			@Override
 			public void onShareShader() {
 				screen.open().share();
 			}

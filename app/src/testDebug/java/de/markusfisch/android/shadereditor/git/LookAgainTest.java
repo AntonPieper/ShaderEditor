@@ -1,10 +1,9 @@
 package de.markusfisch.android.shadereditor.git;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertFalse;
-import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Application;
-import android.os.Looper;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -13,9 +12,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
-import org.robolectric.shadows.ShadowPausedLooper;
-
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -63,20 +59,9 @@ public class LookAgainTest {
 			holds.hold(library.project());
 			editors = library.project();
 		});
-		until(() -> editors != null);
+		until("the editor's project", () -> editors != null);
 		git.lookAgain(null);
-		until(() -> readAgain);
+		until("the files read again", () -> readAgain);
 		assertFalse(editors.closed());
-	}
-
-	// Runs what is posted to the main thread, as it comes.
-	private static void until(BooleanSupplier happened) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				shadowOf(Looper.getMainLooper());
-		while (!happened.getAsBoolean()) {
-			main.poll(20_000);
-			assertFalse("nothing comes any more", main.isIdle());
-			main.runOneTask();
-		}
 	}
 }

@@ -36,7 +36,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.TextureKind;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 
-// tiles=: what is quiet keeps the picture drawn last, whatever textures the
+// where=: what is quiet keeps the picture drawn last, whatever textures the
 // target takes turns in, and where all is busy it is as without.
 public class TilesTest {
 	private static final TargetFormats ALL = TargetFormats.of(3,
@@ -467,7 +467,7 @@ public class TilesTest {
 			}
 			String text = files.get(i * 2 + 1);
 			boolean main = files.get(i * 2).equals("main.frag");
-			String tiles = " tiles=\"mask" + i + ".frag\"";
+			String tiles = " where=\"mask" + i + ".frag\"";
 			if (main) {
 				text = text.replaceFirst("\n", "\n#pragma se pass steps=1" + tiles +
 						"\n");
@@ -507,7 +507,7 @@ public class TilesTest {
 	private static String[] without(@NonNull String[] files) {
 		var without = files.clone();
 		for (int i = 1; i < files.length; i += 2) {
-			without[i] = files[i].replaceAll(" tiles=\"[^\"]*\"", "");
+			without[i] = files[i].replaceAll(" where=\"[^\"]*\"", "");
 		}
 		return without;
 	}
@@ -717,14 +717,14 @@ public class TilesTest {
 
 	@Test
 	public void itSaysAtTheLineWhatItCannotDo() {
-		String tiled = world("tiles=\"busy.frag\"");
+		String tiled = world("where=\"busy.frag\"");
 		assertEquals("", said("main.frag", tiled, "busy.frag", BUSY));
 		for (var row : List.of(
 				List.of("cannot say its own tiles", world(
-						"tiles=\"main.frag\""), BUSY),
+						"where=\"main.frag\""), BUSY),
 				List.of("write one of them", world(
-						"levels=3 tiles=\"busy.frag\""), BUSY),
-				List.of("tiles= needs a pass with one output, and busy.frag has o, p", tiled, BUSY.replace(
+						"levels=3 where=\"busy.frag\""), BUSY),
+				List.of("where= needs a pass with one output, and busy.frag has o, p", tiled, BUSY.replace(
 						"out highp vec4 o;", "layout(location=0) out highp " +
 								"vec4 o;\nlayout(location=1) out highp vec4 " +
 								"p;")))) {
@@ -732,12 +732,12 @@ public class TilesTest {
 			assertTrue(said, said.startsWith("main.frag:2 "));
 			assertTrue(said, said.contains(row.get(0)));
 		}
-		assertTrue(said("main.frag", world("tiles=\"a.png\""), "a.png", "")
+		assertTrue(said("main.frag", world("where=\"a.png\""), "a.png", "")
 				.contains("is a picture"));
 		assertTrue(said("main.frag", tiled).startsWith("main.frag:2 "));
 		assertTrue(said("main.frag", tiled, "main.vert",
 				"#version 300 es\n#pragma se draw points 3\nvoid main() {}\n",
-				"busy.frag", BUSY).contains("remove tiles="));
+				"busy.frag", BUSY).contains("remove where="));
 		assertTrue(said("main.frag", world("size=8x8",
 				"#pragma se input \"busy.frag\"",
 				"uniform highp sampler2D se_tiles;"), "busy.frag", BUSY)
@@ -748,7 +748,7 @@ public class TilesTest {
 						"sampler2D s;\nuniform")).isEmpty());
 		assertTrue(said("main.frag", lines("#pragma se input \"p.frag\"",
 				"uniform sampler2D s;", "void main() {}"), "p.frag",
-				world("fps=30 tiles=\"busy.frag\""), "busy.frag", BUSY)
+				world("fps=30 where=\"busy.frag\""), "busy.frag", BUSY)
 				.contains("write fps=30 in busy.frag too"));
 	}
 
@@ -764,22 +764,22 @@ public class TilesTest {
 	@Test
 	public void itNeedsES3() {
 		var refused = refused(2, "main.frag", lines(
-				"#pragma se pass tiles=\"busy.frag\"", "void main() {}"),
+				"#pragma se pass where=\"busy.frag\"", "void main() {}"),
 				"busy.frag", "#pragma se pass size=2x2\nvoid main() {}\n");
 		assertEquals(path("main.frag"), refused.get(0).file());
 		assertEquals(1, refused.get(0).line());
-		assertEquals("tiles= needs OpenGL ES 3.0, and this device only has " +
+		assertEquals("where= needs OpenGL ES 3.0, and this device only has " +
 				"OpenGL ES 2.0", refused.get(0).message());
 		// Its own text too; that of the small one may be old.
 		refused = refused(3, "main.frag", lines(
-				"#pragma se pass tiles=\"busy.frag\"", "void main() {}"),
+				"#pragma se pass where=\"busy.frag\"", "void main() {}"),
 				"busy.frag", "#pragma se pass size=2x2\nvoid main() {}\n");
 		assertEquals(path("main.frag"), refused.get(0).file());
 		assertEquals(1, refused.get(0).line());
-		assertEquals("tiles= needs #version 300 es in the first line of " +
+		assertEquals("where= needs #version 300 es in the first line of " +
 				"this file", refused.get(0).message());
 		assertEquals(List.of(), refused(3, "main.frag", world(
-				"tiles=\"busy.frag\""), "busy.frag",
+				"where=\"busy.frag\""), "busy.frag",
 				"#pragma se pass size=2x2\nvoid main() {}\n"));
 	}
 
@@ -788,7 +788,7 @@ public class TilesTest {
 	public void theEnginesVertexShaderTakesTheVersionOfThePass() {
 		for (int version : new int[]{300, 310}) {
 			var errors = new ArrayList<ProjectDiagnostic>();
-			var plan = plan("main.frag", world("tiles=\"busy.frag\"")
+			var plan = plan("main.frag", world("where=\"busy.frag\"")
 					.replace("300", "" + version), "busy.frag", BUSY);
 			var pass = plan.passes().get(plan.output());
 			var source = PlanSource.of(plan.programs().get(pass.program()),
@@ -805,7 +805,7 @@ public class TilesTest {
 	public void aTunedNumberDrawsAllOnce() {
 		var screen = new Screen(false);
 		screen.engine = new FakeEngine(screen, prepare("main.frag", world(
-				"tiles=\"busy.frag\""), "busy.frag", BUSY), ALL,
+				"where=\"busy.frag\""), "busy.frag", BUSY), ALL,
 				List.of(new Tuning("se_tune0", Tuning.Type.FLOAT, .5)));
 		screen.drawAll();
 		screen.engine.resize(8, 8);
@@ -822,7 +822,7 @@ public class TilesTest {
 
 	@Test
 	public void aTileForEachPixelIsTooMany() {
-		String tiled = world("tiles=\"busy.frag\"");
+		String tiled = world("where=\"busy.frag\"");
 		var refused = refused(3, "main.frag", tiled, "busy.frag",
 				BUSY.replace("size=2x2", "size=257x256"));
 		assertEquals(1, refused.size());

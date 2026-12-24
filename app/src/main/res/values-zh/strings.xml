@@ -1074,4 +1074,35 @@
 		<item>7 个字符</item>
 		<item>8 个字符</item>
 	</string-array>
+	<string name="state_save">保存状态</string>
+	<string name="state_save_short">保存</string>
+	<string name="state_saved">已保存 %s</string>
+	<string name="state_in_example">示例无法更改</string>
+	<string name="state_no_place">无法在 %s 旁保存内容</string>
+	<string name="state_phone_full">未保存：手机存储空间已满</string>
+	<string name="state_not_saved">未保存：%s</string>
+	<string name="state_not_running">未保存：%s 没有在运行</string>
+	<string name="state_before">之前</string>
+	<string name="state_unsaved">未保存 · %s</string>
+	<string name="state_opened">已打开 %s</string>
+	<string name="state_saved_from">%1$s，保存自 %2$s</string>
+	<string name="state_not_from_title">不属于此着色器</string>
+	<string name="state_not_from">“%1$s”保存自 %2$s，无法在此运行。</string>
+	<string name="state_no_fit_title">%s 不匹配</string>
+	<string name="state_unreadable_title">无法读取 %s</string>
+	<string name="state_newer_title">由更新的版本保存</string>
+	<string name="state_not_opened_title">无法打开 %s</string>
+	<string name="state_not_kept">无法保留当前运行的内容，因此没有打开任何状态。</string>
+	<string name="state_not_kept_full">手机存储空间已满，无法保留当前运行的内容。没有打开任何状态。</string>
+	<string name="state_not_read">无法读取该文件。它可能已被移动或删除。</string>
+	<string name="state_none">此文件中没有已保存的着色器状态。</string>
+	<string name="state_damaged">此状态已损坏或不完整，无法打开。</string>
+	<string name="state_newer">此状态由更新版本的 Shader Editor 保存。请更新应用后再打开。</string>
+	<string name="state_too_large">此状态对本设备的内存来说太大。</string>
+	<string name="state_device">本设备无法复制此着色器所记住的纹理。</string>
+	<string name="state_other_shader">此状态来自另一个着色器，或此着色器的另一个版本：两者在 %1$s 上不同。</string>
+	<string name="state_other_target">此状态不匹配：%1$s 保存时为 %2$s，现在为 %3$s。</string>
+	<string name="state_overtaken">在此状态打开之前，已打开了其他内容。</string>
+	<string name="state_no_shader">此着色器无法运行，因此无法打开该状态。</string>
+	<string name="state_started_anew">本设备无法恢复该状态。着色器已重新开始。</string>
 </resources>

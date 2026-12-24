@@ -98,7 +98,7 @@ public class ShaderInputsTest {
 	@Test
 	public void theTilesOfAPassAreReadToo() {
 		stored.put(path("life.frag"), "#pragma se pass size=8x8 " +
-				"tiles=\"main.frag\"\nvoid main() {}");
+				"where=\"main.frag\"\nvoid main() {}");
 		assertTrue(inputs.reads(path("life.frag"), MAIN));
 	}
 

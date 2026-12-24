@@ -55,7 +55,7 @@ final class PlanPass {
 	// What program was compiled from, but for the declarations of tunings.
 	@NonNull
 	private final RenderPlan.Program compiled;
-	// The kind of its mask, null without tiles=, and whether its shader may
+	// The kind of its mask, null without where=, and whether its shader may
 	// leave out pixels, which are black then.
 	@Nullable
 	private final TextureKind tiles;

@@ -12,14 +12,14 @@ import de.markusfisch.android.shadereditor.syntax.ShaderStage;
  * What the editor offers in the lines that name files to the host: the
  * files of a folder in the path of {@code #pragma se input "},
  * {@code #pragma se sound "},
- * {@code #include "}, {@code initial="}, {@code size="} and {@code tiles="}, then the
+ * {@code #include "}, {@code initial="}, {@code size="} and {@code where="}, then the
  * options the line can take and their values. Only the caret's line is read, and the
  * folder's names as a listing has them; no file is read. The keys and
  * values are those {@link HostDirective} reads.
  */
 public final class HostCompletion {
 	public enum Kind {
-		INPUT, INCLUDE, INITIAL, SOUND, LOOP, SIZE, TILES;
+		INPUT, INCLUDE, INITIAL, SOUND, LOOP, SIZE, WHERE;
 
 		// Whether what it names is a picture, or draws one.
 		public boolean isPicture() {
@@ -101,7 +101,7 @@ public final class HostCompletion {
 			"frame", "output", "filter", "wrap", "min", "mag", "mipmap");
 	static final List<String> PASS_OPTIONS = List.of(
 			"scale", "size", "present", "fps", "steps", "levels", "order",
-			HostDirective.TILES_KEY, "orientation");
+			HostDirective.WHERE_KEY, "orientation");
 	static final List<String> CONTROL_OPTIONS = List.of(
 			"min", "max", "choices");
 	private static final List<String> COMMANDS = List.of("input", "pass",
@@ -112,7 +112,7 @@ public final class HostCompletion {
 	private static final List<String> TURNS = List.of("2", "4", "8", "16");
 	private static final String INITIAL = "initial=\"";
 	private static final String SIZE = "size=\"";
-	private static final String TILES = HostDirective.TILES_KEY + "=\"";
+	private static final String WHERE = HostDirective.WHERE_KEY + "=\"";
 	private static final String UP = "../";
 
 	private HostCompletion() {
@@ -519,7 +519,7 @@ public final class HostCompletion {
 			ProjectParseResult<ProjectPath> named = ProjectPath.parse(
 					folder != null ? folder + "/" + n : n);
 			if ((path.kind == Kind.INPUT || path.kind == Kind.LOOP ||
-					path.kind == Kind.SIZE || path.kind == Kind.TILES) &&
+					path.kind == Kind.SIZE || path.kind == Kind.WHERE) &&
 					named.isSuccess() &&
 					ShaderLanguage.passFile(named.value())
 							.equals(ShaderLanguage.passFile(file))) {
@@ -558,7 +558,7 @@ public final class HostCompletion {
 					: name.toLowerCase(Locale.ROOT).endsWith(
 					ShaderLanguage.INCLUDE) ? 0 : 1;
 		} else if (picture && (kind == Kind.SOUND || kind == Kind.LOOP ||
-				kind == Kind.SIZE || kind == Kind.TILES)) {
+				kind == Kind.SIZE || kind == Kind.WHERE)) {
 			return -1;
 		}
 		return Naming.namesShader(name) ? 0 : picture ? 1 : -1;
@@ -588,7 +588,7 @@ public final class HostCompletion {
 			if (fits(key, tokens)) {
 				// Beside a share, a size is the one of a file.
 				keys.add(key + (key.equals("initial") || key.equals("choices")
-						|| key.equals(HostDirective.TILES_KEY) ||
+						|| key.equals(HostDirective.WHERE_KEY) ||
 						key.equals("size") && tokens.has("scale")
 						? "=\"" : "="));
 			}
@@ -616,8 +616,8 @@ public final class HostCompletion {
 				case "scale" -> !tokens.has("size") ||
 						tokens.path != null && tokens.path.kind == Kind.SIZE;
 				case "order" -> tokens.has("levels");
-				case "levels" -> !tokens.has(HostDirective.TILES_KEY);
-				case HostDirective.TILES_KEY -> !tokens.has("levels");
+				case "levels" -> !tokens.has(HostDirective.WHERE_KEY);
+				case HostDirective.WHERE_KEY -> !tokens.has("levels");
 				default -> true;
 			};
 		}
@@ -662,7 +662,7 @@ public final class HostCompletion {
 			case "scale" -> List.of("1", "0.5", "0.25", "0.125", "0.0625",
 					"0.03125");
 			// Pixels are typed; the quote starts the name of a pass.
-			case "size", HostDirective.TILES_KEY -> List.of("\"");
+			case "size", HostDirective.WHERE_KEY -> List.of("\"");
 			case "fps" -> List.of("60", "30", "20", "15", "5", "1");
 			case "steps" -> List.of("32", "16", "8", "4", "2");
 			case "levels" -> List.of("10", "8", "6", "4", "2");
@@ -859,10 +859,10 @@ public final class HostCompletion {
 					quote == start + SIZE.length() - 1 &&
 					"pass".equals(word(1))) {
 				path = new Path(Kind.SIZE, quote + 1, end, close >= 0);
-			} else if (index >= 2 && line.startsWith(TILES, start) &&
-					quote == start + TILES.length() - 1 &&
+			} else if (index >= 2 && line.startsWith(WHERE, start) &&
+					quote == start + WHERE.length() - 1 &&
 					"pass".equals(word(1))) {
-				path = new Path(Kind.TILES, quote + 1, end, close >= 0);
+				path = new Path(Kind.WHERE, quote + 1, end, close >= 0);
 			}
 		}
 

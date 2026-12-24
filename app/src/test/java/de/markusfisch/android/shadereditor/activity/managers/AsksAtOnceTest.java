@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -37,7 +38,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -104,7 +104,7 @@ public class AsksAtOnceTest {
 		assertEquals(text(R.string.nav_reading_by), said(question).trim());
 
 		View delete = question.getButton(DialogInterface.BUTTON_POSITIVE);
-		until(delete::isEnabled);
+		until("Delete enabled", delete::isEnabled);
 		assertEquals(text(R.string.nav_reading_by), said(question).trim());
 		delete.performClick();
 		held.countDown();
@@ -120,7 +120,7 @@ public class AsksAtOnceTest {
 		held.countDown();
 
 		String used = activity(R.string.nav_read_by, "main.frag");
-		until(() -> used.equals(said(question)));
+		until("what uses it", () -> used.equals(said(question)));
 		assertEquals(question, latest());
 		TextView line = question.findViewById(android.R.id.message);
 		assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE,
@@ -136,7 +136,7 @@ public class AsksAtOnceTest {
 		assertEquals(3, said(question).split("\n", -1).length);
 		held.countDown();
 
-		until(() -> "Nothing else uses it.".equals(said(question)));
+		until("that nothing uses it", () -> "Nothing else uses it.".equals(said(question)));
 	}
 
 	@Test(timeout = 60000)
@@ -153,7 +153,7 @@ public class AsksAtOnceTest {
 		AlertDialog question = latest();
 		hold();
 		View delete = question.getButton(DialogInterface.BUTTON_POSITIVE);
-		until(delete::isEnabled);
+		until("Delete enabled", delete::isEnabled);
 		held.countDown();
 		assertFalse(said(question).contains("cannot be undone"));
 	}
@@ -169,12 +169,12 @@ public class AsksAtOnceTest {
 			AlertDialog question = latest();
 			hold();
 			View delete = question.getButton(DialogInterface.BUTTON_POSITIVE);
-			until(() -> said(question).contains("cannot be undone"));
+			until("the warning that it cannot be undone", () -> said(question).contains("cannot be undone"));
 			assertFalse(delete.isEnabled());
 
 			held.countDown();
 
-			until(delete::isEnabled);
+			until("Delete enabled", delete::isEnabled);
 		} finally {
 			assertTrue(sun.setWritable(true));
 		}
@@ -185,7 +185,7 @@ public class AsksAtOnceTest {
 		deleteSun();
 
 		controller.recreate();
-		until(() -> undo() != null);
+		until("Undo", () -> undo() != null);
 		undo().performClick();
 
 		awaitStored("Sun/common.glsl", true);
@@ -198,9 +198,9 @@ public class AsksAtOnceTest {
 		deleteSun();
 		drawer.delete(key, project, path("Moon"));
 		confirm();
-		until(() -> read("Moon/x.glsl") == null);
+		until("x.glsl gone", () -> read("Moon/x.glsl") == null);
 
-		until(() -> undo() != null && aside().size() == 1);
+		until("Undo and one set aside", () -> undo() != null && aside().size() == 1);
 		undo().performClick();
 
 		awaitStored("Moon/x.glsl", true);
@@ -213,7 +213,7 @@ public class AsksAtOnceTest {
 
 		controller.pause().stop().destroy();
 
-		until(() -> aside().isEmpty());
+		until("nothing set aside", () -> aside().isEmpty());
 		assertNull(read("Sun/common.glsl"));
 	}
 
@@ -272,10 +272,10 @@ public class AsksAtOnceTest {
 		OpenProject[] opened = {null};
 		ProjectHolds holds = ReflectionHelpers.getField(drawer, "holds");
 		holds.look(linked, it -> opened[0] = it.project());
-		until(() -> opened[0] != null);
+		until("the project opened", () -> opened[0] != null);
 		drawer.delete(linked, opened[0], path("old"));
 		confirm();
-		until(() -> undo() != null);
+		until("Undo", () -> undo() != null);
 		assertEquals(1, folder.list().length);
 		holds.release(opened[0]);
 
@@ -291,7 +291,7 @@ public class AsksAtOnceTest {
 	private void deleteSunWhileHeld() {
 		drawer.delete(key, project, path("Sun"));
 		View delete = latest().getButton(DialogInterface.BUTTON_POSITIVE);
-		until(delete::isEnabled);
+		until("Delete enabled", delete::isEnabled);
 		hold();
 		delete.performClick();
 		main().idle();
@@ -300,14 +300,14 @@ public class AsksAtOnceTest {
 	private void deleteSun() {
 		drawer.delete(key, project, path("Sun"));
 		confirm();
-		until(() -> undo() != null);
+		until("Undo", () -> undo() != null);
 		assertNull(read("Sun/common.glsl"));
 		assertEquals(1, aside().size());
 	}
 
 	private void confirm() {
 		View delete = latest().getButton(DialogInterface.BUTTON_POSITIVE);
-		until(delete::isEnabled);
+		until("Delete enabled", delete::isEnabled);
 		delete.performClick();
 	}
 
@@ -368,7 +368,7 @@ public class AsksAtOnceTest {
 
 		held.countDown();
 
-		until(rename::isEnabled);
+		until("Rename enabled", rename::isEnabled);
 		drain();
 		assertNotNull(read("Sun/common.glsl"));
 		assertEquals(View.VISIBLE, asked.findViewById(R.id.also)
@@ -378,7 +378,7 @@ public class AsksAtOnceTest {
 
 		awaitStored("Sun/base.glsl", true);
 		// The line that named it followed.
-		until(() -> project.unsaved().contains(path("Sun/main.frag")));
+		until("main.frag unsaved", () -> project.unsaved().contains(path("Sun/main.frag")));
 		assertFalse(asked.isShowing());
 	}
 
@@ -403,7 +403,7 @@ public class AsksAtOnceTest {
 				done -> walked[0] = true);
 		CountDownLatch two = block();
 		one.countDown();
-		until(() -> walked[0]);
+		until("the walk", () -> walked[0]);
 		// The second half of the reading is queued behind two.
 		CountDownLatch through = new CountDownLatch(1);
 		projects.change(key, store -> {
@@ -446,7 +446,7 @@ public class AsksAtOnceTest {
 		chooser.browser().go(Level.folder(key, "Moon"));
 		main().idle();
 		chooser.browser().go(Level.folder(key, null));
-		until(use(chooser)::isEnabled);
+		until("Use of the chooser enabled", use(chooser)::isEnabled);
 		use(chooser).performClick();
 
 		held.countDown();
@@ -495,9 +495,9 @@ public class AsksAtOnceTest {
 		FolderChooser chooser = ReflectionHelpers.getField(drawer, "chooser");
 		View use = use(chooser);
 		chooser.browser().go(Level.folder(key, "Moon"));
-		until(use::isEnabled);
+		until("Use enabled", use::isEnabled);
 		chooser.browser().go(Level.folder(key, null));
-		until(use::isEnabled);
+		until("Use enabled", use::isEnabled);
 		return chooser;
 	}
 
@@ -552,12 +552,6 @@ public class AsksAtOnceTest {
 				Shadows.shadowOf(Looper.getMainLooper());
 	}
 
-	private static void until(BooleanSupplier done) {
-		for (main().idle(); !done.getAsBoolean(); main().idle()) {
-			main().poll(0);
-		}
-	}
-
 	private static AlertDialog latest() {
 		return (AlertDialog) ShadowDialog.getLatestDialog();
 	}
@@ -585,7 +579,7 @@ public class AsksAtOnceTest {
 			made.add(task.apply(store));
 			return new ProjectStore.Done(null);
 		}, done -> ran[0] = true);
-		until(() -> ran[0]);
+		until("the run", () -> ran[0]);
 		return made.get(0);
 	}
 

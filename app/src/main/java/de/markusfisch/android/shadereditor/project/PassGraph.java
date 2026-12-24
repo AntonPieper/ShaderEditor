@@ -362,7 +362,7 @@ final class PassGraph {
 		for (HostDirective.Input input : inputs) {
 			if (input.uniform().equals(HostDirective.TILES)) {
 				error(input.file(), input.line(), input.uniform() + " is " +
-						"what tiles= is read by, give it another name");
+						"what where= is read by, give it another name");
 				continue;
 			}
 			// Each is resolved and told on its own.
@@ -442,7 +442,7 @@ final class PassGraph {
 		if (busy == null) {
 			if (pictures.contains(file)) {
 				error(said.file(), said.line(), file + " is a picture; " +
-						"tiles= names a pass, whose red says where this one " +
+						"where= names a pass, whose red says where this one " +
 						"is drawn");
 			}
 			return;
@@ -452,14 +452,14 @@ final class PassGraph {
 		List<PassOutputs.Output> outputs = busy.source.outputs();
 		int location = PassOutputs.above(outputs, 0);
 		if (location < 0) {
-			error(said.file(), said.line(), "tiles= needs a pass with one " +
+			error(said.file(), said.line(), "where= needs a pass with one " +
 					"output, and " + file + " has " +
 					PassOutputs.list(outputs));
 		} else if (node.vertex != null) {
-			error(said.file(), said.line(), "tiles= is of a pass that " +
+			error(said.file(), said.line(), "where= is of a pass that " +
 					"covers its target, and " +
 					node.vertexFile.getFileName() + " says what this one " +
-					"draws; remove tiles=");
+					"draws; remove where=");
 		} else if (node != entry && node.fps() > 0 &&
 				node.fps() != busy.fps()) {
 			// What it marks between two draws of node nobody would see.

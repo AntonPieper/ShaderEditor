@@ -1,5 +1,5 @@
 #version 300 es
-#pragma se pass size=512x512 tiles="busy.frag"
+#pragma se pass size=512x512 where="busy.frag"
 precision highp float;
 
 // Red is alive, green has just changed.

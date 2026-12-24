@@ -432,6 +432,11 @@ public final class ProjectFile implements OpenItem {
 		}
 	}
 
+	/** Save a copy also where the file itself could be saved. */
+	void copyElsewhere() {
+		listener.onSaveCopy(this);
+	}
+
 	@Override
 	public boolean asksToDelete() {
 		return true;

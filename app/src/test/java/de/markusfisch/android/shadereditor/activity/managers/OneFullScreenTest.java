@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
@@ -36,7 +37,6 @@ import java.nio.file.Files;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -75,7 +75,7 @@ public class OneFullScreenTest {
 		screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
 		open("controls.frag");
-		until(() -> view(R.id.adjust).getVisibility() == View.VISIBLE);
+		until("Adjust shown", () -> view(R.id.adjust).getVisibility() == View.VISIBLE);
 	}
 
 	@Test
@@ -118,9 +118,29 @@ public class OneFullScreenTest {
 		assertEquals(View.VISIBLE,
 				view(R.id.full_screen_adjust).getVisibility());
 		open("plain.frag");
-		until(() -> view(R.id.adjust).getVisibility() == View.GONE);
+		until("Adjust gone", () -> view(R.id.adjust).getVisibility() == View.GONE);
 		assertEquals(View.GONE,
 				view(R.id.full_screen_adjust).getVisibility());
+	}
+
+	// Another run of the same files, asked for while the first build is on
+	// its way to the engine, finds it there and hands nothing over: what the
+	// first one offers to adjust has to be told all the same.
+	@Test
+	public void aSecondRunOnTheWayKeepsAdjust() {
+		open("plain.frag");
+		until("Adjust gone", () -> view(R.id.adjust).getVisibility() == View.GONE);
+		ProjectFileManager files = field(field(screen.get(), "screen"),
+				"files");
+		ProjectPath path = ProjectPath.of("controls.frag");
+		Object before = files.build();
+		files.open(files.key(), path, false);
+		// One message at a time: the second run goes in right after the
+		// first build is known, before anything further has come of it.
+		Screens.untilJust("the first build", () -> files.build() != before &&
+				path.equals(files.file().getPath()));
+		files.run();
+		until("Adjust shown", () -> view(R.id.adjust).getVisibility() == View.VISIBLE);
 	}
 
 	@Test
@@ -331,7 +351,7 @@ public class OneFullScreenTest {
 				"files");
 		ProjectPath path = ProjectPath.parse(name).value();
 		files.open(files.key(), path, false);
-		until(() -> path.equals(files.file().getPath()));
+		until("the file opened", () -> path.equals(files.file().getPath()));
 		work();
 	}
 
@@ -343,13 +363,6 @@ public class OneFullScreenTest {
 		for (int i = 0; i < ROUNDS; ++i) {
 			round();
 		}
-	}
-
-	private static void until(BooleanSupplier done) {
-		for (int i = 0; i < ROUNDS && !done.getAsBoolean(); ++i) {
-			round();
-		}
-		assertTrue(done.getAsBoolean());
 	}
 
 	private static void round() {

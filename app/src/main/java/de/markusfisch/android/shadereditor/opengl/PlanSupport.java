@@ -85,7 +85,7 @@ final class PlanSupport {
 				var source = input.source();
 				if (HostDirective.TILES.equals(input.uniform()) &&
 						formats.glesVersion() < 3) {
-					errors.add(error("tiles= needs OpenGL ES 3.0, and this " +
+					errors.add(error("where= needs OpenGL ES 3.0, and this " +
 							"device only has OpenGL ES 2.0", input.file(),
 							input.line()));
 				}
