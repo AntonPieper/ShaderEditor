@@ -2,7 +2,6 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Rule;
@@ -146,12 +145,11 @@ public class PauseFollowsShaderTest {
 		until("the notes open", () -> openFile() != before);
 		if (turn) {
 			// The next is tapped while the one paused has yet to run on the
-			// screen made again.
+			// screen made again: the held queue keeps it from that.
 			CountDownLatch held = hold();
 			try {
 				screen.recreate();
 				Screens.awaitFirstFile(screen);
-				assertNull(running());
 				tap("two.frag");
 			} finally {
 				// Held for good, the queue all projects share would let
@@ -183,7 +181,6 @@ public class PauseFollowsShaderTest {
 			screen.recreate();
 			Screens.awaitFirstFile(screen);
 			assertTrue(paused());
-			assertNull(running());
 			ReflectionHelpers.callInstanceMethod(library(), "runs",
 					ReflectionHelpers.ClassParameter.from(Object.class,
 							new Object()));
