@@ -48,7 +48,7 @@ public interface ShaderScreen {
 
 	void onSaveInstanceState(@NonNull Bundle state);
 
-	// The toolbar shows the title it had; correct it where it is stale.
+	// The toolbar shows what is open.
 	void onPostCreate();
 
 	void onStart();
