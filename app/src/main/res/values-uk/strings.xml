@@ -77,7 +77,7 @@
 	<string name="save_on_run_summary">Зберегти зміни під час ручного запуску</string>
 	<string name="text_too_large">Не змінено: текст став би більшим за 16 МіБ</string>
 	<string name="auto_save">Автоматичне збереження</string>
-	<string name="auto_hide_extra_keys">Автоматично приховувати додаткові клавіші</string>
+	<string name="auto_hide_extra_keys">Ховати додаткові клавіші</string>
 	<string name="auto_hide_extra_keys_summary">Автоматично приховувати рядок додаткових клавіш над програмною клавіатурою</string>
 	<string name="default_new_shader">Стандартний новий шейдер</string>
 	<string name="import_export">Імпорт та експорт</string>
@@ -920,7 +920,7 @@
 	<string name="find_next">Наступний збіг</string>
 	<string name="find_count">%1$d/%2$s</string>
 	<string name="find_many">9999+</string>
-	<string name="match_case">Враховувати регістр</string>
+	<string name="match_case">Регістр</string>
 	<string name="whole_word">Ціле слово</string>
 	<string name="replace">Замінити</string>
 	<string name="replace_with">Замінити на</string>
