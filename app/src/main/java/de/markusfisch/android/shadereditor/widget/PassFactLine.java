@@ -230,6 +230,24 @@ final class PassFactLine {
 		return parts.isEmpty() ? null : String.join(" · ", parts);
 	}
 
+	/**
+	 * Nanoseconds as milliseconds, with one decimal; less than one of them
+	 * is said to be so, as 0 is only what did not run.
+	 */
+	@NonNull
+	static String millis(long nanos) {
+		if (nanos == 0) {
+			return "0";
+		}
+		return nanos < 100_000 ? "< 0.1"
+				: String.format(Locale.ROOT, "%.1f", nanos / 1e6);
+	}
+
+	/** The time for a frame at the lower of the limit, 0 for none, and rate. */
+	static long frameNanos(int limit, float rate) {
+		return Math.round(1e9 / (limit > 0 ? Math.min(limit, rate) : rate));
+	}
+
 	/** The build's first error in the pass's file, else its first warning. */
 	@Nullable
 	static ProjectDiagnostic problem(@NonNull PassFacts facts) {

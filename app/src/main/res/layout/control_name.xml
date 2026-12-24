@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A control's name. Its arrow takes room once the value is changed:
+	a long word is then set smaller, not broken. -->
+<de.markusfisch.android.shadereditor.widget.WholeWordsTextView
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="wrap_content"
+	android:layout_height="wrap_content"
+	android:drawablePadding="6dp"
+	android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />

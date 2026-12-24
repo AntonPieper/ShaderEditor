@@ -80,7 +80,7 @@ public final class GlslCompletion {
 			continued &= index == 0 && start == 0;
 			int end = line.end(index);
 			if ((continued
-					? (state & RawLine.LINE_COMMENT) != 0
+					? (state & RawLine.BLOCK_COMMENT) == 0
 					: text.charAt(start + 1) == '/') ||
 					column < end || end - start < (continued ? 2 : 4) ||
 					text.charAt(end - 2) != '*' ||

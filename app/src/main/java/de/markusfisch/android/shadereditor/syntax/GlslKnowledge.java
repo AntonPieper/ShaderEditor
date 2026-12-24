@@ -611,7 +611,17 @@ public final class GlslKnowledge implements Knowledge {
 								.split("\n", -1).length < 3; --first) {
 					below = comments.get(first - 1)[0];
 				}
-				for (int[] c : comments.subList(first, comments.size())) {
+				comments = comments.subList(first, comments.size());
+				for (int[] c : comments) {
+					if (DocComment.is(text, c[0], c[1])) {
+						sb.append(DocComment.words(text.substring(
+								comments.get(0)[0],
+								comments.get(comments.size() - 1)[1])));
+						comments = Collections.emptyList();
+						break;
+					}
+				}
+				for (int[] c : comments) {
 					append(sb, c[0], c[1]);
 				}
 			}
@@ -626,7 +636,11 @@ public final class GlslKnowledge implements Knowledge {
 				while (eol < end && text.charAt(eol) != '\n') {
 					++eol;
 				}
-				append(sb, i, eol);
+				if (DocComment.is(text, i, eol)) {
+					sb.append(DocComment.words(text.substring(i, eol)));
+				} else {
+					append(sb, i, eol);
+				}
 			}
 			return sb.length() > 0 ? whole(sb.toString()) : null;
 		}

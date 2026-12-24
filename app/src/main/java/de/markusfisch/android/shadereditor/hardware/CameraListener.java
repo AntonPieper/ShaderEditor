@@ -83,6 +83,12 @@ public class CameraListener {
 	@Nullable
 	private SurfaceTexture surfaceTexture;
 	private boolean stopped;
+	// Guarded by surfaceLock: a frame came, and one is in the texture.
+	private boolean arrived;
+	private boolean pictured;
+	// Main thread, once, when the first frame came.
+	private Runnable onPicture = () -> {
+	};
 
 	public CameraListener(
 			int cameraTextureId,
@@ -105,6 +111,11 @@ public class CameraListener {
 		this.context = context;
 		this.frameSize = new Size(width, height);
 		this.deviceRotation = deviceRotation;
+	}
+
+	// Before register().
+	public void setOnPicture(@NonNull Runnable onPicture) {
+		this.onPicture = onPicture;
 	}
 
 	private boolean takeIfAllowed() {
@@ -244,6 +255,7 @@ public class CameraListener {
 			texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
 			surface = new Surface(texture);
 			surfaceTexture = texture;
+			texture.setOnFrameAvailableListener(ignored -> arrive(), mainHandler);
 			// Only now the buffer's size is known, and it may change with
 			// the next request.
 			synchronized (this) {
@@ -271,6 +283,16 @@ public class CameraListener {
 						texture.release();
 					}
 				});
+	}
+
+	private void arrive() {
+		synchronized (surfaceLock) {
+			if (arrived || stopped) {
+				return;
+			}
+			arrived = true;
+		}
+		onPicture.run();
 	}
 
 	private boolean hasPermission() {
@@ -303,11 +325,14 @@ public class CameraListener {
 		return message;
 	}
 
-	public void update() {
+	// GL thread. True once the texture has a picture.
+	public boolean update() {
 		synchronized (surfaceLock) {
 			if (surfaceTexture != null) {
 				surfaceTexture.updateTexImage();
+				pictured |= arrived;
 			}
+			return pictured;
 		}
 	}
 }

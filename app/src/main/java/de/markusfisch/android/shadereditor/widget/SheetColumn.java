@@ -42,6 +42,10 @@ public final class SheetColumn extends LinearLayout {
 		super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 		if (foot == null) {
 			foot = getChildAt(1);
+			// As it gets lower, the scroll view scrolls to the field on its
+			// own; animated, that would run on top of onLayout()'s scroll
+			// and pass the field by.
+			((NestedScrollView) getChildAt(0)).setSmoothScrollingEnabled(false);
 		}
 		View field = field();
 		if (field == null) {

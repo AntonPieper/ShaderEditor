@@ -32,11 +32,15 @@ final class UniformSources {
 	private volatile Runnable onChange;
 	// The motion sensors, which rest while the host draws on demand.
 	private final ArrayList<AbstractListener> motion = new ArrayList<>();
-	// The microphone, which rests then too, and while the picture is paused.
+	// The microphone, which rests then too, and while the picture is paused,
+	// as the camera does in both.
 	private final ArrayList<AbstractListener> listening = new ArrayList<>();
 	// What rest() was told last, for what starts later.
-	private boolean stands;
-	private boolean paused;
+	boolean stands;
+	boolean paused;
+	// A camera has its first picture, on the main thread: a frame shows it.
+	Runnable onPicture = () -> {
+	};
 	private int deviceRotation;
 	private int renderWidth;
 	private int renderHeight;
@@ -121,8 +125,8 @@ final class UniformSources {
 	}
 
 	// GL thread. Where the host draws only on demand to save power, no
-	// motion sensor and no microphone is registered; while the picture is
-	// paused, no microphone and no camera. Motion goes on then, so that a
+	// motion sensor, microphone or camera is registered; while the picture
+	// is paused, no microphone and no camera. Motion goes on then, so that a
 	// Step has fresh values. The values stay the last ones. Otherwise all
 	// run again, off the GL thread, and the first frame has the last
 	// values until the first reading comes.
@@ -133,7 +137,7 @@ final class UniformSources {
 		rest(listening, stands || paused);
 		var camera = get(CameraSource.KEY);
 		if (camera != null) {
-			camera.rest(paused);
+			camera.rest();
 		}
 	}
 

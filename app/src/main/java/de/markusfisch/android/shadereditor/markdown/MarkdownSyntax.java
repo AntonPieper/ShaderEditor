@@ -54,7 +54,7 @@ public final class MarkdownSyntax implements Syntax {
 			s = s.substring(0, s.length() - 1);
 		}
 		out.clear();
-		int next = state == TEXT_START ? text(s, out) : fenced(s, state, out);
+		int next = state == TEXT_START ? text(s, null, out) : fenced(s, state, out);
 		return breakFollows ? next : TEXT_START;
 	}
 
@@ -79,8 +79,12 @@ public final class MarkdownSyntax implements Syntax {
 				state & ~GLSL, out) & ~GLSL);
 	}
 
-	// A line outside of fences, tried as MarkdownRender.blocks does.
-	private static int text(String s, LineTokens out) {
+	/**
+	 * Adds the colours of s, a line outside of fences, tried as
+	 * MarkdownRender.blocks does; base is that of plain words, null for
+	 * none. Returns the state behind it.
+	 */
+	public static int text(String s, Style base, LineTokens out) {
 		// A byte order mark is not text.
 		int from = s.startsWith("\uFEFF") ? 1 : 0;
 		String t = s.substring(from);
@@ -109,11 +113,17 @@ public final class MarkdownSyntax implements Syntax {
 				++end;
 			}
 			add(out, marker, end, MARK);
-			inline(s, end, null, false, out);
+			inline(s, end, base, false, out);
 		} else {
-			inline(s, from, null, false, out);
+			inline(s, from, base, false, out);
 		}
 		return TEXT_START;
+	}
+
+	/** Adds the colours of the words of s from from on, no block. */
+	public static void words(String s, int from, Style base,
+			LineTokens out) {
+		inline(s, from, base, false, out);
 	}
 
 	// The inline Markdown of s from from on. base colours what has no

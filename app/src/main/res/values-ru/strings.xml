@@ -798,6 +798,14 @@
 	<string name="passes_open_line">Открыть в строке %1$d</string>
 	<string name="passes_quality_label">Качество</string>
 	<string name="passes_quality_spoken">Качество, %1$s, %2$d на %3$d</string>
+	<string name="passes_gpu_label">Время GPU</string>
+	<string name="passes_gpu_of">%1$s из %2$s мс</string>
+	<string name="passes_gpu_of_spoken">%1$s из %2$s миллисекунды</string>
+	<string name="passes_gpu_unavailable">недоступно на этом телефоне</string>
+	<string name="passes_time">%1$s мс</string>
+	<string name="passes_time_spoken">%1$s миллисекунды на кадр</string>
+	<string name="passes_time_none">сейчас не рисуется</string>
+	<string name="passes_time_unknown">время неизвестно</string>
 	<string name="passes_size_chip">Размер %1$s</string>
 	<string name="passes_size_chip_spoken">%1$s, %2$d на %3$d</string>
 	<string name="passes_size_fixed">Фиксированный размер</string>
