@@ -1,21 +1,17 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
-
-import android.os.Looper;
 
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
-import org.robolectric.shadows.ShadowPausedLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.nio.charset.StandardCharsets;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -32,15 +28,6 @@ public class PauseFollowsShaderTest {
 	public final Screens screens = new Screens();
 
 	private ActivityController<MainActivity> screen;
-
-	// Runs what the queues post until done.
-	private static void until(BooleanSupplier done) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				Shadows.shadowOf(Looper.getMainLooper());
-		for (main.idle(); !done.getAsBoolean(); main.idle()) {
-			main.poll(0);
-		}
-	}
 
 	private Object library() {
 		return ReflectionHelpers.getField(screen.get(), "screen");
@@ -67,13 +54,13 @@ public class PauseFollowsShaderTest {
 					.getBytes(StandardCharsets.UTF_8), null);
 			return new ProjectStore.Done(null);
 		}, done -> written[0] = true);
-		until(() -> written[0]);
+		until("the files", () -> written[0]);
 		NavigationDrawer.Host host = ReflectionHelpers.getField(
 				(Object) ReflectionHelpers.getField(library(), "drawer"),
 				"host");
 		host.onOpenFile(projects.libraryKey(), ProjectPath.of(name), false,
 				null, null);
-		until(() -> running() != before);
+		until("another shader running", () -> running() != before);
 	}
 
 	private PassesSheet passes() {
@@ -151,7 +138,7 @@ public class PauseFollowsShaderTest {
 		screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
 		Projects projects = new Projects(screen.get());
-		until(() -> projects.libraryKey() != null);
+		until("the library", () -> projects.libraryKey() != null);
 		open("one.frag");
 		((PassesSheet) ReflectionHelpers.getField(library(), "passes"))
 				.toggle();

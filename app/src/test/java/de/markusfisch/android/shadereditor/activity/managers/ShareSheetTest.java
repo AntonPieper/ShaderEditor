@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -29,13 +30,11 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
-import org.robolectric.shadows.ShadowPausedLooper;
 
 import java.io.File;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
-import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -68,14 +67,6 @@ public class ShareSheetTest {
 		field.set(null, null);
 	}
 
-	private static void until(BooleanSupplier done) {
-		ShadowPausedLooper main = (ShadowPausedLooper)
-				Shadows.shadowOf(Looper.getMainLooper());
-		for (main.idle(); !done.getAsBoolean(); main.idle()) {
-			main.poll(0);
-		}
-	}
-
 	private void write(String path, String text) {
 		boolean[] done = {false};
 		projects.change(projects.libraryKey(), store -> store.write(
@@ -84,7 +75,7 @@ public class ShareSheetTest {
 			assertTrue(change instanceof ProjectStore.Done);
 			done[0] = true;
 		});
-		until(() -> done[0]);
+		until("the files", () -> done[0]);
 	}
 
 	private void open() {
@@ -98,13 +89,13 @@ public class ShareSheetTest {
 			holds.hold(opened);
 			holds.release(opened);
 		});
-		until(() -> projects.libraryKey() != null);
+		until("the library", () -> projects.libraryKey() != null);
 		share = new LibraryShare(activity, holds,
 				new NavigationManager(activity), () -> null);
 	}
 
 	private static BottomSheetDialog sheet() {
-		until(() -> ShadowDialog.getLatestDialog() != null &&
+		until("the sheet shown", () -> ShadowDialog.getLatestDialog() != null &&
 				ShadowDialog.getLatestDialog().isShowing());
 		return (BottomSheetDialog) ShadowDialog.getLatestDialog();
 	}
@@ -113,7 +104,7 @@ public class ShareSheetTest {
 		RecyclerView list = sheet.findViewById(R.id.share_list);
 		for (int i = 0; i < list.getAdapter().getItemCount(); ++i) {
 			list.scrollToPosition(i);
-			until(() -> true);
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
 			list.measure(View.MeasureSpec.makeMeasureSpec(720,
 					View.MeasureSpec.EXACTLY), View.MeasureSpec
 					.makeMeasureSpec(5000, View.MeasureSpec.EXACTLY));
@@ -134,7 +125,7 @@ public class ShareSheetTest {
 
 	private Intent sent() {
 		Intent[] started = {null};
-		until(() -> (started[0] = Shadows.shadowOf(activity)
+		until("what was started", () -> (started[0] = Shadows.shadowOf(activity)
 				.getNextStartedActivity()) != null);
 		return started[0].getParcelableExtra(Intent.EXTRA_INTENT);
 	}
@@ -188,11 +179,11 @@ public class ShareSheetTest {
 		write("Ink/notes.txt", "12345");
 		OpenProject[] project = {null};
 		holds.look(projects.libraryKey(), it -> project[0] = it.project());
-		until(() -> project[0] != null);
+		until("the project opened", () -> project[0] != null);
 		ProjectPath notes = ProjectPath.of("Ink/notes.txt");
 		boolean[] loaded = {false};
 		project[0].load(notes, 5, problem -> loaded[0] = true);
-		until(() -> loaded[0]);
+		until("the file loaded", () -> loaded[0]);
 		project[0].document(notes).replace(0, 0, Text.of("123"));
 		share.choose(projects.libraryKey(), INK);
 		assertTrue(row(sheet(), "notes.txt").getText().toString()
@@ -210,7 +201,7 @@ public class ShareSheetTest {
 		Bundle state = new Bundle();
 		share.save(state);
 		share.close();
-		until(() -> true);
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
 
 		LibraryShare again = new LibraryShare(activity, holds,
 				new NavigationManager(activity), () -> null);
@@ -222,7 +213,7 @@ public class ShareSheetTest {
 
 		// Put away, nothing is chosen from any more.
 		sheet.dismiss();
-		until(() -> true);
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		Bundle after = new Bundle();
 		again.save(after);
 		assertTrue(after.isEmpty());
@@ -239,11 +230,11 @@ public class ShareSheetTest {
 		boolean[] gone = {false};
 		projects.change(projects.libraryKey(), store -> store.delete(
 				ProjectPath.of("Ink/a.txt")), done -> gone[0] = true);
-		until(() -> gone[0]);
+		until("the file gone", () -> gone[0]);
 		View send = sheet.findViewById(R.id.share_send);
 		send.performClick();
 		TextView note = sheet.findViewById(R.id.share_note);
-		until(() -> note.getVisibility() == View.VISIBLE);
+		until("the note shown", () -> note.getVisibility() == View.VISIBLE);
 		assertTrue(note.getText().toString().contains("Ink/a.txt"));
 		assertTrue(send.isEnabled());
 	}
@@ -303,12 +294,12 @@ public class ShareSheetTest {
 		holdQueue(packing);
 		sheet.findViewById(R.id.share_send).performClick();
 		sheet.dismiss();
-		until(() -> true);
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		packing.countDown();
 		boolean[] done = {false};
 		projects.onLibrary(files -> true, problem -> false,
 				it -> done[0] = true);
-		until(() -> done[0]);
+		until("the answer", () -> done[0]);
 		assertNull(Shadows.shadowOf(activity).getNextStartedActivity());
 		String[] left = new File(activity.getCacheDir(), "share").list();
 		assertEquals(0, left != null ? left.length : 0);
@@ -336,7 +327,7 @@ public class ShareSheetTest {
 		BottomSheetDialog sheet = sheet();
 		row(sheet, "old.frag").performClick();
 		sheet.findViewById(R.id.share_send).performClick();
-		until(() -> ShadowDialog.getLatestDialog() != sheet);
+		until("the sheet replaced", () -> ShadowDialog.getLatestDialog() != sheet);
 		assertEquals(activity.getString(R.string.share_unticked_message,
 				"Ink/part.glsl"), ((TextView) ShadowDialog.getLatestDialog()
 				.findViewById(android.R.id.message)).getText().toString());
@@ -357,13 +348,13 @@ public class ShareSheetTest {
 		row(sheet, "old.frag").performClick();
 		View send = sheet.findViewById(R.id.share_send);
 		send.performClick();
-		until(() -> ShadowDialog.getLatestDialog() != sheet);
+		until("the sheet replaced", () -> ShadowDialog.getLatestDialog() != sheet);
 		CountDownLatch packing = new CountDownLatch(1);
 		holdQueue(packing);
 		try {
 			((AlertDialog) ShadowDialog.getLatestDialog()).getButton(
 					AlertDialog.BUTTON_POSITIVE).performClick();
-			until(() -> true);
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
 			assertFalse(send.isEnabled());
 			assertFalse(row(sheet, "b.txt").isEnabled());
 		} finally {
