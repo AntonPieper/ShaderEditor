@@ -540,6 +540,34 @@ public class StateFromFileTest extends StateFixture {
 		}
 	}
 
+	// The host paces the running pass, which so has no clock.
+	@Test
+	public void theRunningFileIsTheMask() throws Exception {
+		show(prepare("main.frag", lines("#version 300 es",
+						"#pragma se pass size=2x2 fps=30",
+						"#pragma se input \"world.frag\" frame=previous",
+						"uniform highp sampler2D world;",
+						"out highp vec4 o;",
+						"void main() { o = texture(world, vec2(0.0)); }"),
+				"world.frag", lines("#version 300 es",
+						"#pragma se pass size=8x8 fps=30 " +
+								"where=\"main.frag\"",
+						"#pragma se input self frame=previous",
+						"uniform highp sampler2D self;",
+						"out highp vec4 o;",
+						"void main() { o = texture(self, vec2(0.0)); }")), 5);
+		var file = save();
+		int from = device.draws.size();
+		start(file);
+		frame();
+		assertEquals(List.of(true, false), whole("self", from));
+		pause();
+		from = device.draws.size();
+		resume();
+		frame();
+		assertEquals(List.of(true, false), whole("self", from));
+	}
+
 	// Else what rests would be of the shader that ran before.
 	@Test
 	public void openedPausedWhatHasNoPastIsDrawnInAll() throws Exception {
