@@ -265,11 +265,11 @@
 	<string name="sample_mirror_name">Mirror</string>
 	<string name="sample_mirror_rationale">Raise your right hand; it is on the right (camera)</string>
 	<string name="sample_notifications_name">Notifications</string>
-	<string name="sample_notifications_rationale">Get a notification; a dot appears (notifications)</string>
+	<string name="sample_notifications_rationale">Get a message; a dot appears (needs access)</string>
 	<string name="sample_shapes_name">Shapes</string>
 	<string name="sample_shapes_rationale">Touch the screen; the orbit moves to your finger</string>
 	<string name="sample_sound_name">Sound</string>
-	<string name="sample_sound_rationale">Make a sound; the ring swells (microphone)</string>
+	<string name="sample_sound_rationale">Make a sound; the ring swells (mic)</string>
 	<string name="sample_swirl_name">Swirl</string>
 	<string name="sample_swirl_rationale">Drag across the image; it twists where you began</string>
 	<string name="sample_texture_name">Texture</string>

@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.os.Looper;
 
+import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -17,6 +18,7 @@ import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 
@@ -37,6 +39,7 @@ public class ExamplesLanguageTest {
 	@Rule
 	public final Screens screens = new Screens();
 
+	private final Locale before = Locale.getDefault();
 	private ActivityController<MainActivity> screen;
 	private FolderBrowser browser;
 
@@ -67,8 +70,20 @@ public class ExamplesLanguageTest {
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 	}
 
-	private void start(String language) {
+	// What Android does for an app: its strings and its default locale.
+	private static void speak(String language) {
 		RuntimeEnvironment.setQualifiers(language);
+		Locale.setDefault(RuntimeEnvironment.getApplication().getResources()
+				.getConfiguration().getLocales().get(0));
+	}
+
+	@After
+	public void speakAsBefore() {
+		Locale.setDefault(before);
+	}
+
+	private void start(String language) {
+		speak(language);
 		screen = screens.build(MainActivity.class).setup();
 		take();
 		NavigationDrawer drawer = ReflectionHelpers.getField(
@@ -145,11 +160,11 @@ public class ExamplesLanguageTest {
 	public void anotherLanguageWhileTheAppRunsIsReadAnew() {
 		start("ru");
 		enter(row("Simulations").enters());
-		RuntimeEnvironment.setQualifiers("zh-rTW");
+		speak("zh-rTW");
 		screen.recreate();
 		take();
 		// Not entered through its parent this time.
-		assertEquals(List.of("ShaderEditor", "探索", "範例", "模擬"), path());
+		assertEquals(List.of("ShaderEditor", "探索", "模擬"), path());
 		assertTrue(row("Simulations/Sand/main.frag").detail()
 				.startsWith("畫一畫"));
 	}

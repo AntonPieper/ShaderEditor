@@ -1,7 +1,7 @@
 # Erste Schritte
 
 - [Shapes](Shapes/) Tipp auf den Bildschirm; die Bahn wandert zum Finger
-- [Loop](Loop/) Dreh das Gerät für einen Neustart; jeder Zeiger hat sein Tempo
+- [Loop](Loop/) Dreh das Gerät und es beginnt neu; jeder Zeiger hat sein Tempo
 - [Touch](Touch/) Leg mehrere Finger auf; jeder bekommt einen Ring
 - [Texture](Texture/) So zeichnet man Texturen
 - [Plot](Plot/) Ändere f und sieh die Kurve; tippe und lies einen Wert ab
