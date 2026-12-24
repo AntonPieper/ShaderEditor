@@ -387,6 +387,84 @@ public class DrawerProjectTest extends DrawerOnScreen {
 	}
 
 	@Test
+	public void anotherLevelLetsTheFileTappedGo() throws IOException {
+		String[] before = new String[1];
+		afterASlowTap(() -> {
+			before[0] = open();
+			browser.go(browser.level().up());
+		});
+		assertEquals(before[0], open());
+	}
+
+	@Test
+	public void enterInTheSearchLetsTheFileTappedGo() throws IOException {
+		afterASlowTap(() -> browser.tap(rows().get(
+				names().indexOf("Loose.frag"))));
+		assertEquals("Water/Loose.frag", open());
+	}
+
+	@Test
+	public void aFileInTheRowLetsTheFileTappedGo() throws IOException {
+		afterASlowTap(() -> ReflectionHelpers
+				.<RowFiles>getField(drawer, "rowFiles")
+				.open(ProjectPath.of("Loose.frag")));
+		assertEquals("Loose.frag", open());
+	}
+
+	@Test
+	public void newLetsTheFileTappedGo() throws IOException {
+		afterASlowTap(() -> {
+			drawer.showNewShader();
+			ReflectionHelpers.<NavigationDrawer.Host>getField(drawer, "host")
+					.onOpenMade(browser.level().key(),
+							ProjectPath.of("Water/Loose.frag"));
+		});
+		assertEquals("Water/Loose.frag", open());
+	}
+
+	@Test
+	public void backLetsTheFileTappedGo() throws IOException {
+		String[] before = new String[1];
+		afterASlowTap(() -> {
+			before[0] = open();
+			screen.getOnBackPressedDispatcher().onBackPressed();
+			// The slide's end needs drawn frames.
+			screen.<DrawerLayout>findViewById(R.id.drawer_layout)
+					.closeDrawer(GravityCompat.START, false);
+		});
+		assertEquals(before[0], open());
+	}
+
+	// Pond is tapped, then happens while its file is still being read, and
+	// that read ends last.
+	private void afterASlowTap(Runnable then) throws IOException {
+		start();
+		water();
+		file("Water/Loose.frag", TEXT, 7);
+		file("Loose.frag", TEXT, 7);
+		openDrawer();
+		enter("Water");
+		Executor looks = ReflectionHelpers.getStaticField(FolderSource.class,
+				"LOOKS");
+		List<Runnable> held = new ArrayList<>();
+		ReflectionHelpers.setStaticField(FolderSource.class, "LOOKS",
+				(Executor) held::add);
+		try {
+			shown("Pond").performClick();
+			listed();
+			assertFalse(held.isEmpty());
+			then.run();
+			listed();
+		} finally {
+			ReflectionHelpers.setStaticField(FolderSource.class, "LOOKS",
+					looks);
+		}
+		Collections.reverse(held);
+		held.forEach(Runnable::run);
+		work();
+	}
+
+	@Test
 	public void aClosedDrawerLeavesTheProjectOnceTheFoldersAreRead()
 			throws IOException {
 		startedInAProject(() -> {

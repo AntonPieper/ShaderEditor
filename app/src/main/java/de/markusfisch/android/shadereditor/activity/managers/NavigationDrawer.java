@@ -407,6 +407,11 @@ public class NavigationDrawer implements ShaderList {
 
 		rowFiles = new RowFiles(new RowFiles.Host() {
 			@Override
+			public void onTap() {
+				browser.forgetTap();
+			}
+
+			@Override
 			public void showImage(@NonNull ProjectPath path) {
 				NavigationDrawer.this.showImage(path);
 			}
@@ -576,6 +581,7 @@ public class NavigationDrawer implements ShaderList {
 	void gone() {
 		showsUnpacked = false;
 		pendingReadme = null;
+		browser.forgetTap();
 		if (others != null) {
 			others.leave();
 		}
@@ -1894,6 +1900,7 @@ public class NavigationDrawer implements ShaderList {
 	}
 
 	private void showNew(@NonNull Level in, @NonNull NewSheet.Kind kind) {
+		browser.forgetTap();
 		if (sheet != null) {
 			sheet.dismiss();
 		}
