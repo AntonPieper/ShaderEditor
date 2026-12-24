@@ -399,6 +399,7 @@ public final class ShaderEngine {
 		timer = new PassTimer(device);
 		sources = new UniformSources(host);
 		sources.setOnChange(() -> changed(Change.TOLD));
+		sources.onPicture = this::requestRender;
 		sound = new EngineSound(host, inputs, SoundContext.Egl::new,
 				this::requestRender, () -> {
 			var listener = this.listener;
@@ -421,8 +422,8 @@ public final class ShaderEngine {
 		return sound.hearsTouch();
 	}
 
-	// Any thread. The host draws only when asked, to save power: the
-	// motion sensors rest.
+	// Any thread. The host draws only when asked, to save power: motion
+	// sensors, microphone and camera rest.
 	public void setStands(boolean stands) {
 		this.stands = stands;
 		requestRender();
@@ -1663,7 +1664,7 @@ public final class ShaderEngine {
 			return;
 		}
 		sources.setCameraBinding(build.getCameraBinding());
-		// Before they start: under a pause the new ones open nothing.
+		// Before they start: what rests opens nothing new.
 		sources.rest(stands, paused);
 		activeBuiltins = new ActiveBuiltins(device, build, sources);
 		wasStands = stands;

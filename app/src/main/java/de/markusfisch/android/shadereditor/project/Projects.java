@@ -8,12 +8,14 @@ import android.net.Uri;
 
 import android.os.Handler;
 import android.os.Looper;
+import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.provider.OpenableColumns;
 
 import androidx.core.util.Consumer;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -269,6 +271,10 @@ public final class Projects {
 				if (told != null) {
 					main.post(() -> named.done(told));
 				}
+				String refusal = refusal(context.getContentResolver(), uri);
+				if (refusal != null) {
+					return refusal;
+				}
 				try (InputStream in = context.getContentResolver()
 						.openInputStream(uri)) {
 					return in != null
@@ -282,6 +288,19 @@ public final class Projects {
 			main.post(() -> done.done(problem));
 		});
 		return zip;
+	}
+
+	// What is known of a ZIP before it is unpacked, see Unzip.refusal. A
+	// provider that gives no file is left to the reading.
+	private static String refusal(ContentResolver resolver, Uri uri) {
+		try (ParcelFileDescriptor file = resolver.openFileDescriptor(uri, "r");
+				FileInputStream in = file != null
+						? new FileInputStream(file.getFileDescriptor())
+						: null) {
+			return in != null ? Unzip.refusal(in.getChannel()) : null;
+		} catch (IOException | RuntimeException e) {
+			return null;
+		}
 	}
 
 	public void discard(Unzip zip) {
