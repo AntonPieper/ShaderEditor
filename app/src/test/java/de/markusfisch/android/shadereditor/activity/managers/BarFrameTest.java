@@ -16,6 +16,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.ExtractedTextRequest;
 import android.widget.TextView;
@@ -857,15 +858,86 @@ public class BarFrameTest {
 		assertEquals(List.of(), messages());
 	}
 
-	// What Undo does builds again, and that build reports.
 	@Test
-	public void anErrorThatUndoCuresIsNotTold() {
+	public void anErrorThatUndoCuresGoesWithTheNextReport() {
 		Snackbar undo = held("clouds is version 2 now");
 		failsElsewhere("Gone");
-		undo.getView().findViewById(com.google.android.material.R.id
-				.snackbar_action).performClick();
+		tapAction(undo);
+		listener().onInfoLog(List.of());
 		settle();
 		assertEquals(List.of(), messages());
+	}
+
+	// Its action may build nothing, as Rename of a saved state.
+	@Test
+	public void anErrorWaitsForAnActionThatBuildsNothing() {
+		Snackbar bar = held("Saved");
+		failsElsewhere("Gone");
+		tapAction(bar);
+		settle();
+		assertEquals(List.of("Gone"), messages());
+	}
+
+	@Test
+	public void anErrorOfTheBuildOfUndoComesWhileTheMessageFades() {
+		Snackbar undo = held("clouds is version 2 now");
+		failsElsewhere("Gone");
+		tapAction(undo);
+		assertTrue(undo.isShownOrQueued());
+		report(Severity.ERROR, "Still");
+		settle();
+		assertEquals(List.of("Still"), messages());
+	}
+
+	@Test
+	public void aWarningIsKnownOnlyOnceItWasTold() {
+		Snackbar undo = held("clouds is version 2 now");
+		report(Severity.WARNING, "Careful");
+		report(Severity.WARNING, "Careful");
+		settle();
+		assertEquals(List.of("clouds is version 2 now"), messages());
+		undo.dismiss();
+		settle();
+		assertEquals(1, messages().size());
+		assertTrue(messages().get(0).contains("Careful"));
+		((Snackbar) field(listener(), "warningBar")).dismiss();
+		settle();
+		report(Severity.WARNING, "Careful");
+		settle();
+		assertEquals(List.of(), messages());
+	}
+
+	// Before Android 10 Material keeps the message for ever there.
+	@Test
+	public void anErrorComesInTheEndForAScreenReader() {
+		AccessibilityManager manager = screen.get().getSystemService(
+				AccessibilityManager.class);
+		Shadows.shadowOf(manager).setEnabled(true);
+		Shadows.shadowOf(manager).setTouchExplorationEnabled(true);
+		held("clouds is version 2 now");
+		report(Severity.ERROR, "Gone");
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofSeconds(5));
+		screen.get().onUserInteraction();
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofSeconds(11));
+		assertEquals(List.of("Gone"), messages());
+	}
+
+	@Test
+	public void anErrorWaitsForTheLastOfTheMessages() {
+		held("a");
+		report(Severity.ERROR, "Gone");
+		Snackbar second = held("b");
+		assertEquals(List.of("b"), messages());
+		second.dismiss();
+		settle();
+		assertEquals(List.of("Gone"), messages());
+	}
+
+	private static void tapAction(Snackbar bar) {
+		bar.getView().findViewById(com.google.android.material.R.id
+				.snackbar_action).performClick();
 	}
 
 	private Snackbar held(String text) {
@@ -879,9 +951,13 @@ public class BarFrameTest {
 
 	// Of no line, so that the code cannot tell it.
 	private void failsElsewhere(String message) {
-		listener().onInfoLog(List.of(new ProjectDiagnostic(Severity.ERROR,
-				message, null, 0)));
+		report(Severity.ERROR, message);
 		settle();
+	}
+
+	private void report(Severity severity, String message) {
+		listener().onInfoLog(List.of(new ProjectDiagnostic(severity,
+				message, null, 0)));
 	}
 
 	private List<String> messages() {

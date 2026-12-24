@@ -739,6 +739,21 @@ public class LibraryUpdateTest {
 				compare().take().calls().unread());
 	}
 
+	@Test
+	public void aLicenceThatCannotBeReadIsNoCodeEither() throws Exception {
+		open(shader("glow(p, 1.0)"), GLOW, GLOW + FOG);
+		byte[] latin = "Copyright \u00a9 J\u00fcrgen\n".getBytes(
+				StandardCharsets.ISO_8859_1);
+		Files.write(new File(root, "Sunset/lib/glow/LICENSE").toPath(), latin);
+		Files.write(new File(root, "Sunset/mine.glsl").toPath(), latin);
+		Files.write(new File(root, "Sunset/words").toPath(), latin);
+		put("Sunset/main.frag", shader("glow(p, 1.0)") +
+				"#include \"words\"\n");
+		put("Sunset/lib/mist/LICENSE", "words of a licence\n".repeat(200000));
+		assertEquals(List.of("Sunset/mine.glsl", "Sunset/words"),
+				compare().take().calls().unread());
+	}
+
 	// Where the storage takes both names for one folder, too.
 	@Test
 	public void aFolderInOtherCaseIsReplaced() throws Exception {

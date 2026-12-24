@@ -34,9 +34,11 @@ public final class Message {
 	private static WeakReference<Snackbar> held = new WeakReference<>(null);
 	// The user did something since.
 	private static boolean letGo;
-	// What waits for the messages before it to go, or null.
+	// What a build reported last, while it waits for the messages before it
+	// to go, or null. Only a newer report takes its place.
 	@Nullable
 	private static Runnable waits;
+	private static final Runnable END = Message::tellWaiting;
 
 	private Message() {
 	}
@@ -62,22 +64,41 @@ public final class Message {
 
 	/**
 	 * Run tell, which tells what a build reported if that still holds, now
-	 * or once the held message and those that follow it are gone; only the
-	 * last one waits. It is dropped when an action is taken: what that
-	 * changes is built and reported anew.
+	 * or once the held message and those that follow it are gone, also by
+	 * its action, which may build nothing. Only the last one waits.
 	 */
 	public static void after(@NonNull Runnable tell) {
+		waits = tell;
 		if (stands()) {
-			waits = tell;
+			endWait();
 		} else {
-			waits = null;
+			tellWaiting();
+		}
+	}
+
+	private static void tellWaiting() {
+		Runnable tell = waits;
+		waits = null;
+		if (tell != null) {
 			tell.run();
+		}
+	}
+
+	// Before Android 10 a message with an action never goes by itself for a
+	// screen reader: what waits comes some time after the last touch.
+	private static void endWait() {
+		Snackbar bar = held.get();
+		if (waits != null && bar != null &&
+				bar.getDuration() == Snackbar.LENGTH_INDEFINITE) {
+			bar.getView().removeCallbacks(END);
+			bar.getView().postDelayed(END, HOLD_MILLIS);
 		}
 	}
 
 	/** The user did something: what follows may answer that. */
 	public static void letGo() {
 		letGo = true;
+		endWait();
 	}
 
 	/**
@@ -150,16 +171,10 @@ public final class Message {
 		bar.addCallback(new Snackbar.Callback() {
 			@Override
 			public void onDismissed(Snackbar dismissed, int event) {
-				Runnable tell = waits;
-				if (event == DISMISS_EVENT_ACTION) {
-					waits = null;
-				}
+				bar.getView().removeCallbacks(END);
 				if (screen.getTag(R.id.message_kept) == dismissed) {
 					screen.setTag(R.id.message_kept, null);
-					waits = null;
-					if (tell != null && event != DISMISS_EVENT_ACTION) {
-						tell.run();
-					}
+					tellWaiting();
 				}
 			}
 		});

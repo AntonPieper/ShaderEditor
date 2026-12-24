@@ -121,7 +121,8 @@ public final class LibraryCalls {
 		}
 		calls.alone(target);
 		for (String path : folder.unread()) {
-			if (ShaderLanguage.of(path) == ShaderLanguage.GLSL) {
+			// A folder that was not listed may hold code.
+			if (path.endsWith("/") || calls.mayCall(ProjectPath.of(path))) {
 				calls.unread.add(path);
 			}
 		}
@@ -145,6 +146,10 @@ public final class LibraryCalls {
 	private static boolean isCode(String path) {
 		return ShaderLanguage.listed(path) == ShaderLanguage.GLSL ||
 				ShaderLanguage.passOf(path) != null;
+	}
+
+	private boolean mayCall(ProjectPath file) {
+		return isCode(file.toString()) || included.contains(file);
 	}
 
 	private boolean isTheirs(ProjectPath file) {
@@ -351,8 +356,8 @@ public final class LibraryCalls {
 		Set<String> names = new HashSet<>();
 		for (ProjectPath file : old) {
 			Text text = folder.texts().get(file);
-			names.addAll(text != null && (isCode(file.toString()) ||
-					included.contains(file)) ? outline(text.toString())
+			names.addAll(text != null && mayCall(file)
+					? outline(text.toString())
 					: List.of());
 		}
 		ProjectPath manifest = LibraryUpdate.manifestOf(target);

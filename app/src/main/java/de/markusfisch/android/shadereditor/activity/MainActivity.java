@@ -15,6 +15,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -537,6 +538,8 @@ public class MainActivity extends AppCompatActivity {
 	private ShaderViewManager.Listener createShaderViewListener() {
 		return new ShaderViewManager.Listener() {
 			private final View mainCoordinator = findViewById(R.id.main_coordinator);
+			// The last report.
+			private List<ProjectDiagnostic> reports = List.of();
 			// Warnings show once, not again on every run.
 			private List<ProjectDiagnostic> shownWarnings = List.of();
 			// The bar telling the first of them, while it may be up.
@@ -580,6 +583,7 @@ public class MainActivity extends AppCompatActivity {
 					screen.forgetErrors();
 					frame.fullScreen().setErrors(0);
 					frame.setProblems(List.of());
+					reports = List.of();
 					shownWarnings = List.of();
 					lastError = null;
 					errorBanner.hide();
@@ -600,6 +604,7 @@ public class MainActivity extends AppCompatActivity {
 					if (infoLog.isEmpty() && !reported.isEmpty()) {
 						return;
 					}
+					reports = infoLog;
 					screen.showErrors(infoLog);
 					frame.fullScreen().setErrors(ProjectDiagnostic.errorCount(infoLog));
 					ProjectDiagnostic before = lastError;
@@ -640,9 +645,10 @@ public class MainActivity extends AppCompatActivity {
 								ProjectDiagnostic.firstToTell(infoLog,
 										shownWarnings,
 										editorFragment::showsErrorMessage);
-						shownWarnings = infoLog;
 						if (tell != null) {
 							Message.after(() -> tellWarning(tell));
+						} else {
+							shownWarnings = infoLog;
 						}
 					}
 				});
@@ -682,8 +688,13 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			private void tellWarning(@NonNull ProjectDiagnostic warning) {
-				if (!shownWarnings.contains(warning) ||
-						editorFragment.showsErrorMessage(warning)) {
+				// Nobody sees it on a stopped screen: the next report tells.
+				if (!reports.contains(warning) || !getLifecycle()
+						.getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
+					return;
+				}
+				shownWarnings = reports;
+				if (editorFragment.showsErrorMessage(warning)) {
 					return;
 				}
 				if (warningBar != null) {
