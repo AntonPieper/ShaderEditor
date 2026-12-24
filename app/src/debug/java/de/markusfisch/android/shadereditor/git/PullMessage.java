@@ -116,6 +116,14 @@ final class PullMessage {
 		}
 		pull.pulled = done;
 		pull.failure = failure;
+		if (failure != null && failure.ssh != null) {
+			pulling = null;
+			AccessScreen.ask(failure, R.string.git_pull, git -> {
+				git.pull.start(pull.path);
+				git.clone.showClone();
+			});
+			return;
+		}
 		PullMessage on = shownBy();
 		if (on == null) {
 			return;

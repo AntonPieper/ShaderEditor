@@ -71,9 +71,11 @@ final class CloneScreen {
 		});
 	}
 
-	/** The screen goes; a form that only waited is not kept for another. */
+	/** The screen goes; where that ends it, a form that only waited too. */
 	void destroy() {
-		if (!git.activity.isChangingConfigurations() && cloning != null &&
+		// Not while Android only took it, as it may behind the browser
+		// somebody adds the key in.
+		if (git.activity.isFinishing() && cloning != null &&
 				cloning.cancelled == null) {
 			cloning = null;
 		}
@@ -91,7 +93,8 @@ final class CloneScreen {
 			form = null;
 			running = null;
 		}
-		if (clone == null) {
+		// Behind a question it waits.
+		if (clone == null || AccessScreen.asks()) {
 			return;
 		}
 		if (clone.cancelled == null) {
@@ -110,6 +113,7 @@ final class CloneScreen {
 				.setPositiveButton(R.string.git_clone, null)
 				.setNegativeButton(android.R.string.cancel,
 						(d, which) -> cloning = null)
+				.setNeutralButton(R.string.git_use_key, null)
 				.setOnCancelListener(d -> cloning = null)
 				.create();
 		if (dialog.getWindow() != null) {
@@ -130,6 +134,11 @@ final class CloneScreen {
 			check(clone, shown, confirm);
 		});
 		confirm.setOnClickListener(v -> start(clone));
+		dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL)
+				.setOnClickListener(v -> {
+					clone.address = overSsh(clone);
+					start(clone);
+				});
 		check(clone, shown, confirm);
 		// The names the new folder may not have.
 		File root = git.library;
@@ -147,18 +156,33 @@ final class CloneScreen {
 	private void check(Cloning clone, CloneForm shown, View confirm) {
 		boolean named = shown.checkName(git.activity);
 		shown.tell(problemOfAddress(clone), problemElsewhere(clone));
+		dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL)
+				.setVisibility(clone.problem == Repo.Problem.NO_REPOSITORY &&
+						overSsh(clone) != null ? View.VISIBLE : View.GONE);
 		confirm.setEnabled(named && !clone.address.trim().isEmpty() &&
 				!clone.folder.trim().isEmpty());
+	}
+
+	// The address for a key where the one typed is not, or null.
+	private static String overSsh(Cloning clone) {
+		try {
+			Address address = Address.of(clone.address);
+			return address.ssh() ? null : address.overSsh().url();
+		} catch (Address.Refused e) {
+			return null;
+		}
 	}
 
 	private String problemOfAddress(Cloning clone) {
 		if (clone.problem == Address.Problem.NOT_AN_ADDRESS) {
 			return git.activity.getString(R.string.git_not_an_address);
-		} else if (clone.problem == Address.Problem.NOT_HTTPS) {
+		} else if (clone.problem == Address.Problem.OTHER_SCHEME) {
 			return git.activity.getString(R.string.git_not_https);
 		}
 		return clone.problem == Repo.Problem.NO_REPOSITORY
-				? git.activity.getString(R.string.git_no_repository, clone.host)
+				? git.activity.getString(overSsh(clone) != null
+						? R.string.git_no_repository
+						: R.string.git_no_repository_key, clone.host)
 				: null;
 	}
 
@@ -174,8 +198,9 @@ final class CloneScreen {
 			case NO_STORAGE -> git.activity.getString(R.string.git_no_storage);
 			case OTHER -> git.activity.getString(R.string.git_not_cloned,
 					clone.reason);
-			// Pull's alone.
-			case NO_REPOSITORY, CANCELLED, MERGE_OPEN -> null;
+			// Said elsewhere, or Pull's alone.
+			case NO_REPOSITORY, CANCELLED, MERGE_OPEN, KEY_NEW, KEY_UNKNOWN,
+					HOST_UNKNOWN, HOST_CHANGED -> null;
 		};
 	}
 
@@ -356,6 +381,11 @@ final class CloneScreen {
 			return;
 		}
 		clone.cancelled = null;
+		if (failure.ssh != null) {
+			AccessScreen.ask(failure, R.string.git_clone,
+					git -> git.clone.start(clone));
+			return;
+		}
 		clone.problem = failure.problem;
 		clone.reason = failure.getMessage();
 		CloneScreen on = shownBy();

@@ -76,6 +76,8 @@ public final class Repo {
 
 	public enum Problem {
 		NO_REPOSITORY, UNREACHABLE, BROKEN, NO_STORAGE, CANCELLED, MERGE_OPEN,
+		// These four come with the ssh that is asked about.
+		KEY_NEW, KEY_UNKNOWN, HOST_UNKNOWN, HOST_CHANGED,
 		OTHER
 	}
 
@@ -88,10 +90,17 @@ public final class Repo {
 
 	public static final class Failure extends Exception {
 		public final Problem problem;
+		// Not null where the key or the host is the problem.
+		final Ssh ssh;
 
 		Failure(Problem problem, Throwable cause) {
+			this(problem, cause, null);
+		}
+
+		Failure(Problem problem, Throwable cause, Ssh ssh) {
 			super(reason(cause), cause);
 			this.problem = problem;
+			this.ssh = ssh;
 		}
 	}
 
@@ -187,8 +196,10 @@ public final class Repo {
 			throws Failure {
 		Monitor monitor = new Monitor(progress);
 		progress.step(Step.CONNECTING, 0, 0);
+		Ssh ssh = Ssh.of(url);
 		try (Git git = Git.cloneRepository().setURI(url).setDirectory(into)
 				.setProgressMonitor(monitor).setTimeout(TIMEOUT_SECONDS)
+				.setTransportConfigCallback(ssh)
 				.call()) {
 			// The checkout does not stop by itself.
 			if (progress.cancelled()) {
@@ -207,13 +218,14 @@ public final class Repo {
 		} catch (IOException | GitAPIException | RuntimeException |
 				OutOfMemoryError e) {
 			// Out of memory: an object larger than this device can hold.
-			throw failure(e, monitor);
+			throw failure(e, monitor, ssh);
 		}
 	}
 
 	/** Fetch what the remote of the repository at folder has. */
 	public static void fetch(File folder, Progress progress) throws Failure {
 		Monitor monitor = new Monitor(progress);
+		Ssh ssh = Ssh.of(remote(folder));
 		// A cancelled Pull's fetch may still run: after it, never beside.
 		synchronized (FETCHING.computeIfAbsent(folder, f -> new Object())) {
 			try (Git git = Git.open(folder)) {
@@ -221,7 +233,8 @@ public final class Repo {
 				for (TrackingRefUpdate update : git.fetch()
 						.setRemoveDeletedRefs(true)
 						.setProgressMonitor(monitor)
-						.setTimeout(TIMEOUT_SECONDS).call()
+						.setTimeout(TIMEOUT_SECONDS)
+						.setTransportConfigCallback(ssh).call()
 						.getTrackingRefUpdates()) {
 					switch (update.getResult()) {
 						case NEW, FAST_FORWARD, FORCED, NO_CHANGE, RENAMED -> {
@@ -233,7 +246,7 @@ public final class Repo {
 				}
 			} catch (IOException | GitAPIException | RuntimeException |
 					OutOfMemoryError e) {
-				throw failure(e, monitor);
+				throw failure(e, monitor, ssh);
 			}
 		}
 	}
@@ -526,9 +539,13 @@ public final class Repo {
 		}
 	}
 
-	private static Failure failure(Throwable e, Monitor monitor) {
+	private static Failure failure(Throwable e, Monitor monitor, Ssh ssh) {
 		if (monitor.progress.cancelled()) {
 			return new Failure(Problem.CANCELLED, e);
+		}
+		Problem access = Ssh.problem(e);
+		if (access != null) {
+			return new Failure(access, e, ssh);
 		}
 		if (full(e)) {
 			return new Failure(Problem.NO_STORAGE, e);

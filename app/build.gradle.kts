@@ -152,9 +152,16 @@ dependencies {
 	debugImplementation(libs.leakcanary.android)
 	// Git, from Android 8 on, in debug builds only, as Community is.
 	debugImplementation(libs.jgit)
+	debugImplementation(libs.jgit.ssh) {
+		// JSch of 2018 and what only it needs.
+		exclude(group = "com.jcraft")
+	}
+	debugImplementation(libs.jsch)
 
 	testImplementation(libs.junit)
 	testImplementation(libs.robolectric)
+	// The server the key signs in to.
+	testImplementation(libs.sshd)
 	// The jar of Android 6 lacks the classes of javax.microedition.
 	testImplementation(libs.opengl.api)
 	androidTestImplementation(libs.androidx.test.runner)
