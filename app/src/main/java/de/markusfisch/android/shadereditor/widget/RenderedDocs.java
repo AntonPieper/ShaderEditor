@@ -25,9 +25,11 @@ import de.markusfisch.android.shadereditor.syntax.Syntax;
 // there opens a line before or after it.
 //
 // Comments are found and their pages laid out in the background, never in a
-// frame: first those around the lines shown, ahead of the first frame, which
-// waits for them if it is there before, then all. What changes a height keeps the caret's line where it is on screen,
-// else what is at the top.
+// frame: first those around the lines shown, then all. A text is given to the
+// view once its first ones are made (ahead); until then the view keeps the
+// text before, so what is drawn and what is edited are always the same. Only a
+// view that had no size waits with its first frame. What changes a height
+// keeps the caret's line where it is on screen, else what is at the top.
 final class RenderedDocs implements Document.Folds {
 	// An edit rests this long before a comment it made is found.
 	private static final long REST = 300;
@@ -147,7 +149,7 @@ final class RenderedDocs implements Document.Folds {
 		lines.setBlocks(blocks);
 	}
 
-	// Whether the frame is to show the text before still.
+	// Whether there is nothing to draw yet.
 	boolean isWaiting() {
 		return waiting;
 	}
@@ -345,13 +347,13 @@ final class RenderedDocs implements Document.Folds {
 	}
 
 	// The view went to the caret: its line stays where it is while the first
-	// pages come.
+	// pages come, which are looked for before the next frame: a jump may go
+	// on from here.
 	void arrived() {
 		atCaret = true;
-		prepare();
 	}
 
-	// Before each frame, and once the view knows its place in a text.
+	// Before each frame.
 	void prepare() {
 		if (!on || document == null || view.getHeight() <= 0 ||
 				view.pageWidth(document) <= 0) {
@@ -374,28 +376,58 @@ final class RenderedDocs implements Document.Folds {
 	// Lays out what a view of document is to show first, with the caret or
 	// its first line at line, before it is given that document or has a size.
 	// Runs then, unless null, once that is done: at once when there is nothing
-	// to do, or no old text that could stay for so long.
+	// to do, or no old text that could stay for so long. Each then runs, in
+	// the order of the asks, so one that was asked for before others has to
+	// know that itself.
 	void ahead(Document document, Syntax syntax, int line,
 			@Nullable Runnable then) {
+		if (on) {
+			Lay lay = first(document, syntax, line);
+			if (syntax.mayHaveDocs(document.text(), lay.start, lay.to)) {
+				if (ahead == null || !ahead.covers(lay)) {
+					ahead = lay;
+					lay.start();
+				}
+				if (then != null && view.getHeight() > 0 &&
+						ahead.laid == null) {
+					ahead.waiting.add(then);
+					return;
+				}
+			}
+		}
+		if (then != null) {
+			then.run();
+		}
+	}
+
+	// What a view of document as it is now shows first, wherever on screen
+	// line will be.
+	private Lay first(Document document, Syntax syntax, int line) {
 		int height = view.getHeight() > 0 ? view.getHeight()
 				: view.getResources().getDisplayMetrics().heightPixels;
 		int screen = height / appearance.lineHeight + 1;
-		int from = Math.max(0, line - 2 * screen);
-		int start = Math.max(0, line - screen - ABOVE);
-		int to = line + 2 * screen;
-		Runnable shows = then;
-		if (on && syntax.mayHaveDocs(document.text(), start, to)) {
-			Lay lay = new Lay(document, syntax, view.pageWidth(document),
-					DocPage.Look.of(appearance), start, from, to);
-			if (ahead == null || !ahead.covers(lay)) {
-				ahead = lay;
-				boolean stays = view.getHeight() > 0;
-				lay.start(stays ? then : null);
-				shows = stays ? null : then;
+		return new Lay(document, syntax, view.pageWidth(document),
+				DocPage.Look.of(appearance), line,
+				Math.max(0, line - screen - ABOVE),
+				Math.max(0, line - 2 * screen), line + 2 * screen);
+	}
+
+	// Who waits for lay gets the text with pages that fit it by then.
+	private void done(Lay lay) {
+		if (on && !lay.waiting.isEmpty()) {
+			Lay now = first(lay.of, lay.syntax, lay.line);
+			if (!lay.covers(now)) {
+				now.waiting.addAll(lay.waiting);
+				if (lay == ahead) {
+					ahead = now;
+				}
+				now.start();
+				return;
 			}
 		}
-		if (shows != null) {
-			shows.run();
+		show(lay);
+		for (Runnable then : lay.waiting) {
+			then.run();
 		}
 	}
 
@@ -409,12 +441,12 @@ final class RenderedDocs implements Document.Folds {
 			readLater(0);
 			return;
 		}
-		Lay lay = new Lay(document, syntax, width, look,
+		Lay lay = new Lay(document, syntax, width, look, first,
 				Math.max(0, first - ABOVE), from, to);
 		waiting = true;
 		if (ahead == null || !ahead.covers(lay)) {
 			ahead = lay;
-			lay.start(null);
+			lay.start();
 		} else if (ahead.laid != null) {
 			show(ahead);
 		}
@@ -455,7 +487,7 @@ final class RenderedDocs implements Document.Folds {
 			posted = handler.postDelayed(read, left);
 			return;
 		}
-		Lay lay = new Lay(document, syntax, width, look, 0, 0,
+		Lay lay = new Lay(document, syntax, width, look, 0, 0, 0,
 				document.text().lineCount());
 		List<Doc> there = new ArrayList<>();
 		for (int i = 0; blocks != null && i < blocks.size(); ++i) {
@@ -485,41 +517,40 @@ final class RenderedDocs implements Document.Folds {
 		// 0 until the window told it.
 		private volatile int width;
 		private final DocPage.Look look;
+		// The one it is asked for.
+		private final int line;
 		// The lines that are read, and the first a comment may end in.
 		private final int start;
 		private final int from;
 		private final int to;
+		// What is to run once it is done.
+		private final List<Runnable> waiting = new ArrayList<>();
 		// Null until it is done.
 		@Nullable
 		private volatile List<Doc> laid;
 
 		Lay(Document of, Syntax syntax, int width, DocPage.Look look,
-				int start, int from, int to) {
+				int line, int start, int from, int to) {
 			this.of = of;
 			this.syntax = syntax;
 			this.width = width;
 			this.look = look;
 			text = of.text();
 			revision = of.revision();
+			this.line = line;
 			this.start = start;
 			this.from = from;
 			this.to = to;
 		}
 
-		// For the first frame, and runs then, if not null, after.
-		void start(@Nullable Runnable then) {
+		void start() {
 			work.soon(() -> {
 				if (width == 0) {
 					width = view.pageWidth(view.windowWidth(),
 							text.lineCount());
 				}
 				laid = run(List.of());
-				handler.post(() -> {
-					show(this);
-					if (then != null) {
-						then.run();
-					}
-				});
+				handler.post(() -> done(this));
 			});
 		}
 

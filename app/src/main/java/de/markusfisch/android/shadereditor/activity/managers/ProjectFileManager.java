@@ -323,8 +323,8 @@ public final class ProjectFileManager {
 		return true;
 	}
 
-	// Runs then once what the editor shows of path first is made: the file
-	// shown stays until then.
+	// Runs then once what the editor shows of path first is made, at the line
+	// a jump goes to: the file shown stays until then.
 	private void prepare(@NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull Runnable then) {
 		Document document = project.document(path);
@@ -333,7 +333,7 @@ public final class ProjectFileManager {
 		} else {
 			Runnable kept = project.keep(path);
 			editor.prepare(document, project.syntax(path),
-					project.scroll(path), () -> {
+					project.scroll(path), line - 1, () -> {
 						then.run();
 						kept.run();
 					});

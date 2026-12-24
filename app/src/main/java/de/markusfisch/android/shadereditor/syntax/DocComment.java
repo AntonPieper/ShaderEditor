@@ -187,7 +187,10 @@ public final class DocComment {
 						trimmed.length()).trim());
 			}
 			fence ^= ticks;
-			markdown.append("\n", end);
+			// No line break ends the last, so no place is beyond the comment.
+			if (end < comment.length()) {
+				markdown.append("\n", end);
+			}
 		}
 		return markdown.build();
 	}
@@ -196,7 +199,8 @@ public final class DocComment {
 	 * The first and last line of each doc comment that starts in the lines
 	 * from from to to and can stand rendered: one with its lines for
 	 * itself, an end and words, and not too long. Lines of three slashes
-	 * one below the other are one. No comment may be open at from.
+	 * one below the other are one. Of a comment open at from, one found
+	 * may start before it.
 	 */
 	static List<int[]> find(Text text, int from, int to) {
 		List<int[]> found = new ArrayList<>();
@@ -207,6 +211,7 @@ public final class DocComment {
 		// slashes, which may go on.
 		int open = -1;
 		int[] slashes = null;
+		from = opening(text, from);
 		Text.Cursor line = text.cursor(from);
 		// One that goes on below to is read too, unless it is too long.
 		for (int n = from; n < count && (n < to || n < to + LONGEST &&
@@ -249,6 +254,24 @@ public final class DocComment {
 			}
 		}
 		return kept;
+	}
+
+	// The line of the first comment mark behind the last closed block before
+	// line, else line: with it, a block open there is read from its start.
+	private static int opening(Text text, int line) {
+		int first = line;
+		for (int n = line - 1; n >= 0; --n) {
+			String s = text.line(n);
+			int opens = s.lastIndexOf("/*");
+			int closes = s.lastIndexOf("*/");
+			if (opens > closes) {
+				first = n;
+			}
+			if (closes > -1) {
+				break;
+			}
+		}
+		return first;
 	}
 
 	/** Whether find may find one: a look at each line, no reading. */

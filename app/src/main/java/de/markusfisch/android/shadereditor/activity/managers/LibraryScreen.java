@@ -2607,13 +2607,12 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	// As when another shader is chosen: what was typed is saved first.
+	// One asked for before no longer comes.
 	private void leaveNotMoved() {
-		if (open == shaderManager) {
-			if (shaderManager.isModified()) {
-				shaderManager.saveShader();
-			}
-			shaderManager.deselect();
+		if (open == shaderManager && shaderManager.isModified()) {
+			shaderManager.saveShader();
 		}
+		shaderManager.deselect();
 	}
 
 	private void showOpenTitle() {
@@ -2872,7 +2871,11 @@ public final class LibraryScreen implements ShaderScreen {
 						file.getPath().toString().equals(restored.path()) &&
 						Objects.equals(files.key(), restored.key());
 		if (left != null && same) {
-			passes.restore(left.open(), left.pass(), left.paused());
+			// Told now, as its run may come after that of one opened since.
+			OpenProject project = file != null ? file.getProject() : null;
+			ProjectPath runs = project != null ? project.running() : null;
+			passes.restore(left.open(), left.pass(), left.paused(),
+					runs != null ? holds.picture(project, runs) : null);
 		}
 	}
 

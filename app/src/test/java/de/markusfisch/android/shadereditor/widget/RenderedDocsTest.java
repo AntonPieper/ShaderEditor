@@ -29,6 +29,7 @@ import android.widget.Magnifier;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -64,6 +65,8 @@ public class RenderedDocsTest {
 	@Rule
 	public final Screens screens = new Screens();
 
+	private final List<CountDownLatch> blocked = new ArrayList<>();
+
 	private static final String INTRO = "/// # First steps\n" +
 			"/// Tap a number to tune it.\n///\n/// 1. Change **0.5**\n" +
 			"/// 2. Look at the picture\n";
@@ -83,6 +86,14 @@ public class RenderedDocsTest {
 		var controller = screens.build(AppCompatActivity.class);
 		controller.get().setTheme(R.style.Theme_ShaderEditor);
 		activity = controller.setup().get();
+	}
+
+	// Also of a test that failed: the first pages of all are made on one thread.
+	@After
+	public void goOn() {
+		for (CountDownLatch free : blocked) {
+			free.countDown();
+		}
 	}
 
 	private void open(String text) {
@@ -280,7 +291,7 @@ public class RenderedDocsTest {
 				"float a;\n".repeat(300) + INTRO + PART));
 		next.select(next.text().lineStart(306), next.text().lineStart(306));
 		boolean[] made = {false};
-		view.prepare(next, GlslSyntax.INSTANCE, null, () -> made[0] = true);
+		view.prepare(next, GlslSyntax.INSTANCE, null, -1, () -> made[0] = true);
 		assertFalse(made[0]);
 		assertSame(before, view.getDocument());
 		background();
@@ -290,15 +301,138 @@ public class RenderedDocsTest {
 		view.setDocument(next, new LineStyles(next, GlslSyntax.INSTANCE,
 				LineStyles.BUDGET), null);
 		view.bringCaretIntoView();
+		draw();
 		assertFalse(view.docs().isWaiting());
 		assertTrue(isHidden(300));
+	}
+
+	// A key pressed meanwhile is for the text one sees.
+	@Test
+	public void theSameTextAskedForTwiceWaitsBothTimes() {
+		show("float a;\n".repeat(3));
+		view.requestFocus();
+		Document before = document;
+		Document next = new Document(Text.of(INTRO + PART));
+		CountDownLatch pages = block();
+		List<Integer> ran = new ArrayList<>();
+		for (int ask = 0; ask < 2; ++ask) {
+			int now = ask;
+			view.prepare(next, GlslSyntax.INSTANCE, null, -1, () -> {
+				ran.add(now);
+				if (now == 1) {
+					give(next);
+				}
+			});
+		}
+		assertEquals(List.of(), ran);
+		assertSame(before, view.getDocument());
+		key(KeyEvent.KEYCODE_A);
+		assertEquals("a", before.text().toString().substring(0, 1));
+		assertEquals(INTRO + PART, next.text().toString());
+		pages.countDown();
+		background();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertEquals(List.of(0, 1), ran);
+		draw();
+		assertTrue(isHidden(6));
+	}
+
+	// The text is given with pages that are right for it then.
+	@Test
+	public void whatChangesWhileItWaitsIsInItsPages() {
+		show("float a;\n");
+		Document next = new Document(Text.of(INTRO + PART));
+		CountDownLatch pages = block();
+		view.prepare(next, GlslSyntax.INSTANCE, null, -1, () -> {
+			give(next);
+			draw();
+			assertFalse(view.docs().isWaiting());
+		});
+		next.replace(0, 0, Text.of("float b;\n"));
+		next.select(0, 0);
+		layout(400, 800);
+		pages.countDown();
+		for (int i = 0; i < 2; ++i) {
+			background();
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+		}
+		assertSame(next, view.getDocument());
+		assertFalse(isHidden(0));
+		assertTrue(isHidden(1));
+	}
+
+	@Test
+	public void aJumpIntoAnotherTextComesWithThePagesThere() {
+		show("float a;\n");
+		Document next = new Document(Text.of(PART.repeat(100)));
+		int[] left = {0, 0, view.getLineHeight() << 1};
+		int line = 14 * 60 + 8;
+		view.prepare(next, GlslSyntax.INSTANCE, left, line, () -> {
+			document = next;
+			view.setDocument(next, new LineStyles(next, GlslSyntax.INSTANCE,
+					LineStyles.BUDGET), null);
+			view.restoreScroll(left);
+			next.select(start(line), start(line));
+			view.showFound();
+			draw();
+			assertFalse(view.docs().isWaiting());
+		});
+		background();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertSame(next, view.getDocument());
+		assertTrue(isHidden(14 * 60 + 2));
+		float at = y(line);
+		float below = y(line + 14);
+		settle();
+		frame();
+		assertEquals(at, y(line), 0);
+		assertEquals(below, y(line + 14), 0);
+	}
+
+	private void give(Document next) {
+		document = next;
+		view.setDocument(next, new LineStyles(next, GlslSyntax.INSTANCE,
+				LineStyles.BUDGET), null);
+		view.bringCaretIntoView();
+	}
+
+	// Keeps the thread that makes the first pages until it is counted down.
+	private CountDownLatch block() {
+		CountDownLatch free = new CountDownLatch(1);
+		blocked.add(free);
+		view.soon(() -> {
+			try {
+				free.await();
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+		});
+		return free;
+	}
+
+	// Its page ends in an empty row.
+	@Test
+	public void aTapOnAnyRowOfAFenceNeverClosedOpensIt() {
+		String fence = "float a;\n/// Example:\n/// ```\n/// one();";
+		for (String text : new String[]{fence, fence + "\nfloat b;\n",
+				"float a;\n/** One\n * ```\n * one();\n */"}) {
+			show(text);
+			int rows = (int) (view.lineTop(view.docs().hiding(1).to() + 1) -
+					view.lineTop(1));
+			for (int row = 4; row < rows; row += 8) {
+				show(text);
+				tap(300, y(1) + row);
+				assertFalse(text + " at " + row, isHidden(1));
+				assertTrue(caretLine() > 0 && caretLine() < 5);
+			}
+		}
 	}
 
 	@Test
 	public void anEditMeanwhileLaysThemOutAgain() {
 		show("float a;\n");
 		Document next = new Document(Text.of(INTRO + PART));
-		view.prepare(next, GlslSyntax.INSTANCE, null, () -> {
+		view.prepare(next, GlslSyntax.INSTANCE, null, -1, () -> {
 		});
 		background();
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
@@ -335,7 +469,7 @@ public class RenderedDocsTest {
 		show(INTRO + PART);
 		boolean[] made = {false};
 		view.prepare(new Document(Text.of("float a;\n")),
-				GlslSyntax.INSTANCE, null, () -> made[0] = true);
+				GlslSyntax.INSTANCE, null, -1, () -> made[0] = true);
 		assertTrue(made[0]);
 	}
 

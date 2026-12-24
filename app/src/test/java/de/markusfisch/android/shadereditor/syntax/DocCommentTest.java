@@ -13,6 +13,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
+import de.markusfisch.android.shadereditor.markdown.Traced;
 import de.markusfisch.android.shadereditor.tree.RawLine;
 
 public class DocCommentTest {
@@ -270,6 +271,28 @@ public class DocCommentTest {
 		assertEquals("0-0", lines(DocComment.find(text, 0, 6)));
 	}
 
+	// Code taken out, longer than what is read above the screen.
+	@Test
+	public void findsNoneInACommentThatIsOpenWhereItStarts() {
+		String out = "/*\n" + "x;\n/// a\n".repeat(300) + "*/\n/// b\n";
+		assertEquals("602-602", lines(DocComment.find(Text.of(out), 400, 603)));
+		assertEquals("400-400 402-402", lines(DocComment.find(Text.of(
+				"/* a */\n" + out.substring(3)), 400, 403)));
+		assertEquals("0-3", lines(DocComment.find(Text.of(
+				"/** a\n\n\n*/\n"), 2, 4)));
+	}
+
+	@Test
+	public void noPlaceOfAPageIsBeyondTheComment() {
+		for (String comment : new String[]{"/// a\n/// ```\n/// b",
+				"/** a\n * ```\n * b\n */", "/// a", "/// @return a"}) {
+			Traced page = DocComment.page(comment);
+			for (int i = 0; i <= page.length(); ++i) {
+				assertTrue(comment, page.at(i) <= comment.length());
+			}
+		}
+	}
+
 	private static void found(String text, String expected) {
 		assertEquals(expected, lines(DocComment.find(Text.of(text), 0,
 				Text.of(text).lineCount())));
@@ -287,8 +310,8 @@ public class DocCommentTest {
 	@Test
 	public void aPageMarksTheRowsOfParameters() {
 		page("/** @param uv the\tplace\n * @return x\n * @brief y */",
-				"\n`uv`^the\tplace\n\n`return`^x\n\ny\n");
-		page("/// ```\n/// @param\ta\n/// ```", " ```\n @param\ta\n ```\n");
+				"\n`uv`^the\tplace\n\n`return`^x\n\ny");
+		page("/// ```\n/// @param\ta\n/// ```", " ```\n @param\ta\n ```");
 	}
 
 	// What a page shows is where it says in the comment.

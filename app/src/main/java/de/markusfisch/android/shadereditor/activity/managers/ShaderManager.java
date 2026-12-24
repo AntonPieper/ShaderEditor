@@ -33,7 +33,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.activity.LoadSampleActivity;
 import de.markusfisch.android.shadereditor.activity.PreviewActivity;
@@ -44,6 +46,7 @@ import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.io.ShaderSourceReader;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.widget.Message;
 
 // A database shader open in the editor, or text that becomes one when
@@ -82,6 +85,8 @@ public class ShaderManager implements OpenItem {
 	private final Runnable savedListener;
 
 	private long selectedShaderId = NO_SHADER;
+	// Counts the shaders asked for: only the last is shown.
+	private int asked;
 	// The source of the selected shader in the database, as the editor
 	// shows it: without trailing white space, ShaderToy code converted.
 	@Nullable
@@ -338,6 +343,7 @@ public class ShaderManager implements OpenItem {
 
 	/** Another item is in the editor now: no shader is selected. */
 	public void deselect() {
+		++asked;
 		selectedShaderId = NO_SHADER;
 		title = "";
 		isModified = false;
@@ -860,6 +866,19 @@ public class ShaderManager implements OpenItem {
 			@NonNull String text,
 			float quality,
 			@NonNull String toolbarTitle) {
+		int ask = ++asked;
+		Document document = new Document(Text.of(text));
+		// The shader before stays selected as long as the editor shows it.
+		editorFragment.prepare(document, GlslSyntax.INSTANCE, null, -1, () -> {
+			if (ask == asked && !activity.isDestroyed() &&
+					(!isModified() || saveShader())) {
+				showShader(shaderId, document, quality, toolbarTitle);
+			}
+		});
+	}
+
+	private void showShader(long shaderId, @NonNull Document text,
+			float quality, @NonNull String toolbarTitle) {
 		if (shownListener != null) {
 			shownListener.run();
 		}
