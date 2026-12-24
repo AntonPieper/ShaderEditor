@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.view.Menu;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -30,19 +31,20 @@ public interface GitDrawer {
 	void addClone(@NonNull Menu menu);
 
 	/**
-	 * Pull, where the folder at path of the library is a repository
-	 * itself; with path null, where level is in one.
+	 * Commit and Pull, where the folder at path of the library is a
+	 * repository itself; with path null, where level is in one.
 	 */
-	void addPull(@NonNull Menu menu, @Nullable String path,
+	void addActions(@NonNull Menu menu, @Nullable String path,
 			@NonNull Level level);
 
 	/**
 	 * listing of the level that shows with the address of the repository it
-	 * is in; line, which shows it, is told how TalkBack says it.
+	 * is in; line, which shows it, is told how TalkBack says it, and
+	 * action beside it says what is to be done there, or is not seen.
 	 */
 	@NonNull
 	Listing decorate(@NonNull Level level, @NonNull Listing listing,
-			@NonNull View line);
+			@NonNull View line, @NonNull TextView action);
 
 	/** The screen goes; what runs goes on. */
 	void destroy();

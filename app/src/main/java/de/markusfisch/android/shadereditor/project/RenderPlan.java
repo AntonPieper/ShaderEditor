@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -369,7 +370,8 @@ public record RenderPlan(
 
 	/**
 	 * The output of a pass: scaled from the project render size when
-	 * width and height are 0, else that fixed size.
+	 * width and height are 0, else that fixed size. With of, scaled from
+	 * the size of that one.
 	 *
 	 * @param scale   a decimal with at most six digits after the point
 	 * @param format  of the output where no out variable has one: of
@@ -384,6 +386,7 @@ public record RenderPlan(
 	 * @param order   which of them comes first
 	 * @param file    the pass file when there is no target directive
 	 * @param line    of the directive, from 1, or 0
+	 * @param of      the target of the pass whose size it takes, or null
 	 */
 	public record Target(
 			double scale,
@@ -397,10 +400,29 @@ public record RenderPlan(
 			int levels,
 			HostDirective.Order order,
 			ProjectPath file,
-			int line) {
-		// target may be null.
+			int line,
+			Target of) implements Serializable {
+		public Target(double scale, int width, int height, Format format,
+				int formatLine, Filter present, int fps, int steps, int levels,
+				HostDirective.Order order, ProjectPath file, int line) {
+			this(scale, width, height, format, formatLine, present, fps, steps,
+					levels, order, file, line, null);
+		}
+
 		public static Target of(HostDirective.Target target, Format format,
 				int formatLine, ProjectPath file) {
+			return of(target, format, formatLine, file, null);
+		}
+
+		/** A share of the project size, or of the size of of. */
+		public static Target share(double scale, Target of) {
+			return new Target(scale, 0, 0, null, 0, null, 0, 1, 1, null, null,
+					0, of);
+		}
+
+		// target may be null, and sized, whose size it takes.
+		static Target of(HostDirective.Target target, Format format,
+				int formatLine, ProjectPath file, Target sized) {
 			if (target == null) {
 				return new Target(1, 0, 0, format, formatLine, Filter.NEAREST,
 						0, 1, 1, HostDirective.Order.DOWN, file, 0);
@@ -417,19 +439,27 @@ public record RenderPlan(
 					target.levels() != null ? target.levels() : 1,
 					target.order() != null ? target.order()
 							: HostDirective.Order.DOWN,
-					target.file(), target.line());
+					target.file(), target.line(), sized);
 		}
 
+		/** Whether it is the same on every screen. */
 		public boolean isFixed() {
-			return width > 0;
+			return of != null ? of.isFixed() : width > 0;
+		}
+
+		/** Its size for a project size, however large. */
+		public Size size(Size project) {
+			if (width > 0) {
+				return new Size(width, height);
+			}
+			Size whole = of != null ? of.size(project) : project;
+			return new Size(scaled(whole.width), scaled(whole.height));
 		}
 
 		// Its size for a project size, or why textures of at most maxSize
 		// cannot hold it.
 		public ProjectParseResult<Size> size(Size project, int maxSize) {
-			Size size = isFixed()
-					? new Size(width, height)
-					: new Size(scaled(project.width), scaled(project.height));
+			Size size = size(project);
 			if (size.width > maxSize || size.height > maxSize) {
 				return ProjectParseResult.error("Target size " + size.width +
 						"x" + size.height + " is larger than " + maxSize +

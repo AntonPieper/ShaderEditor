@@ -222,10 +222,10 @@ public final class Library {
 	public ProjectPath wallpaperFile(WallpaperSnapshots.Snapshot installed,
 			long databaseId) {
 		// Where it is now, also while a rename has not been followed.
-		return installed != null
-				? installed.origin() == null ? null
-				: following().current(installed.origin())
-				: note().moved(databaseId);
+		ProjectPath file = installed == null ? note().moved(databaseId)
+				: installed.origin() == null ? null
+				: following().current(installed.origin());
+		return file != null && Asides.holds(file) ? null : file;
 	}
 
 	/**
