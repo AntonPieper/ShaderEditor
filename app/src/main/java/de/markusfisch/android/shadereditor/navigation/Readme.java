@@ -209,13 +209,17 @@ public final class Readme {
 	}
 
 	// The sections of a translation, a line it lacks as plain, those of the
-	// README without a language, says it; after them what only plain links.
-	private static List<Section> translated(List<Section> own,
+	// README without a language, says it, where it can under a heading or
+	// before the first as well; after them what only plain links.
+	static List<Section> translated(List<Section> own,
 			List<Section> plain) {
 		Map<String, String> lines = new HashMap<>();
 		for (Section section : plain) {
 			for (Linked entry : section.entries()) {
-				lines.put(entry.name(), entry.line());
+				lines.put(key(section, entry), entry.line());
+				if (lines.get(entry.name()) == null) {
+					lines.put(entry.name(), entry.line());
+				}
 			}
 		}
 		Map<String, List<Linked>> made = new LinkedHashMap<>();
@@ -223,19 +227,32 @@ public final class Readme {
 		for (List<Section> sections : List.of(own, plain)) {
 			for (Section section : sections) {
 				for (Linked entry : section.entries()) {
-					if (linked.add(entry.name())) {
-						List<Linked> entries = made.get(section.heading());
-						if (entries == null) {
-							entries = new ArrayList<>();
-							made.put(section.heading(), entries);
-						}
-						entries.add(entry.line() != null ? entry : new Linked(
-								entry.name(), lines.get(entry.name())));
+					if (sections == own) {
+						linked.add(entry.name());
+					} else if (linked.contains(entry.name())) {
+						continue;
 					}
+					List<Linked> entries = made.get(section.heading());
+					if (entries == null) {
+						entries = new ArrayList<>();
+						made.put(section.heading(), entries);
+					}
+					String line = entry.line() != null
+							? entry.line()
+							: lines.get(key(section, entry));
+					entries.add(new Linked(entry.name(), line != null
+							? line
+							: lines.get(entry.name())));
 				}
 			}
 		}
 		return listed(made);
+	}
+
+	// An entry can stand before the first heading and under one, with a
+	// line at each. No name of a file has a slash.
+	private static String key(Section section, Linked entry) {
+		return (section.heading() != null ? "/" : "//") + entry.name();
 	}
 
 	private static List<Section> listed(Map<String, List<Linked>> sections) {

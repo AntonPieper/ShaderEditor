@@ -242,6 +242,25 @@ public class ReadmeLanguageTest {
 						"## 3D\n- [Tinte](Ink)\n"));
 	}
 
+	// One shader before the first heading and under one, with a line at each.
+	@Test
+	public void anEntryThatStandsTwiceHasTheLineOfEachPlace() {
+		var ink = new Readme.Linked("Ink", null);
+		var first = new Readme.Section(null, List.of(
+				new Readme.Linked("Ink", "Start here")));
+		var second = new Readme.Section("Water", List.of(
+				new Readme.Linked("Ink", "Ink drifts")));
+		assertEquals(List.of(first, new Readme.Section("Wasser",
+				second.entries())), Readme.translated(List.of(
+						new Readme.Section(null, List.of(ink)),
+						new Readme.Section("Wasser", List.of(ink))),
+				List.of(first, second)));
+		// The only line there is stands at both.
+		assertEquals(List.of(new Readme.Section(null, second.entries())),
+				Readme.translated(List.of(new Readme.Section(null,
+						List.of(ink))), List.of(second)));
+	}
+
 	@Test
 	public void whatOnlyTheTranslationLinksIsThereToo() {
 		assertEquals(List.of(

@@ -31,7 +31,7 @@ public record Row(String key, Kind kind, Picture picture, String name,
 	}
 
 	/** The same, called name. */
-	Row called(String name) {
+	public Row called(String name) {
 		return new Row(key, kind, picture, name, detail, changed, enters,
 				marks, actions, placeAt);
 	}

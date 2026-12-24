@@ -374,8 +374,7 @@ final class FolderSource {
 		return new Source() {
 			@Override
 			public Listing list(Order order) {
-				return FolderSource.this.list(level, order)
-						.called(FolderSource.this::called);
+				return FolderSource.this.list(level, order);
 			}
 
 			@Override
@@ -665,7 +664,8 @@ final class FolderSource {
 				? runs.toString()
 				: null;
 		List<Listing.Section> sections = FolderListing.sections(
-				new FolderListing.Facts(in, order, reading, pictures,
+				new FolderListing.Facts(in, order, reading.called(path,
+						Kept.of(key).called), pictures,
 						wallpaper, manifestLine, defaultShader, ordered != null
 								? ordered.sections()
 								: List.of(), used, running(),

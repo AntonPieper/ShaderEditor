@@ -10,6 +10,7 @@ import android.os.Looper;
 import android.widget.TextView;
 
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -34,6 +35,7 @@ import java.util.concurrent.ExecutorService;
 
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Item;
@@ -88,6 +90,14 @@ public class ExamplesLanguageTest {
 			}
 		}
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	// The one database of all tests names its first shader in the language it
+	// is opened in: not in one of these.
+	@Before
+	public void openDatabase() {
+		Database.getInstance(RuntimeEnvironment.getApplication())
+				.getDataSource().shader.getFirstShaderId();
 	}
 
 	// What Android does for an app: its strings and its default locale.

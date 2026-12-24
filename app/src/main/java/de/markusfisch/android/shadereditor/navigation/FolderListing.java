@@ -183,7 +183,9 @@ public final class FolderListing {
 		Map<String, Row> named = new HashMap<>();
 		for (Row row : files(facts, words, reading.rowsNamed(facts.level(),
 				new ArrayList<>(linked)))) {
-			named.put(row.name(), row);
+			// By the name of the file, whatever a folder is called.
+			named.put(row.key().substring(row.key().lastIndexOf('/') + 1),
+					row);
 		}
 		// A folder that is one shader shows it first, whatever the order.
 		boolean one = isOneShader(facts);
