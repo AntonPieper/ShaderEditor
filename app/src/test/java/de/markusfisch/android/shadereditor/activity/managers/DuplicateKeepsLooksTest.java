@@ -48,6 +48,7 @@ public class DuplicateKeepsLooksTest {
 	@Test
 	public void theCopyKeepsQualityAndLimit() {
 		var screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
 		MainActivity activity = screen.get();
 		Object library = ReflectionHelpers.getField(activity, "screen");
 		Projects projects = new Projects(activity);

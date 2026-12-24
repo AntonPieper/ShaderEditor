@@ -15,8 +15,8 @@ import androidx.core.util.Consumer;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -981,6 +981,10 @@ public final class Projects {
 				try {
 					for (Map.Entry<ProjectPath, OpenTimes.Time> one :
 							new OpenTimes(store.folder()).read().entrySet()) {
+						// Deleted, though Undo can still bring it back.
+						if (Asides.holds(one.getKey())) {
+							continue;
+						}
 						opened.add(new Seen(session.id(), one.getKey(),
 								one.getValue().at(),
 								one.getValue().order(), kind,
