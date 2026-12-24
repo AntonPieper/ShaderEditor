@@ -47,7 +47,9 @@ final class SshGitServer implements AutoCloseable {
 
 	SshGitServer(File root, String algorithm, int port) throws Exception {
 		KeyPairGenerator maker = KeyPairGenerator.getInstance(algorithm);
-		maker.initialize(algorithm.equals("EC") ? 256 : 2048);
+		if (!algorithm.equals("Ed25519")) {
+			maker.initialize(algorithm.equals("EC") ? 256 : 2048);
+		}
 		key = maker.generateKeyPair();
 		server.setHost("127.0.0.1");
 		server.setPort(port);

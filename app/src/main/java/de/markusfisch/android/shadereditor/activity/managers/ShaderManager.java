@@ -1,8 +1,11 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -11,12 +14,16 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.IntentCompat;
 import androidx.core.util.Consumer;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
+
+import com.google.android.material.snackbar.Snackbar;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -36,6 +43,7 @@ import de.markusfisch.android.shadereditor.database.DataSource;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.io.ShaderSourceReader;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.Message;
 
 // A database shader open in the editor, or text that becomes one when
@@ -55,6 +63,7 @@ public class ShaderManager implements OpenItem {
 	private static final String QUALITY = "quality";
 	private static final String MODIFIED = "modified";
 	private static final String PENDING_SHADER_URI = "pending_shader_uri";
+	private static final String ASKED_URI = "asked_shader_uri";
 	private static final long NO_SHADER = 0;
 
 	private final AppCompatActivity activity;
@@ -87,6 +96,13 @@ public class ShaderManager implements OpenItem {
 	private Uri pendingShaderUri;
 	@Nullable
 	private Runnable pendingImportResult;
+	// A file of another app, read once the person let us read storage.
+	@Nullable
+	private Uri askedUri;
+	private final ActivityResultLauncher<String> askToRead;
+	// Told after why nothing came of what another app opened.
+	@Nullable
+	private Runnable nothingSharedListener;
 	private final SharedListener openInEditor = this::openShared;
 	@NonNull
 	private SharedListener sharedListener = openInEditor;
@@ -159,6 +175,17 @@ public class ShaderManager implements OpenItem {
 				}
 			}
 		});
+
+		askToRead = activity.registerForActivityResult(
+				new ActivityResultContracts.RequestPermission(), granted -> {
+					Uri uri = askedUri;
+					askedUri = null;
+					if (uri != null && granted) {
+						handleSendText(new Intent(Intent.ACTION_VIEW, uri));
+					} else if (uri != null) {
+						sayNothingShared(R.string.read_access_required);
+					}
+				});
 
 		addUniformLauncher = activity.registerForActivityResult(
 				new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -293,6 +320,14 @@ public class ShaderManager implements OpenItem {
 	}
 
 	/**
+	 * Call listener when a text another app opened or shared did not come,
+	 * after the screen said why.
+	 */
+	public void setOnNothingSharedListener(@Nullable Runnable listener) {
+		nothingSharedListener = listener;
+	}
+
+	/**
 	 * Call listener when the shader in the editor is gone and no other
 	 * shader of the database comes in its place: where the shaders are
 	 * files, after it was deleted, or when one asked for is not there.
@@ -399,6 +434,7 @@ public class ShaderManager implements OpenItem {
 	// A file that is still being read is read again after a recreate.
 	public void savePendingImport(@NonNull Bundle outState) {
 		outState.putParcelable(PENDING_SHADER_URI, pendingShaderUri);
+		outState.putParcelable(ASKED_URI, askedUri);
 	}
 
 	// The editor restores its text itself, keeping the undo history.
@@ -423,6 +459,8 @@ public class ShaderManager implements OpenItem {
 		if (uri != null) {
 			handleSendText(new Intent(Intent.ACTION_VIEW, uri));
 		}
+		// Asked already: only the answer is waited for.
+		askedUri = state.getParcelable(ASKED_URI);
 	}
 
 	/**
@@ -573,6 +611,17 @@ public class ShaderManager implements OpenItem {
 		}
 
 		cancelShaderImport();
+		// Up to Android 9 a file:// link is read only with a permission.
+		if (uri != null && "file".equals(uri.getScheme()) &&
+				Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+				ContextCompat.checkSelfPermission(activity,
+						Manifest.permission.READ_EXTERNAL_STORAGE) !=
+						PackageManager.PERMISSION_GRANTED) {
+			askedUri = uri;
+			intent.setAction(null);
+			askToRead.launch(Manifest.permission.READ_EXTERNAL_STORAGE);
+			return true;
+		}
 		if (uri != null) {
 			pendingShaderUri = uri;
 			long request = importRequest;
@@ -581,11 +630,16 @@ public class ShaderManager implements OpenItem {
 			executor.execute(() -> {
 				try {
 					String source = readShaderSource(sourceUri);
+					// A content address often ends in a number only.
+					String told = Projects.displayName(
+							activity.getContentResolver(), sourceUri);
+					String name = told != null
+							? told
+							: getDisplayName(sourceUri);
 					handler.post(() -> deliverImportResult(request, () -> {
 						pendingShaderUri = null;
 						if (source != null) {
-							sharedListener.onShared(new Shared(source,
-									getDisplayName(sourceUri)));
+							sharedListener.onShared(new Shared(source, name));
 						} else {
 							showImportError();
 						}
@@ -677,7 +731,17 @@ public class ShaderManager implements OpenItem {
 	}
 
 	private void showImportError() {
-		Message.show(activity, R.string.unsuitable_text);
+		sayNothingShared(R.string.unsuitable_text);
+	}
+
+	private void sayNothingShared(@StringRes int why) {
+		// Held: what the start says by itself after this, such as what
+		// its move did, does not take its place.
+		Message.hold(Message.make(activity, activity.getText(why),
+				Snackbar.LENGTH_LONG));
+		if (nothingSharedListener != null) {
+			nothingSharedListener.run();
+		}
 	}
 
 	@Nullable
@@ -830,8 +894,8 @@ public class ShaderManager implements OpenItem {
 		return title;
 	}
 
-	// The name of the shared file, without what comes before its last
-	// slash or colon.
+	// The last part of the address of a shared file, without what comes
+	// before its last slash or colon.
 	@NonNull
 	private static String getDisplayName(@Nullable Uri uri) {
 		String name = uri != null ? uri.getLastPathSegment() : null;

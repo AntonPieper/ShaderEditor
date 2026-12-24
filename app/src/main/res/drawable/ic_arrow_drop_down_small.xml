@@ -1,0 +1,16 @@
+<!-- ic_arrow_drop_down cut to 20 dp high, a line of text, so that the time of a
+pass has its place under it -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+	android:width="16dp"
+	android:height="20dp"
+	android:tint="?attr/colorControlNormal"
+	android:viewportWidth="640"
+	android:viewportHeight="800">
+	<group
+		android:translateX="-160"
+		android:translateY="880">
+		<path
+			android:fillColor="@android:color/white"
+			android:pathData="M480-360 280-560h400L480-360Z" />
+	</group>
+</vector>

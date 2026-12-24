@@ -241,24 +241,31 @@ public final class LibraryAdd {
 	 * what the text is and not by its name, becomes a folder with its
 	 * passes. ShaderToy's form of one tab is wrapped in a main(). A text
 	 * with a host directive is a shader of today and is stored as it is;
-	 * one without is of the database's form and converted.
+	 * one without is of the database's form and converted. A text with a
+	 * name came from a link: opened again, the file or folder it made is
+	 * shown while that still holds the same.
 	 */
 	public void addShared(@Nullable String name, @NonNull String text) {
 		if (ShaderToyJson.recognizes(text)) {
-			importShaderToy(text);
+			importShaderToy(text, name != null);
 			return;
 		}
 		String converted = ShaderToySource.convert(text);
 		String shader = converted != null ? converted : text;
 		if (!holdsHostDirective(shader)) {
-			add(name, shader, 1f, null);
+			add(name, shader, 1f, null, name != null);
 			return;
 		}
 		++asking;
 		String untitled = context.getString(R.string.nav_untitled);
-		projects.onLibrary(
-				library -> library.addAsIs(name, untitled, shader),
-				problem -> new Library.Created(null, problem), this::made);
+		projects.onLibrary(library -> {
+			Library.Created there = name != null
+					? library.same(name, untitled, shader)
+					: null;
+			return there != null
+					? there
+					: library.addAsIs(name, untitled, shader);
+		}, problem -> new Library.Created(null, problem), this::made);
 	}
 
 	// One in a comment or in a macro's text is none.
@@ -282,9 +289,13 @@ public final class LibraryAdd {
 	 * dialog; a text that is no shader makes nothing, and why is told.
 	 */
 	public void importShaderToy(@NonNull String text) {
+		importShaderToy(text, false);
+	}
+
+	private void importShaderToy(@NonNull String text, boolean linked) {
 		++asking;
 		importShaderToy(text,
-				context.getString(R.string.shadertoy_untitled), made -> {
+				context.getString(R.string.shadertoy_untitled), linked, made -> {
 					--asking;
 					if (made.path() == null) {
 						tell(context.getString(
@@ -313,10 +324,15 @@ public final class LibraryAdd {
 	 */
 	public void add(@Nullable String title, @NonNull String text,
 			float quality, @Nullable byte[] picture) {
+		add(title, text, quality, picture, false);
+	}
+
+	private void add(@Nullable String title, @NonNull String text,
+			float quality, @Nullable byte[] picture, boolean linked) {
 		++asking;
 		addShader(database, UniformTable.builtins().names(), title,
 				context.getString(R.string.nav_untitled), text, quality,
-				picture, this::made);
+				picture, linked, this::made);
 	}
 
 	private void made(@NonNull Library.Created made) {
@@ -451,17 +467,22 @@ public final class LibraryAdd {
 	private void addShader(@NonNull DataSource database,
 			@NonNull Set<String> reserved, @Nullable String title,
 			@NonNull String untitled, @NonNull String text, float quality,
-			@Nullable byte[] picture,
+			@Nullable byte[] picture, boolean linked,
 			@NonNull Callback<Library.Created> done) {
 		projects.onLibrary(library -> {
 			DatabaseProjectFiles files = DatabaseProjectFiles.convert(
 					database.texture, text, ProjectLimits.DEFAULT,
 					reserved);
 			KeptText.Kept kept = KeptText.of(text, files.conversion());
-			return library.add(title, untitled,
-					new LibraryMove.Converted(files.conversion(),
-							kept.shader(), kept.loss(), files, picture),
-					quality);
+			LibraryMove.Converted converted = new LibraryMove.Converted(
+					files.conversion(), kept.shader(), kept.loss(), files,
+					picture);
+			Library.Created there = linked && converted.text() != null
+					? library.same(title, untitled, converted)
+					: null;
+			return there != null
+					? there
+					: library.add(title, untitled, converted, quality);
 		}, problem -> new Library.Created(null, problem), done);
 	}
 
@@ -483,7 +504,8 @@ public final class LibraryAdd {
 	 * @param untitled the name of the folder of a shader without a title
 	 */
 	private void importShaderToy(@NonNull String text,
-			@NonNull String untitled, @NonNull Callback<Imported> done) {
+			@NonNull String untitled, boolean linked,
+			@NonNull Callback<Imported> done) {
 		projects.onLibrary(library -> {
 			ShaderToyProject.Converted converted =
 					ShaderToyProject.ofJson(text);
@@ -491,9 +513,14 @@ public final class LibraryAdd {
 				return new Imported(null, converted.name(), List.of(),
 						converted.refusal());
 			}
-			Library.Created created = library.addFolder(
-					converted.name(), untitled, converted.files(),
-					ShaderToyProject.ENTRY);
+			Library.Created there = linked
+					? library.sameFolder(converted.name(), untitled,
+							converted.files(), ShaderToyProject.ENTRY)
+					: null;
+			Library.Created created = there != null
+					? there
+					: library.addFolder(converted.name(), untitled,
+							converted.files(), ShaderToyProject.ENTRY);
 			return new Imported(created.path(), converted.name(),
 					converted.warnings(), created.problem());
 		}, problem -> new Imported(null, null, List.of(), problem), done);

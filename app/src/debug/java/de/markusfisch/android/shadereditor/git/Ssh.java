@@ -4,6 +4,7 @@ import androidx.annotation.RequiresApi;
 
 import com.jcraft.jsch.ChannelExec;
 import com.jcraft.jsch.JSch;
+import com.jcraft.jsch.JSchAlgoNegoFailException;
 import com.jcraft.jsch.JSchChangedHostKeyException;
 import com.jcraft.jsch.JSchException;
 import com.jcraft.jsch.JSchUnknownHostKeyException;
@@ -80,6 +81,9 @@ final class Ssh extends JschConfigSessionFactory
 				return Repo.Problem.HOST_UNKNOWN;
 			} else if (cause instanceof JSchChangedHostKeyException) {
 				return Repo.Problem.HOST_CHANGED;
+			} else if (cause instanceof JSchAlgoNegoFailException refused &&
+					onlyEd25519(refused)) {
+				return Repo.Problem.HOST_ED25519;
 			} else if (cause instanceof JSchException &&
 					String.valueOf(cause.getMessage())
 							.startsWith("Auth fail")) {
@@ -87,6 +91,20 @@ final class Ssh extends JschConfigSessionFactory
 			}
 		}
 		return null;
+	}
+
+	// JSch checks such a key with Java 15 or BouncyCastle, and Android
+	// reads neither JSch's classes for the one nor has the app the other.
+	private static boolean onlyEd25519(JSchAlgoNegoFailException e) {
+		if (!"server_host_key".equals(e.getAlgorithmName())) {
+			return false;
+		}
+		for (String kind : e.getServerProposal().split(",")) {
+			if (!kind.startsWith("ssh-ed25519")) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**

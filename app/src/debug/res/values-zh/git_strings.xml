@@ -16,6 +16,7 @@
 	<string name="git_no_repository">%s 在此地址上没有公开仓库</string>
 	<string name="git_no_connection">无网络连接</string>
 	<string name="git_unreachable">无法访问 %s</string>
+	<string name="git_host_ed25519">%s 只提供 Ed25519 主机密钥，此应用无法验证</string>
 	<string name="git_broken">连接中断。未保留任何内容</string>
 	<string name="git_no_storage">存储空间不足。未保留任何内容</string>
 	<string name="git_not_cloned">克隆失败：%s</string>

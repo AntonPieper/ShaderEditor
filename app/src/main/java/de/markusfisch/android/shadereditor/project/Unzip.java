@@ -8,6 +8,9 @@ import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -29,6 +32,8 @@ import de.markusfisch.android.shadereditor.project.LibraryImport.Staged;
  * the work.
  */
 public final class Unzip {
+	static final String NO_SHADER = "there is no shader in it";
+
 	/**
 	 * What became of it: the new folder, or null with the problem, or
 	 * with none when it was cancelled. unkept: the files are there,
@@ -88,7 +93,7 @@ public final class Unzip {
 						}
 					}, staging);
 			if (!holdsShader(read)) {
-				throw new Refused("there is no shader in it");
+				throw new Refused(NO_SHADER);
 			}
 			top = top(read);
 			String stem = file != null &&
@@ -104,6 +109,79 @@ public final class Unzip {
 			discard();
 			return e.getMessage();
 		}
+	}
+
+	/**
+	 * Why the ZIP in file cannot be unpacked where its own list of entries
+	 * says so before any is read: it has no shader. Else null, also where
+	 * there is no list to be had, as of a pipe.
+	 */
+	static String refusal(FileChannel file) {
+		try {
+			// The record at the end, after which only a comment may come.
+			ByteBuffer tail = bytes(file, Math.max(0, file.size() - 0x10015),
+					(int) Math.min(file.size(), 0x10015));
+			int end = tail.limit() - 22;
+			while (end >= 0 && (tail.getInt(end) != 0x06054b50 ||
+					end + 22 + (tail.getShort(end + 20) & 0xffff) !=
+							tail.limit())) {
+				--end;
+			}
+			if (end < 0) {
+				return null;
+			}
+			int entries = tail.getShort(end + 10) & 0xffff;
+			int size = tail.getInt(end + 12);
+			if (size > file.size()) {
+				return null;
+			}
+			ByteBuffer list = bytes(file,
+					tail.getInt(end + 16) & 0xffffffffL, size);
+			for (int i = 0, at = 0; i < entries; ++i) {
+				if (list.getInt(at) != 0x02014b50) {
+					return null;
+				}
+				byte[] name = new byte[list.getShort(at + 28) & 0xffff];
+				list.position(at + 46);
+				list.get(name);
+				String path = new String(name, StandardCharsets.UTF_8);
+				// A library's export may hold no shader, it has this.
+				if (isShader(path) || path.equals(LibraryArchive.FACTS)) {
+					return null;
+				}
+				at += 46 + name.length + (list.getShort(at + 30) & 0xffff) +
+						(list.getShort(at + 32) & 0xffff);
+			}
+			return entries > 0 ? NO_SHADER : null;
+		} catch (IOException | RuntimeException e) {
+			// What does not add up is for read() to tell.
+			return null;
+		}
+	}
+
+	private static ByteBuffer bytes(FileChannel file, long from, int count)
+			throws IOException {
+		ByteBuffer bytes = ByteBuffer.allocate(count)
+				.order(ByteOrder.LITTLE_ENDIAN);
+		while (bytes.hasRemaining() &&
+				file.read(bytes, from + bytes.position()) >= 0) {
+			// Until it is full or the file ends.
+		}
+		bytes.flip();
+		return bytes;
+	}
+
+	// Whether it is of the app's: an export of a library, or with a shader.
+	static boolean isOurs(LibraryImport.Archive archive) {
+		return archive.facts() != LibraryArchive.Facts.NONE ||
+				holdsShader(archive);
+	}
+
+	// A path of an entry: a shader, or what makes a project of its folder.
+	private static boolean isShader(String path) {
+		String name = path.substring(path.lastIndexOf('/') + 1);
+		return ShaderLanguage.listed(name) == ShaderLanguage.GLSL ||
+				name.equals(ProjectManifest.FILE.toString());
 	}
 
 	/** Remove what it was read into. */
@@ -126,9 +204,7 @@ public final class Unzip {
 
 	private static boolean holdsShader(LibraryImport.Archive archive) {
 		for (Staged staged : archive.files()) {
-			String name = staged.path().getFileName();
-			if (ShaderLanguage.listed(name) == ShaderLanguage.GLSL ||
-					name.equals(ProjectManifest.FILE.toString())) {
+			if (isShader(staged.path().toString())) {
 				return true;
 			}
 		}

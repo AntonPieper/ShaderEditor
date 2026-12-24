@@ -1196,8 +1196,13 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			List<int[]> found = query != null && row.kind() != Row.Kind.MORE
 					? Finding.marks(shown, query)
 					: List.of();
-			name.setMaxLines(path ? Integer.MAX_VALUE : 1);
-			if (!path && found.isEmpty()) {
+			// A sentence, as the way to another folder, is no name to cut.
+			boolean sentence = item.tap() == Tap.ELSEWHERE;
+			name.setMaxLines(path || sentence ? Integer.MAX_VALUE : 1);
+			if (sentence) {
+				name.setText(shown);
+				return;
+			} else if (!path && found.isEmpty()) {
 				name.setName(shown);
 				return;
 			}

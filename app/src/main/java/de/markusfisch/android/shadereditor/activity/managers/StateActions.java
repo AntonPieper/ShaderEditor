@@ -118,6 +118,8 @@ public final class StateActions {
 		@Nullable
 		private Answer answer;
 		private boolean told = true;
+		// The next screen tells the answer once more.
+		boolean again;
 		@Nullable
 		StateActions screen;
 		final StateOpening.Kept opening = new StateOpening.Kept();
@@ -126,6 +128,7 @@ public final class StateActions {
 			this.answer = answer;
 			writing = false;
 			told = false;
+			again = false;
 			tell();
 		}
 
@@ -189,8 +192,9 @@ public final class StateActions {
 	void destroy() {
 		opening.destroy();
 		// A turn tells it again, as its Undo is not to be lost.
-		if (said != null && said.isShownOrQueued()) {
+		if (model.again || said != null && said.isShownOrQueued()) {
 			model.told = false;
+			model.again = false;
 		}
 		if (model.screen == this) {
 			model.screen = null;

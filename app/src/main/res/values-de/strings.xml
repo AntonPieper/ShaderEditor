@@ -751,6 +751,14 @@
 	<string name="passes_open_line">In Zeile %1$d öffnen</string>
 	<string name="passes_quality_label">Qualität</string>
 	<string name="passes_quality_spoken">Qualität, %1$s, %2$d mal %3$d</string>
+	<string name="passes_gpu_label">GPU-Zeit</string>
+	<string name="passes_gpu_of">%1$s von %2$s ms</string>
+	<string name="passes_gpu_of_spoken">%1$s von %2$s Millisekunden</string>
+	<string name="passes_gpu_unavailable">auf diesem Gerät nicht verfügbar</string>
+	<string name="passes_time">%1$s ms</string>
+	<string name="passes_time_spoken">%1$s Millisekunden pro Frame</string>
+	<string name="passes_time_none">wird gerade nicht gezeichnet</string>
+	<string name="passes_time_unknown">Zeit nicht bekannt</string>
 	<string name="passes_size_chip">Größe %1$s</string>
 	<string name="passes_size_chip_spoken">%1$s, %2$d mal %3$d</string>
 	<string name="passes_size_fixed">Feste Größe</string>
@@ -1167,6 +1175,8 @@
 	<string name="state_device">Dieses Gerät kann die Texturen, die sich dieser Shader merkt, nicht kopieren.</string>
 	<string name="state_other_shader">Dieser Zustand ist von einem anderen Shader oder von einer anderen Version dieses Shaders: Sie unterscheiden sich in %1$s.</string>
 	<string name="state_other_target">Dieser Zustand passt nicht: %1$s war beim Speichern %2$s und ist jetzt %3$s.</string>
+	<string name="state_saved_upright">%s wurde hochkant gespeichert. Zum Öffnen das Gerät hochkant halten.</string>
+	<string name="state_saved_sideways">%s wurde quer gespeichert. Zum Öffnen das Gerät quer halten.</string>
 	<string name="state_overtaken">Vor diesem Zustand wurde etwas anderes geöffnet.</string>
 	<string name="state_no_shader">Dieser Shader läuft nicht, deshalb kann der Zustand nicht geöffnet werden.</string>
 	<string name="state_started_anew">Dieses Gerät konnte den Zustand nicht wiederherstellen. Der Shader hat neu begonnen.</string>
