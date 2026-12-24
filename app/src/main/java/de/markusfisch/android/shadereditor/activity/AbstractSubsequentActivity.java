@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity;
 import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.os.Bundle;
+import android.widget.TextView;
 
 import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AppCompatActivity;
@@ -35,6 +36,17 @@ public abstract class AbstractSubsequentActivity extends AppCompatActivity {
 			return;
 		}
 		actionBar.setDisplayHomeAsUpEnabled(true);
+		wrapTitle(toolbar);
+	}
+
+	// A long title takes a second line; the toolbar has no such setting.
+	private static void wrapTitle(Toolbar toolbar) {
+		for (int i = 0; i < toolbar.getChildCount(); ++i) {
+			if (toolbar.getChildAt(i) instanceof TextView title) {
+				title.setSingleLine(false);
+				title.setMaxLines(2);
+			}
+		}
 	}
 
 	@Override

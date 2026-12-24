@@ -91,7 +91,7 @@ the code has too little room (UIManager). -->
 	</LinearLayout>
 
 	<!-- Under the find row when Replace is chosen in the menu. -->
-	<LinearLayout
+	<de.markusfisch.android.shadereditor.widget.ButtonRow
 		android:id="@+id/replace_row"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
@@ -122,20 +122,28 @@ the code has too little room (UIManager). -->
 				android:textAppearance="?attr/textAppearanceBodyLarge" />
 		</com.google.android.material.textfield.TextInputLayout>
 
-		<Button
-			android:id="@+id/replace_one"
-			style="@style/Widget.ShaderEditor.Button.TextButton"
+		<LinearLayout
 			android:layout_width="wrap_content"
-			android:layout_height="48dp"
-			android:layout_marginStart="8dp"
-			android:text="@string/replace" />
+			android:layout_height="wrap_content"
+			android:orientation="horizontal">
 
-		<Button
-			android:id="@+id/replace_all"
-			style="@style/Widget.ShaderEditor.Button.TextButton"
-			android:layout_width="wrap_content"
-			android:layout_height="48dp"
-			android:contentDescription="@string/a11y_replace_all"
-			android:text="@string/replace_all_short" />
-	</LinearLayout>
+			<Button
+				android:id="@+id/replace_one"
+				style="@style/Widget.ShaderEditor.Button.TextButton"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:minHeight="48dp"
+				android:layout_marginStart="8dp"
+				android:text="@string/replace" />
+
+			<Button
+				android:id="@+id/replace_all"
+				style="@style/Widget.ShaderEditor.Button.TextButton"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:minHeight="48dp"
+				android:contentDescription="@string/a11y_replace_all"
+				android:text="@string/replace_all_short" />
+		</LinearLayout>
+	</de.markusfisch.android.shadereditor.widget.ButtonRow>
 </de.markusfisch.android.shadereditor.widget.FindBar>

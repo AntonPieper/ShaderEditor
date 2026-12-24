@@ -92,7 +92,7 @@
 	<string name="enable_notification_listener">Für die Uniforms notificationCount und lastNotificationTime aktiviere den Benachrichtigungszugriff in den Einstellungen.</string>
 	<string name="go_to_settings">Zu den Einstellungen</string>
 	<string name="enable_notification_listener_title">Benachrichtigungszugriff aktivieren</string>
-	<string name="hide_native_suggestions">Tastaturvorschläge ausblenden</string>
+	<string name="hide_native_suggestions">Vorschläge ausblenden</string>
 	<string name="hide_native_suggestions_summary">Ausschalten, wenn das Tippen Probleme macht</string>
 
 	<!-- Preferences -->
@@ -562,7 +562,7 @@
 	<string name="wallpaper_not_updated_runs">Nicht aktualisiert: Jetzt läuft %s</string>
 	<string name="library_not_moved_section">Nicht verschoben (%d)</string>
 	<string name="library_database_section">Datenbank (%d)</string>
-	<string name="move_database">Datenbank-Shader in Dateien verschieben</string>
+	<string name="move_database">Aus Datenbank in Dateien verschieben</string>
 	<string name="move_database_summary">Beim nächsten Start. Wenn aus, bleiben sie Einträge nach den Dateien der Bibliothek</string>
 	<string name="library_not_moved_line">Nicht verschoben</string>
 	<plurals name="nav_delete_unsaved">
@@ -874,7 +874,7 @@
 	<string name="find_next">Nächster Treffer</string>
 	<string name="find_count">%1$d/%2$s</string>
 	<string name="find_many">9999+</string>
-	<string name="match_case">Groß/Klein beachten</string>
+	<string name="match_case">Groß/Klein</string>
 	<string name="whole_word">Ganzes Wort</string>
 	<string name="replace">Ersetzen</string>
 	<string name="replace_with">Ersetzen durch</string>
@@ -1055,6 +1055,40 @@
 	<string name="library_remove">Entfernen</string>
 	<string name="library_included">Eingebunden von %1$s</string>
 	<string name="library_stays">Der kleine Shader zum Ausprobieren. Bleibt hier</string>
+	<string name="library_copied_from">Kopie meiner Bibliothek %1$s</string>
+	<string name="library_compare">Mit meiner Bibliothek vergleichen</string>
+	<string name="library_same">%1$s ist gleich wie in meiner Bibliothek</string>
+	<string name="library_differs">%1$s ist nicht gleich</string>
+	<string name="library_put">%2$s aus %1$s in meine Bibliothek übernehmen</string>
+	<string name="library_take">%1$s aus meiner Bibliothek in %2$s übernehmen</string>
+	<string name="library_put_now">In die Bibliothek übernehmen</string>
+	<string name="library_take_now">In %1$s übernehmen</string>
+	<string name="library_changed">Geändert: %1$s</string>
+	<string name="library_changed_unknown">Unbekannt, wann es geändert wurde</string>
+	<string name="library_nothing_to_do">Dort ist nichts zu ändern</string>
+	<string name="library_calls">Was deine Dateien nutzen</string>
+	<string name="library_call_gone">%1$s gibt es nicht mehr</string>
+	<string name="library_call_moved">%1$s ist jetzt in %2$s</string>
+	<string name="library_call_changed">%1$s nimmt oder liefert etwas anderes</string>
+	<string name="library_call_fits">noch da, wird gleich benutzt</string>
+	<string name="library_unread">Nicht prüfbar: %1$s</string>
+	<string name="library_changes_in">Was sich in %1$s ändert</string>
+	<string name="library_file_changes">ändert sich</string>
+	<string name="library_file_new">neu</string>
+	<string name="library_file_goes">fällt weg</string>
+	<string name="library_keep">Die alten Dateien auch behalten</string>
+	<string name="library_keep_in">als %1$s</string>
+	<string name="library_where">Wo ist %1$s jetzt?</string>
+	<string name="library_moved_away">Es wurde aus %1$s kopiert. Diesen Ordner gibt es nicht mehr.\n\nDie Kopie von %2$s bleibt und funktioniert.</string>
+	<string name="library_choose_folder">Ordner wählen</string>
+	<string name="library_cannot_compare">%1$s lässt sich nicht vergleichen: %2$s</string>
+	<string name="library_not_updated">%1$s bleibt, wie es war: %2$s</string>
+	<string name="library_updated">%1$s aktualisiert</string>
+	<string name="library_not_put_back">Nicht rückgängig, seither geändert: %1$s</string>
+	<string name="library_cut_off">Ein Update oder sein Rückgängigmachen brach mittendrin ab: Manche Dateien sind alt, manche neu.</string>
+	<string name="library_call_twice">%1$s hast du auch, und in %2$s ist es neu</string>
+	<string name="library_comparing">%1$s wird verglichen…</string>
+	<string name="library_half">%1$s wurde nur zum Teil geändert: %2$s</string>
 	<string name="nav_update">Update</string>
 	<string name="nav_updated">%1$s wurde aktualisiert</string>
 	<string name="nav_previous_version">Vorige Version</string>

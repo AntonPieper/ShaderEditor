@@ -865,6 +865,14 @@ public class UIManager implements Frame, MainMenuManager.Away {
 		View run = toolbar.findViewById(R.id.run_code);
 		int room = controlsStart() - titleColumn.getLeft();
 		int need = titleLeast();
+		// Nor is a word of the second line cut, as "on change", where it
+		// stands there. A chip of passes shares the room by its own rule.
+		CharSequence rate = secondLine.rate();
+		if (rate != null && !passShown && passesNamed == 0 &&
+				secondLine.besideQuality() == null) {
+			need = Math.max(need, (int) Math.ceil(subtitleView.getPaint()
+					.measureText(rate.toString())));
+		}
 		int chip = slot == null ? 0 : widthOf(slot);
 		int runs = runWanted ? widthOf(run) : 0;
 		int adjusts = adjustWanted
