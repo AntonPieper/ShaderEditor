@@ -804,6 +804,13 @@ public final class ShaderEngine {
 			sources.rest(stands, paused);
 			sound.rest(stands, paused);
 		}
+		// Drawn again from a camera that gave nothing, it would be black:
+		// paused, the picture kept stays until Play.
+		if ((draw == Playback.Draw.STEP || draw == Playback.Draw.AGAIN) &&
+				!build.needsFrame() && sources.cameraUnseen()) {
+			steps.set(0);
+			draw = Playback.Draw.PRESENT;
+		}
 		if (draw == Playback.Draw.STEP) {
 			takeStep();
 		}
@@ -911,7 +918,7 @@ public final class ShaderEngine {
 			return false;
 		}
 		var pasts = state.pasts();
-		if (pasts == null || !build.fits(pasts)) {
+		if (pasts == null || !build.fits(pasts, paused)) {
 			return false;
 		}
 		inputs.goOn(state.clock, revision.shader().origin(), now);

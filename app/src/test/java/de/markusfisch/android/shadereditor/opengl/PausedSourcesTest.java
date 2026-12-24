@@ -20,6 +20,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -44,7 +45,7 @@ public class PausedSourcesTest {
 	private final List<Camera> cameras = new ArrayList<>();
 	private final Microphone microphone = new Microphone();
 	private final FakeGlDevice device = new FakeGlDevice();
-	private final ShaderEngine engine = new ShaderEngine(new Host(), device);
+	private ShaderEngine engine = new ShaderEngine(new Host(), device);
 
 	@Before
 	public void show() {
@@ -59,8 +60,11 @@ public class PausedSourcesTest {
 			pause(true);
 			assertEquals(0, open());
 		}
+		// It gave a frame, which the texture holds: a Step draws it.
+		int from = device.draws.size();
 		engine.step();
 		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
 		assertEquals(0, open());
 		pause(false);
 		assertEquals(1, open());
@@ -121,6 +125,55 @@ public class PausedSourcesTest {
 		assertArrayEquals(pixels, device.texels.get(
 				shown.units().values().iterator().next()), 0f);
 		assertEquals(0, open());
+		// The camera gave the new context nothing: a Step would be black.
+		engine.step();
+		engine.drawFrame();
+		assertEquals(0, cameraDraws(from));
+		pause(false);
+		assertEquals(1, open());
+	}
+
+	// A turn makes another engine, of another shape. The camera's picture
+	// is stretched into it, without the camera.
+	@Test
+	public void aPausedCameraPictureFitsTheTurnedScreen() {
+		run(CAMERA);
+		pause(true);
+		int output = device.draws.stream()
+				.filter(draw -> draw.framebuffer() != 0)
+				.reduce((first, last) -> last).get().target();
+		var pixels = new float[8 * 4 * 4];
+		for (int i = 0; i < pixels.length; ++i) {
+			pixels[i] = i % 2;
+		}
+		device.texels.put(output, pixels);
+		engine.keepState();
+		engine.onContextLost();
+		var drawn = engine.drawn("main.frag");
+
+		engine = new ShaderEngine(new Host(), device);
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(4, 8);
+		engine.setPaused(true);
+		int from = device.draws.size();
+		engine.setPlan(prepare("main.frag", CAMERA), 1f, "main.frag", drawn);
+		engine.drawFrame();
+
+		assertEquals(0, cameraDraws(from));
+		assertTrue(device.draws.stream().skip(from).anyMatch(draw ->
+				draw.framebuffer() != 0 && draw.units().values().stream()
+						.anyMatch(texture -> Arrays.equals(pixels,
+								device.texels.get(texture)))));
+		assertEquals(0, open());
+	}
+
+	// Draws of the shader itself, which reads the camera.
+	private long cameraDraws(int from) {
+		return device.draws.stream().skip(from).filter(draw -> {
+			var program = device.programs.get(draw.program());
+			return program != null &&
+					program.getTextureUnit("cameraBack") > -1;
+		}).count();
 	}
 
 	private void start() {
@@ -157,6 +210,12 @@ public class PausedSourcesTest {
 		public void register(@NonNull LifecycleOwner owner,
 				@NonNull Runnable requestPermission) {
 			registered = true;
+		}
+
+		@Override
+		public boolean getOrientation(@NonNull float[] matrix,
+				@NonNull float[] addent) {
+			return registered && !resting;
 		}
 
 		@Override

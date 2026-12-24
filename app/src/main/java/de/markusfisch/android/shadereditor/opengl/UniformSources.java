@@ -141,6 +141,12 @@ final class UniformSources {
 		return paused;
 	}
 
+	// Whether a camera is read that gave nothing yet.
+	boolean cameraUnseen() {
+		var camera = get(CameraSource.KEY);
+		return camera != null && !camera.seen;
+	}
+
 	private static void rest(@NonNull ArrayList<AbstractListener> listeners,
 			boolean rest) {
 		for (int i = 0, size = listeners.size(); i < size; ++i) {

@@ -1230,8 +1230,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 	}
 
 	// Whether every pass with a past is one of pasts, as large and in the
-	// same format as it was: all of them, or none goes on.
-	boolean fits(@NonNull List<ShaderState.Past> pasts) {
+	// same format as it was: all of them, or none goes on. Of a camera's
+	// shader under a pause the size may differ: what it was drawn from is
+	// gone, so its pictures are stretched into the new ones.
+	boolean fits(@NonNull List<ShaderState.Past> pasts, boolean paused) {
 		int missing = 0;
 		for (int pass : schedule.frame) {
 			missing += schedule.carries(pass) ? 1 : 0;
@@ -1240,7 +1242,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			if (!past.carried()) {
 				continue;
 			}
-			if (!isOf(past) || !schedule.carries(past.pass())) {
+			if (!isOf(past, paused) || !schedule.carries(past.pass())) {
 				return false;
 			}
 			--missing;
@@ -1248,16 +1250,18 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return missing == 0;
 	}
 
-	// Whether the pass of past is here, as large and in the same format.
-	private boolean isOf(@NonNull ShaderState.Past past) {
+	// Whether the pass of past is here, in the same format and as large,
+	// unless its picture is to be stretched.
+	private boolean isOf(@NonNull ShaderState.Past past, boolean paused) {
 		int pass = past.pass();
 		var target = pass < targets.length ? targets[pass] : null;
 		return target != null && past.file().equals(fileOf(pass)) &&
-				past.size().equals(target.size()) &&
 				past.formats().equals(target.formats()) &&
 				past.locations() == target.read() &&
-				past.completed().length == Integer.bitCount(target.read()) *
-						target.levels();
+				(paused && camera != null ||
+						past.size().equals(target.size()) &&
+						past.completed().length == Integer.bitCount(
+								target.read()) * target.levels());
 	}
 
 	// GL thread, for a build that fits() the state and drew no frame since
@@ -1278,15 +1282,33 @@ final class PlanRuntime implements ShaderSwap.Build {
 		initialize(pipeline, builtins, frame);
 		var written = new boolean[targets.length];
 		for (var past : pasts) {
-			if (!past.carried() && !(paused && isOf(past))) {
+			if (!past.carried() && !(paused && isOf(past, paused))) {
 				continue;
 			}
 			written[past.pass()] = true;
 			var target = targets[past.pass()];
+			// One of another size is filled at its own, then stretched.
+			var into = past.size().equals(target.size()) ? target
+					: PassTarget.create(device,
+					plan.passes().get(past.pass()).target(), past.size(),
+					schedule.textures(past.pass()),
+					schedule.keepsHistory(past.pass()), past.locations(),
+					madeMipmaps[past.pass()],
+					plan.formats(past.pass(), past.locations()), formats,
+					null, new ArrayList<>());
 			// As a frame leaves them before swapFrame().
-			if (!target.write(past.completed(), false, formats) ||
-					!target.write(past.older() != null ? past.older()
-							: past.completed(), true, formats)) {
+			boolean put = into != null &&
+					into.write(past.completed(), false, formats) &&
+					into.write(past.older() != null ? past.older()
+							: past.completed(), true, formats);
+			if (into != null && into != target) {
+				if (put) {
+					target.goOnFrom(into, pipeline, sampling(plan.passes()
+							.get(past.pass()).target().present()), formats);
+				}
+				into.release();
+			}
+			if (!put) {
 				reset = true;
 				return false;
 			}

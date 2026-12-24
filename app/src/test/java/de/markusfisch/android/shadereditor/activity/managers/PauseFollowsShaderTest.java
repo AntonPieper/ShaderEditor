@@ -76,6 +76,31 @@ public class PauseFollowsShaderTest {
 		until(() -> running() != before);
 	}
 
+	private PassesSheet passes() {
+		return ReflectionHelpers.getField(library(), "passes");
+	}
+
+	// As a turn does.
+	@Test
+	public void aPauseStaysOnTheScreenMadeAgain() {
+		screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+		Projects projects = new Projects(screen.get());
+		until(() -> projects.libraryKey() != null);
+		open("one.frag");
+		passes().toggle();
+		screen.get().findViewById(R.id.passes_pause).performClick();
+
+		screen.recreate();
+		Screens.awaitFirstFile(screen);
+		until(() -> running() != null);
+
+		assertTrue(paused());
+		assertTrue(passes().isPaused());
+		open("two.frag");
+		assertFalse(paused());
+	}
+
 	@Test
 	public void theNextShaderOpenedPlays() {
 		screen = screens.build(MainActivity.class).setup();

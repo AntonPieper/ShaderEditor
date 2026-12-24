@@ -844,12 +844,21 @@ public final class PassesSheet {
 		return state.shown;
 	}
 
+	public boolean isPaused() {
+		return state.paused;
+	}
+
 	/**
 	 * Show again what a rotation left, once the file it was left in is
-	 * shown: the sheet open, a pass shown from the first frame on.
+	 * shown: the sheet open, a pass shown from the first frame on, the
+	 * picture paused.
 	 */
-	public void restore(boolean open, @Nullable ProjectPath pass) {
+	public void restore(boolean open, @Nullable ProjectPath pass,
+			boolean paused) {
 		view.showPass(pass);
+		if (paused) {
+			setPaused(true);
+		}
 		if (open) {
 			// Placed again by the layout listener, as the layout is not
 			// measured yet when a screen comes back.
@@ -1214,7 +1223,8 @@ public final class PassesSheet {
 	 * than the one paused plays, or it would stand black in its first frame.
 	 */
 	public void runs(@NonNull Object shader) {
-		if (state.paused && !shader.equals(running)) {
+		// A screen made again runs the one it was paused in first.
+		if (state.paused && running != null && !shader.equals(running)) {
 			setPaused(false);
 		}
 		running = shader;

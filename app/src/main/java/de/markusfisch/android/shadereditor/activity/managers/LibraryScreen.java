@@ -111,6 +111,7 @@ public final class LibraryScreen implements ShaderScreen {
 	private static final String PASSES_OPEN = "passes_open";
 	private static final String STEPS_OPEN = "steps_open";
 	private static final String PASS_SHOWN = "pass_shown";
+	private static final String PICTURE_PAUSED = "picture_paused";
 
 	private final AppCompatActivity activity;
 	private final EditorFragment editorFragment;
@@ -199,7 +200,8 @@ public final class LibraryScreen implements ShaderScreen {
 	@Nullable
 	private Parcelable pageState;
 	// What the passes sheet showed, until the file it showed is back.
-	private record PassesLeft(boolean open, @Nullable ProjectPath pass) {
+	private record PassesLeft(boolean open, @Nullable ProjectPath pass,
+			boolean paused) {
 	}
 
 	@Nullable
@@ -741,7 +743,9 @@ public final class LibraryScreen implements ShaderScreen {
 			passesLeft = new PassesLeft(state.getBoolean(PASSES_OPEN),
 					parsed != null && parsed.isSuccess()
 							? parsed.value()
-							: null);
+							: null,
+					// Only with what was drawn, which a process's end takes.
+					model.left() != null && state.getBoolean(PICTURE_PAUSED));
 		}
 		// A screen that had a file, a shader or nothing open comes back to
 		// that; one that had not come that far shows what the library shows, as
@@ -831,8 +835,10 @@ public final class LibraryScreen implements ShaderScreen {
 		// What still waits for its file is kept as it is.
 		var left = passesLeft != null
 				? passesLeft
-				: new PassesLeft(passes.wasOpen(), passes.shownPass());
+				: new PassesLeft(passes.wasOpen(), passes.shownPass(),
+						passes.isPaused());
 		state.putBoolean(PASSES_OPEN, left.open());
+		state.putBoolean(PICTURE_PAUSED, left.paused());
 		state.putString(PASS_SHOWN,
 				left.pass() != null ? left.pass().toString() : null);
 		shaderManager.savePendingImport(state);
@@ -2673,7 +2679,7 @@ public final class LibraryScreen implements ShaderScreen {
 						file.getPath().toString().equals(restored.path()) &&
 						Objects.equals(files.key(), restored.key());
 		if (left != null && same) {
-			passes.restore(left.open(), left.pass());
+			passes.restore(left.open(), left.pass(), left.paused());
 		}
 	}
 
