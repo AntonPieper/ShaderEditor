@@ -550,7 +550,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			return NOTICE;
 		}
 		Item item = item(position);
-		return item.tap() == Tap.READ_README || item.tap() == Tap.COMPARE
+		return item.tap() == Tap.READ_README || item.tap() == Tap.COMPARE ||
+				item.tap() == Tap.UPDATE
 				? INTRO
 				: item.row() == null
 				? HEADING
@@ -629,7 +630,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			Item intro = item(position);
 			introHolder.text.setText(intro.heading());
 			introHolder.read.setText(intro.tap() == Tap.COMPARE
-					? R.string.library_compare : R.string.nav_read_readme);
+					? R.string.library_compare
+					: intro.tap() == Tap.UPDATE
+					? R.string.library_look_update : R.string.nav_read_readme);
 			introHolder.read.setOnClickListener(v -> listener.onTap(intro));
 		}
 	}
