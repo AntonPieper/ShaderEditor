@@ -33,6 +33,7 @@ import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Finding;
 import de.markusfisch.android.shadereditor.navigation.Item;
+import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Latest;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
@@ -951,7 +952,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		}
 		return new Listing(subject.isEmpty()
 				? activity.getString(R.string.nav_examples)
-				: subject, activity.getString(R.string.nav_examples_line),
+				: listing.title(), activity.getString(R.string.nav_examples_line),
 				listing.readOnly(), listing.sortable(), listing.bar(),
 				listing.intro(), sections, listing.notice());
 	}
@@ -1016,8 +1017,12 @@ final class OtherShaders implements FolderSource.Decoration,
 			for (String name : Explore.SUBJECTS) {
 				List<Row> in = community(order, Others.subject(name));
 				if (!in.isEmpty()) {
-					folders.add(Others.folder(Others.subjectFolder(level, name,
-							holds(in.size())), in));
+					Row folder = Others.subjectFolder(level, name,
+							holds(in.size()));
+					String called = Kept.of(level.key()).called.get(name);
+					folders.add(Others.folder(called != null
+							? folder.called(called)
+							: folder, in));
 				}
 			}
 			if (!folders.isEmpty()) {
@@ -1046,7 +1051,8 @@ final class OtherShaders implements FolderSource.Decoration,
 		String line = line();
 		return new Listing(root
 				? activity.getString(R.string.nav_community)
-				: onPhone ? activity.getString(R.string.nav_kept) : below,
+				: onPhone ? activity.getString(R.string.nav_kept)
+				: listing.title(),
 				line != null
 						? line
 						: activity.getString(communityLine(onPhone,
