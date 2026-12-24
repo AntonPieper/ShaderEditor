@@ -63,10 +63,8 @@ final class GlProgram {
 	}
 
 	// One more build draws with it; each releases it.
-	@NonNull
-	GlProgram share() {
+	void share() {
 		++owners;
-		return this;
 	}
 
 	// Whether that was the last build, so it can be deleted.

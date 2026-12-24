@@ -13,14 +13,17 @@ import androidx.annotation.Nullable;
 
 import org.junit.Test;
 
+import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.RenderPlan;
 
 // A build compiles only the programs whose text is not one of the build
 // that draws, and either can go first.
@@ -170,6 +173,66 @@ public class KeptProgramsTest {
 			assertEquals(kept, device.there.keySet());
 			last.release();
 			assertEquals(Map.of(), device.there);
+		}
+	}
+
+	// Wherever memory runs out while a pass is made of a kept program: the
+	// build that draws stays its only owner.
+	@Test
+	public void aPassThatDoesNotFitIntoMemoryKeepsNoProgram() {
+		var older = link(null);
+		var plan = project().plan();
+		int failed = 0;
+		for (int uses = 0; ; ++uses) {
+			var pass = linkWith(new ScarceMemory(uses), plan, older);
+			if (pass != null) {
+				pass.release();
+				break;
+			}
+			++failed;
+		}
+		assertTrue(failed > 1);
+		assertEquals(4, device.there.size());
+		older.release();
+		assertEquals(Map.of(), device.there);
+	}
+
+	@Nullable
+	private PlanPass linkWith(@NonNull List<Tuning> tunings,
+			@NonNull RenderPlan plan, @NonNull PlanRuntime older) {
+		try {
+			return PlanPass.link(device, plan, 0, 3, "fix", tunings,
+					new ArrayList<>(older.passes()), new ArrayList<>());
+		} catch (OutOfMemoryError e) {
+			return null;
+		}
+	}
+
+	// No tunings, and no memory once they were looked through this often.
+	private static final class ScarceMemory extends AbstractList<Tuning> {
+		private int uses;
+
+		private ScarceMemory(int uses) {
+			this.uses = uses;
+		}
+
+		@Override
+		public Tuning get(int index) {
+			throw new IndexOutOfBoundsException();
+		}
+
+		@Override
+		public int size() {
+			return 0;
+		}
+
+		@NonNull
+		@Override
+		public Iterator<Tuning> iterator() {
+			if (uses-- == 0) {
+				throw new OutOfMemoryError();
+			}
+			return super.iterator();
 		}
 	}
 

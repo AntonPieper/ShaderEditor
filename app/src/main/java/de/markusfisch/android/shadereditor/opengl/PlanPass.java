@@ -55,8 +55,6 @@ final class PlanPass {
 	private final RenderPlan.Program compiled;
 	// Whether its text names a tuning, whose value it holds.
 	private final boolean tuned;
-	// Whether the build before drew with program too.
-	private final boolean kept;
 	// Until every warning is told.
 	@Nullable
 	private PlanSource source;
@@ -78,12 +76,10 @@ final class PlanPass {
 			@NonNull List<ProjectDiagnostic> warnings,
 			@NonNull PlanSource source,
 			@NonNull RenderPlan.Program compiled,
-			boolean tuned,
-			boolean kept) {
+			boolean tuned) {
 		this.device = device;
 		this.compiled = compiled;
 		this.tuned = tuned;
-		this.kept = kept;
 		this.pass = pass;
 		this.program = program;
 		this.bindings = bindings;
@@ -150,7 +146,7 @@ final class PlanPass {
 		boolean tuned = names(code(source), tunings);
 		var same = tuned ? null : takeSame(before, compiled);
 		var program = same != null
-				? same.program.share()
+				? same.program
 				: create(device, source, compiled, errors);
 		if (program == null) {
 			return null;
@@ -182,8 +178,13 @@ final class PlanPass {
 				textureFix, source.code(), source.sourceMap()));
 		warnings.addAll(UniformWarnings.check(vertex, inputs,
 				textureFix, source.vertexCode(), source.vertexSourceMap()));
-		return new PlanPass(device, pass, program, bindings, uniforms,
-				warnings, source, compiled, tuned, same != null);
+		var linked = new PlanPass(device, pass, program, bindings, uniforms,
+				warnings, source, compiled, tuned);
+		if (same != null) {
+			// Once there is who releases it: memory may run out before.
+			program.share();
+		}
+		return linked;
 	}
 
 	// Returns null and adds why when it does not compile or link.
@@ -249,11 +250,9 @@ final class PlanPass {
 	}
 
 	// GL thread, once the build before draws no more: what that wrote last
-	// is gone from a program of it.
+	// into a program of both is gone.
 	void begin() {
-		if (kept) {
-			device.clearUniforms(program);
-		}
+		device.clearUniforms(program);
 	}
 
 	// GL thread.

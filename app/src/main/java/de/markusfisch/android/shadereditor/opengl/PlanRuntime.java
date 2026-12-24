@@ -376,11 +376,8 @@ final class PlanRuntime implements ShaderSwap.Build {
 		for (int i = 0; i < backbuffer.length; ++i) {
 			backbuffer[i] = passes.get(i).bindings.readsBackbuffer();
 		}
-		var runtime = new PlanRuntime(device, shader, plan.linked(backbuffer),
+		return new PlanRuntime(device, shader, plan.linked(backbuffer),
 				passes, formats);
-		// Its first frame shows the numbers as the text has them.
-		runtime.applyTuning();
-		return runtime;
 	}
 
 	// Once every error and warning that needs a source line is told.
@@ -390,12 +387,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 	}
 
-	// GL thread, once it replaced the build before.
+	// GL thread, once it replaced the build before and draws no frame yet.
 	void begin() {
 		for (var pass : passes) {
 			pass.begin();
 		}
-		// The values set while it was built.
+		// Its first frame shows the numbers as they are now.
 		applyTuning();
 	}
 
