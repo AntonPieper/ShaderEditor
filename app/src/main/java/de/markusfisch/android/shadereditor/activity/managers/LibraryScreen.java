@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -15,6 +16,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.IntentCompat;
 import androidx.core.os.BundleCompat;
 import androidx.core.util.Consumer;
 import androidx.core.view.ViewCompat;
@@ -174,6 +176,9 @@ public final class LibraryScreen implements ShaderScreen {
 	// The pages a link was followed from: a README in its sheet, as the
 	// drawer keeps it, or a page in the editor, by the keys above.
 	private final Back<Bundle> back = new Back<>();
+	// As the share target in the manifest has them.
+	private static final Set<String> ZIP_TYPES = Set.of("application/zip",
+			"application/x-zip-compressed");
 	// Where the page gone back to was read, once its file is open.
 	@Nullable
 	private Parcelable pageState;
@@ -429,8 +434,8 @@ public final class LibraryScreen implements ShaderScreen {
 						}
 					}
 				});
-		share = new LibraryShare(activity, holds.projects(),
-				navigationManager);
+		share = new LibraryShare(activity, holds, navigationManager,
+				() -> files.file());
 		looks = new LibraryLooks(activity, holds.projects(), shaderViewManager,
 				() -> shaderListManager.loadShadersAsync(),
 				(key, path, png) -> {
@@ -697,7 +702,8 @@ public final class LibraryScreen implements ShaderScreen {
 		Bundle state = saved != null ? latest(saved) : null;
 		// The library's file would replace incoming text. A file still being
 		// read comes back with the state.
-		boolean linked = state == null && openLinked(intent);
+		boolean linked = state == null && !openZip(intent) &&
+				openLinked(intent);
 		boolean openedText = state == null && !linked &&
 				shaderManager.handleSendText(intent);
 		restored = state == null
@@ -727,6 +733,9 @@ public final class LibraryScreen implements ShaderScreen {
 		showOpen();
 		startLibrary(show);
 		libraryAdd.resume();
+		if (state == null) {
+			shareMore(intent);
+		}
 		// The examples are a folder like any other, with their pictures.
 		ExamplePictures.fill(activity, holds.projects(), () -> {
 			shaderListManager.loadShadersAsync();
@@ -738,6 +747,7 @@ public final class LibraryScreen implements ShaderScreen {
 	public void onRestoreInstanceState(@NonNull Bundle saved) {
 		Bundle state = latest(saved);
 		shaderManager.restorePendingImport(state);
+		share.restore(state, true);
 		steps.restore(state.getBoolean(STEPS_OPEN),
 				restored != null ? restored.key() : null,
 				restored != null ? restored.path() : null);
@@ -796,6 +806,7 @@ public final class LibraryScreen implements ShaderScreen {
 		state.putString(PASS_SHOWN,
 				left.pass() != null ? left.pass().toString() : null);
 		shaderManager.savePendingImport(state);
+		share.save(state);
 		// With nothing open the editor's view is gone for that reason.
 		state.putBoolean(ShaderScreen.CODE_VISIBLE, open.hasText()
 				? editorFragment.isCodeVisible()
@@ -882,6 +893,7 @@ public final class LibraryScreen implements ShaderScreen {
 		model.setLeft(left);
 		holds.end();
 		destroyed = true;
+		share.close();
 		if (libraryPicking != null) {
 			libraryPicking.close();
 		}
@@ -935,9 +947,39 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onNewIntent(@Nullable Intent intent) {
-		if (!openLinked(intent)) {
+		if (!shareMore(intent) && !openZip(intent) &&
+				!openLinked(intent)) {
 			shaderManager.handleSendText(intent);
 		}
+	}
+
+	// A ZIP another app shared. The type is all there is to go by here;
+	// what the file is, is seen when it is read.
+	private boolean openZip(@Nullable Intent intent) {
+		Uri uri = intent != null &&
+				Intent.ACTION_SEND.equals(intent.getAction()) &&
+				ZIP_TYPES.contains(intent.getType())
+				? IntentCompat.getParcelableExtra(intent,
+						Intent.EXTRA_STREAM, Uri.class)
+				: null;
+		if (uri == null) {
+			return false;
+		}
+		drawer.openZip(uri);
+		// Not once more when the screen is made again.
+		intent.setAction(null);
+		return true;
+	}
+
+	// The button in Android's sheet, tapped once.
+	private boolean shareMore(@Nullable Intent intent) {
+		if (intent == null || intent.getExtras() == null ||
+				!NavigationManager.SHARE_MORE.equals(intent.getAction())) {
+			return false;
+		}
+		intent.setAction(null);
+		share.restore(intent.getExtras(), false);
+		return true;
 	}
 
 	// A page of Community that a link or a shared text is, opened as a
@@ -1860,6 +1902,17 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onOpenLibrary() {
 						libraryStart.openAgain();
+					}
+
+					@Override
+					public void onContents() {
+						steps.listedAnew();
+					}
+
+					@Override
+					public void onShareFolder(@NonNull String key,
+							@Nullable ProjectPath folder) {
+						share.choose(key, folder);
 					}
 
 					@Override

@@ -1114,6 +1114,25 @@ public final class OpenProject {
 		afterWorker(finished);
 	}
 
+	/**
+	 * Save the unsaved text of path alone, as an explicit {@link
+	 * #save(boolean, Callback)} does; done gets null where it has none.
+	 */
+	public void save(ProjectPath path, Callback<Outcome> done) {
+		beforeReading();
+		persist();
+		FileRecord record = records.get(path);
+		if (record == null || !record.unsaved()) {
+			done.done(null);
+			return;
+		}
+		record.whenIdle(() -> save(record, true, false, outcome -> {
+			trim();
+			changed();
+			done.done(outcome);
+		}));
+	}
+
 	// Only the files the user has not decided about yet.
 	public Map<ProjectPath, String> conflicts() {
 		Map<ProjectPath, String> conflicts = new HashMap<>();
@@ -1587,6 +1606,41 @@ public final class OpenProject {
 			Sharing shared = sharing;
 			String reason = problem;
 			anyMain.execute(() -> done.done(shared, reason));
+		});
+	}
+
+	public interface Listed {
+		// Null with a problem.
+		void done(ShareList list, String problem);
+	}
+
+	/**
+	 * List what can be shared of folder, null for the root, with the
+	 * shader entry, or its own where that is null, see {@link ShareList}
+	 * and {@link #share}.
+	 */
+	public void shareList(Builtins builtins, ProjectPath folder,
+			ProjectPath entry, OwnNumbers.Source numbers, Listed done) {
+		beforeReading();
+		Map<ProjectPath, Text> texts = snapshot();
+		Set<ProjectPath> journaled = journaled();
+		ProjectPath runs = running;
+		anyWorker.execute(() -> {
+			ShareList list = null;
+			String problem = null;
+			try {
+				Set<ProjectPath> edited = new HashSet<>(texts.keySet());
+				edited.addAll(journaled);
+				list = ShareList.of(new Edited(texts, journaled, true, store),
+						folder, entry, runs, edited, numbers, builtins);
+			} catch (IOException e) {
+				problem = e.getMessage();
+			} catch (OutOfMemoryError e) {
+				problem = Projects.NO_MEMORY;
+			}
+			ShareList listed = list;
+			String reason = problem;
+			anyMain.execute(() -> done.done(listed, reason));
 		});
 	}
 

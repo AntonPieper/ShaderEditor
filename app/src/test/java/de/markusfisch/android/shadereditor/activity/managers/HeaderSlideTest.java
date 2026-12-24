@@ -12,6 +12,7 @@ import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -144,14 +145,15 @@ public class HeaderSlideTest {
 			}
 
 			@Override
-			public void addPull(@NonNull Menu menu, String path,
+			public void addActions(@NonNull Menu menu, String path,
 					@NonNull Level level) {
 			}
 
 			@NonNull
 			@Override
 			public Listing decorate(@NonNull Level level,
-					@NonNull Listing listing, @NonNull View line) {
+					@NonNull Listing listing, @NonNull View line,
+					@NonNull TextView action) {
 				return level.equals(Level.TOP) ? listing : new Listing(
 						listing.title(), "github.com/a/sky",
 						listing.readOnly(), listing.sortable(),

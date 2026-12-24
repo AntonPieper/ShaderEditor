@@ -75,6 +75,10 @@ final class FolderBrowser {
 
 		void onLongPress(@NonNull Item item, @NonNull View view);
 
+		/** What the folders of the folder opened hold was read anew. */
+		default void onContents() {
+		}
+
 		/**
 		 * Whether its levels are shown as chosen, in pictures or as a
 		 * list, and the order is chosen at their headings: the drawer's.
@@ -116,6 +120,7 @@ final class FolderBrowser {
 	private final Breadcrumbs path;
 	private final View readOnly;
 	private final TextView subtitle;
+	private final TextView lineAction;
 	// Null where the path has no header of its own, as in the chooser.
 	private final View header;
 	private final View hairline;
@@ -192,6 +197,7 @@ final class FolderBrowser {
 		path = view.findViewById(R.id.navigation_path);
 		readOnly = view.findViewById(R.id.navigation_read_only);
 		subtitle = view.findViewById(R.id.navigation_subtitle);
+		lineAction = view.findViewById(R.id.navigation_line_action);
 		lists = view.findViewById(R.id.navigation_lists);
 		below = lists.getParent() instanceof SwipeRefreshLayout frame
 				? frame
@@ -705,7 +711,7 @@ final class FolderBrowser {
 	@NonNull
 	private FolderSource make(@NonNull String key, @NonNull Level at) {
 		ContentsReader holdings = host.choosesLook()
-				? new ContentsReader(key)
+				? new ContentsReader(key, host::onContents)
 				: null;
 		FolderSource made = new FolderSource(context, holds, listings,
 				handler, key, storageRoot, opener, actor,
@@ -800,7 +806,7 @@ final class FolderBrowser {
 						? Order.CHANGED
 						: Order.BY_NAME);
 		return git != null
-				? git.decorate(level, listed, subtitle)
+				? git.decorate(level, listed, subtitle, lineAction)
 				: listed;
 	}
 
@@ -892,7 +898,7 @@ final class FolderBrowser {
 							case ENTER -> visit(item.row().enters());
 							case MORE -> {
 								if (finding) {
-									search.more();
+									search.more(item.row().key());
 								} else if (folder != null) {
 									folder.more(level);
 								}

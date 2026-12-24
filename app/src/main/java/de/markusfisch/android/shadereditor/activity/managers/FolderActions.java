@@ -47,6 +47,9 @@ final class FolderActions {
 		/** Show the New sheet for folder of key. */
 		void showNew(@NonNull String key, @NonNull ProjectPath folder);
 
+		/** Choose what to share of folder of key. */
+		void share(@NonNull String key, @NonNull ProjectPath folder);
+
 		/** The folder that holds path changed. */
 		void changed(@NonNull String key, @NonNull ProjectPath path);
 
@@ -112,6 +115,7 @@ final class FolderActions {
 				host.open(key, path);
 			}
 			case NEW_HERE -> host.showNew(key, path);
+			case SHARE -> host.share(key, path);
 			case DUPLICATE -> duplicate(key, project, path,
 					source.namesBeside(path));
 			case RENAME -> rename(key, project, path,

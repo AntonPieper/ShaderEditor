@@ -399,6 +399,12 @@
 	<string name="nav_open_folder_more">Ordner öffnen…</string>
 	<string name="nav_open_file_more">Datei öffnen…</string>
 	<string name="nav_import_zip">Zip importieren…</string>
+	<string name="nav_unpack">%1$s entpacken</string>
+	<string name="nav_unpack_here">Hier entpacken</string>
+	<string name="nav_unpacking">Wird entpackt…</string>
+	<string name="nav_unpacking_files">Wird entpackt… %1$d / %2$d</string>
+	<string name="nav_not_unpacked">%1$s wurde nicht entpackt: %2$s</string>
+	<string name="nav_unpack_waits">%1$s wird noch entpackt</string>
 	<string name="nav_pop_up_menu">Kontextmenü</string>
 	<string name="nav_single_file">einzelne Datei</string>
 	<string name="nav_cannot_pick">Keine App auf diesem Gerät kann Dateien auswählen</string>
@@ -464,6 +470,14 @@
 	<string name="nav_search_none">Nichts gefunden zu „%1$s“</string>
 	<string name="nav_search_what">Durchsucht deine Shader und Entdecken: Namen, Ordner und Wörter wie rain, touch oder sound.</string>
 	<string name="nav_search_cut">Zu viele Dateien: Nur die nächstgelegenen wurden durchsucht</string>
+	<plurals name="nav_search_copies">
+		<item quantity="one">Auch in %d weiteren Shader</item>
+		<item quantity="other">Auch in %d weiteren Shadern</item>
+	</plurals>
+	<plurals name="nav_search_differ">
+		<item quantity="one">%d davon weicht ab</item>
+		<item quantity="other">%d davon weichen ab</item>
+	</plurals>
 	<plurals name="nav_search_unread">
 		<item quantity="one">%d Ordner ließ sich nicht lesen</item>
 		<item quantity="other">%d Ordner ließen sich nicht lesen</item>
@@ -952,7 +966,14 @@
 	<string name="markdown_show_text">Text zeigen</string>
 	<string name="share_missing">Ohne das Fehlende teilen?</string>
 	<string name="share_missing_message">Fehlt oder lässt sich nicht senden:\n\n%s</string>
+	<string name="share_unticked_message">Nicht angehakt, aber ein angehakter Shader liest es:\n\n%s</string>
 	<string name="share_anyway">Trotzdem teilen</string>
+	<string name="nav_share_more">Teilen…</string>
+	<string name="share_more_files">Weitere Dateien mitgeben</string>
+	<string name="share_named">%1$s teilen</string>
+	<string name="share_needed">Benötigt von %1$s</string>
+	<string name="share_not_there">Fehlt oder lässt sich nicht senden</string>
+	<string name="share_too_much">Wähle weniger aus: höchstens %1$s und %2$d Dateien lassen sich senden.</string>
 	<string name="not_shared">Nicht geteilt: %s</string>
 	<string name="full_screen">Vollbild</string>
 	<string name="full_screen_end">Vollbild beenden</string>
