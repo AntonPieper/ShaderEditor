@@ -5,6 +5,8 @@ import android.app.Activity;
 import android.os.Build;
 import android.os.Looper;
 
+import androidx.core.content.FileProvider;
+
 import org.junit.rules.ExternalResource;
 import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
@@ -14,6 +16,7 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -71,6 +74,9 @@ public final class Screens extends ExternalResource {
 	@Override
 	protected void before() {
 		forgetProjects();
+		// It keeps the folders of the first test that shared a file.
+		ReflectionHelpers.<Map<?, ?>>getStaticField(FileProvider.class,
+				"sCache").clear();
 		forgetAndroid6Frame();
 	}
 

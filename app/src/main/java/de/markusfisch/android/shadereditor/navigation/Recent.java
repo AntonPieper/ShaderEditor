@@ -47,7 +47,9 @@ public record Recent(String key, boolean file, String name,
 					opened.unsaved
 							? EnumSet.of(Row.Mark.UNSAVED)
 							: EnumSet.noneOf(Row.Mark.class),
-					EnumSet.of(Row.Action.REMOVE)));
+					opened.file || opened.lost
+							? EnumSet.of(Row.Action.REMOVE)
+							: EnumSet.of(Row.Action.SHARE, Row.Action.REMOVE)));
 		}
 		return rows;
 	}

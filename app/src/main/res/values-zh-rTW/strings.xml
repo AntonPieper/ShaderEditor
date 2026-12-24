@@ -910,7 +910,13 @@
 	<string name="markdown_show_text">顯示文字</string>
 	<string name="share_missing">不附上缺少的內容就分享嗎？</string>
 	<string name="share_missing_message">缺少或無法傳送：\n\n%s</string>
+	<string name="share_unticked_message">未勾選，但已勾選的著色器會讀取：\n\n%s</string>
 	<string name="share_anyway">仍要分享</string>
+	<string name="nav_share_more">分享…</string>
+	<string name="share_named">分享 %1$s</string>
+	<string name="share_needed">%1$s 需要的檔案</string>
+	<string name="share_not_there">缺少或無法傳送</string>
+	<string name="share_too_much">請少選一些：最多可傳送 %1$s 和 %2$d 個檔案。</string>
 	<string name="not_shared">未分享：%s</string>
 	<string name="full_screen">全螢幕</string>
 	<string name="full_screen_end">結束全螢幕</string>

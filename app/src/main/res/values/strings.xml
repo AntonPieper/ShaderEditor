@@ -963,7 +963,13 @@
 	<string name="markdown_show_text">Show text</string>
 	<string name="share_missing">Share without what is missing?</string>
 	<string name="share_missing_message">Missing, or cannot be sent:\n\n%s</string>
+	<string name="share_unticked_message">Not ticked, but a ticked shader reads it:\n\n%s</string>
 	<string name="share_anyway">Share anyway</string>
+	<string name="nav_share_more">Share…</string>
+	<string name="share_named">Share %1$s</string>
+	<string name="share_needed">Needed by %1$s</string>
+	<string name="share_not_there">Missing, or cannot be sent</string>
+	<string name="share_too_much">Choose less: at most %1$s and %2$d files can be sent.</string>
 	<string name="not_shared">Not shared: %s</string>
 	<string name="full_screen">Full screen</string>
 	<string name="full_screen_end">End full screen</string>
