@@ -136,8 +136,6 @@ final class WordUses {
 	// The file of a text without a folder: its places name none.
 	static final String ONE = "";
 	private static final Set<String> UNIFORMS = UniformTable.builtins().names();
-	// How long a rename that broke the build is told.
-	private static final int BROKE_MILLIS = 10_000;
 
 	private final View view;
 	private final Host host;
@@ -855,9 +853,9 @@ final class WordUses {
 		Set<String> wasIn = regions;
 		int wasAt = at;
 		int count = places.size();
-		message(context().getResources().getQuantityString(
-				R.plurals.uses_renamed, count, count),
-				Snackbar.LENGTH_LONG).setAction(R.string.undo, v -> {
+		Message.hold(message(context().getResources().getQuantityString(
+				R.plurals.uses_renamed, count, count))
+				.setAction(R.string.undo, v -> {
 			if (host.document() != document || document.state() != state) {
 				tell(context().getString(R.string.rename_not_undone_code,
 						from));
@@ -873,7 +871,7 @@ final class WordUses {
 				at = wasAt;
 				find();
 			}
-		}).show();
+		}));
 		host.run();
 		listRenamed(was, from, to, shown);
 	}
@@ -989,24 +987,24 @@ final class WordUses {
 	// Says that count places were renamed, and that the shader no
 	// longer builds when broke, with Undo.
 	private void renamed(@NonNull Rename rename, int count, boolean broke) {
-		message(context().getResources().getQuantityString(broke
+		Message.hold(message(context().getResources().getQuantityString(broke
 						? R.plurals.uses_renamed_broke
-						: R.plurals.uses_renamed, count, count),
-				broke ? BROKE_MILLIS : Snackbar.LENGTH_LONG).setAction(
-				R.string.undo, v -> undo(rename)).show();
+						: R.plurals.uses_renamed, count, count)).setAction(
+				R.string.undo, v -> undo(rename)));
 	}
 
 	private void tell(@NonNull String message) {
-		message(message, Snackbar.LENGTH_LONG).show();
+		message(message).show();
 	}
 
 	// Over the sheet while it is shown, above its buttons.
 	@NonNull
-	private Snackbar message(@NonNull CharSequence text, int duration) {
+	private Snackbar message(@NonNull CharSequence text) {
 		return sheet != null && sheet.isShowing()
-				? Message.whole(Snackbar.make(sheet.getView(), text, duration))
+				? Message.whole(Snackbar.make(sheet.getView(), text,
+						Snackbar.LENGTH_LONG))
 						.setAnchorView(sheet.getBar())
-				: Message.make(view, text, duration);
+				: Message.make(view, text, Snackbar.LENGTH_LONG);
 	}
 
 	@NonNull

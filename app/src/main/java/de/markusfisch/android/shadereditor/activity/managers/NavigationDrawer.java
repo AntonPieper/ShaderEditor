@@ -171,7 +171,6 @@ public class NavigationDrawer implements ShaderList {
 	public record Closed(@NonNull String key, @NonNull ProjectPath path) {
 	}
 
-	private static final int UNDO_MILLIS = 10000;
 	// What the site calls an example of the app before its name.
 	private static final String EXAMPLE = "shadereditor/";
 	private static final String STATE = "navigation_drawer";
@@ -2649,10 +2648,10 @@ public class NavigationDrawer implements ShaderList {
 		tell(message, null, null);
 	}
 
-	// With one thing to do about it, long enough to be read.
+	// With one thing to do about it.
 	private void offer(@NonNull String message, @StringRes int action,
 			@NonNull Runnable run) {
-		Message.hold(Message.make(activity, message, UNDO_MILLIS)
+		Message.hold(Message.make(activity, message, Snackbar.LENGTH_LONG)
 				.setAction(action, v -> run.run()));
 	}
 
@@ -2663,7 +2662,7 @@ public class NavigationDrawer implements ShaderList {
 			Message.show(activity, message);
 			return;
 		}
-		Snackbar bar = Message.make(activity, message, UNDO_MILLIS)
+		Snackbar bar = Message.make(activity, message, Snackbar.LENGTH_LONG)
 				.setAction(R.string.undo, v -> {
 					forgetTap();
 					undo.run();
