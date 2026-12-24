@@ -10,7 +10,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
-import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -117,9 +116,8 @@ public class DrawerUpTest {
 				ReflectionHelpers.getField(library, "drawer");
 		FolderBrowser browser =
 				ReflectionHelpers.getField(drawer, "browser");
-		DrawerLayout layout = activity.findViewById(R.id.drawer_layout);
-		layout.openDrawer(activity.findViewById(R.id.navigation_drawer),
-				false);
+		ReflectionHelpers.<BarFrame>getField(activity, "frame").shaders()
+				.open();
 		drawer.reread(projects.libraryKey());
 		until("the list of the top", () -> lists(browser, "f49"));
 		browser.go(Level.folder(projects.libraryKey(), "f40"));
@@ -152,9 +150,8 @@ public class DrawerUpTest {
 				ReflectionHelpers.getField(library, "drawer");
 		FolderBrowser browser =
 				ReflectionHelpers.getField(drawer, "browser");
-		DrawerLayout layout = activity.findViewById(R.id.drawer_layout);
-		layout.openDrawer(activity.findViewById(R.id.navigation_drawer),
-				false);
+		ReflectionHelpers.<BarFrame>getField(activity, "frame").shaders()
+				.open();
 		drawer.reread(projects.libraryKey());
 		until("the list of the top", () -> lists(browser, "f49"));
 		browser.go(Level.folder(projects.libraryKey(), "zz"));

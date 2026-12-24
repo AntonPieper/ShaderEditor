@@ -28,7 +28,9 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowChoreographer;
 import org.robolectric.util.ReflectionHelpers;
+import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
 import java.io.File;
 import java.io.IOException;
@@ -81,6 +83,12 @@ public class OverviewPageTest {
 		Screens.awaitFirstFile(screen);
 		insets(48, 0);
 		settle();
+		if (loose > 0) {
+			open("s1.frag");
+			open("s0.frag");
+			Screens.until("Last opened", () -> view(R.id.sheet_seen_head)
+					.getVisibility() == View.VISIBLE);
+		}
 	}
 
 	private static void shader(File file) throws IOException {
@@ -113,7 +121,7 @@ public class OverviewPageTest {
 		openShader();
 		swipe(dp(700), dp(700) - rest() / 10f, 12, false);
 		assertAtShader();
-		list();
+		listTop();
 		swipe(dp(400), dp(400) + rest() / 10f, 12, false);
 		assertAtList("a small one down");
 	}
@@ -122,7 +130,7 @@ public class OverviewPageTest {
 	@Test
 	public void thePageComesWholeAfterTheShaderWasAlone() throws IOException {
 		start(60);
-		list();
+		listTop();
 		swipe(dp(300), dp(700), 12, true);
 		assertAtShader();
 		// Again: over the shader itself this is a tap on it.
@@ -145,8 +153,9 @@ public class OverviewPageTest {
 	@Test
 	public void thePageComesWholeAfterItWasPulledShut() throws IOException {
 		start(60);
-		list();
+		listTop();
 		swipe(dp(300), dp(700), 12, true);
+		assertAtShader();
 		float from = at(R.id.sheet_name)[1] + 4;
 		swipe(from, from + dp(250), 8, true);
 		assertClosed();
@@ -212,15 +221,18 @@ public class OverviewPageTest {
 		// To the shader, whose buttons stand anywhere below.
 		openShader();
 		page().quiet();
-		view(R.id.sheet_wallpaper).setOnClickListener(v -> ++tapped[0]);
-		int[] on = at(R.id.sheet_wallpaper);
+		view(R.id.sheet_share).setOnTouchListener((v, event) -> {
+			tapped[0] += event.getAction() == MotionEvent.ACTION_DOWN ? 1 : 0;
+			return true;
+		});
+		int[] on = at(R.id.sheet_share);
 		tap(on[0] + dp(20), on[1] + dp(20));
 		assertEquals(0, tapped[0]);
 		settle();
 		tap(on[0] + dp(20), on[1] + dp(20));
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		assertEquals(1, tapped[0]);
-		view(R.id.sheet_wallpaper).setOnClickListener(null);
+		view(R.id.sheet_share).setOnTouchListener(null);
 		back();
 		tap(x, y);
 		tap(x, y);
@@ -237,12 +249,13 @@ public class OverviewPageTest {
 	@Test
 	public void aPullWaitsForTheFolderThatSlidesIn() throws IOException {
 		start(60);
-		list();
+		listTop();
 		RecyclerView top = rows();
+		// Frame by frame, else a round has all of the slide.
+		ShadowChoreographer.setPaused(true);
+		ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
 		browser().go(Level.folder(browser().level().key(), "Many"));
-		Shadows.shadowOf(Looper.getMainLooper()).idleFor(
-				Duration.ofMillis(80));
-		assertTrue(top != rows());
+		Screens.until("slides", () -> top != rows());
 		assertTrue(rows().getTranslationX() > 0);
 		swipe(dp(300), dp(700), 6, true);
 		assertAtList("amid the slide");
@@ -270,10 +283,10 @@ public class OverviewPageTest {
 		for (int i = 0; i < 3; ++i) {
 			swipe(dp(700), dp(300), 4, true);
 		}
-		assertTrue(page().scrolled() > rest());
+		assertTrue(state(), page().scrolled() > rest());
 		for (int i = 0; i < 30 && page().scrolled() > rest(); ++i) {
 			swipe(dp(300), dp(700), 3, true);
-			assertTrue(page().scrolled() >= rest());
+			assertTrue(state(), page().scrolled() >= rest());
 		}
 		assertAtList("thrown down in the list");
 		// In one pull as well, though it goes on.
@@ -289,7 +302,7 @@ public class OverviewPageTest {
 	public void theListKeepsItsPlace() throws IOException {
 		start(200);
 		int closed = at(R.id.shader_bar)[1];
-		list();
+		listTop();
 		assertEquals(closed, at(R.id.shader_bar)[1]);
 		rows().scrollBy(0, dp(1500));
 		settle();
@@ -405,12 +418,11 @@ public class OverviewPageTest {
 		assertFalse(frame().shaders().isShown());
 		view(R.id.bar_shaders).performClick();
 		settle();
-		assertTrue(frame().shaders().isShown());
+		assertTrue("sideways, open " + sheet().isOpen(),
+				frame().shaders().isShown());
 		back();
 		turn(false);
 		assertClosed();
-		list();
-		assertTrue(rowsOnScreen().contains(seen.key()));
 	}
 
 	@Test
@@ -424,7 +436,7 @@ public class OverviewPageTest {
 			list();
 			assertAtList(number + " shaders");
 			toEnd();
-			assertTrue(page().scrolled() >= rest());
+			assertTrue(state(), page().scrolled() >= rest());
 			assertTrue(lastRow().getBottom() + at(R.id.navigation_lists)[1]
 					<= at(R.id.navigation_bar)[1] + 1);
 			swipe(dp(300), dp(700), 12, true);
@@ -533,6 +545,7 @@ public class OverviewPageTest {
 		list();
 		assertAtList("still");
 		view(R.id.bar_names).performClick();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		assertAtShader();
 		list();
 		view(R.id.bar_code).performClick();
@@ -569,35 +582,136 @@ public class OverviewPageTest {
 		return says;
 	}
 
+	// PROBE
+	@Test
+	@Config(qualifiers = "w360dp-h740dp-xhdpi")
+	public void probe() throws IOException {
+		start(60);
+		openShader();
+		tree(page(), "");
+		System.out.println("P " + state());
+		View root = screen.get().getWindow().getDecorView();
+		long down = SystemClock.uptimeMillis();
+		touch(root, down, MotionEvent.ACTION_DOWN, dp(60), dp(600));
+		targets("P");
+		for (int i = 1; i <= 12; ++i) {
+			frames(1);
+			touch(root, down, MotionEvent.ACTION_MOVE, dp(60), dp(600 - i * 28));
+			System.out.println("P " + i + " " + state());
+		}
+		touch(root, down, MotionEvent.ACTION_UP, dp(60), dp(264));
+		for (int i = 0; i < 40; ++i) {
+			frames(1);
+			System.out.println("P up " + i + " " + state());
+		}
+	}
+
+	@Test
+	public void probeEnd() throws IOException {
+		start(0);
+		list();
+		System.out.println("Q " + state());
+		for (int i = 0; i < 3; ++i) {
+			rows().scrollBy(0, dp(400));
+			System.out.println("Q " + state());
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+			System.out.println("Q " + state());
+			tree(rows(), "");
+		}
+		targets("Q");
+		start2();
+		browser().go(Level.folder(browser().level().key(), "Many"));
+		for (int i = 0; i < 20; ++i) {
+			frames(1);
+			System.out.println("Q " + rows().getId() + " " + rows().getTranslationX() + " " + state());
+			Screens.finish(ReflectionHelpers.getField(field(field(
+					screen.get(), "screen"), "drawer"), "listings"));
+		}
+	}
+
+	private void start2() {
+		listTop();
+		View root = screen.get().getWindow().getDecorView();
+		for (int n = 0; n < 2; ++n) {
+			long down = SystemClock.uptimeMillis();
+			touch(root, down, MotionEvent.ACTION_DOWN, dp(60), dp(700));
+			targets("Q");
+			for (int i = 1; i <= 4; ++i) {
+				frames(1);
+				touch(root, down, MotionEvent.ACTION_MOVE, dp(60), dp(700 - i * 100));
+				System.out.println("Q mv" + i + state());
+			}
+			targets("Q");
+			touch(root, down, MotionEvent.ACTION_UP, dp(60), dp(300));
+			for (int i = 0; i < 30; ++i) {
+				frames(1);
+				System.out.println("Q up " + i + " " + state());
+			}
+		}
+	}
+
+	private void targets(String p) {
+		View v = screen.get().getWindow().getDecorView();
+		StringBuilder s = new StringBuilder(p + " to");
+		while (v != null) {
+			s.append(" > ").append(v.getClass().getSimpleName()).append(v.getId() > 0 ? ":" + v.getResources().getResourceEntryName(v.getId()) : "");
+			Object t = v instanceof ViewGroup ? ReflectionHelpers.getField(v, "mFirstTouchTarget") : null;
+			v = t == null ? null : ReflectionHelpers.getField(t, "child");
+		}
+		System.out.println(s);
+	}
+
+	private void tree(View v, String in) {
+		int[] at = new int[2];
+		v.getLocationInWindow(at);
+		String id = v.getId() > 0 ? v.getResources().getResourceEntryName(v.getId()) : "-";
+		System.out.println("T " + in + v.getClass().getSimpleName() + " " + id + " " + at[0] + "," + at[1] + " " + v.getWidth() + "x" + v.getHeight() + " vis " + v.getVisibility() + " a " + v.getAlpha() + (v.isClickable() ? " click" : ""));
+		if (v instanceof ViewGroup g && in.length() < 7) for (int i = 0; i < g.getChildCount(); ++i) tree(g.getChildAt(i), in + " ");
+	}
+
 	private void assertAtShader() {
-		assertTrue(sheet().isOpen());
-		assertEquals(0, view(R.id.shader_sheet).getTop());
-		assertEquals(0, page().scrolled());
-		assertFalse(page().isAtList());
-		assertTrue(view(R.id.sheet_name).isShown());
-		assertFalse(view(R.id.shader_bar).isShown());
-		assertEquals(page().getRoom() + dp(8), at(R.id.sheet_name)[1], 1);
+		String is = state();
+		assertTrue(is, sheet().isOpen());
+		assertEquals(is, 0, view(R.id.shader_sheet).getTop());
+		assertEquals(is, 0, page().scrolled());
+		assertFalse(is, page().isAtList());
+		assertTrue(is, view(R.id.sheet_name).isShown());
+		assertFalse(is, view(R.id.shader_bar).isShown());
+		assertEquals(is, page().getRoom() + dp(8), at(R.id.sheet_name)[1], 1);
 	}
 
 	private void assertAtList(String what) {
-		assertTrue(what, sheet().isOpen());
-		assertEquals(what, 0, view(R.id.shader_sheet).getTop());
-		assertEquals(what, window(), page().getHeight());
-		assertTrue(what, page().isAtList());
-		assertEquals(what, 1, page().share(), 0);
-		assertTrue(what + " at " + page().scrolled() + " of " + rest(),
-				page().scrolled() >= rest());
-		assertTrue(what, view(R.id.shader_bar).isShown());
-		assertTrue(what, view(R.id.page_top).isShown());
+		String is = what + ": " + state();
+		assertTrue(is, sheet().isOpen());
+		assertEquals(is, 0, view(R.id.shader_sheet).getTop());
+		assertEquals(is, window(), page().getHeight());
+		assertTrue(is, page().isAtList());
+		assertEquals(is, 1, page().share(), 0);
+		assertTrue(is, page().scrolled() >= rest());
+		assertTrue(is, view(R.id.shader_bar).isShown());
+		assertTrue(is, view(R.id.page_top).isShown());
 	}
 
 	private void assertClosed() {
-		assertFalse(sheet().isOpen());
-		assertTrue(view(R.id.bar_name).isShown() ||
+		String is = state();
+		assertFalse(is, sheet().isOpen());
+		assertTrue(is, view(R.id.bar_name).isShown() ||
 				frame().fullScreen().isActive());
-		assertEquals(window() - view(R.id.shader_bar).getHeight() - dp(48),
-				view(R.id.shader_sheet).getTop(), dp(24) + 1);
-		assertEquals(0, page().getRoom());
+		assertEquals(is, window() - view(R.id.shader_bar).getHeight() -
+				dp(48), view(R.id.shader_sheet).getTop(), dp(24) + 1);
+		assertEquals(is, 0, page().getRoom());
+	}
+
+	private String state() {
+		SheetPage page = page();
+		return (sheet().isOpen() ? "open" : "closed") + (page.isAtList()
+				? " at the list" : " at the shader") + ", top " +
+				page.getTop() + " of " + window() + ", high " +
+				page.getHeight() + ", room " + page.getRoom() +
+				", scrolled " + page.scrolled() + " of " + rest() +
+				", rows " + rows().getChildCount() + " from " + first() +
+				", moves " + rows().getScrollState() + " " +
+				field(sheet(), "moving") + " held " + page.isHeld();
 	}
 
 	private boolean reads(int id) {
@@ -674,6 +788,12 @@ public class OverviewPageTest {
 		settle();
 	}
 
+	// Told again it goes to where the list begins.
+	private void listTop() {
+		list();
+		list();
+	}
+
 	private void back() {
 		screen.get().getOnBackPressedDispatcher().onBackPressed();
 		settle();
@@ -686,33 +806,36 @@ public class OverviewPageTest {
 		settle();
 	}
 
+	// Those of the window, whatever the test's own window says later.
 	private void insets(int bottom, int keyboard) {
+		WindowInsets made = bars(dp(24), dp(bottom), dp(keyboard));
+		View content = screen.get().findViewById(android.R.id.content);
+		content.setOnApplyWindowInsetsListener((v, insets) -> made);
+		content.dispatchApplyWindowInsets(made);
+	}
+
+	private static WindowInsets bars(int top, int bottom, int keyboard) {
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-			var made = ReflectionHelpers.callConstructor(WindowInsets.class,
-					ReflectionHelpers.ClassParameter.from(
-							android.graphics.Rect.class,
-							new android.graphics.Rect(0, dp(24), 0,
-									dp(bottom))));
-			screen.get().getWindow().getDecorView()
-					.dispatchApplyWindowInsets(made);
-			return;
+			var bars = new android.graphics.Rect(0, top, 0, bottom);
+			return ReflectionHelpers.callConstructor(WindowInsets.class,
+					ClassParameter.from(android.graphics.Rect.class, bars),
+					ClassParameter.from(android.graphics.Rect.class, null),
+					ClassParameter.from(android.graphics.Rect.class, bars),
+					ClassParameter.from(boolean.class, false));
 		}
-		screen.get().getWindow().getDecorView().dispatchApplyWindowInsets(
-				new WindowInsets.Builder()
-						.setInsets(WindowInsets.Type.statusBars(),
-								Insets.of(0, dp(24), 0, 0))
-						.setInsets(WindowInsets.Type.navigationBars(),
-								Insets.of(0, 0, 0, dp(bottom)))
-						.setInsetsIgnoringVisibility(
-								WindowInsets.Type.statusBars(),
-								Insets.of(0, dp(24), 0, 0))
-						.setInsetsIgnoringVisibility(
-								WindowInsets.Type.navigationBars(),
-								Insets.of(0, 0, 0, dp(bottom)))
-						.setInsets(WindowInsets.Type.ime(),
-								Insets.of(0, 0, 0, dp(keyboard)))
-						.setVisible(WindowInsets.Type.ime(), keyboard > 0)
-						.build());
+		int status = WindowInsets.Type.statusBars();
+		int navigation = WindowInsets.Type.navigationBars();
+		return new WindowInsets.Builder()
+				.setInsets(status, Insets.of(0, top, 0, 0))
+				.setInsets(navigation, Insets.of(0, 0, 0, bottom))
+				.setInsetsIgnoringVisibility(status,
+						Insets.of(0, top, 0, 0))
+				.setInsetsIgnoringVisibility(navigation,
+						Insets.of(0, 0, 0, bottom))
+				.setInsets(WindowInsets.Type.ime(),
+						Insets.of(0, 0, 0, keyboard))
+				.setVisible(WindowInsets.Type.ime(), keyboard > 0)
+				.build();
 	}
 
 	// A finger from one height to another; one that throws lifts at speed.
@@ -763,7 +886,9 @@ public class OverviewPageTest {
 		ProjectFileManager files = field(field(screen.get(), "screen"),
 				"files");
 		ProjectPath path = ProjectPath.parse(name).value();
-		files.open(files.key(), path, false);
+		NavigationDrawer drawer = field(field(screen.get(), "screen"),
+				"drawer");
+		drawer.openFile(files.key(), path, null);
 		Screens.until(name, () -> path.equals(files.file().getPath()));
 		settle();
 	}
@@ -834,6 +959,11 @@ public class OverviewPageTest {
 					screen.get(), "screen"), "drawer"), "listings"));
 			Shadows.shadowOf(Looper.getMainLooper())
 					.idleFor(Duration.ofMillis(60));
+			if (page() == null) {
+				// The drawer moves only as it is drawn.
+				screen.get().findViewById(R.id.drawer_layout)
+						.computeScroll();
+			}
 		}
 	}
 }

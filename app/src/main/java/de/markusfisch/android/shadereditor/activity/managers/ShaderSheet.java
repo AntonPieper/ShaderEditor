@@ -187,7 +187,7 @@ final class ShaderSheet {
 			}
 		});
 		bar.findViewById(R.id.bar_names).setOnClickListener(v -> {
-			if (page != null && open) {
+			if (page != null && open && !moving) {
 				page.toShader(CodeLayer.animates(sheet));
 				stood();
 			} else {

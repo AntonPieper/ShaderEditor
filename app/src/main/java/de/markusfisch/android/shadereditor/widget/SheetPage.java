@@ -292,7 +292,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			side.scrollToShader();
 			return;
 		}
-		atList = false;
+		setAtList(false);
 		side.scrollToPositionWithOffset(0, 0);
 	}
 
@@ -305,7 +305,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			return;
 		}
 		if (!atList) {
-			atList = true;
+			setAtList(true);
 			side.put(leftAt, leftTop);
 		}
 	}
@@ -352,8 +352,16 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			leftTop = 0;
 		}
 		keeps = false;
-		atList = list;
+		setAtList(list);
 		listener.onStands();
+	}
+
+	// No key goes to the shader's buttons while they are scrolled away: the
+	// list would follow it there.
+	private void setAtList(boolean atList) {
+		this.atList = atList;
+		shader.setDescendantFocusability(atList
+				? FOCUS_BLOCK_DESCENDANTS : FOCUS_AFTER_DESCENDANTS);
 	}
 
 	/** Stop what scrolls, and what was told of it. */

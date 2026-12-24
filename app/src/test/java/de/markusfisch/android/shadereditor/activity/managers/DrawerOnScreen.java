@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 // The drawer of the real screen over real files, with all the app's
 // threads had to do done.
@@ -105,8 +106,7 @@ abstract class DrawerOnScreen {
 	}
 
 	String line() {
-		TextView line = screen.findViewById(R.id.navigation_drawer)
-				.findViewById(R.id.navigation_subtitle);
+		TextView line = screen.findViewById(R.id.navigation_subtitle);
 		return line.getText().toString();
 	}
 
@@ -115,10 +115,13 @@ abstract class DrawerOnScreen {
 		RecyclerView list = ReflectionHelpers.getField(browser, "list");
 		NavigationAdapter adapter = FolderBrowser.adapter(list);
 		for (int i = 0; i < adapter.getItemCount(); ++i) {
-			list.scrollToPosition(i);
+			// In the page the open shader stands before them.
+			int at = i + (list.getAdapter() == adapter
+					? 0 : SheetPage.HEADS);
+			list.scrollToPosition(at);
 			Shadows.shadowOf(Looper.getMainLooper()).idle();
 			RecyclerView.ViewHolder holder =
-					list.findViewHolderForAdapterPosition(i);
+					list.findViewHolderForAdapterPosition(at);
 			TextView said = holder != null
 					? holder.itemView.findViewById(R.id.navigation_name)
 					: null;

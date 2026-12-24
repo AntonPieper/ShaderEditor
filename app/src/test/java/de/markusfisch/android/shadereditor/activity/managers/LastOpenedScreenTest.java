@@ -71,6 +71,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 
 // What counts as opened, by the screen itself.
 @RunWith(RobolectricTestRunner.class)
+@Config(qualifiers = "w640dp-h360dp-land")
 public class LastOpenedScreenTest {
 	private static final int ROUNDS = 100;
 	private static final String CODE = "void main() {}\n";

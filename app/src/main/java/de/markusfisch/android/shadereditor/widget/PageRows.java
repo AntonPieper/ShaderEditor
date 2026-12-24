@@ -46,6 +46,8 @@ public final class PageRows extends KeptFocusLayout {
 		this.page = page;
 		head = new Slot(list.getContext());
 		end = new Slot(list.getContext());
+		end.setImportantForAccessibility(
+				View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 		list.addOnScrollListener(new RecyclerView.OnScrollListener() {
 			@Override
 			public void onScrolled(@NonNull RecyclerView view, int dx,
@@ -249,8 +251,18 @@ public final class PageRows extends KeptFocusLayout {
 		begins = false;
 		int by = super.scrollVerticallyBy(dy, recycler, state);
 		int over = over(dy);
-		return over == 0 ? by
-				: by + super.scrollVerticallyBy(over, recycler, state);
+		return over == 0 ? by : by + putBack(over, recycler, state);
+	}
+
+	// Where few rows are the way back can be longer than that to where the
+	// list begins, which is known only once that is in sight.
+	private int putBack(int over, RecyclerView.Recycler recycler,
+			RecyclerView.State state) {
+		int by = super.scrollVerticallyBy(over, recycler, state);
+		int left = page.rest() - scrolled();
+		return over < 0 && left > 0
+				? by + super.scrollVerticallyBy(left, recycler, state)
+				: by;
 	}
 
 	// A list that stands is where it stood, whatever changed its height.
@@ -269,8 +281,10 @@ public final class PageRows extends KeptFocusLayout {
 				: !page.isAtList() ? -at
 				: stood || at < page.rest() ? page.rest() - at
 				: over(1);
-		if (by != 0) {
+		if (by != 0 && !page.isAtList()) {
 			super.scrollVerticallyBy(by, recycler, state);
+		} else if (by != 0) {
+			putBack(by, recycler, state);
 		}
 	}
 
@@ -283,6 +297,19 @@ public final class PageRows extends KeptFocusLayout {
 				page.scrolledTo();
 			}
 		}
+	}
+
+	// Nothing below the last of the list's rows is there to scroll to: also
+	// what a screen reader is told.
+	@Override
+	public int computeVerticalScrollRange(
+			@NonNull RecyclerView.State state) {
+		return page.isRaised() && end.getParent() == list &&
+				getDecoratedTop(end) <= getHeight() - getPaddingBottom() &&
+				scrolled() >= page.rest()
+				? computeVerticalScrollOffset(state) +
+						computeVerticalScrollExtent(state)
+				: super.computeVerticalScrollRange(state);
 	}
 
 	// How far it is past an end it has besides those of its rows.
