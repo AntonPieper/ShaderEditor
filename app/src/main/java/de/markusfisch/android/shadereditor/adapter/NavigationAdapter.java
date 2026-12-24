@@ -107,11 +107,15 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		@Nullable
 		String spoken(@NonNull Row row);
 
-		/** Read the image of row small; ready is called when it is. */
-		void want(@NonNull Row row, @NonNull Runnable ready);
+		/**
+		 * Read the image of row small for who shows it; ready is called
+		 * when it is.
+		 */
+		void want(@NonNull Row row, @NonNull Object who,
+				@NonNull Runnable ready);
 
-		/** The row is not shown anymore. */
-		void unwant(@NonNull Row row);
+		/** Who does not show the row anymore. */
+		void unwant(@NonNull Row row, @NonNull Object who);
 	}
 
 	private static final int HEADING = 0;
@@ -193,11 +197,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			if (images != null) {
 				Row.Picture picture = row.item.row().picture();
 				if (picture.own()) {
-					images.unwant(row.item.row());
+					images.unwant(row.item.row(), row);
 				}
 				for (Row held : held(picture)) {
 					if (held.picture().own()) {
-						images.unwant(held);
+						images.unwant(held, row);
 					}
 				}
 			}
@@ -571,7 +575,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			}
 			view.setImageResource(row.picture().resource());
 			if (row.picture().own() && images != null) {
-				images.want(row, () -> {
+				images.want(row, view, () -> {
 					if (bound == item) {
 						show(view, row, item);
 					}
@@ -1115,7 +1119,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			if (picture.own() && images != null) {
 				bitmap = images.image(row);
 				if (bitmap == null) {
-					images.want(row, () -> {
+					images.want(row, this, () -> {
 						if (this.item == item) {
 							bind(item);
 						}
@@ -1237,7 +1241,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						: null;
 				if (bitmap == null && file.picture().own() &&
 						images != null) {
-					images.want(file, () -> {
+					images.want(file, this, () -> {
 						if (this.item == item) {
 							bind(item);
 						}

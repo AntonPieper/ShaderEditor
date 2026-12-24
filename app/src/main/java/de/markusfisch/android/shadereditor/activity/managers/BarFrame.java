@@ -87,7 +87,7 @@ public final class BarFrame implements Frame {
 							.setContentDescription(activity.getText(
 									fullScreen.isActive() ? R.string.look_close
 											: R.string.hide_code));
-					sheet.atRest(() -> sheet.content().readSeen());
+					sheet.content().readSeen();
 					sheet.content().opens(BarFrame.this::changed);
 				}
 			}

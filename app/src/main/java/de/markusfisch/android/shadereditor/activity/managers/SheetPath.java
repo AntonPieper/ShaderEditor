@@ -95,8 +95,6 @@ final class SheetPath {
 			place();
 			lay(progress);
 		});
-		scroll.setOnScrollChangeListener((View v, int x, int y, int ox,
-				int oy) -> scrolled());
 		setPicture(null);
 	}
 
@@ -177,8 +175,8 @@ final class SheetPath {
 		}
 	}
 
-	// The upper end goes up with what is scrolled.
-	private void scrolled() {
+	/** Something was scrolled: the upper end goes up with it. */
+	void scrolled() {
 		if (!sideways) {
 			edge.setTranslationY(scroll.getRoomLeft());
 		}

@@ -21,8 +21,8 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 
 /**
- * What the open sheet scrolls on to below Last opened: headings with
- * their tiles. A picture that is not on the phone is asked for when
+ * Headings with their tiles, one below the other: Last opened, and what
+ * the open sheet scrolls on to. A picture that is not on the phone is asked for when
  * somebody scrolled its tile into view, as Explore does. Main thread.
  */
 final class SheetMore {
@@ -169,12 +169,13 @@ final class SheetMore {
 		}
 	}
 
-	// Two; sideways as many as fit beside the shader, in full rows of six.
+	// Two; sideways as many as fit beside the shader, in full rows of six:
+	// one on a split screen, which is sideways where it is low.
 	private int columns() {
 		Configuration now = place.getResources().getConfiguration();
 		int fit = now.orientation == Configuration.ORIENTATION_LANDSCAPE
 				? now.screenWidthDp / 2 / COLUMN : 2;
-		return fit >= 6 ? 6 : Math.max(2, Math.min(3, fit));
+		return fit >= 6 ? 6 : Math.max(1, Math.min(3, fit));
 	}
 
 	private void add(@NonNull Tile tile, @NonNull View view,

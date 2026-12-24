@@ -143,7 +143,8 @@ public class BarFrameTest {
 		assertEquals("other.frag", name(R.id.bar_name));
 		openSheet();
 		assertEquals("other.frag", name(R.id.sheet_name));
-		ViewGroup seen = (ViewGroup) view(R.id.sheet_seen);
+		ViewGroup seen = (ViewGroup) view(R.id.sheet_seen).findViewById(
+				R.id.strip_tiles);
 		until("what was opened", () -> seen.getChildCount() > 0);
 		for (int i = 0; i < seen.getChildCount(); ++i) {
 			assertFalse("other.frag".equals(String.valueOf(((TextView)
@@ -583,7 +584,8 @@ public class BarFrameTest {
 		assertEquals("grain.glsl", name(R.id.bar_name));
 		openSheet();
 		assertEquals("Sand", name(R.id.sheet_folder));
-		ViewGroup seen = (ViewGroup) view(R.id.sheet_seen);
+		ViewGroup seen = (ViewGroup) view(R.id.sheet_seen).findViewById(
+				R.id.strip_tiles);
 		until("the tile", () -> seen.getChildCount() > 0);
 		settle();
 		assertEquals("Sand", String.valueOf(((TextView) seen.getChildAt(0)

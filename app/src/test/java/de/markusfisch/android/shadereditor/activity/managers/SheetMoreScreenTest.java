@@ -2,10 +2,12 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
@@ -17,8 +19,10 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.core.util.Consumer;
 import androidx.core.view.ViewCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 
@@ -37,6 +41,7 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
@@ -310,6 +315,154 @@ public class SheetMoreScreenTest {
 		assertEquals(0, scroll().getRoom());
 	}
 
+	// As while it is pulled: both share the GPU.
+	@Test
+	public void aSlowShaderRestsWhileSomethingIsScrolled() {
+		launch("kit/a.frag");
+		openSheet();
+		ShaderViewManager shown = field(screen.get(), "shaderViewManager");
+		for (int rate : new int[]{60, 10}) {
+			ReflectionHelpers.setField(shown, "rate", rate);
+			pull(R.id.sheet_large, -200, false);
+			assertEquals(rate == 10, yields());
+			pass(1000);
+			// The finger is still there.
+			assertEquals(rate == 10, yields());
+			var up = MotionEvent.obtain(0, 0, MotionEvent.ACTION_UP, 20, 0,
+					0);
+			view(R.id.sheet_scroll).dispatchTouchEvent(up);
+			up.recycle();
+			pass(2000);
+			assertFalse(yields());
+			scroll().scrollTo(0, 0);
+			assertEquals(rate == 10, yields());
+			pass(100);
+			assertEquals(rate == 10, yields());
+			pass(100);
+			assertFalse(yields());
+		}
+	}
+
+	@Test
+	public void theListComesUpFromWhereTheScrolledSheetWasSeen() {
+		launch("kit/a.frag");
+		openSheet();
+		scroll().scrollTo(0, 300);
+		int seen = view(R.id.shader_sheet).getTop() +
+				scroll().getRoomLeft();
+		view(R.id.sheet_more).performClick();
+		View sheet = view(R.id.shader_sheet);
+		// Where it is as it is about to be drawn for the first time.
+		List<Float> begins = new ArrayList<>();
+		sheet.getViewTreeObserver().addOnPreDrawListener(() -> {
+			begins.add(sheet.getTop() + sheet.getTranslationY());
+			return true;
+		});
+		settle();
+		assertEquals(seen, begins.get(0), 0);
+	}
+
+	@Test
+	public void aPassInAFolderOfAShaderIsAPartOfIt() throws IOException {
+		for (String name : new String[]{"a", "b", "c"}) {
+			write("kit/parts/passes/" + name + ".frag", CODE);
+		}
+		launch("kit/parts/passes/a.frag");
+		openSheet();
+		assertEquals(List.of("More in kit", "Explore"), headings());
+		assertEquals(List.of("a.frag", "b.frag", "c.frag"), names(0));
+	}
+
+	@Test
+	@Config(sdk = 35)
+	public void theOldPlaceholderIsNoPicture() {
+		launch("kit/a.frag");
+		var projects = new Projects(screen.get());
+		var png = new ByteArrayOutputStream();
+		BitmapFactory.decodeResource(screen.get().getResources(),
+				R.drawable.thumbnail_new_shader).compress(
+				Bitmap.CompressFormat.PNG, 100, png);
+		projects.setPreview(projects.libraryKey(),
+				ProjectPath.of("kit/b.frag"), "1", png.toByteArray(),
+				done -> {
+				});
+		settle();
+		openSheet();
+		assertEquals("b.frag", names(0).get(0));
+		assertNull(((ImageView) tiles(0).get(0).findViewById(
+				R.id.seen_picture)).getDrawable());
+	}
+
+	// Last opened answers after the sheet came to rest, with another list.
+	@Test
+	public void whatGoesOnBelowIsReadOnce() {
+		launch("kit/a.frag");
+		SheetContent content = sheet().content();
+		SheetContent.Subject real = field(content, "subject");
+		List<Runnable> answers = new ArrayList<>();
+		int[] reads = {0};
+		content.setSubject((SheetContent.Subject) Proxy.newProxyInstance(
+				getClass().getClassLoader(),
+				new Class<?>[]{SheetContent.Subject.class},
+				(proxy, method, args) -> {
+			if (method.getName().equals("lastOpened")) {
+				Consumer<List<Projects.Seen>> told =
+						(Consumer<List<Projects.Seen>>) args[0];
+				answers.add(() -> told.accept(List.of(new Projects.Seen(
+						files().key(), ProjectPath.of("two/a.frag"), 1, 1,
+						null, "", null, null))));
+				return null;
+			} else if (method.getName().equals("more")) {
+				++reads[0];
+			}
+			return method.invoke(real, args);
+		}));
+		openSheet();
+		assertEquals(0, reads[0]);
+		answers.get(answers.size() - 1).run();
+		settle();
+		assertEquals(1, reads[0]);
+		close();
+		// The same again.
+		openSheet();
+		answers.get(answers.size() - 1).run();
+		settle();
+		assertEquals(2, reads[0]);
+	}
+
+	// Drawn again over what is scrolled, where Android's buttons are.
+	@Test
+	public void theButtonsOfAndroidHaveAGround() {
+		launch("kit/a.frag");
+		openSheet();
+		scroll().setFoot(96);
+		int[] drawn = {0};
+		int[] foot = {0};
+		scroll().setGround(new ColorDrawable(Color.RED) {
+			@Override
+			public void draw(Canvas canvas) {
+				++drawn[0];
+			}
+		}, null);
+		Canvas canvas = new Canvas(Bitmap.createBitmap(8, 8,
+				Bitmap.Config.ARGB_8888)) {
+			@Override
+			public boolean clipRect(int left, int top, int right,
+					int bottom) {
+				if (drawn[0] == 1) {
+					foot[0] = bottom - top;
+				}
+				return super.clipRect(left, top, right, bottom);
+			}
+		};
+		scroll().draw(canvas);
+		assertEquals(2, drawn[0]);
+		assertEquals(96, foot[0]);
+		scroll().setFoot(0);
+		scroll().draw(canvas);
+		assertEquals(3, drawn[0]);
+	}
+
 	// The same place for all of the first screen, whether it may go up or
 	// not, and nothing in the way of the code once it is closed.
 	@Test
@@ -454,6 +607,15 @@ public class SheetMoreScreenTest {
 
 	private SheetScrollView scroll() {
 		return (SheetScrollView) view(R.id.sheet_scroll);
+	}
+
+	private boolean yields() {
+		return field(view(R.id.preview), "yields");
+	}
+
+	private static void pass(int millis) {
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofMillis(millis));
 	}
 
 	private boolean touches(float y) {

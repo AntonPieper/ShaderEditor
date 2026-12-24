@@ -216,7 +216,8 @@ public final class Contents {
 		return Order.isMain(path.substring(path.lastIndexOf('/') + 1));
 	}
 
-	private static String parent(String path) {
+	/** The folder the one at path lies in, empty for the top. */
+	public static String parent(String path) {
 		return path.substring(0, Math.max(0, path.lastIndexOf('/')));
 	}
 }

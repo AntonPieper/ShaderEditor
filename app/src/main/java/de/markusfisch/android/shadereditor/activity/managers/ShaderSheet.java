@@ -49,7 +49,7 @@ final class ShaderSheet {
 		/** It is open so far, 0 to 1. */
 		void onPulled(float part);
 
-		/** It began to move, or stands. */
+		/** It or what it scrolls began to move, or stands. */
 		void onMoves(boolean moves);
 
 		/** The shader above it was touched. */
@@ -61,6 +61,9 @@ final class ShaderSheet {
 		boolean open;
 		boolean list;
 	}
+
+	// So long after the last scroll it stands.
+	private static final long STANDS = 150;
 
 	private final AppCompatActivity activity;
 	private final Host host;
@@ -96,6 +99,9 @@ final class ShaderSheet {
 	// At rest open it reaches up to the signs, so that what is scrolled can
 	// go over the shader; on its way and closed it is as high as it looks.
 	private boolean grown;
+	// Something in it was scrolled just now, or a finger still does.
+	private boolean scrolling;
+	private final Runnable stands = this::stands;
 	// How far it was scrolled as it was closed.
 	private int scrolled;
 	private int barHeight;
@@ -168,6 +174,9 @@ final class ShaderSheet {
 			Insets bars = insets.getInsetsIgnoringVisibility(
 					WindowInsetsCompat.Type.systemBars() |
 							WindowInsetsCompat.Type.displayCutout());
+			// Buttons need a ground, the line of the gestures none.
+			scroll.setFoot(Math.min(bars.bottom, insets.getInsets(
+					WindowInsetsCompat.Type.tappableElement()).bottom));
 			below = bars.bottom;
 			setBarHeight(barHeight);
 			path.pad(bars);
@@ -177,7 +186,20 @@ final class ShaderSheet {
 		// The bar is where the first screen begins, closed as well.
 		sheet.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
 				setBarHeight(barHeight));
-		scroll.setOnLetGo(this::grow);
+		scroll.setOnLetGo(() -> {
+			grow();
+			if (scrolling) {
+				scroll.postDelayed(stands, STANDS);
+			}
+		});
+		scroll.setOnScrollChangeListener((View v, int x, int y, int ox,
+				int oy) -> {
+			path.scrolled();
+			scrolling = true;
+			tellMoves();
+			scroll.removeCallbacks(stands);
+			scroll.postDelayed(stands, STANDS);
+		});
 		showList(kept.list, false);
 		blockWhenClosed();
 	}
@@ -316,7 +338,7 @@ final class ShaderSheet {
 	private void settled(int state) {
 		moving = state == BottomSheetBehavior.STATE_DRAGGING ||
 				state == BottomSheetBehavior.STATE_SETTLING;
-		host.onMoves(moving);
+		tellMoves();
 		if (state == BottomSheetBehavior.STATE_EXPANDED) {
 			lay(1);
 			opened(true);
@@ -345,6 +367,18 @@ final class ShaderSheet {
 			grown = open;
 			limitHeight();
 		}
+	}
+
+	// Under a finger that rests it goes on in a moment.
+	private void stands() {
+		if (!scroll.isHeld()) {
+			scrolling = false;
+			tellMoves();
+		}
+	}
+
+	private void tellMoves() {
+		host.onMoves(moving || scrolling);
 	}
 
 	private void lay(float part) {
@@ -416,8 +450,9 @@ final class ShaderSheet {
 		}
 	}
 
+	// Where it is seen to begin.
 	private int top() {
-		return sheet.getTop() + scroll.getRoom();
+		return sheet.getTop() + scroll.getRoomLeft();
 	}
 
 	// The rest leaves the shader its room, and the list the signs above it.

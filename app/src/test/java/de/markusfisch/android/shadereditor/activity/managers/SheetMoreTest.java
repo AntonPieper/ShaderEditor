@@ -89,6 +89,15 @@ public class SheetMoreTest {
 		ready.get(1).run();
 	}
 
+	// A split screen that is lower than wide: half of 360 dp is one column.
+	@Test
+	@Config(qualifiers = "w360dp-h320dp-land-xhdpi")
+	public void whereTwoColumnsDoNotFitThereIsOne() {
+		assertEquals(4, place.getChildCount());
+		assertEquals(1, ((LinearLayout) place.getChildAt(1))
+				.getChildCount());
+	}
+
 	// The window tells of a scroll as it draws, which nothing does here.
 	private void scrollTo(int y) {
 		scroll.scrollTo(0, y);

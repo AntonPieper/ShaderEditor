@@ -1072,10 +1072,12 @@ final class FolderBrowser {
 			}
 
 			@Override
-			public void want(@NonNull Row row, @NonNull Runnable ready) {
+			public void want(@NonNull Row row, @NonNull Object who,
+					@NonNull Runnable ready) {
 				if (isOther(row)) {
 					// The first level asks the network for nothing.
-					others.want(row, ready, level.equals(Level.TOP));
+					others.want(row, who, ready,
+							level.equals(Level.TOP));
 					return;
 				}
 				String id = imageId(row);
@@ -1090,9 +1092,9 @@ final class FolderBrowser {
 			}
 
 			@Override
-			public void unwant(@NonNull Row row) {
+			public void unwant(@NonNull Row row, @NonNull Object who) {
 				if (isOther(row)) {
-					others.unwant(row);
+					others.unwant(row, who);
 					return;
 				}
 				String id = imageId(row);

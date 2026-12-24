@@ -27,6 +27,7 @@ public class SheetScrollView extends NestedScrollView {
 	// the most its first screen may take.
 	private int free = -1;
 	private int most;
+	private int foot;
 	private boolean held;
 	private Runnable letGo;
 
@@ -68,6 +69,12 @@ public class SheetScrollView extends NestedScrollView {
 	/** Return whether a finger is on it: its box must not change then. */
 	public boolean isHeld() {
 		return held;
+	}
+
+	/** Take how high Android's buttons stand over its lower end. */
+	public void setFoot(int foot) {
+		this.foot = foot;
+		invalidate();
 	}
 
 	/** Return how much room there is above the first screen. */
@@ -112,10 +119,15 @@ public class SheetScrollView extends NestedScrollView {
 	// is as high as the first screen, and what is under it goes on below.
 	@Override
 	public void draw(@NonNull Canvas canvas) {
+		drawGround(canvas);
+		super.draw(canvas);
+	}
+
+	private void drawGround(@NonNull Canvas canvas) {
 		int top = getScrollY() + getRoomLeft();
-		int foot = getScrollY() + getHeight();
+		int end = getScrollY() + getHeight();
 		if (under != null) {
-			under.setBounds(0, top, getWidth(), foot);
+			under.setBounds(0, top, getWidth(), end);
 			under.draw(canvas);
 		}
 		if (ground != null) {
@@ -123,7 +135,6 @@ public class SheetScrollView extends NestedScrollView {
 					top + getHeight() - getRoom());
 			ground.draw(canvas);
 		}
-		super.draw(canvas);
 	}
 
 	// The sheet clips nothing, as the name grows out of the bar: what is
@@ -138,6 +149,14 @@ public class SheetScrollView extends NestedScrollView {
 		}
 		super.dispatchDraw(canvas);
 		canvas.restoreToCount(saved);
+		if (foot > 0) {
+			// The same again over what lies under Android's buttons.
+			int end = getScrollY() + getHeight();
+			canvas.save();
+			canvas.clipRect(0, end - foot, getWidth(), end);
+			drawGround(canvas);
+			canvas.restoreToCount(saved);
+		}
 	}
 
 	// Above what it shows lies the shader, which gets what is meant for it.

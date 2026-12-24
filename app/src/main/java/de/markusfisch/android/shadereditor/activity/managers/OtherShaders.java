@@ -868,25 +868,27 @@ final class OtherShaders implements FolderSource.Decoration,
 	}
 
 	@Override
-	public void want(@NonNull Row row, @NonNull Runnable ready) {
-		want(row, ready, false);
+	public void want(@NonNull Row row, @NonNull Object who,
+			@NonNull Runnable ready) {
+		want(row, who, ready, false);
 	}
 
 	/** The same, but where kept is set only what is stored. */
-	void want(@NonNull Row row, @NonNull Runnable ready, boolean kept) {
+	void want(@NonNull Row row, @NonNull Object who, @NonNull Runnable ready,
+			boolean kept) {
 		String url = url(row);
 		if (url != null) {
-			hold.pictures.want(kept ? catalog.site().stored() : catalog.site(),
-					url, activity.getResources()
-					.getDisplayMetrics().widthPixels / 4, ready);
+			hold.pictures.want(catalog.site(), url, who,
+					activity.getResources().getDisplayMetrics()
+							.widthPixels / 4, kept, ready);
 		}
 	}
 
 	@Override
-	public void unwant(@NonNull Row row) {
+	public void unwant(@NonNull Row row, @NonNull Object who) {
 		String url = url(row);
 		if (url != null) {
-			hold.pictures.unwant(url);
+			hold.pictures.unwant(url, who);
 		}
 	}
 

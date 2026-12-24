@@ -20,9 +20,11 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.community.Index;
+import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Kept;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.PathName;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
@@ -64,6 +66,24 @@ final class MoreShaders {
 		this.openDrawer = openDrawer;
 	}
 
+	/** Tell the section of what was opened last. */
+	void readSeen(@NonNull List<Projects.Seen> seen,
+			@NonNull Consumer<SheetMore.Section> told) {
+		FolderSource.LOOKS.execute(() -> {
+			List<SheetMore.Tile> tiles = new ArrayList<>();
+			for (Projects.Seen one : seen) {
+				// The library, which has no kind, is no name of a shader.
+				tiles.add(new Mine(PathName.called(one.path().toString(),
+						one.kind() != null ? one.name() : null),
+						decode(one.png()),
+						() -> drawer.openFile(one.id(), one.path(), null)));
+			}
+			handler.post(() -> told.accept(new SheetMore.Section(
+					context.getString(R.string.nav_recent), false, tiles,
+					openDrawer)));
+		});
+	}
+
 	/** Tell the sections for file; seen are the tiles above them. */
 	void read(@Nullable ProjectFile file, @NonNull List<Projects.Seen> seen,
 			@NonNull Consumer<List<SheetMore.Section>> told) {
@@ -90,32 +110,51 @@ final class MoreShaders {
 		String key = project.id();
 		boolean library = projects.isLibrary(key);
 		String in = open.getFolder();
-		Contents contents = contents(project, in);
-		if (!in.isEmpty() && contents.isShader(in)) {
-			// It is that shader, or a part of it.
-			in = parent(in);
-			contents = contents(project, in);
+		String whole = in;
+		// It may be a part of a shader, however far below its main.frag.
+		for (String up = in; !up.isEmpty(); up = Contents.parent(up)) {
+			if (hasMain(project, up)) {
+				whole = up;
+				in = Contents.parent(up);
+			}
 		}
 		List<SheetMore.Tile> beside = new ArrayList<>();
 		if (!in.isEmpty() || !library) {
 			Set<String> but = new HashSet<>();
 			but.add(open.toString());
-			but.add(open.getFolder() + "/" + ProjectManifest.MAIN);
+			but.add(whole + "/" + ProjectManifest.MAIN);
 			for (Projects.Seen one : seen) {
 				if (one.id().equals(key)) {
 					but.add(one.path().toString());
 				}
 			}
 			Previews previews = projects.previews(key);
-			for (Contents.Entry entry : contents.shadersIn(in, byName)) {
+			for (Contents.Entry entry : contents(project, in)
+					.shadersIn(in, byName)) {
 				if (beside.size() == MOST) {
 					break;
 				} else if (!but.contains(entry.path())) {
-					beside.add(tile(key, entry, previews));
+					ProjectPath path = ProjectPath.of(entry.path());
+					Previews.Picture kept = previews != null
+							? previews.get(path) : null;
+					beside.add(new Mine(entry.name(),
+							decode(kept != null ? kept.png() : null),
+							() -> drawer.openFile(key, path, null)));
 				}
 			}
 		}
 		return new Around(library ? madeAs(project, open) : null, in, beside);
+	}
+
+	private static boolean hasMain(@NonNull OpenProject project,
+			@NonNull String folder) {
+		String main = folder + "/" + ProjectManifest.MAIN;
+		for (OpenProject.Item item : listed(project, folder)) {
+			if (!item.folder() && item.path().toString().equals(main)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// The folder at path and what lies directly in its folders, where a
@@ -152,7 +191,8 @@ final class MoreShaders {
 	@Nullable
 	private static String madeAs(@NonNull OpenProject project,
 			@NonNull ProjectPath open) {
-		for (String in = open.getFolder(); !in.isEmpty(); in = parent(in)) {
+		for (String in = open.getFolder(); !in.isEmpty();
+				in = Contents.parent(in)) {
 			byte[] note = project.files().head(ProjectPath.of(in + "/" +
 					CommunityShaders.ABOUT), NOTE);
 			if (note != null) {
@@ -161,11 +201,6 @@ final class MoreShaders {
 			}
 		}
 		return null;
-	}
-
-	@NonNull
-	private static String parent(@NonNull String path) {
-		return path.substring(0, Math.max(0, path.lastIndexOf('/')));
 	}
 
 	private void withOthers(@NonNull Around around,
@@ -252,48 +287,36 @@ final class MoreShaders {
 		return called != null ? called : in.substring(in.lastIndexOf('/') + 1);
 	}
 
-	// A shader of the same folder. Its picture is decoded here, off the
-	// main thread.
-	@NonNull
-	private SheetMore.Tile tile(@NonNull String key,
-			@NonNull Contents.Entry entry, @Nullable Previews previews) {
-		ProjectPath path = ProjectPath.of(entry.path());
-		Previews.Picture kept = previews != null ? previews.get(path) : null;
-		Bitmap picture = kept != null ? BitmapFactory.decodeByteArray(
-				kept.png(), 0, kept.png().length) : null;
-		return new SheetMore.Tile() {
-			@NonNull
-			@Override
-			public String name() {
-				return entry.name();
-			}
+	// Off the main thread.
+	@Nullable
+	private Bitmap decode(@Nullable byte[] png) {
+		byte[] real = OldPlaceholder.real(context, png);
+		return real != null
+				? BitmapFactory.decodeByteArray(real, 0, real.length) : null;
+	}
 
-			@Nullable
-			@Override
-			public String by() {
-				return null;
-			}
+	// One of the phone's own, with its picture, null where it never ran.
+	private record Mine(@NonNull String name, @Nullable Bitmap picture,
+			@NonNull Runnable opens) implements SheetMore.Tile {
+		@Nullable
+		@Override
+		public String by() {
+			return null;
+		}
 
-			@Nullable
-			@Override
-			public Bitmap picture() {
-				return picture;
-			}
+		@Override
+		public void want(@NonNull Runnable ready, boolean stored) {
+			// There is none but that.
+		}
 
-			@Override
-			public void want(@NonNull Runnable ready, boolean stored) {
-				// It never ran: there is none.
-			}
+		@Override
+		public void unwant() {
+		}
 
-			@Override
-			public void unwant() {
-			}
-
-			@Override
-			public void open() {
-				drawer.openFile(key, path, null);
-			}
-		};
+		@Override
+		public void open() {
+			opens.run();
+		}
 	}
 
 	// A shader of Community, whose pictures are those Explore shows.
@@ -332,12 +355,12 @@ final class MoreShaders {
 
 		@Override
 		public void want(@NonNull Runnable ready, boolean stored) {
-			others.want(row, ready, stored);
+			others.want(row, this, ready, stored);
 		}
 
 		@Override
 		public void unwant() {
-			others.unwant(row);
+			others.unwant(row, this);
 		}
 
 		@Override
