@@ -38,9 +38,9 @@ public record LastOpened(@NonNull String key, @NonNull String path,
 	}
 
 	/**
-	 * The shaders as Recent lists them: those opened, the last one first,
-	 * then mine that were not, by their change. One of mine that is gone
-	 * from latest is left out.
+	 * The shaders as Recent lists them: those opened, the last one first;
+	 * while none is known to have been, as after an update, mine by their
+	 * change. One of mine that is gone from latest is left out.
 	 *
 	 * @param library the key of the library, whose shaders latest lists
 	 */
@@ -57,8 +57,8 @@ public record LastOpened(@NonNull String key, @NonNull String path,
 				order.add(one);
 			}
 		}
-		for (Contents.Entry entry : latest) {
-			if (mine.containsKey(entry.path())) {
+		if (order.isEmpty()) {
+			for (Contents.Entry entry : latest) {
 				order.add(new LastOpened(library, entry.path(), null, null,
 						null, 0));
 			}
