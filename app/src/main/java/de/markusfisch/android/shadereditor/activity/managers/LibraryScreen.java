@@ -436,6 +436,11 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onNotCopied() {
+						states.copying();
+					}
+
+					@Override
 					public void onFailed(@NonNull String message) {
 						shares = false;
 						Message.show(activity, message);
