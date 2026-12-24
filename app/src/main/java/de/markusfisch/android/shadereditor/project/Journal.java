@@ -183,8 +183,8 @@ final class Journal {
 	private static final int MAGIC = 0x53454a31;
 	private static final String SUFFIX = ".journal";
 	private static final String REPLACED = ".replaced";
-	private static final String TEMP_PREFIX = ".journal-";
-	private static final String TEMP = ".tmp";
+	static final String TEMP_PREFIX = ".journal-";
+	static final String TEMP = ".tmp";
 	private static final String MOVE = "moving";
 	private static final String ASIDES = "asides";
 	// What the format before this one called a journal.

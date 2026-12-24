@@ -387,6 +387,8 @@ public final class FileTexts {
 			}
 			Journal.Note note = now != null ? now : before;
 			unfollowed = note != null ? follow(note) : null;
+			// What was let go meanwhile had to wait for this.
+			deleteAsides();
 		});
 	}
 

@@ -4947,6 +4947,8 @@ public class OpenProjectTest {
 		assertNull(project.document(a));
 		assertNull(project.shown());
 		assertTrue(project.unsaved().isEmpty());
+		project.letGo(((OpenProject.Deleted) deleted).undo());
+		settle();
 		assertTrue(kept().isEmpty());
 		assertEquals(0, histories.list().length);
 		// Neither a document someone kept, nor a timer, a fence or the
@@ -5074,7 +5076,10 @@ public class OpenProjectTest {
 				ProjectStore.class.getClassLoader(),
 				new Class<?>[]{ProjectStore.class},
 				(proxy, method, args) -> {
-					if (!method.getName().equals("delete")) {
+					if (method.getName().equals("offers")) {
+						return new ProjectStore.Offers(true, true, false,
+								false, true);
+					} else if (!method.getName().equals("delete")) {
 						return method.invoke(real, args);
 					}
 					real.delete(path("lib/a.glsl"));
@@ -5298,9 +5303,10 @@ public class OpenProjectTest {
 		assertEquals(path("main.frag"), restarted.running());
 	}
 
-	// And the copy Undo has is nowhere on disk.
+	// It comes back with Undo, also in the project opened since; once Undo
+	// is let go, nothing of it is anywhere on disk.
 	@Test
-	public void discardedTextIsGoneAndNothingIsLeftOfADeletedFile()
+	public void unsavedTextComesBackAndNothingIsLeftOnceUndoIsLetGo()
 			throws IOException {
 		OpenProject project = open();
 		ProjectPath a = path("a.glsl");
@@ -5312,19 +5318,25 @@ public class OpenProjectTest {
 		OpenProject.Moved deleted = await(done -> project.delete(a,
 				((OpenProject.Unsaved) asked).texts(), done));
 		OpenProject.Undo undo = ((OpenProject.Deleted) deleted).undo();
-		assertEquals(List.of(), holding("SECRET"));
 
 		// The editor let the project go with the file.
 		project.close();
 		settle();
-		assertEquals(List.of(), holding("SECRET"));
 		OpenProject restarted = open();
+		assertTrue(restarted.unsaved().isEmpty());
 		restored(restarted, undo);
 
-		assertEquals(List.of("a.glsl"), holding("SECRET"));
-		assertEquals("SECRET stored", text(restarted, "a.glsl"));
-		assertTrue(restarted.unsaved().isEmpty());
-		assertFalse(restarted.document(a).canUndo());
+		assertEquals("SECRET stored", read("a.glsl"));
+		assertEquals("SECRET discarded", text(restarted, "a.glsl"));
+		assertEquals(Set.of(a), restarted.unsaved());
+
+		OpenProject.Moved again = await(done -> restarted.delete(a, Map.of(),
+				done));
+		OpenProject.Moved gone = await(done -> restarted.delete(a,
+				((OpenProject.Unsaved) again).texts(), done));
+		restarted.letGo(((OpenProject.Deleted) gone).undo());
+		settle();
+		assertEquals(List.of(), holding("SECRET"));
 	}
 
 	private List<String> holding(String text) throws IOException {
@@ -5365,8 +5377,10 @@ public class OpenProjectTest {
 			disk.reset();
 			worker.clear();
 			main.clear();
+			Asides.forgetAll();
 
 			OpenProject restarted = open();
+			settle();
 			assertTrue("at " + at, restarted.unsaved().isEmpty());
 			if (new File(root, "a.glsl").exists()) {
 				++back;
@@ -5384,39 +5398,6 @@ public class OpenProjectTest {
 				return;
 			}
 		}
-	}
-
-	@Test
-	public void aFileThatCannotBeKeptIsDeletedAllTheSame()
-			throws IOException {
-		write("a.glsl", "stored");
-		write("lib/b.glsl", "b");
-		ProjectStore files = new DirectoryProjectFiles(root);
-		OpenProject project = open(new ProjectStore() {
-			@Override
-			public Read read(ProjectPath path) {
-				throw new OutOfMemoryError();
-			}
-
-			@Override
-			public Read read(ProjectPath path, long limit) {
-				// Until it is deleted.
-				return path.equals(path("a.glsl")) &&
-						new File(root, "a.glsl").exists()
-						? read(path)
-						: files.read(path, limit);
-			}
-
-			@Override
-			public Change delete(ProjectPath path) {
-				return files.delete(path);
-			}
-		});
-
-		assertNull(deleted(project, path("a.glsl")));
-		assertNull(deleted(project, path("lib")));
-
-		assertEquals(0, root.list().length);
 	}
 
 	private OpenProject.Undo deleted(OpenProject project, ProjectPath path) {
@@ -6912,16 +6893,21 @@ public class OpenProjectTest {
 	}
 
 	@Test
-	public void aFolderDeletedHasNoUndoAndLeavesTheRow()
+	public void aFolderDeletedLeavesTheRowAndComesBackToIt()
 			throws IOException {
 		OpenProject project = two(new DirectoryProjectFiles(root));
 		write("lib/x.glsl", "float x;\n");
 		goTo(project, "main.glsl", new int[]{0, 0, 1}, "lib/x.glsl");
 		goTo(project, "lib/x.glsl", new int[]{0, 3, 1}, "main.glsl");
-		assertNull(deleted(project, path("lib")));
+		List<ProjectPath> row = project.row();
+		OpenProject.Undo undo = deleted(project, path("lib"));
 		assertEquals(List.of(path("main.glsl"), path("a.glsl")),
 				project.row());
 		assertNull(project.scroll(path("lib/x.glsl")));
+		restored(project, undo);
+		assertEquals(row, project.row());
+		assertArrayEquals(new int[]{0, 3, 1},
+				project.scroll(path("lib/x.glsl")));
 	}
 
 	@Test

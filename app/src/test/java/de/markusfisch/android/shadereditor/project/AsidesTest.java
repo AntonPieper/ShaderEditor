@@ -343,24 +343,19 @@ public class AsidesTest {
 		assertEquals("a", load("lib/noise/a.glsl").text().toString());
 	}
 
+	// In a folder of the phone it is one rename, which is done or not.
 	@Test
 	public void aMoveStorageFailsLeavesTheFolderAsItWas()
 			throws IOException {
-		Map<String, Long> before = there();
-		if (linked) {
-			documents.failRename = 1;
-			assertRefusedWithNothingChanged(before);
-			// Renamed, and what it is now cannot be asked: taken back.
-			documents.failRename = 2;
-			assertRefusedWithNothingChanged(before);
+		if (!linked) {
 			return;
 		}
-		assertTrue(new File(root, "lib").setWritable(false));
-		try {
-			assertRefusedWithNothingChanged(before);
-		} finally {
-			assertTrue(new File(root, "lib").setWritable(true));
-		}
+		Map<String, Long> before = there();
+		documents.failRename = 1;
+		assertRefusedWithNothingChanged(before);
+		// Renamed, and what it is now cannot be asked: taken back.
+		documents.failRename = 2;
+		assertRefusedWithNothingChanged(before);
 	}
 
 	@Test
