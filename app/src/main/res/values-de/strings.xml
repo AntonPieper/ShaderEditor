@@ -962,6 +962,7 @@
 	<string name="share_unticked_message">Nicht angehakt, aber ein angehakter Shader liest es:\n\n%s</string>
 	<string name="share_anyway">Trotzdem teilen</string>
 	<string name="nav_share_more">Teilen…</string>
+	<string name="share_more_files">Weitere Dateien mitgeben</string>
 	<string name="share_named">%1$s teilen</string>
 	<string name="share_needed">Benötigt von %1$s</string>
 	<string name="share_not_there">Fehlt oder lässt sich nicht senden</string>

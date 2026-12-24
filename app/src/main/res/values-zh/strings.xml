@@ -913,6 +913,7 @@
 	<string name="share_unticked_message">未勾选，但已勾选的着色器会读取：\n\n%s</string>
 	<string name="share_anyway">仍要分享</string>
 	<string name="nav_share_more">分享…</string>
+	<string name="share_more_files">添加更多文件</string>
 	<string name="share_named">分享 %1$s</string>
 	<string name="share_needed">%1$s 需要的文件</string>
 	<string name="share_not_there">缺失或无法发送</string>

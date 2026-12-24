@@ -61,8 +61,25 @@ final class LibraryShare {
 	@Nullable
 	private ShareSheet sheet;
 
+	// folder, or that of the project of entry where that is not null.
 	private record Asked(@NonNull String key, @Nullable String folder,
-			@NonNull List<String> ticked) {
+			@Nullable String entry, @NonNull List<String> ticked) {
+		Bundle save(@NonNull List<String> ticked) {
+			Bundle state = new Bundle();
+			state.putStringArray(CHOOSING, new String[]{key, folder, entry});
+			state.putStringArrayList(TICKED, new ArrayList<>(ticked));
+			return state;
+		}
+	}
+
+	// To choose more than entry needs, or null where its folder is the top
+	// of the library, which is no one's.
+	@Nullable
+	private Bundle more(@Nullable String key, @Nullable Sharing shared) {
+		return key == null || shared == null || projects.isLibrary(key) &&
+				shared.entry().getFolder().isEmpty() ? null
+				: new Asked(key, null, shared.entry().toString(), List.of())
+						.save(List.of());
 	}
 
 	LibraryShare(@NonNull AppCompatActivity activity,
@@ -93,7 +110,8 @@ final class LibraryShare {
 						// What another folder runs at is known of what runs.
 						shared != null && shared.entry().equals(running)
 								? quality
-								: 1f));
+								: 1f, file.isSingle() ? null
+								: more(key, shared)));
 	}
 
 	/** Share whole, a shader somebody else made or an example, as it is. */
@@ -103,7 +121,8 @@ final class LibraryShare {
 		}
 		sharing = true;
 		projects.share(whole, UniformTable.builtins(), (shared, problem) ->
-				shared(shared, problem, whole.name(), false, 1f));
+				shared(shared, problem, whole.name(), false, 1f,
+						whole.zip() == null ? more(whole.key(), shared) : null));
 	}
 
 	/**
@@ -112,7 +131,7 @@ final class LibraryShare {
 	 */
 	void choose(@NonNull String key, @Nullable ProjectPath folder) {
 		choose(new Asked(key, folder != null ? folder.toString() : null,
-				List.of()));
+				null, List.of()));
 	}
 
 	private void choose(@NonNull Asked asks) {
@@ -134,11 +153,12 @@ final class LibraryShare {
 				}
 				return;
 			}
-			project.shareList(UniformTable.builtins(), folder, null,
+			project.shareList(UniformTable.builtins(), folder,
+					asks.entry() != null ? ProjectPath.of(asks.entry()) : null,
 					projects.numbers(project, UniformTable.builtins()),
 					(list, problem) -> {
 						if (!answers() || list == null ||
-								list.others().isEmpty()) {
+								list.others().isEmpty() && asks.entry() == null) {
 							asked = null;
 							holds.release(project);
 							// Says itself whether anything is missing.
@@ -159,7 +179,8 @@ final class LibraryShare {
 		}
 		boolean library = projects.isLibrary(key);
 		shared(needed, problem, library ? null : project.name(), library,
-				needed != null ? quality(project, needed.entry()) : 1f);
+				needed != null ? quality(project, needed.entry()) : 1f,
+				null);
 	}
 
 	// What another folder runs at is known of what runs in the editor.
@@ -173,8 +194,8 @@ final class LibraryShare {
 
 	private void show(@NonNull Asked asks, @NonNull OpenProject project,
 			@NonNull ShareList list) {
-		String folder = asks.folder() != null
-				? ProjectPath.of(asks.folder()).getFileName()
+		String folder = !list.folder().isEmpty()
+				? ProjectPath.of(list.folder()).getFileName()
 				: project.name();
 		String title = folder != null ? folder : "";
 		sheet = new ShareSheet(activity, title, list, asks.ticked(),
@@ -185,15 +206,16 @@ final class LibraryShare {
 						String root = library ? null : project.name();
 						Sharing needed = list.needed();
 						float quality = quality(project, needed.entry());
+						Bundle again = asks.save(sheet.ticked());
 						if (more.isEmpty()) {
 							sheet.dismiss();
 							send(needed, name(needed.entry(), root), root,
-									library, quality);
+									library, quality, again);
 							return;
 						}
 						String name = Naming.stem(title, "Shader");
 						ShareSheet from = sheet;
-						send(from, list, more, false, (shared, files) ->
+						send(from, list, more, again, false, (shared, files) ->
 								list.write(more, shared, name, root, library
 												? files.settings() : null, quality,
 										BuildConfig.VERSION_NAME,
@@ -218,7 +240,7 @@ final class LibraryShare {
 	// With more, unless a shader among them reads what does not go along
 	// and that was not agreed to.
 	private void send(@NonNull ShareSheet from, @NonNull ShareList list,
-			@NonNull List<String> more, boolean agreed,
+			@NonNull List<String> more, @NonNull Bundle again, boolean agreed,
 			@NonNull Writing writing) {
 		from.setPacking(true);
 		File folder = new File(activity.getCacheDir(), FOLDER);
@@ -248,7 +270,7 @@ final class LibraryShare {
 				}
 			} else if (written.zip() != null) {
 				from.dismiss();
-				share(written.zip());
+				share(written.zip(), again);
 			} else if (written.problem() != null) {
 				from.again(written.problem());
 			} else {
@@ -260,7 +282,8 @@ final class LibraryShare {
 				unticked.retainAll(new HashSet<>(lacks));
 				lacks.removeAll(unticked);
 				ask(lacks, unticked, () ->
-						send(from, list, more, true, writing));
+						send(from, list, more, again, true,
+								writing));
 			}
 		});
 	}
@@ -268,19 +291,30 @@ final class LibraryShare {
 	/** Keep what is being chosen from for the screen made again. */
 	void save(@NonNull Bundle state) {
 		if (asked != null) {
-			state.putStringArray(CHOOSING, new String[]{asked.key(),
-					asked.folder()});
-			state.putStringArrayList(TICKED, sheet != null ? sheet.ticked()
-					: new ArrayList<>(asked.ticked()));
+			state.putAll(asked.save(sheet != null ? sheet.ticked()
+					: asked.ticked()));
 		}
 	}
 
-	/** Go on as the screen before was left. */
-	void restore(@NonNull Bundle state) {
+	/**
+	 * Go on as the screen before was left, or, not own, as an intent asks.
+	 * Any app can send one, so it ticks nothing hidden.
+	 */
+	void restore(@NonNull Bundle state, boolean own) {
 		String[] choosing = state.getStringArray(CHOOSING);
 		List<String> ticked = state.getStringArrayList(TICKED);
-		if (choosing != null && ticked != null) {
-			choose(new Asked(choosing[0], choosing[1], ticked));
+		if (choosing != null && choosing.length == 3 &&
+				choosing[0] != null && ticked != null) {
+			if (!own) {
+				String in = "/" + choosing[1] + "/" + choosing[2] + "/";
+				for (int i = ticked.size(); i-- > 0; ) {
+					if ((in + ticked.get(i)).contains("/.")) {
+						ticked.remove(i);
+					}
+				}
+			}
+			choose(new Asked(choosing[0], choosing[1], choosing[2],
+					ticked));
 		}
 	}
 
@@ -293,7 +327,8 @@ final class LibraryShare {
 
 	// root: the name of the project's folder, or null.
 	private void shared(@Nullable Sharing shared, @Nullable String problem,
-			@Nullable String root, boolean library, float quality) {
+			@Nullable String root, boolean library, float quality,
+			@Nullable Bundle more) {
 		if (!answers()) {
 			return;
 		} else if (shared == null) {
@@ -301,7 +336,8 @@ final class LibraryShare {
 			return;
 		}
 		String name = name(shared.entry(), root);
-		Runnable send = () -> send(shared, name, root, library, quality);
+		Runnable send = () -> send(shared, name, root, library, quality,
+				more);
 		if (shared.missing().isEmpty()) {
 			send.run();
 		} else {
@@ -346,11 +382,12 @@ final class LibraryShare {
 	}
 
 	private void send(@NonNull Sharing shared, @NonNull String name,
-			@Nullable String root, boolean library, float quality) {
+			@Nullable String root, boolean library, float quality,
+			@Nullable Bundle more) {
 		String text = shared.text();
 		if (text != null && NavigationManager.withTabs(text).length() <=
 				LONGEST_TEXT) {
-			navigation.shareShader(text);
+			navigation.shareShader(text, more);
 			return;
 		}
 		sharing = true;
@@ -371,13 +408,13 @@ final class LibraryShare {
 				failed(written.problem());
 				return;
 			}
-			share(written.zip());
+			share(written.zip(), more);
 		});
 	}
 
-	private void share(@NonNull File zip) {
+	private void share(@NonNull File zip, @Nullable Bundle more) {
 		navigation.shareArchive(FileProvider.getUriForFile(activity,
-				BuildConfig.APPLICATION_ID + ".share", zip));
+				BuildConfig.APPLICATION_ID + ".share", zip), more);
 	}
 
 	// Nothing waits anymore; whether the screen is there to hear it.

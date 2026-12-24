@@ -252,6 +252,24 @@ public class ShareListTest {
 		}
 	}
 
+	// From the shader alone, as the button in Android's sheet asks: that of
+	// a pass is its project's folder, that of a loose one the one it is in.
+	@Test
+	public void theFolderOfAShaderIsFound() throws IOException {
+		ink();
+		write("Ink/passes/blur.frag", MAIN);
+		write("Studies/a.frag", MAIN);
+		for (String[] each : new String[][]{{"Ink/main.frag", "Ink"},
+				{"Ink/passes/blur.frag", "Ink"}, {"Studies/a.frag", "Studies"}}) {
+			ShareList list = ShareList.of(new DirectoryProjectFiles(new File(
+					temp.getRoot(), "root")), null, ProjectPath.of(each[0]),
+					null, Set.of(), (files, entry) -> OwnNumbers.NONE,
+					BuiltinNames.ALL);
+			assertEquals(each[1], list.folder());
+			assertEquals(each[0], list.needed().entry().toString());
+		}
+	}
+
 	@Test
 	public void theRootOfAFolderIsListed() throws IOException {
 		write("main.frag", MAIN);

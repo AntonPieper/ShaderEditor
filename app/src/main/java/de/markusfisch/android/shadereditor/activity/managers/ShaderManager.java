@@ -771,7 +771,7 @@ public class ShaderManager implements OpenItem {
 
 	@Override
 	public void share() {
-		navigationManager.shareShader(editorFragment.getText());
+		navigationManager.shareShader(editorFragment.getText(), null);
 	}
 
 	@Override
