@@ -1217,7 +1217,7 @@
 	<string name="first_steps_intro">Этот код рисует картинку под ним,\nточка за точкой.</string>
 	<string name="first_steps_play">Нажмите %1$s внизу: палец\nбудет гнуть кольца.</string>
 	<string name="first_steps_tune">Нажмите на %1$s после RINGS,\nзатем %2$s и тяните\nвбок: колец больше или меньше.</string>
-	<string name="first_steps_wallpaper">Нажмите внизу\n%1$s,\nзатем %2$s: это станет\nобоями телефона.</string>
+	<string name="first_steps_wallpaper">Нажмите внизу\n%1$s,\nзатем %2$s и\nподтвердите: это ваши обои.</string>
 	<string name="first_steps_rings">Кольца</string>
 	<string name="first_steps_size">Размер</string>
 	<string name="bar_fails">Ошибка</string>

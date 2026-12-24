@@ -1093,7 +1093,7 @@
 	<string name="first_steps_intro">這段程式碼一點一點\n畫出它背後的畫面。</string>
 	<string name="first_steps_play">點按底部的%1$s，\n再用手指劃過圓環：\n圓環會彎曲。</string>
 	<string name="first_steps_tune">點按 RINGS 後面的%1$s，\n再點%2$s，左右拖曳：\n圓環變多或變少。</string>
-	<string name="first_steps_wallpaper">點按下方的%1$s，\n再點%2$s：\n它就成了手機桌布。</string>
+	<string name="first_steps_wallpaper">點按下方的%1$s，\n再點%2$s並確認：\n它就成了手機桌布。</string>
 	<string name="first_steps_rings">圓環</string>
 	<string name="first_steps_size">大小</string>
 	<string name="bar_fails">出錯</string>

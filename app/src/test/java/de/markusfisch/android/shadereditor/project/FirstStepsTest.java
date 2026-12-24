@@ -84,8 +84,8 @@ public class FirstStepsTest {
 				"///    then **Tune** and drag\n" +
 				"///    sideways: more or fewer rings.\n" +
 				"/// 3. Tap **First steps.frag** below,\n" +
-				"///    then **Wallpaper**: it becomes\n" +
-				"///    your phone's background.",
+				"///    then **Wallpaper** and confirm:\n" +
+				"///    it is your phone's background.",
 				FirstSteps.text(in(Locale.ENGLISH)).split("\n\n")[0]);
 	}
 
