@@ -430,6 +430,8 @@ public final class DocEdit {
 				sb.append('\n').append(prefix);
 			} else if (i == 0 && !line.isEmpty() && joins(at)) {
 				sb.append(' ');
+			} else if (i == 0 && n > 0 && at == words[n] && all.length > 1) {
+				sb.append(before(prefix, line).substring(prefix.length()));
 			} else if (i > 0) {
 				sb.append('\n').append(line.isEmpty() && i < all.length - 1
 						? bare(prefix) : before(prefix, line));
@@ -479,18 +481,26 @@ public final class DocEdit {
 			String ticks = fence != null
 					? MarkdownRender.closes(line, fence) ? fence : null
 					: MarkdownRender.fence(line);
-			closes |= MarkdownRender.closes(line, around) ||
-					i == 0 && ticks != null && opens == n;
-			if (ticks == null) {
+			boolean ends = MarkdownRender.closes(line, around);
+			closes |= ends || i == 0 && ticks != null && opens == n;
+			if (ticks == null && ends || i == all.length - 1 &&
+					line.isEmpty()) {
+				continue;
+			} else if (ticks == null) {
 				sb.append(i > 0 && sb.length() == 0 && at > words[n]
 						? "\n" : "").append(all[i]).append('\n');
 			} else {
 				fence = fence == null ? ticks : null;
 			}
 		}
+		if (!closes) {
+			// What ends the fence around keeps its line.
+			return all.length > 1 && !fenced[n] && !text.endsWith("\n")
+					? text + "\n" : text;
+		}
 		// Words behind at begin a line of their own.
 		int length = sb.length() - (at < end[n] ? 0 : 1);
-		return closes ? sb.substring(0, Math.max(0, length)) : text;
+		return sb.substring(0, Math.max(0, length));
 	}
 
 	private static String withoutBackslashes(String line) {
@@ -835,6 +845,11 @@ public final class DocEdit {
 		} else if (block && n > last && at <= end[n] &&
 				before.count == count && before.last == n) {
 			return new Edit(at, at, apart(n), at);
+		}
+		if (block && n == last && at == end[n] + 1 && at < s.length() &&
+				s.length() > before.s.length()) {
+			// A blank typed at the mark that ends a block is of the words.
+			return new Edit(at, at, " ", at);
 		}
 		int mark = skip(start[n], end[n]) + 1;
 		if (block && n > 0 && before.count == count && before.hasStar(n) &&

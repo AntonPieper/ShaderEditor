@@ -25,7 +25,8 @@ public class DocEditTest {
 	private static final String[] PASTED = {"b\nc", "/// b\n///\n/// c",
 			"*/ b\n*/", "b\\\n\\", "/", "\n", "- b\n- c\n", "```\nb\n```",
 			"wort ".repeat(30) + "\n\n> " + "wort ".repeat(30),
-			"```\n```", "b\n```\nc"};
+			"```\n```", "b\n```\nc",
+			"* b\n* c", "    ```\n    b\n    ```\n"};
 
 	private static String apply(String s, DocEdit.Edit edit) {
 		int to = Math.min(s.length(), edit.to());
@@ -341,6 +342,15 @@ public class DocEditTest {
 				after(code.replace("a", "|a"), fence));
 		assertEquals(code.replaceFirst("```", "```\n/// y|"),
 				after(code.replaceFirst("```", "```|"), fence));
+		// Also ticks that open nothing by themselves, and with a line's end.
+		String z = "/// ```\n/// a\n/// |\n/// ```\n///\n/// z";
+		assertEquals(z.replace("|",
+				"- x\n///\n///     ```glsl\n///     y|"),
+				after(z, "- x\n\n    ```glsl\n    y\n    ```"));
+		assertEquals(code.replace("a", "y\n/// |a"),
+				after(code.replace("a", "|a"), fence + "\n"));
+		assertEquals(code.replace("a\n/// ", "a\n/// b\n/// c\n/// |"),
+				after(code.replace("a\n/// ", "a\n/// |"), "b\nc"));
 		String four = "/// ````\n/// a\n/// |\n/// ````";
 		assertEquals("one that closes nothing stays", four.replace("|",
 				"```glsl\n/// y\n/// ```|"), after(four, fence));
@@ -350,6 +360,15 @@ public class DocEditTest {
 	public void aBlockWithoutStarsGetsNone() {
 		assertEquals("/**\n  a\n\n  - b\n  - c|\n*/",
 				after("/**\n  a\n\n  |\n*/", "- b\n- c"));
+		assertEquals("/**\n  a\n\n  * * b\n  * * c|\n*/",
+				after("/**\n  a\n\n  |\n*/", "* b\n* c"));
+	}
+
+	@Test
+	public void aBlankTypedAtTheEndMarkIsOfTheWords() {
+		assertEquals("/** a | */", after("/** a|*/", " "));
+		assertEquals("/**\n * a\n * b | */",
+				after("/**\n * a\n * |*/", "b "));
 	}
 
 	@Test
