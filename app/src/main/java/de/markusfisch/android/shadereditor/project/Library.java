@@ -790,6 +790,32 @@ public final class Library {
 	}
 
 	/**
+	 * Save a copy of an example, whose files are by their paths among all
+	 * the examples: each at the place {@link #places} gives it, as for the
+	 * one open. A copy that fails halfway is removed again.
+	 */
+	Created copyExample(Map<ProjectPath, byte[]> files, ProjectPath entry,
+			String name) {
+		Map<ProjectPath, ProjectPath> places = enter() == null
+				? places(entry, files.keySet(), name, OwnNumbers.NONE)
+				: null;
+		if (places == null) {
+			return new Created(null,
+					Said.of(Said.Kind.NO_LIBRARY_LISTING));
+		}
+		Copy copy = copy(places);
+		for (Map.Entry<ProjectPath, byte[]> file : files.entrySet()) {
+			if (copy.write(file.getKey(), file.getValue(), null)
+					instanceof ProjectStore.Refused refused) {
+				copy.undo();
+				return new Created(null, Said.of(Said.Kind.NOT_WRITTEN,
+						file.getKey().toString(), refused.said()));
+			}
+		}
+		return new Created(places.get(entry), (Said) null);
+	}
+
+	/**
 	 * Where a copy of a shader somebody else made is put together: aside,
 	 * a folder of the app's own on the disk of the library. What it held
 	 * was left by a copy a process ended, and goes first. Null when the

@@ -2685,7 +2685,7 @@ public final class LibraryScreen implements ShaderScreen {
 						}
 						OtherShaders.Credit credit = others.credit(made,
 								project.version(), project.name());
-						libraryAdd.saveCopy(moment, entry, shown, null,
+						libraryAdd.saveCopy(moment, entry, shown,
 								credit.about(), credit.name(), looks,
 								selection, state);
 					});
@@ -2704,19 +2704,8 @@ public final class LibraryScreen implements ShaderScreen {
 					if (also != null && !paths.contains(also)) {
 						paths.add(also);
 					}
-					if (!holds.projects().isExamples(project.id())) {
-						libraryAdd.saveCopy(moment, entry, shown, paths,
-								looks, selection, state);
-						return;
-					}
-					// Its own folder with what it reads, never resolved
-					// against the library's files.
-					String example = Others.example(entry.toString());
-					String stem = entry.getFileName();
-					libraryAdd.saveCopy(moment, entry, shown, paths, null,
-							example != null ? example : stem.contains(".")
-									? stem.substring(0, stem.lastIndexOf('.'))
-									: stem, looks, selection, state);
+					libraryAdd.saveCopy(moment, entry, shown, paths,
+							looks, selection, state);
 				});
 			}
 		};

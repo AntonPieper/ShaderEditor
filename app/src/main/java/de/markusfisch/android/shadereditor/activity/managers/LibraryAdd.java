@@ -164,19 +164,18 @@ public final class LibraryAdd {
 	}
 
 	/**
-	 * Save a copy of a shader somebody else made or an example, in a
-	 * folder of its own, see {@link Projects#saveWhole}: paths, or for
-	 * null every file of its ZIP; about says who made it (null for none),
-	 * name names it. Else as {@link #saveCopy}.
+	 * Save a copy of a shader somebody else made, in a folder of its own,
+	 * see {@link Projects#saveWhole}: every file of its ZIP; about says who
+	 * made it, name names it. Else as {@link #saveCopy}.
 	 */
 	public void saveCopy(@NonNull OpenProject.Moment moment,
 			@NonNull ProjectPath entry, @NonNull ProjectPath shown,
-			@Nullable List<ProjectPath> paths, @Nullable String about,
-			@NonNull String name, @NonNull Projects.Looks looks,
+			@NonNull String about, @NonNull String name,
+			@NonNull Projects.Looks looks,
 			@NonNull Document.Selection selection, @Nullable int[] state) {
 		copy(moment, selection, state, done -> projects.saveWhole(moment,
-				entry, shown, paths, about, name, looks,
-				UniformTable.builtins(), done));
+				entry, shown, about, name, looks, UniformTable.builtins(),
+				done));
 	}
 
 	void notCopied(@NonNull Said problem) {
