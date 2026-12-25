@@ -78,6 +78,9 @@ public final class NewSheet {
 	private boolean keyboard = true;
 	// Whether it makes a pass beside the shader it reads.
 	private boolean pass;
+	// Why nothing can be created in the folder, or null.
+	@Nullable
+	private String refused;
 
 	// The sheet gives its content a parent only once it is set.
 	@SuppressLint("InflateParams")
@@ -180,6 +183,7 @@ public final class NewSheet {
 	public void showFolder() {
 		busy = false;
 		naming = null;
+		refused = null;
 		ready = false;
 		check();
 		show();
@@ -209,6 +213,15 @@ public final class NewSheet {
 	 */
 	public void setBusy(boolean busy) {
 		this.busy = busy;
+		check();
+	}
+
+	/**
+	 * Says why nothing can be created in the folder, until another one is
+	 * shown.
+	 */
+	public void refuseFolder(@NonNull String reason) {
+		refused = reason;
 		check();
 	}
 
@@ -352,7 +365,8 @@ public final class NewSheet {
 		String says = describe(context, problem,
 				problem == Naming.Problem.NO_PASS
 						? naming.passNamed(name) : name);
-		nameLayout.setError(says != null && !says.isEmpty() ? says : null);
+		nameLayout.setError(refused != null ? refused
+				: says != null && !says.isEmpty() ? says : null);
 		create.setEnabled(!busy && ready && problem == Naming.Problem.NONE &&
 				!name.isEmpty());
 	}

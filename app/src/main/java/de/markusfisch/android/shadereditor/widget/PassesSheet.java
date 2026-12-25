@@ -558,7 +558,7 @@ public final class PassesSheet {
 			// Its background goes behind the bar and the cutout at its
 			// side, its content does not.
 			ViewCompat.setOnApplyWindowInsetsListener(sheet, (v, insets) -> {
-				Insets bars = insets.getInsets(
+				Insets bars = insets.getInsetsIgnoringVisibility(
 						WindowInsetsCompat.Type.systemBars() |
 								WindowInsetsCompat.Type.displayCutout());
 				v.setPadding(0, 0, bars.right, bars.bottom);

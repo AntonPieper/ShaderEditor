@@ -13,6 +13,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.graphics.Insets;
 import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
@@ -70,8 +71,11 @@ final class ShaderSheet {
 		/** It is open at the shader, under which the list begins. */
 		void onShader();
 
-		/** It goes to the list, or stands there; told once an opening. */
-		void onList();
+		/**
+		 * It goes to the list, or stands there; told once an opening.
+		 * again: it only stands there as before the screen was made anew.
+		 */
+		void onList(boolean again);
 
 		/** The list is laid out and about to be seen, by no finger. */
 		void onListShown();
@@ -121,6 +125,8 @@ final class ShaderSheet {
 	private final SheetPath path;
 	// Not at rest closed.
 	private boolean open;
+	// The finger on the shader above came when the page stood.
+	private boolean met;
 	// Nothing in it changes its size on the way: that waits for the end.
 	private boolean moving;
 	private final List<Runnable> waiting = new ArrayList<>();
@@ -139,6 +145,8 @@ final class ShaderSheet {
 	private boolean scrolling;
 	// The page told its host of the list since it opened.
 	private boolean listed;
+	// While the screen made anew is brought back to where it stood.
+	private boolean restoring;
 
 	ShaderSheet(@NonNull AppCompatActivity activity, @NonNull Host host) {
 		this.activity = activity;
@@ -147,7 +155,8 @@ final class ShaderSheet {
 		ViewGroup screen = activity.findViewById(R.id.main_coordinator);
 		over = new View(activity);
 		over.setId(R.id.sheet_shader);
-		over.setVisibility(View.GONE);
+		// With a size at once when it comes, or a finger is through it.
+		over.setVisibility(View.INVISIBLE);
 		int at = screen.indexOfChild(
 				activity.findViewById(R.id.main_layout)) + 1;
 		screen.addView(over, at, new ViewGroup.LayoutParams(
@@ -161,6 +170,15 @@ final class ShaderSheet {
 		signs = activity.getLayoutInflater().inflate(R.layout.sheet_signs,
 				screen, false);
 		screen.addView(signs);
+		// Measured after the page, which says where the folder stands.
+		((CoordinatorLayout.LayoutParams) signs.getLayoutParams()).setBehavior(
+				new CoordinatorLayout.Behavior<View>() {
+			@Override
+			public boolean layoutDependsOn(@NonNull CoordinatorLayout parent,
+					@NonNull View child, @NonNull View on) {
+				return on == page;
+			}
+		});
 		// The upper end of the sheet reaches over it.
 		screen.setClipChildren(false);
 		bar = sheet.findViewById(R.id.shader_bar);
@@ -221,7 +239,12 @@ final class ShaderSheet {
 		});
 		taps.setIsLongpressEnabled(false);
 		over.setOnTouchListener((v, event) -> {
-			taps.onTouchEvent(event);
+			if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+				met = page == null || page.stoodAt(event.getEventTime());
+			}
+			if (met) {
+				taps.onTouchEvent(event);
+			}
 			return true;
 		});
 		ViewCompat.setOnApplyWindowInsetsListener(sheet, (v, insets) -> {
@@ -330,11 +353,17 @@ final class ShaderSheet {
 		raised = true;
 		limitHeight();
 		stood();
+		page.setGoes(true);
 		// Once it is as high as it will be.
 		OneShotPreDrawListener.add(sheet, () -> {
 			if (isAtList()) {
 				pageHost.onListShown();
 				to(BottomSheetBehavior.STATE_EXPANDED);
+			} else {
+				page.setGoes(false);
+				if (open) {
+					to(BottomSheetBehavior.STATE_EXPANDED);
+				}
 			}
 		});
 	}
@@ -354,7 +383,7 @@ final class ShaderSheet {
 			blockWhenClosed();
 			if (!listed) {
 				listed = true;
-				pageHost.onList();
+				pageHost.onList(restoring);
 			}
 		}
 	}
@@ -386,6 +415,7 @@ final class ShaderSheet {
 	void restore() {
 		boolean all = kept.all;
 		if (kept.open || all) {
+			restoring = true;
 			if (all) {
 				showList(false, false);
 				page.toList(false);
@@ -400,6 +430,7 @@ final class ShaderSheet {
 			if (!kept.all) {
 				pageHost.onShader();
 			}
+			restoring = false;
 		} else {
 			behavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
 		}
@@ -589,8 +620,7 @@ final class ShaderSheet {
 	// Nobody finds the shader's own button while the list hides it.
 	private void cover() {
 		boolean covers = path.covers();
-		over.setVisibility(!open ? View.GONE
-				: covers ? View.INVISIBLE : View.VISIBLE);
+		over.setVisibility(open && !covers ? View.VISIBLE : View.INVISIBLE);
 		host.onCovered(covers);
 	}
 
@@ -693,6 +723,9 @@ final class ShaderSheet {
 		if (behavior.getMaxHeight() != most) {
 			behavior.setMaxHeight(most);
 		}
-		scroll.setMinimumHeight(kept.list ? most : 0);
+		int least = kept.list ? most : 0;
+		if (scroll.getMinimumHeight() != least) {
+			scroll.setMinimumHeight(least);
+		}
 	}
 }

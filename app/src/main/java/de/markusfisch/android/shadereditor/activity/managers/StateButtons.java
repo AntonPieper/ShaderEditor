@@ -13,6 +13,7 @@ import com.google.android.material.color.MaterialColors;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * What the shader needs, on the button in the bar and on the one in the row
@@ -117,7 +118,7 @@ final class StateButtons {
 	private void dress(@NonNull MaterialButton button) {
 		// The whole error, where there is one.
 		button.setContentDescription(state.goesToLine()
-				? text + ": " + state.first().message()
+				? text + ": " + SaidWords.of(context, state.first())
 				: text);
 		boolean fails = state.kind() == BarState.Kind.FAILS;
 		int ground = fails

@@ -4,5 +4,4 @@
 	<dimen name="code_tile_width">52dp</dimen>
 	<dimen name="code_tile_height">32dp</dimen>
 	<dimen name="code_switch_height">56dp</dimen>
-	<dimen name="bar_name_gap">6dp</dimen>
 </resources>

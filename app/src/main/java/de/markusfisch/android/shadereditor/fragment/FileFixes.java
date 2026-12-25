@@ -14,9 +14,11 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.editor.UseBuiltin;
 import de.markusfisch.android.shadereditor.opengl.UniformWarnings;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * The fixes of the error row: for a file a line names that is not
@@ -30,6 +32,12 @@ final class FileFixes implements CodeView.RowFix {
 		/** Return the files around the file shown, or null. */
 		@Nullable
 		FileLinks links();
+
+		/** Return what a marked message says, or null. */
+		@Nullable
+		default Said said(@NonNull String message) {
+			return null;
+		}
 
 		/** Return the document shown. */
 		@NonNull
@@ -133,8 +141,11 @@ final class FileFixes implements CodeView.RowFix {
 		String warning = mendable(messages);
 		if (warning != null) {
 			List<String> said = new ArrayList<>(messages);
-			said.set(said.indexOf(warning),
-					UniformWarnings.withoutFix(warning));
+			Said what = host.said(warning);
+			if (what != null) {
+				said.set(said.indexOf(warning),
+						SaidWords.of(context, what.withoutFix()));
+			}
 			return said;
 		}
 		FileLinks links = host.links();

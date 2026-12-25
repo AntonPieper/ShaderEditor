@@ -18,6 +18,7 @@ import de.markusfisch.android.shadereditor.project.ProjectSessions.Recent;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Projects.Shown;
 import de.markusfisch.android.shadereditor.project.SafProjects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ZipProjectFiles;
 
 /**
@@ -345,12 +346,13 @@ public final class CommunityShaders {
 		byte[] zip = shelf.shader(sum(locator));
 		if (zip == null) {
 			return new SafProjects.Opened(null, null,
-					"this shader is no longer on the phone");
+					Said.of(Said.Kind.SHADER_GONE));
 		}
 		try {
 			return new SafProjects.Opened(ZipProjectFiles.of(zip), null, null);
 		} catch (ZipProjectFiles.Unusable e) {
-			return new SafProjects.Opened(null, null, e.getMessage());
+			return new SafProjects.Opened(null, null,
+					Said.reason(e.getMessage()));
 		}
 	}
 

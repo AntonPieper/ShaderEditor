@@ -36,8 +36,9 @@ import de.markusfisch.android.shadereditor.widget.SheetPage;
  * Where everything is while the sheet is open so far. The running shader
  * itself moves to the middle of what the sheet leaves free; the name grows
  * out of the bar. Where the page stands beside the shader it comes from the
- * end, and its edge pushes what ends the bar along. Moving and fading alone, so that nothing is laid out on
- * the way and the shader's surface keeps its size.
+ * end, and its edge pushes what ends the bar along. Moving and fading alone,
+ * so that nothing is laid out on the way and the shader's surface keeps its
+ * size.
  */
 final class SheetPath {
 	private final Resources resources;
@@ -139,7 +140,8 @@ final class SheetPath {
 		padBar();
 		signs.setPadding(bars.left + dp(4), bars.top + dp(4),
 				bars.right + dp(4), 0);
-		// Beside the shader it begins under the signs.
+		// Beside the shader it begins under the signs. The same for the same
+		// insets, so that nobody asks for a layout then.
 		scroll.setPadding(beside ? 0 : bars.left,
 				beside ? signs.getPaddingTop() + dp(56) : 0,
 				bars.right, bars.bottom);
@@ -173,8 +175,12 @@ final class SheetPath {
 		View frame = (View) folder().getParent();
 		var params = (LinearLayout.LayoutParams) frame.getLayoutParams();
 		int close = bars.left + dp(4 + 48);
-		params.leftMargin = Math.max(dp(8), left + dp(12) - close);
-		frame.setLayoutParams(params);
+		int margin = Math.max(dp(8), left + dp(12) - close);
+		// Not for the same insets, see SystemBarMetrics.setHeight.
+		if (params.leftMargin != margin) {
+			params.leftMargin = margin;
+			frame.setLayoutParams(params);
+		}
 	}
 
 	private void place() {
@@ -192,8 +198,10 @@ final class SheetPath {
 		if (name.large.isAttachedToWindow()) {
 			int scrolled = page.scrolled();
 			int moved = pictureRoom();
-			name.place(sheet, moved, room, scrolled);
-			line.place(sheet, moved, room, scrolled);
+			// Closed the bar is at the page's top, wherever it is laid out.
+			int up = room - bar.getTop();
+			name.place(sheet, moved, up, scrolled);
+			line.place(sheet, moved, up, scrolled);
 		}
 	}
 
@@ -258,7 +266,8 @@ final class SheetPath {
 		int floor = ((View) sheet.getParent()).getHeight() -
 				(beside ? 0 : sheet.getTop());
 		int foot = floor - page.footHeight();
-		bar.setTranslationY(grows ? page.getRoom() : foot);
+		bar.setTranslationY((grows && !beside ? page.getRoom() : foot) -
+				bar.getTop());
 		page.foot().setTranslationY(foot);
 		page.foot().setAlpha(beside ? 0 : there);
 		page.placeNew(there * between(.5f, 1, p), floor - page.under());
@@ -335,7 +344,8 @@ final class SheetPath {
 	private void layBeside(float p, boolean grows) {
 		sheet.setTranslationY(p > 0 ? -(1 - p) * way : 0);
 		if (p == 0) {
-			bar.setTranslationY(0);
+			// Closed it is at the page's top.
+			bar.setTranslationY(-bar.getTop());
 		}
 		page.slide((1 - p) * (page.getWide() + edge.getWidth()));
 		if (grows) {
@@ -385,13 +395,13 @@ final class SheetPath {
 			}
 		}
 
-		// From the bar at the foot, below the room, to the unscrolled page.
-		void place(@NonNull View sheet, int moved, int room, int scrolled) {
+		// From the bar, moved down to below the room, to the unscrolled page.
+		void place(@NonNull View sheet, int moved, int down, int scrolled) {
 			from.setEmpty();
 			to.setEmpty();
 			((ViewGroup) sheet).offsetDescendantRectToMyCoords(small, from);
 			((ViewGroup) sheet).offsetDescendantRectToMyCoords(large, to);
-			from.offset(-moved, room);
+			from.offset(-moved, down);
 			to.offset(0, scrolled);
 		}
 

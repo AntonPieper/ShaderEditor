@@ -96,6 +96,9 @@ public final class TextInput {
 	// Whether the keyboard is to be told the selection and the
 	// composing region although they did not change.
 	private boolean refused;
+	// Where the keyboard asked the head to be last, and what came of it.
+	private int asked;
+	private Selection placed;
 	private boolean closed;
 	private boolean monitored;
 	private int token;
@@ -196,9 +199,22 @@ public final class TextInput {
 		}
 		int length = document.text().length();
 		if (start >= 0 && end >= 0 && start <= length && end <= length) {
-			document.select(start, end);
+			select(start, end);
 		}
 		return done("setSelection", start, end);
+	}
+
+	// A keyboard that moves the caret in a run of calls counts from where it
+	// asked it to be until it hears where it is: the move is from the nearer
+	// of the two.
+	private void select(int start, int end) {
+		int head = document.selection().head();
+		int from = document.selection() == placed &&
+				Math.abs(end - asked) <= Math.abs(end - head) ? asked : head;
+		document.move(start, end, end >= from);
+		asked = end;
+		placed = document.selection();
+		refused |= placed.anchor() != start || placed.head() != end;
 	}
 
 	public String getTextBeforeCursor(int n) {
@@ -352,6 +368,9 @@ public final class TextInput {
 	// the caret and returns where the text starts, or -1 when the
 	// document refused it and nothing changed.
 	private int replace(Text text, int position, boolean typed) {
+		if (composingStart < 0) {
+			document.makeRoom(text);
+		}
 		Selection selection = document.selection();
 		boolean composing = composingStart > -1;
 		int from = composing ? composingStart : selection.start();
@@ -365,7 +384,7 @@ public final class TextInput {
 				? (long) end + position - 1
 				: (long) from + position;
 		int at = (int) Math.max(0, Math.min(caret, document.text().length()));
-		document.select(at, at);
+		document.move(at, at, position > 0);
 		return from;
 	}
 
@@ -404,7 +423,9 @@ public final class TextInput {
 	// it, is typing.
 	private void erase(int from, int to) {
 		int length = to - from;
-		if (length > 0) {
+		if (document.hides(from, to)) {
+			refused = true;
+		} else if (length > 0) {
 			edit(from, to, Text.EMPTY,
 					length == 1 || (length == 2 && splits(from + 1)));
 		}

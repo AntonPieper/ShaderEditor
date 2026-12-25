@@ -27,6 +27,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -63,6 +64,7 @@ import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -83,6 +85,7 @@ import de.markusfisch.android.shadereditor.widget.LookSheet;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NumberDialog;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.TuningBar;
 
 /**
@@ -171,7 +174,8 @@ public final class LibraryScreen implements ShaderScreen {
 	// The very first start waits for its shader to draw, to show it in Full
 	// screen; whatever the user does first is not interrupted.
 	private boolean firstPicture;
-	// What the bar's picture was asked for last, and how often one was.
+	// What the bar's picture is of, once read, and how often one was asked
+	// for.
 	@Nullable
 	private OpenedFrom.Entry storedOf;
 	private int storedAsked;
@@ -500,6 +504,7 @@ public final class LibraryScreen implements ShaderScreen {
 				});
 		share = new LibraryShare(activity, holds, navigationManager,
 				() -> files.file());
+		shaderViewManager.offerStates();
 		states = new StateActions(activity, holds, shaderViewManager,
 				() -> open instanceof ProjectFile file
 						? file : null, key -> {
@@ -1460,7 +1465,7 @@ public final class LibraryScreen implements ShaderScreen {
 		keyboardBeforeTuning = false;
 		if (!errors.isEmpty()) {
 			Message.show(activity, activity.getString(R.string.tuning_failed,
-					errors.get(0).message()));
+					SaidWords.of(activity, errors.get(0))));
 		}
 	}
 
@@ -1556,7 +1561,7 @@ public final class LibraryScreen implements ShaderScreen {
 			if (change instanceof ProjectStore.Refused refused) {
 				Message.show(activity, activity.getString(
 						R.string.nav_cannot_create, brought[0].name(),
-						refused.reason()));
+						SaidWords.of(activity, refused.said())));
 				return;
 			}
 			ProjectFile shown = files.file();
@@ -1662,7 +1667,14 @@ public final class LibraryScreen implements ShaderScreen {
 		@Override
 		public void tell(int message, @Nullable Runnable undo,
 				@NonNull Object... args) {
-			String text = activity.getString(message, args);
+			Object[] words = Arrays.copyOf(args, args.length,
+					Object[].class);
+			for (int i = 0; i < words.length; ++i) {
+				if (words[i] instanceof Said said) {
+					words[i] = SaidWords.of(activity, said);
+				}
+			}
+			String text = activity.getString(message, words);
 			if (undo == null) {
 				Message.show(activity, text);
 			} else {
@@ -1734,6 +1746,11 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Override
+	public void onAsk(boolean save) {
+		states.asked(save);
+	}
+
+	@Override
 	public void onFrame() {
 		guard.ran();
 		if (firstPicture && open instanceof ProjectFile) {
@@ -1772,7 +1789,6 @@ public final class LibraryScreen implements ShaderScreen {
 		guard.none();
 		// Its code shows, with the error.
 		firstPicture = false;
-		shaderViewListener.onLateWarnings(List.of());
 	}
 
 	@Override
@@ -1995,9 +2011,9 @@ public final class LibraryScreen implements ShaderScreen {
 							opened.id() == null) {
 						Message.show(activity, activity.getString(
 								R.string.library_not_added,
-								written.problem() != null
+								SaidWords.of(activity, written.problem() != null
 										? written.problem()
-										: opened.problem()));
+										: opened.problem())));
 					} else {
 						openFile(opened.id(), written.path(), false);
 					}
@@ -2347,6 +2363,12 @@ public final class LibraryScreen implements ShaderScreen {
 				tuningEnded(errors);
 			}
 
+			// The shader is saved from the text the editor has.
+			@Override
+			public void onShowing() {
+				leaveNotMoved();
+			}
+
 			@Override
 			public void onShown(@NonNull ProjectFile file) {
 				states.shown(file);
@@ -2360,7 +2382,6 @@ public final class LibraryScreen implements ShaderScreen {
 						? opening : null;
 				opening = null;
 				drawer.setCameFrom(listFrom);
-				leaveNotMoved();
 				open = file;
 				file.setDrawing(drawing);
 				changedSinceRun = false;
@@ -2391,6 +2412,16 @@ public final class LibraryScreen implements ShaderScreen {
 				if (storedOf != null && storedOf.key().equals(key)) {
 					storedOf = new OpenedFrom.Entry(key, Moves.renamed(
 							storedOf.path(), from.toString(), to.toString()));
+				}
+				// One still being read may be found under neither name: read once
+				// the kept pictures have followed, on the storage thread.
+				if (!Objects.equals(storedOf, pictured())) {
+					holds.projects().onLibrary(library -> null,
+							problem -> null, done -> {
+								if (!destroyed) {
+									readStored();
+								}
+							});
 				}
 				if (listFrom == null || !(open instanceof ProjectFile shown)) {
 					return;
@@ -2608,7 +2639,8 @@ public final class LibraryScreen implements ShaderScreen {
 					if (destroyed) {
 						return;
 					} else if (paths == null) {
-						libraryAdd.notCopied(Projects.NO_MEMORY);
+						libraryAdd.notCopied(
+								Said.of(Said.Kind.OUT_OF_MEMORY));
 						return;
 					} else if (!holds.projects().isExamples(project.id())) {
 						libraryAdd.saveCopy(moment, entry, shown, paths,
@@ -2676,7 +2708,9 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	// As when another shader is chosen: what was typed is saved first.
+	// One asked for before no longer comes.
 	private void leaveNotMoved() {
+		shaderManager.cancelAsked();
 		if (open == shaderManager) {
 			if (shaderManager.isModified()) {
 				shaderManager.saveShader();
@@ -2690,7 +2724,7 @@ public final class LibraryScreen implements ShaderScreen {
 		extraKeysManager.showFiles(
 				edited != null ? edited.getProject() : null,
 				edited != null ? edited.getPath() : null,
-				drawer.rowFiles(files::switchTo));
+				drawer.rowFiles(files.rowOpener));
 		if (!open.hasText()) {
 			frame.showOpen(open.getTitle(),
 					open instanceof NothingOpen none &&
@@ -3073,9 +3107,11 @@ public final class LibraryScreen implements ShaderScreen {
 
 	private void showStored(@NonNull String key, @NonNull ProjectPath path,
 			@NonNull byte[] png) {
-		if (new OpenedFrom.Entry(key, path.toString()).equals(pictured())) {
+		var of = new OpenedFrom.Entry(key, path.toString());
+		if (of.equals(pictured())) {
 			// What is still read is older.
 			++storedAsked;
+			storedOf = of;
 			frame.setStoredPicture(BitmapFactory.decodeByteArray(png, 0,
 					png.length));
 		}
@@ -3084,14 +3120,18 @@ public final class LibraryScreen implements ShaderScreen {
 	private void showPictured() {
 		if (!Objects.equals(storedOf, pictured())) {
 			readStored();
+		} else {
+			// What is still read is of another.
+			++storedAsked;
 		}
 	}
 
 	// Read for what is pictured now, unless something else is by then.
 	private void readStored() {
 		int asked = ++storedAsked;
-		OpenedFrom.Entry of = storedOf = pictured();
+		OpenedFrom.Entry of = pictured();
 		if (of == null) {
+			storedOf = null;
 			frame.setStoredPicture(null);
 			return;
 		}
@@ -3106,6 +3146,7 @@ public final class LibraryScreen implements ShaderScreen {
 						: null;
 				handler.post(() -> {
 					if (asked == storedAsked) {
+						storedOf = of;
 						frame.setStoredPicture(picture);
 					}
 				});
