@@ -166,6 +166,9 @@ final class FolderActions {
 		// Its own name, also where a row names it by its path.
 		String old = path.getFileName();
 		names.remove(old);
+		// Only a folder's row says what it is shown as: its name is as
+		// typed, also where it ends like a shader's.
+		boolean folder = shownAs != null;
 		// The field has the name of the file.
 		String called = old.equals(shownAs) ? null : shownAs;
 		Naming naming = new Naming(names);
@@ -176,7 +179,7 @@ final class FolderActions {
 		boolean[] waiting = {false};
 		shown[0] = RenameDialog.show(activity, R.string.nav_rename,
 				R.string.nav_rename, old, typed -> {
-					String name = Naming.renamed(old, typed);
+					String name = folder ? typed : Naming.renamed(old, typed);
 					ProjectPath to = sibling(path, name);
 					// Not yet there when the dialog opens, with the old name.
 					if (shown[0] != null && to != null) {
@@ -188,7 +191,7 @@ final class FolderActions {
 				},
 				under(called, activity.getString(R.string.nav_reading_by)),
 				null, typed -> {
-					String name = Naming.renamed(old, typed);
+					String name = folder ? typed : Naming.renamed(old, typed);
 					ProjectPath to = sibling(path, name);
 					if (to == null || name.equals(old)) {
 						shown[0].dismiss();
@@ -252,8 +255,8 @@ final class FolderActions {
 			also[0] = RenameReferences.sentence(activity, told.all());
 			also[1] = RenameReferences.sentence(activity, told.lines());
 			shown[0].say(under(called, aboveName(project, path, told)));
-			ProjectPath to = sibling(path,
-					Naming.renamed(old, shown[0].name()));
+			ProjectPath to = sibling(path, folder ? shown[0].name()
+					: Naming.renamed(old, shown[0].name()));
 			CharSequence lines = also[to != null &&
 					!RenameReferences.Rename.follows(path, to) ? 1 : 0];
 			shown[0].tells(lines);

@@ -173,8 +173,26 @@ public class NamingTest {
 		assertEquals("a.glsl", Naming.renamed("a.frag", "a.glsl"));
 		assertEquals("notes.txt", Naming.renamed("a.frag", "notes.txt"));
 		assertEquals("", Naming.renamed("a.frag", ""));
+		// Only an ending the app knows is one.
+		for (String typed : new String[]{"plasma.v2", "Dr.No", "water.old",
+				"my.shader", "x.png"}) {
+			assertEquals(typed + ".frag", Naming.renamed("a.frag", typed));
+			assertEquals(typed + ".frag", Naming.shader(typed));
+		}
+		for (String typed : new String[]{"x.vert", "x.glsl", "se.JSON",
+				"palette.txt"}) {
+			assertEquals(typed, Naming.renamed("a.frag", typed));
+			assertEquals(typed, Naming.shader(typed));
+		}
+		assertEquals("ink.frag", Naming.renamed("a.frag", "ink."));
+		assertEquals("ink.frag", Naming.renamed("a.frag", "ink . ."));
+		assertEquals("ink.frag", Naming.renamed("a.frag", "ink.frag."));
+		assertEquals("", Naming.renamed("a.frag", "."));
+		assertEquals("t.x.vert", Naming.renamed("s.vert", "t.x"));
 		// No shader: the name is as typed.
 		assertEquals("noise", Naming.renamed("noise.png", "noise"));
+		assertEquals("colors", Naming.renamed("palette.txt", "colors"));
+		assertEquals("se.v2", Naming.renamed("se.json", "se.v2"));
 		assertEquals("read", Naming.renamed("README.md", "read"));
 		assertEquals("ink", Naming.renamed("Water", "ink"));
 	}

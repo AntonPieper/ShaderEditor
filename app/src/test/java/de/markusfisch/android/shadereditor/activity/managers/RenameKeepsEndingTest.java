@@ -55,7 +55,8 @@ public class RenameKeepsEndingTest {
 		String key = projects.libraryKey();
 		boolean[] written = {false};
 		projects.change(key, store -> {
-			for (String name : new String[]{"s04984.frag", "other.frag"}) {
+			for (String name : new String[]{"s04984.frag", "other.frag",
+					"demo.fs/main.frag"}) {
 				store.write(ProjectPath.parse(name).value(),
 						"void main() {}\n".getBytes(StandardCharsets.UTF_8),
 						null);
@@ -90,5 +91,25 @@ public class RenameKeepsEndingTest {
 		until("Rename", rename::isEnabled);
 		rename.performClick();
 		until("the new name", () -> "s04984z.frag".equals(openPath()));
+
+		// A folder's name is as typed, also where it ends like a shader's.
+		actions.rename(key, project, ProjectPath.of("demo.fs"),
+				new ArrayList<>(), "demo.fs");
+		dialog = ShadowDialog.getLatestDialog();
+		((EditText) dialog.findViewById(R.id.name)).setText("other");
+		var confirm = ((AlertDialog) dialog).getButton(
+				DialogInterface.BUTTON_POSITIVE);
+		until("Rename", confirm::isEnabled);
+		confirm.performClick();
+		boolean[] there = {false};
+		until("the folder", () -> {
+			projects.change(key, store -> {
+				there[0] = store.exists(
+						ProjectPath.of("other/main.frag"));
+				return new ProjectStore.Done(null);
+			}, done -> {
+			});
+			return there[0];
+		});
 	}
 }

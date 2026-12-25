@@ -5,7 +5,6 @@ import java.text.Normalizer;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * What a new name of a file or folder may be. Names are compared
@@ -31,9 +30,6 @@ public final class Naming {
 	// And the most bytes of it in UTF-8: phone storage takes names of 255
 	// bytes, and an ending and a number come behind it.
 	private static final int LONGEST_BYTES = 200;
-
-	private static final Pattern ENDING = Pattern.compile(
-			".*\\.[^. ]*\\p{L}[^. ]*");
 
 	private final Set<String> taken = new HashSet<>();
 	// As they are spelled.
@@ -151,8 +147,8 @@ public final class Naming {
 
 	/**
 	 * The name of a new shader typed as name: without an ending it gets
-	 * {@link ShaderLanguage#PASS}, which the drawer lists as a shader. An
-	 * ending has a letter and no space, as "v1.5" or "Dr. No" have none.
+	 * {@link ShaderLanguage#PASS}, which the drawer lists as a shader. Only
+	 * an ending the app knows counts as one: "plasma.v2" has none.
 	 */
 	public static String shader(String name) {
 		return ending(name, ShaderLanguage.PASS);
@@ -160,7 +156,8 @@ public final class Naming {
 
 	/**
 	 * The new name of the file called old, typed as name: who renames a
-	 * shader names the shader, so its ending stays unless name has one.
+	 * shader names the shader, so its ending stays unless name has one
+	 * the app knows. The name of any other file is as typed.
 	 */
 	public static String renamed(String old, String name) {
 		String lower = old.toLowerCase(Locale.ROOT);
@@ -170,10 +167,18 @@ public final class Naming {
 				: name;
 	}
 
+	// Dots and spaces at the end go first: "ink." is "ink.frag".
 	private static String ending(String name, String ending) {
-		return name.isEmpty() || ENDING.matcher(name).matches()
-				? name
-				: name + ending;
+		int end = name.length();
+		while (end > 0 && ". ".indexOf(name.charAt(end - 1)) > -1) {
+			--end;
+		}
+		String bare = name.substring(0, end);
+		String lower = bare.toLowerCase(Locale.ROOT);
+		return bare.isEmpty() || ShaderLanguage.listed(bare) != null ||
+				lower.endsWith(ShaderLanguage.VERTEX) || lower.endsWith(".txt")
+				? bare
+				: bare + ending;
 	}
 
 	public void take(String name) {
