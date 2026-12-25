@@ -670,6 +670,9 @@ final class ShaderSheet {
 		if (behavior.getMaxHeight() != most) {
 			behavior.setMaxHeight(most);
 		}
-		scroll.setMinimumHeight(kept.list ? most : 0);
+		int least = kept.list ? most : 0;
+		if (scroll.getMinimumHeight() != least) {
+			scroll.setMinimumHeight(least);
+		}
 	}
 }
