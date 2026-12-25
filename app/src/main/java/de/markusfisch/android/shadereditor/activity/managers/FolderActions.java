@@ -32,6 +32,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.RenameDialog;
@@ -195,8 +196,12 @@ final class FolderActions {
 					Naming.Problem problem = naming.check(name);
 					if (shown[0] != null) {
 						// An error wins over the line.
-						shown[0].note(folder || problem != Naming.Problem.NONE
-								? 0 : line(Naming.note(old, typed)), name);
+						Naming.Note note = folder ||
+								problem != Naming.Problem.NONE
+								? Naming.Note.NONE : naming.note(old, typed);
+						shown[0].note(line(note),
+								note == Naming.Note.VERTEX_LEFT
+										? ShaderLanguage.vertexOf(old) : name);
 					}
 					return NewSheet.describe(activity, problem, name);
 				},
@@ -290,6 +295,7 @@ final class FolderActions {
 			case NONE -> 0;
 			case ENDING_ADDED -> R.string.nav_name_becomes;
 			case NOT_LISTED -> R.string.nav_name_not_listed;
+			case VERTEX_LEFT -> R.string.nav_name_vertex_left;
 		};
 	}
 

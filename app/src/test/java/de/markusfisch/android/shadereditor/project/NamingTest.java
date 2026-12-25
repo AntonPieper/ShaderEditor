@@ -208,28 +208,47 @@ public class NamingTest {
 
 	@Test
 	public void aRenameSaysWhatIsNotPlainFromTheTypedName() {
+		Naming alone = new Naming(List.of());
 		for (String typed : new String[]{"s04984z", "v1.5", "Dr. No", "ink.",
 				"ink . ."}) {
 			assertEquals(typed, Naming.Note.ENDING_ADDED,
-					Naming.note("s04984.frag", typed));
+					alone.note("s04984.frag", typed));
 		}
 		assertEquals(Naming.Note.ENDING_ADDED,
-				Naming.note("lib.glsl", "noise"));
+				alone.note("lib.glsl", "noise"));
 		for (String typed : new String[]{"x.png", "my.shader", "README.md",
 				"a.glsl", "a.vert", "a.txt", "x.png."}) {
 			assertEquals(typed, Naming.Note.NOT_LISTED,
-					Naming.note("a.frag", typed));
+					alone.note("a.frag", typed));
 		}
 		for (String typed : new String[]{"b.frag", "b.FS", "b.fsh", "A.frag",
 				"b.frag.", "", "."}) {
 			assertEquals(typed, Naming.Note.NONE,
-					Naming.note("a.frag", typed));
+					alone.note("a.frag", typed));
 		}
 		// What was no shader in the list cannot leave it, and the name of
 		// any other file is as typed.
-		assertEquals(Naming.Note.NONE, Naming.note("lib.glsl", "lib.png"));
-		assertEquals(Naming.Note.NONE, Naming.note("s.vert", "t.x"));
-		assertEquals(Naming.Note.NONE, Naming.note("se.json", "se"));
-		assertEquals(Naming.Note.NONE, Naming.note("noise.png", "a.frag"));
+		assertEquals(Naming.Note.NONE, alone.note("lib.glsl", "lib.png"));
+		assertEquals(Naming.Note.NONE, alone.note("s.vert", "t.x"));
+		assertEquals(Naming.Note.NONE, alone.note("se.json", "se"));
+		assertEquals(Naming.Note.NONE, alone.note("noise.png", "a.frag"));
+	}
+
+	@Test
+	public void aRenameSaysThatTheVertexShaderStaysBehind() {
+		Naming naming = new Naming(List.of("dots.vert", "lib.vert"));
+		for (String typed : new String[]{"y.png", "y.v2", "y.fs", "y.vert",
+				"y.FRAG", "y.png."}) {
+			assertEquals(typed, Naming.Note.VERTEX_LEFT,
+					naming.note("dots.frag", typed));
+		}
+		// The vertex shader goes along.
+		for (String typed : new String[]{"y", "y.frag", "dots.frag", ""}) {
+			assertEquals(typed, naming.note("dots.frag", typed),
+					new Naming(List.of()).note("dots.frag", typed));
+		}
+		// Only X.frag has one.
+		assertEquals(Naming.Note.NONE, naming.note("lib.glsl", "y.png"));
+		assertEquals(Naming.Note.NOT_LISTED, naming.note("other.frag", "y.png"));
 	}
 }

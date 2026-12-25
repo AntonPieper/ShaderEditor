@@ -67,7 +67,8 @@ public class RenameKeepsEndingTest {
 		boolean[] written = {false};
 		projects.change(key, store -> {
 			for (String name : new String[]{"s04984.frag", "other.frag",
-					"demo.fs/main.frag"}) {
+					"demo.fs/main.frag",
+					"dots.frag", "dots.vert"}) {
 				store.write(ProjectPath.parse(name).value(),
 						"void main() {}\n".getBytes(StandardCharsets.UTF_8),
 						null);
@@ -135,6 +136,17 @@ public class RenameKeepsEndingTest {
 		until("Rename", taken::isEnabled);
 		taken.performClick();
 		until("the typed name", () -> "x.png".equals(openPath()));
+
+		// The vertex shader beside it cannot follow to such a name.
+		actions.rename(key, project, ProjectPath.of("dots.frag"),
+				new ArrayList<>(Arrays.asList("dots.frag", "dots.vert")),
+				null);
+		dialog = ShadowDialog.getLatestDialog();
+		((EditText) dialog.findViewById(R.id.name)).setText("y.png");
+		assertEquals(activity.getString(R.string.nav_name_vertex_left,
+				"dots.vert"), String.valueOf(((TextInputLayout) dialog
+				.findViewById(R.id.name_layout)).getHelperText()));
+		dialog.dismiss();
 
 		// A folder's name is as typed, also where it ends like a shader's.
 		actions.rename(key, project, ProjectPath.of("demo.fs"),

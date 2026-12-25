@@ -30,7 +30,9 @@ public final class Naming {
 		NONE,
 		ENDING_ADDED,
 		// A shader gets a name the list of shaders does not take.
-		NOT_LISTED
+		NOT_LISTED,
+		// X.frag gets a name its X.vert beside it cannot follow to.
+		VERTEX_LEFT
 	}
 
 	private static final String INVALID = "/\\\":*?<>|";
@@ -189,8 +191,14 @@ public final class Naming {
 				: bare + old.substring(old.lastIndexOf('.'));
 	}
 
-	public static Note note(String old, String typed) {
+	// Of one of the folder's files, for its names now.
+	public Note note(String old, String typed) {
 		String name = renamed(old, typed);
+		String vertex = ShaderLanguage.vertexOf(old);
+		if (!name.isEmpty() && vertex != null && names.contains(vertex) &&
+				ShaderLanguage.vertexOf(name) == null) {
+			return Note.VERTEX_LEFT;
+		}
 		// What was added is not what was typed, dots at the end aside.
 		if (!typed.startsWith(name)) {
 			return Note.ENDING_ADDED;
