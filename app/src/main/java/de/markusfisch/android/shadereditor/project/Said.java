@@ -39,7 +39,17 @@ public record Said(Kind kind, List<String> values) {
 		NOTIFICATIONS_OFF("Notification access is off" + ASK +
 				"to turn it on"),
 		MICROPHONE_ASK("The microphone may not record" + ASK + "to allow it"),
-		MICROPHONE_PERMISSION("The microphone permission is missing");
+		MICROPHONE_PERMISSION("The microphone permission is missing"),
+		// Why a wallpaper was not set.
+		SNAPSHOT_HAS_ERRORS("the shader has errors; fix them first"),
+		SNAPSHOT_TUNING("a number is being tuned; finish tuning first"),
+		SNAPSHOT_NOT_MADE("the snapshot cannot be made"),
+		// The path, and what the storage said.
+		SNAPSHOT_NOT_COPIED("%1$s cannot be copied: %2$s"),
+		SNAPSHOT_NOT_PUBLISHED("the snapshot cannot be published"),
+		SNAPSHOT_NOT_REMOVED("the snapshot of the wallpaper cannot be removed"),
+		// A reason that has no kind yet, as it was given.
+		REASON("%1$s");
 
 		private final String english;
 

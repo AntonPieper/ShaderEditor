@@ -1171,4 +1171,10 @@
 	<string name="said_notifications_off">应用没有通知使用权；在应用里运行一次这个着色器即可开启</string>
 	<string name="said_microphone_ask">应用还不能录音；在应用里运行一次这个着色器即可授权</string>
 	<string name="said_microphone_permission">应用没有麦克风权限</string>
+	<string name="said_snapshot_has_errors">着色器有错误；请先修正</string>
+	<string name="said_snapshot_tuning">正在微调一个数值；请先完成</string>
+	<string name="said_snapshot_not_made">无法创建壁纸用的副本</string>
+	<string name="said_snapshot_not_copied">无法复制 %1$s：%2$s</string>
+	<string name="said_snapshot_not_published">无法保存壁纸用的副本</string>
+	<string name="said_snapshot_not_removed">无法删除壁纸用的副本</string>
 </resources>
