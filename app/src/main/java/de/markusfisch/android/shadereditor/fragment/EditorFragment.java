@@ -56,6 +56,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 
 	private static final String DRAFT_KEY = "editor_draft_key";
 	private static final String CODE_FOCUSED = "editor_code_focused";
+	private static final String TYPED_ASIDE = "editor_typed_aside";
 
 	/** A Markdown file as a page, which stands where its hidden code is. */
 	public interface Page {
@@ -132,6 +133,14 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	// when the code button hid it: what covers it then takes the
 	// platform's one try to give it back, and showing it gives it back.
 	private boolean refocusCode;
+	// Whether the code had the focus, and the keyboard, as it was set aside.
+	private boolean typedBeforeAside;
+	private boolean keyboardBeforeAside;
+	// Whether the code was set aside while it was typed into, as the screen
+	// paused: the sheet is closed by the time the state is saved. And
+	// whether the screen before this one left it so, until the sheet is back.
+	private boolean typedAside;
+	private boolean typedAsideLeft;
 	private boolean placed;
 	// The diagnostics of every file while the editor shows a file of a
 	// folder, else null: then all are of the text shown.
@@ -275,6 +284,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		String restored = restoreDraft(state);
 		textRestored = restored != null;
 		refocusCode = state != null && state.getBoolean(CODE_FOCUSED);
+		typedAsideLeft = state != null && state.getBoolean(TYPED_ASIDE);
 		if (restored != null) {
 			editor.restoreText(restored, inMemory ? holder.retained : null,
 					state);
@@ -304,6 +314,7 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		DraftHolder holder = getDraftHolder();
 		outState.putBoolean(CODE_FOCUSED, refocusCode ||
 				editor.getView().isFocused());
+		outState.putBoolean(TYPED_ASIDE, typedAside);
 		if (editor.isLargeFile()) {
 			// Its project has the text, the place and the journal.
 			holder.key = null;
@@ -583,6 +594,13 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		super.onResume();
 		placeFocusForKeys();
 		editor.applySettings(ShaderEditorApp.preferences);
+	}
+
+	@Override
+	public void onPause() {
+		super.onPause();
+		typedAside = typedAsideLeft ||
+				codeShown.aside() && keyboardBeforeAside;
 	}
 
 	/**
@@ -1130,12 +1148,22 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	 * Set the code aside while the passes sheet is open, so that the
 	 * pictures are seen as they are and nothing is typed into what
 	 * cannot be seen, or give it back: it fades out in 100 ms and back
-	 * in 150 ms, at once without animations.
+	 * in 150 ms, at once without animations. Code that was typed into has
+	 * the focus and the keyboard again then, and stays where it is while
+	 * the keyboard is away: its room is held.
 	 */
 	@Override
 	public void setAside(boolean aside, boolean animate) {
-		codeShown.setAside(aside);
 		View view = getView();
+		if (view != null && aside && !codeShown.aside()) {
+			typedBeforeAside = typedAsideLeft || editor.getView().isFocused();
+			keyboardBeforeAside = typedAsideLeft || typedBeforeAside &&
+					SoftKeyboard.takesRoom(view);
+			if (keyboardBeforeAside) {
+				SoftKeyboard.holdRoom(view);
+			}
+		}
+		codeShown.setAside(aside);
 		if (view == null) {
 			return;
 		}
@@ -1145,7 +1173,10 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		} else if (view.getVisibility() == View.INVISIBLE) {
 			view.setVisibility(View.VISIBLE);
 		}
-		if (!aside && !view.isInTouchMode() && !codeShown.hidden()) {
+		if (!aside && typedBeforeAside) {
+			typedBeforeAside = false;
+			SoftKeyboard.refocus(editor.getView(), keyboardBeforeAside);
+		} else if (!aside && !view.isInTouchMode() && !codeShown.hidden()) {
 			// Keys are in use: the next one types into the code.
 			focusCode();
 		}
@@ -1165,6 +1196,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 						? new LinearInterpolator()
 						: new DecelerateInterpolator())
 				.withEndAction(put);
+	}
+
+	/** The sheet the code was set aside for is back, or stays away. */
+	public void forgetTypedAside() {
+		typedAsideLeft = false;
 	}
 
 	public boolean toggleCode() {

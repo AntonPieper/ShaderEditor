@@ -1271,6 +1271,8 @@
 	<string name="first_steps_size">Размер</string>
 	<string name="bar_fails">Ошибка</string>
 	<string name="resolution">Разрешение</string>
+	<string name="picture">Изображение</string>
+	<string name="a11y_resolution">разрешение %1$s</string>
 	<string name="sheet_files">Файлы</string>
 	<string name="last_opened_all">Все</string>
 	<string name="full_screen_foot_hint">Касайтесь картинки. «Назад» вернёт эту панель.</string>

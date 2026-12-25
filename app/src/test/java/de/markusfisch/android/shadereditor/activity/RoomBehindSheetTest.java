@@ -47,6 +47,7 @@ import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.PassesSheet;
 
 // Look up sends the keyboard away and brings it back: the screen behind its
 // sheet stays as it was, there and back.
@@ -211,6 +212,76 @@ public class RoomBehindSheetTest {
 		return code.getHeight() / code.getLineHeight();
 	}
 
+	// The sheet of the picture is no window of its own, and hides the code.
+	private void assertStaysUnderThePicture() throws Exception {
+		frame();
+		heights.clear();
+		int height = code.getHeight();
+		int y = code.getScrollY();
+		var caret = code.getDocument().selection();
+		var sheet = (PassesSheet) ReflectionHelpers.getField(field("screen"),
+				"passes");
+		screen.get().findViewById(R.id.tool_picture).performClick();
+		assertTrue(sheet.isOpen());
+		ShadowLooper.idleMainLooper();
+		keyboard(0);
+		assertFalse(code.isShown());
+		assertEquals(y, code.getScrollY());
+		sheet.close();
+		ShadowLooper.idleMainLooper();
+		assertEquals(1, Input.asked);
+		assertTrue(code.isFocused());
+		keyboard(0);
+		assertEquals(y, code.getScrollY());
+		keyboard(883);
+		assertEquals(y, code.getScrollY());
+		assertEquals(caret, code.getDocument().selection());
+		assertTrue(screen.get().findViewById(R.id.extra_keys).isShown());
+		for (int was : heights) {
+			assertEquals(height, was);
+		}
+		keyboard(0);
+		assertTrue(code.getHeight() > height);
+	}
+
+	@Test
+	public void underThePictureTheCaretLow() throws Exception {
+		caretAt(lines() - 1);
+		assertStaysUnderThePicture();
+	}
+
+	@Test
+	public void underThePictureTheEnd() throws Exception {
+		caretAt(402 - lines());
+		code.scrollTo(0, Integer.MAX_VALUE);
+		assertStaysUnderThePicture();
+	}
+
+	@Test
+	public void underThePictureAPlaceAwayFromTheCaret() throws Exception {
+		caretAt(0);
+		code.scrollTo(0, 5000);
+		assertStaysUnderThePicture();
+	}
+
+	// As at a hardware keyboard: the next key types into the code.
+	@Test
+	public void underThePictureWithoutAKeyboardTheFocusComesBack()
+			throws Exception {
+		keyboard(0);
+		caretAt(1);
+		var sheet = (PassesSheet) ReflectionHelpers.getField(field("screen"),
+				"passes");
+		sheet.toggle();
+		ShadowLooper.idleMainLooper();
+		assertFalse(code.isFocused());
+		sheet.close();
+		ShadowLooper.idleMainLooper();
+		assertTrue(code.isFocused());
+		assertEquals(0, Input.asked);
+		assertFalse(SoftKeyboard.takesRoom(code));
+	}
+
 	// Nothing behind the sheet moves, there and back.
 	private void assertStays() throws Exception {
 		frame();
@@ -306,6 +377,30 @@ public class RoomBehindSheetTest {
 		close(lookUp());
 		assertEquals(0, Input.asked);
 		assertFalse(SoftKeyboard.takesRoom(code));
+	}
+
+	// As with "Add to shader": the sheet of the picture closes and another
+	// screen comes over this one before the keyboard is back, and Back
+	// from there brings none.
+	@Test
+	public void aScreenThatComesOverGivesTheRoom() throws Exception {
+		int height = code.getHeight();
+		caretAt(1);
+		var sheet = (PassesSheet) ReflectionHelpers.getField(field("screen"),
+				"passes");
+		screen.get().findViewById(R.id.tool_picture).performClick();
+		ShadowLooper.idleMainLooper();
+		keyboard(0);
+		sheet.close();
+		ShadowLooper.idleMainLooper();
+		assertEquals(1, Input.asked);
+		screen.windowFocusChanged(false);
+		screen.pause().stop();
+		screen.restart().start().resume();
+		screen.windowFocusChanged(true);
+		keyboard(0);
+		assertFalse(SoftKeyboard.takesRoom(code));
+		assertTrue(code.getHeight() > height);
 	}
 
 	// The sheet goes with the turn, and the screen made again has no room

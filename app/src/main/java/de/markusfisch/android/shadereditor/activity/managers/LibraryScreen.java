@@ -1046,7 +1046,10 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onDestroy() {
-		model.setLooked(look != null ? look.place() : null);
+		// One still being read, as after a quick second turn, goes on too.
+		LookSheet.Place coming = links.coming();
+		model.setLooked(coming != null || look == null
+				? coming : look.place());
 		closeLook();
 		Bundle left = new Bundle();
 		onSaveInstanceState(left);
@@ -3012,6 +3015,7 @@ public final class LibraryScreen implements ShaderScreen {
 			passes.restore(left.open(), left.pass(), left.paused(),
 					runs != null ? holds.picture(project, runs) : null);
 		}
+		editorFragment.forgetTypedAside();
 	}
 
 	// If the start showed nothing, the screen says that nothing is open.
@@ -3109,12 +3113,17 @@ public final class LibraryScreen implements ShaderScreen {
 		passes.play();
 	}
 
+	/** Open the sheet of the picture, or close it. */
+	public void showPicture() {
+		passes.toggle();
+	}
+
 	/** What the sheet of the bar shows of what is open. */
 	@NonNull
 	public SheetContent.Subject subject(
 			@NonNull OpenShader.Actions actions) {
 		return new OpenShader(activity, this, drawer, holds.projects(),
-				shaderViewManager, passes::toggle, actions, describing);
+				shaderViewManager, this::showPicture, actions, describing);
 	}
 
 	// What the sheet of the bar says of the open file.

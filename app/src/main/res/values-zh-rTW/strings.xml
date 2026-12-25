@@ -1144,6 +1144,8 @@
 	<string name="first_steps_size">大小</string>
 	<string name="bar_fails">出錯</string>
 	<string name="resolution">解析度</string>
+	<string name="picture">畫面</string>
+	<string name="a11y_resolution">解析度 %1$s</string>
 	<string name="sheet_files">檔案</string>
 	<string name="last_opened_all">全部</string>
 	<string name="full_screen_foot_hint">觸碰畫面即可互動。按返回鍵可重新顯示此列。</string>

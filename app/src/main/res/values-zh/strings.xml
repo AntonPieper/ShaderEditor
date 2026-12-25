@@ -1144,6 +1144,8 @@
 	<string name="first_steps_size">大小</string>
 	<string name="bar_fails">出错</string>
 	<string name="resolution">分辨率</string>
+	<string name="picture">画面</string>
+	<string name="a11y_resolution">分辨率 %1$s</string>
 	<string name="sheet_files">文件</string>
 	<string name="last_opened_all">全部</string>
 	<string name="full_screen_foot_hint">触摸画面即可互动。按返回键可重新显示此栏。</string>

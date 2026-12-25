@@ -30,7 +30,8 @@ final class StripKeys {
 	 * their width in all, has to give up so that its end cuts one in half,
 	 * through its symbol, which stands in the middle: nothing where they
 	 * all fit, nor where the end already cuts one between 45 % and 55 % of
-	 * its width; never a sliver.
+	 * its width; never a sliver. The first stays whole: with less than one
+	 * and a half, the end cuts the second where it is, or shows none of it.
 	 */
 	static int halfKey(int room, int keys, int key) {
 		if (keys <= room || room <= key) {
@@ -39,6 +40,9 @@ final class StripKeys {
 		int rest = room % key;
 		if (rest >= key * 45 / 100 && rest <= key * 55 / 100) {
 			return 0;
+		}
+		if (room < key + key / 2) {
+			return rest * 4 >= key ? 0 : rest;
 		}
 		return ((rest - key / 2) % key + key) % key;
 	}

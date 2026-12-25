@@ -39,4 +39,13 @@ public class StripKeysTest {
 		assertEquals(0, StripKeys.halfKey(1000, 900, 100));
 		assertEquals(0, StripKeys.halfKey(150, 900, 100));
 	}
+
+	// A width that other states of the row gave leaves this one less.
+	@Test
+	public void theFirstStaysWhole() {
+		for (int room = 101; room < 150; ++room) {
+			int end = room - StripKeys.halfKey(room, 900, 100);
+			assertTrue(room + ": " + end, end == 100 || end >= 125);
+		}
+	}
 }
