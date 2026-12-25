@@ -124,7 +124,7 @@
 	<string name="inputs_none">在 %1$s 中再新增一個著色器，即可在此讀取</string>
 	<string name="inputs_single_file">開啟 %1$s 所在的資料夾以讀取其中的其他著色器</string>
 	<string name="inputs_not_shader">請改為開啟著色器而非 %1$s，以便在其中讀取其他著色器</string>
-	<string name="inputs_unread">無法讀取此資料夾：請在側邊欄中重新開啟</string>
+	<string name="inputs_unread">無法讀取此資料夾：請在「著色器」中重新開啟</string>
 	<string name="inputs_reads_already">%1$s 已在讀取它</string>
 	<string name="inputs_last_frame">上一個影格，因為它讀取 %1$s</string>
 	<string name="search">搜尋</string>

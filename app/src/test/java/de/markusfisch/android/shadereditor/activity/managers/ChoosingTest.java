@@ -240,10 +240,11 @@ public class ChoosingTest extends DrawerOnScreen {
 		work();
 		assertFalse(isChoosing());
 		// A changed line is written a while after it changed, by a clock that
-		// stands in a test.
-		Shadows.shadowOf(Looper.getMainLooper())
-				.idleFor(Duration.ofSeconds(5));
+		// stands in a test. The wait may begin only once a thread answered:
+		// the clock goes on at every look.
 		Screens.until("the line is written", () -> {
+			Shadows.shadowOf(Looper.getMainLooper())
+					.idleFor(Duration.ofSeconds(5));
 			try {
 				return text("Target/uses.frag").contains("\"noise.glsl\"");
 			} catch (IOException e) {
@@ -779,7 +780,8 @@ public class ChoosingTest extends DrawerOnScreen {
 		assertEquals(View.GONE, view(R.id.choosing_git).getVisibility());
 		assertWhole(R.id.choosing_hide);
 		press(R.id.choosing_hide);
-		String hidden = screen.getString(R.string.about_hidden, "2 items");
+		// The same words for one and for several.
+		String hidden = "2 items hidden";
 		Screens.until("the message", () -> hidden.equals(said()));
 		assertFalse(isChoosing());
 		assertTrue(others.isHidden("mira/Tide"));

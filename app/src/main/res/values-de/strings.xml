@@ -130,7 +130,7 @@
 	<string name="inputs_none">Erstelle in %1$s einen weiteren Shader, um ihn hier zu lesen</string>
 	<string name="inputs_single_file">Öffne den Ordner von %1$s, um seine anderen Shader zu lesen</string>
 	<string name="inputs_not_shader">Öffne statt %1$s einen Shader, um darin andere zu lesen</string>
-	<string name="inputs_unread">Dieser Ordner ist nicht lesbar: Öffne ihn erneut in der Seitenleiste</string>
+	<string name="inputs_unread">Dieser Ordner ist nicht lesbar: Öffne ihn erneut unter „Shader“</string>
 	<string name="inputs_reads_already">%1$s liest das bereits</string>
 	<string name="inputs_last_frame">Letzter Frame, da er %1$s liest</string>
 	<string name="search">Suchen</string>
@@ -1043,9 +1043,9 @@
 	<string name="about_report">Shader %s auf GitHub melden</string>
 	<string name="about_hide">%s ausblenden</string>
 	<string name="about_hide_author">Alles von %s ausblenden</string>
-	<string name="about_hidden">%s ist ausgeblendet</string>
+	<string name="about_hidden">%s ausgeblendet</string>
 	<string name="about_hidden_author">Shader von %s sind ausgeblendet</string>
-	<string name="about_not_hidden">%s lässt sich jetzt nicht ausblenden</string>
+	<string name="about_not_hidden">Ausblenden geht jetzt nicht: %s</string>
 	<string name="about_not_hidden_author">Shader von %s lassen sich jetzt nicht ausblenden</string>
 	<string name="copy_busy">Eine Kopie wird noch gespeichert</string>
 	<string name="about_no_browser">Keine App auf diesem Gerät kann Webseiten öffnen</string>
