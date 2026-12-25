@@ -1,11 +1,14 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
-import android.app.Activity;
 import android.content.Context;
 import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.util.Consumer;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleOwner;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -26,8 +29,10 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
  * are named in one question, and only a yes deletes them, with the text
  * they had when asked. Text typed meanwhile asks again. Nor does it delete
  * what Undo cannot bring back unless the user was told: that is asked
- * about once the others went. Call it on the main thread, once the deletion
- * itself is decided: confirmed, or of a file that needs no question.
+ * about once the others went. All of it is one deletion with one Undo,
+ * told when the last question is answered, or the screen goes under it.
+ * Call it on the main thread, once the deletion itself is decided:
+ * confirmed, or of a file that needs no question.
  */
 final class Deleting {
 	private final Context context;
@@ -37,7 +42,7 @@ final class Deleting {
 	// How many are called name.
 	private final int count;
 	// The user was told that Undo may not bring them back.
-	private final boolean forGood;
+	private boolean forGood;
 	private final Consumer<Map<ProjectPath, OpenProject.Moved>> done;
 	private final Map<ProjectPath, OpenProject.Moved> results =
 			new LinkedHashMap<>();
@@ -58,15 +63,17 @@ final class Deleting {
 	}
 
 	/**
-	 * Delete what is at paths, called name; done gets what became of each,
-	 * and is not called when all stays as the user wants it to. forGood: the
-	 * user was told that Undo may not bring them back; else what it cannot
-	 * is asked about, and done is called for it once more.
+	 * Delete what is at paths, called name; done gets once what became of
+	 * each, and is not called when all stays as the user wants it to.
+	 * forGood: the user was told that Undo may not bring them back; else
+	 * what it cannot is asked about.
 	 */
 	static void delete(@NonNull Context context, @NonNull ProjectHolds holds,
 			@NonNull OpenProject project, @NonNull List<ProjectPath> paths,
 			@NonNull String name, boolean forGood,
 			@NonNull Consumer<Map<ProjectPath, OpenProject.Moved>> done) {
+		// The editor lets its project go with the file, before it answers.
+		holds.hold(project);
 		new Deleting(context, holds, project, name, paths.size(), forGood,
 				done).ask(paths, Map.of());
 	}
@@ -74,33 +81,27 @@ final class Deleting {
 	// left: what is still to go; discard: the unsaved text that may.
 	private void ask(@NonNull List<ProjectPath> left,
 			@NonNull Map<ProjectPath, Integer> discard) {
-		// The editor lets its project go with the file, before it answers.
-		holds.hold(project);
 		project.unsaved(left, unsaved -> {
 			if (discard.entrySet().containsAll(unsaved.texts().entrySet())) {
 				delete(left, 0, discard);
 				return;
 			}
-			holds.release(project);
 			question(name, unsavedText(unsaved),
 					() -> ask(left, unsaved.texts()),
 					// Typed while the others went, which can come back.
-					() -> end(discard));
+					() -> rest(discard));
 		});
 	}
 
 	private void delete(@NonNull List<ProjectPath> paths, int i,
 			@NonNull Map<ProjectPath, Integer> discard) {
 		if (i == paths.size()) {
-			// Before the project may close: done may let its Undo go.
-			end(discard);
-			holds.release(project);
+			rest(discard);
 			return;
 		}
 		ProjectPath path = paths.get(i);
 		FileTexts.Callback<OpenProject.Moved> next = moved -> {
 			if (moved instanceof OpenProject.Unsaved) {
-				holds.release(project);
 				ask(paths.subList(i, paths.size()), discard);
 				return;
 			} else if (moved instanceof OpenProject.NoUndo) {
@@ -117,24 +118,33 @@ final class Deleting {
 		}
 	}
 
-	// Tell what became of them, and ask about those that could be undone
-	// when they were asked for, and not anymore.
-	private void end(@NonNull Map<ProjectPath, Integer> discard) {
+	// Ask about those that could be undone when they were asked for, and
+	// not anymore.
+	private void rest(@NonNull Map<ProjectPath, Integer> discard) {
+		if (stayed.isEmpty()) {
+			end();
+			return;
+		}
+		List<ProjectPath> left = new ArrayList<>(stayed);
+		stayed.clear();
+		int size = left.size();
+		String called = size == count ? name
+				: size == 1 ? left.get(0).getFileName()
+				: context.getResources().getQuantityString(
+						R.plurals.nav_items, size, size);
+		question(called, context.getString(R.string.nav_delete_no_undo),
+				() -> {
+					forGood = true;
+					ask(left, discard);
+				}, this::end);
+	}
+
+	private void end() {
+		// Before the project may close: done may let its Undo go.
 		if (!results.isEmpty()) {
 			done.accept(results);
 		}
-		if (stayed.isEmpty()) {
-			return;
-		}
-		int left = stayed.size();
-		String called = left == count ? name
-				: left == 1 ? stayed.get(0).getFileName()
-				: context.getResources().getQuantityString(
-						R.plurals.nav_items, left, left);
-		question(called, context.getString(R.string.nav_delete_no_undo),
-				() -> new Deleting(context, holds, project, called, left, true,
-						done).ask(stayed, discard), () -> {
-				});
+		holds.release(project);
 	}
 
 	@NonNull
@@ -165,21 +175,41 @@ final class Deleting {
 		return message;
 	}
 
+	// One of yes and no is run, no also where the screen goes.
 	private void question(@NonNull String called, @NonNull String message,
 			@NonNull Runnable yes, @NonNull Runnable no) {
-		if (context instanceof Activity screen && screen.isDestroyed()) {
+		Lifecycle screen = ((LifecycleOwner) context).getLifecycle();
+		if (screen.getCurrentState() == Lifecycle.State.DESTROYED) {
 			// Nobody is there to ask.
 			no.run();
 			return;
 		}
-		new MaterialAlertDialogBuilder(context)
+		boolean[] stands = {true};
+		Consumer<Runnable> answer = then -> {
+			if (stands[0]) {
+				stands[0] = false;
+				then.run();
+			}
+		};
+		AlertDialog dialog = new MaterialAlertDialogBuilder(context)
 				.setTitle(context.getString(R.string.delete_shader_title,
 						called))
 				.setMessage(message)
-				.setPositiveButton(R.string.nav_delete, (d, which) -> yes.run())
+				.setPositiveButton(R.string.nav_delete,
+						(d, which) -> answer.accept(yes))
 				.setNegativeButton(android.R.string.cancel,
-						(d, which) -> no.run())
-				.setOnCancelListener(d -> no.run())
-				.show();
+						(d, which) -> answer.accept(no))
+				.setOnCancelListener(d -> answer.accept(no))
+				.create();
+		DefaultLifecycleObserver goes = new DefaultLifecycleObserver() {
+			@Override
+			public void onDestroy(@NonNull LifecycleOwner owner) {
+				dialog.dismiss();
+				answer.accept(no);
+			}
+		};
+		screen.addObserver(goes);
+		dialog.setOnDismissListener(d -> screen.removeObserver(goes));
+		dialog.show();
 	}
 }

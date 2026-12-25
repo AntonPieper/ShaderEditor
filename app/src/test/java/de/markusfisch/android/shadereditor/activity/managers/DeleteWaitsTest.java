@@ -413,9 +413,8 @@ public class DeleteWaitsTest {
 		awaitStored("Sun/main.frag", false);
 	}
 
-	// What went before keeps its Undo, and only the rest is asked about.
-	@Test(timeout = 60000)
-	public void undoEndsBetweenTwoOfSeveral() {
+	// Two are deleted: a.glsl went, and b.glsl is asked about.
+	private AlertDialog oneOfTwoStays() {
 		write("Sun/a.glsl", "float a;\n");
 		write("Sun/b.glsl", "float b;\n");
 		actions.delete(key, project, List.of(path("Sun/a.glsl"),
@@ -424,17 +423,115 @@ public class DeleteWaitsTest {
 		View delete = first.getButton(DialogInterface.BUTTON_POSITIVE);
 		until("who uses them", delete::isEnabled);
 		delete.performClick();
-		Screens.untilJust("a went", () -> project.events(0).stream()
-				.anyMatch(event -> event.change() instanceof
-						OpenProject.Deleted));
+		awaitDeleted();
 		endUndo();
 		AlertDialog asked = awaitQuestion("b.glsl");
 		assertNotNull("deleted unasked", read("Sun/b.glsl"));
+		assertNull(read("Sun/a.glsl"));
+		return asked;
+	}
+
+	// The first of them went, and nothing of what follows was done.
+	private void awaitDeleted() {
+		Screens.untilJust("a went", () -> project.events(0).stream()
+				.anyMatch(event -> event.change() instanceof
+						OpenProject.Deleted));
+	}
+
+	private void undoBringsBackA() {
 		awaitOffer();
+		undo().performClick();
+		awaitStored("Sun/a.glsl", true);
+	}
+
+	// The question covers the message: its time begins with the answer.
+	@Test(timeout = 60000)
+	public void undoOfTheOthersOutlastsTheQuestion() {
+		AlertDialog asked = oneOfTwoStays();
+		main().idleFor(Duration.ofSeconds(30));
+		drain();
 		press(asked, DialogInterface.BUTTON_NEGATIVE);
+		undoBringsBackA();
+		assertNotNull(read("Sun/b.glsl"));
+	}
+
+	// Storage can rename again: one Undo brings back both.
+	@Test(timeout = 60000)
+	public void undoOfTheRestKeepsThatOfTheOthers() {
+		AlertDialog asked = oneOfTwoStays();
+		ReflectionHelpers.setField(ReflectionHelpers.<Object>getField(
+				project, "texts"), "cannotSetAside", false);
+		press(asked, DialogInterface.BUTTON_POSITIVE);
+		awaitStored("Sun/b.glsl", false);
+		undoBringsBackA();
+		awaitStored("Sun/b.glsl", true);
+	}
+
+	@Test(timeout = 60000)
+	public void undoOfTheOthersStandsWhereTheRestGoesForGood() {
+		AlertDialog asked = oneOfTwoStays();
+		press(asked, DialogInterface.BUTTON_POSITIVE);
+		awaitStored("Sun/b.glsl", false);
+		undoBringsBackA();
+		assertNull(read("Sun/b.glsl"));
+	}
+
+	@Test(timeout = 60000)
+	public void undoOfTheOthersIsOnTheScreenMadeUnderTheQuestion() {
+		AlertDialog asked = oneOfTwoStays();
+		controller.recreate();
+		assertFalse(asked.isShowing());
+		until("Undo", () -> undo() != null);
 		undo().performClick();
 		awaitStored("Sun/a.glsl", true);
 		assertNotNull(read("Sun/b.glsl"));
+	}
+
+	@Test(timeout = 60000)
+	public void undoOfTheOthersWaitsWhileTheAppIsLeftUnderTheQuestion() {
+		AlertDialog asked = oneOfTwoStays();
+		controller.pause().stop();
+		main().idleFor(Duration.ofMinutes(5));
+		controller.restart().resume();
+		assertTrue(asked.isShowing());
+		press(asked, DialogInterface.BUTTON_NEGATIVE);
+		undoBringsBackA();
+	}
+
+	// Nobody can ask for it anymore: nothing hidden stays.
+	@Test(timeout = 60000)
+	public void leftForGoodUnderTheQuestion() {
+		oneOfTwoStays();
+		File sun = new File(root(), "Sun");
+		controller.get().finish();
+		controller.pause().stop().destroy();
+		until("nothing set aside", () -> sun.list((d, n) -> n.startsWith(
+				".shadereditor-deleted-")).length == 0);
+		assertTrue(new File(sun, "b.glsl").exists());
+	}
+
+	// As above, under the question about unsaved text.
+	@Test(timeout = 60000)
+	public void undoOfTheOthersIsOnTheScreenMadeUnderTheUnsavedText() {
+		write("Sun/a.glsl", "float a;\n");
+		write("Sun/b.glsl", "float b;\n");
+		boolean[] loaded = {false};
+		project.load(path("Sun/b.glsl"), 0, said -> loaded[0] = true);
+		until("loaded", () -> loaded[0]);
+		actions.delete(key, project, List.of(path("Sun/a.glsl"),
+				path("Sun/b.glsl")), "", false);
+		AlertDialog first = latest();
+		View delete = first.getButton(DialogInterface.BUTTON_POSITIVE);
+		until("who uses them", delete::isEnabled);
+		delete.performClick();
+		awaitDeleted();
+		project.document(path("Sun/b.glsl")).replace(0, 0,
+				de.markusfisch.android.shadereditor.editor.Text.of("// "));
+		until("the text", () -> latest() != first);
+		controller.recreate();
+		until("Undo", () -> undo() != null);
+		undo().performClick();
+		awaitStored("Sun/a.glsl", true);
 	}
 
 	// a.glsl has no Undo anymore, and b.glsl is typed in before it goes.
