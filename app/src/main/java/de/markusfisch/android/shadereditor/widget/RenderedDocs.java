@@ -726,11 +726,12 @@ final class RenderedDocs implements Document.Folds {
 		return blocks != null ? blocks.hiding(line) : null;
 	}
 
-	// Whether line is of a comment, set or showing its source.
-	boolean isInComment(int line) {
-		int i = blocks != null ? blocks.from(line) : 0;
-		return blocks != null && i < blocks.size() &&
-				blocks.get(i).from() <= line;
+	// Whether line is of a comment that stands set when the text is opened
+	// again, also if it shows its source now: one written in, without errors.
+	boolean setsAgain(int line) {
+		int i = writes() ? blocks.from(line) : 0;
+		return writes() && i < blocks.size() && blocks.get(i).from() <= line &&
+				!blocks.get(i).isFailing();
 	}
 
 	@NonNull

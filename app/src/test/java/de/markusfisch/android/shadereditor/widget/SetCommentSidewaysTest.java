@@ -7,6 +7,9 @@ import android.app.Application;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 
@@ -20,9 +23,6 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
-
-import java.time.Duration;
-import java.util.concurrent.CountDownLatch;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -48,7 +48,7 @@ public class SetCommentSidewaysTest {
 			"a long line of code ".repeat(20) + "\n";
 	private static final int END = HEAD.length() + COMMENT.length();
 
-	private final Document document = new Document(Text.of(TEXT));
+	private Document document = new Document(Text.of(TEXT));
 	private FrameLayout content;
 	private CodeView view;
 
@@ -79,29 +79,14 @@ public class SetCommentSidewaysTest {
 		content.layout(0, 0, 600, height);
 	}
 
-	// Draws as the window does, until the pages are in: they are made on a
-	// thread of their own, and come when the main thread runs.
+	// Draws as the window does until the comment is set: its page is made on
+	// a thread of its own and comes when the main thread runs.
 	private void pages() {
-		draw();
-		while (view.docs().isWaiting()) {
+		while (!view.hides(2)) {
+			draw();
 			Thread.yield();
 			Shadows.shadowOf(Looper.getMainLooper()).idle();
 		}
-		// And what is posted to be read after that.
-		for (int i = 0; i < 3; ++i) {
-			draw();
-			Shadows.shadowOf(Looper.getMainLooper())
-					.idleFor(Duration.ofMillis(400));
-			CountDownLatch done = new CountDownLatch(1);
-			view.onAnalysisThread(done::countDown);
-			try {
-				done.await();
-			} catch (InterruptedException e) {
-				throw new AssertionError(e);
-			}
-			Shadows.shadowOf(Looper.getMainLooper()).idle();
-		}
-		assertTrue(view.hides(2));
 	}
 
 	private void draw() {
@@ -176,5 +161,83 @@ public class SetCommentSidewaysTest {
 		view.restoreScroll(left);
 		pages();
 		assertEquals(0, view.getScrollX());
+	}
+
+	@Test
+	public void theCaretWentBackToTheStartAfterASwipe() {
+		layout(800);
+		open();
+		view.bringCaretIntoView();
+		pages();
+		view.toggleCommentLines();
+		drag(1000);
+		// To a line's start, and to the comment's end again.
+		caret(HEAD.length() + COMMENT.length() + 1);
+		assertEquals(0, view.getScrollX());
+		caret(END);
+		view.toggleCommentLines();
+		assertEquals(0, view.getScrollX());
+	}
+
+	@Test
+	public void aMouseWheelAfterTheCaretWasShownStays() {
+		layout(800);
+		open();
+		view.bringCaretIntoView();
+		pages();
+		view.toggleCommentLines();
+		int shown = view.getScrollX();
+		MotionEvent.PointerProperties mouse =
+				new MotionEvent.PointerProperties();
+		MotionEvent.PointerCoords at = new MotionEvent.PointerCoords();
+		at.setAxisValue(MotionEvent.AXIS_HSCROLL, -1);
+		MotionEvent wheel = MotionEvent.obtain(0, 0, MotionEvent.ACTION_SCROLL,
+				1, new MotionEvent.PointerProperties[]{mouse},
+				new MotionEvent.PointerCoords[]{at}, 0, 0, 1, 1, 0, 0,
+				InputDevice.SOURCE_MOUSE, 0);
+		view.onGenericMotionEvent(wheel);
+		wheel.recycle();
+		int wheeled = view.getScrollX();
+		assertTrue(wheeled > 0 && wheeled < shown);
+		view.toggleCommentLines();
+		assertEquals(wheeled, view.getScrollX());
+	}
+
+	@Test
+	public void aReadOnlyFileKeepsThePlaceThatShowsTheCaret() {
+		document = Document.readOnly(Text.of(TEXT));
+		layout(800);
+		open();
+		// A caret selected in a comment opens it.
+		document.select(END, END);
+		view.bringCaretIntoView();
+		while (view.docs().isEmpty()) {
+			draw();
+			Thread.yield();
+			Shadows.shadowOf(Looper.getMainLooper()).idle();
+		}
+		view.bringCaretIntoView();
+		int shown = view.getScrollX();
+		assertTrue(shown > 0);
+		assertEquals(shown, view.scroll()[0]);
+	}
+
+	private void caret(int at) {
+		document.select(at, at);
+		view.bringCaretIntoView();
+	}
+
+	// A finger drags the code to the side.
+	private void drag(int by) {
+		long now = SystemClock.uptimeMillis();
+		float x = view.getWidth() - 1;
+		for (int[] step : new int[][]{{MotionEvent.ACTION_DOWN, 0},
+				{MotionEvent.ACTION_MOVE, 100}, {MotionEvent.ACTION_MOVE, by},
+				{MotionEvent.ACTION_CANCEL, by}}) {
+			MotionEvent event = MotionEvent.obtain(now, now, step[0],
+					x - step[1], 300, 0);
+			view.dispatchTouchEvent(event);
+			event.recycle();
+		}
 	}
 }

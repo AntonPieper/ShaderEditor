@@ -570,9 +570,9 @@ public class CodeView extends View {
 	// At the first size; once there is one, when the view next gets lower: a
 	// place put back had the caret in sight, and the keyboard may follow.
 	private boolean caretIntoViewWhenLaidOut;
-	// The sideways scroll from before the caret was shown far in a line, which
-	// that line needs no more once it is set in a page; -1 where the view is
-	// where the user or a restore put it.
+	// The least far the view was to the side since the user or a restore put
+	// it there and the caret then moved it: what a line set in a page goes back
+	// to. -1 where the caret did not.
 	private int sidewaysBefore = -1;
 	private int[] scrollWhenLaidOut;
 	// With it, a place is shown as a jump shows it, not just in view.
@@ -1470,8 +1470,9 @@ public class CodeView extends View {
 		}
 		scrollY = revealCaret(scrollY);
 		scroller.forceFinished(true);
-		if (scrollX != getScrollX() && sidewaysBefore < 0) {
-			sidewaysBefore = getScrollX();
+		if (scrollX != getScrollX()) {
+			sidewaysBefore = Math.max(0, Math.min(scrollX, sidewaysBefore < 0
+					? getScrollX() : sidewaysBefore));
 		}
 		scrollInside(scrollX, scrollY, false, n);
 		docs.arrived();
@@ -1552,9 +1553,6 @@ public class CodeView extends View {
 		int slack = docs.isEmpty() && lines.wrapped() == null ? 0
 				: maxScrollY();
 		flingShift = 0;
-		if (velocityX != 0) {
-			sidewaysBefore = -1;
-		}
 		scroller.fling(getScrollX(), getScrollY(), velocityX, velocityY,
 				0, keptMaxScrollX(), lowest() - slack, highest() + slack);
 		postInvalidateOnAnimation();
@@ -1594,7 +1592,7 @@ public class CodeView extends View {
 				caretInSight(getHeight());
 		// Opened again, a comment that shows its lines now is set.
 		int x = sidewaysBefore >= 0 && document != null &&
-				docs.isInComment(document.text().lineOf(
+				docs.setsAgain(document.text().lineOf(
 						document.selection().head()))
 				? Math.min(getScrollX(), sidewaysBefore) : getScrollX();
 		return new int[]{x,
@@ -1823,7 +1821,9 @@ public class CodeView extends View {
 		caretIntoViewWhenLaidOut = false;
 		boolean ends = y < lowest() || y > highest();
 		int shift = flingShift;
-		scrollInside(scroller.getCurrX(), y, true, -1);
+		// One up or down leaves the sides to what moved them meanwhile.
+		scrollInside(scroller.getStartX() == scroller.getFinalX()
+				? getScrollX() : scroller.getCurrX(), y, true, -1);
 		y += flingShift - shift;
 		if (ends && (y < lowest() || y > highest())) {
 			scroller.forceFinished(true);
@@ -2829,9 +2829,6 @@ public class CodeView extends View {
 			edgeRight.onPull((x - maxX) / w, e.getY() / h);
 		}
 		caretIntoViewWhenLaidOut = false;
-		if (dx != 0) {
-			sidewaysBefore = -1;
-		}
 		scrollInside(Math.round(x), Math.round(y), true);
 		postInvalidateOnAnimation();
 	}
@@ -4249,9 +4246,13 @@ public class CodeView extends View {
 			}
 			flingShift += y - asked;
 		}
-		super.scrollTo(document == null ? 0 : clamp(x, kept
+		x = document == null ? 0 : clamp(x, kept
 				? keptMaxScrollX()
-				: maxScrollX()), y);
+				: maxScrollX());
+		if (kept && x != getScrollX()) {
+			sidewaysBefore = -1;
+		}
+		super.scrollTo(x, y);
 		resting = document != null && (y < 0 || y > maxScrollY()) ? y : 0;
 	}
 
