@@ -9,6 +9,16 @@
 		android:orientation="vertical"
 		android:paddingHorizontal="@dimen/se_margin_sheet"
 		android:paddingTop="@dimen/se_dialog_field_top">
+		<!-- Not the dialog's own message: beside a view of ours that one
+		     pushes the buttons out of a low window. -->
+		<TextView
+			android:id="@+id/name_message"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginBottom="@dimen/se_dialog_field_top"
+			android:paddingTop="@dimen/se_dialog_field_top"
+			android:textAppearance="?attr/textAppearanceBodyMedium"
+			android:textColor="?attr/colorOnSurfaceVariant" />
 		<com.google.android.material.textfield.TextInputLayout
 			android:id="@+id/name_layout"
 			android:layout_width="match_parent"

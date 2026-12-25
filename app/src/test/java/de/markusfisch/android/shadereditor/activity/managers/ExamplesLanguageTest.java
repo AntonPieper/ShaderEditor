@@ -307,7 +307,7 @@ public class ExamplesLanguageTest {
 			Dialog asks = ShadowDialog.getLatestDialog();
 			TextView says = asks.findViewById(button == R.id.choosing_delete
 					? androidx.appcompat.R.id.alertTitle
-					: android.R.id.message);
+					: de.markusfisch.android.shadereditor.R.id.name_message);
 			assertTrue(says.getText().toString(), says.getText().toString()
 					.contains("Skizzen (Sketches)"));
 			asks.dismiss();
