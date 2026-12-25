@@ -364,7 +364,9 @@ public final class PassesSheet {
 			}
 			int row = passes.indexOf(shown);
 			boolean drawn = row >= 0 && passes.rows().get(row).drawn();
-			return withPasses(passes).withShown(drawn ? shown : null);
+			// The engine keeps the out variable too, and is not told again.
+			return withPasses(passes).withShown(drawn ? shown : null,
+					drawn ? location : 0);
 		}
 
 		// A restored pass of a build that failed will not be there.

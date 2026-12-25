@@ -87,14 +87,14 @@ public class LibraryTest {
 			assertTrue(kept.follow(new Journal.Move(path("Clouds.frag"),
 					path("Sky.frag"))));
 			assertEquals(waiting, library.setPreview(path("Clouds.frag"),
-					"r", Pictures.png(8)));
+					"r", Pictures.png(8)).english());
 			assertEquals(waiting, library.create(null, "Untitled",
 					MAIN.getBytes(StandardCharsets.UTF_8), null)
 					.problem().english());
-			assertEquals(waiting, move(library, 2).problem());
-			assertEquals(waiting, library.setTemplate(null));
+			assertEquals(waiting, move(library, 2).problem().english());
+			assertEquals(waiting, library.setTemplate(null).english());
 			assertEquals(waiting, library.dress(path("Clouds.frag"),
-					new byte[0], null));
+					new byte[0], null).english());
 			assertFalse(new File(library.folder(), "Untitled.frag").exists());
 		} finally {
 			settings.setReadable(true);
@@ -335,7 +335,7 @@ public class LibraryTest {
 		assertNull(library.setTemplate(path("Root.frag")));
 		assertEquals("the shader new ones are copied from must be in the " +
 				"library itself, not in a folder of it",
-				library.setTemplate(path("sub/Template.frag")));
+				library.setTemplate(path("sub/Template.frag")).english());
 		assertEquals(path("Root.frag"), library.settings().template());
 		Library.Created created = library.create(null, "Untitled",
 				"// built in\n".getBytes(StandardCharsets.UTF_8), null);

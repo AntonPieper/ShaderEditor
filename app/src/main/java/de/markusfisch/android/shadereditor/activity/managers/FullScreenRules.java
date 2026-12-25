@@ -4,6 +4,7 @@ import android.content.pm.ActivityInfo;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.graphics.Insets;
 
 import de.markusfisch.android.shadereditor.project.HostDirective;
 
@@ -25,6 +26,16 @@ public final class FullScreenRules {
 		return orientation == HostDirective.Orientation.PORTRAIT
 				? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 				: ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE;
+	}
+
+	/**
+	 * Whether Android's navigation is by gestures, from what of its bars
+	 * can be tapped: nothing at the sides or at the bottom, where it is
+	 * only a line. Buttons would cover the picture.
+	 */
+	static boolean byGestures(@NonNull Insets tappable) {
+		return tappable.left == 0 && tappable.right == 0 &&
+				tappable.bottom == 0;
 	}
 
 	/**

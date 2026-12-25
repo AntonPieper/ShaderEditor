@@ -75,7 +75,7 @@ public final class Zips {
 	}
 
 	/** Return only the entries, as an archive cut before its end. */
-	byte[] cut() {
+	public byte[] cut() {
 		return out.toByteArray();
 	}
 

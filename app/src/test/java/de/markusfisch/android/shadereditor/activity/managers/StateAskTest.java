@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.TextView;
 
@@ -20,6 +21,7 @@ import java.util.concurrent.TimeUnit;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.States;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.ShaderView;
 
@@ -122,6 +124,60 @@ public class StateAskTest {
 		world.work();
 		assertEquals(0, world.view.asked.size());
 		assertEquals("", world.said());
+	}
+
+	@Test
+	public void statesOpenedByTheShadersOwnButtonLeaveOneBefore()
+			throws Exception {
+		twoStates();
+		openByButton(1, 10);
+		openByButton(2, 11);
+		assertEquals(1, befores());
+	}
+
+	// Also one that paints where it asks nothing, as a stroke does.
+	@Test
+	public void whatWasPaintedStaysTouchedThroughTheButtons()
+			throws Exception {
+		twoStates();
+		finger(MotionEvent.ACTION_DOWN);
+		finger(MotionEvent.ACTION_UP);
+		openByButton(1, 10);
+		finger(MotionEvent.ACTION_DOWN);
+		finger(MotionEvent.ACTION_MOVE);
+		finger(MotionEvent.ACTION_UP);
+		openByButton(2, 11);
+		assertEquals(2, befores());
+	}
+
+	private void twoStates() throws Exception {
+		world.write("Pond/Pond 1.state", States.file(5, "Pond/main.frag"));
+		world.write("Pond/Pond 2.state", States.file(6, "Pond/main.frag"));
+		world.start("Pond/main.frag");
+	}
+
+	// A tap on Open, then on the tile of state i, while runs is what ran.
+	private void openByButton(int i, int runs) {
+		finger(MotionEvent.ACTION_DOWN);
+		finger(MotionEvent.ACTION_UP);
+		ask(false);
+		int started = world.view.started.size();
+		world.opening().open(
+				ProjectPath.of("Pond/Pond " + i + ".state"));
+		world.view.gives(States.of(runs));
+		world.work();
+		world.view.started.get(started).onStarted(null);
+		world.work();
+	}
+
+	private void finger(int action) {
+		MotionEvent event = MotionEvent.obtain(0, 0, action, 100, 100, 0);
+		world.activity().findViewById(R.id.preview).dispatchTouchEvent(event);
+		event.recycle();
+	}
+
+	private int befores() {
+		return world.kept().left(ProjectPath.of("Pond/main.frag")).size();
 	}
 
 	private void ask(boolean save) {

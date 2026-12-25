@@ -140,7 +140,7 @@ public interface ProjectStore extends ProjectFiles {
 		try {
 			source.writeTo(out);
 		} catch (IOException e) {
-			return new Refused(Refusal.FAILED, e.getMessage());
+			return new Refused(Refusal.FAILED, StoreProblem.said(e));
 		}
 		return write(path, out.toByteArray(), expectedRevision);
 	}
@@ -158,7 +158,7 @@ public interface ProjectStore extends ProjectFiles {
 		LineEnds ends = new LineEnds();
 		Read read = read(path);
 		if (read instanceof Failed failed) {
-			throw new IOException(failed.reason());
+			throw new StoreProblem(Refusal.FAILED, failed.said());
 		} else if (read instanceof Content content) {
 			ends.write(content.bytes());
 		}

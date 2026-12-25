@@ -34,17 +34,20 @@ import de.markusfisch.android.shadereditor.widget.ControlPanel;
 /**
  * Every point of the picture belongs to the shader: the toolbar, code,
  * drawer and sheets are in the one view that goes, and Android's bars with
- * it. The picture's view is not in that layout, and the window is laid out
+ * it, but for the line of gesture navigation: with all bars away the first
+ * stroke from an edge would only bring them, and go to the shader, and only
+ * the second would be Back. The picture's view is not in that layout, and the window is laid out
  * under the bars, and into a cutout, with or without them, so its size and
  * time are not touched. A small bar with the way out comes
  * and goes as FullScreenRules.Bar says, and Android's bars with it, on the
  * grey that Android puts behind bars that a stroke brought: it draws none
  * behind bars that an app shows. The bar itself is the frame's
- * ({@link FullScreenBar}). A
- * stroke from the screen's edge shows Android's bars over the picture for
- * a moment (developer.android.com/develop/ui/views/layout/immersive). The
- * shader gets the first such stroke whole; of a later one nothing, or a
- * short movement from the edge. A turn keeps it, by a view model, the end
+ * ({@link FullScreenBar}). With
+ * buttons, a stroke from the screen's edge shows Android's bars over the
+ * picture for a moment (developer.android.com/develop/ui/views/layout/
+ * immersive); the shader gets the first such stroke whole. With gestures,
+ * a stroke from a side is Back at once. Of one that Android takes the
+ * shader gets nothing, or a short movement from the edge. A turn keeps it, by a view model, the end
  * of the process does not. Main thread only.
  */
 public final class FullScreen {
@@ -61,6 +64,9 @@ public final class FullScreen {
 		// after a turn.
 		@Nullable
 		HostDirective.Orientation orientation;
+		// Android's navigation is by gestures, as last seen. Before
+		// Android 11 bars that are away do not say.
+		boolean gestures;
 	}
 
 	private final AppCompatActivity activity;
@@ -75,6 +81,8 @@ public final class FullScreen {
 	private Runnable showError = () -> {
 	};
 	private Runnable onTouched = () -> {
+	};
+	private Runnable onDown = () -> {
 	};
 	// Over everything else, which cannot be open while the picture is
 	// alone but for a page to go back to: registered last, see registerBack.
@@ -110,6 +118,13 @@ public final class FullScreen {
 		});
 		watchTouches();
 		state = new ViewModelProvider(activity).get(State.class);
+		// The user may change the kind of navigation at any time. Posted:
+		// the insets are still being handed on.
+		barsGround.setOnInsets(() -> picture.post(() -> {
+			if (state.active && readNavigation()) {
+				showSystemBars();
+			}
+		}));
 		Window window = activity.getWindow();
 		// The window reaches into a cutout whether the bars are there or
 		// not: by default it is pushed out of it once the status bar goes,
@@ -142,6 +157,7 @@ public final class FullScreen {
 			if (action == MotionEvent.ACTION_DOWN) {
 				took[0] = false;
 				atEdge[0] = isAtEdge(event);
+				onDown.run();
 			}
 			took[0] |= state.active && touchBar(event);
 			// A tap for the bar, or a stroke for Back, was not meant for the
@@ -194,8 +210,12 @@ public final class FullScreen {
 				y >= picture.getHeight() - edges.bottom;
 	}
 
-	/** Take what hears that a finger did something in the shader. */
-	void setOnTouched(@NonNull Runnable touched) {
+	/**
+	 * Take what hears that a finger came down on the shader, and that it
+	 * did something there.
+	 */
+	void setOnTouched(@NonNull Runnable down, @NonNull Runnable touched) {
+		onDown = down;
 		onTouched = touched;
 	}
 
@@ -435,11 +455,40 @@ public final class FullScreen {
 	}
 
 	private void showSystemBars() {
+		readNavigation();
 		if (state.bar.isShown()) {
 			bars.show(WindowInsetsCompat.Type.systemBars());
+		} else if (state.gestures) {
+			bars.hide(WindowInsetsCompat.Type.statusBars());
+			// Hidden if it had buttons until now.
+			bars.show(WindowInsetsCompat.Type.navigationBars());
 		} else {
 			bars.hide(WindowInsetsCompat.Type.systemBars());
 		}
+	}
+
+	// Returns whether the kind of navigation is another than thought.
+	private boolean readNavigation() {
+		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(picture);
+		if (insets == null) {
+			return false;
+		}
+		int tappable = WindowInsetsCompat.Type.tappableElement();
+		boolean gestures;
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+			gestures = FullScreenRules.byGestures(
+					insets.getInsetsIgnoringVisibility(tappable));
+		} else if (insets.isVisible(
+				WindowInsetsCompat.Type.navigationBars())) {
+			gestures = FullScreenRules.byGestures(insets.getInsets(tappable));
+		} else {
+			return false;
+		}
+		if (gestures == state.gestures) {
+			return false;
+		}
+		state.gestures = gestures;
+		return true;
 	}
 
 	// Android keeps a request over a turn, and ignores it in split screen
