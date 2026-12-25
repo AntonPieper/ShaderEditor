@@ -50,8 +50,9 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
-import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.tuning.ControlValues;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TunedPreparation;
@@ -59,6 +60,7 @@ import de.markusfisch.android.shadereditor.tuning.Tuner;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.tuning.Window;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Opens files of folders in the editor and keeps the one open: its
@@ -500,7 +502,7 @@ public final class ProjectFileManager {
 	private void loaded(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path, boolean single, boolean tapped,
 			float quality, @Nullable Runnable made, @Nullable Runnable failed,
-			int ask, @Nullable String problem) {
+			int ask, @Nullable Said problem) {
 		boolean asks = problem == null && ask == asked && !destroyed;
 		if (asks) {
 			// Showing may drop the file left from memory.
@@ -538,12 +540,12 @@ public final class ProjectFileManager {
 	}
 
 	// A reason that names the file says enough by itself.
-	static boolean names(@NonNull String reason, @NonNull ProjectPath path) {
-		return reason.startsWith(path + " ") || reason.endsWith(": " + path);
+	static boolean names(@NonNull Said reason, @NonNull ProjectPath path) {
+		return reason.values().contains(path.toString());
 	}
 
 	private void failed(int ask, @NonNull ProjectPath path,
-			@Nullable String problem, @Nullable Runnable then) {
+			@Nullable Said problem, @Nullable Runnable then) {
 		if (ask == asked) {
 			arrived();
 		}
@@ -551,10 +553,11 @@ public final class ProjectFileManager {
 			return;
 		}
 		noteOpen();
+		String words = SaidWords.of(activity, problem);
 		listener.onFailed(names(problem, path)
-				? problem
+				? words
 				: activity.getString(R.string.file_cannot_open,
-						path.toString(), problem));
+						path.toString(), words));
 		if (then != null) {
 			then.run();
 		}
@@ -1011,9 +1014,10 @@ public final class ProjectFileManager {
 						R.string.conflict_others,
 						TextUtils.join(", ", others)));
 			}
-			String unprotected = project.unprotected();
+			Said unprotected = project.unprotected();
 			if (unprotected != null) {
-				listener.onFailed(unprotected);
+				listener.onFailed(
+						SaidWords.of(activity, unprotected));
 			}
 			// Also what could not be saved when the app was left.
 			checked.save(false);

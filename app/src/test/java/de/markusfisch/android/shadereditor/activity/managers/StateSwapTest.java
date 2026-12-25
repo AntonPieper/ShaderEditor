@@ -323,7 +323,7 @@ public class StateSwapTest {
 	@Test
 	public void theNameOfAShaderThatIsGoneIsSaid() throws Exception {
 		world.write("Pond/Reef 1.state", States.file(4, "Pond/Reef.frag"));
-		world.opening().choose();
+		world.opening().choose(false);
 		world.work();
 		BottomSheetDialog sheet = StateWorld.field(world.opening(), "sheet");
 		RecyclerView tiles = sheet.findViewById(R.id.states);

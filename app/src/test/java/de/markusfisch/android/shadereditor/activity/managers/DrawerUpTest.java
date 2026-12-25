@@ -23,6 +23,7 @@ import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
@@ -204,6 +205,9 @@ public class DrawerUpTest {
 		assertNull(row(browser.list(), "f49"));
 		shaders(activity).close();
 		settle(activity);
+		// What the reading still has to tell lists anew, and a list made
+		// after f49 is open asks whether that runs.
+		finishWalks(drawer);
 		Listing listed = browser.listing();
 
 		openFile(library, host, key, "f49.frag");
@@ -262,7 +266,8 @@ public class DrawerUpTest {
 				.shaders();
 	}
 
-	// Also what the threads that read for the list have to do is done.
+	// What is read for the list is there too: under load it came later, and
+	// the list was made again in the middle of the test.
 	private static void settle(MainActivity activity) {
 		Object drawer = ReflectionHelpers.getField(ReflectionHelpers.getField(
 				activity, "screen"), "drawer");
@@ -290,6 +295,17 @@ public class DrawerUpTest {
 		until(name, () -> ReflectionHelpers.getField(library, "open")
 				instanceof ProjectFile file &&
 				file.getPath().toString().equals(name));
+	}
+
+	// Ends what may still ask for a walk and then the walks asked for.
+	private static void finishWalks(NavigationDrawer drawer) {
+		for (ExecutorService threads : new ExecutorService[]{
+				ReflectionHelpers.getStaticField(Projects.class, "QUEUE"),
+				ReflectionHelpers.getField(drawer, "listings"),
+				(ExecutorService) FolderSource.LOOKS}) {
+			Screens.finish(threads);
+			ShadowLooper.idleMainLooper();
+		}
 	}
 
 	private static void write(Projects projects, String path, int[] written) {

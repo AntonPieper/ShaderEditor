@@ -62,21 +62,18 @@ final class PageNew {
 		});
 	}
 
-	@NonNull
-	View view() {
-		return button;
-	}
-
 	void measure(int width) {
 		button.measure(View.MeasureSpec.makeMeasureSpec(width - 2 * margin,
 				View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(
 				0, View.MeasureSpec.UNSPECIFIED));
 	}
 
-	void layout(int right) {
+	/** Lay it out on floor, from where place() moves it. */
+	void layout(int right, int floor) {
 		int end = right - margin;
-		button.layout(end - button.getMeasuredWidth(), 0, end,
-				button.getMeasuredHeight());
+		int bottom = floor - margin;
+		button.layout(end - button.getMeasuredWidth(),
+				bottom - button.getMeasuredHeight(), end, bottom);
 	}
 
 	/** How much of the list's end it needs, so that nothing stays under. */
@@ -94,7 +91,7 @@ final class PageNew {
 
 	private void lay() {
 		// It fades where it stands: a message stands on it, seen or not.
-		button.setTranslationY(floor - margin - button.getMeasuredHeight());
+		button.setTranslationY(floor - margin - button.getBottom());
 		float seen = there * (1 - gone);
 		button.setAlpha(seen);
 		int shown = seen > 0 ? View.VISIBLE : View.INVISIBLE;

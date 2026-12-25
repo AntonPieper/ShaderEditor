@@ -9,6 +9,7 @@ import android.util.AttributeSet;
 import android.view.Choreographer;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
+import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -278,6 +279,13 @@ public class ShaderView extends GLSurfaceView {
 			pointers[p++] = event.getTouchMajor(i);
 		}
 		engine.pointer(new Touch(event.getActionMasked(), pointers, count));
+	}
+
+	// The screen can save and open the state of what runs: canSave is 1,
+	// and a tap asks its se ask pass (SPEC 3.4).
+	public void offerStates() {
+		engine.setTapSlop(ViewConfiguration.get(getContext())
+				.getScaledTouchSlop());
 	}
 
 	public void setShader(@NonNull String text, float quality) {
