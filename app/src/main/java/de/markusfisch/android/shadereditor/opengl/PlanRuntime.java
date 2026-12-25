@@ -1303,6 +1303,25 @@ final class PlanRuntime implements ShaderSwap.Build {
 		pipeline.present(texture, picture, surfaceWidth, surfaceHeight);
 	}
 
+	// GL thread. The target with the picture drawn last, which stays after
+	// this build is released, until the caller releases it.
+	@NonNull
+	PassTarget keepOutput() {
+		keepPicture();
+		return targets[plan.output()].share();
+	}
+
+	// GL thread. Presents what keepOutput() gave.
+	void presentKept(
+			@NonNull ShaderRenderPipeline pipeline,
+			@NonNull PassTarget kept,
+			int surfaceWidth,
+			int surfaceHeight) {
+		var picture = kept.completed(0);
+		device.applySampling(picture, presentSampling);
+		pipeline.present(picture, picture, surfaceWidth, surfaceHeight);
+	}
+
 	// GL thread. In the order of running()'s rows, for pictures of them.
 	void lastFrames(@NonNull PassInspector.Sources sources) {
 		keepPictures();
