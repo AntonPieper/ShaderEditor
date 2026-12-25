@@ -211,6 +211,10 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		if (band != null) {
 			line += ", " + band;
 		}
+		String hint = view.docs().hint();
+		if (hint != null) {
+			line += ", " + hint;
+		}
 		AccessibilityNodeInfoCompat.wrap(info).setStateDescription(
 				landed != null && landedAt == selection.head() ? landed
 						: error != null ? line + ". " + error

@@ -19,6 +19,7 @@ import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -1203,6 +1204,9 @@ public class WrittenDocsTest {
 		assertTrue(isHidden(2));
 		assertEquals("set", key);
 		assertEquals("What does disc do?", view.docs().hint());
+		assertTrue(AccessibilityNodeInfoCompat.wrap(
+				view.createAccessibilityNodeInfo()).getStateDescription()
+				.toString().endsWith(", What does disc do?"));
 		draw();
 		type(keyboard(), "Ein Kreis");
 		is("/// Ein Kreis\n");

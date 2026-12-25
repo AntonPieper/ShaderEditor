@@ -6,7 +6,7 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 
 /**
- * FunctionDoc a function: the caret goes into the doc comment right above it,
+ * Describes a function: the caret goes into the doc comment right above it,
  * which is made where there is none.
  *
  * @param at     where the comment goes in, or the caret for one there is
@@ -34,38 +34,50 @@ public record FunctionDoc(int at, String before) {
 	}
 
 	private static FunctionDoc above(Text text, int function) {
-		int line = text.lineOf(function);
-		int start = text.lineStart(line);
-		String before = text.substring(start, function);
-		String words = before.trim();
-		if (words.endsWith("*/") && DocComment.is(words, 0, words.length()) &&
-				words.indexOf("*/") == words.length() - 2) {
-			return in(text, line, line, start + before.length());
-		} else if (!words.isEmpty()) {
-			return new FunctionDoc(function, "\n" + MARK);
-		} else if (line > 0) {
-			for (int[] doc : DocComment.find(text, line - 1, line)) {
-				if (doc[1] == line - 1) {
-					return in(text, doc[0], doc[1], start - 1);
-				}
-			}
-			// One without a word yet.
-			if (DocEdit.isLine(text.line(line - 1))) {
-				return in(text, line - 1, line - 1, start - 1);
-			}
+		int[] comment = comment(text, function);
+		if (comment != null) {
+			return new FunctionDoc(comment[0] + new DocEdit(text.substring(
+					comment[0], comment[1])).near(0), null);
 		}
-		return new FunctionDoc(function, MARK);
+		return new FunctionDoc(function, text.substring(text.lineStart(
+				text.lineOf(function)), function).trim().isEmpty() ? MARK
+				: "\n" + MARK);
 	}
 
-	private static FunctionDoc in(Text text, int first, int last, int end) {
-		// Lines of slashes are one comment from the first on.
-		while (first > 0 && DocEdit.isLine(text.line(first)) &&
-				DocEdit.isLine(text.line(first - 1))) {
-			--first;
+	// Where the first line of the doc comment right before the declaration
+	// at at starts, and where the comment ends, or null: also of one that
+	// cannot stand set, as it is too long or has no words.
+	private static int[] comment(Text text, int at) {
+		int n = text.lineOf(at);
+		String line = text.substring(text.lineStart(n), at);
+		if (n > 0 && line.trim().isEmpty()) {
+			line = text.line(--n);
+			if (DocEdit.isLine(line)) {
+				int first = n;
+				while (first > 0 && DocEdit.isLine(text.line(first - 1))) {
+					--first;
+				}
+				return new int[]{text.lineStart(first),
+						text.lineStart(n) + line.length()};
+			}
 		}
-		int start = text.lineStart(first);
-		return new FunctionDoc(start + new DocEdit(text.substring(start, end))
-				.near(0), null);
+		if (!line.trim().endsWith("*/")) {
+			return null;
+		}
+		int close = line.lastIndexOf("*/");
+		int end = text.lineStart(n) + close + 2;
+		line = line.substring(0, close);
+		while (!line.trim().startsWith("/*")) {
+			if (n == 0 || line.contains("*/")) {
+				return null;
+			}
+			line = text.line(--n);
+		}
+		int start = text.lineStart(n);
+		String all = text.substring(start, end).trim();
+		return DocComment.is(all, 0, all.length()) &&
+				all.indexOf("*/", 2) == all.length() - 2
+				? new int[]{start, end} : null;
 	}
 
 	/** Do it, as one step of Undo. */
