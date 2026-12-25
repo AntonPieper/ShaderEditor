@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Explore;
@@ -466,7 +467,9 @@ final class GoToFile {
 										folder.items(), named)
 								: Map.of();
 						handler.post(() -> take(walk, root, folder.items(),
-								entries, folder.problem()));
+								entries, folder.said() != null
+								? SaidWords.of(context, folder.said())
+								: null));
 						items.addAll(folder.items());
 						return walk.read.addAndGet(folder.items().size()) <=
 								MOST && !walk.stopped;

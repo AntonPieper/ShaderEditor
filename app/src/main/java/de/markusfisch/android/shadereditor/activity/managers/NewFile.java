@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.NewPass;
@@ -220,7 +221,7 @@ final class NewFile {
 			boolean waiting = sheet == asking;
 			if (change instanceof ProjectStore.Refused refused) {
 				failed(waiting ? asking : null, context.getString(
-						R.string.nav_cannot_create, name, refused.reason()));
+						R.string.nav_cannot_create, name, SaidWords.of(context, refused.said())));
 				return;
 			}
 			if (waiting) {

@@ -148,7 +148,7 @@ public class DirectoryProjectFilesTest {
 		files = new DirectoryProjectFiles(new File(root, "gone"));
 		assertFailed("the project folder is missing",
 				files.read(path("main.frag")));
-		assertEquals(new Unlisted("the project folder is missing"),
+		assertEquals(new Unlisted(Said.of(Said.Kind.NO_PROJECT_FOLDER)),
 				files.list(null));
 		assertRefused(Refusal.FAILED, files.write(path("main.frag"),
 				bytes("x"), null));
@@ -184,7 +184,7 @@ public class DirectoryProjectFilesTest {
 		assertEquals(Set.of("main.frag", "assets/", ".git/"), names(null));
 		assertEquals(Set.of("noise.png"), names("assets"));
 		assertNull(files.list(path("missing")));
-		assertEquals(new Unlisted("it is not a folder"),
+		assertEquals(new Unlisted(Said.of(Said.Kind.NOT_A_FOLDER)),
 				files.list(path("main.frag")));
 		assertFalse(ProjectPath.parse(".git/config").isSuccess());
 	}
@@ -394,9 +394,11 @@ public class DirectoryProjectFilesTest {
 		assertTrue(lib.setWritable(false));
 		try {
 			assertEquals(new Refused(Refusal.PARTIAL,
-							"part of it is gone, cannot delete deep"),
+							Said.around(Said.Kind.PART_IS_GONE,
+									Said.of(Said.Kind.CANNOT_DELETE, "deep"))),
 					files.delete(path("lib")));
-			assertEquals(new Refused(Refusal.FAILED, "cannot delete deep"),
+			assertEquals(new Refused(Refusal.FAILED,
+							Said.of(Said.Kind.CANNOT_DELETE, "deep")),
 					files.delete(path("lib")));
 		} finally {
 			assertTrue(lib.setWritable(true));

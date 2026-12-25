@@ -8,7 +8,7 @@ import java.util.Locale;
  * reader's language (widget/SaidWords). Its English is what a log and the
  * code that reads a message go by.
  */
-public record Said(Kind kind, List<String> values) {
+public record Said(Kind kind, List<String> values, Said then) {
 	// The fix for a sampler without a provider in a project file.
 	private static final String ATTACH = "#pragma se input \"path\"";
 	private static final String PROVIDES = "Nothing provides %1$s, so it reads ";
@@ -48,6 +48,57 @@ public record Said(Kind kind, List<String> values) {
 		SNAPSHOT_NOT_COPIED("%1$s cannot be copied: %2$s"),
 		SNAPSHOT_NOT_PUBLISHED("the snapshot cannot be published"),
 		SNAPSHOT_NOT_REMOVED("the snapshot of the wallpaper cannot be removed"),
+		// Why a folder was not listed or a change refused (ProjectStore).
+		NO_LISTING("this storage cannot list folders"),
+		READ_ONLY_STORAGE("this storage is read-only"),
+		READ_ONLY_FOLDER("this folder is read-only"),
+		READ_ONLY_FILE("this file is read-only"),
+		NOT_A_FOLDER("it is not a folder"),
+		IS_A_FOLDER("it is a folder"),
+		NAME_NOT_A_FOLDER("%1$s is not a folder"),
+		FOLDER_GONE("the folder is gone"),
+		FOLDER_GONE_SINCE("the folder does not exist anymore"),
+		NO_PROJECT_FOLDER("the project folder is missing"),
+		PARENT_GONE("the folder it goes into is gone"),
+		NOTHING_THERE("there is no %1$s"),
+		IT_EXISTS("it exists"),
+		NAME_EXISTS("%1$s exists"),
+		FILE_EXISTS("the file exists"),
+		FILE_CHANGED("the file has changed"),
+		FILE_DELETED("the file was deleted"),
+		CHANGED_WHILE_WRITTEN("the file changed while it was written"),
+		INTO_ITSELF("a folder cannot move into itself"),
+		TWO_NAMED("two entries are named %1$s"),
+		IS_A_LINK("%1$s is a link"),
+		NAME_TAKEN_ALIKE("the storage cannot tell %1$s from an existing name"),
+		STORED_AS("the storage stored %1$s as %2$s"),
+		CANNOT_LIST("cannot list %1$s"),
+		CANNOT_REPLACE("cannot replace %1$s"),
+		CANNOT_RENAME("cannot rename %1$s"),
+		CANNOT_DELETE("cannot delete %1$s"),
+		CANNOT_CREATE_FOLDER("cannot create the folder %1$s"),
+		STORAGE_CANNOT_CHANGE("the storage cannot change %1$s"),
+		STORAGE_CANNOT_MOVE("the storage cannot move %1$s"),
+		STORAGE_CANNOT_RENAME("the storage cannot rename %1$s"),
+		STORAGE_CANNOT_DELETE("the storage cannot delete %1$s"),
+		STORAGE_CANNOT_CREATE("the storage cannot create %1$s here"),
+		// What follows is another Said, "then".
+		MAY_BE_INCOMPLETE("the file may be incomplete, %1$s"),
+		PART_MAY_BE_GONE("part of it may be gone, %1$s"),
+		PART_IS_GONE("part of it is gone, %1$s"),
+		NO_LONGER_THERE("it is no longer available"),
+		// The value is what the system said.
+		IO_ERROR_SAYS("I/O error: %1$s"),
+		IO_ERROR("I/O error"),
+		STORAGE_FAILED_SAYS("the storage failed: %1$s"),
+		STORAGE_FAILED("the storage failed"),
+		LOST_FOLDER(
+				"ShaderEditor lost access to this folder, choose it again"),
+		LOST_FILE("ShaderEditor lost access to this file, open it again"),
+		OPEN_FOLDER_TO_LOAD(
+				"Open this shader's folder to load its other files"),
+		OPEN_FOLDER_TO_CHANGE(
+				"Open this shader's folder to change its files"),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
 
@@ -59,7 +110,17 @@ public record Said(Kind kind, List<String> values) {
 	}
 
 	public static Said of(Kind kind, String... values) {
-		return new Said(kind, List.of(values));
+		return new Said(kind, List.of(values), null);
+	}
+
+	/** A kind whose last value is what then says. */
+	public static Said around(Kind kind, Said then) {
+		return new Said(kind, List.of(), then);
+	}
+
+	/** A reason as it was given, the storage's own words for one. */
+	public static Said reason(String reason) {
+		return of(Kind.REASON, String.valueOf(reason));
 	}
 
 	/** What message says, if it is a kind that has no values; else null. */
@@ -75,7 +136,15 @@ public record Said(Kind kind, List<String> values) {
 	}
 
 	public String english() {
-		return String.format(Locale.ROOT, kind.english, values.toArray());
+		return String.format(Locale.ROOT, kind.english, then == null
+				? values.toArray()
+				: new Object[]{then.english()});
+	}
+
+	// As where it is told in English, or put into a longer sentence.
+	@Override
+	public String toString() {
+		return english();
 	}
 
 	/** This without what a button says where one is offered. */

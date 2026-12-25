@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.Site;
@@ -255,7 +256,7 @@ final class LibraryPicking {
 				loaded();
 			}
 			if (change instanceof ProjectStore.Refused refused) {
-				fail(source.name(), refused.reason());
+				fail(source.name(), SaidWords.of(activity, refused.said()));
 				sheet.forget();
 				return;
 			}

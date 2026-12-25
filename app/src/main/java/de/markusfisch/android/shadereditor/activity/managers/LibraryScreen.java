@@ -27,6 +27,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +38,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.activity.ScreenModel;
@@ -1552,7 +1554,7 @@ public final class LibraryScreen implements ShaderScreen {
 			if (change instanceof ProjectStore.Refused refused) {
 				Message.show(activity, activity.getString(
 						R.string.nav_cannot_create, brought[0].name(),
-						refused.reason()));
+						SaidWords.of(activity, refused.said())));
 				return;
 			}
 			ProjectFile shown = files.file();
@@ -1658,7 +1660,14 @@ public final class LibraryScreen implements ShaderScreen {
 		@Override
 		public void tell(int message, @Nullable Runnable undo,
 				@NonNull Object... args) {
-			String text = activity.getString(message, args);
+			Object[] words = Arrays.copyOf(args, args.length,
+					Object[].class);
+			for (int i = 0; i < words.length; ++i) {
+				if (words[i] instanceof Said said) {
+					words[i] = SaidWords.of(activity, said);
+				}
+			}
+			String text = activity.getString(message, words);
 			if (undo == null) {
 				Message.show(activity, text);
 			} else {

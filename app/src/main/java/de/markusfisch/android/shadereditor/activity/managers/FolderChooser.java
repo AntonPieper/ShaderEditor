@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
 
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
@@ -268,7 +269,7 @@ final class FolderChooser {
 											ProjectStore.Refusal.EXISTS
 											? R.string.nav_name_taken
 											: R.string.nav_cannot_create,
-									name, refused.reason()));
+									name, SaidWords.of(context, refused.said())));
 							return;
 						}
 						shown[0].dismiss();

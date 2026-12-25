@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.ToLibrary;
@@ -153,7 +154,7 @@ final class MovingToLibrary {
 			if (problem != null) {
 				Message.show(activity, problem);
 			} else if (change instanceof ProjectStore.Refused refused) {
-				fail(name(cut[0]), refused.reason());
+				fail(name(cut[0]), SaidWords.of(activity, refused.said()));
 			} else if (document.revision() != revision) {
 				// Typed meanwhile: what was chosen is not there to move.
 				fail(name(cut[0]), path + " was changed");

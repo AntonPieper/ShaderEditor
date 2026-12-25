@@ -15,6 +15,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -429,7 +430,7 @@ final class FolderActions {
 			@NonNull OpenProject.Moved moved, int failed) {
 		if (moved instanceof OpenProject.Refused refused) {
 			host.tell(activity.getString(failed, path.getFileName(),
-					refused.reason()));
+					SaidWords.of(activity, refused.said())));
 			if (refused.refusal() != ProjectStore.Refusal.ABSENT &&
 					refused.refusal() != ProjectStore.Refusal.PARTIAL) {
 				return;
@@ -712,7 +713,8 @@ final class FolderActions {
 		offer.project().restore(undo, moved -> {
 			ProjectPath at = undo.path();
 			if (moved instanceof OpenProject.Refused refused) {
-				offer(R.string.nav_not_put_back, refused.reason(),
+				offer(R.string.nav_not_put_back,
+						SaidWords.of(activity, refused.said()),
 						offer.key(), offer.project(), undo);
 			} else {
 				at = ((OpenProject.Restored) moved).path();

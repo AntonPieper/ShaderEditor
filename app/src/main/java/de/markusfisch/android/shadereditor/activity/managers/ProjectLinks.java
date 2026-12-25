@@ -26,6 +26,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AttachInput;
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -655,7 +656,7 @@ final class ProjectLinks implements FileLinks {
 		}, change -> {
 			if (change instanceof ProjectStore.Refused refused) {
 				host.failed(context.getString(R.string.nav_cannot_create,
-						path.getFileName(), refused.reason()));
+						path.getFileName(), SaidWords.of(context, refused.said())));
 			} else if (open == project) {
 				forget();
 				open.refresh(read -> host.made());

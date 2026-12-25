@@ -162,11 +162,27 @@ public final class OpenProject {
 
 	// The stored file changed or vanished since the text was based on it.
 	// Nothing was written.
-	public record Conflict(String reason) implements Outcome {
+	public record Conflict(Said said) implements Outcome {
+		public Conflict(String reason) {
+			this(Said.reason(reason));
+		}
+
+		public String reason() {
+			return said.english();
+		}
+
 	}
 
 	// The text stays unsaved for a retry.
-	public record Failed(String reason) implements Outcome {
+	public record Failed(Said said) implements Outcome {
+		public Failed(String reason) {
+			this(Said.reason(reason));
+		}
+
+		public String reason() {
+			return said.english();
+		}
+
 	}
 
 	// The file shown had no unsaved text and was gone: it was written again.
@@ -226,10 +242,23 @@ public final class OpenProject {
 
 	// After PARTIAL, look again, see refresh. taken is the name that stopped
 	// a rename of two files, else null.
-	public record Refused(ProjectStore.Refusal refusal, String reason,
+	public record Refused(ProjectStore.Refusal refusal, Said said,
 			ProjectPath taken) implements Moved {
+		Refused(ProjectStore.Refusal refusal, Said said) {
+			this(refusal, said, null);
+		}
+
 		Refused(ProjectStore.Refusal refusal, String reason) {
-			this(refusal, reason, null);
+			this(refusal, Said.reason(reason), null);
+		}
+
+		Refused(ProjectStore.Refusal refusal, String reason,
+				ProjectPath taken) {
+			this(refusal, Said.reason(reason), taken);
+		}
+
+		public String reason() {
+			return said.english();
 		}
 	}
 
@@ -247,7 +276,12 @@ public final class OpenProject {
 			long modified) {
 	}
 
-	public record Folder(List<Item> items, String problem) {
+	public record Folder(List<Item> items, Said said) {
+		// In English; null when all of it was listed.
+		public String problem() {
+			return said != null ? said.english() : null;
+		}
+
 	}
 
 	// role is null when not known.
@@ -667,8 +701,8 @@ public final class OpenProject {
 		ProjectStore.Listing listing = store.list(folder);
 		if (!(listing instanceof ProjectStore.Entries entries)) {
 			return new Folder(List.of(), listing == null
-					? "the folder does not exist anymore"
-					: ((ProjectStore.Unlisted) listing).reason());
+					? Said.of(Said.Kind.FOLDER_GONE_SINCE)
+					: ((ProjectStore.Unlisted) listing).said());
 		}
 		List<Item> items = new ArrayList<>();
 		for (ProjectStore.Entry entry : entries.entries()) {
@@ -743,7 +777,7 @@ public final class OpenProject {
 					}
 				}
 			}
-			if (!walker.take(new Folder(items, listed.problem()))) {
+			if (!walker.take(new Folder(items, listed.said()))) {
 				return false;
 			}
 		}
@@ -1924,7 +1958,7 @@ public final class OpenProject {
 				if (change instanceof ProjectStore.Refused failed) {
 					release(held, failed.refusal());
 					done.done(new Refused(failed.refusal(),
-							failed.reason()));
+							failed.said()));
 				} else {
 					if (from.getFolder().equals(to.getFolder())) {
 						worker.execute(() -> keepProject(from, to));
@@ -2005,7 +2039,7 @@ public final class OpenProject {
 	private static Moved naming(Moved moved, ProjectPath to) {
 		return moved instanceof Refused refused &&
 				refused.refusal() == ProjectStore.Refusal.EXISTS
-				? new Refused(refused.refusal(), refused.reason(), to)
+				? new Refused(refused.refusal(), refused.said(), to)
 				: moved;
 	}
 
@@ -2128,7 +2162,7 @@ public final class OpenProject {
 						});
 					}
 					done.done(new Refused(failed.refusal(),
-							failed.reason()));
+							failed.said()));
 				} else {
 					deleted(move, held, deletion.aside() == null ? null
 							: new Undo(path, deletion.aside(), shows, ran,
@@ -2155,7 +2189,7 @@ public final class OpenProject {
 	public void restore(Undo undo, Callback<Moved> done) {
 		texts.putBack(undo.aside(), new HashSet<>(records.keySet()), back -> {
 			if (back.change() instanceof ProjectStore.Refused refused) {
-				done.done(new Refused(refused.refusal(), refused.reason()));
+				done.done(new Refused(refused.refusal(), refused.said()));
 				return;
 			}
 			take(back.journals());

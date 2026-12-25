@@ -18,6 +18,8 @@ import com.google.android.material.snackbar.Snackbar;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.ShaderState;
 import de.markusfisch.android.shadereditor.opengl.ShaderStateFile;
@@ -365,7 +367,8 @@ public final class StateActions {
 						: Answer.saved(key, made[0]));
 			} else {
 				model.answer(Answer.failed(key,
-						((ProjectStore.Refused) change).reason()));
+						SaidWords.of(activity,
+								((ProjectStore.Refused) change).said())));
 			}
 		});
 	}
@@ -383,8 +386,8 @@ public final class StateActions {
 		if (!(listing instanceof ProjectStore.Entries entries)) {
 			return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 					listing instanceof ProjectStore.Unlisted unlisted
-							? unlisted.reason()
-							: "the folder is gone");
+							? unlisted.said()
+							: Said.of(Said.Kind.FOLDER_GONE));
 		}
 		List<String> names = new ArrayList<>();
 		for (ProjectStore.Entry entry : entries.entries()) {
@@ -506,7 +509,8 @@ public final class StateActions {
 							? activity.getString(R.string.nav_name_taken,
 									name(to))
 							: activity.getString(R.string.nav_cannot_rename,
-									name(file), refused.reason()));
+									name(file),
+									SaidWords.of(activity, refused.said())));
 					return;
 				}
 				done.accept(null);

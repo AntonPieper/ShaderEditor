@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.FileActions;
 import de.markusfisch.android.shadereditor.navigation.FileLine;
@@ -422,11 +423,11 @@ public final class ProjectFile implements OpenItem {
 	// For the file in the editor the bar above the code says what can be
 	// done.
 	@Nullable
-	private static String reason(@Nullable OpenProject.Outcome outcome) {
+	private String reason(@Nullable OpenProject.Outcome outcome) {
 		if (outcome instanceof OpenProject.Conflict conflict) {
-			return conflict.reason();
+			return SaidWords.of(context, conflict.said());
 		} else if (outcome instanceof OpenProject.Failed failed) {
-			return failed.reason();
+			return SaidWords.of(context, failed.said());
 		} else if (outcome instanceof OpenProject.Unreadable unreadable) {
 			return unreadable.reason();
 		}
