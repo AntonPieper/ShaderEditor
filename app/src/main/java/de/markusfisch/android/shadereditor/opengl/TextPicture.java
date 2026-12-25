@@ -13,24 +13,28 @@ import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.SourceText;
 
 // The picture of a text file that is an input, drawn with the phone's font:
-// a row of HIGH pixels for each line, from the bottom, then one with the
-// digits and the minus sign. Red is the distance to the edge of a letter,
-// half at the edge and more inside, SPREAD pixels to either side; green and
-// blue are how long the row's line is, in pixels. A line starts PAD pixels
-// from the left. lib/words reads it, and knows these numbers.
+// each line HIGH pixels high, side by side in shelves, and after the lines
+// the digits and the minus sign as one more. Red is the distance to the edge
+// of a letter, half at the edge and more inside, SPREAD pixels to either
+// side. A table in the first pixel rows says where they are: texel 0 has the
+// number of lines and the width of a digit's cell, then each entry has two,
+// the left end of its text and its bottom, then its length. All numbers are
+// two bytes. A line has PAD pixels free on both sides. lib words.glsl reads
+// it.
 final class TextPicture {
 	static final int HIGH = 64;
 	static final int PAD = 8;
 	static final int SPREAD = 8;
-	// What every GLES3 phone takes as the side of a texture, and half of
-	// what it takes as the height of one.
-	static final int MAX_LINES = 4096 / HIGH - 1;
 	static final int MAX_WIDE = 2048;
+	// What every GLES3 phone takes as the side of a texture.
+	static final int MAX_HIGH = 4096;
+	private static final int MIN_WIDE = 512;
 	private static final float SIZE = 48f;
 	private static final String DIGITS = "0123456789-";
 
@@ -42,16 +46,16 @@ final class TextPicture {
 	static DecodedImages.Image draw(
 			@NonNull ProjectPath path,
 			@NonNull byte[] bytes,
-			@NonNull java.util.Map<ProjectPath, String> problems) {
+			@NonNull Map<ProjectPath, String> problems) {
 		String text = SourceText.decode(bytes);
 		if (text == null) {
 			problems.put(path, path + " is not UTF-8 text");
 			return null;
 		}
 		List<String> lines = lines(text);
-		if (lines.size() > MAX_LINES) {
-			problems.put(path, path + " has " + lines.size() + " lines, a " +
-					"text can have " + MAX_LINES + " as an input");
+		// Two bytes of the table count them.
+		if (lines.size() > 0xffff) {
+			problems.put(path, tooMany(path, lines.size()));
 			return null;
 		}
 		var paint = new Paint(Paint.ANTI_ALIAS_FLAG |
@@ -60,54 +64,128 @@ final class TextPicture {
 		paint.setTextSize(SIZE);
 		paint.setColor(0xff000000);
 
-		var lengths = new int[lines.size() + 1];
-		int wide = 0;
-		for (int i = 0; i < lines.size(); ++i) {
-			lengths[i] = (int) Math.ceil(paint.measureText(lines.get(i)));
-			if (lengths[i] + 2 * PAD > MAX_WIDE) {
-				problems.put(path, "Line " + (i + 1) + " of " + path +
-						" is " + lengths[i] + " pixels long, a line can be " +
-						(MAX_WIDE - 2 * PAD) + " as an input; split it");
-				return null;
-			}
-			wide = Math.max(wide, lengths[i] + 2 * PAD);
-		}
 		// The digits stand in cells of one width, so a number needs no
-		// lengths of its own.
+		// entries of its own.
 		int digit = 0;
 		for (int i = 0; i < DIGITS.length(); ++i) {
 			digit = Math.max(digit, (int) Math.ceil(
 					paint.measureText(DIGITS, i, i + 1)));
 		}
-		lengths[lines.size()] = digit;
-		wide = Math.max(wide, DIGITS.length() * (digit + 2 * PAD));
+		int cell = digit + 2 * PAD;
 
-		var rgba = ByteBuffer.allocateDirect(wide * HIGH * lengths.length * 4)
+		// How long each entry is, and how much room it takes.
+		int count = lines.size() + 1;
+		var lengths = new int[count];
+		var rooms = new int[count];
+		long total = 0;
+		int widest = MIN_WIDE;
+		for (int i = 0; i < count; ++i) {
+			if (i < lines.size()) {
+				lengths[i] = (int) Math.ceil(paint.measureText(lines.get(i)));
+				rooms[i] = lengths[i] > 0 ? lengths[i] + 2 * PAD : 0;
+			} else {
+				lengths[i] = digit;
+				rooms[i] = DIGITS.length() * cell;
+			}
+			if (rooms[i] > MAX_WIDE) {
+				problems.put(path, "Line " + (i + 1) + " of " + path +
+						" is " + lengths[i] + " pixels long, a line can be " +
+						(MAX_WIDE - 2 * PAD) + " as an input; split it");
+				return null;
+			}
+			total += rooms[i];
+			// Not all of a huge file is measured.
+			if (total > (long) MAX_WIDE * (MAX_HIGH / HIGH)) {
+				problems.put(path, tooMany(path, lines.size()));
+				return null;
+			}
+			widest = Math.max(widest, rooms[i]);
+		}
+		// About as high as wide.
+		int wide = (int) Math.max(widest,
+				Math.min(MAX_WIDE, Math.sqrt((double) total * HIGH)));
+		var x = new int[count];
+		var shelf = new int[count];
+		int shelves = 1;
+		for (int i = 0, at = 0; i < count; ++i) {
+			if (at + rooms[i] > wide) {
+				++shelves;
+				at = 0;
+			}
+			x[i] = at;
+			shelf[i] = shelves - 1;
+			at += rooms[i];
+		}
+		int table = (1 + 2 * count + wide - 1) / wide;
+		long high = table + (long) shelves * HIGH;
+		if (high > MAX_HIGH) {
+			problems.put(path, tooMany(path, lines.size()));
+			return null;
+		}
+
+		var rgba = ByteBuffer.allocateDirect(wide * (int) high * 4)
 				.order(ByteOrder.nativeOrder());
-		var bitmap = Bitmap.createBitmap(wide, HIGH, Bitmap.Config.ALPHA_8);
+		put(rgba, 0, lines.size(), cell);
+		var bitmap = Bitmap.createBitmap(widest, HIGH, Bitmap.Config.ALPHA_8);
 		try {
 			var canvas = new Canvas(bitmap);
 			var metrics = paint.getFontMetrics();
 			float baseline = (HIGH - metrics.ascent - metrics.descent) / 2f;
 			var coverage = new byte[bitmap.getRowBytes() * HIGH];
-			for (int row = 0; row < lengths.length; ++row) {
+			for (int i = 0; i < count; ++i) {
+				int bottom = table + shelf[i] * HIGH;
+				put(rgba, 1 + 2 * i, x[i] + PAD, bottom);
+				put(rgba, 2 + 2 * i, lengths[i], 0);
+				if (rooms[i] == 0) {
+					continue;
+				}
 				bitmap.eraseColor(0);
-				if (row < lines.size()) {
-					canvas.drawText(lines.get(row), PAD, baseline, paint);
+				if (i < lines.size()) {
+					canvas.drawText(lines.get(i), PAD, baseline, paint);
 				} else {
-					for (int i = 0; i < DIGITS.length(); ++i) {
-						canvas.drawText(DIGITS, i, i + 1,
-								PAD + i * (digit + 2 * PAD), baseline, paint);
+					for (int d = 0; d < DIGITS.length(); ++d) {
+						canvas.drawText(DIGITS, d, d + 1, PAD + d * cell,
+								baseline, paint);
 					}
 				}
 				bitmap.copyPixelsToBuffer(ByteBuffer.wrap(coverage));
-				put(rgba, coverage, bitmap.getRowBytes(), wide, lengths[row]);
+				put(rgba, wide, x[i], bottom, rooms[i], distances(coverage,
+						bitmap.getRowBytes(), rooms[i], HIGH));
 			}
 		} finally {
 			bitmap.recycle();
 		}
-		rgba.flip();
-		return new DecodedImages.Image(wide, HIGH * lengths.length, rgba);
+		return new DecodedImages.Image(wide, (int) high, rgba);
+	}
+
+	// Two numbers into a texel of the table.
+	private static void put(ByteBuffer rgba, int texel, int first,
+			int second) {
+		int at = texel * 4;
+		rgba.put(at, (byte) (first >> 8));
+		rgba.put(at + 1, (byte) first);
+		rgba.put(at + 2, (byte) (second >> 8));
+		rgba.put(at + 3, (byte) second);
+	}
+
+	// The distances of one entry, its bottom first as textures have it.
+	private static void put(ByteBuffer rgba, int wide, int left, int bottom,
+			int room, float[] distances) {
+		for (int y = 0; y < HIGH; ++y) {
+			for (int x = 0; x < room; ++x) {
+				float value = 0.5f - distances[(HIGH - 1 - y) * room + x] /
+						(2 * SPREAD);
+				int at = ((bottom + y) * wide + left + x) * 4;
+				rgba.put(at, (byte) Math.round(255 * Math.max(0,
+						Math.min(1, value))));
+				rgba.put(at + 3, (byte) 255);
+			}
+		}
+	}
+
+	private static String tooMany(ProjectPath path, int lines) {
+		return path + " has " + lines + " lines, which do not fit into a " +
+				"picture of " + MAX_WIDE + "x" + MAX_HIGH + "; split the file";
 	}
 
 	// As an editor shows them, without the one behind a final line ending:
@@ -120,22 +198,6 @@ final class TextPicture {
 			lines.remove(lines.size() - 1);
 		}
 		return lines;
-	}
-
-	// One row, its bottom first as textures have it.
-	private static void put(ByteBuffer rgba, byte[] coverage, int stride,
-			int wide, int length) {
-		float[] distances = distances(coverage, stride, wide, HIGH);
-		for (int y = HIGH - 1; y >= 0; --y) {
-			for (int x = 0; x < wide; ++x) {
-				float value = 0.5f - distances[y * wide + x] / (2 * SPREAD);
-				rgba.put((byte) Math.round(255 * Math.max(0,
-						Math.min(1, value))));
-				rgba.put((byte) (length >> 8));
-				rgba.put((byte) length);
-				rgba.put((byte) 255);
-			}
-		}
 	}
 
 	// How far each pixel is from the edge of what coverage says is inked,

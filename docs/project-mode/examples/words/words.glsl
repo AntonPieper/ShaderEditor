@@ -10,29 +10,31 @@
 #ifndef LIB_WORDS_GLSL
 #define LIB_WORDS_GLSL
 
-// The app draws rows of 64 pixels, a line 8 pixels from the left, and the
-// distance to the edges of the letters up to 8 pixels.
+// The app draws each line 64 pixels high, the distance to the edges of its
+// letters up to 8 pixels, and a table of where the lines are in the first
+// pixel rows: texel 0 the number of lines and the width of a digit, then two
+// a line, the left end and bottom of its text, then its length. The digits
+// and the minus sign are one more line.
+ivec2 wordTexel(int i) {
+	vec4 c = floor(texelFetch(words, ivec2(i % textureSize(words, 0).x, i / textureSize(words, 0).x), 0) * 255.0 + 0.5);
+	return ivec2(c.r * 256.0 + c.g, c.b * 256.0 + c.a);
+}
 
-// The lines of the file; one more row holds the digits and the minus sign.
 int wordLines() {
-	return textureSize(words, 0).y / 64 - 1;
+	return wordTexel(0).x;
 }
 
-float rowLength(int row) {
-	vec2 c = texelFetch(words, ivec2(0, row * 64), 0).gb;
-	return dot(floor(c * 255.0 + 0.5), vec2(256.0, 1.0));
-}
-
-// Ink at the texel `at` of a row; `px` texels make a pixel of the screen.
-float rowInk(int row, vec2 at, float px) {
-	at.y = float(row * 64) + clamp(at.y, 0.5, 63.5);
+// Ink at `at` pixels from the left bottom of entry `i`; `px` of them make a pixel of the screen.
+float entryInk(int i, vec2 at, float px) {
+	vec2 from = vec2(wordTexel(1 + 2 * i));
+	at = from + vec2(at.x, clamp(at.y, 0.5, 63.5));
 	float far = (textureLod(words, at / vec2(textureSize(words, 0)), 0.0).r - 0.5) * 16.0;
 	return clamp(far / max(px, 0.001) + 0.5, 0.0, 1.0);
 }
 
 /// How long a line of the file is, in heights of a line.
 float wordWidth(int line) {
-	return line >= 0 && line < wordLines() ? rowLength(line) / 64.0 : 0.0;
+	return line >= 0 && line < wordLines() ? float(wordTexel(2 + 2 * line).x) / 64.0 : 0.0;
 }
 
 /// How much ink line `line` of the file has at `place`, 0 to 1.
@@ -41,7 +43,7 @@ float word(int line, vec2 place) {
 	float wide = wordWidth(line);
 	if (place.x < -0.1 || place.x > wide + 0.1 || place.y < 0.0 || place.y >= 1.0
 			|| wide <= 0.0) return 0.0;
-	return rowInk(line, place * 64.0 + vec2(8.0, 0.0), px);
+	return entryInk(line, place * 64.0, px);
 }
 
 // Glyphs of a number, the minus sign included.
@@ -53,13 +55,13 @@ int numberLength(int value) {
 
 /// How long a number is, in heights of a line.
 float numberWidth(int value) {
-	return float(numberLength(value)) * rowLength(wordLines()) / 64.0;
+	return float(numberLength(value) * (wordTexel(0).y - 16)) / 64.0;
 }
 
 /// How much ink the number has at `place`, 0 to 1.
 float number(int value, vec2 place) {
 	float px = fwidth(place.y) * 64.0;
-	float advance = rowLength(wordLines());
+	float advance = float(wordTexel(0).y - 16);
 	float x = place.x * 64.0;
 	int length = numberLength(value);
 	int at = int(floor(x / advance));
@@ -70,9 +72,8 @@ float number(int value, vec2 place) {
 		for (int i = at + 1; i < length; ++i) rest /= 10;
 		glyph = abs(rest - rest / 10 * 10);
 	}
-	vec2 texel = vec2(float(glyph) * (advance + 16.0) + 8.0 + x - float(at) * advance,
-			place.y * 64.0);
-	return rowInk(wordLines(), texel, px);
+	vec2 pixels = vec2(float(glyph) * (advance + 16.0) + x - float(at) * advance, place.y * 64.0);
+	return entryInk(wordLines(), pixels, px);
 }
 
 #endif
