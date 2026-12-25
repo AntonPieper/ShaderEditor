@@ -1,21 +1,21 @@
 examples/3D/Shadow box/main.frag 80d957f4d27f59ef
 examples/3D/Skybox/main.frag 97053b7ae040a8c8
-examples/3D/Still life/main.frag f9c0385963c65f8f
+examples/3D/Still life/main.frag 90c10b5e37d7a614
 examples/First steps/GLES 3/main.frag 125adcb94ab561a7
 examples/First steps/Loop/main.frag c442afac7f1d5c62
 examples/First steps/Plot/main.frag b53e654b4e325a4c
 examples/First steps/Shapes/main.frag 405bfc61c1e5454e
 examples/First steps/Texture/main.frag 4fb18540eb4aa458
 examples/First steps/Touch/main.frag 04b644389d78bf2a
-examples/Patterns/Blobs/main.frag 199869825c350456
-examples/Patterns/Julia/main.frag 150260e56cb58200
+examples/Patterns/Blobs/main.frag 1ad302aca855b2cf
+examples/Patterns/Julia/main.frag 3c55c8af77216ac0
 examples/Patterns/Swirl/main.frag dd809a4f873b5c10
-examples/Simulations/Electric Fade/main.frag 108e26370a56d473
-examples/Simulations/Game of Life/main.frag 6dc2120ef46d2372
-examples/Simulations/Sand/main.frag 9d49ac0fa2d0adcd
+examples/Simulations/Electric Fade/main.frag d4a52c8f76fb8f00
+examples/Simulations/Game of Life/main.frag 91535c867b240aad
+examples/Simulations/Sand/main.frag 6b82f425a27e7d1d
 examples/Touch & tilt/Back camera/main.frag a6f0c19e45f86fff
 examples/Touch & tilt/Battery/main.frag 75233b6fb0c10f6a
-examples/Touch & tilt/Bloom/main.frag f8f81de4413bc5d8
+examples/Touch & tilt/Bloom/main.frag 255252f64a722501
 examples/Touch & tilt/Clock/main.frag f7581b26beaad9f4
 examples/Touch & tilt/Compass/main.frag fc84642aa2dda817
 examples/Touch & tilt/Meters/main.frag 2d7b40966d341dcf
@@ -24,12 +24,12 @@ examples/Touch & tilt/Notifications/main.frag 89c89fd2b36e1c9b
 examples/Touch & tilt/Sound/main.frag a6847cc0c839d4d7
 examples/Touch & tilt/Tilt/main.frag 459a79f640e81403
 examples/Touch & tilt/Trails/main.frag d3148e59923f758d
-examples/Wallpapers/Contours/main.frag dfa1f203c34e8160
+examples/Wallpapers/Contours/main.frag 36a09b79535cd9c7
 examples/Wallpapers/Horizon/main.frag 219aa85421cb8820
-examples/Wallpapers/Ink/main.frag ad36ab14833476a9
-examples/Wallpapers/Night city/main.frag 212258e0fe8fe43a
-examples/Wallpapers/Rain/main.frag 84de3ac217a15e74
-examples/Wallpapers/Silk/main.frag 4a09faafe8d7ebe5
+examples/Wallpapers/Ink/main.frag e8a85ca7910ada19
+examples/Wallpapers/Night city/main.frag 48ffd0577ab00ac5
+examples/Wallpapers/Rain/main.frag 785875479318487f
+examples/Wallpapers/Silk/main.frag 4563fde669b8eb5b
 raw/default_shader.glsl@project 68e2326d24fcdb12
 raw/default_shader.glsl@database 87045818109a94f6
 examples/3D/Still life/eye.frag 4dbe9ec43f1f9075
