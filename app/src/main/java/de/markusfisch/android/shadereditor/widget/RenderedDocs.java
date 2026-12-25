@@ -304,7 +304,7 @@ final class RenderedDocs implements Document.Folds {
 		if (symbol != null) {
 			DocTags tags = new DocTags(lines, symbol);
 			List<String> missing = tags.missing();
-			more = !missing.isEmpty();
+			more = selection.isEmpty() && !missing.isEmpty();
 			if (words.isEmpty() && selection.isEmpty()) {
 				words = selection.equals(asked) &&
 						askedRevision == document.revision() ? missing

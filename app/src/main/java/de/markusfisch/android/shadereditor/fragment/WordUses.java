@@ -603,8 +603,7 @@ final class WordUses {
 			ticked.add(rows.get(i));
 		}
 		WordPlaces.Function in = listed.function();
-		if (in != null && !ticked.isEmpty() &&
-				isParameter(known, in, word)) {
+		if (in != null && renamesParameter(known, in, word, file, ticked)) {
 			// Its description goes with it.
 			List<Integer> named = FunctionDoc.named(texts.get(file),
 					in.from(), word);
@@ -628,15 +627,22 @@ final class WordUses {
 				connected);
 	}
 
-	private static boolean isParameter(@NonNull Knowledge known,
-			@NonNull WordPlaces.Function in, @NonNull String word) {
+	// Not a local of the same name.
+	private static boolean renamesParameter(@NonNull Knowledge known,
+			@NonNull WordPlaces.Function in, @NonNull String word,
+			@NonNull String file, @NonNull Set<WordPlaces.Place> ticked) {
+		int declared = -1;
 		for (Knowledge.Symbol symbol : known.symbols()) {
 			if (symbol.from() == in.from() && symbol.to() == in.to()) {
 				for (Knowledge.Symbol part : symbol.parts()) {
-					if (part.name().equals(word)) {
-						return true;
-					}
+					declared = part.name().equals(word) ? part.start()
+							: declared;
 				}
+			}
+		}
+		for (WordPlaces.Place place : ticked) {
+			if (place.start() == declared && place.file().equals(file)) {
+				return true;
 			}
 		}
 		return false;

@@ -494,7 +494,7 @@ public class TypingRowTest {
 		frame();
 		assertEquals(List.of(text(R.string.write_parameter),
 				text(R.string.write_bold), text(R.string.write_list),
-				text(R.string.write_link), text(R.string.write_code)),
+				text(R.string.write_code), text(R.string.write_link)),
 				commentKeys());
 		inComment(R.string.write_parameter).performClick();
 		settle();

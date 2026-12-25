@@ -1240,6 +1240,10 @@ public class WrittenDocsTest {
 		assertEquals(List.of(), told.words());
 		view.askTag();
 		assertEquals(List.of("p", "center", "return"), told.words());
+		assertTrue(told.hasMore());
+		int kreis = text().indexOf("Kreis");
+		document.select(kreis, kreis + 5);
+		assertFalse("none goes in the place of words", told.hasMore());
 		// Whatever comes next, the tools are back.
 		put("Ein Kr");
 		assertEquals(List.of(), told.words());

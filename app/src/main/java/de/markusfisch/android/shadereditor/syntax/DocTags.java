@@ -24,12 +24,16 @@ public final class DocTags {
 	private final List<DocEdit.Param> params;
 	private final List<String> names = new ArrayList<>();
 	private final boolean returns;
+	// Of a prototype that names not all, no name can be told to be wrong.
+	private boolean unnamed;
 
 	public DocTags(DocEdit lines, Knowledge.Symbol described) {
 		this.lines = lines;
 		params = lines.params();
 		for (Knowledge.Symbol part : described.parts()) {
-			if (!part.name().isEmpty()) {
+			if (part.name().isEmpty()) {
+				unnamed = true;
+			} else {
 				names.add(part.name());
 			}
 		}
@@ -41,11 +45,17 @@ public final class DocTags {
 	public List<DocEdit.Param> wrong() {
 		List<DocEdit.Param> wrong = new ArrayList<>();
 		for (DocEdit.Param param : params) {
-			if (!param.name().isEmpty() && !names.contains(param.name())) {
+			if (isWrong(param) && !param.name().isEmpty()) {
 				wrong.add(param);
 			}
 		}
 		return wrong;
+	}
+
+	// Also one that is still to be typed.
+	private boolean isWrong(DocEdit.Param param) {
+		return !names.contains(param.name()) &&
+				(!unnamed || param.name().isEmpty());
 	}
 
 	/** What is not described yet, in the order of the function. */
@@ -68,7 +78,7 @@ public final class DocTags {
 		DocEdit.Param param = at(caret);
 		if (param == null) {
 			return begun(caret) < 0 ? Collections.emptyList() : missing();
-		} else if (names.contains(param.name())) {
+		} else if (!isWrong(param)) {
 			return Collections.emptyList();
 		}
 		List<String> missing = missing();
@@ -88,7 +98,7 @@ public final class DocTags {
 	/** Puts name, of what is missing, where it belongs for caret. */
 	public DocEdit.Edit put(String name, int caret) {
 		DocEdit.Param param = at(caret);
-		if (param != null && !names.contains(param.name())) {
+		if (param != null && isWrong(param)) {
 			return lines.renamed(param, name);
 		}
 		String tag = name.equals(RETURN) ? "@return " : "@param " + name + " ";

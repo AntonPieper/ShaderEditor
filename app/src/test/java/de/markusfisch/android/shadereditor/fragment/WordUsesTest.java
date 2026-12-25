@@ -281,6 +281,33 @@ public class WordUsesTest {
 				"return t; }\n", document.text().toString());
 	}
 
+	// What the description says after r at behind of text is q.
+	private static String renamed(String text, String behind) {
+		Document document = new Document(Text.of(text));
+		int at = text.indexOf(behind) + behind.length();
+		WordUses.Found found = WordUses.one(document.text(), Analysis.of(
+				GlslSyntax.INSTANCE, document.text(), 0, null), at, "r",
+				null, null, UNIFORMS);
+		WordUses.write(document, new ArrayList<>(found.content().ticked()),
+				"r", "q", null);
+		return document.text().toString();
+	}
+
+	@Test
+	public void theDescriptionIsOfTheParameterAlone() {
+		String local = "/// @param r the r\nfloat f(float r) {\n" +
+				"\t{ float r = 1.; r += 2.; }\n\treturn r;\n}\n";
+		assertEquals(local.replace("float r = 1.; r +", "float q = 1.; q +"),
+				renamed(local, "{ float "));
+		String f = "float f(float r) { return r; }\n";
+		for (String above : new String[]{"/// @param r a\n///\n",
+				"/** @param r a */ ", "/**\n * @param r a\n */ "}) {
+			assertEquals(above.replace("r a", "q a") +
+							"float f(float q) { return q; }\n",
+					renamed(above + f, "f(float "));
+		}
+	}
+
 	static WordUses.Found one(String word, String before) {
 		Text text = Text.of(ONE);
 		return WordUses.one(text, Analysis.of(GlslSyntax.INSTANCE, text, 0,

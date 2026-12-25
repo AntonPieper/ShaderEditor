@@ -52,6 +52,12 @@ public class DocTagsTest {
 		assertEquals(List.of("x"), wrong("/** @param[in] x y */", DISC));
 		assertEquals(List.of("c"), wrong("/// @param c a\n/// @param b",
 				"#define SQ(a, b) a * b\n"));
+		assertEquals("all of a word", List.of("größe"),
+				wrong("/// @param größe die Größe", DISC));
+		assertEquals("a prototype need not name them", List.of(),
+				wrong("/// @param q a", "float f(vec2);"));
+		assertEquals("one without any has none", List.of("q"),
+				wrong("/// @param q a", "float f(void);"));
 		// Neither of code nor one that is still to be typed.
 		assertEquals(List.of(), wrong("/// ```\n/// @param r b\n/// ```\n" +
 				"/// @param\n/// Also @param x", DISC));
