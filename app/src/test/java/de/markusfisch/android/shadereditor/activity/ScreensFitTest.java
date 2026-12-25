@@ -898,11 +898,6 @@ public class ScreensFitTest {
 				cut = "a word broken";
 			}
 		}
-		// Not proven: the drawer's bar is being designed anew.
-		if ("a word broken".equals(cut) &&
-				view.getId() == R.id.navigation_open) {
-			cut = null;
-		}
 		if (view.getMaxLines() >= 0 && lines > view.getMaxLines()) {
 			cut = lines + " lines of " + view.getMaxLines();
 		} else if (view.getHeight() < text.getHeight() &&
