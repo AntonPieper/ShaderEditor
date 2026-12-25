@@ -4,6 +4,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
@@ -55,6 +57,10 @@ public final class Writing {
 	private final int index;
 	// Lets the file leave memory again.
 	private final Runnable release;
+	// An item without words at the end, as Enter leaves it for the next.
+	private static final Pattern EMPTY_ITEM = Pattern.compile(
+			"(?:^|\\n)[ \\t]*(?:[-*+]|\\d{1,9}[.)])[ \\t]+(?=\\s*$)");
+
 	// The file's state once this wrote it, or -1.
 	private int state = -1;
 
@@ -108,6 +114,14 @@ public final class Writing {
 				offset < 0 ? text.length() : offset);
 	}
 
+	/** Done: the item that got no words goes, unless it came with the text. */
+	void done() {
+		Matcher item = EMPTY_ITEM.matcher(markdown.text().toString());
+		if (item.find() && !EMPTY_ITEM.matcher(opened).find()) {
+			markdown.replace(item.start(), item.end(), Text.EMPTY);
+		}
+	}
+
 	/** Nothing more will be kept. */
 	void end() {
 		release.run();
@@ -130,6 +144,12 @@ public final class Writing {
 		if (file == null || now.equals(seen)) {
 			return Kept.NOTHING;
 		}
+		String typed = now;
+		// A README keeps the line end it had.
+		if (whole && opened.endsWith("\n") && !now.isEmpty() &&
+				!now.endsWith("\n")) {
+			now += "\n";
+		}
 		// The step made before goes, so that there is one.
 		String standingMade = standing;
 		String writtenMade = written;
@@ -151,7 +171,7 @@ public final class Writing {
 				: standing == null || find(text) != null;
 		if (now.equals(holds ? written : opened) ||
 				!holds && now.trim().isEmpty()) {
-			seen = now;
+			seen = typed;
 			// What was taken back is still to be saved.
 			return undone ? Kept.WRITTEN : Kept.NOTHING;
 		}
@@ -194,7 +214,7 @@ public final class Writing {
 			}
 			return Kept.NOTHING;
 		}
-		seen = now;
+		seen = typed;
 		standingBefore = standing;
 		startBefore = start;
 		writtenBefore = written;

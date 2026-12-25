@@ -432,7 +432,8 @@ public class WritingSheetTest {
 				written().text().length());
 		type("AGAIN");
 		done();
-		assertEquals(older + "\n" + written(older), file.text().toString());
+		assertEquals(older + "\n" + written(older) + "\n",
+				file.text().toString());
 	}
 
 	@Test
@@ -532,6 +533,41 @@ public class WritingSheetTest {
 				written().text().length(), Text.EMPTY);
 		done();
 		assertStored(before, "block.frag");
+	}
+
+	@Test
+	public void theEmptyItemEnterLeftGoesOnDone() throws IOException {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		type("- one");
+		enter();
+		done();
+		assertEquals("/// - one\n\n" + CODE, code());
+	}
+
+	@Test
+	public void theEmptyItemLeftInAReadmeGoesOnDone() throws IOException {
+		openReadme();
+		written().select(written().text().length(), written().text().length());
+		type("- one");
+		enter();
+		// Also where leaving the app had kept it.
+		leaveAndReturnAfterAChange();
+		done();
+		assertStored("# Rain\r\n\r\nA window at night.\r\n\r\n" +
+				"By somebody.\r\n- one\r\n", "Rain/README.md");
+	}
+
+	@Test
+	public void typingOnTheLastLineOfAReadmeKeepsItsLineEnd()
+			throws IOException {
+		openReadme();
+		written().select(written().text().length(), written().text().length());
+		type("More.");
+		done();
+		assertStored("# Rain\r\n\r\nA window at night.\r\n\r\n" +
+				"By somebody.\r\nMore.\r\n", "Rain/README.md");
 	}
 
 	// The sheet on the README, the caret before its first paragraph.
