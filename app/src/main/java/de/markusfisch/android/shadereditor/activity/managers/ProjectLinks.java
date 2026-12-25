@@ -54,6 +54,7 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.widget.DocsSheet;
@@ -835,7 +836,8 @@ final class ProjectLinks implements FileLinks {
 			open.load(path, ProjectStore.UNKNOWN, why -> {
 				if (why != null && problem[0] == null) {
 					problem[0] = context.getString(R.string.file_cannot_open,
-							path.toString(), why);
+							path.toString(),
+							SaidWords.of(context, why));
 				}
 				if (--waiting[0] == 0) {
 					done.done(problem[0]);

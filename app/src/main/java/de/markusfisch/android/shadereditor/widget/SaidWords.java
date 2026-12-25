@@ -5,6 +5,9 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.StringRes;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Said;
@@ -26,9 +29,11 @@ public final class SaidWords {
 
 	@NonNull
 	public static String of(@NonNull Context context, @NonNull Said said) {
-		return context.getString(id(said.kind()), said.then() == null
-				? said.values().toArray()
-				: new Object[]{of(context, said.then())});
+		List<Object> args = new ArrayList<>(said.values());
+		if (said.then() != null) {
+			args.add(of(context, said.then()));
+		}
+		return context.getString(id(said.kind()), args.toArray());
 	}
 
 	/** As {@link ProjectDiagnostic#toString}, in the reader's words. */
@@ -114,6 +119,34 @@ public final class SaidWords {
 			case LOST_FILE -> R.string.said_lost_file;
 			case OPEN_FOLDER_TO_LOAD -> R.string.said_open_folder_to_load;
 			case OPEN_FOLDER_TO_CHANGE -> R.string.said_open_folder_to_change;
+			case NOT_TEXT_NOW -> R.string.said_not_text_now;
+			case TOO_LARGE_NOW -> R.string.said_too_large_now;
+			case IS_GONE -> R.string.said_is_gone;
+			case NO_JOURNAL -> R.string.said_no_journal;
+			case NO_SYNC -> R.string.said_no_sync;
+			case NO_ANSWER -> R.string.said_no_answer;
+			case UNPROTECTED -> R.string.said_unprotected;
+			case MAY_BE_MISSING -> R.string.said_may_be_missing;
+			case NOT_RECOVERED_NOW -> R.string.said_not_recovered_now;
+			case UNSTORABLE -> R.string.said_unstorable;
+			case NOT_A_TEXT_FILE -> R.string.said_not_a_text_file;
+			case A_PICTURE -> R.string.said_a_picture;
+			case TOO_LARGE_HERE -> R.string.said_too_large_here;
+			case LARGER_THAN -> R.string.said_larger_than;
+			case FILE_NOT_FOUND -> R.string.said_file_not_found;
+			case NOT_READ -> R.string.said_not_read;
+			case NOT_READ_SAYS -> R.string.said_not_read_says;
+			case CANNOT_BE_READ -> R.string.said_cannot_be_read;
+			case CHANGED_AGAIN -> R.string.said_changed_again;
+			case NOT_KEPT_FIRST -> R.string.said_not_kept_first;
+			case NOT_RECOVERED -> R.string.said_not_recovered;
+			case TOO_LARGE_FOR_DEVICE -> R.string.said_too_large_for_device;
+			case NOT_READ_NOW -> R.string.said_not_read_now;
+			case HEADER_DAMAGED -> R.string.said_header_damaged;
+			case BELONGS_TO -> R.string.said_belongs_to;
+			case TEXT_DAMAGED -> R.string.said_text_damaged;
+			case TEXT_TOO_LARGE -> R.string.said_text_too_large;
+			case NOT_A_JOURNAL -> R.string.said_not_a_journal;
 			case REASON -> R.string.said_reason;
 		};
 	}

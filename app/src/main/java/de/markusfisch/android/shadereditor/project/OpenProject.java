@@ -163,10 +163,6 @@ public final class OpenProject {
 	// The stored file changed or vanished since the text was based on it.
 	// Nothing was written.
 	public record Conflict(Said said) implements Outcome {
-		public Conflict(String reason) {
-			this(Said.reason(reason));
-		}
-
 		public String reason() {
 			return said.english();
 		}
@@ -194,8 +190,11 @@ public final class OpenProject {
 
 	// Nothing was written, and the journal stays until dismiss, which gives
 	// it up only when it is damaged.
-	public record Unreadable(String reason, boolean damaged)
+	public record Unreadable(Said said, boolean damaged)
 			implements Outcome {
+		public String reason() {
+			return said.english();
+		}
 	}
 
 	public interface Moved {
@@ -298,10 +297,10 @@ public final class OpenProject {
 	private record State(Set<ProjectPath> unsaved, Set<ProjectPath> stuck,
 			Map<ProjectPath, String> conflicts,
 			ProjectPath running, List<Used> used,
-			List<ProjectDiagnostic> diagnostics, String unprotected,
+			List<ProjectDiagnostic> diagnostics, Said unprotected,
 			String unkept,
 			Map<ProjectPath, FileTexts.Found> found,
-			Map<ProjectPath, Runs> runs, Map<ProjectPath, String> unreadable,
+			Map<ProjectPath, Runs> runs, Map<ProjectPath, Said> unreadable,
 			int moves) {
 	}
 
@@ -314,7 +313,7 @@ public final class OpenProject {
 
 	private final Map<ProjectPath, Closed> left = new HashMap<>();
 	// The callbacks of the opens in flight, which later ones join.
-	private final Map<ProjectPath, List<Callback<String>>> opening =
+	private final Map<ProjectPath, List<Callback<Said>>> opening =
 			new HashMap<>();
 	// Opened or shown most recently last.
 	private final Set<ProjectPath> recent = new LinkedHashSet<>();
@@ -344,7 +343,7 @@ public final class OpenProject {
 	private final boolean fromElsewhere;
 	private final long budget;
 	private Runnable release;
-	private String unsynced;
+	private Said unsynced;
 	// Whether the journals could not all be read, so a file may have
 	// unsaved text that no record tells of.
 	private boolean unscanned;
@@ -870,7 +869,7 @@ public final class OpenProject {
 	 * one gone elsewhere without unsaved text is opened as any file that is
 	 * gone.
 	 */
-	public void load(ProjectPath path, long size, Callback<String> done) {
+	public void load(ProjectPath path, long size, Callback<Said> done) {
 		FileRecord kept = loaded(path);
 		if (kept != null) {
 			kept.whenIdle(() -> check(kept, new HashSet<>(), () -> {
@@ -883,7 +882,7 @@ public final class OpenProject {
 		opened(path, size, done);
 	}
 
-	private void opened(ProjectPath path, long size, Callback<String> done) {
+	private void opened(ProjectPath path, long size, Callback<Said> done) {
 		FileRecord present = loaded(path);
 		if (present != null) {
 			recent.remove(path);
@@ -896,7 +895,7 @@ public final class OpenProject {
 			});
 			return;
 		}
-		List<Callback<String>> joined = opening.get(path);
+		List<Callback<Said>> joined = opening.get(path);
 		if (joined != null) {
 			joined.add(done);
 			return;
@@ -1142,7 +1141,7 @@ public final class OpenProject {
 	public void flush(Runnable done) {
 		persist(true);
 		texts.sync(synced -> {
-			unsynced = synced ? null : "the journal cannot be synced";
+			unsynced = synced ? null : Said.of(Said.Kind.NO_SYNC);
 			changed();
 			done.run();
 		});
@@ -1153,16 +1152,15 @@ public final class OpenProject {
 	 * journals could not all be read: a file may then have unsaved text that
 	 * nothing shows, until {@link #refresh} could read them.
 	 */
-	public String unprotected() {
+	public Said unprotected() {
 		for (FileRecord record : records.values()) {
 			if (record.failure() != null) {
-				return "the unsaved text of " + record.path +
-						" is not protected: " + record.failure();
+				return Said.around(Said.Kind.UNPROTECTED, record.failure(),
+						record.path.toString());
 			}
 		}
 		return unsynced != null ? unsynced : unscanned
-				? "unsaved text may be missing: the journal cannot be " +
-						"read now"
+				? Said.of(Said.Kind.MAY_BE_MISSING)
 				: null;
 	}
 
@@ -1211,9 +1209,9 @@ public final class OpenProject {
 			// an undo.
 			record.whenIdle(() -> save(record, explicit, false, outcome -> {
 				boolean news = record.refuse(outcome instanceof Failed failed
-						? failed.reason()
+						? failed.said()
 						: outcome instanceof Unreadable unread
-								? unread.reason() : null);
+								? unread.said() : null);
 				if (outcome != null && (explicit || news)) {
 					outcomes.put(path, outcome);
 				}
@@ -1243,10 +1241,10 @@ public final class OpenProject {
 	}
 
 	// Only the files the user has not decided about yet.
-	public Map<ProjectPath, String> conflicts() {
-		Map<ProjectPath, String> conflicts = new HashMap<>();
+	public Map<ProjectPath, Said> conflicts() {
+		Map<ProjectPath, Said> conflicts = new HashMap<>();
 		for (FileRecord record : records.values()) {
-			String conflict = record.conflict();
+			Said conflict = record.conflict();
 			if (conflict != null) {
 				conflicts.put(record.path, conflict);
 			}
@@ -1255,7 +1253,7 @@ public final class OpenProject {
 	}
 
 	// What was found in its place is found(path).
-	public String conflict(ProjectPath path) {
+	public Said conflict(ProjectPath path) {
 		FileRecord record = records.get(path);
 		return record != null ? record.conflict() : null;
 	}
@@ -1351,12 +1349,12 @@ public final class OpenProject {
 	 * the text first, nothing is replaced. done gets null, or why the text
 	 * is as it was.
 	 */
-	public void reload(ProjectPath path, Callback<String> done) {
+	public void reload(ProjectPath path, Callback<Said> done) {
 		reload(path, false, null, done);
 	}
 
 	private void reload(ProjectPath path, boolean expect, String seen,
-			Callback<String> done) {
+			Callback<Said> done) {
 		FileRecord record = record(path);
 		if (record.document() == null && record.edited()) {
 			// The user consents to losing the unsaved text as the journal has it:
@@ -1397,7 +1395,7 @@ public final class OpenProject {
 
 	// done gets why a reload changed nothing, else null.
 	public void resolve(ProjectPath path, Choice choice, String seen,
-			Callback<String> done) {
+			Callback<Said> done) {
 		FileRecord record = records.get(path);
 		// Only what the user can have seen and can decide: a text at the
 		// revision named, or no file. Never a revision of what is no text,
@@ -1431,7 +1429,7 @@ public final class OpenProject {
 	 * edited, that journal is put aside before the new text is kept under
 	 * its name: undo leads to it once it can be read.
 	 */
-	public String unreadable(ProjectPath path) {
+	public Said unreadable(ProjectPath path) {
 		FileRecord record = records.get(path);
 		return record != null ? record.unreadable() : null;
 	}
@@ -1452,7 +1450,7 @@ public final class OpenProject {
 	 * and the file is opened again. done gets what {@link #load} tells;
 	 * nothing happens to a document that was edited since.
 	 */
-	public void reread(ProjectPath path, Callback<String> done) {
+	public void reread(ProjectPath path, Callback<Said> done) {
 		FileRecord record = records.get(path);
 		if (record == null || record.unreadable() == null ||
 				record.edited() || record.pending() != null) {
@@ -1804,9 +1802,10 @@ public final class OpenProject {
 				Edited current, OwnNumbers numbers,
 				ProjectStore destination) {
 			Text text = manifest == null ? texts.get(path) : null;
-			String unstorable = text != null ? FileTexts.unstorable(text) : null;
+			Said unstorable = text != null
+					? FileTexts.unstorable(text) : null;
 			if (unstorable != null) {
-				return unstorable;
+				return unstorable.english();
 			}
 			ProjectStore.Change change;
 			if (numbers.touches(path)) {
@@ -1832,7 +1831,7 @@ public final class OpenProject {
 		 */
 		public void reread(Collection<ProjectPath> copied, Runnable done) {
 			int[] waits = {1};
-			Callback<String> one = problem -> {
+			Callback<Said> one = problem -> {
 				if (--waits[0] == 0) {
 					done.run();
 				}
@@ -3509,7 +3508,7 @@ public final class OpenProject {
 		FileRecord.Request request = record.start(FileRecord.Kind.OPEN);
 		ProjectPath path = record.path;
 		texts.open(path, size, opened -> {
-			String problem = null;
+			Said problem = null;
 			if (opened instanceof FileTexts.Unopened unopened) {
 				problem = unopened.reason();
 			} else {
@@ -3522,7 +3521,7 @@ public final class OpenProject {
 					opened.unreadable() != null) {
 				record.unread(opened.unreadable(), opened.damaged());
 			}
-			List<Callback<String>> joined = opening.remove(path);
+			List<Callback<Said>> joined = opening.remove(path);
 			end(record, request);
 			changed();
 			// The document stays until everyone who asked for it was told.
@@ -3531,7 +3530,7 @@ public final class OpenProject {
 				++told.awaited;
 			}
 			if (joined != null) {
-				for (Callback<String> done : joined) {
+				for (Callback<Said> done : joined) {
 					done.done(problem);
 				}
 			}
@@ -3606,7 +3605,7 @@ public final class OpenProject {
 					} else if (save.outcome() instanceof Saved saved) {
 						record.adoptSaved(request, saved.revision());
 					} else if (save.outcome() instanceof Unreadable damage) {
-						record.unread(damage.reason(), damage.damaged());
+						record.unread(damage.said(), damage.damaged());
 					} else if (save.found() != null) {
 						record.observe(request, save.found().found(),
 								save.found().revision());
@@ -3650,7 +3649,8 @@ public final class OpenProject {
 								? new Created(saved.revision())
 								: save.outcome()));
 			} else if (record.found != FileTexts.Found.SAME) {
-				done.done(new Failed("it cannot be read"));
+				done.done(new Failed(
+						Said.of(Said.Kind.CANNOT_BE_READ)));
 			} else {
 				done.done(null);
 			}
@@ -3699,7 +3699,7 @@ public final class OpenProject {
 	// Only while its document is still asked at revision at; when expect,
 	// only if storage is still at seen.
 	private void reload(FileRecord record, Document asked, int at,
-			boolean expect, String seen, Callback<String> done) {
+			boolean expect, String seen, Callback<Said> done) {
 		FileRecord.Request request = record.start(FileRecord.Kind.RELOAD);
 		ProjectPath path = record.path;
 		// Unsaved text is held before it is replaced: its journal is written
@@ -3715,7 +3715,7 @@ public final class OpenProject {
 		texts.reload(path, held, expect, seen, reloaded -> {
 			FileTexts.Opening opening = reloaded.opening();
 			boolean took = false;
-			String problem = null;
+			Said problem = null;
 			if (records.get(path) != record) {
 				// Closed since.
 			} else if (opening instanceof FileTexts.Unopened unopened) {
@@ -3724,11 +3724,11 @@ public final class OpenProject {
 				record.observe(request, unopened.found(),
 						unopened.revision());
 			} else if (!(opening instanceof FileTexts.Opened opened)) {
-				problem = "it cannot be read";
+				problem = Said.of(Said.Kind.CANNOT_BE_READ);
 			} else if (expect && !Objects.equals(seen, opened.revision())) {
-				problem = "the file changed again";
+				problem = Said.of(Said.Kind.CHANGED_AGAIN);
 			} else if (typed && reloaded.aside() < 0) {
-				problem = "its unsaved text cannot be kept first";
+				problem = Said.of(Said.Kind.NOT_KEPT_FIRST);
 			} else {
 				// Typing that came after the request stays, with its journal.
 				took = asked == null && record.document() == null &&
@@ -4023,7 +4023,7 @@ public final class OpenProject {
 			}
 		}
 		Map<ProjectPath, Runs> runs = new HashMap<>();
-		Map<ProjectPath, String> unreadable = new HashMap<>();
+		Map<ProjectPath, Said> unreadable = new HashMap<>();
 		for (FileRecord record : records.values()) {
 			// A key does not change what is known until it is known.
 			if (record.document() != null && record.runs != Runs.UNKNOWN) {
@@ -4148,16 +4148,16 @@ public final class OpenProject {
 				// Not the stored text in its place: that is older than what the file
 				// is marked unsaved for.
 				if (recovered != null && recovered.text() == null) {
-					return new Failed(recovered.problem());
+					return new Failed(recovered.problem().english());
 				}
 				text = recovered != null ? recovered.text() : null;
 			}
 			if (text == null) {
 				return stored.read(path, limit);
 			}
-			String unstorable = exact ? FileTexts.unstorable(text) : null;
+			Said unstorable = exact ? FileTexts.unstorable(text) : null;
 			if (unstorable != null) {
-				return new Failed(unstorable);
+				return new Failed(unstorable.english());
 			}
 			return content(text, limit);
 		}
