@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For a sign of 48 dp. With a radius that fits in, Android draws it at the
+button; without one behind all that lies between the button and the next
+ground of a view around it, where neither a touch nor the focus is seen. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+	android:color="?attr/colorControlHighlight"
+	android:radius="20dp" />
