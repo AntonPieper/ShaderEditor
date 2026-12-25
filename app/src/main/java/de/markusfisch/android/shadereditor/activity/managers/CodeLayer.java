@@ -35,6 +35,7 @@ final class CodeLayer {
 	private final CodeSwitch control;
 	private final ViewGroup layout;
 	private final View statusbar;
+	private final View navbar;
 	private boolean shown = true;
 	// The sheet is in front of it.
 	private boolean under;
@@ -55,12 +56,14 @@ final class CodeLayer {
 	CodeLayer(@NonNull EditorFragment editorFragment,
 			@NonNull ShaderViewManager shaderViewManager,
 			@NonNull CodeSwitch control, @NonNull ViewGroup layout,
-			@NonNull View statusbar, @NonNull Consumer<Boolean> onCovers) {
+			@NonNull View statusbar, @NonNull View navbar,
+			@NonNull Consumer<Boolean> onCovers) {
 		this.editorFragment = editorFragment;
 		this.shaderViewManager = shaderViewManager;
 		this.control = control;
 		this.layout = layout;
 		this.statusbar = statusbar;
+		this.navbar = navbar;
 		this.onCovers = onCovers;
 	}
 
@@ -138,6 +141,9 @@ final class CodeLayer {
 	private void setThere(float there) {
 		this.there = there;
 		control.setLit(there);
+		// Not in the layout, and before Android 11 as high while Android's
+		// bar is away. Without a layout, which may be lost there.
+		navbar.setAlpha(there);
 		lay();
 		if (there == 0 && !shown) {
 			// It keeps its size, and measures the bar also after a turn.
