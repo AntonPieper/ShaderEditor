@@ -7,8 +7,8 @@ import androidx.annotation.Nullable;
 /**
  * One thing that can be done with what is open, as a list draws it: its
  * words, its sign, what it stands at now or null, whether it takes
- * something away, and what a tap does, null where it only tells something. What cannot be done is not in the
- * list.
+ * something away, and what a tap does, null where it only tells something.
+ * What cannot be done is not in the list.
  */
 public record Act(@NonNull CharSequence title, @DrawableRes int icon,
 		@Nullable CharSequence value, boolean danger,

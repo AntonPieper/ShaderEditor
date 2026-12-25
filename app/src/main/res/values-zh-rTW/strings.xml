@@ -498,6 +498,16 @@
 	<string name="nav_cannot_delete">無法刪除 %1$s：%2$s</string>
 	<string name="nav_chosen">已選取 %d 項</string>
 	<string name="nav_choose">選取</string>
+	<string name="nav_hide">隱藏</string>
+	<string name="nav_why_none">請先選取一個著色器</string>
+	<string name="nav_why_one">一次只能對一個使用</string>
+	<string name="nav_why_mixed">它們位於不同的位置</string>
+	<string name="nav_why_runs">只有著色器可以設為桌布</string>
+	<string name="nav_why_open">請先開啟它</string>
+	<string name="nav_why_own">只能移動或刪除自己的內容</string>
+	<string name="nav_why_read_only">無法變更此資料夾中的內容</string>
+	<string name="nav_why_stays">此檔案必須留在原處</string>
+	<string name="nav_why_not_kept">它不在這部裝置上</string>
 	<string name="nav_choose_end">結束選取</string>
 	<string name="nav_move_chosen">移動</string>
 	<string name="nav_reading_by_several">正在查詢哪些檔案使用這些檔案…</string>
@@ -506,6 +516,9 @@
 	<string name="nav_delete_folders">資料夾中的所有內容也會被刪除。</string>
 	<string name="delete_has_wallpaper">其中之一是你的桌布。主畫面仍會繼續顯示它。</string>
 	<string name="nav_moves_not_undone">無法復原移動：%1$s 之後已被變更</string>
+	<string name="nav_moves_gone">無法復原移動：%1$s 已不存在</string>
+	<string name="nav_moves_taken">無法復原移動：現在已有另一個 %1$s</string>
+	<string name="nav_moving">正在移動…</string>
 	<string name="nav_moved_libraries_several">%1$s 已移至 %2$s。其中的 &lt;…> 行現在指向那個專案的函式庫</string>
 	<string name="nav_copies_saved">已儲存副本：%d</string>
 	<plurals name="nav_items">

@@ -29,6 +29,9 @@ final class MovingFiles {
 	/** One action, whose Undo in any of the files changed takes back all. */
 	private static final class Moves implements Document.Link {
 		final List<RenameReferences.Rename> done = new ArrayList<>();
+		// Those chosen that moved, as they were called: fewer than chosen
+		// where one went, and two for one rename of X.frag and X.vert.
+		final List<ProjectPath> moved = new ArrayList<>();
 	}
 
 	/** Several moves under way to the folder of level, called name. */
@@ -102,6 +105,7 @@ final class MovingFiles {
 				if (chooser.shows(level)) {
 					// Until Undo is gone, which needs the documents changed.
 					holds.hold(project);
+					chooser.setBusy(activity.getString(R.string.nav_moving));
 					run(new Job(key, project, paths, asked.told, level, name,
 							chooser, new Moves()), 0);
 				}
@@ -169,10 +173,10 @@ final class MovingFiles {
 				run(job, i + 1);
 				return;
 			}
-			takeBack(job.moves.done, stuck -> {
+			takeBack(job.moves.done, (stuck, at) -> {
 				changed(job.key, job.moves.done);
 				holds.release(project);
-				if (stuck == null &&
+				if (stuck == null && job.chooser.shows(job.level) &&
 						refused.refusal() == ProjectStore.Refusal.EXISTS) {
 					job.chooser.refuse(activity.getString(
 							R.string.nav_name_taken, FolderActions.taken(
@@ -180,8 +184,9 @@ final class MovingFiles {
 					return;
 				}
 				job.chooser.dismiss();
-				actions.answered(job.key, was, stuck != null ? stuck
-						: refused, R.string.nav_cannot_move);
+				actions.answered(job.key, at != null ? at : was,
+						stuck != null ? stuck : refused,
+						R.string.nav_cannot_move);
 			});
 		}));
 	}
@@ -199,10 +204,15 @@ final class MovingFiles {
 			holds.release(job.project);
 			return;
 		}
-		int count = job.paths.size();
+		List<ProjectPath> moved = job.moves.moved;
+		for (ProjectPath path : job.paths) {
+			if (!job.now(path).equals(path)) {
+				moved.add(path);
+			}
+		}
 		String said = activity.getString(!otherLibraries ? R.string.nav_moved
-				: count > 1 ? R.string.nav_moved_libraries_several
-				: R.string.nav_moved_libraries, actions.name(job.paths),
+				: moved.size() > 1 ? R.string.nav_moved_libraries_several
+				: R.string.nav_moved_libraries, actions.name(moved),
 				job.name);
 		for (OpenProject.Readers told : job.told) {
 			if (told.givenUp()) {
@@ -210,7 +220,7 @@ final class MovingFiles {
 				break;
 			}
 		}
-		host.tell(said, () -> undo(done), () -> holds.release(job.project));
+		host.tell(said, () -> undo(done, moved), () -> holds.release(job.project));
 	}
 
 	private void changed(@NonNull String key,
@@ -231,13 +241,15 @@ final class MovingFiles {
 	 */
 	void undo(@NonNull Document.Link link) {
 		if (link instanceof Moves moves) {
-			undo(moves.done);
+			undo(moves.done, moves.moved);
 		} else if (link instanceof RenameReferences.Rename rename) {
-			undo(List.of(rename));
+			undo(List.of(rename), List.of(rename.from));
 		}
 	}
 
-	private void undo(@NonNull List<RenameReferences.Rename> renames) {
+	// moved: what is told to be back.
+	private void undo(@NonNull List<RenameReferences.Rename> renames,
+			@NonNull List<ProjectPath> moved) {
 		RenameReferences.Rename first = renames.get(0);
 		// The one taken back last.
 		if (first.taking) {
@@ -259,23 +271,19 @@ final class MovingFiles {
 		OpenProject project = first.project;
 		holds.hold(project);
 		first.taking = true;
-		TakenBack told = stuck -> {
+		TakenBack told = (stuck, at) -> {
 			first.taking = false;
 			if (stuck == null) {
-				List<ProjectPath> back = new ArrayList<>();
-				for (RenameReferences.Rename rename : renames) {
-					back.add(rename.from);
-				}
 				host.tell(activity.getString(moves
 								? R.string.nav_moved_back
 								: R.string.rename_undone,
-						actions.name(back)));
+						actions.name(moved)));
 				changed(first.key, renames);
 			} else {
 				if (several) {
 					changed(first.key, renames);
 				}
-				actions.answered(first.key, first.to, stuck, moves
+				actions.answered(first.key, at, stuck, moves
 						? R.string.nav_cannot_move
 						: R.string.nav_cannot_rename);
 			}
@@ -285,27 +293,51 @@ final class MovingFiles {
 			takeBack(renames, told);
 			return;
 		}
-		// Before the first goes back: a name taken since stops them all.
+		// Before the first goes back: one that went since, or a name taken
+		// since, stops them all.
 		holds.projects().change(first.key, store -> {
 			for (RenameReferences.Rename rename : renames) {
-				if (store.exists(rename.from)) {
-					return new ProjectStore.Refused(
-							ProjectStore.Refusal.EXISTS,
-							"there is already a " + rename.from);
+				ProjectStore.Refused refused = inTheWay(store, rename.to,
+						rename.from);
+				if (refused == null && rename.beside != null) {
+					refused = inTheWay(store, rename.besideTo, rename.beside);
+				}
+				if (refused != null) {
+					return refused;
 				}
 			}
 			return new ProjectStore.Done(null);
 		}, change -> {
 			if (change instanceof ProjectStore.Refused refused) {
-				told.done(new OpenProject.Refused(refused.refusal(),
-						refused.reason(), null));
+				first.taking = false;
+				host.tell(activity.getString(refused.refusal() ==
+								ProjectStore.Refusal.ABSENT
+								? R.string.nav_moves_gone
+								: R.string.nav_moves_taken,
+						refused.reason()));
+				changed(first.key, renames);
+				holds.release(project);
 			} else {
 				takeBack(renames, told);
 			}
 		});
 	}
 
-	// The last first; done gets null, or why one could not go back.
+	// Why what is at now cannot go back to was, with the file as the reason;
+	// or null.
+	@Nullable
+	private static ProjectStore.Refused inTheWay(@NonNull ProjectStore store,
+			@NonNull ProjectPath now, @NonNull ProjectPath was) {
+		return !store.exists(now)
+				? new ProjectStore.Refused(ProjectStore.Refusal.ABSENT,
+						now.toString())
+				: store.exists(was)
+				? new ProjectStore.Refused(ProjectStore.Refusal.EXISTS,
+						was.toString())
+				: null;
+	}
+
+	// The last first; done gets null, or why one could not go back and which.
 	private void takeBack(@NonNull List<RenameReferences.Rename> renames,
 			@NonNull TakenBack done) {
 		takeBack(renames, renames.size() - 1, done);
@@ -314,14 +346,14 @@ final class MovingFiles {
 	private void takeBack(@NonNull List<RenameReferences.Rename> renames,
 			int i, @NonNull TakenBack done) {
 		if (i < 0) {
-			done.done(null);
+			done.done(null, null);
 			return;
 		}
 		RenameReferences.Rename rename = renames.get(i);
 		ProjectPath running = rename.project.running();
 		RenameReferences.takeBack(rename, moved -> {
 			if (moved instanceof OpenProject.Refused refused) {
-				done.done(refused);
+				done.done(refused, rename.to);
 				return;
 			}
 			FolderActions.follow(rename.project, running, rename.to,
@@ -331,6 +363,7 @@ final class MovingFiles {
 	}
 
 	private interface TakenBack {
-		void done(@Nullable OpenProject.Refused stuck);
+		void done(@Nullable OpenProject.Refused stuck,
+				@Nullable ProjectPath at);
 	}
 }

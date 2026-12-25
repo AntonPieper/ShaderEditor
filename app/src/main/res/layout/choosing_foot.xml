@@ -69,6 +69,18 @@
 		app:iconTint="?attr/colorOnSecondaryContainer" />
 
 	<com.google.android.material.button.MaterialButton
+		android:id="@+id/choosing_hide"
+		style="@style/Widget.ShaderEditor.Button.Choosing"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:text="@string/nav_hide"
+		android:visibility="gone"
+		android:textColor="?attr/colorOnSecondaryContainer"
+		app:backgroundTint="@color/choosing_tonal"
+		app:icon="@drawable/ic_hide"
+		app:iconTint="?attr/colorOnSecondaryContainer" />
+
+	<com.google.android.material.button.MaterialButton
 		android:id="@+id/choosing_delete"
 		style="@style/Widget.ShaderEditor.Button.Choosing"
 		android:layout_width="wrap_content"

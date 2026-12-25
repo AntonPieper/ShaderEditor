@@ -528,6 +528,16 @@
 	<string name="nav_cannot_delete">%1$s lässt sich nicht löschen: %2$s</string>
 	<string name="nav_chosen">%d ausgewählt</string>
 	<string name="nav_choose">Auswählen</string>
+	<string name="nav_hide">Ausblenden</string>
+	<string name="nav_why_none">Erst einen Shader auswählen</string>
+	<string name="nav_why_one">Geht nur für einen auf einmal</string>
+	<string name="nav_why_mixed">Diese liegen an verschiedenen Orten</string>
+	<string name="nav_why_runs">Nur ein Shader kann Hintergrundbild sein</string>
+	<string name="nav_why_open">Erst öffnen</string>
+	<string name="nav_why_own">Nur eigene lassen sich verschieben oder löschen</string>
+	<string name="nav_why_read_only">In diesem Ordner lässt sich nichts ändern</string>
+	<string name="nav_why_stays">Diese Datei muss hier bleiben</string>
+	<string name="nav_why_not_kept">Er ist nicht auf diesem Gerät</string>
 	<string name="nav_choose_end">Auswahl beenden</string>
 	<string name="nav_move_chosen">Verschieben</string>
 	<string name="nav_reading_by_several">Es wird gesucht, welche Dateien diese verwenden…</string>
@@ -536,6 +546,9 @@
 	<string name="nav_delete_folders">Der ganze Inhalt der Ordner wird mitgelöscht.</string>
 	<string name="delete_has_wallpaper">Eines davon ist dein Hintergrundbild. Der Startbildschirm zeigt es weiter.</string>
 	<string name="nav_moves_not_undone">Verschieben nicht rückgängig gemacht: %1$s wurde seither geändert</string>
+	<string name="nav_moves_gone">Verschieben nicht rückgängig gemacht: %1$s gibt es nicht mehr</string>
+	<string name="nav_moves_taken">Verschieben nicht rückgängig gemacht: Es gibt jetzt ein anderes %1$s</string>
+	<string name="nav_moving">Wird verschoben…</string>
 	<string name="nav_moved_libraries_several">%1$s nach %2$s verschoben. Ihre &lt;…>-Zeilen meinen jetzt die Bibliotheken jenes Projekts</string>
 	<string name="nav_copies_saved">Kopien gespeichert: %d</string>
 	<plurals name="nav_items">

@@ -542,7 +542,7 @@
 	<string name="nav_read_by_unknown">Папка слишком большая, чтобы узнать, какие файлы используют этот</string>
 	<string name="nav_cannot_rename">Не удалось переименовать %1$s: %2$s</string>
 	<string name="nav_cannot_move">Не удалось переместить %1$s: %2$s</string>
-	<string name="nav_moved">%1$s перемещено в %2$s</string>
+	<string name="nav_moved">Перемещено в %2$s: %1$s</string>
 	<string name="nav_moved_libraries">Файл %1$s перемещён в %2$s. Его строки &lt;…> теперь указывают на библиотеки того проекта</string>
 	<string name="nav_manifest_names">Теперь shader-project.json указывает, что запускается %1$s.</string>
 	<string name="nav_moved_back">%1$s возвращено на место</string>
@@ -550,6 +550,16 @@
 	<string name="nav_cannot_delete">Не удалось удалить %1$s: %2$s</string>
 	<string name="nav_chosen">Выбрано: %d</string>
 	<string name="nav_choose">Выбрать</string>
+	<string name="nav_hide">Скрыть</string>
+	<string name="nav_why_none">Сначала выберите шейдер</string>
+	<string name="nav_why_one">Только для одного за раз</string>
+	<string name="nav_why_mixed">Они лежат в разных местах</string>
+	<string name="nav_why_runs">Обоями может быть только шейдер</string>
+	<string name="nav_why_open">Сначала откройте его</string>
+	<string name="nav_why_own">Перемещать и удалять можно только свои</string>
+	<string name="nav_why_read_only">В этой папке ничего нельзя изменить</string>
+	<string name="nav_why_stays">Этот файл должен остаться на месте</string>
+	<string name="nav_why_not_kept">Его нет на этом устройстве</string>
 	<string name="nav_choose_end">Завершить выбор</string>
 	<string name="nav_move_chosen">Переместить</string>
 	<string name="nav_reading_by_several">Выясняется, какие файлы используют эти…</string>
@@ -558,7 +568,10 @@
 	<string name="nav_delete_folders">Всё, что в папках, тоже будет удалено.</string>
 	<string name="delete_has_wallpaper">Среди них ваши обои. Главный экран продолжает их показывать.</string>
 	<string name="nav_moves_not_undone">Перемещение не отменено: %1$s с тех пор изменился</string>
-	<string name="nav_moved_libraries_several">%1$s перемещено в %2$s. Их строки &lt;…> теперь указывают на библиотеки того проекта</string>
+	<string name="nav_moves_gone">Перемещение не отменено: %1$s больше нет</string>
+	<string name="nav_moves_taken">Перемещение не отменено: теперь есть другой %1$s</string>
+	<string name="nav_moving">Перемещение…</string>
+	<string name="nav_moved_libraries_several">Перемещено в %2$s: %1$s. Их строки &lt;…> теперь указывают на библиотеки того проекта</string>
 	<string name="nav_copies_saved">Сохранено копий: %d</string>
 	<plurals name="nav_items">
 		<item quantity="one">%d элемент</item>
@@ -566,7 +579,7 @@
 		<item quantity="many">%d элементов</item>
 		<item quantity="other">%d элемента</item>
 	</plurals>
-	<string name="nav_deleted">%1$s удалено</string>
+	<string name="nav_deleted">Удалено: %1$s</string>
 	<string name="nav_not_put_back">%1$s не возвращено: %2$s</string>
 	<string name="nav_remove_title">Убрать %s из списка?</string>
 	<string name="nav_remove">Убрать</string>
@@ -1086,7 +1099,7 @@
 	<string name="controls_kept">%1$s на этом телефоне так и останется. Копия, которой вы поделитесь, будет выглядеть так же.</string>
 	<string name="about_licence">лицензия %s</string>
 	<string name="about_licence_other">своя лицензия</string>
-	<string name="about_like">Нравится или комментарий</string>
+	<string name="about_like">Оценить или прокомментировать</string>
 	<string name="about_report">Пожаловаться на шейдер %s через GitHub</string>
 	<string name="about_hide">Скрыть %s</string>
 	<string name="about_hide_author">Скрыть всё от %s</string>

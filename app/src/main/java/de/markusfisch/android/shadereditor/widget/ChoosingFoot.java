@@ -3,11 +3,13 @@ package de.markusfisch.android.shadereditor.widget;
 import android.content.Context;
 import android.util.AttributeSet;
 import android.util.TypedValue;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 
 import com.google.android.material.button.MaterialButton;
 
@@ -18,7 +20,8 @@ import java.util.List;
  * What can be done with the shaders chosen: two large buttons over the
  * smaller ones, the last of which, that deletes, stands apart. Where that
  * is too high all are in one line, and where the words are too large for
- * it two by two. No word is ever cut.
+ * it two by two. No word is ever cut. One that does nothing now is dimmed and
+ * says why, to a tap and to a screen reader.
  */
 public final class ChoosingFoot extends ViewGroup {
 	private enum Way {LINE, LARGE, PAIRS}
@@ -37,6 +40,10 @@ public final class ChoosingFoot extends ViewGroup {
 	private float textSize;
 	private float smaller;
 	private Way way;
+	private Consumer<CharSequence> tell;
+	// The dimmed one under the finger, or null.
+	@Nullable
+	private View asked;
 
 	public ChoosingFoot(@NonNull Context context,
 			@Nullable AttributeSet attrs) {
@@ -53,11 +60,47 @@ public final class ChoosingFoot extends ViewGroup {
 		textSize = button(0).getTextSize();
 	}
 
-	/** Take whether each of the buttons, by its place, does something. */
-	public void setEnabled(int at, boolean enabled) {
-		View button = getChildAt(at);
-		button.setEnabled(enabled);
-		button.setAlpha(enabled ? 1 : .38f);
+	/** Takes what is told why the dimmed one that is tapped does nothing. */
+	public void setTell(@NonNull Consumer<CharSequence> tell) {
+		this.tell = tell;
+	}
+
+	/** Take why the button at a place does nothing now, or null. */
+	public void setWhy(int at, @Nullable String why) {
+		MaterialButton button = button(at);
+		button.setEnabled(why == null);
+		button.setAlpha(why == null ? 1 : .38f);
+		button.setTag(why);
+		// "Disabled" is added by who reads it out.
+		button.setContentDescription(why == null ? null
+				: button.getText() + ". " + why);
+	}
+
+	// A disabled button takes the finger and does nothing with it.
+	@Override
+	public boolean onInterceptTouchEvent(@NonNull MotionEvent event) {
+		if (event.getActionMasked() != MotionEvent.ACTION_DOWN) {
+			return false;
+		}
+		asked = null;
+		for (View button : shown()) {
+			if (!button.isEnabled() && event.getX() >= button.getLeft() &&
+					event.getX() < button.getRight() &&
+					event.getY() >= button.getTop() &&
+					event.getY() < button.getBottom()) {
+				asked = button;
+			}
+		}
+		return asked != null;
+	}
+
+	@Override
+	public boolean performClick() {
+		if (asked != null && tell != null) {
+			tell.accept((CharSequence) asked.getTag());
+		}
+		asked = null;
+		return super.performClick();
 	}
 
 	private MaterialButton button(int at) {
@@ -81,6 +124,7 @@ public final class ChoosingFoot extends ViewGroup {
 		int within = width - getPaddingLeft() - getPaddingRight();
 		List<MaterialButton> shown = shown();
 		float small = SMALL;
+		float before = smaller;
 		Way fits = low && fitUnder(shown, within, small) ? Way.LINE : null;
 		for (; fits == null && small >= LEAST; small -= .02f) {
 			fits = fitUnder(shown.subList(LARGE, shown.size()), within, small)
@@ -89,7 +133,7 @@ public final class ChoosingFoot extends ViewGroup {
 			smaller = small;
 		}
 		fits = fits != null ? fits : Way.PAIRS;
-		if (fits != way) {
+		if (fits != way || way == Way.LARGE && smaller != before) {
 			way = fits;
 			for (int i = 0; i < getChildCount(); ++i) {
 				boolean under = way == Way.LINE ||
@@ -119,6 +163,14 @@ public final class ChoosingFoot extends ViewGroup {
 			for (MaterialButton button : shown) {
 				button.setTextSize(TypedValue.COMPLEX_UNIT_PX,
 						textSize / needs);
+			}
+		}
+		// Material puts the icon in its place only once a button was laid out,
+		// too late for its word: those not there are laid out as well, so
+		// that they are right when they come.
+		for (int i = 0; i < getChildCount(); ++i) {
+			if (button(i).getVisibility() == GONE) {
+				measureChild(button(i), widthSpec, heightSpec);
 			}
 		}
 		int height = getPaddingTop() + getPaddingBottom();
@@ -234,6 +286,13 @@ public final class ChoosingFoot extends ViewGroup {
 				at += width;
 			}
 			top += row.get(0).getMeasuredHeight() + gap;
+		}
+		for (int i = 0; i < getChildCount(); ++i) {
+			View button = getChildAt(i);
+			if (button.getVisibility() == GONE) {
+				button.layout(0, 0, button.getMeasuredWidth(),
+						button.getMeasuredHeight());
+			}
 		}
 	}
 

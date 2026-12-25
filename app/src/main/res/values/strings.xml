@@ -531,6 +531,16 @@
 	<string name="nav_cannot_delete">%1$s cannot be deleted: %2$s</string>
 	<string name="nav_chosen">%d chosen</string>
 	<string name="nav_choose">Choose</string>
+	<string name="nav_hide">Hide</string>
+	<string name="nav_why_none">Mark a shader first</string>
+	<string name="nav_why_one">Only for one at a time</string>
+	<string name="nav_why_mixed">These lie in different places</string>
+	<string name="nav_why_runs">Only a shader can be the wallpaper</string>
+	<string name="nav_why_open">Open it first</string>
+	<string name="nav_why_own">Only your own can be moved or deleted</string>
+	<string name="nav_why_read_only">Nothing can be changed in this folder</string>
+	<string name="nav_why_stays">This file has to stay where it is</string>
+	<string name="nav_why_not_kept">It is not on this phone</string>
 	<string name="nav_choose_end">Stop choosing</string>
 	<string name="nav_move_chosen">Move</string>
 	<string name="nav_git_hub" translatable="false">GitHub</string>
@@ -540,6 +550,9 @@
 	<string name="nav_delete_folders">Everything in the folders is deleted too.</string>
 	<string name="delete_has_wallpaper">One of them is your wallpaper. The home screen keeps showing it.</string>
 	<string name="nav_moves_not_undone">The move is not undone: %1$s was changed since</string>
+	<string name="nav_moves_gone">The move is not undone: %1$s is gone</string>
+	<string name="nav_moves_taken">The move is not undone: there is another %1$s now</string>
+	<string name="nav_moving">Moving…</string>
 	<string name="nav_moved_libraries_several">%1$s moved to %2$s. Their &lt;…> lines now mean that project\'s libraries</string>
 	<string name="nav_copies_saved">Copies saved: %d</string>
 	<plurals name="nav_items">

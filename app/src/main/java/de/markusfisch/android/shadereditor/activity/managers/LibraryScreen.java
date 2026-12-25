@@ -2172,6 +2172,14 @@ public final class LibraryScreen implements ShaderScreen {
 						navigationManager.goToPreferences();
 					}
 
+					// Of what is seen, as the snackbar's.
+					@Override
+					public void onSaveCopyOfOpen() {
+						if (open instanceof ProjectFile file) {
+							file.saveCopy();
+						}
+					}
+
 					@Override
 					public void onWhole(@NonNull OpenItem.Action action,
 							@NonNull Projects.Whole whole) {

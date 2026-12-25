@@ -7,6 +7,7 @@ import android.widget.PopupMenu;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.util.Consumer;
 import androidx.lifecycle.ViewModel;
@@ -24,6 +25,7 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
+import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.navigation.Chosen;
 import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Finding;
@@ -45,7 +47,7 @@ import de.markusfisch.android.shadereditor.widget.SheetPage;
 /**
  * Chooses shaders, folders and files in the list of all shaders, and does
  * with all of them what the buttons at its foot say. Those that do nothing
- * with what is chosen stand dimmed in their places. A turn keeps what is
+ * with what is chosen stand dimmed in their places and say why. A turn keeps what is
  * chosen, the end of the process does not. Main thread only.
  */
 final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
@@ -67,7 +69,14 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		/** Take the shaders the site knows by ids off the phone. */
 		void removeKept(@NonNull List<String> ids);
 
-		void tell(@NonNull String message);
+		/** Whether entry, of somebody else or an example, is open. */
+		boolean isOpen(@NonNull Chosen.Entry entry);
+
+		/** Save a copy of what is open as it is in the editor now. */
+		void copyOpen();
+
+		/** Tell message, with Undo where undo is not null. */
+		void tell(@NonNull String message, @Nullable Runnable undo);
 	}
 
 	/** What a turn keeps. */
@@ -87,7 +96,8 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	private static final int COPY = 2;
 	private static final int MOVE = 3;
 	private static final int GIT_HUB = 4;
-	private static final int DELETE = 5;
+	private static final int HIDE = 5;
+	private static final int DELETE = 6;
 
 	private final AppCompatActivity activity;
 	private final SheetPage page;
@@ -145,8 +155,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 			int button = i;
 			foot.getChildAt(i).setOnClickListener(v -> act(button));
 		}
-		foot.getChildAt(GIT_HUB).setVisibility(git != null
-				? View.VISIBLE : View.GONE);
+		foot.setTell(why -> host.tell(why.toString(), null));
 		browser.setChoice(this);
 		panel.strip().setChoice(this);
 		if (state.on) {
@@ -310,31 +319,54 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 				? View.VISIBLE : View.GONE);
 		boolean places = count > 0;
 		boolean kept = count > 0;
-		boolean own = chosen.key() != null;
+		boolean together = chosen.key() != null;
+		boolean own = together;
 		boolean moves = own;
 		boolean foreign = count > 0;
+		boolean others = count > 0;
 		for (Chosen.Entry entry : chosen.all()) {
 			Can can = can(entry);
 			places &= entry.isPlace();
+			others &= entry.isOther();
 			kept &= entry.isOther() && entry.kept();
 			own &= can.write;
 			moves &= can.move;
 			foreign &= isForeign(entry);
 		}
-		foot.setEnabled(WALLPAPER, one != null && one.runs() != null);
-		foot.setEnabled(SHARE, one != null ? !one.isPlace() || one.folder()
-				: chosen.key() != null);
-		foot.setEnabled(COPY, own || foreign);
-		foot.setEnabled(MOVE, moves);
-		foot.setEnabled(GIT_HUB, gitMenu() != null);
-		foot.setEnabled(DELETE, own || places || kept);
+		// Not there where it could do nothing: few have a repository.
+		foot.getChildAt(GIT_HUB).setVisibility(gitMenu() != null
+				? View.VISIBLE : View.GONE);
+		foot.getChildAt(HIDE).setVisibility(others && this.others != null
+				? View.VISIBLE : View.GONE);
 		MaterialButton delete = (MaterialButton) foot.getChildAt(DELETE);
 		// What lies elsewhere stays there: it only leaves this app.
 		delete.setText(places || kept ? R.string.nav_remove
 				: R.string.nav_delete);
-		delete.setContentDescription(places
-				? activity.getString(R.string.nav_remove_from_list)
-				: kept ? activity.getString(R.string.about_remove) : null);
+		// Why none of them does anything, or 0.
+		int all = count == 0 ? R.string.nav_why_none
+				: together || places || foreign ? 0 : R.string.nav_why_mixed;
+		int change = foreign || places ? R.string.nav_why_own
+				: R.string.nav_why_read_only;
+		why(WALLPAPER, one != null && one.runs() != null, count == 0 ? all
+				: one == null ? R.string.nav_why_one
+				: R.string.nav_why_runs);
+		why(SHARE, one != null ? !one.isPlace() || one.folder() : together,
+				all != 0 ? all : one != null ? R.string.nav_why_open
+						: R.string.nav_why_one);
+		why(COPY, own || foreign, all != 0 ? all : places
+				? R.string.nav_why_open : R.string.nav_why_read_only);
+		why(MOVE, moves, all != 0 ? all : own ? R.string.nav_why_stays
+				: change);
+		why(DELETE, own || places || kept, all != 0 ? all : others
+				? R.string.nav_why_not_kept : change);
+		if (places || kept) {
+			delete.setContentDescription(activity.getString(places
+					? R.string.nav_remove_from_list : R.string.about_remove));
+		}
+	}
+
+	private void why(int button, boolean does, @StringRes int why) {
+		foot.setWhy(button, does ? null : activity.getString(why));
 	}
 
 	// An example or a shader of somebody else: a copy of it is one's own.
@@ -470,12 +502,24 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 					});
 					return;
 				}
+				// What was typed in the one open is only in the editor.
+				boolean open = false;
+				for (int i = all.size() - 1; i >= 0; --i) {
+					if (host.isOpen(all.get(i))) {
+						all.remove(i);
+						open = true;
+					}
+				}
+				boolean copiesOpen = open;
 				fetch(all, wholes -> {
 					end();
-					if (one != null) {
+					if (copiesOpen) {
+						host.copyOpen();
+					}
+					if (one == null) {
+						copy(wholes, 0, copiesOpen ? 1 : 0, null);
+					} else if (!copiesOpen) {
 						host.whole(OpenItem.Action.SAVE_COPY, wholes.get(0));
-					} else {
-						copy(wholes, 0, 0, null);
 					}
 				});
 			}
@@ -489,10 +533,56 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 					menu.show();
 				}
 			}
+			case HIDE -> hide(all);
 			case DELETE -> delete(one, all);
 			default -> {
 			}
 		}
+	}
+
+	// Gone from every list, the search too, once the disk took it; Undo
+	// takes back only what this added.
+	private void hide(@NonNull List<Chosen.Entry> all) {
+		String name = name(all);
+		end();
+		List<String> added = new ArrayList<>();
+		boolean[] taken = {true};
+		int[] left = {all.size()};
+		for (Chosen.Entry entry : all) {
+			Index.Shader shader = others.find(entry.path());
+			// Its author may be called otherwise now.
+			String id = shader != null ? shader.id() : entry.path();
+			others.hide(id, true, (took, changed) -> {
+				taken[0] &= took;
+				if (changed) {
+					added.add(id);
+				}
+				if (--left[0] > 0 || activity.isDestroyed()) {
+					return;
+				}
+				browser.searchAgain();
+				host.tell(activity.getString(taken[0] ? R.string.about_hidden
+								: R.string.about_not_hidden, name),
+						added.isEmpty() ? null : () -> show(added));
+			});
+		}
+	}
+
+	private void show(@NonNull List<String> hidden) {
+		for (String id : hidden) {
+			others.hide(id, false, (took, changed) -> {
+				if (!activity.isDestroyed()) {
+					browser.searchAgain();
+				}
+			});
+		}
+	}
+
+	@NonNull
+	private String name(@NonNull List<Chosen.Entry> all) {
+		return all.size() == 1 ? all.get(0).name()
+				: activity.getResources().getQuantityString(
+						R.plurals.nav_items, all.size(), all.size());
 	}
 
 	private void delete(@Nullable Chosen.Entry one,
@@ -507,9 +597,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 			if (others) {
 				host.removeKept(ids);
 			} else {
-				host.removePlaces(ids, one != null ? one.name()
-						: activity.getResources().getQuantityString(
-								R.plurals.nav_items, ids.size(), ids.size()));
+				host.removePlaces(ids, name(all));
 			}
 			return;
 		}
@@ -578,7 +666,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 				}
 			} else if (found == null) {
 				if (opened.problem() != null) {
-					host.tell(opened.problem());
+					host.tell(opened.problem(), null);
 				}
 			} else {
 				if (project != null) {
@@ -615,7 +703,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 					return;
 				} else if (whole == null) {
 					setFetching(false);
-					host.tell(why);
+					host.tell(why, null);
 					return;
 				}
 				wholes.add(whole);

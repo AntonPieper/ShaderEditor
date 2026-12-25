@@ -55,6 +55,7 @@ import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.navigation.Aligned;
+import de.markusfisch.android.shadereditor.navigation.Chosen;
 import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Face;
@@ -151,6 +152,9 @@ public class NavigationDrawer implements ShaderList {
 		boolean isCodeCovered();
 
 		void onSettings();
+
+		/** Save a copy of the shader open, of what the editor shows. */
+		void onSaveCopyOfOpen();
 
 		/**
 		 * Make whole the wallpaper, save a copy of it or share it, never
@@ -1046,6 +1050,10 @@ public class NavigationDrawer implements ShaderList {
 				if (browser.listing() != null) {
 					browser.refresh();
 				}
+				// A repository may have been found in the folder chosen.
+				if (choosing != null) {
+					choosing.recheck();
+				}
 			}
 
 			@Override
@@ -1139,8 +1147,22 @@ public class NavigationDrawer implements ShaderList {
 			}
 
 			@Override
-			public void tell(@NonNull String message) {
-				NavigationDrawer.this.tell(message);
+			public boolean isOpen(@NonNull Chosen.Entry entry) {
+				return NavigationDrawer.this.isOpen(entry.isOther() ? null
+								: Item.Place.file(entry.key(), entry.path()),
+						entry.isOther() && others != null
+								? others.find(entry.path()) : null);
+			}
+
+			@Override
+			public void copyOpen() {
+				host.onSaveCopyOfOpen();
+			}
+
+			@Override
+			public void tell(@NonNull String message,
+					@Nullable Runnable undo) {
+				NavigationDrawer.this.tell(message, undo, null);
 			}
 		};
 	}
@@ -2378,6 +2400,16 @@ public class NavigationDrawer implements ShaderList {
 		return true;
 	}
 
+	// Whether a tile is the file in the editor.
+	private boolean isOpen(@Nullable Item.Place example,
+			@Nullable Index.Shader shader) {
+		if (shown == null || (example == null && shader == null)) {
+			return false;
+		}
+		return shown.is(example, shader != null ? shader.ids() : List.of(),
+				shader != null ? shader.zip().sha256() : null);
+	}
+
 	// Asked only where something of one's own goes with it.
 	private void remove(@NonNull CommunityShaders.Versions held) {
 		String name = held.shader().name();
@@ -2528,6 +2560,9 @@ public class NavigationDrawer implements ShaderList {
 		Snackbar bar = Message.make(activity, message, Snackbar.LENGTH_LONG)
 				.setAction(R.string.undo, v -> {
 					forgetTap();
+					// A screen reader's tap is no touch: what Undo tells is
+					// an answer all the same.
+					Message.letGo();
 					undo.run();
 				});
 		if (gone != null) {
