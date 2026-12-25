@@ -2751,8 +2751,6 @@ public final class LibraryScreen implements ShaderScreen {
 			return;
 		}
 		ProjectPath path = place.path();
-		String folder = path.getFolder();
-		String name = project.name();
 		boolean keyboard = place.keyboard() || SoftKeyboard.takesRoom(code);
 		if (look != null) {
 			// Asked twice: this one takes over its keyboard and the room.
@@ -2760,11 +2758,10 @@ public final class LibraryScreen implements ShaderScreen {
 			look.close();
 		}
 		boolean returns = keyboard;
-		look = new LookSheet(activity, new LookSheet.Place(path,
+		LookTaps taps = new LookTaps(activity, links, project);
+		look = new LookSheet(activity, taps.page(new LookSheet.Place(path,
 				place.marked(), place.line(), place.column(), place.scroll(),
-				returns), document.text(), project.syntax(path),
-				folder.isEmpty() && name != null ? name : folder,
-				project.unsaved().contains(path), links::edit);
+				returns, place.before()), document), taps);
 		look.setOnDismiss(() -> {
 			look = null;
 			code.post(() -> SoftKeyboard.refocus(code, returns));
