@@ -29,6 +29,8 @@ public final class Writing {
 	final Document markdown;
 	// Whether the file is the README, all of it the Markdown.
 	private final boolean whole;
+	// The Markdown as the sheet opened with it: that much is nothing typed.
+	private final String opened;
 	// The comment as it stands in the file, null for none yet; for the README
 	// all of it as it was last seen or left. And the Markdown as it was last
 	// put there.
@@ -60,7 +62,7 @@ public final class Writing {
 		this.whole = whole;
 		this.index = index;
 		standing = found;
-		written = markdown;
+		opened = written = markdown;
 		release = project.keep(path);
 		this.markdown = new Document(Text.of(markdown));
 		int at = Math.max(0, Math.min(caret, this.markdown.text().length()));
@@ -123,6 +125,9 @@ public final class Writing {
 			return Kept.NOTHING;
 		}
 		// The step made before goes, so that there is one.
+		String standingMade = standing;
+		String writtenMade = written;
+		int startMade = start;
 		boolean undone = false;
 		if (file.state() == state && file.canUndo()) {
 			file.undo();
@@ -133,10 +138,14 @@ public final class Writing {
 		}
 		state = -1;
 		String text = file.text().toString();
-		// What was written before stands there again, unless it went in
-		// beside a README that is not as it was left.
-		if (now.equals(written) && (!whole || text.equals(standing))) {
-			return Kept.WRITTEN;
+		// Where the file still has what was written last, that is all there
+		// is to compare with. Where somebody else changed that, only what
+		// was typed is added.
+		boolean holds = whole ? text.equals(standing)
+				: standing == null || find(text) != null;
+		if (now.equals(holds ? written : opened)) {
+			// What was taken back is still to be saved.
+			return undone ? Kept.WRITTEN : Kept.NOTHING;
 		}
 		Kept kept = Kept.WRITTEN;
 		DocWriter.Edit edit;
@@ -167,7 +176,15 @@ public final class Writing {
 		// A file as large as one can be takes no more.
 		if (edit != null && !file.replace(edit.from(), edit.to(),
 				Text.of(edit.text()))) {
-			return undone ? Kept.WRITTEN : Kept.NOTHING;
+			// What was there before stays.
+			if (undone) {
+				file.redo();
+				standing = standingMade;
+				written = writtenMade;
+				start = startMade;
+				state = file.state();
+			}
+			return Kept.NOTHING;
 		}
 		standingBefore = standing;
 		startBefore = start;
