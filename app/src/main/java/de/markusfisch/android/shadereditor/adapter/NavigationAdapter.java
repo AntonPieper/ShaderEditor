@@ -69,6 +69,7 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.navigation.Tiles;
 import de.markusfisch.android.shadereditor.project.Naming;
+import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FixedPicture;
 import de.markusfisch.android.shadereditor.widget.HeldPictures;
@@ -189,7 +190,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	}
 
 	/** A picture and how it is decoded: as kept for a tile, else small. */
-	public record Decoded(@NonNull byte[] png, boolean tile) {
+	public record Decoded(@NonNull Shot shot, boolean tile) {
 	}
 
 	/**
@@ -1229,7 +1230,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private void bindRow(@NonNull Item item, @NonNull Row row) {
 			// Two lines or a 40 dp tile: a picture or an empty frame.
 			Row.Picture face = row.picture();
-			boolean tile = face.png() != null || face.inside() != null ||
+			boolean tile = face.shot() != null || face.inside() != null ||
 					face.resource() != 0 || face.own() || face.frame();
 			itemView.setMinimumHeight(itemView.getResources()
 					.getDimensionPixelSize(row.detail() == null && !tile
@@ -1367,9 +1368,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 		private void bindPicture(@NonNull Item item,
 				@NonNull Row.Picture picture) {
-			byte[] png = picture.png();
-			Decoded decoded = png != null
-					? new Decoded(png, place != null)
+			Shot shot = picture.shot();
+			Decoded decoded = shot != null
+					? new Decoded(shot, place != null)
 					: null;
 			Bitmap bitmap = decoded != null ? bitmaps.get(decoded) : null;
 			List<Decoded> missing = new ArrayList<>();
@@ -1395,7 +1396,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 			this.picture.setContentDescription(spoken);
 			// Whether it is drawn as a sign, with no picture to show.
-			boolean isIcon = held.isEmpty() && png == null && bitmap == null &&
+			boolean isIcon = held.isEmpty() && shot == null && bitmap == null &&
 					picture.resource() == 0;
 			markFolder(picture, row.kind() == Row.Kind.FOLDER && !isIcon,
 					!held.isEmpty() || !isFolder(row));
@@ -1499,8 +1500,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						images != null) {
 					ask(file);
 				}
-				if (bitmap == null && file.picture().png() != null) {
-					Decoded decoded = new Decoded(file.picture().png(),
+				if (bitmap == null && file.picture().shot() != null) {
+					Decoded decoded = new Decoded(file.picture().shot(),
 							false);
 					bitmap = bitmaps.get(decoded);
 					if (bitmap == null) {
@@ -1639,8 +1640,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: itemView.getResources().getDimensionPixelSize(
 							R.dimen.se_thumbnail);
 			DECODER.execute(() -> {
-				Bitmap bitmap = isWanted(picture)
-						? PictureSize.decode(picture.png(), width)
+				byte[] png = isWanted(picture) ? picture.shot().read() : null;
+				Bitmap bitmap = png != null
+						? PictureSize.decode(png, width)
 						: null;
 				if (bitmap != null) {
 					handler.post(() -> decoded(picture, bitmap));

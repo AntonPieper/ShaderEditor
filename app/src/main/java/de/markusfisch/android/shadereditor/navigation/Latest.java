@@ -11,6 +11,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
 
+import de.markusfisch.android.shadereditor.project.Shot;
+
 /**
  * My shaders by when they were changed, wherever they lie: the three
  * changed last for the first level, and all of them under This week,
@@ -99,14 +101,14 @@ public final class Latest {
 	 * The row of a shader: a tile with its picture or without, saying
 	 * under its name what line says.
 	 */
-	public static Row row(Contents.Entry entry, byte[] png, String line) {
+	public static Row row(Contents.Entry entry, Shot shot, String line) {
 		// As its folder lists it: a file is text named as a shader, which
 		// a folder with parts, called by its folder, is not.
 		Row.Kind kind = entry.hasParts()
 				? Row.Kind.SHADER
 				: Row.Kind.TEXT;
 		return new Row(entry.path(), kind, Face.of(
-				kind, entry.name(), png).with(line, null),
+				kind, entry.name(), shot).with(line, null),
 				entry.name(), line, entry.changed(), null,
 				EnumSet.noneOf(Row.Mark.class),
 				EnumSet.noneOf(Row.Action.class));
@@ -147,7 +149,7 @@ public final class Latest {
 	}
 
 	/** The rows of the first level; {@link #line} says where each lies. */
-	public List<Row> firstRows(Map<String, byte[]> pictures, Words words) {
+	public List<Row> firstRows(Map<String, Shot> pictures, Words words) {
 		List<Row> rows = new ArrayList<>();
 		for (Contents.Entry entry : first()) {
 			rows.add(row(entry, pictures.get(entry.path()),
@@ -239,7 +241,7 @@ public final class Latest {
 	 * with their pictures, and Show more after them if there are more.
 	 */
 	public List<Listing.Section> sections(int count, int firstDay,
-			Map<String, byte[]> pictures, Words words, String more,
+			Map<String, Shot> pictures, Words words, String more,
 			String shownOf) {
 		List<Listing.Section> sections = new ArrayList<>();
 		for (Group group : groups(count, words.now(), words.zone(),

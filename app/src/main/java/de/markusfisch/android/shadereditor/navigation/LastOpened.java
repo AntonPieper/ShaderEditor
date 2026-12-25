@@ -8,6 +8,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.project.Shot;
+
 /**
  * A shader the person opened: the folder opened before it lies in, by
  * its key, and its path. from says where that is and name what it is
@@ -15,7 +17,7 @@ import java.util.Map;
  * in milliseconds since the epoch, 0 for one that never was.
  */
 public record LastOpened(@NonNull String key, @NonNull String path,
-		@Nullable String from, @Nullable String name, @Nullable byte[] png,
+		@Nullable String from, @Nullable String name, @Nullable Shot shot,
 		long opened) {
 	// Before the key of a row that stands for a file of another folder.
 	private static final String SEEN = "\u0000seen ";

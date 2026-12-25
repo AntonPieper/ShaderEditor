@@ -30,7 +30,6 @@ import java.util.concurrent.Executor;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.NavigationAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
-import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Item;
@@ -47,6 +46,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.Breadcrumbs;
@@ -1202,16 +1202,11 @@ final class FolderBrowser {
 		return new FolderSource.Looks() {
 			@Nullable
 			@Override
-			public byte[] picture(@NonNull ProjectPath path) {
+			public Shot picture(@NonNull ProjectPath path) {
 				Previews previews = listed != null
 						? listed
 						: projects.previews(key);
-				Previews.Picture picture = previews != null
-						? previews.get(path)
-						: null;
-				return picture != null
-						? OldPlaceholder.real(app, picture.png())
-						: null;
+				return previews != null ? previews.shot(path) : null;
 			}
 
 			@NonNull

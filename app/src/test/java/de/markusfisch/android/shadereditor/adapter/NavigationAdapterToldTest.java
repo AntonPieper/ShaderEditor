@@ -43,6 +43,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.project.Shot;
 
 /** What the list is told when it is read again, or a picture comes. */
 @RunWith(RobolectricTestRunner.class)
@@ -410,7 +411,7 @@ public class NavigationAdapterToldTest {
 	private static Item item(@NonNull String key, @NonNull String name,
 			byte[] png) {
 		return new Item(null, -1, false, new Row(key, Row.Kind.SHADER,
-				Row.Picture.png(png), name, null, 0, null, Set.of(),
+				Row.Picture.png(Shot.of(png)), name, null, 0, null, Set.of(),
 				Set.of()), true, false, Set.of(), Tap.ENTER, null);
 	}
 
