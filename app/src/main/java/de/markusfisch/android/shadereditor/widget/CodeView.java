@@ -164,6 +164,15 @@ public class CodeView extends View {
 		/** Explain it (Ctrl+Q). */
 		void lookUp();
 
+		/**
+		 * What describing the function is called that the selection is in,
+		 * or whose name it is in when named: an id of R.id, 0 for none.
+		 */
+		int describes(boolean named);
+
+		/** Describe it. */
+		void describe(boolean named);
+
 		/** Go back one place (Alt+Left); return whether there was one. */
 		boolean back();
 
@@ -2483,6 +2492,10 @@ public class CodeView extends View {
 							selEnd - start, fill);
 				}
 				page.draw(canvas);
+				String hint = docs.isWritten(doc) ? docs.hint() : null;
+				if (hint != null) {
+					page.drawHint(canvas, hint);
+				}
 				if (docs.isWritten(doc) && composingStart >= start &&
 						composingStart < composingEnd) {
 					fill.setColor(a.textColor);
@@ -2880,6 +2893,8 @@ public class CodeView extends View {
 			return lookUpSelection();
 		} else if (id == R.id.to_library) {
 			return toLibrary();
+		} else if (describe(id)) {
+			return true;
 		} else if (id == android.R.id.shareText) {
 			share();
 			return true;
@@ -2913,6 +2928,8 @@ public class CodeView extends View {
 			return lookUpSelection();
 		} else if (id == R.id.to_library) {
 			return toLibrary();
+		} else if (describe(id)) {
+			return true;
 		}
 		KeyCommands.Command command = KeyCommands.contextMenuCommand(id);
 		boolean done;
@@ -3069,7 +3086,8 @@ public class CodeView extends View {
 		}
 	}
 
-	// Ids of android.R.id, look_up or to_library.
+	// Ids of android.R.id, look_up, to_library, describe or
+	// description_change.
 	int[] offered() {
 		Document.Selection selection = document.selection();
 		ClipboardManager manager = clipboardManager();
@@ -3078,9 +3096,13 @@ public class CodeView extends View {
 				manager != null && manager.hasPrimaryClip(), isReadOnly());
 		int own = selectedWord() != null ? R.id.look_up
 				: offersToLibrary() ? R.id.to_library : 0;
-		if (own == 0) {
-			return ids;
-		}
+		int describe = isReadOnly() || names() == null ? 0
+				: names().describes(true);
+		ids = own == 0 ? ids : with(ids, own);
+		return describe == 0 ? ids : with(ids, describe);
+	}
+
+	private static int[] with(int[] ids, int own) {
 		// After paste, before what goes to the overflow first.
 		int at = 0;
 		while (at < ids.length && ids[at] != android.R.id.shareText &&
@@ -3111,6 +3133,16 @@ public class CodeView extends View {
 			}
 		}
 		return false;
+	}
+
+	// Returns whether id is that action.
+	boolean describe(int id) {
+		if (id != R.id.describe && id != R.id.description_change) {
+			return false;
+		} else if (names() != null && !drops()) {
+			names().describe(true);
+		}
+		return true;
 	}
 
 	// Returns whether it could.

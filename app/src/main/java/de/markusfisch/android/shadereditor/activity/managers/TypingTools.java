@@ -153,6 +153,12 @@ final class TypingTools {
 		acts.add(byName ? acts.size() : 0, new Act(
 				context.getText(R.string.add_uniform), R.drawable.ic_add,
 				add));
+		// By name they stand in the row, which does not follow the caret.
+		int describes = byName ? 0 : edits.describes();
+		if (describes != 0) {
+			acts.add(1, new Act(context.getText(describes),
+					R.drawable.ic_edit, edits::onDescribe));
+		}
 		if (back != null) {
 			acts.add(byName ? acts.size() : 0, back);
 		}

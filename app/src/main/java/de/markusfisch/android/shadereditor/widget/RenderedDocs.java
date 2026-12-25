@@ -11,13 +11,17 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.editor.MarkdownTool;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.syntax.DocEdit;
+import de.markusfisch.android.shadereditor.syntax.FunctionDoc;
+import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
 
 // The doc comments of the document a CodeView shows that stand rendered in the
@@ -118,6 +122,11 @@ final class RenderedDocs implements Document.Folds {
 	// The lines that came in with whole comments; none while the first is -1.
 	private int broughtFrom = -1;
 	private int broughtTo;
+	// What hint() read last, and what it says of that.
+	@Nullable
+	private String hinted;
+	@Nullable
+	private String hint;
 
 	RenderedDocs(CodeView view, CodeAppearance appearance,
 			LineGeometry lines, DocumentWork work) {
@@ -146,6 +155,23 @@ final class RenderedDocs implements Document.Folds {
 
 	DocPage writtenPage() {
 		return writing.page;
+	}
+
+	// What to write in the one written in that has no words yet, or null.
+	@Nullable
+	String hint() {
+		if (writing == null || !writing.page.isEmpty() ||
+				!linesOf(writing).isEmpty()) {
+			return null;
+		}
+		String head = FunctionDoc.head(document.text(), writing.to());
+		if (!Objects.equals(head, hinted)) {
+			hinted = head;
+			Knowledge.Symbol symbol = FunctionDoc.described(head);
+			hint = symbol == null ? null : view.getContext().getString(
+					R.string.description_hint_function, symbol.name());
+		}
+		return hint;
 	}
 
 	boolean isWritten(@Nullable LineBlocks.Block doc) {
@@ -570,7 +596,7 @@ final class RenderedDocs implements Document.Folds {
 			int head = document.selection().head();
 			int line = text.lineOf(head);
 			String s = text.line(line);
-			if (s.trim().equals("///") &&
+			if (s.endsWith("///") && s.trim().equals("///") &&
 					head == text.lineStart(line) + s.length() &&
 					withoutBlock(line) && begun(line) != null) {
 				put(head, head, " ");
@@ -683,7 +709,8 @@ final class RenderedDocs implements Document.Folds {
 					found.add(doc);
 				}
 			}
-		} else if (document.selection().isEmpty()) {
+		}
+		if (found.isEmpty() && document.selection().isEmpty()) {
 			int line = text.lineOf(document.selection().head());
 			int[] doc = withoutBlock(line) ? begun(line) : null;
 			if (doc != null) {

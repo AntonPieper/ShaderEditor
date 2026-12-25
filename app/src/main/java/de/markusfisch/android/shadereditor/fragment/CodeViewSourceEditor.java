@@ -36,6 +36,7 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.syntax.FunctionDoc;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
@@ -683,6 +684,12 @@ final class CodeViewSourceEditor {
 			return targets;
 		});
 		view.fixesChanged();
+	}
+
+	/** The names in the code, for what is done with the one selected. */
+	@NonNull
+	public CodeView.Names names() {
+		return names;
 	}
 
 	/** Do what the Tab key does, for a Tab key on the screen. */
@@ -1397,6 +1404,22 @@ final class CodeViewSourceEditor {
 		}
 
 		@Override
+		public int describes(boolean named) {
+			FunctionDoc doc = functionDoc(named);
+			return doc == null ? 0 : doc.before() != null
+					? R.id.describe : R.id.description_change;
+		}
+
+		@Override
+		public void describe(boolean named) {
+			FunctionDoc doc = functionDoc(named);
+			if (doc != null) {
+				doc.apply(document);
+				view.bringCaretIntoView();
+			}
+		}
+
+		@Override
 		public boolean back() {
 			return links != null && links.back();
 		}
@@ -1407,6 +1430,20 @@ final class CodeViewSourceEditor {
 			return links != null ? links.wayBack() : null;
 		}
 	};
+
+	// How to describe the function the selection is in, or its name when
+	// named; null for none, and while the analysis is of an older text.
+	@Nullable
+	private FunctionDoc functionDoc(boolean named) {
+		Analysis analysis = view.getAnalysis();
+		if (!canGoTo() || document.isReadOnly() ||
+				analysis.revision() != document.revision()) {
+			return null;
+		}
+		Document.Selection selection = document.selection();
+		return FunctionDoc.of(analysis.knowledge().symbols(),
+				document.text(), selection.start(), selection.end(), named);
+	}
 
 	// Whether the analysis found the text too large for a tree: no name of
 	// it is gone to, nor are its uses listed; says so when tell.

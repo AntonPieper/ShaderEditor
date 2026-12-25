@@ -156,6 +156,14 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			info.addAction(new AccessibilityAction(R.id.to_library, host
 					.getContext().getString(R.string.to_library)));
 		}
+		int describe = names == null || view.isReadOnly() ? 0
+				: names.describes(true);
+		if (describe != 0) {
+			info.addAction(new AccessibilityAction(describe, host
+					.getContext().getString(describe == R.id.describe
+							? R.string.describe
+							: R.string.description_change)));
+		}
 		// The name at the caret, without a selection: what its strip
 		// and the keys offer.
 		if (name != null) {
@@ -451,6 +459,8 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			return true;
 		} else if (action == R.id.to_library) {
 			return view.toLibrary();
+		} else if (view.describe(action)) {
+			return true;
 		} else if (action == R.id.name_definition ||
 				action == R.id.name_uses || action == R.id.name_rename) {
 			CodeView.Names names = view.names();

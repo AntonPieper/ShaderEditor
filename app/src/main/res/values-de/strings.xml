@@ -1436,6 +1436,7 @@
 	<string name="describe">Beschreiben</string>
 	<string name="description_change">Beschreibung ändern</string>
 	<string name="description_hint">Was macht dieser Shader?</string>
+	<string name="description_hint_function">Was macht %1$s?</string>
 	<string name="write_done">Fertig</string>
 	<string name="write_heading">Überschrift</string>
 	<string name="write_bold">Fett</string>

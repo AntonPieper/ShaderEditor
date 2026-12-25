@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.widget;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -45,6 +46,8 @@ import de.markusfisch.android.shadereditor.editor.MarkdownTool;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.syntax.DocEdit;
+import de.markusfisch.android.shadereditor.syntax.FunctionDoc;
+import de.markusfisch.android.shadereditor.syntax.GlslKnowledge;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 
 // Doc comments that are written in as they stand rendered, in a real CodeView.
@@ -1188,6 +1191,22 @@ public class WrittenDocsTest {
 		int at = text().indexOf(words);
 		document.select(at, at + words.length());
 		view.useTool(tool);
+	}
+
+	@Test
+	public void anEmptyOneAboveAFunctionStandsSetAndAsksWhatItDoes() {
+		write("");
+		assertNull(view.docs().hint());
+		FunctionDoc.of(GlslKnowledge.of(text()).symbols(), document.text(),
+				HEAD.length() + 8, HEAD.length() + 8, true).apply(document);
+		is("/// \n");
+		assertTrue(isHidden(2));
+		assertEquals("set", key);
+		assertEquals("What does disc do?", view.docs().hint());
+		draw();
+		type(keyboard(), "Ein Kreis");
+		is("/// Ein Kreis\n");
+		assertNull(view.docs().hint());
 	}
 
 	@Test

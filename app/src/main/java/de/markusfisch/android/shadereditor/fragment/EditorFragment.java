@@ -467,6 +467,16 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		void found(@NonNull CodeView code);
 	}
 
+	/** See CodeView.Names.describes, for the function the caret is in. */
+	public int describes() {
+		return editor.names().describes(false);
+	}
+
+	/** Go to its description, a new one where it has none. */
+	public void describe() {
+		editor.names().describe(false);
+	}
+
 	/** Return whether goTo can list where to go. */
 	public boolean canGoTo() {
 		return editor.canGoTo();

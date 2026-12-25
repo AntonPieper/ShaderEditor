@@ -443,6 +443,43 @@ public class TypingRowTest {
 		assertFalse(shows(R.id.comment_lines));
 	}
 
+	@Test
+	@Config(sdk = 35)
+	public void aFunctionIsDescribedFromTheList() throws Exception {
+		start();
+		type("");
+		caret(TEXT.indexOf("0.02"));
+		settle();
+		view(R.id.tool_more).performClick();
+		settle();
+		assertEquals(List.of(text(R.string.add_uniform),
+				text(R.string.describe), text(R.string.find_or_go_to)),
+				acts(list()));
+		act(list(), R.string.describe).performClick();
+		settle();
+		assertTrue(now(), now().contains("\n\n/// \nfloat glow("));
+		until(() -> shows(R.id.comment_tools));
+		connection().commitText("Glow", 1);
+		caret(now().indexOf("0.02"));
+		// Once the text is read.
+		until(() -> {
+			view(R.id.tool_more).performClick();
+			settle();
+			return act(list(), R.string.description_change) != null;
+		});
+		act(list(), R.string.description_change).performClick();
+		settle();
+		assertEquals(now().indexOf("Glow"), code().getDocument()
+				.selection().head());
+		// Outside of functions there is none to describe.
+		caret(3);
+		settle();
+		view(R.id.tool_more).performClick();
+		settle();
+		assertEquals(List.of(text(R.string.add_uniform),
+				text(R.string.find_or_go_to)), acts(list()));
+	}
+
 	private AccessibilityNodeInfo info(View view) {
 		AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain();
 		view.onInitializeAccessibilityNodeInfo(info);

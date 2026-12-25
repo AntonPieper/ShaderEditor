@@ -1433,6 +1433,7 @@
 	<string name="describe">Describe</string>
 	<string name="description_change">Change the description</string>
 	<string name="description_hint">What does this shader do?</string>
+	<string name="description_hint_function">What does %1$s do?</string>
 	<string name="write_done">Done</string>
 	<string name="write_heading">Heading</string>
 	<string name="write_bold">Bold</string>
