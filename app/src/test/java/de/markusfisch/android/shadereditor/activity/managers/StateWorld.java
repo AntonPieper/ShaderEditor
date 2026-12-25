@@ -163,6 +163,15 @@ final class StateWorld extends ExternalResource {
 		return copies;
 	}
 
+	// Behind another app, and in front again.
+	void leave() {
+		screen.pause().stop();
+	}
+
+	void comeBack() {
+		screen.restart().start().resume();
+	}
+
 	MainActivity activity() {
 		return screen.get();
 	}
