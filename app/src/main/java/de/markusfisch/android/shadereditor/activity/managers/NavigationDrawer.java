@@ -385,9 +385,12 @@ public class NavigationDrawer implements ShaderList {
 
 					@Override
 					public void onHere(@NonNull String key,
-							@NonNull ProjectPath path) {
-						offer(activity.getString(R.string.nav_file_created,
-								path.getFileName()), R.string.nav_rename, () -> {
+							@NonNull ProjectPath path,
+							@Nullable String unkept) {
+						String made = activity.getString(
+								R.string.nav_file_created, path.getFileName());
+						offer(unkept == null ? made : made + ". " + unkept,
+								R.string.nav_rename, () -> {
 							OpenProject project = holds.held(key);
 							if (project != null) {
 								renameRead(key, project, path);

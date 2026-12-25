@@ -47,7 +47,8 @@ final class NewFile {
 		void onFile(@NonNull String key, @NonNull ProjectPath path);
 
 		/** A file was made without the sheet and is open: offer a name. */
-		default void onHere(@NonNull String key, @NonNull ProjectPath path) {
+		default void onHere(@NonNull String key, @NonNull ProjectPath path,
+				@Nullable String unkept) {
 		}
 
 		/** A folder was made; show it. */
@@ -62,10 +63,10 @@ final class NewFile {
 	// opening the file decides.
 	private record Made(@NonNull String key, @NonNull ProjectPath path,
 			boolean folder, boolean learn, @Nullable ProjectPath runs,
-			boolean here) {
+			boolean here, @Nullable String unkept) {
 		private Made(@NonNull String key, @NonNull ProjectPath path,
 				boolean folder, boolean learn, @Nullable ProjectPath runs) {
-			this(key, path, folder, learn, runs, false);
+			this(key, path, folder, learn, runs, false, null);
 		}
 	}
 
@@ -193,11 +194,12 @@ final class NewFile {
 				if (made.path() == null) {
 					cannotHere(untitled, made.problem());
 					return;
-				} else if (made.problem() != null) {
-					failed(null, context.getString(R.string.library_not_kept,
-							SaidWords.of(context, made.problem())));
 				}
-				made(new Made(key, made.path(), false, true, null, true));
+				// One message: a second would take its place.
+				made(new Made(key, made.path(), false, true, null, true,
+						made.problem() == null ? null : context.getString(
+								R.string.library_not_kept, SaidWords.of(
+										context, made.problem()))));
 			});
 			return;
 		}
@@ -221,7 +223,7 @@ final class NewFile {
 			if (change instanceof ProjectStore.Refused refused) {
 				cannotHere(untitled, refused.said());
 			} else {
-				made(new Made(key, made[0], false, false, null, true));
+				made(new Made(key, made[0], false, false, null, true, null));
 			}
 		});
 	}
@@ -451,7 +453,7 @@ final class NewFile {
 	private void opened(@NonNull Made made) {
 		created.onFile(made.key(), made.path());
 		if (made.here()) {
-			created.onHere(made.key(), made.path());
+			created.onHere(made.key(), made.path(), made.unkept());
 		}
 	}
 
