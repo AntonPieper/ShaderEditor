@@ -32,6 +32,7 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -50,6 +51,7 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 // A folder with a main shader is that shader, on the real screen.
 @RunWith(RobolectricTestRunner.class)
@@ -438,6 +440,27 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		assertEquals(before[0], open());
 	}
 
+	// Sideways it closes the drawer.
+	@Test
+	public void backThatClosesTheDrawerLetsTheFileTappedGo()
+			throws IOException {
+		RuntimeEnvironment.setQualifiers("+land");
+		inWater();
+		openAtOnce();
+		String before = open();
+		afterPond(() -> {
+			screen.getOnBackPressedDispatcher().onBackPressed();
+			// Its slide needs drawn frames.
+			for (int i = 0; i < 60; ++i) {
+				Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+						Duration.ofMillis(16));
+				screen.findViewById(R.id.drawer_layout).computeScroll();
+			}
+			assertFalse(shaders().isShown());
+		});
+		assertEquals(before, open());
+	}
+
 	// As the app's settings ask for it. The drawer stays open.
 	@Test
 	public void firstStepsAskedForLetTheFileTappedGo() throws IOException {
@@ -597,6 +620,8 @@ public class DrawerProjectTest extends DrawerOnScreen {
 			before[0] = first();
 			shut();
 		});
+		// Closed, the page stands at the shader.
+		openDrawer();
 		assertTrue(before[0] > 0);
 		assertEquals(before[0], first());
 	}
@@ -677,20 +702,32 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		work();
 	}
 
+	// Of the list's own rows.
 	private int first() {
 		return ((LinearLayoutManager) browser.list().getLayoutManager())
-				.findFirstVisibleItemPosition();
+				.findFirstVisibleItemPosition() -
+				(shaders() instanceof PagePanel ? SheetPage.HEADS : 0);
 	}
 
-	// The slide needs drawn frames.
+	// The drawer's slide needs drawn frames.
 	private void openAtOnce() {
-		screen.<DrawerLayout>findViewById(R.id.drawer_layout)
-				.openDrawer(GravityCompat.START, false);
+		if (shaders() instanceof PagePanel) {
+			shaders().open();
+		} else {
+			screen.<DrawerLayout>findViewById(R.id.drawer_layout)
+					.openDrawer(GravityCompat.START, false);
+		}
 	}
 
 	private void shut() {
-		screen.<DrawerLayout>findViewById(R.id.drawer_layout)
-				.closeDrawer(GravityCompat.START, false);
+		shaders().close();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		assertFalse(shaders().isShown());
+	}
+
+	private ListHolder shaders() {
+		return ReflectionHelpers.<BarFrame>getField(screen, "frame")
+				.shaders();
 	}
 
 	// The app starts on a project's file after its process ended; before

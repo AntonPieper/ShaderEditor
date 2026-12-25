@@ -277,7 +277,7 @@ public class MainActivity extends AppCompatActivity {
 			public void fullScreen() {
 				shader.onFullScreen();
 			}
-		}, edits, files::addUniform, files.subject(bar::openShaders,
+		}, edits, files::addUniform, files.subject(
 				new OpenShader.Actions() {
 			@Override
 			public void copy() {

@@ -3,7 +3,6 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.animation.ValueAnimator;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
-import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.AccelerateDecelerateInterpolator;
@@ -18,6 +17,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.opengl.PictureLimit;
+import de.markusfisch.android.shadereditor.view.Motion;
 import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 
 /**
@@ -48,6 +48,8 @@ final class CodeLayer {
 	// Its text cannot change the picture, so none is seen behind it.
 	private boolean opaque;
 	private boolean covers;
+	// The list in the sheet hides the whole shader.
+	private boolean sheetCovers;
 	private final Consumer<Boolean> onCovers;
 
 	CodeLayer(@NonNull EditorFragment editorFragment,
@@ -78,7 +80,7 @@ final class CodeLayer {
 		}
 		reach();
 		float to = shown ? 1 : 0;
-		if (!animates(layout) || !layout.isLaidOut()) {
+		if (!Motion.animates(layout) || !layout.isLaidOut()) {
 			setThere(to);
 			return;
 		}
@@ -175,9 +177,21 @@ final class CodeLayer {
 		boolean covers = ground && shown && part == 1;
 		if (covers != this.covers) {
 			this.covers = covers;
-			shaderViewManager.setUnseen(covers);
-			onCovers.accept(covers);
+			tellCovered();
 		}
+	}
+
+	/** Take whether the sheet hides the whole shader, which rests then. */
+	void setSheetCovers(boolean covers) {
+		if (covers != sheetCovers) {
+			sheetCovers = covers;
+			tellCovered();
+		}
+	}
+
+	private void tellCovered() {
+		shaderViewManager.setUnseen(covers || sheetCovers);
+		onCovers.accept(covers || sheetCovers);
 	}
 
 	private void lay() {
@@ -201,12 +215,5 @@ final class CodeLayer {
 				? Color.TRANSPARENT
 				: ContextCompat.getColor(statusbar.getContext(),
 						R.color.se_bars_ground));
-	}
-
-	/** Whether the user lets things move. */
-	static boolean animates(@NonNull View view) {
-		return Settings.Global.getFloat(view.getContext()
-						.getContentResolver(),
-				Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f;
 	}
 }
