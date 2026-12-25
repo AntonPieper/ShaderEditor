@@ -2,11 +2,12 @@
 precision highp float;
 
 /// How far the planet is turned: a finger takes it along, and it goes on
-/// turning when it is let go. Three pixels remember:
+/// turning when it is let go. Four pixels remember:
 /// 0: how far round and how far tipped, 0..1; 1: where the finger was, 0 for
-/// none; 2: how fast it turns, 0.5 for not at all.
+/// none; 2: how fast it turns, 0.5 for not at all; 3: how many fingers
+/// there were.
 
-#pragma se pass size=3x1
+#pragma se pass size=4x1
 #pragma se input self frame=previous
 uniform sampler2D before;
 
@@ -29,6 +30,11 @@ void main() {
 	vec2 speed = frame == 0 ? vec2(0.0) : 4.0 * remembered(2) - 2.0; // a second
 	vec2 now = pointerCount > 0 ? clamp(mouse, 0.001, 1.0) : vec2(0.0);
 
+	// Where a finger comes or goes, the first one may be another: it is
+	// just put down, and has not moved.
+	int fingers = int(255.0 * texelFetch(before, ivec2(3, 0), 0).r + 0.5);
+	if (pointerCount != fingers) last = vec2(0.0);
+
 	float dt = clamp(timeDelta, 0.001, 0.05);
 	if (now.x > 0.0) {
 		vec2 moved = last.x > 0.0 ? (now - last) * vec2(-0.45, -0.7) : vec2(0.0);
@@ -43,4 +49,5 @@ void main() {
 
 	vec2 keep = gl_FragCoord.x < 1.0 ? turned : gl_FragCoord.x < 2.0 ? now : 0.25 * speed + 0.5;
 	kept = vec4(pack(keep.x), pack(keep.y));
+	if (gl_FragCoord.x > 3.0) kept.r = float(pointerCount) / 255.0;
 }

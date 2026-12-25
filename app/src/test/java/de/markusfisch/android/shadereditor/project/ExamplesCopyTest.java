@@ -37,7 +37,7 @@ public class ExamplesCopyTest {
 				ExamplesTest.folder());
 		Library library = library();
 		List<ProjectPath> shaders = ExamplesTest.shaders();
-		assertEquals(36, shaders.size());
+		assertEquals(35, shaders.size());
 		for (ProjectPath shader : shaders) {
 			Preparation lying = prepare(examples, shader);
 			assertBuilds(shader.toString(), lying);

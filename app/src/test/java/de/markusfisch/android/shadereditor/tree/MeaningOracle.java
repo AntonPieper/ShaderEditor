@@ -435,30 +435,34 @@ public final class MeaningOracle {
 		return sb.append(text.substring(last)).toString();
 	}
 
-	// Whether Mesa links a fragment shader with a vertex shader.
+	// Whether Mesa links a shader with one of the other stage.
 	private static boolean links(File work, String text, int version)
 			throws IOException, InterruptedException {
-		File vertex = File.createTempFile("case", ".vert", work);
-		File file = File.createTempFile("case", ".frag", work);
-		Files.writeString(vertex.toPath(), (version == 300
-				? "#version 300 es\n" : "") +
-				"void main() { gl_Position = vec4(0.); }\n");
+		boolean isVertex = DirectiveCases.ending(text).equals(".vert");
+		File other = File.createTempFile("case", isVertex ? ".frag" : ".vert",
+				work);
+		File file = File.createTempFile("case", isVertex ? ".vert" : ".frag",
+				work);
+		Files.writeString(other.toPath(), (version == 300
+				? "#version 300 es\n" : "") + (isVertex ? "void main() {}\n"
+				: "void main() { gl_Position = vec4(0.); }\n"));
 		Files.writeString(file.toPath(), text);
 		Process process = new ProcessBuilder(MESA, "--version",
-				String.valueOf(version), "--link", vertex.getPath(),
+				String.valueOf(version), "--link", other.getPath(),
 				file.getPath()).redirectErrorStream(true).start();
 		String out = new String(process.getInputStream().readAllBytes(),
 				StandardCharsets.UTF_8);
 		process.waitFor();
-		Files.delete(vertex.toPath());
+		Files.delete(other.toPath());
 		Files.delete(file.toPath());
 		return !out.contains("error");
 	}
 
-	// Mesa's IR of a fragment shader, or null if it does not compile.
+	// Mesa's IR of a shader, or null if it does not compile.
 	private static String mesa(File work, String text, int version)
 			throws IOException, InterruptedException {
-		File file = File.createTempFile("case", ".frag", work);
+		File file = File.createTempFile("case",
+				DirectiveCases.ending(text), work);
 		Files.writeString(file.toPath(), text);
 		Process process = new ProcessBuilder(MESA, "--version",
 				String.valueOf(version), "--dump-hir", file.getPath())

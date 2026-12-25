@@ -47,6 +47,10 @@ void main() {
 	if (passed <= 0.0 || left < 0.0) {
 		return;
 	}
+	// Pulled straight back, the two lines enclose no end of sand.
+	if (distance(p, now) > RAKE + distance(now, last)) {
+		return;
+	}
 	float part = passed / (passed + left);
 	vec2 along = normalize(mix(lastWay, way, part));
 	vec2 across = vec2(-along.y, along.x);

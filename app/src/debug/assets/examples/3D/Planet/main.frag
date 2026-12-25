@@ -90,12 +90,12 @@ void main() {
 	// Two sheets of clouds drift past each other, so they never repeat.
 	float cloud = textureLod(map, at + vec2(0.006 * time, 0.0), less).b;
 	cloud *= 0.45 + 0.9 * textureLod(map, vec2(0.37 - at.x + 0.003 * time, at.y), less).b;
-	cloud *= smoothstep(-0.1, 0.5, WARMTH);
-	paint = mix(paint, vec3(0.95), clamp(cloud, 0.0, 0.9));
+	cloud = min(cloud * smoothstep(-0.1, 0.5, WARMTH), 0.9);
+	paint = mix(paint, vec3(0.95), cloud);
 
 	color.rgb = paint * (1.35 * lit + 0.012) + shine * (1.0 - cloud) * vec3(1.0, 0.85, 0.6);
 	// Towns, on low land that is neither ice nor desert.
-	vec2 field = at * vec2(420.0, 210.0);
+	vec2 field = vec2(fract(at.x), at.y) * vec2(420.0, 210.0);
 	float town = step(0.70, hash21(floor(field))) * smoothstep(0.3, 0.7, ground.g);
 	town *= smoothstep(0.55, 0.1, length(fract(field) - 0.5));
 	town *= step(0.0, high) * step(high, 0.12) * (1.0 - ice) * (1.0 - cloud);

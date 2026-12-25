@@ -81,7 +81,7 @@ void main() {
 	if (here >= 0) {
 		// Round as a loaf: flat on top, steep at the rim.
 		float rim = length(onStone(p, edge, here));
-		vec2 lean = normalize(p - STONES[here].xy * edge) * rim * rim * rim;
+		vec2 lean = normalize(p - STONES[here].xy * edge + 1e-6) * rim * rim * rim;
 		float rough = fbm(26.0 * p + 60.0 + 9.0 * float(here));
 		float bright = 0.42 + 0.42 * dot(lean, LIGHT) + 0.5 * (rough - 0.5);
 		vec3 stone = mix(vec3(0.30, 0.31, 0.33), vec3(0.62, 0.60, 0.56), bright);

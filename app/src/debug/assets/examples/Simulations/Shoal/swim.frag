@@ -68,8 +68,9 @@ void main() {
 	// A slow current, so that the shoal goes about.
 	float current = 6.2831853 * 2.0 * valueNoise(0.9 * p + 5.0 + 0.13 * time);
 	push += 0.12 * vec2(cos(current), sin(current));
-	// Back from a little way outside the picture, and away from each finger.
-	push += 0.6 * (smoothstep(0.05, -0.10, p) - smoothstep(size - 0.05, size + 0.10, p));
+	// Back before the edge, for the map ends there: a fish beyond it feels
+	// nobody. And away from each finger.
+	push += 1.2 * (1.0 - smoothstep(-0.05, 0.15, p) - smoothstep(size - 0.15, size + 0.05, p));
 	for (int i = 0; i < 10; ++i) {
 		if (i >= pointerCount) break;
 		vec2 away = p - pointers[i].xy / resolution * size;

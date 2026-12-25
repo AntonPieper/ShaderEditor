@@ -12,4 +12,3 @@
 - [Trails](Trails/) Draw with a finger; the stroke fades behind it
 - [Bloom](Bloom/) Only the lit lanterns glow; touch to hang one up
 - [Zen garden](Zen%20garden/) Rake the sand; its buttons save and open your garden
-- [Harp](Harp/) Draw across the strings; they sound and swing

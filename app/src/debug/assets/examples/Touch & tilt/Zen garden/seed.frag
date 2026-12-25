@@ -24,7 +24,7 @@ void main() {
 		if (away < near) {
 			near = away;
 			u = away;
-			across = normalize(p - STONES[i].xy * edge);
+			across = normalize(p - STONES[i].xy * edge + 1e-6);
 		}
 	}
 	slope = vec4(0.5 + 0.5 * groove(u) * across, 0.0, 1.0);
