@@ -115,13 +115,11 @@ public class SystemBarMetrics {
 			}
 			// Behind the status bar while the toolbar is not there.
 			if (statusbar != null) {
-				statusbar.getLayoutParams().height = bars.top;
-				statusbar.requestLayout();
+				setHeight(statusbar, bars.top);
 			}
 
 			if (navbar != null) {
-				navbar.getLayoutParams().height = bottom;
-				navbar.requestLayout();
+				setHeight(navbar, bottom);
 			}
 
 			return insets;
@@ -136,14 +134,27 @@ public class SystemBarMetrics {
 		}
 	}
 
+	// Asks for a layout only for another height: Android 6 to 10 hand on
+	// the same insets as the bars come or go, after measuring, and what a
+	// view asks for then is lost, with all that is asked for below it.
+	private static void setHeight(@NonNull View view, int height) {
+		ViewGroup.LayoutParams params = view.getLayoutParams();
+		if (params.height != height) {
+			params.height = height;
+			view.setLayoutParams(params);
+		}
+	}
+
 	/**
 	 * The camera cutout at the sides beyond the system bars: in
 	 * landscape it is at a side, outside them. Views keep their content
-	 * out of it, but not their backgrounds.
+	 * out of it, but not their backgrounds. Bars that Full screen hides
+	 * count as well, so that nothing is laid out anew for them.
 	 */
 	@NonNull
 	public static Insets cutoutBesideBars(@NonNull WindowInsetsCompat insets) {
-		Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+		Insets bars = insets.getInsetsIgnoringVisibility(
+				WindowInsetsCompat.Type.systemBars());
 		Insets cutout = insets.getInsets(
 				WindowInsetsCompat.Type.displayCutout());
 		return Insets.of(Math.max(0, cutout.left - bars.left), 0,
