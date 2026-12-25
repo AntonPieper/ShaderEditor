@@ -198,6 +198,7 @@ final class OtherShaders implements FolderSource.Decoration,
 
 	/** The drawer is opened. */
 	void opening() {
+		hold.pictures.shown(true);
 		catalog.reopen();
 		look(false);
 	}
@@ -250,6 +251,7 @@ final class OtherShaders implements FolderSource.Decoration,
 
 	/** The drawer is open without having been opened, as after a turn. */
 	void seen() {
+		hold.pictures.shown(true);
 		seen = true;
 		wake();
 	}
@@ -269,6 +271,7 @@ final class OtherShaders implements FolderSource.Decoration,
 
 	/** The drawer closed: what is listed from now on nobody sees. */
 	void leave() {
+		hold.pictures.shown(false);
 		seen = false;
 	}
 
@@ -394,6 +397,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		// Nothing is listed anymore.
 		changed = () -> {
 		};
+		hold.pictures.forget();
 		opening.cancel();
 		link.leave();
 		catalog.setListener(null);
@@ -842,7 +846,7 @@ final class OtherShaders implements FolderSource.Decoration,
 		if (url != null) {
 			hold.pictures.want(kept ? catalog.site().stored() : catalog.site(),
 					url, activity.getResources()
-					.getDisplayMetrics().widthPixels / 4, ready);
+					.getDisplayMetrics().widthPixels / 4, !kept, ready);
 		}
 	}
 

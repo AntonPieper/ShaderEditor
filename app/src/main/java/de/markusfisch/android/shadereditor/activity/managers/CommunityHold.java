@@ -6,7 +6,9 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -49,7 +51,21 @@ public final class CommunityHold extends ViewModel {
 			Executors.newCachedThreadPool());
 	private final ExecutorService few = ending(
 			Executors.newFixedThreadPool(4));
-	final CommunityPictures pictures = new CommunityPictures(few);
+	final CommunityPictures pictures = new CommunityPictures(few,
+			new CommunityPictures.Returning() {
+				@Override
+				public void listen(@NonNull Runnable back) {
+					listenForNetwork(back);
+				}
+
+				@Override
+				public void stop() {
+					stopListening();
+				}
+			});
+	private ConnectivityManager network;
+	@Nullable
+	private ConnectivityManager.NetworkCallback returned;
 	// The names of the examples that come with the app, of every subject.
 	volatile Set<String> names = Set.of();
 	// The session of the examples, whose levels list the others too.
@@ -91,8 +107,7 @@ public final class CommunityHold extends ViewModel {
 	public Catalog catalog(@NonNull Context app, @NonNull Projects projects) {
 		if (catalog == null) {
 			Resources resources = app.getResources();
-			ConnectivityManager network =
-					app.getSystemService(ConnectivityManager.class);
+			network = app.getSystemService(ConnectivityManager.class);
 			catalog = new Catalog(() -> {
 				Set<String> found = new HashSet<>();
 				try {
@@ -133,8 +148,34 @@ public final class CommunityHold extends ViewModel {
 		}
 	}
 
+	@SuppressLint("MissingPermission")
+	private void listenForNetwork(@NonNull Runnable back) {
+		returned = new ConnectivityManager.NetworkCallback() {
+			@Override
+			public void onAvailable(@NonNull Network available) {
+				back.run();
+			}
+		};
+		try {
+			network.registerNetworkCallback(new NetworkRequest.Builder()
+					.addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+					.build(), returned);
+		} catch (SecurityException e) {
+			// The same bug of Android 11: the rows stay as they are.
+			returned = null;
+		}
+	}
+
+	private void stopListening() {
+		if (returned != null) {
+			network.unregisterNetworkCallback(returned);
+			returned = null;
+		}
+	}
+
 	@Override
 	protected void onCleared() {
+		pictures.forget();
 		threads.shutdownNow();
 		few.shutdownNow();
 	}

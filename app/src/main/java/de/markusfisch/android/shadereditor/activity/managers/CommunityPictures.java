@@ -13,6 +13,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,14 +26,30 @@ import de.markusfisch.android.shadereditor.navigation.ImageDecode;
  * The pictures of other people's shaders, as small as a tile shows them,
  * loaded while their rows are shown. A picture has its checksum in its
  * address: one that is stored is not asked for again, and one that is no
- * picture is not decoded twice. Call it on the main thread.
+ * picture is not decoded twice. One that could not be had while its row is
+ * shown is asked for again when the network is back. Call it on the main
+ * thread.
  */
 final class CommunityPictures {
+	/** Tells when a network comes back. */
+	interface Returning {
+		/** Run back, on any thread, each time one is there. */
+		void listen(@NonNull Runnable back);
+
+		void stop();
+	}
+
 	// One picture may be in two rows: in a folder, and as itself.
 	private static final class Wait {
 		private final List<Runnable> ready = new ArrayList<>();
 		private int wanted;
+		private Site site;
+		private int width;
+		// Whether it is asked for again after it could not be had.
+		private boolean again;
+		// Null while nothing is being loaded.
 		private Site.Request request;
+		private boolean failed;
 	}
 
 	// The tiles of a screen, and those beside it.
@@ -49,8 +66,15 @@ final class CommunityPictures {
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final Executor threads;
 
-	CommunityPictures(@NonNull Executor threads) {
+	private final Returning returning;
+	// Whether the rows can be seen, and whether returning is listened to.
+	private boolean shown = true;
+	private boolean listening;
+
+	CommunityPictures(@NonNull Executor threads,
+			@NonNull Returning returning) {
 		this.threads = threads;
+		this.returning = returning;
 	}
 
 	/** The picture at url, or null while it is not loaded. */
@@ -62,28 +86,35 @@ final class CommunityPictures {
 	/**
 	 * Load the picture at url of site, to fill a place width pixels wide;
 	 * ready is called when it is there, unless it was no longer wanted.
+	 * again is false for a site that does not ask the network.
 	 */
 	void want(@NonNull Site site, @NonNull String url, int width,
-			@NonNull Runnable ready) {
+			boolean again, @NonNull Runnable ready) {
 		if (broken.contains(url)) {
 			return;
 		}
 		Wait wait = waits.get(url);
-		boolean asks = wait == null;
-		if (asks) {
+		if (wait == null) {
 			wait = new Wait();
 			waits.put(url, wait);
 		}
 		wait.ready.add(ready);
 		++wait.wanted;
-		if (asks) {
-			Wait mine = wait;
-			mine.request = site.on(threads).get(URI.create(url),
-					Site.Kind.PICTURE, (got, failure) -> {
-				Bitmap bitmap = got != null ? decode(got.bytes(), width) : null;
-				handler.post(() -> loaded(url, mine, got != null, bitmap));
-			});
+		if (wait.request == null) {
+			wait.site = site;
+			wait.width = width;
+			wait.again = again;
+			ask(url, wait);
 		}
+	}
+
+	private void ask(@NonNull String url, @NonNull Wait wait) {
+		int width = wait.width;
+		wait.request = wait.site.on(threads).get(URI.create(url),
+				Site.Kind.PICTURE, (got, failure) -> {
+			Bitmap bitmap = got != null ? decode(got.bytes(), width) : null;
+			handler.post(() -> loaded(url, wait, got != null, bitmap));
+		});
 	}
 
 	private void loaded(@NonNull String url, @NonNull Wait wait,
@@ -93,12 +124,68 @@ final class CommunityPictures {
 		} else if (there) {
 			broken.add(url);
 		}
-		if (waits.get(url) == wait) {
+		if (waits.get(url) != wait) {
+			return;
+		}
+		if (!there && wait.again) {
+			wait.request = null;
+			wait.failed = true;
+		} else {
 			waits.remove(url);
 			if (bitmap != null) {
 				for (Runnable ready : wait.ready) {
 					ready.run();
 				}
+			}
+		}
+		watch();
+	}
+
+	/** The rows are out of sight, as with the drawer closed, or back. */
+	void shown(boolean shown) {
+		this.shown = shown;
+		watch();
+	}
+
+	/** Their screen is gone: what failed for it is forgotten. */
+	void forget() {
+		for (Iterator<Wait> it = waits.values().iterator(); it.hasNext(); ) {
+			Wait wait = it.next();
+			if (wait.failed) {
+				if (wait.request != null) {
+					wait.request.cancel();
+				}
+				it.remove();
+			}
+		}
+		watch();
+	}
+
+	// Listens while a failed picture is shown, also while it is asked for
+	// again: listening anew would tell of the network there at once.
+	private void watch() {
+		boolean failed = false;
+		for (Wait wait : waits.values()) {
+			failed |= wait.failed;
+		}
+		if (listening != (failed && shown)) {
+			listening = !listening;
+			if (listening) {
+				returning.listen(() -> handler.post(this::again));
+			} else {
+				returning.stop();
+			}
+		}
+	}
+
+	private void again() {
+		if (!listening) {
+			return;
+		}
+		for (Map.Entry<String, Wait> entry : waits.entrySet()) {
+			Wait wait = entry.getValue();
+			if (wait.failed && wait.request == null) {
+				ask(entry.getKey(), wait);
 			}
 		}
 	}
@@ -113,7 +200,10 @@ final class CommunityPictures {
 			handler.post(() -> {
 				if (wait.wanted == 0 && waits.get(url) == wait) {
 					waits.remove(url);
-					wait.request.cancel();
+					if (wait.request != null) {
+						wait.request.cancel();
+					}
+					watch();
 				}
 			});
 		}
