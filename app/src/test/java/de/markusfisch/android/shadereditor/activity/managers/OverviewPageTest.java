@@ -47,6 +47,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowChoreographer;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowSystemClock;
@@ -2387,6 +2388,51 @@ public class OverviewPageTest {
 		assertClosed();
 	}
 
+	// Where it stands is not enough: it was cut off outside of the bar's
+	// padding, which is that of the end it goes to.
+	@Test
+	@Config(qualifiers = BESIDE, sdk = 35)
+	@GraphicsMode(GraphicsMode.Mode.NATIVE)
+	public void theKeyIsSeenAllTheWay() throws IOException {
+		start(12);
+		slowly();
+		List<String> unseen = new ArrayList<>();
+		for (boolean opens : new boolean[]{true, false}) {
+			view(opens ? R.id.bar_shaders : R.id.bar_code).performClick();
+			for (int i = 0; i < 40; ++i) {
+				frames(1);
+				if (!isDrawn(view(R.id.bar_shaders))) {
+					unseen.add((opens ? "opens " : "closes ") + i);
+				}
+			}
+			settle();
+		}
+		assertClosed();
+		assertEquals(List.of(), unseen);
+	}
+
+	// Whether the window looks another without it.
+	private boolean isDrawn(View view) {
+		View root = screen.get().getWindow().getDecorView();
+		int[] at = new int[2];
+		view.getLocationInWindow(at);
+		Bitmap with = drawn(root, at, view);
+		float alpha = view.getAlpha();
+		view.setAlpha(0);
+		Bitmap without = drawn(root, at, view);
+		view.setAlpha(alpha);
+		return !with.sameAs(without);
+	}
+
+	private static Bitmap drawn(View root, int[] at, View part) {
+		Bitmap bitmap = Bitmap.createBitmap(part.getWidth(),
+				part.getHeight(), Bitmap.Config.ARGB_8888);
+		var canvas = new android.graphics.Canvas(bitmap);
+		canvas.translate(-at[0], -at[1]);
+		root.draw(canvas);
+		return bitmap;
+	}
+
 	private void slowly() {
 		ShadowChoreographer.setPaused(true);
 		ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
@@ -2743,7 +2789,9 @@ public class OverviewPageTest {
 				at = at.focusSearch(way);
 				settle();
 				assertNotNull(way + ": " + met, at);
-				assertTrue(way + " to " + at, at.getId() != R.id.code_view);
+				assertTrue(way + " to " + at, at.getId() != R.id.code_view &&
+						at.getId() != R.id.sheet_shader);
+				assertTrue(way + " to " + at, page().isAtList());
 				at.requestFocus();
 			}
 			List<Integer> missed = new ArrayList<>(stops);
@@ -2758,6 +2806,38 @@ public class OverviewPageTest {
 				most = Math.max(most, times);
 			}
 			assertTrue(way + ": " + met, most <= least + 1);
+		}
+	}
+
+	// Android 16.1 asks for a view that takes the focus once more, by what
+	// is seen of it: of one that is scrolled away that is any place over it.
+	@Test
+	public void whatIsAskedForLeadsNoFurtherThanTheListsBeginning()
+			throws IOException {
+		assertAsksStayInTheList();
+	}
+
+	@Test
+	@Config(qualifiers = BESIDE)
+	public void norBesideTheShader() throws IOException {
+		assertAsksStayInTheList();
+	}
+
+	private void assertAsksStayInTheList() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		start(12);
+		list();
+		for (int above : new int[]{20, 60, 150, 1000}) {
+			listTop();
+			rows().scrollBy(0, dp(96));
+			settle();
+			View all = view(R.id.sheet_all);
+			all.requestFocus();
+			all.requestRectangleOnScreen(new android.graphics.Rect(0,
+					-dp(above), all.getWidth(), dp(48 - above)));
+			settle();
+			assertAtList("asked " + above + " above");
+			assertEquals(rest(), page().scrolled());
 		}
 	}
 

@@ -229,6 +229,10 @@ final class ShaderSheet {
 				host.onShader();
 			}
 		});
+		// For fingers and screen readers. From Android 8 on what takes a click
+		// takes the keys as well, and this has the whole window: the bar has
+		// keys for both.
+		over.setFocusable(false);
 		// Only a tap is one: a pull that ends on it is none.
 		var taps = new GestureDetector(activity,
 				new GestureDetector.SimpleOnGestureListener() {

@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Parcelable;
 import android.os.SystemClock;
@@ -445,6 +446,23 @@ public final class PageRows extends KeptFocusLayout {
 		}
 		return super.performAccessibilityAction(recycler, state, action,
 				args);
+	}
+
+	// What is asked for in the first row, by the focus or a screen reader,
+	// leads to the list's beginning at most. Android 16.1 asks for a focused
+	// view a second time, by what is seen of it: while that is scrolled away
+	// it is some place over it, and the page went to the shader.
+	@Override
+	public boolean requestChildRectangleOnScreen(@NonNull RecyclerView parent,
+			@NonNull View child, @NonNull Rect rect, boolean immediate,
+			boolean focusedChildVisible) {
+		if (child == head && page.isRaised() && page.isAtList()) {
+			int rest = page.rest();
+			rect.set(rect.left, Math.max(rest, rect.top), rect.right,
+					Math.max(rest, rect.bottom));
+		}
+		return super.requestChildRectangleOnScreen(parent, child, rect,
+				immediate, focusedChildVisible);
 	}
 
 	// Up from the first row nothing is to be scrolled to.
