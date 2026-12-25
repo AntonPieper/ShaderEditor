@@ -452,12 +452,26 @@ public class ScreensFitTest {
 		tap(portrait ? "Sunset" : "main.frag");
 		await(() -> find(v -> v instanceof CodeView &&
 				text((CodeView) v).contains("WEATHER")));
+		awaitRunning("Sunset/main.frag");
 		state.way.go(this);
 		settle();
 		insets();
 		Set<String> faults = new LinkedHashSet<>();
 		checkEverything(faults);
 		assertEquals("", String.join("\n", faults));
+	}
+
+	// The editor has a file's text before its picture is built. Until then
+	// Adjust offers the controls of the shader before, here First steps',
+	// whose panel the new build closes.
+	private void awaitRunning(String path) {
+		Object files = ReflectionHelpers.getField(ReflectionHelpers
+				.<Object>getField(screen.get(), "screen"), "files");
+		Screens.until(path + " runs", () -> {
+			Object ran = ReflectionHelpers.getField(files, "ran");
+			return ran != null && path.equals(String.valueOf(
+					ReflectionHelpers.<Object>getField(ran, "entry")));
+		});
 	}
 
 	private static void write(String name, String text) throws IOException {
