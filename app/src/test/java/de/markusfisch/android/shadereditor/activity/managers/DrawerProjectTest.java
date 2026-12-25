@@ -20,6 +20,8 @@ import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
+import androidx.recyclerview.widget.RecyclerView;
+
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -123,6 +125,41 @@ public class DrawerProjectTest extends DrawerOnScreen {
 			names.add(entry.selected() ? "*" + entry.name() : entry.name());
 		}
 		return names;
+	}
+
+	// Back from Home the folder is read again. A screen reader looks for
+	// its line in the list then, which a line that comes and goes disturbs.
+	@Test
+	public void comingBackChangesNothingInTheList() throws IOException {
+		start();
+		water();
+		enter("Water");
+		List<String> changes = new ArrayList<>();
+		RecyclerView list = ReflectionHelpers.getField(browser, "list");
+		list.getAdapter().registerAdapterDataObserver(
+				new RecyclerView.AdapterDataObserver() {
+					@Override
+					public void onItemRangeInserted(int at, int count) {
+						changes.add("inserted at " + at);
+					}
+
+					@Override
+					public void onItemRangeRemoved(int at, int count) {
+						changes.add("removed at " + at);
+					}
+
+					@Override
+					public void onChanged() {
+						changes.add("all");
+					}
+				});
+
+		controller.pause().stop();
+		work();
+		controller.restart().start().resume();
+		work();
+
+		assertEquals(List.of(), changes);
 	}
 
 	@Test

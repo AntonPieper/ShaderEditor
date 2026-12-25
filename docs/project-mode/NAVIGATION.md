@@ -446,7 +446,7 @@ Back closes the chooser, as it closes the drawer; it does not go up. The New she
 | An empty folder | "Nothing in this folder" · New | — |
 | A folder where nothing runs | "Nothing here runs yet. Tap a shader to open and run it." | `r-10` |
 | The search finds nothing | "Nothing found for “…”" | — |
-| The listing takes long | The header, Running and the bar are there at once. Under All files a spinner; after two seconds "Still reading this folder…" and **Stop**. Stop leaves the level usable with what is known | `r-18` |
+| The listing takes long | The header, Running and the bar are there at once. Under All files a spinner; after two seconds "Still reading this folder…" and **Stop**. Stop leaves the level usable with what is known. A folder read again, as at every return to the app, keeps its rows and shows neither: a line that comes and goes lost a screen reader its place | `r-18` |
 | The listing fails | The reason in one line and **Try again** | — |
 | Access to the folder is lost | "ShaderEditor can no longer open this folder. …" · Choose folder again · Save a copy · Remove from list. Files with unsaved text stay listed and editable | `r-17` |
 | A very large folder | Rows arrive in pages of 200 with "Show more" and "%1$d of %2$d". What the search finds comes in the same pages | `r-08`, `r-09` |

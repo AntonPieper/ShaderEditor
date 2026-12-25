@@ -118,7 +118,8 @@ public class ReadingTest {
 		Reading again = read.again();
 		assertEquals(250, again.rows(ROOT, "Show more", "%1$d of %2$d",
 						null, Set.of()).size());
-		assertEquals(Notice.Kind.READING, again.notice().kind());
+		// No line comes under rows that are there.
+		assertNull(again.notice());
 		List<Reading.Entry> renamed = new ArrayList<>(entries);
 		renamed.remove(0);
 		renamed.add(new Reading.Entry("renamed.frag", false, 0));

@@ -275,7 +275,12 @@ public record Reading(Phase phase, List<Entry> entries, String reason,
 	/** What stands under the rows, or null. */
 	public Notice notice() {
 		return switch (phase) {
-			case READING -> new Notice(Notice.Kind.READING, null);
+			// A folder read again keeps its rows: a line under them
+			// would come and go, as at every return to the app, and a
+			// screen reader would lose its place.
+			case READING -> entries.isEmpty()
+					? new Notice(Notice.Kind.READING, null)
+					: null;
 			case STOPPED -> new Notice(Notice.Kind.STOPPED, null);
 			case FAILED -> new Notice(Notice.Kind.FAILED, reason);
 			case LOST_FOLDER -> new Notice(Notice.Kind.LOST_FOLDER, reason);
