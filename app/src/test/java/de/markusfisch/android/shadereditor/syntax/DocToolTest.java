@@ -79,6 +79,43 @@ public class DocToolTest {
 				MarkdownTool.HEADING, "/// - a\n/// - b|\n///   c\n/// - d"));
 	}
 
+	@Test
+	public void theMarkOfALineStaysOne() {
+		assertEquals("/// text mehr", used(MarkdownTool.LIST,
+				"/// -\n///   te|xt mehr"));
+		assertEquals("/// a\n///\n/// b", used(MarkdownTool.LIST,
+				"/// 1.\n/// |a\n/// 2.\n/// b|"));
+		assertEquals("/**\n * text\n */", used(MarkdownTool.LIST,
+				"/**\n * -\n *   te|xt\n */"));
+		for (String mark : new String[]{"- ", "> ", "# ", "- # "}) {
+			assertEquals("/// " + mark + "**eins** zwei", used(
+					MarkdownTool.BOLD, "/// |" + mark + "eins zwei"));
+		}
+	}
+
+	private static String caretIn(MarkdownTool tool, String before) {
+		int at = before.indexOf('|');
+		DocTool used = DocTool.of(tool, before.replace("|", ""),
+				new Document.Selection(at, at));
+		int now = used.selection().head();
+		String s = apply(before.replace("|", ""), used);
+		return s.substring(0, now) + "|" + s.substring(now);
+	}
+
+	@Test
+	public void wordsGoBehindTheMarkThatWasPut() {
+		assertEquals("/** Eins\n *\n * - | */", caretIn(MarkdownTool.LIST,
+				"/** Eins\n *\n * |*/"));
+		assertEquals("/** Eins\n *\n * ## | */", caretIn(
+				MarkdownTool.HEADING, "/** Eins\n *\n * |*/"));
+		assertEquals("/** Eins\n *\n * - | */", caretIn(MarkdownTool.LIST,
+				"/** Eins\n *\n * | */"));
+		assertEquals("/// |", caretIn(MarkdownTool.BOLD, "/// **|**"));
+		assertEquals("/// - **|**", caretIn(MarkdownTool.LIST,
+				"/// **|**"));
+		assertNull(used(MarkdownTool.BOLD, "/// ```\n/// **|**\n/// ```"));
+	}
+
 	private static String letters(String s) {
 		return s.replaceAll("[^\\p{L}]", "");
 	}

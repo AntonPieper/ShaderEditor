@@ -615,13 +615,21 @@ public final class DocEdit {
 	public boolean isWords(int from, int to) {
 		int begin = lineOf(from);
 		for (int n = begin; n <= lineOf(to); ++n) {
-			if (n < first || n > last || kinds[n] == Kind.CODE ||
+			if (n < first || n > last || kinds[n] == Kind.CODE &&
+					(from != to || !isEmptyBold(n, from)) ||
 					kinds[n] == Kind.TAG && units[n] == n && (n > begin ||
 							from < words[n] + lead(n).least)) {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	// Whether at is in marks without words, which alone in a line read as a
+	// rule until there is one.
+	private boolean isEmptyBold(int n, int at) {
+		return !fenced[n] && at == words[n] + 2 &&
+				line(n).trim().equals("****");
 	}
 
 	/** Whether the line of at can be made a heading. */
@@ -679,6 +687,10 @@ public final class DocEdit {
 				edits.add(new Edit(end[n - 1], end[n - 1],
 						"\n" + (prefix(n).trim().isEmpty() ? ""
 								: bare(prefix(n))), end[n - 1]));
+			} else if (kinds[n] == Kind.ITEM && units[n] == n - 1 &&
+					countWords(line(n - 1), lead(n - 1).least) == 0) {
+				// The mark stands alone, its text begins below.
+				edits.add(joint(n));
 			}
 		}
 		return edits;
@@ -693,12 +705,16 @@ public final class DocEdit {
 			++n;
 		}
 		for (; n > unit; --n) {
-			int from = words[n - 1] + trimmed(line(n - 1));
-			from -= s.charAt(from - 1) == '\\' ? 1 : 0;
-			int to = words[n] + skip(line(n));
-			edits.add(new Edit(from, to, " ", from + 1));
+			edits.add(joint(n));
 		}
 		return edits;
+	}
+
+	// Line n behind the one above it.
+	private Edit joint(int n) {
+		int from = words[n - 1] + trimmed(line(n - 1));
+		from -= s.charAt(from - 1) == '\\' ? 1 : 0;
+		return new Edit(from, words[n] + skip(line(n)), " ", from + 1);
 	}
 
 	private static int skip(String line) {
