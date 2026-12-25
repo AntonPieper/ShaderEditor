@@ -26,7 +26,9 @@ public final class DocEdit {
 			"^([ \\t]*(?:[-*+]|(\\d{1,9})([.)]))(?:[ \\t]+|$))(.*)$");
 
 	private static final Pattern MARKS = Pattern.compile("^[ \\t]*//[/!] ?");
-	private static final Pattern QUOTE = Pattern.compile("^ {0,3}> ?");
+	private static final Pattern QUOTE = Pattern.compile("^ {0,3}(?:> ?)+");
+	private static final Pattern TABLE_RULE = Pattern.compile(
+			"^[ \\t]*\\|[ \\t|:-]*-[ \\t|:-]*$");
 	// A tag that was just named.
 	private static final Pattern NEW_TAG = Pattern.compile(
 			"^[@\\\\](?:brief|returns?|param) *$");
@@ -205,28 +207,14 @@ public final class DocEdit {
 
 	private void readKinds() {
 		String fence = null;
-		boolean apart = false;
 		for (int n = first; n <= last; ++n) {
 			String line = line(n);
-			String trimmed = line.trim();
 			units[n] = n;
-			boolean indented = apart && (line.startsWith("    ") ||
-					line.startsWith("\t"));
-			apart = false;
 			if (fence != null) {
 				kinds[n] = Kind.CODE;
-				fence = trimmed.startsWith(fence) ? null : fence;
-			} else if (trimmed.startsWith("```") ||
-					trimmed.startsWith("~~~")) {
-				kinds[n] = Kind.CODE;
-				fence = trimmed.substring(0, 3);
-			} else if (trimmed.isEmpty()) {
-				kinds[n] = Kind.BLANK;
-				apart = true;
-			} else if (indented) {
-				kinds[n] = Kind.CODE;
-				apart = true;
+				fence = MarkdownRender.closes(line, fence) ? null : fence;
 			} else {
+				fence = MarkdownRender.fence(line);
 				kinds[n] = kindOf(line);
 				if (kinds[n] == Kind.PARAGRAPH && n > first &&
 						kinds[n - 1].goesOn()) {
@@ -236,6 +224,17 @@ public final class DocEdit {
 			}
 			fenced[n] = fence != null;
 		}
+	}
+
+	// Whether line n is between the lines that open and close a fence.
+	private boolean isInFence(int n) {
+		return n > first && fenced[n] && fenced[n - 1];
+	}
+
+	private boolean isRow(int n) {
+		return n >= first && n <= last && kinds[n] == Kind.CODE &&
+				!fenced[n] && (n == first || !fenced[n - 1]) &&
+				line(n).trim().startsWith("|");
 	}
 
 	private int lineOf(int at) {
@@ -266,8 +265,16 @@ public final class DocEdit {
 				: (n > from || from == first) && (n < to || to == last);
 	}
 
+	// Whether at is between the halves of one character.
+	private boolean isInside(int at) {
+		return at > 0 && at < s.length() &&
+				Character.isLowSurrogate(s.charAt(at)) &&
+				Character.isHighSurrogate(s.charAt(at - 1));
+	}
+
 	/** at, or the next place of a caret on or back; -1 for none. */
 	public int stop(int at, boolean forward) {
+		at += !isInside(at) ? 0 : forward ? 1 : -1;
 		int n = lineOf(at);
 		if (takes(n)) {
 			if (at >= words[n] && at <= end[n]) {
@@ -291,7 +298,8 @@ public final class DocEdit {
 	public int near(int at) {
 		int n = lineOf(at);
 		if (takes(n)) {
-			return Math.max(words[n], Math.min(at, end[n]));
+			return Math.max(words[n], Math.min(isInside(at) ? at - 1 : at,
+					end[n]));
 		}
 		int stop = stop(at, false);
 		stop = stop < 0 ? stop(at, true) : stop;
@@ -384,8 +392,11 @@ public final class DocEdit {
 	public String inserted(String text, int at) {
 		int n = lineOf(at);
 		String prefix = prefix(n);
+		if (text.indexOf('\n') > -1 && is(text.trim())) {
+			text = new DocEdit(text.trim()).unmarked();
+		}
 		String[] all = text.split("\n", -1);
-		int width = width(n);
+		int width = widest();
 		// Whether the lines are code, and what ends it.
 		boolean code = kinds[n] == Kind.CODE;
 		String fence = null;
@@ -394,20 +405,22 @@ public final class DocEdit {
 			String line = MARKS.matcher(all[i]).replaceFirst("");
 			line = block ? line.replace("*/", "* /")
 					: withoutBackslashes(line);
-			if (i == 0 && !line.isEmpty() && joins(at)) {
+			String ticks = code || all.length == 1 ? null : fence != null
+					? MarkdownRender.closes(line, fence) ? fence : null
+					: MarkdownRender.fence(line);
+			if (i == 0 && ticks != null && at > words[n]) {
+				// A fence has a line of its own.
+				sb.append('\n').append(prefix);
+			} else if (i == 0 && !line.isEmpty() && joins(at)) {
 				sb.append(' ');
 			} else if (i > 0) {
 				sb.append('\n').append(line.isEmpty() && i < all.length - 1
 						? bare(prefix) : before(prefix, line));
 			}
-			String trimmed = line.trim();
-			boolean ticks = trimmed.startsWith("```") ||
-					trimmed.startsWith("~~~");
-			boolean prose = !code && fence == null && !ticks &&
+			boolean prose = !code && fence == null && ticks == null &&
 					all.length > 1 && text.length() <= DocComment.LONGEST;
-			if (ticks) {
-				fence = fence == null ? trimmed.substring(0, 3)
-						: trimmed.startsWith(fence) ? null : fence;
+			if (ticks != null) {
+				fence = fence == null ? ticks : null;
 			}
 			// Behind the words that are there.
 			int column = i > 0 ? 0 : at - words[n];
@@ -417,6 +430,17 @@ public final class DocEdit {
 			} else {
 				sb.append(line);
 			}
+			if (ticks != null && i == all.length - 1 && at < end[n]) {
+				sb.append('\n').append(prefix);
+			}
+		}
+		return sb.toString();
+	}
+
+	private String unmarked() {
+		StringBuilder sb = new StringBuilder();
+		for (int n = first; n <= last; ++n) {
+			sb.append(n > first ? "\n" : "").append(line(n));
 		}
 		return sb.toString();
 	}
@@ -509,8 +533,19 @@ public final class DocEdit {
 				--above;
 			}
 			// Out, to the code below.
-			return above == first ? removal()
-					: new Edit(end[above - 1], end[n], "", -1);
+			if (above == first) {
+				return removal();
+			}
+			int until = end[above - 1];
+			// A backslash would take in the code.
+			return new Edit(until, end[n], !block && s.charAt(until - 1) ==
+					'\\' ? " " : "", -1);
+		}
+		if (isRow(n) && (isRow(n - 1) || isRow(n + 1))) {
+			Edit row = enterInTable(n, at, from, to, prefix);
+			if (row != null) {
+				return row;
+			}
 		}
 		prefix = before(prefix, s.substring(to, Math.max(to, end[n])));
 		String between = "\n" + bare + "\n" + prefix;
@@ -528,8 +563,12 @@ public final class DocEdit {
 						? "\n" + prefix : "";
 				String below = n < last && kinds[n + 1] != Kind.BLANK
 						? "\n" + bare : apart(n);
-				return new Edit(words[n], end[n], empty + below,
-						words[n] + empty.length());
+				// No blank stays at the end of the line that parts them.
+				int cut = words[n] - (!empty.isEmpty() &&
+						words[n] > start[n] &&
+						s.charAt(words[n] - 1) <= ' ' ? 1 : 0);
+				return new Edit(cut, end[n], empty + below,
+						cut + empty.length());
 			}
 			String marker = m.group(1);
 			if (m.group(2) != null) {
@@ -544,6 +583,15 @@ public final class DocEdit {
 						m.group(1).length());
 			}
 			between = "\n" + before(prefix, marker) + marker;
+		} else if (kinds[n] == Kind.QUOTE && to < end[n]) {
+			// What goes down is still one.
+			Matcher m = QUOTE.matcher(line(n));
+			String mark = m.find() ? m.group() : "";
+			if (at < words[n] + mark.length()) {
+				from = to = words[n];
+			} else {
+				between += mark;
+			}
 		}
 		if (from == words[n] && !fenced[n]) {
 			if (units[n] == n) {
@@ -576,6 +624,31 @@ public final class DocEdit {
 		return new Edit(from, to, between, caret);
 	}
 
+	// A row stays one, and what comes in is one: null for a paragraph before
+	// the first or behind the last.
+	private Edit enterInTable(int n, int at, int from, int to,
+			String prefix) {
+		boolean rule = isRule(n);
+		if (to == end[n]) {
+			// Nothing comes between the names of the columns and their rule.
+			int above = isRule(n + 1) ? n + 1 : n;
+			String row = "\n" + prefix + "| ";
+			return above == n && !isRow(n + 1) && !rule ? null
+					: new Edit(end[above], end[above], row,
+							end[above] + row.length());
+		} else if (from == words[n]) {
+			return !isRow(n - 1) ? null : rule ? new Edit(at, at, "", at)
+					: new Edit(from, from, "| \n" + prefix, from + 2);
+		}
+		String row = "\n" + prefix + "| ";
+		return rule || isRule(n + 1) ? new Edit(at, at, "", at)
+				: new Edit(from, to, row, from + row.length());
+	}
+
+	private boolean isRule(int n) {
+		return isRow(n) && TABLE_RULE.matcher(line(n)).matches();
+	}
+
 	// The comment goes, with its lines.
 	private Edit removal() {
 		return new Edit(0, s.length() + 1, "", 0);
@@ -599,8 +672,22 @@ public final class DocEdit {
 			if (next < 0 || from < words[n]) {
 				return new Edit(from, from, "", from);
 			}
+			if (kinds[n] == Kind.BLANK) {
+				// The empty paragraph goes, and nothing is joined.
+				int below = lineOf(next);
+				int above = n;
+				while (above >= first && kinds[above] == Kind.BLANK) {
+					--above;
+				}
+				return above >= first && kinds[above] == Kind.TAG &&
+						kinds[below] == Kind.TAG
+						? new Edit(start[above + 1], start[below], "",
+								start[above + 1] + next - start[below])
+						: withoutLines(n, next);
+			}
 			Edit edit = erase(next - 1, next, true);
-			return edit == null ? new Edit(from, from, "", from) : edit;
+			return edit == null || edit.isNone()
+					? new Edit(from, from, "", from) : edit;
 		}
 		if (to < words[n]) {
 			return new Edit(to, to, "", to);
@@ -617,7 +704,7 @@ public final class DocEdit {
 				return removal();
 			}
 			return kinds[n] == Kind.BLANK && n < last
-					? new Edit(words[n], words[stopLine(n)], "", words[n])
+					? withoutLines(n, words[stopLine(n)])
 					: new Edit(to, to, "", to);
 		}
 		int above = n - 1;
@@ -625,11 +712,20 @@ public final class DocEdit {
 			--above;
 		}
 		if (above < first) {
-			return new Edit(words[first], words[n], "", words[first]);
+			return withoutLines(first, words[n]);
 		} else if (kinds[n] == Kind.BLANK) {
 			// Between two tags no line parts them.
 			int until = isBetweenTags(above, n) ? n + 1 : n;
 			return new Edit(end[above], end[until], "", end[above]);
+		}
+		if (above < n - 3 || above == n - 3 && takes(n - 2)) {
+			// The empty paragraph above goes, not what parts the two others.
+			int cut = start[above < n - 4 ? n - 1 : kinds[above] == Kind.TAG &&
+					kinds[n] == Kind.TAG ? above + 1 : above + 2];
+			return new Edit(cut, start[n], "", words[n] - start[n] + cut);
+		}
+		if (kinds[above] == Kind.CODE || kinds[n] == Kind.CODE) {
+			return joinedCode(above, n);
 		}
 		boolean joins = kinds[above].goesOn();
 		if (above < n - 1 && joins && kinds[n] == Kind.PARAGRAPH) {
@@ -640,6 +736,26 @@ public final class DocEdit {
 		String blank = above < n - 1 || !joins ? " " : "";
 		return new Edit(end[above], words[n], blank,
 				end[above] + blank.length());
+	}
+
+	// What starts at to comes up to line n, which is empty.
+	private Edit withoutLines(int n, int to) {
+		String blank = joins(words[n]) ? " " : "";
+		return new Edit(words[n], to, blank, words[n] + blank.length());
+	}
+
+	// Code is joined with code: what opens and closes it, and a row of a table,
+	// have their lines for themselves. There only the caret goes up.
+	private Edit joinedCode(int above, int n) {
+		if (isInFence(n) && (isInFence(above) || isBlank(n))) {
+			String blank = !isBlank(n) && joins(end[above]) ? " " : "";
+			return new Edit(end[above], isInFence(above) ? words[n] : end[n],
+					blank, end[above] + blank.length());
+		} else if (isInFence(above) && isBlank(above)) {
+			return new Edit(start[above], start[n], "",
+					words[n] - start[n] + start[above]);
+		}
+		return new Edit(end[above], end[above], "", end[above]);
 	}
 
 	// Whether above is one tag and the next but one line below n another.
@@ -733,9 +849,10 @@ public final class DocEdit {
 
 	/**
 	 * What typing at at still needs once a word is whole, else null: a line
-	 * wider than any other, and than WIDTH, is broken before a word of it.
+	 * wider than any other, and than wide, is broken before a word of it.
+	 * wide is what widest said before anything was typed.
 	 */
-	public Edit tidy(int at) {
+	public Edit tidy(int at, int wide) {
 		int n = lineOf(at);
 		if (n < first || n > last || at < words[n] || at > end[n]) {
 			return null;
@@ -762,7 +879,8 @@ public final class DocEdit {
 			return null;
 		}
 		Lead lead = lead(line, kinds[n], units[n] == n);
-		int gap = gap(line, lead.least, width(n));
+		int gap = gap(line, lead.least, Math.max(wide,
+				width(n)));
 		if (gap < 0) {
 			return null;
 		}
@@ -777,7 +895,12 @@ public final class DocEdit {
 						? words[n] + gap + text.length() : at + shift);
 	}
 
-	// How wide a line may be: as the widest but n is.
+	/** How wide a line may be: as the widest one is, and at least WIDTH. */
+	public int widest() {
+		return width(-1);
+	}
+
+	// The same, as the widest but n is.
 	private int width(int n) {
 		int width = WIDTH;
 		for (int k = first; k <= last; ++k) {
@@ -792,8 +915,7 @@ public final class DocEdit {
 		return trimmed.isEmpty() ? Kind.BLANK
 				: Character.isLetter(trimmed.charAt(0)) ? Kind.PARAGRAPH
 				: trimmed.startsWith("|") || trimmed.startsWith("<") ||
-						trimmed.startsWith("```") || trimmed.startsWith("~~~")
-						? Kind.CODE
+						MarkdownRender.fence(line) != null ? Kind.CODE
 				: trimmed.startsWith(">") ? Kind.QUOTE
 				: ITEM.matcher(line).matches() ? Kind.ITEM
 				: DocComment.TAG.matcher(trimmed).lookingAt() ? Kind.TAG
@@ -814,7 +936,10 @@ public final class DocEdit {
 				(m = DocComment.TAG.matcher(line)).find()) {
 			return new Lead(m.end() + 1, "");
 		}
-		return kind == Kind.QUOTE ? new Lead(2, "> ") : new Lead(0, "");
+		if (kind == Kind.QUOTE && (m = QUOTE.matcher(line)).find()) {
+			return new Lead(m.end(), m.group());
+		}
+		return new Lead(0, "");
 	}
 
 	// Where line is broken so that what is before is at most width wide, or

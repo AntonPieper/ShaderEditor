@@ -16,7 +16,10 @@ public class DocEditTest {
 			"/// a\n///\n///\n///\n/// b", "/// > a\n/// > b", "/// a\\",
 			"/// \u05e9\u05dc\u05d5\u05dd a \ud83d\ude00 b\n///\n/// c\td",
 			"/*! a\n    b\n\n    @param p c\n    @param q d */",
-			"/// " + "wort ".repeat(40) + "\n/// " + "wort ".repeat(7)};
+			"/// " + "wort ".repeat(40) + "\n/// " + "wort ".repeat(7),
+			"/// | a | b |\n/// |---|---|\n/// | c | d |\n/// | e | f |\n" +
+					"/// g\n///\n///     - h",
+			"/**\n * a\n * ```\n * b\n *\n * c\n * ```\n * ```d``` e\n */"};
 	private static final String[] TYPED = {"a", " ", "-", "*", "/", "\\",
 			"@", "#", "wort ", "\ud83d\ude00", "\u05d0", "\t", "@param "};
 	private static final String[] PASTED = {"b\nc", "/// b\n///\n/// c",
@@ -53,13 +56,17 @@ public class DocEditTest {
 				check(did, at == lines.stop(at, true) &&
 						at == lines.stop(at, false));
 				int what = random.nextInt(9) == 0 ? 4 : random.nextInt(4);
+				boolean backward = random.nextInt(3) > 0;
 				DocEdit.Edit edit;
 				if (what == 0) {
 					edit = lines.enter(at);
 				} else if (what == 1) {
-					edit = lines.erase(at - 1, at, true);
-					int from = at - (at > 1 && Character.isLowSurrogate(
-							s.charAt(at - 1)) ? 2 : 1);
+					int from = at - (!backward ? 0 : at > 1 &&
+							Character.isLowSurrogate(s.charAt(at - 1))
+							? 2 : 1);
+					at = backward ? at : Math.min(s.length(),
+							s.offsetByCodePoints(at, at < s.length() ? 1 : 0));
+					edit = lines.erase(from, at, backward);
 					edit = edit != null ? edit
 							: new DocEdit.Edit(from, at, "", from);
 				} else {
@@ -78,13 +85,15 @@ public class DocEditTest {
 				}
 				int caret = edit.caret();
 				DocEdit before = lines;
+				int wide = lines.widest();
 				for (int k = 0; k < 60; ++k) {
 					lines = new DocEdit(next);
 					DocEdit.Edit more = k == 0 && caret > -1
 							? lines.mend(before, caret) : null;
 					more = more == null && caret > -1 ? lines.guard(caret)
 							: more;
-					more = more == null && what > 1 ? lines.tidy(caret) : more;
+					more = more == null && what > 1
+							? lines.tidy(caret, wide) : more;
 					if (more == null) {
 						break;
 					}
@@ -97,7 +106,8 @@ public class DocEditTest {
 					break;
 				}
 				did.append(" key ").append(what).append(" -> ").append(next);
-				check(did, DocEdit.is(next));
+				check(did, DocEdit.is(next) && (next.isEmpty() ||
+						next.charAt(next.length() - 1) != '\\'));
 				if (caret > -1 && what < 4) {
 					// Blanks left at the start of a line are its indent.
 					int near = new DocEdit(next).near(caret);
@@ -109,6 +119,8 @@ public class DocEditTest {
 		}
 	}
 
+	private static final String DELETE = "\u007f";
+
 	// One key or paste with all it brings; | is the caret.
 	private static String after(String marked, String key) {
 		int at = marked.indexOf('|');
@@ -116,8 +128,12 @@ public class DocEditTest {
 		DocEdit lines = new DocEdit(s);
 		DocEdit.Edit edit = key.equals("\n") ? lines.enter(at)
 				: key.isEmpty() ? lines.erase(at - 1, at, true)
+				: key.equals(DELETE) ? lines.erase(at, at + 1, false)
 				: put(lines, key, at);
-		edit = edit != null ? edit : new DocEdit.Edit(at - 1, at, "", at - 1);
+		int erased = key.equals(DELETE) ? at : at - 1;
+		edit = edit != null ? edit : new DocEdit.Edit(erased, erased + 1, "",
+				erased);
+		int wide = lines.widest();
 		for (boolean begins = true; edit != null; begins = false) {
 			s = apply(s, edit);
 			at = edit.caret();
@@ -125,7 +141,7 @@ public class DocEditTest {
 			edit = begins ? now.mend(lines, at) : null;
 			edit = edit == null ? now.guard(at) : edit;
 			edit = edit == null && key.trim().length() > 0
-					? now.tidy(at) : edit;
+					? now.tidy(at, wide) : edit;
 		}
 		return at < 0 ? s + "|" : s.substring(0, at) + "|" + s.substring(at);
 	}
@@ -144,6 +160,112 @@ public class DocEditTest {
 		assertEquals("the next one stands with the others",
 				"/// @param p a\n/// @param |\n/// @param q r",
 				after(entered, "@param "));
+	}
+
+	@Test
+	public void leavingWithEnterTakesInNoCode() {
+		assertEquals("/// a\\ |", after("/// a\\\n///\n/// |", "\n"));
+	}
+
+	@Test
+	public void erasingAnEmptyParagraphJoinsNothing() {
+		String empty = "/// a\n///\n/// |\n///\n/// b";
+		String gone = "/// a\n///\n/// |b";
+		assertEquals(gone, after(empty, DELETE));
+		assertEquals(gone, after("/// a\n///\n///\n///\n/// |b", ""));
+		String tags = "/// @param p a\n/// |@param q b";
+		assertEquals(tags, after("/// @param p a\n///\n/// |\n///\n" +
+				"/// @param q b", DELETE));
+		assertEquals(tags, after("/// @param p a\n///\n///\n///\n" +
+				"/// |@param q b", ""));
+	}
+
+	@Test
+	public void nothingIsJoinedToAFenceOrARow() {
+		String code = "/// a\n/// ```\n/// b\n///\n/// c\n/// ```|\n/// d";
+		assertEquals(code, after(code, DELETE));
+		assertEquals(code, after(code.replace("|", "").replace("d", "|d"),
+				""));
+		String above = "/// a|\n/// ```\n/// b\n/// ```";
+		assertEquals(above, after(above, DELETE));
+		assertEquals("/// ```\n/// a|b\n/// ```",
+				after("/// ```\n/// a\n/// |b\n/// ```", ""));
+		assertEquals("/// ```|\n/// b\n/// ```",
+				after("/// ```\n/// |\n/// b\n/// ```", ""));
+		String table = "/// | a |\n/// | b |\n///\n/// c";
+		int c = table.indexOf('c');
+		assertEquals("only the caret goes up", new DocEdit.Edit(c - 9, c - 9,
+				"", c - 9), new DocEdit(table).erase(c - 1, c, true));
+	}
+
+	@Test
+	public void enterInATableMakesARow() {
+		String table = "/// <a>\n/// <->\n/// <b>";
+		assertEquals("/// <a>\n/// <->\n/// < |\n/// <b>",
+				row(table.replace("a>", "a>#")));
+		assertEquals("/// <a>\n/// <->\n/// < |\n/// <b>",
+				row(table.replace("/// <b", "/// #<b")));
+		assertEquals("/// <a>\n/// <->\n/// <b>\n///\n/// |",
+				row(table + "#"));
+	}
+
+	// Enter at #, with < and > for the bars of a table.
+	private static String row(String s) {
+		int at = s.indexOf('#');
+		s = s.replace("#", "").replace('<', '|').replace('>', '|');
+		DocEdit.Edit edit = new DocEdit(s).enter(at);
+		s = apply(s, edit);
+		String bars = s.substring(0, edit.caret()) + "#" +
+				s.substring(edit.caret());
+		StringBuilder sb = new StringBuilder();
+		for (String line : bars.split("\n")) {
+			line = line.replaceFirst("\\|", "<").replace('|', '>');
+			sb.append(sb.length() > 0 ? "\n" : "").append(line);
+		}
+		return sb.toString().replace('#', '|');
+	}
+
+	@Test
+	public void onlyALineThatGrewWiderIsBroken() {
+		String line = "/// Returns the distance to a sphere of radius r at " +
+				"the origi";
+		assertEquals(line + "n|", new StringBuilder(after(
+				line + "n|", "")).insert(line.length(), "n").toString());
+		DocEdit before = new DocEdit(line + "n");
+		assertEquals(null, before.tidy(line.length() + 1, before.widest()));
+		assertEquals(line.replace("the origi", "the\n/// originx|"),
+				after(line + "n|", "x"));
+	}
+
+	@Test
+	public void whatIsNoFenceIsText() {
+		assertEquals("/// ```a``` b\n///\n/// |c",
+				after("/// ```a``` b| c", "\n"));
+		assertEquals("/// - a\n///\n///     - b\n///     - |",
+				after("/// - a\n///\n///     - b|", "\n"));
+		String four = "/// ````\n/// ```\n/// a|\n/// ````";
+		assertEquals(four.replace("|", "\n/// |"), after(four, "\n"));
+	}
+
+	@Test
+	public void aPastedFenceHasItsOwnLines() {
+		assertEquals("/// a \n/// ```\n/// b\n/// ```\n/// |c",
+				after("/// a |c", "```\nb\n```"));
+		assertEquals("/**\n * a\n * - b|\n */", after("/**\n * |\n */",
+				"/**\n * a\n * - b\n */"));
+	}
+
+	@Test
+	public void aQuoteGoesOnInItsMarks() {
+		assertEquals("/// > a\n///\n/// > |b", after("/// > a| b", "\n"));
+	}
+
+	@Test
+	public void noCaretIsInsideACharacter() {
+		DocEdit lines = new DocEdit("/// \ud83d\ude00a");
+		assertEquals(4, lines.near(5));
+		assertEquals(6, lines.stop(5, true));
+		assertEquals(4, lines.stop(5, false));
 	}
 
 	@Test
