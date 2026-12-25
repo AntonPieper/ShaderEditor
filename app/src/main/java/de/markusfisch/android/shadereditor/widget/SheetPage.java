@@ -325,16 +325,16 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		side.scrollToPositionWithOffset(0, 0);
 	}
 
-	/** Go to the list: at once to where it was left, or to its beginning. */
+	/** Go to the list: to where it was left, in it to its beginning. */
 	public void toList(boolean smooth) {
+		boolean away = !atList || keeps;
 		keeps = false;
 		quiet();
 		side.list.stopScroll();
-		if (smooth && raised) {
+		boolean left = leftAt != HEADS || leftTop != 0;
+		if (smooth && raised && !(away && left)) {
 			side.scrollToBeginning();
-			return;
-		}
-		if (!atList) {
+		} else if (away) {
 			setAtList(true);
 			side.put(leftAt, leftTop);
 		}
@@ -376,7 +376,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	}
 
 	void standsAt(boolean list) {
-		if (!list && !keeps) {
+		if (!list && atList && !keeps) {
 			// Pulled past its beginning.
 			leftAt = HEADS;
 			leftTop = 0;

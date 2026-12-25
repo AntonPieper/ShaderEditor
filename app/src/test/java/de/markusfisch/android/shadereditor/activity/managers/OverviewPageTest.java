@@ -360,6 +360,121 @@ public class OverviewPageTest {
 		assertEquals(top, rows().getChildAt(0).getTop());
 	}
 
+	// The shader opened last is deep in the list, and above it, too.
+	@Test
+	public void afterAStartBothWaysLeadToWhereTheListBegins()
+			throws IOException {
+		start(200);
+		open("s99.frag");
+		for (boolean pulled : new boolean[]{false, true}) {
+			again();
+			if (pulled) {
+				openShader();
+				swipe(dp(800), dp(600), 4, true);
+			} else {
+				list();
+			}
+			assertAtList("pulled " + pulled);
+			assertEquals(state(), rest(), page().scrolled());
+			// Left somewhere, it is there again, however it was reached.
+			rows().scrollBy(0, dp(1500));
+			settle();
+			int row = first();
+			int top = rows().getChildAt(0).getTop();
+			view(R.id.bar_code).performClick();
+			settle();
+			list();
+			assertEquals(row, first());
+			assertEquals(top, rows().getChildAt(0).getTop());
+		}
+	}
+
+	@Test
+	public void afterAStartTheDrawerBeginsAtItsTop() throws IOException {
+		start(200);
+		open("s99.frag");
+		turn(true);
+		again();
+		list();
+		assertEquals(0, rows().computeVerticalScrollOffset());
+	}
+
+	private void again() {
+		screen.pause().stop().destroy();
+		screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+		insets(48, 0);
+		settle();
+	}
+
+	@Test
+	public void theListKeepsItsPlaceOverTheName() throws IOException {
+		start(200);
+		listTop();
+		rows().scrollBy(0, dp(1500));
+		settle();
+		int row = first();
+		int top = rows().getChildAt(0).getTop();
+		openShader();
+		assertAtShader();
+		list();
+		assertAtList("from the shader");
+		assertEquals(row, first());
+		assertEquals(top, rows().getChildAt(0).getTop());
+		// In the list it goes to its beginning, and out of it too.
+		list();
+		assertEquals(state(), rest(), page().scrolled());
+		rows().scrollBy(0, dp(60));
+		settle();
+		swipe(dp(200), dp(700), 12, false);
+		swipe(dp(300), dp(700), 12, true);
+		assertAtShader();
+		list();
+		assertEquals(state(), rest(), page().scrolled());
+	}
+
+	// Android scrolls a row up to have room for a menu under it.
+	@Test
+	public void aMenuDoesNotMoveTheList() throws IOException {
+		start(60);
+		menusLeaveTheListAlone();
+	}
+
+	@Test
+	public void aMenuDoesNotMoveTheDrawersList() throws IOException {
+		start(60);
+		turn(true);
+		menusLeaveTheListAlone();
+	}
+
+	private void menusLeaveTheListAlone() {
+		list();
+		int offset = rows().computeVerticalScrollOffset();
+		int row = first();
+		int top = rows().getChildAt(0).getTop();
+		boolean shown = false;
+		for (int i = 0; i < rows().getChildCount(); ++i) {
+			View tile = rows().getChildAt(i);
+			if (!tile.isLongClickable()) {
+				continue;
+			}
+			tile.performLongClick();
+			settle();
+			var menu = Shadows.shadowOf(RuntimeEnvironment
+					.getApplication()).getLatestPopupWindow();
+			shown |= menu != null && menu.isShowing();
+			assertEquals("row " + i, offset,
+					rows().computeVerticalScrollOffset());
+			assertEquals(row, first());
+			assertEquals(top, rows().getChildAt(0).getTop());
+			if (menu != null) {
+				menu.dismiss();
+			}
+			settle();
+		}
+		assertTrue("a menu", shown);
+	}
+
 	@Test
 	public void theCodeIsAsBefore() throws IOException {
 		start(5);
