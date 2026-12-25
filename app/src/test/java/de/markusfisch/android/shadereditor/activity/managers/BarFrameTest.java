@@ -66,6 +66,7 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 // The bar at the foot, what it becomes, and what stands there while typing.
 @RunWith(RobolectricTestRunner.class)
@@ -300,7 +301,9 @@ public class BarFrameTest {
 		view(R.id.bar_names).performClick();
 		assertEquals(openTop(), view(R.id.shader_sheet).getTop());
 		assertEquals(1, view(R.id.sheet_name).getAlpha(), 0);
+		round();
 		sheet().close();
+		round();
 		assertEquals(closedTop(), view(R.id.shader_sheet).getTop());
 		assertEquals(1, view(R.id.shader_bar).getAlpha(), 0);
 	}
@@ -432,7 +435,8 @@ public class BarFrameTest {
 			}
 		});
 		openSheet();
-		int free = view(R.id.shader_sheet).getTop();
+		int free = view(R.id.shader_sheet).getTop() +
+				((SheetPage) view(R.id.shader_sheet)).getRoom();
 		assertTrue("free " + free, free > height * .25f);
 		assertEquals(free / 2f, shader.getTranslationY() + height / 2f, 1);
 		assertEquals(1, shader.getScaleX(), 0);
@@ -585,8 +589,9 @@ public class BarFrameTest {
 		view(R.id.sheet_folder).performClick();
 		settle();
 		assertTrue(view(R.id.main_layout).isShown());
-		drawer().closeDrawer(GravityCompat.START, false);
-		settle();
+		assertTrue(ReflectionHelpers.<BarFrame>getField(screen.get(), "frame")
+				.shaders().isShown());
+		close();
 		for (int title : new int[]{R.string.resolution, R.string.find}) {
 			view(R.id.bar_code).performClick();
 			settle();
@@ -607,6 +612,7 @@ public class BarFrameTest {
 	}
 
 	@Test
+	@Config(qualifiers = "w640dp-h360dp-land")
 	public void backClosesTheSheetAndNotTheDrawerUnderIt() {
 		// The slide needs drawn frames, which there are none of here.
 		drawer().openDrawer(GravityCompat.START, false);
@@ -619,6 +625,7 @@ public class BarFrameTest {
 
 	// Pulled in from the edge over the open sheet, which a turn restores.
 	@Test
+	@Config(qualifiers = "w640dp-h360dp-land")
 	public void aTurnKeepsTheDrawerOverTheOpenSheet() {
 		openSheet();
 		View root = screen.get().getWindow().getDecorView();
@@ -642,6 +649,7 @@ public class BarFrameTest {
 	}
 
 	@Test
+	@Config(qualifiers = "w640dp-h360dp-land")
 	public void theScreenIsReadAfterThatTurn() {
 		openSheet();
 		drawer().openDrawer(GravityCompat.START, false);
@@ -653,6 +661,7 @@ public class BarFrameTest {
 	}
 
 	@Test
+	@Config(qualifiers = "w640dp-h360dp-land")
 	public void aTurnAmidTheSlideKeepsTheDrawer() {
 		openSheet();
 		close();

@@ -43,11 +43,12 @@
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:contentDescription="@string/nav_open"
-				android:paddingStart="16dp"
-				android:paddingEnd="8dp"
+				android:paddingStart="12dp"
+				android:paddingEnd="4dp"
 				android:text="@string/nav_open"
 				app:icon="@drawable/ic_arrow_drop_down"
-				app:iconGravity="end" />
+				app:iconGravity="end"
+				app:iconPadding="0dp" />
 		</de.markusfisch.android.shadereditor.widget.FlowLayout>
 
 		<!-- Where nothing can be made, as in Explore, the field stands

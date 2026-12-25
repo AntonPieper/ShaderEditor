@@ -26,12 +26,15 @@ import com.google.android.material.shape.ShapeAppearanceModel;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.PathName;
+import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 /**
  * What the open sheet offers of the shader: the wallpaper, sharing, its
@@ -105,9 +108,21 @@ public final class SheetContent {
 		this.sheet = sheet;
 		this.signs = signs;
 		this.close = close;
-		seen = sheet.findViewById(R.id.sheet_seen);
-		acts = sheet.findViewById(R.id.list_acts);
+		seen = find(R.id.sheet_seen);
+		acts = find(R.id.list_acts);
 		setSeen(List.of());
+	}
+
+	private <T extends View> T find(int id) {
+		return SheetPage.find(sheet, id);
+	}
+
+	// What shows the list of all shaders: the page goes there itself.
+	private void toList(@NonNull Runnable shows) {
+		if (!(sheet instanceof SheetPage)) {
+			close.run();
+		}
+		shows.run();
 	}
 
 	void setSubject(@NonNull Subject subject) {
@@ -132,20 +147,15 @@ public final class SheetContent {
 		MaterialButton chip = signs.findViewById(R.id.sheet_folder);
 		chip.setText(folder);
 		chip.setVisibility(folder != null ? View.VISIBLE : View.GONE);
-		chip.setOnClickListener(v -> {
-			close.run();
-			subject.showFolder();
-		});
+		chip.setOnClickListener(v -> toList(subject::showFolder));
 		large(R.id.sheet_wallpaper, subject.wallpaper());
 		large(R.id.sheet_share, subject.share());
 		CharSequence of = subject.wallpaperOf();
-		TextView note = sheet.findViewById(R.id.sheet_wallpaper_of);
+		TextView note = find(R.id.sheet_wallpaper_of);
 		note.setText(of);
 		note.setVisibility(of != null ? View.VISIBLE : View.GONE);
-		sheet.findViewById(R.id.sheet_all).setOnClickListener(v -> {
-			close.run();
-			subject.showAll();
-		});
+		find(R.id.sheet_all).setOnClickListener(
+				v -> toList(subject::showAll));
 		showActs();
 	}
 
@@ -165,7 +175,7 @@ public final class SheetContent {
 	}
 
 	private void large(int id, @Nullable Act act) {
-		MaterialButton button = sheet.findViewById(id);
+		MaterialButton button = find(id);
 		button.setVisibility(act != null ? View.VISIBLE : View.GONE);
 		if (act != null) {
 			// Short to see, and whole to hear.
@@ -178,8 +188,8 @@ public final class SheetContent {
 	private void setSeen(@NonNull List<Projects.Seen> opened) {
 		onSeen.accept(opened.isEmpty() ? null : opened.get(0));
 		int visibility = opened.isEmpty() ? View.GONE : View.VISIBLE;
-		sheet.findViewById(R.id.sheet_seen_head).setVisibility(visibility);
-		sheet.findViewById(R.id.sheet_seen_scroll).setVisibility(visibility);
+		find(R.id.sheet_seen_head).setVisibility(visibility);
+		find(R.id.sheet_seen_scroll).setVisibility(visibility);
 		if (same(opened, shown)) {
 			return;
 		}
@@ -189,8 +199,11 @@ public final class SheetContent {
 		for (Projects.Seen one : shown) {
 			View tile = inflater.inflate(R.layout.sheet_seen_tile, seen, false);
 			FileNameView name = tile.findViewById(R.id.seen_name);
-			// The library, which has no kind, is no name of a shader.
-			name.setName(nameOf(one));
+			// As the list's pictures: a shader without its ending, and the
+			// whole name to hear.
+			name.setTwoLines(true);
+			name.setName(Naming.shown(nameOf(one)));
+			tile.setContentDescription(nameOf(one));
 			byte[] png = one.png();
 			if (png != null) {
 				((ImageView) tile.findViewById(R.id.seen_picture))
@@ -220,7 +233,7 @@ public final class SheetContent {
 		for (int i = 0; same && i < a.size(); ++i) {
 			same = a.get(i).id().equals(b.get(i).id()) &&
 					a.get(i).path().equals(b.get(i).path()) &&
-					java.util.Arrays.equals(a.get(i).png(), b.get(i).png());
+					Objects.equals(a.get(i).shot(), b.get(i).shot());
 		}
 		return same;
 	}

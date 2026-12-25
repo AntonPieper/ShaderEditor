@@ -16,6 +16,7 @@ import java.util.List;
  * still kept, and that nothing is kept for a path a file left.
  */
 final class Following {
+	// Null where all is in unnoted.
 	private final File file;
 	// Moves that could not be noted yet, after the noted ones: a reader is
 	// told about them all the same.
@@ -28,6 +29,11 @@ final class Following {
 	Following(File file, List<Journal.Move> unnoted) {
 		this.file = file;
 		this.unnoted = unnoted;
+	}
+
+	/** What is noted now, to ask for many paths. */
+	Following now() {
+		return new Following(null, noted());
 	}
 
 	// Nothing when there is no note; throws when it is there and cannot be
@@ -122,7 +128,9 @@ final class Following {
 	private List<Journal.Move> noted() {
 		List<Journal.Move> moves = new ArrayList<>();
 		try {
-			moves.addAll(read());
+			if (file != null) {
+				moves.addAll(read());
+			}
 		} catch (IOException e) {
 			// Taken as none, to show something.
 		}

@@ -47,12 +47,12 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
@@ -69,9 +69,11 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.navigation.Tiles;
 import de.markusfisch.android.shadereditor.project.Naming;
+import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FixedPicture;
 import de.markusfisch.android.shadereditor.widget.HeldPictures;
+import de.markusfisch.android.shadereditor.widget.KeptFocusLayout;
 import de.markusfisch.android.shadereditor.widget.TilePlace;
 
 public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
@@ -138,8 +140,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private static final Object WORDS = new Object();
 	private static final Object ENDED = new Object();
 
-	// Where pictures are decoded, one after the other.
-	private static final Executor DECODER = Executors.newSingleThreadExecutor(
+	// Where pictures are read and decoded: on up to three threads, as a
+	// screen of them comes at once, and half the cores are left to draw.
+	private static final Executor DECODERS = Executors.newFixedThreadPool(
+			Math.max(1, Math.min(3,
+					Runtime.getRuntime().availableProcessors() / 2)),
 			job -> {
 				Thread thread = new Thread(job, "row pictures");
 				thread.setDaemon(true);
@@ -150,9 +155,15 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	@Nullable
 	private Images images;
 	private final LruCache<Decoded, Bitmap> bitmaps;
+	// Those that were read and are no picture, as one cut short.
+	private final Set<Shot> lost = new HashSet<>();
 	private final Handler handler = new Handler(Looper.getMainLooper());
-	// The pictures each row waits for; two rows may wait for the same.
-	private final Map<RowHolder, List<Decoded>> wanted = new ConcurrentHashMap<>();
+	// The pictures each row waits for; two rows may wait for the same. Only
+	// the main thread changes it, and holds it for that, as decoders do to
+	// look for the next.
+	private final Map<RowHolder, List<Decoded>> wanted = new LinkedHashMap<>();
+	// Those a decoder has, until they are there.
+	private final Set<Decoded> taken = new HashSet<>();
 	private boolean tiles;
 	// The rows bound, which may show pictures read for them.
 	private final Set<Pictured> bound = new HashSet<>();
@@ -189,7 +200,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	}
 
 	/** A picture and how it is decoded: as kept for a tile, else small. */
-	public record Decoded(@NonNull byte[] png, boolean tile) {
+	public record Decoded(@NonNull Shot shot, boolean tile) {
 	}
 
 	/**
@@ -207,6 +218,17 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				return bitmap.getByteCount();
 			}
 		};
+	}
+
+	/**
+	 * Keep the views of a whole screen of rows for the next time list comes
+	 * into sight: where it goes with them, making them anew is most of what
+	 * that takes.
+	 */
+	public static void keepRows(@NonNull RecyclerView list) {
+		for (int type : new int[]{ROW, TILE}) {
+			list.getRecycledViewPool().setMaxRecycledViews(type, 32);
+		}
 	}
 
 	/** Takes what reads the images rows stand for. */
@@ -232,7 +254,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			// Kept for another row: the cache alone says which pictures
 			// stay, as on API 23 bitmaps take the Java heap.
 			row.picture.setImageDrawable(null);
-			wanted.remove(row);
+			row.dropped = false;
+			synchronized (wanted) {
+				wanted.remove(row);
+			}
 			if (images != null) {
 				Row.Picture picture = row.item.row().picture();
 				if (picture.own()) {
@@ -243,6 +268,34 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						images.unwant(held);
 					}
 				}
+			}
+		}
+	}
+
+	@Override
+	public void onViewAttachedToWindow(
+			@NonNull RecyclerView.ViewHolder holder) {
+		if (holder instanceof RowHolder row) {
+			synchronized (wanted) {
+				row.inView = true;
+			}
+			if (row.dropped) {
+				row.dropped = false;
+				row.arrived();
+			}
+		}
+	}
+
+	// The list keeps a few such rows as they are, to show them again
+	// without binding them: then they ask for what they still lack.
+	@Override
+	public void onViewDetachedFromWindow(
+			@NonNull RecyclerView.ViewHolder holder) {
+		if (holder instanceof RowHolder row) {
+			synchronized (wanted) {
+				row.inView = false;
+				List<Decoded> waits = wanted.remove(row);
+				row.dropped |= waits != null && !waits.isEmpty();
 			}
 		}
 	}
@@ -356,7 +409,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 		// Where the list is laid out and no other place is on its way.
 		boolean placed = moved && !placeComes && list != null &&
-				!list.isLayoutRequested() && list.getChildCount() > 0;
+				!list.isLayoutRequested() && list.getChildCount() > 0 &&
+				!(list.getLayoutManager() instanceof KeptFocusLayout kept &&
+						kept.keepsPlace());
 		// Whether the top is what is seen: rows that come there are too.
 		boolean top = placed && !list.canScrollVertically(-1);
 		int[] stays = placed && !top ? staying(wasIds) : null;
@@ -437,15 +492,18 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		for (int i = 0; i < ids.length; ++i) {
 			to.put(ids[i], i);
 		}
+		// The page has rows of its own over and under these.
+		int heads = list.getLayoutManager() instanceof KeptFocusLayout kept
+				? kept.heads() : 0;
 		List<int[]> seen = new ArrayList<>();
 		for (int i = 0; i < list.getChildCount(); ++i) {
 			View child = list.getChildAt(i);
-			int from = list.getChildAdapterPosition(child);
-			Integer at = from != RecyclerView.NO_POSITION
+			int from = list.getChildAdapterPosition(child) - heads;
+			Integer at = from >= 0 && from < wasIds.length
 					? to.get(wasIds[from])
 					: null;
 			if (at != null && child.getBottom() > list.getPaddingTop()) {
-				seen.add(new int[]{at,
+				seen.add(new int[]{at + heads,
 						list.getLayoutManager().getDecoratedTop(child) -
 								list.getPaddingTop(), at - from});
 			}
@@ -661,22 +719,58 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		return picture.inside() != null ? picture.inside().shown() : List.of();
 	}
 
-	private boolean isWanted(@NonNull Decoded picture) {
-		for (List<Decoded> waits : wanted.values()) {
-			if (waits.contains(picture)) {
-				return true;
+	// What a decoder does next, or null: what the row waits for that came
+	// into view last, as in a throw those before it leave first; then what
+	// the list has made ahead, the nearest first. Nothing of rows that are
+	// gone, so a long throw leaves no work behind.
+	@Nullable
+	private Decoded next() {
+		synchronized (wanted) {
+			Decoded seen = null;
+			Decoded ahead = null;
+			for (Map.Entry<RowHolder, List<Decoded>> waits :
+					wanted.entrySet()) {
+				for (Decoded picture : waits.getValue()) {
+					if (taken.contains(picture)) {
+						continue;
+					} else if (waits.getKey().inView) {
+						seen = picture;
+					} else if (ahead == null) {
+						ahead = picture;
+					}
+					break;
+				}
 			}
+			Decoded next = seen != null ? seen : ahead;
+			if (next != null) {
+				taken.add(next);
+			}
+			return next;
 		}
-		return false;
 	}
 
-	private void decoded(@NonNull Decoded picture, @NonNull Bitmap bitmap) {
-		bitmaps.put(picture, bitmap);
-		for (Map.Entry<RowHolder, List<Decoded>> waits : wanted.entrySet()) {
-			if (waits.getValue().contains(picture)) {
-				RowHolder row = waits.getKey();
-				row.arrived();
+	private boolean isLost(@NonNull Row.Picture picture) {
+		return picture.shot() != null && lost.contains(picture.shot());
+	}
+
+	private void decoded(@NonNull Decoded picture, @Nullable Bitmap bitmap) {
+		List<RowHolder> rows = new ArrayList<>();
+		synchronized (wanted) {
+			taken.remove(picture);
+			for (Map.Entry<RowHolder, List<Decoded>> waits :
+					wanted.entrySet()) {
+				if (waits.getValue().remove(picture)) {
+					rows.add(waits.getKey());
+				}
 			}
+		}
+		if (bitmap != null) {
+			bitmaps.put(picture, bitmap);
+		} else {
+			lost.add(picture.shot());
+		}
+		for (RowHolder row : rows) {
+			row.arrived();
 		}
 	}
 
@@ -1087,6 +1181,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		@Nullable
 		private final ImageView enters;
 		private Item item;
+		// Whether it is on screen, not only made ahead of that.
+		private boolean inView;
+		// Whether it left the screen still waiting for a picture.
+		private boolean dropped;
 
 		private RowHolder(@NonNull View view) {
 			super(view);
@@ -1229,7 +1327,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private void bindRow(@NonNull Item item, @NonNull Row row) {
 			// Two lines or a 40 dp tile: a picture or an empty frame.
 			Row.Picture face = row.picture();
-			boolean tile = face.png() != null || face.inside() != null ||
+			boolean tile = face.shot() != null || face.inside() != null ||
 					face.resource() != 0 || face.own() || face.frame();
 			itemView.setMinimumHeight(itemView.getResources()
 					.getDimensionPixelSize(row.detail() == null && !tile
@@ -1367,13 +1465,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 		private void bindPicture(@NonNull Item item,
 				@NonNull Row.Picture picture) {
-			byte[] png = picture.png();
-			Decoded decoded = png != null
-					? new Decoded(png, place != null)
+			Shot shot = picture.shot();
+			Decoded decoded = shot != null
+					? new Decoded(shot, place != null)
 					: null;
 			Bitmap bitmap = decoded != null ? bitmaps.get(decoded) : null;
 			List<Decoded> missing = new ArrayList<>();
-			if (decoded != null && bitmap == null) {
+			boolean none = bitmap == null && isLost(picture);
+			if (decoded != null && bitmap == null && !none) {
 				missing.add(decoded);
 			}
 			List<Bitmap> held = held(item, picture, missing);
@@ -1395,7 +1494,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 			this.picture.setContentDescription(spoken);
 			// Whether it is drawn as a sign, with no picture to show.
-			boolean isIcon = held.isEmpty() && png == null && bitmap == null &&
+			boolean isIcon = held.isEmpty() && shot == null && bitmap == null &&
 					picture.resource() == 0;
 			markFolder(picture, row.kind() == Row.Kind.FOLDER && !isIcon,
 					!held.isEmpty() || !isFolder(row));
@@ -1407,7 +1506,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						itemView.getResources(), held));
 				return;
 			}
-			if (picture.frame() && bitmap == null) {
+			if (none || picture.frame() && bitmap == null) {
 				// The empty place of a shader's picture: nothing in it.
 				this.picture.setBackgroundResource(
 						R.drawable.picture_empty_frame);
@@ -1499,11 +1598,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						images != null) {
 					ask(file);
 				}
-				if (bitmap == null && file.picture().png() != null) {
-					Decoded decoded = new Decoded(file.picture().png(),
+				if (bitmap == null && file.picture().shot() != null) {
+					Decoded decoded = new Decoded(file.picture().shot(),
 							false);
 					bitmap = bitmaps.get(decoded);
-					if (bitmap == null) {
+					if (bitmap == null && !isLost(file.picture())) {
 						missing.add(decoded);
 					}
 				}
@@ -1545,8 +1644,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		// How far a shader came, said after its name and line, as the
 		// state of the running one is: never in front of its name.
 		@Nullable
-		private String state(@NonNull Row.Picture.Spoken spoken) {
-			int id = switch (spoken) {
+		private String state(@NonNull Row.Picture picture) {
+			int id = switch (picture.spoken()) {
+				case SHADER -> isLost(picture) ? R.string.nav_state_not_run : 0;
 				case SHADER_NOT_RUN -> R.string.nav_state_not_run;
 				case SHADER_FAILED -> R.string.nav_state_failed;
 				default -> 0;
@@ -1579,7 +1679,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? Build.VERSION.SDK_INT < Build.VERSION_CODES.R
 							? openState(row)
 							: null
-					: state(row.picture().spoken());
+					: state(row.picture());
 			if (state != null) {
 				said.add(state);
 			}
@@ -1618,34 +1718,30 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 							: R.string.a11y_collapsed);
 		}
 
-		// Off the main thread, unless the row is gone by then. What is no
-		// picture stays an empty place.
+		// Off the main thread, unless the row is gone by then.
 		private void decode(@NonNull List<Decoded> pictures) {
-			List<Decoded> asked = new ArrayList<>();
-			for (Decoded picture : pictures) {
-				if (!isWanted(picture)) {
-					asked.add(picture);
-				}
+			synchronized (wanted) {
+				// The one bound last stands last.
+				wanted.remove(this);
+				wanted.put(this, pictures);
 			}
-			wanted.put(this, pictures);
-			for (Decoded picture : asked) {
-				decode(picture);
-			}
-		}
-
-		private void decode(@NonNull Decoded picture) {
-			int width = picture.tile()
-					? tileWidth(itemView.getResources())
-					: itemView.getResources().getDimensionPixelSize(
-							R.dimen.se_thumbnail);
-			DECODER.execute(() -> {
-				Bitmap bitmap = isWanted(picture)
-						? PictureSize.decode(picture.png(), width)
-						: null;
-				if (bitmap != null) {
+			Resources resources = itemView.getResources();
+			int tile = tileWidth(resources);
+			int small = resources.getDimensionPixelSize(R.dimen.se_thumbnail);
+			for (int i = 0; i < pictures.size(); ++i) {
+				DECODERS.execute(() -> {
+					Decoded picture = next();
+					if (picture == null) {
+						return;
+					}
+					byte[] png = picture.shot().read();
+					Bitmap bitmap = png != null
+							? PictureSize.decode(png, picture.tile() ? tile
+									: small)
+							: null;
 					handler.post(() -> decoded(picture, bitmap));
-				}
-			});
+				});
+			}
 		}
 
 		@Nullable

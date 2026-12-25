@@ -11,8 +11,8 @@ import de.markusfisch.android.shadereditor.R;
 
 /**
  * The grey square the database gave a shader that had not run yet. It
- * was kept as the shader's picture, and the move into the library kept
- * it too; a file with it has no picture, and gets one when it runs.
+ * was kept as the shader's picture there. It is none: a file moved into
+ * the library goes without, and gets one when it runs.
  */
 public final class OldPlaceholder {
 	// The placeholder is a few hundred bytes; a picture of more is

@@ -48,7 +48,6 @@ import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.InsertTexture;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
-import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostDirective;
@@ -532,7 +531,7 @@ public final class LibraryScreen implements ShaderScreen {
 				() -> shaderListManager.loadShadersAsync(),
 				(key, path, png) -> {
 					if (drawer != null) {
-						drawer.setPicture(key, path, png);
+						drawer.setPicture(key, path);
 						showStored(key, path, png);
 					}
 				},
@@ -3026,10 +3025,10 @@ public final class LibraryScreen implements ShaderScreen {
 
 	/** What the sheet of the bar shows of what is open. */
 	@NonNull
-	public SheetContent.Subject subject(@NonNull Runnable showAll,
+	public SheetContent.Subject subject(
 			@NonNull OpenShader.Actions actions) {
 		return new OpenShader(activity, this, drawer, holds.projects(),
-				shaderViewManager, passes::toggle, showAll, actions);
+				shaderViewManager, passes::toggle, actions);
 	}
 
 	// The picture is of what runs, and of what is shown where nothing does.
@@ -3062,8 +3061,7 @@ public final class LibraryScreen implements ShaderScreen {
 			newest.execute(() -> {
 				Previews.Picture kept = holds.projects().previews(key)
 						.get(path);
-				byte[] png = kept != null ? OldPlaceholder.real(
-						activity.getApplicationContext(), kept.png()) : null;
+				byte[] png = kept != null ? kept.png() : null;
 				Bitmap picture = png != null
 						? BitmapFactory.decodeByteArray(png, 0, png.length)
 						: null;

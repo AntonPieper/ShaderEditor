@@ -138,13 +138,16 @@ public class FirstStepsScreenTest {
 		assertEquals(moved,
 				said(com.google.android.material.R.id.snackbar_text));
 		assertNotNull(offer());
-		// Past the offer's ten seconds, and the slide after them.
-		for (int second = 0; second < 12; ++second) {
+		// The offer's ten seconds, then the error, which goes by itself.
+		boolean told = false;
+		for (int i = 0; !told && i < 200; ++i) {
 			Shadows.shadowOf(android.os.Looper.getMainLooper())
-					.idleFor(Duration.ofSeconds(1));
+					.idleFor(Duration.ofMillis(100));
+			String text = said(
+					com.google.android.material.R.id.snackbar_text);
+			told = text != null && text.contains("Wrong");
 		}
-		assertTrue(said(com.google.android.material.R.id.snackbar_text)
-				.contains("Wrong"));
+		assertTrue(told);
 	}
 
 	@Test

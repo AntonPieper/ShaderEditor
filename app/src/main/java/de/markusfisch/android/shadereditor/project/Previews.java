@@ -11,7 +11,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * The preview pictures of the shaders of one project: one PNG a path,
@@ -34,6 +37,32 @@ public final class Previews implements PictureStore.Follower {
 		}
 	}
 
+	/** The picture kept for path, in file, read when it is asked for. */
+	private record Kept(Previews previews, File file, ProjectPath path,
+			long change) implements Shot {
+		@Override
+		public byte[] read() {
+			Picture picture = previews.get(path);
+			return picture != null ? picture.png() : null;
+		}
+
+		@Override
+		public boolean equals(Object other) {
+			return other instanceof Kept kept && change == kept.change &&
+					path.equals(kept.path) && file.equals(kept.file);
+		}
+
+		@Override
+		public int hashCode() {
+			return path.hashCode() * 31 + (int) change;
+		}
+	}
+
+	/** Whether a picture shows nothing, as the old placeholder. */
+	public interface Blank {
+		boolean is(byte[] png);
+	}
+
 	/**
 	 * The revision of a picture not captured of this text here: one that
 	 * came with the app or from the old app's database. It is shown
@@ -46,6 +75,14 @@ public final class Previews implements PictureStore.Follower {
 	// length of the picture.
 	private static final int UNSIZED = 0x53455032;
 	private static final String SUFFIX = ".preview";
+	// In the folder once no picture in it is a blank one.
+	private static final String SETTLED = "settled";
+	// Pictures of blanks take less, with the path they are of.
+	private static final int BLANK_BYTES = 8192;
+	// Which change of all the last one of each picture was that this app
+	// made since it started, by its file: only this app changes them.
+	private static final Map<File, Long> CHANGES = new ConcurrentHashMap<>();
+	private static final AtomicLong CHANGE = new AtomicLong();
 	private static final char[] HEX = "0123456789abcdef".toCharArray();
 
 	private final File folder;
@@ -53,30 +90,35 @@ public final class Previews implements PictureStore.Follower {
 	private final Following following;
 	// The names of its files where they were asked for once, or null.
 	private final Set<String> names;
+	// These, asked anew each time.
+	private final Previews origin;
 
 	Previews(File folder) {
 		this(folder, null);
 	}
 
 	Previews(File folder, Following following) {
-		this(folder, following, null);
+		this(folder, following, null, null);
 	}
 
-	private Previews(File folder, Following following, Set<String> names) {
+	private Previews(File folder, Following following, Set<String> names,
+			Previews origin) {
+		this.origin = origin != null ? origin : this;
 		this.folder = folder;
 		this.following = following;
 		this.names = names;
 	}
 
 	/**
-	 * These pictures to look for many: which there are is asked of storage
-	 * once, now, and not for each that there is none of.
+	 * These pictures to look for many: which there are, and which moves are
+	 * noted, is asked of storage once, now, and not for each.
 	 */
 	public Previews listed() {
 		String[] there = folder.list();
-		return new Previews(folder, following, there != null
+		return new Previews(folder,
+				following != null ? following.now() : null, there != null
 				? new HashSet<>(Arrays.asList(there))
-				: Set.of());
+				: Set.of(), this);
 	}
 
 	/**
@@ -117,20 +159,42 @@ public final class Previews implements PictureStore.Follower {
 				: "the picture cannot be kept";
 	}
 
+	// Where the picture of path is kept while a rename has not been
+	// followed; null for a path a file left, which has no picture.
+	private ProjectPath stored(ProjectPath path) {
+		return following != null ? following.stored(path) : path;
+	}
+
+	private boolean has(File file) {
+		return names != null ? names.contains(file.getName()) : file.isFile();
+	}
+
+	/**
+	 * Which picture is kept for path, or null when there is none. Nothing of
+	 * it is read, so one cut short shows as none only once it was.
+	 */
+	public Shot shot(ProjectPath path) {
+		ProjectPath stored = stored(path);
+		File file = stored != null ? file(stored) : null;
+		if (file == null || !has(file)) {
+			return null;
+		}
+		Long change = CHANGES.get(file);
+		// Not these as they are listed: it may be read when they have moved.
+		return new Kept(origin, file, path, change != null ? change : 0);
+	}
+
 	/** Return the picture kept for path, or null when there is none. */
 	public Picture get(ProjectPath path) {
-		// Where it is kept while a rename has not been followed; a
-		// path a file left has no picture.
-		if (following != null) {
-			path = following.stored(path);
-		}
+		path = stored(path);
 		if (path == null) {
 			return null;
 		}
 		File file = file(path);
-		if (names != null ? !names.contains(file.getName()) : !file.isFile()) {
-			return null;
-		}
+		return has(file) ? read(file, path) : null;
+	}
+
+	private static Picture read(File file, ProjectPath path) {
 		try (DataInputStream in = new DataInputStream(
 				new FileInputStream(file))) {
 			// A file named alike that is of another path is not shown.
@@ -181,7 +245,33 @@ public final class Previews implements PictureStore.Follower {
 		} catch (IOException e) {
 			return false;
 		}
-		return StateFile.replace(file(path), bytes.toByteArray(), forced);
+		File file = file(path);
+		if (!StateFile.replace(file, bytes.toByteArray(), forced)) {
+			return false;
+		}
+		CHANGES.put(file, CHANGE.incrementAndGet());
+		return true;
+	}
+
+	/**
+	 * Remove, once for all, the pictures blank says are none: earlier
+	 * versions kept them as pictures. Each kept since is one.
+	 */
+	void settle(Blank blank) {
+		File settled = new File(folder, SETTLED);
+		if (settled.exists()) {
+			return;
+		}
+		File[] files = folder.listFiles((d, name) -> name.endsWith(SUFFIX));
+		for (File file : files != null ? files : new File[0]) {
+			ProjectPath path = file.length() < BLANK_BYTES ? path(file) : null;
+			Picture picture = path != null ? read(file, path) : null;
+			if (picture != null && blank.is(picture.png()) &&
+					!StateFile.remove(file)) {
+				return;
+			}
+		}
+		StateFile.replace(settled, new byte[0]);
 	}
 
 	/**
