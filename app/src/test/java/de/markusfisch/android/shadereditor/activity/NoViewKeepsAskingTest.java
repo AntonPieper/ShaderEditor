@@ -158,6 +158,24 @@ public class NoViewKeepsAskingTest {
 		nobodyAskedForTheSameInsets();
 	}
 
+	// The insets stay, so the strip behind Android's bar stays as high.
+	@Test
+	public void nothingIsLeftOnThePictureAtTheFoot() {
+		View strip = view(R.id.navbar);
+		assertEquals(NAVIGATION, strip.getHeight());
+		assertEquals(1, strip.getAlpha(), 0);
+		tap(R.id.bar_code);
+		assertEquals(0, strip.getAlpha(), 0);
+		screen.recreate();
+		awaitPicture();
+		strip = view(R.id.navbar);
+		assertEquals(0, strip.getAlpha(), 0);
+		tap(R.id.bar_code);
+		assertEquals(NAVIGATION, strip.getHeight());
+		assertEquals(1, strip.getAlpha(), 0);
+		nobodyAskedForTheSameInsets();
+	}
+
 	// The pass may be somebody else's, as the shader's, which stands beside
 	// the screen: nothing of the screen is measured in it.
 	@Test
