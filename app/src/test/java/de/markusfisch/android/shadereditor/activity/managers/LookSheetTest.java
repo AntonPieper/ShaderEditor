@@ -9,6 +9,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Dialog;
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.os.Bundle;
@@ -18,9 +19,11 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.TextView;
 
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.preference.PreferenceManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -961,6 +964,109 @@ public class LookSheetTest {
 	private static int first(RecyclerView rows) {
 		return ((LinearLayoutManager) rows.getLayoutManager())
 				.findFirstVisibleItemPosition();
+	}
+
+	// Why there is nowhere to go, over the sheet and not behind it.
+	@Test
+	public void whyThereIsNoDefinitionIsSaidOverTheSheet() throws IOException {
+		looked("float t() { return gone(1.0); }\n");
+		tap("gone(1.0)");
+		define();
+		assertTrue(said(), said().contains("gone"));
+	}
+
+	@Test
+	public void aNameOfTheLanguageIsSaidToBeBuiltIn() throws IOException {
+		looked("int v() { return __VERSION__; }\n");
+		tap("__VERSION__");
+		define();
+		assertEquals(screen.get().getString(R.string.definition_builtin,
+				"__VERSION__"), said());
+	}
+
+	// Two lines alike, and one put above them while the sheet is up.
+	@Test
+	public void afterTheTextChangedUnderItTheNewOneIsShownFirst()
+			throws IOException {
+		looked("float aaa(float x) { return x; }\n" +
+				"float bbb(float x) { return x; }\n" +
+				"float p() { return aaa(1.0); }\n" +
+				"float q() { return bbb(1.0); }\n");
+		document(LIB).replace(0, 0, Text.of("// new\n"));
+		tap("bbb(1.0)");
+		dialog().findViewById(R.id.look_definition).performClick();
+		idle();
+		assertTrue(sheetCode().getDocument().text().toString()
+				.startsWith("// new\n"));
+		assertEquals(View.GONE, back().getVisibility());
+		tap("bbb(1.0)");
+		dialog().findViewById(R.id.look_definition).performClick();
+		until("the definition", () -> back().getVisibility() == View.VISIBLE);
+		assertEquals(lineOf("float bbb"), marked()[0]);
+	}
+
+	// Robolectric decodes any bytes on Android 6.
+	@Test
+	@Config(sdk = 35)
+	public void aBrokenImageOffersItsName() throws IOException {
+		looked("#pragma se input \"pic.png\"\nuniform sampler2D p;\n");
+		write(ProjectPath.of("lib/noise/pic.png"), "not an image");
+		tap("pic.png");
+		until("offered", () -> strip().getVisibility() == View.VISIBLE);
+		assertEquals("pic.png", text(R.id.look_words));
+		assertEquals(View.GONE, dialog().findViewById(R.id.look_picture)
+				.getVisibility());
+	}
+
+	// A screen reader hears the line a step lands on, on and back.
+	@Test
+	@Config(sdk = 35)
+	public void aStepIsHeard() throws IOException {
+		chain();
+		look();
+		AccessibilityManager manager = (AccessibilityManager) screen.get()
+				.getSystemService(Context.ACCESSIBILITY_SERVICE);
+		Shadows.shadowOf(manager).setEnabled(true);
+		Shadows.shadowOf(manager).setTouchExplorationEnabled(true);
+		open("\"sub.glsl\"", "sub.glsl");
+		assertLanded("#include \"deep.glsl\"");
+		back().performClick();
+		idle();
+		assertLanded("#include \"sub.glsl\"");
+	}
+
+	// What the focus on the code reads after a jump, not after a tap.
+	private void assertLanded(String line) {
+		String said = String.valueOf(AccessibilityNodeInfoCompat.wrap(
+				sheetCode().createAccessibilityNodeInfo())
+				.getStateDescription());
+		assertTrue(said, said.contains(line));
+	}
+
+	// The sheet of a lib/noise/noise.glsl that holds text.
+	private void looked(String text) throws IOException {
+		String before = files().key();
+		folder = new File(RuntimeEnvironment.getApplication().getFilesDir(),
+				"Looked");
+		write(MAIN, "#include \"lib/noise/noise.glsl\"\nvoid main() {}\n");
+		write(LIB, text);
+		open(before);
+		until("noise.glsl read", () -> !project().declared(LIB).isEmpty() ||
+				!text.contains("float"));
+		loaded(LIB);
+		links().look(LIB, 1, 0, null);
+		until("the sheet shown", this::isShown);
+	}
+
+	private void define() {
+		offered(R.id.look_definition);
+		dialog().findViewById(R.id.look_definition).performClick();
+		until("a message", () -> dialog().findViewById(
+				com.google.android.material.R.id.snackbar_text) != null);
+	}
+
+	private String said() {
+		return text(com.google.android.material.R.id.snackbar_text);
 	}
 
 	private static View row(RecyclerView rows, String code) {

@@ -89,11 +89,7 @@ final class LookTaps implements LookSheet.Host {
 				Style.IDENTIFIER) {
 			return;
 		}
-		int from = column;
-		while (from > 0 && Character.isJavaIdentifierPart(
-				line.text().charAt(from - 1))) {
-			--from;
-		}
+		int from = line.text().lastIndexOf(word, column);
 		sheet.tint(start + from, start + from + word.length());
 		int at = from;
 		sheet.offer(word, null, null,
@@ -153,6 +149,16 @@ final class LookTaps implements LookSheet.Host {
 
 	private void definition(@NonNull LookSheet sheet, @NonNull String word,
 			int line, int column) {
+		LookSheet.Place at = sheet.place();
+		Document now = links.document(at.path());
+		if (now != null && now.text() != sheet.page().text()) {
+			// The trees are of another text than the one shown, whose
+			// lines no longer mean the same: show that one first.
+			sheet.go(page(new LookSheet.Place(at.path(), -1, at.line(),
+					at.column(), at.scroll(), at.keyboard(), at.before()),
+					now));
+			return;
+		}
 		ShaderTree tree = GlslSyntax.tree(
 				sheet.code().getAnalysis().reading());
 		if (sheet.code().getAnalysis().isGivenUp() ||
@@ -160,7 +166,7 @@ final class LookTaps implements LookSheet.Host {
 			sheet.say(activity.getString(R.string.names_too_large));
 			return;
 		}
-		String file = sheet.page().place().path().toString();
+		String file = at.path().toString();
 		int step = sheet.step();
 		project.definition(UniformTable.builtins(), ProjectPath.of(file),
 				line, column, definition -> {
@@ -168,7 +174,7 @@ final class LookTaps implements LookSheet.Host {
 						return;
 					}
 					UsesSheet list = WordDefinition.follow(sheet.code(), word,
-							file, definition, place -> {
+							file, definition, sheet::say, place -> {
 								ProjectPath to = ProjectPath.of(
 										Objects.toString(place.file(), file));
 								step(sheet, to, place.line(), place.line(),

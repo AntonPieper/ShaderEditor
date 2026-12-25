@@ -171,6 +171,7 @@ public final class LookSheet {
 			// Where the line is on screen, nothing moves.
 			code.showFound();
 		}
+		code.landed();
 	}
 
 	/** Lead back from the first file to the list of from. */
@@ -182,6 +183,7 @@ public final class LookSheet {
 	private void stepBack() {
 		if (page.place().before() != null) {
 			render(page.place().before());
+			code.landed();
 		} else if (origin != null) {
 			origin.back().run();
 		}
@@ -238,7 +240,7 @@ public final class LookSheet {
 			return;
 		}
 		boolean large = button.getResources().getConfiguration()
-				.fontScale > LARGE_TEXT;
+				.fontScale >= LARGE_TEXT;
 		button.setText(large ? "" : name);
 		button.setIconPadding(large ? 0 : button.getResources()
 				.getDimensionPixelSize(R.dimen.se_unsaved_gap));

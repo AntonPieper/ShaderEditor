@@ -462,7 +462,8 @@ final class ProjectLinks implements FileLinks {
 		relisted = listed;
 	}
 
-	// Off the main thread, then done on it; dropped where the files changed.
+	// Off the main thread, then done on it, with null for one that cannot be
+	// read; dropped where the files changed.
 	void picture(@NonNull ProjectPath path,
 			@NonNull Consumer<Bitmap> done) {
 		OpenProject open = project;
@@ -473,7 +474,7 @@ final class ProjectLinks implements FileLinks {
 		listings.execute(() -> {
 			Bitmap picture = image(open.files(), path);
 			handler.post(() -> {
-				if (asked == generation && picture != null) {
+				if (asked == generation) {
 					done.accept(picture);
 				}
 			});
@@ -973,7 +974,7 @@ final class ProjectLinks implements FileLinks {
 
 	// About size pixels small. Off the main thread.
 	@Nullable
-	Bitmap image(@NonNull ProjectFiles files,
+	private Bitmap image(@NonNull ProjectFiles files,
 			@NonNull ProjectPath path) {
 		ProjectFiles.Read read = files.read(path, Face.LARGEST);
 		if (!(read instanceof ProjectFiles.Content content)) {
