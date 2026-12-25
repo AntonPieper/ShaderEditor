@@ -46,11 +46,13 @@ import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
+import de.markusfisch.android.shadereditor.widget.Message;
 
 // One, ten and three hundred chosen in the list of all shaders, and what
 // the buttons do with them.
@@ -238,10 +240,11 @@ public class ChoosingTest extends DrawerOnScreen {
 		work();
 		assertFalse(isChoosing());
 		// A changed line is written a while after it changed, by a clock that
-		// stands in a test.
-		Shadows.shadowOf(Looper.getMainLooper())
-				.idleFor(Duration.ofSeconds(5));
+		// stands in a test. The wait may begin only once a thread answered:
+		// the clock goes on at every look.
 		Screens.until("the line is written", () -> {
+			Shadows.shadowOf(Looper.getMainLooper())
+					.idleFor(Duration.ofSeconds(5));
 			try {
 				return text("Target/uses.frag").contains("\"noise.glsl\"");
 			} catch (IOException e) {
@@ -566,10 +569,7 @@ public class ChoosingTest extends DrawerOnScreen {
 		return texts.get(0);
 	}
 
-	// The list has it as it was delivered, the editor as it is now.
-	@Test
-	public void theCopyOfTheOpenExampleHasWhatWasTyped()
-			throws IOException {
+	private void openExampleAndType() {
 		start();
 		String key = ReflectionHelpers.getField(drawer, "examplesKey");
 		ProjectPath path = ProjectPath.of("First steps/GLES 3/main.frag");
@@ -585,11 +585,75 @@ public class ChoosingTest extends DrawerOnScreen {
 		openDrawer();
 		browser.go(Level.folder(key, "First steps"));
 		work();
-		drawer.choosing().toggle(browser.rows().stream().filter(row ->
-				row.key().contains("GLES 3")).findFirst().orElseThrow());
+	}
+
+	private Row example(boolean open) {
+		return browser.rows().stream().filter(row ->
+				drawer.choosing().can(row) &&
+						row.key().contains("GLES 3") == open)
+				.findFirst().orElseThrow();
+	}
+
+	// The list has it as it was delivered, the editor as it is now.
+	@Test
+	public void theCopyOfTheOpenExampleHasWhatWasTyped()
+			throws IOException {
+		openExampleAndType();
+		drawer.choosing().toggle(example(true));
 		press(R.id.choosing_copy);
 		assertTrue(typedCopy("GLES 3").startsWith("// mine\n"));
 		assertFalse(isChoosing());
+	}
+
+	@Test
+	public void aCopyOfTheOpenOneThatFailsIsNotCounted() {
+		openExampleAndType();
+		Object add = ReflectionHelpers.getField(ReflectionHelpers
+				.<Object>getField(screen, "screen"), "libraryAdd");
+		ReflectionHelpers.setField(add, "copying", true);
+		try {
+			Set<String> before = Set.of(library.list());
+			drawer.choosing().toggle(example(true));
+			drawer.choosing().toggle(example(false));
+			// As a finger on the button does.
+			Message.letGo();
+			press(R.id.choosing_copy);
+			List<String> told = new ArrayList<>();
+			String why = screen.getString(R.string.copy_busy);
+			Screens.untilJust("the reason", () -> {
+				if (said() != null && !told.contains(said())) {
+					told.add(said());
+				}
+				return told.contains(why);
+			});
+			List<String> made = new ArrayList<>(List.of(library.list()));
+			made.removeAll(before);
+			assertEquals(1, made.size());
+			assertFalse(told.contains(screen.getString(
+					R.string.nav_copies_saved, 2)));
+		} finally {
+			ReflectionHelpers.setField(add, "copying", false);
+		}
+	}
+
+	// Taken off the site, or its list was never read: the site has nothing
+	// to copy, the editor has it as typed.
+	@Test
+	public void theOpenShaderThatNoListHasIsCopiedFromTheEditor()
+			throws IOException {
+		Shadows.shadowOf(RuntimeEnvironment.getApplication())
+				.grantPermissions(android.Manifest.permission.INTERNET);
+		openExampleAndType();
+		OtherShaders others = drawer.others();
+		boolean[] read = {false};
+		others.read(() -> read[0] = true);
+		Screens.until("the site's list", () -> read[0]);
+		assertNull(others.find("mira/Tide"));
+		ReflectionHelpers.setField(drawer, "shown",
+				new Others.Shown(null, "mira/Tide", "0".repeat(64)));
+		drawer.choosing().toggle(seen("mira/Tide", "Low tide"));
+		press(R.id.choosing_copy);
+		assertTrue(typedCopy("GLES 3").startsWith("// mine\n"));
 	}
 
 	private void touch(View button) {
@@ -716,7 +780,8 @@ public class ChoosingTest extends DrawerOnScreen {
 		assertEquals(View.GONE, view(R.id.choosing_git).getVisibility());
 		assertWhole(R.id.choosing_hide);
 		press(R.id.choosing_hide);
-		String hidden = screen.getString(R.string.about_hidden, "2 items");
+		// The same words for one and for several.
+		String hidden = "2 items hidden";
 		Screens.until("the message", () -> hidden.equals(said()));
 		assertFalse(isChoosing());
 		assertTrue(others.isHidden("mira/Tide"));

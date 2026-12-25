@@ -759,7 +759,13 @@ final class FolderActions {
 			return;
 		}
 		host.tell(offer.said(), () -> {
-			if (holds.take(offer)) {
+			if (!holds.take(offer)) {
+				return;
+			}
+			if (offer.moves() != null) {
+				moving.undo(offer.moves());
+				holds.release(offer.project());
+			} else {
 				putBack(offer, offer.undos().size() - 1,
 						new ArrayList<>(), null);
 			}
