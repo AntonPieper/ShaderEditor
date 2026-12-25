@@ -72,6 +72,7 @@ import de.markusfisch.android.shadereditor.activity.managers.NavigationDrawer;
 import de.markusfisch.android.shadereditor.activity.managers.ShaderViewManager;
 import de.markusfisch.android.shadereditor.activity.managers.Frame;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Naming;
@@ -164,6 +165,26 @@ public class ScreensFitTest {
 			at.fails(5);
 			at.typing();
 			at.await(() -> at.find(v -> v.getId() == R.id.tool_undo));
+		}),
+		SOUND_AND_LONG_NAME(at -> {
+			State.LONG_NAME.way.go(at);
+			at.sound(false);
+		}),
+		SOUND_LOST(at -> {
+			at.sound(true);
+			at.sound().onSilenced(SoundPlayer.Loss.FAILED);
+			at.await(() -> at.find(at.saying(at.string(R.string.turn_on))));
+		}),
+		// Upright the list covers the shader, else the bar stands beside it.
+		SOUND_AND_LIST(at -> {
+			at.sound(true);
+			at.drawer();
+			at.settle();
+		}),
+		SOUND_AND_TYPING(at -> {
+			State.TYPING.way.go(at);
+			at.sound(true);
+			at.await(() -> at.find(v -> v.getId() == R.id.tool_sound));
 		}),
 		FULL_SCREEN(at -> {
 			// Its bar asks the window for Android's bars, of which
@@ -366,6 +387,21 @@ public class ScreensFitTest {
 		State(Way way) {
 			this.way = way;
 		}
+	}
+
+	private ShaderViewManager.SoundListener sound() {
+		return ReflectionHelpers.getField(ReflectionHelpers.getField(
+				screen.get(), "shaderViewManager"), "soundListener");
+	}
+
+	private void sound(boolean heard) {
+		sound().onSound(true);
+		View sign = screen.get().findViewById(R.id.bar_sound);
+		assertEquals(View.VISIBLE, sign.getVisibility());
+		if (heard) {
+			sign.performClick();
+		}
+		settle();
 	}
 
 	private static final int ROUNDS = 20;

@@ -227,6 +227,13 @@
 		android:visibility="gone"
 		app:icon="@drawable/ic_redo" />
 
+	<!-- Silences the shader, while it is heard. -->
+	<de.markusfisch.android.shadereditor.widget.SoundSign
+		android:id="@+id/tool_sound"
+		android:layout_width="@dimen/typing_row"
+		android:layout_height="match_parent"
+		android:visibility="gone" />
+
 	<!-- The picture's rate and resolution; opens the passes sheet. -->
 	<de.markusfisch.android.shadereditor.widget.PictureKey
 		android:id="@+id/tool_picture"

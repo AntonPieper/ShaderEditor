@@ -20,6 +20,7 @@ import java.util.concurrent.Executors;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.FileTexts;
@@ -101,8 +102,8 @@ public class ProjectPreviewActivity extends PreviewActivity
 			}
 
 			@Override
-			public void onSilenced() {
-				log("silenced");
+			public void onSilenced(@NonNull SoundPlayer.Loss why) {
+				log("silenced " + why);
 			}
 		});
 	}

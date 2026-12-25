@@ -1042,6 +1042,7 @@ public final class LibraryScreen implements ShaderScreen {
 		shaderManager.setResumed(false);
 		pausedTuning = files.isTuning();
 		guard.setDraws(false);
+		frame.leave(activity.isChangingConfigurations());
 	}
 
 	@Override

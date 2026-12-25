@@ -139,7 +139,8 @@ final class KeysRow implements FittingLinearLayout.Fit {
 		adapter.setKeyWidth(key);
 		int room = width;
 		for (int id : new int[]{R.id.tool_undo, R.id.tool_more,
-				R.id.tool_divider, R.id.tool_redo, R.id.tool_end}) {
+				R.id.tool_divider, R.id.tool_redo,
+				R.id.tool_sound, R.id.tool_end}) {
 			View tool = row.findViewById(id);
 			if (tool.getVisibility() == View.VISIBLE) {
 				room -= outer(tool, tool.getMeasuredWidth());

@@ -4,6 +4,7 @@ import android.opengl.GLES20;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -47,6 +48,7 @@ final class SoundMaker {
 	private final UniformSources sources;
 	private final int rate;
 	private final Runnable told;
+	private final Consumer<SoundPlayer.Loss> silenced;
 	private final AtomicBoolean tuned = new AtomicBoolean();
 	// Guarded by this.
 	@Nullable
@@ -59,6 +61,9 @@ final class SoundMaker {
 	private boolean stands;
 	private boolean sourcesPaused;
 	private boolean ready;
+	private boolean opened;
+	private boolean freshlyOpened;
+	private boolean runs;
 	private volatile boolean readsTouch;
 	// The thread's own.
 	private final FrameInputs frame = new FrameInputs();
@@ -84,14 +89,15 @@ final class SoundMaker {
 	// The first sample after the block drawn last.
 	private long due;
 
-	// told is run on the sound's thread when diagnostics are new.
+	// told is run on the sound's thread when diagnostics() or runs() is new.
 	SoundMaker(@NonNull EngineHost host, @NonNull EngineInputs inputs,
 			@NonNull SoundContext context, @NonNull Runnable told,
-			@NonNull Runnable silenced) {
+			@NonNull Consumer<SoundPlayer.Loss> silenced) {
 		this.host = host;
 		this.inputs = inputs;
 		this.context = context;
 		this.told = told;
+		this.silenced = silenced;
 		device = context.device();
 		sources = new UniformSources(host);
 		var speaker = host.speaker();
@@ -160,8 +166,26 @@ final class SoundMaker {
 		return result;
 	}
 
+	// Any thread. Whether this device can sound it; null until that is known.
+	@Nullable
+	synchronized Boolean runs() {
+		return opened ? runs : null;
+	}
+
+	// Any thread. Whether that became known since this was asked last.
+	synchronized boolean takeOpened() {
+		boolean result = freshlyOpened;
+		freshlyOpened = false;
+		return result;
+	}
+
 	private void run() {
 		refusal = open();
+		synchronized (this) {
+			runs = refusal == null;
+			opened = freshlyOpened = true;
+		}
+		told.run();
 		while (true) {
 			long first = current != null ? player.next() : player.sleep();
 			if (first == SoundPlayer.ENDED) {
@@ -353,6 +377,7 @@ final class SoundMaker {
 		var problem = current.drawBlock(builtins, frame, again, pixels);
 		if (problem != null) {
 			stop();
+			silenced.accept(SoundPlayer.Loss.FAILED);
 			tell(List.of(atLine("The sound stopped: " + problem)));
 			return false;
 		}

@@ -876,6 +876,15 @@
 	<string name="code">Code</string>
 	<string name="show_code">Code zeigen</string>
 	<string name="hide_code">Code ausblenden</string>
+	<string name="sound_turn_on">Ton einschalten</string>
+	<string name="sound_turn_off">Ton ausschalten</string>
+	<string name="state_on">An</string>
+	<string name="state_off">Aus</string>
+	<string name="sound_off_app">Ton aus: Eine andere App spielt</string>
+	<string name="sound_off_headphones">Ton aus: Kopfhörer getrennt</string>
+	<string name="sound_off_failed">Ton aus: Das Telefon kann ihn gerade nicht abspielen</string>
+	<string name="sound_volume_zero">Medienlautstärke ist 0</string>
+	<string name="turn_on">Einschalten</string>
 	<string name="tuning_building">Wird gebaut</string>
 	<string name="fix_add_uniform_name">Uniform %1$s hinzufügen</string>
 	<string name="fix_add_uniform_short">Uniform ergänzen</string>

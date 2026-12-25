@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.hardware;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicLongArray;
@@ -29,6 +30,14 @@ public final class SoundPlayer {
 	// The most samples() copies.
 	private static final int READ = 2048;
 
+	// Why it is silent other than by who set it audible.
+	public enum Loss {
+		// Another app sounds, or a call does.
+		APP,
+		// The loudspeaker does not open or take anything, or the GPU fails.
+		FAILED
+	}
+
 	// Only the thread that opened it writes and closes it.
 	public interface Speaker {
 		// How many pairs it may hold that are not heard yet.
@@ -48,9 +57,9 @@ public final class SoundPlayer {
 		int rate();
 
 		// Null when it cannot sound now. lost is called on any thread when
-		// another app or the person takes the sound away.
+		// another app takes the sound away, or has it already.
 		@Nullable
-		Speaker open(@NonNull Runnable lost);
+		Speaker open(@NonNull Consumer<Loss> lost);
 	}
 
 	// Where nothing is heard, as long as a pass reads the samples.
@@ -110,7 +119,7 @@ public final class SoundPlayer {
 	}
 
 	private final Opener opener;
-	private final Runnable silenced;
+	private final Consumer<Loss> silenced;
 	private final int rate;
 	// What was written, gaps too.
 	private final SoundRing ring = new SoundRing(MARKS * BLOCK, 0);
@@ -147,7 +156,8 @@ public final class SoundPlayer {
 
 	// silenced is told, on any thread, when it is not audible any more
 	// other than by setAudible() or end().
-	public SoundPlayer(@NonNull Opener opener, @NonNull Runnable silenced) {
+	public SoundPlayer(@NonNull Opener opener,
+			@NonNull Consumer<Loss> silenced) {
 		this.opener = opener;
 		this.silenced = silenced;
 		rate = opener.rate();
@@ -347,7 +357,7 @@ public final class SoundPlayer {
 		}
 	}
 
-	private void silence() {
+	private void silence(@NonNull Loss why) {
 		synchronized (this) {
 			if (!audible) {
 				return;
@@ -355,7 +365,7 @@ public final class SoundPlayer {
 			audible = false;
 			changed();
 		}
-		silenced.run();
+		silenced.accept(why);
 	}
 
 	private void run() {
@@ -370,7 +380,7 @@ public final class SoundPlayer {
 			}
 			var opened = sounds ? opener.open(this::silence) : new Picture();
 			if (opened == null || !play(opened)) {
-				silence();
+				silence(Loss.FAILED);
 			}
 		}
 	}
