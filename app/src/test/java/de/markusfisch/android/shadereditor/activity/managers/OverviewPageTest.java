@@ -1620,12 +1620,7 @@ public class OverviewPageTest {
 			var reads = new CountDownLatch(1);
 			Executor newest = field(field(screen.get(), "screen"), "newest");
 			newest.execute(() -> await(reads));
-			NavigationDrawer drawer = field(field(screen.get(), "screen"),
-					"drawer");
-			drawer.openFile(openFiles().key(),
-					ProjectPath.of("s" + i + ".frag"), null);
-			Screens.until("shown", () -> ProjectPath.of("s" + i + ".frag")
-					.equals(openFiles().file().getPath()));
+			openFile("s" + i + ".frag");
 			var follows = new CountDownLatch(1);
 			if (i == 1) {
 				follows.countDown();
@@ -1645,6 +1640,63 @@ public class OverviewPageTest {
 			settle();
 			assertEquals("s" + i, 5 + i, pictureWidth());
 		}
+	}
+
+	@Test
+	public void aPictureReadAfterItsShaderWasLeftIsNotShown() throws IOException {
+		start(2);
+		keep("s0.frag", 5);
+		keep("s1.frag", 6);
+		open("s1.frag");
+		open("s0.frag");
+		whileReading(() -> {
+			openFile("s1.frag");
+			openFile("s0.frag");
+		});
+		assertEquals("there and back", 5, pictureWidth());
+	}
+
+	@Test
+	public void aPictureDrawnWhileTheKeptOneIsReadIsThatOfItsShader()
+			throws IOException {
+		start(2);
+		keep("s0.frag", 5);
+		keep("s1.frag", 6);
+		open("s1.frag");
+		open("s0.frag");
+		whileReading(() -> {
+			openFile("s1.frag");
+			LibraryLooks.Pictured told = field(field(field(screen.get(),
+					"screen"), "looks"), "pictured");
+			told.pictured(openFiles().key(), ProjectPath.of("s1.frag"),
+					png(16));
+			assertEquals("drawn", 16, pictureWidth());
+		});
+		assertEquals("the drawn one stays", 16, pictureWidth());
+		open("s0.frag");
+		assertEquals("back from the drawn one", 5, pictureWidth());
+	}
+
+	// Kept pictures are read only after acts.
+	private void whileReading(Runnable acts) {
+		var reads = new CountDownLatch(1);
+		Executor newest = field(field(screen.get(), "screen"), "newest");
+		newest.execute(() -> await(reads));
+		try {
+			acts.run();
+		} finally {
+			reads.countDown();
+		}
+		readPictures();
+		settle();
+	}
+
+	private void openFile(String name) {
+		NavigationDrawer drawer = field(field(screen.get(), "screen"),
+				"drawer");
+		drawer.openFile(openFiles().key(), ProjectPath.of(name), null);
+		Screens.until("shown", () -> ProjectPath.of(name).equals(
+				openFiles().file().getPath()));
 	}
 
 	// Kept pictures follow only once follows is let go, after the screen

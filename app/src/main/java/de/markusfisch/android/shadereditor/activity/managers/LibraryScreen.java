@@ -3100,9 +3100,11 @@ public final class LibraryScreen implements ShaderScreen {
 
 	private void showStored(@NonNull String key, @NonNull ProjectPath path,
 			@NonNull byte[] png) {
-		if (new OpenedFrom.Entry(key, path.toString()).equals(pictured())) {
+		var of = new OpenedFrom.Entry(key, path.toString());
+		if (of.equals(pictured())) {
 			// What is still read is older.
 			++storedAsked;
+			storedOf = of;
 			frame.setStoredPicture(BitmapFactory.decodeByteArray(png, 0,
 					png.length));
 		}
@@ -3111,6 +3113,9 @@ public final class LibraryScreen implements ShaderScreen {
 	private void showPictured() {
 		if (!Objects.equals(storedOf, pictured())) {
 			readStored();
+		} else {
+			// What is still read is of another.
+			++storedAsked;
 		}
 	}
 
