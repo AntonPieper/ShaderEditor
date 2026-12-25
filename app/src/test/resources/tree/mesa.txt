@@ -29,7 +29,7 @@ case examples/Patterns/Blobs/main.frag#0 c97192a8292d2217 cc38be22986e90e1 agree
 rename agrees
 case examples/Patterns/Julia/main.frag#0 c47b534cbe41e1d3 c3b47f458b7f069f agrees
 rename agrees
-case examples/Patterns/Julia/main.frag#1 2e17dc196b5aa8e0 8c984bbb1503ef41 agrees
+case examples/Patterns/Julia/main.frag#1 96d98257d2752f6d 16a10a9ae8d50eac agrees
 rename agrees
 case examples/Patterns/Swirl/main.frag#0 957e948a41c50ca8 c8eb975fb3d295b4 agrees
 rename agrees
@@ -37,13 +37,13 @@ case examples/Simulations/Electric_Fade/main.frag#0 81ca3341ea8b1a45 febe6d04794
 rename agrees
 case examples/Simulations/Game_of_Life/main.frag#0 5092435d4f0dbf2e f205492e837dc782 agrees
 rename agrees
-case examples/Simulations/Game_of_Life/main.frag#1 67a78f951af985b9 a0414b494f0c2b2c agrees
+case examples/Simulations/Game_of_Life/main.frag#1 072b8ac185331ab0 4fa574d621bcb6e6 agrees
 rename agrees
 case examples/Simulations/Game_of_Life/main.frag#2 e7f5519190329852 5b36a656021e32c9 agrees
 rename agrees
 case examples/Simulations/Sand/main.frag#0 d73ce5f3cca50ff5 8bd340a856f05444 agrees
 rename agrees
-case examples/Simulations/Sand/main.frag#1 f19ee7bf496742a5 45152b69a868d29d agrees
+case examples/Simulations/Sand/main.frag#1 45a0514913a503fc 2b3cd1aa5b0b153c agrees
 rename agrees
 case examples/Simulations/Sand/main.frag#2 193adf2253ec223b 494b2e0a93376a17 agrees
 rename agrees
@@ -105,7 +105,7 @@ case examples/Wallpapers/Horizon/main.frag#0 39a4d53035477e5c 381a61c8f56967d9 a
 rename agrees
 case examples/Wallpapers/Ink/main.frag#0 ba35d4b812b6cbdc 96c752111a8ed164 agrees
 rename agrees
-case examples/Wallpapers/Ink/main.frag#1 6b1eb7dfc1e34e79 16416651e8f1024d agrees
+case examples/Wallpapers/Ink/main.frag#1 a470453fd3981ea5 36a994cd7e82e2f0 agrees
 rename agrees
 case examples/Wallpapers/Ink/main.frag#2 d5f50b57bcc317e4 a43cb7f8d17c08ca agrees
 rename agrees
