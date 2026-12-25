@@ -532,9 +532,18 @@ public class NavigationDrawer implements ShaderList {
 	 * what the code still does can take them.
 	 */
 	void opening() {
+		opening(false);
+	}
+
+	// again: it only comes back with a screen made anew, which is no look.
+	void opening(boolean again) {
 		host.onOpening();
 		if (others != null) {
-			others.opening();
+			if (again) {
+				others.seen();
+			} else {
+				others.opening();
+			}
 			unlisted = true;
 		}
 		browser.arrived();

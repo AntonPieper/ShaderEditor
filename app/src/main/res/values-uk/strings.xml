@@ -94,6 +94,8 @@
 	<string name="export_database">Експорт бази даних</string>
 	<string name="export_database_summary">Експорт усіх шейдерів у базу даних SQLite</string>
 	<string name="show_line_numbers">Показувати номери рядків</string>
+	<string name="render_doc_comments">Показувати коментарі документації оформленими</string>
+	<string name="render_doc_comments_summary">Торкніться коментаря, щоб змінити його вихідний текст</string>
 	<string name="enable_notification_listener">Щоб використовувати uniform notificationCount або lastNotificationTime, увімкніть доступ до сповіщень у налаштуваннях.</string>
 	<string name="go_to_settings">Перейти до Налаштувань</string>
 	<string name="enable_notification_listener_title">Увімкнути прослуховувач сповіщень</string>
@@ -633,6 +635,7 @@
 	<string name="library_database_in_settings">Це копія бази даних старої версії: імпортуйте її в налаштуваннях</string>
 	<string name="look_up">Інфо</string>
 	<string name="a11y_look_up">Довідка про %1$s</string>
+	<string name="a11y_doc_source">показати вихідний текст</string>
 	<string name="a11y_code_line">Рядок %1$d з %2$d</string>
 	<string name="a11y_code_line_error">Рядок %1$d з %2$d, помилка</string>
 	<string name="a11y_code_line_warning">Рядок %1$d з %2$d, попередження</string>
@@ -1278,4 +1281,30 @@
 	<string name="state_overtaken">Перш ніж цей стан, було відкрито щось інше.</string>
 	<string name="state_no_shader">Цей шейдер не запускається, тому стан не можна відкрити.</string>
 	<string name="state_started_anew">Цей пристрій не зміг відновити стан. Шейдер почався заново.</string>
+	<!-- SaidWords: what the app finds in a shader or cannot give it -->
+	<string name="said_unset_type">%1$s не задається, бо тип не підходить; вбудована змінна оголошена так: %2$s</string>
+	<string name="said_reads_zero">Значення %1$s нічим не задається, тому воно дорівнює 0</string>
+	<string name="said_meant_zero">Значення %1$s нічим не задається, тому воно дорівнює 0; можливо, потрібно %2$s?</string>
+	<string name="said_reads_black">Текстура %1$s нічим не задана, тому вона чорна</string>
+	<string name="said_meant_black">Текстура %1$s нічим не задана, тому вона чорна; можливо, потрібно %2$s?</string>
+	<string name="said_attach_input">Текстура %1$s нічим не задана, тому вона чорна; підключіть зображення рядком #pragma se input \"path\"</string>
+	<string name="said_move_input">%1$s не задана і чорна; перенесіть оголошення в %2$s: #pragma se input \"path\"</string>
+	<string name="said_add_texture">Текстура %1$s нічим не задана, тому вона чорна; додайте текстуру з назвою %1$s</string>
+	<string name="said_missing_semicolon">Після «%1$s» бракує «;»</string>
+	<string name="said_shadertoy_form">Це код для Shadertoy: тут є mainImage, але немає main</string>
+	<string name="said_shadertoy_pass">Це код для Shadertoy: у цьому проході є mainImage, але немає main</string>
+	<string name="said_camera_permission">Застосунок не має доступу до камери</string>
+	<string name="said_camera_ask">Застосунок не має доступу до камери; запустіть цей шейдер один раз у застосунку, щоб дозволити доступ</string>
+	<string name="said_no_camera">Тут камера недоступна</string>
+	<string name="said_front_camera">Не вдається відкрити фронтальну камеру%1$s</string>
+	<string name="said_back_camera">Не вдається відкрити задню камеру%1$s</string>
+	<string name="said_notifications_off">Застосунок не має доступу до сповіщень; запустіть цей шейдер один раз у застосунку, щоб дозволити доступ</string>
+	<string name="said_microphone_ask">Застосунку не дозволено записувати звук; запустіть цей шейдер один раз у застосунку, щоб дозволити запис</string>
+	<string name="said_microphone_permission">Застосунок не має доступу до мікрофона</string>
+	<string name="said_snapshot_has_errors">у шейдері є помилки; спочатку виправте їх</string>
+	<string name="said_snapshot_tuning">зараз підбирається число; спочатку завершіть</string>
+	<string name="said_snapshot_not_made">не вдається створити копію для шпалер</string>
+	<string name="said_snapshot_not_copied">не вдається скопіювати %1$s: %2$s</string>
+	<string name="said_snapshot_not_published">не вдається зберегти копію для шпалер</string>
+	<string name="said_snapshot_not_removed">не вдається видалити копію для шпалер</string>
 </resources>

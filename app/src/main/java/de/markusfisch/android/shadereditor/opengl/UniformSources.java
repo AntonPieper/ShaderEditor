@@ -12,6 +12,7 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.hardware.AbstractListener;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 
 final class UniformSources {
 	private final Map<UniformSource.Key<?>, UniformSource> byKey = new HashMap<>();
@@ -81,14 +82,19 @@ final class UniformSources {
 		return key.cast(source);
 	}
 
-	void warn(@NonNull String message) {
+	void warn(@NonNull Said.Kind kind) {
+		warn(Said.of(kind));
+	}
+
+	void warn(@NonNull Said said) {
+		String message = said.english();
 		for (var warning : warnings) {
 			if (warning.message().equals(message)) {
 				return;
 			}
 		}
 		warnings.add(new ProjectDiagnostic(
-				ProjectDiagnostic.Severity.WARNING, message, null, 0));
+				ProjectDiagnostic.Severity.WARNING, said, null, 0));
 		warned = true;
 	}
 
