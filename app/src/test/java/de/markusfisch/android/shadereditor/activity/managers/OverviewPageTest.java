@@ -148,8 +148,13 @@ public class OverviewPageTest {
 		listTop();
 		swipe(dp(300), dp(700), 12, true);
 		assertAtShader();
-		// Again: over the shader itself this is a tap on it.
+		// Again: over the shader itself this leads to the code as well.
 		swipe(dp(120), dp(200), 12, true);
+		assertFalse(frame().fullScreen().isActive());
+		assertClosed();
+		openShader();
+		tap(dp(200), dp(120));
+		settle();
 		assertTrue(frame().fullScreen().isActive());
 		assertClosed();
 		for (int i = 0; i < 3 && frame().fullScreen().isActive(); ++i) {

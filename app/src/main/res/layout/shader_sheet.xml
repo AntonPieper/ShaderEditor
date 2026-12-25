@@ -10,6 +10,14 @@ itself; the running shader stands above it. -->
 	android:clipChildren="false"
 	app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior">
 
+	<com.google.android.material.bottomsheet.BottomSheetDragHandleView
+		android:id="@+id/page_pull"
+		android:layout_width="match_parent"
+		android:layout_height="0dp"
+		android:focusable="false"
+		android:importantForAccessibility="no"
+		android:src="@null" />
+
 	<View
 		android:id="@+id/page_plain"
 		android:layout_width="match_parent"

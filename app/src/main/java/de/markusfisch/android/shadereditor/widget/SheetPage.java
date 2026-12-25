@@ -61,6 +61,9 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	// How much of the list is seen under the shader's part.
 	private final int peek;
 	private final int plainColor;
+	// Over the shader, where the list lies behind it and would take a pull:
+	// it moves the sheet. A touch goes on to the shader.
+	private View pull;
 	private View plain;
 	private View tone;
 	private View foot;
@@ -115,6 +118,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	@Override
 	protected void onFinishInflate() {
 		super.onFinishInflate();
+		pull = findViewById(R.id.page_pull);
 		plain = findViewById(R.id.page_plain);
 		tone = findViewById(R.id.page_tone);
 		foot = findViewById(R.id.page_foot);
@@ -483,6 +487,8 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	/** Put the ground where the first screen begins now. */
 	public void layGround() {
 		int left = getRoomLeft();
+		pull.setTranslationY(left - room);
+		pull.setVisibility(left > 0 && left == room ? VISIBLE : INVISIBLE);
 		plain.setTranslationY(left);
 		tone.setTranslationY(left);
 		// What is scrolled does not go under the path; at the shader the
@@ -534,6 +540,8 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			}
 			tone.measure(across, exactly(first));
 		}
+		pull.measure(across, exactly(Math.max(0,
+				room - top.getMeasuredHeight())));
 		plain.measure(across, exactly(whole));
 		foot.measure(across, exactly(footHeight()));
 		strip.measure(across, exactly(bars.bottom));
@@ -578,6 +586,8 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		int begins = raised && !acts ? top.getMeasuredHeight() : 0;
 		lists.layout(bars.left, begins, bars.left + lists.getMeasuredWidth(),
 				begins + lists.getMeasuredHeight());
+		pull.layout(0, begins, pull.getMeasuredWidth(),
+				begins + pull.getMeasuredHeight());
 	}
 
 	private static int exactly(int size) {
