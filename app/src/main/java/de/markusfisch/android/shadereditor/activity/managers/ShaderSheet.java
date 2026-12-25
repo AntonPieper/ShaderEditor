@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.text.TextUtils;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
@@ -202,6 +204,19 @@ final class ShaderSheet {
 		more.setOnClickListener(v -> showList(true));
 		ViewCompat.setTooltipText(more, more.getContentDescription());
 		over.setOnClickListener(v -> host.onShader());
+		// Only a tap is one: a pull that ends on it is none.
+		var taps = new GestureDetector(activity,
+				new GestureDetector.SimpleOnGestureListener() {
+			@Override
+			public boolean onSingleTapUp(@NonNull MotionEvent event) {
+				return over.performClick();
+			}
+		});
+		taps.setIsLongpressEnabled(false);
+		over.setOnTouchListener((v, event) -> {
+			taps.onTouchEvent(event);
+			return true;
+		});
 		ViewCompat.setOnApplyWindowInsetsListener(sheet, (v, insets) -> {
 			Insets bars = insets.getInsetsIgnoringVisibility(
 					WindowInsetsCompat.Type.systemBars() |
