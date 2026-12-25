@@ -593,68 +593,123 @@ public class MainActivity extends AppCompatActivity {
 				});
 			}
 
+			// The engine's last report, and what was read after its
+			// picture; on the main thread.
+			private List<ProjectDiagnostic> engineReport = List.of();
+			private List<ProjectDiagnostic> lateWarnings = List.of();
+			// Whether they are of the build before the last report, until
+			// they are read again: not listed, but neither gone nor new.
+			private boolean awaited;
+
 			@Override
-			public void onInfoLog(@NonNull List<ProjectDiagnostic> reported) {
+			public void onLateWarnings(
+					@NonNull List<ProjectDiagnostic> warnings) {
+				if (warnings.equals(lateWarnings) && !awaited) {
+					return;
+				}
+				lateWarnings = warnings;
+				awaited = false;
+				tell(true);
+			}
+
+			@Override
+			public void onOtherShader() {
+				engineReport = List.of();
+				lateWarnings = List.of();
+				awaited = false;
+			}
+
+			@Override
+			public void onInfoLog(@NonNull List<ProjectDiagnostic> report) {
 				runOnUiThread(() -> {
-					// A report of a build of what was open before is
-					// not told, nor does it clear what is open now.
-					List<ProjectDiagnostic> infoLog = new ArrayList<>();
-					for (var diagnostic : reported) {
-						if (screen.isAbout(diagnostic)) {
-							infoLog.add(diagnostic);
+					// Those of the build before may not be of this one.
+					boolean failed = ProjectDiagnostic.errorCount(report) > 0;
+					if (failed) {
+						lateWarnings = List.of();
+					}
+					awaited = !lateWarnings.isEmpty();
+					engineReport = report;
+					tell(false);
+					if (!failed) {
+						screen.onReported();
+					}
+				});
+			}
+
+			// The engine's report and what was read after its picture.
+			private void tell(boolean late) {
+				var reported = new ArrayList<>(engineReport);
+				if (!awaited) {
+					reported.addAll(lateWarnings);
+				}
+				// A report of a build of what was open before is
+				// not told, nor does it clear what is open now.
+				List<ProjectDiagnostic> infoLog = new ArrayList<>();
+				for (var diagnostic : reported) {
+					if (screen.isAbout(diagnostic)) {
+						infoLog.add(diagnostic);
+					}
+				}
+				if (infoLog.isEmpty() && !reported.isEmpty()) {
+					return;
+				}
+				screen.showErrors(infoLog);
+				frame.fullScreen().setErrors(ProjectDiagnostic.errorCount(infoLog));
+				ProjectDiagnostic before = lastError;
+				lastError = null;
+				Runnable tells = null;
+				frame.setProblems(infoLog);
+				if (editorFragment.hasErrors()) {
+					shownWarnings = List.of();
+					for (var diagnostic : infoLog) {
+						if (diagnostic.severity() ==
+								ProjectDiagnostic.Severity.ERROR) {
+							lastError = diagnostic;
+							break;
 						}
 					}
-					if (infoLog.isEmpty() && !reported.isEmpty()) {
+					// The build of another file is not of the error
+					// the bar tells, whatever time it has left.
+					errorBanner.reported(lastError);
+					if (lastError != null && (late || screen.isTuning()) &&
+							lastError.equals(before)) {
 						return;
 					}
-					screen.showErrors(infoLog);
-					frame.fullScreen().setErrors(ProjectDiagnostic.errorCount(infoLog));
-					ProjectDiagnostic before = lastError;
-					lastError = null;
-					Runnable tells = null;
-					frame.setProblems(infoLog);
-					if (editorFragment.hasErrors()) {
-						shownWarnings = List.of();
-						for (var diagnostic : infoLog) {
-							if (diagnostic.severity() ==
-									ProjectDiagnostic.Severity.ERROR) {
-								lastError = diagnostic;
-								break;
-							}
-						}
-						// The build of another file is not of the error
-						// the bar tells, whatever time it has left.
-						errorBanner.reported(lastError);
-						if (lastError != null && screen.isTuning() &&
-								lastError.equals(before)) {
-							return;
-						}
-						ProjectDiagnostic error = lastError;
-						tells = error == null ? null : () -> tellError(error);
-					} else {
-						errorBanner.reported(null);
-						// One that no longer holds goes at once, as when
-						// the permission was allowed while the app was
-						// away: hidden, it is not animated out over the
-						// picture that runs now.
-						if (warningBar != null &&
-								!infoLog.contains(barWarning)) {
-							warningBar.getView().setVisibility(View.GONE);
-							warningBar.dismiss();
-							warningBar = null;
-						}
-						ProjectDiagnostic tell =
-								ProjectDiagnostic.firstToTell(infoLog,
-										shownWarnings,
-										editorFragment::showsErrorMessage);
-						if (tell != null) {
-							tells = () -> tellWarning(tell, infoLog);
-						} else {
-							shownWarnings = infoLog;
+					ProjectDiagnostic error = lastError;
+					tells = error == null ? null : () -> tellError(error);
+				} else {
+					errorBanner.reported(null);
+					// One that no longer holds goes at once, as when
+					// the permission was allowed while the app was
+					// away: hidden, it is not animated out over the
+					// picture that runs now.
+					if (warningBar != null &&
+							!infoLog.contains(barWarning) &&
+							!(awaited && lateWarnings.contains(barWarning))) {
+						warningBar.getView().setVisibility(View.GONE);
+						warningBar.dismiss();
+						warningBar = null;
+					}
+					var shown = new ArrayList<>(infoLog);
+					for (var warning : lateWarnings) {
+						if (awaited && shownWarnings.contains(warning)) {
+							shown.add(warning);
 						}
 					}
-					Message.after(tells);
-				});
+					// One read late does not take the bar of one that
+					// still holds.
+					ProjectDiagnostic tell = late && warningBar != null &&
+							warningBar.isShownOrQueued() &&
+							infoLog.contains(barWarning) ? null
+							: ProjectDiagnostic.firstToTell(infoLog, shownWarnings,
+									editorFragment::showsErrorMessage);
+					if (tell != null) {
+						tells = () -> tellWarning(tell, shown);
+					} else {
+						shownWarnings = shown;
+					}
+				}
+				Message.after(tells);
 			}
 
 			@Override

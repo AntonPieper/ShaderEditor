@@ -71,6 +71,16 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		// draw one. Invoked on the main thread.
 		void onShaderSettled(boolean drew);
 
+		// Warnings for what runs that are read after its picture, beside
+		// the info log and in place of those told before.
+		default void onLateWarnings(
+				@NonNull List<ProjectDiagnostic> warnings) {
+		}
+
+		// Another shader takes over: what was reported is not told again.
+		default void onOtherShader() {
+		}
+
 		// The engine is about to load source, which may crash the app
 		// right away; null for a plan.
 		void onShaderLoading(@Nullable String source);
