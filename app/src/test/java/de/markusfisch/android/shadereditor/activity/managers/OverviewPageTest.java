@@ -524,6 +524,52 @@ public class OverviewPageTest {
 		assertEquals(state(), rest(), page().scrolled());
 	}
 
+	// A turn is no start.
+	@Test
+	public void anotherFileIsGoneToAfterATurn() throws IOException {
+		start(200);
+		list();
+		view(R.id.bar_code).performClick();
+		settle();
+		turn(true);
+		turn(false);
+		open("s99.frag");
+		list();
+		assertTrue(state() + rowsOnScreen(), rowsOnScreen().stream()
+				.anyMatch(key -> key.contains("s99.frag")));
+	}
+
+	@Test
+	public void aPlaceSeenOverTheNameIsKeptOverCode() throws IOException {
+		start(200);
+		listTop();
+		rows().scrollBy(0, dp(1500));
+		settle();
+		view(R.id.bar_code).performClick();
+		settle();
+		open("s99.frag");
+		openShader();
+		list();
+		int row = first();
+		view(R.id.bar_code).performClick();
+		settle();
+		list();
+		assertEquals(row, first());
+	}
+
+	@Test
+	public void toldAgainItGoesToItsBeginningWithoutAnimations()
+			throws IOException {
+		start(200);
+		Settings.Global.putFloat(screen.get().getContentResolver(),
+				Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+		list();
+		rows().scrollBy(0, dp(1500));
+		settle();
+		list();
+		assertEquals(state(), rest(), page().scrolled());
+	}
+
 	// Android scrolls a row up to have room for a menu under it.
 	@Test
 	public void aMenuDoesNotMoveTheList() throws IOException {

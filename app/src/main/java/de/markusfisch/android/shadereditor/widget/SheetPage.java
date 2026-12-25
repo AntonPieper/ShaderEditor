@@ -358,6 +358,8 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		} else if (away) {
 			setAtList(true);
 			side.put(leftAt, leftTop);
+		} else if (raised) {
+			side.begin();
 		}
 	}
 
