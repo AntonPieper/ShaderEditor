@@ -6,6 +6,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.util.AttributeSet;
+import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -60,6 +61,9 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	// How much of the list is seen under the shader's part.
 	private final int peek;
 	private final int plainColor;
+	// Over the shader, where the list lies behind it and would take a pull:
+	// it moves the sheet. A touch goes on to the shader.
+	private View pull;
 	private View plain;
 	private View tone;
 	private View foot;
@@ -86,10 +90,14 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	private boolean atList;
 	private boolean held;
 	private boolean dropped;
+	private boolean went;
 	private boolean clipped;
 	// Until then a touch may be the second of two quick taps, meant for
 	// what stood there before.
 	private long quietUntil;
+	// When it came to stand: a tap from before met what still moved.
+	private long stoodAt;
+	private final GestureDetector taps;
 	private Insets bars = Insets.NONE;
 	private int keyboard;
 	private int most = Integer.MAX_VALUE;
@@ -107,11 +115,24 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		plainColor = MaterialColors.getColor(
 				this, com.google.android.material.R.attr
 						.colorSurfaceContainer);
+		taps = new GestureDetector(context,
+				new GestureDetector.SimpleOnGestureListener() {
+			@Override
+			public boolean onSingleTapUp(@NonNull MotionEvent event) {
+				return true;
+			}
+		});
+		taps.setOnDoubleTapListener(null);
+		// Held it is a tap as well.
+		taps.setIsLongpressEnabled(false);
 	}
 
 	@Override
 	protected void onFinishInflate() {
 		super.onFinishInflate();
+		pull = findViewById(R.id.page_pull);
+		// A mouse that rests on the picture is told of no handle.
+		ViewCompat.setTooltipText(pull, null);
 		plain = findViewById(R.id.page_plain);
 		tone = findViewById(R.id.page_tone);
 		foot = findViewById(R.id.page_foot);
@@ -318,19 +339,21 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		side.scrollToPositionWithOffset(0, 0);
 	}
 
-	/** Go to the list: at once to where it was left, or to its beginning. */
+	/** Go to the list: to where it was left, in it to its beginning. */
 	public void toList(boolean smooth) {
+		boolean away = !atList || keeps;
 		keeps = false;
 		quiet();
 		side.list.stopScroll();
-		if (smooth && raised) {
+		boolean left = leftAt != HEADS || leftTop != 0;
+		if (smooth && raised && !(away && left)) {
 			side.scrollToBeginning();
-			return;
-		}
-		if (!atList) {
+		} else if (away) {
 			make.setAway(false);
 			setAtList(true);
 			side.put(leftAt, leftTop);
+		} else if (raised) {
+			side.begin();
 		}
 	}
 
@@ -386,7 +409,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	}
 
 	void standsAt(boolean list) {
-		if (!list && !keeps) {
+		if (!list && atList && !keeps) {
 			// Pulled past its beginning.
 			leftAt = HEADS;
 			leftTop = 0;
@@ -489,6 +512,8 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	/** Put the ground where the first screen begins now. */
 	public void layGround() {
 		int left = getRoomLeft();
+		pull.setTranslationY(left - room);
+		pull.setVisibility(left > 0 && left == room ? VISIBLE : INVISIBLE);
 		plain.setTranslationY(left);
 		tone.setTranslationY(left);
 		// What is scrolled does not go under the path; at the shader the
@@ -540,6 +565,8 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			}
 			tone.measure(across, exactly(first));
 		}
+		pull.measure(across, exactly(Math.max(0,
+				room - top.getMeasuredHeight())));
 		plain.measure(across, exactly(whole));
 		foot.measure(across, exactly(footHeight()));
 		strip.measure(across, exactly(bars.bottom));
@@ -569,6 +596,8 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		int begins = raised && !acts ? top.getMeasuredHeight() : 0;
 		lists.layout(bars.left, begins, bars.left + lists.getMeasuredWidth(),
 				begins + lists.getMeasuredHeight());
+		pull.layout(0, begins, pull.getMeasuredWidth(),
+				begins + pull.getMeasuredHeight());
 	}
 
 	private static int exactly(int size) {
@@ -584,6 +613,11 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 				ViewConfiguration.getDoubleTapTimeout();
 	}
 
+	/** Take whether it goes by itself: then a tap on it is none. */
+	public void setGoes(boolean goes) {
+		stoodAt = goes ? Long.MAX_VALUE : SystemClock.uptimeMillis();
+	}
+
 	// Above what it shows lies the shader, which gets what is meant for it.
 	@Override
 	public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
@@ -591,7 +625,8 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		if (action == MotionEvent.ACTION_DOWN) {
 			// By its own time: it may have waited for a busy app.
 			dropped = event.getEventTime() < quietUntil;
-			if (!dropped && !acts && event.getY() < getRoomLeft()) {
+			went = event.getEventTime() < stoodAt;
+			if (!dropped && !went && !acts && event.getY() < getRoomLeft()) {
 				return false;
 			}
 			held = !dropped;
@@ -599,7 +634,10 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		if (dropped) {
 			return true;
 		}
-		boolean taken = super.dispatchTouchEvent(event);
+		if (taps.onTouchEvent(event) && went) {
+			event.setAction(MotionEvent.ACTION_CANCEL);
+		}
+		boolean taken = super.dispatchTouchEvent(event) || went;
 		if (action == MotionEvent.ACTION_UP ||
 				action == MotionEvent.ACTION_CANCEL) {
 			held = false;

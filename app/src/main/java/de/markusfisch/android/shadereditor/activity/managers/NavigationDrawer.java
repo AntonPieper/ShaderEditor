@@ -232,6 +232,8 @@ public class NavigationDrawer implements ShaderList {
 	// The file the level shown was last set for: the drawer opens where it
 	// was left, until another file comes into the editor.
 	private final Aligned aligned = new Aligned();
+	// Whether the list was in sight since the start.
+	private boolean seen;
 	// Whether the level shown was set for that file before it was known
 	// which folders are projects, and nobody has gone elsewhere since.
 	private boolean guessed;
@@ -481,6 +483,7 @@ public class NavigationDrawer implements ShaderList {
 		Bundle state = activity.getSavedStateRegistry()
 				.consumeRestoredStateForKey(STATE);
 		if (state != null) {
+			seen = true;
 			browser.restore(state);
 			Level in = Level.of(state.getString(ALIGNED_IN));
 			String file = state.getString(ALIGNED);
@@ -556,11 +559,22 @@ public class NavigationDrawer implements ShaderList {
 		loadRecent();
 	}
 
-	/** The file in the editor comes into sight, once. Not under a finger. */
+	/**
+	 * The file in the editor comes into sight, once. Not under a finger,
+	 * and not on the first level after a start: Last opened has it there.
+	 */
 	void showSelected() {
-		if (aligned.scrolls()) {
+		boolean first = !seen;
+		seen = true;
+		if (aligned.scrolls() && !(first && browser.isTop())) {
 			browser.scrollToSelected();
 		}
+	}
+
+	/** It stands in sight: from now on it opens where it is left. */
+	void stands() {
+		seen = true;
+		aligned.scrolls();
 	}
 
 	/**
@@ -2246,7 +2260,7 @@ public class NavigationDrawer implements ShaderList {
 			browser.refresh();
 			return true;
 		});
-		popup.show();
+		browser.stay(popup::show);
 	}
 
 	/** Asks at view what to open that is not listed. */
@@ -2362,7 +2376,7 @@ public class NavigationDrawer implements ShaderList {
 			}
 			return true;
 		});
-		popup.show();
+		browser.stay(popup::show);
 	}
 
 	/**

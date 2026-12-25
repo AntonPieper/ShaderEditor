@@ -157,6 +157,11 @@ final class PagePanel implements ListHolder, ShaderSheet.PageHost {
 	}
 
 	@Override
+	public void onListStands() {
+		list.stands();
+	}
+
+	@Override
 	public void onClosed() {
 		list.gone();
 		if (keyboard && activity.getCurrentFocus() instanceof CodeView code) {

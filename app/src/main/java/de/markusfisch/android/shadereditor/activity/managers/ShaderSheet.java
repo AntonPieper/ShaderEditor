@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.text.TextUtils;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
@@ -70,6 +72,9 @@ final class ShaderSheet {
 
 		/** The list is laid out and about to be seen, by no finger. */
 		void onListShown();
+
+		/** It stands at the list, wherever it came from. */
+		void onListStands();
 
 		/** It is closed. */
 		void onClosed();
@@ -202,6 +207,19 @@ final class ShaderSheet {
 		more.setOnClickListener(v -> showList(true));
 		ViewCompat.setTooltipText(more, more.getContentDescription());
 		over.setOnClickListener(v -> host.onShader());
+		// Only a tap is one: a pull that ends on it is none.
+		var taps = new GestureDetector(activity,
+				new GestureDetector.SimpleOnGestureListener() {
+			@Override
+			public boolean onSingleTapUp(@NonNull MotionEvent event) {
+				return over.performClick();
+			}
+		});
+		taps.setIsLongpressEnabled(false);
+		over.setOnTouchListener((v, event) -> {
+			taps.onTouchEvent(event);
+			return true;
+		});
 		ViewCompat.setOnApplyWindowInsetsListener(sheet, (v, insets) -> {
 			Insets bars = insets.getInsetsIgnoringVisibility(
 					WindowInsetsCompat.Type.systemBars() |
@@ -243,6 +261,9 @@ final class ShaderSheet {
 			public void onStands() {
 				path.stands();
 				stood();
+				if (isAtList()) {
+					pageHost.onListStands();
+				}
 			}
 
 			@Override
@@ -291,6 +312,7 @@ final class ShaderSheet {
 		if (open) {
 			page.toList(Motion.animates(sheet) && !moving);
 			stood();
+			pageHost.onListStands();
 			return;
 		}
 		page.toList(false);
@@ -522,6 +544,9 @@ final class ShaderSheet {
 			ViewCompat.offsetTopAndBottom(sheet, top - sheet.getTop());
 			lay(opens ? 1 : 0);
 		}
+		if (page != null && page.isLaidOut() && behavior.getState() != state) {
+			page.setGoes(true);
+		}
 		behavior.setState(state);
 	}
 
@@ -529,6 +554,9 @@ final class ShaderSheet {
 		moving = state == BottomSheetBehavior.STATE_DRAGGING ||
 				state == BottomSheetBehavior.STATE_SETTLING;
 		tellMoves();
+		if (page != null) {
+			page.setGoes(state == BottomSheetBehavior.STATE_SETTLING);
+		}
 		if (state == BottomSheetBehavior.STATE_EXPANDED) {
 			lay(1);
 			opened(true);
