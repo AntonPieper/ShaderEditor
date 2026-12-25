@@ -71,6 +71,10 @@ public final class ProjectFileManager {
 	public interface Listener extends ProjectFile.Listener {
 		void onShown(@NonNull ProjectFile file);
 
+		// A file comes into the editor, which still has the text before.
+		default void onShowing() {
+		}
+
 		// A file or folder of the folder opened before with key has a new
 		// name, before the file in the editor is shown under it, at shown.
 		void onRenamed(@NonNull String key, @NonNull ProjectPath from,
@@ -98,6 +102,10 @@ public final class ProjectFileManager {
 
 		// A file was opened, rather than followed to a new name.
 		void onOpened();
+
+		/** What runs is about to be built. */
+		default void onBuilds() {
+		}
 
 		// The file in the editor was deleted, or the one open before the screen
 		// was made again is gone: show something else.
@@ -223,11 +231,38 @@ public final class ProjectFileManager {
 	// said as a jump's. Until the ask ends, a screen reader hears nothing of
 	// the file left.
 	private boolean landing;
-	// The file tapped until it is shown, and what says that it is read.
+	// The file asked for last until it is shown, and the one tapped in the
+	// row until it is known what it is; null for the one shown. While there
+	// is one, no key reaches the text shown.
 	@Nullable
 	private ProjectPath coming;
 	@Nullable
+	private ProjectPath tappedInRow;
+	// What says that one of them is read, and which.
+	@Nullable
 	private Snackbar loading;
+	@Nullable
+	private ProjectPath said;
+	final RowFiles.Opener rowOpener = new RowFiles.Opener() {
+		@Override
+		public void onAsked(@NonNull ProjectPath path) {
+			tappedInRow = isShown(key, path) ? null : path;
+			await();
+		}
+
+		@Override
+		public void onForgotten() {
+			tappedInRow = null;
+			await();
+		}
+
+		@Override
+		public void open(@NonNull ProjectPath path) {
+			tappedInRow = null;
+			switchTo(path);
+			await();
+		}
+	};
 	@Nullable
 	private String key;
 	// Until it is known whether it can run.
@@ -286,7 +321,12 @@ public final class ProjectFileManager {
 	// stays. One that cannot be opened leaves the row.
 	public void switchTo(@NonNull ProjectPath path) {
 		ProjectFile shown = file;
-		if (shown == null || path.equals(shown.getPath())) {
+		if (shown == null) {
+			return;
+		} else if (path.equals(shown.getPath())) {
+			// A file asked for before no longer comes.
+			++asked;
+			arrived();
 			return;
 		}
 		OpenProject project = shown.getProject();
@@ -305,25 +345,51 @@ public final class ProjectFileManager {
 		if (project.document(path) == null) {
 			return false;
 		}
-		// Showing may drop the file left from memory.
-		keepPlace();
-		Document document = project.show(path);
-		++asked;
+		int ask = ++asked;
 		line = 0;
-		arrived();
+		asks(path);
 		// show() lets go of the file left, which is of the same project.
 		holds.hold(project);
-		show(key, project, path, document, single, tapped, quality);
-		// Another app may have written it: read again behind the text shown,
-		// as every opening does. What is found shows as changes do.
-		ProjectFile shown = file;
-		int revision = document.revision();
-		project.load(path, ProjectStore.UNKNOWN, problem -> {
-			if (file == shown && document.revision() != revision) {
-				run();
+		prepare(project, path, () -> {
+			if (ask != asked || destroyed || project.document(path) == null) {
+				if (ask == asked) {
+					arrived();
+				}
+				holds.release(project);
+				return;
 			}
+			// Showing may drop the file left from memory.
+			keepPlace();
+			Document document = project.show(path);
+			show(key, project, path, document, single, tapped, quality);
+			// Another app may have written it: read again behind the text
+			// shown, as every opening does. What is found shows as changes do.
+			ProjectFile shown = file;
+			int revision = document.revision();
+			project.load(path, ProjectStore.UNKNOWN, problem -> {
+				if (file == shown && document.revision() != revision) {
+					run();
+				}
+			});
 		});
 		return true;
+	}
+
+	// Runs then once what the editor shows of path first is made, at the line
+	// a jump goes to: the file shown stays until then.
+	private void prepare(@NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull Runnable then) {
+		Document document = project.document(path);
+		if (document == null) {
+			then.run();
+		} else {
+			Runnable kept = project.keep(path);
+			editor.prepare(document, project.syntax(path),
+					project.scroll(path), line - 1, () -> {
+						then.run();
+						kept.run();
+					});
+		}
 	}
 
 	// The library, whose root files are shaders, is known. A screen made
@@ -408,8 +474,7 @@ public final class ProjectFileManager {
 			@Nullable Runnable made, @Nullable Runnable failed) {
 		int ask = ++asked;
 		line = 0;
-		arrived();
-		coming = tapped ? path : null;
+		asks(isShown(key, path) ? null : path);
 		if (file == null) {
 			// Of any size until it is read. Beside another file, that one is
 			// what takes the memory until this one is shown.
@@ -425,32 +490,40 @@ public final class ProjectFileManager {
 				holds.release(project);
 				return;
 			}
-			project.load(path, ProjectStore.UNKNOWN, problem -> {
-				boolean asks = problem == null && ask == asked && !destroyed;
-				if (asks) {
-					// Showing may drop the file left from memory.
-					keepPlace();
-				}
-				Document document = asks ? project.show(path) : null;
-				if (document == null) {
-					holds.release(project);
-					failed(ask, path, problem, failed);
-					// A file tapped that cannot be opened may be gone: its folder is listed
-					// as storage has it now.
-					if (tapped && problem != null) {
-						listener.onMoved(key);
-						if (ask == asked && !destroyed) {
-							listener.onOpenFailed(key, path);
-						}
-					}
-					return;
-				}
-				if (made != null) {
-					made.run();
-				}
-				show(key, project, path, document, single, tapped, quality);
-			});
+			project.load(path, ProjectStore.UNKNOWN, problem ->
+					prepare(project, path, () -> loaded(key, project, path,
+							single, tapped, quality, made, failed, ask,
+							problem)));
 		});
+	}
+
+	private void loaded(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, boolean single, boolean tapped,
+			float quality, @Nullable Runnable made, @Nullable Runnable failed,
+			int ask, @Nullable String problem) {
+		boolean asks = problem == null && ask == asked && !destroyed;
+		if (asks) {
+			// Showing may drop the file left from memory.
+			keepPlace();
+		}
+		Document document = asks ? project.show(path) : null;
+		if (document == null) {
+			holds.release(project);
+			failed(ask, path, problem, failed);
+			// A file tapped that cannot be opened may be gone: its folder is
+			// listed as storage has it now.
+			if (tapped && problem != null) {
+				listener.onMoved(key);
+				if (ask == asked && !destroyed) {
+					listener.onOpenFailed(key, path);
+				}
+			}
+			return;
+		}
+		if (made != null) {
+			made.run();
+		}
+		show(key, project, path, document, single, tapped, quality);
 	}
 
 	private void noteOpen() {
@@ -495,6 +568,7 @@ public final class ProjectFileManager {
 			// Chosen for what runs, which stays.
 			quality = file.getQuality();
 		}
+		listener.onShowing();
 		leave(stays);
 		this.key = key;
 		ProjectFile shown = new ProjectFile(activity, project, path, single,
@@ -547,26 +621,50 @@ public final class ProjectFileManager {
 		}
 	}
 
+	private boolean isShown(@Nullable String key, @NonNull ProjectPath path) {
+		return file != null && path.equals(file.getPath()) &&
+				Objects.equals(key, this.key);
+	}
+
 	/**
-	 * The editor is seen again: say that the file tapped is still read, as
-	 * a small one is there before the drawer has closed.
+	 * The editor is seen again, or a key was typed that goes nowhere: say
+	 * that the file asked for is still read, as a small one is there before
+	 * the drawer has closed.
 	 */
 	public void sayLoading() {
-		if (coming != null && !Message.isHeld()) {
+		ProjectPath awaited = awaited();
+		if (awaited != null && loading == null && !Message.isHeld()) {
+			said = awaited;
 			loading = Message.make(activity,
 					activity.getString(R.string.nav_other_loading,
-							coming.getFileName()), Snackbar.LENGTH_INDEFINITE);
+							awaited.getFileName()),
+					Snackbar.LENGTH_INDEFINITE);
 			loading.show();
 		}
 	}
 
-	// What was asked for last is there, or does not come.
-	private void arrived() {
-		coming = null;
-		if (loading != null) {
-			loading.dismiss();
+	@Nullable
+	private ProjectPath awaited() {
+		return tappedInRow != null ? tappedInRow : coming;
+	}
+
+	private void await() {
+		ProjectPath awaited = awaited();
+		if (loading != null && !said.equals(awaited)) {
+			Message.dismiss(loading);
 			loading = null;
 		}
+		editor.setAwaiting(awaited != null ? this::sayLoading : null);
+	}
+
+	// What was asked for last is there, or does not come.
+	private void arrived() {
+		asks(null);
+	}
+
+	private void asks(@Nullable ProjectPath path) {
+		coming = path;
+		await();
 		if (landing) {
 			landing = false;
 			editor.arriving(false);
@@ -612,6 +710,7 @@ public final class ProjectFileManager {
 		builtEntry = project.running();
 		setPicture(builtEntry != null
 				? holds.picture(project, builtEntry) : null);
+		listener.onBuilds();
 		// The file tapped may be what runs next.
 		if (deciding == null) {
 			holds.trim(picture);

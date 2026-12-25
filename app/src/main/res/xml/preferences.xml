@@ -48,6 +48,12 @@
 			android:title="@string/show_line_numbers"
 			android:checked="true"
 			android:defaultValue="true"/>
+		<androidx.preference.SwitchPreferenceCompat
+			app:iconSpaceReserved="false"
+			android:key="render_doc_comments"
+			android:title="@string/render_doc_comments"
+			android:summary="@string/render_doc_comments_summary"
+			android:defaultValue="@bool/project_mode"/>
 		<ListPreference
 			app:iconSpaceReserved="false"
 			android:key="tab_width"

@@ -103,6 +103,8 @@ public final class LookSheet {
 	private Runnable closeOver;
 	@Nullable
 	private Origin origin;
+	// The strip's own selecting, which keeps it.
+	private boolean tinting;
 	private Insets bars = Insets.NONE;
 
 	// The sheet gives its content a parent only once it is set.
@@ -263,6 +265,20 @@ public final class LookSheet {
 		if (old != null) {
 			old.close();
 		}
+		// The strip is of what was tapped: another selection ends it.
+		document.addListener(new Document.Listener() {
+			private Document.Selection last = document.selection();
+
+			@Override
+			public void onUpdate() {
+				if (document.selection() != last) {
+					last = document.selection();
+					if (!tinting) {
+						hideStrip();
+					}
+				}
+			}
+		});
 		if (at.marked() > -1) {
 			code.markLines(new int[]{at.marked()});
 		}
@@ -305,7 +321,9 @@ public final class LookSheet {
 
 	/** Mark the word from start to end, the caret at its start. */
 	public void tint(int start, int end) {
+		tinting = true;
 		code.getDocument().select(end, start);
+		tinting = false;
 	}
 
 	/**

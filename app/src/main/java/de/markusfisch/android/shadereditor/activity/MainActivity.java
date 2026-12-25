@@ -52,6 +52,7 @@ import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.FindBar;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.TuningBar;
 
 public class MainActivity extends AppCompatActivity {
@@ -258,8 +259,11 @@ public class MainActivity extends AppCompatActivity {
 
 			@Override
 			public void goToError(@NonNull ProjectDiagnostic problem) {
-				files.showCode();
-				editorFragment.onErrorChosen(problem.file(), problem.line());
+				if (!editorFragment.closeRowOf(problem)) {
+					files.showCode();
+					editorFragment.onErrorChosen(problem.file(),
+							problem.line());
+				}
 			}
 
 			@Override
@@ -597,8 +601,8 @@ public class MainActivity extends AppCompatActivity {
 			// picture; on the main thread.
 			private List<ProjectDiagnostic> engineReport = List.of();
 			private List<ProjectDiagnostic> lateWarnings = List.of();
-			// Whether they are of the build before the last report, until
-			// they are read again: not listed, but neither gone nor new.
+			// Whether those of the last report's build are still to be
+			// read: those held are not listed, but neither gone nor new.
 			private boolean awaited;
 
 			@Override
@@ -627,7 +631,7 @@ public class MainActivity extends AppCompatActivity {
 					if (failed) {
 						lateWarnings = List.of();
 					}
-					awaited = !lateWarnings.isEmpty();
+					awaited = screen.awaitsLateWarnings();
 					engineReport = report;
 					tell(false);
 					if (!failed) {
@@ -653,6 +657,9 @@ public class MainActivity extends AppCompatActivity {
 				if (infoLog.isEmpty() && !reported.isEmpty()) {
 					return;
 				}
+				// A build that failed tells none of them.
+				editorFragment.awaitsWarnings(awaited ||
+						ProjectDiagnostic.errorCount(infoLog) > 0);
 				screen.showErrors(infoLog);
 				frame.fullScreen().setErrors(ProjectDiagnostic.errorCount(infoLog));
 				ProjectDiagnostic before = lastError;
@@ -745,7 +752,7 @@ public class MainActivity extends AppCompatActivity {
 				if (!isUntold(error)) {
 					return;
 				}
-				Snackbar bar = showError(error.toString());
+				Snackbar bar = showError(SaidWords.line(MainActivity.this, error));
 				errorBanner.show(error, bar == null ? null : () -> {
 					bar.getView().setVisibility(View.GONE);
 					bar.dismiss();
@@ -762,7 +769,7 @@ public class MainActivity extends AppCompatActivity {
 				}
 				barWarning = warning;
 				warningBar = showError(getString(R.string.warning_message,
-						warning.toString()));
+						SaidWords.line(MainActivity.this, warning)));
 				// Without a bar it is not shown: a later report tells.
 				if (warningBar != null) {
 					shownWarnings = report;
