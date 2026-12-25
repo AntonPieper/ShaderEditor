@@ -9,7 +9,9 @@ import androidx.annotation.NonNull;
 import org.junit.Test;
 
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 
 public class GlslCompletionTest {
@@ -374,12 +376,32 @@ public class GlslCompletionTest {
 		return words(prefix, false);
 	}
 
+	@Test
+	public void theWordsShadersUseMostComeFirstWhereAsked() {
+		List<String> often = GlslCompletion.words("s", false,
+				GlslCompletion.Scopes.NONE, 0, Integer.MAX_VALUE,
+				Collections.emptyList(), ShaderStage.BOTH, true);
+		List<String> before = words("s", false);
+		assertEquals(List.of("smoothstep", "sin", "step"),
+				often.subList(0, 3));
+		// The rest stands as it did, and nothing is lost or twice.
+		assertEquals(new HashSet<>(before), new HashSet<>(often));
+		assertEquals(before.size(), often.size());
+		List<String> rest = new ArrayList<>(before);
+		rest.removeAll(often.subList(0, 3));
+		assertEquals(rest.stream().filter(w -> w.startsWith("sm"))
+				.collect(java.util.stream.Collectors.toList()),
+				often.subList(3, often.size()).stream()
+						.filter(w -> w.startsWith("sm"))
+						.collect(java.util.stream.Collectors.toList()));
+	}
+
 	@NonNull
 	private static List<String> words(@NonNull String prefix,
 			boolean inDirective) {
 		return GlslCompletion.words(prefix, inDirective,
 				GlslCompletion.Scopes.NONE, 0, Integer.MAX_VALUE,
-				Collections.emptyList(), ShaderStage.BOTH);
+				Collections.emptyList(), ShaderStage.BOTH, false);
 	}
 
 	/**
@@ -401,7 +423,7 @@ public class GlslCompletionTest {
 				GlslSyntax.scopes(GlslSyntax.INSTANCE.names(text,
 						Syntax.Names.NONE)),
 				tokens.start(index), Integer.MAX_VALUE, uniforms,
-				ShaderStage.BOTH);
+				ShaderStage.BOTH, false);
 	}
 
 	/**

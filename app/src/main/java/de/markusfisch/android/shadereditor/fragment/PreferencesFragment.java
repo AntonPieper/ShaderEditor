@@ -38,6 +38,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.activity.managers.CommunityHold;
 import de.markusfisch.android.shadereditor.activity.managers.LibraryStart;
 import de.markusfisch.android.shadereditor.app.AppIcons;
@@ -56,6 +57,7 @@ import de.markusfisch.android.shadereditor.io.ImportExportAsFiles;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.preference.ShaderListPreference;
+import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.receiver.BatteryLevelReceiver;
@@ -67,6 +69,7 @@ public class PreferencesFragment
 	// Not a stored setting: the choice is which launcher entry is enabled.
 	private static final String APP_ICON = "app_icon";
 	private static final String HIDDEN = "hidden_in_explore";
+	private static final String FIRST_STEPS = "first_steps";
 	// Keep imports serialized across fragment recreation: they share import.db.
 	private static final ExecutorService databaseExecutor = Executors.newSingleThreadExecutor();
 	// What the list of Community is read and asked for on.
@@ -178,7 +181,7 @@ public class PreferencesFragment
 				getPreferenceScreen().removePreference(wallpaper);
 			}
 		}
-		// The drawer's menu has it there.
+		// There every list goes from A to Z.
 		Preference sort = findPreference(
 				Preferences.SORT_BY_LAST_MODIFICATION);
 		if (sort != null &&
@@ -193,7 +196,9 @@ public class PreferencesFragment
 					Preferences.AUTO_SAVE,
 					Preferences.SAVE_ON_RUN,
 					Preferences.EXPORT_TABS,
-					Preferences.USE_TAB_FOR_INDENT}) {
+					Preferences.USE_TAB_FOR_INDENT,
+					// The row at the keyboard comes and goes with it.
+					Preferences.AUTO_HIDE_EXTRA_KEYS}) {
 				Objects.requireNonNull((Preference) findPreference(key))
 						.setVisible(false);
 			}
@@ -207,6 +212,7 @@ public class PreferencesFragment
 		wireAppIcon();
 		wireHidden();
 		wireImportExport();
+		wireFirstSteps();
 		setDatabaseOperationInProgress(databaseOperationInProgress);
 	}
 
@@ -471,6 +477,24 @@ public class PreferencesFragment
 				(key, result) -> setSummary(icon));
 	}
 
+	// Where shaders are files.
+	private void wireFirstSteps() {
+		Preference row = findPreference(FIRST_STEPS);
+		if (row == null) {
+			return;
+		} else if (!getResources().getBoolean(R.bool.project_mode)) {
+			row.setVisible(false);
+			return;
+		}
+		row.setOnPreferenceClickListener(preference -> {
+			startActivity(new Intent(requireContext(), MainActivity.class)
+					.setAction(FirstSteps.ACTION)
+					.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
+			requireActivity().finish();
+			return true;
+		});
+	}
+
 	private void wireImportExport() {
 		Preference importFromDirectory = findPreference(
 				Preferences.IMPORT_FROM_DIRECTORY);
@@ -611,20 +635,24 @@ public class PreferencesFragment
 		databaseExecutor.execute(() -> {
 			// Made here: making it reads the disk.
 			Projects projects = new Projects(app);
-			handler.post(() -> LibraryStart.moveLibrary(projects, database,
-					UniformTable.builtins().names(),
-					app.getString(R.string.nav_untitled),
-					new LibraryMove.Chosen(
-							ShaderEditorApp.preferences.getDefaultNewShader(),
-							ShaderEditorApp.preferences.getLastOpenedShader()),
-					null, result -> {
-						String told = LibraryStart.describe(app,
-								result.problem(), result.moved());
-						String shown = told != null ? told : imported;
-						if (shown != null && isAdded()) {
-							Message.show(requireActivity(), shown);
-						}
-					}));
+			handler.post(() -> {
+				// Imported before the app was ever opened.
+				FirstSteps.install(app, projects, database);
+				LibraryStart.moveLibrary(projects, database,
+						UniformTable.builtins().names(),
+						app.getString(R.string.nav_untitled),
+						new LibraryMove.Chosen(
+								ShaderEditorApp.preferences.getDefaultNewShader(),
+								ShaderEditorApp.preferences.getLastOpenedShader()),
+						null, result -> {
+							String told = LibraryStart.describe(app,
+									result.problem(), result.moved());
+							String shown = told != null ? told : imported;
+							if (shown != null && isAdded()) {
+								Message.show(requireActivity(), shown);
+							}
+						});
+			});
 		});
 	}
 

@@ -1,9 +1,12 @@
 package de.markusfisch.android.shadereditor.navigation;
 
+import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.Naming;
+import de.markusfisch.android.shadereditor.project.Shot;
 
 /**
  * One entry of a level as its source lists it: a key the source knows
@@ -34,6 +37,44 @@ public record Row(String key, Kind kind, Picture picture, String name,
 	public Row called(String name) {
 		return new Row(key, kind, picture, name, detail, changed, enters,
 				marks, actions, placeAt);
+	}
+
+	/** The same with that picture and line. */
+	Row with(Picture picture, String detail) {
+		return new Row(key, kind, picture, name, detail, changed, enters,
+				marks, actions);
+	}
+
+	/** The same without the pictures it and its files have. */
+	Row unpictured() {
+		Inside inside = picture.inside();
+		if (inside != null) {
+			List<Row> shown = new ArrayList<>(inside.shown().size());
+			for (Row file : inside.shown()) {
+				shown.add(file.unpictured());
+			}
+			inside = new Inside(inside.tile(), inside.known(), inside.main(),
+					shown);
+		}
+		return new Row(key, kind, new Picture(picture.icon(), null,
+				picture.resource(), picture.own(), picture.frame(),
+				picture.dim(), picture.spoken(), picture.under(),
+				picture.said(), inside), name, detail, changed, enters, marks,
+				actions, placeAt);
+	}
+
+	/** The same with that menu. */
+	Row offering(Set<Action> actions) {
+		return new Row(key, kind, picture, name, detail, changed, enters,
+				marks, actions, placeAt);
+	}
+
+	/** The same with mark besides its own. */
+	Row marked(Mark mark) {
+		Set<Mark> all = EnumSet.of(mark);
+		all.addAll(marks);
+		return new Row(key, kind, picture, name, detail, changed, enters, all,
+				actions, placeAt);
 	}
 
 	/** What a row stands for, which decides what a tap does. */
@@ -95,6 +136,8 @@ public record Row(String key, Kind kind, Picture picture, String name,
 
 	/** Entries of a row's menu. */
 	public enum Action {
+		/** Goes into the folder of a project, whose tile runs it. */
+		SHOW_FILES,
 		/** Runs the file from now on. */
 		RUN,
 		RENAME,
@@ -113,12 +156,22 @@ public record Row(String key, Kind kind, Picture picture, String name,
 
 	/**
 	 * What a folder shows of what it holds: whether it stands as a tile
-	 * among tiles, whether it was read, whether it is one shader, the
-	 * first of shown, with its parts, and the files whose pictures are
-	 * shown.
+	 * among tiles, whether it was read, the path of the main shader where
+	 * it is one shader, which has that one's face, else null, and the
+	 * files whose pictures are shown.
 	 */
-	public record Inside(boolean tile, boolean known, boolean one,
+	public record Inside(boolean tile, boolean known, String main,
 			List<Row> shown) {
+	}
+
+	/** The main shader of a folder that is one shader, or null. */
+	public String main() {
+		return picture.inside() != null ? picture.inside().main() : null;
+	}
+
+	/** The file a tap opens: that shader, else what the row is of. */
+	public String file() {
+		return main() != null ? main() : key;
 	}
 
 	/**
@@ -132,19 +185,19 @@ public record Row(String key, Kind kind, Picture picture, String name,
 	 * and inside what the folder it is of holds, or null where that is not
 	 * shown.
 	 */
-	public record Picture(Icon icon, byte[] png, int resource, boolean own,
+	public record Picture(Icon icon, Shot shot, int resource, boolean own,
 			boolean frame, boolean dim, Spoken spoken, String under,
 			boolean said, Inside inside) {
-		public Picture(Icon icon, byte[] png, int resource, boolean own,
+		public Picture(Icon icon, Shot shot, int resource, boolean own,
 				boolean frame, boolean dim, Spoken spoken) {
-			this(icon, png, resource, own, frame, dim, spoken, null, null);
+			this(icon, shot, resource, own, frame, dim, spoken, null, null);
 		}
 
 		/** One that says no sentence. */
-		public Picture(Icon icon, byte[] png, int resource, boolean own,
+		public Picture(Icon icon, Shot shot, int resource, boolean own,
 				boolean frame, boolean dim, Spoken spoken, String under,
 				Inside inside) {
-			this(icon, png, resource, own, frame, dim, spoken, under, false,
+			this(icon, shot, resource, own, frame, dim, spoken, under, false,
 					inside);
 		}
 
@@ -199,25 +252,25 @@ public record Row(String key, Kind kind, Picture picture, String name,
 
 		/** The same, dimmed. */
 		public Picture dimmed() {
-			return new Picture(icon, png, resource, own, frame, true, spoken,
+			return new Picture(icon, shot, resource, own, frame, true, spoken,
 					under, said, inside);
 		}
 
 		/** The same, with what stands under a tile's name. */
 		public Picture with(String under, Inside inside) {
-			return new Picture(icon, png, resource, own, frame, dim, spoken,
+			return new Picture(icon, shot, resource, own, frame, dim, spoken,
 					under, inside);
 		}
 
 		/** The same, with a sentence there. */
 		public Picture says(String sentence) {
-			return new Picture(icon, png, resource, own, frame, dim, spoken,
+			return new Picture(icon, shot, resource, own, frame, dim, spoken,
 					sentence, true, inside);
 		}
 
 		/** The same, of a folder that is a library. */
 		Picture ofLibrary() {
-			return new Picture(Icon.LIBRARY, png, resource, own, frame, dim,
+			return new Picture(Icon.LIBRARY, shot, resource, own, frame, dim,
 					spoken, under, said, inside);
 		}
 
@@ -227,8 +280,8 @@ public record Row(String key, Kind kind, Picture picture, String name,
 		}
 
 		/** A PNG image; a shader without one shows the file icon. */
-		public static Picture png(byte[] png) {
-			return new Picture(Icon.FILE, png, 0, false, false, false,
+		public static Picture png(Shot shot) {
+			return new Picture(Icon.FILE, shot, 0, false, false, false,
 					Spoken.SHADER);
 		}
 

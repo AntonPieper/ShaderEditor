@@ -10,8 +10,6 @@ import android.view.View;
 import android.view.ViewStub;
 import android.view.WindowInsets;
 
-import androidx.preference.PreferenceManager;
-
 import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
@@ -31,9 +29,7 @@ import java.util.List;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.managers.ExtraKeysManager;
-import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
-import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.FindBar;
@@ -76,7 +72,7 @@ public class KeysStepAsideTest {
 		start();
 		find();
 		code.requestFocus();
-		frame();
+		keyboard(100);
 		int keys = keys().getHeight();
 		assertTrue(keys > 0);
 		heights.clear();
@@ -94,34 +90,9 @@ public class KeysStepAsideTest {
 		assertEquals(0, keys().getHeight());
 		assertEquals(1, heights.size());
 
-		keyboard(0);
+		keyboard(100);
 		assertEquals(keys, keys().getHeight());
 		assertTrue(code.isFocused());
-	}
-
-	@Test
-	@Config(qualifiers = LANDSCAPE)
-	public void theToolbarGivesWayBeforeTheKeysUnderAFileRow()
-			throws Exception {
-		start();
-		// As a folder of several files has one.
-		View row = screen.get().findViewById(R.id.file_row);
-		row.setMinimumHeight(115);
-		row.setVisibility(View.VISIBLE);
-		code.requestFocus();
-		frame();
-		int height = screen.get().getResources().getDisplayMetrics()
-				.heightPixels;
-		// Room for three lines under the toolbar, if the row were not.
-		keyboard(height - screen.get().findViewById(R.id.top_bars)
-				.getHeight() - keys().getHeight() -
-				3 * code.getLineHeight() - 10);
-		// Without files the screen put the row away again.
-		row.setVisibility(View.VISIBLE);
-		frame();
-		assertEquals(View.GONE, screen.get()
-				.findViewById(R.id.top_bars).getVisibility());
-		assertTrue(keys().getHeight() > 0);
 	}
 
 	@Test
@@ -165,12 +136,6 @@ public class KeysStepAsideTest {
 
 	private void start() throws Exception {
 		Keyboard.open = false;
-		// The keys stay also without a keyboard, so that their coming back
-		// is seen here; Robolectric reports no keyboard to them.
-		var app = RuntimeEnvironment.getApplication();
-		PreferenceManager.getDefaultSharedPreferences(app).edit()
-				.putBoolean(Preferences.AUTO_HIDE_EXTRA_KEYS, false).commit();
-		ShaderEditorApp.preferences.update(app);
 		screen = screens.build(MainActivity.class).setup();
 		screen.windowFocusChanged(true);
 		code = shownCode(screen.get());
@@ -209,8 +174,7 @@ public class KeysStepAsideTest {
 		assertNotNull(stub);
 		Method bar = MainActivity.class.getDeclaredMethod("findBar");
 		bar.setAccessible(true);
-		((FindBar) bar.invoke(screen.get())).open(code,
-				screen.get().findViewById(R.id.toolbar));
+		((FindBar) bar.invoke(screen.get())).open(code);
 		keyboard(0);
 	}
 

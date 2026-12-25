@@ -14,11 +14,13 @@ public record Listing(String title, String subtitle, boolean readOnly,
 		Notice notice) {
 	/**
 	 * The first words of the README whose row has key; or, with library,
-	 * where the library in the folder key was copied from.
+	 * where the library in the folder key was copied from: published, from
+	 * Community.
 	 */
-	public record Intro(String text, String key, boolean library) {
+	public record Intro(String text, String key, boolean library,
+			boolean published) {
 		public Intro(String text, String key) {
-			this(text, key, false);
+			this(text, key, false, false);
 		}
 	}
 
@@ -95,6 +97,17 @@ public record Listing(String title, String subtitle, boolean readOnly,
 	public Listing with(List<Section> sections, Notice notice) {
 		return new Listing(title, subtitle, readOnly, sortable, bar, intro,
 				sections, notice);
+	}
+
+	/** The same level without Recent, where that stands elsewhere. */
+	public Listing withoutRecent() {
+		List<Section> others = new ArrayList<>();
+		for (Section section : sections) {
+			if (!section.leadsToAll()) {
+				others.add(section);
+			}
+		}
+		return with(others, notice);
 	}
 
 	/**

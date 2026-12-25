@@ -50,8 +50,9 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
-import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.tuning.ControlValues;
 import de.markusfisch.android.shadereditor.tuning.TunedPlace;
 import de.markusfisch.android.shadereditor.tuning.TunedPreparation;
@@ -59,6 +60,7 @@ import de.markusfisch.android.shadereditor.tuning.Tuner;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.tuning.Window;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Opens files of folders in the editor and keeps the one open: its
@@ -70,6 +72,10 @@ import de.markusfisch.android.shadereditor.widget.Message;
 public final class ProjectFileManager {
 	public interface Listener extends ProjectFile.Listener {
 		void onShown(@NonNull ProjectFile file);
+
+		// A file comes into the editor, which still has the text before.
+		default void onShowing() {
+		}
 
 		// A file or folder of the folder opened before with key has a new
 		// name, before the file in the editor is shown under it, at shown.
@@ -87,8 +93,21 @@ public final class ProjectFileManager {
 		default void onTapDecided(@NonNull ProjectFile file, boolean runs) {
 		}
 
+		// What a tap opened is left before that was decided; its text tells.
+		default void onTapLeft(@NonNull ProjectFile file, @NonNull Text text) {
+		}
+
+		// What the engine has stands for the build just made: no picture
+		// of it follows.
+		default void onStands() {
+		}
+
 		// A file was opened, rather than followed to a new name.
 		void onOpened();
+
+		/** What runs is about to be built. */
+		default void onBuilds() {
+		}
 
 		// The file in the editor was deleted, or the one open before the screen
 		// was made again is gone: show something else.
@@ -214,11 +233,38 @@ public final class ProjectFileManager {
 	// said as a jump's. Until the ask ends, a screen reader hears nothing of
 	// the file left.
 	private boolean landing;
-	// The file tapped until it is shown, and what says that it is read.
+	// The file asked for last until it is shown, and the one tapped in the
+	// row until it is known what it is; null for the one shown. While there
+	// is one, no key reaches the text shown.
 	@Nullable
 	private ProjectPath coming;
 	@Nullable
+	private ProjectPath tappedInRow;
+	// What says that one of them is read, and which.
+	@Nullable
 	private Snackbar loading;
+	@Nullable
+	private ProjectPath said;
+	final RowFiles.Opener rowOpener = new RowFiles.Opener() {
+		@Override
+		public void onAsked(@NonNull ProjectPath path) {
+			tappedInRow = isShown(key, path) ? null : path;
+			await();
+		}
+
+		@Override
+		public void onForgotten() {
+			tappedInRow = null;
+			await();
+		}
+
+		@Override
+		public void open(@NonNull ProjectPath path) {
+			tappedInRow = null;
+			switchTo(path);
+			await();
+		}
+	};
 	@Nullable
 	private String key;
 	// Until it is known whether it can run.
@@ -277,7 +323,12 @@ public final class ProjectFileManager {
 	// stays. One that cannot be opened leaves the row.
 	public void switchTo(@NonNull ProjectPath path) {
 		ProjectFile shown = file;
-		if (shown == null || path.equals(shown.getPath())) {
+		if (shown == null) {
+			return;
+		} else if (path.equals(shown.getPath())) {
+			// A file asked for before no longer comes.
+			++asked;
+			arrived();
 			return;
 		}
 		OpenProject project = shown.getProject();
@@ -296,25 +347,51 @@ public final class ProjectFileManager {
 		if (project.document(path) == null) {
 			return false;
 		}
-		// Showing may drop the file left from memory.
-		keepPlace();
-		Document document = project.show(path);
-		++asked;
+		int ask = ++asked;
 		line = 0;
-		arrived();
+		asks(path);
 		// show() lets go of the file left, which is of the same project.
 		holds.hold(project);
-		show(key, project, path, document, single, tapped, quality);
-		// Another app may have written it: read again behind the text shown,
-		// as every opening does. What is found shows as changes do.
-		ProjectFile shown = file;
-		int revision = document.revision();
-		project.load(path, ProjectStore.UNKNOWN, problem -> {
-			if (file == shown && document.revision() != revision) {
-				run();
+		prepare(project, path, () -> {
+			if (ask != asked || destroyed || project.document(path) == null) {
+				if (ask == asked) {
+					arrived();
+				}
+				holds.release(project);
+				return;
 			}
+			// Showing may drop the file left from memory.
+			keepPlace();
+			Document document = project.show(path);
+			show(key, project, path, document, single, tapped, quality);
+			// Another app may have written it: read again behind the text
+			// shown, as every opening does. What is found shows as changes do.
+			ProjectFile shown = file;
+			int revision = document.revision();
+			project.load(path, ProjectStore.UNKNOWN, problem -> {
+				if (file == shown && document.revision() != revision) {
+					run();
+				}
+			});
 		});
 		return true;
+	}
+
+	// Runs then once what the editor shows of path first is made, at the line
+	// a jump goes to: the file shown stays until then.
+	private void prepare(@NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull Runnable then) {
+		Document document = project.document(path);
+		if (document == null) {
+			then.run();
+		} else {
+			Runnable kept = project.keep(path);
+			editor.prepare(document, project.syntax(path),
+					project.scroll(path), line - 1, () -> {
+						then.run();
+						kept.run();
+					});
+		}
 	}
 
 	// The library, whose root files are shaders, is known. A screen made
@@ -399,8 +476,7 @@ public final class ProjectFileManager {
 			@Nullable Runnable made, @Nullable Runnable failed) {
 		int ask = ++asked;
 		line = 0;
-		arrived();
-		coming = tapped ? path : null;
+		asks(isShown(key, path) ? null : path);
 		if (file == null) {
 			// Of any size until it is read. Beside another file, that one is
 			// what takes the memory until this one is shown.
@@ -416,32 +492,40 @@ public final class ProjectFileManager {
 				holds.release(project);
 				return;
 			}
-			project.load(path, ProjectStore.UNKNOWN, problem -> {
-				boolean asks = problem == null && ask == asked && !destroyed;
-				if (asks) {
-					// Showing may drop the file left from memory.
-					keepPlace();
-				}
-				Document document = asks ? project.show(path) : null;
-				if (document == null) {
-					holds.release(project);
-					failed(ask, path, problem, failed);
-					// A file tapped that cannot be opened may be gone: its folder is listed
-					// as storage has it now.
-					if (tapped && problem != null) {
-						listener.onMoved(key);
-						if (ask == asked && !destroyed) {
-							listener.onOpenFailed(key, path);
-						}
-					}
-					return;
-				}
-				if (made != null) {
-					made.run();
-				}
-				show(key, project, path, document, single, tapped, quality);
-			});
+			project.load(path, ProjectStore.UNKNOWN, problem ->
+					prepare(project, path, () -> loaded(key, project, path,
+							single, tapped, quality, made, failed, ask,
+							problem)));
 		});
+	}
+
+	private void loaded(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, boolean single, boolean tapped,
+			float quality, @Nullable Runnable made, @Nullable Runnable failed,
+			int ask, @Nullable Said problem) {
+		boolean asks = problem == null && ask == asked && !destroyed;
+		if (asks) {
+			// Showing may drop the file left from memory.
+			keepPlace();
+		}
+		Document document = asks ? project.show(path) : null;
+		if (document == null) {
+			holds.release(project);
+			failed(ask, path, problem, failed);
+			// A file tapped that cannot be opened may be gone: its folder is
+			// listed as storage has it now.
+			if (tapped && problem != null) {
+				listener.onMoved(key);
+				if (ask == asked && !destroyed) {
+					listener.onOpenFailed(key, path);
+				}
+			}
+			return;
+		}
+		if (made != null) {
+			made.run();
+		}
+		show(key, project, path, document, single, tapped, quality);
 	}
 
 	private void noteOpen() {
@@ -456,12 +540,12 @@ public final class ProjectFileManager {
 	}
 
 	// A reason that names the file says enough by itself.
-	static boolean names(@NonNull String reason, @NonNull ProjectPath path) {
-		return reason.startsWith(path + " ") || reason.endsWith(": " + path);
+	static boolean names(@NonNull Said reason, @NonNull ProjectPath path) {
+		return reason.values().contains(path.toString());
 	}
 
 	private void failed(int ask, @NonNull ProjectPath path,
-			@Nullable String problem, @Nullable Runnable then) {
+			@Nullable Said problem, @Nullable Runnable then) {
 		if (ask == asked) {
 			arrived();
 		}
@@ -469,10 +553,11 @@ public final class ProjectFileManager {
 			return;
 		}
 		noteOpen();
+		String words = SaidWords.of(activity, problem);
 		listener.onFailed(names(problem, path)
-				? problem
+				? words
 				: activity.getString(R.string.file_cannot_open,
-						path.toString(), problem));
+						path.toString(), words));
 		if (then != null) {
 			then.run();
 		}
@@ -486,6 +571,7 @@ public final class ProjectFileManager {
 			// Chosen for what runs, which stays.
 			quality = file.getQuality();
 		}
+		listener.onShowing();
 		leave(stays);
 		this.key = key;
 		ProjectFile shown = new ProjectFile(activity, project, path, single,
@@ -538,26 +624,50 @@ public final class ProjectFileManager {
 		}
 	}
 
+	private boolean isShown(@Nullable String key, @NonNull ProjectPath path) {
+		return file != null && path.equals(file.getPath()) &&
+				Objects.equals(key, this.key);
+	}
+
 	/**
-	 * The editor is seen again: say that the file tapped is still read, as
-	 * a small one is there before the drawer has closed.
+	 * The editor is seen again, or a key was typed that goes nowhere: say
+	 * that the file asked for is still read, as a small one is there before
+	 * the drawer has closed.
 	 */
 	public void sayLoading() {
-		if (coming != null && !Message.isHeld()) {
+		ProjectPath awaited = awaited();
+		if (awaited != null && loading == null && !Message.isHeld()) {
+			said = awaited;
 			loading = Message.make(activity,
 					activity.getString(R.string.nav_other_loading,
-							coming.getFileName()), Snackbar.LENGTH_INDEFINITE);
+							awaited.getFileName()),
+					Snackbar.LENGTH_INDEFINITE);
 			loading.show();
 		}
 	}
 
-	// What was asked for last is there, or does not come.
-	private void arrived() {
-		coming = null;
-		if (loading != null) {
-			loading.dismiss();
+	@Nullable
+	private ProjectPath awaited() {
+		return tappedInRow != null ? tappedInRow : coming;
+	}
+
+	private void await() {
+		ProjectPath awaited = awaited();
+		if (loading != null && !said.equals(awaited)) {
+			Message.dismiss(loading);
 			loading = null;
 		}
+		editor.setAwaiting(awaited != null ? this::sayLoading : null);
+	}
+
+	// What was asked for last is there, or does not come.
+	private void arrived() {
+		asks(null);
+	}
+
+	private void asks(@Nullable ProjectPath path) {
+		coming = path;
+		await();
 		if (landing) {
 			landing = false;
 			editor.arriving(false);
@@ -603,6 +713,7 @@ public final class ProjectFileManager {
 		builtEntry = project.running();
 		setPicture(builtEntry != null
 				? holds.picture(project, builtEntry) : null);
+		listener.onBuilds();
 		// The file tapped may be what runs next.
 		if (deciding == null) {
 			holds.trim(picture);
@@ -681,6 +792,7 @@ public final class ProjectFileManager {
 		editor.setBuilt(lines != null ? lines.off(at, language) : null,
 				prepared.texts().get(at), language, located);
 		if (stands) {
+			listener.onStands();
 			return;
 		}
 		int number = ++handed;
@@ -800,6 +912,23 @@ public final class ProjectFileManager {
 		return CompiledSource.language(gles >> 16, gles & 0xffff);
 	}
 
+	// Once the picture of a build is there: what its texts tell that the
+	// engine does not. done hears nothing of a build that moved on.
+	public void readWarnings(
+			@NonNull FileTexts.Callback<List<ProjectDiagnostic>> done) {
+		ProjectFile shown = file;
+		if (shown == null || build == null) {
+			return;
+		}
+		shown.getProject().unsetGlobals(build,
+				activity.getString(R.string.unset_global), found -> {
+					if (file != null &&
+							file.getProject() == shown.getProject()) {
+						done.done(found);
+					}
+				});
+	}
+
 	public void onDiagnostics(@NonNull List<ProjectDiagnostic> diagnostics) {
 		if (file != null && build != null &&
 				file.getProject() == built) {
@@ -823,6 +952,12 @@ public final class ProjectFileManager {
 		tunedDocument = null;
 		tunedStates = null;
 		keepPlace();
+		Document undecided = deciding != null
+				? left.getProject().document(deciding) : null;
+		if (undecided != null &&
+				runsTapped(left.getProject(), deciding, true)) {
+			listener.onTapLeft(left, undecided.text());
+		}
 		file = null;
 		deciding = null;
 		stale = false;
@@ -879,9 +1014,10 @@ public final class ProjectFileManager {
 						R.string.conflict_others,
 						TextUtils.join(", ", others)));
 			}
-			String unprotected = project.unprotected();
+			Said unprotected = project.unprotected();
 			if (unprotected != null) {
-				listener.onFailed(unprotected);
+				listener.onFailed(
+						SaidWords.of(activity, unprotected));
 			}
 			// Also what could not be saved when the app was left.
 			checked.save(false);
@@ -1381,14 +1517,20 @@ public final class ProjectFileManager {
 		}
 		ProjectPath path = deciding;
 		deciding = null;
-		boolean running = path.equals(project.running());
-		boolean inUse = running || project.uses(path);
-		boolean runsNow = Tap.of(runs == OpenProject.Runs.YES
-				? Row.Kind.SHADER
-				: Row.Kind.TEXT, inUse) == Tap.OPEN_AND_RUN;
-		if (runsNow) {
+		boolean runsNow = runsTapped(project, path,
+				runs == OpenProject.Runs.YES);
+		if (runsNow && !path.equals(project.running())) {
 			project.runThisFile(path);
 		}
-		listener.onTapDecided(tapped, runsNow || running);
+		listener.onTapDecided(tapped, runsNow);
+	}
+
+	// Whether path runs once tapped, or does already. One that what runs
+	// uses is only shown.
+	private static boolean runsTapped(@NonNull OpenProject project,
+			@NonNull ProjectPath path, boolean shader) {
+		return path.equals(project.running()) ||
+				Tap.of(shader ? Row.Kind.SHADER : Row.Kind.TEXT,
+						project.uses(path)) == Tap.OPEN_AND_RUN;
 	}
 }

@@ -10,7 +10,6 @@ import static org.junit.Assert.assertTrue;
 import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.View;
-import android.widget.PopupWindow;
 import android.widget.TextView;
 
 import androidx.drawerlayout.widget.DrawerLayout;
@@ -39,7 +38,6 @@ import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 
 import de.markusfisch.android.shadereditor.activity.MainActivity;
-import de.markusfisch.android.shadereditor.activity.managers.MainMenuManager;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectFile;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectFileManager;
 import de.markusfisch.android.shadereditor.activity.managers.ShaderScreen;
@@ -84,15 +82,6 @@ public class AlwaysSavesTest {
 		screen = screens.build(MainActivity.class).setup().visible();
 		Screens.awaitFirstFile(screen);
 		open("main.frag");
-	}
-
-	@Test
-	public void theMenuHasNoSave() {
-		MainMenuManager menu = field(screen.get(), "mainMenuManager");
-		menu.show(screen.get().findViewById(R.id.menu_btn));
-		PopupWindow popup = field(menu, "popupWindow");
-		assertEquals(View.GONE, popup.getContentView()
-				.findViewById(R.id.save_shader).getVisibility());
 	}
 
 	@Test
@@ -190,6 +179,7 @@ public class AlwaysSavesTest {
 	}
 
 	@Test
+	@Config(qualifiers = "w640dp-h360dp-land")
 	public void whatIsSavedByItselfComesFirstInRecent() {
 		openDrawer();
 		steps("the files are listed", () -> listed().size() > 1);
@@ -251,20 +241,22 @@ public class AlwaysSavesTest {
 
 	// Robolectric slides nothing: told as a slide tells it.
 	private void openDrawer() {
-		DrawerLayout layout = field(drawer(), "drawerLayout");
+		DrawerLayout layout = screen.get().findViewById(
+				R.id.drawer_layout);
 		for (DrawerLayout.DrawerListener told : new ArrayList<>(
 				ReflectionHelpers.<List<DrawerLayout.DrawerListener>>getField(
 						layout, "mListeners"))) {
 			told.onDrawerStateChanged(DrawerLayout.STATE_SETTLING);
 		}
-		layout.openDrawer(ReflectionHelpers.<View>getField(drawer(),
-				"drawer"), false);
+		layout.openDrawer(screen.get().<View>findViewById(
+				R.id.navigation_drawer), false);
 	}
 
 	private void closeDrawer() {
-		DrawerLayout layout = field(drawer(), "drawerLayout");
-		layout.closeDrawer(ReflectionHelpers.<View>getField(drawer(),
-				"drawer"), false);
+		DrawerLayout layout = screen.get().findViewById(
+				R.id.drawer_layout);
+		layout.closeDrawer(screen.get().<View>findViewById(
+				R.id.navigation_drawer), false);
 	}
 
 	// Left at once: the first save that fails is the one of leaving.

@@ -71,6 +71,21 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		// draw one. Invoked on the main thread.
 		void onShaderSettled(boolean drew);
 
+		// Warnings for what runs that are read after its picture, beside
+		// the info log and in place of those told before.
+		default void onLateWarnings(
+				@NonNull List<ProjectDiagnostic> warnings) {
+		}
+
+		// The se ask pass of what runs says Save (save) or Open of the
+		// place a finger left.
+		default void onAsk(boolean save) {
+		}
+
+		// Another shader takes over: what was reported is not told again.
+		default void onOtherShader() {
+		}
+
 		// The engine is about to load source, which may crash the app
 		// right away; null for a plan.
 		void onShaderLoading(@Nullable String source);
@@ -101,6 +116,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	private int listedQualities;
 	private float quality = 1f;
 	private final Handler mainHandler = new Handler(Looper.getMainLooper());
+	private final RestedErrors errors;
 	// The request of the engine that settled last.
 	private int settledRequest = -1;
 	private int given;
@@ -129,9 +145,25 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		this.shaderView = shaderView;
 		this.qualitySpinner = qualitySpinner;
 		this.listener = listener;
+		errors = new RestedErrors(mainHandler, listener);
 
 		initQualitySpinner(activity);
 		initShaderView();
+	}
+
+	/** See {@link ShaderView#offerStates}. */
+	public void offerStates() {
+		shaderView.offerStates();
+	}
+
+	/** A new error waits for typing to rest: see RestedErrors. */
+	public void setTyping(@NonNull RestedErrors.Typing typing) {
+		errors.setTyping(typing);
+	}
+
+	/** Another shader is shown: what waits to be told is not of it. */
+	public void forgetWaiting() {
+		errors.forget();
 	}
 
 	// The GL thread follows the screen also while there is no picture,
@@ -261,6 +293,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderView.setUnseen(unseen);
 	}
 
+	/** See {@link ShaderView#yieldTo}. */
+	void yieldTo(boolean moves) {
+		shaderView.yieldTo(moves, rate);
+	}
+
 	/** While paused, draw the next frame; every pass advances together. */
 	public void step() {
 		shaderView.step();
@@ -336,6 +373,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderSource = null;
 		showPicture(false);
 		listener.onLastPicture(false);
+		errors.forget();
 		listener.onNothingReported();
 	}
 
@@ -437,21 +475,6 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		}
 	}
 
-	/** Return the width of the chip that names count passes, or -1. */
-	public int passesChipWidth(int count) {
-		if (!(qualitySpinner.getSelectedView() instanceof TextView chip)) {
-			return -1;
-		}
-		var res = chip.getResources();
-		return Math.round(chip.getPaint().measureText(
-				res.getQuantityString(R.plurals.passes_chip_count, count,
-						count))) +
-				res.getDimensionPixelSize(R.dimen.quality_chip_padding_start) +
-				res.getDimensionPixelSize(R.dimen.quality_chip_icon) +
-				res.getDimensionPixelSize(R.dimen.quality_chip_icon_gap) +
-				res.getDimensionPixelSize(R.dimen.quality_chip_padding_end_names);
-	}
-
 	/** What the chip says without the rate: "4 passes", "Quality 1/2". */
 	@NonNull
 	public CharSequence chipLabel() {
@@ -463,6 +486,15 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				: res.getString(R.string.a11y_quality, selected < 0
 						? ""
 						: adapter.getItem(selected));
+	}
+
+	/** What is chosen, without the word for it: "4 passes", "1/2". */
+	@NonNull
+	public CharSequence passesOrQuality() {
+		int selected = qualitySpinner.getSelectedItemPosition();
+		return passCount > 0
+				? chipLabel()
+				: selected < 0 ? "" : adapter.getItem(selected).toString();
 	}
 
 	/**
@@ -590,10 +622,14 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		this.drawing = drawing;
 	}
 
+	// As the engine told it last, 0 for none.
+	private volatile int rate;
+
 	private void initShaderView() {
 		shaderView.getEngine().setListener(new ShaderEngine.Listener() {
 			@Override
 			public void onFramesPerSecond(int fps) {
+				rate = fps;
 				listener.onFramesPerSecond(fps);
 				DrawingListener told = drawing;
 				if (told != null) {
@@ -603,6 +639,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 			@Override
 			public void onDrawnOnChange() {
+				rate = 0;
 				listener.onDrawnOnChange();
 				DrawingListener told = drawing;
 				if (told != null) {
@@ -617,13 +654,18 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 			@Override
 			public void onDiagnostics(@NonNull List<ProjectDiagnostic> infoLog) {
-				listener.onInfoLog(infoLog);
+				mainHandler.post(() -> errors.report(infoLog));
 			}
 
 			@Override
 			public void onOrientation(
 					@Nullable HostDirective.Orientation orientation) {
 				listener.onOrientation(orientation);
+			}
+
+			@Override
+			public void onAsk(boolean save) {
+				mainHandler.post(() -> listener.onAsk(save));
 			}
 
 			@Override

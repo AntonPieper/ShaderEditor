@@ -131,10 +131,6 @@ public class UniformWarningsTest {
 				"Nothing provides u_time, so it reads zero; did you mean time?");
 		assertEquals("u_time", names[0]);
 		assertEquals("time", names[1]);
-		assertEquals("Nothing provides u_time, so it reads zero",
-				UniformWarnings.withoutFix(
-						"Nothing provides u_time, so it reads zero; " +
-								"did you mean time?"));
 		assertNull(UniformWarnings.misnamed(
 				"Nothing provides u_time, so it reads zero"));
 		assertNull(UniformWarnings.misnamed(
@@ -309,14 +305,14 @@ public class UniformWarningsTest {
 	public void theRowOfAFileKnowsItsSamplerFromTheMessageThatSaysIt() {
 		var photo = uniform("photo", GLES20.GL_SAMPLER_2D);
 		var finding = new UniformWarnings.Finding("photo", photo, null);
-		var sentence = UniformWarnings.message(finding, TABLE,
-				UniformWarnings.ADD_INPUT);
+		var said = UniformWarnings.said(finding, TABLE, false);
+		var sentence = said.english();
 		assertEquals("photo", UniformWarnings.unattached(sentence));
 		assertEquals("Nothing provides photo, so it reads black",
-				UniformWarnings.withoutFix(sentence));
-		var cube = UniformWarnings.message(new UniformWarnings.Finding("sky",
+				said.withoutFix().english());
+		var cube = UniformWarnings.said(new UniformWarnings.Finding("sky",
 				uniform("sky", GLES20.GL_SAMPLER_CUBE), null), TABLE,
-				UniformWarnings.ADD_INPUT);
+				false).english();
 		assertEquals("sky", UniformWarnings.unattached(cube));
 	}
 
@@ -325,18 +321,18 @@ public class UniformWarningsTest {
 		var photo = uniform("photo", GLES20.GL_SAMPLER_2D);
 		var finding = new UniformWarnings.Finding("photo", photo, null);
 		// A shader of the database says its own way out.
-		assertNull(UniformWarnings.unattached(UniformWarnings.message(
-				finding, TABLE, ADD_TEXTURE)));
+		assertNull(UniformWarnings.unattached(UniformWarnings.said(
+				finding, TABLE, true).english()));
 		// A name near a builtin is a likely typo: no offer.
 		var near = uniform("backbuffre", GLES20.GL_SAMPLER_2D);
-		assertNull(UniformWarnings.unattached(UniformWarnings.message(
+		assertNull(UniformWarnings.unattached(UniformWarnings.said(
 				new UniformWarnings.Finding("backbuffre", near, null), TABLE,
-				UniformWarnings.ADD_INPUT)));
+				false).english()));
 		// Nothing reads a number from an image.
-		assertNull(UniformWarnings.unattached(UniformWarnings.message(
+		assertNull(UniformWarnings.unattached(UniformWarnings.said(
 				new UniformWarnings.Finding("tmie", uniform("tmie",
 						GLES20.GL_FLOAT), null), TABLE,
-				UniformWarnings.ADD_INPUT)));
+				false).english()));
 	}
 
 	@Test
@@ -392,7 +388,6 @@ public class UniformWarningsTest {
 	private static String message(@NonNull GlUniform uniform) {
 		var findings = UniformWarnings.find(List.of(uniform), TABLE, Set.of());
 		assertEquals(1, findings.size());
-		return UniformWarnings.message(findings.get(0), TABLE,
-				ADD_TEXTURE.replace("%s", uniform.name()));
+		return UniformWarnings.said(findings.get(0), TABLE, true).english();
 	}
 }

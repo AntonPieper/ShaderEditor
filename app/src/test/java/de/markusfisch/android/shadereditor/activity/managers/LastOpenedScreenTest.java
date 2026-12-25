@@ -19,6 +19,7 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.preference.PreferenceManager;
 
 import org.junit.After;
+import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -65,12 +66,14 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.preference.Preferences;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.Projects;
 
 // What counts as opened, by the screen itself.
 @RunWith(RobolectricTestRunner.class)
+@Config(qualifiers = "w640dp-h360dp-land")
 public class LastOpenedScreenTest {
 	private static final int ROUNDS = 100;
 	private static final String CODE = "void main() {}\n";
@@ -125,6 +128,85 @@ public class LastOpenedScreenTest {
 	public void aTapInTheDrawerCounts() {
 		tap("a.frag");
 		assertEquals(List.of("a.frag"), opened());
+	}
+
+	@Test
+	public void aShaderLeftBeforeItRanCountsAndATextDoesNot()
+			throws IOException {
+		write("new.frag", CODE);
+		write("text.frag", "// not yet a shader\n");
+		leftUndecided("main.frag", "text.frag", "new.frag");
+		assertEquals(List.of("main.frag", "new.frag"), opened());
+	}
+
+	// Each pass of a shader brings one: its rows show it, and what was
+	// opened is not read again for it.
+	@Test
+	public void aKeptPictureReachesLastOpenedWithoutReadingIt() {
+		tap("a.frag");
+		StorageRoot root = ReflectionHelpers.getField(drawer(), "storageRoot");
+		assertEquals("a.frag", root.opened().get(0).path());
+		String key = files().key();
+		Projects projects = new Projects(screen.get());
+		// Behind the screen: a reading would find it.
+		projects.noteOpened(key, ProjectPath.of("main.frag"), null);
+		boolean[] kept = {false};
+		projects.setPreview(key, ProjectPath.of("a.frag"), "r",
+				new byte[]{1, 2}, problem -> kept[0] = true);
+		until("the picture kept", () -> kept[0]);
+
+		drawer().setPicture(key, ProjectPath.of("a.frag"));
+		work();
+
+		assertEquals(1, root.opened().size());
+		assertEquals("a.frag", root.opened().get(0).path());
+		Assert.assertArrayEquals(new byte[]{1, 2},
+				root.opened().get(0).shot().read());
+		assertEquals(List.of("main.frag", "a.frag"), opened());
+	}
+
+	// As when it is decided: it is only shown.
+	@Test
+	public void aFileOfWhatRunsDoesNotCountLeftOrDecided()
+			throws IOException {
+		write("inc.frag", "void mainImage(out vec4 c, in vec2 p) {}\n");
+		write("whole.frag", "#include \"inc.frag\"\n" + CODE);
+		asTapped(files().key(), ProjectPath.of("whole.frag"));
+		leftUndecided("whole.frag", "inc.frag");
+		assertEquals(List.of("whole.frag"), opened());
+		asTapped(files().key(), ProjectPath.of("inc.frag"));
+		assertEquals(List.of("whole.frag"), opened());
+	}
+
+	// Each is tapped and left for the next, at the end for last, while the
+	// thread that reads whether a text runs is held. They are files written
+	// since the start, which shows the newest: an answer once given stays.
+	private void leftUndecided(String last, String... names) {
+		OpenProject project = files().file().getProject();
+		Executor worker = ReflectionHelpers.getField(project, "worker");
+		List<Runnable> held = new ArrayList<>();
+		ReflectionHelpers.setField(project, "worker",
+				(Executor) held::add);
+		for (String name : names) {
+			project.load(ProjectPath.of(name), 0, loaded -> {
+			});
+		}
+		work();
+		for (String name : names) {
+			show(name);
+			assertEquals(ProjectPath.of(name),
+					ReflectionHelpers.getField(files(), "deciding"));
+		}
+		show(last);
+		ReflectionHelpers.setField(project, "worker", worker);
+		held.forEach(worker::execute);
+		work();
+	}
+
+	private void show(String name) {
+		drawer().openFile(files().key(), ProjectPath.of(name), null);
+		Screens.untilJust(name + " is shown", () -> name.equals(
+				files().file().getPath().toString()));
 	}
 
 	// Nor does what was asked for then count when the app opens it later.
@@ -247,7 +329,7 @@ public class LastOpenedScreenTest {
 		String key = sessions.open(new ProjectSessions.Locator(
 				ProjectSessions.Kind.DOCUMENT, "content://docs/theirs"));
 		sessions.remember(key, "theirs.frag", "", 1);
-		projects.noteOpened(key, ProjectPath.of("theirs.frag"));
+		projects.noteOpened(key, ProjectPath.of("theirs.frag"), null);
 		work();
 		drawer().loadShadersAsync();
 		NavigationDrawer.Host host =
@@ -289,7 +371,7 @@ public class LastOpenedScreenTest {
 					String key = elsewhere(new File(base,
 							"r" + round + "f" + i));
 					new Projects(screen.get()).noteOpened(key,
-							ProjectPath.of("theirs.frag"));
+							ProjectPath.of("theirs.frag"), null);
 					keys.add(key);
 				}
 				work();
@@ -429,7 +511,7 @@ public class LastOpenedScreenTest {
 				ProjectSessions.Kind.DOCUMENT, "content://docs/theirs"));
 		sessions.remember(key, "theirs.glsl", "", 1);
 		new Projects(screen.get()).noteOpened(key,
-				ProjectPath.of("theirs.glsl"));
+				ProjectPath.of("theirs.glsl"), null);
 		drawer().loadRecent();
 		listed();
 		assertEquals("theirs.glsl", seen().get(0));

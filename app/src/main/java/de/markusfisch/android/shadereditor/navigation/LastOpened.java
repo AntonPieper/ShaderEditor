@@ -8,6 +8,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.project.Shot;
+
 /**
  * A shader the person opened: the folder opened before it lies in, by
  * its key, and its path. from says where that is and name what it is
@@ -15,7 +17,7 @@ import java.util.Map;
  * in milliseconds since the epoch, 0 for one that never was.
  */
 public record LastOpened(@NonNull String key, @NonNull String path,
-		@Nullable String from, @Nullable String name, @Nullable byte[] png,
+		@Nullable String from, @Nullable String name, @Nullable Shot shot,
 		long opened) {
 	// Before the key of a row that stands for a file of another folder.
 	private static final String SEEN = "\u0000seen ";
@@ -38,9 +40,9 @@ public record LastOpened(@NonNull String key, @NonNull String path,
 	}
 
 	/**
-	 * The shaders as Recent lists them: those opened, the last one first,
-	 * then mine that were not, by their change. One of mine that is gone
-	 * from latest is left out.
+	 * The shaders as Recent lists them: those opened, the last one first;
+	 * while none is known to have been, as after an update, mine by their
+	 * change. One of mine that is gone from latest is left out.
 	 *
 	 * @param library the key of the library, whose shaders latest lists
 	 */
@@ -57,8 +59,8 @@ public record LastOpened(@NonNull String key, @NonNull String path,
 				order.add(one);
 			}
 		}
-		for (Contents.Entry entry : latest) {
-			if (mine.containsKey(entry.path())) {
+		if (order.isEmpty()) {
+			for (Contents.Entry entry : latest) {
 				order.add(new LastOpened(library, entry.path(), null, null,
 						null, 0));
 			}

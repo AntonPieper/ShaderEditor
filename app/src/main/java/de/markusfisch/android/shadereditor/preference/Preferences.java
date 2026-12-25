@@ -3,7 +3,9 @@ package de.markusfisch.android.shadereditor.preference;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Typeface;
+import android.os.Process;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -22,15 +24,15 @@ public class Preferences {
 	public static final String WALLPAPER_SHADER = "shader";
 	public static final String SAVE_BATTERY = "save_battery";
 	public static final String SORT_BY_LAST_MODIFICATION = "sort_by_last_modification";
-	static final String DRAWER_PICTURES = "drawer_pictures";
 	static final String EXPLORE_ORDER = "explore_order";
 	public static final String RUN_MODE = "run_mode";
-	public static final String UPDATE_DELAY = "update_delay";
+	public static final String UPDATE_DELAY = "update_delay_ms";
 	// Project mode's one setting for both of the above: the delay after
 	// typing in milliseconds, or ONLY_WITH_RUN.
-	public static final String RUN = "run";
+	public static final String RUN = "run_after";
 	public static final String ONLY_WITH_RUN = "manual";
 	public static final String TEXT_SIZE = "text_size";
+	private static final String FIRST_STEPS_ROW = "first_steps_row";
 	public static final String FONT = "font";
 	public static final String FONT_LICENCES = "font_licences";
 	public static final String USE_LIGATURES = "use_ligatures";
@@ -48,6 +50,7 @@ public class Preferences {
 	public static final String IMPORT_DATABASE = "import_database";
 	public static final String EXPORT_DATABASE = "export_database";
 	public static final String SHOW_LINE_NUMBERS = "show_line_numbers";
+	public static final String RENDER_DOC_COMMENTS = "render_doc_comments";
 	public static final String MOVE_DATABASE = "move_database";
 	public static final String SHOW_EXTRA_KEYS = "show_extra_keys";
 	public static final String AUTO_HIDE_EXTRA_KEYS = "auto_hide_extra_keys";
@@ -55,6 +58,10 @@ public class Preferences {
 	public static final String LAST_OPENED_SHADER = "last_opened_shader";
 	public static final String PENDING_CRASH_SHADER = "pending_crash_shader";
 	public static final String PENDING_CRASH_FILE = "pending_crash_file";
+	// When the last of the two was set, and by which process.
+	public static final String PENDING_CRASH_SINCE = "pending_crash_since";
+	public static final String PENDING_CRASH_PID = "pending_crash_pid";
+	public static final String PENDING_CRASH_BUILD = "pending_crash_build";
 	public static final String HELD_FILE = "held_file";
 	public static final String OUT_OF_MEMORY_FILE = "out_of_memory_file";
 	private static final String CONTROLS_KEPT = "controls_kept";
@@ -68,6 +75,8 @@ public class Preferences {
 	private static final int RUN_MANUALLY_EXTRA = 3;
 	private static final int RUN_MANUALLY_EXTRA_NEW = 4;
 	private static final Map<String, Integer> fontNameToResId = new HashMap<>();
+	// When the running build was installed, noted with a crash marker.
+	private long updatedAt;
 
 	static {
 		fontNameToResId.put("fira_code", R.font.fira_code);
@@ -82,7 +91,7 @@ public class Preferences {
 	private boolean saveBattery = true;
 	private boolean sortByLastModification = true;
 	private int runMode = RUN_AUTO;
-	private int updateDelay = 1000;
+	private int updateDelay = 400;
 	private int textSize = 12;
 	private @NonNull Typeface font = Typeface.MONOSPACE;
 	private boolean useLigatures = false;
@@ -102,6 +111,7 @@ public class Preferences {
 	private long lastOpenedShaderId = 0;
 	private boolean autoSave = true;
 	private boolean showLineNumbers = true;
+	private boolean renderDocComments;
 	private boolean showExtraKeys = true;
 	private boolean autoHideExtraKeys = true;
 	private boolean hideNativeSuggestions = true;
@@ -112,6 +122,7 @@ public class Preferences {
 	private String outOfMemoryFile = "";
 
 	public void init(Context context) {
+		updatedAt = updatedAt(context);
 		PreferenceManager.setDefaultValues(
 				context,
 				R.xml.preferences,
@@ -122,11 +133,27 @@ public class Preferences {
 
 		defaultFont = context.getString(R.string.default_font_value);
 
+		moveDelay(preferences, "update_delay", UPDATE_DELAY);
+		moveDelay(preferences, "run", RUN);
 		if (context.getResources().getBoolean(R.bool.project_mode)) {
 			readOldRun(preferences);
 		}
 
 		update(context);
+	}
+
+	// Until 2026-12 the delay was 1000 ms and written without a choice, so
+	// that value gives way to today's; any other was chosen and stays. The
+	// new key is never converted, so a 1000 chosen there stays too.
+	static void moveDelay(@NonNull SharedPreferences stored,
+			@NonNull String old, @NonNull String key) {
+		String delay = stored.getString(old, null);
+		if (delay != null) {
+			stored.edit()
+					.remove(old)
+					.putString(key, "1000".equals(delay) ? "400" : delay)
+					.apply();
+		}
 	}
 
 	/**
@@ -143,7 +170,7 @@ public class Preferences {
 				.equals(stored.getString(RUN_MODE, String.valueOf(RUN_AUTO)));
 		stored.edit()
 				.putString(RUN, byItself
-						? stored.getString(UPDATE_DELAY, "1000")
+						? stored.getString(UPDATE_DELAY, "400")
 						: ONLY_WITH_RUN)
 				.apply();
 	}
@@ -167,7 +194,7 @@ public class Preferences {
 		if (projectMode) {
 			String run = preferences.getString(RUN, null);
 			runMode = ONLY_WITH_RUN.equals(run) ? RUN_MANUALLY : RUN_AUTO;
-			updateDelay = parseInt(run, 1000);
+			updateDelay = parseInt(run, 400);
 		} else {
 			runMode = parseInt(
 					preferences.getString(RUN_MODE, null),
@@ -216,6 +243,9 @@ public class Preferences {
 		showLineNumbers = preferences.getBoolean(
 				SHOW_LINE_NUMBERS,
 				showLineNumbers);
+		renderDocComments = preferences.getBoolean(
+				RENDER_DOC_COMMENTS,
+				projectMode);
 		showExtraKeys = preferences.getBoolean(
 				SHOW_EXTRA_KEYS,
 				showExtraKeys);
@@ -259,8 +289,8 @@ public class Preferences {
 		pendingCrashShaderId = shaderId;
 		// The next shader may crash the app right away, before apply()
 		// would have written the marker, or the cleared one.
-		preferences.edit()
-				.putLong(PENDING_CRASH_SHADER, shaderId)
+		mark(preferences.edit()
+				.putLong(PENDING_CRASH_SHADER, shaderId), shaderId != 0)
 				.commit();
 	}
 
@@ -274,9 +304,48 @@ public class Preferences {
 	@SuppressLint("ApplySharedPref")
 	public void setPendingCrashFile(@NonNull String file) {
 		pendingCrashFile = file;
-		preferences.edit()
-				.putString(PENDING_CRASH_FILE, file)
+		mark(preferences.edit()
+				.putString(PENDING_CRASH_FILE, file), !file.isEmpty())
 				.commit();
+	}
+
+	@NonNull
+	private SharedPreferences.Editor mark(
+			@NonNull SharedPreferences.Editor editor, boolean set) {
+		return set
+				? editor.putLong(PENDING_CRASH_SINCE,
+						System.currentTimeMillis())
+						.putInt(PENDING_CRASH_PID, Process.myPid())
+						.putLong(PENDING_CRASH_BUILD, updatedAt)
+				: editor;
+	}
+
+	/** When a crash marker was set last, 0 for one of an earlier build. */
+	public long getPendingCrashSince() {
+		return preferences.getLong(PENDING_CRASH_SINCE, 0);
+	}
+
+	/** The process that set it, 0 for one of an earlier build. */
+	public int getPendingCrashPid() {
+		return preferences.getInt(PENDING_CRASH_PID, 0);
+	}
+
+	/** The {@link #updatedAt} of the build that set it, else 0. */
+	public long getPendingCrashBuild() {
+		return preferences.getLong(PENDING_CRASH_BUILD, 0);
+	}
+
+	/**
+	 * When the app was last installed or updated, 0 if not told. Only to
+	 * be compared for being the same: the clock may have been wrong.
+	 */
+	public static long updatedAt(@NonNull Context context) {
+		try {
+			return context.getPackageManager().getPackageInfo(
+					context.getPackageName(), 0).lastUpdateTime;
+		} catch (PackageManager.NameNotFoundException e) {
+			return 0;
+		}
 	}
 
 	/** Return the file that does not run by itself, as the app ended on it. */
@@ -369,24 +438,6 @@ public class Preferences {
 		return saveBattery;
 	}
 
-	/** Whether the drawer shows pictures, as it does at first, or a list. */
-	public boolean drawerPictures() {
-		return drawerPictures(preferences);
-	}
-
-	static boolean drawerPictures(SharedPreferences preferences) {
-		return preferences.getBoolean(DRAWER_PICTURES, true);
-	}
-
-	public void setDrawerPictures(boolean pictures) {
-		setDrawerPictures(preferences, pictures);
-	}
-
-	static void setDrawerPictures(SharedPreferences preferences,
-			boolean pictures) {
-		preferences.edit().putBoolean(DRAWER_PICTURES, pictures).apply();
-	}
-
 	/** The order chosen in Explore, or null where none was. */
 	@Nullable
 	public Catalog.Order exploreOrder() {
@@ -400,11 +451,6 @@ public class Preferences {
 
 	public boolean sortByLastModification() {
 		return sortByLastModification;
-	}
-
-	public void setSortByLastModification(boolean sort) {
-		sortByLastModification = sort;
-		preferences.edit().putBoolean(SORT_BY_LAST_MODIFICATION, sort).apply();
 	}
 
 	public boolean doesRunOnChange() {
@@ -536,6 +582,20 @@ public class Preferences {
 
 	public boolean showLineNumbers() {
 		return showLineNumbers;
+	}
+
+	public boolean renderDocComments() {
+		return renderDocComments;
+	}
+
+	// The shader a new install's database was made with, while it has no
+	// file yet; else 0.
+	public long getFirstStepsRow() {
+		return preferences.getLong(FIRST_STEPS_ROW, 0);
+	}
+
+	public void setFirstStepsRow(long id) {
+		preferences.edit().putLong(FIRST_STEPS_ROW, id).apply();
 	}
 
 	/**

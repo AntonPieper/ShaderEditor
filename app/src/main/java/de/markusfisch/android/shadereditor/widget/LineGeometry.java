@@ -1,16 +1,29 @@
 package de.markusfisch.android.shadereditor.widget;
 
+import androidx.annotation.Nullable;
+
 // Where the lines of a CodeView are, from the top of line 0: every line has the
 // same height, and at most one row of another height may follow a line and move
 // the lines after it down. So the top of a line and the line at a place stay
-// one multiplication and one division.
+// one multiplication and one division, besides a search in the LineBlocks of a
+// text that has some.
 final class LineGeometry {
 	private int lineHeight = 1;
 	private int rowLine = -1;
 	private int rowHeight;
+	@Nullable
+	private LineBlocks blocks;
 
 	void setLineHeight(int lineHeight) {
 		this.lineHeight = Math.max(1, lineHeight);
+		if (blocks != null) {
+			blocks.setLineHeight(this.lineHeight);
+		}
+	}
+
+	// Null for none. The line of the row is never hidden in one.
+	void setBlocks(@Nullable LineBlocks blocks) {
+		this.blocks = blocks;
 	}
 
 	// None for line -1.
@@ -29,11 +42,13 @@ final class LineGeometry {
 	}
 
 	float top(int n) {
-		return n * (float) lineHeight + offset(n, rowLine, rowHeight);
+		return n * (float) lineHeight +
+				(blocks != null ? blocks.offset(n) : 0) +
+				offset(n, rowLine, rowHeight);
 	}
 
 	float rowTop() {
-		return (rowLine + 1) * (float) lineHeight;
+		return top(rowLine) + lineHeight;
 	}
 
 	// The row's line on the row; the first line above all lines, the last below
@@ -47,13 +62,40 @@ final class LineGeometry {
 				return Math.min(rowLine, lineCount - 1);
 			}
 		}
-		int line = (int) Math.floor(y / lineHeight);
+		int line = blocks != null
+				? blocks.lineAt(y)
+				: (int) Math.floor(y / lineHeight);
 		return Math.max(0, Math.min(lineCount - 1, line));
 	}
 
 	float height(int lineCount) {
 		return lineCount * (float) lineHeight +
+				(blocks != null ? blocks.total() : 0) +
 				(rowLine >= 0 && rowLine < lineCount ? rowHeight : 0);
+	}
+
+	// Where scrollY would be with every block open: a place that holds over
+	// other heights of the blocks, to be put back by placed.
+	int plain(int scrollY) {
+		if (blocks == null) {
+			return scrollY;
+		}
+		int row = underRow(scrollY) ? rowHeight : 0;
+		return Math.round(blocks.plain(scrollY - row)) + row;
+	}
+
+	int placed(int plain) {
+		if (blocks == null) {
+			return plain;
+		}
+		int row = rowLine >= 0 &&
+				plain >= (rowLine + 1) * (float) lineHeight + rowHeight
+				? rowHeight : 0;
+		return Math.round(blocks.placed(plain - row)) + row;
+	}
+
+	private boolean underRow(float y) {
+		return rowLine >= 0 && y >= rowTop() + rowHeight;
 	}
 
 	// Keeps line anchor where it was on screen at scrollY after the row changed

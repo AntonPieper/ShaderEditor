@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.fragment;
 
 import android.os.Bundle;
+import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -31,11 +32,11 @@ import de.markusfisch.android.shadereditor.project.BuiltTrees;
 import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.GlslCompletion;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
-import de.markusfisch.android.shadereditor.syntax.GlslWords;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.LexedLine;
 import de.markusfisch.android.shadereditor.syntax.Style;
@@ -46,6 +47,7 @@ import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.DocsSheet;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.GoToSheet;
+import de.markusfisch.android.shadereditor.widget.LookSheet;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NameView;
 import de.markusfisch.android.shadereditor.widget.SignatureView;
@@ -57,6 +59,8 @@ import de.markusfisch.android.shadereditor.widget.ShaderToySource;
  * marks, made again for every new text.
  */
 final class CodeViewSourceEditor {
+	// The edit of a text in which there was none.
+	static final long NEVER = Long.MIN_VALUE / 2;
 	/** What hears the editor. */
 	interface Listener {
 		/** Called after every edit and after a new text. */
@@ -70,9 +74,17 @@ final class CodeViewSourceEditor {
 
 		/**
 		 * Called with the words to offer at the caret and how many
-		 * characters of the word before the caret each repeats.
+		 * characters of the word before the caret each repeats; signs
+		 * says whether the signs of the language can follow.
 		 */
-		void onCompletions(@NonNull List<String> words, int position);
+		void onCompletions(@NonNull List<String> words, int position,
+				boolean signs);
+
+		/**
+		 * Called with what puts in the ';' the last build misses in the
+		 * line of the caret, and with null where it misses none.
+		 */
+		void onMissing(@Nullable Runnable insert);
 
 		/**
 		 * Called once when the text has become a shader from ShaderToy
@@ -185,10 +197,12 @@ final class CodeViewSourceEditor {
 	private int revision;
 	// While a change is made that starts no run: its maker runs it.
 	private boolean withoutRun;
+	// When an edit of the text shown last asked for a run.
+	private long editedAt = NEVER;
 	// The number the strip offers to tune, or null.
 	@Nullable
 	private String tunable;
-	private int updateDelay = 1000;
+	private int updateDelay = 400;
 	private int inputType = -1;
 	// The text converted from ShaderToy's form last.
 	@Nullable
@@ -333,6 +347,12 @@ final class CodeViewSourceEditor {
 				return links;
 			}
 
+			@Nullable
+			@Override
+			public Said said(@NonNull String message) {
+				return view.said(message);
+			}
+
 			@NonNull
 			@Override
 			public Document document() {
@@ -373,8 +393,10 @@ final class CodeViewSourceEditor {
 
 				@Override
 				public void look(@NonNull String file, int line, int column,
-						@Nullable String note) {
-					links.look(ProjectPath.of(file), line, column, note);
+						@Nullable String note,
+						@Nullable LookSheet.Origin from) {
+					links.look(ProjectPath.of(file), line, column, note,
+							from);
 				}
 
 				@Override
@@ -452,8 +474,8 @@ final class CodeViewSourceEditor {
 	}
 
 	/** Show text in place of the old one, without history and errors. */
-	public void setText(@NonNull String text) {
-		show(new Document(Text.of(text)), GLSL);
+	public void setText(@NonNull Document text) {
+		show(text, GLSL);
 		view.setVersion(scope.version());
 		convert = true;
 		inserted.add(document.text());
@@ -497,6 +519,12 @@ final class CodeViewSourceEditor {
 		} else {
 			view.bringCaretIntoView();
 		}
+	}
+
+	/** Run shown once what showDocument will show is made: CodeView.prepare. */
+	public void prepare(@NonNull Document document, @NonNull Syntax syntax,
+			@Nullable int[] scroll, int line, @NonNull Runnable shown) {
+		view.prepare(document, syntax, scroll, line, shown);
 	}
 
 	// What is in the document now is as it was written; only what is
@@ -584,6 +612,9 @@ final class CodeViewSourceEditor {
 	 * already before the caret.
 	 */
 	public void complete(@NonNull String word, int typed) {
+		if (view.drops()) {
+			return;
+		}
 		HostCompletion.Offer offer = hostOffer;
 		HostCompletion.Choice choice = offer != null &&
 				hostRevision == document.revision() &&
@@ -803,6 +834,11 @@ final class CodeViewSourceEditor {
 		this.errors = errors;
 	}
 
+	/** See LineMarks.awaits. */
+	public void awaitsWarnings(boolean warnings) {
+		marks.awaits(warnings);
+	}
+
 	/** Mark the lines of the errors last set, and no others. */
 	public void markErrors() {
 		marks.set(document.revision(), errors);
@@ -823,6 +859,7 @@ final class CodeViewSourceEditor {
 			marks.placeSemicolon(semicolon.end());
 		}
 		view.marksChanged();
+		offerSemicolon();
 	}
 
 	// Where the trees of the build place what it reported: only in the
@@ -886,7 +923,7 @@ final class CodeViewSourceEditor {
 	/** Return the fixes the row of the line of error, of those last set, offers. */
 	@NonNull
 	public List<CodeView.Fix> fixes(@NonNull ProjectDiagnostic error) {
-		// The marks keep no message of a warning.
+		// By the message: an error on its line leaves it no row.
 		if (error.severity() == ProjectDiagnostic.Severity.WARNING) {
 			return fixes.ofWarning(error.message());
 		}
@@ -914,6 +951,9 @@ final class CodeViewSourceEditor {
 	}
 
 	public void undo() {
+		if (view.drops()) {
+			return;
+		}
 		view.tell(R.string.a11y_undone, document::undo);
 		view.bringCaretIntoView();
 	}
@@ -923,6 +963,9 @@ final class CodeViewSourceEditor {
 	}
 
 	public void redo() {
+		if (view.drops()) {
+			return;
+		}
 		view.tell(R.string.a11y_redone, document::redo);
 		view.bringCaretIntoView();
 	}
@@ -979,6 +1022,7 @@ final class CodeViewSourceEditor {
 		revision = document.revision();
 		seenRevision = -1;
 		typing = false;
+		editedAt = NEVER;
 		errors = Collections.emptyList();
 		// The name of the file before is not under the caret.
 		if (listener != null) {
@@ -1032,8 +1076,17 @@ final class CodeViewSourceEditor {
 		if (withoutRun) {
 			return;
 		}
+		editedAt = SystemClock.uptimeMillis();
 		view.removeCallbacks(editPaused);
 		view.postDelayed(editPaused, updateDelay);
+	}
+
+	/**
+	 * When the text shown was last edited so that it runs after a pause,
+	 * in uptime milliseconds; NEVER for a text just shown.
+	 */
+	public long editedAt() {
+		return editedAt;
 	}
 
 	/**
@@ -1165,13 +1218,14 @@ final class CodeViewSourceEditor {
 		if (links != null) {
 			links.offerLibrary(false);
 		}
+		offerSemicolon();
 		if (!selection.isEmpty()) {
 			signature(-1, 0);
 			point(null);
 			listener.onName(null);
 			// The keys, whose Tab indents the lines selected.
 			if (projectMode && styles.syntax() == GLSL) {
-				listener.onCompletions(GlslCompletion.KEYS, 0);
+				listener.onCompletions(GlslCompletion.KEYS, 0, true);
 			}
 			return;
 		}
@@ -1201,7 +1255,7 @@ final class CodeViewSourceEditor {
 			signature(-1, 0);
 			// Behind the name the keys wait, not the completions of
 			// before, which would show for a moment when it goes.
-			listener.onCompletions(GlslCompletion.KEYS, 0);
+			listener.onCompletions(GlslCompletion.KEYS, 0, true);
 			return;
 		}
 		// Functions with their parenthesis, unless one follows already.
@@ -1226,8 +1280,27 @@ final class CodeViewSourceEditor {
 							? GlslCompletion.withParentheses(words,
 									analysis.reading(), GlslCompletion.place(
 											caret - position, alike), scope)
-							: words, position);
+							: words, position, true);
 				});
+	}
+
+	// As the row of the error, while the caret is in its line.
+	private void offerSemicolon() {
+		if (listener == null) {
+			return;
+		}
+		Text text = document.text();
+		int caret = text.lineOf(document.selection().head());
+		int line = marks.hintFor(caret) >= 0 ? caret : -1;
+		// The row stands under the line the compiler named, which can be
+		// the one below.
+		for (int next = caret + 1; line < 0 && next < Math.min(
+				text.lineCount(), caret + 2); ++next) {
+			line = marks.hintFor(next) == caret ? next : -1;
+		}
+		int at = line;
+		listener.onMissing(at < 0 || marks.semicolonColumn() < 0 ||
+				marks.hintChanged() ? null : () -> view.applyFixOf(at, 0));
 	}
 
 	// The name the caret at column of line, which starts at lineStart,
@@ -1247,34 +1320,9 @@ final class CodeViewSourceEditor {
 	@Nullable
 	private String nameAt(@NonNull LexedLine line, int column,
 			int lineStart) {
-		if (styles.syntax() != GLSL) {
-			return null;
-		}
-		String text = line.text();
-		int start = column;
-		while (start > 0 && isWordChar(text.charAt(start - 1))) {
-			--start;
-		}
-		int end = column;
-		while (end < text.length() && isWordChar(text.charAt(end))) {
-			++end;
-		}
-		int i = start < end ? line.indexAt(start) : -1;
-		Style style = i < 0 ? null : line.style(i);
 		// Only GLSL has names: Markdown colours a link's words like one.
-		if (styles.syntax() != GLSL ||
-				(style != Style.IDENTIFIER && style != Style.TYPE &&
-						style != Style.BUILTIN_FUNCTION) ||
-				(line.inDirective(i) && !text.trim().startsWith("#define")) ||
-				NameFilter.noName(view.getAnalysis().knowledge(),
-						document.text(), lineStart + start)) {
-			return null;
-		}
-		String word = text.substring(start, end);
-		Style kind = GlslWords.style(word, 0, word.length());
-		return kind == Style.IDENTIFIER || kind == Style.BUILTIN_FUNCTION
-				? word
-				: null;
+		return styles.syntax() != GLSL ? null : NameFilter.nameAt(line, column,
+				lineStart, view.getAnalysis().knowledge(), document.text());
 	}
 
 	// The name the caret rests in, typed or not, for keys and TalkBack;
@@ -1359,11 +1407,6 @@ final class CodeViewSourceEditor {
 			Message.show(view, R.string.names_too_large);
 		}
 		return large;
-	}
-
-	private static boolean isWordChar(char c) {
-		return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-				(c >= '0' && c <= '9');
 	}
 
 	// Tells the listener the call the caret at column of line is an
@@ -1457,7 +1500,7 @@ final class CodeViewSourceEditor {
 		hostRevision = document.revision();
 		hostCaret = caret;
 		listener.onCompletions(offer.stripWords(),
-				offer.choices().isEmpty() ? 0 : offer.typed());
+				offer.choices().isEmpty() ? 0 : offer.typed(), false);
 		return true;
 	}
 

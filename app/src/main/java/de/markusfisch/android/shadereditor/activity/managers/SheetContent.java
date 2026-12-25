@@ -1,0 +1,354 @@
+package de.markusfisch.android.shadereditor.activity.managers;
+
+import android.content.res.ColorStateList;
+import android.graphics.BitmapFactory;
+import android.graphics.drawable.RippleDrawable;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.core.util.Consumer;
+import androidx.core.view.AccessibilityDelegateCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.color.MaterialColors;
+import com.google.android.material.shape.MaterialShapeDrawable;
+import com.google.android.material.shape.ShapeAppearanceModel;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.PathName;
+import de.markusfisch.android.shadereditor.project.Naming;
+import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.FileNameView;
+import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
+
+/**
+ * What the open sheet offers of the shader: the wallpaper, sharing, its
+ * folder, what was opened last, and the list of the rest. It is asked for
+ * as the sheet opens, and drawn as it is told.
+ */
+public final class SheetContent {
+	/** What is open, as the screen that has it tells. */
+	public interface Subject {
+		/** Which it is: equal for the same alone; null for none. */
+		@Nullable
+		Object id();
+
+		/** What leads to its folder, null where it has none to show. */
+		@Nullable
+		String folder();
+
+		void showFolder();
+
+		/** Null where it can be none, else named as the button says it. */
+		@Nullable
+		Act wallpaper();
+
+		/**
+		 * What the wallpaper would show in place of the open file, said in
+		 * words of its own; null when it is that.
+		 */
+		@Nullable
+		CharSequence wallpaperOf();
+
+		@Nullable
+		Act share();
+
+		/** The other things, in groups that belong together. */
+		@NonNull
+		List<List<Act>> acts();
+
+		/** The sheet opens; changed runs once more is known to offer. */
+		void opens(@NonNull Runnable changed);
+
+		/** Those opened before the open one, the last first. */
+		void lastOpened(@NonNull Consumer<List<Projects.Seen>> opened);
+
+		void open(@NonNull Projects.Seen seen);
+
+		/** Show all shaders. */
+		void showAll();
+	}
+
+	private final AppCompatActivity activity;
+	private final View sheet;
+	private final View signs;
+	private final Runnable close;
+	private final ViewGroup seen;
+	private final ViewGroup acts;
+	@Nullable
+	private Subject subject;
+	// Told the one opened before the open one, null for none.
+	@NonNull
+	private Consumer<Projects.Seen> onSeen = before -> {
+	};
+	// What the strip shows, which is not made again for the same.
+	private List<Projects.Seen> shown = List.of();
+	// What the rows of the list offer now. They are made again only for a
+	// list that looks different, as it is asked for with every key typed.
+	private List<List<Act>> offered = List.of();
+
+	SheetContent(@NonNull AppCompatActivity activity, @NonNull View sheet,
+			@NonNull View signs, @NonNull Runnable close) {
+		this.activity = activity;
+		this.sheet = sheet;
+		this.signs = signs;
+		this.close = close;
+		seen = find(R.id.sheet_seen);
+		acts = find(R.id.list_acts);
+		// Within a row of the list it is not stopped at by itself.
+		View title = find(R.id.sheet_seen_title);
+		ViewCompat.setAccessibilityHeading(title, true);
+		ViewCompat.setScreenReaderFocusable(title, true);
+		setSeen(List.of());
+	}
+
+	private <T extends View> T find(int id) {
+		return SheetPage.find(sheet, id);
+	}
+
+	// What shows the list of all shaders: the page goes there itself.
+	private void toList(@NonNull Runnable shows) {
+		if (!(sheet instanceof SheetPage)) {
+			close.run();
+		}
+		shows.run();
+	}
+
+	void setSubject(@NonNull Subject subject) {
+		this.subject = subject;
+	}
+
+	void setOnSeen(@NonNull Consumer<Projects.Seen> seen) {
+		onSeen = seen;
+	}
+
+	@Nullable
+	Object id() {
+		return subject != null ? subject.id() : null;
+	}
+
+	/** Ask what is offered now. */
+	void refresh() {
+		if (subject == null) {
+			return;
+		}
+		String folder = subject.folder();
+		MaterialButton chip = signs.findViewById(R.id.sheet_folder);
+		chip.setText(folder);
+		chip.setVisibility(folder != null ? View.VISIBLE : View.GONE);
+		chip.setOnClickListener(v -> toList(subject::showFolder));
+		large(R.id.sheet_wallpaper, subject.wallpaper());
+		large(R.id.sheet_share, subject.share());
+		CharSequence of = subject.wallpaperOf();
+		TextView note = find(R.id.sheet_wallpaper_of);
+		note.setText(of);
+		note.setVisibility(of != null ? View.VISIBLE : View.GONE);
+		find(R.id.sheet_all).setOnClickListener(
+				v -> toList(subject::showAll));
+		showActs();
+	}
+
+	/** The sheet opens; changed runs once there is more to refresh. */
+	void opens(@NonNull Runnable changed) {
+		if (subject != null) {
+			subject.opens(changed);
+		}
+	}
+
+	/** Ask what was opened last; told says when it may be shown. */
+	void readSeen(@NonNull Consumer<Runnable> told) {
+		if (subject != null) {
+			subject.lastOpened(opened ->
+					told.accept(() -> setSeen(opened)));
+		}
+	}
+
+	private void large(int id, @Nullable Act act) {
+		MaterialButton button = find(id);
+		button.setVisibility(act != null ? View.VISIBLE : View.GONE);
+		if (act != null) {
+			// Short to see, and whole to hear.
+			button.setContentDescription(act.title());
+			button.setOnClickListener(v -> act.run().run());
+		}
+	}
+
+	// Nothing says that nothing was opened.
+	private void setSeen(@NonNull List<Projects.Seen> opened) {
+		onSeen.accept(opened.isEmpty() ? null : opened.get(0));
+		int visibility = opened.isEmpty() ? View.GONE : View.VISIBLE;
+		find(R.id.sheet_seen_head).setVisibility(visibility);
+		find(R.id.sheet_seen_scroll).setVisibility(visibility);
+		if (same(opened, shown)) {
+			return;
+		}
+		shown = List.copyOf(opened);
+		seen.removeAllViews();
+		LayoutInflater inflater = activity.getLayoutInflater();
+		for (Projects.Seen one : shown) {
+			View tile = inflater.inflate(R.layout.sheet_seen_tile, seen, false);
+			FileNameView name = tile.findViewById(R.id.seen_name);
+			// As the list's pictures: a shader without its ending, and the
+			// whole name to hear.
+			name.setTwoLines(true);
+			name.setName(Naming.shown(nameOf(one)));
+			tile.setContentDescription(nameOf(one));
+			byte[] png = one.png();
+			if (png != null) {
+				((ImageView) tile.findViewById(R.id.seen_picture))
+						.setImageBitmap(BitmapFactory.decodeByteArray(png, 0,
+								png.length));
+			}
+			tile.setOnClickListener(v -> {
+				close.run();
+				if (subject != null) {
+					subject.open(one);
+				}
+			});
+			asButton(tile);
+			seen.addView(tile);
+		}
+	}
+
+	/** What the sheet calls it. */
+	@NonNull
+	static String nameOf(@NonNull Projects.Seen seen) {
+		return PathName.called(seen.path().toString(), seen.kind() != null ? seen.name() : null);
+	}
+
+	private static boolean same(@NonNull List<Projects.Seen> a,
+			@NonNull List<Projects.Seen> b) {
+		boolean same = a.size() == b.size();
+		for (int i = 0; same && i < a.size(); ++i) {
+			same = a.get(i).id().equals(b.get(i).id()) &&
+					a.get(i).path().equals(b.get(i).path()) &&
+					Objects.equals(a.get(i).shot(), b.get(i).shot());
+		}
+		return same;
+	}
+
+	/** Show what can be done now. */
+	void showActs() {
+		List<List<Act>> before = offered;
+		offered = subject != null ? subject.acts() : List.of();
+		signs.findViewById(R.id.sheet_more).setEnabled(!offered.isEmpty());
+		if (looks(offered).equals(looks(before))) {
+			return;
+		}
+		acts.removeAllViews();
+		for (int group = 0; group < offered.size(); ++group) {
+			for (int i = 0; i < offered.get(group).size(); ++i) {
+				addAct(group, i);
+			}
+		}
+	}
+
+	private static List<List<Act>> looks(@NonNull List<List<Act>> groups) {
+		List<List<Act>> looks = new ArrayList<>();
+		for (List<Act> group : groups) {
+			List<Act> look = new ArrayList<>();
+			for (Act act : group) {
+				look.add(act.look());
+			}
+			looks.add(look);
+		}
+		return looks;
+	}
+
+	private void addAct(int group, int index) {
+		Act act = offered.get(group).get(index);
+		boolean top = index == 0;
+		boolean bottom = index == offered.get(group).size() - 1;
+		int gap = !top ? 2 : group > 0 ? 10 : 0;
+		View row = activity.getLayoutInflater().inflate(R.layout.sheet_act,
+				acts, false);
+		int color = act.danger()
+				? ContextCompat.getColor(activity, R.color.se_error)
+				: MaterialColors.getColor(row, com.google.android.material.R
+						.attr.colorOnSurface);
+		ImageView icon = row.findViewById(R.id.act_icon);
+		icon.setImageResource(act.icon());
+		icon.setImageTintList(ColorStateList.valueOf(color));
+		TextView title = row.findViewById(R.id.act_title);
+		title.setText(act.title());
+		title.setTextColor(color);
+		TextView value = row.findViewById(R.id.act_value);
+		value.setText(act.value());
+		value.setVisibility(act.value() != null ? View.VISIBLE : View.GONE);
+		((FittingLinearLayout) row.findViewById(R.id.act_words))
+				.setFits(SheetContent::fitWords);
+		row.setBackground(ground(top, bottom));
+		row.setOnClickListener(v -> {
+			Act now = offered.get(group).get(index);
+			close.run();
+			now.run().run();
+		});
+		asButton(row);
+		float density = activity.getResources().getDisplayMetrics().density;
+		((ViewGroup.MarginLayoutParams) row.getLayoutParams()).topMargin =
+				Math.round(gap * density);
+		acts.addView(row);
+	}
+
+	private static boolean fitWords(@NonNull FittingLinearLayout words) {
+		TextView title = (TextView) words.getChildAt(0);
+		View value = words.getChildAt(1);
+		boolean below = value.getVisibility() == View.VISIBLE &&
+				title.getPaint().measureText(title.getText().toString()) +
+						value.getMeasuredWidth() > words.getMeasuredWidth() -
+						12 * words.getResources().getDisplayMetrics().density;
+		int orientation = below ? LinearLayout.VERTICAL
+				: LinearLayout.HORIZONTAL;
+		if (words.getOrientation() == orientation) {
+			return false;
+		}
+		words.setOrientation(orientation);
+		var params = (LinearLayout.LayoutParams) title.getLayoutParams();
+		params.width = below ? ViewGroup.LayoutParams.MATCH_PARENT : 0;
+		params.weight = below ? 0 : 1;
+		return true;
+	}
+
+	@NonNull
+	private RippleDrawable ground(boolean top, boolean bottom) {
+		float round = 20 * activity.getResources().getDisplayMetrics().density;
+		var shape = new MaterialShapeDrawable(ShapeAppearanceModel.builder()
+				.setTopLeftCornerSize(top ? round : 0)
+				.setTopRightCornerSize(top ? round : 0)
+				.setBottomLeftCornerSize(bottom ? round : 0)
+				.setBottomRightCornerSize(bottom ? round : 0)
+				.build());
+		shape.setFillColor(ColorStateList.valueOf(ContextCompat.getColor(
+				activity, R.color.sheet_group)));
+		return new RippleDrawable(ColorStateList.valueOf(
+				MaterialColors.getColor(acts, androidx.appcompat.R.attr
+						.colorControlHighlight)), shape, null);
+	}
+
+	private static void asButton(@NonNull View view) {
+		ViewCompat.setAccessibilityDelegate(view,
+				new AccessibilityDelegateCompat() {
+			@Override
+			public void onInitializeAccessibilityNodeInfo(@NonNull View host,
+					@NonNull AccessibilityNodeInfoCompat info) {
+				super.onInitializeAccessibilityNodeInfo(host, info);
+				info.setClassName(android.widget.Button.class.getName());
+			}
+		});
+	}
+}

@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -30,7 +31,7 @@ public final class FileTexts {
 	// Either tells why the journal could not be read, else null, and
 	// whether it is damaged, so that reading it again finds the same.
 	public interface Opening {
-		String unreadable();
+		Said unreadable();
 
 		boolean damaged();
 	}
@@ -48,7 +49,7 @@ public final class FileTexts {
 	 */
 	public record Opened(Document document, boolean unsaved,
 			String revision, int journal, long id, boolean noted,
-			String unreadable, boolean damaged,
+			Said unreadable, boolean damaged,
 			List<FileRecord.Replaced> replaced)
 			implements Opening {
 		public Text text() {
@@ -58,7 +59,7 @@ public final class FileTexts {
 
 	// reason tells the user why; found, never SAME or CHANGED, is what
 	// storage holds in its place.
-	public record Unopened(String reason, String unreadable,
+	public record Unopened(Said reason, Said unreadable,
 			boolean damaged, Found found, String revision)
 			implements Opening {
 	}
@@ -240,6 +241,16 @@ public final class FileTexts {
 		run(() -> histories.remove(path));
 	}
 
+	// Its history, and the texts reloads replaced that undo would lead to.
+	void forgetAll(ProjectPath path) {
+		run(() -> {
+			histories.remove(path);
+			for (Journal.Replaced replaced : journal.replaced(path)) {
+				journal.forget(path, replaced.number());
+			}
+		});
+	}
+
 	// Only if it still cannot be read.
 	void dismiss(ProjectPath path, Callback<Boolean> done) {
 		run(() -> {
@@ -274,7 +285,7 @@ public final class FileTexts {
 				return new ProjectStore.Done(null);
 			} else if (journal.moving()) {
 				return new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
-						"storage does not answer");
+						Said.of(Said.Kind.NO_ANSWER));
 			}
 		}
 		boolean toAside = Asides.is(move.to());
@@ -288,7 +299,7 @@ public final class FileTexts {
 		if (note == null || toAside && !asides.add(move) ||
 				!journal.setNote(note)) {
 			change = new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
-					"the journal cannot be written");
+					Said.of(Said.Kind.NO_JOURNAL));
 		} else {
 			change = move.to() != null
 					? store.rename(move.from(), move.to())
@@ -363,7 +374,8 @@ public final class FileTexts {
 			Journal.Move was = asides.find(aside);
 			PutBack back = was == null
 					? new PutBack(new ProjectStore.Refused(
-							ProjectStore.Refusal.ABSENT, "it is gone"),
+							ProjectStore.Refusal.ABSENT,
+							Said.of(Said.Kind.IS_GONE)),
 							null, null)
 					: new PutBack(move(new Journal.Move(was.to(), was.from())),
 							was.from(), journals(known));
@@ -425,8 +437,8 @@ public final class FileTexts {
 		});
 	}
 
-	private static final String ASTRAY = "the unsaved text cannot be " +
-			"recovered: it cannot be read now";
+	private static final Said ASTRAY =
+			Said.of(Said.Kind.NOT_RECOVERED_NOW);
 
 	// The journal of path may still be under its old name, after a rename
 	// the journals could not follow yet.
@@ -738,7 +750,7 @@ public final class FileTexts {
 	 * file no text, and a byte order mark at the start is not part of the
 	 * text when it is read.
 	 */
-	static String unstorable(Text text) {
+	static Said unstorable(Text text) {
 		for (int n = 0, lines = text.lineCount(); n < lines; ++n) {
 			String line = text.line(n);
 			for (int i = 0, length = line.length(); i < length; ++i) {
@@ -749,8 +761,8 @@ public final class FileTexts {
 						: !Character.isLowSurrogate(c) || i > 0 &&
 								Character.isHighSurrogate(line.charAt(i - 1));
 				if (!pair || c == 0 || c == 0xfeff && n == 0 && i == 0) {
-					return "line " + (n + 1) + " has a character at " +
-							(i + 1) + " that a file cannot hold";
+					return Said.of(Said.Kind.UNSTORABLE,
+							String.valueOf(n + 1), String.valueOf(i + 1));
 				}
 			}
 		}
@@ -774,23 +786,32 @@ public final class FileTexts {
 			return new Save(state, null, null);
 		}
 		// Not written as another text and then called saved.
-		String problem = unstorable(written);
+		Said problem = unstorable(written);
 		if (problem != null) {
 			return new Save(state, new OpenProject.Failed(problem), null);
 		}
 		Text bytes = written;
+		// As the file has them, or Git would show every line as changed.
+		String end;
+		try {
+			end = base != null && store.endsWithCr(path) ? "\r\n" : "\n";
+		} catch (IOException e) {
+			return new Save(state, new OpenProject.Failed(
+					e instanceof StoreProblem stored ? stored.said()
+							: Said.reason(e.getMessage())), null);
+		}
 		ProjectStore.Change change = store.write(path,
-				out -> TextBytes.write(bytes, out), base);
+				out -> TextBytes.write(bytes, end, out), base);
 		if (change instanceof ProjectStore.Done done) {
 			return new Save(state, new OpenProject.Saved(done.revision()),
 					null);
 		}
 		ProjectStore.Refused refused = (ProjectStore.Refused) change;
 		if (refused.refusal() != ProjectStore.Refusal.CONFLICT) {
-			return new Save(state, new OpenProject.Failed(refused.reason()),
+			return new Save(state, new OpenProject.Failed(refused.said()),
 					null);
 		}
-		return new Save(state, new OpenProject.Conflict(refused.reason()),
+		return new Save(state, new OpenProject.Conflict(refused.said()),
 				check(path, base, null, false));
 	}
 
@@ -1000,10 +1021,10 @@ public final class FileTexts {
 				recovered.header().id(), noted, null, false, List.of());
 	}
 
-	private record Unread(String reason, boolean damaged) {
+	private record Unread(Said reason, boolean damaged) {
 	}
 
-	private static Unopened unopened(String reason, Unread unread,
+	private static Unopened unopened(Said reason, Unread unread,
 			Found found, String revision) {
 		return new Unopened(reason, unread != null ? unread.reason() : null,
 				unread != null && unread.damaged(), found, revision);
@@ -1026,7 +1047,7 @@ public final class FileTexts {
 			return tooLargeHere(path, unread);
 		}
 		if (!(read instanceof Content content)) {
-			return unopened(CapturedFiles.problem(path, read), unread,
+			return unopened(notRead(path, read), unread,
 					read == null ? Found.MISSING : Found.UNAVAILABLE, null);
 		}
 		byte[] bytes = content.bytes();
@@ -1039,8 +1060,9 @@ public final class FileTexts {
 		}
 		Text text = decode(bytes);
 		if (text == null) {
-			return unopened(path + " is not a text file", unread,
-					Found.NOT_TEXT, content.revision());
+			return unopened(Said.of(Said.Kind.NOT_A_TEXT_FILE,
+					path.toString()), unread, Found.NOT_TEXT,
+					content.revision());
 		}
 		return new Opened(new Document(text, Document.bytes(text)), false,
 				content.revision(), -1, 0, false,
@@ -1068,20 +1090,31 @@ public final class FileTexts {
 
 	private static Unopened picture(ProjectPath path, Unread unread,
 			String revision) {
-		return unopened(path + " is a picture, not text", unread,
+		return unopened(Said.of(Said.Kind.A_PICTURE, path.toString()), unread,
 				Found.NOT_TEXT, revision);
 	}
 
 	// A file within the limit that this device has no memory for.
 	private static Unopened tooLargeHere(ProjectPath path, Unread unread) {
-		return unopened(path + " is too large for this device", unread,
-				Found.TOO_LARGE, null);
+		return unopened(Said.of(Said.Kind.TOO_LARGE_HERE, path.toString()),
+				unread, Found.TOO_LARGE, null);
 	}
 
 	private static Unopened tooLarge(ProjectPath path, Unread unread,
 			String revision) {
-		return unopened(path + " is larger than " +
-				Document.MAX_BYTES / (1024 * 1024) + " MiB", unread,
+		return unopened(Said.of(Said.Kind.LARGER_THAN, path.toString(),
+				String.valueOf(Document.MAX_BYTES / (1024 * 1024))), unread,
 				Found.TOO_LARGE, revision);
+	}
+
+	// As CapturedFiles.problem says it of a build. read is no content.
+	private static Said notRead(ProjectPath path, Read read) {
+		if (read == null) {
+			return Said.of(Said.Kind.FILE_NOT_FOUND, path.toString());
+		}
+		return read instanceof ProjectFiles.Failed failed
+				? Said.of(Said.Kind.NOT_READ_SAYS, path.toString(),
+						failed.reason())
+				: Said.of(Said.Kind.NOT_READ, path.toString());
 	}
 }

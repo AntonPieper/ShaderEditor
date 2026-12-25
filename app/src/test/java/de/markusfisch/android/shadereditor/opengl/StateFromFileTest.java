@@ -337,6 +337,43 @@ public class StateFromFileTest extends StateFixture {
 				said());
 	}
 
+	// Only a screen's size the other way round asks for a turn.
+	@Test
+	public void aStateSavedTheOtherWayRoundAsksForATurn() throws Exception {
+		String screen = "#pragma se pass scale=1";
+		for (var other : new Object[][]{
+				{sim(screen), 4, 8, R.string.state_saved_sideways},
+				// Not swapped exactly, as beside system bars.
+				{sim(screen), 3, 5, R.string.state_saved_sideways},
+				{sim(screen), 8, 2, 0},
+				{sim(screen), 5, 5, 0},
+				{sim(screen + "\n#pragma se output format=rgba16f"), 4, 8, 0},
+				{sim("#pragma se pass size=2x4"), 8, 4, 0}}) {
+			engine = engine();
+			show(sim(screen), 3);
+			var file = save();
+			engine.setPlan((Preparation) other[0], 1f, "main.frag", null);
+			engine.onSurfaceChanged((int) other[1], (int) other[2]);
+			frames(2);
+			told.clear();
+			start(file);
+			frames(5);
+			assertEquals(1, told.size());
+			assertEquals(other[3], told.get(0).turn());
+		}
+		engine = engine();
+		show(sim(screen), 3);
+		engine.onSurfaceChanged(4, 8);
+		frames(3);
+		var upright = save();
+		engine.onSurfaceChanged(8, 4);
+		frames(2);
+		told.clear();
+		start(upright);
+		frames(5);
+		assertEquals(R.string.state_saved_upright, told.get(0).turn());
+	}
+
 	@Test
 	public void everyStartIsAnsweredOnceAndHeldNoLonger() throws Exception {
 		show(sim(""), 3);

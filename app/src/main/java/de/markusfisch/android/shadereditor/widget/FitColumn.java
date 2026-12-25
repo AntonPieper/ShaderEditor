@@ -18,7 +18,7 @@ import de.markusfisch.android.shadereditor.R;
  * and the bar measure to however they show now, so the same pass lays
  * out what was decided and the decision cannot flip.
  */
-public class FitColumn extends LinearLayout {
+public class FitColumn extends LinearLayout implements SearchColumn {
 	@Nullable
 	private View header;
 	@Nullable
@@ -29,10 +29,7 @@ public class FitColumn extends LinearLayout {
 		super(context, attrs);
 	}
 
-	/**
-	 * Whether a file is searched for: the path is one line, its beginning
-	 * giving way, and may give way altogether.
-	 */
+	@Override
 	public void setSearching(boolean searching) {
 		if (this.searching != searching) {
 			this.searching = searching;

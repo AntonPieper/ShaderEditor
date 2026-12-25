@@ -17,6 +17,7 @@
 	<string name="git_no_repository">%s shows no public repository at this address</string>
 	<string name="git_no_connection">No connection</string>
 	<string name="git_unreachable">%s cannot be reached</string>
+	<string name="git_host_ed25519">%s offers only an Ed25519 host key, which this app cannot check</string>
 	<string name="git_broken">The connection broke off. Nothing was kept</string>
 	<string name="git_no_storage">Not enough storage. Nothing was kept</string>
 	<string name="git_not_cloned">Not cloned: %s</string>
@@ -147,4 +148,36 @@
 		<item quantity="one">Merged: %d commit to push</item>
 		<item quantity="other">Merged: %d commits to push</item>
 	</plurals>
+	<string name="git_next_conflict">Next conflict</string>
+	<string name="git_previous_conflict">Previous conflict</string>
+	<string name="git_conflict_of">Conflict %1$d of %2$d</string>
+	<string name="git_no_conflicts">No conflicts left</string>
+	<string name="git_mark_left">A mark of Git is left in line %d</string>
+	<string name="git_go_there">Go there</string>
+	<string name="git_save_next">Save, next file</string>
+	<string name="git_save_commit">Save, commit…</string>
+	<string name="git_both">Both</string>
+	<string name="git_combine">Combine</string>
+	<string name="git_combined">Combined</string>
+	<string name="git_keep">Keep: %s</string>
+	<string name="git_kept">Kept: %s</string>
+	<string name="git_band_drawn">in the picture</string>
+	<string name="git_band_before">Before both changes</string>
+	<string name="git_end_of_conflict">End of conflict</string>
+	<string name="git_rest">Rest of the file: %s</string>
+	<string name="git_bring_back">Bring back the file’s conflicts</string>
+	<string name="git_all_files_more">All files…</string>
+	<plurals name="git_conflicts">
+		<item quantity="one">%d conflict</item>
+		<item quantity="other">%d conflicts</item>
+	</plurals>
+	<plurals name="git_more_conflicts">
+		<item quantity="one">%d more conflict</item>
+		<item quantity="other">%d more conflicts</item>
+	</plurals>
+	<string name="git_marks_are_text">These marks belong to the text</string>
+	<string name="git_community_new">New Community entry on GitHub</string>
+	<string name="git_community_mine">My Community entry on GitHub</string>
+	<string name="git_community_never_pushed">Nothing is pushed yet, so others will see nothing.</string>
+	<string name="git_community_not_pushed">Not everything is pushed, so others will see the old version.</string>
 </resources>

@@ -35,6 +35,7 @@ import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Listing;
 import de.markusfisch.android.shadereditor.navigation.Notice;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 
 @RunWith(RobolectricTestRunner.class)
@@ -159,6 +160,10 @@ public class HeaderSlideTest {
 						listing.readOnly(), listing.sortable(),
 						listing.bar(), listing.intro(), listing.sections(),
 						listing.notice());
+			}
+
+			@Override
+			public void setShown(ProjectPath path, boolean drawn) {
 			}
 
 			@Override

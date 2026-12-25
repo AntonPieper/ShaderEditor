@@ -22,7 +22,7 @@ import de.markusfisch.android.shadereditor.activity.managers.LibraryLooks;
 import de.markusfisch.android.shadereditor.adapter.ShaderAdapter;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataRecords;
-import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
+import de.markusfisch.android.shadereditor.navigation.NameOrder;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.preference.Preferences;
 import de.markusfisch.android.shadereditor.project.Library;
@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.project.Previews;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Where the shaders are files, the settings choose the wallpaper among
@@ -158,7 +159,10 @@ final class LibraryChoice {
 						if (problem == null) {
 							LibraryLooks.showsInstalled();
 						}
-						told(fragment, problem,
+						Context context = fragment.getContext();
+						told(fragment, problem == null || context == null
+										? null
+										: SaidWords.of(context, problem),
 								R.string.cannot_install_wallpaper, changed);
 					}));
 		});
@@ -201,8 +205,8 @@ final class LibraryChoice {
 				: library.settings().template();
 	}
 
-	// The files of the root, last changed first; for the wallpaper the
-	// files of every folder that run, by their paths. The choice of none
+	// The files of the root; for the wallpaper the files of every folder
+	// that run, by their paths; each from A to Z. The choice of none
 	// first where none can be chosen. Off the main thread.
 	@NonNull
 	private static Choice read(@NonNull Context context,
@@ -218,9 +222,9 @@ final class LibraryChoice {
 		}
 		int at = wallpaper ? -1 : 0;
 		Previews previews = library.previews();
-		for (Library.RootFile file : wallpaper
+		for (Library.RootFile file : NameOrder.sort(wallpaper
 				? library.runnableFiles()
-				: library.rootFiles()) {
+				: library.rootFiles(), Library.RootFile::name)) {
 			ProjectPath path = ProjectPath.parse(file.name()).value();
 			if (path == null) {
 				continue;
@@ -231,7 +235,7 @@ final class LibraryChoice {
 			Previews.Picture picture = previews.get(path);
 			rows.add(new DataRecords.ShaderInfo(paths.size(),
 					file.name(), null, picture != null
-							? OldPlaceholder.real(context, picture.png())
+							? picture.png()
 							: null));
 			paths.add(path);
 		}

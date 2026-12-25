@@ -37,10 +37,12 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.SafProjectFiles;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
-import de.markusfisch.android.shadereditor.widget.FitColumn;
+import de.markusfisch.android.shadereditor.widget.KeptFocusLayout;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
+import de.markusfisch.android.shadereditor.widget.SearchColumn;
 
 /**
- * Search: a field in the place of the bar's buttons, above the keyboard,
+ * Search: a field in the place of the buttons beside it, as the layout has it,
  * that finds what is mine and what is in Explore by the words typed, from
  * whichever level; the place shown, where it lies elsewhere, is searched
  * too, and first. The first key begins one walk through the folders, off
@@ -89,10 +91,10 @@ final class GoToFile {
 	private final ProjectHolds holds;
 	private final Handler handler;
 	private final FolderBrowser browser;
-	// The buttons of the bar, which the field takes the place of.
+	// The buttons, which the field takes the place of.
 	private final View buttons;
-	// The drawer's column, which lets the path give way to the field.
-	private final FitColumn column;
+	// What holds the list, and makes room for the field.
+	private final SearchColumn column;
 	private final View search;
 	private final EditText field;
 
@@ -110,14 +112,14 @@ final class GoToFile {
 	@Nullable
 	private String said;
 
-	/** @param view holds the bar, with its buttons and the field */
+	/** @param view holds the list, the buttons and the field */
 	GoToFile(@NonNull View view, @NonNull ProjectHolds holds,
 			@NonNull Handler handler, @NonNull FolderBrowser browser) {
 		context = view.getContext();
 		this.holds = holds;
 		this.handler = handler;
 		this.browser = browser;
-		column = (FitColumn) view;
+		column = (SearchColumn) view;
 		buttons = view.findViewById(R.id.navigation_actions);
 		search = view.findViewById(R.id.navigation_search_bar);
 		field = view.findViewById(R.id.navigation_search_field);
@@ -127,8 +129,10 @@ final class GoToFile {
 			SoftKeyboard.show(context, field);
 		};
 		view.findViewById(R.id.navigation_search).setOnClickListener(opens);
-		view.findViewById(R.id.navigation_search_hint)
-				.setOnClickListener(opens);
+		View hint = view.findViewById(R.id.navigation_search_hint);
+		if (hint != null) {
+			hint.setOnClickListener(opens);
+		}
 		view.findViewById(R.id.navigation_search_close).setOnClickListener(
 				v -> browser.endSearch());
 		field.addTextChangedListener(new TextWatcher() {
@@ -289,7 +293,8 @@ final class GoToFile {
 		buttons.setVisibility(View.VISIBLE);
 		column.setSearching(false);
 		if (browser.list().isShown()) {
-			browser.list().requestFocus();
+			// Its first row, scrolled away, would take them into sight.
+			((KeptFocusLayout) browser.list().getLayoutManager()).hold();
 		}
 		SoftKeyboard.hide(context, field);
 		search.setVisibility(View.GONE);
@@ -441,6 +446,9 @@ final class GoToFile {
 			// thread's. It counts, as what a walk reads does.
 			List<OpenProject.Item> kept = Kept.of(id).items;
 			Map<String, String> known = Kept.of(id).called;
+			Map<String, Kept.Named> named = Kept.of(id).named;
+			// The drawer does not read through a provider of the system.
+			boolean reads = !(project.files() instanceof SafProjectFiles);
 			if (kept != null) {
 				walk.read.addAndGet(kept.size());
 			}
@@ -452,12 +460,20 @@ final class GoToFile {
 						here, project.noProject() == null);
 				List<OpenProject.Item> items = new ArrayList<>();
 				if (kept != null) {
-					handler.post(() -> take(walk, root, kept, null));
+					Map<String, ProjectPath> entries =
+							ContentsReader.named(project, kept, named);
+					handler.post(() -> take(walk, root, kept, entries, null));
 					items.addAll(kept);
 				} else {
 					project.walk(null, folder -> {
+						Map<String, ProjectPath> entries = reads
+								? ContentsReader.named(project,
+										folder.items(), named)
+								: Map.of();
 						handler.post(() -> take(walk, root, folder.items(),
-								folder.problem()));
+								entries, folder.said() != null
+								? SaidWords.of(context, folder.said())
+								: null));
 						items.addAll(folder.items());
 						return walk.read.addAndGet(folder.items().size()) <=
 								MOST && !walk.stopped;
@@ -467,11 +483,11 @@ final class GoToFile {
 				// provider of the system.
 				Map<String, String> called = kept != null
 						? known
-						: project.files() instanceof SafProjectFiles ||
-						items.size() > MOST
+						: !reads || items.size() > MOST
 						? Map.of()
 						: ContentsReader.called(project, items,
-								new Contents("", items));
+								new Contents("", items, ContentsReader.named(
+										project, items, named)));
 				Map<String, String> said = explore
 						? sentences(project, items)
 						: Map.of();
@@ -516,11 +532,9 @@ final class GoToFile {
 			if (page == null) {
 				continue;
 			}
-			for (Readme.Section section : page.sections()) {
-				for (Readme.Linked linked : section.entries()) {
-					if (linked.line() != null) {
-						said.put(subject + "/" + linked.name(), linked.line());
-					}
+			for (Readme.Linked linked : page.linked()) {
+				if (linked.line() != null) {
+					said.put(subject + "/" + linked.name(), linked.line());
 				}
 			}
 		}
@@ -528,10 +542,12 @@ final class GoToFile {
 	}
 
 	private void take(@NonNull Walk walk, @NonNull Finding.Root root,
-			@NonNull List<OpenProject.Item> items, @Nullable String problem) {
+			@NonNull List<OpenProject.Item> items,
+			@NonNull Map<String, ProjectPath> entries,
+			@Nullable String problem) {
 		if (!walk.stopped) {
 			walk.unread += problem != null ? 1 : 0;
-			walk.found.add(() -> walk.finding.add(root, items));
+			walk.found.add(() -> walk.finding.add(root, items, entries));
 			ask();
 		}
 	}

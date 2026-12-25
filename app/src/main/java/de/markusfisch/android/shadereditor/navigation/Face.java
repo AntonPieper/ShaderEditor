@@ -4,6 +4,7 @@ import java.util.Locale;
 
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
+import de.markusfisch.android.shadereditor.project.Shot;
 
 /**
  * What stands at the start of a row, decided here and nowhere else,
@@ -56,7 +57,7 @@ public final class Face {
 	}
 
 	/** The face of a row of kind named name, with its picture or null. */
-	public static Row.Picture of(Row.Kind kind, String name, byte[] picture) {
+	public static Row.Picture of(Row.Kind kind, String name, Shot picture) {
 		return switch (kind) {
 			case FOLDER -> of(Of.FOLDER, name, picture, true);
 			case IMAGE -> of(Of.IMAGE, name, picture, true);
@@ -73,9 +74,9 @@ public final class Face {
 	 *
 	 * @param openable whether the editor can open the file
 	 */
-	public static Row.Picture of(Of of, String name, byte[] picture,
+	public static Row.Picture of(Of of, String name, Shot picture,
 			boolean openable) {
-		boolean known = picture != null && picture.length > 0;
+		boolean known = picture != null;
 		switch (of) {
 			case MORE:
 				return icon(Row.Picture.Icon.FILE, Row.Picture.Spoken.NONE,
@@ -167,8 +168,8 @@ public final class Face {
 						false);
 	}
 
-	private static Row.Picture png(byte[] png, Row.Picture.Spoken spoken) {
-		return new Row.Picture(Row.Picture.Icon.FILE, png, 0, false, false,
+	private static Row.Picture png(Shot shot, Row.Picture.Spoken spoken) {
+		return new Row.Picture(Row.Picture.Icon.FILE, shot, 0, false, false,
 				false, spoken);
 	}
 

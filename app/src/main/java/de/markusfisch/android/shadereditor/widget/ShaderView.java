@@ -9,6 +9,7 @@ import android.util.AttributeSet;
 import android.view.Choreographer;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
+import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -81,6 +82,8 @@ public class ShaderView extends GLSurfaceView {
 	private boolean paused;
 	// Nothing of the picture is in sight, so it stands as if paused.
 	private boolean unseen;
+	// What moves over it gets the time its frames take.
+	private boolean yields;
 	// Frames a second, 0 for as fast as the screen: what the user chose,
 	// and what the file that runs says.
 	private int frameRateLimit;
@@ -278,6 +281,13 @@ public class ShaderView extends GLSurfaceView {
 		engine.pointer(new Touch(event.getActionMasked(), pointers, count));
 	}
 
+	// The screen can save and open the state of what runs: canSave is 1,
+	// and a tap asks its se ask pass (SPEC 3.4).
+	public void offerStates() {
+		engine.setTapSlop(ViewConfiguration.get(getContext())
+				.getScaledTouchSlop());
+	}
+
 	public void setShader(@NonNull String text, float quality) {
 		setShader(text, quality, 0);
 	}
@@ -343,8 +353,28 @@ public class ShaderView extends GLSurfaceView {
 		}
 	}
 
+	/**
+	 * While something moves over a picture that draws at fps, one that is
+	 * too slow to share the GPU with it stands, and goes on from there.
+	 */
+	public void yieldTo(boolean moves, int fps) {
+		boolean yields = moves && (this.yields ||
+				isSlow(fps, limit(frameRateLimit, fileLimit)));
+		if (this.yields != yields) {
+			this.yields = yields;
+			applyRenderMode();
+			engine.setPaused(stopped());
+		}
+	}
+
+	// Of more than 25 ms a frame. One that keeps its limit may be quick; a
+	// rate of 0 is none.
+	static boolean isSlow(int fps, int limit) {
+		return fps > 0 && fps < 40 && (limit == 0 || fps < limit * .9f);
+	}
+
 	private boolean stopped() {
-		return paused || unseen;
+		return paused || unseen || yields;
 	}
 
 	// While paused: see ShaderEngine.step().

@@ -1,6 +1,9 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -24,6 +27,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -51,17 +55,21 @@ import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.AppTextures;
+import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
+import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.PassLine;
 import de.markusfisch.android.shadereditor.project.shadertoy.ShaderToyJson;
@@ -77,6 +85,7 @@ import de.markusfisch.android.shadereditor.widget.LookSheet;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NumberDialog;
 import de.markusfisch.android.shadereditor.widget.PassesSheet;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.TuningBar;
 
 /**
@@ -85,8 +94,6 @@ import de.markusfisch.android.shadereditor.widget.TuningBar;
  * the database that was not moved, or nothing.
  */
 public final class LibraryScreen implements ShaderScreen {
-	// How long the notice that a folder is read-only stays.
-	private static final int READ_ONLY_MILLIS = 10000;
 	// Reads which file of the library follows one that went.
 	private final ExecutorService newest =
 			Executors.newSingleThreadExecutor();
@@ -109,15 +116,18 @@ public final class LibraryScreen implements ShaderScreen {
 	private static final String PAGE_SINGLE = "page_single";
 	private static final String PAGE_STATE = "page_state";
 	private static final String ASKS_IMPORT = "asks_shadertoy_import";
+	private static final String MOVED_MESSAGE = "moved_message";
 	private static final String PASSES_OPEN = "passes_open";
-	private static final String STEPS_OPEN = "steps_open";
 	private static final String PASS_SHOWN = "pass_shown";
+	private static final String PICTURE_PAUSED = "picture_paused";
 
 	private final AppCompatActivity activity;
 	private final EditorFragment editorFragment;
-	private final Frame frame;
+	private final BarFrame frame;
 	private final ShaderViewManager shaderViewManager;
 	private final ShaderViewManager.Listener shaderViewListener;
+	// The picture the reports and warnings told are of.
+	private ProjectHolds.Picture warned;
 	private final ExtraKeysManager extraKeysManager;
 	private final NavigationManager navigationManager;
 	private final DataSource dataSource;
@@ -129,8 +139,10 @@ public final class LibraryScreen implements ShaderScreen {
 	private OpenItem open;
 	private ShaderList shaderListManager;
 	private NavigationDrawer drawer;
-	// The row of pictures the shader's name opens.
-	private StepRow steps;
+	// The text was changed since it ran, or it is held back after a crash;
+	// only where it does not run by itself.
+	private boolean changedSinceRun;
+	private boolean held;
 	@NonNull
 	private final ScreenModel model;
 	@NonNull
@@ -162,17 +174,32 @@ public final class LibraryScreen implements ShaderScreen {
 	// The very first start waits for its shader to draw, to show it in Full
 	// screen; whatever the user does first is not interrupted.
 	private boolean firstPicture;
+	// What the bar's picture is of, once read, and how often one was asked
+	// for.
+	@Nullable
+	private OpenedFrom.Entry storedOf;
+	private int storedAsked;
 	// What the move told in this start, to be read after that.
 	@Nullable
 	private String movedMessage;
+	// Whether it offers the first steps beside it.
+	private boolean movedGuide;
+	// The line that offers them, and whether the first Full screen is to
+	// show it again: till then its going says nothing.
+	@Nullable
+	private Snackbar movedBar;
+	private boolean movedAfterFullScreen;
 	// The file made to write in, until it is shown: its text shows.
 	@Nullable
 	private String writes;
 	// Text another app shared is being made a file.
 	private boolean shares;
-	// The file the person asked for, by key and path, until it is noted.
+	// The file the person asked for, by key and path, until it is shown.
 	@Nullable
 	private String opening;
+	// That file once it is shown, until it is known whether it runs.
+	@Nullable
+	private String opened;
 	// Keeps a file the app ended on from running by itself, and the message
 	// that says so while it shows.
 	private RunGuard guard;
@@ -202,7 +229,8 @@ public final class LibraryScreen implements ShaderScreen {
 	@Nullable
 	private Parcelable pageState;
 	// What the passes sheet showed, until the file it showed is back.
-	private record PassesLeft(boolean open, @Nullable ProjectPath pass) {
+	private record PassesLeft(boolean open, @Nullable ProjectPath pass,
+			boolean paused) {
 	}
 
 	@Nullable
@@ -293,7 +321,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	public LibraryScreen(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editorFragment,
-			@NonNull Frame frame,
+			@NonNull BarFrame frame,
 			@NonNull ShaderViewManager shaderViewManager,
 			@NonNull ExtraKeysManager extraKeysManager,
 			@NonNull NavigationManager navigationManager,
@@ -345,8 +373,9 @@ public final class LibraryScreen implements ShaderScreen {
 					public void look(@NonNull LookSheet.Place place,
 							@NonNull OpenProject project,
 							@NonNull Document document,
-							@Nullable String note) {
-						showLook(place, project, document, note);
+							@Nullable String note,
+							@Nullable LookSheet.Origin from) {
+						showLook(place, project, document, note, from);
 					}
 
 					@Override
@@ -383,6 +412,23 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void failed(@NonNull String message) {
 						Message.show(activity, message);
+					}
+
+					@Override
+					public void bringLibrary(@NonNull String folder,
+							@NonNull String value) {
+						String key = files.key();
+						if (key != null) {
+							libraryPicking.bring(key, folder, value);
+						}
+					}
+
+					@Override
+					public void compareLibrary(@NonNull ProjectPath folder) {
+						String key = files.key();
+						if (key != null) {
+							LibraryScreen.this.compareLibrary(key, folder, true);
+						}
 					}
 
 					@Override
@@ -458,8 +504,9 @@ public final class LibraryScreen implements ShaderScreen {
 				});
 		share = new LibraryShare(activity, holds, navigationManager,
 				() -> files.file());
+		shaderViewManager.offerStates();
 		states = new StateActions(activity, holds, shaderViewManager,
-				frame.fullScreen(), () -> open instanceof ProjectFile file
+				() -> open instanceof ProjectFile file
 						? file : null, key -> {
 					if (drawer != null) {
 						drawer.reread(key);
@@ -489,12 +536,13 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 				});
 		shaderViewManager.setRestartListener(states::touched);
+		frame.fullScreen().setOnTouched(states::touched);
 		looks = new LibraryLooks(activity, holds.projects(), shaderViewManager,
 				() -> shaderListManager.loadShadersAsync(),
 				(key, path, png) -> {
 					if (drawer != null) {
-						drawer.setPicture(key, path, png);
-						steps.setPicture(key, path, png);
+						drawer.setPicture(key, path);
+						showStored(key, path, png);
 					}
 				},
 				problem -> Message.show(activity, activity.getString(
@@ -547,6 +595,10 @@ public final class LibraryScreen implements ShaderScreen {
 										return;
 									}
 									runs(picture);
+									if (picture != warned) {
+										warned = picture;
+										shaderViewListener.onOtherShader();
+									}
 									shaderViewManager.setSpeed(speed);
 									// What another folder showed never stays when this fails.
 									shaderViewManager.setPlan(
@@ -564,6 +616,7 @@ public final class LibraryScreen implements ShaderScreen {
 						// No build reports, so only the manifest can be wrong.
 						forgetHeldMessage();
 						showNothing();
+						shaderViewListener.onOtherShader();
 						shaderViewListener.onInfoLog(nothingRuns);
 						given.run();
 					}
@@ -685,30 +738,6 @@ public final class LibraryScreen implements ShaderScreen {
 		links.setPassShow(passes::show);
 	
 		drawer = createDrawer();
-		steps = new StepRow(activity, drawer::looks, drawer.others(),
-				new StepRow.Host() {
-					@Override
-					public void open(@NonNull OpenedFrom.Entry entry,
-							@NonNull OpenedFrom list) {
-						drawer.openShader(entry, list);
-					}
-
-					@Override
-					public void changed() {
-						frame.stepChanged();
-					}
-
-					@Override
-					public void focusName() {
-						frame.focusName();
-					}
-
-					@Override
-					public boolean codeShown() {
-						return editorFragment.isCodeShown();
-					}
-				});
-		frame.setStepping(steps);
 		shaderListManager = drawer;
 		shaderManager = new ShaderManager(activity,
 				editorFragment,
@@ -725,9 +754,8 @@ public final class LibraryScreen implements ShaderScreen {
 		// stands in for it.
 		open = nothing(OpenState.STARTING);
 		shaderManager.setOnShownListener(() -> {
-			movingToLibrary.drop();
-			libraryPicking.drop();
-			steps.clear();
+			movingToLibrary.sheet.drop();
+			libraryPicking.sheet.drop();
 			back.opened();
 			host.canGoBack(!back.isEmpty());
 			files.leave();
@@ -738,6 +766,8 @@ public final class LibraryScreen implements ShaderScreen {
 		shaderManager.setOnGoneListener(this::showLibraryFile);
 		shaderManager.setPlacing(this::addAtFile);
 		addingLibrary = new AddingLibrary(new LibraryHost());
+		CommunityLibraries.Fetcher community =
+				CommunityLibraries.of(activity, holds.projects());
 		updatingLibrary = new UpdatingLibrary(new LibraryHost(),
 				(key, looked) -> holds.look(key, opened -> looked.opened(
 						opened.project(), opened.problem())),
@@ -752,9 +782,9 @@ public final class LibraryScreen implements ShaderScreen {
 						// Not the screen's, whose tasks go with it.
 						new Handler(Looper.getMainLooper()).post(task);
 					}
-				});
+				}, community);
 		libraryPicking = new LibraryPicking(activity, holds, drawer,
-				files::file, addingLibrary, this::holdCode);
+				files::file, addingLibrary, community, this::holdCode);
 		movingToLibrary = new MovingToLibrary(activity, holds, files::key,
 				files::file, addingLibrary, this::holdCode);
 		shaderManager.setLibraries((at, name) -> {
@@ -763,11 +793,22 @@ public final class LibraryScreen implements ShaderScreen {
 				libraryPicking.pick(key, name);
 			}
 		});
+		shaderManager.setOnNothingSharedListener(this::nothingCame);
 		// Text another app shares or opens becomes a file of the library.
 		shaderManager.setOnSharedListener(shared -> {
 			shares = true;
 			libraryAdd.addShared(shared.name(), shared.text());
 		});
+	}
+
+	// half: files of it are missing.
+	private void compareLibrary(@NonNull String key, @NonNull ProjectPath copy,
+			boolean half) {
+		if (!updatingLibrary.isBusy()) {
+			updateDialogs = new UpdatingLibrary.Dialogs(activity, drawer,
+					updatingLibrary, key, half);
+			updatingLibrary.compare(key, copy, updateDialogs);
+		}
 	}
 
 	@Override
@@ -777,25 +818,31 @@ public final class LibraryScreen implements ShaderScreen {
 		// read comes back with the state.
 		boolean linked = state == null && !openZip(intent) &&
 				openLinked(intent);
+		boolean guide = state == null && asksFirstSteps(intent);
 		boolean openedText = state == null && !linked &&
 				shaderManager.handleSendText(intent);
 		restored = state == null
 				? null
 				: OpenState.decode(state.getString(OPEN));
 		asksImportAgain = state != null && state.getBoolean(ASKS_IMPORT);
+		movedMessage = state != null ? state.getString(MOVED_MESSAGE) : null;
+		movedGuide = movedMessage != null;
 		if (state != null) {
 			var pass = state.getString(PASS_SHOWN);
 			var parsed = pass != null ? ProjectPath.parse(pass) : null;
 			passesLeft = new PassesLeft(state.getBoolean(PASSES_OPEN),
 					parsed != null && parsed.isSuccess()
 							? parsed.value()
-							: null);
+							: null,
+					// Only with what was drawn, which a process's end takes.
+					model.left() != null && state.getBoolean(PICTURE_PAUSED));
 		}
 		// A screen that had a file, a shader or nothing open comes back to
 		// that; one that had not come that far shows what the library shows, as
 		// a cold start does, unless shared text comes instead, or a shader the
 		// screen before asked for.
-		boolean show = !openedText && !linked && !libraryAdd.awaits() &&
+		boolean show = !openedText && !linked && !guide &&
+				!libraryAdd.awaits() &&
 				(restored == null || restored.showsLibrary());
 		// Nothing stands where the code is until what was open is back, or the
 		// start has shown a file.
@@ -805,6 +852,10 @@ public final class LibraryScreen implements ShaderScreen {
 				: OpenState.STARTING);
 		showOpen();
 		startLibrary(show);
+		// After the move, which was asked before.
+		if (guide) {
+			openFirstSteps();
+		}
 		libraryAdd.resume();
 		if (state == null) {
 			shareMore(intent);
@@ -824,11 +875,8 @@ public final class LibraryScreen implements ShaderScreen {
 				updatingLibrary, state);
 		share.restore(state, true);
 		// Before the file is read: from here on the sheet has the keys.
-		movingToLibrary.restore(state);
-		libraryPicking.restore(state);
-		steps.restore(state.getBoolean(STEPS_OPEN),
-				restored != null ? restored.key() : null,
-				restored != null ? restored.path() : null);
+		movingToLibrary.sheet.restore(state);
+		libraryPicking.sheet.restore(state);
 		if (!state.getBoolean(ShaderScreen.CODE_VISIBLE, true)) {
 			// The page again, once its file is shown.
 			eye.restore(restored != null && restored.isFile()
@@ -858,8 +906,8 @@ public final class LibraryScreen implements ShaderScreen {
 		// Else not that far yet: the start shows what the library shows.
 		if (restored == null || !restored.isFile()) {
 			// No file comes back that a library's sheet could be about.
-			movingToLibrary.drop();
-			libraryPicking.drop();
+			movingToLibrary.sheet.drop();
+			libraryPicking.sheet.drop();
 		}
 	}
 
@@ -877,25 +925,31 @@ public final class LibraryScreen implements ShaderScreen {
 		leaveTuning();
 		closeAdjust();
 		state.putString(OPEN, openState().encode());
-		state.putBoolean(STEPS_OPEN, steps.isOpen());
 		state.putParcelableArrayList(PAGE_BACK,
 				new ArrayList<>(back.pages()));
 		state.putBoolean(ASKS_IMPORT, importQuestion != null);
+		// The only pointer to the first steps but the settings: a turn
+		// must not take it.
+		if (movedGuide) {
+			state.putString(MOVED_MESSAGE, movedMessage);
+		}
 		if (updateDialogs != null) {
 			updateDialogs.save(state);
 		}
 		// What still waits for its file is kept as it is.
 		var left = passesLeft != null
 				? passesLeft
-				: new PassesLeft(passes.wasOpen(), passes.shownPass());
+				: new PassesLeft(passes.wasOpen(), passes.shownPass(),
+						passes.isPaused());
 		state.putBoolean(PASSES_OPEN, left.open());
+		state.putBoolean(PICTURE_PAUSED, left.paused());
 		state.putString(PASS_SHOWN,
 				left.pass() != null ? left.pass().toString() : null);
 		shaderManager.savePendingImport(state);
 		share.save(state);
 		if (movingToLibrary != null) {
-			movingToLibrary.save(state);
-			libraryPicking.save(state);
+			movingToLibrary.sheet.save(state);
+			libraryPicking.sheet.save(state);
 		}
 		// With nothing open the editor's view is gone for that reason.
 		state.putBoolean(ShaderScreen.CODE_VISIBLE, open.hasText()
@@ -906,13 +960,17 @@ public final class LibraryScreen implements ShaderScreen {
 	@Override
 	public void onPostCreate() {
 		showOpenTitle();
+		// Offered before the screen was made again.
+		if (movedMessage != null) {
+			showMoved();
+		}
 	}
 
 	@Override
 	public void onStart() {
 		// A screen made again goes on with the link the one before waited
 		// for, after what it restored was shown.
-		drawer.openLinked(null, this::linkMissing);
+		drawer.openLinked(null, this::nothingCame);
 		passes.onStart();
 		// The editor's view exists by now.
 		if (!open.hasText()) {
@@ -960,6 +1018,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (untold != null) {
 			Message.show(activity, untold);
 		}
+		showWaits();
 	}
 
 	@Override
@@ -980,8 +1039,8 @@ public final class LibraryScreen implements ShaderScreen {
 		destroyed = true;
 		share.close();
 		if (libraryPicking != null) {
-			libraryPicking.close();
-			movingToLibrary.close();
+			libraryPicking.sheet.close();
+			movingToLibrary.sheet.close();
 		}
 		if (updateDialogs != null) {
 			updateDialogs.close();
@@ -1007,7 +1066,6 @@ public final class LibraryScreen implements ShaderScreen {
 		states.destroy();
 		looks.destroy();
 		passes.destroy();
-		steps.destroy();
 		shaderManager.destroy();
 		shaderListManager.destroy();
 	}
@@ -1037,8 +1095,16 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onNewIntent(@Nullable Intent intent) {
-		if (!shareMore(intent) && !openZip(intent) &&
-				!openLinked(intent)) {
+		if (shareMore(intent)) {
+			return;
+		}
+		if (intent != null && !Intent.ACTION_MAIN.equals(intent.getAction())) {
+			// The app's icon asks for nothing else.
+			drawer.forgetTap();
+		}
+		if (asksFirstSteps(intent)) {
+			openFirstSteps();
+		} else if (!openZip(intent) && !openLinked(intent)) {
 			shaderManager.handleSendText(intent);
 		}
 	}
@@ -1093,7 +1159,7 @@ public final class LibraryScreen implements ShaderScreen {
 				intent.setAction(null);
 			}
 			return false;
-		} else if (!drawer.openLinked(id, this::linkMissing)) {
+		} else if (!drawer.openLinked(id, this::nothingCame)) {
 			return false;
 		}
 		// What was taken is not taken again when the screen is made again.
@@ -1101,8 +1167,9 @@ public final class LibraryScreen implements ShaderScreen {
 		return true;
 	}
 
-	// Nothing is open where the library would have shown its file.
-	private void linkMissing() {
+	// What the start left the screen to, a link or a text of another app,
+	// did not come: show what it would have shown without it.
+	private void nothingCame() {
 		if (!destroyed && open instanceof NothingOpen &&
 				libraryStart != null) {
 			open = nothing(OpenState.STARTING);
@@ -1163,7 +1230,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (open instanceof ProjectFile file) {
 			ProjectPath running = file.getProject().running();
 			if (running != null && !running.equals(file.getPath())) {
-				return running.getFileName();
+				return file.called(running);
 			}
 		}
 		return null;
@@ -1177,14 +1244,10 @@ public final class LibraryScreen implements ShaderScreen {
 				: open.isWallpaper();
 	}
 
-	@Override
-	public boolean canSaveState() {
-		return states.canSave();
-	}
-
-	@Override
-	public void saveState() {
-		states.save();
+	/** Saves what runs remembers, or opens it. */
+	@NonNull
+	StateActions states() {
+		return states;
 	}
 
 	@Override
@@ -1194,6 +1257,8 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void run() {
+		changedSinceRun = false;
+		showWaits();
 		// Run ends tuning, keeping the value: what runs is the text.
 		files.endTuning(true);
 		if (open instanceof ProjectFile) {
@@ -1227,7 +1292,6 @@ public final class LibraryScreen implements ShaderScreen {
 			return;
 		}
 		tuning = session;
-		// The bar takes the name's place: no row while it is up.
 		frame.setTuning(true);
 		// The bar takes the sheet's place: a pass it shows stays shown, so the
 		// number is tuned in what is seen.
@@ -1369,6 +1433,8 @@ public final class LibraryScreen implements ShaderScreen {
 	@Override
 	public void onTextModified() {
 		firstPicture = false;
+		changedSinceRun = true;
+		showWaits();
 		// Changed by something else than the session.
 		if (files.isTuning()) {
 			files.endTuning(true);
@@ -1399,20 +1465,17 @@ public final class LibraryScreen implements ShaderScreen {
 		keyboardBeforeTuning = false;
 		if (!errors.isEmpty()) {
 			Message.show(activity, activity.getString(R.string.tuning_failed,
-					errors.get(0).message()));
+					SaidWords.of(activity, errors.get(0))));
 		}
 	}
 
 	@Override
-	public void onTouch(@NonNull MotionEvent event, boolean codeShown) {
+	public void onTouch(@NonNull MotionEvent event) {
 		firstPicture = false;
-		steps.onTouch(event, codeShown);
 	}
 
 	@Override
 	public void toggleCode() {
-		// The row and the page are two ways of looking; the eye ends it.
-		steps.close();
 		// Tuning goes on under the code.
 		if (files.isTuning()) {
 			showTuningCode(tuningCode == null);
@@ -1498,7 +1561,7 @@ public final class LibraryScreen implements ShaderScreen {
 			if (change instanceof ProjectStore.Refused refused) {
 				Message.show(activity, activity.getString(
 						R.string.nav_cannot_create, brought[0].name(),
-						refused.reason()));
+						SaidWords.of(activity, refused.said())));
 				return;
 			}
 			ProjectFile shown = files.file();
@@ -1515,20 +1578,17 @@ public final class LibraryScreen implements ShaderScreen {
 		});
 	}
 
-	// Its action is the way out of a folder that cannot be written: it
-	// stays long enough to be read and reached, which a long message's
-	// 2.75 s are not.
+	// Its action is the way out of a folder that cannot be written.
 	private void tellReadOnly(@NonNull ProjectFile file) {
 		tellReadOnly(file, R.string.file_read_only);
 	}
 
 	private void tellReadOnly(@NonNull ProjectFile file, @StringRes int said) {
 		String name = file.getProject().name();
-		Message.make(activity, activity.getString(said,
+		Message.hold(Message.make(activity, activity.getString(said,
 						name != null ? name : file.getTitle()),
-				READ_ONLY_MILLIS)
-				.setAction(R.string.duplicate_shader, v -> file.saveCopy())
-				.show();
+				Snackbar.LENGTH_LONG)
+				.setAction(R.string.duplicate_shader, v -> file.saveCopy()));
 	}
 
 	// The pass of Notes and its library, from the app, beside edited.
@@ -1607,12 +1667,20 @@ public final class LibraryScreen implements ShaderScreen {
 		@Override
 		public void tell(int message, @Nullable Runnable undo,
 				@NonNull Object... args) {
-			String text = activity.getString(message, args);
+			Object[] words = Arrays.copyOf(args, args.length,
+					Object[].class);
+			for (int i = 0; i < words.length; ++i) {
+				if (words[i] instanceof Said said) {
+					words[i] = SaidWords.of(activity, said);
+				}
+			}
+			String text = activity.getString(message, words);
 			if (undo == null) {
 				Message.show(activity, text);
 			} else {
-				Message.make(activity, text, Snackbar.LENGTH_LONG)
-						.setAction(R.string.undo, v -> undo.run()).show();
+				Message.hold(Message.make(activity, text,
+						Snackbar.LENGTH_LONG).setAction(R.string.undo,
+						v -> undo.run()));
 			}
 		}
 	}
@@ -1673,7 +1741,13 @@ public final class LibraryScreen implements ShaderScreen {
 		if (source != null) {
 			// A shader of the database takes the file's place.
 			guard.none();
+			shaderViewListener.onOtherShader();
 		}
+	}
+
+	@Override
+	public void onAsk(boolean save) {
+		states.asked(save);
 	}
 
 	@Override
@@ -1681,16 +1755,33 @@ public final class LibraryScreen implements ShaderScreen {
 		guard.ran();
 		if (firstPicture && open instanceof ProjectFile) {
 			firstPicture = false;
-			if (frame.hasFullScreenButton()) {
+			if (frame.canFullScreen() && !editorFragment.hasPage() &&
+					!files.isTuning()) {
+				movedAfterFullScreen = true;
 				frame.fullScreen().startFirst(() -> {
+					movedAfterFullScreen = false;
 					if (movedMessage != null) {
-						Message.show(activity, movedMessage);
+						showMoved();
 					}
 				});
 			}
 		}
-		frame.fullScreen().refresh();
 		states.drawn();
+		frame.drawn();
+		// The picture is there: now what the engine does not tell.
+		files.readWarnings(shaderViewListener::onLateWarnings);
+	}
+
+	@Override
+	public void onReported() {
+		readLateWarnings();
+	}
+
+	// Again, where no picture follows that would ask.
+	private void readLateWarnings() {
+		if (shaderViewManager.hasShaderSettled()) {
+			files.readWarnings(shaderViewListener::onLateWarnings);
+		}
 	}
 
 	@Override
@@ -1698,7 +1789,6 @@ public final class LibraryScreen implements ShaderScreen {
 		guard.none();
 		// Its code shows, with the error.
 		firstPicture = false;
-		frame.fullScreen().refresh();
 	}
 
 	@Override
@@ -1709,6 +1799,11 @@ public final class LibraryScreen implements ShaderScreen {
 		OpenProject project = file.getProject();
 		return diagnostic.isAbout(file.getPath(), project.running(),
 				project::reads);
+	}
+
+	@Override
+	public boolean awaitsLateWarnings() {
+		return open instanceof ProjectFile;
 	}
 
 	@Override
@@ -1837,9 +1932,11 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
-					public void onMoved(@NonNull String message) {
+					public void onMoved(@NonNull String message,
+							boolean guide) {
 						movedMessage = message;
-						Message.show(activity, message);
+						movedGuide = guide;
+						showMoved();
 					}
 
 					@Override
@@ -1879,6 +1976,57 @@ public final class LibraryScreen implements ShaderScreen {
 		if (text != null && ShaderToyJson.recognizes(text)) {
 			askToImport(text);
 		}
+	}
+
+	private void showMoved() {
+		if (!movedGuide) {
+			Message.show(activity, movedMessage);
+		} else if (!Message.isHeld()) {
+			movedBar = Message.make(activity, movedMessage, Snackbar.LENGTH_LONG)
+					.setAction(R.string.first_steps, v -> openFirstSteps());
+			movedBar.addCallback(new Snackbar.Callback() {
+				@Override
+				public void onDismissed(Snackbar bar, int event) {
+					// Seen or used: a screen made again does not offer it.
+					if (bar == movedBar && (event == DISMISS_EVENT_ACTION ||
+							!movedAfterFullScreen)) {
+						movedMessage = null;
+					}
+				}
+			});
+			Message.hold(movedBar);
+		}
+	}
+
+	// Written anew where it is gone, and never over what is there.
+	private void openFirstSteps() {
+		Context app = activity.getApplicationContext();
+		holds.projects().onLibrary(
+				library -> FirstSteps.write(app, library),
+				reason -> new Library.Created(null, reason),
+				written -> holds.projects().openLibrary(opened -> {
+					if (destroyed) {
+						return;
+					} else if (written.path() == null ||
+							opened.id() == null) {
+						Message.show(activity, activity.getString(
+								R.string.library_not_added,
+								SaidWords.of(activity, written.problem() != null
+										? written.problem()
+										: opened.problem())));
+					} else {
+						openFile(opened.id(), written.path(), false);
+					}
+				}));
+	}
+
+	private static boolean asksFirstSteps(@Nullable Intent intent) {
+		if (intent == null || !FirstSteps.ACTION.equals(intent.getAction())) {
+			return false;
+		}
+		// Not once more when the screen is made again.
+		intent.setAction(null);
+		return true;
 	}
 
 	// As a tap on its row does.
@@ -1940,7 +2088,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@NonNull
 	private NavigationDrawer createDrawer() {
-		return new NavigationDrawer(activity, holds,
+		return new NavigationDrawer(activity, holds, frame.shaders(),
 				new NavigationDrawer.Host() {
 					@Override
 					public boolean onOpenFile(@NonNull String key,
@@ -1972,13 +2120,8 @@ public final class LibraryScreen implements ShaderScreen {
 					@Override
 					public void onCompareLibrary(@NonNull String key,
 							@NonNull String path) {
-						if (updatingLibrary.isBusy()) {
-							return;
-						}
-						updateDialogs = new UpdatingLibrary.Dialogs(activity,
-								drawer, updatingLibrary, key);
-						updatingLibrary.compare(key,
-								ProjectPath.parse(path).value(), updateDialogs);
+						compareLibrary(key, ProjectPath.parse(path).value(),
+								false);
 					}
 
 					@Override
@@ -2019,8 +2162,14 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
-					public void onContents() {
-						steps.listedAnew();
+					public void onReadOtherwise() {
+						// As after an edit.
+						onEditPaused("");
+					}
+
+					@Override
+					public boolean isCodeCovered() {
+						return frame.isCodeCovered();
 					}
 
 					@Override
@@ -2030,8 +2179,8 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
-					public void onOthersChanged() {
-						steps.othersChanged();
+					public void onSettings() {
+						navigationManager.goToPreferences();
 					}
 
 					// Of what is seen, as the snackbar's.
@@ -2103,7 +2252,6 @@ public final class LibraryScreen implements ShaderScreen {
 	private void openAdjust() {
 		if (!frame.fullScreen().isActive()) {
 			files.endTuning(true);
-			steps.close();
 			passes.close();
 			// Over the code it shows the picture, as tuning does. In Full
 			// screen all of that is away already, and comes back as it was.
@@ -2185,6 +2333,24 @@ public final class LibraryScreen implements ShaderScreen {
 	@Contract(" -> new")
 	private ProjectFileManager.Listener createProjectFileListener() {
 		return new ProjectFileManager.Listener() {
+			// What the engine said of another shader is not of this one,
+			// which may take seconds to build.
+			@Override
+			public void onBuilds() {
+				// A file tapped is chosen to run only after it is shown.
+				showPictured();
+				if (files.picture() != warned) {
+					shaderViewListener.onOtherShader();
+					passes.setProblems(List.of());
+					frame.setProblems(List.of());
+				}
+			}
+
+			@Override
+			public void onStands() {
+				readLateWarnings();
+			}
+
 			@Override
 			public void onControls(@Nullable ProjectPath shader,
 					@NonNull List<Control> controls,
@@ -2197,6 +2363,12 @@ public final class LibraryScreen implements ShaderScreen {
 				tuningEnded(errors);
 			}
 
+			// The shader is saved from the text the editor has.
+			@Override
+			public void onShowing() {
+				leaveNotMoved();
+			}
+
 			@Override
 			public void onShown(@NonNull ProjectFile file) {
 				states.shown(file);
@@ -2206,23 +2378,18 @@ public final class LibraryScreen implements ShaderScreen {
 				listAsked = null;
 				listAskedFor = null;
 				// Another file came first: what was asked for no longer does.
-				if (!(files.key() + "/" + file.getPath()).equals(opening)) {
-					opening = null;
-				}
+				opened = (files.key() + "/" + file.getPath()).equals(opening)
+						? opening : null;
+				opening = null;
 				drawer.setCameFrom(listFrom);
-				// A shader opened from a list runs once it is decided.
-				steps.setOpen(files.key(), file.getPath(),
-						file.getProject().madeAs(), listFrom,
-						listFrom != null || file.getPath().equals(
-								file.getProject().running()));
-				leaveNotMoved();
 				open = file;
 				file.setDrawing(drawing);
+				changedSinceRun = false;
 				showOpen();
 				settlePasses(file);
 				LookSheet.Place looked = model.takeLooked();
 				if (looked != null) {
-					links.look(looked, null);
+					links.look(looked, null, null);
 				}
 				// The last build's, until the next one reports.
 				editorFragment.keepErrors(file.getProject().diagnostics(),
@@ -2241,6 +2408,21 @@ public final class LibraryScreen implements ShaderScreen {
 			public void onRenamed(@NonNull String key,
 					@NonNull ProjectPath from, @NonNull ProjectPath to,
 					@NonNull ProjectPath now) {
+				// The picture stays: where it is kept may follow later.
+				if (storedOf != null && storedOf.key().equals(key)) {
+					storedOf = new OpenedFrom.Entry(key, Moves.renamed(
+							storedOf.path(), from.toString(), to.toString()));
+				}
+				// One still being read may be found under neither name: read once
+				// the kept pictures have followed, on the storage thread.
+				if (!Objects.equals(storedOf, pictured())) {
+					holds.projects().onLibrary(library -> null,
+							problem -> null, done -> {
+								if (!destroyed) {
+									readStored();
+								}
+							});
+				}
 				if (listFrom == null || !(open instanceof ProjectFile shown)) {
 					return;
 				}
@@ -2254,8 +2436,6 @@ public final class LibraryScreen implements ShaderScreen {
 				if (!now.equals(shown.getPath())) {
 					listAsked = listFrom;
 					listAskedFor = key + "/" + now;
-				} else if (listFrom != null) {
-					steps.follow(listFrom);
 				}
 			}
 
@@ -2269,6 +2449,9 @@ public final class LibraryScreen implements ShaderScreen {
 				String gone = open instanceof ProjectFile file
 						? file.getProject().id()
 						: null;
+				// Its sheet must not come up when a file of its name is back.
+				movingToLibrary.sheet.drop();
+				libraryPicking.sheet.drop();
 				// No shader of the database stands in for a file.
 				showNoFile();
 				if (gone != null && holds.projects().isLibrary(gone)) {
@@ -2297,19 +2480,27 @@ public final class LibraryScreen implements ShaderScreen {
 			@Override
 			public void onTapDecided(@NonNull ProjectFile file,
 					boolean runs) {
-				steps.setRuns(runs);
 				// The person asked for it and it runs: that is an opening.
-				if ((files.key() + "/" + file.getPath()).equals(opening)) {
-					if (runs) {
-						holds.projects().noteOpened(files.key(),
-								file.getPath());
-						drawer.loadRecent();
-					}
-					opening = null;
+				if (opened != null && runs) {
+					holds.projects().noteOpened(files.key(), file.getPath(),
+							null);
+					drawer.loadRecent();
 				}
+				opened = null;
 				if (!runs && open == file && !editorFragment.hasPage() &&
 						!editorFragment.isCodeVisible()) {
 					frame.toggleCodeVisibility();
+				}
+			}
+
+			// Before the next one asks for the way back to it.
+			@Override
+			public void onTapLeft(@NonNull ProjectFile file,
+					@NonNull Text text) {
+				if (opened != null) {
+					holds.projects().noteOpened(files.key(), file.getPath(),
+							text);
+					drawer.loadRecent();
 				}
 			}
 
@@ -2339,10 +2530,12 @@ public final class LibraryScreen implements ShaderScreen {
 						// The action updates from what runs: offered only when that is
 						// the file the wallpaper was made of.
 						if (touched.ofRunning()) {
-							bar.setAction(R.string.update_wallpaper,
-									v -> updateRunningWallpaper(running));
+							Message.hold(bar.setAction(
+									R.string.update_wallpaper,
+									v -> updateRunningWallpaper(running)));
+						} else {
+							bar.show();
 						}
-						bar.show();
 						return;
 					}
 					frame.showNotice(count > 1
@@ -2446,7 +2639,8 @@ public final class LibraryScreen implements ShaderScreen {
 					if (destroyed) {
 						return;
 					} else if (paths == null) {
-						libraryAdd.notCopied(Projects.NO_MEMORY);
+						libraryAdd.notCopied(
+								Said.of(Said.Kind.OUT_OF_MEMORY));
 						return;
 					} else if (!holds.projects().isExamples(project.id())) {
 						libraryAdd.saveCopy(moment, entry, shown, paths,
@@ -2489,7 +2683,7 @@ public final class LibraryScreen implements ShaderScreen {
 	// What the site calls the open shader, an example as one of its own;
 	// null for one that is neither, or whose id names no author.
 	@Nullable
-	private String aboutOpen() {
+	String aboutOpen() {
 		if (!(open instanceof ProjectFile file) || files == null) {
 			return null;
 		}
@@ -2514,7 +2708,9 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	// As when another shader is chosen: what was typed is saved first.
+	// One asked for before no longer comes.
 	private void leaveNotMoved() {
+		shaderManager.cancelAsked();
 		if (open == shaderManager) {
 			if (shaderManager.isModified()) {
 				shaderManager.saveShader();
@@ -2527,7 +2723,8 @@ public final class LibraryScreen implements ShaderScreen {
 		ProjectFile edited = open instanceof ProjectFile shown ? shown : null;
 		extraKeysManager.showFiles(
 				edited != null ? edited.getProject() : null,
-				edited != null ? edited.getPath() : null, files::switchTo);
+				edited != null ? edited.getPath() : null,
+				drawer.rowFiles(files.rowOpener));
 		if (!open.hasText()) {
 			frame.showOpen(open.getTitle(),
 					open instanceof NothingOpen none &&
@@ -2541,7 +2738,11 @@ public final class LibraryScreen implements ShaderScreen {
 				shaderManager.getSelectedShaderId() > 0
 				? activity.getString(R.string.library_not_moved_line)
 				: open.getSubtitle();
-		frame.showOpen(open.getTitle(), subtitle,
+		String name = edited != null
+				? edited.called(edited.getPath())
+				: open.getTitle();
+		// Beside its own name the folder of a main file says nothing.
+		frame.showOpen(name, name.equals(subtitle) ? null : subtitle,
 				open.getShorterSubtitles(), edited != null && edited.isStuck());
 	}
 
@@ -2590,7 +2791,6 @@ public final class LibraryScreen implements ShaderScreen {
 
 	// No file in place of the one that was open.
 	private void showNoFile() {
-		steps.clear();
 		shaderManager.deselect();
 		open = nothing(OpenState.NOTHING);
 		forgetHeldMessage();
@@ -2603,6 +2803,7 @@ public final class LibraryScreen implements ShaderScreen {
 	// cover is empty: nothing is typed into nowhere, and nothing runs.
 	private void showOpen() {
 		closeLook();
+		showPictured();
 		boolean text = open.hasText();
 		if (open instanceof ProjectFile file) {
 			links.show(file.getProject(), file.getPath());
@@ -2644,19 +2845,18 @@ public final class LibraryScreen implements ShaderScreen {
 				showEye();
 			}
 		}
+		showWaits();
 		showOpenTitle();
 	}
 
 	private void showLook(@NonNull LookSheet.Place place,
 			@NonNull OpenProject project, @NonNull Document document,
-			@Nullable String note) {
+			@Nullable String note, @Nullable LookSheet.Origin from) {
 		CodeView code = editorFragment.findableCode();
 		if (code == null) {
 			return;
 		}
 		ProjectPath path = place.path();
-		String folder = path.getFolder();
-		String name = project.name();
 		boolean keyboard = place.keyboard() || SoftKeyboard.takesRoom(code);
 		if (look != null) {
 			// Asked twice: this one takes over its keyboard and the room.
@@ -2664,15 +2864,23 @@ public final class LibraryScreen implements ShaderScreen {
 			look.close();
 		}
 		boolean returns = keyboard;
-		look = new LookSheet(activity, new LookSheet.Place(path,
+		LookTaps taps = new LookTaps(activity, links, project,
+				from != null ? from.back() : null);
+		look = new LookSheet(activity, taps.page(new LookSheet.Place(path,
 				place.marked(), place.line(), place.column(), place.scroll(),
-				returns), document.text(), project.syntax(path),
-				folder.isEmpty() && name != null ? name : folder,
-				project.unsaved().contains(path), links::edit);
+				returns, place.before()), document), taps);
 		look.setOnDismiss(() -> {
 			look = null;
 			code.post(() -> SoftKeyboard.refocus(code, returns));
 		});
+		if (from != null) {
+			// The list takes over the room held, and the keyboard.
+			look.setOrigin(new LookSheet.Origin(from.name(), () -> {
+				look.close();
+				look = null;
+				from.back().run();
+			}));
+		}
 		SoftKeyboard.holdRoom(code);
 		look.show(note);
 	}
@@ -2774,7 +2982,11 @@ public final class LibraryScreen implements ShaderScreen {
 						file.getPath().toString().equals(restored.path()) &&
 						Objects.equals(files.key(), restored.key());
 		if (left != null && same) {
-			passes.restore(left.open(), left.pass());
+			// Told now, as its run may come after that of one opened since.
+			OpenProject project = file != null ? file.getProject() : null;
+			ProjectPath runs = project != null ? project.running() : null;
+			passes.restore(left.open(), left.pass(), left.paused(),
+					runs != null ? holds.picture(project, runs) : null);
 		}
 	}
 
@@ -2786,14 +2998,14 @@ public final class LibraryScreen implements ShaderScreen {
 		showOpen();
 	}
 
-	// The database shader that was open is gone: what the library showed
-	// last comes in its place, or nothing.
 	// No key reaches the code while a library's sheet is due back.
 	private void holdCode() {
-		editorFragment.holdCode(movingToLibrary.returns() ||
-				libraryPicking.returns());
+		editorFragment.holdCode(movingToLibrary.sheet.returns() ||
+				libraryPicking.sheet.returns());
 	}
 
+	// The database shader that was open is gone: what the library showed
+	// last comes in its place, or nothing.
 	private void showLibraryFile() {
 		open = nothing(OpenState.STARTING);
 		showOpen();
@@ -2862,9 +3074,93 @@ public final class LibraryScreen implements ShaderScreen {
 		});
 	}
 
+	// Run is there only while there is something to run.
+	private void showWaits() {
+		frame.setWaits(open.hasText() && (held || changedSinceRun &&
+				!ShaderEditorApp.preferences.doesRunOnChange()));
+	}
+
+	/** Let the picture go on that was paused in the passes. */
+	public void play() {
+		passes.play();
+	}
+
+	/** What the sheet of the bar shows of what is open. */
+	@NonNull
+	public SheetContent.Subject subject(
+			@NonNull OpenShader.Actions actions) {
+		return new OpenShader(activity, this, drawer, holds.projects(),
+				shaderViewManager, passes::toggle, actions);
+	}
+
+	// The picture is of what runs, and of what is shown where nothing does.
+	@Nullable
+	private OpenedFrom.Entry pictured() {
+		String key = files.key();
+		if (key == null || !(open instanceof ProjectFile file)) {
+			return null;
+		}
+		ProjectPath running = file.getProject().running();
+		return new OpenedFrom.Entry(key, (running != null
+				? running : file.getPath()).toString());
+	}
+
+	private void showStored(@NonNull String key, @NonNull ProjectPath path,
+			@NonNull byte[] png) {
+		var of = new OpenedFrom.Entry(key, path.toString());
+		if (of.equals(pictured())) {
+			// What is still read is older.
+			++storedAsked;
+			storedOf = of;
+			frame.setStoredPicture(BitmapFactory.decodeByteArray(png, 0,
+					png.length));
+		}
+	}
+
+	private void showPictured() {
+		if (!Objects.equals(storedOf, pictured())) {
+			readStored();
+		} else {
+			// What is still read is of another.
+			++storedAsked;
+		}
+	}
+
+	// Read for what is pictured now, unless something else is by then.
+	private void readStored() {
+		int asked = ++storedAsked;
+		OpenedFrom.Entry of = pictured();
+		if (of == null) {
+			storedOf = null;
+			frame.setStoredPicture(null);
+			return;
+		}
+		try {
+			newest.execute(() -> {
+				Previews previews = holds.projects().previews(of.key());
+				Previews.Picture kept = previews != null ? previews.get(
+						ProjectPath.parse(of.path()).value()) : null;
+				byte[] png = kept != null ? kept.png() : null;
+				Bitmap picture = png != null
+						? BitmapFactory.decodeByteArray(png, 0, png.length)
+						: null;
+				handler.post(() -> {
+					if (asked == storedAsked) {
+						storedOf = of;
+						frame.setStoredPicture(picture);
+					}
+				});
+			});
+		} catch (RejectedExecutionException e) {
+			// Destroyed.
+		}
+	}
+
 	// The user asks for it: also a file the app ended on runs.
 	private void runHeld() {
 		guard.release();
+		held = false;
+		showWaits();
 		forgetHeldMessage();
 		files.runAnew();
 	}
@@ -2883,10 +3179,14 @@ public final class LibraryScreen implements ShaderScreen {
 	private boolean mayRun(@NonNull String key, @NonNull ProjectPath running) {
 		if (!guard.holds(key, running.toString())) {
 			forgetHeldMessage();
+			held = false;
+			showWaits();
 			guard.running(key, running.toString());
 			return true;
 		}
 		showNothing();
+		held = true;
+		showWaits();
 		if (!Message.isHeld() && (heldMessage == null ||
 				!heldMessage.isShownOrQueued())) {
 			heldMessage = Message.make(activity, activity.getString(

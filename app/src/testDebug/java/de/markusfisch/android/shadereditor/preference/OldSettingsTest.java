@@ -17,6 +17,9 @@ import org.robolectric.RuntimeEnvironment;
 // What older versions stored, read by project mode, which debug builds are.
 @RunWith(RobolectricTestRunner.class)
 public class OldSettingsTest {
+	private static final String OLD_DELAY = "update_delay";
+	private static final String OLD_RUN = "run";
+
 	private Context context;
 	private SharedPreferences stored;
 
@@ -28,22 +31,56 @@ public class OldSettingsTest {
 	}
 
 	@Test
-	public void withoutOldSettingsItRunsAfterASecond() {
-		assertRuns(read(), "1000", 1000);
+	public void aNewInstallRunsAfter400Millis() {
+		// The defaults of the settings screen are not written yet either.
+		context.getSharedPreferences(
+						PreferenceManager.KEY_HAS_SET_DEFAULT_VALUES, 0)
+				.edit().clear().commit();
+		assertRuns(read(), "400", 400);
+		assertEquals("400",
+				stored.getString(Preferences.UPDATE_DELAY, null));
 	}
 
 	@Test
-	public void runningOnChangeKeepsEachDelay() {
+	public void runningOnChangeKeepsEachChosenDelay() {
 		for (String delay : new String[]{
-				"500", "1000", "1500", "2000", "3000", "5000"}) {
+				"500", "1500", "2000", "3000", "5000"}) {
 			for (String mode : new String[]{"1", null}) {
 				stored.edit().clear()
 						.putString(Preferences.RUN_MODE, mode)
-						.putString(Preferences.UPDATE_DELAY, delay)
+						.putString(OLD_DELAY, delay)
 						.commit();
 				assertRuns(read(), delay, Integer.parseInt(delay));
 			}
 		}
+	}
+
+	// The 1000 that the first start wrote by itself, of either setting.
+	@Test
+	public void theOldDefaultGivesWay() {
+		stored.edit().putString(OLD_DELAY, "1000").commit();
+		assertRuns(read(), "400", 400);
+		stored.edit().clear()
+				.putString(OLD_DELAY, "2000")
+				.putString(OLD_RUN, "1000")
+				.commit();
+		assertRuns(read(), "400", 400);
+		assertTrue(!stored.contains(OLD_DELAY) && !stored.contains(OLD_RUN));
+	}
+
+	@Test
+	public void aRunChosenBeforeStays() {
+		stored.edit()
+				.putString(OLD_DELAY, "1000")
+				.putString(OLD_RUN, "5000")
+				.commit();
+		assertRuns(read(), "5000", 5000);
+	}
+
+	@Test
+	public void the1000ChosenSinceStays() {
+		stored.edit().putString(Preferences.RUN, "1000").commit();
+		assertRuns(read(), "1000", 1000);
 	}
 
 	// Manually, in an extra activity and as a new task.
@@ -52,7 +89,7 @@ public class OldSettingsTest {
 		for (String mode : new String[]{"2", "3", "4"}) {
 			stored.edit().clear()
 					.putString(Preferences.RUN_MODE, mode)
-					.putString(Preferences.UPDATE_DELAY, "3000")
+					.putString(OLD_DELAY, "3000")
 					.commit();
 			Preferences preferences = read();
 			assertEquals(Preferences.ONLY_WITH_RUN,

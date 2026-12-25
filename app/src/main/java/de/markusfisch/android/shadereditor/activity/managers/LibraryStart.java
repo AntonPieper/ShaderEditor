@@ -18,9 +18,11 @@ import java.util.concurrent.RejectedExecutionException;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
+import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.opengl.UniformTable;
 import de.markusfisch.android.shadereditor.project.DatabaseBackup;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
+import de.markusfisch.android.shadereditor.project.FirstSteps;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -29,6 +31,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * What a start of the main screen does in project mode: move the
@@ -69,8 +72,13 @@ public final class LibraryStart {
 		/** The library could not be opened, for message. */
 		void onFailed(@NonNull String message);
 
-		/** Tell once what the move did, as message. */
-		void onMoved(@NonNull String message);
+		/**
+		 * Tell once what the move did, as message.
+		 *
+		 * @param guide whether to offer the first steps beside it: the
+		 *              shaders of somebody who had the app became files
+		 */
+		void onMoved(@NonNull String message, boolean guide);
 
 		/** The shaders of the database that could not be moved. */
 		void onNotMoved(@NonNull List<LibraryMove.Failed> failed);
@@ -87,6 +95,7 @@ public final class LibraryStart {
 	// the screen made in its place tells it. On the main thread.
 	@Nullable
 	private static String untold;
+	private static boolean untoldGuide;
 
 	public LibraryStart(@NonNull Activity activity, @NonNull ProjectHolds holds,
 			@NonNull Listener listener) {
@@ -115,23 +124,37 @@ public final class LibraryStart {
 				listener.onMoving();
 			}
 		});
+		FirstSteps.install(activity, projects, database);
+		Context app = activity.getApplicationContext();
+		projects.onLibrary(library -> {
+			library.settlePictures(png ->
+					OldPlaceholder.real(app, png) == null);
+			return null;
+		}, problem -> null, done -> {
+		});
 		moveLibrary(projects, database, UniformTable.builtins().names(),
 				activity.getString(R.string.nav_untitled), chosen(), found,
 				result -> {
+					boolean done = result.problem() == null;
 					String told = describe(activity, result.problem(),
 							result.moved());
 					if (destroyed) {
 						// Said once all the same: by the next screen,
 						// whose own move finds nothing left to tell.
-						untold = told != null ? told : untold;
+						if (told != null) {
+							untold = told;
+							untoldGuide = done;
+						}
 						return;
 					}
+					boolean guide = done;
 					if (told == null) {
 						told = untold;
+						guide = untoldGuide;
 					}
 					untold = null;
 					if (told != null) {
-						listener.onMoved(told);
+						listener.onMoved(told, guide);
 					}
 					listener.onNotMoved(result.failed());
 					open(show, false);
@@ -222,7 +245,7 @@ public final class LibraryStart {
 				listener.onFailed(activity.getString(
 						R.string.library_not_opened,
 						opened.problem() != null
-								? opened.problem()
+								? SaidWords.of(activity, opened.problem())
 								: ""));
 			} else if (show) {
 				show(opened, library);

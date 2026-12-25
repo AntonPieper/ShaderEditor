@@ -15,6 +15,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -26,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.activity.managers.BarFrame;
 import de.markusfisch.android.shadereditor.activity.managers.DatabaseScreen;
 import de.markusfisch.android.shadereditor.activity.managers.ErrorBanner;
 import de.markusfisch.android.shadereditor.activity.managers.ExtraKeysManager;
@@ -34,6 +36,7 @@ import de.markusfisch.android.shadereditor.activity.managers.LibraryScreen;
 import de.markusfisch.android.shadereditor.activity.managers.MainMenuManager;
 import de.markusfisch.android.shadereditor.activity.managers.NavigationManager;
 import de.markusfisch.android.shadereditor.activity.managers.OpenItem;
+import de.markusfisch.android.shadereditor.activity.managers.OpenShader;
 import de.markusfisch.android.shadereditor.activity.managers.ShaderScreen;
 import de.markusfisch.android.shadereditor.activity.managers.ShaderViewManager;
 import de.markusfisch.android.shadereditor.activity.managers.UIManager;
@@ -49,6 +52,7 @@ import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.FindBar;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.TuningBar;
 
 public class MainActivity extends AppCompatActivity {
@@ -66,10 +70,9 @@ public class MainActivity extends AppCompatActivity {
 	private NavigationManager navigationManager;
 	// The world this screen is in: rows of the database, or files.
 	private ShaderScreen screen;
-	// Find in the toolbar's place, made the first time it opens.
+	// Find at the foot, made the first time it opens.
 	@Nullable
 	private FindBar findBar;
-	private MainMenuManager mainMenuManager;
 
 	private final OnBackPressedCallback findBack =
 			new OnBackPressedCallback(false) {
@@ -158,19 +161,18 @@ public class MainActivity extends AppCompatActivity {
 					}
 				});
 		boolean files = getResources().getBoolean(R.bool.project_mode);
-		UIManager uiManager = new UIManager(this,
-				editorFragment,
-				extraKeysManager,
-				shaderViewManager);
-		if (files) {
-			uiManager.setTitleIsFileName(true);
-		}
-		frame = uiManager;
-		MainMenuManager.ShaderActions shaderActions =
-				createShaderActions(extraKeysManager);
+		BarFrame bar = files
+				? new BarFrame(this, editorFragment, extraKeysManager,
+						shaderViewManager)
+				: null;
+		UIManager toolbar = files
+				? null
+				: new UIManager(this, editorFragment, extraKeysManager,
+						shaderViewManager);
+		frame = files ? bar : toolbar;
 		// The one place that decides which world this screen is in.
 		screen = files
-				? new LibraryScreen(this, editorFragment, frame,
+				? new LibraryScreen(this, editorFragment, bar,
 						shaderViewManager, extraKeysManager,
 						navigationManager, dataSource,
 						new ViewModelProvider(this, ScreenModel.FACTORY)
@@ -180,23 +182,11 @@ public class MainActivity extends AppCompatActivity {
 						shaderViewManager, navigationManager, dataSource,
 						shaderViewListener, createScreenHost());
 
-		mainMenuManager = new MainMenuManager(
-				this,
-				createEditorActions(),
-				shaderActions,
-				createNavigationActions(), uiManager);
-
-		uiManager.setupToolbar(mainMenuManager::show,
-				v -> screen.run(),
-				v -> {
-					if (uiManager.hasFullScreenButton()) {
-						shaderActions.onFullScreen();
-						return;
-					}
-					screen.toggleCode();
-					uiManager.announceCodeButton();
-				},
-				v -> editorFragment.showErrors());
+		if (files) {
+			setUp(bar, (LibraryScreen) screen);
+		} else {
+			setUp(toolbar);
+		}
 
 		screen.start(state, getIntent());
 		// After every callback of the screen, which Back asks first
@@ -207,13 +197,16 @@ public class MainActivity extends AppCompatActivity {
 
 		editorFragment.setOnEditPausedListener(text ->
 				screen.onEditPaused(text));
+		shaderViewManager.setTyping(editorFragment::editedAt);
 		editorFragment.setOnTextModifiedListener(() -> {
 			screen.onTextModified();
 			screen.open().onTextModified();
+			frame.textChanged();
 		});
 		editorFragment.setCodeCompletionListener(extraKeysManager::setCompletions);
 		editorFragment.setOnSignatureListener(extraKeysManager::setSignature);
 		editorFragment.setOnNameListener(extraKeysManager::showName);
+		editorFragment.setOnMissingListener(extraKeysManager::setMissing);
 		extraKeysManager.setCodeShown(editorFragment::isCodeShown);
 		// The tuning bar and Find never stand together: tuning closes Find.
 		editorFragment.setOnTunableListener(
@@ -235,6 +228,113 @@ public class MainActivity extends AppCompatActivity {
 				});
 	}
 
+	// Where the shaders are rows of the database.
+	private void setUp(@NonNull UIManager toolbar) {
+		MainMenuManager menu = new MainMenuManager(this,
+				createEditorActions(), createShaderActions(extraKeysManager),
+				createNavigationActions(), toolbar);
+		toolbar.setupToolbar(menu::show,
+				v -> screen.run(),
+				v -> {
+					screen.toggleCode();
+					toolbar.announceCodeButton();
+				},
+				v -> editorFragment.showErrors());
+	}
+
+	// Where they are files.
+	private void setUp(@NonNull BarFrame bar, @NonNull LibraryScreen files) {
+		MainMenuManager.ShaderActions shader =
+				createShaderActions(extraKeysManager);
+		MainMenuManager.EditorActions edits = createEditorActions();
+		bar.setUp(new BarFrame.Actions() {
+			@Override
+			public void run() {
+				files.run();
+			}
+
+			@Override
+			public void play() {
+				files.play();
+			}
+
+			@Override
+			public void goToError(@NonNull ProjectDiagnostic problem) {
+				if (!editorFragment.closeRowOf(problem)) {
+					files.showCode();
+					editorFragment.onErrorChosen(problem.file(),
+							problem.line());
+				}
+			}
+
+			@Override
+			public void showErrors() {
+				editorFragment.showErrors();
+			}
+
+			@Override
+			public void toggleCode() {
+				files.toggleCode();
+			}
+
+			@Override
+			public void fullScreen() {
+				shader.onFullScreen();
+			}
+		}, edits, files::addUniform, files.subject(
+				new OpenShader.Actions() {
+			@Override
+			public void copy() {
+				shader.onDuplicateShader();
+			}
+
+			@Override
+			public void delete() {
+				shader.onDeleteShader();
+			}
+
+			@Override
+			public void wallpaper() {
+				shader.onUpdateWallpaper();
+			}
+
+			@Override
+			public boolean isWallpaper() {
+				return shader.isWallpaper();
+			}
+
+			@Override
+			public void find() {
+				edits.onFind();
+			}
+
+			@Override
+			public void goTo() {
+				edits.onGoTo();
+			}
+
+			@Override
+			public void add() {
+				files.addUniform();
+			}
+
+			@Override
+			public void overCode(@NonNull Runnable shows) {
+				bar.overCode(shows);
+			}
+
+			@Override
+			public boolean canFind() {
+				return edits.canFind();
+			}
+
+			@Override
+			public boolean canGoTo() {
+				return edits.canGoTo();
+			}
+		}));
+	}
+
 	// From Full screen's bar: to the line of the first error in the code.
 	private void showFirstError() {
 		screen.showCode();
@@ -243,12 +343,11 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
-	// A touch on the code closes the row of the shader's name; one on the
-	// picture is the shader's, and the touch goes on as it was.
+	// One on the picture is the shader's, and the touch goes on as it was.
 	@Override
 	public boolean dispatchTouchEvent(MotionEvent event) {
 		SoftKeyboard.userWentOn(getWindow(), event.getDownTime());
-		screen.onTouch(event, editorFragment.isCodeShown());
+		screen.onTouch(event);
 		return super.dispatchTouchEvent(event);
 	}
 
@@ -256,8 +355,8 @@ public class MainActivity extends AppCompatActivity {
 	// menu does.
 	@Override
 	public boolean onKeyShortcut(int keyCode, KeyEvent event) {
-		// Nothing of the code is in sight, and none of it is shown.
-		if (!frame.fullScreen().isActive() && event.isCtrlPressed() &&
+		// Behind the sheet, or in Full screen, it would act unseen.
+		if (frame.isCodeInFront() && event.isCtrlPressed() &&
 				!event.isAltPressed()) {
 			MainMenuManager.EditorActions actions = createEditorActions();
 			if ((keyCode == KeyEvent.KEYCODE_F ||
@@ -303,7 +402,7 @@ public class MainActivity extends AppCompatActivity {
 		boolean before = event.getKeyCode() == KeyEvent.KEYCODE_TAB &&
 				event.isCtrlPressed() &&
 				event.getAction() == KeyEvent.ACTION_DOWN &&
-				!frame.fullScreen().isActive();
+				frame.isCodeInFront();
 		// A key held down goes there once. The panel of controls closes as
 		// Done closes it.
 		return before && (event.getRepeatCount() > 0 ||
@@ -437,7 +536,7 @@ public class MainActivity extends AppCompatActivity {
 		// file is open again.
 		if (FindBar.wasOpen(state)) {
 			editorFragment.whenFindable(code -> findBar().restore(state,
-					code, findViewById(R.id.toolbar), keyboardOpen));
+					code, keyboardOpen));
 		} else if (state != null && state.getBoolean(CODE_TYPING)) {
 			// Android 6 does not bring it back itself.
 			editorFragment.whenFindable(CodeView::showKeyboardWhenFocused);
@@ -487,89 +586,144 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
+			public void onAsk(boolean save) {
+				screen.onAsk(save);
+			}
+
+			@Override
 			public void onNothingReported() {
 				runOnUiThread(() -> {
 					screen.forgetErrors();
 					frame.fullScreen().setErrors(0);
 					frame.setProblems(List.of());
+					Message.after(null);
 					shownWarnings = List.of();
 					lastError = null;
 					errorBanner.hide();
 				});
 			}
 
+			// The engine's last report, and what was read after its
+			// picture; on the main thread.
+			private List<ProjectDiagnostic> engineReport = List.of();
+			private List<ProjectDiagnostic> lateWarnings = List.of();
+			// Whether those of the last report's build are still to be
+			// read: those held are not listed, but neither gone nor new.
+			private boolean awaited;
+
 			@Override
-			public void onInfoLog(@NonNull List<ProjectDiagnostic> reported) {
+			public void onLateWarnings(
+					@NonNull List<ProjectDiagnostic> warnings) {
+				if (warnings.equals(lateWarnings) && !awaited) {
+					return;
+				}
+				lateWarnings = warnings;
+				awaited = false;
+				tell(true);
+			}
+
+			@Override
+			public void onOtherShader() {
+				shaderViewManager.forgetWaiting();
+				engineReport = List.of();
+				lateWarnings = List.of();
+				awaited = false;
+			}
+
+			@Override
+			public void onInfoLog(@NonNull List<ProjectDiagnostic> report) {
 				runOnUiThread(() -> {
-					// A report of a build of what was open before is
-					// not told, nor does it clear what is open now.
-					List<ProjectDiagnostic> infoLog = new ArrayList<>();
-					for (var diagnostic : reported) {
-						if (screen.isAbout(diagnostic)) {
-							infoLog.add(diagnostic);
-						}
+					// Those of the build before may not be of this one.
+					boolean failed = ProjectDiagnostic.errorCount(report) > 0;
+					if (failed) {
+						lateWarnings = List.of();
 					}
-					if (infoLog.isEmpty() && !reported.isEmpty()) {
-						return;
-					}
-					screen.showErrors(infoLog);
-					frame.fullScreen().setErrors(ProjectDiagnostic.errorCount(infoLog));
-					ProjectDiagnostic before = lastError;
-					lastError = null;
-					frame.setProblems(infoLog);
-					if (editorFragment.hasErrors()) {
-						shownWarnings = List.of();
-						for (var diagnostic : infoLog) {
-							if (diagnostic.severity() ==
-									ProjectDiagnostic.Severity.ERROR) {
-								lastError = diagnostic;
-								break;
-							}
-						}
-						// The build of another file is not of the error
-						// the bar tells, whatever time it has left.
-						errorBanner.reported(lastError);
-						if (lastError != null &&
-								!editorFragment.showsErrorMessage(lastError) &&
-								!(screen.isTuning() &&
-										lastError.equals(before))) {
-							Snackbar bar = showError(lastError.toString());
-							errorBanner.show(lastError, bar == null
-									? null
-									: () -> {
-										bar.getView()
-												.setVisibility(View.GONE);
-										bar.dismiss();
-									});
-						}
-					} else {
-						errorBanner.reported(null);
-						// One that no longer holds goes at once, as when
-						// the permission was allowed while the app was
-						// away: hidden, it is not animated out over the
-						// picture that runs now.
-						if (warningBar != null &&
-								!infoLog.contains(barWarning)) {
-							warningBar.getView().setVisibility(View.GONE);
-							warningBar.dismiss();
-							warningBar = null;
-						}
-						ProjectDiagnostic tell =
-								ProjectDiagnostic.firstToTell(infoLog,
-										shownWarnings,
-										editorFragment::showsErrorMessage);
-						shownWarnings = infoLog;
-						if (tell != null) {
-							if (warningBar != null) {
-								warningBar.dismiss();
-							}
-							barWarning = tell;
-							warningBar = showError(getString(
-									R.string.warning_message,
-									tell.toString()));
-						}
+					awaited = screen.awaitsLateWarnings();
+					engineReport = report;
+					tell(false);
+					if (!failed) {
+						screen.onReported();
 					}
 				});
+			}
+
+			// The engine's report and what was read after its picture.
+			private void tell(boolean late) {
+				var reported = new ArrayList<>(engineReport);
+				if (!awaited) {
+					reported.addAll(lateWarnings);
+				}
+				// A report of a build of what was open before is
+				// not told, nor does it clear what is open now.
+				List<ProjectDiagnostic> infoLog = new ArrayList<>();
+				for (var diagnostic : reported) {
+					if (screen.isAbout(diagnostic)) {
+						infoLog.add(diagnostic);
+					}
+				}
+				if (infoLog.isEmpty() && !reported.isEmpty()) {
+					return;
+				}
+				// A build that failed tells none of them.
+				editorFragment.awaitsWarnings(awaited ||
+						ProjectDiagnostic.errorCount(infoLog) > 0);
+				screen.showErrors(infoLog);
+				frame.fullScreen().setErrors(ProjectDiagnostic.errorCount(infoLog));
+				ProjectDiagnostic before = lastError;
+				lastError = null;
+				Runnable tells = null;
+				frame.setProblems(infoLog);
+				if (editorFragment.hasErrors()) {
+					shownWarnings = List.of();
+					for (var diagnostic : infoLog) {
+						if (diagnostic.severity() ==
+								ProjectDiagnostic.Severity.ERROR) {
+							lastError = diagnostic;
+							break;
+						}
+					}
+					// The build of another file is not of the error
+					// the bar tells, whatever time it has left.
+					errorBanner.reported(lastError);
+					if (lastError != null && (late || screen.isTuning()) &&
+							lastError.equals(before)) {
+						return;
+					}
+					ProjectDiagnostic error = lastError;
+					tells = error == null ? null : () -> tellError(error);
+				} else {
+					errorBanner.reported(null);
+					// One that no longer holds goes at once, as when
+					// the permission was allowed while the app was
+					// away: hidden, it is not animated out over the
+					// picture that runs now.
+					if (warningBar != null &&
+							!infoLog.contains(barWarning) &&
+							!(awaited && lateWarnings.contains(barWarning))) {
+						warningBar.getView().setVisibility(View.GONE);
+						warningBar.dismiss();
+						warningBar = null;
+					}
+					var shown = new ArrayList<>(infoLog);
+					for (var warning : lateWarnings) {
+						if (awaited && shownWarnings.contains(warning)) {
+							shown.add(warning);
+						}
+					}
+					// One read late does not take the bar of one that
+					// still holds.
+					ProjectDiagnostic tell = late && warningBar != null &&
+							warningBar.isShownOrQueued() &&
+							infoLog.contains(barWarning) ? null
+							: ProjectDiagnostic.firstToTell(infoLog, shownWarnings,
+									editorFragment::showsErrorMessage);
+					if (tell != null) {
+						tells = () -> tellWarning(tell, shown);
+					} else {
+						shownWarnings = shown;
+					}
+				}
+				Message.after(tells);
 			}
 
 			@Override
@@ -592,10 +746,47 @@ public class MainActivity extends AppCompatActivity {
 				screen.onShaderLoading(source);
 			}
 
+			// Marked by now, of another file or seen by nobody: the next
+			// report tells.
+			private boolean isUntold(@NonNull ProjectDiagnostic problem) {
+				return getLifecycle().getCurrentState().isAtLeast(
+						Lifecycle.State.STARTED) &&
+						!editorFragment.showsErrorMessage(problem) &&
+						screen.isAbout(problem);
+			}
+
+			private void tellError(@NonNull ProjectDiagnostic error) {
+				if (!isUntold(error)) {
+					return;
+				}
+				Snackbar bar = showError(SaidWords.line(MainActivity.this, error));
+				errorBanner.show(error, bar == null ? null : () -> {
+					bar.getView().setVisibility(View.GONE);
+					bar.dismiss();
+				});
+			}
+
+			private void tellWarning(@NonNull ProjectDiagnostic warning,
+					@NonNull List<ProjectDiagnostic> report) {
+				if (!isUntold(warning)) {
+					return;
+				}
+				if (warningBar != null) {
+					warningBar.dismiss();
+				}
+				barWarning = warning;
+				warningBar = showError(getString(R.string.warning_message,
+						SaidWords.line(MainActivity.this, warning)));
+				// Without a bar it is not shown: a later report tells.
+				if (warningBar != null) {
+					shownWarnings = report;
+				}
+			}
+
 			@Nullable
 			private Snackbar showError(String error) {
 				// Not over the picture alone, which no touch is taken from.
-				if (Message.isHeld() || frame.fullScreen().isActive()) {
+				if (frame.fullScreen().isActive()) {
 					return null;
 				}
 				Snackbar snackbar = Snackbar.make(mainCoordinator,
@@ -693,7 +884,7 @@ public class MainActivity extends AppCompatActivity {
 		if (code == null) {
 			return;
 		}
-		findBar().open(code, findViewById(R.id.toolbar));
+		findBar().open(code);
 	}
 
 	@NonNull
@@ -703,6 +894,27 @@ public class MainActivity extends AppCompatActivity {
 					R.id.find_bar_stub)).inflate();
 			findBar.setOnOpenChanged(() ->
 					findBack.setEnabled(findBar.isOpen()));
+			findBar.setHost(new FindBar.Host() {
+				@Override
+				public boolean hasErrors() {
+					return editorFragment.hasProblems();
+				}
+
+				@Override
+				public void showErrors() {
+					editorFragment.showErrors();
+				}
+
+				@Override
+				public boolean canGoTo() {
+					return createEditorActions().canGoTo();
+				}
+
+				@Override
+				public void goTo() {
+					editorFragment.goTo();
+				}
+			});
 		}
 		return findBar;
 	}
@@ -745,8 +957,7 @@ public class MainActivity extends AppCompatActivity {
 
 			@Override
 			public boolean canFullScreen() {
-				return frame.canFullScreen() &&
-						!frame.hasFullScreenButton();
+				return frame.canFullScreen();
 			}
 
 			@Override
@@ -759,29 +970,8 @@ public class MainActivity extends AppCompatActivity {
 			}
 
 			@Override
-			public boolean canSaveState() {
-				return screen.canSaveState();
-			}
-
-			@Override
-			public void onSaveState() {
-				screen.saveState();
-			}
-
-			@Override
 			public void onShareShader() {
 				screen.open().share();
-			}
-
-			@Nullable
-			@Override
-			public String aboutName() {
-				return screen.aboutName();
-			}
-
-			@Override
-			public void onAbout() {
-				screen.about();
 			}
 
 			@Override
@@ -789,11 +979,6 @@ public class MainActivity extends AppCompatActivity {
 				if (screen.open().can(OpenItem.Action.WALLPAPER)) {
 					screen.updateWallpaper();
 				}
-			}
-
-			@Override
-			public void onRunThisFile() {
-				screen.open().runThisFile();
 			}
 
 			@Override
@@ -883,9 +1068,7 @@ public class MainActivity extends AppCompatActivity {
 
 			@Override
 			public void projectChanged() {
-				if (mainMenuManager != null) {
-					mainMenuManager.projectChanged();
-				}
+				frame.changed();
 			}
 
 			@Override

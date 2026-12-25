@@ -265,15 +265,15 @@ public class LatestTest {
 				"A/y.frag 5", "z.frag 3");
 		assertEquals("A/y.frag", Latest.of(new Contents("", items))
 				.first().get(0).path());
-		Contents told = Contents.told("", items, Map.of("A/b/x.frag", 9L));
+		Contents told = Contents.told("", items, Map.of(), Map.of("A/b/x.frag", 9L));
 		assertEquals("A/b/x.frag", Latest.of(told).first().get(0).path());
 		assertEquals("A/b/x.frag", told.of("A").entries.get(0).path());
 		// An older time is the reading's own.
-		assertEquals("A/y.frag", Latest.of(Contents.told("", items,
+		assertEquals("A/y.frag", Latest.of(Contents.told("", items, Map.of(),
 				Map.of("A/b/x.frag", 2L))).first().get(0).path());
 		// A part of a project is the project's change.
 		Contents project = Contents.told("", items("P/", "P/main.frag 1",
-				"P/glow.frag 1", "q.frag 4"), Map.of("P/glow.frag", 8L));
+				"P/glow.frag 1", "q.frag 4"), Map.of(), Map.of("P/glow.frag", 8L));
 		assertEquals("P/main.frag",
 				Latest.of(project).first().get(0).path());
 	}
@@ -288,7 +288,7 @@ public class LatestTest {
 		assertEquals(Map.of("since.frag", 200L), touched);
 		// X saved, deleted, and an older Y renamed to X: X has its own time.
 		List<OpenProject.Item> items = items("x.frag 1");
-		assertEquals(1L, Contents.told("", items, touched).of("")
+		assertEquals(1L, Contents.told("", items, Map.of(), touched).of("")
 				.entries.get(0).changed());
 	}
 
@@ -363,7 +363,7 @@ public class LatestTest {
 
 	private static FolderListing.Facts facts(Holdings holdings,
 			String special, Set<String> unsaved) {
-		return new FolderListing.Facts(ROOT, Order.CHANGED,
+		return new FolderListing.Facts(ROOT,
 				Reading.started(), Map.of(), special, null, null,
 				List.of(), List.of(), null, (key, name) -> null, true,
 				Set.of(""), Set.of(), unsaved, Set.of(), Set.of(),
@@ -377,7 +377,7 @@ public class LatestTest {
 				true, 1)))
 				: List.of();
 		for (Listing.Section section : FolderListing.sections(
-				new FolderListing.Facts(ROOT, Order.CHANGED,
+				new FolderListing.Facts(ROOT,
 						Reading.started().listed(entries), Map.of(), null,
 						null, null, List.of(), List.of(), null,
 						(key, name) -> null, true, Set.of(""), Set.of(),

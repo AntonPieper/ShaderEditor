@@ -17,8 +17,6 @@
 	<!-- The key back to the file a reference was opened from. -->
 	<dimen name="strip_back_height">36dp</dimen>
 	<dimen name="strip_back_max_width">160dp</dimen>
-	<!-- The arrow and enough of a name to tell it is one -->
-	<dimen name="strip_back_min_width">96dp</dimen>
 	<dimen name="extra_key_divider_padding">12dp</dimen>
 	<dimen name="error_list_divider_padding">16dp</dimen>
 	<!-- Sizes and the one radius of the project-mode UI -->
@@ -56,6 +54,11 @@
 	<dimen name="se_tap_target">48dp</dimen>
 	<!-- Keys above the keyboard, where a 48 dp row would cost a line of code -->
 	<dimen name="se_key_height">44dp</dimen>
+	<!-- The row at the keyboard where the shaders are files, and its tools -->
+	<dimen name="typing_row">48dp</dimen>
+	<dimen name="tool_width">44dp</dimen>
+	<dimen name="typing_list_gap">8dp</dimen>
+	<dimen name="typing_list_elevation">6dp</dimen>
 	<!-- The narrowest a key of the strip is: a letter key on a 360 dp phone. -->
 	<dimen name="se_key_min_width">36dp</dimen>
 	<dimen name="se_icon">24dp</dimen>
@@ -75,7 +78,6 @@
 	<dimen name="quality_chip_padding_start">10dp</dimen>
 	<dimen name="quality_chip_padding_end">4dp</dimen>
 	<!-- The chip that names the passes: icon, gap, and an end without an arrow -->
-	<dimen name="quality_chip_icon">18dp</dimen>
 	<dimen name="quality_chip_icon_gap">6dp</dimen>
 	<dimen name="quality_chip_padding_end_names">12dp</dimen>
 	<dimen name="se_corner">8dp</dimen>
@@ -92,23 +94,35 @@
 		the list's padding -->
 	<dimen name="navigation_path_line">36dp</dimen>
 	<dimen name="navigation_path_reserve">216dp</dimen>
+	<!-- Where a path of one line goes on: no wider than what a part has
+		beside its name, so that the name shown does not fade -->
+	<dimen name="navigation_path_fade">8dp</dimen>
 	<!-- The selected row is inset by this, its content by twice this -->
 	<dimen name="navigation_row_inset">8dp</dimen>
 	<dimen name="navigation_state_mark">16dp</dimen>
-	<!-- The row under the shader's name: a tile's width and its picture's
-		height, flatter in landscape, where the row keeps what it can -->
-	<dimen name="step_tile">88dp</dimen>
-	<dimen name="step_picture">64dp</dimen>
-	<dimen name="step_picture_landscape">44dp</dimen>
+	<!-- A wide tile's picture: its height, flatter in landscape -->
 	<dimen name="navigation_folder_mark_padding">2dp</dimen>
 	<dimen name="navigation_mark_spacing">8dp</dimen>
 	<dimen name="navigation_heading_height">36dp</dimen>
 	<!-- Half of what a tap target is higher than a heading -->
 	<dimen name="navigation_order_over">6dp</dimen>
+	<!-- Where a tile begins, which its picture stands 4 dp inside of: what
+		is selected reaches out of the edge that headings and pictures share -->
+	<dimen name="tile_edge">12dp</dimen>
 	<!-- Between two tiles, and around the picture in a folder's frame -->
 	<dimen name="tile_gap">4dp</dimen>
 	<dimen name="tile_frame">4dp</dimen>
-	<!-- The same in the place of a row -->
-	<dimen name="held_gap_row">2dp</dimen>
-	<dimen name="held_inset_row">3dp</dimen>
+	<!-- The bar at the foot, and what shows and hides the code in it. -->
+	<dimen name="bar_height">64dp</dimen>
+	<!-- The heading of the list under the shader, which says that more is
+		there. -->
+	<dimen name="sheet_page_peek">44dp</dimen>
+	<dimen name="code_tile_width">52dp</dimen>
+	<dimen name="code_tile_height">32dp</dimen>
+	<dimen name="code_switch_height">56dp</dimen>
+	<dimen name="bar_name_gap">6dp</dimen>
+	<dimen name="bar_picture">44dp</dimen>
+	<dimen name="bar_picture_gap">6dp</dimen>
+	<!-- Less beside the picture in landscape, for long words. -->
+	<dimen name="sheet_list_side">16dp</dimen>
 </resources>

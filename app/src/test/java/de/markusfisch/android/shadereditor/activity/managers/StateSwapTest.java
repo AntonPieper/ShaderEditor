@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -34,6 +35,8 @@ import java.util.Collections;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import org.robolectric.util.ReflectionHelpers;
+import de.markusfisch.android.shadereditor.opengl.StateRefused;
 import de.markusfisch.android.shadereditor.opengl.States;
 import de.markusfisch.android.shadereditor.opengl.ShaderStateFile;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -137,6 +140,58 @@ public class StateSwapTest {
 		assertNull(world.refusal());
 		assertFalse(world.opening().isBusy());
 		assertEquals(List.of(), world.kept().left(POND));
+	}
+
+	private static StateRefused sideways() {
+		StateRefused refused = StateRefused.damaged();
+		ReflectionHelpers.setField(refused, "turn",
+				R.string.state_saved_upright);
+		return refused;
+	}
+
+	@Test
+	public void aStateOfTheOtherWayRoundSaysToTurn() throws Exception {
+		open(SAVED, 66);
+		world.view.started.get(0).onStarted(sideways());
+		world.work();
+		assertEquals("Pond 1 was saved upright. Turn the phone upright to " +
+				"open it.", world.refusal());
+	}
+
+	@Test
+	public void theUndoIsThereAgainOnceThePhoneIsTurnedBack()
+			throws Exception {
+		open(SAVED, 66);
+		world.view.started.get(0).onStarted(null);
+		world.work();
+		world.turn();
+		world.library().onFrame();
+		world.work();
+		// A tap on it, which takes the message away.
+		Snackbar message = StateWorld.field(world.states(), "said");
+		message.getView().findViewById(
+				com.google.android.material.R.id.snackbar_action)
+				.performClick();
+		world.work();
+		Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1));
+		assertFalse(message.isShownOrQueued());
+		world.view.gives(States.of(7));
+		world.work();
+		world.view.started.get(0).onStarted(sideways());
+		world.work();
+		assertEquals("Before was saved upright. Turn the phone upright to " +
+				"open it.", world.refusal());
+
+		world.turn();
+		world.library().onFrame();
+		world.work();
+		assertNull(world.refusal());
+		assertNotNull(StateWorld.field(world.states(), "said"));
+		assertEquals(R.string.undo, world.states().action());
+		world.states().act();
+		world.view.gives(States.of(8));
+		world.work();
+		assertEquals(66, States.number(world.view.from.get(0)));
 	}
 
 	@Test
@@ -268,7 +323,7 @@ public class StateSwapTest {
 	@Test
 	public void theNameOfAShaderThatIsGoneIsSaid() throws Exception {
 		world.write("Pond/Reef 1.state", States.file(4, "Pond/Reef.frag"));
-		world.opening().choose();
+		world.opening().choose(false);
 		world.work();
 		BottomSheetDialog sheet = StateWorld.field(world.opening(), "sheet");
 		RecyclerView tiles = sheet.findViewById(R.id.states);

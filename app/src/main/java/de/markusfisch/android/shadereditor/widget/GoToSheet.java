@@ -38,6 +38,7 @@ import java.util.TreeMap;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
+import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 
 /**
  * Go to, in a sheet above the keyboard: one field over the declarations
@@ -125,11 +126,8 @@ public final class GoToSheet {
 			top[0] = insets.getInsets(WindowInsetsCompat.Type.statusBars())
 					.top;
 			v.setPadding(v.getPaddingLeft(), v.getPaddingTop(),
-					v.getPaddingRight(), insets.isVisible(
-							WindowInsetsCompat.Type.ime())
-							? 0
-							: insets.getInsets(WindowInsetsCompat.Type
-							.navigationBars()).bottom);
+					v.getPaddingRight(),
+					SystemBarMetrics.navigationInset(insets));
 			return insets;
 		});
 		// What the sheet has above the keyboard is what is left of its height

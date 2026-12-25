@@ -16,6 +16,7 @@ import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.widget.LookSheet;
 
 /**
  * The files around the file of a folder the editor shows: what the lines
@@ -48,6 +49,17 @@ public interface FileLinks extends HostCompletion.Listing {
 	// an include guard; then build what runs again.
 	void create(@NonNull ProjectPath path, boolean include);
 
+	// The folder in lib/ that path, which is not there, would be in, where
+	// the manifest says a source to have it from.
+	@Nullable
+	default String missingLibrary(@NonNull ProjectPath path) {
+		return null;
+	}
+
+	// Add the library path would be in, as above.
+	default void bringLibrary(@NonNull ProjectPath path) {
+	}
+
 	// While the project is open; null when it was not.
 	@Nullable
 	ProjectPath renamed(@NonNull ProjectPath path);
@@ -71,8 +83,15 @@ public interface FileLinks extends HostCompletion.Listing {
 	// the one in the editor, with line, from 1, marked and the caret Edit
 	// goes to at column, or from its top for 0. note is said with it, unless
 	// null. In the file shown the caret goes there, as open does.
+	default void look(@NonNull ProjectPath path, int line, int column,
+			@Nullable String note) {
+		look(path, line, column, note, null);
+	}
+
+	// As above, asked from the list of from, which its arrow leads back to,
+	// and the key back after Edit.
 	void look(@NonNull ProjectPath path, int line, int column,
-			@Nullable String note);
+			@Nullable String note, @Nullable LookSheet.Origin from);
 
 	// link: an action on the files.
 	default void undo(@NonNull Document.Link link) {

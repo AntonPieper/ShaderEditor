@@ -69,13 +69,18 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.activity.managers.NavigationDrawer;
+import de.markusfisch.android.shadereditor.activity.managers.ShaderViewManager;
 import de.markusfisch.android.shadereditor.activity.managers.Frame;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.preference.Preferences;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FindBar;
+import de.markusfisch.android.shadereditor.widget.TuningBar;
 
 // Every screen in a real state: the app's own words are whole, every control
 // is in the window or in something that scrolls, and the code keeps a line.
@@ -134,23 +139,46 @@ public class ScreensFitTest {
 	}
 
 	private enum State {
-		ADJUST_CHOICE(at -> {
-			at.tap(R.string.adjust);
-			at.await(() -> at.find(at.saying("Lighthouse")));
+		SHEET(at -> {
+			at.tapId(R.id.bar_names);
+			at.await(() -> at.find(v -> v.getId() == R.id.sheet_more));
+		}),
+		SHEET_LIST(at -> {
+			State.SHEET.way.go(at);
+			at.tapId(R.id.sheet_more);
+			at.await(() -> at.find(at.saying(at.string(
+					R.string.nav_rename))));
+		}),
+		ONE_ERROR(at -> at.fails(1)),
+		FIVE_ERRORS(at -> at.fails(5)),
+		LONG_NAME(at -> {
+			at.intoFolder();
+			// A row cuts the name; what is said of it is whole.
+			at.tap(v -> String.valueOf(v.getContentDescription())
+					.contains(LONG));
+			at.await(() -> at.find(v -> v.getId() == R.id.bar_name &&
+					LONG.contentEquals(((FileNameView) v).getName())));
+			at.fails(1);
+		}),
+		TYPING(at -> {
+			at.fails(5);
+			at.typing();
+			at.await(() -> at.find(v -> v.getId() == R.id.tool_undo));
 		}),
 		FULL_SCREEN(at -> {
 			// Its bar asks the window for Android's bars, of which
 			// Robolectric knows none: there are none, then.
 			at.bars = 0;
 			at.insets();
-			at.tap(R.string.full_screen);
-			at.await(() -> at.find(v -> v.getId() == R.id.full_screen_hint));
+			at.tapId(R.id.bar_code);
 			at.await(() -> at.find(
-					v -> v.getId() == R.id.full_screen_adjust));
+					v -> v.getId() == R.id.full_screen_foot_hint));
+			at.await(() -> at.find(
+					v -> v.getId() == R.id.full_screen_foot_adjust));
 		}),
 		FULL_SCREEN_ADJUST(at -> {
 			State.FULL_SCREEN.way.go(at);
-			at.tapId(R.id.full_screen_adjust);
+			at.tapId(R.id.full_screen_foot_adjust);
 			at.await(() -> at.find(at.saying("Lighthouse")));
 		}),
 		LOOK(at -> {
@@ -160,7 +188,7 @@ public class ScreensFitTest {
 		KEYS_IN_INCLUDE(at -> {
 			CodeView code = at.code();
 			// To where fbm is, in the include, and on from there within it:
-			// that is where the key back comes.
+			// that is where the way back comes.
 			State.LOOK.way.go(at);
 			at.tapId(R.id.look_edit);
 			at.await(() -> at.find(v -> v instanceof CodeView &&
@@ -168,7 +196,13 @@ public class ScreensFitTest {
 			at.settle();
 			at.definition("quarter(x) +");
 			at.typing();
-			at.await(() -> at.find(v -> v.getId() == R.id.back_to_file));
+			at.await(() -> at.find(v -> v.getId() == R.id.tool_more));
+		}),
+		LIST_OF_THE_KEYS(at -> {
+			State.KEYS_IN_INCLUDE.way.go(at);
+			at.tapId(R.id.tool_more);
+			at.await(() -> at.find(at.saying(at.string(
+					R.string.find_or_go_to))));
 		}),
 		INCLUDE_BEING_TYPED(at -> {
 			State.KEYS_IN_INCLUDE.way.go(at);
@@ -199,7 +233,8 @@ public class ScreensFitTest {
 					.startsWith("ShaderEditor, "));
 			// A tile cuts the name; what is said of it is whole.
 			at.longTap(v -> String.valueOf(v.getContentDescription())
-					.contains("Default.frag"));
+					.contains(at.string(R.string.first_steps) +
+							".frag"));
 			// Chosen in the menu, then confirmed.
 			at.tap(R.string.nav_delete);
 			at.tap(R.string.nav_delete);
@@ -249,18 +284,53 @@ public class ScreensFitTest {
 					"frame")).setFrameRate(
 					at.string(R.string.passes_on_change));
 		}),
-		MENU(at -> {
-			at.tap(R.string.menu_btn);
-			at.await(() -> at.find(v -> v.getId() == R.id.settings));
-		}),
 		SETTINGS(at -> {
 			at.open(PreferencesActivity.class);
 			at.await(() -> at.find(v -> v instanceof RecyclerView &&
 					v.getId() == androidx.preference.R.id.recycler_view));
 		}),
+		// The tuning bar on a number, and with its value being typed.
+		TUNING(at -> {
+			CodeView code = at.code();
+			at.typing();
+			int caret = text(code).indexOf("0.50") + 1;
+			code.onCreateInputConnection(new EditorInfo())
+					.setSelection(caret, caret);
+			at.settle();
+			at.tapId(R.id.tune);
+			Keyboard.height = 0;
+			at.insets();
+			at.await(() -> at.find(v -> v.getId() == R.id.tuning_done));
+		}),
+		TUNING_TYPED(at -> {
+			State.TUNING.way.go(at);
+			View value = at.find(v -> v.getId() == R.id.tuning_value);
+			value.requestFocus();
+			Keyboard.height = at.portrait ? 280 : 180;
+			at.insets();
+		}),
 		ADD_UNIFORM(at -> {
 			at.open(AddUniformActivity.class);
 			at.await(() -> at.find(v -> v instanceof AbsListView));
+		}),
+		// The page of the list, or sideways the drawer, deep and with a menu.
+		LIST(at -> {
+			at.drawer();
+			at.await(() -> at.find(v -> v.getId() == R.id.navigation_new));
+		}),
+		LIST_IN_A_FOLDER(at -> at.intoFolder()),
+		LIST_MENU(at -> {
+			at.drawer();
+			at.tapId(R.id.navigation_menu);
+			at.await(() -> at.find(at.saying(at.string(R.string.settings))));
+		}),
+		LIST_SEARCH(at -> {
+			at.drawer();
+			Keyboard.height = at.portrait ? 280 : 180;
+			at.tapId(R.id.navigation_search);
+			at.insets();
+			((EditText) at.await(() -> at.find(v -> v.getId() ==
+					R.id.navigation_search_field))).setText("sun");
 		}),
 		EXPLORE_PLACES(at -> {
 			// The top of the drawer, where Explore's places stand. One of
@@ -306,9 +376,14 @@ public class ScreensFitTest {
 		return cases;
 	}
 
-	// The names of files; these may be cut.
+	private static final String LONG =
+			"a-lighthouse-in-the-storm-with-a-very-long-name-to-read.frag";
+
+	// The names of files, and of a shader as the row over the code shows
+	// it; these may be cut.
 	private static final String[] NAMES = {"Sunset", "main.frag",
-			"fbm.glsl", "glow.frag", "fbm", "quarter", "Default.frag", "README.md"};
+			"fbm.glsl", "glow.frag", "fbm", "quarter",
+			"README.md", LONG, Naming.shown(LONG)};
 
 	private final State state;
 	private final boolean portrait;
@@ -342,7 +417,8 @@ public class ScreensFitTest {
 				const int WEATHER = 0;
 				uniform vec2 resolution;
 				void main() {
-					gl_FragColor = texture2D(glow, gl_FragCoord.xy /
+					float a = 0.50;
+					gl_FragColor = a * texture2D(glow, gl_FragCoord.xy /
 							resolution) * fbm(float(WEATHER));
 				}
 				""");
@@ -360,6 +436,7 @@ public class ScreensFitTest {
 					gl_FragColor = vec4(gl_FragCoord.xy / resolution, 0., 1.);
 				}
 				""");
+		write(LONG, "void main() {}\n");
 		// Robolectric reports no keyboard to the keys, so they stay without.
 		Application app = RuntimeEnvironment.getApplication();
 		PreferenceManager.getDefaultSharedPreferences(app).edit()
@@ -369,9 +446,10 @@ public class ScreensFitTest {
 		screen.windowFocusChanged(true);
 		Screens.awaitFirstFile(screen);
 		insets();
-		// The shader of the folder Sunset, chosen as anyone would.
+		// The shader of the folder Sunset, chosen as anyone would: in the
+		// page by its tile, as Last opened has only what was opened there.
 		drawer();
-		tap("main.frag");
+		tap(portrait ? "Sunset" : "main.frag");
 		await(() -> find(v -> v instanceof CodeView &&
 				text((CodeView) v).contains("WEATHER")));
 		state.way.go(this);
@@ -399,6 +477,20 @@ public class ScreensFitTest {
 				true, 2048, true, Map.of());
 	}
 
+	// As the picture tells it of what does not compile.
+	private void fails(int count) {
+		List<ProjectDiagnostic> errors = new ArrayList<>();
+		for (int i = 0; i < count; ++i) {
+			errors.add(new ProjectDiagnostic(ProjectDiagnostic.Severity.ERROR,
+					"'glov' : undeclared identifier", null, 5 + i));
+		}
+		ShaderViewManager pictures = ReflectionHelpers.getField(screen.get(),
+				"shaderViewManager");
+		ReflectionHelpers.<ShaderViewManager.Listener>getField(pictures,
+				"listener").onInfoLog(errors);
+		settle();
+	}
+
 	private String string(int id) {
 		return screen.get().getString(id);
 	}
@@ -409,8 +501,10 @@ public class ScreensFitTest {
 		insets();
 	}
 
+	// The row that leads there is up while one types.
 	private void definition(String use) {
 		CodeView code = code();
+		typing();
 		int caret = text(code).indexOf(use);
 		code.onCreateInputConnection(new EditorInfo())
 				.setSelection(caret, caret);
@@ -418,12 +512,12 @@ public class ScreensFitTest {
 		tapId(R.id.name_action);
 	}
 
-	// The drawer, in the folder of the three files.
+	// The drawer, in the folder of the four files.
 	private void intoFolder() {
 		drawer();
 		tapView(await(() -> listed(v -> {
 			String said = String.valueOf(v.getContentDescription());
-			return said.contains("Sunset") && said.contains("3");
+			return said.contains("Sunset") && said.contains("4");
 		})));
 	}
 
@@ -434,7 +528,7 @@ public class ScreensFitTest {
 	}
 
 	private void drawer() {
-		tap(screen.get().getString(R.string.drawer_open));
+		tapId(R.id.bar_shaders);
 	}
 
 	private CodeView code() {
@@ -709,17 +803,35 @@ public class ScreensFitTest {
 								field.getCompoundPaddingRight() + 1) {
 			faults.add("cut (hint): \"" + field.getHint() + "\"");
 		}
+		if (view.getId() == R.id.tuning_value) {
+			checkNumber((EditText) view, faults);
+			if (state == State.TUNING && view.isFocused()) {
+				faults.add("the number is focused unasked");
+			}
+		}
+		if (view.isClickable() && isTuning(view) && !hasControls(view)) {
+			checkTuningControl(root, view, faults);
+		}
 		// A control, not a bar that only takes the touches beside its own.
 		if (view.isClickable() && !scrolls && !hasControls(view)) {
 			Rect seen = new Rect();
+			// Where it is drawn: the page moves its bars without a layout.
+			int[] in = new int[2];
+			int[] of = new int[2];
+			view.getLocationInWindow(in);
+			root.getLocationInWindow(of);
 			Rect at = new Rect(0, 0, view.getWidth(), view.getHeight());
-			((ViewGroup) root).offsetDescendantRectToMyCoords(view, at);
-			if (at.isEmpty() || !room(root).contains(at) ||
+			at.offset(in[0] - of[0], in[1] - of[1]);
+			// The shader above the sheet reaches behind Android's bars.
+			Rect room = view.getId() == R.id.sheet_shader
+					? new Rect(0, 0, root.getWidth(), root.getHeight())
+					: room(root);
+			if (at.isEmpty() || !room.contains(at) ||
 					!view.getGlobalVisibleRect(seen) ||
 					seen.width() < view.getWidth() ||
 					seen.height() < view.getHeight()) {
 				faults.add("out of reach: " + name(view) + " at " + at +
-						" of " + room(root));
+						" of " + room);
 			}
 		}
 		if (view instanceof ViewGroup group) {
@@ -730,6 +842,47 @@ public class ScreensFitTest {
 			for (int i = 0; i < group.getChildCount(); ++i) {
 				check(root, group.getChildAt(i), scrolls, faults);
 			}
+		}
+	}
+
+	// A number that wraps reads as two.
+	private static void checkNumber(EditText field, List<String> faults) {
+		Layout text = field.getLayout();
+		if (text != null && (text.getLineCount() > 1 || text.getLineMax(0) >
+				field.getWidth() - field.getCompoundPaddingLeft() -
+						field.getCompoundPaddingRight() + 1)) {
+			faults.add("the number " + field.getText() + " is not whole on " +
+					"one line");
+		}
+	}
+
+	private static boolean isTuning(View view) {
+		for (ViewParent up = view.getParent(); up != null;
+				up = up.getParent()) {
+			if (up instanceof TuningBar) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// The bar scrolls up and down only, so what is past a side is lost; and
+	// every control of it is large enough for a finger (mdpi: a px is a dp).
+	private void checkTuningControl(View root, View view,
+			List<String> faults) {
+		Rect at = new Rect(0, 0, view.getWidth(), view.getHeight());
+		// A field of one line is scrolled within itself.
+		at.offset(view.getScrollX(), view.getScrollY());
+		((ViewGroup) root).offsetDescendantRectToMyCoords(view, at);
+		if (view.getWidth() <= 0 || at.left < 0 || at.right > root.getWidth()) {
+			faults.add("cut at a side: " + name(view) + " at " + at);
+		}
+		if (view.getId() == R.id.tuning_ruler && view.getWidth() < 160) {
+			faults.add("too narrow to drag: the ruler has " + view.getWidth());
+		}
+		if (view.getHeight() < 48) {
+			faults.add("lower than 48 dp: " + name(view) + " has " +
+					view.getHeight());
 		}
 	}
 
@@ -796,6 +949,10 @@ public class ScreensFitTest {
 				return;
 			}
 		}
+		// The file a new install has, named in its language.
+		if (words.contains(string(R.string.first_steps) + ".frag")) {
+			return;
+		}
 		String cut = null;
 		int lines = text.getLineCount();
 		int room = view.getWidth() - view.getCompoundPaddingLeft() -
@@ -812,11 +969,6 @@ public class ScreensFitTest {
 					Character.isLetter(text.getText().charAt(end))) {
 				cut = "a word broken";
 			}
-		}
-		// Not proven: the drawer's bar is being designed anew.
-		if ("a word broken".equals(cut) &&
-				view.getId() == R.id.navigation_open) {
-			cut = null;
 		}
 		if (view.getMaxLines() >= 0 && lines > view.getMaxLines()) {
 			cut = lines + " lines of " + view.getMaxLines();

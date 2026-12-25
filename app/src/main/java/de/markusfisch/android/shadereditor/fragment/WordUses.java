@@ -41,6 +41,7 @@ import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Style;
 import de.markusfisch.android.shadereditor.tree.OneText;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
+import de.markusfisch.android.shadereditor.widget.LookSheet;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.UsesSheet;
 
@@ -76,7 +77,7 @@ final class WordUses {
 
 		// As jump, to another file, shown over this one: see FileLinks.look.
 		void look(@NonNull String file, int line, int column,
-				@Nullable String note);
+				@Nullable String note, @Nullable LookSheet.Origin from);
 
 		void refocus(boolean keyboard);
 
@@ -136,8 +137,6 @@ final class WordUses {
 	// The file of a text without a folder: its places name none.
 	static final String ONE = "";
 	private static final Set<String> UNIFORMS = UniformTable.builtins().names();
-	// How long a rename that broke the build is told.
-	private static final int BROKE_MILLIS = 10_000;
 
 	private final View view;
 	private final Host host;
@@ -690,18 +689,25 @@ final class WordUses {
 		return places;
 	}
 
-	// The key back shows the sheet again, in a folder.
+	// The key back shows the sheet again, in a folder; another file is shown
+	// over this one, with the list behind its arrow.
 	private void go(@NonNull WordPlaces.Place place) {
 		FileLinks links = host.links();
 		UsesSheet was = sheet;
 		String shown = links != null ? links.file().toString() : ONE;
-		host.jump(place.file().equals(shown) ? null : place.file(),
-				place.line() + 1, place.column(), () -> {
+		Runnable again = () -> {
 			if (sheet == was) {
 				back = this::find;
 				shown(host.document());
 			}
-		});
+		};
+		if (links != null && !place.file().equals(shown)) {
+			host.look(place.file(), place.line() + 1, place.column(), null,
+					new LookSheet.Origin(context().getString(R.string.uses),
+							again));
+		} else {
+			host.jump(null, place.line() + 1, place.column(), again);
+		}
 	}
 
 	private void used(@NonNull String name, @NonNull UsesSheet.Warn warn) {
@@ -855,9 +861,9 @@ final class WordUses {
 		Set<String> wasIn = regions;
 		int wasAt = at;
 		int count = places.size();
-		message(context().getResources().getQuantityString(
-				R.plurals.uses_renamed, count, count),
-				Snackbar.LENGTH_LONG).setAction(R.string.undo, v -> {
+		Message.hold(message(context().getResources().getQuantityString(
+				R.plurals.uses_renamed, count, count))
+				.setAction(R.string.undo, v -> {
 			if (host.document() != document || document.state() != state) {
 				tell(context().getString(R.string.rename_not_undone_code,
 						from));
@@ -873,7 +879,7 @@ final class WordUses {
 				at = wasAt;
 				find();
 			}
-		}).show();
+		}));
 		host.run();
 		listRenamed(was, from, to, shown);
 	}
@@ -989,24 +995,24 @@ final class WordUses {
 	// Says that count places were renamed, and that the shader no
 	// longer builds when broke, with Undo.
 	private void renamed(@NonNull Rename rename, int count, boolean broke) {
-		message(context().getResources().getQuantityString(broke
+		Message.hold(message(context().getResources().getQuantityString(broke
 						? R.plurals.uses_renamed_broke
-						: R.plurals.uses_renamed, count, count),
-				broke ? BROKE_MILLIS : Snackbar.LENGTH_LONG).setAction(
-				R.string.undo, v -> undo(rename)).show();
+						: R.plurals.uses_renamed, count, count)).setAction(
+				R.string.undo, v -> undo(rename)));
 	}
 
 	private void tell(@NonNull String message) {
-		message(message, Snackbar.LENGTH_LONG).show();
+		message(message).show();
 	}
 
 	// Over the sheet while it is shown, above its buttons.
 	@NonNull
-	private Snackbar message(@NonNull CharSequence text, int duration) {
+	private Snackbar message(@NonNull CharSequence text) {
 		return sheet != null && sheet.isShowing()
-				? Message.whole(Snackbar.make(sheet.getView(), text, duration))
+				? Message.whole(Snackbar.make(sheet.getView(), text,
+						Snackbar.LENGTH_LONG))
 						.setAnchorView(sheet.getBar())
-				: Message.make(view, text, duration);
+				: Message.make(view, text, Snackbar.LENGTH_LONG);
 	}
 
 	@NonNull

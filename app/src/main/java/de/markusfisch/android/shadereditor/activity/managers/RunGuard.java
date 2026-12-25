@@ -14,8 +14,9 @@ import java.util.Set;
  * back, a file still pending is stored again. An app that starts with a
  * file stored ended in between, and holds that file: it is shown, and
  * runs once the user asks. A file that drew a frame since the app
- * started is not pending again, so that the app being ended later, as
- * for an update, is not taken for a crash.
+ * started is not pending again. A file left stored by an end the shader
+ * cannot have caused, as an update, is dropped before this reads it, see
+ * {@code CrashMarks}.
  */
 public final class RunGuard {
 	// Kept between starts; "" for none.

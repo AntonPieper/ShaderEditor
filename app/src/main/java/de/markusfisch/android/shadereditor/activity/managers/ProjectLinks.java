@@ -9,6 +9,7 @@ import android.util.LruCache;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -34,7 +35,6 @@ import de.markusfisch.android.shadereditor.editor.Room;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.FileLinks;
 import de.markusfisch.android.shadereditor.fragment.WordDocs;
-import de.markusfisch.android.shadereditor.graphics.OldPlaceholder;
 import de.markusfisch.android.shadereditor.graphics.PictureSize;
 import de.markusfisch.android.shadereditor.navigation.Face;
 import de.markusfisch.android.shadereditor.navigation.Moves;
@@ -45,6 +45,8 @@ import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.HostDirective;
+import de.markusfisch.android.shadereditor.project.LibraryAdding;
+import de.markusfisch.android.shadereditor.project.LibraryUpdate;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.PassOutputs;
 import de.markusfisch.android.shadereditor.project.Previews;
@@ -52,11 +54,13 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.resource.Resources;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.widget.DocsSheet;
 import de.markusfisch.android.shadereditor.widget.GoToSheet;
 import de.markusfisch.android.shadereditor.widget.LookSheet;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * The files around the file of a folder in the editor. A folder is
@@ -92,7 +96,8 @@ final class ProjectLinks implements FileLinks {
 
 		// Show document, of the file at place, over the file shown.
 		void look(@NonNull LookSheet.Place place, @NonNull OpenProject project,
-				@NonNull Document document, @Nullable String note);
+				@NonNull Document document, @Nullable String note,
+				@Nullable LookSheet.Origin from);
 
 		// Say what an include file holds, in the sheet of Look up.
 		void lookUp(@NonNull DocsSheet.Content content);
@@ -102,6 +107,13 @@ final class ProjectLinks implements FileLinks {
 		void made();
 
 		void failed(@NonNull String message);
+
+		/** Add the library folder of lib/, of which the manifest says value. */
+		void bringLibrary(@NonNull String folder, @NonNull String value);
+
+		// Files of folder, a published library, are missing: what is there is
+		// compared before anything takes its place.
+		void compareLibrary(@NonNull ProjectPath folder);
 
 		// See FileLinks.undo.
 		void undo(@NonNull Document.Link link);
@@ -132,6 +144,8 @@ final class ProjectLinks implements FileLinks {
 	private final Set<String> listing = new HashSet<>();
 	// Since the caret last entered a path.
 	private final Set<String> fresh = new HashSet<>();
+	// The manifests that were asked for, to say where libraries are from.
+	private final Set<ProjectPath> manifests = new HashSet<>();
 	private final LruCache<ProjectPath, Bitmap> pictures =
 			new LruCache<>(KEPT);
 	private final Set<ProjectPath> unpictured = new HashSet<>();
@@ -153,6 +167,8 @@ final class ProjectLinks implements FileLinks {
 	private ProjectPath file;
 	@Nullable
 	private Runnable changed;
+	@Nullable
+	private Runnable relisted;
 	@Nullable
 	private HostCompletion.Named pointed;
 	private int pointedLine;
@@ -261,6 +277,7 @@ final class ProjectLinks implements FileLinks {
 		listed.clear();
 		listing.clear();
 		fresh.clear();
+		manifests.clear();
 		passNames.forget();
 		pictures.evictAll();
 		unpictured.clear();
@@ -309,6 +326,71 @@ final class ProjectLinks implements FileLinks {
 					? AttachInput.type(document.text().toString(), sampler)
 					: null, shaders);
 		}
+	}
+
+	@Nullable
+	@Override
+	public String missingLibrary(@NonNull ProjectPath path) {
+		ProjectPath folder = libraryOf(path);
+		return folder != null && source(folder) != null
+				? folder.getFileName() : null;
+	}
+
+	@Override
+	public void bringLibrary(@NonNull ProjectPath path) {
+		ProjectPath folder = libraryOf(path);
+		String source = folder != null ? source(folder) : null;
+		if (source == null) {
+			return;
+		}
+		List<HostCompletion.Entry> there = list(folder);
+		if (LibraryAdding.isBundled(source) || there.isEmpty()) {
+			host.bringLibrary(folder.getFileName(), source);
+		} else {
+			host.compareLibrary(folder);
+		}
+	}
+
+	// The folder in a lib/ that path is in, or null.
+	@Nullable
+	private static ProjectPath libraryOf(@NonNull ProjectPath path) {
+		for (String folder = path.getFolder(); !folder.isEmpty();
+				folder = ProjectPath.of(folder).getFolder()) {
+			if (LibraryUpdate.manifestOf(ProjectPath.of(folder)) != null) {
+				return ProjectPath.of(folder);
+			}
+		}
+		return null;
+	}
+
+	// Where the library folder, of which a file is missing, can be had from;
+	// null also until its place and the manifest are read.
+	@Nullable
+	private String source(@NonNull ProjectPath folder) {
+		OpenProject open = project;
+		if (open == null || open.isSingleFile() || list(folder) == null ||
+				open.storage().access() == OpenProject.Access.READ_ONLY) {
+			return null;
+		}
+		ProjectPath manifest = LibraryUpdate.manifestOf(folder);
+		Document document = open.document(manifest);
+		if (document == null) {
+			if (manifests.add(manifest)) {
+				int asked = generation;
+				open.load(manifest, ProjectStore.UNKNOWN, problem -> {
+					if (asked == generation && problem == null &&
+							changed != null) {
+						changed.run();
+					}
+				});
+			}
+			return null;
+		}
+		String value = LibraryUpdate.named(document.text().toString(),
+				folder.getFileName());
+		return value == null || value.startsWith("../") ||
+				!LibraryAdding.isBundled(value) &&
+						!CommunityHold.isOffered(context) ? null : value;
 	}
 
 	// The first sampler of the file shown that reads image; null where
@@ -363,12 +445,41 @@ final class ProjectLinks implements FileLinks {
 				}
 				listing.remove(key);
 				fresh.add(key);
-				if (!read.equals(listed.put(key, read)) && changed != null) {
-					changed.run();
+				if (!read.equals(listed.put(key, read))) {
+					if (changed != null) {
+						changed.run();
+					}
+					if (relisted != null) {
+						relisted.run();
+					}
 				}
 			});
 		});
 		return entries;
+	}
+
+	// Asked again about a path once a folder is listed; see LookTaps.
+	void whenListed(@Nullable Runnable listed) {
+		relisted = listed;
+	}
+
+	// Off the main thread, then done on it, with null for one that cannot be
+	// read; dropped where the files changed.
+	void picture(@NonNull ProjectPath path,
+			@NonNull Consumer<Bitmap> done) {
+		OpenProject open = project;
+		if (open == null) {
+			return;
+		}
+		int asked = generation;
+		listings.execute(() -> {
+			Bitmap picture = image(open.files(), path);
+			handler.post(() -> {
+				if (asked == generation) {
+					done.accept(picture);
+				}
+			});
+		});
 	}
 
 	@NonNull
@@ -546,7 +657,7 @@ final class ProjectLinks implements FileLinks {
 		}, change -> {
 			if (change instanceof ProjectStore.Refused refused) {
 				host.failed(context.getString(R.string.nav_cannot_create,
-						path.getFileName(), refused.reason()));
+						path.getFileName(), SaidWords.of(context, refused.said())));
 			} else if (open == project) {
 				forget();
 				open.refresh(read -> host.made());
@@ -716,7 +827,8 @@ final class ProjectLinks implements FileLinks {
 			@NonNull FileTexts.Callback<String> done) {
 		OpenProject open = project;
 		if (open == null) {
-			done.done("the folder is not open");
+			done.done(SaidWords.of(context,
+					Said.of(Said.Kind.NOT_OPEN_FOLDER)));
 			return;
 		}
 		int[] waiting = {paths.size()};
@@ -725,7 +837,8 @@ final class ProjectLinks implements FileLinks {
 			open.load(path, ProjectStore.UNKNOWN, why -> {
 				if (why != null && problem[0] == null) {
 					problem[0] = context.getString(R.string.file_cannot_open,
-							path.toString(), why);
+							path.toString(),
+							SaidWords.of(context, why));
 				}
 				if (--waiting[0] == 0) {
 					done.done(problem[0]);
@@ -795,21 +908,22 @@ final class ProjectLinks implements FileLinks {
 
 	@Override
 	public void look(@NonNull ProjectPath path, int line, int column,
-			@Nullable String note) {
+			@Nullable String note, @Nullable LookSheet.Origin from) {
 		if (path.equals(file)) {
 			open(path, line);
 		} else {
 			look(new LookSheet.Place(path, line - 1, Math.max(0, line - 1),
-					column, null, false), note);
+					column, null, false, null), note, from);
 		}
 	}
 
 	// A file that cannot be read is said to be so, and nothing is shown.
-	void look(@NonNull LookSheet.Place place, @Nullable String note) {
+	void look(@NonNull LookSheet.Place place, @Nullable String note,
+			@Nullable LookSheet.Origin from) {
 		loadToShow(place.path(), problem -> {
 			Document document = document(place.path());
 			if (document != null) {
-				host.look(place, project, document, note);
+				host.look(place, project, document, note, from);
 			} else if (problem != null) {
 				host.failed(problem);
 			}
@@ -835,7 +949,7 @@ final class ProjectLinks implements FileLinks {
 	// Edit in the sheet: opened only once it can be, so that one that went
 	// meanwhile leaves the file shown where it is. Asked for as a whole and
 	// not tapped, it opens where the user left it.
-	void edit(@NonNull LookSheet.Place place) {
+	void edit(@NonNull LookSheet.Place place, @Nullable Runnable then) {
 		boolean whole = place.marked() < 0 && place.line() == 0 &&
 				place.column() == 0;
 		loadToShow(place.path(), problem -> {
@@ -843,7 +957,7 @@ final class ProjectLinks implements FileLinks {
 				host.failed(problem);
 			} else {
 				open(place.path(), whole ? 0 : place.line() + 1,
-						place.column(), null);
+						place.column(), then);
 			}
 		});
 	}
@@ -855,10 +969,9 @@ final class ProjectLinks implements FileLinks {
 		Previews.Picture picture = previews != null
 				? previews.get(path)
 				: null;
-		byte[] png = picture != null
-				? OldPlaceholder.real(context, picture.png())
+		return picture != null
+				? PictureSize.decode(picture.png(), size)
 				: null;
-		return png != null ? PictureSize.decode(png, size) : null;
 	}
 
 	// About size pixels small. Off the main thread.

@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 import androidx.camera.core.CameraSelector;
 
 import de.markusfisch.android.shadereditor.hardware.CameraListener;
+import de.markusfisch.android.shadereditor.project.Said;
 
 final class CameraSource implements UniformSource {
 	// The texture the camera streams into, for the camera sampler of
@@ -15,12 +16,13 @@ final class CameraSource implements UniformSource {
 	}
 
 	static final Key<CameraSource> KEY = CameraSource::new;
-	private static final String PERMISSION_MISSING =
-			"The camera permission is missing";
 
 	final float[] orientation = new float[4];
 	final float[] addent = new float[2];
 	boolean open;
+	// Whether it gave its orientation since it started: before that, its
+	// texture is empty.
+	boolean seen;
 	// A turn from one landscape to the other does not change the surface,
 	// so only the display tells of it.
 	private final DeviceRotation turn = new DeviceRotation();
@@ -30,15 +32,13 @@ final class CameraSource implements UniformSource {
 	private UniformSources sources;
 	@Nullable
 	private CameraListener listener;
-	private boolean resting;
 
 	@Override
 	public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 		this.host = host;
 		this.sources = sources;
-		resting = sources.paused();
 		if (host.cameraOwner() == null) {
-			sources.warn("The camera is not available here");
+			sources.warn(Said.Kind.NO_CAMERA);
 			return;
 		}
 		reopen();
@@ -62,9 +62,12 @@ final class CameraSource implements UniformSource {
 			reopen();
 		}
 		if (listener != null) {
-			listener.update();
+			if (listener.update() && sources.stands) {
+				listener.setResting(true);
+			}
 			open = listener.getOrientation(orientation, addent);
-			String failure = listener.takeFailure();
+			seen |= open;
+			Said failure = listener.takeFailure();
 			if (failure != null) {
 				sources.warn(failure);
 			}
@@ -72,11 +75,12 @@ final class CameraSource implements UniformSource {
 	}
 
 	// A resting camera is closed. Its listener stays, and with it the
-	// answer to the permission question.
-	void rest(boolean rest) {
-		resting = rest;
+	// answer to the permission question. Where the host draws on demand, it
+	// rests only once there is a picture to stand with.
+	void rest() {
 		if (listener != null) {
-			listener.setResting(rest);
+			listener.setResting(
+					sources.paused || sources.stands && listener.update());
 		}
 	}
 
@@ -106,13 +110,14 @@ final class CameraSource implements UniformSource {
 		var listener = host.camera(texture.getId(), lensFacing,
 				renderWidth, renderHeight, sources.getDeviceRotation());
 		this.listener = listener;
-		listener.setResting(resting);
+		listener.setOnPicture(sources.onPicture);
+		listener.setResting(sources.paused);
 		listener.register(owner, () -> {
 			if (!host.onPermissionNeeded(Manifest.permission.CAMERA,
 					listener::permissionGranted,
-					() -> listener.fail(PERMISSION_MISSING))) {
-				listener.fail(PERMISSION_MISSING +
-						"; run this shader in the app once to allow it");
+					() -> listener.fail(
+							Said.of(Said.Kind.CAMERA_PERMISSION)))) {
+				listener.fail(Said.of(Said.Kind.CAMERA_ASK));
 			}
 		});
 	}

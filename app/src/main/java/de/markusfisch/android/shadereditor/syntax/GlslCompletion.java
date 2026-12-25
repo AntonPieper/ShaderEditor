@@ -27,6 +27,19 @@ public final class GlslCompletion {
 	public record Completions(List<String> words, int position) {
 	}
 
+	// The words of the language and the app's uniforms that at least 5 of the
+	// 67 bundled shaders, examples and libraries use, the most used first
+	// (counted 2026-12-24, comments, directives and copies left out).
+	private static final List<String> OFTEN = Arrays.asList(
+			"float", "vec2", "vec3", "resolution", "uniform", "mix",
+			"smoothstep", "return", "precision", "void", "min", "gl_FragCoord",
+			"if", "vec4", "abs", "const", "int", "max", "sin", "step", "highp",
+			"mediump", "gl_FragColor", "time", "length", "fract", "floor",
+			"texture2D", "dot", "exp", "sampler2D", "cos", "for", "distance",
+			"clamp", "level", "pointerCount", "frame", "mod", "pointers",
+			"touch", "break", "pow", "backbuffer", "log", "sqrt", "atan",
+			"mat2");
+
 	private static final Completions NO_WORD = new Completions(KEYS, 0);
 	private static final Completions IN_COMMENT = new Completions(
 			Collections.emptyList(), 0);
@@ -67,7 +80,7 @@ public final class GlslCompletion {
 			continued &= index == 0 && start == 0;
 			int end = line.end(index);
 			if ((continued
-					? (state & RawLine.LINE_COMMENT) != 0
+					? (state & RawLine.BLOCK_COMMENT) == 0
 					: text.charAt(start + 1) == '/') ||
 					column < end || end - start < (continued ? 2 : 4) ||
 					text.charAt(end - 2) != '*' ||
@@ -91,7 +104,8 @@ public final class GlslCompletion {
 		return ofWord(line, text, index, prefix, line.inDirective(index),
 				GlslSyntax.scopes(reading), place(lineStart + start, alike),
 				MAX_WORDS, extraWords, outside != null ? outside.stage()
-						: ShaderStage.BOTH);
+						: ShaderStage.BOTH, outside != null &&
+				outside != Knowledge.Scope.NONE);
 	}
 
 	private static final int SCAN = 200;
@@ -102,7 +116,8 @@ public final class GlslCompletion {
 	// Never the word itself.
 	private static Completions ofWord(LexedLine run, CharSequence text,
 			int index, String prefix, boolean directive, Scopes scopes,
-			int place, int limit, List<String> extraWords, ShaderStage stage) {
+			int place, int limit, List<String> extraWords, ShaderStage stage,
+			boolean often) {
 		if (!directive && (Character.isLetter(prefix.charAt(0)) ||
 				prefix.charAt(0) == '_') &&
 				declares(run, text, index, scopes, place)) {
@@ -119,7 +134,7 @@ public final class GlslCompletion {
 			return of(prefix, new ArrayList<>(declared));
 		}
 		List<String> words = words(prefix, directive, scopes, place, limit,
-				extraWords, stage);
+				extraWords, stage, often);
 		boolean whole = words.remove(prefix);
 		if (words.isEmpty()) {
 			return NO_WORD;
@@ -434,10 +449,11 @@ public final class GlslCompletion {
 	}
 
 	// In a directive the directive names, then the names seen at place,
-	// sorted, then the language's words, then the extra words.
+	// sorted, then the language's words, then the extra words; with often
+	// those used most before the others of both, as in a file of a project.
 	static List<String> words(String prefix, boolean inDirective,
 			Scopes scopes, int place, int limit, List<String> extraWords,
-			ShaderStage stage) {
+			ShaderStage stage, boolean often) {
 		Set<String> words = new LinkedHashSet<>();
 		if (prefix.isEmpty()) {
 			return new ArrayList<>();
@@ -450,6 +466,14 @@ public final class GlslCompletion {
 			if (!stage.has(language.get(i)) ||
 					!ShaderTree.has(language.get(i), scopes.version)) {
 				language.remove(i);
+			}
+		}
+		if (often) {
+			for (String word : OFTEN) {
+				if (word.startsWith(prefix) && words.size() < limit &&
+						(language.contains(word) || extraWords.contains(word))) {
+					words.add(word);
+				}
 			}
 		}
 		add(words, language, prefix, limit);

@@ -79,6 +79,10 @@ public class TuningBar extends LinearLayout {
 
 	/** The key of the field a step of one's own is typed in. */
 	public static final String STEP_FIELD = "tuning_step";
+	// The narrowest the ruler shares the landscape row.
+	private static final int MIN_RULER_DP = 160;
+	// As long a number as the landscape row keeps room for.
+	private static final String LONG_VALUE = "-0000.000";
 	private static final String[] XYZW = {"x", "y", "z", "w"};
 	private static final String[] RGBA = {"r", "g", "b", "a"};
 
@@ -341,11 +345,10 @@ public class TuningBar extends LinearLayout {
 			}
 		});
 		ViewCompat.setOnApplyWindowInsetsListener(this, (v, insets) -> {
-			// Above the keyboard while a value is typed.
-			Insets bars = insets.getInsets(
+			Insets bars = insets.getInsetsIgnoringVisibility(
 					WindowInsetsCompat.Type.navigationBars() |
-							WindowInsetsCompat.Type.displayCutout() |
-							WindowInsetsCompat.Type.ime());
+							WindowInsetsCompat.Type.displayCutout());
+			// Above the keyboard while a value is typed.
 			bottomInset = SystemBarMetrics.bottomInset(v, insets);
 			setPadding(bars.left, 0, bars.right, bottomInset);
 			return insets;
@@ -427,28 +430,10 @@ public class TuningBar extends LinearLayout {
 			params.width = wanted;
 			content.setLayoutParams(params);
 		}
-		super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-		// Done goes on a line of its own, at the end, when the session's
-		// row is too narrow for all three, so that nothing is cut.
 		LinearLayout session = findViewById(R.id.tuning_session);
 		View done = findViewById(R.id.tuning_done);
-		if (done.getParent() != session) {
-			// The landscape row: Done is in it, not under it.
-			return;
-		}
-		int needed = 0;
-		for (int i = 0; i < session.getChildCount(); ++i) {
-			View child = session.getChildAt(i);
-			if (child.getVisibility() != GONE &&
-					child.getId() != R.id.tuning_session_space) {
-				LayoutParams lp = (LayoutParams) child.getLayoutParams();
-				child.measure(MeasureSpec.makeMeasureSpec(0,
-								MeasureSpec.UNSPECIFIED),
-						MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-				needed += child.getMeasuredWidth() + lp.leftMargin +
-						lp.rightMargin;
-			}
-		}
+		// In landscape Done is in the one row, not under it.
+		boolean oneRow = done.getParent() != session;
 		// Where the row is short, Done drops its icon, then the step its
 		// word; only then does Done go under the others.
 		MaterialButton doneButton = (MaterialButton) done;
@@ -460,14 +445,36 @@ public class TuningBar extends LinearLayout {
 		Paint paint = stepView.getPaint();
 		int word = Math.round(paint.measureText(getContext().getString(
 				R.string.tuning_step, step)) - paint.measureText(step));
-		int room = session.getMeasuredWidth();
-		int full = needed + (giving > 0 ? icon : 0) + (giving > 1 ? word : 0);
+		int given = (giving > 0 ? icon : 0) + (giving > 1 ? word : 0);
+		// Measured without a limit first: super measures with the room after,
+		// which the row that wraps needs.
+		int need = 0;
+		if (oneRow) {
+			need = splitRow(width - content.getPaddingLeft() -
+					content.getPaddingRight(), given, session);
+		} else {
+			for (int i = 0; i < session.getChildCount(); ++i) {
+				View child = session.getChildAt(i);
+				if (child.getId() != R.id.tuning_session_space) {
+					need += naturalWidth(child);
+				}
+			}
+		}
+		super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+		int room = oneRow
+				? content.getMeasuredWidth() - content.getPaddingLeft() -
+						content.getPaddingRight()
+				: session.getMeasuredWidth();
+		int full = need + given;
 		int want = full <= room ? 0 : full - icon <= room ? 1 : 2;
 		if (want != giving) {
 			giving = want;
 			doneButton.setIcon(giving == 0 ? doneIcon : null);
 			showStep();
 			super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+		}
+		if (oneRow) {
+			return;
 		}
 		boolean wrap = full - icon - word > room;
 		int orientation = wrap ? VERTICAL : HORIZONTAL;
@@ -481,6 +488,80 @@ public class TuningBar extends LinearLayout {
 			done.setLayoutParams(lp);
 			super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 		}
+	}
+
+	// Moves Revert, Before, the ruler and the step to second where the
+	// landscape row has no room for them and a ruler wide enough to drag,
+	// and back; the value then fills the row. given is the width that was
+	// given up already. Returns how wide the fuller of the rows is.
+	private int splitRow(int room, int given, @NonNull LinearLayout second) {
+		LinearLayout row = findViewById(R.id.tuning_numbers);
+		View revert = findViewById(R.id.tuning_revert);
+		View before = findViewById(R.id.tuning_before);
+		// By a width of the field that no drag changes: the ruler must not
+		// change rows under the finger.
+		int field = Math.max(Math.round(112 *
+						getResources().getDisplayMetrics().density),
+				(int) Math.ceil(valueView.getPaint().measureText(LONG_VALUE)) +
+						valueView.getPaddingLeft() +
+						valueView.getPaddingRight());
+		if (valueView.getMinWidth() != field) {
+			valueView.setMinWidth(field);
+		}
+		LayoutParams typed = (LayoutParams) valueView.getLayoutParams();
+		int kept = valueView.getVisibility() == GONE ? 0
+				: field + typed.leftMargin + typed.rightMargin;
+		for (int id : new int[]{R.id.tuning_decrease,
+				R.id.tuning_increase, R.id.tuning_done}) {
+			kept += naturalWidth(findViewById(id));
+		}
+		LayoutParams track = (LayoutParams) ruler.getLayoutParams();
+		int others = naturalWidth(revert) + naturalWidth(before) +
+				naturalWidth(stepView) + track.leftMargin + track.rightMargin +
+				Math.round(MIN_RULER_DP *
+						getResources().getDisplayMetrics().density);
+		boolean split = kept + others + given > room;
+		if (split != (ruler.getParent() == second)) {
+			View focused = findFocus();
+			for (View view : new View[]{revert, before, ruler, stepView}) {
+				((ViewGroup) view.getParent()).removeView(view);
+			}
+			if (split) {
+				second.addView(revert);
+				second.addView(before);
+				second.addView(ruler);
+				second.addView(stepView);
+			} else {
+				row.addView(revert, 0);
+				row.addView(before, 1);
+				row.addView(ruler, row.indexOfChild(
+						findViewById(R.id.tuning_increase)) + 1);
+				row.addView(stepView, row.indexOfChild(ruler) + 1);
+			}
+			second.setVisibility(split ? VISIBLE : GONE);
+			LayoutParams value = (LayoutParams) valueView.getLayoutParams();
+			value.width = split ? 0 : LayoutParams.WRAP_CONTENT;
+			value.weight = split ? 1 : 0;
+			valueView.setLayoutParams(value);
+			// Moving views must not move the focus, as into the value.
+			if (focused != null) {
+				focused.requestFocus();
+			} else if (valueView.isFocused()) {
+				valueView.clearFocus();
+			}
+		}
+		return split ? Math.max(kept, others) : kept + others;
+	}
+
+	// How wide child is with its margins where nothing limits it.
+	private static int naturalWidth(@NonNull View child) {
+		if (child.getVisibility() == GONE) {
+			return 0;
+		}
+		LayoutParams lp = (LayoutParams) child.getLayoutParams();
+		child.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+				MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+		return child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
 	}
 
 	// The top of the ceiling in the bar's parent.
@@ -624,10 +705,8 @@ public class TuningBar extends LinearLayout {
 	// takes a view that is not opaque yet, or is under the keyboard, for one
 	// it cannot see.
 	private void focusRuler() {
-		WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(this);
 		if (!focusing || tuned == null || getAlpha() < 1f || keyboardMoves ||
-				(insets != null && insets.isVisible(
-						WindowInsetsCompat.Type.ime()))) {
+				SoftKeyboard.isOpen(this)) {
 			return;
 		}
 		focusing = false;

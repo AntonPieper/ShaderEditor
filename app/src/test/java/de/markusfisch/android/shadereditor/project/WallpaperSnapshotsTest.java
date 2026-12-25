@@ -184,7 +184,7 @@ public class WallpaperSnapshotsTest {
 		// A shader with errors is not installed, and nothing changes.
 		write(new File(library.folder(), "Broken.frag"),
 				"#include \"missing.glsl\"\n" + MAIN);
-		assertEquals("the shader has errors; fix them first",
+		assertEquals(Said.of(Said.Kind.SNAPSHOT_HAS_ERRORS),
 				snapshots.install(prepare(library, "Broken.frag"),
 						path("Broken.frag"), 1f, 0, path("Broken.frag"), null,
 				OwnNumbers.NONE));

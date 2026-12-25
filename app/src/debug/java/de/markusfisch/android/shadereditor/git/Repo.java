@@ -99,6 +99,8 @@ public final class Repo {
 		// asked about.
 		KEY_NEW, KEY_UNKNOWN, KEY_READ_ONLY, HOST_UNKNOWN,
 		HOST_CHANGED,
+		// Its message is the host.
+		HOST_ED25519,
 		OTHER
 	}
 
@@ -868,7 +870,10 @@ public final class Repo {
 			return new Failure(Problem.CANCELLED, e);
 		}
 		Problem access = ssh != null ? ssh.problem(e) : null;
-		if (access != null) {
+		if (access == Problem.HOST_ED25519) {
+			// Nothing to ask: no answer lets the key be checked.
+			return new Failure(access, new IOException(ssh.address.host()));
+		} else if (access != null) {
 			return new Failure(access, e, access == Problem.BROKEN ? null : ssh);
 		}
 		if (full(e)) {

@@ -4,8 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * How a level is shown in pictures: a folder that has one and every
- * shader are tiles, side by side; whatever else there is stays a row.
+ * How a level is shown in pictures: every folder and every shader is a
+ * tile, side by side and as high as each other; whatever else there is
+ * stays a row.
  */
 public final class Tiles {
 	private Tiles() {
@@ -16,7 +17,7 @@ public final class Tiles {
 		return switch (row.group()) {
 			case FOLDER -> row.picture().inside() != null
 					? row.picture().inside().tile()
-					: row.picture().png() != null ||
+					: row.picture().shot() != null ||
 							row.picture().resource() != 0;
 			case SHADER -> true;
 			case FILE -> false;
@@ -43,24 +44,15 @@ public final class Tiles {
 	}
 
 	/**
-	 * Where the picture at index of count stands in a folder's square of
-	 * size, gap between two: left, top, width and height. Several shaders
-	 * have a quarter each; one has all the height, and the width its
-	 * parts leave, small squares beside it, one under the other.
+	 * Where the picture at index stands in a folder's frame of width by
+	 * height, gap between two: left, top, width and height. Each has a
+	 * quarter.
 	 */
-	public static int[] place(int index, int count, boolean one, int size,
-			int gap) {
-		if (!one) {
-			int side = (size - gap) / 2;
-			return new int[]{index % 2 * (side + gap),
-					index / 2 * (side + gap), side, side};
-		}
-		int part = (size - 2 * gap) / 3;
-		int large = count > 1 ? size - gap - part : size;
-		return index == 0
-				? new int[]{0, 0, large, size}
-				: new int[]{large + gap, (index - 1) * (part + gap), part,
-						part};
+	public static int[] place(int index, int width, int height, int gap) {
+		int wide = (width - gap) / 2;
+		int high = (height - gap) / 2;
+		return new int[]{index % 2 * (wide + gap),
+				index / 2 * (high + gap), wide, high};
 	}
 
 	/**

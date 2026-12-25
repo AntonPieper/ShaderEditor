@@ -164,10 +164,12 @@ One word per thing in every translation. German says "du"; words of GLSL and Git
 | Community | Community | Сообщество | Спільнота | 社区 | 社群 |
 | drawer | Seitenleiste | боковая панель | бічна панель | 侧边栏 | 側邊欄 |
 | line | Zeile | строка | рядок | 行 | 行 |
+| GPU time (what the passes cost) | GPU-Zeit | время GPU | час GPU | GPU 时间 | GPU 時間 |
 | quality | Qualität | качество | якість | 画质 | 畫質 |
 | read-only | schreibgeschützt | только для чтения | лише для читання | 只读 | 唯讀 |
 | Adjust (the author's controls) | Anpassen | Настроить | Налаштувати | 调整 | 調整 |
 | Tune (a number in the code) | justieren | подобрать | підібрати | 微调 | 微調 |
 | uses (of a name) | Verwendungen (button: Nutzung) | использования (button: Ссылки) | використання (button: Посилання) | 使用处 | 使用處 |
 | merge (Git) | Merge | слияние | злиття | 合并 | 合併 |
+| conflict (Git) | Konflikt | конфликт | конфлікт | 冲突 | 衝突 |
 | phone, device | Gerät | телефон, устройство | телефон, пристрій | 手机、设备 | 手機、裝置 |

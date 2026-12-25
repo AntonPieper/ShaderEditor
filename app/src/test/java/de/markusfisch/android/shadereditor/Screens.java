@@ -23,8 +23,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
+import de.markusfisch.android.shadereditor.activity.managers.LibraryAdd;
+import de.markusfisch.android.shadereditor.activity.managers.NothingOpen;
+import de.markusfisch.android.shadereditor.activity.managers.OpenItem;
 import de.markusfisch.android.shadereditor.activity.managers.ProjectFile;
+import de.markusfisch.android.shadereditor.database.Database;
 import de.markusfisch.android.shadereditor.project.Projects;
 
 // The screens of a test, ended with it. All tests of an Android version run
@@ -70,9 +75,33 @@ public final class Screens extends ExternalResource {
 	// then opens that file, which takes the focus and may say a message: a
 	// test that acts before this has all of it arrive in its middle.
 	public static void awaitFirstFile(ActivityController<?> screen) {
-		until("the first file is open", () -> ReflectionHelpers.getField(
-				ReflectionHelpers.getField(screen.get(), "screen"), "open")
-				instanceof ProjectFile);
+		until(() -> "the first file is open; " + answer(library(screen)),
+				() -> ReflectionHelpers.getField(library(screen), "open")
+						instanceof ProjectFile);
+	}
+
+	private static Object library(ActivityController<?> screen) {
+		return ReflectionHelpers.getField(screen.get(), "screen");
+	}
+
+	// What the start answered instead of a file.
+	private static String answer(Object library) {
+		OpenItem open = ReflectionHelpers.getField(library, "open");
+		if (!(open instanceof NothingOpen nothing)) {
+			return "open is " + open.getClass().getSimpleName();
+		}
+		LibraryAdd add = ReflectionHelpers.getField(library, "libraryAdd");
+		if (add.awaits()) {
+			return "the start leaves the screen to a shader asked for before";
+		}
+		Object root = ReflectionHelpers.getField(ReflectionHelpers
+				.<Object>getField(library, "drawer"), "storageRoot");
+		return "the start is at " + nothing.state().kind() +
+				(ReflectionHelpers.getStaticField(Projects.class,
+						"libraryId") != null
+						? ", the library is open"
+						: ", the library is not open: " +
+								ReflectionHelpers.getField(root, "waiting"));
 	}
 
 	/**
@@ -80,13 +109,18 @@ public final class Screens extends ExternalResource {
 	 * a fault, which would otherwise hang the run: nothing takes so long.
 	 */
 	public static void until(String what, BooleanSupplier done) {
+		until(() -> what, done);
+	}
+
+	private static void until(Supplier<String> what, BooleanSupplier done) {
 		ShadowPausedLooper main = (ShadowPausedLooper)
 				Shadows.shadowOf(Looper.getMainLooper());
 		long end = System.nanoTime() + TimeUnit.MINUTES.toNanos(2);
 		for (main.idle(); !done.getAsBoolean(); main.idle()) {
 			long left = TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime());
 			if (left <= 0) {
-				throw new AssertionError("not after two minutes: " + what);
+				throw new AssertionError("not after two minutes: " +
+						what.get());
 			}
 			main.poll(left);
 		}
@@ -134,10 +168,25 @@ public final class Screens extends ExternalResource {
 	@Override
 	protected void before() {
 		forgetProjects();
+		forgetAdded();
+		forgetMessages();
+		// Else the database of the test before stays, whose shader makes
+		// the screen one of somebody who updates, with a held message.
+		ReflectionHelpers.setStaticField(Database.class, "instance", null);
 		// It keeps the folders of the first test that shared a file.
 		ReflectionHelpers.<Map<?, ?>>getStaticField(FileProvider.class,
 				"sCache").clear();
 		forgetAndroid6Frame();
+	}
+
+	// Material's one queue of snackbars is the process's. A screen ended
+	// here leaves its bar in it, as the post that takes it out goes with the
+	// test: the next test's bar would wait behind it.
+	private static void forgetMessages() {
+		ReflectionHelpers.setStaticField(ReflectionHelpers.loadClass(
+						Screens.class.getClassLoader(),
+						"com.google.android.material.snackbar.SnackbarManager"),
+				"snackbarManager", null);
 	}
 
 	@Override
@@ -147,6 +196,9 @@ public final class Screens extends ExternalResource {
 		}
 		storageIsDone();
 		forgetProjects();
+		// Kept for the process too: its shaders would be moved into the
+		// library of the next test.
+		ReflectionHelpers.setStaticField(Database.class, "instance", null);
 		forgetAndroid6Frame();
 	}
 
@@ -169,6 +221,19 @@ public final class Screens extends ExternalResource {
 		for (String field : new String[]{"live", "shelf", "examplesId",
 				"examplesName", "libraryId"}) {
 			ReflectionHelpers.setStaticField(Projects.class, field, null);
+		}
+	}
+
+	// The shaders asked for and not made yet, which LibraryAdd counts for the
+	// process: a test may end once its file is written, and the main thread's
+	// answer that ends the count goes with the test. Every start after it
+	// would leave the screen to that shader and show no file.
+	private static void forgetAdded() {
+		ReflectionHelpers.setStaticField(LibraryAdd.class, "asking", 0);
+		ReflectionHelpers.setStaticField(LibraryAdd.class, "copying", false);
+		for (String field : new String[]{"lateAdded", "lateNotice",
+				"lateFailed"}) {
+			ReflectionHelpers.setStaticField(LibraryAdd.class, field, null);
 		}
 	}
 

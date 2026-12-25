@@ -60,7 +60,7 @@ final class PullMessage {
 	/** The screen goes. */
 	void destroy() {
 		if (bar != null) {
-			bar.dismiss();
+			Message.dismiss(bar);
 			bar = null;
 		}
 	}
@@ -132,8 +132,10 @@ final class PullMessage {
 		}
 		pull.merging = true;
 		PullMessage on = shownBy();
-		if (on != null) {
-			on.show();
+		if (on != null && on.bar != null) {
+			// Too late to cancel. The same bar: another one would wait for
+			// this one to go, and the merge may be done before.
+			on.bar.setAction(null, null);
 		}
 		git.unsaved(pull.path, unsaved ->
 				git.projects.<Object>onLibrary(files -> {
@@ -181,7 +183,7 @@ final class PullMessage {
 	void show() {
 		Pulling pull = pulling;
 		if (bar != null) {
-			bar.dismiss();
+			Message.dismiss(bar);
 			bar = null;
 		}
 		if (pull == null) {
@@ -195,11 +197,8 @@ final class PullMessage {
 					Snackbar.LENGTH_INDEFINITE);
 			if (!pull.merging) {
 				bar.setAction(android.R.string.cancel, v -> {
-					// The bar takes clicks while it goes away, too.
-					if (!pull.merging) {
-						pull.cancelled.set(true);
-						pulling = null;
-					}
+					pull.cancelled.set(true);
+					pulling = null;
 				});
 			}
 			Message.hold(bar);
@@ -213,7 +212,7 @@ final class PullMessage {
 		}
 		Repo.Pulled pulled = pull.pulled;
 		if (pulled != null && pulled.open()) {
-			git.merge.start(pull.path);
+			git.merge.start(pull.path, true);
 			return;
 		} else if (pulled != null && pulled.changed().isEmpty() &&
 				pull.task == Task.PULL_AND_PUSH) {
@@ -278,6 +277,8 @@ final class PullMessage {
 								R.string.git_behind, failure.getMessage());
 						case PARTED -> git.activity.getString(
 								R.string.git_parted, failure.getMessage());
+						case HOST_ED25519 -> git.activity.getString(
+								R.string.git_host_ed25519, failure.getMessage());
 						case UNRELATED -> git.activity.getString(
 								R.string.git_unrelated);
 						default -> MergeSheet.reason(git.activity, failure);

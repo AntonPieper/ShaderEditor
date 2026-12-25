@@ -4,14 +4,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
-import de.markusfisch.android.shadereditor.project.ProjectManifest;
 
 /**
  * The list a shader was opened from, as it stood then: which list it
@@ -56,7 +51,7 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 		@NonNull
 		public String name() {
 			int slash = path.lastIndexOf('/');
-			String shown = Order.isMain(path.substring(slash + 1)) &&
+			String shown = Contents.isMain(path) &&
 					slash > 0 ? path.substring(0, slash) : path;
 			return shown.substring(shown.lastIndexOf('/') + 1);
 		}
@@ -72,7 +67,7 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 		public String folder() {
 			int slash = path.lastIndexOf('/');
 			String in = path.substring(0, Math.max(0, slash));
-			return Order.isMain(path.substring(slash + 1))
+			return Contents.isMain(path)
 					? in.substring(0, Math.max(0, in.lastIndexOf('/')))
 					: in;
 		}
@@ -141,7 +136,7 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 		if (row == null) {
 			return null;
 		}
-		Item.Place at = Item.Place.of(shown, row.key(), mounts);
+		Item.Place at = Item.Place.of(shown, row.file(), mounts);
 		String label = called != null
 				? called
 				: shown.path() != null && !shown.isAll()
@@ -257,67 +252,19 @@ public record OpenedFrom(@NonNull Kind kind, @Nullable String label,
 
 	/**
 	 * The shader a row stands for: a file named as one, or a folder that
-	 * is one shader, by its main.frag. Null for anything else.
+	 * is one shader, by its main shader. Null for anything else.
 	 */
 	@Nullable
 	static Entry entry(@NonNull Row row, @NonNull Level level,
 			@NonNull List<Row> mounts) {
-		String key = row.key();
-		if (row.kind() == Row.Kind.MORE || key.isEmpty()) {
+		if (row.kind() == Row.Kind.MORE || row.key().isEmpty() ||
+				row.main() == null && row.group() != Row.Group.SHADER) {
 			return null;
 		}
-		Row.Inside inside = row.picture().inside();
-		if (row.kind() == Row.Kind.FOLDER) {
-			if (inside == null || !inside.one()) {
-				return null;
-			}
-			key += "/" + ProjectManifest.MAIN;
-		} else if (row.group() != Row.Group.SHADER) {
-			return null;
-		}
-		Item.Place place = Item.Place.of(level, key, mounts);
+		Item.Place place = Item.Place.of(level, row.file(), mounts);
 		return place.level().key() != null
 				? new Entry(place.level().key(), place.key())
 				: null;
-	}
-
-	/**
-	 * The entries that are still there, in their order: where a place was
-	 * read, those it lists as shaders now, by its key and their paths;
-	 * a place that was not read stands as it was. The shader open is
-	 * always left, as it is in the editor whatever the files say.
-	 */
-	@NonNull
-	public List<Entry> left(@NonNull Map<String, Set<String>> there,
-			@NonNull Entry open) {
-		List<Entry> left = new ArrayList<>();
-		for (Entry entry : entries) {
-			Set<String> paths = there.get(entry.key());
-			if (paths == null || entry.equals(open) ||
-					paths.contains(entry.path())) {
-				left.add(entry);
-			}
-		}
-		return left;
-	}
-
-	/** The paths of the shaders of the places read, by their keys. */
-	@NonNull
-	public Map<String, Set<String>> read(
-			@NonNull Map<String, Contents> known) {
-		Map<String, Set<String>> there = new HashMap<>();
-		for (Entry entry : entries) {
-			Contents contents = known.get(entry.key());
-			Latest latest = contents != null ? Latest.of(contents) : null;
-			if (latest != null && !there.containsKey(entry.key())) {
-				Set<String> paths = new HashSet<>();
-				for (Contents.Entry shader : latest.all()) {
-					paths.add(shader.path());
-				}
-				there.put(entry.key(), paths);
-			}
-		}
-		return there;
 	}
 
 	/** The text to keep it as, or the empty text for none. */

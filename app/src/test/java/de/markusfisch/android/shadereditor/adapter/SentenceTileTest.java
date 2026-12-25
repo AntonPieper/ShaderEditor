@@ -69,14 +69,13 @@ public class SentenceTileTest {
 				adapter.getItemViewType(0));
 		var dimens = activity.getResources();
 		int count = Tiles.perLine(font);
-		int drawer = Math.min(dimens.getDimensionPixelSize(
-				R.dimen.se_drawer_max_width), 360 -
-				dimens.getDimensionPixelSize(
-						R.dimen.navigation_drawer_screen_margin));
+		// The page of the narrowest phone: the drawer, which is only
+		// sideways, is wider.
+		int page = 320;
 		int[] sides = Tiles.sides(0, count, dimens.getDimensionPixelSize(
-				R.dimen.navigation_row_inset), dimens.getDimensionPixelSize(
+				R.dimen.tile_edge), dimens.getDimensionPixelSize(
 				R.dimen.tile_gap));
-		width = drawer / count - sides[0] - sides[1];
+		width = page / count - sides[0] - sides[1];
 	}
 
 	private static Row.Picture face() {
@@ -135,7 +134,7 @@ public class SentenceTileTest {
 						Locale.forLanguageTag(reader)), names, name ->
 						bytes(new File(folder, name)));
 				for (Readme.Linked entry :
-						page.sections().get(0).entries()) {
+						page.linked()) {
 					String fault = fault(line(entry.name(),
 							face().says(entry.line())),
 							!reader.startsWith("zh"));

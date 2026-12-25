@@ -16,10 +16,10 @@ public class ReadmeTest {
 			"Loop.frag", "Horizon.frag", "Ink", "lib", "textures",
 			"Grüße.frag", "a b.frag", "README.md");
 
-	// The examples' README: headings, order and lines.
+	// The order and lines of a README, under whatever heading.
 	@Test
-	public void headingsOrderAndLines() {
-		List<Readme.Section> sections = Readme.sections("""
+	public void orderAndLines() {
+		List<Readme.Linked> entries = Readme.linked("""
 				# Examples
 
 				Each example maps one group of inputs to a picture.
@@ -36,24 +36,22 @@ public class ReadmeTest {
 				- [lib](lib/) Code the examples include
 				- [textures](textures) Pictures the examples read
 				""", NAMES);
-		assertEquals(3, sections.size());
-		assertEquals(new Readme.Section("Start here", List.of(
-				new Readme.Linked("Shapes.frag",
+		assertEquals(List.of(new Readme.Linked("Shapes.frag",
 						"Touch the screen; the orbit moves"),
-				new Readme.Linked("Loop.frag", "Rotate to restart"))),
-				sections.get(0));
-		assertEquals(List.of(new Readme.Linked("Horizon.frag",
-						"Swipe home screen pages"),
+				new Readme.Linked("Loop.frag", "Rotate to restart"),
+				new Readme.Linked("Horizon.frag", "Swipe home screen pages"),
 				new Readme.Linked("Ink", "Tilt the phone; the ink drifts " +
-						"downhill")), sections.get(1).entries());
-		assertEquals("textures", sections.get(2).entries().get(1).name());
+						"downhill"),
+				new Readme.Linked("lib", "Code the examples include"),
+				new Readme.Linked("textures", "Pictures the examples read")),
+				entries);
 	}
 
 	// Links that are not to an entry directly in the folder count for
 	// nothing, and nothing is an error.
 	@Test
 	public void ignoresWhatIsNotAnEntryHere() {
-		List<Readme.Section> sections = Readme.sections("""
+		List<Readme.Linked> entries = Readme.linked("""
 				## Links
 				- [Site](https://example.com) the web
 				- [Deep](lib/sdf.glsl) too deep
@@ -63,41 +61,37 @@ public class ReadmeTest {
 				### Not a section
 				- [Loop](Loop.frag)
 				""", NAMES);
-		assertEquals(List.of(new Readme.Section("Links", List.of(
-				new Readme.Linked("Loop.frag", null)))), sections);
-		assertTrue(Readme.sections("# Title\n\nNo links.\n", NAMES).isEmpty());
-		assertTrue(Readme.sections("", NAMES).isEmpty());
+		assertEquals(List.of(new Readme.Linked("Loop.frag", null)), entries);
+		assertTrue(Readme.linked("# Title\n\nNo links.\n", NAMES).isEmpty());
+		assertTrue(Readme.linked("", NAMES).isEmpty());
 	}
 
 	// Other list marks, encoded names, a dash or colon before the line.
 	@Test
 	public void readsTheWaysALinkIsWritten() {
-		List<Readme.Linked> entries = Readme.sections("""
+		List<Readme.Linked> entries = Readme.linked("""
 				* [Grüße](Gr%C3%BC%C3%9Fe.frag) — greetings
 				1. [A b](<a b.frag>): spaced
 				2) [Ink](./Ink/ "the ink") - ink
 				+ [Loop](Loop.frag)
-				""", NAMES).get(0).entries();
+				""", NAMES);
 		assertEquals(List.of(new Readme.Linked("Grüße.frag", "greetings"),
 				new Readme.Linked("a b.frag", "spaced"),
 				new Readme.Linked("Ink", "ink"),
 				new Readme.Linked("Loop.frag", null)), entries);
 	}
 
-	// An entry linked twice counts where it is first linked; list items
-	// before any heading form a section without one.
+	// An entry linked twice counts where it is first linked.
 	@Test
 	public void anEntryCountsOnce() {
-		List<Readme.Section> sections = Readme.sections("""
+		List<Readme.Linked> entries = Readme.linked("""
 				- [Loop](Loop.frag) first
 				## Again
 				- [Loop](Loop.frag) second
 				- [Shapes](Shapes.frag)
 				""", NAMES);
-		assertEquals(new Readme.Section(null, List.of(
-				new Readme.Linked("Loop.frag", "first"))), sections.get(0));
-		assertEquals(List.of(new Readme.Linked("Shapes.frag", null)),
-				sections.get(1).entries());
+		assertEquals(List.of(new Readme.Linked("Loop.frag", "first"),
+				new Readme.Linked("Shapes.frag", null)), entries);
 	}
 
 	@Test
@@ -111,7 +105,7 @@ public class ReadmeTest {
 	// to write such a README does not reorder its own folder.
 	@Test
 	public void aCodeBlockIsNoList() {
-		assertEquals(List.of(), Readme.sections("""
+		assertEquals(List.of(), Readme.linked("""
 				# How to order a folder
 
 				Write a README like this:
@@ -121,25 +115,12 @@ public class ReadmeTest {
 				- [Loop](Loop.frag) Rotate to restart
 				```
 				""", NAMES));
-		assertEquals("Shapes.frag", Readme.sections("""
+		assertEquals("Shapes.frag", Readme.linked("""
 				~~~
 				- [Loop](Loop.frag)
 				~~~
 				- [Shapes](Shapes.frag)
-				""", NAMES).get(0).entries().get(0).name());
-	}
-
-	// "## Start here ##" is the heading "Start here".
-	@Test
-	public void closingHashesAreNoPartOfTheHeading() {
-		assertEquals("Start here", Readme.sections("""
-				## Start here ##
-				- [Shapes](Shapes.frag) Touch
-				""", NAMES).get(0).heading());
-		assertEquals("C# notes", Readme.sections("""
-				## C# notes
-				- [Shapes](Shapes.frag) Touch
-				""", NAMES).get(0).heading());
+				""", NAMES).get(0).name());
 	}
 
 	// A fence closes only at a fence of its character at least as long:
@@ -147,9 +128,9 @@ public class ReadmeTest {
 	// orders nothing by what that block shows (from a review's probe).
 	@Test
 	public void aLongFenceMustNotEndAtAShorterFence() {
-		assertTrue(Readme.sections("````markdown\n```\n## Fake\n" +
+		assertTrue(Readme.linked("````markdown\n```\n## Fake\n" +
 				"- [A](a.frag)\n```\n````\n", Set.of("a.frag")).isEmpty());
-		assertEquals(1, Readme.sections("~~~~\n~~~\n~~~~\n## Real\n" +
+		assertEquals(1, Readme.linked("~~~~\n~~~\n~~~~\n## Real\n" +
 				"- [A](a.frag)\n", Set.of("a.frag")).size());
 	}
 

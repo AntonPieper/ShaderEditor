@@ -28,6 +28,7 @@ import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 
 /**
@@ -68,6 +69,7 @@ final class AddingLibrary {
 		void changed(@NonNull String key);
 
 		// Say message; undo is what its button does, null for no button.
+		// A Said among args is said in the reader's words.
 		void tell(int message, @Nullable Runnable undo,
 				@NonNull Object... args);
 	}
@@ -237,7 +239,7 @@ final class AddingLibrary {
 				ProjectPath running = project.running();
 				project.rename(from, to, moved -> {
 					if (moved instanceof OpenProject.Refused refused) {
-						stay(key, project, moves, name, made, refused.reason());
+						stay(key, project, moves, name, made, refused.said());
 						return;
 					}
 					moves.add(rename);
@@ -268,7 +270,7 @@ final class AddingLibrary {
 	private void stay(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<RenameReferences.Rename> moves,
 			@NonNull String name, @Nullable Made made,
-			@NonNull String why) {
+			@NonNull Object why) {
 		Made.done(made);
 		host.tell(R.string.library_cannot_add, null, name, why);
 		moveBack(key, project, moves, moves.size() - 1, () -> {
@@ -304,7 +306,7 @@ final class AddingLibrary {
 		RenameReferences.takeBack(rename, moved -> {
 			if (moved instanceof OpenProject.Refused refused) {
 				host.tell(R.string.nav_cannot_move, null,
-						rename.to.getFileName(), refused.reason());
+						rename.to.getFileName(), refused.said());
 				done.run();
 				return;
 			}
@@ -342,10 +344,10 @@ final class AddingLibrary {
 				if (moves.isEmpty()) {
 					Made.done(made);
 					host.tell(R.string.library_cannot_add, null, name,
-							refused.reason());
+							refused.said());
 					host.release(project);
 				} else {
-					stay(key, project, moves, name, made, refused.reason());
+					stay(key, project, moves, name, made, refused.said());
 				}
 				return;
 			}
@@ -405,7 +407,8 @@ final class AddingLibrary {
 	}
 
 	interface NamedThen {
-		void done(@Nullable Named named, @NonNull String why);
+		// why: with no named.
+		void done(@Nullable Named named, @Nullable Said why);
 	}
 
 	// The manifest names entries, in its document as that reads now, with
@@ -417,7 +420,7 @@ final class AddingLibrary {
 		project.load(manifest, ProjectStore.UNKNOWN, problem -> {
 			Document document = project.document(manifest);
 			if (document == null) {
-				then.done(null, String.valueOf(problem));
+				then.done(null, problem);
 				return;
 			}
 			String there = document.text().toString();
@@ -425,7 +428,7 @@ final class AddingLibrary {
 			try {
 				text = LibraryAdding.named(there, manifest, entries);
 			} catch (LibraryAdding.Refused e) {
-				then.done(null, e.getMessage());
+				then.done(null, Said.reason(e.getMessage()));
 				return;
 			}
 			if (link != null || !text.equals(there)) {
@@ -436,7 +439,7 @@ final class AddingLibrary {
 				}
 				document.endBatch();
 			}
-			then.done(new Named(document, there, text), "");
+			then.done(new Named(document, there, text), null);
 		});
 	}
 
@@ -448,13 +451,23 @@ final class AddingLibrary {
 			Document document = project.document(link.file());
 			if (document == null || !host.shows(project, link.file())) {
 				host.tell(R.string.library_cannot_add, null, name,
-						link.file() + " was closed");
+						Said.of(Said.Kind.WAS_CLOSED,
+								link.file().toString()));
 				takeBack(link);
 				host.release(project);
 				return;
 			}
 			if (link.made() != null) {
 				replace(link, link.made(), document, name);
+				return;
+			}
+			if (link.added().includes().isEmpty()) {
+				// It was missing: the lines are there.
+				host.changed(link.key());
+				host.tell(link.added().copied() ? R.string.library_added
+						: R.string.library_was_there, link.added().copied()
+						? () -> undo(link) : null, name);
+				host.release(project);
 				return;
 			}
 			// The lines that are not there yet, as one step. The first goes
@@ -658,8 +671,8 @@ final class AddingLibrary {
 					: new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 							changed);
 		}, change -> {
-			String why = change instanceof ProjectStore.Refused refused
-					? refused.reason() : null;
+			Object why = change instanceof ProjectStore.Refused refused
+					? refused.said() : null;
 			for (Map.Entry<ProjectPath, Document> changed :
 					link.changed().entrySet()) {
 				if (why == null && !changed.getValue().endsWith(link)) {

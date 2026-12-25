@@ -1,27 +1,33 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.util.Supplier;
-
-import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.community.Index;
+import de.markusfisch.android.shadereditor.community.Site;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.AssetProjectFiles;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.LibrarySheet;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
+import de.markusfisch.android.shadereditor.widget.WaitDialog;
 
 /**
  * From the library chosen on the page to the one added: for a folder of
@@ -30,31 +36,30 @@ import de.markusfisch.android.shadereditor.widget.Message;
  */
 final class LibraryPicking {
 	private static final String STATE = "add_library";
-	private static final String PATH = "path";
 	private static final String LEVEL = "level";
 	private static final String NAME = "name";
-	private static final String SHEET = "sheet";
+	private static final String MISSING = "missing";
 
 	private final Activity activity;
+	@Nullable
+	private final CommunityLibraries.Fetcher community;
+	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final ProjectHolds holds;
 	private final NavigationDrawer drawer;
 	private final Supplier<ProjectFile> shown;
 	private final AddingLibrary adding;
+	final ReturningSheet sheet;
 	@Nullable
-	private BottomSheetDialog sheet;
-	// Run when a sheet of the screen before comes back, or will not.
-	private final Runnable changed;
-	// What the sheet asks about, and what the one before a turn did.
-	@Nullable
-	private Bundle asked;
-	@Nullable
-	private Bundle left;
+	private Dialog waits;
 
 	LibraryPicking(@NonNull Activity activity, @NonNull ProjectHolds holds,
 			@NonNull NavigationDrawer drawer,
 			@NonNull Supplier<ProjectFile> shown,
-			@NonNull AddingLibrary adding, @NonNull Runnable changed) {
-		this.changed = changed;
+			@NonNull AddingLibrary adding,
+			@Nullable CommunityLibraries.Fetcher community,
+			@NonNull Runnable changed) {
+		sheet = new ReturningSheet(STATE, changed);
+		this.community = community;
 		this.activity = activity;
 		this.holds = holds;
 		this.drawer = drawer;
@@ -62,87 +67,138 @@ final class LibraryPicking {
 		this.adding = adding;
 	}
 
-	// name is that of one the app brings, or empty for a folder of one's
-	// own; key is the folder of the file in the editor.
+	// name is that of one the app brings, the id of a published one, or
+	// empty for a folder of one's own; key is the folder of the file in the
+	// editor.
 	void pick(@NonNull String key, @NonNull String name) {
 		ProjectFile file = shown.get();
 		if (file == null) {
 			return;
 		}
-		ask(key, file, name);
+		ask(key, file, name, null);
 	}
 
-	void save(@NonNull Bundle state) {
-		if (sheet != null && sheet.isShowing()) {
-			asked.putBundle(SHEET, sheet.onSaveInstanceState());
-			state.putBundle(STATE, asked);
-		} else {
-			state.putBundle(STATE, left);
+	// The manifest says value of folder, which is not in lib/: it comes
+	// without another word, as the lines that include it are there.
+	void bring(@NonNull String key, @NonNull String folder,
+			@NonNull String value) {
+		ProjectFile file = shown.get();
+		if (file == null) {
+			return;
 		}
-	}
-
-	void restore(@NonNull Bundle state) {
-		left(state.getBundle(STATE));
-	}
-
-	// Whether a sheet of the screen before is still to come back.
-	boolean returns() {
-		return left != null;
-	}
-
-	// No sheet is to come back, and none stays.
-	void drop() {
-		left(null);
-		close();
-	}
-
-	private void left(@Nullable Bundle state) {
-		left = state;
-		changed.run();
-	}
-
-	// Whether the sheet stands over the file it asks about.
-	private boolean isOver(@NonNull String path) {
-		return sheet != null && sheet.isShowing() &&
-				path.equals(asked.getString(PATH));
+		if (LibraryAdding.isBundled(value)) {
+			add(key, file, bundled(folder), List.of(), null);
+		} else {
+			ask(key, file, value.substring(0, value.lastIndexOf('@')),
+					folder);
+		}
 	}
 
 	// A file is shown: what was asked for it before a turn is asked again;
 	// the sheet of another file goes.
 	void resume(@NonNull String key, @NonNull ProjectFile file) {
 		String path = key + "/" + file.getPath();
-		if (isOver(path)) {
+		if (sheet.isOver(path)) {
 			return;
 		}
-		close();
-		if (left == null || !path.equals(left.getString(PATH))) {
-			left(null);
+		sheet.close();
+		Bundle left = sheet.left();
+		if (left == null ||
+				!path.equals(left.getString(ReturningSheet.PATH))) {
+			sheet.forget();
 		} else if (left.getString(LEVEL) == null) {
-			ask(key, file, left.getString(NAME));
+			ask(key, file, left.getString(NAME), left.getString(MISSING));
 		} else {
 			own(key, file, Level.of(left.getString(LEVEL)),
 					left.getString(NAME));
 		}
 	}
 
+	// missing: the folder in lib/ to bring it for, or null.
 	private void ask(@NonNull String key, @NonNull ProjectFile file,
-			@NonNull String name) {
-		asked = new Bundle();
-		asked.putString(PATH, key + "/" + file.getPath());
-		asked.putString(NAME, name);
-		if (!name.isEmpty()) {
-			look(key, file, LibraryAdding.Source.bundled(AssetProjectFiles.of(
-					activity.getAssets(), LibraryAdding.BUNDLED), name),
-					activity.getString(R.string.library_official));
+			@NonNull String name, @Nullable String missing) {
+		if (isPublished(name)) {
+			Bundle asked = asked(key, file, name);
+			asked.putString(MISSING, missing);
+			load(key, file, name, missing, asked);
+			return;
+		} else if (!name.isEmpty()) {
+			look(key, file, bundled(name),
+					activity.getString(R.string.library_official),
+					asked(key, file, name));
 			return;
 		}
 		drawer.chooseLibrary((level, folder) ->
 				own(key, file, level, folder));
 	}
 
-	void close() {
-		if (sheet != null) {
-			sheet.dismiss();
+	private static boolean isPublished(@NonNull String name) {
+		return name.indexOf('/') > -1;
+	}
+
+	@NonNull
+	private LibraryAdding.Source bundled(@NonNull String name) {
+		return LibraryAdding.Source.bundled(AssetProjectFiles.of(
+				activity.getAssets(), LibraryAdding.BUNDLED), name);
+	}
+
+	private void load(@NonNull String key, @NonNull ProjectFile file,
+			@NonNull String id, @Nullable String missing,
+			@NonNull Bundle asked) {
+		String name = id.substring(id.indexOf('/') + 1);
+		if (community == null) {
+			sheet.forget();
+			return;
+		}
+		Runnable[] cancel = {null};
+		sheet.await(asked, () -> {
+			hideWait();
+			cancel[0].run();
+		});
+		cancel[0] = community.fetch(id, 0, (library, failure) -> {
+			String now = library != null ? library.library().name() : name;
+			if (failure != null) {
+				loaded();
+				// There is no copy yet that could stay as it is.
+				Message.show(activity, activity.getString(failure.why() ==
+						Site.Failure.Why.OFFLINE ? R.string.nav_no_connection
+						: CommunityLibraries.why(failure), name,
+						failure.getMessage()));
+				sheet.forget();
+			} else if (missing != null) {
+				loaded();
+				sheet.forget();
+				if (now.equals(name)) {
+					add(key, file, library.source().as(missing), List.of(),
+							null);
+				} else {
+					Message.show(activity, activity.getString(
+							R.string.library_renamed, missing, now));
+				}
+			} else {
+				Index.Library is = library.library();
+				look(key, file, library.source(), activity.getString(
+						is.licence().isEmpty() ? R.string.library_by_version
+								: R.string.library_by_licence, is.author(),
+						is.version(), is.licence()), asked);
+			}
+		});
+		handler.postDelayed(() -> waits = WaitDialog.show(activity,
+				activity.getString(R.string.nav_other_loading, name),
+				sheet::drop), WaitDialog.SHOW_AFTER_MILLIS);
+	}
+
+	// Nothing is loaded any more, and nothing says so.
+	private void loaded() {
+		sheet.awaited();
+		hideWait();
+	}
+
+	private void hideWait() {
+		handler.removeCallbacksAndMessages(null);
+		if (waits != null) {
+			waits.dismiss();
+			waits = null;
 		}
 	}
 
@@ -150,9 +206,7 @@ final class LibraryPicking {
 	// it is that one.
 	private void own(@NonNull String key, @NonNull ProjectFile file,
 			@NonNull Level level, @NonNull String name) {
-		asked = new Bundle();
-		asked.putString(PATH, key + "/" + file.getPath());
-		asked.putString(NAME, name);
+		Bundle asked = asked(key, file, name);
 		asked.putString(LEVEL, level.name());
 		String from = level.key();
 		ProjectPath folder = level.path() != null
@@ -161,8 +215,8 @@ final class LibraryPicking {
 		holds.look(from, opened -> {
 			OpenProject looked = opened.project();
 			if (looked == null) {
-				fail(name, String.valueOf(opened.problem()));
-				left(null);
+				fail(name, SaidWords.of(activity, opened.problem()));
+				sheet.forget();
 				return;
 			}
 			Set<ProjectPath> unsaved = new HashSet<>(looked.unsaved());
@@ -174,14 +228,15 @@ final class LibraryPicking {
 				return new ProjectStore.Done(null);
 			}, done -> look(key, file, new LibraryAdding.Source(files[0],
 					folder, name, null, beside, unsaved),
-					folder != null ? folder.toString() : name));
+					folder != null ? folder.toString() : name, asked));
 		});
 	}
 
 	// What it brings, read on the queue, then asked about; a folder of
 	// one's own with nothing to choose or to know is added at once.
 	private void look(@NonNull String key, @NonNull ProjectFile file,
-			@NonNull LibraryAdding.Source source, @NonNull String from) {
+			@NonNull LibraryAdding.Source source, @NonNull String from,
+			@NonNull Bundle asked) {
 		LibraryAdding.Edited edited = AddingLibrary.edited(file.getProject());
 		LibraryAdding.Look[] look = {null};
 		holds.projects().change(key, store -> {
@@ -194,38 +249,53 @@ final class LibraryPicking {
 						e.getMessage());
 			}
 		}, change -> {
+			if (isPublished(asked.getString(NAME))) {
+				if (!sheet.awaits(asked)) {
+					// Cancelled, or another was asked for meanwhile.
+					return;
+				}
+				loaded();
+			}
 			if (change instanceof ProjectStore.Refused refused) {
-				fail(source.name(), refused.reason());
-				left(null);
+				fail(source.name(), SaidWords.of(activity, refused.said()));
+				sheet.forget();
 				return;
 			}
 			if (activity.isFinishing() || activity.isDestroyed()) {
 				return;
 			}
 			LibraryAdding.Look found = look[0];
-			Bundle again = left;
 			// No sheet over another file than the one it is about.
 			if (!shows(file)) {
-				fail(source.name(), file.getPath() + " was closed");
-				left(null);
+				fail(source.name(), SaidWords.of(activity, Said.of(
+					Said.Kind.WAS_CLOSED, file.getPath().toString())));
+				sheet.forget();
 				return;
 			}
-			if (again == null && source.value() == null &&
+			if (!sheet.returns() && source.value() == null &&
 					found.files().size() == 1 && found.needed().isEmpty() &&
+					found.older().isEmpty() &&
 					found.taken() == null && found.home() == null &&
 					found.there() == null) {
 				add(key, file, source, List.of(found.entry()), null);
 				return;
 			}
-			sheet = LibrarySheet.show(activity, source.name(), from,
+			sheet.show(LibrarySheet.show(activity, source.name(), from,
 					file.getPath().getFileName(), found,
 					chosen -> add(key, file, source, chosen, found.home()),
-					() -> drawer.remove(key, file.getProject(), found.there()));
-			if (again != null) {
-				sheet.onRestoreInstanceState(again.getBundle(SHEET));
-			}
-			left(null);
+					() -> drawer.remove(key, file.getProject(), found.there())),
+					asked);
 		});
+	}
+
+	// What is asked of a sheet about file, kept over a turn.
+	@NonNull
+	private static Bundle asked(@NonNull String key,
+			@NonNull ProjectFile file, @NonNull String name) {
+		Bundle asked = new Bundle();
+		asked.putString(ReturningSheet.PATH, key + "/" + file.getPath());
+		asked.putString(NAME, name);
+		return asked;
 	}
 
 	private void add(@NonNull String key, @NonNull ProjectFile file,
@@ -237,7 +307,8 @@ final class LibraryPicking {
 			adding.add(key, now.getProject(), now.getPath(), home, source,
 					chosen, null);
 		} else {
-			fail(source.name(), file.getPath() + " was closed");
+			fail(source.name(), SaidWords.of(activity, Said.of(
+					Said.Kind.WAS_CLOSED, file.getPath().toString())));
 		}
 	}
 
