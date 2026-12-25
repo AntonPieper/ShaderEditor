@@ -124,6 +124,10 @@ public interface ShaderScreen {
 	// What runs drew its first frame.
 	void onFrame();
 
+	// A report of the engine without errors was told.
+	default void onReported() {
+	}
+
 	// What runs will draw no frame.
 	void onFailed();
 

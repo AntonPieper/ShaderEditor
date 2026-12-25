@@ -122,6 +122,8 @@ public final class LibraryScreen implements ShaderScreen {
 	private final BarFrame frame;
 	private final ShaderViewManager shaderViewManager;
 	private final ShaderViewManager.Listener shaderViewListener;
+	// The picture the reports and warnings told are of.
+	private ProjectHolds.Picture warned;
 	private final ExtraKeysManager extraKeysManager;
 	private final NavigationManager navigationManager;
 	private final DataSource dataSource;
@@ -582,6 +584,10 @@ public final class LibraryScreen implements ShaderScreen {
 										return;
 									}
 									runs(picture);
+									if (picture != warned) {
+										warned = picture;
+										shaderViewListener.onOtherShader();
+									}
 									shaderViewManager.setSpeed(speed);
 									// What another folder showed never stays when this fails.
 									shaderViewManager.setPlan(
@@ -599,6 +605,7 @@ public final class LibraryScreen implements ShaderScreen {
 						// No build reports, so only the manifest can be wrong.
 						forgetHeldMessage();
 						showNothing();
+						shaderViewListener.onOtherShader();
 						shaderViewListener.onInfoLog(nothingRuns);
 						given.run();
 					}
@@ -1716,6 +1723,7 @@ public final class LibraryScreen implements ShaderScreen {
 		if (source != null) {
 			// A shader of the database takes the file's place.
 			guard.none();
+			shaderViewListener.onOtherShader();
 		}
 	}
 
@@ -1737,6 +1745,20 @@ public final class LibraryScreen implements ShaderScreen {
 		}
 		states.drawn();
 		frame.drawn();
+		// The picture is there: now what the engine does not tell.
+		files.readWarnings(shaderViewListener::onLateWarnings);
+	}
+
+	@Override
+	public void onReported() {
+		readLateWarnings();
+	}
+
+	// Again, where no picture follows that would ask.
+	private void readLateWarnings() {
+		if (shaderViewManager.hasShaderSettled()) {
+			files.readWarnings(shaderViewListener::onLateWarnings);
+		}
 	}
 
 	@Override
@@ -1744,6 +1766,7 @@ public final class LibraryScreen implements ShaderScreen {
 		guard.none();
 		// Its code shows, with the error.
 		firstPicture = false;
+		shaderViewListener.onLateWarnings(List.of());
 	}
 
 	@Override
@@ -2283,6 +2306,11 @@ public final class LibraryScreen implements ShaderScreen {
 	@Contract(" -> new")
 	private ProjectFileManager.Listener createProjectFileListener() {
 		return new ProjectFileManager.Listener() {
+			@Override
+			public void onStands() {
+				readLateWarnings();
+			}
+
 			@Override
 			public void onControls(@Nullable ProjectPath shader,
 					@NonNull List<Control> controls,
