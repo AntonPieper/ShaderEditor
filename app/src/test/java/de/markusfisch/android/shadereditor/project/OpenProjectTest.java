@@ -885,6 +885,62 @@ public class OpenProjectTest {
 				new HashSet<>(Arrays.asList(root.list())));
 	}
 
+	// Memory runs out while a folder is copied, and what was
+	// made cannot be taken back either.
+	@Test
+	public void aCopyThatFailedTwiceIsNotToldAsMade()
+			throws IOException {
+		write("swirl/main.frag", SHADER);
+		DirectoryProjectFiles files = new DirectoryProjectFiles(root);
+		ProjectStore full = new ProjectStore() {
+			@Override
+			public Read read(ProjectPath path) {
+				return files.read(path);
+			}
+
+			@Override
+			public NewFolder newFolder(ProjectPath folder) {
+				NewFolder real = files.newFolder(folder);
+				return new NewFolder() {
+					@Override
+					public Change begin() {
+						return real.begin();
+					}
+
+					@Override
+					public ProjectPath at() {
+						return real.at();
+					}
+
+					@Override
+					public Change write(ProjectPath inside, Source source,
+							long modified) {
+						throw new OutOfMemoryError();
+					}
+
+					@Override
+					public Change createFolder(ProjectPath inside) {
+						return real.createFolder(inside);
+					}
+
+					@Override
+					public Change end() {
+						return real.end();
+					}
+
+					@Override
+					public Change undo() {
+						return new Refused(Refusal.FAILED, "stays");
+					}
+				};
+			}
+		};
+		String told = copyFolder(full, "swirl copy");
+		assertFalse(new File(root, "swirl copy").exists());
+		assertNotNull("told as copied", told);
+		assertTrue(told, told.contains("memory"));
+	}
+
 	private File note;
 
 	private Unzip.Unfinished note() {

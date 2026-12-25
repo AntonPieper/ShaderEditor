@@ -1289,7 +1289,7 @@
 	<string name="said_unprotected">der ungespeicherte Text von %1$s ist nicht gesichert: %2$s</string>
 	<string name="said_may_be_missing">vielleicht fehlt ungespeicherter Text: die Sicherungskopien lassen sich gerade nicht lesen</string>
 	<string name="said_not_recovered_now">der ungespeicherte Text lässt sich nicht wiederherstellen: er kann gerade nicht gelesen werden</string>
-	<string name="said_unstorable">in Zeile %1$s steht an Stelle %2$s ein Zeichen, das eine Datei nicht speichern kann</string>
+	<string name="said_unstorable">das %2$s. Zeichen in Zeile %1$s lässt sich nicht in einer Datei speichern</string>
 	<string name="said_not_a_text_file">%1$s ist keine Textdatei</string>
 	<string name="said_a_picture">%1$s ist ein Bild, kein Text</string>
 	<string name="said_too_large_here">%1$s ist für dieses Gerät zu groß</string>
@@ -1299,9 +1299,9 @@
 	<string name="said_not_read_says">%1$s ließ sich nicht lesen: %2$s</string>
 	<string name="said_cannot_be_read">sie lässt sich nicht lesen</string>
 	<string name="said_changed_again">die Datei wurde noch einmal geändert</string>
-	<string name="said_not_kept_first">der ungespeicherte Text lässt sich vorher nicht aufheben</string>
+	<string name="said_not_kept_first">der ungespeicherte Text lässt sich vorher nicht sichern</string>
 	<string name="said_not_recovered">der ungespeicherte Text von %1$s lässt sich nicht wiederherstellen: %2$s</string>
-	<string name="said_too_large_for_device">er ist für dieses Gerät zu groß</string>
+	<string name="said_too_large_for_device">das ist für dieses Gerät zu groß</string>
 	<string name="said_not_read_now">er lässt sich gerade nicht lesen</string>
 	<string name="said_header_damaged">der Kopf der Sicherungskopie ist beschädigt</string>
 	<string name="said_belongs_to">die Sicherungskopie gehört zu %1$s</string>

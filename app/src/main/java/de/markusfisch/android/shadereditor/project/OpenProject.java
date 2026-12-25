@@ -1639,8 +1639,8 @@ public final class OpenProject {
 				} catch (OutOfMemoryError e) {
 					problem = Said.of(Said.Kind.OUT_OF_MEMORY);
 				} catch (Exception e) {
-					problem = e.getMessage() != null
-							? Said.reason(e.getMessage()) : null;
+					problem = SafProjectFiles.said(e,
+							Said.of(Said.Kind.LOST_FOLDER));
 				}
 				Said result = problem;
 				anyMain.execute(() -> done.done(result));
@@ -1681,7 +1681,8 @@ public final class OpenProject {
 			} finally {
 				if (!whole && made.undo()
 						instanceof ProjectStore.Refused left) {
-					problem = Said.of(Said.Kind.ALSO, problem, left.said());
+					problem = problem == null ? left.said()
+							: Said.of(Said.Kind.ALSO, problem, left.said());
 				}
 				note.forget();
 			}
