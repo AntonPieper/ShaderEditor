@@ -33,14 +33,18 @@ final class CapturedFiles implements ProjectFiles {
 
 	// For the user; null when read found content.
 	static String problem(ProjectPath path, Read read) {
-		if (read instanceof Content) {
-			return null;
-		} else if (read == null) {
-			return NOT_FOUND + path;
+		return read instanceof Content ? null : said(path, read).english();
+	}
+
+	// As problem, for a screen. read is no content.
+	static Said said(ProjectPath path, Read read) {
+		if (read == null) {
+			return Said.of(Said.Kind.FILE_NOT_FOUND, path.toString());
 		}
-		return "Could not read " + path + (read instanceof Failed failed
-				? ": " + failed.reason()
-				: "");
+		return read instanceof Failed failed
+				? Said.of(Said.Kind.NOT_READ_SAYS, path.toString(),
+						failed.said())
+				: Said.of(Said.Kind.NOT_READ, path.toString());
 	}
 
 	@Override

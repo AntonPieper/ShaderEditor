@@ -22,7 +22,7 @@ public final class PictureStore implements FileTexts.Kept {
 
 	/** Why nothing may be written now, or null; checked before writing. */
 	interface Entry {
-		String enter();
+		Said enter();
 	}
 
 	private final File folder;
@@ -66,11 +66,11 @@ public final class PictureStore implements FileTexts.Kept {
 	}
 
 	/** Return why nothing may be written now, or null. */
-	String enter() {
+	Said enter() {
 		return entry != null
 				? entry.enter()
-				: follow() ? null : "the pictures of the folder have not " +
-						"followed a rename yet; try again";
+				: follow() ? null
+				: Said.of(Said.Kind.PICTURES_NOT_FOLLOWED);
 	}
 
 	/**

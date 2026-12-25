@@ -32,6 +32,14 @@ final class CameraSource implements UniformSource {
 	private UniformSources sources;
 	@Nullable
 	private CameraListener listener;
+	// The listener's texture has a picture, or it never will.
+	private boolean pictured;
+	private boolean failed;
+	// Paused, it runs until it gave a picture.
+	private boolean wanted;
+	// What was said of a camera that could not be had, while it holds.
+	@Nullable
+	private Said warning;
 
 	@Override
 	public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
@@ -62,25 +70,67 @@ final class CameraSource implements UniformSource {
 			reopen();
 		}
 		if (listener != null) {
-			if (listener.update() && sources.stands) {
-				listener.setResting(true);
+			if (listener.update()) {
+				pictured = true;
+				wanted = false;
+				if (sources.stands || sources.paused) {
+					listener.setResting(true);
+				}
 			}
-			open = listener.getOrientation(orientation, addent);
+			// Stays: a camera that rests gave the numbers of its picture.
+			open |= listener.getOrientation(orientation, addent);
 			seen |= open;
+			if (listener.takeOpened()) {
+				failed = false;
+				takeBackWarning();
+			}
 			Said failure = listener.takeFailure();
 			if (failure != null) {
+				failed = true;
+				// A picture that stands is not waited for, nor is the
+				// camera held for it.
+				wanted = false;
+				if (sources.paused) {
+					listener.setResting(true);
+				}
+				takeBackWarning();
 				sources.warn(failure);
+				warning = failure;
 			}
 		}
+	}
+
+	private void takeBackWarning() {
+		if (warning != null) {
+			sources.takeBack(warning);
+			warning = null;
+		}
+	}
+
+	// Under a pause: opens it for one picture, where it has none yet.
+	void awaitPicture() {
+		if (awaitable()) {
+			wanted = true;
+			rest();
+		}
+	}
+
+	boolean awaited() {
+		return wanted && awaitable();
+	}
+
+	private boolean awaitable() {
+		return listener != null && !pictured && !failed;
 	}
 
 	// A resting camera is closed. Its listener stays, and with it the
 	// answer to the permission question. Where the host draws on demand, it
 	// rests only once there is a picture to stand with.
 	void rest() {
+		wanted &= sources.paused;
 		if (listener != null) {
-			listener.setResting(
-					sources.paused || sources.stands && listener.update());
+			listener.setResting(!wanted && (sources.paused ||
+					sources.stands && listener.update()));
 		}
 	}
 
@@ -110,8 +160,10 @@ final class CameraSource implements UniformSource {
 		var listener = host.camera(texture.getId(), lensFacing,
 				renderWidth, renderHeight, sources.getDeviceRotation());
 		this.listener = listener;
+		pictured = false;
+		failed = false;
 		listener.setOnPicture(sources.onPicture);
-		listener.setResting(sources.paused);
+		listener.setResting(sources.paused && !wanted);
 		listener.register(owner, () -> {
 			if (!host.onPermissionNeeded(Manifest.permission.CAMERA,
 					listener::permissionGranted,
