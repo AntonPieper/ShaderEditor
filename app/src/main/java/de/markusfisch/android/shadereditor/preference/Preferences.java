@@ -25,6 +25,7 @@ public class Preferences {
 	public static final String SAVE_BATTERY = "save_battery";
 	public static final String SORT_BY_LAST_MODIFICATION = "sort_by_last_modification";
 	static final String EXPLORE_ORDER = "explore_order";
+	private static final String UNPACKED = "unpacked_zip";
 	public static final String RUN_MODE = "run_mode";
 	public static final String UPDATE_DELAY = "update_delay_ms";
 	// Project mode's one setting for both of the above: the delay after
@@ -661,5 +662,14 @@ public class Preferences {
 			case "bright" -> PictureLimit.BRIGHT;
 			default -> preset;
 		};
+	}
+
+	/** The ZIP last unpacked, so that no later process asks for it again. */
+	public void setUnpacked(@NonNull String id) {
+		preferences.edit().putString(UNPACKED, id).apply();
+	}
+
+	public boolean wasUnpacked(@NonNull String id) {
+		return id.equals(preferences.getString(UNPACKED, null));
 	}
 }

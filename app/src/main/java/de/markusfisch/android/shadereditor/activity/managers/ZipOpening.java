@@ -15,8 +15,10 @@ import androidx.lifecycle.LifecycleOwner;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.List;
+import java.util.UUID;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -53,6 +55,8 @@ final class ZipOpening {
 
 	private static final class Job {
 		private final Uri uri;
+		// Tells it from every other, over processes.
+		private final String id;
 		// Until its provider says it: from its address.
 		private String name;
 		private Unzip zip;
@@ -69,13 +73,16 @@ final class ZipOpening {
 		@Nullable
 		private Unzip.Result done;
 
-		private Job(@NonNull Uri uri, @NonNull String name) {
+		private Job(@NonNull Uri uri, @NonNull String name,
+				@NonNull String id) {
 			this.uri = uri;
+			this.id = id;
 			this.name = name;
 		}
 	}
 
 	private static final String URI = "uri";
+	private static final String ID = "id";
 	private static final String NAME = "name";
 	private static final String CHOOSER = "chooser";
 
@@ -112,10 +119,15 @@ final class ZipOpening {
 	/** Go on with what the screen before had, saved in state, if any. */
 	void restore(@Nullable Bundle state) {
 		if (state != null) {
-			saved = state.getBundle(CHOOSER);
 			Uri uri = BundleCompat.getParcelable(state, URI, Uri.class);
-			if (job == null && uri != null) {
-				start(uri, state.getString(NAME, ""));
+			String id = state.getString(ID, "");
+			// It may have been done after this was saved.
+			if (job == null && uri != null &&
+					!ShaderEditorApp.preferences.wasUnpacked(id)) {
+				start(uri, state.getString(NAME, ""), id);
+			}
+			if (job != null) {
+				saved = state.getBundle(CHOOSER);
 			}
 		}
 		// What is done while nobody looks waits: the state saved then has
@@ -136,6 +148,7 @@ final class ZipOpening {
 		Bundle state = new Bundle();
 		state.putParcelable(URI, job.uri);
 		state.putString(NAME, job.name);
+		state.putString(ID, job.id);
 		Bundle chosen = saved;
 		if (chooser != null) {
 			chosen = new Bundle();
@@ -186,12 +199,14 @@ final class ZipOpening {
 		String last = uri.getLastPathSegment();
 		start(uri, name != null && !name.trim().isEmpty() ? name
 				: last != null ? last.substring(last.lastIndexOf('/') + 1)
-				: activity.getString(R.string.nav_untitled));
+				: activity.getString(R.string.nav_untitled),
+				UUID.randomUUID().toString());
 		shown();
 	}
 
-	private void start(@NonNull Uri uri, @NonNull String name) {
-		Job started = new Job(uri, name);
+	private void start(@NonNull Uri uri, @NonNull String name,
+			@NonNull String id) {
+		Job started = new Job(uri, name, id);
 		Projects projects = this.projects;
 		job = started;
 		started.zip = projects.unzip(uri, name, activity.getString(
@@ -272,6 +287,7 @@ final class ZipOpening {
 						of.refused = result.problem();
 					} else {
 						of.done = result;
+						ShaderEditorApp.preferences.setUnpacked(of.id);
 						projects.discard(of.zip);
 					}
 					shown();

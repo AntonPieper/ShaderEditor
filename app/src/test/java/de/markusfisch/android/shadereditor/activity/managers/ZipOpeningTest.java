@@ -239,6 +239,26 @@ public class ZipOpeningTest {
 				: null;
 	}
 
+	@Test
+	public void aFinishedUnpackIsNotAskedForAgain() {
+		share(tide());
+		awaitChooser();
+		inChooser(R.id.chooser_use).performClick();
+		// Left before it is done: the state saved then has the ZIP.
+		screen.pause().stop();
+		android.os.Bundle state = new android.os.Bundle();
+		screen.saveInstanceState(state);
+		until("it is done", () -> job() != null &&
+				ReflectionHelpers.getField(job(), "done") != null);
+		screen.destroy();
+		ReflectionHelpers.setStaticField(ZipOpening.class, "job", null);
+		screen = screens.build(MainActivity.class).setup(state);
+		until("the library is known", () -> ReflectionHelpers.getField(
+				ReflectionHelpers.getField(drawer(), "zips"), "ready"));
+		assertNull(job());
+		assertNull(inChooser(R.id.chooser_use));
+	}
+
 	@After
 	public void forget() {
 		ReflectionHelpers.setStaticField(ZipOpening.class, "left", null);
