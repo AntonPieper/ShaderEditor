@@ -32,10 +32,6 @@ import de.markusfisch.android.shadereditor.R;
  * one, as at the keyboard, the sign stands alone.
  */
 public class BarSign extends LinearLayout {
-	// Sorted, as Android asks for it.
-	private static final int[] SET = {android.R.attr.src,
-			android.R.attr.text};
-
 	private final GradientDrawable tile = new GradientDrawable();
 	private final ImageView sign;
 	private final int stroke;
@@ -59,9 +55,12 @@ public class BarSign extends LinearLayout {
 		context.getTheme().resolveAttribute(androidx.appcompat.R.attr
 				.selectableItemBackgroundBorderless, touched, true);
 		setBackgroundResource(touched.resourceId);
-		TypedArray set = context.obtainStyledAttributes(attrs, SET);
-		Drawable picture = set.getDrawable(0);
-		CharSequence text = set.getText(1);
+		TypedArray set = context.obtainStyledAttributes(attrs,
+				R.styleable.BarSign);
+		Drawable picture = set.getDrawable(
+				R.styleable.BarSign_android_src);
+		CharSequence text = set.getText(
+				R.styleable.BarSign_android_text);
 		set.recycle();
 		boolean words = text != null;
 		tile.setCornerRadius((words ? 10 : 9) * dp);
