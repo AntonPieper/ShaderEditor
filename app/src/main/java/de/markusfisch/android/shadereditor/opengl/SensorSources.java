@@ -183,6 +183,7 @@ final class SensorSources {
 		public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
 			listener = new SensorListener(sources.sensors(), type,
 					SensorRegistry.SLOW, 1);
+			sources.reading(listener);
 			listener.setOnChange(sources::changed);
 			if (listener.register()) {
 				values = new float[1];

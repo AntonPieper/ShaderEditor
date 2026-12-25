@@ -36,9 +36,13 @@ final class UniformSources {
 	// The microphone, which rests then too, and while the picture is paused,
 	// as the camera does in both.
 	private final ArrayList<AbstractListener> listening = new ArrayList<>();
+	// Light, pressure and proximity, which wake a picture that rests.
+	private final ArrayList<AbstractListener> readings = new ArrayList<>();
 	// What rest() was told last, for what starts later.
 	boolean stands;
 	boolean paused;
+	// The host is out of sight: all that Android asks for readings rests.
+	boolean hidden;
 	// A camera has its first picture or failed: a frame shows it.
 	Runnable onPicture = () -> {
 	};
@@ -141,6 +145,17 @@ final class UniformSources {
 		}
 	}
 
+	void reading(@NonNull AbstractListener listener) {
+		readings.add(listener);
+	}
+
+	// GL thread, or while it is paused. Out of sight, no sensor, microphone
+	// or camera is registered; the values stay, the camera's picture too.
+	void setHidden(boolean hidden) {
+		this.hidden = hidden;
+		rest(stands, paused);
+	}
+
 	// GL thread. Where the host draws only on demand to save power, no
 	// motion sensor, microphone or camera is registered; while the picture
 	// is paused, no microphone and no camera. Motion goes on then, so that a
@@ -150,8 +165,9 @@ final class UniformSources {
 	void rest(boolean stands, boolean paused) {
 		this.stands = stands;
 		this.paused = paused;
-		rest(motion, stands);
-		rest(listening, stands || paused);
+		rest(motion, hidden || stands);
+		rest(listening, hidden || stands || paused);
+		rest(readings, hidden);
 		var camera = get(CameraSource.KEY);
 		if (camera != null) {
 			camera.rest();
@@ -273,6 +289,7 @@ final class UniformSources {
 		running.clear();
 		motion.clear();
 		listening.clear();
+		readings.clear();
 		byKey.clear();
 		warnings.clear();
 		warned = false;

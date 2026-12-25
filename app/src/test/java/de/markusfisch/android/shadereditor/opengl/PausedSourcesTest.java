@@ -110,7 +110,7 @@ public class PausedSourcesTest {
 	public void aContextLostUnderAPauseWithoutAKeptPictureOpensForOne() {
 		run(CAMERA);
 		pause(true);
-		engine.onContextLost();
+		engine.onHidden();
 		start();
 		engine.drawFrame();
 		assertEquals(1, open());
@@ -137,7 +137,7 @@ public class PausedSourcesTest {
 		device.texels.put(output, pixels);
 
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		start();
 		int from = device.draws.size();
 		engine.drawFrame();
@@ -172,7 +172,7 @@ public class PausedSourcesTest {
 		}
 		device.texels.put(output, pixels);
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		var drawn = engine.drawn("main.frag");
 
 		engine = new ShaderEngine(new Host(), device);
@@ -280,7 +280,7 @@ public class PausedSourcesTest {
 		run(CAMERA);
 		pause(true);
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		start();
 		engine.drawFrame();
 		int from = device.draws.size();
@@ -298,7 +298,7 @@ public class PausedSourcesTest {
 		engine.drawFrame();
 		pause(true);
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 3);
 		engine.drawFrame();
@@ -316,7 +316,7 @@ public class PausedSourcesTest {
 		engine.drawFrame();
 		pause(true);
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 3);
 		engine.drawFrame();
@@ -332,13 +332,59 @@ public class PausedSourcesTest {
 		assertEquals(1, open());
 	}
 
+	// Home and back while it plays, the context kept: the camera is closed
+	// meanwhile, and until it is open again the picture it gave last shows.
+	@Test
+	public void outOfSightTheCameraIsClosedAndItsPictureStays() {
+		run(CAMERA);
+		cameras.get(0).arrive();
+		engine.drawFrame();
+		for (int i = 0; i < 2; ++i) {
+			engine.keepState();
+			engine.onHidden();
+			assertEquals(0, open());
+			engine.onSurfaceChanged(8, 4);
+			assertEquals(0, open());
+			int from = device.draws.size();
+			engine.drawFrame();
+			assertEquals(1, open());
+			assertEquals(1, cameraDraws(from));
+		}
+		// The same one: its texture and its numbers stay.
+		assertEquals(1, cameras.size());
+		// Another size is another camera picture.
+		engine.onHidden();
+		engine.onSurfaceChanged(4, 8);
+		engine.drawFrame();
+		assertEquals(2, cameras.size());
+		assertEquals(1, open());
+	}
+
+	@Test
+	public void aPausedCameraStaysClosedOverHome() {
+		run(CAMERA);
+		cameras.get(0).arrive();
+		engine.drawFrame();
+		pause(true);
+		engine.keepState();
+		engine.onHidden();
+		engine.onSurfaceChanged(8, 4);
+		int from = device.draws.size();
+		engine.drawFrame();
+		assertEquals(0, open());
+		assertEquals(0, cameraDraws(from));
+		assertEquals(from + 1, device.draws.size());
+		pause(false);
+		assertEquals(1, open());
+	}
+
 	// The screen between them drew nothing.
 	@Test
 	public void twoQuickTurnsKeepThePicture() {
 		run(CAMERA);
 		pause(true);
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		var drawn = engine.drawn("main.frag");
 		engine = new ShaderEngine(new Host(), device);
 		engine.setPaused(true);
@@ -346,7 +392,7 @@ public class PausedSourcesTest {
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(4, 8);
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		assertNotNull(engine.drawn("main.frag"));
 	}
 
@@ -378,7 +424,7 @@ public class PausedSourcesTest {
 		engine.drawFrame();
 
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		start();
 		int from = device.draws.size();
 		engine.drawFrame();
@@ -491,7 +537,7 @@ public class PausedSourcesTest {
 
 	private void turn(Preparation shader) {
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		var drawn = engine.drawn("main.frag");
 		engine = new ShaderEngine(new Host(), device);
 		engine.onContextCreated(3);

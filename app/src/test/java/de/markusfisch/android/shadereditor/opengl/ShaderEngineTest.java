@@ -59,7 +59,8 @@ public class ShaderEngineTest {
 			"		time * float(frame); }");
 
 	// What the engine asked of the sensors, and when frames are due.
-	private final FakeSensors sensors = new FakeSensors(Sensor.TYPE_GRAVITY);
+	private final FakeSensors sensors = new FakeSensors(Sensor.TYPE_GRAVITY,
+			Sensor.TYPE_LIGHT);
 	private final List<Long> due = new ArrayList<>();
 	private final FakeGlDevice device = new FakeGlDevice() {
 		@Override
@@ -180,13 +181,31 @@ public class ShaderEngineTest {
 		engine.drawFrame();
 		assertEquals(List.of("on"), sensors.events);
 		// Away and back.
-		engine.onContextLost();
+		engine.onHidden();
 		assertEquals(List.of("on", "off"), sensors.events);
 		engine.onContextCreated(3);
 		engine.drawFrame();
 		assertEquals(List.of("on", "off", "on"), sensors.events);
 		run(TIME);
 		assertEquals(List.of("on", "off", "on", "off"), sensors.events);
+	}
+
+	// Those that wake a picture that rests, too.
+	@Test
+	public void theSensorsRestOutOfSightWhereTheContextStays() {
+		for (var shader : new String[]{GRAVITY, "uniform float light;\n" +
+				"void main() { gl_FragColor = vec4(light); }"}) {
+			run(shader);
+			sensors.events.clear();
+			for (int i = 0; i < 2; ++i) {
+				engine.onHidden();
+				assertEquals(List.of("off"), sensors.events);
+				engine.onSurfaceChanged(8, 4);
+				engine.drawFrame();
+				assertEquals(List.of("off", "on"), sensors.events);
+				sensors.events.clear();
+			}
+		}
 	}
 
 	@Test
@@ -608,7 +627,7 @@ public class ShaderEngineTest {
 		// Half floats that do not filter.
 		device.extensions = "GL_OES_texture_half_float " +
 				"GL_EXT_color_buffer_half_float";
-		engine.onContextLost();
+		engine.onHidden();
 		engine.onContextCreated(2);
 		runSim("#pragma se pass present=linear\n#pragma se output format=rgba16f", 2);
 		assertFalse(sampledFor(copies(() -> resize(16, 8)).get(0))

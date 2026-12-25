@@ -129,8 +129,9 @@ final class CameraSource implements UniformSource {
 	void rest() {
 		wanted &= sources.paused;
 		if (listener != null) {
-			listener.setResting(!wanted && (sources.paused ||
-					sources.stands && listener.update()));
+			// Hidden first: update() needs the context to be current.
+			listener.setResting(sources.hidden || !wanted &&
+					(sources.paused || sources.stands && listener.update()));
 		}
 	}
 

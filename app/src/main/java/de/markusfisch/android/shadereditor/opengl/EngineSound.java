@@ -27,6 +27,7 @@ final class EngineSound implements SoundTexture.Samples {
 	private boolean read;
 	private boolean stands;
 	private boolean sourcesPaused;
+	private boolean hidden;
 
 	// told and silenced are run on any thread: when problems() has news,
 	// and when it is silent other than by setAudible().
@@ -51,7 +52,19 @@ final class EngineSound implements SoundTexture.Samples {
 	synchronized void setRead(boolean read) {
 		this.read = read;
 		if (maker != null) {
-			maker.setRead(read);
+			maker.setRead(read && !hidden);
+		}
+	}
+
+	// Out of sight nobody reads it, and it is silent until the host says so
+	// again: it makes nothing, holds no sensor and stays at its sample.
+	void setHidden(boolean hidden) {
+		synchronized (this) {
+			this.hidden = hidden;
+			setRead(read);
+		}
+		if (hidden) {
+			silence();
 		}
 	}
 
@@ -91,7 +104,7 @@ final class EngineSound implements SoundTexture.Samples {
 					this::silence);
 			maker.player.setPlaying(!paused);
 			maker.setAudible(audible);
-			maker.setRead(read);
+			maker.setRead(read && !hidden);
 			maker.setRests(stands, sourcesPaused);
 		}
 		maker.offer(new SoundMaker.Offer(new PlanShader(new Preparation(
@@ -111,8 +124,7 @@ final class EngineSound implements SoundTexture.Samples {
 		}
 	}
 
-	// The context is gone, as when the app is out of sight: silent until
-	// the host says so again.
+	// The view and its context are gone: silent until the host says so again.
 	void lost() {
 		synchronized (this) {
 			end();
