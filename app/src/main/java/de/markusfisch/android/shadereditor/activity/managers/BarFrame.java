@@ -77,6 +77,9 @@ public final class BarFrame implements Frame {
 	@NonNull
 	private BarState state = BarState.NONE;
 
+	private static final long TYPING_RESTS_MS = 500;
+	private final Runnable readLater = this::readDescription;
+
 	public BarFrame(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editorFragment,
 			@NonNull ExtraKeysManager extraKeysManager,
@@ -200,7 +203,7 @@ public final class BarFrame implements Frame {
 	// Only while it is seen: a file that changes is read again.
 	private void describe() {
 		if (sheet.isOpen()) {
-			sheet.content().describe(this::refresh);
+			readDescription();
 		}
 	}
 
@@ -212,10 +215,21 @@ public final class BarFrame implements Frame {
 		}
 	}
 
+	private void readDescription() {
+		sheet.content().describe(this::refresh);
+	}
+
 	@Override
 	public void textChanged() {
 		extraKeysManager.tools().textChanged();
-		describe();
+		// Unseen, once the typing rests: the line has its place when the
+		// sheet opens.
+		statusbar.removeCallbacks(readLater);
+		if (sheet.isOpen()) {
+			readDescription();
+		} else {
+			statusbar.postDelayed(readLater, TYPING_RESTS_MS);
+		}
 	}
 
 	/** Return what holds the list of all shaders. */
@@ -233,6 +247,15 @@ public final class BarFrame implements Frame {
 	public void overCode(@NonNull Runnable shows) {
 		fullScreen.end();
 		shows.run();
+	}
+
+	/** Close the open sheet. */
+	public void closeSheet() {
+		sheet.close();
+	}
+
+	public boolean isSheetOpen() {
+		return sheet.isOpen();
 	}
 
 	@Override
@@ -313,6 +336,10 @@ public final class BarFrame implements Frame {
 			shown = id;
 			extraKeysManager.tools().textChanged();
 			sheet.content().readSeen(sheet::atRest);
+			// Before the sheet opens, so that nothing on it moves then.
+			// Another file's line goes at once.
+			refresh();
+			readDescription();
 		}
 		showState();
 	}

@@ -9,6 +9,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.markdown.MarkdownSyntax;
 import de.markusfisch.android.shadereditor.markdown.Traced;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.tree.RawLine;
 
 /**
@@ -144,10 +145,13 @@ public final class DocComment {
 		return words.toString();
 	}
 
-	/** The blocks of a doc comment shown as a page of its own. */
-	public static List<MarkdownRender.Block> blocks(String comment) {
+	/**
+	 * The blocks of a doc comment in file shown as a page of its own.
+	 */
+	public static List<MarkdownRender.Block> blocks(String comment,
+			ProjectPath file) {
 		return MarkdownRender.blocks(markdown(comment, "`", "`: ",
-				"\u2192 "));
+				"\u2192 "), file);
 	}
 
 	/**

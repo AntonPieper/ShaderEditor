@@ -510,7 +510,9 @@ public final class LibraryScreen implements ShaderScreen {
 
 			@Override
 			public void openLinked(@NonNull ProjectPath path) {
-				openFromSheet(path);
+				if (open instanceof ProjectFile file && files != null) {
+					openLink(file, files.key(), path, null);
+				}
 			}
 		});
 		share = new LibraryShare(activity, holds, navigationManager,
@@ -2917,17 +2919,7 @@ public final class LibraryScreen implements ShaderScreen {
 						from.putBoolean(PAGE_SINGLE, file.isSingle());
 						from.putParcelable(PAGE_STATE,
 								editorFragment.pageState());
-						if (FileKind.hint(path.toString(), null) ==
-								FileKind.PICTURE) {
-							drawer.showImage(path);
-						} else if (!file.isSingle()) {
-							drawer.enterFolder(key, file.getProject().files(),
-									path, () -> open == file,
-									() -> openFile(key, path, false, from,
-											null));
-						} else {
-							openFile(key, path, true, from, null);
-						}
+						openLink(file, key, path, from);
 					}
 
 					@Override
@@ -2937,20 +2929,18 @@ public final class LibraryScreen implements ShaderScreen {
 				}));
 	}
 
-	// A link of the open file's description, followed as one on its page.
-	private void openFromSheet(@NonNull ProjectPath path) {
-		if (!(open instanceof ProjectFile file) || files == null) {
-			return;
-		}
-		String key = files.key();
+	// A link of the open file, in its page or its description; from: what
+	// leads back to the page.
+	private void openLink(@NonNull ProjectFile file, @NonNull String key,
+			@NonNull ProjectPath path, @Nullable Bundle from) {
 		if (FileKind.hint(path.toString(), null) == FileKind.PICTURE) {
 			drawer.showImage(path);
 		} else if (!file.isSingle()) {
 			drawer.enterFolder(key, file.getProject().files(), path,
 					() -> open == file,
-					() -> openFile(key, path, false, null, null));
+					() -> openFile(key, path, false, from, null));
 		} else {
-			openFile(key, path, true, null, null);
+			openFile(key, path, true, from, null);
 		}
 	}
 

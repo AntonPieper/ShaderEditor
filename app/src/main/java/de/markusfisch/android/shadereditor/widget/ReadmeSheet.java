@@ -121,6 +121,14 @@ public final class ReadmeSheet {
 		load(content);
 	}
 
+	/** Let the name on top go on over a second line. */
+	public void wrapName() {
+		FileNameView name = dialog.findViewById(R.id.readme_name);
+		name.setMaxLines(2);
+		// Parted before its ending, not inside a word.
+		name.setTwoLines(true);
+	}
+
 	/** Show content in place of what it shows. */
 	public void load(@NonNull MarkdownView.Source content) {
 		page.load(content, file, leaving, open);

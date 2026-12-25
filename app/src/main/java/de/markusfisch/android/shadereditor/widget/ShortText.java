@@ -52,6 +52,13 @@ public class ShortText extends AppCompatTextView {
 	}
 
 	@Override
+	public CharSequence getAccessibilityClassName() {
+		return isClickable()
+				? android.widget.Button.class.getName()
+				: super.getAccessibilityClassName();
+	}
+
+	@Override
 	protected void onMeasure(int widthSpec, int heightSpec) {
 		int width = MeasureSpec.getSize(widthSpec) -
 				getCompoundPaddingLeft() - getCompoundPaddingRight();
@@ -86,6 +93,8 @@ public class ShortText extends AppCompatTextView {
 		boolean opens = more || cut;
 		setOnClickListener(opens ? open : null);
 		setClickable(opens);
+		// Up to Android 7 what is clickable takes no focus by itself.
+		setFocusable(opens);
 		setMinHeight(opens
 				? Math.round(48 * getResources().getDisplayMetrics().density)
 				: 0);

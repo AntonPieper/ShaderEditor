@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.os.Bundle;
 import android.os.Looper;
 import android.view.View;
 import android.widget.TextView;
@@ -48,6 +49,7 @@ import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.MarkdownView;
 
 // What the sheet of the bar says of the open file, and the sheet with all.
 @RunWith(RobolectricTestRunner.class)
@@ -73,6 +75,8 @@ public class DescriptionSheetTest {
 		write(folder, "word.frag", "/// Waves\n\n" + CODE);
 		write(folder, "long.frag", "#version 100\n" + LONG + "///\n" +
 				"/// more line\n".repeat(200) + "\n" + CODE);
+		write(folder, "link.frag",
+				"/// See [one word](word.frag).\n\n" + CODE);
 		write(folder, "rtl.frag", "/// " + "\u05d2\u05dc\u05d9\u05dd "
 				.repeat(60) + "\n\n" + CODE);
 		write(folder, "Rain/main.frag", CODE);
@@ -111,6 +115,7 @@ public class DescriptionSheetTest {
 		button().performClick();
 		settle();
 		assertFalse(sheet().isShowing());
+		assertFalse("the page still covers the code", bar().isOpen());
 		CodeView code = editor().findableCode();
 		assertEquals(1, code.getDocument().text().lineOf(
 				code.getDocument().selection().head()));
@@ -156,6 +161,68 @@ public class DescriptionSheetTest {
 				.widget.FileNameView) sheet().findViewById(R.id.readme_name))
 				.getName());
 		assertEquals(3, page().getAdapter().getItemCount());
+		button().performClick();
+		settle();
+		ProjectFileManager files = field(field(screen.get(), "screen"),
+				"files");
+		Screens.until("the README as text", () -> "Rain/README.md".equals(
+				files.file().getPath().toString()));
+		settle();
+		assertFalse("the page still covers the text", bar().isOpen());
+	}
+
+	@Test
+	public void aLinkInACommentOpensTheFile() {
+		openSheetOf("link.frag");
+		about().performClick();
+		settle();
+		// As a tap on the link does.
+		MarkdownView.Files files = field(page(), "files");
+		files.open("word.frag");
+		settle();
+		ProjectFileManager shown = field(field(screen.get(), "screen"),
+				"files");
+		Screens.until("the linked file", () -> "word.frag".equals(
+				shown.file().getPath().toString()));
+		settle();
+		assertFalse(bar().isOpen());
+	}
+
+	@Test
+	public void theLineIsThereBeforeThePageOpens() {
+		ProjectFileManager files = field(field(screen.get(), "screen"),
+				"files");
+		openFile(files.key(), "word.frag");
+		assertEquals(View.VISIBLE, about().getVisibility());
+		openFile(files.key(), "none.frag");
+		assertEquals(View.GONE, about().getVisibility());
+		// Typed with the page closed, once the typing rests.
+		editor().findableCode().getDocument().replace(0, 0,
+				Text.of("/// Typed.\n\n"));
+		settle();
+		assertEquals("Typed.", shown());
+	}
+
+	@Test
+	public void theLineIsAButtonForKeysToo() {
+		openSheetOf("Rain/main.frag");
+		assertTrue(about().isFocusable());
+		assertEquals(android.widget.Button.class.getName(),
+				about().getAccessibilityClassName());
+	}
+
+	@Test
+	public void noSheetComesAfterTheProcessEnded() {
+		openSheetOf("long.frag");
+		about().performClick();
+		settle();
+		Bundle state = new Bundle();
+		screen.pause().stop().saveInstanceState(state).destroy();
+		screen = screens.build(MainActivity.class).setup(state);
+		Screens.awaitFirstFile(screen);
+		settle();
+		openSheetOf("word.frag");
+		assertFalse(sheet() != null && sheet().isShowing());
 	}
 
 	@Test
@@ -249,14 +316,22 @@ public class DescriptionSheetTest {
 	}
 
 	private void openSheetOf(String key, String name) {
+		openFile(key, name);
+		screen.get().findViewById(R.id.bar_names).performClick();
+		settle();
+	}
+
+	private ShaderSheet bar() {
+		return field(field(screen.get(), "frame"), "sheet");
+	}
+
+	private void openFile(String key, String name) {
 		ProjectFileManager files = field(field(screen.get(), "screen"),
 				"files");
 		ProjectPath path = ProjectPath.parse(name).value();
 		files.open(key, path, false);
 		Screens.until("the file opened", () -> key.equals(files.key()) &&
 				path.equals(files.file().getPath()));
-		settle();
-		screen.get().findViewById(R.id.bar_names).performClick();
 		settle();
 	}
 

@@ -296,13 +296,9 @@ public final class Readme {
 		return entries;
 	}
 
-	/**
-	 * The first paragraph of text, a folder's README, before its first
-	 * list or heading below the title, as plain text without its
-	 * pictures; null when there is none. Code, quotes, HTML and tables
-	 * are no paragraph.
-	 */
-	public static String intro(String text) {
+	// text as its intro is read: without pictures, underlined headings
+	// as others.
+	static String clean(String text) {
 		// A byte order mark is not text, nor is half a character at the
 		// end of what was read.
 		Matcher heading = UNDERLINED.matcher(PICTURE.matcher(
@@ -314,8 +310,18 @@ public final class Readme {
 					: "## ");
 		}
 		heading.appendTail(sb);
+		return sb.toString();
+	}
+
+	/**
+	 * The first paragraph of text, a folder's README, before its first
+	 * list or heading below the title, as plain text without its
+	 * pictures; null when there is none. Code, quotes, HTML and tables
+	 * are no paragraph.
+	 */
+	public static String intro(String text) {
 		for (MarkdownRender.Block block :
-				MarkdownRender.blocks(sb.toString(), null)) {
+				MarkdownRender.blocks(clean(text), null)) {
 			if (block.kind() == MarkdownRender.Kind.ITEM ||
 					block.kind() == MarkdownRender.Kind.HEADING &&
 							block.level() > 1) {

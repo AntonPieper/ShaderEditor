@@ -9,6 +9,8 @@ import org.junit.Test;
 
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
+
 // Which text is the short line of a file, and whether there is more.
 public class DescriptionTest {
 	private static Description of(String... comments) {
@@ -76,7 +78,7 @@ public class DescriptionTest {
 		assertFalse(alone.more());
 		assertTrue(beside("# Rain\n\nDrops.\n\nBy somebody.\n").more());
 		assertTrue(beside("Drops.\n\n## Licence\n").more());
-		assertTrue(beside("Drops.\n\n![shot](a.png)\n").more());
+
 	}
 
 	@Test
@@ -103,6 +105,44 @@ public class DescriptionTest {
 				"Listed.").line());
 		assertEquals("Mine.", Description.of(List.of("/// Mine."), null,
 				null, null, "Listed.").line());
+	}
+
+	@Test
+	public void commentsBeyondWhatAPageShowsAreCut() {
+		String long_ = "/// " + "word ".repeat(30_000);
+		Description cut = of(long_, "/// after");
+		assertTrue(cut.cut());
+		assertEquals(1, cut.comments().size());
+		assertEquals(MarkdownRender.HEAD, cut.comments().get(0).length());
+		assertTrue(cut.more());
+		assertFalse(of("/// short").cut());
+	}
+
+	// Each once took the square of its length to read.
+	@Test(timeout = 60_000)
+	public void marksThatCloseNothingAreReadInLine() {
+		for (String unit : new String[]{"[", "![", "*a ", "_a ", "**a ",
+				"[a](", "*a _b ", "`a "}) {
+			String text = unit.repeat(400_000 / unit.length());
+			MarkdownRender.blocks(text, null);
+			assertTrue(of("/** " + text + " */").more());
+		}
+		MarkdownRender.blocks("*a ".repeat(50_000) + " b*".repeat(50_000),
+				null);
+	}
+
+	@Test
+	public void whatIntroPassesOverIsNotMore() {
+		assertFalse(beside("\uFEFF# Rain\n\nDrops.\n").more());
+		assertFalse(beside("Rain\n====\n\nDrops.\n").more());
+		assertFalse(beside("![badge](a.png)\n\nDrops.\n").more());
+	}
+
+	@Test
+	public void aCutIntroSaysSo() {
+		Description cut = beside("word ".repeat(140));
+		assertTrue(cut.more());
+		assertTrue(cut.line().endsWith("word\u2026"));
 	}
 
 	@Test

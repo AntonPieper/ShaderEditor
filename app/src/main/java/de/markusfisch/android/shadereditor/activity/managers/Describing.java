@@ -22,6 +22,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
+import de.markusfisch.android.shadereditor.markdown.Traced;
 import de.markusfisch.android.shadereditor.navigation.Description;
 import de.markusfisch.android.shadereditor.navigation.Readme;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
@@ -53,13 +54,6 @@ final class Describing {
 		void openLinked(@NonNull ProjectPath path);
 	}
 
-	/** What the sheet does outside of itself. */
-	interface Code {
-		void overCode(@NonNull Runnable shows);
-
-		void goToLine(int line);
-	}
-
 	// What was read: line is that of the first comment, from 1.
 	private record Read(Object id, Description description, int line) {
 	}
@@ -67,6 +61,7 @@ final class Describing {
 	private static final String TITLE = "title";
 	private static final String README = "readme";
 	private static final String SHEET = "sheet";
+	private static final String FILE = "file";
 
 	private static final ExecutorService READING =
 			Executors.newSingleThreadExecutor();
@@ -75,7 +70,7 @@ final class Describing {
 	private final AppCompatActivity activity;
 	private final Host host;
 	@Nullable
-	private Code code;
+	private OpenShader.Actions actions;
 	@Nullable
 	private Read read;
 	private int asked;
@@ -93,8 +88,8 @@ final class Describing {
 		this.host = host;
 	}
 
-	void setCode(@NonNull Code code) {
-		this.code = code;
+	void setActions(@NonNull OpenShader.Actions actions) {
+		this.actions = actions;
 	}
 
 	/** What the open file says of itself, as last read; else null. */
@@ -113,6 +108,11 @@ final class Describing {
 		if (of == null) {
 			return;
 		}
+		// What showed is of one file and never comes at another.
+		if (pending != null &&
+				!of.id().toString().equals(pending.getString(FILE))) {
+			pending = null;
+		}
 		ProjectFile file = of.file();
 		ProjectPath path = file.getPath();
 		Document document = file.getProject().document(path);
@@ -122,10 +122,11 @@ final class Describing {
 		}
 		Text text = document.text();
 		ProjectStore files = file.getProject().files();
+		ProjectFiles edited = file.getProject().edited();
 		boolean main = !file.isSingle() &&
 				path.getFileName().equals("main.frag");
 		READING.execute(() -> {
-			Read next = readAll(of, text, files, path, main);
+			Read next = readAll(of, text, files, edited, path, main);
 			this.main.post(() -> {
 				if (ask != asked || activity.isDestroyed()) {
 					return;
@@ -141,7 +142,7 @@ final class Describing {
 	}
 
 	private static Read readAll(Of of, Text text, ProjectStore files,
-			ProjectPath path, boolean main) {
+			ProjectFiles edited, ProjectPath path, boolean main) {
 		String source = text.toString();
 		List<String> comments = new ArrayList<>();
 		int line = 0;
@@ -159,19 +160,21 @@ final class Describing {
 			List<String> readmes = readmes(files, folder);
 			if (!readmes.isEmpty()) {
 				readme = readmes.get(0);
-				said = head(files, folder, readme);
+				said = head(files, edited, folder, readme);
 			}
 		}
 		return new Read(of.id(), Description.of(comments,
 				said != null ? readme : null, said,
-				main && of.example() ? ownLine(files, folder) : null,
+				main && of.example()
+						? ownLine(files, edited, folder) : null,
 				of.listed()), line);
 	}
 
 	// The line the README beside an example's folder gives it in the
 	// reader's language.
 	@Nullable
-	private static String ownLine(ProjectStore files, String folder) {
+	private static String ownLine(ProjectStore files, ProjectFiles edited,
+			String folder) {
 		int slash = folder.lastIndexOf('/');
 		if (slash < 0) {
 			return null;
@@ -182,7 +185,7 @@ final class Describing {
 		if (readmes.isEmpty() || Readme.isPlain(readmes.get(0))) {
 			return null;
 		}
-		String text = head(files, parent, readmes.get(0));
+		String text = head(files, edited, parent, readmes.get(0));
 		if (text != null) {
 			for (Readme.Linked entry : Readme.linked(text, Set.of(name))) {
 				return entry.line();
@@ -205,14 +208,23 @@ final class Describing {
 	}
 
 	@Nullable
-	private static String head(ProjectStore files, String folder,
-			String name) {
-		byte[] bytes = files.head(ProjectPath.of(folder.isEmpty()
+	private static String head(ProjectStore files, ProjectFiles edited,
+			String folder, String name) {
+		byte[] bytes = start(files, edited, ProjectPath.of(folder.isEmpty()
 				? name
 				: folder + "/" + name), Readme.HEAD);
 		return bytes != null
 				? new String(bytes, StandardCharsets.UTF_8)
 				: null;
+	}
+
+	// The first bytes of the file as the editor has it; of one too large
+	// for that, as stored.
+	@Nullable
+	private static byte[] start(ProjectStore files, ProjectFiles edited,
+			ProjectPath path, int count) {
+		byte[] head = edited.head(path, count);
+		return head != null ? head : files.head(path, count);
 	}
 
 	/** Show all of what the open file says, title on top. */
@@ -246,19 +258,27 @@ final class Describing {
 						: null,
 				beside, content(of, description, beside, readme),
 				files(of, description), () -> {
-			if (code == null) {
-				return;
-			}
 			int line = read != null ? read.line() : 0;
-			code.overCode(() -> {
+			leave(() -> {
 				if (readme) {
 					host.openLinked(beside);
-				} else {
-					code.goToLine(line);
+				} else if (actions != null) {
+					actions.goToLine(line);
 				}
 			});
 		});
+		if (!readme) {
+			sheet.wrapName();
+		}
 		sheet.show();
+	}
+
+	// The sheet of the bar makes way for what shows next.
+	private void leave(Runnable shows) {
+		if (actions != null) {
+			actions.closeSheet();
+			actions.overCode(shows);
+		}
 	}
 
 	private static ProjectPath beside(ProjectPath file, String name) {
@@ -271,11 +291,15 @@ final class Describing {
 			ProjectPath file, boolean readme) {
 		if (readme) {
 			ProjectStore files = of.file().getProject().files();
-			Document document = of.file().getProject().document(file);
-			Text unsaved = document != null ? document.text() : null;
-			return () -> MarkdownRender.read(unsaved != null
-					? unsaved.toString().getBytes(StandardCharsets.UTF_8)
-					: bytes(files, file, MarkdownRender.HEAD + 1), file);
+			ProjectFiles edited = of.file().getProject().edited();
+			return () -> {
+				byte[] bytes = start(files, edited, file,
+						MarkdownRender.HEAD + 1);
+				if (bytes == null) {
+					throw new IOException(file.toString());
+				}
+				return MarkdownRender.read(bytes, file);
+			};
 		}
 		String link = description.readme() != null
 				? "[" + activity.getString(R.string.nav_read_readme) + "](" +
@@ -284,25 +308,21 @@ final class Describing {
 		return () -> {
 			List<MarkdownRender.Block> blocks = new ArrayList<>();
 			for (String comment : description.comments()) {
-				blocks.addAll(DocComment.blocks(comment));
+				blocks.addAll(DocComment.blocks(comment, file));
 			}
 			if (description.comments().isEmpty()) {
-				blocks.addAll(MarkdownRender.blocks(description.line(), null));
+				// The sentence of a list is no Markdown.
+				String line = description.line();
+				blocks.add(new MarkdownRender.Block(
+						MarkdownRender.Kind.PARAGRAPH, 0, "",
+						new MarkdownRender.Text(line, new ArrayList<>(),
+								Traced.of(line)), null, null));
 			}
 			if (link != null) {
 				blocks.addAll(MarkdownRender.blocks(link, file));
 			}
-			return new MarkdownRender.Page(blocks, false);
+			return new MarkdownRender.Page(blocks, description.cut());
 		};
-	}
-
-	private static byte[] bytes(ProjectStore files, ProjectPath path,
-			int limit) throws IOException {
-		byte[] head = files.head(path, limit);
-		if (head == null) {
-			throw new IOException(path.toString());
-		}
-		return head;
 	}
 
 	private MarkdownView.Files files(Of of, Description description) {
@@ -326,8 +346,8 @@ final class Describing {
 						at.equals(beside(of.file().getPath(),
 								description.readme()))) {
 					showSheet(true);
-				} else if (code != null) {
-					code.overCode(() -> host.openLinked(at));
+				} else {
+					leave(() -> host.openLinked(at));
 				}
 			}
 		};
@@ -361,6 +381,8 @@ final class Describing {
 		}
 		Bundle all = new Bundle();
 		all.putString(TITLE, title);
+		Of of = host.described();
+		all.putString(FILE, of != null ? of.id().toString() : null);
 		all.putBoolean(README, onReadme);
 		all.putBundle(SHEET, state);
 		return all;
@@ -372,10 +394,15 @@ final class Describing {
 
 	private void showPending() {
 		Bundle state = pending;
-		if (state == null || about() == null) {
+		if (state == null) {
 			return;
 		}
 		pending = null;
+		// Only over the page it showed over, which a turn keeps open and
+		// the end of the process does not.
+		if (about() == null || actions == null || !actions.isSheetOpen()) {
+			return;
+		}
 		title = Objects.requireNonNull(state.getString(TITLE));
 		showSheet(state.getBoolean(README));
 		Bundle shown = state.getBundle(SHEET);

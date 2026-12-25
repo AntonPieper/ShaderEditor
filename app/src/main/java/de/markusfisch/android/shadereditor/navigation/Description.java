@@ -1,8 +1,10 @@
 package de.markusfisch.android.shadereditor.navigation;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.syntax.DocComment;
 
 /**
@@ -14,12 +16,17 @@ import de.markusfisch.android.shadereditor.syntax.DocComment;
  * @param line     the short line, plain; empty where only more can be said
  * @param more     whether there is more than the line, however long it is
  * @param comments the file's free doc comments, as they stand
+ * @param cut      whether there are more or longer ones
  * @param readme   the name of the README beside main.frag, or null
  */
 public record Description(String line, boolean more, List<String> comments,
-		String readme) {
+		boolean cut, String readme) {
 	// The most of a paragraph that can show in three lines.
 	private static final int MOST = 500;
+	// Some file, so that a link to one is told as one.
+	private static final ProjectPath BESIDE = ProjectPath.of("a/b/c.frag");
+	// How much of a comment the line is looked for in.
+	private static final int LOOKED = 4096;
 
 	public Description {
 		comments = List.copyOf(comments);
@@ -35,25 +42,57 @@ public record Description(String line, boolean more, List<String> comments,
 	 */
 	public static Description of(List<String> comments, String readme,
 			String text, String own, String listed) {
+		List<String> kept = new ArrayList<>();
+		int room = MarkdownRender.HEAD;
+		boolean cut = false;
+		for (String comment : comments) {
+			cut = comment.length() > room;
+			if (room > 0) {
+				kept.add(cut ? head(comment, room) : comment);
+			}
+			room -= comment.length();
+			if (cut) {
+				break;
+			}
+		}
+		comments = kept;
 		if (isSaid(own)) {
 			return new Description(cut(own), !comments.isEmpty(), comments,
-					null);
+					cut, null);
 		}
 		if (!comments.isEmpty()) {
-			return ofComments(comments, readme);
+			return ofComments(comments, cut, readme);
 		}
 		String intro = text != null ? Readme.intro(text) : null;
 		if (intro != null) {
-			return new Description(intro, hasBesides(text, intro), comments,
-					readme);
+			// What is as long as an intro gets was cut there.
+			boolean longer = intro.length() >= MOST;
+			return new Description(longer ? cutShort(intro) : intro,
+					longer || hasBesides(text, intro), comments, cut, readme);
 		}
 		return isSaid(listed)
-				? new Description(cut(listed), false, comments, null)
+				? new Description(cut(listed), false, comments, cut, null)
 				: null;
+	}
+
+	// The start of text, to the end of a line where there is one.
+	private static String head(String text, int most) {
+		int end = text.lastIndexOf('\n', most);
+		end = end > 0 ? end : Character.isHighSurrogate(text.charAt(most - 1))
+				? most - 1 : most;
+		return text.substring(0, end);
 	}
 
 	private static boolean isSaid(String line) {
 		return line != null && !line.trim().isEmpty();
+	}
+
+	// A line that was cut where it is, to end after a word.
+	private static String cutShort(String line) {
+		int space = line.lastIndexOf(' ');
+		int end = space > line.length() - 20 ? space : line.length();
+		end -= Character.isHighSurrogate(line.charAt(end - 1)) ? 1 : 0;
+		return line.substring(0, end) + "\u2026";
 	}
 
 	private static String cut(String line) {
@@ -72,19 +111,33 @@ public record Description(String line, boolean more, List<String> comments,
 	// one. Its title is not more than the line: the sheet shows it, and
 	// nothing else says more.
 	private static Description ofComments(List<String> comments,
-			String readme) {
-		List<MarkdownRender.Block> blocks = DocComment.blocks(comments.get(0));
+			boolean cut, String readme) {
+		String first = comments.get(0);
+		boolean longer = first.length() > LOOKED;
+		List<MarkdownRender.Block> blocks = DocComment.blocks(
+				longer ? head(first, LOOKED) : first, BESIDE);
 		int lead = lead(blocks);
 		String line = lead < 0
 				? ""
 				: Readme.words(blocks.get(lead).text());
 		boolean more = readme != null || comments.size() > 1 || lead < 0 ||
-				line.length() > MOST;
+				longer || cut || line.length() > MOST ||
+				// The line is plain: its link is followed in the sheet.
+				lead >= 0 && hasLink(blocks.get(lead));
 		for (int i = 0; !more && i < blocks.size(); ++i) {
 			more = i != lead && blocks.get(i).kind() !=
 					MarkdownRender.Kind.HEADING;
 		}
-		return new Description(cut(line), more, comments, readme);
+		return new Description(cut(line), more, comments, cut, readme);
+	}
+
+	private static boolean hasLink(MarkdownRender.Block block) {
+		for (MarkdownRender.Mark mark : block.text().marks()) {
+			if (mark.style() == MarkdownRender.Style.LINK) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// The first paragraph, else the first other words but code, else the
@@ -116,7 +169,7 @@ public record Description(String line, boolean more, List<String> comments,
 	private static boolean hasBesides(String text, String intro) {
 		boolean taken = false;
 		for (MarkdownRender.Block block :
-				MarkdownRender.blocks(text, null)) {
+				MarkdownRender.blocks(Readme.clean(text), null)) {
 			if (!taken && block.kind() == MarkdownRender.Kind.PARAGRAPH &&
 					Readme.words(block.text()).startsWith(intro)) {
 				taken = true;
