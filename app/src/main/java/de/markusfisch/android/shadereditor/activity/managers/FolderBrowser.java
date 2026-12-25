@@ -18,14 +18,11 @@ import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
@@ -136,9 +133,6 @@ final class FolderBrowser {
 	// What the lists are part of in the open sheet, or null.
 	@Nullable
 	private final SheetPage page;
-	// What stands under the header and moves as that grows: the lists, or
-	// the frame around them that reads them again when pulled down.
-	private final View below;
 	// The images of the folder shown, read small for its rows.
 	private final ImageFaces imageFaces;
 	private final LruCache<NavigationAdapter.Decoded, Bitmap> bitmaps =
@@ -211,14 +205,11 @@ final class FolderBrowser {
 		subtitle = view.findViewById(R.id.navigation_subtitle);
 		lineAction = view.findViewById(R.id.navigation_line_action);
 		lists = view.findViewById(R.id.navigation_lists);
-		below = lists.getParent() instanceof SwipeRefreshLayout frame
-				? frame
-				: lists;
 		page = view instanceof SheetPage sheet ? sheet : null;
 		list = initList(R.id.navigation_list);
 		nextList = initList(R.id.navigation_list_next);
-		search = view.findViewById(R.id.navigation_search) != null
-				? new GoToFile(view, holds, handler, this)
+		search = page != null
+				? new GoToFile(page, holds, handler, this)
 				: null;
 	}
 
@@ -630,10 +621,10 @@ final class FolderBrowser {
 		list.animate().cancel();
 		nextList.animate().cancel();
 		// Where it shows now, also amid the last slide.
-		int stood = below.getTop() + Math.round(below.getTranslationY());
+		int stood = lists.getTop() + Math.round(lists.getTranslationY());
 		if (header != null) {
-			below.animate().cancel();
-			below.setTranslationY(0);
+			lists.animate().cancel();
+			lists.setTranslationY(0);
 			cut();
 		}
 		list.setTranslationX(0);
@@ -718,16 +709,16 @@ final class FolderBrowser {
 	// takes from it comes with the slide: what is under the header goes from
 	// where it stood, and the header is cut there.
 	private void grow(int from) {
-		OneShotPreDrawListener.add(below, () -> {
-			below.setTranslationY(from - below.getTop());
-			below.animate().translationY(0).setDuration(SLIDE_MILLIS)
+		OneShotPreDrawListener.add(lists, () -> {
+			lists.setTranslationY(from - lists.getTop());
+			lists.animate().translationY(0).setDuration(SLIDE_MILLIS)
 					.setUpdateListener(at -> cut());
 			cut();
 		});
 	}
 
 	private void cut() {
-		int by = Math.round(below.getTranslationY());
+		int by = Math.round(lists.getTranslationY());
 		hairline.setTranslationY(by);
 		header.setClipBounds(by < 0
 				? new Rect(0, 0, header.getWidth(), header.getHeight() + by)

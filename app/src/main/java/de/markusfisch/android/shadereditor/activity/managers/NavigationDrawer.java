@@ -97,7 +97,7 @@ import de.markusfisch.android.shadereditor.widget.ReadmeSheet;
 /**
  * The list of all shaders as one column of levels, with what its rows and
  * folders do. It shows what a source lists and hands taps back to that
- * source. {@link DrawerPanel} holds it on the screen.
+ * source. {@link PagePanel} holds it on the screen.
  */
 public class NavigationDrawer implements ShaderList {
 	public interface Host extends ImageSheets.Editor {
@@ -188,7 +188,7 @@ public class NavigationDrawer implements ShaderList {
 
 	private final AppCompatActivity activity;
 	private final Host host;
-	private final ListHolder panel;
+	private final PagePanel panel;
 	private final FolderBrowser browser;
 	@Nullable
 	private final GitDrawer git;
@@ -288,7 +288,7 @@ public class NavigationDrawer implements ShaderList {
 	private Bundle following;
 
 	public NavigationDrawer(@NonNull AppCompatActivity activity,
-			@NonNull ProjectHolds holds, @NonNull ListHolder panel,
+			@NonNull ProjectHolds holds, @NonNull PagePanel panel,
 			@NonNull Host host) {
 		this.activity = activity;
 		this.panel = panel;
@@ -585,18 +585,6 @@ public class NavigationDrawer implements ShaderList {
 		RecyclerView.Adapter<?> rows = browser.list().getAdapter();
 		if (rows != null) {
 			rows.notifyDataSetChanged();
-		}
-	}
-
-	/** It was in sight before a rotation and is again. */
-	void shownAgain() {
-		if (others != null) {
-			others.seen();
-			browser.refresh();
-		}
-		// It shows the file in the editor, as when opened (NAVIGATION 6.2).
-		if (!browser.wasRestored()) {
-			browser.scrollToSelected();
 		}
 	}
 
@@ -1101,8 +1089,8 @@ public class NavigationDrawer implements ShaderList {
 			public void onListed(@NonNull NavigationAdapter adapter,
 					@NonNull Level level, @NonNull Listing listing) {
 				panel.show(listing);
-				List<Item> items = Item.of(panel.hasRecent() &&
-						browser.isTop() ? listing.withoutRecent() : listing,
+				List<Item> items = Item.of(browser.isTop()
+						? listing.withoutRecent() : listing,
 						level, browser.mounts(),
 						listed(open), listed(running), used);
 				adapter.setItems(items, true, listing.notice());
@@ -2168,8 +2156,7 @@ public class NavigationDrawer implements ShaderList {
 			// Above the rest, set apart from it.
 			git.addActions(items, null, browser.level());
 		}
-		if (!panel.hasOpen() &&
-				browser.listing().bar() != Listing.Bar.SEARCH) {
+		if (browser.listing().bar() != Listing.Bar.SEARCH) {
 			addOpen(items);
 		}
 		// The app's own examples never change while it runs.
@@ -2261,14 +2248,6 @@ public class NavigationDrawer implements ShaderList {
 			return true;
 		});
 		browser.stay(popup::show);
-	}
-
-	/** Asks at view what to open that is not listed. */
-	void showOpenMenu(@NonNull View view) {
-		PopupMenu popup = new PopupMenu(panel.view().getContext(), view);
-		addOpen(popup.getMenu());
-		popup.setOnMenuItemClickListener(item -> open(item.getItemId()));
-		popup.show();
 	}
 
 	private void addOpen(@NonNull Menu openMenu) {
@@ -2666,7 +2645,7 @@ public class NavigationDrawer implements ShaderList {
 
 	/** Shows all shaders: where Last opened stands above them, by that. */
 	void showAll() {
-		if (panel.hasRecent() && libraryKey != null) {
+		if (libraryKey != null) {
 			browser.go(Level.root(libraryKey).enter(Level.ALL));
 		}
 		panel.open();

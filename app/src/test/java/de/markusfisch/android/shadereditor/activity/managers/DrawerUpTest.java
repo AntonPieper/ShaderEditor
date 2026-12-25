@@ -257,7 +257,7 @@ public class DrawerUpTest {
 		assertEquals(before, first(browser));
 	}
 
-	private static ListHolder shaders(MainActivity activity) {
+	private static PagePanel shaders(MainActivity activity) {
 		return ReflectionHelpers.<BarFrame>getField(activity, "frame")
 				.shaders();
 	}

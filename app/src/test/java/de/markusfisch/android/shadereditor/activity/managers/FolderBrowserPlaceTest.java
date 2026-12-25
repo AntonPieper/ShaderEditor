@@ -64,7 +64,7 @@ public class FolderBrowserPlaceTest {
 		StorageRoot storage = new StorageRoot(activity);
 		Handler handler = new Handler(Looper.getMainLooper());
 		return new FolderBrowser(LayoutInflater.from(activity)
-				.inflate(R.layout.navigation_drawer, null, false),
+				.inflate(R.layout.shader_sheet, null, false),
 				new ProjectHolds(new ProjectHolds.Shared(
 						new Projects(activity), 0)),
 				never -> {

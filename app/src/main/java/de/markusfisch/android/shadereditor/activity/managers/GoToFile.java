@@ -38,7 +38,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.SafProjectFiles;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.KeptFocusLayout;
-import de.markusfisch.android.shadereditor.widget.SearchColumn;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 /**
  * Search: a field in the place of the buttons beside it, as the layout has it,
@@ -94,7 +94,7 @@ final class GoToFile {
 	// The buttons, which the field takes the place of.
 	private final View buttons;
 	// What holds the list, and makes room for the field.
-	private final SearchColumn column;
+	private final SheetPage column;
 	private final View search;
 	private final EditText field;
 
@@ -115,13 +115,13 @@ final class GoToFile {
 	private boolean typed;
 
 	/** @param view holds the list, the buttons and the field */
-	GoToFile(@NonNull View view, @NonNull ProjectHolds holds,
+	GoToFile(@NonNull SheetPage view, @NonNull ProjectHolds holds,
 			@NonNull Handler handler, @NonNull FolderBrowser browser) {
 		context = view.getContext();
 		this.holds = holds;
 		this.handler = handler;
 		this.browser = browser;
-		column = (SearchColumn) view;
+		column = view;
 		buttons = view.findViewById(R.id.navigation_actions);
 		search = view.findViewById(R.id.navigation_search_bar);
 		field = view.findViewById(R.id.navigation_search_field);
@@ -131,10 +131,6 @@ final class GoToFile {
 			SoftKeyboard.show(context, field);
 		};
 		view.findViewById(R.id.navigation_search).setOnClickListener(opens);
-		View hint = view.findViewById(R.id.navigation_search_hint);
-		if (hint != null) {
-			hint.setOnClickListener(opens);
-		}
 		view.findViewById(R.id.navigation_search_close).setOnClickListener(
 				v -> browser.endSearch());
 		field.addTextChangedListener(new TextWatcher() {

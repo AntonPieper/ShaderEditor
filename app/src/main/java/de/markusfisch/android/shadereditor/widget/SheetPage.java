@@ -43,7 +43,7 @@ import de.markusfisch.android.shadereditor.navigation.Tiles;
  * only. It is one class because its box, its touches and its place in the
  * list are laid out from the same measures.
  */
-public final class SheetPage extends FrameLayout implements SearchColumn {
+public final class SheetPage extends FrameLayout {
 	/** The rows that stand before those of the list. */
 	public static final int HEADS = 1;
 
@@ -530,7 +530,6 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		}
 	}
 
-	@Override
 	public void setSearching(boolean searching) {
 		if (searching != this.searching) {
 			this.searching = searching;

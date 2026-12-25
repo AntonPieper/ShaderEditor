@@ -17,7 +17,6 @@ import androidx.drawerlayout.widget.DrawerLayout;
  */
 public class TouchThruDrawerLayout extends DrawerLayout {
 	private Supplier<Boolean> touchThru = () -> false;
-	private boolean keepsTouchesWhileOpen = false;
 
 	public TouchThruDrawerLayout(Context context) {
 		super(context);
@@ -32,24 +31,16 @@ public class TouchThruDrawerLayout extends DrawerLayout {
 		this.touchThru = touchThru;
 	}
 
-	/**
-	 * Whether an open drawer and its scrim take touches even while
-	 * touches go through otherwise.
-	 */
-	public void setKeepsTouchesWhileOpen(boolean keepsTouchesWhileOpen) {
-		this.keepsTouchesWhileOpen = keepsTouchesWhileOpen;
-	}
-
 	@Override
 	public boolean onInterceptTouchEvent(MotionEvent event) {
-		return !passesTouches() && super.onInterceptTouchEvent(event);
+		return !touchThru.get() && super.onInterceptTouchEvent(event);
 	}
 
 	// Click is handled in super class.
 	@SuppressLint("ClickableViewAccessibility")
 	@Override
 	public boolean onTouchEvent(MotionEvent event) {
-		return !passesTouches() && super.onTouchEvent(event);
+		return !touchThru.get() && super.onTouchEvent(event);
 	}
 
 	// Where a finger comes down while a button has the focus of the keys,
@@ -63,10 +54,5 @@ public class TouchThruDrawerLayout extends DrawerLayout {
 						previouslyFocusedRect) ||
 				super.onRequestFocusInDescendants(direction,
 						previouslyFocusedRect);
-	}
-
-	private boolean passesTouches() {
-		return touchThru.get() && !(keepsTouchesWhileOpen &&
-				isDrawerVisible(GravityCompat.START));
 	}
 }

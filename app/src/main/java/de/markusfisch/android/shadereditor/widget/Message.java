@@ -288,14 +288,10 @@ public final class Message {
 	}
 
 	// What stands at the foot of the list of all shaders while that is in
-	// front: the drawer's buttons; in the page "New", also while it has given
-	// way to a scroll, or the ground of the bar and the keyboard.
+	// front: "New", also while it has given way to a scroll, or the ground of
+	// the bar and the keyboard.
 	@Nullable
 	private static View listFoot(@NonNull Activity activity) {
-		View bar = activity.findViewById(R.id.navigation_bar);
-		if (bar != null) {
-			return bar.isShown() ? bar : null;
-		}
 		View top = activity.findViewById(R.id.page_top);
 		if (top == null || !top.isShown()) {
 			return null;
