@@ -477,6 +477,9 @@ class FakeGlDevice extends GlDevice {
 		return uniforms;
 	}
 
+	// What happens on another thread while the next draw is made.
+	Runnable whileDrawing;
+
 	@Override
 	void draw(@NonNull FullScreenQuad quad) {
 		var uniforms = record(null);
@@ -488,6 +491,11 @@ class FakeGlDevice extends GlDevice {
 			float[] scale = uniforms.get("scale");
 			cells.add(new Cell(target(), viewport.clone(), texture,
 					scale != null && scale[0] != 0));
+		}
+		Runnable meanwhile = whileDrawing;
+		whileDrawing = null;
+		if (meanwhile != null) {
+			meanwhile.run();
 		}
 	}
 

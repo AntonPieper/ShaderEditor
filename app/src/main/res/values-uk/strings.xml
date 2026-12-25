@@ -1309,6 +1309,6 @@
 	<string name="said_snapshot_not_copied">не вдається скопіювати %1$s: %2$s</string>
 	<string name="said_snapshot_not_published">не вдається зберегти копію для шпалер</string>
 	<string name="said_snapshot_not_removed">не вдається видалити копію для шпалер</string>
-	<string name="said_ask_no_pass">%1$s — не читабельний шейдер, тому дотик тут нічого не зберігає й не відкриває</string>
+	<string name="said_ask_no_pass">%1$s не є шейдером, який можна прочитати, тому дотик тут нічого не зберігає й не відкриває</string>
 	<string name="said_ask_size">%1$s має малювати один піксель у кожному кадрі, тому дотик тут нічого не зберігає й не відкриває; напишіть у ньому лише #pragma se pass size=1x1</string>
 </resources>

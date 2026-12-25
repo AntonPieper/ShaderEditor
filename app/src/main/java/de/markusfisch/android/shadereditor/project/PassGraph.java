@@ -161,7 +161,6 @@ final class PassGraph {
 		graph.collectControls(graph.sound, seen);
 		graph.findSizes();
 		graph.validate();
-		graph.checkAsk();
 		return graph;
 	}
 
@@ -581,6 +580,12 @@ final class PassGraph {
 					"named in its fragment shader, move this line to " +
 					node.file.getFileName());
 		}
+		HostDirectives.Reference ask = vertex.ask();
+		if (ask != null) {
+			error(ask.file(), ask.line(), "The se ask pass of a shader is " +
+					"named in its fragment shader, move this line to " +
+					node.file.getFileName());
+		}
 		HostDirective.Loop loop = vertex.loop();
 		if (loop != null) {
 			error(loop.file(), loop.line(), "The loop of a pass is said in " +
@@ -596,6 +601,8 @@ final class PassGraph {
 	// The pass se ask names in the file that runs: one more pass of the
 	// picture, which nothing has to read. A pass that another reads keeps
 	// its own line for when it runs itself.
+	// Looked at before it joins the passes: what cannot be asked and
+	// nothing else reads is not drawn, and lists no controls.
 	private void findAsk() {
 		HostDirectives.Reference from = entry.source != null
 				? entry.source.ask()
@@ -603,35 +610,50 @@ final class PassGraph {
 		if (from == null) {
 			return;
 		}
-		ProjectFiles.Read read = files.read(from.path());
-		if (CapturedFiles.problem(from.path(), read) == null &&
-				FileKind.of(((ProjectFiles.Content) read).bytes()) ==
-						FileKind.TEXT) {
-			ask = source(from.path(), from.file(), from.line());
-		} else {
+		// The vertex shader of a pass stands for it.
+		ProjectPath file = there(ShaderLanguage.passOf(
+				from.path().toString()));
+		file = file != null ? file : from.path();
+		PassSource pass = shader(file);
+		boolean broken = pass != null && hasError(pass.diagnostics());
+		if (pass == null || !broken && !pass.entryPoint()) {
 			warn(Said.of(Said.Kind.ASK_NO_PASS, from.path().toString()),
 					from);
+		} else if (!broken && (file.equals(entry.file) ||
+				!ofOnePixel(pass))) {
+			warn(Said.of(Said.Kind.ASK_SIZE, file.toString()), from);
+		} else {
+			// The errors of a shader stay errors.
+			ask = source(from.path(), from.file(), from.line());
 		}
+	}
+
+	// The text of file as a pass, or null: missing, a picture, a model.
+	private PassSource shader(ProjectPath file) {
+		Node node = byPath.get(file);
+		if (node != null) {
+			return node.source;
+		}
+		ProjectFiles.Read read = files.read(file);
+		if (CapturedFiles.problem(file, read) != null ||
+				file.toString().toLowerCase(Locale.ROOT).endsWith(".obj") ||
+				FileKind.of(((ProjectFiles.Content) read).bytes()) !=
+						FileKind.TEXT) {
+			return null;
+		}
+		return ShaderLanguage.of(file.toString()).pass(files, file, limits,
+				builtins, false);
 	}
 
 	// A tap reads the first pixel of what it drew in the frame before the
 	// finger left: one that draws more, another format or not in every
 	// frame is not asked.
-	private void checkAsk() {
-		if (ask == null || ask.source == null) {
-			return;
-		}
-		HostDirective.Target said = ask.target();
-		if (said != null && Integer.valueOf(1).equals(said.width()) &&
+	private static boolean ofOnePixel(PassSource pass) {
+		HostDirective.Target said = pass.target();
+		return said != null && Integer.valueOf(1).equals(said.width()) &&
 				Integer.valueOf(1).equals(said.height()) &&
 				said.fps() == null && said.levels() == null &&
-				ask.source.format(0) == HostDirective.Format.RGBA8 &&
-				ask != entry) {
-			return;
-		}
-		warn(Said.of(Said.Kind.ASK_SIZE, ask.file.toString()),
-				entry.source.ask());
-		ask = null;
+				pass.format(0) == HostDirective.Format.RGBA8;
 	}
 
 	private void warn(Said said, HostDirectives.Reference at) {
@@ -693,6 +715,11 @@ final class PassGraph {
 		if (own != null) {
 			error(own.file(), own.line(), "A sound has no sound itself, " +
 					"remove the line");
+		}
+		HostDirectives.Reference asked = node.source.ask();
+		if (asked != null) {
+			error(asked.file(), asked.line(), "A sound has no buttons, " +
+					"remove se ask");
 		}
 		HostDirective.Target target = node.source.target();
 		if (target != null) {

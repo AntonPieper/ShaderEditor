@@ -27,7 +27,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Wrap;
  *                 picture is alone on it (SPEC 5), null for any way
  * @param sound  what makes its sound, or null
  * @param ask    index of the pass of one pixel that says what a tap asks
- *               for (SPEC 7), or -1
+ *               for (SPEC 3.4), or -1
  */
 public record RenderPlan(
 		List<Program> programs,

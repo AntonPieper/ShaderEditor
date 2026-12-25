@@ -1121,6 +1121,57 @@ public class PreparationTest {
 	}
 
 	@Test
+	public void anAskFileThatIsNoShaderIsAWarning() {
+		for (String[] file : new String[][]{
+				{"ask.frag", lines(ONE_PIXEL, "float half_ = 0.5;")},
+				{"notes.txt", "Buttons, to do"},
+				{"ship.obj", "v 0 0 0"}}) {
+			assertAskWarning(Said.Kind.ASK_NO_PASS, prepare(
+					new MemoryProjectFiles()
+							.put("main.frag", lines("#pragma se ask \"" +
+									file[0] + "\"", MAIN))
+							.put(file[0], file[1])));
+		}
+	}
+
+	@Test
+	public void anAskPassThatIsNotAskedIsNotDrawnNorTurned() {
+		Preparation preparation = prepare(new MemoryProjectFiles()
+				.put("main.frag", lines("#pragma se ask \"ask.frag\"", MAIN))
+				.put("ask.frag", lines("#pragma se control min=0 max=1",
+						"const float size = 0.5;", MAIN)));
+		assertAskWarning(Said.Kind.ASK_SIZE, preparation);
+		assertEquals(1, preparation.plan().passes().size());
+		assertEquals(List.of(), preparation.plan().controls());
+	}
+
+	@Test
+	public void anAskLineInAVertexShaderOrASoundIsAnError() {
+		String ask = "#pragma se ask \"ask.frag\"";
+		assertAskError(new MemoryProjectFiles()
+				.put("main.frag", MAIN)
+				.put("main.vert", lines(ask,
+						"#pragma se draw points vertices=10 blend=add",
+						"void main() { gl_Position = vec4(0.0); }"))
+				.put("ask.frag", lines(ONE_PIXEL, MAIN)), "main.vert");
+		assertAskError(new MemoryProjectFiles()
+				.put("main.frag", lines("#pragma se sound \"song.frag\"", MAIN))
+				.put("song.frag", lines(ask, MAIN))
+				.put("ask.frag", lines(ONE_PIXEL, MAIN)), "song.frag");
+	}
+
+	private static void assertAskError(MemoryProjectFiles files,
+			String in) {
+		Preparation preparation = prepare(files);
+		assertNull(preparation.plan());
+		assertEquals(preparation.diagnostics().toString(), 1,
+				preparation.diagnostics().size());
+		ProjectDiagnostic error = preparation.diagnostics().get(0);
+		assertEquals(path(in), error.file());
+		assertEquals(1, error.line());
+	}
+
+	@Test
 	public void twoAskLinesAreAnError() {
 		Preparation preparation = prepare(new MemoryProjectFiles()
 				.put("main.frag", lines("#pragma se ask \"ask.frag\"",

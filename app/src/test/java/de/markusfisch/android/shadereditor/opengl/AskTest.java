@@ -16,7 +16,7 @@ import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 
 // se ask: what a tap asks for, from the finger to the one pixel read
-// (SPEC 7). The surface is 8x4; the fake ask pass says Save left of x 4
+// (SPEC 3.4). The surface is 8x4; the fake ask pass says Save left of x 4
 // and Open from there, of the finger its frame saw.
 public class AskTest extends StateFixture {
 	private static final float SLOP = 2f;
@@ -138,6 +138,42 @@ public class AskTest extends StateFixture {
 		engine.pointer(touch(Touch.UP, 6, 1));
 		frame();
 		assertEquals(List.of(OPEN), asked);
+	}
+
+	// The first frame of a context is when framed is still of none.
+	@Test
+	public void aFingerThatComesDownInTheFirstFrameIsLetGo() {
+		engine.setTapSlop(SLOP);
+		engine.onContextCreated(3);
+		engine.onSurfaceChanged(8, 4);
+		engine.setPlan(game(), 1f, "main.frag", null);
+		listen();
+		assertLetGoAfterDownInTheNext(this::frame);
+		pause();
+		// And the first one after the app was away.
+		assertLetGoAfterDownInTheNext(this::resume);
+	}
+
+	private void assertLetGoAfterDownInTheNext(@NonNull Runnable frame) {
+		device.whileDrawing = () ->
+				engine.pointer(touch(Touch.DOWN, 1, 1));
+		frame.run();
+		frames(3);
+		engine.pointer(touch(Touch.UP, 1, 1));
+		frames(3);
+		assertEquals(0f, value("pointerCount"), 0f);
+	}
+
+	@Test
+	public void aSecondTapWhileTheFirstIsDrawnIsAskedToo() {
+		start(game());
+		tap(1, 1);
+		device.whileDrawing = () -> {
+			engine.pointer(touch(Touch.DOWN, 6, 1));
+			engine.pointer(touch(Touch.UP, 6, 1));
+		};
+		frames(3);
+		assertEquals(List.of(SAVE, OPEN), asked);
 	}
 
 	@Test

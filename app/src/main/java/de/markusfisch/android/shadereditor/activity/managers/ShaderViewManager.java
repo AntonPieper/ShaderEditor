@@ -77,12 +77,12 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				@NonNull List<ProjectDiagnostic> warnings) {
 		}
 
-		// Another shader takes over: what was reported is not told again.
 		// The se ask pass of what runs says Save (save) or Open of the
 		// place a finger left.
 		default void onAsk(boolean save) {
 		}
 
+		// Another shader takes over: what was reported is not told again.
 		default void onOtherShader() {
 		}
 

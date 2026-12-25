@@ -1027,8 +1027,8 @@ public final class ShaderEngine {
 		}
 		build.draw(renderPipeline, builtins, frame, shownPass, draw,
 				watched);
-		if (frame.tap != 0) {
-			answerTap(build, revision.number(), frame.tap);
+		if (frame.tap >= 0) {
+			answerTap(build, revision.number(), frame);
 		}
 		if (timed) {
 			timer.finish();
@@ -1267,12 +1267,12 @@ public final class ShaderEngine {
 	// GL thread, after a frame was drawn with the finger of a tap still
 	// down: reads what se ask says of that place, once, and lets it go.
 	private void answerTap(@NonNull PlanRuntime build, int revision,
-			int tap) {
-		inputs.release();
+			@NonNull FrameInputs frame) {
+		inputs.release(frame.touches);
 		// The frame without it.
 		requestRender();
 		var listener = this.listener;
-		if (tap != revision || !canSave() || listener == null) {
+		if (frame.tap != revision || !canSave() || listener == null) {
 			return;
 		}
 		int pixel = build.readAsk();

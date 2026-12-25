@@ -207,6 +207,15 @@ final class EngineInputs {
 		}
 	}
 
+	// GL thread. The same, unless another finger came since that frame.
+	void release(int touches) {
+		synchronized (lock) {
+			if (this.touches == touches) {
+				release();
+			}
+		}
+	}
+
 	// Any thread. The tap under way asks for nothing, as what it began on
 	// is not there any more.
 	void cancelTap() {
@@ -505,7 +514,7 @@ final class EngineInputs {
 					: 0;
 			in.touchBegan = in.touches != touches;
 			in.touches = touches;
-			in.tap = lifting ? downBuild : 0;
+			in.tap = lifting ? downBuild : -1;
 			in.mouseX = touched ? in.touchX / renderWidth : 0;
 			in.mouseY = touched ? 1 - touchY * quality / renderHeight : 0;
 			in.pointerCount = pointerCount;
