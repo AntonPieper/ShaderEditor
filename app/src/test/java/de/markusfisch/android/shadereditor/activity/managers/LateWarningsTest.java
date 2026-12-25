@@ -2,12 +2,14 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -20,6 +22,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -158,6 +161,30 @@ public class LateWarningsTest {
 		files.run();
 		world.work();
 		assertFalse(project.diagnosedNow());
+	}
+
+	// A build may take seconds: the bar names the new shader from its start.
+	@Test
+	public void theBarOfAnotherShaderIsNotToldTheErrorsBefore()
+			throws IOException {
+		world.write("Grey/p.frag", SET);
+		start(SET);
+		world.open("Grey/p.frag");
+		screen().onInfoLog(List.of(new ProjectDiagnostic(
+				ProjectDiagnostic.Severity.ERROR, "engine's",
+				ProjectPath.of("Grey/p.frag"), 1)));
+		ShadowLooper.idleMainLooper();
+		assertEquals(world.activity().getString(R.string.bar_fails), line());
+
+		world.open("Grey/main.frag");
+
+		assertNotEquals(world.activity().getString(R.string.bar_fails),
+				line());
+	}
+
+	private String line() {
+		return world.activity().<TextView>findViewById(R.id.bar_line)
+				.getText().toString();
 	}
 
 	private void included(String main) throws IOException {
