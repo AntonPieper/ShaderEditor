@@ -220,6 +220,8 @@ public class ZipOpeningTest {
 			inChooser(R.id.chooser_use).performClick();
 			until("the chooser says why", () -> why() != null);
 			String why = why();
+			// What was wrong is put right.
+			assertTrue(library().setWritable(true));
 			screen.recreate();
 			until("the chooser is back", () -> why() != null);
 			// Listed again, it can be tried again and still says why.
@@ -438,19 +440,28 @@ public class ZipOpeningTest {
 	public void aRefusalAfterATapOnTheHandleStaysInSight() {
 		share(tide());
 		awaitChooser();
+		until("the ZIP is read", () -> ReflectionHelpers.getField(job(),
+				"read"));
+		CountDownLatch go = holdStorage();
 		assertTrue(library().setWritable(false));
 		try {
 			inChooser(R.id.chooser_use).performClick();
 			// What the handle does where it cannot hide the sheet.
 			chooser().getBehavior().setState(
 					BottomSheetBehavior.STATE_COLLAPSED);
+			until("the sheet is collapsed",
+					() -> chooser().getBehavior().getState() ==
+							BottomSheetBehavior.STATE_COLLAPSED);
+			go.countDown();
 			until("the unpack is refused", () -> {
 				TextView why = inChooser(R.id.chooser_refused);
 				return why.getText().toString().contains("was not unpacked");
 			});
-			assertEquals(BottomSheetBehavior.STATE_EXPANDED,
-					chooser().getBehavior().getState());
+			until("the sheet is expanded",
+					() -> chooser().getBehavior().getState() ==
+							BottomSheetBehavior.STATE_EXPANDED);
 		} finally {
+			go.countDown();
 			assertTrue(library().setWritable(true));
 		}
 	}
