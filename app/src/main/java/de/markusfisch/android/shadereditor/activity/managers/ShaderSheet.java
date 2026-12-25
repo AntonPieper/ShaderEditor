@@ -13,6 +13,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.graphics.Insets;
 import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
@@ -161,6 +162,15 @@ final class ShaderSheet {
 		signs = activity.getLayoutInflater().inflate(R.layout.sheet_signs,
 				screen, false);
 		screen.addView(signs);
+		// Measured after the page, which says where the folder stands.
+		((CoordinatorLayout.LayoutParams) signs.getLayoutParams()).setBehavior(
+				new CoordinatorLayout.Behavior<View>() {
+			@Override
+			public boolean layoutDependsOn(@NonNull CoordinatorLayout parent,
+					@NonNull View child, @NonNull View on) {
+				return on == page;
+			}
+		});
 		// The upper end of the sheet reaches over it.
 		screen.setClipChildren(false);
 		bar = sheet.findViewById(R.id.shader_bar);

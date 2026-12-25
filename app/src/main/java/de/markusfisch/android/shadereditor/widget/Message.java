@@ -282,7 +282,8 @@ public final class Message {
 		if (page != null && page.isBeside() && listFoot(activity) != null) {
 			var params = (ViewGroup.MarginLayoutParams)
 					bar.getView().getLayoutParams();
-			params.leftMargin += page.getWidth() - page.getWide();
+			params.leftMargin += page.getWidth() - page.getWide() -
+					page.getInsetLeft();
 			bar.getView().setLayoutParams(params);
 		}
 	}

@@ -27,6 +27,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -1398,29 +1399,9 @@ public class OverviewPageTest {
 		open("note.txt");
 		assertEquals("what runs", 7, pictureWidth());
 		open("s2.frag");
-		// Kept pictures follow only after the screen shows the new name.
-		OpenProject project = openFiles().file().getProject();
-		Executor worker = field(project, "worker");
 		var follows = new CountDownLatch(1);
-		File renamed = new File(library, "renamed.frag");
-		ReflectionHelpers.setField(project, "worker", (Executor) task -> {
-			if (renamed.isFile() && follows.getCount() > 0) {
-				worker.execute(() -> {
-					try {
-						follows.await();
-					} catch (InterruptedException e) {
-						throw new AssertionError(e);
-					}
-				});
-			}
-			worker.execute(task);
-		});
 		try {
-			project.rename(ProjectPath.of("s2.frag"),
-					ProjectPath.of("renamed.frag"), done -> {
-					});
-			Screens.until("renamed", () -> openFiles().file().getPath()
-					.equals(ProjectPath.of("renamed.frag")));
+			rename("s2.frag", "renamed.frag", follows);
 			readPictures();
 			assertEquals("renamed", 7, pictureWidth());
 		} finally {
@@ -1431,6 +1412,74 @@ public class OverviewPageTest {
 		open("s0.frag");
 		open("renamed.frag");
 		assertEquals("read anew", 7, pictureWidth());
+	}
+
+	// Renamed while its picture is still read: found under neither name, as
+	// the kept pictures follow later, or only under the new one.
+	@Test
+	public void aShaderRenamedWhileItsPictureIsReadKeepsIt()
+			throws IOException {
+		start(4);
+		keep("s0.frag", 5);
+		keep("s1.frag", 6);
+		keep("s2.frag", 7);
+		for (int i : new int[]{1, 2}) {
+			open("s0.frag");
+			assertEquals(5, pictureWidth());
+			var reads = new CountDownLatch(1);
+			Executor newest = field(field(screen.get(), "screen"), "newest");
+			newest.execute(() -> await(reads));
+			NavigationDrawer drawer = field(field(screen.get(), "screen"),
+					"drawer");
+			drawer.openFile(openFiles().key(),
+					ProjectPath.of("s" + i + ".frag"), null);
+			Screens.until("shown", () -> ProjectPath.of("s" + i + ".frag")
+					.equals(openFiles().file().getPath()));
+			var follows = new CountDownLatch(1);
+			if (i == 1) {
+				follows.countDown();
+			}
+			try {
+				rename("s" + i + ".frag", "renamed" + i + ".frag", follows);
+				if (i == 1) {
+					Screens.finish(ReflectionHelpers.getStaticField(
+							Projects.class, "QUEUE"));
+				}
+				reads.countDown();
+				readPictures();
+			} finally {
+				reads.countDown();
+				follows.countDown();
+			}
+			settle();
+			assertEquals("s" + i, 5 + i, pictureWidth());
+		}
+	}
+
+	// Kept pictures follow only once follows is let go, after the screen
+	// shows the new name.
+	private void rename(String from, String to, CountDownLatch follows) {
+		OpenProject project = openFiles().file().getProject();
+		Executor worker = field(project, "worker");
+		File renamed = new File(library, to);
+		ReflectionHelpers.setField(project, "worker", (Executor) task -> {
+			if (renamed.isFile() && follows.getCount() > 0) {
+				worker.execute(() -> await(follows));
+			}
+			worker.execute(task);
+		});
+		project.rename(ProjectPath.of(from), ProjectPath.of(to), done -> {
+		});
+		Screens.until("renamed", () -> openFiles().file().getPath().equals(
+				ProjectPath.of(to)));
+	}
+
+	private static void await(CountDownLatch latch) {
+		try {
+			latch.await();
+		} catch (InterruptedException e) {
+			throw new AssertionError(e);
+		}
 	}
 
 	private void readPictures() {
@@ -1976,6 +2025,178 @@ public class OverviewPageTest {
 			settle();
 		}
 		assertClosed();
+	}
+
+	private void slowly() {
+		ShadowChoreographer.setPaused(true);
+		ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
+	}
+
+	// The bar stays at the foot while it is seen, on the way to the
+	// shader's page, by a tap and under a finger, and on the way back.
+	@Test
+	@Config(qualifiers = BESIDE)
+	public void theBarStaysAtTheFootOnTheWayToTheShadersPage()
+			throws IOException {
+		start(60);
+		slowly();
+		List<String> seen = new ArrayList<>();
+		for (boolean opens : new boolean[]{true, false}) {
+			if (opens) {
+				view(R.id.bar_names).performClick();
+			} else {
+				screen.get().getOnBackPressedDispatcher().onBackPressed();
+			}
+			for (int i = 0; i < 60; ++i) {
+				frames(1);
+				look(seen, opens ? "opens" : "closes", i);
+			}
+			settle();
+		}
+		assertClosed();
+		View root = screen.get().getWindow().getDecorView();
+		long down = SystemClock.uptimeMillis();
+		float from = window() - dp(40);
+		touch(root, down, MotionEvent.ACTION_DOWN, dp(200), from);
+		for (int i = 1; i <= 20; ++i) {
+			frames(1);
+			touch(root, down, MotionEvent.ACTION_MOVE, dp(200),
+					from - dp(6) * i);
+			look(seen, "finger", i);
+		}
+		touch(root, down, MotionEvent.ACTION_CANCEL, dp(200), from);
+		assertEquals(List.of(), seen);
+	}
+
+	private void look(List<String> seen, String way, int i) {
+		View bar = view(R.id.shader_bar);
+		if (bar.isShown() && bar.getAlpha() > .02f &&
+				Math.abs(bottom(R.id.shader_bar) - window()) > 1) {
+			seen.add(way + " " + i + ": foot at " + bottom(R.id.shader_bar) +
+					" of " + window() + ", alpha " + bar.getAlpha());
+		}
+	}
+
+	// Turned over (no new screen): the camera left, then right.
+	@Test
+	@Config(qualifiers = BESIDE)
+	public void turnedOverEverythingIsInItsPlace() throws IOException {
+		start(60);
+		List<String> wrong = new ArrayList<>();
+		for (int[] side : new int[][]{{40, 0}, {0, 40}, {48, 0}, {0, 48},
+				{0, 0}}) {
+			for (String where : new String[]{"code", "list", "shader"}) {
+				insets(24, 0, 24, 0);
+				settle();
+				if (where.equals("list")) {
+					list();
+				} else if (where.equals("shader")) {
+					openShader();
+				}
+				insets(side[0], 0, side[1], 0);
+				settle();
+				String is = side[0] + "/" + side[1] + " " + where + ": ";
+				if (where.equals("code")) {
+					openShader();
+				}
+				int begins = dp(side[0] + (780 - side[0] - side[1]) * .4f);
+				near(wrong, is + "list begins", begins,
+						at(R.id.navigation_lists)[0]);
+				if (!where.equals("list")) {
+					near(wrong, is + "folder", begins + dp(12),
+							at(R.id.sheet_folder)[0]);
+					near(wrong, is + "more ends", dp(780 - side[1] - 4),
+							at(R.id.sheet_more)[0] +
+									view(R.id.sheet_more).getWidth());
+					near(wrong, is + "close", dp(side[0] + 4),
+							at(R.id.sheet_close)[0]);
+				} else {
+					near(wrong, is + "bar ends", begins - dp(6),
+							at(R.id.bar_shaders)[0] +
+									view(R.id.bar_shaders).getWidth());
+				}
+				if (!asking().isEmpty()) {
+					wrong.add(is + "asking " + asking());
+				}
+				view(R.id.bar_code).performClick();
+				settle();
+				if (sheet().isOpen()) {
+					back();
+				}
+			}
+		}
+		assertEquals(List.of(), wrong);
+	}
+
+	private static void near(List<String> wrong, String what, int is,
+			int was) {
+		if (Math.abs(is - was) > 2) {
+			wrong.add(what + " " + was + " not " + is);
+		}
+	}
+
+	private List<String> asking() {
+		List<String> asking = new ArrayList<>();
+		asking(screen.get().getWindow().getDecorView(), asking);
+		return asking;
+	}
+
+	private void asking(View view, List<String> asking) {
+		if (view.getVisibility() == View.GONE) {
+			return;
+		}
+		if (view.isLayoutRequested()) {
+			asking.add(view.getClass().getSimpleName() + " " +
+					(view.getId() > 0 ? view.getResources()
+							.getResourceEntryName(view.getId()) : ""));
+		}
+		for (int i = 0; view instanceof ViewGroup group &&
+				i < group.getChildCount(); ++i) {
+			asking(group.getChildAt(i), asking);
+		}
+	}
+
+	// Else which of the two is measured first is chance, and the folder
+	// stands where the page began before.
+	@Test
+	@Config(qualifiers = BESIDE)
+	public void theSignsAreMeasuredAfterThePage() throws IOException {
+		start(5);
+		var screen = (CoordinatorLayout) view(R.id.main_coordinator);
+		assertTrue(screen.getDependencies(view(R.id.sheet_signs)).contains(
+				view(R.id.shader_sheet)));
+		openShader();
+		for (int[] side : new int[][]{{48, 0}, {0, 48}}) {
+			insets(side[0], 0, side[1], 0);
+			settle();
+			assertEquals(dp(776 - side[1]), at(R.id.sheet_more)[0] +
+					view(R.id.sheet_more).getWidth());
+		}
+	}
+
+	// The message beside a camera on the left stands in the page's
+	// middle, as without one.
+	@Test
+	@Config(qualifiers = BESIDE)
+	public void theMessageStandsInThePageBesideACamera() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+		start(60);
+		list();
+		List<Integer> gaps = new ArrayList<>();
+		for (int left : new int[]{0, 48}) {
+			insets(left, 0, 0, 0);
+			settle();
+			Snackbar bar = Message.make(screen.get(), "Deleted",
+					Snackbar.LENGTH_INDEFINITE);
+			bar.show();
+			settle();
+			int[] at = new int[2];
+			bar.getView().getLocationInWindow(at);
+			gaps.add(at[0] - at(R.id.navigation_lists)[0]);
+			bar.dismiss();
+			settle();
+		}
+		assertEquals(gaps.toString(), gaps.get(0), gaps.get(1), 2);
 	}
 
 	@Test

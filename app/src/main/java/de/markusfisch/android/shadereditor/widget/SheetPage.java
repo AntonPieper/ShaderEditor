@@ -221,6 +221,11 @@ public final class SheetPage extends FrameLayout {
 		return wide;
 	}
 
+	/** What Android has at its left. */
+	public int getInsetLeft() {
+		return bars.left;
+	}
+
 	/** How many tiles are side by side in it. */
 	public int perLine() {
 		return perLine;
