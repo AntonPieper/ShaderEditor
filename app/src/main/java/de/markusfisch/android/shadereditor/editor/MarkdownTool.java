@@ -352,8 +352,8 @@ public enum MarkdownTool {
 		return parts;
 	}
 
-	// Of all the marks a line starts with, one behind the other.
-	private static int marksLength(String line) {
+	/** Of all the marks a line starts with, one behind the other. */
+	public static int marksLength(String line) {
 		int length = 0;
 		for (boolean found = true; found; ) {
 			found = false;

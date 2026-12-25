@@ -77,6 +77,14 @@ public record DocTool(List<Document.Change> changes,
 					? lines.parted(from, from) : lines.inOneLine(from);
 		} else if (tool == MarkdownTool.LIST && lines.isItems(from, to)) {
 			edits = lines.parted(from, to);
+		} else if (selection.isEmpty() && tool != MarkdownTool.LIST) {
+			// Before the mark of a line, which the page hides, it would take
+			// that apart.
+			int words = lines.wordsAt(from);
+			from = Math.max(from, words + MarkdownTool.marksLength(
+					copy.text().substring(words, lines.endAt(from))));
+			copy.select(from, from);
+			return;
 		}
 		int anchor = selection.anchor();
 		int head = selection.head();
@@ -114,7 +122,10 @@ public record DocTool(List<Document.Change> changes,
 			int lead = put.startsWith("*") && from > 0 &&
 					s.charAt(from - 1) == '*' &&
 					new DocEdit(s).wordsAt(from) == from ? 1 : 0;
-			int trail = put.endsWith("*") && ends(s, to) ? 1 : 0;
+			// The blank behind a mark would be the one before the end.
+			int trail = put.endsWith("*") && ends(s, to) ||
+					put.endsWith(" ") && ends(s, to) && s.charAt(to) == '*'
+					? 1 : 0;
 			copy.replace(from, to, Text.of((lead > 0 ? " " : "") + put +
 					(trail > 0 ? " " : "")));
 			int[] now = new int[at.length + added - removed];
@@ -123,6 +134,9 @@ public record DocTool(List<Document.Change> changes,
 						? from + lead + i - first
 						: at[i - added + removed] + lead + added + trail -
 								(to - from);
+			}
+			if (trail > 0) {
+				now[first + added] = from + lead + added;
 			}
 			at = now;
 		}
