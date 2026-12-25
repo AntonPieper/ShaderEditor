@@ -284,6 +284,27 @@ public class OpenProjectTest {
 				"float shade() { return 1.0; }")), definition.places());
 	}
 
+	// A file opened shows its text before it is known to run: a name asked
+	// for in between is answered all the same.
+	@Test
+	public void aNameIsAnsweredThoughAnotherFileRunsByThen()
+			throws IOException {
+		write("main.frag", SHADER);
+		write("other.frag", "float shade() { return 1.0; }\n" +
+				"void main() { gl_FragColor = vec4(shade()); }\n");
+		OpenProject project = open();
+		Object[] told = {null};
+
+		project.definition(BuiltinNames.ALL, path("other.frag"), 1, 34,
+				found -> told[0] = found);
+		project.runThisFile(path("other.frag"));
+		settle();
+
+		assertEquals(List.of(new BuiltTrees.Place(path("other.frag"), 0, 6,
+				11, "float shade() { return 1.0; }")),
+				((BuiltTrees.Definition) told[0]).places());
+	}
+
 	// While the files do not fit together, a name means what the trees of
 	// what can be put together say: one declared is gone to; one that is
 	// not may be declared in the file that cannot be read, or behind an
