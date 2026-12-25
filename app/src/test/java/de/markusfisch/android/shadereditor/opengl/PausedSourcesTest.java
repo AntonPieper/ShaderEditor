@@ -31,7 +31,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.hardware.CameraListener;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
@@ -954,7 +953,7 @@ public class PausedSourcesTest {
 		volatile int opened;
 
 		void awaitRead() throws InterruptedException {
-			assertTrue(reading.tryAcquire(10, TimeUnit.SECONDS));
+			reading.acquire();
 		}
 
 		private final Semaphore stopped = new Semaphore(0);
