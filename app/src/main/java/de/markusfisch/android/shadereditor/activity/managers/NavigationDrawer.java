@@ -14,6 +14,9 @@ import android.view.Gravity;
 import android.view.Menu;
 import android.view.View;
 
+import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -99,6 +102,13 @@ import de.markusfisch.android.shadereditor.widget.SaidWords;
  * source. {@link PagePanel} holds it on the screen.
  */
 public class NavigationDrawer implements ShaderList {
+	// The message that offers to undo and what ends with it, and the one
+	// watcher that sees to it while the screen is left.
+	@Nullable
+	private Snackbar offerBar;
+	private Snackbar.Callback offerEnds;
+	private boolean offerUnseen;
+	private DefaultLifecycleObserver offerWatcher;
 	public interface Host extends ImageSheets.Editor {
 		/**
 		 * Open the file at path of the folder or single file opened
@@ -994,7 +1004,7 @@ public class NavigationDrawer implements ShaderList {
 		});
 	}
 
-	/** Ask whether to delete the file at path, as its row does. */
+	/** Delete the file at path as its row does: asked about where needed. */
 	public void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path) {
 		folderActions.delete(key, project, List.of(path), path.getFileName(),
@@ -2671,17 +2681,57 @@ public class NavigationDrawer implements ShaderList {
 					Message.letGo();
 					undo.run();
 				});
-		if (gone != null) {
-			bar.addCallback(new Snackbar.Callback() {
-				@Override
-				public void onDismissed(Snackbar dismissed, int event) {
-					// Told twice when another message comes while it goes.
-					dismissed.removeCallback(this);
-					gone.run();
-				}
-			});
+		if (gone != null && !endsSeen(bar, gone)) {
+			return;
 		}
 		Message.hold(bar);
+	}
+
+	// Run gone once bar, which offers to undo, is. Its time runs only while
+	// it can be seen: the screen left takes it down and tells what stands
+	// once it is back. False where it cannot be seen now.
+	private boolean endsSeen(@NonNull Snackbar bar, @NonNull Runnable gone) {
+		Lifecycle life = activity.getLifecycle();
+		if (offerWatcher == null) {
+			offerWatcher = new DefaultLifecycleObserver() {
+				@Override
+				public void onStop(@NonNull LifecycleOwner owner) {
+					if (offerBar != null) {
+						offerBar.removeCallback(offerEnds);
+						Message.dismiss(offerBar);
+						offerBar = null;
+						offerUnseen = true;
+					}
+				}
+
+				@Override
+				public void onStart(@NonNull LifecycleOwner owner) {
+					if (offerUnseen) {
+						offerUnseen = false;
+						folderActions.sayOffered();
+					}
+				}
+			};
+			life.addObserver(offerWatcher);
+		}
+		if (!life.getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
+			offerUnseen = true;
+			return false;
+		}
+		offerEnds = new Snackbar.Callback() {
+			@Override
+			public void onDismissed(Snackbar dismissed, int event) {
+				// Told twice when another message comes while it goes.
+				dismissed.removeCallback(this);
+				if (offerBar == dismissed) {
+					offerBar = null;
+				}
+				gone.run();
+			}
+		};
+		bar.addCallback(offerEnds);
+		offerBar = bar;
+		return true;
 	}
 
 	void close() {

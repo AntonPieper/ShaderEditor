@@ -3247,6 +3247,28 @@ public class OpenProjectTest {
 				new ProjectSessions(sessionsDir).running(id));
 	}
 
+	// The session writes one thing at a time: it still names the shader
+	// before when the end of the rename looks for what runs.
+	@Test
+	public void aShaderChosenWhileItIsRenamedStillRuns()
+			throws IOException {
+		write("a.frag", SHADER);
+		write("b.frag", SHADER);
+		OpenProject project = open();
+		project.runThisFile(path("a.frag"));
+		settle();
+
+		project.rename(path("b.frag"), path("c.frag"), done -> {
+		});
+		project.remember();
+		project.runThisFile(path("b.frag"));
+		settle();
+
+		assertEquals(path("c.frag"), project.running());
+		assertEquals(path("c.frag"),
+				new ProjectSessions(sessionsDir).running(id));
+	}
+
 	@Test
 	public void buildAskedBeforeAnotherEntryIsNotDelivered()
 			throws IOException {
@@ -5439,7 +5461,7 @@ public class OpenProjectTest {
 		OpenProject.Moved asked = await(done -> project.delete(a, Map.of(),
 				done));
 
-		OpenProject.Moved refused = await(done -> project.delete(a,
+		OpenProject.Moved refused = await(done -> project.deleteForGood(a,
 				((OpenProject.Unsaved) asked).texts(), done));
 
 		assertEquals(ProjectStore.Refusal.UNSUPPORTED,
@@ -5479,8 +5501,8 @@ public class OpenProjectTest {
 		OpenProject.Moved asked = await(done -> project.delete(path("lib"),
 				Map.of(), done));
 
-		OpenProject.Moved half = await(done -> project.delete(path("lib"),
-				((OpenProject.Unsaved) asked).texts(), done));
+		OpenProject.Moved half = await(done -> project.deleteForGood(
+				path("lib"), ((OpenProject.Unsaved) asked).texts(), done));
 
 		assertEquals(new OpenProject.Refused(ProjectStore.Refusal.PARTIAL,
 				Said.reason("half")), half);

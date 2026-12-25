@@ -494,6 +494,7 @@
 	<string name="nav_read_by_more">被 %1$s 及另外 %2$d 個使用</string>
 	<string name="nav_reading_by">正在查詢哪些檔案使用此檔案…</string>
 	<string name="nav_read_by_nothing">沒有其他地方使用它。</string>
+	<string name="nav_not_checked">無法檢查 %s</string>
 	<string name="nav_read_by_unknown">資料夾太大，無法查找哪些檔案使用了此檔案</string>
 	<string name="nav_cannot_rename">無法重新命名 %1$s：%2$s</string>
 	<string name="nav_cannot_move">無法移動 %1$s：%2$s</string>
@@ -737,6 +738,7 @@
 	<string name="passes_on_change">變更時</string>
 	<string name="passes_showing">正在顯示 %1$s</string>
 	<string name="passes_back_to_output">顯示輸出</string>
+	<string name="passes_outputs">輸出</string>
 	<string name="passes_error_line">第 %1$d 行有錯誤</string>
 	<string name="passes_warning_line">第 %1$d 行有警告</string>
 	<string name="passes_every_pixel">所有像素 %1$s</string>
@@ -750,7 +752,6 @@
 	<string name="passes_also_reads_all">顯示全部 %1$d 個</string>
 	<string name="passes_open_line">在第 %1$d 行開啟</string>
 	<string name="passes_quality_label">畫質</string>
-	<string name="passes_quality_spoken">畫質，%1$s，%2$d × %3$d</string>
 	<string name="passes_gpu_label">GPU 時間</string>
 	<string name="passes_gpu_of">%1$s / %2$s ms</string>
 	<string name="passes_gpu_of_spoken">%1$s 毫秒，每個影格可用 %2$s 毫秒</string>
@@ -779,11 +780,9 @@
 	<string name="passes_last_chip">%1$s，上一個影格</string>
 	<string name="passes_fit">符合</string>
 	<string name="passes_name_fit">%1$s · 符合</string>
-	<string name="passes_no_limit">不限 fps</string>
 	<plurals name="passes_not_running">
 		<item quantity="other">無法執行：%d 個錯誤</item>
 	</plurals>
-	<string name="passes_limit">最多 %1$d fps</string>
 	<string name="passes_limit_none">無</string>
 	<string name="passes_limit_menu">影格率上限</string>
 	<string name="passes_size_title">尺寸</string>

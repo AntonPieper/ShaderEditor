@@ -1392,6 +1392,10 @@ public class TypingRowTest {
 		Screens.awaitFirstFile(screen);
 		files().open(files().key(), ProjectPath.of("glow.frag"), false);
 		awaitText();
+		// Until it is what runs, the one the start opened still does, and
+		// the row offers the way back to that.
+		Screens.until("glow.frag runs", () -> ProjectPath.of("glow.frag")
+				.equals(files().file().getProject().running()));
 		listener().onNothingReported();
 		code().requestFocus();
 		keyboard(true);
@@ -1405,12 +1409,20 @@ public class TypingRowTest {
 	}
 
 	// Its path is known before its text is shown, and it may be the file the
-	// screen started with, which is then shown once more.
+	// screen started with, which is then shown once more. It runs only once
+	// its text is known to: until then the picture is of the shader before,
+	// and the change to its own clears what is told of errors.
 	private void awaitText() {
 		Screens.until("the file is shown", () -> code() != null &&
 				ReflectionHelpers.getField(files(), "coming") == null &&
 				code().getDocument().text().toString().startsWith("precision") &&
 				"glow.frag".equals(files().file().getPath().toString()));
+		Screens.until("the file runs", () -> {
+			Object picture = files().picture();
+			return picture != null && ProjectPath.of("glow.frag").equals(
+					ReflectionHelpers.getField(picture, "path")) &&
+					ReflectionHelpers.getField(library(), "warned") == picture;
+		});
 	}
 
 	// The text as it was, with typed in its empty line.

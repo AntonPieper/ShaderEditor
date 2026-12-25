@@ -2,6 +2,7 @@
 	them, the one chosen filled. -->
 <com.google.android.material.chip.Chip
 	xmlns:android="http://schemas.android.com/apk/res/android"
+	android:foreground="@drawable/focus_ring"
 	style="@style/Widget.ShaderEditor.Chip.Output"
 	android:layout_width="wrap_content"
 	android:layout_height="wrap_content" />

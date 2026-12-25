@@ -546,6 +546,7 @@
 	<string name="nav_read_by_more">Используется в %1$s и ещё в %2$d</string>
 	<string name="nav_reading_by">Выясняется, какие файлы используют этот…</string>
 	<string name="nav_read_by_nothing">Больше нигде не используется.</string>
+	<string name="nav_not_checked">Не удалось проверить %s</string>
 	<string name="nav_read_by_unknown">Папка слишком большая, чтобы узнать, какие файлы используют этот</string>
 	<string name="nav_cannot_rename">Не удалось переименовать %1$s: %2$s</string>
 	<string name="nav_cannot_move">Не удалось переместить %1$s: %2$s</string>
@@ -822,6 +823,7 @@
 	<string name="passes_on_change">при изменении</string>
 	<string name="passes_showing">Показан %1$s</string>
 	<string name="passes_back_to_output">Показать результат</string>
+	<string name="passes_outputs">Результаты</string>
 	<string name="passes_error_line">ошибка в строке %1$d</string>
 	<string name="passes_warning_line">предупреждение в строке %1$d</string>
 	<string name="passes_every_pixel">все пиксели %1$s</string>
@@ -835,7 +837,6 @@
 	<string name="passes_also_reads_all">Показать все %1$d</string>
 	<string name="passes_open_line">Открыть в строке %1$d</string>
 	<string name="passes_quality_label">Качество</string>
-	<string name="passes_quality_spoken">Качество, %1$s, %2$d на %3$d</string>
 	<string name="passes_gpu_label">Время GPU</string>
 	<string name="passes_gpu_of">%1$s из %2$s мс</string>
 	<string name="passes_gpu_of_spoken">%1$s из %2$s миллисекунды</string>
@@ -864,14 +865,12 @@
 	<string name="passes_last_chip">%1$s, прошлый кадр</string>
 	<string name="passes_fit">Вписать</string>
 	<string name="passes_name_fit">%1$s · вписан</string>
-	<string name="passes_no_limit">Без лимита fps</string>
 	<plurals name="passes_not_running">
 		<item quantity="one">Не работает: %d ошибка</item>
 		<item quantity="few">Не работает: %d ошибки</item>
 		<item quantity="many">Не работает: %d ошибок</item>
 		<item quantity="other">Не работает: %d ошибки</item>
 	</plurals>
-	<string name="passes_limit">Не выше %1$d fps</string>
 	<string name="passes_limit_none">Без лимита</string>
 	<string name="passes_limit_menu">Лимит частоты кадров</string>
 	<string name="passes_size_title">Размер</string>

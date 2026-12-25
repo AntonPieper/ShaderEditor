@@ -6,7 +6,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Looper;
 import android.view.View;
@@ -436,8 +435,8 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		openDrawer();
 		enter("Water");
 		Marking.delete(screen, drawer, rows().get(
-				names().indexOf("Loose.frag"))).getButton(DialogInterface.BUTTON_POSITIVE).performClick();
-		Screens.until("Undo", () -> !loose.exists() && undo() != null);
+				names().indexOf("Loose.frag")),
+				() -> !loose.exists() && undo() != null);
 		work();
 		afterPond(() -> {
 			int asked = asked();

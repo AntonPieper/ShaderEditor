@@ -1,4 +1,6 @@
-<!-- The passes sheet: no header; its controls, quality, then the passes.
+<!-- The passes sheet: no header; its controls, the frame
+	rate and the resolution as steps and the outputs, which is all it shows when
+	it opens, low; pulled up, the passes.
 	A standard sheet over the picture, not a modal one: the picture above
 	it is what it shows. No id: a screen made again starts with it closed,
 	and its behaviour differs by orientation, so none is restored. -->
@@ -10,161 +12,95 @@
 	android:layout_height="wrap_content"
 	android:orientation="vertical"
 	app:behavior_hideable="true"
-	app:behavior_skipCollapsed="true"
-	app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior">
+	app:gestureInsetBottomIgnored="true"
+	app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior"
+	app:marginLeftSystemWindowInsets="false"
+	app:marginRightSystemWindowInsets="false"
+	app:marginTopSystemWindowInsets="false"
+	app:paddingBottomSystemWindowInsets="false"
+	app:paddingLeftSystemWindowInsets="false"
+	app:paddingRightSystemWindowInsets="false">
 
 	<com.google.android.material.bottomsheet.BottomSheetDragHandleView
 		android:id="@+id/passes_handle"
+		android:foreground="@drawable/focus_ring"
 		android:layout_width="match_parent"
 		android:layout_height="24dp" />
 
+	<!-- The frame rate over the word for the steps below, the most it may
+		be, kept with the shader; at the end what stops the frames, on a line
+		of its own where the largest text leaves it no room. -->
 	<de.markusfisch.android.shadereditor.widget.FlowLayout
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
 		android:minHeight="48dp"
-		android:paddingStart="4dp"
-		android:paddingEnd="@dimen/se_margin_screen">
+		android:paddingStart="@dimen/se_margin_screen"
+		android:paddingEnd="4dp">
 
-		<com.google.android.material.button.MaterialButton
-			android:id="@+id/passes_pause"
-			style="@style/IconButton"
-			android:layout_width="48dp"
-			android:layout_height="48dp"
-			android:contentDescription="@string/passes_pause"
-			app:icon="@drawable/ic_pause"
-			app:iconSize="24dp" />
-
-		<Button
-			android:id="@+id/passes_step"
-			style="@style/IconButton"
-			android:layout_width="48dp"
-			android:layout_height="48dp"
-			android:contentDescription="@string/passes_step"
-			app:icon="@drawable/ic_skip_next"
-			app:iconSize="24dp" />
-
-		<Button
-			android:id="@+id/passes_restart"
-			style="@style/IconButton"
-			android:layout_width="48dp"
-			android:layout_height="48dp"
-			android:contentDescription="@string/passes_restart"
-			app:icon="@drawable/ic_restart_alt"
-			app:iconSize="24dp" />
-
-		<!-- The frame drawn last, only while paused. -->
-		<TextView
-			android:id="@+id/passes_frame"
+		<LinearLayout
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
-			android:layout_marginStart="12dp"
-			android:fontFeatureSettings="tnum"
-			android:textAppearance="?attr/textAppearanceBodyMedium"
-			android:textColor="?attr/colorOnSurfaceVariant"
-			android:visibility="gone" />
+			android:orientation="vertical">
 
-		<!-- The most frames a second, kept with the shader: at the end
-			of the line, on a line of its own where the largest text
-			leaves it no room. -->
-		<com.google.android.material.chip.Chip
-			android:id="@+id/passes_limit"
-			style="@style/Widget.ShaderEditor.Chip.Limit"
-			android:layout_width="wrap_content"
-			android:layout_height="wrap_content"
-			android:layout_gravity="end" />
-	</de.markusfisch.android.shadereditor.widget.FlowLayout>
-
-	<!-- The render size at the quality chosen, which the passes' sizes
-		are shares of, and at the end of the line the quality in the box of
-		the frame limit; the size goes below its name where the largest
-		text leaves it no room. -->
-	<LinearLayout
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:gravity="center_vertical"
-		android:minHeight="48dp"
-		android:paddingHorizontal="@dimen/se_margin_screen">
-
-		<de.markusfisch.android.shadereditor.widget.FlowLayout
-			android:layout_width="0dp"
-			android:layout_height="wrap_content"
-			android:layout_weight="1">
+			<!-- The frame rate now, while paused the frame drawn last. As
+				wide as the word or a high number of a frame, so that a new one
+				lays nothing out. -->
+			<de.markusfisch.android.shadereditor.widget.RateText
+				android:id="@+id/passes_frame"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:ellipsize="end"
+				android:fontFeatureSettings="tnum"
+				android:maxLines="1"
+				android:textAppearance="?attr/textAppearanceTitleMedium"
+				android:textColor="?attr/colorOnSurface" />
 
 			<TextView
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
-				android:layout_marginEnd="8dp"
-				android:importantForAccessibility="no"
-				android:text="@string/passes_quality_label"
+				android:text="@string/passes_limit_menu"
 				android:textAppearance="?attr/textAppearanceBodyMedium"
 				android:textColor="?attr/colorOnSurfaceVariant" />
+		</LinearLayout>
 
-			<TextView
-				android:id="@+id/passes_render_size"
-				android:layout_width="wrap_content"
-				android:layout_height="wrap_content"
-				android:fontFeatureSettings="tnum"
-				android:importantForAccessibility="no"
-				android:textAppearance="?attr/textAppearanceBodyMedium"
-				android:textColor="?attr/colorOnSurface" />
-		</de.markusfisch.android.shadereditor.widget.FlowLayout>
-
-		<com.google.android.material.chip.Chip
-			android:id="@+id/passes_quality"
-			style="@style/Widget.ShaderEditor.Chip.Limit"
+		<LinearLayout
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
-			android:layout_marginStart="8dp" />
-	</LinearLayout>
+			android:layout_gravity="end">
 
-	<!-- While nothing runs because the build failed: why, and the way to
-		the list of errors. -->
-	<Button
-		android:id="@+id/passes_not_running"
-		style="@style/Widget.ShaderEditor.Button.TextButton"
-		android:layout_width="wrap_content"
-		android:layout_height="wrap_content"
-		android:layout_marginHorizontal="4dp"
-		android:minHeight="48dp"
-		android:visibility="gone" />
+			<com.google.android.material.button.MaterialButton
+				android:id="@+id/passes_pause"
+				android:foreground="@drawable/focus_ring_round"
+				style="@style/IconButton"
+				android:layout_width="48dp"
+				android:layout_height="48dp"
+				android:contentDescription="@string/passes_pause"
+				app:icon="@drawable/ic_pause"
+				app:iconSize="24dp" />
 
-	<!-- What all passes cost the GPU, of the time there is for a frame. -->
-	<de.markusfisch.android.shadereditor.widget.FlowLayout
-		android:id="@+id/passes_gpu"
-		android:layout_width="match_parent"
-		android:layout_height="wrap_content"
-		android:paddingHorizontal="@dimen/se_margin_screen"
-		android:paddingVertical="4dp">
+			<Button
+				android:id="@+id/passes_step"
+				android:foreground="@drawable/focus_ring_round"
+				style="@style/IconButton"
+				android:layout_width="48dp"
+				android:layout_height="48dp"
+				android:contentDescription="@string/passes_step"
+				app:icon="@drawable/ic_skip_next"
+				app:iconSize="24dp" />
 
-		<TextView
-			android:layout_width="wrap_content"
-			android:layout_height="wrap_content"
-			android:layout_marginEnd="8dp"
-			android:text="@string/passes_gpu_label"
-			android:textAppearance="?attr/textAppearanceBodyMedium"
-			android:textColor="?attr/colorOnSurfaceVariant" />
-
-		<TextView
-			android:id="@+id/passes_gpu_time"
-			android:layout_width="wrap_content"
-			android:layout_height="wrap_content"
-			android:fontFeatureSettings="tnum"
-			android:textAppearance="?attr/textAppearanceBodyMedium"
-			android:textColor="?attr/colorOnSurface" />
+			<Button
+				android:id="@+id/passes_restart"
+				android:foreground="@drawable/focus_ring_round"
+				style="@style/IconButton"
+				android:layout_width="48dp"
+				android:layout_height="48dp"
+				android:contentDescription="@string/passes_restart"
+				app:icon="@drawable/ic_restart_alt"
+				app:iconSize="24dp" />
+		</LinearLayout>
 	</de.markusfisch.android.shadereditor.widget.FlowLayout>
 
-	<!-- What each pass takes of a frame, in the place of the line between
-		the time of all and the rows, which it is where no time is known:
-		12 dp from 4 dp below the text. Then the passes and what the shader
-		also reads: not shown for a shader of one pass that reads nothing
-		else. The rows say the same, so it is not spoken. -->
-	<de.markusfisch.android.shadereditor.widget.FrameBar
-		android:id="@+id/passes_bar"
-		android:layout_width="match_parent"
-		android:layout_height="21dp"
-		android:layout_marginTop="-4dp"
-		android:importantForAccessibility="no" />
-
+	<!-- What scrolls: first what the low sheet has. -->
 	<androidx.core.widget.NestedScrollView
 		android:id="@+id/passes_scroll"
 		android:layout_width="match_parent"
@@ -175,6 +111,104 @@
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:orientation="vertical">
+
+			<de.markusfisch.android.shadereditor.widget.StepRow
+				android:id="@+id/passes_limits"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:contentDescription="@string/passes_limit_menu"
+				android:paddingHorizontal="12dp" />
+
+			<!-- The size the picture is drawn at, which the passes' sizes
+				are shares of; it goes below its name where the largest text
+				leaves it no room. -->
+			<de.markusfisch.android.shadereditor.widget.FlowLayout
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="4dp"
+				android:paddingHorizontal="@dimen/se_margin_screen">
+
+				<TextView
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:layout_marginEnd="8dp"
+					android:text="@string/resolution"
+					android:textAppearance="?attr/textAppearanceBodyMedium"
+					android:textColor="?attr/colorOnSurfaceVariant" />
+
+				<TextView
+					android:id="@+id/passes_render_size"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:fontFeatureSettings="tnum"
+					android:textAppearance="?attr/textAppearanceBodyMedium"
+					android:textColor="?attr/colorOnSurface" />
+			</de.markusfisch.android.shadereditor.widget.FlowLayout>
+
+			<de.markusfisch.android.shadereditor.widget.StepRow
+				android:id="@+id/passes_qualities"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:contentDescription="@string/resolution"
+				android:paddingHorizontal="12dp" />
+
+			<!-- While nothing runs because the build failed: why, and the way to
+				the list of errors. -->
+			<Button
+				android:id="@+id/passes_not_running"
+				android:foreground="@drawable/focus_ring"
+				style="@style/Widget.ShaderEditor.Button.TextButton"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_marginHorizontal="4dp"
+				android:minHeight="48dp"
+				android:visibility="gone" />
+
+			<!-- What the shader draws; here the low sheet ends. -->
+			<de.markusfisch.android.shadereditor.widget.OutputStrip
+				android:id="@+id/passes_outputs"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:contentDescription="@string/passes_outputs"
+				android:paddingHorizontal="12dp"
+				android:paddingBottom="4dp" />
+
+			<!-- What all passes cost the GPU, of the time there is for a frame. -->
+			<de.markusfisch.android.shadereditor.widget.FlowLayout
+				android:id="@+id/passes_gpu"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:paddingHorizontal="@dimen/se_margin_screen"
+				android:paddingVertical="4dp">
+
+				<TextView
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:layout_marginEnd="8dp"
+					android:text="@string/passes_gpu_label"
+					android:textAppearance="?attr/textAppearanceBodyMedium"
+					android:textColor="?attr/colorOnSurfaceVariant" />
+
+				<TextView
+					android:id="@+id/passes_gpu_time"
+					android:layout_width="wrap_content"
+					android:layout_height="wrap_content"
+					android:fontFeatureSettings="tnum"
+					android:textAppearance="?attr/textAppearanceBodyMedium"
+					android:textColor="?attr/colorOnSurface" />
+			</de.markusfisch.android.shadereditor.widget.FlowLayout>
+
+			<!-- What each pass takes of a frame, in the place of the line between
+				the time of all and the rows, which it is where no time is known:
+				12 dp from 4 dp below the text. Then the passes and what the shader
+				also reads: not shown for a shader of one pass that reads nothing
+				else. The rows say the same, so it is not spoken. -->
+			<de.markusfisch.android.shadereditor.widget.FrameBar
+				android:id="@+id/passes_bar"
+				android:layout_width="match_parent"
+				android:layout_height="21dp"
+				android:layout_marginTop="-4dp"
+				android:importantForAccessibility="no" />
 
 			<de.markusfisch.android.shadereditor.widget.PassList
 				android:id="@+id/passes_list"
@@ -211,6 +245,7 @@
 
 		<Button
 			android:id="@+id/passes_add_input"
+			android:foreground="@drawable/focus_ring"
 			style="@style/Widget.ShaderEditor.Button.TextButton"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
@@ -221,6 +256,7 @@
 
 		<Button
 			android:id="@+id/passes_add_pass"
+			android:foreground="@drawable/focus_ring"
 			style="@style/Widget.ShaderEditor.Button.TextButton"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"

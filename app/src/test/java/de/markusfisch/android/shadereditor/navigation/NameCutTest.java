@@ -90,9 +90,33 @@ public class NameCutTest {
 		assertEquals("Passes\nthree", NameCut.wrapped("Passes three", chars(8)));
 		assertEquals("Electric\nFade.frag",
 				NameCut.wrapped("Electric Fade.frag", chars(10)));
-		// Where no space helps and no ending is there, it is cut.
-		assertEquals(NameCut.cut("Passes three", chars(5)),
+	}
+
+	// A name too long for two lines still takes both, the cut in the
+	// second, the ending in sight.
+	@Test
+	public void aNameTooLongForTwoLinesIsCutInTheSecond() {
+		assertEquals("Slowlymovi\nn\u2026uds.frag",
+				NameCut.wrapped("Slowlymovingclouds.frag", chars(10)));
+		assertEquals("Passe\ns\u2026ree",
 				NameCut.wrapped("Passes three", chars(5)));
+		// The first line ends at a space that is not far back.
+		assertEquals("The very\ns\u2026uds.frag",
+				NameCut.wrapped("The very slowly moving clouds.frag",
+						chars(10)));
+		// The second starts no later than the ending does.
+		assertEquals("Abcdefghij\nk.frag",
+				NameCut.wrapped("Abcdefghijk.frag", chars(10)));
+	}
+
+	// Where no letter of the rest fits beside the ending, the ending has
+	// the second line.
+	@Test
+	public void theSecondLineKeepsAnEndingThatFits() {
+		assertEquals("Slowlymovin\n\u2026.frag.glsl",
+				NameCut.wrapped("Slowlymovingclouds.frag.glsl", chars(11)));
+		assertEquals("Slowlymovi\n.frag.glsl",
+				NameCut.wrapped("Slowlymovingclouds.frag.glsl", chars(10)));
 	}
 
 	// A name without an ending, as a folder's, is cut in its middle too.

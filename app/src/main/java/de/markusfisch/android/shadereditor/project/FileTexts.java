@@ -98,6 +98,7 @@ public final class FileTexts {
 	}
 
 	// aside: what it was set aside as, or null where there is no Undo.
+	// change: null where nothing was done, as there would be none.
 	record Deletion(ProjectStore.Change change, ProjectPath aside) {
 	}
 
@@ -275,12 +276,12 @@ public final class FileTexts {
 	}
 
 	private ProjectStore.Change move(Journal.Move move) {
-		// Only its note knows of something half set aside or put back.
-		Journal.Note half = unfollowed != null || noted != null
-				? null
-				: journal.note();
-		if (half != null && (Asides.is(half.move().from()) ||
-				Asides.is(half.move().to()))) {
+		return move(move, false);
+	}
+
+	// gone: what is deleted is not there anymore, and storage is not asked.
+	private ProjectStore.Change move(Journal.Move move, boolean gone) {
+		if (half()) {
 			if (move.equals(recover())) {
 				return new ProjectStore.Done(null);
 			} else if (journal.moving()) {
@@ -301,7 +302,8 @@ public final class FileTexts {
 			change = new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 					Said.of(Said.Kind.NO_JOURNAL));
 		} else {
-			change = move.to() != null
+			change = gone ? new ProjectStore.Done(null)
+					: move.to() != null
 					? store.rename(move.from(), move.to())
 					: store.delete(move.from());
 			ProjectStore.Refusal refusal = change instanceof
@@ -339,28 +341,45 @@ public final class FileTexts {
 		return change;
 	}
 
+	// Whether something is half set aside or put back: only its note knows.
+	private boolean half() {
+		Journal.Note half = unfollowed != null || noted != null
+				? null
+				: journal.note();
+		return half != null && (Asides.is(half.move().from()) ||
+				Asides.is(half.move().to()));
+	}
+
 	// Whether delete keeps path for Undo. Worker only.
 	boolean undoable(ProjectPath path) {
 		return !cannotSetAside && store.offers(path).rename();
 	}
 
 	/**
-	 * Delete path by setting it aside with its journals and histories, or
-	 * for good where storage cannot rename it.
+	 * Delete path by setting it aside with its journals and histories.
+	 * Where storage cannot rename it, it goes for good if forGood. Else
+	 * storage is never told to delete: a listing may lack the file once.
 	 */
-	void delete(ProjectPath path, Callback<Deletion> done) {
+	void delete(ProjectPath path, boolean forGood, Callback<Deletion> done) {
 		run(() -> {
+			if (half()) {
+				// It may be path, which goes back before it is looked for.
+				recover();
+			}
 			Deletion deletion = null;
 			if (undoable(path)) {
 				Journal.Move aside = Asides.of(path);
 				deletion = new Deletion(move(aside), aside.to());
 			}
-			// Gone already, the project's part of it is left to delete.
 			if (deletion == null || deletion.change() instanceof
 					ProjectStore.Refused refused && refused.refusal() ==
 					ProjectStore.Refusal.ABSENT) {
-				deletion = new Deletion(move(new Journal.Move(path, null)),
-						null);
+				// Gone already, the project's part of it is left to delete.
+				boolean gone = !forGood &&
+						Boolean.FALSE.equals(exists(path));
+				deletion = new Deletion(forGood || gone
+						? move(new Journal.Move(path, null), gone)
+						: null, null);
 			}
 			Deletion made = deletion;
 			main.execute(() -> done.done(made));

@@ -527,6 +527,7 @@
 	<string name="nav_read_by_more">Used by %1$s and %2$d more</string>
 	<string name="nav_reading_by">Looking up which files use this one…</string>
 	<string name="nav_read_by_nothing">Nothing else uses it.</string>
+	<string name="nav_not_checked">%s could not be checked</string>
 	<string name="nav_read_by_unknown">The folder is too large to look up which files use this one</string>
 	<string name="nav_cannot_rename">%1$s cannot be renamed: %2$s</string>
 	<string name="nav_cannot_move">%1$s cannot be moved: %2$s</string>
@@ -782,6 +783,7 @@
 	<string name="passes_on_change">on change</string>
 	<string name="passes_showing">Showing %1$s</string>
 	<string name="passes_back_to_output">Show output</string>
+	<string name="passes_outputs">Outputs</string>
 	<string name="passes_error_line">error in line %1$d</string>
 	<string name="passes_warning_line">warning in line %1$d</string>
 	<string name="passes_every_pixel">every pixel %1$s</string>
@@ -795,7 +797,6 @@
 	<string name="passes_also_reads_all">Show all %1$d</string>
 	<string name="passes_open_line">Open at line %1$d</string>
 	<string name="passes_quality_label">Quality</string>
-	<string name="passes_quality_spoken">Quality, %1$s, %2$d by %3$d</string>
 	<string name="passes_gpu_label">GPU time</string>
 	<string name="passes_gpu_of">%1$s of %2$s ms</string>
 	<string name="passes_gpu_of_spoken">%1$s of %2$s milliseconds</string>
@@ -824,12 +825,10 @@
 	<string name="passes_last_chip">%1$s, last frame</string>
 	<string name="passes_fit">Fit</string>
 	<string name="passes_name_fit">%1$s · fit</string>
-	<string name="passes_no_limit">No fps limit</string>
 	<plurals name="passes_not_running">
 		<item quantity="one">Does not run: %d error</item>
 		<item quantity="other">Does not run: %d errors</item>
 	</plurals>
-	<string name="passes_limit">At most %1$d fps</string>
 	<string name="passes_limit_none">None</string>
 	<string name="passes_limit_menu">Frame rate limit</string>
 	<string name="passes_size_title">Size</string>
