@@ -78,6 +78,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		}
 
 		// Another shader takes over: what was reported is not told again.
+		// The se ask pass of what runs says Save (save) or Open of the
+		// place a finger left.
+		default void onAsk(boolean save) {
+		}
+
 		default void onOtherShader() {
 		}
 
@@ -144,6 +149,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 		initQualitySpinner(activity);
 		initShaderView();
+	}
+
+	/** See {@link ShaderView#offerStates}. */
+	public void offerStates() {
+		shaderView.offerStates();
 	}
 
 	/** A new error waits for typing to rest: see RestedErrors. */
@@ -651,6 +661,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 			public void onOrientation(
 					@Nullable HostDirective.Orientation orientation) {
 				listener.onOrientation(orientation);
+			}
+
+			@Override
+			public void onAsk(boolean save) {
+				mainHandler.post(() -> listener.onAsk(save));
 			}
 
 			@Override

@@ -124,6 +124,10 @@ public interface ShaderScreen {
 	// What runs drew its first frame.
 	void onFrame();
 
+	/** The shader's own button: see {@link ShaderViewManager.Listener#onAsk}. */
+	default void onAsk(boolean save) {
+	}
+
 	// A report of the engine without errors was told.
 	default void onReported() {
 	}

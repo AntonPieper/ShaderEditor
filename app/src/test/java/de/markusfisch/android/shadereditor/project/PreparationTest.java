@@ -1084,6 +1084,66 @@ public class PreparationTest {
 				plan.passes().get(1).inputs().get(1).sampling().mipmap());
 	}
 
+	private static final String ONE_PIXEL = "#pragma se pass size=1x1";
+
+	@Test
+	public void thePassSeAskNamesRunsThoughNothingReadsIt() {
+		Preparation preparation = prepare(new MemoryProjectFiles()
+				.put("main.frag", lines("#pragma se ask \"ask.frag\"", MAIN))
+				.put("ask.frag", lines(ONE_PIXEL, MAIN)));
+		assertEquals(List.of(), preparation.diagnostics());
+		assertEquals(2, preparation.plan().passes().size());
+		assertEquals(path("ask.frag"), preparation.plan().programs()
+				.get(preparation.plan().passes()
+						.get(preparation.plan().ask()).program()).file());
+	}
+
+	@Test
+	public void anAskFileThatIsMissingIsAWarning() {
+		Preparation preparation = prepare(new MemoryProjectFiles()
+				.put("main.frag", lines("#pragma se ask \"ask.frag\"", MAIN)));
+		assertAskWarning(Said.Kind.ASK_NO_PASS, preparation);
+	}
+
+	@Test
+	public void anAskPassThatDoesNotDrawOnePixelIsAWarning() {
+		for (String said : new String[]{"", "#pragma se pass size=2x1",
+				"#pragma se pass scale=0.5",
+				"#pragma se pass size=1x1 fps=5",
+				"#pragma se output format=rgba16f\n" + ONE_PIXEL}) {
+			assertAskWarning(Said.Kind.ASK_SIZE, prepare(
+					new MemoryProjectFiles()
+							.put("main.frag", lines(
+									"#pragma se ask \"ask.frag\"", MAIN))
+							.put("ask.frag", lines(said,
+									"#ifdef GL_ES", "#endif", MAIN))));
+		}
+	}
+
+	@Test
+	public void twoAskLinesAreAnError() {
+		Preparation preparation = prepare(new MemoryProjectFiles()
+				.put("main.frag", lines("#pragma se ask \"ask.frag\"",
+						"#pragma se ask \"ask.frag\"", MAIN))
+				.put("ask.frag", lines(ONE_PIXEL, MAIN)));
+		assertNull(preparation.plan());
+		assertTrue(preparation.diagnostics().toString(), preparation
+				.diagnostics().get(0).message()
+				.startsWith("Only one #pragma se ask"));
+	}
+
+	private static void assertAskWarning(Said.Kind kind,
+			Preparation preparation) {
+		assertEquals(preparation.diagnostics().toString(), 1,
+				preparation.diagnostics().size());
+		ProjectDiagnostic warning = preparation.diagnostics().get(0);
+		assertEquals(ProjectDiagnostic.Severity.WARNING, warning.severity());
+		assertEquals(kind, warning.said().kind());
+		assertEquals(path("main.frag"), warning.file());
+		assertEquals(1, warning.line());
+		assertEquals(-1, preparation.plan().ask());
+	}
+
 	private static Preparation prepare(ProjectFiles files, String entry) {
 		return Preparation.prepare(files, path(entry),
 				ProjectLimits.DEFAULT, BuiltinNames.ALL);

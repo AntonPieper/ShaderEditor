@@ -496,6 +496,7 @@ public final class LibraryScreen implements ShaderScreen {
 				});
 		share = new LibraryShare(activity, holds, navigationManager,
 				() -> files.file());
+		shaderViewManager.offerStates();
 		states = new StateActions(activity, holds, shaderViewManager,
 				() -> open instanceof ProjectFile file
 						? file : null, key -> {
@@ -1727,6 +1728,11 @@ public final class LibraryScreen implements ShaderScreen {
 			guard.none();
 			shaderViewListener.onOtherShader();
 		}
+	}
+
+	@Override
+	public void onAsk(boolean save) {
+		states.asked(save);
 	}
 
 	@Override

@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -1082,6 +1083,24 @@ final class PlanRuntime implements ShaderSwap.Build {
 		drawn = true;
 		stillDrawn = true;
 		swapFrame();
+	}
+
+	boolean asks() {
+		return plan.ask() >= 0;
+	}
+
+	// GL thread, after a frame. The pixel the se ask pass drew in it, red
+	// in the lowest byte, or 0 where there is none.
+	int readAsk() {
+		var target = plan.ask() >= 0 ? targets[plan.ask()] : null;
+		if (target == null) {
+			return 0;
+		}
+		var pixel = IntBuffer.allocate(1);
+		device.bindFramebuffer(target.completedFramebuffer());
+		device.readPixels(0, 0, 1, 1, pixel);
+		device.bindFramebuffer(null);
+		return pixel.get(0);
 	}
 
 	// GL thread. The next frames are timed by timer, by none with null.

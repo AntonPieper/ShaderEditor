@@ -199,6 +199,16 @@ class FakeGlDevice extends GlDevice {
 		viewport = new int[]{x, y, width, height};
 	}
 
+	// How often pixels were read, and what a read of a single one answers,
+	// of the texture that is bound, if a test says.
+	int pixelReads;
+	interface OnePixel {
+		int of(int target);
+	}
+
+	@Nullable
+	OnePixel onePixel;
+
 	// What readPixels() answers: at every pixel of the bound target, the
 	// texture the last draw over it read at the unit of the program's
 	// "frame" sampler, as red, with 0x80 green and the pixel's row in
@@ -208,6 +218,11 @@ class FakeGlDevice extends GlDevice {
 	void readPixels(int x, int y, int width, int height,
 			@NonNull java.nio.Buffer buffer) {
 		var out = (java.nio.IntBuffer) buffer;
+		++pixelReads;
+		if (onePixel != null && width == 1 && height == 1) {
+			out.put(0, onePixel.of(target()));
+			return;
+		}
 		for (int row = y; row < y + height; ++row) {
 			for (int column = x; column < x + width; ++column) {
 				int value = 0;
