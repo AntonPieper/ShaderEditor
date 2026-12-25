@@ -312,20 +312,7 @@ public class NavigationAdapterToldTest {
 		before = layouts;
 
 		held.countDown();
-		CountDownLatch done = new CountDownLatch(threads);
-		for (int i = 0; i < threads; ++i) {
-			// Each thread is at its own: all before them is done.
-			decoders.execute(() -> {
-				done.countDown();
-				try {
-					done.await();
-				} catch (InterruptedException e) {
-					throw new AssertionError(e);
-				}
-			});
-		}
-		done.await();
-		shadowOf(Looper.getMainLooper()).idle();
+		awaitDecoders(decoders);
 
 		ImageView picture = list.getChildAt(0)
 				.findViewById(R.id.navigation_picture);
@@ -347,6 +334,42 @@ public class NavigationAdapterToldTest {
 
 		assertEquals(List.of("changed 0+1"), told);
 		assertEquals("untouched", name.getText().toString());
+	}
+
+	private static void awaitDecoders(ThreadPoolExecutor decoders)
+			throws InterruptedException {
+		int threads = decoders.getCorePoolSize();
+		CountDownLatch done = new CountDownLatch(threads);
+		for (int i = 0; i < threads; ++i) {
+			// Each thread is at its own: all before them is done.
+			decoders.execute(() -> {
+				done.countDown();
+				try {
+					done.await();
+				} catch (InterruptedException e) {
+					throw new AssertionError(e);
+				}
+			});
+		}
+		done.await();
+		shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	// Its file was cut short: it is as if the shader had not run.
+	@Test
+	public void aPictureThatIsNoneShowsTheEmptyFrame() throws Exception {
+		show(List.of(new Item(null, -1, false, new Row("s", Row.Kind.SHADER,
+				Row.Picture.png(() -> null), "s", null, 0, null, Set.of(),
+				Set.of()), true, false, Set.of(), Tap.ENTER, null)));
+		awaitDecoders(ReflectionHelpers.getStaticField(
+				NavigationAdapter.class, "DECODERS"));
+
+		View row = list.getChildAt(0);
+		assertEquals(R.drawable.picture_empty_frame,
+				shadowOf(row.findViewById(R.id.navigation_picture)
+						.getBackground()).getCreatedFromResId());
+		assertEquals("shader, s, not run yet",
+				row.getContentDescription().toString());
 	}
 
 	private NavigationAdapter.Images images;

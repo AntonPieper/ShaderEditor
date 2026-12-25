@@ -154,6 +154,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	@Nullable
 	private Images images;
 	private final LruCache<Decoded, Bitmap> bitmaps;
+	// Those that were read and are no picture, as one cut short.
+	private final Set<Shot> lost = new HashSet<>();
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	// The pictures each row waits for; two rows may wait for the same. Only
 	// the main thread changes it, and holds it for that, as decoders do to
@@ -730,7 +732,10 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 	}
 
-	// One that is no picture is not tried again until its row is bound anew.
+	private boolean isLost(@NonNull Row.Picture picture) {
+		return picture.shot() != null && lost.contains(picture.shot());
+	}
+
 	private void decoded(@NonNull Decoded picture, @Nullable Bitmap bitmap) {
 		List<RowHolder> rows = new ArrayList<>();
 		synchronized (wanted) {
@@ -744,9 +749,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 		if (bitmap != null) {
 			bitmaps.put(picture, bitmap);
-			for (RowHolder row : rows) {
-				row.arrived();
-			}
+		} else {
+			lost.add(picture.shot());
+		}
+		for (RowHolder row : rows) {
+			row.arrived();
 		}
 	}
 
@@ -1447,7 +1454,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: null;
 			Bitmap bitmap = decoded != null ? bitmaps.get(decoded) : null;
 			List<Decoded> missing = new ArrayList<>();
-			if (decoded != null && bitmap == null) {
+			boolean none = bitmap == null && isLost(picture);
+			if (decoded != null && bitmap == null && !none) {
 				missing.add(decoded);
 			}
 			List<Bitmap> held = held(item, picture, missing);
@@ -1481,7 +1489,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						itemView.getResources(), held));
 				return;
 			}
-			if (picture.frame() && bitmap == null) {
+			if (none || picture.frame() && bitmap == null) {
 				// The empty place of a shader's picture: nothing in it.
 				this.picture.setBackgroundResource(
 						R.drawable.picture_empty_frame);
@@ -1577,7 +1585,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					Decoded decoded = new Decoded(file.picture().shot(),
 							false);
 					bitmap = bitmaps.get(decoded);
-					if (bitmap == null) {
+					if (bitmap == null && !isLost(file.picture())) {
 						missing.add(decoded);
 					}
 				}
@@ -1619,8 +1627,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		// How far a shader came, said after its name and line, as the
 		// state of the running one is: never in front of its name.
 		@Nullable
-		private String state(@NonNull Row.Picture.Spoken spoken) {
-			int id = switch (spoken) {
+		private String state(@NonNull Row.Picture picture) {
+			int id = switch (picture.spoken()) {
+				case SHADER -> isLost(picture) ? R.string.nav_state_not_run : 0;
 				case SHADER_NOT_RUN -> R.string.nav_state_not_run;
 				case SHADER_FAILED -> R.string.nav_state_failed;
 				default -> 0;
@@ -1653,7 +1662,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? Build.VERSION.SDK_INT < Build.VERSION_CODES.R
 							? openState(row)
 							: null
-					: state(row.picture().spoken());
+					: state(row.picture());
 			if (state != null) {
 				said.add(state);
 			}
@@ -1692,8 +1701,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 							: R.string.a11y_collapsed);
 		}
 
-		// Off the main thread, unless the row is gone by then. What is no
-		// picture stays an empty place.
+		// Off the main thread, unless the row is gone by then.
 		private void decode(@NonNull List<Decoded> pictures) {
 			synchronized (wanted) {
 				// The one bound last stands last.
