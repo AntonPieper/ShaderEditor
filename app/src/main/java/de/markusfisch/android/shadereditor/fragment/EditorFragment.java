@@ -699,6 +699,11 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 		}
 	}
 
+	/** See LineMarks.awaits. */
+	public void awaitsWarnings(boolean warnings) {
+		editor.awaitsWarnings(warnings);
+	}
+
 	/** A build reported errors, perhaps none. */
 	public void setErrors(@NonNull List<ProjectDiagnostic> errors) {
 		allErrors = null;

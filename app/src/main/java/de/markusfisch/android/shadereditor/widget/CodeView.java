@@ -905,9 +905,14 @@ public class CodeView extends View {
 	}
 
 	private void chooseRow() {
-		marks.open(MessageRow.choose(marks.errorLines(), marks.open(),
+		int line = MessageRow.choose(marks.errorLines(), marks.open(),
 				document.text().lineOf(document.selection().head()),
-				firstShown(), lastShown()));
+				firstShown(), lastShown());
+		// An open warning stays where no error takes its place.
+		if (line >= 0 || marks.severity(marks.open()) !=
+				ProjectDiagnostic.Severity.WARNING) {
+			marks.open(line);
+		}
 	}
 
 	// Without the line, which the state says first; null if it has none.
@@ -3299,7 +3304,7 @@ public class CodeView extends View {
 
 	/** Open the message under line, if it is marked, as a tap on its mark. */
 	public void openRow(int line) {
-		if (marks != null && marks.open() != line &&
+		if (marks != null && marks.open() != marks.rowOf(line) &&
 				marks.severity(line) != null) {
 			toggleRow(line);
 		}
@@ -3308,6 +3313,7 @@ public class CodeView extends View {
 	// Opens or closes the row of line and keeps that choice while the
 	// lines with errors stay the same.
 	private void toggleRow(int line) {
+		line = marks.rowOf(line);
 		marks.open(line == marks.open() ? -1 : line);
 		chosenFor = marks.errorLines();
 		placeRow();

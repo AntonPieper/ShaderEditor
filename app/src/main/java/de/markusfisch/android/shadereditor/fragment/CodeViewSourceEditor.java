@@ -811,6 +811,11 @@ final class CodeViewSourceEditor {
 		this.errors = errors;
 	}
 
+	/** See LineMarks.awaits. */
+	public void awaitsWarnings(boolean warnings) {
+		marks.awaits(warnings);
+	}
+
 	/** Mark the lines of the errors last set, and no others. */
 	public void markErrors() {
 		marks.set(document.revision(), errors);

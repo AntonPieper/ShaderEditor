@@ -34,10 +34,8 @@ public final class LineMarks {
 	private int size;
 	private int changes;
 	private int open = -1;
-	// The open warning that a result left out, and the line it was on: what
-	// is read after the picture arrives a result later, and opens it again.
-	private String reopen;
-	private int reopenLine;
+	// Whether the next marks may leave out warnings that still hold.
+	private boolean awaits;
 	// A missing ';' that the first error's row tells; its line moves like a
 	// mark, and hintChanged once that line is edited. And where in that
 	// line the ';' goes, if known.
@@ -60,6 +58,12 @@ public final class LineMarks {
 		document.removeListener(listener);
 	}
 
+	// Whether warnings are still to be read of the build the next marks are
+	// of: the open one keeps its mark until they are.
+	public void awaits(boolean warnings) {
+		awaits = warnings;
+	}
+
 	// Diagnostics without a line or past the end are left out. Returns false
 	// and keeps the marks if the document is no longer at revision.
 	public boolean set(int revision, List<ProjectDiagnostic> diagnostics) {
@@ -68,9 +72,8 @@ public final class LineMarks {
 		}
 		int lineCount = document.text().lineCount();
 		Severity was = severity(open);
-		if (was == Severity.WARNING) {
-			reopen = messages(open).get(0);
-			reopenLine = open;
+		if (awaits && was == Severity.WARNING) {
+			diagnostics = withOpen(diagnostics);
 		}
 		int n = diagnostics.size();
 		// Line, severity and index in one value, so that sorting puts the
@@ -102,10 +105,6 @@ public final class LineMarks {
 		if (severity(open) != Severity.ERROR && severity(open) != was) {
 			open = -1;
 		}
-		if (open < 0 && reopen != null) {
-			int line = lineOf(reopenLine, reopen);
-			open = severity(line) == Severity.WARNING ? line : -1;
-		}
 		hint = hinted = hintColumn = -1;
 		hintChanged = false;
 		located = null;
@@ -115,6 +114,23 @@ public final class LineMarks {
 			hintMessage = diagnostics.get(1).message();
 		}
 		return true;
+	}
+
+	// diagnostics and those of the open line that are not among them.
+	private List<ProjectDiagnostic> withOpen(
+			List<ProjectDiagnostic> diagnostics) {
+		List<String> missing = new ArrayList<>(messages(open));
+		for (ProjectDiagnostic diagnostic : diagnostics) {
+			if (diagnostic.line() - 1 == open) {
+				missing.remove(diagnostic.message());
+			}
+		}
+		List<ProjectDiagnostic> all = new ArrayList<>(diagnostics);
+		for (String message : missing) {
+			all.add(new ProjectDiagnostic(Severity.WARNING, message, null,
+					open + 1));
+		}
+		return all;
 	}
 
 	public int[] errorLines() {
@@ -190,6 +206,14 @@ public final class LineMarks {
 		return line == hinted ? hint : -1;
 	}
 
+	// The line whose row a tap on the mark of line opens: the error's for
+	// the mark of the missing ';', which has the button; else line itself.
+	public int rowOf(int line) {
+		return line >= 0 && line == hint && severity(line) == Severity.WARNING &&
+				severity(hinted) == Severity.ERROR && messages(line).size() == 1 &&
+				messages(line).get(0).equals(hintMessage) ? hinted : line;
+	}
+
 	// Whether the line of the missing ';' was edited since the marks were
 	// set.
 	public boolean hintChanged() {
@@ -203,7 +227,6 @@ public final class LineMarks {
 
 	// Or close the open one for -1. Returns whether line is open now.
 	public boolean open(int line) {
-		reopen = null;
 		open = severity(line) != null ? line : -1;
 		return open == line;
 	}

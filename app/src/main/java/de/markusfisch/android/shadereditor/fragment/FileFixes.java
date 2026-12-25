@@ -130,12 +130,11 @@ final class FileFixes implements CodeView.RowFix {
 	@Override
 	public List<String> shown(int line, @NonNull List<String> messages) {
 		// The button says what the end of such a warning says.
-		if (mendable(messages) != null) {
-			List<String> said = new ArrayList<>(messages.size());
-			for (String message : messages) {
-				said.add(ofWarning(message).isEmpty() ? message
-						: UniformWarnings.withoutFix(message));
-			}
+		String warning = mendable(messages);
+		if (warning != null) {
+			List<String> said = new ArrayList<>(messages);
+			said.set(said.indexOf(warning),
+					UniformWarnings.withoutFix(warning));
 			return said;
 		}
 		FileLinks links = host.links();

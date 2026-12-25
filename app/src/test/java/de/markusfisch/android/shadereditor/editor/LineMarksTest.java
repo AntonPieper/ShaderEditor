@@ -266,22 +266,34 @@ public class LineMarksTest {
 	}
 
 	// A warning's row opens only when asked for. What is read after the
-	// picture is missing in the report before it: the row comes back.
+	// picture is missing in the report before it: the row stays.
 	@Test
-	public void aWarningsRowStaysOverAResultThatLeavesItOut() {
+	public void aWarningsRowStaysWhileWarningsAreAwaited() {
 		Document document = new Document(Text.of(TEXT));
 		LineMarks marks = marked(document, warning(2));
 		assertEquals(List.of("w"), marks.messages(1));
 		assertEquals(-1, marks.open());
 		assertTrue(marks.open(1));
+		marks.awaits(true);
+		marks.set(document.revision(), List.of());
+		assertEquals(1, marks.open());
+		assertEquals(List.of("w"), marks.messages(1));
+		marks.set(document.revision(), List.of(warning(2)));
+		assertEquals(List.of("w"), marks.messages(1));
+		marks.awaits(false);
 		marks.set(document.revision(), List.of());
 		assertEquals(-1, marks.open());
-		document.replace(0, 0, Text.of("\n"));
-		marks.set(document.revision(), List.of(warning(3)));
-		assertEquals(2, marks.open());
-		// Closed by the user, it stays closed.
-		marks.open(-1);
-		marks.set(document.revision(), List.of(warning(3)));
+		assertEquals(null, marks.severity(1));
+	}
+
+	@Test
+	public void aCuredWarningDoesNotOpenWhenItComesBack() {
+		Document document = new Document(Text.of(TEXT));
+		LineMarks marks = marked(document, warning(2), warning(5));
+		marks.open(1);
+		marks.set(document.revision(), List.of(warning(5)));
+		assertEquals(-1, marks.open());
+		marks.set(document.revision(), List.of(warning(2), warning(5)));
 		assertEquals(-1, marks.open());
 	}
 
