@@ -112,8 +112,11 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			info.addAction(AccessibilityAction.ACTION_SET_TEXT);
 		}
 		CharSequence error = view.caretLineError();
+		CharSequence warning = view.caretLineWarning();
 		if (error != null) {
 			info.setContentInvalid(true);
+		}
+		if (error != null || warning != null) {
 			List<String> fixes = view.caretLineFixes();
 			for (int i = 0; i < fixes.size(); ++i) {
 				info.addAction(new AccessibilityAction(FIXES[i],
@@ -171,6 +174,8 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		info.setText(text.isEmpty() ? null : text);
 		String line = host.getContext().getString(error != null
 						? R.string.a11y_code_line_error
+						: warning != null
+						? R.string.a11y_code_line_warning
 						: R.string.a11y_code_line,
 				all.lineOf(selection.head()) + 1, all.lineCount());
 		String band = view.caretLineBand();
@@ -180,6 +185,7 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		AccessibilityNodeInfoCompat.wrap(info).setStateDescription(
 				landed != null && landedAt == selection.head() ? landed
 						: error != null ? line + ". " + error
+						: warning != null ? line + ". " + warning
 						: line);
 		if (!text.isEmpty()) {
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -691,6 +697,11 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				line + 1)
 				: view.getContext().getString(R.string.a11y_landed, line + 1,
 				content);
+		// An error has its count said; a warning is said here or never.
+		CharSequence warning = view.caretLineWarning();
+		if (warning != null) {
+			landed += ". " + warning;
+		}
 		String band = view.caretLineBand();
 		if (band != null) {
 			landed = band + ". " + landed;
