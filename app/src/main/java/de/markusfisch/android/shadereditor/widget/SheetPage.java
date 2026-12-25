@@ -5,6 +5,7 @@ import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.view.GestureDetector;
@@ -506,19 +507,28 @@ public final class SheetPage extends FrameLayout {
 				: IMPORTANT_FOR_ACCESSIBILITY_AUTO);
 	}
 
-	// Tab goes round in what the list has, as it is read. By their places
-	// the bar and New stand among the rows, and Android 6 finds neither:
-	// the list has a next row for each of its own.
+	// Tab goes round in what the list has, as it is read. Before Android 8
+	// it would go by upper edges alone: by those the bar and New stand among
+	// the rows and are not found, as the list has a next row for each of its
+	// own.
 	@Override
 	public View focusSearch(View focused, int direction) {
 		boolean on = direction == FOCUS_FORWARD;
-		if (atList && (on || direction == FOCUS_BACKWARD)) {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && atList &&
+				(on || direction == FOCUS_BACKWARD)) {
 			ArrayList<View> stops = new ArrayList<>();
 			for (int i = 0; i < getChildCount(); ++i) {
 				View part = getChildAt(i);
 				if (part.getVisibility() == VISIBLE) {
 					part.addFocusables(stops, direction);
 				}
+			}
+			// A message lies over the page, on New: its action is before that.
+			View action = getRootView().findViewById(
+					com.google.android.material.R.id.snackbar_action);
+			if (action != null && action.isShown()) {
+				stops.add(Math.max(0, stops.indexOf(
+						findViewById(R.id.navigation_new))), action);
 			}
 			int at = stops.indexOf(focused);
 			int count = stops.size();

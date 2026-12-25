@@ -131,7 +131,7 @@
 	<string name="inputs_none">Create another shader in %1$s to read it here</string>
 	<string name="inputs_single_file">Open the folder of %1$s to read its other shaders</string>
 	<string name="inputs_not_shader">Open a shader instead of %1$s to read others in it</string>
-	<string name="inputs_unread">This folder cannot be read: open it again in the drawer</string>
+	<string name="inputs_unread">This folder cannot be read: open it again under Shaders</string>
 	<string name="inputs_reads_already">%1$s reads it already</string>
 	<string name="inputs_last_frame">Last frame, as it reads %1$s</string>
 	<string name="search">Search</string>
