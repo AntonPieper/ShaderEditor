@@ -328,6 +328,32 @@ public class WritingSheetTest {
 		assertTrue(behindTakesKeyboard());
 	}
 
+	// No sheet would show, and the window would keep to take no keyboard.
+	@Test
+	public void aReadmeLoadedOnceAnotherFileCameIsNotWritten() {
+		openSheetOf("Rain/main.frag");
+		ProjectFileManager files = field(field(screen.get(), "screen"),
+				"files");
+		String key = files.key();
+		ProjectPath main = files.file().getPath();
+		ProjectPath other = ProjectPath.parse("Rain/solids.glsl").value();
+		files.open(key, other, false);
+		settle();
+		files.open(key, main, false);
+		settle();
+		about().performClick();
+		settle();
+		touch(row("A window at night."), 1);
+		// The click is posted: it starts the load, and no more runs. The
+		// other file, in memory, then shows before the README is loaded.
+		Shadows.shadowOf(Looper.getMainLooper()).runOneTask();
+		files.switchTo(other);
+		assertEquals(other, files.file().getPath());
+		settle();
+		assertNull(writing());
+		assertTrue(behindTakesKeyboard());
+	}
+
 	private boolean behindTakesKeyboard() {
 		return (screen.get().getWindow().getAttributes().flags &
 				WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM) == 0;

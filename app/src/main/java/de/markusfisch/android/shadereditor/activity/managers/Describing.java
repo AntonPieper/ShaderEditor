@@ -447,7 +447,11 @@ final class Describing {
 		OpenProject project = of.file().getProject();
 		project.load(path, ProjectStore.UNKNOWN, problem -> {
 			Document document = project.document(path);
-			if (activity.isDestroyed() || model.writing() != null) {
+			// No sheet would show over another file, which may have come
+			// while this one was read.
+			Of now = host.described();
+			if (activity.isDestroyed() || model.writing() != null ||
+					now == null || !now.id().equals(of.id())) {
 				return;
 			} else if (problem != null || document == null) {
 				if (problem != null) {
