@@ -39,7 +39,7 @@ public class FileRowLayoutTest {
 	public final Screens screens = new Screens();
 
 	private static FileRow.Entry entry(String path, boolean selected) {
-		return new FileRow.Entry(ProjectPath.of(path), path, selected, false);
+		return new FileRow.Entry(ProjectPath.of(path), path, selected, false, false);
 	}
 
 	// A row that has nothing to read and offers no "+".

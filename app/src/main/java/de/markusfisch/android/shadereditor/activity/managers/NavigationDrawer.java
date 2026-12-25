@@ -54,6 +54,7 @@ import de.markusfisch.android.shadereditor.markdown.MarkdownRender;
 import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.community.Index;
+import de.markusfisch.android.shadereditor.navigation.FileActions;
 import de.markusfisch.android.shadereditor.navigation.Aligned;
 import de.markusfisch.android.shadereditor.navigation.Chosen;
 import de.markusfisch.android.shadereditor.navigation.Contents;
@@ -160,6 +161,12 @@ public class NavigationDrawer implements ShaderList {
 
 		/** Save a copy of the shader open, of what the editor shows. */
 		void onSaveCopyOfOpen();
+
+		/**
+		 * Save a copy of the open shader, with the file at path, among
+		 * the own shaders.
+		 */
+		void onCopyElsewhere(@NonNull ProjectPath path);
 
 		/**
 		 * Make whole the wallpaper, save a copy of it or share it, never
@@ -420,6 +427,14 @@ public class NavigationDrawer implements ShaderList {
 					showNew(Level.folder(open.level().key(), path),
 							NewSheet.Kind.SHADER);
 				}
+			}
+
+			@NonNull
+			@Override
+			public List<List<Act>> acts(@NonNull OpenProject project,
+					@NonNull ProjectPath path, @NonNull RowFiles.Can can,
+					boolean isOpen) {
+				return fileActs(project, path, can, isOpen);
 			}
 		});
 
@@ -905,6 +920,52 @@ public class NavigationDrawer implements ShaderList {
 		} else if (panel.isShown()) {
 			reread();
 		}
+	}
+
+	// The menu of a file in the row: what choose does with it, in choose's
+	// words. Where nothing can be changed, as with an example or a shader
+	// of somebody else, only the copy of the whole shader is left.
+	@NonNull
+	private List<List<Act>> fileActs(@NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull RowFiles.Can can,
+			boolean isOpen) {
+		List<Act> file = new ArrayList<>();
+		List<List<Act>> groups = new ArrayList<>();
+		if (!can.write()) {
+			// Nothing can be written beside it: the shader it is part of
+			// goes to the own shaders, the file with it.
+			if (can.own() || isOpen) {
+				file.add(Act.saveCopy(activity,
+						() -> host.onCopyElsewhere(path)));
+				groups.add(file);
+			}
+			return groups;
+		}
+		String key = project.id();
+		String name = path.getFileName();
+		if (FileKind.hint(name, null) != FileKind.PICTURE &&
+				!name.endsWith(FileKind.STATE) && FileActions.offersRun(
+						path.equals(project.running()), FolderSource.runs(
+								project, path.toString(), name))) {
+			file.add(Act.runThisFile(activity,
+					() -> project.runThisFile(path)));
+		}
+		file.add(Act.rename(activity, () -> folderActions.namesBeside(key,
+				path, names -> {
+					if (!destroyed) {
+						folderActions.rename(key, project, path, names, null);
+					}
+				})));
+		file.add(Act.saveCopy(activity, () -> folderActions.saveCopies(key,
+				project, List.of(path))));
+		if (can.movable()) {
+			file.add(Act.move(activity, null,
+					() -> move(key, project, path)));
+		}
+		groups.add(file);
+		groups.add(List.of(Act.delete(activity,
+				() -> delete(key, project, path))));
+		return groups;
 	}
 
 	/** Ask whether to delete the file at path, as its row does. */
