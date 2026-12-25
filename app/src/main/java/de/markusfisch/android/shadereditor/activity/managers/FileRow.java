@@ -11,7 +11,7 @@ import android.widget.Button;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.content.res.AppCompatResources;
-import androidx.appcompat.widget.PopupMenu;
+import androidx.appcompat.widget.ListPopupWindow;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -59,7 +59,7 @@ final class FileRow {
 	private boolean reading;
 	// The menu up.
 	@Nullable
-	private PopupMenu menu;
+	private ListPopupWindow menu;
 
 	FileRow(@NonNull View root) {
 		row = root.findViewById(R.id.file_row);
@@ -157,9 +157,9 @@ final class FileRow {
 		}
 		dismissMenu();
 		files.stay();
-		PopupMenu shown = ActMenu.show(anchor, acts);
-		shown.setOnDismissListener(closed -> {
-			if (menu == closed) {
+		ListPopupWindow shown = ActMenu.show(anchor, acts);
+		shown.setOnDismissListener(() -> {
+			if (menu == shown) {
 				menu = null;
 			}
 		});

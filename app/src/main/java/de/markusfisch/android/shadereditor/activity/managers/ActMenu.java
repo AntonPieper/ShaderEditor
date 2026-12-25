@@ -1,65 +1,128 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.content.Context;
 import android.content.res.ColorStateList;
-import android.graphics.drawable.Drawable;
-import android.text.SpannableString;
-import android.text.Spanned;
-import android.text.style.ForegroundColorSpan;
-import android.view.Menu;
-import android.view.MenuItem;
+import android.util.DisplayMetrics;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.content.res.AppCompatResources;
-import androidx.appcompat.widget.PopupMenu;
+import androidx.appcompat.widget.ListPopupWindow;
 import androidx.core.content.ContextCompat;
-import androidx.core.graphics.drawable.DrawableCompat;
-import androidx.core.view.MenuCompat;
 
+import com.google.android.material.color.MaterialColors;
+
+import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 
-/** A small menu of acts by the view that was held. */
+/**
+ * A small menu of acts by the view that was held, drawn as a menu of
+ * Android's but with words that wrap: at large text they do not fit in a
+ * line.
+ */
 final class ActMenu {
 	private ActMenu() {
 	}
 
 	/** Show groups by anchor, a line between them. */
 	@NonNull
-	static PopupMenu show(@NonNull View anchor,
+	static ListPopupWindow show(@NonNull View anchor,
 			@NonNull List<List<Act>> groups) {
-		PopupMenu popup = new PopupMenu(anchor.getContext(), anchor);
-		Menu menu = popup.getMenu();
-		MenuCompat.setGroupDividerEnabled(menu, true);
-		popup.setForceShowIcon(true);
-		int danger = ContextCompat.getColor(anchor.getContext(),
-				R.color.se_error);
-		for (int group = 0; group < groups.size(); ++group) {
-			for (Act act : groups.get(group)) {
-				MenuItem item = menu.add(group, act.icon(), Menu.NONE,
-						act.title());
-				Drawable icon = AppCompatResources.getDrawable(
-						anchor.getContext(), act.icon());
-				item.setOnMenuItemClickListener(picked -> {
-					if (act.run() != null) {
-						act.run().run();
-					}
-					return true;
-				});
-				if (act.danger() && icon != null) {
-					icon = DrawableCompat.wrap(icon.mutate());
-					DrawableCompat.setTintList(icon,
-							ColorStateList.valueOf(danger));
-					SpannableString title = new SpannableString(act.title());
-					title.setSpan(new ForegroundColorSpan(danger), 0,
-							title.length(), Spanned.SPAN_INCLUSIVE_INCLUSIVE);
-					item.setTitle(title);
-				}
-				item.setIcon(icon);
+		Context context = anchor.getContext();
+		Acts acts = new Acts(context, groups);
+		ListPopupWindow popup = new ListPopupWindow(context, null,
+				androidx.appcompat.R.attr.popupMenuStyle);
+		popup.setAnchorView(anchor);
+		popup.setAdapter(acts);
+		popup.setContentWidth(acts.width());
+		popup.setModal(true);
+		popup.setOnItemClickListener((list, row, at, id) -> {
+			popup.dismiss();
+			Act act = acts.getItem(at);
+			if (act.run() != null) {
+				act.run().run();
 			}
-		}
+		});
 		popup.show();
 		return popup;
+	}
+
+	private static final class Acts extends BaseAdapter {
+		private final Context context;
+		private final List<Act> acts = new ArrayList<>();
+		// Those that begin a group after the first.
+		private final List<Act> parted = new ArrayList<>();
+
+		private Acts(@NonNull Context context,
+				@NonNull List<List<Act>> groups) {
+			this.context = context;
+			for (List<Act> group : groups) {
+				if (!acts.isEmpty() && !group.isEmpty()) {
+					parted.add(group.get(0));
+				}
+				acts.addAll(group);
+			}
+		}
+
+		// As wide as the widest row, and never wider than the screen.
+		private int width() {
+			DisplayMetrics metrics = context.getResources()
+					.getDisplayMetrics();
+			int most = metrics.widthPixels - Math.round(32 * metrics.density);
+			int width = Math.round(196 * metrics.density);
+			FrameLayout parent = new FrameLayout(context);
+			for (int i = 0; i < getCount(); ++i) {
+				View row = getView(i, null, parent);
+				// Unbounded, or the line between the groups takes it all.
+				row.measure(View.MeasureSpec.UNSPECIFIED,
+						View.MeasureSpec.UNSPECIFIED);
+				width = Math.max(width, row.getMeasuredWidth());
+			}
+			return Math.min(width, most);
+		}
+
+		@Override
+		public int getCount() {
+			return acts.size();
+		}
+
+		@Override
+		public Act getItem(int position) {
+			return acts.get(position);
+		}
+
+		@Override
+		public long getItemId(int position) {
+			return position;
+		}
+
+		@Override
+		public View getView(int position, View row, ViewGroup parent) {
+			if (row == null) {
+				row = LayoutInflater.from(context).inflate(R.layout.menu_act,
+						parent, false);
+			}
+			Act act = acts.get(position);
+			row.findViewById(R.id.menu_act_line).setVisibility(
+					parted.contains(act) ? View.VISIBLE : View.GONE);
+			int color = act.danger()
+					? ContextCompat.getColor(context, R.color.se_error)
+					: MaterialColors.getColor(row, com.google.android.material
+							.R.attr.colorOnSurface);
+			ImageView icon = row.findViewById(R.id.menu_act_icon);
+			icon.setImageResource(act.icon());
+			icon.setImageTintList(ColorStateList.valueOf(color));
+			TextView title = row.findViewById(R.id.menu_act_title);
+			title.setText(act.title());
+			title.setTextColor(color);
+			return row;
+		}
 	}
 }

@@ -9,14 +9,14 @@ import android.content.DialogInterface;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.KeyEvent;
-import android.view.Menu;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.ListAdapter;
 
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.widget.PopupMenu;
+import androidx.appcompat.widget.ListPopupWindow;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
@@ -85,24 +85,37 @@ public class FileMenuTest extends DrawerOnScreen {
 		throw new AssertionError(name + " is not in the row: " + entries);
 	}
 
-	private PopupMenu menu() {
+	private ListPopupWindow menu() {
 		return ReflectionHelpers.getField(fileRow(), "menu");
 	}
 
+	private List<Act> acts() {
+		ListAdapter adapter = menu().getListView().getAdapter();
+		List<Act> acts = new ArrayList<>();
+		for (int i = 0; i < adapter.getCount(); ++i) {
+			acts.add((Act) adapter.getItem(i));
+		}
+		return acts;
+	}
+
 	private List<String> entries() {
-		Menu items = menu().getMenu();
 		List<String> titles = new ArrayList<>();
-		for (int i = 0; i < items.size(); ++i) {
-			titles.add(items.getItem(i).getTitle().toString());
+		for (Act act : acts()) {
+			titles.add(act.title().toString());
 		}
 		return titles;
 	}
 
 	private void pick(int icon) {
-		PopupMenu menu = menu();
-		assertTrue(menu.getMenu().performIdentifierAction(icon, 0));
-		menu.dismiss();
-		work();
+		List<Act> acts = acts();
+		for (int i = 0; i < acts.size(); ++i) {
+			if (acts.get(i).icon() == icon) {
+				assertTrue(menu().performItemClick(i));
+				work();
+				return;
+			}
+		}
+		throw new AssertionError("not offered: " + entries());
 	}
 
 	private String text(String path) throws IOException {
