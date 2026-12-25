@@ -890,7 +890,9 @@ final class PassGraph {
 			return null;
 		}
 		FileKind kind = FileKind.of(((ProjectFiles.Content) read).bytes());
-		if (kind == FileKind.PICTURE) {
+		if (kind == FileKind.PICTURE || kind == FileKind.TEXT &&
+				FileKind.words(source.toString())) {
+			// A text is drawn into a picture.
 			pictures.add(source);
 			return null;
 		} else if (kind == FileKind.OTHER) {

@@ -10,6 +10,7 @@ Each child directory is a separate project root. These are small native-v1 autho
 | `previous` | Two inputs referencing current/previous of the same pass | Current field, scaled difference, and previous field in RGB |
 | `levels` | One pass a pyramid: `levels=` down, `order=up` back, both reading themselves | Points that drift, each colour filling the picture up to the next; needs OpenGL ES 3.0 |
 | `tiles` | A pass drawn only where a small one says: `where=` | A Game of Life whose resting tiles are not drawn, the drawn ones lit; needs OpenGL ES 3.0 |
+| `words` | A text file as an input: words and numbers drawn with the phone's font, read through `words.glsl` | Buttons with words in several alphabets and a score; a finger folds the toolbox; needs OpenGL ES 3.0 |
 | `explicit-entry` | Optional manifest and non-default entry | Same minimal gradient from a nested entry |
 
 The files are named as the format does by convention, which nothing depends on: a shader that runs, and a pass, is `*.frag`; code that is included is `*.glsl`. The picture is a picture by its bytes.

@@ -43,6 +43,12 @@ public enum FileKind {
 		return null;
 	}
 
+	// Whether a text file of this name is, as an input, words to draw and
+	// not a pass. The one thing a name says, as .obj does for models.
+	public static boolean words(String name) {
+		return name.toLowerCase(Locale.ROOT).endsWith(".txt");
+	}
+
 	// bytes are all of the file; limits on a text's size are the caller's.
 	public static FileKind of(byte[] bytes) {
 		return picture(bytes) != null ? PICTURE
