@@ -21,6 +21,8 @@ public class VectorPathsTest {
 			Pattern.compile("[Mm]([^A-DF-Za-df-z\"]*)");
 	private static final Pattern NUMBER = Pattern.compile(
 			"[-+]?(?:\\d*\\.\\d+|\\d+\\.?)(?:[eE][-+]?\\d+)?");
+	private static final Pattern START = Pattern.compile(
+			"pathData=\"[Mm][-+.\\d]+?[\\s,]*-");
 	private static final Pattern PATH = Pattern.compile("pathData=\"([^\"]*)\"");
 
 	@Test
@@ -53,6 +55,22 @@ public class VectorPathsTest {
 			}
 		}
 		assertTrue(paths > 0);
+		assertEquals("", String.join("\n", faults));
+	}
+
+	// Material's signs lie above the zero line and need a group that moves
+	// them into sight; without it nothing of them is drawn.
+	@Test
+	public void noSignStartsAboveItsPicture() throws IOException {
+		List<String> faults = new ArrayList<>();
+		for (File file : new File("src/main/res/drawable").listFiles(
+				(dir, name) -> name.startsWith("ic_"))) {
+			String xml = new String(Files.readAllBytes(file.toPath()),
+					StandardCharsets.UTF_8);
+			if (START.matcher(xml).find() && !xml.contains("translateY")) {
+				faults.add(file.getName());
+			}
+		}
 		assertEquals("", String.join("\n", faults));
 	}
 }
