@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.os.Looper;
+import android.os.Handler;
 import android.app.Activity;
 import android.content.DialogInterface;
 import android.text.TextUtils;
@@ -34,6 +36,7 @@ import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.project.OpenProject;
+import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -50,6 +53,9 @@ import de.markusfisch.android.shadereditor.widget.SaidWords;
  * thread.
  */
 final class FolderActions {
+	// How long Delete waits to learn whether it has to ask.
+	static final long ANSWERS_MS = 500;
+
 	/** What the drawer does for the actions. */
 	interface Host {
 		/** The folder that holds path changed. */
@@ -580,14 +586,64 @@ final class FolderActions {
 	}
 
 	/**
-	 * Ask whether to delete the files and folders at paths, one shown as
-	 * name.
+	 * Delete the files and folders at paths, one shown as name. One file
+	 * that Undo brings back, that nothing reads and that is not the
+	 * wallpaper goes without a question; anything else is asked about.
 	 */
 	void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths, @NonNull String name,
 			boolean folders) {
-		question(key, project, paths, paths.size() == 1 ? name : name(paths),
-				folders, this::readers);
+		if (folders || paths.size() > 1) {
+			question(key, project, paths, paths.size() == 1 ? name
+					: name(paths), folders, this::readers,
+					read(project, paths));
+			return;
+		}
+		ProjectPath path = paths.get(0);
+		Reading asked = read(project, paths);
+		boolean[] settled = {false};
+		Runnable settle = () -> {
+			if (settled[0] || asked.ended) {
+				return;
+			}
+			settled[0] = true;
+			boolean known = asked.told != null && asked.undoable != null &&
+					(!asked.wallpapers || asked.wallpaperKnown);
+			// The app reads the manifest.
+			if (known && asked.undoable && !path.getFileName().equals(
+					ProjectManifest.FILE.toString()) &&
+					readers(asked.told) == null &&
+					uses(project, path) == null &&
+					!isWallpaper(key, asked, paths)) {
+				asked.end();
+				Deleting.delete(activity, holds, project, paths, name,
+						results -> deleted(key, project, results));
+			} else {
+				question(key, project, paths, name, false, this::readers,
+						asked);
+			}
+		};
+		asked.follow(() -> {
+			if (asked.told != null && asked.undoable != null &&
+					(!asked.wallpapers || asked.wallpaperKnown) ||
+					asked.beyond) {
+				settle.run();
+			}
+		});
+		// Where the answers take long, the question comes without them.
+		new Handler(Looper.getMainLooper()).postDelayed(settle, ANSWERS_MS);
+	}
+
+	// Whether what the wallpaper shows is at or under one of paths.
+	private boolean isWallpaper(@NonNull String key, @NonNull Reading asked,
+			@NonNull List<ProjectPath> paths) {
+		boolean in = false;
+		for (ProjectPath path : paths) {
+			in |= holds.projects().isLibrary(key) &&
+					asked.wallpaper != null && Moves.within(
+					asked.wallpaper.toString(), path.toString());
+		}
+		return in;
 	}
 
 	@NonNull
@@ -627,7 +683,7 @@ final class FolderActions {
 					? join(included, activity.getString(
 							R.string.nav_read_by_unknown))
 					: included;
-		});
+		}, read(project, List.of(path)));
 	}
 
 	// Asks at once. Who uses it and the wallpaper are told in the same
@@ -635,10 +691,8 @@ final class FolderActions {
 	// only once all that was told, or that who uses it is not known.
 	private void question(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths, @NonNull String name,
-			boolean folders, @NonNull Uses uses) {
-		Reading asked = read(project, paths);
+			boolean folders, @NonNull Uses uses, @NonNull Reading asked) {
 		int count = paths.size();
-		boolean library = holds.projects().isLibrary(key);
 		AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
 				.setTitle(activity.getString(R.string.delete_shader_title,
 						name))
@@ -672,16 +726,11 @@ final class FolderActions {
 				used = say(count, R.string.nav_read_by_unknown,
 						R.string.nav_read_by_unknown_several);
 			}
-			boolean in = false;
-			for (ProjectPath path : paths) {
-				in |= library && asked.wallpaper != null && Moves.within(
-						asked.wallpaper.toString(), path.toString());
-			}
 			// Room for three lines while it is read.
 			CharSequence told = used != null ? used
 					: say(count, R.string.nav_reading_by,
 							R.string.nav_reading_by_several) + "\n\n";
-			if (in) {
+			if (isWallpaper(key, asked, paths)) {
 				told = join(say(count, R.string.delete_is_wallpaper,
 						R.string.delete_has_wallpaper), told);
 			}
