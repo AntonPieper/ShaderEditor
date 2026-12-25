@@ -910,10 +910,13 @@ public class TypingRowTest {
 		tapped("a/b/inner.frag");
 		code().requestFocus();
 		type("#include \"");
-		for (int i = 0; i < 2; ++i) {
-			until(() -> inRow("../") != null && inRow("../").isEnabled());
-			tapAt(middle(inRow("../")));
-		}
+		until(() -> inRow("../") != null && inRow("../").isEnabled());
+		tapAt(middle(inRow("../")));
+		// The row of the folder above, which "b/" is in: the one before
+		// shows "../" further right until it is replaced.
+		until(() -> inRow("b/") != null && inRow("../") != null &&
+				inRow("../").isEnabled());
+		tapAt(middle(inRow("../")));
 		assertTrue(now(), now().contains("#include \"../../"));
 	}
 
