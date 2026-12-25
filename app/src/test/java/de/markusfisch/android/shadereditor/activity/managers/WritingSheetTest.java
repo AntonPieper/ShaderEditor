@@ -314,6 +314,44 @@ public class WritingSheetTest {
 	}
 
 	@Test
+	public void anOlderCopyOfTheReadmeTakesNothingAway() {
+		openReadme();
+		Document file = readme();
+		String older = file.text().toString();
+		type("MINE ");
+		screen.pause().stop();
+		file.replace(0, file.text().length(), Text.of("Theirs.\n" + older));
+		screen.restart().resume();
+		settle();
+		written().select(written().text().length(),
+				written().text().length());
+		type("AGAIN");
+		done();
+		String text = file.text().toString();
+		assertTrue(text, text.startsWith("Theirs.\n"));
+		assertTrue(text, text.contains("MINE A window"));
+		assertTrue(text, text.contains("AGAIN"));
+	}
+
+	@Test
+	public void theCopyBesideIsNotSoughtWithinTheirWords() {
+		openReadme();
+		Document file = readme();
+		written().replace(0, written().text().length(), Text.of("Rain"));
+		file.replace(0, file.text().length(), Text.of("Theirs."));
+		screen.pause().stop();
+		file.replace(file.text().length(), file.text().length(),
+				Text.of("\n\nMore on Rainbows."));
+		screen.restart().resume();
+		settle();
+		written().select(4, 4);
+		type(" drops");
+		done();
+		assertEquals("Theirs.\n\nRain drops\n\nMore on Rainbows.",
+				file.text().toString());
+	}
+
+	@Test
 	public void whatIsTakenBackIsStoredToo() {
 		openSheetOf("block.frag");
 		String before = code();
