@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShareList;
 import de.markusfisch.android.shadereditor.project.Sharing;
+import de.markusfisch.android.shadereditor.project.StoreProblem;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
@@ -258,7 +259,7 @@ final class LibraryShare {
 				return new Written(lacks.isEmpty()
 						? writing.write(folder, files) : null, null);
 			} catch (IOException e) {
-				return new Written(null, Said.reason(e.getMessage()));
+				return new Written(null, StoreProblem.said(e));
 			}
 		}, problem -> new Written(null, Said.reason(problem)), written -> {
 			// Put away meanwhile, or the screen is out of sight.
@@ -403,7 +404,7 @@ final class LibraryShare {
 						BuildConfig.VERSION_NAME,
 						System.currentTimeMillis()), null);
 			} catch (IOException e) {
-				return new Written(null, Said.reason(e.getMessage()));
+				return new Written(null, StoreProblem.said(e));
 			}
 		}, problem -> new Written(null, Said.reason(problem)), written -> {
 			if (!answers()) {

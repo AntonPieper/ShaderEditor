@@ -25,6 +25,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 
@@ -37,7 +38,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 
 // Why something cannot be shared is said in the reader's language: a file
-// that is not read, and a line of the list.
+// that is not read, a ZIP that is not written, and a line of the list.
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, qualifiers = "de-w360dp-h640dp")
 public class ShareRefusalTest {
@@ -112,14 +113,67 @@ public class ShareRefusalTest {
 				(BottomSheetDialog) ShadowDialog.getLatestDialog();
 		RecyclerView list = sheet.findViewById(R.id.share_list);
 		until("the line", () -> {
-			Shadows.shadowOf(Looper.getMainLooper()).idle();
-			list.measure(View.MeasureSpec.makeMeasureSpec(720,
-					View.MeasureSpec.EXACTLY), View.MeasureSpec
-					.makeMeasureSpec(5000, View.MeasureSpec.EXACTLY));
-			list.layout(0, 0, 720, 5000);
+			layout(list);
 			return said(list).contains(
 					"Ungültig: shader-project.json ist kein UTF-8-Text");
 		});
+	}
+
+	@Test
+	public void aZipThatIsNotWrittenIsSaidInGerman() throws IOException {
+		// Too long to be shared as text, and nothing to choose.
+		write("Ink/main.frag", ("void main() {}\n//" +
+				"x".repeat(200_000)).getBytes(StandardCharsets.UTF_8));
+		blockZips();
+		share.choose(projects.libraryKey(), INK);
+		untilNotWritten(activity.getWindow().getDecorView());
+	}
+
+	@Test
+	public void aZipWithATickedFileThatIsNotWrittenIsSaidInGerman()
+			throws IOException {
+		write("Ink/main.frag", "void main() {}\n"
+				.getBytes(StandardCharsets.UTF_8));
+		write("Ink/more.frag", "void main() {}\n"
+				.getBytes(StandardCharsets.UTF_8));
+		blockZips();
+		share.choose(projects.libraryKey(), INK);
+		until("the sheet shown", () -> ShadowDialog.getLatestDialog() != null &&
+				ShadowDialog.getLatestDialog().isShowing());
+		BottomSheetDialog sheet =
+				(BottomSheetDialog) ShadowDialog.getLatestDialog();
+		RecyclerView list = sheet.findViewById(R.id.share_list);
+		until("the line", () -> {
+			layout(list);
+			return said(list).contains("more.frag");
+		});
+		for (int i = 0; i < list.getChildCount(); ++i) {
+			View row = list.getChildAt(i);
+			if (said(row).contains("more.frag")) {
+				row.performClick();
+			}
+		}
+		sheet.findViewById(R.id.share_send).performClick();
+		// The sheet stays and says it itself.
+		untilNotWritten(sheet.getWindow().getDecorView());
+	}
+
+	// Where the ZIP's folders should lie is a file.
+	private void blockZips() throws IOException {
+		assertTrue(new File(activity.getCacheDir(), "share").createNewFile());
+	}
+
+	private static void untilNotWritten(View window) {
+		until("the refusal", () -> said(window).contains(
+				"Nicht geteilt: die Datei lässt sich nicht schreiben"));
+	}
+
+	private static void layout(RecyclerView list) {
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		list.measure(View.MeasureSpec.makeMeasureSpec(720,
+				View.MeasureSpec.EXACTLY), View.MeasureSpec
+				.makeMeasureSpec(5000, View.MeasureSpec.EXACTLY));
+		list.layout(0, 0, 720, 5000);
 	}
 
 	private static String said(View view) {

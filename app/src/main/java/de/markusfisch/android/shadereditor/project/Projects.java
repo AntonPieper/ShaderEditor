@@ -1006,7 +1006,7 @@ public final class Projects {
 						.putLong(order).array()) && store.enter() == null &&
 						new OpenTimes(store.folder()).note(path,
 								new OpenTimes.Time(now, order))
-						 ? null : Said.reason("not kept");
+						? null : Said.reason("not kept");
 			} catch (IOException e) {
 				return Said.reason("not kept");
 			}
@@ -1020,7 +1020,7 @@ public final class Projects {
 				store.enter() == null &&
 				new OpenTimes(store.folder()).follow(
 						new Journal.Move(path, null))
-				 ? null : Said.reason("not forgotten"), done -> {
+				? null : Said.reason("not forgotten"), done -> {
 		});
 	}
 

@@ -84,6 +84,12 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		return new StoreProblem(ProjectStore.Refusal.FAILED, said);
 	}
 
+	private static IOException refused(Said said, Exception cause) {
+		IOException problem = refused(said);
+		problem.initCause(cause);
+		return problem;
+	}
+
 	static CapturedFiles read(ProjectFiles files, ProjectPath entry,
 			Builtins builtins) {
 		CapturedFiles read = new CapturedFiles(files, ProjectLimits.DEFAULT);
@@ -393,12 +399,12 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			return zip;
 		} catch (LibraryArchive.Refused e) {
 			remove(folder);
-			throw refused(e.said());
+			throw refused(e.said(), e);
 		} catch (IOException e) {
 			remove(folder);
 			throw refused(e.getMessage() != null
 					? Said.of(Said.Kind.FILE_NOT_WRITTEN_SAYS, e.getMessage())
-					: Said.of(Said.Kind.FILE_NOT_WRITTEN));
+					: Said.of(Said.Kind.FILE_NOT_WRITTEN), e);
 		}
 	}
 
