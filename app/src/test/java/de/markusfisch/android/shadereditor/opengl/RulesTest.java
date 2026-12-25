@@ -67,6 +67,22 @@ public class RulesTest {
 		assertFalse(device.calls.toString().contains("showValues"));
 	}
 
+	// A rule is compiled once more to learn its struct, but not again for
+	// an edit of another file, and neither is the rule itself.
+	@Test
+	public void anEditElsewhereCompilesNoRule() {
+		var engine = engine(RULE, READER, 1);
+		int made = device.sources.size();
+		var next = PlanRuntime.link(device, new PlanShader(prepare(
+				"main.frag", READER.replace("0.0, 1.0", "1.0, 1.0"),
+				"hero.vert", RULE, "hero.glsl", HERO), 1f, ""),
+				engine.runtime, TargetFormats.of(3,
+				"GL_EXT_color_buffer_float"), () -> false,
+				new ArrayList<>());
+		assertNotNull(next);
+		assertEquals(made + 1, device.sources.size());
+	}
+
 	@Test
 	public void restartAndATurn() {
 		var engine = engine(RULE, READER, 1);
@@ -126,7 +142,7 @@ public class RulesTest {
 		device.shape = shape(1);
 		var plan = plan("main.frag", READER, "hero.vert", RULE,
 				"hero.glsl", HERO);
-		var made = new Rules(device, plan, 300, List.of()).make(1,
+		var made = new Rules(device, plan, 300, List.of(), List.of()).make(1,
 				new ArrayList<>()).program();
 		assertEquals(path("main.frag"), made.file());
 		var lines = made.lines();
@@ -146,8 +162,9 @@ public class RulesTest {
 
 	@Test
 	public void onlyWhatTheAuthorWroteIsTold() {
-		var made = new Rules.Made(plan("main.frag", READER, "hero.vert",
-				RULE, "hero.glsl", HERO).programs().get(1), 0, 1);
+		var reader = plan("main.frag", READER, "hero.vert", RULE,
+				"hero.glsl", HERO).programs().get(1);
+		var made = new Rules.Made(reader, reader, null, 1);
 		var own = error("'x' : undeclared in se_main", "main.frag", 9);
 		var follows = error("0:40: no such field", null, 0);
 		assertEquals(List.of("main.frag:9 'x' : undeclared in main"),

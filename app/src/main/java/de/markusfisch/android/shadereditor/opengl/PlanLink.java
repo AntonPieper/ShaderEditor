@@ -96,7 +96,7 @@ final class PlanLink {
 	private Rules rules() {
 		return plan != null ? new Rules(device, plan, CompiledSource.language(
 				formats.glesVersion(), device.minorVersion()),
-				shader.tunings()) : null;
+				shader.tunings(), before) : null;
 	}
 
 	// Else run() needs no context and is over at once.

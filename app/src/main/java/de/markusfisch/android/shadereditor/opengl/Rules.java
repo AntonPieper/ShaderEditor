@@ -41,13 +41,19 @@ final class Rules {
 	// The uniform block every device has room for, in uvec4s.
 	static final int MAX_VECTORS = 1024;
 
-	// What a pass is made of: its program as the driver gets it, the uvec4s
-	// a rule writes, 0 for any other pass, and how many blocks it reads.
-	record Made(@NonNull Program program, int vectors, int blocks) {
+	// What a pass is made of: its program as its author wrote it and as the
+	// driver gets it, what a rule writes, null for any other pass, and how
+	// many blocks it reads.
+	record Made(@NonNull Program written, @NonNull Program program,
+			@Nullable Values values, int blocks) {
+		int vectors() {
+			return values != null ? values.vectors() : 0;
+		}
+
 		@NonNull
 		List<String> caught() {
 			var names = new ArrayList<String>();
-			for (int i = 0; i < Math.min(vectors, CAUGHT_AT_ONCE); ++i) {
+			for (int i = 0; i < Math.min(vectors(), CAUGHT_AT_ONCE); ++i) {
 				names.add(CAUGHT + i);
 			}
 			return names;
@@ -65,15 +71,20 @@ final class Rules {
 	private final int language;
 	@NonNull
 	private final List<Tuning> tunings;
+	// What draws already: a rule an edit left as it was writes the same.
+	@NonNull
+	private final List<PlanPass> before;
 	// By the index of the pass.
 	private final Map<Integer, Shape> shapes = new HashMap<>();
 
 	Rules(@NonNull GlDevice device, @NonNull RenderPlan plan, int language,
-			@NonNull List<Tuning> tunings) {
+			@NonNull List<Tuning> tunings,
+			@NonNull List<PlanPass> before) {
 		this.device = device;
 		this.plan = plan;
 		this.language = language;
 		this.tunings = tunings;
+		this.before = before;
 	}
 
 	// How many uvec4s are caught at once, and from how many points.
@@ -107,7 +118,7 @@ final class Rules {
 		var program = plan.programs().get(pass.program());
 		var blocks = blocks(pass);
 		if (blocks.isEmpty() && !program.isRule()) {
-			return new Made(program, 0, 0);
+			return new Made(program, program, null, 0);
 		}
 		Values own = null;
 		if (program.isRule()) {
@@ -136,9 +147,9 @@ final class Rules {
 		}
 		var text = new Text(program.lines(), program.sourceMap());
 		text.wrap(program.head(), blocks, read, null, null);
-		return new Made(new Program(program.file(), text.lines, text.map,
+		return new Made(program, new Program(program.file(), text.lines, text.map,
 				program.head(), program.lacks(), program.outputs(), vertex),
-				own != null ? own.vectors() : 0, blocks.size());
+				own, blocks.size());
 	}
 
 	@NonNull
@@ -146,11 +157,24 @@ final class Rules {
 		var shape = shapes.get(index);
 		if (shape == null) {
 			var errors = new ArrayList<ProjectDiagnostic>();
-			shape = new Shape(compile(plan.passes().get(index), errors),
-					errors);
+			var values = known(plan.programs().get(
+					plan.passes().get(index).program()));
+			shape = new Shape(values != null ? values
+					: compile(plan.passes().get(index), errors), errors);
 			shapes.put(index, shape);
 		}
 		return shape;
+	}
+
+	@Nullable
+	private Values known(@NonNull Program rule) {
+		for (var pass : before) {
+			if (pass.made.values != null &&
+					PlanPass.sameText(pass.made.written, rule)) {
+				return pass.made.values;
+			}
+		}
+		return null;
 	}
 
 	// The rule as its author wrote it: what it writes is a variable, and
@@ -176,7 +200,7 @@ final class Rules {
 				text.lines, text.map, vertex.head(), vertex.lacks()));
 		var source = PlanSource.of(plain, language, tunings, errors);
 		var made = source != null ? PlanPass.create(device, source,
-				new Made(plain, 0, 0), errors) : null;
+				new Made(program, plain, null, 0), errors) : null;
 		if (made == null) {
 			return null;
 		}
@@ -224,7 +248,7 @@ final class Rules {
 				told.add(new ProjectDiagnostic(said.severity(),
 						said.message().replace(MAIN, "main"), said.file(),
 						said.line()));
-			} else if (!located && made.vectors == 0) {
+			} else if (!located && made.values == null) {
 				return List.of(new ProjectDiagnostic(
 						ProjectDiagnostic.Severity.ERROR, "A struct read " +
 						"here is another than the one the rule file writes; " +

@@ -57,6 +57,8 @@ final class PlanPass {
 	// What program was compiled from, but for the declarations of tunings.
 	@NonNull
 	private final RenderPlan.Program compiled;
+	@NonNull
+	final Rules.Made made;
 	// The kind of its mask, null without where=, and whether its shader may
 	// leave out pixels, which are black then.
 	@Nullable
@@ -91,6 +93,7 @@ final class PlanPass {
 			boolean tuned) {
 		this.device = device;
 		compiled = made.program();
+		this.made = made;
 		vectors = made.vectors();
 		this.tuned = tuned;
 		tiles = tiles(pass);
@@ -277,7 +280,7 @@ final class PlanPass {
 		return null;
 	}
 
-	private static boolean sameText(@NonNull RenderPlan.Program a,
+	static boolean sameText(@NonNull RenderPlan.Program a,
 			@NonNull RenderPlan.Program b) {
 		var vertex = a.vertex();
 		var other = b.vertex();
