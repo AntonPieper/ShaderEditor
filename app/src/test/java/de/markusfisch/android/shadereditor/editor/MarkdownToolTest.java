@@ -1,0 +1,144 @@
+package de.markusfisch.android.shadereditor.editor;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+// A "|" in a text is the caret; two are what is selected.
+public class MarkdownToolTest {
+	@Test
+	public void headingGoesOnAndOff() {
+		assertApply(MarkdownTool.HEADING, "Use |it", "## Use |it");
+		assertApply(MarkdownTool.HEADING, "## Use |it", "Use |it");
+		assertApply(MarkdownTool.HEADING, "# Us|e", "Us|e");
+		assertApply(MarkdownTool.HEADING, "a\n\n|", "a\n\n## |");
+		assertOn(MarkdownTool.HEADING, "## Us|e");
+		assertOff(MarkdownTool.HEADING, "#no|t one");
+	}
+
+	@Test
+	public void boldWrapsTheWordOrTheSelection() {
+		assertApply(MarkdownTool.BOLD, "the la|mp on", "the **la|mp** on");
+		assertApply(MarkdownTool.BOLD, "the **la|mp** on", "the la|mp on");
+		assertApply(MarkdownTool.BOLD, "|the lamp| on", "**|the lamp|** on");
+		assertApply(MarkdownTool.BOLD, "**|the lamp|** on", "|the lamp| on");
+		assertApply(MarkdownTool.BOLD, "|**the lamp**| on", "|the lamp| on");
+		assertApply(MarkdownTool.BOLD, "a |", "a **|**");
+		assertApply(MarkdownTool.BOLD, "a **|**", "a |");
+		assertOn(MarkdownTool.BOLD, "**a|b**");
+		assertOff(MarkdownTool.BOLD, "**ab**| c");
+		assertOff(MarkdownTool.BOLD, "**a** b|c **d**");
+	}
+
+	@Test
+	public void boldOverSeveralLinesWrapsEach() {
+		assertApply(MarkdownTool.BOLD, "|one\n\ntwo|", "**|one**\n\n**two|**");
+	}
+
+	@Test
+	public void listGoesOnAndOffForAllLinesSelected() {
+		assertApply(MarkdownTool.LIST, "Us|e", "- Us|e");
+		assertApply(MarkdownTool.LIST, "- Us|e", "Us|e");
+		assertApply(MarkdownTool.LIST, "|a\nb\n\nc|", "- |a\n- b\n\n- c|");
+		assertApply(MarkdownTool.LIST, "- |a\n- b|", "|a\nb|");
+		assertApply(MarkdownTool.LIST, "- |a\nb|", "- |a\n- b|");
+		assertApply(MarkdownTool.LIST, "3. thr|ee", "thr|ee");
+		assertApply(MarkdownTool.LIST, "|", "- |");
+	}
+
+	@Test
+	public void linkAsksForItsTargetAndComesOff() {
+		assertApply(MarkdownTool.LINK, "see the so|lids now",
+				"see the [solids](|) now");
+		assertApply(MarkdownTool.LINK, "see |the bodies| now",
+				"see [the bodies](|) now");
+		assertApply(MarkdownTool.LINK, "see [the bo|dies](a.glsl)",
+				"see the bo|dies");
+		assertApply(MarkdownTool.LINK, "a |", "a [|]()");
+		assertTrue(MarkdownTool.asksTarget(at("[a](|)")));
+		assertFalse(MarkdownTool.asksTarget(at("[a](b|)")));
+	}
+
+	@Test
+	public void codeWrapsAWordAndAName() {
+		assertApply(MarkdownTool.CODE, "in solids.gl|sl.",
+				"in `solids.gl|sl`.");
+		assertApply(MarkdownTool.CODE, "in `LA|MP`", "in LA|MP");
+		assertOn(MarkdownTool.CODE, "`a|`");
+	}
+
+	@Test
+	public void eachUseIsOneStepOfUndo() {
+		Document document = at("|a\nb|");
+		MarkdownTool.LIST.apply(document);
+		document.undo();
+		assertEquals("a\nb", document.text().toString());
+		assertFalse(document.canUndo());
+	}
+
+	@Test
+	public void enterBeginsAParagraph() {
+		assertEnter("ab|", "ab\n\n|");
+		assertEnter("ab| cd", "ab\n\n|cd");
+		assertEnter("## Use|", "## Use\n\n|");
+		assertEnter("a\n\n|", "a\n\n\n|");
+		assertEnter("a|bc|d", "a\n\n|d");
+	}
+
+	@Test
+	public void enterGoesOnInAListAndEndsItOnAnEmptyItem() {
+		assertEnter("- a|", "- a\n- |");
+		assertEnter("  * a|", "  * a\n  * |");
+		assertEnter("9. a|", "9. a\n10. |");
+		assertEnter("- a\n- |", "- a\n\n|");
+		assertEnter("- |", "|");
+		assertEnter("> a|", "> a\n> |");
+		assertEnter("> a\n> |", "> a\n\n|");
+	}
+
+	@Test
+	public void enterInAFenceOfCodeOnlyBreaksTheLine() {
+		assertEnter("```\nx;|\n```", "```\nx;\n|\n```");
+	}
+
+	private static void assertEnter(String before, String after) {
+		Document document = at(before);
+		MarkdownTool.enter(document);
+		assertEquals(after, shown(document));
+	}
+
+	private static void assertApply(MarkdownTool tool, String before,
+			String after) {
+		Document document = at(before);
+		tool.apply(document);
+		assertEquals(after, shown(document));
+	}
+
+	private static void assertOn(MarkdownTool tool, String text) {
+		assertTrue(text, tool.isOn(at(text)));
+	}
+
+	private static void assertOff(MarkdownTool tool, String text) {
+		assertFalse(text, tool.isOn(at(text)));
+	}
+
+	private static Document at(String marked) {
+		int from = marked.indexOf('|');
+		int to = marked.lastIndexOf('|') - (from == marked.lastIndexOf('|')
+				? 0 : 1);
+		Document document = new Document(Text.of(marked.replace("|", "")));
+		document.select(from, to);
+		return document;
+	}
+
+	private static String shown(Document document) {
+		StringBuilder text = new StringBuilder(document.text().toString());
+		Document.Selection selection = document.selection();
+		if (!selection.isEmpty()) {
+			text.insert(selection.end(), '|');
+		}
+		return text.insert(selection.start(), '|').toString();
+	}
+}
