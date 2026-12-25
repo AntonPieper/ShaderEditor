@@ -21,9 +21,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.ExtractedTextRequest;
 import android.widget.TextView;
 
-import androidx.core.view.GravityCompat;
 import androidx.core.widget.NestedScrollView;
-import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.snackbar.Snackbar;
@@ -482,17 +480,14 @@ public class BarFrameTest {
 		View sheet = view(R.id.shader_sheet);
 		int[] at = new int[2];
 		((View) sheet.getParent()).getLocationInWindow(at);
-		int free = sheet.getTop() + (sheet instanceof SheetPage page
-				? page.getRoom() : sheet.getHeight());
+		boolean beside = ((SheetPage) sheet).isBeside();
+		int free = sheet.getTop() + (beside ? sheet.getHeight()
+				: ((SheetPage) sheet).getRoom());
 		// Between the signs.
-		float x = at[0] + (sheet instanceof SheetPage
-				? sheet.getWidth() * .6f : 40 * density);
-		float y = at[1] + free * part;
-		if (!(sheet instanceof SheetPage)) {
-			// The whole height is beside it: below the signs, with room to
-			// pull.
-			y = at[1] + free * (.2f + part * .2f);
-		}
+		float x = at[0] + (beside ? 40 * density : sheet.getWidth() * .6f);
+		// Beside it the whole height is free: below the signs, with room to
+		// pull.
+		float y = at[1] + free * (beside ? .2f + part * .2f : part);
 		long down = SystemClock.uptimeMillis();
 		touch(root, down, MotionEvent.ACTION_DOWN, x, y);
 		boolean moves = acrossDp != 0 || downDp != 0;
@@ -533,18 +528,20 @@ public class BarFrameTest {
 
 	@Test
 	@Config(qualifiers = "w640dp-h360dp-land")
-	public void inLandscapeAPanelPushesTheShaderAside() {
+	public void inLandscapeThePagePushesTheShaderAside() {
 		openSheet();
 		View shader = view(R.id.preview);
-		assertEquals(-shader.getWidth() / 4f, shader.getTranslationX(), 1);
+		assertEquals(-shader.getWidth() * .3f, shader.getTranslationX(), 1);
 		assertEquals(0, shader.getTranslationY(), 0);
-		View panel = view(R.id.sheet_panel);
-		assertEquals(0, panel.getTranslationX(), 0);
-		assertEquals(0, panel.getTranslationY(), 0);
+		View page = view(R.id.shader_sheet);
+		assertEquals(0, page.getTranslationY(), 0);
+		assertEquals(shader.getWidth() * .4f,
+				view(R.id.navigation_lists).getX(), 1);
 		close();
 		assertEquals(0, shader.getTranslationX(), 0);
+		assertEquals(0, page.getTranslationY(), 0);
 		assertEquals(0, view(R.id.shader_bar).getTranslationY(), 0);
-		assertFalse(panel.isShown());
+		assertTrue(view(R.id.navigation_lists).getX() >= shader.getWidth());
 	}
 
 	@Test
@@ -696,65 +693,6 @@ public class BarFrameTest {
 		}
 	}
 
-	@Test
-	@Config(qualifiers = "w640dp-h360dp-land")
-	public void backClosesTheSheetAndNotTheDrawerUnderIt() {
-		// The slide needs drawn frames, which there are none of here.
-		drawer().openDrawer(GravityCompat.START, false);
-		settle();
-		assertTrue(drawer().isDrawerOpen(GravityCompat.START));
-		openSheet();
-		back();
-		assertFalse(sheet().isOpen());
-	}
-
-	// Pulled in from the edge over the open sheet, which a turn restores.
-	@Test
-	@Config(qualifiers = "w640dp-h360dp-land")
-	public void aTurnKeepsTheDrawerOverTheOpenSheet() {
-		openSheet();
-		View root = screen.get().getWindow().getDecorView();
-		long down = SystemClock.uptimeMillis();
-		float y = root.getHeight() * .3f;
-		touch(root, down, MotionEvent.ACTION_DOWN, 2, y);
-		for (int i = 1; i <= 12; ++i) {
-			Shadows.shadowOf(Looper.getMainLooper())
-					.idleFor(Duration.ofMillis(16));
-			touch(root, down, MotionEvent.ACTION_MOVE, 2 + i * 22, y);
-		}
-		assertTrue(drawer().isDrawerVisible(GravityCompat.START));
-		touch(root, down, MotionEvent.ACTION_UP, 266, y);
-		// The rest of the slide needs drawn frames, which there are none
-		// of here.
-		drawer().openDrawer(GravityCompat.START, false);
-		settle();
-		assertTrue(sheet().isOpen());
-		turn();
-		assertTrue(drawer().isDrawerOpen(GravityCompat.START));
-	}
-
-	@Test
-	@Config(qualifiers = "w640dp-h360dp-land")
-	public void theScreenIsReadAfterThatTurn() {
-		openSheet();
-		drawer().openDrawer(GravityCompat.START, false);
-		settle();
-		turn();
-		assertTrue(drawer().isDrawerOpen(GravityCompat.START) ||
-				view(R.id.main_coordinator).getImportantForAccessibility() !=
-						View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-	}
-
-	@Test
-	@Config(qualifiers = "w640dp-h360dp-land")
-	public void aTurnAmidTheSlideKeepsTheDrawer() {
-		openSheet();
-		close();
-		view(R.id.bar_shaders).performClick();
-		turn();
-		assertTrue(drawer().isDrawerOpen(GravityCompat.START));
-	}
-
 	// A docked keyboard leaves the tools no room there.
 	@Test
 	@Config(qualifiers = "w640dp-h360dp-land")
@@ -851,10 +789,6 @@ public class BarFrameTest {
 	private boolean findsIn() {
 		View find = view(R.id.find_bar);
 		return find != null && find.isShown();
-	}
-
-	private DrawerLayout drawer() {
-		return screen.get().findViewById(R.id.drawer_layout);
 	}
 
 	private void press(int key, int meta) {

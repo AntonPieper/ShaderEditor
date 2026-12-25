@@ -91,10 +91,6 @@ public final class BarFrame implements Frame {
 			@Override
 			public void onOpen(boolean open) {
 				if (open) {
-					activity.findViewById(R.id.sheet_shader)
-							.setContentDescription(activity.getText(
-									fullScreen.isActive() ? R.string.look_close
-											: R.string.hide_code));
 					sheet.atRest(() -> sheet.content().readSeen(
 							sheet::atRest));
 					sheet.content().opens(BarFrame.this::changed);
@@ -132,10 +128,15 @@ public final class BarFrame implements Frame {
 					actions.fullScreen();
 				}
 			}
+
+			@NonNull
+			@Override
+			public CharSequence sayShader() {
+				return activity.getText(fullScreen.isActive()
+						? R.string.look_close : R.string.hide_code);
+			}
 		});
-		shaders = sheet.page() != null
-				? new PagePanel(activity, sheet)
-				: new DrawerPanel(activity);
+		shaders = new PagePanel(activity, sheet);
 		codeSwitch = sheet.bar().findViewById(R.id.bar_code);
 		line = new BarLine(sheet, statusbar);
 		code = new CodeLayer(editorFragment, shaderViewManager, codeSwitch,

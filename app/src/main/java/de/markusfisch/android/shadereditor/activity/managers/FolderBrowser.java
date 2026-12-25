@@ -962,10 +962,8 @@ final class FolderBrowser {
 		adapter(list).setOrder(tiles && hasLine
 				? context.getString(OtherShaders.title(others.order(level)))
 				: null);
-		((GridLayoutManager) list.getLayoutManager()).setSpanCount(tiles
-				? Tiles.perLine(context.getResources().getConfiguration()
-						.fontScale)
-				: 1);
+		((GridLayoutManager) list.getLayoutManager()).setSpanCount(
+				tiles && page != null ? page.perLine() : 1);
 		View row = list.getFocusedChild();
 		host.onListed(adapter(list), level, listing);
 		// A place put back, as after a turn, goes before it.

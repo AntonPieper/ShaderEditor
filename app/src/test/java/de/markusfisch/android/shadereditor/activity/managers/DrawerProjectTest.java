@@ -16,8 +16,6 @@ import android.view.ViewGroup;
 import android.widget.ListView;
 
 import androidx.appcompat.app.AlertDialog;
-import androidx.core.view.GravityCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import org.junit.Test;
@@ -32,7 +30,6 @@ import org.robolectric.util.ReflectionHelpers;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -440,21 +437,18 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		assertEquals(before[0], open());
 	}
 
-	// Sideways it closes the drawer.
+	// In a folder it goes up, and at the first level to the code.
 	@Test
-	public void backThatClosesTheDrawerLetsTheFileTappedGo()
+	public void backThatClosesTheListLetsTheFileTappedGo()
 			throws IOException {
 		RuntimeEnvironment.setQualifiers("+land");
 		inWater();
 		openAtOnce();
 		String before = open();
 		afterPond(() -> {
-			screen.getOnBackPressedDispatcher().onBackPressed();
-			// Its slide needs drawn frames.
-			for (int i = 0; i < 60; ++i) {
-				Shadows.shadowOf(Looper.getMainLooper()).idleFor(
-						Duration.ofMillis(16));
-				screen.findViewById(R.id.drawer_layout).computeScroll();
+			while (shaders().isShown()) {
+				screen.getOnBackPressedDispatcher().onBackPressed();
+				work();
 			}
 			assertFalse(shaders().isShown());
 		});
@@ -671,7 +665,8 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		LinearLayoutManager layout =
 				(LinearLayoutManager) browser.list().getLayoutManager();
 		assertEquals("Many", browser.level().path());
-		assertEquals(layout.getItemCount() - 1,
+		// The page's own row comes after it.
+		assertEquals(layout.getItemCount() - 2,
 				layout.findLastVisibleItemPosition());
 		assertTrue(first() > 0);
 	}
@@ -705,18 +700,11 @@ public class DrawerProjectTest extends DrawerOnScreen {
 	// Of the list's own rows.
 	private int first() {
 		return ((LinearLayoutManager) browser.list().getLayoutManager())
-				.findFirstVisibleItemPosition() -
-				(shaders() instanceof PagePanel ? SheetPage.HEADS : 0);
+				.findFirstVisibleItemPosition() - SheetPage.HEADS;
 	}
 
-	// The drawer's slide needs drawn frames.
 	private void openAtOnce() {
-		if (shaders() instanceof PagePanel) {
-			shaders().open();
-		} else {
-			screen.<DrawerLayout>findViewById(R.id.drawer_layout)
-					.openDrawer(GravityCompat.START, false);
-		}
+		shaders().open();
 	}
 
 	private void shut() {

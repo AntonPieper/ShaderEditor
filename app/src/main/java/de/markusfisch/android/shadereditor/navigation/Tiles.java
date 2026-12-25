@@ -9,6 +9,11 @@ import java.util.List;
  * stays a row.
  */
 public final class Tiles {
+	// What is left free, in dp: beside the picture, with the gap to the next
+	// tile (R.dimen.tile_edge, tile_gap), and at both ends of a line.
+	private static final int AROUND = 12;
+	private static final int ENDS = 20;
+
 	private Tiles() {
 	}
 
@@ -24,12 +29,24 @@ public final class Tiles {
 		};
 	}
 
+	/** Whether the text is as large as Android's first large one. */
+	public static boolean isLarge(float fontScale) {
+		return fontScale >= 1.5f;
+	}
+
 	/**
-	 * How many tiles are side by side: three, and two from Android's
-	 * first large text on, where a name would break at every word.
+	 * How many tiles are side by side in a list so many dp wide: as many as
+	 * fit with a picture of 88 dp, which are three on a phone. Large text
+	 * needs more, or a name would break at every word.
 	 */
-	public static int perLine(float fontScale) {
-		return fontScale < 1.5f ? 3 : 2;
+	public static int perLine(float width, float fontScale) {
+		return Math.max(2, (int) ((width - ENDS) /
+				((isLarge(fontScale) ? 138 : 88) + AROUND)));
+	}
+
+	/** How wide the picture of a tile is in such a list. */
+	public static float picture(float width, float fontScale) {
+		return (width - ENDS) / perLine(width, fontScale) - AROUND;
 	}
 
 	/**

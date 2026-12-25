@@ -6,6 +6,7 @@ import android.content.ContextWrapper;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.TextView;
 
@@ -197,6 +198,7 @@ public final class Message {
 		Snackbar snackbar = whole(Snackbar.make(root(activity), text,
 				duration));
 		snackbar.setAnchorView(anchor(activity));
+		stand(snackbar, activity);
 		// The keyboard, coming or going while it shows, moves the strip
 		// and shows or hides the extra keys: it moves with them.
 		snackbar.setAnchorViewLayoutListenerEnabled(true);
@@ -270,6 +272,19 @@ public final class Message {
 		return root != null
 				? root
 				: activity.findViewById(android.R.id.content);
+	}
+
+	// Over the list alone where that stands beside the shader: else it would
+	// lie over the bar as well.
+	private static void stand(@NonNull Snackbar bar,
+			@NonNull Activity activity) {
+		SheetPage page = activity.findViewById(R.id.shader_sheet);
+		if (page != null && page.isBeside() && listFoot(activity) != null) {
+			var params = (ViewGroup.MarginLayoutParams)
+					bar.getView().getLayoutParams();
+			params.leftMargin += page.getWidth() - page.getWide();
+			bar.getView().setLayoutParams(params);
+		}
 	}
 
 	// What stands at the foot of the list of all shaders while that is in
