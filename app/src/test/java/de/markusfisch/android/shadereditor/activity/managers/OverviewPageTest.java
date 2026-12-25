@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.graphics.Bitmap;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Looper;
@@ -15,6 +16,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.accessibility.AccessibilityManager;
 import android.widget.TextView;
 
 import androidx.core.view.GravityCompat;
@@ -53,6 +55,7 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
 
@@ -204,8 +207,8 @@ public class OverviewPageTest {
 			// Of the list nothing is needed below either: its end is free.
 			toEnd();
 			assertTrue(lastRow().getBottom() + at(R.id.navigation_lists)[1]
-					<= at(R.id.navigation_bar)[1] + 1);
-			assertTrue(bottom(R.id.navigation_bar) <=
+					<= at(R.id.navigation_new)[1] + 1);
+			assertTrue(bottom(R.id.navigation_new) <=
 					at(R.id.shader_bar)[1]);
 			assertEquals(window() - dp(bottom), bottom(R.id.shader_bar), 1);
 			view(R.id.bar_code).performClick();
@@ -405,7 +408,7 @@ public class OverviewPageTest {
 		List<String> laid = new ArrayList<>();
 		for (int id : new int[]{R.id.shader_sheet, R.id.navigation_lists,
 				R.id.shader_bar, R.id.page_top, R.id.sheet_signs,
-				R.id.navigation_bar}) {
+				R.id.navigation_new}) {
 			view(id).addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or,
 					ob) -> laid.add(v.getResources()
 					.getResourceEntryName(id)));
@@ -506,7 +509,7 @@ public class OverviewPageTest {
 			toEnd();
 			assertTrue(state(), page().scrolled() >= rest());
 			assertTrue(lastRow().getBottom() + at(R.id.navigation_lists)[1]
-					<= at(R.id.navigation_bar)[1] + 1);
+					<= at(R.id.navigation_new)[1] + 1);
 			swipe(dp(300), dp(700), 12, true);
 			for (int i = 0; i < 40 && page().scrolled() > 0; ++i) {
 				settle();
@@ -527,7 +530,7 @@ public class OverviewPageTest {
 		swipe(dp(500), dp(150), 12, true);
 		assertAtList("large");
 		assertTrue(bottom(R.id.page_top) <= at(R.id.navigation_lists)[1] + 1);
-		assertTrue("rows to see", at(R.id.navigation_bar)[1] -
+		assertTrue("rows to see", at(R.id.shader_bar)[1] -
 				bottom(R.id.page_top) > dp(150));
 		swipe(dp(300), dp(620), 12, true);
 		assertAtShader();
@@ -549,18 +552,18 @@ public class OverviewPageTest {
 		assertAtShader();
 	}
 
-	// First the path, then the rows, the buttons and the bar.
+	// First the top row, then the rows, New and the bar.
 	@Test
 	public void aScreenReaderMeetsThePageFromAboveToBelow()
 			throws IOException {
 		start(60);
 		assertFalse(reads(R.id.navigation_lists));
-		assertFalse(reads(R.id.navigation_bar));
+		assertFalse(reads(R.id.navigation_new));
 		openShader();
 		assertTrue(reads(R.id.sheet_name));
 		assertTrue(reads(R.id.sheet_all));
 		assertFalse(reads(R.id.page_top));
-		assertFalse(reads(R.id.navigation_bar));
+		assertFalse(reads(R.id.navigation_new));
 		assertFalse(reads(R.id.shader_bar));
 		// A button leads on, as nobody can feel where the list begins.
 		view(R.id.sheet_all).performClick();
@@ -569,7 +572,7 @@ public class OverviewPageTest {
 		assertTrue(browser().level().isAll());
 		int before = -1;
 		for (int id : new int[]{R.id.page_top, R.id.navigation_lists,
-				R.id.navigation_bar, R.id.shader_bar}) {
+				R.id.navigation_new, R.id.shader_bar}) {
 			assertTrue(reads(id));
 			int at = page().indexOfChild(view(id));
 			assertTrue(at > before);
@@ -583,7 +586,7 @@ public class OverviewPageTest {
 	}
 
 	@Test
-	public void theFieldStandsAboveTheKeyboard() throws IOException {
+	public void theFieldStandsInTheTopRow() throws IOException {
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
 			return; // No insets of a keyboard to make.
 		}
@@ -596,7 +599,12 @@ public class OverviewPageTest {
 		insets(48, 300);
 		settle();
 		assertTrue(sheet().isOpen());
-		assertEquals(window() - dp(300), bottom(R.id.navigation_bar), 1);
+		assertEquals(dp(24), at(R.id.page_top)[1] +
+				view(R.id.page_top).getPaddingTop());
+		assertTrue(bottom(R.id.navigation_search_field) <=
+				at(R.id.navigation_lists)[1]);
+		assertFalse(reads(R.id.navigation_actions));
+		assertFalse(reads(R.id.navigation_new));
 		assertFalse(reads(R.id.shader_bar));
 		((TextView) view(R.id.navigation_search_field)).setText("s1");
 		settle();
@@ -767,18 +775,12 @@ public class OverviewPageTest {
 			throws IOException {
 		start(60);
 		listTop();
-		int[] open = at(R.id.navigation_open);
 		List<float[]> places = new ArrayList<>();
-		places.add(new float[]{(open[0] +
-				view(R.id.navigation_open).getWidth() +
-				at(R.id.navigation_search)[0]) / 2f,
-				at(R.id.navigation_bar)[1] +
-						view(R.id.navigation_bar).getHeight() / 2f});
 		for (int x : new int[]{60, 200, 350}) {
 			places.add(new float[]{dp(x), window() - dp(10)});
 		}
 		int[] path = at(R.id.navigation_header);
-		for (float across : new float[]{.5f, .8f, .99f}) {
+		for (float across : new float[]{.4f, .5f, .6f}) {
 			for (float down : new float[]{.1f, .5f, .9f}) {
 				places.add(new float[]{path[0] + across *
 						view(R.id.navigation_header).getWidth(), path[1] +
@@ -796,6 +798,136 @@ public class OverviewPageTest {
 			assertEquals(is, before, files.file().getPath());
 			assertFalse(is, page().isHeld());
 		}
+	}
+
+	// What is lit says where one is.
+	@Test
+	public void theBarSaysWhereOneIs() throws IOException {
+		start(60);
+		CodeSwitch code = (CodeSwitch) view(R.id.bar_code);
+		assertTrue(code.isChecked());
+		assertFalse(view(R.id.bar_shaders).isSelected());
+		list();
+		assertFalse(code.isChecked());
+		assertTrue(view(R.id.bar_shaders).isSelected());
+		code.performClick();
+		settle();
+		assertTrue(code.isChecked());
+		assertFalse(view(R.id.bar_shaders).isSelected());
+		openShader();
+		assertFalse(view(R.id.bar_shaders).isSelected());
+		swipe(dp(600), dp(260), 12, false);
+		assertAtList("pulled");
+		assertFalse(code.isChecked());
+		assertTrue(view(R.id.bar_shaders).isSelected());
+		turn(false);
+		assertTrue(view(R.id.bar_shaders).isSelected());
+	}
+
+	// The name in the bar begins behind the picture, and closed at its place.
+	@Test
+	public void theOpenShadersPictureStandsInTheBarOfTheList()
+			throws IOException {
+		start(60);
+		int name = across(R.id.bar_name);
+		frame().setStoredPicture(Bitmap.createBitmap(8, 8,
+				Bitmap.Config.ARGB_8888));
+		settle();
+		assertFalse(view(R.id.bar_picture).isShown());
+		assertEquals(name, across(R.id.bar_name));
+		list();
+		assertTrue(view(R.id.bar_picture).isShown());
+		assertEquals(1, view(R.id.bar_picture).getAlpha(), 0);
+		assertTrue(across(R.id.bar_name) >= across(R.id.bar_picture) +
+				view(R.id.bar_picture).getWidth());
+		view(R.id.bar_code).performClick();
+		settle();
+		assertFalse(view(R.id.bar_picture).isShown());
+		assertEquals(name, across(R.id.bar_name));
+		openShader();
+		back();
+		assertEquals(name, across(R.id.bar_name));
+		// None is kept of it: no empty place.
+		frame().setStoredPicture(null);
+		list();
+		assertFalse(view(R.id.bar_picture).isShown());
+		assertEquals(name, across(R.id.bar_name));
+	}
+
+	@Test
+	public void newGivesWayToAScrollDownAndComesBack() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+		start(200);
+		listTop();
+		assertTrue(reads(R.id.navigation_new));
+		rows().scrollBy(0, dp(600));
+		settle();
+		assertFalse(reads(R.id.navigation_new));
+		rows().scrollBy(0, -dp(20));
+		settle();
+		assertTrue(reads(R.id.navigation_new));
+		toEnd();
+		settle();
+		assertTrue(reads(R.id.navigation_new));
+		listTop();
+		rows().scrollBy(0, dp(600));
+		browser().go(Level.folder(browser().level().key(), "Many"));
+		settle();
+		assertTrue(reads(R.id.navigation_new));
+		// It would be lost for somebody who hears the list.
+		Shadows.shadowOf(screen.get().getSystemService(
+				AccessibilityManager.class)).setTouchExplorationEnabled(true);
+		rows().scrollBy(0, dp(300));
+		settle();
+		assertTrue(reads(R.id.navigation_new));
+	}
+
+	@Test
+	public void theArrowLeadsOneFolderUp() throws IOException {
+		start(60);
+		list();
+		assertFalse(reads(R.id.page_up));
+		browser().go(Level.folder(browser().level().key(), "Many"));
+		settle();
+		assertTrue(reads(R.id.page_up));
+		view(R.id.page_up).performClick();
+		settle();
+		assertTrue(browser().isTop());
+		assertAtList("up");
+		assertFalse(reads(R.id.page_up));
+	}
+
+	// Each at least 48 dp, inside the window and beside the others. Before
+	// Android 8 Robolectric measures no text.
+	@Test
+	@Config(sdk = 35, qualifiers = "de-w360dp-h740dp-xhdpi", fontScale = 2f)
+	public void theTopRowIsWholeAtALargeFont() throws IOException {
+		shaderIn("Wettersimulationsgeschwindigkeiten");
+		start(60);
+		list();
+		browser().go(Level.folder(browser().level().key(),
+				"Wettersimulationsgeschwindigkeiten"));
+		settle();
+		for (int id : new int[]{R.id.page_up, R.id.navigation_search,
+				R.id.navigation_menu, R.id.navigation_new}) {
+			assertTrue(view(id).getWidth() >= dp(48));
+			assertTrue(view(id).getHeight() >= dp(48));
+			assertTrue(across(id) >= 0 && across(id) +
+					view(id).getWidth() <= page().getWidth());
+		}
+		// The path has the whole width, below them.
+		assertTrue(at(R.id.navigation_path)[1] >=
+				bottom(R.id.navigation_search) - dp(1));
+	}
+
+	private void shaderIn(String folder) throws IOException {
+		File made = new File(library, folder);
+		assertTrue(made.mkdirs());
+		shader(new File(made, "storm.frag"));
+	}
+
+	private int across(int id) {
+		return at(id)[0];
 	}
 
 	// Left deep, closed, made anew, and most of its shaders gone.

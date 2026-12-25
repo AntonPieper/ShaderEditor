@@ -115,6 +115,8 @@
 	<dimen name="code_tile_height">32dp</dimen>
 	<dimen name="code_switch_height">56dp</dimen>
 	<dimen name="bar_name_gap">6dp</dimen>
+	<dimen name="bar_picture">44dp</dimen>
+	<dimen name="bar_picture_gap">6dp</dimen>
 	<!-- Less beside the picture in landscape, for long words. -->
 	<dimen name="sheet_list_side">16dp</dimen>
 </resources>

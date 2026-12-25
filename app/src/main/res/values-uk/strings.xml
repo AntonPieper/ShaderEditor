@@ -405,9 +405,10 @@
 	<string name="nav_untitled">Без назви</string>
 	<string name="nav_open_folder">Відкрити папку</string>
 	<string name="nav_open">Відкрити</string>
+	<string name="nav_up">На папку вище</string>
 	<string name="nav_open_folder_more">Відкрити папку…</string>
 	<string name="nav_open_file_more">Відкрити файл…</string>
-	<string name="nav_import_zip">Імпортувати zip…</string>
+	<string name="nav_import_zip">Імпорт zip…</string>
 	<string name="nav_unpack">Розпакувати %1$s</string>
 	<string name="nav_unpack_here">Розпакувати сюди</string>
 	<string name="nav_unpacking">Розпакування…</string>

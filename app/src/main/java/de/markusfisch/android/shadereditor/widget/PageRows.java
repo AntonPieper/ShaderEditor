@@ -57,6 +57,7 @@ public final class PageRows extends KeptFocusLayout {
 					int dy) {
 				if (page.is(PageRows.this)) {
 					page.scrolledTo();
+					page.scrolledBy(dy);
 				}
 			}
 

@@ -40,7 +40,7 @@ import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.SearchColumn;
 
 /**
- * Search: a field in the place of the bar's buttons, above the keyboard,
+ * Search: a field in the place of the buttons beside it, as the layout has it,
  * that finds what is mine and what is in Explore by the words typed, from
  * whichever level; the place shown, where it lies elsewhere, is searched
  * too, and first. The first key begins one walk through the folders, off
@@ -89,7 +89,7 @@ final class GoToFile {
 	private final ProjectHolds holds;
 	private final Handler handler;
 	private final FolderBrowser browser;
-	// The buttons of the bar, which the field takes the place of.
+	// The buttons, which the field takes the place of.
 	private final View buttons;
 	// What holds the list, which lets the path give way to the field.
 	private final SearchColumn column;
@@ -127,8 +127,10 @@ final class GoToFile {
 			SoftKeyboard.show(context, field);
 		};
 		view.findViewById(R.id.navigation_search).setOnClickListener(opens);
-		view.findViewById(R.id.navigation_search_hint)
-				.setOnClickListener(opens);
+		View hint = view.findViewById(R.id.navigation_search_hint);
+		if (hint != null) {
+			hint.setOnClickListener(opens);
+		}
 		view.findViewById(R.id.navigation_search_close).setOnClickListener(
 				v -> browser.endSearch());
 		field.addTextChangedListener(new TextWatcher() {

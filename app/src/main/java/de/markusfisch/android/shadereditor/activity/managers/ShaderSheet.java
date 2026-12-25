@@ -295,6 +295,7 @@ final class ShaderSheet {
 		}
 		page.toList(false);
 		opened(true);
+		path.setPictured(true);
 		raised = true;
 		limitHeight();
 		stood();
@@ -362,6 +363,7 @@ final class ShaderSheet {
 			opened(true);
 			blockWhenClosed();
 			if (page != null) {
+				path.setPictured(true);
 				size();
 				stood();
 				if (!kept.all) {
@@ -444,6 +446,7 @@ final class ShaderSheet {
 	/** Take the stored picture of what is open, null for none. */
 	void setPicture(@Nullable Bitmap bitmap) {
 		path.setPicture(bitmap);
+		atRest(() -> path.setPictured(page != null && open));
 	}
 
 	/** Run change, which may lay the sheet out, once it is at rest. */
@@ -542,6 +545,7 @@ final class ShaderSheet {
 			opened(true);
 		}
 		if (page != null && !moving) {
+			path.setPictured(open);
 			size();
 			if (open && !listed && !kept.list) {
 				pageHost.onShader();

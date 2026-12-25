@@ -21,7 +21,20 @@ place as the sheet opens (SheetPath). -->
 		android:layout_marginStart="10dp"
 		android:minWidth="64dp"
 		android:minHeight="@dimen/code_switch_height"
+		android:src="@drawable/ic_code"
 		android:text="@string/code" />
+
+	<!-- What is open, while the list hides it. -->
+	<com.google.android.material.imageview.ShapeableImageView
+		android:id="@+id/bar_picture"
+		android:layout_width="@dimen/bar_picture"
+		android:layout_height="@dimen/bar_picture"
+		android:layout_marginStart="@dimen/bar_picture_gap"
+		android:layout_marginEnd="@dimen/bar_picture_gap"
+		android:importantForAccessibility="no"
+		android:scaleType="centerCrop"
+		android:visibility="gone"
+		app:shapeAppearance="?attr/shapeAppearanceCornerSmall" />
 
 	<LinearLayout
 		android:id="@+id/bar_names"
@@ -58,24 +71,13 @@ place as the sheet opens (SheetPath). -->
 
 	<include layout="@layout/bar_state" />
 
-	<Button
+	<de.markusfisch.android.shadereditor.widget.BarSign
 		android:id="@+id/bar_shaders"
-		style="@style/IconButton"
 		android:layout_width="wrap_content"
 		android:layout_height="wrap_content"
-		android:minWidth="64dp"
-		android:minHeight="48dp"
 		android:layout_marginEnd="6dp"
-		android:maxLines="1"
-		android:paddingHorizontal="8dp"
-		android:paddingVertical="2dp"
-		android:text="@string/shaders"
-		android:textColor="?attr/colorOnSurfaceVariant"
-		android:textSize="11sp"
-		app:cornerRadius="12dp"
-		app:icon="@drawable/ic_shaders"
-		app:iconGravity="top"
-		app:iconPadding="1dp"
-		app:iconSize="22dp"
-		app:iconTint="?attr/colorOnSurface" />
+		android:minWidth="64dp"
+		android:minHeight="@dimen/code_switch_height"
+		android:src="@drawable/ic_shaders"
+		android:text="@string/shaders" />
 </de.markusfisch.android.shadereditor.widget.FittingLinearLayout>

@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
 import android.content.res.Resources;
+import android.text.Layout;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -125,6 +126,18 @@ public class Breadcrumbs extends ScrollView {
 			row.addView(part);
 		}
 		toEnd = true;
+	}
+
+	/** How wide the path has to be for no part to break inside itself. */
+	int widestPart() {
+		float widest = 0;
+		for (int i = row.getChildCount(); i-- > 0; ) {
+			TextView part = (TextView) row.getChildAt(i);
+			widest = Math.max(widest, Layout.getDesiredWidth(part.getText(),
+					part.getPaint()) + part.getCompoundPaddingLeft() +
+					part.getCompoundPaddingRight());
+		}
+		return (int) Math.ceil(widest);
 	}
 
 	@Override

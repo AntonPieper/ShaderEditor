@@ -2,7 +2,7 @@
 <resources>
 	<!-- The page of the fonts lists the libraries too in this build. -->
 	<string name="font_licences">Lizenzen</string>
-	<string name="git_clone_more">Repository klonen…</string>
+	<string name="git_clone_more">Repo klonen…</string>
 	<string name="git_clone_title">Repository klonen</string>
 	<string name="git_clone">Klonen</string>
 	<string name="git_address">Adresse</string>

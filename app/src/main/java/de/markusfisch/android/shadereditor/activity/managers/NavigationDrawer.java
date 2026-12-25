@@ -2147,6 +2147,10 @@ public class NavigationDrawer implements ShaderList {
 			// Above the rest, set apart from it.
 			git.addActions(items, null, browser.level());
 		}
+		if (!panel.hasOpen() &&
+				browser.listing().bar() != Listing.Bar.SEARCH) {
+			addOpen(items);
+		}
 		// The app's own examples never change while it runs.
 		FolderSource folder = browser.folder();
 		if (asksSite(browser.level()) ||
@@ -2167,7 +2171,7 @@ public class NavigationDrawer implements ShaderList {
 				host.onSettings();
 			} else if (item.getItemId() == R.string.nav_remove_all) {
 				removeAll(held);
-			} else {
+			} else if (!open(item.getItemId())) {
 				panel.setReloading(true);
 				reload();
 			}
@@ -2241,7 +2245,12 @@ public class NavigationDrawer implements ShaderList {
 	/** Asks at view what to open that is not listed. */
 	void showOpenMenu(@NonNull View view) {
 		PopupMenu popup = new PopupMenu(panel.view().getContext(), view);
-		Menu openMenu = popup.getMenu();
+		addOpen(popup.getMenu());
+		popup.setOnMenuItemClickListener(item -> open(item.getItemId()));
+		popup.show();
+	}
+
+	private void addOpen(@NonNull Menu openMenu) {
 		openMenu.add(Menu.NONE, R.string.nav_open_folder_more, Menu.NONE,
 				R.string.nav_open_folder_more);
 		openMenu.add(Menu.NONE, R.string.nav_open_file_more, Menu.NONE,
@@ -2251,20 +2260,23 @@ public class NavigationDrawer implements ShaderList {
 		if (git != null) {
 			git.addClone(openMenu);
 		}
-		popup.setOnMenuItemClickListener(item -> {
-			int id = item.getItemId();
-			if (id == R.string.nav_import_zip) {
-				try {
-					pickZip.launch(LibraryBackup.chooser(activity));
-				} catch (ActivityNotFoundException e) {
-					Message.show(activity, R.string.nav_cannot_pick);
-				}
-			} else {
-				pick(id == R.string.nav_open_folder_more);
+	}
+
+	// Do what the entry id of addOpen says; whether it is one.
+	private boolean open(int id) {
+		if (id == R.string.nav_import_zip) {
+			try {
+				pickZip.launch(LibraryBackup.chooser(activity));
+			} catch (ActivityNotFoundException e) {
+				Message.show(activity, R.string.nav_cannot_pick);
 			}
-			return true;
-		});
-		popup.show();
+		} else if (id == R.string.nav_open_folder_more ||
+				id == R.string.nav_open_file_more) {
+			pick(id == R.string.nav_open_folder_more);
+		} else {
+			return false;
+		}
+		return true;
 	}
 
 	private void showRowMenu(@NonNull Item item, @NonNull View view) {
