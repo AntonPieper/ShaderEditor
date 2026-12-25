@@ -14,9 +14,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 // Compiles beside the thread that draws, in a context that shares its
-// objects. ANGLE, which some phones have for a driver, lets no context draw
-// while one that shares with it compiles: there the context shares nothing,
-// and the programs come from the driver's memory after (PlanLink.next).
+// objects. On ANGLE, the driver of some phones, a context that draws stood
+// still while one that shares with it compiled (measured on two phones):
+// there the context shares nothing, and the programs come from the driver's memory after (PlanLink.next).
 // Not so elsewhere, as others compile much of it again.
 //
 // A call of the compiler cannot be ended: when the context that draws goes
@@ -45,7 +45,7 @@ final class BuildThread implements Builder {
 		COMPILER.execute(() -> {
 			try {
 				if (!context.enter()) {
-					link.refuse("Cannot build: the device gave no context");
+					link.runWhereItIsDrawn();
 				} else if (apart) {
 					// A device knows the empty textures of one context.
 					var device = new GlDevice();
@@ -63,10 +63,16 @@ final class BuildThread implements Builder {
 
 	private record Beside(@NonNull EGLDisplay display,
 			@NonNull EGLContext context, @NonNull EGLSurface surface) {
-		// Null where the device makes no second context.
+		// Null where the device makes no second context. The display counts
+		// who uses it: without this one, Home would end it while the
+		// compiler runs, as the view that draws may be the last user.
 		@Nullable
 		static Beside make(int glesVersion, boolean apart) {
 			var display = EGL14.eglGetCurrentDisplay();
+			var version = new int[2];
+			if (!EGL14.eglInitialize(display, version, 0, version, 1)) {
+				return null;
+			}
 			var configs = new EGLConfig[1];
 			var count = new int[1];
 			if (!EGL14.eglChooseConfig(display, new int[]{
@@ -76,6 +82,7 @@ final class BuildThread implements Builder {
 					EGL14.EGL_RED_SIZE, 8,
 					EGL14.EGL_NONE}, 0, configs, 0, 1, count, 0) ||
 					count[0] == 0) {
+				EGL14.eglTerminate(display);
 				return null;
 			}
 			var context = EGL14.eglCreateContext(display, configs[0],
@@ -84,6 +91,7 @@ final class BuildThread implements Builder {
 							EGL14.EGL_CONTEXT_CLIENT_VERSION, glesVersion,
 							EGL14.EGL_NONE}, 0);
 			if (EGL14.EGL_NO_CONTEXT.equals(context)) {
+				EGL14.eglTerminate(display);
 				return null;
 			}
 			// Never drawn into.
@@ -92,6 +100,7 @@ final class BuildThread implements Builder {
 							EGL14.EGL_NONE}, 0);
 			if (EGL14.EGL_NO_SURFACE.equals(surface)) {
 				EGL14.eglDestroyContext(display, context);
+				EGL14.eglTerminate(display);
 				return null;
 			}
 			return new Beside(display, context, surface);
@@ -107,6 +116,7 @@ final class BuildThread implements Builder {
 			EGL14.eglDestroySurface(display, surface);
 			EGL14.eglDestroyContext(display, context);
 			EGL14.eglReleaseThread();
+			EGL14.eglTerminate(display);
 		}
 	}
 }

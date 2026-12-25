@@ -1575,7 +1575,12 @@ public final class ShaderEngine {
 				shaders.current(), formats,
 				() -> shaders.isSuperseded(revision));
 		making = new Making(revision, link);
-		builder.build(link, glesVersion, this::requestRender);
+		if (link.compiles()) {
+			builder.build(link, glesVersion, this::requestRender);
+		} else {
+			// Not behind a build of another engine.
+			link.run(false);
+		}
 	}
 
 	private void built(@NonNull ShaderSwap.Revision<Offer> revision,

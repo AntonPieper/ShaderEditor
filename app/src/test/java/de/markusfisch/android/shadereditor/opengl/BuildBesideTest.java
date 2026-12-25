@@ -4,6 +4,7 @@ import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.prepare;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
@@ -444,6 +445,76 @@ public class BuildBesideTest {
 			assertEquals(PASSES, there());
 		}
 		assertEquals(List.of(), told);
+	}
+
+	// The other context is made, and then cannot be entered.
+	@Test
+	public void withoutTheOtherContextItIsMadeWhereItIsDrawn() {
+		way = PlanLink::runWhereItIsDrawn;
+		set("2");
+		engine.drawFrame();
+		compile();
+		for (int i = 1; i < PASSES; ++i) {
+			assertShows("1");
+			assertEquals(i, compiled());
+		}
+		assertShows("2");
+		assertEquals(List.of(), told);
+		assertEquals(PASSES, there());
+	}
+
+	// Another engine may hold the compiler for seconds.
+	@Test
+	public void anErrorThatNeedsNoCompilerDoesNotWaitForIt() {
+		var wrong = prepare("main.frag", lines(
+				"#pragma se input \"gone.frag\"", "uniform sampler2D gone;",
+				"void main() { gl_FragColor = texture2D(gone, vec2(0)); }"));
+		assertNull(wrong.plan());
+		engine.setPlan(wrong, 1f, "", null);
+		engine.drawFrame();
+		assertEquals(0, compiler.size());
+		assertEquals(1, told.size());
+	}
+
+	// A pass with where= is drawn whole at first, and then by points.
+	@Test
+	public void aWherePassIsWarmedByAllItIsDrawnBy() {
+		engine.setPlan(tiled(), 1f, "", null);
+		engine.drawFrame();
+		compile();
+		var warm = new HashSet<HostDirective.Mode>();
+		var drawn = new HashSet<HostDirective.Mode>();
+		for (int i = 0; i < 4; ++i) {
+			engine.drawFrame();
+		}
+		for (var draw : device.draws) {
+			// Not the program that keeps what rests.
+			if (draw.drawn() != null && !device.there.get(draw.program())
+					.contains("blank")) {
+				(draw.viewport().equals("1x1") ? warm : drawn)
+						.add(draw.drawn().mode());
+			}
+		}
+		assertTrue(drawn.contains(HostDirective.Mode.POINTS));
+		assertTrue(drawn + " of " + warm, warm.containsAll(drawn));
+		assertTrue(warm.contains(HostDirective.Mode.TRIANGLE_STRIP));
+	}
+
+	@NonNull
+	private static Preparation tiled() {
+		return prepare("main.frag", lines("#version 300 es",
+				"#pragma se input \"world.frag\"",
+				"uniform highp sampler2D world;",
+				"uniform highp float time;",
+				"out highp vec4 c;", "void main() {}"),
+				"world.frag", lines("#version 300 es",
+				"#pragma se pass size=8x8 where=\"mask.frag\"",
+				"#pragma se input self frame=previous",
+				"uniform highp sampler2D own;",
+				"out highp vec4 c;", "void main() {}"),
+				"mask.frag", lines("#version 300 es",
+				"#pragma se pass size=2x2", "uniform highp int frame;",
+				"out highp vec4 c;", "void main() {}"));
 	}
 
 	private void rehearses() {

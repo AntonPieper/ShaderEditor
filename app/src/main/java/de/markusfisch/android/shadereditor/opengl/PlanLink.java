@@ -86,6 +86,11 @@ final class PlanLink {
 		before.addAll(of.before);
 	}
 
+	// Else run() needs no context and is over at once.
+	boolean compiles() {
+		return plan != null;
+	}
+
 	// Any thread with the context, once. The driver takes its time for each
 	// program, so between two it is asked whether to go on. Where
 	// the picture does not wait, warm also draws each new program once.
@@ -161,11 +166,10 @@ final class PlanLink {
 		return false;
 	}
 
-	// Instead of run(), when it cannot be.
-	void refuse(@NonNull String message) {
-		reasons.add(ProjectDiagnostic.error(message));
-		linked = false;
-		done = true;
+	// Instead of run() and rehearse(), when the other context cannot be
+	// entered: next() makes the programs, which takes its time there.
+	void runWhereItIsDrawn() {
+		rehearsed = true;
 	}
 
 	private void link(int index) {

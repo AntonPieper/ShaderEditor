@@ -305,7 +305,7 @@ final class PlanPass {
 				device.useProgram(program);
 				var draw = pass.draw();
 				if (tiles != null) {
-					Tiles.draw(device, program, 1, 1, 0, null);
+					Tiles.warmUp(device, program);
 				} else if (draw != null) {
 					device.drawVertices(new HostDirective.Draw(draw.file(),
 							draw.line(), draw.mode(),
