@@ -1,7 +1,9 @@
 package de.markusfisch.android.shadereditor.widget;
 
 import android.content.Context;
+import android.text.Layout;
 import android.text.SpannableStringBuilder;
+import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.AttributeSet;
@@ -35,6 +37,8 @@ public class FileNameView extends AppCompatTextView {
 	private boolean cutsAtEnd;
 	// On two lines where one does not hold it, parted before the ending.
 	private boolean twoLines;
+	// Whole on the lines the view may have, as Android breaks them.
+	private boolean wraps;
 	// The text size asked for, where the name may be set smaller.
 	private float size;
 
@@ -94,6 +98,17 @@ public class FileNameView extends AppCompatTextView {
 	}
 
 	/**
+	 * Let the name run on over the view's lines, broken anywhere, and cut
+	 * it in its middle only where they do not hold it.
+	 */
+	public void setWraps(boolean wraps) {
+		if (this.wraps != wraps) {
+			this.wraps = wraps;
+			requestLayout();
+		}
+	}
+
+	/**
 	 * Show the whole name in a tooltip on a long press while it is
 	 * cut; for a name with no long press of its own, as a title.
 	 */
@@ -130,7 +145,9 @@ public class FileNameView extends AppCompatTextView {
 			// cut once more by the view's own ellipsis.
 			float room = width -
 					getCompoundPaddingLeft() - getCompoundPaddingRight() - 1;
-			NameCut.Fits fits = text -> getPaint().measureText(text) <= room;
+			NameCut.Fits fits = wraps
+					? text -> lines(text, (int) room) <= getMaxLines()
+					: text -> getPaint().measureText(text) <= room;
 			if (twoLines) {
 				float wanted = fitting(whole, room);
 				if (wanted != getTextSize()) {
@@ -148,13 +165,18 @@ public class FileNameView extends AppCompatTextView {
 			}
 			if (wholeOnLongPress) {
 				TooltipCompat.setTooltipText(this,
-						shown.equals(whole) &&
-								getPaint().measureText(whole) <= room
+						shown.equals(whole) && fits.fits(whole)
 								? null
 								: whole);
 			}
 		}
 		super.onMeasure(widthSpec, heightSpec);
+	}
+
+	@SuppressWarnings("deprecation")
+	private int lines(String text, int room) {
+		return new StaticLayout(text, getPaint(), Math.max(1, room),
+				Layout.Alignment.ALIGN_NORMAL, 1, 0, false).getLineCount();
 	}
 
 	// The largest size, down to three quarters, at which a name without a
