@@ -82,6 +82,8 @@ public final class SaidWords {
 			case READ_ONLY_STORAGE -> R.string.said_read_only_storage;
 			case READ_ONLY_FOLDER -> R.string.said_read_only_folder;
 			case READ_ONLY_FILE -> R.string.said_read_only_file;
+			case NAME_READ_ONLY_FOLDER ->
+					R.string.said_name_read_only_folder;
 			case NOT_A_FOLDER -> R.string.said_not_a_folder;
 			case IS_A_FOLDER -> R.string.said_is_a_folder;
 			case NAME_NOT_A_FOLDER -> R.string.said_name_not_a_folder;
