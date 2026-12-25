@@ -57,6 +57,8 @@ import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -65,6 +67,7 @@ import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.PathText;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tiles;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.CodeSwitch;
@@ -1395,13 +1398,44 @@ public class OverviewPageTest {
 		open("note.txt");
 		assertEquals("what runs", 7, pictureWidth());
 		open("s2.frag");
-		boolean[] moved = {false};
-		openFiles().file().getProject().rename(ProjectPath.of("s2.frag"),
-				ProjectPath.of("renamed.frag"), done -> moved[0] = true);
-		Screens.until("renamed", () -> moved[0] && openFiles().file().getPath()
-				.equals(ProjectPath.of("renamed.frag")));
+		// Kept pictures follow only after the screen shows the new name.
+		OpenProject project = openFiles().file().getProject();
+		Executor worker = field(project, "worker");
+		var follows = new CountDownLatch(1);
+		File renamed = new File(library, "renamed.frag");
+		ReflectionHelpers.setField(project, "worker", (Executor) task -> {
+			if (renamed.isFile() && follows.getCount() > 0) {
+				worker.execute(() -> {
+					try {
+						follows.await();
+					} catch (InterruptedException e) {
+						throw new AssertionError(e);
+					}
+				});
+			}
+			worker.execute(task);
+		});
+		try {
+			project.rename(ProjectPath.of("s2.frag"),
+					ProjectPath.of("renamed.frag"), done -> {
+					});
+			Screens.until("renamed", () -> openFiles().file().getPath()
+					.equals(ProjectPath.of("renamed.frag")));
+			readPictures();
+			assertEquals("renamed", 7, pictureWidth());
+		} finally {
+			follows.countDown();
+		}
 		settle();
-		assertEquals("renamed", 7, pictureWidth());
+		assertEquals("followed", 7, pictureWidth());
+		open("s0.frag");
+		open("renamed.frag");
+		assertEquals("read anew", 7, pictureWidth());
+	}
+
+	private void readPictures() {
+		Screens.finish(field(field(screen.get(), "screen"), "newest"));
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
 	}
 
 	private ProjectFileManager openFiles() {
@@ -2443,6 +2477,7 @@ public class OverviewPageTest {
 					"QUEUE"));
 			Screens.finish(ReflectionHelpers.getField(field(field(
 					screen.get(), "screen"), "drawer"), "listings"));
+			readPictures();
 			Shadows.shadowOf(Looper.getMainLooper())
 					.idleFor(Duration.ofMillis(60));
 		}

@@ -54,6 +54,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Library;
 import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.AppTextures;
+import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Others;
@@ -2321,9 +2322,7 @@ public final class LibraryScreen implements ShaderScreen {
 			@Override
 			public void onBuilds() {
 				// A file tapped is chosen to run only after it is shown.
-				if (!Objects.equals(storedOf, pictured())) {
-					readStored();
-				}
+				showPictured();
 				if (files.picture() != warned) {
 					shaderViewListener.onOtherShader();
 					passes.setProblems(List.of());
@@ -2388,6 +2387,11 @@ public final class LibraryScreen implements ShaderScreen {
 			public void onRenamed(@NonNull String key,
 					@NonNull ProjectPath from, @NonNull ProjectPath to,
 					@NonNull ProjectPath now) {
+				// The picture stays: where it is kept may follow later.
+				if (storedOf != null && storedOf.key().equals(key)) {
+					storedOf = new OpenedFrom.Entry(key, Moves.renamed(
+							storedOf.path(), from.toString(), to.toString()));
+				}
 				if (listFrom == null || !(open instanceof ProjectFile shown)) {
 					return;
 				}
@@ -2765,7 +2769,7 @@ public final class LibraryScreen implements ShaderScreen {
 	// cover is empty: nothing is typed into nowhere, and nothing runs.
 	private void showOpen() {
 		closeLook();
-		readStored();
+		showPictured();
 		boolean text = open.hasText();
 		if (open instanceof ProjectFile file) {
 			links.show(file.getProject(), file.getPath());
@@ -3074,6 +3078,12 @@ public final class LibraryScreen implements ShaderScreen {
 			++storedAsked;
 			frame.setStoredPicture(BitmapFactory.decodeByteArray(png, 0,
 					png.length));
+		}
+	}
+
+	private void showPictured() {
+		if (!Objects.equals(storedOf, pictured())) {
+			readStored();
 		}
 	}
 
