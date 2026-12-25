@@ -193,6 +193,9 @@ public final class PageRows extends KeptFocusLayout {
 	void put(int at, int top) {
 		if (at == SheetPage.HEADS && top == 0) {
 			begin();
+		} else if (rows() > 0 && at > rows()) {
+			// The list got shorter: its end.
+			scrollToPositionWithOffset(rows(), 0);
 		} else {
 			scrollToPositionWithOffset(at, top);
 		}
@@ -249,6 +252,10 @@ public final class PageRows extends KeptFocusLayout {
 		boolean begins = at == SheetPage.HEADS && top == 0;
 		state.putInt(FIRST, at - SheetPage.HEADS);
 		state.putInt(TOP, top);
+		if (!page.isAtList()) {
+			// What is in sight is not that place.
+			state.putInt(LAST, at - SheetPage.HEADS);
+		}
 		state.putLong(FIRST_ID, begins || at >= getItemCount()
 				? RecyclerView.NO_ID
 				: list.getAdapter().getItemId(at));

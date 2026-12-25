@@ -798,6 +798,27 @@ public class OverviewPageTest {
 		}
 	}
 
+	// Left deep, closed, made anew, and most of its shaders gone.
+	@Test
+	public void aListThatGotShorterBeginsAtItsEnd() throws IOException {
+		start(200);
+		list();
+		toEnd();
+		assertTrue(first() > 100);
+		view(R.id.bar_code).performClick();
+		settle();
+		for (int i = 20; i < 200; ++i) {
+			assertTrue(new File(library, "s" + i + ".frag").delete());
+		}
+		turn(false);
+		assertClosed();
+		view(R.id.bar_shaders).performClick();
+		settle();
+		assertAtList("shorter");
+		assertTrue(state(), first() > SheetPage.HEADS);
+		assertTrue(state(), lastRow() != null);
+	}
+
 	// Sideways the drawer can come over the open sheet.
 	@Test
 	public void theSheetUnderTheDrawerIsKeptOverATurn() throws IOException {

@@ -17,7 +17,8 @@ import androidx.recyclerview.widget.RecyclerView;
  * has the focus gives it to its first row. But the row that goes gives it
  * to the window: here the list takes it before, for the nearest row. The
  * place that is saved holds the row with the focus too. Whatever row gets
- * the focus here is wholly in sight.
+ * the focus here is wholly in sight. A place put back among fewer rows than
+ * it was saved among is the end of the list.
  */
 public class KeptFocusLayout extends GridLayoutManager {
 	/** The first row in sight, of the list's own, and where it begins. */
@@ -28,9 +29,10 @@ public class KeptFocusLayout extends GridLayoutManager {
 	private static final String PLACE = "place";
 	private static final String FOCUSED = "focused";
 	private static final String FOCUSED_AT = "focused_at";
+	static final String LAST = "last";
 
 	private final RecyclerView list;
-	// Rows that stand before the list's own.
+	// Rows that stand before the list's own, and as many after them.
 	private final int heads;
 	// Where the row was that went with the focus, until the rows stand.
 	private int gone = RecyclerView.NO_POSITION;
@@ -39,6 +41,8 @@ public class KeptFocusLayout extends GridLayoutManager {
 	private long wanted = RecyclerView.NO_ID;
 	// Whether a place was put back that is not laid out yet.
 	private boolean restoring;
+	// The last row that was in sight in that place, of the list's own.
+	private int last = RecyclerView.NO_POSITION;
 
 	public KeptFocusLayout(@NonNull RecyclerView list) {
 		this(list, 0);
@@ -106,6 +110,8 @@ public class KeptFocusLayout extends GridLayoutManager {
 		state.putInt(TOP, first != null
 				? getDecoratedTop(first) - getPaddingTop()
 				: 0);
+		state.putInt(LAST, restoring ? last : Math.min(
+				findLastVisibleItemPosition() - heads, rows() - 1));
 		return state;
 	}
 
@@ -118,6 +124,7 @@ public class KeptFocusLayout extends GridLayoutManager {
 		saved.setClassLoader(RecyclerView.class.getClassLoader());
 		wanted = saved.getLong(FOCUSED);
 		gone = saved.getInt(FOCUSED_AT);
+		last = saved.getInt(LAST, RecyclerView.NO_POSITION);
 		restoring = true;
 		if (heads > 0 || saved.getInt(HEADS) != heads) {
 			// From where other rows stand before them, as after a turn.
@@ -150,6 +157,10 @@ public class KeptFocusLayout extends GridLayoutManager {
 			RecyclerView.State state) {
 		View row = getFocusedChild();
 		int at = row != null ? getPosition(row) : RecyclerView.NO_POSITION;
+		// Else a place beyond the rows is the top.
+		if (restoring && rows() > 0 && last >= rows()) {
+			scrollToPosition(heads + rows() - 1);
+		}
 		super.onLayoutChildren(recycler, state);
 		// Not laid out again, or without what had the focus in it.
 		if (row != null && (row.getParent() == null || !row.hasFocus())) {
@@ -206,6 +217,7 @@ public class KeptFocusLayout extends GridLayoutManager {
 		super.onLayoutCompleted(state);
 		View next = next();
 		restoring = false;
+		last = RecyclerView.NO_POSITION;
 		if (next != null && list.hasFocus()) {
 			next.requestFocus();
 		}
@@ -238,6 +250,11 @@ public class KeptFocusLayout extends GridLayoutManager {
 					: next;
 		}
 		return next;
+	}
+
+	// The list's own.
+	int rows() {
+		return getItemCount() - 2 * heads;
 	}
 
 	private int positionOf(long id) {
