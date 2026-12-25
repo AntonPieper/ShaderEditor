@@ -451,7 +451,8 @@ final class AddingLibrary {
 			Document document = project.document(link.file());
 			if (document == null || !host.shows(project, link.file())) {
 				host.tell(R.string.library_cannot_add, null, name,
-						link.file() + " was closed");
+						Said.of(Said.Kind.WAS_CLOSED,
+								link.file().toString()));
 				takeBack(link);
 				host.release(project);
 				return;

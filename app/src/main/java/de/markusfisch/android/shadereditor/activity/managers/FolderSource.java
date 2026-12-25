@@ -205,7 +205,7 @@ final class FolderSource {
 	private String name;
 	private String location;
 	private OpenProject project;
-	private String problem;
+	private Said problem;
 	private boolean opening;
 	private boolean closed;
 	// Counts the taps, on its rows and elsewhere: a file read for one before
@@ -372,7 +372,7 @@ final class FolderSource {
 	 * Takes the project the picker just opened, or why it is not, and
 	 * whether it is a single file.
 	 */
-	void adopt(@Nullable OpenProject project, @Nullable String problem,
+	void adopt(@Nullable OpenProject project, @Nullable Said problem,
 			boolean file) {
 		this.file = file;
 		if (project != null) {
@@ -675,7 +675,7 @@ final class FolderSource {
 				? words.runs(manifest.entry().toString().substring(
 						path.isEmpty() ? 0 : path.length() + 1))
 				: context.getString(R.string.nav_manifest_invalid,
-						manifest.problem());
+						SaidWords.of(context, manifest.problem()));
 		if (readsBelow()) {
 			holdings.setOpened(folders.opened());
 		}
@@ -1102,7 +1102,7 @@ final class FolderSource {
 			return;
 		}
 		OpenProject listed = project;
-		String closedFor = problem;
+		Said closedFor = problem;
 		boolean reachable = listed != null && listed.storage().access() !=
 				OpenProject.Access.UNAVAILABLE;
 		// What was read of its README before, from here: the cache is
@@ -1132,8 +1132,7 @@ final class FolderSource {
 						: null;
 				OpenProject.Folder items = listed != null
 						? byName(listed.list(folder))
-						: new OpenProject.Folder(List.of(), closedFor != null
-								? Said.reason(closedFor) : null);
+						: new OpenProject.Folder(List.of(), closedFor);
 				Access access = items.problem() != null ? access() : null;
 				boolean changes = listed != null && reachable &&
 						listed.offers(folder).create();
@@ -1354,7 +1353,7 @@ final class FolderSource {
 	}
 
 	private void opened(@Nullable OpenProject project,
-			@Nullable String problem) {
+			@Nullable Said problem) {
 		opening = false;
 		if (closed) {
 			if (project != null) {
@@ -1368,7 +1367,9 @@ final class FolderSource {
 		this.project = project;
 		this.problem = project != null
 				? null
-				: problem != null ? problem : "it cannot be opened";
+				: problem != null
+						? problem
+						: Said.of(Said.Kind.CANNOT_OPEN);
 		if (project != null && project.name() != null && !examples) {
 			name = project.name();
 			location = project.location();

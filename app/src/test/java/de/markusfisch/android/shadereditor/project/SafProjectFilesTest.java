@@ -220,7 +220,7 @@ public class SafProjectFilesTest {
 		assertEquals(lost, files.read(path("main.frag")));
 		assertEquals(new Unlisted(Said.of(Said.Kind.LOST_FOLDER)),
 				files.list(null));
-		assertEquals(SafProjectFiles.LOST_FOLDER, files.check());
+		assertEquals(SafProjectFiles.LOST_FOLDER, files.check().english());
 	}
 
 	@Test
@@ -233,7 +233,8 @@ public class SafProjectFilesTest {
 		assertEquals(gone, files.read(path("main.frag")));
 		assertEquals(new Unlisted(Said.of(Said.Kind.NO_LONGER_THERE)),
 				files.list(null));
-		assertEquals("it is no longer available", files.check());
+		assertEquals("it is no longer available",
+				files.check().english());
 		documents.failure = new FileNotFoundException("doc1");
 		assertEquals(gone, files.read(path("main.frag")));
 	}
@@ -255,7 +256,7 @@ public class SafProjectFilesTest {
 		assertNull(files.check());
 		FakeDocuments.Node file = documents.put("main.frag", "");
 		assertEquals("it is not a folder", new SafProjectFiles(documents,
-				file.id).check());
+				file.id).check().english());
 	}
 
 	private String revision(String path) {

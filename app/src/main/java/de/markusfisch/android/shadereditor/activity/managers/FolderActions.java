@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.RenameDialog;
@@ -152,10 +153,12 @@ final class FolderActions {
 				UniformTable.builtins(), copied -> {
 					if (copied.problem() != null) {
 						host.tell(activity.getString(R.string.copy_not_saved,
-								path.getFileName() + ": " + copied.problem()));
+								SaidWords.of(activity, Said.of(
+								Said.Kind.NAMED, path.getFileName(),
+								copied.problem()))));
 					} else if (copied.unkept() != null) {
 						host.tell(activity.getString(R.string.library_not_kept,
-								copied.unkept()));
+								SaidWords.of(activity, copied.unkept())));
 					}
 					host.changed(key, copy);
 				});
@@ -604,7 +607,8 @@ final class FolderActions {
 		// The library was read meanwhile; a closed project answers nothing.
 		if (project.closed()) {
 			host.tell(activity.getString(R.string.nav_cannot_delete,
-					path.getFileName(), "the folder was closed"));
+					path.getFileName(), SaidWords.of(activity,
+					Said.of(Said.Kind.FOLDER_CLOSED))));
 			return;
 		}
 		question(key, project, path, path.getFileName(), true, told -> {

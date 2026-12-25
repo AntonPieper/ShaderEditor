@@ -1,15 +1,15 @@
 package de.markusfisch.android.shadereditor.project;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
  * What the app found, as a kind and its values: a screen words it in the
  * reader's language (widget/SaidWords). Its English is what a log and the
- * code that reads a message go by.
+ * code that reads a message go by. A value is a String, or a Said that
+ * is worded where it stands.
  */
-public record Said(Kind kind, List<String> values, Said then) {
+public record Said(Kind kind, List<Object> values) {
 	// The fix for a sampler without a provider in a project file.
 	private static final String ATTACH = "#pragma se input \"path\"";
 	private static final String PROVIDES = "Nothing provides %1$s, so it reads ";
@@ -83,7 +83,7 @@ public record Said(Kind kind, List<String> values, Said then) {
 		STORAGE_CANNOT_RENAME("the storage cannot rename %1$s"),
 		STORAGE_CANNOT_DELETE("the storage cannot delete %1$s"),
 		STORAGE_CANNOT_CREATE("the storage cannot create %1$s here"),
-		// What follows is another Said, "then".
+		// The value is another Said.
 		MAY_BE_INCOMPLETE("the file may be incomplete, %1$s"),
 		PART_MAY_BE_GONE("part of it may be gone, %1$s"),
 		PART_IS_GONE("part of it is gone, %1$s"),
@@ -107,7 +107,7 @@ public record Said(Kind kind, List<String> values, Said then) {
 		NO_JOURNAL("the journal cannot be written"),
 		NO_SYNC("the journal cannot be synced"),
 		NO_ANSWER("storage does not answer"),
-		// The path, and what then says.
+		// The path, and a Said.
 		UNPROTECTED("the unsaved text of %1$s is not protected: %2$s"),
 		MAY_BE_MISSING("unsaved text may be missing: the journal cannot be " +
 				"read now"),
@@ -128,7 +128,7 @@ public record Said(Kind kind, List<String> values, Said then) {
 		CANNOT_BE_READ("it cannot be read"),
 		CHANGED_AGAIN("the file changed again"),
 		NOT_KEPT_FIRST("its unsaved text cannot be kept first"),
-		// Why a journal was not read: the path, and what then says.
+		// Why a journal was not read: the path, and a Said.
 		NOT_RECOVERED("the unsaved text of %1$s cannot be recovered: %2$s"),
 		TOO_LARGE_FOR_DEVICE("it is too large for this device"),
 		NOT_READ_NOW("it cannot be read now"),
@@ -137,6 +137,37 @@ public record Said(Kind kind, List<String> values, Said then) {
 		TEXT_DAMAGED("its text is damaged"),
 		TEXT_TOO_LARGE("its text is larger than a document may be"),
 		NOT_A_JOURNAL("it is no journal"),
+		// Why a project, a rename or a copy of OpenProject and Projects
+		// did not come to be.
+		ONLY_FOLDERS("only folders and documents open here"),
+		FOLDER_UNAVAILABLE("this folder is no longer available"),
+		SHADER_GONE("this shader is no longer on the phone"),
+		CANNOT_OPEN("it cannot be opened"),
+		UNKNOWN_PROJECT("it is not a known project"),
+		NOT_OPENABLE("this folder cannot be opened"),
+		NOT_TEXT("it is not text"),
+		ONE_FILE("the project is this one file"),
+		ONTO_ITSELF("a file cannot move to where it is"),
+		OPEN_OR_UNSAVED("%1$s is open or has unsaved text"),
+		ALREADY_THERE("there is already a %1$s"),
+		// from, to, the other file, why it stayed, why from stayed at to.
+		NOT_FOLLOWED("%1$s is %2$s now, but %3$s could not follow (%4$s) " +
+				"nor %2$s go back: %5$s"),
+		FOLDER_CLOSED("the folder was closed"),
+		OUT_OF_MEMORY("it does not fit into memory"),
+		NOTHING_CREATED("nothing can be created in this folder"),
+		NO_ROOM_TO_COPY("there is no room to copy it"),
+		NOT_LISTED_NAME("%1$s cannot be listed"),
+		NAME_NOT_COPIED("%1$s: its name cannot be copied"),
+		// What a file or folder is, and why not; two reasons.
+		NAMED("%1$s: %2$s"),
+		ALSO("%1$s; %2$s"),
+		NO_LIBRARY_LISTING("the library cannot be listed"),
+		NOT_OPENED_FILE("the file cannot be opened"),
+		NOT_READ_FILE("the file cannot be read: %1$s"),
+		NOT_OPEN_FOLDER("the folder is not open"),
+		NO_FILES_TO_SEND("the folder holds no files to send"),
+		WAS_CLOSED("%1$s was closed"),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
 
@@ -147,8 +178,8 @@ public record Said(Kind kind, List<String> values, Said then) {
 		}
 	}
 
-	public static Said of(Kind kind, String... values) {
-		return new Said(kind, List.of(values), null);
+	public static Said of(Kind kind, Object... values) {
+		return new Said(kind, List.of(values));
 	}
 
 	/** A reason as it was given, the storage's own words for one. */
@@ -168,17 +199,9 @@ public record Said(Kind kind, List<String> values, Said then) {
 		return null;
 	}
 
-	/** A kind of the values and, last, what then says. */
-	public static Said around(Kind kind, Said then, String... values) {
-		return new Said(kind, List.of(values), then);
-	}
-
 	public String english() {
-		List<Object> args = new ArrayList<>(values);
-		if (then != null) {
-			args.add(then.english());
-		}
-		return String.format(Locale.ROOT, kind.english, args.toArray());
+		// A Said among them says its English, as toString does.
+		return String.format(Locale.ROOT, kind.english, values.toArray());
 	}
 
 	// As where it is told in English, or put into a longer sentence.

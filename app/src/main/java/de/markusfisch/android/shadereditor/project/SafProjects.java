@@ -32,7 +32,7 @@ public final class SafProjects {
 	// files is null when problem keeps it closed; file is the path of a
 	// lone document, null for a folder.
 	public record Opened(ProjectStore files, ProjectPath file,
-			String problem) {
+			Said problem) {
 	}
 
 	private SafProjects() {
@@ -110,14 +110,14 @@ public final class SafProjects {
 		} else if (locator.kind() == Kind.DOCUMENT) {
 			return openDocument(context, Uri.parse(locator.value()));
 		} else if (locator.kind() != Kind.DIRECTORY) {
-			return closed("only folders and documents open here");
+			return closed(Said.of(Said.Kind.ONLY_FOLDERS));
 		}
 		File dir = new File(locator.value());
 		return dir.isDirectory()
 				? new Opened(DirectoryProjectFiles.of(dir,
 						UserFilesProvider.getUserFilesDir(context)), null,
 						null)
-				: closed("this folder is no longer available");
+				: closed(Said.of(Said.Kind.FOLDER_UNAVAILABLE));
 	}
 
 	// The folder's name and where it is, to tell it apart in lists; null
@@ -183,24 +183,24 @@ public final class SafProjects {
 				return dir.isDirectory()
 						? new Opened(DirectoryProjectFiles.of(dir, own), null,
 								null)
-						: closed("it is not a folder");
+						: closed(Said.of(Said.Kind.NOT_A_FOLDER));
 			} catch (FileNotFoundException e) {
-				return closed("this folder is no longer available");
+				return closed(Said.of(Said.Kind.FOLDER_UNAVAILABLE));
 			}
 		} else if (!granted(context, tree, READ)) {
-			return closed(SafProjectFiles.LOST_FOLDER);
+			return closed(Said.of(Said.Kind.LOST_FOLDER));
 		}
 		SafProjectFiles files = new SafProjectFiles(
 				ContentDocumentResolver.forTree(context.getContentResolver(),
 						tree), id, granted(context, tree, WRITE));
-		String problem = files.check();
+		Said problem = files.check();
 		return problem == null ? new Opened(files, null, null) : closed(problem);
 	}
 
 	// As a one-file project, telling whether its grant is still valid.
 	public static Opened openDocument(Context context, Uri uri) {
 		if (!granted(context, uri, READ)) {
-			return closed(DocumentProjectFiles.LOST_FILE);
+			return closed(Said.of(Said.Kind.LOST_FILE));
 		}
 		DocumentResolver resolver = ContentDocumentResolver.forDocument(
 				context.getContentResolver(), uri);
@@ -211,7 +211,7 @@ public final class SafProjects {
 			return new Opened(files, files.getPath(), null);
 		} catch (IOException | RuntimeException e) {
 			return closed(SafProjectFiles.said(e,
-					Said.of(Said.Kind.LOST_FILE)).english());
+					Said.of(Said.Kind.LOST_FILE)));
 		}
 	}
 
@@ -220,7 +220,7 @@ public final class SafProjects {
 				Process.myUid(), mode) == PackageManager.PERMISSION_GRANTED;
 	}
 
-	private static Opened closed(String problem) {
+	private static Opened closed(Said problem) {
 		return new Opened(null, null, problem);
 	}
 }

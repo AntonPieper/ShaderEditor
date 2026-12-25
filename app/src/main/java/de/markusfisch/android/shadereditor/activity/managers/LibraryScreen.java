@@ -1999,9 +1999,9 @@ public final class LibraryScreen implements ShaderScreen {
 							opened.id() == null) {
 						Message.show(activity, activity.getString(
 								R.string.library_not_added,
-								written.problem() != null
+								SaidWords.of(activity, written.problem() != null
 										? written.problem()
-										: opened.problem()));
+										: opened.problem())));
 					} else {
 						openFile(opened.id(), written.path(), false);
 					}
@@ -2611,7 +2611,8 @@ public final class LibraryScreen implements ShaderScreen {
 					if (destroyed) {
 						return;
 					} else if (paths == null) {
-						libraryAdd.notCopied(Projects.NO_MEMORY);
+						libraryAdd.notCopied(
+								Said.of(Said.Kind.OUT_OF_MEMORY));
 						return;
 					} else if (!holds.projects().isExamples(project.id())) {
 						libraryAdd.saveCopy(moment, entry, shown, paths,

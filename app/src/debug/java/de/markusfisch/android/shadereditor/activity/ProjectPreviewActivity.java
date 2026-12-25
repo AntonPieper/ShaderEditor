@@ -30,6 +30,7 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
 import de.markusfisch.android.shadereditor.fragment.ListedErrors;
 import de.markusfisch.android.shadereditor.widget.ErrorListModal;
@@ -149,7 +150,7 @@ public class ProjectPreviewActivity extends PreviewActivity
 			});
 		} else if (path != null) {
 			opened.done(new Projects.Opened(null, null,
-					folder + " is no path"));
+					Said.reason(folder + " is no path")));
 		} else if (session != null) {
 			projects().open(session, opened);
 		} else {
