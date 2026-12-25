@@ -138,7 +138,7 @@ final class Journal {
 	 * damaged: reading it again gives nothing else; a null text without it
 	 * means the device had no memory to read a journal that may be whole.
 	 */
-	record Recovered(Header header, Text text, int revision, String problem,
+	record Recovered(Header header, Text text, int revision, Said problem,
 			boolean tooLarge, boolean damaged) {
 	}
 
@@ -944,7 +944,7 @@ final class Journal {
 		} catch (OutOfMemoryError e) {
 			// It may be whole: to be read again, never given up.
 			parsed = new Parsed(problem(path,
-					"it is too large for this device", false), null);
+					Said.of(Said.Kind.TOO_LARGE_FOR_DEVICE), false), null);
 		}
 		if (parsed.tail() != null) {
 			tails.put(path, parsed.tail());
@@ -966,14 +966,14 @@ final class Journal {
 		} catch (IOException e) {
 			// Whatever it holds, it is as it was: to be read again. Fewer bytes
 			// than it has are no read either.
-			return new Parsed(problem(path, "it cannot be read now",
-					false), null);
+			return new Parsed(problem(path,
+					Said.of(Said.Kind.NOT_READ_NOW), false), null);
 		}
 		try (DataInputStream in = new DataInputStream(
 				new ByteArrayInputStream(all))) {
 			byte[] head = readMagic(in) ? readBlock(in, MAX_HEAD) : null;
 			if (head == null) {
-				return damaged(path, "its header is damaged");
+				return damaged(path, Said.of(Said.Kind.HEADER_DAMAGED));
 			}
 			Header header;
 			int revision;
@@ -984,14 +984,14 @@ final class Journal {
 				revision = revision(fields);
 			}
 			if (!path.equals(header.path())) {
-				return damaged(path, "it belongs to " + header.path());
+				return damaged(path, Said.of(Said.Kind.BELONGS_TO,
+						header.path().toString()));
 			}
 			byte[] bytes = readBlock(in, MAX_TEXT);
 			if (bytes == null) {
-				return damaged(path, "its text is damaged");
+				return damaged(path, Said.of(Said.Kind.TEXT_DAMAGED));
 			} else if (fileBytes(bytes) > Document.MAX_BYTES) {
-				return damaged(path,
-						"its text is larger than a document may be");
+				return damaged(path, Said.of(Said.Kind.TEXT_TOO_LARGE));
 			}
 			Text text = Text.of(decode(bytes));
 			long length = 12L + head.length + 8 + bytes.length;
@@ -1013,7 +1013,7 @@ final class Journal {
 					new Tail(revision, length, bytes.length, records,
 							header.id()));
 		} catch (IOException | RuntimeException e) {
-			return damaged(path, "it is no journal");
+			return damaged(path, Said.of(Said.Kind.NOT_A_JOURNAL));
 		}
 	}
 
@@ -1163,15 +1163,15 @@ final class Journal {
 		}
 	}
 
-	private static Parsed damaged(ProjectPath path, String problem) {
+	private static Parsed damaged(ProjectPath path, Said problem) {
 		return new Parsed(problem(path, problem, true), null);
 	}
 
-	private static Recovered problem(ProjectPath path, String problem,
+	private static Recovered problem(ProjectPath path, Said problem,
 			boolean damaged) {
 		return new Recovered(null, null, -1,
-				"the unsaved text of " + path + " cannot be recovered: " +
-						problem, false, damaged);
+				Said.around(Said.Kind.NOT_RECOVERED, problem,
+						path.toString()), false, damaged);
 	}
 
 	private record Replayed(int revision, Text text) {
