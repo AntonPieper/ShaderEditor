@@ -509,7 +509,8 @@ public class ShaderManager implements OpenItem {
 					NO_SHADER,
 					activity.getString(R.string.new_shader_template),
 					1f,
-					activity.getString(R.string.add_shader));
+					activity.getString(R.string.add_shader),
+					false);
 			return;
 		}
 
@@ -517,7 +518,8 @@ public class ShaderManager implements OpenItem {
 		applyShader(id,
 				shader.fragmentShader(),
 				shader.quality(),
-				getTitle(shader));
+				getTitle(shader),
+				false);
 	}
 
 	@Override
@@ -737,8 +739,7 @@ public class ShaderManager implements OpenItem {
 		}
 		PreviewActivity.renderStatus.reset();
 		applyShader(NO_SHADER, shared.text(), 1f,
-				shared.name() != null ? shared.name() : DEFAULT_TITLE);
-		setModified(true);
+				shared.name() != null ? shared.name() : DEFAULT_TITLE, true);
 	}
 
 	private void showImportError() {
@@ -870,20 +871,22 @@ public class ShaderManager implements OpenItem {
 	private void applyShader(long shaderId,
 			@NonNull String text,
 			float quality,
-			@NonNull String toolbarTitle) {
+			@NonNull String toolbarTitle,
+			boolean unsaved) {
 		int ask = ++asked;
 		Document document = new Document(Text.of(text));
 		// The shader before stays selected as long as the editor shows it.
 		editorFragment.prepare(document, GlslSyntax.INSTANCE, null, -1, () -> {
 			if (ask == asked && !activity.isDestroyed() &&
 					(!isModified() || saveShader())) {
-				showShader(shaderId, document, quality, toolbarTitle);
+				showShader(shaderId, document, quality, toolbarTitle,
+						unsaved);
 			}
 		});
 	}
 
 	private void showShader(long shaderId, @NonNull Document text,
-			float quality, @NonNull String toolbarTitle) {
+			float quality, @NonNull String toolbarTitle, boolean unsaved) {
 		if (shownListener != null) {
 			shownListener.run();
 		}
@@ -896,7 +899,7 @@ public class ShaderManager implements OpenItem {
 		// The editor converts a text in ShaderToy's form as it shows it.
 		savedSource = editorFragment.getText();
 		shaderViewManager.setShader(savedSource, quality);
-		setModified(false);
+		setModified(unsaved);
 	}
 
 	// Only a shader stored in the database can be copied, deleted or be

@@ -3343,9 +3343,10 @@ public class CodeView extends View {
 		int n = lineAt(y + getScrollY());
 		LineBlocks.Block doc = docs.hiding(n);
 		if (doc != null) {
-			return text.lineStart(n) + RenderedDocs.page(doc).sourceAt(
-					x - textLeft(text.lineCount()),
-					y + getScrollY() - lineTop(n));
+			// Below a page that ends the text, n is its last line.
+			return text.lineStart(doc.from()) + RenderedDocs.page(doc)
+					.sourceAt(x - textLeft(text.lineCount()),
+							y + getScrollY() - lineTop(doc.from()));
 		}
 		return touch.offsetAt(text, n,
 				x + getScrollX() - textLeft(text.lineCount()), layoutOf(n));
@@ -3387,11 +3388,14 @@ public class CodeView extends View {
 	}
 
 	// By a finger or pointer at y: the line comes to be there where it was
-	// hidden in a page, which opens.
+	// hidden in a page, which opens; below a page that ends the text, to the
+	// end of that.
 	private void select(int anchor, int head, float y) {
-		boolean page = isPageAt(y);
+		LineBlocks.Block doc = docs.hiding(lineAt(y + getScrollY()));
+		boolean page = doc != null;
 		int n = document.text().lineOf(head);
-		docs.setFinger(y);
+		docs.setFinger(page ? Math.min(y, lineTop(doc.from()) +
+				doc.height() - getScrollY()) : y);
 		try {
 			select(anchor, head);
 			if (page) {

@@ -55,16 +55,17 @@ public class SwitchWithPagesTest {
 	private ActivityController<MainActivity> screen;
 	private CodeView view;
 	private Document before;
+	private File folder;
 
 	@Before
 	public void start() throws IOException {
-		File folder = ReflectionHelpers.callInstanceMethod(new Projects(
+		folder = ReflectionHelpers.callInstanceMethod(new Projects(
 				RuntimeEnvironment.getApplication()).library(), "folder");
 		folder.mkdirs();
 		write(folder, "main.frag", "void main() {}\n");
 		write(folder, "plain.frag", "void main() {}\n");
 		write(folder, "docs.frag", DOCS);
-		write(folder, "far.frag", (DOCS + "float f;\n").repeat(100));
+		write(folder, "far.frag", (DOCS + "float f;\n").repeat(200));
 		screen = screens.build(MainActivity.class).setup();
 		Screens.awaitFirstFile(screen);
 		view = screen.get().findViewById(R.id.code_view);
@@ -129,6 +130,50 @@ public class SwitchWithPagesTest {
 		idle();
 		assertTrue(isShown("plain.frag"));
 		assertFalse(shaders.getSelectedShaderId() == id);
+	}
+
+	// It is in no row of the database: only what counts as unsaved is saved.
+	@Test
+	public void aSharedTextStaysUnsavedOnceItsPagesAreMade() {
+		ShaderManager shaders = field(field(screen.get(), "screen"),
+				"shaderManager");
+		CountDownLatch pages = block("soon");
+		ReflectionHelpers.callInstanceMethod(shaders, "openShared",
+				ClassParameter.from(ShaderManager.Shared.class,
+						new ShaderManager.Shared(DOCS, "Shared")));
+		assertFalse("the one before", shaders.isModified());
+		pages.countDown();
+		until("shown", () -> DOCS.equals(
+				view.getDocument().text().toString()));
+		assertTrue(shaders.isModified());
+	}
+
+	// As by a pull while the app was away or another file was shown.
+	@Test
+	public void aFileMuchShorterThanWhenItWasLeftOpens() throws IOException {
+		open("far.frag");
+		until("shown", () -> isShown("far.frag"));
+		Document far = view.getDocument();
+		far.select(far.text().length(), far.text().length());
+		view.bringCaretIntoView();
+		assertTrue(view.scroll()[1] > 0);
+		open("main.frag");
+		until("shown", () -> isShown("main.frag"));
+		write(folder, "far.frag", DOCS);
+		screen.pause().stop().start().resume();
+		until("read again", () -> DOCS.equals(files().file().getProject()
+				.document(path("far.frag")).text().toString()));
+		open("far.frag");
+		until("shown", () -> isShown("far.frag"));
+		assertEquals(DOCS, view.getDocument().text().toString());
+		assertTrue(isHidden(1));
+	}
+
+	@Test
+	public void aJumpFarBeyondTheEndOpensTheFile() {
+		files().openAt(path("docs.frag"), 9000, 0);
+		until("shown", () -> isShown("docs.frag"));
+		assertTrue(isHidden(1));
 	}
 
 	// An error, Go to definition, a row of Uses.

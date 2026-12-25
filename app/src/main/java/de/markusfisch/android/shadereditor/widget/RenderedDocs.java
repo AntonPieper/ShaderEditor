@@ -401,8 +401,9 @@ final class RenderedDocs implements Document.Folds {
 	}
 
 	// What a view of document as it is now shows first, wherever on screen
-	// line will be.
+	// line will be, which may be of a longer text it had before.
 	private Lay first(Document document, Syntax syntax, int line) {
+		line = Math.min(line, document.text().lineCount() - 1);
 		int height = view.getHeight() > 0 ? view.getHeight()
 				: view.getResources().getDisplayMetrics().heightPixels;
 		int screen = height / appearance.lineHeight + 1;
