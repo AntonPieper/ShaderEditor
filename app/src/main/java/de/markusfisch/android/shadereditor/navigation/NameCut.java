@@ -133,8 +133,14 @@ public final class NameCut {
 		if (space > at / 2) {
 			at = space;
 		}
-		return name.substring(0, at).trim() + "\n" +
-				cut(name.substring(at).trim(), fits);
+		String second = cut(name.substring(at).trim(), fits);
+		// The start is on the first line: here the ending counts.
+		if (!second.endsWith(ending) && fits.fits(ending)) {
+			second = fits.fits(ELLIPSIS + ending)
+					? ELLIPSIS + ending
+					: ending;
+		}
+		return name.substring(0, at).trim() + "\n" + second;
 	}
 
 	/**

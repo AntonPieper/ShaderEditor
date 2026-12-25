@@ -109,6 +109,16 @@ public class NameCutTest {
 				NameCut.wrapped("Abcdefghijk.frag", chars(10)));
 	}
 
+	// Where no letter of the rest fits beside the ending, the ending has
+	// the second line.
+	@Test
+	public void theSecondLineKeepsAnEndingThatFits() {
+		assertEquals("Slowlymovin\n\u2026.frag.glsl",
+				NameCut.wrapped("Slowlymovingclouds.frag.glsl", chars(11)));
+		assertEquals("Slowlymovi\n.frag.glsl",
+				NameCut.wrapped("Slowlymovingclouds.frag.glsl", chars(10)));
+	}
+
 	// A name without an ending, as a folder's, is cut in its middle too.
 	@Test
 	public void aNameWithoutEndingIsCutInItsMiddle() {
