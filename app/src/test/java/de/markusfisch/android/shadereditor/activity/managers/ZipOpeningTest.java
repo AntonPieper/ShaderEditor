@@ -211,6 +211,34 @@ public class ZipOpeningTest {
 		}
 	}
 
+	@Test
+	public void theReasonStaysOverATurn() {
+		share(tide());
+		awaitChooser();
+		assertTrue(library().setWritable(false));
+		try {
+			inChooser(R.id.chooser_use).performClick();
+			until("the chooser says why", () -> why() != null);
+			String why = why();
+			screen.recreate();
+			until("the chooser is back", () -> why() != null);
+			// Listed again, it can be tried again and still says why.
+			until("Use is offered",
+					() -> inChooser(R.id.chooser_use).isEnabled());
+			assertEquals(why, why());
+		} finally {
+			assertTrue(library().setWritable(true));
+		}
+	}
+
+	private static String why() {
+		TextView why = inChooser(R.id.chooser_refused);
+		return why != null && why.getVisibility() == View.VISIBLE &&
+				why.getText().toString().contains("was not unpacked")
+				? why.getText().toString()
+				: null;
+	}
+
 	@After
 	public void forget() {
 		ReflectionHelpers.setStaticField(ZipOpening.class, "left", null);

@@ -139,7 +139,7 @@ final class ZipOpening {
 		Bundle chosen = saved;
 		if (chooser != null) {
 			chosen = new Bundle();
-			chooser.browser().save(chosen);
+			chooser.save(chosen);
 		}
 		state.putBundle(CHOOSER, chosen);
 		return state;

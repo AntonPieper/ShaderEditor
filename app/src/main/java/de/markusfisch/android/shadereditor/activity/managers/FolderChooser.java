@@ -83,6 +83,12 @@ final class FolderChooser {
 	private boolean adds;
 	// Whether what Use asked for is being done.
 	private boolean busy;
+	private static final String WHY = "why";
+
+	// Why Use failed, and of which level: said until another is shown.
+	@Nullable
+	private String why;
+	private Level whyAt;
 	// What ends once the chooser closed or shows another level.
 	private Level asked;
 	private Runnable gone;
@@ -136,7 +142,7 @@ final class FolderChooser {
 								folder.creates(level)
 								? View.VISIBLE
 								: View.GONE);
-						if (!busy) {
+						if (!busy && why == null) {
 							refused.setText(R.string.nav_cannot_change_folder);
 							refused.setVisibility(
 									offer == FolderChoice.Use.REFUSED
@@ -157,6 +163,10 @@ final class FolderChooser {
 
 					@Override
 					public void onGo(@NonNull Level to) {
+						if (why != null && !to.equals(whyAt)) {
+							why = null;
+							refused.setVisibility(View.GONE);
+						}
 						if (gone != null && !to.equals(asked)) {
 							if (!busy) {
 								refused.setVisibility(View.GONE);
@@ -215,6 +225,10 @@ final class FolderChooser {
 		fill(context);
 		if (state != null) {
 			browser.restore(state);
+			String said = state.getString(WHY);
+			if (said != null) {
+				refuse(said);
+			}
 			browser.refresh();
 		} else {
 			browser.go(level);
@@ -225,6 +239,14 @@ final class FolderChooser {
 	@NonNull
 	FolderBrowser browser() {
 		return browser;
+	}
+
+	/** Keep what it shows, to be opened again as it is. */
+	void save(@NonNull Bundle state) {
+		browser.save(state);
+		if (why != null) {
+			state.putString(WHY, why);
+		}
 	}
 
 	// A folder in the one shown, which is gone into once it is made, so
@@ -317,6 +339,7 @@ final class FolderChooser {
 				? ViewCompat.ACCESSIBILITY_LIVE_REGION_NONE
 				: ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
 		busy = true;
+		this.why = null;
 		// Neither Back, nor a touch outside, nor a swipe.
 		dialog.setCancelable(false);
 		// Collapsed where it is expanded: without a swipe or the handle
@@ -345,6 +368,8 @@ final class FolderChooser {
 
 	/** Say why the folder shown cannot be used after all. */
 	void refuse(@NonNull String why) {
+		this.why = why;
+		whyAt = browser.level();
 		busy = false;
 		dialog.setCancelable(true);
 		// Collapsed by the handle while busy, it would slide down now.
