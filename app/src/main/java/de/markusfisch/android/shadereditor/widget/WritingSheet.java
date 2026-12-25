@@ -10,10 +10,13 @@ import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewParent;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -26,6 +29,7 @@ import com.google.android.material.button.MaterialButton;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
@@ -183,10 +187,37 @@ public final class WritingSheet {
 		update();
 	}
 
-	public void show() {
+	/**
+	 * @param keyboard whether it was open before the screen was made anew,
+	 *                 as by a turn; null for a sheet that is new
+	 */
+	public void show(@Nullable Boolean keyboard) {
+		Window window = Objects.requireNonNull(dialog.getWindow());
+		if (keyboard != null && !keyboard) {
+			window.setSoftInputMode(
+					WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+			SoftKeyboard.keepClosed(window);
+		}
 		dialog.show();
 		code.requestFocus();
-		SoftKeyboard.show(context, code);
+		if (keyboard == null) {
+			SoftKeyboard.show(context, code);
+		} else if (keyboard) {
+			// Until it is seen, so that a second turn asks for it too.
+			SoftKeyboard.setReturning(window, true);
+			code.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+				if (SoftKeyboard.isOpen(code)) {
+					SoftKeyboard.setReturning(window, false);
+				}
+			});
+			// Asked at once, it is dropped: the window has no focus yet.
+			SoftKeyboard.restore(code, true);
+		}
+	}
+
+	/** Whether the keyboard is open, or on its way back. */
+	public boolean hasKeyboard() {
+		return SoftKeyboard.isOpenOrReturning(code);
 	}
 
 	public void dismiss() {

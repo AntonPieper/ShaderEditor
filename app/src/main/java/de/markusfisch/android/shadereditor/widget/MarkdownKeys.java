@@ -24,6 +24,7 @@ import androidx.core.widget.ImageViewCompat;
 
 import com.google.android.material.color.MaterialColors;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
@@ -61,7 +62,7 @@ public final class MarkdownKeys {
 	}
 
 	/** Show tools, behind a key for a parameter with ask, if not null. */
-	public void showTools(@NonNull Set<MarkdownTool> tools,
+	public void showTools(@NonNull Collection<MarkdownTool> tools,
 			@Nullable Runnable ask) {
 		row.removeAllViews();
 		tag = null;
@@ -102,6 +103,9 @@ public final class MarkdownKeys {
 							.getName());
 					info.setCheckable(true);
 					info.setChecked(host.isActivated());
+					// Of a toggle it says the text as its state: a letter
+					// would be said for on and off.
+					info.setText(null);
 				}
 			});
 			add(button, width);
@@ -138,6 +142,9 @@ public final class MarkdownKeys {
 			TextView button = button(new TextView(context));
 			button.setText(word.equals(MarkdownTool.ADDRESS)
 					? word + "\u2026" : word);
+			if (besideCode) {
+				button.setTypeface(Typeface.MONOSPACE);
+			}
 			button.setPadding(side, 0, side, 0);
 			button.setOnClickListener(v -> put.accept(word));
 			add(button, ViewGroup.LayoutParams.WRAP_CONTENT);

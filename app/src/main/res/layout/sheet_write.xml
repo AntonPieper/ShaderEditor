@@ -27,19 +27,18 @@
 		android:layout_height="0dp"
 		android:layout_weight="1">
 
-		<!-- With the editor's own padding the text stands under the
-			name. -->
+		<!-- Without line numbers the editor has no padding of its own:
+			with this the text stands under the name. -->
 		<de.markusfisch.android.shadereditor.widget.CodeView
 			android:id="@+id/write_text"
 			android:layout_width="match_parent"
 			android:layout_height="match_parent"
-			android:layout_marginHorizontal="12dp" />
+			android:paddingHorizontal="@dimen/se_margin_sheet" />
 
 		<TextView
 			android:id="@+id/write_hint"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:layout_marginHorizontal="12dp"
 			android:importantForAccessibility="no"
 			android:text="@string/description_hint"
 			android:textColor="?attr/colorOnSurfaceVariant"

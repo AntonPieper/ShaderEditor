@@ -3,17 +3,22 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.content.Context;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
 import android.view.View;
 import android.graphics.Insets;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.TextView;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -28,6 +33,9 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
+import org.robolectric.shadows.ShadowInputMethodManager;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -46,6 +54,7 @@ import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.fragment.EditorFragment;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 
 // The description and the README written in the sheet, on the real screen.
@@ -53,9 +62,32 @@ import de.markusfisch.android.shadereditor.widget.CodeView;
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 // Typed on 35 only: the text layout of 23 never ends here, as in
 // WrappedLinesTest.
-@Config(sdk = 35, qualifiers = "w360dp-h800dp-xhdpi")
+@Config(sdk = 35, qualifiers = "w360dp-h800dp-xhdpi",
+		shadows = {WritingSheetTest.Keyboard.class,
+				WritingSheetTest.InputMethods.class})
 public class WritingSheetTest {
 	private static final String CODE = "void main() {}\n";
+
+	// Robolectric has none to be open.
+	@Implements(SoftKeyboard.class)
+	public static class Keyboard {
+		static boolean open;
+
+		@Implementation
+		protected static boolean isOpen(View view) {
+			return open;
+		}
+	}
+
+	// As Android, which drops what is asked before the window has the focus.
+	@Implements(InputMethodManager.class)
+	public static class InputMethods extends ShadowInputMethodManager {
+		@Implementation
+		@Override
+		protected boolean showSoftInput(View view, int flags) {
+			return view.hasWindowFocus() && super.showSoftInput(view, flags);
+		}
+	}
 
 	@Rule
 	public final Screens screens = new Screens();
@@ -65,6 +97,7 @@ public class WritingSheetTest {
 
 	@Before
 	public void start() throws IOException {
+		Keyboard.open = false;
 		library = ReflectionHelpers.callInstanceMethod(new Projects(
 				RuntimeEnvironment.getApplication()).library(), "folder");
 		new File(library, "Rain").mkdirs();
@@ -224,6 +257,76 @@ public class WritingSheetTest {
 		assertTrue(code(), code().contains("it is Again."));
 		document().undo();
 		assertTrue(code(), code().contains("///   - kept  as it is\n"));
+	}
+
+	@Test
+	@Config(sdk = {23, 35})
+	public void aTurnKeepsTheKeyboard() {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		Keyboard.open = true;
+		imm().hideSoftInputFromWindow(null, 0);
+		screen.recreate();
+		settle();
+		focusSheet();
+		assertTrue(Shadows.shadowOf(imm()).isSoftInputVisible());
+		// Also turned again before it is back.
+		imm().hideSoftInputFromWindow(null, 0);
+		screen.recreate();
+		settle();
+		focusSheet();
+		assertTrue(Shadows.shadowOf(imm()).isSoftInputVisible());
+	}
+
+	@Test
+	@Config(sdk = {23, 35})
+	public void aTurnLeavesAClosedKeyboardClosed() {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		imm().hideSoftInputFromWindow(null, 0);
+		screen.recreate();
+		settle();
+		assertFalse(Shadows.shadowOf(imm()).isSoftInputVisible());
+		assertTrue((writing().getWindow().getAttributes().softInputMode &
+				WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE) !=
+				WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+	}
+
+	@Test
+	public void whatWasWrittenInAReadmeShowsAtOnce() {
+		openReadme();
+		type("Now. ");
+		done();
+		assertNotNull(row("Now. A window at night."));
+		assertEquals("Now. A window at night. " + more(), shown());
+		// Also past what the line under the name says.
+		touch(row("By somebody."), 1);
+		Screens.until("the README loaded", () -> {
+			settle();
+			return writing() != null && writing().isShowing();
+		});
+		type("Made ");
+		done();
+		assertNotNull(row("Made By somebody."));
+	}
+
+	@Test
+	@Config(sdk = {23, 35})
+	public void theWordsStandUnderTheName() {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		View name = writing().findViewById(R.id.write_name);
+		CodeView text = writing().findViewById(R.id.write_text);
+		View hint = writing().findViewById(R.id.write_hint);
+		int margin = name.getLeft() + name.getPaddingLeft();
+		assertTrue(margin > 0);
+		assertEquals(margin, ((View) text.getParent()).getLeft() +
+				hint.getLeft() + hint.getPaddingLeft());
+		assertEquals(margin, ((View) text.getParent()).getLeft() +
+				text.getLeft() + text.getPaddingLeft());
 	}
 
 	@Test
@@ -577,6 +680,21 @@ public class WritingSheetTest {
 				written().text().toString());
 	}
 
+	// A screen reader takes a toggle's text for its state.
+	@Test
+	@Config(sdk = {23, 35})
+	public void noToolHasTextToBeSaidForItsState() {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
+		ViewGroup tools = writing().findViewById(R.id.write_tools);
+		for (int i = 0; i < tools.getChildCount(); ++i) {
+			AccessibilityNodeInfo info = info(tools.getChildAt(i));
+			assertTrue(info.isCheckable());
+			assertNull(info.getText());
+		}
+	}
+
 	@Test
 	public void theToolsSayTheirNameAndWhetherTheyAreOn() {
 		openSheetOf("none.frag");
@@ -749,6 +867,27 @@ public class WritingSheetTest {
 	private void done() {
 		writing().findViewById(R.id.write_done).performClick();
 		settle();
+	}
+
+	// As Android gives the new window the focus; Robolectric leaves it
+	// with the activity.
+	private void focusSheet() {
+		Object root = ReflectionHelpers.callInstanceMethod(View.class,
+				writing().getWindow().getDecorView(), "getViewRootImpl");
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+			ReflectionHelpers.callInstanceMethod(root, "windowFocusChanged",
+					ReflectionHelpers.ClassParameter.from(boolean.class, true),
+					ReflectionHelpers.ClassParameter.from(boolean.class, true));
+		} else {
+			ReflectionHelpers.callInstanceMethod(root, "windowFocusChanged",
+					ReflectionHelpers.ClassParameter.from(boolean.class, true));
+		}
+		settle();
+	}
+
+	private InputMethodManager imm() {
+		return (InputMethodManager) screen.get()
+				.getSystemService(Context.INPUT_METHOD_SERVICE);
 	}
 
 	private Document document() {

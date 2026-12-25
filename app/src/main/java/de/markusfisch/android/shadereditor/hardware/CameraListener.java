@@ -58,10 +58,8 @@ public class CameraListener {
 	private final Retry waitForPermission = new Retry(this::takeIfAllowed);
 	// Main thread only, as below.
 	private boolean resting;
-	// The permission is there, and the camera has not failed to open.
-	private boolean allowed;
 
-	// Main thread only.
+	// Main thread only. Between register() and unregister().
 	@Nullable
 	private LifecycleOwner lifecycleOwner;
 	@Nullable
@@ -136,7 +134,6 @@ public class CameraListener {
 		if (!hasPermission()) {
 			return false;
 		}
-		allowed = true;
 		if (!resting) {
 			arbiter.request(client);
 		}
@@ -161,15 +158,16 @@ public class CameraListener {
 		waitForPermission.again();
 	}
 
-	// Any thread. Resting, the camera is given back; after it, taken again
-	// if it was allowed before, so nothing is asked anew.
+	// Any thread. Resting, the camera is given back; after it, taken again,
+	// also one that was refused or did not open before, as it may be had
+	// now. Nothing is asked anew.
 	public void setResting(boolean rest) {
 		mainHandler.post(() -> {
 			resting = rest;
 			if (rest) {
 				arbiter.withdraw(client);
-			} else if (allowed) {
-				arbiter.request(client);
+			} else if (lifecycleOwner != null) {
+				takeIfAllowed();
 			}
 		});
 	}
@@ -177,7 +175,7 @@ public class CameraListener {
 	public void unregister() {
 		mainHandler.post(() -> {
 			waitForPermission.stop();
-			allowed = false;
+			lifecycleOwner = null;
 			arbiter.withdraw(client);
 			synchronized (surfaceLock) {
 				stopped = true;
@@ -247,7 +245,6 @@ public class CameraListener {
 
 	// The camera is not to be had; the client it displaced gets it back.
 	private void giveUp(@NonNull Exception e) {
-		allowed = false;
 		arbiter.withdraw(client);
 		fail(cannotOpen(e.getMessage()));
 	}
@@ -359,7 +356,8 @@ public class CameraListener {
 		onPicture.run();
 	}
 
-	private boolean hasPermission() {
+	// Any thread.
+	public boolean hasPermission() {
 		return ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
 				PackageManager.PERMISSION_GRANTED;
 	}
