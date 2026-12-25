@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.PathName;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
@@ -99,7 +100,7 @@ public final class OutputStrip extends HorizontalScrollView {
 			}
 			var to = row.output() ? result : others;
 			var outs = row.outputs();
-			String name = withoutEnding(row.file().getFileName());
+			String name = called(row.file());
 			if (outs.size() < 2) {
 				to.add(new Output(row.file(), outs.isEmpty() ? 0
 						: outs.get(0).location(), row.output(), name));
@@ -112,6 +113,13 @@ public final class OutputStrip extends HorizontalScrollView {
 		}
 		result.addAll(others);
 		return told(result);
+	}
+
+	// A main.frag is called as its folder is, as everywhere.
+	@NonNull
+	private static String called(@NonNull ProjectPath file) {
+		String name = PathName.called(file.toString(), null);
+		return name.equals(file.getFileName()) ? withoutEnding(name) : name;
 	}
 
 	// Two of one name have the path or the file in front.

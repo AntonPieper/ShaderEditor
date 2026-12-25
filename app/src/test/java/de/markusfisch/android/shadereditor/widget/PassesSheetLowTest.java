@@ -131,6 +131,13 @@ public class PassesSheetLowTest {
 	}
 
 	@Test
+	public void aMainFileIsCalledAsItsFolder() {
+		open(rows(0, List.of(), "Bloom 1.2/blur.frag",
+				"Bloom 1.2/main.frag"));
+		assertEquals(List.of("Bloom 1.2", "blur"), names());
+	}
+
+	@Test
 	public void twoOfOneNameSayTheirFolder() {
 		open(rows(0, List.of(), "a/blur.frag", "b/blur.frag", "main.frag"));
 		assertEquals(List.of("main", "a/blur", "b/blur"), names());
