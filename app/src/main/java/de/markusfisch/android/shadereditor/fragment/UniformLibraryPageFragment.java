@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.fragment;
 
 import android.content.Context;
+import android.graphics.drawable.Drawable;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -268,6 +269,11 @@ public class UniformLibraryPageFragment extends AddUniformPageFragment {
 			rationale.setText(row.line());
 			rationale.setVisibility(row.line() == null ? View.GONE
 					: View.VISIBLE);
+			// Under the name, not under the sign before it.
+			Drawable sign = title.getCompoundDrawablesRelative()[0];
+			rationale.setPaddingRelative(sign == null ? 0
+					: sign.getIntrinsicWidth() +
+					title.getCompoundDrawablePadding(), 0, 0, 0);
 			return view;
 		}
 

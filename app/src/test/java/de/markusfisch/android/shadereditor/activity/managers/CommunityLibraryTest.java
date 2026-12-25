@@ -222,6 +222,15 @@ public class CommunityLibraryTest {
 		assertFalse(list[0].getAdapter().isEnabled(at - 1));
 		assertEquals(page.get().getString(R.string.library_community_look),
 				rows.get(rows.size() - 1));
+		View row = list[0].getAdapter().getView(at, null, list[0]);
+		TextView name = row.findViewById(R.id.name);
+		// The sign takes its side once the row is measured.
+		row.measure(View.MeasureSpec.makeMeasureSpec(1000,
+				View.MeasureSpec.EXACTLY), 0);
+		// The description starts under the name, not under the sign.
+		assertTrue(name.getCompoundPaddingStart() > 0);
+		assertEquals(name.getCompoundPaddingStart(),
+				row.findViewById(R.id.rationale).getPaddingStart());
 		list[0].performItemClick(list[0], at, at);
 		assertEquals(Activity.RESULT_OK,
 				Shadows.shadowOf(page.get()).getResultCode());
