@@ -1084,7 +1084,9 @@ public final class DocEdit {
 
 	// Whether the text of line n goes on in the next line.
 	private boolean flows(int n) {
-		return n < last && (kinds[n].goesOn() && units[n + 1] == units[n] ||
+		// A backslash is no text only at the end of its line.
+		return n < last && !line(n).trim().endsWith("\\") &&
+				(kinds[n].goesOn() && units[n + 1] == units[n] ||
 				kinds[n] == Kind.QUOTE && kinds[n + 1] == Kind.QUOTE &&
 						isQuoted(n) && isQuoted(n + 1));
 	}
@@ -1218,11 +1220,12 @@ public final class DocEdit {
 		if (kind == Kind.ITEM && begins &&
 				(m = ITEM.matcher(line)).matches()) {
 			return new Lead(m.end(1), m.group(1).replaceAll("[^\\t]", " "));
-		} else if (kind == Kind.ITEM || kind == Kind.PARAGRAPH) {
-			// Its indent, which one that goes on an item has.
+		} else if (kind == Kind.ITEM || kind == Kind.PARAGRAPH ||
+				kind == Kind.TAG && !begins) {
+			// Its indent, which one that goes on an item or a tag has.
 			int least = skip(line);
 			return new Lead(least, line.substring(0, least));
-		} else if (kind == Kind.TAG && begins &&
+		} else if (kind == Kind.TAG &&
 				(m = DocComment.TAG.matcher(line)).find()) {
 			return new Lead(m.end() + 1, "");
 		}
