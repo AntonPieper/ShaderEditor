@@ -19,8 +19,9 @@ import de.markusfisch.android.shadereditor.R;
 
 // The rendered comments of a CodeView for a screen reader: each heading,
 // paragraph, item and row in view is a node in the code's, read as its words; a
-// double tap opens the source there. The code's own node stays what
-// CodeAccessibility makes of it.
+// double tap puts the caret there, or opens the source of one that is not
+// written in as it stands. The code's own node stays what CodeAccessibility
+// makes of it.
 //
 // A service goes from node to node, only to those in view, and scrolls by
 // itself only lists and the like, no text field. So the one before and the one
@@ -218,7 +219,9 @@ final class DocReader extends ExploreByTouchHelper {
 			node.addAction(new AccessibilityNodeInfoCompat
 					.AccessibilityActionCompat(
 					AccessibilityNodeInfoCompat.ACTION_CLICK,
-					view.getContext().getString(R.string.a11y_doc_source)));
+					view.getContext().getString(view.docs().writes()
+							? R.string.a11y_doc_write
+							: R.string.a11y_doc_source)));
 		}
 	}
 
