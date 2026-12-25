@@ -1217,6 +1217,22 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				listener.onLongPress(item, v);
 				return true;
 			});
+			// Else TalkBack knows a row again only by its words, and those
+			// say how long ago it changed: a minute on, Home and back lost
+			// its place.
+			ViewCompat.setAccessibilityDelegate(view,
+					new AccessibilityDelegateCompat() {
+						@Override
+						public void onInitializeAccessibilityNodeInfo(
+								@NonNull View host,
+								@NonNull AccessibilityNodeInfoCompat info) {
+							super.onInitializeAccessibilityNodeInfo(host,
+									info);
+							if (getItemId() != RecyclerView.NO_ID) {
+								info.setUniqueId(Long.toString(getItemId()));
+							}
+						}
+					});
 		}
 
 		// Reads the image row stands for, which this line shows. Bound again
