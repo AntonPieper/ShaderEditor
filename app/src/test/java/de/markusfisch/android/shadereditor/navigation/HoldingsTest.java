@@ -16,12 +16,13 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Shot;
 
 /** What a folder says and shows of what it holds. */
 public class HoldingsTest {
 	private static final Level ROOT = Level.root("abcd1234");
 
-	private final Map<String, byte[]> pictures = new HashMap<>();
+	private final Map<String, Shot> pictures = new HashMap<>();
 	private final Holdings holdings = new Holdings();
 	private final List<String> asked = new ArrayList<>();
 
@@ -81,7 +82,7 @@ public class HoldingsTest {
 				"glow/", "glow/glow.glsl 1", "glow/main.frag 2",
 				"many/", "many/many.glsl 1", "many/a.frag 2",
 				"many/b.frag 3");
-		pictures.put("glow/main.frag", new byte[]{1});
+		pictures.put("glow/main.frag", Shot.of(new byte[]{1}));
 		hold(contents, "lib", "lib/noise", "glow", "many");
 		for (String folder : new String[]{"lib/noise", "glow", "many"}) {
 			assertEquals(folder, "Library", row(folder).picture().under());
@@ -92,7 +93,7 @@ public class HoldingsTest {
 		assertEquals("Library \u00b7 b.frag, a.frag", row("many").detail());
 		// Its picture stays; the icon is then its mark only.
 		assertSame(pictures.get("glow/main.frag"),
-				row("glow").picture().png());
+				row("glow").picture().shot());
 		// What only holds libraries is none.
 		assertEquals("1 files", row("lib").picture().under());
 	}
@@ -116,7 +117,7 @@ public class HoldingsTest {
 	public void itShowsThePicturesOfTheFourChangedLast() {
 		for (int i = 1; i <= 7; ++i) {
 			if (i != 6) {
-				pictures.put("Water/w" + i + ".frag", new byte[]{1});
+				pictures.put("Water/w" + i + ".frag", Shot.of(new byte[]{1}));
 			}
 		}
 		hold(read(water()), "Water");
@@ -144,10 +145,10 @@ public class HoldingsTest {
 		assertEquals(Row.Picture.Spoken.SHADER_NOT_RUN,
 				row.picture().spoken());
 		assertEquals(List.of(), row.picture().inside().shown());
-		pictures.put("Walk/main.frag", new byte[]{1});
-		pictures.put("Walk/b.frag", new byte[]{2});
+		pictures.put("Walk/main.frag", Shot.of(new byte[]{1}));
+		pictures.put("Walk/b.frag", Shot.of(new byte[]{2}));
 		hold(read(files), "Walk");
-		assertSame(pictures.get("Walk/main.frag"), row("Walk").picture().png());
+		assertSame(pictures.get("Walk/main.frag"), row("Walk").picture().shot());
 		assertEquals(List.of(), row("Walk").picture().inside().shown());
 		assertEquals("3 files \u00b7 b.frag, a.png", row("Walk").detail());
 	}
@@ -199,7 +200,7 @@ public class HoldingsTest {
 		assertEquals(true, Tiles.is(row("One")));
 		assertEquals(true, Tiles.is(row("New")));
 		assertEquals(true, Tiles.is(row("lib")));
-		pictures.put("Never/a.frag", new byte[]{1});
+		pictures.put("Never/a.frag", Shot.of(new byte[]{1}));
 		hold(read("Never/", "Never/a.frag 1"), "Never");
 		holdings.settle();
 		assertEquals(true, Tiles.is(row("Never")));
@@ -213,10 +214,10 @@ public class HoldingsTest {
 	// yet what is its main shader: until then it is a folder.
 	@Test
 	public void aFolderNotReadIsNoProject() {
-		byte[] png = {1};
+		Shot png = Shot.of(new byte[]{1});
 		Row row = holdings.row(folder("Walk"), png,
 				Wording.AT_ZERO);
-		assertSame(png, row.picture().png());
+		assertSame(png, row.picture().shot());
 		assertNull(row.main());
 		assertFalse(row.picture().inside().known());
 		assertEquals("", row.detail());

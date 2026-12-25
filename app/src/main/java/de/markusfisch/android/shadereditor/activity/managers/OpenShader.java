@@ -279,7 +279,8 @@ public final class OpenShader implements SheetContent.Subject {
 
 	@Override
 	public void lastOpened(@NonNull Consumer<List<Projects.Seen>> opened) {
-		projects.lastOpened(all -> {
+		// The open one is none of them.
+		projects.lastOpened(MOST_SEEN + 1, all -> {
 			ProjectFile file = file();
 			List<Projects.Seen> others = new ArrayList<>();
 			for (Projects.Seen seen : all) {

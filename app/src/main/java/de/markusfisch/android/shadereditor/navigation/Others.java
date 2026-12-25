@@ -180,10 +180,10 @@ public final class Others {
 			} else if (picture.own()) {
 				shown.add(row.with(new Row.Picture(picture.icon(),
 						at < inside.shown().size()
-								? inside.shown().get(at).picture().png()
+								? inside.shown().get(at).picture().shot()
 								: null, 0, true, true, false,
 						picture.spoken()), null));
-			} else if (picture.png() != null) {
+			} else if (picture.shot() != null) {
 				shown.add(row);
 			}
 		}

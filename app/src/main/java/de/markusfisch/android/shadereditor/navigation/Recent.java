@@ -6,6 +6,8 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.project.Shot;
+
 /**
  * A folder or a single file opened from elsewhere, as the top level
  * lists it, a level to go into: the key its source
@@ -27,7 +29,7 @@ public record Recent(String key, boolean file, String name,
 	 * @param lost       how to say that it cannot be opened
 	 */
 	public static List<Row> rows(List<Recent> recent,
-			Map<String, byte[]> pictures, String singleFile, String lost) {
+			Map<String, Shot> pictures, String singleFile, String lost) {
 		List<Recent> sorted = new ArrayList<>(recent);
 		Collections.sort(sorted, (a, b) -> a.opened != b.opened
 				? Long.compare(b.opened, a.opened)

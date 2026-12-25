@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.Shot;
+
 public class FileMarksTest {
 	private static final Level ROOT = Level.root("1");
 
@@ -48,7 +50,8 @@ public class FileMarksTest {
 		rows.add(withFace(rows(reading, ROOT).get(0),
 				Face.of(Face.Of.FILE, "a.frag", null, true)));
 		rows.add(withFace(rows(reading, ROOT).get(1),
-				Face.of(Face.Of.FILE, "b.frag", new byte[] {1}, true)));
+				Face.of(Face.Of.FILE, "b.frag",
+						Shot.of(new byte[]{1}), true)));
 		rows.add(withFace(rows(reading, ROOT).get(2),
 				Face.of(Face.Of.FILE, "c.frag", null, true)));
 		List<Row> marked = FileMarks.failed(rows, Set.of("a.frag", "b.frag"));
