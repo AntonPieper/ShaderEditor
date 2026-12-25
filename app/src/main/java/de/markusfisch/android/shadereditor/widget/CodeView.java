@@ -571,9 +571,11 @@ public class CodeView extends View {
 	// place put back had the caret in sight, and the keyboard may follow.
 	private boolean caretIntoViewWhenLaidOut;
 	// The least far the view was to the side since the user or a restore put
-	// it there and the caret then moved it: what a line set in a page goes back
-	// to. -1 where the caret did not.
+	// it there, while a line holds it farther for the caret: where it goes
+	// back to once that line no longer does. -1 while none does.
 	private int sidewaysBefore = -1;
+	// The line that holds it there.
+	private int sidewaysLine;
 	private int[] scrollWhenLaidOut;
 	// With it, a place is shown as a jump shows it, not just in view.
 	private boolean showWhenLaidOut;
@@ -1450,41 +1452,58 @@ public class CodeView extends View {
 		Text text = document.text();
 		int head = document.selection().head();
 		int n = text.lineOf(head);
-		float x = xOf(head);
-		float margin = appearance.charWidth * 4;
-		int scrollX = getScrollX();
-		int scrollY = getScrollY();
-		float visibleLeft = scrollX + textLeft(text.lineCount());
-		float visibleRight = scrollX + getWidth() - insets.right;
-		if (docs.isWritten(docs.hiding(n))) {
-			// A page stays where it is.
-			scrollX = getScrollX();
-		} else if (lines.wrapped() != null &&
-				text.line(n).length() <= LineLayout.LONG) {
-			// All of it is there; only a line too long to wrap goes on.
-			scrollX = 0;
-		} else if (x - margin < visibleLeft) {
-			scrollX -= (int) Math.ceil(visibleLeft - x + margin);
-		} else if (x + margin > visibleRight) {
-			scrollX += (int) Math.ceil(x + margin - visibleRight);
-		}
-		scrollY = revealCaret(scrollY);
+		// On the line that holds it, from where it is; on another, from
+		// where it was before.
+		int scrollX = sidewaysFor(sidewaysBefore < 0 || n == sidewaysLine
+				? getScrollX() : Math.min(getScrollX(), sidewaysBefore));
+		int scrollY = revealCaret(getScrollY());
 		scroller.forceFinished(true);
-		if (scrollX != getScrollX()) {
-			sidewaysBefore = Math.max(0, Math.min(scrollX, sidewaysBefore < 0
-					? getScrollX() : sidewaysBefore));
-		}
+		holdSideways(scrollX, n);
 		scrollInside(scrollX, scrollY, false, n);
 		docs.arrived();
 	}
 
-	// The caret's line was set in a page, which is all in view at any sideways
-	// scroll: what was scrolled to show the caret there hides the code.
-	void caretLineSet() {
-		if (sidewaysBefore >= 0) {
-			scrollInside(Math.min(getScrollX(), sidewaysBefore), getScrollY());
-			sidewaysBefore = -1;
+	// The sideways scroll nearest from that shows the caret.
+	private int sidewaysFor(int from) {
+		Text text = document.text();
+		int head = document.selection().head();
+		int n = text.lineOf(head);
+		if (docs.hiding(n) != null) {
+			// A page is all there wherever the view is.
+			return from;
+		} else if (lines.wrapped() != null &&
+				text.line(n).length() <= LineLayout.LONG) {
+			// All of it is there; only a line too long to wrap goes on.
+			return 0;
 		}
+		float x = xOf(head);
+		float margin = appearance.charWidth * 4;
+		float visibleLeft = from + textLeft(text.lineCount());
+		float visibleRight = from + getWidth() - insets.right;
+		if (x - margin < visibleLeft) {
+			return Math.max(0, from - (int) Math.ceil(visibleLeft - x + margin));
+		}
+		return x + margin > visibleRight
+				? from + (int) Math.ceil(x + margin - visibleRight) : from;
+	}
+
+	// Before the view goes to x for the caret on line n.
+	private void holdSideways(int x, int n) {
+		int before = sidewaysBefore < 0 ? getScrollX() : sidewaysBefore;
+		sidewaysBefore = x > before ? before : -1;
+		sidewaysLine = n;
+	}
+
+	int sidewaysLine() {
+		return sidewaysBefore < 0 ? -1 : sidewaysLine;
+	}
+
+	// The line that held the view to the side was set in a page: back, as far
+	// as the caret's line lets it.
+	void sidewaysLineSet() {
+		int x = sidewaysFor(Math.min(getScrollX(), sidewaysBefore));
+		holdSideways(x, caretLine());
+		scrollInside(x, getScrollY());
 	}
 
 	// As Find shows a match, and Go to a place: its line stays where it is
@@ -1592,8 +1611,7 @@ public class CodeView extends View {
 				caretInSight(getHeight());
 		// Opened again, a comment that shows its lines now is set.
 		int x = sidewaysBefore >= 0 && document != null &&
-				docs.setsAgain(document.text().lineOf(
-						document.selection().head()))
+				docs.setsAgain(sidewaysLine)
 				? Math.min(getScrollX(), sidewaysBefore) : getScrollX();
 		return new int[]{x,
 				lines.plain(Math.max(0, getScrollY())),

@@ -24,6 +24,8 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
+import java.time.Duration;
+
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -220,6 +222,47 @@ public class SetCommentSidewaysTest {
 		int shown = view.getScrollX();
 		assertTrue(shown > 0);
 		assertEquals(shown, view.scroll()[0]);
+	}
+
+	// A finger taps the start of the line below the comment.
+	private void tapBelow() {
+		long now = SystemClock.uptimeMillis();
+		float y = view.lineTop(3) - view.getScrollY() + 5;
+		for (int action : new int[]{MotionEvent.ACTION_DOWN,
+				MotionEvent.ACTION_UP}) {
+			MotionEvent event = MotionEvent.obtain(now, now, action,
+					view.getWidth() - 5, y, 0);
+			view.dispatchTouchEvent(event);
+			event.recycle();
+		}
+		assertEquals(3, document.text().lineOf(document.selection().head()));
+	}
+
+	@Test
+	public void aTapBelowSetsTheCommentTheCaretLeft() {
+		layout(800);
+		open();
+		view.bringCaretIntoView();
+		pages();
+		view.toggleCommentLines();
+		assertTrue(view.getScrollX() > 0);
+		tapBelow();
+		// It is set once the caret has rested elsewhere.
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofSeconds(1));
+		assertTrue(view.hides(2));
+		assertEquals(0, view.getScrollX());
+	}
+
+	@Test
+	public void theCaretGoesFromALongLineToOneThatFits() {
+		layout(800);
+		open();
+		pages();
+		caret(TEXT.length() - 1);
+		assertTrue(view.getScrollX() > 0);
+		caret(TEXT.indexOf("float a;") + "float a;".length());
+		assertEquals(0, view.getScrollX());
 	}
 
 	private void caret(int at) {

@@ -1337,13 +1337,13 @@ final class RenderedDocs implements Document.Folds {
 				? finger - appearance.lineHeight / 2f
 				: view.lineTop(line) - scrollY;
 		List<Object> before = inSight();
-		int caret = document.text().lineOf(document.selection().head());
-		boolean wasSet = hiding(caret) != null;
+		int held = view.sidewaysLine();
+		boolean wasSet = held < 0 || hiding(held) != null;
 		change.run();
 		view.moveTo(line < 0 ? lines.placed(plain)
 				: Math.round(view.lineTop(line) - at), rests);
-		if (!wasSet && hiding(caret) != null) {
-			view.caretLineSet();
+		if (!wasSet && hiding(held) != null) {
+			view.sidewaysLineSet();
 		}
 		// Most often what changed is further down.
 		if (!before.equals(inSight())) {
