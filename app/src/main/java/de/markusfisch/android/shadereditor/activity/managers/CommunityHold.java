@@ -151,6 +151,20 @@ public final class CommunityHold extends ViewModel {
 	@SuppressLint("MissingPermission")
 	private void listenForNetwork(@NonNull Runnable back) {
 		returned = new ConnectivityManager.NetworkCallback() {
+			// Those there without being validated, as before a sign-in.
+			private final Set<Network> unvalidated = new HashSet<>();
+
+			@Override
+			public void onCapabilitiesChanged(@NonNull Network network,
+					@NonNull NetworkCapabilities capabilities) {
+				if (!capabilities.hasCapability(
+						NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+					unvalidated.add(network);
+				} else if (unvalidated.remove(network)) {
+					back.run();
+				}
+			}
+
 			@Override
 			public void onAvailable(@NonNull Network available) {
 				back.run();

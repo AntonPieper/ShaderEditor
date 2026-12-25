@@ -9,6 +9,7 @@ import android.app.Application;
 import android.graphics.Bitmap;
 import android.net.ConnectivityManager;
 import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.Looper;
 
 import org.junit.Before;
@@ -21,6 +22,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowNetwork;
+import org.robolectric.shadows.ShadowNetworkCapabilities;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
@@ -56,6 +58,7 @@ public class CommunityPicturesTest {
 	private Site site;
 	private ExecutorService threads;
 	private boolean online;
+	private int status = HttpURLConnection.HTTP_OK;
 	private int requests;
 	private final List<String> ready = new ArrayList<>();
 	private final Runnable row = () -> ready.add(URL);
@@ -74,7 +77,7 @@ public class CommunityPicturesTest {
 			if (!online) {
 				throw new IOException("offline");
 			}
-			return answer(url, png.toByteArray());
+			return answer(url, status, png.toByteArray());
 		};
 		Executor now = Runnable::run;
 		site = ReflectionHelpers.callConstructor(Site.class,
@@ -86,7 +89,8 @@ public class CommunityPicturesTest {
 				ClassParameter.from(Site.Opener.class, opener));
 	}
 
-	private static HttpURLConnection answer(URL url, byte[] body) {
+	private static HttpURLConnection answer(URL url, int status,
+			byte[] body) {
 		return new HttpURLConnection(url) {
 			@Override
 			public void connect() {
@@ -103,7 +107,7 @@ public class CommunityPicturesTest {
 
 			@Override
 			public int getResponseCode() {
-				return HTTP_OK;
+				return status;
 			}
 
 			@Override
@@ -175,6 +179,52 @@ public class CommunityPicturesTest {
 		want();
 		pictures.forget();
 		assertEquals(0, listening().size());
+		assertEquals(2, requests);
+	}
+
+	@Test
+	public void whatFailsAfterItsScreenIsGoneIsNotWaitedFor() {
+		pictures.want(site, URL, 4, true, row);
+		pictures.forget();
+		idle();
+		assertEquals(0, listening().size());
+	}
+
+	@Test
+	public void aFileTheSiteHasNotIsNotAskedAgain() {
+		online = true;
+		status = HttpURLConnection.HTTP_NOT_FOUND;
+		want();
+		assertEquals(0, listening().size());
+	}
+
+	@Test
+	public void aSiteThatFailsIsAskedAgain() {
+		online = true;
+		status = HttpURLConnection.HTTP_UNAVAILABLE;
+		want();
+		assertEquals(1, listening().size());
+	}
+
+	// As after the sign-in page of a network that was there before.
+	@Test
+	public void itAsksAgainOnceTheNetworkIsValidated() {
+		want();
+		Network network = ShadowNetwork.newInstance(1);
+		NetworkCapabilities capabilities =
+				ShadowNetworkCapabilities.newInstance();
+		for (var callback : listening()) {
+			callback.onCapabilitiesChanged(network, capabilities);
+		}
+		idle();
+		assertEquals(1, requests);
+		Shadows.shadowOf(capabilities).addCapability(
+				NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+		for (var callback : listening()) {
+			callback.onCapabilitiesChanged(network, capabilities);
+		}
+		idle();
+		idle();
 		assertEquals(2, requests);
 	}
 

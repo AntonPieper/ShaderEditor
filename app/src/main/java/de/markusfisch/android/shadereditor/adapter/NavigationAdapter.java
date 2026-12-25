@@ -189,17 +189,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			// stay, as on API 23 bitmaps take the Java heap.
 			row.picture.setImageDrawable(null);
 			wanted.remove(row);
-			if (images != null) {
-				Row.Picture picture = row.item.row().picture();
-				if (picture.own()) {
-					images.unwant(row.item.row());
-				}
-				for (Row held : held(picture)) {
-					if (held.picture().own()) {
-						images.unwant(held);
-					}
-				}
-			}
+			row.letGo();
 		}
 	}
 
@@ -855,6 +845,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		@Nullable
 		private final ImageView enters;
 		private Item item;
+		// The rows whose pictures were asked for and are not there yet.
+		private final Set<Row> asked = new HashSet<>();
 
 		private RowHolder(@NonNull View view) {
 			super(view);
@@ -883,7 +875,31 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			});
 		}
 
+		// Once for each row, however often the item is bound.
+		private void want(@NonNull Row row, @NonNull Item item) {
+			if (images != null && asked.add(row)) {
+				images.want(row, () -> {
+					if (this.item == item) {
+						asked.remove(row);
+						bind(item);
+					}
+				});
+			}
+		}
+
+		private void letGo() {
+			if (images != null) {
+				for (Row row : asked) {
+					images.unwant(row);
+				}
+			}
+			asked.clear();
+		}
+
 		private void bind(@NonNull Item item) {
+			if (this.item != item) {
+				letGo();
+			}
 			this.item = item;
 			Row row = item.row();
 			itemView.setSelected(item.selected());
@@ -1109,11 +1125,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			if (picture.own() && images != null) {
 				bitmap = images.image(row);
 				if (bitmap == null) {
-					images.want(row, () -> {
-						if (this.item == item) {
-							bind(item);
-						}
-					});
+					want(row, item);
 				} else {
 					String said = images.spoken(row);
 					spoken = said != null ? said : spoken;
@@ -1227,11 +1239,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						: null;
 				if (bitmap == null && file.picture().own() &&
 						images != null) {
-					images.want(file, () -> {
-						if (this.item == item) {
-							bind(item);
-						}
-					});
+					want(file, item);
 				}
 				if (bitmap == null && file.picture().png() != null) {
 					Decoded decoded = new Decoded(file.picture().png(),

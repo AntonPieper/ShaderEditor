@@ -13,7 +13,6 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -113,12 +112,22 @@ final class CommunityPictures {
 		wait.request = wait.site.on(threads).get(URI.create(url),
 				Site.Kind.PICTURE, (got, failure) -> {
 			Bitmap bitmap = got != null ? decode(got.bytes(), width) : null;
-			handler.post(() -> loaded(url, wait, got != null, bitmap));
+			handler.post(() -> loaded(url, wait, got != null,
+					failure != null && mayPass(failure), bitmap));
 		});
 	}
 
+	// Whether another network or a later answer may bring what failed: not
+	// where the site answered that it has no such file.
+	private static boolean mayPass(@NonNull Site.Failure failure) {
+		return failure.why() == Site.Failure.Why.OFFLINE ||
+				failure.why() == Site.Failure.Why.CUT_OFF ||
+				failure.why() == Site.Failure.Why.UNTRUSTED ||
+				failure.status() >= 500;
+	}
+
 	private void loaded(@NonNull String url, @NonNull Wait wait,
-			boolean there, @Nullable Bitmap bitmap) {
+			boolean there, boolean mayPass, @Nullable Bitmap bitmap) {
 		if (bitmap != null) {
 			kept.put(url, bitmap);
 		} else if (there) {
@@ -127,7 +136,7 @@ final class CommunityPictures {
 		if (waits.get(url) != wait) {
 			return;
 		}
-		if (!there && wait.again) {
+		if (mayPass && wait.again) {
 			wait.request = null;
 			wait.failed = true;
 		} else {
@@ -147,17 +156,14 @@ final class CommunityPictures {
 		watch();
 	}
 
-	/** Their screen is gone: what failed for it is forgotten. */
+	/** Their screen is gone: nothing is waited for anymore. */
 	void forget() {
-		for (Iterator<Wait> it = waits.values().iterator(); it.hasNext(); ) {
-			Wait wait = it.next();
-			if (wait.failed) {
-				if (wait.request != null) {
-					wait.request.cancel();
-				}
-				it.remove();
+		for (Wait wait : waits.values()) {
+			if (wait.request != null) {
+				wait.request.cancel();
 			}
 		}
+		waits.clear();
 		watch();
 	}
 
