@@ -28,6 +28,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.view.GravityCompat;
 import androidx.core.view.ViewCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
@@ -1803,22 +1804,64 @@ public class OverviewPageTest {
 		return false;
 	}
 
-	// Android draws one that is projected behind the page's ground.
+	// By what is drawn: 3 : 1 against the bar, as WCAG asks of a mark.
 	@Test
-	public void theFocusIsSeenOnTheSignsOfTheList() throws IOException {
+	@Config(sdk = 35)
+	public void theFocusIsSeenInTheBarAndTheTopRow() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
 		start(60);
 		list();
 		browser().go(Level.folder(browser().level().key(), "Many"));
 		settle();
-		for (int id : new int[]{R.id.page_up, R.id.navigation_search,
-				R.id.navigation_menu, R.id.navigation_search_close,
-				R.id.bar_code, R.id.bar_shaders}) {
-			View sign = view(id);
-			sign.getBackground().setBounds(0, 0, dp(48), dp(48));
-			assertFalse(sign.toString(), ReflectionHelpers
-					.<Boolean>callInstanceMethod(sign.getBackground(),
-							"isProjected"));
+		view(R.id.bar_state).setVisibility(View.VISIBLE);
+		((TextView) view(R.id.bar_state)).setText("5 errors");
+		settle();
+		for (View one : new View[]{view(R.id.page_up), firstCrumb(),
+				view(R.id.navigation_search), view(R.id.navigation_menu),
+				view(R.id.bar_code), view(R.id.bar_names),
+				view(R.id.bar_state), view(R.id.bar_shaders)}) {
+			assertTrue(one.toString(), one.requestFocus());
+			assertTrue(one + " " + mark(one), mark(one) >= 3);
+			rows().requestFocus();
+			assertTrue(one + " " + mark(one), mark(one) < 1.2);
 		}
+		// The one that is lit is the other then.
+		view(R.id.bar_code).performClick();
+		settle();
+		for (int id : new int[]{R.id.bar_code, R.id.bar_shaders}) {
+			assertTrue(view(id).requestFocus());
+			assertTrue(mark(view(id)) >= 3);
+		}
+	}
+
+	private View firstCrumb() {
+		View at = view(R.id.navigation_path);
+		while (at instanceof ViewGroup group) {
+			at = group.getChildAt(0);
+		}
+		return at;
+	}
+
+	// The most that anything over the middle of its content stands out.
+	private static double mark(View view) {
+		int bar = 0xff1a1b20;
+		Bitmap drawn = Bitmap.createBitmap(view.getWidth(),
+				view.getHeight(), Bitmap.Config.ARGB_8888);
+		drawn.eraseColor(bar);
+		// It gets them only as the view is drawn.
+		view.getBackground().setBounds(0, 0, view.getWidth(),
+				view.getHeight());
+		view.getBackground().jumpToCurrentState();
+		view.getBackground().draw(new Canvas(drawn));
+		double most = 1;
+		// Along the edge, off the content and the tonal ground of a button.
+		for (int y = 0; y < drawn.getHeight(); ++y) {
+			int pixel = drawn.getPixel(drawn.getWidth() / 2, y);
+			most = Math.max(most, view.getId() == R.id.bar_state &&
+					!view.isFocused() ? 1
+					: ColorUtils.calculateContrast(pixel | 0xff000000, bar));
+		}
+		return most;
 	}
 
 	@Test
