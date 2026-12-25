@@ -625,6 +625,11 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 				ViewConfiguration.getDoubleTapTimeout();
 	}
 
+	/** Whether what was touched at time is what stands there now. */
+	public boolean stoodAt(long time) {
+		return time >= quietUntil && time >= stoodAt;
+	}
+
 	/** Take whether it goes by itself: then a tap on it is none. */
 	public void setGoes(boolean goes) {
 		stoodAt = goes ? Long.MAX_VALUE : SystemClock.uptimeMillis();
