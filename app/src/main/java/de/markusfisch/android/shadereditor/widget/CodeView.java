@@ -913,12 +913,22 @@ public class CodeView extends View {
 	// Without the line, which the state says first; null if it has none.
 	@Nullable
 	CharSequence caretLineError() {
+		return caretLineSaid(ProjectDiagnostic.Severity.ERROR);
+	}
+
+	@Nullable
+	CharSequence caretLineWarning() {
+		return caretLineSaid(ProjectDiagnostic.Severity.WARNING);
+	}
+
+	@Nullable
+	private CharSequence caretLineSaid(ProjectDiagnostic.Severity severity) {
 		if (document == null || marks == null) {
 			return null;
 		}
 		int line = document.text().lineOf(document.selection().head());
 		List<String> messages = marks.messages(line);
-		if (messages.isEmpty()) {
+		if (marks.severity(line) != severity) {
 			return null;
 		}
 		// The place belongs to the first error of the line.
@@ -3257,21 +3267,25 @@ public class CodeView extends View {
 		float firstTop = lines.top(first);
 		// The leading edge of the gutter, left of the padding.
 		float edge = -getPaddingLeft();
-		fill.setColor(a.markColor);
 		for (int n = first; n <= last; ++n) {
 			if (isBand(n)) {
 				continue;
 			}
-			boolean marked = marks != null &&
-					marks.severity(n) == ProjectDiagnostic.Severity.ERROR;
+			ProjectDiagnostic.Severity severity =
+					marks != null ? marks.severity(n) : null;
+			boolean marked = severity != null;
+			int color = severity == ProjectDiagnostic.Severity.WARNING
+					? a.hintColor
+					: a.markColor;
 			if (marked) {
+				fill.setColor(color);
 				float top = lines.top(n) - firstTop;
 				canvas.drawRect(edge, top, edge + a.markWidth,
 						top + a.lineHeight +
 								(n == lines.rowLine() ? lines.rowHeight() : 0),
 						fill);
 			}
-			paint.setColor(marked ? a.markColor : a.lineNumberColor);
+			paint.setColor(marked ? color : a.lineNumberColor);
 			int start = digits.length;
 			for (int number = n + 1; number > 0; number /= 10) {
 				digits[--start] = (char) ('0' + number % 10);
@@ -3283,10 +3297,10 @@ public class CodeView extends View {
 		}
 	}
 
-	/** Open the message under line, if it failed, as a tap on its mark. */
+	/** Open the message under line, if it is marked, as a tap on its mark. */
 	public void openRow(int line) {
 		if (marks != null && marks.open() != line &&
-				marks.severity(line) == ProjectDiagnostic.Severity.ERROR) {
+				marks.severity(line) != null) {
 			toggleRow(line);
 		}
 	}
@@ -3354,7 +3368,7 @@ public class CodeView extends View {
 		return lineAt(getScrollY() + insets.top);
 	}
 
-	// Returns the line with an error whose mark is nearest x and y of the
+	// Returns the marked line whose mark is nearest x and y of the
 	// view, inside a tap target as wide as the gutter, so that a tap on
 	// the text always places the caret, and a tap target tall around its
 	// number; -1 for none.
@@ -3370,8 +3384,7 @@ public class CodeView extends View {
 				n <= last; ++n) {
 			float distance = Math.abs(lineTop(n) +
 					appearance.lineHeight / 2f - at);
-			if (distance <= reach &&
-					marks.severity(n) == ProjectDiagnostic.Severity.ERROR) {
+			if (distance <= reach && marks.severity(n) != null) {
 				reach = distance;
 				found = n;
 			}
@@ -3402,8 +3415,11 @@ public class CodeView extends View {
 		float x = getScrollX() + textLeft;
 		float y = top + a.rowPaddingVertical + a.rowBaseline;
 		String[] text = row.text();
+		boolean warns = marks.severity(line) ==
+				ProjectDiagnostic.Severity.WARNING;
 		for (int i = 0; i < text.length; ++i) {
-			a.rowPaint.setColor(i < row.hintFrom() ? a.markColor : a.hintColor);
+			a.rowPaint.setColor(!warns && i < row.hintFrom() ? a.markColor
+					: a.hintColor);
 			canvas.drawText(text[i], x, y, a.rowPaint);
 			y += a.rowLineHeight;
 		}

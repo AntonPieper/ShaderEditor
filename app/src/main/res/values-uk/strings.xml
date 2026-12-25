@@ -635,6 +635,7 @@
 	<string name="a11y_look_up">Довідка про %1$s</string>
 	<string name="a11y_code_line">Рядок %1$d з %2$d</string>
 	<string name="a11y_code_line_error">Рядок %1$d з %2$d, помилка</string>
+	<string name="a11y_code_line_warning">Рядок %1$d з %2$d, попередження</string>
 	<string name="docs_kind_versions">%1$s · %2$s</string>
 	<string name="docs_builtin_function">Вбудована функція</string>
 	<string name="docs_builtin_type">Вбудований тип</string>

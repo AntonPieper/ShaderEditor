@@ -635,6 +635,7 @@
 	<string name="a11y_look_up">Справка о %1$s</string>
 	<string name="a11y_code_line">Строка %1$d из %2$d</string>
 	<string name="a11y_code_line_error">Строка %1$d из %2$d, ошибка</string>
+	<string name="a11y_code_line_warning">Строка %1$d из %2$d, предупреждение</string>
 	<string name="docs_kind_versions">%1$s · %2$s</string>
 	<string name="docs_builtin_function">Встроенная функция</string>
 	<string name="docs_builtin_type">Встроенный тип</string>

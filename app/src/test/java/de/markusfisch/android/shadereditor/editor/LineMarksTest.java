@@ -52,7 +52,7 @@ public class LineMarksTest {
 		assertEquals(2, marks.lineOf(1, "x"));
 		assertEquals(5, marks.lineOf(4, "x"));
 		assertEquals(4, marks.lineOf(3, "y"));
-		assertEquals(-1, marks.lineOf(0, "w"));
+		assertEquals(-1, marks.lineOf(0, "v"));
 		assertEquals(-1, marks.lineOf(1, "z"));
 	}
 
@@ -250,7 +250,7 @@ public class LineMarksTest {
 	public void theOpenLineFollowsItsMark() {
 		Document document = new Document(Text.of(TEXT));
 		LineMarks marks = marked(document, error(3), warning(5));
-		assertFalse(marks.open(4));
+		assertFalse(marks.open(3));
 		assertEquals(-1, marks.open());
 		assertTrue(marks.open(2));
 		document.replace(0, 0, Text.of("\n"));
@@ -262,6 +262,36 @@ public class LineMarksTest {
 		marks.open(4);
 		document.replace(document.text().lineStart(4),
 				document.text().lineStart(5), Text.EMPTY);
+		assertEquals(-1, marks.open());
+	}
+
+	// A warning's row opens only when asked for. What is read after the
+	// picture is missing in the report before it: the row comes back.
+	@Test
+	public void aWarningsRowStaysOverAResultThatLeavesItOut() {
+		Document document = new Document(Text.of(TEXT));
+		LineMarks marks = marked(document, warning(2));
+		assertEquals(List.of("w"), marks.messages(1));
+		assertEquals(-1, marks.open());
+		assertTrue(marks.open(1));
+		marks.set(document.revision(), List.of());
+		assertEquals(-1, marks.open());
+		document.replace(0, 0, Text.of("\n"));
+		marks.set(document.revision(), List.of(warning(3)));
+		assertEquals(2, marks.open());
+		// Closed by the user, it stays closed.
+		marks.open(-1);
+		marks.set(document.revision(), List.of(warning(3)));
+		assertEquals(-1, marks.open());
+	}
+
+	@Test
+	public void noWarningTakesTheOpenRowOfAnErrorThatIsGone() {
+		Document document = new Document(Text.of(TEXT));
+		LineMarks marks = marked(document, warning(2), error(2, "x"));
+		assertEquals(List.of("x"), marks.messages(1));
+		marks.open(1);
+		marks.set(document.revision(), List.of(warning(2)));
 		assertEquals(-1, marks.open());
 	}
 

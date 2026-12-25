@@ -15,7 +15,8 @@ import de.markusfisch.android.shadereditor.project.ProjectDiagnostic.Severity;
 // front of it, or for an empty line, text removed at its start. A missing mark
 // is better than one on the wrong line. Indenting or unindenting lines keeps
 // their marks, since each line keeps its text after the leading white space.
-// One line with errors may be open.
+// One marked line may be open. A line's messages are those of its most severe
+// mark.
 public final class LineMarks {
 	private static final Severity[] SEVERITIES = Severity.values();
 
@@ -33,6 +34,10 @@ public final class LineMarks {
 	private int size;
 	private int changes;
 	private int open = -1;
+	// The open warning that a result left out, and the line it was on: what
+	// is read after the picture arrives a result later, and opens it again.
+	private String reopen;
+	private int reopenLine;
 	// A missing ';' that the first error's row tells; its line moves like a
 	// mark, and hintChanged once that line is edited. And where in that
 	// line the ';' goes, if known.
@@ -62,6 +67,11 @@ public final class LineMarks {
 			return false;
 		}
 		int lineCount = document.text().lineCount();
+		Severity was = severity(open);
+		if (was == Severity.WARNING) {
+			reopen = messages(open).get(0);
+			reopenLine = open;
+		}
 		int n = diagnostics.size();
 		// Line, severity and index in one value, so that sorting puts the
 		// most severe mark of a line first and keeps the order of its
@@ -85,12 +95,16 @@ public final class LineMarks {
 		for (int i = 0; i < count; ++i) {
 			ProjectDiagnostic diagnostic = diagnostics.get((int) (keys[i] % n));
 			add(diagnostic.line() - 1, diagnostic.severity(),
-					diagnostic.severity() == Severity.ERROR
-							? Collections.singletonList(diagnostic.message())
-							: Collections.emptyList());
+					Collections.singletonList(diagnostic.message()));
 		}
-		if (severity(open) != Severity.ERROR) {
+		// A warning's row does not open by itself: none takes the place of
+		// an error's that is gone.
+		if (severity(open) != Severity.ERROR && severity(open) != was) {
 			open = -1;
+		}
+		if (open < 0 && reopen != null) {
+			int line = lineOf(reopenLine, reopen);
+			open = severity(line) == Severity.WARNING ? line : -1;
 		}
 		hint = hinted = hintColumn = -1;
 		hintChanged = false;
@@ -189,7 +203,8 @@ public final class LineMarks {
 
 	// Or close the open one for -1. Returns whether line is open now.
 	public boolean open(int line) {
-		open = severity(line) == Severity.ERROR ? line : -1;
+		reopen = null;
+		open = severity(line) != null ? line : -1;
 		return open == line;
 	}
 
@@ -295,22 +310,22 @@ public final class LineMarks {
 	}
 
 	// Lines arrive in order; a line that is there already keeps the more
-	// severe mark and the messages of both.
-	private void add(int line, Severity severity, List<String> errors) {
+	// severe mark and the messages of that severity.
+	private void add(int line, Severity severity, List<String> said) {
 		if (size > 0 && lines[size - 1] == line) {
-			if (severity.ordinal() < severities[size - 1].ordinal()) {
-				severities[size - 1] = severity;
-			}
-			if (!errors.isEmpty()) {
+			if (severity == severities[size - 1]) {
 				List<String> both = new ArrayList<>(messages[size - 1]);
-				both.addAll(errors);
+				both.addAll(said);
 				messages[size - 1] = Collections.unmodifiableList(both);
+			} else if (severity.ordinal() < severities[size - 1].ordinal()) {
+				severities[size - 1] = severity;
+				messages[size - 1] = said;
 			}
 			return;
 		}
 		lines[size] = line;
 		severities[size] = severity;
-		messages[size] = errors;
+		messages[size] = said;
 		++size;
 	}
 

@@ -54,6 +54,10 @@ final class FileFixes implements CodeView.RowFix {
 	@Override
 	public List<CodeView.Fix> fixes(int line,
 			@NonNull List<String> messages) {
+		String warning = mendable(messages);
+		if (warning != null) {
+			return ofWarning(warning);
+		}
 		List<CodeView.Fix> fixes = new ArrayList<>();
 		HostCompletion.Missing missing = missing(line, messages);
 		if (missing != null && missing.near() != null) {
@@ -96,6 +100,11 @@ final class FileFixes implements CodeView.RowFix {
 
 	@Override
 	public void apply(int line, @NonNull List<String> messages, int index) {
+		String warning = mendable(messages);
+		if (warning != null) {
+			applyToWarning(warning);
+			return;
+		}
 		HostCompletion.Missing missing = missing(line, messages);
 		FileLinks links = host.links();
 		if (missing != null && missing.near() != null && index-- == 0) {
@@ -120,6 +129,15 @@ final class FileFixes implements CodeView.RowFix {
 	@NonNull
 	@Override
 	public List<String> shown(int line, @NonNull List<String> messages) {
+		// The button says what the end of such a warning says.
+		if (mendable(messages) != null) {
+			List<String> said = new ArrayList<>(messages.size());
+			for (String message : messages) {
+				said.add(ofWarning(message).isEmpty() ? message
+						: UniformWarnings.withoutFix(message));
+			}
+			return said;
+		}
 		FileLinks links = host.links();
 		if (links == null) {
 			return messages;
@@ -136,7 +154,18 @@ final class FileFixes implements CodeView.RowFix {
 		return shown;
 	}
 
-	// What the list of errors offers for a warning, which has no row.
+	// The first of a row's messages that is a warning with a fix.
+	@Nullable
+	private String mendable(@NonNull List<String> messages) {
+		for (String message : messages) {
+			if (!ofWarning(message).isEmpty()) {
+				return message;
+			}
+		}
+		return null;
+	}
+
+	// What the row and the list of errors offer for a warning.
 	@NonNull
 	List<CodeView.Fix> ofWarning(@NonNull String message) {
 		return attachable(message) != null

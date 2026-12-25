@@ -895,7 +895,7 @@ final class CodeViewSourceEditor {
 	/** Return the fixes the row of the line of error, of those last set, offers. */
 	@NonNull
 	public List<CodeView.Fix> fixes(@NonNull ProjectDiagnostic error) {
-		// The marks keep no message of a warning.
+		// By the message: an error on its line leaves it no row.
 		if (error.severity() == ProjectDiagnostic.Severity.WARNING) {
 			return fixes.ofWarning(error.message());
 		}

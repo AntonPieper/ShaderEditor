@@ -574,6 +574,7 @@
 	<string name="a11y_look_up">查詢 %1$s</string>
 	<string name="a11y_code_line">第 %1$d 行，共 %2$d 行</string>
 	<string name="a11y_code_line_error">第 %1$d 行，共 %2$d 行，有錯誤</string>
+	<string name="a11y_code_line_warning">第 %1$d 行，共 %2$d 行，有警告</string>
 	<string name="docs_kind_versions">%1$s · %2$s</string>
 	<string name="docs_builtin_function">內建函式</string>
 	<string name="docs_builtin_type">內建型別</string>
