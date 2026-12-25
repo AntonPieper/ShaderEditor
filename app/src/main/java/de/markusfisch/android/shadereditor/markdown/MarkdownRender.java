@@ -87,8 +87,8 @@ public final class MarkdownRender {
 	static final Pattern ITEM = Pattern.compile(
 			"^([ \\t]*)(?:[-*+]|(\\d{1,9})[.)])(?:[ \\t]+(.*))?$");
 	private static final String DESTINATION =
-			"\\(\\s*(<[^>]*>|(?:[^()\\s]++|\\([^()\\s]*\\))*+)" +
-					"(?:\\s+\"[^\"]*\")?\\s*\\)";
+			"\\(\\s*+(<[^<>]*>|(?:[^()\\s]++|\\([^()\\s]*\\))*+)" +
+					"(?:\\s++\"[^\"]*+\")?+\\s*+\\)";
 	static final Pattern LINK_END = Pattern.compile(DESTINATION);
 	// A paragraph that is one picture, maybe in a link.
 	private static final Pattern PICTURE = Pattern.compile(
@@ -98,9 +98,7 @@ public final class MarkdownRender {
 			"^(?:https?://|mailto:).*", Pattern.CASE_INSENSITIVE);
 	private static final Pattern SITE = Pattern.compile(
 			"^https?://(?:[^@/]*@)?([^/:?#]+)", Pattern.CASE_INSENSITIVE);
-	// Beyond these a link or emphasis is read as text: no text makes the
-	// search for them take long.
-	private static final int LONGEST_TARGET = 4096;
+	// Deeper nesting is read as text: each level reads its text again.
 	private static final int DEEPEST = 16;
 	static final String PUNCTUATION =
 			"!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
@@ -338,8 +336,8 @@ public final class MarkdownRender {
 					(close = (brackets != null ? brackets
 							: (brackets = brackets(s)))[c == '!'
 							? i + 1 : i]) > -1 &&
-					(m = LINK_END.matcher(s).region(close + 1, Math.min(n,
-							close + 1 + LONGEST_TARGET))).lookingAt()) {
+					(m = LINK_END.matcher(s).region(close + 1, n))
+							.lookingAt()) {
 				// A picture in a line of text is its alt text, or its
 				// file's name, linked.
 				Text label = inline(from.sub(c == '!' ? i + 2 : i + 1,

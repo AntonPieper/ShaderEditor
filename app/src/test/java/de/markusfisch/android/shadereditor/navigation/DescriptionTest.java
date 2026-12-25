@@ -122,13 +122,14 @@ public class DescriptionTest {
 	@Test(timeout = 60_000)
 	public void marksThatCloseNothingAreReadInLine() {
 		for (String unit : new String[]{"[", "![", "*a ", "_a ", "**a ",
-				"[a](", "*a _b ", "`a "}) {
+				"[a](", "[a](<", "*a _b ", "`a "}) {
 			String text = unit.repeat(400_000 / unit.length());
 			MarkdownRender.blocks(text, null);
 			assertTrue(of("/** " + text + " */").more());
 		}
 		MarkdownRender.blocks("*a ".repeat(50_000) + " b*".repeat(50_000),
 				null);
+		MarkdownRender.blocks("[a](" + " ".repeat(200_000) + "x y", null);
 	}
 
 	@Test
