@@ -514,12 +514,15 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 				boolean copiesOpen = open;
 				fetch(all, wholes -> {
 					end();
-					if (copiesOpen) {
-						host.copyOpen();
-					}
-					if (one == null) {
-						copy(wholes, 0, copiesOpen ? 1 : 0, null);
-					} else if (!copiesOpen) {
+					// Told last: the copy of the open one opens, or it says
+					// why there is none.
+					Runnable last = copiesOpen ? host::copyOpen : () -> {
+					};
+					if (wholes.isEmpty()) {
+						last.run();
+					} else if (one == null) {
+						copy(wholes, 0, 0, null, last);
+					} else {
 						host.whole(AboutMenu.Entry.COPY, wholes.get(0));
 					}
 				});
@@ -727,9 +730,10 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	}
 
 	private void copy(@NonNull List<Projects.Whole> wholes, int i, int copies,
-			@Nullable String failed) {
+			@Nullable String failed, @NonNull Runnable done) {
 		if (i == wholes.size()) {
 			actions.copied(copies, failed);
+			done.run();
 			return;
 		}
 		projects.copy(wholes.get(i), UniformTable.builtins(), made -> {
@@ -737,7 +741,7 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 			copy(wholes, i + 1, copies + (there ? 1 : 0), there ||
 					failed != null ? failed : activity.getString(
 							R.string.copy_not_saved,
-							SaidWords.of(activity, made.problem())));
+							SaidWords.of(activity, made.problem())), done);
 		});
 	}
 

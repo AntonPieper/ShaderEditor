@@ -1128,10 +1128,16 @@ public class NavigationDrawer implements ShaderList {
 
 			@Override
 			public boolean isOpen(@NonNull Chosen.Entry entry) {
-				return NavigationDrawer.this.isOpen(entry.isOther() ? null
-								: Item.Place.file(entry.key(), entry.path()),
-						entry.isOther() && others != null
-								? others.find(entry.path()) : null);
+				if (!entry.isOther()) {
+					return NavigationDrawer.this.isOpen(Item.Place.file(
+							entry.key(), entry.path()), null);
+				}
+				// Also where the site has a newer one, or none anymore; its
+				// author may be called otherwise now.
+				Index.Shader shader = others != null
+						? others.find(entry.path()) : null;
+				return shown != null && shown.isOf(List.of(entry.path())) ||
+						shader != null && isOpenVersion(shader);
 			}
 
 			@Override
