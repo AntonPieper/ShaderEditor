@@ -156,8 +156,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	private boolean tiles;
 	// The rows bound, which may show pictures read for them.
 	private final Set<Pictured> bound = new HashSet<>();
-	// Whether tiles are the short ones of the row under the toolbar.
-	private boolean stepping;
 	// What the order chosen is called, or null where none is chosen.
 	@Nullable
 	private String order;
@@ -247,11 +245,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 				}
 			}
 		}
-	}
-
-	/** Takes whether tiles are the short ones of the row under the bar. */
-	public void setStepping(boolean stepping) {
-		this.stepping = stepping;
 	}
 
 	/**
@@ -1195,7 +1188,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private void bindTile(@NonNull TilePlace place, @NonNull Item item,
 				@NonNull Row row) {
 			place.setFolder(isFolder(row));
-			place.setWide(stepping);
 			bindPicture(item, row.picture());
 			// A picture is a shader without its ending, too.
 			name.setName(marked(Naming.shown(row.name()), 0));
@@ -1209,20 +1201,12 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			detail.setEllipsize(row.placeAt() > 0
 					? TextUtils.TruncateAt.START
 					: TextUtils.TruncateAt.END);
-			detail.setMaxLines(row.picture().said() && !stepping
+			detail.setMaxLines(row.picture().said()
 					? SENTENCE
 					: 1);
 			detail.setText(marked(line, row.placeAt()));
 			detail.setVisibility(line == null ? View.GONE : View.VISIBLE);
 			stress(item);
-			if (stepping) {
-				// Two lines of text under the picture in every tile, so
-				// that the row is as high for all of them: a name of two
-				// lines, or a name of one and the line under it.
-				name.setTwoLines(line == null);
-				name.setLines(line == null ? 2 : 1);
-				detail.setMinHeight(name.getLineHeight());
-			}
 			marks.setVisibility(item.marks().isEmpty()
 					? View.GONE
 					: View.VISIBLE);
@@ -1598,11 +1582,6 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: state(row.picture().spoken());
 			if (state != null) {
 				said.add(state);
-			}
-			if (stepping) {
-				said.add(itemView.getContext().getString(
-						R.string.step_position,
-						index(getBindingAdapterPosition()) + 1, items.size()));
 			}
 			for (Row.Mark mark : Row.Mark.values()) {
 				View icon = mark(mark);

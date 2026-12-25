@@ -64,6 +64,10 @@ final class FolderBrowser {
 		default void onGo(@NonNull Level to) {
 		}
 
+		/** What was tapped before does not open anymore. */
+		default void onForgetTap() {
+		}
+
 		/** Show listing, what level lists now, through adapter. */
 		void onListed(@NonNull NavigationAdapter adapter,
 				@NonNull Level level, @NonNull Listing listing);
@@ -522,6 +526,16 @@ final class FolderBrowser {
 		});
 	}
 
+	/** The last tap counts: what was tapped before does not open anymore. */
+	void forgetTap() {
+		++taps;
+		tapped = null;
+		if (folder != null) {
+			folder.forgetTap();
+		}
+		host.onForgetTap();
+	}
+
 	/** Goes to a level somebody tapped: what it lists may be asked for. */
 	void visit(@NonNull Level to) {
 		if (others != null && others.isIn(to.key())) {
@@ -551,7 +565,7 @@ final class FolderBrowser {
 		// which gives its own to the list.
 		boolean focused = list.hasFocus() || path.hasFocus();
 		finding = false;
-		tapped = null;
+		forgetTap();
 		int direction = to.isBelow(from) ? 1 : from.isBelow(to) ? -1 : 0;
 		if (to.equals(Level.TOP)) {
 			if (!from.equals(to)) {
@@ -961,11 +975,7 @@ final class FolderBrowser {
 				new NavigationAdapter.Listener() {
 					@Override
 					public void onTap(@NonNull Item item) {
-						// The last tap is the one that counts.
-						++taps;
-						if (folder != null) {
-							folder.tapped();
-						}
+						forgetTap();
 						switch (item.tap()) {
 							case ENTER -> enter(item.row());
 							case MORE -> {
