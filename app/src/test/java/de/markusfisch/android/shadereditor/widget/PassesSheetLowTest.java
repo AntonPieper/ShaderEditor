@@ -36,6 +36,7 @@ import org.robolectric.shadows.ShadowLooper;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
@@ -247,37 +248,98 @@ public class PassesSheetLowTest {
 	public void theStepsAreAllInSight() {
 		open(rows(0, List.of(), EIGHT));
 		for (int id : new int[]{R.id.passes_limits, R.id.passes_qualities}) {
-			View row = activity.findViewById(id);
 			var cells = cells(id);
-			assertTrue(cells.getWidth() + " in " + row.getWidth(),
-					cells.getWidth() <= row.getWidth() -
-							row.getPaddingLeft() - row.getPaddingRight());
-			assertTrue(cells.getHeight() >= 48 * density());
+			assertTrue(cells.getChildAt(0).getHeight() >= 48 * density());
+			for (int i = 0; i < cells.getChildCount(); ++i) {
+				assertEquals(cells.getChildAt(0).getTop(),
+						cells.getChildAt(i).getTop());
+			}
+			assertEquals(cells.getWidth() - cells.getPaddingRight(),
+					cells.getChildAt(cells.getChildCount() - 1).getRight());
 		}
+	}
+
+	// In the largest text the steps go onto more lines: none is cut at the
+	// row's edge, and none of their words.
+	@Test
+	@Config(qualifiers = "de-w360dp-h740dp", fontScale = 2f, sdk = 35)
+	public void inTheLargestTextNothingIsCutInGerman() {
+		assertStepsWhole();
+	}
+
+	@Test
+	@Config(qualifiers = "de-w320dp-h640dp", fontScale = 2f, sdk = 35)
+	public void inTheLargestTextNothingIsCutInNarrowGerman() {
+		assertStepsWhole();
 	}
 
 	@Test
 	@Config(qualifiers = "ru-w360dp-h740dp", fontScale = 2f, sdk = 35)
-	public void inTheLargestTextTheChosenStepIsInSight() {
-		limit = 24;
+	public void inTheLargestTextNothingIsCutInRussian() {
+		assertStepsWhole();
+	}
+
+	@Test
+	@Config(qualifiers = "ru-w320dp-h640dp", fontScale = 2f, sdk = 35)
+	public void inTheLargestTextNothingIsCutInNarrowRussian() {
+		assertStepsWhole();
+	}
+
+	@Test
+	@Config(qualifiers = "uk-w320dp-h640dp", fontScale = 2f, sdk = 35)
+	public void inTheLargestTextNothingIsCutInNarrowUkrainian() {
+		assertStepsWhole();
+	}
+
+	// The file's own rate with its name, and a value of one's own.
+	private void assertStepsWhole() {
 		quality = 2;
-		open(rows(0, List.of(), EIGHT));
+		open(rows(20, List.of(), EIGHT));
 		for (int id : new int[]{R.id.passes_limits, R.id.passes_qualities}) {
-			View row = activity.findViewById(id);
-			var cells = cells(id);
-			int chosen = 0;
-			for (int i = 0; i < cells.getChildCount(); ++i) {
-				var cell = (TextView) cells.getChildAt(i);
-				assertEquals(0, cell.getLayout().getEllipsisCount(0));
-				assertTrue(cell.getWidth() >= cell.getPaint().measureText(
-						cell.getText().toString()) + 8 * density() - 1);
-				chosen = cell.isActivated() ? i : chosen;
-			}
-			View cell = cells.getChildAt(chosen);
-			assertTrue(cell.isActivated());
-			assertTrue(cell.getLeft() >= row.getScrollX());
-			assertTrue(cell.getRight() <= row.getScrollX() + row.getWidth());
+			assertWhole(activity.findViewById(id));
 		}
+		limit = 24;
+		sheet.viewChanged();
+		settle();
+		assertWhole(activity.findViewById(R.id.passes_limits));
+	}
+
+	// Android 6 squeezed the steps of a row that was nearly as wide as
+	// there is room, by its padding: blank boxes and cut words. Text is a
+	// pixel a letter there in these tests.
+	@Test
+	@Config(qualifiers = "w360dp-h740dp-mdpi", sdk = 23)
+	public void stepsAsWideAsTheirRowAreNotSqueezed() {
+		open(rows(0, List.of(), "main.frag"));
+		var row = new StepRow(activity, null);
+		row.setPadding(12, 0, 12, 0);
+		row.show(Collections.nCopies(4, "x".repeat(70)), 0, null);
+		row.measure(View.MeasureSpec.makeMeasureSpec(360,
+						View.MeasureSpec.EXACTLY),
+				View.MeasureSpec.makeMeasureSpec(0,
+						View.MeasureSpec.UNSPECIFIED));
+		row.layout(0, 0, 360, row.getMeasuredHeight());
+		assertWhole(row);
+	}
+
+	private static void assertWhole(View row) {
+		var cells = cellsOf(row);
+		for (int i = 0; i < cells.getChildCount(); ++i) {
+			var cell = (TextView) cells.getChildAt(i);
+			var text = cell.getText().toString();
+			assertTrue(text, cell.getWidth() >= Math.floor(cell.getPaint()
+					.measureText(text)) + cell.getPaddingLeft() +
+					cell.getPaddingRight() || cell.getLineCount() > 1);
+			for (int line = 0; line < cell.getLineCount(); ++line) {
+				assertEquals(text, 0, cell.getLayout().getEllipsisCount(line));
+			}
+			assertTrue(text, cell.getLeft() >= 0 &&
+					cell.getRight() <= row.getWidth());
+		}
+	}
+
+	private static ViewGroup cellsOf(View row) {
+		return (ViewGroup) row;
 	}
 
 	@Test
@@ -436,8 +498,7 @@ public class PassesSheetLowTest {
 	}
 
 	private ViewGroup cells(int row) {
-		return (ViewGroup) ((ViewGroup) activity.findViewById(row))
-				.getChildAt(0);
+		return activity.findViewById(row);
 	}
 
 	private View cell(int row, int at) {

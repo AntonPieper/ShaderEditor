@@ -70,8 +70,7 @@ public class PassesSheetQualityTest {
 	}
 
 	private ViewGroup cells() {
-		return (ViewGroup) ((ViewGroup) activity.findViewById(
-				R.id.passes_qualities)).getChildAt(0);
+		return activity.findViewById(R.id.passes_qualities);
 	}
 
 	// What the steps say, the chosen one marked.

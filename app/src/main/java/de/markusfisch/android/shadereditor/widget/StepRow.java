@@ -7,12 +7,9 @@ import android.graphics.drawable.InsetDrawable;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.Gravity;
-import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
-import android.widget.HorizontalScrollView;
-import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.TextView;
 
@@ -32,16 +29,15 @@ import de.markusfisch.android.shadereditor.R;
 /**
  * The values of one setting side by side, one tap each, the chosen one
  * filled, and at their end the way to a value of one's own, which stands
- * there while it is chosen. They share the width; where they need more, the
- * row scrolls and has the chosen one in sight.
+ * there while it is chosen. They share the width; where they need more, as
+ * in large text, they go onto more lines, so that none is cut.
  */
-public final class StepRow extends HorizontalScrollView {
+public final class StepRow extends FlowLayout {
 	/** What a tap does. */
 	public interface OnStep {
 		void onStep(int step);
 	}
 
-	private final LinearLayout cells;
 	private final float dp;
 	private List<String> steps = List.of();
 	@Nullable
@@ -51,27 +47,19 @@ public final class StepRow extends HorizontalScrollView {
 	};
 	private Runnable onOther = () -> {
 	};
-	// Whether the chosen one is brought into sight by the next layout.
-	private boolean reveals;
 
 	public StepRow(@NonNull Context context, @Nullable AttributeSet attrs) {
 		super(context, attrs);
 		dp = getResources().getDisplayMetrics().density;
-		setFillViewport(true);
-		setHorizontalScrollBarEnabled(false);
-		setClipToPadding(false);
-		cells = new LinearLayout(context) {
-			@Override
-			public void onInitializeAccessibilityNodeInfo(
-					AccessibilityNodeInfo info) {
-				super.onInitializeAccessibilityNodeInfo(info);
-				info.setCollectionInfo(AccessibilityNodeInfo.CollectionInfo
-						.obtain(1, getChildCount(), false, AccessibilityNodeInfo
-								.CollectionInfo.SELECTION_MODE_SINGLE));
-			}
-		};
-		addView(cells, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-				ViewGroup.LayoutParams.WRAP_CONTENT));
+		setFills();
+	}
+
+	@Override
+	public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+		super.onInitializeAccessibilityNodeInfo(info);
+		info.setCollectionInfo(AccessibilityNodeInfo.CollectionInfo.obtain(1,
+				getChildCount(), false, AccessibilityNodeInfo.CollectionInfo
+						.SELECTION_MODE_SINGLE));
 	}
 
 	/** Take what a tap on a step, and one on the last cell, does. */
@@ -89,32 +77,28 @@ public final class StepRow extends HorizontalScrollView {
 		boolean other = !steps.equals(this.steps);
 		if (!other && chosen == this.chosen &&
 				TextUtils.equals(own, this.own) &&
-				cells.getChildCount() > 0) {
+				getChildCount() > 0) {
 			return;
 		}
 		this.chosen = chosen;
 		this.own = own;
-		if (other || cells.getChildCount() == 0) {
+		if (other || getChildCount() == 0) {
 			this.steps = new ArrayList<>(steps);
-			cells.removeAllViews();
+			removeAllViews();
 			for (int i = 0; i <= steps.size(); ++i) {
-				cells.addView(cell(i), new LinearLayout.LayoutParams(
-						ViewGroup.LayoutParams.WRAP_CONTENT,
-						ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+				addView(cell(i));
 			}
 		}
 		String word = getContext().getString(R.string.number_other);
-		TextView last = (TextView) cells.getChildAt(steps.size());
+		TextView last = (TextView) getChildAt(steps.size());
 		String text = own == null ? word : own + "\u2026";
 		if (!text.contentEquals(last.getText())) {
 			last.setText(text);
 		}
 		last.setContentDescription(own == null ? null : own + ", " + word);
 		for (int i = 0; i <= steps.size(); ++i) {
-			cells.getChildAt(i).setActivated(isChosen(i));
+			getChildAt(i).setActivated(isChosen(i));
 		}
-		reveals = true;
-		requestLayout();
 	}
 
 	private boolean isChosen(int cell) {
@@ -128,8 +112,8 @@ public final class StepRow extends HorizontalScrollView {
 		}
 		super.setEnabled(enabled);
 		setAlpha(enabled ? 1f : .38f);
-		for (int i = 0; i < cells.getChildCount(); ++i) {
-			cells.getChildAt(i).setEnabled(enabled);
+		for (int i = 0; i < getChildCount(); ++i) {
+			getChildAt(i).setEnabled(enabled);
 		}
 	}
 
@@ -161,10 +145,6 @@ public final class StepRow extends HorizontalScrollView {
 						: com.google.android.material.R.attr.colorOnSurface)}));
 		cell.setFontFeatureSettings("tnum");
 		cell.setGravity(Gravity.CENTER);
-		cell.setSingleLine();
-		// A file's name may be long; its end tells it from others.
-		cell.setEllipsize(TextUtils.TruncateAt.MIDDLE);
-		cell.setMaxWidth(Math.round(160 * dp));
 		cell.setMinWidth(Math.round(38 * dp));
 		cell.setMinHeight(Math.round(48 * dp));
 		int side = Math.round(4 * dp);
@@ -211,18 +191,5 @@ public final class StepRow extends HorizontalScrollView {
 		var value = new android.util.TypedValue();
 		getContext().getTheme().resolveAttribute(attr, value, true);
 		return value.resourceId;
-	}
-
-	@Override
-	protected void onLayout(boolean changed, int left, int top, int right,
-			int bottom) {
-		super.onLayout(changed, left, top, right, bottom);
-		if (reveals || changed) {
-			reveals = false;
-			View cell = cells.getChildAt(own != null ? steps.size() : chosen);
-			if (cell != null) {
-				Reveal.middle(this, cell);
-			}
-		}
 	}
 }

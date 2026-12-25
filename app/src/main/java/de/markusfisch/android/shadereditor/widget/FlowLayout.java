@@ -16,7 +16,8 @@ import androidx.annotation.Nullable;
  * line, so a text wider than that breaks inside itself; nothing is cut
  * and nothing overlaps; a size it asks for in dp is kept. A line is as tall as its tallest child, the
  * others are centred in it. A child with {@code layout_gravity="end"}
- * stands at the end of its line.
+ * stands at the end of its line. {@link #setFills} shares what a line has
+ * left among its children.
  */
 public class FlowLayout extends ViewGroup {
 	/** A child that takes room above its first or below its last line. */
@@ -25,6 +26,7 @@ public class FlowLayout extends ViewGroup {
 	}
 
 	private int edge;
+	private boolean fills;
 	private int[] lines = new int[0];
 	private int[] heights = new int[0];
 
@@ -40,6 +42,11 @@ public class FlowLayout extends ViewGroup {
 	public void setEdge(int edge) {
 		this.edge = edge;
 		requestLayout();
+	}
+
+	/** Makes the children of a line wider, in equal shares, to its end. */
+	void setFills() {
+		fills = true;
 	}
 
 	@Override
@@ -71,6 +78,9 @@ public class FlowLayout extends ViewGroup {
 			widths[i] = child.getMeasuredWidth() + margins;
 		}
 		lines = PathLayout.lines(widths, room);
+		if (fills && room != Integer.MAX_VALUE) {
+			fill(widths, room);
+		}
 		int last = count == 0 ? 0 : lines[count - 1];
 		heights = new int[count == 0 ? 0 : last + 1];
 		for (int i = 0; i < count && edge > 0; ++i) {
@@ -109,6 +119,27 @@ public class FlowLayout extends ViewGroup {
 				resolveSize(widest + getPaddingLeft() + getPaddingRight(),
 						widthSpec),
 				resolveSize(height, heightSpec));
+	}
+
+	private void fill(int[] widths, int room) {
+		for (int from = 0, to = 0; from < widths.length; from = to) {
+			int left = room;
+			for (; to < widths.length && lines[to] == lines[from]; ++to) {
+				left -= widths[to];
+			}
+			for (int i = from; i < to && left > 0; ++i) {
+				View child = getChildAt(i);
+				int share = left / (to - i);
+				left -= share;
+				widths[i] += share;
+				child.measure(MeasureSpec.makeMeasureSpec(
+								child.getMeasuredWidth() + share,
+								MeasureSpec.EXACTLY),
+						getChildMeasureSpec(MeasureSpec.makeMeasureSpec(0,
+										MeasureSpec.UNSPECIFIED), 0,
+								child.getLayoutParams().height));
+			}
+		}
 	}
 
 	@Override
