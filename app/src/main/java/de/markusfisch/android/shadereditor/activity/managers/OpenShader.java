@@ -252,10 +252,10 @@ public final class OpenShader implements SheetContent.Subject {
 		if (offers(OpenItem.Action.SAVE_COPY)) {
 			acts.add(Act.saveCopy(activity, actions::copy));
 		}
-		if (canDescribe() && file != null) {
-			Description about = describing.about();
-			acts.add(new Act(activity.getString(about == null ||
-					about.comments().isEmpty()
+		// Not by what was read of it: a row that comes and goes would have
+		// all of the list made again at every file.
+		if (describing.offersDescribing() && file != null) {
+			acts.add(new Act(activity.getString(!describing.wasDescribed()
 					? R.string.describe : R.string.description_change),
 					R.drawable.ic_edit, () -> describing.change(
 							file.getPath().getFileName())));

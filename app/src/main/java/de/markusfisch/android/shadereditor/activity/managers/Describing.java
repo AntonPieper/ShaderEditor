@@ -327,11 +327,28 @@ final class Describing {
 		sheet.show();
 	}
 
-	/** Whether the open file can be described, as last read. */
+	/** Whether the open file is one to describe. */
+	boolean offersDescribing() {
+		Of of = host.described();
+		return of != null && !of.file().isReadOnly() &&
+				ShaderLanguage.of(of.file().getPath().getFileName()) ==
+						ShaderLanguage.GLSL;
+	}
+
+	/** Whether it is, and it was read what it says. */
 	boolean canDescribe() {
 		Of of = host.described();
-		return of != null && !of.file().isReadOnly() && read != null &&
+		return offersDescribing() && read != null && of != null &&
 				read.id().equals(of.id());
+	}
+
+	/**
+	 * Whether the file read last has a description: until the open one is
+	 * read, what was offered before stays.
+	 */
+	boolean wasDescribed() {
+		return read != null && read.description() != null &&
+				!read.description().comments().isEmpty();
 	}
 
 	/**

@@ -113,6 +113,7 @@ public class BarFrameTest {
 	public void theSheetOffersWhatTheFileCanDoAndNothingTwice() {
 		openSheet();
 		assertEquals(List.of(text(R.string.nav_rename),
+				text(R.string.describe),
 				text(R.string.nav_move), text(R.string.find),
 				text(R.string.go_to), text(R.string.add_uniform),
 				text(R.string.resolution), text(R.string.nav_delete)),
