@@ -179,6 +179,7 @@ public class AlwaysSavesTest {
 	}
 
 	@Test
+	@Config(qualifiers = "w640dp-h360dp-land")
 	public void whatIsSavedByItselfComesFirstInRecent() {
 		openDrawer();
 		steps("the files are listed", () -> listed().size() > 1);
