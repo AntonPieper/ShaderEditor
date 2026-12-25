@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
@@ -47,17 +49,42 @@ public class RateIsQuietTest {
 		assertTrue(events.told(line));
 		assertTrue(names.performAccessibilityAction(
 				AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
+		// Robolectric leaves the window of SDK 23 gone, and every layout,
+		// whenever it comes, takes the focus off such a window. A reader
+		// stays: it is there again as each text is set.
+		line.addTextChangedListener(new TextWatcher() {
+			@Override
+			public void beforeTextChanged(CharSequence s, int start,
+					int count, int after) {
+				focus(names);
+			}
+
+			@Override
+			public void onTextChanged(CharSequence s, int start,
+					int before, int count) {
+			}
+
+			@Override
+			public void afterTextChanged(Editable s) {
+			}
+		});
 		events.count = 0;
 		for (int i = 0; i < 5; ++i) {
 			rate(frame, (50 + i) + " fps");
 		}
 		assertEquals("54 fps", line.getText().toString());
 		assertEquals(0, events.count);
+		focus(names);
 		assertFalse(events.told(line));
 		// What is not the rate is told.
 		frame.showNotice("Saved", 60_000);
 		assertEquals("Saved", line.getText().toString());
 		assertTrue(events.told(line));
+	}
+
+	private static void focus(View view) {
+		view.performAccessibilityAction(
+				AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
 	}
 
 	private static void rate(Frame frame, String rate) {
