@@ -18,13 +18,15 @@ import java.util.Map;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.CompletionsAdapter;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
+import de.markusfisch.android.shadereditor.widget.PictureKey;
 
 /**
  * How what stands in the row at the keyboard shares its width, found while
  * the row is measured, so that nothing is shown at a size that is taken back
  * at once. The tools at both ends keep theirs. What acts keeps its word as
  * long as there is room, then its sign alone; what explains is cut; the
- * signs keep one and a half of them in sight and scroll.
+ * signs keep one and a half of them in sight and scroll. Where even that has
+ * no room, the picture's key goes.
  */
 final class KeysRow implements FittingLinearLayout.Fit {
 	// What gives way in turn: the icons, the word of Add library, which is
@@ -48,6 +50,7 @@ final class KeysRow implements FittingLinearLayout.Fit {
 	private final MaterialButton addLibrary;
 	private final MaterialButton lookUp;
 	private final MaterialButton open;
+	private final PictureKey pictureKey;
 	private final Map<MaterialButton, Face> actions = new LinkedHashMap<>();
 	private final int min;
 	private final int max;
@@ -79,6 +82,7 @@ final class KeysRow implements FittingLinearLayout.Fit {
 		addLibrary = row.findViewById(R.id.add_library);
 		lookUp = row.findViewById(R.id.reference_look_up);
 		open = row.findViewById(R.id.reference_open);
+		pictureKey = row.findViewById(R.id.tool_picture);
 		for (int id : new int[]{R.id.reference_replace, R.id.reference_show,
 				R.id.reference_look_up, R.id.reference_open, R.id.name_action,
 				R.id.insert_semicolon, R.id.tune, R.id.add_library}) {
@@ -130,11 +134,13 @@ final class KeysRow implements FittingLinearLayout.Fit {
 		}
 		// From the row with its tools alone, so that no sign changes its
 		// width as other things come and go.
-		int key = StripKeys.width(width - tools, signs, min, max);
+		int key = StripKeys.width(width - tools - pictureKey.place(), signs,
+				min, max);
 		adapter.setKeyWidth(key);
 		int room = width;
 		for (int id : new int[]{R.id.tool_undo, R.id.tool_more,
-				R.id.tool_divider, R.id.tool_redo, R.id.tool_end}) {
+				R.id.tool_divider, R.id.tool_redo,
+				R.id.tool_sound, R.id.tool_end}) {
 			View tool = row.findViewById(id);
 			if (tool.getVisibility() == View.VISIBLE) {
 				room -= outer(tool, tool.getMeasuredWidth());
@@ -144,11 +150,20 @@ final class KeysRow implements FittingLinearLayout.Fit {
 		int least = !refers ? key * 3 / 2
 				: picture.getVisibility() == View.VISIBLE
 				? outer(picture, picture.getLayoutParams().width) : 0;
+		boolean changed = false;
+		if (pictureKey.isWanted()) {
+			int own = pictureKey.width();
+			boolean fits = wide(SIGNS) + least + own <= room;
+			if (fits != (pictureKey.getVisibility() == View.VISIBLE)) {
+				pictureKey.setVisibility(fits ? View.VISIBLE : View.GONE);
+				changed = true;
+			}
+			room -= fits ? own : 0;
+		}
 		int step = ICONS;
 		while (step < SIGNS && wide(step) + least > room) {
 			++step;
 		}
-		boolean changed = false;
 		for (Map.Entry<MaterialButton, Face> action : actions.entrySet()) {
 			changed |= show(action.getKey(), action.getValue(), step);
 		}

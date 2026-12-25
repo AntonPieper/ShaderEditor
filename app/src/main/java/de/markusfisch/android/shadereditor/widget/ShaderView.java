@@ -352,8 +352,7 @@ public class ShaderView extends GLSurfaceView {
 	// Paused, the picture stays at the frame drawn last.
 	public void setPaused(boolean paused) {
 		this.paused = paused;
-		applyRenderMode();
-		engine.setPaused(stopped());
+		applyStop();
 	}
 
 	// Whether something opaque hides the whole picture: it does not run
@@ -361,22 +360,21 @@ public class ShaderView extends GLSurfaceView {
 	public void setUnseen(boolean unseen) {
 		if (this.unseen != unseen) {
 			this.unseen = unseen;
-			applyRenderMode();
-			engine.setPaused(stopped());
+			applyStop();
 		}
 	}
 
 	/**
 	 * While something moves over a picture that draws at fps, one that is
-	 * too slow to share the GPU with it stands, and goes on from there.
+	 * too slow to share the GPU with it stands, and goes on from there. Its
+	 * sound costs next to nothing and goes on.
 	 */
 	public void yieldTo(boolean moves, int fps) {
 		boolean yields = moves && (this.yields ||
 				isSlow(fps, limit(frameRateLimit, fileLimit)));
 		if (this.yields != yields) {
 			this.yields = yields;
-			applyRenderMode();
-			engine.setPaused(stopped());
+			applyStop();
 		}
 	}
 
@@ -384,6 +382,11 @@ public class ShaderView extends GLSurfaceView {
 	// rate of 0 is none.
 	static boolean isSlow(int fps, int limit) {
 		return fps > 0 && fps < 40 && (limit == 0 || fps < limit * .9f);
+	}
+
+	private void applyStop() {
+		applyRenderMode();
+		engine.setPaused(stopped(), paused || unseen);
 	}
 
 	private boolean stopped() {

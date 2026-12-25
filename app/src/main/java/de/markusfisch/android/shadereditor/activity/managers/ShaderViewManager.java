@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.opengl.Fit;
 import de.markusfisch.android.shadereditor.opengl.RunningPasses;
 import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
@@ -91,6 +92,18 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		void onShaderLoading(@Nullable String source);
 	}
 
+	/** Hears what sounds; on the main thread but for onSilenced. */
+	public interface SoundListener {
+		/** A shader is to run, equal for its edits, or none for null. */
+		void onPlan(@Nullable Object picture);
+
+		/** See {@link ShaderEngine.Listener#onSound}. */
+		void onSound(boolean has);
+
+		/** See {@link ShaderEngine.Listener#onSilenced}; any thread. */
+		void onSilenced(@NonNull SoundPlayer.Loss why);
+	}
+
 	@NonNull
 	private final ShaderView shaderView;
 	@NonNull
@@ -106,6 +119,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	// Told what draws now; on the GL thread.
 	@Nullable
 	private volatile Consumer<RunningPasses> passesListener;
+	@Nullable
+	private volatile SoundListener soundListener;
 	// Told that what runs begins anew.
 	@Nullable
 	private Runnable restarted;
@@ -129,6 +144,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	private boolean visible = true;
 	private boolean picture = true;
 	private Runnable onPicture = () -> {
+	};
+	private Consumer<CharSequence> onQuality = name -> {
 	};
 	private ArrayAdapter<CharSequence> adapter;
 	@Nullable
@@ -198,6 +215,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	public void setShader(@NonNull String text, float quality) {
 		setQuality(quality);
 		shaderSource = text;
+		tellPlan(null);
 		++given;
 		listener.onShaderLoading(text);
 		shaderView.setShader(text, quality);
@@ -230,6 +248,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 			@NonNull Object picture, @Nullable ShaderEngine.Drawn earlier) {
 		setQuality(quality);
 		shaderSource = null;
+		tellPlan(picture);
 		++given;
 		listener.onShaderLoading(null);
 		shaderView.setPlan(preparation, quality, picture, earlier);
@@ -330,6 +349,22 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderView.showPass(file);
 	}
 
+	/** See {@link ShaderEngine#setAudible}. */
+	public void setAudible(boolean audible) {
+		shaderView.getEngine().setAudible(audible);
+	}
+
+	public void setSoundListener(@NonNull SoundListener listener) {
+		soundListener = listener;
+	}
+
+	private void tellPlan(@Nullable Object picture) {
+		SoundListener told = soundListener;
+		if (told != null) {
+			told.onPlan(picture);
+		}
+	}
+
 	/** See {@link ShaderEngine#setSpeed}. */
 	@Override
 	public void setSpeed(float speed) {
@@ -371,6 +406,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	 */
 	public void showNothing() {
 		shaderSource = null;
+		tellPlan(null);
 		showPicture(false);
 		listener.onLastPicture(false);
 		errors.forget();
@@ -390,6 +426,19 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	/** Take what is told when a picture comes or goes. */
 	public void setOnPictureListener(@NonNull Runnable onPicture) {
 		this.onPicture = onPicture;
+	}
+
+	/** Tell the name of the quality, "1/2", now and whenever it changes. */
+	void setOnQualityListener(@NonNull Consumer<CharSequence> onQuality) {
+		this.onQuality = onQuality;
+		tellQuality();
+	}
+
+	private void tellQuality() {
+		int at = qualityValues.indexOf(quality);
+		if (at >= 0) {
+			onQuality.accept(qualityNames.get(at));
+		}
 	}
 
 	private void showPicture(boolean picture) {
@@ -542,6 +591,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 	private void apply(float quality) {
 		this.quality = quality;
+		tellQuality();
 		// It is loaded again, so it has to settle again.
 		listener.onShaderLoading(shaderSource);
 		listener.onQualityChanged(quality);
@@ -605,6 +655,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				qualitySpinner.setSelection(at);
 			}
 			this.quality = quality;
+			tellQuality();
 		}
 	}
 
@@ -673,6 +724,22 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				Consumer<RunningPasses> told = passesListener;
 				if (told != null) {
 					told.accept(passes);
+				}
+			}
+
+			@Override
+			public void onSound(boolean has) {
+				SoundListener told = soundListener;
+				if (told != null) {
+					mainHandler.post(() -> told.onSound(has));
+				}
+			}
+
+			@Override
+			public void onSilenced(@NonNull SoundPlayer.Loss why) {
+				SoundListener told = soundListener;
+				if (told != null) {
+					told.onSilenced(why);
 				}
 			}
 

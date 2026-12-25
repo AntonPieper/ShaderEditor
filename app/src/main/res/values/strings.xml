@@ -879,6 +879,15 @@
 	<string name="code">Code</string>
 	<string name="show_code">Show code</string>
 	<string name="hide_code">Hide code</string>
+	<string name="sound_turn_on">Turn sound on</string>
+	<string name="sound_turn_off">Turn sound off</string>
+	<string name="state_on">On</string>
+	<string name="state_off">Off</string>
+	<string name="sound_off_app">Sound off: another app is playing</string>
+	<string name="sound_off_headphones">Sound off: headphones unplugged</string>
+	<string name="sound_off_failed">Sound off: the phone cannot play it now</string>
+	<string name="sound_volume_zero">Media volume is 0</string>
+	<string name="turn_on">Turn on</string>
 	<string name="tuning_building">Building</string>
 	<string name="fix_add_uniform_name">Add uniform %1$s</string>
 	<string name="fix_add_uniform_short">Add uniform</string>
@@ -1190,6 +1199,8 @@
 	<string name="first_steps_size">Size</string>
 	<string name="bar_fails">Fails</string>
 	<string name="resolution">Resolution</string>
+	<string name="picture">Picture</string>
+	<string name="a11y_resolution">resolution %1$s</string>
 	<string name="sheet_files">Files</string>
 	<string name="last_opened_all">All</string>
 	<string name="full_screen_foot_hint">Touch to play. Back brings this bar back.</string>

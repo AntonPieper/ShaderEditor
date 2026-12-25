@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.opengl;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.lines;
 import static de.markusfisch.android.shadereditor.opengl.TestProjects.path;
@@ -13,6 +14,7 @@ import android.hardware.SensorEventListener;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 import androidx.lifecycle.LifecycleOwner;
 
 import org.junit.After;
@@ -30,6 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.hardware.SensorRegistry;
 import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer.Loss;
 import de.markusfisch.android.shadereditor.project.BuiltinNames;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -64,7 +67,7 @@ public class SoundMakerTest {
 		final AtomicInteger registered = new AtomicInteger();
 		final Semaphore registrations = new Semaphore(0);
 		final Semaphore unregistered = new Semaphore(0);
-		volatile Runnable lost;
+		volatile Consumer<Loss> lost;
 
 		@NonNull
 		@Override
@@ -105,7 +108,7 @@ public class SoundMakerTest {
 
 		@NonNull
 		@Override
-		public SoundPlayer.Speaker open(@NonNull Runnable lost) {
+		public SoundPlayer.Speaker open(@NonNull Consumer<Loss> lost) {
 			this.lost = lost;
 			opened.incrementAndGet();
 			return this;
@@ -205,6 +208,8 @@ public class SoundMakerTest {
 			holds.remove(target());
 		}
 
+		volatile boolean breaks;
+
 		@Nullable
 		@Override
 		String readFloats(int width, int height,
@@ -222,7 +227,7 @@ public class SoundMakerTest {
 			holds.put(draw.target(), sample);
 			blocks.add(draw);
 			read.release();
-			return message;
+			return breaks ? "GL error" : message;
 		}
 
 		int sample(int block) {
@@ -234,7 +239,9 @@ public class SoundMakerTest {
 	private final Device device = new Device();
 	private final EngineInputs inputs = new EngineInputs();
 	private final Semaphore told = new Semaphore(0);
+	private final Semaphore opened = new Semaphore(0);
 	private final Semaphore silenced = new Semaphore(0);
+	private volatile Loss why;
 	private final Semaphore contextClosed = new Semaphore(0);
 	private final AtomicInteger contexts = new AtomicInteger();
 	private int version = 3;
@@ -261,7 +268,15 @@ public class SoundMakerTest {
 				contextClosed.release();
 			}
 		};
-	}, told::release, silenced::release);
+	}, this::tell, why -> {
+		this.why = why;
+		silenced.release();
+	});
+
+	// That it opened is told apart from what is wrong.
+	private void tell() {
+		(sound.takeOpened() ? opened : told).release();
+	}
 
 	public SoundMakerTest() {
 		device.extensions = ES3;
@@ -754,7 +769,6 @@ public class SoundMakerTest {
 		until(5);
 		int before = host.registered.get();
 		sound.setHidden(true);
-		silenced.acquireUninterruptibly();
 		host.unregistered.acquireUninterruptibly();
 		assertTrue(host.sensors.toString(), host.sensors.isEmpty());
 		// Nor does a new build ask for one.
@@ -765,6 +779,8 @@ public class SoundMakerTest {
 		sound.setHidden(false);
 		host.registrations.acquireUninterruptibly();
 		assertEquals(before + 1, host.registered.get());
+		// Nothing took the sound: a Loss would end it over a turn.
+		assertEquals(0, silenced.availablePermits());
 	}
 
 	// It fades out with what was made: nothing is drawn after its sensor
@@ -828,6 +844,24 @@ public class SoundMakerTest {
 		assertEquals(8, error.line());
 	}
 
+	// Also where it does not compile: that is said at its line.
+	@Test
+	public void saysWhetherItCanSoundOnceItIsKnown() {
+		assertEquals(false, sound.runs());
+		var opens = new Semaphore(0);
+		opening = opens::acquireUninterruptibly;
+		device.fail("createProgram", 1);
+		show("broken");
+		assertNull(sound.runs());
+		opens.release();
+		opened.acquireUninterruptibly();
+		assertEquals(true, sound.runs());
+		assertFalse(sound.takeOpened());
+		sound.show(new PlanShader(prepare("main.frag", MAIN), 1f, "fix"),
+				true);
+		assertEquals(false, sound.runs());
+	}
+
 	@Test
 	public void aBrokenEditLeavesTheOldSoundPlaying() {
 		show("uniform vec2 touch;");
@@ -864,6 +898,8 @@ public class SoundMakerTest {
 
 	private void assertRefused(String why) {
 		show("");
+		opened.acquireUninterruptibly();
+		assertEquals(false, sound.runs());
 		sound.setAudible(true);
 		told.acquireUninterruptibly();
 		var warning = sound.problems().get(0);
@@ -875,14 +911,12 @@ public class SoundMakerTest {
 	}
 
 	@Test
-	public void aLostContextEndsItAndTellsTheHostOnce() {
+	public void aLostContextEndsItAndIsNotTold() {
 		show("uniform vec2 touch;");
 		sound.setAudible(true);
 		until(3);
 		sound.lost();
-		assertEquals(1, silenced.availablePermits());
-		sound.lost();
-		assertEquals(1, silenced.availablePermits());
+		assertEquals(0, silenced.availablePermits());
 		host.take.release(100);
 		host.closed.acquireUninterruptibly();
 		contextClosed.acquireUninterruptibly();
@@ -897,9 +931,25 @@ public class SoundMakerTest {
 		show("uniform vec2 touch;");
 		sound.setAudible(true);
 		until(3);
-		host.lost.run();
+		host.lost.accept(Loss.APP);
 		silenced.acquireUninterruptibly();
+		assertEquals(Loss.APP, why);
 		assertFalse(sound.hearsTouch());
+	}
+
+	// The GPU fails while it is heard.
+	@Test
+	public void aSoundThatStopsIsToldAsSilenced() {
+		show("");
+		sound.setAudible(true);
+		until(3);
+		device.breaks = true;
+		host.take.release(100);
+		told.acquireUninterruptibly();
+		assertTrue(sound.problems().get(0).message()
+				.contains("The sound stopped"));
+		assertEquals(1, silenced.availablePermits());
+		assertEquals(Loss.FAILED, why);
 	}
 
 	@Test

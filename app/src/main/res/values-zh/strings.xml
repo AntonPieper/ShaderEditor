@@ -833,6 +833,15 @@
 	<string name="code">代码</string>
 	<string name="show_code">显示代码</string>
 	<string name="hide_code">隐藏代码</string>
+	<string name="sound_turn_on">打开声音</string>
+	<string name="sound_turn_off">关闭声音</string>
+	<string name="state_on">开启</string>
+	<string name="state_off">关闭</string>
+	<string name="sound_off_app">声音已关闭：其他应用正在播放</string>
+	<string name="sound_off_headphones">声音已关闭：耳机已拔出</string>
+	<string name="sound_off_failed">声音已关闭：手机目前无法播放</string>
+	<string name="sound_volume_zero">媒体音量为 0</string>
+	<string name="turn_on">打开</string>
 	<string name="tuning_building">正在编译</string>
 	<string name="fix_add_uniform_name">添加 uniform %1$s</string>
 	<string name="fix_add_uniform_short">添加 uniform</string>
@@ -1141,6 +1150,8 @@
 	<string name="first_steps_size">大小</string>
 	<string name="bar_fails">出错</string>
 	<string name="resolution">分辨率</string>
+	<string name="picture">画面</string>
+	<string name="a11y_resolution">分辨率 %1$s</string>
 	<string name="sheet_files">文件</string>
 	<string name="last_opened_all">全部</string>
 	<string name="full_screen_foot_hint">触摸画面即可互动。按返回键可重新显示此栏。</string>
