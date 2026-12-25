@@ -68,6 +68,7 @@ final class AddingLibrary {
 		void changed(@NonNull String key);
 
 		// Say message; undo is what its button does, null for no button.
+		// A Said among args is said in the reader's words.
 		void tell(int message, @Nullable Runnable undo,
 				@NonNull Object... args);
 	}
@@ -237,7 +238,7 @@ final class AddingLibrary {
 				ProjectPath running = project.running();
 				project.rename(from, to, moved -> {
 					if (moved instanceof OpenProject.Refused refused) {
-						stay(key, project, moves, name, made, refused.reason());
+						stay(key, project, moves, name, made, refused.said());
 						return;
 					}
 					moves.add(rename);
@@ -268,7 +269,7 @@ final class AddingLibrary {
 	private void stay(@NonNull String key, @NonNull OpenProject project,
 			@NonNull List<RenameReferences.Rename> moves,
 			@NonNull String name, @Nullable Made made,
-			@NonNull String why) {
+			@NonNull Object why) {
 		Made.done(made);
 		host.tell(R.string.library_cannot_add, null, name, why);
 		moveBack(key, project, moves, moves.size() - 1, () -> {
@@ -304,7 +305,7 @@ final class AddingLibrary {
 		RenameReferences.takeBack(rename, moved -> {
 			if (moved instanceof OpenProject.Refused refused) {
 				host.tell(R.string.nav_cannot_move, null,
-						rename.to.getFileName(), refused.reason());
+						rename.to.getFileName(), refused.said());
 				done.run();
 				return;
 			}
@@ -342,10 +343,10 @@ final class AddingLibrary {
 				if (moves.isEmpty()) {
 					Made.done(made);
 					host.tell(R.string.library_cannot_add, null, name,
-							refused.reason());
+							refused.said());
 					host.release(project);
 				} else {
-					stay(key, project, moves, name, made, refused.reason());
+					stay(key, project, moves, name, made, refused.said());
 				}
 				return;
 			}
@@ -667,8 +668,8 @@ final class AddingLibrary {
 					: new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
 							changed);
 		}, change -> {
-			String why = change instanceof ProjectStore.Refused refused
-					? refused.reason() : null;
+			Object why = change instanceof ProjectStore.Refused refused
+					? refused.said() : null;
 			for (Map.Entry<ProjectPath, Document> changed :
 					link.changed().entrySet()) {
 				if (why == null && !changed.getValue().endsWith(link)) {

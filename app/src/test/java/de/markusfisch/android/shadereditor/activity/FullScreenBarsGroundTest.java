@@ -3,12 +3,12 @@ package de.markusfisch.android.shadereditor.activity;
 import static org.junit.Assert.assertEquals;
 import static org.robolectric.util.ReflectionHelpers.ClassParameter.from;
 
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Rect;
-import android.view.Gravity;
+import android.graphics.RectF;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.WindowInsets;
-import android.widget.FrameLayout;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -18,9 +18,13 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
+import org.robolectric.shadow.api.Shadow;
+import org.robolectric.shadows.ShadowCanvas;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
@@ -105,34 +109,29 @@ public class FullScreenBarsGroundTest {
 
 	// Each strip that is there, where it is laid out.
 	private void assertStrips(Rect bars) {
-		ViewGroup ground = screen.get()
+		View ground = screen.get()
 				.findViewById(R.id.full_screen_bars_ground);
 		assertEquals(View.VISIBLE, ground.getVisibility());
 		int width = ground.getWidth();
 		int height = ground.getHeight();
-		int strips = 0;
-		for (int i = 0; i < ground.getChildCount(); i++) {
-			View strip = ground.getChildAt(i);
-			if (strip.getVisibility() != View.VISIBLE) {
-				continue;
-			}
-			strips++;
-			Rect at = new Rect(strip.getLeft(), strip.getTop(),
-					strip.getRight(), strip.getBottom());
-			int side = ((FrameLayout.LayoutParams) strip.getLayoutParams())
-					.gravity;
-			if (side == Gravity.TOP) {
-				assertEquals(new Rect(bars.left, 0, width - bars.right,
-						bars.top), at);
-			} else if (side == Gravity.LEFT) {
-				assertEquals(new Rect(0, 0, bars.left, height), at);
-			} else {
-				assertEquals(new Rect(width - bars.right, 0, width, height),
-						at);
-			}
+		List<RectF> expected = new ArrayList<>();
+		if (bars.left > 0) {
+			expected.add(new RectF(0, 0, bars.left, height));
+		}
+		if (bars.right > 0) {
+			expected.add(new RectF(width - bars.right, 0, width, height));
 		}
 		// Below, the bar of the app reaches to the edge itself.
-		assertEquals(bars.bottom > 0 ? 1 : 2, strips);
+		expected.add(new RectF(bars.left, 0, width - bars.right, bars.top));
+		Canvas canvas = new Canvas(Bitmap.createBitmap(width, height,
+				Bitmap.Config.ARGB_8888));
+		ground.draw(canvas);
+		ShadowCanvas drawn = Shadow.extract(canvas);
+		List<RectF> strips = new ArrayList<>();
+		for (int i = 0; i < drawn.getRectPaintHistoryCount(); i++) {
+			strips.add(drawn.getDrawnRect(i).rect);
+		}
+		assertEquals(expected, strips);
 	}
 
 	private static void idle() {

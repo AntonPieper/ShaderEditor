@@ -25,6 +25,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.widget.LibrarySheet;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.WaitDialog;
 
 /**
@@ -255,7 +256,7 @@ final class LibraryPicking {
 				loaded();
 			}
 			if (change instanceof ProjectStore.Refused refused) {
-				fail(source.name(), refused.reason());
+				fail(source.name(), SaidWords.of(activity, refused.said()));
 				sheet.forget();
 				return;
 			}

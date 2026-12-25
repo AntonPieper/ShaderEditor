@@ -33,6 +33,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.RenameDialog;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Does what the menu of a row of a folder offers. Files are renamed
@@ -429,7 +430,7 @@ final class FolderActions {
 			@NonNull OpenProject.Moved moved, int failed) {
 		if (moved instanceof OpenProject.Refused refused) {
 			host.tell(activity.getString(failed, path.getFileName(),
-					refused.reason()));
+					SaidWords.of(activity, refused.said())));
 			if (refused.refusal() != ProjectStore.Refusal.ABSENT &&
 					refused.refusal() != ProjectStore.Refusal.PARTIAL) {
 				return;
@@ -712,7 +713,8 @@ final class FolderActions {
 		offer.project().restore(undo, moved -> {
 			ProjectPath at = undo.path();
 			if (moved instanceof OpenProject.Refused refused) {
-				offer(R.string.nav_not_put_back, refused.reason(),
+				offer(R.string.nav_not_put_back,
+						SaidWords.of(activity, refused.said()),
 						offer.key(), offer.project(), undo);
 			} else {
 				at = ((OpenProject.Restored) moved).path();
