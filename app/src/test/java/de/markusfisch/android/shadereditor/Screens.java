@@ -196,6 +196,9 @@ public final class Screens extends ExternalResource {
 		}
 		storageIsDone();
 		forgetProjects();
+		// Kept for the process too: its shaders would be moved into the
+		// library of the next test.
+		ReflectionHelpers.setStaticField(Database.class, "instance", null);
 		forgetAndroid6Frame();
 	}
 

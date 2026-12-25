@@ -233,6 +233,11 @@ public final class DatabaseScreen implements ShaderScreen {
 	}
 
 	@Override
+	public boolean awaitsLateWarnings() {
+		return false;
+	}
+
+	@Override
 	public void showErrors(@NonNull List<ProjectDiagnostic> infoLog) {
 		editorFragment.setErrors(infoLog);
 	}
