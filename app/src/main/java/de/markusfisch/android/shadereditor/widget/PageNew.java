@@ -88,8 +88,8 @@ final class PageNew {
 	}
 
 	private void lay() {
-		button.setTranslationY(floor - margin - button.getMeasuredHeight() +
-				gone * margin);
+		// It fades where it stands: a message stands on it, seen or not.
+		button.setTranslationY(floor - margin - button.getMeasuredHeight());
 		float seen = there * (1 - gone);
 		button.setAlpha(seen);
 		int shown = seen > 0 ? View.VISIBLE : View.INVISIBLE;

@@ -258,6 +258,9 @@ final class SheetPath {
 		signs.setAlpha(signed);
 		show(signs, signed > 0);
 		page.layGround();
+		// Closed, the list reaches under Android's bar where the open
+		// shader's row is short. It is there before its first text is seen.
+		page.setListAlpha(grows ? between(0, .1f, p) : 1);
 		edge.setTranslationY(page.getRoomLeft());
 		handle.setTranslationY(page.getRoom());
 		layUpright(grows ? p : 1);
