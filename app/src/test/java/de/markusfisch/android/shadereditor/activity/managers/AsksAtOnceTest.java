@@ -371,7 +371,7 @@ public class AsksAtOnceTest {
 		View rename = asked.getButton(DialogInterface.BUTTON_POSITIVE);
 		assertFalse(rename.isEnabled());
 		assertEquals(text(R.string.nav_reading_by), ((TextView)
-				asked.findViewById(android.R.id.message)).getText()
+				asked.findViewById(R.id.name_message)).getText()
 				.toString());
 
 		held.countDown();

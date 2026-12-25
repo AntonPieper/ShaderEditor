@@ -109,6 +109,9 @@ public final class RenameDialog {
 		TextInputLayout nameLayout = view.findViewById(R.id.name_layout);
 		EditText nameView = view.findViewById(R.id.name);
 		CompoundButton alsoView = view.findViewById(R.id.also);
+		TextView told = view.findViewById(R.id.name_message);
+		told.setText(message);
+		told.setVisibility(message != null ? View.VISIBLE : View.GONE);
 		nameView.setText(name);
 		int dot = checker != null ? name.lastIndexOf('.') : -1;
 		nameView.setSelection(0, dot > 0 ? dot : name.length());
@@ -120,7 +123,6 @@ public final class RenameDialog {
 				.setBackgroundInsetTop(inset)
 				.setBackgroundInsetBottom(inset)
 				.setTitle(title)
-				.setMessage(message)
 				.setView(view)
 				.setPositiveButton(confirm, (d, which) -> {
 					SoftKeyboard.hide(context, nameView);
@@ -149,7 +151,6 @@ public final class RenameDialog {
 				.setOnClickListener(v -> dialog.dismiss());
 		nameView.requestFocus();
 		View rename = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
-		TextView told = dialog.findViewById(android.R.id.message);
 		Shown shown = new Shown() {
 			private boolean room;
 			private int noted;
@@ -191,22 +192,18 @@ public final class RenameDialog {
 
 			@Override
 			public void say(@Nullable CharSequence message) {
-				if (told != null) {
-					told.setText(message);
-					if (message == null && !room) {
-						told.setVisibility(View.GONE);
-					}
+				told.setText(message);
+				if (message == null && !room) {
+					told.setVisibility(View.GONE);
 				}
 			}
 
 			@Override
 			public void holdRoom() {
 				room = true;
-				if (told != null) {
-					told.setMinLines(3);
-					told.setAccessibilityLiveRegion(
-							View.ACCESSIBILITY_LIVE_REGION_POLITE);
-				}
+				told.setMinLines(3);
+				told.setAccessibilityLiveRegion(
+						View.ACCESSIBILITY_LIVE_REGION_POLITE);
 				alsoView.setMinLines(2);
 				alsoView.setVisibility(View.INVISIBLE);
 			}
