@@ -729,17 +729,31 @@ public class OverviewPageTest {
 	@Test
 	public void lastOpenedComesToAListThatStandsWithoutIt()
 			throws IOException {
+		lastOpenedComes(false);
+	}
+
+	// The list is read at the same time, and keeps the row with the keys
+	// where it is on the screen.
+	@Test
+	public void lastOpenedComesInTheFrameTheListIsReadAgain()
+			throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		lastOpenedComes(true);
+	}
+
+	private void lastOpenedComes(boolean readAgain) throws IOException {
 		start(60);
-		for (int id : new int[]{R.id.sheet_seen_head,
-				R.id.sheet_seen_scroll}) {
-			view(id).setVisibility(View.GONE);
-		}
-		settle();
+		// Opened, the list reads what was opened last, and shows it.
 		list();
+		showLastOpened(View.GONE);
 		settle();
-		for (int id : new int[]{R.id.sheet_seen_head,
-				R.id.sheet_seen_scroll}) {
-			page().find(id).setVisibility(View.VISIBLE);
+		assertAtList("without");
+		assertEquals(state(), rest(), page().scrolled());
+		assertFalse(state(), page().find(R.id.sheet_seen_head).isShown());
+		showLastOpened(View.VISIBLE);
+		if (readAgain) {
+			assertTrue(rows().getFocusedChild() != null);
+			browser().refresh();
 		}
 		settle();
 		assertAtList("filled");
@@ -747,6 +761,13 @@ public class OverviewPageTest {
 		assertTrue(state(), page().find(R.id.sheet_seen_head).isShown());
 		assertTrue(state(), bottom(R.id.page_top) <=
 				at(R.id.sheet_seen_head)[1] + 1);
+	}
+
+	private void showLastOpened(int visibility) {
+		for (int id : new int[]{R.id.sheet_seen_head,
+				R.id.sheet_seen_scroll}) {
+			page().find(id).setVisibility(visibility);
+		}
 	}
 
 	// A picture is a shader without its ending, there as in the list.
