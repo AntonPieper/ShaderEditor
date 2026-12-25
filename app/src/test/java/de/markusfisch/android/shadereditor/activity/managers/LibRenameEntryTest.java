@@ -44,7 +44,7 @@ public class LibRenameEntryTest {
 	}
 
 	private void undo(RenameReferences.Rename done) {
-		assertNull(RenameReferences.changedSince(done));
+		assertNull(RenameReferences.changedSince(List.of(done)));
 		RenameReferences.takeBack(done, moved -> {
 		});
 		disk.settle();
@@ -270,7 +270,7 @@ public class LibRenameEntryTest {
 			check("b.frag", at + " round " + round + " two", saved);
 			for (RenameReferences.Rename back : new RenameReferences.Rename[]{
 					second, first}) {
-				if (RenameReferences.changedSince(back) != null) {
+				if (RenameReferences.changedSince(List.of(back)) != null) {
 					failed.add(at + " saved=" + saved + " undo refused");
 					return;
 				}

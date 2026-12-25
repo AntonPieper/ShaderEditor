@@ -6,6 +6,7 @@ import android.content.ContextWrapper;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.ViewTreeObserver;
 import android.widget.TextView;
@@ -198,6 +199,7 @@ public final class Message {
 		Snackbar snackbar = whole(Snackbar.make(root(activity), text,
 				duration));
 		snackbar.setAnchorView(anchor(activity));
+		stand(snackbar, activity);
 		// The keyboard, coming or going while it shows, moves the strip
 		// and shows or hides the extra keys: it moves with them.
 		snackbar.setAnchorViewLayoutListenerEnabled(true);
@@ -292,18 +294,32 @@ public final class Message {
 				: activity.findViewById(android.R.id.content);
 	}
 
+	// Over the list alone where that stands beside the shader: else it would
+	// lie over the bar as well.
+	private static void stand(@NonNull Snackbar bar,
+			@NonNull Activity activity) {
+		SheetPage page = activity.findViewById(R.id.shader_sheet);
+		if (page != null && page.isBeside() && listFoot(activity) != null) {
+			var params = (ViewGroup.MarginLayoutParams)
+					bar.getView().getLayoutParams();
+			params.leftMargin += page.getWidth() - page.getWide() -
+					page.getInsetLeft();
+			bar.getView().setLayoutParams(params);
+		}
+	}
+
 	// What stands at the foot of the list of all shaders while that is in
-	// front: the drawer's buttons; in the page "New", also while it has given
-	// way to a scroll, or the ground of the bar and the keyboard.
+	// front: "New", also while it has given way to a scroll, what can be done
+	// with those chosen, or the ground of the bar and the keyboard.
 	@Nullable
 	private static View listFoot(@NonNull Activity activity) {
-		View bar = activity.findViewById(R.id.navigation_bar);
-		if (bar != null) {
-			return bar.isShown() ? bar : null;
-		}
 		View top = activity.findViewById(R.id.page_top);
 		if (top == null || !top.isShown()) {
 			return null;
+		}
+		View choosing = activity.findViewById(R.id.choosing_foot);
+		if (choosing.isShown()) {
+			return choosing;
 		}
 		View make = activity.findViewById(R.id.navigation_new);
 		View field = activity.findViewById(R.id.navigation_search_bar);

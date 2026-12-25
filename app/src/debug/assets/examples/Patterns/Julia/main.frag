@@ -7,6 +7,7 @@ precision mediump float;
 // A Julia set: take a point, square it and add a constant, again and
 // again. Some points fly away, some never do; the picture is the border
 // between them. Move a finger: it is the constant.
+
 #pragma se input "constant.frag"
 uniform sampler2D constant;
 

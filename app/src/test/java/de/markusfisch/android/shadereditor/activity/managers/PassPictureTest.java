@@ -65,9 +65,7 @@ public class PassPictureTest {
 		Row row = browser.rows().stream()
 				.filter(one -> one.name().equals("main.frag"))
 				.findFirst().get();
-		FolderActions actions =
-				ReflectionHelpers.getField(drawer, "folderActions");
-		actions.act(browser.folder(), browser.level(), row, Row.Action.RUN);
+		drawer.openFile(key, ProjectPath.of(row.key()), null);
 
 		Object view = ReflectionHelpers.getField(library, "shaderViewManager");
 		Object shaderView = ReflectionHelpers.getField(view, "shaderView");

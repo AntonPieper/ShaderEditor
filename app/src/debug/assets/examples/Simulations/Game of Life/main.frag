@@ -10,6 +10,7 @@ precision mediump float;
 // pixel per cell, and it reads its own picture of the frame before to
 // compute the next generation. This file only draws that board, large
 // and crisp.
+
 #pragma se input "life.frag"
 uniform sampler2D board;
 

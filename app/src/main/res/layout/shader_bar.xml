@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What is open, at the foot: whether its code is shown, its name and how
 it runs, what it needs, and the way to the others. The name grows out of its
-place as the sheet opens (SheetPath). -->
+place as the sheet opens (SheetPath). Beside the shader its padding is that
+of the end it goes to, and what is still on the way stands in it. -->
 <de.markusfisch.android.shadereditor.widget.FittingLinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	android:id="@+id/shader_bar"
@@ -10,6 +11,7 @@ place as the sheet opens (SheetPath). -->
 	android:baselineAligned="false"
 	android:clickable="true"
 	android:clipChildren="false"
+	android:clipToPadding="false"
 	android:focusable="false"
 	android:gravity="center_vertical"
 	android:orientation="horizontal">

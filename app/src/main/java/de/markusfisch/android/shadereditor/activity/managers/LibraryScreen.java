@@ -41,7 +41,6 @@ import java.util.concurrent.RejectedExecutionException;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.activity.AddUniformActivity;
 import de.markusfisch.android.shadereditor.activity.ScreenModel;
-import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.community.ShaderLink;
 import de.markusfisch.android.shadereditor.app.ShaderEditorApp;
 import de.markusfisch.android.shadereditor.database.DataSource;
@@ -57,7 +56,6 @@ import de.markusfisch.android.shadereditor.project.LibraryMove;
 import de.markusfisch.android.shadereditor.project.AppTextures;
 import de.markusfisch.android.shadereditor.navigation.Moves;
 import de.markusfisch.android.shadereditor.navigation.OpenedFrom;
-import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Others;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.Previews;
@@ -2181,6 +2179,13 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
+					public void onShare(@NonNull String key,
+							@NonNull List<ProjectPath> paths,
+							@NonNull String name) {
+						share.share(key, paths, name);
+					}
+
+					@Override
 					public void onSettings() {
 						navigationManager.goToPreferences();
 					}
@@ -2194,9 +2199,9 @@ public final class LibraryScreen implements ShaderScreen {
 					}
 
 					@Override
-					public void onWhole(@NonNull AboutMenu.Entry entry,
+					public void onWhole(@NonNull OpenItem.Action action,
 							@NonNull Projects.Whole whole) {
-						switch (entry) {
+						switch (action) {
 							case WALLPAPER -> looks.setWallpaper(whole,
 									problem -> {
 								if (problem != null) {
@@ -2207,7 +2212,7 @@ public final class LibraryScreen implements ShaderScreen {
 									host.showWallpaper();
 								}
 							});
-							case COPY -> libraryAdd.saveWhole(whole);
+							case SAVE_COPY -> libraryAdd.saveWhole(whole);
 							case SHARE -> share.share(whole);
 							default -> {
 							}
@@ -2662,26 +2667,6 @@ public final class LibraryScreen implements ShaderScreen {
 		};
 	}
 
-	@Nullable
-	@Override
-	public String aboutName() {
-		String id = aboutOpen();
-		Index.Shader shader = id != null && drawer.others() != null
-				? drawer.others().find(id)
-				: null;
-		return id == null ? null : shader != null
-				? shader.name()
-				: id.substring(id.indexOf('/') + 1);
-	}
-
-	@Override
-	public void about() {
-		drawer.about(aboutOpen(), aboutExample(),
-				open instanceof ProjectFile file
-						? file.getProject().version()
-						: null, true);
-	}
-
 	// What the site calls the open shader, an example as one of its own;
 	// null for one that is neither, or whose id names no author.
 	@Nullable
@@ -2690,7 +2675,7 @@ public final class LibraryScreen implements ShaderScreen {
 			return null;
 		}
 		String made = file.getProject().madeAs();
-		String example = aboutExample() != null
+		String example = isExampleOpen()
 				? Others.example(file.getPath().toString())
 				: null;
 		String id = made != null ? made : example != null
@@ -2699,14 +2684,11 @@ public final class LibraryScreen implements ShaderScreen {
 		return id != null && id.indexOf('/') > 0 ? id : null;
 	}
 
-	// Where the open example is, or null when it is none.
-	@Nullable
-	private Item.Place aboutExample() {
+	/** Whether the open shader is an example. */
+	boolean isExampleOpen() {
 		return open instanceof ProjectFile file && files != null &&
 				holds.projects().isExamples(files.key()) &&
-				Others.example(file.getPath().toString()) != null
-				? Item.Place.file(files.key(), file.getPath().toString())
-				: null;
+				Others.example(file.getPath().toString()) != null;
 	}
 
 	// As when another shader is chosen: what was typed is saved first.

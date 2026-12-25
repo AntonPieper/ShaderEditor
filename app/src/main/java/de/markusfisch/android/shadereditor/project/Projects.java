@@ -544,15 +544,6 @@ public final class Projects {
 		community(fetched, true, done);
 	}
 
-	/**
-	 * The session of a shader of Community that was fetched, to look at
-	 * its files: one there is is left as it is, the file it shows too.
-	 */
-	public void communityFiles(Site.Fetched fetched,
-			CommunityOpening.Kept done) {
-		community(fetched, false, done);
-	}
-
 	/** See {@link CommunityShaders#versions}. On main. */
 	public void communityVersions(Index.Shader shader,
 			Consumer<CommunityShaders.Versions> done) {
@@ -816,14 +807,19 @@ public final class Projects {
 		return files;
 	}
 
-	/** Make whole what the wallpaper shows; done gets why not, or null. */
-	public void setWallpaper(Whole whole, Builtins builtins,
-			Callback<Said> done) {
-		OwnNumbers.Source numbers = (files, entry) ->
-				numbers(whole, builtins).of(files, entry);
-		changeWallpaper(() -> install(Preparation.prepare(store(whole), whole.entry(),
-				ProjectLimits.DEFAULT, builtins), whole.entry(), 1f, 0, null,
-				whole.name(), numbers), done);
+	/**
+	 * Make whole what the wallpaper shows, at that quality and most frames
+	 * a second; done gets why not, or null.
+	 */
+	public void setWallpaper(Whole whole, float quality, int frameRateLimit,
+			Builtins builtins, Callback<Said> done) {
+		boolean own = whole.zip() == null && isLibrary(whole.key());
+		OwnNumbers.Source numbers = own ? savedNumbers(builtins)
+				: (files, entry) -> numbers(whole, builtins).of(files, entry);
+		changeWallpaper(() -> install(Preparation.prepare(
+				store(whole), whole.entry(), ProjectLimits.DEFAULT, builtins),
+				whole.entry(), quality, frameRateLimit,
+				own ? whole.entry() : null, own ? null : whole.name(), numbers), done);
 	}
 
 	/** What is shared of whole: its entry and what it reads. */
@@ -1047,9 +1043,12 @@ public final class Projects {
 		}
 	}
 
-	/** A shader opened before, with its folder's name and kind. */
+	/**
+	 * A shader opened before, with its folder's name and kind; site is what
+	 * the site of Community calls one of it, else null.
+	 */
 	public record Seen(String id, ProjectPath path, long opened,
-			long order, Kind kind, String name, Shot shot) {
+			long order, Kind kind, String name, String site, Shot shot) {
 		/** Its picture where lastOpened was asked to read it, or null. */
 		public byte[] png() {
 			return shot instanceof Shot.Bytes bytes ? bytes.png() : null;
@@ -1089,7 +1088,8 @@ public final class Projects {
 						opened.add(new Seen(session.id(), one.getKey(),
 								one.getValue().at(),
 								one.getValue().order(), kind,
-								session.shownName(), null));
+								session.shownName(), kind == Kind.COMMUNITY
+										? session.location() : null, null));
 					}
 				} catch (IOException e) {
 					// Of this folder none for now.
@@ -1110,7 +1110,7 @@ public final class Projects {
 					shot = Shot.of(shot.read());
 				}
 				shown.add(new Seen(one.id, one.path, one.opened, one.order,
-						one.kind, one.name, shot));
+						one.kind, one.name, one.site, shot));
 			}
 			main.post(() -> done.done(shown));
 		}));

@@ -1,7 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -389,6 +388,8 @@ public final class OpenProject {
 	// runs alone; a result asked for before is stale.
 	// Read on the worker too, by a reading that stops once it moved on.
 	private volatile int generation;
+	// Those of them that changed only what runs.
+	private int reruns;
 	// -1 before the first.
 	private int diagnosed = -1;
 	private int choice;
@@ -1897,18 +1898,35 @@ public final class OpenProject {
 	 */
 	public void shareList(Builtins builtins, ProjectPath folder,
 			ProjectPath entry, OwnNumbers.Source numbers, Listed done) {
+		ProjectPath runs = running;
+		list((files, edited) -> ShareList.of(files, folder, entry, runs,
+				edited, numbers, builtins), done);
+	}
+
+	/** See {@link ShareList#ofAll}. */
+	public void shareAll(Builtins builtins, List<ProjectPath> paths,
+			OwnNumbers.Source numbers, Listed done) {
+		list((files, edited) -> ShareList.ofAll(files, paths, numbers,
+				builtins), done);
+	}
+
+	private interface Listing {
+		ShareList of(ProjectStore files, Set<ProjectPath> edited)
+				throws IOException;
+	}
+
+	private void list(Listing lists, Listed done) {
 		beforeReading();
 		Map<ProjectPath, Text> texts = snapshot();
 		Set<ProjectPath> journaled = journaled();
-		ProjectPath runs = running;
 		anyWorker.execute(() -> {
 			ShareList list = null;
 			Said problem = null;
 			try {
 				Set<ProjectPath> edited = new HashSet<>(texts.keySet());
 				edited.addAll(journaled);
-				list = ShareList.of(new Edited(texts, journaled, true, store),
-						folder, entry, runs, edited, numbers, builtins);
+				list = lists.of(new Edited(texts, journaled, true, store),
+						edited);
 			} catch (IOException e) {
 				problem = StoreProblem.said(e);
 			} catch (OutOfMemoryError e) {
@@ -2165,6 +2183,33 @@ public final class OpenProject {
 									openedFiles.kept(move)), done);
 				}
 			});
+		});
+	}
+
+	/** Tell done what is unsaved at or under paths, as delete asks for it. */
+	public void unsaved(List<ProjectPath> paths, Callback<Unsaved> done) {
+		persist();
+		unsaved(paths, 0, new LinkedHashMap<>(), done);
+	}
+
+	private void unsaved(List<ProjectPath> paths, int at,
+			Map<ProjectPath, Integer> found, Callback<Unsaved> done) {
+		if (at == paths.size()) {
+			done.done(new Unsaved(found));
+			return;
+		}
+		Map<FileRecord, FileRecord.Request> held = new LinkedHashMap<>();
+		// Once what is being saved is.
+		hold(new Journal.Move(paths.get(at), null), held, () -> {
+			for (FileRecord record : held.keySet()) {
+				if (record.unsaved()) {
+					found.put(record.path, record.stamp());
+				}
+			}
+			if (!held.isEmpty()) {
+				release(held, null);
+			}
+			unsaved(paths, at + 1, found, done);
 		});
 	}
 
@@ -2430,6 +2475,7 @@ public final class OpenProject {
 		running = chosen = path;
 		++choice;
 		++generation;
+		++reruns;
 		changed();
 		persist();
 		reading.run();
@@ -2543,11 +2589,13 @@ public final class OpenProject {
 	 * this file would read it. Read off the main thread from the texts as
 	 * they are now, also where they cannot be put together. done gets null
 	 * when nothing can be read, and is not called when a text changes
-	 * before the answer: an answer is never of an older text.
+	 * before the answer: an answer is never of an older text. That another
+	 * file runs by then changes no text.
 	 */
 	public void definition(Builtins builtins, ProjectPath path, int line,
 			int column, Callback<BuiltTrees.Definition> done) {
 		int generation = this.generation;
+		int reruns = this.reruns;
 		ProjectPath entry = running;
 		Edited edited = new Edited(snapshot(), journaled()).running();
 		worker.execute(orElse(() -> {
@@ -2559,7 +2607,9 @@ public final class OpenProject {
 			BuiltTrees.Definition definition = read.programs.isEmpty()
 					? null : read.definition(path, line, column);
 			main.execute(() -> {
-				if (generation == this.generation) {
+				// A file just opened starts to run once that is known,
+				// which must not lose a tap made before.
+				if (this.generation - generation == this.reruns - reruns) {
 					done.done(definition);
 				}
 			});
@@ -2960,10 +3010,12 @@ public final class OpenProject {
 	// other shaders that read it through them, the running one first, else
 	// the files that do. A file whose <...> lines need path, a marker, reads
 	// it too; givenUp: this device has not the memory for every text, so who
-	// else reads it is not known.
+	// else reads it is not known; leaving: the lines of a folder's own files
+	// that name what is outside of it, which change as it moves elsewhere.
 	public record Readers(List<HostDirectives.Reference> lines,
 			List<ProjectPath> users, boolean givenUp, ProjectPath beside,
-			List<HostDirectives.Reference> besideLines) {
+			List<HostDirectives.Reference> besideLines,
+			List<HostDirectives.Reference> leaving) {
 		// Also those of beside, which change when it follows.
 		public List<HostDirectives.Reference> all() {
 			List<HostDirectives.Reference> all = new ArrayList<>(lines);
@@ -2989,22 +3041,37 @@ public final class OpenProject {
 	 */
 	public void readers(ProjectPath path, Wanted wanted, Runnable beyond,
 			Callback<Readers> done) {
+		readers(List.of(path), wanted, beyond,
+				told -> done.done(told.get(0)));
+	}
+
+	/** The same for each of paths, in their order, read together once. */
+	public void readers(List<ProjectPath> paths, Wanted wanted,
+			Runnable beyond, Callback<List<Readers>> done) {
 		ProjectPath entry = running;
-		ProjectPath other = ShaderLanguage.besideOf(path);
 		folderTexts(wanted, true, beyond, folder -> worker.execute(() -> {
-			// Asked of the storage: known also where the texts do not fit.
-			ProjectPath beside = other != null && store.exists(other)
-					? other : null;
-			orElse(() -> {
-				Readers told = readers(folder, path, entry);
-				Readers all = new Readers(told.lines(), told.users(),
-						told.givenUp(), beside, beside == null ? List.of()
-						: readers(folder, beside, entry).lines());
-				if (wanted.wanted()) {
-					main.execute(() -> done.done(all));
+			List<Readers> all = new ArrayList<>();
+			for (ProjectPath path : paths) {
+				if (!wanted.wanted()) {
+					return;
 				}
-			}, () -> main.execute(() -> done.done(new Readers(List.of(),
-					List.of(), true, beside, List.of())))).run();
+				// Asked of the storage: known also where the texts do not
+				// fit.
+				ProjectPath other = ShaderLanguage.besideOf(path);
+				ProjectPath beside = other != null && store.exists(other)
+						? other : null;
+				orElse(() -> {
+					Readers told = readers(folder, path, entry);
+					all.add(new Readers(told.lines(), told.users(),
+							told.givenUp(), beside, beside == null ? List.of()
+							: readers(folder, beside, entry).lines(),
+							told.leaving()));
+				}, () -> all.add(new Readers(List.of(), List.of(), true,
+						beside, List.of(), List.of()))).run();
+			}
+			if (wanted.wanted()) {
+				main.execute(() -> done.done(all));
+			}
 		}));
 	}
 
@@ -3084,7 +3151,28 @@ public final class OpenProject {
 		}
 		return new Readers(lines, told, folder.tooLarge() != null ||
 				folder.texts().isEmpty() && !folder.unread().isEmpty(), null,
-				List.of());
+				List.of(), leaving(folder, path));
+	}
+
+	private static List<HostDirectives.Reference> leaving(FolderTexts folder,
+			ProjectPath path) {
+		Journal.Move at = new Journal.Move(path, null);
+		List<HostDirectives.Reference> lines = new ArrayList<>();
+		for (Map.Entry<ProjectPath, Text> text : folder.texts().entrySet()) {
+			ProjectPath file = text.getKey();
+			if (!at.touches(file) || file.equals(path)) {
+				continue;
+			}
+			for (EditorLanguage.Named named : EditorLanguage.namedAt(
+					ShaderLanguage.of(file.toString()), file,
+					text.getValue(), folder.files())) {
+				if (!named.library() && !at.touches(named.path())) {
+					lines.add(new HostDirectives.Reference(named.path(), file,
+							named.line()));
+				}
+			}
+		}
+		return lines;
 	}
 
 	// Whether path alone makes the project of file, which has <...> lines.
@@ -3975,6 +4063,7 @@ public final class OpenProject {
 					running = found;
 					++this.choice;
 					++this.generation;
+					++this.reruns;
 				}
 				changed();
 				// The last reading again, of what runs now.

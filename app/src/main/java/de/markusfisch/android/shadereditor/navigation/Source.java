@@ -19,7 +19,4 @@ public interface Source {
 	 * itself once it opens it.
 	 */
 	boolean open(Row row, boolean run);
-
-	/** Does one of the actions the row offers. */
-	void act(Row row, Row.Action action);
 }

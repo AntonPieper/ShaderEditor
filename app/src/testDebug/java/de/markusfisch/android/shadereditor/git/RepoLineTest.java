@@ -70,7 +70,7 @@ public class RepoLineTest {
 		});
 		until("the library", () -> opened);
 		View drawer = LayoutInflater.from(activity)
-				.inflate(R.layout.navigation_drawer, null);
+				.inflate(R.layout.navigation_path, null);
 		TextView line = drawer.findViewById(R.id.navigation_subtitle);
 
 		RepoLines.put("sky", "https://github.com/AntonPieper/pocket-shaders");
@@ -177,7 +177,7 @@ public class RepoLineTest {
 		Files.writeString(new File(here, "a.frag").toPath(), "other");
 
 		View drawer = LayoutInflater.from(activity)
-				.inflate(R.layout.navigation_drawer, null);
+				.inflate(R.layout.navigation_path, null);
 		TextView line = drawer.findViewById(R.id.navigation_subtitle);
 		TextView action = drawer.findViewById(R.id.navigation_line_action);
 		// As in the library, which can be written.
@@ -249,8 +249,8 @@ public class RepoLineTest {
 
 	private static int bottomOf(View view, View drawer,
 			AppCompatActivity activity) {
-		int width = activity.getResources().getDimensionPixelSize(
-				R.dimen.se_drawer_max_width);
+		int width = Math.round(328 *
+				activity.getResources().getDisplayMetrics().density);
 		drawer.measure(View.MeasureSpec.makeMeasureSpec(width,
 						View.MeasureSpec.EXACTLY),
 				View.MeasureSpec.makeMeasureSpec(width * 2,

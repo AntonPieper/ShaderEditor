@@ -10,6 +10,7 @@ import android.graphics.drawable.LayerDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -34,8 +35,10 @@ import de.markusfisch.android.shadereditor.widget.SheetPage;
 /**
  * Where everything is while the sheet is open so far. The running shader
  * itself moves to the middle of what the sheet leaves free; the name grows
- * out of the bar. Moving and fading alone, so that nothing is laid out on
- * the way and the shader's surface keeps its size.
+ * out of the bar. Where the page stands beside the shader it comes from the
+ * end, and its edge pushes what ends the bar along. Moving and fading alone,
+ * so that nothing is laid out on the way and the shader's surface keeps its
+ * size.
  */
 final class SheetPath {
 	private final Resources resources;
@@ -53,12 +56,10 @@ final class SheetPath {
 	private final View edge;
 	private final NestedScrollView scroll;
 	private final ViewGroup rest;
-	private final boolean sideways;
-	// What the sheet is upright, null sideways.
-	@Nullable
+	private final boolean beside;
 	private final SheetPage page;
 	private final View handle;
-	// In portrait: from the bar to the open sheet.
+	// Under the shader: from the bar to the open sheet.
 	private final Grown name;
 	private final Grown line;
 	private final int plain;
@@ -67,18 +68,22 @@ final class SheetPath {
 	private float progress;
 	private boolean list;
 	private boolean hasPicture;
-	// How far the shader goes, and how far a sheet that lies sideways.
+	// How far the shader goes, and the sheet that comes beside it.
 	private float shift;
 	private int way;
+	private Insets bars = Insets.NONE;
+	// The bar is laid out for its place beside the page.
+	private boolean narrow;
 
 	/** over is the shader's part of the screen, signs what stands there. */
-	SheetPath(@NonNull View sheet, @NonNull View over, @NonNull View signs,
-			@NonNull View shader, boolean sideways) {
+	SheetPath(@NonNull SheetPage sheet, @NonNull View over,
+			@NonNull View signs, @NonNull View shader) {
 		this.sheet = sheet;
+		page = sheet;
 		this.over = over;
 		this.signs = signs;
 		this.shader = shader;
-		this.sideways = sideways;
+		beside = page.isBeside();
 		resources = sheet.getResources();
 		bar = sheet.findViewById(R.id.shader_bar);
 		code = bar.findViewById(R.id.bar_code);
@@ -89,21 +94,20 @@ final class SheetPath {
 		shaders = bar.findViewById(R.id.bar_shaders);
 		edge = sheet.findViewById(R.id.sheet_edge);
 		scroll = sheet.findViewById(R.id.sheet_scroll);
-		page = sheet instanceof SheetPage upright ? upright : null;
 		handle = sheet.findViewById(R.id.sheet_handle);
-		rest = SheetPage.find(sheet, R.id.sheet_rest);
+		rest = page.find(R.id.sheet_rest);
 		name = new Grown(bar.findViewById(R.id.bar_name),
 				rest.findViewById(R.id.sheet_name));
 		line = new Grown(bar.findViewById(R.id.bar_line),
 				rest.findViewById(R.id.sheet_line));
 		plain = MaterialColors.getColor(sheet, com.google.android.material
 				.R.attr.colorSurfaceContainer);
-		if (sideways) {
+		if (beside) {
 			bar.setBackgroundColor(plain);
+			((FrameLayout.LayoutParams) folder().getLayoutParams()).gravity =
+					Gravity.START;
 		}
-		edge.setBackground(new GradientDrawable(sideways
-				? GradientDrawable.Orientation.LEFT_RIGHT
-				: GradientDrawable.Orientation.TOP_BOTTOM,
+		edge.setBackground(new GradientDrawable(along(),
 				new int[]{0, 0x8c000000, 0xff000000}));
 		((FittingLinearLayout) rest.findViewById(R.id.sheet_large)).setFits(
 				SheetPath::fitLarge);
@@ -117,10 +121,14 @@ final class SheetPath {
 	/** Take whether the list stands in place of the rest. */
 	void setList(boolean list) {
 		this.list = list;
-		padScroll();
 	}
 
-	/** Take how far a sheet that lies sideways goes. */
+	private GradientDrawable.Orientation along() {
+		return beside ? GradientDrawable.Orientation.LEFT_RIGHT
+				: GradientDrawable.Orientation.TOP_BOTTOM;
+	}
+
+	/** Take how far the sheet goes. */
 	void setWay(int way) {
 		if (way != this.way) {
 			this.way = way;
@@ -130,26 +138,15 @@ final class SheetPath {
 
 	/** Keep clear of bars, Android's and a cutout; the grounds do not. */
 	void pad(@NonNull Insets bars) {
-		bar.setPadding(bars.left, 0, bars.right, sideways ? bars.bottom : 0);
-		int width = resources.getDisplayMetrics().widthPixels;
+		this.bars = bars;
+		padBar();
 		signs.setPadding(bars.left + dp(4), bars.top + dp(4),
 				bars.right + dp(4), 0);
-		// Its top is padScroll's: set back in between, it would ask for a
-		// layout each time.
-		scroll.setPadding(sideways ? 0 : bars.left, scroll.getPaddingTop(),
+		// Beside the shader it begins under the signs. The same for the same
+		// insets, so that nobody asks for a layout then.
+		scroll.setPadding(beside ? 0 : bars.left,
+				beside ? signs.getPaddingTop() + dp(56) : 0,
 				bars.right, bars.bottom);
-		// The folder stands over what is beside the shader.
-		View folder = (View) signs.findViewById(R.id.sheet_folder)
-				.getParent();
-		var params = (LinearLayout.LayoutParams) folder.getLayoutParams();
-		int start = sideways
-				? Math.max(dp(8), width / 2 - bars.left - dp(44))
-				: dp(8);
-		// Not for the same insets, see SystemBarMetrics.setHeight.
-		if (params.getMarginStart() != start) {
-			params.setMarginStart(start);
-			folder.setLayoutParams(params);
-		}
 		// Android's signs are white, whatever the shader draws.
 		var strip = new LayerDrawable(new Drawable[]{new ColorDrawable(
 				ContextCompat.getColor(sheet.getContext(),
@@ -157,31 +154,54 @@ final class SheetPath {
 		strip.setLayerGravity(0, Gravity.TOP);
 		strip.setLayerHeight(0, bars.top);
 		over.setBackground(strip);
-		padScroll();
 	}
 
-	// Beside the shader the rest and the list begin under the signs.
-	private void padScroll() {
-		scroll.setPadding(scroll.getPaddingLeft(), sideways
-						? signs.getPaddingTop() + dp(56) : 0,
-				scroll.getPaddingRight(), scroll.getPaddingBottom());
+	private void padBar() {
+		bar.setPadding(bars.left, 0, narrow ? page.getWide() : bars.right,
+				beside ? bars.bottom : 0);
+	}
+
+	// How far the page pushes the end of the bar.
+	private int pushes() {
+		return page.getWide() - bars.right;
+	}
+
+	private View folder() {
+		return signs.findViewById(R.id.sheet_folder);
+	}
+
+	/** Take where the page beside the shader begins. */
+	void setBegins(int left) {
+		padBar();
+		// The folder stands where the page begins, in line with the name.
+		View frame = (View) folder().getParent();
+		var params = (LinearLayout.LayoutParams) frame.getLayoutParams();
+		int close = bars.left + dp(4 + 48);
+		int margin = Math.max(dp(8), left + dp(12) - close);
+		// Not for the same insets, see SystemBarMetrics.setHeight.
+		if (params.leftMargin != margin) {
+			params.leftMargin = margin;
+			frame.setLayoutParams(params);
+		}
 	}
 
 	private void place() {
-		int room = page != null ? page.getRoom() : 0;
+		if (beside) {
+			shift = page.getWide() / 2f;
+			return;
+		}
+		int room = page.getRoom();
 		int free = ((View) sheet.getParent()).getHeight() -
 				sheet.getHeight() + room;
-		if (sideways) {
-			shift = scroll.getWidth() / 2f;
-		} else if (!list || shift == 0) {
+		if (!list || shift == 0) {
 			// The list reaches higher: the shader stays where it is.
 			shift = (shader.getHeight() - Math.max(0, free)) / 2f;
 		}
 		if (name.large.isAttachedToWindow()) {
-			int scrolled = page != null ? page.scrolled() : 0;
+			int scrolled = page.scrolled();
 			int moved = pictureRoom();
 			// Closed the bar is at the page's top, wherever it is laid out.
-			int up = room - (page != null ? bar.getTop() : 0);
+			int up = room - bar.getTop();
 			name.place(sheet, moved, up, scrolled);
 			line.place(sheet, moved, up, scrolled);
 		}
@@ -200,16 +220,21 @@ final class SheetPath {
 
 	/** Whether nothing of the shader is seen. */
 	boolean covers() {
-		return page != null && !list && progress == 1 && page.share() == 1;
+		return !beside && !list && progress == 1 && page.share() == 1;
 	}
 
 	/**
-	 * Take whether the bar shows the picture beside the name, for the list;
-	 * it is laid out for that where nobody sees it. A large font needs all
-	 * of its width for the name.
+	 * Take whether the sheet is open: for the list the bar shows the picture
+	 * beside the name, or ends where the page beside it begins; it is laid
+	 * out for that before or after the way, not on it. A large font needs
+	 * all of its width for the name.
 	 */
-	void setPictured(boolean pictured) {
-		boolean shown = pictured && hasPicture &&
+	void setOpen(boolean open) {
+		if (narrow != (open && beside)) {
+			narrow = open && beside;
+			padBar();
+		}
+		boolean shown = open && hasPicture && !beside &&
 				resources.getConfiguration().fontScale <= 1.3f;
 		picture.setVisibility(shown ? View.VISIBLE : View.GONE);
 	}
@@ -222,28 +247,12 @@ final class SheetPath {
 								R.dimen.bar_picture_gap);
 	}
 
-	// The one place that says where everything is while it is open so far.
-	void lay(float p) {
-		progress = p;
-		if (page != null) {
-			layPage(p);
-			return;
-		}
-		code.setAlpha(1 - between(0, .3f, p));
-		shaders.setAlpha(1 - between(0, .2f, p));
-		state.setAlpha(1 - between(0, .3f, p));
-		sound.setAlpha(1 - between(0, .3f, p));
-		over.setAlpha(between(.6f, 1, p));
-		signs.setAlpha(between(.6f, 1, p));
-		signs.setVisibility(p > .6f ? View.VISIBLE : View.INVISIBLE);
-		bar.setVisibility(p < .4f ? View.VISIBLE : View.INVISIBLE);
-		laySideways(p);
-	}
-
-	// From the bar to the shader's first screen, and from there, scrolled,
+	// The one place that says where everything is while it is open so far:
+	// from the bar to the shader's first screen, and from there, scrolled,
 	// to the list, where the bar stands at the foot again: there it stays
 	// while the page comes or goes with the list.
-	private void layPage(float p) {
+	void lay(float p) {
+		progress = p;
 		float q = list ? 0 : page.share();
 		boolean grows = q == 0;
 		code.setAlpha(grows ? 1 - between(0, .3f, p) : 1);
@@ -252,16 +261,20 @@ final class SheetPath {
 		sound.setAlpha(grows ? 1 - between(0, .3f, p) : 1);
 		float there = between(.7f, 1, q);
 		// The keyboard stands in its place while one searches.
-		boolean bars = grows ? p < .4f : there > 0 && !page.isTyping();
+		boolean bars = grows ? p < .4f : there > 0 && !page.isTyping() &&
+				(beside || !page.isChoosing());
 		bar.setAlpha(grows ? 1 : there);
 		layLit(grows ? 0 : p);
 		show(bar, bars);
-		int foot = ((View) sheet.getParent()).getHeight() -
-				page.footHeight() - sheet.getTop();
-		bar.setTranslationY((grows ? page.getRoom() : foot) - bar.getTop());
+		// Beside the shader it stands in its place all the way.
+		int floor = ((View) sheet.getParent()).getHeight() -
+				(beside ? 0 : sheet.getTop());
+		int foot = floor - page.footHeight();
+		bar.setTranslationY((grows && !beside ? page.getRoom() : foot) -
+				bar.getTop());
 		page.foot().setTranslationY(foot);
-		page.foot().setAlpha(there);
-		page.placeNew(there * between(.5f, 1, p), foot);
+		page.foot().setAlpha(beside ? 0 : there);
+		page.placeNew(there * between(.5f, 1, p), floor - page.under());
 		float topped = between(.6f, 1, q);
 		page.top().setAlpha(topped);
 		show(page.top(), topped > 0);
@@ -270,6 +283,10 @@ final class SheetPath {
 		signs.setAlpha(signed);
 		show(signs, signed > 0);
 		page.layGround();
+		if (beside) {
+			layBeside(p, grows);
+			return;
+		}
 		// Closed, the list reaches under Android's bar where the open
 		// shader's row is short. It is there before its first text is seen.
 		page.setListAlpha(grows ? between(0, .1f, p) : 1);
@@ -326,15 +343,23 @@ final class SheetPath {
 	}
 
 	// The finger moves the whole up; the bar stays at the foot, and the
-	// panel comes from the end at its full height.
-	private void laySideways(float p) {
-		View panel = sheet.findViewById(R.id.sheet_panel);
-		panel.setVisibility(p > 0 ? View.VISIBLE : View.INVISIBLE);
-		panel.setTranslationY(-(1 - p) * way);
-		panel.setTranslationX((1 - p) * (2 * shift + edge.getWidth()));
-		bar.setTranslationY(p * way);
-		bar.setAlpha(1 - between(.1f, .4f, p));
-		names.setAlpha(1 - between(.05f, .28f, p));
+	// page comes from the end at its full height. Closed, only the bar is
+	// on the screen, and nothing lies over the code.
+	private void layBeside(float p, boolean grows) {
+		sheet.setTranslationY(p > 0 ? -(1 - p) * way : 0);
+		if (p == 0) {
+			// Closed it is at the page's top.
+			bar.setTranslationY(-bar.getTop());
+		}
+		page.slide((1 - p) * (page.getWide() + edge.getWidth()));
+		if (grows) {
+			bar.setAlpha(1 - between(.1f, .4f, p));
+		}
+		names.setAlpha(grows ? 1 - between(.05f, .28f, p) : 1);
+		float pushed = (narrow ? 1 - p : -p) * pushes();
+		shaders.setTranslationX(pushed);
+		state.setTranslationX(pushed);
+		handle.setAlpha(0);
 		shader.setTranslationX(-shift * p);
 	}
 
@@ -345,15 +370,8 @@ final class SheetPath {
 		// While the ground is seen, its hue does not jump for a like one.
 		tone = PictureTone.of(bitmap, plain,
 				progress > 0 && tone != plain ? tone : 0);
-		var ground = new GradientDrawable(sideways
-				? GradientDrawable.Orientation.LEFT_RIGHT
-				: GradientDrawable.Orientation.TOP_BOTTOM,
-				new int[]{tone, plain});
-		if (page != null) {
-			page.setGround(ground);
-		} else {
-			scroll.setBackground(ground);
-		}
+		page.setGround(new GradientDrawable(along(),
+				new int[]{tone, plain}));
 		tinted = tone;
 		edge.getBackground().setTint(tone);
 		lay(progress);
