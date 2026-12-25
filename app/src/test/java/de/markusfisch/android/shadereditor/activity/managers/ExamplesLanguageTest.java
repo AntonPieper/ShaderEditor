@@ -33,6 +33,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.database.Database;
@@ -294,13 +295,17 @@ public class ExamplesLanguageTest {
 	// They act on the file, whose name is not the one that was pressed.
 	@Test
 	public void renameAndDeleteSayBothNames() throws IOException {
-		FolderSource source = mine();
-		for (Row.Action action : List.of(Row.Action.DELETE,
-				Row.Action.RENAME)) {
-			source.at(browser.level()).act(row("Sketches"), action);
-			work(drawer());
+		mine();
+		Dialog before = null;
+		for (int button : new int[]{R.id.choosing_delete,
+				R.id.choosing_rename}) {
+			Marking.press(screen.get(), drawer(), row("Sketches"), button);
+			Dialog earlier = before;
+			Screens.until("the question", () ->
+					ShadowDialog.getLatestDialog() != earlier);
+			before = ShadowDialog.getLatestDialog();
 			Dialog asks = ShadowDialog.getLatestDialog();
-			TextView says = asks.findViewById(action == Row.Action.DELETE
+			TextView says = asks.findViewById(button == R.id.choosing_delete
 					? androidx.appcompat.R.id.alertTitle
 					: de.markusfisch.android.shadereditor.R.id.name_message);
 			assertTrue(says.getText().toString(), says.getText().toString()

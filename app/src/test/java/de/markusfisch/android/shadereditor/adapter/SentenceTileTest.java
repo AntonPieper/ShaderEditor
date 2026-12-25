@@ -68,10 +68,9 @@ public class SentenceTileTest {
 		tile = adapter.onCreateViewHolder(new FrameLayout(activity),
 				adapter.getItemViewType(0));
 		var dimens = activity.getResources();
-		int count = Tiles.perLine(font);
-		// The page of the narrowest phone: the drawer, which is only
-		// sideways, is wider.
+		// The page of the narrowest phone.
 		int page = 320;
+		int count = Tiles.perLine(page, font);
 		int[] sides = Tiles.sides(0, count, dimens.getDimensionPixelSize(
 				R.dimen.tile_edge), dimens.getDimensionPixelSize(
 				R.dimen.tile_gap));

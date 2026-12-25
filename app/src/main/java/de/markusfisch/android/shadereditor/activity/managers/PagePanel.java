@@ -18,10 +18,10 @@ import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 /**
  * Holds the list of all shaders in the open sheet, where one scrolls on to
- * it from the open shader. It is shown while the page stands in the list:
- * the rows seen under the shader are not what one looks at.
+ * it from the open shader: its views, its way in and out, the keys and Back.
+ * What the list shows and does is {@link NavigationDrawer}'s.
  */
-final class PagePanel implements ListHolder, ShaderSheet.PageHost {
+final class PagePanel implements ShaderSheet.PageHost {
 	private final AppCompatActivity activity;
 	private final ShaderSheet sheet;
 	private final SheetPage page;
@@ -43,8 +43,8 @@ final class PagePanel implements ListHolder, ShaderSheet.PageHost {
 		sheet.setPageHost(this);
 	}
 
-	@Override
-	public void hold(@NonNull NavigationDrawer list) {
+	/** Take list, before anything else is asked. Its browser comes later. */
+	void hold(@NonNull NavigationDrawer list) {
 		this.list = list;
 		up.setOnClickListener(v -> {
 			if (v.isFocused()) {
@@ -59,50 +59,50 @@ final class PagePanel implements ListHolder, ShaderSheet.PageHost {
 		make.setOnClickListener(v -> list.tapNew());
 	}
 
+	/** Holds the path and the lists, for the {@link FolderBrowser}. */
 	@NonNull
-	@Override
-	public View view() {
+	SheetPage view() {
 		return page;
 	}
 
+	/** Has Last opened, which stands over the list. */
 	@NonNull
-	@Override
-	public View menu() {
+	SheetContent strip() {
+		return sheet.content();
+	}
+
+	/** What the menu of the level hangs on. */
+	@NonNull
+	View menu() {
 		return menu;
 	}
 
-	@Override
-	public void open() {
+	void open() {
 		sheet.openList();
 	}
 
-	@Override
-	public void close() {
+	void close() {
 		if (isShown()) {
 			sheet.close();
 		}
 	}
 
-	// What comes in front is the sheet, and the list in it.
-	@Override
-	public void giveWay() {
-	}
-
-	// The shader with the first of the list below it does not count: the
-	// list may be made anew there, as behind a closed drawer.
-	@Override
-	public boolean isShown() {
+	/**
+	 * Whether the list is what one looks at. The shader with the first of the
+	 * list below it does not count: the list may be made anew there.
+	 */
+	boolean isShown() {
 		return sheet.isAtList();
 	}
 
-	@Override
-	public void setReloading(boolean reloading) {
+	/** Shows whether the level is being read again. */
+	void setReloading(boolean reloading) {
 		page.findViewById(R.id.page_reloading).setVisibility(reloading
 				? View.VISIBLE : View.GONE);
 	}
 
-	@Override
-	public void show(@NonNull Listing listing) {
+	/** Shows around the list what listing lets one do. */
+	void show(@NonNull Listing listing) {
 		// Said as the page comes to the list, and for each level there.
 		ViewCompat.setAccessibilityPaneTitle(page.top(), listing.title());
 		up.setVisibility(list.browser().isTop() ? View.GONE : View.VISIBLE);
@@ -115,18 +115,14 @@ final class PagePanel implements ListHolder, ShaderSheet.PageHost {
 			// The page says how much of it is seen.
 			make.setVisibility(View.INVISIBLE);
 		}
-		ListBar.dressNew(make, action);
-	}
-
-	@Override
-	public boolean hasOpen() {
-		return false;
-	}
-
-	// Last opened is the page's own, above the list.
-	@Override
-	public boolean hasRecent() {
-		return true;
+		make.setText(switch (action) {
+			case NEW_SHADER -> R.string.add_shader;
+			case OPEN_FOLDER -> R.string.nav_open_folder;
+			default -> R.string.nav_new;
+		});
+		make.setIconResource(action == Listing.Bar.OPEN_FOLDER
+				? R.drawable.ic_folder_open
+				: R.drawable.ic_add);
 	}
 
 	@Override
@@ -142,10 +138,12 @@ final class PagePanel implements ListHolder, ShaderSheet.PageHost {
 		// Before the keys come here: the end of tuning can give them, and
 		// the keyboard, to the code.
 		list.opening(again);
-		if (!rows.isInTouchMode()) {
-			((KeptFocusLayout) rows.getLayoutManager()).enter();
+		if (!list.browser().typeOn()) {
+			if (!rows.isInTouchMode()) {
+				((KeptFocusLayout) rows.getLayoutManager()).enter();
+			}
+			SoftKeyboard.hide(activity, rows);
 		}
-		SoftKeyboard.hide(activity, rows);
 		list.arrives();
 		// Before the rows are laid out, so that it is done once.
 		list.bindAnew();
@@ -162,6 +160,11 @@ final class PagePanel implements ListHolder, ShaderSheet.PageHost {
 	}
 
 	@Override
+	public void onLeaves() {
+		list.choosing().end();
+	}
+
+	@Override
 	public void onClosed() {
 		list.gone();
 		if (keyboard && activity.getCurrentFocus() instanceof CodeView code) {
@@ -172,6 +175,7 @@ final class PagePanel implements ListHolder, ShaderSheet.PageHost {
 
 	@Override
 	public boolean back() {
-		return list.browser().endSearch() || list.browser().goUp();
+		return list.choosing().end() || list.browser().endSearch() ||
+				list.browser().goUp();
 	}
 }

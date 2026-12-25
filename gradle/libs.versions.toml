@@ -19,7 +19,6 @@ robolectricSdk23 = "6.0.1_r3-robolectric-r1-i7"
 robolectricSdk35 = "15-robolectric-13954326-i7"
 material = "1.14.0"
 sshd = "2.21.0"
-swiperefreshlayout = "1.2.0"
 testRunner = "1.7.0"
 
 [libraries]
@@ -42,7 +41,6 @@ robolectric-sdk23 = { module = "org.robolectric:android-all-instrumented", versi
 robolectric-sdk35 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricSdk35" }
 sshd = { module = "org.apache.sshd:sshd-core", version.ref = "sshd" }
 material = { module = "com.google.android.material:material", version.ref = "material" }
-androidx-swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version.ref = "swiperefreshlayout" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

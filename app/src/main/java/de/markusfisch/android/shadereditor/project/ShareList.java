@@ -118,6 +118,51 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 				List.copyOf(others.values()));
 	}
 
+	/**
+	 * Of the files and folders at paths, which lie anywhere in files: they
+	 * and what the shaders among them read all go along, as needed and as
+	 * the one line of others.
+	 */
+	static ShareList ofAll(ProjectStore files, List<ProjectPath> paths,
+			OwnNumbers.Source numbers, Builtins builtins) throws IOException {
+		Sharing needed = new Sharing(null, new TreeMap<>(),
+				new ArrayList<>());
+		Map<String, byte[]> more = new TreeMap<>();
+		ProjectStore walk = files.walk();
+		for (ProjectPath path : paths) {
+			if (walk.list(path) instanceof ProjectStore.Entries) {
+				Sharing.add(walk, path, more, needed.missing(), MOST_FILES,
+						null);
+			} else if (Naming.namesShader(path.getFileName()) &&
+					walk.exists(path)) {
+				Sharing one = Sharing.of(files, null, path, builtins);
+				one = one.with(numbers.of(files, path));
+				needed.files().putAll(one.files());
+				needed.missing().addAll(one.missing());
+			} else {
+				more.put(path.toString(), null);
+			}
+		}
+		more.keySet().removeAll(needed.files().keySet());
+		ShareList list = new ShareList(files, "", needed, List.of(),
+				List.of());
+		// What the shaders in the folders read elsewhere.
+		for (String path : list.lacks(more.keySet(), builtins, () -> true)) {
+			if (walk.exists(ProjectPath.of(path))) {
+				more.put(path, null);
+			} else {
+				needed.missing().add(path);
+			}
+		}
+		if (more.size() + needed.files().size() > MOST_FILES) {
+			throw new IOException("these are more than " + MOST_FILES +
+					" files");
+		}
+		return new ShareList(files, "", needed, List.of(), List.of(
+				new Line("", new ArrayList<>(more.keySet()), true,
+						ProjectStore.UNKNOWN, null)));
+	}
+
 	// The shader of the project in, null where it is none or names none.
 	private static ProjectPath entry(ProjectStore files, String in) {
 		ProjectPath entry = ProjectManifest.MAIN;

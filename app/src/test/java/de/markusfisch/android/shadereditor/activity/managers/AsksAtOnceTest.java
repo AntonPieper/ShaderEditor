@@ -498,7 +498,7 @@ public class AsksAtOnceTest {
 		ReflectionHelpers.callInstanceMethod(actions, "move",
 				ClassParameter.from(String.class, key),
 				ClassParameter.from(OpenProject.class, project),
-				ClassParameter.from(ProjectPath.class, COMMON),
+				ClassParameter.from(List.class, List.of(COMMON)),
 				ClassParameter.from(Level.class, Level.folder(key, "Sun")));
 		FolderChooser chooser = ReflectionHelpers.getField(drawer, "chooser");
 		View use = use(chooser);

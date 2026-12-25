@@ -12,7 +12,6 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.widget.TextView;
 
-import androidx.drawerlayout.widget.DrawerLayout;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -181,10 +180,10 @@ public class AlwaysSavesTest {
 	@Test
 	@Config(qualifiers = "w640dp-h360dp-land")
 	public void whatIsSavedByItselfComesFirstInRecent() {
-		openDrawer();
+		openList();
 		steps("the files are listed", () -> listed().size() > 1);
 		assertTrue(before(listed(), "other.frag", "main.frag"));
-		closeDrawer();
+		closeList();
 
 		type(TYPED);
 		pause(() -> !file().isModified());
@@ -195,7 +194,7 @@ public class AlwaysSavesTest {
 			return before(paths(later), "main.frag", "other.frag");
 		});
 
-		openDrawer();
+		openList();
 		assertTrue(before(listed(), "main.frag", "other.frag"));
 	}
 
@@ -239,24 +238,15 @@ public class AlwaysSavesTest {
 		return field(field(screen.get(), "screen"), "drawer");
 	}
 
-	// Robolectric slides nothing: told as a slide tells it.
-	private void openDrawer() {
-		DrawerLayout layout = screen.get().findViewById(
-				R.id.drawer_layout);
-		for (DrawerLayout.DrawerListener told : new ArrayList<>(
-				ReflectionHelpers.<List<DrawerLayout.DrawerListener>>getField(
-						layout, "mListeners"))) {
-			told.onDrawerStateChanged(DrawerLayout.STATE_SETTLING);
-		}
-		layout.openDrawer(screen.get().<View>findViewById(
-				R.id.navigation_drawer), false);
+	private void openList() {
+		screen.get().findViewById(R.id.bar_shaders).performClick();
 	}
 
-	private void closeDrawer() {
-		DrawerLayout layout = screen.get().findViewById(
-				R.id.drawer_layout);
-		layout.closeDrawer(screen.get().<View>findViewById(
-				R.id.navigation_drawer), false);
+	private void closeList() {
+		screen.get().findViewById(R.id.bar_code).performClick();
+		steps("the list is closed", () -> !ReflectionHelpers
+				.<Boolean>callInstanceMethod(field(drawer(), "panel"),
+						"isShown"));
 	}
 
 	// Left at once: the first save that fails is the one of leaving.

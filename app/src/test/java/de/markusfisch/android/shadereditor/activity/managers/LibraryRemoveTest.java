@@ -41,6 +41,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.navigation.FolderChoice;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.LibraryAdding;
 import de.markusfisch.android.shadereditor.project.OpenProject;
@@ -131,16 +132,6 @@ public class LibraryRemoveTest {
 		actions = new FolderActions(activity, holds,
 				new FolderActions.Host() {
 					@Override
-					public void open(@NonNull String key,
-							@NonNull ProjectPath path) {
-					}
-
-					@Override
-					public void share(@NonNull String key,
-							@NonNull ProjectPath folder) {
-					}
-
-					@Override
 					public void changed(@NonNull String key,
 							@NonNull ProjectPath path) {
 						changed[0] = true;
@@ -153,8 +144,9 @@ public class LibraryRemoveTest {
 
 					@Override
 					public void chooseFolder(@NonNull Level from,
-							@NonNull String file,
-							@NonNull FolderActions.Chosen chosen) {
+							@NonNull FolderChoice.Moving moving,
+							@NonNull String name,
+							@NonNull FolderActions.ChosenFolder chosen) {
 					}
 
 					@Override
@@ -196,7 +188,8 @@ public class LibraryRemoveTest {
 	@Test
 	public void aTapBesideTheDeleteQuestionLeavesItStanding() {
 		open();
-		actions.delete(projects.libraryKey(), project, NOISE, "noise", true);
+		actions.delete(projects.libraryKey(), project, List.of(NOISE), "noise",
+				true);
 		until("the dialog", () -> ShadowDialog.getLatestDialog() != null);
 
 		assertFalse(Shadows.shadowOf(ShadowDialog.getLatestDialog())

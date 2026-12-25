@@ -67,7 +67,7 @@ public class RenameEverywhereTest {
 	public void oneUndoTakesBackTheNameAndEveryLine() throws IOException {
 		open();
 		rename("textures/noise.png", "textures/grain.png");
-		assertNull(RenameReferences.changedSince(rename));
+		assertNull(RenameReferences.changedSince(List.of(rename)));
 		assertTrue(text("photo.frag").contains("grain.png"));
 
 		takeBack();

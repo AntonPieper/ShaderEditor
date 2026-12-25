@@ -11,7 +11,9 @@
 /// so it works in GLSL ES 1.00. At whole numbers it repeats every 10000 along
 /// each axis.
 float hash21(vec2 p) {
-	vec3 q = fract(vec3(p.x, p.y, p.x) * 0.1031);
+	// A vec2: from a vec3 of the same numbers some compilers round one corner
+	// in two ways, and the noise tears between cells.
+	vec3 q = fract(p * 0.1031).xyx;
 	q += q.x * (q.y + 33.33) + q.y * (q.z + 33.33) + q.z * (q.x + 33.33);
 	return fract((q.x + q.y) * q.z);
 }
