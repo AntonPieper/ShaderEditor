@@ -11,6 +11,6 @@ pass has its place under it -->
 		android:translateY="880">
 		<path
 			android:fillColor="@android:color/white"
-			android:pathData="M480-360 280-560h400L480-360Z" />
+			android:pathData="M480-360L280-560h400L480-360Z" />
 	</group>
 </vector>

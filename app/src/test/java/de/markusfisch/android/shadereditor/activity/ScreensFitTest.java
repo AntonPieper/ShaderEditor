@@ -292,6 +292,11 @@ public class ScreensFitTest {
 			at.open(AddUniformActivity.class);
 			at.await(() -> at.find(v -> v instanceof AbsListView));
 		}),
+		// The folder of the open file, with the buttons at the foot.
+		DRAWER(at -> {
+			at.drawer();
+			at.await(() -> at.find(v -> v.getId() == R.id.navigation_open));
+		}),
 		EXPLORE_PLACES(at -> {
 			// The top of the drawer, where Explore's places stand. One of
 			// Community is the same row; it needs the site.
@@ -405,9 +410,10 @@ public class ScreensFitTest {
 		screen.windowFocusChanged(true);
 		Screens.awaitFirstFile(screen);
 		insets();
-		// The shader of the folder Sunset, chosen as anyone would.
+		// The shader of the folder Sunset, chosen as anyone would: in the
+		// page by its tile, as Last opened has only what was opened there.
 		drawer();
-		tap("main.frag");
+		tap(portrait ? "Sunset" : "main.frag");
 		await(() -> find(v -> v instanceof CodeView &&
 				text((CodeView) v).contains("WEATHER")));
 		state.way.go(this);
@@ -764,8 +770,13 @@ public class ScreensFitTest {
 		// A control, not a bar that only takes the touches beside its own.
 		if (view.isClickable() && !scrolls && !hasControls(view)) {
 			Rect seen = new Rect();
+			// Where it is drawn: the page moves its bars without a layout.
+			int[] in = new int[2];
+			int[] of = new int[2];
+			view.getLocationInWindow(in);
+			root.getLocationInWindow(of);
 			Rect at = new Rect(0, 0, view.getWidth(), view.getHeight());
-			((ViewGroup) root).offsetDescendantRectToMyCoords(view, at);
+			at.offset(in[0] - of[0], in[1] - of[1]);
 			// The shader above the sheet reaches behind Android's bars.
 			Rect room = view.getId() == R.id.sheet_shader
 					? new Rect(0, 0, root.getWidth(), root.getHeight())
@@ -872,11 +883,6 @@ public class ScreensFitTest {
 					Character.isLetter(text.getText().charAt(end))) {
 				cut = "a word broken";
 			}
-		}
-		// Not proven: the drawer's bar is being designed anew.
-		if ("a word broken".equals(cut) &&
-				view.getId() == R.id.navigation_open) {
-			cut = null;
 		}
 		if (view.getMaxLines() >= 0 && lines > view.getMaxLines()) {
 			cut = lines + " lines of " + view.getMaxLines();
