@@ -630,6 +630,7 @@ final class FileRecord {
 			return;
 		}
 		at = -1;
+		atBefore = -1;
 		if (flush.removes() && journal == Journaled.NONE) {
 			// It is still there, with the text it had.
 			journal = Journaled.TEXT;

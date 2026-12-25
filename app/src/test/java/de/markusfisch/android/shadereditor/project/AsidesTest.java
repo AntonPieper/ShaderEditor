@@ -420,8 +420,10 @@ public class AsidesTest {
 		assertTrue(delete("lib/noise", Map.of())
 				instanceof OpenProject.Refused);
 		documents.failure = null;
-		assertTrue(delete("lib/noise", Map.of())
-				instanceof OpenProject.Deleted);
+		// It went back first, so it has an Undo like any other.
+		restore(deleted("lib/noise"));
+		assertEquals(before, there());
+		deleted("lib/noise");
 		Asides.forgetAll();
 		open();
 		assertNothingOf("noise");
