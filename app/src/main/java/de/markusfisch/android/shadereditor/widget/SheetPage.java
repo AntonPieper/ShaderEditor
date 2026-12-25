@@ -306,8 +306,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			one.list.setNestedScrollingEnabled(one.list == list);
 			side = one.list == list ? one : side;
 		}
-		this.isTop = isTop;
-		blockHead();
+		setTop(isTop);
 		this.slides = slides;
 		if (isTop || !slides) {
 			// Else it is seen where it was until that is gone.
@@ -318,6 +317,15 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		side.begin();
 		make.setAway(false);
 		requestLayout();
+	}
+
+	/** Take whether the level is the first, over which Last opened stands. */
+	public void setTop(boolean isTop) {
+		if (isTop != this.isTop) {
+			this.isTop = isTop;
+			blockHead();
+			requestLayout();
+		}
 	}
 
 	/** The list that came in stands. */

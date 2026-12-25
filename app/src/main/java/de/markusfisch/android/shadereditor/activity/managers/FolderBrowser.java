@@ -943,6 +943,10 @@ final class FolderBrowser {
 	}
 
 	private void show() {
+		if (page != null) {
+			// Also of a level put back, before the list goes to its place.
+			page.setTop(isTop());
+		}
 		path.show(path(level), this::visit);
 		// Explore says Example, not the lock.
 		readOnly.setVisibility(listing.readOnly() &&
