@@ -22,6 +22,8 @@ import androidx.lifecycle.LifecycleOwner;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
+import de.markusfisch.android.shadereditor.project.Said;
+
 import java.util.concurrent.ExecutionException;
 
 public class CameraListener {
@@ -73,7 +75,7 @@ public class CameraListener {
 	private boolean bound;
 	// Why the camera cannot be used, until it was taken.
 	@Nullable
-	private String failure;
+	private Said failure;
 
 	// Every use of a SurfaceTexture holds surfaceLock. The main thread
 	// creates one for each surface request and releases it when CameraX is
@@ -215,10 +217,10 @@ public class CameraListener {
 			// take the use case. The client it displaced gets the camera
 			// back.
 			synchronized (this) {
-				failure = (facing == CameraSelector.LENS_FACING_FRONT
-						? "The front camera"
-						: "The back camera") + " cannot be opened" +
-						(e.getMessage() != null ? ": " + e.getMessage() : "");
+				failure = Said.of(facing == CameraSelector.LENS_FACING_FRONT
+						? Said.Kind.FRONT_CAMERA
+						: Said.Kind.BACK_CAMERA,
+						e.getMessage() != null ? ": " + e.getMessage() : "");
 			}
 			allowed = false;
 			arbiter.withdraw(client);
@@ -314,15 +316,15 @@ public class CameraListener {
 	}
 
 	// Any thread.
-	public synchronized void fail(@NonNull String message) {
-		failure = message;
+	public synchronized void fail(@NonNull Said said) {
+		failure = said;
 	}
 
 	@Nullable
-	public synchronized String takeFailure() {
-		String message = failure;
+	public synchronized Said takeFailure() {
+		Said said = failure;
 		failure = null;
-		return message;
+		return said;
 	}
 
 	// GL thread. True once the texture has a picture.
