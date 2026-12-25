@@ -73,6 +73,12 @@ public class DocToolTest {
 				"/// # Titel\n/// Te|xt"));
 	}
 
+	@Test
+	public void aHeadingTakesThePlaceOfAnItem() {
+		assertEquals("/// - a\n/// ## b c\n/// - d", used(
+				MarkdownTool.HEADING, "/// - a\n/// - b|\n///   c\n/// - d"));
+	}
+
 	private static String letters(String s) {
 		return s.replaceAll("[^\\p{L}]", "");
 	}
