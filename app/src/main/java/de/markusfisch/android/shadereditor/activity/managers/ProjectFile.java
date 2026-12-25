@@ -49,8 +49,9 @@ public final class ProjectFile implements OpenItem {
 
 		void onDelete(@NonNull ProjectFile file);
 
-		// With what it reads, elsewhere.
-		void onSaveCopy(@NonNull ProjectFile file);
+		// With what it reads, and also, elsewhere.
+		void onSaveCopy(@NonNull ProjectFile file,
+				@Nullable ProjectPath also);
 
 		// With what it reads, to another app.
 		void onShare(@NonNull ProjectFile file);
@@ -438,13 +439,18 @@ public final class ProjectFile implements OpenItem {
 	@Override
 	public void saveCopy() {
 		if (can(Action.SAVE_COPY)) {
-			listener.onSaveCopy(this);
+			listener.onSaveCopy(this, null);
 		}
 	}
 
 	/** Save a copy also where the file itself could be saved. */
 	void copyElsewhere() {
-		listener.onSaveCopy(this);
+		listener.onSaveCopy(this, null);
+	}
+
+	/** As {@link #copyElsewhere()}, the file at also with it. */
+	void copyElsewhere(@NonNull ProjectPath also) {
+		listener.onSaveCopy(this, also);
 	}
 
 	@Override

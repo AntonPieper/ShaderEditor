@@ -192,9 +192,12 @@ final class NewFile {
 					template.getBytes(StandardCharsets.UTF_8), null, made -> {
 				if (made.path() == null) {
 					cannotHere(untitled, made.problem());
-				} else {
-					made(new Made(key, made.path(), false, true, null, true));
+					return;
+				} else if (made.problem() != null) {
+					failed(null, context.getString(R.string.library_not_kept,
+							SaidWords.of(context, made.problem())));
 				}
+				made(new Made(key, made.path(), false, true, null, true));
 			});
 			return;
 		}
