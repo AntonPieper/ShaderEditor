@@ -30,6 +30,10 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 final class RowFiles {
 	/** Does what a tap in the row asks for. */
 	interface Host {
+		/** A file in the row was tapped. */
+		default void onTap() {
+		}
+
 		void showImage(@NonNull ProjectPath path);
 
 		/** Opens a saved state in its shader. */
@@ -150,6 +154,7 @@ final class RowFiles {
 	 * its name; any other file opens.
 	 */
 	void open(@NonNull ProjectPath path) {
+		host.onTap();
 		int tap = ++tapped;
 		OpenProject in = project;
 		if (in == null) {
@@ -167,6 +172,11 @@ final class RowFiles {
 				opener.open(path);
 			}
 		});
+	}
+
+	/** What was tapped before does not open anymore. */
+	void forgetTap() {
+		++tapped;
 	}
 
 	void add() {

@@ -87,6 +87,15 @@ public final class ProjectFileManager {
 		default void onTapDecided(@NonNull ProjectFile file, boolean runs) {
 		}
 
+		// What a tap opened is left before that was decided; its text tells.
+		default void onTapLeft(@NonNull ProjectFile file, @NonNull Text text) {
+		}
+
+		// What the engine has stands for the build just made: no picture
+		// of it follows.
+		default void onStands() {
+		}
+
 		// A file was opened, rather than followed to a new name.
 		void onOpened();
 
@@ -681,6 +690,7 @@ public final class ProjectFileManager {
 		editor.setBuilt(lines != null ? lines.off(at, language) : null,
 				prepared.texts().get(at), language, located);
 		if (stands) {
+			listener.onStands();
 			return;
 		}
 		int number = ++handed;
@@ -800,6 +810,23 @@ public final class ProjectFileManager {
 		return CompiledSource.language(gles >> 16, gles & 0xffff);
 	}
 
+	// Once the picture of a build is there: what its texts tell that the
+	// engine does not. done hears nothing of a build that moved on.
+	public void readWarnings(
+			@NonNull FileTexts.Callback<List<ProjectDiagnostic>> done) {
+		ProjectFile shown = file;
+		if (shown == null || build == null) {
+			return;
+		}
+		shown.getProject().unsetGlobals(build,
+				activity.getString(R.string.unset_global), found -> {
+					if (file != null &&
+							file.getProject() == shown.getProject()) {
+						done.done(found);
+					}
+				});
+	}
+
 	public void onDiagnostics(@NonNull List<ProjectDiagnostic> diagnostics) {
 		if (file != null && build != null &&
 				file.getProject() == built) {
@@ -823,6 +850,12 @@ public final class ProjectFileManager {
 		tunedDocument = null;
 		tunedStates = null;
 		keepPlace();
+		Document undecided = deciding != null
+				? left.getProject().document(deciding) : null;
+		if (undecided != null &&
+				runsTapped(left.getProject(), deciding, true)) {
+			listener.onTapLeft(left, undecided.text());
+		}
 		file = null;
 		deciding = null;
 		stale = false;
@@ -1381,14 +1414,20 @@ public final class ProjectFileManager {
 		}
 		ProjectPath path = deciding;
 		deciding = null;
-		boolean running = path.equals(project.running());
-		boolean inUse = running || project.uses(path);
-		boolean runsNow = Tap.of(runs == OpenProject.Runs.YES
-				? Row.Kind.SHADER
-				: Row.Kind.TEXT, inUse) == Tap.OPEN_AND_RUN;
-		if (runsNow) {
+		boolean runsNow = runsTapped(project, path,
+				runs == OpenProject.Runs.YES);
+		if (runsNow && !path.equals(project.running())) {
 			project.runThisFile(path);
 		}
-		listener.onTapDecided(tapped, runsNow || running);
+		listener.onTapDecided(tapped, runsNow);
+	}
+
+	// Whether path runs once tapped, or does already. One that what runs
+	// uses is only shown.
+	private static boolean runsTapped(@NonNull OpenProject project,
+			@NonNull ProjectPath path, boolean shader) {
+		return path.equals(project.running()) ||
+				Tap.of(shader ? Row.Kind.SHADER : Row.Kind.TEXT,
+						project.uses(path)) == Tap.OPEN_AND_RUN;
 	}
 }

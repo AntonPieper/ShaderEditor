@@ -206,8 +206,8 @@ final class FolderSource {
 	private String problem;
 	private boolean opening;
 	private boolean closed;
-	// Counts the taps on its rows: a file read for one before the last does
-	// not open.
+	// Counts the taps, on its rows and elsewhere: a file read for one before
+	// the last does not open.
 	private int taps;
 	// Whether it lists the examples, assets of the app: nothing of them
 	// changes, so what was read of them stands, and reading them is not
@@ -427,8 +427,8 @@ final class FolderSource {
 		};
 	}
 
-	/** A row was tapped: that is the tap that counts. */
-	void tapped() {
+	/** What was tapped before does not open anymore. */
+	void forgetTap() {
 		++taps;
 	}
 
