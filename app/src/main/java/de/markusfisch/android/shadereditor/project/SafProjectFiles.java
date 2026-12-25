@@ -80,13 +80,13 @@ public final class SafProjectFiles implements ProjectStore {
 	}
 
 	// Null when it can be used.
-	public String check() {
+	public Said check() {
 		try {
 			return resolver.document(rootId).folder()
 					? null
-					: "it is not a folder";
+					: Said.of(Said.Kind.NOT_A_FOLDER);
 		} catch (IOException | RuntimeException e) {
-			return said(e, LOST).english();
+			return said(e, LOST);
 		}
 	}
 
@@ -476,7 +476,7 @@ public final class SafProjectFiles implements ProjectStore {
 					throw e;
 				}
 				// The provider does not say how far it came.
-				throw new StoreProblem(Refusal.PARTIAL, Said.around(
+				throw new StoreProblem(Refusal.PARTIAL, Said.of(
 						Said.Kind.PART_MAY_BE_GONE, said(e, LOST)));
 			}
 			return new Done(null);
@@ -518,7 +518,7 @@ public final class SafProjectFiles implements ProjectStore {
 	}
 
 	static StoreProblem partial(Exception e, Said lostAccess) {
-		return new StoreProblem(Refusal.PARTIAL, Said.around(
+		return new StoreProblem(Refusal.PARTIAL, Said.of(
 				Said.Kind.MAY_BE_INCOMPLETE, said(e, lostAccess)));
 	}
 

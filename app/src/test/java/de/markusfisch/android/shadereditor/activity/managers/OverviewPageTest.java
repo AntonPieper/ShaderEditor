@@ -6,7 +6,12 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.content.DialogInterface;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.drawable.BitmapDrawable;
 import android.os.Build;
 import android.os.Looper;
 import android.os.Parcelable;
@@ -17,10 +22,15 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.accessibility.AccessibilityManager;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.appcompat.app.AlertDialog;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.view.GravityCompat;
+import androidx.core.view.ViewCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -38,10 +48,12 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowChoreographer;
+import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowSystemClock;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -49,15 +61,20 @@ import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.navigation.Level;
+import de.markusfisch.android.shadereditor.navigation.PathText;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tiles;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.CodeSwitch;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
 
@@ -272,8 +289,8 @@ public class OverviewPageTest {
 			// Of the list nothing is needed below either: its end is free.
 			toEnd();
 			assertTrue(lastRow().getBottom() + at(R.id.navigation_lists)[1]
-					<= at(R.id.navigation_bar)[1] + 1);
-			assertTrue(bottom(R.id.navigation_bar) <=
+					<= at(R.id.navigation_new)[1] + 1);
+			assertTrue(bottom(R.id.navigation_new) <=
 					at(R.id.shader_bar)[1]);
 			assertEquals(window() - dp(bottom), bottom(R.id.shader_bar), 1);
 			view(R.id.bar_code).performClick();
@@ -316,14 +333,10 @@ public class OverviewPageTest {
 		assertEquals(1, tapped[0]);
 		view(R.id.sheet_share).setOnTouchListener(null);
 		back();
-		tap(x, y);
-		tap(x, y);
-		settle();
+		tapTwice(x, y);
 		assertAtList("two taps are one");
 		on = at(R.id.bar_code);
-		tap(on[0] + dp(20), on[1] + dp(20));
-		tap(on[0] + dp(20), on[1] + dp(20));
-		settle();
+		tapTwice(on[0] + dp(20), on[1] + dp(20));
 		assertClosed();
 		assertFalse(frame().fullScreen().isActive());
 	}
@@ -849,7 +862,7 @@ public class OverviewPageTest {
 		List<String> laid = new ArrayList<>();
 		for (int id : new int[]{R.id.shader_sheet, R.id.navigation_lists,
 				R.id.shader_bar, R.id.page_top, R.id.sheet_signs,
-				R.id.navigation_bar}) {
+				R.id.navigation_new}) {
 			view(id).addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or,
 					ob) -> laid.add(v.getResources()
 					.getResourceEntryName(id)));
@@ -950,7 +963,7 @@ public class OverviewPageTest {
 			toEnd();
 			assertTrue(state(), page().scrolled() >= rest());
 			assertTrue(lastRow().getBottom() + at(R.id.navigation_lists)[1]
-					<= at(R.id.navigation_bar)[1] + 1);
+					<= at(R.id.navigation_new)[1] + 1);
 			swipe(dp(300), dp(700), 12, true);
 			for (int i = 0; i < 40 && page().scrolled() > 0; ++i) {
 				settle();
@@ -971,7 +984,7 @@ public class OverviewPageTest {
 		swipe(dp(500), dp(150), 12, true);
 		assertAtList("large");
 		assertTrue(bottom(R.id.page_top) <= at(R.id.navigation_lists)[1] + 1);
-		assertTrue("rows to see", at(R.id.navigation_bar)[1] -
+		assertTrue("rows to see", at(R.id.shader_bar)[1] -
 				bottom(R.id.page_top) > dp(150));
 		swipe(dp(300), dp(620), 12, true);
 		assertAtShader();
@@ -993,18 +1006,18 @@ public class OverviewPageTest {
 		assertAtShader();
 	}
 
-	// First the path, then the rows, the buttons and the bar.
+	// First the top row, then the rows, New and the bar.
 	@Test
 	public void aScreenReaderMeetsThePageFromAboveToBelow()
 			throws IOException {
 		start(60);
 		assertFalse(reads(R.id.navigation_lists));
-		assertFalse(reads(R.id.navigation_bar));
+		assertFalse(reads(R.id.navigation_new));
 		openShader();
 		assertTrue(reads(R.id.sheet_name));
 		assertTrue(reads(R.id.sheet_all));
 		assertFalse(reads(R.id.page_top));
-		assertFalse(reads(R.id.navigation_bar));
+		assertFalse(reads(R.id.navigation_new));
 		assertFalse(reads(R.id.shader_bar));
 		// A button leads on, as nobody can feel where the list begins.
 		view(R.id.sheet_all).performClick();
@@ -1013,7 +1026,7 @@ public class OverviewPageTest {
 		assertTrue(browser().level().isAll());
 		int before = -1;
 		for (int id : new int[]{R.id.page_top, R.id.navigation_lists,
-				R.id.navigation_bar, R.id.shader_bar}) {
+				R.id.navigation_new, R.id.shader_bar}) {
 			assertTrue(reads(id));
 			int at = page().indexOfChild(view(id));
 			assertTrue(at > before);
@@ -1027,7 +1040,7 @@ public class OverviewPageTest {
 	}
 
 	@Test
-	public void theFieldStandsAboveTheKeyboard() throws IOException {
+	public void theFieldStandsInTheTopRow() throws IOException {
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
 			return; // No insets of a keyboard to make.
 		}
@@ -1040,7 +1053,12 @@ public class OverviewPageTest {
 		insets(48, 300);
 		settle();
 		assertTrue(sheet().isOpen());
-		assertEquals(window() - dp(300), bottom(R.id.navigation_bar), 1);
+		assertEquals(dp(24), at(R.id.page_top)[1] +
+				view(R.id.page_top).getPaddingTop());
+		assertTrue(bottom(R.id.navigation_search_field) <=
+				at(R.id.navigation_lists)[1]);
+		assertFalse(reads(R.id.navigation_actions));
+		assertFalse(reads(R.id.navigation_new));
 		assertFalse(reads(R.id.shader_bar));
 		((TextView) view(R.id.navigation_search_field)).setText("s1");
 		settle();
@@ -1051,6 +1069,45 @@ public class OverviewPageTest {
 		assertAtList("the search ended");
 		assertEquals(row, first());
 		assertTrue(reads(R.id.shader_bar));
+	}
+
+	// Who types has keys: they come back to the list, not to a button of the
+	// row that is scrolled away, which would lead to the shader.
+	@Test
+	public void theBackThatEndsTheSearchLeavesTheList() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		start(200);
+		for (int down : new int[]{0, dp(900)}) {
+			listTop();
+			rows().scrollBy(0, down);
+			settle();
+			int row = first();
+			view(R.id.navigation_search).performClick();
+			settle();
+			((TextView) view(R.id.navigation_search_field)).setText("s1");
+			settle();
+			assertAtList("found");
+			back();
+			assertFalse(browser().isSearching());
+			assertAtList("the search ended, from " + down);
+			assertEquals(row, first());
+			assertTrue(rows().hasFocus());
+		}
+		back();
+		assertClosed();
+	}
+
+	// Within a row of the list a screen reader stops only at what says so.
+	@Test
+	public void lastOpenedIsReadAsAHeading() throws IOException {
+		start(2);
+		list();
+		TextView title = (TextView) view(R.id.sheet_seen_title);
+		assertEquals(screen.get().getString(R.string.nav_recent),
+				title.getText().toString());
+		assertTrue(reads(R.id.sheet_seen_title));
+		assertTrue(ViewCompat.isAccessibilityHeading(title));
+		assertTrue(ViewCompat.isScreenReaderFocusable(title));
 	}
 
 	@Test
@@ -1280,18 +1337,12 @@ public class OverviewPageTest {
 			throws IOException {
 		start(60);
 		listTop();
-		int[] open = at(R.id.navigation_open);
 		List<float[]> places = new ArrayList<>();
-		places.add(new float[]{(open[0] +
-				view(R.id.navigation_open).getWidth() +
-				at(R.id.navigation_search)[0]) / 2f,
-				at(R.id.navigation_bar)[1] +
-						view(R.id.navigation_bar).getHeight() / 2f});
 		for (int x : new int[]{60, 200, 350}) {
 			places.add(new float[]{dp(x), window() - dp(10)});
 		}
 		int[] path = at(R.id.navigation_header);
-		for (float across : new float[]{.5f, .8f, .99f}) {
+		for (float across : new float[]{.4f, .5f, .6f}) {
 			for (float down : new float[]{.1f, .5f, .9f}) {
 				places.add(new float[]{path[0] + across *
 						view(R.id.navigation_header).getWidth(), path[1] +
@@ -1309,6 +1360,796 @@ public class OverviewPageTest {
 			assertEquals(is, before, files.file().getPath());
 			assertFalse(is, page().isHeld());
 		}
+	}
+
+	// What is lit says where one is.
+	@Test
+	public void theBarSaysWhereOneIs() throws IOException {
+		start(60);
+		CodeSwitch code = (CodeSwitch) view(R.id.bar_code);
+		assertTrue(code.isChecked());
+		assertFalse(view(R.id.bar_shaders).isSelected());
+		assertOnlyTile(R.id.bar_code, R.id.bar_shaders);
+		list();
+		assertFalse(code.isChecked());
+		assertTrue(view(R.id.bar_shaders).isSelected());
+		assertOnlyTile(R.id.bar_shaders, R.id.bar_code);
+		code.performClick();
+		settle();
+		assertTrue(code.isChecked());
+		assertFalse(view(R.id.bar_shaders).isSelected());
+		openShader();
+		assertFalse(view(R.id.bar_shaders).isSelected());
+		swipe(dp(600), dp(260), 12, false);
+		assertAtList("pulled");
+		assertFalse(code.isChecked());
+		assertTrue(view(R.id.bar_shaders).isSelected());
+		turn(false);
+		assertTrue(view(R.id.bar_shaders).isSelected());
+	}
+
+	// Only what is lit has anything behind its sign, no outline either.
+	private void assertOnlyTile(int lit, int other) {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+			// Before, nothing is drawn here.
+			assertTrue(Color.alpha(edgeOfTile(lit)) > 0);
+			assertEquals(0, Color.alpha(edgeOfTile(other)));
+		}
+	}
+
+	private int edgeOfTile(int id) {
+		View sign = ((ViewGroup) view(id)).getChildAt(0);
+		Bitmap drawn = Bitmap.createBitmap(sign.getWidth(), sign.getHeight(),
+				Bitmap.Config.ARGB_8888);
+		sign.draw(new Canvas(drawn));
+		return drawn.getPixel(1, sign.getHeight() / 2);
+	}
+
+	// One left edge, and one right, for all of the page's pictures and words.
+	@Test
+	public void theTilesBeginUnderTheirHeading() throws IOException {
+		start(60);
+		listTop();
+		int left = across(R.id.sheet_seen_title);
+		assertEquals(dp(16), left);
+		assertEquals(left, across(R.id.seen_picture));
+		int first = Integer.MAX_VALUE;
+		int last = 0;
+		for (int i = 0; i < rows().getChildCount(); ++i) {
+			View tile = rows().getChildAt(i).findViewById(
+					R.id.navigation_tile);
+			if (tile != null) {
+				int[] at = new int[2];
+				tile.getLocationInWindow(at);
+				first = Math.min(first, at[0]);
+				last = Math.max(last, at[0] + tile.getWidth());
+			}
+		}
+		assertEquals(left, first);
+		assertEquals(page().getWidth() - left, last, 2);
+	}
+
+	// Also while "New" has given way, which it does not come back over.
+	@Test
+	public void theMessageWithUndoStandsAboveNew() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+		start(200);
+		for (int down : new int[]{0, dp(600)}) {
+			listTop();
+			rows().scrollBy(0, down);
+			settle();
+			assertEquals(down == 0, reads(R.id.navigation_new));
+			Row row = seen();
+			File file = new File(library, row.key());
+			assertTrue(row.key(), file.exists());
+			browser().folder().at(browser().level()).act(row,
+					Row.Action.DELETE);
+			settle();
+			((AlertDialog) ShadowDialog.getLatestDialog()).getButton(
+					DialogInterface.BUTTON_POSITIVE).performClick();
+			Screens.until("Undo", () -> !file.exists() && undo() != null);
+			settle();
+			View message = (View) undo().getParent();
+			int[] at = new int[2];
+			message.getLocationInWindow(at);
+			assertTrue(undo().isShown());
+			assertTrue(at[1] + message.getHeight() + " over " +
+					at(R.id.navigation_new)[1], at[1] > 0 && at[1] +
+					message.getHeight() <= at(R.id.navigation_new)[1]);
+			// New comes back under a message that is still read.
+			rows().scrollBy(0, down == 0 ? 0 : -dp(20));
+			settle();
+			assertTrue(reads(R.id.navigation_new));
+			int bottom = at[1] + message.getHeight();
+			message.getLocationInWindow(at);
+			assertEquals("it jumps", bottom, at[1] + message.getHeight());
+			assertTrue(bottom + " over " + at(R.id.navigation_new)[1],
+					bottom <= at(R.id.navigation_new)[1]);
+			undo().performClick();
+			Screens.until("back", file::exists);
+			settle();
+			assertAtList("undone");
+		}
+	}
+
+	// The row of the open shader is short then, and the closed page is seen
+	// down to the window's edge.
+	@Test
+	public void withoutAFileNoRowOfTheListIsSeenUnderTheBar()
+			throws IOException {
+		start(0);
+		listTop();
+		frame().setStoredPicture(Bitmap.createBitmap(8, 8,
+				Bitmap.Config.ARGB_8888));
+		// The one the start made; another loose one would come in its place.
+		ProjectFileManager files = openFiles();
+		browser().folder().at(browser().level()).act(
+				row(files.file().getPath().toString()),
+				Row.Action.DELETE);
+		settle();
+		((AlertDialog) ShadowDialog.getLatestDialog()).getButton(
+				DialogInterface.BUTTON_POSITIVE).performClick();
+		Screens.until("no file open", () ->
+				view(R.id.no_file).getVisibility() == View.VISIBLE);
+		settle();
+		assertEquals("nothing to picture", 0, pictureWidth());
+		back();
+		settle();
+		assertClosed();
+		assertRowsUnseen();
+		openShader();
+		assertEquals(1, view(R.id.navigation_lists).getAlpha(), 0);
+		back();
+		settle();
+		assertClosed();
+		assertRowsUnseen();
+	}
+
+	private void assertRowsUnseen() {
+		int tiles = 0;
+		for (int i = 1; i < rows().getChildCount(); ++i) {
+			View tile = rows().getChildAt(i);
+			int[] at = new int[2];
+			tile.getLocationInWindow(at);
+			tiles += at[1] < window() ? 1 : 0;
+			boolean seen = true;
+			for (View up = tile; up != null; up = up.getParent()
+					instanceof View parent ? parent : null) {
+				seen &= up.getAlpha() > 0;
+			}
+			assertFalse(i + " at " + at[1] + " of " + window(),
+					seen && at[1] < window());
+		}
+		assertTrue("none stands there: " + state(), tiles > 0);
+		assertFalse(reads(R.id.navigation_lists));
+	}
+
+	private View undo() {
+		return screen.get().getWindow().getDecorView().findViewById(
+				com.google.android.material.R.id.snackbar_action);
+	}
+
+	// The name in the bar begins behind the picture, and closed at its place.
+	@Test
+	public void theOpenShadersPictureStandsInTheBarOfTheList()
+			throws IOException {
+		start(60);
+		int name = across(R.id.bar_name);
+		frame().setStoredPicture(Bitmap.createBitmap(8, 8,
+				Bitmap.Config.ARGB_8888));
+		settle();
+		assertFalse(view(R.id.bar_picture).isShown());
+		assertEquals(name, across(R.id.bar_name));
+		list();
+		assertTrue(view(R.id.bar_picture).isShown());
+		assertEquals(1, view(R.id.bar_picture).getAlpha(), 0);
+		assertTrue(across(R.id.bar_name) >= across(R.id.bar_picture) +
+				view(R.id.bar_picture).getWidth());
+		view(R.id.bar_code).performClick();
+		settle();
+		assertFalse(view(R.id.bar_picture).isShown());
+		assertEquals(name, across(R.id.bar_name));
+		openShader();
+		back();
+		assertEquals(name, across(R.id.bar_name));
+		// None is kept of it: no empty place.
+		frame().setStoredPicture(null);
+		list();
+		assertFalse(view(R.id.bar_picture).isShown());
+		assertEquals(name, across(R.id.bar_name));
+	}
+
+	// Pictures are told apart by their width.
+	@Test
+	public void theBarsPictureIsThatOfTheOpenShader() throws IOException {
+		assertTrue(library.isDirectory() || library.mkdirs());
+		Files.write(new File(library, "note.txt").toPath(),
+				"note".getBytes(StandardCharsets.UTF_8));
+		start(4);
+		keep("s0.frag", 5);
+		keep("s1.frag", 6);
+		keep("s2.frag", 7);
+		for (int i : new int[]{2, 0, 1, 2}) {
+			open("s" + i + ".frag");
+			assertEquals("s" + i, 5 + i, pictureWidth());
+		}
+		open("s3.frag");
+		assertEquals("without one", 0, pictureWidth());
+		LibraryLooks.Pictured told = field(field(field(screen.get(),
+				"screen"), "looks"), "pictured");
+		for (int width : new int[]{9, 11}) {
+			// Its first, and one that changed.
+			told.pictured(openFiles().key(), ProjectPath.of("s3.frag"),
+					png(width));
+			assertEquals(width, pictureWidth());
+		}
+		told.pictured(openFiles().key(), ProjectPath.of("s0.frag"), png(12));
+		assertEquals("another's", 11, pictureWidth());
+		// A text beside what runs: that is what is pictured.
+		open("s2.frag");
+		open("note.txt");
+		assertEquals("what runs", 7, pictureWidth());
+		open("s2.frag");
+		var follows = new CountDownLatch(1);
+		try {
+			rename("s2.frag", "renamed.frag", follows);
+			readPictures();
+			assertEquals("renamed", 7, pictureWidth());
+		} finally {
+			follows.countDown();
+		}
+		settle();
+		assertEquals("followed", 7, pictureWidth());
+		open("s0.frag");
+		open("renamed.frag");
+		assertEquals("read anew", 7, pictureWidth());
+	}
+
+	// Renamed while its picture is still read: found under neither name, as
+	// the kept pictures follow later, or only under the new one.
+	@Test
+	public void aShaderRenamedWhileItsPictureIsReadKeepsIt()
+			throws IOException {
+		start(4);
+		keep("s0.frag", 5);
+		keep("s1.frag", 6);
+		keep("s2.frag", 7);
+		for (int i : new int[]{1, 2}) {
+			open("s0.frag");
+			assertEquals(5, pictureWidth());
+			var reads = new CountDownLatch(1);
+			Executor newest = field(field(screen.get(), "screen"), "newest");
+			newest.execute(() -> await(reads));
+			openFile("s" + i + ".frag");
+			var follows = new CountDownLatch(1);
+			if (i == 1) {
+				follows.countDown();
+			}
+			try {
+				rename("s" + i + ".frag", "renamed" + i + ".frag", follows);
+				if (i == 1) {
+					Screens.finish(ReflectionHelpers.getStaticField(
+							Projects.class, "QUEUE"));
+				}
+				reads.countDown();
+				readPictures();
+			} finally {
+				reads.countDown();
+				follows.countDown();
+			}
+			settle();
+			assertEquals("s" + i, 5 + i, pictureWidth());
+		}
+	}
+
+	@Test
+	public void aPictureReadAfterItsShaderWasLeftIsNotShown() throws IOException {
+		start(2);
+		keep("s0.frag", 5);
+		keep("s1.frag", 6);
+		open("s1.frag");
+		open("s0.frag");
+		whileReading(() -> {
+			openFile("s1.frag");
+			openFile("s0.frag");
+		});
+		assertEquals("there and back", 5, pictureWidth());
+	}
+
+	@Test
+	public void aPictureDrawnWhileTheKeptOneIsReadIsThatOfItsShader()
+			throws IOException {
+		start(2);
+		keep("s0.frag", 5);
+		keep("s1.frag", 6);
+		open("s1.frag");
+		open("s0.frag");
+		whileReading(() -> {
+			openFile("s1.frag");
+			LibraryLooks.Pictured told = field(field(field(screen.get(),
+					"screen"), "looks"), "pictured");
+			told.pictured(openFiles().key(), ProjectPath.of("s1.frag"),
+					png(16));
+			assertEquals("drawn", 16, pictureWidth());
+		});
+		assertEquals("the drawn one stays", 16, pictureWidth());
+		open("s0.frag");
+		assertEquals("back from the drawn one", 5, pictureWidth());
+	}
+
+	// Kept pictures are read only after acts.
+	private void whileReading(Runnable acts) {
+		var reads = new CountDownLatch(1);
+		Executor newest = field(field(screen.get(), "screen"), "newest");
+		newest.execute(() -> await(reads));
+		try {
+			acts.run();
+		} finally {
+			reads.countDown();
+		}
+		readPictures();
+		settle();
+	}
+
+	private void openFile(String name) {
+		NavigationDrawer drawer = field(field(screen.get(), "screen"),
+				"drawer");
+		drawer.openFile(openFiles().key(), ProjectPath.of(name), null);
+		Screens.until("shown", () -> ProjectPath.of(name).equals(
+				openFiles().file().getPath()));
+	}
+
+	// Kept pictures follow only once follows is let go, after the screen
+	// shows the new name.
+	private void rename(String from, String to, CountDownLatch follows) {
+		OpenProject project = openFiles().file().getProject();
+		Executor worker = field(project, "worker");
+		File renamed = new File(library, to);
+		ReflectionHelpers.setField(project, "worker", (Executor) task -> {
+			if (renamed.isFile() && follows.getCount() > 0) {
+				worker.execute(() -> await(follows));
+			}
+			worker.execute(task);
+		});
+		project.rename(ProjectPath.of(from), ProjectPath.of(to), done -> {
+		});
+		Screens.until("renamed", () -> openFiles().file().getPath().equals(
+				ProjectPath.of(to)));
+	}
+
+	private static void await(CountDownLatch latch) {
+		try {
+			latch.await();
+		} catch (InterruptedException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	private void readPictures() {
+		Screens.finish(field(field(screen.get(), "screen"), "newest"));
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	private ProjectFileManager openFiles() {
+		return field(field(screen.get(), "screen"), "files");
+	}
+
+	private void keep(String name, int width) {
+		boolean[] kept = {false};
+		new Projects(screen.get()).setPreview(openFiles().key(),
+				ProjectPath.of(name), "r", png(width),
+				problem -> kept[0] = problem == null);
+		Screens.until("the picture kept", () -> kept[0]);
+	}
+
+	private static byte[] png(int width) {
+		var out = new ByteArrayOutputStream();
+		Bitmap.createBitmap(width, 4, Bitmap.Config.ARGB_8888).compress(
+				Bitmap.CompressFormat.PNG, 100, out);
+		return out.toByteArray();
+	}
+
+	// 0 for none.
+	private int pictureWidth() {
+		return ((ImageView) view(R.id.bar_picture)).getDrawable()
+				instanceof BitmapDrawable drawable &&
+				drawable.getBitmap() != null
+				? drawable.getBitmap().getWidth() : 0;
+	}
+
+	@Test
+	public void newAndTheBarAreReadAfterTheRows() throws IOException {
+		start(60);
+		list();
+		assertReadInOrder();
+		browser().go(Level.folder(browser().level().key(), "Many"));
+		settle();
+		assertReadInOrder();
+	}
+
+	private void assertReadInOrder() {
+		var read = new ArrayList<View>();
+		page().addChildrenForAccessibility(read);
+		int before = -1;
+		for (View part : new View[]{page().top(), rows(),
+				view(R.id.navigation_new), view(R.id.shader_bar)}) {
+			int at = read.indexOf(part);
+			assertTrue(part + " at " + at + " of " + read, at > before);
+			before = at;
+		}
+	}
+
+	// What is over the list's beginning is not in sight, and neither found
+	// by keys nor by a screen reader, which would scroll there.
+	@Test
+	public void theListIsNotLeftForWhatItDoesNotShow() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		start(60);
+		openShader();
+		assertTrue(reads(R.id.sheet_share));
+		assertTrue(reads(R.id.sheet_all));
+		list();
+		listTop();
+		assertTrue(reads(R.id.sheet_all));
+		assertFalse(reads(R.id.sheet_share));
+		assertReaderStays();
+		browser().go(Level.folder(browser().level().key(), "Many"));
+		settle();
+		assertFalse(reads(R.id.sheet_all));
+		assertFalse(reads(R.id.sheet_seen));
+		assertFalse(reads(R.id.sheet_share));
+		assertReaderStays();
+		for (int way : new int[]{View.FOCUS_BACKWARD, View.FOCUS_UP}) {
+			View at = rows().getLayoutManager().findViewByPosition(
+					SheetPage.HEADS);
+			assertTrue(at.requestFocus());
+			for (int i = 0; i < 4 && at != null; ++i) {
+				at = at.focusSearch(way);
+				settle();
+				assertFalse(way + " to " + at, at != null &&
+						isIn(at, (View) view(R.id.sheet_rest).getParent()));
+				assertEquals(rest(), page().scrolled());
+				if (at != null) {
+					at.requestFocus();
+				}
+			}
+			assertAtList("by keys");
+		}
+		browser().goUp();
+		settle();
+		listTop();
+		assertTrue(reads(R.id.sheet_all));
+		openShader();
+		assertTrue(reads(R.id.sheet_share));
+		assertTrue(reads(R.id.sheet_all));
+	}
+
+	private static boolean isIn(View view, View part) {
+		return view == part || view.getParent() instanceof View parent &&
+				isIn(parent, part);
+	}
+
+	// It scrolls back to the list's beginning, and no further.
+	private void assertReaderStays() {
+		int back = AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD;
+		rows().scrollBy(0, dp(100));
+		settle();
+		assertTrue(offers(back));
+		assertTrue(rows().performAccessibilityAction(back, null));
+		settle();
+		assertAtList("read back");
+		assertEquals(rest(), page().scrolled());
+		assertFalse(offers(back));
+		rows().performAccessibilityAction(back, null);
+		settle();
+		assertAtList("at its beginning");
+		assertEquals(rest(), page().scrolled());
+	}
+
+	private boolean offers(int action) {
+		for (var one : rows().createAccessibilityNodeInfo()
+				.getActionList()) {
+			if (one.getId() == action) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// By what is drawn: 3 : 1 against the bar, as WCAG asks of a mark.
+	@Test
+	@Config(sdk = 35)
+	public void theFocusIsSeenInTheBarAndTheTopRow() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		start(60);
+		list();
+		browser().go(Level.folder(browser().level().key(), "Many"));
+		settle();
+		view(R.id.bar_state).setVisibility(View.VISIBLE);
+		((TextView) view(R.id.bar_state)).setText("5 errors");
+		settle();
+		for (View one : new View[]{view(R.id.page_up), firstCrumb(),
+				view(R.id.navigation_search), view(R.id.navigation_menu),
+				view(R.id.bar_code), view(R.id.bar_names),
+				view(R.id.bar_state), view(R.id.bar_shaders)}) {
+			assertTrue(one.toString(), one.requestFocus());
+			assertTrue(one + " " + mark(one), mark(one) >= 3);
+			rows().requestFocus();
+			assertTrue(one + " " + mark(one), mark(one) < 1.2);
+		}
+		// The one that is lit is the other then.
+		view(R.id.bar_code).performClick();
+		settle();
+		for (int id : new int[]{R.id.bar_code, R.id.bar_shaders}) {
+			assertTrue(view(id).requestFocus());
+			assertTrue(mark(view(id)) >= 3);
+		}
+	}
+
+	private View firstCrumb() {
+		View at = view(R.id.navigation_path);
+		while (at instanceof ViewGroup group) {
+			at = group.getChildAt(0);
+		}
+		return at;
+	}
+
+	// The most that anything over the middle of its content stands out.
+	private static double mark(View view) {
+		int bar = 0xff1a1b20;
+		Bitmap drawn = Bitmap.createBitmap(view.getWidth(),
+				view.getHeight(), Bitmap.Config.ARGB_8888);
+		drawn.eraseColor(bar);
+		// It gets them only as the view is drawn.
+		view.getBackground().setBounds(0, 0, view.getWidth(),
+				view.getHeight());
+		view.getBackground().jumpToCurrentState();
+		view.getBackground().draw(new Canvas(drawn));
+		double most = 1;
+		// Along the edge, off the content and the tonal ground of a button.
+		for (int y = 0; y < drawn.getHeight(); ++y) {
+			int pixel = drawn.getPixel(drawn.getWidth() / 2, y);
+			most = Math.max(most, view.getId() == R.id.bar_state &&
+					!view.isFocused() ? 1
+					: ColorUtils.calculateContrast(pixel | 0xff000000, bar));
+		}
+		return most;
+	}
+
+	// The search for the next one goes by the layout, not by what is seen.
+	@Test
+	public void theArrowKeysGoAlongTheTopRow() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		start(60);
+		list();
+		browser().go(Level.folder(browser().level().key(), "Many"));
+		settle();
+		View[] along = {view(R.id.page_up), firstCrumb(),
+				view(R.id.navigation_search), view(R.id.navigation_menu)};
+		for (int i = 0; i + 1 < along.length; ++i) {
+			assertEquals(along[i + 1],
+					along[i].focusSearch(View.FOCUS_RIGHT));
+			assertEquals(along[i],
+					along[i + 1].focusSearch(View.FOCUS_LEFT));
+		}
+		for (View one : along) {
+			assertTrue(one.toString(), isIn(
+					one.focusSearch(View.FOCUS_DOWN), rows()));
+		}
+		assertEquals(view(R.id.bar_names),
+				view(R.id.bar_code).focusSearch(View.FOCUS_RIGHT));
+	}
+
+	@Test
+	public void newGivesWayToAScrollDownAndComesBack() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+		start(200);
+		listTop();
+		assertTrue(reads(R.id.navigation_new));
+		rows().scrollBy(0, dp(600));
+		settle();
+		assertFalse(reads(R.id.navigation_new));
+		rows().scrollBy(0, -dp(20));
+		settle();
+		assertTrue(reads(R.id.navigation_new));
+		toEnd();
+		settle();
+		assertTrue(reads(R.id.navigation_new));
+		listTop();
+		rows().scrollBy(0, dp(600));
+		browser().go(Level.folder(browser().level().key(), "Many"));
+		settle();
+		assertTrue(reads(R.id.navigation_new));
+		// It would be lost for somebody who hears the list.
+		Shadows.shadowOf(screen.get().getSystemService(
+				AccessibilityManager.class)).setTouchExplorationEnabled(true);
+		rows().scrollBy(0, dp(300));
+		settle();
+		assertTrue(reads(R.id.navigation_new));
+	}
+
+	// It gets to its beginning, or its end, by no scroll.
+	@Test
+	public void newIsThereWhereTheListBeginsHoweverOneCame()
+			throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+		start(200);
+		scrolledAway();
+		list();
+		assertEquals(rest(), page().scrolled());
+		assertTrue("Shaders tapped again", reads(R.id.navigation_new));
+		view(R.id.navigation_search).performClick();
+		settle();
+		((TextView) view(R.id.navigation_search_field)).setText("s");
+		settle();
+		rows().scrollBy(0, dp(900));
+		settle();
+		back();
+		assertAtList("the search ended");
+		assertTrue("the search ended", reads(R.id.navigation_new));
+		scrolledAway();
+		for (int i = 3; i < 200; ++i) {
+			assertTrue(new File(library, "s" + i + ".frag").delete());
+		}
+		ReflectionHelpers.<NavigationDrawer>getField(field(screen.get(),
+				"screen"), "drawer").reload();
+		settle();
+		settle();
+		assertFalse(rows().canScrollVertically(1));
+		assertTrue("few are left", reads(R.id.navigation_new));
+	}
+
+	// Who takes the keys, or a screen reader, finds it at once.
+	@Test
+	public void newComesBackForKeysAndForAScreenReader() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+		start(200);
+		scrolledAway();
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		// As Android tells the window, which Robolectric does not.
+		ReflectionHelpers.callInstanceMethod(page().getViewTreeObserver(),
+				"dispatchOnTouchModeChanged",
+				ClassParameter.from(boolean.class, false));
+		settle();
+		assertTrue("keys", reads(R.id.navigation_new));
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
+		scrolledAway();
+		Shadows.shadowOf(screen.get().getSystemService(
+				AccessibilityManager.class)).setTouchExplorationEnabled(true);
+		settle();
+		assertTrue("a screen reader", reads(R.id.navigation_new));
+	}
+
+	private void scrolledAway() {
+		listTop();
+		rows().scrollBy(0, dp(900));
+		settle();
+		assertFalse(reads(R.id.navigation_new));
+	}
+
+	// The arrow is gone on the first level.
+	@Test
+	public void enterOnTheArrowLeadsBackToTheFoldersRow()
+			throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		start(60);
+		list();
+		browser().go(Level.folder(browser().level().key(), "Many"));
+		settle();
+		assertTrue(view(R.id.page_up).requestFocus());
+		view(R.id.page_up).performClick();
+		settle();
+		assertTrue(browser().isTop());
+		assertAtList("up");
+		View row = rows().getFocusedChild();
+		assertTrue(row != null && says(row, "Many"));
+	}
+
+	@Test
+	@Config(sdk = 35, qualifiers = "w320dp-h568dp-xhdpi")
+	public void aDeepPathIsOneLineAtItsEnd() throws IOException {
+		deep(350);
+	}
+
+	@Test
+	@Config(sdk = 35, qualifiers = "w320dp-h568dp-xhdpi", fontScale = 2f)
+	public void aDeepPathIsOneLineAtALargeFont() throws IOException {
+		shaderIn("Lighthousekeeper");
+		deep(350);
+		// Not to be seen whole between the signs: below them.
+		browser().go(Level.folder(browser().level().key(),
+				"Lighthousekeeper"));
+		settle();
+		assertShownWhole("Lighthousekeeper");
+		assertTrue(at(R.id.navigation_path)[1] >=
+				bottom(R.id.navigation_search) - dp(1));
+	}
+
+	// Eight folders deep the head is as high as on the first level.
+	private void deep(int least) throws IOException {
+		String path = "Studies/Weather/Lighthouse/Water/Storms/Winter/" +
+				"Harbour/Night";
+		File folder = new File(library, path);
+		assertTrue(folder.mkdirs());
+		shader(new File(folder, "a.frag"));
+		start(3);
+		list();
+		int first = bottom(R.id.page_top) - dp(24);
+		browser().go(Level.folder(browser().level().key(), path));
+		settle();
+		int head = bottom(R.id.page_top) - dp(24);
+		int seen = at(R.id.shader_bar)[1] - bottom(R.id.page_top);
+		String is = "head " + head / dp(1) + ", list " + seen / dp(1);
+		assertTrue(is, head == first && seen >= dp(least));
+		assertShownWhole("Night");
+		// The first part is there too, a scroll away.
+		ViewGroup line = (ViewGroup) ((ViewGroup) view(
+				R.id.navigation_path)).getChildAt(0);
+		assertTrue(line.canScrollHorizontally(-1));
+		assertFalse(line.canScrollHorizontally(1));
+		((ViewGroup) line.getChildAt(0)).getChildAt(0).performClick();
+		settle();
+		assertTrue(browser().isTop());
+	}
+
+	private void assertShownWhole(String name) {
+		ViewGroup line = (ViewGroup) ((ViewGroup) view(
+				R.id.navigation_path)).getChildAt(0);
+		ViewGroup parts = (ViewGroup) line.getChildAt(0);
+		TextView last = (TextView) parts.getChildAt(
+				parts.getChildCount() - 1);
+		assertEquals(PathText.part(name, false), last.getText().toString());
+		assertEquals(1, last.getLineCount());
+		assertTrue(last.getLeft() >= line.getScrollX());
+		assertTrue(last.getRight() <= line.getScrollX() + line.getWidth());
+	}
+
+	@Test
+	public void theArrowLeadsOneFolderUp() throws IOException {
+		start(60);
+		list();
+		assertFalse(reads(R.id.page_up));
+		browser().go(Level.folder(browser().level().key(), "Many"));
+		settle();
+		assertTrue(reads(R.id.page_up));
+		view(R.id.page_up).performClick();
+		settle();
+		assertTrue(browser().isTop());
+		assertAtList("up");
+		assertFalse(reads(R.id.page_up));
+	}
+
+	// Each at least 48 dp, inside the window and beside the others. Before
+	// Android 8 Robolectric measures no text.
+	@Test
+	@Config(sdk = 35, qualifiers = "de-w360dp-h740dp-xhdpi", fontScale = 2f)
+	public void theTopRowIsWholeAtALargeFont() throws IOException {
+		shaderIn("Wettersimulationsgeschwindigkeiten");
+		start(60);
+		list();
+		browser().go(Level.folder(browser().level().key(),
+				"Wettersimulationsgeschwindigkeiten"));
+		settle();
+		for (int id : new int[]{R.id.page_up, R.id.navigation_search,
+				R.id.navigation_menu, R.id.navigation_new}) {
+			assertTrue(view(id).getWidth() >= dp(48));
+			assertTrue(view(id).getHeight() >= dp(48));
+			assertTrue(across(id) >= 0 && across(id) +
+					view(id).getWidth() <= page().getWidth());
+		}
+		// The path has the whole width, below them.
+		assertTrue(at(R.id.navigation_path)[1] >=
+				bottom(R.id.navigation_search) - dp(1));
+	}
+
+	private void shaderIn(String folder) throws IOException {
+		File made = new File(library, folder);
+		assertTrue(made.mkdirs());
+		shader(new File(made, "storm.frag"));
+	}
+
+	private int across(int id) {
+		return at(id)[0];
 	}
 
 	// Left deep, closed, made anew, and most of its shaders gone.
@@ -1651,10 +2492,25 @@ public class OverviewPageTest {
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 	}
 
+	// The second by its own time, whatever runs on the test's clock meanwhile.
+	private void tapTwice(float x, float y) {
+		View root = screen.get().getWindow().getDecorView();
+		long second = SystemClock.uptimeMillis() +
+				ViewConfiguration.getDoubleTapTimeout() / 2;
+		tap(x, y);
+		touch(root, second, second, MotionEvent.ACTION_DOWN, x, y);
+		touch(root, second, second, MotionEvent.ACTION_UP, x, y);
+		settle();
+	}
+
 	private static void touch(View root, long down, int action, float x,
 			float y) {
-		var event = MotionEvent.obtain(down, SystemClock.uptimeMillis(),
-				action, x, y, 0);
+		touch(root, down, SystemClock.uptimeMillis(), action, x, y);
+	}
+
+	private static void touch(View root, long down, long at, int action,
+			float x, float y) {
+		var event = MotionEvent.obtain(down, at, action, x, y, 0);
 		root.dispatchTouchEvent(event);
 		event.recycle();
 	}
@@ -1734,6 +2590,7 @@ public class OverviewPageTest {
 					"QUEUE"));
 			Screens.finish(ReflectionHelpers.getField(field(field(
 					screen.get(), "screen"), "drawer"), "listings"));
+			readPictures();
 			Shadows.shadowOf(Looper.getMainLooper())
 					.idleFor(Duration.ofMillis(60));
 			if (page() == null) {

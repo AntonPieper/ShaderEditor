@@ -370,6 +370,7 @@
 	<string name="nav_untitled">未命名</string>
 	<string name="nav_open_folder">開啟資料夾</string>
 	<string name="nav_open">開啟</string>
+	<string name="nav_up">上一層資料夾</string>
 	<string name="nav_open_folder_more">開啟資料夾…</string>
 	<string name="nav_open_file_more">開啟檔案…</string>
 	<string name="nav_import_zip">匯入 zip…</string>
@@ -1253,4 +1254,28 @@
 	<string name="said_text_damaged">備份中的文字已損毀</string>
 	<string name="said_text_too_large">文字超過了文件的大小上限</string>
 	<string name="said_not_a_journal">它不是備份檔</string>
+	<string name="said_only_folders">這裡只能開啟資料夾和檔案</string>
+	<string name="said_folder_unavailable">此資料夾已無法使用</string>
+	<string name="said_shader_gone">手機上已沒有此著色器</string>
+	<string name="said_cannot_open">開啟失敗</string>
+	<string name="said_unknown_project">這不是已知的專案</string>
+	<string name="said_not_openable">無法開啟此資料夾</string>
+	<string name="said_not_text">它不是文字</string>
+	<string name="said_one_file">此專案只有這一個檔案</string>
+	<string name="said_onto_itself">檔案不能移到它原本的位置</string>
+	<string name="said_open_or_unsaved">%1$s 已開啟或有未儲存的文字</string>
+	<string name="said_already_there">%1$s 已經存在</string>
+	<string name="said_not_followed">%1$s 現在是 %2$s，但 %3$s 未能跟著改名（%4$s），%2$s 也未能改回：%5$s</string>
+	<string name="said_folder_closed">資料夾已關閉</string>
+	<string name="said_out_of_memory">記憶體放不下</string>
+	<string name="said_nothing_created">無法在此資料夾中建立內容</string>
+	<string name="said_no_room_to_copy">沒有足夠的空間複製</string>
+	<string name="said_not_listed_name">無法讀取 %1$s 的內容</string>
+	<string name="said_name_not_copied">%1$s：此名稱無法複製</string>
+	<string name="said_no_library_listing">無法列出程式庫</string>
+	<string name="said_not_opened_file">無法開啟該檔案</string>
+	<string name="said_not_read_file">無法讀取該檔案：%1$s</string>
+	<string name="said_not_open_folder">資料夾未開啟</string>
+	<string name="said_no_files_to_send">資料夾中沒有可傳送的檔案</string>
+	<string name="said_was_closed">%1$s 已關閉</string>
 </resources>

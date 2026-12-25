@@ -94,6 +94,9 @@
 		the list's padding -->
 	<dimen name="navigation_path_line">36dp</dimen>
 	<dimen name="navigation_path_reserve">216dp</dimen>
+	<!-- Where a path of one line goes on: no wider than what a part has
+		beside its name, so that the name shown does not fade -->
+	<dimen name="navigation_path_fade">8dp</dimen>
 	<!-- The selected row is inset by this, its content by twice this -->
 	<dimen name="navigation_row_inset">8dp</dimen>
 	<dimen name="navigation_state_mark">16dp</dimen>
@@ -103,6 +106,9 @@
 	<dimen name="navigation_heading_height">36dp</dimen>
 	<!-- Half of what a tap target is higher than a heading -->
 	<dimen name="navigation_order_over">6dp</dimen>
+	<!-- Where a tile begins, which its picture stands 4 dp inside of: what
+		is selected reaches out of the edge that headings and pictures share -->
+	<dimen name="tile_edge">12dp</dimen>
 	<!-- Between two tiles, and around the picture in a folder's frame -->
 	<dimen name="tile_gap">4dp</dimen>
 	<dimen name="tile_frame">4dp</dimen>
@@ -115,6 +121,8 @@
 	<dimen name="code_tile_height">32dp</dimen>
 	<dimen name="code_switch_height">56dp</dimen>
 	<dimen name="bar_name_gap">6dp</dimen>
+	<dimen name="bar_picture">44dp</dimen>
+	<dimen name="bar_picture_gap">6dp</dimen>
 	<!-- Less beside the picture in landscape, for long words. -->
 	<dimen name="sheet_list_side">16dp</dimen>
 </resources>

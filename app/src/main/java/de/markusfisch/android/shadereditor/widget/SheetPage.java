@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.LayerDrawable;
 import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.view.GestureDetector;
@@ -73,9 +72,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	private View lists;
 	private View scroll;
 	private View top;
-	private View header;
-	private Breadcrumbs path;
-	private View tools;
+	private PageNew make;
 	private View bar;
 	private View handle;
 	private View edge;
@@ -146,9 +143,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		lists = findViewById(R.id.navigation_lists);
 		scroll = findViewById(R.id.sheet_scroll);
 		top = findViewById(R.id.page_top);
-		header = findViewById(R.id.navigation_header);
-		path = findViewById(R.id.navigation_path);
-		tools = findViewById(R.id.navigation_bar);
+		make = new PageNew(findViewById(R.id.navigation_new));
 		bar = findViewById(R.id.shader_bar);
 		handle = findViewById(R.id.sheet_handle);
 		edge = findViewById(R.id.sheet_edge);
@@ -183,12 +178,9 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		}
 		// Rows lie behind these too, and get no touch that is meant for
 		// none. Not clickable: a screen reader would stop there.
-		for (View over : new View[]{top, tools, strip}) {
+		for (View over : new View[]{top, strip}) {
 			over.setOnTouchListener((v, event) -> true);
 		}
-		// Rows go on under it.
-		tools.setBackground(new LayerDrawable(new Drawable[]{
-				new ColorDrawable(plainColor), tools.getBackground()}));
 	}
 
 	/** The view with id, also in the first row while that is scrolled away. */
@@ -203,18 +195,18 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 				: sheet.findViewById(id);
 	}
 
-	/** What stands under the bar at the list: the ground, and the buttons. */
+	/** The ground under the bar at the list. */
 	@NonNull
 	public View foot() {
 		return foot;
 	}
 
-	@NonNull
-	public View tools() {
-		return tools;
+	/** Take how much of "New" is there, and where the bar begins. */
+	public void placeNew(float there, int floor) {
+		make.place(searching ? 0 : there, floor);
 	}
 
-	/** What stands over the list: the path to its level. */
+	/** What stands over the list: its level, search and the menu. */
 	@NonNull
 	public View top() {
 		return top;
@@ -260,6 +252,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			side = one.list == list ? one : side;
 		}
 		this.isTop = isTop;
+		blockHead();
 		this.slides = slides;
 		if (isTop || !slides) {
 			// Else it is seen where it was until that is gone.
@@ -268,6 +261,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		leftAt = HEADS;
 		leftTop = 0;
 		side.begin();
+		make.setAway(false);
 		requestLayout();
 	}
 
@@ -359,6 +353,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		if (smooth && raised && !(away && left)) {
 			side.scrollToBeginning();
 		} else if (away) {
+			make.setAway(false);
 			setAtList(true);
 			side.put(leftAt, leftTop);
 		} else if (raised) {
@@ -397,6 +392,22 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		listener.onScrolled();
 	}
 
+	// Where the list begins, and at its end, nothing is hidden by it.
+	void scrolledBy(int by) {
+		if (by != 0) {
+			make.setAway(by > 0 && atList && scrolled() > rest() &&
+					side.list.canScrollVertically(1));
+		}
+	}
+
+	// It can come to its beginning or its end without being scrolled: told
+	// to be there, or as it got shorter.
+	void laidOut() {
+		if (scrolled() <= rest() || !side.list.canScrollVertically(1)) {
+			make.setAway(false);
+		}
+	}
+
 	void scrolling(boolean scrolling) {
 		listener.onScrolling(scrolling);
 	}
@@ -416,8 +427,22 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	// list would follow it there.
 	private void setAtList(boolean atList) {
 		this.atList = atList;
-		shader.setDescendantFocusability(atList
+		blockHead();
+	}
+
+	// Neither a key nor a screen reader goes to what is scrolled away over
+	// the list: the list would follow it there.
+	private void blockHead() {
+		block(shader, atList);
+		block(seen, atList && (!isTop || searching));
+	}
+
+	private static void block(@NonNull ViewGroup part, boolean blocks) {
+		part.setDescendantFocusability(blocks
 				? FOCUS_BLOCK_DESCENDANTS : FOCUS_AFTER_DESCENDANTS);
+		part.setImportantForAccessibility(blocks
+				? IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+				: IMPORTANT_FOR_ACCESSIBILITY_AUTO);
 	}
 
 	/** Stop what scrolls, and what was told of it. */
@@ -454,9 +479,6 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			this.bars = bars;
 			this.barHeight = barHeight;
 			top.setPadding(bars.left, bars.top, bars.right, 0);
-			tools.setPadding(getResources().getDimensionPixelSize(
-							R.dimen.navigation_bar_padding) + bars.left, 0,
-					tools.getPaddingRight(), 0);
 			requestLayout();
 		}
 	}
@@ -473,7 +495,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	public void setSearching(boolean searching) {
 		if (searching != this.searching) {
 			this.searching = searching;
-			path.setCompact(searching);
+			blockHead();
 			requestLayout();
 		}
 	}
@@ -485,7 +507,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 
 	/** How high what stands at the foot of the list is, bars and all. */
 	int covered() {
-		return tools.getMeasuredHeight() + footHeight();
+		return (searching ? 0 : make.height()) + footHeight();
 	}
 
 	/** How high the bar is with what Android has below it. */
@@ -504,6 +526,11 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 
 	public void setGroundAlpha(int alpha) {
 		tone.getBackground().setAlpha(alpha);
+	}
+
+	/** Take how much of the list is there, with the shader's part in it. */
+	public void setListAlpha(float alpha) {
+		lists.setAlpha(alpha);
 	}
 
 	/** Put the ground where the first screen begins now. */
@@ -529,7 +556,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		int across = exactly(width);
 		int free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
 		bar.measure(across, free);
-		tools.measure(across, free);
+		make.measure(width - bars.left - bars.right);
 		int whole;
 		if (acts) {
 			scroll.measure(across, MeasureSpec.makeMeasureSpec(height,
@@ -538,7 +565,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			room = 0;
 			tone.measure(across, exactly(whole));
 		} else {
-			measureTop(across, height);
+			top.measure(across, free);
 			int begins = top.getMeasuredHeight();
 			int inside = exactly(width - bars.left - bars.right);
 			column.measure(inside, free);
@@ -575,29 +602,19 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		setMeasuredDimension(width, whole);
 	}
 
-	// As in the drawer the path gives way to the field and a row.
-	private void measureTop(int across, int height) {
-		header.setVisibility(VISIBLE);
-		int free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
-		top.measure(across, free);
-		if (isTyping() && !PathLayout.pathFits(height - keyboard - bars.top,
-				header.getMeasuredHeight(),
-				getResources().getDimensionPixelSize(
-						R.dimen.se_row_height_two_line),
-				tools.getMeasuredHeight())) {
-			header.setVisibility(GONE);
-			top.measure(across, free);
-		}
-	}
-
 	@Override
 	protected void onLayout(boolean changed, int l, int t, int r, int b) {
-		for (View view : new View[]{plain, tone, top, foot, tools, scroll,
-				bar}) {
+		for (View view : new View[]{plain, tone, top, foot, scroll}) {
 			view.layout(0, 0, view.getMeasuredWidth(),
 					view.getMeasuredHeight());
 		}
 		int height = getMeasuredHeight();
+		// Where they stand at the list, not only moved there: the keys and a
+		// screen reader find what is next to what by the layout.
+		int floor = raised ? height - footHeight() : 0;
+		bar.layout(0, floor, bar.getMeasuredWidth(),
+				floor + bar.getMeasuredHeight());
+		make.layout(getMeasuredWidth() - bars.right, floor);
 		strip.layout(0, height - strip.getMeasuredHeight(),
 				strip.getMeasuredWidth(), height);
 		edge.layout(0, -edge.getMeasuredHeight(), edge.getMeasuredWidth(), 0);

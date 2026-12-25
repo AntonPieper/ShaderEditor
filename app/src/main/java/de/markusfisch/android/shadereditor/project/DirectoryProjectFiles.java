@@ -420,7 +420,7 @@ public final class DirectoryProjectFiles implements ProjectStore {
 					throw each == tree.get(0)
 							? new StoreProblem(Refusal.FAILED, problem)
 							: new StoreProblem(Refusal.PARTIAL,
-									Said.around(Said.Kind.PART_IS_GONE,
+									Said.of(Said.Kind.PART_IS_GONE,
 											problem));
 				}
 			}

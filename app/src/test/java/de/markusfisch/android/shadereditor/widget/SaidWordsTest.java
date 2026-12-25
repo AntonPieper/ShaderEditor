@@ -20,7 +20,7 @@ public class SaidWordsTest {
 	@Test
 	public void englishIsWhatTheKindSays() {
 		for (var kind : Said.Kind.values()) {
-			var said = Said.of(kind, "Q1x", "Q2x");
+			var said = Said.of(kind, values());
 			assertEquals(said.english(), SaidWords.of(context(), said));
 		}
 	}
@@ -31,17 +31,18 @@ public class SaidWordsTest {
 				"zh-rTW"}) {
 			RuntimeEnvironment.setQualifiers(language);
 			for (var kind : Said.Kind.values()) {
-				if (kind == Said.Kind.REASON) {
-					// Passed on as it was given.
+				if (kind == Said.Kind.REASON || kind == Said.Kind.NAMED ||
+						kind == Said.Kind.ALSO) {
+					// Passed on as they are, or only punctuation.
 					continue;
 				}
-				var said = Said.of(kind, "Q1x", "Q2x");
+				var said = Said.of(kind, values());
 				String words = SaidWords.of(context(), said);
 				assertNotEquals(language + " " + kind, said.english(), words);
-				for (String value : said.values()) {
+				for (Object value : said.values()) {
 					assertTrue(language + " " + kind + ": " + words,
-							!said.english().contains(value) ||
-									words.contains(value));
+							!said.english().contains("" + value) ||
+									words.contains("" + value));
 				}
 			}
 		}
@@ -60,6 +61,11 @@ public class SaidWordsTest {
 					Said.of(Said.Kind.LOST_FILE)).startsWith(
 					context().getString(R.string.nav_lost_file)));
 		}
+	}
+
+	// As many as the kind with the most takes.
+	private static Object[] values() {
+		return new Object[]{"Q1x", "Q2x", "Q3x", "Q4x", "Q5x"};
 	}
 
 	private static Context context() {
