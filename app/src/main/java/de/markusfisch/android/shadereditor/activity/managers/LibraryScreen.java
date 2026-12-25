@@ -1075,10 +1075,16 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onNewIntent(@Nullable Intent intent) {
+		if (shareMore(intent)) {
+			return;
+		}
+		if (intent != null && !Intent.ACTION_MAIN.equals(intent.getAction())) {
+			// The app's icon asks for nothing else.
+			drawer.forgetTap();
+		}
 		if (asksFirstSteps(intent)) {
 			openFirstSteps();
-		} else if (!shareMore(intent) && !openZip(intent) &&
-				!openLinked(intent)) {
+		} else if (!openZip(intent) && !openLinked(intent)) {
 			shaderManager.handleSendText(intent);
 		}
 	}

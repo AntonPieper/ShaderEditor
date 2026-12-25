@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.junit.Rule;
 import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.io.File;
@@ -42,6 +43,7 @@ abstract class DrawerOnScreen {
 	@Rule
 	public final Screens screens = new Screens();
 
+	ActivityController<MainActivity> controller;
 	MainActivity screen;
 	NavigationDrawer drawer;
 	FolderBrowser browser;
@@ -49,16 +51,20 @@ abstract class DrawerOnScreen {
 	private long now;
 
 	void start() {
-		var controller = screens.build(MainActivity.class).setup();
-		Screens.awaitFirstFile(controller);
-		screen = controller.get();
+		on(screens.build(MainActivity.class).setup());
+		library = UserFilesProvider.getUserFilesDir(screen);
+		now = System.currentTimeMillis();
+		work();
+	}
+
+	void on(ActivityController<MainActivity> shown) {
+		Screens.awaitFirstFile(shown);
+		controller = shown;
+		screen = shown.get();
 		drawer = ReflectionHelpers.getField(
 				ReflectionHelpers.<Object>getField(screen, "screen"),
 				"drawer");
 		browser = ReflectionHelpers.getField(drawer, "browser");
-		library = UserFilesProvider.getUserFilesDir(screen);
-		now = System.currentTimeMillis();
-		work();
 	}
 
 	// At once: the slide needs drawn frames, which there are none of here.
