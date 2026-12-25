@@ -47,7 +47,9 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Where the shaders are files, the settings export the library as one
@@ -252,7 +254,8 @@ public final class LibraryBackup {
 						end(context, context.getString(R.string.export_library),
 								context.getString(
 										R.string.library_not_exported,
-										written.problem()), null);
+										SaidWords.of(context,
+												written.problem())), null);
 						return;
 					}
 					StringBuilder more = new StringBuilder();
@@ -290,7 +293,7 @@ public final class LibraryBackup {
 					Arrays.equals(head, SQLITE);
 			String unread = problem;
 			// A ZIP of anything else is refused before it is unpacked.
-			String refused = zip ? Projects.refusal(resolver, uri) : null;
+			Said refused = zip ? Projects.refusal(resolver, uri) : null;
 			String name = refused != null
 					? Projects.displayName(resolver, uri) : null;
 			MAIN.post(() -> {
@@ -300,7 +303,7 @@ public final class LibraryBackup {
 							context.getString(R.string.nav_not_unpacked,
 									name != null ? name
 											: uri.getLastPathSegment(),
-									refused), null);
+									SaidWords.of(context, refused)), null);
 				} else if (zip) {
 					take(context, uri);
 				} else if (sqlite && !settings) {
@@ -332,7 +335,8 @@ public final class LibraryBackup {
 					if (imported.problem() != null) {
 						end(context, title, context.getString(
 								R.string.library_not_imported,
-								imported.problem()), null);
+								SaidWords.of(context, imported.problem())),
+								null);
 						return;
 					}
 					if (LibraryBackup.imported != null) {
@@ -514,10 +518,10 @@ public final class LibraryBackup {
 						? library.export(app, System.currentTimeMillis(),
 								out)
 						: new Library.Exported(0, 0,
-								"the file cannot be opened");
+								Said.of(Said.Kind.NOT_OPENED_FILE));
 			} catch (IOException e) {
-				written = new Library.Exported(0, 0, "the file cannot " +
-						"be written: " + e.getMessage());
+				written = new Library.Exported(0, 0, Said.of(
+						Said.Kind.FILE_NOT_WRITTEN_SAYS, e.getMessage()));
 			}
 			if (written.problem() != null) {
 				return new Exported(written, 0, 0);
@@ -534,8 +538,8 @@ public final class LibraryBackup {
 			return new Exported(written, id != null
 					? sessions.unsaved(id).size()
 					: 0, unmoved);
-		}, problem -> new Exported(new Library.Exported(0, 0, problem),
-				0, 0), done);
+		}, problem -> new Exported(new Library.Exported(0, 0,
+				Said.told(problem)), 0, 0), done);
 	}
 
 	/**
@@ -554,15 +558,15 @@ public final class LibraryBackup {
 				taken = in != null
 						? library.take(in, new File(cache, "library-import"))
 						: Library.Imported.refused(
-								"the file cannot be opened");
+								Said.of(Said.Kind.NOT_OPENED_FILE));
 			} catch (IOException e) {
 				// What was read whole is not undone by its close.
 				if (taken == null) {
-					taken = Library.Imported.refused("the file cannot " +
-							"be read: " + e.getMessage());
+					taken = Library.Imported.refused(Said.of(
+							Said.Kind.NOT_READ_FILE, e.getMessage()));
 				}
 			}
 			return taken;
-		}, Library.Imported::refused, done);
+		}, problem -> Library.Imported.refused(Said.told(problem)), done);
 	}
 }

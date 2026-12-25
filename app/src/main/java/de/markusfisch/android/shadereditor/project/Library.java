@@ -40,9 +40,9 @@ public final class Library {
 	 * Without a path no file was made, and problem says why.
 	 */
 	public record Created(ProjectPath path, Said problem) {
-		// With a reason that has no kind yet.
+		// With a reason in words.
 		public Created(ProjectPath path, String problem) {
-			this(path, problem != null ? Said.reason(problem) : null);
+			this(path, Said.told(problem));
 		}
 	}
 
@@ -252,13 +252,13 @@ public final class Library {
 	}
 
 	// hidden: files and folders with a dot name left out.
-	public record Exported(int files, int hidden, String problem) {
+	public record Exported(int files, int hidden, Said problem) {
 	}
 
 	// One zip, see LibraryArchive: the files as saved, and what is kept
 	// beside them. What was written before a problem is of no use.
 	public Exported export(String app, long time, OutputStream out) {
-		String barrier = barrier();
+		Said barrier = enter();
 		if (barrier != null) {
 			return new Exported(0, 0, barrier);
 		}
@@ -266,18 +266,18 @@ public final class Library {
 		try {
 			settings = settings().read();
 		} catch (IOException e) {
-			return new Exported(0, 0, "the settings of the library cannot " +
-					"be read");
+			return new Exported(0, 0, Said.of(Said.Kind.SETTINGS_NOT_READ));
 		}
 		try {
 			LibraryExport.Written written = LibraryExport.write(files(),
 					settings, app, time, LibraryArchive.Limits.DEFAULT, out);
 			return new Exported(written.files(), written.hidden(), null);
 		} catch (LibraryArchive.Refused e) {
-			return new Exported(0, 0, e.getMessage());
+			return new Exported(0, 0, e.said());
 		} catch (IOException e) {
-			return new Exported(0, 0, "the file cannot be written" +
-					(e.getMessage() != null ? ": " + e.getMessage() : ""));
+			return new Exported(0, 0, e.getMessage() != null
+					? Said.of(Said.Kind.FILE_NOT_WRITTEN_SAYS, e.getMessage())
+					: Said.of(Said.Kind.FILE_NOT_WRITTEN));
 		}
 	}
 
@@ -290,14 +290,14 @@ public final class Library {
 	 */
 	public record Imported(int shaders, int files, int there,
 			Map<ProjectPath, ProjectPath> renamed, List<ProjectPath> kept,
-			int hidden, boolean unkept, String problem) {
+			int hidden, boolean unkept, Said problem) {
 		public Imported {
 			renamed = Collections.unmodifiableMap(
 					new LinkedHashMap<>(renamed));
 			kept = List.copyOf(kept);
 		}
 
-		public static Imported refused(String problem) {
+		public static Imported refused(Said problem) {
 			return new Imported(0, 0, 0, Map.of(), List.of(), 0, false,
 					problem);
 		}
@@ -310,7 +310,7 @@ public final class Library {
 	 * files are there twice until it is done.
 	 */
 	public Imported take(InputStream in, File staging) {
-		String barrier = barrier();
+		Said barrier = enter();
 		if (barrier != null) {
 			return Imported.refused(barrier);
 		}
@@ -330,7 +330,7 @@ public final class Library {
 					merged.there(), merged.renamed(), merged.kept(),
 					archive.hidden(), merged.unkept(), merged.problem());
 		} catch (LibraryArchive.Refused e) {
-			return Imported.refused(e.getMessage());
+			return Imported.refused(e.said());
 		} finally {
 			remove(staging);
 		}
@@ -369,42 +369,36 @@ public final class Library {
 		return follow() ? null : Said.of(Said.Kind.LIBRARY_NOT_FOLLOWED);
 	}
 
-	// As enter, in English, for what still answers in a String.
-	String barrier() {
-		Said why = enter();
-		return why != null ? why.english() : null;
-	}
-
 	// Returns why it is not kept, or null.
-	String setQuality(ProjectPath path, float quality) {
-		String refused = barrier();
+	Said setQuality(ProjectPath path, float quality) {
+		Said refused = enter();
 		return refused != null ? refused
 				: settings().setQuality(path, quality) ? null
-				: "the settings of the library cannot be written";
+				: Said.of(Said.Kind.SETTINGS_NOT_WRITTEN);
 	}
 
 	// None for 0. Returns why it is not kept, or null.
-	String setFrameRateLimit(ProjectPath path, int limit) {
-		String refused = barrier();
+	Said setFrameRateLimit(ProjectPath path, int limit) {
+		Said refused = enter();
 		return refused != null ? refused
 				: settings().setFrameRateLimit(path, limit) ? null
-				: "the settings of the library cannot be written";
+				: Said.of(Said.Kind.SETTINGS_NOT_WRITTEN);
 	}
 
 	// The quality and the most frames a second of path together, as a
 	// copy keeps what its original runs at. Returns why it is not kept,
 	// or null.
-	String keepLooks(ProjectPath path, float quality, int limit) {
-		String problem = setQuality(path, quality);
+	Said keepLooks(ProjectPath path, float quality, int limit) {
+		Said problem = setQuality(path, quality);
 		return problem != null ? problem
 				: setFrameRateLimit(path, limit);
 	}
 
 	// What is kept for from, or a file under it, for its copy at to.
-	String copyLooks(ProjectPath from, ProjectPath to) {
-		String refused = barrier();
+	Said copyLooks(ProjectPath from, ProjectPath to) {
+		Said refused = enter();
 		return refused != null ? refused : settings().copy(from, to) ? null
-				: "the settings of the library cannot be written";
+				: Said.of(Said.Kind.SETTINGS_NOT_WRITTEN);
 	}
 
 	// png is made from its content at revision. Returns why it is not kept,
@@ -422,7 +416,7 @@ public final class Library {
 	public LibraryMove.Result move(LibraryMove.Source source, String untitled,
 			LibraryMove.Chosen chosen, LibraryMove.Selector selector,
 			Runnable found) {
-		String barrier = barrier();
+		Said barrier = enter();
 		if (barrier != null) {
 			return LibraryMove.Result.blocked(barrier);
 		}
@@ -438,17 +432,16 @@ public final class Library {
 	 * file in a folder is refused: a copy of it in the root would look for
 	 * its includes and textures in the wrong place.
 	 */
-	String setTemplate(ProjectPath path) {
-		String barrier = barrier();
+	Said setTemplate(ProjectPath path) {
+		Said barrier = enter();
 		if (barrier != null) {
 			return barrier;
 		} else if (path != null && path.toString().indexOf('/') > -1) {
-			return "the shader new ones are copied from must be in " +
-					"the library itself, not in a folder of it";
+			return Said.of(Said.Kind.TEMPLATE_NOT_ROOT);
 		}
 		return settings().setTemplate(path)
 				? null
-				: "the settings of the library cannot be written";
+				: Said.of(Said.Kind.SETTINGS_NOT_WRITTEN);
 	}
 
 	/**
@@ -459,7 +452,7 @@ public final class Library {
 	 */
 	Created create(String title, String untitled, byte[] builtIn,
 			byte[] picture) {
-		String barrier = barrier();
+		Said barrier = enter();
 		if (barrier != null) {
 			return new Created(null, barrier);
 		}
@@ -468,7 +461,7 @@ public final class Library {
 		try {
 			template = template(files);
 		} catch (IOException e) {
-			return new Created(null, e.getMessage());
+			return new Created(null, StoreProblem.said(e));
 		}
 		return write(files, Naming.stem(title, untitled),
 				template != null ? template.bytes : builtIn,
@@ -484,22 +477,21 @@ public final class Library {
 	 */
 	public Created add(String title, String untitled,
 			LibraryMove.Converted converted, float quality) {
-		String barrier = barrier();
+		Said barrier = enter();
 		if (barrier != null) {
 			return new Created(null, barrier);
 		} else if (converted.text() == null) {
 			return new Created(null, converted.loss() != null
-					? converted.loss()
-					: "it has no text");
+					? Said.reason(converted.loss())
+					: Said.of(Said.Kind.NO_TEXT));
 		}
 		byte[] bytes = converted.text().getBytes(StandardCharsets.UTF_8);
 		if (bytes.length > Document.MAX_BYTES) {
-			return new Created(null, "it is larger than " +
-					(Document.MAX_BYTES >> 20) + " MiB, the most text a " +
-					"file may hold");
+			return new Created(null, Said.of(Said.Kind.TOO_LARGE_TEXT,
+					String.valueOf(Document.MAX_BYTES >> 20)));
 		}
 		ProjectStore files = files();
-		String problem = dependencies(files, converted);
+		Said problem = dependencies(files, converted);
 		if (problem != null) {
 			return new Created(null, problem);
 		}
@@ -510,8 +502,7 @@ public final class Library {
 					ProjectFiles.revision(bytes), picture);
 			return kept && drawn
 					? null
-					: "the quality or the picture of " + path +
-							" could not be kept";
+					: Said.of(Said.Kind.LOOKS_NOT_KEPT, path.toString());
 		});
 	}
 
@@ -529,7 +520,7 @@ public final class Library {
 		if (there == null) {
 			return null;
 		}
-		String problem = dependencies(files(), converted);
+		Said problem = dependencies(files(), converted);
 		return problem == null ? there : new Created(null, problem);
 	}
 
@@ -575,7 +566,7 @@ public final class Library {
 	 * directives: its text as it is. Named as by {@link #create}.
 	 */
 	public Created addAsIs(String title, String untitled, String text) {
-		String barrier = barrier();
+		Said barrier = enter();
 		if (barrier != null) {
 			return new Created(null, barrier);
 		}
@@ -589,14 +580,15 @@ public final class Library {
 	 * that name that is there stays as it is, and its path is returned.
 	 */
 	Created keep(String title, String text, byte[] picture) {
-		String barrier = barrier();
+		Said barrier = enter();
 		if (barrier != null) {
 			return new Created(null, barrier);
 		}
 		String name = Naming.stem(title, "shader") + ShaderLanguage.PASS;
 		ProjectParseResult<ProjectPath> path = ProjectPath.parse(name);
 		if (!path.isSuccess()) {
-			return new Created(null, name + " is not a file name");
+			return new Created(null,
+					Said.of(Said.Kind.NOT_A_FILE_NAME, name));
 		}
 		byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
 		ProjectStore.Change change = files().write(path.value(), bytes,
@@ -609,8 +601,8 @@ public final class Library {
 		return refused.refusal() == ProjectStore.Refusal.EXISTS ||
 				refused.refusal() == ProjectStore.Refusal.CONFLICT
 				? new Created(path.value(), (Said) null)
-				: new Created(null, name + " cannot be written: " +
-						refused.reason());
+				: new Created(null, Said.of(Said.Kind.NOT_WRITTEN, name,
+						refused.said()));
 	}
 
 	/**
@@ -621,13 +613,14 @@ public final class Library {
 	 */
 	public Created addFolder(String title, String untitled,
 			Map<String, String> texts, String entry) {
-		String barrier = barrier();
+		Said barrier = enter();
 		if (barrier != null) {
 			return new Created(null, barrier);
 		}
 		ProjectStore files = files();
 		if (!(files.list(null) instanceof ProjectStore.Entries entries)) {
-			return new Created(null, "the library cannot be listed");
+			return new Created(null,
+					Said.of(Said.Kind.NO_LIBRARY_LISTING));
 		}
 		List<String> names = new ArrayList<>();
 		for (ProjectStore.Entry listed : entries.entries()) {
@@ -641,7 +634,8 @@ public final class Library {
 			String path = folder + "/" + text.getKey();
 			ProjectParseResult<ProjectPath> place = ProjectPath.parse(path);
 			if (!place.isSuccess() || !place.value().toString().equals(path)) {
-				return new Created(null, path + " is not a path of a file");
+				return new Created(null,
+						Said.of(Said.Kind.NOT_A_FILE_PATH, path));
 			}
 			places.put(place.value(), place.value());
 			placed.put(place.value(), text.getValue());
@@ -651,10 +645,11 @@ public final class Library {
 			if (copy.write(text.getKey(), text.getValue().getBytes(
 					StandardCharsets.UTF_8), null)
 					instanceof ProjectStore.Refused refused) {
-				String left = copy.undo();
-				return new Created(null, text.getKey() +
-						" cannot be written: " + refused.reason() +
-						(left != null ? "; " + left : ""));
+				Said left = copy.undo();
+				Said why = Said.of(Said.Kind.NOT_WRITTEN,
+						text.getKey().toString(), refused.said());
+				return new Created(null, left != null
+						? Said.of(Said.Kind.ALSO, why, left) : why);
 			}
 		}
 		return new Created(ProjectPath.parse(folder + "/" + entry).value(),
@@ -780,14 +775,15 @@ public final class Library {
 			ProjectPath entry, String about, String name) {
 		ProjectStore out = aside(aside);
 		if (out == null) {
-			return new Created(null, "the library cannot be listed");
+			return new Created(null,
+					Said.of(Said.Kind.NO_LIBRARY_LISTING));
 		}
 		for (Map.Entry<ProjectPath, byte[]> file : files.entrySet()) {
 			if (out.write(file.getKey(), file.getValue(), null)
 					instanceof ProjectStore.Refused refused) {
 				clear(aside);
-				return new Created(null, file.getKey() +
-						" cannot be written: " + refused.reason());
+				return new Created(null, Said.of(Said.Kind.NOT_WRITTEN,
+						file.getKey().toString(), refused.said()));
 			}
 		}
 		return bringIn(aside, entry, about, name);
@@ -821,7 +817,7 @@ public final class Library {
 	Created bringIn(File aside, ProjectPath entry, String about,
 			String name) {
 		DirectoryProjectFiles out = new DirectoryProjectFiles(aside);
-		String problem = null;
+		Said problem = null;
 		if (about != null) {
 			Set<String> taken = new HashSet<>();
 			String[] top = aside.list();
@@ -836,7 +832,8 @@ public final class Library {
 			if (out.write(ProjectPath.parse(note).value(),
 					about.getBytes(StandardCharsets.UTF_8), null)
 					instanceof ProjectStore.Refused refused) {
-				problem = note + " cannot be written: " + refused.reason();
+				problem = Said.of(Said.Kind.NOT_WRITTEN, note,
+						refused.said());
 			}
 		}
 		String[] names = folder().list();
@@ -845,7 +842,7 @@ public final class Library {
 		File copy = new File(folder(), unused);
 		if (problem == null && (!folder().isDirectory() && !folder().mkdirs() ||
 				copy.exists() || !aside.renameTo(copy))) {
-			problem = "it cannot be moved into the library";
+			problem = Said.of(Said.Kind.NOT_MOVED_IN);
 		}
 		if (problem != null) {
 			empty(out);
@@ -1038,7 +1035,7 @@ public final class Library {
 
 		// So that a copy that failed halfway leaves nothing: every file it
 		// wrote, and the folder it made. Returns why something stayed, or null.
-		String undo() {
+		Said undo() {
 			List<String> left = new ArrayList<>();
 			for (ProjectPath path : copied()) {
 				ProjectPath place = places.get(path);
@@ -1060,7 +1057,7 @@ public final class Library {
 			}
 			return left.isEmpty()
 					? null
-					: sb + " could not be removed";
+					: Said.of(Said.Kind.NOT_REMOVED, sb.toString());
 		}
 
 		private boolean isEmpty(ProjectPath folder) {
@@ -1071,7 +1068,7 @@ public final class Library {
 	}
 
 	private interface Dress {
-		String of(ProjectPath path);
+		Said of(ProjectPath path);
 	}
 
 	// A name another writer took meanwhile is passed over.
@@ -1079,10 +1076,11 @@ public final class Library {
 			byte[] bytes, Dress dress) {
 		ProjectStore.Listing listing = files.list(null);
 		if (!(listing instanceof ProjectStore.Entries entries)) {
-			return new Created(null, "the library cannot be listed" +
-					(listing instanceof ProjectStore.Unlisted failed
-							? ": " + failed.reason()
-							: ""));
+			return new Created(null,
+					listing instanceof ProjectStore.Unlisted failed
+							? Said.of(Said.Kind.LIBRARY_NOT_LISTED_SAYS,
+									failed.said())
+							: Said.of(Said.Kind.NO_LIBRARY_LISTING));
 		}
 		List<String> names = new ArrayList<>();
 		for (ProjectStore.Entry entry : entries.entries()) {
@@ -1093,28 +1091,29 @@ public final class Library {
 			String name = naming.unused(stem, ShaderLanguage.PASS);
 			ProjectParseResult<ProjectPath> path = ProjectPath.parse(name);
 			if (!path.isSuccess()) {
-				return new Created(null, name + " is not a file name");
+				return new Created(null,
+					Said.of(Said.Kind.NOT_A_FILE_NAME, name));
 			}
 			ProjectStore.Change change = files.write(path.value(), bytes,
 					null);
 			if (change instanceof ProjectStore.Done) {
 				return new Created(path.value(), dress.of(path.value()));
 			} else if (!exists((ProjectStore.Refused) change)) {
-				return new Created(null, name + " cannot be written: " +
-						((ProjectStore.Refused) change).reason());
+				return new Created(null, Said.of(Said.Kind.NOT_WRITTEN, name,
+						((ProjectStore.Refused) change).said()));
 			}
 			naming.take(name);
 		}
-		return new Created(null, "no unused name was found for " + stem);
+		return new Created(null, Said.of(Said.Kind.NO_UNUSED_NAME, stem));
 	}
 
-	private static String dependencies(ProjectStore files,
+	private static Said dependencies(ProjectStore files,
 			LibraryMove.Converted converted) {
 		LegacyShaderConverter.Result conversion = converted.conversion();
 		for (Map.Entry<ProjectPath, String> file :
 				conversion.files().entrySet()) {
 			if (!file.getKey().equals(LegacyShaderConverter.SHADER)) {
-				String problem = dependency(files, file.getKey(),
+				Said problem = dependency(files, file.getKey(),
 						file.getValue().getBytes(StandardCharsets.UTF_8));
 				if (problem != null) {
 					return problem;
@@ -1126,10 +1125,10 @@ public final class Library {
 			ProjectFiles.Read read = converted.files().read(texture.path());
 			if (!(read instanceof ProjectFiles.Content content)) {
 				return read instanceof ProjectFiles.Failed failed
-						? failed.reason()
-						: "the texture \"" + texture.name() + "\" is gone";
+						? failed.said()
+						: Said.of(Said.Kind.TEXTURE_GONE, texture.name());
 			}
-			String problem = dependency(files, texture.path(),
+			Said problem = dependency(files, texture.path(),
 					content.bytes());
 			if (problem != null) {
 				return problem;
@@ -1139,18 +1138,18 @@ public final class Library {
 	}
 
 	// One that is there with these bytes is used; another stays.
-	private static String dependency(ProjectStore files, ProjectPath path,
+	private static Said dependency(ProjectStore files, ProjectPath path,
 			byte[] bytes) {
 		ProjectStore.Change change = files.write(path, bytes, null);
 		if (!(change instanceof ProjectStore.Refused refused)) {
 			return null;
 		} else if (!exists(refused)) {
-			return path + " cannot be written: " + refused.reason();
+			return Said.of(Said.Kind.NOT_WRITTEN, path.toString(),
+					refused.said());
 		}
 		return holds(files, path, bytes)
 				? null
-				: path + " is another file than the one this shader " +
-						"reads; rename it and try again";
+				: Said.of(Said.Kind.OTHER_FILE_READ, path.toString());
 	}
 
 	private static boolean holds(ProjectFiles files, ProjectPath path,
@@ -1166,15 +1165,15 @@ public final class Library {
 
 	// After they could not be kept; no file is made. Returns what still
 	// could not be kept, or null.
-	String dress(ProjectPath path, byte[] builtIn, byte[] picture) {
-		String barrier = barrier();
+	Said dress(ProjectPath path, byte[] builtIn, byte[] picture) {
+		Said barrier = enter();
 		if (barrier != null) {
 			return barrier;
 		}
 		try {
 			return dress(path, template(files()), builtIn, picture);
 		} catch (IOException e) {
-			return e.getMessage();
+			return StoreProblem.said(e);
 		}
 	}
 
@@ -1189,16 +1188,17 @@ public final class Library {
 		try {
 			settings = settings().read();
 		} catch (IOException e) {
-			throw new IOException("the settings of the library cannot " +
-					"be read");
+			throw new StoreProblem(ProjectStore.Refusal.FAILED,
+					Said.of(Said.Kind.SETTINGS_NOT_READ));
 		}
 		ProjectPath path = settings.template();
 		ProjectFiles.Read read = path != null
 				? files.read(path, Document.MAX_BYTES)
 				: null;
 		if (read instanceof ProjectFiles.Failed failed) {
-			throw new IOException(path + ", which new shaders are " +
-					"copied from, cannot be read: " + failed.reason());
+			throw new StoreProblem(ProjectStore.Refusal.FAILED,
+					Said.of(Said.Kind.TEMPLATE_NOT_READ, path.toString(),
+							failed.said()));
 		}
 		return read instanceof ProjectFiles.Content content &&
 				FileKind.of(content.bytes()) == FileKind.TEXT
@@ -1209,7 +1209,7 @@ public final class Library {
 
 	// A copied picture stays a picture of what it was made from; the
 	// built-in one is of the built-in text.
-	private String dress(ProjectPath path, Template template,
+	private Said dress(ProjectPath path, Template template,
 			byte[] builtIn, byte[] picture) {
 		Previews.Picture shown = template != null
 				? template.picture
@@ -1221,10 +1221,10 @@ public final class Library {
 				template != null ? template.quality : 1f);
 		boolean drawn = shown == null || previews().put(path,
 				shown.revision(), shown.png());
-		return kept && drawn ? null : "the " + (kept ? "picture" : drawn
-				? "quality"
-				: "quality and the picture") + " of " + path +
-				" could not be kept";
+		return kept && drawn ? null : Said.of(kept
+				? Said.Kind.PICTURE_OF_LOST : drawn
+				? Said.Kind.QUALITY_OF_LOST : Said.Kind.BOTH_LOST,
+				path.toString());
 	}
 
 	private File state() {

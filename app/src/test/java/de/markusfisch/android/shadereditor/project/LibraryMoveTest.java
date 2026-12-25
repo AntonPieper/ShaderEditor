@@ -421,8 +421,8 @@ public class LibraryMoveTest {
 			Result result = start.move(new MoveDatabase().add(1, "A", MAIN));
 			assertTrue(result.moved().isEmpty());
 			assertEquals(1, result.failed().size());
-			assertTrue(result.failed().get(0).reason(),
-					result.failed().get(0).reason().startsWith(
+			assertTrue(result.failed().get(0).reason().english(),
+					result.failed().get(0).reason().english().startsWith(
 							"A.frag cannot be written: "));
 		} finally {
 			start.library.setWritable(true);
@@ -493,7 +493,7 @@ public class LibraryMoveTest {
 		Start start = new Start(temp.getRoot());
 		Result result = start.move(database);
 		assertEquals("the database cannot be read: disk I/O error",
-				result.problem());
+				result.problem().english());
 		assertTrue(result.moved().isEmpty());
 		assertTrue(result.failed().isEmpty());
 		assertTrue(files(start).isEmpty());
@@ -545,8 +545,8 @@ public class LibraryMoveTest {
 				new Start(temp.newFolder()).move(new MoveDatabase().add(1,
 						"Lost", "uniform sampler2D backbuffer; " +
 								"///min:l;mag:l; \u2603\n" + MAIN))));
-		assertTrue(result.failed().get(0).reason(),
-				result.failed().get(0).reason().startsWith(
+		assertTrue(result.failed().get(0).reason().english(),
+				result.failed().get(0).reason().english().startsWith(
 						"line 1 has the character"));
 		assertNull(start.text("Joined.frag"));
 		assertNull(new Start(temp.getRoot()).note.moved(1));
@@ -564,7 +564,7 @@ public class LibraryMoveTest {
 			Start second = new Start(temp.getRoot());
 			Result result = second.move(database);
 			assertEquals("the note of what was moved before cannot be " +
-					"read, so nothing is moved", result.problem());
+					"read, so nothing is moved", result.problem().english());
 			assertTrue(result.moved().isEmpty());
 			assertNull(second.text("Alpha 2.frag"));
 		} finally {

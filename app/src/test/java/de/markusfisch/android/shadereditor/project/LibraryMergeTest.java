@@ -151,7 +151,7 @@ public class LibraryMergeTest {
 						.add("Textures/other.png", "other").end());
 		assertEquals("the library has Textures under a name that differs " +
 				"only by case, which a phone cannot keep apart",
-				refused.problem());
+				refused.problem().english());
 		before.put("Plasma 2.frag", "theirs");
 		assertEquals(before, tree(root));
 	}
@@ -184,7 +184,7 @@ public class LibraryMergeTest {
 				settings("settings"), (path, time) -> {
 				});
 
-		assertTrue(result.problem(), result.problem().startsWith(
+		assertTrue(result.problem().english(), result.problem().english().startsWith(
 				"Ink/paper.frag cannot be written: "));
 		assertEquals(before, tree(root));
 		assertFalse(new File(root, ".shadereditor-import").exists());
