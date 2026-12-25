@@ -40,7 +40,7 @@ public enum MarkdownTool {
 		} else if (this == LIST) {
 			return ITEM.matcher(text.line(line)).find();
 		}
-		return around(document) != null;
+		return around(document, parts(document)) != null;
 	}
 
 	public void apply(Document document) {
@@ -50,12 +50,16 @@ public enum MarkdownTool {
 				heading(document);
 			} else if (this == LIST) {
 				list(document);
-			} else if (around(document) != null) {
-				takeOff(document);
-			} else if (this == LINK) {
-				link(document);
 			} else {
-				wrap(document);
+				List<int[]> parts = parts(document);
+				List<int[]> spans = around(document, parts);
+				if (spans != null) {
+					takeOff(document, spans);
+				} else if (this == LINK) {
+					link(document, parts);
+				} else {
+					wrap(document, parts);
+				}
 			}
 		} finally {
 			document.endBatch();
@@ -89,7 +93,8 @@ public enum MarkdownTool {
 			boolean isItem = item.find() && caret - start >= item.end();
 			boolean isQuote = !isItem && quote.find() &&
 					caret - start >= quote.end();
-			if (isFenced(text, n)) {
+			// Also right behind the marks that open one.
+			if (isFenced(text, n) ^ (caret > start && isFence(line))) {
 				put(document, caret, caret, "\n");
 			} else if (isItem || isQuote) {
 				int marks = isItem ? item.end() : quote.end();
@@ -127,10 +132,14 @@ public enum MarkdownTool {
 	private static boolean isFenced(Text text, int line) {
 		boolean fenced = false;
 		for (int n = 0; n < line; ++n) {
-			String s = text.line(n).trim();
-			fenced ^= s.startsWith("```") || s.startsWith("~~~");
+			fenced ^= isFence(text.line(n));
 		}
 		return fenced;
+	}
+
+	private static boolean isFence(String line) {
+		String s = line.trim();
+		return s.startsWith("```") || s.startsWith("~~~");
 	}
 
 	// Replaces and puts the caret behind.
@@ -200,37 +209,53 @@ public enum MarkdownTool {
 				: from + added;
 	}
 
-	// The span of this tool around the selection, as offsets of the text:
-	// its start and end and those of its words; null where there is none.
-	private int[] around(Document document) {
-		Text text = document.text();
+	// The span of this tool around each of parts, as offsets of the text:
+	// its start and end and those of its words; null where one has none.
+	private List<int[]> around(Document document, List<int[]> parts) {
 		Document.Selection selection = document.selection();
-		int n = text.lineOf(selection.start());
-		int start = text.lineStart(n);
-		int from = selection.start() - start;
-		int to = selection.end() - start;
-		Matcher m = span.matcher(text.line(n));
-		while (m.find()) {
-			boolean whole = from == m.start() && to == m.end();
-			if (whole || from > m.start() && to < m.end()) {
-				return new int[]{start + m.start(), start + m.end(),
-						start + m.start(1), start + m.end(1)};
+		List<int[]> spans = new ArrayList<>();
+		for (int[] part : parts) {
+			// A selection is on up to the marks, a caret only between them.
+			boolean caret = selection.isEmpty();
+			int at = caret ? selection.start() : part[0];
+			int end = caret ? at : part[1];
+			Text text = document.text();
+			int n = text.lineOf(at);
+			int start = text.lineStart(n);
+			Matcher m = span.matcher(text.line(n));
+			int[] found = null;
+			while (found == null && m.find()) {
+				int from = at - start;
+				int to = end - start;
+				if (caret ? from > m.start() && to < m.end()
+						: from >= m.start() && to <= m.end()) {
+					found = new int[]{start + m.start(), start + m.end(),
+							start + m.start(1), start + m.end(1)};
+				}
 			}
+			if (found == null) {
+				return null;
+			}
+			spans.add(found);
 		}
-		return null;
+		return spans.isEmpty() ? null : spans;
 	}
 
-	private void takeOff(Document document) {
-		int[] at = around(document);
+	private void takeOff(Document document, List<int[]> spans) {
 		Document.Selection selection = document.selection();
 		int anchor = selection.anchor();
 		int head = selection.head();
-		document.replace(at[3], at[1], Text.EMPTY);
-		document.replace(at[0], at[2], Text.EMPTY);
-		int length = at[3] - at[2];
-		document.select(
-				at[0] + Math.max(0, Math.min(length, anchor - at[2])),
-				at[0] + Math.max(0, Math.min(length, head - at[2])));
+		for (int i = spans.size(); i-- > 0; ) {
+			int[] at = spans.get(i);
+			// Behind the words first, so the start keeps its place.
+			for (int[] mark : new int[][]{{at[3], at[1]}, {at[0], at[2]}}) {
+				int count = mark[1] - mark[0];
+				document.replace(mark[0], mark[1], Text.EMPTY);
+				anchor = moved(anchor, mark[0], count, 0);
+				head = moved(head, mark[0], count, 0);
+			}
+		}
+		document.select(anchor, head);
 	}
 
 	// The selection, or else the word at the caret.
@@ -265,25 +290,56 @@ public enum MarkdownTool {
 				s.charAt(i - 1)) && Character.isLetterOrDigit(s.charAt(i + 1));
 	}
 
-	// Each line of the selection by itself, as no span goes over one.
-	private void wrap(Document document) {
+	// The words of each line of the selection, behind the marks of a list,
+	// heading or quote: no span goes over a line. A link is one, so of the
+	// first line only.
+	private List<int[]> parts(Document document) {
 		Text text = document.text();
-		Document.Selection selection = document.selection();
 		int[] words = words(document);
+		List<int[]> parts = new ArrayList<>();
+		if (words[0] == words[1]) {
+			parts.add(words);
+			return parts;
+		}
+		for (int n = text.lineOf(words[0]); n <= text.lineOf(words[1]); ++n) {
+			String line = text.line(n);
+			int from = Math.max(words[0],
+					text.lineStart(n) + marksLength(line));
+			int to = Math.min(words[1], text.lineStart(n) + line.length());
+			if (to > from) {
+				parts.add(new int[]{from, to});
+				if (this == LINK) {
+					break;
+				}
+			}
+		}
+		return parts;
+	}
+
+	private static int marksLength(String line) {
+		for (Pattern marks : new Pattern[]{MARKS, ITEM, QUOTE}) {
+			Matcher m = marks.matcher(line);
+			if (m.find()) {
+				return m.end();
+			}
+		}
+		return 0;
+	}
+
+	private void wrap(Document document, List<int[]> parts) {
+		Document.Selection selection = document.selection();
 		int anchor = selection.anchor();
 		int head = selection.head();
 		int length = around.length();
-		List<int[]> parts = new ArrayList<>();
-		for (int n = text.lineOf(words[0]); n <= text.lineOf(words[1]); ++n) {
-			int from = Math.max(words[0], text.lineStart(n));
-			int to = Math.min(words[1], text.lineStart(n) +
-					text.line(n).length());
-			if (to > from || words[0] == words[1]) {
-				parts.add(new int[]{from, to});
+		// Those that have it already keep the one.
+		List<int[]> bare = new ArrayList<>();
+		for (int[] part : parts) {
+			if (around(document, List.of(part)) == null) {
+				bare.add(part);
 			}
 		}
-		for (int i = parts.size(); i-- > 0; ) {
-			int[] part = parts.get(i);
+		for (int i = bare.size(); i-- > 0; ) {
+			int[] part = bare.get(i);
 			document.replace(part[1], part[1], Text.of(around));
 			document.replace(part[0], part[0], Text.of(around));
 		}
@@ -291,7 +347,7 @@ public enum MarkdownTool {
 		for (int k = 0; k < 2; ++k) {
 			int offset = ends[k];
 			int added = 0;
-			for (int[] part : parts) {
+			for (int[] part : bare) {
 				boolean end = offset == selection.end() &&
 						!selection.isEmpty();
 				if (offset > part[1] || offset == part[1] && !end &&
@@ -306,8 +362,11 @@ public enum MarkdownTool {
 		document.select(ends[0], ends[1]);
 	}
 
-	private static void link(Document document) {
-		int[] words = words(document);
+	private static void link(Document document, List<int[]> parts) {
+		if (parts.isEmpty()) {
+			return;
+		}
+		int[] words = parts.get(0);
 		if (words[0] == words[1]) {
 			put(document, words[0], words[0], "[]()");
 			document.select(words[0] + 1, words[0] + 1);

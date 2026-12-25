@@ -38,6 +38,24 @@ public class MarkdownToolTest {
 	}
 
 	@Test
+	public void boldOverSeveralLinesComesOffAgain() {
+		Document document = at("|one\n\ntwo|");
+		MarkdownTool.BOLD.apply(document);
+		assertTrue(MarkdownTool.BOLD.isOn(document));
+		MarkdownTool.BOLD.apply(document);
+		assertEquals("|one\n\ntwo|", shown(document));
+		assertApply(MarkdownTool.BOLD, "|**one**\ntwo|",
+				"|**one**\n**two|**");
+	}
+
+	@Test
+	public void marksGoBehindThoseOfAListAndALinkStaysInItsLine() {
+		assertApply(MarkdownTool.BOLD, "|- a\n- b|", "|- **a**\n- **b|**");
+		assertApply(MarkdownTool.CODE, "|## a|", "|## `a|`");
+		assertApply(MarkdownTool.LINK, "|one\n\ntwo|", "[one](|)\n\ntwo");
+	}
+
+	@Test
 	public void listGoesOnAndOffForAllLinesSelected() {
 		assertApply(MarkdownTool.LIST, "Us|e", "- Us|e");
 		assertApply(MarkdownTool.LIST, "- Us|e", "Us|e");
@@ -101,6 +119,8 @@ public class MarkdownToolTest {
 	@Test
 	public void enterInAFenceOfCodeOnlyBreaksTheLine() {
 		assertEnter("```\nx;|\n```", "```\nx;\n|\n```");
+		assertEnter("```|", "```\n|");
+		assertEnter("```\nx;\n```|", "```\nx;\n```\n\n|");
 	}
 
 	private static void assertEnter(String before, String after) {
