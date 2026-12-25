@@ -540,6 +540,9 @@
 	<string name="nav_delete_folders">Everything in the folders is deleted too.</string>
 	<string name="delete_has_wallpaper">One of them is your wallpaper. The home screen keeps showing it.</string>
 	<string name="nav_moves_not_undone">The move is not undone: %1$s was changed since</string>
+	<string name="nav_moves_gone">The move is not undone: %1$s is gone</string>
+	<string name="nav_moves_taken">The move is not undone: there is another %1$s now</string>
+	<string name="nav_moving">Moving…</string>
 	<string name="nav_moved_libraries_several">%1$s moved to %2$s. Their &lt;…> lines now mean that project\'s libraries</string>
 	<string name="nav_copies_saved">Copies saved: %d</string>
 	<plurals name="nav_items">

@@ -536,6 +536,9 @@
 	<string name="nav_delete_folders">Der ganze Inhalt der Ordner wird mitgelöscht.</string>
 	<string name="delete_has_wallpaper">Eines davon ist dein Hintergrundbild. Der Startbildschirm zeigt es weiter.</string>
 	<string name="nav_moves_not_undone">Verschieben nicht rückgängig gemacht: %1$s wurde seither geändert</string>
+	<string name="nav_moves_gone">Verschieben nicht rückgängig gemacht: %1$s gibt es nicht mehr</string>
+	<string name="nav_moves_taken">Verschieben nicht rückgängig gemacht: Es gibt jetzt ein anderes %1$s</string>
+	<string name="nav_moving">Wird verschoben…</string>
 	<string name="nav_moved_libraries_several">%1$s nach %2$s verschoben. Ihre &lt;…>-Zeilen meinen jetzt die Bibliotheken jenes Projekts</string>
 	<string name="nav_copies_saved">Kopien gespeichert: %d</string>
 	<plurals name="nav_items">

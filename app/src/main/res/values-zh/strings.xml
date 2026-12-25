@@ -506,6 +506,9 @@
 	<string name="nav_delete_folders">文件夹中的所有内容也会被删除。</string>
 	<string name="delete_has_wallpaper">其中之一是你的壁纸。主屏幕仍会继续显示它。</string>
 	<string name="nav_moves_not_undone">无法撤销移动：%1$s 之后已被更改</string>
+	<string name="nav_moves_gone">无法撤销移动：%1$s 已不存在</string>
+	<string name="nav_moves_taken">无法撤销移动：现在已有另一个 %1$s</string>
+	<string name="nav_moving">正在移动…</string>
 	<string name="nav_moved_libraries_several">%1$s 已移至 %2$s。其中的 &lt;…> 行现在指向那个项目的库</string>
 	<string name="nav_copies_saved">已保存副本：%d</string>
 	<plurals name="nav_items">

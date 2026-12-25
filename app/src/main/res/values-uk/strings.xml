@@ -542,7 +542,7 @@
 	<string name="nav_read_by_unknown">Папка завелика, щоб дізнатися, які файли використовують цей</string>
 	<string name="nav_cannot_rename">Не вдалося перейменувати %1$s: %2$s</string>
 	<string name="nav_cannot_move">Не вдалося перемістити %1$s: %2$s</string>
-	<string name="nav_moved">%1$s переміщено в %2$s</string>
+	<string name="nav_moved">Переміщено в %2$s: %1$s</string>
 	<string name="nav_moved_libraries">Файл %1$s переміщено в %2$s. Його рядки &lt;…> тепер вказують на бібліотеки того проєкту</string>
 	<string name="nav_manifest_names">Тепер shader-project.json вказує, що запускається %1$s.</string>
 	<string name="nav_moved_back">%1$s повернуто на місце</string>
@@ -558,7 +558,10 @@
 	<string name="nav_delete_folders">Усе, що в папках, теж буде видалено.</string>
 	<string name="delete_has_wallpaper">Серед них ваші шпалери. Головний екран і далі їх показує.</string>
 	<string name="nav_moves_not_undone">Переміщення не скасовано: %1$s відтоді змінено</string>
-	<string name="nav_moved_libraries_several">%1$s переміщено в %2$s. Їхні рядки &lt;…> тепер вказують на бібліотеки того проєкту</string>
+	<string name="nav_moves_gone">Переміщення не скасовано: %1$s більше немає</string>
+	<string name="nav_moves_taken">Переміщення не скасовано: тепер є інший %1$s</string>
+	<string name="nav_moving">Переміщення…</string>
+	<string name="nav_moved_libraries_several">Переміщено в %2$s: %1$s. Їхні рядки &lt;…> тепер вказують на бібліотеки того проєкту</string>
 	<string name="nav_copies_saved">Збережено копій: %d</string>
 	<plurals name="nav_items">
 		<item quantity="one">%d елемент</item>
@@ -566,7 +569,7 @@
 		<item quantity="many">%d елементів</item>
 		<item quantity="other">%d елемента</item>
 	</plurals>
-	<string name="nav_deleted">%1$s видалено</string>
+	<string name="nav_deleted">Видалено: %1$s</string>
 	<string name="nav_not_put_back">%1$s не повернуто: %2$s</string>
 	<string name="nav_remove_title">Прибрати %s зі списку?</string>
 	<string name="nav_remove">Прибрати</string>
