@@ -13,6 +13,7 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.widget.TextView;
@@ -264,6 +265,80 @@ public class OverviewPageTest {
 		settle();
 		assertClosed();
 		assertFalse(frame().fullScreen().isActive());
+	}
+
+	// Under load the second tap can be later than a double tap, and come to
+	// the page only when that stands: it was meant for what stood before.
+	@Test
+	public void aTapMadeWhileThePageSlidesMeetsNothing()
+			throws IOException {
+		start(60);
+		// Frame by frame, else a round has all of the slide.
+		ShadowChoreographer.setPaused(true);
+		ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
+		view(R.id.bar_shaders).performClick();
+		long tapped = whileItSlides();
+		settle();
+		assertAtList("slid in");
+		int row = SheetPage.HEADS + FolderBrowser.adapter(rows())
+				.positionOf("Many");
+		rows().scrollToPosition(row);
+		settle();
+		int[] at = new int[2];
+		rows().getLayoutManager().findViewByPosition(row)
+				.getLocationInWindow(at);
+		View root = screen.get().getWindow().getDecorView();
+		for (int action : new int[]{MotionEvent.ACTION_DOWN,
+				MotionEvent.ACTION_UP}) {
+			var event = MotionEvent.obtain(tapped, tapped, action,
+					at[0] + dp(20), at[1] + dp(20), 0);
+			root.dispatchTouchEvent(event);
+			event.recycle();
+		}
+		settle();
+		assertTrue(browser().isTop());
+		// One made once it stands is a tap.
+		tap(at[0] + dp(20), at[1] + dp(20));
+		settle();
+		assertFalse(browser().isTop());
+	}
+
+	@Test
+	public void aFingerCatchesThePageThatSlides() throws IOException {
+		start(60);
+		// Frame by frame, else a round has all of the slide.
+		ShadowChoreographer.setPaused(true);
+		ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
+		view(R.id.bar_shaders).performClick();
+		whileItSlides();
+		View root = screen.get().getWindow().getDecorView();
+		long down = SystemClock.uptimeMillis();
+		float y = window() - dp(20);
+		touch(root, down, MotionEvent.ACTION_DOWN, dp(60), y);
+		int top = view(R.id.shader_sheet).getTop();
+		assertTrue(state(), top > 0);
+		for (int i = 1; i <= 10; ++i) {
+			frames(1);
+			touch(root, down, MotionEvent.ACTION_MOVE, dp(60), y - i * 4);
+		}
+		assertEquals(top - 40, view(R.id.shader_sheet).getTop(), dp(20));
+		touch(root, down, MotionEvent.ACTION_UP, dp(60), y - 40);
+		settle();
+	}
+
+	// On its way, later than the second of two quick taps.
+	private long whileItSlides() {
+		long told = SystemClock.uptimeMillis();
+		while (SystemClock.uptimeMillis() - told <=
+				ViewConfiguration.getDoubleTapTimeout()) {
+			frames(1);
+		}
+		assertTrue(state(), slides());
+		return SystemClock.uptimeMillis();
+	}
+
+	private boolean slides() {
+		return field(sheet(), "moving");
 	}
 
 	@Test
