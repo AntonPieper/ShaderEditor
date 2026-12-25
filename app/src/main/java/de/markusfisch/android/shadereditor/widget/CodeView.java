@@ -318,6 +318,14 @@ public class CodeView extends View {
 	private boolean toldBare;
 	// Whether a finger or a button of the mouse is down.
 	private boolean held;
+	// What a comment is for a keyboard.
+	private static final int PROSE = InputType.TYPE_CLASS_TEXT |
+			InputType.TYPE_TEXT_FLAG_MULTI_LINE |
+			InputType.TYPE_TEXT_FLAG_AUTO_CORRECT |
+			InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;
+	// Whether the keyboard was asked for prose last.
+	private boolean heardAsProse;
+	private final Runnable restart = this::restartInput;
 	private final Document.Listener listener = new Document.Listener() {
 		@Override
 		public void onChange(Document.Change change, Text before) {
@@ -386,8 +394,10 @@ public class CodeView extends View {
 					ClipboardManager manager = clipboardManager();
 					try {
 						if (end - start <= MAX_CLIP) {
+							String words = docs.copied(start, end);
 							manager.setPrimaryClip(ClipData.newPlainText(null,
-									text.substring(start, end)));
+									words != null ? words
+											: text.substring(start, end)));
 							return true;
 						}
 					} catch (RuntimeException e) {
@@ -768,8 +778,9 @@ public class CodeView extends View {
 	// marks may be null.
 	public void setDocument(@NonNull Document document,
 			@NonNull LineStyles styles, @Nullable LineMarks marks) {
-		disconnect();
+		// First: a word it still composes is whole then.
 		closeInput();
+		disconnect();
 		toolbar.close();
 		this.document = document;
 		this.styles = styles;
@@ -843,6 +854,7 @@ public class CodeView extends View {
 	}
 
 	void tellComment() {
+		tellKeyboard();
 		boolean in = document != null && docs.isAtComment();
 		boolean bare = in && docs.isBare();
 		if (onComment != null && (in != toldComment || bare != toldBare)) {
@@ -850,6 +862,24 @@ public class CodeView extends View {
 			toldBare = bare;
 			onComment.onComment(in, bare);
 		}
+	}
+
+	// Words want a keyboard that corrects them, code does not: it begins anew
+	// once it is done with this key.
+	private void tellKeyboard() {
+		if (docs.isWriting() != heardAsProse) {
+			heardAsProse = !heardAsProse;
+			removeCallbacks(restart);
+			post(restart);
+		}
+	}
+
+	int capsMode(int modes) {
+		return docs.isWriting() ? docs.writtenPage().capsMode(modes) : 0;
+	}
+
+	boolean isComposing() {
+		return active != null && active.composingStart() > -1;
 	}
 
 	// Whether line is one of a page, which shows in the place of its lines.
@@ -1984,14 +2014,15 @@ public class CodeView extends View {
 		if (document == null || isReadOnly()) {
 			return null;
 		}
-		outAttrs.inputType = inputType;
+		heardAsProse = docs.isWriting();
+		outAttrs.inputType = heardAsProse ? PROSE : inputType;
 		outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI |
 				EditorInfo.IME_FLAG_NO_FULLSCREEN |
 				EditorInfo.IME_FLAG_NO_ENTER_ACTION;
 		Document.Selection selection = document.selection();
 		outAttrs.initialSelStart = selection.anchor();
 		outAttrs.initialSelEnd = selection.head();
-		outAttrs.initialCapsMode = 0;
+		outAttrs.initialCapsMode = capsMode(PROSE);
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
 				selection.end() - selection.start() <= TextInput.MAX_READ) {
 			Text text = document.text();
@@ -2209,8 +2240,8 @@ public class CodeView extends View {
 
 	@Override
 	protected void onDetachedFromWindow() {
-		disconnect();
 		closeInput();
+		disconnect();
 		toolbar.close();
 		super.onDetachedFromWindow();
 	}
@@ -3887,20 +3918,7 @@ public class CodeView extends View {
 		int offset = draggedTo(event.getX(), event.getY());
 		if (event.getLocalState() instanceof TextDrag drag &&
 				drag.text() == document.text()) {
-			int to = TouchSelection.dropAt(drag.start(), drag.end(), offset);
-			if (to < 0) {
-				return;
-			}
-			Text moved = document.text().slice(drag.start(), drag.end());
-			int caret = to + moved.length();
-			document.beginBatch();
-			try {
-				document.replace(drag.start(), drag.end(), Text.EMPTY);
-				document.replace(to, to, moved);
-				document.select(caret, caret);
-			} finally {
-				document.endBatch();
-			}
+			drop(drag.start(), drag.end(), offset);
 		} else {
 			ClipData clip = event.getClipData();
 			StringBuilder text = new StringBuilder();
@@ -3918,6 +3936,28 @@ public class CodeView extends View {
 		}
 		touched = null;
 		bringCaretIntoView();
+	}
+
+	// Moves the text from start to end to a drop at offset.
+	void drop(int start, int end, int offset) {
+		int to = TouchSelection.dropAt(start, end, offset);
+		if (to < 0) {
+			return;
+		}
+		Text moved = document.text().slice(start, end);
+		String words = docs.copied(start, end);
+		document.beginBatch();
+		try {
+			document.replace(start, end, Text.EMPTY);
+			// From a comment to a comment go the words alone.
+			moved = document.incoming(to, to, words != null &&
+					docs.copied(to, to) != null ? Text.of(words) : moved);
+			document.replace(to, to, moved);
+			int caret = to + moved.length();
+			document.select(caret, caret);
+		} finally {
+			document.endBatch();
+		}
 	}
 
 	// What a drag of text started here carries: the text it was taken

@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.widget;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.text.TextUtils;
 
 import androidx.annotation.Nullable;
 
@@ -459,6 +460,20 @@ final class DocPage {
 		}
 		return parts.get(i);
 	}
+
+	// The capitals that start at the caret, as a keyboard asks for them.
+	int capsMode(int modes) {
+		if (caret < 0) {
+			return 0;
+		}
+		DocParagraph paragraph = parts.get(caretPart).paragraph;
+		CharSequence text = paragraph.text();
+		int words = Math.min(caretAt, paragraph.shape().words());
+		return paragraph.shape().kind() == MarkdownRender.Kind.CODE ? 0
+				: TextUtils.getCapsMode(text.subSequence(words,
+						text.length()), caretAt - words, modes);
+	}
+
 
 	int rows() {
 		return rows;
