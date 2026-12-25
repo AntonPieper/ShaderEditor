@@ -37,6 +37,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.SafProjectFiles;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.widget.KeptFocusLayout;
 import de.markusfisch.android.shadereditor.widget.SearchColumn;
 
 /**
@@ -291,7 +292,8 @@ final class GoToFile {
 		buttons.setVisibility(View.VISIBLE);
 		column.setSearching(false);
 		if (browser.list().isShown()) {
-			browser.list().requestFocus();
+			// Its first row, scrolled away, would take them into sight.
+			((KeptFocusLayout) browser.list().getLayoutManager()).hold();
 		}
 		SoftKeyboard.hide(context, field);
 		search.setVisibility(View.GONE);

@@ -96,10 +96,10 @@
 		android:paddingEnd="4dp">
 
 		<TextView
+			android:id="@+id/sheet_seen_title"
 			android:layout_width="0dp"
 			android:layout_height="wrap_content"
 			android:layout_weight="1"
-			android:accessibilityHeading="true"
 			android:text="@string/nav_recent"
 			android:textAppearance="?attr/textAppearanceTitleMedium"
 			android:textColor="?attr/colorOnSurface" />

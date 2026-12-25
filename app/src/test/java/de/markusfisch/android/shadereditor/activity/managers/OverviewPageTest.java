@@ -20,6 +20,7 @@ import android.view.accessibility.AccessibilityManager;
 import android.widget.TextView;
 
 import androidx.core.view.GravityCompat;
+import androidx.core.view.ViewCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -616,6 +617,45 @@ public class OverviewPageTest {
 		assertAtList("the search ended");
 		assertEquals(row, first());
 		assertTrue(reads(R.id.shader_bar));
+	}
+
+	// Who types has keys: they come back to the list, not to a button of the
+	// row that is scrolled away, which would lead to the shader.
+	@Test
+	public void theBackThatEndsTheSearchLeavesTheList() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		start(200);
+		for (int down : new int[]{0, dp(900)}) {
+			listTop();
+			rows().scrollBy(0, down);
+			settle();
+			int row = first();
+			view(R.id.navigation_search).performClick();
+			settle();
+			((TextView) view(R.id.navigation_search_field)).setText("s1");
+			settle();
+			assertAtList("found");
+			back();
+			assertFalse(browser().isSearching());
+			assertAtList("the search ended, from " + down);
+			assertEquals(row, first());
+			assertTrue(rows().hasFocus());
+		}
+		back();
+		assertClosed();
+	}
+
+	// Within a row of the list a screen reader stops only at what says so.
+	@Test
+	public void lastOpenedIsReadAsAHeading() throws IOException {
+		start(2);
+		list();
+		TextView title = (TextView) view(R.id.sheet_seen_title);
+		assertEquals(screen.get().getString(R.string.nav_recent),
+				title.getText().toString());
+		assertTrue(reads(R.id.sheet_seen_title));
+		assertTrue(ViewCompat.isAccessibilityHeading(title));
+		assertTrue(ViewCompat.isScreenReaderFocusable(title));
 	}
 
 	@Test

@@ -109,6 +109,10 @@ public final class SheetContent {
 		this.close = close;
 		seen = find(R.id.sheet_seen);
 		acts = find(R.id.list_acts);
+		// Within a row of the list it is not stopped at by itself.
+		View title = find(R.id.sheet_seen_title);
+		ViewCompat.setAccessibilityHeading(title, true);
+		ViewCompat.setScreenReaderFocusable(title, true);
 		setSeen(List.of());
 	}
 
