@@ -54,6 +54,8 @@ public final class Keep {
 	@Nullable
 	private Map<String, byte[]> values;
 	private boolean unwritten;
+	// Whether a build has the values or is about to.
+	private boolean used;
 	// Of the looks begun, and the newest that was taken.
 	private int looks;
 	private int taken;
@@ -83,8 +85,16 @@ public final class Keep {
 		}
 	}
 
+	// Whether values() are there without a load(), as after an edit or a
+	// lost context, so that no frame stays black for it.
+	synchronized boolean isLoaded() {
+		used = values != null;
+		return used;
+	}
+
 	private void read() {
 		synchronized (this) {
+			used = true;
 			if (values != null) {
 				return;
 			}
@@ -176,10 +186,11 @@ public final class Keep {
 	}
 
 	// Another shader runs: once it is written it need not be in memory.
-	void letGo() {
+	synchronized void letGo() {
+		used = false;
 		DISK.execute(() -> {
 			synchronized (this) {
-				if (!unwritten) {
+				if (!unwritten && !used) {
 					values = null;
 				}
 			}

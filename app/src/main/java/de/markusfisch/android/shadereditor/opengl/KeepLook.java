@@ -56,8 +56,9 @@ final class KeepLook {
 	// 0 for none.
 	private int buffer;
 	private long fence;
+	// Not null while the frames take it out.
+	private ByteBuffer mapped;
 	private byte[] bytes;
-	private int read;
 
 	KeepLook(@NonNull GlDevice device) {
 		this.device = device;
@@ -79,7 +80,6 @@ final class KeepLook {
 		this.keep = keep;
 		number = keep.nextLook();
 		bytes = new byte[size];
-		read = 0;
 		buffer = device.createReadBuffer(size);
 		int at = 0;
 		for (var part : parts) {
@@ -104,14 +104,20 @@ final class KeepLook {
 			}
 			device.deleteFence(fence);
 			fence = 0;
+			mapped = device.mapBuffer(buffer, bytes.length);
 		}
-		int size = Math.min(SLICE, bytes.length - read);
-		if (!device.readBuffer(buffer, read, size, bytes)) {
+		if (mapped == null) {
 			drop();
 			return;
 		}
-		read += size;
-		if (read < bytes.length) {
+		int read = mapped.position();
+		mapped.get(bytes, read, Math.min(SLICE, bytes.length - read));
+		if (mapped.position() < bytes.length) {
+			return;
+		}
+		mapped = null;
+		if (!device.unmapBuffer(buffer)) {
+			drop();
 			return;
 		}
 		var parts = this.parts;
@@ -163,6 +169,7 @@ final class KeepLook {
 
 	void drop() {
 		if (buffer != 0) {
+			// Which unmaps it.
 			device.deleteReadBuffer(buffer);
 		}
 		if (fence != 0) {
@@ -175,6 +182,7 @@ final class KeepLook {
 	void discard() {
 		buffer = 0;
 		fence = 0;
+		mapped = null;
 		parts = null;
 		keep = null;
 		bytes = null;

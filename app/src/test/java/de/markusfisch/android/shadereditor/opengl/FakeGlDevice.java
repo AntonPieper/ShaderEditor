@@ -722,6 +722,7 @@ class FakeGlDevice extends GlDevice {
 	final Map<Integer, byte[]> written = new HashMap<>();
 	// The buffers that are read back.
 	final Map<Integer, byte[]> readBuffers = new HashMap<>();
+	private final java.util.Set<Integer> mapped = new java.util.HashSet<>();
 	// Whether the GPU did what it was asked.
 	boolean fencesPass = true;
 	boolean copiesTexels = true;
@@ -779,9 +780,16 @@ class FakeGlDevice extends GlDevice {
 	}
 
 	@Override
-	boolean readBuffer(int buffer, int at, int size, @NonNull byte[] into) {
-		System.arraycopy(readBuffers.get(buffer), at, into, at, size);
-		return true;
+	java.nio.ByteBuffer mapBuffer(int buffer, int size) {
+		if (!mapped.add(buffer)) {
+			throw new AssertionError("An emulator has only zeros now");
+		}
+		return java.nio.ByteBuffer.wrap(readBuffers.get(buffer), 0, size);
+	}
+
+	@Override
+	boolean unmapBuffer(int buffer) {
+		return readBuffers.containsKey(buffer);
 	}
 
 	@Override

@@ -106,6 +106,45 @@ public class KeepTest extends StateFixture {
 		assertTrue("" + storage.writes, storage.writes < 8);
 	}
 
+	// The context went without a word: what the last look found is there,
+	// in the first frame.
+	@Test
+	public void aLostContextDrawsAtOnce() throws Exception {
+		startApp(kept("rgba8"), 3);
+		float[] pixels = write("rgba8", 4 * 2, completed());
+		leave();
+		engine.onContextCreated(glesVersion);
+		engine.onSurfaceChanged(8, 4);
+		device.draws.clear();
+		frame();
+		assertTexels("lost", pixels, device.texels.get(readBySim()));
+	}
+
+	// It is taken out over several frames, all of one frame.
+	@Test
+	public void aLargePictureIsReadWholeWhileItRuns() throws Exception {
+		var large = KEEP.replace("4x2", "512x300");
+		startApp(sim(large), 1);
+		int size = 512 * 300 * 4;
+		frames(3);
+		settle();
+		frames(8);
+		var pixels = new float[size];
+		for (int i = 0; i < size; ++i) {
+			pixels[i] = (i % 251) / 255f;
+		}
+		for (int texture : List.of(completed(), readBySim())) {
+			device.texels.put(texture, pixels.clone());
+		}
+		frames(12);
+		settle();
+		var kept = storage.stored.values().iterator().next();
+		assertEquals(size, kept.length);
+		for (int i = 0; i < size; ++i) {
+			assertEquals("" + i, i % 251, kept[i] & 0xff);
+		}
+	}
+
 	@Test
 	public void restartGoesBackToTheFirstStart() throws Exception {
 		startApp(kept("rgba8"), 3);
@@ -122,9 +161,9 @@ public class KeepTest extends StateFixture {
 	@Test
 	public void anEditAndATurnGoOnFromTheFrameBefore() throws Exception {
 		startApp(kept("rgba8"), 3);
-		engine.setPlan(sim(KEEP + "\n// edited"), 1f, run, null);
-		awaitKept();
 		float[] pixels = write("rgba8", 4 * 2, completed());
+		// Drawn at once, as all of it is in memory.
+		engine.setPlan(sim(KEEP + "\n// edited"), 1f, run, null);
 		frame();
 		assertTexels("edit", pixels, device.texels.get(readBySim()));
 		pixels = write("rgba8", 4 * 2, completed());
@@ -137,13 +176,12 @@ public class KeepTest extends StateFixture {
 	@Test
 	public void anotherSizeStartsAnewAndTheOldOneStays() throws Exception {
 		startApp(kept("rgba8"), 3);
-		engine.setPlan(sim(KEEP.replace("4x2", "8x2")), 1f, run, null);
-		awaitKept();
 		float[] pixels = write("rgba8", 4 * 2, completed());
+		engine.setPlan(sim(KEEP.replace("4x2", "8x2")), 1f, run, null);
 		frame();
 		assertNull(device.texels.get(readBySim()));
 		engine.setPlan(sim(KEEP), 1f, run, null);
-		awaitBuild();
+		frame();
 		assertTexels("back", pixels, device.texels.get(readBySim()));
 	}
 

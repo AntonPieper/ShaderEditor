@@ -761,19 +761,23 @@ class GlDevice {
 		GLES30.glDeleteSync(fence);
 	}
 
-	// GLES3. size bytes of a read buffer, at the same place in into. False
-	// when it cannot be read.
-	boolean readBuffer(int buffer, int at, int size, @NonNull byte[] into) {
+	// GLES3. The size bytes of a read buffer, until unmapBuffer(), or null.
+	// Once for each buffer: the emulator has only zeros the second time.
+	@Nullable
+	ByteBuffer mapBuffer(int buffer, int size) {
 		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, buffer);
-		var mapped = GLES30.glMapBufferRange(GLES30.GL_PIXEL_PACK_BUFFER, at,
+		var mapped = GLES30.glMapBufferRange(GLES30.GL_PIXEL_PACK_BUFFER, 0,
 				size, GLES30.GL_MAP_READ_BIT);
-		if (mapped instanceof ByteBuffer bytes) {
-			bytes.get(into, at, size);
-		}
-		boolean read = mapped != null &&
-				GLES30.glUnmapBuffer(GLES30.GL_PIXEL_PACK_BUFFER);
 		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0);
-		return read;
+		return mapped instanceof ByteBuffer bytes ? bytes : null;
+	}
+
+	// GLES3. False when what was read meanwhile may be wrong.
+	boolean unmapBuffer(int buffer) {
+		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, buffer);
+		boolean whole = GLES30.glUnmapBuffer(GLES30.GL_PIXEL_PACK_BUFFER);
+		GLES20.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0);
+		return whole;
 	}
 
 	private static int glMode(@NonNull Mode mode) {

@@ -582,7 +582,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		int generation = decoded.begin();
 		int maxPixels = ProjectLimits.DEFAULT.imagePixels();
-		if (files.isEmpty() && keep == null) {
+		if (files.isEmpty() && (keep == null || keep.isLoaded())) {
 			decoded.deliver(generation, DecodedImages.decode(files, maxPixels));
 			return;
 		}
