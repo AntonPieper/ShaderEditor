@@ -363,6 +363,15 @@ public final class LibraryLooks {
 	public void setWallpaper(@Nullable String key,
 			@NonNull OpenProject project, float fallback,
 			@NonNull FileTexts.Callback<String> done) {
+		// A tap right after the app came back waits for the files.
+		project.whenRead(() -> install(key, project, fallback, done));
+	}
+
+	private void install(@Nullable String key, @NonNull OpenProject project,
+			float fallback, @NonNull FileTexts.Callback<String> done) {
+		if (destroyed) {
+			return;
+		}
 		ProjectPath entry = project.running();
 		if (entry == null) {
 			done.done(context.getString(R.string.nothing_runs_here));

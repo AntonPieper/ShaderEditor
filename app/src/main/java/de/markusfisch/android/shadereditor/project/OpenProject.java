@@ -2492,6 +2492,26 @@ public final class OpenProject {
 		reading.run();
 	}
 
+	/**
+	 * Run then once no file is being read, as none is after the app came
+	 * back: a build asked for before that is of the texts from before, and
+	 * {@link #prepare} drops it unanswered when they arrive.
+	 */
+	public void whenRead(Runnable then) {
+		int[] left = {1};
+		Runnable idle = () -> {
+			if (--left[0] == 0) {
+				// Behind the look for what runs that follows the reads.
+				afterWorker(then);
+			}
+		};
+		for (FileRecord record : new ArrayList<>(records.values())) {
+			++left[0];
+			record.whenIdle(idle);
+		}
+		idle.run();
+	}
+
 	// Reads no file beyond the largest text a document may have. done gets
 	// null when nothing runs.
 	public void prepare(Builtins builtins, Callback<Build> done) {
