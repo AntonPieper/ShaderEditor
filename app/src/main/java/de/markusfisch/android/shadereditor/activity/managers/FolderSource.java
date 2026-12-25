@@ -54,9 +54,11 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.SafProjectFiles;
 import de.markusfisch.android.shadereditor.project.SafProjects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.provider.UserFilesProvider;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * The levels of one folder or file opened before. Its project opens
@@ -194,7 +196,7 @@ final class FolderSource {
 	private String name;
 	private String location;
 	private OpenProject project;
-	private String problem;
+	private Said problem;
 	private boolean opening;
 	private boolean closed;
 	// Counts the taps, on its rows and elsewhere: a file read for one before
@@ -357,7 +359,7 @@ final class FolderSource {
 	 * Takes the project the picker just opened, or why it is not, and
 	 * whether it is a single file.
 	 */
-	void adopt(@Nullable OpenProject project, @Nullable String problem,
+	void adopt(@Nullable OpenProject project, @Nullable Said problem,
 			boolean file) {
 		this.file = file;
 		if (project != null) {
@@ -650,7 +652,7 @@ final class FolderSource {
 				? words.runs(manifest.entry().toString().substring(
 						path.isEmpty() ? 0 : path.length() + 1))
 				: context.getString(R.string.nav_manifest_invalid,
-						manifest.problem());
+						SaidWords.of(context, manifest.problem()));
 		if (readsBelow()) {
 			holdings.setOpened(folders.opened());
 		}
@@ -1077,7 +1079,7 @@ final class FolderSource {
 			return;
 		}
 		OpenProject listed = project;
-		String closedFor = problem;
+		Said closedFor = problem;
 		boolean reachable = listed != null && listed.storage().access() !=
 				OpenProject.Access.UNAVAILABLE;
 		// What was read of its README before, from here: the cache is
@@ -1328,7 +1330,7 @@ final class FolderSource {
 	}
 
 	private void opened(@Nullable OpenProject project,
-			@Nullable String problem) {
+			@Nullable Said problem) {
 		opening = false;
 		if (closed) {
 			if (project != null) {
@@ -1342,7 +1344,9 @@ final class FolderSource {
 		this.project = project;
 		this.problem = project != null
 				? null
-				: problem != null ? problem : "it cannot be opened";
+				: problem != null
+						? problem
+						: Said.of(Said.Kind.CANNOT_OPEN);
 		if (project != null && project.name() != null && !examples) {
 			name = project.name();
 			location = project.location();
@@ -1360,7 +1364,15 @@ final class FolderSource {
 	private static OpenProject.Folder byName(
 			@NonNull OpenProject.Folder folder) {
 		return new OpenProject.Folder(NameOrder.sort(folder.items(),
-				item -> item.path().getFileName()), folder.problem());
+				item -> item.path().getFileName()), folder.said());
+	}
+
+	// Null when all of it was listed.
+	@Nullable
+	private String words(@NonNull OpenProject.Folder folder) {
+		return folder.said() != null
+				? SaidWords.of(context, folder.said())
+				: null;
 	}
 
 	private void listed(@NonNull String path,
@@ -1372,7 +1384,7 @@ final class FolderSource {
 		} else if (access != null) {
 			file = access.file();
 			uri = access.uri();
-			reading = reading.failed(folder.problem(), reachable,
+			reading = reading.failed(words(folder), reachable,
 					access.granted(), file, generation);
 			folders.setLost(key, reading.isLost());
 			put(path, reading);

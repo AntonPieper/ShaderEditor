@@ -40,6 +40,7 @@ import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.RenameDialog;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Chooses the folder something new is created in, or a file is moved
@@ -264,7 +265,7 @@ final class FolderChooser {
 											ProjectStore.Refusal.EXISTS
 											? R.string.nav_name_taken
 											: R.string.nav_cannot_create,
-									name, refused.reason()));
+									name, SaidWords.of(context, refused.said())));
 							return;
 						}
 						shown[0].dismiss();

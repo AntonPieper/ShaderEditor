@@ -42,6 +42,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.ChoosingFoot;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 /**
@@ -666,7 +667,8 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 				}
 			} else if (found == null) {
 				if (opened.problem() != null) {
-					host.tell(opened.problem(), null);
+					host.tell(SaidWords.of(activity, opened.problem()),
+							null);
 				}
 			} else {
 				if (project != null) {
@@ -734,7 +736,8 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 			boolean there = made.path() != null;
 			copy(wholes, i + 1, copies + (there ? 1 : 0), there ||
 					failed != null ? failed : activity.getString(
-							R.string.copy_not_saved, made.problem()));
+							R.string.copy_not_saved,
+							SaidWords.of(activity, made.problem())));
 		});
 	}
 

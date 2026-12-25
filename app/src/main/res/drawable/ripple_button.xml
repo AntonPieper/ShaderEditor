@@ -1,7 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- For a sign of 48 dp. With a radius that fits in, Android draws it at the
-button; without one behind all that lies between the button and the next
-ground of a view around it, where neither a touch nor the focus is seen. -->
+<!-- For a sign of 48 dp. With a mask Android draws it at the button; a
+borderless one is drawn behind all that lies between the button and the
+next ground of a view around it, where neither touch nor focus is seen. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-	android:color="?attr/colorControlHighlight"
-	android:radius="20dp" />
+	android:color="?attr/colorControlHighlight">
+	<item
+		android:id="@android:id/mask"
+		android:bottom="4dp"
+		android:left="4dp"
+		android:right="4dp"
+		android:top="4dp">
+		<shape android:shape="oval">
+			<solid android:color="?attr/colorOnSurface" />
+		</shape>
+	</item>
+	<item
+		android:bottom="4dp"
+		android:drawable="@drawable/focus_ring_round"
+		android:left="4dp"
+		android:right="4dp"
+		android:top="4dp" />
+</ripple>

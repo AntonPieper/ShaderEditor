@@ -43,7 +43,7 @@ public final class EditCommands {
 		Selection selection = document.selection();
 		moveTo(extend || selection.isEmpty()
 				? motion.previousChar(document.text(), selection.head())
-				: selection.start(), extend);
+				: selection.start(), extend, false);
 	}
 
 	// With a selection, to its end.
@@ -51,15 +51,15 @@ public final class EditCommands {
 		Selection selection = document.selection();
 		moveTo(extend || selection.isEmpty()
 				? motion.nextChar(document.text(), selection.head())
-				: selection.end(), extend);
+				: selection.end(), extend, true);
 	}
 
 	public void moveWordBackward(boolean extend) {
-		moveTo(motion.previousWord(document.text(), head()), extend);
+		moveTo(motion.previousWord(document.text(), head()), extend, false);
 	}
 
 	public void moveWordForward(boolean extend) {
-		moveTo(motion.nextWord(document.text(), head()), extend);
+		moveTo(motion.nextWord(document.text(), head()), extend, true);
 	}
 
 	// Past the first line to the start of the text, past the last to its end.
@@ -70,7 +70,7 @@ public final class EditCommands {
 				document.revision() == wantedRevision
 				? wantedColumn
 				: motion.column(text, head, tabWidth);
-		int line = text.lineOf(head) + count;
+		int line = document.lineAfter(text.lineOf(head), count);
 		int target;
 		if (line < 0) {
 			target = 0;
@@ -79,26 +79,26 @@ public final class EditCommands {
 		} else {
 			target = motion.offsetAt(text, line, column, tabWidth);
 		}
-		moveTo(target, extend);
+		moveTo(target, extend, count > 0);
 		wantedColumn = column;
 		wantedSelection = document.selection();
 		wantedRevision = document.revision();
 	}
 
 	public void moveToLineStart(boolean extend) {
-		moveTo(motion.lineStart(document.text(), head()), extend);
+		moveTo(motion.lineStart(document.text(), head()), extend, false);
 	}
 
 	public void moveToLineEnd(boolean extend) {
-		moveTo(motion.lineEnd(document.text(), head()), extend);
+		moveTo(motion.lineEnd(document.text(), head()), extend, true);
 	}
 
 	public void moveToStart(boolean extend) {
-		moveTo(0, extend);
+		moveTo(0, extend, false);
 	}
 
 	public void moveToEnd(boolean extend) {
-		moveTo(document.text().length(), extend);
+		moveTo(document.text().length(), extend, true);
 	}
 
 	public void selectAll() {
@@ -110,7 +110,9 @@ public final class EditCommands {
 		if (!deleteSelection() && head > 0) {
 			Text text = document.text();
 			int from = motion.previousChar(text, head);
-			document.type(from, motion.nextChar(text, from), Text.EMPTY);
+			if (!document.hides(from, head)) {
+				document.type(from, motion.nextChar(text, from), Text.EMPTY);
+			}
 		}
 	}
 
@@ -119,27 +121,36 @@ public final class EditCommands {
 		if (!deleteSelection() && head < document.text().length()) {
 			Text text = document.text();
 			int to = motion.nextChar(text, head);
-			document.type(motion.previousChar(text, to), to, Text.EMPTY);
+			if (!document.hides(head, to)) {
+				document.type(motion.previousChar(text, to), to, Text.EMPTY);
+			}
 		}
 	}
 
 	public void deleteWordBackward() {
 		int head = head();
 		if (!deleteSelection()) {
-			document.replace(motion.previousWord(document.text(), head), head,
-					Text.EMPTY);
+			int from = motion.previousWord(document.text(), head);
+			if (!document.hides(from, head)) {
+				document.replace(from, head, Text.EMPTY);
+			}
 		}
 	}
 
 	public void deleteWordForward() {
 		int head = head();
 		if (!deleteSelection()) {
-			document.replace(head, motion.nextWord(document.text(), head),
-					Text.EMPTY);
+			int to = motion.nextWord(document.text(), head);
+			if (!document.hides(head, to)) {
+				document.replace(head, to, Text.EMPTY);
+			}
 		}
 	}
 
 	public void enter() {
+		if (document.makeRoom(Text.of("\n"))) {
+			return;
+		}
 		Selection selection = document.selection();
 		int start = selection.start();
 		int end = selection.end();
@@ -331,8 +342,8 @@ public final class EditCommands {
 		return document.selection().head();
 	}
 
-	private void moveTo(int offset, boolean extend) {
-		document.select(extend ? document.selection().anchor() : offset,
-				offset);
+	private void moveTo(int offset, boolean extend, boolean forward) {
+		document.move(extend ? document.selection().anchor() : offset,
+				offset, forward);
 	}
 }

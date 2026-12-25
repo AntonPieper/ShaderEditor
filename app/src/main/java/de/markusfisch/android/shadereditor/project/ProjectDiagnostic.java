@@ -15,15 +15,16 @@ public record ProjectDiagnostic(
 		String message,
 		ProjectPath file,
 		int line,
-		String raw) {
+		String raw,
+		Said said) {
 	/** The error of a file that is Shadertoy's form: mainImage, no main. */
 	public static final String SHADERTOY_FORM =
-			"Shadertoy's form: this defines mainImage, not main";
+			Said.of(Said.Kind.SHADERTOY_FORM).english();
 	private static final String NO_PRECISION =
 			"No precision specified for (float)";
 	/** The same in a pass that another file reads as an input. */
 	public static final String SHADERTOY_PASS =
-			"Shadertoy's form: this pass defines mainImage, not main";
+			Said.of(Said.Kind.SHADERTOY_PASS).english();
 	private static final String MISSING_SEMICOLON = "';' is missing after '";
 
 	public enum Severity {
@@ -39,11 +40,34 @@ public record ProjectDiagnostic(
 		this(severity, message, file, line, message);
 	}
 
+	public ProjectDiagnostic(
+			Severity severity,
+			String message,
+			ProjectPath file,
+			int line,
+			String raw) {
+		this(severity, message, file, line, raw, Said.fixed(message));
+	}
+
+	public ProjectDiagnostic(
+			Severity severity,
+			Said said,
+			ProjectPath file,
+			int line) {
+		this(severity, said.english(), file, line, said.english(), said);
+	}
+
+	/** The same problem, told of another place. */
+	public ProjectDiagnostic at(ProjectPath file, int line) {
+		return new ProjectDiagnostic(severity, message, file, line, raw,
+				said);
+	}
+
 	/** A compile showed that a ';' after token on line is missing. */
 	public static ProjectDiagnostic missingSemicolon(ProjectPath file,
 			int line, String token) {
 		return new ProjectDiagnostic(Severity.WARNING,
-				MISSING_SEMICOLON + token + "'", file, line);
+				Said.of(Said.Kind.MISSING_SEMICOLON, token), file, line);
 	}
 
 	// Read from a line of a compiler's log, which holds more than its

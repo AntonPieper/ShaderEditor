@@ -33,6 +33,7 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.LibraryUpdateSheet;
 import de.markusfisch.android.shadereditor.widget.WaitDialog;
 
@@ -219,7 +220,7 @@ final class UpdatingLibrary {
 	}
 
 	interface Looked {
-		void opened(@Nullable OpenProject project, @Nullable String problem);
+		void opened(@Nullable OpenProject project, @Nullable Said problem);
 	}
 
 	private final AddingLibrary.Host host;
@@ -288,7 +289,7 @@ final class UpdatingLibrary {
 		projects.look(key, (project, problem) -> {
 			if (project == null) {
 				busy &= !wanted.get();
-				cannot(copy, String.valueOf(problem), wanted, asker);
+				cannot(copy, problem, wanted, asker);
 				return;
 			}
 			project.folderTexts(() -> true, texts -> compare(key, project,
@@ -337,7 +338,7 @@ final class UpdatingLibrary {
 		});
 	}
 
-	private void cannot(@NonNull ProjectPath copy, @NonNull String why,
+	private void cannot(@NonNull ProjectPath copy, @NonNull Object why,
 			@NonNull AtomicBoolean wanted, @NonNull Asker asker) {
 		if (wanted.get()) {
 			asker.ended();
@@ -415,7 +416,7 @@ final class UpdatingLibrary {
 			}
 			busy &= !wanted.get();
 			if (change instanceof ProjectStore.Refused refused) {
-				cannot(copy, refused.reason(), wanted, asker);
+				cannot(copy, refused.said(), wanted, asker);
 			} else if (wanted.get() && gone[0] != null) {
 				asker.whereIs(copy, shown(copy, gone[0]));
 			} else if (wanted.get()) {
@@ -545,7 +546,7 @@ final class UpdatingLibrary {
 			if (project == null) {
 				busy = false;
 				host.tell(R.string.library_not_updated, null, name,
-						String.valueOf(problem));
+						problem);
 				return;
 			}
 			LibraryUpdate.Applied[] applied = {null};
@@ -565,7 +566,7 @@ final class UpdatingLibrary {
 				if (change instanceof ProjectStore.Refused refused) {
 					host.tell(half[0] ? R.string.library_half
 							: R.string.library_not_updated, null, name,
-							refused.reason());
+							refused.said());
 					project.refresh(read -> {
 						host.changed(key);
 						host.release(project);

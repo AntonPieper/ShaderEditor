@@ -314,6 +314,8 @@ final class FolderBrowser {
 	/** The drawer was opened: the place from before the turn was shown. */
 	void arrived() {
 		restored = false;
+		adapter(list).cameIntoSight();
+		adapter(nextList).cameIntoSight();
 	}
 
 	/** Whether the place it was scrolled to is still to come. */
@@ -939,6 +941,10 @@ final class FolderBrowser {
 	}
 
 	private void show() {
+		if (page != null) {
+			// Also of a level put back, before the list goes to its place.
+			page.setTop(isTop());
+		}
 		path.show(path(level), this::visit);
 		// Explore says Example, not the lock.
 		readOnly.setVisibility(listing.readOnly() &&
@@ -1195,6 +1201,14 @@ final class FolderBrowser {
 				var path = ProjectPath.parse(at.key());
 				if (id != null && project != null && path.isSuccess()) {
 					imageFaces.want(id, project, path.value(), ready);
+				}
+			}
+
+			// Community counts who waits and asks again by itself.
+			@Override
+			public void again(@NonNull Row row, @NonNull Runnable ready) {
+				if (!isOther(row)) {
+					want(row, ready);
 				}
 			}
 

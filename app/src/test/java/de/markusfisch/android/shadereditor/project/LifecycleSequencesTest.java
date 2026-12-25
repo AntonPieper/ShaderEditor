@@ -373,14 +373,14 @@ public class LifecycleSequencesTest {
 	public void reloadIsRefusedWhenTheJournalCannotKeepTheTextFirst() {
 		World world = new World(Start.SAVED);
 		world.take(Step.TYPE, "refused");
-		List<String> problems = new ArrayList<>();
+		List<Said> problems = new ArrayList<>();
 		setWritable(false, drafts);
 		world.project.reload(A, problems::add);
 		world.steps.settle();
 		setWritable(true, drafts);
 
 		// Nothing is replaced, and the reason is told.
-		assertEquals(List.of("its unsaved text cannot be kept first"),
+		assertEquals(List.of(Said.of(Said.Kind.NOT_KEPT_FIRST)),
 				problems);
 		assertEquals("typed 1", world.document.text().toString());
 		assertTrue(world.document.isModified());

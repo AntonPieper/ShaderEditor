@@ -40,6 +40,7 @@ import de.markusfisch.android.shadereditor.project.ProjectFiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.Said;
 
 // What a file of a shader's state holds, and what is refused of one. That
 // an engine goes on from it: StateFromFileTest.
@@ -186,7 +187,8 @@ public class ShaderStateFileTest {
 					}
 				}), null);
 		assertEquals(new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
-				"I/O error: No space left on device"), refused);
+				Said.of(Said.Kind.IO_ERROR_SAYS,
+				"No space left on device")), refused);
 		assertEquals(0, folder.getRoot().list().length);
 
 		assertTrue(store.write(path, out -> ShaderStateFile.write(state, FROM, out),

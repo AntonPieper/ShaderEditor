@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.project.ProjectParseResult;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
+import de.markusfisch.android.shadereditor.widget.Message;
 
 /**
  * Opens a saved state: from a sheet of those beside the shader that runs,
@@ -204,8 +205,12 @@ final class StateOpening {
 		});
 	}
 
-	/** Shows what can be opened: Before, then the newest first. */
-	void choose() {
+	/**
+	 * Shows what can be opened: Before, then the newest first. asked: by
+	 * the shader's own button, which is there also where there is nothing,
+	 * so that is said.
+	 */
+	void choose(boolean asked) {
 		ProjectFile file = open.get();
 		ProjectPath running = file != null ? file.getProject().running() : null;
 		if (running == null || isBusy() || sheet != null && sheet.isShowing()) {
@@ -248,6 +253,8 @@ final class StateOpening {
 			}
 			if (!tiles.isEmpty()) {
 				sheet = StatesSheet.show(activity, tiles);
+			} else if (asked) {
+				Message.show(activity, R.string.state_nothing_saved);
 			}
 		});
 	}

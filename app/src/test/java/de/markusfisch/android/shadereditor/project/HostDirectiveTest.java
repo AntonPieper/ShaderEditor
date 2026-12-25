@@ -322,6 +322,16 @@ public class HostDirectiveTest {
 		return directive.target();
 	}
 
+	@Test
+	public void askNamesOnePath() {
+		HostDirective directive = parse("se ask \"ask.frag\"");
+		assertEquals(Command.ASK, directive.command());
+		assertEquals(List.of(path("shaders/ask.frag")), directive.paths());
+		assertEquals(List.of(), directive.diagnostics());
+		assertError("needs the pass of one pixel", "se ask");
+		assertError("takes only a path", "se ask \"ask.frag\" fps=30");
+	}
+
 	private static void assertError(String expected, String text) {
 		HostDirective directive = parse(text);
 		assertEquals(directive.diagnostics().toString(), 1,

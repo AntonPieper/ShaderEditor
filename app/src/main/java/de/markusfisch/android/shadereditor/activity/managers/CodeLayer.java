@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.animation.ValueAnimator;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.AccelerateDecelerateInterpolator;
@@ -35,6 +37,7 @@ final class CodeLayer {
 	private final CodeSwitch control;
 	private final ViewGroup layout;
 	private final View statusbar;
+	private final View navbar;
 	private boolean shown = true;
 	// The sheet is in front of it.
 	private boolean under;
@@ -55,12 +58,14 @@ final class CodeLayer {
 	CodeLayer(@NonNull EditorFragment editorFragment,
 			@NonNull ShaderViewManager shaderViewManager,
 			@NonNull CodeSwitch control, @NonNull ViewGroup layout,
-			@NonNull View statusbar, @NonNull Consumer<Boolean> onCovers) {
+			@NonNull View statusbar, @NonNull View navbar,
+			@NonNull Consumer<Boolean> onCovers) {
 		this.editorFragment = editorFragment;
 		this.shaderViewManager = shaderViewManager;
 		this.control = control;
 		this.layout = layout;
 		this.statusbar = statusbar;
+		this.navbar = navbar;
 		this.onCovers = onCovers;
 	}
 
@@ -133,11 +138,23 @@ final class CodeLayer {
 		} else if (focus != null) {
 			focus.clearFocus();
 		}
+		if (!front) {
+			// A finger on it lets go, or its long press comes over the sheet.
+			// After the focus: a word held would ask for the keyboard.
+			long now = SystemClock.uptimeMillis();
+			MotionEvent cancel = MotionEvent.obtain(now, now,
+					MotionEvent.ACTION_CANCEL, 0, 0, 0);
+			layout.dispatchTouchEvent(cancel);
+			cancel.recycle();
+		}
 	}
 
 	private void setThere(float there) {
 		this.there = there;
 		control.setLit(there);
+		// Not in the layout, and before Android 11 as high while Android's
+		// bar is away. Without a layout, which may be lost there.
+		navbar.setAlpha(there);
 		lay();
 		if (there == 0 && !shown) {
 			// It keeps its size, and measures the bar also after a turn.

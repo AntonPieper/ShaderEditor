@@ -375,6 +375,14 @@ public final class Catalog {
 				: List.of();
 	}
 
+	/**
+	 * Whether somebody looked already, also while what is stored is still
+	 * being read.
+	 */
+	public boolean isLooked() {
+		return reading || opened != null;
+	}
+
 	/** Whether there is any shader of the site to show. */
 	public boolean isKnown() {
 		return all != null && !all.byId().isEmpty();

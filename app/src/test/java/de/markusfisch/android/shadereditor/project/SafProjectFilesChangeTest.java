@@ -362,7 +362,7 @@ public class SafProjectFilesChangeTest {
 		documents.put("main.frag", "");
 		documents.failure = new SecurityException("revoked");
 		Refused lost = new Refused(Refusal.FAILED,
-				SafProjectFiles.LOST_FOLDER);
+				Said.of(Said.Kind.LOST_FOLDER));
 		assertEquals(lost, files.write(path("main.frag"), bytes("x"), null));
 		assertEquals(lost, files.createFolder(path("a")));
 		assertEquals(lost, files.rename(path("main.frag"), path("b.glsl")));
@@ -408,7 +408,8 @@ public class SafProjectFilesChangeTest {
 			}
 		};
 		files = new SafProjectFiles(failing, failing.root.id, true);
-		assertEquals(new Refused(Refusal.FAILED, "the storage failed: full"),
+		assertEquals(new Refused(Refusal.FAILED,
+				Said.of(Said.Kind.STORAGE_FAILED_SAYS, "full")),
 				files.write(path("main.frag"), bytes("x"), null));
 		assertEquals(1, failing.nodes.size());
 	}

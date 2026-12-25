@@ -16,4 +16,6 @@
 	android:visibility="gone"
 	app:cornerRadius="18dp"
 	app:iconPadding="6dp"
-	app:iconSize="18dp" />
+	app:iconSize="18dp"
+	app:strokeColor="@color/focus_stroke"
+	app:strokeWidth="2dp" />

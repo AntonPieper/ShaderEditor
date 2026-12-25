@@ -50,8 +50,7 @@ public class BarSign extends LinearLayout {
 		onLit = color(com.google.android.material.R.attr
 				.colorOnPrimaryContainer);
 		onBar = color(com.google.android.material.R.attr.colorOnSurface);
-		// One with an edge: else it is drawn behind the page's ground.
-		setBackgroundResource(R.drawable.ripple_effect);
+		setBackgroundResource(R.drawable.ripple_button_wide);
 		TypedArray set = context.obtainStyledAttributes(attrs,
 				R.styleable.BarSign);
 		Drawable picture = set.getDrawable(

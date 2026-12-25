@@ -20,6 +20,8 @@ import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.FileTexts.Callback;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * A file of a folder, or a single file, open in the editor. Its text is
@@ -79,7 +81,7 @@ public final class ProjectFile implements OpenItem {
 		 */
 		@Nullable
 		public static Outside of(@Nullable FileTexts.Found found,
-				@Nullable String journal, boolean damaged, boolean conflict,
+				@Nullable Said journal, boolean damaged, boolean conflict,
 				@Nullable String seen, boolean modified) {
 			if (journal != null) {
 				return new Outside(damaged
@@ -265,10 +267,10 @@ public final class ProjectFile implements OpenItem {
 	// to change again since.
 	public void resolve(@NonNull Outside outside,
 			@NonNull OpenProject.Choice choice, @Nullable Runnable done) {
-		Callback<String> told = problem -> {
+		Callback<Said> told = problem -> {
 			if (problem != null) {
 				listener.onFailed(context.getString(R.string.file_problem,
-						path.toString(), problem));
+						path.toString(), SaidWords.of(context, problem)));
 				return;
 			}
 			if (choice == OpenProject.Choice.KEEP) {
@@ -422,13 +424,13 @@ public final class ProjectFile implements OpenItem {
 	// For the file in the editor the bar above the code says what can be
 	// done.
 	@Nullable
-	private static String reason(@Nullable OpenProject.Outcome outcome) {
+	private String reason(@Nullable OpenProject.Outcome outcome) {
 		if (outcome instanceof OpenProject.Conflict conflict) {
-			return conflict.reason();
+			return SaidWords.of(context, conflict.said());
 		} else if (outcome instanceof OpenProject.Failed failed) {
-			return failed.reason();
+			return SaidWords.of(context, failed.said());
 		} else if (outcome instanceof OpenProject.Unreadable unreadable) {
-			return unreadable.reason();
+			return SaidWords.of(context, unreadable.said());
 		}
 		return null;
 	}

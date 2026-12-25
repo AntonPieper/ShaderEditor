@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 import androidx.camera.core.CameraSelector;
 
 import de.markusfisch.android.shadereditor.hardware.CameraListener;
+import de.markusfisch.android.shadereditor.project.Said;
 
 final class CameraSource implements UniformSource {
 	// The texture the camera streams into, for the camera sampler of
@@ -15,8 +16,6 @@ final class CameraSource implements UniformSource {
 	}
 
 	static final Key<CameraSource> KEY = CameraSource::new;
-	private static final String PERMISSION_MISSING =
-			"The camera permission is missing";
 
 	final float[] orientation = new float[4];
 	final float[] addent = new float[2];
@@ -39,7 +38,7 @@ final class CameraSource implements UniformSource {
 		this.host = host;
 		this.sources = sources;
 		if (host.cameraOwner() == null) {
-			sources.warn("The camera is not available here");
+			sources.warn(Said.Kind.NO_CAMERA);
 			return;
 		}
 		reopen();
@@ -68,7 +67,7 @@ final class CameraSource implements UniformSource {
 			}
 			open = listener.getOrientation(orientation, addent);
 			seen |= open;
-			String failure = listener.takeFailure();
+			Said failure = listener.takeFailure();
 			if (failure != null) {
 				sources.warn(failure);
 			}
@@ -116,9 +115,9 @@ final class CameraSource implements UniformSource {
 		listener.register(owner, () -> {
 			if (!host.onPermissionNeeded(Manifest.permission.CAMERA,
 					listener::permissionGranted,
-					() -> listener.fail(PERMISSION_MISSING))) {
-				listener.fail(PERMISSION_MISSING +
-						"; run this shader in the app once to allow it");
+					() -> listener.fail(
+							Said.of(Said.Kind.CAMERA_PERMISSION)))) {
+				listener.fail(Said.of(Said.Kind.CAMERA_ASK));
 			}
 		});
 	}

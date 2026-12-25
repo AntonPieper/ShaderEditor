@@ -28,9 +28,11 @@ import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.SourceAssembly;
 import de.markusfisch.android.shadereditor.project.WallpaperSnapshots;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * What the app keeps of files besides their text, as the database
@@ -394,7 +396,7 @@ public final class LibraryLooks {
 							showsInstalled();
 							kept.run();
 						}
-						done.done(problem);
+						done.done(words(problem));
 					}));
 		});
 	}
@@ -416,7 +418,7 @@ public final class LibraryLooks {
 				showsInstalled();
 				kept.run();
 			}
-			done.done(problem);
+			done.done(words(problem));
 		}));
 	}
 
@@ -437,8 +439,14 @@ public final class LibraryLooks {
 				wallpaper = null;
 				kept.run();
 			}
-			done.done(problem);
+			done.done(words(problem));
 		});
+	}
+
+	// Why not, in the reader's words; null stays null.
+	@Nullable
+	private String words(@Nullable Said problem) {
+		return problem == null ? null : SaidWords.of(context, problem);
 	}
 
 	public void destroy() {

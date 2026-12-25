@@ -77,6 +77,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				@NonNull List<ProjectDiagnostic> warnings) {
 		}
 
+		// The se ask pass of what runs says Save (save) or Open of the
+		// place a finger left.
+		default void onAsk(boolean save) {
+		}
+
 		// Another shader takes over: what was reported is not told again.
 		default void onOtherShader() {
 		}
@@ -111,6 +116,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	private int listedQualities;
 	private float quality = 1f;
 	private final Handler mainHandler = new Handler(Looper.getMainLooper());
+	private final RestedErrors errors;
 	// The request of the engine that settled last.
 	private int settledRequest = -1;
 	private int given;
@@ -139,9 +145,25 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		this.shaderView = shaderView;
 		this.qualitySpinner = qualitySpinner;
 		this.listener = listener;
+		errors = new RestedErrors(mainHandler, listener);
 
 		initQualitySpinner(activity);
 		initShaderView();
+	}
+
+	/** See {@link ShaderView#offerStates}. */
+	public void offerStates() {
+		shaderView.offerStates();
+	}
+
+	/** A new error waits for typing to rest: see RestedErrors. */
+	public void setTyping(@NonNull RestedErrors.Typing typing) {
+		errors.setTyping(typing);
+	}
+
+	/** Another shader is shown: what waits to be told is not of it. */
+	public void forgetWaiting() {
+		errors.forget();
 	}
 
 	// The GL thread follows the screen also while there is no picture,
@@ -351,6 +373,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		shaderSource = null;
 		showPicture(false);
 		listener.onLastPicture(false);
+		errors.forget();
 		listener.onNothingReported();
 	}
 
@@ -631,13 +654,18 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 			@Override
 			public void onDiagnostics(@NonNull List<ProjectDiagnostic> infoLog) {
-				listener.onInfoLog(infoLog);
+				mainHandler.post(() -> errors.report(infoLog));
 			}
 
 			@Override
 			public void onOrientation(
 					@Nullable HostDirective.Orientation orientation) {
 				listener.onOrientation(orientation);
+			}
+
+			@Override
+			public void onAsk(boolean save) {
+				mainHandler.post(() -> listener.onAsk(save));
 			}
 
 			@Override

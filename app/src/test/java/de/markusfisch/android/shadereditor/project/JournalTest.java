@@ -275,14 +275,16 @@ public class JournalTest {
 		}
 		Recovered claimed = new Journal(dir).read(A);
 		assertNull(claimed.text());
-		assertTrue(claimed.problem(), claimed.problem().contains("damaged"));
+		assertTrue(claimed.problem().english(),
+				claimed.problem().english().contains("damaged"));
 
 		// A text over the limit of a document is not built.
 		assertTrue(journal.snapshot(HEADER, 0, Text.of("x".repeat(
 				(int) Document.MAX_BYTES + 1))));
 		Recovered large = new Journal(dir).read(A);
 		assertNull(large.text());
-		assertTrue(large.problem(), large.problem().contains("larger"));
+		assertTrue(large.problem().english(),
+				large.problem().english().contains("larger"));
 		assertTrue(journal.snapshot(HEADER, 0, Text.of("\uD83D\uDE00".repeat(
 				(int) Document.MAX_BYTES / 4))));
 		assertEquals(Document.MAX_BYTES / 2,
@@ -731,8 +733,8 @@ public class JournalTest {
 		Recovered whole = journal.read(A);
 		assertFalse(whole.damaged());
 		// What a read that ran out of memory tells: no text, not damaged.
-		Recovered unread = new Recovered(null, null, -1, "too large here",
-				false, false);
+		Recovered unread = new Recovered(null, null, -1,
+				Said.of(Said.Kind.TOO_LARGE_FOR_DEVICE), false, false);
 		assertNull(unread.text());
 
 		// A journal that reads is never dismissed.
