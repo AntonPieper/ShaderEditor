@@ -22,6 +22,9 @@ final class GlTexture2D implements GlTexture {
 	private int picture;
 	// Whether its mipmaps are made, so a mipmap filter samples it.
 	private boolean mipmaps;
+	// The buffer that has what a rule file wrote, 0 for a picture. The
+	// texture gets it only when somebody looks (GlDevice.showValues).
+	private int values;
 
 	GlTexture2D(int id) {
 		this.id = id;
@@ -69,6 +72,14 @@ final class GlTexture2D implements GlTexture {
 		this.whole = whole;
 	}
 
+	int values() {
+		return values;
+	}
+
+	void setValues(int values) {
+		this.values = values;
+	}
+
 	int picture() {
 		return picture;
 	}
@@ -111,5 +122,6 @@ final class GlTexture2D implements GlTexture {
 		height = 0;
 		sampling = null;
 		mipmaps = false;
+		values = 0;
 	}
 }

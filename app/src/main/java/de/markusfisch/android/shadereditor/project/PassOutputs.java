@@ -30,6 +30,11 @@ public final class PassOutputs {
 	public record Output(String name, int location, String type,
 			boolean array, boolean conditional, int line, String fault,
 			Format format) {
+		// Whether its type is none of the language's.
+		boolean isStruct() {
+			return !array && !type.matches(
+					"float|u?int|bool|[iub]?vec[234]|mat[234](x[234])?");
+		}
 	}
 
 	/** An error of a file's outputs, at line of its text. */

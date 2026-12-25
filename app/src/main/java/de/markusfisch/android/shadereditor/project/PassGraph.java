@@ -33,6 +33,9 @@ final class PassGraph {
 		final List<Start> starts = new ArrayList<>();
 		boolean history;
 		boolean perFrame;
+		// Whether it is a rule file: X.vert without X.frag, which draws
+		// nothing and writes a struct.
+		boolean rule;
 		// The loop it takes turns in, or null.
 		RenderPlan.Loop loop;
 		// The pass whose size it takes, or null; not in nodes unless it is
@@ -128,12 +131,14 @@ final class PassGraph {
 	private final CapturedFiles files;
 	private final ProjectLimits limits;
 	private final Builtins builtins;
+	private final ProjectPath running;
 
 	private PassGraph(CapturedFiles files, ProjectPath entry,
 			ProjectLimits limits, Builtins builtins) {
 		this.files = files;
 		this.limits = limits;
 		this.builtins = builtins;
+		running = entry;
 		this.entry = node(entry, entry, 0);
 	}
 
@@ -299,7 +304,12 @@ final class PassGraph {
 				hasError(node.source.diagnostics());
 		diagnostics.addAll(node.source.diagnostics());
 		HostDirective.Draw draw = node.source.draw();
-		if (draw != null) {
+		// One that says what it draws only lacks its fragment shader.
+		node.rule = draw == null && node.source.writesStruct() &&
+				ShaderLanguage.passOf(file.toString()) != null;
+		if (node.rule) {
+			checkRule(node);
+		} else if (draw != null) {
 			String name = file.getFileName();
 			String stem = name.contains(".")
 					? name.substring(0, name.lastIndexOf('.')) : name;
@@ -323,12 +333,56 @@ final class PassGraph {
 		return node;
 	}
 
+	private void checkRule(Node node) {
+		PassSource rule = node.source;
+		if (node.file.equals(running)) {
+			error(node.file, 0, "is a rule file and draws nothing; run the " +
+					"shader that reads it");
+		}
+		HostDirective.Target target = rule.target();
+		if (target != null && (target.width() != null ||
+				target.scale() != null || target.of() != null ||
+				target.levels() != null || target.order() != null ||
+				target.present() != null || target.tiles() != null ||
+				target.orientation() != null)) {
+			error(target.file(), target.line(), "A rule file draws nothing, " +
+					"only fps= and steps= apply to it; remove the rest");
+		}
+		for (HostDirective.Output said : rule.said().values()) {
+			error(said.file(), said.line(), "A rule file writes no picture, " +
+					"remove se output");
+		}
+		if (hasError(rule.diagnostics())) {
+			return;
+		}
+		List<PassOutputs.Output> outputs = rule.outputs();
+		if (outputs.size() != 1 || outputs.get(0).conditional()) {
+			SourceLocation at = rule.sourceMap().locate(
+					outputs.get(outputs.size() - 1).line());
+			error(at.file(), at.line(), "A rule file writes one " +
+							"struct: declare it once, outside #if, as in " +
+							"out Hero hero;");
+		}
+		for (int i = 0; i < rule.code().size(); ++i) {
+			if (Word.find(rule.code().get(i), "gl_VertexID", 0) >= 0) {
+				SourceLocation at = rule.sourceMap().locate(i + 1);
+				error(at.file(), at.line(), "A rule file runs once, not for " +
+						"each vertex; remove gl_VertexID");
+				break;
+			}
+		}
+	}
+
 	private void start(Node node, int location, HostDirective.Output said) {
 		ProjectPath initial = said.initial();
 		Node shader = initial != null
 				? source(initial, said.file(), said.line()) : null;
 		if (shader == null ? !pictures.contains(initial)
 				: shader.source == null) {
+			return;
+		} else if (shader != null && shader.rule) {
+			error(said.file(), said.line(), initial + " is a rule file and " +
+					"draws nothing to start as");
 			return;
 		}
 		List<PassOutputs.Output> drawn = shader != null
@@ -451,6 +505,11 @@ final class PassGraph {
 			}
 			return;
 		} else if (busy.source == null) {
+			return;
+		} else if (busy.rule) {
+			error(said.file(), said.line(), file + " is a rule file and " +
+					"draws nothing; where= names a pass, whose red says " +
+					"where this one is drawn");
 			return;
 		}
 		List<PassOutputs.Output> outputs = busy.source.outputs();
@@ -872,6 +931,21 @@ final class PassGraph {
 						"once: write self frame=previous");
 				return 0;
 			}
+			boolean values = input.texture() == TextureKind.VALUES;
+			if (values != producer.rule) {
+				error(input.file(), input.line(), values
+						? ShaderLanguage.passOf(producer.file.toString()) != null
+						? producer.file + " writes no struct, declare one " +
+						"there as in out Hero hero;"
+						: producer.file + " draws a picture, read it as " +
+						node.language.declaration(TextureKind.FLAT,
+								input.uniform())
+						: producer.file + " is a rule file, read what it " +
+						"writes as " + HostDirectives.BLOCK);
+				return 0;
+			} else if (values) {
+				return 0;
+			}
 			int location = location(input, producer);
 			TextureKind kind = producer.source.format(location).whole
 					? TextureKind.WHOLE : TextureKind.FLAT;
@@ -885,6 +959,10 @@ final class PassGraph {
 			return location;
 		} else if (source == null) {
 			return 0;
+		} else if (input.texture() == TextureKind.VALUES) {
+			error(input.file(), input.line(), source + " is a picture, read " +
+					"it as " + node.language.declaration(TextureKind.FLAT,
+							input.uniform()));
 		} else if (input.texture() == TextureKind.WHOLE) {
 			error(input.file(), input.line(), source + " is a picture and " +
 					"holds no whole numbers, read it as " +

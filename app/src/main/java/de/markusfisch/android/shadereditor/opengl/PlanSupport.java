@@ -13,6 +13,7 @@ import de.markusfisch.android.shadereditor.project.HostDirective.Filter;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.HostDirective.Frame;
 import de.markusfisch.android.shadereditor.project.HostDirective.Mipmap;
+import de.markusfisch.android.shadereditor.project.PassOutputs;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
@@ -53,7 +54,8 @@ final class PlanSupport {
 			var pass = passes.get(i);
 			var target = pass.target();
 			var program = plan.programs().get(pass.program());
-			for (var output : program.outputs()) {
+			for (var output : program.isRule() ? List.<PassOutputs.Output>of()
+					: program.outputs()) {
 				var at = program.sourceMap().locate(output.line());
 				if (output.location() >= maxOutputs && at != null &&
 						!at.isGenerated()) {
@@ -68,6 +70,11 @@ final class PlanSupport {
 				if (own != null && at != null) {
 					errors.add(error(own, at.file(), at.line()));
 				}
+			}
+			if (program.isRule() && formats.glesVersion() < 3) {
+				errors.add(error("A rule file needs OpenGL ES 3.0, and this " +
+						"device only has OpenGL ES 2.0", program.file(), 0));
+				continue;
 			}
 			var refusal = program.outputs().isEmpty()
 					? formats.refusal(target.format()) : null;

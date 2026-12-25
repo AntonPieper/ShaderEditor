@@ -120,8 +120,9 @@ public record HostDirective(
 		}
 	}
 	// One picture, one of whole numbers, the six faces of a cube, or one
-	// the platform owns, such as a camera frame.
-	public enum TextureKind {FLAT, WHOLE, CUBE, EXTERNAL}
+	// the platform owns, such as a camera frame. VALUES is no texture: the
+	// struct a rule file writes, read as a uniform block.
+	public enum TextureKind {FLAT, WHOLE, CUBE, EXTERNAL, VALUES}
 
 	/**
 	 * uniform and texture are null until the input is attached to its

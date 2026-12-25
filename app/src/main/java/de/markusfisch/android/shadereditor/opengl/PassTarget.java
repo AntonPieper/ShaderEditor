@@ -222,6 +222,26 @@ final class PassTarget {
 		return size;
 	}
 
+	// The target of a rule file, a pixel for each uvec4: every texture gets a
+	// buffer, which is what the rule writes and its readers read. Why it
+	// could not, or null.
+	@Nullable
+	String makeValues() {
+		int size = Rules.points(this.size.width()) * Rules.CAUGHT_AT_ONCE * 16;
+		String message = null;
+		for (var texture : textures[0]) {
+			message = message != null ? message
+					: device.makeValues(texture, size);
+		}
+		return message;
+	}
+
+	// Runs the rule in use, which fills drawn().
+	void catchValues() {
+		device.bindFramebuffer(framebuffers[current][level]);
+		device.catchValues(textures[0][current], Rules.points(size.width()));
+	}
+
 	// From now on only the tiles of it are drawn that its pass says.
 	void setTiled() {
 		tiles = new Tiles(framebuffers.length);
@@ -516,6 +536,7 @@ final class PassTarget {
 	byte[][] read(boolean completed) {
 		int levels = levels();
 		var texels = new byte[locations.length * levels][];
+		device.showValues(textures[0][completed ? previous : current]);
 		for (int i = 0; i < texels.length; ++i) {
 			texels[i] = ShaderState.read(device, textures[i / levels]
 					[completed ? previous : current], i % levels,
@@ -540,6 +561,8 @@ final class PassTarget {
 				return false;
 			}
 		}
+		device.setValues(textures[0][completed ? previous : current],
+				texels[0]);
 		if (completed) {
 			updateHistoryMipmaps();
 		} else {
@@ -557,6 +580,7 @@ final class PassTarget {
 		for (var framebuffer : framebuffers[previous]) {
 			bind(framebuffer);
 		}
+		device.setValues(textures[0][previous], null);
 	}
 
 	void clear() {

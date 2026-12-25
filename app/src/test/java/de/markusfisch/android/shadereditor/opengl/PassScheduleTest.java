@@ -71,9 +71,9 @@ public class PassScheduleTest {
 				"uniform sampler2D backbuffer;",
 				MAIN));
 		// Linking knows whether the text has one or only seemed to.
-		assertFalse(schedule(plain.linked(new boolean[]{false}))
+		assertFalse(schedule(plain.linked(new boolean[]{false}, new int[1]))
 				.keepsHistory(0));
-		assertTrue(schedule(plain.linked(new boolean[]{true}))
+		assertTrue(schedule(plain.linked(new boolean[]{true}, new int[1]))
 				.keepsHistory(0));
 		assertTrue(schedule(plan("main.frag", lines(
 				"#pragma se input self frame=previous",

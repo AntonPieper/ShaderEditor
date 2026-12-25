@@ -67,6 +67,12 @@ final class PlanBindings {
 			int location,
 			@NonNull Frame frame,
 			@NonNull ProjectPath file) {
+		// Whether it reads the values of a rule file: sampler is no uniform
+		// then, only the name and, as its unit, the number of the block.
+		boolean isBlock() {
+			return input.texture() == TextureKind.VALUES;
+		}
+
 		// The texture it reads in a frame.
 		@NonNull
 		String output() {
@@ -137,10 +143,13 @@ final class PlanBindings {
 		var declared = new HashSet<String>();
 		var warnings = new ArrayList<ProjectDiagnostic>();
 		var cameraSampling = Sampling.CAMERA;
+		int blocks = 0;
 		for (var input : plan.passes().get(self).inputs()) {
 			declared.add(input.uniform());
 			var source = input.source();
-			var sampler = active.get(input.uniform());
+			var sampler = input.texture() == TextureKind.VALUES
+					? new GlUniform(input.uniform(), 0, 1, -1, blocks++)
+					: active.get(input.uniform());
 			if (input.line() == 0 && (sampler == null ||
 					sampler.textureTarget() != GLES20.GL_TEXTURE_2D)) {
 				// The text only seemed to have a backbuffer.

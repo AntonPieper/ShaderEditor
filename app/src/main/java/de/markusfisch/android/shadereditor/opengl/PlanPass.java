@@ -64,6 +64,9 @@ final class PlanPass {
 	final boolean discards;
 	// Whether its text names a tuning, whose value it holds.
 	final boolean tuned;
+	// How many uvec4s the struct of a rule file takes, 0 for a pass that
+	// draws.
+	final int vectors;
 	// Until every warning is told.
 	@Nullable
 	private PlanSource source;
@@ -84,10 +87,11 @@ final class PlanPass {
 			@NonNull Map<String, GlUniform> uniforms,
 			@NonNull List<ProjectDiagnostic> warnings,
 			@NonNull PlanSource source,
-			@NonNull RenderPlan.Program compiled,
+			@NonNull Rules.Made made,
 			boolean tuned) {
 		this.device = device;
-		this.compiled = compiled;
+		compiled = made.program();
+		vectors = made.vectors();
 		this.tuned = tuned;
 		tiles = tiles(pass);
 		discards = Word.find(source.code(), "discard", 0) >= 0;
@@ -148,6 +152,7 @@ final class PlanPass {
 	@Nullable
 	static PlanPass link(
 			@NonNull GlDevice device,
+			@NonNull Rules rules,
 			@NonNull RenderPlan plan,
 			int index,
 			int glesVersion,
@@ -156,7 +161,11 @@ final class PlanPass {
 			@NonNull List<PlanPass> before,
 			@NonNull List<ProjectDiagnostic> errors) {
 		var pass = plan.passes().get(index);
-		var compiled = plan.programs().get(pass.program());
+		var made = rules.make(index, errors);
+		if (made == null) {
+			return null;
+		}
+		var compiled = made.program();
 		var source = PlanSource.of(compiled, CompiledSource.language(
 				glesVersion, device.minorVersion()), tunings,
 				Tiles.of(pass), errors);
@@ -167,7 +176,7 @@ final class PlanPass {
 		var same = tuned ? null : findSame(before, compiled, tiles(pass));
 		var program = same != null
 				? same.program
-				: create(device, source, compiled, errors);
+				: create(device, source, made, errors);
 		if (program == null) {
 			return null;
 		}
@@ -191,6 +200,9 @@ final class PlanPass {
 		var vertex = new ArrayList<GlUniform>();
 		for (var uniform : uniforms.values()) {
 			String name = uniform.name().replace("[0]", "");
+			if (name.startsWith(Rules.PREFIX)) {
+				continue;
+			}
 			(source.vertexSourceMap() != null &&
 					UniformWarnings.declarationLine(source.code(), name) == 0
 					? vertex : fragment).add(uniform);
@@ -200,7 +212,7 @@ final class PlanPass {
 		warnings.addAll(UniformWarnings.check(vertex, inputs,
 				textureFix, source.vertexCode(), source.vertexSourceMap()));
 		var linked = new PlanPass(device, pass, program, bindings, uniforms,
-				warnings, source, compiled, tuned);
+				warnings, source, made, tuned);
 		if (same != null) {
 			// Once there is who releases it: memory may run out before.
 			before.remove(same);
@@ -210,24 +222,30 @@ final class PlanPass {
 
 	// Returns null and adds why when it does not compile or link.
 	@Nullable
-	private static GlProgram create(
+	static GlProgram create(
 			@NonNull GlDevice device,
 			@NonNull PlanSource source,
-			@NonNull RenderPlan.Program compiled,
+			@NonNull Rules.Made made,
 			@NonNull List<ProjectDiagnostic> errors) {
+		var compiled = made.program();
 		var result = device.createProgram(source.vertex(),
 				source.vertexSourceMap(), source.fragment(),
-				source.sourceMap());
+				source.sourceMap(), made.caught());
 		if (result.succeeded()) {
+			for (int i = 0; i < made.blocks(); ++i) {
+				device.bindBlock(result.getProgram(), Rules.block(i), i);
+			}
 			return result.getProgram();
 		}
 		// A driver may name no line; the file it is about is still known.
 		var file = result.failedInVertexShader() && compiled.vertex() != null
 				? compiled.vertex().file() : compiled.file();
-		for (var error : result.failedToLink() && compiled.vertex() != null
+		var log = result.failedToLink() && compiled.vertex() != null
 				? StageLink.place(source, compiled.vertex().file(),
 						result.getInfoLog())
-				: result.getInfoLog()) {
+				: result.getInfoLog();
+		for (var error : made.vectors() + made.blocks() > 0 &&
+				!result.failedToLink() ? Rules.told(made, log, file) : log) {
 			errors.add(error.file() != null
 					? error
 					: new ProjectDiagnostic(error.severity(),
@@ -302,6 +320,11 @@ final class PlanPass {
 					GLES20.GL_FRAMEBUFFER_COMPLETE) {
 				device.setViewport(0, 0, 1, 1);
 				device.bindEmptyTextures(bindings.samplers);
+				for (var block : bindings.passes) {
+					if (block.isBlock()) {
+						device.bindValues(block.sampler().unit(), null);
+					}
+				}
 				device.useProgram(program);
 				var draw = pass.draw();
 				if (tiles != null) {
@@ -483,6 +506,10 @@ final class PlanPass {
 			int unit = binding.sampler().unit();
 			var texture = outputs.get(unit, binding.pass(),
 					binding.location(), binding.frame());
+			if (binding.isBlock()) {
+				device.bindValues(unit, texture);
+				continue;
+			}
 			var sampling = binding.sampling();
 			// A target without the mipmaps it is read with, where the
 			// device cannot make them: its base filter, not black.
@@ -526,6 +553,12 @@ final class PlanPass {
 
 	// After drawing, so the units sample by texture parameters again.
 	void unbind() {
+		for (var binding : bindings.passes) {
+			// What a rule writes next is bound nowhere else.
+			if (binding.isBlock()) {
+				device.unbindValues(binding.sampler().unit());
+			}
+		}
 		if (samplers == null) {
 			return;
 		}
@@ -533,7 +566,9 @@ final class PlanPass {
 			device.bindSampler(binding.sampler().unit(), 0);
 		}
 		for (var binding : bindings.passes) {
-			device.bindSampler(binding.sampler().unit(), 0);
+			if (!binding.isBlock()) {
+				device.bindSampler(binding.sampler().unit(), 0);
+			}
 		}
 		for (var binding : bindings.sounds) {
 			device.bindSampler(binding.sampler().unit(), 0);
