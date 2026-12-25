@@ -379,6 +379,12 @@ public final class ShaderEngine {
 	private boolean putBack;
 	// A source replaced since the last new frame had answered.
 	private boolean cameraGave;
+	// GL thread. The picture drawn last under a pause, shown while the build
+	// that replaced its own waits for the camera.
+	@Nullable
+	private PassTarget standing;
+	// GL thread. The camera was waited for, so a frame is to be drawn.
+	private boolean awaited;
 	// The state the host asked to start from.
 	private final AtomicReference<Start> start = new AtomicReference<>();
 	// The formats that formats says are drawn into, for any thread.
@@ -900,6 +906,10 @@ public final class ShaderEngine {
 			answerDueThumbnails();
 		}
 		var swap = swapInNewestShader();
+		if (swap == Playback.Swap.NEW) {
+			// Not the build a picture was put back into.
+			putBack = false;
+		}
 		answerThumbnails(thumbnails.drop(drawable), null);
 		settle();
 		refuseStart();
@@ -917,6 +927,8 @@ public final class ShaderEngine {
 			if (watching.get() == null) {
 				stopWatching();
 			}
+			releaseStanding();
+			awaited = false;
 			// No picture runs, as after a build that failed: the rate
 			// of the one before is not this one's.
 			tellRate(rate.none());
@@ -973,9 +985,6 @@ public final class ShaderEngine {
 		if (paused && restartAsked.get()) {
 			steps.set(0);
 		}
-		var draw = Playback.decide(paused, steps.get() > 0,
-				againAsked.getAndSet(false), inputs.restarted(),
-				build.needsFrame(), swap);
 		if (stands != wasStands || paused != wasSourcesPaused) {
 			wasStands = stands;
 			wasSourcesPaused = paused;
@@ -985,6 +994,25 @@ public final class ShaderEngine {
 		if (swap == Playback.Swap.CONTINUED && paused && !build.needsFrame()) {
 			putBack |= cameraGave && sources.cameraUnseen();
 		}
+		// A shader that starts anew under a pause is drawn once the camera
+		// gives it a picture; what was put back stands without it.
+		if (paused && !putBack &&
+				(swap != Playback.Swap.NONE || build.needsFrame())) {
+			sources.awaitPicture();
+		}
+		if (sources.awaitsPicture(now)) {
+			awaited = true;
+			steps.set(0);
+			presentStanding(build);
+			tellRate(rests ? rate.rests() : rate.paused(inputs.frameRate()));
+			return;
+		}
+		// The picture that was waited for is drawn like a tuned value.
+		var draw = Playback.decide(paused, steps.get() > 0,
+				againAsked.getAndSet(false) || awaited,
+				inputs.restarted(), build.needsFrame(), swap);
+		awaited = false;
+		releaseStanding();
 		if (draw == Playback.Draw.FIRST || draw == Playback.Draw.FRAME ||
 				draw == Playback.Draw.STEP && !putBack) {
 			cameraGave = false;
@@ -1095,6 +1123,26 @@ public final class ShaderEngine {
 		// Steps asked for faster than frames come are drawn one a frame.
 		if (paused && steps.get() > 0) {
 			requestRender();
+		}
+	}
+
+	private void presentStanding(@NonNull PlanRuntime build) {
+		if (standing != null) {
+			build.presentKept(renderPipeline, standing,
+					inputs.getSurfaceWidth(), inputs.getSurfaceHeight());
+		} else if (!build.needsFrame()) {
+			build.present(renderPipeline, inputs.getSurfaceWidth(),
+					inputs.getSurfaceHeight(), build.shown(shown));
+		} else {
+			device.bindFramebuffer(null);
+			device.clear(GLES20.GL_COLOR_BUFFER_BIT);
+		}
+	}
+
+	private void releaseStanding() {
+		if (standing != null) {
+			standing.release();
+			standing = null;
 		}
 	}
 
@@ -1471,6 +1519,11 @@ public final class ShaderEngine {
 			return Playback.Swap.NONE;
 		}
 		boolean samePicture = shaders.nextIsSamePicture();
+		// Its targets go with it: what it showed stays for the next one.
+		if (paused && drawing != null && !drawing.needsFrame()) {
+			releaseStanding();
+			standing = drawing.keepOutput();
+		}
 		// Unless a newer request superseded it while it uploaded.
 		if (shaders.swapIfComplete() == null) {
 			endCurrentWithoutTargets();
@@ -1829,6 +1882,10 @@ public final class ShaderEngine {
 		framed = 0;
 		settled = 0;
 		renderPipeline.discardContextResources();
+		if (standing != null) {
+			standing.discard();
+			standing = null;
+		}
 		thumbnails.onFramesLost();
 		if (inspector != null) {
 			inspector.discard();

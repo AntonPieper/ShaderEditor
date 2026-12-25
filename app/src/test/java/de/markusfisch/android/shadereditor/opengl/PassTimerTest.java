@@ -533,22 +533,29 @@ public class PassTimerTest {
 		}
 	}
 
+	private final ShaderEngine.Pacer pacer = new ShaderEngine.Pacer() {
+		@Override
+		public void onPace(int fps, boolean rests) {
+		}
+
+		@Override
+		public void onFrameDue(long at) {
+			due.add(at);
+		}
+	};
+
 	// What is told of a picture that rests within this many frames.
 	private PassTimes rest(int most) {
 		engine.watchPasses(null);
 		due.clear();
-		engine.setPacer(new ShaderEngine.Pacer() {
-			@Override
-			public void onPace(int fps, boolean rests) {
-			}
-
-			@Override
-			public void onFrameDue(long at) {
-				due.add(at);
-			}
-		});
+		engine.setPacer(pacer);
 		watch("main.frag", lines("uniform vec2 touch;",
 				"void main() { gl_FragColor = touch.xyxy; }"));
+		untilItRests(most);
+		return times;
+	}
+
+	private void untilItRests(int most) {
 		int frames = 0;
 		for (long at; (at = due.get(due.size() - 1)) != Change.NEVER; ) {
 			now = Math.max(now + step, at);
@@ -556,7 +563,52 @@ public class PassTimerTest {
 			engine.drawFrame();
 			assertTrue("it rests in the end", ++frames < most);
 		}
-		return times;
+	}
+
+	@Test
+	public void aPassThatSleepsCostsNothing() {
+		sleeps("uniform highp float time;");
+		engine.watchPasses(watcher);
+		frames(70);
+		assertCostsAsleep();
+	}
+
+	// No more frames come: what it is told last is all there will be.
+	@Test
+	public void aPictureThatRestsWithAPassAsleepGetsItsTimes() {
+		sleeps("");
+		engine.setPacer(pacer);
+		engine.watchPasses(watcher);
+		frames(1);
+		untilItRests(400);
+		assertCostsAsleep();
+	}
+
+	private void assertCostsAsleep() {
+		assertEquals(0L, cost("world.frag"));
+		assertEquals(0L, cost("mask.frag"));
+		assertTrue(cost("main.frag") > 0);
+	}
+
+	private void sleeps(@NonNull String more) {
+		gpu.samples = 0;
+		plan("main.frag", lines("#version 300 es",
+				"#pragma se input \"world.frag\"",
+				"uniform highp sampler2D world;", more,
+				"out highp vec4 c;", "void main() {}"),
+				"world.frag", lines("#version 300 es",
+				"#pragma se pass size=8x8 where=\"mask.frag\"",
+				"out highp vec4 c;", "void main() {}"),
+				"mask.frag", lines("#version 300 es",
+				"#pragma se pass size=2x2",
+				"uniform highp int pointerCount;",
+				"out highp vec4 c;", "void main() {}"));
+		frames(40);
+		int from = gpu.draws.size();
+		frames(1);
+		for (var draw : gpu.draws.subList(from, gpu.draws.size())) {
+			assertEquals("only the running pass", "8x4", draw.viewport());
+		}
 	}
 
 	private int finished() {

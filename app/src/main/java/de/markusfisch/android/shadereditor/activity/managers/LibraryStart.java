@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
@@ -260,9 +261,10 @@ public final class LibraryStart {
 	// library, not told.
 	@Nullable
 	public static String describe(@NonNull Context context,
-			@Nullable String problem, @NonNull List<LibraryMove.Moved> files) {
+			@Nullable Said problem, @NonNull List<LibraryMove.Moved> files) {
 		if (problem != null) {
-			return context.getString(R.string.library_not_moved, problem);
+			return context.getString(R.string.library_not_moved,
+					SaidWords.of(context, problem));
 		}
 		int moved = files.size();
 		return moved > 0
@@ -338,7 +340,8 @@ public final class LibraryStart {
 			@NonNull Callback<LibraryMove.Result> done) {
 		projects.onLibrary(library -> move(projects, database, reserved,
 						untitled, chosen, found),
-				LibraryMove.Result::blocked, done);
+				problem -> LibraryMove.Result.blocked(Said.told(problem)),
+				done);
 	}
 
 	// On the queue.

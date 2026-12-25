@@ -39,7 +39,8 @@ public class FullScreenTouchTest {
 		// The first start may have it already.
 		fullScreen.end();
 		fullScreen.start();
-		fullScreen.setOnTouched(() -> ++touched);
+		fullScreen.setOnTouched(() -> {
+		}, () -> ++touched);
 		bar(fullScreen);
 		tap();
 		assertEquals(0, touched);

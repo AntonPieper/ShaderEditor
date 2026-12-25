@@ -191,6 +191,49 @@ public record Said(Kind kind, List<Object> values) {
 		FILE_NOT_WRITTEN("the file cannot be written"),
 		FILE_NOT_WRITTEN_SAYS("the file cannot be written: %1$s"),
 		NOT_UTF8("%1$s is not UTF-8 text"),
+		// Why the library was not changed, moved into or unpacked into.
+		NOTE_NOT_WRITTEN("the note of the move cannot be written"),
+		TOO_LARGE_TEXT("it is larger than %1$s MiB, the most text a file may hold"),
+		NOTE_NOT_READ("the note of what was moved before cannot be read, so nothing is moved"),
+		DATABASE_NOT_READ("the database cannot be read: %1$s"),
+		LIBRARY_NOT_LISTED_SAYS("the library cannot be listed: %1$s"),
+		NOT_READABLE("it cannot be read: %1$s"),
+		GONE_FROM_DATABASE("it is gone from the database"),
+		NO_TEXT("it has no text"),
+		TEXTURE_GONE_FROM_LIBRARY("The library texture \"%1$s\" is gone from the library"),
+		NOT_WRITTEN("%1$s cannot be written: %2$s"),
+		OTHER_FILE_MOVE("%1$s is another file than the one this shader reads; rename it, then the shader is moved at the next start"),
+		NOT_A_FILE_NAME("%1$s is not a file name"),
+		OTHER_SHADER("%1$s is another file than this shader; it is moved as %2$s at the next start"),
+		PICTURE_OF_NOT_KEPT("the picture of %1$s cannot be kept"),
+		SETTINGS_OF_NOT_KEPT("the settings of %1$s cannot be kept"),
+		SETTINGS_NOT_READ("the settings of the library cannot be read"),
+		SETTINGS_NOT_WRITTEN("the settings of the library cannot be written"),
+		TEMPLATE_NOT_ROOT("the shader new ones are copied from must be in the library itself, not in a folder of it"),
+		LOOKS_NOT_KEPT("the quality or the picture of %1$s could not be kept"),
+		PICTURE_OF_LOST("the picture of %1$s could not be kept"),
+		QUALITY_OF_LOST("the quality of %1$s could not be kept"),
+		BOTH_LOST("the quality and the picture of %1$s could not be kept"),
+		NOT_A_FILE_PATH("%1$s is not a path of a file"),
+		NOT_MOVED_IN("it cannot be moved into the library"),
+		NOT_REMOVED("%1$s could not be removed"),
+		NO_UNUSED_NAME("no unused name was found for %1$s"),
+		TEXTURE_GONE("the texture \"%1$s\" is gone"),
+		OTHER_FILE_READ("%1$s is another file than the one this shader reads; rename it and try again"),
+		TEMPLATE_NOT_READ("%1$s, which new shaders are copied from, cannot be read: %2$s"),
+		NO_SHADER("there is no shader in it"),
+		TARGET_NOT_LISTED("the folder it goes into cannot be listed"),
+		NO_ROOM_TO_UNPACK("there is no room to unpack it"),
+		NOT_CREATED("%1$s cannot be created: %2$s"),
+		NOT_REMOVED_SAYS("%1$s could not be removed: %2$s"),
+		NOT_ZIP_SAYS("it cannot be read as a zip file%1$s"),
+		NOT_A_ZIP("it is not a zip file, or it is empty"),
+		CUT_OFF("it is cut off or damaged: its end does not list the %1$s entries that were read"),
+		HOLDS_NO_FILES("it holds no files"),
+		PART_TOO_LARGE("%1$s is too large"),
+		NOT_REMOVED_NOW("%1$s cannot be removed: %2$s"),
+		OF_LIBRARY_NOT_READ("%1$s of the library cannot be read: %2$s"),
+		CASE_CLASH("the library has %1$s under a name that differs only by case, which a phone cannot keep apart"),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
 
@@ -220,6 +263,16 @@ public record Said(Kind kind, List<Object> values) {
 			}
 		}
 		return null;
+	}
+
+	// Words from where no kind is known: one of the app's own, else as
+	// they are; or null.
+	public static Said told(String words) {
+		if (words == null) {
+			return null;
+		}
+		Said fixed = fixed(words);
+		return fixed != null ? fixed : reason(words);
 	}
 
 	public String english() {

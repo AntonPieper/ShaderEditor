@@ -293,18 +293,18 @@ public final class Projects {
 				if (told != null) {
 					main.post(() -> named.done(told));
 				}
-				String refusal = refusal(context.getContentResolver(), uri);
+				Said refusal = refusal(context.getContentResolver(), uri);
 				if (refusal != null) {
-					return Said.reason(refusal);
+					return refusal;
 				}
 				try (InputStream in = context.getContentResolver()
 						.openInputStream(uri)) {
 					if (in == null) {
 						return Said.of(Said.Kind.NOT_OPENED_FILE);
 					}
-					String read = zip.read(in, told != null ? told : name,
+					Said read = zip.read(in, told != null ? told : name,
 							untitled);
-					return read != null ? Said.reason(read) : null;
+					return read;
 				} catch (IOException e) {
 					return Said.of(Said.Kind.NOT_READ_FILE,
 							String.valueOf(e.getMessage()));
@@ -317,7 +317,7 @@ public final class Projects {
 
 	// What is known of a ZIP before it is unpacked, see Unzip.refusal. A
 	// provider that gives no file is left to the reading.
-	public static String refusal(ContentResolver resolver, Uri uri) {
+	public static Said refusal(ContentResolver resolver, Uri uri) {
 		try (ParcelFileDescriptor file = resolver.openFileDescriptor(uri, "r");
 				FileInputStream in = file != null
 						? new FileInputStream(file.getFileDescriptor())
@@ -358,7 +358,7 @@ public final class Projects {
 				}
 			}
 			step(zip.into(files(id), in, taken,
-					own ? library::barrier : () -> null,
+					own ? library::enter : () -> null,
 					own ? qualities -> library.settings().adopt(qualities,
 							null) : null,
 					new Unzip.Unfinished(unfinished(), id)), written, done);
@@ -386,7 +386,7 @@ public final class Projects {
 						return;
 					}
 					copyLooks(from, to, unkept -> done.done(
-							new Beside(null, said(unkept))));
+							new Beside(null, unkept)));
 				});
 	}
 
@@ -635,7 +635,7 @@ public final class Projects {
 			Said[] why = {Said.of(Said.Kind.NO_LIBRARY_LISTING)};
 			OwnNumbers numbers = guarded(() -> moment.numbers(source, entry),
 					problem -> {
-						why[0] = Said.reason(problem);
+						why[0] = Said.told(problem);
 						return null;
 					});
 			Map<ProjectPath, ProjectPath> places = guarded(() ->
@@ -664,10 +664,10 @@ public final class Projects {
 					if (failed == null) {
 						QUEUE.execute(() -> {
 							ProjectPath runs = places.get(entry);
-							Said unkept = said(guarded(() -> library.keepLooks(
+							Said unkept = guarded(() -> library.keepLooks(
 									runs, looks.quality(),
 									looks.frameRateLimit()),
-									problem -> problem));
+									Projects::said);
 							main.post(() -> done.done(new Library.Copied(runs,
 									places.containsKey(shown)
 											? places.get(shown) : shown,
@@ -678,7 +678,7 @@ public final class Projects {
 					// A copy that failed halfway leaves nothing.
 					Said reason = failed;
 					QUEUE.execute(() -> {
-						String left = guarded(copy::undo, problem -> problem);
+						Said left = guarded(copy::undo, Projects::said);
 						main.post(() -> done.done(new Library.Copied(null,
 								null, List.of(), copy.kept(), left != null
 										? Said.of(Said.Kind.ALSO, reason, left)
@@ -750,7 +750,7 @@ public final class Projects {
 					: Said.Kind.SHADER_GONE)};
 			OwnNumbers numbers = guarded(() -> moment.numbers(source, entry),
 					problem -> {
-						why[0] = Said.reason(problem);
+						why[0] = Said.told(problem);
 						return null;
 					});
 			main.post(() -> {
@@ -779,10 +779,10 @@ public final class Projects {
 									problem -> new Library.Created(null,
 											problem));
 					ProjectPath runs = made.path();
-					Said unkept = runs == null ? made.problem() : said(guarded(
+					Said unkept = runs == null ? made.problem() : guarded(
 							() -> library.keepLooks(runs, looks.quality(),
 									looks.frameRateLimit()),
-							problem -> problem));
+							Projects::said);
 					ProjectPath copy = runs == null ? null : ProjectPath.parse(
 							runs.toString().substring(0, runs.toString()
 									.length() - entry.toString().length()) +
@@ -922,7 +922,7 @@ public final class Projects {
 
 	// done gets what still could not be kept, or null.
 	public void dressNewShader(ProjectPath path, byte[] builtIn,
-			byte[] picture, Callback<String> done) {
+			byte[] picture, Callback<Said> done) {
 		change(() -> library().dress(path, builtIn, picture), done);
 	}
 
@@ -941,26 +941,26 @@ public final class Projects {
 	}
 
 	public void setQuality(ProjectPath path, float quality,
-			Callback<String> done) {
+			Callback<Said> done) {
 		change(() -> library().setQuality(path, quality),
 				done);
 	}
 
 	// None for 0. The editor and the wallpaper draw it at most that fast.
 	public void setFrameRateLimit(ProjectPath path, int limit,
-			Callback<String> done) {
+			Callback<Said> done) {
 		change(() -> library().setFrameRateLimit(path, limit), done);
 	}
 
 	// Both of from, for path too: a pass added draws as large and as often
 	// as the shader it reads.
 	public void copyLooks(ProjectPath from, ProjectPath path,
-			Callback<String> done) {
+			Callback<Said> done) {
 		change(() -> library().copyLooks(from, path), done);
 	}
 
 	// A file in the library's root, none when null.
-	public void setTemplate(ProjectPath path, Callback<String> done) {
+	public void setTemplate(ProjectPath path, Callback<Said> done) {
 		change(() -> library().setTemplate(path), done);
 	}
 
@@ -1228,13 +1228,8 @@ public final class Projects {
 		changeWallpaper(() -> wallpaper().uninstall(), done);
 	}
 
-	// One of the app's own, else a reason as it was given; or null.
 	private static Said said(String problem) {
-		if (problem == null) {
-			return null;
-		}
-		Said fixed = Said.fixed(problem);
-		return fixed != null ? fixed : Said.reason(problem);
+		return Said.told(problem);
 	}
 
 	// Nothing it throws leaves the queue.
@@ -1254,9 +1249,9 @@ public final class Projects {
 		}
 	}
 
-	private void change(Task<String> task, Callback<String> done) {
+	private void change(Task<Said> task, Callback<Said> done) {
 		QUEUE.execute(() -> {
-			String problem = guarded(task, reason -> reason);
+			Said problem = guarded(task, Projects::said);
 			main.post(() -> done.done(problem));
 		});
 	}
