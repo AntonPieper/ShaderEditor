@@ -98,6 +98,7 @@ public final class FileTexts {
 	}
 
 	// aside: what it was set aside as, or null where there is no Undo.
+	// change: null where nothing was done, as there would be none.
 	record Deletion(ProjectStore.Change change, ProjectPath aside) {
 	}
 
@@ -345,15 +346,18 @@ public final class FileTexts {
 	}
 
 	/**
-	 * Delete path by setting it aside with its journals and histories, or
-	 * for good where storage cannot rename it.
+	 * Delete path by setting it aside with its journals and histories.
+	 * Where storage cannot rename it, it goes for good if forGood, else it
+	 * stays.
 	 */
-	void delete(ProjectPath path, Callback<Deletion> done) {
+	void delete(ProjectPath path, boolean forGood, Callback<Deletion> done) {
 		run(() -> {
 			Deletion deletion = null;
 			if (undoable(path)) {
 				Journal.Move aside = Asides.of(path);
 				deletion = new Deletion(move(aside), aside.to());
+			} else if (!forGood && !Boolean.FALSE.equals(exists(path))) {
+				deletion = new Deletion(null, null);
 			}
 			// Gone already, the project's part of it is left to delete.
 			if (deletion == null || deletion.change() instanceof

@@ -699,7 +699,7 @@ final class FolderActions {
 					uses(project, path) == null &&
 					!isWallpaper(key, asked, paths)) {
 				asked.end();
-				Deleting.delete(activity, holds, project, paths, name,
+				Deleting.delete(activity, holds, project, paths, name, false,
 						results -> deleted(key, project, results));
 			} else {
 				// The dialog follows its answers, whatever is asked next.
@@ -795,7 +795,9 @@ final class FolderActions {
 				.setMessage(say(count, R.string.nav_reading_by,
 						R.string.nav_reading_by_several))
 				.setPositiveButton(R.string.nav_delete, (d, which) ->
+						// Asked again where Undo went since this was told.
 						Deleting.delete(activity, holds, project, paths, name,
+								Boolean.FALSE.equals(asked.undoable),
 								results -> deleted(key, project, results)))
 				.setNegativeButton(android.R.string.cancel, null)
 				.create();

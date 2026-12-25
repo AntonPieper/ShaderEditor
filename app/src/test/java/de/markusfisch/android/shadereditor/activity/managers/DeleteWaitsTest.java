@@ -349,6 +349,94 @@ public class DeleteWaitsTest {
 		assertNotNull(read("Sun/y.glsl"));
 	}
 
+	// Storage refuses to set anything aside from here on.
+	private void endUndo() {
+		ReflectionHelpers.setField(ReflectionHelpers.<Object>getField(
+				project, "texts"), "cannotSetAside", true);
+	}
+
+	private AlertDialog awaitQuestion(String name) {
+		until("the question about " + name, () -> latest() != null &&
+				latest().isShowing() && title(latest()).contains(name));
+		return latest();
+	}
+
+	private static String title(AlertDialog question) {
+		return ((TextView) question.findViewById(
+				androidx.appcompat.R.id.alertTitle)).getText().toString();
+	}
+
+	private static void press(AlertDialog question, int button) {
+		question.getButton(button).performClick();
+	}
+
+	// Undo goes after it was looked whether there is one, on the one queue.
+	@Test(timeout = 60000)
+	public void undoEndsAfterItWasLookedFor() {
+		write("Sun/alone.glsl", "float two;\n");
+		drawer.delete(key, project, path("Sun/alone.glsl"));
+		projects.change(key, store -> {
+			endUndo();
+			return new ProjectStore.Done(null);
+		}, done -> {
+		});
+		AlertDialog asked = awaitQuestion("alone.glsl");
+		assertEquals(text(R.string.nav_delete_no_undo), said(asked));
+		assertNotNull("deleted unasked", read("Sun/alone.glsl"));
+		press(asked, DialogInterface.BUTTON_NEGATIVE);
+		drain();
+		assertNotNull(read("Sun/alone.glsl"));
+
+		drawer.delete(key, project, path("Sun/alone.glsl"));
+		drain();
+		waited();
+		AlertDialog again = latest();
+		assertTrue(said(again).contains(text(R.string.nav_delete_no_undo)));
+		press(again, DialogInterface.BUTTON_POSITIVE);
+		awaitStored("Sun/alone.glsl", false);
+	}
+
+	// The question for a folder did not say so.
+	@Test(timeout = 60000)
+	public void undoEndsWhileAFolderIsAskedAbout() {
+		actions.delete(key, project, List.of(path("Sun")), "Sun", true);
+		AlertDialog first = awaitQuestion("Sun");
+		View delete = first.getButton(DialogInterface.BUTTON_POSITIVE);
+		until("who uses it", delete::isEnabled);
+		assertFalse(said(first).contains(text(R.string.nav_delete_no_undo)));
+		endUndo();
+		delete.performClick();
+		until("asked again", () -> latest() != first);
+		assertNotNull("deleted unasked", read("Sun/main.frag"));
+		assertEquals(text(R.string.nav_delete_no_undo), said(latest()));
+		press(latest(), DialogInterface.BUTTON_POSITIVE);
+		awaitStored("Sun/main.frag", false);
+	}
+
+	// What went before keeps its Undo, and only the rest is asked about.
+	@Test(timeout = 60000)
+	public void undoEndsBetweenTwoOfSeveral() {
+		write("Sun/a.glsl", "float a;\n");
+		write("Sun/b.glsl", "float b;\n");
+		actions.delete(key, project, List.of(path("Sun/a.glsl"),
+				path("Sun/b.glsl")), "", false);
+		AlertDialog first = latest();
+		View delete = first.getButton(DialogInterface.BUTTON_POSITIVE);
+		until("who uses them", delete::isEnabled);
+		delete.performClick();
+		Screens.untilJust("a went", () -> project.events(0).stream()
+				.anyMatch(event -> event.change() instanceof
+						OpenProject.Deleted));
+		endUndo();
+		AlertDialog asked = awaitQuestion("b.glsl");
+		assertNotNull("deleted unasked", read("Sun/b.glsl"));
+		awaitOffer();
+		press(asked, DialogInterface.BUTTON_NEGATIVE);
+		undo().performClick();
+		awaitStored("Sun/a.glsl", true);
+		assertNotNull(read("Sun/b.glsl"));
+	}
+
 	private void awaitOffer() {
 		ProjectHolds holds = ReflectionHelpers.getField(drawer, "holds");
 		until("Undo", () -> holds.offered() != null && undo() != null);

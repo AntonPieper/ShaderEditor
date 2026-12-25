@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
+import android.app.Activity;
 import android.content.Context;
 import android.text.TextUtils;
 
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.FileTexts;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
@@ -22,44 +24,63 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
  * Deletes files and folders through their project, which deletes no
  * unsaved text it was not asked to: when files there have some, they
  * are named in one question, and only a yes deletes them, with the text
- * they had when asked. Text typed meanwhile asks again. Call it on the
- * main thread, once the deletion itself is decided: confirmed, or of a
- * file that needs no question.
+ * they had when asked. Text typed meanwhile asks again. Nor does it delete
+ * what Undo cannot bring back unless the user was told: that is asked
+ * about once the others went. Call it on the main thread, once the deletion
+ * itself is decided: confirmed, or of a file that needs no question.
  */
 final class Deleting {
-	private Deleting() {
+	private final Context context;
+	private final ProjectHolds holds;
+	private final OpenProject project;
+	private final String name;
+	// The user was told that Undo may not bring them back.
+	private final boolean forGood;
+	private final Consumer<Map<ProjectPath, OpenProject.Moved>> done;
+	private final Map<ProjectPath, OpenProject.Moved> results =
+			new LinkedHashMap<>();
+	// Not deleted, as they would have no Undo.
+	private final List<ProjectPath> stayed = new ArrayList<>();
+
+	private Deleting(@NonNull Context context, @NonNull ProjectHolds holds,
+			@NonNull OpenProject project, @NonNull String name,
+			boolean forGood,
+			@NonNull Consumer<Map<ProjectPath, OpenProject.Moved>> done) {
+		this.context = context;
+		this.holds = holds;
+		this.project = project;
+		this.name = name;
+		this.forGood = forGood;
+		this.done = done;
 	}
 
 	/**
 	 * Delete what is at paths, called name; done gets what became of each,
-	 * and is not called when the user kept the unsaved text: all stays then.
+	 * and is not called when all stays as the user wants it to. forGood: the
+	 * user was told that Undo may not bring them back; else what it cannot
+	 * is asked about, and done is called for it once more.
 	 */
 	static void delete(@NonNull Context context, @NonNull ProjectHolds holds,
 			@NonNull OpenProject project, @NonNull List<ProjectPath> paths,
-			@NonNull String name,
+			@NonNull String name, boolean forGood,
 			@NonNull Consumer<Map<ProjectPath, OpenProject.Moved>> done) {
-		ask(context, holds, project, paths, name, Map.of(),
-				new LinkedHashMap<>(), done);
+		new Deleting(context, holds, project, name, forGood, done)
+				.ask(paths, Map.of());
 	}
 
 	// left: what is still to go; discard: the unsaved text that may.
-	private static void ask(@NonNull Context context,
-			@NonNull ProjectHolds holds, @NonNull OpenProject project,
-			@NonNull List<ProjectPath> left, @NonNull String name,
-			@NonNull Map<ProjectPath, Integer> discard,
-			@NonNull Map<ProjectPath, OpenProject.Moved> results,
-			@NonNull Consumer<Map<ProjectPath, OpenProject.Moved>> done) {
+	private void ask(@NonNull List<ProjectPath> left,
+			@NonNull Map<ProjectPath, Integer> discard) {
 		// The editor lets its project go with the file, before it answers.
 		holds.hold(project);
 		project.unsaved(left, unsaved -> {
 			if (discard.entrySet().containsAll(unsaved.texts().entrySet())) {
-				delete(context, holds, project, left, 0, name, discard,
-						results, done);
+				delete(left, 0, discard);
 				return;
 			}
 			holds.release(project);
-			question(context, project, unsaved, name, () -> ask(context, holds,
-					project, left, name, unsaved.texts(), results, done), () -> {
+			question(name, unsavedText(unsaved),
+					() -> ask(left, unsaved.texts()), () -> {
 						// Typed while the others went, which can come back.
 						if (!results.isEmpty()) {
 							done.accept(results);
@@ -68,35 +89,54 @@ final class Deleting {
 		});
 	}
 
-	private static void delete(@NonNull Context context,
-			@NonNull ProjectHolds holds, @NonNull OpenProject project,
-			@NonNull List<ProjectPath> paths, int i, @NonNull String name,
-			@NonNull Map<ProjectPath, Integer> discard,
-			@NonNull Map<ProjectPath, OpenProject.Moved> results,
-			@NonNull Consumer<Map<ProjectPath, OpenProject.Moved>> done) {
+	private void delete(@NonNull List<ProjectPath> paths, int i,
+			@NonNull Map<ProjectPath, Integer> discard) {
 		if (i == paths.size()) {
 			// Before the project may close: done may let its Undo go.
-			done.accept(results);
+			if (!results.isEmpty()) {
+				done.accept(results);
+			}
+			if (!stayed.isEmpty()) {
+				askForGood(discard);
+			}
 			holds.release(project);
 			return;
 		}
-		project.delete(paths.get(i), discard, moved -> {
+		ProjectPath path = paths.get(i);
+		FileTexts.Callback<OpenProject.Moved> next = moved -> {
 			if (moved instanceof OpenProject.Unsaved) {
 				holds.release(project);
-				ask(context, holds, project, paths.subList(i, paths.size()),
-						name, discard, results, done);
+				ask(paths.subList(i, paths.size()), discard);
 				return;
+			} else if (moved instanceof OpenProject.NoUndo) {
+				stayed.add(path);
+			} else {
+				results.put(path, moved);
 			}
-			results.put(paths.get(i), moved);
-			delete(context, holds, project, paths, i + 1, name, discard,
-					results, done);
-		});
+			delete(paths, i + 1, discard);
+		};
+		if (forGood) {
+			project.deleteForGood(path, discard, next);
+		} else {
+			project.delete(path, discard, next);
+		}
 	}
 
-	private static void question(@NonNull Context context,
-			@NonNull OpenProject project,
-			@NonNull OpenProject.Unsaved unsaved, @NonNull String name,
-			@NonNull Runnable yes, @NonNull Runnable no) {
+	// It could be undone when it was asked for, and not anymore.
+	private void askForGood(@NonNull Map<ProjectPath, Integer> discard) {
+		int count = stayed.size();
+		String called = results.isEmpty() ? name
+				: count == 1 ? stayed.get(0).getFileName()
+				: context.getResources().getQuantityString(
+						R.plurals.nav_items, count, count);
+		question(called, context.getString(R.string.nav_delete_no_undo),
+				() -> new Deleting(context, holds, project, called, true, done)
+						.ask(stayed, discard), () -> {
+				});
+	}
+
+	@NonNull
+	private String unsavedText(@NonNull OpenProject.Unsaved unsaved) {
 		List<String> names = new ArrayList<>();
 		for (ProjectPath file : unsaved.texts().keySet()) {
 			names.add(file.toString());
@@ -120,9 +160,19 @@ final class Deleting {
 					R.string.nav_delete_changed,
 					TextUtils.join(", ", changed));
 		}
+		return message;
+	}
+
+	private void question(@NonNull String called, @NonNull String message,
+			@NonNull Runnable yes, @NonNull Runnable no) {
+		if (context instanceof Activity screen && screen.isDestroyed()) {
+			// Nobody is there to ask.
+			no.run();
+			return;
+		}
 		new MaterialAlertDialogBuilder(context)
 				.setTitle(context.getString(R.string.delete_shader_title,
-						name))
+						called))
 				.setMessage(message)
 				.setPositiveButton(R.string.nav_delete, (d, which) -> yes.run())
 				.setNegativeButton(android.R.string.cancel,

@@ -236,6 +236,11 @@ public final class OpenProject {
 			implements Moved {
 	}
 
+	// Nothing was deleted: storage cannot set it aside now, so no Undo would
+	// bring it back. See deleteForGood.
+	public record NoUndo(ProjectPath path) implements Moved {
+	}
+
 	// After PARTIAL, look again, see refresh. taken is the name that stopped
 	// a rename of two files, else null.
 	public record Refused(ProjectStore.Refusal refusal, Said said,
@@ -2161,10 +2166,25 @@ public final class OpenProject {
 	 * stored files in the same task, or are set aside with them, and the documents are closed; one typed
 	 * in after the call stays, as unsaved text of a file that is not there.
 	 * Everyone else learns of a deletion through the listener and
-	 * {@link #events}.
+	 * {@link #events}. Where it cannot be set aside nothing is deleted either
+	 * and done gets {@link NoUndo}.
 	 */
 	public void delete(ProjectPath path, Map<ProjectPath, Integer> discard,
 			Callback<Moved> done) {
+		delete(path, discard, false, done);
+	}
+
+	/**
+	 * As {@link #delete}, once the user was told that Undo may not bring it
+	 * back: what cannot be set aside goes all the same.
+	 */
+	public void deleteForGood(ProjectPath path,
+			Map<ProjectPath, Integer> discard, Callback<Moved> done) {
+		delete(path, discard, true, done);
+	}
+
+	private void delete(ProjectPath path, Map<ProjectPath, Integer> discard,
+			boolean forGood, Callback<Moved> done) {
 		Journal.Move move = new Journal.Move(path, null);
 		Refused refused = refusal(move);
 		if (refused != null) {
@@ -2196,8 +2216,14 @@ public final class OpenProject {
 					? shown : null;
 			ProjectPath ran = shows != null || running != null &&
 					move.touches(running) ? running : null;
-			texts.delete(path, deletion -> {
-				if (deletion.change() instanceof ProjectStore.Refused failed) {
+			texts.delete(path, forGood, deletion -> {
+				if (deletion.change() == null) {
+					for (FileRecord record : held.keySet()) {
+						record.discard(false);
+					}
+					release(held, null);
+					done.done(new NoUndo(path));
+				} else if (deletion.change() instanceof ProjectStore.Refused failed) {
 					for (FileRecord record : held.keySet()) {
 						record.discard(false);
 					}
