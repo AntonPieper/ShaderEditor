@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -585,6 +586,221 @@ public class OverviewPageTest {
 		list();
 		assertEquals(row, first());
 		assertEquals(top, rows().getChildAt(0).getTop());
+	}
+
+	// The shader opened last is deep in the list, and above it, too.
+	@Test
+	public void afterAStartBothWaysLeadToWhereTheListBegins()
+			throws IOException {
+		start(200);
+		open("s99.frag");
+		for (boolean pulled : new boolean[]{false, true}) {
+			again();
+			if (pulled) {
+				openShader();
+				swipe(dp(800), dp(600), 4, true);
+			} else {
+				list();
+			}
+			assertAtList("pulled " + pulled);
+			assertEquals(state(), rest(), page().scrolled());
+			// Left somewhere, it is there again, however it was reached.
+			rows().scrollBy(0, dp(1500));
+			settle();
+			int row = first();
+			int top = rows().getChildAt(0).getTop();
+			view(R.id.bar_code).performClick();
+			settle();
+			list();
+			assertEquals(row, first());
+			assertEquals(top, rows().getChildAt(0).getTop());
+		}
+	}
+
+	@Test
+	public void afterAStartTheDrawerBeginsAtItsTop() throws IOException {
+		start(200);
+		open("s99.frag");
+		turn(true);
+		again();
+		list();
+		assertEquals(0, rows().computeVerticalScrollOffset());
+	}
+
+	private void again() {
+		screen.pause().stop().destroy();
+		screen = screens.build(MainActivity.class).setup();
+		Screens.awaitFirstFile(screen);
+		insets(48, 0);
+		settle();
+	}
+
+	@Test
+	public void theListKeepsItsPlaceOverTheName() throws IOException {
+		start(200);
+		listTop();
+		rows().scrollBy(0, dp(1500));
+		settle();
+		int row = first();
+		int top = rows().getChildAt(0).getTop();
+		openShader();
+		assertAtShader();
+		list();
+		assertAtList("from the shader");
+		assertEquals(row, first());
+		assertEquals(top, rows().getChildAt(0).getTop());
+		// In the list it goes to its beginning, and out of it too.
+		list();
+		assertEquals(state(), rest(), page().scrolled());
+		rows().scrollBy(0, dp(60));
+		settle();
+		swipe(dp(200), dp(700), 12, false);
+		swipe(dp(300), dp(700), 12, true);
+		assertAtShader();
+		list();
+		assertEquals(state(), rest(), page().scrolled());
+	}
+
+	// A turn is no start.
+	@Test
+	public void anotherFileIsGoneToAfterATurn() throws IOException {
+		start(200);
+		list();
+		view(R.id.bar_code).performClick();
+		settle();
+		turn(true);
+		turn(false);
+		open("s99.frag");
+		list();
+		assertTrue(state() + rowsOnScreen(), rowsOnScreen().stream()
+				.anyMatch(key -> key.contains("s99.frag")));
+	}
+
+	@Test
+	public void aPlaceSeenOverTheNameIsKeptOverCode() throws IOException {
+		start(200);
+		listTop();
+		rows().scrollBy(0, dp(1500));
+		settle();
+		view(R.id.bar_code).performClick();
+		settle();
+		open("s99.frag");
+		openShader();
+		list();
+		int row = first();
+		view(R.id.bar_code).performClick();
+		settle();
+		list();
+		assertEquals(row, first());
+	}
+
+	@Test
+	public void toldAgainItGoesToItsBeginningWithoutAnimations()
+			throws IOException {
+		start(200);
+		Settings.Global.putFloat(screen.get().getContentResolver(),
+				Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+		list();
+		rows().scrollBy(0, dp(1500));
+		settle();
+		list();
+		assertEquals(state(), rest(), page().scrolled());
+	}
+
+	// At the shader the folder is what leads back to the list.
+	@Test
+	public void theListKeepsItsPlaceOverTheNameAndTheFolder()
+			throws IOException {
+		start(200);
+		for (boolean sideways : new boolean[]{false, true}) {
+			turn(sideways);
+			list();
+			rows().scrollToPosition(rows().getAdapter().getItemCount() / 2);
+			settle();
+			int row = first();
+			int top = rows().getChildAt(0).getTop();
+			assertTrue(row > 5);
+			if (sideways) {
+				frame().shaders().close();
+				settle();
+			}
+			openShader();
+			for (int id : new int[]{R.id.sheet_folder, R.id.sheet_all}) {
+				boolean all = id == R.id.sheet_all;
+				if (all && sideways) {
+					continue;
+				}
+				view(id).performClick();
+				settle();
+				assertEquals(!all, browser().isTop());
+				if (!all) {
+					// The drawer brings the row that gets the keys whole
+					// into sight.
+					assertNotNull("sideways " + sideways, rows()
+							.getLayoutManager().findViewByPosition(row));
+					if (!sideways) {
+						assertEquals(row, first());
+						assertEquals(top, rows().getChildAt(0).getTop());
+						view(R.id.bar_code).performClick();
+						settle();
+						list();
+						assertEquals(row, first());
+						openShader();
+					}
+				}
+			}
+			if (!sideways) {
+				// From another level it goes there.
+				openShader();
+				view(R.id.sheet_folder).performClick();
+				settle();
+				assertTrue(browser().isTop());
+				view(R.id.bar_code).performClick();
+				settle();
+			}
+		}
+	}
+
+	// Android scrolls a row up to have room for a menu under it.
+	@Test
+	public void aMenuDoesNotMoveTheList() throws IOException {
+		start(60);
+		menusLeaveTheListAlone();
+	}
+
+	@Test
+	public void aMenuDoesNotMoveTheDrawersList() throws IOException {
+		start(60);
+		turn(true);
+		menusLeaveTheListAlone();
+	}
+
+	private void menusLeaveTheListAlone() {
+		list();
+		int offset = rows().computeVerticalScrollOffset();
+		int row = first();
+		int top = rows().getChildAt(0).getTop();
+		boolean shown = false;
+		for (int i = 0; i < rows().getChildCount(); ++i) {
+			View tile = rows().getChildAt(i);
+			if (!tile.isLongClickable()) {
+				continue;
+			}
+			tile.performLongClick();
+			settle();
+			var menu = Shadows.shadowOf(RuntimeEnvironment
+					.getApplication()).getLatestPopupWindow();
+			shown |= menu != null && menu.isShowing();
+			assertEquals("row " + i, offset,
+					rows().computeVerticalScrollOffset());
+			assertEquals(row, first());
+			assertEquals(top, rows().getChildAt(0).getTop());
+			if (menu != null) {
+				menu.dismiss();
+			}
+			settle();
+		}
+		assertTrue("a menu", shown);
 	}
 
 	@Test
