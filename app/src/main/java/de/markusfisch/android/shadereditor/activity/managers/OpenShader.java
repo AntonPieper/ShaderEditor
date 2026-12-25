@@ -226,9 +226,7 @@ public final class OpenShader implements SheetContent.Subject {
 			}
 		}
 		if (offers(OpenItem.Action.DELETE)) {
-			add(groups, List.of(new Act(activity.getString(
-					R.string.nav_delete), R.drawable.ic_delete, null, true,
-					actions::delete)));
+			add(groups, List.of(Act.delete(activity, actions::delete)));
 		}
 		return groups;
 	}
@@ -248,14 +246,11 @@ public final class OpenShader implements SheetContent.Subject {
 		// its folder can be changed.
 		boolean own = file != null && offers(OpenItem.Action.DELETE);
 		if (own) {
-			acts.add(new Act(activity.getString(R.string.nav_rename),
-					R.drawable.ic_edit,
-					() -> drawer.rename(key(file), file.getProject(),
-							file.getPath())));
+			acts.add(Act.rename(activity, () -> drawer.rename(key(file),
+					file.getProject(), file.getPath())));
 		}
 		if (offers(OpenItem.Action.SAVE_COPY)) {
-			acts.add(new Act(activity.getString(R.string.duplicate_shader),
-					R.drawable.ic_content_copy, actions::copy));
+			acts.add(Act.saveCopy(activity, actions::copy));
 		}
 		if (canDescribe() && file != null) {
 			Description about = describing.about();
@@ -266,14 +261,11 @@ public final class OpenShader implements SheetContent.Subject {
 							file.getPath().getFileName())));
 		}
 		if (own) {
-			acts.add(new Act(activity.getString(R.string.nav_move),
-					R.drawable.ic_file_move, in(), false,
-					() -> drawer.move(key(file), file.getProject(),
-							file.getPath())));
+			acts.add(Act.move(activity, in(), () -> drawer.move(key(file),
+					file.getProject(), file.getPath())));
 		}
 		if (offers(OpenItem.Action.RUN_THIS_FILE)) {
-			acts.add(new Act(activity.getString(R.string.nav_run_this_file),
-					R.drawable.ic_play_arrow,
+			acts.add(Act.runThisFile(activity,
 					() -> screen.open().runThisFile()));
 		}
 		return acts;

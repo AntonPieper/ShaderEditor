@@ -151,6 +151,7 @@ public final class BarFrame implements Frame {
 		fullScreen = new FullScreen(activity, editorFragment, foot,
 				this::fullScreenChanged, () -> toggleAdjust.run());
 		foot.setFullScreen(fullScreen);
+		extraKeysManager.setName(sheet.bar().findViewById(R.id.bar_names));
 		codeSwitch.setOnClickListener(v -> tapCode());
 		keysSwitch = activity.findViewById(R.id.tool_code_switch);
 		keysSwitch.setOnClickListener(v -> tapCode());
@@ -205,6 +206,11 @@ public final class BarFrame implements Frame {
 		if (sheet.isOpen()) {
 			readDescription();
 		}
+	}
+
+	@Override
+	public void openedChanged() {
+		sheet.atRest(() -> sheet.content().readSeen(sheet::atRest));
 	}
 
 	@Override

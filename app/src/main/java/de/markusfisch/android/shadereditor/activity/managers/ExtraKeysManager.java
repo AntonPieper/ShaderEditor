@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
@@ -300,6 +301,7 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 			observer.removeOnGlobalFocusChangeListener(this);
 		}
 		tools.closeList();
+		files.dismissMenu();
 	}
 
 	/**
@@ -567,6 +569,16 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		// The editor may have come to show its code since the last asked.
 		setVisible(ShaderEditorApp.preferences.showExtraKeys());
 		showKeys();
+	}
+
+	/** Take the name in the bar, held for a file that has no row. */
+	void setName(@NonNull View name) {
+		files.setName(name);
+	}
+
+	/** The Menu key, for the open file; whether it was taken. */
+	public boolean fileMenuKey(@NonNull KeyEvent event) {
+		return files.menuKey(event);
 	}
 
 	/** Lead back to the shader called name, or nowhere for null. */

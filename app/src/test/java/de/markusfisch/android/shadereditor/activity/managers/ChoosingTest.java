@@ -8,7 +8,6 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.DialogInterface;
 import android.os.Bundle;
-import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -35,7 +34,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -239,12 +237,15 @@ public class ChoosingTest extends DrawerOnScreen {
 				undo() != null);
 		work();
 		assertFalse(isChoosing());
-		// A changed line is written a while after it changed, by a clock that
-		// stands in a test. The wait may begin only once a thread answered:
-		// the clock goes on at every look.
+		// A changed line is written after a pause in typing, by timers whose
+		// number depends on when each change came. The save they end in is
+		// asked for here; each one answers, so the wait goes on.
+		OpenProject project = ReflectionHelpers.<ProjectFile>getField(
+				ReflectionHelpers.getField(screen, "screen"), "open")
+				.getProject();
 		Screens.until("the line is written", () -> {
-			Shadows.shadowOf(Looper.getMainLooper())
-					.idleFor(Duration.ofSeconds(5));
+			project.save(false, outcomes -> {
+			});
 			try {
 				return text("Target/uses.frag").contains("\"noise.glsl\"");
 			} catch (IOException e) {

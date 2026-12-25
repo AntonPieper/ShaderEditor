@@ -425,6 +425,9 @@ public class MainActivity extends AppCompatActivity {
 				screen.toFileBefore()) ||
 				escape && screen.closeAdjust() ||
 				escape && !screen.isTuning() && closeTopmost() ||
+				event.getKeyCode() == KeyEvent.KEYCODE_MENU &&
+						frame.isCodeInFront() &&
+						extraKeysManager.fileMenuKey(event) ||
 				super.dispatchKeyEvent(event);
 	}
 

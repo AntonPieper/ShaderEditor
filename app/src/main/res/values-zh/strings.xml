@@ -486,6 +486,7 @@
 	<string name="nav_cannot_change_folder">无法在此文件夹中创建内容</string>
 	<string name="nav_run_this_file">运行此文件</string>
 	<string name="nav_new_file_here">在此新建文件</string>
+	<string name="nav_file_created">已创建 %1$s</string>
 	<string name="nav_delete_folder">其中的所有内容也会被删除。</string>
 	<string name="nav_delete_no_undo">此操作无法撤销。</string>
 	<string name="nav_used_by">正在运行的 %s 使用此文件。</string>

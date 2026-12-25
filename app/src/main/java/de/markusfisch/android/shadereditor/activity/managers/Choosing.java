@@ -10,6 +10,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.util.Consumer;
+import androidx.core.util.Supplier;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -390,7 +391,8 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 	}
 
 	private static boolean isManifest(@NonNull String path) {
-		return path.equals(ProjectManifest.FILE.toString());
+		return ProjectPath.of(path).getFileName().equals(
+				ProjectManifest.FILE.toString());
 	}
 
 	// Asks storage about those not known yet, each folder once.
@@ -446,8 +448,14 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		boolean write = store.offers(in).create();
 		// One that cannot be read now is not gone.
 		return new Can(names == null || names.contains(path.getFileName()),
-				write, write && !isManifest(path.toString()) &&
-						store.offers(path).move());
+				write, movable(write, path, () -> store.offers(path)));
+	}
+
+	// Whether a file of a folder that takes changes can be moved; the
+	// manifest stays with its folder. Storage is asked only then.
+	static boolean movable(boolean write, @NonNull ProjectPath path,
+			@NonNull Supplier<ProjectStore.Offers> offers) {
+		return write && !isManifest(path.toString()) && offers.get().move();
 	}
 
 	private void dropGone(@NonNull String key,
@@ -619,25 +627,12 @@ final class Choosing implements NavigationAdapter.Choice, SheetContent.Choice {
 		if (one == null) {
 			return;
 		}
-		with((key, project) -> {
-			List<String> names = new ArrayList<>();
-			projects.change(key, store -> {
-				String folder = one.at().getFolder();
-				if (store.list(folder.isEmpty() ? null
-						: ProjectPath.of(folder))
-						instanceof ProjectStore.Entries listed) {
-					for (ProjectStore.Entry entry : listed.entries()) {
-						names.add(entry.name());
-					}
-				}
-				return new ProjectStore.Done(null);
-			}, done -> {
-				if (one.equals(chosen.one()) && !activity.isDestroyed()) {
-					actions.rename(key, project, one.at(), names,
-							one.folder() ? called(one) : null);
-				}
-			});
-		});
+		with((key, project) -> actions.namesBeside(key, one.at(), names -> {
+			if (one.equals(chosen.one()) && !activity.isDestroyed()) {
+				actions.rename(key, project, one.at(), names,
+						one.folder() ? called(one) : null);
+			}
+		}));
 	}
 
 	// A folder may be called as the shader in it: then with its own name.
