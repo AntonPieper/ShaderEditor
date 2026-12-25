@@ -266,6 +266,8 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			}
 		});
 		setShowLineNumbers(ShaderEditorApp.preferences.showLineNumbers());
+		// Before the text: what it shows is made for them from here on.
+		editor.applySettings(ShaderEditorApp.preferences);
 		DraftHolder holder = getDraftHolder();
 		boolean inMemory = state != null &&
 				holder.key != null &&
@@ -834,14 +836,14 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 				editor.applyFix(error, index);
 	}
 
-	// Whether error is of the text the editor shows, whose lines it
-	// marks.
 	/** A second tap on the bar's line, see CodeView.closeRow. */
 	public boolean closeRowOf(@NonNull ProjectDiagnostic problem) {
 		return isCodeVisible() && isOfTextShown(problem) &&
 				editor.getView().closeRow(problem.line() - 1);
 	}
 
+	// Whether error is of the text the editor shows, whose lines it
+	// marks.
 	private boolean isOfTextShown(@NonNull ProjectDiagnostic error) {
 		return errorsFile == null || errorsFile.equals(error.file());
 	}
@@ -906,13 +908,18 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 	}
 
 	public void setText(String text) {
+		setText(new Document(Text.of(text == null ? "" : text)));
+	}
+
+	/** Show text as a shader of the database, once prepare has made it. */
+	public void setText(@NonNull Document text) {
 		if (editor == null) {
-			pendingText = text;
+			pendingText = text.text().toString();
 			pendingDocument = null;
 			return;
 		}
 		clearError();
-		editor.setText(text == null ? "" : text);
+		editor.setText(text);
 	}
 
 	/**
@@ -936,6 +943,21 @@ public class EditorFragment extends Fragment implements ErrorListModal.Host,
 			return;
 		}
 		editor.showDocument(document, syntax, scope, scroll, shaderToy);
+	}
+
+	/**
+	 * Run shown, which shows document, once what is seen of it first is made;
+	 * at once where nothing is to be made. The text before stays until then,
+	 * and shown always runs, also after others that were asked for later.
+	 * line is where a jump goes to in it, or -1.
+	 */
+	public void prepare(@NonNull Document document, @NonNull Syntax syntax,
+			@Nullable int[] scroll, int line, @NonNull Runnable shown) {
+		if (editor == null) {
+			shown.run();
+		} else {
+			editor.prepare(document, syntax, scroll, line, shown);
+		}
 	}
 
 	/**

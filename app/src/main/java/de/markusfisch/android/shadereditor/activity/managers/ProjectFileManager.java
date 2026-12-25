@@ -309,25 +309,48 @@ public final class ProjectFileManager {
 		if (project.document(path) == null) {
 			return false;
 		}
-		// Showing may drop the file left from memory.
-		keepPlace();
-		Document document = project.show(path);
-		++asked;
+		int ask = ++asked;
 		line = 0;
 		arrived();
 		// show() lets go of the file left, which is of the same project.
 		holds.hold(project);
-		show(key, project, path, document, single, tapped, quality);
-		// Another app may have written it: read again behind the text shown,
-		// as every opening does. What is found shows as changes do.
-		ProjectFile shown = file;
-		int revision = document.revision();
-		project.load(path, ProjectStore.UNKNOWN, problem -> {
-			if (file == shown && document.revision() != revision) {
-				run();
+		prepare(project, path, () -> {
+			if (ask != asked || destroyed || project.document(path) == null) {
+				holds.release(project);
+				return;
 			}
+			// Showing may drop the file left from memory.
+			keepPlace();
+			Document document = project.show(path);
+			show(key, project, path, document, single, tapped, quality);
+			// Another app may have written it: read again behind the text
+			// shown, as every opening does. What is found shows as changes do.
+			ProjectFile shown = file;
+			int revision = document.revision();
+			project.load(path, ProjectStore.UNKNOWN, problem -> {
+				if (file == shown && document.revision() != revision) {
+					run();
+				}
+			});
 		});
 		return true;
+	}
+
+	// Runs then once what the editor shows of path first is made, at the line
+	// a jump goes to: the file shown stays until then.
+	private void prepare(@NonNull OpenProject project,
+			@NonNull ProjectPath path, @NonNull Runnable then) {
+		Document document = project.document(path);
+		if (document == null) {
+			then.run();
+		} else {
+			Runnable kept = project.keep(path);
+			editor.prepare(document, project.syntax(path),
+					project.scroll(path), line - 1, () -> {
+						then.run();
+						kept.run();
+					});
+		}
 	}
 
 	// The library, whose root files are shaders, is known. A screen made
@@ -429,32 +452,40 @@ public final class ProjectFileManager {
 				holds.release(project);
 				return;
 			}
-			project.load(path, ProjectStore.UNKNOWN, problem -> {
-				boolean asks = problem == null && ask == asked && !destroyed;
-				if (asks) {
-					// Showing may drop the file left from memory.
-					keepPlace();
-				}
-				Document document = asks ? project.show(path) : null;
-				if (document == null) {
-					holds.release(project);
-					failed(ask, path, problem, failed);
-					// A file tapped that cannot be opened may be gone: its folder is listed
-					// as storage has it now.
-					if (tapped && problem != null) {
-						listener.onMoved(key);
-						if (ask == asked && !destroyed) {
-							listener.onOpenFailed(key, path);
-						}
-					}
-					return;
-				}
-				if (made != null) {
-					made.run();
-				}
-				show(key, project, path, document, single, tapped, quality);
-			});
+			project.load(path, ProjectStore.UNKNOWN, problem ->
+					prepare(project, path, () -> loaded(key, project, path,
+							single, tapped, quality, made, failed, ask,
+							problem)));
 		});
+	}
+
+	private void loaded(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, boolean single, boolean tapped,
+			float quality, @Nullable Runnable made, @Nullable Runnable failed,
+			int ask, @Nullable String problem) {
+		boolean asks = problem == null && ask == asked && !destroyed;
+		if (asks) {
+			// Showing may drop the file left from memory.
+			keepPlace();
+		}
+		Document document = asks ? project.show(path) : null;
+		if (document == null) {
+			holds.release(project);
+			failed(ask, path, problem, failed);
+			// A file tapped that cannot be opened may be gone: its folder is
+			// listed as storage has it now.
+			if (tapped && problem != null) {
+				listener.onMoved(key);
+				if (ask == asked && !destroyed) {
+					listener.onOpenFailed(key, path);
+				}
+			}
+			return;
+		}
+		if (made != null) {
+			made.run();
+		}
+		show(key, project, path, document, single, tapped, quality);
 	}
 
 	private void noteOpen() {

@@ -564,6 +564,13 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		int head = forward ? segment.end() : segment.start();
 		view.selectForAccessibility(extend ? selection.anchor() : head, head,
 				false);
+		int moved = document.selection().head();
+		if (moved != head) {
+			// Over a page: what it is of is said, too.
+			segment = new AccessibleText.Segment(
+					Math.min(selection.head(), moved),
+					Math.max(selection.head(), moved));
+		}
 		sendTraversed(text, segment, action, granularity);
 		return true;
 	}

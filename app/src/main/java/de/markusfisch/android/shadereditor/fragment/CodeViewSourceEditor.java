@@ -462,8 +462,8 @@ final class CodeViewSourceEditor {
 	}
 
 	/** Show text in place of the old one, without history and errors. */
-	public void setText(@NonNull String text) {
-		show(new Document(Text.of(text)), GLSL);
+	public void setText(@NonNull Document text) {
+		show(text, GLSL);
 		view.setVersion(scope.version());
 		convert = true;
 		inserted.add(document.text());
@@ -507,6 +507,12 @@ final class CodeViewSourceEditor {
 		} else {
 			view.bringCaretIntoView();
 		}
+	}
+
+	/** Run shown once what showDocument will show is made: CodeView.prepare. */
+	public void prepare(@NonNull Document document, @NonNull Syntax syntax,
+			@Nullable int[] scroll, int line, @NonNull Runnable shown) {
+		view.prepare(document, syntax, scroll, line, shown);
 	}
 
 	// What is in the document now is as it was written; only what is
