@@ -99,6 +99,10 @@ public final class ProjectFileManager {
 		// A file was opened, rather than followed to a new name.
 		void onOpened();
 
+		/** What runs is about to be built. */
+		default void onBuilds() {
+		}
+
 		// The file in the editor was deleted, or the one open before the screen
 		// was made again is gone: show something else.
 		void onGone();
@@ -612,6 +616,7 @@ public final class ProjectFileManager {
 		builtEntry = project.running();
 		setPicture(builtEntry != null
 				? holds.picture(project, builtEntry) : null);
+		listener.onBuilds();
 		// The file tapped may be what runs next.
 		if (deciding == null) {
 			holds.trim(picture);

@@ -2307,6 +2307,17 @@ public final class LibraryScreen implements ShaderScreen {
 	@Contract(" -> new")
 	private ProjectFileManager.Listener createProjectFileListener() {
 		return new ProjectFileManager.Listener() {
+			// What the engine said of another shader is not of this one,
+			// which may take seconds to build.
+			@Override
+			public void onBuilds() {
+				if (files.picture() != warned) {
+					shaderViewListener.onOtherShader();
+					passes.setProblems(List.of());
+					frame.setProblems(List.of());
+				}
+			}
+
 			@Override
 			public void onStands() {
 				readLateWarnings();
