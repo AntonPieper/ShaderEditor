@@ -1652,6 +1652,8 @@ public class OverviewPageTest {
 		keep("s0.frag", 5);
 		keep("s1.frag", 6);
 		keep("s2.frag", 7);
+		// Known to run, as s1 is, it does as soon as it is opened.
+		open("s2.frag");
 		for (int i : new int[]{1, 2}) {
 			open("s0.frag");
 			assertEquals(5, pictureWidth());
@@ -1678,6 +1680,31 @@ public class OverviewPageTest {
 			settle();
 			assertEquals("s" + i, 5 + i, pictureWidth());
 		}
+	}
+
+	// Tapped for the first time and renamed before it is known to run: its
+	// picture is looked for under the new name before the kept ones follow.
+	@Test
+	public void aShaderRenamedBeforeItRunsHasItsPicture()
+			throws IOException {
+		start(3);
+		keep("s0.frag", 5);
+		keep("s2.frag", 7);
+		open("s0.frag");
+		openFiles().open(openFiles().key(), ProjectPath.of("s2.frag"), false);
+		Screens.untilJust("shown", () -> ProjectPath.of("s2.frag").equals(
+				openFiles().file().getPath()));
+		assertEquals(ProjectPath.of("s0.frag"),
+				openFiles().file().getProject().running());
+		var follows = new CountDownLatch(1);
+		try {
+			rename("s2.frag", "renamed.frag", follows);
+			readPictures();
+		} finally {
+			follows.countDown();
+		}
+		settle();
+		assertEquals(7, pictureWidth());
 	}
 
 	@Test
@@ -1751,6 +1778,9 @@ public class OverviewPageTest {
 		});
 		project.rename(ProjectPath.of(from), ProjectPath.of(to), done -> {
 		});
+		// The answer to it is there with those to what was asked before.
+		Screens.finish(ReflectionHelpers.getStaticField(Projects.class,
+				"QUEUE"));
 		Screens.until("renamed", () -> openFiles().file().getPath().equals(
 				ProjectPath.of(to)));
 	}
