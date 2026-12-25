@@ -339,6 +339,8 @@ public class TypingRowTest {
 	public void theThingsOfTheListOpenBelowTheRow() throws Exception {
 		start();
 		type("s");
+		// In a function there is one more, once the text is read.
+		caret(0);
 		view(R.id.tool_more).performClick();
 		settle();
 		PopupWindow list = list();
