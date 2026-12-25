@@ -40,7 +40,7 @@ public final class AppTextures {
 	 * nothing is placed.
 	 */
 	public record Brought(@Nullable String text, @Nullable String name,
-			@Nullable String problem) {
+			@Nullable Said problem) {
 	}
 
 	/** The image of a texture of the app as stored, null for none. */
@@ -48,7 +48,7 @@ public final class AppTextures {
 		byte[] of(long id);
 	}
 
-	record Placed(ProjectPath path, String problem) {
+	record Placed(ProjectPath path, Said problem) {
 	}
 
 	private static final String BACKBUFFER = "uniform sampler2D backbuffer;";
@@ -98,8 +98,8 @@ public final class AppTextures {
 			if (!(read instanceof Content picture)) {
 				return new Brought(null, file.name(),
 						read instanceof Failed failed
-								? failed.reason()
-								: "it is not there");
+								? failed.said()
+								: Said.of(Said.Kind.IS_GONE));
 			}
 			Placed placed = place(target, FOLDER.toString(),
 					file.path().getFileName(), picture.bytes());
@@ -170,7 +170,7 @@ public final class AppTextures {
 		List<String> taken = new ArrayList<>();
 		ProjectStore.Listing listing = target.list(in);
 		if (listing instanceof Unlisted unlisted) {
-			return new Placed(null, unlisted.reason());
+			return new Placed(null, unlisted.said());
 		} else if (listing instanceof Entries entries) {
 			for (Entry entry : entries.entries()) {
 				taken.add(entry.name());
@@ -190,11 +190,11 @@ public final class AppTextures {
 			} else if (read instanceof Failed failed && free) {
 				// A name the listing does not hold that cannot be read:
 				// no other will do better.
-				return new Placed(null, failed.reason());
+				return new Placed(null, failed.said());
 			} else if (read == null && free) {
 				ProjectStore.Change made = target.write(path, bytes, null);
 				return made instanceof Refused refused
-						? new Placed(null, refused.reason())
+						? new Placed(null, refused.said())
 						: new Placed(path, null);
 			}
 		}

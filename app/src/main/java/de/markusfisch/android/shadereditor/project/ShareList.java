@@ -45,7 +45,7 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 	 * @param problem why it, a manifest, is not valid, or null
 	 */
 	public record Line(String name, List<String> files, boolean folder,
-			long bytes, String problem) {
+			long bytes, Said problem) {
 		/** How many files, without the empty folders. */
 		public int count() {
 			int count = 0;
@@ -95,8 +95,10 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 		}
 		ProjectStore.Listing listing = walk.list(folder);
 		if (!(listing instanceof ProjectStore.Entries entries)) {
-			throw new IOException(listing instanceof ProjectStore.Unlisted not
-					? not.reason() : "the folder is gone");
+			throw new StoreProblem(ProjectStore.Refusal.FAILED,
+					listing instanceof ProjectStore.Unlisted not
+							? not.said()
+							: Said.of(Said.Kind.FOLDER_GONE));
 		}
 		Set<String> taken = new HashSet<>(needed.files().keySet());
 		taken.addAll(needed.missing());
@@ -270,20 +272,23 @@ public record ShareList(ProjectStore files, String folder, Sharing needed,
 		return lines;
 	}
 
-	private static String problem(String path, ProjectStore files) {
+	private static Said problem(String path, ProjectStore files) {
 		return Sharing.isManifest(path) &&
 				files.read(ProjectPath.of(path))
 						instanceof ProjectFiles.Content content
 				? problem(content.bytes()) : null;
 	}
 
-	private static String problem(byte[] manifest) {
+	private static Said problem(byte[] manifest) {
 		String text = SourceText.decode(manifest);
 		if (text == null) {
-			return ProjectManifest.FILE + " is not UTF-8 text";
+			return Said.of(Said.Kind.NOT_UTF8,
+					ProjectManifest.FILE.toString());
 		}
 		ProjectDiagnostic problem = ProjectManifest.parse(text).diagnostic();
-		return problem != null ? problem.message() : null;
+		return problem == null ? null
+				: problem.said() != null ? problem.said()
+				: Said.reason(problem.message());
 	}
 
 	/**

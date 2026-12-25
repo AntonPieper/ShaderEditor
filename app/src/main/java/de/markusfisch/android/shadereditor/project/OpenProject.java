@@ -388,6 +388,8 @@ public final class OpenProject {
 	// runs alone; a result asked for before is stale.
 	// Read on the worker too, by a reading that stops once it moved on.
 	private volatile int generation;
+	// Those of them that changed only what runs.
+	private int reruns;
 	// -1 before the first.
 	private int diagnosed = -1;
 	private int choice;
@@ -469,7 +471,7 @@ public final class OpenProject {
 			store = new ProjectStore() {
 				@Override
 				public Read read(ProjectPath path) {
-					return new Failed(problem.english());
+					return new Failed(problem);
 				}
 
 				@Override
@@ -1814,7 +1816,7 @@ public final class OpenProject {
 				Read read = manifest != null ? new Content(manifest, "")
 						: current.readAlone(path);
 				if (!(read instanceof Content content)) {
-					return Said.reason(CapturedFiles.problem(path, read));
+					return CapturedFiles.said(path, read);
 				}
 				change = destination.write(to, content.bytes(), null);
 			}
@@ -1848,7 +1850,7 @@ public final class OpenProject {
 
 	public interface Shared {
 		// Null with a problem.
-		void done(Sharing sharing, String problem);
+		void done(Sharing sharing, Said problem);
 	}
 
 	/**
@@ -1869,24 +1871,24 @@ public final class OpenProject {
 		ProjectStore current = new Edited(texts, journaled(), true, store);
 		anyWorker.execute(() -> {
 			Sharing sharing = null;
-			String problem = null;
+			Said problem = null;
 			try {
 				sharing = Sharing.of(current, entry, path, builtins);
 				sharing = sharing.with(numbers.of(current, sharing.entry()));
 			} catch (IOException e) {
-				problem = e.getMessage();
+				problem = StoreProblem.said(e);
 			} catch (OutOfMemoryError e) {
-				problem = Projects.NO_MEMORY;
+				problem = Said.of(Said.Kind.OUT_OF_MEMORY);
 			}
 			Sharing shared = sharing;
-			String reason = problem;
+			Said reason = problem;
 			anyMain.execute(() -> done.done(shared, reason));
 		});
 	}
 
 	public interface Listed {
 		// Null with a problem.
-		void done(ShareList list, String problem);
+		void done(ShareList list, Said problem);
 	}
 
 	/**
@@ -1919,19 +1921,19 @@ public final class OpenProject {
 		Set<ProjectPath> journaled = journaled();
 		anyWorker.execute(() -> {
 			ShareList list = null;
-			String problem = null;
+			Said problem = null;
 			try {
 				Set<ProjectPath> edited = new HashSet<>(texts.keySet());
 				edited.addAll(journaled);
 				list = lists.of(new Edited(texts, journaled, true, store),
 						edited);
 			} catch (IOException e) {
-				problem = e.getMessage();
+				problem = StoreProblem.said(e);
 			} catch (OutOfMemoryError e) {
-				problem = Projects.NO_MEMORY;
+				problem = Said.of(Said.Kind.OUT_OF_MEMORY);
 			}
 			ShareList listed = list;
-			String reason = problem;
+			Said reason = problem;
 			anyMain.execute(() -> done.done(listed, reason));
 		});
 	}
@@ -2473,6 +2475,7 @@ public final class OpenProject {
 		running = chosen = path;
 		++choice;
 		++generation;
+		++reruns;
 		changed();
 		persist();
 		reading.run();
@@ -2586,11 +2589,13 @@ public final class OpenProject {
 	 * this file would read it. Read off the main thread from the texts as
 	 * they are now, also where they cannot be put together. done gets null
 	 * when nothing can be read, and is not called when a text changes
-	 * before the answer: an answer is never of an older text.
+	 * before the answer: an answer is never of an older text. That another
+	 * file runs by then changes no text.
 	 */
 	public void definition(Builtins builtins, ProjectPath path, int line,
 			int column, Callback<BuiltTrees.Definition> done) {
 		int generation = this.generation;
+		int reruns = this.reruns;
 		ProjectPath entry = running;
 		Edited edited = new Edited(snapshot(), journaled()).running();
 		worker.execute(orElse(() -> {
@@ -2602,7 +2607,9 @@ public final class OpenProject {
 			BuiltTrees.Definition definition = read.programs.isEmpty()
 					? null : read.definition(path, line, column);
 			main.execute(() -> {
-				if (generation == this.generation) {
+				// A file just opened starts to run once that is known,
+				// which must not lose a tap made before.
+				if (this.generation - generation == this.reruns - reruns) {
 					done.done(definition);
 				}
 			});
@@ -4056,6 +4063,7 @@ public final class OpenProject {
 					running = found;
 					++this.choice;
 					++this.generation;
+					++this.reruns;
 				}
 				changed();
 				// The last reading again, of what runs now.
@@ -4230,7 +4238,7 @@ public final class OpenProject {
 				// Not the stored text in its place: that is older than what the file
 				// is marked unsaved for.
 				if (recovered != null && recovered.text() == null) {
-					return new Failed(recovered.problem().english());
+					return new Failed(recovered.problem());
 				}
 				text = recovered != null ? recovered.text() : null;
 			}
@@ -4239,7 +4247,7 @@ public final class OpenProject {
 			}
 			Said unstorable = exact ? FileTexts.unstorable(text) : null;
 			if (unstorable != null) {
-				return new Failed(unstorable.english());
+				return new Failed(unstorable);
 			}
 			return content(text, limit);
 		}

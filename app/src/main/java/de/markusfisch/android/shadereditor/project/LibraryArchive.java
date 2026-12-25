@@ -31,8 +31,19 @@ final class LibraryArchive {
 
 	/** Why an archive is not written or not read, for the user. */
 	static class Refused extends Exception {
+		private final Said said;
+
 		Refused(String reason) {
-			super(reason);
+			this(Said.reason(reason));
+		}
+
+		Refused(Said said) {
+			super(said.english());
+			this.said = said;
+		}
+
+		Said said() {
+			return said;
 		}
 	}
 

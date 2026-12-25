@@ -26,7 +26,8 @@ import de.markusfisch.android.shadereditor.project.ProjectStore.Unlisted;
 
 public class DocumentProjectFilesTest {
 	private static final Failed OPEN_FOLDER =
-			new Failed(DocumentProjectFiles.OPEN_FOLDER);
+			new Failed(
+					Said.of(Said.Kind.OPEN_FOLDER_TO_LOAD));
 
 	private final FakeDocuments documents = new FakeDocuments();
 	private final FakeDocuments.Node shader = documents.put("dir/wave.glsl",
@@ -162,7 +163,7 @@ public class DocumentProjectFilesTest {
 	@Test
 	public void lostPermissionFails() {
 		documents.failure = new SecurityException("revoked");
-		assertEquals(new Failed(DocumentProjectFiles.LOST_FILE),
+		assertEquals(new Failed(Said.of(Said.Kind.LOST_FILE)),
 				files.read(files.getPath()));
 		assertEquals(new Refused(Refusal.FAILED,
 				Said.of(Said.Kind.LOST_FILE)), files.write(files.getPath(),
@@ -173,7 +174,7 @@ public class DocumentProjectFilesTest {
 	@Test
 	public void vanishedDocumentFails() {
 		documents.nodes.remove(shader.id);
-		assertEquals(new Failed("it is no longer available"),
+		assertEquals(new Failed(Said.of(Said.Kind.NO_LONGER_THERE)),
 				files.read(files.getPath()));
 	}
 

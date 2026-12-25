@@ -35,7 +35,7 @@ final class LibraryMerge {
 	 */
 	record Result(int shaders, int files, int there,
 			Map<ProjectPath, ProjectPath> renamed, List<ProjectPath> kept,
-			boolean unkept, String problem) {
+			boolean unkept, Said problem) {
 	}
 
 	// Where a shader of several files is written before it appears.
@@ -71,13 +71,15 @@ final class LibraryMerge {
 			LibraryMove.Stamp stamp) {
 		LibraryMerge merge = new LibraryMerge(files, stamp);
 		ProjectPath unpacking = path(UNPACKING);
-		String problem;
+		Said problem;
 		try {
 			merge.remove(unpacking);
 			merge.add(archive);
 			problem = null;
 		} catch (Refused e) {
-			problem = e.getMessage() + merge.undo();
+			Said left = merge.undo();
+			problem = left != null
+					? Said.of(Said.Kind.ALSO, e.said(), left) : e.said();
 		}
 		files.delete(unpacking);
 		if (problem != null) {
@@ -228,8 +230,8 @@ final class LibraryMerge {
 	private static void check(ProjectStore.Change change, ProjectPath path)
 			throws Refused {
 		if (change instanceof ProjectStore.Refused refused) {
-			throw new Refused(path + " cannot be written: " +
-					refused.reason());
+			throw new Refused(Said.of(Said.Kind.NOT_WRITTEN,
+					path.toString(), refused.said()));
 		}
 	}
 
@@ -246,7 +248,7 @@ final class LibraryMerge {
 	}
 
 	// Remove what this import made; return what could not be removed.
-	private String undo() {
+	private Said undo() {
 		List<ProjectPath> left = new ArrayList<>();
 		for (int i = made.size(); i-- > 0; ) {
 			if (files.delete(made.get(i)) instanceof ProjectStore.Refused) {
@@ -261,14 +263,15 @@ final class LibraryMerge {
 				files.delete(folders.get(i));
 			}
 		}
-		return left.isEmpty() ? "" : "; " + left + " could not be removed";
+		return left.isEmpty() ? null
+				: Said.of(Said.Kind.NOT_REMOVED, left.toString());
 	}
 
 	private void remove(ProjectPath path) throws Refused {
 		if (find(path) != null &&
 				files.delete(path) instanceof ProjectStore.Refused refused) {
-			throw new Refused(path + " cannot be removed: " +
-					refused.reason());
+			throw new Refused(Said.of(Said.Kind.NOT_REMOVED_NOW,
+					path.toString(), refused.said()));
 		}
 	}
 
@@ -276,8 +279,8 @@ final class LibraryMerge {
 		try {
 			return files.find(path);
 		} catch (IOException e) {
-			throw new Refused(path + " of the library cannot be read: " +
-					e.getMessage());
+			throw new Refused(Said.of(Said.Kind.OF_LIBRARY_NOT_READ,
+					path.toString(), StoreProblem.said(e)));
 		}
 	}
 
@@ -295,9 +298,7 @@ final class LibraryMerge {
 				} else if (end < 0) {
 					return true;
 				}
-				throw new Refused("the library has " + part + " under a " +
-						"name that differs only by case, which a phone " +
-						"cannot keep apart");
+				throw new Refused(Said.of(Said.Kind.CASE_CLASH, part));
 			} else if (end < 0) {
 				return false;
 			}
@@ -349,8 +350,9 @@ final class LibraryMerge {
 					listed.add(entry.name());
 				}
 			} else if (listing != null) {
-				throw new Refused((folder.isEmpty() ? "the library"
-						: folder) + " cannot be listed");
+				throw new Refused(folder.isEmpty()
+						? Said.of(Said.Kind.NO_LIBRARY_LISTING)
+						: Said.of(Said.Kind.NOT_LISTED_NAME, folder));
 			}
 			library.put(folder, listed);
 		}
