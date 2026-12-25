@@ -291,9 +291,11 @@ public class RenderedDocsTest {
 				"float a;\n".repeat(300) + INTRO + PART));
 		next.select(next.text().lineStart(306), next.text().lineStart(306));
 		boolean[] made = {false};
+		CountDownLatch pages = block();
 		view.prepare(next, GlslSyntax.INSTANCE, null, -1, () -> made[0] = true);
 		assertFalse(made[0]);
 		assertSame(before, view.getDocument());
+		pages.countDown();
 		background();
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
 		assertTrue(made[0]);
