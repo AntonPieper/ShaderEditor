@@ -51,6 +51,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.navigation.Tiles;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.widget.CodeView;
@@ -638,6 +639,44 @@ public class OverviewPageTest {
 				row.name().equals("new.frag")));
 	}
 
+	// Under the page's own first row the list's rows are not counted alike.
+	@Test
+	public void rowsThatComeAreSeenAtTheBeginningAndMoveNoneBelow()
+			throws IOException {
+		start(60);
+		listTop();
+		shader(new File(library, "a.frag"));
+		browser().folder().forgetBut(browser().level());
+		settle();
+		assertAtList("at its beginning");
+		assertEquals(state(), rest(), page().scrolled());
+		assertTrue(rowsOnScreen().contains(row("a.frag").key()));
+		rows().scrollBy(0, dp(1500));
+		settle();
+		Row seen = seen();
+		int top = topOf(seen);
+		// As many as stand in a line: each tile stays in its column.
+		for (int i = Tiles.perLine(1); i > 0; --i) {
+			shader(new File(library, "b" + i + ".frag"));
+		}
+		browser().folder().forgetBut(browser().level());
+		settle();
+		assertAtList("deep");
+		row("b1.frag");
+		assertEquals(top, topOf(seen));
+	}
+
+	private Row row(String name) {
+		return browser().rows().stream().filter(row ->
+				row.name().equals(name)).findFirst().orElseThrow();
+	}
+
+	private int topOf(Row row) {
+		int at = FolderBrowser.adapter(rows()).positionOf(row.key());
+		return rows().getLayoutManager().findViewByPosition(
+				at + SheetPage.HEADS).getTop();
+	}
+
 	// The first row the keys come to is one of the list in sight, and not
 	// the shader's buttons, which the list would follow.
 	@Test
@@ -732,16 +771,16 @@ public class OverviewPageTest {
 		lastOpenedComes(false);
 	}
 
-	// The list is read at the same time, and keeps the row with the keys
+	// A row changes at the same time, and the list keeps the one with the keys
 	// where it is on the screen.
 	@Test
-	public void lastOpenedComesInTheFrameTheListIsReadAgain()
+	public void lastOpenedComesInTheFrameARowChanges()
 			throws IOException {
 		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
 		lastOpenedComes(true);
 	}
 
-	private void lastOpenedComes(boolean readAgain) throws IOException {
+	private void lastOpenedComes(boolean rowChanges) throws IOException {
 		start(60);
 		// Opened, the list reads what was opened last, and shows it.
 		list();
@@ -750,11 +789,17 @@ public class OverviewPageTest {
 		assertAtList("without");
 		assertEquals(state(), rest(), page().scrolled());
 		assertFalse(state(), page().find(R.id.sheet_seen_head).isShown());
-		showLastOpened(View.VISIBLE);
-		if (readAgain) {
+		if (rowChanges) {
 			assertTrue(rows().getFocusedChild() != null);
-			browser().refresh();
+			ProjectFileManager files = field(field(screen.get(), "screen"),
+					"files");
+			ReflectionHelpers.<NavigationDrawer>getField(field(screen.get(),
+					"screen"), "drawer").setPicture(files.key(),
+					ProjectPath.of("s5.frag"), new byte[]{1});
+			Screens.untilJust("a row changes",
+					rows()::hasPendingAdapterUpdates);
 		}
+		showLastOpened(View.VISIBLE);
 		settle();
 		assertAtList("filled");
 		assertEquals(state(), rest(), page().scrolled());

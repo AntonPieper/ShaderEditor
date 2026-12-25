@@ -238,8 +238,15 @@ public final class PageRows extends KeptFocusLayout {
 		if (page.takesRows()) {
 			int above = begins ? seen() : followed;
 			super.follow(row);
-			followed = above;
+			// Where no row changed it was told nothing, and still begins.
+			followed = begins ? -1 : above;
 		}
+	}
+
+	// Where the list begins, and at the shader, or on the way there.
+	@Override
+	public boolean keepsPlace() {
+		return begins || !page.takesRows();
 	}
 
 	// How high Last opened is over a list that stands at its beginning.

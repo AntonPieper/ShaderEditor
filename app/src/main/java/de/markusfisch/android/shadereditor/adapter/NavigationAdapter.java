@@ -72,6 +72,7 @@ import de.markusfisch.android.shadereditor.project.Naming;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FixedPicture;
 import de.markusfisch.android.shadereditor.widget.HeldPictures;
+import de.markusfisch.android.shadereditor.widget.KeptFocusLayout;
 import de.markusfisch.android.shadereditor.widget.TilePlace;
 
 public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
@@ -367,7 +368,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		}
 		// Where the list is laid out and no other place is on its way.
 		boolean placed = moved && !placeComes && list != null &&
-				!list.isLayoutRequested() && list.getChildCount() > 0;
+				!list.isLayoutRequested() && list.getChildCount() > 0 &&
+				!(list.getLayoutManager() instanceof KeptFocusLayout kept &&
+						kept.keepsPlace());
 		// Whether the top is what is seen: rows that come there are too.
 		boolean top = placed && !list.canScrollVertically(-1);
 		int[] stays = placed && !top ? staying(wasIds) : null;
@@ -448,15 +451,18 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		for (int i = 0; i < ids.length; ++i) {
 			to.put(ids[i], i);
 		}
+		// The page has rows of its own over and under these.
+		int heads = list.getLayoutManager() instanceof KeptFocusLayout kept
+				? kept.heads() : 0;
 		List<int[]> seen = new ArrayList<>();
 		for (int i = 0; i < list.getChildCount(); ++i) {
 			View child = list.getChildAt(i);
-			int from = list.getChildAdapterPosition(child);
-			Integer at = from != RecyclerView.NO_POSITION
+			int from = list.getChildAdapterPosition(child) - heads;
+			Integer at = from >= 0 && from < wasIds.length
 					? to.get(wasIds[from])
 					: null;
 			if (at != null && child.getBottom() > list.getPaddingTop()) {
-				seen.add(new int[]{at,
+				seen.add(new int[]{at + heads,
 						list.getLayoutManager().getDecoratedTop(child) -
 								list.getPaddingTop(), at - from});
 			}
