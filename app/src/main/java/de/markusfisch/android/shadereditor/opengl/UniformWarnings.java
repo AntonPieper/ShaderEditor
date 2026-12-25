@@ -17,6 +17,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.SourceMap;
 import de.markusfisch.android.shadereditor.project.Word;
 
@@ -24,12 +25,10 @@ import de.markusfisch.android.shadereditor.project.Word;
 // uniform that nothing provides, and a builtin declared with a type that
 // does not fit. Both are warnings; the shader runs and reads zero there.
 public final class UniformWarnings {
-	// The fix for a sampler without a provider in a project file.
+	// What textureFix is for a shader of a project file, whose inputs are
+	// attached where they are declared.
 	static final String ADD_INPUT =
 			"attach an image to it with #pragma se input \"path\"";
-	// In an included file, which may hold no directive (SPEC 3.1).
-	private static final String AND_ADD_INPUT =
-			" and attach an image there with #pragma se input \"path\"";
 	private static final String PROVIDES = "Nothing provides ";
 	private static final String BLACK = ", so it reads black";
 
@@ -56,28 +55,28 @@ public final class UniformWarnings {
 		var warnings = new ArrayList<ProjectDiagnostic>();
 		for (var finding : find(reflected, UniformTable.BUILTINS, provided)) {
 			int line = declarationLine(code, finding.name());
-			warnings.add(locate(
-					message(finding, UniformTable.BUILTINS,
-							textureFix.equals(ADD_INPUT)
-									? inputFix(line, sourceMap)
-									: textureFix.replace("%s", finding.name())),
-					line,
-					sourceMap));
+			Said said = said(finding, UniformTable.BUILTINS,
+					!textureFix.equals(ADD_INPUT));
+			if (said.kind() == Said.Kind.ATTACH_INPUT) {
+				said = inputFix(said, line, sourceMap);
+			}
+			warnings.add(locate(said, line, sourceMap));
 		}
 		return warnings;
 	}
 
 	@NonNull
-	private static String inputFix(int line, @Nullable SourceMap sourceMap) {
+	private static Said inputFix(@NonNull Said said, int line,
+			@Nullable SourceMap sourceMap) {
 		var at = sourceMap != null ? sourceMap.locate(line) : null;
 		if (at == null || at.includedFrom() == null) {
-			return ADD_INPUT;
+			return said;
 		}
 		while (at.includedFrom() != null) {
 			at = at.includedFrom();
 		}
-		return "move its declaration to " + at.file().getFileName() +
-				AND_ADD_INPUT;
+		return Said.of(Said.Kind.MOVE_INPUT, said.values().get(0),
+				at.file().getFileName());
 	}
 
 	// The active uniforms, once per declared name and in name order, that
@@ -255,35 +254,37 @@ public final class UniformWarnings {
 		return true;
 	}
 
-	// textureFix is for this sampler.
+	// named: the shader's textures are found by their names, as a database
+	// shader's are, rather than attached by a directive.
 	@NonNull
-	static String message(
+	static Said said(
 			@NonNull Finding finding,
 			@NonNull List<UniformDef> table,
-			@NonNull String textureFix) {
+			boolean named) {
 		String name = finding.name();
 		var builtin = finding.builtin();
 		if (builtin != null) {
-			return name + " is not set because its type does not fit; " +
-					"the builtin is " + builtin.getType().getKeyword() + " " +
-					builtin.getDeclarator();
+			return Said.of(Said.Kind.UNSET_TYPE, name,
+					builtin.getType().getKeyword() + " " +
+							builtin.getDeclarator());
 		}
 		var uniform = finding.uniform();
+		boolean sampler = uniform.isSampler();
 		var nearest = nearestBuiltin(name, uniform, table);
 		if (nearest != null) {
-			return "Nothing provides " + name + ", so it reads " +
-					(uniform.isSampler() ? "black" : "zero") +
-					"; did you mean " + nearest.getName() + "?";
+			return Said.of(sampler
+							? Said.Kind.MEANT_BLACK
+							: Said.Kind.MEANT_ZERO,
+					name, nearest.getName());
 		}
-		if (!uniform.isSampler()) {
-			return "Nothing provides " + name + ", so it reads zero";
+		if (!sampler) {
+			return Said.of(Said.Kind.READS_ZERO, name);
 		}
 		int target = uniform.textureTarget();
-		return PROVIDES + name + BLACK +
-				(target == GLES20.GL_TEXTURE_2D ||
-						target == GLES20.GL_TEXTURE_CUBE_MAP
-						? "; " + textureFix
-						: "");
+		return Said.of(target != GLES20.GL_TEXTURE_2D &&
+				target != GLES20.GL_TEXTURE_CUBE_MAP
+				? Said.Kind.READS_BLACK
+				: named ? Said.Kind.ADD_TEXTURE : Said.Kind.ATTACH_INPUT, name);
 	}
 
 	// The sampler a message of a project file says reads black with
@@ -305,13 +306,6 @@ public final class UniformWarnings {
 		Matcher m = Pattern.compile("Nothing provides (\\w+), so it reads " +
 				"zero; did you mean (\\w+)\\?").matcher(message);
 		return m.matches() ? new String[]{m.group(1), m.group(2)} : null;
-	}
-
-	// A message of unattached or misnamed without what its button says.
-	@NonNull
-	public static String withoutFix(@NonNull String message) {
-		return message.replaceFirst("; (did you mean \\w+\\?|" +
-				Pattern.quote(ADD_INPUT) + ")$", "");
 	}
 
 	// Without the index of an array or the member of a struct.
@@ -339,6 +333,16 @@ public final class UniformWarnings {
 			}
 		}
 		return null;
+	}
+
+	@NonNull
+	static ProjectDiagnostic locate(
+			@NonNull Said said,
+			int preparedLine,
+			@Nullable SourceMap sourceMap) {
+		var placed = locate(said.english(), preparedLine, sourceMap);
+		return new ProjectDiagnostic(placed.severity(), said, placed.file(),
+				placed.line());
 	}
 
 	@NonNull

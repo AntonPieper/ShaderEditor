@@ -132,16 +132,22 @@ final class SheetPath {
 		int width = resources.getDisplayMetrics().widthPixels;
 		signs.setPadding(bars.left + dp(4), bars.top + dp(4),
 				bars.right + dp(4), 0);
-		scroll.setPadding(sideways ? 0 : bars.left, 0, bars.right,
-				bars.bottom);
+		// Its top is padScroll's: set back in between, it would ask for a
+		// layout each time.
+		scroll.setPadding(sideways ? 0 : bars.left, scroll.getPaddingTop(),
+				bars.right, bars.bottom);
 		// The folder stands over what is beside the shader.
 		View folder = (View) signs.findViewById(R.id.sheet_folder)
 				.getParent();
 		var params = (LinearLayout.LayoutParams) folder.getLayoutParams();
-		params.setMarginStart(sideways
+		int start = sideways
 				? Math.max(dp(8), width / 2 - bars.left - dp(44))
-				: dp(8));
-		folder.setLayoutParams(params);
+				: dp(8);
+		// Not for the same insets, see SystemBarMetrics.setHeight.
+		if (params.getMarginStart() != start) {
+			params.setMarginStart(start);
+			folder.setLayoutParams(params);
+		}
 		// Android's signs are white, whatever the shader draws.
 		var strip = new LayerDrawable(new Drawable[]{new ColorDrawable(
 				ContextCompat.getColor(sheet.getContext(),

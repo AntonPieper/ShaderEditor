@@ -270,7 +270,8 @@ public class ShaderWallpaperService extends WallpaperService {
 		// diagnostics are logged.
 		private void showDiagnostics(
 				@NonNull List<ProjectDiagnostic> diagnostics) {
-			String text = WallpaperDiagnostics.text(diagnostics);
+			String text = WallpaperDiagnostics.text(
+					ShaderWallpaperService.this, diagnostics);
 			if (text.equals(shownDiagnostics)) {
 				return;
 			}
