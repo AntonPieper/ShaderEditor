@@ -58,6 +58,10 @@ public interface Frame extends PassesSheet.Line {
 	default void changed() {
 	}
 
+	/** What was opened, or what of it is still there, was read again. */
+	default void openedChanged() {
+	}
+
 	/** What runs drew its first picture: more can be done with it now. */
 	default void drawn() {
 	}

@@ -1071,6 +1071,10 @@ public final class Projects {
 		QUEUE.execute(() -> READER.execute(() -> {
 			Locator library = libraryLocator();
 			List<Seen> opened = new ArrayList<>();
+			// Another app may have taken files of the library. A folder
+			// opened from elsewhere is not asked for each list: what is
+			// gone there goes when tapped.
+			ProjectStore mine = library().files();
 			for (Recent session : sessions.recent()) {
 				PictureStore store = store(session.id());
 				if (store == null) {
@@ -1082,7 +1086,8 @@ public final class Projects {
 					for (Map.Entry<ProjectPath, OpenTimes.Time> one :
 							new OpenTimes(store.folder()).read().entrySet()) {
 						// Deleted, though Undo can still bring it back.
-						if (Asides.holds(one.getKey())) {
+						if (Asides.holds(one.getKey()) || kind == null &&
+								isGone(mine, one.getKey())) {
 							continue;
 						}
 						opened.add(new Seen(session.id(), one.getKey(),
