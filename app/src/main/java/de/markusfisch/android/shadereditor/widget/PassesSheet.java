@@ -34,6 +34,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.appcompat.widget.PopupMenu;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.content.ContextCompat;
@@ -1878,6 +1879,8 @@ public final class PassesSheet {
 	private View alsoRow(@NonNull LayoutInflater inflater,
 			@Nullable String name, @Nullable String line) {
 		View row = inflater.inflate(R.layout.row_navigation, also, false);
+		row.setForeground(AppCompatResources.getDrawable(activity,
+				R.drawable.focus_ring));
 		ImageView picture = row.findViewById(R.id.navigation_picture);
 		picture.setScaleType(ImageView.ScaleType.CENTER);
 		ImageViewCompat.setImageTintList(picture, activity.getColorStateList(

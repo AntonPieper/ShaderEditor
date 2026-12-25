@@ -23,6 +23,7 @@
 
 	<com.google.android.material.bottomsheet.BottomSheetDragHandleView
 		android:id="@+id/passes_handle"
+		android:foreground="@drawable/focus_ring"
 		android:layout_width="match_parent"
 		android:layout_height="24dp" />
 
@@ -69,6 +70,7 @@
 
 			<com.google.android.material.button.MaterialButton
 				android:id="@+id/passes_pause"
+				android:foreground="@drawable/focus_ring_round"
 				style="@style/IconButton"
 				android:layout_width="48dp"
 				android:layout_height="48dp"
@@ -78,6 +80,7 @@
 
 			<Button
 				android:id="@+id/passes_step"
+				android:foreground="@drawable/focus_ring_round"
 				style="@style/IconButton"
 				android:layout_width="48dp"
 				android:layout_height="48dp"
@@ -87,6 +90,7 @@
 
 			<Button
 				android:id="@+id/passes_restart"
+				android:foreground="@drawable/focus_ring_round"
 				style="@style/IconButton"
 				android:layout_width="48dp"
 				android:layout_height="48dp"
@@ -152,6 +156,7 @@
 				the list of errors. -->
 			<Button
 				android:id="@+id/passes_not_running"
+				android:foreground="@drawable/focus_ring"
 				style="@style/Widget.ShaderEditor.Button.TextButton"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
@@ -240,6 +245,7 @@
 
 		<Button
 			android:id="@+id/passes_add_input"
+			android:foreground="@drawable/focus_ring"
 			style="@style/Widget.ShaderEditor.Button.TextButton"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"
@@ -250,6 +256,7 @@
 
 		<Button
 			android:id="@+id/passes_add_pass"
+			android:foreground="@drawable/focus_ring"
 			style="@style/Widget.ShaderEditor.Button.TextButton"
 			android:layout_width="wrap_content"
 			android:layout_height="wrap_content"

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- A row of the passes sheet: the shown pass is filled, as a selected
-	row is; a ripple on every row. -->
+	row is; a ripple on every row, and a ring where the keys are. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
 	android:color="?attr/colorControlHighlight">
 	<item android:id="@android:id/mask">
@@ -19,4 +19,5 @@
 			</item>
 		</selector>
 	</item>
+	<item android:drawable="@drawable/focus_ring" />
 </ripple>

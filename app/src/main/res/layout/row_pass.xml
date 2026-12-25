@@ -90,6 +90,7 @@
 
 				<androidx.appcompat.widget.AppCompatTextView
 					android:id="@+id/pass_size"
+					android:foreground="@drawable/focus_ring"
 					android:layout_width="wrap_content"
 					android:layout_height="wrap_content"
 					android:background="?attr/selectableItemBackgroundBorderless"
@@ -173,6 +174,7 @@
 				level with them, at the largest text. -->
 			<Button
 				android:id="@+id/pass_open"
+				android:foreground="@drawable/focus_ring"
 				style="?attr/borderlessButtonStyle"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
@@ -184,6 +186,7 @@
 
 			<Button
 				android:id="@+id/pass_add_input"
+				android:foreground="@drawable/focus_ring"
 				style="?attr/borderlessButtonStyle"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
@@ -196,6 +199,7 @@
 
 			<Button
 				android:id="@+id/pass_add_pass"
+				android:foreground="@drawable/focus_ring"
 				style="?attr/borderlessButtonStyle"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
@@ -209,6 +213,7 @@
 			<!-- Only while values leave 0 to 1, or while it is on. -->
 			<com.google.android.material.chip.Chip
 				android:id="@+id/pass_fit"
+				android:foreground="@drawable/focus_ring"
 				style="@style/Widget.ShaderEditor.Chip.Fit"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"

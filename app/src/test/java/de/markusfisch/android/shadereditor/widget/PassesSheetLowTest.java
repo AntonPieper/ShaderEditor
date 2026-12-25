@@ -8,6 +8,9 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.provider.Settings;
 import android.view.View;
@@ -32,11 +35,13 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowLooper;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
@@ -461,6 +466,85 @@ public class PassesSheetLowTest {
 			assertEquals(0, says.getLayout().getEllipsisCount(0));
 			assertEquals(width, says.getWidth());
 		}
+	}
+
+	// What the keys are on is marked: every button of the sheet looks
+	// otherwise with the focus than without.
+	@Test
+	@GraphicsMode(GraphicsMode.Mode.NATIVE)
+	@Config(qualifiers = "w360dp-h900dp-mdpi", sdk = 35)
+	public void everyButtonShowsTheFocus() {
+		open(rows(0, List.of("flow", "ink"), EIGHT));
+		behavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+		settle();
+		// Paused, Step can be used; the row shown has its actions.
+		activity.findViewById(R.id.passes_pause).performClick();
+		sheet.show(ProjectPath.of("fog.frag"));
+		settle();
+		var all = new ArrayList<View>();
+		bottomSheet().addFocusables(all, View.FOCUS_FORWARD, 0);
+		for (View view : all) {
+			view.setFocusableInTouchMode(true);
+		}
+		var elsewhere = activity.findViewById(R.id.passes_frame);
+		elsewhere.setFocusableInTouchMode(true);
+		var unmarked = new ArrayList<String>();
+		var seen = new HashSet<String>();
+		for (View view : all) {
+			// Once to scroll it into sight, then without and with.
+			view.requestFocus();
+			settle();
+			elsewhere.requestFocus();
+			settle();
+			if (!view.getGlobalVisibleRect(new Rect()) ||
+					!view.isShown()) {
+				continue;
+			}
+			Bitmap without = draw(view);
+			view.requestFocus();
+			settle();
+			view.jumpDrawablesToCurrentState();
+			String name = view.getClass().getSimpleName() + " " +
+					(view instanceof TextView text ? text.getText() : "");
+			seen.add(name);
+			if (marked(without, draw(view)) < view.getWidth()) {
+				unmarked.add(name);
+			}
+		}
+		assertTrue(seen.toString(), seen.size() > 15);
+		assertEquals(List.of(), unmarked);
+	}
+
+	// How many pixels are plainly of another colour.
+	private static int marked(Bitmap without, Bitmap with) {
+		int count = 0;
+		for (int x = 0; x < Math.min(without.getWidth(), with.getWidth());
+				++x) {
+			for (int y = 0; y < Math.min(without.getHeight(),
+					with.getHeight()); ++y) {
+				int a = without.getPixel(x, y);
+				int b = with.getPixel(x, y);
+				if (Math.abs(Color.red(a) - Color.red(b)) +
+						Math.abs(Color.green(a) - Color.green(b)) +
+						Math.abs(Color.blue(a) - Color.blue(b)) > 60) {
+					++count;
+				}
+			}
+		}
+		return count;
+	}
+
+	private Bitmap draw(View view) {
+		var root = activity.getWindow().getDecorView();
+		var all = Bitmap.createBitmap(root.getWidth(), root.getHeight(),
+				Bitmap.Config.ARGB_8888);
+		root.draw(new Canvas(all));
+		var seen = new Rect();
+		view.getGlobalVisibleRect(seen);
+		return seen.intersect(0, 0, all.getWidth(), all.getHeight())
+				? Bitmap.createBitmap(all, seen.left, seen.top,
+				seen.width(), seen.height())
+				: all;
 	}
 
 	@Test
