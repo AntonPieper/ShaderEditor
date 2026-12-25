@@ -258,7 +258,7 @@ The whole-text types `Tokens` and `GlslCompletion` stay as they are; `Outline` i
 | ASCII in a monospace font | Yes, fast path | Arithmetic |
 | Tabs | Yes | Each tab is the tab width, as today (decision D4 offers real tab stops) |
 | Accented Latin, Cyrillic, Greek, CJK, emoji, combining marks | Yes, platform path | Per-line `StaticLayout`; the caret moves by whole clusters |
-| Right-to-left text inside a line (an Arabic comment) | Displayed and editable through the platform path, in a left-to-right paragraph | The platform's bidi algorithm per line. Selection across mixed-direction text is drawn as the platform computes it |
+| Right-to-left text inside a line (an Arabic comment) | Displayed and editable through the platform path, in a left-to-right paragraph | The platform's bidi algorithm per line. Selection across mixed-direction text is drawn as the platform computes it, and every other mark takes its pieces from there (`DirectedLineLayout`), as the x of its two ends can be those of other words; the caret stands where the platform's does |
 | Right-to-left paragraph direction of code, vertical text | Out of scope | Code is left to right; a line of a Markdown file that wraps takes the direction of its first letter |
 | Ligatures (the "ligatures" setting) | Yes | A run of one colour is drawn in one call, so `!=` in one colour still forms its ligature |
 | A proportional font | Works through the platform path for every line | Slower; no such font ships |

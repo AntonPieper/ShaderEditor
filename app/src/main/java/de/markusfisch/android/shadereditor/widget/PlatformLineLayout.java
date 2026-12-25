@@ -10,35 +10,29 @@ import android.text.TextDirectionHeuristics;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.TabStopSpan;
 
-import java.text.Bidi;
-
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 
 // A StaticLayout of one line with colour spans: for any character but printable
 // ASCII, and for every line in a font whose characters differ in width. It
 // brings font fallback, emoji, combining marks, right-to-left runs and offsets
 // by grapheme cluster.
-final class PlatformLineLayout implements LineLayout {
+final class PlatformLineLayout extends DirectedLineLayout {
 	// Wide enough that a line of LONG characters never wraps.
 	private static final int WIDTH = 1 << 24;
 	private static final int MAX_TAB_STOPS = 1024;
 
-	private final StaticLayout layout;
 	private final CodeAppearance appearance;
-	private final CharSequence text;
 	// Moves the layout's baseline onto the line's.
 	private final float dy;
 
 	PlatformLineLayout(String text, LineStyles.Runs runs,
 			CodeAppearance appearance) {
-		this.appearance = appearance;
-		SpannableString spannable = styled(text, runs, appearance);
-		this.text = spannable;
-		layout = StaticLayout.Builder.obtain(spannable, 0, text.length(),
-						appearance.paint, WIDTH)
+		super(StaticLayout.Builder.obtain(styled(text, runs, appearance), 0,
+						text.length(), appearance.paint, WIDTH)
 				.setIncludePad(false)
 				.setTextDirection(TextDirectionHeuristics.LTR)
-				.build();
+				.build());
+		this.appearance = appearance;
 		dy = appearance.baseline - layout.getLineBaseline(0);
 	}
 
@@ -67,10 +61,9 @@ final class PlatformLineLayout implements LineLayout {
 	// direction without tab stops; any other asks the layout for each.
 	@Override
 	public void xsOf(int from, int to, float[] xs) {
-		String s = text.toString();
-		if (s.indexOf('\t') > -1 ||
-				Bidi.requiresBidi(s.toCharArray(), 0, s.length())) {
-			LineLayout.super.xsOf(from, to, xs);
+		String s = layout.getText().toString();
+		if (s.indexOf('\t') > -1 || !isLeftToRight()) {
+			super.xsOf(from, to, xs);
 			return;
 		}
 		float[] advances = new float[s.length()];

@@ -18,15 +18,20 @@ import de.markusfisch.android.shadereditor.syntax.Style;
 // A line of prose in as many rows as it needs, in the direction of its first
 // letter: a heading larger, by its number of marks, what is to be strong bold,
 // and the rows of a list's item under its words.
-final class WrappedLineLayout implements LineLayout {
-	private final StaticLayout layout;
+final class WrappedLineLayout extends DirectedLineLayout {
 	private final CodeAppearance appearance;
 	private final int width;
 
 	WrappedLineLayout(String text, LineStyles.Runs runs,
 			CodeAppearance appearance) {
+		super(layoutOf(text, runs, appearance));
 		this.appearance = appearance;
 		width = appearance.wrapWidth;
+	}
+
+	private static StaticLayout layoutOf(String text, LineStyles.Runs runs,
+			CodeAppearance appearance) {
+		int width = appearance.wrapWidth;
 		SpannableString s = PlatformLineLayout.styled(text, runs, appearance);
 		int length = text.length();
 		for (int i = 0, n = runs == null ? 0 : runs.size(); i < n; ++i) {
@@ -55,7 +60,7 @@ final class WrappedLineLayout implements LineLayout {
 				}
 			}
 		}
-		layout = StaticLayout.Builder.obtain(s, 0, length, appearance.paint,
+		return StaticLayout.Builder.obtain(s, 0, length, appearance.paint,
 						width)
 				.setIncludePad(false)
 				.setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)

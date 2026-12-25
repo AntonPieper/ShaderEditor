@@ -1222,10 +1222,19 @@ public class CodeView extends View {
 	// character wide behind start where nothing is between them.
 	private void drawWave(Canvas canvas, LineLayout layout, int length,
 			int start, int end) {
+		if (Math.min(end, length) > start) {
+			layout.eachPart(canvas, start, Math.min(end, length),
+					(left, top, right, bottom) ->
+							drawWave(canvas, left, right));
+		} else {
+			float from = layout.xOf(Math.min(start, length));
+			drawWave(canvas, from, start < end ? from
+					: from + appearance.charWidth);
+		}
+	}
+
+	private void drawWave(Canvas canvas, float from, float to) {
 		CodeAppearance a = appearance;
-		float from = layout.xOf(Math.min(start, length));
-		float to = start < end ? layout.xOf(Math.min(end, length))
-				: from + a.charWidth;
 		int n = Math.max(2, Math.round((to - from) / a.wave));
 		float bottom = a.lineHeight - a.underline / 2;
 		wave.rewind();
@@ -2312,11 +2321,11 @@ public class CodeView extends View {
 			if (composingStart < composingEnd &&
 					composingStart <= lineEnd && composingEnd > lineStart) {
 				fill.setColor(a.textColor);
-				eachRow(layout, Math.max(composingStart, lineStart) -
+				layout.eachPart(canvas, Math.max(composingStart, lineStart) -
 								lineStart,
 						Math.min(composingEnd, lineEnd) - lineStart,
-						(l, t, r, b) -> canvas.drawRect(Math.min(l, r),
-								b - a.underline, Math.max(l, r), b, fill));
+						(l, t, r, b) -> canvas.drawRect(l, b - a.underline,
+								r, b, fill));
 			}
 			if (selStart == selEnd && selStart >= lineStart &&
 					selStart <= lineEnd) {
@@ -2338,22 +2347,6 @@ public class CodeView extends View {
 		if (unrecorded) {
 			// Record the lines drawn directly in the frames to come.
 			postInvalidateOnAnimation();
-		}
-	}
-
-	private interface Part {
-		void draw(float left, int top, float right, int bottom);
-	}
-
-	// The part of each row that is from from to to.
-	private static void eachRow(LineLayout layout, int from, int to,
-			Part part) {
-		int last = layout.rowOf(to);
-		for (int row = layout.rowOf(from); row <= last; ++row) {
-			part.draw(layout.xOf(Math.max(from, layout.rowStart(row))),
-					layout.rowTop(row),
-					row < last ? layout.rowEnd(row) : layout.xOf(to),
-					layout.rowTop(row + 1));
 		}
 	}
 
@@ -2393,11 +2386,10 @@ public class CodeView extends View {
 			}
 		}
 		for (int i = 2 * low; i < words.length && words[i] <= to; i += 2) {
-			eachRow(layout, Math.min(words[i], length),
+			layout.eachPart(canvas, Math.min(words[i], length),
 					Math.min(words[i + 1], length), (a, rowTop, b, bottom) -> {
 						canvas.translate(0, rowTop);
-						bands.drawWord(canvas, n, Math.min(a, b),
-								Math.max(a, b), bottom - rowTop);
+						bands.drawWord(canvas, n, a, b, bottom - rowTop);
 						canvas.translate(0, -rowTop);
 					});
 		}
@@ -2925,9 +2917,11 @@ public class CodeView extends View {
 				rowTop(selection.end())) {
 			LineLayout layout = layoutOf(first);
 			int start = text.lineStart(first);
-			left += layout.xOf(selection.start() - start) - scrollX;
-			right = visibleLeft + layout.xOf(selection.end() - start) -
-					scrollX;
+			float[] span = new float[2];
+			layout.spanOf(selection.start() - start, selection.end() - start,
+					span);
+			left += span[0] - scrollX;
+			right = visibleLeft + span[1] - scrollX;
 		}
 		float top = lineTop(first) + rowTop(selection.start()) - scrollY;
 		float bottom = lineTop(last) + rowBottom(selection.end()) - scrollY +
@@ -2963,7 +2957,7 @@ public class CodeView extends View {
 			int length = text.line(n).length();
 			int count = Math.min(out.length - i, length - from + 1);
 			LineLayout layout = layoutOf(n);
-			if (layout.rows() > 1) {
+			if (layout.rows() > 1 || !layout.isLeftToRight()) {
 				boundsInRows(layout, from, count, length, left + dx,
 						lineTop(n) + dy, dy, i, out);
 				i += count;
@@ -2986,14 +2980,15 @@ public class CodeView extends View {
 		}
 	}
 
-	// The same for count characters of a line of several rows from column from
-	// on, into out from i on. The line is at left and top on the screen, and
-	// what is at 0 without scrolling at dy.
+	// The same for count characters of a line of several rows, or of two
+	// directions, from column from on, into out from i on. The line is at left
+	// and top on the screen, and what is at 0 without scrolling at dy.
 	private void boundsInRows(LineLayout layout, int from, int count,
 			int length, float left, float top, float dy, int i,
 			RectF[] out) {
 		float seenTop = getScrollY() + insets.top + dy;
 		float seenBottom = getScrollY() + getHeight() - insets.bottom + dy;
+		float[] span = new float[2];
 		for (int column = from; column < from + count; ++column, ++i) {
 			int row = layout.rowOf(column);
 			float rowTop = top + layout.rowTop(row);
@@ -3002,12 +2997,9 @@ public class CodeView extends View {
 				out[i] = null;
 				continue;
 			}
-			float x = layout.xOf(column);
-			float next = column == length ? x
-					: layout.rowOf(column + 1) > row ? layout.rowEnd(row)
-					: layout.xOf(column + 1);
-			out[i] = new RectF(left + Math.min(x, next), rowTop,
-					left + Math.max(x, next), rowBottom);
+			layout.spanOf(column, Math.min(column + 1, length), span);
+			out[i] = new RectF(left + span[0], rowTop, left + span[1],
+					rowBottom);
 		}
 	}
 
@@ -3322,6 +3314,11 @@ public class CodeView extends View {
 		pointDx = handles.x(which) - getScrollX() - x;
 		pointDy = handles.y(which) - getScrollY() -
 				appearance.lineHeight / 2f - y;
+		int n = document.text().lineOf(head);
+		if (!shown.isEmpty() && docs.hiding(n) == null &&
+				!layoutOf(n).isLeftToRight()) {
+			touch.takenAt(draggedTo(x + pointDx, y + pointDy));
+		}
 		handler.removeCallbacks(hideCaretHandle);
 		startDrag(DRAG_HANDLE, x, y);
 	}
@@ -3420,7 +3417,8 @@ public class CodeView extends View {
 		float left = visibleLeft - getScrollX();
 		int row = layout.rowOf(head - start);
 		float right = left + layout.width();
-		if (anchor != head && text.lineOf(anchor) == n &&
+		if (anchor != head && layout.isLeftToRight() &&
+				text.lineOf(anchor) == n &&
 				layout.rowOf(anchor - start) == row) {
 			float x = left + layout.xOf(anchor - start);
 			if (head > anchor) {
@@ -3636,10 +3634,11 @@ public class CodeView extends View {
 		LineLayout layout = lines.wrapped() == null ? layoutOf(n)
 				: new PlatformLineLayout(all.line(n), styles.runs(n),
 						appearance);
-		DragShadowBuilder builder = new TextShadow(layout,
-				layout.xOf(shown.start() - lineStart),
-				layout.xOf(shown.end() - lineStart), appearance.lineHeight,
-				appearance);
+		float[] span = new float[2];
+		layout.spanOf(shown.start() - lineStart, shown.end() - lineStart,
+				span);
+		DragShadowBuilder builder = new TextShadow(layout, span[0], span[1],
+				appearance.lineHeight, appearance);
 		toolbar.close();
 		ClipData clip = ClipData.newPlainText(null, text);
 		TextDrag drag = new TextDrag(document.text(), start, end);
@@ -3857,6 +3856,12 @@ public class CodeView extends View {
 			return;
 		}
 		float x = xOf(offset);
+		if (which >= 0 && docs.hiding(n) == null) {
+			LineLayout layout = layoutOf(n);
+			int i = offset - text.lineStart(n);
+			x = textLeft + (which == SelectionHandles.START
+					? layout.startOf(i) : layout.endOf(i));
+		}
 		// Not under the line numbers.
 		if (x < scrollX + textLeft - 1 ||
 				x > scrollX + getWidth() - insets.right) {
