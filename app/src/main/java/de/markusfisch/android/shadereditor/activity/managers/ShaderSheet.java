@@ -342,6 +342,9 @@ final class ShaderSheet {
 				to(BottomSheetBehavior.STATE_EXPANDED);
 			} else {
 				page.setGoes(false);
+				if (open) {
+					to(BottomSheetBehavior.STATE_EXPANDED);
+				}
 			}
 		});
 	}
