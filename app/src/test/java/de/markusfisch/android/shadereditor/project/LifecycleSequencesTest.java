@@ -535,6 +535,33 @@ public class LifecycleSequencesTest {
 				project.missing());
 	}
 
+	// This storage sets nothing aside. What was typed is as it was, also what
+	// a timer left out while the deletion was asked for.
+	@Test
+	public void textOfAFileThatStaysForWantOfAnUndoIsHeld() {
+		for (boolean persisted : new boolean[]{true, false}) {
+			World world = new World(Start.SAVED);
+			world.take(Step.TYPE, "stays");
+			if (persisted) {
+				world.project.persist();
+				world.steps.settle();
+			}
+			OpenProject.Moved[] moved = {null};
+			world.project.delete(A, Map.of(A, world.document.revision()),
+					done -> moved[0] = done);
+			world.steps.settle();
+			assertEquals(new OpenProject.NoUndo(A), moved[0]);
+			assertTrue(world.project.settled(A));
+			assertEquals("typed 1", journaled());
+			assertTrue(putAside().isEmpty());
+			world.take(Step.TYPE, "stays");
+			world.project.persist();
+			world.steps.settle();
+			assertEquals(world.document.text().toString(), journaled());
+			assertTrue(putAside().isEmpty());
+		}
+	}
+
 	@Test
 	public void unsavedTextOfDeletedFoldersStaysListedThroughASwitchAndARestart() {
 		MemoryProjectFiles store = new MemoryProjectFiles();
@@ -1226,7 +1253,7 @@ public class LifecycleSequencesTest {
 					}
 					deletedAt = texts.size();
 					deleted = at();
-					project.delete(at(), document.isModified()
+					project.deleteForGood(at(), document.isModified()
 							? Map.of(at(), document.revision())
 							: Map.of(), moved -> {
 					});

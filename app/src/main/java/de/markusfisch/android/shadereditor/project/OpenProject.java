@@ -2219,9 +2219,11 @@ public final class OpenProject {
 			texts.delete(path, forGood, deletion -> {
 				if (deletion.change() == null) {
 					for (FileRecord record : held.keySet()) {
-						record.discard(false);
+						record.stays();
 					}
 					release(held, null);
+					// What a timer left out meanwhile.
+					held.keySet().forEach(this::flush);
 					done.done(new NoUndo(path));
 				} else if (deletion.change()
 						instanceof ProjectStore.Refused failed) {
