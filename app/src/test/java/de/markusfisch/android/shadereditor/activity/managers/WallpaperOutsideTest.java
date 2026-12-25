@@ -2,12 +2,14 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static de.markusfisch.android.shadereditor.Screens.until;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
@@ -40,6 +42,17 @@ public class WallpaperOutsideTest {
 		world.start("Pond/main.frag");
 		world.leave();
 		world.write("Pond/main.frag", WRITTEN);
+		world.comeBack();
+		tap();
+		assertEquals(WRITTEN, installed());
+	}
+
+	@Test
+	public void aTapMeanwhileTakesWhatRunsThen() throws IOException {
+		world.write("main.frag", WRITTEN);
+		world.start("Pond/main.frag");
+		world.leave();
+		assertTrue(new File(world.library, "Pond/main.frag").delete());
 		world.comeBack();
 		tap();
 		assertEquals(WRITTEN, installed());

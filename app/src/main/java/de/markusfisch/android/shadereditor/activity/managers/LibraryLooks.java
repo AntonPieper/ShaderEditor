@@ -364,7 +364,7 @@ public final class LibraryLooks {
 			@NonNull OpenProject project, float fallback,
 			@NonNull FileTexts.Callback<String> done) {
 		// A tap right after the app came back waits for the files.
-		project.whenRead(() -> install(key, project, fallback, done));
+		project.whenRefreshed(() -> install(key, project, fallback, done));
 	}
 
 	private void install(@Nullable String key, @NonNull OpenProject project,
