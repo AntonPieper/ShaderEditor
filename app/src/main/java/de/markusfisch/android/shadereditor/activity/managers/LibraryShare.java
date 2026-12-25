@@ -133,9 +133,7 @@ final class LibraryShare {
 			OpenProject project = opened.project();
 			if (project == null) {
 				if (answers()) {
-					failed(opened.problem() != null
-							? SaidWords.of(activity, opened.problem())
-							: null);
+					failed(opened.problem());
 				}
 				return;
 			}
