@@ -34,6 +34,7 @@ import java.util.zip.DeflaterOutputStream;
 import java.util.zip.InflaterInputStream;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.DirectoryProjectFiles;
 import de.markusfisch.android.shadereditor.project.HostDirective.Format;
 import de.markusfisch.android.shadereditor.project.ProjectFiles;
@@ -186,7 +187,8 @@ public class ShaderStateFileTest {
 					}
 				}), null);
 		assertEquals(new ProjectStore.Refused(ProjectStore.Refusal.FAILED,
-				"I/O error: No space left on device"), refused);
+				Said.of(Said.Kind.IO_ERROR_SAYS,
+				"No space left on device")), refused);
 		assertEquals(0, folder.getRoot().list().length);
 
 		assertTrue(store.write(path, out -> ShaderStateFile.write(state, FROM, out),
