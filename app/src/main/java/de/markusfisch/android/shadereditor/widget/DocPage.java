@@ -392,6 +392,11 @@ final class DocPage {
 		return stops;
 	}
 
+	// Whether what is at at in the comment is in stop.
+	boolean isIn(Stop stop, int at) {
+		return partOf(at) == parts.get(stop.part);
+	}
+
 	// The lines of stop, from the page's top.
 	Rect bounds(Stop stop) {
 		Part part = parts.get(stop.part);

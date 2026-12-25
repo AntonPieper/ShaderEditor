@@ -480,6 +480,33 @@ public class TypingRowTest {
 				text(R.string.find_or_go_to)), acts(list()));
 	}
 
+	@Test
+	@Config(sdk = 35)
+	public void theParametersOfAFunctionAreInTheRow() throws Exception {
+		start();
+		type("");
+		caret(TEXT.indexOf("0.02"));
+		settle();
+		view(R.id.tool_more).performClick();
+		settle();
+		act(list(), R.string.describe).performClick();
+		until(() -> shows(R.id.comment_tools));
+		frame();
+		assertEquals(List.of(text(R.string.write_parameter),
+				text(R.string.write_bold), text(R.string.write_list),
+				text(R.string.write_link), text(R.string.write_code)),
+				commentKeys());
+		inComment(R.string.write_parameter).performClick();
+		settle();
+		assertEquals(List.of("p", "return"), commentKeys());
+		assertFits("parameters");
+		((ViewGroup) view(R.id.comment_tools_row)).getChildAt(0)
+				.performClick();
+		settle();
+		assertTrue(now(), now().contains("\n/// @param p \nfloat glow("));
+		assertEquals(5, commentKeys().size());
+	}
+
 	private AccessibilityNodeInfo info(View view) {
 		AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain();
 		view.onInitializeAccessibilityNodeInfo(info);

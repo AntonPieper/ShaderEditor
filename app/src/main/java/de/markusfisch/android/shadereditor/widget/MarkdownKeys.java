@@ -15,6 +15,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.util.Consumer;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
@@ -42,6 +43,8 @@ public final class MarkdownKeys {
 	private final boolean besideCode;
 	private final Consumer<MarkdownTool> use;
 	private int width;
+	@Nullable
+	private View tag;
 
 	/**
 	 * @param besideCode whether the sign for code means something else in
@@ -57,8 +60,18 @@ public final class MarkdownKeys {
 		width = Math.round(48 * density);
 	}
 
-	public void showTools(@NonNull Set<MarkdownTool> tools) {
+	/** Show tools, behind a key for a parameter with ask, if not null. */
+	public void showTools(@NonNull Set<MarkdownTool> tools,
+			@Nullable Runnable ask) {
 		row.removeAllViews();
+		tag = null;
+		if (ask != null) {
+			tag = letter("@");
+			tag.setContentDescription(context.getString(
+					R.string.write_parameter));
+			tag.setOnClickListener(v -> ask.run());
+			add(tag, width);
+		}
 		for (MarkdownTool tool : tools) {
 			View button = switch (tool) {
 				case HEADING -> letter("H");
@@ -108,9 +121,18 @@ public final class MarkdownKeys {
 		}
 	}
 
+	/** Grey the key for a parameter where none is left. */
+	public void setTag(boolean enabled) {
+		if (tag != null) {
+			tag.setEnabled(enabled);
+			tag.setAlpha(enabled ? 1 : OFF);
+		}
+	}
+
 	public void showWords(@NonNull List<String> words,
 			@NonNull Consumer<String> put) {
 		row.removeAllViews();
+		tag = null;
 		int side = Math.round(12 * density);
 		for (String word : words) {
 			TextView button = button(new TextView(context));
@@ -124,9 +146,9 @@ public final class MarkdownKeys {
 
 	/** How many tools show; none while words do. */
 	public int count() {
-		return row.getChildCount() > 0 &&
-				row.getChildAt(0).getTag() instanceof MarkdownTool
-				? row.getChildCount() : 0;
+		int count = row.getChildCount();
+		return count > 0 && row.getChildAt(count - 1).getTag()
+				instanceof MarkdownTool ? count : 0;
 	}
 
 	/** Take how wide each tool is; returns whether that changed any. */

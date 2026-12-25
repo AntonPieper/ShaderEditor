@@ -263,6 +263,24 @@ public class WordUsesTest {
 				"float ab\\")), d.places());
 	}
 
+	@Test
+	public void theDescriptionOfAParameterIsRenamedWithIt() {
+		String text = "/// @param r of r\nfloat g(float r) { return r; }\n" +
+				"/// Two\n///\n/// @param r the r\n/// @param s no r\n" +
+				"float f(float r, float s) { float t = r; return t; }\n";
+		Document document = new Document(Text.of(text));
+		int at = text.indexOf("t = r") + 4;
+		WordUses.Found found = WordUses.one(document.text(), Analysis.of(
+				GlslSyntax.INSTANCE, document.text(), 0, null), at, "r",
+				null, null, UNIFORMS);
+		WordUses.write(document, new ArrayList<>(found.content().ticked()),
+				"r", "radius", null);
+		assertEquals("/// @param r of r\nfloat g(float r) { return r; }\n" +
+				"/// Two\n///\n/// @param radius the r\n/// @param s no r\n" +
+				"float f(float radius, float s) { float t = radius; " +
+				"return t; }\n", document.text().toString());
+	}
+
 	static WordUses.Found one(String word, String before) {
 		Text text = Text.of(ONE);
 		return WordUses.one(text, Analysis.of(GlslSyntax.INSTANCE, text, 0,

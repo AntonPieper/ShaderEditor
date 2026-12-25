@@ -870,13 +870,16 @@ public class CodeView extends View {
 	/**
 	 * The doc comment the caret is in: whether its lines show, and else what
 	 * the tools of a text do there. ofFile says that it describes no
-	 * declaration; targets is what a link that has none yet can lead to.
+	 * declaration, ofFunction that it describes a function or a macro, and
+	 * hasMore that this has parameters without a word yet. words is what can
+	 * be put in at the caret in place of the tools: what a link leads to, or
+	 * the name of a parameter.
 	 */
-	public record Comment(boolean bare, boolean ofFile,
-			@NonNull Set<MarkdownTool> on, @NonNull Set<MarkdownTool> usable,
-			@NonNull List<String> targets) {
-		private static final Comment BARE = new Comment(true, false,
-				Set.of(), Set.of(), List.of());
+	public record Comment(boolean bare, boolean ofFile, boolean ofFunction,
+			boolean hasMore, @NonNull Set<MarkdownTool> on,
+			@NonNull Set<MarkdownTool> usable, @NonNull List<String> words) {
+		private static final Comment BARE = new Comment(true, false, false,
+				false, Set.of(), Set.of(), List.of());
 	}
 
 	/** Hears of the comment the caret of view is in, null for none. */
@@ -909,12 +912,22 @@ public class CodeView extends View {
 		}
 	}
 
-	/** Puts target in the link at the caret. */
-	public void putTarget(@NonNull String target) {
-		if (!drops() && MarkdownTool.asksTarget(document)) {
-			MarkdownTool.putTarget(document, target);
-			bringCaretIntoView();
+	/** Offers the parameters without a word yet, as words. */
+	public void askTag() {
+		docs.askTag();
+		tellComment();
+	}
+
+	/** Puts in word, one of the words offered. */
+	public void putWord(@NonNull String word) {
+		if (drops()) {
+			return;
+		} else if (MarkdownTool.asksTarget(document)) {
+			MarkdownTool.putTarget(document, word);
+		} else {
+			docs.putTag(word);
 		}
+		bringCaretIntoView();
 	}
 
 	/** To be told again, as what a link can lead to is another now. */
@@ -2492,6 +2505,19 @@ public class CodeView extends View {
 							selEnd - start, fill);
 				}
 				page.draw(canvas);
+				int caret = docs.isWritten(doc) ? selection.head() - start
+						: -1;
+				for (DocEdit.Param name : docs.wrong(doc)) {
+					// One that is being typed is not wrong yet.
+					if (caret < name.start() || caret > name.end()) {
+						page.eachPart(canvas, name.start(), name.end(),
+								(l, t, r, b) -> {
+									canvas.translate(0, b - a.lineHeight);
+									drawWave(canvas, l, r);
+									canvas.translate(0, a.lineHeight - b);
+								});
+					}
+				}
 				String hint = docs.isWritten(doc) ? docs.hint() : null;
 				if (hint != null) {
 					page.drawHint(canvas, hint);

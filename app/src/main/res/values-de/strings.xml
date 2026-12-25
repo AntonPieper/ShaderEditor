@@ -1437,6 +1437,9 @@
 	<string name="description_change">Beschreibung ändern</string>
 	<string name="description_hint">Was macht dieser Shader?</string>
 	<string name="description_hint_function">Was macht %1$s?</string>
+	<string name="write_parameter">Parameter beschreiben</string>
+	<!-- For a screen reader: what a line of a description says -->
+	<string name="a11y_no_parameter">%1$s, kein Parameter</string>
 	<string name="write_done">Fertig</string>
 	<string name="write_heading">Überschrift</string>
 	<string name="write_bold">Fett</string>

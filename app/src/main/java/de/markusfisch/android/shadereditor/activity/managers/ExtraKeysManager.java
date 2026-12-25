@@ -705,24 +705,30 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 	private void showTools(@NonNull CodeView.Comment comment,
 			@Nullable CodeView.Comment was) {
 		if (was == null || was.bare() || was.ofFile() != comment.ofFile() ||
-				!was.targets().equals(comment.targets())) {
-			if (comment.targets().isEmpty()) {
+				was.ofFunction() != comment.ofFunction() ||
+				!was.words().equals(comment.words())) {
+			if (comment.words().isEmpty()) {
 				Set<MarkdownTool> tools = EnumSet.allOf(MarkdownTool.class);
 				if (!comment.ofFile()) {
 					// What describes a function is no page with headings.
 					tools.remove(MarkdownTool.HEADING);
 				}
-				commentKeys.showTools(tools);
-			} else {
-				commentKeys.showWords(comment.targets(), target -> {
+				commentKeys.showTools(tools, comment.ofFunction() ? () -> {
 					if (commentView != null) {
-						commentView.putTarget(target);
+						commentView.askTag();
+					}
+				} : null);
+			} else {
+				commentKeys.showWords(comment.words(), word -> {
+					if (commentView != null) {
+						commentView.putWord(word);
 					}
 				});
 			}
 			commentTools.scrollTo(0, 0);
 		}
 		commentKeys.setOn(comment.on(), comment.usable());
+		commentKeys.setTag(comment.hasMore());
 	}
 
 	/** Offer to add a library, doing add; not when null. */

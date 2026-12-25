@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.syntax;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -625,6 +627,105 @@ public final class DocEdit {
 	/** Whether at is in what a tag says. */
 	public boolean isOfTag(int at) {
 		return kinds[lineOf(at)] == Kind.TAG;
+	}
+
+	/**
+	 * The name behind a "@param", from start to end, which is empty while it
+	 * is still to be typed; at is where the tag starts.
+	 */
+	public record Param(int at, int start, int end, String name) {
+	}
+
+	List<Param> params() {
+		List<Param> params = new ArrayList<>();
+		for (int n = first; n <= last; ++n) {
+			String line = line(n);
+			Matcher m = DocComment.TAG.matcher(line);
+			if (!isParam(n) || !m.find()) {
+				continue;
+			}
+			int start = m.start(2) < 0 ? m.end() : m.start(2);
+			params.add(new Param(words[n] + m.start(), words[n] + start,
+					words[n] + m.end(), line.substring(start, m.end())));
+		}
+		return params;
+	}
+
+	private boolean isTag(int n) {
+		return kinds[n] == Kind.TAG && units[n] == n;
+	}
+
+	private boolean isParam(int n) {
+		return isTag(n) && line(n).trim().startsWith("param", 1);
+	}
+
+	boolean hasReturn() {
+		for (int n = first; n <= last; ++n) {
+			if (isTag(n) && line(n).trim().startsWith("return", 1)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// The words of the line of at up to there, if they are all it has.
+	String lineBefore(int at) {
+		int n = lineOf(at);
+		return n < first || n > last || at < words[n] || at > end[n] ||
+				kinds[n] == Kind.CODE ||
+				!s.substring(at, end[n]).trim().isEmpty() ? ""
+				: s.substring(words[n], at);
+	}
+
+	// name in place of that of param, the caret where its words start.
+	Edit renamed(Param param, String name) {
+		int behind = skip(param.end, end[lineOf(param.at)]);
+		String put = (s.charAt(param.start - 1) > ' ' ? " " : "") + name +
+				(param.name.isEmpty() || behind == param.end ? " "
+						: s.substring(param.end, behind));
+		return new Edit(param.start, behind, put, param.start + put.length());
+	}
+
+	/**
+	 * Puts tag, with the blank behind it, below the tags there are, a
+	 * parameter above what is returned; without any in the empty paragraph
+	 * of at if it is the last, or else behind all words.
+	 */
+	Edit tagged(String tag, int at) {
+		boolean param = tag.startsWith("param", 1);
+		int above = -1;
+		int below = -1;
+		for (int n = first; n <= last; ++n) {
+			if (kinds[n] != Kind.TAG) {
+				continue;
+			} else if (!param || line(units[n]).trim()
+					.startsWith("param", 1)) {
+				above = n;
+			} else if (below < 0 && line(n).trim().startsWith("return", 1)) {
+				below = n;
+			}
+		}
+		if (above < 0 && below > -1) {
+			return new Edit(words[below], words[below],
+					tag + "\n" + prefix(below), words[below] + tag.length());
+		}
+		int n = lineOf(at);
+		if (above < 0 && n == last && isBlank(n)) {
+			return new Edit(words[n], end[n], tag, words[n] + tag.length());
+		}
+		int behind = above;
+		int to = above;
+		String between = "\n";
+		if (above < 0) {
+			behind = to = last;
+			while (behind > first && isBlank(behind)) {
+				--behind;
+			}
+			between += bare(prefix(behind)) + "\n";
+		}
+		between += prefix(behind) + tag;
+		return new Edit(end[behind], end[to], between + apart(to),
+				end[behind] + between.length());
 	}
 
 	private static int skip(String line) {

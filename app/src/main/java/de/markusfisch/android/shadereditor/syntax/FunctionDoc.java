@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.syntax;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.editor.Document;
@@ -31,6 +32,35 @@ public record FunctionDoc(int at, String before) {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Where the doc comment of the function that starts at function names its
+	 * parameter name.
+	 */
+	public static List<Integer> named(Text text, int function, String name) {
+		List<Integer> places = new ArrayList<>();
+		int line = text.lineOf(function);
+		if (line == 0) {
+			return places;
+		}
+		for (int[] doc : DocComment.find(text, line - 1, line)) {
+			int first = doc[0];
+			while (first > 0 && DocEdit.isLine(text.line(first)) &&
+					DocEdit.isLine(text.line(first - 1))) {
+				--first;
+			}
+			int start = text.lineStart(first);
+			for (DocEdit.Param param : doc[1] != line - 1
+					? List.<DocEdit.Param>of()
+					: new DocEdit(text.substring(start,
+							text.lineStart(line) - 1)).params()) {
+				if (param.name().equals(name)) {
+					places.add(start + param.start());
+				}
+			}
+		}
+		return places;
 	}
 
 	private static FunctionDoc above(Text text, int function) {

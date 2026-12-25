@@ -208,7 +208,7 @@ public final class WritingSheet {
 		if (!row.equals(offered)) {
 			offered = row;
 			if (row.isEmpty()) {
-				tools.showTools(ALL);
+				tools.showTools(ALL, null);
 			} else {
 				tools.showWords(row, word -> put(word, link));
 			}

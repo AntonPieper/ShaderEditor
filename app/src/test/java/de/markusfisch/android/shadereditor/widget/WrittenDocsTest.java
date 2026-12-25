@@ -1210,6 +1210,54 @@ public class WrittenDocsTest {
 	}
 
 	@Test
+	public void aNameTheFunctionLacksIsMarkedAndTheRightOneOffered() {
+		write("/// Ein Kreis\n///\n/// @param centre die Mitte\n");
+		draw();
+		LineBlocks.Block doc = view.docs().hiding(2);
+		assertEquals(1, view.docs().wrong(doc).size());
+		put("cent");
+		assertTrue(told.ofFunction() && told.hasMore());
+		assertEquals(List.of("center", "p"), told.words());
+		view.putWord("center");
+		isAt("/// Ein Kreis\n///\n/// @param center |die Mitte\n");
+		assertEquals(List.of(), told.words());
+		frame();
+		assertEquals(0, view.docs().wrong(view.docs().hiding(2)).size());
+		// The function changes, not the comment.
+		int name = text().indexOf("center)");
+		document.replace(name, name + 6, Text.of("mid"));
+		assertEquals(1, view.docs().wrong(view.docs().hiding(2)).size());
+	}
+
+	@Test
+	public void theKeyForAParameterOffersThoseLeft() {
+		write("/// Ein Kreis\n");
+		put("Ein");
+		assertEquals(List.of(), told.words());
+		view.askTag();
+		assertEquals(List.of("p", "center", "return"), told.words());
+		// Whatever comes next, the tools are back.
+		put("Ein Kr");
+		assertEquals(List.of(), told.words());
+		view.askTag();
+		view.putWord("p");
+		isAt("/// Ein Kreis\n///\n/// @param p |\n");
+		type(keyboard(), "der Punkt");
+		view.askTag();
+		view.putWord("return");
+		isAt("/// Ein Kreis\n///\n/// @param p der Punkt\n/// @return |\n");
+		type(keyboard(), "wie nah");
+		view.askTag();
+		view.putWord("center");
+		isAt("/// Ein Kreis\n///\n/// @param p der Punkt\n" +
+				"/// @param center |\n/// @return wie nah\n");
+		assertFalse(told.hasMore());
+		document.undo();
+		is("/// Ein Kreis\n///\n/// @param p der Punkt\n" +
+				"/// @return wie nah\n");
+	}
+
+	@Test
 	public void theToolsMarkTheWordsOfAComment() {
 		write(SHORT);
 		String before = text();
@@ -1267,12 +1315,12 @@ public class WrittenDocsTest {
 		use(MarkdownTool.LINK, "Finger");
 		is(SHORT.replace("Finger", "[Finger]()"));
 		assertEquals(List.of("the eye.frag", MarkdownTool.ADDRESS),
-				told.targets());
-		view.putTarget("the eye.frag");
+				told.words());
+		view.putWord("the eye.frag");
 		// The line is too long then, as after a word that is typed.
 		isAt(SHORT.replace("Finger", "[Finger](the%20eye.frag)|")
 				.replace("der Uhr", "der\n/// Uhr"));
-		assertEquals(List.of(), told.targets());
+		assertEquals(List.of(), told.words());
 	}
 
 	@Test

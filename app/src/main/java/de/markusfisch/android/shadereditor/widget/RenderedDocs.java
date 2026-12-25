@@ -10,8 +10,9 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
@@ -20,6 +21,7 @@ import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.editor.MarkdownTool;
 import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.syntax.DocEdit;
+import de.markusfisch.android.shadereditor.syntax.DocTags;
 import de.markusfisch.android.shadereditor.syntax.FunctionDoc;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
 import de.markusfisch.android.shadereditor.syntax.Syntax;
@@ -57,12 +59,19 @@ final class RenderedDocs implements Document.Folds {
 		private DocPage page;
 		// Whether page is of lines that were edited since.
 		private boolean stale;
+		// What wrong() found in the text of wrongRevision.
+		@Nullable
+		private List<DocEdit.Param> wrong;
+		private int wrongRevision;
 
 		Doc(int from, int to, DocPage page) {
 			super(from, to, page.height());
 			this.page = page;
 		}
 	}
+
+	// Of what is below comments, all in view at once and more.
+	private static final int MOST_HEADS = 100;
 
 	private final CodeView view;
 	private final CodeAppearance appearance;
@@ -122,11 +131,13 @@ final class RenderedDocs implements Document.Folds {
 	// The lines that came in with whole comments; none while the first is -1.
 	private int broughtFrom = -1;
 	private int broughtTo;
-	// What hint() read last, and what it says of that.
+	// What is below a comment, read once for each head of it.
+	private final Map<String, Knowledge.Symbol> heads = new HashMap<>();
+	// Where the parameters were asked for that can be described; they are
+	// offered until the caret or the text is another.
 	@Nullable
-	private String hinted;
-	@Nullable
-	private String hint;
+	private Document.Selection asked;
+	private int askedRevision;
 
 	RenderedDocs(CodeView view, CodeAppearance appearance,
 			LineGeometry lines, DocumentWork work) {
@@ -160,18 +171,64 @@ final class RenderedDocs implements Document.Folds {
 	// What to write in the one written in that has no words yet, or null.
 	@Nullable
 	String hint() {
-		if (writing == null || !writing.page.isEmpty() ||
-				!linesOf(writing).isEmpty()) {
-			return null;
+		Knowledge.Symbol symbol = writing == null ||
+				!writing.page.isEmpty() || !linesOf(writing).isEmpty()
+				? null : described(writing);
+		return symbol == null ? null : view.getContext().getString(
+				R.string.description_hint_function, symbol.name());
+	}
+
+	// The function or macro that doc describes, or null.
+	@Nullable
+	private Knowledge.Symbol described(Doc doc) {
+		String head = FunctionDoc.head(document.text(), doc.to());
+		if (head != null && !heads.containsKey(head)) {
+			if (heads.size() > MOST_HEADS) {
+				heads.clear();
+			}
+			heads.put(head, FunctionDoc.described(head));
 		}
-		String head = FunctionDoc.head(document.text(), writing.to());
-		if (!Objects.equals(head, hinted)) {
-			hinted = head;
-			Knowledge.Symbol symbol = FunctionDoc.described(head);
-			hint = symbol == null ? null : view.getContext().getString(
-					R.string.description_hint_function, symbol.name());
+		return heads.get(head);
+	}
+
+	// The names of parameters in block that what it describes has not.
+	List<DocEdit.Param> wrong(LineBlocks.Block block) {
+		Doc doc = (Doc) block;
+		if (doc.wrong == null || doc.wrongRevision != document.revision()) {
+			doc.wrongRevision = document.revision();
+			String s = comment(doc.from(), doc.to());
+			Knowledge.Symbol symbol = s.contains("param")
+					? described(doc) : null;
+			doc.wrong = symbol == null ? List.of()
+					: new DocTags(new DocEdit(s), symbol).wrong();
 		}
-		return hint;
+		return doc.wrong;
+	}
+
+	// Has the names offered that can be described, until something changes.
+	void askTag() {
+		asked = document.selection();
+		askedRevision = document.revision();
+	}
+
+	// Puts the tag for name, one of those offered.
+	void putTag(String name) {
+		Knowledge.Symbol symbol = writing == null ? null
+				: described(writing);
+		if (symbol == null) {
+			return;
+		}
+		int start = document.text().lineStart(writing.from());
+		DocEdit.Edit edit = new DocTags(linesOf(writing), symbol).put(name,
+				document.selection().head() - start);
+		document.beginBatch();
+		// As a tool: nothing is mended after it.
+		before = null;
+		try {
+			make(start, edit);
+		} finally {
+			document.endBatch();
+		}
 	}
 
 	boolean isWritten(@Nullable LineBlocks.Block doc) {
@@ -241,10 +298,22 @@ final class RenderedDocs implements Document.Folds {
 			}
 		}
 		int below = writing.to() + 1;
+		Knowledge.Symbol symbol = described(writing);
+		List<String> words = targets;
+		boolean more = false;
+		if (symbol != null) {
+			DocTags tags = new DocTags(lines, symbol);
+			List<String> missing = tags.missing();
+			more = !missing.isEmpty();
+			if (words.isEmpty() && selection.isEmpty()) {
+				words = selection.equals(asked) &&
+						askedRevision == document.revision() ? missing
+						: tags.offers(selection.head() - start);
+			}
+		}
 		return new CodeView.Comment(false, below >= document.text()
 				.lineCount() || document.text().line(below).trim().isEmpty(),
-				on, usable, MarkdownTool.asksTarget(document) ? targets
-						: List.of());
+				symbol != null, more, on, usable, words);
 	}
 
 	private boolean isUsable(MarkdownTool tool, DocEdit lines, int start) {
