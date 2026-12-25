@@ -2655,7 +2655,7 @@ public class NavigationDrawer implements ShaderList {
 	/** Shows all shaders: where Last opened stands above them, by that. */
 	void showAll() {
 		if (panel.hasRecent() && libraryKey != null) {
-			browser.go(Level.root(libraryKey).enter(Level.ALL));
+			enter(Level.root(libraryKey).enter(Level.ALL));
 		}
 		panel.open();
 	}
@@ -2663,10 +2663,18 @@ public class NavigationDrawer implements ShaderList {
 	/** Shows the folder the file at path of key lies in. */
 	void showFolderOf(@NonNull String key, @NonNull ProjectPath path) {
 		String folder = path.getFolder();
-		browser.go(folder.isEmpty()
+		enter(folder.isEmpty()
 				? Level.root(key)
 				: Level.folder(key, folder));
 		panel.open();
+	}
+
+	// Going to the level shown would throw its list to the top.
+	private void enter(@NonNull Level level) {
+		if (browser.isSearching() || !browser.shown(level).equals(
+				browser.shown(browser.level()))) {
+			browser.go(level);
+		}
 	}
 
 	private void addDestructive(@NonNull Menu menu, int id, int title,

@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -635,6 +636,60 @@ public class OverviewPageTest {
 		settle();
 		list();
 		assertEquals(state(), rest(), page().scrolled());
+	}
+
+	// At the shader the folder is what leads back to the list.
+	@Test
+	public void theListKeepsItsPlaceOverTheNameAndTheFolder()
+			throws IOException {
+		start(200);
+		for (boolean sideways : new boolean[]{false, true}) {
+			turn(sideways);
+			list();
+			rows().scrollToPosition(rows().getAdapter().getItemCount() / 2);
+			settle();
+			int row = first();
+			int top = rows().getChildAt(0).getTop();
+			assertTrue(row > 5);
+			if (sideways) {
+				frame().shaders().close();
+				settle();
+			}
+			openShader();
+			for (int id : new int[]{R.id.sheet_folder, R.id.sheet_all}) {
+				boolean all = id == R.id.sheet_all;
+				if (all && sideways) {
+					continue;
+				}
+				view(id).performClick();
+				settle();
+				assertEquals(!all, browser().isTop());
+				if (!all) {
+					// The drawer brings the row that gets the keys whole
+					// into sight.
+					assertNotNull("sideways " + sideways, rows()
+							.getLayoutManager().findViewByPosition(row));
+					if (!sideways) {
+						assertEquals(row, first());
+						assertEquals(top, rows().getChildAt(0).getTop());
+						view(R.id.bar_code).performClick();
+						settle();
+						list();
+						assertEquals(row, first());
+						openShader();
+					}
+				}
+			}
+			if (!sideways) {
+				// From another level it goes there.
+				openShader();
+				view(R.id.sheet_folder).performClick();
+				settle();
+				assertTrue(browser().isTop());
+				view(R.id.bar_code).performClick();
+				settle();
+			}
+		}
 	}
 
 	// Android scrolls a row up to have room for a menu under it.
