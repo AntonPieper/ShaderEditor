@@ -1,8 +1,12 @@
 package de.markusfisch.android.shadereditor.hardware;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.Manifest;
@@ -11,19 +15,28 @@ import android.os.Looper;
 
 import androidx.annotation.NonNull;
 import androidx.camera.core.CameraSelector;
+import androidx.camera.core.CameraState;
+import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.LifecycleRegistry;
+
+import com.google.common.util.concurrent.ListenableFuture;
 
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+import java.util.concurrent.Executor;
+import java.util.concurrent.FutureTask;
 
 // When a listener holds the camera: it does while the arbiter's holder is
 // not the client that asked before it.
 @RunWith(RobolectricTestRunner.class)
+@Config(sdk = {23, 35})
 public class CameraRestTest {
 	private final Application application =
 			RuntimeEnvironment.getApplication();
@@ -122,6 +135,90 @@ public class CameraRestTest {
 		idle();
 		assertGivenBack();
 		assertEquals(1, asked);
+	}
+
+	@Test
+	public void aCameraXThatDoesNotStartIsSaid() {
+		arbiter.withdraw(other);
+		var listener = new CameraListener(1,
+				CameraSelector.LENS_FACING_BACK, 8, 4, 0, application,
+				arbiter) {
+			@NonNull
+			@Override
+			ListenableFuture<ProcessCameraProvider> startCameraX() {
+				var start = new Start();
+				start.run();
+				return start;
+			}
+		};
+		allow();
+		var running = new LifecycleOwner() {
+			private final LifecycleRegistry registry =
+					new LifecycleRegistry(this);
+
+			@NonNull
+			@Override
+			public Lifecycle getLifecycle() {
+				return registry;
+			}
+		};
+		running.registry.setCurrentState(Lifecycle.State.RESUMED);
+		int[] told = new int[1];
+		listener.setOnPicture(() -> ++told[0]);
+		listener.register(running, () -> ++asked);
+		idle();
+		assertEquals(1, told[0]);
+		assertNotNull(listener.takeFailure());
+		assertNull(arbiter.getHolder());
+	}
+
+	// A start that failed.
+	private static final class Start
+			extends FutureTask<ProcessCameraProvider>
+			implements ListenableFuture<ProcessCameraProvider> {
+		Start() {
+			super(() -> {
+				throw new IllegalStateException("none");
+			});
+		}
+
+		@Override
+		public void addListener(@NonNull Runnable listener,
+				@NonNull Executor executor) {
+			executor.execute(listener);
+		}
+	}
+
+	// Such as one in use elsewhere, or switched off by a policy.
+	@Test
+	public void anErrorOfTheOpenCameraIsSaid() {
+		int[] told = new int[1];
+		listener.setOnPicture(() -> ++told[0]);
+		listener.heard(CameraState.create(CameraState.Type.OPENING));
+		assertNull(listener.takeFailure());
+		listener.heard(CameraState.create(CameraState.Type.PENDING_OPEN,
+				CameraState.StateError.create(
+						CameraState.ERROR_CAMERA_IN_USE)));
+		assertEquals(1, told[0]);
+		assertNotNull(listener.takeFailure());
+	}
+
+	// What was not taken yet is outdated by what comes after it.
+	@Test
+	public void anOpenCameraOutdatesItsError() {
+		var error = CameraState.create(CameraState.Type.PENDING_OPEN,
+				CameraState.StateError.create(
+						CameraState.ERROR_CAMERA_IN_USE));
+		var open = CameraState.create(CameraState.Type.OPEN);
+		listener.heard(error);
+		listener.heard(open);
+		assertNull(listener.takeFailure());
+		assertTrue(listener.takeOpened());
+		assertFalse(listener.takeOpened());
+		listener.heard(open);
+		listener.heard(error);
+		assertFalse(listener.takeOpened());
+		assertNotNull(listener.takeFailure());
 	}
 
 	private void allow() {

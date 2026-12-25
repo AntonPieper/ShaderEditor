@@ -528,6 +528,6 @@ public final class LibraryAdd {
 			return new Imported(created.path(), converted.name(),
 					converted.warnings(), created.problem());
 		}, problem -> new Imported(null, null, List.of(),
-				Said.reason(problem)), done);
+				Said.told(problem)), done);
 	}
 }

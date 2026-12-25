@@ -237,6 +237,7 @@ public final class StateActions {
 	 * says Save everywhere fills no folder.
 	 */
 	void asked(boolean save) {
+		opening.tapAsked();
 		if (!save) {
 			if (model.wish == null && canSave()) {
 				opening.choose(true);
@@ -564,6 +565,11 @@ public final class StateActions {
 			model.carried.key = key;
 			model.carried.shown = shown;
 		}
+	}
+
+	/** A finger came down on the picture. */
+	void fingerDown() {
+		opening.fingerDown();
 	}
 
 	/** The person changes what runs. */
