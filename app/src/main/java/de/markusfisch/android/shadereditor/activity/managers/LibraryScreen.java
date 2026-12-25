@@ -1048,6 +1048,7 @@ public final class LibraryScreen implements ShaderScreen {
 
 	@Override
 	public void onPause() {
+		describing.pause();
 		shaderManager.setResumed(false);
 		pausedTuning = files.isTuning();
 		guard.setDraws(false);

@@ -89,6 +89,9 @@ public final class MarkdownKeys {
 							.getName());
 					info.setCheckable(true);
 					info.setChecked(host.isActivated());
+					// Of a toggle it says the text as its state: a letter
+					// would be said for on and off.
+					info.setText(null);
 				}
 			});
 			add(button, width);

@@ -28,7 +28,11 @@ public final class Writing {
 	final String title;
 	final Document markdown;
 	// Whether the file is the README, all of it the Markdown.
-	private final boolean whole;
+	final boolean whole;
+	// Whether the keyboard was open when the screen was last left; null
+	// while it was not.
+	@Nullable
+	Boolean keyboard;
 	// The Markdown as the sheet opened with it: that much is nothing typed.
 	private final String opened;
 	// The comment as it stands in the file, null for none yet; for the README
