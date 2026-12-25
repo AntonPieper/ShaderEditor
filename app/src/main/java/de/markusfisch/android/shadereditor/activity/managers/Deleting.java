@@ -23,7 +23,8 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
  * unsaved text it was not asked to: when files there have some, they
  * are named in one question, and only a yes deletes them, with the text
  * they had when asked. Text typed meanwhile asks again. Call it on the
- * main thread, after the user confirmed the deletion itself.
+ * main thread, once the deletion itself is decided: confirmed, or of a
+ * file that needs no question.
  */
 final class Deleting {
 	private Deleting() {

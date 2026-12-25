@@ -14,6 +14,9 @@ import android.view.Gravity;
 import android.view.Menu;
 import android.view.View;
 
+import androidx.lifecycle.LifecycleOwner;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -991,7 +994,7 @@ public class NavigationDrawer implements ShaderList {
 		});
 	}
 
-	/** Ask whether to delete the file at path, as its row does. */
+	/** Delete the file at path as its row does: asked about where needed. */
 	public void delete(@NonNull String key, @NonNull OpenProject project,
 			@NonNull ProjectPath path) {
 		folderActions.delete(key, project, List.of(path), path.getFileName(),
@@ -2667,17 +2670,51 @@ public class NavigationDrawer implements ShaderList {
 					Message.letGo();
 					undo.run();
 				});
-		if (gone != null) {
-			bar.addCallback(new Snackbar.Callback() {
-				@Override
-				public void onDismissed(Snackbar dismissed, int event) {
-					// Told twice when another message comes while it goes.
-					dismissed.removeCallback(this);
-					gone.run();
-				}
-			});
+		if (gone != null && !endsSeen(bar, gone)) {
+			return;
 		}
 		Message.hold(bar);
+	}
+
+	// Run gone once bar, which offers to undo, is. Its time runs only while
+	// it can be seen: left, the screen takes it down and shows it again.
+	// False where it cannot be seen now: it is shown once it can.
+	private boolean endsSeen(@NonNull Snackbar bar, @NonNull Runnable gone) {
+		Lifecycle life = activity.getLifecycle();
+		DefaultLifecycleObserver[] seen = {null};
+		Snackbar.Callback ends = new Snackbar.Callback() {
+			@Override
+			public void onDismissed(Snackbar dismissed, int event) {
+				// Told twice when another message comes while it goes.
+				dismissed.removeCallback(this);
+				life.removeObserver(seen[0]);
+				gone.run();
+			}
+		};
+		boolean now = life.getCurrentState().isAtLeast(Lifecycle.State.STARTED);
+		seen[0] = new DefaultLifecycleObserver() {
+			private boolean left = !now;
+
+			@Override
+			public void onStop(@NonNull LifecycleOwner owner) {
+				left = true;
+				bar.removeCallback(ends);
+				Message.dismiss(bar);
+			}
+
+			@Override
+			public void onStart(@NonNull LifecycleOwner owner) {
+				if (left) {
+					life.removeObserver(this);
+					folderActions.sayOffered();
+				}
+			}
+		};
+		if (now) {
+			bar.addCallback(ends);
+		}
+		life.addObserver(seen[0]);
+		return now;
 	}
 
 	void close() {

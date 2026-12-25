@@ -124,6 +124,38 @@ public final class EditorLanguage {
 		return named;
 	}
 
+	// Whether a line of the text speaks to the app in words it does not
+	// know, which may name a file: a host directive of another version, or
+	// one that is misspelled.
+	static boolean saysUnknown(ShaderLanguage language, ProjectPath file,
+			Text text) {
+		if (language != ShaderLanguage.GLSL) {
+			return false;
+		}
+		List<String> lines = new ArrayList<>();
+		boolean host = false;
+		for (int i = 0; i < text.lineCount(); ++i) {
+			lines.add(text.line(i));
+			host = host || text.line(i).contains("se");
+		}
+		if (!host) {
+			return false;
+		}
+		for (PreprocessorScan.Directive directive :
+				PreprocessorScan.scan(lines, file).directives()) {
+			String argument = directive.argument();
+			if (directive.kind() == PreprocessorScan.Kind.PRAGMA &&
+					HostDirective.readsAsHost(argument) &&
+					(!HostDirective.isHostPragma(argument) ||
+							HostDirective.parse(argument, new SourceLocation(
+									file, directive.line(), null))
+									.command() == null)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	static boolean readsIn(ShaderLanguage language, String line) {
 		return language == ShaderLanguage.GLSL &&
 				INCLUDE.matcher(line).lookingAt();

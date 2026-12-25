@@ -486,6 +486,8 @@ final class FolderActions {
 		boolean beyond;
 		// Null until it is known.
 		Boolean undoable;
+		// Asked for one file that may go without a question.
+		Boolean there;
 		// Only asked while the app is the wallpaper.
 		final boolean wallpapers =
 				ShaderWallpaperService.isActive(activity);
@@ -543,6 +545,13 @@ final class FolderActions {
 			wanted = false;
 		}
 
+		// Whether all is told that says whether one file has to be asked
+		// about.
+		private boolean answered() {
+			return told != null && undoable != null && there != null &&
+					(!wallpapers || wallpaperKnown);
+		}
+
 		// Run shown now and after each answer.
 		void follow(Runnable shown) {
 			then = shown;
@@ -575,7 +584,7 @@ final class FolderActions {
 				}
 			}
 			left.add(new OpenProject.Readers(readers.lines(), users,
-					readers.givenUp(), readers.beside(),
+					readers.givenUp(), readers.unknown(), readers.beside(),
 					readers.besideLines(), readers.leaving()));
 		}
 		return left;
@@ -583,6 +592,12 @@ final class FolderActions {
 
 	// Of what was asked last.
 	private Reading chosen;
+	// The one Delete that waits to learn whether it has to ask, and of which
+	// file; null when none does.
+	private Runnable settle;
+	private String settles;
+	// Of the last Delete that asks, which goes on when another is asked.
+	private Reading forced;
 	private boolean destroyed;
 
 	// Only what was asked last is acted on.
@@ -596,12 +611,20 @@ final class FolderActions {
 	/** End what is being read, as the screen goes. */
 	void destroy() {
 		destroyed = true;
+		settle = null;
+		if (forced != null) {
+			forced.end();
+		}
 		last(null);
 	}
 
 	@NonNull
 	Reading read(@NonNull OpenProject project,
 			@NonNull List<ProjectPath> paths) {
+		// A Delete that still waits is not lost to what is asked next.
+		if (settle != null) {
+			settle.run();
+		}
 		Reading asked = new Reading(project, paths);
 		last(asked);
 		return asked;
@@ -622,18 +645,28 @@ final class FolderActions {
 			return;
 		}
 		ProjectPath path = paths.get(0);
+		String id = key + "/" + path;
+		if (settle != null && id.equals(settles)) {
+			// The second tap of one.
+			return;
+		}
 		Reading asked = read(project, paths);
-		boolean[] settled = {false};
-		Runnable settle = () -> {
-			if (settled[0] || asked.ended) {
+		settles = id;
+		// By the question, or the file goes.
+		Runnable now = () -> {
+			settle = null;
+			if (asked.ended) {
 				return;
-			}
-			settled[0] = true;
-			boolean known = asked.told != null && asked.undoable != null &&
-					(!asked.wallpapers || asked.wallpaperKnown);
-			// The app reads the manifest.
-			if (known && asked.undoable && !path.getFileName().equals(
-					ProjectManifest.FILE.toString()) &&
+			} else if (project.closed()) {
+				asked.end();
+			} else if (Boolean.FALSE.equals(asked.there)) {
+				// It went before; the list did not show that yet.
+				asked.end();
+				host.changed(key, path);
+			} else if (asked.answered() && asked.undoable &&
+					// The app reads the manifest.
+					!path.getFileName().equals(
+							ProjectManifest.FILE.toString()) &&
 					readers(asked.told) == null &&
 					uses(project, path) == null &&
 					!isWallpaper(key, asked, paths)) {
@@ -641,31 +674,45 @@ final class FolderActions {
 				Deleting.delete(activity, holds, project, paths, name,
 						results -> deleted(key, project, results));
 			} else {
+				// The dialog follows its answers, whatever is asked next.
+				if (chosen == asked) {
+					chosen = null;
+					forced = asked;
+				}
 				question(key, project, paths, name, false, this::readers,
 						asked);
 			}
 		};
+		settle = now;
+		project.exists(path, there -> {
+			asked.there = there;
+			asked.news();
+		});
 		asked.follow(() -> {
-			if (asked.told != null && asked.undoable != null &&
-					(!asked.wallpapers || asked.wallpaperKnown) ||
-					asked.beyond) {
-				settle.run();
+			if (asked.answered() || asked.beyond) {
+				now.run();
 			}
 		});
 		// Where the answers take long, the question comes without them.
-		new Handler(Looper.getMainLooper()).postDelayed(settle, ANSWERS_MS);
+		new Handler(Looper.getMainLooper()).postDelayed(() -> {
+			if (settle == now) {
+				now.run();
+			}
+		}, ANSWERS_MS);
 	}
 
 	// Whether what the wallpaper shows is at or under one of paths.
 	private boolean isWallpaper(@NonNull String key, @NonNull Reading asked,
 			@NonNull List<ProjectPath> paths) {
-		boolean in = false;
-		for (ProjectPath path : paths) {
-			in |= holds.projects().isLibrary(key) &&
-					asked.wallpaper != null && Moves.within(
-					asked.wallpaper.toString(), path.toString());
+		if (!holds.projects().isLibrary(key) || asked.wallpaper == null) {
+			return false;
 		}
-		return in;
+		for (ProjectPath path : paths) {
+			if (Moves.within(asked.wallpaper.toString(), path.toString())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@NonNull
@@ -701,7 +748,7 @@ final class FolderActions {
 			String included = activity.getString(R.string.library_included,
 					RenameReferences.lines(activity, lines));
 			// There may be more lines than those read.
-			return told.givenUp()
+			return told.givenUp() || told.unknown()
 					? join(included, activity.getString(
 							R.string.nav_read_by_unknown))
 					: included;
@@ -735,6 +782,12 @@ final class FolderActions {
 		TextView message = dialog.findViewById(android.R.id.message);
 		boolean early = asked.told == null;
 		asked.follow(() -> {
+			if (Boolean.FALSE.equals(asked.there)) {
+				// Learned late: there is nothing to ask about.
+				dialog.dismiss();
+				host.changed(key, paths.get(0));
+				return;
+			}
 			CharSequence used = null;
 			if (asked.told != null) {
 				used = uses.of(asked.told);
@@ -890,7 +943,7 @@ final class FolderActions {
 		boolean givenUp = false;
 		Set<ProjectPath> all = new LinkedHashSet<>();
 		for (OpenProject.Readers readers : told) {
-			givenUp |= readers.givenUp();
+			givenUp |= readers.givenUp() || readers.unknown();
 			all.addAll(readers.users());
 		}
 		List<ProjectPath> users = new ArrayList<>(all);
