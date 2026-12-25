@@ -6,7 +6,6 @@ import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewStub;
-import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
@@ -59,6 +58,7 @@ import de.markusfisch.android.shadereditor.tuning.TunedPreparation;
 import de.markusfisch.android.shadereditor.tuning.Tuner;
 import de.markusfisch.android.shadereditor.tuning.TuningSession;
 import de.markusfisch.android.shadereditor.tuning.Window;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
@@ -1378,21 +1378,7 @@ public final class ProjectFileManager {
 						AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
 			}
 		};
-		if (view.hasWindowFocus()) {
-			view.post(go);
-			return;
-		}
-		view.getViewTreeObserver().addOnWindowFocusChangeListener(
-				new ViewTreeObserver.OnWindowFocusChangeListener() {
-					@Override
-					public void onWindowFocusChanged(boolean hasFocus) {
-						if (hasFocus) {
-							view.getViewTreeObserver()
-									.removeOnWindowFocusChangeListener(this);
-							view.post(go);
-						}
-					}
-				});
+		SoftKeyboard.whenWindowFocused(view, () -> view.post(go));
 	}
 
 	// Unsaved text that is given up is gone for good: only after a yes.
