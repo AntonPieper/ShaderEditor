@@ -798,9 +798,13 @@ public class OverviewPageTest {
 			assertTrue(rows().getFocusedChild() != null);
 			ProjectFileManager files = field(field(screen.get(), "screen"),
 					"files");
+			ProjectPath path = ProjectPath.of("s5.frag");
+			boolean[] kept = {false};
+			new Projects(screen.get()).setPreview(files.key(), path, "r",
+					new byte[]{1}, problem -> kept[0] = problem == null);
+			Screens.untilJust("the picture kept", () -> kept[0]);
 			ReflectionHelpers.<NavigationDrawer>getField(field(screen.get(),
-					"screen"), "drawer").setPicture(files.key(),
-					ProjectPath.of("s5.frag"), new byte[]{1});
+					"screen"), "drawer").setPicture(files.key(), path);
 			Screens.untilJust("a row changes",
 					rows()::hasPendingAdapterUpdates);
 		}

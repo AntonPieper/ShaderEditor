@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 
 import de.markusfisch.android.shadereditor.R;
@@ -72,16 +73,19 @@ abstract class DrawerOnScreen {
 		work();
 	}
 
-	// What the app's threads have to do is done, and on screen.
+	// What the app's threads have to do is done, and on screen; only the
+	// first looks stay back where a test holds them.
 	void work() {
-		List<ExecutorService> threads = List.of(
+		List<Executor> threads = List.of(
 				ReflectionHelpers.getStaticField(Projects.class, "QUEUE"),
 				ReflectionHelpers.getStaticField(FolderSource.class, "LOOKS"),
 				ReflectionHelpers.getField(drawer, "listings"));
 		for (int round = 0; round < ROUNDS; ++round) {
 			Shadows.shadowOf(Looper.getMainLooper()).idle();
-			for (ExecutorService thread : threads) {
-				Screens.finish(thread);
+			for (Executor thread : threads) {
+				if (thread instanceof ExecutorService pool) {
+					Screens.finish(pool);
+				}
 			}
 		}
 		Shadows.shadowOf(Looper.getMainLooper()).idle();
