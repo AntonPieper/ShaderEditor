@@ -33,7 +33,9 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -49,6 +51,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 @Config(sdk = {23, 35})
 public class CommunityPicturesTest {
 	private static final String URL = "https://a.test/picture.png";
+	private static final String OTHER = "https://a.test/other.png";
 
 	@Rule
 	public final TemporaryFolder folder = new TemporaryFolder();
@@ -236,5 +239,87 @@ public class CommunityPicturesTest {
 		online = true;
 		want();
 		assertNotNull(pictures.get(URL));
+	}
+
+	// The requests of pictures of their own, run one by one by the test.
+	private final Deque<Runnable> asked = new ArrayDeque<>();
+	private Runnable returns;
+
+	private CommunityPictures held() {
+		return new CommunityPictures(asked::add,
+				new CommunityPictures.Returning() {
+					@Override
+					public void listen(Runnable back) {
+						returns = back;
+					}
+
+					@Override
+					public void stop() {
+					}
+				});
+	}
+
+	private void answerNext() {
+		asked.remove().run();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	private void tell() {
+		returns.run();
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+	}
+
+	// A request begun offline fails only after some seconds: the network
+	// may be back and told of before.
+	@Test
+	public void oneStillRunningWhenTheNetworkReturnsIsAskedAgain() {
+		CommunityPictures slow = held();
+		slow.want(site, URL, 4, true, row);
+		slow.want(site, OTHER, 4, true, row);
+		answerNext();
+		tell();
+		answerNext();
+		online = true;
+		while (!asked.isEmpty()) {
+			answerNext();
+		}
+		assertNotNull(slow.get(URL));
+		assertNotNull(slow.get(OTHER));
+	}
+
+	@Test
+	public void aSiteThatRefusesIsAskedOncePerNetwork() {
+		online = true;
+		status = HttpURLConnection.HTTP_UNAVAILABLE;
+		CommunityPictures slow = held();
+		slow.want(site, URL, 4, true, row);
+		answerNext();
+		tell();
+		answerNext();
+		assertEquals(0, asked.size());
+		// A second network while it is asked: once more for that one.
+		tell();
+		tell();
+		answerNext();
+		answerNext();
+		assertEquals(0, asked.size());
+		assertEquals(4, requests);
+	}
+
+	@Test
+	public void aRowThatLeftIsNotAskedForAgain() {
+		CommunityPictures slow = held();
+		slow.want(site, URL, 4, true, row);
+		slow.want(site, OTHER, 4, true, row);
+		answerNext();
+		tell();
+		slow.unwant(OTHER);
+		Shadows.shadowOf(Looper.getMainLooper()).idle();
+		while (!asked.isEmpty()) {
+			answerNext();
+		}
+		// The one of the row that left was cancelled before it began.
+		assertNull(slow.get(OTHER));
+		assertEquals(0, asked.size());
 	}
 }

@@ -49,6 +49,8 @@ final class CommunityPictures {
 		// Null while nothing is being loaded.
 		private Site.Request request;
 		private boolean failed;
+		// How often a network was told of when the request began.
+		private int told;
 	}
 
 	// The tiles of a screen, and those beside it.
@@ -69,6 +71,8 @@ final class CommunityPictures {
 	// Whether the rows can be seen, and whether returning is listened to.
 	private boolean shown = true;
 	private boolean listening;
+	// How often a network was told of.
+	private int told;
 
 	CommunityPictures(@NonNull Executor threads,
 			@NonNull Returning returning) {
@@ -109,6 +113,7 @@ final class CommunityPictures {
 
 	private void ask(@NonNull String url, @NonNull Wait wait) {
 		int width = wait.width;
+		wait.told = told;
 		wait.request = wait.site.on(threads).get(URI.create(url),
 				Site.Kind.PICTURE, (got, failure) -> {
 			Bitmap bitmap = got != null ? decode(got.bytes(), width) : null;
@@ -139,6 +144,10 @@ final class CommunityPictures {
 		if (mayPass && wait.again) {
 			wait.request = null;
 			wait.failed = true;
+			// A network told of while this ran will not be told of again.
+			if (wait.told != told) {
+				ask(url, wait);
+			}
 		} else {
 			waits.remove(url);
 			if (bitmap != null) {
@@ -188,6 +197,7 @@ final class CommunityPictures {
 		if (!listening) {
 			return;
 		}
+		++told;
 		for (Map.Entry<String, Wait> entry : waits.entrySet()) {
 			Wait wait = entry.getValue();
 			if (wait.failed && wait.request == null) {
