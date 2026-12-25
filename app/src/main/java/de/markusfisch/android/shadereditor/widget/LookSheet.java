@@ -66,6 +66,10 @@ public final class LookSheet {
 			@NonNull Syntax syntax, @NonNull String folder, boolean unsaved) {
 	}
 
+	/** The list it was asked from, of this name, and what shows it again. */
+	public record Origin(@NonNull String name, @NonNull Runnable back) {
+	}
+
 	public interface Host {
 		/** Open the file at the place; the sheet is gone. */
 		void edit(@NonNull Place at);
@@ -97,6 +101,8 @@ public final class LookSheet {
 	private int step;
 	@Nullable
 	private Runnable closeOver;
+	@Nullable
+	private Origin origin;
 	private Insets bars = Insets.NONE;
 
 	// The sheet gives its content a parent only once it is set.
@@ -167,9 +173,17 @@ public final class LookSheet {
 		}
 	}
 
+	/** Lead back from the first file to the list of from. */
+	public void setOrigin(@NonNull Origin from) {
+		origin = from;
+		showBack(page.place().before());
+	}
+
 	private void stepBack() {
 		if (page.place().before() != null) {
 			render(page.place().before());
+		} else if (origin != null) {
+			origin.back().run();
 		}
 	}
 
@@ -202,25 +216,27 @@ public final class LookSheet {
 	// At large text there is room for the arrow alone.
 	private void showBack(@Nullable Page before) {
 		MaterialButton button = view.findViewById(R.id.look_back);
-		button.setVisibility(before != null ? View.VISIBLE : View.GONE);
-		back.setEnabled(before != null);
+		String name = before != null
+				? before.place().path().getFileName()
+				: origin != null ? origin.name() : null;
+		button.setVisibility(name != null ? View.VISIBLE : View.GONE);
+		back.setEnabled(name != null);
 		if (invoked != null && Build.VERSION.SDK_INT >=
 				Build.VERSION_CODES.TIRAMISU) {
 			OnBackInvokedDispatcher dispatcher =
 					dialog.getOnBackInvokedDispatcher();
 			OnBackInvokedCallback callback = (OnBackInvokedCallback) invoked;
 			dispatcher.unregisterOnBackInvokedCallback(callback);
-			if (before != null) {
+			if (name != null) {
 				// Before the sheet's own, which would close it.
 				dispatcher.registerOnBackInvokedCallback(
 						OnBackInvokedDispatcher.PRIORITY_OVERLAY + 1,
 						callback);
 			}
 		}
-		if (before == null) {
+		if (name == null) {
 			return;
 		}
-		String name = before.place().path().getFileName();
 		boolean large = button.getResources().getConfiguration()
 				.fontScale > LARGE_TEXT;
 		button.setText(large ? "" : name);

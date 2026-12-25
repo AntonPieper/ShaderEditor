@@ -28,6 +28,7 @@ import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.tree.OneText;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.widget.LookSheet;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.UsesSheet;
 
@@ -145,13 +146,15 @@ public final class WordDefinition {
 					() -> tell(context.getString(R.string.definition_builtin,
 							word)));
 			case USES -> docs.uses(word, false);
-			case LIST -> list(word, file, definition.places(), doubt);
+			case LIST -> list(word, file, definition.places(), doubt,
+					SoftKeyboard.isOpen(view));
 			case TELL -> tell(none(context, word, definition));
 			case JUMP -> {
 				BuiltTrees.Place place = definition.places().get(0);
 				String to = Objects.toString(place.file(), WordUses.ONE);
 				if (!to.equals(file)) {
-					host.look(to, place.line() + 1, place.start(), doubt);
+					host.look(to, place.line() + 1, place.start(), doubt,
+							null);
 					return;
 				}
 				host.jump(null, place.line() + 1, place.start(), null);
@@ -234,13 +237,21 @@ public final class WordDefinition {
 		};
 	}
 
+	// A row of another file is shown over this one, the list behind its
+	// arrow.
 	private void list(@NonNull String word, @NonNull String file,
-			@NonNull List<BuiltTrees.Place> places, @Nullable String doubt) {
-		boolean keyboard = SoftKeyboard.isOpen(view);
-		sheet = list(view.getContext(), word, file, places, doubt,
-				place -> host.jump(
-						place.file().equals(file) ? null : place.file(),
-						place.line() + 1, place.column(), null));
+			@NonNull List<BuiltTrees.Place> places, @Nullable String doubt,
+			boolean keyboard) {
+		sheet = list(view.getContext(), word, file, places, doubt, place -> {
+			if (place.file().equals(file)) {
+				host.jump(null, place.line() + 1, place.column(), null);
+			} else {
+				host.look(place.file(), place.line() + 1, place.column(), null,
+						new LookSheet.Origin(view.getContext().getString(
+								R.string.definition), () -> list(word, file,
+								places, doubt, keyboard)));
+			}
+		});
 		sheet.setOnDismiss(() -> view.post(() -> host.refocus(keyboard)));
 	}
 

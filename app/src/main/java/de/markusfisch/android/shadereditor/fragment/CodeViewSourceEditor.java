@@ -45,6 +45,7 @@ import de.markusfisch.android.shadereditor.view.SystemBarMetrics;
 import de.markusfisch.android.shadereditor.widget.DocsSheet;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.GoToSheet;
+import de.markusfisch.android.shadereditor.widget.LookSheet;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NameView;
 import de.markusfisch.android.shadereditor.widget.SignatureView;
@@ -380,8 +381,10 @@ final class CodeViewSourceEditor {
 
 				@Override
 				public void look(@NonNull String file, int line, int column,
-						@Nullable String note) {
-					links.look(ProjectPath.of(file), line, column, note);
+						@Nullable String note,
+						@Nullable LookSheet.Origin from) {
+					links.look(ProjectPath.of(file), line, column, note,
+							from);
 				}
 
 				@Override

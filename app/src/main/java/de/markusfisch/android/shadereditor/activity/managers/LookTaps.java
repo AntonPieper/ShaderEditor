@@ -36,16 +36,21 @@ final class LookTaps implements LookSheet.Host {
 	private final ProjectLinks links;
 	private final OpenProject project;
 
+	// What the key back does after Edit, from a list; else null.
+	@Nullable
+	private final Runnable list;
+
 	LookTaps(@NonNull Activity activity, @NonNull ProjectLinks links,
-			@NonNull OpenProject project) {
+			@NonNull OpenProject project, @Nullable Runnable list) {
 		this.activity = activity;
 		this.links = links;
 		this.project = project;
+		this.list = list;
 	}
 
 	@Override
 	public void edit(@NonNull LookSheet.Place at) {
-		links.edit(at);
+		links.edit(at, list);
 	}
 
 	@NonNull
