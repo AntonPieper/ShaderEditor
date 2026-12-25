@@ -130,6 +130,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	private boolean picture = true;
 	private Runnable onPicture = () -> {
 	};
+	private Consumer<CharSequence> onQuality = name -> {
+	};
 	private ArrayAdapter<CharSequence> adapter;
 	@Nullable
 	private CharSequence frameRate;
@@ -392,6 +394,19 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		this.onPicture = onPicture;
 	}
 
+	/** Tell the name of the quality, "1/2", now and whenever it changes. */
+	void setOnQualityListener(@NonNull Consumer<CharSequence> onQuality) {
+		this.onQuality = onQuality;
+		tellQuality();
+	}
+
+	private void tellQuality() {
+		int at = qualityValues.indexOf(quality);
+		if (at >= 0) {
+			onQuality.accept(qualityNames.get(at));
+		}
+	}
+
 	private void showPicture(boolean picture) {
 		if (this.picture != picture) {
 			this.picture = picture;
@@ -542,6 +557,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 
 	private void apply(float quality) {
 		this.quality = quality;
+		tellQuality();
 		// It is loaded again, so it has to settle again.
 		listener.onShaderLoading(shaderSource);
 		listener.onQualityChanged(quality);
@@ -605,6 +621,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 				qualitySpinner.setSelection(at);
 			}
 			this.quality = quality;
+			tellQuality();
 		}
 	}
 

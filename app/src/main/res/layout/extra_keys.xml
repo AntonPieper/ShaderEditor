@@ -1,6 +1,7 @@
 <!-- The row at the keyboard, in the order TalkBack reads. Where the shaders
 	are files: Undo and the list, what is typed next, one thing the place of
-	the caret offers, Redo, and what the shader needs or the way to its picture
+	the caret offers, Redo, the picture's key, and what the shader needs or the
+	way to its picture
 	(KeysRow says what gives way). The released app has the words alone. -->
 <de.markusfisch.android.shadereditor.widget.KeysLayout
 	xmlns:android="http://schemas.android.com/apk/res/android"
@@ -225,6 +226,16 @@
 		android:contentDescription="@string/redo"
 		android:visibility="gone"
 		app:icon="@drawable/ic_redo" />
+
+	<!-- The picture's rate and resolution; opens the passes sheet. -->
+	<de.markusfisch.android.shadereditor.widget.PictureKey
+		android:id="@+id/tool_picture"
+		android:layout_width="wrap_content"
+		android:layout_height="match_parent"
+		android:clickable="true"
+		android:focusable="true"
+		android:minWidth="@dimen/se_tap_target"
+		android:visibility="gone" />
 
 	<!-- What the shader needs, else the way to the picture without the code,
 		lit as in the bar and set apart from the signs one types. -->

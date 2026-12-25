@@ -3109,12 +3109,17 @@ public final class LibraryScreen implements ShaderScreen {
 		passes.play();
 	}
 
+	/** Open the sheet of the picture, or close it. */
+	public void showPicture() {
+		passes.toggle();
+	}
+
 	/** What the sheet of the bar shows of what is open. */
 	@NonNull
 	public SheetContent.Subject subject(
 			@NonNull OpenShader.Actions actions) {
 		return new OpenShader(activity, this, drawer, holds.projects(),
-				shaderViewManager, passes::toggle, actions, describing);
+				shaderViewManager, this::showPicture, actions, describing);
 	}
 
 	// What the sheet of the bar says of the open file.
