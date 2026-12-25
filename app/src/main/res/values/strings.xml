@@ -1273,5 +1273,33 @@
 	<string name="said_lost_file">ShaderEditor lost access to this file, open it again</string>
 	<string name="said_open_folder_to_load">Open this shader\'s folder to load its other files</string>
 	<string name="said_open_folder_to_change">Open this shader\'s folder to change its files</string>
+	<string name="said_not_text_now">the file is not text anymore</string>
+	<string name="said_too_large_now">the file is too large now</string>
+	<string name="said_is_gone">it is gone</string>
+	<string name="said_no_journal">the journal cannot be written</string>
+	<string name="said_no_sync">the journal cannot be synced</string>
+	<string name="said_no_answer">storage does not answer</string>
+	<string name="said_unprotected">the unsaved text of %1$s is not protected: %2$s</string>
+	<string name="said_may_be_missing">unsaved text may be missing: the journal cannot be read now</string>
+	<string name="said_not_recovered_now">the unsaved text cannot be recovered: it cannot be read now</string>
+	<string name="said_unstorable">line %1$s has a character at %2$s that a file cannot hold</string>
+	<string name="said_not_a_text_file">%1$s is not a text file</string>
+	<string name="said_a_picture">%1$s is a picture, not text</string>
+	<string name="said_too_large_here">%1$s is too large for this device</string>
+	<string name="said_larger_than">%1$s is larger than %2$s MiB</string>
+	<string name="said_file_not_found">File not found: %1$s</string>
+	<string name="said_not_read">Could not read %1$s</string>
+	<string name="said_not_read_says">Could not read %1$s: %2$s</string>
+	<string name="said_cannot_be_read">it cannot be read</string>
+	<string name="said_changed_again">the file changed again</string>
+	<string name="said_not_kept_first">its unsaved text cannot be kept first</string>
+	<string name="said_not_recovered">the unsaved text of %1$s cannot be recovered: %2$s</string>
+	<string name="said_too_large_for_device">it is too large for this device</string>
+	<string name="said_not_read_now">it cannot be read now</string>
+	<string name="said_header_damaged">its header is damaged</string>
+	<string name="said_belongs_to">it belongs to %1$s</string>
+	<string name="said_text_damaged">its text is damaged</string>
+	<string name="said_text_too_large">its text is larger than a document may be</string>
+	<string name="said_not_a_journal">it is no journal</string>
 	<string name="said_reason" translatable="false">%1$s</string>
 </resources>

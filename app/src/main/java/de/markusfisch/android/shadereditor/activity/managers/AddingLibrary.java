@@ -28,6 +28,7 @@ import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 
 /**
@@ -406,7 +407,8 @@ final class AddingLibrary {
 	}
 
 	interface NamedThen {
-		void done(@Nullable Named named, @NonNull String why);
+		// why: with no named.
+		void done(@Nullable Named named, @Nullable Said why);
 	}
 
 	// The manifest names entries, in its document as that reads now, with
@@ -418,7 +420,7 @@ final class AddingLibrary {
 		project.load(manifest, ProjectStore.UNKNOWN, problem -> {
 			Document document = project.document(manifest);
 			if (document == null) {
-				then.done(null, String.valueOf(problem));
+				then.done(null, problem);
 				return;
 			}
 			String there = document.text().toString();
@@ -426,7 +428,7 @@ final class AddingLibrary {
 			try {
 				text = LibraryAdding.named(there, manifest, entries);
 			} catch (LibraryAdding.Refused e) {
-				then.done(null, e.getMessage());
+				then.done(null, Said.reason(e.getMessage()));
 				return;
 			}
 			if (link != null || !text.equals(there)) {
@@ -437,7 +439,7 @@ final class AddingLibrary {
 				}
 				document.endBatch();
 			}
-			then.done(new Named(document, there, text), "");
+			then.done(new Named(document, there, text), null);
 		});
 	}
 

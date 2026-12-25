@@ -398,7 +398,7 @@ public class SeveralFilesTest {
 	}
 
 	private static void reload(World world, String name) {
-		List<String> problems = new ArrayList<>();
+		List<Said> problems = new ArrayList<>();
 		world.project.reload(path(name), problems::add);
 		world.steps.settle();
 		assertEquals(1, problems.size());

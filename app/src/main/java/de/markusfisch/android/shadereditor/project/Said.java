@@ -1,5 +1,6 @@
 package de.markusfisch.android.shadereditor.project;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -99,6 +100,43 @@ public record Said(Kind kind, List<String> values, Said then) {
 				"Open this shader's folder to load its other files"),
 		OPEN_FOLDER_TO_CHANGE(
 				"Open this shader's folder to change its files"),
+		// Why unsaved text is not saved, or not kept (FileRecord, FileTexts).
+		NOT_TEXT_NOW("the file is not text anymore"),
+		TOO_LARGE_NOW("the file is too large now"),
+		IS_GONE("it is gone"),
+		NO_JOURNAL("the journal cannot be written"),
+		NO_SYNC("the journal cannot be synced"),
+		NO_ANSWER("storage does not answer"),
+		// The path, and what then says.
+		UNPROTECTED("the unsaved text of %1$s is not protected: %2$s"),
+		MAY_BE_MISSING("unsaved text may be missing: the journal cannot be " +
+				"read now"),
+		NOT_RECOVERED_NOW("the unsaved text cannot be recovered: " +
+				"it cannot be read now"),
+		// The line and the place in it.
+		UNSTORABLE("line %1$s has a character at %2$s that a file cannot " +
+				"hold"),
+		// Why a file was not opened or read again.
+		NOT_A_TEXT_FILE("%1$s is not a text file"),
+		A_PICTURE("%1$s is a picture, not text"),
+		TOO_LARGE_HERE("%1$s is too large for this device"),
+		// The path, and the most MiB a file may have.
+		LARGER_THAN("%1$s is larger than %2$s MiB"),
+		FILE_NOT_FOUND("File not found: %1$s"),
+		NOT_READ("Could not read %1$s"),
+		NOT_READ_SAYS("Could not read %1$s: %2$s"),
+		CANNOT_BE_READ("it cannot be read"),
+		CHANGED_AGAIN("the file changed again"),
+		NOT_KEPT_FIRST("its unsaved text cannot be kept first"),
+		// Why a journal was not read: the path, and what then says.
+		NOT_RECOVERED("the unsaved text of %1$s cannot be recovered: %2$s"),
+		TOO_LARGE_FOR_DEVICE("it is too large for this device"),
+		NOT_READ_NOW("it cannot be read now"),
+		HEADER_DAMAGED("its header is damaged"),
+		BELONGS_TO("it belongs to %1$s"),
+		TEXT_DAMAGED("its text is damaged"),
+		TEXT_TOO_LARGE("its text is larger than a document may be"),
+		NOT_A_JOURNAL("it is no journal"),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
 
@@ -111,11 +149,6 @@ public record Said(Kind kind, List<String> values, Said then) {
 
 	public static Said of(Kind kind, String... values) {
 		return new Said(kind, List.of(values), null);
-	}
-
-	/** A kind whose last value is what then says. */
-	public static Said around(Kind kind, Said then) {
-		return new Said(kind, List.of(), then);
 	}
 
 	/** A reason as it was given, the storage's own words for one. */
@@ -135,10 +168,17 @@ public record Said(Kind kind, List<String> values, Said then) {
 		return null;
 	}
 
+	/** A kind of the values and, last, what then says. */
+	public static Said around(Kind kind, Said then, String... values) {
+		return new Said(kind, List.of(values), then);
+	}
+
 	public String english() {
-		return String.format(Locale.ROOT, kind.english, then == null
-				? values.toArray()
-				: new Object[]{then.english()});
+		List<Object> args = new ArrayList<>(values);
+		if (then != null) {
+			args.add(then.english());
+		}
+		return String.format(Locale.ROOT, kind.english, args.toArray());
 	}
 
 	// As where it is told in English, or put into a longer sentence.
