@@ -404,6 +404,11 @@ public final class Library {
 		return Previews.put(store(), path, revision, png);
 	}
 
+	/** See {@link Previews#settle}. On the queue. */
+	public void settlePictures(Previews.Blank blank) {
+		previews().settle(blank);
+	}
+
 	// See LibraryMove. untitled: the name stem of a shader without a title.
 	public LibraryMove.Result move(LibraryMove.Source source, String untitled,
 			LibraryMove.Chosen chosen, LibraryMove.Selector selector,

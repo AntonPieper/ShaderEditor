@@ -7,7 +7,6 @@ import android.os.Bundle;
 import android.os.Looper;
 import android.view.View;
 
-import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -16,8 +15,6 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.util.ReflectionHelpers;
-
-import de.markusfisch.android.shadereditor.R;
 
 @RunWith(RobolectricTestRunner.class)
 public class DrawerTurnPlaceTest extends DrawerOnScreen {
@@ -29,10 +26,7 @@ public class DrawerTurnPlaceTest extends DrawerOnScreen {
 		for (int i = 0; i < 90; ++i) {
 			file("many/s" + (100 + i) + ".frag", "void main() {}\n", 1);
 		}
-		DrawerLayout layout = screen.findViewById(R.id.drawer_layout);
-		layout.openDrawer((View) screen.findViewById(R.id.navigation_drawer),
-				false);
-		work();
+		openDrawer();
 		enter("many");
 		RecyclerView list = ReflectionHelpers.getField(browser, "list");
 		list.scrollBy(0, 2500);

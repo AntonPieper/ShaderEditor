@@ -17,6 +17,7 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Shot;
 
 /**
  * What a search has collected from the places it looks through, and what
@@ -45,7 +46,7 @@ public final class Finding {
 
 	/** Reads the picture of a file, or of what a folder shows, or null. */
 	public interface Pictures {
-		byte[] of(OpenProject.Item item);
+		Shot of(OpenProject.Item item);
 	}
 
 	/**
@@ -129,7 +130,7 @@ public final class Finding {
 	// What a folder is called other than it is named, by root and path.
 	private final Map<String, String> called = new HashMap<>();
 	// Of the rows shown last, null for those without one.
-	private Map<String, byte[]> pictures = new HashMap<>();
+	private Map<String, Shot> pictures = new HashMap<>();
 	// What stood last for the query: for the same words what stands keeps
 	// its place, and what is new comes below it.
 	private List<Found> order = List.of();
@@ -326,7 +327,7 @@ public final class Finding {
 		ordered = query;
 		int count = mine.size() + explore.size();
 		mine = folded(mine, copies, copied, open.keySet());
-		Map<String, byte[]> before = pictures;
+		Map<String, Shot> before = pictures;
 		pictures = new HashMap<>();
 		List<Listing.Section> sections = new ArrayList<>();
 		int left = shown;
@@ -683,7 +684,7 @@ public final class Finding {
 
 	// The first of the other copies, and a row for more of them.
 	private List<Row> under(Copied one, String key, int shown,
-			Map<String, byte[]> before) {
+			Map<String, Shot> before) {
 		List<Row> rows = new ArrayList<>();
 		int all = one.others.size();
 		for (Match match : one.others.subList(0, Math.min(shown, all))) {
@@ -734,7 +735,7 @@ public final class Finding {
 
 	// As its own folder lists it, named as it stands with the folder it
 	// is in, or what its subject says of it, as its second line; no menu.
-	private Row row(Found entry, Map<String, byte[]> before) {
+	private Row row(Found entry, Map<String, Shot> before) {
 		Root root = entry.root;
 		if (entry.other != null) {
 			Row other = entry.other;
@@ -743,7 +744,7 @@ public final class Finding {
 					other.picture().with(said, null), said);
 		}
 		String key = root.key() + entry.path;
-		byte[] picture = before.containsKey(key)
+		Shot picture = before.containsKey(key)
 				? before.get(key)
 				: root.pictures().of(entry.item);
 		pictures.put(key, picture);

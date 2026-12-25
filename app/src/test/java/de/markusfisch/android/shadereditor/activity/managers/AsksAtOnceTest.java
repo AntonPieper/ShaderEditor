@@ -275,7 +275,7 @@ public class AsksAtOnceTest {
 		until("the project opened", () -> opened[0] != null);
 		drawer.delete(linked, opened[0], path("old"));
 		confirm();
-		until("Undo", () -> undo() != null);
+		awaitOffer();
 		assertEquals(1, folder.list().length);
 		holds.release(opened[0]);
 
@@ -300,9 +300,16 @@ public class AsksAtOnceTest {
 	private void deleteSun() {
 		drawer.delete(key, project, path("Sun"));
 		confirm();
-		until("Undo", () -> undo() != null);
+		awaitOffer();
 		assertNull(read("Sun/common.glsl"));
 		assertEquals(1, aside().size());
+	}
+
+	// The deletion has answered and its message is up. Another message may
+	// stand there before that, with a button of its own.
+	private void awaitOffer() {
+		ProjectHolds holds = ReflectionHelpers.getField(drawer, "holds");
+		until("Undo", () -> holds.offered() != null && undo() != null);
 	}
 
 	private void confirm() {
@@ -311,7 +318,7 @@ public class AsksAtOnceTest {
 		delete.performClick();
 	}
 
-	// The button of the message shown, or null.
+	// The Undo of the message shown, or null.
 	@Nullable
 	private View undo() {
 		for (View root : ReflectionHelpers.<List<View>>getField(
@@ -321,7 +328,8 @@ public class AsksAtOnceTest {
 				"mViews")) {
 			View action = root.findViewById(
 					com.google.android.material.R.id.snackbar_action);
-			if (action != null && action.isShown()) {
+			if (action != null && action.isShown() && text(R.string.undo)
+					.contentEquals(((TextView) action).getText())) {
 				return action;
 			}
 		}
