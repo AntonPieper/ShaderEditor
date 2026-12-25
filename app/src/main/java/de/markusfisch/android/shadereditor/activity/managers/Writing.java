@@ -37,6 +37,8 @@ public final class Writing {
 	@Nullable
 	private String standing;
 	private String written;
+	// The Markdown when it was last kept, written or not.
+	private String seen;
 	// Where in the README the Markdown begins: behind the rest, where it
 	// was added to one that somebody else changed.
 	private int start;
@@ -62,7 +64,7 @@ public final class Writing {
 		this.whole = whole;
 		this.index = index;
 		standing = found;
-		opened = written = markdown;
+		opened = written = seen = markdown;
 		release = project.keep(path);
 		this.markdown = new Document(Text.of(markdown));
 		int at = Math.max(0, Math.min(caret, this.markdown.text().length()));
@@ -121,7 +123,7 @@ public final class Writing {
 	Kept keep() {
 		Document file = project.document(path);
 		String now = markdown.text().toString();
-		if (file == null || now.equals(written)) {
+		if (file == null || now.equals(seen)) {
 			return Kept.NOTHING;
 		}
 		// The step made before goes, so that there is one.
@@ -143,7 +145,9 @@ public final class Writing {
 		// was typed is added.
 		boolean holds = whole ? text.equals(standing)
 				: standing == null || find(text) != null;
-		if (now.equals(holds ? written : opened)) {
+		if (now.equals(holds ? written : opened) ||
+				!holds && now.trim().isEmpty()) {
+			seen = now;
 			// What was taken back is still to be saved.
 			return undone ? Kept.WRITTEN : Kept.NOTHING;
 		}
@@ -186,6 +190,7 @@ public final class Writing {
 			}
 			return Kept.NOTHING;
 		}
+		seen = now;
 		standingBefore = standing;
 		startBefore = start;
 		writtenBefore = written;

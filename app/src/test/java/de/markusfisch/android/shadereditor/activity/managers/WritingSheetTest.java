@@ -365,6 +365,26 @@ public class WritingSheetTest {
 		assertTrue(code(), code().contains("Old. MINE"));
 	}
 
+	@Test
+	public void typedAgainAfterItWasErasedItIsKept() {
+		openSheetOf("block.frag");
+		String older = code();
+		change();
+		type(" MINE");
+		screen.pause().stop();
+		document().replace(0, document().text().length(), Text.of(older));
+		screen.restart().resume();
+		settle();
+		int end = written().text().length();
+		written().replace(end - 5, end, Text.EMPTY);
+		screen.pause().stop();
+		screen.restart().resume();
+		settle();
+		type(" MINE");
+		done();
+		assertTrue(code(), code().contains("Old. MINE"));
+	}
+
 	// What the sheet held at the end of the test above.
 	private static String written(String older) {
 		return older.replace("A window", "MINE A window") + "AGAIN";
