@@ -4,9 +4,10 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
-import android.content.DialogInterface;
+import android.app.Dialog;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.KeyEvent;
@@ -17,7 +18,6 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ListAdapter;
 import android.widget.TextView;
 
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.ListPopupWindow;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -40,6 +40,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
@@ -127,12 +128,6 @@ public class FileMenuTest extends DrawerOnScreen {
 				new File(library, path).toPath()), StandardCharsets.UTF_8);
 	}
 
-	private void confirm() {
-		((AlertDialog) ShadowDialog.getLatestDialog())
-				.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
-		work();
-	}
-
 	@Test
 	public void aHeldFileOffersWhatChooseDoesWithItAndRunningIt()
 			throws IOException {
@@ -203,16 +198,20 @@ public class FileMenuTest extends DrawerOnScreen {
 	}
 
 	@Test
-	public void renameAsksForTheNameAndDeleteAsksFirst() throws IOException {
+	public void renameAsksForTheNameAndDeleteOfAnUnusedFileDoesNot()
+			throws IOException {
 		pond();
 		tab("waves.frag").performLongClick();
 		pick(R.drawable.ic_edit);
 		assertTrue(ShadowDialog.getLatestDialog().isShowing());
-		ShadowDialog.getLatestDialog().dismiss();
+		Dialog renaming = ShadowDialog.getLatestDialog();
+		renaming.dismiss();
 		tab("waves.frag").performLongClick();
 		pick(R.drawable.ic_delete);
-		confirm();
-		assertTrue(!new File(library, "Water/Pond/waves.frag").exists());
+		Screens.until("it went", () ->
+				!new File(library, "Water/Pond/waves.frag").exists());
+		work();
+		assertSame(renaming, ShadowDialog.getLatestDialog());
 		assertEquals(2, ReflectionHelpers.<List<?>>getField(fileRow(),
 				"entries").size());
 	}

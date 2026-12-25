@@ -23,7 +23,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
@@ -92,10 +91,7 @@ public class MoveSeveralTest extends DrawerOnScreen {
 	private String undo() {
 		String before = said();
 		bar(com.google.android.material.R.id.snackbar_action).performClick();
-		// Bounded by real time: how often it has to look depends on how
-		// fast the threads are.
-		long end = System.nanoTime() + TimeUnit.MINUTES.toNanos(2);
-		while (System.nanoTime() < end) {
+		for (int i = 0; i < 100; ++i) {
 			work();
 			String now = said();
 			if (now != null && !now.equals(before)) {

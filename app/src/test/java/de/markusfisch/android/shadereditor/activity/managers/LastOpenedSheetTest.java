@@ -125,10 +125,14 @@ public class LastOpenedSheetTest extends DrawerOnScreen {
 				.delete(browser.folder().key(), browser.folder().project(),
 						List.of(ProjectPath.of(path)), path, folder);
 		work();
-		android.widget.Button ok = ((AlertDialog) ShadowDialog
-				.getLatestDialog()).getButton(DialogInterface.BUTTON_POSITIVE);
-		Screens.until("the question", ok::isEnabled);
-		ok.performClick();
+		// A folder is asked about; a file that nothing reads just goes.
+		if (folder) {
+			android.widget.Button ok = ((AlertDialog) ShadowDialog
+					.getLatestDialog()).getButton(
+							DialogInterface.BUTTON_POSITIVE);
+			Screens.until("the question", ok::isEnabled);
+			ok.performClick();
+		}
 		Screens.until(path + " gone", () -> !new File(library, path).exists()
 				&& undoButton() != null);
 		settle();
