@@ -286,6 +286,9 @@ public class FileMenuTest extends DrawerOnScreen {
 			work();
 			tab("waves.frag").performLongClick();
 			assertEquals(List.of("Save a copy"), entries());
+			int before = filesIn(library);
+			pick(R.drawable.ic_content_copy);
+			assertTrue("no copy made", filesIn(library) > before);
 		} finally {
 			assertTrue(folder.setWritable(true));
 		}
@@ -380,5 +383,75 @@ public class FileMenuTest extends DrawerOnScreen {
 				KeyEvent.KEYCODE_MENU));
 		assertEquals(List.of("Rename", "New file here", "Save a copy",
 				"Move…", "Delete"), entries());
+	}
+
+	// The open file can be changed, the held one lies in a locked folder
+	// and nothing reads it.
+	@Test
+	public void theCopyOfAFileInALockedFolderGoesToTheOwnShaders()
+			throws IOException {
+		start();
+		file("Water/Pond/shader-project.json",
+				"{\"entry\": \"wide.frag\"}", 3);
+		file("Water/Pond/wide.frag", TEXT, 3);
+		file("Water/Pond/lib/glow.glsl", "float g;\n", 2);
+		File lib = new File(library, "Water/Pond/lib");
+		assertTrue(lib.setWritable(false));
+		try {
+			enter("Water");
+			shown("Pond").performClick();
+			work();
+			int before = filesIn(library);
+			tab("glow.glsl").performLongClick();
+			assertEquals(List.of("Save a copy"), entries());
+			pick(R.drawable.ic_content_copy);
+			// What runs and the held file.
+			assertTrue("the copy lacks files: " + filesIn(library),
+					filesIn(library) >= before + 2);
+		} finally {
+			assertTrue(lib.setWritable(true));
+		}
+	}
+
+	private static int filesIn(File folder) {
+		int count = 0;
+		for (File file : folder.listFiles()) {
+			count += file.isDirectory() ? filesIn(file) : 1;
+		}
+		return count;
+	}
+
+	@Test
+	public void aCopyByTheNameSaysSoAndASecondTapMakesNone()
+			throws IOException {
+		View name = name("");
+		for (int i = 0; i < 2; ++i) {
+			holdName(name);
+			List<Act> acts = acts();
+			for (int j = 0; j < acts.size(); ++j) {
+				if (acts.get(j).icon() == R.drawable.ic_content_copy) {
+					assertTrue(menu().performItemClick(j));
+					break;
+				}
+			}
+		}
+		work();
+		assertEquals("Copies saved: 1", said().getText().toString());
+		assertTrue(new File(library, "Bloom copy.frag").exists());
+		assertFalse(new File(library, "Bloom copy 2.frag").exists());
+	}
+
+	@Test
+	public void theMenuKeyOpensNothingWhileFindHidesTheName()
+			throws IOException {
+		View name = name("");
+		ReflectionHelpers.callInstanceMethod(screen, "find");
+		work();
+		assertFalse(name.isShown());
+		screen.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,
+				KeyEvent.KEYCODE_MENU));
+		screen.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,
+				KeyEvent.KEYCODE_MENU));
+		assertNull(menu());
 	}
 }

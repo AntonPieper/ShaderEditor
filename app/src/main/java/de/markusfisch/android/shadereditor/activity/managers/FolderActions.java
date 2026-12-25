@@ -50,6 +50,8 @@ import de.markusfisch.android.shadereditor.widget.SaidWords;
  * thread.
  */
 final class FolderActions {
+	// The files a copy is being saved of, and whether to tell it.
+	private final Map<String, Boolean> copying = new HashMap<>();
 	/** What the drawer does for the actions. */
 	interface Host {
 		/** The folder that holds path changed. */
@@ -158,6 +160,20 @@ final class FolderActions {
 				new ArrayList<>(), new HashMap<>());
 	}
 
+	/**
+	 * As {@link #saveCopies} for the file at path, one copy at a time.
+	 * Tell says that the copy is told also where it was saved: nothing on
+	 * the screen may show it.
+	 */
+	void saveCopyOf(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path, boolean tell) {
+		String id = key + "/" + path;
+		if (!copying.containsKey(id)) {
+			copying.put(id, tell);
+			saveCopies(key, project, List.of(path));
+		}
+	}
+
 	/** Tell how many copies were saved, and why one was not, or null. */
 	void copied(int copies, @Nullable String failed) {
 		String said = copies > 0 ? activity.getString(
@@ -172,7 +188,9 @@ final class FolderActions {
 			@NonNull Map<String, Map<String, Boolean>> folders) {
 		if (i == paths.size()) {
 			changed(key, copies);
-			if (!failed.isEmpty() || paths.size() > 1) {
+			boolean tell = Boolean.TRUE.equals(
+					copying.remove(key + "/" + paths.get(0)));
+			if (tell || !failed.isEmpty() || paths.size() > 1) {
 				copied(copies.size(), failed.isEmpty() ? null
 						: failed.get(0));
 			}

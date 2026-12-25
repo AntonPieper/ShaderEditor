@@ -25,6 +25,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.Naming;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 
 /**
@@ -57,6 +58,7 @@ final class FileRow {
 	private boolean adds;
 	// Whether the code is read, with nothing else in its place.
 	private boolean reading;
+	private OpenProject project;
 	// The menu up, and whether it is by the name in the bar.
 	@Nullable
 	private ListPopupWindow menu;
@@ -173,7 +175,11 @@ final class FileRow {
 	// In the order of the row, the shader first.
 	void show(@NonNull List<Entry> entries, @NonNull RowFiles files) {
 		List<Entry> was = this.entries;
-		boolean same = adds == files.adds() && was.size() == entries.size();
+		// Another project may have files of the same names.
+		OpenProject in = files.project();
+		boolean same = in == project && adds == files.adds() &&
+				was.size() == entries.size();
+		project = in;
 		this.files = files;
 		this.entries = entries;
 		adds = files.adds();
@@ -217,7 +223,8 @@ final class FileRow {
 	 */
 	boolean menuKey(@NonNull KeyEvent event) {
 		int at = selected(entries);
-		boolean alone = alone() && name != null;
+		// Find and the keyboard hide the name.
+		boolean alone = alone() && name != null && name.isShown();
 		if (!shows() && !alone || at < 0 || !entries.get(at).menu()) {
 			return false;
 		}

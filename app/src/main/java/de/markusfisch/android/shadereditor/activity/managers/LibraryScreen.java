@@ -2191,6 +2191,13 @@ public final class LibraryScreen implements ShaderScreen {
 
 					// Of what is seen, as the snackbar's.
 					@Override
+					public void onCopyElsewhere(@NonNull ProjectPath path) {
+						if (open instanceof ProjectFile file) {
+							file.copyElsewhere(path);
+						}
+					}
+
+					@Override
 					public void onSaveCopyOfOpen() {
 						if (open instanceof ProjectFile file) {
 							file.saveCopy();
@@ -2608,7 +2615,8 @@ public final class LibraryScreen implements ShaderScreen {
 			// copied whole, in the layout and with the credit of About's
 			// copy.
 			@Override
-			public void onSaveCopy(@NonNull ProjectFile file) {
+			public void onSaveCopy(@NonNull ProjectFile file,
+					@Nullable ProjectPath also) {
 				states.copying();
 				OpenProject project = file.getProject();
 				ProjectPath shown = file.getPath();
@@ -2641,14 +2649,19 @@ public final class LibraryScreen implements ShaderScreen {
 					return;
 				}
 				moment.reads(UniformTable.builtins(), entry, shown,
-						paths -> {
+						read -> {
 					if (destroyed) {
 						return;
-					} else if (paths == null) {
+					} else if (read == null) {
 						libraryAdd.notCopied(
 								Said.of(Said.Kind.OUT_OF_MEMORY));
 						return;
-					} else if (!holds.projects().isExamples(project.id())) {
+					}
+					List<ProjectPath> paths = new ArrayList<>(read);
+					if (also != null && !paths.contains(also)) {
+						paths.add(also);
+					}
+					if (!holds.projects().isExamples(project.id())) {
 						libraryAdd.saveCopy(moment, entry, shown, paths,
 								looks, selection, state);
 						return;

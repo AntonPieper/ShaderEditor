@@ -845,6 +845,11 @@ public final class OpenProject {
 		return syntax;
 	}
 
+	/** The storage to ask about many files, see {@link ProjectStore#walk}. */
+	public ProjectStore walk() {
+		return store.walk();
+	}
+
 	// The root when null; none when there is no such file.
 	public ProjectStore.Offers offers(ProjectPath path) {
 		return store.offers(path);
