@@ -4,6 +4,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.markdown.Traced;
+
 /**
  * How the editor treats the text of one language. An implementation is
  * immutable, so the editor may call it on any thread.
@@ -33,6 +36,28 @@ public interface Syntax {
 	 */
 	default boolean comment(LexedLine line, int index, LineTokens out) {
 		return false;
+	}
+
+	/**
+	 * The first and last line of each comment that starts in the lines from
+	 * from to to of text and may show rendered, in order. No comment may
+	 * be open at from.
+	 */
+	default List<int[]> docs(Text text, int from, int to) {
+		return Collections.emptyList();
+	}
+
+	/** Whether those lines may have one; costs a look at each. */
+	default boolean mayHaveDocs(Text text, int from, int to) {
+		return false;
+	}
+
+	/**
+	 * The Markdown such a comment shows, where a line of words with a tab
+	 * is a row of a table: what is before the tab names the rest.
+	 */
+	default Traced docPage(String comment) {
+		return Traced.of(comment);
 	}
 
 	// What this language knows of the text reading is of.

@@ -21,10 +21,10 @@ import java.util.List;
 import java.util.Locale;
 
 import de.markusfisch.android.shadereditor.R;
-import de.markusfisch.android.shadereditor.opengl.UniformWarnings;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.widget.CodeView;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 public class ErrorAdapter extends ListAdapter<ErrorAdapter.Row, ErrorAdapter.ViewHolder> {
 	@FunctionalInterface
@@ -158,9 +158,10 @@ public class ErrorAdapter extends ListAdapter<ErrorAdapter.Row, ErrorAdapter.Vie
 
 			List<CodeView.Fix> offered = fixes.of(error);
 			// The button says how to attach an input, or what to use.
-			errorMessage.setText(!offered.isEmpty()
-					? UniformWarnings.withoutFix(error.message())
-					: error.message());
+			errorMessage.setText(!offered.isEmpty() && error.said() != null
+					? SaidWords.of(itemView.getContext(),
+							error.said().withoutFix())
+					: SaidWords.of(itemView.getContext(), error));
 
 			itemView.setOnClickListener(v -> listener.onItemClick(
 					error.file(), error.line()));

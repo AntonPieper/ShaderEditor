@@ -2,6 +2,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -47,6 +48,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowChoreographer;
 import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.shadows.ShadowSystemClock;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
@@ -130,6 +132,56 @@ public class OverviewPageTest {
 	private static void shader(File file) throws IOException {
 		Files.write(file.toPath(), "void main() {}\n".getBytes(
 				StandardCharsets.UTF_8));
+	}
+
+	// Back brings the bar, and Android its bars, to the shader alone.
+	@Test
+	public void thePictureOfTheShaderAloneIsPulled() throws IOException {
+		alone();
+		back();
+		assertTrue(frame().fullScreen().isActive());
+		openShader();
+		assertAtShader();
+		assertNull(((ImageView) view(R.id.page_pull)).getDrawable());
+		swipe(dp(150), dp(500), 12, false);
+		assertClosed();
+		assertTrue(frame().fullScreen().isActive());
+	}
+
+	@Test
+	public void theSheetComesWholeAfterATurnOfTheShaderAlone()
+			throws IOException {
+		alone();
+		for (boolean sideways : new boolean[]{true, false}) {
+			turn(sideways);
+			back();
+			openShader();
+			View sheet = view(R.id.shader_sheet);
+			assertTrue(sheet().isOpen());
+			assertFalse(sheet.isLayoutRequested());
+			assertEquals("sideways " + sideways, window() -
+					sheet.getHeight(), sheet.getTop());
+			if (!sideways) {
+				assertAtShader();
+			}
+			// To the shader alone, without its bar.
+			sheet().close();
+			settle();
+			tap(dp(200), dp(120));
+			settle();
+		}
+	}
+
+	// Without the code and without a bar.
+	private void alone() throws IOException {
+		start(5);
+		openShader();
+		tap(dp(200), dp(120));
+		settle();
+		tap(dp(200), dp(120));
+		settle();
+		assertTrue(frame().fullScreen().isActive());
+		assertFalse(view(R.id.shader_sheet).isShown());
 	}
 
 	@Test
@@ -351,6 +403,90 @@ public class OverviewPageTest {
 		tap(at[0] + 20, at[1] + 20);
 		settle();
 		assertEquals(1, clicks[0]);
+	}
+
+	// Where New will stand there is still what leaves: the code, or the
+	// shader. Held, as a long press comes later.
+	@Test
+	public void aFingerRightAfterTheTapMeetsNothingThatLeaves()
+			throws IOException {
+		start(60);
+		list();
+		int[] at = at(R.id.navigation_new);
+		int[] clicks = {0};
+		view(R.id.navigation_new).setOnClickListener(v -> ++clicks[0]);
+		view(R.id.bar_code).performClick();
+		settle();
+		frames(40);
+		ShadowChoreographer.setPaused(true);
+		ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
+		View root = screen.get().getWindow().getDecorView();
+		StringBuilder met = new StringBuilder();
+		for (int way : new int[]{R.id.bar_shaders, R.id.bar_names}) {
+			for (int after : new int[]{-1, 0, 50, 100, 150, 250}) {
+				int[] bar = at(way);
+				long down = SystemClock.uptimeMillis();
+				touch(root, down, MotionEvent.ACTION_DOWN, bar[0] + 20,
+						bar[1] + 20);
+				touch(root, down, MotionEvent.ACTION_UP, bar[0] + 20,
+						bar[1] + 20);
+				if (after >= 0) {
+					// Else it is down before the tap was heard.
+					Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+							Duration.ofMillis(after));
+				}
+				down = SystemClock.uptimeMillis();
+				touch(root, down, MotionEvent.ACTION_DOWN, at[0] + 20,
+						at[1] + 20);
+				frames(70);
+				touch(root, down, MotionEvent.ACTION_UP, at[0] + 20,
+						at[1] + 20);
+				frames(40);
+				settle();
+				String is = (way == R.id.bar_shaders ? " list " : " shader ") +
+						after;
+				if (frame().fullScreen().isActive()) {
+					met.append(is).append(" full screen");
+					frame().fullScreen().end();
+				}
+				Object toolbar = field(editor().findableCode(), "toolbar");
+				if (ReflectionHelpers.<Boolean>callInstanceMethod(toolbar,
+						"isShown")) {
+					met.append(is).append(" bubble");
+					ReflectionHelpers.callInstanceMethod(toolbar, "hide");
+				}
+				if (clicks[0] > 0) {
+					met.append(is).append(" New");
+					clicks[0] = 0;
+				}
+				if (!sheet().isOpen()) {
+					met.append(is).append(" closed");
+				}
+				sheet().close();
+				frames(60);
+				settle();
+			}
+		}
+		assertEquals("", met.toString());
+	}
+
+	// A busy app draws late, and the page has not begun to come.
+	@Test
+	public void aTapBeforeThePageComesMeetsNothing() throws IOException {
+		start(60);
+		view(R.id.bar_shaders).performClick();
+		ShadowSystemClock.advanceBy(Duration.ofMillis(
+				ViewConfiguration.getDoubleTapTimeout() + 20));
+		View root = screen.get().getWindow().getDecorView();
+		long down = SystemClock.uptimeMillis();
+		touch(root, down, MotionEvent.ACTION_DOWN, dp(60), dp(400));
+		frames(70);
+		touch(root, down, MotionEvent.ACTION_UP, dp(60), dp(400));
+		settle();
+		assertFalse(frame().fullScreen().isActive());
+		assertFalse(ReflectionHelpers.<Boolean>callInstanceMethod(
+				field(editor().findableCode(), "toolbar"), "isShown"));
+		assertAtList("one tap");
 	}
 
 	// On its way, later than the second of two quick taps.
@@ -584,6 +720,60 @@ public class OverviewPageTest {
 		settle();
 		list();
 		assertEquals(state(), rest(), page().scrolled());
+	}
+
+	// At the shader the folder is what leads back to the list.
+	@Test
+	public void theListKeepsItsPlaceOverTheNameAndTheFolder()
+			throws IOException {
+		start(200);
+		for (boolean sideways : new boolean[]{false, true}) {
+			turn(sideways);
+			list();
+			rows().scrollToPosition(rows().getAdapter().getItemCount() / 2);
+			settle();
+			int row = first();
+			int top = rows().getChildAt(0).getTop();
+			assertTrue(row > 5);
+			if (sideways) {
+				frame().shaders().close();
+				settle();
+			}
+			openShader();
+			for (int id : new int[]{R.id.sheet_folder, R.id.sheet_all}) {
+				boolean all = id == R.id.sheet_all;
+				if (all && sideways) {
+					continue;
+				}
+				view(id).performClick();
+				settle();
+				assertEquals(!all, browser().isTop());
+				if (!all) {
+					// The drawer brings the row that gets the keys whole
+					// into sight.
+					assertNotNull("sideways " + sideways, rows()
+							.getLayoutManager().findViewByPosition(row));
+					if (!sideways) {
+						assertEquals(row, first());
+						assertEquals(top, rows().getChildAt(0).getTop());
+						view(R.id.bar_code).performClick();
+						settle();
+						list();
+						assertEquals(row, first());
+						openShader();
+					}
+				}
+			}
+			if (!sideways) {
+				// From another level it goes there.
+				openShader();
+				view(R.id.sheet_folder).performClick();
+				settle();
+				assertTrue(browser().isTop());
+				view(R.id.bar_code).performClick();
+				settle();
+			}
+		}
 	}
 
 	// Android scrolls a row up to have room for a menu under it.

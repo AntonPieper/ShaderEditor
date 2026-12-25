@@ -141,6 +141,7 @@ public final class BarFrame implements Frame {
 		line = new BarLine(sheet, statusbar);
 		code = new CodeLayer(editorFragment, shaderViewManager, codeSwitch,
 				activity.findViewById(R.id.main_layout), statusbar,
+				activity.findViewById(R.id.navbar),
 				covers -> line.setUnseen(covers));
 		foot = new BarFoot(activity, editorFragment, extraKeysManager, sheet,
 				code, this::tapState, () -> toggleAdjust.run());
