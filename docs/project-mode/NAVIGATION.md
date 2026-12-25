@@ -368,10 +368,10 @@ With a hardware keyboard: Ctrl+F finds, Ctrl+H replaces, Ctrl+G goes to a name o
 One that is held is marked, and nothing opens; each tap marks one more, or no longer (`Choosing`, `navigation/Chosen`; the owner's drawings `mix/07` and `13`, 2026-12-25). There is no menu of a row beside it: whatever is done with one is done with ten, by the same buttons.
 
 - **At the top**, in the place of the path, stands the name of the one marked with a pencil that renames it, or "10 chosen", and ✕. TalkBack hears the count for one as well.
-- **At the foot**, in the place of the bar, stand **Wallpaper** and **Share**, large, over **Save a copy**, **Move**, **GitHub** (what Git offers for one folder of the library, 13) and, apart, **Delete**. A button that does nothing with what is marked is dimmed in its place, so none moves under the finger. Sideways all six are in one line where their words fit, and at large fonts they stand two by two; no word is cut (`ChoosingFoot`).
+- **At the foot**, in the place of the bar, stand **Wallpaper** and **Share**, large, over **Save a copy**, **Move**, and, apart, **Delete**. A button that does nothing with what is marked is dimmed in its place and says why in one line, to a tap and to TalkBack. **GitHub** (13) stands before Delete only for one folder that is a repository, and **Hide**, with one Undo, there for shaders of somebody else, so that none need be opened to be hidden; Report is in the sheet of the open one. Without either the others share the width. Sideways all are in one line where their words fit, and at large fonts they stand two by two; no word is cut (`ChoosingFoot`).
 - **A folder is one** and goes with all in it; one marked inside it goes with it and is not counted twice by what is done. The main shader of a folder that is called as it means the folder.
-- **What is offered** is what every one of them allows: Wallpaper and Rename are for one; Move, Delete and Share of several for those of one opened folder, as each has its own storage and its own Undo. An example can be the wallpaper, shared and copied, a shader of somebody else too, and removed from the phone where it is kept; what was opened from elsewhere is shared or leaves the list. The button says **Remove** then, as its files stay.
-- **Done at once:** ten that are moved or deleted are one question and one Undo. Where a name is taken in the folder, none is moved and the chooser says which.
+- **What is offered** is what every one of them allows: Wallpaper and Rename are for one; Move, Delete and Share of several for those of one opened folder, as each has its own storage and its own Undo. An example can be the wallpaper, shared and copied, a shader of somebody else too, and removed from the phone where it is kept; Save a copy of the one that is open takes the text as it is in the editor; what was opened from elsewhere is shared or leaves the list. The button says **Remove** then, as its files stay.
+- **Done at once:** ten that are moved or deleted are one question and one Undo. Where a name is taken in the folder, none is moved and the chooser says which. Undo of a move brings back all or nothing: where one is gone since, or its old name is taken, it says which.
 - **It ends** with ✕, Back or Escape, before Back does anything else, with the last one unmarked, on another level, on the way to the shader and once something was done. Search results are marked where they stand. A turn and Home keep the marks; the end of the process drops them. One that another app deleted meanwhile is marked no longer.
 - **Without holding:** "Choose" in the list's ⋮ begins with none. TalkBack reads each as a checkbox and names its long press "Choose"; Space marks the one with the focus.
 - While one marks, Explore, "All" and the order are dimmed: they lead away. New is not there.
@@ -402,7 +402,7 @@ Drawer: `ShaderEditor` (the name of the app's storage, not translated) · `Explo
 
 First level: `Last opened` · `All %d`. All shaders: `All shaders` · `This week` · `Last week` · `Today` · `in %s` · `No date`. Order, in Explore only: `Most liked` · `Newest` · `By name`. Explore: `Examples` · `Community` · `Official · on this phone` · `Shared by people · online` · `New` · `Folders` · `All` · `by %s` · `New since your last visit` · `%d new` · `Loading what other people made…` · `Shared by people` · `Shared by people · on this phone` · `On this phone` · `No connection.` · `%d more need one.` · `No connection. The grey ones need one.`
 
-Choosing: `Choose` · `%d chosen` · `Stop choosing` (spoken) · `Wallpaper` · `Share` · `Save a copy` · `Move` · `GitHub` · `Delete` or `Remove` · `Copies saved: %d`.
+Choosing: `Choose` · `%d chosen` · `Stop choosing` (spoken) · `Wallpaper` · `Share` · `Save a copy` · `Move` · `GitHub` or `Hide` · `Delete` or `Remove` · `Copies saved: %d`. A dimmed one: `Mark a shader first` · `Only for one at a time` · `These lie in different places` · `Only a shader can be the wallpaper` · `Open it first` · `Only your own can be moved or deleted` · `Nothing can be changed in this folder` · `This file has to stay where it is` · `It is not on this phone`.
 
 The bar: `Code` · `Shaders`. The sheet of the open file: `Share` and `Wallpaper` (under them, `Set Glow.frag as wallpaper` when what runs is not the file open) and, behind ⋮, `Rename` · `Save a copy` · `Move…` · `Run this file` | `Find` · `Go to` · `Add to shader` | `Resolution` · `Save state` · `Open state…` · `About %s` | `Delete`. Settings stands in the drawer's ⋮, Extra keys in Settings, Explore and New in the drawer.
 
@@ -416,7 +416,7 @@ Conflict (section 12): `The stored %s was changed; it has unsaved text here` · 
 
 Delete: `%s deleted` · `Undo` · `%1$s is not put back: %2$s`.
 
-Move: `%1$s moved to %2$s` · `Undo` · `%1$s moved back` · `%1$s cannot be moved: %2$s` · `The move of %1$s is not undone: %2$s was changed since`.
+Move: `%1$s moved to %2$s` · `Undo` · `%1$s moved back` · `%1$s cannot be moved: %2$s` · `The move of %1$s is not undone: %2$s was changed since` · `Moving…` · `The move is not undone: %1$s is gone` · `The move is not undone: there is another %1$s now`.
 
 Errors: `Showing the last picture that worked` · `Details`.
 

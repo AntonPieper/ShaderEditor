@@ -3,12 +3,14 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.DialogInterface;
 import android.os.Bundle;
 import android.os.Looper;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.EditText;
@@ -41,9 +43,11 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.editor.Text;
 import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.navigation.Row;
+import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
@@ -538,5 +542,187 @@ public class ChoosingTest extends DrawerOnScreen {
 		assertEquals("Remove", delete.getText().toString());
 		assertEquals(screen.getString(R.string.nav_remove_from_list),
 				delete.getContentDescription().toString());
+	}
+
+	private String typedCopy(String folder) throws IOException {
+		List<String> texts = new ArrayList<>();
+		Screens.until("the copy", () -> {
+			work();
+			texts.clear();
+			try (var files = Files.walk(new File(library, folder)
+					.toPath())) {
+				for (var file : (Iterable<java.nio.file.Path>)
+						files::iterator) {
+					if (file.toString().endsWith(".frag")) {
+						texts.add(new String(Files.readAllBytes(file),
+								StandardCharsets.UTF_8));
+					}
+				}
+			} catch (IOException e) {
+				return false;
+			}
+			return !texts.isEmpty();
+		});
+		return texts.get(0);
+	}
+
+	// The list has it as it was delivered, the editor as it is now.
+	@Test
+	public void theCopyOfTheOpenExampleHasWhatWasTyped()
+			throws IOException {
+		start();
+		String key = ReflectionHelpers.getField(drawer, "examplesKey");
+		ProjectPath path = ProjectPath.of("First steps/GLES 3/main.frag");
+		drawer.openFile(key, path, null);
+		work();
+		ProjectHolds holds = ReflectionHelpers.getField(drawer, "holds");
+		OpenProject[] open = {null};
+		holds.look(key, opened -> open[0] = opened.project());
+		Screens.until("the example", () -> open[0] != null &&
+				open[0].document(path) != null);
+		open[0].document(path).replace(0, 0, Text.of("// mine\n"));
+		work();
+		openDrawer();
+		browser.go(Level.folder(key, "First steps"));
+		work();
+		drawer.choosing().toggle(browser.rows().stream().filter(row ->
+				row.key().contains("GLES 3")).findFirst().orElseThrow());
+		press(R.id.choosing_copy);
+		assertTrue(typedCopy("GLES 3").startsWith("// mine\n"));
+		assertFalse(isChoosing());
+	}
+
+	private void touch(View button) {
+		View foot = view(R.id.choosing_foot);
+		float x = button.getLeft() + button.getWidth() / 2f;
+		float y = button.getTop() + button.getHeight() / 2f;
+		long now = android.os.SystemClock.uptimeMillis();
+		for (int action : new int[]{MotionEvent.ACTION_DOWN,
+				MotionEvent.ACTION_UP}) {
+			MotionEvent event = MotionEvent.obtain(now, now, action, x, y, 0);
+			foot.dispatchTouchEvent(event);
+			event.recycle();
+		}
+		work();
+	}
+
+	private String said() {
+		TextView text = screen.getWindow().getDecorView().findViewById(
+				com.google.android.material.R.id.snackbar_text);
+		return text != null ? text.getText().toString() : null;
+	}
+
+	private void assertWhy(int id, int why) {
+		MaterialButton button = view(id);
+		String says = screen.getString(why);
+		assertFalse(button.isEnabled());
+		assertEquals(button.getText() + ". " + says,
+				String.valueOf(button.getContentDescription()));
+		touch(button);
+		assertEquals(says, said());
+	}
+
+	@Test
+	public void aDimmedButtonSaysWhy() throws IOException {
+		in(2);
+		file("Box/noise.glsl", "float n;\n", 1);
+		enter("Box");
+		drawer.choosing().begin();
+		work();
+		assertWhy(R.id.choosing_wallpaper, R.string.nav_why_none);
+		hold("noise.glsl");
+		assertWhy(R.id.choosing_wallpaper, R.string.nav_why_runs);
+		assertNull(view(R.id.choosing_move).getContentDescription());
+		tap("s0.frag");
+		assertWhy(R.id.choosing_wallpaper, R.string.nav_why_one);
+		// One of mine with one of somebody else.
+		drawer.choosing().toggle(seen("mira/Tide", "Low tide"));
+		work();
+		for (int id : new int[]{R.id.choosing_share, R.id.choosing_copy,
+				R.id.choosing_move, R.id.choosing_delete}) {
+			assertWhy(id, R.string.nav_why_mixed);
+		}
+		tap("noise.glsl");
+		tap("s0.frag");
+		assertWhy(R.id.choosing_move, R.string.nav_why_own);
+		drawer.choosing().toggle(seen("ada/Dunes", "Dunes"));
+		work();
+		assertWhy(R.id.choosing_share, R.string.nav_why_one);
+		assertEquals(3, chosenLeft());
+	}
+
+	// Asking why does nothing else.
+	private int chosenLeft() {
+		drawer.choosing().toggle(seen("ada/Reef", "Reef"));
+		work();
+		return Integer.parseInt(title().split(" ")[0]);
+	}
+
+	// Its word has all the width, below the icon, also as it first comes.
+	private void assertWhole(int id) {
+		MaterialButton button = view(id);
+		assertEquals(button.getWidth() - button.getPaddingLeft() -
+				button.getPaddingRight(), button.getLayout().getWidth());
+	}
+
+	// Nobody sees a button that never does anything.
+	@Test
+	public void gitHubIsThereOnlyForARepository() throws IOException {
+		in(2);
+		String[] repository = {null};
+		ReflectionHelpers.setField(drawer.choosing(), "git",
+				java.lang.reflect.Proxy.newProxyInstance(
+						GitDrawer.class.getClassLoader(),
+						new Class<?>[]{GitDrawer.class}, (proxy, method, with) -> {
+			if (method.getName().equals("addActions") &&
+					with[1].equals(repository[0])) {
+				((android.view.Menu) with[0]).add("Commit");
+			}
+			return null;
+		}));
+		hold("s0.frag");
+		assertEquals(View.GONE, view(R.id.choosing_git).getVisibility());
+		int width = view(R.id.choosing_copy).getWidth();
+		tap("s0.frag");
+		repository[0] = "Box/Reef";
+		hold("Reef");
+		assertTrue(view(R.id.choosing_git).isShown());
+		assertTrue(view(R.id.choosing_git).isEnabled());
+		assertWhole(R.id.choosing_git);
+		assertTrue(width > view(R.id.choosing_copy).getWidth());
+		tap("s1.frag");
+		assertEquals(View.GONE, view(R.id.choosing_git).getVisibility());
+		assertEquals(width, view(R.id.choosing_copy).getWidth());
+	}
+
+	@Test
+	public void someoneElsesAreHiddenFromTheListWithOneUndo()
+			throws IOException {
+		// Without it the list has no shaders of other people.
+		Shadows.shadowOf(RuntimeEnvironment.getApplication())
+				.grantPermissions(android.Manifest.permission.INTERNET);
+		in(1);
+		OtherShaders others = drawer.others();
+		boolean[] read = {false};
+		others.read(() -> read[0] = true);
+		Screens.until("the site's list", () -> read[0]);
+		hold("s0.frag");
+		assertFalse(view(R.id.choosing_hide).isShown());
+		tap("s0.frag");
+		Choosing choosing = drawer.choosing();
+		choosing.toggle(seen("mira/Tide", "Low tide"));
+		choosing.toggle(seen("ada/Dunes", "Dunes"));
+		work();
+		assertEquals(View.GONE, view(R.id.choosing_git).getVisibility());
+		assertWhole(R.id.choosing_hide);
+		press(R.id.choosing_hide);
+		String hidden = screen.getString(R.string.about_hidden, "2 items");
+		Screens.until("the message", () -> hidden.equals(said()));
+		assertFalse(isChoosing());
+		assertTrue(others.isHidden("mira/Tide"));
+		assertTrue(others.isHidden("ada/Dunes"));
+		undo().performClick();
+		Screens.until("they are back", () -> !others.isHidden("mira/Tide") &&
+				!others.isHidden("ada/Dunes"));
 	}
 }

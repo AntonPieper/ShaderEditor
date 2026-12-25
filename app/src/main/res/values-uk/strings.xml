@@ -550,6 +550,16 @@
 	<string name="nav_cannot_delete">Не вдалося видалити %1$s: %2$s</string>
 	<string name="nav_chosen">Вибрано: %d</string>
 	<string name="nav_choose">Вибрати</string>
+	<string name="nav_hide">Сховати</string>
+	<string name="nav_why_none">Спочатку виберіть шейдер</string>
+	<string name="nav_why_one">Лише для одного за раз</string>
+	<string name="nav_why_mixed">Вони лежать у різних місцях</string>
+	<string name="nav_why_runs">Шпалерами може бути лише шейдер</string>
+	<string name="nav_why_open">Спочатку відкрийте його</string>
+	<string name="nav_why_own">Переміщувати й видаляти можна лише свої</string>
+	<string name="nav_why_read_only">У цій папці нічого не можна змінити</string>
+	<string name="nav_why_stays">Цей файл має залишитися на місці</string>
+	<string name="nav_why_not_kept">Його немає на цьому пристрої</string>
 	<string name="nav_choose_end">Завершити вибір</string>
 	<string name="nav_move_chosen">Перемістити</string>
 	<string name="nav_reading_by_several">З’ясовується, які файли використовують ці…</string>

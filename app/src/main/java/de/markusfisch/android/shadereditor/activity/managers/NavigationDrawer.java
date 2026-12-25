@@ -55,6 +55,7 @@ import de.markusfisch.android.shadereditor.community.Catalog;
 import de.markusfisch.android.shadereditor.community.CommunityShaders;
 import de.markusfisch.android.shadereditor.community.Index;
 import de.markusfisch.android.shadereditor.navigation.Aligned;
+import de.markusfisch.android.shadereditor.navigation.Chosen;
 import de.markusfisch.android.shadereditor.navigation.Contents;
 import de.markusfisch.android.shadereditor.navigation.Crumb;
 import de.markusfisch.android.shadereditor.navigation.Face;
@@ -1046,6 +1047,10 @@ public class NavigationDrawer implements ShaderList {
 				if (browser.listing() != null) {
 					browser.refresh();
 				}
+				// A repository may have been found in the folder chosen.
+				if (choosing != null) {
+					choosing.recheck();
+				}
 			}
 
 			@Override
@@ -1113,8 +1118,22 @@ public class NavigationDrawer implements ShaderList {
 			}
 
 			@Override
-			public void tell(@NonNull String message) {
-				NavigationDrawer.this.tell(message);
+			public boolean isOpen(@NonNull Chosen.Entry entry) {
+				return NavigationDrawer.this.isOpen(entry.isOther() ? null
+								: Item.Place.file(entry.key(), entry.path()),
+						entry.isOther() && others != null
+								? others.find(entry.path()) : null);
+			}
+
+			@Override
+			public void copyOpen() {
+				host.onSaveCopyOfOpen();
+			}
+
+			@Override
+			public void tell(@NonNull String message,
+					@Nullable Runnable undo) {
+				NavigationDrawer.this.tell(message, undo, null);
 			}
 		};
 	}

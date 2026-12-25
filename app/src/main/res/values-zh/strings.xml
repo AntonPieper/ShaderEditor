@@ -498,6 +498,16 @@
 	<string name="nav_cannot_delete">无法删除 %1$s：%2$s</string>
 	<string name="nav_chosen">已选择 %d 项</string>
 	<string name="nav_choose">选择</string>
+	<string name="nav_hide">隐藏</string>
+	<string name="nav_why_none">请先选择一个着色器</string>
+	<string name="nav_why_one">一次只能对一个使用</string>
+	<string name="nav_why_mixed">它们位于不同的位置</string>
+	<string name="nav_why_runs">只有着色器可以设为壁纸</string>
+	<string name="nav_why_open">请先打开它</string>
+	<string name="nav_why_own">只能移动或删除自己的内容</string>
+	<string name="nav_why_read_only">无法更改此文件夹中的内容</string>
+	<string name="nav_why_stays">此文件必须留在原处</string>
+	<string name="nav_why_not_kept">它不在这台设备上</string>
 	<string name="nav_choose_end">结束选择</string>
 	<string name="nav_move_chosen">移动</string>
 	<string name="nav_reading_by_several">正在查找哪些文件使用这些文件…</string>
