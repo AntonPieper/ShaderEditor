@@ -3012,6 +3012,7 @@ public final class LibraryScreen implements ShaderScreen {
 			passes.restore(left.open(), left.pass(), left.paused(),
 					runs != null ? holds.picture(project, runs) : null);
 		}
+		editorFragment.forgetTypedAside();
 	}
 
 	// If the start showed nothing, the screen says that nothing is open.
