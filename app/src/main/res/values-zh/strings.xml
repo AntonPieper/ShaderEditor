@@ -716,7 +716,6 @@
 	<string name="passes_also_reads_all">显示全部 %1$d 个</string>
 	<string name="passes_open_line">在第 %1$d 行打开</string>
 	<string name="passes_quality_label">画质</string>
-	<string name="passes_quality_spoken">画质，%1$s，%2$d × %3$d</string>
 	<string name="passes_gpu_label">GPU 时间</string>
 	<string name="passes_gpu_of">%1$s / %2$s ms</string>
 	<string name="passes_gpu_of_spoken">%1$s 毫秒，每帧可用 %2$s 毫秒</string>
@@ -745,11 +744,9 @@
 	<string name="passes_last_chip">%1$s，上一帧</string>
 	<string name="passes_fit">适应</string>
 	<string name="passes_name_fit">%1$s · 适应</string>
-	<string name="passes_no_limit">不限 fps</string>
 	<plurals name="passes_not_running">
 		<item quantity="other">无法运行：%d 个错误</item>
 	</plurals>
-	<string name="passes_limit">最多 %1$d fps</string>
 	<string name="passes_limit_none">无</string>
 	<string name="passes_limit_menu">帧率上限</string>
 	<string name="passes_size_title">尺寸</string>

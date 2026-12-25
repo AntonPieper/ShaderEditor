@@ -7,7 +7,6 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
-import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -89,9 +88,10 @@ import de.markusfisch.android.shadereditor.project.RenderPlan;
 /**
  * The passes sheet, opened from the frame-rate chip where the shaders
  * are files: what the running shader is made of, and its controls.
- * Pause, Step and Restart act on the picture; quality is a menu. While
- * the sheet is open the code is set aside, so that the picture is seen
- * as it is.
+ * Pause, Step and Restart act on the picture; the frame rate limit and the
+ * resolution are steps. It opens low, with these and the outputs, so that
+ * the picture is clear above it; pulled up it lists the passes. While the
+ * sheet is open the code is set aside, so that the picture is seen as it is.
  *
  * <p>What it shows is one {@link State}, changed only through
  * {@link #set}, and drawn in one place, {@link #render}. It hears the
@@ -109,6 +109,14 @@ public final class PassesSheet {
 
 		/** Tell passes, on any thread, what draws from now on. */
 		void setPassesListener(@Nullable Consumer<RunningPasses> passes);
+
+		/**
+		 * Tell listener, on any thread, the frame rate as it is said, now and
+		 * whenever it is measured, null for none; nobody for null.
+		 */
+		default void setRateListener(
+				@Nullable Consumer<CharSequence> listener) {
+		}
 
 		/** Let watcher hear the passes' pictures and facts. */
 		void watchPasses(@Nullable ShaderEngine.PassWatcher watcher);
@@ -464,6 +472,12 @@ public final class PassesSheet {
 	private int placedHeight = -1;
 	@Nullable
 	private final SideSheetBehavior<View> side;
+	// Whether the bottom sheet was pulled up, or shows only what comes
+	// first.
+	private boolean pulledUp;
+	// Whether the output shown was chosen in the strip, which stays in
+	// sight then, instead of in its row.
+	private boolean fromStrip;
 	private final OnBackPressedCallback back;
 	private final MaterialButton pause;
 	private final View step;
@@ -471,16 +485,22 @@ public final class PassesSheet {
 	private Object running;
 	private final View restart;
 	private final TextView frame;
-	// The render size at the quality chosen, and the quality.
+	// The render size at the quality chosen, and the steps of both.
 	private final TextView renderText;
-	private final Chip quality;
-	private final Chip limit;
+	private final StepRow qualities;
+	private final StepRow limits;
+	private final OutputStrip outputs;
+	// The limits the steps stand for, 0 for the file's own or none.
+	private List<Integer> offered = List.of();
+	// The frame rate as it was told last.
+	@Nullable
+	private CharSequence rate;
 	private final Button notRunning;
 	// What all passes cost the GPU, of the time there is for a frame.
 	private final View gpuLine;
 	private final TextView gpuText;
 	private final float[] qualityValues;
-	// What the menu calls them.
+	// What the steps call them.
 	private final String[] qualityNames;
 	// The quality typed last, "" for none yet.
 	private String typedQuality = "";
@@ -592,11 +612,18 @@ public final class PassesSheet {
 					// Dragged away.
 					if (newState == BottomSheetBehavior.STATE_HIDDEN && state.open) {
 						close();
+					} else if (newState == BottomSheetBehavior.STATE_EXPANDED) {
+						pulledUp = true;
+					} else if (newState == BottomSheetBehavior.STATE_COLLAPSED) {
+						pulledUp = false;
+						// It begins with what comes first.
+						scroll.scrollTo(0, 0);
 					}
 				}
 
 				@Override
 				public void onSlide(@NonNull View bottomSheet, float slideOffset) {
+					showBelow(slideOffset);
 				}
 			});
 		}
@@ -619,7 +646,7 @@ public final class PassesSheet {
 							bottom - top != placedHeight)) {
 						place();
 						if (behavior != null) {
-							behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+							behavior.setState(openState());
 						}
 					}
 				});
@@ -646,20 +673,16 @@ public final class PassesSheet {
 		// One stop for a screen reader, as the quality's line.
 		ViewCompat.setScreenReaderFocusable(gpuLine, true);
 		gpuText = sheet.findViewById(R.id.passes_gpu_time);
-		limit = sheet.findViewById(R.id.passes_limit);
-		limit.setOnClickListener(this::chooseLimit);
-		limit.setOnCloseIconClickListener(this::chooseLimit);
-		limit.setCloseIconContentDescription(activity.getText(
-				R.string.passes_limit_menu));
-		// The arrow opens what the chip opens: one stop for a screen
-		// reader, not a second one for the chip's close icon.
-		ViewCompat.setAccessibilityDelegate(limit, null);
-
-		quality = sheet.findViewById(R.id.passes_quality);
-		quality.setOnClickListener(this::chooseQuality);
-		quality.setOnCloseIconClickListener(this::chooseQuality);
-		// One stop for a screen reader, as the limit's box.
-		ViewCompat.setAccessibilityDelegate(quality, null);
+		limits = sheet.findViewById(R.id.passes_limits);
+		limits.setOnStep(step -> keepLimit(offered.get(step)),
+				this::typeLimit);
+		qualities = sheet.findViewById(R.id.passes_qualities);
+		qualities.setOnStep(this::chooseStep, this::typeQuality);
+		outputs = sheet.findViewById(R.id.passes_outputs);
+		outputs.setOnOutput((file, location) -> {
+			show(file, location, false);
+			fromStrip = true;
+		});
 		renderText = sheet.findViewById(R.id.passes_render_size);
 		// The picture is smaller while the keyboard is up. Posted, as a text
 		// set during a layout keeps the width of the one before.
@@ -685,6 +708,13 @@ public final class PassesSheet {
 		gpuLine.setOnTouchListener((v, event) -> bar.onTouchEvent(event));
 		scroll = sheet.findViewById(R.id.passes_scroll);
 		list = sheet.findViewById(R.id.passes_list);
+		if (behavior != null) {
+			sheet.addOnLayoutChangeListener((v, left, top, right, bottom,
+					oldLeft, oldTop, oldRight, oldBottom) -> placeLow());
+			// The keys may go on to what lies below the screen's edge.
+			sheet.getViewTreeObserver().addOnGlobalFocusChangeListener(
+					(before, now) -> showFocused(now));
+		}
 		addInput = sheet.findViewById(R.id.passes_add_input);
 		addPass = sheet.findViewById(R.id.passes_add_pass);
 		key = sheet.findViewById(R.id.passes_key);
@@ -844,8 +874,86 @@ public final class PassesSheet {
 		view.setChipOpener(null);
 	}
 
+	private int openState() {
+		return pulledUp ? BottomSheetBehavior.STATE_EXPANDED
+				: BottomSheetBehavior.STATE_COLLAPSED;
+	}
+
+	// Whether only what comes first is in sight.
+	private boolean isLow() {
+		return behavior != null && !pulledUp;
+	}
+
+	private void pullUp() {
+		if (behavior != null && state.open && !pulledUp) {
+			pulledUp = true;
+			behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+		}
+	}
+
+	// Low, the sheet ends under the outputs, or the steps where there is
+	// one alone; whole where no passes are listed below.
+	private void placeLow() {
+		int state = behavior.getState();
+		if (state != BottomSheetBehavior.STATE_DRAGGING &&
+				state != BottomSheetBehavior.STATE_SETTLING) {
+			showBelow(pulledUp ? 1 : 0);
+		}
+		int height = sheet.getHeight();
+		if (list.getVisibility() == View.VISIBLE) {
+			View last = outputs.getVisibility() == View.VISIBLE ? outputs
+					: notRunning.getVisibility() == View.VISIBLE ? notRunning
+					: qualities;
+			height = Math.min(height, scroll.getTop() + last.getBottom());
+		}
+		if (height == behavior.getPeekHeight()) {
+			return;
+		}
+		int low = height;
+		if (state == BottomSheetBehavior.STATE_HIDDEN) {
+			behavior.setPeekHeight(low);
+		} else {
+			// Not while it is laid out.
+			sheet.post(() -> behavior.setPeekHeight(low));
+		}
+	}
+
+	// Low, what is pulled up does not look out behind the system's bar; it
+	// comes with the first quarter of the way.
+	private void showBelow(float pulled) {
+		float alpha = list.getVisibility() != View.VISIBLE ? 1f
+				: Math.max(0f, Math.min(1f, pulled * 4));
+		for (View view : new View[]{gpuLine, bar, list}) {
+			view.setAlpha(alpha);
+		}
+	}
+
+	private void showFocused(@Nullable View focused) {
+		if (focused == null || !state.open || pulledUp ||
+				!isIn(focused, scroll)) {
+			return;
+		}
+		var place = new Rect(0, 0, focused.getWidth(), focused.getHeight());
+		((ViewGroup) sheet).offsetDescendantRectToMyCoords(focused, place);
+		if (place.bottom > behavior.getPeekHeight()) {
+			pullUp();
+		}
+	}
+
+	private static boolean isIn(@NonNull View view, @NonNull View parent) {
+		for (var at = view.getParent(); at != null; at = at.getParent()) {
+			if (at == parent) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private void open() {
 		files.opening();
+		pulledUp = false;
+		fromStrip = false;
+		scroll.scrollTo(0, 0);
 		place();
 		colors.clear();
 		set(state.withOpen(true).withTapped(false).withPasses(view.passes())
@@ -885,7 +993,7 @@ public final class PassesSheet {
 		return Math.max(0, code[1] - parent[1]);
 	}
 
-	// The numbers the menu lists below what file says, highest first: the
+	// The numbers offered beside what file says, highest first: the
 	// common ones and the one chosen.
 	static List<Integer> limits(int chosen, int file) {
 		var limits = new TreeSet<Integer>(Collections.reverseOrder());
@@ -900,37 +1008,32 @@ public final class PassesSheet {
 		return new ArrayList<>(limits);
 	}
 
-	// The limits, in a menu at the chip.
-	private void chooseLimit(@NonNull View anchor) {
-		var menu = new PopupMenu(activity, anchor);
+	// The limits as steps, from the lowest up, and last none, or what the
+	// running file says where it says one: "20 · main.frag".
+	private void renderLimits() {
+		var output = state.passes.output();
+		int file = output != null ? output.fps() : 0;
+		boolean own = state.limit > 0 && !isListed(state.limit);
+		var next = limits(own ? 0 : state.limit, file);
+		Collections.reverse(next);
+		next.add(0);
+		offered = next;
+		var names = new ArrayList<String>();
+		for (int limit : next) {
+			names.add(limit > 0 ? String.valueOf(limit)
+					: file > 0 ? file + " \u00b7 " + output.file().getFileName()
+					: activity.getString(R.string.passes_limit_none));
+		}
+		limits.show(names, next.indexOf(state.limit),
+				own ? String.valueOf(state.limit) : null);
+	}
+
+	// The field offers the limit of one's own chosen, else the last one.
+	private void typeLimit() {
 		var output = state.passes.output();
 		int file = output != null ? output.fps() : 0;
 		// Where that limit is written.
 		String source = file > 0 ? output.file().getFileName() : "";
-		// An item's id is its limit, 0 for the file's or none.
-		menu.getMenu().add(1, 0, 0, file > 0
-				? file + " · " + source
-				: activity.getString(R.string.passes_limit_none))
-				.setChecked(state.limit == 0);
-		for (int limit : limits(state.limit, file)) {
-			menu.getMenu().add(1, limit, 0, String.valueOf(limit))
-					.setChecked(limit == state.limit);
-		}
-		menu.getMenu().setGroupCheckable(1, true, true);
-		menu.getMenu().add(2, -1, 0, R.string.number_other);
-		menu.setOnMenuItemClickListener(item -> {
-			if (item.getItemId() < 0) {
-				typeLimit(file, source);
-			} else {
-				keepLimit(item.getItemId());
-			}
-			return true;
-		});
-		menu.show();
-	}
-
-	// The field offers the limit of one's own chosen, else the last one.
-	private void typeLimit(int file, @NonNull String source) {
 		if (state.limit > 0 && !isListed(state.limit)) {
 			typedLimit = state.limit;
 		}
@@ -973,6 +1076,7 @@ public final class PassesSheet {
 	// Of a pass with several out variables, the one at location.
 	private void show(@Nullable ProjectPath file, int location,
 			boolean tapped) {
+		fromStrip = false;
 		view.showPass(file, location);
 		fit(null);
 		set(state.withShown(file, location).withTapped(tapped));
@@ -1115,6 +1219,13 @@ public final class PassesSheet {
 		if (state.open != (watching != null)) {
 			Object token = state.open ? new Object() : null;
 			watching = token;
+			view.setRateListener(token == null ? null : said ->
+					handler.post(() -> {
+						if (watching == token) {
+							rate = said;
+							renderFrame();
+						}
+					}));
 			view.watchPasses(token == null ? null : new ShaderEngine.PassWatcher() {
 				// Last round's pixels and pictures; a picture that did
 				// not change is not made or shown again.
@@ -1210,32 +1321,8 @@ public final class PassesSheet {
 		set(state.withQuality(quality));
 	}
 
-	// The qualities, in a menu at the box.
-	private void chooseQuality(@NonNull View anchor) {
-		var menu = new PopupMenu(activity, anchor);
-		var items = menu.getMenu();
-		// An item's id is its place in the list, or own for one's own.
-		int own = qualityValues.length;
-		int chosen = listed(state.quality);
-		for (int i = 0; i < own; ++i) {
-			items.add(1, i, 0, qualityNames[i]).setChecked(i == chosen);
-		}
-		float ownValue = state.quality;
-		if (chosen < 0) {
-			items.add(1, own, 0, ShareRules.label(ownValue)).setChecked(true);
-		}
-		items.setGroupCheckable(1, true, true);
-		items.add(2, -1, 0, R.string.number_other);
-		menu.setOnMenuItemClickListener(item -> {
-			int id = item.getItemId();
-			if (id < 0) {
-				typeQuality();
-			} else {
-				chooseQuality(id < own ? qualityValues[id] : ownValue);
-			}
-			return true;
-		});
-		menu.show();
+	private void chooseStep(int step) {
+		chooseQuality(qualityValues[step]);
 	}
 
 	// Its place in the list, -1 for one of one's own.
@@ -1256,7 +1343,7 @@ public final class PassesSheet {
 			typedQuality = ShareRules.label(state.quality);
 		}
 		NumberDialog.show(activity.getSupportFragmentManager(), QUALITY_FIELD,
-				R.string.passes_quality_label, R.string.number_quality_label,
+				R.string.resolution, R.string.number_quality_label,
 				typedQuality, InputType.TYPE_CLASS_TEXT |
 						InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
 				new ShareRules.Quality(view.maxTextureSize()));
@@ -1291,7 +1378,7 @@ public final class PassesSheet {
 			editor.setAside(state.open, animates);
 			if (behavior != null) {
 				behavior.setState(state.open
-						? BottomSheetBehavior.STATE_EXPANDED
+						? openState()
 						: BottomSheetBehavior.STATE_HIDDEN);
 			} else if (side != null) {
 				side.setState(state.open
@@ -1320,25 +1407,12 @@ public final class PassesSheet {
 		pause.setContentDescription(pauseName);
 		ViewCompat.setTooltipText(pause, pauseName);
 		step.setEnabled(runs && state.paused);
-		// Where Step is: only while paused, where it changes.
-		frame.setVisibility(runs && state.paused ? View.VISIBLE : View.GONE);
-		// Set even while hidden, a new text would lay the sheet out.
-		if (runs && state.paused) {
-			frame.setText(activity.getString(R.string.passes_frame, state.frame));
-		}
+		renderFrame();
 		restart.setEnabled(runs);
-		limit.setEnabled(runs);
-		// A new text lays the sheet out again.
-		int most = state.mostFrames();
-		if (most != was.mostFrames() || was == state) {
-			// Filled while the shader is throttled, outlined otherwise.
-			limit.setChipBackgroundColor(ColorStateList.valueOf(most > 0
-					? MaterialColors.getColor(limit,
-							com.google.android.material.R.attr.colorSecondaryContainer)
-					: Color.TRANSPARENT));
-			limit.setText(most > 0
-					? activity.getString(R.string.passes_limit, most)
-					: activity.getString(R.string.passes_no_limit));
+		limits.setEnabled(runs);
+		if (state.limit != was.limit || state.passes != was.passes ||
+				was == state) {
+			renderLimits();
 		}
 		if (state.quality != was.quality || state.open && !was.open) {
 			renderQuality();
@@ -1361,6 +1435,8 @@ public final class PassesSheet {
 				state.location != was.location ||
 				state.passes != was.passes) {
 			ui.setShown(shownOutput());
+			outputs.setPasses(state.passes);
+			outputs.choose(state.shown, state.location);
 		}
 		if (!state.open) {
 			return;
@@ -1395,6 +1471,11 @@ public final class PassesSheet {
 		if ((selected || whole) && state.open) {
 			// Before the transition, which starts from the old places.
 			OneShotPreDrawListener.add(list, this::revealGrown);
+		}
+		if (built || state.pictures != seen.pictures ||
+				state.passes != seen.passes) {
+			outputs.setPictures((file, location) -> state.pictures.get(
+					new PictureKey(file, location)));
 		}
 		if (built) {
 			renderRows();
@@ -1455,25 +1536,21 @@ public final class PassesSheet {
 						!rows.get(0).outputs().isEmpty());
 	}
 
-	// "Quality 1080 × 2424   1/1": the render size the passes' sizes are
-	// shares of, and the box of the quality.
+	// "58 fps", or while paused, where Step changes it, the frame.
+	private void renderFrame() {
+		say(frame, state.runs() && state.paused
+				? activity.getString(R.string.passes_frame, state.frame)
+				: state.runs() && rate != null ? rate.toString() : "\u2013");
+	}
+
+	// The render size the passes' sizes are shares of, and the steps of it.
 	private void renderQuality() {
 		var size = renderSize();
-		renderText.setText(activity.getString(R.string.passes_size, size.width(),
+		say(renderText, activity.getString(R.string.passes_size, size.width(),
 				size.height()));
 		int listed = listed(state.quality);
-		String name = listed < 0 ? ShareRules.label(state.quality)
-				: qualityNames[listed];
-		// Filled while the picture is made smaller, as the limit's box
-		// is while it holds frames back.
-		quality.setChipBackgroundColor(ColorStateList.valueOf(state.quality < 1
-				? MaterialColors.getColor(quality,
-						com.google.android.material.R.attr.colorSecondaryContainer)
-				: Color.TRANSPARENT));
-		quality.setText(name);
-		quality.setContentDescription(activity.getString(
-				R.string.passes_quality_spoken, name, size.width(),
-				size.height()));
+		qualities.show(Arrays.asList(qualityNames), listed,
+				listed < 0 ? ShareRules.label(state.quality) : null);
 	}
 
 	// The picture at the quality chosen, as the engine sizes it.
@@ -1620,7 +1697,7 @@ public final class PassesSheet {
 		var rows = state.passes.rows();
 		boolean visible = lists(state.passes, !alsoFiles.isEmpty());
 		bar.setVisibility(visible ? View.VISIBLE : View.GONE);
-		scroll.setVisibility(visible ? View.VISIBLE : View.GONE);
+		list.setVisibility(visible ? View.VISIBLE : View.GONE);
 		list.removeAllViews();
 		if (!visible) {
 			list.setRail(null);
@@ -1723,7 +1800,7 @@ public final class PassesSheet {
 	// and what runs keeps running.
 	private void renderAlso() {
 		also.removeAllViews();
-		if (scroll.getVisibility() != View.VISIBLE || alsoFiles.isEmpty()) {
+		if (list.getVisibility() != View.VISIBLE || alsoFiles.isEmpty()) {
 			return;
 		}
 		var inflater = LayoutInflater.from(activity);
@@ -1975,7 +2052,8 @@ public final class PassesSheet {
 	private void revealGrown() {
 		var rows = state.passes.rows();
 		int selected = state.selected();
-		if (selected < 0 || selected >= list.getChildCount() ||
+		if (fromStrip || isLow() || selected < 0 ||
+				selected >= list.getChildCount() ||
 				!state.grown(rows.get(selected))) {
 			return;
 		}

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One output of the strip in the passes sheet: its picture, with an
+	outline while it is the one shown, over its name. -->
+<merge
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto">
+
+	<com.google.android.material.imageview.ShapeableImageView
+		android:id="@+id/output_picture"
+		android:layout_width="@dimen/output_picture"
+		android:layout_height="@dimen/output_picture"
+		android:layout_gravity="center_horizontal"
+		android:layout_marginHorizontal="4dp"
+		android:layout_marginTop="4dp"
+		android:padding="1.5dp"
+		android:scaleType="centerCrop"
+		app:shapeAppearance="?attr/shapeAppearanceCornerSmall"
+		app:strokeWidth="3dp" />
+
+	<TextView
+		android:id="@+id/output_name"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:layout_marginHorizontal="4dp"
+		android:layout_marginVertical="4dp"
+		android:minWidth="@dimen/output_picture"
+		android:maxWidth="104dp"
+		android:ellipsize="end"
+		android:gravity="center_horizontal"
+		android:maxLines="1"
+		android:textAppearance="?attr/textAppearanceBodySmall" />
+</merge>

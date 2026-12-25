@@ -1,0 +1,509 @@
+package de.markusfisch.android.shadereditor.widget;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.RadioButton;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.util.Consumer;
+import androidx.fragment.app.DialogFragment;
+
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
+
+import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.Screens;
+import de.markusfisch.android.shadereditor.opengl.PassPicture;
+import de.markusfisch.android.shadereditor.opengl.RunningPasses;
+import de.markusfisch.android.shadereditor.opengl.ShaderEngine;
+import de.markusfisch.android.shadereditor.project.PassOutputs;
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+
+// The sheet as it opens: low, with the frame rate limit and the resolution
+// as steps and the outputs as pictures, and what is below pulled up.
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class, qualifiers = "w360dp-h740dp",
+		sdk = {23, 35})
+public class PassesSheetLowTest {
+	private static final String[] EIGHT = {"scene.frag", "bright.frag",
+			"blur-x.frag", "blur-y.frag", "depth.frag", "fog.frag",
+			"grain.frag", "main.frag"};
+
+	@Rule
+	public final Screens screens = new Screens();
+
+	private final List<String> calls = new ArrayList<>();
+	private AppCompatActivity activity;
+	private PassesSheet sheet;
+	private ShaderEngine.PassWatcher watcher;
+	private Consumer<CharSequence> rate;
+	private Consumer<RunningPasses> heard;
+	private RunningPasses passes;
+	private float quality = 1;
+	private int limit;
+
+	@Test
+	public void itOpensLowUnderTheOutputs() {
+		open(rows(0, List.of(), EIGHT));
+		assertEquals(BottomSheetBehavior.STATE_COLLAPSED,
+				behavior().getState());
+		int height = root().getHeight() - bottomSheet().getTop();
+		int strip = bottomOf(strip());
+		assertEquals(strip, height, 1);
+		assertTrue(bottomSheet().getHeight() > height);
+		// What is below does not look out behind the system's bar.
+		assertEquals(0f, list().getAlpha(), 0f);
+		// Closed and opened again it is low again.
+		behavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+		settle();
+		assertEquals(BottomSheetBehavior.STATE_EXPANDED,
+				behavior().getState());
+		assertEquals(1f, list().getAlpha(), 0f);
+		sheet.close();
+		settle();
+		sheet.toggle();
+		settle();
+		assertEquals(BottomSheetBehavior.STATE_COLLAPSED,
+				behavior().getState());
+	}
+
+	// Text has its real size in the tests of Android 15 only.
+	@Test
+	@Config(sdk = 35)
+	public void thePictureHasMoreThanHalfOfTheScreen() {
+		open(rows(0, List.of(), EIGHT));
+		int height = root().getHeight() - bottomSheet().getTop();
+		assertTrue(height / density() + " dp", height < .45f *
+				root().getHeight());
+	}
+
+	@Test
+	public void itStaysPulledUpWhenThePassesChange() {
+		open(rows(0, List.of(), EIGHT));
+		behavior().setState(BottomSheetBehavior.STATE_EXPANDED);
+		settle();
+		tell(rows(0, List.of(), "scene.frag", "main.frag"));
+		settle();
+		assertEquals(BottomSheetBehavior.STATE_EXPANDED,
+				behavior().getState());
+	}
+
+	@Test
+	public void onePassHasNoOutputsAndIsWhole() {
+		open(rows(0, List.of(), "main.frag"));
+		assertEquals(View.GONE, strip().getVisibility());
+		assertEquals(root().getHeight(), bottomSheet().getBottom(), 1);
+		assertEquals(1f, ((View) activity.findViewById(R.id.passes_gpu))
+				.getAlpha(), 0f);
+	}
+
+	@Test
+	public void theResultIsFirstAndEachVariableHasAPicture() {
+		open(rows(0, List.of("flow", "ink", "heat"), EIGHT));
+		assertEquals(List.of("main", "scene", "bright", "blur-x", "blur-y",
+				"depth", "flow", "ink", "heat", "grain"), names());
+		assertTrue(tile(0).isSelected());
+	}
+
+	@Test
+	public void twoOfOneNameSayTheirFolder() {
+		open(rows(0, List.of(), "a/blur.frag", "b/blur.frag", "main.frag"));
+		assertEquals(List.of("main", "a/blur", "b/blur"), names());
+	}
+
+	@Test
+	public void aTapShowsAnOutputAndTheSheetStaysLow() {
+		open(rows(0, List.of("flow", "ink", "heat"), EIGHT));
+		tile(7).performClick();
+		settle();
+		assertEquals("showPass fog.frag 1", calls.get(calls.size() - 1));
+		assertTrue(sheet.isOpen());
+		assertEquals(BottomSheetBehavior.STATE_COLLAPSED,
+				behavior().getState());
+		assertTrue(tile(7).isSelected());
+		assertFalse(tile(0).isSelected());
+		assertEquals(0, scroll().getScrollY());
+		// It is in sight whole.
+		assertTrue(tile(7).getRight() <= strip().getScrollX() +
+				strip().getWidth());
+		tile(0).performClick();
+		settle();
+		assertEquals("showPass null 0", calls.get(calls.size() - 1));
+		assertTrue(tile(0).isSelected());
+	}
+
+	// The strip shows the pictures of the rows: nothing else is asked of
+	// the engine, however many there are, and a round lays nothing out.
+	@Test
+	public void theStripHasThePicturesOfTheRows() {
+		open(rows(0, List.of(), EIGHT));
+		watcher.onPictures(pictures(0xff102030));
+		settle();
+		var first = bitmap(tile(1));
+		assertNotNull(first);
+		assertEquals(first, ((BitmapDrawable) ((ImageView) list()
+				.getChildAt(0).findViewById(R.id.pass_picture))
+				.getDrawable()).getBitmap());
+		int[] layouts = {0};
+		root().getViewTreeObserver().addOnGlobalLayoutListener(
+				() -> ++layouts[0]);
+		watcher.onPictures(pictures(0xff302010));
+		ShadowLooper.idleMainLooper();
+		assertNotSame(first, bitmap(tile(1)));
+		assertEquals(0, layouts[0]);
+		assertEquals(1, calls.stream().filter("watch"::equals).count());
+	}
+
+	@Test
+	public void aNewRateLaysNothingOut() {
+		open(rows(0, List.of(), EIGHT));
+		rate.accept("58 fps");
+		settle();
+		TextView says = activity.findViewById(R.id.passes_frame);
+		assertEquals("58 fps", says.getText().toString());
+		int[] layouts = {0};
+		root().getViewTreeObserver().addOnGlobalLayoutListener(
+				() -> ++layouts[0]);
+		for (String next : new String[]{"9 fps", "120 fps", "on change"}) {
+			rate.accept(next);
+			ShadowLooper.idleMainLooper();
+			assertEquals(next, says.getText().toString());
+			assertFalse(next, root().isLayoutRequested());
+		}
+		assertEquals(0, layouts[0]);
+		assertEquals(View.ACCESSIBILITY_LIVE_REGION_NONE,
+				says.getAccessibilityLiveRegion());
+		sheet.close();
+		assertEquals(null, rate);
+	}
+
+	@Test
+	public void theLimitsAreSteps() {
+		open(rows(0, List.of(), "main.frag"));
+		assertEquals(List.of("5", "15", "30", "60", "*None", "Other…"),
+				steps(R.id.passes_limits));
+		cell(R.id.passes_limits, 2).performClick();
+		settle();
+		assertEquals("keepFrameRateLimit 30", calls.get(calls.size() - 1));
+		assertEquals(List.of("5", "15", "*30", "60", "None", "Other…"),
+				steps(R.id.passes_limits));
+		type(R.id.passes_limits, PassesSheet.LIMIT_FIELD, "24");
+		assertEquals(List.of("5", "15", "30", "60", "None", "*24…"),
+				steps(R.id.passes_limits));
+	}
+
+	@Test
+	public void theFilesOwnRateStandsInThePlaceOfNone() {
+		open(rows(20, List.of(), "main.frag"));
+		assertEquals(List.of("5", "15", "30", "60", "*20 · main.frag",
+				"Other…"), steps(R.id.passes_limits));
+	}
+
+	@Test
+	public void nothingThatRunsHasNoLimitToChoose() {
+		open(RunningPasses.NONE);
+		assertFalse(cell(R.id.passes_limits, 0).isEnabled());
+		assertEquals("–", ((TextView) activity.findViewById(
+				R.id.passes_frame)).getText().toString());
+	}
+
+	// All of them in sight, each at least 48 dp high, in the usual text.
+	@Test
+	@Config(qualifiers = "de-w360dp-h740dp", sdk = 35)
+	public void theStepsAreAllInSight() {
+		open(rows(0, List.of(), EIGHT));
+		for (int id : new int[]{R.id.passes_limits, R.id.passes_qualities}) {
+			View row = activity.findViewById(id);
+			var cells = cells(id);
+			assertTrue(cells.getWidth() + " in " + row.getWidth(),
+					cells.getWidth() <= row.getWidth() -
+							row.getPaddingLeft() - row.getPaddingRight());
+			assertTrue(cells.getHeight() >= 48 * density());
+		}
+	}
+
+	@Test
+	@Config(qualifiers = "ru-w360dp-h740dp", fontScale = 2f, sdk = 35)
+	public void inTheLargestTextTheChosenStepIsInSight() {
+		limit = 24;
+		quality = 2;
+		open(rows(0, List.of(), EIGHT));
+		for (int id : new int[]{R.id.passes_limits, R.id.passes_qualities}) {
+			View row = activity.findViewById(id);
+			var cells = cells(id);
+			int chosen = 0;
+			for (int i = 0; i < cells.getChildCount(); ++i) {
+				var cell = (TextView) cells.getChildAt(i);
+				assertEquals(0, cell.getLayout().getEllipsisCount(0));
+				assertTrue(cell.getWidth() >= cell.getPaint().measureText(
+						cell.getText().toString()) + 8 * density() - 1);
+				chosen = cell.isActivated() ? i : chosen;
+			}
+			View cell = cells.getChildAt(chosen);
+			assertTrue(cell.isActivated());
+			assertTrue(cell.getLeft() >= row.getScrollX());
+			assertTrue(cell.getRight() <= row.getScrollX() + row.getWidth());
+		}
+	}
+
+	@Test
+	public void aStepIsReadAsAChoice() {
+		open(rows(0, List.of(), "main.frag"));
+		var none = AccessibilityNodeInfo.obtain();
+		cell(R.id.passes_limits, 4).onInitializeAccessibilityNodeInfo(none);
+		assertEquals(RadioButton.class.getName(), none.getClassName());
+		assertTrue(none.isCheckable());
+		assertTrue(none.isChecked());
+		var other = AccessibilityNodeInfo.obtain();
+		cell(R.id.passes_limits, 5).onInitializeAccessibilityNodeInfo(other);
+		assertFalse(other.isCheckable());
+	}
+
+	// What the keys go to is in sight.
+	@Test
+	public void theFocusPullsItUp() {
+		open(rows(0, List.of(), EIGHT));
+		cell(R.id.passes_limits, 0).setFocusableInTouchMode(true);
+		cell(R.id.passes_limits, 0).requestFocus();
+		settle();
+		assertEquals(BottomSheetBehavior.STATE_COLLAPSED,
+				behavior().getState());
+		View row = list().getChildAt(3);
+		row.setFocusableInTouchMode(true);
+		row.requestFocus();
+		settle();
+		assertEquals(BottomSheetBehavior.STATE_EXPANDED,
+				behavior().getState());
+	}
+
+	// Beside the picture it is not low, and all of it can be reached.
+	@Test
+	@Config(qualifiers = "w740dp-h360dp-land", sdk = 35)
+	public void sidewaysItScrolls() {
+		open(rows(0, List.of(), EIGHT));
+		assertEquals(View.VISIBLE, strip().getVisibility());
+		var content = ((ViewGroup) scroll()).getChildAt(0);
+		assertTrue(content.getHeight() > scroll().getHeight());
+		assertTrue(bottomOf(activity.findViewById(R.id.passes_qualities)) <=
+				bottomSheet().getHeight());
+	}
+
+	private static List<PassPicture> pictures(int color) {
+		var pictures = new ArrayList<PassPicture>();
+		for (String file : EIGHT) {
+			int[] argb = new int[16];
+			java.util.Arrays.fill(argb, color);
+			pictures.add(new PassPicture(ProjectPath.of(file), 0, 4, 4,
+					argb));
+		}
+		return pictures;
+	}
+
+	private static Bitmap bitmap(View tile) {
+		return ((BitmapDrawable) ((ImageView) tile.findViewById(
+				R.id.output_picture)).getDrawable()).getBitmap();
+	}
+
+	private void type(int row, String field, String text) {
+		cell(row, cells(row).getChildCount() - 1).performClick();
+		ShadowLooper.idleMainLooper();
+		var dialog = (AlertDialog) ((DialogFragment) activity
+				.getSupportFragmentManager().findFragmentByTag(field))
+				.requireDialog();
+		((EditText) dialog.findViewById(R.id.number)).setText(text);
+		dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+		settle();
+	}
+
+	private ViewGroup cells(int row) {
+		return (ViewGroup) ((ViewGroup) activity.findViewById(row))
+				.getChildAt(0);
+	}
+
+	private View cell(int row, int at) {
+		return cells(row).getChildAt(at);
+	}
+
+	// What the steps say, the chosen one marked.
+	private List<String> steps(int row) {
+		var said = new ArrayList<String>();
+		var cells = cells(row);
+		for (int i = 0; i < cells.getChildCount(); ++i) {
+			var cell = (TextView) cells.getChildAt(i);
+			said.add((cell.isActivated() ? "*" : "") + cell.getText());
+		}
+		return said;
+	}
+
+	private OutputStrip strip() {
+		return activity.findViewById(R.id.passes_outputs);
+	}
+
+	private View tile(int at) {
+		return ((ViewGroup) strip().getChildAt(0)).getChildAt(at);
+	}
+
+	private List<String> names() {
+		var names = new ArrayList<String>();
+		var tiles = (ViewGroup) strip().getChildAt(0);
+		for (int i = 0; i < tiles.getChildCount(); ++i) {
+			names.add(((TextView) tiles.getChildAt(i).findViewById(
+					R.id.output_name)).getText().toString());
+		}
+		return names;
+	}
+
+	private ViewGroup list() {
+		return activity.findViewById(R.id.passes_list);
+	}
+
+	private View scroll() {
+		return activity.findViewById(R.id.passes_scroll);
+	}
+
+	private View bottomSheet() {
+		return (View) scroll().getParent();
+	}
+
+	private View root() {
+		return (View) bottomSheet().getParent();
+	}
+
+	private BottomSheetBehavior<View> behavior() {
+		return BottomSheetBehavior.from(bottomSheet());
+	}
+
+	private int bottomOf(View view) {
+		return scroll().getTop() + view.getBottom();
+	}
+
+	private float density() {
+		return activity.getResources().getDisplayMetrics().density;
+	}
+
+	private void tell(RunningPasses next) {
+		passes = next;
+		heard.accept(next);
+	}
+
+	private void settle() {
+		for (int i = 0; i < 3; ++i) {
+			ShadowLooper.idleMainLooper();
+			var decor = activity.getWindow().getDecorView();
+			var metrics = activity.getResources().getDisplayMetrics();
+			decor.measure(View.MeasureSpec.makeMeasureSpec(
+					metrics.widthPixels, View.MeasureSpec.EXACTLY),
+					View.MeasureSpec.makeMeasureSpec(metrics.heightPixels,
+							View.MeasureSpec.EXACTLY));
+			decor.layout(0, 0, metrics.widthPixels, metrics.heightPixels);
+		}
+		ShadowLooper.idleMainLooper();
+	}
+
+	// The last of files is the output; outs are the variables of fog.frag.
+	private static RunningPasses rows(int fps, List<String> outs,
+			String... files) {
+		var rows = new ArrayList<RunningPasses.Row>();
+		for (int i = 0; i < files.length; ++i) {
+			var file = ProjectPath.of(files[i]);
+			var outputs = new ArrayList<PassOutputs.Output>();
+			for (int k = 0; files[i].equals("fog.frag") && k < outs.size();
+					++k) {
+				outputs.add(new PassOutputs.Output(outs.get(k), k, "vec4",
+						false, false, 1, null, null));
+			}
+			boolean last = i == files.length - 1;
+			rows.add(new RunningPasses.Row(file, RunningPasses.Kind.PASS,
+					last, true, List.of(), List.of(), List.of(), null,
+					List.of(), new RunningPasses.SizeLine(file, 1, false, 1,
+					0, 0), last ? fps : 0, 1, outputs));
+		}
+		return new RunningPasses(rows);
+	}
+
+	@SuppressWarnings("unchecked")
+	private Object answer(String method, Class<?> result, Object[] args) {
+		return switch (method) {
+			case "passes" -> passes;
+			case "watchPasses" -> {
+				watcher = (ShaderEngine.PassWatcher) args[0];
+				if (watcher != null) {
+					calls.add("watch");
+				}
+				yield null;
+			}
+			case "setPassesListener" -> {
+				heard = (Consumer<RunningPasses>) args[0];
+				yield null;
+			}
+			case "setRateListener" -> {
+				rate = (Consumer<CharSequence>) args[0];
+				yield null;
+			}
+			case "showPass" -> {
+				calls.add("showPass " + args[0] + " " +
+						(args.length > 1 ? args[1] : 0));
+				yield null;
+			}
+			case "keepFrameRateLimit" -> {
+				calls.add("keepFrameRateLimit " + args[0]);
+				yield null;
+			}
+			case "getFrameRateLimit" -> limit;
+			case "getQuality" -> quality;
+			case "reads" -> List.of();
+			default -> result == boolean.class ? (Object) false
+					: result == int.class ? (Object) 4096
+					: result == float.class ? (Object) 1f : null;
+		};
+	}
+
+	private <T> T fake(Class<T> type) {
+		return type.cast(Proxy.newProxyInstance(type.getClassLoader(),
+				new Class<?>[]{type}, (proxy, method, args) ->
+						answer(method.getName(), method.getReturnType(), args)));
+	}
+
+	private void open(RunningPasses running) {
+		passes = running;
+		var controller = screens.build(AppCompatActivity.class);
+		activity = controller.get();
+		activity.setTheme(R.style.Theme_ShaderEditor);
+		controller.create();
+		var root = new FrameLayout(activity);
+		activity.getLayoutInflater().inflate(R.layout.activity_main, root);
+		activity.setContentView(root);
+		controller.start().resume().visible();
+		sheet = new PassesSheet(activity, fake(PassesSheet.Engine.class),
+				fake(PassesSheet.Code.class), fake(PassesSheet.Line.class),
+				fake(PassesSheet.Host.class));
+		settle();
+		sheet.toggle();
+		settle();
+	}
+}

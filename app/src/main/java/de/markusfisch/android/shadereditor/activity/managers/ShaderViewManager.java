@@ -106,6 +106,11 @@ public class ShaderViewManager implements PassesSheet.Engine,
 	// Told what draws now; on the GL thread.
 	@Nullable
 	private volatile Consumer<RunningPasses> passesListener;
+	@Nullable
+	private volatile Consumer<CharSequence> rateListener;
+	// The rate as it is said, null for none.
+	@Nullable
+	private volatile CharSequence rateSaid;
 	// Told that what runs begins anew.
 	@Nullable
 	private Runnable restarted;
@@ -603,6 +608,22 @@ public class ShaderViewManager implements PassesSheet.Engine,
 		return shaderView.getEngine().passes();
 	}
 
+	@Override
+	public void setRateListener(@Nullable Consumer<CharSequence> listener) {
+		rateListener = listener;
+		if (listener != null) {
+			listener.accept(rateSaid);
+		}
+	}
+
+	private void tellRate(@Nullable CharSequence said) {
+		rateSaid = said;
+		Consumer<CharSequence> told = rateListener;
+		if (told != null) {
+			told.accept(said);
+		}
+	}
+
 	/**
 	 * Tell passes what draws from now on, on any thread, with none when
 	 * nothing draws any more; none for null.
@@ -647,6 +668,7 @@ public class ShaderViewManager implements PassesSheet.Engine,
 			@Override
 			public void onFramesPerSecond(int fps) {
 				rate = fps;
+				tellRate(fps > 0 ? fps + " fps" : null);
 				listener.onFramesPerSecond(fps);
 				DrawingListener told = drawing;
 				if (told != null) {
@@ -657,6 +679,8 @@ public class ShaderViewManager implements PassesSheet.Engine,
 			@Override
 			public void onDrawnOnChange() {
 				rate = 0;
+				tellRate(shaderView.getContext().getString(
+						R.string.passes_on_change));
 				listener.onDrawnOnChange();
 				DrawingListener told = drawing;
 				if (told != null) {

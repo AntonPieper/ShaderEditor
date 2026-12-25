@@ -759,7 +759,6 @@
 	<string name="passes_also_reads_all">Show all %1$d</string>
 	<string name="passes_open_line">Open at line %1$d</string>
 	<string name="passes_quality_label">Quality</string>
-	<string name="passes_quality_spoken">Quality, %1$s, %2$d by %3$d</string>
 	<string name="passes_gpu_label">GPU time</string>
 	<string name="passes_gpu_of">%1$s of %2$s ms</string>
 	<string name="passes_gpu_of_spoken">%1$s of %2$s milliseconds</string>
@@ -788,12 +787,10 @@
 	<string name="passes_last_chip">%1$s, last frame</string>
 	<string name="passes_fit">Fit</string>
 	<string name="passes_name_fit">%1$s · fit</string>
-	<string name="passes_no_limit">No fps limit</string>
 	<plurals name="passes_not_running">
 		<item quantity="one">Does not run: %d error</item>
 		<item quantity="other">Does not run: %d errors</item>
 	</plurals>
-	<string name="passes_limit">At most %1$d fps</string>
 	<string name="passes_limit_none">None</string>
 	<string name="passes_limit_menu">Frame rate limit</string>
 	<string name="passes_size_title">Size</string>

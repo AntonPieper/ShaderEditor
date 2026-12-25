@@ -69,7 +69,7 @@ public class NumberDialogLandscapeTest {
 				new ShareRules.PassSize("a.frag", 1, 4096, null));
 		fits(R.string.passes_size_title, "99999x99999",
 				new ShareRules.PassSize("a.frag", 1, 4096, null));
-		fits(R.string.passes_quality_label, "9",
+		fits(R.string.resolution, "9",
 				new ShareRules.Quality(4096));
 		fits(R.string.tuning_step_title, "-1",
 				new StepRule(Tuning.Type.INT));
