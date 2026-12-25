@@ -7,8 +7,12 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
+import android.Manifest;
+import android.content.ComponentName;
 import android.content.Context;
+import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -27,13 +31,13 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.hardware.CameraListener;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.service.NotificationService;
 
 // Which of camera and microphone a paused engine keeps open.
 @RunWith(RobolectricTestRunner.class)
@@ -110,7 +114,7 @@ public class PausedSourcesTest {
 	public void aContextLostUnderAPauseWithoutAKeptPictureOpensForOne() {
 		run(CAMERA);
 		pause(true);
-		engine.onContextLost();
+		engine.onHidden();
 		start();
 		engine.drawFrame();
 		assertEquals(1, open());
@@ -137,7 +141,7 @@ public class PausedSourcesTest {
 		device.texels.put(output, pixels);
 
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		start();
 		int from = device.draws.size();
 		engine.drawFrame();
@@ -172,7 +176,7 @@ public class PausedSourcesTest {
 		}
 		device.texels.put(output, pixels);
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		var drawn = engine.drawn("main.frag");
 
 		engine = new ShaderEngine(new Host(), device);
@@ -280,7 +284,7 @@ public class PausedSourcesTest {
 		run(CAMERA);
 		pause(true);
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		start();
 		engine.drawFrame();
 		int from = device.draws.size();
@@ -298,7 +302,7 @@ public class PausedSourcesTest {
 		engine.drawFrame();
 		pause(true);
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 3);
 		engine.drawFrame();
@@ -316,7 +320,7 @@ public class PausedSourcesTest {
 		engine.drawFrame();
 		pause(true);
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 3);
 		engine.drawFrame();
@@ -332,13 +336,128 @@ public class PausedSourcesTest {
 		assertEquals(1, open());
 	}
 
+	// Home and back while it plays, the context kept: the camera is closed
+	// meanwhile, and until it is open again the picture it gave last shows.
+	@Test
+	public void outOfSightTheCameraIsClosedAndItsPictureStays() {
+		run(CAMERA);
+		cameras.get(0).arrive();
+		engine.drawFrame();
+		for (int i = 0; i < 2; ++i) {
+			engine.keepState();
+			engine.onHidden();
+			assertEquals(0, open());
+			engine.onSurfaceChanged(8, 4);
+			assertEquals(0, open());
+			int from = device.draws.size();
+			engine.drawFrame();
+			assertEquals(1, open());
+			assertEquals(1, cameraDraws(from));
+		}
+		// The same one: its texture and its numbers stay.
+		assertEquals(1, cameras.size());
+		// Another size is another camera picture.
+		engine.onHidden();
+		engine.onSurfaceChanged(4, 8);
+		engine.drawFrame();
+		assertEquals(2, cameras.size());
+		assertEquals(1, open());
+	}
+
+	// The permissions are given in the settings, or for a wallpaper in the
+	// app: what was said of them goes, and the microphone is heard.
+	@Test
+	public void whatWasAllowedOutOfSightWorksInSight()
+			throws InterruptedException {
+		var told = listen();
+		microphone.allowed = false;
+		run(lines("uniform float micAmplitude;",
+				"uniform int notificationCount;",
+				"void main() { gl_FragColor = vec4(micAmplitude +",
+				"		float(notificationCount)); }"));
+		assertEquals(2, told.get(told.size() - 1).size());
+		// Nothing was allowed: it is told as before.
+		home();
+		assertEquals(2, told.get(told.size() - 1).size());
+		assertEquals(0, microphone.opened);
+		engine.onHidden();
+		microphone.allowed = true;
+		microphone.asksUntilEnd = 1;
+		var before = Thread.getAllStackTraces().keySet();
+		var context = RuntimeEnvironment.getApplication();
+		Settings.Secure.putString(context.getContentResolver(),
+				"enabled_notification_listeners", new ComponentName(context,
+						NotificationService.class).flattenToString());
+		engine.onSurfaceChanged(8, 4);
+		engine.drawFrame();
+		microphone.awaitRead();
+		// Every reading that was started has ended, so it is counted.
+		for (var thread : Thread.getAllStackTraces().keySet()) {
+			if (thread.getName().equals("microphone") &&
+					!before.contains(thread)) {
+				thread.join();
+			}
+		}
+		assertEquals(1, microphone.opened);
+		assertEquals(List.of(), told.get(told.size() - 1));
+	}
+
+	// Under a pause the camera opens for the picture it could not give.
+	@Test
+	public void aCameraAllowedOutOfSightGivesAPausedPicture() {
+		var told = listen();
+		run(CAMERA);
+		cameras.get(0).fail();
+		engine.drawFrame();
+		pause(true);
+		home();
+		assertEquals(0, open());
+		shadowOf(RuntimeEnvironment.getApplication())
+				.grantPermissions(Manifest.permission.CAMERA);
+		home();
+		assertEquals(1, open());
+		cameras.get(0).opens();
+		cameras.get(0).arrive();
+		int from = device.draws.size();
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+		assertEquals(0, open());
+		assertEquals(1, cameras.size());
+		assertEquals(List.of(), told.get(told.size() - 1));
+	}
+
+	private void home() {
+		engine.keepState();
+		engine.onHidden();
+		engine.onSurfaceChanged(8, 4);
+		engine.drawFrame();
+	}
+
+	@Test
+	public void aPausedCameraStaysClosedOverHome() {
+		run(CAMERA);
+		cameras.get(0).arrive();
+		engine.drawFrame();
+		pause(true);
+		engine.keepState();
+		engine.onHidden();
+		engine.onSurfaceChanged(8, 4);
+		int from = device.draws.size();
+		engine.drawFrame();
+		assertEquals(0, open());
+		assertEquals(0, cameraDraws(from));
+		assertEquals(from + 1, device.draws.size());
+		pause(false);
+		assertEquals(1, open());
+	}
+
 	// The screen between them drew nothing.
 	@Test
 	public void twoQuickTurnsKeepThePicture() {
 		run(CAMERA);
 		pause(true);
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		var drawn = engine.drawn("main.frag");
 		engine = new ShaderEngine(new Host(), device);
 		engine.setPaused(true);
@@ -346,7 +465,7 @@ public class PausedSourcesTest {
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(4, 8);
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		assertNotNull(engine.drawn("main.frag"));
 	}
 
@@ -378,7 +497,7 @@ public class PausedSourcesTest {
 		engine.drawFrame();
 
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		start();
 		int from = device.draws.size();
 		engine.drawFrame();
@@ -491,7 +610,7 @@ public class PausedSourcesTest {
 
 	private void turn(Preparation shader) {
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		var drawn = engine.drawn("main.frag");
 		engine = new ShaderEngine(new Host(), device);
 		engine.onContextCreated(3);
@@ -834,12 +953,22 @@ public class PausedSourcesTest {
 		volatile int opened;
 
 		void awaitRead() throws InterruptedException {
-			assertTrue(reading.tryAcquire(10, TimeUnit.SECONDS));
+			reading.acquire();
 		}
+
+		private final Semaphore stopped = new Semaphore(0);
+		boolean allowed = true;
+		// How often it is asked before it waits for a reading to end, so
+		// that what starts one where none runs starts a second.
+		int asksUntilEnd = Integer.MAX_VALUE;
 
 		@Override
 		public boolean allowed() {
-			return true;
+			if (allowed && --asksUntilEnd < 0) {
+				stopped.acquireUninterruptibly();
+				asksUntilEnd = Integer.MAX_VALUE;
+			}
+			return allowed;
 		}
 
 		@Nullable
@@ -868,6 +997,7 @@ public class PausedSourcesTest {
 
 		@Override
 		public void stop() {
+			stopped.release();
 		}
 	}
 
