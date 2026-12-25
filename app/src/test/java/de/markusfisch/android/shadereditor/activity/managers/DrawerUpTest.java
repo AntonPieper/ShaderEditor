@@ -23,6 +23,7 @@ import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
 import de.markusfisch.android.shadereditor.R;
@@ -198,6 +199,9 @@ public class DrawerUpTest {
 		drawer.reread(key);
 		until("the files in the list", () -> lists(browser, "f49.frag"));
 		openFile(library, host, key, "f10.frag");
+		// What the reading still has to tell lists anew, and a list made
+		// after f49 is open asks whether that runs.
+		finishWalks(drawer);
 		Listing listed = browser.listing();
 
 		openFile(library, host, key, "f49.frag");
@@ -274,6 +278,17 @@ public class DrawerUpTest {
 		until(name, () -> ReflectionHelpers.getField(library, "open")
 				instanceof ProjectFile file &&
 				file.getPath().toString().equals(name));
+	}
+
+	// Ends what may still ask for a walk and then the walks asked for.
+	private static void finishWalks(NavigationDrawer drawer) {
+		for (ExecutorService threads : new ExecutorService[]{
+				ReflectionHelpers.getStaticField(Projects.class, "QUEUE"),
+				ReflectionHelpers.getField(drawer, "listings"),
+				(ExecutorService) FolderSource.LOOKS}) {
+			Screens.finish(threads);
+			ShadowLooper.idleMainLooper();
+		}
 	}
 
 	private static void write(Projects projects, String path, int[] written) {
