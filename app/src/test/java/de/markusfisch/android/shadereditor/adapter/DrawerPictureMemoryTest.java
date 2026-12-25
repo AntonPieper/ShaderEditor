@@ -40,7 +40,7 @@ import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.project.Shot;
 
 /**
- * What the drawer's pictures take of the heap (Java's on Android 6): the
+ * What the list's pictures take of the heap (Java's on Android 6): the
  * cache, what is shown, and no more than the two rows a list keeps just
  * off it.
  */
@@ -50,10 +50,10 @@ public class DrawerPictureMemoryTest {
 	@Rule
 	public final Screens screens = new Screens();
 
-	// A tile's picture as wide as its place: a third of the drawer, 984 px,
-	// less 24 px of padding, 304 x 380 of 4 bytes, though it is stored at
-	// 576 x 720.
-	private static final long PICTURE = 304 * 380 * 4;
+	// A tile's picture as wide as its place: a third of the page, 1236 px,
+	// less 16 dp at its sides and 12 between, 356 x 445 of 4 bytes, though
+	// it is stored at 576 x 720.
+	private static final long PICTURE = 356 * 445 * 4;
 
 	@Test
 	public void rowsScrolledAwayLeaveTheirPicturesToTheCache() {

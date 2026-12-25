@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- How many shaders are chosen, in the place of the path. -->
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:id="@+id/choosing_top"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:layout_gravity="center_vertical"
+	android:gravity="center_vertical"
+	android:orientation="horizontal"
+	android:paddingHorizontal="4dp"
+	android:visibility="gone">
+
+	<ImageButton
+		android:id="@+id/choosing_end"
+		android:layout_width="@dimen/se_tap_target"
+		android:layout_height="@dimen/se_tap_target"
+		android:background="@drawable/ripple_button"
+		android:contentDescription="@string/nav_choose_end"
+		android:src="@drawable/ic_close"
+		app:tint="?attr/colorOnSurface" />
+
+	<de.markusfisch.android.shadereditor.widget.FileNameView
+		android:id="@+id/choosing_title"
+		android:layout_width="0dp"
+		android:layout_height="wrap_content"
+		android:layout_marginHorizontal="8dp"
+		android:layout_weight="1"
+		android:accessibilityLiveRegion="polite"
+		android:maxLines="1"
+		android:textAppearance="?attr/textAppearanceTitleLarge"
+		android:textColor="?attr/colorOnSurface" />
+
+	<ImageButton
+		android:id="@+id/choosing_rename"
+		android:layout_width="@dimen/se_tap_target"
+		android:layout_height="@dimen/se_tap_target"
+		android:background="@drawable/ripple_button"
+		android:contentDescription="@string/nav_rename"
+		android:src="@drawable/ic_edit"
+		app:tint="?attr/colorOnSurface" />
+</LinearLayout>

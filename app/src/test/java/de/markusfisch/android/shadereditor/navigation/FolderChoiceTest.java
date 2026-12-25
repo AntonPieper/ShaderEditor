@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import de.markusfisch.android.shadereditor.project.ProjectPath;
+
 // What is listed while a folder is chosen to create in: which rows go in,
 // which are only there to be recognised, and where the folder can be used.
 public class FolderChoiceTest {
@@ -176,28 +178,28 @@ public class FolderChoiceTest {
 
 		List<Item> items = FolderChoice.items(listing, TOP,
 				FolderChoiceTest::find, null,
-				Level.root("library0").enter("fx"), null);
+				moving(Level.root("library0").enter("fx")), null);
 		assertEquals(List.of("Shaders"), names(items, Tap.ENTER));
 		assertEquals(List.of("drafts", "a.frag", "Sketches"), dimmed(items));
 		assertEquals(List.of("drafts"), names(FolderChoice.items(listing, TOP,
-				FolderChoiceTest::find, null, TOP, null), Tap.ENTER));
+				FolderChoiceTest::find, null, moving(TOP), null), Tap.ENTER));
 	}
 
 	@Test
 	public void aFileMovesToAnotherFolderOfItsProject() {
 		Level lib = TOP.enter("lib");
 		assertEquals(FolderChoice.Use.OFFERED,
-				FolderChoice.use(null, true, lib.enter("sub"), lib));
+				FolderChoice.use(null, true, lib.enter("sub"), moving(lib)));
 		assertEquals(FolderChoice.Use.OFFERED,
-				FolderChoice.use(null, true, TOP, lib));
+				FolderChoice.use(null, true, TOP, moving(lib)));
 		assertEquals(FolderChoice.Use.REFUSED,
-				FolderChoice.use(null, false, TOP, lib));
+				FolderChoice.use(null, false, TOP, moving(lib)));
 		assertEquals(FolderChoice.Use.NOT_HERE,
-				FolderChoice.use(null, true, TOP.enter("lib"), lib));
+				FolderChoice.use(null, true, TOP.enter("lib"), moving(lib)));
 		assertEquals(FolderChoice.Use.NOT_HERE, FolderChoice.use(null, true,
-				Level.root("library0"), lib));
+				Level.root("library0"), moving(lib)));
 		assertEquals(FolderChoice.Use.NOT_HERE,
-				FolderChoice.use(null, true, Level.TOP, lib));
+				FolderChoice.use(null, true, Level.TOP, moving(lib)));
 	}
 
 	// Sheet-01: what comes is shown plain, and the shader stays.
@@ -223,7 +225,7 @@ public class FolderChoiceTest {
 				new Notice(Notice.Kind.READING, null), null));
 		// A moving file has no other folder to choose.
 		assertEquals(List.of(), FolderChoice.notice(new Notice(
-				Notice.Kind.LOST_FOLDER, "gone"), TOP).actions());
+				Notice.Kind.LOST_FOLDER, "gone"), moving(TOP)).actions());
 	}
 
 	private static List<Item> choose(Listing listing) {
@@ -283,5 +285,12 @@ public class FolderChoiceTest {
 	private static List<String> dimmed(List<Item> items) {
 		return items.stream().filter(item -> item.row().picture().dim())
 				.map(item -> item.row().name()).toList();
+	}
+
+	// A file in level.
+	private static FolderChoice.Moving moving(Level level) {
+		return new FolderChoice.Moving(level.key(), List.of(ProjectPath.of(
+				(level.path() != null ? level.path() + "/" : "") +
+						"moved.frag")));
 	}
 }

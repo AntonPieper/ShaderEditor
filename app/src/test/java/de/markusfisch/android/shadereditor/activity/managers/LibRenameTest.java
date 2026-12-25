@@ -149,7 +149,7 @@ public class LibRenameTest {
 	}
 
 	private void undo(RenameReferences.Rename done) {
-		assertNull(RenameReferences.changedSince(done));
+		assertNull(RenameReferences.changedSince(List.of(done)));
 		RenameReferences.takeBack(done, moved -> {
 		});
 		disk.settle();

@@ -40,6 +40,15 @@
 			android:src="@drawable/ic_folder"
 			android:visibility="gone"
 			app:tint="@color/navigation_row_mark" />
+
+		<ImageView
+			android:id="@+id/navigation_chosen"
+			android:layout_width="24dp"
+			android:layout_height="24dp"
+			android:layout_gravity="center"
+			android:importantForAccessibility="no"
+			android:src="@drawable/tile_chosen"
+			android:visibility="gone" />
 	</FrameLayout>
 
 	<LinearLayout

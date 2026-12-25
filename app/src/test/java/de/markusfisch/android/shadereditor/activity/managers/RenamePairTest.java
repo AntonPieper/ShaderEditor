@@ -72,7 +72,7 @@ public class RenamePairTest {
 		open(temp.getRoot());
 		rename("dots.frag", "fx/dots.frag");
 
-		assertNull(RenameReferences.changedSince(rename));
+		assertNull(RenameReferences.changedSince(List.of(rename)));
 		RenameReferences.takeBack(rename, done -> {
 		});
 		disk.settle();

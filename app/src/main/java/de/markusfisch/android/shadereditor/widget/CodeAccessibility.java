@@ -23,6 +23,7 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.editor.AccessibleText;
 import de.markusfisch.android.shadereditor.editor.Document;
 import de.markusfisch.android.shadereditor.editor.Motion;
+import de.markusfisch.android.shadereditor.editor.Rows;
 import de.markusfisch.android.shadereditor.editor.Text;
 
 // What a CodeView tells accessibility services, as the platform's EditText
@@ -573,7 +574,14 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		Document.Selection selection = document.selection();
 		boolean forward =
 				action == AccessibilityNodeInfo.ACTION_NEXT_AT_MOVEMENT_GRANULARITY;
-		AccessibleText.Segment segment = forward
+		Rows rows = unit == AccessibleText.Unit.LINE ||
+				unit == AccessibleText.Unit.PAGE ? view.rows() : null;
+		AccessibleText.Segment segment = rows != null ? forward
+				? AccessibleText.following(rows, text, unit,
+				selection.head(), view.pageLines())
+				: AccessibleText.preceding(rows, text, unit,
+				selection.head(), view.pageLines())
+				: forward
 				? AccessibleText.following(motion, text, unit,
 				selection.head(), view.pageLines())
 				: AccessibleText.preceding(motion, text, unit,

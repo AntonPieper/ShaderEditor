@@ -235,10 +235,18 @@ public class ScreensFitTest {
 			at.longTap(v -> String.valueOf(v.getContentDescription())
 					.contains(at.string(R.string.first_steps) +
 							".frag"));
-			// Chosen in the menu, then confirmed.
-			at.tap(R.string.nav_delete);
-			at.tap(R.string.nav_delete);
+			at.await(() -> at.find(v -> v.getId() == R.id.choosing_delete &&
+					v.isEnabled()));
+			at.tapId(R.id.choosing_delete);
+			// The question stands over the button of the same word.
+			at.tapId(android.R.id.button1);
 			at.await(() -> at.find(at.saying(at.string(R.string.undo))));
+		}),
+		CHOOSING(at -> {
+			at.drawer();
+			at.longTap(at.folder());
+			at.await(() -> at.find(v -> v.getId() == R.id.choosing_copy &&
+					v.isEnabled()));
 		}),
 		FIND_WITH_KEYBOARD(at -> {
 			at.typing();
@@ -322,7 +330,10 @@ public class ScreensFitTest {
 		LIST_MENU(at -> {
 			at.drawer();
 			at.tapId(R.id.navigation_menu);
-			at.await(() -> at.find(at.saying(at.string(R.string.settings))));
+			at.await(() -> at.listed(at.saying(at.string(R.string.settings))));
+			// Back at its top, from where it is checked.
+			at.await(() -> at.listed(at.saying(at.string(
+					R.string.nav_choose))));
 		}),
 		LIST_SEARCH(at -> {
 			at.drawer();
@@ -449,7 +460,7 @@ public class ScreensFitTest {
 		// The shader of the folder Sunset, chosen as anyone would: in the
 		// page by its tile, as Last opened has only what was opened there.
 		drawer();
-		tap(portrait ? "Sunset" : "main.frag");
+		tap("Sunset");
 		await(() -> find(v -> v instanceof CodeView &&
 				text((CodeView) v).contains("WEATHER")));
 		awaitRunning("Sunset/main.frag");
@@ -529,10 +540,14 @@ public class ScreensFitTest {
 	// The drawer, in the folder of the four files.
 	private void intoFolder() {
 		drawer();
-		tapView(await(() -> listed(v -> {
+		tapView(await(() -> listed(folder())));
+	}
+
+	private Predicate<View> folder() {
+		return v -> {
 			String said = String.valueOf(v.getContentDescription());
 			return said.contains("Sunset") && said.contains("4");
-		})));
+		};
 	}
 
 	// As the keyboard reads it.

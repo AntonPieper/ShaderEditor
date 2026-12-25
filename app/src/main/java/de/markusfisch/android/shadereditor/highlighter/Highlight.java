@@ -14,6 +14,7 @@ public final class Highlight {
 	public static int colorOf(@NonNull Style style) {
 		switch (style) {
 			case KEYWORD:
+			case BULLET:
 				return R.color.syntax_keyword;
 			case DIRECTIVE:
 				return R.color.syntax_directive;
@@ -33,6 +34,9 @@ public final class Highlight {
 				return R.color.syntax_type;
 			case IDENTIFIER:
 				return R.color.syntax_identifier;
+			case HEADING:
+			case STRONG:
+				return R.color.editor_text;
 			case BUILTIN_FUNCTION:
 				return R.color.syntax_builtin_function;
 			case FIELD_SELECTION:
@@ -46,6 +50,7 @@ public final class Highlight {
 			case PRECISION:
 				return R.color.syntax_precision;
 			case COMMENT:
+			case MARKUP:
 				return R.color.syntax_comment;
 			case CONTROL_FLOW:
 				return R.color.syntax_control_flow;
