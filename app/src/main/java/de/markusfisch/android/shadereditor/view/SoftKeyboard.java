@@ -57,19 +57,37 @@ public class SoftKeyboard {
 			show.run();
 			return;
 		}
-		view.getViewTreeObserver().addOnWindowFocusChangeListener(
-				new ViewTreeObserver.OnWindowFocusChangeListener() {
-					@Override
-					public void onWindowFocusChanged(boolean hasFocus) {
-						if (hasFocus) {
-							view.getViewTreeObserver()
-									.removeOnWindowFocusChangeListener(this);
-							if (view.isShown()) {
-								show.run();
-							}
-						}
+		class Wait implements ViewTreeObserver.OnWindowFocusChangeListener,
+				View.OnAttachStateChangeListener {
+			@Override
+			public void onWindowFocusChanged(boolean hasFocus) {
+				if (hasFocus) {
+					end();
+					if (view.isShown()) {
+						show.run();
 					}
-				});
+				}
+			}
+
+			@Override
+			public void onViewAttachedToWindow(@NonNull View v) {
+			}
+
+			@Override
+			public void onViewDetachedFromWindow(@NonNull View v) {
+				end();
+			}
+
+			// While attached, view's observer is the window's.
+			private void end() {
+				view.getViewTreeObserver()
+						.removeOnWindowFocusChangeListener(this);
+				view.removeOnAttachStateChangeListener(this);
+			}
+		}
+		Wait wait = new Wait();
+		view.addOnAttachStateChangeListener(wait);
+		view.getViewTreeObserver().addOnWindowFocusChangeListener(wait);
 	}
 
 	/**
@@ -97,7 +115,8 @@ public class SoftKeyboard {
 		int usual = window.getAttributes().softInputMode;
 		window.setSoftInputMode(usual |
 				WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-		View view = window.getDecorView();
+		// Not the decor view, which a screen made again keeps.
+		View view = window.findViewById(R.id.main_layout);
 		// Posted: the input method manager is told of the focus after the
 		// views are.
 		whenWindowFocused(view, () -> view.post(() -> {

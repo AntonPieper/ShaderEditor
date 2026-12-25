@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.widget;
 import static org.junit.Assert.assertEquals;
 
 import android.Manifest;
+import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 
 import org.junit.Rule;
@@ -18,6 +20,7 @@ import java.util.List;
 
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.activity.MainActivity;
+import de.markusfisch.android.shadereditor.view.SoftKeyboard;
 
 // The window outlives a screen made again: nothing on it may hold the one
 // that ended.
@@ -49,6 +52,39 @@ public class WindowLetsGoTest {
 		screen.pause().stop().destroy();
 
 		assertEquals(List.of(), holding(observer, activity));
+	}
+
+	@Test
+	public void whatWaitsForTheFocusGoesWithItsViews() {
+		var screen = screens.build(MainActivity.class).setup().visible();
+		Screens.awaitFirstFile(screen);
+		MainActivity activity = screen.get();
+		ViewGroup content = activity.findViewById(android.R.id.content);
+		ViewTreeObserver observer = content.getViewTreeObserver();
+		View view = new View(activity);
+		content.addView(view);
+		int before = waiting(observer);
+		SoftKeyboard.whenWindowFocused(view, () -> {
+		});
+		SoftKeyboard.keepClosed(activity.getWindow());
+		assertEquals(before + 2, waiting(observer));
+
+		// As the window kept for the next screen is cleared by it, after
+		// this one ended.
+		screen.pause().stop().destroy();
+		content.removeAllViews();
+
+		assertEquals(before, waiting(observer));
+	}
+
+	private static int waiting(ViewTreeObserver observer) {
+		Iterable<?> listeners = ReflectionHelpers.getField(observer,
+				"mOnWindowFocusListeners");
+		int count = 0;
+		for (Object ignored : listeners == null ? List.of() : listeners) {
+			++count;
+		}
+		return count;
 	}
 
 	// The listeners of observer with a field that is of.
