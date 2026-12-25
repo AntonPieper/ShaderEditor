@@ -307,6 +307,28 @@ public class WritingSheetTest {
 		assertEquals(older + "\n" + written(older), file.text().toString());
 	}
 
+	@Test
+	public void erasingWhatWasTypedLastKeepsTheCopyBeside() {
+		openReadme();
+		Document file = readme();
+		String older = file.text().toString();
+		type("MINE ");
+		screen.pause().stop();
+		file.replace(0, file.text().length(), Text.of(older));
+		screen.restart().resume();
+		settle();
+		int end = written().text().length();
+		written().select(end, end);
+		type("AGAIN");
+		screen.pause().stop();
+		screen.restart().resume();
+		settle();
+		written().replace(end, end + 5, Text.EMPTY);
+		done();
+		assertEquals(older + "\n" + older.replace("A window",
+				"MINE A window"), file.text().toString());
+	}
+
 	// What the sheet held at the end of the test above.
 	private static String written(String older) {
 		return older.replace("A window", "MINE A window") + "AGAIN";

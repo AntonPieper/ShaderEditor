@@ -132,12 +132,15 @@ public final class Writing {
 			undone = true;
 		}
 		state = -1;
-		if (now.equals(written)) {
+		String text = file.text().toString();
+		// What was written before stands there again, unless it went in
+		// beside a README that is not as it was left.
+		if (now.equals(written) && (!whole || text.equals(standing))) {
 			return Kept.WRITTEN;
 		}
-		String text = file.text().toString();
 		Kept kept = Kept.WRITTEN;
 		DocWriter.Edit edit;
+		int at = start;
 		if (whole) {
 			// Only a README just as it was left is changed within: in any
 			// other, no place is known to be this text's.
@@ -147,7 +150,7 @@ public final class Writing {
 						start + change.to(), change.text());
 			} else {
 				String apart = text.endsWith("\n") ? "\n" : "\n\n";
-				start = text.length() + apart.length();
+				at = text.length() + apart.length();
 				edit = new DocWriter.Edit(text.length(), text.length(),
 						apart + now);
 				kept = Kept.BESIDE;
@@ -161,15 +164,20 @@ public final class Writing {
 				kept = standing != null && edit != null ? Kept.BESIDE : kept;
 			}
 		}
+		// A file as large as one can be takes no more.
+		if (edit != null && !file.replace(edit.from(), edit.to(),
+				Text.of(edit.text()))) {
+			return undone ? Kept.WRITTEN : Kept.NOTHING;
+		}
 		standingBefore = standing;
 		startBefore = start;
 		writtenBefore = written;
 		written = now;
+		start = at;
 		if (edit == null) {
 			// What was taken back is still to be saved.
 			return undone ? Kept.WRITTEN : Kept.NOTHING;
 		}
-		file.replace(edit.from(), edit.to(), Text.of(edit.text()));
 		state = file.state();
 		standing = whole ? file.text().toString()
 				: standingAt(file.text().toString(), edit);
