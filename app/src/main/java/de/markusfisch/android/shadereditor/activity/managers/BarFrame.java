@@ -193,6 +193,11 @@ public final class BarFrame implements Frame {
 	}
 
 	@Override
+	public void openedChanged() {
+		sheet.atRest(() -> sheet.content().readSeen(sheet::atRest));
+	}
+
+	@Override
 	public void drawn() {
 		if (sheet.isOpen()) {
 			sheet.content().opens(this::changed);

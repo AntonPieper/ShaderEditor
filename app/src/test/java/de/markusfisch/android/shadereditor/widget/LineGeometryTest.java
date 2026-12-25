@@ -89,42 +89,42 @@ public class LineGeometryTest {
 		// 10 lines visible from 0 to 200; the row under line 9 is 50 tall.
 		lines.setRow(9, 50);
 		// Line and row fit: nothing moves.
-		assertEquals(0, lines.reveal(0, 5, 0, 300));
+		assertEquals(0, lines.reveal(0, 5, 0, 20, 0, 300));
 		// The row hangs below the bottom: up by exactly the part cut off.
-		assertEquals(50, lines.reveal(0, 9, 0, 200));
+		assertEquals(50, lines.reveal(0, 9, 0, 20, 0, 200));
 		// Without a row the line alone decides.
 		lines.setRow(-1, 0);
-		assertEquals(0, lines.reveal(0, 9, 0, 200));
-		assertEquals(20, lines.reveal(0, 10, 0, 200));
+		assertEquals(0, lines.reveal(0, 9, 0, 20, 0, 200));
+		assertEquals(20, lines.reveal(0, 10, 0, 20, 0, 200));
 		// Above the top: down to the line's top.
-		assertEquals(60, lines.reveal(100, 3, 0, 200));
+		assertEquals(60, lines.reveal(100, 3, 0, 20, 0, 200));
 		// A row taller than the space: the line stays at the top.
 		lines.setRow(9, 500);
-		assertEquals(180, lines.reveal(0, 9, 0, 200));
+		assertEquals(180, lines.reveal(0, 9, 0, 20, 0, 200));
 		// The row of another line does not count.
 		lines.setRow(4, 50);
-		assertEquals(0, lines.reveal(0, 3, 0, 200));
+		assertEquals(0, lines.reveal(0, 3, 0, 20, 0, 200));
 		// Insets: the band starts and ends inside the view.
 		lines.setRow(9, 50);
-		assertEquals(90, lines.reveal(0, 9, 8, 160));
+		assertEquals(90, lines.reveal(0, 9, 0, 20, 8, 160));
 	}
 
 	@Test
 	public void aJumpLeavesAWholeLineAndPutsAnyOtherAThirdDown() {
 		LineGeometry lines = lines(20);
 		// 10 lines visible, from 0 to 200, scrolled to 400.
-		assertEquals(400, lines.landing(400, 20, 0, 200));
-		assertEquals(400, lines.landing(400, 29, 0, 200));
+		assertEquals(400, lines.landing(400, 20, 0, 20, 0, 200));
+		assertEquals(400, lines.landing(400, 29, 0, 20, 0, 200));
 		// Below, above, or cut by an edge: a third (66.7) of the space above.
-		assertEquals(1000 - 67, lines.landing(400, 50, 0, 200));
-		assertEquals(200 - 67, lines.landing(400, 10, 0, 200));
-		assertEquals(600 - 67, lines.landing(400, 30, 0, 200));
-		assertEquals(380 - 67, lines.landing(400, 19, 0, 200));
+		assertEquals(1000 - 67, lines.landing(400, 50, 0, 20, 0, 200));
+		assertEquals(200 - 67, lines.landing(400, 10, 0, 20, 0, 200));
+		assertEquals(600 - 67, lines.landing(400, 30, 0, 20, 0, 200));
+		assertEquals(380 - 67, lines.landing(400, 19, 0, 20, 0, 200));
 		// Insets: the band is from 8 to 160, a third of 152 is 50.7.
-		assertEquals(1000 - 8 - 51, lines.landing(400, 50, 8, 160));
+		assertEquals(1000 - 8 - 51, lines.landing(400, 50, 0, 20, 8, 160));
 		// Cut by the inset: the line goes down.
-		assertEquals(400 - 8 - 51, lines.landing(400, 20, 8, 160));
-		assertEquals(400, lines.landing(400, 21, 8, 160));
+		assertEquals(400 - 8 - 51, lines.landing(400, 20, 0, 20, 8, 160));
+		assertEquals(400, lines.landing(400, 21, 0, 20, 8, 160));
 	}
 
 	@Test
@@ -146,7 +146,7 @@ public class LineGeometryTest {
 		assertEquals(30 * 20 + 50 + 16 - 400, lines.maxScroll(30, 8, 8, 400));
 		// The last line and its row can still be revealed at the end.
 		lines.setRow(29, 50);
-		assertTrue(lines.reveal(0, 29, -8, 392) <=
+		assertTrue(lines.reveal(0, 29, 0, 20, -8, 392) <=
 				lines.maxScroll(30, 8, 8, 400));
 	}
 
@@ -156,15 +156,15 @@ public class LineGeometryTest {
 	public void showsALineAnyPartOfWhichIsInSight() {
 		LineGeometry lines = lines(20);
 		// Line 10 is 200 to 220; the view shows 100 pixels from scrollY.
-		assertTrue(lines.shows(150, 10, 0, 100));
-		assertFalse("below", lines.shows(100, 10, 0, 100));
-		assertFalse("above", lines.shows(220, 10, 0, 100));
-		assertTrue("partly below", lines.shows(101, 10, 0, 100));
-		assertTrue("partly above", lines.shows(219, 10, 0, 100));
+		assertTrue(lines.shows(150, 10, 0, 20, 0, 100));
+		assertFalse("below", lines.shows(100, 10, 0, 20, 0, 100));
+		assertFalse("above", lines.shows(220, 10, 0, 20, 0, 100));
+		assertTrue("partly below", lines.shows(101, 10, 0, 20, 0, 100));
+		assertTrue("partly above", lines.shows(219, 10, 0, 20, 0, 100));
 		// A row under an earlier line moves it down, out of sight.
 		lines.setRow(3, 50);
-		assertFalse(lines.shows(150, 10, 0, 100));
-		assertTrue(lines.shows(200, 10, 0, 100));
+		assertFalse(lines.shows(150, 10, 0, 20, 0, 100));
+		assertTrue(lines.shows(200, 10, 0, 20, 0, 100));
 	}
 
 	private static LineGeometry lines(int lineHeight) {

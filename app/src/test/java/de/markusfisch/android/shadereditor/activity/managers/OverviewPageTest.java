@@ -3169,6 +3169,9 @@ public class OverviewPageTest {
 			Shadows.shadowOf(Looper.getMainLooper()).idle();
 			Screens.finish(ReflectionHelpers.getStaticField(Projects.class,
 					"QUEUE"));
+			// Last opened is read behind it.
+			Screens.finish(ReflectionHelpers.getStaticField(Projects.class,
+					"READER"));
 			Screens.finish(ReflectionHelpers.getField(field(field(
 					screen.get(), "screen"), "drawer"), "listings"));
 			readPictures();

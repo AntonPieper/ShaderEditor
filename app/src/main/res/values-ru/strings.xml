@@ -531,6 +531,9 @@
 	<string name="nav_name_hidden">Имя, начинающееся с точки, не показывается</string>
 	<string name="nav_name_taken">%s здесь уже есть</string>
 	<string name="nav_name_no_pass">Вершинный шейдер должен лежать рядом со своим проходом, %s</string>
+	<string name="nav_name_becomes">Станет %s</string>
+	<string name="nav_name_not_listed">Больше не будет в списке шейдеров</string>
+	<string name="nav_name_vertex_left">%s больше не будет относиться к этому шейдеру</string>
 	<string name="nav_cannot_create">Не удалось создать %1$s: %2$s</string>
 	<string name="nav_cannot_change_folder">В этой папке ничего нельзя создать</string>
 	<string name="nav_run_this_file">Запустить этот файл</string>

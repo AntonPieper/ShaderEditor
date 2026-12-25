@@ -531,6 +531,9 @@
 	<string name="nav_name_hidden">Назва, що починається з крапки, не показується</string>
 	<string name="nav_name_taken">%s тут уже є</string>
 	<string name="nav_name_no_pass">Вершинний шейдер має лежати поруч зі своїм проходом, %s</string>
+	<string name="nav_name_becomes">Стане %s</string>
+	<string name="nav_name_not_listed">Більше не буде в списку шейдерів</string>
+	<string name="nav_name_vertex_left">%s більше не належатиме до цього шейдера</string>
 	<string name="nav_cannot_create">Не вдалося створити %1$s: %2$s</string>
 	<string name="nav_cannot_change_folder">У цій папці нічого не можна створити</string>
 	<string name="nav_run_this_file">Запустити цей файл</string>

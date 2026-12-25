@@ -10,6 +10,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.util.Consumer;
 
@@ -41,6 +42,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
+import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.RenameDialog;
@@ -307,7 +309,17 @@ final class FolderActions {
 								RenameReferences.Rename.follows(path, to)
 										? 0 : 1]);
 					}
-					return NewSheet.describe(activity, naming.check(name), name);
+					Naming.Problem problem = naming.check(name);
+					if (shown[0] != null) {
+						// An error wins over the line.
+						Naming.Note note = folder ||
+								problem != Naming.Problem.NONE
+								? Naming.Note.NONE : naming.note(old, typed);
+						shown[0].note(line(note),
+								note == Naming.Note.VERTEX_LEFT
+										? ShaderLanguage.vertexOf(old) : name);
+					}
+					return NewSheet.describe(activity, problem, name);
 				},
 				under(called, activity.getString(R.string.nav_reading_by)),
 				null, typed -> {
@@ -390,6 +402,17 @@ final class FolderActions {
 				shown[0].confirm();
 			}
 		});
+	}
+
+	// What the line under the name says, or 0 for none.
+	@StringRes
+	private static int line(@NonNull Naming.Note note) {
+		return switch (note) {
+			case NONE -> 0;
+			case ENDING_ADDED -> R.string.nav_name_becomes;
+			case NOT_LISTED -> R.string.nav_name_not_listed;
+			case VERTEX_LEFT -> R.string.nav_name_vertex_left;
+		};
 	}
 
 	// What the rename dialog says above the name.

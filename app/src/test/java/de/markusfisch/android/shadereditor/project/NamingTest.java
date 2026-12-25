@@ -173,27 +173,82 @@ public class NamingTest {
 		assertEquals("a.glsl", Naming.renamed("a.frag", "a.glsl"));
 		assertEquals("notes.txt", Naming.renamed("a.frag", "notes.txt"));
 		assertEquals("", Naming.renamed("a.frag", ""));
-		// Only an ending the app knows is one.
+		// Whichever ending is typed is taken.
 		for (String typed : new String[]{"plasma.v2", "Dr.No", "water.old",
-				"my.shader", "x.png"}) {
+				"my.shader", "x.png", "data.csv", "README.md", "x.vert",
+				"x.glsl", "se.JSON", "shader-project.json", "x.Ünï"}) {
+			assertEquals(typed, Naming.renamed("a.frag", typed));
+		}
+		// No letter first, or more than letters and digits: no ending.
+		for (String typed : new String[]{"v1.5", "Dr. No", "a.b-c",
+				"a.2d", "a.x y"}) {
 			assertEquals(typed + ".frag", Naming.renamed("a.frag", typed));
+		}
+		// A new shader takes only an ending the app knows.
+		for (String typed : new String[]{"plasma.v2", "my.shader", "x.png"}) {
 			assertEquals(typed + ".frag", Naming.shader(typed));
 		}
 		for (String typed : new String[]{"x.vert", "x.glsl", "se.JSON",
 				"palette.txt"}) {
-			assertEquals(typed, Naming.renamed("a.frag", typed));
 			assertEquals(typed, Naming.shader(typed));
 		}
+		assertEquals("x.png", Naming.renamed("a.frag", "x.png. ."));
 		assertEquals("ink.frag", Naming.renamed("a.frag", "ink."));
 		assertEquals("ink.frag", Naming.renamed("a.frag", "ink . ."));
 		assertEquals("ink.frag", Naming.renamed("a.frag", "ink.frag."));
 		assertEquals("", Naming.renamed("a.frag", "."));
-		assertEquals("t.x.vert", Naming.renamed("s.vert", "t.x"));
+		assertEquals("t.x", Naming.renamed("s.vert", "t.x"));
 		// No shader: the name is as typed.
 		assertEquals("noise", Naming.renamed("noise.png", "noise"));
 		assertEquals("colors", Naming.renamed("palette.txt", "colors"));
 		assertEquals("se.v2", Naming.renamed("se.json", "se.v2"));
 		assertEquals("read", Naming.renamed("README.md", "read"));
 		assertEquals("ink", Naming.renamed("Water", "ink"));
+	}
+
+	@Test
+	public void aRenameSaysWhatIsNotPlainFromTheTypedName() {
+		Naming alone = new Naming(List.of());
+		for (String typed : new String[]{"s04984z", "v1.5", "Dr. No", "ink.",
+				"ink . ."}) {
+			assertEquals(typed, Naming.Note.ENDING_ADDED,
+					alone.note("s04984.frag", typed));
+		}
+		assertEquals(Naming.Note.ENDING_ADDED,
+				alone.note("lib.glsl", "noise"));
+		for (String typed : new String[]{"x.png", "my.shader", "README.md",
+				"a.glsl", "a.vert", "a.txt", "x.png."}) {
+			assertEquals(typed, Naming.Note.NOT_LISTED,
+					alone.note("a.frag", typed));
+		}
+		for (String typed : new String[]{"b.frag", "b.FS", "b.fsh", "A.frag",
+				"b.frag.", "", "."}) {
+			assertEquals(typed, Naming.Note.NONE,
+					alone.note("a.frag", typed));
+		}
+		// What was no shader in the list cannot leave it, and the name of
+		// any other file is as typed.
+		assertEquals(Naming.Note.NONE, alone.note("lib.glsl", "lib.png"));
+		assertEquals(Naming.Note.NONE, alone.note("s.vert", "t.x"));
+		assertEquals(Naming.Note.NONE, alone.note("se.json", "se"));
+		assertEquals(Naming.Note.NONE, alone.note("noise.png", "a.frag"));
+	}
+
+	@Test
+	public void aRenameSaysThatTheVertexShaderStaysBehind() {
+		Naming naming = new Naming(List.of("dots.vert", "lib.vert"));
+		for (String typed : new String[]{"y.png", "y.v2", "y.fs", "y.vert",
+				"y.FRAG", "y.png."}) {
+			assertEquals(typed, Naming.Note.VERTEX_LEFT,
+					naming.note("dots.frag", typed));
+		}
+		// The vertex shader goes along.
+		for (String typed : new String[]{"y", "y.frag", "dots.frag", ""}) {
+			assertEquals(typed, naming.note("dots.frag", typed),
+					new Naming(List.of()).note("dots.frag", typed));
+		}
+		// Only X.frag has one.
+		assertEquals(Naming.Note.NONE, naming.note("lib.glsl", "y.png"));
+		assertEquals(Naming.Note.NOT_LISTED, naming.note("other.frag", "y.png"));
 	}
 }

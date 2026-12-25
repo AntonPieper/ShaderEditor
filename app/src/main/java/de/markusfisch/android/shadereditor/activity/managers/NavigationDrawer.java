@@ -119,6 +119,9 @@ public class NavigationDrawer implements ShaderList {
 				boolean single, @Nullable Bundle from,
 				@Nullable OpenedFrom list);
 
+		/** What was opened was read again. */
+		void onOpenedRead();
+
 		/** Open the saved state at path of the folder key. */
 		void onOpenState(@NonNull String key, @NonNull ProjectPath path);
 
@@ -1415,6 +1418,7 @@ public class NavigationDrawer implements ShaderList {
 				if (browser.isTop()) {
 					browser.refresh();
 				}
+				host.onOpenedRead();
 			}
 		});
 		try {
