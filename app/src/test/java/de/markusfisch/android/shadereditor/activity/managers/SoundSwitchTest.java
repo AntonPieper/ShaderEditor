@@ -666,9 +666,18 @@ public class SoundSwitchTest {
 				path.equals(files().file().getPath()));
 		settle();
 		if (name.endsWith(".frag")) {
-			Screens.until(name + " runs", () -> ReflectionHelpers.getField(
-					ReflectionHelpers.getField(sound(), "state"),
-					"picture") == files().picture());
+			// Its shader, by name: until that is built, the switch and the
+			// files both still hold the one before, or none, and its late
+			// plan would silence what the test has turned on since.
+			ProjectPath shader = name.startsWith("Harp/")
+					? ProjectPath.of("Harp/main.frag") : path;
+			Screens.until(name + " runs", () -> {
+				Object picture = files().picture();
+				return picture != null && shader.equals(
+						ReflectionHelpers.getField(picture, "path")) &&
+						ReflectionHelpers.getField(ReflectionHelpers.getField(
+								sound(), "state"), "picture") == picture;
+			});
 		}
 		Snackbar bar = message();
 		if (bar != null && !words(bar).startsWith("Sound")) {

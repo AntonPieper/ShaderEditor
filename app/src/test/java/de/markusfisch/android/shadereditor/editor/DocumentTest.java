@@ -274,6 +274,76 @@ public class DocumentTest {
 		assertEquals(4, events.log.size());
 	}
 
+	// Breaks the text before "b" as soon as there is an x behind it.
+	private static Document broken(String text) {
+		Document document = new Document(Text.of(text));
+		document.setFolds(new Document.Folds() {
+			@Override
+			public int shown(int line, boolean down) {
+				return line;
+			}
+
+			@Override
+			public void selected() {
+			}
+
+			@Override
+			public boolean open(int from, int to) {
+				return false;
+			}
+
+			@Override
+			public void finish() {
+				String s = document.text().toString();
+				int at = s.indexOf(" b");
+				if (at > -1 && s.indexOf('x') > at) {
+					document.replace(at, at + 1, Text.of("\n--"));
+					int head = document.selection().head();
+					document.move(head, head, true);
+				}
+			}
+		});
+		return document;
+	}
+
+	@Test
+	public void whatTheFoldsAddIsAPartOfTheTyping() {
+		Document document = broken("a b");
+		document.select(3, 3);
+		for (String s : new String[]{"c", "x", "d", "e"}) {
+			int at = document.selection().head();
+			document.type(at, at, Text.of(s));
+			assertTrue(document.isTyping());
+		}
+		assertEquals("a\n--bcxde", document.text().toString());
+		document.undo();
+		assertEquals("a b", document.text().toString());
+		assertEquals(new Selection(3, 3), document.selection());
+		assertFalse(document.canUndo());
+		document.redo();
+		assertEquals("a\n--bcxde", document.text().toString());
+		assertEquals(document.text().length(), document.selection().head());
+	}
+
+	@Test
+	public void whatTheFoldsAddToAnotherEditGoesWithIt() {
+		Document document = broken("a b");
+		document.type(3, 3, Text.of("c"));
+		document.replace(0, 0, Text.of("-"));
+		document.replace(5, 5, Text.of("x"));
+		assertEquals("-a\n--bcx", document.text().toString());
+		document.undo();
+		assertEquals("-a bc", document.text().toString());
+		document.undo();
+		assertEquals("a bc", document.text().toString());
+		document.undo();
+		assertEquals("a b", document.text().toString());
+		document.redo();
+		document.redo();
+		document.redo();
+		assertEquals("-a\n--bcx", document.text().toString());
+	}
+
 	private static final class Events implements Document.Listener {
 		private final List<String> log = new ArrayList<>();
 		private final List<Change> changes = new ArrayList<>();

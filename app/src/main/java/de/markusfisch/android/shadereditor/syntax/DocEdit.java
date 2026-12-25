@@ -20,6 +20,8 @@ public final class DocEdit {
 		}
 	}
 
+	/** A comment that is longer does not stand set. */
+	public static final int LONGEST = DocComment.LONGEST;
 	// The shortest line that is broken.
 	static final int WIDTH = 40;
 	private static final Pattern ITEM = Pattern.compile(
@@ -138,6 +140,12 @@ public final class DocEdit {
 		}
 		return all.length() > 4 && all.endsWith("*/") &&
 				DocComment.is(all, 0, all.length());
+	}
+
+	/** Whether the mark of a doc comment is in text. */
+	public static boolean begins(String text) {
+		return text.contains("///") || text.contains("//!") ||
+				text.contains("/**") || text.contains("/*!");
 	}
 
 	/** Whether line is a doc comment of slashes from its start. */

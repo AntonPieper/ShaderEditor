@@ -185,8 +185,8 @@ public class BuildBesideTest {
 		assertShows("2");
 	}
 
-	// Home while it compiles: before the compiler got to it, in the middle,
-	// and after. Nothing of the lost context is used in the next.
+	// The context goes while it compiles: before the compiler got to it, in
+	// the middle, and after. Nothing of it is used in the next.
 	@Test
 	public void theContextIsLostMeanwhile() {
 		for (int at = 0; at <= PASSES; ++at) {
@@ -194,25 +194,57 @@ public class BuildBesideTest {
 			set(name);
 			engine.drawFrame();
 			device.compiled.clear();
+			var lost = new HashSet<Integer>();
+			Runnable lose = () -> {
+				engine.onHidden();
+				lost.addAll(device.there.keySet());
+				engine.onContextCreated(3);
+				engine.onSurfaceChanged(8, 4);
+			};
 			if (at == 0) {
-				lose();
-				compile();
-				assertEquals(0, compiled());
+				lose.run();
 			} else {
-				during(at, this::lose);
-				compile();
-				assertEquals(at, compiled());
+				during(at, lose);
 			}
-			var lost = new HashSet<>(device.there.keySet());
-			device.there.clear();
-			engine.onContextCreated(3);
-			engine.onSurfaceChanged(8, 4);
+			compile();
+			assertEquals(at, compiled());
+			device.there.keySet().removeAll(lost);
 			engine.drawFrame();
 			compile();
 			assertShows(name);
 			for (var id : lost) {
 				assertFalse(device.there.containsKey(id));
 			}
+			device.there.clear();
+			engine.onContextCreated(3);
+			engine.onSurfaceChanged(8, 4);
+			engine.drawFrame();
+			compile();
+			assertShows(name);
+			assertEquals(PASSES, there());
+		}
+		assertEquals(List.of(), told);
+	}
+
+	// Home while it compiles, and the context stays: the build is made out
+	// of sight, once, and the picture before stands until then.
+	@Test
+	public void aBuildGoesOnOutOfSight() {
+		for (int at = 0; at <= PASSES; ++at) {
+			var name = "a" + at;
+			set(name);
+			engine.drawFrame();
+			device.compiled.clear();
+			if (at == 0) {
+				engine.onHidden();
+			} else {
+				during(at, engine::onHidden);
+			}
+			compile();
+			engine.onSurfaceChanged(8, 4);
+			assertShows(name);
+			assertEquals(PASSES, compiled());
+			assertEquals(0, compiler.size());
 			assertEquals(PASSES, there());
 		}
 		assertEquals(List.of(), told);
@@ -422,7 +454,7 @@ public class BuildBesideTest {
 			set(name);
 			engine.drawFrame();
 			if (made == 0) {
-				apart.meanwhile = this::lose;
+				apart.meanwhile = engine::onHidden;
 			}
 			compile();
 			apart.meanwhile = () -> {
@@ -431,7 +463,7 @@ public class BuildBesideTest {
 				engine.drawFrame();
 			}
 			if (made > 0) {
-				lose();
+				engine.onHidden();
 			}
 			device.there.clear();
 			engine.onContextCreated(3);
@@ -545,10 +577,6 @@ public class BuildBesideTest {
 			count += text.contains("NAME") ? 1 : 0;
 		}
 		return count;
-	}
-
-	private void lose() {
-		engine.onContextLost();
 	}
 
 	private void compile() {
