@@ -79,7 +79,7 @@ case examples/Wallpapers/Ink/main.frag#0 91b7ada2be286f6c 78f008da90f3effd agree
 rename agrees
 case examples/Wallpapers/Ink/main.frag#1 409eb840cd4a23e2 cfe2e61679ea5713 agrees
 rename agrees
-case examples/Wallpapers/Ink/main.frag#2 5abd4bd3db38da1c e511d4726e69ac42 agrees
+case examples/Wallpapers/Ink/main.frag#2 adc8646ff914f989 beccc980733df791 agrees
 rename agrees
 case examples/Wallpapers/Ink/main.frag#3 d697fc2446129c76 2cca6c5ddadb18bd agrees
 rename agrees

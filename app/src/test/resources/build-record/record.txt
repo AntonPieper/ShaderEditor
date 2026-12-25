@@ -26,7 +26,7 @@ examples/Touch & tilt/Tilt/main.frag 459a79f640e81403
 examples/Touch & tilt/Trails/main.frag d3148e59923f758d
 examples/Wallpapers/Contours/main.frag 36a09b79535cd9c7
 examples/Wallpapers/Horizon/main.frag 219aa85421cb8820
-examples/Wallpapers/Ink/main.frag e8a85ca7910ada19
+examples/Wallpapers/Ink/main.frag b34708e9465057fa
 examples/Wallpapers/Night city/main.frag 48ffd0577ab00ac5
 examples/Wallpapers/Rain/main.frag 785875479318487f
 examples/Wallpapers/Silk/main.frag 4563fde669b8eb5b

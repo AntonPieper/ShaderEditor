@@ -26,7 +26,8 @@ void main(void) {
 	float grain = texture2D(paper, gl_FragCoord.xy / 256.0).r - 0.5;
 	vec3 base = vec3(0.04, 0.05, 0.08) + 0.03 * grain;
 	// Thin ink lets the paper through; rough paper takes a little more.
+	// The square keeps the threads apart, and the 9 keeps them bright.
 	// Toned down, so icons stay readable on top of it.
-	float covers = 1.0 - exp(-(2.2 + 0.8 * grain) * here.a * here.a);
-	gl_FragColor = vec4(mix(base, 0.75 * here.rgb, covers), 1.0);
+	float covers = 1.0 - exp(-(9.0 + 3.0 * grain) * here.a * here.a);
+	gl_FragColor = vec4(mix(base, 0.78 * here.rgb, covers), 1.0);
 }
