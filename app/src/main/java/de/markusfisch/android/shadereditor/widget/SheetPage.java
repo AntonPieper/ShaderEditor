@@ -6,6 +6,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.util.AttributeSet;
+import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -89,10 +90,14 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 	private boolean atList;
 	private boolean held;
 	private boolean dropped;
+	private boolean went;
 	private boolean clipped;
 	// Until then a touch may be the second of two quick taps, meant for
 	// what stood there before.
 	private long quietUntil;
+	// When it came to stand: a tap from before met what still moved.
+	private long stoodAt;
+	private final GestureDetector taps;
 	private Insets bars = Insets.NONE;
 	private int keyboard;
 	private int most = Integer.MAX_VALUE;
@@ -110,6 +115,14 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		plainColor = MaterialColors.getColor(
 				this, com.google.android.material.R.attr
 						.colorSurfaceContainer);
+		taps = new GestureDetector(context,
+				new GestureDetector.SimpleOnGestureListener() {
+			@Override
+			public boolean onSingleTapUp(@NonNull MotionEvent event) {
+				return true;
+			}
+		});
+		taps.setOnDoubleTapListener(null);
 	}
 
 	@Override
@@ -594,6 +607,11 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 				ViewConfiguration.getDoubleTapTimeout();
 	}
 
+	/** Take whether it goes by itself: a finger can catch it, not tap it. */
+	public void setGoes(boolean goes) {
+		stoodAt = goes ? Long.MAX_VALUE : SystemClock.uptimeMillis();
+	}
+
 	// Above what it shows lies the shader, which gets what is meant for it.
 	@Override
 	public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
@@ -601,7 +619,8 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		if (action == MotionEvent.ACTION_DOWN) {
 			// By its own time: it may have waited for a busy app.
 			dropped = event.getEventTime() < quietUntil;
-			if (!dropped && !acts && event.getY() < getRoomLeft()) {
+			went = event.getEventTime() < stoodAt;
+			if (!dropped && !went && !acts && event.getY() < getRoomLeft()) {
 				return false;
 			}
 			held = !dropped;
@@ -609,7 +628,10 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 		if (dropped) {
 			return true;
 		}
-		boolean taken = super.dispatchTouchEvent(event);
+		if (taps.onTouchEvent(event) && went) {
+			event.setAction(MotionEvent.ACTION_CANCEL);
+		}
+		boolean taken = super.dispatchTouchEvent(event) || went;
 		if (action == MotionEvent.ACTION_UP ||
 				action == MotionEvent.ACTION_CANCEL) {
 			held = false;

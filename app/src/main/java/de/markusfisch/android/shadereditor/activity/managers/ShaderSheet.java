@@ -537,6 +537,9 @@ final class ShaderSheet {
 			ViewCompat.offsetTopAndBottom(sheet, top - sheet.getTop());
 			lay(opens ? 1 : 0);
 		}
+		if (page != null && page.isLaidOut() && behavior.getState() != state) {
+			page.setGoes(true);
+		}
 		behavior.setState(state);
 	}
 
@@ -544,6 +547,9 @@ final class ShaderSheet {
 		moving = state == BottomSheetBehavior.STATE_DRAGGING ||
 				state == BottomSheetBehavior.STATE_SETTLING;
 		tellMoves();
+		if (page != null) {
+			page.setGoes(state == BottomSheetBehavior.STATE_SETTLING);
+		}
 		if (state == BottomSheetBehavior.STATE_EXPANDED) {
 			lay(1);
 			opened(true);
