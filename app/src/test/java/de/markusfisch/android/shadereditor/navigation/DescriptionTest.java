@@ -78,6 +78,7 @@ public class DescriptionTest {
 		assertFalse(alone.more());
 		assertTrue(beside("# Rain\n\nDrops.\n\nBy somebody.\n").more());
 		assertTrue(beside("Drops.\n\n## Licence\n").more());
+		assertTrue(beside("Drops.\n\n![shot](a.png)\n").more());
 
 	}
 
@@ -137,6 +138,8 @@ public class DescriptionTest {
 		assertFalse(beside("\uFEFF# Rain\n\nDrops.\n").more());
 		assertFalse(beside("Rain\n====\n\nDrops.\n").more());
 		assertFalse(beside("![badge](a.png)\n\nDrops.\n").more());
+		assertFalse(beside("# Rain\n[![badge](a.png)](b)\n\nDrops.\n").more());
+		assertTrue(beside("![badge](a.png)\n\nDrops.\n![shot](b.png)\n").more());
 	}
 
 	@Test

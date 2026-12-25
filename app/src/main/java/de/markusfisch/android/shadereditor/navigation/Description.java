@@ -167,10 +167,18 @@ public record Description(String line, boolean more, List<String> comments,
 
 	// Whether the README says more than a title and intro.
 	private static boolean hasBesides(String text, String intro) {
+		if (Readme.hasPictureBelow(text)) {
+			return true;
+		}
 		boolean taken = false;
 		for (MarkdownRender.Block block :
 				MarkdownRender.blocks(Readme.clean(text), null)) {
 			if (!taken && block.kind() == MarkdownRender.Kind.PARAGRAPH &&
+					Readme.words(block.text()).isEmpty()) {
+				// What a badge in a link leaves.
+				continue;
+			} else if (!taken &&
+					block.kind() == MarkdownRender.Kind.PARAGRAPH &&
 					Readme.words(block.text()).startsWith(intro)) {
 				taken = true;
 			} else if (block.kind() != MarkdownRender.Kind.HEADING ||

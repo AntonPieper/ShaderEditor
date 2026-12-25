@@ -296,13 +296,20 @@ public final class Readme {
 		return entries;
 	}
 
-	// text as its intro is read: without pictures, underlined headings
+	// Text as its intro is read: without pictures, underlined headings
 	// as others.
 	static String clean(String text) {
-		// A byte order mark is not text, nor is half a character at the
-		// end of what was read.
-		Matcher heading = UNDERLINED.matcher(PICTURE.matcher(
-				text.replaceAll("[\uFEFF\uFFFD]", "")).replaceAll(""));
+		return headed(PICTURE.matcher(unmarked(text)).replaceAll(""));
+	}
+
+	// A byte order mark is not text, nor is half a character at the end of
+	// what was read.
+	private static String unmarked(String text) {
+		return text.replaceAll("[\uFEFF\uFFFD]", "");
+	}
+
+	private static String headed(String text) {
+		Matcher heading = UNDERLINED.matcher(text);
 		StringBuffer sb = new StringBuffer();
 		while (heading.find()) {
 			heading.appendReplacement(sb, heading.group(1).startsWith("=")
@@ -311,6 +318,25 @@ public final class Readme {
 		}
 		heading.appendTail(sb);
 		return sb.toString();
+	}
+
+	// Whether a picture stands in or below the first paragraph of text:
+	// those above, as badges do, are passed over with its intro.
+	static boolean hasPictureBelow(String text) {
+		boolean reached = false;
+		for (String line : headed(unmarked(text)).split("\n")) {
+			if (!reached) {
+				for (MarkdownRender.Block block : MarkdownRender.blocks(
+						PICTURE.matcher(line).replaceAll(""), null)) {
+					reached |= block.kind() == MarkdownRender.Kind.PARAGRAPH &&
+							!words(block.text()).isEmpty();
+				}
+			}
+			if (reached && PICTURE.matcher(line).find()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
