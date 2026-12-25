@@ -23,6 +23,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
@@ -598,6 +599,82 @@ public class DrawerProjectTest extends DrawerOnScreen {
 		});
 		assertTrue(before[0] > 0);
 		assertEquals(before[0], first());
+	}
+
+	// The library comes after the screen is made again: a closed drawer
+	// does not go home for that.
+	@Test
+	public void aDrawerClosedBeforeATurnOpensAtItsPlace() throws IOException {
+		scrolledInAFolder("Many");
+		int before = first();
+		shut();
+		turn();
+		openAtOnce();
+		work();
+		assertEquals("Many", browser.level().path());
+		assertEquals(before, first());
+	}
+
+	@Test
+	public void anotherFolderOpenedBetweenKeepsItsOwnPlace()
+			throws IOException {
+		scrolledInAFolder("Many");
+		many("More", 40);
+		enter("More");
+		browser.list().scrollToPosition(20);
+		listed();
+		int before = first();
+		assertTrue(before > 0);
+		shut();
+		turn();
+		openAtOnce();
+		work();
+		assertEquals("More", browser.level().path());
+		assertEquals(before, first());
+	}
+
+	@Test
+	public void aListThatGotShorterStandsAtItsEnd() throws IOException {
+		scrolledInAFolder("Many");
+		shut();
+		for (int i = 20; i < 60; ++i) {
+			assertTrue(new File(library, "Many/S" + i + ".frag").delete());
+		}
+		turn();
+		openAtOnce();
+		work();
+		LinearLayoutManager layout =
+				(LinearLayoutManager) browser.list().getLayoutManager();
+		assertEquals("Many", browser.level().path());
+		assertEquals(layout.getItemCount() - 1,
+				layout.findLastVisibleItemPosition());
+		assertTrue(first() > 0);
+	}
+
+	private void many(String folder, int count) throws IOException {
+		for (int i = 10; i < 10 + count; ++i) {
+			file(folder + "/S" + i + ".frag", TEXT, 3);
+		}
+	}
+
+	private void scrolledInAFolder(String folder) throws IOException {
+		start();
+		many(folder, 50);
+		enter(folder);
+		openAtOnce();
+		work();
+		browser.list().scrollToPosition(FolderBrowser.adapter(
+				browser.list()).getItemCount() - 1);
+		listed();
+		assertTrue(first() > 0);
+	}
+
+	private void turn() {
+		work();
+		RuntimeEnvironment.setQualifiers("+land");
+		controller.recreate();
+		on(controller);
+		work();
 	}
 
 	private int first() {
