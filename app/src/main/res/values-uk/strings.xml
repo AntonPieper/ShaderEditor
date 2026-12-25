@@ -94,6 +94,8 @@
 	<string name="export_database">Експорт бази даних</string>
 	<string name="export_database_summary">Експорт усіх шейдерів у базу даних SQLite</string>
 	<string name="show_line_numbers">Показувати номери рядків</string>
+	<string name="render_doc_comments">Показувати коментарі документації оформленими</string>
+	<string name="render_doc_comments_summary">Торкніться коментаря, щоб змінити його вихідний текст</string>
 	<string name="enable_notification_listener">Щоб використовувати uniform notificationCount або lastNotificationTime, увімкніть доступ до сповіщень у налаштуваннях.</string>
 	<string name="go_to_settings">Перейти до Налаштувань</string>
 	<string name="enable_notification_listener_title">Увімкнути прослуховувач сповіщень</string>
@@ -633,8 +635,10 @@
 	<string name="library_database_in_settings">Це копія бази даних старої версії: імпортуйте її в налаштуваннях</string>
 	<string name="look_up">Інфо</string>
 	<string name="a11y_look_up">Довідка про %1$s</string>
+	<string name="a11y_doc_source">показати вихідний текст</string>
 	<string name="a11y_code_line">Рядок %1$d з %2$d</string>
 	<string name="a11y_code_line_error">Рядок %1$d з %2$d, помилка</string>
+	<string name="a11y_code_line_warning">Рядок %1$d з %2$d, попередження</string>
 	<string name="docs_kind_versions">%1$s · %2$s</string>
 	<string name="docs_builtin_function">Вбудована функція</string>
 	<string name="docs_builtin_type">Вбудований тип</string>
@@ -807,7 +811,7 @@
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
 	<string name="passes_error">помилка</string>
 	<string name="passes_warning">попередження</string>
-	<string name="unset_global">%1$s ніде не отримує значення, тож його вміст не визначено; напишіть = %2$s</string>
+	<string name="unset_global">%1$s не задано: впишіть = %2$s; вміст не визначено</string>
 	<string name="passes_starts_from">Починає з</string>
 	<string name="passes_reads">Читає</string>
 	<string name="passes_microphone">Мікрофон</string>

@@ -46,6 +46,14 @@ final class RowFiles {
 	/** Shows a file of the project in the editor; what runs stays. */
 	interface Opener {
 		void open(@NonNull ProjectPath path);
+
+		/** One was tapped, and is read before open is called, if ever. */
+		default void onAsked(@NonNull ProjectPath path) {
+		}
+
+		/** What was tapped does not open. */
+		default void onForgotten() {
+		}
 	}
 
 	private final Handler handler = new Handler(Looper.getMainLooper());
@@ -77,6 +85,8 @@ final class RowFiles {
 	// The projects followed and the taps; an answer to one before is void.
 	private volatile int asked;
 	private int tapped;
+	// Whether the opener was told of a tap and waits for its end.
+	private boolean told;
 
 	RowFiles(@NonNull Host host) {
 		this.host = host;
@@ -155,7 +165,8 @@ final class RowFiles {
 	 */
 	void open(@NonNull ProjectPath path) {
 		host.onTap();
-		int tap = ++tapped;
+		forgetTap();
+		int tap = tapped;
 		OpenProject in = project;
 		if (in == null) {
 			return;
@@ -163,12 +174,20 @@ final class RowFiles {
 			host.openState(path);
 			return;
 		}
+		if (opener != null) {
+			told = true;
+			opener.onAsked(path);
+		}
 		Tap.OPEN.read(in, path, FolderSource.LOOKS, handler::post, does -> {
-			if (tap != tapped || in != project || opener == null) {
+			if (tap != tapped) {
 				return;
+			} else if (in != project || opener == null) {
+				forgetTap();
 			} else if (does == Tap.SHOW_IMAGE) {
+				forgetTap();
 				host.showImage(path);
 			} else {
+				told = false;
 				opener.open(path);
 			}
 		});
@@ -177,6 +196,10 @@ final class RowFiles {
 	/** What was tapped before does not open anymore. */
 	void forgetTap() {
 		++tapped;
+		if (told) {
+			told = false;
+			opener.onForgotten();
+		}
 	}
 
 	void add() {

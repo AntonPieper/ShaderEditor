@@ -4,12 +4,14 @@ import android.content.Context;
 import android.graphics.RectF;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewParent;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction;
+import android.view.accessibility.AccessibilityNodeProvider;
 
 import androidx.annotation.NonNull;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -24,7 +26,7 @@ import de.markusfisch.android.shadereditor.editor.Motion;
 import de.markusfisch.android.shadereditor.editor.Text;
 
 // What a CodeView tells accessibility services, as the platform's EditText
-// does: one editable multi-line node whose text is the lines AccessibleText
+// does, besides the pages of DocReader: one editable multi-line node whose text is the lines AccessibleText
 // reads for the selection, without the line numbers, and whose state is the
 // caret's line. The number of errors is announced when it changes, as the row
 // that shows them is not part of the text. The errors of the caret's line are
@@ -80,8 +82,26 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 	// every line between where the caret was and where it went.
 	private boolean jumping;
 
+	private final DocReader pages;
+
 	CodeAccessibility(CodeView view) {
 		this.view = view;
+		pages = new DocReader(view);
+	}
+
+	// The node of a code without rendered comments has no children.
+	@Override
+	public AccessibilityNodeProvider getAccessibilityNodeProvider(
+			@NonNull View host) {
+		return view.docs().isEmpty() ? null : pages.provider();
+	}
+
+	boolean hovers(MotionEvent event) {
+		return pages.hovers(event);
+	}
+
+	void pagesChanged() {
+		pages.invalidateRoot();
 	}
 
 	@Override
@@ -112,8 +132,11 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 			info.addAction(AccessibilityAction.ACTION_SET_TEXT);
 		}
 		CharSequence error = view.caretLineError();
+		CharSequence warning = view.caretLineWarning();
 		if (error != null) {
 			info.setContentInvalid(true);
+		}
+		if (error != null || warning != null) {
 			List<String> fixes = view.caretLineFixes();
 			for (int i = 0; i < fixes.size(); ++i) {
 				info.addAction(new AccessibilityAction(FIXES[i],
@@ -171,6 +194,8 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		info.setText(text.isEmpty() ? null : text);
 		String line = host.getContext().getString(error != null
 						? R.string.a11y_code_line_error
+						: warning != null
+						? R.string.a11y_code_line_warning
 						: R.string.a11y_code_line,
 				all.lineOf(selection.head()) + 1, all.lineCount());
 		String band = view.caretLineBand();
@@ -180,6 +205,7 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		AccessibilityNodeInfoCompat.wrap(info).setStateDescription(
 				landed != null && landedAt == selection.head() ? landed
 						: error != null ? line + ". " + error
+						: warning != null ? line + ". " + warning
 						: line);
 		if (!text.isEmpty()) {
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -558,6 +584,13 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 		int head = forward ? segment.end() : segment.start();
 		view.selectForAccessibility(extend ? selection.anchor() : head, head,
 				false);
+		int moved = document.selection().head();
+		if (moved != head) {
+			// Over a page: what it is of is said, too.
+			segment = new AccessibleText.Segment(
+					Math.min(selection.head(), moved),
+					Math.max(selection.head(), moved));
+		}
 		sendTraversed(text, segment, action, granularity);
 		return true;
 	}
@@ -684,6 +717,11 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 				line + 1)
 				: view.getContext().getString(R.string.a11y_landed, line + 1,
 				content);
+		// An error has its count said; a warning is said here or never.
+		CharSequence warning = view.caretLineWarning();
+		if (warning != null) {
+			landed += ". " + warning;
+		}
 		String band = view.caretLineBand();
 		if (band != null) {
 			landed = band + ". " + landed;
