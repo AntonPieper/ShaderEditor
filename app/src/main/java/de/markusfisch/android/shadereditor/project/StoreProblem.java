@@ -11,7 +11,7 @@ import de.markusfisch.android.shadereditor.project.ProjectStore.Refused;
  * What the stores of a tree say when they refuse a change: the refusal
  * and the reason for the user. Anything else thrown is a failure.
  */
-final class StoreProblem extends IOException {
+public final class StoreProblem extends IOException {
 	private final Refusal refusal;
 
 	private final Said said;
@@ -28,6 +28,13 @@ final class StoreProblem extends IOException {
 
 	Said said() {
 		return said;
+	}
+
+	/** What e says: a store's own words, else its message. */
+	public static Said said(IOException e) {
+		return e instanceof StoreProblem problem
+				? problem.said
+				: Said.reason(e.getMessage());
 	}
 
 	static Change refused(Exception e, Said said) {

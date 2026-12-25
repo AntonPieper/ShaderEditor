@@ -3,6 +3,7 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -526,6 +527,18 @@ public class TypingRowTest {
 			settle();
 			assertEquals(rate, width, key.getWidth());
 		}
+	}
+
+	// The key draws its ground itself: a press and the focus of a
+	// hardware keyboard are seen over it.
+	@Test
+	public void aPressIsSeenOverTheKeysGround() throws Exception {
+		start();
+		type("");
+		View key = view(R.id.tool_picture);
+		assertTrue(key.getForeground() != null &&
+				key.getForeground().isStateful());
+		assertNull(key.getBackground());
 	}
 
 	@Test

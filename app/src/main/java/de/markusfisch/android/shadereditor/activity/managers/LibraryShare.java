@@ -29,6 +29,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShareList;
 import de.markusfisch.android.shadereditor.project.Sharing;
+import de.markusfisch.android.shadereditor.project.StoreProblem;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.SaidWords;
 
@@ -46,7 +47,7 @@ final class LibraryShare {
 	private static final int LONGEST_TEXT = 100000;
 
 	// problem says why there is no archive.
-	private record Written(@Nullable File zip, @Nullable String problem) {
+	private record Written(@Nullable File zip, @Nullable Said problem) {
 	}
 
 	private final AppCompatActivity activity;
@@ -152,7 +153,7 @@ final class LibraryShare {
 				asked = null;
 				if (answers()) {
 					failed(opened.problem() != null
-							? SaidWords.of(activity, opened.problem())
+							? opened.problem()
 							: null);
 				}
 				return;
@@ -175,12 +176,11 @@ final class LibraryShare {
 		});
 	}
 
-	private void shared(@Nullable Sharing needed, @Nullable String problem,
+	private void shared(@Nullable Sharing needed, @Nullable Said problem,
 			@NonNull OpenProject project, @NonNull String key) {
 		if (needed != null && needed.files().isEmpty()) {
 			needed = null;
-			problem = SaidWords.of(activity,
-					Said.of(Said.Kind.NO_FILES_TO_SEND));
+			problem = Said.of(Said.Kind.NO_FILES_TO_SEND);
 		}
 		boolean library = projects.isLibrary(key);
 		shared(needed, problem, library ? null : project.name(), library,
@@ -259,9 +259,9 @@ final class LibraryShare {
 				return new Written(lacks.isEmpty()
 						? writing.write(folder, files) : null, null);
 			} catch (IOException e) {
-				return new Written(null, e.getMessage());
+				return new Written(null, StoreProblem.said(e));
 			}
-		}, problem -> new Written(null, problem), written -> {
+		}, problem -> new Written(null, Said.told(problem)), written -> {
 			// Put away meanwhile, or the screen is out of sight.
 			boolean answers = answers();
 			if (!from.isShowing() || !answers) {
@@ -277,7 +277,7 @@ final class LibraryShare {
 				from.dismiss();
 				share(written.zip(), again);
 			} else if (written.problem() != null) {
-				from.again(written.problem());
+				from.again(SaidWords.of(activity, written.problem()));
 			} else {
 				from.again(null);
 				List<String> unticked = new ArrayList<>();
@@ -331,7 +331,7 @@ final class LibraryShare {
 	}
 
 	// root: the name of the project's folder, or null.
-	private void shared(@Nullable Sharing shared, @Nullable String problem,
+	private void shared(@Nullable Sharing shared, @Nullable Said problem,
 			@Nullable String root, boolean library, float quality,
 			@Nullable Bundle more) {
 		if (!answers()) {
@@ -404,9 +404,9 @@ final class LibraryShare {
 						BuildConfig.VERSION_NAME,
 						System.currentTimeMillis()), null);
 			} catch (IOException e) {
-				return new Written(null, e.getMessage());
+				return new Written(null, StoreProblem.said(e));
 			}
-		}, problem -> new Written(null, problem), written -> {
+		}, problem -> new Written(null, Said.told(problem)), written -> {
 			if (!answers()) {
 				return;
 			} else if (written.zip() == null) {
@@ -429,8 +429,8 @@ final class LibraryShare {
 				Lifecycle.State.STARTED);
 	}
 
-	private void failed(@Nullable String problem) {
+	private void failed(@Nullable Said problem) {
 		Message.show(activity, activity.getString(R.string.not_shared,
-				problem));
+				problem != null ? SaidWords.of(activity, problem) : null));
 	}
 }

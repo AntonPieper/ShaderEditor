@@ -642,7 +642,7 @@ public class DirectoryProjectFilesTest {
 	}
 
 	private static void assertFailed(String reason, Object result) {
-		assertEquals(new Failed(reason), result);
+		assertEquals(reason, ((Failed) result).reason());
 	}
 
 	private static void assertRefused(Refusal refusal, Change change) {

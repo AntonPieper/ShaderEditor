@@ -15,6 +15,7 @@ import android.widget.Button;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.view.ViewCompat;
 
 import com.google.android.material.color.MaterialColors;
@@ -69,7 +70,9 @@ public final class PictureKey extends View {
 		ground.setColor(MaterialColors.getColor(this,
 				com.google.android.material.R.attr
 						.colorSurfaceContainerHighest));
-		setBackgroundResource(R.drawable.ripple_button_wide);
+		// Over the ground, which hides what is behind it.
+		setForeground(AppCompatResources.getDrawable(context,
+				R.drawable.ripple_button_wide));
 		ViewCompat.setTooltipText(this, context.getText(R.string.picture));
 	}
 
