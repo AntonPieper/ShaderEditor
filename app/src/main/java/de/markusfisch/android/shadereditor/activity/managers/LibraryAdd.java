@@ -215,8 +215,8 @@ public final class LibraryAdd {
 
 	/**
 	 * Save a copy of whole, a shader somebody else made or an example, in
-	 * a folder of its own in the library, see {@link Projects#copy}, and
-	 * show it running, on this screen only. While a copy is made, another
+	 * the library, see {@link Projects#copy}, and show it running, on this
+	 * screen only. While a copy is made, another
 	 * is not, and that is told.
 	 */
 	public void saveWhole(@NonNull Projects.Whole whole) {

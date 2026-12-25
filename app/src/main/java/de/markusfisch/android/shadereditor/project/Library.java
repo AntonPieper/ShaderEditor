@@ -719,9 +719,14 @@ public final class Library {
 			String at = copied.toString();
 			ProjectParseResult<ProjectPath> place;
 			if (copied.equals(entry) && (folder == null || alone)) {
+				String file = alone ? own : entry.getFileName();
+				// A file that is no shader, as a README, keeps its ending.
+				int dot = alone ? -1 : file.lastIndexOf('.');
+				boolean other = dot > 0 &&
+						ShaderLanguage.listed(file) != ShaderLanguage.GLSL;
 				place = ProjectPath.parse(naming.unused(Naming.stem(
-						alone ? own : entry.getFileName(),
-						"Untitled"), ShaderLanguage.PASS));
+						other ? file.substring(0, dot) : file, "Untitled"),
+						other ? file.substring(dot) : ShaderLanguage.PASS));
 			} else if (renamed != null && at.startsWith(folder)) {
 				place = ProjectPath.parse(renamed + at.substring(folder.length()));
 			} else if (files.head(copied, 1) != null ||
