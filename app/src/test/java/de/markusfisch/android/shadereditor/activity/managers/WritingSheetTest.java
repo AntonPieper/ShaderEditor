@@ -271,7 +271,26 @@ public class WritingSheetTest {
 		settle();
 		focusSheet();
 		assertTrue(Shadows.shadowOf(imm()).isSoftInputVisible());
-		// Also turned again before it is back.
+		// Turned again before it is back: what a window without the focus
+		// sees may be the keyboard of the one before.
+		Keyboard.open = true;
+		screen.recreate();
+		settle();
+		layoutSheet();
+		Keyboard.open = false;
+		imm().hideSoftInputFromWindow(null, 0);
+		screen.recreate();
+		settle();
+		focusSheet();
+		assertTrue(Shadows.shadowOf(imm()).isSoftInputVisible());
+	}
+
+	@Test
+	@Config(sdk = {23, 35})
+	public void aTurnBeforeTheFirstKeyboardIsUpBringsIt() {
+		openSheetOf("none.frag");
+		describe().performClick();
+		settle();
 		imm().hideSoftInputFromWindow(null, 0);
 		screen.recreate();
 		settle();
@@ -285,9 +304,15 @@ public class WritingSheetTest {
 		openSheetOf("none.frag");
 		describe().performClick();
 		settle();
+		// It came up, and was closed.
+		focusSheet();
+		Keyboard.open = true;
+		layoutSheet();
+		Keyboard.open = false;
 		imm().hideSoftInputFromWindow(null, 0);
 		screen.recreate();
 		settle();
+		focusSheet();
 		assertFalse(Shadows.shadowOf(imm()).isSoftInputVisible());
 		assertTrue((writing().getWindow().getAttributes().softInputMode &
 				WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE) !=
@@ -867,6 +892,11 @@ public class WritingSheetTest {
 	private void done() {
 		writing().findViewById(R.id.write_done).performClick();
 		settle();
+	}
+
+	private void layoutSheet() {
+		writing().getWindow().getDecorView().getViewTreeObserver()
+				.dispatchOnGlobalLayout();
 	}
 
 	// As Android gives the new window the focus; Robolectric leaves it
