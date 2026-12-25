@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.editor;
 
+import java.util.regex.Pattern;
+
 import de.markusfisch.android.shadereditor.editor.Document.Change;
 import de.markusfisch.android.shadereditor.syntax.DocComment;
 import de.markusfisch.android.shadereditor.syntax.Indentation;
@@ -13,6 +15,9 @@ public final class AutoIndent {
 	// line breaks among them: some 400 lines of code.
 	static final int BLOCK = 1 << 14;
 
+	private static final Pattern COMMENT = Pattern.compile(
+			"//.*|/\\*.*?(\\*/|$)");
+
 	private AutoIndent() {
 	}
 
@@ -25,7 +30,10 @@ public final class AutoIndent {
 		StringBuilder indent = new StringBuilder();
 		indent.append(s, 0, copiedEnd(s, caret, to - start,
 				rules.lineComment()));
-		if (opens(s, caret, rules)) {
+		// What a comment says is no code.
+		String code = s.substring(0, caret);
+		if (opens(rules.lineComment() == null ? code
+				: COMMENT.matcher(code).replaceAll(""), rules)) {
 			indent.append(level);
 		}
 		return indent.toString();
@@ -187,15 +195,15 @@ public final class AutoIndent {
 		return i;
 	}
 
-	private static boolean opens(String s, int caret, Indentation rules) {
+	private static boolean opens(String s, Indentation rules) {
 		int open = 0;
 		boolean last = true;
-		for (int i = caret; i-- > 0; ) {
+		for (int i = s.length(); i-- > 0; ) {
 			char c = s.charAt(i);
 			if (c == ' ' || c == '\t') {
 				continue;
 			}
-			// The slash that ends a comment is no operator.
+			// The slash that ends a comment of lines before is no operator.
 			if (last && rules.levelAfter().indexOf(c) > -1 &&
 					!s.startsWith("*/", i - 1)) {
 				++open;

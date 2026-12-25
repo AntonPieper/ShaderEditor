@@ -281,9 +281,10 @@ public final class Message {
 		if (bar != null && bar.isShown()) {
 			return bar;
 		}
-		// The uppermost at the foot: Find, the row of the keys, the bar.
-		for (int id : new int[]{R.id.find_bar, R.id.extra_keys,
-				R.id.bar_room, R.id.navbar}) {
+		// The uppermost at the foot: tuning, Find, the row of the keys, the
+		// bar.
+		for (int id : new int[]{R.id.tuning_bar, R.id.find_bar,
+				R.id.extra_keys, R.id.bar_room, R.id.navbar}) {
 			View foot = activity.findViewById(id);
 			if (foot != null && foot.getVisibility() == View.VISIBLE) {
 				return foot;
