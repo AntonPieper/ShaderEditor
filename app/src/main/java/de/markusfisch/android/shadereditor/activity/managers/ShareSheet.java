@@ -33,6 +33,7 @@ import java.util.Set;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.ShareList;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Chooses what of a folder is shared: what its shader needs is ticked
@@ -226,7 +227,7 @@ final class ShareSheet {
 	private CharSequence text(@NonNull ShareList.Line line, boolean fixed) {
 		String under = line.problem() != null
 				? context.getString(R.string.nav_manifest_invalid,
-						line.problem())
+						SaidWords.of(context, line.problem()))
 				: line.files().isEmpty()
 				? context.getString(R.string.share_not_there)
 				: line.folder()
