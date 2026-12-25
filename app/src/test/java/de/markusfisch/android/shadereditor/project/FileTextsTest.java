@@ -124,7 +124,7 @@ public class FileTextsTest {
 		store.put("main.frag", new byte[(int) Document.MAX_BYTES + 1]);
 		Opening opening = open(MAIN, Document.MAX_BYTES + 1);
 		assertEquals("main.frag is larger than 16 MiB",
-				((Unopened) opening).reason());
+				((Unopened) opening).reason().english());
 		assertEquals(0, store.reads);
 
 		opening = open(MAIN, ProjectStore.UNKNOWN);
@@ -370,7 +370,7 @@ public class FileTextsTest {
 					FileTexts.unstorable(typed) == null);
 		}
 		assertTrue(FileTexts.unstorable(Text.of("ok\nbad \uD800"))
-				.contains("line 2"));
+				.english().contains("line 2"));
 	}
 
 	@Test

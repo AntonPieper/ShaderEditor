@@ -3,6 +3,8 @@ package de.markusfisch.android.shadereditor.activity.managers;
 import android.animation.ValueAnimator;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.AccelerateDecelerateInterpolator;
@@ -124,6 +126,12 @@ final class CodeLayer {
 		View focus = layout.findFocus();
 		if (!front) {
 			focused = editorFragment.hasCodeFocus();
+			// A finger on it lets go, or its long press comes over the sheet.
+			long now = SystemClock.uptimeMillis();
+			MotionEvent cancel = MotionEvent.obtain(now, now,
+					MotionEvent.ACTION_CANCEL, 0, 0, 0);
+			layout.dispatchTouchEvent(cancel);
+			cancel.recycle();
 		}
 		layout.setDescendantFocusability(front
 				? ViewGroup.FOCUS_BEFORE_DESCENDANTS

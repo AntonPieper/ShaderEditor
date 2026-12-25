@@ -205,7 +205,7 @@ public class ProjectPreviewActivity extends PreviewActivity
 			current.load(edit, ProjectStore.UNKNOWN, problem -> {
 				Document document = current.document(edit);
 				if (problem != null) {
-					log(problem);
+					log(problem.english());
 				} else if (document != null) {
 					document.replace(0, document.text().length(),
 							Text.of(text.replace("\\n", "\n")));

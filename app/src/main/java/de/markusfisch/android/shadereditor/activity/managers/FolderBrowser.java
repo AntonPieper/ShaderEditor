@@ -413,6 +413,11 @@ final class FolderBrowser {
 				EnumSet.noneOf(Row.Action.class));
 	}
 
+	/** Run shows, which opens a menu at a row, with the list as it is. */
+	void stay(@NonNull Runnable shows) {
+		((KeptFocusLayout) list.getLayoutManager()).stay(shows);
+	}
+
 	/**
 	 * Scroll as far as needed to show the selected row, with its heading
 	 * when both fit, and not at all when the row is in view: pinned a third
