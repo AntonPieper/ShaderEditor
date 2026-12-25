@@ -3,12 +3,14 @@ package de.markusfisch.android.shadereditor.widget;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Rect;
 import android.graphics.RenderNode;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -18,12 +20,16 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.accessibility.AccessibilityManager;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityNodeProvider;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
 import android.widget.Magnifier;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
 import org.junit.After;
 import org.junit.Before;
@@ -40,6 +46,7 @@ import org.robolectric.util.ReflectionHelpers;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
@@ -100,6 +107,12 @@ public class RenderedDocsTest {
 		this.document = document;
 		content = new FrameLayout(activity);
 		view = new CodeView(activity) {
+			// Android 6 leaves it gone here.
+			@Override
+			public int getWindowVisibility() {
+				return View.VISIBLE;
+			}
+
 			@Override
 			void drawAnew() {
 				++drawnAnew;
@@ -1147,6 +1160,194 @@ public class RenderedDocsTest {
 		view.setRendersDocs(true);
 		frame();
 		assertTrue(isHidden(0));
+	}
+
+	private AccessibilityNodeInfo node(int id) {
+		return view.getAccessibilityNodeProvider()
+				.createAccessibilityNodeInfo(id);
+	}
+
+	private List<Integer> pages() {
+		List<Integer> ids = new ArrayList<>();
+		for (int id = 0; id < 2 << 12; ++id) {
+			if (id % (1 << 12) < 9 && node(id).getText().length() > 0) {
+				ids.add(id);
+			}
+		}
+		return ids;
+	}
+
+	@Test
+	public void aScreenReaderMeetsEachBlockOfAPageAsItsWords() {
+		show(INTRO + PART);
+		StringBuilder said = new StringBuilder();
+		for (int id : pages()) {
+			AccessibilityNodeInfo node = node(id);
+			said.append(AccessibilityNodeInfoCompat.wrap(node).isHeading()
+					? "# " : "").append(node.getText()).append('\n');
+		}
+		assertEquals("# First steps\nTap a number to tune it.\n" +
+				"1. Change 0.5\n2. Look at the picture\n# Part\n" +
+				"Some code and words.\np: the place\n", said.toString());
+		assertEquals(7, node(AccessibilityNodeProvider.HOST_VIEW_ID)
+				.getChildCount());
+	}
+
+	private static final int FOCUS =
+			AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS;
+
+	// What a service can go to, in its order: it skips what is not in view.
+	private List<Integer> offered() {
+		CodeAccessibility code = ReflectionHelpers.getField(view,
+				"accessibility");
+		DocReader reader = ReflectionHelpers.getField(code, "pages");
+		List<Integer> ids = new ArrayList<>();
+		reader.getVisibleVirtualViews(ids);
+		for (int id : ids) {
+			assertTrue(said(id), node(id).isVisibleToUser());
+		}
+		return ids;
+	}
+
+	private void explore() {
+		var service = Shadows.shadowOf(activity.getSystemService(
+				AccessibilityManager.class));
+		service.setEnabled(true);
+		service.setTouchExplorationEnabled(true);
+	}
+
+	private String said(int id) {
+		return node(id).getText().toString();
+	}
+
+	// Swipes on from id until nothing is left, and returns all it heard.
+	private List<String> swipe(int id, int step) {
+		List<String> heard = new ArrayList<>();
+		while (true) {
+			view.getAccessibilityNodeProvider().performAction(id, FOCUS,
+					null);
+			assertTrue(node(id).isAccessibilityFocused());
+			heard.add(said(id));
+			Rect at = new Rect();
+			node(id).getBoundsInParent(at);
+			assertTrue(said(id), at.bottom > view.getScrollY() &&
+					at.top < view.getScrollY() + view.getHeight());
+			assertTrue(said(id), at.height() > view.getHeight() ||
+					at.top >= view.getScrollY() && at.bottom <=
+							view.getScrollY() + view.getHeight());
+			assertTrue("ends", heard.size() < 1000);
+			List<Integer> ids = offered();
+			int next = ids.indexOf(id) + step;
+			if (next < 0 || next == ids.size()) {
+				return heard;
+			}
+			id = ids.get(next);
+		}
+	}
+
+	private static String notes(int parts) {
+		StringBuilder text = new StringBuilder("/**\n * # Long notes\n");
+		for (int i = 1; i <= parts; ++i) {
+			text.append(" * ## Part ").append(i).append("\n * Line ")
+					.append(i).append(".\n *\n");
+		}
+		return text.append(" */\n").toString();
+	}
+
+	@Test
+	public void aScreenReaderSwipesThroughAPageLongerThanTheView() {
+		explore();
+		show(INTRO + "float z;\n" + notes(70) + "float a;\n".repeat(100) +
+				PART);
+		assertEquals("what is in view", "First steps",
+				said(offered().get(0)));
+		List<String> all = swipe(offered().get(0), 1);
+		List<String> expected = new ArrayList<>(List.of("First steps",
+				"Tap a number to tune it.", "1. Change 0.5",
+				"2. Look at the picture", "Long notes"));
+		for (int i = 1; i <= 70; ++i) {
+			expected.add("Part " + i);
+			expected.add("Line " + i + ".");
+		}
+		expected.addAll(List.of("Part", "Some code and words.",
+				"p: the place"));
+		assertEquals(expected, all);
+		assertTrue(view.getScrollY() > view.getHeight());
+		List<Integer> last = offered();
+		all = swipe(last.get(last.size() - 1), -1);
+		Collections.reverse(all);
+		assertEquals(expected, all);
+		assertEquals("no edit, no caret moved", 0,
+				document.selection().head());
+	}
+
+	// At the top, in the middle and at the end of what goes beyond both
+	// edges, what is in view is what one meets.
+	@Test
+	public void aScreenReaderMeetsOnlyWhatIsInViewOfALongPage() {
+		show(notes(70));
+		int end = Math.round(view.lineTop(document.text().lineCount()));
+		for (int y : new int[]{0, end / 2, end}) {
+			view.scrollTo(0, y);
+			List<Integer> ids = offered();
+			assertTrue(ids.size() > 5 && ids.size() < 141);
+			Rect at = new Rect();
+			for (int id : ids) {
+				node(id).getBoundsInParent(at);
+				assertTrue(at.bottom > view.getScrollY() && at.top <
+						view.getScrollY() + view.getHeight());
+			}
+		}
+	}
+
+	@Test
+	public void aParagraphHigherThanTheViewIsNoDeadEnd() {
+		explore();
+		show("/// Before\n///\n/// " + "many words ".repeat(300) +
+				"\n///\n/// After\n" + PART);
+		layout(600, 200);
+		frame();
+		List<String> heard = swipe(offered().get(0), 1);
+		assertEquals("Before", heard.get(0));
+		assertEquals("After", heard.get(2));
+		assertEquals(6, heard.size());
+		List<Integer> ids = offered();
+		assertEquals(6, swipe(ids.get(ids.size() - 1), -1).size());
+	}
+
+	@Test
+	public void nothingMovesUnderAFingerThatExplores() {
+		explore();
+		show(notes(70));
+		List<Integer> ids = offered();
+		int cut = ids.get(ids.size() - 1);
+		CodeAccessibility code = ReflectionHelpers.getField(view,
+				"accessibility");
+		code.hovers(hover(MotionEvent.ACTION_HOVER_ENTER));
+		view.getAccessibilityNodeProvider().performAction(cut, FOCUS, null);
+		assertEquals(0, view.getScrollY());
+		code.hovers(hover(MotionEvent.ACTION_HOVER_EXIT));
+		int next = offered().get(ids.size());
+		view.getAccessibilityNodeProvider().performAction(next, FOCUS, null);
+		assertTrue(view.getScrollY() > 0);
+	}
+
+	private static MotionEvent hover(int action) {
+		return MotionEvent.obtain(0, 0, action, 100, 790, 0);
+	}
+
+	@Test
+	public void aDoubleTapOnOneOpensItsSourceThere() {
+		show(INTRO + PART);
+		assertTrue(view.getAccessibilityNodeProvider().performAction(2,
+				AccessibilityNodeInfo.ACTION_CLICK, null));
+		assertEquals(3, caretLine());
+		assertFalse(isHidden(3));
+		assertTrue(view.isFocused());
+		assertEquals("", node(0).getText().toString());
+		document.replace(0, document.text().length(), Text.of("a"));
+		settle();
+		assertNull(view.getAccessibilityNodeProvider());
 	}
 
 	// The real one needs a surface, which a test has none of.

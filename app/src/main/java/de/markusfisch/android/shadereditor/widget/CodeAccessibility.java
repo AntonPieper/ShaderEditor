@@ -4,12 +4,14 @@ import android.content.Context;
 import android.graphics.RectF;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewParent;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction;
+import android.view.accessibility.AccessibilityNodeProvider;
 
 import androidx.annotation.NonNull;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -24,7 +26,7 @@ import de.markusfisch.android.shadereditor.editor.Motion;
 import de.markusfisch.android.shadereditor.editor.Text;
 
 // What a CodeView tells accessibility services, as the platform's EditText
-// does: one editable multi-line node whose text is the lines AccessibleText
+// does, besides the pages of DocReader: one editable multi-line node whose text is the lines AccessibleText
 // reads for the selection, without the line numbers, and whose state is the
 // caret's line. The number of errors is announced when it changes, as the row
 // that shows them is not part of the text. The errors of the caret's line are
@@ -80,8 +82,26 @@ final class CodeAccessibility extends View.AccessibilityDelegate {
 	// every line between where the caret was and where it went.
 	private boolean jumping;
 
+	private final DocReader pages;
+
 	CodeAccessibility(CodeView view) {
 		this.view = view;
+		pages = new DocReader(view);
+	}
+
+	// The node of a code without rendered comments has no children.
+	@Override
+	public AccessibilityNodeProvider getAccessibilityNodeProvider(
+			@NonNull View host) {
+		return view.docs().isEmpty() ? null : pages.provider();
+	}
+
+	boolean hovers(MotionEvent event) {
+		return pages.hovers(event);
+	}
+
+	void pagesChanged() {
+		pages.invalidateRoot();
 	}
 
 	@Override

@@ -383,6 +383,11 @@ public class CodeView extends View {
 	private final EdgeEffect edgeLeft;
 	private final EdgeEffect edgeRight;
 	private Insets insets = Insets.NONE;
+	// While another text was asked for, and whether something typed
+	// meanwhile went nowhere.
+	@Nullable
+	private Runnable awaiting;
+	private boolean dropped;
 	// The insets given, and what a bar over the code takes at its bottom.
 	private Insets given = Insets.NONE;
 	private int cover;
@@ -651,6 +656,7 @@ public class CodeView extends View {
 		keys = new KeyCommands(document, commands, clipboard);
 		keys.setTemplate(this::newShaderTemplate);
 		deadChar = 0;
+		dropped = false;
 		composingStart = composingEnd = -1;
 		touched = null;
 		dragging = 0;
@@ -737,6 +743,15 @@ public class CodeView extends View {
 		return inSight(caret, getHeight()) ? caret : -1;
 	}
 
+	// As a tap at y on what a page shows of offset, for a service.
+	void openSource(int offset, float y) {
+		select(offset, offset, y);
+		touched = null;
+		requestFocus();
+		showKeyboard();
+		accessibility.jumped();
+	}
+
 	// Whether the user is at something that nothing may move under.
 	boolean isHeld() {
 		return held || dragging != 0;
@@ -749,6 +764,7 @@ public class CodeView extends View {
 	// Lines have other heights now: to where what one looks at stays. With
 	// rests that may be beyond an end of the text, until the user scrolls.
 	void moveTo(int y, boolean rests) {
+		accessibility.pagesChanged();
 		if (rests) {
 			resting = y;
 		}
@@ -825,6 +841,30 @@ public class CodeView extends View {
 		return onTap != null;
 	}
 
+	/**
+	 * Another text was asked for: until it is shown, or does not come,
+	 * which null tells, what is typed goes nowhere, as it is meant for that
+	 * one. Each time awaiting runs.
+	 */
+	public void setAwaiting(@Nullable Runnable awaiting) {
+		this.awaiting = awaiting;
+		if (awaiting == null && dropped) {
+			dropped = false;
+			// The keyboard thinks the text has what it typed.
+			restartInput();
+		}
+	}
+
+	// Whether something typed now goes nowhere.
+	public boolean drops() {
+		if (awaiting == null) {
+			return false;
+		}
+		dropped = true;
+		awaiting.run();
+		return true;
+	}
+
 	/** Keep bottom pixels clear, as for the keyboard: a bar over the code. */
 	public void setCover(int bottom) {
 		cover = bottom;
@@ -890,6 +930,7 @@ public class CodeView extends View {
 			// Measures the text anew, once.
 			setTabWidth(tabWidth);
 		}
+		setRendersDocs(preferences.renderDocComments());
 	}
 
 	public void setTabWidth(int tabWidth) {
@@ -1368,6 +1409,11 @@ public class CodeView extends View {
 		return super.onHoverEvent(event);
 	}
 
+	@Override
+	protected boolean dispatchHoverEvent(MotionEvent event) {
+		return accessibility.hovers(event) || super.dispatchHoverEvent(event);
+	}
+
 	void forgetExplored() {
 		exploredX = Float.NaN;
 	}
@@ -1618,6 +1664,10 @@ public class CodeView extends View {
 			return super.onKeyDown(keyCode, event);
 		}
 		int meta = event.getMetaState();
+		if (awaiting != null) {
+			return takes(keyCode, event) && drops() ||
+					super.onKeyDown(keyCode, event);
+		}
 		if (names() != null && nameKey(keyCode, event)) {
 			action("key", event.getAction(), keyCode, meta, null);
 			return true;
@@ -1720,7 +1770,7 @@ public class CodeView extends View {
 		String characters = event.getCharacters();
 		action("key", event.getAction(), keyCode, 0, characters);
 		return keyCode == KeyEvent.KEYCODE_UNKNOWN && characters != null &&
-				keys != null && key(keyCode, 0, characters) ||
+				keys != null && (drops() || key(keyCode, 0, characters)) ||
 				super.onKeyMultiple(keyCode, count, event);
 	}
 
@@ -1733,9 +1783,14 @@ public class CodeView extends View {
 		action("key", event.getAction(), keyCode, meta, null);
 		return keys != null &&
 				(keyCode != KeyEvent.KEYCODE_TAB || tabIndents) &&
-				(KeyCommands.command(keyCode, meta) != null ||
-				KeyCommands.types(meta) && event.getUnicodeChar(meta) != 0) ||
-				super.onKeyUp(keyCode, event);
+				takes(keyCode, event) || super.onKeyUp(keyCode, event);
+	}
+
+	// Whether the key is a command or types something.
+	private static boolean takes(int keyCode, KeyEvent event) {
+		int meta = event.getMetaState();
+		return KeyCommands.command(keyCode, meta) != null ||
+				KeyCommands.types(meta) && event.getUnicodeChar(meta) != 0;
 	}
 
 	@Override
@@ -2249,7 +2304,7 @@ public class CodeView extends View {
 
 	// For a line break the keyboard commits.
 	void enter() {
-		if (keys != null) {
+		if (keys != null && !drops()) {
 			action("command", "enter");
 			commands.enter();
 			bringCaretIntoView();
@@ -2273,7 +2328,7 @@ public class CodeView extends View {
 
 	// For a Tab key on the screen.
 	public void tab() {
-		if (keys != null) {
+		if (keys != null && !drops()) {
 			action("key", KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB, 0, null);
 			key(KeyEvent.KEYCODE_TAB, 0, null);
 		}
@@ -2299,7 +2354,7 @@ public class CodeView extends View {
 	// Runs the command of context menu action id; returns whether it did
 	// what it was asked.
 	private boolean menuCommand(int id, KeyCommands.Command command) {
-		if (keys == null) {
+		if (keys == null || drops()) {
 			return false;
 		}
 		if (command == KeyCommands.Command.PASTE) {
@@ -2689,7 +2744,7 @@ public class CodeView extends View {
 	// one step with the caret behind; false if the document refused it.
 	boolean replaceForAccessibility(int start, int end,
 			@Nullable CharSequence text) {
-		if (onTap != null) {
+		if (onTap != null || drops()) {
 			return false;
 		}
 		Text replacement = Text.of(text != null ? text : "");
@@ -2747,6 +2802,28 @@ public class CodeView extends View {
 				y + dy * (getHeight() - insets.top - insets.bottom));
 		awakenScrollBars();
 		return x != getScrollX() || y != getScrollY();
+	}
+
+	// What is seen of the content, without what bars and the keyboard cover.
+	int shownTop() {
+		return getScrollY() + insets.top;
+	}
+
+	int shownBottom() {
+		return getScrollY() + getHeight() - insets.bottom;
+	}
+
+	// What is from top to bottom of the content stays where it is when all
+	// of it is seen, else it goes a third of the way down, or as far as it
+	// fits; of what is higher than the view the start is seen.
+	void scrollIntoView(int top, int bottom) {
+		int height = shownBottom() - shownTop();
+		if (height <= 0 || top >= shownTop() && bottom <= shownBottom()) {
+			return;
+		}
+		scroller.forceFinished(true);
+		scrollInside(getScrollX(), top - insets.top - Math.max(0,
+				Math.min(height / 3, height - (bottom - top))));
 	}
 
 	void note(String name, Object answer, Object... args) {

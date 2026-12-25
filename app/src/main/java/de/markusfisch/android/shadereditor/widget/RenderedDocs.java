@@ -165,6 +165,38 @@ final class RenderedDocs implements Document.Folds {
 		return ((Doc) block).page;
 	}
 
+	// The blocks from the first to the last that are in view.
+	int firstInView() {
+		return blocks == null ? 0
+				: blocks.from(view.lineAt(view.getScrollY()));
+	}
+
+	int lastInView() {
+		if (blocks == null) {
+			return -1;
+		}
+		int line = view.lineAt(view.getScrollY() + view.getHeight());
+		int last = blocks.from(line);
+		// One that goes on below the view ends behind line.
+		return last < blocks.size() && blocks.get(last).from() <= line
+				? last : last - 1;
+	}
+
+	int size() {
+		return blocks == null ? 0 : blocks.size();
+	}
+
+	int indexOf(LineBlocks.Block block) {
+		return blocks.from(block.from());
+	}
+
+	// Block index if it stands rendered, else null.
+	@Nullable
+	LineBlocks.Block rendered(int index) {
+		return blocks != null && index < blocks.size() &&
+				!blocks.get(index).isOpen() ? blocks.get(index) : null;
+	}
+
 	// A height may change while it is shown.
 	boolean isEmpty() {
 		return blocks == null || blocks.size() == 0;

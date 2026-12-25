@@ -93,6 +93,8 @@
 	<string name="export_database">Datenbank exportieren</string>
 	<string name="export_database_summary">Alle Shader in eine SQLite-Datenbank exportieren</string>
 	<string name="show_line_numbers">Zeilennummern zeigen</string>
+	<string name="render_doc_comments">Doku gerendert zeigen</string>
+	<string name="render_doc_comments_summary">Tippe einen Kommentar an, um seinen Quelltext zu bearbeiten</string>
 	<string name="enable_notification_listener">Für die Uniforms notificationCount und lastNotificationTime aktiviere den Benachrichtigungszugriff in den Einstellungen.</string>
 	<string name="go_to_settings">Zu den Einstellungen</string>
 	<string name="enable_notification_listener_title">Benachrichtigungszugriff aktivieren</string>
@@ -605,6 +607,7 @@
 	<string name="library_database_in_settings">Das ist eine Datenbanksicherung einer älteren Version: Importiere sie in den Einstellungen</string>
 	<string name="look_up">Doku</string>
 	<string name="a11y_look_up">Doku zu %1$s</string>
+	<string name="a11y_doc_source">Quelltext zeigen</string>
 	<string name="a11y_code_line">Zeile %1$d von %2$d</string>
 	<string name="a11y_code_line_error">Zeile %1$d von %2$d, Fehler</string>
 	<string name="a11y_code_line_warning">Zeile %1$d von %2$d, Warnung</string>

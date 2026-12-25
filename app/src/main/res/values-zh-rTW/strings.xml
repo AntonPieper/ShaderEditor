@@ -91,6 +91,8 @@
 	<string name="export_database">匯出資料庫</string>
 	<string name="export_database_summary">將所有著色器匯出至 SQLite 資料庫</string>
 	<string name="show_line_numbers">顯示行號</string>
+	<string name="render_doc_comments">以排版顯示文件註解</string>
+	<string name="render_doc_comments_summary">點一下註解即可編輯其原始文字</string>
 	<string name="enable_notification_listener">若要使用 notificationCount 或 lastNotificationTime 變數，請在設定中啟用「通知接聽服務」。</string>
 	<string name="go_to_settings">前往設定</string>
 	<string name="enable_notification_listener_title">啟用通知接聽</string>
@@ -572,6 +574,7 @@
 	<string name="library_database_in_settings">這是舊版本的資料庫備份：請在設定中匯入</string>
 	<string name="look_up">查詢</string>
 	<string name="a11y_look_up">查詢 %1$s</string>
+	<string name="a11y_doc_source">顯示原始文字</string>
 	<string name="a11y_code_line">第 %1$d 行，共 %2$d 行</string>
 	<string name="a11y_code_line_error">第 %1$d 行，共 %2$d 行，有錯誤</string>
 	<string name="a11y_code_line_warning">第 %1$d 行，共 %2$d 行，有警告</string>

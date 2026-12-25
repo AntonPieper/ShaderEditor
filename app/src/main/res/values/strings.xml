@@ -94,6 +94,8 @@
 	<string name="export_database">Export database</string>
 	<string name="export_database_summary">Export all shaders into a SQLite database</string>
 	<string name="show_line_numbers">Show line numbers</string>
+	<string name="render_doc_comments">Show doc comments rendered</string>
+	<string name="render_doc_comments_summary">Tap one to edit its source</string>
 	<string name="enable_notification_listener">To use the notificationCount or lastNotificationTime uniform, enable the notification listener in Settings.</string>
 	<string name="go_to_settings">Go to Settings</string>
 	<string name="enable_notification_listener_title">Enable notification listener</string>
@@ -608,6 +610,7 @@
 	<string name="library_database_in_settings">This is a database backup of an older version: import it in Settings</string>
 	<string name="look_up">Look up</string>
 	<string name="a11y_look_up">Look up %1$s</string>
+	<string name="a11y_doc_source">show the source</string>
 	<string name="a11y_code_line">Line %1$d of %2$d</string>
 	<string name="a11y_code_line_error">Line %1$d of %2$d, error</string>
 	<string name="a11y_code_line_warning">Line %1$d of %2$d, warning</string>

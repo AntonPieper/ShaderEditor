@@ -600,6 +600,9 @@ final class CodeViewSourceEditor {
 	 * already before the caret.
 	 */
 	public void complete(@NonNull String word, int typed) {
+		if (view.drops()) {
+			return;
+		}
 		HostCompletion.Offer offer = hostOffer;
 		HostCompletion.Choice choice = offer != null &&
 				hostRevision == document.revision() &&
@@ -936,6 +939,9 @@ final class CodeViewSourceEditor {
 	}
 
 	public void undo() {
+		if (view.drops()) {
+			return;
+		}
 		view.tell(R.string.a11y_undone, document::undo);
 		view.bringCaretIntoView();
 	}
@@ -945,6 +951,9 @@ final class CodeViewSourceEditor {
 	}
 
 	public void redo() {
+		if (view.drops()) {
+			return;
+		}
 		view.tell(R.string.a11y_redone, document::redo);
 		view.bringCaretIntoView();
 	}
