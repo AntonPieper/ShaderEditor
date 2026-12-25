@@ -241,8 +241,8 @@ public final class StateActions {
 			if (model.wish == null && canSave()) {
 				opening.choose(true);
 			}
-		} else if (said == null || !said.isShownOrQueued() ||
-				action() != R.string.nav_rename) {
+		} else {
+			// Once for each tap, and none until the save before is done.
 			save();
 		}
 	}

@@ -1247,6 +1247,7 @@
 	<string name="said_read_only_storage">dieser Speicher ist schreibgeschützt</string>
 	<string name="said_read_only_folder">dieser Ordner ist schreibgeschützt</string>
 	<string name="said_read_only_file">diese Datei ist schreibgeschützt</string>
+	<string name="said_name_read_only_folder">der Ordner %1$s ist schreibgeschützt</string>
 	<string name="said_not_a_folder">das ist kein Ordner</string>
 	<string name="said_is_a_folder">das ist ein Ordner</string>
 	<string name="said_name_not_a_folder">%1$s ist kein Ordner</string>

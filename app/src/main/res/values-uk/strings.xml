@@ -1319,6 +1319,7 @@
 	<string name="said_read_only_storage">це сховище доступне лише для читання</string>
 	<string name="said_read_only_folder">ця папка доступна лише для читання</string>
 	<string name="said_read_only_file">цей файл доступний лише для читання</string>
+	<string name="said_name_read_only_folder">папка %1$s доступна лише для читання</string>
 	<string name="said_not_a_folder">це не папка</string>
 	<string name="said_is_a_folder">це папка</string>
 	<string name="said_name_not_a_folder">%1$s — не папка</string>
