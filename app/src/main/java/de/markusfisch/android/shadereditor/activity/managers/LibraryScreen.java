@@ -1752,6 +1752,18 @@ public final class LibraryScreen implements ShaderScreen {
 	}
 
 	@Override
+	public void onReported() {
+		readLateWarnings();
+	}
+
+	// Again, where no picture follows that would ask.
+	private void readLateWarnings() {
+		if (shaderViewManager.hasShaderSettled()) {
+			files.readWarnings(shaderViewListener::onLateWarnings);
+		}
+	}
+
+	@Override
 	public void onFailed() {
 		guard.none();
 		// Its code shows, with the error.
@@ -2300,6 +2312,11 @@ public final class LibraryScreen implements ShaderScreen {
 	@Contract(" -> new")
 	private ProjectFileManager.Listener createProjectFileListener() {
 		return new ProjectFileManager.Listener() {
+			@Override
+			public void onStands() {
+				readLateWarnings();
+			}
+
 			@Override
 			public void onControls(@Nullable ProjectPath shader,
 					@NonNull List<Control> controls,

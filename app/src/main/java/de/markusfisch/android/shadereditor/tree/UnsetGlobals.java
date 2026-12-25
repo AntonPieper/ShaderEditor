@@ -82,7 +82,7 @@ final class UnsetGlobals {
 			return List.of();
 		}
 		var outs = outParameters(pieces);
-		BitSet[] never = neverRun(pieces);
+		BitSet[] never = neverRun(pieces, means);
 		for (int k = 0; k < pieces.length; ++k) {
 			Piece piece = pieces[k];
 			for (int i = 0; i < piece.tokens.size; ++i) {
@@ -109,11 +109,13 @@ final class UnsetGlobals {
 	}
 
 	// For each piece, its tokens in functions that main never calls, as
-	// those of a library that is included but not used.
-	private static BitSet[] neverRun(Piece[] pieces) {
+	// those of a library that is included but not used, or of an overload
+	// no call is sure to mean.
+	private static BitSet[] neverRun(Piece[] pieces, Meanings means) {
 		var never = new BitSet[pieces.length];
-		// By name: piece, first and end token of every body.
-		var bodies = new HashMap<String, List<int[]>>();
+		// By head: piece, first and end token of its body.
+		var bodies = new HashMap<Meanings.Declared, int[]>();
+		var called = new ArrayList<int[]>();
 		for (int k = 0; k < pieces.length; ++k) {
 			Piece piece = pieces[k];
 			never[k] = new BitSet();
@@ -132,30 +134,41 @@ final class UnsetGlobals {
 				if (s == names.size) {
 					break;
 				}
-				String name = piece.spelling(names.a[s]);
-				var same = bodies.get(name);
-				if (same == null) {
-					same = new ArrayList<>();
-					bodies.put(name, same);
+				int name = names.a[s];
+				int[] body = {k, nodes.first[n], nodes.end[n]};
+				if ("main".equals(piece.spelling(name))) {
+					called.add(body);
+				} else {
+					bodies.put(means.declared[k][name], body);
 				}
-				same.add(new int[]{k, nodes.first[n], nodes.end[n]});
 				never[k].set(nodes.first[n], nodes.end[n]);
 			}
 		}
-		var called = new ArrayList<>(List.of("main"));
 		while (!called.isEmpty()) {
-			var same = bodies.remove(called.remove(called.size() - 1));
-			for (int[] body : same != null ? same : List.<int[]>of()) {
-				Piece piece = pieces[body[0]];
-				never[body[0]].clear(body[1], body[2]);
-				for (int q = body[1]; q < body[2]; ++q) {
-					if (symbol(piece.tokens, q + 1) == Words.LEFT_PAREN) {
-						called.add(piece.spelling(q));
-					}
+			int[] body = called.remove(called.size() - 1);
+			never[body[0]].clear(body[1], body[2]);
+			for (int q = body[1]; q < body[2]; ++q) {
+				var meant = means.declared[body[0]][q];
+				// Several heads where the count does not tell which is
+				// meant, which is doubt: none is come to.
+				if (meant == null || meant.kind != Meanings.Declared.FUNCTION ||
+						meant.heads != null) {
+					continue;
+				}
+				int[] next = bodies.remove(meant.definition != null
+						? meant.definition : meant);
+				if (next != null) {
+					called.add(next);
 				}
 			}
 		}
 		return never;
+	}
+
+	// Words a value in parentheses may follow.
+	private static boolean isBeforeValue(int symbol) {
+		return symbol == Words.ELSE || symbol == Words.DO ||
+				symbol == Words.RETURN;
 	}
 
 	private static boolean isPrecision(int symbol) {
@@ -230,7 +243,8 @@ final class UnsetGlobals {
 			} else if (symbol(tokens, end) == Words.RIGHT_PAREN &&
 					symbol(tokens, from - 1) == Words.LEFT_PAREN &&
 					// Not those of a call, of "if" and the like.
-					(from < 2 || tokens.kind[from - 2] != RawTokens.NAME)) {
+					(from < 2 || tokens.kind[from - 2] != RawTokens.NAME ||
+							isBeforeValue(tokens.symbol[from - 2]))) {
 				--from;
 				++end;
 			} else {

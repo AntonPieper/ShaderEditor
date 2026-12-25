@@ -45,7 +45,11 @@ public class UnsetGlobalsTest {
 				"++a;", "a--;", "a.x++;", "--a[0];", "c.x = a.x = 1.;",
 				"set(a);", "both(1., a);", "set((a));",
 				"if (a.x > 0.) a = vec2(0);", "for (a.x = 0.; a.x < 1.; ) {}",
-				"c.x = modf(1.5, a.x);", "SET(a);"}) {
+				"c.x = modf(1.5, a.x);", "SET(a);",
+				// Parentheses after a word are no call.
+				"if (c.x > 0.) c.x = 1.; else (a) = vec2(1);",
+				"if (c.x > 0.) c.x = 1.; else (a)++;",
+				"do (a) += 1.; while (c.x < 3.);"}) {
 			assertEquals(write, "", unset("vec2 a;\n" +
 					"#define SET(x) x = vec2(1)\n" +
 					"void set(out vec2 x) { x = vec2(1); }\n" +
@@ -54,6 +58,12 @@ public class UnsetGlobalsTest {
 		}
 		assertEquals("", unset("float a;\nvoid w() { a = 1.; }",
 				"c = vec4(a);"));
+		assertEquals("", unset("float a;\nfloat f() { return (a) = 1.; }",
+				"c = vec4(f() + a);"));
+		assertEquals("", unset("int a;\nint f() { return (a)++; }",
+				"c = vec4(f() + a);"));
+		assertEquals("", unset("vec2 a;\nfloat f() { return (a).x = 1.; }",
+				"c = vec4(f() + a.x);"));
 		assertEquals("", unset("struct S { float x; };\nfloat a;\n" +
 				"void set(out S s, out float x) {}",
 				"S s; set(s, a); c = vec4(a + s.x);"));
@@ -88,6 +98,20 @@ public class UnsetGlobalsTest {
 		// A value given where nothing runs is still a value.
 		assertEquals("", unset("float a;\nvoid w() { a = 1.; }",
 				"c = vec4(a);"));
+	}
+
+	@Test
+	public void onlyTheOverloadACallMeansIsComeTo() {
+		String globals = "float pen;\nfloat f(vec2 x) { return pen; }\n" +
+				"float f(float x) { return x; }";
+		assertEquals("", unset(globals, "c = vec4(f(1.));"));
+		assertEquals("", unset("float pen;\nfloat f(float x, float y) " +
+				"{ return pen; }\nfloat f(float x) { return x; }",
+				"c = vec4(f(1.));"));
+		// Behind a prototype.
+		assertEquals("pen=0.0", unset("float pen;\nfloat f(float x);\n" +
+				"float g() { return f(1.); }\n" +
+				"float f(float x) { return pen; }", "c = vec4(g());"));
 	}
 
 	@Test
