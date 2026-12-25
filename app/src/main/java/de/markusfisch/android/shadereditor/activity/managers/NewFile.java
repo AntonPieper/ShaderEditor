@@ -233,7 +233,8 @@ final class NewFile {
 				holds.projects().copyLooks(pass, path, problem -> {
 					if (problem != null) {
 						failed(null, context.getString(
-								R.string.library_not_kept, problem));
+								R.string.library_not_kept,
+								SaidWords.of(context, problem)));
 					}
 				});
 			}
@@ -312,7 +313,8 @@ final class NewFile {
 						picture, problem -> {
 							if (problem != null) {
 								failed(null, context.getString(
-										R.string.library_not_kept, problem));
+										R.string.library_not_kept,
+										SaidWords.of(context, problem)));
 							}
 						});
 			}

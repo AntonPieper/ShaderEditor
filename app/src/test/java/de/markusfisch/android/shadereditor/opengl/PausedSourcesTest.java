@@ -20,6 +20,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -31,9 +32,12 @@ import java.util.concurrent.TimeUnit;
 import de.markusfisch.android.shadereditor.hardware.CameraListener;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
+import de.markusfisch.android.shadereditor.project.Said;
 
 // Which of camera and microphone a paused engine keeps open.
 @RunWith(RobolectricTestRunner.class)
+@Config(sdk = {23, 35})
 public class PausedSourcesTest {
 	private static final String CAMERA = lines(
 			"#extension GL_OES_EGL_image_external : require",
@@ -86,12 +90,16 @@ public class PausedSourcesTest {
 	}
 
 	@Test
-	public void aShaderThatStartsUnderAPauseOpensNothingUntilPlay()
+	public void aShaderThatStartsUnderAPauseHearsNothingUntilPlay()
 			throws InterruptedException {
 		run(lines("void main() { gl_FragColor = vec4(1.0); }"));
 		pause(true);
 		run(BOTH);
+		// The camera only until it gave a picture.
+		cameras.get(0).arrive();
+		engine.drawFrame();
 		assertEquals(0, open());
+		assertEquals(0, microphone.opened);
 		pause(false);
 		assertEquals(1, open());
 		microphone.awaitRead();
@@ -99,11 +107,14 @@ public class PausedSourcesTest {
 	}
 
 	@Test
-	public void aContextLostUnderAPauseOpensNothingUntilPlay() {
+	public void aContextLostUnderAPauseWithoutAKeptPictureOpensForOne() {
 		run(CAMERA);
 		pause(true);
 		engine.onContextLost();
 		start();
+		engine.drawFrame();
+		assertEquals(1, open());
+		cameras.get(cameras.size() - 1).arrive();
 		engine.drawFrame();
 		assertEquals(0, open());
 		pause(false);
@@ -238,6 +249,8 @@ public class PausedSourcesTest {
 		run(CAMERA);
 		pause(true);
 		run(CAMERA + "\n");
+		cameras.get(cameras.size() - 1).arrive();
+		engine.drawFrame();
 		int from = device.draws.size();
 		engine.step();
 		engine.drawFrame();
@@ -541,6 +554,170 @@ public class PausedSourcesTest {
 		assertEquals(1, open());
 	}
 
+	// The picture stands, it is not gone: the one before stays until the
+	// camera gave a frame, which is drawn once.
+	@Test
+	public void aCameraShaderStartedUnderAPauseIsDrawnOnce() {
+		run(lines("void main() { gl_FragColor = vec4(1.0); }"));
+		pause(true);
+		int before = shown();
+		int from = device.draws.size();
+
+		run(lines(
+				"#extension GL_OES_EGL_image_external : require",
+				"uniform samplerExternalOES cameraBack;",
+				"uniform vec2 cameraAddent;",
+				"void main() { gl_FragColor = texture2D(cameraBack, " +
+						"cameraAddent); }"));
+
+		assertEquals(1, open());
+		assertEquals(0, cameraDraws(from));
+		assertEquals(before, shown());
+		int asked = frames;
+		cameras.get(0).arrive();
+		assertTrue(frames > asked);
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+		// With the camera's numbers, though it has stopped again.
+		assertTrue(device.draws.stream().skip(from).anyMatch(
+				draw -> draw.uniforms().containsKey("cameraAddent") &&
+						draw.uniforms().get("cameraAddent")[0] == 0.5f));
+		assertEquals(0, open());
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+	}
+
+	// Its thumbnail is of the frame the camera is in, not of the one before.
+	@Test
+	public void itsThumbnailWaitsForTheCamera() {
+		pause(true);
+		var answers = new ArrayList<byte[]>();
+		engine.setPlan(prepare("main.frag", CAMERA), 1f, "main.frag", null);
+		engine.requestThumbnail(answers::add);
+		engine.drawFrame();
+		engine.drawFrame();
+		assertEquals(0, answers.size());
+		cameras.get(0).arrive();
+		engine.drawFrame();
+		engine.drawFrame();
+		assertEquals(1, answers.size());
+	}
+
+	// No permission: nothing to wait for, so it is drawn as it is.
+	@Test
+	public void aCameraThatFailsUnderAPauseIsNotWaitedFor() {
+		answers = false;
+		pause(true);
+		int from = device.draws.size();
+		run(CAMERA);
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+	}
+
+	// A camera that cannot be had may say so late.
+	@Test
+	public void aCameraThatFailsLateIsDrawnThen() {
+		pause(true);
+		var thumbnails = new ArrayList<byte[]>();
+		int from = device.draws.size();
+		engine.setPlan(prepare("main.frag", CAMERA), 1f, "main.frag", null);
+		engine.requestThumbnail(thumbnails::add);
+		engine.drawFrame();
+		engine.step();
+		engine.drawFrame();
+		assertEquals(0, cameraDraws(from));
+		assertEquals(0, thumbnails.size());
+
+		answers = false;
+		cameras.get(0).onPicture.run();
+		engine.drawFrame();
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+		assertEquals(1, thumbnails.size());
+		engine.step();
+		engine.drawFrame();
+		assertEquals(2, cameraDraws(from));
+	}
+
+	// Tuned values wait for Play: a new frame of the camera would replace
+	// the picture the person paused on.
+	@Test
+	public void tuningUnderAPauseKeepsTheCameraPicture() {
+		run(CAMERA);
+		cameras.get(0).arrive();
+		engine.drawFrame();
+		pause(true);
+		int from = device.draws.size();
+		for (int i = 1; i < 3; ++i) {
+			engine.continuePlan(prepare("main.frag",
+					CAMERA.replace("vec2(0.0)", "vec2(0." + i + ")")), 1f,
+					"main.frag", List.of(), null);
+			engine.drawFrame();
+		}
+		assertEquals(0, open());
+		assertEquals(0, cameraDraws(from));
+	}
+
+	// CameraX goes on trying, but the picture stands: it is not waited for.
+	@Test
+	public void anErrorUnderAPauseEndsTheWaitAndClosesTheCamera() {
+		var told = listen();
+		pause(true);
+		int from = device.draws.size();
+		run(CAMERA);
+		cameras.get(0).fail();
+		engine.drawFrame();
+		assertEquals(0, open());
+		assertEquals(1, cameraDraws(from));
+		assertEquals(1, told.get(told.size() - 1).size());
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+		// Play takes it again, and it may open this time.
+		pause(false);
+		assertEquals(1, open());
+		cameras.get(0).opens();
+		engine.drawFrame();
+		assertEquals(0, told.get(told.size() - 1).size());
+	}
+
+	@Test
+	public void aWarningIsTakenBackOnceTheCameraIsOpen() {
+		var told = listen();
+		run(CAMERA);
+		cameras.get(0).arrive();
+		engine.drawFrame();
+		cameras.get(0).fail();
+		engine.drawFrame();
+		engine.drawFrame();
+		assertEquals(1, told.get(told.size() - 1).size());
+		cameras.get(0).opens();
+		engine.drawFrame();
+		assertEquals(0, told.get(told.size() - 1).size());
+	}
+
+	// What was told of the shader, each time anew.
+	private List<List<ProjectDiagnostic>> listen() {
+		var told = new ArrayList<List<ProjectDiagnostic>>();
+		engine.setListener(new ShaderEngine.Listener() {
+			@Override
+			public void onDiagnostics(@NonNull List<ProjectDiagnostic> all) {
+				told.add(all);
+			}
+
+			@Override
+			public void onFramesPerSecond(int fps) {
+			}
+		});
+		return told;
+	}
+
+	private int shown() {
+		return device.draws.stream()
+				.filter(draw -> draw.framebuffer() == 0)
+				.reduce((first, last) -> last).get().units().values()
+				.iterator().next();
+	}
+
 	private int frames;
 
 	private void stand(boolean stands) {
@@ -581,6 +758,34 @@ public class PausedSourcesTest {
 			onPicture.run();
 		}
 
+		private boolean failed;
+		private boolean opened;
+
+		void fail() {
+			failed = true;
+			onPicture.run();
+		}
+
+		void opens() {
+			opened = true;
+			onPicture.run();
+		}
+
+		@Nullable
+		@Override
+		public Said takeFailure() {
+			boolean once = failed;
+			failed = false;
+			return once || !answers ? Said.of(Said.Kind.CAMERA_ASK) : null;
+		}
+
+		@Override
+		public boolean takeOpened() {
+			boolean once = opened;
+			opened = false;
+			return once;
+		}
+
 		@Override
 		public void setOnPicture(@NonNull Runnable onPicture) {
 			this.onPicture = onPicture;
@@ -605,7 +810,11 @@ public class PausedSourcesTest {
 		@Override
 		public boolean getOrientation(@NonNull float[] matrix,
 				@NonNull float[] addent) {
-			return registered && !resting && answers;
+			if (!registered || resting || !answers) {
+				return false;
+			}
+			addent[0] = 0.5f;
+			return true;
 		}
 
 		@Override

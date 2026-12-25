@@ -29,7 +29,7 @@ case examples/Patterns/Blobs/main.frag#0 39471ebee9d64d3d b83e2c0a513deb28 agree
 rename agrees
 case examples/Patterns/Julia/main.frag#0 c47b534cbe41e1d3 c3b47f458b7f069f agrees
 rename agrees
-case examples/Patterns/Julia/main.frag#1 db788c04ac4dabd5 bfdde9e4de251ba1 agrees
+case examples/Patterns/Julia/main.frag#1 767113d92f0c2120 469a9b91bcf6b4e3 agrees
 rename agrees
 case examples/Patterns/Swirl/main.frag#0 957e948a41c50ca8 c8eb975fb3d295b4 agrees
 rename agrees
@@ -37,7 +37,7 @@ case examples/Simulations/Electric_Fade/main.frag#0 0a32401eaf03acc2 0ad0d35b156
 rename agrees
 case examples/Simulations/Game_of_Life/main.frag#0 5092435d4f0dbf2e f205492e837dc782 agrees
 rename agrees
-case examples/Simulations/Game_of_Life/main.frag#1 67a78f951af985b9 a0414b494f0c2b2c agrees
+case examples/Simulations/Game_of_Life/main.frag#1 072b8ac185331ab0 4fa574d621bcb6e6 agrees
 rename agrees
 case examples/Simulations/Game_of_Life/main.frag#2 8035374a81f47d62 73b5b2b7b322b173 agrees
 rename agrees

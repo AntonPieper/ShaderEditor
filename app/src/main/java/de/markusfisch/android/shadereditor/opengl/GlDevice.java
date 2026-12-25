@@ -583,6 +583,28 @@ class GlDevice {
 		GLES30.glDrawArraysInstanced(mode, 0, count, copies);
 	}
 
+	// GLES3. Whether any sample is drawn until endQuery().
+	void beginQuery(int query) {
+		GLES30.glBeginQuery(GLES30.GL_ANY_SAMPLES_PASSED, query);
+	}
+
+	void endQuery() {
+		GLES30.glEndQuery(GLES30.GL_ANY_SAMPLES_PASSED);
+	}
+
+	// 1 when a sample was drawn and 0 when none was, -1 while the GPU has
+	// not said so yet.
+	int queryResult(int query) {
+		int[] result = new int[1];
+		GLES30.glGetQueryObjectuiv(query, GLES30.GL_QUERY_RESULT_AVAILABLE,
+				result, 0);
+		if (result[0] == 0) {
+			return -1;
+		}
+		GLES30.glGetQueryObjectuiv(query, GLES30.GL_QUERY_RESULT, result, 0);
+		return result[0] != 0 ? 1 : 0;
+	}
+
 	private static int glMode(@NonNull Mode mode) {
 		return switch (mode) {
 			case POINTS -> GLES20.GL_POINTS;

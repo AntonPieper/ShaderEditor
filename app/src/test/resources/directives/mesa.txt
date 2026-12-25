@@ -104,12 +104,12 @@ inactive 4
 off 0 0 0
 on 74 1
 end
-case examples/Patterns/Julia/main.frag#1 db788c04ac4dabd5
+case examples/Patterns/Julia/main.frag#1 767113d92f0c2120
 clean
-active 0-2,6-39,42-56,58-82,84-101,103-159
+active 0-2,6-40,43-57,59-83,85-102,104-160
 inactive 4
 off 0 0 0
-on 153 1
+on 154 1
 end
 case examples/Patterns/Swirl/main.frag#0 957e948a41c50ca8
 clean
@@ -132,12 +132,12 @@ inactive 4
 off 0 0 0
 on 49 1
 end
-case examples/Simulations/Game_of_Life/main.frag#1 67a78f951af985b9
+case examples/Simulations/Game_of_Life/main.frag#1 072b8ac185331ab0
 clean
-active 1-4,8-33,35-37
+active 1-4,8-34,36-38
 inactive 6
 off 1 1 0
-on 33 0
+on 34 0
 end
 case examples/Simulations/Game_of_Life/main.frag#2 8035374a81f47d62
 clean

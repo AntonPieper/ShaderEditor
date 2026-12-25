@@ -61,11 +61,11 @@ public final class BeforeStates implements PictureStore.Follower {
 	 */
 	public void put(ProjectPath shader, ProjectStore.Source source,
 			byte[] picture, boolean touched) throws IOException {
-		String refused = store.enter();
+		Said refused = store.enter();
 		File place = place(shader);
 		if (refused != null || !place.isDirectory() && !place.mkdirs() ||
 				!shader.equals(shader(place)) && !name(place, shader)) {
-			throw new IOException(refused != null ? refused
+			throw new IOException(refused != null ? refused.english()
 					: "the app's storage cannot be written");
 		}
 		File cut = new File(place, CUT);

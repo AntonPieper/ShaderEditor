@@ -807,7 +807,7 @@ public class LibraryUpdateTest {
 			fail("done");
 		} catch (LibraryAdding.Refused e) {
 			assertTrue(e.getMessage(), e.getMessage().contains(
-					ProjectFiles.NO_MEMORY));
+					ProjectFiles.NO_MEMORY.english()));
 		}
 		assertEquals(before, all());
 	}

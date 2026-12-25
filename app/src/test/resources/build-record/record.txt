@@ -9,10 +9,10 @@ examples/First steps/Shapes/main.frag 405bfc61c1e5454e
 examples/First steps/Texture/main.frag 4fb18540eb4aa458
 examples/First steps/Touch/main.frag 04b644389d78bf2a
 examples/Patterns/Blobs/main.frag b96dd14d06234d55
-examples/Patterns/Julia/main.frag f6fd69b5d487f3bd
+examples/Patterns/Julia/main.frag 40948bc2fffcdfb4
 examples/Patterns/Swirl/main.frag dd809a4f873b5c10
 examples/Simulations/Electric Fade/main.frag 02df50562a7d0816
-examples/Simulations/Game of Life/main.frag 588cedae6131fb39
+examples/Simulations/Game of Life/main.frag 93d48d2e0bf2d77e
 examples/Simulations/Sand/main.frag c39dd905cb10f7a4
 examples/Simulations/Shoal/main.frag 5b540ba539a16527
 examples/Touch & tilt/Back camera/main.frag a6f0c19e45f86fff
