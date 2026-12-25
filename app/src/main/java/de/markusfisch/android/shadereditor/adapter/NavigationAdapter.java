@@ -263,6 +263,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 			// Kept for another row: the cache alone says which pictures
 			// stay, as on API 23 bitmaps take the Java heap.
 			row.picture.setImageDrawable(null);
+			row.shown.clear();
 			row.dropped = false;
 			synchronized (wanted) {
 				wanted.remove(row);
@@ -1180,6 +1181,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		@Nullable
 		private final ImageView enters;
 		private Item item;
+		// The decoded pictures it shows, by the key of the row each is of,
+		// and what row of what level they were bound for.
+		private final Map<String, Bitmap> shown = new HashMap<>();
+		@Nullable
+		private Object shownFor;
 		// The rows whose pictures were asked for and are not there yet.
 		private final Map<String, Row> asked = new HashMap<>();
 		// Whether it is on screen, not only made ahead of that.
@@ -1487,18 +1493,23 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private void bindPicture(@NonNull Item item,
 				@NonNull Row.Picture picture) {
 			Shot shot = picture.shot();
-			Decoded decoded = shot != null
-					? new Decoded(shot, place != null)
-					: null;
-			Bitmap bitmap = decoded != null ? bitmaps.get(decoded) : null;
-			List<Decoded> missing = new ArrayList<>();
-			boolean none = bitmap == null && isLost(picture);
-			if (decoded != null && bitmap == null && !none) {
-				missing.add(decoded);
-			}
-			List<Bitmap> held = held(item, picture, missing);
-			decode(missing);
 			Row row = item.row();
+			Object bound = Arrays.asList(of, row.key());
+			if (!bound.equals(shownFor)) {
+				shownFor = bound;
+				shown.clear();
+			}
+			List<Decoded> missing = new ArrayList<>();
+			Bitmap bitmap = stored(row, place != null, missing);
+			boolean none = bitmap == null && isLost(picture);
+			List<Bitmap> held = held(item, picture, missing);
+			Set<String> keys = new HashSet<>();
+			keys.add(row.key());
+			for (Row file : NavigationAdapter.held(picture)) {
+				keys.add(file.key());
+			}
+			shown.keySet().retainAll(keys);
+			decode(missing);
 			String spoken = spoken(picture.spoken());
 			if (picture.own() && images != null) {
 				bitmap = images.image(row);
@@ -1619,17 +1630,37 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						images != null) {
 					ask(file);
 				}
-				if (bitmap == null && file.picture().shot() != null) {
-					Decoded decoded = new Decoded(file.picture().shot(),
-							false);
-					bitmap = bitmaps.get(decoded);
-					if (bitmap == null && !isLost(file.picture())) {
-						missing.add(decoded);
-					}
+				if (bitmap == null) {
+					bitmap = stored(file, false, missing);
 				}
 				held.add(bitmap);
 			}
 			return held;
+		}
+
+		// The stored picture of row, or null where it has none. While it is
+		// decoded, it is added to missing and the one shown of row before
+		// stands in: a decode always answers, also where there is no
+		// picture.
+		@Nullable
+		private Bitmap stored(@NonNull Row row, boolean tile,
+				@NonNull List<Decoded> missing) {
+			Shot shot = row.picture().shot();
+			Bitmap bitmap = null;
+			if (shot != null && !isLost(row.picture())) {
+				Decoded decoded = new Decoded(shot, tile);
+				bitmap = bitmaps.get(decoded);
+				if (bitmap == null) {
+					missing.add(decoded);
+					return shown.get(row.key());
+				}
+			}
+			if (bitmap != null) {
+				shown.put(row.key(), bitmap);
+			} else {
+				shown.remove(row.key());
+			}
+			return bitmap;
 		}
 
 		// What starts something else stands out, as a button does.

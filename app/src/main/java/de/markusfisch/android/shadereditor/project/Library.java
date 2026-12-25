@@ -39,7 +39,11 @@ public final class Library {
 	 * and picture could not be kept: {@link #dress} tries that again.
 	 * Without a path no file was made, and problem says why.
 	 */
-	public record Created(ProjectPath path, String problem) {
+	public record Created(ProjectPath path, Said problem) {
+		// With a reason that has no kind yet.
+		public Created(ProjectPath path, String problem) {
+			this(path, problem != null ? Said.reason(problem) : null);
+		}
 	}
 
 	private static final String STATE = "library";
@@ -555,7 +559,7 @@ public final class Library {
 			}
 			if (holds) {
 				return new Created(ProjectPath.parse(listed.name() + entry)
-						.value(), null);
+						.value(), (Said) null);
 			}
 		}
 		return null;
@@ -599,7 +603,7 @@ public final class Library {
 		ProjectStore.Refused refused = (ProjectStore.Refused) change;
 		return refused.refusal() == ProjectStore.Refusal.EXISTS ||
 				refused.refusal() == ProjectStore.Refusal.CONFLICT
-				? new Created(path.value(), null)
+				? new Created(path.value(), (Said) null)
 				: new Created(null, name + " cannot be written: " +
 						refused.reason());
 	}
@@ -649,7 +653,7 @@ public final class Library {
 			}
 		}
 		return new Created(ProjectPath.parse(folder + "/" + entry).value(),
-				null);
+				(Said) null);
 	}
 
 	/**
@@ -756,7 +760,7 @@ public final class Library {
 	// limit is not kept.
 	public record Copied(ProjectPath runs, ProjectPath shown,
 			List<ProjectPath> copied,
-			List<ProjectPath> kept, String problem) {
+			List<ProjectPath> kept, Said problem) {
 		public Copied {
 			copied = List.copyOf(copied);
 			kept = List.copyOf(kept);
@@ -843,7 +847,7 @@ public final class Library {
 			return new Created(null, problem);
 		}
 		return new Created(ProjectPath.parse(unused + "/" + entry).value(),
-				null);
+				(Said) null);
 	}
 
 	/** Empties aside, where a copy was not put together. */

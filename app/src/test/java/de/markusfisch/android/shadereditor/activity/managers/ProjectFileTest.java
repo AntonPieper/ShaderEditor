@@ -12,6 +12,7 @@ import java.util.Set;
 
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Said;
 
 public class ProjectFileTest {
 	@Test
@@ -24,7 +25,8 @@ public class ProjectFileTest {
 		outcomes.put(a, new OpenProject.Saved("sha256:a"));
 		outcomes.put(b, new OpenProject.Failed("a character cannot be held"));
 		outcomes.put(c, new OpenProject.Created("sha256:c"));
-		outcomes.put(d, new OpenProject.Conflict("changed elsewhere"));
+		outcomes.put(d, new OpenProject.Conflict(
+				Said.of(Said.Kind.FILE_CHANGED)));
 
 		assertEquals(Set.of(a, c), ProjectFile.written(outcomes, null));
 		assertTrue(ProjectFile.written(Map.of(), null).isEmpty());
@@ -48,11 +50,11 @@ public class ProjectFileTest {
 	public void aReasonThatNamesTheFileSaysEnoughByItself() {
 		ProjectPath file = ProjectPath.parse("lib/noise.glsl").value();
 
-		assertTrue(ProjectFileManager.names("File not found: lib/noise.glsl",
-				file));
-		assertTrue(ProjectFileManager.names("lib/noise.glsl is too large",
-				file));
-		assertFalse(ProjectFileManager.names("File not found: noise.glsl",
-				file));
+		assertTrue(ProjectFileManager.names(Said.of(Said.Kind.FILE_NOT_FOUND,
+				"lib/noise.glsl"), file));
+		assertTrue(ProjectFileManager.names(Said.of(Said.Kind.TOO_LARGE_HERE,
+				"lib/noise.glsl"), file));
+		assertFalse(ProjectFileManager.names(Said.of(Said.Kind.FILE_NOT_FOUND,
+				"noise.glsl"), file));
 	}
 }

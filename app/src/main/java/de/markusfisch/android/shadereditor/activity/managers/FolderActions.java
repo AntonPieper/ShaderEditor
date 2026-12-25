@@ -30,9 +30,11 @@ import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.service.ShaderWallpaperService;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.RenameDialog;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Does what the menu of a row of a folder offers. Files are renamed
@@ -150,10 +152,12 @@ final class FolderActions {
 				UniformTable.builtins(), copied -> {
 					if (copied.problem() != null) {
 						host.tell(activity.getString(R.string.copy_not_saved,
-								path.getFileName() + ": " + copied.problem()));
+								SaidWords.of(activity, Said.of(
+								Said.Kind.NAMED, path.getFileName(),
+								copied.problem()))));
 					} else if (copied.unkept() != null) {
 						host.tell(activity.getString(R.string.library_not_kept,
-								copied.unkept()));
+								SaidWords.of(activity, copied.unkept())));
 					}
 					host.changed(key, copy);
 				});
@@ -166,6 +170,9 @@ final class FolderActions {
 		// Its own name, also where a row names it by its path.
 		String old = path.getFileName();
 		names.remove(old);
+		// Only a folder's row says what it is shown as: its name is as
+		// typed, also where it ends like a shader's.
+		boolean folder = shownAs != null;
 		// The field has the name of the file.
 		String called = old.equals(shownAs) ? null : shownAs;
 		Naming naming = new Naming(names);
@@ -175,7 +182,8 @@ final class FolderActions {
 		// Whether the name was confirmed before the lines were known.
 		boolean[] waiting = {false};
 		shown[0] = RenameDialog.show(activity, R.string.nav_rename,
-				R.string.nav_rename, old, name -> {
+				R.string.nav_rename, old, typed -> {
+					String name = folder ? typed : Naming.renamed(old, typed);
 					ProjectPath to = sibling(path, name);
 					// Not yet there when the dialog opens, with the old name.
 					if (shown[0] != null && to != null) {
@@ -186,7 +194,8 @@ final class FolderActions {
 					return NewSheet.describe(activity, naming.check(name), name);
 				},
 				under(called, activity.getString(R.string.nav_reading_by)),
-				null, name -> {
+				null, typed -> {
+					String name = folder ? typed : Naming.renamed(old, typed);
 					ProjectPath to = sibling(path, name);
 					if (to == null || name.equals(old)) {
 						shown[0].dismiss();
@@ -250,7 +259,8 @@ final class FolderActions {
 			also[0] = RenameReferences.sentence(activity, told.all());
 			also[1] = RenameReferences.sentence(activity, told.lines());
 			shown[0].say(under(called, aboveName(project, path, told)));
-			ProjectPath to = sibling(path, shown[0].name());
+			ProjectPath to = sibling(path, folder ? shown[0].name()
+					: Naming.renamed(old, shown[0].name()));
 			CharSequence lines = also[to != null &&
 					!RenameReferences.Rename.follows(path, to) ? 1 : 0];
 			shown[0].tells(lines);
@@ -429,7 +439,7 @@ final class FolderActions {
 			@NonNull OpenProject.Moved moved, int failed) {
 		if (moved instanceof OpenProject.Refused refused) {
 			host.tell(activity.getString(failed, path.getFileName(),
-					refused.reason()));
+					SaidWords.of(activity, refused.said())));
 			if (refused.refusal() != ProjectStore.Refusal.ABSENT &&
 					refused.refusal() != ProjectStore.Refusal.PARTIAL) {
 				return;
@@ -580,7 +590,8 @@ final class FolderActions {
 		// The library was read meanwhile; a closed project answers nothing.
 		if (project.closed()) {
 			host.tell(activity.getString(R.string.nav_cannot_delete,
-					path.getFileName(), "the folder was closed"));
+					path.getFileName(), SaidWords.of(activity,
+					Said.of(Said.Kind.FOLDER_CLOSED))));
 			return;
 		}
 		question(key, project, path, path.getFileName(), true, told -> {
@@ -712,7 +723,8 @@ final class FolderActions {
 		offer.project().restore(undo, moved -> {
 			ProjectPath at = undo.path();
 			if (moved instanceof OpenProject.Refused refused) {
-				offer(R.string.nav_not_put_back, refused.reason(),
+				offer(R.string.nav_not_put_back,
+						SaidWords.of(activity, refused.said()),
 						offer.key(), offer.project(), undo);
 			} else {
 				at = ((OpenProject.Restored) moved).path();

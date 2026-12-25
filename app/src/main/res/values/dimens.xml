@@ -121,7 +121,7 @@
 	<dimen name="code_tile_width">48dp</dimen>
 	<dimen name="code_tile_height">28dp</dimen>
 	<dimen name="code_switch_height">48dp</dimen>
-	<dimen name="bar_name_gap">4dp</dimen>
+	<dimen name="bar_name_gap">6dp</dimen>
 	<dimen name="bar_picture">44dp</dimen>
 	<dimen name="bar_picture_gap">6dp</dimen>
 </resources>

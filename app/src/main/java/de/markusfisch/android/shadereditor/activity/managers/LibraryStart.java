@@ -31,6 +31,7 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectSessions.Locator;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * What a start of the main screen does in project mode: move the
@@ -244,7 +245,7 @@ public final class LibraryStart {
 				listener.onFailed(activity.getString(
 						R.string.library_not_opened,
 						opened.problem() != null
-								? opened.problem()
+								? SaidWords.of(activity, opened.problem())
 								: ""));
 			} else if (show) {
 				show(opened, library);

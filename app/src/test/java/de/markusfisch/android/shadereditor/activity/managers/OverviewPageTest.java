@@ -29,6 +29,7 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
+import androidx.core.graphics.ColorUtils;
 import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -1619,12 +1620,7 @@ public class OverviewPageTest {
 			var reads = new CountDownLatch(1);
 			Executor newest = field(field(screen.get(), "screen"), "newest");
 			newest.execute(() -> await(reads));
-			NavigationDrawer drawer = field(field(screen.get(), "screen"),
-					"drawer");
-			drawer.openFile(openFiles().key(),
-					ProjectPath.of("s" + i + ".frag"), null);
-			Screens.until("shown", () -> ProjectPath.of("s" + i + ".frag")
-					.equals(openFiles().file().getPath()));
+			openFile("s" + i + ".frag");
 			var follows = new CountDownLatch(1);
 			if (i == 1) {
 				follows.countDown();
@@ -1644,6 +1640,63 @@ public class OverviewPageTest {
 			settle();
 			assertEquals("s" + i, 5 + i, pictureWidth());
 		}
+	}
+
+	@Test
+	public void aPictureReadAfterItsShaderWasLeftIsNotShown() throws IOException {
+		start(2);
+		keep("s0.frag", 5);
+		keep("s1.frag", 6);
+		open("s1.frag");
+		open("s0.frag");
+		whileReading(() -> {
+			openFile("s1.frag");
+			openFile("s0.frag");
+		});
+		assertEquals("there and back", 5, pictureWidth());
+	}
+
+	@Test
+	public void aPictureDrawnWhileTheKeptOneIsReadIsThatOfItsShader()
+			throws IOException {
+		start(2);
+		keep("s0.frag", 5);
+		keep("s1.frag", 6);
+		open("s1.frag");
+		open("s0.frag");
+		whileReading(() -> {
+			openFile("s1.frag");
+			LibraryLooks.Pictured told = field(field(field(screen.get(),
+					"screen"), "looks"), "pictured");
+			told.pictured(openFiles().key(), ProjectPath.of("s1.frag"),
+					png(16));
+			assertEquals("drawn", 16, pictureWidth());
+		});
+		assertEquals("the drawn one stays", 16, pictureWidth());
+		open("s0.frag");
+		assertEquals("back from the drawn one", 5, pictureWidth());
+	}
+
+	// Kept pictures are read only after acts.
+	private void whileReading(Runnable acts) {
+		var reads = new CountDownLatch(1);
+		Executor newest = field(field(screen.get(), "screen"), "newest");
+		newest.execute(() -> await(reads));
+		try {
+			acts.run();
+		} finally {
+			reads.countDown();
+		}
+		readPictures();
+		settle();
+	}
+
+	private void openFile(String name) {
+		NavigationDrawer drawer = field(field(screen.get(), "screen"),
+				"drawer");
+		drawer.openFile(openFiles().key(), ProjectPath.of(name), null);
+		Screens.until("shown", () -> ProjectPath.of(name).equals(
+				openFiles().file().getPath()));
 	}
 
 	// Kept pictures follow only once follows is let go, after the screen
@@ -1803,22 +1856,88 @@ public class OverviewPageTest {
 		return false;
 	}
 
-	// Android draws one that is projected behind the page's ground.
+	// By what is drawn: 3 : 1 against the bar, as WCAG asks of a mark.
 	@Test
-	public void theFocusIsSeenOnTheSignsOfTheList() throws IOException {
+	@Config(sdk = 35)
+	public void theFocusIsSeenInTheBarAndTheTopRow() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
 		start(60);
 		list();
 		browser().go(Level.folder(browser().level().key(), "Many"));
 		settle();
-		for (int id : new int[]{R.id.page_up, R.id.navigation_search,
-				R.id.navigation_menu, R.id.navigation_search_close,
-				R.id.bar_code, R.id.bar_shaders}) {
-			View sign = view(id);
-			sign.getBackground().setBounds(0, 0, dp(48), dp(48));
-			assertFalse(sign.toString(), ReflectionHelpers
-					.<Boolean>callInstanceMethod(sign.getBackground(),
-							"isProjected"));
+		view(R.id.bar_state).setVisibility(View.VISIBLE);
+		((TextView) view(R.id.bar_state)).setText("5 errors");
+		settle();
+		for (View one : new View[]{view(R.id.page_up), firstCrumb(),
+				view(R.id.navigation_search), view(R.id.navigation_menu),
+				view(R.id.bar_code), view(R.id.bar_names),
+				view(R.id.bar_state), view(R.id.bar_shaders)}) {
+			assertTrue(one.toString(), one.requestFocus());
+			assertTrue(one + " " + mark(one), mark(one) >= 3);
+			rows().requestFocus();
+			assertTrue(one + " " + mark(one), mark(one) < 1.2);
 		}
+		// The one that is lit is the other then.
+		view(R.id.bar_code).performClick();
+		settle();
+		for (int id : new int[]{R.id.bar_code, R.id.bar_shaders}) {
+			assertTrue(view(id).requestFocus());
+			assertTrue(mark(view(id)) >= 3);
+		}
+	}
+
+	private View firstCrumb() {
+		View at = view(R.id.navigation_path);
+		while (at instanceof ViewGroup group) {
+			at = group.getChildAt(0);
+		}
+		return at;
+	}
+
+	// The most that anything over the middle of its content stands out.
+	private static double mark(View view) {
+		int bar = 0xff1a1b20;
+		Bitmap drawn = Bitmap.createBitmap(view.getWidth(),
+				view.getHeight(), Bitmap.Config.ARGB_8888);
+		drawn.eraseColor(bar);
+		// It gets them only as the view is drawn.
+		view.getBackground().setBounds(0, 0, view.getWidth(),
+				view.getHeight());
+		view.getBackground().jumpToCurrentState();
+		view.getBackground().draw(new Canvas(drawn));
+		double most = 1;
+		// Along the edge, off the content and the tonal ground of a button.
+		for (int y = 0; y < drawn.getHeight(); ++y) {
+			int pixel = drawn.getPixel(drawn.getWidth() / 2, y);
+			most = Math.max(most, view.getId() == R.id.bar_state &&
+					!view.isFocused() ? 1
+					: ColorUtils.calculateContrast(pixel | 0xff000000, bar));
+		}
+		return most;
+	}
+
+	// The search for the next one goes by the layout, not by what is seen.
+	@Test
+	public void theArrowKeysGoAlongTheTopRow() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		start(60);
+		list();
+		browser().go(Level.folder(browser().level().key(), "Many"));
+		settle();
+		View[] along = {view(R.id.page_up), firstCrumb(),
+				view(R.id.navigation_search), view(R.id.navigation_menu)};
+		for (int i = 0; i + 1 < along.length; ++i) {
+			assertEquals(along[i + 1],
+					along[i].focusSearch(View.FOCUS_RIGHT));
+			assertEquals(along[i],
+					along[i + 1].focusSearch(View.FOCUS_LEFT));
+		}
+		for (View one : along) {
+			assertTrue(one.toString(), isIn(
+					one.focusSearch(View.FOCUS_DOWN), rows()));
+		}
+		assertEquals(view(R.id.bar_names),
+				view(R.id.bar_code).focusSearch(View.FOCUS_RIGHT));
 	}
 
 	@Test

@@ -26,6 +26,7 @@ import java.util.concurrent.TimeUnit;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.opengl.States;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Said;
 
 // From the tap on Save to the file, whatever happens in between.
 @RunWith(RobolectricTestRunner.class)
@@ -166,7 +167,7 @@ public class StateSavingTest {
 		StateActions.Model model = StateWorld.field(world.states(), "model");
 		assertNotNull(StateWorld.field(model, "carried"));
 		StateWorld.<LibraryAdd>field(world.library(), "libraryAdd")
-				.notCopied("the phone is full");
+				.notCopied(Said.reason("the phone is full"));
 		assertNull(StateWorld.field(model, "carried"));
 	}
 

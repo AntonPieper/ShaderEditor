@@ -87,10 +87,10 @@ final class FileRecord {
 	private boolean kept;
 	// Why the last save of it failed, other than for a conflict; null once
 	// it is saved or has no unsaved text.
-	private String refused;
+	private Said refused;
 	// While UNREADABLE: why, and whether reading again finds the same.
 	private Journaled journal = Journaled.NONE;
-	private String unreadable;
+	private Said unreadable;
 	private boolean damaged;
 	// The identity of the journal that holds the unsaved text, see
 	// Journal.Header. An identity belongs to one continuous text, so that
@@ -110,7 +110,7 @@ final class FileRecord {
 	// A note names the journal that is there: the next text written is
 	// another one's.
 	private boolean another;
-	private String failure;
+	private Said failure;
 	// The write the journal continues from, -1 when it starts again with a
 	// snapshot; the last write sent and acknowledged; the document revision
 	// as last sent, and its changes since.
@@ -202,7 +202,7 @@ final class FileRecord {
 				journal == Journaled.UNREADABLE);
 	}
 
-	String unreadable() {
+	Said unreadable() {
 		return journal == Journaled.UNREADABLE ? unreadable : null;
 	}
 
@@ -211,7 +211,7 @@ final class FileRecord {
 		return journal == Journaled.UNREADABLE && damaged;
 	}
 
-	String failure() {
+	Said failure() {
 		return failure;
 	}
 
@@ -227,7 +227,7 @@ final class FileRecord {
 	}
 
 	// Why a save failed, null when it did not; returns whether that is new.
-	boolean refuse(String reason) {
+	boolean refuse(Said reason) {
 		boolean told = reason != null && reason.equals(refused);
 		refused = reason;
 		return !told;
@@ -239,22 +239,23 @@ final class FileRecord {
 	}
 
 	// As last seen; null when it does, cannot be read or nothing is unsaved.
-	String conflict() {
+	Said conflict() {
 		if (!edited()) {
 			return null;
 		}
-		return switch (found) {
+		Said.Kind why = switch (found) {
 			case SAME, UNAVAILABLE -> null;
 			// Also text of a file deleted here, until the user keeps it.
 			case MISSING -> kept && base == null
 					? null
-					: "the file was deleted";
-			case NOT_TEXT -> "the file is not text anymore";
-			case TOO_LARGE -> "the file is too large now";
+					: Said.Kind.FILE_DELETED;
+			case NOT_TEXT -> Said.Kind.NOT_TEXT_NOW;
+			case TOO_LARGE -> Said.Kind.TOO_LARGE_NOW;
 			default -> base == null
-					? "the file exists"
-					: "the file has changed";
+					? Said.Kind.FILE_EXISTS
+					: Said.Kind.FILE_CHANGED;
 		};
+		return why != null ? Said.of(why) : null;
 	}
 
 	/**
@@ -314,7 +315,7 @@ final class FileRecord {
 	}
 
 	// It is left as it is.
-	void unread(String reason, boolean damaged) {
+	void unread(Said reason, boolean damaged) {
 		journal = Journaled.UNREADABLE;
 		unreadable = reason;
 		this.damaged = damaged;
@@ -331,7 +332,7 @@ final class FileRecord {
 	// Whether the journal of a file not in memory kept the header with the
 	// base and the consent as they are now.
 	void headerKept(boolean kept) {
-		failure = kept ? null : "the journal cannot be written";
+		failure = kept ? null : Said.of(Said.Kind.NO_JOURNAL);
 	}
 
 	// start is expected to start one.
@@ -603,7 +604,7 @@ final class FileRecord {
 		if (flush.to() != writes) {
 			// Nobody is told the text is held meanwhile.
 			if (!done) {
-				failure = "the journal cannot be written";
+				failure = Said.of(Said.Kind.NO_JOURNAL);
 			}
 			return;
 		} else if (done) {
@@ -616,7 +617,7 @@ final class FileRecord {
 			// It is still there, with the text it had.
 			journal = Journaled.TEXT;
 		}
-		failure = "the journal cannot be written";
+		failure = Said.of(Said.Kind.NO_JOURNAL);
 	}
 
 	// The reload did not take the stored text after all: the journal holds

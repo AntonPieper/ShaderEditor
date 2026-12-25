@@ -11,6 +11,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 
+import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.Said;
 
 // A kind without words does not compile; this holds the words to it.
@@ -19,7 +20,7 @@ public class SaidWordsTest {
 	@Test
 	public void englishIsWhatTheKindSays() {
 		for (var kind : Said.Kind.values()) {
-			var said = Said.of(kind, "Q1x", "Q2x");
+			var said = Said.of(kind, values());
 			assertEquals(said.english(), SaidWords.of(context(), said));
 		}
 	}
@@ -30,20 +31,41 @@ public class SaidWordsTest {
 				"zh-rTW"}) {
 			RuntimeEnvironment.setQualifiers(language);
 			for (var kind : Said.Kind.values()) {
-				if (kind == Said.Kind.REASON) {
-					// Passed on as it was given.
+				if (kind == Said.Kind.REASON || kind == Said.Kind.NAMED ||
+						kind == Said.Kind.ALSO) {
+					// Passed on as they are, or only punctuation.
 					continue;
 				}
-				var said = Said.of(kind, "Q1x", "Q2x");
+				var said = Said.of(kind, values());
 				String words = SaidWords.of(context(), said);
 				assertNotEquals(language + " " + kind, said.english(), words);
-				for (String value : said.values()) {
+				for (Object value : said.values()) {
 					assertTrue(language + " " + kind + ": " + words,
-							!said.english().contains(value) ||
-									words.contains(value));
+							!said.english().contains("" + value) ||
+									words.contains("" + value));
 				}
 			}
 		}
+	}
+
+	// A lost folder's notice has a title and this reason under it.
+	@Test
+	public void aLostFolderDoesNotSayItsTitleAgain() {
+		for (var language : new String[]{"de", "ru", "uk", "zh-rCN",
+				"zh-rTW"}) {
+			RuntimeEnvironment.setQualifiers(language);
+			assertTrue(language, !SaidWords.of(context(),
+					Said.of(Said.Kind.LOST_FOLDER)).startsWith(
+					context().getString(R.string.nav_lost_folder)));
+			assertTrue(language, !SaidWords.of(context(),
+					Said.of(Said.Kind.LOST_FILE)).startsWith(
+					context().getString(R.string.nav_lost_file)));
+		}
+	}
+
+	// As many as the kind with the most takes.
+	private static Object[] values() {
+		return new Object[]{"Q1x", "Q2x", "Q3x", "Q4x", "Q5x"};
 	}
 
 	private static Context context() {

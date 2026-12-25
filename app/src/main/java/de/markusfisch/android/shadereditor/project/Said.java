@@ -6,9 +6,10 @@ import java.util.Locale;
 /**
  * What the app found, as a kind and its values: a screen words it in the
  * reader's language (widget/SaidWords). Its English is what a log and the
- * code that reads a message go by.
+ * code that reads a message go by. A value is a String, or a Said that
+ * is worded where it stands.
  */
-public record Said(Kind kind, List<String> values) {
+public record Said(Kind kind, List<Object> values) {
 	// The fix for a sampler without a provider in a project file.
 	private static final String ATTACH = "#pragma se input \"path\"";
 	private static final String PROVIDES = "Nothing provides %1$s, so it reads ";
@@ -48,6 +49,125 @@ public record Said(Kind kind, List<String> values) {
 		SNAPSHOT_NOT_COPIED("%1$s cannot be copied: %2$s"),
 		SNAPSHOT_NOT_PUBLISHED("the snapshot cannot be published"),
 		SNAPSHOT_NOT_REMOVED("the snapshot of the wallpaper cannot be removed"),
+		// Why a folder was not listed or a change refused (ProjectStore).
+		NO_LISTING("this storage cannot list folders"),
+		READ_ONLY_STORAGE("this storage is read-only"),
+		READ_ONLY_FOLDER("this folder is read-only"),
+		READ_ONLY_FILE("this file is read-only"),
+		NOT_A_FOLDER("it is not a folder"),
+		IS_A_FOLDER("it is a folder"),
+		NAME_NOT_A_FOLDER("%1$s is not a folder"),
+		FOLDER_GONE("the folder is gone"),
+		FOLDER_GONE_SINCE("the folder does not exist anymore"),
+		NO_PROJECT_FOLDER("the project folder is missing"),
+		PARENT_GONE("the folder it goes into is gone"),
+		NOTHING_THERE("there is no %1$s"),
+		IT_EXISTS("it exists"),
+		NAME_EXISTS("%1$s exists"),
+		FILE_EXISTS("the file exists"),
+		FILE_CHANGED("the file has changed"),
+		FILE_DELETED("the file was deleted"),
+		CHANGED_WHILE_WRITTEN("the file changed while it was written"),
+		INTO_ITSELF("a folder cannot move into itself"),
+		TWO_NAMED("two entries are named %1$s"),
+		IS_A_LINK("%1$s is a link"),
+		NAME_TAKEN_ALIKE("the storage cannot tell %1$s from an existing name"),
+		STORED_AS("the storage stored %1$s as %2$s"),
+		CANNOT_LIST("cannot list %1$s"),
+		CANNOT_REPLACE("cannot replace %1$s"),
+		CANNOT_RENAME("cannot rename %1$s"),
+		CANNOT_DELETE("cannot delete %1$s"),
+		CANNOT_CREATE_FOLDER("cannot create the folder %1$s"),
+		STORAGE_CANNOT_CHANGE("the storage cannot change %1$s"),
+		STORAGE_CANNOT_MOVE("the storage cannot move %1$s"),
+		STORAGE_CANNOT_RENAME("the storage cannot rename %1$s"),
+		STORAGE_CANNOT_DELETE("the storage cannot delete %1$s"),
+		STORAGE_CANNOT_CREATE("the storage cannot create %1$s here"),
+		// The value is another Said.
+		MAY_BE_INCOMPLETE("the file may be incomplete, %1$s"),
+		PART_MAY_BE_GONE("part of it may be gone, %1$s"),
+		PART_IS_GONE("part of it is gone, %1$s"),
+		NO_LONGER_THERE("it is no longer available"),
+		// The value is what the system said.
+		IO_ERROR_SAYS("I/O error: %1$s"),
+		IO_ERROR("I/O error"),
+		STORAGE_FAILED_SAYS("the storage failed: %1$s"),
+		STORAGE_FAILED("the storage failed"),
+		LOST_FOLDER(
+				"ShaderEditor lost access to this folder, choose it again"),
+		LOST_FILE("ShaderEditor lost access to this file, open it again"),
+		OPEN_FOLDER_TO_LOAD(
+				"Open this shader's folder to load its other files"),
+		OPEN_FOLDER_TO_CHANGE(
+				"Open this shader's folder to change its files"),
+		// Why unsaved text is not saved, or not kept (FileRecord, FileTexts).
+		NOT_TEXT_NOW("the file is not text anymore"),
+		TOO_LARGE_NOW("the file is too large now"),
+		IS_GONE("it is gone"),
+		NO_JOURNAL("the journal cannot be written"),
+		NO_SYNC("the journal cannot be synced"),
+		NO_ANSWER("storage does not answer"),
+		// The path, and a Said.
+		UNPROTECTED("the unsaved text of %1$s is not protected: %2$s"),
+		MAY_BE_MISSING("unsaved text may be missing: the journal cannot be " +
+				"read now"),
+		NOT_RECOVERED_NOW("the unsaved text cannot be recovered: " +
+				"it cannot be read now"),
+		// The line and the place in it.
+		UNSTORABLE("line %1$s has a character at %2$s that a file cannot " +
+				"hold"),
+		// Why a file was not opened or read again.
+		NOT_A_TEXT_FILE("%1$s is not a text file"),
+		A_PICTURE("%1$s is a picture, not text"),
+		TOO_LARGE_HERE("%1$s is too large for this device"),
+		// The path, and the most MiB a file may have.
+		LARGER_THAN("%1$s is larger than %2$s MiB"),
+		FILE_NOT_FOUND("File not found: %1$s"),
+		NOT_READ("Could not read %1$s"),
+		NOT_READ_SAYS("Could not read %1$s: %2$s"),
+		CANNOT_BE_READ("it cannot be read"),
+		CHANGED_AGAIN("the file changed again"),
+		NOT_KEPT_FIRST("its unsaved text cannot be kept first"),
+		// Why a journal was not read: the path, and a Said.
+		NOT_RECOVERED("the unsaved text of %1$s cannot be recovered: %2$s"),
+		TOO_LARGE_FOR_DEVICE("it is too large for this device"),
+		NOT_READ_NOW("it cannot be read now"),
+		HEADER_DAMAGED("its header is damaged"),
+		BELONGS_TO("it belongs to %1$s"),
+		TEXT_DAMAGED("its text is damaged"),
+		TEXT_TOO_LARGE("its text is larger than a document may be"),
+		NOT_A_JOURNAL("it is no journal"),
+		// Why a project, a rename or a copy of OpenProject and Projects
+		// did not come to be.
+		ONLY_FOLDERS("only folders and documents open here"),
+		FOLDER_UNAVAILABLE("this folder is no longer available"),
+		SHADER_GONE("this shader is no longer on the phone"),
+		CANNOT_OPEN("it cannot be opened"),
+		UNKNOWN_PROJECT("it is not a known project"),
+		NOT_OPENABLE("this folder cannot be opened"),
+		NOT_TEXT("it is not text"),
+		ONE_FILE("the project is this one file"),
+		ONTO_ITSELF("a file cannot move to where it is"),
+		OPEN_OR_UNSAVED("%1$s is open or has unsaved text"),
+		ALREADY_THERE("there is already a %1$s"),
+		// from, to, the other file, why it stayed, why from stayed at to.
+		NOT_FOLLOWED("%1$s is %2$s now, but %3$s could not follow (%4$s) " +
+				"nor %2$s go back: %5$s"),
+		FOLDER_CLOSED("the folder was closed"),
+		OUT_OF_MEMORY("it does not fit into memory"),
+		NOTHING_CREATED("nothing can be created in this folder"),
+		NO_ROOM_TO_COPY("there is no room to copy it"),
+		NOT_LISTED_NAME("%1$s cannot be listed"),
+		NAME_NOT_COPIED("%1$s: its name cannot be copied"),
+		// What a file or folder is, and why not; two reasons.
+		NAMED("%1$s: %2$s"),
+		ALSO("%1$s; %2$s"),
+		NO_LIBRARY_LISTING("the library cannot be listed"),
+		NOT_OPENED_FILE("the file cannot be opened"),
+		NOT_READ_FILE("the file cannot be read: %1$s"),
+		NOT_OPEN_FOLDER("the folder is not open"),
+		NO_FILES_TO_SEND("the folder holds no files to send"),
+		WAS_CLOSED("%1$s was closed"),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
 
@@ -58,8 +178,13 @@ public record Said(Kind kind, List<String> values) {
 		}
 	}
 
-	public static Said of(Kind kind, String... values) {
+	public static Said of(Kind kind, Object... values) {
 		return new Said(kind, List.of(values));
+	}
+
+	/** A reason as it was given, the storage's own words for one. */
+	public static Said reason(String reason) {
+		return of(Kind.REASON, String.valueOf(reason));
 	}
 
 	/** What message says, if it is a kind that has no values; else null. */
@@ -75,7 +200,14 @@ public record Said(Kind kind, List<String> values) {
 	}
 
 	public String english() {
+		// A Said among them says its English, as toString does.
 		return String.format(Locale.ROOT, kind.english, values.toArray());
+	}
+
+	// As where it is told in English, or put into a longer sentence.
+	@Override
+	public String toString() {
+		return english();
 	}
 
 	/** This without what a button says where one is offered. */

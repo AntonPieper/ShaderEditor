@@ -27,6 +27,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import org.jetbrains.annotations.Contract;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -63,6 +64,7 @@ import de.markusfisch.android.shadereditor.project.Previews;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Control;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.ShaderLanguage;
 import de.markusfisch.android.shadereditor.project.MicrophoneNotes;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
@@ -1558,7 +1560,7 @@ public final class LibraryScreen implements ShaderScreen {
 			if (change instanceof ProjectStore.Refused refused) {
 				Message.show(activity, activity.getString(
 						R.string.nav_cannot_create, brought[0].name(),
-						refused.reason()));
+						SaidWords.of(activity, refused.said())));
 				return;
 			}
 			ProjectFile shown = files.file();
@@ -1664,7 +1666,14 @@ public final class LibraryScreen implements ShaderScreen {
 		@Override
 		public void tell(int message, @Nullable Runnable undo,
 				@NonNull Object... args) {
-			String text = activity.getString(message, args);
+			Object[] words = Arrays.copyOf(args, args.length,
+					Object[].class);
+			for (int i = 0; i < words.length; ++i) {
+				if (words[i] instanceof Said said) {
+					words[i] = SaidWords.of(activity, said);
+				}
+			}
+			String text = activity.getString(message, words);
 			if (undo == null) {
 				Message.show(activity, text);
 			} else {
@@ -1996,9 +2005,9 @@ public final class LibraryScreen implements ShaderScreen {
 							opened.id() == null) {
 						Message.show(activity, activity.getString(
 								R.string.library_not_added,
-								written.problem() != null
+								SaidWords.of(activity, written.problem() != null
 										? written.problem()
-										: opened.problem()));
+										: opened.problem())));
 					} else {
 						openFile(opened.id(), written.path(), false);
 					}
@@ -2624,7 +2633,8 @@ public final class LibraryScreen implements ShaderScreen {
 					if (destroyed) {
 						return;
 					} else if (paths == null) {
-						libraryAdd.notCopied(Projects.NO_MEMORY);
+						libraryAdd.notCopied(
+								Said.of(Said.Kind.OUT_OF_MEMORY));
 						return;
 					} else if (!holds.projects().isExamples(project.id())) {
 						libraryAdd.saveCopy(moment, entry, shown, paths,
@@ -3091,9 +3101,11 @@ public final class LibraryScreen implements ShaderScreen {
 
 	private void showStored(@NonNull String key, @NonNull ProjectPath path,
 			@NonNull byte[] png) {
-		if (new OpenedFrom.Entry(key, path.toString()).equals(pictured())) {
+		var of = new OpenedFrom.Entry(key, path.toString());
+		if (of.equals(pictured())) {
 			// What is still read is older.
 			++storedAsked;
+			storedOf = of;
 			frame.setStoredPicture(BitmapFactory.decodeByteArray(png, 0,
 					png.length));
 		}
@@ -3102,6 +3114,9 @@ public final class LibraryScreen implements ShaderScreen {
 	private void showPictured() {
 		if (!Objects.equals(storedOf, pictured())) {
 			readStored();
+		} else {
+			// What is still read is of another.
+			++storedAsked;
 		}
 	}
 

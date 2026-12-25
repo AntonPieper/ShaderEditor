@@ -198,8 +198,10 @@ final class SheetPath {
 		if (name.large.isAttachedToWindow()) {
 			int scrolled = page.scrolled();
 			int moved = pictureRoom();
-			name.place(sheet, moved, room, scrolled);
-			line.place(sheet, moved, room, scrolled);
+			// Closed the bar is at the page's top, wherever it is laid out.
+			int up = room - bar.getTop();
+			name.place(sheet, moved, up, scrolled);
+			line.place(sheet, moved, up, scrolled);
 		}
 	}
 
@@ -264,7 +266,8 @@ final class SheetPath {
 		int floor = ((View) sheet.getParent()).getHeight() -
 				(beside ? 0 : sheet.getTop());
 		int foot = floor - page.footHeight();
-		bar.setTranslationY(grows && !beside ? page.getRoom() : foot);
+		bar.setTranslationY((grows && !beside ? page.getRoom() : foot) -
+				bar.getTop());
 		page.foot().setTranslationY(foot);
 		page.foot().setAlpha(beside ? 0 : there);
 		page.placeNew(there * between(.5f, 1, p), floor - page.under());
@@ -341,7 +344,8 @@ final class SheetPath {
 	private void layBeside(float p, boolean grows) {
 		sheet.setTranslationY(p > 0 ? -(1 - p) * way : 0);
 		if (p == 0) {
-			bar.setTranslationY(0);
+			// Closed it is at the page's top.
+			bar.setTranslationY(-bar.getTop());
 		}
 		page.slide((1 - p) * (page.getWide() + edge.getWidth()));
 		if (grows) {
@@ -391,13 +395,13 @@ final class SheetPath {
 			}
 		}
 
-		// From the bar at the foot, below the room, to the unscrolled page.
-		void place(@NonNull View sheet, int moved, int room, int scrolled) {
+		// From the bar, moved down to below the room, to the unscrolled page.
+		void place(@NonNull View sheet, int moved, int down, int scrolled) {
 			from.setEmpty();
 			to.setEmpty();
 			((ViewGroup) sheet).offsetDescendantRectToMyCoords(small, from);
 			((ViewGroup) sheet).offsetDescendantRectToMyCoords(large, to);
-			from.offset(-moved, room);
+			from.offset(-moved, down);
 			to.offset(0, scrolled);
 		}
 

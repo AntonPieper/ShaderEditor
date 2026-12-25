@@ -506,28 +506,6 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 				: IMPORTANT_FOR_ACCESSIBILITY_AUTO);
 	}
 
-	// By where they are seen: New and the bar are laid out at the top and
-	// moved to the foot, so Android would have them read before the list.
-	@Override
-	public void addChildrenForAccessibility(ArrayList<View> children) {
-		super.addChildrenForAccessibility(children);
-		for (View foot : new View[]{make.view(), bar}) {
-			List<View> last = new ArrayList<>();
-			for (View child : children) {
-				if (isIn(child, foot)) {
-					last.add(child);
-				}
-			}
-			children.removeAll(last);
-			children.addAll(last);
-		}
-	}
-
-	private static boolean isIn(@NonNull View view, @NonNull View part) {
-		return view == part || view.getParent() instanceof View parent &&
-				isIn(parent, part);
-	}
-
 	/** Stop what scrolls, and what was told of it. */
 	public void stopScroll() {
 		for (int type : new int[]{ViewCompat.TYPE_TOUCH,
@@ -721,9 +699,14 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			view.layout(left, 0, left + view.getMeasuredWidth(),
 					view.getMeasuredHeight());
 		}
-		bar.layout(0, 0, bar.getMeasuredWidth(), bar.getMeasuredHeight());
-		make.layout(getMeasuredWidth() - bars.right);
 		int height = getMeasuredHeight();
+		// Where they stand at the list, not only moved there: the keys and a
+		// screen reader find what is next to what by the layout.
+		int floor = raised ? height - footHeight() : 0;
+		bar.layout(0, floor, bar.getMeasuredWidth(),
+				floor + bar.getMeasuredHeight());
+		make.layout(getMeasuredWidth() - bars.right,
+				raised ? height - under() : 0);
 		strip.layout(left, height - strip.getMeasuredHeight(),
 				left + strip.getMeasuredWidth(), height);
 		if (beside) {
