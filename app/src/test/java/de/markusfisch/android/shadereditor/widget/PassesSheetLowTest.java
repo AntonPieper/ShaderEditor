@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Application;
 import android.graphics.Bitmap;
 import android.graphics.drawable.BitmapDrawable;
+import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -29,6 +30,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
@@ -325,6 +327,9 @@ public class PassesSheetLowTest {
 	@Test
 	@Config(qualifiers = "w360dp-h400dp-port", sdk = 35)
 	public void inALowWindowTheRowsAreScrolledTo() {
+		Settings.Global.putFloat(RuntimeEnvironment.getApplication()
+						.getContentResolver(),
+				Settings.Global.ANIMATOR_DURATION_SCALE, 0);
 		open(rows(0, List.of(), EIGHT));
 		assertEquals(behavior().getPeekHeight(), bottomSheet().getHeight());
 		assertEquals(1f, list().getAlpha(), 0f);
@@ -338,6 +343,7 @@ public class PassesSheetLowTest {
 		settle();
 		sheet.show(ProjectPath.of("grain.frag"));
 		settle();
+		root().getViewTreeObserver().dispatchOnPreDraw();
 		assertTrue(scroll().getScrollY() > 0);
 		// Back low, it stays where it is.
 		int y = scroll().getScrollY();
