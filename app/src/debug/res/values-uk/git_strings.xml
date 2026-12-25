@@ -197,4 +197,8 @@
 		<item quantity="other">Ще %d конфлікту</item>
 	</plurals>
 	<string name="git_marks_are_text">Ці позначки — частина тексту</string>
+	<string name="git_community_new">Новий запис у Community на GitHub</string>
+	<string name="git_community_mine">Мій запис у Community на GitHub</string>
+	<string name="git_community_never_pushed">Ще нічого не надіслано, тож інші нічого не побачать.</string>
+	<string name="git_community_not_pushed">Надіслано не все, тож інші побачать стару версію.</string>
 </resources>

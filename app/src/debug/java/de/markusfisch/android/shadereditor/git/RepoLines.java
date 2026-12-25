@@ -94,8 +94,14 @@ final class RepoLines {
 		for (Row row : listing.rows(true)) {
 			Level to = row.enters();
 			String child = to != null ? libraryPath(to) : null;
-			if (child != null && !KNOWN.containsKey(child)) {
+			if (child == null) {
+				continue;
+			}
+			if (!KNOWN.containsKey(child)) {
 				read(child);
+			} else {
+				// Its menu may offer the Community entry.
+				git.community.ready(address(child));
 			}
 		}
 		if (shown == null) {
@@ -253,6 +259,14 @@ final class RepoLines {
 			DrawerGit.MAIN.post(() -> {
 				READING.remove(path);
 				Line before = KNOWN.put(path, line);
+				// A folder within may show first: Push and the Community
+				// entry ask for the repository's own address.
+				if (repository != null) {
+					KNOWN.put(repository, line);
+				}
+				if (DrawerGit.screen != null) {
+					DrawerGit.screen.community.ready(line.address());
+				}
 				// Where there was no line and is none, nothing changed.
 				// Only what shows is listed again, not what was read ahead.
 				if (!Objects.equals(before, line) && DrawerGit.screen != null &&

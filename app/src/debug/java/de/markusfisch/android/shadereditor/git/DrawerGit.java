@@ -55,6 +55,7 @@ final class DrawerGit implements GitDrawer {
 	final Deciding deciding;
 	final PullMessage pull;
 	final RepoLines lines;
+	final CommunityEntry community;
 
 	static DrawerGit attach(Activity activity, ProjectHolds holds,
 			Host host) {
@@ -81,6 +82,7 @@ final class DrawerGit implements GitDrawer {
 		deciding = new Deciding(this);
 		pull = new PullMessage(this);
 		lines = new RepoLines(this);
+		community = new CommunityEntry(this);
 	}
 
 	@Override
@@ -104,6 +106,15 @@ final class DrawerGit implements GitDrawer {
 		}
 		add(menu, path != null, R.string.git_pull, R.drawable.ic_git_pull,
 				() -> pull.start(repository));
+		String gitHub = CommunityEntry.gitHubOf(lines.address(repository));
+		if (gitHub != null) {
+			boolean listed = community.isListed(gitHub);
+			add(menu, path != null, listed
+							? R.string.git_community_mine
+							: R.string.git_community_new,
+					R.drawable.ic_git_community,
+					() -> community.open(repository, gitHub, listed));
+		}
 	}
 
 	// Above a choice, in a group of its own, and there without a picture.
@@ -143,6 +154,7 @@ final class DrawerGit implements GitDrawer {
 		merge.destroy();
 		deciding.setShown(null, false);
 		pull.destroy();
+		community.destroy();
 	}
 
 	// What the screen shows of what runs.

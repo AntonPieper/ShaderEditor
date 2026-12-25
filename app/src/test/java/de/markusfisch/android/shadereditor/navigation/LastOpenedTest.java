@@ -51,7 +51,15 @@ public class LastOpenedTest {
 	}
 
 	@Test
-	public void theOpenedStandFirstThenTheRestByChange() {
+	public void whereNothingWasOpenedTheLastChangedStandThere() {
+		assertEquals(List.of("new.frag", "mid.frag", "old.frag"),
+				names(section(List.of(), entry("Water/new.frag", 30),
+						entry("mid.frag", 20), entry("old.frag", 10))));
+	}
+
+	// What came by an import and was not opened is not "Last opened".
+	@Test
+	public void onceOneWasOpenedOnlyTheOpenedStandThere() {
 		Listing.Section section = section(List.of(
 						new LastOpened("library1", "old.frag", null, null,
 								null, 0),
@@ -59,8 +67,7 @@ public class LastOpenedTest {
 								"Examples", null, null, 0)),
 				entry("Water/new.frag", 30), entry("mid.frag", 20),
 				entry("old.frag", 10));
-		assertEquals(List.of("old.frag", "wave.frag", "new.frag"),
-				names(section));
+		assertEquals(List.of("old.frag", "wave.frag"), names(section));
 		assertEquals("in Examples", section.rows().get(1).detail());
 		Item.Place place = Item.Place.of(ROOT, section.rows().get(1).key(),
 				List.of());
@@ -97,8 +104,7 @@ public class LastOpenedTest {
 		OpenedFrom from = OpenedFrom.tapped(item, ROOT, List.of(), List.of(),
 				latest, false, "", null, List.of(new LastOpened("library1",
 						"old.frag", null, null, null, 0)));
-		assertEquals(List.of(new OpenedFrom.Entry("library1", "old.frag"),
-						new OpenedFrom.Entry("library1", "Water/new.frag")),
+		assertEquals(List.of(new OpenedFrom.Entry("library1", "old.frag")),
 				from.entries());
 	}
 }
