@@ -261,7 +261,7 @@ final class LibraryShare {
 			} catch (IOException e) {
 				return new Written(null, StoreProblem.said(e));
 			}
-		}, problem -> new Written(null, Said.reason(problem)), written -> {
+		}, problem -> new Written(null, Said.told(problem)), written -> {
 			// Put away meanwhile, or the screen is out of sight.
 			boolean answers = answers();
 			if (!from.isShowing() || !answers) {
@@ -406,7 +406,7 @@ final class LibraryShare {
 			} catch (IOException e) {
 				return new Written(null, StoreProblem.said(e));
 			}
-		}, problem -> new Written(null, Said.reason(problem)), written -> {
+		}, problem -> new Written(null, Said.told(problem)), written -> {
 			if (!answers()) {
 				return;
 			} else if (written.zip() == null) {

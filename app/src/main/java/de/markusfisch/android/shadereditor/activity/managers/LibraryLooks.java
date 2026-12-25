@@ -56,7 +56,7 @@ public final class LibraryLooks {
 	private final ShaderViewManager view;
 	private final Runnable kept;
 	private final Pictured pictured;
-	private final Consumer<String> told;
+	private final Consumer<Said> told;
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	private final ExecutorService reading = Executors.newSingleThreadExecutor();
 	// The file of the library the wallpaper shows, once read.
@@ -112,7 +112,7 @@ public final class LibraryLooks {
 	 */
 	public LibraryLooks(@NonNull Context context, @NonNull Projects projects,
 			@NonNull ShaderViewManager view, @NonNull Runnable kept,
-			@NonNull Pictured pictured, @NonNull Consumer<String> told) {
+			@NonNull Pictured pictured, @NonNull Consumer<Said> told) {
 		this.context = context.getApplicationContext();
 		this.projects = projects;
 		this.view = view;
@@ -489,8 +489,7 @@ public final class LibraryLooks {
 				return;
 			}
 			projects.setPreview(key, path, revision, png, problem -> {
-				tell(problem != null
-						? SaidWords.of(context, problem) : null);
+				tell(problem);
 				if (problem == null && !destroyed) {
 					pictured.pictured(key, path, png);
 				}
@@ -498,7 +497,7 @@ public final class LibraryLooks {
 		});
 	}
 
-	private void tell(@Nullable String problem) {
+	private void tell(@Nullable Said problem) {
 		if (problem != null && !destroyed) {
 			told.accept(problem);
 		}

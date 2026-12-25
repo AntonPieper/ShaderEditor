@@ -112,7 +112,7 @@ public final class LibraryMove {
 	}
 
 	/** A shader that is still only in the database, and why. */
-	public record Failed(long id, String title, String reason) {
+	public record Failed(long id, String title, Said reason) {
 	}
 
 	/**
@@ -121,7 +121,7 @@ public final class LibraryMove {
 	 * was looked at.
 	 */
 	public record Result(List<Moved> moved, List<Skipped> skipped,
-			List<Failed> failed, String problem) {
+			List<Failed> failed, Said problem) {
 		public Result {
 			moved = List.copyOf(moved);
 			skipped = List.copyOf(skipped);
@@ -129,16 +129,15 @@ public final class LibraryMove {
 		}
 
 		/** A run that could not begin. */
-		public static Result blocked(String problem) {
+		public static Result blocked(Said problem) {
 			return new Result(List.of(), List.of(), List.of(), problem);
 		}
 	}
 
-	private static final String NOTE_FAILED = "the note of the move " +
-			"cannot be written";
-	private static final String TOO_LARGE = "it is larger than " +
-			(Document.MAX_BYTES >> 20) + " MiB, the most text a file " +
-			"may hold";
+	private static final Said NOTE_FAILED =
+			Said.of(Said.Kind.NOTE_NOT_WRITTEN);
+	private static final Said TOO_LARGE = Said.of(Said.Kind.TOO_LARGE_TEXT,
+			String.valueOf(Document.MAX_BYTES >> 20));
 
 	private final Source source;
 	private final ProjectStore files;
@@ -184,21 +183,20 @@ public final class LibraryMove {
 		// Read now, by the one who moves: what the note said when
 		// this was made may be older than what another run wrote.
 		if (!note.load()) {
-			return Result.blocked("the note of what was moved before " +
-					"cannot be read, so nothing is moved");
+			return Result.blocked(Said.of(Said.Kind.NOTE_NOT_READ));
 		}
 		List<Shader> shaders;
 		try {
 			shaders = source.shaders();
 		} catch (RuntimeException | OutOfMemoryError e) {
-			return Result.blocked("the database cannot be read: " +
-					reason(e));
+			return Result.blocked(Said.of(Said.Kind.DATABASE_NOT_READ,
+					reason(e)));
 		}
 		List<Moved> moved = new ArrayList<>();
 		List<Skipped> skipped = new ArrayList<>();
 		List<Failed> failed = new ArrayList<>();
 		Naming names = null;
-		String stopped = null;
+		Said stopped = null;
 		for (Shader shader : shaders) {
 			ProjectPath before = note.moved(shader.id());
 			if (before != null) {
@@ -211,8 +209,8 @@ public final class LibraryMove {
 				}
 				ProjectStore.Listing listing = files.list(null);
 				if (listing instanceof ProjectStore.Unlisted problem) {
-					stopped = "the library cannot be listed: " +
-							problem.reason();
+					stopped = Said.of(Said.Kind.LIBRARY_NOT_LISTED_SAYS,
+							problem.said());
 				} else {
 					names = names(listing);
 				}
@@ -222,16 +220,16 @@ public final class LibraryMove {
 				continue;
 			}
 			Moved done = null;
-			String problem;
+			Said problem;
 			try {
 				done = move(shader, names);
 				problem = done == null ? NOTE_FAILED : null;
 			} catch (Stop stop) {
-				problem = stop.getMessage();
+				problem = stop.said;
 			} catch (RuntimeException | OutOfMemoryError e) {
 				// What reading the database or converting threw is
 				// this shader's failure and nobody else's.
-				problem = "it cannot be read: " + reason(e);
+				problem = Said.of(Said.Kind.NOT_READABLE, reason(e));
 			}
 			if (done != null) {
 				moved.add(done);
@@ -250,17 +248,20 @@ public final class LibraryMove {
 
 	// Why a step failed; the shader is left for the next run.
 	private static final class Stop extends RuntimeException {
-		private Stop(String reason) {
-			super(reason);
+		private final Said said;
+
+		private Stop(Said said) {
+			super(said.english());
+			this.said = said;
 		}
 	}
 
-	private static String reason(Throwable e) {
+	private static Said reason(Throwable e) {
 		return e instanceof OutOfMemoryError
-				? "it does not fit into memory"
-				: e.getMessage() != null
+				? Said.of(Said.Kind.OUT_OF_MEMORY)
+				: Said.reason(e.getMessage() != null
 						? e.getMessage()
-						: e.getClass().getSimpleName();
+						: e.getClass().getSimpleName());
 	}
 
 	// The names of the root and the names noted, also of files that
@@ -282,11 +283,11 @@ public final class LibraryMove {
 		}
 		Converted converted = source.convert(shader.id());
 		if (converted == null) {
-			throw new Stop("it is gone from the database");
+			throw new Stop(Said.of(Said.Kind.GONE_FROM_DATABASE));
 		} else if (converted.text() == null) {
 			throw new Stop(converted.loss() != null
-					? converted.loss()
-					: "it has no text");
+					? Said.reason(converted.loss())
+					: Said.of(Said.Kind.NO_TEXT));
 		}
 		byte[] bytes = converted.text().getBytes(StandardCharsets.UTF_8);
 		if (bytes.length > Document.MAX_BYTES) {
@@ -298,7 +299,7 @@ public final class LibraryMove {
 		if (name == null) {
 			return null;
 		}
-		String problem = dependencies(converted);
+		Said problem = dependencies(converted);
 		if (problem != null) {
 			throw new Stop(problem);
 		}
@@ -311,7 +312,7 @@ public final class LibraryMove {
 
 	// The textures and generated shaders, each once. Return why one
 	// could not be written, or null.
-	private String dependencies(Converted converted) {
+	private Said dependencies(Converted converted) {
 		LegacyShaderConverter.Result conversion = converted.conversion();
 		for (Map.Entry<ProjectPath, String> file :
 				conversion.files().entrySet()) {
@@ -320,7 +321,7 @@ public final class LibraryMove {
 					file.getValue().equals(written.get(path))) {
 				continue;
 			}
-			String problem = dependency(path, file.getValue().getBytes(
+			Said problem = dependency(path, file.getValue().getBytes(
 					StandardCharsets.UTF_8));
 			if (problem != null) {
 				return problem;
@@ -336,11 +337,11 @@ public final class LibraryMove {
 			ProjectFiles.Read read = converted.files().read(path);
 			if (!(read instanceof Content content)) {
 				return read instanceof ProjectFiles.Failed failed
-						? failed.reason()
-						: "The library texture \"" + texture.name() +
-								"\" is gone from the library";
+						? failed.said()
+						: Said.of(Said.Kind.TEXTURE_GONE_FROM_LIBRARY,
+								texture.name());
 			}
-			String problem = dependency(path, content.bytes());
+			Said problem = dependency(path, content.bytes());
 			if (problem != null) {
 				return problem;
 			}
@@ -349,22 +350,21 @@ public final class LibraryMove {
 		return null;
 	}
 
-	private String dependency(ProjectPath path, byte[] bytes) {
+	private Said dependency(ProjectPath path, byte[] bytes) {
 		String revision = ProjectFiles.revision(bytes);
 		between.run();
 		ProjectStore.Change change = files.write(path, bytes, null);
 		if (change instanceof Refused refused) {
 			if (!exists(refused)) {
-				return path + " cannot be written: " + refused.reason();
+				return Said.of(Said.Kind.NOT_WRITTEN, path.toString(),
+						refused.said());
 			}
 			// Kept as it is: the move's own, also when the user
 			// changed it since, or another file with those bytes.
 			if (revision.equals(note.file(path))) {
 				return null;
 			} else if (!holds(path, bytes)) {
-				return path + " is another file than the one this " +
-						"shader reads; rename it, then the shader is " +
-						"moved at the next start";
+				return Said.of(Said.Kind.OTHER_FILE_MOVE, path.toString());
 			}
 		}
 		between.run();
@@ -398,7 +398,7 @@ public final class LibraryMove {
 			byte[] bytes, String name, Naming names) {
 		ProjectParseResult<ProjectPath> parsed = ProjectPath.parse(name);
 		if (!parsed.isSuccess()) {
-			throw new Stop(name + " is not a file name");
+			throw new Stop(Said.of(Said.Kind.NOT_A_FILE_NAME, name));
 		}
 		ProjectPath path = parsed.value();
 		between.run();
@@ -406,8 +406,8 @@ public final class LibraryMove {
 		String revision = ProjectFiles.revision(bytes);
 		if (change instanceof Refused refused) {
 			if (!exists(refused)) {
-				throw new Stop(path + " cannot be written: " +
-						refused.reason());
+				throw new Stop(Said.of(Said.Kind.NOT_WRITTEN,
+						path.toString(), refused.said()));
 			} else if (!holds(path, bytes)) {
 				// A noted name is no proof that the file under it is
 				// this shader: only its text is. Another file stays as
@@ -416,9 +416,7 @@ public final class LibraryMove {
 						untitled), ShaderLanguage.PASS);
 				between.run();
 				throw new Stop(note.noteName(shader.id(), next)
-						? path + " is another file than this shader; " +
-								"it is moved as " + next + " at the " +
-								"next start"
+						? Said.of(Said.Kind.OTHER_SHADER, path.toString(), next)
 						: NOTE_FAILED);
 			}
 		}
@@ -429,15 +427,15 @@ public final class LibraryMove {
 		between.run();
 		if (converted.thumbnail() != null && !previews.put(path,
 				Previews.NOT_CAPTURED, converted.thumbnail())) {
-			throw new Stop("the picture of " + path +
-					" cannot be kept");
+			throw new Stop(Said.of(Said.Kind.PICTURE_OF_NOT_KEPT,
+					path.toString()));
 		}
 		between.run();
 		if (!settings.setQuality(path, shader.quality()) ||
 				(shader.id() == chosen.template() &&
 						!settings.setTemplate(path))) {
-			throw new Stop("the settings of " + path +
-					" cannot be kept");
+			throw new Stop(Said.of(Said.Kind.SETTINGS_OF_NOT_KEPT,
+					path.toString()));
 		}
 		between.run();
 		return note.noteMoved(shader.id(), name) ? path : null;

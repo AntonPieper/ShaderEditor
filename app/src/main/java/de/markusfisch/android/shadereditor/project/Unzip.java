@@ -32,14 +32,14 @@ import de.markusfisch.android.shadereditor.project.LibraryImport.Staged;
  * the work.
  */
 public final class Unzip {
-	static final String NO_SHADER = "there is no shader in it";
+	static final Said NO_SHADER = Said.of(Said.Kind.NO_SHADER);
 
 	/**
 	 * What became of it: the new folder, or null with the problem, or
 	 * with none when it was cancelled. unkept: the files are there,
 	 * their qualities could not be kept.
 	 */
-	public record Result(ProjectPath folder, String problem,
+	public record Result(ProjectPath folder, Said problem,
 			boolean unkept) {
 	}
 
@@ -79,7 +79,7 @@ public final class Unzip {
 	 * the one folder everything in it is in, else as file, the name of
 	 * the ZIP, else untitled. Returns why it cannot be unpacked, or null.
 	 */
-	String read(InputStream in, String file, String untitled) {
+	Said read(InputStream in, String file, String untitled) {
 		try {
 			LibraryImport.Archive read = LibraryImport.read(
 					new FilterInputStream(in) {
@@ -107,7 +107,7 @@ public final class Unzip {
 			return null;
 		} catch (Refused e) {
 			discard();
-			return e.getMessage();
+			return e.said();
 		}
 	}
 
@@ -116,7 +116,7 @@ public final class Unzip {
 	 * says so before any is read: it has no shader. Else null, also where
 	 * there is no list to be had, as of a pipe.
 	 */
-	static String refusal(FileChannel file) {
+	static Said refusal(FileChannel file) {
 		try {
 			// The record at the end, after which only a comment may come.
 			ByteBuffer tail = bytes(file, Math.max(0, file.size() - 0x10015),
@@ -237,7 +237,7 @@ public final class Unzip {
 	 * @param unfinished remembers what an ended process leaves
 	 */
 	Writing into(ProjectStore store, ProjectPath in,
-			Collection<String> reserved, Supplier<String> barrier,
+			Collection<String> reserved, Supplier<Said> barrier,
 			Qualities qualities, Unfinished unfinished) {
 		return new Writing(store, in, reserved, barrier, qualities,
 				unfinished);
@@ -252,7 +252,7 @@ public final class Unzip {
 		private final ProjectStore store;
 		private final ProjectPath in;
 		private final Collection<String> reserved;
-		private final Supplier<String> barrier;
+		private final Supplier<Said> barrier;
 		private final Qualities qualities;
 		private final Unfinished unfinished;
 		private ProjectPath folder;
@@ -260,7 +260,7 @@ public final class Unzip {
 		private int next;
 
 		private Writing(ProjectStore store, ProjectPath in,
-				Collection<String> reserved, Supplier<String> barrier,
+				Collection<String> reserved, Supplier<Said> barrier,
 				Qualities qualities, Unfinished unfinished) {
 			this.store = store;
 			this.in = in;
@@ -287,25 +287,25 @@ public final class Unzip {
 					Staged staged = archive.files().get(next);
 					check(made.write(inside(staged.path()), out ->
 									staged.writeTo(untilCancelled(out)),
-							staged.modified()), staged.path() +
-							" cannot be written: ");
+							staged.modified()), Said.Kind.NOT_WRITTEN,
+							staged.path());
 					++next;
 					return null;
 				}
 				return end();
 			} catch (Refused e) {
-				return failed(cancelled ? null : e.getMessage());
+				return failed(cancelled ? null : e.said());
 			} catch (RuntimeException | OutOfMemoryError e) {
 				return failed(e instanceof OutOfMemoryError
-						? Projects.NO_MEMORY
-						: String.valueOf(e.getMessage()));
+						? Said.of(Said.Kind.OUT_OF_MEMORY)
+						: Said.reason(e.getMessage()));
 			}
 		}
 
 		private void begin() throws Refused {
 			mayChange();
 			if (!(store.list(in) instanceof ProjectStore.Entries entries)) {
-				throw new Refused("the folder it goes into cannot be listed");
+				throw new Refused(Said.of(Said.Kind.TARGET_NOT_LISTED));
 			}
 			List<String> names = new ArrayList<>(reserved);
 			for (ProjectStore.Entry entry : entries.entries()) {
@@ -315,22 +315,22 @@ public final class Unzip {
 			folder = ProjectPath.of(in != null ? in + "/" + free : free);
 			ProjectStore.NewFolder begun = store.newFolder(folder);
 			if (begun == null) {
-				throw new Refused("nothing can be created in this folder");
+				throw new Refused(Said.of(Said.Kind.NOTHING_CREATED));
 			}
-			check(begun.begin(), "");
+			check(begun.begin(), null, null);
 			made = begun;
 			if (!unfinished.note(begun.at())) {
-				throw new Refused("there is no room to unpack it");
+				throw new Refused(Said.of(Said.Kind.NO_ROOM_TO_UNPACK));
 			}
 		}
 
 		private Result end() throws Refused {
 			for (ProjectPath empty : archive.folders()) {
-				check(made.createFolder(inside(empty)), empty +
-						" cannot be created: ");
+				check(made.createFolder(inside(empty)),
+						Said.Kind.NOT_CREATED, empty);
 			}
 			mayChange();
-			check(made.end(), "");
+			check(made.end(), null, null);
 			unfinished.forget();
 			Map<ProjectPath, Float> kept = new LinkedHashMap<>();
 			for (Staged staged : archive.files()) {
@@ -344,12 +344,13 @@ public final class Unzip {
 					qualities != null && !qualities.keep(kept));
 		}
 
-		private Result failed(String problem) {
+		private Result failed(Said problem) {
 			if (made != null) {
 				if (made.undo() instanceof ProjectStore.Refused refused) {
-					problem = (problem != null ? problem + "; " : "") +
-							made.at() + " could not be removed: " +
-							refused.reason();
+					Said left = Said.of(Said.Kind.NOT_REMOVED_SAYS,
+							made.at().toString(), refused.said());
+					problem = problem != null
+							? Said.of(Said.Kind.ALSO, problem, left) : left;
 				}
 				unfinished.forget();
 			}
@@ -357,7 +358,7 @@ public final class Unzip {
 		}
 
 		private void mayChange() throws Refused {
-			String problem = barrier.get();
+			Said problem = barrier.get();
 			if (problem != null) {
 				throw new Refused(problem);
 			}
@@ -367,10 +368,12 @@ public final class Unzip {
 			return ProjectPath.of(path.toString().substring(top.length()));
 		}
 
-		private void check(ProjectStore.Change change, String what)
-				throws Refused {
+		// what: the sentence about path, or null for the reason alone.
+		private void check(ProjectStore.Change change, Said.Kind what,
+				ProjectPath path) throws Refused {
 			if (change instanceof ProjectStore.Refused refused) {
-				throw new Refused(what + refused.reason());
+				throw new Refused(what == null ? refused.said()
+						: Said.of(what, path.toString(), refused.said()));
 			}
 		}
 	}
