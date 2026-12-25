@@ -499,10 +499,22 @@ public final class MarkdownRender {
 				: trimmed;
 	}
 
-	static boolean closes(String line, String fence) {
+	/** The ticks or tildes of a line that opens a fence, else null. */
+	public static String fence(String line) {
+		Matcher m = FENCE.matcher(line);
+		return m.matches() ? m.group(2) : null;
+	}
+
+	/** Whether line ends the one that fence opened. */
+	public static boolean closes(String line, String fence) {
 		String trimmed = line.trim();
 		return trimmed.startsWith(fence) && trimmed.replace(
 				fence.charAt(0), ' ').trim().isEmpty();
+	}
+
+	/** Whether line is a rule across the page. */
+	public static boolean isRule(String line) {
+		return RULE.matcher(line).matches();
 	}
 
 	/** Whether a line goes on the paragraph or list item before it. */
