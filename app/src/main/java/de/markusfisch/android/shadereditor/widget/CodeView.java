@@ -469,6 +469,7 @@ public class CodeView extends View {
 	// to the caret, by touchDx and touchDy.
 	private float exploredX = Float.NaN;
 	private float exploredY;
+	private boolean keepsScrolled;
 	private float touchDx;
 	private float touchDy;
 	private boolean caretHandle;
@@ -741,6 +742,11 @@ public class CodeView extends View {
 	}
 
 	/** What Enter does in the document just set, not the editor's own. */
+	// For one in a sheet: a drag that scrolls back is not the sheet's.
+	void keepScrollBack() {
+		keepsScrolled = true;
+	}
+
 	void setEnter(@NonNull Runnable enter) {
 		commands.setEnter(enter);
 	}
@@ -1665,10 +1671,9 @@ public class CodeView extends View {
 		}
 		if (action == MotionEvent.ACTION_DOWN) {
 			touchDx = touchDy = 0;
-			if ((isReadOnly() || canScrollVertically(-1)) &&
+			if ((isReadOnly() || keepsScrolled && canScrollVertically(-1)) &&
 					getParent() != null) {
-				// Of a sheet, which a drag on its code does not move, nor
-				// one that scrolls back.
+				// Of a sheet, which a drag on its code does not move.
 				getParent().requestDisallowInterceptTouchEvent(true);
 			}
 			if (document != null && accessibility.exploresByTouch()) {

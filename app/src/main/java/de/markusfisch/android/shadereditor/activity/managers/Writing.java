@@ -29,8 +29,9 @@ public final class Writing {
 	final Document markdown;
 	// Whether the file is the README, all of it the Markdown.
 	private final boolean whole;
-	// The comment, or the README, as it stands in the file, null for none
-	// yet; and what of the Markdown that is.
+	// The comment as it stands in the file, null for none yet; for the README
+	// null once the Markdown is only a part added to it. And the Markdown as
+	// it was last put there.
 	@Nullable
 	private String standing;
 	private String written;
@@ -118,10 +119,12 @@ public final class Writing {
 			return Kept.NOTHING;
 		}
 		// The step made before goes, so that there is one.
+		boolean undone = false;
 		if (file.state() == state && file.canUndo()) {
 			file.undo();
 			standing = standingBefore;
 			written = writtenBefore;
+			undone = true;
 		}
 		state = -1;
 		if (now.equals(written)) {
@@ -131,9 +134,9 @@ public final class Writing {
 		Kept kept = Kept.WRITTEN;
 		DocWriter.Edit edit;
 		if (whole) {
-			if (text.equals(standing)) {
-				edit = difference(text, now);
-			} else {
+			edit = standing != null ? merged(written, text, now)
+					: added(text, now);
+			if (edit == null) {
 				edit = new DocWriter.Edit(text.length(), text.length(),
 						(text.endsWith("\n") ? "\n" : "\n\n") + now);
 				kept = Kept.BESIDE;
@@ -151,14 +154,14 @@ public final class Writing {
 		writtenBefore = written;
 		written = now;
 		if (edit == null) {
-			return Kept.NOTHING;
+			// What was taken back is still to be saved.
+			return undone ? Kept.WRITTEN : Kept.NOTHING;
 		}
 		file.replace(edit.from(), edit.to(), Text.of(edit.text()));
 		state = file.state();
-		// A README added to is no longer the Markdown here: never to be
-		// replaced by it.
+		// A README added to is no longer the Markdown here.
 		standing = !whole ? standingAt(file.text().toString(), edit)
-				: kept == Kept.BESIDE ? null : file.text().toString();
+				: kept == Kept.BESIDE ? null : standing;
 		return kept;
 	}
 
@@ -196,6 +199,38 @@ public final class Writing {
 			}
 		}
 		return null;
+	}
+
+	// What makes the change from base to now in text, which somebody else may
+	// have changed elsewhere; null where both changed the same place.
+	@Nullable
+	private static DocWriter.Edit merged(String base, String text,
+			String now) {
+		DocWriter.Edit ours = difference(base, now);
+		if (text.equals(base)) {
+			return ours;
+		}
+		DocWriter.Edit theirs = difference(base, text);
+		if (ours.to() < theirs.from()) {
+			return ours;
+		}
+		int moved = text.length() - base.length();
+		return ours.from() > theirs.to()
+				? new DocWriter.Edit(ours.from() + moved, ours.to() + moved,
+						ours.text())
+				: null;
+	}
+
+	// The change within the copy added before; null where that is gone.
+	@Nullable
+	private DocWriter.Edit added(String text, String now) {
+		int at = text.lastIndexOf(written);
+		if (at < 0) {
+			return null;
+		}
+		DocWriter.Edit ours = difference(written, now);
+		return new DocWriter.Edit(at + ours.from(), at + ours.to(),
+				ours.text());
 	}
 
 	// What turns a into b, without what both start and end with.

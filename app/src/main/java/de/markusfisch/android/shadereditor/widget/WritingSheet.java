@@ -110,6 +110,7 @@ public final class WritingSheet {
 		code.setTextSize(TypedValue.COMPLEX_UNIT_SP, TEXT_SP);
 		code.setShowLineNumbers(false);
 		code.setTabIndents(false);
+		code.keepScrollBack();
 		code.setInputType(CodeView.INPUT_TYPE_TEXT |
 				InputType.TYPE_TEXT_FLAG_CAP_SENTENCES |
 				InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);

@@ -273,6 +273,82 @@ public class WritingSheetTest {
 	}
 
 	@Test
+	public void theReadmeChangedElsewhereHoldsBothOnce() {
+		openReadme();
+		Document file = readme();
+		type("ONE ");
+		file.replace(file.text().length(), file.text().length(),
+				Text.of("Theirs.\n"));
+		screen.pause().stop();
+		file.replace(file.text().length(), file.text().length(),
+				Text.of("More.\n"));
+		screen.restart().resume();
+		settle();
+		type("TWO ");
+		done();
+		assertEquals("# Rain\n\nONE TWO A window at night.\n\n" +
+				"By somebody.\nTheirs.\nMore.\n", file.text().toString());
+	}
+
+	@Test
+	public void theReadmeChangedAtTheSamePlaceGetsOneCopyBeside() {
+		openReadme();
+		Document file = readme();
+		type("ONE ");
+		int at = file.text().toString().indexOf("A window");
+		file.replace(at, at, Text.of("Theirs. "));
+		screen.pause().stop();
+		screen.restart().resume();
+		settle();
+		type("TWO ");
+		screen.pause().stop();
+		file.replace(0, 0, Text.of("More.\n\n"));
+		screen.restart().resume();
+		settle();
+		type("SIX ");
+		done();
+		String text = file.text().toString();
+		assertEquals(text, 2, text.split("By somebody", -1).length - 1);
+		assertTrue(text, text.startsWith("More.\n\n# Rain\n\nTheirs. A"));
+		assertTrue(text, text.contains("ONE TWO SIX A window"));
+	}
+
+	@Test
+	public void whatIsTakenBackIsStoredToo() {
+		openSheetOf("block.frag");
+		String before = code();
+		change();
+		type(" more");
+		screen.pause().stop();
+		assertStored("/**\n * Old. more\n */\n\n" + CODE, "block.frag");
+		screen.restart().resume();
+		settle();
+		written().replace(written().text().length() - 4,
+				written().text().length(), Text.EMPTY);
+		done();
+		assertStored(before, "block.frag");
+	}
+
+	// The sheet on the README, the caret before its first paragraph.
+	private void openReadme() {
+		openSheetOf("Rain/main.frag");
+		about().performClick();
+		settle();
+		touch(row("A window at night."), 1);
+		Screens.until("the README loaded", () -> {
+			settle();
+			return writing() != null;
+		});
+	}
+
+	private Document readme() {
+		ProjectFileManager files = field(field(screen.get(), "screen"),
+				"files");
+		return files.file().getProject().document(
+				ProjectPath.parse("Rain/README.md").value());
+	}
+
+	@Test
 	public void aDescriptionTakenAwayMeanwhileIsBegunAnew() {
 		openSheetOf("block.frag");
 		document().replace(0, document().text().length(), Text.of(CODE));
