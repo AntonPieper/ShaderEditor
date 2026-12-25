@@ -82,7 +82,7 @@ public class LibraryZipImportTest {
 		Library library = library();
 
 		assertEquals("there is no shader in it", take(library,
-				new Zips().add("a.jpg", "sea").end()).problem());
+				new Zips().add("a.jpg", "sea").end()).problem().english());
 		assertEquals(0, new File(temp.getRoot(), "user-files").list().length);
 	}
 

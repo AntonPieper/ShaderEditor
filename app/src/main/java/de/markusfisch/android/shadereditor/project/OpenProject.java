@@ -470,7 +470,7 @@ public final class OpenProject {
 			store = new ProjectStore() {
 				@Override
 				public Read read(ProjectPath path) {
-					return new Failed(problem.english());
+					return new Failed(problem);
 				}
 
 				@Override
@@ -1815,7 +1815,7 @@ public final class OpenProject {
 				Read read = manifest != null ? new Content(manifest, "")
 						: current.readAlone(path);
 				if (!(read instanceof Content content)) {
-					return Said.reason(CapturedFiles.problem(path, read));
+					return CapturedFiles.said(path, read);
 				}
 				change = destination.write(to, content.bytes(), null);
 			}
@@ -1849,7 +1849,7 @@ public final class OpenProject {
 
 	public interface Shared {
 		// Null with a problem.
-		void done(Sharing sharing, String problem);
+		void done(Sharing sharing, Said problem);
 	}
 
 	/**
@@ -1870,24 +1870,24 @@ public final class OpenProject {
 		ProjectStore current = new Edited(texts, journaled(), true, store);
 		anyWorker.execute(() -> {
 			Sharing sharing = null;
-			String problem = null;
+			Said problem = null;
 			try {
 				sharing = Sharing.of(current, entry, path, builtins);
 				sharing = sharing.with(numbers.of(current, sharing.entry()));
 			} catch (IOException e) {
-				problem = e.getMessage();
+				problem = StoreProblem.said(e);
 			} catch (OutOfMemoryError e) {
-				problem = Projects.NO_MEMORY;
+				problem = Said.of(Said.Kind.OUT_OF_MEMORY);
 			}
 			Sharing shared = sharing;
-			String reason = problem;
+			Said reason = problem;
 			anyMain.execute(() -> done.done(shared, reason));
 		});
 	}
 
 	public interface Listed {
 		// Null with a problem.
-		void done(ShareList list, String problem);
+		void done(ShareList list, Said problem);
 	}
 
 	/**
@@ -1903,19 +1903,19 @@ public final class OpenProject {
 		ProjectPath runs = running;
 		anyWorker.execute(() -> {
 			ShareList list = null;
-			String problem = null;
+			Said problem = null;
 			try {
 				Set<ProjectPath> edited = new HashSet<>(texts.keySet());
 				edited.addAll(journaled);
 				list = ShareList.of(new Edited(texts, journaled, true, store),
 						folder, entry, runs, edited, numbers, builtins);
 			} catch (IOException e) {
-				problem = e.getMessage();
+				problem = StoreProblem.said(e);
 			} catch (OutOfMemoryError e) {
-				problem = Projects.NO_MEMORY;
+				problem = Said.of(Said.Kind.OUT_OF_MEMORY);
 			}
 			ShareList listed = list;
-			String reason = problem;
+			Said reason = problem;
 			anyMain.execute(() -> done.done(listed, reason));
 		});
 	}
@@ -4149,7 +4149,7 @@ public final class OpenProject {
 				// Not the stored text in its place: that is older than what the file
 				// is marked unsaved for.
 				if (recovered != null && recovered.text() == null) {
-					return new Failed(recovered.problem().english());
+					return new Failed(recovered.problem());
 				}
 				text = recovered != null ? recovered.text() : null;
 			}
@@ -4158,7 +4158,7 @@ public final class OpenProject {
 			}
 			Said unstorable = exact ? FileTexts.unstorable(text) : null;
 			if (unstorable != null) {
-				return new Failed(unstorable.english());
+				return new Failed(unstorable);
 			}
 			return content(text, limit);
 		}
