@@ -291,7 +291,9 @@ final class SheetPath {
 
 	/** Take the picture of what is open: the ground has its tone. */
 	void setPicture(@Nullable Bitmap picture) {
-		tone = PictureTone.of(picture, plain);
+		// While the ground is seen, its hue does not jump for a like one.
+		tone = PictureTone.of(picture, plain,
+				progress > 0 && tone != plain ? tone : 0);
 		var ground = new GradientDrawable(sideways
 				? GradientDrawable.Orientation.LEFT_RIGHT
 				: GradientDrawable.Orientation.TOP_BOTTOM,

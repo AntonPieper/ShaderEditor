@@ -1,12 +1,55 @@
 package de.markusfisch.android.shadereditor.editor;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import de.markusfisch.android.shadereditor.syntax.GlslWords;
 import de.markusfisch.android.shadereditor.syntax.Knowledge;
+import de.markusfisch.android.shadereditor.syntax.LexedLine;
+import de.markusfisch.android.shadereditor.syntax.Style;
 
 /**
  * Which words of the code are no name of their own to look up. Pure.
  */
 public final class NameFilter {
 	private NameFilter() {
+	}
+
+	/**
+	 * Return the name the caret at column of line, which starts at offset
+	 * lineStart of text, rests in: a name, or a built-in function or
+	 * variable, in code or behind #define; null for none.
+	 */
+	@Nullable
+	public static String nameAt(@NonNull LexedLine line, int column,
+			int lineStart, @NonNull Knowledge known, @NonNull Text text) {
+		String code = line.text();
+		int start = column;
+		while (start > 0 && isWordChar(code.charAt(start - 1))) {
+			--start;
+		}
+		int end = column;
+		while (end < code.length() && isWordChar(code.charAt(end))) {
+			++end;
+		}
+		int i = start < end ? line.indexAt(start) : -1;
+		Style style = i < 0 ? null : line.style(i);
+		if ((style != Style.IDENTIFIER && style != Style.TYPE &&
+				style != Style.BUILTIN_FUNCTION) ||
+				(line.inDirective(i) && !code.trim().startsWith("#define")) ||
+				noName(known, text, lineStart + start)) {
+			return null;
+		}
+		String word = code.substring(start, end);
+		Style kind = GlslWords.style(word, 0, word.length());
+		return kind == Style.IDENTIFIER || kind == Style.BUILTIN_FUNCTION
+				? word
+				: null;
+	}
+
+	private static boolean isWordChar(char c) {
+		return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+				(c >= '0' && c <= '9');
 	}
 
 	/**
