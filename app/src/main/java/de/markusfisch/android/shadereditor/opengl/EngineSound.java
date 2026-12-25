@@ -2,10 +2,12 @@ package de.markusfisch.android.shadereditor.opengl;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 
 import java.util.Arrays;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
@@ -17,7 +19,7 @@ final class EngineSound implements SoundTexture.Samples {
 	private final EngineInputs inputs;
 	private final SoundContext.Factory contexts;
 	private final Runnable told;
-	private final Runnable silenced;
+	private final Consumer<SoundPlayer.Loss> silenced;
 	@Nullable
 	private SoundMaker maker;
 	@Nullable
@@ -28,11 +30,11 @@ final class EngineSound implements SoundTexture.Samples {
 	private boolean stands;
 	private boolean sourcesPaused;
 
-	// told and silenced are run on any thread: when problems() has news,
-	// and when it is silent other than by setAudible().
+	// told and silenced are run on any thread: when problems() or
+	// runs() has news, and when it is silent other than by setAudible().
 	EngineSound(@NonNull EngineHost host, @NonNull EngineInputs inputs,
 			@NonNull SoundContext.Factory contexts, @NonNull Runnable told,
-			@NonNull Runnable silenced) {
+			@NonNull Consumer<SoundPlayer.Loss> silenced) {
 		this.host = host;
 		this.inputs = inputs;
 		this.contexts = contexts;
@@ -117,7 +119,7 @@ final class EngineSound implements SoundTexture.Samples {
 		synchronized (this) {
 			end();
 		}
-		silence();
+		silence(SoundPlayer.Loss.GONE);
 	}
 
 	synchronized void restart() {
@@ -175,18 +177,30 @@ final class EngineSound implements SoundTexture.Samples {
 		return maker != null && maker.takeFresh();
 	}
 
+	// Whether there is a sound that this device can make; null while its
+	// context is not open yet.
+	@Nullable
+	synchronized Boolean runs() {
+		return maker != null ? maker.runs() : Boolean.FALSE;
+	}
+
+	// Whether that became known since this was asked last.
+	synchronized boolean takeOpened() {
+		return maker != null && maker.takeOpened();
+	}
+
 	@NonNull
 	synchronized List<ProjectDiagnostic> problems() {
 		return maker != null ? maker.diagnostics() : List.of();
 	}
 
-	private void silence() {
+	private void silence(@NonNull SoundPlayer.Loss why) {
 		synchronized (this) {
 			if (!audible) {
 				return;
 			}
 			setAudible(false);
 		}
-		silenced.run();
+		silenced.accept(why);
 	}
 }

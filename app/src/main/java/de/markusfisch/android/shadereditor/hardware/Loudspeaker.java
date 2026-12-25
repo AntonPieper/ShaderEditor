@@ -16,6 +16,7 @@ import android.os.Process;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.util.Consumer;
 
 // The phone's loudspeaker or headphones, at the rate the phone mixes at
 // and with the shortest way its Android has. While one is open, the app
@@ -51,7 +52,8 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 	// On the thread that writes.
 	@Nullable
 	@Override
-	public SoundPlayer.Speaker open(@NonNull Runnable lost) {
+	public SoundPlayer.Speaker open(
+			@NonNull Consumer<SoundPlayer.Loss> lost) {
 		Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO);
 		AudioTrack track;
 		try {
@@ -107,7 +109,7 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 			AudioManager.OnAudioFocusChangeListener {
 		private static final long STAMP_NANOS = 100000000L;
 		private final AudioTrack track;
-		private final Runnable lost;
+		private final Consumer<SoundPlayer.Loss> lost;
 		private final AudioTimestamp stamp = new AudioTimestamp();
 		// What the phone takes at once.
 		private final int burst = property(manager,
@@ -119,7 +121,7 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 		private boolean registered;
 		private boolean closed;
 
-		Track(AudioTrack track, Runnable lost) {
+		Track(AudioTrack track, Consumer<SoundPlayer.Loss> lost) {
 			this.track = track;
 			this.lost = lost;
 		}
@@ -129,6 +131,7 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 			if (manager.requestAudioFocus(this, AudioManager.STREAM_MUSIC,
 					AudioManager.AUDIOFOCUS_GAIN) !=
 					AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+				lost.accept(SoundPlayer.Loss.APP);
 				return false;
 			}
 			ContextCompat.registerReceiver(context, this, new IntentFilter(
@@ -191,7 +194,7 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 		// Headphones out.
 		@Override
 		public void onReceive(Context context, Intent intent) {
-			lost.run();
+			lost.accept(SoundPlayer.Loss.HEADPHONES);
 		}
 
 		@Override
@@ -199,7 +202,7 @@ public final class Loudspeaker implements SoundPlayer.Opener {
 			// Where others may play over it, Android makes it quieter.
 			if (change == AudioManager.AUDIOFOCUS_LOSS ||
 					change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-				lost.run();
+				lost.accept(SoundPlayer.Loss.APP);
 			}
 		}
 	}

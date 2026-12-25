@@ -71,6 +71,16 @@ place as the sheet opens (SheetPath). -->
 
 	<include layout="@layout/bar_state" />
 
+	<!-- Whether it is heard, for a shader with a sound. -->
+	<de.markusfisch.android.shadereditor.widget.SoundSign
+		android:id="@+id/bar_sound"
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content"
+		android:minWidth="@dimen/code_tile_width"
+		android:minHeight="@dimen/code_switch_height"
+		android:text="@string/passes_sound"
+		android:visibility="gone" />
+
 	<de.markusfisch.android.shadereditor.widget.BarSign
 		android:id="@+id/bar_shaders"
 		android:layout_width="wrap_content"

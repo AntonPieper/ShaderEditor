@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import de.markusfisch.android.shadereditor.project.CompiledSource;
 import de.markusfisch.android.shadereditor.project.FileKind;
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.Preparation;
 import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
@@ -67,8 +68,15 @@ public final class ShaderEngine {
 		}
 
 		// Called on any thread: the sound setAudible() let out is silent,
-		// as another app or the person took it, or the context is gone.
-		default void onSilenced() {
+		// as why says. After a lost context too, a host has to let it out
+		// again.
+		default void onSilenced(@NonNull SoundPlayer.Loss why) {
+		}
+
+		// Called on the GL thread for every build that starts to draw, once
+		// it is known, and when nothing draws any more, but not for a lost
+		// context: whether it has a sound that this device can make.
+		default void onSound(boolean has) {
 		}
 
 		// Called on the GL thread when a finger left a place for which the
@@ -415,10 +423,10 @@ public final class ShaderEngine {
 		sources.setOnChange(() -> changed(Change.TOLD));
 		sources.onPicture = this::requestRender;
 		sound = new EngineSound(host, inputs, SoundContext.Egl::new,
-				this::requestRender, () -> {
+				this::requestRender, why -> {
 			var listener = this.listener;
 			if (listener != null) {
-				listener.onSilenced();
+				listener.onSilenced(why);
 			}
 		});
 	}
@@ -942,6 +950,9 @@ public final class ShaderEngine {
 			sound.restart();
 			thumbnails.onFramesLost();
 		}
+		if (sound.takeOpened()) {
+			tellSound();
+		}
 		if (sound.takeFresh()) {
 			report(revision, diagnostics());
 		}
@@ -1397,6 +1408,8 @@ public final class ShaderEngine {
 		boolean drew = request == framed;
 		if (drew) {
 			device.finish();
+		} else if (shaders.current() == null && shaders.next() == null) {
+			tellSound();
 		}
 		var listener = this.listener;
 		if (listener != null) {
@@ -1489,6 +1502,7 @@ public final class ShaderEngine {
 		next.setOwnSound(sound);
 		sound.setRead(next.readsOwnSound());
 		sound.show(shown.shader().shader(), samePicture);
+		tellSound();
 		built = errors;
 		sources.takeWarned();
 		rate.start();
@@ -1641,6 +1655,16 @@ public final class ShaderEngine {
 		clearConfiguration();
 		showPasses(RunningPasses.NONE);
 		tellOrientation(null);
+		tellSound();
+	}
+
+	// GL thread.
+	private void tellSound() {
+		var listener = this.listener;
+		var runs = sound.runs();
+		if (listener != null && runs != null) {
+			listener.onSound(runs);
+		}
 	}
 
 	// GL thread.

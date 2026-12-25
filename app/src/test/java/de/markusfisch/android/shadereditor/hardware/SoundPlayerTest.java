@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.util.Consumer;
 
 import org.junit.Test;
 
@@ -16,6 +17,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import de.markusfisch.android.shadereditor.hardware.SoundPlayer.Loss;
 
 // Samples in, samples out. The test is the maker and the loudspeaker
 // takes a block when the test says, so nothing waits for a time.
@@ -38,7 +41,7 @@ public class SoundPlayerTest {
 		volatile boolean free = true;
 		volatile boolean works = true;
 		volatile long played;
-		volatile Runnable lost;
+		volatile Consumer<Loss> lost;
 		// What happens while it opens.
 		volatile Runnable opening = () -> {
 		};
@@ -50,7 +53,7 @@ public class SoundPlayerTest {
 
 		@Nullable
 		@Override
-		public SoundPlayer.Speaker open(@NonNull Runnable lost) {
+		public SoundPlayer.Speaker open(@NonNull Consumer<Loss> lost) {
 			opened.incrementAndGet();
 			this.lost = lost;
 			opening.run();
@@ -110,8 +113,11 @@ public class SoundPlayerTest {
 
 	private final Fake speaker = new Fake();
 	private final Semaphore silenced = new Semaphore(0);
-	private final SoundPlayer player = new SoundPlayer(speaker,
-			silenced::release);
+	private volatile Loss why;
+	private final SoundPlayer player = new SoundPlayer(speaker, loss -> {
+		why = loss;
+		silenced.release();
+	});
 
 	private static float[] sine(long first) {
 		var pairs = new float[2 * BLOCK];
@@ -310,9 +316,10 @@ public class SoundPlayerTest {
 		start();
 		play(4);
 		make(2);
-		speaker.lost.run();
-		speaker.lost.run();
+		speaker.lost.accept(Loss.HEADPHONES);
+		speaker.lost.accept(Loss.APP);
 		silenced.acquireUninterruptibly();
+		assertEquals(Loss.HEADPHONES, why);
 		for (int i = 0; i < 4; ++i) {
 			speaker.step();
 		}
@@ -328,8 +335,22 @@ public class SoundPlayerTest {
 		speaker.free = false;
 		player.setAudible(true);
 		silenced.acquireUninterruptibly();
+		assertEquals(Loss.FAILED, why);
 		assertEquals(1, speaker.opened.get());
 		assertEquals(4800, player.heard(.1));
+	}
+
+	// The reason it gave stays: that it has no speaker then says less.
+	@Test
+	public void anotherAppThatKeepsTheSoundIsToldOnce() {
+		speaker.free = false;
+		speaker.opening = () -> speaker.lost.accept(Loss.APP);
+		player.setAudible(true);
+		speaker.refused.acquireUninterruptibly();
+		silenced.acquireUninterruptibly();
+		player.end();
+		assertEquals(Loss.APP, why);
+		assertFalse(silenced.tryAcquire());
 	}
 
 	@Test

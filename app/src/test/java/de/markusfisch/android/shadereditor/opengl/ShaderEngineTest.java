@@ -73,6 +73,7 @@ public class ShaderEngineTest {
 	private boolean full;
 	private final ShaderEngine engine = new ShaderEngine(new Host(), device);
 	private final List<ProjectDiagnostic> told = new ArrayList<>();
+	private final List<Boolean> sounds = new ArrayList<>();
 	private int contextObjects;
 	private long now = 5 * SECOND;
 	private boolean rests;
@@ -100,6 +101,11 @@ public class ShaderEngineTest {
 			@Override
 			public void onFramesPerSecond(int fps) {
 			}
+
+			@Override
+			public void onSound(boolean has) {
+				sounds.add(has);
+			}
 		});
 		engine.onContextCreated(3);
 		contextObjects = device.live.size();
@@ -118,6 +124,20 @@ public class ShaderEngineTest {
 		assertEquals(0f, ShaderEngine.soundSeconds(frame), 0f);
 		frame.speed = 2;
 		assertEquals(.2f, ShaderEngine.soundSeconds(frame), 1e-6f);
+	}
+
+	// Each build that draws, and one that leaves nothing to draw; not one
+	// that leaves the picture as it was, nor a lost context.
+	@Test
+	public void saysOfEachBuildWhetherItHasASound() {
+		run(TIME);
+		run(TIME);
+		assertEquals(List.of(false, false), sounds);
+		device.fail("createProgram", 1);
+		run(TOUCH);
+		assertEquals(2, sounds.size());
+		engine.onContextLost();
+		assertEquals(2, sounds.size());
 	}
 
 	@Test

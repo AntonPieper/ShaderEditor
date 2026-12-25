@@ -58,6 +58,7 @@ public final class BarFrame implements Frame {
 	private final CodeLayer code;
 	private final BarFoot foot;
 	private final FullScreen fullScreen;
+	private final SoundSwitch sound;
 	private final CodeSwitch codeSwitch;
 	// The same at the end of the row at the keyboard.
 	private final CodeSwitch keysSwitch;
@@ -150,6 +151,7 @@ public final class BarFrame implements Frame {
 		fullScreen = new FullScreen(activity, editorFragment, foot,
 				this::fullScreenChanged, () -> toggleAdjust.run());
 		foot.setFullScreen(fullScreen);
+		sound = new SoundSwitch(activity, shaderViewManager, fullScreen);
 		codeSwitch.setOnClickListener(v -> tapCode());
 		keysSwitch = activity.findViewById(R.id.tool_code_switch);
 		keysSwitch.setOnClickListener(v -> tapCode());
@@ -216,6 +218,11 @@ public final class BarFrame implements Frame {
 	@NonNull
 	ListHolder shaders() {
 		return shaders;
+	}
+
+	/** The screen goes out of sight, or is made again where it turns. */
+	void leave(boolean turns) {
+		sound.leave(turns);
 	}
 
 	/** Open the list of all shaders. */
@@ -288,6 +295,7 @@ public final class BarFrame implements Frame {
 	}
 
 	private void showSwitch() {
+		sound.update();
 		codeSwitch.setEnabled(fullScreen.isActive() || canFullScreen());
 		keysSwitch.setEnabled(codeSwitch.isEnabled());
 		extraKeysManager.picture().setWanted(canFullScreen() &&
