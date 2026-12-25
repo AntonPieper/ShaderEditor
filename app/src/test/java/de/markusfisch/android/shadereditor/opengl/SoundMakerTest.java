@@ -759,6 +759,30 @@ public class SoundMakerTest {
 		assertTrue(host.sensors.toString(), host.sensors.isEmpty());
 	}
 
+	// Heard or read by a pass: out of sight it holds no sensor and is
+	// silent; back, what a pass reads is made again.
+	@Test
+	public void outOfSightItHoldsNoSensorAndIsSilent() {
+		show("uniform float light;");
+		sound.setRead(true);
+		sound.setAudible(true);
+		until(5);
+		int before = host.registered.get();
+		sound.setHidden(true);
+		host.unregistered.acquireUninterruptibly();
+		assertTrue(host.sensors.toString(), host.sensors.isEmpty());
+		// Nor does a new build ask for one.
+		sound.setRead(true);
+		assertTrue(host.sensors.toString(), host.sensors.isEmpty());
+		host.registrations.drainPermits();
+		host.take.release(100);
+		sound.setHidden(false);
+		host.registrations.acquireUninterruptibly();
+		assertEquals(before + 1, host.registered.get());
+		// Nothing took the sound: a Loss would end it over a turn.
+		assertEquals(0, silenced.availablePermits());
+	}
+
 	// It fades out with what was made: nothing is drawn after its sensor
 	// is gone, so none is registered again.
 	@Test

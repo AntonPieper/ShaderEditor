@@ -603,7 +603,10 @@ final class CodeViewSourceEditor {
 	/** Replace the selection by text. */
 	private void insert(@NonNull CharSequence text) {
 		Document.Selection selection = document.selection();
-		document.replace(selection.start(), selection.end(), Text.of(text));
+		int start = selection.start();
+		int end = selection.end();
+		document.replace(start, end,
+				document.incoming(start, end, Text.of(text)));
 		view.bringCaretIntoView();
 	}
 

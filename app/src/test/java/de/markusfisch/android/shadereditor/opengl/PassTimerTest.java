@@ -473,13 +473,13 @@ public class PassTimerTest {
 		assertRefused();
 		gpu.disjoint = false;
 		frames(2);
-		engine.onContextLost();
+		engine.onHidden();
 		gpu.queries.clear();
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);
 		frames(71);
 		assertCosts(5, 2);
-		engine.onContextLost();
+		engine.onHidden();
 		gpu.queries.clear();
 		engine.onContextCreated(3);
 		engine.onSurfaceChanged(8, 4);

@@ -200,8 +200,7 @@ public final class EditCommands {
 	}
 
 	public void enter() {
-		document.breaks();
-		if (document.makeRoom(Text.of("\n"))) {
+		if (document.entered() || document.makeRoom(Text.of("\n"))) {
 			return;
 		}
 		Selection selection = document.selection();

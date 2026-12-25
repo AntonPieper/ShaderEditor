@@ -36,9 +36,11 @@ import java.util.concurrent.CountDownLatch;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.editor.Document;
+import de.markusfisch.android.shadereditor.editor.EditCommands;
 import de.markusfisch.android.shadereditor.editor.LineMarks;
 import de.markusfisch.android.shadereditor.editor.LineStyles;
 import de.markusfisch.android.shadereditor.editor.Text;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.syntax.DocEdit;
 import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 
@@ -55,6 +57,7 @@ public class WrittenDocsTest {
 	private FrameLayout content;
 	private Document document;
 	private CodeView view;
+	private LineMarks marks;
 	// What the key at the keyboard was told last.
 	private String key = "";
 
@@ -83,8 +86,9 @@ public class WrittenDocsTest {
 		activity.setContentView(content);
 		view.setRendersDocs(true);
 		view.setWritesDocs(true);
+		marks = new LineMarks(document);
 		view.setDocument(document, new LineStyles(document,
-				GlslSyntax.INSTANCE, LineStyles.BUDGET), new LineMarks(document));
+				GlslSyntax.INSTANCE, LineStyles.BUDGET), marks);
 		view.setOnComment((in, bare) -> key = !in ? "" : bare ? "lines" : "set");
 	}
 
@@ -315,26 +319,160 @@ public class WrittenDocsTest {
 	}
 
 	@Test
-	public void aBreakShowsTheLines() {
-		write(SHORT);
-		put("Am Finger");
+	public void enterAndBackspaceInParagraphs() {
+		write("/// eins zwei\n");
+		put("eins");
 		key(KeyEvent.KEYCODE_ENTER);
+		isAt("/// eins\n///\n/// |zwei\n");
+		key(KeyEvent.KEYCODE_DEL);
+		isAt("/// eins\n/// |zwei\n");
+		key(KeyEvent.KEYCODE_DEL);
+		isAt("/// eins|zwei\n");
+		put("zwei");
+		keyboard().commitText("\n", 1);
+		isAt("/// einszwei\n///\n/// |\n");
+		type(keyboard(), "Neu");
+		isAt("/// einszwei\n///\n/// Neu|\n");
+	}
+
+	@Test
+	public void enterOnAnEmptyLastParagraphGoesToTheCode() {
+		write("/// eins\n");
+		put("eins");
+		key(KeyEvent.KEYCODE_ENTER);
+		key(KeyEvent.KEYCODE_ENTER);
+		isAt("/// eins\n|");
+		assertFalse(view.docs().isWriting());
+		key(KeyEvent.KEYCODE_DEL);
+		isAt("/// eins|\n");
+	}
+
+	@Test
+	public void enterInAListAndOutOfIt() {
+		write(LIST);
+		put("zwei");
+		key(KeyEvent.KEYCODE_ENTER);
+		isAt(LIST + "/// - |\n");
+		type(keyboard(), "drei");
+		isAt(LIST + "/// - drei|\n");
+		key(KeyEvent.KEYCODE_ENTER);
+		key(KeyEvent.KEYCODE_ENTER);
+		isAt(LIST + "/// - drei\n///\n/// |\n");
+		key(KeyEvent.KEYCODE_ENTER);
+		isAt(LIST + "/// - drei\n|");
+		put("- zwei\n/// - ");
+		key(KeyEvent.KEYCODE_DEL);
+		isAt(LIST + "/// |drei\n");
+	}
+
+	@Test
+	public void anEmptyCommentGoes() {
+		write("/// ab\n");
+		put("ab");
+		key(KeyEvent.KEYCODE_DEL);
+		key(KeyEvent.KEYCODE_DEL);
+		isAt("/// |\n");
+		key(KeyEvent.KEYCODE_DEL);
+		isAt("|");
+	}
+
+	@Test
+	public void slashesAboveAFunctionBeginOne() {
+		write("\n");
+		document.select(HEAD.length(), HEAD.length());
+		InputConnection keyboard = keyboard();
+		for (int i = 0; i < 3; ++i) {
+			keyboard.commitText("/", 1);
+		}
+		isAt("/// |\n");
+		assertTrue(isHidden(2));
+		frame();
+		type(keyboard(), " Ein Kreis");
+		isAt("/// Ein Kreis|\n");
+		settle();
+		assertTrue(isHidden(2));
+	}
+
+	@Test
+	public void aBlockJustTypedShowsItsLinesUntilTheCaretHasLeft() {
+		write("\n");
+		document.select(HEAD.length(), HEAD.length());
+		type(keyboard(), "/** eins *");
+		keyboard().commitText("/", 1);
+		settle();
+		isAt("/** eins */|\n");
 		assertFalse(isHidden(2));
-		is(SHORT.replace("Finger und", "Finger\n/// und"));
-		write(SHORT);
-		put("Am Finger");
-		keyboard().commitText("a\nb", 1);
+		assertEquals("lines", key);
+		put("return ");
+		settle();
+		assertTrue(isHidden(2));
+	}
+
+	@Test
+	public void aFourthSlashIsNoComment() {
+		write("\n");
+		document.select(HEAD.length(), HEAD.length());
+		for (int i = 0; i < 6; ++i) {
+			keyboard().commitText("/", 1);
+		}
+		isAt("//////|\n");
 		assertFalse(isHidden(2));
 	}
 
 	@Test
-	public void erasingAMarkShowsTheLinesAndErasesNothing() {
-		write(SHORT);
-		put("/// ");
-		assertTrue(isHidden(2));
+	public void aLongLineIsBrokenOnceAWordIsWhole() {
+		write("/// Ein Kreis mit weichem\n/// Rand\n");
+		put("weichem");
+		InputConnection keyboard = keyboard();
+		type(keyboard, " Saum und noch vielen Worten");
+		String[] lines = text().split("\n");
+		assertEquals("/// Ein Kreis mit weichem Saum und noch", lines[2]);
+		assertEquals("/// vielen Worten", lines[3]);
+		assertEquals("/// Rand", lines[4]);
+		assertEquals(text().indexOf("Worten") + 6,
+				document.selection().head());
+	}
+
+	@Test
+	public void theLastWordOfALineLeavesNoGap() {
+		write("/// eins\n/// z\n/// drei\n");
+		put("/// z");
 		key(KeyEvent.KEYCODE_DEL);
-		assertFalse(isHidden(2));
-		is(SHORT);
+		isAt("/// eins |\n/// drei\n");
+	}
+
+	@Test
+	public void aSelectionInsideIsOfWordsAndCopiesThem() {
+		write(SHORT);
+		int from = text().indexOf("Der");
+		int to = text().indexOf("Rand") + 4;
+		document.select(from, to);
+		frame();
+		assertTrue(isHidden(2));
+		assertEquals("Der Rand", view.docs().copied(from, to));
+		key(KeyEvent.KEYCODE_DEL);
+		is(SHORT.replace("Der\n/// Rand", ""));
+	}
+
+	@Test
+	public void linesPastedStayInTheComment() {
+		write("/// eins\n");
+		put("eins");
+		keyboard().commitText("\nzwei\n/// drei */", 1);
+		is("/// eins\n/// zwei\n/// drei */\n");
+	}
+
+	@Test
+	public void theKeyboardIsAskedForProseInItAlone() {
+		write(SHORT);
+		put("Finger");
+		EditorInfo info = new EditorInfo();
+		view.onCreateInputConnection(info);
+		assertTrue((info.inputType &
+				android.text.InputType.TYPE_TEXT_FLAG_AUTO_CORRECT) != 0);
+		put("return ");
+		view.onCreateInputConnection(info);
+		assertEquals(view.inputType(), info.inputType);
 	}
 
 	@Test
@@ -485,9 +623,10 @@ public class WrittenDocsTest {
 		assertEquals("", key);
 		write("/** Text */\n");
 		put("Text");
-		// What ends it early leaves code behind it.
+		// Its end is not written in it.
 		keyboard().commitText("*/", 1);
-		assertFalse(isHidden(2));
+		is("/** Text* / */\n");
+		assertTrue(isHidden(2));
 	}
 
 	@Test
@@ -533,7 +672,7 @@ public class WrittenDocsTest {
 		int last = start(5);
 		document.select(last, last + 3);
 		keyboard().commitText("x", 1);
-		is("/// a\n///\n/// b\n///x\n");
+		is("/// a\n///\n/// b\n/// x\n");
 	}
 
 	@Test
@@ -589,6 +728,306 @@ public class WrittenDocsTest {
 		assertEquals(text.indexOf("mnop"), document.selection().head());
 		key(KeyEvent.KEYCODE_DPAD_UP);
 		assertEquals(10, document.selection().head());
+	}
+
+	@Test
+	public void whatUndoBringsBackIsSetAtOnce() {
+		for (String comment : new String[]{"/** kurz */\n", "/// eins\n",
+				"/**\n * eins\n *\n * zwei\n */\n"}) {
+			write(comment);
+			document.select(HEAD.length(), text().indexOf(CODE));
+			key(KeyEvent.KEYCODE_DEL);
+			if (document.text().length() > HEAD.length() + CODE.length()) {
+				// The first asked for all of it.
+				key(KeyEvent.KEYCODE_DEL);
+			}
+			is("");
+			settle();
+			document.undo();
+			assertTrue(comment, isHidden(2));
+			is(comment);
+			document.redo();
+			assertFalse(comment, isHidden(2));
+			is("");
+			document.undo();
+			assertTrue(comment, isHidden(2));
+		}
+	}
+
+	@Test
+	public void aCommentPastedIntoCodeIsSetAtOnce() {
+		write("");
+		document.select(HEAD.length(), HEAD.length());
+		keyboard().commitText(SHORT, 1);
+		is(SHORT);
+		assertTrue(isHidden(2));
+		assertFalse(view.docs().isWriting());
+		document.undo();
+		is("");
+		document.redo();
+		assertTrue(isHidden(2));
+	}
+
+	@Test
+	public void aCopyThatReachesIntoTheCodeIsTheTextOfTheFile() {
+		write(SHORT);
+		int from = text().indexOf("Finger");
+		assertEquals(null, view.docs().copied(from, text().indexOf("vec2")));
+		assertEquals(null, view.docs().copied(HEAD.length() - 2, from));
+	}
+
+	@Test
+	public void undoTakesABreakItMadeBackWithTheWords() {
+		String comment = "/// Ein Kreis mit weichem\n/// Rand\n";
+		write(comment);
+		put("weichem");
+		type(keyboard(), " Saum und noch vielen Worten");
+		String after = text();
+		document.undo();
+		isAt(comment.replace("weichem", "weichem|"));
+		assertFalse(document.canUndo());
+		document.redo();
+		assertEquals(after, text());
+		assertTrue(isHidden(2));
+	}
+
+	@Test
+	public void aLineBreaksOnlyBehindAComposedWord() {
+		write("/// Ein Kreis mit weichem Saum um ihn\n");
+		put("um ihn");
+		InputConnection keyboard = keyboard();
+		keyboard.commitText(" ", 1);
+		for (String word : new String[]{"her", "herumge", "herumgelegt"}) {
+			keyboard.setComposingText(word, 1);
+			is("/// Ein Kreis mit weichem Saum um ihn " + word + "\n");
+		}
+		keyboard.commitText("herumgelegt", 1);
+		keyboard.commitText(" ", 1);
+		isAt("/// Ein Kreis mit weichem Saum um ihn\n/// herumgelegt |\n");
+	}
+
+	@Test
+	public void sentencesBeginWithCapitalsAndCodeDoesNot() {
+		write("/// Eins. zwei\n/// - c\n");
+		int sentences = android.text.TextUtils.CAP_MODE_SENTENCES;
+		put("Eins. ");
+		assertEquals(sentences, keyboard().getCursorCapsMode(sentences));
+		put("zwei");
+		assertEquals(0, keyboard().getCursorCapsMode(sentences));
+		put("/// - ");
+		assertTrue(keyboard().getCursorCapsMode(sentences) != 0);
+		put("return ");
+		assertEquals(0, keyboard().getCursorCapsMode(sentences));
+	}
+
+	@Test
+	public void oneThatGrowsTooLongShowsItsLines() {
+		String line = "/// " + "wort ".repeat(14).trim() + "\n";
+		write(line.repeat(DocEdit.LONGEST / line.length()));
+		put("/// wort");
+		assertTrue(view.docs().isWriting());
+		keyboard().commitText(" noch eins".repeat(10), 1);
+		assertFalse(isHidden(2));
+		document.undo();
+		assertTrue(isHidden(2));
+	}
+
+	@Test
+	public void slashesInAnotherCommentBeginNone() {
+		write("/* a\n\n*/\n");
+		int at = text().indexOf("\n\n*/") + 1;
+		document.select(at, at);
+		for (int i = 0; i < 3; ++i) {
+			keyboard().commitText("/", 1);
+		}
+		is("/* a\n///\n*/\n");
+		assertFalse(isHidden(3));
+	}
+
+	@Test
+	public void enterInAParametersTextGoesOnWithIt() {
+		String params = "/// Text\n/// @param p der Punkt\n" +
+				"/// @param center die Mitte\n";
+		write(params);
+		put("die");
+		key(KeyEvent.KEYCODE_ENTER);
+		assertTrue(isHidden(2));
+		is(params.replace("die ", "die\n///\n/// "));
+	}
+
+	@Test
+	public void whatIsNotBroughtAmongItsWordsStaysAsItIs() {
+		// From a page into the code, and the whole page.
+		String pasted = "/// neu\nfloat a;\nfloat b;\nfloat ";
+		write("/// eins\n");
+		document.select(HEAD.length() + 6, text().indexOf("return"));
+		document.select(HEAD.length(), text().indexOf("return"));
+		keyboard().commitText(pasted, 1);
+		assertEquals(HEAD + pasted + CODE.substring(CODE.indexOf("return")),
+				text());
+		write("/// eins\n");
+		document.select(HEAD.length(), HEAD.length() + 8);
+		keyboard().commitText("float a;\nfloat b;", 1);
+		is("float a;\nfloat b;\n");
+		// Tools write what they write.
+		write("\t/// eins\n\t/// zwei\n");
+		put("zw");
+		new EditCommands(document).unindent();
+		is("\t/// eins\n/// zwei\n");
+		put("zw");
+		document.select(HEAD.length() + 6, document.selection().head());
+		new EditCommands(document).indent();
+		is("\t\t/// eins\n\t/// zwei\n");
+		write("/// eins\n");
+		put("ei");
+		document.replace(HEAD.length(), HEAD.length(),
+				Text.of("uniform float time;\n"));
+		is("uniform float time;\n/// eins\n");
+	}
+
+	@Test
+	public void aBlockOnlyBegunTakesNoCodeIn() {
+		show(HEAD + "\nfloat a;\n\n/** eins */\n" + CODE);
+		view.requestFocus();
+		document.select(HEAD.length(), HEAD.length());
+		type(keyboard(), "/**");
+		key(KeyEvent.KEYCODE_ENTER);
+		assertFalse(isHidden(2));
+		assertFalse(isHidden(3));
+		type(keyboard(), "neu *");
+		keyboard().commitText("/", 1);
+		assertTrue(text(), text().contains("neu */\nfloat a;"));
+	}
+
+	@Test
+	public void aSignThatIsComposedIsLookedAtOnceItIsWhole() {
+		for (String[] row : new String[][]{
+				{"/** Text*| */\n", "/", "/** Text* / */\n"},
+				{"/// Text|\n", "\\", "/// Text\\ \n"}}) {
+			write(row[0].replace("|", ""));
+			put("Text" + (row[1].equals("/") ? "*" : ""));
+			InputConnection keyboard = keyboard();
+			keyboard.setComposingText(row[1], 1);
+			keyboard.finishComposingText();
+			is(row[2]);
+			document.undo();
+			is(row[0].replace("|", ""));
+		}
+		write("/// Text \n");
+		put("Text ");
+		InputConnection keyboard = keyboard();
+		for (String s : new String[]{"a", "a\\", "a\\b", "a\\bc"}) {
+			keyboard.setComposingText(s, 1);
+			is("/// Text " + s + "\n");
+		}
+		write("/** Text */\n");
+		put("Text");
+		keyboard = keyboard();
+		keyboard.setComposingText("*", 1);
+		keyboard.setComposingText("*/", 1);
+		keyboard.commitText("*/", 1);
+		is("/** Text* / */\n");
+	}
+
+	@Test
+	public void deleteAboveAPageAtTheStartStepsIn() {
+		show("/// eins\nfloat a;\n");
+		view.requestFocus();
+		document.select(0, 0);
+		key(KeyEvent.KEYCODE_FORWARD_DEL);
+		assertEquals("/// eins\nfloat a;\n", text());
+		assertEquals(4, document.selection().head());
+		assertTrue(view.docs().isWriting());
+	}
+
+	@Test
+	public void aSignStillComposedIsLookedAtWhereTheCaretGoesOrTheViewCloses() {
+		for (String[] row : new String[][]{
+				{"/** Text| */\n", "*/", "/** Text* / */\n"},
+				{"/// Text|\n", "\\", "/// Text\\ \n"}}) {
+			for (int how = 0; how < 12; ++how) {
+				write(row[0].replace("|", ""));
+				put("Text");
+				InputConnection keyboard = keyboard();
+				keyboard.setComposingText(row[1], 1);
+				Document edited = document;
+				if (how > 6) {
+					// The pages are read once more meanwhile.
+					layout(500, 800);
+					settle();
+				}
+				if (how % 7 == 0) {
+					put("return ");
+				} else if (how % 7 == 1) {
+					put("Te");
+				} else if (how % 7 == 2) {
+					content.removeView(view);
+				} else if (how % 7 == 3) {
+					view.toggleCommentLines();
+				} else if (how % 7 == 4) {
+					document.select(HEAD.length() + 5,
+							text().indexOf("return"));
+				} else if (how % 7 == 5) {
+					// Of a build, while the keyboard still composes.
+					marks.set(document.revision(), List.of(
+							new ProjectDiagnostic(ProjectDiagnostic.Severity
+									.ERROR, "no", null, 3, "")));
+					view.marksChanged();
+				} else {
+					Document next = new Document(Text.of("float x;"));
+					view.setDocument(next, new LineStyles(next,
+							GlslSyntax.INSTANCE, LineStyles.BUDGET), null);
+				}
+				keyboard.finishComposingText();
+				assertEquals("how " + how, HEAD + row[2] + CODE,
+						edited.text().toString());
+				edited.undo();
+				assertEquals("how " + how, HEAD + row[0].replace("|", "") +
+						CODE, edited.text().toString());
+			}
+		}
+	}
+
+	@Test
+	public void theOtherPagesFitANewWidthWhileASignIsComposed() {
+		write("/** Text */\n" + CODE + "/// zwei\n");
+		int other = text().indexOf("/// zwei");
+		int line = document.text().lineOf(other);
+		put("Text");
+		keyboard().setComposingText("*/", 1);
+		int before = RenderedDocs.page(view.docs().hiding(line)).width();
+		layout(500, 800);
+		settle();
+		assertTrue(view.pageWidth(document) != before);
+		assertEquals(view.pageWidth(document),
+				RenderedDocs.page(view.docs().hiding(line)).width());
+	}
+
+	@Test
+	public void aCommentThatIsGoneWhenABatchEndsIsLeftAlone() {
+		write("/** Text */\n");
+		put("Text");
+		InputConnection keyboard = keyboard();
+		keyboard.setComposingText("*/", 1);
+		keyboard.beginBatchEdit();
+		view.toggleCommentLines();
+		document.replace(0, text().length(), Text.of("float a;"));
+		keyboard.endBatchEdit();
+		assertEquals("float a;", text());
+	}
+
+	@Test
+	public void wordsDraggedInACommentTakeNoMarksAlong() {
+		String comment = "/**\n * eins zwei\n * drei vier\n *\n" +
+				" * Ende hier\n */\n";
+		write(comment);
+		int from = text().indexOf("zwei");
+		int to = text().indexOf(" vier");
+		view.drop(from, to, text().indexOf(" hier"));
+		is("/**\n * eins  vier\n *\n * Endezwei drei hier\n */\n");
+		assertTrue(isHidden(2));
+		document.undo();
+		is(comment);
 	}
 
 	// A caret shown at any place is found there again by its x and row, and
@@ -647,6 +1086,20 @@ public class WrittenDocsTest {
 
 	// Taps, keys and Undo anywhere: the code stays byte for byte, a page is
 	// of one comment, and Undo leads back to where all began.
+	private static final String[] PASTED = {"b\nc", "\n", "*/ b\n*/ c",
+			"/// b\n///\n/// c\n", "- b\n- c", "b \\\nc\\",
+			"```\nb\n```", "wort ".repeat(20) + "\n\nc"};
+
+	private static String letters(String s) {
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < s.length(); ++i) {
+			if (Character.isLetter(s.charAt(i))) {
+				sb.append(s.charAt(i));
+			}
+		}
+		return sb.toString();
+	}
+
 	@Test
 	public void nothingTypedReachesTheCode() {
 		String[] comments = {SHORT, LIST, "/// # Titel\n/// a `b c` d\n",
@@ -657,7 +1110,8 @@ public class WrittenDocsTest {
 				"/// a\n///\n///\n///\n/// b\n",
 				"/// \u05e9\u05dc\u05d5\u05dd \ud83d\ude00\tb\n"};
 		String[] keys = {"a", " ", "b", "*", "`", "-", "@", "#", "1", ".",
-				"wort ", " glide", "\u00fc", "\ud83d\ude00", "\u05d0", "\t"};
+				"wort ", " glide", "\u00fc", "\ud83d\ude00", "\u05d0", "\t",
+				"/", "\\"};
 		for (int seed = 0; seed < 27; ++seed) {
 			Random random = new Random(seed);
 			write(comments[seed % comments.length]);
@@ -666,10 +1120,20 @@ public class WrittenDocsTest {
 			document.select(HEAD.length() + 4, HEAD.length() + 4);
 			InputConnection keyboard = keyboard();
 			for (int i = 0; i < 40 && view.docs().isWriting(); ++i) {
-				int what = random.nextInt(11);
+				int what = random.nextInt(14);
 				did.append(' ').append(what);
+				String was = letters(text());
 				if (what < 4) {
-					keyboard.commitText(keys[random.nextInt(keys.length)], 1);
+					String typed = keys[random.nextInt(keys.length)];
+					if (random.nextBoolean()) {
+						keyboard.setComposingText(typed, 1);
+						keyboard.finishComposingText();
+					} else {
+						keyboard.commitText(typed, 1);
+					}
+					assertEquals(did + "\n" + text(),
+							was.length() + letters(typed).length(),
+							letters(text()).length());
 				} else if (what < 6) {
 					keyboard.deleteSurroundingText(1 + random.nextInt(3), 0);
 				} else if (what == 6) {
@@ -681,6 +1145,17 @@ public class WrittenDocsTest {
 							page().height()));
 				} else if (what == 9) {
 					document.undo();
+				} else if (what == 10) {
+					document.redo();
+				} else if (what == 11) {
+					key(KeyEvent.KEYCODE_ENTER);
+					assertEquals(did.toString(), was, letters(text()));
+				} else if (what == 12) {
+					String pasted = PASTED[random.nextInt(PASTED.length)];
+					keyboard.commitText(pasted, 1);
+					assertEquals(did + "\n" + text(),
+							was.length() + letters(pasted).length(),
+							letters(text()).length());
 				} else {
 					key(KeyEvent.KEYCODE_DPAD_UP + random.nextInt(2));
 				}
