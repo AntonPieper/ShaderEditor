@@ -55,6 +55,10 @@ public class KeptFocusLayout extends GridLayoutManager {
 	 * goes before it.
 	 */
 	public void follow(@NonNull View row) {
+		if (!list.hasPendingAdapterUpdates()) {
+			// Nothing was told: it stands where it did.
+			return;
+		}
 		int at = positionOf(list.getChildItemId(row));
 		if (at != RecyclerView.NO_POSITION && !restoring) {
 			scrollToPositionWithOffset(at,

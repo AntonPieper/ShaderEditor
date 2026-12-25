@@ -36,6 +36,11 @@ public record Item(String heading, int count, boolean ordered, Row row,
 				tap, link);
 	}
 
+	/** The same without its pictures: whether two differ in more. */
+	public Item unpictured() {
+		return row == null ? this : with(row.unpictured());
+	}
+
 	/**
 	 * The position of the selected row to show, or -1: the file in the
 	 * editor, else a folder that holds it. A folder tile of Explore's
