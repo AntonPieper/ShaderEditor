@@ -52,22 +52,19 @@ public final class OpenShader implements SheetContent.Subject {
 	private final Projects projects;
 	private final ShaderViewManager shaderViewManager;
 	private final Runnable showPasses;
-	private final Runnable showAll;
 	private final Actions actions;
 
 	OpenShader(@NonNull AppCompatActivity activity,
 			@NonNull LibraryScreen screen, @NonNull NavigationDrawer drawer,
 			@NonNull Projects projects,
 			@NonNull ShaderViewManager shaderViewManager,
-			@NonNull Runnable showPasses, @NonNull Runnable showAll,
-			@NonNull Actions actions) {
+			@NonNull Runnable showPasses, @NonNull Actions actions) {
 		this.activity = activity;
 		this.screen = screen;
 		this.drawer = drawer;
 		this.projects = projects;
 		this.shaderViewManager = shaderViewManager;
 		this.showPasses = showPasses;
-		this.showAll = showAll;
 		this.actions = actions;
 	}
 
@@ -304,6 +301,6 @@ public final class OpenShader implements SheetContent.Subject {
 
 	@Override
 	public void showAll() {
-		showAll.run();
+		actions.overCode(drawer::showAll);
 	}
 }

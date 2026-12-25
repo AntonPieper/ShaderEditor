@@ -537,6 +537,7 @@ public class NavigationDrawer implements ShaderList {
 			others.opening();
 			unlisted = true;
 		}
+		browser.arrived();
 	}
 
 	/** It comes into sight, and what it shows is made and read. */
@@ -552,19 +553,21 @@ public class NavigationDrawer implements ShaderList {
 			browser.folder().keep(browser.level());
 		}
 		reread();
-		browser.arrived();
 		loadRecent();
 	}
 
-	/**
-	 * The file in the editor comes into sight, once, and faces let go when
-	 * the list went are asked for again. Not under a finger: both move or
-	 * make its rows anew.
-	 */
+	/** The file in the editor comes into sight, once. Not under a finger. */
 	void showSelected() {
 		if (aligned.scrolls()) {
 			browser.scrollToSelected();
 		}
+	}
+
+	/**
+	 * Faces let go when the list went are asked for again. Not under a
+	 * finger: it makes the rows anew.
+	 */
+	void bindAnew() {
 		RecyclerView.Adapter<?> rows = browser.list().getAdapter();
 		if (rows != null) {
 			rows.notifyDataSetChanged();
@@ -1084,7 +1087,9 @@ public class NavigationDrawer implements ShaderList {
 			public void onListed(@NonNull NavigationAdapter adapter,
 					@NonNull Level level, @NonNull Listing listing) {
 				panel.show(listing);
-				List<Item> items = Item.of(listing, level, browser.mounts(),
+				List<Item> items = Item.of(panel.hasRecent() &&
+						browser.isTop() ? listing.withoutRecent() : listing,
+						level, browser.mounts(),
 						listed(open), listed(running), used);
 				adapter.setItems(items, true, listing.notice());
 				restoreReadme();
@@ -2631,6 +2636,14 @@ public class NavigationDrawer implements ShaderList {
 		} catch (ActivityNotFoundException e) {
 			tell(activity.getString(R.string.about_no_browser));
 		}
+	}
+
+	/** Shows all shaders: where Last opened stands above them, by that. */
+	void showAll() {
+		if (panel.hasRecent() && libraryKey != null) {
+			browser.go(Level.root(libraryKey).enter(Level.ALL));
+		}
+		panel.open();
 	}
 
 	/** Shows the folder the file at path of key lies in. */
