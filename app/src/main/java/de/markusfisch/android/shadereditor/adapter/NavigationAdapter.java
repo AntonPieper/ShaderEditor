@@ -69,6 +69,7 @@ import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
 import de.markusfisch.android.shadereditor.navigation.Tiles;
 import de.markusfisch.android.shadereditor.project.Naming;
+import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.widget.FileNameView;
 import de.markusfisch.android.shadereditor.widget.FixedPicture;
 import de.markusfisch.android.shadereditor.widget.HeldPictures;
@@ -151,6 +152,8 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	@Nullable
 	private Images images;
 	private final LruCache<Decoded, Bitmap> bitmaps;
+	// Those that were read and are no picture, as one cut short.
+	private final Set<Shot> lost = new HashSet<>();
 	private final Handler handler = new Handler(Looper.getMainLooper());
 	// The pictures each row waits for; two rows may wait for the same.
 	private final Map<RowHolder, List<Decoded>> wanted = new ConcurrentHashMap<>();
@@ -190,7 +193,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 	}
 
 	/** A picture and how it is decoded: as kept for a tile, else small. */
-	public record Decoded(@NonNull byte[] png, boolean tile) {
+	public record Decoded(@NonNull Shot shot, boolean tile) {
 	}
 
 	/**
@@ -687,8 +690,16 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		return false;
 	}
 
-	private void decoded(@NonNull Decoded picture, @NonNull Bitmap bitmap) {
-		bitmaps.put(picture, bitmap);
+	private boolean isLost(@NonNull Row.Picture picture) {
+		return picture.shot() != null && lost.contains(picture.shot());
+	}
+
+	private void decoded(@NonNull Decoded picture, @Nullable Bitmap bitmap) {
+		if (bitmap != null) {
+			bitmaps.put(picture, bitmap);
+		} else {
+			lost.add(picture.shot());
+		}
 		for (Map.Entry<RowHolder, List<Decoded>> waits : wanted.entrySet()) {
 			if (waits.getValue().contains(picture)) {
 				RowHolder row = waits.getKey();
@@ -1246,7 +1257,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		private void bindRow(@NonNull Item item, @NonNull Row row) {
 			// Two lines or a 40 dp tile: a picture or an empty frame.
 			Row.Picture face = row.picture();
-			boolean tile = face.png() != null || face.inside() != null ||
+			boolean tile = face.shot() != null || face.inside() != null ||
 					face.resource() != 0 || face.own() || face.frame();
 			itemView.setMinimumHeight(itemView.getResources()
 					.getDimensionPixelSize(row.detail() == null && !tile
@@ -1384,13 +1395,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 
 		private void bindPicture(@NonNull Item item,
 				@NonNull Row.Picture picture) {
-			byte[] png = picture.png();
-			Decoded decoded = png != null
-					? new Decoded(png, place != null)
+			Shot shot = picture.shot();
+			Decoded decoded = shot != null
+					? new Decoded(shot, place != null)
 					: null;
 			Bitmap bitmap = decoded != null ? bitmaps.get(decoded) : null;
 			List<Decoded> missing = new ArrayList<>();
-			if (decoded != null && bitmap == null) {
+			boolean none = bitmap == null && isLost(picture);
+			if (decoded != null && bitmap == null && !none) {
 				missing.add(decoded);
 			}
 			List<Bitmap> held = held(item, picture, missing);
@@ -1412,7 +1424,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 			this.picture.setContentDescription(spoken);
 			// Whether it is drawn as a sign, with no picture to show.
-			boolean isIcon = held.isEmpty() && png == null && bitmap == null &&
+			boolean isIcon = held.isEmpty() && shot == null && bitmap == null &&
 					picture.resource() == 0;
 			markFolder(picture, row.kind() == Row.Kind.FOLDER && !isIcon,
 					!held.isEmpty() || !isFolder(row));
@@ -1424,7 +1436,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						itemView.getResources(), held));
 				return;
 			}
-			if (picture.frame() && bitmap == null) {
+			if (none || picture.frame() && bitmap == null) {
 				// The empty place of a shader's picture: nothing in it.
 				this.picture.setBackgroundResource(
 						R.drawable.picture_empty_frame);
@@ -1516,11 +1528,11 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 						images != null) {
 					ask(file);
 				}
-				if (bitmap == null && file.picture().png() != null) {
-					Decoded decoded = new Decoded(file.picture().png(),
+				if (bitmap == null && file.picture().shot() != null) {
+					Decoded decoded = new Decoded(file.picture().shot(),
 							false);
 					bitmap = bitmaps.get(decoded);
-					if (bitmap == null) {
+					if (bitmap == null && !isLost(file.picture())) {
 						missing.add(decoded);
 					}
 				}
@@ -1562,8 +1574,9 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 		// How far a shader came, said after its name and line, as the
 		// state of the running one is: never in front of its name.
 		@Nullable
-		private String state(@NonNull Row.Picture.Spoken spoken) {
-			int id = switch (spoken) {
+		private String state(@NonNull Row.Picture picture) {
+			int id = switch (picture.spoken()) {
+				case SHADER -> isLost(picture) ? R.string.nav_state_not_run : 0;
 				case SHADER_NOT_RUN -> R.string.nav_state_not_run;
 				case SHADER_FAILED -> R.string.nav_state_failed;
 				default -> 0;
@@ -1596,7 +1609,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					? Build.VERSION.SDK_INT < Build.VERSION_CODES.R
 							? openState(row)
 							: null
-					: state(row.picture().spoken());
+					: state(row.picture());
 			if (state != null) {
 				said.add(state);
 			}
@@ -1635,8 +1648,7 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 							: R.string.a11y_collapsed);
 		}
 
-		// Off the main thread, unless the row is gone by then. What is no
-		// picture stays an empty place.
+		// Off the main thread, unless the row is gone by then.
 		private void decode(@NonNull List<Decoded> pictures) {
 			List<Decoded> asked = new ArrayList<>();
 			for (Decoded picture : pictures) {
@@ -1656,12 +1668,14 @@ public class NavigationAdapter extends RecyclerView.Adapter<RecyclerView.ViewHol
 					: itemView.getResources().getDimensionPixelSize(
 							R.dimen.se_thumbnail);
 			DECODER.execute(() -> {
-				Bitmap bitmap = isWanted(picture)
-						? PictureSize.decode(picture.png(), width)
-						: null;
-				if (bitmap != null) {
-					handler.post(() -> decoded(picture, bitmap));
+				if (!isWanted(picture)) {
+					return;
 				}
+				byte[] png = picture.shot().read();
+				Bitmap bitmap = png != null
+						? PictureSize.decode(png, width)
+						: null;
+				handler.post(() -> decoded(picture, bitmap));
 			});
 		}
 

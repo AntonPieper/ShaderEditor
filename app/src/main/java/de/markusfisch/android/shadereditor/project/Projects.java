@@ -1042,11 +1042,25 @@ public final class Projects {
 
 	/** A shader opened before, with its folder's name and kind. */
 	public record Seen(String id, ProjectPath path, long opened,
-			long order, Kind kind, String name, byte[] png) {
+			long order, Kind kind, String name, Shot shot) {
+		/** Its picture where lastOpened was asked to read it, or null. */
+		public byte[] png() {
+			return shot instanceof Shot.Bytes bytes ? bytes.png() : null;
+		}
 	}
 
 	/** The shaders opened, the one opened last first, of every folder. */
 	public void lastOpened(Callback<List<Seen>> done) {
+		lastOpened(0, done);
+	}
+
+	/**
+	 * The same.
+	 *
+	 * @param read of how many the pictures are read now, for who shows them
+	 *             at once
+	 */
+	public void lastOpened(int read, Callback<List<Seen>> done) {
 		// After what was asked before, but no build waits for the reading.
 		QUEUE.execute(() -> READER.execute(() -> {
 			Locator library = libraryLocator();
@@ -1084,10 +1098,12 @@ public final class Projects {
 				if (store == null) {
 					continue;
 				}
-				Previews.Picture picture = Previews.of(store).get(one.path);
+				Shot shot = Previews.of(store).shot(one.path);
+				if (shot != null && shown.size() < read) {
+					shot = Shot.of(shot.read());
+				}
 				shown.add(new Seen(one.id, one.path, one.opened, one.order,
-						one.kind,
-						one.name, picture != null ? picture.png() : null));
+						one.kind, one.name, shot));
 			}
 			main.post(() -> done.done(shown));
 		}));

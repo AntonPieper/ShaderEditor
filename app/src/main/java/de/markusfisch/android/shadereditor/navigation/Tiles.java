@@ -17,7 +17,7 @@ public final class Tiles {
 		return switch (row.group()) {
 			case FOLDER -> row.picture().inside() != null
 					? row.picture().inside().tile()
-					: row.picture().png() != null ||
+					: row.picture().shot() != null ||
 							row.picture().resource() != 0;
 			case SHADER -> true;
 			case FILE -> false;

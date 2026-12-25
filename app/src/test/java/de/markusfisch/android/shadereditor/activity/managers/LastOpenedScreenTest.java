@@ -19,6 +19,7 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.preference.PreferenceManager;
 
 import org.junit.After;
+import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -136,6 +137,32 @@ public class LastOpenedScreenTest {
 		write("text.frag", "// not yet a shader\n");
 		leftUndecided("main.frag", "text.frag", "new.frag");
 		assertEquals(List.of("main.frag", "new.frag"), opened());
+	}
+
+	// Each pass of a shader brings one: its rows show it, and what was
+	// opened is not read again for it.
+	@Test
+	public void aKeptPictureReachesLastOpenedWithoutReadingIt() {
+		tap("a.frag");
+		StorageRoot root = ReflectionHelpers.getField(drawer(), "storageRoot");
+		assertEquals("a.frag", root.opened().get(0).path());
+		String key = files().key();
+		Projects projects = new Projects(screen.get());
+		// Behind the screen: a reading would find it.
+		projects.noteOpened(key, ProjectPath.of("main.frag"), null);
+		boolean[] kept = {false};
+		projects.setPreview(key, ProjectPath.of("a.frag"), "r",
+				new byte[]{1, 2}, problem -> kept[0] = true);
+		until("the picture kept", () -> kept[0]);
+
+		drawer().setPicture(key, ProjectPath.of("a.frag"));
+		work();
+
+		assertEquals(1, root.opened().size());
+		assertEquals("a.frag", root.opened().get(0).path());
+		Assert.assertArrayEquals(new byte[]{1, 2},
+				root.opened().get(0).shot().read());
+		assertEquals(List.of("main.frag", "a.frag"), opened());
 	}
 
 	// As when it is decided: it is only shown.

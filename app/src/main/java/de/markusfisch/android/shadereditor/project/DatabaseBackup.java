@@ -61,7 +61,7 @@ public final class DatabaseBackup implements LibraryMove.Source {
 				dataSource.texture, text, limits, reserved);
 		KeptText.Kept kept = KeptText.of(text, files.conversion());
 		return new LibraryMove.Converted(files.conversion(), kept.shader(),
-				kept.loss(), files, dataSource.shader.getThumbnail(id));
+				kept.loss(), files, dataSource.shader.getPicture(id));
 	}
 
 	// As the database writes it, in the time zone of the device.

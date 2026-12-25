@@ -26,6 +26,7 @@ import com.google.android.material.shape.ShapeAppearanceModel;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.PathName;
@@ -232,7 +233,7 @@ public final class SheetContent {
 		for (int i = 0; same && i < a.size(); ++i) {
 			same = a.get(i).id().equals(b.get(i).id()) &&
 					a.get(i).path().equals(b.get(i).path()) &&
-					java.util.Arrays.equals(a.get(i).png(), b.get(i).png());
+					Objects.equals(a.get(i).shot(), b.get(i).shot());
 		}
 		return same;
 	}

@@ -43,6 +43,7 @@ import de.markusfisch.android.shadereditor.Screens;
 import de.markusfisch.android.shadereditor.navigation.Item;
 import de.markusfisch.android.shadereditor.navigation.Row;
 import de.markusfisch.android.shadereditor.navigation.Tap;
+import de.markusfisch.android.shadereditor.project.Shot;
 
 /** What the list is told when it is read again, or a picture comes. */
 @RunWith(RobolectricTestRunner.class)
@@ -334,6 +335,25 @@ public class NavigationAdapterToldTest {
 		assertEquals("untouched", name.getText().toString());
 	}
 
+	// Its file was cut short: it is as if the shader had not run.
+	@Test
+	public void aPictureThatIsNoneShowsTheEmptyFrame() throws Exception {
+		show(List.of(new Item(null, -1, false, new Row("s", Row.Kind.SHADER,
+				Row.Picture.png(() -> null), "s", null, 0, null, Set.of(),
+				Set.of()), true, false, Set.of(), Tap.ENTER, null)));
+		((ExecutorService) ReflectionHelpers.<Object>getStaticField(
+				NavigationAdapter.class, "DECODER")).submit(() -> {
+		}).get();
+		idle();
+
+		View row = list.getChildAt(0);
+		assertEquals(R.drawable.picture_empty_frame,
+				shadowOf(row.findViewById(R.id.navigation_picture)
+						.getBackground()).getCreatedFromResId());
+		assertEquals("shader, s, not run yet",
+				row.getContentDescription().toString());
+	}
+
 	private NavigationAdapter.Images images;
 
 	private void show(List<Item> items) {
@@ -410,7 +430,7 @@ public class NavigationAdapterToldTest {
 	private static Item item(@NonNull String key, @NonNull String name,
 			byte[] png) {
 		return new Item(null, -1, false, new Row(key, Row.Kind.SHADER,
-				Row.Picture.png(png), name, null, 0, null, Set.of(),
+				Row.Picture.png(Shot.of(png)), name, null, 0, null, Set.of(),
 				Set.of()), true, false, Set.of(), Tap.ENTER, null);
 	}
 
