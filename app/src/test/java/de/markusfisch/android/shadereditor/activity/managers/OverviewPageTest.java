@@ -37,6 +37,7 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowChoreographer;
+import org.robolectric.shadows.ShadowSystemClock;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.util.ReflectionHelpers.ClassParameter;
 
@@ -402,6 +403,90 @@ public class OverviewPageTest {
 		tap(at[0] + 20, at[1] + 20);
 		settle();
 		assertEquals(1, clicks[0]);
+	}
+
+	// Where New will stand there is still what leaves: the code, or the
+	// shader. Held, as a long press comes later.
+	@Test
+	public void aFingerRightAfterTheTapMeetsNothingThatLeaves()
+			throws IOException {
+		start(60);
+		list();
+		int[] at = at(R.id.navigation_new);
+		int[] clicks = {0};
+		view(R.id.navigation_new).setOnClickListener(v -> ++clicks[0]);
+		view(R.id.bar_code).performClick();
+		settle();
+		frames(40);
+		ShadowChoreographer.setPaused(true);
+		ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
+		View root = screen.get().getWindow().getDecorView();
+		StringBuilder met = new StringBuilder();
+		for (int way : new int[]{R.id.bar_shaders, R.id.bar_names}) {
+			for (int after : new int[]{-1, 0, 50, 100, 150, 250}) {
+				int[] bar = at(way);
+				long down = SystemClock.uptimeMillis();
+				touch(root, down, MotionEvent.ACTION_DOWN, bar[0] + 20,
+						bar[1] + 20);
+				touch(root, down, MotionEvent.ACTION_UP, bar[0] + 20,
+						bar[1] + 20);
+				if (after >= 0) {
+					// Else it is down before the tap was heard.
+					Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+							Duration.ofMillis(after));
+				}
+				down = SystemClock.uptimeMillis();
+				touch(root, down, MotionEvent.ACTION_DOWN, at[0] + 20,
+						at[1] + 20);
+				frames(70);
+				touch(root, down, MotionEvent.ACTION_UP, at[0] + 20,
+						at[1] + 20);
+				frames(40);
+				settle();
+				String is = (way == R.id.bar_shaders ? " list " : " shader ") +
+						after;
+				if (frame().fullScreen().isActive()) {
+					met.append(is).append(" full screen");
+					frame().fullScreen().end();
+				}
+				Object toolbar = field(editor().findableCode(), "toolbar");
+				if (ReflectionHelpers.<Boolean>callInstanceMethod(toolbar,
+						"isShown")) {
+					met.append(is).append(" bubble");
+					ReflectionHelpers.callInstanceMethod(toolbar, "hide");
+				}
+				if (clicks[0] > 0) {
+					met.append(is).append(" New");
+					clicks[0] = 0;
+				}
+				if (!sheet().isOpen()) {
+					met.append(is).append(" closed");
+				}
+				sheet().close();
+				frames(60);
+				settle();
+			}
+		}
+		assertEquals("", met.toString());
+	}
+
+	// A busy app draws late, and the page has not begun to come.
+	@Test
+	public void aTapBeforeThePageComesMeetsNothing() throws IOException {
+		start(60);
+		view(R.id.bar_shaders).performClick();
+		ShadowSystemClock.advanceBy(Duration.ofMillis(
+				ViewConfiguration.getDoubleTapTimeout() + 20));
+		View root = screen.get().getWindow().getDecorView();
+		long down = SystemClock.uptimeMillis();
+		touch(root, down, MotionEvent.ACTION_DOWN, dp(60), dp(400));
+		frames(70);
+		touch(root, down, MotionEvent.ACTION_UP, dp(60), dp(400));
+		settle();
+		assertFalse(frame().fullScreen().isActive());
+		assertFalse(ReflectionHelpers.<Boolean>callInstanceMethod(
+				field(editor().findableCode(), "toolbar"), "isShown"));
+		assertAtList("one tap");
 	}
 
 	// On its way, later than the second of two quick taps.
