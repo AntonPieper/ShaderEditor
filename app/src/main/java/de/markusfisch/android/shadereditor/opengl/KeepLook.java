@@ -1,5 +1,7 @@
 package de.markusfisch.android.shadereditor.opengl;
 
+import android.os.Build;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -83,7 +85,8 @@ final class KeepLook {
 		for (var part : parts) {
 			if (part.values() != null) {
 				device.copyValues(part.texture(), part.size(), buffer, at);
-			} else {
+			} else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+				// Without it, only now() reads a picture (copiesTexels()).
 				device.copyTexels(part.texture(), part.level(), part.width(),
 						part.height(), ShaderState.layout(part.format()),
 						ShaderState.type(part.format()), buffer, at);

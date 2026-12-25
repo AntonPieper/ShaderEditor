@@ -158,9 +158,9 @@ public class KeepTest extends StateFixture {
 	@Test
 	public void damageAndAFullPhoneAreSaidOnceAtTheLine() throws Exception {
 		storage.damaged = true;
+		storage.fails = true;
 		startApp(kept("rgba8"), 2);
 		assertEquals(said.toString(), 1, count("cannot be read"));
-		storage.fails = true;
 		frames(8);
 		settle();
 		frames(60);

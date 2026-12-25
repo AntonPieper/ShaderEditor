@@ -268,7 +268,7 @@ public record RenderPlan(
 		String problem(Target target, PassSource source) {
 			if (!target.isFixed()) {
 				return "What is kept has to have the same size on every " +
-						"screen: write #pragma se pass size=WIDTHxHEIGHT";
+						"screen: give its pass size=WIDTHxHEIGHT";
 			}
 			Size size = target.size(new Size(1, 1));
 			long bytes = 0;
