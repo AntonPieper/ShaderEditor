@@ -312,26 +312,29 @@ public class OverviewPageTest {
 	}
 
 	@Test
-	public void aFingerCatchesThePageThatSlides() throws IOException {
+	public void aTapHeldWhileThePageSlidesMeetsNothing()
+			throws IOException {
 		start(60);
-		// Frame by frame, else a round has all of the slide.
+		list();
+		int[] clicks = {0};
+		view(R.id.navigation_new).setOnClickListener(v -> ++clicks[0]);
+		view(R.id.bar_code).performClick();
+		settle();
 		ShadowChoreographer.setPaused(true);
 		ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
 		view(R.id.bar_shaders).performClick();
-		whileItSlides();
+		long down = whileItSlides();
+		int[] at = at(R.id.navigation_new);
 		View root = screen.get().getWindow().getDecorView();
-		long down = SystemClock.uptimeMillis();
-		float y = window() - dp(20);
-		touch(root, down, MotionEvent.ACTION_DOWN, dp(60), y);
-		int top = view(R.id.shader_sheet).getTop();
-		assertTrue(state(), top > 0);
-		for (int i = 1; i <= 10; ++i) {
-			frames(1);
-			touch(root, down, MotionEvent.ACTION_MOVE, dp(60), y - i * 4);
-		}
-		assertEquals(top - 40, view(R.id.shader_sheet).getTop(), dp(20));
-		touch(root, down, MotionEvent.ACTION_UP, dp(60), y - 40);
+		touch(root, down, MotionEvent.ACTION_DOWN, at[0] + 20, at[1] + 20);
+		frames(44);
+		touch(root, down, MotionEvent.ACTION_UP, at[0] + 20, at[1] + 20);
 		settle();
+		assertEquals(0, clicks[0]);
+		at = at(R.id.navigation_new);
+		tap(at[0] + 20, at[1] + 20);
+		settle();
+		assertEquals(1, clicks[0]);
 	}
 
 	// On its way, later than the second of two quick taps.

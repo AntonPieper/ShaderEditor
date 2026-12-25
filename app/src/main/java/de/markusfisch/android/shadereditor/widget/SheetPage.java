@@ -126,6 +126,8 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 			}
 		});
 		taps.setOnDoubleTapListener(null);
+		// Held it is a tap as well.
+		taps.setIsLongpressEnabled(false);
 	}
 
 	@Override
@@ -618,7 +620,7 @@ public final class SheetPage extends FrameLayout implements SearchColumn {
 				ViewConfiguration.getDoubleTapTimeout();
 	}
 
-	/** Take whether it goes by itself: a finger can catch it, not tap it. */
+	/** Take whether it goes by itself: then a tap on it is none. */
 	public void setGoes(boolean goes) {
 		stoodAt = goes ? Long.MAX_VALUE : SystemClock.uptimeMillis();
 	}
