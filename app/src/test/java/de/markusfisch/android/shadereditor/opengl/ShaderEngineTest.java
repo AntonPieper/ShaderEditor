@@ -59,7 +59,8 @@ public class ShaderEngineTest {
 			"		time * float(frame); }");
 
 	// What the engine asked of the sensors, and when frames are due.
-	private final FakeSensors sensors = new FakeSensors(Sensor.TYPE_GRAVITY);
+	private final FakeSensors sensors = new FakeSensors(Sensor.TYPE_GRAVITY,
+			Sensor.TYPE_LIGHT);
 	private final List<Long> due = new ArrayList<>();
 	private final FakeGlDevice device = new FakeGlDevice() {
 		@Override
@@ -73,6 +74,7 @@ public class ShaderEngineTest {
 	private boolean full;
 	private final ShaderEngine engine = new ShaderEngine(new Host(), device);
 	private final List<ProjectDiagnostic> told = new ArrayList<>();
+	private final List<Boolean> sounds = new ArrayList<>();
 	private int contextObjects;
 	private long now = 5 * SECOND;
 	private boolean rests;
@@ -100,6 +102,11 @@ public class ShaderEngineTest {
 			@Override
 			public void onFramesPerSecond(int fps) {
 			}
+
+			@Override
+			public void onSound(boolean has) {
+				sounds.add(has);
+			}
 		});
 		engine.onContextCreated(3);
 		contextObjects = device.live.size();
@@ -118,6 +125,61 @@ public class ShaderEngineTest {
 		assertEquals(0f, ShaderEngine.soundSeconds(frame), 0f);
 		frame.speed = 2;
 		assertEquals(.2f, ShaderEngine.soundSeconds(frame), 1e-6f);
+	}
+
+	// Each build that draws, and one that leaves nothing to draw; not one
+	// that leaves the picture as it was, nor a lost context.
+	@Test
+	public void saysOfEachBuildWhetherItHasASound() {
+		run(TIME);
+		run(TIME);
+		assertEquals(List.of(false, false), sounds);
+		device.fail("createProgram", 1);
+		run(TOUCH);
+		assertEquals(2, sounds.size());
+		engine.onHidden();
+		assertEquals(2, sounds.size());
+	}
+
+	// The host drops what it was told right before it went, and where the
+	// context stays, no build tells it.
+	@Test
+	public void saysAgainInSightWhetherItHasASound() {
+		run(TIME);
+		engine.onHidden();
+		sounds.clear();
+		engine.onSurfaceChanged(8, 4);
+		engine.drawFrame();
+		assertEquals(List.of(false), sounds);
+		engine.drawFrame();
+		assertEquals(1, sounds.size());
+		// Nothing draws.
+		engine.setPlan(prepare("other.frag", "#include \"gone\"\n"), 1f,
+				"other.frag", null);
+		engine.drawFrame();
+		engine.onHidden();
+		sounds.clear();
+		engine.onSurfaceChanged(8, 4);
+		engine.drawFrame();
+		assertEquals(List.of(false), sounds);
+	}
+
+	// Battery saver came on, or it was paused, while it was covered.
+	@Test
+	public void whatRestsNowDoesNotWakeInSight() {
+		run(GRAVITY);
+		engine.onHidden();
+		engine.setStands(true);
+		sensors.events.clear();
+		engine.onSurfaceChanged(8, 4);
+		engine.drawFrame();
+		assertFalse(sensors.events.toString(), sensors.events.contains("on"));
+		// And the other way round.
+		engine.onHidden();
+		engine.setStands(false);
+		engine.onSurfaceChanged(8, 4);
+		engine.drawFrame();
+		assertEquals("on", sensors.events.get(sensors.events.size() - 1));
 	}
 
 	@Test
@@ -180,13 +242,31 @@ public class ShaderEngineTest {
 		engine.drawFrame();
 		assertEquals(List.of("on"), sensors.events);
 		// Away and back.
-		engine.onContextLost();
+		engine.onHidden();
 		assertEquals(List.of("on", "off"), sensors.events);
 		engine.onContextCreated(3);
 		engine.drawFrame();
 		assertEquals(List.of("on", "off", "on"), sensors.events);
 		run(TIME);
 		assertEquals(List.of("on", "off", "on", "off"), sensors.events);
+	}
+
+	// Those that wake a picture that rests, too.
+	@Test
+	public void theSensorsRestOutOfSightWhereTheContextStays() {
+		for (var shader : new String[]{GRAVITY, "uniform float light;\n" +
+				"void main() { gl_FragColor = vec4(light); }"}) {
+			run(shader);
+			sensors.events.clear();
+			for (int i = 0; i < 2; ++i) {
+				engine.onHidden();
+				assertEquals(List.of("off"), sensors.events);
+				engine.onSurfaceChanged(8, 4);
+				engine.drawFrame();
+				assertEquals(List.of("off", "on"), sensors.events);
+				sensors.events.clear();
+			}
+		}
 	}
 
 	@Test
@@ -608,7 +688,7 @@ public class ShaderEngineTest {
 		// Half floats that do not filter.
 		device.extensions = "GL_OES_texture_half_float " +
 				"GL_EXT_color_buffer_half_float";
-		engine.onContextLost();
+		engine.onHidden();
 		engine.onContextCreated(2);
 		runSim("#pragma se pass present=linear\n#pragma se output format=rgba16f", 2);
 		assertFalse(sampledFor(copies(() -> resize(16, 8)).get(0))

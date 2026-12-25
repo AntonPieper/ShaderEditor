@@ -212,7 +212,8 @@ public final class KeyCommands {
 			start = 0;
 			end = document.text().length();
 		}
-		return document.replace(start, end, text);
+		return document.replace(start, end,
+				document.incoming(start, end, text));
 	}
 
 	// Whether the document is still exactly the template and text defines

@@ -77,7 +77,9 @@ With the caret in the path of an include, the row above the keyboard shows the n
 
 Output inspection shows a texture from the existing frame/graph and never runs a separate simulation. Hide output selection when only the final image is relevant. Restart is a secondary preview action. Keep per-file text/undo/selection independent.
 
-**Controls of a shader** (SPEC 3.3, owner 2026-12-20): their button stands above the bar in Full screen (the sound switch is not built yet). A copy, what is shared and the wallpaper have the values chosen (SPEC 3.3 rule 7); the panel over the wallpaper is not built yet. Moving a slider on a shader of one's own changes nothing in its code until the user taps **Write**.
+**The sound of a shader** (SPEC 4.1, owner 2026-12-25): every shader starts silent, and the speaker in the bar lets it out and silences it (NAVIGATION 6.1). When something else silences it, a message says what, with **Turn on**. The wallpaper and the preview in a screen of its own stay silent and have no switch.
+
+**Controls of a shader** (SPEC 3.3, owner 2026-12-20): their button stands above the bar in Full screen. A copy, what is shared and the wallpaper have the values chosen (SPEC 3.3 rule 7); the panel over the wallpaper is not built yet. Moving a slider on a shader of one's own changes nothing in its code until the user taps **Write**.
 
 ## 5. Saving and outside edits without storage modes
 

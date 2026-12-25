@@ -672,6 +672,9 @@
 	<string name="look_up">Інфо</string>
 	<string name="a11y_look_up">Довідка про %1$s</string>
 	<string name="a11y_doc_source">показати вихідний текст</string>
+	<string name="a11y_doc_write">писати тут</string>
+	<string name="a11y_comment_lines">Показати коментар, як він записаний у файлі</string>
+	<string name="a11y_comment_set">Показати коментар оформленим</string>
 	<string name="a11y_code_line">Рядок %1$d з %2$d</string>
 	<string name="a11y_code_line_error">Рядок %1$d з %2$d, помилка</string>
 	<string name="a11y_code_line_warning">Рядок %1$d з %2$d, попередження</string>
@@ -922,6 +925,15 @@
 	<string name="code">Код</string>
 	<string name="show_code">Показати код</string>
 	<string name="hide_code">Приховати код</string>
+	<string name="sound_turn_on">Увімкнути звук</string>
+	<string name="sound_turn_off">Вимкнути звук</string>
+	<string name="state_on">Увімкнено</string>
+	<string name="state_off">Вимкнено</string>
+	<string name="sound_off_app">Звук вимкнено: грає інший застосунок</string>
+	<string name="sound_off_headphones">Звук вимкнено: навушники від\'єднано</string>
+	<string name="sound_off_failed">Звук вимкнено: телефон зараз не може його відтворити</string>
+	<string name="sound_volume_zero">Гучність медіа: 0</string>
+	<string name="turn_on">Увімкнути</string>
 	<string name="tuning_building">Збирання</string>
 	<string name="fix_add_uniform_name">Додати uniform %1$s</string>
 	<string name="fix_add_uniform_short">Додати uniform</string>

@@ -212,7 +212,7 @@ abstract class StateFixture {
 
 	void pause() {
 		engine.keepState();
-		engine.onContextLost();
+		engine.onHidden();
 		now += 60 * SECOND;
 	}
 
