@@ -11,3 +11,5 @@
 - [Mirror](Mirror/) Heb die rechte Hand; sie erscheint rechts (Kamera)
 - [Trails](Trails/) Zeichne mit dem Finger; die Linie verblasst dahinter
 - [Bloom](Bloom/) Nur brennende Laternen leuchten; tippe und häng eine dazu
+- [Zen garden](Zen%20garden/) Harke den Sand; die Knöpfe sichern und öffnen deinen Garten
+- [Harp](Harp/) Streich über die Saiten; sie klingen und schwingen

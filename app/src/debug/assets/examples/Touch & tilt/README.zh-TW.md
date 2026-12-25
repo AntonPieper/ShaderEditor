@@ -11,3 +11,5 @@
 - [Mirror](Mirror/) 舉起右手，它在畫面裡也在右邊（相機）
 - [Trails](Trails/) 用手指畫線，線條隨後慢慢消失
 - [Bloom](Bloom/) 只有點亮的燈籠會發光；觸碰可再掛一盞
+- [Zen garden](Zen%20garden/) 用手指耙沙；按鈕可儲存和開啟你的庭園
+- [Harp](Harp/) 劃過琴弦，琴弦會發聲並振動
