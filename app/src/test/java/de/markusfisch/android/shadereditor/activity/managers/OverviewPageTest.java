@@ -1864,6 +1864,30 @@ public class OverviewPageTest {
 		return most;
 	}
 
+	// The search for the next one goes by the layout, not by what is seen.
+	@Test
+	public void theArrowKeysGoAlongTheTopRow() throws IOException {
+		InstrumentationRegistry.getInstrumentation().setInTouchMode(false);
+		start(60);
+		list();
+		browser().go(Level.folder(browser().level().key(), "Many"));
+		settle();
+		View[] along = {view(R.id.page_up), firstCrumb(),
+				view(R.id.navigation_search), view(R.id.navigation_menu)};
+		for (int i = 0; i + 1 < along.length; ++i) {
+			assertEquals(along[i + 1],
+					along[i].focusSearch(View.FOCUS_RIGHT));
+			assertEquals(along[i],
+					along[i + 1].focusSearch(View.FOCUS_LEFT));
+		}
+		for (View one : along) {
+			assertTrue(one.toString(), isIn(
+					one.focusSearch(View.FOCUS_DOWN), rows()));
+		}
+		assertEquals(view(R.id.bar_names),
+				view(R.id.bar_code).focusSearch(View.FOCUS_RIGHT));
+	}
+
 	@Test
 	public void newGivesWayToAScrollDownAndComesBack() throws IOException {
 		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
