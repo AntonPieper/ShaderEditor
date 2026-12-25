@@ -42,18 +42,18 @@ public class ShaderToyImportTest {
 		}
 	}
 
-	// A buffer that reads itself is the shape of the bundled Ink: a
-	// pass with history that starts from another pass, read by the
-	// running shader in the same frame.
+	// A buffer that reads itself is the shape of the bundled Game of
+	// Life: a pass with history that starts from another pass, read by
+	// the running shader in the same frame.
 	@Test
-	public void feedbackHasTheShapeOfTheInkExample() {
-		RenderPlan ink = Preparation.prepare(
+	public void feedbackHasTheShapeOfTheGameOfLife() {
+		RenderPlan life = Preparation.prepare(
 				new DirectoryProjectFiles(ExamplesTest.folder()),
-				ProjectPath.parse("Wallpapers/Ink/main.frag").value(),
+				ProjectPath.parse("Simulations/Game of Life/main.frag").value(),
 				ProjectLimits.DEFAULT, BuiltinNames.ALL).plan();
 		RenderPlan trail = prepare(ShaderToyProject.ofJson(
 				Fixtures.text("trail.json"))).plan();
-		assertEquals(shape(ink), shape(trail));
+		assertEquals(shape(life), shape(trail));
 		assertEquals(List.of(
 				"bufferA.frag with history from empty.frag reads " +
 						"[bufferA.frag PREVIOUS]",

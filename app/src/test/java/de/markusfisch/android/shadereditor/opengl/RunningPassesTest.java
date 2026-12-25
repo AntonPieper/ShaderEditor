@@ -44,17 +44,17 @@ public class RunningPassesTest {
 	@Test
 	public void ink() {
 		var rows = example("Wallpapers/Ink/main.frag").rows();
-		assertEquals(List.of("Wallpapers/Ink/seed.frag", "Wallpapers/Ink/flow.frag",
+		assertEquals(List.of("Wallpapers/Ink/flow.frag", "Wallpapers/Ink/seed.frag",
 				"Wallpapers/Ink/ink.frag", "Wallpapers/Ink/main.frag"),
 				files(rows));
-		var seed = rows.get(0);
+		var seed = rows.get(1);
 		assertEquals(Kind.FIRST_FRAME, seed.kind());
 		assertTrue(seed.drawn());
 		var ink = rows.get(2);
 		assertEquals(Kind.PASS, ink.kind());
 		assertEquals(List.of(new Read(2, ReadKind.LAST_FRAME),
-				new Read(1, ReadKind.THIS_FRAME),
-				new Read(0, ReadKind.FIRST_FRAME)), ink.reads());
+				new Read(0, ReadKind.THIS_FRAME),
+				new Read(1, ReadKind.FIRST_FRAME)), ink.reads());
 		var main = rows.get(3);
 		assertTrue(main.output());
 		assertFalse(ink.output());
