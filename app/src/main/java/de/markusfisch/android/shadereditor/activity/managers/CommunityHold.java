@@ -34,9 +34,10 @@ import de.markusfisch.android.shadereditor.navigation.Explore;
 import de.markusfisch.android.shadereditor.project.Projects;
 
 /**
- * What of the shaders of other people outlives a rotation: the list, so
- * that nothing in it moves, its pictures and the threads both are loaded
- * on. Nothing is opened before something is asked for.
+ * What of the shaders of other people outlives a screen made again: the
+ * list and what was asked of it, so that nothing in it moves, its pictures
+ * and the threads both are loaded on. Nothing is opened before something
+ * is asked for.
  */
 public final class CommunityHold extends ViewModel {
 	/** The top of the site, whose pages a link may name. */
@@ -57,6 +58,12 @@ public final class CommunityHold extends ViewModel {
 	String examples;
 	// Whether all that is new is shown, not the first of it.
 	boolean allNew;
+	// Whether the site was asked for since somebody last looked. Kept, as
+	// a screen made again is no look.
+	boolean asked;
+	// What the last reload brought, until somebody looks anew.
+	@Nullable
+	Came answered;
 	// The id of the shader a link named, until it is opened or not to be
 	// had: a screen made again goes on with it.
 	final Link.Held linked = new Link.Held();
@@ -65,6 +72,9 @@ public final class CommunityHold extends ViewModel {
 	// screen made again says it anew.
 	@Nullable
 	Left left;
+
+	record Came(int listed, int updates) {
+	}
 
 	// closed: what Undo opens again, or null.
 	record Left(List<CommunityShaders.Versions> going, String said,
