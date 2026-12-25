@@ -1327,5 +1327,16 @@
 	<string name="said_was_closed">%1$s was closed</string>
 	<string name="said_named" translatable="false">%1$s: %2$s</string>
 	<string name="said_also" translatable="false">%1$s; %2$s</string>
+	<string name="said_too_large">it is too large</string>
+	<string name="said_pictures_not_followed">the pictures of the folder have not followed a rename yet; try again</string>
+	<string name="said_library_not_followed">what is kept about the files of the library has not followed a rename yet; try again</string>
+	<string name="said_picture_not_kept">the picture cannot be kept</string>
+	<string name="said_chosen_not_kept">what was chosen for the controls cannot be kept</string>
+	<string name="said_folder_not_known">the folder is not known</string>
+	<string name="said_libraries_too_large">its libraries hold more than %1$s MiB</string>
+	<string name="said_is_hidden">%1$s is hidden</string>
+	<string name="said_file_not_written">the file cannot be written</string>
+	<string name="said_file_not_written_says">the file cannot be written: %1$s</string>
+	<string name="said_not_utf8">%1$s is not UTF-8 text</string>
 	<string name="said_reason" translatable="false">%1$s</string>
 </resources>

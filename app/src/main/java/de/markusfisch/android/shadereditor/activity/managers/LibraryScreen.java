@@ -283,7 +283,7 @@ public final class LibraryScreen implements ShaderScreen {
 					controls, values, problem -> {
 				if (problem != null) {
 					refused.run();
-					Message.show(activity, problem);
+					Message.show(activity, SaidWords.of(activity, problem));
 				}
 			});
 		}
@@ -1592,7 +1592,7 @@ public final class LibraryScreen implements ShaderScreen {
 					asset(pass), asset("spectrum.glsl"));
 		} catch (IOException e) {
 			return new AppTextures.Brought(null, pass,
-					e.getMessage());
+					Said.reason(e.getMessage()));
 		}
 	}
 

@@ -1277,4 +1277,15 @@
 	<string name="said_not_open_folder">文件夹未打开</string>
 	<string name="said_no_files_to_send">文件夹中没有可发送的文件</string>
 	<string name="said_was_closed">%1$s 已关闭</string>
+	<string name="said_too_large">它太大了</string>
+	<string name="said_pictures_not_followed">此文件夹的图片尚未跟上重命名，请重试</string>
+	<string name="said_library_not_followed">库中文件的记录尚未跟上重命名，请重试</string>
+	<string name="said_picture_not_kept">无法保存图片</string>
+	<string name="said_chosen_not_kept">无法保存控件中所选的值</string>
+	<string name="said_folder_not_known">未知的文件夹</string>
+	<string name="said_libraries_too_large">它所用的库超过了 %1$s MiB</string>
+	<string name="said_is_hidden">%1$s 是隐藏文件</string>
+	<string name="said_file_not_written">无法写入文件</string>
+	<string name="said_file_not_written_says">无法写入文件：%1$s</string>
+	<string name="said_not_utf8">%1$s 不是 UTF-8 文本</string>
 </resources>

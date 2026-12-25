@@ -92,7 +92,8 @@ public final class DocumentProjectFiles implements ProjectStore {
 			// A lone document has no manifest beside it.
 			return ProjectManifest.FILE.equals(path)
 					? null
-					: new Failed(OPEN_FOLDER);
+					: new Failed(Said.of(
+							Said.Kind.OPEN_FOLDER_TO_LOAD));
 		}
 		try {
 			byte[] bytes = resolver.read(id, limit);
@@ -100,7 +101,7 @@ public final class DocumentProjectFiles implements ProjectStore {
 					? new Content(bytes, ProjectFiles.revision(bytes))
 					: new Failed(TOO_LARGE);
 		} catch (IOException | RuntimeException e) {
-			return new Failed(SafProjectFiles.said(e, LOST).english());
+			return new Failed(SafProjectFiles.said(e, LOST));
 		} catch (OutOfMemoryError e) {
 			return new Failed(NO_MEMORY);
 		}

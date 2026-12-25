@@ -129,7 +129,7 @@ public final class ChosenValues implements PictureStore.Follower {
 	 * also where the text has it no more. Return why they are not kept, or
 	 * null.
 	 */
-	static String keep(PictureStore store, ProjectPath shader,
+	static Said keep(PictureStore store, ProjectPath shader,
 			List<Control> controls, Map<Control.Key, double[]> values) {
 		return change(store, state -> {
 			for (Control control : controls) {
@@ -153,7 +153,7 @@ public final class ChosenValues implements PictureStore.Follower {
 	 * value of it keeps it, and what was left under to goes. Return why not,
 	 * or null.
 	 */
-	static String renamed(PictureStore store, Collection<ProjectPath> files,
+	static Said renamed(PictureStore store, Collection<ProjectPath> files,
 			String from, String to) {
 		return change(store, state -> {
 			remove(state, place -> place.constant().equals(to) &&
@@ -207,11 +207,11 @@ public final class ChosenValues implements PictureStore.Follower {
 		void make(Map<Place, Value> state);
 	}
 
-	private static String change(PictureStore store, Change change) {
-		String refused = store.enter();
+	private static Said change(PictureStore store, Change change) {
+		Said refused = store.enter();
 		return refused != null ? refused
 				: new ChosenValues(store.folder()).change(change) ? null
-				: "what was chosen for the controls cannot be kept";
+				: Said.of(Said.Kind.CHOSEN_NOT_KEPT);
 	}
 
 	// Returns whether it is kept.

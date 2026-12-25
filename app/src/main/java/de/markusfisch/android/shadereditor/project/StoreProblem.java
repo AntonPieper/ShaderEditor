@@ -30,6 +30,13 @@ final class StoreProblem extends IOException {
 		return said;
 	}
 
+	// What e says: a store's own words, else its message.
+	static Said said(IOException e) {
+		return e instanceof StoreProblem problem
+				? problem.said
+				: Said.reason(e.getMessage());
+	}
+
 	static Change refused(Exception e, Said said) {
 		return new Refused(e instanceof StoreProblem problem
 				? problem.refusal

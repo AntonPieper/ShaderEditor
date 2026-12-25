@@ -168,6 +168,22 @@ public record Said(Kind kind, List<Object> values) {
 		NOT_OPEN_FOLDER("the folder is not open"),
 		NO_FILES_TO_SEND("the folder holds no files to send"),
 		WAS_CLOSED("%1$s was closed"),
+		// Why a file was not read for a build or a copy.
+		TOO_LARGE("it is too large"),
+		// Why nothing is kept about a folder's files.
+		PICTURES_NOT_FOLLOWED("the pictures of the folder have not followed " +
+				"a rename yet; try again"),
+		LIBRARY_NOT_FOLLOWED("what is kept about the files of the library " +
+				"has not followed a rename yet; try again"),
+		PICTURE_NOT_KEPT("the picture cannot be kept"),
+		CHOSEN_NOT_KEPT("what was chosen for the controls cannot be kept"),
+		FOLDER_NOT_KNOWN("the folder is not known"),
+		// Why something was not shared.
+		LIBRARIES_TOO_LARGE("its libraries hold more than %1$s MiB"),
+		IS_HIDDEN("%1$s is hidden"),
+		FILE_NOT_WRITTEN("the file cannot be written"),
+		FILE_NOT_WRITTEN_SAYS("the file cannot be written: %1$s"),
+		NOT_UTF8("%1$s is not UTF-8 text"),
 		// A reason that has no kind yet, as it was given.
 		REASON("%1$s");
 

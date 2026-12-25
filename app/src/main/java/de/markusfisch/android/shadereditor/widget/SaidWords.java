@@ -175,6 +175,17 @@ public final class SaidWords {
 			case NOT_OPEN_FOLDER -> R.string.said_not_open_folder;
 			case NO_FILES_TO_SEND -> R.string.said_no_files_to_send;
 			case WAS_CLOSED -> R.string.said_was_closed;
+			case TOO_LARGE -> R.string.said_too_large;
+			case PICTURES_NOT_FOLLOWED -> R.string.said_pictures_not_followed;
+			case LIBRARY_NOT_FOLLOWED -> R.string.said_library_not_followed;
+			case PICTURE_NOT_KEPT -> R.string.said_picture_not_kept;
+			case CHOSEN_NOT_KEPT -> R.string.said_chosen_not_kept;
+			case FOLDER_NOT_KNOWN -> R.string.said_folder_not_known;
+			case LIBRARIES_TOO_LARGE -> R.string.said_libraries_too_large;
+			case IS_HIDDEN -> R.string.said_is_hidden;
+			case FILE_NOT_WRITTEN -> R.string.said_file_not_written;
+			case FILE_NOT_WRITTEN_SAYS -> R.string.said_file_not_written_says;
+			case NOT_UTF8 -> R.string.said_not_utf8;
 			case REASON -> R.string.said_reason;
 		};
 	}

@@ -449,7 +449,7 @@ public class ChosenValuesTest {
 		}
 	}
 
-	private String keep(String shader, Map<Control.Key, double[]> values) {
+	private Said keep(String shader, Map<Control.Key, double[]> values) {
 		return ChosenValues.keep(store, path(shader), controls(shader),
 				values);
 	}

@@ -50,8 +50,7 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			entry = shown;
 		}
 		if (!read.contents().containsKey(entry)) {
-			throw new IOException(CapturedFiles.problem(entry,
-					read.read(entry)));
+			throw refused(CapturedFiles.said(entry, read.read(entry)));
 		}
 		Sharing all = collect(files, read, entry, Set.of());
 		ProjectStore walk = files.walk();
@@ -70,14 +69,19 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 				}
 				bytes = content.bytes();
 				if ((left -= bytes.length) < 0) {
-					throw new IOException("its libraries hold more than " +
-							(ZipProjectFiles.LIMITS.bytes() >> 20) + " MiB");
+					throw refused(Said.of(Said.Kind.LIBRARIES_TOO_LARGE,
+							String.valueOf(
+									ZipProjectFiles.LIMITS.bytes() >> 20)));
 				}
 			}
 			file.setValue(isManifest(file.getKey())
 					? sent(bytes) : bytes);
 		}
 		return all;
+	}
+
+	private static IOException refused(Said said) {
+		return new StoreProblem(ProjectStore.Refusal.FAILED, said);
 	}
 
 	static CapturedFiles read(ProjectFiles files, ProjectPath entry,
@@ -343,7 +347,8 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 				ProjectPath path = names.file(file);
 				if (path == null) {
 					if (files.containsKey(file)) {
-						throw new LibraryArchive.Refused(file + " is hidden");
+						throw new LibraryArchive.Refused(
+								Said.of(Said.Kind.IS_HIDDEN, file));
 					}
 					zipped.put(in + file, null);
 					continue;
@@ -388,11 +393,12 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 			return zip;
 		} catch (LibraryArchive.Refused e) {
 			remove(folder);
-			throw new IOException(e.getMessage(), e);
+			throw refused(e.said());
 		} catch (IOException e) {
 			remove(folder);
-			throw new IOException("the file cannot be written" +
-					(e.getMessage() != null ? ": " + e.getMessage() : ""), e);
+			throw refused(e.getMessage() != null
+					? Said.of(Said.Kind.FILE_NOT_WRITTEN_SAYS, e.getMessage())
+					: Said.of(Said.Kind.FILE_NOT_WRITTEN));
 		}
 	}
 
@@ -403,7 +409,7 @@ public record Sharing(ProjectPath entry, Map<String, byte[]> files,
 		if (read instanceof ProjectFiles.Content content) {
 			return isManifest(path) ? sent(content.bytes()) : content.bytes();
 		}
-		throw new LibraryArchive.Refused(CapturedFiles.problem(file, read));
+		throw new LibraryArchive.Refused(CapturedFiles.said(file, read));
 	}
 
 	/** Remove what {@link #write} returned; nobody gets it. */

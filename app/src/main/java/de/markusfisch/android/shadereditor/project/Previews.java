@@ -150,13 +150,13 @@ public final class Previews implements PictureStore.Follower {
 	 * Keep png as the picture of path in store, made from its content
 	 * at revision. Return why it is not kept, or null.
 	 */
-	static String put(PictureStore store, ProjectPath path, String revision,
+	static Said put(PictureStore store, ProjectPath path, String revision,
 			byte[] png) {
-		String refused = store.enter();
+		Said refused = store.enter();
 		return refused != null ? refused
 				: of(store).put(path, revision, png)
 				? null
-				: "the picture cannot be kept";
+				: Said.of(Said.Kind.PICTURE_NOT_KEPT);
 	}
 
 	// Where the picture of path is kept while a rename has not been
