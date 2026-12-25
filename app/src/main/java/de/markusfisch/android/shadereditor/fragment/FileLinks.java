@@ -16,6 +16,7 @@ import de.markusfisch.android.shadereditor.project.HostCompletion;
 import de.markusfisch.android.shadereditor.project.HostDirective;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.widget.LookSheet;
 
 /**
  * The files around the file of a folder the editor shows: what the lines
@@ -82,8 +83,15 @@ public interface FileLinks extends HostCompletion.Listing {
 	// the one in the editor, with line, from 1, marked and the caret Edit
 	// goes to at column, or from its top for 0. note is said with it, unless
 	// null. In the file shown the caret goes there, as open does.
+	default void look(@NonNull ProjectPath path, int line, int column,
+			@Nullable String note) {
+		look(path, line, column, note, null);
+	}
+
+	// As above, asked from the list of from, which its arrow leads back to,
+	// and the key back after Edit.
 	void look(@NonNull ProjectPath path, int line, int column,
-			@Nullable String note);
+			@Nullable String note, @Nullable LookSheet.Origin from);
 
 	// link: an action on the files.
 	default void undo(@NonNull Document.Link link) {
