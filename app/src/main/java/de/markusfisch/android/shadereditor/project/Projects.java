@@ -972,6 +972,12 @@ public final class Projects {
 		return store != null ? BeforeStates.of(store) : null;
 	}
 
+	/** As {@link #previews}: what its shaders keep. */
+	public KeptStore kept(String id) {
+		PictureStore store = store(id);
+		return store != null ? new KeptStore(store.folder(), store) : null;
+	}
+
 	// Any folder keeps the pictures of its shaders, in app data, never among
 	// its files.
 	public void setPreview(String id, ProjectPath path, String revision,

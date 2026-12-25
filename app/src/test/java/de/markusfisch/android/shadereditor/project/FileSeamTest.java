@@ -69,21 +69,28 @@ public class FileSeamTest {
 
 	// The classes that may, and what each writes: never a file of a
 	// session's journal.
-	private static final Map<String, String> OTHER_STORES = Map.of(
-			"Disk$1", "the seam itself: the files of the device",
-			"DirectoryProjectFiles", "the user's files in a folder of the" +
-					" app's storage, changed as the user asks",
-			"Library", "the library folder",
-			"LibraryImport", "files the user imports into the library",
-			"WallpaperSnapshots", "the copy of a shader the wallpaper runs",
-			"StateFile", "settings and pictures beside the user's files," +
-					" each a small file replaced in one rename",
-			"MoveNote", "the note of the move of the database shaders",
-			"Previews", "the pictures of shaders, made again from them",
-			"BeforeStates", "what ran before a saved state was opened," +
-					" beside the pictures",
-			"Sharing", "the archives handed to other apps, in the app's" +
-					" cache");
+	private static final Map<String, String> OTHER_STORES = Map.ofEntries(
+			Map.entry("Disk$1", "the seam itself: the files of the device"),
+			Map.entry("DirectoryProjectFiles", "the user's files in a" +
+					" folder of the app's storage, changed as the user asks"),
+			Map.entry("Library", "the library folder"),
+			Map.entry("LibraryImport", "files the user imports into the" +
+					" library"),
+			Map.entry("WallpaperSnapshots", "the copy of a shader the" +
+					" wallpaper runs"),
+			Map.entry("StateFile", "settings and pictures beside the user's" +
+					" files, each a small file replaced in one rename"),
+			Map.entry("MoveNote", "the note of the move of the database" +
+					" shaders"),
+			Map.entry("Previews", "the pictures of shaders, made again from" +
+					" them"),
+			Map.entry("BeforeStates", "what ran before a saved state was" +
+					" opened, beside the pictures"),
+			Map.entry("KeptStore", "what shaders keep, beside the pictures"),
+			Map.entry("ShaderPlaces", "the folders of the two before, one" +
+					" for each shader"),
+			Map.entry("Sharing", "the archives handed to other apps, in the" +
+					" app's cache"));
 
 	@Test
 	public void onlyTheSeamChangesFilesOfASession() throws Exception {

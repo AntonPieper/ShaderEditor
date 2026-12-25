@@ -12,6 +12,7 @@ import java.nio.IntBuffer;
 import java.util.HashMap;
 import java.util.Map;
 
+import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.RenderPlan;
 
@@ -46,7 +47,11 @@ final class DecodedImages implements TextureHandOver.Recyclable {
 		for (var file : files.entrySet()) {
 			var path = file.getKey();
 			try {
-				var image = decode(path, file.getValue(), maxPixels, problems);
+				// A file that is no picture is here as a text to draw.
+				var image = FileKind.picture(file.getValue()) == null &&
+						FileKind.words(path.toString())
+						? TextPicture.draw(path, file.getValue(), problems)
+						: decode(path, file.getValue(), maxPixels, problems);
 				if (image != null) {
 					images.put(path, image);
 				}

@@ -81,6 +81,22 @@ final class PassGraph {
 			return source != null ? source.target() : null;
 		}
 
+		// What its lines say of keep=yes, or null.
+		RenderPlan.Keep keep() {
+			int locations = 0;
+			HostDirective.Output first = null;
+			for (Map.Entry<Integer, HostDirective.Output> of : source != null
+					? source.said().entrySet()
+					: Map.<Integer, HostDirective.Output>of().entrySet()) {
+				if (of.getValue().keep()) {
+					locations |= 1 << of.getKey();
+					first = first == null ? of.getValue() : first;
+				}
+			}
+			return first != null ? new RenderPlan.Keep(locations,
+					first.file(), first.line()) : null;
+		}
+
 		boolean hasInitial() {
 			return !starts.isEmpty();
 		}
@@ -349,8 +365,10 @@ final class PassGraph {
 					"only fps= and steps= apply to it; remove the rest");
 		}
 		for (HostDirective.Output said : rule.said().values()) {
-			error(said.file(), said.line(), "A rule file writes no picture, " +
-					"remove se output");
+			if (said.format() != null || said.initial() != null) {
+				error(said.file(), said.line(), "A rule file writes no " +
+						"picture, only keep=yes applies to it; remove the rest");
+			}
 		}
 		if (hasError(rule.diagnostics())) {
 			return;
@@ -890,7 +908,9 @@ final class PassGraph {
 			return null;
 		}
 		FileKind kind = FileKind.of(((ProjectFiles.Content) read).bytes());
-		if (kind == FileKind.PICTURE) {
+		if (kind == FileKind.PICTURE || kind == FileKind.TEXT &&
+				FileKind.words(source.toString())) {
+			// A text is drawn into a picture.
 			pictures.add(source);
 			return null;
 		} else if (kind == FileKind.OTHER) {
@@ -1077,6 +1097,18 @@ final class PassGraph {
 						read.add(edge.producer);
 					}
 				}
+			}
+		}
+		for (Node node : nodes) {
+			RenderPlan.Keep keep = node.keep();
+			// Drawn in tiles, it goes on from its own picture.
+			if (keep != null && !node.history && (node.target() == null ||
+					node.target().tiles() == null)) {
+				diagnostics.add(new ProjectDiagnostic(
+						ProjectDiagnostic.Severity.WARNING, "keep=yes has " +
+						"no effect because nothing reads the previous frame " +
+						"of " + node.file + ", read it with frame=previous " +
+						"or remove keep=yes", keep.file(), keep.line()));
 			}
 		}
 		checkVertices(drawn);

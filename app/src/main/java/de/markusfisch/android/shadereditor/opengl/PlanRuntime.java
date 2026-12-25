@@ -165,6 +165,12 @@ final class PlanRuntime implements ShaderSwap.Build {
 	private boolean onScreen;
 	private boolean complete;
 	private boolean failed;
+	// What outlives the app of the outputs that say so, null where nothing
+	// does; and whether one of them was drawn since it was looked at.
+	@Nullable
+	private Keep keep;
+	private boolean drewKept;
+	private boolean keepsPictures;
 
 	PlanRuntime(
 			@NonNull GlDevice device,
@@ -366,6 +372,103 @@ final class PlanRuntime implements ShaderSwap.Build {
 		return link.end(errors);
 	}
 
+	// Before loadTextures(). keep is of the shader that runs.
+	void setKeep(@NonNull Keep keep) {
+		for (int pass : schedule.frame) {
+			if (keeps(pass) != null) {
+				this.keep = keep;
+				keepsPictures |= passes.get(pass).vectors == 0;
+			}
+		}
+	}
+
+	boolean keepsPictures() {
+		return keepsPictures;
+	}
+
+	@Nullable
+	Keep keep() {
+		return keep;
+	}
+
+	@Nullable
+	private RenderPlan.Keep keeps(int pass) {
+		var keep = plan.passes().get(pass).keep();
+		return keep != null && schedule.hasTarget(pass) &&
+				(schedule.keepsHistory(pass) || masks[pass] != null)
+				? keep : null;
+	}
+
+	// GL thread. Whether what is kept may have changed since looksAt().
+	boolean drewKept() {
+		return drewKept;
+	}
+
+	// GL thread. What is kept of the frame drawn last, to be read.
+	@NonNull
+	List<KeepLook.Part> looksAt() {
+		drewKept = false;
+		var parts = new ArrayList<KeepLook.Part>();
+		for (int pass : schedule.frame) {
+			if (keeps(pass) != null) {
+				parts.addAll(keptOf(pass));
+			}
+		}
+		return parts;
+	}
+
+	// The outputs and levels kept of pass, in the frame completed last.
+	@NonNull
+	private List<KeepLook.Part> keptOf(int pass) {
+		var target = targets[pass];
+		var file = fileOf(pass).toString();
+		var values = passes.get(pass).made.values();
+		var parts = new ArrayList<KeepLook.Part>();
+		for (int at = 0; at < Integer.SIZE; ++at) {
+			if ((keeps(pass).locations() & 1 << at) == 0 || !target.has(at)) {
+				continue;
+			}
+			// Under its name, so that it may go to another location.
+			String name = "";
+			for (var output : plan.programs().get(plan.passes().get(pass)
+					.program()).outputs()) {
+				name = Math.max(0, output.location()) == at ? output.name()
+						: name;
+			}
+			for (int level = 0; level < target.levels(); ++level) {
+				var size = target.size().level(level);
+				parts.add(new KeepLook.Part(file, values, name + " " +
+						size.width() + "x" + size.height() + " " +
+						target.format(at) + (level > 0 ? " " + level : ""),
+						target.format(at), target.completed(at), level,
+						size.width(), size.height()));
+			}
+		}
+		return parts;
+	}
+
+	// Of pass, in place of what it starts as.
+	private void putKept(int pass) {
+		if (keep == null || keeps(pass) == null) {
+			return;
+		}
+		var kept = keep.values();
+		boolean put = false;
+		for (var part : keptOf(pass)) {
+			var texels = part.load(kept);
+			if (texels != null && ShaderState.write(device, part.texture(),
+					part.level(), texels, part.format(),
+					formats.layout(part.format()),
+					formats.type(part.format()))) {
+				device.setValues(part.texture(), texels);
+				put = true;
+			}
+		}
+		if (put) {
+			targets[pass].goOnFromKept();
+		}
+	}
+
 	// Once every error and warning that needs a source line is told.
 	void forgetSources() {
 		for (var pass : passes) {
@@ -479,11 +582,14 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		int generation = decoded.begin();
 		int maxPixels = ProjectLimits.DEFAULT.imagePixels();
-		if (files.isEmpty()) {
+		if (files.isEmpty() && (keep == null || keep.isLoaded())) {
 			decoded.deliver(generation, DecodedImages.decode(files, maxPixels));
 			return;
 		}
 		new Thread(() -> {
+			if (keep != null) {
+				keep.load();
+			}
 			// A build that was released, with its view perhaps, asks for no
 			// frame.
 			if (decoded.deliver(generation,
@@ -1527,6 +1633,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		}
 		reset = false;
 		drawn = true;
+		drewKept = keep != null;
 		stillDrawn = false;
 		lastFrame = paused ? frame : null;
 		Arrays.fill(held, false);
@@ -1733,6 +1840,10 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 		}
 		drawAll();
+		drewKept = false;
+		for (int pass : schedule.frame) {
+			putKept(pass);
+		}
 		// A shader is drawn once for all that start as it.
 		var drawn = new boolean[targets.length];
 		for (int pass : schedule.reset) {
@@ -1759,6 +1870,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 			}
 			// Before the next one is drawn, which may read it.
 			targets[pass].updateHistoryMipmaps();
+			putKept(pass);
 		}
 	}
 
@@ -1773,6 +1885,7 @@ final class PlanRuntime implements ShaderSwap.Build {
 		var target = targets[pass];
 		int runs = initializing || still[pass] && schedule.textures(pass) == 1
 				? 1 : plan.passes().get(pass).target().steps();
+		drewKept |= keep != null && !initializing && keeps(pass) != null;
 		drawing = pass;
 		asked = false;
 		this.turn = turn;
@@ -1894,6 +2007,15 @@ final class PlanRuntime implements ShaderSwap.Build {
 	// GL thread. The problems that came up while it drew, each once.
 	@NonNull
 	List<ProjectDiagnostic> takeLate() {
+		var problem = keep != null ? keep.takeProblem() : null;
+		for (int i = 0; problem != null && i < passes.size(); ++i) {
+			var kept = keeps(i);
+			if (kept != null) {
+				late.add(new ProjectDiagnostic(ProjectDiagnostic.Severity
+						.WARNING, problem, kept.file(), kept.line()));
+				problem = null;
+			}
+		}
 		if (late.isEmpty()) {
 			// Once a frame: nothing is made for nothing.
 			return List.of();
