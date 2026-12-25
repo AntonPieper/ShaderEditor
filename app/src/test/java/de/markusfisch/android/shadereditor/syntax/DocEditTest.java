@@ -276,6 +276,16 @@ public class DocEditTest {
 						"///   eight nine ten\n/// - b",
 				after("/// - one two three| five six seven eight\n" +
 						"///   nine ten\n/// - b", " four"));
+		assertEquals("in the indent of a parameter's text",
+				"/// @param p one two three four| five six\n" +
+						"///   sevens eight",
+				after("/// @param p one two three| five six sevens\n" +
+						"///   eight", " four"));
+		assertEquals("a backslash stays at the end of its line",
+				"/// one two three four| five six seven\n" +
+						"/// eight nine\\\n/// ten",
+				after("/// one two three| five six seven eight nine\\\n" +
+						"/// ten", " four"));
 		assertEquals("a line left with one word is filled",
 				"/// one two three\n/// four| six seven\n/// eight nine",
 				after("/// one two three\n/// four 5|\n/// six seven\n" +

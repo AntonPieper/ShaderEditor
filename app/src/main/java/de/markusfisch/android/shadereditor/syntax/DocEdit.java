@@ -1,6 +1,8 @@
 package de.markusfisch.android.shadereditor.syntax;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -622,9 +624,64 @@ public final class DocEdit {
 		return true;
 	}
 
-	/** Whether at is in what a tag says. */
-	public boolean isOfTag(int at) {
-		return kinds[lineOf(at)] == Kind.TAG;
+	/** Whether the line of at can be made an item or a heading. */
+	public boolean takesMark(int at) {
+		Kind kind = kinds[lineOf(at)];
+		return kind != Kind.TAG && kind != Kind.QUOTE;
+	}
+
+	/** The blank an empty line lacks before a mark is put at at, or null. */
+	public Edit room(int at) {
+		return joins(at) && isBlank(lineOf(at))
+				? new Edit(at, at, " ", at + 1) : null;
+	}
+
+	/** Whether what is from from to to is all of items. */
+	public boolean isItems(int from, int to) {
+		for (int n = units[lineOf(from)]; n <= lineOf(to); ++n) {
+			if (kinds[n] != Kind.ITEM && !isBlank(n)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Empty lines, the last first, between what is from from to to and
+	 * beside it: without its marks it would run together.
+	 */
+	public List<Edit> parted(int from, int to) {
+		List<Edit> edits = new ArrayList<>();
+		int below = lineOf(to) + 1;
+		while (below <= last && units[below] < below) {
+			++below;
+		}
+		for (int n = Math.min(below, last);
+				n > first && n >= units[lineOf(from)]; --n) {
+			if (units[n] == n && kinds[n] != Kind.TAG && !isBlank(n) &&
+					!isBlank(n - 1)) {
+				edits.add(new Edit(end[n - 1], end[n - 1],
+						"\n" + bare(prefix(n)), end[n - 1]));
+			}
+		}
+		return edits;
+	}
+
+	/** The paragraph of at in one line, as a heading is; the last first. */
+	public List<Edit> inOneLine(int at) {
+		List<Edit> edits = new ArrayList<>();
+		int unit = units[lineOf(at)];
+		int n = lineOf(at);
+		while (n < last && units[n + 1] == unit) {
+			++n;
+		}
+		for (; n > unit; --n) {
+			int from = words[n - 1] + trimmed(line(n - 1));
+			from -= s.charAt(from - 1) == '\\' ? 1 : 0;
+			int to = words[n] + skip(line(n));
+			edits.add(new Edit(from, to, " ", from + 1));
+		}
+		return edits;
 	}
 
 	private static int skip(String line) {
@@ -1084,7 +1141,9 @@ public final class DocEdit {
 
 	// Whether the text of line n goes on in the next line.
 	private boolean flows(int n) {
-		return n < last && (kinds[n].goesOn() && units[n + 1] == units[n] ||
+		// A backslash is no text only at the end of its line.
+		return n < last && !line(n).trim().endsWith("\\") &&
+				(kinds[n].goesOn() && units[n + 1] == units[n] ||
 				kinds[n] == Kind.QUOTE && kinds[n + 1] == Kind.QUOTE &&
 						isQuoted(n) && isQuoted(n + 1));
 	}
@@ -1193,7 +1252,9 @@ public final class DocEdit {
 	private int width(int n) {
 		int width = WIDTH;
 		for (int k = first; k <= last; ++k) {
-			width = k == n ? width : Math.max(width, trimmed(line(k)));
+			// A heading is one line, however long.
+			width = k == n || kinds[k] == Kind.HEADING ? width
+					: Math.max(width, trimmed(line(k)));
 		}
 		return width;
 	}
@@ -1218,11 +1279,12 @@ public final class DocEdit {
 		if (kind == Kind.ITEM && begins &&
 				(m = ITEM.matcher(line)).matches()) {
 			return new Lead(m.end(1), m.group(1).replaceAll("[^\\t]", " "));
-		} else if (kind == Kind.ITEM || kind == Kind.PARAGRAPH) {
-			// Its indent, which one that goes on an item has.
+		} else if (kind == Kind.ITEM || kind == Kind.PARAGRAPH ||
+				kind == Kind.TAG && !begins) {
+			// Its indent, which one that goes on an item or a tag has.
 			int least = skip(line);
 			return new Lead(least, line.substring(0, least));
-		} else if (kind == Kind.TAG && begins &&
+		} else if (kind == Kind.TAG &&
 				(m = DocComment.TAG.matcher(line)).find()) {
 			return new Lead(m.end() + 1, "");
 		}

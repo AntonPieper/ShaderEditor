@@ -31,10 +31,8 @@ import com.google.android.material.color.MaterialColors;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.adapter.CompletionsAdapter;
@@ -707,10 +705,12 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		if (was == null || was.bare() || was.ofFile() != comment.ofFile() ||
 				!was.targets().equals(comment.targets())) {
 			if (comment.targets().isEmpty()) {
-				Set<MarkdownTool> tools = EnumSet.allOf(MarkdownTool.class);
-				if (!comment.ofFile()) {
+				List<MarkdownTool> tools = new ArrayList<>(List.of(
+						MarkdownTool.BOLD, MarkdownTool.LIST,
+						MarkdownTool.CODE, MarkdownTool.LINK));
+				if (comment.ofFile()) {
 					// What describes a function is no page with headings.
-					tools.remove(MarkdownTool.HEADING);
+					tools.add(0, MarkdownTool.HEADING);
 				}
 				commentKeys.showTools(tools);
 			} else {

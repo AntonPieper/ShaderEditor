@@ -250,7 +250,7 @@ final class RenderedDocs implements Document.Folds {
 	private boolean isUsable(MarkdownTool tool, DocEdit lines, int start) {
 		int from = document.selection().start() - start;
 		return lines.isWords(from, document.selection().end() - start) &&
-				(!lines.isOfTag(from) || tool != MarkdownTool.HEADING &&
+				(lines.takesMark(from) || tool != MarkdownTool.HEADING &&
 						tool != MarkdownTool.LIST);
 	}
 
@@ -275,7 +275,56 @@ final class RenderedDocs implements Document.Folds {
 		if (!isUsable(tool, lines, start)) {
 			return;
 		}
-		DocEdit.Prose prose = lines.prose();
+		document.beginBatch();
+		// It is no typing: no line is mended or broken after it.
+		own = true;
+		before = null;
+		try {
+			ready(tool, lines, start);
+			apply(tool, start);
+		} finally {
+			own = false;
+			document.endBatch();
+		}
+	}
+
+	// Changes the lines so that they mean the same without the marks that
+	// tool takes off, or have room for those it puts.
+	private void ready(MarkdownTool tool, DocEdit lines, int start) {
+		Document.Selection selection = document.selection();
+		int from = selection.start() - start;
+		int to = selection.end() - start;
+		DocEdit.Edit room = lines.room(from);
+		List<DocEdit.Edit> edits = List.of();
+		if (room != null) {
+			edits = List.of(room);
+		} else if (tool == MarkdownTool.HEADING) {
+			edits = tool.isOn(proseOf(lines.prose(), start))
+					? lines.parted(from, from) : lines.inOneLine(from);
+		} else if (tool == MarkdownTool.LIST && lines.isItems(from, to)) {
+			edits = lines.parted(from, to);
+		}
+		int anchor = selection.anchor() - start;
+		int head = selection.head() - start;
+		for (DocEdit.Edit edit : edits) {
+			document.replace(start + edit.from(), start + edit.to(),
+					Text.of(edit.text()));
+			anchor = moved(anchor, edit);
+			head = moved(head, edit);
+		}
+		document.select(start + anchor, start + head);
+	}
+
+	private static int moved(int at, DocEdit.Edit edit) {
+		return at < edit.from() ? at
+				: at < edit.to() ? edit.from()
+				: at == edit.to() ? edit.caret()
+				: at + edit.text().length() - edit.to() + edit.from();
+	}
+
+	// What tool does in the Markdown of the comment that starts at start.
+	private void apply(MarkdownTool tool, int start) {
+		DocEdit.Prose prose = linesOf(writing).prose();
 		Document words = proseOf(prose, start);
 		List<Document.Change> changes = new ArrayList<>();
 		words.addListener(new Document.Listener() {
@@ -285,39 +334,27 @@ final class RenderedDocs implements Document.Folds {
 			}
 		});
 		tool.apply(words);
-		if (changes.isEmpty()) {
-			return;
-		}
-		document.beginBatch();
-		// It is no typing: no line is mended or broken after it.
-		own = true;
-		before = null;
-		try {
-			int[] at = prose.at();
-			for (Document.Change change : changes) {
-				int first = change.start();
-				int removed = change.removed().length();
-				int added = change.inserted().length();
-				int from = at[first];
-				int to = removed > 0 ? at[first + removed - 1] + 1 : from;
-				if (!document.replace(start + from, start + to,
-						change.inserted())) {
-					return;
-				}
-				int[] now = new int[at.length + added - removed];
-				for (int i = 0; i < now.length; ++i) {
-					now[i] = i < first ? at[i] : i < first + added
-							? from + i - first
-							: at[i - added + removed] + added - (to - from);
-				}
-				at = now;
+		int[] at = prose.at();
+		for (Document.Change change : changes) {
+			int first = change.start();
+			int removed = change.removed().length();
+			int added = change.inserted().length();
+			int from = at[first];
+			int to = removed > 0 ? at[first + removed - 1] + 1 : from;
+			if (!document.replace(start + from, start + to,
+					change.inserted())) {
+				return;
 			}
-			Document.Selection now = words.selection();
-			document.select(start + at[now.anchor()], start + at[now.head()]);
-		} finally {
-			own = false;
-			document.endBatch();
+			int[] now = new int[at.length + added - removed];
+			for (int i = 0; i < now.length; ++i) {
+				now[i] = i < first ? at[i] : i < first + added
+						? from + i - first
+						: at[i - added + removed] + added - (to - from);
+			}
+			at = now;
 		}
+		Document.Selection now = words.selection();
+		document.select(start + at[now.anchor()], start + at[now.head()]);
 	}
 
 	// The one written in shows its lines: its next page is a plain one.
