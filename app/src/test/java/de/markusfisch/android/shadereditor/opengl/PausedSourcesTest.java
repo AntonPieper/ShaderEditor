@@ -32,6 +32,7 @@ import java.util.concurrent.TimeUnit;
 import de.markusfisch.android.shadereditor.hardware.CameraListener;
 import de.markusfisch.android.shadereditor.hardware.MicInputListener;
 import de.markusfisch.android.shadereditor.project.Preparation;
+import de.markusfisch.android.shadereditor.project.ProjectDiagnostic;
 import de.markusfisch.android.shadereditor.project.Said;
 
 // Which of camera and microphone a paused engine keeps open.
@@ -657,6 +658,59 @@ public class PausedSourcesTest {
 		assertEquals(0, cameraDraws(from));
 	}
 
+	// CameraX goes on trying, but the picture stands: it is not waited for.
+	@Test
+	public void anErrorUnderAPauseEndsTheWaitAndClosesTheCamera() {
+		var told = listen();
+		pause(true);
+		int from = device.draws.size();
+		run(CAMERA);
+		cameras.get(0).fail();
+		engine.drawFrame();
+		assertEquals(0, open());
+		assertEquals(1, cameraDraws(from));
+		assertEquals(1, told.get(told.size() - 1).size());
+		engine.drawFrame();
+		assertEquals(1, cameraDraws(from));
+		// Play takes it again, and it may open this time.
+		pause(false);
+		assertEquals(1, open());
+		cameras.get(0).opens();
+		engine.drawFrame();
+		assertEquals(0, told.get(told.size() - 1).size());
+	}
+
+	@Test
+	public void aWarningIsTakenBackOnceTheCameraIsOpen() {
+		var told = listen();
+		run(CAMERA);
+		cameras.get(0).arrive();
+		engine.drawFrame();
+		cameras.get(0).fail();
+		engine.drawFrame();
+		engine.drawFrame();
+		assertEquals(1, told.get(told.size() - 1).size());
+		cameras.get(0).opens();
+		engine.drawFrame();
+		assertEquals(0, told.get(told.size() - 1).size());
+	}
+
+	// What was told of the shader, each time anew.
+	private List<List<ProjectDiagnostic>> listen() {
+		var told = new ArrayList<List<ProjectDiagnostic>>();
+		engine.setListener(new ShaderEngine.Listener() {
+			@Override
+			public void onDiagnostics(@NonNull List<ProjectDiagnostic> all) {
+				told.add(all);
+			}
+
+			@Override
+			public void onFramesPerSecond(int fps) {
+			}
+		});
+		return told;
+	}
+
 	private int shown() {
 		return device.draws.stream()
 				.filter(draw -> draw.framebuffer() == 0)
@@ -704,10 +758,32 @@ public class PausedSourcesTest {
 			onPicture.run();
 		}
 
+		private boolean failed;
+		private boolean opened;
+
+		void fail() {
+			failed = true;
+			onPicture.run();
+		}
+
+		void opens() {
+			opened = true;
+			onPicture.run();
+		}
+
 		@Nullable
 		@Override
 		public Said takeFailure() {
-			return answers ? null : Said.of(Said.Kind.CAMERA_ASK);
+			boolean once = failed;
+			failed = false;
+			return once || !answers ? Said.of(Said.Kind.CAMERA_ASK) : null;
+		}
+
+		@Override
+		public boolean takeOpened() {
+			boolean once = opened;
+			opened = false;
+			return once;
 		}
 
 		@Override

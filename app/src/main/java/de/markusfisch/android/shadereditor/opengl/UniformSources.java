@@ -98,7 +98,18 @@ final class UniformSources {
 		warned = true;
 	}
 
-	// Whether a source warned since this was asked last.
+	// What warn() was told does not hold any more.
+	void takeBack(@NonNull Said said) {
+		String message = said.english();
+		for (int i = warnings.size() - 1; i >= 0; --i) {
+			if (warnings.get(i).message().equals(message)) {
+				warnings.remove(i);
+				warned = true;
+			}
+		}
+	}
+
+	// Whether the warnings changed since this was asked last.
 	boolean takeWarned() {
 		boolean result = warned;
 		warned = false;

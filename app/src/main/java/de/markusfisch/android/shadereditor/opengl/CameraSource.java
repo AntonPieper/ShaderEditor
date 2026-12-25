@@ -37,6 +37,9 @@ final class CameraSource implements UniformSource {
 	private boolean failed;
 	// Paused, it runs until it gave a picture.
 	private boolean wanted;
+	// What was said of a camera that could not be had, while it holds.
+	@Nullable
+	private Said warning;
 
 	@Override
 	public void start(@NonNull EngineHost host, @NonNull UniformSources sources) {
@@ -77,11 +80,30 @@ final class CameraSource implements UniformSource {
 			// Stays: a camera that rests gave the numbers of its picture.
 			open |= listener.getOrientation(orientation, addent);
 			seen |= open;
+			if (listener.takeOpened()) {
+				failed = false;
+				takeBackWarning();
+			}
 			Said failure = listener.takeFailure();
 			if (failure != null) {
 				failed = true;
+				// A picture that stands is not waited for, nor is the
+				// camera held for it.
+				wanted = false;
+				if (sources.paused) {
+					listener.setResting(true);
+				}
+				takeBackWarning();
 				sources.warn(failure);
+				warning = failure;
 			}
+		}
+	}
+
+	private void takeBackWarning() {
+		if (warning != null) {
+			sources.takeBack(warning);
+			warning = null;
 		}
 	}
 

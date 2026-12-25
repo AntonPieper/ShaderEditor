@@ -80,9 +80,11 @@ public class CameraListener {
 	private final float[] orientation = new float[4];
 	private final float[] addent = new float[2];
 	private boolean bound;
-	// Why the camera cannot be used, until it was taken.
+	// Why the camera cannot be used, or that it is open after all, until
+	// taken; the later one holds.
 	@Nullable
 	private Said failure;
+	private boolean opened;
 
 	// Every use of a SurfaceTexture holds surfaceLock. The main thread
 	// creates one for each surface request and releases it when CameraX is
@@ -95,8 +97,8 @@ public class CameraListener {
 	// Guarded by surfaceLock: a frame came, and one is in the texture.
 	private boolean arrived;
 	private boolean pictured;
-	// Once, when the first frame came, and when the camera failed: the host
-	// has something new to draw.
+	// When the first frame came, and when the camera failed or opened: the
+	// host has something new to draw.
 	private Runnable onPicture = () -> {
 	};
 
@@ -249,11 +251,18 @@ public class CameraListener {
 	}
 
 	// An error of the camera, such as one in use elsewhere or switched off
-	// by a policy. CameraX goes on trying, so it is kept.
+	// by a policy, or that it is open. CameraX goes on trying, so it is
+	// kept.
 	void heard(@NonNull CameraState state) {
 		var error = state.getError();
 		if (error != null) {
 			fail(cannotOpen("error " + error.getCode()));
+		} else if (state.getType() == CameraState.Type.OPEN) {
+			synchronized (this) {
+				failure = null;
+				opened = true;
+			}
+			onPicture.run();
 		}
 	}
 
@@ -358,6 +367,7 @@ public class CameraListener {
 	public void fail(@NonNull Said said) {
 		synchronized (this) {
 			failure = said;
+			opened = false;
 		}
 		onPicture.run();
 	}
@@ -367,6 +377,12 @@ public class CameraListener {
 		Said said = failure;
 		failure = null;
 		return said;
+	}
+
+	public synchronized boolean takeOpened() {
+		boolean result = opened;
+		opened = false;
+		return result;
 	}
 
 	// GL thread. True once the texture has a picture.

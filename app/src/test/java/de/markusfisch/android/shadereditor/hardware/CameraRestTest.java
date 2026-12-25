@@ -1,10 +1,12 @@
 package de.markusfisch.android.shadereditor.hardware;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.Manifest;
@@ -198,6 +200,24 @@ public class CameraRestTest {
 				CameraState.StateError.create(
 						CameraState.ERROR_CAMERA_IN_USE)));
 		assertEquals(1, told[0]);
+		assertNotNull(listener.takeFailure());
+	}
+
+	// What was not taken yet is outdated by what comes after it.
+	@Test
+	public void anOpenCameraOutdatesItsError() {
+		var error = CameraState.create(CameraState.Type.PENDING_OPEN,
+				CameraState.StateError.create(
+						CameraState.ERROR_CAMERA_IN_USE));
+		var open = CameraState.create(CameraState.Type.OPEN);
+		listener.heard(error);
+		listener.heard(open);
+		assertNull(listener.takeFailure());
+		assertTrue(listener.takeOpened());
+		assertFalse(listener.takeOpened());
+		listener.heard(open);
+		listener.heard(error);
+		assertFalse(listener.takeOpened());
 		assertNotNull(listener.takeFailure());
 	}
 
