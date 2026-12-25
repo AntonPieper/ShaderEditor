@@ -768,6 +768,7 @@
 	<string name="passes_size_choice">%1$s · %2$d × %3$d</string>
 	<string name="passes_error">error</string>
 	<string name="passes_warning">warning</string>
+	<string name="unset_global">Nothing gives %1$s a value, so what it holds is open; write = %2$s</string>
 	<string name="passes_starts_from">Starts from</string>
 	<string name="passes_reads">Reads</string>
 	<string name="passes_microphone">Microphone</string>

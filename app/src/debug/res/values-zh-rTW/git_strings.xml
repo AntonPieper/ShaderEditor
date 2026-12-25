@@ -164,4 +164,8 @@
 		<item quantity="other">還有 %d 處衝突</item>
 	</plurals>
 	<string name="git_marks_are_text">這些標記屬於內文</string>
+	<string name="git_community_new">在 GitHub 上新增 Community 項目</string>
+	<string name="git_community_mine">我在 GitHub 上的 Community 項目</string>
+	<string name="git_community_never_pushed">尚未推送任何內容，其他人什麼也看不到。</string>
+	<string name="git_community_not_pushed">還有內容未推送，其他人看到的是舊版本。</string>
 </resources>
