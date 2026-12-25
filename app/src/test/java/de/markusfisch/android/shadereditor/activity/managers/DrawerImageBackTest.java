@@ -9,7 +9,6 @@ import android.graphics.Bitmap;
 import android.os.Looper;
 import android.view.View;
 
-import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.junit.Test;
@@ -23,7 +22,6 @@ import java.io.File;
 import java.nio.file.Files;
 import java.util.concurrent.CountDownLatch;
 
-import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -39,10 +37,7 @@ public class DrawerImageBackTest extends DrawerOnScreen {
 				.compress(Bitmap.CompressFormat.PNG, 100, out);
 		Files.write(new File(library, "pics/photo.png").toPath(), out.toByteArray());
 		file("pics/sub/note.md", "x", 1);
-		DrawerLayout layout = screen.findViewById(R.id.drawer_layout);
-		layout.openDrawer((View) screen.findViewById(R.id.navigation_drawer),
-				false);
-		work();
+		openDrawer();
 		View lists = ReflectionHelpers.getField(browser, "lists");
 		assertTrue("lists shown", lists.isShown());
 		// A slow read is under way: the photo's waits.

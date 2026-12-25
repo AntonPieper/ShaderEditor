@@ -1,46 +1,99 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The bar at the foot and what it becomes when it is pulled up: as high as
-what it offers. The running shader stands above it. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- The bar at the foot and the page it becomes when it is pulled up: the
+open shader and, scrolled on, the list of all. SheetPage lays its parts out
+itself; the running shader stands above it. -->
+<de.markusfisch.android.shadereditor.widget.SheetPage xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:app="http://schemas.android.com/apk/res-auto"
 	android:id="@+id/shader_sheet"
 	android:layout_width="match_parent"
 	android:layout_height="wrap_content"
-	android:background="?attr/colorSurfaceContainer"
 	android:clipChildren="false"
 	app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior">
 
-	<!-- Under its lower end, which leaves the window's as the list makes
-		way for the rest. -->
 	<View
+		android:id="@+id/page_plain"
 		android:layout_width="match_parent"
-		android:layout_height="1000dp"
-		android:layout_gravity="bottom"
-		android:layout_marginBottom="-1000dp"
-		android:background="?attr/colorSurfaceContainer" />
+		android:layout_height="0dp" />
 
 	<View
 		android:id="@+id/sheet_edge"
 		android:layout_width="match_parent"
-		android:layout_height="110dp"
-		android:layout_marginTop="-110dp" />
+		android:layout_height="110dp" />
+
+	<View
+		android:id="@+id/page_tone"
+		android:layout_width="match_parent"
+		android:layout_height="0dp" />
 
 	<androidx.core.widget.NestedScrollView
 		android:id="@+id/sheet_scroll"
 		android:layout_width="match_parent"
 		android:layout_height="wrap_content"
-		android:clipToPadding="false">
+		android:clipToPadding="false"
+		android:visibility="gone">
+
+		<include layout="@layout/sheet_list" />
+	</androidx.core.widget.NestedScrollView>
+
+	<!-- Before the list, as it is read. -->
+	<LinearLayout
+		android:id="@+id/page_top"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical"
+		android:visibility="invisible">
 
 		<LinearLayout
+			android:id="@+id/navigation_header"
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
-			android:orientation="vertical">
+			android:gravity="center_vertical"
+			android:minHeight="?attr/actionBarSize"
+			android:orientation="horizontal"
+			android:paddingHorizontal="4dp"
+			android:paddingVertical="4dp">
 
-			<include layout="@layout/sheet_rest" />
-
-			<include layout="@layout/sheet_list" />
+			<include layout="@layout/navigation_path" />
 		</LinearLayout>
-	</androidx.core.widget.NestedScrollView>
+
+		<View
+			android:id="@+id/navigation_hairline"
+			android:layout_width="match_parent"
+			android:layout_height="@dimen/se_hairline"
+			android:background="?attr/colorOutlineVariant" />
+
+		<!-- While the level is read again; takes no height of its own. -->
+		<com.google.android.material.progressindicator.LinearProgressIndicator
+			android:id="@+id/page_reloading"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="-4dp"
+			android:indeterminate="true"
+			android:visibility="gone"
+			app:trackThickness="4dp" />
+	</LinearLayout>
+
+	<include layout="@layout/navigation_lists" />
+
+	<!-- The first row of the list, into which the page puts it. -->
+	<include layout="@layout/sheet_rest" />
+
+	<include
+		layout="@layout/navigation_bar"
+		android:visibility="invisible" />
+
+	<!-- Under the bar while the list is behind it. -->
+	<View
+		android:id="@+id/page_foot"
+		android:layout_width="match_parent"
+		android:layout_height="0dp"
+		android:alpha="0" />
+
+	<!-- Behind Android's bar, where nothing of the page may be seen. -->
+	<View
+		android:id="@+id/page_strip"
+		android:layout_width="match_parent"
+		android:layout_height="0dp" />
 
 	<include layout="@layout/shader_bar" />
 
@@ -48,8 +101,7 @@ what it offers. The running shader stands above it. -->
 		android:id="@+id/sheet_handle"
 		android:layout_width="32dp"
 		android:layout_height="4dp"
-		android:layout_gravity="center_horizontal"
 		android:layout_marginTop="4dp"
 		android:alpha="0"
 		android:background="@drawable/sheet_handle" />
-</FrameLayout>
+</de.markusfisch.android.shadereditor.widget.SheetPage>

@@ -26,6 +26,7 @@ import com.google.android.material.color.MaterialColors;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.graphics.PictureTone;
 import de.markusfisch.android.shadereditor.widget.FittingLinearLayout;
+import de.markusfisch.android.shadereditor.widget.SheetPage;
 
 /**
  * Where everything is while the sheet is open so far. The running shader
@@ -48,11 +49,16 @@ final class SheetPath {
 	private final NestedScrollView scroll;
 	private final ViewGroup rest;
 	private final boolean sideways;
+	// What the sheet is upright, null sideways.
+	@Nullable
+	private final SheetPage page;
+	private final View handle;
 	// In portrait: from the bar to the open sheet.
 	private final Grown name;
 	private final Grown line;
 	private final int plain;
 	private int tone;
+	private int tinted;
 	private float progress;
 	private boolean list;
 	// How far the shader goes, and how far a sheet that lies sideways.
@@ -75,7 +81,9 @@ final class SheetPath {
 		shaders = bar.findViewById(R.id.bar_shaders);
 		edge = sheet.findViewById(R.id.sheet_edge);
 		scroll = sheet.findViewById(R.id.sheet_scroll);
-		rest = sheet.findViewById(R.id.sheet_rest);
+		page = sheet instanceof SheetPage upright ? upright : null;
+		handle = sheet.findViewById(R.id.sheet_handle);
+		rest = SheetPage.find(sheet, R.id.sheet_rest);
 		name = new Grown(bar.findViewById(R.id.bar_name),
 				rest.findViewById(R.id.sheet_name));
 		line = new Grown(bar.findViewById(R.id.bar_line),
@@ -146,20 +154,45 @@ final class SheetPath {
 	}
 
 	private void place() {
-		int free = ((View) sheet.getParent()).getHeight() - sheet.getHeight();
+		int room = page != null ? page.getRoom() : 0;
+		int free = ((View) sheet.getParent()).getHeight() -
+				sheet.getHeight() + room;
 		if (sideways) {
 			shift = scroll.getWidth() / 2f;
 		} else if (!list || shift == 0) {
 			// The list reaches higher: the shader stays where it is.
 			shift = (shader.getHeight() - Math.max(0, free)) / 2f;
 		}
-		name.place(sheet);
-		line.place(sheet);
+		if (name.large.isAttachedToWindow()) {
+			int scrolled = page != null ? page.scrolled() : 0;
+			name.place(sheet, room, scrolled);
+			line.place(sheet, room, scrolled);
+		}
+	}
+
+	/** The page stands at the shader again: its names are where they are. */
+	void stands() {
+		place();
+		lay(progress);
+	}
+
+	/** The page was scrolled. */
+	void scrolled() {
+		lay(progress);
+	}
+
+	/** Whether nothing of the shader is seen. */
+	boolean covers() {
+		return page != null && !list && progress == 1 && page.share() == 1;
 	}
 
 	// The one place that says where everything is while it is open so far.
 	void lay(float p) {
 		progress = p;
+		if (page != null) {
+			layPage(p);
+			return;
+		}
 		code.setAlpha(1 - between(0, .3f, p));
 		shaders.setAlpha(1 - between(0, .2f, p));
 		state.setAlpha(1 - between(0, .3f, p));
@@ -167,19 +200,67 @@ final class SheetPath {
 		signs.setAlpha(between(.6f, 1, p));
 		signs.setVisibility(p > .6f ? View.VISIBLE : View.INVISIBLE);
 		bar.setVisibility(p < .4f ? View.VISIBLE : View.INVISIBLE);
-		if (sideways) {
-			laySideways(p);
-		} else {
-			layUpright(p);
+		laySideways(p);
+	}
+
+	// From the bar to the shader's first screen, and from there, scrolled,
+	// to the list, where the bar stands at the foot again: there it stays
+	// while the page comes or goes with the list.
+	private void layPage(float p) {
+		float q = list ? 0 : page.share();
+		boolean grows = q == 0;
+		code.setAlpha(grows ? 1 - between(0, .3f, p) : 1);
+		shaders.setAlpha(grows ? 1 - between(0, .2f, p) : 1);
+		state.setAlpha(grows ? 1 - between(0, .3f, p) : 1);
+		float there = between(.7f, 1, q);
+		// The keyboard stands in its place while one searches.
+		boolean bars = grows ? p < .4f : there > 0 && !page.isTyping();
+		bar.setAlpha(grows ? 1 : there);
+		show(bar, bars);
+		int foot = ((View) sheet.getParent()).getHeight() -
+				page.footHeight() - sheet.getTop();
+		bar.setTranslationY(grows ? page.getRoom() : foot);
+		page.foot().setTranslationY(foot);
+		page.foot().setAlpha(there);
+		// They come out from behind the bar with the page.
+		View tools = page.tools();
+		tools.setTranslationY(Math.max(0, foot - tools.getHeight()));
+		tools.setAlpha(there);
+		show(tools, there > 0);
+		float topped = between(.6f, 1, q);
+		page.top().setAlpha(topped);
+		show(page.top(), topped > 0);
+		over.setAlpha(between(.6f, 1, p));
+		float signed = between(.6f, 1, p) * (1 - between(0, .5f, q));
+		signs.setAlpha(signed);
+		show(signs, signed > 0);
+		page.layGround();
+		edge.setTranslationY(page.getRoomLeft());
+		handle.setTranslationY(page.getRoom());
+		layUpright(grows ? p : 1);
+		shader.setTranslationY(-shift * p);
+		if (!grows) {
+			name.putBack();
+			line.putBack();
+		}
+	}
+
+	// Not told again: a view that hears it draws itself anew.
+	private static void show(@NonNull View view, boolean shown) {
+		int visibility = shown ? View.VISIBLE : View.INVISIBLE;
+		if (view.getVisibility() != visibility) {
+			view.setVisibility(visibility);
 		}
 	}
 
 	private void layUpright(float p) {
-		shader.setTranslationY(-shift * p);
 		float toned = between(.2f, .8f, p);
-		scroll.getBackground().setAlpha(Math.round(255 * toned));
-		edge.getBackground().setTint(ColorUtils.blendARGB(plain, tone,
-				toned));
+		page.setGroundAlpha(Math.round(255 * toned));
+		int melts = ColorUtils.blendARGB(plain, tone, toned);
+		if (melts != tinted) {
+			tinted = melts;
+			edge.getBackground().setTint(melts);
+		}
 		// Its upper end melts into the shader, but for the list's.
 		edge.setPivotY(edge.getHeight());
 		edge.setScaleY(list ? 0 : between(.28f, 1, p));
@@ -192,7 +273,6 @@ final class SheetPath {
 				child.setAlpha(rests);
 			}
 		}
-		View handle = sheet.findViewById(R.id.sheet_handle);
 		handle.setAlpha(between(.02f, .1f, p) * (1 - between(.35f, .7f, p)));
 	}
 
@@ -214,10 +294,16 @@ final class SheetPath {
 		// While the ground is seen, its hue does not jump for a like one.
 		tone = PictureTone.of(picture, plain,
 				progress > 0 && tone != plain ? tone : 0);
-		scroll.setBackground(new GradientDrawable(sideways
+		var ground = new GradientDrawable(sideways
 				? GradientDrawable.Orientation.LEFT_RIGHT
 				: GradientDrawable.Orientation.TOP_BOTTOM,
-				new int[]{tone, plain}));
+				new int[]{tone, plain});
+		if (page != null) {
+			page.setGround(ground);
+		} else {
+			scroll.setBackground(ground);
+		}
+		tinted = tone;
 		edge.getBackground().setTint(tone);
 		lay(progress);
 	}
@@ -244,11 +330,20 @@ final class SheetPath {
 			}
 		}
 
-		void place(@NonNull View sheet) {
+		// From the bar at the foot, below the room, to the unscrolled page.
+		void place(@NonNull View sheet, int room, int scrolled) {
 			from.setEmpty();
 			to.setEmpty();
 			((ViewGroup) sheet).offsetDescendantRectToMyCoords(small, from);
 			((ViewGroup) sheet).offsetDescendantRectToMyCoords(large, to);
+			from.offset(0, room);
+			to.offset(0, scrolled);
+		}
+
+		/** The small one stands in the bar again. */
+		void putBack() {
+			put(small, 0, 0, 1);
+			small.setAlpha(1);
 		}
 
 		void lay(float p) {

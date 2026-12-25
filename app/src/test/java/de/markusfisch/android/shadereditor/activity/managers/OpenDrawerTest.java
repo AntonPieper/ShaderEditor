@@ -35,7 +35,7 @@ import de.markusfisch.android.shadereditor.project.Projects;
 
 // What comes into the library while the drawer is shown stands in it.
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = {23, 35}, qualifiers = "en-rUS-w360dp-h640dp")
+@Config(sdk = {23, 35}, qualifiers = "en-rUS-w640dp-h360dp-land")
 public class OpenDrawerTest extends DrawerOnScreen {
 	private static final String TEXT = "void main() {}\n";
 
