@@ -20,8 +20,10 @@ import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Unzip;
 import de.markusfisch.android.shadereditor.widget.Message;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Opens a ZIP like a folder: the chooser of a folder asks where to,
@@ -56,12 +58,12 @@ final class ZipOpening {
 		private boolean read;
 		// Why it cannot be unpacked anywhere.
 		@Nullable
-		private String unusable;
+		private Said unusable;
 		// Where it goes, once chosen, and why that refused it.
 		@Nullable
 		private Level into;
 		@Nullable
-		private String refused;
+		private Said refused;
 		private int written;
 		@Nullable
 		private Unzip.Result done;
@@ -253,7 +255,7 @@ final class ZipOpening {
 					} else if (folder == null) {
 						// It can go into another folder.
 						of.into = null;
-						of.refused = result.problem();
+						of.refused = Said.reason(result.problem());
 					} else {
 						of.done = result;
 						projects.discard(of.zip);
@@ -337,7 +339,8 @@ final class ZipOpening {
 	}
 
 	@NonNull
-	private String refusal(@NonNull Job of, @NonNull String why) {
-		return activity.getString(R.string.nav_not_unpacked, of.name, why);
+	private String refusal(@NonNull Job of, @NonNull Said why) {
+		return activity.getString(R.string.nav_not_unpacked, of.name,
+				SaidWords.of(activity, why));
 	}
 }

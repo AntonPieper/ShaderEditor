@@ -486,8 +486,7 @@ public final class ProjectFileManager {
 		holds.look(key, opened -> {
 			OpenProject project = opened.project();
 			if (project == null) {
-				failed(ask, path, opened.problem() != null
-						? Said.reason(opened.problem()) : null, failed);
+				failed(ask, path, opened.problem(), failed);
 				return;
 			} else if (ask != asked || destroyed) {
 				holds.release(project);

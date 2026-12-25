@@ -1301,5 +1301,31 @@
 	<string name="said_text_damaged">its text is damaged</string>
 	<string name="said_text_too_large">its text is larger than a document may be</string>
 	<string name="said_not_a_journal">it is no journal</string>
+	<string name="said_only_folders">only folders and documents open here</string>
+	<string name="said_folder_unavailable">this folder is no longer available</string>
+	<string name="said_shader_gone">this shader is no longer on the phone</string>
+	<string name="said_cannot_open">it cannot be opened</string>
+	<string name="said_unknown_project">it is not a known project</string>
+	<string name="said_not_openable">this folder cannot be opened</string>
+	<string name="said_not_text">it is not text</string>
+	<string name="said_one_file">the project is this one file</string>
+	<string name="said_onto_itself">a file cannot move to where it is</string>
+	<string name="said_open_or_unsaved">%1$s is open or has unsaved text</string>
+	<string name="said_already_there">there is already a %1$s</string>
+	<string name="said_not_followed">%1$s is %2$s now, but %3$s could not follow (%4$s) nor %2$s go back: %5$s</string>
+	<string name="said_folder_closed">the folder was closed</string>
+	<string name="said_out_of_memory">it does not fit into memory</string>
+	<string name="said_nothing_created">nothing can be created in this folder</string>
+	<string name="said_no_room_to_copy">there is no room to copy it</string>
+	<string name="said_not_listed_name">%1$s cannot be listed</string>
+	<string name="said_name_not_copied">%1$s: its name cannot be copied</string>
+	<string name="said_no_library_listing">the library cannot be listed</string>
+	<string name="said_not_opened_file">the file cannot be opened</string>
+	<string name="said_not_read_file">the file cannot be read: %1$s</string>
+	<string name="said_not_open_folder">the folder is not open</string>
+	<string name="said_no_files_to_send">the folder holds no files to send</string>
+	<string name="said_was_closed">%1$s was closed</string>
+	<string name="said_named" translatable="false">%1$s: %2$s</string>
+	<string name="said_also" translatable="false">%1$s; %2$s</string>
 	<string name="said_reason" translatable="false">%1$s</string>
 </resources>
