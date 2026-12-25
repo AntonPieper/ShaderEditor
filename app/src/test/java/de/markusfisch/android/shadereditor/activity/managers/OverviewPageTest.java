@@ -112,6 +112,14 @@ public class OverviewPageTest {
 				StandardCharsets.UTF_8));
 	}
 
+	@Test
+	@Config(sdk = 35)
+	public void thePictureHasNoTooltip() throws IOException {
+		start(5);
+		openShader();
+		assertNull(view(R.id.page_pull).getTooltipText());
+	}
+
 	// The head of the raised page takes a pull wherever it begins.
 	@Test
 	public void aPullFromAnywhereOnTheHeadLeadsToTheList() throws IOException {
@@ -873,9 +881,13 @@ public class OverviewPageTest {
 			assertTrue(rows().getFocusedChild() != null);
 			ProjectFileManager files = field(field(screen.get(), "screen"),
 					"files");
+			ProjectPath path = ProjectPath.of("s5.frag");
+			boolean[] kept = {false};
+			new Projects(screen.get()).setPreview(files.key(), path, "r",
+					new byte[]{1}, problem -> kept[0] = problem == null);
+			Screens.untilJust("the picture kept", () -> kept[0]);
 			ReflectionHelpers.<NavigationDrawer>getField(field(screen.get(),
-					"screen"), "drawer").setPicture(files.key(),
-					ProjectPath.of("s5.frag"), new byte[]{1});
+					"screen"), "drawer").setPicture(files.key(), path);
 			Screens.untilJust("a row changes",
 					rows()::hasPendingAdapterUpdates);
 		}

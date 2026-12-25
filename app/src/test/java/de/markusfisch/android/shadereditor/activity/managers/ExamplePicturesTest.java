@@ -79,7 +79,7 @@ public class ExamplePicturesTest {
 			Row.Inside inside = row.picture().inside();
 			if (inside != null) {
 				without(inside.shown(), found);
-			} else if (row.picture().png() == null &&
+			} else if (row.picture().shot() == null &&
 					row.picture().resource() == 0) {
 				found.add(row.kind() + " " + row.name());
 			}

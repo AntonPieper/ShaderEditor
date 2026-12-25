@@ -10,20 +10,21 @@ import org.junit.Test;
 
 import de.markusfisch.android.shadereditor.navigation.Row.Picture.Icon;
 import de.markusfisch.android.shadereditor.navigation.Row.Picture.Spoken;
+import de.markusfisch.android.shadereditor.project.Shot;
 
 /** What stands in front of a row, by what it is and what is known. */
 public class FaceTest {
-	private static final byte[] PNG = {1, 2, 3};
+	private static final Shot PNG = Shot.of(new byte[]{1, 2, 3});
 
 	// A shader that ran shows its picture edge to edge, wherever it is.
 	@Test
 	public void aShaderThatRanShowsItsPicture() {
 		Row.Picture face = Face.of(Row.Kind.TEXT, "Aurora.frag", PNG);
-		assertArrayEquals(PNG, face.png());
+		assertEquals(PNG, face.shot());
 		assertFalse(face.frame());
 		assertEquals(Spoken.SHADER, face.spoken());
-		assertArrayEquals(PNG, Face.of(Face.Of.SINGLE_FILE, "wave.frag", PNG,
-				true).png());
+		assertEquals(PNG, Face.of(Face.Of.SINGLE_FILE, "wave.frag", PNG,
+				true).shot());
 	}
 
 	// One that never ran shows the empty place of its picture, with
@@ -33,7 +34,7 @@ public class FaceTest {
 		for (String name : new String[]{"Grüße.frag", "blur.FS", "x.fsh"}) {
 			Row.Picture face = Face.of(Row.Kind.TEXT, name, null);
 			assertTrue(name, face.frame());
-			assertNull(face.png());
+			assertNull(face.shot());
 			assertFalse(face.own());
 			assertEquals(Spoken.SHADER_NOT_RUN, face.spoken());
 		}
@@ -80,7 +81,7 @@ public class FaceTest {
 	public void anImageIsItsOwnPicture() {
 		Row.Picture face = Face.of(Row.Kind.IMAGE, "noise.png", PNG);
 		assertTrue(face.own());
-		assertNull(face.png());
+		assertNull(face.shot());
 		assertFalse(face.frame());
 		assertEquals(Icon.IMAGE, face.icon());
 		assertEquals(Spoken.IMAGE, face.spoken());
@@ -90,7 +91,7 @@ public class FaceTest {
 	// what runs in it, else the folder icon.
 	@Test
 	public void aFolderShowsItsShader() {
-		assertArrayEquals(PNG, Face.of(Row.Kind.FOLDER, "Ink", PNG).png());
+		assertEquals(PNG, Face.of(Row.Kind.FOLDER, "Ink", PNG).shot());
 		assertFace(Icon.FOLDER, Spoken.FOLDER, false,
 				Face.of(Row.Kind.FOLDER, "lib", null));
 	}
@@ -98,7 +99,7 @@ public class FaceTest {
 	@Test
 	public void showMoreHasNoFace() {
 		Row.Picture face = Face.of(Row.Kind.MORE, "Show more", PNG);
-		assertNull(face.png());
+		assertNull(face.shot());
 		assertEquals(Spoken.NONE, face.spoken());
 	}
 
@@ -139,7 +140,7 @@ public class FaceTest {
 		assertEquals(icon, face.icon());
 		assertEquals(spoken, face.spoken());
 		assertEquals(dim, face.dim());
-		assertNull(face.png());
+		assertNull(face.shot());
 		assertFalse(face.own());
 		assertFalse(face.frame());
 		assertEquals(0, face.resource());

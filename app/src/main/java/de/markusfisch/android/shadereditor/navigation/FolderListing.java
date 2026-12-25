@@ -13,6 +13,7 @@ import de.markusfisch.android.shadereditor.project.FileKind;
 import de.markusfisch.android.shadereditor.project.FileRole;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectManifest;
+import de.markusfisch.android.shadereditor.project.Shot;
 
 /**
  * The sections a level of a folder opened before lists, from what is
@@ -100,7 +101,7 @@ public final class FolderListing {
 	 * folder before it is entered.
 	 */
 	public record Facts(Level level, Reading reading,
-			Map<String, byte[]> pictures, String wallpaper,
+			Map<String, Shot> pictures, String wallpaper,
 			String manifestLine, String main,
 			List<Readme.Linked> readme,
 			List<OpenProject.Used> used, String running,
@@ -251,7 +252,7 @@ public final class FolderListing {
 			return null;
 		}
 		List<Row> rows = new ArrayList<>();
-		Map<String, byte[]> pictures = holdings.pictures();
+		Map<String, Shot> pictures = holdings.pictures();
 		Map<String, Contents.Entry> mine = new HashMap<>();
 		for (Contents.Entry entry : latest.all()) {
 			mine.put(entry.path(), entry);
@@ -262,14 +263,14 @@ public final class FolderListing {
 				Math.min(Latest.FIRST, order.size()))) {
 			if (one.from() == null) {
 				Contents.Entry entry = mine.get(one.path());
-				byte[] png = pictures.get(one.path());
+				Shot shot = pictures.get(one.path());
 				rows.addAll(dress(facts, List.of(Latest.row(entry,
-						png != null ? png : one.png(),
+						shot != null ? shot : one.shot(),
 						Latest.line(entry, null, words)))));
 			} else {
 				Contents.Entry entry = new Contents.Entry(one.path(), false,
 						0);
-				Row row = Latest.row(entry, one.png(),
+				Row row = Latest.row(entry, one.shot(),
 						words.in(one.from()));
 				// What was opened ran: a shader, however it is named.
 				rows.add(new Row(one.rowKey(), Row.Kind.SHADER, row.picture(),
@@ -363,7 +364,7 @@ public final class FolderListing {
 				dressed.add(row);
 				continue;
 			}
-			byte[] picture = facts.pictures().get(row.key());
+			Shot picture = facts.pictures().get(row.key());
 			if (row.kind() == Row.Kind.FOLDER) {
 				dressed.add(facts.holdings() != null
 						? facts.holdings().row(row, picture, words)
@@ -417,7 +418,7 @@ public final class FolderListing {
 	}
 
 	// The row with its face and its line.
-	static Row dressed(Row row, byte[] picture, boolean pass,
+	static Row dressed(Row row, Shot picture, boolean pass,
 			String detail) {
 		return row.with(pass
 				? Face.of(Face.Of.PASS, row.name(), picture, true)

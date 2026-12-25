@@ -6,6 +6,7 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.util.Consumer;
 
 import com.google.android.material.snackbar.Snackbar;
 
@@ -27,6 +28,7 @@ import de.markusfisch.android.shadereditor.syntax.GlslSyntax;
 import de.markusfisch.android.shadereditor.tree.OneText;
 import de.markusfisch.android.shadereditor.tree.ShaderTree;
 import de.markusfisch.android.shadereditor.view.SoftKeyboard;
+import de.markusfisch.android.shadereditor.widget.LookSheet;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.UsesSheet;
 
@@ -41,7 +43,7 @@ import de.markusfisch.android.shadereditor.widget.UsesSheet;
  * changed meanwhile never comes. A text without a folder is its own
  * program: its analysis' tree answers, on the thread that owns it.
  */
-final class WordDefinition {
+public final class WordDefinition {
 	enum Step {
 		JUMP, LIST, USES, LOOK_UP, TELL
 	}
@@ -133,12 +135,7 @@ final class WordDefinition {
 	private void show(@NonNull String word, @NonNull String file, int line,
 			int column, @Nullable BuiltTrees.Definition definition) {
 		Context context = view.getContext();
-		// What a driver or the language may see differently.
-		String doubt = definition == null ? null : definition.guess()
-				? context.getString(R.string.definition_guess, word)
-				: definition.orLanguage()
-				? context.getString(R.string.definition_or_language, word)
-				: null;
+		String doubt = doubt(context, word, definition);
 		Step step = step(definition, file, line, column,
 				WordDocs.uniform(word) != null);
 		switch (step) {
@@ -149,18 +146,15 @@ final class WordDefinition {
 					() -> tell(context.getString(R.string.definition_builtin,
 							word)));
 			case USES -> docs.uses(word, false);
-			case LIST -> list(word, file, definition.places(), doubt);
-			// A guess is in the sentence: one sentence fits a message.
-			case TELL -> tell(definition != null &&
-					definition.why() == OneText.Why.UNREAD
-					? context.getString(R.string.definition_unread, word,
-							definition.unread().toString())
-					: context.getString(why(definition), word));
+			case LIST -> list(word, file, definition.places(), doubt,
+					SoftKeyboard.isOpen(view));
+			case TELL -> tell(none(context, word, definition));
 			case JUMP -> {
 				BuiltTrees.Place place = definition.places().get(0);
 				String to = Objects.toString(place.file(), WordUses.ONE);
 				if (!to.equals(file)) {
-					host.look(to, place.line() + 1, place.start(), doubt);
+					host.look(to, place.line() + 1, place.start(), doubt,
+							null);
 					return;
 				}
 				host.jump(null, place.line() + 1, place.start(), null);
@@ -169,6 +163,63 @@ final class WordDefinition {
 				}
 			}
 		}
+	}
+
+	// What a driver or the language may see differently.
+	@Nullable
+	private static String doubt(@NonNull Context context,
+			@NonNull String word,
+			@Nullable BuiltTrees.Definition definition) {
+		return definition == null ? null : definition.guess()
+				? context.getString(R.string.definition_guess, word)
+				: definition.orLanguage()
+				? context.getString(R.string.definition_or_language, word)
+				: null;
+	}
+
+	// A guess is in the sentence: one sentence fits a message.
+	@NonNull
+	private static String none(@NonNull Context context, @NonNull String word,
+			@Nullable BuiltTrees.Definition definition) {
+		return definition != null && definition.why() == OneText.Why.UNREAD
+				? context.getString(R.string.definition_unread, word,
+				definition.unread().toString())
+				: context.getString(why(definition), word);
+	}
+
+	/**
+	 * Go to definition from a file shown over the one in the editor, whose
+	 * path is file: to gets the one place, or the one chosen in the list of
+	 * several, which is returned while it shows. say gets what there is to
+	 * say; view is the one shown.
+	 */
+	@Nullable
+	public static UsesSheet follow(@NonNull View view, @NonNull String word,
+			@NonNull String file,
+			@Nullable BuiltTrees.Definition definition,
+			@NonNull Consumer<String> say,
+			@NonNull Consumer<WordPlaces.Place> to) {
+		Context context = view.getContext();
+		if (definition == null || definition.places().isEmpty()) {
+			// The language's own is declared nowhere.
+			say.accept(definition != null &&
+					definition.why() == OneText.Why.LANGUAGE
+					? context.getString(R.string.definition_builtin, word)
+					: none(context, word, definition));
+			return null;
+		}
+		List<BuiltTrees.Place> places = definition.places();
+		String doubt = doubt(context, word, definition);
+		if (places.size() > 1) {
+			return list(context, word, file, places, doubt, to);
+		}
+		BuiltTrees.Place place = places.get(0);
+		to.accept(new WordPlaces.Place(Objects.toString(place.file(), file),
+				0, place.line(), place.start(), place.code(), false));
+		if (doubt != null) {
+			say.accept(doubt);
+		}
+		return null;
 	}
 
 	// Why a name has no place to go to.
@@ -187,10 +238,31 @@ final class WordDefinition {
 		};
 	}
 
+	// A row of another file is shown over this one, the list behind its
+	// arrow.
+	private void list(@NonNull String word, @NonNull String file,
+			@NonNull List<BuiltTrees.Place> places, @Nullable String doubt,
+			boolean keyboard) {
+		sheet = list(view.getContext(), word, file, places, doubt, place -> {
+			if (place.file().equals(file)) {
+				host.jump(null, place.line() + 1, place.column(), null);
+			} else {
+				host.look(place.file(), place.line() + 1, place.column(), null,
+						new LookSheet.Origin(view.getContext().getString(
+								R.string.definition), () -> list(word, file,
+								places, doubt, keyboard)));
+			}
+		});
+		sheet.setOnDismiss(() -> view.post(() -> host.refocus(keyboard)));
+	}
+
 	// Lists the places in the rows of Uses, each file's under its name,
 	// but for a text without a folder; a tap goes there.
-	private void list(@NonNull String word, @NonNull String file,
-			@NonNull List<BuiltTrees.Place> places, @Nullable String doubt) {
+	@NonNull
+	private static UsesSheet list(@NonNull Context context,
+			@NonNull String word, @NonNull String file,
+			@NonNull List<BuiltTrees.Place> places, @Nullable String doubt,
+			@NonNull Consumer<WordPlaces.Place> to) {
 		List<WordPlaces.Group> groups = new ArrayList<>();
 		for (BuiltTrees.Place place : places) {
 			String in = Objects.toString(place.file(), WordUses.ONE);
@@ -202,18 +274,14 @@ final class WordDefinition {
 			groups.get(groups.size() - 1).places().add(new WordPlaces.Place(
 					in, 0, place.line(), place.start(), place.code(), false));
 		}
-		boolean keyboard = SoftKeyboard.isOpen(view);
-		Context context = view.getContext();
-		sheet = new UsesSheet(context,
-				ShaderEditorApp.preferences.getFont(), place -> host.jump(
-				place.file().equals(file) ? null : place.file(),
-				place.line() + 1, place.column(), null));
-		sheet.setOnDismiss(() -> view.post(() -> host.refocus(keyboard)));
-		sheet.show(new UsesSheet.Content(word, file, groups, List.of(), false, false,
-				null, Set.of(), null));
+		UsesSheet sheet = new UsesSheet(context,
+				ShaderEditorApp.preferences.getFont(), to::accept);
+		sheet.show(new UsesSheet.Content(word, file, groups, List.of(), false,
+				false, null, Set.of(), null));
 		String count = context.getResources().getQuantityString(
 				R.plurals.definitions, places.size(), places.size());
 		sheet.setCount(doubt == null ? count : count + ". " + doubt);
+		return sheet;
 	}
 
 	void close() {
