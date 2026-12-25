@@ -571,7 +571,12 @@ public class ExtraKeysManager implements ViewTreeObserver.OnGlobalFocusChangeLis
 		showKeys();
 	}
 
-	/** The Menu key, for the open file in the row; whether it was taken. */
+	/** Take the name in the bar, held for a file that has no row. */
+	void setName(@NonNull View name) {
+		files.setName(name);
+	}
+
+	/** The Menu key, for the open file; whether it was taken. */
 	public boolean fileMenuKey(@NonNull KeyEvent event) {
 		return files.menuKey(event);
 	}

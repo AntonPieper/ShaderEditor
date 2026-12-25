@@ -45,10 +45,14 @@ final class RowFiles {
 		/** Asks for a new file in the folder at path, "" for the root. */
 		void add(@NonNull String path);
 
-		/** What can be done with the file at path, in groups. */
+		/**
+		 * What can be done with the file at path, in groups; alone where
+		 * there is no row, and so no "+" for a new one.
+		 */
 		@NonNull
 		default List<List<Act>> acts(@NonNull OpenProject project,
-				@NonNull ProjectPath path, @NonNull Can can, boolean open) {
+				@NonNull ProjectPath path, @NonNull Can can, boolean open,
+				boolean alone) {
 			return List.of();
 		}
 	}
@@ -166,10 +170,10 @@ final class RowFiles {
 	 * asked about it.
 	 */
 	@NonNull
-	List<List<Act>> acts(@NonNull ProjectPath path) {
+	List<List<Act>> acts(@NonNull ProjectPath path, boolean alone) {
 		Can can = cans.get(path);
 		return project != null && can != null
-				? host.acts(project, path, can, path.equals(shown))
+				? host.acts(project, path, can, path.equals(shown), alone)
 				: List.of();
 	}
 
@@ -255,6 +259,7 @@ final class RowFiles {
 	private void forget() {
 		++asked;
 		asking.clear();
+		cans = Map.of();
 		project = null;
 		of = null;
 		shown = null;
@@ -266,7 +271,6 @@ final class RowFiles {
 		folder = null;
 		adds = false;
 		files = List.of();
-		cans = Map.of();
 	}
 
 	private void name(@NonNull List<ProjectPath> paths) {

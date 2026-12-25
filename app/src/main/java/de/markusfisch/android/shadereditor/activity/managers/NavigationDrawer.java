@@ -378,6 +378,18 @@ public class NavigationDrawer implements ShaderList {
 					}
 
 					@Override
+					public void onHere(@NonNull String key,
+							@NonNull ProjectPath path) {
+						offer(activity.getString(R.string.nav_file_created,
+								path.getFileName()), R.string.nav_rename, () -> {
+							OpenProject project = holds.held(key);
+							if (project != null) {
+								renameRead(key, project, path);
+							}
+						});
+					}
+
+					@Override
 					public void onFolder(@NonNull String key,
 							@NonNull ProjectPath path) {
 						reread(key, path);
@@ -424,8 +436,8 @@ public class NavigationDrawer implements ShaderList {
 			@Override
 			public List<List<Act>> acts(@NonNull OpenProject project,
 					@NonNull ProjectPath path, @NonNull RowFiles.Can can,
-					boolean isOpen) {
-				return fileActs(project, path, can, isOpen);
+					boolean isOpen, boolean alone) {
+				return fileActs(project, path, can, isOpen, alone);
 			}
 		});
 
@@ -919,7 +931,7 @@ public class NavigationDrawer implements ShaderList {
 	@NonNull
 	private List<List<Act>> fileActs(@NonNull OpenProject project,
 			@NonNull ProjectPath path, @NonNull RowFiles.Can can,
-			boolean isOpen) {
+			boolean isOpen, boolean alone) {
 		List<Act> file = new ArrayList<>();
 		List<List<Act>> groups = new ArrayList<>();
 		if (!can.write()) {
@@ -938,12 +950,13 @@ public class NavigationDrawer implements ShaderList {
 			file.add(Act.runThisFile(activity,
 					() -> project.runThisFile(path)));
 		}
-		file.add(Act.rename(activity, () -> folderActions.namesBeside(key,
-				path, names -> {
-					if (!destroyed) {
-						folderActions.rename(key, project, path, names, null);
-					}
-				})));
+		file.add(Act.rename(activity,
+				() -> renameRead(key, project, path)));
+		if (alone) {
+			String folder = path.getFolder();
+			file.add(Act.newFileHere(activity, () -> newFile.here(key,
+					folder.isEmpty() ? null : ProjectPath.of(folder))));
+		}
 		file.add(Act.saveCopy(activity, () -> folderActions.saveCopies(key,
 				project, List.of(path))));
 		if (can.movable()) {
@@ -954,6 +967,16 @@ public class NavigationDrawer implements ShaderList {
 		groups.add(List.of(Act.delete(activity,
 				() -> delete(key, project, path))));
 		return groups;
+	}
+
+	// As rename, where no list has read the names beside the file.
+	private void renameRead(@NonNull String key, @NonNull OpenProject project,
+			@NonNull ProjectPath path) {
+		folderActions.namesBeside(key, path, names -> {
+			if (!destroyed) {
+				folderActions.rename(key, project, path, names, null);
+			}
+		});
 	}
 
 	/** Ask whether to delete the file at path, as its row does. */

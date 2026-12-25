@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.activity.managers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -14,6 +15,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ListAdapter;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.ListPopupWindow;
@@ -38,7 +40,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.markusfisch.android.shadereditor.R;
+import de.markusfisch.android.shadereditor.navigation.Level;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
+import de.markusfisch.android.shadereditor.project.Projects;
 
 // A file held in the row of files, or the open one tapped, on the real screen.
 @RunWith(RobolectricTestRunner.class)
@@ -286,4 +290,96 @@ public class FileMenuTest extends DrawerOnScreen {
 			assertTrue(folder.setWritable(true));
 		}
 	}
+
+	// Bloom.frag is open; it is all there is of it, so there is no row.
+	private View name(String folder) throws IOException {
+		start();
+		file(folder + "Bloom.frag", TEXT, 1);
+		if (folder.isEmpty()) {
+			openDrawer();
+			browser.go(Level.root(new Projects(screen).libraryKey()));
+			browser.folder().forget();
+			work();
+		} else {
+			enter(folder.substring(0, folder.length() - 1));
+		}
+		shown("Bloom.frag").performClick();
+		work();
+		assertFalse(fileRow().shows());
+		return screen.findViewById(R.id.bar_names);
+	}
+
+	private void holdName(View name) {
+		assertTrue(name.performLongClick());
+	}
+
+	@Test
+	public void theNameOfAShaderOfOneFileHasTheMenu() throws IOException {
+		View name = name("");
+		holdName(name);
+		assertEquals(List.of("Rename", "New file here", "Save a copy",
+				"Move…", "Delete"), entries());
+	}
+
+	@Test
+	public void newFileHereMakesOneAtOnceAndOffersItsName()
+			throws IOException {
+		View name = name("Loose/");
+		file("Loose/Untitled.frag", TEXT, 1);
+		holdName(name);
+		pick(R.drawable.ic_add);
+		assertTrue(new File(library, "Loose/Untitled 2.frag").exists());
+		assertEquals("Untitled 2.frag created", said().getText().toString());
+		TextView rename = screen.findViewById(
+				com.google.android.material.R.id.snackbar_action);
+		assertEquals("Rename", rename.getText().toString());
+		rename.performClick();
+		work();
+		assertTrue(ShadowDialog.getLatestDialog().isShowing());
+	}
+
+	@Test
+	public void newFileHereAtTheRootOfTheLibrary() throws IOException {
+		View name = name("");
+		holdName(name);
+		pick(R.drawable.ic_add);
+		assertTrue(new File(library, "Untitled.frag").exists());
+		assertEquals("Untitled.frag created", said().getText().toString());
+	}
+
+	private TextView said() {
+		return screen.findViewById(
+				com.google.android.material.R.id.snackbar_text);
+	}
+
+	@Test
+	public void theNameOfAProjectHasNoneAsItsFilesHaveTheirs()
+			throws IOException {
+		pond();
+		screen.findViewById(R.id.bar_names).performLongClick();
+		assertNull(menu());
+	}
+
+	@Test
+	public void aScreenReaderAndTheMenuKeyReachThatOfTheName()
+			throws IOException {
+		View name = name("");
+		AccessibilityNodeInfo node = name.createAccessibilityNodeInfo();
+		List<String> labels = new ArrayList<>();
+		for (AccessibilityNodeInfo.AccessibilityAction action :
+				node.getActionList()) {
+			if (action.getLabel() != null) {
+				labels.add(action.getLabel().toString());
+			}
+		}
+		assertTrue(labels.toString(), labels.containsAll(List.of("Rename",
+				"New file here", "Save a copy", "Move…", "Delete")));
+		screen.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,
+				KeyEvent.KEYCODE_MENU));
+		screen.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,
+				KeyEvent.KEYCODE_MENU));
+		assertEquals(List.of("Rename", "New file here", "Save a copy",
+				"Move…", "Delete"), entries());
+	}
 }
+
