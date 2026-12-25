@@ -105,7 +105,7 @@
 	<PreferenceCategory app:iconSpaceReserved="false" android:title="@string/running">
 		<ListPreference
 			app:iconSpaceReserved="false"
-			android:key="run"
+			android:key="run_after"
 			android:title="@string/run"
 			app:isPreferenceVisible="@bool/project_mode"/>
 		<ListPreference
@@ -117,11 +117,11 @@
 			android:defaultValue="1"/>
 		<ListPreference
 			app:iconSpaceReserved="false"
-			android:key="update_delay"
+			android:key="update_delay_ms"
 			android:title="@string/update_delay"
 			android:entries="@array/update_delay_names"
 			android:entryValues="@array/update_delay_values"
-			android:defaultValue="1000"/>
+			android:defaultValue="400"/>
 	</PreferenceCategory>
 	<PreferenceCategory app:iconSpaceReserved="false" android:title="@string/shaders">
 		<androidx.preference.SwitchPreferenceCompat
