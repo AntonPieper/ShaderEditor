@@ -15,6 +15,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.core.view.GravityCompat;
@@ -111,6 +112,64 @@ public class OverviewPageTest {
 				StandardCharsets.UTF_8));
 	}
 
+	// Back brings the bar, and Android its bars, to the shader alone.
+	@Test
+	public void thePictureOfTheShaderAloneIsPulled() throws IOException {
+		alone();
+		back();
+		assertTrue(frame().fullScreen().isActive());
+		openShader();
+		assertAtShader();
+		assertNull(((ImageView) view(R.id.page_pull)).getDrawable());
+		swipe(dp(150), dp(500), 12, false);
+		assertClosed();
+		assertTrue(frame().fullScreen().isActive());
+	}
+
+	@Test
+	public void theSheetComesWholeAfterATurnOfTheShaderAlone()
+			throws IOException {
+		alone();
+		for (boolean sideways : new boolean[]{true, false}) {
+			turn(sideways);
+			back();
+			openShader();
+			View sheet = view(R.id.shader_sheet);
+			assertTrue(sheet().isOpen());
+			assertFalse(sheet.isLayoutRequested());
+			assertEquals("sideways " + sideways, window() -
+					sheet.getHeight(), sheet.getTop());
+			if (!sideways) {
+				assertAtShader();
+			}
+			// To the shader alone, without its bar.
+			sheet().close();
+			settle();
+			tap(dp(200), dp(120));
+			settle();
+		}
+	}
+
+	// Without the code and without a bar.
+	private void alone() throws IOException {
+		start(5);
+		openShader();
+		tap(dp(200), dp(120));
+		settle();
+		tap(dp(200), dp(120));
+		settle();
+		assertTrue(frame().fullScreen().isActive());
+		assertFalse(view(R.id.shader_sheet).isShown());
+	}
+
+	@Test
+	@Config(sdk = 35)
+	public void thePictureHasNoTooltip() throws IOException {
+		start(5);
+		openShader();
+		assertNull(view(R.id.page_pull).getTooltipText());
+	}
+
 	// The head of the raised page takes a pull wherever it begins.
 	@Test
 	public void aPullFromAnywhereOnTheHeadLeadsToTheList() throws IOException {
@@ -148,8 +207,13 @@ public class OverviewPageTest {
 		listTop();
 		swipe(dp(300), dp(700), 12, true);
 		assertAtShader();
-		// Again: over the shader itself this is a tap on it.
+		// Again: over the shader itself this leads to the code as well.
 		swipe(dp(120), dp(200), 12, true);
+		assertFalse(frame().fullScreen().isActive());
+		assertClosed();
+		openShader();
+		tap(dp(200), dp(120));
+		settle();
 		assertTrue(frame().fullScreen().isActive());
 		assertClosed();
 		for (int i = 0; i < 3 && frame().fullScreen().isActive(); ++i) {
