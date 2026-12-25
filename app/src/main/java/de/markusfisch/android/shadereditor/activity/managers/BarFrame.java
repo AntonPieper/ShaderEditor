@@ -80,6 +80,9 @@ public final class BarFrame implements Frame {
 	@NonNull
 	private BarState state = BarState.NONE;
 
+	private static final long TYPING_RESTS_MS = 500;
+	private final Runnable readLater = this::readDescription;
+
 	public BarFrame(@NonNull AppCompatActivity activity,
 			@NonNull EditorFragment editorFragment,
 			@NonNull ExtraKeysManager extraKeysManager,
@@ -99,6 +102,7 @@ public final class BarFrame implements Frame {
 					sheet.atRest(() -> sheet.content().readSeen(
 							sheet::atRest));
 					sheet.content().opens(BarFrame.this::changed);
+					sheet.content().describe(BarFrame.this::refresh);
 				}
 			}
 
@@ -150,6 +154,7 @@ public final class BarFrame implements Frame {
 		fullScreen = new FullScreen(activity, editorFragment, foot,
 				this::fullScreenChanged, () -> toggleAdjust.run());
 		foot.setFullScreen(fullScreen);
+		extraKeysManager.setName(sheet.bar().findViewById(R.id.bar_names));
 		codeSwitch.setOnClickListener(v -> tapCode());
 		keysSwitch = activity.findViewById(R.id.tool_code_switch);
 		keysSwitch.setOnClickListener(v -> tapCode());
@@ -196,7 +201,19 @@ public final class BarFrame implements Frame {
 
 	@Override
 	public void changed() {
+		refresh();
+		describe();
+	}
+
+	private void refresh() {
 		sheet.atRest(() -> sheet.content().refresh());
+	}
+
+	// Only while it is seen: a file that changes is read again.
+	private void describe() {
+		if (sheet.isOpen()) {
+			readDescription();
+		}
 	}
 
 	@Override
@@ -212,9 +229,21 @@ public final class BarFrame implements Frame {
 		}
 	}
 
+	private void readDescription() {
+		sheet.content().describe(this::refresh);
+	}
+
 	@Override
 	public void textChanged() {
 		extraKeysManager.tools().textChanged();
+		// Unseen, once the typing rests: the line has its place when the
+		// sheet opens.
+		statusbar.removeCallbacks(readLater);
+		if (sheet.isOpen()) {
+			readDescription();
+		} else {
+			statusbar.postDelayed(readLater, TYPING_RESTS_MS);
+		}
 	}
 
 	/** Return what holds the list of all shaders. */
@@ -232,6 +261,15 @@ public final class BarFrame implements Frame {
 	public void overCode(@NonNull Runnable shows) {
 		fullScreen.end();
 		shows.run();
+	}
+
+	/** Close the open sheet. */
+	public void closeSheet() {
+		sheet.close();
+	}
+
+	public boolean isSheetOpen() {
+		return sheet.isOpen();
 	}
 
 	@Override
@@ -314,6 +352,10 @@ public final class BarFrame implements Frame {
 			shown = id;
 			extraKeysManager.tools().textChanged();
 			sheet.content().readSeen(sheet::atRest);
+			// Before the sheet opens, so that nothing on it moves then.
+			// Another file's line goes at once.
+			refresh();
+			readDescription();
 		}
 		showState();
 	}

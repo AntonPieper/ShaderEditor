@@ -10,6 +10,7 @@ import androidx.core.util.Consumer;
 import java.util.ArrayList;
 import java.util.List;
 
+import de.markusfisch.android.shadereditor.navigation.Description;
 import de.markusfisch.android.shadereditor.R;
 import de.markusfisch.android.shadereditor.project.Projects;
 
@@ -38,6 +39,14 @@ public final class OpenShader implements SheetContent.Subject {
 		/** Run what shows something over the code, or in it. */
 		void overCode(@NonNull Runnable shows);
 
+		boolean isSheetOpen();
+
+		/** Close the sheet of the bar. */
+		void closeSheet();
+
+		/** Put the caret at the start of line, from 1, of the file. */
+		void goToLine(int line);
+
 		boolean canFind();
 
 		boolean canGoTo();
@@ -52,12 +61,17 @@ public final class OpenShader implements SheetContent.Subject {
 	private final ShaderViewManager shaderViewManager;
 	private final Runnable showPasses;
 	private final Actions actions;
+	private final Describing describing;
+	// Whose sentence of the list was asked for.
+	@Nullable
+	private String listed;
 
 	OpenShader(@NonNull AppCompatActivity activity,
 			@NonNull LibraryScreen screen, @NonNull NavigationDrawer drawer,
 			@NonNull Projects projects,
 			@NonNull ShaderViewManager shaderViewManager,
-			@NonNull Runnable showPasses, @NonNull Actions actions) {
+			@NonNull Runnable showPasses, @NonNull Actions actions,
+			@NonNull Describing describing) {
 		this.activity = activity;
 		this.screen = screen;
 		this.drawer = drawer;
@@ -65,6 +79,30 @@ public final class OpenShader implements SheetContent.Subject {
 		this.shaderViewManager = shaderViewManager;
 		this.showPasses = showPasses;
 		this.actions = actions;
+		this.describing = describing;
+		describing.setActions(actions);
+	}
+
+	@Nullable
+	@Override
+	public Description about() {
+		return describing.about();
+	}
+
+	@Override
+	public void describe(@NonNull Runnable changed) {
+		describing.read(changed);
+		// The list of Community may say what its file does not.
+		String id = screen.aboutOpen();
+		if (id != null && !screen.isExampleOpen() && !id.equals(listed)) {
+			listed = id;
+			drawer.about().look(id, false, () -> describing.read(changed));
+		}
+	}
+
+	@Override
+	public void showAbout(@NonNull String title) {
+		describing.show(title);
 	}
 
 	@Nullable
@@ -178,9 +216,7 @@ public final class OpenShader implements SheetContent.Subject {
 			}
 		}
 		if (offers(OpenItem.Action.DELETE)) {
-			add(groups, List.of(new Act(activity.getString(
-					R.string.nav_delete), R.drawable.ic_delete, null, true,
-					actions::delete)));
+			add(groups, List.of(Act.delete(activity, actions::delete)));
 		}
 		return groups;
 	}
@@ -200,24 +236,18 @@ public final class OpenShader implements SheetContent.Subject {
 		// its folder can be changed.
 		boolean own = file != null && offers(OpenItem.Action.DELETE);
 		if (own) {
-			acts.add(new Act(activity.getString(R.string.nav_rename),
-					R.drawable.ic_edit,
-					() -> drawer.rename(key(file), file.getProject(),
-							file.getPath())));
+			acts.add(Act.rename(activity, () -> drawer.rename(key(file),
+					file.getProject(), file.getPath())));
 		}
 		if (offers(OpenItem.Action.SAVE_COPY)) {
-			acts.add(new Act(activity.getString(R.string.duplicate_shader),
-					R.drawable.ic_content_copy, actions::copy));
+			acts.add(Act.saveCopy(activity, actions::copy));
 		}
 		if (own) {
-			acts.add(new Act(activity.getString(R.string.nav_move),
-					R.drawable.ic_file_move, in(), false,
-					() -> drawer.move(key(file), file.getProject(),
-							file.getPath())));
+			acts.add(Act.move(activity, in(), () -> drawer.move(key(file),
+					file.getProject(), file.getPath())));
 		}
 		if (offers(OpenItem.Action.RUN_THIS_FILE)) {
-			acts.add(new Act(activity.getString(R.string.nav_run_this_file),
-					R.drawable.ic_play_arrow,
+			acts.add(Act.runThisFile(activity,
 					() -> screen.open().runThisFile()));
 		}
 		return acts;
@@ -269,7 +299,10 @@ public final class OpenShader implements SheetContent.Subject {
 		screen.states().look(changed);
 		String id = screen.aboutOpen();
 		if (id != null) {
-			drawer.about().look(id, screen.isExampleOpen(), changed);
+			drawer.about().look(id, screen.isExampleOpen(), () -> {
+				changed.run();
+				describing.read(changed);
+			});
 		}
 	}
 

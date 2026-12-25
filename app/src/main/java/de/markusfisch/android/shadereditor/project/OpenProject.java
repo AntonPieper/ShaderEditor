@@ -779,6 +779,12 @@ public final class OpenProject {
 		return store;
 	}
 
+	// Its files with what is unsaved, as they are now, to read off the main
+	// thread.
+	public ProjectFiles edited() {
+		return new Edited(snapshot(), journaled());
+	}
+
 	// The stored text of a small file, or null. Off the main thread.
 	public String text(ProjectPath path) {
 		return store.read(path, Document.MAX_BYTES) instanceof Content content
@@ -843,6 +849,11 @@ public final class OpenProject {
 			main.execute(() -> syntax.setFiles(names));
 		});
 		return syntax;
+	}
+
+	/** The storage to ask about many files, see {@link ProjectStore#walk}. */
+	public ProjectStore walk() {
+		return store.walk();
 	}
 
 	// The root when null; none when there is no such file.

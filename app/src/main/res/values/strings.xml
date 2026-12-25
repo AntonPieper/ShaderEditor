@@ -519,6 +519,7 @@
 	<string name="nav_cannot_change_folder">Nothing can be created in this folder</string>
 	<string name="nav_run_this_file">Run this file</string>
 	<string name="nav_new_file_here">New file here</string>
+	<string name="nav_file_created">%1$s created</string>
 	<string name="nav_delete_folder">Everything in it is deleted too.</string>
 	<string name="nav_delete_no_undo">This cannot be undone.</string>
 	<string name="nav_used_by">%s, which runs, uses this file.</string>
@@ -1004,6 +1005,8 @@
 		<item quantity="other">Renamed %1$d places · the shader no longer builds</item>
 	</plurals>
 	<string name="open_as_text">Open as text</string>
+	<string name="description_more">more</string>
+	<string name="description_in_code">In code</string>
 	<string name="markdown_cut">Only the first 64 KB are shown.</string>
 	<string name="markdown_empty">This file is empty.</string>
 	<string name="markdown_picture">Picture</string>

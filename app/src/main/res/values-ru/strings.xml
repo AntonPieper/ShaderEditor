@@ -538,6 +538,7 @@
 	<string name="nav_cannot_change_folder">В этой папке ничего нельзя создать</string>
 	<string name="nav_run_this_file">Запустить этот файл</string>
 	<string name="nav_new_file_here">Новый файл здесь</string>
+	<string name="nav_file_created">%1$s: файл создан</string>
 	<string name="nav_delete_folder">Всё, что в ней, тоже будет удалено.</string>
 	<string name="nav_delete_no_undo">Это нельзя отменить.</string>
 	<string name="nav_used_by">%s сейчас работает и использует этот файл.</string>
@@ -1061,6 +1062,8 @@
 		<item quantity="other">Переименовано %1$d места · шейдер больше не собирается</item>
 	</plurals>
 	<string name="open_as_text">Открыть как текст</string>
+	<string name="description_more">ещё</string>
+	<string name="description_in_code">В коде</string>
 	<string name="markdown_cut">Показаны только первые 64 КБ.</string>
 	<string name="markdown_empty">Этот файл пуст.</string>
 	<string name="markdown_picture">Изображение</string>
