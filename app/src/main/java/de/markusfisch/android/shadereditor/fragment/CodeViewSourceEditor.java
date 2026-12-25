@@ -1,6 +1,7 @@
 package de.markusfisch.android.shadereditor.fragment;
 
 import android.os.Bundle;
+import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -58,6 +59,8 @@ import de.markusfisch.android.shadereditor.widget.ShaderToySource;
  * marks, made again for every new text.
  */
 final class CodeViewSourceEditor {
+	// The edit of a text in which there was none.
+	static final long NEVER = Long.MIN_VALUE / 2;
 	/** What hears the editor. */
 	interface Listener {
 		/** Called after every edit and after a new text. */
@@ -194,10 +197,12 @@ final class CodeViewSourceEditor {
 	private int revision;
 	// While a change is made that starts no run: its maker runs it.
 	private boolean withoutRun;
+	// When an edit of the text shown last asked for a run.
+	private long editedAt = NEVER;
 	// The number the strip offers to tune, or null.
 	@Nullable
 	private String tunable;
-	private int updateDelay = 1000;
+	private int updateDelay = 400;
 	private int inputType = -1;
 	// The text converted from ShaderToy's form last.
 	@Nullable
@@ -1017,6 +1022,7 @@ final class CodeViewSourceEditor {
 		revision = document.revision();
 		seenRevision = -1;
 		typing = false;
+		editedAt = NEVER;
 		errors = Collections.emptyList();
 		// The name of the file before is not under the caret.
 		if (listener != null) {
@@ -1070,8 +1076,17 @@ final class CodeViewSourceEditor {
 		if (withoutRun) {
 			return;
 		}
+		editedAt = SystemClock.uptimeMillis();
 		view.removeCallbacks(editPaused);
 		view.postDelayed(editPaused, updateDelay);
+	}
+
+	/**
+	 * When the text shown was last edited so that it runs after a pause,
+	 * in uptime milliseconds; NEVER for a text just shown.
+	 */
+	public long editedAt() {
+		return editedAt;
 	}
 
 	/**
