@@ -509,6 +509,7 @@ final class Describing {
 		if (gone || model.writing() != writing) {
 			return;
 		}
+		writing.done();
 		end();
 		writingSheet = null;
 		// A README is not the open file, whose changes are read by
