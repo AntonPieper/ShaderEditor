@@ -18,6 +18,7 @@ import de.markusfisch.android.shadereditor.project.HostDirectives;
 import de.markusfisch.android.shadereditor.project.OpenProject;
 import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * Moves files and folders of one project into another folder of it, one as
@@ -220,7 +221,15 @@ final class MovingFiles {
 				break;
 			}
 		}
-		host.tell(said, () -> undo(done, moved), () -> holds.release(job.project));
+		// Told on the screen there is by now, also where this one went.
+		offer(done.get(0), job.moves, said);
+		holds.release(job.project);
+	}
+
+	private void offer(@NonNull RenameReferences.Rename of,
+			@NonNull Document.Link link, @NonNull String said) {
+		holds.offer(new ProjectHolds.Offer(of.key, of.project, List.of(),
+				link, said));
 	}
 
 	private void changed(@NonNull String key,
@@ -256,7 +265,8 @@ final class MovingFiles {
 			return;
 		}
 		boolean moves = first.moves();
-		boolean several = renames.size() > 1;
+		// Also where only one of them is left.
+		boolean several = first.of != null;
 		ProjectPath changed = RenameReferences.changedSince(renames);
 		if (changed != null) {
 			host.tell(several
@@ -279,10 +289,17 @@ final class MovingFiles {
 								: R.string.rename_undone,
 						actions.name(moved)));
 				changed(first.key, renames);
-			} else {
-				if (several) {
-					changed(first.key, renames);
+			} else if (several) {
+				changed(first.key, renames);
+				// What went back is done: Undo once more takes the rest.
+				int last = renames.size() - 1;
+				while (!renames.get(last).to.equals(at)) {
+					renames.remove(last--);
 				}
+				offer(first, first.of, activity.getString(
+						R.string.nav_cannot_move, at.getFileName(),
+						SaidWords.of(activity, stuck.said())));
+			} else {
 				actions.answered(first.key, at, stuck, moves
 						? R.string.nav_cannot_move
 						: R.string.nav_cannot_rename);
