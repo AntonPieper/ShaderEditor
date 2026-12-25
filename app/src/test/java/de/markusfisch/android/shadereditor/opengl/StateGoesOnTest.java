@@ -642,7 +642,7 @@ public class StateGoesOnTest extends StateFixture {
 		assertEquals(8f, last("state")[2], 0f);
 		engine.keepState();
 		frame();
-		engine.onContextLost();
+		engine.onHidden();
 		resume();
 		assertEquals(11f, last("state")[2], 0f);
 	}

@@ -27,7 +27,7 @@ public final class DocComment {
 	private static final int LINE = RawLine.LINE_COMMENT | RawLine.GOES_ON;
 	// The most characters read as Markdown, whose search for closing marks
 	// takes the square of the length: far more than any place shows.
-	private static final int LONGEST = 4_000;
+	static final int LONGEST = 4_000;
 	private static final Pattern MARKS = Pattern.compile(
 			"^(?:/\\*[*!]*/?|//[/!]*)<?|^\\*(?=\\s|$)");
 	private static final Pattern END = Pattern.compile("(?:\\*+/|\\\\)$");

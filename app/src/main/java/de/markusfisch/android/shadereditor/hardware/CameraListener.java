@@ -58,10 +58,8 @@ public class CameraListener {
 	private final Retry waitForPermission = new Retry(this::takeIfAllowed);
 	// Main thread only, as below.
 	private boolean resting;
-	// The permission is there, and the camera has not failed to open.
-	private boolean allowed;
 
-	// Main thread only.
+	// Main thread only. Between register() and unregister().
 	@Nullable
 	private LifecycleOwner lifecycleOwner;
 	@Nullable
@@ -89,7 +87,9 @@ public class CameraListener {
 	// Every use of a SurfaceTexture holds surfaceLock. The main thread
 	// creates one for each surface request and releases it when CameraX is
 	// done with its surface, so the camera never draws into a released one.
-	// The GL thread only updates the newest, and stops when the listener does.
+	// The GL thread only updates the newest, and stops before CameraX is
+	// told to close the camera: updateTexImage() may throw for a frame that
+	// was still queued when the camera took its buffers back.
 	private final Object surfaceLock = new Object();
 	@Nullable
 	private SurfaceTexture surfaceTexture;
@@ -134,7 +134,6 @@ public class CameraListener {
 		if (!hasPermission()) {
 			return false;
 		}
-		allowed = true;
 		if (!resting) {
 			arbiter.request(client);
 		}
@@ -159,15 +158,16 @@ public class CameraListener {
 		waitForPermission.again();
 	}
 
-	// Any thread. Resting, the camera is given back; after it, taken again
-	// if it was allowed before, so nothing is asked anew.
+	// Any thread. Resting, the camera is given back; after it, taken again,
+	// also one that was refused or did not open before, as it may be had
+	// now. Nothing is asked anew.
 	public void setResting(boolean rest) {
 		mainHandler.post(() -> {
 			resting = rest;
 			if (rest) {
 				arbiter.withdraw(client);
-			} else if (allowed) {
-				arbiter.request(client);
+			} else if (lifecycleOwner != null) {
+				takeIfAllowed();
 			}
 		});
 	}
@@ -175,7 +175,7 @@ public class CameraListener {
 	public void unregister() {
 		mainHandler.post(() -> {
 			waitForPermission.stop();
-			allowed = false;
+			lifecycleOwner = null;
 			arbiter.withdraw(client);
 			synchronized (surfaceLock) {
 				stopped = true;
@@ -245,7 +245,6 @@ public class CameraListener {
 
 	// The camera is not to be had; the client it displaced gets it back.
 	private void giveUp(@NonNull Exception e) {
-		allowed = false;
 		arbiter.withdraw(client);
 		fail(cannotOpen(e.getMessage()));
 	}
@@ -279,6 +278,9 @@ public class CameraListener {
 		synchronized (this) {
 			bound = false;
 		}
+		synchronized (surfaceLock) {
+			surfaceTexture = null;
+		}
 		if (state != null) {
 			state.removeObserver(watcher);
 			state = null;
@@ -301,11 +303,30 @@ public class CameraListener {
 				return;
 			}
 			texture = new SurfaceTexture(cameraTextureId);
-			Size size = surfaceRequest.getResolution();
-			texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
 			surface = new Surface(texture);
+			follow(texture, surfaceRequest.getResolution());
+		}
+		surfaceRequest.provideSurface(surface,
+				ContextCompat.getMainExecutor(context),
+				result -> {
+					surface.release();
+					synchronized (surfaceLock) {
+						if (surfaceTexture == texture) {
+							surfaceTexture = null;
+						}
+						texture.release();
+					}
+				});
+	}
+
+	// Apart for a test, which has no camera.
+	void follow(@NonNull SurfaceTexture texture, @NonNull Size size) {
+		synchronized (surfaceLock) {
+			texture.setDefaultBufferSize(size.getWidth(), size.getHeight());
 			surfaceTexture = texture;
-			texture.setOnFrameAvailableListener(ignored -> arrive(), mainHandler);
+			// A frame of the one before that was not taken is gone.
+			arrived = pictured;
+			texture.setOnFrameAvailableListener(this::arrive, mainHandler);
 			// Only now the buffer's size is known, and it may change with
 			// the next request.
 			synchronized (this) {
@@ -322,22 +343,12 @@ public class CameraListener {
 				bound = true;
 			}
 		}
-		surfaceRequest.provideSurface(surface,
-				ContextCompat.getMainExecutor(context),
-				result -> {
-					surface.release();
-					synchronized (surfaceLock) {
-						if (surfaceTexture == texture) {
-							surfaceTexture = null;
-						}
-						texture.release();
-					}
-				});
 	}
 
-	private void arrive() {
+	private void arrive(@NonNull SurfaceTexture texture) {
 		synchronized (surfaceLock) {
-			if (arrived || stopped) {
+			// Also one told late, of a camera given back since.
+			if (arrived || texture != surfaceTexture) {
 				return;
 			}
 			arrived = true;
@@ -345,7 +356,8 @@ public class CameraListener {
 		onPicture.run();
 	}
 
-	private boolean hasPermission() {
+	// Any thread.
+	public boolean hasPermission() {
 		return ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
 				PackageManager.PERMISSION_GRANTED;
 	}

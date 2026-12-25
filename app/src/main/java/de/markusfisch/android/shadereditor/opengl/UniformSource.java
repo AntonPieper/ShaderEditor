@@ -22,4 +22,9 @@ interface UniformSource {
 
 	default void update(long now) {
 	}
+
+	// GL thread, once the host is in sight again: what was refused may have
+	// been allowed meanwhile, and nothing else tells of it.
+	default void retry() {
+	}
 }

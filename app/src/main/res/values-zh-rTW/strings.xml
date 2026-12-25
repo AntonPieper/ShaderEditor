@@ -608,6 +608,9 @@
 	<string name="look_up">查詢</string>
 	<string name="a11y_look_up">查詢 %1$s</string>
 	<string name="a11y_doc_source">顯示原始文字</string>
+	<string name="a11y_doc_write">在此書寫</string>
+	<string name="a11y_comment_lines">依檔案原文顯示註解</string>
+	<string name="a11y_comment_set">顯示排版後的註解</string>
 	<string name="a11y_code_line">第 %1$d 行，共 %2$d 行</string>
 	<string name="a11y_code_line_error">第 %1$d 行，共 %2$d 行，有錯誤</string>
 	<string name="a11y_code_line_warning">第 %1$d 行，共 %2$d 行，有警告</string>
