@@ -16,6 +16,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.preference.PreferenceManager;
 
+import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -71,9 +72,11 @@ public class TypingCalmTest {
 
 	@Implements(SoftKeyboard.class)
 	public static class Keyboard {
+		static boolean open = true;
+
 		@Implementation
 		protected static boolean isOpen(View view) {
-			return true;
+			return open;
 		}
 	}
 
@@ -173,6 +176,11 @@ public class TypingCalmTest {
 		}
 	}
 
+	@After
+	public void keyboardIsBack() {
+		Keyboard.open = true;
+	}
+
 	@Rule
 	public final Screens screens = new Screens();
 
@@ -232,6 +240,77 @@ public class TypingCalmTest {
 		keyboard.commitText("x", 1);
 		pass(450);
 		assertEquals("", row());
+	}
+
+	// An unused global: the engine reads that warning after the picture, and
+	// a build that fails does not. While its error waits, the last one read
+	// still stands.
+	private static final String WARNED = TEXT.replace(
+			"uniform vec2 resolution;\n",
+			"uniform vec2 resolution; float open_;\n")
+			.replace("0.5, 1.0", "open_, 1.0");
+
+	@Test
+	public void aWarningStandsWhileHalfAStatementFailsUnseen()
+			throws Exception {
+		start();
+		InputConnection keyboard = put(WARNED);
+		LineMarks marks = ReflectionHelpers.getField(editor(), "marks");
+		assertEquals(ProjectDiagnostic.Severity.WARNING, marks.severity(1));
+		code().openRow(1);
+		for (char letter : STATEMENT.toCharArray()) {
+			keyboard.commitText(String.valueOf(letter), 1);
+			for (int ms = 0; ms < 500; ms += 50) {
+				pass(50);
+				assertEquals(ProjectDiagnostic.Severity.WARNING,
+						marks.severity(1));
+				assertEquals(1, marks.open());
+			}
+		}
+	}
+
+	// Of a file that is read, so that only a message says it.
+	@Test
+	public void aWarningIsNotToldAgainAfterHalfAStatement() throws Exception {
+		// With a keyboard of its own the bar stands while one types.
+		Keyboard.open = false;
+		start();
+		write("lib.glsl", "float open_;\n");
+		InputConnection keyboard = put(TEXT.replace(
+				"uniform vec2 resolution;\n",
+				"uniform vec2 resolution;\n#include \"lib.glsl\"\n")
+				.replace("0.5, 1.0", "open_, 1.0"));
+		int told = 0;
+		boolean shows = !shown("open_").isEmpty();
+		for (int n = 0; n < 3; ++n) {
+			for (char letter : ("float g" + n + " = 1.0;").toCharArray()) {
+				keyboard.commitText(String.valueOf(letter), 1);
+				int wait = letter == ' ' ? 500 : letter == ';' ? 6000 : 200;
+				for (int ms = 0; ms < wait; ms += 50) {
+					pass(50);
+					boolean now = !shown("open_").isEmpty();
+					told += now && !shows ? 1 : 0;
+					shows = now;
+				}
+			}
+		}
+		assertEquals(0, told);
+	}
+
+	// Typed in place of the text, built and at rest, with the caret in the
+	// empty line.
+	private InputConnection put(String text) {
+		setDelay("400");
+		InputConnection keyboard = code().onCreateInputConnection(
+				new EditorInfo());
+		keyboard.setSelection(0, code().getDocument().text().length());
+		keyboard.commitText(text, 1);
+		keyboard.setSelection(text.indexOf("\t\n") + 1,
+				text.indexOf("\t\n") + 1);
+		for (int i = 0; i < 40; ++i) {
+			pass(250);
+		}
+		return keyboard;
 	}
 
 	// The error that waits is of the shader left, and so is the one told
