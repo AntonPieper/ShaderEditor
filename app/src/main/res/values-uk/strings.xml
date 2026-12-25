@@ -1101,16 +1101,12 @@
 	<string name="controls_strength">Насиченість</string>
 	<string name="controls_brightness">Яскравість</string>
 	<string name="controls_kept">%1$s на цьому телефоні так і залишиться. Копія, якою ви поділитеся, виглядатиме так само.</string>
-	<string name="about_shader">Про шейдер %s</string>
 	<string name="about_licence">ліцензія %s</string>
 	<string name="about_licence_other">власна ліцензія</string>
-	<string name="about_files">Показати його файли</string>
 	<string name="about_like">Вподобати чи коментувати</string>
-	<string name="about_apart">Сховати чи поскаржитися…</string>
 	<string name="about_report">Поскаржитися на шейдер %s через GitHub</string>
 	<string name="about_hide">Сховати %s</string>
 	<string name="about_hide_author">Сховати все від %s</string>
-	<string name="about_back">Повернути можна: Налаштування → Сховане в «Огляді»</string>
 	<string name="about_hidden">%s сховано</string>
 	<string name="about_hidden_author">Шейдери автора %s сховано</string>
 	<string name="about_not_hidden">%s зараз не можна сховати</string>
@@ -1230,7 +1226,6 @@
 		<item quantity="other">%d оновлення</item>
 	</plurals>
 	<string name="about_remove">Видалити з цього пристрою</string>
-	<string name="about_remove_size">%1$s · завантажиться знову під час відкриття</string>
 	<string name="nav_remove_all">Видалити всі</string>
 	<string name="nav_frees">Звільниться %1$s.</string>
 	<string name="nav_removed_phone">%1$s: видалено з цього пристрою</string>

@@ -544,15 +544,6 @@ public final class Projects {
 		community(fetched, true, done);
 	}
 
-	/**
-	 * The session of a shader of Community that was fetched, to look at
-	 * its files: one there is is left as it is, the file it shows too.
-	 */
-	public void communityFiles(Site.Fetched fetched,
-			CommunityOpening.Kept done) {
-		community(fetched, false, done);
-	}
-
 	/** See {@link CommunityShaders#versions}. On main. */
 	public void communityVersions(Index.Shader shader,
 			Consumer<CommunityShaders.Versions> done) {

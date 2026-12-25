@@ -986,16 +986,12 @@
 	<string name="controls_strength">飽和度</string>
 	<string name="controls_brightness">亮度</string>
 	<string name="controls_kept">%1$s 在這支手機上會保持這樣。你分享的副本也是這樣。</string>
-	<string name="about_shader">關於 %s</string>
 	<string name="about_licence">%s 授權</string>
 	<string name="about_licence_other">自有授權</string>
-	<string name="about_files">顯示其檔案</string>
 	<string name="about_like">按讚或留言</string>
-	<string name="about_apart">隱藏或檢舉…</string>
 	<string name="about_report">在 GitHub 上檢舉著色器 %s</string>
 	<string name="about_hide">隱藏 %s</string>
 	<string name="about_hide_author">隱藏 %s 的所有作品</string>
-	<string name="about_back">復原方式：設定 → 在「探索」中隱藏的內容</string>
 	<string name="about_hidden">已隱藏 %s</string>
 	<string name="about_hidden_author">已隱藏 %s 的所有作品</string>
 	<string name="about_not_hidden">現在無法隱藏 %s</string>
@@ -1109,7 +1105,6 @@
 		<item quantity="other">%d 個更新</item>
 	</plurals>
 	<string name="about_remove">從此裝置移除</string>
-	<string name="about_remove_size">%1$s · 開啟時會重新下載</string>
 	<string name="nav_remove_all">全部移除</string>
 	<string name="nav_frees">將釋放 %1$s。</string>
 	<string name="nav_removed_phone">已從此裝置移除「%1$s」</string>
