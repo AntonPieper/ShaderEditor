@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.DialogInterface;
 import android.os.Bundle;
+import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -23,6 +24,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.util.ReflectionHelpers;
@@ -31,6 +33,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -230,8 +233,17 @@ public class ChoosingTest extends DrawerOnScreen {
 				undo() != null);
 		work();
 		assertFalse(isChoosing());
-		assertTrue(text("Target/uses.frag"),
-				text("Target/uses.frag").contains("\"noise.glsl\""));
+		// A changed line is written a while after it changed, by a clock that
+		// stands in a test.
+		Shadows.shadowOf(Looper.getMainLooper())
+				.idleFor(Duration.ofSeconds(5));
+		Screens.until("the line is written", () -> {
+			try {
+				return text("Target/uses.frag").contains("\"noise.glsl\"");
+			} catch (IOException e) {
+				throw new AssertionError(e);
+			}
+		});
 		assertFalse(there("Box/Reef"));
 		undo().performClick();
 		Screens.until("they are back", () -> there("Box/Reef/one.frag") &&
