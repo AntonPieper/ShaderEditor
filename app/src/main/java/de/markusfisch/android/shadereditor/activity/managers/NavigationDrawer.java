@@ -87,12 +87,14 @@ import de.markusfisch.android.shadereditor.project.ProjectPath;
 import de.markusfisch.android.shadereditor.project.ProjectSessions;
 import de.markusfisch.android.shadereditor.project.ProjectStore;
 import de.markusfisch.android.shadereditor.project.Projects;
+import de.markusfisch.android.shadereditor.project.Said;
 import de.markusfisch.android.shadereditor.project.Shot;
 import de.markusfisch.android.shadereditor.widget.CodeView;
 import de.markusfisch.android.shadereditor.widget.MarkdownView;
 import de.markusfisch.android.shadereditor.widget.Message;
 import de.markusfisch.android.shadereditor.widget.NewSheet;
 import de.markusfisch.android.shadereditor.widget.ReadmeSheet;
+import de.markusfisch.android.shadereditor.widget.SaidWords;
 
 /**
  * The list of all shaders as one column of levels, with what its rows and
@@ -1802,10 +1804,10 @@ public class NavigationDrawer implements ShaderList {
 						if (read instanceof ProjectFiles.Content content) {
 							return content.bytes();
 						}
-						throw new IOException(
+						throw new IOException(SaidWords.of(activity,
 								read instanceof ProjectFiles.Failed failed
-										? failed.reason()
-										: "it is gone");
+										? failed.said()
+										: Said.of(Said.Kind.IS_GONE)));
 					}
 
 					@Override

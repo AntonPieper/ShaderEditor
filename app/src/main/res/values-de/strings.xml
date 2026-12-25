@@ -1338,4 +1338,15 @@
 	<string name="said_not_open_folder">der Ordner ist nicht geöffnet</string>
 	<string name="said_no_files_to_send">im Ordner ist keine Datei zum Senden</string>
 	<string name="said_was_closed">%1$s wurde geschlossen</string>
+	<string name="said_too_large">sie ist zu groß</string>
+	<string name="said_pictures_not_followed">die Bilder des Ordners haben eine Umbenennung noch nicht übernommen; versuch es noch einmal</string>
+	<string name="said_library_not_followed">was zu den Dateien der Bibliothek gemerkt ist, hat eine Umbenennung noch nicht übernommen; versuch es noch einmal</string>
+	<string name="said_picture_not_kept">das Bild lässt sich nicht speichern</string>
+	<string name="said_chosen_not_kept">was an den Reglern gewählt wurde, lässt sich nicht speichern</string>
+	<string name="said_folder_not_known">der Ordner ist nicht bekannt</string>
+	<string name="said_libraries_too_large">die zugehörigen Bibliotheken sind größer als %1$s MiB</string>
+	<string name="said_is_hidden">%1$s ist versteckt</string>
+	<string name="said_file_not_written">die Datei lässt sich nicht schreiben</string>
+	<string name="said_file_not_written_says">die Datei lässt sich nicht schreiben: %1$s</string>
+	<string name="said_not_utf8">%1$s ist kein UTF-8-Text</string>
 </resources>

@@ -1283,4 +1283,15 @@
 	<string name="said_not_open_folder">資料夾未開啟</string>
 	<string name="said_no_files_to_send">資料夾中沒有可傳送的檔案</string>
 	<string name="said_was_closed">%1$s 已關閉</string>
+	<string name="said_too_large">它太大了</string>
+	<string name="said_pictures_not_followed">此資料夾的圖片尚未跟上重新命名，請再試一次</string>
+	<string name="said_library_not_followed">程式庫中檔案的紀錄尚未跟上重新命名，請再試一次</string>
+	<string name="said_picture_not_kept">無法儲存圖片</string>
+	<string name="said_chosen_not_kept">無法儲存控制項中選擇的值</string>
+	<string name="said_folder_not_known">未知的資料夾</string>
+	<string name="said_libraries_too_large">它使用的程式庫超過了 %1$s MiB</string>
+	<string name="said_is_hidden">%1$s 是隱藏檔案</string>
+	<string name="said_file_not_written">無法寫入檔案</string>
+	<string name="said_file_not_written_says">無法寫入檔案：%1$s</string>
+	<string name="said_not_utf8">%1$s 不是 UTF-8 文字</string>
 </resources>
